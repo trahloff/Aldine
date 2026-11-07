@@ -44,6 +44,7 @@ await app.listen({ port: config.port, host: '0.0.0.0' });
 // After listen: reading the shipped previews and hashing checkouts never delays it.
 startTemplatePreviews();
 void logRunnerReadiness();
+if (config.typeset === 'browser') (await import('./browsertex/build.js')).prepareBrowserTex();
 
 // Yjs collaboration over WebSocket at <basePath>/collab
 const wss = new WebSocketServer({ noServer: true });
@@ -63,7 +64,7 @@ app.server.on('upgrade', (request, socket, head) => {
   }
 });
 
-console.log(`[aldine] server on :${config.port}${config.basePath} — data=${config.dataDir} compiler=${config.compilerUrl}`);
+console.log(`[aldine] server on :${config.port}${config.basePath} — data=${config.dataDir} ${config.typeset === 'browser' ? 'typeset=browser' : `compiler=${config.compilerUrl}`}`);
 {
   const { info, warning } = authBootLines(process.env, AUTH_ENABLED);
   console.log(info);

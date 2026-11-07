@@ -41,6 +41,7 @@ import { useCommentSignal } from '../editor/commentSignal';
 import { presenceRows, type PresenceRow } from '../util/presence';
 import { loadTabs, saveTabs, withTab, closeTab as closeTabIn, renameTabs } from '../util/openTabs';
 import { useBranchSignal, type BranchPeer, type BranchSignalHandle, type BranchAgent } from '../editor/branchSignal';
+import { BrowserTexProgress, claimWaitingRun, followsPublished, setPublisher, setTypesetHerePreference, typesetHerePreference, useTypesetsHere } from '../browsertex/editorGlue';
 import { autoTypesetDelay, shouldAdoptRun, AGENT_RUN_WATCHDOG_MS, FULL_AFTER_DRAFT_MS, cancelsArmedTypeset, type TypesetSource } from '../editor/autoTypeset';
 import RemoteSync from '../components/RemoteSync';
 import RemotePublish from '../components/RemotePublish';
@@ -557,6 +558,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     observer.observe(row);
     return () => observer.disconnect();
   }, [pluginPanels, runnerEnabled, phone]);
+  // The server hands out TeX and this tab runs it: every typeset happens
+  // here, on every change, and other tabs' PDFs are never adopted. A guest
+  // never typesets, so never downloads TeX either: they follow published PDFs.
+  const { offered: texOffered, here: typesetsHere } = useTypesetsHere(!asGuest);
+  const typesetsHereRef = useRef(typesetsHere);
+  typesetsHereRef.current = typesetsHere;
   const [mode, setMode] = useState<EditorMode>(() => {
     return safeStorage.get(EDITOR_MODE) === 'visual' ? 'visual' : 'source';
   });
@@ -892,6 +899,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       } catch { /* the PDF on screen stays */ }
       return;
     }
+    if (trigger !== 'user' && await followsPublished()) return;
     if (compilingRef.current) {
       pendingRef.current = true;
       if (!draft) pendingFullRef.current = true;
@@ -1023,7 +1031,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       pendingSource.current = null;
       // Re-read the election here, not at arm time: a tab that closed since
       // the edit must not keep the branch's typeset to itself.
-      if (src === 'agent' && signal.current && !signal.current.electedTypesetter()) return;
+      if (src === 'agent' && !typesetsHereRef.current && signal.current && !signal.current.electedTypesetter()) return;
       if (src === 'agent') ownAgentRun.current = true;
       doCompile(0, src === 'agent' ? { reason: 'agent', trigger: 'auto' } : { draft: draftRef.current, trigger: 'auto' });
     }, delay);
@@ -1040,7 +1048,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     docWordsTimer.current = setTimeout(refreshDocWords, 3000);
     if (treeChangesTimer.current) clearTimeout(treeChangesTimer.current);
     treeChangesTimer.current = setTimeout(() => setTreeChangesTick((v) => v + 1), TREE_CHANGES_DELAY_MS);
-    if (!local) return;
+    // Typesetting in this browser costs the server nothing: a co-author's
+    // edits retypeset here too.
+    if (!local) { if (typesetsHereRef.current) armAutoTypeset('local'); return; }
     lastLocalEditAt.current = Date.now();
     armAutoTypeset('local');
   }, [armAutoTypeset, refreshDocWords]);
@@ -1523,7 +1533,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     // Read once per finished run, so the flag never outlives the run it names.
     const mine = ownAgentRun.current;
     ownAgentRun.current = false;
-    if (compilingRef.current) return; // our own newer run is coming
+    if (compilingRef.current || typesetsHereRef.current) return; // our own newer run is coming
     let st;
     try { st = await api.compileStatus(id, branch); } catch { return; }
     if (branchRef.current !== branch) return;
@@ -1539,7 +1549,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   /** A co-author's typeset finished: with auto-typeset on, the preview follows
    *  the text this tab already shows them typing, without a run of its own. */
   const onTypesetFinished = useCallback(async () => {
-    if ((!autoRef.current && !guestRef.current) || compilingRef.current) return; // our own run is the newer one
+    if ((!autoRef.current && !guestRef.current) || compilingRef.current || typesetsHereRef.current) return; // our own run is the newer one
     let st;
     try { st = await api.compileStatus(id, branch); } catch { return; }
     if (branchRef.current !== branch || !st.result) return;
@@ -1550,10 +1560,14 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const onAgentWrite = useCallback(() => armAutoTypeset('agent'), [armAutoTypeset]);
   const onCommitted = useCallback(() => { bumpHistory(); refreshUnseen(); }, [bumpHistory, refreshUnseen]);
   const onAgent = useCallback((agent: BranchAgent | null) => setBranchAgent(agent ? { key: `${id}::${branch}`, agent } : null), [id, branch]);
+  const onBrowserJob = useCallback(() => {
+    if (typesetsHereRef.current) claimWaitingRun(id, branch, !!signal.current?.electedTypesetter());
+  }, [id, branch]);
   const onAgentTypesetStarted = useCallback(() => {
     // Auto-typeset off means the preview moves only when this person asks:
-    // no status line, no adoption of Claude's run.
-    if (!autoRef.current) return;
+    // no status line, no adoption of Claude's run. A tab typesetting here
+    // makes its own run of Claude's edits.
+    if (!autoRef.current || typesetsHereRef.current) return;
     setAgentTypesetting(true);
     // The run flushed the branch's docs when it started, so it covers every
     // edit this client has seen; a second run would only rebuild the same PDF.
@@ -1579,12 +1593,16 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   }, [adoptLatestRun, clearAgentWatchdog]);
   const signalHandle = useBranchSignal(
     id, branch,
-    { onFilesChanged, onAgentWrite, onAgentTypesetStarted, onAgentTypesetFinished, onTypesetFinished, onCommitted, onRoster: setPeers, onAgent },
-    auto && hasTex,
+    { onFilesChanged, onAgentWrite, onAgentTypesetStarted, onAgentTypesetFinished, onTypesetFinished, onCommitted, onRoster: setPeers, onAgent, onBrowserJob },
+    // On a server that hands out TeX, only tabs that typeset here take part:
+    // the election picks the one that publishes for the others and claims
+    // waiting runs, which a tab following published PDFs cannot do.
+    texOffered ? typesetsHere && hasTex : auto && hasTex,
     session,
     { name: identity.name, color: identity.color, avatar: 'avatar' in identity ? identity.avatar : undefined, file: activeFile },
   );
   signal.current = signalHandle;
+  useEffect(() => setPublisher(() => signal.current?.electedTypesetter() ?? true), []);
   useEffect(() => {
     const onVisible = () => { if (document.visibilityState === 'visible') loadFiles(); };
     document.addEventListener('visibilitychange', onVisible);
@@ -2327,6 +2345,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       ...(safeStorage.get(JOIN_FLAG) === '1'
         ? [{ id: 'experimental-visual-join-off', group: 'View', title: 'Disable experimental paragraph joining in Visual', setting: true, keywords: 'visual line breaks wrap prose', run: () => { safeStorage.set(JOIN_FLAG, '0'); location.reload(); } }]
         : [{ id: 'experimental-visual-join', group: 'View', title: 'Enable experimental paragraph joining in Visual', setting: true, keywords: 'visual line breaks wrap prose', run: () => { safeStorage.set(JOIN_FLAG, '1'); location.reload(); } }]),
+      ...(!texOffered ? [] : typesetHerePreference() !== 'off' && typesetsHere
+        ? [{ id: 'browser-tex-off', group: 'View', title: 'Stop typesetting in this browser (follow published PDFs)', setting: true, keywords: 'tex wasm local download phone', run: () => { setTypesetHerePreference('off'); location.reload(); } }]
+        : [{ id: 'browser-tex-on', group: 'View', title: 'Typeset in this browser', setting: true, keywords: 'tex wasm local download phone', run: () => { setTypesetHerePreference('on'); location.reload(); } }]),
       ...(agentPresenceEnabled
         ? [{ id: 'experimental-agent-off', group: 'View', title: 'Disable experimental agent edit highlights', setting: true, run: () => { safeStorage.set('aldine.experimental.agentPresence', '0'); location.reload(); } }]
         : [{ id: 'experimental-agent', group: 'View', title: 'Enable experimental agent edit highlights', setting: true, run: () => { safeStorage.set('aldine.experimental.agentPresence', '1'); location.reload(); } }]),
@@ -2422,7 +2443,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     // Someone here on a share link may not reconfigure the project: these would only be refused.
     if (authEnabled && project && !project.isMember) return cmds.filter((c) => !VISITOR_REFUSES.has(c.id) && !c.id.startsWith('engine-'));
     return cmds;
-  }, [pluginCommands, deleteWithUndo, files, activeFile, id, branch, auto, spellcheck, vim, toggleVim, changeMarks, toggleChangeMarks, doCompile, toggleAuto, jumpToPdf, jumpToSource, compile.result != null, compile.result?.pdfUrl, outputs, setEngine, setStopOnFirstError, project?.stopOnFirstError, setManualCommits, project?.manualCommits, project?.remote, project?.readOnly, project?.isOwner, project?.isMember, authEnabled, insertAtCursor, loadFiles, loadProject, toast, ignored, setIgnored, draftTypeset, startComment, keys.typeset, keys.jump, keys.comment, keys.search, openSearch, sidebarHidden, setSidebar, mode, paneMode, appearance, reviewClaudeEdits, onDeleted, identity, project?.rootFile, project?.canEdit, project?.role, previewing, phone, shown, formatDocument, asGuest, tourOn]);
+  }, [pluginCommands, deleteWithUndo, files, activeFile, id, branch, auto, spellcheck, vim, toggleVim, changeMarks, toggleChangeMarks, doCompile, toggleAuto, jumpToPdf, jumpToSource, compile.result != null, compile.result?.pdfUrl, outputs, setEngine, setStopOnFirstError, project?.stopOnFirstError, setManualCommits, project?.manualCommits, project?.remote, project?.readOnly, project?.isOwner, project?.isMember, authEnabled, insertAtCursor, loadFiles, loadProject, toast, ignored, setIgnored, draftTypeset, startComment, keys.typeset, keys.jump, keys.comment, keys.search, openSearch, sidebarHidden, setSidebar, mode, paneMode, appearance, reviewClaudeEdits, onDeleted, identity, project?.rootFile, project?.canEdit, project?.role, previewing, phone, shown, formatDocument, asGuest, tourOn, texOffered, typesetsHere]);
 
   // Before anything is typed: what was chosen here last, else the other open
   // files, then a few verbs. The open file is already on screen.
@@ -3576,6 +3597,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               // nothing after it moves twice a typeset; Stop takes Auto's place.
               return (
                 <span className="pdf-status" data-testid="pdf-status">
+                  <BrowserTexProgress />
                   {/* held from the start, so the first result moves nothing either */}
                   <span className="pdf-status__slot">
                     {state}

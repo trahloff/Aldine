@@ -4278,6 +4278,11 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     return { job };
   });
 
+  if (config.typeset === 'browser') {
+    const { registerBrowserTex } = await import('./browsertex/routes.js');
+    await registerBrowserTex(app, reqUser);
+  }
+
   // ---------- plugins ----------
   // The AI fix runs on the server's key: without one its tab would only say
   // so to people who cannot set it.

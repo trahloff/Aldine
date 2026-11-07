@@ -13,6 +13,9 @@ import { trustProxyOff } from './util.js';
 const FORM_BODY_ROUTES: Record<string, RegExp> = {
   'POST /api/projects/import': /^multipart\/form-data\s*(;|$)/i,
   'POST /api/auth/signup-note': /^application\/x-www-form-urlencoded\s*(;|$)/i,
+  // A tab's typeset output (ALDINE_TYPESET=browser): no form can send this
+  // type, and a cross-site fetch with it needs a preflight first.
+  'POST /api/projects/:id/compile/publish': /^application\/x-aldine-bundle\s*(;|$)/i,
 };
 const JSON_TYPE = /^application\/json\s*(;|$)/i;
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
