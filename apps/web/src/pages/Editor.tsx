@@ -598,6 +598,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // left no PDF. Only the flip re-renders, not every page scrolled past.
   const [pagesShown, setPagesShown] = useState(false);
   useEffect(() => pdfPages.subscribe(() => setPagesShown(pdfPages.get() !== null)), [pdfPages]);
+  const [pdfOutlineAvailable, setPdfOutlineAvailable] = useState(false);
+  const [pdfOutlineOpen, setPdfOutlineOpen] = useState(false);
+  const onPdfOutlineAvailable = useCallback((available: boolean) => {
+    setPdfOutlineAvailable(available);
+    if (!available) setPdfOutlineOpen(false);
+  }, []);
   const compilingRef = useRef(false);
   const pendingRef = useRef(false);
   /** A queued typeset owes a full run (someone asked for one while a draft ran). */
@@ -3658,6 +3664,20 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 )}
                 <button className="btn btn--ghost btn--small btn--icon" onClick={() => zoomPdf(1)} aria-disabled={!hasPdf || undefined} {...(hasPdf ? tip('Zoom in', '+') : tip(NO_PDF))} aria-label="Zoom in"><IconPlus size="s" /></button>
               </div>
+              {pdfOutlineAvailable && hasPdf && (
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--small btn--icon pdf-outline-toggle"
+                  onClick={() => setPdfOutlineOpen((open) => !open)}
+                  aria-label="PDF bookmarks"
+                  aria-expanded={pdfOutlineOpen}
+                  aria-controls="pdf-outline"
+                  data-tip={pdfOutlineOpen ? 'Hide PDF bookmarks' : 'Show PDF bookmarks'}
+                  data-testid="pdf-outline-toggle"
+                >
+                  <IconBookmark />
+                </button>
+              )}
             </div>
             <div className="pdf-head__group pdf-head__file">
               <button
@@ -3749,6 +3769,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             pages={pdfPages}
             onZoom={setZoom}
             darkPage={darkPage}
+            outlineOpen={pdfOutlineOpen}
+            onOutlineOpenChange={setPdfOutlineOpen}
+            onOutlineAvailable={onPdfOutlineAvailable}
           />
         </section>
       </div>
