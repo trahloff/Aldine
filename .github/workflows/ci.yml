@@ -130,14 +130,14 @@ jobs:
         id: browsers
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium-firefox
-      # Firefox: 95-begin-enter types the same keys in both, as the editor's input handling differs
-      - name: Install Chromium and Firefox
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}${{ startsWith(matrix.id, 'main') && '-firefox' || '' }}
+      # The main suite's firefox project (playwright.config.ts) runs 95-begin-enter in Firefox too
+      - name: Install the browsers
         if: steps.browsers.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium firefox
+        run: npx playwright install --with-deps chromium ${{ startsWith(matrix.id, 'main') && 'firefox' || '' }}
       - name: Install the browsers' system libraries
         if: steps.browsers.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium firefox
+        run: npx playwright install-deps chromium ${{ startsWith(matrix.id, 'main') && 'firefox' || '' }}
       - name: Configure git identity (the specs commit to their own fixture repos)
         run: |
           git config --global user.email ci@aldine.local

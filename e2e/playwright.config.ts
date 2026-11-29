@@ -34,6 +34,11 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     viewport: { width: 1440, height: 900 },
   },
+  // Firefox only for the typing whose input events differ between engines.
+  projects: [
+    { name: 'chromium', use: { browserName: 'chromium' } },
+    { name: 'firefox', use: { browserName: 'firefox' }, testMatch: /95-begin-enter\.spec\.ts$/ },
+  ],
   webServer: process.env.ALDINE_URL ? undefined : [
     {
       command: `E2E_MOCK_PORT=${MOCK} node tests/mock-zotero.mjs`,

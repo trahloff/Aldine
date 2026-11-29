@@ -1,7 +1,7 @@
 import { pickedCompletion, type Completion, type CompletionSource } from '@codemirror/autocomplete';
 import { insertNewlineAndIndent } from '@codemirror/commands';
 import { Prec, type EditorState, type TransactionSpec } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { EditorView, keymap } from '@codemirror/view';
 
 /**
  * The `}` that finishes `\begin{name` while closeBrackets' own `}` already
@@ -15,7 +15,7 @@ export function closeBeginBrace(view: { state: EditorState; dispatch(spec: Trans
   const sel = state.selection.main;
   if (!sel.empty || state.sliceDoc(sel.head, sel.head + 1) !== '}') return false;
   const line = state.doc.lineAt(sel.head);
-  const m = /\\begin\{([^}]+)$/.exec(state.sliceDoc(line.from, sel.head));
+  const m = /\\begin[ \t]*\{([^}]+)$/.exec(state.sliceDoc(line.from, sel.head));
   if (!m) return false;
   const indent = /^\s*/.exec(line.text)![0];
   const after = sel.head + 1;
@@ -92,19 +92,22 @@ export function openEnvironments(text: string): { open: OpenEnv[]; inComment: bo
 }
 
 /**
- * Whether `after`, the text following a `\begin{name}`, closes it before an
- * environment around it ends.
+ * Whether a `\begin{name}` is closed further down: `before` is the text up
+ * to it, `after` the text following it. An `\end{name}` after it closes it
+ * only once the ones still open before it have each had theirs, so the inner
+ * of two nested lists stays open while the outer one's `\end` follows.
  */
-export function closedLater(after: string, name: string): boolean {
+export function closedLater(before: string, after: string, name: string): boolean {
   if (RAW_ENV.test(name)) return after.includes(`\\end{${name}}`);
+  let unmatched = -openEnvironments(before).open.filter((e) => e.name === name).length;
   const inner: string[] = [];
   let closed = false;
   scanEnvironments(after, (kind, env) => {
     if (kind === 'begin') { inner.push(env); return false; }
     const i = inner.lastIndexOf(env);
     if (i >= 0) { inner.length = i; return false; }
-    closed = env === name;
-    return true;
+    if (env === name && ++unmatched > 0) closed = true;
+    return closed;
   });
   return closed;
 }
@@ -114,7 +117,8 @@ export function closedLater(after: string, name: string): boolean {
  * `\end{name}` at the caret wherever it is on that line, so Enter before
  * closeBrackets' `}` left that brace after the `\end`, and Enter at the start
  * of the line put the `\end` in front of the `\begin`. Here the environment
- * is closed only from the end of its `\begin`, and only once.
+ * is closed only from the end of its `\begin`, only once, and never in a
+ * comment. Source mode only: Visual mode's own Enter handles these lines.
  */
 export function enterAtBegin(view: EditorView): boolean {
   const { state } = view;
@@ -123,10 +127,13 @@ export function enterAtBegin(view: EditorView): boolean {
   const line = state.doc.lineAt(head);
   const m = /\\begin[ \t]*\{([^{}]+)\}[ \t]*$/.exec(line.text);
   if (!m) return false;
-  const brace = line.from + m.index + m[0].trimEnd().length - 1;
+  const begin = line.from + m.index;
+  const brace = begin + m[0].trimEnd().length - 1;
   const name = m[1].trim();
-  const closed = closedLater(state.sliceDoc(brace + 1), name);
-  if (head === brace && /\\begin\{[^{}]+$/.test(state.sliceDoc(line.from, head))) {
+  const before = state.sliceDoc(0, begin);
+  if (openEnvironments(before).inComment) return insertNewlineAndIndent(view);
+  const closed = closedLater(before, state.sliceDoc(brace + 1), name);
+  if (head === brace && /\\begin[ \t]*\{[^{}]+$/.test(state.sliceDoc(line.from, head))) {
     if (!closed) return closeBeginBrace(view);
     view.dispatch({ selection: { anchor: brace + 1 } });
     return insertNewlineAndIndent(view);
@@ -134,6 +141,9 @@ export function enterAtBegin(view: EditorView): boolean {
   if (head > brace && !closed) return false;
   return insertNewlineAndIndent(view);
 }
+
+/** Enter's binding for a `\begin{…}` line, in Source mode. */
+export const enterAtBeginKey = Prec.high(keymap.of([{ key: 'Enter', run: enterAtBegin }]));
 
 /** `\end` or `\end{…` up to the caret. */
 const END_TYPED = /\\end(?:[ \t]*\{([^{}\n]*))?$/;
@@ -153,6 +163,7 @@ export const endCompletionSource: CompletionSource = (ctx) => {
   if (slashes % 2) return null;
   const { open, inComment } = openEnvironments(ctx.state.sliceDoc(0, from));
   if (inComment) return null;
+  const braced = m[1] !== undefined;
   const typed = (m[1] ?? '').trimStart();
   const seen = new Set<string>();
   const options: Completion[] = [];
@@ -163,14 +174,17 @@ export const endCompletionSource: CompletionSource = (ctx) => {
       label: `\\end{${env.name}}`,
       type: 'keyword',
       detail: `opened on line ${ctx.state.doc.lineAt(env.from).number}`,
-      apply: applyEnd,
+      apply: braced ? applyEndBraced : applyEnd,
     });
   }
   return options.length ? { from, options, filter: false } : null;
 };
 
-function applyEnd(view: EditorView, completion: Completion, from: number, to: number): void {
-  const end = view.state.sliceDoc(to, to + 1) === '}' ? to + 1 : to;
+/** After `\end{`, the `}` closeBrackets added goes too; after a bare `\end` a `}` belongs to something else. */
+const applyEndBraced = (view: EditorView, completion: Completion, from: number, to: number) =>
+  applyEnd(view, completion, from, view.state.sliceDoc(to, to + 1) === '}' ? to + 1 : to);
+
+function applyEnd(view: EditorView, completion: Completion, from: number, end: number): void {
   view.dispatch({
     changes: { from, to: end, insert: completion.label },
     selection: { anchor: from + completion.label.length },
