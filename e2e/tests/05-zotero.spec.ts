@@ -302,7 +302,7 @@ test.describe('Zotero integration (via plugin system)', () => {
 
       // the server keeps the key and never hands it back
       const saved = await request.get('/api/zotero/key');
-      expect(await saved.json()).toEqual({ saved: true, userID: 777, username: 'testuser' });
+      expect(await saved.json()).toEqual({ saved: true, userID: 777, username: 'testuser', oauth: true, viaOAuth: false });
       expect(await (await request.get(`/api/projects/${first}`)).text()).not.toContain('test-key-123');
 
       // another project: no key to paste, straight to the library
