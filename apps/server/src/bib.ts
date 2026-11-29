@@ -135,7 +135,7 @@ const OPEN = '', CLOSE = '';
 
 /** BibTeX field text as it prints, for display only. Commands go before
  *  braces: {\TeX}book must not become \TeXbook, one unknown command. */
-function clean(s: string): string {
+export function clean(s: string): string {
   return s
     .replace(/\\\{/g, OPEN).replace(/\\\}/g, CLOSE)
     .replace(/(?<!\\)\$/g, '')

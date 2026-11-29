@@ -25,13 +25,14 @@ import { notifyComment } from '../commentmail.js';
 import * as remotesync from '../remotesync.js';
 import { addReference } from '../references.js';
 import { bibLoadedBySource } from '../bibload.js';
+import { checkView } from '../refcheck-run.js';
 import { bibIndex, labelIndex, wordCount } from '../indexes.js';
 import { adoptRootIfUnset } from '../root.js';
 import { listAllTemplates, resolveTemplateSeed, type TemplateSeed } from '../templates.js';
 import { trashProject, restorableUntil, TRASH_DAYS } from '../trash.js';
 import { noteEdit, AGENT_EDITOR } from '../activity.js';
 import {
-  McpDenied, projectNotFound, resolveProject, assertWritableProject, compileKey, assertFileTarget, isDirectoryPath, visiblePath, diskSpelling, type McpIdentity,
+  McpDenied, projectNotFound, resolveProject, assertWritableProject, compileKey, assertFileTarget, assertNotVerifiedMarks, isDirectoryPath, visiblePath, diskSpelling, type McpIdentity,
 } from './guards.js';
 
 /**
@@ -43,7 +44,8 @@ import {
  *
  * Surface is the 8 tools of spec 1.3 (names are API), the 5 wrappers of
  * spec 2.1 (references_add, list_citations, list_labels, wordcount,
- * create_project), get_pdf_url, trash_project (the one exception to the
+ * create_project), check_references (read-only: the last stored result,
+ * never a lookup), get_pdf_url, trash_project (the one exception to the
  * no-destructive-tools rule: a soft trash of projects the agent itself
  * created, owner only), plus the ping reachability check. Deliberately absent
  * (threat model rank #1 — the tools must not exist server-side): purge,
@@ -664,6 +666,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       assertWritableProject(meta, identity);
       await gitops.ensureWorktree(meta.id, branch);
       const rel = diskSpelling(meta.id, branch, visiblePath(rawPath));
+      assertNotVerifiedMarks(rel);
       if (isDirectoryPath(meta.id, branch, rel)) return fail(`"${rel}" is a folder on ${branch} — edit_file changes a file; name one inside it`);
       // One lock span from the checkpoint to the commit: an autosave that
       // fires meanwhile queues behind it and finds the write already
@@ -770,6 +773,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       assertWritableProject(meta, identity);
       await gitops.ensureWorktree(meta.id, branch);
       const rel = diskSpelling(meta.id, branch, visiblePath(rawPath), { wholeFile: true });
+      assertNotVerifiedMarks(rel);
       assertFileTarget(meta.id, branch, rel);
       const full = await largeWriteRefusal(meta, branch, [{ path: rel, content }]);
       if (full) return fail(full);
@@ -833,6 +837,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
           return fail(`files entry "${raw.path}" must carry exactly one of content or edits`);
         }
         const f = { ...raw, path: foldOntoEarlier(diskSpelling(meta.id, branch, visiblePath(raw.path), { wholeFile: raw.content !== undefined }), files.map((e) => e.path)) };
+        assertNotVerifiedMarks(f.path);
         if (raw.content !== undefined) assertFileTarget(meta.id, branch, f.path);
         const prev = seenPaths.get(f.path.toLowerCase());
         if (prev !== undefined) {
@@ -1224,6 +1229,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       assertCanComment(meta);
       await gitops.ensureWorktree(meta.id, branch);
       const rel = diskSpelling(meta.id, branch, visiblePath(rawPath));
+      if (suggestion !== undefined) assertNotVerifiedMarks(rel);
       if (isDirectoryPath(meta.id, branch, rel)) return fail(`"${rel}" is a folder on ${branch} — a comment is on a file; name one inside it`);
       const text = commentText(meta.id, branch, rel);
       if (text === null) return fail(`No file named "${rel}" on ${branch}`);
@@ -1384,6 +1390,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       const { branch } = c;
       await gitops.ensureWorktree(meta.id, branch);
       const rel = diskSpelling(meta.id, branch, visiblePath(c.file));
+      assertNotVerifiedMarks(rel);
       const suggestion = c.suggestion.replace(/\r\n?/g, '\n');
       // Same lock span as edit_file: the attributed commit carries only this change.
       return await gitops.withRepoLock(meta.id, async () => {
@@ -1577,6 +1584,19 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       await gitops.ensureWorktree(meta.id, branch);
       const citations = bibIndex(meta.id, branch).map((e) => ({ key: e.key, title: e.title, author: e.author, year: e.year, file: e.file }));
       return ok({ citations, ...(await echo(meta.id, branch)) });
+    } catch (err) { return toolError(err, { project, branch }); }
+  });
+
+  server.registerTool('check_references', {
+    ...annotate('Read the reference check', READ),
+    description: 'The last reference check a person ran in Aldine for this branch: entries that match no real record (not found, author mismatch, title mismatch, year or venue differs, retracted) with the record found and how, plus missing keys, duplicates and never-cited entries, and when it ran: {result, enabled, running}. It never starts a check or a lookup; result null means nobody ran one yet — ask the user to click "Check references" in the Cite panel. Report flags to the user; do not mark entries verified or rewrite them on your own.',
+    inputSchema: { project: projectParam, branch: branchParam },
+  }, async ({ project, branch = 'main' }) => {
+    try {
+      const meta = await resolveProject(identity, project);
+      await gitops.ensureWorktree(meta.id, branch);
+      const view = await checkView(meta.id, branch);
+      return ok({ result: view.result, enabled: view.enabled, running: view.running, ...(await echo(meta.id, branch)) });
     } catch (err) { return toolError(err, { project, branch }); }
   });
 

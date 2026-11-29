@@ -165,6 +165,8 @@ export const registerLimiter = new RateLimiter('register', n(process.env.RL_REGI
 export const aiLimiter = new RateLimiter('ai', n(process.env.RL_AI_BURST, 20), n(process.env.RL_AI_REFILL_PER_MIN, 5) / 60);
 /** reference lookups (DOI/OpenAlex): 30 burst, 1/2s. */
 export const refLimiter = new RateLimiter('ref', n(process.env.RL_REF_BURST, 30), 0.5);
+/** Reference check runs a person may start: 6 in a row, then one every 5 minutes (each run asks the indexes once per entry). */
+export const refCheckLimiter = new RateLimiter('refcheck', n(process.env.RL_REFCHECK_BURST, 6), 1 / 300);
 /** at most 2 concurrent compiles per client (per node). */
 export const compileGate = new ConcurrencyGate(n(process.env.RL_COMPILE_CONCURRENCY, 2));
 /** Optional per-client compile budget (ALDINE_COMPILE_PER_MIN, e.g. for a public

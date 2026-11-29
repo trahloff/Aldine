@@ -4,6 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildZip } from '../../apps/server/test/zip.mjs';
+import { refcheckMock } from './mock-refcheck.mjs';
 
 const KEY = 'test-key-123';
 const USER = 777;
@@ -45,6 +46,9 @@ const server = http.createServer((req, res) => {
     res.writeHead(code, { 'content-type': typeof body === 'string' ? 'text/plain' : 'application/json', ...headers });
     res.end(buf);
   };
+
+  // --- Mock indexes for the reference check ---
+  if (refcheckMock(url, send)) return;
 
   // --- Mock Anthropic Messages API (for AI error-fix tests) ---
   if (url.pathname === '/v1/messages' && req.method === 'POST') {

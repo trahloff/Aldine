@@ -46,6 +46,7 @@ releases, not a build of `main`.
 | The same, with `ALDINE_DATASTORE=json` (the default before 1.7) | `META_DIR`: `users.json`, `sessions.json`, `tokens.json` and the other flat files (`opens.json`, `activity.json`, `invitations.json` among them), `meta/<id>.json`, `comments/<id>.json` | JSON |
 | The same, with `DATABASE_URL` set | the Postgres database | tables Aldine creates |
 | Collaboration state | `META_DIR/yjs/`, one `.ybin` file per document | Yjs binary update |
+| The last reference check of each branch | `META_DIR/refcheck/<id>/`, one file per branch | JSON, experimental: rebuilt by the next check |
 | Signing secret for PDF links and sign-in device cookies | `META_DIR/output-signing-secret`, unless `ALDINE_SIGNING_SECRET` is set | text |
 | Caches | `CACHE_DIR`: template-repository checkouts, downloaded venue kits | disposable |
 
@@ -160,8 +161,8 @@ one app node with them is not a supported topology
 
 ## Agent API (MCP tools)
 
-The MCP endpoint (`ALDINE_MCP=1`, [AGENT_API.md](AGENT_API.md)) serves 20
-tools, 23 with `ALDINE_MCP_SYNC=1`. The schema a client reads from `tools/list` is the contract:
+The MCP endpoint (`ALDINE_MCP=1`, [AGENT_API.md](AGENT_API.md)) serves 26
+tools, 29 with `ALDINE_MCP_SYNC=1`. The schema a client reads from `tools/list` is the contract:
 
 | Tools | Parameters |
 |---|---|
@@ -179,6 +180,12 @@ tools, 23 with `ALDINE_MCP_SYNC=1`. The schema a client reads from `tools/list` 
 | `add_comment` | `project?`, `branch?`, `path`, `quote`, `occurrence?`, `body`, `suggestion?` |
 | `reply_comment` | `project?`, `comment_id`, `body` |
 | `resolve_comment` | `project?`, `comment_id`, `resolved?` |
+| `assign_comment` | `project?`, `comment_id`, `to` |
+| `edit_comment` | `project?`, `comment_id`, `reply_index?`, `body?`, `suggestion?` |
+| `delete_comment` | `project?`, `comment_id` |
+| `accept_suggestion` | `project?`, `comment_id`, `message?`, `force?` |
+| `list_people` | `project?` |
+| `check_references` (experimental, below) | `project?`, `branch?` |
 | `sync_status`, `push`, `pull` (with `ALDINE_MCP_SYNC=1`) | `project?` |
 
 From 1.0, within 1.x: no tool is removed or renamed; no parameter is removed,
@@ -186,6 +193,10 @@ renamed or made required; no result field is removed; the error names
 `version_conflict`, `stale_anchor` and `ambiguous_anchor` stay. A minor
 release may add tools, optional parameters and result fields. Tool
 descriptions are wording for Claude and may change.
+
+**Experimental:** `check_references` and the shape of its result (the
+reference check, [REFERENCE_CHECK.md](REFERENCE_CHECK.md)) may change or go
+in any release until the maintainer declares them stable.
 
 ## Plugin API
 

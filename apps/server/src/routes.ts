@@ -28,6 +28,8 @@ import { listAllTemplates, resolveTemplateSeed, type TemplateSeed } from './temp
 import { warmVenueCache } from './catalog.js';
 import { PersonalRepoError, addPersonalRepo, loadPersonalRepos, personalLimit, personalStates, personalView, removePersonalRepo, startTemplateRepoRefresh, syncAllTemplateRepos, syncPersonalRepos, templateRepoStates, templateVisibleTo } from './templaterepos.js';
 import { addReference, fetchBibEntry, searchWorks } from './references.js';
+import { registerReferenceCheckRoutes } from './refcheck-routes.js';
+import { isVerifiedPath, VERIFIED_FILE } from './refcheck.js';
 import { bibIndex, labelIndex, wordCount } from './indexes.js';
 import { unzip, zipEntryCount, ZipError } from './unzip.js';
 import { IMPORT_LIMIT } from './importlimit.js';
@@ -97,6 +99,18 @@ const TOKEN_PROJECT_WRITES = new Set([
   'POST /api/projects/:id/comments/:cid/accept',
   'DELETE /api/projects/:id/comments/:cid',
 ]);
+/** Whether a write names references.verified (refcheck.ts): a mark must be a person's own, so no token writes it, not even its owner's. */
+async function touchesVerifiedMarks(req: any, projectId: string): Promise<boolean> {
+  const b = req.body ?? {};
+  const q = req.query ?? {};
+  if ([b.path, b.from, b.to, b.file, q.path].some(isVerifiedPath)) return true;
+  if (req.routeOptions.url === '/api/projects/:id/comments/:cid/accept') {
+    const c = await comments.getComment(projectId, req.params.cid).catch(() => null);
+    return !!c && isVerifiedPath(c.file);
+  }
+  return false;
+}
+
 function tokenMayUseProjectRoute(method: string, route: string | undefined): boolean {
   if (!route) return false;
   if (method === 'GET' || method === 'HEAD') return !/^\/api\/projects\/:id\/(remote|github)\//.test(route);
@@ -936,6 +950,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       }
       if (scope && !tokenMayUseProjectRoute(req.method, req.routeOptions.url)) {
         return reply.code(403).send({ error: 'Access tokens cannot use this route — sign in to do this' });
+      }
+      if (scope && req.method !== 'GET' && req.method !== 'HEAD' && await touchesVerifiedMarks(req, id)) {
+        return reply.code(403).send({ error: `Access tokens cannot change ${VERIFIED_FILE}: a person marks an entry as verified by hand in the Cite panel` });
       }
       if (user.guest && !guestMay(req.method, route)) {
         return reply.code(403).send({ error: route === '/api/projects/:id/compile' ? GUEST_NO_TYPESET : GUEST_REFUSED, code: 'guest' });
@@ -3192,6 +3209,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       return reply.code(502).send({ error: err.message });
     }
   });
+
+  // ---------- reference check (refcheck-routes.ts) ----------
+  registerReferenceCheckRoutes(app, { reqUser, commitAuthor: (req) => commitAuthor(req) });
 
   // ---------- review comments ----------
   /** Someone who can only view has a read-only socket, so their client's bump

@@ -12,6 +12,8 @@ import { importPath } from './util.js';
 export type { Reply, Comment } from './db/types.js';
 
 const MAX_COMMENTS = 2000;
+/** Characters of quoted text a comment keeps; a longer anchor cannot be found again to accept its suggestion. */
+export const MAX_QUOTE = 2000;
 /** Characters in a comment, a reply or a suggestion. The routes refuse
  *  longer text, so the caps below never cut what a person wrote. */
 export const MAX_COMMENT_TEXT = 20000;
@@ -56,7 +58,7 @@ export async function addComment(projectId: string, c: Omit<Comment, 'id' | 'cre
     ...c,
     body: cap(c.body, MAX_COMMENT_TEXT)!,
     suggestion: cap(c.suggestion, MAX_COMMENT_TEXT),
-    anchor: { ...c.anchor, quote: cap(c.anchor.quote ?? '', 2000)! },
+    anchor: { ...c.anchor, quote: cap(c.anchor.quote ?? '', MAX_QUOTE)! },
     id: crypto.randomBytes(8).toString('base64url'),
     createdAt: new Date().toISOString(),
     resolved: false,
