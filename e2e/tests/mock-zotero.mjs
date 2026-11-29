@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildZip } from '../../apps/server/test/zip.mjs';
 import { refcheckMock } from './mock-refcheck.mjs';
+import { createZoteroOAuthMock } from './mock-zotero-oauth.mjs';
 
 const KEY = 'test-key-123';
 const USER = 777;
@@ -38,7 +39,12 @@ const BIB_BIBTEX = `@article{turing1950,
 }
 `;
 
-const server = http.createServer((req, res) => {
+const oauth = createZoteroOAuthMock({ userID: USER, username: 'testuser' });
+
+const server = http.createServer(async (req, res) => {
+  // The OAuth key exchange (Connect to Zotero); the key it hands out then
+  // reads the same library as KEY.
+  if (await oauth.handle(req, res, `http://localhost:${port}`)) return;
   const auth = req.headers['zotero-api-key'];
   const url = new URL(req.url, 'http://x');
   const send = (code, body, headers = {}) => {
@@ -113,10 +119,10 @@ const server = http.createServer((req, res) => {
     return res.end(VENUE_KIT);
   }
 
-  if (auth !== KEY) return send(403, { error: 'bad key' });
+  if (auth !== KEY && !oauth.accepts(auth)) return send(403, { error: 'bad key' });
 
   if (url.pathname === '/keys/current') {
-    return send(200, { userID: USER, username: 'testuser', access: { user: { library: true } } });
+    return send(200, { key: auth, userID: USER, username: 'testuser', access: auth === KEY ? { user: { library: true } } : oauth.access });
   }
   if (url.pathname === `/users/${USER}/groups`) {
     return send(200, [{ id: 4242, data: { name: 'Space Lab' } }]);

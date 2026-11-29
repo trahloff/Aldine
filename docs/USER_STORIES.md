@@ -249,6 +249,11 @@ in `auth-tests/auth.spec.ts`. Issue #241.*
 - **REF-4** — I search my Zotero library and insert a citation from a panel.
 - **REF-5** — When my paper doesn't load the Zotero `.bib`, the panel says so
   and adds the line for me, for biblatex or BibTeX; the citations then resolve.
+- **REF-6** — I press Connect to Zotero, approve read-only access at Zotero,
+  and come back to the library picker without copying a key; Disconnect
+  deletes that key at Zotero. Without the server's Zotero application I get a
+  prefilled key link and the boxes to tick. *(`95-zotero-connect.spec.ts`,
+  against `e2e/tests/mock-zotero-oauth.mjs`)*
 
 ## Review mode (REV)
 

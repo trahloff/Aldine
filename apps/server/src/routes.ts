@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import * as store from './store.js';
 import * as gitops from './gitops.js';
 import * as zotero from './zotero.js';
+import * as zoteroOAuth from './zotero-oauth.js';
 import { bibLoadState, addBibLoad, referenceTarget, paperBibFormat } from './bibload.js';
 import { runnerConfigured, runnerAllowed, mayRunIn, commandProblem, enqueue, queueProblem, jobView, lastJob, stopJob } from './runner.js';
 import { compileProject, compileStatus, synctexLookup, formatText, type FormatRefusal, forgetPdfUrls, compilerInfo, typesetsSettled, withBranchTypesetsClosed, isBranchClosed, stopTypeset, CompilerUnavailableError } from './compile.js';
@@ -3015,11 +3016,26 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     return meta?.zotero && !meta.deletedAt && isOwner(meta, reqUser(req)) ? meta.zotero.apiKey : null;
   };
 
-  app.get('/api/zotero/key', async (req, reply) => {
+  /** The account's projects whose link syncs through `apiKey`: a revoked key stops them. */
+  const projectsOnKey = async (req: any, apiKey: string) => {
+    let n = 0;
+    for (const meta of await store.listProjects()) {
+      if (!meta.deletedAt && meta.zotero?.apiKey === apiKey && isOwner(meta, reqUser(req))) n++;
+    }
+    return n;
+  };
+  // `oauth`: this server can connect through Zotero's sign-in; `viaOAuth`:
+  // the saved key came from it. `?linked=1` adds the projects that sync on it.
+  app.get<{ Querystring: { linked?: string } }>('/api/zotero/key', async (req, reply) => {
     const account = zoteroAccount(req, reply);
     if (!account) return;
     const saved = await zotero.savedKey(account);
-    return saved ? { saved: true, userID: saved.userID, username: saved.username ?? null } : { saved: false };
+    const oauth = zoteroOAuth.configured();
+    if (!saved) return { saved: false, oauth };
+    return {
+      saved: true, userID: saved.userID, username: saved.username ?? null, oauth, viaOAuth: saved.oauth === true,
+      ...(req.query?.linked === '1' ? { linkedProjects: await projectsOnKey(req, saved.apiKey) } : {}),
+    };
   });
   app.put<{ Body: { apiKey?: unknown } }>('/api/zotero/key', async (req, reply) => {
     const account = zoteroAccount(req, reply);
@@ -3030,16 +3046,90 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const info = await zotero.validateKey(apiKey);
       await zotero.saveKey(account, { apiKey, userID: info.userID, username: info.username });
       const groups = await zotero.listGroups(apiKey, info.userID);
-      return { saved: true, userID: info.userID, username: info.username ?? null, groups };
+      return { saved: true, userID: info.userID, username: info.username ?? null, groups, groupAccess: zotero.readsGroups(info.access) };
     } catch (err: any) {
       return reply.code(400).send({ error: err.message });
     }
   });
-  app.delete('/api/zotero/key', async (req, reply) => {
+  // `?revoke=1` also deletes the key at Zotero, for a key Aldine created
+  // through OAuth only: a pasted key may be in use elsewhere.
+  app.delete<{ Querystring: { revoke?: string } }>('/api/zotero/key', async (req, reply) => {
     const account = zoteroAccount(req, reply);
     if (!account) return;
+    const saved = req.query?.revoke === '1' ? await zotero.savedKey(account) : null;
+    const revoked = saved?.oauth ? await zotero.revokeKey(saved.apiKey) : undefined;
     await zotero.forgetKey(account);
-    return { ok: true };
+    return revoked === undefined ? { ok: true } : { ok: true, revoked };
+  });
+
+  // ---- "Connect to Zotero": OAuth 1.0a key exchange (zotero-oauth.ts) ----
+  // The request token's secret rides in this HttpOnly cookie only, so any
+  // replica can finish the callback. With accounts on, the cookie is also
+  // bound to the session that started it: a callback in another session, or
+  // a token planted by another site, saves nothing.
+  const ZOTERO_STATE = 'aldine_zotero_oauth';
+  const zoteroStateCookie = (value: string, maxAge: number) =>
+    `${ZOTERO_STATE}=${value}; HttpOnly; SameSite=Lax; Path=${auth.COOKIE_PATH}; Max-Age=${maxAge}${auth.SECURE_COOKIES ? '; Secure' : ''}`;
+  const zoteroCallbackUrl = (req: FastifyRequest) => `${publicBase(req)}/api/zotero/oauth/callback`;
+  /** Where the callback returns: the project the connect started in, else account settings (or Home without accounts). */
+  const zoteroReturn = (projectId: unknown) => typeof projectId === 'string' && PROJECT_ID_RE.test(projectId)
+    ? `/p/${projectId}?zotero=connected`
+    : auth.AUTH_ENABLED ? '/?account=zotero&zotero=connected' : '/';
+
+  app.post<{ Body: { projectId?: unknown } }>('/api/zotero/oauth/start', async (req, reply) => {
+    if (!zoteroOAuth.configured()) return reply.code(404).send({ error: 'Connecting through Zotero is not set up on this server. Paste a Zotero API key instead.' });
+    const account = zoteroAccount(req, reply);
+    if (!account) return;
+    const sid = auth.AUTH_ENABLED ? auth.sidFromRequest(req.headers.cookie) : undefined;
+    if (auth.AUTH_ENABLED && (!sid || (req as any)._tokenScope)) return reply.code(403).send({ error: 'Connect Zotero from the browser you are signed in with.' });
+    if (!(await loginLimiter.take(clientKey(req, account)))) return reply.code(429).send({ error: 'Too many attempts. Wait a moment and try again.' });
+    let host = 'Aldine';
+    try { host = new URL(publicBase(req)).host || host; } catch { /* the name is cosmetic */ }
+    try {
+      const { token, secret } = await zoteroOAuth.requestToken(zoteroCallbackUrl(req));
+      const state = { t: token, s: secret, r: zoteroReturn(req.body?.projectId), ...(sid ? { b: auth.linkBinding(sid, 'zotero', token) } : {}) };
+      reply.header('set-cookie', zoteroStateCookie(Buffer.from(JSON.stringify(state)).toString('base64url'), 600));
+      return { url: zoteroOAuth.authorizeUrl(token, `Aldine (${host})`) };
+    } catch (err: any) {
+      req.log.warn({ err: err?.message }, 'Zotero OAuth request token failed');
+      return reply.code(502).send({ error: err instanceof zoteroOAuth.ZoteroOAuthError ? err.message : 'Zotero could not be reached. Try again in a moment.' });
+    }
+  });
+
+  app.get<{ Querystring: Record<string, string | undefined> }>('/api/zotero/oauth/callback', async (req, reply) => {
+    const failed = (code: number, error: string, back = auth.AUTH_ENABLED ? '/?account=zotero' : '/') =>
+      signInFailed(req, reply, code, error, 'Zotero not connected', { href: back.replace(/[?&]zotero=connected$/, ''), label: back.startsWith('/p/') ? 'Back to the project' : 'Back to Aldine' });
+    if (!zoteroOAuth.configured()) return failed(404, 'Connecting through Zotero is not set up on this server.');
+    let state: { t?: unknown; s?: unknown; r?: unknown; b?: unknown } = {};
+    try { state = JSON.parse(Buffer.from(auth.parseCookies(req.headers.cookie)[ZOTERO_STATE] || '', 'base64url').toString('utf8')); } catch { /* no attempt */ }
+    // One callback per attempt: a replayed one finds no cookie.
+    reply.header('set-cookie', zoteroStateCookie('', 0));
+    const back = typeof state.r === 'string' && (/^\/p\/[a-z0-9]{4,20}\?zotero=connected$/.test(state.r) || state.r === '/?account=zotero&zotero=connected' || state.r === '/') ? state.r : '/';
+    const q = req.query;
+    if (typeof state.t !== 'string' || typeof state.s !== 'string' || typeof q.oauth_token !== 'string' || q.oauth_token !== state.t) {
+      return failed(400, 'This Zotero connection expired or was started elsewhere. Start it again from the Zotero panel.', back);
+    }
+    let account = 'local';
+    if (auth.AUTH_ENABLED) {
+      const sid = auth.sidFromRequest(req.headers.cookie);
+      const user = sid ? await auth.verifyToken(sid) : null;
+      if (!user || !sid || !auth.linkBindingMatches(typeof state.b === 'string' ? state.b : undefined, sid, 'zotero', state.t)) {
+        return failed(400, 'You were signed out, or signed in to another account, while connecting Zotero. Sign in again and connect it once more.', back);
+      }
+      account = user.id;
+    }
+    if (typeof q.oauth_verifier !== 'string' || !q.oauth_verifier) {
+      return failed(400, 'Zotero did not approve the connection, so nothing was connected.', back);
+    }
+    try {
+      const { key } = await zoteroOAuth.accessToken(state.t, state.s, q.oauth_verifier);
+      const info = await zotero.validateKey(key);
+      await zotero.saveKey(account, { apiKey: key, userID: info.userID, username: info.username, oauth: true });
+    } catch (err: any) {
+      req.log.warn({ err: err?.message }, 'Zotero OAuth exchange failed');
+      return failed(502, err instanceof zoteroOAuth.ZoteroOAuthError ? err.message : 'Zotero did not hand over a working key. Try again in a moment.', back);
+    }
+    return reply.redirect(`${config.basePath}${back}`);
   });
 
   app.post<{ Body: { apiKey?: string; projectId?: string } }>('/api/zotero/validate', async (req, reply) => {
@@ -3050,7 +3140,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     try {
       const info = await zotero.validateKey(apiKey);
       const groups = await zotero.listGroups(apiKey, info.userID);
-      return { ...info, groups };
+      // Not `...info`: Zotero's /keys/current answer carries the key itself.
+      return { userID: info.userID, username: info.username ?? null, groups, groupAccess: zotero.readsGroups(info.access) };
     } catch (err: any) {
       return reply.code(400).send({ error: err.message });
     }

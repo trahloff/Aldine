@@ -184,7 +184,7 @@ export default function Home() {
   const [creating, setCreating] = useState<{ template?: string } | null>(null);
   const [sharing, setSharing] = useState<ProjectSummary | null>(null);
   const [showAccount, setShowAccount] = useState(false);
-  const [accountFocus, setAccountFocus] = useState<'sign-in' | undefined>();
+  const [accountFocus, setAccountFocus] = useState<'sign-in' | 'zotero' | undefined>();
   // Back from connecting a sign-in method: …/?account=sign-in&connected=<provider>.
   useEffect(() => {
     if (params.get('account') !== 'sign-in' || !user) return;
@@ -197,6 +197,19 @@ export default function Home() {
     setShowAccount(true);
     const label = connected ? providers.find((p) => p.id === connected)?.label : undefined;
     if (label) toast(`${label} is connected. You can sign in with it from now on.`, 'ok');
+  }, [params, user]);
+  // Back from Connect to Zotero in account settings: …/?account=zotero&zotero=connected,
+  // or without `zotero` from the page that says it failed.
+  useEffect(() => {
+    if (params.get('account') !== 'zotero' || !user) return;
+    const connected = params.get('zotero') === 'connected';
+    const next = new URLSearchParams(params);
+    next.delete('account');
+    next.delete('zotero');
+    setParams(next, { replace: true });
+    setAccountFocus('zotero');
+    setShowAccount(true);
+    if (connected) toast('Zotero is connected. Link a library from any project’s Zotero panel.', 'ok');
   }, [params, user]);
   const [importFrom, setImportFrom] = useState<RemoteProviderId | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
