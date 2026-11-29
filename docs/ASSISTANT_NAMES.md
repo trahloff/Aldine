@@ -28,6 +28,11 @@ Agent-client: ChatGPT
   `oauth-add-client`). It is the name the person saw on the consent page
   and approved.
 
+When a git host refuses a push and the owner combines the unpushed
+commits into one, that commit has one author. Each assistant commit in it
+becomes a co-author line instead: `Co-authored-by: ChatGPT (for Ada
+Lovelace) <assistant@aldine.local>`.
+
 ## Where the name shows
 
 - History rows and the diff dialog.
