@@ -130,13 +130,14 @@ jobs:
         id: browsers
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-      - name: Install Chromium
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium-firefox
+      # Firefox: 95-begin-enter types the same keys in both, as the editor's input handling differs
+      - name: Install Chromium and Firefox
         if: steps.browsers.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-      - name: Install Chromium's system libraries
+        run: npx playwright install --with-deps chromium firefox
+      - name: Install the browsers' system libraries
         if: steps.browsers.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+        run: npx playwright install-deps chromium firefox
       - name: Configure git identity (the specs commit to their own fixture repos)
         run: |
           git config --global user.email ci@aldine.local

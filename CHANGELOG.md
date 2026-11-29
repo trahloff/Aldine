@@ -63,6 +63,12 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   commit, the client it came through.
 
 ### Fixed
+- Enter on a line ending in `\begin{…}` closes the environment after its
+  brace, once. With the caret before the `}` that came with `{`, as after
+  typing an environment's name, the `\end{…}` went in front of that brace,
+  which then trailed the `\end`, and the `\begin` lost it; Enter at the start
+  of the line put an `\end{…}` before the `\begin`. Enter after a `\begin`
+  whose `\end` is already there now just starts a new line (#439).
 - HTML, CSS, JavaScript, R, Julia, MATLAB, shell, Stata, SQL, C and
   notebook files now open in the editor instead of the download panel, and
   the assistant's `project_structure` no longer marks them as binary while
