@@ -99,5 +99,29 @@ eq(diverged.diverged, true, 'a host with newer commits is reported');
 eq(rg('rev-parse', 'main'), mine, 'and main is left alone');
 check(!rg('branch', '--list', 'my-version-z'), 'without a kept branch');
 
+// assistant commits keep which assistant wrote for whom, as co-author names
+sg('pull', '-q', 'origin', 'main');
+await gitops.pullFromRemote(id, 'main', url);
+await gitops.pushToRemote(id, 'main', url);
+const agent = async (rel, who, client) => {
+  fs.writeFileSync(path.join(repo, rel), `${rel}\n`);
+  return gitops.commitAll(id, 'main', gitops.agentCommitMessage(`edit ${rel}`, who, client), gitops.AGENT_COMMIT_AUTHOR);
+};
+await agent('a1.tex', 'Ada Lovelace', 'ChatGPT');
+await agent('a2.tex', 'Grace Hopper', 'Claude Code');
+await agent('a3.tex', 'Ada Lovelace', null);
+await commit('p1.tex', 'p\n', { name: 'Grace', email: 'grace@example.edu' });
+const withAgents = await gitops.combineUnpushed(id, 'main', url, 'my-version-a', 'Combined', { name: 'Ada', email: 'ada@example.edu' });
+eq(withAgents.combined, 4, 'four commits combined');
+const body = rg('log', '-1', '--format=%B', 'main');
+check(body.includes('Co-authored-by: ChatGPT (for Ada Lovelace) <assistant@aldine.local>'), 'the ChatGPT commit keeps its client and person');
+check(body.includes('Co-authored-by: Claude Code (for Grace Hopper) <assistant@aldine.local>'), 'the Claude Code commit too');
+check(body.includes('Co-authored-by: Assistant (for Ada Lovelace) <assistant@aldine.local>'), 'a commit without a client still names its person');
+check(!/Co-authored-by: Assistant <assistant@aldine.local>/.test(body), 'no bare Assistant co-author');
+check(body.includes('Co-authored-by: Grace <grace@example.edu>'), 'people stay co-authors');
+const row = (await gitops.log(id, 'main', 1))[0];
+check(row.coAuthors.includes('ChatGPT (for Ada Lovelace)'), 'History reads the assistant co-author');
+eq(gitops.combinedAuthors('\x1eAssistant\x1fassistant@aldine.local\x1fAda <x>\x1fEvil (for Bob)\x1f'), ['Evil for Bob (for Ada x) <assistant@aldine.local>'], 'a client cannot write the person half, a person cannot add an address');
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('combine-unpushed: all assertions passed');

@@ -1269,7 +1269,9 @@ async function resetMain(id: string, remoteBranch: string, tokenUrl: string, kee
  * branch `keepAs` (never pushed). `null` from `combined` when there was
  * nothing to combine. Needs the remote head to be an ancestor of main:
  * newer commits on the host are pulled first. Commit edits first; others'
- * authorship goes into Co-authored-by trailers.
+ * authorship goes into Co-authored-by trailers, an assistant's as
+ * "ChatGPT (for Ada)" so the combined commit still says which assistant
+ * wrote for whom.
  */
 export async function combineUnpushed(id: string, remoteBranch: string, tokenUrl: string, keepAs: string, message: string, author?: CommitAuthor): Promise<{ combined: number; kept: string | null; hash: string | null; forked: string[]; diverged?: true }> {
   if (!BRANCH_RE.test(remoteBranch)) throw new Error('bad branch name');
@@ -1292,7 +1294,7 @@ export async function combineUnpushed(id: string, remoteBranch: string, tokenUrl
     // Local branches started inside the range still carry its commits; merging one into main brings them back.
     const forked = (await g.raw(['for-each-ref', '--format=%(refname:short)', '--contains', commits[0], 'refs/heads']))
       .split('\n').map((l) => l.trim()).filter((b) => b && b !== 'main');
-    const authors = (await g.raw(['log', '--format=%an <%ae>%n%(trailers:key=Co-authored-by,valueonly)', range])).split('\n').map((l) => l.trim()).filter(Boolean);
+    const authors = combinedAuthors(await g.raw(['log', `--format=%x1E%an%x1F%ae%x1F${REQUESTER_FORMAT}%x1F${COMBINE_CLIENT_FORMAT}%x1F${COMBINE_COAUTHOR_FORMAT}`, range]));
     const kept = await freeBranchName(id, keepAs);
     const dir = branchDir(id, kept);
     fs.mkdirSync(path.dirname(dir), { recursive: true });
@@ -1313,6 +1315,27 @@ export async function combineUnpushed(id: string, remoteBranch: string, tokenUrl
       throw err;
     }
   });
+}
+
+const COMBINE_CLIENT_FORMAT = `%(trailers:key=${AGENT_CLIENT_TRAILER},valueonly,separator=%x2C )`;
+const COMBINE_COAUTHOR_FORMAT = '%(trailers:key=Co-authored-by,valueonly,separator=%x1D)';
+
+/** Everyone who wrote in `git log` records of the combine format, as
+ *  Co-authored-by values. The combined commit has one author, so an
+ *  assistant commit's On-behalf-of and Agent-client move into its
+ *  co-author name: "ChatGPT (for Ada) <assistant@aldine.local>". */
+export function combinedAuthors(raw: string): string[] {
+  const out: string[] = [];
+  for (const rec of raw.split('\x1e')) {
+    const [name = '', email = '', onBehalfOf = '', client = '', coAuthors = ''] = rec.split('\x1f').map((v) => v.trim());
+    if (!name) continue;
+    if (isAgentAuthor(name)) {
+      const label = `${agentClientName(client) || AGENT_COMMIT_AUTHOR}${onBehalfOf ? ` (for ${onBehalfOf.replace(/[<>]/g, '')})` : ''}`;
+      out.push(`${label} <${email}>`);
+    } else out.push(`${name} <${email}>`);
+    out.push(...coAuthors.split('\x1d').map((v) => v.trim()).filter(Boolean));
+  }
+  return out;
 }
 
 /** Pull (fetch + merge) the remote branch into local `main`. Reports conflicts. */

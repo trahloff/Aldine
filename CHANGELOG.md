@@ -18,6 +18,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   shortcut in a narrow pane (the tooltip keeps it).
 - The command palette cuts a long file path in its folders, so the file name
   stays readable.
+- Combining unpushed commits into one, after a git host refused a push,
+  keeps which assistant wrote for whom: an assistant commit becomes a
+  co-author such as "ChatGPT (for Ada)" on the combined commit. Before, it
+  became a bare "Assistant" co-author and lost its client and person.
 
 ### Changed
 - The "publish to a git host" hint shows once per browser instead of once per
