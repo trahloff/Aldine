@@ -75,7 +75,7 @@ import Outline from '../components/Outline';
 import MemoryWarnings, { hasLintWarnings } from '../components/MemoryWarnings';
 import type { OutlineEntry } from '../editor/visual/outline';
 import { mainDocuments, relativePath, setCompletionFiles } from '../editor/completions';
-import { asPng, KEPT_TYPES, pastedImagePath, placeSnippet } from '../editor/pasteImage';
+import { asPng, freePath, KEPT_TYPES, labelsIn, lacksGraphicx, pastedImagePath, placeSnippet, uniqueLabel, figureLabel } from '../editor/pasteImage';
 import PasteImageDialog from '../components/PasteImageDialog';
 import { toBase64 } from '../util/upload';
 import { SPELLCHECK, SPELLCHECK_LANG, spellLangKnown } from '../editor/spellcheck';
@@ -155,9 +155,10 @@ const SESSION_ENDED: ProjectLoadError = { reason: 'signed-out', message: 'Sign i
  *  dialog leaves for its exit animation has no role. */
 const dialogOpen = () => !!document.querySelector('[role="dialog"][aria-modal="true"]');
 
-/** `linkProblem`: why the share link the page was opened with let nobody in. */
 /** The upload limit the file tree has too. */
 const MAX_PASTED_IMAGE = 10 * 1024 * 1024;
+
+/** `linkProblem`: why the share link the page was opened with let nobody in. */
 
 export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const { id = '' } = useParams();
@@ -2186,7 +2187,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const onPasteImage = (image: File) => {
     if (locked || zoteroBib || !activeFile || !/\.tex$/i.test(activeFile)) return false;
     if (image.size > MAX_PASTED_IMAGE) { toast('The pasted image is larger than 10 MB', 'error'); return true; }
-    setPastedImage({ image, path: pastedImagePath(image.type, new Date()) });
+    const taken = new Set(files.map((f) => f.path));
+    setPastedImage({ image, path: freePath(pastedImagePath(image.type, new Date()), (p) => taken.has(p)) });
     return true;
   };
   const insertPastedImage = async (image: File, path: string, figure: boolean): Promise<string | null> => {
@@ -2208,13 +2210,21 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     }
     const root = project.rootFile ?? '';
     const graphicsPath = relativePath(root.includes('/') ? root.slice(0, root.lastIndexOf('/')) : '', path);
+    const projectLabels = figure ? await api.labels(id, branch).catch(() => []) : [];
     setPastedImage(null);
-    if (!codeRef.current?.insertBesideCaret((before, after) => placeSnippet(graphicsPath, path, figure, before, after))) {
-      toast(`Saved ${path}, but this file cannot be changed here`, 'error');
-    } else {
-      toast(`Saved ${path}`, 'ok');
-    }
+    const inserted = codeRef.current?.insertBesideCaret((before, after, doc) => {
+      const label = uniqueLabel(figureLabel(path), new Set([...projectLabels.map((l) => l.label), ...labelsIn(doc)]));
+      return placeSnippet(graphicsPath, path, figure, before, after, label);
+    });
+    if (!inserted) toast(`Saved ${path}, but this file cannot be changed here`, 'error');
+    else toast(`Saved ${path}`, 'ok');
     void loadFiles();
+    if (inserted && root) {
+      const rootText = root === activeFile ? null : await api.readFile(id, branch, root).catch(() => null);
+      if (lacksGraphicx(rootText ?? codeRef.current?.getText() ?? '')) {
+        toast(`${root} does not load graphicx, which \\includegraphics needs: add \\usepackage{graphicx} to its preamble`, 'info');
+      }
+    }
     return null;
   };
 
