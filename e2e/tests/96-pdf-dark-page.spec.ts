@@ -1,0 +1,39 @@
+import { test, expect } from '../fixtures';
+import type { Page } from '@playwright/test';
+import { createProject, openProject, cleanup, expectTypesetOk } from './helpers';
+
+const pageFilter = (page: Page) => page.locator('.pdf-page').first().evaluate((el) => getComputedStyle(el).filter);
+
+test('Dark pages inverts the preview, keeps the file and stays on after a reload (#436)', async ({ page, request }) => {
+  const id = await createProject(request, 'Dark Pages');
+  try {
+    await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: '\\documentclass{article}\n\\begin{document}\nA page with \\emph{nothing} but text.\n\\end{document}\n' } });
+    await openProject(page, id);
+    await expectTypesetOk(page);
+    await expect(page.locator('.pdf-page').first()).toBeVisible();
+    const toggle = page.getByTestId('pdf-dark-toggle');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(await pageFilter(page)).toBe('none');
+    const href = await page.getByTestId('pdf-download').getAttribute('href');
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('pdf-pane')).toHaveClass(/pdf-pane--dark/);
+    expect(await pageFilter(page)).toBe('invert(1) hue-rotate(180deg)');
+    expect(await page.evaluate(() => localStorage.getItem('aldine.pdfDarkPage'))).toBe('1');
+    // a view setting: the download is the same file
+    expect(await page.getByTestId('pdf-download').getAttribute('href')).toBe(href);
+
+    await page.reload();
+    await expect(page.locator('.pdf-page').first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('pdf-dark-toggle')).toHaveAttribute('aria-pressed', 'true');
+    expect(await pageFilter(page)).toBe('invert(1) hue-rotate(180deg)');
+
+    await page.getByTestId('pdf-dark-toggle').click();
+    await expect(page.getByTestId('pdf-pane')).not.toHaveClass(/pdf-pane--dark/);
+    expect(await pageFilter(page)).toBe('none');
+    expect(await page.evaluate(() => localStorage.getItem('aldine.pdfDarkPage'))).toBe('0');
+  } finally {
+    await cleanup(request, id);
+  }
+});
