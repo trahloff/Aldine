@@ -86,14 +86,14 @@ await registerRoutes(app);
 await app.ready();
 const send = (method, url, payload) => app.inject({ method, url, ...(payload ? { payload } : {}) });
 
-eq((await send('GET', '/api/zotero/key')).json(), { saved: false }, 'no key saved yet');
+eq((await send('GET', '/api/zotero/key')).json(), { saved: false, oauth: false }, 'no key saved yet');
 eq((await send('PUT', '/api/zotero/key', { apiKey: 'wrong' })).statusCode, 400, 'a key Zotero refuses is not saved');
-eq((await send('GET', '/api/zotero/key')).json(), { saved: false }, 'still none');
+eq((await send('GET', '/api/zotero/key')).json(), { saved: false, oauth: false }, 'still none');
 let res = await send('PUT', '/api/zotero/key', { apiKey: KEY });
 eq([res.statusCode, res.json().username, res.json().groups], [200, 'ada', []], 'the key is checked and saved');
 check(!res.body.includes(KEY), 'the answer does not carry the key');
 res = await send('GET', '/api/zotero/key');
-eq(res.json(), { saved: true, userID: 7, username: 'ada' }, 'it is reported as saved');
+eq(res.json(), { saved: true, userID: 7, username: 'ada', oauth: false, viaOAuth: false }, 'it is reported as saved');
 check(!res.body.includes(KEY), 'and never sent back');
 
 res = await send('POST', '/api/zotero/collections', { libraryPrefix: 'users/7' });
@@ -150,7 +150,7 @@ res = await send('POST', `/api/projects/${p.id}/references/add`, { branch: 'main
 eq([res.json().bibFile, res.json().loaded, res.json().loadLine], ['references.bib', false, '\\addbibresource{references.bib}'], 'a paper that loads no .bib: references.bib, and the line it needs');
 
 eq((await send('DELETE', '/api/zotero/key')).statusCode, 200, 'the key is forgotten');
-eq((await send('GET', '/api/zotero/key')).json(), { saved: false }, 'nothing saved any more');
+eq((await send('GET', '/api/zotero/key')).json(), { saved: false, oauth: false }, 'nothing saved any more');
 const q = await store.createProject('No key');
 eq((await send('POST', `/api/projects/${q.id}/zotero/link`, { libraryPrefix: 'users/7' })).statusCode, 400, 'without a saved key a new link needs one pasted');
 res = await send('POST', '/api/zotero/collections', { libraryPrefix: 'users/7', projectId: p.id });

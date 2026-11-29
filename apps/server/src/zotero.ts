@@ -19,6 +19,12 @@ const HEADERS = (key: string) => ({ 'Zotero-API-Version': '3', 'Zotero-API-Key':
 
 export interface ZoteroKeyInfo { userID: number; username?: string; access: unknown }
 
+/** Whether the key may read any group library (`access.groups` of GET /keys/current). */
+export function readsGroups(access: unknown): boolean {
+  const groups = (access as { groups?: Record<string, { library?: boolean }> } | null)?.groups;
+  return !!groups && Object.values(groups).some((g) => g?.library === true);
+}
+
 export async function validateKey(apiKey: string): Promise<ZoteroKeyInfo> {
   const res = await fetch(`${API}/keys/current`, { headers: HEADERS(apiKey) });
   if (!res.ok) throw new Error(`Zotero rejected the key (HTTP ${res.status})`);
@@ -179,15 +185,28 @@ export async function searchItems(apiKey: string, libraryPrefix: string, q: stri
  * dir). It goes to Zotero and into a project's link, never back to a
  * browser. Without accounts the one implicit user ('local') keeps it.
  */
-export interface SavedKey { apiKey: string; userID: number; username?: string }
+/** `oauth`: Aldine created the key through Zotero's OAuth exchange, so it may revoke it. */
+export interface SavedKey { apiKey: string; userID: number; username?: string; oauth?: boolean }
 
 export async function savedKey(accountId: string): Promise<SavedKey | null> {
   const c = await db().getConnection(accountId, 'zotero');
-  return c && typeof c.apiKey === 'string' && typeof c.userID === 'number' ? { apiKey: c.apiKey, userID: c.userID, username: typeof c.username === 'string' ? c.username : undefined } : null;
+  return c && typeof c.apiKey === 'string' && typeof c.userID === 'number'
+    ? { apiKey: c.apiKey, userID: c.userID, username: typeof c.username === 'string' ? c.username : undefined, ...(c.oauth === true ? { oauth: true } : {}) }
+    : null;
 }
 
 export function saveKey(accountId: string, key: SavedKey): Promise<void> {
-  return db().setConnection(accountId, 'zotero', { apiKey: key.apiKey, userID: key.userID, ...(key.username ? { username: key.username } : {}) });
+  return db().setConnection(accountId, 'zotero', { apiKey: key.apiKey, userID: key.userID, ...(key.username ? { username: key.username } : {}), ...(key.oauth ? { oauth: true } : {}) });
+}
+
+/** Delete the key at Zotero. True when Zotero no longer knows it. */
+export async function revokeKey(apiKey: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${API}/keys/${encodeURIComponent(apiKey)}`, { method: 'DELETE', headers: HEADERS(apiKey), signal: AbortSignal.timeout(15_000) });
+    return res.ok || res.status === 404;
+  } catch {
+    return false;
+  }
 }
 
 export function forgetKey(accountId: string): Promise<void> {
