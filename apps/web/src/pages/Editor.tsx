@@ -2964,7 +2964,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                       a.click();
                     },
                   },
-                  { id: 'auto', label: 'Auto-typeset', role: 'checkbox', checked: auto, onSelect: toggleAuto, testId: 'pdf-more-auto' },
+                  { id: 'auto', label: auto ? 'Turn auto-typeset off' : 'Turn auto-typeset on', onSelect: toggleAuto, testId: 'pdf-more-auto' },
                 ]}
               >
                 <IconEllipsis width={16} height={16} />
