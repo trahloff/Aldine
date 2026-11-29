@@ -1,5 +1,6 @@
 import { test, expect } from '../fixtures';
-import { chromium, firefox, type APIRequestContext, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import { firefox, type APIRequestContext, type Page } from '@playwright/test';
 import { createProject, openProject, cleanup } from './helpers';
 
 const stored = async (request: APIRequestContext, id: string) =>
@@ -38,22 +39,17 @@ async function typeFrame(page: Page) {
   await page.keyboard.press('Enter');
 }
 
-for (const [name, browserType] of [['chromium', chromium], ['firefox', firefox]] as const) {
-  test(`Enter on a \\begin{…} line closes it once, after its brace, in ${name} (#439)`, async ({ request }, testInfo) => {
-    test.setTimeout(240_000);
-    const id = await createProject(request, `Begin Enter ${name}`);
-    const browser = await browserType.launch();
-    try {
-      await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: DOC } });
-      const page = await browser.newPage({ baseURL: testInfo.project.use.baseURL, viewport: { width: 1440, height: 900 } });
-      await openProject(page, id);
-      await expect(page.getByTestId('mode-source')).toHaveAttribute('aria-pressed', 'true');
-      await typeFrame(page);
-      await expect.poll(() => stored(request, id), { timeout: 20_000 })
-        .toBe(DOC.replace('Slides\n', 'Slides\n\n\\begin{frame}\n  Hi\n\\end{frame}\n'));
-    } finally {
-      await browser.close();
-      await cleanup(request, id);
-    }
-  });
-}
+test('Enter on a \\begin{…} line closes it once, after its brace (#439)', async ({ page, request, browserName }) => {
+  test.skip(browserName === 'firefox' && !fs.existsSync(firefox.executablePath()), 'Firefox is not installed (npx playwright install firefox)');
+  const id = await createProject(request, `Begin Enter ${browserName}`);
+  try {
+    await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: DOC } });
+    await openProject(page, id);
+    await expect(page.getByTestId('mode-source')).toHaveAttribute('aria-pressed', 'true');
+    await typeFrame(page);
+    await expect.poll(() => stored(request, id), { timeout: 20_000 })
+      .toBe(DOC.replace('Slides\n', 'Slides\n\n\\begin{frame}\n  Hi\n\\end{frame}\n'));
+  } finally {
+    await cleanup(request, id);
+  }
+});

@@ -26,7 +26,7 @@ import { agentMarks, setAgentSeen } from '../editor/agentMarks';
 import { toggleStyle, setSectionLevel, toggleItemize } from '../editor/visual/commands';
 import { commentRangesField } from '../editor/visual/suggestions';
 import { commentTips } from '../editor/commentTips';
-import { closeBeginBrace, closeBeginBraceInput, endCompletionSource, enterAtBegin } from '../editor/beginEnv';
+import { closeBeginBrace, closeBeginBraceInput, endCompletionSource, enterAtBeginKey } from '../editor/beginEnv';
 import { documentOutline, OutlineEntry } from '../editor/visual/outline';
 import type { PresenceUser } from './Presence';
 import { useToast } from './Toast';
@@ -622,7 +622,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
           // enableTooltips:false so our richer \cite hover (reference preview) is the only hover
           aldineLatex({ autoCloseTags: true, enableLinting: false, enableAutocomplete: false, enableTooltips: false }),
           latexNewlineIndent,
-          Prec.high(keymap.of([{ key: '}', run: closeBeginBrace }, { key: 'Enter', run: enterAtBegin }])),
+          Prec.high(keymap.of([{ key: '}', run: closeBeginBrace }])),
           closeBeginBraceInput,
           keyBraceGuard,
           citeHoverTooltip(projectId, branch),
@@ -688,7 +688,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
           EditorView.contentAttributes.of({ 'aria-label': `Text of ${filePath}` }),
           readOnlyComp.of(readOnly ? readOnlyDoc(ydoc) : []),
           loadGate.of(provider.isSynced ? [] : readOnlyDoc(ydoc)),
-          modeComp.of(mode === 'visual' ? visualExtensions(deps) : wrapIndent),
+          modeComp.of(mode === 'visual' ? visualExtensions(deps) : [wrapIndent, enterAtBeginKey]),
           yCollab(ytext, awareness, { undoManager }),
           publishEditorFocus(awareness),
           agentMarks(ydoc, ytext, agentSeenRef.current),
@@ -842,7 +842,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
   useEffect(() => {
     const view = viewRef.current, rc = reconfRef.current;
     if (!view || !rc) return;
-    view.dispatch({ effects: rc.modeComp.reconfigure(mode === 'visual' ? visualExtensions(rc.deps) : wrapIndent) });
+    view.dispatch({ effects: rc.modeComp.reconfigure(mode === 'visual' ? visualExtensions(rc.deps) : [wrapIndent, enterAtBeginKey]) });
   }, [mode]);
   useEffect(() => {
     const view = viewRef.current, rc = reconfRef.current;

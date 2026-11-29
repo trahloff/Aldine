@@ -78,6 +78,17 @@ describe('\\end offers the environment still open', () => {
     expect(at('\\begin{a}\n\\ending')).toBeNull();
   });
 
+  it('after a bare \\end, a following } is left alone', () => {
+    const doc = '\\begin{center}\n\\newcommand{\\x}{\\end}\n';
+    const pos = doc.indexOf('\\end}') + 4;
+    let state = EditorState.create({ doc });
+    const view = { get state() { return state; }, dispatch(spec: TransactionSpec) { state = state.update(spec).state; } } as unknown as EditorView;
+    const res = endCompletionSource(new CompletionContext(state, pos, false)) as CompletionResult;
+    const opt = res.options[0];
+    (opt.apply as (v: EditorView, c: typeof opt, f: number, t: number) => void)(view, opt, res.from, pos);
+    expect(state.doc.toString()).toBe('\\begin{center}\n\\newcommand{\\x}{\\end{center}}\n');
+  });
+
   it('accepting replaces \\end{ and the brace closeBrackets added', () => {
     const doc = '\\begin{itemize}\n\\end{}';
     let state = EditorState.create({ doc });
@@ -121,9 +132,25 @@ describe('Enter on a \\begin{…} line (#439)', () => {
   });
 
   it('tells a later \\end of the same environment from one closing an outer one', () => {
-    expect(closedLater('\n\\begin{frame}x\\end{frame}\n\\end{frame}', 'frame')).toBe(true);
-    expect(closedLater('\n\\end{document}\n\\begin{frame}\\end{frame}', 'frame')).toBe(false);
-    expect(closedLater('\n% \\end{frame}\n', 'frame')).toBe(false);
-    expect(closedLater('\nx \\begin{y}\n\\end{verbatim}', 'verbatim')).toBe(true);
+    expect(closedLater('', '\n\\begin{frame}x\\end{frame}\n\\end{frame}', 'frame')).toBe(true);
+    expect(closedLater('', '\n\\end{document}\n\\begin{frame}\\end{frame}', 'frame')).toBe(false);
+    expect(closedLater('', '\n% \\end{frame}\n', 'frame')).toBe(false);
+    expect(closedLater('', '\nx \\begin{y}\n\\end{verbatim}', 'verbatim')).toBe(true);
+    // the outer list's \end is not the inner one's
+    expect(closedLater('\\begin{itemize}\n\\item a\n', '\n\\item b\n\\end{itemize}', 'itemize')).toBe(false);
+    expect(closedLater('\\begin{itemize}\n\\item a\n', '\n\\item b\n\\end{itemize}\n\\end{itemize}', 'itemize')).toBe(true);
+  });
+
+  it('closes the inner of two nested lists', () => {
+    const outer = '\\begin{itemize}\n\\item a\n';
+    const rest = '\n\\item b\n\\end{itemize}';
+    expect(enter(`${outer}\\begin{itemize}|${rest}`).handled).toBe(false);
+    expect(enter(`${outer}\\begin{itemize|}${rest}`).text).toBe(`${outer}\\begin{itemize}\n  |\n\\end{itemize}${rest}`);
+  });
+
+  it('writes no \\end in a comment, and takes a space before the brace', () => {
+    expect(enter('% \\begin{frame|}')).toEqual({ handled: true, text: '% \\begin{frame\n|}' });
+    expect(enter('% \\begin{frame}|')).toEqual({ handled: true, text: '% \\begin{frame}\n|' });
+    expect(enter('\\begin {frame|}').text).toBe('\\begin {frame}\n  |\n\\end{frame}');
   });
 });
