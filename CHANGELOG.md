@@ -74,7 +74,7 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   theme; the selected one drew none.
 - "Jump to PDF" no longer has a double gap between its words, collaborator
   name labels use the interface font, and the command palette hides
-  shortcut hints on touch screens.
+  shortcut hints on phones.
 - HTML, CSS, JavaScript, R, Julia, MATLAB, shell, Stata, SQL, C and
   notebook files now open in the editor instead of the download panel, and
   the assistant's `project_structure` no longer marks them as binary while
@@ -98,32 +98,6 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   keeps which assistant wrote for whom: an assistant commit becomes a
   co-author such as "ChatGPT (for Ada)" on the combined commit. Before, it
   became a bare "Assistant" co-author and lost its client and person.
-
-### Changed
-- The "publish to a git host" hint shows once per browser instead of once per
-  project, so it no longer covers buttons on every new project.
-- Sign-in: the card's title is its heading again (it was drawn as a grey
-  tagline touching the single sign-on button), the single sign-on button is
-  44 px tall on touch screens like the fields, and the password reset screen
-  no longer offers single sign-on.
-- Projects: the email confirmation banner no longer overlaps the Projects
-  title; a project never typeset stands on the paper size most of the others
-  are typeset on, so the tops of a row line up; a failing title page hides its
-  page number under the error label; **Move to Trash** is no longer drawn in
-  red, since a project in the trash can be restored.
-- On a phone, the PDF pane's header fits the screen: the jumps, zoom,
-  Download and Auto-typeset move into its "…" menu, and the Editor/PDF switch
-  stays at the right edge in both views.
-- Project and Account settings open without a focus ring on the name field
-  or the first link, so a stray key can no longer rename the project.
-- Dialogs use the window's height up to 760 px instead of 70 % of it.
-- Visual mode no longer draws the grey band behind the line with the caret.
-
-### Changed
-- The sidebar shows every panel as a tab when it has room, Zotero and Fix
-  included; the "⋯" menu only appears for the panels that do not fit.
-
-### Fixed
 - References panel: a long list of paper search results scrolls again. Each
   result was squeezed to a sliver with its title and authors cut off.
 - The Outline under a long file tree is no longer squeezed to a cut-off
@@ -141,6 +115,31 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   instead of squeezing the replace field.
 - On a phone, every text field uses a 16 px font, so iOS no longer zooms the
   page when one is tapped.
+
+### Changed
+- The "publish to a git host" hint shows once per browser instead of once per
+  project, so it no longer covers buttons on every new project.
+- Sign-in: the card's title is its heading again (it was drawn as a grey
+  tagline touching the single sign-on button), the single sign-on button is
+  44 px tall on touch screens like the fields, and the password reset screen
+  no longer offers single sign-on.
+- Projects: the email confirmation banner no longer overlaps the Projects
+  title; a project never typeset stands on the paper size most of the others
+  are typeset on, so the tops of a row line up; a failing title page hides its
+  page number under the error label; **Move to Trash** is no longer drawn in
+  red, since a project in the trash can be restored.
+- On a phone, the PDF pane's header fits the screen: the jumps, zoom,
+  Download and Auto-typeset move into its "…" menu, and the Editor/PDF switch
+  stays at the right edge in both views. Sheets on a phone mark a checked
+  item with a tick.
+- Project and Account settings open without a focus ring on the name field
+  or the first link, so a stray key can no longer rename the project; Tab
+  starts at the first control and Shift+Tab stays in the dialog.
+- Dialogs use the window's height below their top offset, up to 760 px,
+  instead of 70 % of it, and their buttons stay on screen.
+- Visual mode no longer draws the grey band behind the line with the caret.
+- The sidebar shows every panel as a tab when it has room, Zotero and Fix
+  included; the "⋯" menu only appears for the panels that do not fit.
 
 ## [1.26.0] — 2026-11-26
 

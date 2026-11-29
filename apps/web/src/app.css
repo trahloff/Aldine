@@ -234,7 +234,9 @@ select.input { padding-right: 30px; text-overflow: ellipsis; }
 .modal {
   width: 440px;
   max-width: calc(100vw - 48px);
-  max-height: min(760px, calc(100dvh - 64px));
+  max-height: 70vh;
+  /* below the backdrop's 14vh top offset, with 32px left under the panel */
+  max-height: min(760px, calc(100dvh - 14vh - 32px));
   overflow: auto;
   /* the sticky action row below overlays the last 60px of the scrollport;
      scrollIntoView and focus have to land above it, with a little room */
@@ -249,7 +251,7 @@ select.input { padding-right: 30px; text-overflow: ellipsis; }
 .modal p.modal__sub { margin: 0 0 14px; color: var(--text-2); }
 .modal .legal-links { margin: 0 0 14px; }
 /* The action row stays put while a long dialog scrolls under it. The template
-   gallery and the settings list are both taller than the 70vh cap, and a
+   gallery and the settings list are both taller than the height cap, and a
    Create button that has scrolled out of sight reads as a dialog with no way
    to finish. `bottom` cancels the panel's own bottom padding so the row sits
    flush with the panel edge. */
@@ -278,6 +280,8 @@ select.input { padding-right: 30px; text-overflow: ellipsis; }
 }
 .modal .input { width: 100%; }
 .modal { --focus-gap: var(--bg-panel-raised); }
+/* the panel takes focus on open (initialFocus="panel") only to start the Tab order: no ring */
+.modal:focus { outline: none; }
 /* a scroll that reaches a dialog's end stops there instead of moving the page */
 .modal, .palette__list, .tpl-gallery { overscroll-behavior: contain; }
 
@@ -1710,7 +1714,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .palette__dir { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .palette__base { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .palette__hint { font-size: var(--text-xs); color: var(--text-2); }
-@media (hover: none) { .palette__hint { display: none; } }
+@media (hover: none) and (max-width: 640px) { .palette__hint { display: none; } }
 .palette__empty { padding: 18px; text-align: center; color: var(--text-2); font-size: var(--text-m); }
 
 /* toast — capped to the viewport; on a phone the action group drops under

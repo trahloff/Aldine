@@ -3,7 +3,7 @@ import { createPaperProject, openProject, cleanup, expectTypesetOk } from './hel
 
 /**
  * Two things a laptop-sized window used to break, both invisible to a suite
- * that only ran at one large size: a dialog taller than its 70vh cap hid its
+ * that only ran at one large size: a dialog taller than its height cap hid its
  * own action row, and the preview toolbar widened the page instead of fitting
  * the pane. Neither shows up in `toBeVisible` — a control clipped by an
  * ancestor's overflow still reports visible — so both assert geometry.
@@ -16,7 +16,8 @@ async function clippedByModal(page: import('@playwright/test').Page, selector: s
     const modal = el.closest('.modal') as HTMLElement;
     const m = modal.getBoundingClientRect();
     const r = el.getBoundingClientRect();
-    return r.bottom > m.bottom + 1 || r.top < m.top - 1;
+    // inside the dialog's scroll box, and the dialog itself inside the window
+    return r.bottom > m.bottom + 1 || r.top < m.top - 1 || r.bottom > window.innerHeight || m.bottom > window.innerHeight;
   }, selector);
 }
 
@@ -44,16 +45,39 @@ test.describe('a dialog never hides its own actions', () => {
     });
   }
 
-  test('project settings keeps Close in view in a short window', async ({ page, request }) => {
-    const id = await createPaperProject(request, 'Settings Fit');
-    try {
-      await page.setViewportSize({ width: 1180, height: 640 });
-      await openProject(page, id);
-      await page.getByTestId('project-settings-open').click();
-      await expect(page.getByTestId('settings-close')).toBeVisible();
-      expect(await clippedByModal(page, '[data-testid="settings-close"]')).toBe(false);
-    } finally { await cleanup(request, id); }
-  });
+  for (const s of [{ w: 1180, h: 640 }, { w: 1366, h: 768 }, { w: 1280, h: 800 }]) {
+    test(`project settings keeps Close in the window at ${s.w}x${s.h}`, async ({ page, request }) => {
+      const id = await createPaperProject(request, `Settings Fit ${s.h}`);
+      try {
+        await page.setViewportSize({ width: s.w, height: s.h });
+        await openProject(page, id);
+        await page.getByTestId('project-settings-open').click();
+        await expect(page.getByTestId('settings-close')).toBeVisible();
+        expect(await clippedByModal(page, '[data-testid="settings-close"]')).toBe(false);
+      } finally { await cleanup(request, id); }
+    });
+  }
+});
+
+test('project settings opens on its panel: no ring, nothing armed, and Tab stays inside', async ({ page, request }) => {
+  const id = await createPaperProject(request, 'Settings Focus');
+  try {
+    await openProject(page, id);
+    await page.getByTestId('project-settings-open').click();
+    const dialog = page.getByTestId('project-settings');
+    await expect(dialog).toBeFocused();
+    expect(await dialog.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
+    // Shift+Tab from the panel wraps to the dialog's last control instead of leaving it
+    await page.keyboard.press('Shift+Tab');
+    expect(await page.evaluate(() => !!document.activeElement?.closest('[data-testid="project-settings"]'))).toBe(true);
+    await expect(dialog).not.toBeFocused();
+    // and from a fresh open, Tab goes to the first control: the name
+    await page.keyboard.press('Escape');
+    await page.getByTestId('project-settings-open').click();
+    await expect(dialog).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#settings-name')).toBeFocused();
+  } finally { await cleanup(request, id); }
 });
 
 test.describe('the editor never scrolls sideways', () => {

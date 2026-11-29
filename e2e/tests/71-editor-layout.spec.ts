@@ -189,9 +189,10 @@ test.describe('layout on a phone', () => {
     }
   });
 
-  test('the PDF row fits the phone: the switch stays at the right, the rest is in its … menu', async ({ page, request }) => {
-    const id = await seed(request, 'Phone PDF Row');
+  for (const width of [PHONE.width, 320]) test(`the PDF row fits a ${width} px phone: the switch stays at the right, the rest is in its … menu`, async ({ page, request }) => {
+    const id = await seed(request, `Phone PDF Row ${width}`);
     try {
+      await page.setViewportSize({ width, height: PHONE.height });
       await openProject(page, id);
       await expect(page.getByTestId('typeset-status-short')).toContainText('Typeset in', { timeout: 120_000 });
       const before = (await page.getByTestId('phone-switch').boundingBox())!;
@@ -207,6 +208,7 @@ test.describe('layout on a phone', () => {
       await page.getByTestId('pdf-more').tap();
       const sheet = page.getByTestId('pdf-more-menu');
       for (const t of ['pdf-more-source', 'pdf-more-zoom-in', 'pdf-more-zoom-out', 'pdf-more-zoom-fit', 'pdf-more-download', 'pdf-more-auto']) await expect(sheet.getByTestId(t)).toBeVisible();
+      await expect(sheet.getByTestId('pdf-more-auto')).toHaveAttribute('aria-pressed', 'true');
       await sheet.getByTestId('pdf-more-zoom-in').tap();
       await expect(page.getByTestId('zoom-controls').locator('.zoom__label')).not.toHaveText('100%');
     } finally {
