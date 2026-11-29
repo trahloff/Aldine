@@ -31,7 +31,7 @@ try {
     check(!isTextFile(p), `${p} is not text`);
   }
   eq(rawFileType('figs/plot.asy'), 'text/plain; charset=utf-8', 'an .asy is served as text');
-  eq(rawFileType('docs/bench.html'), 'text/plain; charset=utf-8', 'an .html is served as plain text, never rendered');
+  eq(rawFileType('docs/bench.html'), 'application/octet-stream', 'an .html opens in the editor but is served as a download, never rendered');
 
   const meta = await store.createProject('Formats', {
     'main.tex': '\\documentclass{article}\\begin{document}\\input{figure.asy}\\end{document}\n',
