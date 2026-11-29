@@ -95,6 +95,15 @@ test.describe('preview header', () => {
       console.log('preview header', JSON.stringify(m));
       expect(m.height, JSON.stringify(m)).toBeLessThanOrEqual(36);
       expect(m.overflow, JSON.stringify(m)).toBe(false);
+      // the compact toggles fit in that row too
+      for (const testId of ['pdf-dark-toggle', 'pdf-download', 'auto-toggle']) {
+        const box = await header.getByTestId(testId).boundingBox();
+        const row = (await header.boundingBox())!;
+        expect(box, testId).not.toBeNull();
+        expect(box!.x + box!.width, testId).toBeLessThanOrEqual(row.x + row.width + 0.5);
+        expect(box!.y + box!.height, testId).toBeLessThanOrEqual(row.y + row.height + 0.5);
+      }
+      expect(Math.round((await header.getByTestId('pdf-dark-toggle').boundingBox())!.width)).toBe(24);
     } finally {
       await cleanup(request, id);
     }

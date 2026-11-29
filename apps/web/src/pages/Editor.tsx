@@ -29,7 +29,7 @@ import FileTabs from '../components/FileTabs';
 import { PluginHost, PluginPanel, type PluginErrorsAction, type PluginCommand, type PluginConfirm } from '../plugins/host';
 import { hintFor, offersUnicodeEngine } from '../editor/errorHints';
 import { unicodeFontPlan, type UnicodeFontPlan } from '../editor/unicodeFont';
-import { IconChevronDown, IconChevronLeft, IconChevronRight, IconComment, IconDownload, IconEllipsis, IconFiles, IconBook, IconHistory, IconQuote, IconRun, IconSpark, IconLayoutBoth, IconLayoutEditor, IconLayoutPdf, IconSearch, IconSidebar, IconToSource } from '../components/Icons';
+import { IconChevronDown, IconChevronLeft, IconChevronRight, IconComment, IconDownload, IconEllipsis, IconMoon, IconFiles, IconBook, IconHistory, IconQuote, IconRun, IconSpark, IconLayoutBoth, IconLayoutEditor, IconLayoutPdf, IconSearch, IconSidebar, IconToSource } from '../components/Icons';
 import CommandPalette, { Command, PaletteTrigger } from '../components/CommandPalette';
 import ConnectClaudeModal from '../components/ClaudeConnect';
 import { invalidateBibCache, invalidateLabelCache } from '../editor/latexExtras';
@@ -253,6 +253,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       return next;
     });
   }, []);
+  const [darkPage, setDarkPage] = useState(() => safeStorage.get('aldine.pdfDarkPage') === '1');
+  const toggleDarkPage = () => {
+    const next = !darkPage;
+    setDarkPage(next);
+    safeStorage.set('aldine.pdfDarkPage', next ? '1' : '0');
+  };
   const [showLog, setShowLog] = useState(false);
   // Warnings alone fold to the panel's header line; errors open it (see errorsFoldAfter).
   const [problemsOpen, setProblemsOpen] = useState(() => safeStorage.get('aldine.problemsOpen') === '1');
@@ -2918,6 +2924,16 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               <button className="zoom__label" onClick={() => zoomPdf(0)} title="Reset to fit width (0)" aria-label={`PDF zoom ${Math.round(zoom * 100)}%, click to reset`}>{Math.round(zoom * 100)}%</button>
               <button className="btn btn--ghost btn--small" onClick={() => zoomPdf(1)} title="Zoom in (+)" aria-label="Zoom in">+</button>
             </div>
+            <button
+              className={`btn btn--ghost btn--small pdf-dark-toggle${darkPage ? ' pdf-dark-toggle--on' : ''}`}
+              onClick={toggleDarkPage}
+              title={darkPage ? 'Dark pages are on: the preview shows the pages inverted, the PDF file is unchanged' : 'Show the pages dark: inverts the preview only, never the PDF file'}
+              aria-label="Dark pages"
+              aria-pressed={darkPage}
+              data-testid="pdf-dark-toggle"
+            >
+              <IconMoon />
+            </button>
             {compile.result?.pdfUrl ? (
               <a className="btn btn--ghost btn--small pdf-download" href={compile.result.pdfUrl} download={`${(project.name || 'document').replace(/[\\/:*?"<>|]/g, '-')}.pdf`} title="Download the PDF" aria-label="Download the PDF" data-testid="pdf-download"><IconDownload /></a>
             ) : (
@@ -2961,6 +2977,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             onShowErrors={shown === 'pdf' ? () => revealRef.current('editor') : undefined}
             pages={pdfPages}
             onZoom={setZoom}
+            darkPage={darkPage}
           />
         </section>
       </div>
