@@ -26,7 +26,7 @@ import { agentMarks, setAgentSeen } from '../editor/agentMarks';
 import { toggleStyle, setSectionLevel, toggleItemize } from '../editor/visual/commands';
 import { commentRangesField } from '../editor/visual/suggestions';
 import { commentTips } from '../editor/commentTips';
-import { closeBeginBrace, closeBeginBraceInput } from '../editor/beginEnv';
+import { closeBeginBrace, closeBeginBraceInput, endCompletionSource } from '../editor/beginEnv';
 import { documentOutline, OutlineEntry } from '../editor/visual/outline';
 import type { PresenceUser } from './Presence';
 import { useToast } from './Toast';
@@ -608,6 +608,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
           // registers its command list with a \cite and \ref that insert the bare name.
           autocompletion({
             override: [
+              endCompletionSource,
               latexPackageCompletions(latexCompletionSource(true)),
               keyCommandCompletionSource,
               everydayCompletionSource,

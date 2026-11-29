@@ -21,6 +21,12 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   (library access, group permissions Read Only), and says when a pasted key
   reads no group libraries. See the Zotero row in
   [deploy/README.md](deploy/README.md).
+- Typing `\end` or `\end{` lists the environments still open at the caret,
+  innermost first, so Enter closes the one you are in: `\end{itemize}`
+  inside a list, then `\end{document}`. Each entry names the line its
+  `\begin` is on. A `\begin` in a comment, in `\verb` or inside a verbatim
+  or listing body does not count, and the brace that came with `\end{` is
+  not doubled (#440).
 - **Check references** in the Cite panel and the command palette compares
   each cited entry of the `.bib` files the paper loads with Crossref,
   OpenAlex, DBLP, doi.org and arXiv, and lists only the entries that match no real
