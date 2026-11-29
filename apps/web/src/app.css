@@ -234,7 +234,7 @@ select.input { padding-right: 30px; text-overflow: ellipsis; }
 .modal {
   width: 440px;
   max-width: calc(100vw - 48px);
-  max-height: 70vh;
+  max-height: min(760px, calc(100dvh - 64px));
   overflow: auto;
   /* the sticky action row below overlays the last 60px of the scrollport;
      scrollIntoView and focus have to land above it, with a little room */
@@ -757,6 +757,7 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 /* the word count follows the typeset status, a dot between when both show */
 .pdf-status:not(:empty) + .pdf-words::before { content: '·'; color: var(--text-3); }
 .login__oauth { width: 100%; justify-content: center; gap: 8px; height: 34px; margin-bottom: 10px; }
+@media (pointer: coarse) { .login__oauth { height: 44px; } }
 .login__or { display: flex; align-items: center; gap: 8px; color: var(--text-3); font-size: var(--text-xs); margin: 6px 0 12px; }
 .login__or::before, .login__or::after { content: ''; flex: 1; height: 1px; background: var(--hairline); }
 
@@ -773,12 +774,12 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 .home__tag { color: var(--text-2); margin: 2px 0 0; font-size: var(--text-m); }
 .admin__title { margin-top: 6px; font-weight: 400; }
 .home__bar { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 28px; gap: 16px; flex-wrap: wrap; }
-.email-banner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: -12px 0 20px; padding: 10px 14px; font-size: var(--text-s); line-height: 1.45; color: var(--text); background: color-mix(in srgb, var(--accent) 8%, var(--bg-panel)); border: 1px solid var(--hairline); border-radius: var(--radius-s); }
+.email-banner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 16px 0 20px; padding: 10px 14px; font-size: var(--text-s); line-height: 1.45; color: var(--text); background: color-mix(in srgb, var(--accent) 8%, var(--bg-panel)); border: 1px solid var(--hairline); border-radius: var(--radius-s); }
 .email-banner__text { flex: 1; min-width: 14em; overflow-wrap: anywhere; }
 .email-banner--ok { background: color-mix(in srgb, var(--ok) 10%, var(--bg-panel)); }
 .email-banner--error { background: color-mix(in srgb, var(--error) 8%, var(--bg-panel)); }
 /* Home: invitations waiting for an answer, above the shelf */
-.invites-strip { margin: 6px 0 20px; padding: 10px 14px; background: var(--bg-panel); border: 1px solid var(--hairline); border-radius: var(--radius-s); }
+.invites-strip { margin: 16px 0 20px; padding: 10px 14px; background: var(--bg-panel); border: 1px solid var(--hairline); border-radius: var(--radius-s); }
 .invites-strip__title { margin: 0 0 6px; font-size: var(--text-s); font-weight: 600; color: var(--text-2); }
 .invites-strip__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .invites-strip__item { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: var(--text-s); line-height: 1.45; }
@@ -1717,6 +1718,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .palette__dir { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .palette__base { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .palette__hint { font-size: var(--text-xs); color: var(--text-2); }
+@media (hover: none) { .palette__hint { display: none; } }
 .palette__empty { padding: 18px; text-align: center; color: var(--text-2); font-size: var(--text-m); }
 
 /* toast — capped to the viewport; on a phone the action group drops under
@@ -1855,7 +1857,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .runner__log:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .runner__head { display: flex; flex-direction: column; gap: 4px; }
 .runner__title { margin: 0; font-size: var(--text-m); font-weight: 600; display: flex; align-items: center; gap: 6px; }
-.runner__badge { font-size: var(--text-xs); font-weight: 500; color: var(--text-2); border: 1px solid var(--border); border-radius: 999px; padding: 0 6px; }
+.runner__badge { font-size: var(--text-xs); font-weight: 500; color: var(--text-2); border: 1px solid var(--hairline); border-radius: 999px; padding: 0 6px; }
 .runner__suggest code { font-family: var(--font-mono); }
 .runner__summary--failed { color: var(--error); }
 .runner__errline { margin: 0 0 6px; overflow-wrap: anywhere; }
@@ -2080,8 +2082,16 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   .typeset-short--ok .typeset-short__text { display: none; }
   .typeset-short { min-width: 24px; text-align: center; }
 }
+/* A phone's PDF row has room for the status, the page, the … menu and the
+   switch; the menu holds the jumps, the zoom, Download and Auto-typeset. */
+.pdf-more { width: 24px; padding: 0; justify-content: center; }
+@media (max-width: 640px) {
+  .pane--preview > .pane__header > :is(.jump__source, [data-testid="jump-to-pdf"], .zoom, .pdf-download, .auto-toggle) { display: none; }
+  .workspace { overflow-x: clip; }
+}
 .layout-toggle .seg__btn { display: inline-flex; align-items: center; justify-content: center; padding: 4px 8px; }
 @media (pointer: coarse) { .pane__find { width: 40px; height: 40px; } }
+@media (pointer: coarse) { .pdf-more { width: 40px; height: 40px; } }
 
 /* the files tab: the tree scrolls, the outline of the open file below it */
 .sidebar__panel--files { flex-direction: column; overflow: hidden; }

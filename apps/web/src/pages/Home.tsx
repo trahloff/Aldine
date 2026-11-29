@@ -101,7 +101,20 @@ interface ImportJob {
   ctrl: AbortController;
 }
 
-const ratioOf = (p: ProjectSummary) => pageRatio(p.thumb);
+/** The page ratio most typeset projects share; A4 when none is typeset. */
+function commonRatio(projects: ProjectSummary[]): number {
+  const counts = new Map<string, { ratio: number; n: number }>();
+  for (const p of projects) {
+    if (!p.thumb) continue;
+    const ratio = pageRatio(p.thumb);
+    const key = ratio.toFixed(2);
+    const c = counts.get(key);
+    if (c) c.n++; else counts.set(key, { ratio, n: 1 });
+  }
+  let best: { ratio: number; n: number } | null = null;
+  for (const c of counts.values()) if (!best || c.n > best.n) best = c;
+  return best?.ratio ?? pageRatio(null);
+}
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
@@ -648,7 +661,7 @@ export default function Home() {
         { id: 'unarchive', label: 'Unarchive', onSelect: () => unarchive(p), testId: 'menu-unarchive' },
         { kind: 'separator' },
         ...downloads,
-        ...(canManage(p) ? [{ kind: 'separator' } as MenuEntry, { id: 'trash', label: 'Move to Trash', shortcut: trashKeys, danger: true, onSelect: () => moveToTrash(p), testId: 'menu-trash' } as MenuEntry] : []),
+        ...(canManage(p) ? [{ kind: 'separator' } as MenuEntry, { id: 'trash', label: 'Move to Trash', shortcut: trashKeys, onSelect: () => moveToTrash(p), testId: 'menu-trash' } as MenuEntry] : []),
       ];
     }
     const claimItem: MenuEntry[] = authEnabled && !p.ownerId
@@ -677,7 +690,7 @@ export default function Home() {
       ...claimItem,
       { kind: 'separator' },
       { id: 'archive', label: 'Archive', onSelect: () => archive(p), testId: 'menu-archive' },
-      { id: 'trash', label: 'Move to Trash', shortcut: trashKeys, danger: true, onSelect: () => moveToTrash(p), testId: 'menu-trash' },
+      { id: 'trash', label: 'Move to Trash', shortcut: trashKeys, onSelect: () => moveToTrash(p), testId: 'menu-trash' },
     ];
   };
 
@@ -924,7 +937,10 @@ export default function Home() {
   })();
 
   // ---------- the shelf ----------
-  const blankRatio = visible.length ? ratioOf(visible[visible.length - 1]) : pageRatio(null);
+  /** A project never typeset has no paper size of its own: it takes the one most of its neighbours are typeset on. */
+  const plainRatio = useMemo(() => commonRatio(visible), [visible]);
+  const ratioOf = (p: ProjectSummary) => (p.thumb ? pageRatio(p.thumb) : plainRatio);
+  const blankRatio = visible.length ? ratioOf(visible[visible.length - 1]) : plainRatio;
   /** Each sheet's stage, per section, recomputed only when the rows can change. */
   const stages = useMemo(() => ({
     trash: rowStages(trashVisible.map((t) => pageRatio(t.thumb)), cols),
@@ -933,7 +949,7 @@ export default function Home() {
       const withBlank = si === sections.length - 1 && blankSheet;
       return rowStages([...Array.from({ length: lead }, () => pageRatio(null)), ...s.items.map(ratioOf), ...(withBlank ? [blankRatio] : [])], cols);
     }),
-  }), [trashVisible, sections, imports.length, blankSheet, blankRatio, cols]);
+  }), [trashVisible, sections, imports.length, blankSheet, blankRatio, plainRatio, cols]);
 
   const renderShelf = () => {
     if (projects === null) {
@@ -1002,7 +1018,7 @@ export default function Home() {
               onCancel={() => { j.ctrl.abort(); setImports((cur) => cur.filter((x) => x.key !== j.key)); }} />
           ))}
           {s.items.map((p, i) => (
-              <ProjectSheet key={p.id} leaving={leaving.has(p.id)} p={p} accounts={authEnabled} myId={myId} now={now} compact={compact} tabIndex={tabIndexOf(p.id)} actions={actions} stage={stage[lead.length + i]} />
+              <ProjectSheet key={p.id} leaving={leaving.has(p.id)} p={p} accounts={authEnabled} myId={myId} now={now} compact={compact} tabIndex={tabIndexOf(p.id)} actions={actions} stage={stage[lead.length + i]} plainRatio={plainRatio} />
           ))}
           {withBlank && (
             <BlankSheet

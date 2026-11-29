@@ -200,13 +200,16 @@ interface SheetProps {
   leaving?: boolean;
   /** Height to width of the stage its row stands on. */
   stage?: number;
+  /** Height to width of the title page drawn while the project has no typeset page. */
+  plainRatio?: number;
 }
 
-export const ProjectSheet = memo(function ProjectSheet({ p, accounts, myId, now, compact, tabIndex, actions, leaving, stage }: SheetProps) {
+export const ProjectSheet = memo(function ProjectSheet({ p, accounts, myId, now, compact, tabIndex, actions, leaving, stage, plainRatio = A4 }: SheetProps) {
   const metaId = useId();
   const link = useRef<HTMLAnchorElement>(null);
   const [thumbFailed, setThumbFailed] = useState(false);
   const thumb = !thumbFailed ? p.thumb : null;
+  const ratio = thumb ? pageRatio(thumb) : plainRatio;
   const unread = isUnread(p, myId);
   const failing = p.compile?.status === 'error';
   const ownerChip = ownerChipShown(p, accounts);
@@ -220,9 +223,9 @@ export const ProjectSheet = memo(function ProjectSheet({ p, accounts, myId, now,
   // Chips and the editor's name sit above the link's cover for their titles; a click on them still opens the project.
   const forward = () => link.current?.click();
   return (
-    <li className={`sheet${leaving ? ' is-leaving' : ''}${unread ? ' sheet--unread' : ''}`} data-testid={`project-card-${p.id}`} data-id={p.id} style={sheetVars(stage, pageRatio(thumb))}>
+    <li className={`sheet${leaving ? ' is-leaving' : ''}${unread ? ' sheet--unread' : ''}`} data-testid={`project-card-${p.id}`} data-id={p.id} style={sheetVars(stage, ratio)}>
       <div className="sheet__stage">
-        <span className={`sheet__paper${thumb ? ' sheet__paper--typeset' : ''}`} style={paperStyle(pageRatio(thumb))}>
+        <span className={`sheet__paper${thumb ? ' sheet__paper--typeset' : ''}`} style={paperStyle(ratio)}>
           {thumb ? <Thumbnail id={p.id} thumb={thumb} onFail={() => setThumbFailed(true)} /> : <TitlePage title={p.name} />}
           {failing && (
             <span className="sheet__status" data-testid={`compile-error-${p.id}`}>
