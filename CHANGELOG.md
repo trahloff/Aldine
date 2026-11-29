@@ -70,6 +70,11 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   commit, the client it came through.
 
 ### Fixed
+- The focused filter on the projects page shows its focus ring in the dark
+  theme; the selected one drew none.
+- "Jump to PDF" no longer has a double gap between its words, collaborator
+  name labels use the interface font, and the command palette hides
+  shortcut hints on touch screens.
 - HTML, CSS, JavaScript, R, Julia, MATLAB, shell, Stata, SQL, C and
   notebook files now open in the editor instead of the download panel, and
   the assistant's `project_structure` no longer marks them as binary while
@@ -97,6 +102,22 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ### Changed
 - The "publish to a git host" hint shows once per browser instead of once per
   project, so it no longer covers buttons on every new project.
+- Sign-in: the card's title is its heading again (it was drawn as a grey
+  tagline touching the single sign-on button), the single sign-on button is
+  44 px tall on touch screens like the fields, and the password reset screen
+  no longer offers single sign-on.
+- Projects: the email confirmation banner no longer overlaps the Projects
+  title; a project never typeset stands on the paper size most of the others
+  are typeset on, so the tops of a row line up; a failing title page hides its
+  page number under the error label; **Move to Trash** is no longer drawn in
+  red, since a project in the trash can be restored.
+- On a phone, the PDF pane's header fits the screen: the jumps, zoom,
+  Download and Auto-typeset move into its "…" menu, and the Editor/PDF switch
+  stays at the right edge in both views.
+- Project and Account settings open without a focus ring on the name field
+  or the first link, so a stray key can no longer rename the project.
+- Dialogs use the window's height up to 760 px instead of 70 % of it.
+- Visual mode no longer draws the grey band behind the line with the caret.
 
 ### Changed
 - The sidebar shows every panel as a tab when it has room, Zotero and Fix

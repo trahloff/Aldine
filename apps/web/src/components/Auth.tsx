@@ -385,15 +385,16 @@ export function LoginScreen({ providers, passwordAuth, startWithSignUp, signupAp
       <div className="login__card">
         <h1 className="home__brand"><Wordmark height={21} /></h1>
         <p className="login__tagline">Write LaTeX together. Fast, versioned, yours.</p>
-        <h2 className="home__tag login__title">{title}</h2>
+        <h2 className="login__title">{title}</h2>
 
-        {providers.map((p) => (
+        {/* a reset is for a password; the providers stay on the sign-in and sign-up screens */}
+        {(mode === 'login' || mode === 'register') && providers.map((p) => (
           <a key={p.id} className="btn login__oauth" href={withBase(`/api/auth/oauth/${p.id}`)} onClick={onStart} data-testid={`oauth-${p.id}`}>
             {PROVIDER_ICON[p.id]}
             {p.label === 'Single sign-on' ? 'Continue with single sign-on' : `Continue with ${p.label}`}
           </a>
         ))}
-        {providers.length > 0 && passwordAuth && <div className="login__or">or</div>}
+        {(mode === 'login' || mode === 'register') && providers.length > 0 && passwordAuth && <div className="login__or">or</div>}
 
         {!passwordAuth && providers.length === 0 && (
           <p className="login__error" role="alert">No sign-in method is configured. {INSTANCE?.support ? <>Contact <SupportLink /></> : 'Contact the administrator.'}</p>

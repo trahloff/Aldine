@@ -393,6 +393,18 @@ test.describe('importing several ZIPs', () => {
 });
 
 test.describe('accessibility', () => {
+  test('the active filter shows its focus ring in the dark theme too', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('aldine.theme', 'dark'));
+    await page.goto('/');
+    const all = page.locator('.home-filter .seg__btn--active');
+    await expect(all).toBeVisible();
+    await all.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(all).toBeFocused();
+    expect(await all.evaluate((el) => getComputedStyle(el).boxShadow)).toMatch(/0px 0px 0px 4px/);
+  });
+
   for (const theme of ['dark', 'light'] as const) {
     test(`axe finds nothing on the shelf and the empty list, ${theme}`, async ({ page, request }) => {
       const id = await createProject(request, `Axe Paper ${theme}`);

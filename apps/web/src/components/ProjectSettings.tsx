@@ -178,7 +178,7 @@ export default function ProjectSettings({ project, files, mainDocs, autoTypeset,
   const close = () => { commitName(); onClose(); };
 
   return (
-    <Modal onClose={close} label="Project settings" testId="project-settings" width={560}>
+    <Modal onClose={close} label="Project settings" testId="project-settings" width={560} initialFocus="panel">
       <div>
         <h2>Project settings</h2>
         <p className="modal__sub">Changes save as you make them.</p>

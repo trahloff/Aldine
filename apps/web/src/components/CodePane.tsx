@@ -262,7 +262,7 @@ const aldineTheme = EditorView.theme({
     // inherit: its name would start left of its own background.
     position: 'absolute', top: '-1.35em', left: '-1px', textIndent: '0', fontSize: '10px', fontWeight: '600', lineHeight: 'normal',
     color: '#fff', padding: '1px 5px', borderRadius: '4px 4px 4px 0', whiteSpace: 'nowrap', opacity: '1',
-    userSelect: 'none', pointerEvents: 'none', zIndex: '20', fontFamily: 'var(--font-sans)',
+    userSelect: 'none', pointerEvents: 'none', zIndex: '20', fontFamily: 'var(--font-ui)',
   },
   // Above the first line the label would be cut off by the editor's top edge: it hangs below the caret there.
   '.cm-line:first-child .cm-ySelectionInfo': { top: '100%', borderRadius: '0 4px 4px 4px' },

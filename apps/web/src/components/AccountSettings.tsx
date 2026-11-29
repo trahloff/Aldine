@@ -935,7 +935,7 @@ export default function AccountSettings({ user, onClose, focus }: { user: AuthUs
   };
 
   return (
-    <Modal onClose={onClose} label="Account settings" testId="account-settings" dismissable={!secretShown}>
+    <Modal onClose={onClose} label="Account settings" testId="account-settings" dismissable={!secretShown} initialFocus="panel">
       <div>
         <h2 style={{ marginBottom: 2 }}>Account</h2>
         <p className="modal__sub" data-testid="account-email">{user.email ?? 'No email address on this account'}</p>

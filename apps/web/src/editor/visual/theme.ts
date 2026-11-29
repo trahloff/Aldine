@@ -10,7 +10,7 @@ export const visualTheme = EditorView.theme({
   '&.cm-editor .cm-scroller': { fontFamily: 'var(--font-serif)', fontSize: '16px', lineHeight: '1.65' },
   '.cm-content': { maxWidth: '46em', margin: '0 auto', padding: '24px 32px' },
   '.cm-gutters': { display: 'none' },
-  '.cm-activeLine': { backgroundColor: 'transparent' },
+  '&.cm-editor .cm-activeLine': { backgroundColor: 'transparent' },
 
   '.cm-vis-h': { fontFamily: 'var(--font-ui)', fontWeight: '650', lineHeight: '1.3' },
   '.cm-vis-h1': { fontSize: '1.6em', paddingTop: '0.6em' },
