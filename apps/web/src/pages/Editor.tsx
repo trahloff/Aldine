@@ -74,7 +74,10 @@ import ActionSheet from '../components/ActionSheet';
 import Outline from '../components/Outline';
 import MemoryWarnings, { hasLintWarnings } from '../components/MemoryWarnings';
 import type { OutlineEntry } from '../editor/visual/outline';
-import { mainDocuments, setCompletionFiles } from '../editor/completions';
+import { mainDocuments, relativePath, setCompletionFiles } from '../editor/completions';
+import { asPng, KEPT_TYPES, pastedImagePath, placeSnippet } from '../editor/pasteImage';
+import PasteImageDialog from '../components/PasteImageDialog';
+import { toBase64 } from '../util/upload';
 import { SPELLCHECK, SPELLCHECK_LANG, spellLangKnown } from '../editor/spellcheck';
 import { LAYOUTS, readLayout, rememberLayout, revealLayout, shownLayout, type Layout } from '../util/layout';
 
@@ -153,6 +156,9 @@ const SESSION_ENDED: ProjectLoadError = { reason: 'signed-out', message: 'Sign i
 const dialogOpen = () => !!document.querySelector('[role="dialog"][aria-modal="true"]');
 
 /** `linkProblem`: why the share link the page was opened with let nobody in. */
+/** The upload limit the file tree has too. */
+const MAX_PASTED_IMAGE = 10 * 1024 * 1024;
+
 export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const { id = '' } = useParams();
   const [params, setParams] = useSearchParams();
@@ -253,6 +259,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       return next;
     });
   }, []);
+  const [pastedImage, setPastedImage] = useState<{ image: File; path: string } | null>(null);
   const [showLog, setShowLog] = useState(false);
   // Warnings alone fold to the panel's header line; errors open it (see errorsFoldAfter).
   const [problemsOpen, setProblemsOpen] = useState(() => safeStorage.get('aldine.problemsOpen') === '1');
@@ -2175,6 +2182,42 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 
   // The documents a typeset can start from: the ones with \documentclass, and the main one.
 
+  // A pasted image goes into the project; only an editor that may write a TeX source takes it.
+  const onPasteImage = (image: File) => {
+    if (locked || zoteroBib || !activeFile || !/\.tex$/i.test(activeFile)) return false;
+    if (image.size > MAX_PASTED_IMAGE) { toast('The pasted image is larger than 10 MB', 'error'); return true; }
+    setPastedImage({ image, path: pastedImagePath(image.type, new Date()) });
+    return true;
+  };
+  const insertPastedImage = async (image: File, path: string, figure: boolean): Promise<string | null> => {
+    const kept = KEPT_TYPES[image.type];
+    const ext = path.slice(path.lastIndexOf('.') + 1).toLowerCase().replace('jpeg', 'jpg');
+    if (kept && ext !== kept) return `This image is a ${kept === 'png' ? 'PNG' : 'JPEG'}: end the name in .${kept}.`;
+    if (!kept && ext !== 'png') return 'This image is saved as a PNG: end the name in .png.';
+    let content: string;
+    try {
+      content = toBase64(await (kept ? image : await asPng(image)).arrayBuffer());
+    } catch {
+      return 'The pasted image could not be read.';
+    }
+    try {
+      await api.writeFile(id, branch, path, content, 'base64', { createOnly: true });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) return `${path} already exists. Choose another name.`;
+      return `Could not save the image: ${(err as Error).message}`;
+    }
+    const root = project.rootFile ?? '';
+    const graphicsPath = relativePath(root.includes('/') ? root.slice(0, root.lastIndexOf('/')) : '', path);
+    setPastedImage(null);
+    if (!codeRef.current?.insertBesideCaret((before, after) => placeSnippet(graphicsPath, path, figure, before, after))) {
+      toast(`Saved ${path}, but this file cannot be changed here`, 'error');
+    } else {
+      toast(`Saved ${path}`, 'ok');
+    }
+    void loadFiles();
+    return null;
+  };
+
   return (<>
     <div className="editor-shell" data-testid="editor-shell" inert={sessionEnded || undefined}>
       <PluginHost ctx={pluginCtx} onPanels={setPluginPanels} onErrorsActions={setPluginActions} onCommands={setPluginCommands} files={files} />
@@ -2679,6 +2722,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 manualCommits={!!project?.manualCommits}
                 onFormat={formatDocument}
                 onAgentWait={(notice) => setAgentWait(notice ? { key: paneKey, notice } : null)}
+                onPasteImage={onPasteImage}
               />
             </>
           ) : filesLoaded && !hasFiles ? (
@@ -2980,6 +3024,15 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       )}
 
       {aboutOpen && <About onClose={() => setAboutOpen(false)} />}
+      {pastedImage && (
+        <PasteImageDialog
+          image={pastedImage.image}
+          defaultPath={pastedImage.path}
+          folders={files.filter((f) => f.type === 'dir').map((f) => f.path)}
+          onInsert={(path, figure) => insertPastedImage(pastedImage.image, path, figure)}
+          onClose={() => setPastedImage(null)}
+        />
+      )}
       {connectOpen && <ConnectClaudeModal onClose={() => setConnectOpen(false)} />}
 
       {agentReview && (
