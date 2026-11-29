@@ -158,8 +158,10 @@ test.describe('Reference check', () => {
       await expect(page.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true');
       await page.getByTestId('palette-open').click();
       await page.keyboard.type('Check references');
+      // the lookups are cached by now, so the run can finish before "Checking…" is ever drawn: wait for the run itself
+      const started = page.waitForResponse((r) => r.request().method() === 'POST' && /\/references\/check$/.test(new URL(r.url()).pathname));
       await page.keyboard.press('Enter');
-      await expect(page.getByTestId('refcheck-run')).toHaveText('Checking…');
+      expect((await started).status()).toBe(202);
       await expect(page.getByTestId('refcheck-consent')).toHaveCount(0);
       await expect(page.getByTestId('refcheck-class-fabricated2023')).toHaveText('not found', { timeout: 60_000 });
       await expect(page.getByTestId('refcheck-flag-verifyme')).toHaveCount(0);

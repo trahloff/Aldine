@@ -10,10 +10,12 @@ import { flushBranchDocs, refreshBranchDocsFromDisk, signalCommitted, bumpCommen
 import { isHiddenPath } from './util.js';
 import {
   parseBibliography, inheritFields, newMacros, scanCitations, entryView, entryHash, cannotCheck, findDuplicates,
-  parseVerified, withVerifiedLine, countingMarks, replacementEntry, VERIFIED_FILE,
+  parseVerified, withVerifiedLine, verifiedLineText, countingMarks, replacementEntry, VERIFIED_FILE,
   type RefEntry, type BibParseError, type CitationScan, type CheckClass, type TrailStep, type Service, type DuplicateGroup, type VerifiedLine, type WorkRecord,
 } from './refcheck.js';
 import { Lookups, checkEntry, type EntryOutcome } from './refcheck-lookup.js';
+import { attestationTrailer, keyId } from './attestation.js';
+import { attestedLines } from './attestation-read.js';
 
 /** ALDINE_REFERENCE_CHECK: lookups on (default) or off for the whole instance; the local checks run either way. */
 export function lookupsEnabled(): boolean {
@@ -329,11 +331,7 @@ async function currentMarks(projectId: string, branch: string, g: Gathered): Pro
   try { text = docView(utf8.decode(store.readFile(projectId, branch, VERIFIED_FILE))).text; } catch { return new Map(); }
   const lines = parseVerified(text);
   if (!lines.length) return new Map();
-  const blame = await gitops.blameFile(projectId, branch, VERIFIED_FILE, text.split('\n').length);
-  return countingMarks(lines, (n) => {
-    const b = blame[n - 1];
-    return b && { committed: b.committed, author: b.author, agent: gitops.isAgentAuthor(b.author) };
-  }, (key) => {
+  return countingMarks(lines, await attestedLines(projectId, branch, VERIFIED_FILE, text, lines.map((l) => l.line)), (key) => {
     const e = g.byKey.get(key);
     return e ? entryHash(e) : undefined;
   });
@@ -408,11 +406,13 @@ export class RefCheckError extends Error {
 
 /**
  * Writes the "verified by hand" line for `key` to references.verified and
- * commits it as `author`, nothing else in the commit; the line names the
- * author, which is what makes it count. The .bib is not touched.
+ * commits it as `author`, nothing else in the commit, with an attestation
+ * of that line by `attesterId` (attestation.ts), which is what makes it
+ * count. The .bib is not touched.
  */
-export async function markVerified(projectId: string, branch: string, key: string, author: gitops.CommitAuthor): Promise<{ key: string; hash: string; commit: string | null }> {
+export async function markVerified(projectId: string, branch: string, key: string, author: gitops.CommitAuthor, attesterId: string): Promise<{ key: string; hash: string; commit: string | null }> {
   const person = gitops.authorName(author) ?? '';
+  try { keyId(); } catch { throw new RefCheckError(503, 'The server cannot read its attestation key, so nothing can be marked; ask the administrator'); }
   const out = await gitops.withRepoLock(projectId, async () => {
     flushBranchDocs(projectId, branch);
     const g = await gather(projectId, branch);
@@ -421,10 +421,13 @@ export async function markVerified(projectId: string, branch: string, key: strin
     const hash = entryHash(e);
     let before: Buffer | null = null;
     try { before = store.readFile(projectId, branch, VERIFIED_FILE); } catch { /* first mark */ }
-    const after = withVerifiedLine(before ? before.toString('utf8') : null, { key, hash, person, date: new Date().toISOString().slice(0, 10) });
+    const mark = { key, hash, person, date: new Date().toISOString().slice(0, 10) };
+    const after = withVerifiedLine(before ? before.toString('utf8') : null, mark);
     store.writeFile(projectId, branch, VERIFIED_FILE, after);
     refreshBranchDocsFromDisk(projectId, branch, [VERIFIED_FILE]);
-    const r = await gitops.commitWriteHeld(projectId, branch, [{ path: VERIFIED_FILE, before, after }], `Mark ${key} as verified by hand`, author);
+    const line = verifiedLineText(mark);
+    const r = await gitops.commitWriteHeld(projectId, branch, [{ path: VERIFIED_FILE, before, after }], `Mark ${key} as verified by hand`, author,
+      { attest: (tree, parent) => attestationTrailer(attesterId, { projectId, file: VERIFIED_FILE, line, tree, parent }) });
     return { key, hash, commit: r.hash ?? null };
   });
   signalCommitted(projectId, branch);
