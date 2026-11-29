@@ -246,7 +246,7 @@ export function seedError(files: unknown): string | null {
 
 /** A dotfile (`.gitignore`, `.latexmkrc`) matches by its whole name. */
 export function isTextFile(p: string): boolean {
-  return /\.(tex|ltx|latex|bib|bibtex|bbl|cls|sty|bst|bbx|cbx|lbx|ldf|md|rmd|rnw|rtex|asy|txt|csv|tsv|dat|log|json|yml|yaml|xml|svg|lua|py|def|clo|dtx|ins|ist|mtx|lco|tikz|pgf|gv|mf|mk|xmpdata|toml|cfg|gitignore|latexmkrc|chktexrc)$/i.test(p) || !path.basename(p).includes('.');
+  return /\.(tex|ltx|latex|bib|bibtex|bbl|cls|sty|bst|bbx|cbx|lbx|ldf|md|rmd|rnw|rtex|asy|txt|csv|tsv|dat|log|json|yml|yaml|xml|svg|lua|py|def|clo|dtx|ins|ist|mtx|lco|tikz|pgf|gv|mf|mk|xmpdata|toml|cfg|ini|html?|css|js|mjs|cjs|r|jl|m|sh|ipynb|c|h|cpp|hpp|f90|do|sql|gitignore|latexmkrc|chktexrc)$/i.test(p) || !path.basename(p).includes('.');
 }
 
 const RAW_TYPES: Record<string, string> = {
@@ -263,7 +263,9 @@ const RAW_TYPES: Record<string, string> = {
  *  as themselves, other text as plain text, everything else as a download.
  *  Markup other than SVG (.html, .xhtml, .xml) is never served as markup. */
 export function rawFileType(rel: string): string {
-  return RAW_TYPES[path.extname(rel).toLowerCase()] ?? (isTextFile(rel) ? 'text/plain; charset=utf-8' : 'application/octet-stream');
+  const ext = path.extname(rel).toLowerCase();
+  if (ext === '.html' || ext === '.htm') return 'application/octet-stream';
+  return RAW_TYPES[ext] ?? (isTextFile(rel) ? 'text/plain; charset=utf-8' : 'application/octet-stream');
 }
 
 /** For project files served from the app's origin. An SVG opened as a page

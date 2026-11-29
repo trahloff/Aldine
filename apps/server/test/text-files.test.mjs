@@ -24,13 +24,14 @@ await initDb();
 const store = await import('../src/store.ts');
 
 try {
-  for (const p of ['paper.ltx', 'figs/plot.asy', 'analysis.Rnw', 'notes.Rmd', 'main.bbl', 'lang.ldf', 'index.ist', '.latexmkrc', 'sub/.latexmkrc', 'latexmkrc', '.chktexrc', 'Makefile', 'main.tex', '.gitignore']) {
+  for (const p of ['paper.ltx', 'figs/plot.asy', 'analysis.Rnw', 'notes.Rmd', 'main.bbl', 'lang.ldf', 'index.ist', '.latexmkrc', 'sub/.latexmkrc', 'latexmkrc', '.chktexrc', 'Makefile', 'main.tex', '.gitignore', 'docs/bench.html', 'scripts/fit.R', 'analysis.ipynb', 'run.sh', 'model.jl']) {
     check(isTextFile(p), `${p} is text`);
   }
   for (const p of ['fig.png', 'paper.pdf', 'archive.zip', 'font.otf', '.DS_Store', 'thesis.docx']) {
     check(!isTextFile(p), `${p} is not text`);
   }
   eq(rawFileType('figs/plot.asy'), 'text/plain; charset=utf-8', 'an .asy is served as text');
+  eq(rawFileType('docs/bench.html'), 'application/octet-stream', 'an .html opens in the editor but is served as a download, never rendered');
 
   const meta = await store.createProject('Formats', {
     'main.tex': '\\documentclass{article}\\begin{document}\\input{figure.asy}\\end{document}\n',
