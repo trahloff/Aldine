@@ -2087,10 +2087,10 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   .typeset-short { min-width: 24px; text-align: center; }
 }
 /* A phone's PDF row has room for the status, the page, the … menu and the
-   switch; the menu holds the jumps, the zoom, Download and Auto-typeset. */
+   switch; the menu holds the jumps, the zoom, Dark pages, Download and Auto-typeset. */
 .pdf-more { width: 24px; padding: 0; justify-content: center; }
 @media (max-width: 640px) {
-  .pane--preview > .pane__header > :is(.jump__source, [data-testid="jump-to-pdf"], .zoom, .pdf-download, .auto-toggle) { display: none; }
+  .pane--preview > .pane__header > :is(.jump__source, [data-testid="jump-to-pdf"], .zoom, .pdf-dark-toggle, .pdf-download, .auto-toggle) { display: none; }
   .workspace { overflow-x: clip; }
 }
 .layout-toggle .seg__btn { display: inline-flex; align-items: center; justify-content: center; padding: 4px 8px; }

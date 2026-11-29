@@ -3026,6 +3026,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                     { id: 'zoom-in', label: 'Zoom in', onSelect: () => zoomPdf(1), testId: 'pdf-more-zoom-in' },
                     { id: 'zoom-out', label: 'Zoom out', onSelect: () => zoomPdf(-1), testId: 'pdf-more-zoom-out' },
                     { id: 'zoom-fit', label: `Fit width (now ${Math.round(zoom * 100)}%)`, onSelect: () => zoomPdf(0), testId: 'pdf-more-zoom-fit' },
+                    { id: 'dark', label: 'Dark pages', role: 'checkbox', checked: darkPage, onSelect: toggleDarkPage, testId: 'pdf-more-dark' },
                     { kind: 'separator' },
                     {
                       id: 'download',

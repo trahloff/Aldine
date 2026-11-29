@@ -159,7 +159,7 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   page number under the error label; **Move to Trash** is no longer drawn in
   red, since a project in the trash can be restored.
 - On a phone, the PDF pane's header fits the screen: the jumps, zoom,
-  Download and Auto-typeset move into its "…" menu, and the Editor/PDF switch
+  Dark pages, Download and Auto-typeset move into its "…" menu, and the Editor/PDF switch
   stays at the right edge in both views. Sheets on a phone mark a checked
   item with a tick.
 - Project and Account settings open without a focus ring on the name field

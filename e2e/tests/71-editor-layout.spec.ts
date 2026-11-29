@@ -201,7 +201,7 @@ test.describe('layout on a phone', () => {
       const after = (await page.getByTestId('phone-switch').boundingBox())!;
       expect(Math.abs(after.x + after.width - (before.x + before.width))).toBeLessThanOrEqual(2);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-      for (const t of ['zoom-controls', 'pdf-download', 'auto-toggle', 'jump-to-source']) await expect(page.getByTestId(t)).toBeHidden();
+      for (const t of ['zoom-controls', 'pdf-dark-toggle', 'pdf-download', 'auto-toggle', 'jump-to-source']) await expect(page.getByTestId(t)).toBeHidden();
       const header = page.getByTestId('preview').locator('.pane__header');
       const row = (await header.boundingBox())!;
       expect(row.height).toBeLessThanOrEqual(48);
@@ -209,6 +209,12 @@ test.describe('layout on a phone', () => {
       const sheet = page.getByTestId('pdf-more-menu');
       for (const t of ['pdf-more-source', 'pdf-more-zoom-in', 'pdf-more-zoom-out', 'pdf-more-zoom-fit', 'pdf-more-download', 'pdf-more-auto']) await expect(sheet.getByTestId(t)).toBeVisible();
       await expect(sheet.getByTestId('pdf-more-auto')).toHaveAttribute('aria-pressed', 'true');
+      await expect(sheet.getByTestId('pdf-more-dark')).toHaveAttribute('aria-pressed', 'false');
+      await sheet.getByTestId('pdf-more-dark').tap();
+      await expect(page.getByTestId('pdf-pane')).toHaveClass(/pdf-pane--dark/);
+      // the sheet's exit copy covers the row until it has slid away
+      await expect(page.locator('.modal-backdrop[aria-hidden="true"]')).toHaveCount(0);
+      await page.getByTestId('pdf-more').tap();
       await sheet.getByTestId('pdf-more-zoom-in').tap();
       await expect(page.getByTestId('zoom-controls').locator('.zoom__label')).not.toHaveText('100%');
     } finally {
