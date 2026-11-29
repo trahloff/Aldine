@@ -127,6 +127,8 @@ const CHANGE_MARKS = 'aldine.changeMarks';
 /** The outline under the file tree, '0' when folded. */
 const OUTLINE_OPEN = 'aldine.outlineOpen';
 const PHONE = '(max-width: 640px)';
+/** The file name a downloaded PDF gets: the project's name without the characters file systems refuse. */
+const pdfFileName = (name: string) => `${(name || 'document').replace(/[\\/:*?"<>|]/g, '-')}.pdf`;
 const LAYOUT_ICONS = { editor: IconLayoutEditor, both: IconLayoutBoth, pdf: IconLayoutPdf };
 
 /** A text field that is not the code editor. */
@@ -2988,7 +2990,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               <IconMoon />
             </button>
             {compile.result?.pdfUrl ? (
-              <a className="btn btn--ghost btn--small pdf-download" href={compile.result.pdfUrl} download={`${(project.name || 'document').replace(/[\\/:*?"<>|]/g, '-')}.pdf`} title="Download the PDF" aria-label="Download the PDF" data-testid="pdf-download"><IconDownload /></a>
+              <a className="btn btn--ghost btn--small pdf-download" href={compile.result.pdfUrl} download={pdfFileName(project.name)} title="Download the PDF" aria-label="Download the PDF" data-testid="pdf-download"><IconDownload /></a>
             ) : (
               <button className="btn btn--ghost btn--small pdf-download" disabled title="Typeset the document first to download its PDF" aria-label="Download the PDF" data-testid="pdf-download"><IconDownload /></button>
             )}
@@ -3014,28 +3016,34 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 testId="pdf-more"
                 menuTestId="pdf-more-menu"
                 sheetTitle="PDF"
-                items={() => [
-                  ...(hasPdf ? [{ id: 'source', label: 'Jump to source', onSelect: jumpToSource, testId: 'pdf-more-source' } as MenuEntry] : []),
-                  ...(activeFile && !previewing ? [{ id: 'jump', label: 'Show this line in the PDF', onSelect: () => jumpToPdf(), testId: 'pdf-more-jump' } as MenuEntry] : []),
-                  { kind: 'separator' },
-                  { id: 'zoom-in', label: 'Zoom in', onSelect: () => zoomPdf(1), testId: 'pdf-more-zoom-in' },
-                  { id: 'zoom-out', label: 'Zoom out', onSelect: () => zoomPdf(-1), testId: 'pdf-more-zoom-out' },
-                  { id: 'zoom-fit', label: `Fit width (now ${Math.round(zoom * 100)}%)`, onSelect: () => zoomPdf(0), testId: 'pdf-more-zoom-fit' },
-                  { kind: 'separator' },
-                  {
-                    id: 'download',
-                    label: 'Download the PDF',
-                    disabled: !compile.result?.pdfUrl,
-                    testId: 'pdf-more-download',
-                    onSelect: () => {
-                      const a = document.createElement('a');
-                      a.href = compile.result!.pdfUrl!;
-                      a.download = `${(project.name || 'document').replace(/[\\/:*?"<>|]/g, '-')}.pdf`;
-                      a.click();
+                items={() => {
+                  const jumps: MenuEntry[] = [
+                    ...(hasPdf ? [{ id: 'source', label: 'Jump to source', onSelect: jumpToSource, testId: 'pdf-more-source' } as MenuEntry] : []),
+                    ...(activeFile && !previewing ? [{ id: 'jump', label: 'Show this line in the PDF', onSelect: () => jumpToPdf(), testId: 'pdf-more-jump' } as MenuEntry] : []),
+                  ];
+                  return [
+                    ...(jumps.length ? [...jumps, { kind: 'separator' } as MenuEntry] : []),
+                    { id: 'zoom-in', label: 'Zoom in', onSelect: () => zoomPdf(1), testId: 'pdf-more-zoom-in' },
+                    { id: 'zoom-out', label: 'Zoom out', onSelect: () => zoomPdf(-1), testId: 'pdf-more-zoom-out' },
+                    { id: 'zoom-fit', label: `Fit width (now ${Math.round(zoom * 100)}%)`, onSelect: () => zoomPdf(0), testId: 'pdf-more-zoom-fit' },
+                    { kind: 'separator' },
+                    {
+                      id: 'download',
+                      label: 'Download the PDF',
+                      disabled: !compile.result?.pdfUrl,
+                      testId: 'pdf-more-download',
+                      onSelect: () => {
+                        const a = document.createElement('a');
+                        a.href = compile.result!.pdfUrl!;
+                        a.download = pdfFileName(project.name);
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                      },
                     },
-                  },
-                  { id: 'auto', label: auto ? 'Turn auto-typeset off' : 'Turn auto-typeset on', onSelect: toggleAuto, testId: 'pdf-more-auto' },
-                ]}
+                    { id: 'auto', label: 'Auto-typeset', role: 'checkbox', checked: auto, onSelect: toggleAuto, testId: 'pdf-more-auto' },
+                  ];
+                }}
               >
                 <IconEllipsis width={16} height={16} />
               </MenuButton>

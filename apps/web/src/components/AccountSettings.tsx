@@ -953,7 +953,7 @@ export default function AccountSettings({ user, onClose, focus }: { user: AuthUs
         </div>
         <StorageRow />
 
-        {/* The onboarding funnel comes before the password block: a 70vh
+        {/* The onboarding funnel comes before the password block: a height-capped
             panel opened at scrollTop 0 must show the connector and the
             Create button, not clip them under the sticky footer. */}
         <AgentAccess onSecret={setSecretShown} />
