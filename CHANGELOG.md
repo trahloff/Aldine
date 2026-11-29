@@ -39,6 +39,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   commit, the client it came through.
 
 ### Fixed
+- **Check references** no longer asks to send "0 titles and DOIs" when no
+  entry is cited (for example when the only `\cite` is in a comment); the
+  local checks run straight away and no consent is recorded.
 - Git commands run through the server again stop at the data directory. Since
   the move to simple-git 4 they had lost that limit, so an autosave in a
   project folder whose repository was just deleted could commit into a git

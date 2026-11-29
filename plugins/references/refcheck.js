@@ -80,7 +80,7 @@ export function createReferenceCheck(aldine, h) {
     if (!view) await load();
     if (!view || !access.canEdit || phase === 'running' || phase === 'starting') return;
     const lookups = view.enabled && !view.project.off;
-    if (lookups && !view.project.consented) { phase = 'consent'; draw(); return; }
+    if (lookups && !view.project.consented && view.pending > 0) { phase = 'consent'; draw(); return; }
     await run();
   }
 
