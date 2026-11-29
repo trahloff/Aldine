@@ -1576,6 +1576,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 }
 @media (hover: hover) and (pointer: fine) { .errors__group:hover { color: var(--text); } }
 .errors__line { color: var(--text-2); flex: none; min-width: 48px; }
+.errors__note { margin: 0; padding: 6px 12px 8px; font-size: var(--text-xs); color: var(--text-2); }
 .errors__msgwrap { display: flex; flex-direction: column; min-width: 0; }
 .errors__msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .errors__hint { color: var(--text-2); font-size: var(--text-s); margin-top: 1px; }

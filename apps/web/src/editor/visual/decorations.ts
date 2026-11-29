@@ -4,7 +4,9 @@ import { syntaxTree } from '@codemirror/language';
 import type { SyntaxNode } from '@lezer/common';
 import { RevealRange, headingLineTail, intersectsReveal, itemMarkerEnd, labelsOnlyTail, revealsWithin } from './reveal';
 import { MathWidget } from './widgets/math';
-import { figureChip, tableChip, citeChip, refChip } from './widgets/chips';
+import { figureChip, tableChip, citeChip, refChip, resultChip } from './widgets/chips';
+import { resultValue } from './context';
+import { resultKey } from './resultCommand';
 import { TableWidget, tableModel } from './widgets/table';
 import { ItemMarkerWidget } from './widgets/listMarker';
 import { SymbolWidget } from './widgets/symbol';
@@ -98,6 +100,17 @@ export function symbolEscape(node: SyntaxNode, doc: Doc): { from: number; to: nu
 
 export { headingLineTail, labelsOnlyTail };
 
+/** A formula's source with each `\result{key}` as KaTeX should draw it: the value, or ??key. Only what is drawn changes, never the document. */
+export function withResultValues(source: string): string {
+  if (!source.includes('\\result')) return source;
+  return source.replace(/\\result\s*\{([^{}\\]*)\}/g, (whole, key: string) => {
+    const r = resultValue(key.trim());
+    if (r.state === 'value') return `{${r.value.replace(/\\ensuremath(?![A-Za-z])/g, '')}}`;
+    if (r.state === 'missing') return `\\textbf{??}\\texttt{${key.trim().replace(/_/g, '\\_')}}`;
+    return whole;
+  });
+}
+
 export interface WalkEmit {
   /** Decoration.replace/widget material + atomic ranges (full-doc StateField). */
   atomic(from: number, to: number, deco: Decoration): void;
@@ -188,7 +201,7 @@ function ownDescendant(node: SyntaxNode, name: string, skip: string): SyntaxNode
 
 /**
  * Where a click on the chip drawn for the construct at `at` puts the caret:
- * at the end of a citation's or reference's keys, of a figure's caption (the
+ * at the end of a citation's or reference's keys or a result's key, of a figure's caption (the
  * one its chip shows), after a table's \begin line. Never inside a command
  * name, where the first key typed would break it; `at` itself otherwise.
  */
@@ -205,6 +218,7 @@ export function chipCaret(state: EditorState, at: number): number {
       return close ? close.from : n.getChild('BeginEnv')?.to ?? at;
     }
     if (n.name === 'TabularEnvironment') return n.getChild('BeginEnv')?.to ?? at;
+    if (resultKey(n, state.doc) !== null) return n.getChild('TextArgument')?.getChild('CloseBrace')?.from ?? at;
   }
   return at;
 }
@@ -349,13 +363,18 @@ export function walk(state: EditorState, reveals: readonly RevealRange[], from: 
       const math = mathParts(n.name, n.node, doc);
       if (math) {
         if (revealsWithin(reveals, n.from, n.to)) return false;
-        const widget = new MathWidget(math.source, math.display, doc.sliceString(n.from, n.to), math.innerFrom - n.from, math.innerTo - n.from, macros);
+        const widget = new MathWidget(withResultValues(math.source), math.display, doc.sliceString(n.from, n.to), math.innerFrom - n.from, math.innerTo - n.from, macros);
         emit.atomic(n.from, n.to, Decoration.replace({ widget, closed: true }));
         return false; // math interior is the widget's business
       }
 
       if (n.name === 'UnknownCommand') {
         if (verbatimArgCommand(n.node, doc)) return false;
+        const key = resultKey(n.node, doc);
+        if (key !== null) {
+          if (!revealsWithin(reveals, n.from, n.to)) emit.atomic(n.from, n.to, Decoration.replace({ widget: resultChip(key), closed: true }));
+          return false;
+        }
         const esc = symbolEscape(n.node, doc);
         if (!esc) return; // an unknown macro's arguments may hold constructs of their own
         if (!intersectsReveal(reveals, esc.from, esc.to)) emit.atomic(esc.from, esc.to, symbol(esc.text));

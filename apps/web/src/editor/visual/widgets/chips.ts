@@ -1,5 +1,5 @@
 import { WidgetType } from '@codemirror/view';
-import { citeLabel, figureFile, fileUrl, fileVersion } from '../context';
+import { citeLabel, figureFile, fileUrl, fileVersion, resultValue } from '../context';
 import { pdfThumbnail } from './pdfThumb';
 
 /** What a screen reader says for each chip kind, before the label. */
@@ -110,4 +110,56 @@ export function citeChip(keys: string, notes: string[] = []): Chip {
 }
 export function refChip(target: string): Chip {
   return new Chip('ref', target);
+}
+
+/** Commands a result value commonly holds, as the characters they typeset. */
+const VALUE_SYMBOLS: Record<string, string> = {
+  '\\pm': '±', '\\times': '×', '\\le': '≤', '\\leq': '≤', '\\ge': '≥', '\\geq': '≥', '\\approx': '≈',
+  '\\%': '%', '\\&': '&', '\\#': '#', '\\_': '_', '\\$': '$', '\\,': '\u2009', '\\;': ' ', '\\ ': ' ',
+  '\\textendash': '–', '\\mu': 'µ', '\\degree': '°', '\\textdegree': '°',
+};
+
+/** A result value's LaTeX as plain text for the chip: escapes and common symbols as characters, other markup dropped. */
+export function resultText(value: string): string {
+  const text = value
+    .replace(/\s+/g, ' ')
+    .replace(/\\[A-Za-z]+|\\[^A-Za-z]/g, (cmd) => VALUE_SYMBOLS[cmd] ?? '')
+    .replace(/--/g, '–')
+    .replace(/~/g, '\u00a0')
+    .replace(/[{}$^]/g, '')
+    .trim();
+  return text || value.trim();
+}
+
+/** \result{key} with the value results/values.tex gives it, or ??key when it gives none (as the package typesets it). */
+class ResultChip extends WidgetType {
+  constructor(readonly key: string, readonly label: string, readonly state: string, readonly title: string) {
+    super();
+  }
+
+  eq(other: ResultChip): boolean {
+    return other.key === this.key && other.label === this.label && other.state === this.state && other.title === this.title;
+  }
+
+  toDOM(): HTMLElement {
+    const el = document.createElement('span');
+    el.className = `cm-vis-chip cm-vis-chip--result${this.state === 'missing' ? ' cm-vis-chip--missing' : ''}`;
+    el.setAttribute('data-testid', 'vis-chip-result');
+    el.setAttribute('data-state', this.state);
+    el.title = this.title;
+    el.appendChild(spoken('Result: '));
+    el.appendChild(document.createTextNode(this.label));
+    return el;
+  }
+
+  ignoreEvent(event: Event): boolean {
+    return event.type !== 'mousedown';
+  }
+}
+
+export function resultChip(key: string): ResultChip {
+  const r = resultValue(key);
+  if (r.state === 'value') return new ResultChip(key, resultText(r.value), r.state, `${key}, from ${r.file}`);
+  if (r.state === 'missing') return new ResultChip(key, `??${key}`, r.state, `No value for ${key} in ${r.file}: run the script that writes it`);
+  return new ResultChip(key, key, r.state, key);
 }
