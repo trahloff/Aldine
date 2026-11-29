@@ -27,6 +27,7 @@ import { toggleStyle, setSectionLevel, toggleItemize } from '../editor/visual/co
 import { commentRangesField } from '../editor/visual/suggestions';
 import { commentTips } from '../editor/commentTips';
 import { closeBeginBrace, closeBeginBraceInput, endCompletionSource, enterAtBeginKey } from '../editor/beginEnv';
+import { pasteImageHandler } from '../editor/pasteImage';
 import { documentOutline, OutlineEntry } from '../editor/visual/outline';
 import type { PresenceUser } from './Presence';
 import { useToast } from './Toast';
@@ -106,6 +107,8 @@ export interface CodePaneHandle {
    *  selection starts on, once it is made. */
   selectRange(from: number, to: number, opts: RangeOptions): void;
   insertAtCursor(text: string): void;
+  /** Replaces the selection with what `make` returns for the text before and after it on its lines; false in a read-only editor. */
+  insertBesideCaret(make: (lineBefore: string, lineAfter: string) => string): boolean;
   /** Cites `key` at the cursor (citeInsert.ts): 'inserted' a new \cite, 'added' to the citation there, or
    *  'present' already; null when the document cannot take it (no view, read-only). */
   insertCitation(key: string): 'inserted' | 'added' | 'present' | null;
@@ -235,6 +238,8 @@ interface Props {
   onAgentWait?(wait: AgentWaitNotice | null): void;
   /** The project commits by hand: the baseline is the last commit. */
   manualCommits?: boolean;
+  /** A paste that carries only an image; true when it is taken care of. */
+  onPasteImage?(image: File): boolean;
 }
 
 /** Approximate word count for LaTeX prose: strips comments, commands, math. */
@@ -289,11 +294,11 @@ function headingAt(entries: OutlineEntry[], line: number): number {
 const sameOutline = (a: OutlineEntry[], b: OutlineEntry[]) =>
   a.length === b.length && a.every((h, i) => h.line === b[i].line && h.level === b[i].level && h.title === b[i].title && h.pos === b[i].pos);
 
-const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId, branch, filePath, rootFile, onUsers, onDocChanged, onStats, spellcheck = false, spellLang = '', onOutline, vim = false, onWrite, onAccessDenied, mode = 'source', identity, readOnly = false, onSync, onScope, onOpenComment, onCommentCaret, agentSeenAt = null, changeMarks = false, baselineVersion = 0, manualCommits = false, onFormat, onAgentWait }, ref) {
+const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId, branch, filePath, rootFile, onUsers, onDocChanged, onStats, spellcheck = false, spellLang = '', onOutline, vim = false, onWrite, onAccessDenied, mode = 'source', identity, readOnly = false, onSync, onScope, onOpenComment, onCommentCaret, agentSeenAt = null, changeMarks = false, baselineVersion = 0, manualCommits = false, onFormat, onAgentWait, onPasteImage }, ref) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
-  const cbRef = useRef({ onDocChanged, onStats, onWrite, onAccessDenied, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait });
-  cbRef.current = { onDocChanged, onStats, onWrite, onAccessDenied, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait };
+  const cbRef = useRef({ onDocChanged, onStats, onWrite, onAccessDenied, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage });
+  cbRef.current = { onDocChanged, onStats, onWrite, onAccessDenied, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage };
   const providerRef = useRef<HocuspocusProvider | null>(null);
   const toast = useToast();
   const toastRef = useRef(toast);
@@ -364,6 +369,16 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       if (!view) return;
       view.dispatch(view.state.replaceSelection(text));
       view.focus();
+    },
+    insertBesideCaret(make: (lineBefore: string, lineAfter: string) => string) {
+      const view = viewRef.current;
+      if (!view || view.state.readOnly) return false;
+      const sel = view.state.selection.main;
+      const line = view.state.doc.lineAt(sel.from);
+      const text = make(view.state.sliceDoc(line.from, sel.from), view.state.sliceDoc(sel.to, view.state.doc.lineAt(sel.to).to));
+      view.dispatch({ changes: { from: sel.from, to: sel.to, insert: text }, selection: { anchor: sel.from + text.length }, scrollIntoView: true, userEvent: 'input.paste' });
+      view.focus();
+      return true;
     },
     insertCitation(key: string) {
       const view = viewRef.current;
@@ -677,6 +692,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
           commentField,
           // outside the mode compartment: a copy in Source pastes as source in Visual
           recordOwnCopies,
+          pasteImageHandler((image) => cbRef.current.onPasteImage?.(image) ?? false),
           // outside the mode compartment: Visual's inline suggestions read it when they mount
           commentRangesField,
           commentTips((id) => cbRef.current.onOpenComment?.(id), (id) => cbRef.current.onCommentCaret?.(id)),

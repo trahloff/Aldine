@@ -32,6 +32,19 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   kept, so a blue link stays blue. It only changes how this browser shows
   the preview; the PDF file and its download stay as typeset. The setting is remembered
   per browser. Photos and other images are inverted too (#436).
+- Pasting an image into a `.tex` file, a screenshot or a browser's Copy
+  image, opens **Insert pasted image**: it proposes
+  `figures/pasted-YYYYMMDD-HHMMSS.png` (any folder or name can be typed, the
+  project's folders are suggested), and **Wrap in a figure environment**
+  (on by default) adds `\centering`, an empty `\caption{}` and a
+  `\label{fig:…}`. **Save and insert** uploads the image and puts
+  `\includegraphics{…}` or the figure at the cursor, in Source and Visual
+  mode, with the path as TeX finds it from the main document. A name that
+  exists already is refused instead of overwritten. A paste that carries
+  text, such as a part of a web page or cells from a spreadsheet with a
+  picture of themselves, pastes the text as before. GIF, WebP and other
+  types TeX cannot read are saved as PNG. A read-only project takes no
+  paste (#438).
 - **Check references** in the Cite panel and the command palette compares
   each cited entry of the `.bib` files the paper loads with Crossref,
   OpenAlex, DBLP, doi.org and arXiv, and lists only the entries that match no real
