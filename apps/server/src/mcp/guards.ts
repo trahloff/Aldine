@@ -8,6 +8,7 @@ import { protectedProjects } from '../collab.js';
 import { importPath, isHiddenPath, optionLikePath } from '../util.js';
 import { addressKey } from '../ratelimit.js';
 import { isVerifiedPath, VERIFIED_FILE } from '../refcheck.js';
+import { isMarksPath, MARKS_FILE } from '../presubmission-marks.js';
 
 /**
  * Auth and shared authorization helpers for the MCP surface. Tool handlers
@@ -137,9 +138,10 @@ export function visiblePath(rel: string): string {
  * this the write dies in fs (EISDIR / ENOTDIR) and the only answer left is a
  * server fault the model cannot act on. Requires the worktree to exist.
  */
-/** references.verified records a person's own check (refcheck.ts): no tool writes it, comments on it with a suggestion, or accepts one there. */
+/** references.verified (refcheck.ts) and submission.checked (presubmission.ts) record a person's own check: no tool writes them, comments on them with a suggestion, or accepts one there. */
 export function assertNotVerifiedMarks(rel: string): void {
   if (isVerifiedPath(rel)) throw new McpDenied(`${VERIFIED_FILE} records what a person checked by hand; assistants cannot change it. Ask the user to click "Verified by hand" in the Cite panel`);
+  if (isMarksPath(rel)) throw new McpDenied(`${MARKS_FILE} records what a person checked by hand or dismissed before submission; assistants cannot change it. Ask the user to do it in Check before submission`);
 }
 
 export function assertFileTarget(projectId: string, branch: string, rel: string): void {

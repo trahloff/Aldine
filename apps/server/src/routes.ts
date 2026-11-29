@@ -30,6 +30,8 @@ import { warmVenueCache } from './catalog.js';
 import { PersonalRepoError, addPersonalRepo, loadPersonalRepos, personalLimit, personalStates, personalView, removePersonalRepo, startTemplateRepoRefresh, syncAllTemplateRepos, syncPersonalRepos, templateRepoStates, templateVisibleTo } from './templaterepos.js';
 import { addReference, fetchBibEntry, searchWorks } from './references.js';
 import { registerReferenceCheckRoutes } from './refcheck-routes.js';
+import { registerPresubmissionRoutes } from './presubmission-routes.js';
+import { isMarksPath, MARKS_FILE } from './presubmission-marks.js';
 import { lintWarnings } from './results-lint.js';
 import { isVerifiedPath, VERIFIED_FILE } from './refcheck.js';
 import { bibIndex, labelIndex, wordCount } from './indexes.js';
@@ -101,16 +103,26 @@ const TOKEN_PROJECT_WRITES = new Set([
   'POST /api/projects/:id/comments/:cid/accept',
   'DELETE /api/projects/:id/comments/:cid',
 ]);
-/** Whether a write names references.verified (refcheck.ts): a mark must be a person's own, so no token writes it, not even its owner's. */
-async function touchesVerifiedMarks(req: any, projectId: string): Promise<boolean> {
+/** The person-marks file a write names, if any: references.verified (refcheck.ts) or submission.checked (presubmission.ts). A mark must be a person's own, so no token writes either, not even its owner's. */
+/** Commits one revert may name. */
+const MAX_REVERT_HASHES = 200;
+const marksFileOf = (rel: unknown): string | null => (isVerifiedPath(rel) ? VERIFIED_FILE : isMarksPath(rel) ? MARKS_FILE : null);
+async function touchesPersonMarks(req: any, projectId: string): Promise<string | null> {
   const b = req.body ?? {};
   const q = req.query ?? {};
-  if ([b.path, b.from, b.to, b.file, q.path].some(isVerifiedPath)) return true;
+  for (const p of [b.path, b.from, b.to, b.file, q.path]) { const f = marksFileOf(p); if (f) return f; }
   if (req.routeOptions.url === '/api/projects/:id/comments/:cid/accept') {
     const c = await comments.getComment(projectId, req.params.cid).catch(() => null);
-    return !!c && isVerifiedPath(c.file);
+    return c ? marksFileOf(c.file) : null;
   }
-  return false;
+  // a revert writes what the reverted commits touched: a removed mark brought back, an attested one taken away
+  if (req.routeOptions.url === '/api/projects/:id/revert' && Array.isArray(b.hashes)) {
+    for (const h of b.hashes.slice(0, MAX_REVERT_HASHES)) {
+      if (typeof h !== 'string') continue;
+      for (const f of await gitops.pathsOfCommit(projectId, h)) { const m = marksFileOf(f); if (m) return m; }
+    }
+  }
+  return null;
 }
 
 function tokenMayUseProjectRoute(method: string, route: string | undefined): boolean {
@@ -953,8 +965,11 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (scope && !tokenMayUseProjectRoute(req.method, req.routeOptions.url)) {
         return reply.code(403).send({ error: 'Access tokens cannot use this route — sign in to do this' });
       }
-      if (scope && req.method !== 'GET' && req.method !== 'HEAD' && await touchesVerifiedMarks(req, id)) {
-        return reply.code(403).send({ error: `Access tokens cannot change ${VERIFIED_FILE}: a person marks an entry as verified by hand in the Cite panel` });
+      const marks = scope && req.method !== 'GET' && req.method !== 'HEAD' ? await touchesPersonMarks(req, id) : null;
+      if (marks) {
+        return reply.code(403).send({ error: marks === VERIFIED_FILE
+          ? `Access tokens cannot change ${VERIFIED_FILE}: a person marks an entry as verified by hand in the Cite panel`
+          : `Access tokens cannot change ${MARKS_FILE}: a person marks or dismisses an item in Check before submission` });
       }
       if (user.guest && !guestMay(req.method, route)) {
         return reply.code(403).send({ error: route === '/api/projects/:id/compile' ? GUEST_NO_TYPESET : GUEST_REFUSED, code: 'guest' });
@@ -2702,6 +2717,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         return reply.code(400).send({ error: 'Invalid branch name' });
       }
       if (await storageFull(reply, (await store.readMeta(req.params.id)).ownerId, reqUser(req), 0, 'branch')) return;
+      if (typeof from !== 'string' || !(await gitops.isBranch(req.params.id, from))) return reply.code(400).send({ error: `No branch named ${String(from).slice(0, 80)} to start from` });
       // capture latest edits so the new branch starts from what the user sees
       flushBranchDocs(req.params.id, from);
       await gitops.autoCommit(req.params.id, from, cleanCommitMessage(String(checkpoint ?? ''), 'aldine: checkpoint before branching'), checkpoint ? commitAuthor(req, claimed) : undefined).catch(() => {});
@@ -2785,11 +2801,14 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const author = commitAuthor(req, claimed);
       const message = cleanCommitMessage(rawMessage, 'Revert agent changes');
       if (!Array.isArray(hashes) || hashes.length === 0) return reply.code(400).send({ error: 'hashes required' });
+      if (hashes.length > MAX_REVERT_HASHES) return reply.code(400).send({ error: `Revert at most ${MAX_REVERT_HASHES} commits at once` });
       // capture pending edits first so the revert never collides with a dirty tree
       flushBranchDocs(req.params.id, branch);
       await gitops.autoCommit(req.params.id, branch, cleanCommitMessage(String(checkpoint ?? ''), 'aldine: checkpoint before revert'), author).catch(() => {});
       try {
-        const result = await gitops.revertCommits(req.params.id, branch, hashes, message, author);
+        // a token's revert may not change a marks file, whichever commits it names (the route guard reads them too)
+        const refuse = (req as any)._tokenScope ? (paths: string[]) => paths.map(marksFileOf).find(Boolean) ?? null : undefined;
+        const result = await gitops.revertCommits(req.params.id, branch, hashes, message, author, refuse);
         if (result.ok) {
           refreshBranchDocsFromDisk(req.params.id, branch);
           noteEdit(req.params.id, branch, editorOf(reqUser(req)));
@@ -2800,6 +2819,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         }
         return { ...result, author: gitops.authorName(author) ?? null };
       } catch (err) {
+        if (err instanceof gitops.RevertTouchesError) return reply.code(403).send({ error: `Access tokens cannot change ${err.message}: a person marks or dismisses it` });
         return reply.code(err instanceof gitops.RevertRefusedError ? 400 : 409).send({ error: (err as Error).message });
       }
     });
@@ -3316,6 +3336,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
 
   // ---------- reference check (refcheck-routes.ts) ----------
   registerReferenceCheckRoutes(app, { reqUser, commitAuthor: (req) => commitAuthor(req) });
+  registerPresubmissionRoutes(app, { reqUser, commitAuthor: (req) => commitAuthor(req) });
 
   // ---------- review comments ----------
   /** Someone who can only view has a read-only socket, so their client's bump

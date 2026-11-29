@@ -20,6 +20,7 @@ who runs the instance. A shorter overview is at
 | `ALDINE_MCP_SYNC=1` | Optional, off by default. Adds `sync_status`, `push` and `pull`: Claude can then move work between a project and the git repository it is linked to — in the projects whose owner allows it (Project settings → **Let assistants push and pull**, off for every project until then). Linking stays browser-only, so a push only ever reaches the repository the owner chose; but a token — leaked, or steered by an instruction hidden in a document — can then publish work in progress to it. Leave it off on an instance whose token is public (the demo). |
 | `ALDINE_MCP_TYPING_GRACE_MS` | Optional, default `8000`. How long after a person's last keystroke an agent edit at or next to where they typed is held off (`user_editing`). `0` turns the guard off. |
 | `ALDINE_SIGNING_SECRET` | Optional. Signs the 15-minute PDF links. Unset, a random secret is generated once into `META_DIR/output-signing-secret` (mode 0600) and reused across restarts. Set it (at least 32 characters, `openssl rand -base64 32`; shorter values refuse to boot) when several app nodes do not share `META_DIR`, or to invalidate every outstanding link at once by rotating it. |
+| `ALDINE_ATTESTATION_SECRET` | Optional. Keys the attestation trailer that makes a mark, a dismissal, a sign-off or a "Verified by hand" count ([PRESUBMISSION.md](PRESUBMISSION.md#what-makes-a-mark-or-a-sign-off-count)). Unset, a random key is generated once into `META_DIR/attestation-secret` (mode 0600). It is separate from `ALDINE_SIGNING_SECRET`, so rotating that one leaves every mark counting. Several app nodes must share `META_DIR` or set this to the same value (at least 32 characters); changing or losing it makes every existing mark stop counting, and the panel says the key changed. |
 
 Then choose how Claude authenticates. There is exactly one credential path
 per deployment mode, and neither can be left empty:
@@ -670,7 +671,8 @@ artifact on one branch (`GET /api/projects/<id>/output` only), served
 `no-store`; nothing else on the server accepts the signature, and a bad or
 expired one is refused even in a signed-in browser. Anyone holding the link
 can read that PDF until it expires; rotating `ALDINE_SIGNING_SECRET` kills
-every outstanding link.
+every outstanding link. Marks and sign-offs are keyed separately
+(`ALDINE_ATTESTATION_SECRET`) and keep counting.
 
 Hosts that support MCP Apps (claude.ai, Claude Desktop, Cowork) render the
 result with Aldine's viewer, `ui://aldine/pdf-viewer`: page well, error rows

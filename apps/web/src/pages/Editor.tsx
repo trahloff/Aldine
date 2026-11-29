@@ -73,6 +73,7 @@ import { errorsFoldAfter, fileLabel, NO_ERRORS, projectFileFor, runErrorKeys, st
 import ActionSheet from '../components/ActionSheet';
 import Outline from '../components/Outline';
 import MemoryWarnings, { hasLintWarnings } from '../components/MemoryWarnings';
+import PresubmissionPanel from '../components/PresubmissionPanel';
 import type { OutlineEntry } from '../editor/visual/outline';
 import { mainDocuments, relativePath, setCompletionFiles } from '../editor/completions';
 import { asPng, freePath, KEPT_TYPES, labelsIn, lacksGraphicx, pastedImagePath, placeSnippet, uniqueLabel, figureLabel } from '../editor/pasteImage';
@@ -305,6 +306,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const [searchVersion, setSearchVersion] = useState(0);
   const [connectOpen, setConnectOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [presubOpen, setPresubOpen] = useState(false);
   const { authEnabled, user, setUser, guest, setGuest, mcpSync, runner } = useAuth();
   // A guest (no account, here on a share link) never typesets: they see
   // the PDF the others typeset. A ref, for the typeset callbacks.
@@ -1978,6 +1980,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         },
       },
       { id: 'share', group: 'Project', title: 'Share or download the PDF…', run: () => setShareOpen(true) },
+      ...(!asGuest ? [{ id: 'presubmission', group: 'Project', title: 'Check before submission…', keywords: 'submit submission hidden text white invisible prompt injection sign off venue', run: () => setPresubOpen(true) }] : []),
       { id: 'about', group: 'View', title: 'About Aldine and its source code', run: () => setAboutOpen(true) },
       { id: 'connect-claude', group: 'View', title: 'Connect Claude or ChatGPT (MCP connector)…', run: () => setConnectOpen(true) },
       ...(visualFile
@@ -2337,6 +2340,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             items={[
               { id: 'clean', label: 'Typeset from scratch', onSelect: () => doCompile(0, { clean: true }), testId: 'typeset-clean' },
               { kind: 'hint', label: 'Deletes the generated build files, never your sources, and typesets the document again.' },
+              { kind: 'separator' },
+              { id: 'presubmission', label: 'Check before submission…', onSelect: () => setPresubOpen(true), testId: 'typeset-presubmission' },
             ]}
           >
             <IconChevronDown />
@@ -2372,6 +2377,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             { kind: 'separator' },
             ...(!noComments ? [{ id: 'comment', label: 'Comment on the selection', onSelect: startComment, testId: 'more-comment' } as MenuEntry] : []),
             { id: 'share', label: 'Share…', onSelect: () => setShareOpen(true), testId: 'more-share' },
+            ...(!asGuest ? [{ id: 'presubmission', label: 'Check before submission…', onSelect: () => setPresubOpen(true), testId: 'more-presubmission' } as MenuEntry] : []),
             { id: 'settings', label: 'Settings…', onSelect: () => setSettingsOpen(true), testId: 'more-settings' },
             ...(asGuest ? [{ id: 'leave', label: 'Leave project…', onSelect: leaveAsGuest, testId: 'more-guest-leave' } as MenuEntry] : []),
             ...(users.length > 1 ? [{ kind: 'hint', label: `Here now: ${users.map((u) => u.name).join(', ')}`, testId: 'more-presence' } as MenuEntry] : []),
@@ -3104,6 +3110,16 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           folders={files.filter((f) => f.type === 'dir').map((f) => f.path)}
           onInsert={(path, figure) => insertPastedImage(pastedImage.image, path, figure)}
           onClose={() => setPastedImage(null)}
+        />
+      )}
+      {presubOpen && (
+        <PresubmissionPanel
+          project={id}
+          branch={branch}
+          readOnly={locked}
+          onClose={() => setPresubOpen(false)}
+          onJump={(file, line) => { setPresubOpen(false); revealRef.current('editor'); jumpToLine(line, file); }}
+          onRunReferenceCheck={pluginCommands.some((c) => c.id === 'check-references') ? () => pluginCommands.find((c) => c.id === 'check-references')?.run() : undefined}
         />
       )}
       {connectOpen && <ConnectClaudeModal onClose={() => setConnectOpen(false)} />}

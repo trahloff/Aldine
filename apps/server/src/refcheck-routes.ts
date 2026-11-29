@@ -4,6 +4,7 @@ import * as gitops from './gitops.js';
 import type * as auth from './auth.js';
 import { BRANCH_RE } from './util.js';
 import { refCheckLimiter, clientKey } from './ratelimit.js';
+import { attesterOf } from './attestation-read.js';
 import { checkView, startCheck, markVerified, suggestReplacement, lookupsEnabled, RefCheckError } from './refcheck-run.js';
 
 /**
@@ -85,9 +86,11 @@ export function registerReferenceCheckRoutes(app: FastifyInstance, deps: {
     if (!branch) return;
     const key = typeof req.body?.key === 'string' ? req.body.key.trim() : '';
     if (!key || key.length > 200 || /[\s\t]/.test(key)) return reply.code(400).send({ error: 'key required' });
+    const attester = attesterOf(req, reqUser);
+    if (!attester) return reply.code(403).send({ error: 'Only a person signed in to Aldine can do this' });
     // without sign-in there is no account to commit as: the line and the commit name "Someone"
     const author = commitAuthor(req) ?? personName(req);
-    try { return await markVerified(req.params.id, branch, key, author); } catch (err) { return fail(reply, err); }
+    try { return await markVerified(req.params.id, branch, key, author, attester); } catch (err) { return fail(reply, err); }
   });
 
   app.post<{ Params: { id: string }; Body: { branch?: string; key?: string } }>('/api/projects/:id/references/check/suggest', async (req, reply) => {

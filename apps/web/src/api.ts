@@ -259,6 +259,35 @@ export interface CompileStatus {
 export interface BibEntry { key: string; type: string; author?: string; authorLabel?: string; title?: string; year?: string; journal?: string; file: string }
 /** One warning on a project memory file; `line` is 1-based. */
 export interface MemoryWarning { path: string; line: number; message: string }
+/** Check before submission (apps/server/src/presubmission.ts). */
+export interface PresubmissionMark { action: 'checked' | 'dismissed'; person: string; date: string; reason: string }
+export interface PresubmissionItem {
+  id: string;
+  section: 'references' | 'memory' | 'hidden';
+  kind: string;
+  file: string;
+  line: number;
+  message: string;
+  snippet?: string;
+  refKey?: string;
+  mark?: PresubmissionMark;
+  markIgnored?: string;
+}
+export interface PresubmissionView {
+  branch: string;
+  items: PresubmissionItem[];
+  references: {
+    enabled: boolean; consented: boolean; off: boolean; pending: number; running: boolean;
+    ran: { at: string; by: string; message?: string; checked: number; ok: number; cannotCheck: number; notChecked: number; verified: number; changedSince: boolean } | null;
+  };
+  hidden: { scanned: number; skipped: Array<{ file: string; reason: string }>; truncated: boolean };
+  signOff: {
+    latest: { venue: string; line: number; text: string; by: string; hash: string; at: string; since?: { commits: number; files: number } } | null;
+    ignored: Array<{ venue: string; line: number; reason: string }>;
+    removed: Array<{ venue: string; by: string; at: string; hash: string }>;
+  };
+  notChecked: string[];
+}
 
 export interface LogEntry {
   hash: string;
@@ -764,6 +793,14 @@ export const api = {
   baselineChanges: (id: string, branch: string) =>
     req<{ commit: string | null; files: { path: string; status: 'added' | 'modified' | 'deleted' }[] }>(`/api/projects/${id}/baseline-changes?branch=${encodeURIComponent(branch)}`),
   /** The project memory files' warnings (docs/PROJECT_MEMORY.md), read-only. */
+  presubmission: (id: string, branch: string) =>
+    req<PresubmissionView>(`/api/projects/${id}/presubmission?branch=${encodeURIComponent(branch)}`),
+  presubmissionMark: (id: string, branch: string, item: string, action: 'checked' | 'dismissed' | 'reopen', reason = '') =>
+    req<PresubmissionView>(`/api/projects/${id}/presubmission/mark`, { method: 'POST', body: JSON.stringify({ branch, id: item, action, reason }) }),
+  presubmissionSignOff: (id: string, branch: string, venue: string) =>
+    req<PresubmissionView>(`/api/projects/${id}/presubmission/signoff`, { method: 'POST', body: JSON.stringify({ branch, venue }) }),
+  referenceVerify: (id: string, branch: string, key: string) =>
+    req<{ key: string; hash: string; commit: string | null }>(`/api/projects/${id}/references/check/verify`, { method: 'POST', body: JSON.stringify({ branch, key }) }),
   memoryWarnings: (id: string, branch: string) =>
     req<{ warnings: MemoryWarning[] }>(`/api/projects/${id}/memory/warnings?branch=${encodeURIComponent(branch)}`),
   runnerRun: (id: string, branch: string, command: string) =>

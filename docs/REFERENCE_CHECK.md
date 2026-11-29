@@ -168,24 +168,29 @@ local checks still run.
 
 A mark counts only while:
 
-- the commit that last wrote its line names a person, and that person is
-  the one the line names: not an assistant, not the anonymous "Aldine"
-  autosave, not someone writing a line in another person's name. The panel
-  shows that committer as the verifier;
-- the line is committed;
+- the commit that last changed its line (git blame, ignoring whitespace and
+  moves) carries the attestation trailer **Verified by hand** writes for a
+  signed-in person (`Aldine-Attested-by`, an HMAC over the account, the
+  project, the file, the line and that commit's own tree and parent; see
+  [PRESUBMISSION.md](PRESUBMISSION.md#what-makes-a-mark-or-a-sign-off-count)).
+  A line an assistant, a guest, a token, a revert or a copied trailer
+  produced does not count, nor one a person typed or committed themselves.
+  The panel shows the attesting account, by its current display name, as
+  the verifier, not the name written in the line;
 - the entry's hash still matches. Editing the entry voids the mark.
 
 Marking rewrites only its own line, so every other line keeps the commit
 that wrote it. Access tokens cannot write `references.verified` through any
-route (not even the token owner's), and the MCP write tools refuse it. Without
-sign-in (`AUTH_ENABLED` off) there is no account to commit as, and marks are
-committed as "Someone".
+route (not even the token owner's), and the MCP write and comment tools
+refuse it. Without sign-in (`AUTH_ENABLED` off) there is no account: marks
+are attested as the instance's one anonymous person and shown as
+"Someone".
 
-**Limits of "verified by hand".** A mark is a record, not proof. An
-assistant running on someone's own machine (Claude Code with a local
-checkout, for example) commits under that person's name, so its line looks
-like theirs. A self-hosted history can also be rewritten by whoever controls
-the repository.
+**Limits of "verified by hand".** A mark is a record, not proof. It shows
+that a signed-in person pressed the button on this server, not that they
+looked; anyone with their browser session can press it, and whoever runs the
+server holds the secret. Rewriting the commits that made marks (combining
+unpushed commits, a rebase) makes them stop counting.
 
 ## What it does not check
 
