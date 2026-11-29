@@ -1,0 +1,69 @@
+% aldine-results.sty -- numbers in the text that come from your scripts.
+%
+% Copy this file next to your main .tex file (it works in any LaTeX
+% project, with or without Aldine) and load it with
+%
+%   \usepackage{aldine-results}
+%
+% Your analysis script writes results/values.tex, one line per value:
+%
+%   \resultdef{accuracy}{93.2\,\%}
+%   \resultdef{n-participants}{48}
+%
+% and the text says \result{accuracy} where the number goes. Rerun the
+% script and the paper follows. A key with no value typesets as ??key in
+% bold and gives a LaTeX warning, like an undefined \ref; so does every key
+% while results/values.tex does not exist yet.
+%
+% Keys: letters, digits and - _ . : /
+% Values are LaTeX: escape % # & _ $ { } ~ ^ \ in text (\%, \#, \&, \_ ...).
+% A value goes in as written, so it must suit the mode it is used in: a
+% plain number works in text and in math; wrap math in \ensuremath{...}
+% (or use siunitx's \num and \qty) when the same value appears in both.
+%
+% Plain LaTeX: no shell escape, no other packages. MIT License, Aldine
+% contributors; see https://github.com/trahloff/Aldine/blob/main/docs/RESULTS.md
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{aldine-results}[2026/11/29 v1.0 Results linked to the text]
+
+\newif\ifaldine@missing
+
+% \resultdef{key}{value}: global, so a value defined in a group still counts.
+\newcommand\resultdef[2]{%
+  \expandafter\gdef\csname aldine@result@\detokenize{#1}\endcsname{#2}}
+
+\newcommand\aldine@undefined[1]{%
+  \global\aldine@missingtrue
+  \PackageWarning{aldine-results}{Result `\detokenize{#1}' undefined}%
+  \textbf{??}\texttt{\detokenize{#1}}}
+
+% Robust, so \result works in captions and section titles; the value is
+% picked first and then typeset, so a value may end in a macro that takes
+% arguments.
+\DeclareRobustCommand\result[1]{%
+  \ifcsname aldine@result@\detokenize{#1}\endcsname
+    \expandafter\@firstoftwo
+  \else
+    \expandafter\@secondoftwo
+  \fi
+  {\csname aldine@result@\detokenize{#1}\endcsname}%
+  {\aldine@undefined{#1}}}
+
+% hyperref bookmarks (section titles) get the value as text, or ??key.
+\def\aldine@pdfresult#1{%
+  \ifcsname aldine@result@\detokenize{#1}\endcsname
+    \csname aldine@result@\detokenize{#1}\endcsname
+  \else ??#1\fi}
+\AtBeginDocument{%
+  \@ifpackageloaded{hyperref}{\pdfstringdefDisableCommands{\let\result\aldine@pdfresult}}{}}
+
+\AtEndDocument{%
+  \ifaldine@missing
+    \PackageWarningNoLine{aldine-results}{There were undefined results}%
+  \fi}
+
+\InputIfFileExists{results/values.tex}{}{%
+  \PackageWarningNoLine{aldine-results}{No file results/values.tex: every
+    \string\result\space shows its key. Run the script that writes it}}
+
+\endinput

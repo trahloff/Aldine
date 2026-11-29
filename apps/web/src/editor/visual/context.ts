@@ -260,3 +260,61 @@ export function fileUrl(path: string, v?: number): string | null {
   if (!ctx) return null;
   return withBase(`/api/projects/${ctx.projectId}/file?branch=${encodeURIComponent(ctx.branch)}&path=${encodeURIComponent(path)}${v != null ? `&v=${v}` : ''}`);
 }
+
+/** Where aldine-results.sty reads \resultdef lines from, relative to the root file's folder. */
+export const RESULT_VALUES_FILE = 'results/values.tex';
+let valuesParsed: { text: string; values: Map<string, string> } | null = null;
+
+/**
+ * `\resultdef{key}{value}` definitions, comments skipped. One pass:
+ * each brace group is read once, a value at most VALUE_MAX long.
+ */
+export function parseResultValues(source: string): Map<string, string> {
+  const VALUE_MAX = 2000;
+  const text = stripComments(source);
+  const out = new Map<string, string>();
+  /** `{...}` at p (after blanks): [content, end], or where the look stopped, so nothing is read twice. */
+  const group = (p: number, max: number): [string, number] | number => {
+    while (p < text.length && /\s/.test(text[p])) p++;
+    if (text[p] !== '{') return p;
+    let depth = 0;
+    const lim = Math.min(text.length, p + max + 2);
+    for (let i = p; i < lim; i++) {
+      const c = text[i];
+      if (c === '\\') { i++; continue; }
+      if (c === '{') depth++;
+      else if (c === '}' && --depth === 0) return [text.slice(p + 1, i), i + 1];
+    }
+    return lim;
+  };
+  const word = '\\resultdef';
+  for (let i = text.indexOf(word); i >= 0; i = text.indexOf(word, i)) {
+    i += word.length;
+    if (/[A-Za-z@]/.test(text[i] ?? '')) continue;
+    const key = group(i, 200);
+    if (typeof key === 'number') { i = Math.max(i, key); continue; }
+    const value = group(key[1], VALUE_MAX);
+    if (typeof value === 'number') { i = Math.max(key[1], value); continue; }
+    if (key[0].trim()) out.set(key[0].trim(), value[0]);
+    i = value[1];
+  }
+  return out;
+}
+
+export type ResultValue = { state: 'value'; value: string; file: string } | { state: 'missing'; file: string } | { state: 'loading' };
+
+/**
+ * The value \result{key} typesets, from results/values.tex as last read
+ * (read again when the listing says it changed); 'missing' when the file
+ * or the key is not there, 'loading' before the listing or the file arrived.
+ */
+export function resultValue(key: string): ResultValue {
+  if (!ctx || !files || files.key !== `${ctx.projectId}::${ctx.branch}`) return { state: 'loading' };
+  const file = [joinPath(ctx.rootDir, RESULT_VALUES_FILE), RESULT_VALUES_FILE].find((p) => files!.paths.has(p));
+  if (!file) return { state: 'missing', file: joinPath(ctx.rootDir, RESULT_VALUES_FILE) };
+  const text = includedText(file);
+  if (included.get(file)?.text == null) return { state: 'loading' };
+  if (valuesParsed?.text !== text) valuesParsed = { text, values: parseResultValues(text) };
+  const value = valuesParsed.values.get(key);
+  return value === undefined ? { state: 'missing', file } : { state: 'value', value, file };
+}

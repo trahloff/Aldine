@@ -763,6 +763,41 @@ export async function blameFile(id: string, branch: string, rel: string, lineCou
   return out;
 }
 
+/** Who made the newest commit that changed a path. */
+export interface PathChange { hash: string; author: string; client?: string }
+/** Commits walked per lastChanges answer; a path untouched in them has no entry. */
+const LAST_CHANGE_SCAN = 2000;
+
+/**
+ * For each of `paths` (literal, relative to the project), the newest commit
+ * on `branch` that changed it, with the client trailer of an agent commit.
+ * One `git log` for all of them. Read-only, no lock.
+ */
+export async function lastChanges(id: string, branch: string, paths: string[]): Promise<Map<string, PathChange>> {
+  const out = new Map<string, PathChange>();
+  const want = new Set(paths.filter((p) => p && !isHiddenPath(p)));
+  if (!want.size || !BRANCH_RE.test(branch) || branch.includes('..')) return out;
+  const raw = await git(repoDir(id)).raw(['-c', 'core.quotePath=false', '--literal-pathspecs', 'log', `refs/heads/${branch}`, `--max-count=${LAST_CHANGE_SCAN}`, '--no-renames',
+    `--format=%x00%H%x00%an%x00${CLIENT_FORMAT}%x00`, '--name-only', '--', ...want]).catch(() => '');
+  const f = raw.split('\0');
+  for (let i = 1; i + 3 < f.length && out.size < want.size; i += 4) {
+    const hash = f[i].trim();
+    if (!/^[0-9a-f]{40}$/.test(hash)) continue;
+    const author = f[i + 1];
+    const client = clientOf(f[i + 2], author);
+    for (const p of f[i + 3].split('\n').map((l) => l.trim())) {
+      if (want.has(p) && !out.has(p)) out.set(p, { hash, author, ...(client ? { client } : {}) });
+    }
+  }
+  return out;
+}
+
+/** A commit's first parent, '' for a root commit or a bad hash. */
+export async function firstParent(id: string, hash: string): Promise<string> {
+  if (!/^[0-9a-f]{40}$/.test(hash)) return '';
+  return git(repoDir(id)).raw(['rev-parse', '--verify', '--quiet', `${hash}^1`]).then((h) => (/^[0-9a-f]{40}$/.test(h.trim()) ? h.trim() : ''), () => '');
+}
+
 /** The branch's head, or '' when the project or the branch does not exist.
  *  Read-only, no lock. */
 export async function branchHead(id: string, branch: string): Promise<string> {

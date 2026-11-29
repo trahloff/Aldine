@@ -31,7 +31,7 @@ export class MathWidget extends WidgetType {
   }
 
   eq(other: MathWidget): boolean {
-    return other.raw === this.raw && other.display === this.display && other.ready === this.ready && other.macros.key === this.macros.key;
+    return other.raw === this.raw && other.source === this.source && other.display === this.display && other.ready === this.ready && other.macros.key === this.macros.key;
   }
 
   toDOM(): HTMLElement {

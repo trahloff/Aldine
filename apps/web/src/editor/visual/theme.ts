@@ -45,6 +45,8 @@ export const visualTheme = EditorView.theme({
   '.cm-vis-chip__kind': { textTransform: 'uppercase', fontSize: '0.75em', fontWeight: '700', color: 'var(--text-3)', letterSpacing: '0.06em' },
   '.cm-vis-chip--cite': { color: 'var(--accent)' },
   '.cm-vis-chip--ref': { color: 'var(--accent)' },
+  '.cm-vis-chip--result': { padding: '0 6px', fontVariantNumeric: 'tabular-nums' },
+  '.cm-vis-chip--missing': { color: 'var(--error)', borderStyle: 'dashed', fontWeight: '700' },
   '.cm-vis-sr': {
     position: 'absolute', width: '1px', height: '1px', padding: '0', margin: '-1px',
     overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: '0',
