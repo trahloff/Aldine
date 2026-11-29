@@ -62,6 +62,9 @@ export default defineConfig({
       // in this suite, so /mcp runs in static-token mode).
       // ALDINE_AGENT_PRESENCE_TTL_MS shortens the 60 s agent-presence expiry so
       // the session-review toast test (16-agent-ui) doesn't idle for a minute.
+      // ZOTERO_OAUTH_* point Connect to Zotero at the mock's OAuth endpoints
+      // (tests/mock-zotero-oauth.mjs holds the same client key and secret);
+      // it also needs ALDINE_PUBLIC_URL, the only source of its callback.
       // build:viewer emits apps/server/assets/pdf-viewer.html, which
       // 18-pdf-viewer loads directly.
       // VENUES_FILE points at the registry the mock server writes (it names the
@@ -73,7 +76,7 @@ export default defineConfig({
       // RL_MCP_BURST: the MCP specs make tens of calls a second from one IP
       // and one token; at the default 60-burst/1 s bucket 15-mcp drains it and
       // 16-agent-ui opens on 429s.
-      command: `npm run build -w apps/web && npm run build:viewer -w apps/server && PORT=${PORT} DATA_DIR=$(pwd)/.data-e2e META_DIR=$(pwd)/.secrets-e2e ALDINE_MCP=1 ALDINE_MCP_SYNC=1 ALDINE_MCP_TOKEN=aldine-e2e-mcp RL_MCP_BURST=1000 ALDINE_AGENT_PRESENCE_TTL_MS=5000 ALDINE_TEST_HOOKS=1 REMOTE_STATUS_TTL_MS=1000 GITLAB_API_BASE=http://localhost:${GITLAB} GITEA_API_BASE=http://localhost:${GITEA} VENUES_FILE=$(pwd)/.data-e2e/venues-e2e.json TEMPLATE_REPOS='[{"id":"lab","label":"Lab templates","url":"file://'"$(pwd)"'/.data-e2e/template-repo.git"}]' TEMPLATE_REPOS_REFRESH_MS=60000 OPENROUTER_API_KEY= OPENAI_API_KEY= ZOTERO_API_BASE=http://localhost:${MOCK} DOI_API_BASE=http://localhost:${MOCK} ARXIV_API_BASE=http://localhost:${MOCK} OPENALEX_API_BASE=http://localhost:${MOCK} CROSSREF_API_BASE=http://localhost:${MOCK}/crossref DBLP_API_BASE=http://localhost:${MOCK}/dblp RL_REFCHECK_BURST=1000 ANTHROPIC_API_KEY=test-ai-key ANTHROPIC_BASE_URL=http://localhost:${MOCK} npx tsx apps/server/src/index.ts`,
+      command: `npm run build -w apps/web && npm run build:viewer -w apps/server && PORT=${PORT} DATA_DIR=$(pwd)/.data-e2e META_DIR=$(pwd)/.secrets-e2e ALDINE_MCP=1 ALDINE_MCP_SYNC=1 ALDINE_MCP_TOKEN=aldine-e2e-mcp RL_MCP_BURST=1000 ALDINE_AGENT_PRESENCE_TTL_MS=5000 ALDINE_TEST_HOOKS=1 REMOTE_STATUS_TTL_MS=1000 GITLAB_API_BASE=http://localhost:${GITLAB} GITEA_API_BASE=http://localhost:${GITEA} VENUES_FILE=$(pwd)/.data-e2e/venues-e2e.json TEMPLATE_REPOS='[{"id":"lab","label":"Lab templates","url":"file://'"$(pwd)"'/.data-e2e/template-repo.git"}]' TEMPLATE_REPOS_REFRESH_MS=60000 OPENROUTER_API_KEY= OPENAI_API_KEY= ZOTERO_API_BASE=http://localhost:${MOCK} ALDINE_PUBLIC_URL=http://localhost:${PORT} ZOTERO_OAUTH_BASE=http://localhost:${MOCK} ZOTERO_OAUTH_CLIENT_KEY=aldine-test-client ZOTERO_OAUTH_CLIENT_SECRET=aldine-test-secret DOI_API_BASE=http://localhost:${MOCK} ARXIV_API_BASE=http://localhost:${MOCK} OPENALEX_API_BASE=http://localhost:${MOCK} CROSSREF_API_BASE=http://localhost:${MOCK}/crossref DBLP_API_BASE=http://localhost:${MOCK}/dblp RL_REFCHECK_BURST=1000 ANTHROPIC_API_KEY=test-ai-key ANTHROPIC_BASE_URL=http://localhost:${MOCK} npx tsx apps/server/src/index.ts`,
       cwd: '..',
       port: PORT,
       reuseExistingServer: true,

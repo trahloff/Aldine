@@ -8,6 +8,19 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ## [Unreleased]
 
 ### Added
+- **Connect to Zotero**: on a server whose administrator registered an
+  application at zotero.org/oauth/apps (`ZOTERO_OAUTH_CLIENT_KEY`,
+  `ZOTERO_OAUTH_CLIENT_SECRET`, with `ALDINE_PUBLIC_URL` set), the Zotero panel and Account settings show
+  one button. Zotero asks you to sign in and approve a read-only key for
+  your library and your groups, and you come back to the library picker
+  with no key to copy. **Disconnect** deletes that key at Zotero and says
+  how many of your linked projects sync through it. Connecting again, or
+  pasting a key, deletes the key it replaces when no project syncs on it,
+  and deleting the account deletes it too. Without the
+  application the panel links to Zotero's key form, names the boxes to tick
+  (library access, group permissions Read Only), and says when a pasted key
+  reads no group libraries. See the Zotero row in
+  [deploy/README.md](deploy/README.md).
 - **Check references** in the Cite panel and the command palette compares
   each cited entry of the `.bib` files the paper loads with Crossref,
   OpenAlex, DBLP, doi.org and arXiv, and lists only the entries that match no real
@@ -61,6 +74,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   notebook files now open in the editor instead of the download panel, and
   the assistant's `project_structure` no longer marks them as binary while
   `read_file` reads them. HTML is still served as a download, never rendered.
+- `/api/zotero/validate` no longer sends the saved Zotero key back to the
+  browser; Zotero's own answer carries it, and the route passed that on.
 - **Check references** no longer asks to send "0 titles and DOIs" when no
   entry is cited (for example when the only `\cite` is in a comment); the
   local checks run straight away and no consent is recorded.

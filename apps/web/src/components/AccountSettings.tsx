@@ -160,13 +160,25 @@ function PersonalTemplates() {
   );
 }
 
-/** The Zotero key the account keeps for linking its projects, with a way to drop it. */
-function ZoteroKey() {
-  const [key, setKey] = useState<{ saved: boolean; username?: string | null } | null>(null);
+/** The Zotero key the account keeps for linking its projects: Connect to
+ *  Zotero when the server offers it, Forget key, and for a key Aldine made
+ *  through Zotero's sign-in, Disconnect, which also revokes it there. */
+function ZoteroKey({ focus }: { focus: boolean }) {
+  const [key, setKey] = useState<Awaited<ReturnType<typeof api.zoteroKey>> | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
   const toast = useToast();
+  const dialogs = useDialogs();
   const load = () => api.zoteroKey().then((k) => { setKey(k); setFailed(false); }, () => setFailed(true));
   useEffect(() => { load(); }, []);
+  useEffect(() => { if (focus && key) ref.current?.scrollIntoView({ block: 'nearest' }); }, [focus, key]);
+  const connect = async () => {
+    setBusy(true);
+    try {
+      window.location.assign((await api.zoteroOAuthStart()).url);
+    } catch (err: any) { toast(err.message, 'error'); setBusy(false); }
+  };
   const forget = async () => {
     try {
       await api.forgetZoteroKey();
@@ -174,19 +186,45 @@ function ZoteroKey() {
       load();
     } catch (err: any) { toast(err.message, 'error'); }
   };
+  const disconnect = async () => {
+    let linked = 0;
+    try { linked = (await api.zoteroKey(true)).linkedProjects ?? 0; } catch { /* the count only shapes the warning */ }
+    const yes = await dialogs.confirm({
+      title: 'Disconnect Zotero?',
+      body: `Aldine deletes the key it made at Zotero and forgets it.${linked ? ` ${linked === 1 ? 'One project you own syncs' : `${linked} projects you own sync`} through this key and stop${linked === 1 ? 's' : ''} syncing until you link ${linked === 1 ? 'it' : 'them'} again.` : ''}`,
+      confirmLabel: 'Disconnect and revoke',
+    });
+    if (!yes) return;
+    try {
+      const r = await api.forgetZoteroKey(true);
+      toast(r.revoked === false
+        ? 'Aldine forgot your Zotero key, but Zotero could not be reached to delete it. Delete it at zotero.org/settings/keys.'
+        : 'Zotero is disconnected and the key is deleted at Zotero.', r.revoked === false ? 'error' : 'ok');
+      load();
+    } catch (err: any) { toast(err.message, 'error'); }
+  };
   return (
-    <div data-testid="account-zotero">
+    <div ref={ref} data-testid="account-zotero">
       <div className="menu__label" style={{ margin: '18px 0 6px' }}>Zotero</div>
       {failed && <LoadError text="Couldn’t load your Zotero key." onRetry={load} testId="account-zotero-error" />}
       {!failed && key && !key.saved && (
-        <p style={{ color: 'var(--text-2)', fontSize: 'var(--text-m)', margin: 0 }} data-testid="account-zotero-none">No Zotero key saved. Paste one in a project’s Zotero panel; Aldine keeps it here for your other projects.</p>
+        key.oauth ? (
+          <div className="settings__row" data-testid="account-zotero-none">
+            <span style={{ color: 'var(--text-2)', fontSize: 'var(--text-m)' }}>Not connected. Zotero asks you to approve read-only access to your library and groups.</span>
+            <button className="btn btn--small btn--primary" onClick={connect} disabled={busy} aria-busy={busy || undefined} data-testid="account-zotero-connect">{busy ? 'Opening Zotero…' : 'Connect to Zotero'}</button>
+          </div>
+        ) : (
+          <p style={{ color: 'var(--text-2)', fontSize: 'var(--text-m)', margin: 0 }} data-testid="account-zotero-none">No Zotero key saved. Paste one in a project’s Zotero panel; Aldine keeps it here for your other projects.</p>
+        )
       )}
       {!failed && key?.saved && (
         <div className="settings__row" data-testid="account-zotero-saved">
           <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            Key saved{key.username ? <> for <strong>{key.username}</strong></> : null}
+            {key.viaOAuth ? 'Connected' : 'Key saved'}{key.username ? <> as <strong>{key.username}</strong></> : null}
           </span>
-          <button className="btn btn--small" onClick={forget} data-testid="account-zotero-forget">Forget key</button>
+          {key.viaOAuth
+            ? <button className="btn btn--small" onClick={disconnect} data-testid="account-zotero-disconnect">Disconnect</button>
+            : <button className="btn btn--small" onClick={forget} data-testid="account-zotero-forget">Forget key</button>}
         </div>
       )}
     </div>
@@ -863,7 +901,7 @@ function CommitEmailRow({ user }: { user: AuthUser }) {
 }
 
 /** Account settings: identity, agent access, change password (password accounts only). */
-export default function AccountSettings({ user, onClose, focus }: { user: AuthUser; onClose(): void; focus?: 'sign-in' }) {
+export default function AccountSettings({ user, onClose, focus }: { user: AuthUser; onClose(): void; focus?: 'sign-in' | 'zotero' }) {
   const [current, setCurrent] = useState('');
   const [secretShown, setSecretShown] = useState(false);
   const [next, setNext] = useState('');
@@ -927,7 +965,7 @@ export default function AccountSettings({ user, onClose, focus }: { user: AuthUs
 
         <PersonalTemplates />
 
-        <ZoteroKey />
+        <ZoteroKey focus={focus === 'zotero'} />
 
         {!isSso && <SignInMethods focus={focus === 'sign-in'} />}
 

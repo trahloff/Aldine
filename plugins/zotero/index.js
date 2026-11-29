@@ -7,6 +7,15 @@
 /** A sync on open when the last one is older than this. */
 const STALE_SECONDS = 3600;
 
+/**
+ * Zotero's own key form, with the permissions Aldine needs ticked where
+ * Zotero honours the parameters (they are documented for its OAuth form);
+ * the panel's text names the boxes either way.
+ */
+const keyFormUrl = () => `https://www.zotero.org/settings/keys/new?${new URLSearchParams({
+  name: `Aldine (${window.location.host})`, library_access: '1', notes_access: '0', write_access: '0', all_groups: 'read',
+})}`;
+
 /** What the toast says after a citation pick (aldine.editor.insertCitation). */
 function citeToast(aldine, key, result) {
   if (result === 'added') aldine.toast(`Added ${key} to the citation`, 'ok');
@@ -38,6 +47,17 @@ export default {
   activate(aldine) {
     // The panel's own actions, for the palette commands; set once it renders.
     let panel = null;
+    // Back from Connect to Zotero (the server's callback adds ?zotero=connected).
+    const back = new URLSearchParams(window.location.search);
+    if (back.get('zotero') === 'connected') {
+      back.delete('zotero');
+      const rest = back.toString();
+      window.history.replaceState(window.history.state, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`);
+      setTimeout(() => {
+        aldine.ui.showPanel('zotero');
+        aldine.toast('Zotero is connected. Pick a library to import.', 'ok');
+      }, 0);
+    }
     aldine.ui.registerCommand?.({
       id: 'zotero-open', group: 'References', title: 'Zotero: import or cite from your library', keywords: 'zotero bibliography references import cite',
       run: () => aldine.ui.showPanel('zotero'),
@@ -69,6 +89,14 @@ export default {
           bibLoad: null,
           // the account's saved key: { username } once one is saved; the key itself never comes back
           saved: null,
+          // the server connects through Zotero's sign-in (ZOTERO_OAUTH_CLIENT_KEY/SECRET)
+          oauth: false,
+          // showing the paste field although Connect to Zotero is offered
+          pasting: false,
+          // the key reads group libraries (GET /keys/current access.groups)
+          groupAccess: true,
+          // the saved key came from Connect to Zotero, so Disconnect may revoke it
+          viaOAuth: false,
           // picking a new library or collection for a linked project
           changing: false,
         };
@@ -100,6 +128,7 @@ export default {
           state.userID = info.userID;
           state.username = info.username || `user ${info.userID}`;
           state.groups = info.groups || [];
+          state.groupAccess = info.groupAccess !== false;
           state.libraryPrefix = current?.libraryPrefix || `users/${info.userID}`;
           state.collectionKey = current?.collectionKey || '';
           await loadCollections();
@@ -120,7 +149,10 @@ export default {
             state.view = p.zotero ? 'linked' : state.isOwner ? 'connect' : 'ask-owner';
             state.changing = false;
             if (state.view === 'connect') {
-              state.saved = await jfetch('/api/zotero/key').then((k) => (k.saved ? { username: k.username } : null), () => null);
+              const k = await jfetch('/api/zotero/key').catch(() => null);
+              state.saved = k?.saved ? { username: k.username } : null;
+              state.oauth = !!k?.oauth;
+              state.viaOAuth = !!k?.viaOAuth;
               if (state.saved) await openPicker().catch(() => { state.view = 'connect'; });
             }
           } catch {
@@ -230,6 +262,9 @@ export default {
             state.userID = info.userID;
             state.username = info.username || `user ${info.userID}`;
             state.groups = info.groups || [];
+            state.groupAccess = info.groupAccess !== false;
+            state.pasting = false;
+            state.viaOAuth = false;
             state.libraryPrefix = state.changing && state.link ? state.link.libraryPrefix : `users/${info.userID}`;
             if (!state.changing) state.collectionKey = '';
             await loadCollections();
@@ -238,6 +273,44 @@ export default {
             aldine.toast(`Zotero: ${err.message}`, 'error');
           }
           setBusy(false);
+          rerender();
+        };
+
+        // Zotero's own sign-in and consent; the server's callback returns to this project.
+        const connectOAuth = async () => {
+          setBusy(true);
+          try {
+            const { url } = await jfetch('/api/zotero/oauth/start', { method: 'POST', body: JSON.stringify({ projectId: aldine.project.id }) });
+            window.location.assign(url);
+          } catch (err) {
+            aldine.toast(`Zotero: ${err.message}`, 'error');
+            setBusy(false);
+            rerender();
+          }
+        };
+
+        // Revokes the key at Zotero: only for a key Aldine made through OAuth.
+        const disconnect = async () => {
+          let linked = 0;
+          try { linked = (await jfetch('/api/zotero/key?linked=1')).linkedProjects || 0; } catch { /* the count only shapes the warning */ }
+          const stops = linked ? ` ${linked === 1 ? 'One project you own syncs' : `${linked} projects you own sync`} through this key and stop${linked === 1 ? 's' : ''} syncing until linked again.` : '';
+          const body = `Aldine deletes the key it made at Zotero and forgets it.${stops}`;
+          const ok = aldine.ui.confirm
+            ? await aldine.ui.confirm({ title: 'Disconnect Zotero?', body, confirmLabel: 'Disconnect and revoke', danger: true })
+            : window.confirm(`Disconnect Zotero? ${body}`);
+          if (!ok) return;
+          try {
+            const res = await jfetch('/api/zotero/key?revoke=1', { method: 'DELETE' });
+            aldine.toast(res.revoked === false
+              ? 'Aldine forgot your Zotero key, but Zotero could not be reached to delete it. Delete it at zotero.org/settings/keys.'
+              : 'Zotero is disconnected and the key is deleted at Zotero.', res.revoked === false ? 'error' : 'ok');
+          } catch (err) {
+            aldine.toast(`Zotero: ${err.message}`, 'error');
+            return;
+          }
+          state.saved = null;
+          state.viaOAuth = false;
+          state.view = 'connect';
           rerender();
         };
 
@@ -406,12 +479,40 @@ export default {
 
           if (state.view === 'connect') {
             Object.assign(wrap.style, { display: 'flex', flexDirection: 'column', gap: '10px', padding: '8px 6px' });
+            const hint = (...children) => h('p', { style: { color: 'var(--text-2)', fontSize: '12px', lineHeight: '1.5', margin: '0' } }, ...children);
+            const keepSaved = state.changing || state.saved
+              ? h('button', {
+                class: 'btn btn--ghost btn--small',
+                dataset: { testid: 'zotero-connect-back' },
+                onclick: () => { if (state.changing) { state.changing = false; state.view = 'linked'; rerender(); } else { setBusy(true); openPicker().catch(() => {}).then(() => setBusy(false)); } },
+              }, state.changing ? 'Cancel' : `Keep using ${state.saved?.username || 'the saved key'}`)
+              : null;
+            if (state.oauth && !state.pasting) {
+              add(wrap,
+                section('Connect Zotero'),
+                hint('Zotero asks you to sign in and approve read-only access to your library and your groups. Aldine keeps the key for your other projects and never shows it.'),
+                h('button', {
+                  class: 'btn btn--primary',
+                  style: { width: '100%', justifyContent: 'center' },
+                  dataset: { testid: 'zotero-oauth-connect' },
+                  disabled: busy ? '' : null,
+                  onclick: connectOAuth,
+                }, busy ? 'Opening Zotero…' : 'Connect to Zotero'),
+                h('button', {
+                  class: 'link-button',
+                  style: { fontSize: '12px', alignSelf: 'flex-start' },
+                  dataset: { testid: 'zotero-paste-instead' },
+                  onclick: () => { state.pasting = true; rerender(); },
+                }, 'Paste an API key instead'),
+                keepSaved,
+              );
+              return wrap;
+            }
             add(wrap,
               section('Connect Zotero'),
-              h('p', { style: { color: 'var(--text-2)', fontSize: '12px', lineHeight: '1.5', margin: '0' } },
-                'Paste a Zotero API key with library read access. ',
-                h('a', { href: 'https://www.zotero.org/settings/keys/new', target: '_blank', style: { color: 'var(--accent)' } }, 'Create one'),
-                '. Aldine keeps it for your other projects and never shows it again.'),
+              hint('Paste a Zotero API key. ',
+                h('a', { href: keyFormUrl(), target: '_blank', rel: 'noopener', style: { color: 'var(--accent)' }, dataset: { testid: 'zotero-create-key' } }, 'Create a key at Zotero'),
+                ', sign in if asked, then on the form tick “Allow library access” and set “Default Group Permissions” to “Read Only” so your group libraries show up here. Save, copy the key, and paste it below. Aldine keeps it for your other projects and never shows it again.'),
               h('input', {
                 class: 'input',
                 type: 'password',
@@ -429,13 +530,15 @@ export default {
                 disabled: busy ? '' : null,
                 onclick: connect,
               }, busy ? 'Checking…' : 'Connect'),
-              state.changing || state.saved
+              state.oauth
                 ? h('button', {
-                  class: 'btn btn--ghost btn--small',
-                  dataset: { testid: 'zotero-connect-back' },
-                  onclick: () => { if (state.changing) { state.changing = false; state.view = 'linked'; rerender(); } else { setBusy(true); openPicker().catch(() => {}).then(() => setBusy(false)); } },
-                }, state.changing ? 'Cancel' : `Keep using ${state.saved?.username || 'the saved key'}`)
+                  class: 'link-button',
+                  style: { fontSize: '12px', alignSelf: 'flex-start' },
+                  dataset: { testid: 'zotero-oauth-instead' },
+                  onclick: () => { state.pasting = false; rerender(); },
+                }, 'Connect through Zotero instead')
                 : null,
+              keepSaved,
             );
             return wrap;
           }
@@ -444,14 +547,25 @@ export default {
             add(wrap,
               h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' } },
                 section(`Signed in as ${state.username}`),
-                h('button', {
-                  class: 'link-button',
-                  style: { fontSize: '12px' },
-                  dataset: { testid: 'zotero-other-key' },
-                  onclick: () => { state.view = 'connect'; rerender(); },
-                }, 'Use a different key'),
+                h('span', { style: { display: 'flex', gap: '10px' } },
+                  h('button', {
+                    class: 'link-button',
+                    style: { fontSize: '12px' },
+                    dataset: { testid: 'zotero-other-key' },
+                    onclick: () => { state.view = 'connect'; rerender(); },
+                  }, 'Use a different key'),
+                  state.viaOAuth && !state.changing
+                    ? h('button', { class: 'link-button', style: { fontSize: '12px' }, dataset: { testid: 'zotero-disconnect' }, onclick: disconnect }, 'Disconnect')
+                    : null,
+                ),
               ),
             );
+            if (!state.groupAccess) {
+              add(wrap, h('p', { style: { color: 'var(--text-2)', fontSize: '12px', lineHeight: '1.5', margin: '0 0 6px' }, dataset: { testid: 'zotero-no-groups' } },
+                state.oauth
+                  ? 'This key can’t read your group libraries. To cite from a group, choose Use a different key and connect through Zotero again.'
+                  : 'This key can’t read your group libraries. To cite from a group, edit the key at zotero.org/settings/keys and set “Default Group Permissions” to “Read Only”.'));
+            }
             const libSelect = h('select', { class: 'input', style: { width: '100%' }, dataset: { testid: 'zotero-library' } },
               h('option', { value: `users/${state.userID}` }, 'My Library'),
               ...state.groups.map((g) => h('option', { value: `groups/${g.id}` }, `Group: ${g.name}`)),

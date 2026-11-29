@@ -903,8 +903,13 @@ export const api = {
   /** Stop being a guest in `project`: off its link, and out of this browser. */
   leaveAsGuest: (project: string) => req<{ ok: true; left: boolean }>('/api/auth/guest/leave', { method: 'POST', body: JSON.stringify({ project }) }),
   /** Whether the account keeps a Zotero key for its next link; the key itself never comes back. */
-  zoteroKey: () => req<{ saved: boolean; userID?: number; username?: string | null }>('/api/zotero/key'),
-  forgetZoteroKey: () => req<{ ok: boolean }>('/api/zotero/key', { method: 'DELETE' }),
+  /** `oauth`: the server connects through Zotero's sign-in; `viaOAuth`: the saved key came from it.
+   *  `linked` adds how many of the account's projects sync through the key. */
+  zoteroKey: (linked = false) => req<{ saved: boolean; oauth?: boolean; viaOAuth?: boolean; userID?: number; username?: string | null; linkedProjects?: number }>(`/api/zotero/key${linked ? '?linked=1' : ''}`),
+  /** `revoke`: also delete the key at Zotero (only a key Aldine made through OAuth). */
+  forgetZoteroKey: (revoke = false) => req<{ ok: boolean; revoked?: boolean }>(`/api/zotero/key${revoke ? '?revoke=1' : ''}`, { method: 'DELETE' }),
+  /** Where to send the browser to approve a key at Zotero; the callback comes back to the project, else account settings. */
+  zoteroOAuthStart: (projectId?: string) => req<{ url: string }>('/api/zotero/oauth/start', { method: 'POST', body: JSON.stringify(projectId ? { projectId } : {}) }),
   /** The account's display name: what co-authors see on avatars, comments and commits. */
   usage: () => req<Usage>('/api/usage'),
   updateMe: (patch: { name?: string; commitEmail?: string; commentMail?: boolean }) => req<{ user: AuthUser }>('/api/auth/me', { method: 'PATCH', body: JSON.stringify(patch) }),

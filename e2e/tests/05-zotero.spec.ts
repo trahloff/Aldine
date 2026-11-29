@@ -38,8 +38,16 @@ async function caretAfter(page: Page, text: string): Promise<void> {
 test.describe('Zotero integration (via plugin system)', () => {
   // The key is the account's (here the one user of a server without
   // accounts): each test starts with none saved, as a new account would.
-  test.beforeEach(async ({ request }) => {
+  // The suite's server offers Connect to Zotero; these tests cover the paste
+  // flow, so the panel sees a server without the OAuth client
+  // (95-zotero-connect.spec.ts covers the other one).
+  test.beforeEach(async ({ request, page }) => {
     expect((await request.delete('/api/zotero/key')).ok()).toBeTruthy();
+    await page.route('**/api/zotero/key', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const res = await route.fetch();
+      await route.fulfill({ response: res, json: { ...(await res.json()), oauth: false } });
+    });
   });
 
   test('link library, import bib, insert citation, autocomplete', async ({ page, request }) => {
@@ -294,7 +302,7 @@ test.describe('Zotero integration (via plugin system)', () => {
 
       // the server keeps the key and never hands it back
       const saved = await request.get('/api/zotero/key');
-      expect(await saved.json()).toEqual({ saved: true, userID: 777, username: 'testuser' });
+      expect(await saved.json()).toEqual({ saved: true, userID: 777, username: 'testuser', oauth: true, viaOAuth: false });
       expect(await (await request.get(`/api/projects/${first}`)).text()).not.toContain('test-key-123');
 
       // another project: no key to paste, straight to the library

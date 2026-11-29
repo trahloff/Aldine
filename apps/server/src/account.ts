@@ -5,6 +5,7 @@ import * as auth from './auth.js';
 import * as store from './store.js';
 import * as gitops from './gitops.js';
 import * as remotes from './remotes.js';
+import * as zotero from './zotero.js';
 import { config } from './config.js';
 import { isAdmin, isMember, roleOf } from './authz.js';
 import { closeUserConnections } from './collab.js';
@@ -142,6 +143,9 @@ export async function removeAccount(user: User, fate: ProjectFate): Promise<Remo
     }
   }
   out.sharesRemoved = await removeFromShares(user);
+  // A Zotero key Aldine made for the account is Aldine's to delete; a pasted one is not.
+  const zoteroKey = await zotero.savedKey(user.id).catch(() => null);
+  if (zoteroKey?.oauth) await zotero.revokeKey(zoteroKey.apiKey);
   await auth.deleteAccount(user.id);
   return out;
 }
