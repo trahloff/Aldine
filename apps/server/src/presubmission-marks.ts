@@ -36,12 +36,17 @@ export function isMarksPath(rel: unknown): boolean {
 
 const safe = (x: string) => x.replace(/[\t\r\n]+/g, ' ').trim();
 
+/** The line a mark is written as: what its attestation covers. */
+export function markLineText(id: string, mark: Mark & { what: string }): string {
+  return [id, mark.action, safe(mark.person), mark.date, safe(mark.what).slice(0, 200), safe(mark.reason)].join('\t');
+}
+
 /**
  * `raw` with the line for `id` replaced, added, or (mark null) removed.
  * Every other line keeps its bytes, so blame keeps naming whoever wrote it.
  */
 export function withMarkLine(raw: string | null, id: string, mark: (Mark & { what: string }) | null): string {
-  const content = mark ? [id, mark.action, safe(mark.person), mark.date, safe(mark.what).slice(0, 200), safe(mark.reason)].join('\t') : null;
+  const content = mark ? markLineText(id, mark) : null;
   if (raw === null || raw === '') return content ? [...MARKS_HEADER, content].join('\n') + '\n' : '';
   const eol = raw.includes('\r\n') ? '\r\n' : '\n';
   const parts = raw.match(/[^\n]*\n|[^\n]+$/g) ?? [];
@@ -56,28 +61,33 @@ export function withMarkLine(raw: string | null, id: string, mark: (Mark & { wha
   return parts.slice(0, -1).join('') + content + eol + parts[parts.length - 1];
 }
 
-/** Who git says last wrote a line. */
-export interface LineAuthor { committed: boolean; author: string; agent: boolean }
+/** What git and the attestation trailer say about a line (attestation-read.ts). */
+export interface LineWitness { committed: boolean; agent: boolean; attester: { id: string; name: string } | null }
+
+/** Why a line without a valid attestation does not count. */
+export function notCountedReason(who: LineWitness | undefined, what: string, action: string): string {
+  if (!who || !who.committed) return `${what} is not committed yet, so it does not count.`;
+  if (who.agent) return `${what} was written by an assistant, so it does not count.`;
+  return `${what} was not written by ${action} under a person's account, so it does not count.`;
+}
 
 /**
  * Splits the lines into marks that count and lines that do not, with why.
- * A mark counts when its line is committed by a named person (not an
- * assistant, not the anonymous "Aldine") who is the person the line names.
- * A later line for the same id wins.
+ * A mark counts only when the commit that last changed its line carries a
+ * valid attestation (attestation.ts); the person shown is the attester, not
+ * the name in the line. A later line for the same id wins.
  */
-export function countingItemMarks(lines: MarkLine[], blame: (line: number) => LineAuthor | undefined): { counting: Map<string, MarkLine>; ignored: Map<string, string> } {
+export function countingItemMarks(lines: MarkLine[], witness: (line: number) => LineWitness | undefined): { counting: Map<string, MarkLine>; ignored: Map<string, string> } {
   const counting = new Map<string, MarkLine>();
   const ignored = new Map<string, string>();
   for (const l of lines) {
-    const who = blame(l.line);
-    let why = '';
-    if (!who || !who.committed) why = `The mark in ${MARKS_FILE} is not committed yet, so it does not count.`;
-    else if (who.agent) why = `The mark in ${MARKS_FILE} was written by an assistant, so it does not count.`;
-    else if (!who.author.trim() || who.author.trim() === 'Aldine' || who.author.trim() !== l.person) why = `The mark in ${MARKS_FILE} was committed by someone other than the person it names, so it does not count.`;
-    if (why) { if (!counting.has(l.id)) ignored.set(l.id, why); continue; }
-    counting.set(l.id, l);
+    const who = witness(l.line);
+    if (!who?.committed || !who.attester) {
+      if (!counting.has(l.id)) ignored.set(l.id, notCountedReason(who, `The mark in ${MARKS_FILE}`, '“Checked by hand” or “Dismiss”'));
+      continue;
+    }
+    counting.set(l.id, { ...l, person: who.attester.name });
     ignored.delete(l.id);
   }
   return { counting, ignored };
 }
-

@@ -2,14 +2,17 @@ import type { FastifyInstance } from 'fastify';
 import * as gitops from './gitops.js';
 import type * as auth from './auth.js';
 import { BRANCH_RE } from './util.js';
-import { presubmissionView, markItem, signOff, PresubmissionError } from './presubmission.js';
+import { presubmissionView, markItem, signOff, PresubmissionError, type Attester } from './presubmission.js';
+import { attesterOf } from './attestation-read.js';
+import { presubmissionLimiter, clientKey } from './ratelimit.js';
 
 /**
  * "Check before submission" (docs/PRESUBMISSION.md). Reading is open to
- * everyone who can read the project, access tokens included. Marking,
- * dismissing and signing off are POSTs outside TOKEN_PROJECT_WRITES and
- * GUEST_ROUTES, refused to tokens here as well: what they write counts
- * only as a person's own commit.
+ * everyone who can read the project; access tokens are rate-limited, since
+ * a view scans the whole branch. Marking, dismissing and signing off are
+ * POSTs outside TOKEN_PROJECT_WRITES and GUEST_ROUTES, refused here to
+ * tokens and guests as well: only these routes write the attestation that
+ * makes a mark or a sign-off count. Each answers with the new view.
  */
 export function registerPresubmissionRoutes(app: FastifyInstance, deps: {
   reqUser: (req: any) => auth.PublicUser | null;
@@ -23,25 +26,30 @@ export function registerPresubmissionRoutes(app: FastifyInstance, deps: {
     try { await gitops.ensureWorktree(req.params.id, branch); } catch { reply.code(404).send({ error: 'Branch not found' }); return null; }
     return branch;
   };
-  const personOnly = (req: any, reply: any): boolean => {
-    if (req._tokenScope) { reply.code(403).send({ error: 'Only a person signed in to Aldine can do this' }); return false; }
-    return true;
+  /** The person attesting, or null after refusing: tokens, guests and requests without an account cannot. */
+  const attester = (req: any, reply: any): Attester | null => {
+    const id = attesterOf(req, reqUser);
+    if (!id) { reply.code(403).send({ error: 'Only a person signed in to Aldine can do this' }); return null; }
+    // without sign-in there is no account to commit as: the line and the commit name "Someone"
+    return { id, author: commitAuthor(req) ?? (reqUser(req)?.name || reqUser(req)?.email || 'Someone') };
   };
-  // without sign-in there is no account to commit as: the line and the commit name "Someone"
-  const author = (req: any) => commitAuthor(req) ?? (reqUser(req)?.name || reqUser(req)?.email || 'Someone');
   const fail = (reply: any, err: unknown) => {
     if (err instanceof PresubmissionError) return reply.code(err.status).send({ error: err.message });
     throw err;
   };
 
   app.get<{ Params: { id: string }; Querystring: { branch?: string } }>('/api/projects/:id/presubmission', async (req, reply) => {
+    if ((req as any)._tokenScope && !(await presubmissionLimiter.take(clientKey(req, reqUser(req)?.id)))) {
+      return reply.code(429).send({ error: 'Too many checks in a row; wait a minute' });
+    }
     const branch = await branchOf(req, reply, req.query.branch);
     if (!branch) return;
     return presubmissionView(req.params.id, branch);
   });
 
   app.post<{ Params: { id: string }; Body: { branch?: string; id?: string; action?: string; reason?: string } }>('/api/projects/:id/presubmission/mark', async (req, reply) => {
-    if (!personOnly(req, reply)) return;
+    const who = attester(req, reply);
+    if (!who) return;
     const branch = await branchOf(req, reply, req.body?.branch);
     if (!branch) return;
     const id = typeof req.body?.id === 'string' ? req.body.id : '';
@@ -49,14 +57,17 @@ export function registerPresubmissionRoutes(app: FastifyInstance, deps: {
     if (!/^[0-9a-f]{16}$/.test(id)) return reply.code(400).send({ error: 'id required' });
     if (action !== 'checked' && action !== 'dismissed' && action !== 'reopen') return reply.code(400).send({ error: 'action must be checked, dismissed or reopen' });
     const reason = typeof req.body?.reason === 'string' ? req.body.reason : '';
-    try { return await markItem(req.params.id, branch, id, action, reason, author(req)); } catch (err) { return fail(reply, err); }
+    try { await markItem(req.params.id, branch, id, action, reason, who); } catch (err) { return fail(reply, err); }
+    return presubmissionView(req.params.id, branch);
   });
 
   app.post<{ Params: { id: string }; Body: { branch?: string; venue?: string } }>('/api/projects/:id/presubmission/signoff', async (req, reply) => {
-    if (!personOnly(req, reply)) return;
+    const who = attester(req, reply);
+    if (!who) return;
     const branch = await branchOf(req, reply, req.body?.branch);
     if (!branch) return;
     const venue = typeof req.body?.venue === 'string' ? req.body.venue : '';
-    try { return await signOff(req.params.id, branch, venue, author(req)); } catch (err) { return fail(reply, err); }
+    try { await signOff(req.params.id, branch, venue, who); } catch (err) { return fail(reply, err); }
+    return presubmissionView(req.params.id, branch);
   });
 }

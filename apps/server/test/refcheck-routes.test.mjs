@@ -103,6 +103,30 @@ res = await call('POST', `${base}/verify`, ada.headers, { branch: 'main', key: '
 eq(res.statusCode, 200, 'the owner marks an entry');
 const log = (await call('GET', `/api/projects/${P}/log?branch=main`, ada.headers)).json();
 eq([log[0].author, log[0].message], ['Ada Lovelace', 'Mark a as verified by hand'], 'committed as the person');
+const { attestedLines } = await import('../src/attestation-read.ts');
+const markWitness = async () => {
+  const text = (await call('GET', `/api/projects/${P}/file?branch=main&path=references.verified`, ada.headers)).body;
+  const n = text.split('\n').findIndex((l) => l.startsWith('a\t')) + 1;
+  return n ? (await attestedLines(P, 'main', 'references.verified', text))(n) : undefined;
+};
+eq((await markWitness())?.attester?.name, 'Ada Lovelace', 'it is attested, under her account');
+
+// ---- a token reverting a removal brings the line back, not its attestation ----
+{
+  const { execFileSync } = await import('node:child_process');
+  const gitops = await import('../src/gitops.ts');
+  const wt = await gitops.ensureWorktree(P, 'main');
+  eq((await call('POST', `/api/projects/${P}/commit`, ada.headers, { branch: 'main', message: 'Seed' })).statusCode, 200, 'the seed files are committed first');
+  const before = execFileSync('git', ['show', 'HEAD:references.verified'], { cwd: wt, encoding: 'utf8' });
+  eq((await put('references.verified', before.split('\n').filter((l) => !l.startsWith('a\t')).join('\n'))).statusCode, 200, 'the owner removes the line');
+  eq((await call('POST', `/api/projects/${P}/commit`, ada.headers, { branch: 'main', message: 'Remove the mark' })).statusCode, 200, 'and commits');
+  const removal = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: wt, encoding: 'utf8' }).trim();
+  eq((await call('POST', `/api/projects/${P}/revert`, bearer, { branch: 'main', hashes: [removal] })).statusCode, 200, 'a token reverts the removal');
+  const w = await markWitness();
+  check(w?.committed && !w.attester, `the restored line is not attested (got ${JSON.stringify(w)})`);
+  res = await call('POST', `${base}/verify`, ada.headers, { branch: 'main', key: 'a' });
+  eq(res.statusCode, 200, `the owner marks it again (got ${res.body})`);
+}
 
 // ---- no token writes references.verified, by any route, however spelled ----
 const marks = (await call('GET', `/api/projects/${P}/file?branch=main&path=references.verified`, ada.headers)).body;

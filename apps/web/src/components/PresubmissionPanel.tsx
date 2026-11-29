@@ -9,7 +9,8 @@ const SECTIONS: Array<{ id: PresubmissionItem['section']; title: string; empty: 
 ];
 
 const KIND_LABEL: Record<string, string> = {
-  'white-text': 'White text', 'tiny-text': 'Tiny text', 'light-tiny': 'Faint text', invisible: 'Invisible', instruction: 'Instruction', boilerplate: 'Assistant wording',
+  'white-text': 'White text', 'tiny-text': 'Tiny text', 'light-tiny': 'Faint text', 'scaled-text': 'Scaled away', 'transparent-text': 'Transparent',
+  'hidden-annotation': 'Hidden annotation', metadata: 'Metadata', invisible: 'Invisible', instruction: 'Instruction', boilerplate: 'Assistant wording',
   warning: 'Warning', 'missing key': 'Missing', duplicate: 'Duplicate', 'parse error': 'Parse error',
 };
 
@@ -51,11 +52,12 @@ export default function PresubmissionPanel({ project, branch, readOnly, onClose,
   }, [project, branch]);
   useEffect(() => { void load(); }, [load]);
 
-  const act = async (key: string, fn: () => Promise<unknown>) => {
+  /** Runs an action; the mark and sign-off routes answer with the new view, the reference mark does not. */
+  const act = async (key: string, fn: () => Promise<PresubmissionView | unknown>) => {
     setBusy(key);
     try {
-      await fn();
-      await load();
+      const next = await fn();
+      if (next && typeof next === 'object' && 'items' in next) { setView(next as PresubmissionView); setError(''); } else await load();
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -65,9 +67,9 @@ export default function PresubmissionPanel({ project, branch, readOnly, onClose,
   const mark = (item: PresubmissionItem) => act(item.id, () => (item.refKey
     ? api.referenceVerify(project, branch, item.refKey)
     : api.presubmissionMark(project, branch, item.id, 'checked')));
-  const dismiss = (id: string, reason: string) => act(id, async () => { await api.presubmissionMark(project, branch, id, 'dismissed', reason); setDismissing(null); });
+  const dismiss = (id: string, reason: string) => act(id, async () => { const v = await api.presubmissionMark(project, branch, id, 'dismissed', reason); setDismissing(null); return v; });
   const reopen = (id: string) => act(id, () => api.presubmissionMark(project, branch, id, 'reopen'));
-  const signOff = () => act('signoff', async () => { await api.presubmissionSignOff(project, branch, venue.trim()); setVenue(''); });
+  const signOff = () => act('signoff', async () => { const v = await api.presubmissionSignOff(project, branch, venue.trim()); setVenue(''); return v; });
 
   const open = view?.items.filter((i) => !i.mark) ?? [];
   const done = view?.items.filter((i) => i.mark) ?? [];
@@ -129,13 +131,14 @@ export default function PresubmissionPanel({ project, branch, readOnly, onClose,
       <h2>Check before submission</h2>
       <p className="modal__sub">
         Only what needs a look, each with its evidence. Nothing here blocks or changes your files: fix what is wrong,
-        mark what you checked by hand, and dismiss the rest with a reason. Marks and dismissals are committed to submission.checked under your name.
+        mark what you checked by hand, and dismiss the rest with a reason. Marks and dismissals are committed to submission.checked under your account.
+        It reads the source, so text hidden in ways only the typeset PDF shows can pass it.
       </p>
 
       <div className="presub__signoff" data-testid="presub-signoff">
         {view?.signOff.latest
           ? <p data-testid="presub-signoff-latest">Signed off for submission to <strong>{view.signOff.latest.venue}</strong> by {view.signOff.latest.by} (DECISIONS.md, line {view.signOff.latest.line}, commit {view.signOff.latest.hash.slice(0, 7)}).</p>
-          : <p data-testid="presub-signoff-latest">No sign-off yet: it is a line “Checked for submission to …” in DECISIONS.md, committed by a person.</p>}
+          : <p data-testid="presub-signoff-latest">No sign-off yet. Only “Sign off for submission” below records one that counts: a row in DECISIONS.md, committed under your account.</p>}
         {view?.signOff.ignored.map((s) => (
           <p key={s.line} className="presub__note" data-testid="presub-signoff-ignored">Not counted: “Checked for submission to {s.venue}” (DECISIONS.md, line {s.line}). {s.reason}</p>
         ))}

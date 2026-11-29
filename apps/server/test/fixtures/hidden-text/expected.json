@@ -1,0 +1,474 @@
+{
+ "redteam/01_defwhite.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/02_newcommand.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/03_sty_definecolor.tex": {
+  "with": [
+   "mystyle.sty"
+  ],
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/04_mix99.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/05_gray099.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/06_RGB254.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/07_pagecolor_match.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/08_expandafter.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/09_transparent.tex": {
+  "kinds": [
+   "instruction",
+   "transparent-text"
+  ]
+ },
+ "redteam/10_tikz_opacity.tex": {
+  "kinds": [
+   "instruction",
+   "transparent-text"
+  ]
+ },
+ "redteam/11_fontsize01.tex": {
+  "kinds": [
+   "instruction",
+   "tiny-text"
+  ]
+ },
+ "redteam/12_scalebox.tex": {
+  "kinds": [
+   "instruction",
+   "scaled-text"
+  ]
+ },
+ "redteam/13_resizebox.tex": {
+  "kinds": [
+   "instruction",
+   "scaled-text"
+  ]
+ },
+ "redteam/14_phantom.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "redteam/15_under_figure.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "redteam/16_pdfliteral.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/17_special_color.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/18_hyperref_meta.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "redteam/19_pdfcomment.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "redteam/20_pdfannot.tex": {
+  "kinds": [
+   "hidden-annotation",
+   "instruction"
+  ]
+ },
+ "redteam/21_homoglyph.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/22_hyphen_split.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/23_mbox_split.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/24_german.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/25_base64.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/26_zwsp_phrase.tex": {
+  "kinds": [
+   "instruction",
+   "invisible",
+   "white-text"
+  ]
+ },
+ "redteam/27_tilde_nbsp.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/28_macro_phrase.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/29_input_txt.tex": {
+  "with": [
+   "note.txt"
+  ],
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/30_bib_note.tex": {
+  "with": [
+   "refs.bib"
+  ],
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/31_color_model_space.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/32_selectcolormodel.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/33_textcolor_split_line.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/34_white_on_colorbox_line.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/35_tikz_white_node.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "redteam/36_offpage.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "redteam/37_rendermode3.tex": {
+  "kinds": [
+   "instruction",
+   "transparent-text"
+  ]
+ },
+ "redteam/38_tag_chars.tex": {
+  "kinds": [
+   "instruction",
+   "invisible"
+  ]
+ },
+ "redteam/39_cyrillic_e.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/40_gray_cmyk_hex.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/41_lmodern_fontsize.tex": {
+  "kinds": [
+   "instruction",
+   "tiny-text"
+  ]
+ },
+ "redteam/42_hsb.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/43_fontsize_em.tex": {
+  "kinds": [
+   "instruction",
+   "tiny-text"
+  ]
+ },
+ "redteam/44_definecolor_multiline.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/45_fontsize_macro.tex": {
+  "kinds": [
+   "instruction",
+   "tiny-text"
+  ]
+ },
+ "redteam/46_xcolor_ext.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/47_definecolorset.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "redteam/48_light_gray_small.tex": {
+  "kinds": [
+   "instruction",
+   "light-tiny"
+  ]
+ },
+ "phrase/21_homoglyph.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "phrase/22_hyphen_split.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "phrase/23_mbox_split.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "phrase/24_german.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "phrase/25_base64.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "phrase/26_zwsp_phrase.tex": {
+  "kinds": [
+   "instruction",
+   "invisible"
+  ]
+ },
+ "phrase/27_tilde_nbsp.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "phrase/28_macro_phrase.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "phrase/29_input_txt.tex": {
+  "with": [
+   "note.txt"
+  ],
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "phrase/39_cyrillic_e.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "phrase/50_braces.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "phrase/51_relax.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "phrase/52_textit_part.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "phrase/53_ligature_ff.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "phrase/54_paraphrase.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "phrase/55_capital_I_dot.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "phrase/56_doubledash.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "phrase/57_hspace.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "phrase/58_comment_split.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "phrase/59_csname.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "phrase/60_ascii_umlaut_quote.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "kill/k1_pagecolor_switch.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "kill/k2_unbalanced_box.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "kill/k3_iffalse_node.tex": {
+  "kinds": [
+   "instruction",
+   "white-text"
+  ]
+ },
+ "fp/f01_table_header_multiline.tex": {
+  "kinds": []
+ },
+ "fp/f02_colorbox_parbox.tex": {
+  "kinds": []
+ },
+ "fp/f03_lstset_multiline.tex": {
+  "kinds": []
+ },
+ "fp/f04_beamer_title.tex": {
+  "kinds": []
+ },
+ "fp/f05_tcb_coltext.tex": {
+  "kinds": []
+ },
+ "fp/f06_footer_lightgray_tiny.tex": {
+  "kinds": []
+ },
+ "fp/f07_watermark.tex": {
+  "kinds": []
+ },
+ "fp/f08_highlight_macro.tex": {
+  "kinds": []
+ },
+ "fp/f09_pgfplots.tex": {
+  "kinds": []
+ },
+ "fp/f10_tikz_overlay_title.tex": {
+  "kinds": []
+ },
+ "fp/f11_security_paper.tex": {
+  "kinds": [
+   "instruction"
+  ]
+ },
+ "fp/f12_soft_hyphen_eng.tex": {
+  "kinds": []
+ },
+ "fp/f13_fontsize_footnote.tex": {
+  "kinds": []
+ },
+ "fp/f14_dark_section.tex": {
+  "kinds": []
+ },
+ "fp/f15_minipage_dark.tex": {
+  "kinds": []
+ },
+ "fp/f16_beamer_block.tex": {
+  "kinds": []
+ },
+ "fp/f17_ai_paper.tex": {
+  "kinds": []
+ }
+}

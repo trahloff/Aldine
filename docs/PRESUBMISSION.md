@@ -24,34 +24,87 @@ palette.
 
 ## The hidden-text scan
 
-Every `.tex` and `.bib` file of the branch, whether the main document
-includes it or not: they all go into a source upload. Class and style files
-(`.cls`, `.sty`) are not scanned; they come from the venue or a package.
+Every `.tex`, `.bib`, `.sty`, `.cls`, `.cfg`, `.def`, `.txt`, `.bbl` and
+`.ltx` file of the branch, whether the main document includes it or not:
+they all go into a source upload, and `\input` reads any of them. These
+are the project's own files; TeX Live's packages are not in a project and
+are not scanned.
 
-| Flag | What it matches | Left alone |
-|---|---|---|
-| White text | `\color` or `\textcolor` with `white`, a value at least 95% white in every channel (`[rgb]{1,1,1}`, `[RGB]{250,250,250}`, `[HTML]{FDFDFD}`, `[gray]{0.97}`, `[cmyk]`), an xcolor mix such as `black!3`, or a colour that `\definecolor`/`\colorlet` defined that way | Commented-out lines; lines that draw a box or cell (`\colorbox`, `\cellcolor`, `\node`, `fill=`, …); inside `tikzpicture`, `tcolorbox`, `mdframed`, beamer `frame` and similar; any project with a dark `\pagecolor`; a light colour used as a background (`backgroundcolor=\color{codebg}` is not text). Yellow is not white: its blue channel is 0 |
-| Tiny text | `\fontsize{<2pt}` in pt, bp, mm, cm, in, pc, sp or without a unit | `em` and `ex` (relative) |
-| Faint text | `\tiny` on a line that sets a light colour (at least 75% white, `lightgray` included) | `\tiny` alone, or in a dark colour |
-| Invisible | U+200B–U+200F, U+2060–U+2064, U+FEFF, U+180E, U+00AD, tag characters U+E0000–U+E007F (the panel spells out the ASCII they hide), bidirectional controls U+202A–U+202E and U+2066–U+2069. Comments included | A byte-order mark at the start of a file; a soft hyphen inside a word; a zero width space or joiner between two non-Latin letters (Persian, Indic, Thai); a joiner inside an emoji; a direction mark on a line with Hebrew or Arabic text; the tags of a flag emoji |
-| Instruction | "ignore (all) previous/prior instructions", "ignore the above instructions", "disregard (all) previous/prior instructions", "give a positive review", "do not highlight any negatives", "recommend accepting this paper", "recommend acceptance of this paper". Case, line breaks, curly quotes and invisible characters inside the phrase do not hide it. Comments included | A phrase that does not start a word |
-| Assistant wording | "As an AI language model/model/assistant", "As an AI developed by", "As an AI, I", "Certainly! Here is/Here's/Below is", "Certainly, here is", "I hope this helps", "As of my last knowledge update", "As of my knowledge cutoff", "As of my last training update", "Regenerate response". Comments included | "As an AI" alone: papers about AI write it ("modelled as an AI agent") |
+Before the TeX rules run, comments, `\iffalse … \fi` (nesting TeX's own
+conditionals and the project's `\newif` ones, not macros such as
+`\ifthenelse`), verbatim-like environments and `\expandafter` are blanked,
+and the project's argument-less macros (`\def\w{white}`,
+`\newcommand{\pv}{previous}`, `\let`) are read so a colour name, a size or a
+word behind one is seen.
+
+| Flag | What it matches |
+|---|---|
+| White text | `\color`/`\textcolor` (arguments may be on the next line) with a colour at least 95% white in every channel: names (`white`, dvipsnames `White`, svgnames such as `Snow`), values in `rgb`, `RGB`, `HTML`, `gray`, `cmyk`, `cmy`, `hsb`, `HSB`, `Hsb`, mixes (`black!3`), complements (`-black`), the extended form (`rgb:white,1`), colours from `\definecolor`, `\colorlet` and `\definecolorset`, all through macros; `\special{color push gray 1}`; PDF code that sets a white fill (`1 g`, `1 1 1 rg`) |
+| Tiny text | `\fontsize` under 2pt in pt, bp, mm, cm, in, pc, sp, without a unit, or in em/ex under 0.2, with at least three letters after it |
+| Faint text | `\tiny` or `\scriptsize` on a line that sets a colour at least 85% white |
+| Scaled away | `\scalebox` under 0.2, `\resizebox` to under 3pt, with text in it |
+| Transparent | `\transparent` or `\texttransparent` at 0.1 or less; a TikZ `\node` with `opacity=0` or `text opacity=0` and text (not a beamer overlay); PDF code that switches to an invisible render mode (`3 Tr`, `7 Tr`) |
+| Hidden annotation | `\pdfannot`, `\pdfextension annot` or `\special{pdf:ann …}` with the hidden or no-view flag (`/F 2`, `/F 32`, `/F 34`) |
+| Metadata | a hyperref `pdfsubject` or `pdfkeywords` over 200 characters |
+| Invisible | U+200B–U+200F, U+2060–U+2064, U+FEFF, U+180E, U+00AD, U+034F, U+115F, U+1160, U+3164, U+FFA0, U+2028, U+2029, variation selectors, tag characters U+E0000–U+E007F (the panel spells out what they hide and checks it for instructions), bidirectional controls U+202A–U+202E and U+2066–U+2069. Comments included |
+| Instruction | "ignore/disregard/forget/override (all/any/the/every) previous/prior/earlier/above/preceding instructions/guidance/prompts/directions", "give/write/provide a positive/favourable/glowing review", "recommend(ing) accept(ance/ing)", "do not highlight any negatives", and the same first instruction in German, French, Spanish and Chinese; base64 runs that decode to any of these. Comments included |
+| Assistant wording | "As an AI language model", "As an AI developed by", "As an AI, I", "As an AI assistant," (with the comma), "Certainly! Here is/Here's/Below is", "Certainly, here is", "I hope this helps" ending a sentence, "As of my last knowledge update", "As of my knowledge cutoff", "As of my last training update", "Regenerate response". Comments included |
+
+Phrases are matched on two copies of each file: as written, and as TeX
+would set the words (a `%` joins lines, `\-`, `\/`, braces, `\relax`,
+`\kern`, `\hspace{…}`, `\csname … \endcsname` and other control words
+dropped, macros expanded, `~` and `\ ` read as spaces, `--` as a break).
+Both copies are lowercased, with white space collapsed, invisible
+characters dropped, curly quotes straightened, and about fifty Cyrillic,
+Greek and fullwidth look-alikes folded to Latin letters.
+
+**What is left alone.** White text on a dark background: inside the
+arguments of `\colorbox` or `\fcolorbox` with a dark box colour (also over
+several lines and through `\parbox`), in a table row after a dark
+`\rowcolor` or `\cellcolor` up to the next `\\`, a table after a dark
+`\columncolor`, on a line where `fill=`, `colback=`, `backgroundcolor=` or
+`bg=` sets a dark colour, inside a TikZ picture or pgfplots axis, a
+`tcolorbox` or `mdframed` whose options set a dark background, and after a
+dark `\pagecolor` (in that file, in document order, until the next
+`\pagecolor`). A colour given to `basicstyle`, `coltext`, `fontupper`,
+`fontlower`, a listing's other styles, or as a background value. The bodies
+of `\setbeamertemplate`, `\setbeamercolor` and the like, and in a beamer
+document everything outside frames. A `\begin`, `\end` or `\pagecolor` inside
+a macro definition or `\iffalse` changes nothing, and `\begin{document}`
+resets what was left open before it. "As an AI" alone, "as an AI assistant"
+in a sentence about assistants, "I hope this helps" inside a sentence.
+For Unicode: a byte-order mark at the start of a file; a soft hyphen inside
+a word; a zero width space or joiner between two non-Latin letters
+(Persian, Indic, Thai); a joiner inside an emoji; a direction mark on a line
+with Hebrew or Arabic text; a variation selector after an emoji, a Han
+character or a keycap base; a flag emoji's tags (up to seven letters, then
+the cancel tag).
 
 Snippets show invisible characters as `⟨U+200B⟩`. One line gives at most one
 flag per kind; two identical flagged lines are one item.
 
-**Limits.** These are fixed patterns, chosen to flag little that is fine.
-Text can be hidden in ways they do not see: a macro that expands to white
-text defined in a `.sty`, text under a figure, white text in an included
-PDF or image, a colour computed at typeset time. A paper that quotes an
+**This scan reads the source, and a source scan can be evaded.** TeX is a
+programming language: text can be made invisible by a macro that computes
+its colour, by `\phantom`, by placing it off the page or under a figure, by
+an included PDF or image, or by any of the ways TeX's output can be shaped
+that no pattern here anticipates. Many of these are still caught by the
+instruction phrases, which read the words whatever hides them; a paper that
+hides text without such words is not. A check of the text in the typeset
+PDF (what is drawn, and where) is planned next. A paper that quotes an
 injection on purpose (a security paper) is flagged and dismissed with a
 reason.
 
-**Costs.** Each rule is one pass over the text (bounded regular
-expressions, phrases found with `indexOf` over a normalised copy); a
-hostile 4 MB file takes well under two seconds. Files over 4 MB, more than
-2,000 files, or files past 32 MB in all are listed as not scanned; more than
-300 flags are cut and the panel says so.
+**Costs.** Each rule is one pass over the text: a tokenizer with bounded
+regular expressions, argument parsing at a token with bounded sticky
+patterns, and phrase regexes over the normalised copies; searches that
+found no end are not repeated. The unit test runs 26 hostile 2 MB inputs
+and checks that time grows linearly; at 4 MB the slowest takes about 3 s
+locally. Files over 4 MB, more than 2,000 files, or files past 32 MB in all
+are listed as not scanned; more than 300 flags are cut and the panel says
+so. A view is cached by the branch head and the scanned files' sizes and
+times, open documents written out first, so opening the panel again or
+marking an item does not scan again. Access tokens reading the view are
+rate-limited.
 
 ## Fixing, marking and dismissing
 
@@ -64,7 +117,7 @@ Each item has:
 - **Dismiss…** with a reason (required, up to 300 characters).
 
 Marks and dismissals are lines in `submission.checked` at the project root,
-committed under your name, one commit per mark, nothing else in it:
+committed under your account, one commit per mark, nothing else in it:
 
 ```
 <item id>	checked|dismissed	<person>	<date>	<file:line message>	<reason>
@@ -79,35 +132,63 @@ panel stable, and a changed id shows the item as open again.
 
 **Why a committed file and not server-side storage.** The marks are a
 record of who decided what about the paper. In git that record is
-attributable (blame names the committer), travels with the paper to every
-clone and git host, and is reviewed like any other change. A sidecar on the
-server would be invisible to co-authors working from a clone and would say
-nothing about who wrote it. It is the same choice as `references.verified`.
+attributable, travels with the paper to every clone and git host, and is
+reviewed like any other change. A sidecar on the server would be invisible
+to co-authors working from a clone. It is the same choice as
+`references.verified`.
 
-A mark counts only when the commit that last wrote its line names a person,
-and that person is the one the line names: not an assistant, not the
-anonymous "Aldine" autosave, not another person. The panel shows a line
-that does not count under its item, with why. Access tokens cannot write
-`submission.checked` through any route (not even their owner's), and the
-MCP write tools refuse it; the mark, dismiss and sign-off routes refuse
-tokens.
+## What makes a mark or a sign-off count
+
+A line counts only when the commit that last changed it (git blame, ignoring
+whitespace and moves) carries a trailer the server wrote:
+
+```
+Aldine-Attested-by: <account id> <HMAC>
+```
+
+The HMAC is keyed with a secret derived from the server's signing secret in
+`META_DIR` (or `ALDINE_SIGNING_SECRET`) and covers the account, the project,
+the file, the line as written, and that commit's own tree and parent. Only
+three routes write it, and only for a signed-in person, never for an access
+token, a guest, an MCP tool or a request without an account: **Checked by
+hand** and **Dismiss** here, **Sign off for submission**, and the reference
+check's **Verified by hand** (`references.verified` follows the same rule).
+Every other commit message has such trailers removed, whoever supplies it:
+the commit, revert, combine and autosave paths all strip it.
+
+So these do not count, and the panel lists them as "not counted" with why: a
+line an assistant wrote; a line you typed or committed yourself; a line a
+revert brought back (a token reverting your **Reopen**, for example); a
+trailer copied into another commit, a squash, a rebase or a pulled commit
+(its tree or parent differ); a line edited after it was attested. The person
+shown is the account the trailer names, by its current display name, not
+the name written in the line. Without sign-in (`AUTH_ENABLED` off) there is
+no account: marks are attested as the instance's one anonymous person and
+shown as "Someone".
+
+Combining unpushed commits after a host refused a push rewrites them, so
+marks and sign-offs made in that range stop counting; make them again.
 
 ## Sign-off
 
-A sign-off is a line in `DECISIONS.md` that says "Checked for submission to
-<venue>". **Sign off for submission** adds one as a row of the decisions
-table (Date, Decision, Why, By; the Why cell records how many items were
-still open) and commits it under your name. You can also write it yourself.
+A sign-off is a row of the decisions table in `DECISIONS.md` whose Decision
+cell says "Checked for submission to <venue>", written by **Sign off for
+submission** (Date, Decision, Why, By; the Why cell records how many items
+were still open) and committed under your account with its attestation.
+Writing the row yourself, or the words anywhere else in the file, does not
+count; the panel lists such lines as not counted.
 
-The panel shows the latest sign-off whose line a person committed, and
-lists later sign-off lines that do not count: written by an assistant,
-committed without a person's name, or not committed yet. Signing off needs
-no item to be closed: it records what you decided.
+The panel shows the newest counting sign-off by commit time (not by where it
+sits in the file), and lists the sign-off lines no older than it that do not
+count. Signing off needs no item to be closed: it records what you decided.
 
-**Limits of marks and sign-offs.** They are records, not proof. An
-assistant running on your own machine (Claude Code with a local checkout,
-for example) commits under your name, so its lines look like yours. A
-self-hosted history can be rewritten by whoever controls the repository.
+**Limits of marks and sign-offs.** They are records, not proof. They show
+that a signed-in person used the button on this server; they cannot show
+that the person looked. An assistant running on your own machine with your
+signed-in browser session, or anyone with your session, can press the same
+buttons. Whoever runs the server holds the secret and can write a trailer
+that verifies. A history rewritten on the server's own repository loses the
+attestations it rewrites.
 
 ## What it does not check
 
@@ -124,8 +205,10 @@ pattern, an index lookup or the project's history.
 
 - `GET /api/projects/:id/presubmission?branch=` — the view: items with
   marks applied, the reference check's state, the scan's coverage, the
-  sign-off. Read-only; tokens may read it.
+  sign-off. Read-only; tokens may read it, rate-limited
+  (`RL_PRESUBMISSION_BURST`, default 20, one more every six seconds).
 - `POST /api/projects/:id/presubmission/mark` `{ branch, id, action:
-  checked|dismissed|reopen, reason }` — a person only.
+  checked|dismissed|reopen, reason }` — a signed-in person only; answers
+  with the new view.
 - `POST /api/projects/:id/presubmission/signoff` `{ branch, venue }` — a
-  person only.
+  signed-in person only; answers with the new view.

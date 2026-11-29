@@ -212,15 +212,13 @@ const record = (o) => ({ source: 'Crossref', url: 'https://doi.org/10.1/x', titl
   const lines = rc.parseVerified(text);
   eq(lines.map((l) => [l.key, l.hash, l.person]), [['a', '1111111111111111', 'Bob'], ['b', 'fedcba9876543210', 'Ada']], 'one line per key, replaced in place, tabs out of the name');
   const hashes = (k) => ({ a: '1111111111111111', b: 'fedcba9876543210' })[k];
-  const by = { [lines[0].line]: { committed: true, author: 'Assistant', agent: true }, [lines[1].line]: { committed: true, author: 'Ada', agent: false } };
+  const ada = { id: 'u-ada', name: 'Ada' };
+  const by = { [lines[0].line]: { committed: true, agent: true, attester: null }, [lines[1].line]: { committed: true, agent: false, attester: ada } };
   eq([...rc.countingMarks(lines, (n) => by[n], hashes).keys()], ['b'], 'a line an assistant committed does not count');
-  eq(rc.countingMarks(lines, (n) => ({ committed: true, author: lines.find((l) => l.line === n).person, agent: false }), () => 'ffffffffffffffff').size, 0, 'an edited entry voids its mark');
-  eq(rc.countingMarks(lines, () => ({ committed: false, author: '', agent: false }), hashes).size, 0, 'an uncommitted line does not count yet');
-  eq(rc.countingMarks(lines, () => ({ committed: true, author: 'Aldine', agent: false }), hashes).size, 0, 'the anonymous "Aldine" autosave vouches for nothing');
-  eq(rc.countingMarks(lines, () => ({ committed: true, author: '', agent: false }), hashes).size, 0, 'nor does a commit without an author');
-  eq([...rc.countingMarks(lines, () => ({ committed: true, author: 'Ada', agent: false }), hashes).keys()], ['b'], 'a line counts only when its committer is the person it names');
-  eq(rc.countingMarks(lines, () => ({ committed: true, author: 'Ada', agent: false }), hashes).get('b').by, 'Ada', 'the verifier shown is the committer');
-
+  eq(rc.countingMarks(lines, () => ({ committed: true, agent: false, attester: ada }), () => 'ffffffffffffffff').size, 0, 'an edited entry voids its mark');
+  eq(rc.countingMarks(lines, () => ({ committed: false, agent: false, attester: null }), hashes).size, 0, 'an uncommitted line does not count yet');
+  eq(rc.countingMarks(lines, () => ({ committed: true, agent: false, attester: null }), hashes).size, 0, 'a commit without an attestation vouches for nothing, a person\'s included');
+  eq(rc.countingMarks(lines, () => ({ committed: true, agent: false, attester: { id: 'u-eve', name: 'Eve' } }), hashes).get('a').by, 'Eve', 'the verifier shown is the attester, not the name in the line');
   // every other line keeps its bytes and line ending, so blame keeps naming its writer
   const crlf = '# header\r\nx\t0000000000000000\tAssistant\t2026-01-01\r\ny\t1111111111111111\tAda\t2026-01-02';
   const added = rc.withVerifiedLine(crlf, { key: 'z', hash: '2222222222222222', person: 'Ada', date: '2026-11-29' });

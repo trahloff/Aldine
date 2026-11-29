@@ -64,7 +64,7 @@ test.describe('check before submission', () => {
       // the assistant's sign-off is listed, not counted
       await expect(panel.getByTestId('presub-signoff-latest')).toContainText('No sign-off yet');
       await expect(panel.getByTestId('presub-signoff-ignored')).toContainText('Checked for submission to NeurIPS 2026');
-      await expect(panel.getByTestId('presub-signoff-ignored')).toContainText('Written by an assistant');
+      await expect(panel.getByTestId('presub-signoff-ignored')).toContainText('written by an assistant');
 
       // the reference check is offered, not started
       await expect(panel.getByTestId('presub-refcheck')).toContainText('The reference check has not run on this branch');

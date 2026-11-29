@@ -6,8 +6,10 @@ import { isHiddenPath } from './util.js';
 import { lintWarnings } from './results-lint.js';
 import { checkView } from './refcheck-run.js';
 import { FENCE, closesFence, cells, isSeparator } from './memory-lint.js';
-import { MARKS_FILE, parseMarks, withMarkLine, countingItemMarks, type Mark, type MarkAction, type MarkLine, type LineAuthor } from './presubmission-marks.js';
-import { scanHiddenText, SCANNED_FILE, MAX_FILE_BYTES, MAX_FILES, type HiddenKind } from './hidden-text.js';
+import { MARKS_FILE, parseMarks, withMarkLine, markLineText, countingItemMarks, notCountedReason, type Mark, type MarkAction, type MarkLine } from './presubmission-marks.js';
+import { attestationTrailer } from './attestation.js';
+import { attestedLines, type LineWitness } from './attestation-read.js';
+import { scanHiddenText, SCANNED_FILE, MAX_FILE_BYTES, MAX_FILES, type HiddenKind, type ScanResult } from './hidden-text.js';
 
 /**
  * "Check before submission" (docs/PRESUBMISSION.md): the reference check's
@@ -85,68 +87,89 @@ async function readMarks(projectId: string, branch: string) {
   if (!text) return { counting: new Map<string, MarkLine>(), ignored: new Map<string, string>() };
   const lines = parseMarks(text);
   if (!lines.length) return { counting: new Map<string, MarkLine>(), ignored: new Map<string, string>() };
-  const blame = await gitops.blameFile(projectId, branch, MARKS_FILE, text.split('\n').length);
-  return countingItemMarks(lines, (n) => {
-    const b = blame[n - 1];
-    return b && { committed: b.committed, author: b.author, agent: gitops.isAgentAuthor(b.author) };
-  });
+  return countingItemMarks(lines, await attestedLines(projectId, branch, MARKS_FILE, text));
 }
 
 // ---------------------------------------------------------------------------
 // Sign-off in DECISIONS.md
 // ---------------------------------------------------------------------------
 
-const SIGN_OFF = /checked for submission to\s{1,5}(\S[^|\n]{0,200})/i;
+const SIGN_OFF_CELL = /^checked for submission to\s{1,5}(\S.{0,200})$/i;
+const SIGN_OFF_PROSE = /checked for submission to\s{1,5}(\S[^|\n]{0,200})/i;
+const venueOf = (raw: string) => raw.replace(/[*_`]+/g, '').replace(/[\s.;:,]+$/, '').trim().slice(0, MAX_VENUE);
 
-/** The sign-off lines in a DECISIONS.md: "Checked for submission to <venue>", outside code blocks. */
-export function signOffLines(text: string): Array<{ line: number; venue: string; text: string }> {
-  const out: Array<{ line: number; venue: string; text: string }> = [];
+/** A line that reads as a sign-off; `row` when it is a row of the decisions table with the words in its Decision cell. */
+export interface SignOffLine { line: number; venue: string; text: string; row: boolean }
+
+/** "Checked for submission to <venue>" in DECISIONS.md, outside code blocks: table rows, and other lines that say it. */
+export function signOffLines(text: string): SignOffLine[] {
+  const out: SignOffLine[] = [];
+  const lines = text.split('\n').map((l) => l.replace(/\r$/, ''));
   let fence: string | null = null;
-  text.split('\n').forEach((raw, i) => {
-    const l = raw.replace(/\r$/, '');
+  let col = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
     const f = FENCE.exec(l);
-    if (fence) { if (closesFence(l, f, fence)) fence = null; return; }
-    if (f) { fence = f[1]; return; }
-    if (l.length > MAX_LINE) return;
-    const m = SIGN_OFF.exec(l);
-    if (!m) return;
-    const venue = m[1].replace(/[*_`]+/g, '').replace(/[\s.;:,]+$/, '').trim().slice(0, MAX_VENUE);
-    if (venue) out.push({ line: i + 1, venue, text: l.trim() });
-  });
+    if (fence) { if (closesFence(l, f, fence)) fence = null; continue; }
+    if (f) { fence = f[1]; col = -1; continue; }
+    if (l.length > MAX_LINE) { col = -1; continue; }
+    const isRow = /^\s*\|/.test(l);
+    if (!isRow) col = -1;
+    if (isRow && i + 1 < lines.length && isSeparator(lines[i + 1])) { col = cells(l).findIndex((c) => /^decision$/i.test(c)); i++; continue; }
+    if (isRow && col >= 0) {
+      const m = SIGN_OFF_CELL.exec(cells(l)[col] ?? '');
+      if (m && venueOf(m[1])) { out.push({ line: i + 1, venue: venueOf(m[1]), text: l.trim(), row: true }); continue; }
+    }
+    const p = SIGN_OFF_PROSE.exec(l);
+    if (p && venueOf(p[1])) out.push({ line: i + 1, venue: venueOf(p[1]), text: l.trim(), row: false });
+  }
   return out;
 }
 
-/** The latest sign-off a person committed, newest last as the file keeps them, and the later lines that do not count. */
-export function latestSignOff(lines: Array<{ line: number; venue: string; text: string }>, blame: (line: number) => (LineAuthor & { hash: string }) | undefined): PresubmissionView['signOff'] {
-  const ignored: PresubmissionView['signOff']['ignored'] = [];
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const s = lines[i];
-    const who = blame(s.line);
-    if (!who || !who.committed) { ignored.unshift({ venue: s.venue, line: s.line, reason: 'Not committed yet: it counts once it is committed.' }); continue; }
-    if (who.agent) { ignored.unshift({ venue: s.venue, line: s.line, reason: 'Written by an assistant: a sign-off counts only from a person.' }); continue; }
-    if (!who.author.trim() || who.author.trim() === 'Aldine') { ignored.unshift({ venue: s.venue, line: s.line, reason: 'Committed without a person\'s name: a sign-off counts only from a person.' }); continue; }
-    return { latest: { venue: s.venue, line: s.line, text: s.text, by: who.author.trim(), hash: who.hash }, ignored };
+type Witness = (line: number) => (LineWitness & { hash: string; time: number }) | undefined;
+
+/**
+ * The newest sign-off by commit time whose row "Sign off for submission"
+ * wrote under a person's account (a valid attestation), and the sign-off
+ * lines not older than it that do not count, with why.
+ */
+export function latestSignOff(lines: SignOffLine[], witness: Witness): PresubmissionView['signOff'] {
+  let latest: { s: SignOffLine; w: NonNullable<ReturnType<Witness>> } | null = null;
+  for (const s of lines) {
+    const w = witness(s.line);
+    if (!s.row || !w?.committed || !w.attester) continue;
+    if (!latest || w.time >= latest.w.time) latest = { s, w };
   }
-  return { latest: null, ignored };
+  const ignored: PresubmissionView['signOff']['ignored'] = [];
+  for (const s of lines) {
+    if (latest && s === latest.s) continue;
+    const w = witness(s.line);
+    if (s.row && w?.committed && w.attester) continue;
+    if (latest && (w?.time ?? Infinity) < latest.w.time) continue;
+    ignored.push({ venue: s.venue, line: s.line, reason: !s.row
+      ? 'Not a row of the decisions table: a sign-off counts only as the row “Sign off for submission” writes.'
+      : notCountedReason(w, 'This sign-off', '“Sign off for submission”') });
+  }
+  return {
+    latest: latest ? { venue: latest.s.venue, line: latest.s.line, text: latest.s.text, by: latest.w.attester!.name, hash: latest.w.hash } : null,
+    ignored,
+  };
 }
 
 async function readSignOff(projectId: string, branch: string): Promise<PresubmissionView['signOff']> {
   const text = store.fileExists(projectId, branch, DECISIONS_FILE) ? readText(projectId, branch, DECISIONS_FILE) : null;
   const lines = text ? signOffLines(text) : [];
   if (!lines.length) return { latest: null, ignored: [] };
-  const blame = await gitops.blameFile(projectId, branch, DECISIONS_FILE, text!.split('\n').length, { ignoreMoves: true });
-  return latestSignOff(lines, (n) => {
-    const b = blame[n - 1];
-    return b && { committed: b.committed, author: b.author, agent: gitops.isAgentAuthor(b.author), hash: b.hash };
-  });
+  return latestSignOff(lines, await attestedLines(projectId, branch, DECISIONS_FILE, text!));
 }
 
 /**
  * DECISIONS.md with a sign-off added: a row in the decisions table (the
  * template's Date | Decision | Why | By, or whichever of those columns it
- * has), after its last row; without a table, a new one at the end.
+ * has), after its last row; without a table, a new one at the end. `row`
+ * is the line added, as its attestation covers it.
  */
-export function withSignOff(raw: string | null, s: { date: string; venue: string; why: string; by: string }): string {
+export function withSignOff(raw: string | null, s: { date: string; venue: string; why: string; by: string }): { text: string; row: string } {
   const cell = (x: string) => safe(x).replace(/\|/g, '/');
   const decision = `Checked for submission to ${cell(s.venue)}`;
   const value = (name: string) => {
@@ -176,25 +199,36 @@ export function withSignOff(raw: string | null, s: { date: string; venue: string
   if (table) {
     const row = `| ${table.header.map(value).join(' | ')} |`;
     lines.splice(table.last + 1, 0, row);
-    return lines.join(eol);
+    return { text: lines.join(eol), row };
   }
-  const block = ['| Date | Decision | Why | By |', '|---|---|---|---|', `| ${['Date', 'Decision', 'Why', 'By'].map(value).join(' | ')} |`];
-  if (!text.trim()) return ['# Decisions', '', ...block, ''].join('\n');
+  const row = `| ${['Date', 'Decision', 'Why', 'By'].map(value).join(' | ')} |`;
+  const block = ['| Date | Decision | Why | By |', '|---|---|---|---|', row];
+  if (!text.trim()) return { text: ['# Decisions', '', ...block, ''].join('\n'), row };
   const gap = text.endsWith(eol + eol) ? '' : text.endsWith(eol) ? eol : eol + eol;
-  return text + gap + block.join(eol) + eol;
+  return { text: text + gap + block.join(eol) + eol, row };
 }
 
 // ---------------------------------------------------------------------------
 // The view
 // ---------------------------------------------------------------------------
 
-/** The .tex and .bib files to scan, with what is left out and why. */
-function scanFiles(projectId: string, branch: string) {
+/** The scan of a branch, kept while its head and its scanned files' sizes and times stay the same. */
+const scanCache = new Map<string, { sig: string; files: Map<string, string[]>; scan: ScanResult; skipped: Array<{ file: string; reason: string }> }>();
+const SCAN_CACHE_MAX = 100;
+/** Scans run, not served from the cache: the tests read it. */
+export const scanRuns = { n: 0 };
+
+/** The files to scan, read and scanned, or the cached scan when nothing changed. Callers flush open documents first. */
+async function scanBranch(projectId: string, branch: string) {
+  const listed = store.listFiles(projectId, branch).filter((f) => f.type === 'file' && SCANNED_FILE.test(f.path) && !isHiddenPath(f.path) && !f.binary)
+    .sort((a, b) => a.path.localeCompare(b.path));
+  const key = `${projectId}\0${branch}`;
+  const sig = [await gitops.branchHead(projectId, branch), ...listed.map((f) => `${f.path}:${f.mtime}:${f.size}`)].join('\n');
+  const hit = scanCache.get(key);
+  if (hit && hit.sig === sig) return hit;
   const files: Array<{ path: string; text: string }> = [];
   const skipped: Array<{ file: string; reason: string }> = [];
   let total = 0;
-  const listed = store.listFiles(projectId, branch).filter((f) => f.type === 'file' && SCANNED_FILE.test(f.path) && !isHiddenPath(f.path) && !f.binary)
-    .sort((a, b) => a.path.localeCompare(b.path));
   for (const f of listed) {
     const size = f.size ?? 0;
     if (files.length >= MAX_FILES) { skipped.push({ file: f.path, reason: `more than ${MAX_FILES} files` }); continue; }
@@ -205,11 +239,16 @@ function scanFiles(projectId: string, branch: string) {
     total += size;
     files.push({ path: f.path, text });
   }
-  return { files, skipped };
+  scanRuns.n++;
+  const entry = { sig, scan: scanHiddenText(files), skipped, files: new Map(files.map((f) => [f.path, f.text.split('\n')])) };
+  scanCache.delete(key);
+  if (scanCache.size >= SCAN_CACHE_MAX) scanCache.delete(scanCache.keys().next().value!);
+  scanCache.set(key, entry);
+  return entry;
 }
 
-/** Every check's flagged items on `branch`, with the marks applied. Flushes open documents once; reads only. */
-export async function presubmissionView(projectId: string, branch: string): Promise<PresubmissionView> {
+/** Every check's flagged items on `branch` with the marks applied, and what the view adds to them. Flushes open documents once. */
+async function itemsOf(projectId: string, branch: string) {
   await gitops.ensureWorktree(projectId, branch);
   // lintWarnings flushes the open documents for everything read below
   const warnings = await lintWarnings(projectId, branch);
@@ -242,11 +281,9 @@ export async function presubmissionView(projectId: string, branch: string): Prom
   }
 
   // hidden text
-  const { files, skipped } = scanFiles(projectId, branch);
-  const scan = scanHiddenText(files);
-  const lineOf = new Map(files.map((f) => [f.path, f.text.split('\n')]));
-  for (const h of scan.findings) {
-    const text = (lineOf.get(h.file)?.[h.line - 1] ?? '').replace(/\r$/, '');
+  const scanned = await scanBranch(projectId, branch);
+  for (const h of scanned.scan.findings) {
+    const text = (scanned.files.get(h.file)?.[h.line - 1] ?? '').replace(/\r$/, '');
     items.push({ id: itemId('hidden', h.kind, h.file, text), section: 'hidden', kind: h.kind as HiddenKind, file: h.file, line: h.line, message: h.message, snippet: h.snippet });
   }
 
@@ -260,10 +297,16 @@ export async function presubmissionView(projectId: string, branch: string): Prom
     if (m) i.mark = { action: m.action, person: m.person, date: m.date, reason: m.reason };
     else if (ignored.has(i.id)) i.markIgnored = ignored.get(i.id);
   }
+  return { items: unique, rc, scanned };
+}
 
+/** The panel's view of `branch`. Reads only; starts no lookup. */
+export async function presubmissionView(projectId: string, branch: string): Promise<PresubmissionView> {
+  const { items, rc, scanned } = await itemsOf(projectId, branch);
+  const r = rc.result;
   return {
     branch,
-    items: unique,
+    items,
     references: {
       enabled: rc.enabled, consented: rc.project.consented, off: rc.project.off, pending: rc.pending, running: !!rc.running,
       ran: r ? {
@@ -272,68 +315,74 @@ export async function presubmissionView(projectId: string, branch: string): Prom
         changedSince: r.flags.some((f) => f.changed),
       } : null,
     },
-    hidden: { scanned: scan.scanned, skipped, truncated: scan.truncated },
+    hidden: { scanned: scanned.scan.scanned, skipped: scanned.skipped, truncated: scanned.scan.truncated },
     signOff: await readSignOff(projectId, branch),
     notChecked: NOT_CHECKED,
   };
 }
 
 // ---------------------------------------------------------------------------
-// Actions (a person's, never a token's: the routes refuse those)
+// Actions (a person's, never a token's, a guest's or an assistant's: the routes refuse those)
 // ---------------------------------------------------------------------------
 
 export class PresubmissionError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
+/** Who attests: the account id for the trailer, the name and identity for the commit. */
+export interface Attester { id: string; author: gitops.CommitAuthor }
+
 /**
  * Writes the line for item `id` to submission.checked (or removes it, for
- * `reopen`) and commits it as `author`, nothing else in the commit. The id
- * must be an item flagged now, so no line is written for text that is not.
+ * `reopen`) and commits it as the person with an attestation of that line,
+ * nothing else in the commit. The id must be an item flagged now, so no
+ * line is written for text that is not.
  */
-export async function markItem(projectId: string, branch: string, id: string, action: MarkAction | 'reopen', reason: string, author: gitops.CommitAuthor): Promise<{ id: string; commit: string | null }> {
-  const person = gitops.authorName(author) ?? '';
+export async function markItem(projectId: string, branch: string, id: string, action: MarkAction | 'reopen', reason: string, who: Attester): Promise<{ id: string; commit: string | null }> {
+  const person = gitops.authorName(who.author) ?? '';
   const why = safe(reason).slice(0, MAX_REASON);
   if (action === 'dismissed' && !why) throw new PresubmissionError(400, 'Say why you dismiss it');
-  const view = await presubmissionView(projectId, branch);
-  const item = view.items.find((i) => i.id === id);
+  const { items } = await itemsOf(projectId, branch);
+  const item = items.find((i) => i.id === id);
   if (!item && action !== 'reopen') throw new PresubmissionError(404, 'This item is not flagged any more; check again');
   const out = await gitops.withRepoLock(projectId, async () => {
     flushBranchDocs(projectId, branch);
     let before: Buffer | null = null;
     try { before = store.readFile(projectId, branch, MARKS_FILE); } catch { /* first mark */ }
     const raw = before ? before.toString('utf8') : null;
-    const what = item ? `${item.file}:${item.line} ${item.message}` : '';
-    const after = withMarkLine(raw, id, action === 'reopen' ? null : { action, person, date: new Date().toISOString().slice(0, 10), reason: why, what });
+    const mark = action === 'reopen' ? null : { action, person, date: new Date().toISOString().slice(0, 10), reason: why, what: item ? `${item.file}:${item.line} ${item.message}` : '' };
+    const after = withMarkLine(raw, id, mark);
     if (after === (raw ?? '')) return { id, commit: null };
     store.writeFile(projectId, branch, MARKS_FILE, after);
     refreshBranchDocsFromDisk(projectId, branch, [MARKS_FILE]);
     const subject = action === 'reopen' ? 'Reopen a pre-submission check item' : action === 'checked' ? 'Mark a pre-submission check item as checked by hand' : 'Dismiss a pre-submission check item';
-    const r = await gitops.commitWriteHeld(projectId, branch, [{ path: MARKS_FILE, before, after }], subject, author);
+    const line = mark ? markLineText(id, mark) : null;
+    const r = await gitops.commitWriteHeld(projectId, branch, [{ path: MARKS_FILE, before, after }], subject, who.author,
+      line ? { attest: (tree, parent) => attestationTrailer(who.id, { projectId, file: MARKS_FILE, line, tree, parent }) } : {});
     return { id, commit: r.hash ?? null };
   });
   signalCommitted(projectId, branch);
   return out;
 }
 
-/** Adds "Checked for submission to <venue>" to DECISIONS.md and commits it as `author`. */
-export async function signOff(projectId: string, branch: string, venue: string, author: gitops.CommitAuthor): Promise<{ commit: string | null; line: number }> {
+/** Adds "Checked for submission to <venue>" as a decisions-table row and commits it as the person with an attestation of that row. */
+export async function signOff(projectId: string, branch: string, venue: string, who: Attester): Promise<{ commit: string | null }> {
   const v = safe(venue).slice(0, MAX_VENUE);
   if (!v) throw new PresubmissionError(400, 'Name the venue');
-  const person = gitops.authorName(author) ?? '';
-  const view = await presubmissionView(projectId, branch);
-  const open = view.items.filter((i) => !i.mark).length;
+  const person = gitops.authorName(who.author) ?? '';
+  const { items } = await itemsOf(projectId, branch);
+  const open = items.filter((i) => !i.mark).length;
   const why = open ? `Pre-submission checks run; ${open} item${open === 1 ? '' : 's'} left open` : 'Pre-submission checks run; no item left open';
   const out = await gitops.withRepoLock(projectId, async () => {
     flushBranchDocs(projectId, branch);
     let before: Buffer | null = null;
     try { before = store.readFile(projectId, branch, DECISIONS_FILE); } catch { /* no decisions yet */ }
-    const after = withSignOff(before ? before.toString('utf8') : null, { date: new Date().toISOString().slice(0, 10), venue: v, why, by: person });
+    const { text: after, row } = withSignOff(before ? before.toString('utf8') : null, { date: new Date().toISOString().slice(0, 10), venue: v, why, by: person });
     store.writeFile(projectId, branch, DECISIONS_FILE, after);
     refreshBranchDocsFromDisk(projectId, branch, [DECISIONS_FILE]);
-    const r = await gitops.commitWriteHeld(projectId, branch, [{ path: DECISIONS_FILE, before, after }], `Checked for submission to ${v}`, author);
-    const lines = signOffLines(after);
-    return { commit: r.hash ?? null, line: lines[lines.length - 1]?.line ?? 0 };
+    const r = await gitops.commitWriteHeld(projectId, branch, [{ path: DECISIONS_FILE, before, after }], `Checked for submission to ${v}`, who.author,
+      { attest: (tree, parent) => attestationTrailer(who.id, { projectId, file: DECISIONS_FILE, line: row, tree, parent }) });
+    return { commit: r.hash ?? null };
   });
   signalCommitted(projectId, branch);
   return out;

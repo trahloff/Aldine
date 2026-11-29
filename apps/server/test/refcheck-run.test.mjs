@@ -130,13 +130,14 @@ eq(c.anchor.quote, bibBefore.slice(bibBefore.indexOf('@article{wrongauthor'), bi
 eq(store.readFile(id, 'main', 'refs.bib').toString('utf8'), bibBefore, 'the .bib is not rewritten');
 eq((await comments.listComments(id, 'main')).length, 1, 'the suggestion is a review comment');
 
-// ---- verified by hand: committed as the person, counted ----
-const mark = await run.markVerified(id, 'main', 'dup1', { name: 'Ada Lovelace', email: 'ada@example.org' });
+// ---- verified by hand: committed as the person with an attestation, counted (without sign-in the attester is "Someone") ----
+const mark = await run.markVerified(id, 'main', 'dup1', { name: 'Ada Lovelace', email: 'ada@example.org' }, 'anonymous');
 check(mark.commit, 'the mark is committed');
 const last = (await gitops.log(id, 'main', 1))[0];
 eq([last.author, last.message], ['Ada Lovelace', 'Mark dup1 as verified by hand'], 'as the person');
 v = await run.checkView(id, 'main');
-eq(v.result.verified.map((x) => [x.key, x.person]), [['dup1', 'Ada Lovelace']], 'the mark counts');
+eq(v.result.verified.map((x) => [x.key, x.person]), [['dup1', 'Someone']], 'the mark counts, under the attester');
+check(/Aldine-Attested-by: anonymous [0-9a-f]{64}/.test((await gitops.commitDetails(id, [mark.commit])).get(mark.commit)?.message ?? ''), 'its commit carries the attestation');
 check(!v.result.flags.some((f) => f.key === 'dup1'), 'and the flag is gone from the list');
 eq(store.readFile(id, 'main', 'refs.bib').toString('utf8'), bibBefore, 'marking does not touch the .bib');
 
@@ -152,14 +153,14 @@ await gitops.withRepoLock(id, async () => {
 });
 v = await run.checkView(id, 'main');
 check(v.result.flags.some((f) => f.key === 'dup2'), 'a mark an assistant committed does not count');
-await run.markVerified(id, 'main', 'real2020', { name: 'Ada Lovelace', email: 'ada@example.org' });
+await run.markVerified(id, 'main', 'real2020', { name: 'Ada Lovelace', email: 'ada@example.org' }, 'anonymous');
 const marksText = store.readFile(id, 'main', VERIFIED_FILE).toString('utf8');
 check(marksText.endsWith(assistantLine), 'the assistant\'s line keeps its bytes, missing newline included');
 v = await run.checkView(id, 'main');
 check(v.result.flags.some((f) => f.key === 'dup2'), 'after the person\'s own mark, the assistant\'s line still does not count');
 eq(v.result.verified.map((x) => x.key), ['dup1'], 'only the person\'s mark counts');
 
-// ---- a line naming someone other than its committer does not count ----
+// ---- a line a person committed without the route (no attestation) does not count ----
 await gitops.withRepoLock(id, async () => {
   const before = store.readFile(id, 'main', VERIFIED_FILE);
   const after = before.toString('utf8').replace(assistantLine, `dup2\t${dup2Hash}\tBob Builder\t2026-11-29`);
@@ -167,7 +168,7 @@ await gitops.withRepoLock(id, async () => {
   await gitops.commitWriteHeld(id, 'main', [{ path: VERIFIED_FILE, before, after }], 'Ada writes a line for Bob', { name: 'Ada Lovelace', email: 'ada@example.org' });
 });
 v = await run.checkView(id, 'main');
-check(v.result.flags.some((f) => f.key === 'dup2'), 'Ada cannot vouch in Bob\'s name');
+check(v.result.flags.some((f) => f.key === 'dup2'), 'a plain commit vouches for nothing, in anyone\'s name');
 
 // ---- editing the entry voids its mark ----
 store.writeFile(id, 'main', 'refs.bib', store.readFile(id, 'main', 'refs.bib').toString('utf8').replace('@article{dup1, title = {Duplicated Title of a Paper}', '@article{dup1, title = {Duplicated Title of a Paper, Edited}'));

@@ -792,9 +792,9 @@ export const api = {
   presubmission: (id: string, branch: string) =>
     req<PresubmissionView>(`/api/projects/${id}/presubmission?branch=${encodeURIComponent(branch)}`),
   presubmissionMark: (id: string, branch: string, item: string, action: 'checked' | 'dismissed' | 'reopen', reason = '') =>
-    req<{ id: string; commit: string | null }>(`/api/projects/${id}/presubmission/mark`, { method: 'POST', body: JSON.stringify({ branch, id: item, action, reason }) }),
+    req<PresubmissionView>(`/api/projects/${id}/presubmission/mark`, { method: 'POST', body: JSON.stringify({ branch, id: item, action, reason }) }),
   presubmissionSignOff: (id: string, branch: string, venue: string) =>
-    req<{ commit: string | null; line: number }>(`/api/projects/${id}/presubmission/signoff`, { method: 'POST', body: JSON.stringify({ branch, venue }) }),
+    req<PresubmissionView>(`/api/projects/${id}/presubmission/signoff`, { method: 'POST', body: JSON.stringify({ branch, venue }) }),
   referenceVerify: (id: string, branch: string, key: string) =>
     req<{ key: string; hash: string; commit: string | null }>(`/api/projects/${id}/references/check/verify`, { method: 'POST', body: JSON.stringify({ branch, key }) }),
   memoryWarnings: (id: string, branch: string) =>
