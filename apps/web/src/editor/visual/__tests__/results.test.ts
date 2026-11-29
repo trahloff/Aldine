@@ -12,7 +12,7 @@ vi.mock('../../../api', () => ({
 }));
 
 import { pokeViews } from '../refresh';
-import { parseResultValues, resultValue, setVisualContext, setVisualFiles } from '../context';
+import { configuredValuesFile, parseResultValues, resultValue, setVisualContext, setVisualFiles } from '../context';
 import { buildAtomic, withResultValues } from '../decorations';
 import { resultText } from '../widgets/chips';
 import { revealField } from '../reveal';
@@ -39,9 +39,10 @@ describe('results linked to the text (R16.1)', () => {
       '% \\resultdef{commented}{1}',
       '\\resultdefx{other}{2}',
       '\\resultdef{nested}{{a}{b}}',
+      '\\resultdef[50 %]{ pct }{50%} % a comment after it',
       '\\resultdef{open}{never closed',
     ].join('\n'));
-    expect([...values]).toEqual([['acc', '93.2\\,\\%'], ['speed', '\\ensuremath{3.2\\,\\mathrm{m/s}}'], ['nested', '{a}{b}']]);
+    expect([...values]).toEqual([['acc', '93.2\\,\\%'], ['speed', '\\ensuremath{3.2\\,\\mathrm{m/s}}'], ['nested', '{a}{b}'], ['pct', '50%']]);
   });
 
   it('reads a hostile values file in linear time', () => {
@@ -74,6 +75,8 @@ describe('results linked to the text (R16.1)', () => {
     ]);
     // the caret inside one shows its source; the other stays drawn
     expect(chips(doc, 15).out.map((c) => c.from)).toEqual([26]);
+    // \resultvalue and blanks around a key read as the package reads them
+    expect(chips('\\num{\\resultvalue{ acc }}').out.map((c) => c.text)).toEqual(['93.2\u2009%']);
     // a formula draws the value; the document is never touched
     expect(withResultValues('p = \\result{p} + \\result {gone_x}')).toBe('p = {0.003} + \\textbf{??}\\texttt{gone\\_x}');
 
@@ -85,9 +88,30 @@ describe('results linked to the text (R16.1)', () => {
     expect(resultValue('p')).toEqual({ state: 'missing', file: 'paper/results/values.tex' });
   });
 
+  it('reads the values file the root preamble names, or values.tex in a flattened project, never one outside the root folder', async () => {
+    expect(configuredValuesFile('\\usepackage[strict, file=data/n.tex]{aldine-results}')).toBe('data/n.tex');
+    expect(configuredValuesFile('\\usepackage[file=x.tex]{other}\\usepackage{aldine-results}')).toBe('');
+    expect(configuredValuesFile('\\usepackage{aldine-results}\\resultsfile{v/n.tex}')).toBe('v/n.tex');
+    files['q/main.tex'] = '\\documentclass{article}\n\\usepackage[file=data/n.tex]{aldine-results}\n\\begin{document}\n';
+    files['q/data/n.tex'] = '\\resultdef{a}{7}\n';
+    setVisualContext('p3', 'main', 'q/main.tex');
+    setVisualFiles('p3', 'main', [{ path: 'q/main.tex', mtime: 1 }, { path: 'q/data/n.tex', mtime: 1 }, { path: 'q/results/values.tex', mtime: 1 }]);
+    await settle();
+    resultValue('a');
+    await settle();
+    expect(resultValue('a')).toEqual({ state: 'value', value: '7', file: 'q/data/n.tex' });
+
+    files['flat/values.tex'] = '\\resultdef{b}{8}\n';
+    setVisualContext('p4', 'main', 'flat/main.tex');
+    setVisualFiles('p4', 'main', [{ path: 'flat/main.tex', mtime: 1 }, { path: 'flat/values.tex', mtime: 1 }, { path: 'results/values.tex', mtime: 1 }]);
+    resultValue('b');
+    await settle();
+    expect(resultValue('b')).toEqual({ state: 'value', value: '8', file: 'flat/values.tex' });
+  });
+
   it('says ??key for every key while the project has no values file', () => {
     setVisualContext('p2', 'main', 'main.tex');
-    setVisualFiles('p2', 'main', [{ path: 'main.tex', mtime: 1 }]);
+    setVisualFiles('p2', 'main', [{ path: 'main.tex', mtime: 1 }, { path: 'other/results/values.tex', mtime: 1 }]);
     expect(resultValue('acc')).toEqual({ state: 'missing', file: 'results/values.tex' });
     expect(chips('\\result{acc}').out.map((c) => c.text)).toEqual(['??acc']);
   });

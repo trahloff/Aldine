@@ -37,16 +37,21 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - **Results linked to the text**: `aldine-results.sty`, a plain LaTeX file
   in the article-memory template that works in any project, typesets
   `\result{key}` from the `\resultdef{key}{value}` lines your script writes
-  to `results/values.tex`; a key without a value shows **??key** and warns,
-  and the paper compiles without the file. `RESULTS.md` gains an optional
+  to `results/values.tex` (or `values.tex` next to the main file in a
+  flattened upload, or the file named with `file=`); a key without a value
+  shows **??key** and warns, and the paper compiles without the file. The
+  `strict` option makes both an error for the submitted version;
+  `\resultvalue{key}` gives the bare value for siunitx's `\num`, and
+  `\resultdef[text]{key}{value}` sets a PDF bookmark text. `RESULTS.md` gains an optional
   **Output SHA-256** column (old tables stay valid). With `RESULTS.md` in a
   project, a **Results** warnings panel lists figures without a row,
   `\result` keys without a value, outputs that are missing or no longer
   match their checksum, and outputs or checksums last changed in an
   assistant's commit (a flag, never a block; assistants running on your own
   computer commit under your name and are not seen). Visual mode draws
-  `\result{key}` as its value without changing the source. See
-  [docs/RESULTS.md](docs/RESULTS.md).
+  `\result{key}` as its value without changing the source. Assistants are
+  told to write numbers a script computed as `\result{key}` and never to
+  type them or edit the values file. See [docs/RESULTS.md](docs/RESULTS.md).
 - MCP `project_structure` returns `history`: the branch's last 10 commits
   with short hash, date, subject, the person and, for an assistant's
   commit, the client it came through.

@@ -2697,7 +2697,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           ) : (
             <div className="pdf-empty"><p>Select a file to start writing.</p></div>
           )}
-          {activeFile && hasLintWarnings(activeFile) && (
+          {activeFile && hasLintWarnings(activeFile, files.some((f) => f.path === 'RESULTS.md' && f.type === 'file')) && (
             <MemoryWarnings project={id} branch={branch} file={activeFile} version={`${historyVersion}:${treeChangesTick}`} onJump={(line) => jumpToLine(line, activeFile)} />
           )}
           {showErrors && (() => {

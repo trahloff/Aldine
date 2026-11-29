@@ -127,9 +127,9 @@ export function lintDecisions(text: string): Omit<MemoryWarning, 'path'>[] {
 
 const utf8 = new TextDecoder();
 
-/** The warnings for the memory files at the branch root, in file order. */
-export async function memoryWarnings(projectId: string, branch: string): Promise<MemoryWarning[]> {
-  flushBranchDocs(projectId, branch);
+/** The warnings for the memory files at the branch root, in file order. Flushes open documents unless `flush` is false. */
+export async function memoryWarnings(projectId: string, branch: string, { flush = true }: { flush?: boolean } = {}): Promise<MemoryWarning[]> {
+  if (flush) flushBranchDocs(projectId, branch);
   const out: MemoryWarning[] = [];
   for (const file of LINTED_MEMORY_FILES) {
     if (!store.fileExists(projectId, branch, file)) continue;

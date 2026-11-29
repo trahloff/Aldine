@@ -23,8 +23,9 @@ const { initDb } = await import('../src/db/index.ts');
 await initDb();
 const auth = await import('../src/auth.ts');
 const gitops = await import('../src/gitops.ts');
-const { scanTex, outputPaths, resultsRows, lintResultsText, graphicFile, resultsWarnings, sha256Of } = await import('../src/results-lint.ts');
-const { createMcpServer } = await import('../src/mcp/server.ts');
+const { scanTex, outputPaths, resultsRows, lintResultsText, graphicFile, resultsWarnings, lintWarnings, sha256Of, valuesFileOf, GRAPHICS_MAX } = await import('../src/results-lint.ts');
+const store = await import('../src/store.ts');
+const { createMcpServer, MEMORY_INSTRUCTIONS } = await import('../src/mcp/server.ts');
 const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
 const { InMemoryTransport } = await import('@modelcontextprotocol/sdk/inMemory.js');
 
@@ -40,11 +41,16 @@ const TEX = [
   '\\includegraphics',
   '  {split-line}',
   '\\includegraphics{\\figdir/x.pdf}',
+  '\\verb|50%| \\result{ after-verb } \\resultvalue{rv} \\resultdef[pdf]{opt}{a % b}',
+  '\\usepackage[strict, file=data/numbers.tex]{aldine-results}',
 ].join('\n');
 const scan = scanTex(TEX);
 eq(scan.graphics, [{ line: 2, target: 'fig1' }, { line: 3, target: 'plots/fig2.png' }, { line: 8, target: 'split-line' }], 'figures: options, star, a line break; not in comments, \\verb or verbatim; a macro path is skipped');
-eq(scan.results, [{ line: 4, key: 'acc' }, { line: 4, key: 'n_test' }, { line: 7, key: 'after-percent' }], 'results: \\result only, not \\results or \\resultdef, and an escaped % is no comment');
-eq([...scan.defs], [['local', { line: 4, value: '1\\,\\%' }]], 'a \\resultdef in the text counts as a definition');
+eq(scan.results, [{ line: 4, key: 'acc' }, { line: 4, key: 'n_test' }, { line: 7, key: 'after-percent' }, { line: 11, key: 'after-verb' }, { line: 11, key: 'rv' }],
+  'results: \\result and \\resultvalue, not \\results or \\resultdef; an escaped % or a % in \\verb is no comment; blanks around a key drop');
+eq(scan.defs, [{ line: 4, key: 'local', value: '1\\,\\%' }, { line: 11, key: 'opt', value: 'a % b' }], '\\resultdef, with an optional bookmark text and a % read as a character');
+eq(scan.valuesFile, 'data/numbers.tex', 'the file= option of aldine-results');
+eq(scanTex('\\resultsfile{v.tex}').valuesFile, 'v.tex', '\\resultsfile');
 eq(scan.graphicspath, ['figures/', 'img/'], '\\graphicspath folders');
 
 // linear whatever the input looks like
@@ -70,40 +76,65 @@ eq(resultsRows(NEW), [{ line: 3, outputs: ['fig1.pdf'], sha: 'B'.repeat(64), che
 eq(resultsRows('```\n| Output |\n|---|\n| `x.pdf` |\n```\n'), [], 'a table in a code block is an example');
 
 // ---- the text checks ----
-const files = new Set(['main.tex', 'figures/fig1.pdf', 'plots/fig2.png', 'results/values.tex', 'img/logo.jpg']);
+const files = new Set(['main.tex', 'figures/fig1.pdf', 'plots/fig2.png', 'results/values.tex', 'img/logo.jpg', 'figs/acc_0.5.pdf']);
 const exists = (p) => files.has(p);
 eq(graphicFile('fig1', '', ['figures/', 'img/'], exists), 'figures/fig1.pdf', 'a name without extension, through \\graphicspath');
 eq(graphicFile('logo', '', ['figures/', 'img/'], exists), 'img/logo.jpg', 'the next folder and extension');
+eq(graphicFile('figs/acc_0.5', '', [], exists), 'figs/acc_0.5.pdf', 'a dotted name that is no file gets the extensions too');
 const results = '| Output | Made by |\n|---|---|\n| `figures/fig1.pdf` | plot.py |\n| fig2.png | plot.py |\n| `out/gone.csv` | stats.R |\n| `figures/fig1.pdf` (wrong) | x |\n';
 let w = lintResultsText({
   tex: new Map([['main.tex', '\\graphicspath{{figures/}{img/}}\n\\includegraphics{fig1}\n\\includegraphics{plots/fig2.png}\n\\includegraphics{logo}\n\\result{acc} \\result{missing}\n'],
-    ['results/values.tex', '\\resultdef{acc}{93.2\\,\\%}\n']]),
-  results, rootDir: '', files,
+    ['results/values.tex', '\\resultdef{acc}{93.2\\,\\%}\n'], ['other.tex', '\\resultdef{missing}{1}\n']]),
+  results, rootFile: 'main.tex', files,
 });
 eq(w, [
   { path: 'main.tex', line: 4, message: 'Figure img/logo.jpg has no row in RESULTS.md: add the script or command that makes it' },
   { path: 'main.tex', line: 5, message: 'Result “missing” is not defined in results/values.tex: run the script that writes it, or check the key' },
   { path: 'RESULTS.md', line: 5, message: 'Output out/gone.csv is not in the project: make it, or fix the path' },
-], 'a figure without a row, an undefined key, a missing output; the path, a bare file name and a missing extension match a row');
-w = lintResultsText({ tex: new Map([['main.tex', '\\result{acc}\n']]), results: '', rootDir: '', files: new Set() });
+], 'a figure without a row, an undefined key (a \\resultdef in another file does not count), a missing output; the path, a bare file name and a missing extension match a row');
+w = lintResultsText({ tex: new Map([['main.tex', '\\includegraphics{figs/acc_0.5}\n']]), results: '| Output |\n|---|\n| `figs/acc_0.5.pdf` |\n', rootFile: 'main.tex', files });
+eq(w, [], 'a dotted figure name matches the row of the file graphicx finds');
+w = lintResultsText({ tex: new Map([['main.tex', '\\resultdef{own}{1}\n\\result{own} \\result{v}\n'], ['results/values.tex', '\\resultdef{v}{1}\n\\resultdef{v}{2}\n']]), results: '', rootFile: 'main.tex', files });
+eq(w, [{ path: 'results/values.tex', line: 2, message: 'Result “v” is defined twice (also line 1): the last value counts' }], 'the document\'s own \\resultdef counts; a key defined twice in the values file is flagged');
+eq(valuesFileOf('', '', new Set(['values.tex'])), 'values.tex', 'a flattened upload: values.tex next to the main file');
+eq(valuesFileOf('', 'paper', new Set(['paper/values.tex', 'paper/results/values.tex'])), 'paper/results/values.tex', 'results/values.tex first');
+w = lintResultsText({ tex: new Map([['main.tex', '\\usepackage[file=data/n.tex]{aldine-results}\n\\result{a}\n'], ['results/values.tex', '\\resultdef{a}{1}\n']]), results: '', rootFile: 'main.tex', files: new Set(['main.tex', 'results/values.tex']) });
+eq(w.map((x) => x.message), ['Result “a” has no value: data/n.tex does not exist yet; run the script that writes it'], 'the configured file is the one read');
+w = lintResultsText({ tex: new Map([['main.tex', '\\result{acc}\n']]), results: '', rootFile: 'main.tex', files: new Set() });
 eq(w.map((x) => x.message), ['Result “acc” has no value: results/values.tex does not exist yet; run the script that writes it'], 'without values.tex, every key says so');
-w = lintResultsText({ tex: new Map([['paper/main.tex', '\\includegraphics{figs/a}\n']]), results: '| Output |\n|---|\n| `figs/a.pdf` |\n', rootDir: 'paper', files: new Set(['paper/figs/a.pdf']) });
+w = lintResultsText({ tex: new Map([['paper/main.tex', '\\includegraphics{figs/a}\n']]), results: '| Output |\n|---|\n| `figs/a.pdf` |\n', rootFile: 'paper/main.tex', files: new Set(['paper/figs/a.pdf']) });
 eq(w, [], 'paths from the root file\'s folder, for the figure and the output');
-w = lintResultsText({ tex: new Map(), results: '| Output | Output SHA-256 |\n|---|---|\n| `a.pdf` | abc |\n', rootDir: '', files: new Set(['a.pdf']) });
+w = lintResultsText({ tex: new Map(), results: '| Output | Output SHA-256 |\n|---|---|\n| `a.pdf` | abc |\n', rootFile: '', files: new Set(['a.pdf']) });
 eq(w.map((x) => x.message), ['This Output SHA-256 is not a checksum: write the 64 characters `shasum -a 256 <file>` prints'], 'a checksum cell that is no checksum');
 
-// ---- hashing is cached by size and mtime ----
+// many figures against many rows stays fast (lookups, not pairs)
+{
+  const g = []; for (let i = 0; i < 20_000; i++) g.push(`\\includegraphics{f${i}}`);
+  const rows = ['| Output | Made by |', '|---|---|']; for (let i = 0; i < 20_000; i++) rows.push(`| \`x${i}.png\` | s |`);
+  const many = new Set(); for (let i = 0; i < 20_000; i++) many.add(`d/x${i}.png`);
+  const t0 = performance.now();
+  const r = lintResultsText({ tex: new Map([['main.tex', g.join('\n')]]), results: rows.join('\n'), rootFile: 'main.tex', files: many });
+  const ms = performance.now() - t0;
+  check(ms < 200, `20k figures against 5k rows lint in under 200 ms (took ${ms.toFixed(1)} ms)`);
+  eq(r.filter((x) => x.message.startsWith('Figure')).length, GRAPHICS_MAX, 'figures past the cap are not checked');
+}
+
+// ---- hashing is cached by size, mtime, ctime and inode, within a byte budget ----
 const hf = path.join(tmp, 'h.bin');
 fs.writeFileSync(hf, 'one');
 const t = new Date('2026-01-01T00:00:00Z');
 fs.utimesSync(hf, t, t);
 const h1 = await sha256Of(hf);
 eq(h1.hash, crypto.createHash('sha256').update('one').digest('hex'), 'the SHA-256 of the bytes');
+eq(await sha256Of(hf, { left: 0 }), h1, 'an unchanged file is not read again: no budget needed');
 fs.writeFileSync(hf, 'two');
 fs.utimesSync(hf, t, t);
-eq((await sha256Of(hf)).hash, h1.hash, 'same size and mtime: the kept hash, the file is not read again');
-fs.utimesSync(hf, new Date(), new Date());
-eq((await sha256Of(hf)).hash, crypto.createHash('sha256').update('two').digest('hex'), 'a new mtime reads it again');
+eq(await sha256Of(hf, { left: 0 }), { overBudget: true }, 'same size and mtime but a new ctime: read again, which the empty budget refuses');
+const both = await Promise.all([sha256Of(hf, { left: 3 }), sha256Of(hf, { left: 3 })]);
+eq(both.map((x) => x.hash), [crypto.createHash('sha256').update('two').digest('hex'), crypto.createHash('sha256').update('two').digest('hex')], 'two lookups at once share one read');
+
+// ---- what assistants are told ----
+check(MEMORY_INSTRUCTIONS.includes('In a project that loads aldine-results, write a number a script computed as \\result{key}; never type such a number by hand or edit the values file (results/values.tex) yourself'), 'the instructions carry the one results sentence');
 
 // ---- through the server ----
 const ada = await auth.register('ada@example.com', 'password123', 'Ada');
@@ -173,25 +204,44 @@ r = await call('edit_file', { project: id, path: 'RESULTS.md', edits: [{ quote: 
 check(!r.isError, 'the assistant edits another cell of a row a person checksummed');
 eq((await resultsWarnings(id, 'main')).filter((x) => x.line === figRow), [], 'an assistant editing another cell leaves the person\'s checksum theirs');
 
-// the person regenerates and commits: the warnings go
-fs.writeFileSync(path.join(wt, 'tables/eggs.csv'), 'egg,floats\n1,yes\n2,yes\n');
-fs.writeFileSync(resultsPath, fs.readFileSync(resultsPath, 'utf8').replace('| count.py |', '| count.py (Ada) |'));
-execFileSync('git', ['-c', 'user.name=Ada', '-c', 'user.email=ada@example.com', 'commit', '-q', '--allow-empty', '-am', 'Rerun count.py'], { cwd: wt });
-fs.appendFileSync(path.join(wt, 'tables/eggs.csv'), '');
+// a commit that does not touch the row leaves the flag; the person reruns
+// with identical bytes and commits the row (its checksum matching): checked
 execFileSync('git', ['-c', 'user.name=Ada', '-c', 'user.email=ada@example.com', 'commit', '-q', '--allow-empty', '-m', 'noop'], { cwd: wt });
 w = await resultsWarnings(id, 'main');
-eq(w.map((x) => x.message.slice(0, 30)), ['tables/eggs.csv was last chang'], 'an empty commit does not change who last changed the file');
-fs.writeFileSync(path.join(wt, 'tables/eggs.csv'), 'egg,floats\n1,yes\n2,yes\n\n');
-fs.writeFileSync(resultsPath, fs.readFileSync(resultsPath, 'utf8').replace(sha('egg,floats\n1,yes\n2,yes\n'), sha('egg,floats\n1,yes\n2,yes\n\n')));
-person('Rerun count.py');
-eq(await resultsWarnings(id, 'main'), [], 'once the person writes the output and its checksum, nothing is flagged');
+eq(w.map((x) => x.message.slice(0, 30)), ['tables/eggs.csv was last chang', 'A checksum in this row was wri'], 'an empty commit changes nothing');
+fs.writeFileSync(resultsPath, fs.readFileSync(resultsPath, 'utf8').replace('| count.py |', '| count.py (Ada) |'));
+person('Rerun count.py: same bytes');
+eq(await resultsWarnings(id, 'main'), [], 'the person committing the row with a matching checksum after the assistant\'s change clears both flags');
+
+// the assistant changes the output again: flagged again, though the row is the person's
+r = await call('write_file', { project: id, path: 'tables/eggs.csv', content: 'egg,floats\n1,yes\n2,yes\n3,no\n', message: 'Add egg 3' });
+check(!r.isError, 'the assistant writes the output again');
+w = await resultsWarnings(id, 'main');
+eq(w.map((x) => x.message.slice(0, 30)), ['tables/eggs.csv no longer matc', 'tables/eggs.csv was last chang'], 'a newer assistant change is not covered by the older row');
+fs.writeFileSync(resultsPath, fs.readFileSync(resultsPath, 'utf8').replace(sha('egg,floats\n1,yes\n2,yes\n'), sha('egg,floats\n1,yes\n2,yes\n3,no\n')));
+person('Check egg 3');
+eq(await resultsWarnings(id, 'main'), [], 'once the person writes the checksum, nothing is flagged');
 
 // a result key the text uses and values.tex lacks
 fs.writeFileSync(path.join(wt, 'main.tex'), fs.readFileSync(path.join(wt, 'main.tex'), 'utf8').replace('\\section{Conclusion}', 'We found \\result{n-eggs} eggs.\n\\section{Conclusion}'));
 w = await resultsWarnings(id, 'main');
 eq(w.map((x) => [x.path, x.message]), [['main.tex', 'Result “n-eggs” is not defined in results/values.tex: run the script that writes it, or check the key']], 'an undefined key');
+eq((await lintWarnings(id, 'main')).filter((x) => x.path === 'main.tex').length, 1, 'the route\'s answer carries the results warnings with the memory ones');
 fs.rmSync(path.join(wt, 'RESULTS.md'));
 eq(await resultsWarnings(id, 'main'), [], 'no RESULTS.md, no results checks');
+
+// a project with no root named yet: the root a typeset run would pick
+r = await call('create_project', { name: 'Rootless' });
+const id2 = r.body.id;
+const wt2 = await gitops.ensureWorktree(id2, 'main');
+for (const f of fs.readdirSync(wt2)) if (f !== '.git') fs.rmSync(path.join(wt2, f), { recursive: true, force: true });
+fs.mkdirSync(path.join(wt2, 'paper/results'), { recursive: true });
+fs.writeFileSync(path.join(wt2, 'paper/main.tex'), '\\documentclass{article}\n\\begin{document}\n\\result{a}\n\\end{document}\n');
+fs.writeFileSync(path.join(wt2, 'paper/results/values.tex'), '\\resultdef{a}{1}\n');
+fs.writeFileSync(path.join(wt2, 'RESULTS.md'), '| Output |\n|---|\n');
+const meta2 = await store.readMeta(id2);
+await store.writeMeta({ ...meta2, rootFile: '' });
+eq(await resultsWarnings(id2, 'main'), [], 'values are read next to the detected root paper/main.tex');
 
 await client.close();
 fs.rmSync(tmp, { recursive: true, force: true });

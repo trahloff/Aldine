@@ -5,8 +5,12 @@ import { IconChevronRight } from './Icons';
 /** The memory files the server checks (apps/server/src/memory-lint.ts). */
 export const LINTED_MEMORY_FILES = new Set(['FINDINGS.md', 'DECISIONS.md']);
 
-/** Files the server may have warnings for: the memory files, RESULTS.md and the text (results-lint.ts). */
-export const hasLintWarnings = (file: string) => LINTED_MEMORY_FILES.has(file) || file === 'RESULTS.md' || /\.tex$/i.test(file);
+/**
+ * Files the server may have warnings for: the memory files, and with
+ * RESULTS.md at the project root, RESULTS.md and the text (results-lint.ts).
+ * A .tex file asks only then: every pause in typing asks again.
+ */
+export const hasLintWarnings = (file: string, hasResults: boolean) => LINTED_MEMORY_FILES.has(file) || (hasResults && (file === 'RESULTS.md' || /\.tex$/i.test(file)));
 
 /** What the assistant check on RESULTS.md cannot see (docs/RESULTS.md). */
 export const RESULTS_BLIND_SPOT = 'Only assistants connected to Aldine are seen here: an assistant running on your own computer commits under your name.';

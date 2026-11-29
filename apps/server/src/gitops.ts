@@ -765,20 +765,31 @@ export async function blameFile(id: string, branch: string, rel: string, lineCou
 
 /** Who made the newest commit that changed a path. */
 export interface PathChange { hash: string; author: string; client?: string }
-/** Commits walked per lastChanges answer; a path untouched in them has no entry. */
-const LAST_CHANGE_SCAN = 2000;
+/** Commits walked back from the head per lastChanges answer; a path untouched in them has no entry. */
+export const LAST_CHANGE_SCAN = 5000;
+/** Paths per lastChanges answer: each is an argument of one git process. */
+export const LAST_CHANGE_PATHS = 500;
 
 /**
  * For each of `paths` (literal, relative to the project), the newest commit
- * on `branch` that changed it, with the client trailer of an agent commit.
- * One `git log` for all of them. Read-only, no lock.
+ * among the branch's last LAST_CHANGE_SCAN that changed it (a merge counted
+ * by its first parent), with the client trailer of an agent commit. One
+ * `git log` for all of them; throws when git fails or there are more than
+ * LAST_CHANGE_PATHS paths, so a caller can say the answer is missing.
+ * Read-only, no lock.
  */
 export async function lastChanges(id: string, branch: string, paths: string[]): Promise<Map<string, PathChange>> {
   const out = new Map<string, PathChange>();
   const want = new Set(paths.filter((p) => p && !isHiddenPath(p)));
-  if (!want.size || !BRANCH_RE.test(branch) || branch.includes('..')) return out;
-  const raw = await git(repoDir(id)).raw(['-c', 'core.quotePath=false', '--literal-pathspecs', 'log', `refs/heads/${branch}`, `--max-count=${LAST_CHANGE_SCAN}`, '--no-renames',
-    `--format=%x00%H%x00%an%x00${CLIENT_FORMAT}%x00`, '--name-only', '--', ...want]).catch(() => '');
+  if (!want.size) return out;
+  if (!BRANCH_RE.test(branch) || branch.includes('..')) throw new Error('bad branch name');
+  if (want.size > LAST_CHANGE_PATHS) throw new Error('too many paths');
+  const g = git(repoDir(id));
+  // --max-count bounds the matching commits, not the walk: stop at a fixed depth instead
+  const floor = (await g.raw(['rev-list', `--skip=${LAST_CHANGE_SCAN}`, '--max-count=1', '--first-parent', `refs/heads/${branch}`])).trim();
+  const range = /^[0-9a-f]{40}$/.test(floor) ? `${floor}..refs/heads/${branch}` : `refs/heads/${branch}`;
+  const raw = await g.raw(['-c', 'core.quotePath=false', '--literal-pathspecs', 'log', range, '--no-renames', '--diff-merges=first-parent',
+    `--format=%x00%H%x00%an%x00${CLIENT_FORMAT}%x00`, '--name-only', '--', ...want]);
   const f = raw.split('\0');
   for (let i = 1; i + 3 < f.length && out.size < want.size; i += 4) {
     const hash = f[i].trim();
@@ -790,6 +801,12 @@ export async function lastChanges(id: string, branch: string, paths: string[]): 
     }
   }
   return out;
+}
+
+/** Whether commit `a` is `b` or an ancestor of it; false for bad hashes. */
+export async function isAncestor(id: string, a: string, b: string): Promise<boolean> {
+  if (!/^[0-9a-f]{40}$/.test(a) || !/^[0-9a-f]{40}$/.test(b)) return false;
+  return git(repoDir(id)).raw(['merge-base', '--is-ancestor', a, b]).then(() => true, () => false);
 }
 
 /** A commit's first parent, '' for a root commit or a bad hash. */

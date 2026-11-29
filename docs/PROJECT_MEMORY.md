@@ -45,7 +45,10 @@ handshake (the MCP `instructions` field):
 - keep refuted claims and dead ends and write a correction as a new
   entry; never set a finding's status to `checked` or `refuted`: only a
   person does (the `project_structure` description says this too);
-- create the files only when the user asks.
+- create the files only when the user asks;
+- in a project that loads `aldine-results`, write a number a script
+  computed as `\result{key}`, never type it by hand, and leave the values
+  file to the person's script ([RESULTS.md](RESULTS.md)).
 
 Clients decide whether to show the instruction to their model. Claude does;
 others may not, so the same advice is in the `project_structure` tool

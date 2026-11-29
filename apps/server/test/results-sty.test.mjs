@@ -59,14 +59,26 @@ const VALUES = String.raw`% written by analysis.py
 \resultdef{mean}{-0.41}
 \resultdef{sd}{0.07}
 `;
-const project = (name, withValues) => {
+const project = (name, withValues, files = {}, main = SAMPLE) => {
   const dir = path.join(tmp, name);
   fs.mkdirSync(path.join(dir, 'results'), { recursive: true });
   fs.copyFileSync(sty, path.join(dir, 'aldine-results.sty'));
-  fs.writeFileSync(path.join(dir, 'main.tex'), SAMPLE);
+  fs.writeFileSync(path.join(dir, 'main.tex'), main);
   if (withValues) fs.writeFileSync(path.join(dir, 'results/values.tex'), VALUES);
+  for (const [f, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+    fs.writeFileSync(path.join(dir, f), text);
+  }
   return dir;
 };
+const small = (pkg, body, preamble = '') => String.raw`\documentclass{article}
+\usepackage{hyperref}
+` + preamble + String.raw`
+\usepackage` + pkg + String.raw`{aldine-results}
+\begin{document}
+` + body + String.raw`
+\end{document}
+`;
 
 try {
   let r = latexmk(project('with', true));
@@ -86,6 +98,42 @@ try {
   check(/Result `acc' undefined/.test(r.log), 'and every key warns');
   text = pdftotext(path.join(tmp, 'without', 'main.pdf'));
   if (text !== null) check(text.includes('Accuracy was ??acc on ??n_test items, p = ??pval'), `every key shows as ??key (got ${text})`);
+
+  // options, fallbacks, keys and values from the review
+  const EXTRA = String.raw`\resultdef{pct}{50%} % a comment after it
+\resultdef[2.13 +- 0.02]{pm}{\ensuremath{2.13 \pm 0.02}}
+\resultdef{dup}{1}
+\resultdef{dup}{2}
+`;
+  r = latexmk(project('extra', false, { 'results/values.tex': EXTRA }, small('', String.raw`\section{Spread \result{pm}}
+Share \result{ pct } and \result{dup}; $x = \result{pm}$.`)));
+  check(r.ok, `a bare % in a value, the optional bookmark text, a key with blanks (${r.out.slice(-600)})`);
+  check(/Result `dup' defined twice; the last value counts/.test(r.log.replace(/\n/g, '')), 'a key defined twice warns');
+  check(!/aldine-results Warning: Result `[^']*' undefined/.test(r.log), 'blanks around a key are dropped');
+  text = pdftotext(path.join(tmp, 'extra', 'main.pdf'));
+  if (text !== null) check(text.includes('Share 50% and 2;') && text.includes('x = 2.13 ± 0.02'), `the values (got ${text})`);
+  const out = fs.readFileSync(path.join(tmp, 'extra', 'main.out'), 'latin1');
+  check(out.includes('\\000+\\000-'), `the bookmark has the [text] of \\resultdef (got ${out})`);
+
+  r = latexmk(project('flat', false, { 'values.tex': String.raw`\resultdef{acc}{91}` }, small('', String.raw`Acc \result{acc}.`)));
+  check(r.ok && !/aldine-results Warning/.test(r.log), `a flattened upload: values.tex next to the main file (${r.out.slice(-400)})`);
+  r = latexmk(project('option', false, { 'data/n.tex': String.raw`\resultdef{acc}{92}`, 'results/values.tex': String.raw`\resultdef{acc}{0}` }, small('[file=data/n.tex]', String.raw`Acc \result{acc}.`)));
+  text = pdftotext(path.join(tmp, 'option', 'main.pdf'));
+  check(r.ok && (text === null || text.includes('Acc 92.')), `file= names the values file (got ${text})`);
+  r = latexmk(project('command', false, { 'data/m.tex': String.raw`\resultdef{acc}{93}` }, small('', String.raw`Acc \result{acc}.`).replace('\\begin{document}', '\\resultsfile{data/m.tex}\n\\begin{document}')));
+  text = pdftotext(path.join(tmp, 'command', 'main.pdf'));
+  check(r.ok && (text === null || text.includes('Acc 93.')), `\\resultsfile names it too (got ${text})`);
+
+  r = latexmk(project('strict-undefined', false, { 'results/values.tex': String.raw`\resultdef{acc}{1}` }, small('[strict]', String.raw`\result{acc} \result{nothere}`)));
+  check(!r.ok && /Package aldine-results Error: Result `nothere' undefined/.test(r.log), 'strict: an undefined key fails the run');
+  r = latexmk(project('final-nofile', false, {}, small('[final]', 'text')));
+  check(!r.ok && /Package aldine-results Error: No file results\/values\.tex/.test(r.log), 'final: a missing values file fails the run');
+
+  if (image) {
+    r = latexmk(project('siunitx', false, { 'results/values.tex': String.raw`\resultdef{n}{12345}` }, small('', String.raw`n = \num{\resultvalue{n}}.`, String.raw`\usepackage{siunitx}`)));
+    text = pdftotext(path.join(tmp, 'siunitx', 'main.pdf'));
+    check(r.ok && (text === null || text.includes('n = 12 345.')), `\\resultvalue inside siunitx's \\num (got ${text} ${r.out.slice(-400)})`);
+  }
 
   if (image) {
     const dir = path.join(tmp, 'template');

@@ -35,6 +35,7 @@ export const MEMORY_INSTRUCTIONS = [
   'When you learn, finish or are told something these files track, add a short dated entry to the right file in the same session, with edit_file. Add; do not rewrite or delete what others wrote. Record a decision only when a person made it, and name them.',
   'Keep refuted claims and dead ends and write a correction as a new entry; never set a finding\'s Status to checked or refuted: only a person does.',
   'Do not create the files in a project that has none unless the user asks.',
+  'In a project that loads aldine-results, write a number a script computed as \\result{key}; never type such a number by hand or edit the values file (results/values.tex) yourself: the person\'s script writes it.',
 ].join(' ');
 
 /** One server per identity per request/process; tools.ts owns the registry.

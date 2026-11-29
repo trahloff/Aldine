@@ -4,7 +4,8 @@ import crypto from 'node:crypto';
 import * as store from './store.js';
 import * as gitops from './gitops.js';
 import { flushBranchDocs, docView } from './collab.js';
-import { FENCE, cells, closesFence, isSeparator, tooLong, type MemoryWarning } from './memory-lint.js';
+import { guessRoot } from './root.js';
+import { FENCE, cells, closesFence, isSeparator, memoryWarnings, tooLong, type MemoryWarning } from './memory-lint.js';
 
 /**
  * Read-only checks that tie the text to RESULTS.md (docs/RESULTS.md): every
@@ -15,63 +16,60 @@ import { FENCE, cells, closesFence, isSeparator, tooLong, type MemoryWarning } f
  */
 
 export const RESULTS_FILE = 'RESULTS.md';
-/** Where aldine-results.sty reads values from, relative to the root file's folder. */
+/** Where aldine-results.sty reads values from without file=, relative to the root file's folder; then FLAT_VALUES_FILE. */
 export const VALUES_FILE = 'results/values.tex';
+export const FLAT_VALUES_FILE = 'values.tex';
 
-/** .tex files read per answer, and the size past which one is not read. */
+/** .tex files read per answer, the size past which one is not read, and the bytes read in all. */
 const TEX_FILES_MAX = 400;
 const TEX_BYTES_MAX = 2 * 1024 * 1024;
+const TEX_TOTAL_MAX = 8 * 1024 * 1024;
+/** Figures, result uses and RESULTS rows checked per answer; past these the rest is not. */
+export const GRAPHICS_MAX = 5000;
+export const RESULT_USES_MAX = 20000;
+export const ROWS_MAX = 5000;
 /** A path, key or option list longer than this is not one: the scan moves on. */
 const ARG_MAX = 1000;
 /** A \resultdef value longer than this is not read. */
 const VALUE_MAX = 2000;
-/** Outputs hashed per answer at most this large; a hash is kept per path while size and mtime stay. */
+/** One output is hashed only up to this size; one answer hashes at most HASH_BUDGET bytes that are not cached. */
 export const HASH_BYTES_MAX = 256 * 1024 * 1024;
+export const HASH_BUDGET = 512 * 1024 * 1024;
 const HASH_CACHE_MAX = 4000;
 /** Agent commits whose parent RESULTS.md is read, per answer. */
 const CHECKSUM_COMMITS_MAX = 20;
 
-/** The extensions pdfLaTeX's graphicx tries for a name written without one, in its order (as the editor's figureFile). */
+/** The extensions pdfLaTeX's graphicx tries, in its order (as the editor's figureFile). */
 const GRAPHIC_EXTS = ['.pdf', '.png', '.jpg', '.jpeg', '.PDF', '.PNG', '.JPG', '.JPEG', '.eps'];
 const HEX64 = /^[0-9a-fA-F]{64}$/;
-
-type Found = Omit<MemoryWarning, 'path'>;
 
 // ---------------------------------------------------------------- TeX scan
 
 export interface TexScan {
   graphics: { line: number; target: string }[];
+  /** \result and \resultvalue uses. */
   results: { line: number; key: string }[];
-  defs: Map<string, { line: number; value: string }>;
+  /** \resultdef lines in file order, a key defined twice listed twice. */
+  defs: { line: number; key: string; value: string }[];
   graphicspath: string[];
-}
-
-/** `text` with comments blanked out (newlines kept, so offsets keep their lines). */
-function withoutComments(text: string): string {
-  let out = '';
-  let from = 0;
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charCodeAt(i);
-    if (c === 92 /* \ */) { i++; continue; }
-    if (c !== 37 /* % */) continue;
-    const nl = text.indexOf('\n', i);
-    out += text.slice(from, i);
-    from = i = nl < 0 ? text.length : nl;
-  }
-  return out + text.slice(from);
+  /** The values file named by \usepackage[file=…]{aldine-results} or \resultsfile{…}, '' when none. */
+  valuesFile: string;
 }
 
 const isLetter = (c: number) => (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 64;
 const VERBATIM_ENVS = new Set(['verbatim', 'verbatim*', 'Verbatim', 'lstlisting', 'minted', 'comment']);
+/** A key as aldine-results.sty reads it: blanks dropped. */
+export const resultKeyOf = (raw: string) => raw.replace(/\s+/g, '');
 
 /**
- * \includegraphics targets, \result keys, \resultdef values and the
- * \graphicspath folders of one file. One pass with bounded look-ahead per
- * command: linear in the file, whatever its lines look like.
+ * \includegraphics targets, \result keys, \resultdef values, \graphicspath
+ * folders and the values file option of one file. One pass over the text
+ * that reads comments, \verb and verbatim environments as TeX does, with
+ * bounded look-ahead per command that never reads a character twice:
+ * linear in the file, whatever its lines look like.
  */
-export function scanTex(text: string): TexScan {
-  const src = withoutComments(text);
-  const out: TexScan = { graphics: [], results: [], defs: new Map(), graphicspath: [] };
+export function scanTex(src: string): TexScan {
+  const out: TexScan = { graphics: [], results: [], defs: [], graphicspath: [], valuesFile: '' };
   const starts: number[] = [0];
   for (let i = src.indexOf('\n'); i >= 0; i = src.indexOf('\n', i + 1)) starts.push(i + 1);
   const lineAt = (pos: number) => {
@@ -82,36 +80,56 @@ export function scanTex(text: string): TexScan {
   const skipSpace = (p: number) => { while (p < src.length && /\s/.test(src[p])) p++; return p; };
   /**
    * `{...}` at p, at most `max` long: [content, end], or the index the look
-   * stopped at (the caller resumes there, so nothing is read twice). `plain`:
-   * a name or a path, where a backslash ends the look at once.
+   * stopped at (the caller resumes there). `plain`: a name or a path, where
+   * a backslash or a % ends the look at once. `percentIsChar`: a
+   * \resultdef value, where the package reads % as a character.
    */
-  const group = (p: number, max: number, plain: boolean): [string, number] | number => {
+  const group = (p: number, max: number, plain: boolean, percentIsChar = false): [string, number] | number => {
     if (src[p] !== '{') return p;
     let depth = 0;
     const lim = Math.min(src.length, p + max + 2);
     for (let i = p; i < lim; i++) {
       const c = src[i];
       if (c === '\\') { if (plain) return i; i++; continue; }
+      if (c === '%' && !percentIsChar) {
+        if (plain) return i;
+        const nl = src.indexOf('\n', i);
+        if (nl < 0 || nl >= lim) return lim;
+        i = nl;
+        continue;
+      }
       if (c === '{') depth++;
       else if (c === '}' && --depth === 0) return [src.slice(p + 1, i), i + 1];
     }
     return lim;
   };
-  /** `[...]` at p (braces inside may hold `]`): the index after it, or where the look stopped. */
-  const optional = (p: number): number => {
+  /** `[...]` at p (braces inside may hold `]`): [content, end], or where the look stopped. */
+  const optional = (p: number): [string, number] | number => {
     if (src[p] !== '[') return p;
     let depth = 0;
     const lim = Math.min(src.length, p + ARG_MAX);
     for (let i = p + 1; i < lim; i++) {
       const c = src[i];
       if (c === '\\') { i++; continue; }
+      if (c === '%') return i;
       if (c === '{') depth++;
       else if (c === '}') depth--;
-      else if (c === ']' && depth <= 0) return i + 1;
+      else if (c === ']' && depth <= 0) return [src.slice(p + 1, i), i + 1];
     }
     return lim;
   };
-  for (let i = src.indexOf('\\'); i >= 0 && i < src.length; i = src.indexOf('\\', i)) {
+  const after = (r: [string, number] | number, from: number) => (typeof r === 'number' ? Math.max(from, r) : r[1]);
+  const special = /[\\%]/g;
+  for (let i = 0; i < src.length;) {
+    special.lastIndex = i;
+    const m = special.exec(src);
+    if (!m) break;
+    i = m.index;
+    if (src[i] === '%') {
+      const nl = src.indexOf('\n', i);
+      i = nl < 0 ? src.length : nl + 1;
+      continue;
+    }
     let j = i + 1;
     while (j < src.length && isLetter(src.charCodeAt(j))) j++;
     if (j === i + 1) { i += 2; continue; } // a control symbol: \\, \%, \{ …
@@ -120,43 +138,69 @@ export function scanTex(text: string): TexScan {
     i = j;
     if (name === 'verb') {
       const delim = src[j];
-      if (delim && !/[\s*]/.test(delim)) { const end = src.indexOf(delim, j + 1); i = end < 0 ? src.length : end + 1; }
+      if (delim && !/[\s*a-zA-Z]/.test(delim)) { const end = src.indexOf(delim, j + 1); i = end < 0 ? src.length : end + 1; }
       continue;
     }
     if (name === 'begin') {
       const env = group(skipSpace(j), 40, true);
       if (typeof env === 'number') { i = Math.max(i, env); continue; }
-      if (VERBATIM_ENVS.has(env[0].trim())) {
-        const end = src.indexOf(`\\end{${env[0].trim()}}`, env[1]);
+      const e = env[0].trim();
+      if (VERBATIM_ENVS.has(e)) {
+        const end = src.indexOf(`\\end{${e}}`, env[1]);
         i = end < 0 ? src.length : end + 1;
-      }
+      } else i = env[1];
       continue;
     }
     if (name === 'includegraphics') {
       let p = j;
       if (src[p] === '*') p++;
-      p = optional(skipSpace(p));
-      p = optional(skipSpace(p));
+      const o1 = optional(skipSpace(p));
+      if (typeof o1 === 'number' && o1 !== skipSpace(p)) { i = Math.max(i, o1); continue; }
+      p = typeof o1 === 'number' ? o1 : o1[1];
+      const o2 = optional(skipSpace(p));
+      if (typeof o2 === 'number' && o2 !== skipSpace(p)) { i = Math.max(i, o2); continue; }
+      p = typeof o2 === 'number' ? o2 : o2[1];
       const arg = group(skipSpace(p), ARG_MAX, true);
-      if (typeof arg === 'number') { i = Math.max(i, arg); continue; }
-      if (arg[0].trim()) out.graphics.push({ line: lineAt(at), target: arg[0].trim() });
-      i = arg[1];
+      if (typeof arg !== 'number' && arg[0].trim()) out.graphics.push({ line: lineAt(at), target: arg[0].trim() });
+      i = after(arg, i);
       continue;
     }
-    if (name === 'result') {
+    if (name === 'result' || name === 'resultvalue') {
       const arg = group(skipSpace(j), ARG_MAX, true);
-      if (typeof arg === 'number') { i = Math.max(i, arg); continue; }
-      if (arg[0].trim()) out.results.push({ line: lineAt(at), key: arg[0].trim() });
-      i = arg[1];
+      if (typeof arg !== 'number' && resultKeyOf(arg[0])) out.results.push({ line: lineAt(at), key: resultKeyOf(arg[0]) });
+      i = after(arg, i);
       continue;
     }
     if (name === 'resultdef') {
-      const key = group(skipSpace(j), ARG_MAX, true);
+      const opt = optional(skipSpace(j));
+      const k0 = typeof opt === 'number' ? opt : opt[1];
+      if (typeof opt === 'number' && opt !== skipSpace(j)) { i = Math.max(i, opt); continue; }
+      const key = group(skipSpace(k0), ARG_MAX, true);
       if (typeof key === 'number') { i = Math.max(i, key); continue; }
-      const value = group(skipSpace(key[1]), VALUE_MAX, false);
+      const value = group(skipSpace(key[1]), VALUE_MAX, false, true);
       if (typeof value === 'number') { i = Math.max(key[1], value); continue; }
-      if (key[0].trim()) out.defs.set(key[0].trim(), { line: lineAt(at), value: value[0] });
+      if (resultKeyOf(key[0])) out.defs.push({ line: lineAt(at), key: resultKeyOf(key[0]), value: value[0] });
       i = value[1];
+      continue;
+    }
+    if (name === 'resultsfile') {
+      const arg = group(skipSpace(j), ARG_MAX, true);
+      if (typeof arg !== 'number' && arg[0].trim()) out.valuesFile = arg[0].trim();
+      i = after(arg, i);
+      continue;
+    }
+    if (name === 'usepackage' || name === 'RequirePackage') {
+      const opt = optional(skipSpace(j));
+      if (typeof opt === 'number' && opt !== skipSpace(j)) { i = Math.max(i, opt); continue; }
+      const p = typeof opt === 'number' ? opt : opt[1];
+      const arg = group(skipSpace(p), ARG_MAX, true);
+      if (typeof arg !== 'number' && typeof opt !== 'number' && arg[0].split(',').some((n) => n.trim() === 'aldine-results')) {
+        for (const o of opt[0].split(',')) {
+          const eq = o.indexOf('=');
+          if (eq > 0 && o.slice(0, eq).trim() === 'file' && o.slice(eq + 1).trim()) out.valuesFile = o.slice(eq + 1).trim();
+        }
+      }
+      i = after(arg, i);
       continue;
     }
     if (name === 'graphicspath') {
@@ -233,13 +277,13 @@ export function outputPaths(cell: string): string[] {
   return [...out];
 }
 
-/** The rows of every table in RESULTS.md that has an Output column. */
+/** The rows of every table in RESULTS.md that has an Output column, at most ROWS_MAX. */
 export function resultsRows(text: string): ResultsRow[] {
   const lines = text.split('\n');
   const rows: ResultsRow[] = [];
   let cols: { output: number; sha: number } | null = null;
   let fence: string | null = null;
-  for (let i = 0; i < lines.length; i++) {
+  for (let i = 0; i < lines.length && rows.length < ROWS_MAX; i++) {
     const l = lines[i];
     const f = FENCE.exec(l);
     if (fence) { if (closesFence(l, f, fence)) fence = null; continue; }
@@ -262,21 +306,39 @@ export function resultsRows(text: string): ResultsRow[] {
 
 // ---------------------------------------------------------------- hashing
 
-const hashes = new Map<string, { size: number; mtimeMs: number; hash: string }>();
+interface HashKey { size: number; mtimeMs: number; ctimeMs: number; ino: number }
+const hashes = new Map<string, HashKey & { hash: string }>();
+const hashing = new Map<string, Promise<string>>();
+const sameFile = (a: HashKey, b: HashKey) => a.size === b.size && a.mtimeMs === b.mtimeMs && a.ctimeMs === b.ctimeMs && a.ino === b.ino;
 
-/** SHA-256 of a file, kept while its size and mtime stay; null past HASH_BYTES_MAX. */
-export async function sha256Of(abs: string): Promise<{ hash: string } | { tooLarge: true }> {
+export type HashResult = { hash: string } | { tooLarge: true } | { overBudget: true };
+
+/**
+ * SHA-256 of a file, kept while its size, mtime, ctime and inode stay. A
+ * file past HASH_BYTES_MAX is not read; one that would take `budget` (the
+ * bytes the caller may still read, decremented here) below zero is not
+ * read either. Concurrent callers for one file share one read.
+ */
+export async function sha256Of(abs: string, budget: { left: number } = { left: HASH_BUDGET }): Promise<HashResult> {
   const st = await fs.promises.stat(abs);
   if (st.size > HASH_BYTES_MAX) return { tooLarge: true };
+  const key: HashKey = { size: st.size, mtimeMs: st.mtimeMs, ctimeMs: st.ctimeMs, ino: st.ino };
   const hit = hashes.get(abs);
-  if (hit && hit.size === st.size && hit.mtimeMs === st.mtimeMs) return { hash: hit.hash };
-  const h = crypto.createHash('sha256');
-  await new Promise<void>((resolve, reject) => {
-    fs.createReadStream(abs).on('data', (d) => h.update(d)).on('end', resolve).on('error', reject);
-  });
-  const hash = h.digest('hex');
+  if (hit && sameFile(hit, key)) return { hash: hit.hash };
+  const id = `${abs}\0${key.size}\0${key.mtimeMs}\0${key.ctimeMs}\0${key.ino}`;
+  let running = hashing.get(id);
+  if (!running) {
+    if (budget.left < st.size) return { overBudget: true };
+    budget.left -= st.size;
+    running = new Promise<string>((resolve, reject) => {
+      const h = crypto.createHash('sha256');
+      fs.createReadStream(abs).on('data', (d) => h.update(d)).on('end', () => resolve(h.digest('hex'))).on('error', reject);
+    }).finally(() => hashing.delete(id));
+    hashing.set(id, running);
+  }
+  const hash = await running;
   hashes.delete(abs);
-  hashes.set(abs, { size: st.size, mtimeMs: st.mtimeMs, hash });
+  hashes.set(abs, { ...key, hash });
   if (hashes.size > HASH_CACHE_MAX) hashes.delete(hashes.keys().next().value!);
   return { hash };
 }
@@ -291,83 +353,126 @@ export interface ResultsInput {
   tex: Map<string, string>;
   /** RESULTS.md text. */
   results: string;
-  /** The root file's folder ('' at the project root). */
-  rootDir: string;
+  /** The root file ('' when the branch has none). */
+  rootFile: string;
   /** The project's files. */
   files: Set<string>;
 }
 
+const dirOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
+const join = (dir: string, p: string) => normalPath(dir ? `${dir}/${p}` : p);
+const stripExt = (p: string) => p.replace(HAS_EXT, '');
+const baseName = (p: string) => p.slice(p.lastIndexOf('/') + 1);
+
 /** Where a graphic or an output path may be: from the root file's folder first, then from the project root. */
 function candidates(rootDir: string, p: string): string[] {
-  return [...new Set([normalPath(rootDir ? `${rootDir}/${p}` : p), normalPath(p)].filter(Boolean))];
+  return [...new Set([join(rootDir, p), normalPath(p)].filter(Boolean))];
 }
 
 /**
  * The project file \includegraphics{target} typesets, as graphicx finds it:
- * each \graphicspath folder, the name as written and with each extension;
- * null when there is none.
+ * each \graphicspath folder, the name as written, then with each extension
+ * (also for a name with a dot in it, `acc_0.5`); null when there is none.
  */
 export function graphicFile(target: string, rootDir: string, graphicspath: string[], exists: (p: string) => boolean): string | null {
   for (const dir of ['', ...graphicspath]) {
     for (const base of candidates(rootDir, dir ? `${dir.replace(/\/?$/, '/')}${target}` : target)) {
-      for (const c of [base, ...(HAS_EXT.test(base) ? [] : GRAPHIC_EXTS.map((e) => base + e))]) if (exists(c)) return c;
+      if (exists(base)) return base;
+      for (const e of GRAPHIC_EXTS) if (exists(base + e)) return base + e;
     }
   }
   return null;
 }
 
-const stripExt = (p: string) => p.replace(HAS_EXT, '');
+/** Lookups built once per answer: every check below is a few map reads. */
+class Index {
+  readonly outputs = new Set<string>();
+  readonly outputsNoExt = new Set<string>();
+  /** Outputs written as a bare file name, and those names without extension. */
+  readonly bare = new Set<string>();
+  readonly bareNoExt = new Set<string>();
+  /** Project files by file name: the one file a bare output name means. */
+  private readonly byName = new Map<string, string | null>();
 
-/**
- * The project file an output path means: from the root file's folder first,
- * then from the project root; a bare file name, the one file of that name
- * anywhere in the project.
- */
-export function outputFile(rootDir: string, o: string, files: Set<string>): string | null {
-  const hit = candidates(rootDir, o).find((c) => files.has(c));
-  if (hit || o.includes('/')) return hit ?? null;
-  let found: string | null = null;
-  for (const f of files) {
-    if (!f.endsWith(`/${o}`)) continue;
-    if (found) return null;
-    found = f;
+  constructor(readonly files: Set<string>, readonly rootDir: string, outputs: Iterable<string>) {
+    for (const f of files) {
+      const n = baseName(f);
+      this.byName.set(n, this.byName.has(n) ? null : f);
+    }
+    for (const o of outputs) {
+      this.outputs.add(o);
+      this.outputsNoExt.add(stripExt(o));
+      if (!o.includes('/')) { this.bare.add(o); this.bareNoExt.add(stripExt(o)); }
+    }
   }
-  return found;
+
+  /** The project file an output path means; a bare file name, the one file of that name anywhere. */
+  outputFile(o: string): string | null {
+    const hit = candidates(this.rootDir, o).find((c) => this.files.has(c));
+    if (hit || o.includes('/')) return hit ?? null;
+    return this.byName.get(o) ?? null;
+  }
+
+  /** Whether some row names the figure: its file, the path from the root file's folder, or the file name. */
+  named(file: string | null, target: string): boolean {
+    const forms = new Set<string>();
+    for (const p of file ? [file] : [...candidates(this.rootDir, target), normalPath(target)]) {
+      if (!p) continue;
+      forms.add(p);
+      if (this.rootDir && p.startsWith(`${this.rootDir}/`)) forms.add(p.slice(this.rootDir.length + 1));
+    }
+    for (const f of forms) {
+      if (this.outputs.has(f) || this.bare.has(baseName(f))) return true;
+      // a row naming the figure as written, without the extension graphicx found
+      if (!file && (this.outputsNoExt.has(f) || this.bareNoExt.has(baseName(f)))) return true;
+      if (file && (this.outputs.has(stripExt(f)) || this.bare.has(stripExt(baseName(f))))) return true;
+    }
+    return false;
+  }
 }
-const baseName = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
-/** Whether a RESULTS row's output names the figure: the same path, the path from the root file's folder, or the bare file name. */
-function rowNames(outputs: string[], file: string | null, target: string, rootDir: string): boolean {
-  const wanted = new Set<string>();
-  for (const p of [file, ...candidates(rootDir, target), normalPath(target)]) {
-    if (!p) continue;
-    wanted.add(p);
-    if (rootDir && p.startsWith(`${rootDir}/`)) wanted.add(p.slice(rootDir.length + 1));
-  }
-  const loose = new Set([...wanted].map(stripExt));
-  return outputs.some((o) => wanted.has(o) || (!HAS_EXT.test(target) && loose.has(stripExt(o)))
-    || (!o.includes('/') && [...wanted].some((w) => baseName(w) === o || (!HAS_EXT.test(target) && stripExt(baseName(w)) === stripExt(o)))));
+/** The values file the package reads: file= or \resultsfile, else results/values.tex, else values.tex (from the root file's folder). */
+export function valuesFileOf(configured: string, rootDir: string, files: Set<string>): string {
+  if (configured) return join(rootDir, configured);
+  const nested = join(rootDir, VALUES_FILE);
+  const flat = join(rootDir, FLAT_VALUES_FILE);
+  return !files.has(nested) && files.has(flat) ? flat : nested;
 }
 
 /** The text checks (R16.2): figures without a row, results without a value, outputs that do not exist. */
 export function lintResultsText(input: ResultsInput): MemoryWarning[] {
   const out: MemoryWarning[] = [];
-  const exists = (p: string) => input.files.has(p);
+  const rootDir = dirOf(input.rootFile);
   const rows = resultsRows(input.results);
-  const outputs = rows.flatMap((r) => r.outputs);
+  const index = new Index(input.files, rootDir, rows.flatMap((r) => r.outputs));
   const scans = new Map([...input.tex].map(([p, t]) => [p, scanTex(t)]));
   const graphicspath = [...new Set([...scans.values()].flatMap((s) => s.graphicspath))];
-  const defs = new Set([...scans.values()].flatMap((s) => [...s.defs.keys()]));
-  const valuesPath = normalPath(input.rootDir ? `${input.rootDir}/${VALUES_FILE}` : VALUES_FILE);
-  const haveValues = exists(valuesPath);
+  const root = scans.get(input.rootFile);
+  const valuesPath = valuesFileOf(root?.valuesFile ?? '', rootDir, input.files);
+  const haveValues = input.files.has(valuesPath);
+  // the package reads definitions from the values file; one written in the document itself counts too
+  const defs = new Set<string>();
+  for (const f of [valuesPath, input.rootFile]) {
+    const seen = new Map<string, number>();
+    for (const d of scans.get(f)?.defs ?? []) {
+      defs.add(d.key);
+      const first = seen.get(d.key);
+      if (first !== undefined && f === valuesPath) out.push({ path: f, line: d.line, message: `Result “${d.key}” is defined twice (also line ${first}): the last value counts` });
+      else seen.set(d.key, d.line);
+    }
+  }
+  let graphics = 0;
+  let uses = 0;
   for (const [file, scan] of scans) {
     for (const g of scan.graphics) {
-      const found = graphicFile(g.target, input.rootDir, graphicspath, exists);
-      if (!rowNames(outputs, found, g.target, input.rootDir)) {
+      if (++graphics > GRAPHICS_MAX) break;
+      const found = graphicFile(g.target, rootDir, graphicspath, (p) => input.files.has(p));
+      if (!index.named(found, g.target)) {
         out.push({ path: file, line: g.line, message: `Figure ${found ?? g.target} has no row in RESULTS.md: add the script or command that makes it` });
       }
     }
     for (const r of scan.results) {
+      if (++uses > RESULT_USES_MAX) break;
       if (defs.has(r.key)) continue;
       out.push({ path: file, line: r.line, message: haveValues
         ? `Result “${r.key}” is not defined in ${valuesPath}: run the script that writes it, or check the key`
@@ -376,7 +481,7 @@ export function lintResultsText(input: ResultsInput): MemoryWarning[] {
   }
   for (const row of rows) {
     for (const o of row.outputs) {
-      if (!outputFile(input.rootDir, o, input.files)) out.push({ path: RESULTS_FILE, line: row.line, message: `Output ${o} is not in the project: make it, or fix the path` });
+      if (!index.outputFile(o)) out.push({ path: RESULTS_FILE, line: row.line, message: `Output ${o} is not in the project: make it, or fix the path` });
     }
     if (row.sha && !HEX64.test(row.sha)) out.push({ path: RESULTS_FILE, line: row.line, message: 'This Output SHA-256 is not a checksum: write the 64 characters `shasum -a 256 <file>` prints' });
   }
@@ -389,70 +494,132 @@ function readText(projectId: string, branch: string, rel: string): string | null
   try { return docView(utf8.decode(store.readFile(projectId, branch, rel))).text; } catch { return null; }
 }
 
+/** Git answers that only change with the branch head (and, for blame, the file's text), kept per project and branch. */
+const gitMemo = new Map<string, { key: string; value: Promise<unknown> }>();
+const GIT_MEMO_MAX = 200;
+function memo<T>(slot: string, key: string, make: () => Promise<T>): Promise<T> {
+  const hit = gitMemo.get(slot);
+  if (hit && hit.key === key) return hit.value as Promise<T>;
+  const value = make();
+  value.catch(() => { if (gitMemo.get(slot)?.value === value) gitMemo.delete(slot); });
+  gitMemo.delete(slot);
+  gitMemo.set(slot, { key, value });
+  if (gitMemo.size > GIT_MEMO_MAX) gitMemo.delete(gitMemo.keys().next().value!);
+  return value;
+}
+/** A commit's parent's RESULTS.md never changes: kept by commit. */
+const parentTexts = new Map<string, Promise<string | null>>();
 
-/** All results warnings for the branch (R16.2–R16.4), in file order; none without RESULTS.md. */
-export async function resultsWarnings(projectId: string, branch: string): Promise<MemoryWarning[]> {
-  flushBranchDocs(projectId, branch);
+/** All results warnings for the branch (R16.2–R16.4), in file order; none without RESULTS.md. Flushes open documents unless `flush` is false. */
+export async function resultsWarnings(projectId: string, branch: string, { flush = true }: { flush?: boolean } = {}): Promise<MemoryWarning[]> {
+  if (flush) flushBranchDocs(projectId, branch);
   if (!store.fileExists(projectId, branch, RESULTS_FILE)) return [];
   const results = readText(projectId, branch, RESULTS_FILE);
   if (results === null) return [];
   const listing = store.listFiles(projectId, branch).filter((e) => e.type === 'file');
   const files = new Set(listing.map((e) => e.path));
-  const rootFile = await store.readMeta(projectId).then((m) => m.rootFile || '', () => '');
-  const rootDir = rootFile.includes('/') ? rootFile.slice(0, rootFile.lastIndexOf('/')) : '';
   const tex = new Map<string, string>();
+  const raw: Record<string, Buffer> = {};
+  let bytes = 0;
   for (const e of listing) {
     if (tex.size >= TEX_FILES_MAX) break;
-    if (!e.path.endsWith('.tex') || (e.size ?? 0) > TEX_BYTES_MAX) continue;
+    const size = e.size ?? 0;
+    if (!/\.tex$/i.test(e.path) || size > TEX_BYTES_MAX || bytes + size > TEX_TOTAL_MAX) continue;
     const t = readText(projectId, branch, e.path);
-    if (t !== null) tex.set(e.path, t);
+    if (t === null) continue;
+    bytes += size;
+    tex.set(e.path, t);
+    raw[e.path] = Buffer.from(t);
   }
-  const out = lintResultsText({ tex, results, rootDir, files });
+  // the root compile would use: the named one, else the one a typeset run picks
+  const named = await store.readMeta(projectId).then((m) => m.rootFile || '', () => '');
+  const rootFile = named || guessRoot(raw) || '';
+  const rootDir = dirOf(rootFile);
+  const out = lintResultsText({ tex, results, rootFile, files });
+  const rows = resultsRows(results);
+  const index = new Index(files, rootDir, []);
 
   // R16.3: an output whose bytes no longer match its row
-  const rows = resultsRows(results);
   const base = store.branchDir(projectId, branch);
+  const budget = { left: HASH_BUDGET };
+  const current = new Map<number, string>();
+  let skipped = 0;
   for (const row of rows) {
     if (!HEX64.test(row.sha) || row.outputs.length !== 1) continue;
-    const file = outputFile(rootDir, row.outputs[0], files);
+    const file = index.outputFile(row.outputs[0]);
     if (!file) continue;
-    const got = await sha256Of(path.join(base, file)).catch(() => null);
+    const got = await sha256Of(path.join(base, file), budget).catch(() => null);
     if (!got) continue;
     if ('tooLarge' in got) out.push({ path: RESULTS_FILE, line: row.line, message: `${file} is over ${HASH_BYTES_MAX / 1024 / 1024} MB: its checksum is not checked here` });
-    else if (got.hash !== row.sha.toLowerCase()) out.push({ path: RESULTS_FILE, line: row.line, message: `${file} no longer matches its Output SHA-256: rerun its script and update the checksum, or find out what changed it` });
-  }
-
-  // R16.4: outputs and checksums last changed in an assistant's commit
-  const outFiles = new Map<string, number>();
-  for (const row of rows) for (const o of row.outputs) {
-    const file = outputFile(rootDir, o, files);
-    if (file && !outFiles.has(file)) outFiles.set(file, row.line);
-  }
-  const changes = await gitops.lastChanges(projectId, branch, [...outFiles.keys()]);
-  for (const [file, line] of outFiles) {
-    const c = changes.get(file);
-    if (c && gitops.isAgentAuthor(c.author)) out.push({ path: RESULTS_FILE, line, message: `${file} was last changed by ${by(c.client)} in ${short(c.hash)}: check it came from its script` });
-  }
-  const withSums = rows.filter((r) => r.checksums.length);
-  if (withSums.length) {
-    const blame = await gitops.blameFile(projectId, branch, RESULTS_FILE, results.split('\n').length, { ignoreMoves: true });
-    const parents = new Map<string, Promise<string | null>>();
-    const parentText = (hash: string) => {
-      let p = parents.get(hash);
-      if (!p) {
-        p = parents.size >= CHECKSUM_COMMITS_MAX ? Promise.resolve(null) : gitops.firstParent(projectId, hash).then(async (parent) => (parent ? (await gitops.fileAtCommit(projectId, parent, RESULTS_FILE)).content ?? '' : ''));
-        parents.set(hash, p);
-      }
-      return p;
-    };
-    for (const row of withSums) {
-      const b = blame[row.line - 1];
-      if (!b?.committed || !gitops.isAgentAuthor(b.author)) continue;
-      const before = await parentText(b.hash).catch(() => null);
-      if (before === null) continue;
-      const prior = before.toLowerCase();
-      if (row.checksums.some((h) => !prior.includes(h))) out.push({ path: RESULTS_FILE, line: row.line, message: `A checksum in this row was written by ${by(b.client)} in ${short(b.hash)}: check it against the file yourself` });
+    else if ('overBudget' in got) skipped++;
+    else {
+      current.set(row.line, got.hash);
+      if (got.hash !== row.sha.toLowerCase()) out.push({ path: RESULTS_FILE, line: row.line, message: `${file} no longer matches its Output SHA-256: rerun its script and update the checksum, or find out what changed it` });
     }
   }
+  if (skipped) out.push({ path: RESULTS_FILE, line: 1, message: `${skipped} checksum${skipped === 1 ? ' was' : 's were'} not checked this time: more than ${HASH_BUDGET / 1024 / 1024} MB of changed outputs; they are checked on the next look` });
+
+  // R16.4: outputs and checksums last changed in an assistant's commit
+  const head = await gitops.branchHead(projectId, branch);
+  const outFiles = new Map<string, number>();
+  for (const row of rows) for (const o of row.outputs) {
+    const file = index.outputFile(o);
+    if (file && !outFiles.has(file)) outFiles.set(file, row.line);
+  }
+  const wanted = [...outFiles.keys()].sort();
+  let changes = new Map<string, gitops.PathChange>();
+  if (wanted.length > gitops.LAST_CHANGE_PATHS) {
+    out.push({ path: RESULTS_FILE, line: 1, message: `Assistant changes to outputs were not checked: RESULTS.md names more than ${gitops.LAST_CHANGE_PATHS} files` });
+  } else if (wanted.length) {
+    try {
+      changes = await memo(`${projectId}\0${branch}\0changes`, `${head}\0${wanted.join('\0')}`, () => gitops.lastChanges(projectId, branch, wanted));
+    } catch {
+      out.push({ path: RESULTS_FILE, line: 1, message: 'Assistant changes to outputs could not be read from the history this time' });
+    }
+  }
+  const agentRows = [...outFiles].filter(([file]) => gitops.isAgentAuthor(changes.get(file)?.author));
+  const withSums = rows.filter((r) => r.checksums.length);
+  const lineCount = results.split('\n').length;
+  const blame = agentRows.length || withSums.length
+    ? await memo(`${projectId}\0${branch}\0blame`, `${head}\0${crypto.createHash('sha1').update(results).digest('hex')}`,
+      () => gitops.blameFile(projectId, branch, RESULTS_FILE, lineCount, { ignoreMoves: true }))
+    : [];
+  const rowAt = new Map(rows.map((r) => [r.line, r]));
+  for (const [file, line] of agentRows) {
+    const c = changes.get(file)!;
+    // a person who committed this row after the assistant's change, with a checksum that matches the file, has checked it
+    const b = blame[line - 1];
+    const row = rowAt.get(line);
+    if (b?.committed && !gitops.isAgentAuthor(b.author) && row && HEX64.test(row.sha) && current.get(line) === row.sha.toLowerCase()
+      && b.hash !== c.hash && await gitops.isAncestor(projectId, c.hash, b.hash)) continue;
+    out.push({ path: RESULTS_FILE, line, message: `${file} was last changed by ${by(c.client)} in ${short(c.hash)}: check it came from its script` });
+  }
+  const parentText = (hash: string, budgetLeft: { n: number }): Promise<string | null> => {
+    const id = `${projectId}\0${hash}`;
+    let p = parentTexts.get(id);
+    if (!p) {
+      if (budgetLeft.n-- <= 0) return Promise.resolve(null);
+      p = gitops.firstParent(projectId, hash).then(async (parent) => (parent ? (await gitops.fileAtCommit(projectId, parent, RESULTS_FILE)).content ?? '' : ''));
+      p.catch(() => parentTexts.delete(id));
+      parentTexts.set(id, p);
+      if (parentTexts.size > GIT_MEMO_MAX) parentTexts.delete(parentTexts.keys().next().value!);
+    }
+    return p;
+  };
+  const commitsLeft = { n: CHECKSUM_COMMITS_MAX };
+  for (const row of withSums) {
+    const b = blame[row.line - 1];
+    if (!b?.committed || !gitops.isAgentAuthor(b.author)) continue;
+    const before = await parentText(b.hash, commitsLeft).catch(() => null);
+    if (before === null) continue;
+    const prior = before.toLowerCase();
+    if (row.checksums.some((h) => !prior.includes(h))) out.push({ path: RESULTS_FILE, line: row.line, message: `A checksum in this row was written by ${by(b.client)} in ${short(b.hash)}: check it against the file yourself` });
+  }
   return out.sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line);
+}
+
+/** The editor's warnings for a branch: the memory files and the results checks, open documents flushed once. */
+export async function lintWarnings(projectId: string, branch: string): Promise<MemoryWarning[]> {
+  flushBranchDocs(projectId, branch);
+  return [...await memoryWarnings(projectId, branch, { flush: false }), ...await resultsWarnings(projectId, branch, { flush: false })];
 }

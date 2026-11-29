@@ -103,10 +103,10 @@ export { headingLineTail, labelsOnlyTail };
 /** A formula's source with each `\result{key}` as KaTeX should draw it: the value, or ??key. Only what is drawn changes, never the document. */
 export function withResultValues(source: string): string {
   if (!source.includes('\\result')) return source;
-  return source.replace(/\\result\s*\{([^{}\\]*)\}/g, (whole, key: string) => {
-    const r = resultValue(key.trim());
+  return source.replace(/\\result(?:value)?(?![A-Za-z@])\s*\{([^{}\\]*)\}/g, (whole, key: string) => {
+    const r = resultValue(key);
     if (r.state === 'value') return `{${r.value.replace(/\\ensuremath(?![A-Za-z])/g, '')}}`;
-    if (r.state === 'missing') return `\\textbf{??}\\texttt{${key.trim().replace(/_/g, '\\_')}}`;
+    if (r.state === 'missing') return `\\textbf{??}\\texttt{${key.replace(/\s+/g, '').replace(/_/g, '\\_')}}`;
     return whole;
   });
 }

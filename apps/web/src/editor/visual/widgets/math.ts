@@ -48,7 +48,8 @@ export class MathWidget extends WidgetType {
     } else {
       // loading or render failure: show the raw source, honestly
       el.classList.add('cm-vis-math--raw');
-      el.textContent = this.source;
+      // the source as written, never what \result values were drawn as
+      el.textContent = this.raw.slice(this.innerStart, this.innerEnd).trim();
     }
     return el;
   }
