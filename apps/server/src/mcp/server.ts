@@ -33,6 +33,7 @@ export const MEMORY_INSTRUCTIONS = [
   `${MEMORY_FILES.map((f) => f.path).join(', ')} hold, in that order: what the project has established, what people decided and why, open work and its owner, and which script or command produced each figure, table and number.`,
   'Before you work in a project, call project_structure: its memory field lists the files that exist. Read them first and use them instead of asking the user for context they already wrote down.',
   'When you learn, finish or are told something these files track, add a short dated entry to the right file in the same session, with edit_file. Add; do not rewrite or delete what others wrote. Record a decision only when a person made it, and name them.',
+  'Keep refuted claims and dead ends and write a correction as a new entry; never set a finding\'s Status to checked or refuted: only a person does.',
   'Do not create the files in a project that has none unless the user asks.',
 ].join(' ');
 

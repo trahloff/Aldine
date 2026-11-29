@@ -72,6 +72,7 @@ import { useLeaveGuard } from '../editor/leaveGuard';
 import { errorsFoldAfter, fileLabel, NO_ERRORS, projectFileFor, runErrorKeys, strongerTrigger, toggleErrors, type ErrorsFold, type TypesetTrigger } from '../util/problems';
 import ActionSheet from '../components/ActionSheet';
 import Outline from '../components/Outline';
+import MemoryWarnings, { LINTED_MEMORY_FILES } from '../components/MemoryWarnings';
 import type { OutlineEntry } from '../editor/visual/outline';
 import { mainDocuments, setCompletionFiles } from '../editor/completions';
 import { SPELLCHECK, SPELLCHECK_LANG, spellLangKnown } from '../editor/spellcheck';
@@ -2695,6 +2696,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             </div>
           ) : (
             <div className="pdf-empty"><p>Select a file to start writing.</p></div>
+          )}
+          {activeFile && LINTED_MEMORY_FILES.has(activeFile) && (
+            <MemoryWarnings project={id} branch={branch} file={activeFile} version={`${historyVersion}:${treeChangesTick}`} onJump={(line) => jumpToLine(line, activeFile)} />
           )}
           {showErrors && (() => {
             const failed = !compile.result!.ok;

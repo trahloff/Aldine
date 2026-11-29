@@ -11,7 +11,7 @@ session starts from what is written down instead of from what you paste in.
 
 | File | Holds |
 |---|---|
-| `FINDINGS.md` | What the project has established: the claim, the evidence, how sure you are. Newest last; a correction is a new entry. |
+| `FINDINGS.md` | What the project has established: the claim, the evidence, how sure you are, and a status (`open`, `checked`, `refuted`, `dead end`); optionally its kind (data, literature, interpretation). Newest last; a correction is a new entry, and refuted claims and dead ends stay. |
 | `DECISIONS.md` | What was decided, why, by whom, and when. |
 | `TASKS.md` | Open work, one line each, with an owner; ticked when done. |
 | `RESULTS.md` | Where each figure, table and number comes from: the script, its inputs, the file it writes, and for raw data the place it lives and its SHA-256. |
@@ -41,11 +41,54 @@ handshake (the MCP `instructions` field):
   told something the files track, with `edit_file`; never rewrite or delete
   what others wrote;
 - record a decision only when a person made it, and name that person;
+- keep refuted claims and dead ends and write a correction as a new
+  entry; never set a finding's status to `checked` or `refuted`: only a
+  person does (the `project_structure` description says this too);
 - create the files only when the user asks.
 
 Clients decide whether to show the instruction to their model. Claude does;
 others may not, so the same advice is in the `project_structure` tool
 description.
+
+`project_structure` also returns `history`: the branch's last 10 commits,
+newest first, each with its short hash, date, subject, the person (`by`)
+and, for an assistant's commit, the client it came through (`assistant`;
+`by` is then the person it worked for). A fresh session sees what changed
+since the newest memory entry without asking.
+
+## Status
+
+A finding's **Status** says how far it has been tested: `open` (not yet),
+`checked`, `refuted` or `dead end` (an approach that did not work, kept so
+nobody tries it again). Entries without a Status, written before it
+existed, stay valid. A model marking its own claim checked proves nothing,
+so `checked` and `refuted` are a person's to set; an assistant may record
+`open` and `dead end`.
+
+## Warnings in the editor
+
+When a project has `FINDINGS.md` or `DECISIONS.md`, the editor shows a
+**Memory** panel with warnings for them under the file, like typesetting
+warnings; clicking one jumps to its line. It checks three things:
+
+- a finding with something under Holds and nothing under Evidence:
+  "This finding has no evidence: name the number, figure or file it rests
+  on";
+- a decision whose By is empty or names an assistant: "This decision names
+  no person: say who decided it";
+- a `checked` or `refuted` status whose line was last changed in an
+  assistant's commit, read from the file's git blame: "Status “checked” was
+  set by an assistant (<client>) in <commit>; only a person marks a finding
+  checked or refuted". A person who agrees edits the line themselves, for
+  example adding their name (`checked (Ada)`); once their change is
+  committed the warning goes. Blame ignores whitespace and lines moved
+  within the file, so reindenting or reordering entries does not move a
+  status to whoever did that.
+
+The warnings are read-only: they never change a file, block a save or a
+commit, and assistants are not shown them. They are worked out on the
+server from the text and its history (`GET /api/projects/:id/memory/warnings`)
+when the file opens and after each save.
 
 ## Limits
 

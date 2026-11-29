@@ -257,6 +257,9 @@ export interface CompileStatus {
   agent: boolean;
 }
 export interface BibEntry { key: string; type: string; author?: string; authorLabel?: string; title?: string; year?: string; journal?: string; file: string }
+/** One warning on a project memory file; `line` is 1-based. */
+export interface MemoryWarning { path: string; line: number; message: string }
+
 export interface LogEntry {
   hash: string;
   date: string;
@@ -760,6 +763,9 @@ export const api = {
   /** The files that differ from that same baseline, for the file tree. */
   baselineChanges: (id: string, branch: string) =>
     req<{ commit: string | null; files: { path: string; status: 'added' | 'modified' | 'deleted' }[] }>(`/api/projects/${id}/baseline-changes?branch=${encodeURIComponent(branch)}`),
+  /** The project memory files' warnings (docs/PROJECT_MEMORY.md), read-only. */
+  memoryWarnings: (id: string, branch: string) =>
+    req<{ warnings: MemoryWarning[] }>(`/api/projects/${id}/memory/warnings?branch=${encodeURIComponent(branch)}`),
   runnerRun: (id: string, branch: string, command: string) =>
     req<{ job: RunnerJob }>(`/api/projects/${id}/runner/run`, { method: 'POST', body: JSON.stringify({ branch, command }) }),
   runnerJob: (id: string, job: string) => req<{ job: RunnerJob }>(`/api/projects/${id}/runner/jobs/${job}`),

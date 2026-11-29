@@ -29,6 +29,7 @@ import { warmVenueCache } from './catalog.js';
 import { PersonalRepoError, addPersonalRepo, loadPersonalRepos, personalLimit, personalStates, personalView, removePersonalRepo, startTemplateRepoRefresh, syncAllTemplateRepos, syncPersonalRepos, templateRepoStates, templateVisibleTo } from './templaterepos.js';
 import { addReference, fetchBibEntry, searchWorks } from './references.js';
 import { registerReferenceCheckRoutes } from './refcheck-routes.js';
+import { memoryWarnings } from './memory-lint.js';
 import { isVerifiedPath, VERIFIED_FILE } from './refcheck.js';
 import { bibIndex, labelIndex, wordCount } from './indexes.js';
 import { unzip, zipEntryCount, ZipError } from './unzip.js';
@@ -279,7 +280,7 @@ const roleMay = (role: ShareRole, method: string, route: string | undefined) => 
  *  until it is listed here. */
 const GUEST_ROUTES = new Set([
   ...['', '/files', '/file', '/comments', '/output', '/output/exists', '/compile-status', '/labels', '/bib', '/search', '/wordcount',
-    '/branches', '/branches/unmerged', '/log', '/changes', '/commit/:hash/diff', '/diff-baseline', '/baseline-changes', '/thumbnail', '/archive',
+    '/branches', '/branches/unmerged', '/log', '/changes', '/commit/:hash/diff', '/diff-baseline', '/baseline-changes', '/memory/warnings', '/thumbnail', '/archive',
   ].map((r) => `GET /api/projects/:id${r}`),
   ...['/synctex', '/comments', '/comments/:cid/reply', '/comments/:cid/resolve', '/comments/:cid/accept', '/file/rename', '/replace', '/commit'].map((r) => `POST /api/projects/:id${r}`),
   'DELETE /api/projects/:id/comments/:cid', 'PUT /api/projects/:id/file', 'DELETE /api/projects/:id/file',
@@ -2867,6 +2868,18 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const manual = await store.readMeta(req.params.id).then((m) => m.manualCommits === true, () => false);
       flushBranchDocs(req.params.id, branch);
       return await gitops.changedSinceBaseline(req.params.id, branch, manual);
+    } catch {
+      return reply.code(404).send({ error: 'Project or branch not found' });
+    }
+  });
+
+  // The memory files' warnings (memory-lint.ts): read-only, from the text and its blame.
+  app.get<{ Params: { id: string }; Querystring: Q }>('/api/projects/:id/memory/warnings', async (req, reply) => {
+    const branch = req.query.branch || 'main';
+    if (!BRANCH_RE.test(branch) || branch.includes('..')) return reply.code(400).send({ error: 'invalid branch name' });
+    try {
+      await gitops.ensureWorktree(req.params.id, branch);
+      return { warnings: await memoryWarnings(req.params.id, branch) };
     } catch {
       return reply.code(404).send({ error: 'Project or branch not found' });
     }
