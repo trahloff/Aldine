@@ -56,7 +56,7 @@ export function figureLabel(path: string): string {
  * as written from the main document's folder), or a figure around it with an
  * empty caption and a label.
  */
-export function imageSnippet(graphicsPath: string, projectPath: string, figure: boolean, indent = ''): string {
+export function imageSnippet(graphicsPath: string, projectPath: string, figure: boolean, indent = '', label = figureLabel(projectPath)): string {
   const include = `\\includegraphics[width=0.8\\linewidth]{${graphicsPath}}`;
   if (!figure) return include;
   const i = `${indent}  `;
@@ -65,7 +65,7 @@ export function imageSnippet(graphicsPath: string, projectPath: string, figure: 
     `${i}\\centering`,
     `${i}${include}`,
     `${i}\\caption{}`,
-    `${i}\\label{${figureLabel(projectPath)}}`,
+    `${i}\\label{${label}}`,
     `${indent}\\end{figure}`,
   ].join('\n');
 }
@@ -74,10 +74,10 @@ export function imageSnippet(graphicsPath: string, projectPath: string, figure: 
  * The text a pasted image puts at the caret, given its line on either side:
  * a figure gets a line of its own, indented as the line it lands on.
  */
-export function placeSnippet(graphicsPath: string, projectPath: string, figure: boolean, lineBefore: string, lineAfter: string): string {
+export function placeSnippet(graphicsPath: string, projectPath: string, figure: boolean, lineBefore: string, lineAfter: string, label?: string): string {
   if (!figure) return imageSnippet(graphicsPath, projectPath, false);
   const indent = /^[ \t]*/.exec(lineBefore)![0];
-  const block = imageSnippet(graphicsPath, projectPath, true, indent);
+  const block = imageSnippet(graphicsPath, projectPath, true, indent, label);
   const head = lineBefore.trim() ? `\n${indent}` : '';
   const tail = lineAfter.trim() ? `\n${indent}` : '';
   return head + block + tail;
@@ -110,3 +110,58 @@ export async function asPng(file: File): Promise<Blob> {
   bitmap.close();
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('The image could not be converted to PNG'))), 'image/png'));
 }
+
+/** `path`, or `name-2.png`, `name-3.png`… when a file of that name exists. */
+export function freePath(path: string, exists: (p: string) => boolean): string {
+  if (!exists(path)) return path;
+  const dot = path.lastIndexOf('.');
+  for (let n = 2; ; n++) {
+    const next = `${path.slice(0, dot)}-${n}${path.slice(dot)}`;
+    if (!exists(next)) return next;
+  }
+}
+
+/** `label`, or `label-2`, `label-3`… when the project has it already. */
+export function uniqueLabel(label: string, taken: ReadonlySet<string>): string {
+  if (!taken.has(label)) return label;
+  let n = 2;
+  while (taken.has(`${label}-${n}`)) n++;
+  return `${label}-${n}`;
+}
+
+/** The labels a LaTeX source defines outside comments. */
+export function labelsIn(text: string): string[] {
+  return [...text.replace(/(^|[^\\])%.*$/gm, '$1').matchAll(/\\label\{([^}]+)\}/g)].map((m) => m[1]);
+}
+
+/** Classes known not to load graphicx themselves; with any other class the check stays quiet. */
+const BARE_CLASSES = /^(?:article|report|book|letter|scrartcl|scrreprt|scrbook|scrlttr2|amsart|amsbook|amsproc|memoir)$/;
+
+/**
+ * Whether a main document plainly lacks graphicx, so \includegraphics would
+ * stop the typeset: a class known not to load it, and no package or input
+ * that could. Anything unclear (another class, a local package, a preamble
+ * from \input) counts as loading it, so the warning never cries wolf.
+ */
+export function lacksGraphicx(root: string): boolean {
+  const code = root.replace(/(^|[^\\])%.*$/gm, '$1');
+  const end = code.search(/\\begin\s*\{document\}/);
+  const preamble = end < 0 ? code : code.slice(0, end);
+  const cls = /\\documentclass\s*(?:\[[^\]]*\])?\s*\{\s*([^}\s]+)\s*\}/.exec(preamble);
+  if (!cls || !BARE_CLASSES.test(cls[1])) return false;
+  if (/\\(?:input|include|subfile|import|RequirePackage)\b/.test(preamble)) return false;
+  for (const m of preamble.matchAll(/\\usepackage\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}/g)) {
+    const names = m[1].split(',').map((n) => n.trim());
+    if (names.some((n) => !KNOWN_WITHOUT_GRAPHICX.has(n))) return false;
+  }
+  return true;
+}
+
+/** Common packages that do not load graphicx; any package not listed might. */
+const KNOWN_WITHOUT_GRAPHICX = new Set([
+  'amsmath', 'amssymb', 'amsthm', 'amsfonts', 'mathtools', 'inputenc', 'fontenc', 'babel', 'lmodern', 'geometry',
+  'hyperref', 'url', 'booktabs', 'array', 'tabularx', 'longtable', 'multirow', 'enumitem', 'xcolor', 'color',
+  'natbib', 'biblatex', 'cite', 'microtype', 'csquotes', 'cleveref', 'siunitx', 'listings', 'fancyhdr', 'setspace',
+  'caption', 'subcaption', 'float', 'lipsum', 'textcomp', 'parskip', 'titlesec', 'xspace', 'bm', 'algorithm',
+  'algorithmic', 'algpseudocode', 'amsbsy', 'times', 'mathptmx', 'helvet', 'courier', 'ragged2e', 'authblk',
+]);

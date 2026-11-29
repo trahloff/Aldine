@@ -82,6 +82,36 @@ test.describe('pasting an image (#438)', () => {
     }
   });
 
+  test('names and labels stay unique, and a preamble without graphicx is pointed out', async ({ page, request }) => {
+    const id = await createProject(request, 'Paste Image Names');
+    const bare = '\\documentclass{article}\n\\begin{document}\nIntro.\n\\label{fig:shot}\n\\end{document}\n';
+    try {
+      await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: bare } });
+      await openProject(page, id);
+      await caretAfter(page, 'Intro.');
+      await page.keyboard.press('Enter');
+      await paste(page, { image: true });
+      await page.getByTestId('paste-image-path').fill('shot.png');
+      await page.getByTestId('paste-image-insert').click();
+      await expect(page.getByTestId('paste-image-dialog')).toHaveCount(0);
+      await expect(page.getByText('main.tex does not load graphicx')).toBeVisible();
+      await expect.poll(() => stored(request, id), { timeout: 20_000 }).toContain('\\label{fig:shot-2}');
+      // two pastes in a row never propose the same file
+      await caretAfter(page, 'Intro.');
+      await paste(page, { image: true });
+      const first = await page.getByTestId('paste-image-path').inputValue();
+      await page.getByTestId('paste-image-insert').click();
+      await expect(page.getByTestId('paste-image-dialog')).toHaveCount(0);
+      await expect.poll(async () => (await request.get(`/api/projects/${id}/files?branch=main`)).text()).toContain(first);
+      await caretAfter(page, 'Intro.');
+      await paste(page, { image: true });
+      await expect(page.getByTestId('paste-image-path')).not.toHaveValue(first);
+      await page.getByTestId('paste-image-cancel').click();
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
   test('text pastes as before, even with an image beside it', async ({ page, request }) => {
     const id = await createProject(request, 'Paste Text');
     try {

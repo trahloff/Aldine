@@ -108,7 +108,9 @@ export interface CodePaneHandle {
   selectRange(from: number, to: number, opts: RangeOptions): void;
   insertAtCursor(text: string): void;
   /** Replaces the selection with what `make` returns for the text before and after it on its lines; false in a read-only editor. */
-  insertBesideCaret(make: (lineBefore: string, lineAfter: string) => string): boolean;
+  insertBesideCaret(make: (lineBefore: string, lineAfter: string, doc: string) => string): boolean;
+  /** The whole document as the editor holds it; null before the editor exists. */
+  getText(): string | null;
   /** Cites `key` at the cursor (citeInsert.ts): 'inserted' a new \cite, 'added' to the citation there, or
    *  'present' already; null when the document cannot take it (no view, read-only). */
   insertCitation(key: string): 'inserted' | 'added' | 'present' | null;
@@ -370,12 +372,15 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       view.dispatch(view.state.replaceSelection(text));
       view.focus();
     },
-    insertBesideCaret(make: (lineBefore: string, lineAfter: string) => string) {
+    getText() {
+      return viewRef.current?.state.doc.toString() ?? null;
+    },
+    insertBesideCaret(make: (lineBefore: string, lineAfter: string, doc: string) => string) {
       const view = viewRef.current;
       if (!view || view.state.readOnly) return false;
       const sel = view.state.selection.main;
       const line = view.state.doc.lineAt(sel.from);
-      const text = make(view.state.sliceDoc(line.from, sel.from), view.state.sliceDoc(sel.to, view.state.doc.lineAt(sel.to).to));
+      const text = make(view.state.sliceDoc(line.from, sel.from), view.state.sliceDoc(sel.to, view.state.doc.lineAt(sel.to).to), view.state.doc.toString());
       view.dispatch({ changes: { from: sel.from, to: sel.to, insert: text }, selection: { anchor: sel.from + text.length }, scrollIntoView: true, userEvent: 'input.paste' });
       view.focus();
       return true;
