@@ -1,4 +1,5 @@
 /** Add-a-reference-by-DOI/arXiv plugin. Proves a second plugin extends Aldine. */
+import { createReferenceCheck } from './refcheck.js';
 
 const h = (tag, attrs = {}, ...kids) => {
   const el = document.createElement(tag);
@@ -28,11 +29,22 @@ export default {
   activate(aldine) {
     // set once the panel has rendered: what onShow re-reads
     let reload = () => {};
+    // set once the panel has rendered; a palette run before that waits for it
+    let refcheck = null;
+    let startWhenRendered = false;
+    aldine.ui.registerCommand?.({
+      id: 'check-references', group: 'References', title: 'Check references', keywords: 'bibliography citations verify doi crossref fabricated hallucinated',
+      run: () => {
+        aldine.ui.showPanel('references');
+        if (refcheck) refcheck.start();
+        else startWhenRendered = true;
+      },
+    });
     aldine.ui.registerSidebarPanel({
       id: 'references',
       title: 'Cite',
       // references typed into an open .bib since the last file-list change
-      onShow: () => reload(),
+      onShow: () => { reload(); refcheck?.reload(); },
       render(root) {
         let busy = false;
         let query = '';
@@ -223,10 +235,12 @@ export default {
           addButton.textContent = busy ? 'Fetching…' : 'Add & cite';
         }
 
+        refcheck = createReferenceCheck(aldine, h);
         // The project's entries scroll; search and add stay pinned below them.
         root.replaceChildren(h('div', { class: 'panel-list', dataset: { testid: 'references-panel' }, style: { height: '100%', minHeight: '0' } },
           h('div', { dataset: { testid: 'cite-project' }, style: { flex: '1', minHeight: '0', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px', padding: '8px 6px' } },
-            label('In this project'), bibFilter, bibList,
+            refcheck.element,
+            label('In this project', true), bibFilter, bibList,
           ),
           h('div', { dataset: { testid: 'cite-find' }, style: { flex: 'none', display: 'flex', flexDirection: 'column', gap: '10px', padding: '10px 6px 8px', borderTop: '1px solid var(--hairline)' } },
             label('Search papers'), searchInput, hits,
@@ -236,6 +250,7 @@ export default {
         draw();
         drawBib();
         loadBib();
+        refcheck.reload().then(() => { if (startWhenRendered) { startWhenRendered = false; refcheck.start(); } });
       },
     });
   },

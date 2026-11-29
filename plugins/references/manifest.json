@@ -1,7 +1,7 @@
 {
   "id": "references",
   "name": "Cite",
-  "description": "Your project's .bib entries, one click to cite; search 250M+ papers (OpenAlex) or add by DOI/arXiv: fetches BibTeX, appends it, inserts the \\cite.",
+  "description": "Your project's .bib entries, one click to cite; search 250M+ papers (OpenAlex) or add by DOI/arXiv: fetches BibTeX, appends it, inserts the \\cite. Check references: each cited entry against Crossref, OpenAlex, DBLP and arXiv.",
   "version": "0.1.0",
   "entry": "index.js",
   "icon": "＋",

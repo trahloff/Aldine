@@ -39,7 +39,7 @@ export interface FlagView {
   entry: { title: string; author: string; year: number | null; venue: string; doi: string | null; arxiv: string | null };
   match: { source: Service; title: string; authors: string; year: number | null; venue: string; url: string } | null;
   trail: TrailStep[];
-  /** A person's name, "Assistant (for Ada)", or null when the entry is not committed yet. */
+  /** A person's name, "Assistant (for Ada)", '' when the commit names nobody, null when the entry is not committed yet. */
   addedBy: string | null;
   /** The entry rewritten from the matched record, for "Replace with the matched record". */
   replacement: string | null;
@@ -165,9 +165,10 @@ export async function idle(): Promise<void> {
 // Who added an entry
 // ---------------------------------------------------------------------------
 
-/** A blamed line's author as the results show it: the person, or "Assistant (for Ada)". */
+/** A blamed line's author as the results show it: the person, or "Assistant (for Ada)"; '' for a commit that names nobody, null for a line not committed yet. */
 export function addedByLabel(b: gitops.BlameLine | undefined): string | null {
-  if (!b || !b.committed || !b.author || b.author === 'Aldine') return null;
+  if (!b || !b.committed) return null;
+  if (!b.author || b.author === 'Aldine') return '';
   if (gitops.isAgentAuthor(b.author)) return b.onBehalfOf ? `Assistant (for ${b.onBehalfOf})` : 'Assistant';
   return b.author;
 }

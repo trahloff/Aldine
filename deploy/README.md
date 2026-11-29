@@ -735,6 +735,9 @@ override file.
 | `ANTHROPIC_API_KEY` / `OPENROUTER_API_KEY` / `OPENAI_API_KEY` | AI error-fix; precedence OpenRouter > OpenAI > Anthropic |
 | `ALDINE_AI_MODEL`, `ALDINE_AI_BASE_URL` | Override AI model / OpenAI-compatible endpoint |
 | `ALDINE_AI_AUTOFIX` | `1` = a failed typeset someone asked for is diagnosed in the Fix tab without a click; auto-typeset runs are not (default off) |
+| `ALDINE_REFERENCE_CHECK` | `on` (default) = **Check references** in the Cite panel may send a project's cited titles, DOIs and arXiv ids to Crossref, OpenAlex, DBLP and arXiv, after someone in that project agreed once; `off` = no lookups on this instance, only the local checks (missing keys, duplicates, uncited entries). See [docs/REFERENCE_CHECK.md](../docs/REFERENCE_CHECK.md) |
+| `ALDINE_CROSSREF_MAILTO` | Contact address sent to Crossref only (as `mailto` and in the User-Agent), which puts the reference check in Crossref's polite pool; unset = the public pool. Never sent to the other indexes |
+| `ALDINE_REFERENCE_CHECK_CACHE_HOURS`, `ALDINE_REFERENCE_CHECK_MAX_LOOKUPS`, `RL_REFCHECK_BURST` | How long the reference check keeps an index's answer (default 168 hours), how many requests one run may send (default 2000), and how many runs one person may start in a row (default 6, then one every 5 minutes) |
 | `ALDINE_COMPILE_QUOTA_MIN` | Per-user compile minutes per month (blank = uncapped) |
 | `ALDINE_PRIVACY_URL`, `ALDINE_LEGAL_URL`, `ALDINE_TERMS_URL` | Links to your privacy policy, legal notice (imprint, Impressum) and terms of use, shown as **Privacy policy**, **Legal notice** and **Terms** under the sign-in card, in the account menu and in About. With `ALDINE_TERMS_URL` set, the sign-up form says "By creating an account you agree to the terms and the privacy policy". Each must be `https` (`http` only for `localhost`); anything else is left out with a boot warning. Unset = no link. See [docs/BRANDING.md](../docs/BRANDING.md#privacy-policy-legal-notice-and-terms) |
 | `ALDINE_STORAGE_QUOTA_MB` | Storage per project owner in MB: working files of every branch, git history and trashed projects; not typeset output (blank = unlimited). Over it, uploads, imports, new projects, duplicates, new branches and pulls get HTTP 402; editing keeps working |
@@ -811,7 +814,7 @@ away in any release; none of them belongs in a production `.env`.
 | `ALDINE_TEST_HOOKS`, `ALDINE_TEST_ALLOW_LOOPBACK_CIMD` | `1` = test-only routes, and http or loopback URLs for template repositories, venue kits and OAuth client metadata. Never set in production |
 | `GITLAB_API_BASE` | Tests only: replaces `<instance>/api/v4` for every GitLab call and disables the https check on pasted instance URLs. Never set in production |
 | `GITEA_API_BASE` | Tests only: replaces `<instance>/api/v1` for every Gitea/Forgejo call and lets a pasted instance URL be http. Never set in production |
-| `GITHUB_API_BASE` (for an Enterprise Server use `GITHUB_URL` instead), `ZOTERO_API_BASE`, `OPENALEX_API_BASE`, `DOI_API_BASE`, `ARXIV_API_BASE`, `ORCID_API_BASE`, `ORCID_PUB_API_BASE` | Tests only: point that client at a mock server |
+| `GITHUB_API_BASE` (for an Enterprise Server use `GITHUB_URL` instead), `ZOTERO_API_BASE`, `OPENALEX_API_BASE`, `DOI_API_BASE`, `ARXIV_API_BASE`, `CROSSREF_API_BASE`, `DBLP_API_BASE`, `ORCID_API_BASE`, `ORCID_PUB_API_BASE` | Tests only: point that client at a mock server |
 | `ALDINE_AUTOCOMMIT_MS` | Quiet period after an edit before it is committed (default `20000`) |
 | `ALDINE_AGENT_PRESENCE_TTL_MS` | How long Claude's presence in a document outlives its last write (default `60000`) |
 | `REMOTE_STATUS_TTL_MS` | How long one fetch of a remote serves every editor's ahead/behind status (default `30000`) |

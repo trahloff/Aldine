@@ -844,6 +844,19 @@ check(body.citations.some((c) => c.key === 'knuth1984'), 'list_citations include
 check(body.citations.every((c) => Object.keys(c).sort().join() === 'author,file,key,title,year'), 'list_citations rows carry exactly the spec fields');
 check(body.branch === 'main' && typeof body.head === 'string', 'list_citations echoes {branch, head}');
 
+// check_references: the last stored result only; it never asks an index
+{
+  const realFetch = globalThis.fetch;
+  const outside = [];
+  globalThis.fetch = (url, init) => { if (!/^https?:\/\/127\.0\.0\.1[:/]/.test(String(url))) outside.push(String(url)); return realFetch(url, init); };
+  try {
+    ({ body } = await call('check_references', { project: p1.id }));
+  } finally { globalThis.fetch = realFetch; }
+  check(body.result === null && body.enabled === true && body.running === null, `check_references before any run: no result (got ${JSON.stringify(body)})`);
+  check(outside.length === 0, `check_references sends nothing out (sent ${outside.join(', ')})`);
+  check(body.branch === 'main', 'check_references echoes the branch');
+}
+
 // list_labels: sees a label written moments ago through the flushed index
 await call('write_file', { project: p1.id, path: 'intro.tex', content: '\\section{Introduction}\\label{sec:intro}\nSee \\ref{sec:intro}.\n' });
 ({ body } = await call('list_labels', { project: p1.id }));

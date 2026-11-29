@@ -7,6 +7,23 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ## [Unreleased]
 
+### Added
+- **Check references** in the Cite panel and the command palette compares
+  each cited entry of the `.bib` files the paper loads with Crossref,
+  OpenAlex, DBLP and arXiv, and lists only the entries that match no real
+  record (not found, author or title mismatch, year or venue differs,
+  retracted), each with the record found, how it was found and who added
+  the entry. It also lists cited keys with no entry, duplicates and entries
+  nobody cites, without any network. Before the first lookups in a project
+  it asks once, and **Don't check this project** keeps that project's
+  bibliography on the server. **Replace with the matched record** adds a
+  review suggestion; **Verified by hand** records your own check in
+  `references.verified`. Administrators can turn lookups off with
+  `ALDINE_REFERENCE_CHECK=off` and join Crossref's polite pool with
+  `ALDINE_CROSSREF_MAILTO`. See [docs/REFERENCE_CHECK.md](docs/REFERENCE_CHECK.md).
+- MCP tool `check_references` (experimental): the last stored reference
+  check of a branch. It never starts a check or a lookup.
+
 ### Fixed
 - Git commands run through the server again stop at the data directory. Since
   the move to simple-git 4 they had lost that limit, so an autosave in a
