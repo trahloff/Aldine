@@ -27,7 +27,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   `dead end`) and an optional **Kind** (data, literature, interpretation) in
   the article-memory template; entries without them stay valid. Assistants
   are told to keep refuted claims and dead ends, write a correction as a new
-  entry, and leave `checked` and `refuted` to a person.
+  entry, and never to set `checked` or `refuted` themselves: only a person
+  does.
 - A **Memory** warnings panel under `FINDINGS.md` and `DECISIONS.md` in the
   editor: a finding without evidence, a decision that names no person, and a
   `checked` or `refuted` status last set in an assistant's commit (read from

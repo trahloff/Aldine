@@ -41,9 +41,9 @@ handshake (the MCP `instructions` field):
   told something the files track, with `edit_file`; never rewrite or delete
   what others wrote;
 - record a decision only when a person made it, and name that person;
-- keep refuted claims and dead ends, write a correction as a new entry,
-  and leave a finding's status at `open` or `dead end`: only a person sets
-  `checked` or `refuted`;
+- keep refuted claims and dead ends and write a correction as a new
+  entry; never set a finding's status to `checked` or `refuted`: only a
+  person does (the `project_structure` description says this too);
 - create the files only when the user asks.
 
 Clients decide whether to show the instruction to their model. Claude does;
@@ -79,7 +79,11 @@ warnings; clicking one jumps to its line. It checks three things:
 - a `checked` or `refuted` status whose line was last changed in an
   assistant's commit, read from the file's git blame: "Status “checked” was
   set by an assistant (<client>) in <commit>; only a person marks a finding
-  checked or refuted". A person who agrees sets the line again themselves.
+  checked or refuted". A person who agrees edits the line themselves, for
+  example adding their name (`checked (Ada)`); once their change is
+  committed the warning goes. Blame ignores whitespace and lines moved
+  within the file, so reindenting or reordering entries does not move a
+  status to whoever did that.
 
 The warnings are read-only: they never change a file, block a save or a
 commit, and assistants are not shown them. They are worked out on the

@@ -490,16 +490,33 @@ export const MEMORY_FILES = [
  *  since the newest memory entry without a separate history call. */
 const HISTORY_COMMITS = 10;
 
-/** One commit as orientation needs it: `by` is the person (for an assistant
+/** A combined commit's co-author label for an assistant (gitops
+ *  combinedAuthors): "ChatGPT (for Ada)". */
+const ASSISTANT_LABEL = /^(.*?) \(for (.+)\)$/;
+/** History never shows an address: On-behalf-of falls back to the account's email. */
+const noEmail = (name: string) => (name.includes('@') ? name.slice(0, name.indexOf('@')).trim() : name.trim());
+
+/** One commit as orientation needs it: `by` the people (for an assistant
  *  commit, the one it was made for, when known; never the server's own
- *  "Aldine" identity, which names nobody), `assistant` the client. */
+ *  "Aldine" identity, which names nobody), `assistant` the clients. */
 export function historyRow(c: gitops.LogEntry): { commit: string; date: string; subject: string; by?: string; assistant?: string } {
-  const agent = gitops.isAgentAuthor(c.author);
-  const people = agent ? (c.onBehalfOf ? [c.onBehalfOf] : []) : [c.author, ...(c.coAuthors ?? [])].filter((n) => n && n !== 'Aldine');
+  const people: string[] = [];
+  const clients: string[] = [];
+  if (gitops.isAgentAuthor(c.author)) {
+    clients.push(c.client || gitops.AGENT_COMMIT_AUTHOR);
+    if (c.onBehalfOf) people.push(c.onBehalfOf);
+  } else people.push(c.author);
+  for (const co of c.coAuthors ?? []) {
+    const label = ASSISTANT_LABEL.exec(co);
+    if (label) { clients.push(label[1]); people.push(label[2]); } else if (gitops.isAgentAuthor(co)) clients.push(co);
+    else people.push(co);
+  }
+  const by = [...new Set(people.map(noEmail).filter((n) => n && n !== 'Aldine'))];
+  const via = [...new Set(clients.filter(Boolean))];
   return {
     commit: c.hash.slice(0, 7), date: c.date.slice(0, 10), subject: c.message,
-    ...(people.length ? { by: people.join(', ') } : {}),
-    ...(agent ? { assistant: c.client || gitops.AGENT_COMMIT_AUTHOR } : {}),
+    ...(by.length ? { by: by.join(', ') } : {}),
+    ...(via.length ? { assistant: via.join(', ') } : {}),
   };
 }
 
@@ -611,7 +628,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
 
   server.registerTool('project_structure', {
     ...annotate('Show a project\'s files', READ),
-    description: 'File tree of a project branch plus rootFile, engine, memory (the project memory files that exist: FINDINGS.md, DECISIONS.md, TASKS.md, RESULTS.md at the root; read them before you work and add to them as you learn), history (the last 10 commits, newest first: commit, date, subject, by — the person — and assistant, the client, on an assistant commit; what changed since the newest memory entry), and contentVersion (pass it as base_version to edit_file, write_file or a batch_write entry — a write is refused only when its own file changed after that version). Call it before working in a project you have not read yet.',
+    description: 'File tree of a project branch plus rootFile, engine, memory (the project memory files that exist: FINDINGS.md, DECISIONS.md, TASKS.md, RESULTS.md at the root; read them before you work and add to them as you learn; only a person sets a finding\'s Status to checked or refuted), history (the last 10 commits, newest first: commit, date, subject, by — the person — and assistant, the client, on an assistant commit; what changed since the newest memory entry), and contentVersion (pass it as base_version to edit_file, write_file or a batch_write entry — a write is refused only when its own file changed after that version). Call it before working in a project you have not read yet.',
     inputSchema: { project: projectParam, branch: branchParam },
   }, async ({ project, branch = 'main' }) => {
     try {

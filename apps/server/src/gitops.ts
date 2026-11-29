@@ -726,13 +726,15 @@ export interface BlameLine { hash: string; author: string; committed: boolean; o
 /**
  * `git blame` of the branch's working-tree file, one entry per line (index
  * 0 is line 1), with the requester and client trailers of agent commits.
- * A file git does not track yet reads as all uncommitted. Read-only, no lock.
+ * `ignoreMoves` (-w -M): a line reindented or moved within the file keeps
+ * the commit that wrote its text. A file git does not track yet reads as
+ * all uncommitted. Read-only, no lock.
  */
-export async function blameFile(id: string, branch: string, rel: string, lineCount: number): Promise<BlameLine[]> {
+export async function blameFile(id: string, branch: string, rel: string, lineCount: number, { ignoreMoves = false }: { ignoreMoves?: boolean } = {}): Promise<BlameLine[]> {
   const uncommitted = (): BlameLine[] => Array.from({ length: lineCount }, () => ({ hash: '', author: '', committed: false }));
   if (!BRANCH_RE.test(branch) || branch.includes('..') || isHiddenPath(rel)) return uncommitted();
   let raw: string;
-  try { raw = await git(branchDir(id, branch)).raw(['--literal-pathspecs', 'blame', '--line-porcelain', '--', rel]); } catch { return uncommitted(); }
+  try { raw = await git(branchDir(id, branch)).raw(['--literal-pathspecs', 'blame', '--line-porcelain', ...(ignoreMoves ? ['-w', '-M'] : []), '--', rel]); } catch { return uncommitted(); }
   const out: BlameLine[] = [];
   let cur: { hash: string; author: string } | null = null;
   for (const l of raw.split('\n')) {
