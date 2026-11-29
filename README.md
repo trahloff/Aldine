@@ -456,8 +456,8 @@ GITLAB_URL=https://gitlab.com
 GITLAB_CLIENT_ID=
 GITLAB_CLIENT_SECRET=
 # Connect to Zotero (one button): an application registered at
-# zotero.org/oauth/apps, callback <ALDINE_PUBLIC_URL>/api/zotero/oauth/callback;
-# unset = users paste a Zotero API key
+# zotero.org/oauth/apps, callback <ALDINE_PUBLIC_URL>/api/zotero/oauth/callback
+# (needs ALDINE_PUBLIC_URL); unset = users paste a Zotero API key
 ZOTERO_OAUTH_CLIENT_KEY=
 ZOTERO_OAUTH_CLIENT_SECRET=
 # Gitea / Forgejo sync: users paste a token and their instance URL; this one starts the field

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { config, publicAppUrl } from './config.js';
 
 /**
  * Zotero's OAuth 1.0a key exchange (zotero.org/support/dev/web_api/v3/oauth):
@@ -11,8 +12,18 @@ const base = () => (process.env.ZOTERO_OAUTH_BASE || 'https://www.zotero.org').r
 const clientKey = () => process.env.ZOTERO_OAUTH_CLIENT_KEY || '';
 const clientSecret = () => process.env.ZOTERO_OAUTH_CLIENT_SECRET || '';
 
+/**
+ * The callback's origin: ALDINE_PUBLIC_URL only, never the request's Host or
+ * X-Forwarded-Host. Those are the requester's to choose, and a callback on
+ * another origin would hand that origin the verifier for someone else's key.
+ */
+export function publicOrigin(): string {
+  return publicAppUrl(process.env.ALDINE_PUBLIC_URL, config.basePath);
+}
+
+/** The client is registered and the server knows its own public URL. */
 export function configured(): boolean {
-  return !!(clientKey() && clientSecret());
+  return !!(clientKey() && clientSecret() && publicOrigin());
 }
 
 /** RFC 3986 percent-encoding, which OAuth 1.0a signs over (encodeURIComponent leaves !'()* alone). */

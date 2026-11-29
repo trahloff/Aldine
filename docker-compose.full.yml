@@ -63,7 +63,8 @@ services:
       GITLAB_CLIENT_SECRET: ${GITLAB_CLIENT_SECRET:-}
       REMOTE_PROVIDERS: ${REMOTE_PROVIDERS:-}
       # Connect to Zotero: an application from zotero.org/oauth/apps, callback
-      # <ALDINE_PUBLIC_URL>/api/zotero/oauth/callback. Unset = users paste a key.
+      # <ALDINE_PUBLIC_URL>/api/zotero/oauth/callback; needs ALDINE_PUBLIC_URL.
+      # Unset = users paste a key.
       ZOTERO_OAUTH_CLIENT_KEY: ${ZOTERO_OAUTH_CLIENT_KEY:-}
       ZOTERO_OAUTH_CLIENT_SECRET: ${ZOTERO_OAUTH_CLIENT_SECRET:-}
       # GitLab provisioning — new projects are created in GITLAB_DEFAULT_GROUP
