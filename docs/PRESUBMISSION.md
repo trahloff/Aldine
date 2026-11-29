@@ -146,9 +146,17 @@ whitespace and moves) carries a trailer the server wrote:
 Aldine-Attested-by: <account id> <HMAC>
 ```
 
-The HMAC is keyed with a secret derived from the server's signing secret in
-`META_DIR` (or `ALDINE_SIGNING_SECRET`) and covers the account, the project,
-the file, the line as written, and that commit's own tree and parent. Only
+The HMAC is keyed with the server's own attestation key,
+`META_DIR/attestation-secret` (created on first use, mode 0600) or
+`ALDINE_ATTESTATION_SECRET`, and covers the account, the project, the file,
+the line as written, and that commit's own tree and parent. The trailer
+names the key by a short id. The key is not the PDF-link signing secret:
+rotating that one leaves marks counting. Changing or losing the attestation
+key makes every existing mark and sign-off stop counting, and the panel
+says so ("attested with a key this server no longer has") instead of
+blaming the person; mark again to re-attest. Several app nodes must share
+`META_DIR` or set `ALDINE_ATTESTATION_SECRET` to the same value. Only the
+final paragraph of a commit message is read for trailers, at most eight. Only
 three routes write it, and only for a signed-in person, never for an access
 token, a guest, an MCP tool or a request without an account: **Checked by
 hand** and **Dismiss** here, **Sign off for submission**, and the reference
@@ -167,7 +175,17 @@ no account: marks are attested as the instance's one anonymous person and
 shown as "Someone".
 
 Combining unpushed commits after a host refused a push rewrites them, so
-marks and sign-offs made in that range stop counting; make them again.
+marks and sign-offs made in that range stop counting; make them again. The
+reverse holds too: resetting a branch to an older commit (pulling an older
+remote state, for example) brings back the marks attested in it, including
+ones reopened since. A new branch always starts from a branch, never from a
+commit hash, so this cannot be done through Aldine's own branch menu or API.
+
+A flagged construct that spans several lines (a colour group, an argument on
+the next line, a size group) is one item over all its lines, and its snippet
+shows what it hides. Its id covers every one of those lines and which copy
+it is among identical ones, so changing the hidden text reopens a dismissed
+item, and a pasted copy is a new item.
 
 ## Sign-off
 
@@ -179,14 +197,20 @@ Writing the row yourself, or the words anywhere else in the file, does not
 count; the panel lists such lines as not counted.
 
 The panel shows the newest counting sign-off by commit time (not by where it
-sits in the file), and lists the sign-off lines no older than it that do not
-count. Signing off needs no item to be closed: it records what you decided.
+sits in the file), how many commits and files changed since it (the record
+files left out), and the sign-off lines no older than it that do not count.
+A newer attested sign-off whose row was deleted or changed since is listed
+as no longer in DECISIONS.md, so removing the newest row cannot quietly make
+an older one current. Signing off needs no item to be closed: it records
+what you decided.
 
 **Limits of marks and sign-offs.** They are records, not proof. They show
 that a signed-in person used the button on this server; they cannot show
 that the person looked. An assistant running on your own machine with your
 signed-in browser session, or anyone with your session, can press the same
-buttons. Whoever runs the server holds the secret and can write a trailer
+buttons. With sign-in off (`AUTH_ENABLED` unset), anyone who reaches the
+server's port attests as "Someone", and those marks keep counting after
+sign-in is turned on; mark again after turning it on if that matters. Whoever runs the server holds the secret and can write a trailer
 that verifies. A history rewritten on the server's own repository loses the
 attestations it rewrites.
 

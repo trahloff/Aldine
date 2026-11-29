@@ -1,3 +1,4 @@
+import { canonicalPath } from './presubmission-marks.js';
 import crypto from 'node:crypto';
 import { clean } from './bib.js';
 import { bibField, unescapeHtml } from './bibtext.js';
@@ -750,10 +751,9 @@ export function parseVerified(text: string): VerifiedLine[] {
   return out;
 }
 
-/** Whether a project path is the marks file, as a case-insensitive file system would read it. */
+/** Whether a project path is the marks file, however it is spelled (canonicalPath). */
 export function isVerifiedPath(rel: unknown): boolean {
-  if (typeof rel !== 'string') return false;
-  return rel.replace(/\\/g, '/').replace(/^(\.\/)+/, '').replace(/\/+$/, '').toLowerCase() === VERIFIED_FILE;
+  return typeof rel === 'string' && canonicalPath(rel) === VERIFIED_FILE;
 }
 
 /**

@@ -55,10 +55,18 @@ export async function createBranch(id: string, name: string, from = 'main'): Pro
   if (name === 'main') throw new Error('main already exists');
   return withRepoLock(id, async () => {
     const g = git(repoDir(id));
+    // a base is a branch, never a commit: an old commit would bring back marks reopened since (docs/PRESUBMISSION.md)
+    if (!(await isBranch(id, from))) throw new Error(`No branch named ${from}`);
     const dir = branchDir(id, name);
     fs.mkdirSync(path.dirname(dir), { recursive: true });
-    await g.raw(['worktree', 'add', '-b', name, dir, from]);
+    await g.raw(['worktree', 'add', '-b', name, dir, `refs/heads/${from}`]);
   });
+}
+
+/** Whether `name` is a local branch (refs/heads/<name>), not a tag, a remote ref or a commit. */
+export async function isBranch(id: string, name: string): Promise<boolean> {
+  if (!BRANCH_RE.test(name) || name.includes('..')) return false;
+  return gitPlumb(repoDir(id), ['show-ref', '--verify', '--quiet', `refs/heads/${name}`]).then(() => true, () => false);
 }
 
 /**
@@ -1183,6 +1191,33 @@ export async function commitAuthors(id: string, hashes: string[]): Promise<strin
   if (!hashes.length || hashes.some((h) => !/^[0-9a-f]{4,40}$/.test(h))) throw new Error('bad commit hash');
   const raw = await git(repoDir(id)).raw(['show', '-s', '--format=%an', ...hashes]).catch(() => '');
   return raw.split('\n').map((l) => l.trim()).filter(Boolean);
+}
+
+/** Commits on `branch` after `hash`, and the files changed since it other than `ignore`. */
+export async function changesSince(id: string, branch: string, hash: string, ignore: string[] = []): Promise<{ commits: number; files: number } | null> {
+  if (!/^[0-9a-f]{40}$/.test(hash) || !BRANCH_RE.test(branch) || branch.includes('..')) return null;
+  const g = git(repoDir(id));
+  try {
+    const commits = Number((await g.raw(['rev-list', '--count', `${hash}..refs/heads/${branch}`])).trim()) || 0;
+    const names = (await g.raw(['diff', '--name-only', hash, `refs/heads/${branch}`, '--'])).split('\n').map((l) => l.trim()).filter((f) => f && !ignore.includes(f));
+    return { commits, files: names.length };
+  } catch { return null; }
+}
+
+/** The newest commits on `branch` that changed `file` and carry an attestation trailer, with the lines they added there. */
+export async function attestedCommits(id: string, branch: string, file: string, limit: number): Promise<Array<{ hash: string; time: number; subject: string; added: string[] }>> {
+  if (!BRANCH_RE.test(branch) || branch.includes('..')) return [];
+  const g = git(repoDir(id));
+  const raw = await g.raw(['--literal-pathspecs', 'log', `-${limit}`, '--format=%H%x1f%ct%x1f%s', '--grep=^Aldine-Attested-by:', `refs/heads/${branch}`, '--', file]).catch(() => '');
+  const out: Array<{ hash: string; time: number; subject: string; added: string[] }> = [];
+  for (const line of raw.split('\n')) {
+    const [hash, time, subject] = line.split('\x1f');
+    if (!/^[0-9a-f]{40}$/.test(hash ?? '')) continue;
+    const diff = await g.raw(['--literal-pathspecs', 'show', '--format=', '--unified=0', '--no-color', hash, '--', file]).catch(() => '');
+    const added = diff.split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++')).map((l) => l.slice(1).replace(/\r$/, '')).slice(0, 20);
+    out.push({ hash, time: Number(time) || 0, subject: subject ?? '', added });
+  }
+  return out;
 }
 
 export interface CommitDetails { tree: string; parent: string; time: number; message: string }

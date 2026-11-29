@@ -137,7 +137,7 @@ const last = (await gitops.log(id, 'main', 1))[0];
 eq([last.author, last.message], ['Ada Lovelace', 'Mark dup1 as verified by hand'], 'as the person');
 v = await run.checkView(id, 'main');
 eq(v.result.verified.map((x) => [x.key, x.person]), [['dup1', 'Someone']], 'the mark counts, under the attester');
-check(/Aldine-Attested-by: anonymous [0-9a-f]{64}/.test((await gitops.commitDetails(id, [mark.commit])).get(mark.commit)?.message ?? ''), 'its commit carries the attestation');
+check(/Aldine-Attested-by: anonymous [0-9a-f]{8} [0-9a-f]{64}/.test((await gitops.commitDetails(id, [mark.commit])).get(mark.commit)?.message ?? ''), 'its commit carries the attestation');
 check(!v.result.flags.some((f) => f.key === 'dup1'), 'and the flag is gone from the list');
 eq(store.readFile(id, 'main', 'refs.bib').toString('utf8'), bibBefore, 'marking does not touch the .bib');
 

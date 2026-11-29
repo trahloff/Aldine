@@ -7,8 +7,8 @@ import { lintWarnings } from './results-lint.js';
 import { checkView } from './refcheck-run.js';
 import { FENCE, closesFence, cells, isSeparator } from './memory-lint.js';
 import { MARKS_FILE, parseMarks, withMarkLine, markLineText, countingItemMarks, notCountedReason, type Mark, type MarkAction, type MarkLine } from './presubmission-marks.js';
-import { attestationTrailer } from './attestation.js';
-import { attestedLines, type LineWitness } from './attestation-read.js';
+import { attestationTrailer, parseTrailers, verifyTrailers } from './attestation.js';
+import { attestedLines, attesterName, type LineWitness } from './attestation-read.js';
 import { scanHiddenText, SCANNED_FILE, MAX_FILE_BYTES, MAX_FILES, type HiddenKind, type ScanResult } from './hidden-text.js';
 
 /**
@@ -52,7 +52,13 @@ export interface CheckItem {
   markIgnored?: string;
 }
 
-export interface SignOff { venue: string; line: number; text: string; by: string; hash: string }
+export interface SignOff {
+  venue: string; line: number; text: string; by: string; hash: string;
+  /** Committer time of the sign-off, ISO. */
+  at: string;
+  /** Commits on the branch since it, and files changed since it (the record files left out). */
+  since?: { commits: number; files: number };
+}
 
 export interface PresubmissionView {
   branch: string;
@@ -66,7 +72,12 @@ export interface PresubmissionView {
     ran: { at: string; by: string; message?: string; checked: number; ok: number; cannotCheck: number; notChecked: number; verified: number; changedSince: boolean } | null;
   };
   hidden: { scanned: number; skipped: Array<{ file: string; reason: string }>; truncated: boolean };
-  signOff: { latest: SignOff | null; ignored: Array<{ venue: string; line: number; reason: string }> };
+  signOff: {
+    latest: SignOff | null;
+    ignored: Array<{ venue: string; line: number; reason: string }>;
+    /** Attested sign-offs newer than the latest one whose row is no longer in DECISIONS.md. */
+    removed: Array<{ venue: string; by: string; at: string; hash: string }>;
+  };
   notChecked: string[];
 }
 
@@ -87,7 +98,7 @@ async function readMarks(projectId: string, branch: string) {
   if (!text) return { counting: new Map<string, MarkLine>(), ignored: new Map<string, string>() };
   const lines = parseMarks(text);
   if (!lines.length) return { counting: new Map<string, MarkLine>(), ignored: new Map<string, string>() };
-  return countingItemMarks(lines, await attestedLines(projectId, branch, MARKS_FILE, text));
+  return countingItemMarks(lines, await attestedLines(projectId, branch, MARKS_FILE, text, lines.map((l) => l.line)));
 }
 
 // ---------------------------------------------------------------------------
@@ -151,16 +162,45 @@ export function latestSignOff(lines: SignOffLine[], witness: Witness): Presubmis
       : notCountedReason(w, 'This sign-off', '“Sign off for submission”') });
   }
   return {
-    latest: latest ? { venue: latest.s.venue, line: latest.s.line, text: latest.s.text, by: latest.w.attester!.name, hash: latest.w.hash } : null,
+    latest: latest ? { venue: latest.s.venue, line: latest.s.line, text: latest.s.text, by: latest.w.attester!.name, hash: latest.w.hash, at: new Date(latest.w.time * 1000).toISOString() } : null,
     ignored,
+    removed: [],
   };
 }
+
+/** Attested sign-off commits looked at for rows removed since; older ones are not listed. */
+const REMOVED_LOOKBACK = 20;
 
 async function readSignOff(projectId: string, branch: string): Promise<PresubmissionView['signOff']> {
   const text = store.fileExists(projectId, branch, DECISIONS_FILE) ? readText(projectId, branch, DECISIONS_FILE) : null;
   const lines = text ? signOffLines(text) : [];
-  if (!lines.length) return { latest: null, ignored: [] };
-  return latestSignOff(lines, await attestedLines(projectId, branch, DECISIONS_FILE, text!));
+  const out = lines.length
+    ? latestSignOff(lines, await attestedLines(projectId, branch, DECISIONS_FILE, text!, lines.map((l) => l.line)))
+    : { latest: null, ignored: [], removed: [] };
+  if (out.latest) {
+    const since = await gitops.changesSince(projectId, branch, out.latest.hash, [DECISIONS_FILE, MARKS_FILE, 'references.verified']);
+    if (since) out.latest.since = since;
+  }
+  // a newer attested sign-off whose row is gone: deleting it must not quietly make an older one current
+  const present = new Set((text ?? '').split('\n').map((l) => l.replace(/\r$/, '')));
+  const after = out.latest ? Date.parse(out.latest.at) / 1000 : 0;
+  const commits = (await gitops.attestedCommits(projectId, branch, DECISIONS_FILE, REMOVED_LOOKBACK)).filter((c) => c.time >= after && c.hash !== out.latest?.hash);
+  if (commits.length) {
+    const details = await gitops.commitDetails(projectId, commits.map((c) => c.hash));
+    for (const c of commits) {
+      const d = details.get(c.hash);
+      if (!d) continue;
+      const trailers = parseTrailers(d.message);
+      for (const row of c.added) {
+        if (present.has(row) || !/\|\s*checked for submission to\s/i.test(row)) continue;
+        const v = verifyTrailers(trailers, { projectId, file: DECISIONS_FILE, line: row, tree: d.tree, parent: d.parent });
+        if (!v || !('userId' in v)) continue;
+        const venue = venueOf(/^Checked for submission to (.+)$/.exec(c.subject)?.[1] ?? '');
+        out.removed.push({ venue, by: await attesterName(v.userId), at: new Date(c.time * 1000).toISOString(), hash: c.hash });
+      }
+    }
+  }
+  return out;
 }
 
 /**
@@ -282,12 +322,18 @@ async function itemsOf(projectId: string, branch: string) {
 
   // hidden text
   const scanned = await scanBranch(projectId, branch);
+  // the id covers every line of what is flagged (the construct and the text it hides), and which
+  // copy it is among identical ones: a changed payload or a pasted copy is a new item
+  const copies = new Map<string, number>();
   for (const h of scanned.scan.findings) {
-    const text = (scanned.files.get(h.file)?.[h.line - 1] ?? '').replace(/\r$/, '');
-    items.push({ id: itemId('hidden', h.kind, h.file, text), section: 'hidden', kind: h.kind as HiddenKind, file: h.file, line: h.line, message: h.message, snippet: h.snippet });
+    const span = (scanned.files.get(h.file) ?? []).slice(h.line - 1, h.endLine).map((l) => l.replace(/\r$/, '')).join('\n');
+    const key = `${h.kind}\0${h.file}\0${span}`;
+    const n = copies.get(key) ?? 0;
+    copies.set(key, n + 1);
+    items.push({ id: itemId('hidden', h.kind, h.file, span, String(n)), section: 'hidden', kind: h.kind as HiddenKind, file: h.file, line: h.line, message: h.message, snippet: h.snippet });
   }
 
-  // one item per id: two identical flagged lines are one decision
+  // one item per id
   const seen = new Set<string>();
   const unique = items.filter((i) => (seen.has(i.id) ? false : (seen.add(i.id), true)));
 

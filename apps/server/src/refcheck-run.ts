@@ -331,7 +331,7 @@ async function currentMarks(projectId: string, branch: string, g: Gathered): Pro
   try { text = docView(utf8.decode(store.readFile(projectId, branch, VERIFIED_FILE))).text; } catch { return new Map(); }
   const lines = parseVerified(text);
   if (!lines.length) return new Map();
-  return countingMarks(lines, await attestedLines(projectId, branch, VERIFIED_FILE, text), (key) => {
+  return countingMarks(lines, await attestedLines(projectId, branch, VERIFIED_FILE, text, lines.map((l) => l.line)), (key) => {
     const e = g.byKey.get(key);
     return e ? entryHash(e) : undefined;
   });

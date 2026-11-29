@@ -137,8 +137,20 @@ export default function PresubmissionPanel({ project, branch, readOnly, onClose,
 
       <div className="presub__signoff" data-testid="presub-signoff">
         {view?.signOff.latest
-          ? <p data-testid="presub-signoff-latest">Signed off for submission to <strong>{view.signOff.latest.venue}</strong> by {view.signOff.latest.by} (DECISIONS.md, line {view.signOff.latest.line}, commit {view.signOff.latest.hash.slice(0, 7)}).</p>
+          ? (
+            <>
+              <p data-testid="presub-signoff-latest">Signed off for submission to <strong>{view.signOff.latest.venue}</strong> by {view.signOff.latest.by} on {day(view.signOff.latest.at)} (DECISIONS.md, line {view.signOff.latest.line}, commit {view.signOff.latest.hash.slice(0, 7)}).</p>
+              {view.signOff.latest.since && view.signOff.latest.since.commits > 0 && (
+                <p className="presub__note" data-testid="presub-signoff-since">
+                  Since then: {plural(view.signOff.latest.since.commits, 'commit')}, {plural(view.signOff.latest.since.files, 'file')} changed.
+                </p>
+              )}
+            </>
+          )
           : <p data-testid="presub-signoff-latest">No sign-off yet. Only “Sign off for submission” below records one that counts: a row in DECISIONS.md, committed under your account.</p>}
+        {view?.signOff.removed.map((s) => (
+          <p key={s.hash} className="presub__note" data-testid="presub-signoff-removed">A newer sign-off for {s.venue} by {s.by} on {day(s.at)} (commit {s.hash.slice(0, 7)}) is no longer in DECISIONS.md as written.</p>
+        ))}
         {view?.signOff.ignored.map((s) => (
           <p key={s.line} className="presub__note" data-testid="presub-signoff-ignored">Not counted: “Checked for submission to {s.venue}” (DECISIONS.md, line {s.line}). {s.reason}</p>
         ))}

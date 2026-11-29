@@ -281,7 +281,11 @@ export interface PresubmissionView {
     ran: { at: string; by: string; message?: string; checked: number; ok: number; cannotCheck: number; notChecked: number; verified: number; changedSince: boolean } | null;
   };
   hidden: { scanned: number; skipped: Array<{ file: string; reason: string }>; truncated: boolean };
-  signOff: { latest: { venue: string; line: number; text: string; by: string; hash: string } | null; ignored: Array<{ venue: string; line: number; reason: string }> };
+  signOff: {
+    latest: { venue: string; line: number; text: string; by: string; hash: string; at: string; since?: { commits: number; files: number } } | null;
+    ignored: Array<{ venue: string; line: number; reason: string }>;
+    removed: Array<{ venue: string; by: string; at: string; hash: string }>;
+  };
   notChecked: string[];
 }
 

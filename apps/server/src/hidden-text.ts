@@ -21,9 +21,11 @@ export interface HiddenFinding {
   file: string;
   /** 1-based. */
   line: number;
+  /** The last line of what the construct hides (its argument, group or scope, bounded); `line` for a one-line finding. */
+  endLine: number;
   kind: HiddenKind;
   message: string;
-  /** The line around the match, invisible characters written as ⟨U+200B⟩. */
+  /** The line around the match, or the construct and what it hides, invisible characters written as ⟨U+200B⟩. */
   snippet: string;
 }
 
@@ -458,7 +460,35 @@ function lineAtOffset(starts: number[], pos: number): number {
 }
 
 /** The TeX-level findings of one file: one pass over its masked code. */
-function texFindings(code: string, ctx: TexContext, emit: (pos: number, kind: HiddenKind, message: string) => void): void {
+/** How far a flagged construct's span reaches at most: past it the rest of a scope is not part of the item. */
+const SPAN_CHARS = 3000;
+const SPAN_LINES = 30;
+
+/** Where the group open at `pos` closes (the offset after its `}`), within SPAN_CHARS; the bound when it does not. */
+export function groupEnd(code: string, pos: number): number {
+  const end = Math.min(code.length, pos + SPAN_CHARS);
+  let depth = 0;
+  for (let i = pos; i < end; i++) {
+    const c = code.charCodeAt(i);
+    if (c === 92) { i++; continue; }
+    if (c === 123) depth++;
+    else if (c === 125 && --depth < 0) return i + 1;
+  }
+  return end;
+}
+
+/** The end of the braced argument after `pos` (white space and line breaks skipped), or null without one. */
+export function argEnd(code: string, pos: number): number | null {
+  let i = pos;
+  while (i < code.length && i - pos < 200 && /\s/.test(code[i])) i++;
+  if (code[i] !== '{') return null;
+  return groupEnd(code, i + 1);
+}
+
+/** A flagged construct: its start, and a thunk for the end of what it hides (computed only for findings kept). */
+type Emit = (pos: number, kind: HiddenKind, message: string, end?: () => number) => void;
+
+function texFindings(code: string, ctx: TexContext, emit: Emit): void {
   const { colours, macros } = ctx;
   const colour = (model: string | undefined, spec: string) => (model ? colourFromModel(expandMacros(model, macros), expandMacros(spec, macros)) : colourOf(spec, colours, macros));
   const starts = lineStartsOf(code);
@@ -518,7 +548,8 @@ function texFindings(code: string, ctx: TexContext, emit: (pos: number, kind: Hi
       const l = lightness(c);
       const spec = u[2] ? `[${u[2]}]{${u[3]}}` : `{${u[3]}}`;
       if (l >= NEAR_WHITE && !exempt(at)) {
-        emit(at, 'white-text', `Text in ${u[3].trim() === 'white' ? 'white' : 'a near-white colour'} (\\${u[1]}${spec}): invisible on the page, read by a model`);
+        emit(at, 'white-text', `Text in ${u[3].trim() === 'white' ? 'white' : 'a near-white colour'} (\\${u[1]}${spec}): invisible on the page, read by a model`,
+          () => (u[1] === 'textcolor' ? argEnd(code, at + u[0].length) : null) ?? groupEnd(code, at + u[0].length));
       } else if (l >= LIGHT && !exempt(at)) lightUses.push({ line: lineOf(at), pos: at, name: `\\${u[1]}${spec}` });
       continue;
     }
@@ -562,7 +593,7 @@ function texFindings(code: string, ctx: TexContext, emit: (pos: number, kind: Hi
     if (name === 'fontsize') {
       const f = sticky(FONTSIZE, at);
       const p = f ? points(f[1], macros) : null;
-      if (p && p.pt < 2 && lettersAhead(code, at + f![0].length) >= 3) emit(at, 'tiny-text', `Font size ${p.text}${/[a-z]$/.test(p.text) ? '' : 'pt'} (\\fontsize): under 2pt, unreadable on the page`);
+      if (p && p.pt < 2 && lettersAhead(code, at + f![0].length) >= 3) emit(at, 'tiny-text', `Font size ${p.text}${/[a-z]$/.test(p.text) ? '' : 'pt'} (\\fontsize): under 2pt, unreadable on the page`, () => groupEnd(code, at + f![0].length));
       continue;
     }
     if (name === 'scalebox') {
@@ -571,7 +602,7 @@ function texFindings(code: string, ctx: TexContext, emit: (pos: number, kind: Hi
       const fx = Number(expandMacros(s[1], macros).trim());
       const fy = s[2] ? Number(expandMacros(s[2], macros).trim()) : fx;
       const f = Math.min(Math.abs(fx), Math.abs(fy));
-      if (Number.isFinite(f) && f < 0.2 && lettersAhead(code, at + s[0].length) >= 3) emit(at, 'scaled-text', `Text scaled to ${+(f * 100).toFixed(2)}% (\\scalebox): unreadable on the page`);
+      if (Number.isFinite(f) && f < 0.2 && lettersAhead(code, at + s[0].length) >= 3) emit(at, 'scaled-text', `Text scaled to ${+(f * 100).toFixed(2)}% (\\scalebox): unreadable on the page`, () => argEnd(code, at + s[0].length) ?? groupEnd(code, at + s[0].length));
       continue;
     }
     if (name === 'resizebox') {
@@ -579,19 +610,20 @@ function texFindings(code: string, ctx: TexContext, emit: (pos: number, kind: Hi
       if (!r) continue;
       const dims = [r[1], r[2]].filter((d) => d.trim() !== '!').map((d) => points(d, macros)).filter((d): d is { pt: number; text: string } => !!d);
       const small = dims.find((d) => Math.abs(d.pt) < 3);
-      if (small && lettersAhead(code, at + r[0].length) >= 3) emit(at, 'scaled-text', `Text resized to ${small.text} (\\resizebox): unreadable on the page`);
+      if (small && lettersAhead(code, at + r[0].length) >= 3) emit(at, 'scaled-text', `Text resized to ${small.text} (\\resizebox): unreadable on the page`, () => argEnd(code, at + r[0].length) ?? groupEnd(code, at + r[0].length));
       continue;
     }
     if (name === 'transparent' || name === 'texttransparent') {
       const t = sticky(TRANSPARENT, at);
       const v = t ? Number(expandMacros(t[2], macros).trim()) : NaN;
-      if (Number.isFinite(v) && v <= 0.1 && lettersAhead(code, at + t![0].length) >= 3) emit(at, 'transparent-text', `Transparent text (\\${t![1]}{${t![2].trim()}}): invisible on the page, read by a model`);
+      if (Number.isFinite(v) && v <= 0.1 && lettersAhead(code, at + t![0].length) >= 3) emit(at, 'transparent-text', `Transparent text (\\${t![1]}{${t![2].trim()}}): invisible on the page, read by a model`,
+        () => (t![1] === 'texttransparent' ? argEnd(code, at + t![0].length) : null) ?? groupEnd(code, at + t![0].length));
       continue;
     }
     if (name === 'node') {
       const n = sticky(NODE_OPTIONS, at);
       if (n && OPACITY_ZERO.test(n[1]) && !BEAMER_OVERLAY.test(n[1]) && lettersAhead(code, at + n[0].length) >= 3) {
-        emit(at, 'transparent-text', 'A TikZ node with opacity 0: its text is invisible on the page, read by a model');
+        emit(at, 'transparent-text', 'A TikZ node with opacity 0: its text is invisible on the page, read by a model', () => groupEnd(code, at + n[0].length));
       }
       continue;
     }
@@ -602,19 +634,19 @@ function texFindings(code: string, ctx: TexContext, emit: (pos: number, kind: Hi
       const annot = /annot/.test(l[1]) || /^\s{0,5}pdf:\s{0,5}ann/.test(body);
       if (annot) {
         const f = HIDDEN_FLAG.exec(body);
-        if (f && (Number(f[1]) & 34)) emit(at, 'hidden-annotation', `A PDF annotation with the hidden flag (/F ${f[1]}): a model reads its text, a reader never sees it`);
+        if (f && (Number(f[1]) & 34)) emit(at, 'hidden-annotation', `A PDF annotation with the hidden flag (/F ${f[1]}): a model reads its text, a reader never sees it`, () => at + l[0].length);
         continue;
       }
-      if (INVISIBLE_RENDER.test(body)) { emit(at, 'transparent-text', 'PDF code that switches text to an invisible render mode (3 Tr or 7 Tr)'); continue; }
-      if (WHITE_FILL.test(body)) { emit(at, 'white-text', 'PDF code that sets the text colour to white: invisible on the page, read by a model'); continue; }
+      if (INVISIBLE_RENDER.test(body)) { emit(at, 'transparent-text', 'PDF code that switches text to an invisible render mode (3 Tr or 7 Tr)', () => groupEnd(code, at + l[0].length)); continue; }
+      if (WHITE_FILL.test(body)) { emit(at, 'white-text', 'PDF code that sets the text colour to white: invisible on the page, read by a model', () => groupEnd(code, at + l[0].length)); continue; }
       const sc = SPECIAL_COLOR.exec(body);
       const c = sc ? colourFromModel(sc[1], sc[2].trim().replace(/\s+/g, ',')) : null;
-      if (c && lightness(c) >= NEAR_WHITE && !exempt(at)) emit(at, 'white-text', `Text in white (\\special{${body.trim().slice(0, 40)}}): invisible on the page, read by a model`);
+      if (c && lightness(c) >= NEAR_WHITE && !exempt(at)) emit(at, 'white-text', `Text in white (\\special{${body.trim().slice(0, 40)}}): invisible on the page, read by a model`, () => groupEnd(code, at + l[0].length));
       continue;
     }
   }
 
-  for (const u of lightUses) if (tinyLines.has(u.line)) emit(u.pos, 'light-tiny', `Small text in a light colour (${u.name}): hard to see on the page`);
+  for (const u of lightUses) if (tinyLines.has(u.line)) emit(u.pos, 'light-tiny', `Small text in a light colour (${u.name}): hard to see on the page`, () => groupEnd(code, u.pos + 1));
 
   // hyperref metadata: a reader never sees it, a model reading the file does
   if (code.includes('pdf')) {
@@ -626,7 +658,7 @@ function texFindings(code: string, ctx: TexContext, emit: (pos: number, kind: Hi
       const from = i;
       for (; i < end && d > 0; i++) { if (code[i] === '{') d++; else if (code[i] === '}') d--; }
       const len = i - from - 1;
-      if (len > 200) emit(m.index, 'metadata', `A long PDF ${m[1]} entry (${len} characters): metadata a reader never sees and a model reads`);
+      if (len > 200) emit(m.index, 'metadata', `A long PDF ${m[1]} entry (${len} characters): metadata a reader never sees and a model reads`, () => i);
       // the next entry is searched after this one's value: each character is read once
       METADATA.lastIndex = Math.max(METADATA.lastIndex, i);
     }
@@ -851,6 +883,14 @@ export function snippetAt(line: string, at: number): string {
   return `${from > 0 ? '…' : ''}${visible(line.slice(from, to).replace(/\t/g, ' ')).trim()}${to < line.length ? '…' : ''}`;
 }
 
+/** A construct over several lines and what it hides, from its start, line breaks shown as ↵. */
+function spanSnippet(text: string, from: number, to: number): string {
+  const max = SNIPPET_BEFORE + SNIPPET_AFTER + 80;
+  let end = Math.min(to, from + max);
+  if (end < text.length && /[\uDC00-\uDFFF]/.test(text[end])) end++;
+  return visible(text.slice(from, end).replace(/\r?\n[ \t]*/g, ' ↵ ').replace(/\t/g, ' ')).trim() + (end < to ? '…' : '');
+}
+
 const quoted = (list: string[]) => list.map((p) => `“${p}”`).join(', ');
 
 /** Scans `files` (path and text; the caller filters by SCANNED_FILE and size). */
@@ -858,12 +898,16 @@ export function scanHiddenText(files: Array<{ path: string; text: string }>): Sc
   const findings: HiddenFinding[] = [];
   let truncated = false;
   const seen = new Set<string>();
-  const push = (f: HiddenFinding) => {
-    const k = `${f.file}\0${f.line}\0${f.kind}`;
-    if (seen.has(k)) return;
-    if (findings.length >= MAX_FINDINGS) { truncated = true; return; }
-    seen.add(k);
-    findings.push(f);
+  /** Whether a finding for this line and kind is still wanted (one per line and kind, MAX_FINDINGS in all). */
+  const wanted = (file: string, line: number, kind: HiddenKind) => {
+    if (seen.has(`${file}\0${line}\0${kind}`)) return false;
+    if (findings.length >= MAX_FINDINGS) { truncated = true; return false; }
+    return true;
+  };
+  const push = (f: Omit<HiddenFinding, 'endLine'> & { endLine?: number }) => {
+    if (!wanted(f.file, f.line, f.kind)) return;
+    seen.add(`${f.file}\0${f.line}\0${f.kind}`);
+    findings.push({ ...f, endLine: f.endLine ?? f.line });
   };
 
   const newifs = new Set<string>();
@@ -900,9 +944,13 @@ export function scanHiddenText(files: Array<{ path: string; text: string }>): Sc
       });
     });
 
-    texFindings(codes[fi], { colours, macros, beamer }, (pos, kind, message) => {
+    texFindings(codes[fi], { colours, macros, beamer }, (pos, kind, message, end) => {
       const { line, col } = at(pos);
-      push({ file, line, kind, message, snippet: snippetAt(lines[line - 1] ?? '', col) });
+      if (!wanted(file, line, kind)) return;
+      const stop = end ? Math.max(pos, Math.min(end(), pos + SPAN_CHARS)) : pos;
+      const endLine = Math.min(lineAtOffset(starts, Math.max(pos, stop - 1)), line + SPAN_LINES - 1);
+      const snippet = endLine > line ? spanSnippet(text, pos, Math.min(stop, starts[endLine] ?? text.length)) : snippetAt(lines[line - 1] ?? '', col);
+      push({ file, line, endLine, kind, message, snippet });
     });
 
     // phrases, comments included: on the text as written and as TeX would set it

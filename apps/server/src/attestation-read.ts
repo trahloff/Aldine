@@ -1,6 +1,6 @@
 import * as gitops from './gitops.js';
 import * as auth from './auth.js';
-import { verifyAttestation, ANONYMOUS_ATTESTER } from './attestation.js';
+import { verifyTrailers, parseTrailers, ANONYMOUS_ATTESTER, type Trailer } from './attestation.js';
 
 /** Who git and the attestation trailer say wrote a line. */
 export interface LineWitness {
@@ -9,38 +9,51 @@ export interface LineWitness {
   agent: boolean;
   /** The person whose attestation trailer covers the line as it is now, by current display name; null without a valid one. */
   attester: { id: string; name: string } | null;
+  /** A trailer is there but signed with a key this server no longer has. */
+  staleKey?: true;
   hash: string;
   /** Committer time of that commit, in seconds; Infinity for an uncommitted line. */
   time: number;
 }
 
 const ANONYMOUS_NAME = 'Someone';
+/** Lines longer than this are not verified (a marks line is far shorter). */
+const MAX_LINE = 2000;
+
+/** An account's display name now. */
+export function attesterName(id: string): Promise<string> {
+  if (id === ANONYMOUS_ATTESTER) return Promise.resolve(ANONYMOUS_NAME);
+  return auth.getUser(id).then((u) => u?.name || u?.email || 'a deleted account', () => 'an unknown account');
+}
 
 /**
- * Reads `file`'s blame once (-w -M) and the commits it names, and answers,
- * per 1-based line, whether that line carries a valid attestation. Read-only.
+ * Reads `file`'s blame once (-w -M), the commits it names once each (their
+ * trailers parsed once, at most eight), and answers for the 1-based
+ * `lines` asked whether that line carries a valid attestation. Read-only.
  */
-export async function attestedLines(projectId: string, branch: string, file: string, text: string): Promise<(line: number) => LineWitness | undefined> {
-  const lines = text.split('\n');
-  const blame = await gitops.blameFile(projectId, branch, file, lines.length, { ignoreMoves: true });
-  const details = await gitops.commitDetails(projectId, blame.filter((b) => b.committed).map((b) => b.hash));
-  const names = new Map<string, Promise<string>>();
-  const nameOf = (id: string) => {
-    if (id === ANONYMOUS_ATTESTER) return Promise.resolve(ANONYMOUS_NAME);
-    let p = names.get(id);
-    if (!p) { p = auth.getUser(id).then((u) => u?.name || u?.email || 'a deleted account', () => 'an unknown account'); names.set(id, p); }
-    return p;
-  };
+export async function attestedLines(projectId: string, branch: string, file: string, text: string, lines: number[]): Promise<(line: number) => LineWitness | undefined> {
+  const all = text.split('\n');
+  const blame = await gitops.blameFile(projectId, branch, file, all.length, { ignoreMoves: true });
+  const wanted = [...new Set(lines)].filter((n) => n >= 1 && n <= all.length && blame[n - 1]);
+  const details = await gitops.commitDetails(projectId, wanted.map((n) => blame[n - 1]).filter((b) => b.committed).map((b) => b.hash));
+  const trailers = new Map<string, Trailer[]>();
+  for (const [hash, d] of details) trailers.set(hash, parseTrailers(d.message));
+  const nameCache = new Map<string, Promise<string>>();
+  const nameOf = (id: string) => { let p = nameCache.get(id); if (!p) { p = attesterName(id); nameCache.set(id, p); } return p; };
   const resolved = new Map<number, LineWitness>();
-  // names are looked up once per call; the answers below are synchronous
-  for (let n = 1; n <= lines.length; n++) {
+  for (const n of wanted) {
     const b = blame[n - 1];
-    if (!b) continue;
     if (!b.committed) { resolved.set(n, { committed: false, agent: false, attester: null, hash: '', time: Infinity }); continue; }
     const d = details.get(b.hash);
-    const content = lines[n - 1].replace(/\r$/, '');
-    const id = d && content.trim() ? verifyAttestation(d.message, { projectId, file, line: content, tree: d.tree, parent: d.parent }) : null;
-    resolved.set(n, { committed: true, agent: gitops.isAgentAuthor(b.author), attester: id ? { id, name: await nameOf(id) } : null, hash: b.hash, time: d?.time ?? 0 });
+    const content = all[n - 1].replace(/\r$/, '');
+    const v = d && content.trim() && content.length <= MAX_LINE
+      ? verifyTrailers(trailers.get(b.hash) ?? [], { projectId, file, line: content, tree: d.tree, parent: d.parent })
+      : null;
+    const id = v && 'userId' in v ? v.userId : null;
+    resolved.set(n, {
+      committed: true, agent: gitops.isAgentAuthor(b.author), attester: id ? { id, name: await nameOf(id) } : null,
+      ...(v && 'stale' in v ? { staleKey: true as const } : {}), hash: b.hash, time: d?.time ?? 0,
+    });
   }
   return (n) => resolved.get(n);
 }

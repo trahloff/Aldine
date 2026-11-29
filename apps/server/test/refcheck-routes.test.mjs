@@ -107,7 +107,7 @@ const { attestedLines } = await import('../src/attestation-read.ts');
 const markWitness = async () => {
   const text = (await call('GET', `/api/projects/${P}/file?branch=main&path=references.verified`, ada.headers)).body;
   const n = text.split('\n').findIndex((l) => l.startsWith('a\t')) + 1;
-  return n ? (await attestedLines(P, 'main', 'references.verified', text))(n) : undefined;
+  return n ? (await attestedLines(P, 'main', 'references.verified', text, [n]))(n) : undefined;
 };
 eq((await markWitness())?.attester?.name, 'Ada Lovelace', 'it is attested, under her account');
 
@@ -130,7 +130,7 @@ eq((await markWitness())?.attester?.name, 'Ada Lovelace', 'it is attested, under
 
 // ---- no token writes references.verified, by any route, however spelled ----
 const marks = (await call('GET', `/api/projects/${P}/file?branch=main&path=references.verified`, ada.headers)).body;
-for (const spelling of ['references.verified', './references.verified', 'References.Verified']) {
+for (const spelling of ['references.verified', './references.verified', 'References.Verified', './/references.verified', './././references.verified', 'references.verified/.']) {
   eq((await put(spelling, `${marks}a\t0000000000000000\tAda Lovelace\t2026-11-29\n`, bearer)).statusCode, 403, `a token cannot PUT ${spelling}`);
 }
 eq((await call('POST', `/api/projects/${P}/file/rename`, bearer, { branch: 'main', from: 'refs.bib', to: 'references.verified' })).statusCode, 403, 'nor rename a file onto it');

@@ -2708,6 +2708,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         return reply.code(400).send({ error: 'Invalid branch name' });
       }
       if (await storageFull(reply, (await store.readMeta(req.params.id)).ownerId, reqUser(req), 0, 'branch')) return;
+      if (typeof from !== 'string' || !(await gitops.isBranch(req.params.id, from))) return reply.code(400).send({ error: `No branch named ${String(from).slice(0, 80)} to start from` });
       // capture latest edits so the new branch starts from what the user sees
       flushBranchDocs(req.params.id, from);
       await gitops.autoCommit(req.params.id, from, cleanCommitMessage(String(checkpoint ?? ''), 'aldine: checkpoint before branching'), checkpoint ? commitAuthor(req, claimed) : undefined).catch(() => {});

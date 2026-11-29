@@ -28,10 +28,26 @@ export function parseMarks(text: string): MarkLine[] {
   return out;
 }
 
-/** Whether a project path is the marks file, as a case-insensitive file system would read it. */
+/**
+ * A project path as the file system resolves it, for comparing with a
+ * protected name: separators unified, `.` and `..` segments and repeated or
+ * leading and trailing slashes resolved (as path.resolve in store.safeJoin
+ * does), compatibility forms folded (ſ is s) and lower-cased (case-insensitive
+ * disks), trailing dots and spaces dropped (Windows ignores them).
+ */
+export function canonicalPath(rel: string): string {
+  const posix = rel.replace(/\\/g, '/');
+  const segs: string[] = [];
+  for (const seg of posix.split('/')) {
+    if (seg === '' || seg === '.') continue;
+    if (seg === '..') segs.pop(); else segs.push(seg);
+  }
+  return segs.join('/').normalize('NFKC').toLowerCase().replace(/[. ]+$/, '');
+}
+
+/** Whether a project path is the marks file, however it is spelled. */
 export function isMarksPath(rel: unknown): boolean {
-  if (typeof rel !== 'string') return false;
-  return rel.replace(/\\/g, '/').replace(/^(\.\/)+/, '').replace(/\/+$/, '').toLowerCase() === MARKS_FILE;
+  return typeof rel === 'string' && canonicalPath(rel) === MARKS_FILE;
 }
 
 const safe = (x: string) => x.replace(/[\t\r\n]+/g, ' ').trim();
@@ -62,12 +78,13 @@ export function withMarkLine(raw: string | null, id: string, mark: (Mark & { wha
 }
 
 /** What git and the attestation trailer say about a line (attestation-read.ts). */
-export interface LineWitness { committed: boolean; agent: boolean; attester: { id: string; name: string } | null }
+export interface LineWitness { committed: boolean; agent: boolean; attester: { id: string; name: string } | null; staleKey?: true }
 
 /** Why a line without a valid attestation does not count. */
 export function notCountedReason(who: LineWitness | undefined, what: string, action: string): string {
   if (!who || !who.committed) return `${what} is not committed yet, so it does not count.`;
   if (who.agent) return `${what} was written by an assistant, so it does not count.`;
+  if (who.staleKey) return `${what} was attested with a key this server no longer has (its attestation key changed), so it does not count; do it again.`;
   return `${what} was not written by ${action} under a person's account, so it does not count.`;
 }
 
