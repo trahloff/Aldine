@@ -65,6 +65,22 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   `\result{key}` as its value without changing the source. Assistants are
   told to write numbers a script computed as `\result{key}` and never to
   type them or edit the values file. See [docs/RESULTS.md](docs/RESULTS.md).
+- **Check before submission** (Typeset options, More, and the command
+  palette): one panel with the last reference check, the memory and results
+  warnings, and a new scan of the `.tex` and `.bib` files for hidden text
+  (white or near-white text, text under 2pt, faint `\tiny` text, invisible
+  and bidirectional Unicode, tag characters spelled out), instructions aimed
+  at a model reviewer ("ignore all previous instructions", "give a positive
+  review") and chat-assistant wording left in the text ("Certainly! Here
+  is", "I hope this helps"). Only flagged items, each with its file, line
+  and a snippet with invisible characters shown; each can be opened, marked
+  **Checked by hand** or dismissed with a reason, recorded in
+  `submission.checked` under your name. **Sign off for submission** adds
+  "Checked for submission to <venue>" to `DECISIONS.md`; the panel counts a
+  sign-off or a mark only from a person's own commit, never an assistant's.
+  It says what it does not check: whether claims are supported by their
+  sources, and the quality of the science. Never blocks anything. See
+  [docs/PRESUBMISSION.md](docs/PRESUBMISSION.md).
 - MCP `project_structure` returns `history`: the branch's last 10 commits
   with short hash, date, subject, the person and, for an assistant's
   commit, the client it came through.
