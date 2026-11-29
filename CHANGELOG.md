@@ -10,11 +10,13 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ### Added
 - **Connect to Zotero**: on a server whose administrator registered an
   application at zotero.org/oauth/apps (`ZOTERO_OAUTH_CLIENT_KEY`,
-  `ZOTERO_OAUTH_CLIENT_SECRET`), the Zotero panel and Account settings show
+  `ZOTERO_OAUTH_CLIENT_SECRET`, with `ALDINE_PUBLIC_URL` set), the Zotero panel and Account settings show
   one button. Zotero asks you to sign in and approve a read-only key for
   your library and your groups, and you come back to the library picker
   with no key to copy. **Disconnect** deletes that key at Zotero and says
-  how many of your linked projects sync through it. Without the
+  how many of your linked projects sync through it. Connecting again, or
+  pasting a key, deletes the key it replaces when no project syncs on it,
+  and deleting the account deletes it too. Without the
   application the panel links to Zotero's key form, names the boxes to tick
   (library access, group permissions Read Only), and says when a pasted key
   reads no group libraries. See the Zotero row in

@@ -75,7 +75,8 @@ GITLAB_CLIENT_ID=...
 GITLAB_CLIENT_SECRET=...
 # Connect to Zotero: one button instead of pasting an API key. Register an
 # application at https://www.zotero.org/oauth/apps with the callback URL
-# <ALDINE_PUBLIC_URL>/api/zotero/oauth/callback. Unset = users paste a key.
+# <ALDINE_PUBLIC_URL>/api/zotero/oauth/callback. Needs ALDINE_PUBLIC_URL: the
+# callback is never built from the request's Host. Unset = users paste a key.
 ZOTERO_OAUTH_CLIENT_KEY=...
 ZOTERO_OAUTH_CLIENT_SECRET=...
 # Gitea / Forgejo sync (Codeberg included): users connect with a personal access
@@ -729,7 +730,7 @@ override file.
 | `GITHUB_CLIENT_ID/SECRET` | GitHub **sync** OAuth app (repo import/push/pull) — separate from login, registered on `GITHUB_URL`'s instance. Its redirect URL stays `<ALDINE_PUBLIC_URL>/api/github/oauth/callback`. Unset = token connect only |
 | `GITLAB_URL` | GitLab instance the OAuth connect talks to (default `https://gitlab.com`). Users connecting with a personal access token can point the dialog at any https instance, sub-path installs included |
 | `GITLAB_CLIENT_ID/SECRET` | GitLab **sync** OAuth application with scope `api`; redirect URL `<ALDINE_PUBLIC_URL>/api/remotes/gitlab/oauth/callback`. Unset = token connect only |
-| `ZOTERO_OAUTH_CLIENT_KEY/SECRET` | Connect to Zotero: the client key and secret of an application registered at [zotero.org/oauth/apps](https://www.zotero.org/oauth/apps), callback URL `<ALDINE_PUBLIC_URL>/api/zotero/oauth/callback`. Zotero hands each user a read-only key (library and groups) through its OAuth 1.0a key exchange; the key is kept with the account in the datastore (META_DIR or Postgres), never under `DATA_DIR`. Each instance registers its own application. Unset = users paste a key they create at Zotero |
+| `ZOTERO_OAUTH_CLIENT_KEY/SECRET` | Connect to Zotero: the client key and secret of an application registered at [zotero.org/oauth/apps](https://www.zotero.org/oauth/apps), callback URL `<ALDINE_PUBLIC_URL>/api/zotero/oauth/callback`. Zotero hands each user a read-only key (library and groups) through its OAuth 1.0a key exchange; the key is kept with the account in the datastore (META_DIR or Postgres), never under `DATA_DIR`. Each instance registers its own application. Needs `ALDINE_PUBLIC_URL` as well: the callback is built from it only, never from the request's `Host` or `X-Forwarded-Host`, so without it the button stays hidden. Unset = users paste a key they create at Zotero |
 | `GITEA_URL` | Gitea or Forgejo instance the connect and clone forms start from, and the one a connect without a URL uses (https only, sub-path installs included). Unset by default, so users type their instance. Users can still enter any other instance |
 | `REMOTE_PROVIDERS` | Comma list of remote providers offered in the UI (default `github,gitlab,gitea`; `gitea` is Gitea and Forgejo, Codeberg included, token connect with a mandatory instance URL and no server-side settings); leave one out to hide it |
 | `GITLAB_TOKEN` | Service-account personal access token for GitLab provisioning: scope `api`, Owner on `GITLAB_DEFAULT_GROUP` (Maintainer cannot delete projects). Used only to create projects and subgroups in the group, push provisioned projects, and delete projects Aldine created; never to list or import a user's repositories. Provisioning is off unless both this and `GITLAB_DEFAULT_GROUP` are set |

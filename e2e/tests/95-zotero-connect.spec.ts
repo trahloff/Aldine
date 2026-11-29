@@ -54,7 +54,7 @@ test.describe('Connect to Zotero', () => {
       await expect(page.getByText('Zotero is disconnected and the key is deleted at Zotero.')).toBeVisible();
       await expect(page.getByTestId('zotero-oauth-connect')).toBeVisible();
       const after = await (await request.get(`${MOCK}/__zotero-oauth`)).json();
-      expect(after.keyActive).toBe(false);
+      expect(after.activeKeys).not.toContain(after.lastKey);
       expect((await (await request.get('/api/zotero/key')).json()).saved).toBe(false);
     } finally {
       await cleanup(request, id);

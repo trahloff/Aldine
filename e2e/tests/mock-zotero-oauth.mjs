@@ -13,6 +13,7 @@ import crypto from 'node:crypto';
 
 export const OAUTH_CLIENT_KEY = 'aldine-test-client';
 export const OAUTH_CLIENT_SECRET = 'aldine-test-secret';
+/** The first key an exchange hands out; the next ones are `oauth-key-456-2`, `-3`, … */
 export const OAUTH_KEY = 'oauth-key-456';
 
 const enc = (s) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
@@ -34,7 +35,10 @@ const readBody = (req) => new Promise((resolve) => {
 export function createZoteroOAuthMock({ userID = 777, username = 'testuser' } = {}) {
   const pending = new Map(); // request token -> { secret, callback, verifier }
   const seen = { authorize: null, requests: 0, exchanges: 0, revoked: 0, badSignatures: 0 };
-  let keyActive = false;
+  const active = new Set();
+  let issued = 0;
+  /** The key the last exchange handed out. */
+  const lastKey = () => (issued ? `${OAUTH_KEY}${issued > 1 ? `-${issued}` : ''}` : null);
 
   const check = (req, origin, params, tokenSecret) => {
     const ok = params.oauth_consumer_key === OAUTH_CLIENT_KEY && params.oauth_signature_method === 'HMAC-SHA1'
@@ -46,7 +50,8 @@ export function createZoteroOAuthMock({ userID = 777, username = 'testuser' } = 
   return {
     seen,
     /** Whether `key` is the exchanged key and still valid. */
-    accepts: (key) => keyActive && key === OAUTH_KEY,
+    accepts: (key) => active.has(key),
+    lastKey: () => lastKey(),
     access: { user: { library: true, notes: false, write: false }, groups: { all: { library: true, write: false } } },
     userID,
     username,
@@ -56,7 +61,7 @@ export function createZoteroOAuthMock({ userID = 777, username = 'testuser' } = 
       const form = (code, body) => { res.writeHead(code, { 'content-type': 'application/x-www-form-urlencoded' }); res.end(new URLSearchParams(body).toString()); };
       if (url.pathname === '/__zotero-oauth') {
         res.writeHead(200, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ ...seen, keyActive }));
+        res.end(JSON.stringify({ ...seen, activeKeys: [...active], lastKey: lastKey() }));
         return true;
       }
       if (url.pathname === '/oauth/request' && req.method === 'POST') {
@@ -85,14 +90,18 @@ export function createZoteroOAuthMock({ userID = 777, username = 'testuser' } = 
         if (!p || !check(req, origin, params, p.secret)) { form(401, { oauth_problem: 'signature_invalid' }); return true; }
         if (params.oauth_verifier !== p.verifier) { form(401, { oauth_problem: 'verifier_invalid' }); return true; }
         pending.delete(params.oauth_token);
-        keyActive = true;
+        issued++;
+        const key = lastKey();
+        active.add(key);
         seen.exchanges++;
-        form(200, { oauth_token: OAUTH_KEY, oauth_token_secret: OAUTH_KEY, userID: String(userID), username });
+        form(200, { oauth_token: key, oauth_token_secret: key, userID: String(userID), username });
         return true;
       }
-      if (url.pathname === `/keys/${OAUTH_KEY}` && req.method === 'DELETE') {
-        if (req.headers['zotero-api-key'] !== OAUTH_KEY || !keyActive) { res.writeHead(403); res.end(); return true; }
-        keyActive = false;
+      if (url.pathname.startsWith('/keys/') && req.method === 'DELETE' && url.pathname !== '/keys/current') {
+        const key = decodeURIComponent(url.pathname.slice('/keys/'.length));
+        if (!active.has(key)) return false;
+        if (req.headers['zotero-api-key'] !== key) { res.writeHead(403); res.end(); return true; }
+        active.delete(key);
         seen.revoked++;
         res.writeHead(204); res.end();
         return true;

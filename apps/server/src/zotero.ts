@@ -1,4 +1,4 @@
-import { readMeta, writeMeta, writeFile, fileExists, ProjectMeta } from './store.js';
+import { readMeta, writeMeta, writeFile, fileExists, listProjects, ProjectMeta } from './store.js';
 import { flushBranchDocs, refreshBranchDocsFromDisk } from './collab.js';
 import { commitPaths, ensureWorktree } from './gitops.js';
 import { paperBibFormat, type BibFormat } from './bibload.js';
@@ -28,8 +28,9 @@ export function readsGroups(access: unknown): boolean {
 export async function validateKey(apiKey: string): Promise<ZoteroKeyInfo> {
   const res = await fetch(`${API}/keys/current`, { headers: HEADERS(apiKey) });
   if (!res.ok) throw new Error(`Zotero rejected the key (HTTP ${res.status})`);
+  // Zotero's answer also carries the key itself; nothing past here needs it.
   const body = (await res.json()) as { userID: number; username?: string; access: unknown };
-  return body;
+  return { userID: body.userID, ...(body.username ? { username: body.username } : {}), access: body.access };
 }
 
 export async function listGroups(apiKey: string, userId: number): Promise<Array<{ id: number; name: string }>> {
@@ -199,7 +200,13 @@ export function saveKey(accountId: string, key: SavedKey): Promise<void> {
   return db().setConnection(accountId, 'zotero', { apiKey: key.apiKey, userID: key.userID, ...(key.username ? { username: key.username } : {}), ...(key.oauth ? { oauth: true } : {}) });
 }
 
-/** Delete the key at Zotero. True when Zotero no longer knows it. */
+/**
+ * Delete the key at Zotero. True when Zotero no longer knows it. The key is
+ * in the path because /keys/<key> is the only deletion Zotero documents
+ * (web_api/v3/basics; /keys/current is not documented there); the request
+ * goes to Zotero over HTTPS, and error reports drop outgoing request
+ * URLs with the breadcrumbs (observability.ts).
+ */
 export async function revokeKey(apiKey: string): Promise<boolean> {
   try {
     const res = await fetch(`${API}/keys/${encodeURIComponent(apiKey)}`, { method: 'DELETE', headers: HEADERS(apiKey), signal: AbortSignal.timeout(15_000) });
@@ -207,6 +214,22 @@ export async function revokeKey(apiKey: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** Projects whose link syncs through `apiKey`, trashed ones included (they can be restored). */
+export async function projectsOnKey(apiKey: string, owned?: (meta: ProjectMeta) => boolean): Promise<number> {
+  let n = 0;
+  for (const meta of await listProjects()) {
+    if (meta.zotero?.apiKey === apiKey && (!owned || (!meta.deletedAt && owned(meta)))) n++;
+  }
+  return n;
+}
+
+/** `previous` was replaced: revoke it at Zotero when Aldine made it and no project syncs on it. Best effort. */
+export async function retireKey(previous: SavedKey | null, current: string): Promise<void> {
+  if (!previous?.oauth || previous.apiKey === current) return;
+  if (await projectsOnKey(previous.apiKey)) return;
+  await revokeKey(previous.apiKey);
 }
 
 export function forgetKey(accountId: string): Promise<void> {

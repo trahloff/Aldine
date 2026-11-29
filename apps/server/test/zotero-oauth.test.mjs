@@ -82,13 +82,18 @@ eq((await send('POST', '/api/zotero/oauth/start', {})).statusCode, 404, 'start r
 
 process.env.ZOTERO_OAUTH_CLIENT_KEY = OAUTH_CLIENT_KEY;
 process.env.ZOTERO_OAUTH_CLIENT_SECRET = OAUTH_CLIENT_SECRET;
-eq((await send('GET', '/api/zotero/key')).json().oauth, true, 'the client makes OAuth available');
+// The callback would otherwise come from the request's Host or X-Forwarded-Host.
+eq((await send('GET', '/api/zotero/key')).json().oauth, false, 'the client without ALDINE_PUBLIC_URL offers no OAuth');
+eq((await send('POST', '/api/zotero/oauth/start', {}, { 'x-forwarded-host': 'evil.example' })).statusCode, 404, 'and start refuses');
+eq(mock.seen.requests, 0, 'Zotero was not asked for a request token');
+process.env.ALDINE_PUBLIC_URL = 'http://aldine.test';
+eq((await send('GET', '/api/zotero/key')).json().oauth, true, 'the client and the public URL make OAuth available');
 
 const project = await store.createProject('Zotero OAuth');
 
 /** Start a connect and approve it at the mock; the callback's query and the state cookie. */
 async function approve(body = { projectId: project.id }, approveIt = true) {
-  const start = await send('POST', '/api/zotero/oauth/start', body, { host: 'aldine.test' });
+  const start = await send('POST', '/api/zotero/oauth/start', body, { host: 'evil.example', 'x-forwarded-host': 'evil.example', 'x-forwarded-proto': 'https' });
   eq(start.statusCode, 200, `start answers (${start.body})`);
   const cookie = stateOf(start);
   check(cookie && !Buffer.from(cookie, 'base64url').toString().includes(OAUTH_CLIENT_SECRET), 'a state cookie, without the client secret');
@@ -108,7 +113,7 @@ eq(mock.seen.authorize.oauth_token !== undefined, true, 'the browser goes to aut
 eq([mock.seen.authorize.library_access, mock.seen.authorize.notes_access, mock.seen.authorize.write_access, mock.seen.authorize.all_groups],
   ['1', '0', '0', 'read'], 'read-only: the library and every group, no notes, no write');
 eq(mock.seen.authorize.name, 'Aldine (aldine.test)', 'the key is named after the instance');
-eq([a.host, a.path], ['aldine.test', '/api/zotero/oauth/callback'], 'Zotero returns to this server\'s callback');
+eq([a.host, a.path], ['aldine.test', '/api/zotero/oauth/callback'], 'Zotero returns to ALDINE_PUBLIC_URL, whatever Host the request named');
 
 // without the cookie, or with another token: nothing saved
 let res = await send('GET', `/api/zotero/oauth/callback${a.query}`);
@@ -161,6 +166,26 @@ eq((await send('GET', '/api/zotero/key')).json().saved, false, 'and Aldine forgo
 a = await approve({});
 res = await send('GET', `/api/zotero/oauth/callback${a.query}`, undefined, { cookie: `aldine_zotero_oauth=${a.cookie}` });
 eq(res.headers.location, '/', 'a connect from elsewhere returns to Home');
+
+/** Connect once more; the key Zotero handed out. */
+async function reconnect() {
+  const b = await approve({});
+  const r = await send('GET', `/api/zotero/oauth/callback${b.query}`, undefined, { cookie: `aldine_zotero_oauth=${b.cookie}` });
+  eq(r.statusCode, 302, `reconnected (${r.body})`);
+  return mock.lastKey();
+}
+// connecting again: the OAuth key it replaces goes at Zotero, unless a project syncs on it
+const unused = mock.lastKey();
+const second = await reconnect();
+eq([mock.accepts(unused), mock.accepts(second), mock.seen.revoked], [false, true, 2], 'the replaced key, used by no project, is revoked');
+res = await send('POST', `/api/projects/${project.id}/zotero/link`, { libraryPrefix: 'users/7' });
+eq(res.statusCode, 200, 'the project links on the new key');
+const third = await reconnect();
+eq([mock.accepts(second), mock.accepts(third), mock.seen.revoked], [true, true, 2], 'a replaced key a project syncs on is kept');
+// pasting over an OAuth key retires it the same way
+res = await send('PUT', '/api/zotero/key', { apiKey: PASTED });
+eq([res.statusCode, mock.accepts(third), mock.seen.revoked], [200, false, 3], 'a pasted key replaces the unused OAuth key, which is revoked');
+await send('DELETE', '/api/zotero/key');
 
 // a pasted key is never revoked
 res = await send('PUT', '/api/zotero/key', { apiKey: PASTED });
