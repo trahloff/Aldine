@@ -28,6 +28,7 @@ import { listAllTemplates, resolveTemplateSeed, type TemplateSeed } from './temp
 import { warmVenueCache } from './catalog.js';
 import { PersonalRepoError, addPersonalRepo, loadPersonalRepos, personalLimit, personalStates, personalView, removePersonalRepo, startTemplateRepoRefresh, syncAllTemplateRepos, syncPersonalRepos, templateRepoStates, templateVisibleTo } from './templaterepos.js';
 import { addReference, fetchBibEntry, searchWorks } from './references.js';
+import { registerReferenceCheckRoutes } from './refcheck-routes.js';
 import { bibIndex, labelIndex, wordCount } from './indexes.js';
 import { unzip, zipEntryCount, ZipError } from './unzip.js';
 import { IMPORT_LIMIT } from './importlimit.js';
@@ -3192,6 +3193,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       return reply.code(502).send({ error: err.message });
     }
   });
+
+  // ---------- reference check (refcheck-routes.ts) ----------
+  registerReferenceCheckRoutes(app, { reqUser, commitAuthor: (req) => commitAuthor(req) });
 
   // ---------- review comments ----------
   /** Someone who can only view has a read-only socket, so their client's bump

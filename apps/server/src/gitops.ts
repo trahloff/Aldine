@@ -719,6 +719,48 @@ export async function log(id: string, branch: string, limit = 50, { skip = 0, de
   return out;
 }
 
+/** Who last wrote one line: `committed` false for a line the working tree
+ *  has and no commit does yet. */
+export interface BlameLine { hash: string; author: string; committed: boolean; onBehalfOf?: string; client?: string }
+
+/**
+ * `git blame` of the branch's working-tree file, one entry per line (index
+ * 0 is line 1), with the requester and client trailers of agent commits.
+ * A file git does not track yet reads as all uncommitted. Read-only, no lock.
+ */
+export async function blameFile(id: string, branch: string, rel: string, lineCount: number): Promise<BlameLine[]> {
+  const uncommitted = (): BlameLine[] => Array.from({ length: lineCount }, () => ({ hash: '', author: '', committed: false }));
+  if (!BRANCH_RE.test(branch) || branch.includes('..') || isHiddenPath(rel)) return uncommitted();
+  let raw: string;
+  try { raw = await git(branchDir(id, branch)).raw(['--literal-pathspecs', 'blame', '--line-porcelain', '--', rel]); } catch { return uncommitted(); }
+  const out: BlameLine[] = [];
+  let cur: { hash: string; author: string } | null = null;
+  for (const l of raw.split('\n')) {
+    const head = /^([0-9a-f]{40}) \d+ \d+/.exec(l);
+    if (head) { cur = { hash: head[1], author: '' }; continue; }
+    if (cur && l.startsWith('author ')) cur.author = l.slice(7);
+    else if (cur && l.startsWith('\t')) {
+      const committed = !/^0+$/.test(cur.hash);
+      out.push({ hash: committed ? cur.hash : '', author: committed ? cur.author : '', committed });
+      cur = null;
+    }
+  }
+  const agentHashes = [...new Set(out.filter((b) => b.committed && isAgentAuthor(b.author)).map((b) => b.hash))];
+  if (agentHashes.length) {
+    const info = await git(repoDir(id)).raw(['log', '--no-walk=unsorted', `--format=%H%x00%an%x00${REQUESTER_FORMAT}%x00${CLIENT_FORMAT}%x00`, ...agentHashes, '--']).catch(() => '');
+    const f = info.split('\0');
+    const by = new Map<string, { onBehalfOf: string; client: string }>();
+    for (let i = 0; i + 3 < f.length; i += 4) by.set(f[i].trim(), { onBehalfOf: f[i + 2].trim(), client: clientOf(f[i + 3], f[i + 1]) });
+    for (const b of out) {
+      const t = b.committed ? by.get(b.hash) : undefined;
+      if (t?.onBehalfOf) b.onBehalfOf = t.onBehalfOf;
+      if (t?.client) b.client = t.client;
+    }
+  }
+  while (out.length < lineCount) out.push({ hash: '', author: '', committed: false });
+  return out;
+}
+
 /** The branch's head, or '' when the project or the branch does not exist.
  *  Read-only, no lock. */
 export async function branchHead(id: string, branch: string): Promise<string> {

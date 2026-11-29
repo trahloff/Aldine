@@ -151,7 +151,7 @@ const SOURCE_BYTES = 2 * 1024 * 1024;
 
 /** The branch's .tex files as their documents hold them: an open doc's live
  *  text (disk lags it by up to 8 s), else the disk copy. */
-function texSources(projectId: string, branch: string): Array<TexSource & { open: boolean; crlf: boolean }> {
+export function texSources(projectId: string, branch: string): Array<TexSource & { open: boolean; crlf: boolean }> {
   const out: Array<TexSource & { open: boolean; crlf: boolean }> = [];
   for (const f of store.listFiles(projectId, branch)) {
     if (f.type !== 'file' || !/\.tex$/i.test(f.path) || (f.size ?? 0) > SOURCE_BYTES) continue;

@@ -262,6 +262,8 @@ export async function deleteProject(id: string): Promise<void> {
   // a later step that fails must not leave a secret behind for a gone project.
   const { clearProjectConnections } = await import('./remotes.js');
   await clearProjectConnections(id);
+  const { forgetResults } = await import('./refcheck-run.js');
+  forgetResults(id);
   await removeTree(repoDir(id));
   await removeTree(path.join(worktreesDir, id));
   forgetProjectStorage(id);
