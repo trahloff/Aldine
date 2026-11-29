@@ -39,6 +39,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   commit, the client it came through.
 
 ### Fixed
+- HTML, CSS, JavaScript, R, Julia, MATLAB, shell, Stata, SQL, C and
+  notebook files now open in the editor instead of the download panel, and
+  the assistant's `project_structure` no longer marks them as binary while
+  `read_file` reads them. HTML is still served as plain text, never rendered.
 - **Check references** no longer asks to send "0 titles and DOIs" when no
   entry is cited (for example when the only `\cite` is in a comment); the
   local checks run straight away and no consent is recorded.
