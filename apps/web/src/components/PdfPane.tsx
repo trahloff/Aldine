@@ -56,6 +56,8 @@ interface Props {
   pages?: PdfPagesStore;
   /** A pinch or Ctrl+wheel over the pages asks for this zoom. */
   onZoom?(zoom: number): void;
+  /** Pages drawn inverted with their hues kept: a view setting, never the file. */
+  darkPage?: boolean;
 }
 
 /** A laid-out page: its canvas, CSS pixels per PDF point, and its viewport
@@ -428,7 +430,7 @@ function stretch(info: PageInfo[], ratio: number) {
 /** CSS pixels per PDF point of a page as it is sized now, stretched or not. */
 const shownScale = (info: PageInfo) => info.el.offsetHeight / info.view.height;
 
-const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, branch, status, zoom = 1, hasErrors = false, stale = false, staleNote, notice, ready = true, hasTex = true, onFirstOpen, onInverse, onShowErrors, pages, onZoom }, ref) {
+const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, branch, status, zoom = 1, hasErrors = false, stale = false, staleNote, notice, ready = true, hasTex = true, onFirstOpen, onInverse, onShowErrors, pages, onZoom, darkPage = false }, ref) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const typesetKeys = useShortcutLabel('typeset');
   const innerRef = useRef<HTMLDivElement>(null);
@@ -982,7 +984,7 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
 
   return (
     <div className="pdf-view" onKeyDown={onFindKeys} onCopy={copyText}>
-      <div className="pdf-pane" ref={scrollRef} tabIndex={0} role="region" aria-label="Pages of the typeset PDF" data-testid="pdf-pane">
+      <div className={`pdf-pane${darkPage ? ' pdf-pane--dark' : ''}`} ref={scrollRef} tabIndex={0} role="region" aria-label="Pages of the typeset PDF" data-testid="pdf-pane">
         {stale && rendered && (
           <div className="pdf-stale" data-testid="pdf-stale">{staleNote ?? 'Preview is from the last successful typeset'}</div>
         )}

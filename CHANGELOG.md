@@ -21,6 +21,30 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   (library access, group permissions Read Only), and says when a pasted key
   reads no group libraries. See the Zotero row in
   [deploy/README.md](deploy/README.md).
+- Typing `\end` or `\end{` lists the environments still open at the caret,
+  innermost first, so Enter closes the one you are in: `\end{itemize}`
+  inside a list, then `\end{document}`. Each entry names the line its
+  `\begin` is on. A `\begin` in a comment, in `\verb` or inside a verbatim
+  or listing body does not count, and the brace that came with `\end{` is
+  not doubled (#440).
+- **Dark pages** in the PDF preview header (the moon button) shows the
+  pages dark: the paper turns dark gray and black text light gray, with hues
+  kept, so a blue link stays blue. It only changes how this browser shows
+  the preview; the PDF file and its download stay as typeset. The setting is remembered
+  per browser. Photos and other images are inverted too (#436).
+- Pasting an image into a `.tex` file, a screenshot or a browser's Copy
+  image, opens **Insert pasted image**: it proposes
+  `figures/pasted-YYYYMMDD-HHMMSS.png` (any folder or name can be typed, the
+  project's folders are suggested), and **Wrap in a figure environment**
+  (on by default) adds `\centering`, an empty `\caption{}` and a
+  `\label{fig:…}`. **Save and insert** uploads the image and puts
+  `\includegraphics{…}` or the figure at the cursor, in Source and Visual
+  mode, with the path as TeX finds it from the main document. A name that
+  exists already is refused instead of overwritten. A paste that carries
+  text, such as a part of a web page or cells from a spreadsheet with a
+  picture of themselves, pastes the text as before. GIF, WebP and other
+  types TeX cannot read are saved as PNG. A read-only project takes no
+  paste (#438).
 - **Check references** in the Cite panel and the command palette compares
   each cited entry of the `.bib` files the paper loads with Crossref,
   OpenAlex, DBLP, doi.org and arXiv, and lists only the entries that match no real
@@ -70,6 +94,12 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   commit, the client it came through.
 
 ### Fixed
+- Enter on a line ending in `\begin{…}` closes the environment after its
+  brace, once. With the caret before the `}` that came with `{`, as after
+  typing an environment's name, the `\end{…}` went in front of that brace,
+  which then trailed the `\end`, and the `\begin` lost it; Enter at the start
+  of the line put an `\end{…}` before the `\begin`. Enter after a `\begin`
+  whose `\end` is already there now just starts a new line (#439).
 - HTML, CSS, JavaScript, R, Julia, MATLAB, shell, Stata, SQL, C and
   notebook files now open in the editor instead of the download panel, and
   the assistant's `project_structure` no longer marks them as binary while
