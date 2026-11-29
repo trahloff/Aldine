@@ -1,6 +1,7 @@
 import { EditorState, StateField } from '@codemirror/state';
 import { syntaxTree } from '@codemirror/language';
 import type { SyntaxNode, Tree } from '@lezer/common';
+import { resultKey } from './resultCommand';
 
 export interface RevealRange { from: number; to: number }
 
@@ -28,6 +29,8 @@ const UNIT_NAMES = new Set([
   ...CLOSED_UNITS,
   'BeginEnv', 'EndEnv', 'Caption', 'UrlCommand', 'Centering',
 ]);
+/** A closed unit by its name, or a \result{key} (an UnknownCommand the editor draws as a chip). */
+const isClosed = (n: SyntaxNode, doc: Doc) => CLOSED_UNITS.has(n.name) || resultKey(n, doc) !== null;
 // \item reveals only its marker token, and only from strictly inside it.
 const ITEM = 'Item';
 
@@ -62,7 +65,8 @@ function unitAt(doc: Doc, node: SyntaxNode, pos: number, caret: boolean): Reveal
   let found: RevealRange | null = null;
   for (let n: SyntaxNode | null = node; n; n = n.parent) {
     const inside = n.from < pos && pos < n.to;
-    if (CLOSED_UNITS.has(n.name) && !inside) {
+    const closed = isClosed(n, doc);
+    if (closed && !inside) {
       found = null;
       continue;
     }
@@ -70,7 +74,7 @@ function unitAt(doc: Doc, node: SyntaxNode, pos: number, caret: boolean): Reveal
     if (n.name === ITEM) {
       const tok = n.getChild('ItemCtrlSeq');
       if (tok && tok.from < pos && pos < itemMarkerEnd(doc, tok)) found = { from: tok.from, to: tok.to };
-    } else if (UNIT_NAMES.has(n.name) && (caret || inside)) {
+    } else if ((UNIT_NAMES.has(n.name) || closed) && (caret || inside)) {
       found = { from: n.from, to: n.to };
     }
   }
@@ -78,9 +82,9 @@ function unitAt(doc: Doc, node: SyntaxNode, pos: number, caret: boolean): Reveal
 }
 
 /** Whether `node` lies in a closed unit (itself included) that `pos` is not strictly inside. */
-function outsideClosed(node: SyntaxNode, pos: number): boolean {
+function outsideClosed(doc: Doc, node: SyntaxNode, pos: number): boolean {
   for (let n: SyntaxNode | null = node; n; n = n.parent) {
-    if (CLOSED_UNITS.has(n.name) && !(n.from < pos && pos < n.to)) return true;
+    if (isClosed(n, doc) && !(n.from < pos && pos < n.to)) return true;
   }
   return false;
 }
@@ -122,7 +126,7 @@ function revealAt(state: EditorState, tree: Tree, pos: number, caret: boolean, o
   const end = line.to - (line.text.length - line.text.trimEnd().length);
   if (start > end || (start === line.from && end === line.to) || (pos > start && pos < end)) return;
   for (let n: SyntaxNode | null = tree.resolveInner(start, 1); n && n.from === start; n = n.parent) {
-    if ((n.name === 'BeginEnv' || n.name === 'EndEnv' || n.name === 'Centering') && n.to === end && !outsideClosed(n, pos)) {
+    if ((n.name === 'BeginEnv' || n.name === 'EndEnv' || n.name === 'Centering') && n.to === end && !outsideClosed(state.doc, n, pos)) {
       pushUnique(out, { from: n.from, to: n.to });
     }
   }

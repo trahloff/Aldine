@@ -260,3 +260,95 @@ export function fileUrl(path: string, v?: number): string | null {
   if (!ctx) return null;
   return withBase(`/api/projects/${ctx.projectId}/file?branch=${encodeURIComponent(ctx.branch)}&path=${encodeURIComponent(path)}${v != null ? `&v=${v}` : ''}`);
 }
+
+/** Where aldine-results.sty reads \resultdef lines from without file=, relative to the root file's folder; then FLAT_VALUES_FILE. */
+export const RESULT_VALUES_FILE = 'results/values.tex';
+export const FLAT_VALUES_FILE = 'values.tex';
+let valuesParsed: { text: string; values: Map<string, string> } | null = null;
+
+/** A key as aldine-results.sty reads it: blanks dropped. */
+export const resultKeyOf = (raw: string) => raw.replace(/\s+/g, '');
+
+/**
+ * `\resultdef[pdf text]{key}{value}` definitions, as the package reads
+ * them: comments skipped outside a definition, a % inside its arguments a
+ * character. One pass: each brace group is read once, a value at most
+ * VALUE_MAX long.
+ */
+export function parseResultValues(text: string): Map<string, string> {
+  const VALUE_MAX = 2000;
+  const out = new Map<string, string>();
+  const skipSpace = (p: number) => { while (p < text.length && /\s/.test(text[p])) p++; return p; };
+  /** `open`...`close` at p: [content, end], or where the look stopped, so nothing is read twice. */
+  const group = (p: number, max: number, open = '{', close = '}'): [string, number] | number => {
+    if (text[p] !== open) return p;
+    let depth = 0;
+    const lim = Math.min(text.length, p + max + 2);
+    for (let i = p; i < lim; i++) {
+      const c = text[i];
+      if (c === '\\') { i++; continue; }
+      if (c === '{') depth++;
+      else if (c === '}') depth--;
+      if (open === '[' ? c === ']' && depth <= 0 : c === close && depth === 0) return [text.slice(p + 1, i), i + 1];
+    }
+    return lim;
+  };
+  const special = /\\resultdef(?![A-Za-z@])|%|\\./g;
+  for (let i = 0; i < text.length;) {
+    special.lastIndex = i;
+    const m = special.exec(text);
+    if (!m) break;
+    i = m.index + m[0].length;
+    if (m[0] === '%') { const nl = text.indexOf('\n', i); i = nl < 0 ? text.length : nl + 1; continue; }
+    if (m[0].length === 2) continue;
+    const opt = group(skipSpace(i), 1000, '[', ']');
+    if (typeof opt === 'number' && opt !== skipSpace(i)) { i = Math.max(i, opt); continue; }
+    const k = typeof opt === 'number' ? opt : opt[1];
+    const key = group(skipSpace(k), 200);
+    if (typeof key === 'number') { i = Math.max(i, key); continue; }
+    const value = group(skipSpace(key[1]), VALUE_MAX);
+    if (typeof value === 'number') { i = Math.max(key[1], value); continue; }
+    if (resultKeyOf(key[0])) out.set(resultKeyOf(key[0]), value[0]);
+    i = value[1];
+  }
+  return out;
+}
+
+/** The values file a preamble names with \usepackage[file=…]{aldine-results} or \resultsfile{…}; '' for none. */
+export function configuredValuesFile(preamble: string | null): string {
+  if (!preamble) return '';
+  const named = /\\resultsfile\s*\{([^{}]*)\}/.exec(preamble)?.[1]?.trim();
+  if (named) return named;
+  const pkgs = /\\usepackage\s*\[([^\]]*)\]\s*\{([^{}]*)\}/g;
+  let pkg: RegExpExecArray | null = null;
+  for (let m = pkgs.exec(preamble); m; m = pkgs.exec(preamble)) if (m[2].split(',').some((n) => n.trim() === 'aldine-results')) pkg = m;
+  for (const o of pkg ? pkg[1].split(',') : []) {
+    const eq = o.indexOf('=');
+    if (eq > 0 && o.slice(0, eq).trim() === 'file' && o.slice(eq + 1).trim()) return o.slice(eq + 1).trim();
+  }
+  return '';
+}
+
+export type ResultValue = { state: 'value'; value: string; file: string } | { state: 'missing'; file: string } | { state: 'loading' };
+
+/**
+ * The value \result{key} typesets, from the values file the package reads
+ * (file= or \resultsfile in the root preamble, else results/values.tex, else
+ * values.tex, from the root file's folder) as last read; read again when
+ * the listing says it changed. 'missing' when the file or the key is not
+ * there, 'loading' before the listing or the file arrived.
+ */
+export function resultValue(rawKey: string): ResultValue {
+  if (!ctx || !files || files.key !== `${ctx.projectId}::${ctx.branch}`) return { state: 'loading' };
+  const key = resultKeyOf(rawKey);
+  const configured = configuredValuesFile(currentRoot());
+  const nested = joinPath(ctx.rootDir, RESULT_VALUES_FILE);
+  const flat = joinPath(ctx.rootDir, FLAT_VALUES_FILE);
+  const file = configured ? joinPath(ctx.rootDir, configured) : !files.paths.has(nested) && files.paths.has(flat) ? flat : nested;
+  if (!files.paths.has(file)) return { state: 'missing', file };
+  const text = includedText(file);
+  if (included.get(file)?.text == null) return { state: 'loading' };
+  if (valuesParsed?.text !== text) valuesParsed = { text, values: parseResultValues(text) };
+  const value = valuesParsed.values.get(key);
+  return value === undefined ? { state: 'missing', file } : { state: 'value', value, file };
+}

@@ -14,7 +14,7 @@ session starts from what is written down instead of from what you paste in.
 | `FINDINGS.md` | What the project has established: the claim, the evidence, how sure you are, and a status (`open`, `checked`, `refuted`, `dead end`); optionally its kind (data, literature, interpretation). Newest last; a correction is a new entry, and refuted claims and dead ends stay. |
 | `DECISIONS.md` | What was decided, why, by whom, and when. |
 | `TASKS.md` | Open work, one line each, with an owner; ticked when done. |
-| `RESULTS.md` | Where each figure, table and number comes from: the script, its inputs, the file it writes, and for raw data the place it lives and its SHA-256. |
+| `RESULTS.md` | Where each figure, table and number comes from: the script, its inputs, the file it writes and optionally its SHA-256, and for raw data the place it lives and its SHA-256. Numbers reach the text through `\result{key}`; see [RESULTS.md](RESULTS.md). |
 
 Only these names at the project root count. A project can have any of
 them; none is required.
@@ -23,7 +23,8 @@ them; none is required.
 
 - **New project:** pick **Article with project memory** in the New project
   chooser. It is the Article template plus the four files, each with a
-  short note on its format.
+  short note on its format, and `aldine-results.sty` with an example
+  `results/values.tex` for numbers that come from your scripts.
 - **Existing project:** add the files yourself, or ask your assistant to.
   Files you already keep under these names (a `FINDINGS.md` in a repository
   you imported, for example) count as they are.
@@ -44,7 +45,10 @@ handshake (the MCP `instructions` field):
 - keep refuted claims and dead ends and write a correction as a new
   entry; never set a finding's status to `checked` or `refuted`: only a
   person does (the `project_structure` description says this too);
-- create the files only when the user asks.
+- create the files only when the user asks;
+- in a project that loads `aldine-results`, write a number a script
+  computed as `\result{key}`, never type it by hand, and leave the values
+  file to the person's script ([RESULTS.md](RESULTS.md)).
 
 Clients decide whether to show the instruction to their model. Claude does;
 others may not, so the same advice is in the `project_structure` tool
@@ -84,6 +88,12 @@ warnings; clicking one jumps to its line. It checks three things:
   committed the warning goes. Blame ignores whitespace and lines moved
   within the file, so reindenting or reordering entries does not move a
   status to whoever did that.
+
+With `RESULTS.md` at the root, the same panel (labelled **Results**) also
+lists results checks under the `.tex` files and `RESULTS.md`: figures
+without a row, `\result` keys without a value, outputs that are missing, no
+longer match their checksum, or were last changed by an assistant. They are
+described in [RESULTS.md](RESULTS.md).
 
 The warnings are read-only: they never change a file, block a save or a
 commit, and assistants are not shown them. They are worked out on the

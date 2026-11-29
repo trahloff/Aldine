@@ -28,6 +28,7 @@ import {
   itemHome, listItemEnter, markerOn, paragraphEnter, selectConstructBackward, selectConstructForward, visibleLineAbove,
 } from './commands';
 import { chipClicked, clickSequence, retargetsClick } from './clicks';
+import { resultKey } from './resultCommand';
 
 /** The construct a chip drawn at `at` stands for, as the atomic decorations have it. */
 function chipRange(view: EditorView, at: number): { from: number; to: number } | null {
@@ -201,7 +202,7 @@ function openAtCursor(view: EditorView): 'opened' | 'source' | null {
     return 'opened';
   }
   // a chip at the caret's edge opens its source, which arrows step over
-  const chip = innermost(state, pos, (n) => (n.name === 'Cite' || n.name === 'Ref' || n.name === 'FigureEnvironment') && (n.from === pos || n.to === pos));
+  const chip = innermost(state, pos, (n) => (n.name === 'Cite' || n.name === 'Ref' || n.name === 'FigureEnvironment' || resultKey(n, state.doc) !== null) && (n.from === pos || n.to === pos));
   if (chip) {
     view.dispatch({ selection: { anchor: chipCaret(state, chip.from) }, scrollIntoView: true });
     return 'opened';

@@ -29,7 +29,7 @@ import { warmVenueCache } from './catalog.js';
 import { PersonalRepoError, addPersonalRepo, loadPersonalRepos, personalLimit, personalStates, personalView, removePersonalRepo, startTemplateRepoRefresh, syncAllTemplateRepos, syncPersonalRepos, templateRepoStates, templateVisibleTo } from './templaterepos.js';
 import { addReference, fetchBibEntry, searchWorks } from './references.js';
 import { registerReferenceCheckRoutes } from './refcheck-routes.js';
-import { memoryWarnings } from './memory-lint.js';
+import { lintWarnings } from './results-lint.js';
 import { isVerifiedPath, VERIFIED_FILE } from './refcheck.js';
 import { bibIndex, labelIndex, wordCount } from './indexes.js';
 import { unzip, zipEntryCount, ZipError } from './unzip.js';
@@ -2873,13 +2873,14 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     }
   });
 
-  // The memory files' warnings (memory-lint.ts): read-only, from the text and its blame.
+  // The memory files' warnings (memory-lint.ts) and the results checks
+  // (results-lint.ts): read-only, from the text, the files and their history.
   app.get<{ Params: { id: string }; Querystring: Q }>('/api/projects/:id/memory/warnings', async (req, reply) => {
     const branch = req.query.branch || 'main';
     if (!BRANCH_RE.test(branch) || branch.includes('..')) return reply.code(400).send({ error: 'invalid branch name' });
     try {
       await gitops.ensureWorktree(req.params.id, branch);
-      return { warnings: await memoryWarnings(req.params.id, branch) };
+      return { warnings: await lintWarnings(req.params.id, branch) };
     } catch {
       return reply.code(404).send({ error: 'Project or branch not found' });
     }

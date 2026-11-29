@@ -6,8 +6,18 @@ import { IconChevronRight } from './Icons';
 export const LINTED_MEMORY_FILES = new Set(['FINDINGS.md', 'DECISIONS.md']);
 
 /**
- * Warnings on the open memory file, in the typesetting problems panel's
- * shape. Read-only: the server works them out from the text and its blame;
+ * Files the server may have warnings for: the memory files, and with
+ * RESULTS.md at the project root, RESULTS.md and the text (results-lint.ts).
+ * A .tex file asks only then: every pause in typing asks again.
+ */
+export const hasLintWarnings = (file: string, hasResults: boolean) => LINTED_MEMORY_FILES.has(file) || (hasResults && (file === 'RESULTS.md' || /\.tex$/i.test(file)));
+
+/** What the assistant check on RESULTS.md cannot see (docs/RESULTS.md). */
+export const RESULTS_BLIND_SPOT = 'Only assistants connected to Aldine are seen here: an assistant running on your own computer commits under your name.';
+
+/**
+ * Warnings on the open memory file, RESULTS.md or .tex file, in the
+ * typesetting problems panel's shape. Read-only: the server works them out from the text and its blame;
  * `version` changes whenever that may have moved (a save, a commit).
  */
 export default function MemoryWarnings({ project, branch, file, version, onJump }: {
@@ -28,7 +38,7 @@ export default function MemoryWarnings({ project, branch, file, version, onJump 
 
   const here = state?.key === key ? state.warnings.filter((w) => w.path === file) : [];
   if (!here.length) return null;
-  const label = `Memory: ${here.length} warning${here.length === 1 ? '' : 's'}`;
+  const label = `${LINTED_MEMORY_FILES.has(file) ? 'Memory' : 'Results'}: ${here.length} warning${here.length === 1 ? '' : 's'}`;
   return (
     <div className="errors" data-testid="memory-warnings" data-open={open ? 'true' : 'false'}>
       <div className="errors__head">
@@ -43,6 +53,7 @@ export default function MemoryWarnings({ project, branch, file, version, onJump 
           <span className="errors__msgwrap"><span className="errors__msg" title={w.message}>{w.message}</span></span>
         </button>
       ))}
+      {open && file === 'RESULTS.md' && <p className="errors__note" data-testid="results-blind-spot">{RESULTS_BLIND_SPOT}</p>}
     </div>
   );
 }

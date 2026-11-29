@@ -21,15 +21,15 @@ const MAX_LINE = 500;
  *  bold; an indented line belongs to the field above it. */
 const FIELD = /^ ?(?:[-*+] +)?(?:\*\*|__)?([A-Za-z]+(?: [A-Za-z]+){0,4})(?:\*\*|__)? *: *(?:\*\*|__)? *(.*)$/;
 const HEADING = /^#{2,6}\s+\S/;
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+export const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 /** A fence closes only with its own character, at least as long, and nothing after it. */
-const closesFence = (l: string, f: RegExpExecArray | null, open: string) =>
+export const closesFence = (l: string, f: RegExpExecArray | null, open: string) =>
   !!f && f[1][0] === open[0] && f[1].length >= open.length && !l.slice(f[0].length).trim();
 /** A status only a person may set (R15.2), once markup around it is gone. */
 const PERSON_STATUS = /^(checked|refuted)\b/i;
 const bare = (v: string) => v.trim().replace(/^[`*_]+/, '').replace(/[`*_]+$/, '').trim();
 const filled = (v: string) => v.trim() !== '';
-const tooLong = (l: string) => l.length > MAX_LINE;
+export const tooLong = (l: string) => l.length > MAX_LINE;
 
 interface Field { line: number; value: string }
 interface Section { line: number; fields: Map<string, Field> }
@@ -93,9 +93,9 @@ export function lintFindings(text: string, author: LineAuthor = () => undefined)
 }
 
 /** Table cells, split on the pipes that are not escaped (`\|` stays in a cell). */
-const cells = (row: string) => row.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
+export const cells = (row: string) => row.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
 const SEPARATOR_CELL = /^:?-+:?$/;
-const isSeparator = (row: string) => /^\s*\|/.test(row) && cells(row).every((c) => SEPARATOR_CELL.test(c));
+export const isSeparator = (row: string) => /^\s*\|/.test(row) && cells(row).every((c) => SEPARATOR_CELL.test(c));
 
 export function lintDecisions(text: string): Omit<MemoryWarning, 'path'>[] {
   const out: Omit<MemoryWarning, 'path'>[] = [];
@@ -127,9 +127,9 @@ export function lintDecisions(text: string): Omit<MemoryWarning, 'path'>[] {
 
 const utf8 = new TextDecoder();
 
-/** The warnings for the memory files at the branch root, in file order. */
-export async function memoryWarnings(projectId: string, branch: string): Promise<MemoryWarning[]> {
-  flushBranchDocs(projectId, branch);
+/** The warnings for the memory files at the branch root, in file order. Flushes open documents unless `flush` is false. */
+export async function memoryWarnings(projectId: string, branch: string, { flush = true }: { flush?: boolean } = {}): Promise<MemoryWarning[]> {
+  if (flush) flushBranchDocs(projectId, branch);
   const out: MemoryWarning[] = [];
   for (const file of LINTED_MEMORY_FILES) {
     if (!store.fileExists(projectId, branch, file)) continue;

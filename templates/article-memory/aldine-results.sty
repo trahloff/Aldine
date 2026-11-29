@@ -1,0 +1,140 @@
+% aldine-results.sty -- numbers in the text that come from your scripts.
+%
+% Copy this file next to your main .tex file (it works in any LaTeX
+% project, with or without Aldine) and load it with
+%
+%   \usepackage{aldine-results}
+%
+% Your analysis script writes results/values.tex, one line per value:
+%
+%   \resultdef{accuracy}{93.2\,\%}
+%   \resultdef{n-participants}{48}
+%   \resultdef[-0.41 ± 0.07]{shift}{\ensuremath{-0.41 \pm 0.07}}
+%
+% and the text says \result{accuracy} where the number goes. Rerun the
+% script and the paper follows. The optional [text] is what a PDF bookmark
+% shows when the value is in a section title (hyperref).
+%
+% A key with no value typesets as ??key in bold and gives a LaTeX warning,
+% like an undefined \ref; so does every key while the values file does not
+% exist. A key defined twice warns; the last value counts.
+%
+% Options:
+%   strict (or final)  an undefined key or a missing values file is an
+%                      error: the run fails instead of printing ??key
+%   file=PATH          read the values from PATH instead
+% \resultsfile{PATH} in the preamble does the same as file=PATH. Without
+% either, the package reads results/values.tex, or values.tex when that
+% does not exist (a journal upload that flattened the folders). Paths are
+% relative to the folder LaTeX runs in: the main file's folder with
+% latexmk -cd, Aldine, Overleaf and arXiv.
+%
+% \resultvalue{key} is the value by expansion alone, for arguments that are
+% expanded, like siunitx's \num{\resultvalue{n}}.
+%
+% Keys: letters, digits and - _ . : /; blanks around a key are ignored.
+% Values are LaTeX: escape # & _ $ { } ~ ^ \ in text (\#, \&, \_ ...). A
+% bare % in a value prints as %. A value goes in as written, so it must
+% suit the mode it is used in: a plain positive number works in text and
+% in math; wrap anything with a minus sign, \pm or units in
+% \ensuremath{...} (or use siunitx's \num and \qty in the value).
+%
+% Plain LaTeX: no shell escape, no other packages. MIT License, Aldine
+% contributors; see https://github.com/trahloff/Aldine/blob/main/docs/RESULTS.md
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{aldine-results}[2026/11/30 v1.1 Results linked to the text]
+
+\newif\ifaldine@strict
+\newif\ifaldine@missing
+\let\aldine@file\@empty
+
+% file=PATH arrives whole in \CurrentOption; split it at the first =.
+\def\aldine@option#1=#2=#3\@nil{%
+  \def\aldine@tmp{#1}\def\aldine@tmpb{file}%
+  \ifx\aldine@tmp\aldine@tmpb \def\aldine@file{#2}%
+  \else\PackageWarningNoLine{aldine-results}{Unknown option `\CurrentOption'}\fi}
+\DeclareOption{strict}{\aldine@stricttrue}
+\DeclareOption{final}{\aldine@stricttrue}
+\DeclareOption*{\expandafter\aldine@option\CurrentOption==\@nil}
+\ProcessOptions\relax
+
+\newcommand*\resultsfile[1]{\def\aldine@file{#1}}
+\@onlypreamble\resultsfile
+
+% A key as a string, blanks removed: \result{ acc } is \result{acc}.
+\def\aldine@key#1{\expandafter\zap@space\detokenize{#1} \@empty}
+
+\def\aldine@problem#1#2{%
+  \ifaldine@strict\PackageError{aldine-results}{#1}{#2}%
+  \else\PackageWarning{aldine-results}{#1}\fi}
+
+% \resultdef[pdf text]{key}{value}: global, so a value defined in a group
+% still counts. % reads as a character while the arguments are read, so a
+% stray % prints instead of eating the rest of the line.
+\newcommand\resultdef{\begingroup\catcode`\%=12 \@ifnextchar[\aldine@def{\aldine@def[]}}
+\def\aldine@def[#1]#2#3{%
+  \endgroup
+  \ifcsname aldine@result@\aldine@key{#2}\endcsname
+    \PackageWarning{aldine-results}{Result `\aldine@key{#2}' defined twice; the last value counts}%
+  \fi
+  \expandafter\gdef\csname aldine@result@\aldine@key{#2}\endcsname{#3}%
+  \expandafter\gdef\csname aldine@pdf@\aldine@key{#2}\endcsname{#1}}
+
+\protected\def\aldine@undefined#1{%
+  \global\aldine@missingtrue
+  \aldine@problem{Result `\aldine@key{#1}' undefined}%
+    {No \string\resultdef\space for this key in \aldine@read. Run the script that writes it.}%
+  \textbf{??}\texttt{\aldine@key{#1}}}
+
+% Robust, so \result works in captions and section titles; the value is
+% picked first and then typeset, so a value may end in a macro that takes
+% arguments.
+\DeclareRobustCommand\result[1]{%
+  \ifcsname aldine@result@\aldine@key{#1}\endcsname
+    \expandafter\@firstoftwo
+  \else
+    \expandafter\@secondoftwo
+  \fi
+  {\csname aldine@result@\aldine@key{#1}\endcsname}%
+  {\aldine@undefined{#1}}}
+
+% Expandable: the value's tokens; an undefined key leaves the (unexpandable) ??key marker.
+\newcommand*\resultvalue[1]{%
+  \ifcsname aldine@result@\aldine@key{#1}\endcsname
+    \csname aldine@result@\aldine@key{#1}\expandafter\endcsname
+  \else
+    \expandafter\aldine@undefined\expandafter{\detokenize{#1}}%
+  \fi}
+
+% hyperref bookmarks: the optional [text] of \resultdef, else the value, else ??key.
+\def\aldine@pdfresult#1{%
+  \ifcsname aldine@result@\aldine@key{#1}\endcsname
+    \expandafter\ifx\csname aldine@pdf@\aldine@key{#1}\endcsname\@empty
+      \csname aldine@result@\aldine@key{#1}\endcsname
+    \else
+      \csname aldine@pdf@\aldine@key{#1}\endcsname
+    \fi
+  \else ??\aldine@key{#1}\fi}
+
+\def\aldine@read{results/values.tex}
+\AtBeginDocument{%
+  \@ifpackageloaded{hyperref}{\pdfstringdefDisableCommands{%
+    \let\result\aldine@pdfresult\let\resultvalue\aldine@pdfresult}}{}%
+  \ifx\aldine@file\@empty
+    \IfFileExists{results/values.tex}{}{%
+      \IfFileExists{values.tex}{\def\aldine@read{values.tex}}{}}%
+  \else
+    \let\aldine@read\aldine@file
+  \fi
+  \InputIfFileExists{\aldine@read}{}{%
+    \aldine@problem{No file \aldine@read: every \string\result\space shows its key}%
+      {Run the script that writes it, or name the file with file=... .}}}
+
+\def\aldine@summary{%
+  \ifaldine@missing
+    \PackageWarningNoLine{aldine-results}{There were undefined results}%
+  \fi}
+% Next to LaTeX's own "There were undefined references", at the very end.
+\@ifundefined{AddToHook}{\AtEndDocument{\aldine@summary}}{\AddToHook{enddocument/info}{\aldine@summary}}
+
+\endinput
