@@ -46,9 +46,13 @@ export function registerReferenceCheckRoutes(app: FastifyInstance, deps: {
     const branch = await branchOf(req, reply, req.body?.branch);
     if (!branch) return;
     const meta = await store.readMeta(req.params.id);
-    const lookups = lookupsEnabled() && !meta.referenceCheck?.off;
+    let lookups = lookupsEnabled() && !meta.referenceCheck?.off;
     if (lookups && !meta.referenceCheck?.consentedAt) {
-      return reply.code(409).send({ error: 'Agree to the lookups for this project first', code: 'consent' });
+      // Consent covers sending titles and DOIs; with nothing to send, the local checks run without asking.
+      if ((await checkView(req.params.id, branch)).pending > 0) {
+        return reply.code(409).send({ error: 'Agree to the lookups for this project first', code: 'consent' });
+      }
+      lookups = false;
     }
     if (!(await refCheckLimiter.take(clientKey(req, reqUser(req)?.id)))) {
       return reply.code(429).send({ error: 'You started several checks in a row; wait a few minutes before the next one' });

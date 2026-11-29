@@ -57,6 +57,16 @@ await store.writeMeta(meta);
 process.env.ALDINE_REFERENCE_CHECK = 'on';
 let res = await call('POST', base, ada.headers, { branch: 'main' });
 eq([res.statusCode, res.json().code], [409, 'consent'], 'a run before the project\'s consent is refused');
+
+// ---- nothing to send (the only \cite is in a comment): the local checks run without consent ----
+const Q = (await call('POST', '/api/projects', ada.headers, { name: 'Draft' })).json().id;
+await call('PUT', `/api/projects/${Q}/file`, ada.headers, { branch: 'main', path: 'main.tex', content: '\\documentclass{article}\\begin{document}\n% \\cite{a}\n\\bibliography{refs}\\end{document}\n' });
+await call('PUT', `/api/projects/${Q}/file`, ada.headers, { branch: 'main', path: 'refs.bib', content: '@article{a, author = {Doe, J.}, title = {A paper}, year = {2020}}\n' });
+eq((await call('GET', `/api/projects/${Q}/references/check?branch=main`, ada.headers)).json().pending, 0, 'an entry cited only in a comment is not sent');
+eq((await call('POST', `/api/projects/${Q}/references/check`, ada.headers, { branch: 'main' })).statusCode, 202, 'with nothing to send a run needs no consent');
+await run.idle();
+const qv = (await call('GET', `/api/projects/${Q}/references/check?branch=main`, ada.headers)).json();
+eq([qv.result?.lookups?.state, qv.project?.consented], ['off', false], 'it made no lookups and recorded no consent');
 process.env.ALDINE_REFERENCE_CHECK = 'off';
 
 // ---- access tokens: read the result, never run, consent, mark or suggest ----
