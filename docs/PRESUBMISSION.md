@@ -73,7 +73,9 @@ committed under your name, one commit per mark, nothing else in it:
 The item id is a hash of what was flagged (the check, the file and the
 line's text, or for a reference the key, the entry's hash and the class),
 not its line number: adding lines above keeps the mark, editing the flagged
-line voids it. **Reopen** removes the line.
+line voids it. **Reopen** removes the line. The file's columns and the item
+ids are experimental: they may change until the maintainer declares the
+panel stable, and a changed id shows the item as open again.
 
 **Why a committed file and not server-side storage.** The marks are a
 record of who decided what about the paper. In git that record is
