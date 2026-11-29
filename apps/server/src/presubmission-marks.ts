@@ -78,11 +78,12 @@ export function withMarkLine(raw: string | null, id: string, mark: (Mark & { wha
 }
 
 /** What git and the attestation trailer say about a line (attestation-read.ts). */
-export interface LineWitness { committed: boolean; agent: boolean; attester: { id: string; name: string } | null; staleKey?: true }
+export interface LineWitness { committed: boolean; agent: boolean; attester: { id: string; name: string } | null; staleKey?: true; keyError?: true }
 
 /** Why a line without a valid attestation does not count. */
 export function notCountedReason(who: LineWitness | undefined, what: string, action: string): string {
   if (!who || !who.committed) return `${what} is not committed yet, so it does not count.`;
+  if (who.keyError) return `${what} cannot be checked: the server cannot read its attestation key, so nothing counts. Ask the administrator.`;
   if (who.agent) return `${what} was written by an assistant, so it does not count.`;
   if (who.staleKey) return `${what} was attested with a key this server no longer has (its attestation key changed), so it does not count; do it again.`;
   return `${what} was not written by ${action} under a person's account, so it does not count.`;

@@ -113,6 +113,13 @@ async function touchesPersonMarks(req: any, projectId: string): Promise<string |
     const c = await comments.getComment(projectId, req.params.cid).catch(() => null);
     return c ? marksFileOf(c.file) : null;
   }
+  // a revert writes what the reverted commits touched: a removed mark brought back, an attested one taken away
+  if (req.routeOptions.url === '/api/projects/:id/revert' && Array.isArray(b.hashes)) {
+    for (const h of b.hashes.slice(0, 200)) {
+      if (typeof h !== 'string') continue;
+      for (const f of await gitops.pathsOfCommit(projectId, h)) { const m = marksFileOf(f); if (m) return m; }
+    }
+  }
   return null;
 }
 

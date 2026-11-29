@@ -1220,6 +1220,13 @@ export async function attestedCommits(id: string, branch: string, file: string, 
   return out;
 }
 
+/** The paths a commit changed (for a merge, against its first parent). */
+export async function pathsOfCommit(id: string, hash: string): Promise<string[]> {
+  if (!/^[0-9a-f]{4,40}$/.test(hash)) return [];
+  const raw = await git(repoDir(id)).raw(['show', '-m', '--first-parent', '--name-only', '--format=', hash, '--']).catch(() => '');
+  return raw.split('\n').map((l) => l.trim()).filter(Boolean);
+}
+
 export interface CommitDetails { tree: string; parent: string; time: number; message: string }
 
 /** Tree, first parent, committer time (seconds) and full message of each commit, by hash. */

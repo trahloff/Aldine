@@ -14,7 +14,7 @@ import {
   type RefEntry, type BibParseError, type CitationScan, type CheckClass, type TrailStep, type Service, type DuplicateGroup, type VerifiedLine, type WorkRecord,
 } from './refcheck.js';
 import { Lookups, checkEntry, type EntryOutcome } from './refcheck-lookup.js';
-import { attestationTrailer } from './attestation.js';
+import { attestationTrailer, keyId } from './attestation.js';
 import { attestedLines } from './attestation-read.js';
 
 /** ALDINE_REFERENCE_CHECK: lookups on (default) or off for the whole instance; the local checks run either way. */
@@ -412,6 +412,7 @@ export class RefCheckError extends Error {
  */
 export async function markVerified(projectId: string, branch: string, key: string, author: gitops.CommitAuthor, attesterId: string): Promise<{ key: string; hash: string; commit: string | null }> {
   const person = gitops.authorName(author) ?? '';
+  try { keyId(); } catch { throw new RefCheckError(503, 'The server cannot read its attestation key, so nothing can be marked; ask the administrator'); }
   const out = await gitops.withRepoLock(projectId, async () => {
     flushBranchDocs(projectId, branch);
     const g = await gather(projectId, branch);

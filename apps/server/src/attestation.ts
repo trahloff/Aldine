@@ -23,6 +23,8 @@ export const ATTEST_TRAILER = 'Aldine-Attested-by';
 /** Without sign-in there is no account: the instance's one anonymous person. */
 export const ANONYMOUS_ATTESTER = 'anonymous';
 const SECRET_FILE = 'attestation-secret';
+/** Ids of every key this server has used, one per line: a trailer from one of them that is not the current one is stale, any other is not ours. */
+const KEYS_FILE = 'attestation-keys';
 const MIN_SECRET_BYTES = 32;
 /** Trailers read from one commit: a message with thousands of them costs no more than one with eight. */
 export const MAX_TRAILERS = 8;
@@ -60,8 +62,25 @@ function loadKey(): Buffer {
   return key;
 }
 
+let known: Set<string> | null = null;
+
+/** Records the current key's id among the ids this server has used, once per process. */
+function rememberKey(): Set<string> {
+  if (known) return known;
+  const file = path.join(config.metaRoot, KEYS_FILE);
+  let ids: string[] = [];
+  try { ids = fs.readFileSync(file, 'utf8').split('\n').map((l) => l.trim()).filter((l) => /^[0-9a-f]{8}$/.test(l)); } catch { /* first key */ }
+  known = new Set(ids);
+  const id = keyId();
+  if (!known.has(id)) {
+    known.add(id);
+    try { fs.mkdirSync(config.metaRoot, { recursive: true }); fs.appendFileSync(file, `${id}\n`, { mode: 0o600 }); } catch { /* the list is a courtesy for the reason shown, not a check */ }
+  }
+  return known;
+}
+
 /** Test hook: forget the loaded key, as a restart with another key would. */
-export function resetKeyForTest(): void { key = null; }
+export function resetKeyForTest(): void { key = null; known = null; }
 
 /** The short id the trailer names its key by. */
 export function keyId(): string {
@@ -86,6 +105,7 @@ function mac(userId: string, a: AttestedLine): string {
 /** The trailer line for one attested line of a commit with this tree and parent. */
 export function attestationTrailer(userId: string, a: AttestedLine): string {
   if (!ID_RE.test(userId)) throw new Error('attester id has characters a trailer cannot carry');
+  rememberKey();
   return `${ATTEST_TRAILER}: ${userId} ${keyId()} ${mac(userId, a)}`;
 }
 
@@ -107,16 +127,17 @@ export type Verdict = { userId: string } | { stale: true } | { mismatch: true } 
 
 /**
  * Whether one of `trailers` attests this line: the user id; `stale` when a
- * trailer is signed with a key this server no longer has; `mismatch` when
- * it names this key but does not match (copied from another commit, or the
- * line changed); null without a trailer.
+ * trailer is signed with a key this server used before and no longer has;
+ * `mismatch` otherwise (copied from another commit, the line changed, or a
+ * key this server never had); null without a trailer.
  */
 export function verifyTrailers(trailers: Trailer[], a: AttestedLine): Verdict {
   if (!trailers.length) return null;
   const current = keyId();
+  const retired = rememberKey();
   let stale = false;
   for (const t of trailers) {
-    if (t.keyId !== current) { stale = true; continue; }
+    if (t.keyId !== current) { if (retired.has(t.keyId)) stale = true; continue; }
     const want = Buffer.from(mac(t.userId, a), 'hex');
     const got = Buffer.from(t.mac, 'hex');
     if (got.length === want.length && crypto.timingSafeEqual(got, want)) return { userId: t.userId };

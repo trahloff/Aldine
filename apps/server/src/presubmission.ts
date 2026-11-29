@@ -7,7 +7,7 @@ import { lintWarnings } from './results-lint.js';
 import { checkView } from './refcheck-run.js';
 import { FENCE, closesFence, cells, isSeparator } from './memory-lint.js';
 import { MARKS_FILE, parseMarks, withMarkLine, markLineText, countingItemMarks, notCountedReason, type Mark, type MarkAction, type MarkLine } from './presubmission-marks.js';
-import { attestationTrailer, parseTrailers, verifyTrailers } from './attestation.js';
+import { attestationTrailer, parseTrailers, verifyTrailers, keyId } from './attestation.js';
 import { attestedLines, attesterName, type LineWitness } from './attestation-read.js';
 import { scanHiddenText, SCANNED_FILE, MAX_FILE_BYTES, MAX_FILES, type HiddenKind, type ScanResult } from './hidden-text.js';
 
@@ -174,15 +174,16 @@ const REMOVED_LOOKBACK = 20;
 async function readSignOff(projectId: string, branch: string): Promise<PresubmissionView['signOff']> {
   const text = store.fileExists(projectId, branch, DECISIONS_FILE) ? readText(projectId, branch, DECISIONS_FILE) : null;
   const lines = text ? signOffLines(text) : [];
-  const out = lines.length
-    ? latestSignOff(lines, await attestedLines(projectId, branch, DECISIONS_FILE, text!, lines.map((l) => l.line)))
-    : { latest: null, ignored: [], removed: [] };
+  const witness = lines.length ? await attestedLines(projectId, branch, DECISIONS_FILE, text!, lines.map((l) => l.line)) : () => undefined;
+  const out: PresubmissionView['signOff'] = lines.length ? latestSignOff(lines, witness) : { latest: null, ignored: [], removed: [] };
   if (out.latest) {
     const since = await gitops.changesSince(projectId, branch, out.latest.hash, [DECISIONS_FILE, MARKS_FILE, 'references.verified']);
     if (since) out.latest.since = since;
   }
   // a newer attested sign-off whose row is gone: deleting it must not quietly make an older one current
-  const present = new Set((text ?? '').split('\n').map((l) => l.replace(/\r$/, '')));
+  // a row is still there only as a row of the table (the parser that decides what counts) that blames to the commit that wrote it
+  const textLines = (text ?? '').split('\n').map((l) => l.replace(/\r$/, ''));
+  const present = new Set(lines.filter((l) => l.row).map((l) => `${textLines[l.line - 1]}\0${witness(l.line)?.hash ?? ''}`));
   const after = out.latest ? Date.parse(out.latest.at) / 1000 : 0;
   const commits = (await gitops.attestedCommits(projectId, branch, DECISIONS_FILE, REMOVED_LOOKBACK)).filter((c) => c.time >= after && c.hash !== out.latest?.hash);
   if (commits.length) {
@@ -192,7 +193,7 @@ async function readSignOff(projectId: string, branch: string): Promise<Presubmis
       if (!d) continue;
       const trailers = parseTrailers(d.message);
       for (const row of c.added) {
-        if (present.has(row) || !/\|\s*checked for submission to\s/i.test(row)) continue;
+        if (present.has(`${row}\0${c.hash}`) || !/\|\s*checked for submission to\s/i.test(row)) continue;
         const v = verifyTrailers(trailers, { projectId, file: DECISIONS_FILE, line: row, tree: d.tree, parent: d.parent });
         if (!v || !('userId' in v)) continue;
         const venue = venueOf(/^Checked for submission to (.+)$/.exec(c.subject)?.[1] ?? '');
@@ -260,10 +261,12 @@ export const scanRuns = { n: 0 };
 
 /** The files to scan, read and scanned, or the cached scan when nothing changed. Callers flush open documents first. */
 async function scanBranch(projectId: string, branch: string) {
-  const listed = store.listFiles(projectId, branch).filter((f) => f.type === 'file' && SCANNED_FILE.test(f.path) && !isHiddenPath(f.path) && !f.binary)
-    .sort((a, b) => a.path.localeCompare(b.path));
+  const all = store.listFiles(projectId, branch).filter((f) => f.type === 'file' && !isHiddenPath(f.path));
+  const listed = all.filter((f) => SCANNED_FILE.test(f.path) && !f.binary).sort((a, b) => a.path.localeCompare(b.path));
   const key = `${projectId}\0${branch}`;
-  const sig = [await gitops.branchHead(projectId, branch), ...listed.map((f) => `${f.path}:${f.mtime}:${f.size}`)].join('\n');
+  const meta = await store.readMeta(projectId);
+  // every file, not only the scanned ones: a finding covers the files its text reads in
+  const sig = [await gitops.branchHead(projectId, branch), meta.rootFile, ...all.map((f) => `${f.path}:${f.mtime}:${f.size}`)].join('\n');
   const hit = scanCache.get(key);
   if (hit && hit.sig === sig) return hit;
   const files: Array<{ path: string; text: string }> = [];
@@ -280,7 +283,9 @@ async function scanBranch(projectId: string, branch: string) {
     files.push({ path: f.path, text });
   }
   scanRuns.n++;
-  const entry = { sig, scan: scanHiddenText(files), skipped, files: new Map(files.map((f) => [f.path, f.text.split('\n')])) };
+  const sizes = new Map(all.map((f) => [f.path, f.size ?? 0]));
+  const readIn = (p: string) => (sizes.has(p) && (sizes.get(p) ?? 0) <= MAX_FILE_BYTES ? readText(projectId, branch, p) : null);
+  const entry = { sig, scan: scanHiddenText(files, { root: meta.rootFile, readFile: readIn }), skipped, files: new Map(files.map((f) => [f.path, f.text.split('\n')])) };
   scanCache.delete(key);
   if (scanCache.size >= SCAN_CACHE_MAX) scanCache.delete(scanCache.keys().next().value!);
   scanCache.set(key, entry);
@@ -322,15 +327,15 @@ async function itemsOf(projectId: string, branch: string) {
 
   // hidden text
   const scanned = await scanBranch(projectId, branch);
-  // the id covers every line of what is flagged (the construct and the text it hides), and which
-  // copy it is among identical ones: a changed payload or a pasted copy is a new item
+  // the id covers all of what is flagged (every line of the construct and the text it hides, the
+  // macros and files it reads) and which copy it is among identical ones: a changed payload or a
+  // pasted copy is a new item
   const copies = new Map<string, number>();
   for (const h of scanned.scan.findings) {
-    const span = (scanned.files.get(h.file) ?? []).slice(h.line - 1, h.endLine).map((l) => l.replace(/\r$/, '')).join('\n');
-    const key = `${h.kind}\0${h.file}\0${span}`;
+    const key = `${h.kind}\0${h.file}\0${h.extent}`;
     const n = copies.get(key) ?? 0;
     copies.set(key, n + 1);
-    items.push({ id: itemId('hidden', h.kind, h.file, span, String(n)), section: 'hidden', kind: h.kind as HiddenKind, file: h.file, line: h.line, message: h.message, snippet: h.snippet });
+    items.push({ id: itemId('hidden', h.kind, h.file, h.extent, String(n)), section: 'hidden', kind: h.kind as HiddenKind, file: h.file, line: h.line, message: h.message, snippet: h.snippet });
   }
 
   // one item per id
@@ -375,6 +380,11 @@ export class PresubmissionError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
+/** Fails before anything is written when the attestation key cannot be read. */
+function keyReadable(): void {
+  try { keyId(); } catch { throw new PresubmissionError(503, 'The server cannot read its attestation key, so nothing can be marked; ask the administrator'); }
+}
+
 /** Who attests: the account id for the trailer, the name and identity for the commit. */
 export interface Attester { id: string; author: gitops.CommitAuthor }
 
@@ -388,6 +398,7 @@ export async function markItem(projectId: string, branch: string, id: string, ac
   const person = gitops.authorName(who.author) ?? '';
   const why = safe(reason).slice(0, MAX_REASON);
   if (action === 'dismissed' && !why) throw new PresubmissionError(400, 'Say why you dismiss it');
+  if (action !== 'reopen') keyReadable();
   const { items } = await itemsOf(projectId, branch);
   const item = items.find((i) => i.id === id);
   if (!item && action !== 'reopen') throw new PresubmissionError(404, 'This item is not flagged any more; check again');
@@ -415,6 +426,7 @@ export async function markItem(projectId: string, branch: string, id: string, ac
 export async function signOff(projectId: string, branch: string, venue: string, who: Attester): Promise<{ commit: string | null }> {
   const v = safe(venue).slice(0, MAX_VENUE);
   if (!v) throw new PresubmissionError(400, 'Name the venue');
+  keyReadable();
   const person = gitops.authorName(who.author) ?? '';
   const { items } = await itemsOf(projectId, branch);
   const open = items.filter((i) => !i.mark).length;

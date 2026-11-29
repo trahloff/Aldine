@@ -11,6 +11,8 @@ export interface LineWitness {
   attester: { id: string; name: string } | null;
   /** A trailer is there but signed with a key this server no longer has. */
   staleKey?: true;
+  /** The server could not read its attestation key: nothing counts. */
+  keyError?: true;
   hash: string;
   /** Committer time of that commit, in seconds; Infinity for an uncommitted line. */
   time: number;
@@ -46,13 +48,19 @@ export async function attestedLines(projectId: string, branch: string, file: str
     if (!b.committed) { resolved.set(n, { committed: false, agent: false, attester: null, hash: '', time: Infinity }); continue; }
     const d = details.get(b.hash);
     const content = all[n - 1].replace(/\r$/, '');
-    const v = d && content.trim() && content.length <= MAX_LINE
-      ? verifyTrailers(trailers.get(b.hash) ?? [], { projectId, file, line: content, tree: d.tree, parent: d.parent })
-      : null;
+    let v: ReturnType<typeof verifyTrailers> = null;
+    let keyError = false;
+    try {
+      if (d && content.trim() && content.length <= MAX_LINE) v = verifyTrailers(trailers.get(b.hash) ?? [], { projectId, file, line: content, tree: d.tree, parent: d.parent });
+    } catch (err) {
+      // fail closed: a key that cannot be read attests nothing, and the view still answers
+      keyError = true;
+      console.error('[attestation] the key could not be read:', (err as Error)?.message || err);
+    }
     const id = v && 'userId' in v ? v.userId : null;
     resolved.set(n, {
       committed: true, agent: gitops.isAgentAuthor(b.author), attester: id ? { id, name: await nameOf(id) } : null,
-      ...(v && 'stale' in v ? { staleKey: true as const } : {}), hash: b.hash, time: d?.time ?? 0,
+      ...(v && 'stale' in v ? { staleKey: true as const } : {}), ...(keyError ? { keyError: true as const } : {}), hash: b.hash, time: d?.time ?? 0,
     });
   }
   return (n) => resolved.get(n);

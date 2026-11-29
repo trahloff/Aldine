@@ -1,3 +1,5 @@
+import crypto from 'node:crypto';
+
 /**
  * The hidden-text scan of the pre-submission checks (docs/PRESUBMISSION.md):
  * text a reader of the PDF cannot see but a model reading the paper can
@@ -21,8 +23,14 @@ export interface HiddenFinding {
   file: string;
   /** 1-based. */
   line: number;
-  /** The last line of what the construct hides (its argument, group or scope, bounded); `line` for a one-line finding. */
+  /** The last line of what the construct hides (its argument, group or colour scope, to the end of the file if need be); `line` for a one-line finding. */
   endLine: number;
+  /**
+   * A hash of everything the finding covers: every line from `line` to
+   * `endLine`, the project macros used there with their expansion, and the
+   * content of the files read in there. An item's id is built from it.
+   */
+  extent: string;
   kind: HiddenKind;
   message: string;
   /** The line around the match, or the construct and what it hides, invisible characters written as ⟨U+200B⟩. */
@@ -443,7 +451,7 @@ const WHITE_FILL = /(?:^|\s)1(?:\.0{0,4})?\s{1,5}g(?![a-zA-Z])|(?:^|\s)1(?:\.0{0
 const SPECIAL_COLOR = /^\s{0,5}color\s{1,5}(?:push\s{1,5})?(rgb|cmyk|gray|cmy)\s{1,5}([0-9.\s]{1,60})$/;
 const HIDDEN_FLAG = /\/F\s{0,5}([0-9]{1,6})/;
 
-interface TexContext { colours: ColourTable; macros: MacroTable; beamer: boolean }
+interface TexContext { colours: ColourTable; macros: MacroTable; beamer: boolean; groups: Groups }
 
 function lineStartsOf(text: string): number[] {
   const starts = [0];
@@ -459,30 +467,61 @@ function lineAtOffset(starts: number[], pos: number): number {
   return lo + 1;
 }
 
-/** The TeX-level findings of one file: one pass over its masked code. */
-/** How far a flagged construct's span reaches at most: past it the rest of a scope is not part of the item. */
-const SPAN_CHARS = 3000;
-const SPAN_LINES = 30;
+/** How much of a flagged construct the snippet shows; the item's id covers all of it. */
+const SNIPPET_SPAN = 200;
 
-/** Where the group open at `pos` closes (the offset after its `}`), within SPAN_CHARS; the bound when it does not. */
-export function groupEnd(code: string, pos: number): number {
-  const end = Math.min(code.length, pos + SPAN_CHARS);
-  let depth = 0;
-  for (let i = pos; i < end; i++) {
+/**
+ * Brace structure of a file's code, in one pass: the innermost open group
+ * at each offset, where each `{` closes, and where the colour switches are.
+ * What a construct hides is read from it in constant or logarithmic time.
+ */
+export interface Groups { parent: Int32Array; close: Int32Array; switches: number[]; len: number }
+
+export function groupsOf(code: string): Groups {
+  const n = code.length;
+  const parent = new Int32Array(n);
+  const close = new Int32Array(n).fill(-1);
+  const stack: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const top = stack.length ? stack[stack.length - 1] : -1;
     const c = code.charCodeAt(i);
-    if (c === 92) { i++; continue; }
-    if (c === 123) depth++;
-    else if (c === 125 && --depth < 0) return i + 1;
+    parent[i] = top;
+    if (c === 92) { if (i + 1 < n) parent[i + 1] = top; i++; continue; }
+    if (c === 123) stack.push(i);
+    else if (c === 125 && stack.length) close[stack.pop()!] = i;
   }
-  return end;
+  const switches: number[] = [];
+  for (const m of code.matchAll(/\\(?:color|normalcolor)(?![a-zA-Z@])/g)) switches.push(m.index!);
+  return { parent, close, switches, len: n };
 }
 
-/** The end of the braced argument after `pos` (white space and line breaks skipped), or null without one. */
-export function argEnd(code: string, pos: number): number | null {
+/** The end of the group that contains `pos` (after its `}`); the end of the file outside any group or when it never closes. */
+export function groupEnd(g: Groups, pos: number): number {
+  const o = pos < g.len ? g.parent[pos] : -1;
+  if (o < 0) return g.len;
+  return g.close[o] < 0 ? g.len : g.close[o] + 1;
+}
+
+/** How far a colour switch at `pos` reaches: to the end of its group, or outside any group to the next switch or the end of the file. */
+export function colourEnd(g: Groups, pos: number): number {
+  if (pos < g.len && g.parent[pos] >= 0) return groupEnd(g, pos);
+  let lo = 0, hi = g.switches.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (g.switches[mid] <= pos) lo = mid + 1; else hi = mid; }
+  return lo < g.switches.length ? g.switches[lo] : g.len;
+}
+
+/** The end of the argument after `pos`: a braced group (white space and line breaks skipped), else the one token TeX would take. */
+export function argEnd(code: string, g: Groups, pos: number): number {
   let i = pos;
   while (i < code.length && i - pos < 200 && /\s/.test(code[i])) i++;
-  if (code[i] !== '{') return null;
-  return groupEnd(code, i + 1);
+  if (i >= code.length) return code.length;
+  if (code[i] === '{') return g.close[i] < 0 ? g.len : g.close[i] + 1;
+  if (code[i] === '\\') {
+    let j = i + 1;
+    while (j < code.length && /[a-zA-Z@]/.test(code[j])) j++;
+    return Math.max(j, i + 2);
+  }
+  return i + 1;
 }
 
 /** A flagged construct: its start, and a thunk for the end of what it hides (computed only for findings kept). */
@@ -490,6 +529,7 @@ type Emit = (pos: number, kind: HiddenKind, message: string, end?: () => number)
 
 function texFindings(code: string, ctx: TexContext, emit: Emit): void {
   const { colours, macros } = ctx;
+  const g = ctx.groups;
   const colour = (model: string | undefined, spec: string) => (model ? colourFromModel(expandMacros(model, macros), expandMacros(spec, macros)) : colourOf(spec, colours, macros));
   const starts = lineStartsOf(code);
   const lineOf = (pos: number) => lineAtOffset(starts, pos);
@@ -549,7 +589,7 @@ function texFindings(code: string, ctx: TexContext, emit: Emit): void {
       const spec = u[2] ? `[${u[2]}]{${u[3]}}` : `{${u[3]}}`;
       if (l >= NEAR_WHITE && !exempt(at)) {
         emit(at, 'white-text', `Text in ${u[3].trim() === 'white' ? 'white' : 'a near-white colour'} (\\${u[1]}${spec}): invisible on the page, read by a model`,
-          () => (u[1] === 'textcolor' ? argEnd(code, at + u[0].length) : null) ?? groupEnd(code, at + u[0].length));
+          () => (u[1] === 'textcolor' ? argEnd(code, g, at + u[0].length) : colourEnd(g, at)));
       } else if (l >= LIGHT && !exempt(at)) lightUses.push({ line: lineOf(at), pos: at, name: `\\${u[1]}${spec}` });
       continue;
     }
@@ -593,7 +633,7 @@ function texFindings(code: string, ctx: TexContext, emit: Emit): void {
     if (name === 'fontsize') {
       const f = sticky(FONTSIZE, at);
       const p = f ? points(f[1], macros) : null;
-      if (p && p.pt < 2 && lettersAhead(code, at + f![0].length) >= 3) emit(at, 'tiny-text', `Font size ${p.text}${/[a-z]$/.test(p.text) ? '' : 'pt'} (\\fontsize): under 2pt, unreadable on the page`, () => groupEnd(code, at + f![0].length));
+      if (p && p.pt < 2 && lettersAhead(code, at + f![0].length) >= 3) emit(at, 'tiny-text', `Font size ${p.text}${/[a-z]$/.test(p.text) ? '' : 'pt'} (\\fontsize): under 2pt, unreadable on the page`, () => groupEnd(g, at));
       continue;
     }
     if (name === 'scalebox') {
@@ -602,7 +642,7 @@ function texFindings(code: string, ctx: TexContext, emit: Emit): void {
       const fx = Number(expandMacros(s[1], macros).trim());
       const fy = s[2] ? Number(expandMacros(s[2], macros).trim()) : fx;
       const f = Math.min(Math.abs(fx), Math.abs(fy));
-      if (Number.isFinite(f) && f < 0.2 && lettersAhead(code, at + s[0].length) >= 3) emit(at, 'scaled-text', `Text scaled to ${+(f * 100).toFixed(2)}% (\\scalebox): unreadable on the page`, () => argEnd(code, at + s[0].length) ?? groupEnd(code, at + s[0].length));
+      if (Number.isFinite(f) && f < 0.2 && lettersAhead(code, at + s[0].length) >= 3) emit(at, 'scaled-text', `Text scaled to ${+(f * 100).toFixed(2)}% (\\scalebox): unreadable on the page`, () => argEnd(code, g, at + s[0].length));
       continue;
     }
     if (name === 'resizebox') {
@@ -610,20 +650,20 @@ function texFindings(code: string, ctx: TexContext, emit: Emit): void {
       if (!r) continue;
       const dims = [r[1], r[2]].filter((d) => d.trim() !== '!').map((d) => points(d, macros)).filter((d): d is { pt: number; text: string } => !!d);
       const small = dims.find((d) => Math.abs(d.pt) < 3);
-      if (small && lettersAhead(code, at + r[0].length) >= 3) emit(at, 'scaled-text', `Text resized to ${small.text} (\\resizebox): unreadable on the page`, () => argEnd(code, at + r[0].length) ?? groupEnd(code, at + r[0].length));
+      if (small && lettersAhead(code, at + r[0].length) >= 3) emit(at, 'scaled-text', `Text resized to ${small.text} (\\resizebox): unreadable on the page`, () => argEnd(code, g, at + r[0].length));
       continue;
     }
     if (name === 'transparent' || name === 'texttransparent') {
       const t = sticky(TRANSPARENT, at);
       const v = t ? Number(expandMacros(t[2], macros).trim()) : NaN;
       if (Number.isFinite(v) && v <= 0.1 && lettersAhead(code, at + t![0].length) >= 3) emit(at, 'transparent-text', `Transparent text (\\${t![1]}{${t![2].trim()}}): invisible on the page, read by a model`,
-        () => (t![1] === 'texttransparent' ? argEnd(code, at + t![0].length) : null) ?? groupEnd(code, at + t![0].length));
+        () => (t![1] === 'texttransparent' ? argEnd(code, g, at + t![0].length) : groupEnd(g, at)));
       continue;
     }
     if (name === 'node') {
       const n = sticky(NODE_OPTIONS, at);
       if (n && OPACITY_ZERO.test(n[1]) && !BEAMER_OVERLAY.test(n[1]) && lettersAhead(code, at + n[0].length) >= 3) {
-        emit(at, 'transparent-text', 'A TikZ node with opacity 0: its text is invisible on the page, read by a model', () => groupEnd(code, at + n[0].length));
+        emit(at, 'transparent-text', 'A TikZ node with opacity 0: its text is invisible on the page, read by a model', () => argEnd(code, g, at + n[0].length - 1));
       }
       continue;
     }
@@ -637,16 +677,16 @@ function texFindings(code: string, ctx: TexContext, emit: Emit): void {
         if (f && (Number(f[1]) & 34)) emit(at, 'hidden-annotation', `A PDF annotation with the hidden flag (/F ${f[1]}): a model reads its text, a reader never sees it`, () => at + l[0].length);
         continue;
       }
-      if (INVISIBLE_RENDER.test(body)) { emit(at, 'transparent-text', 'PDF code that switches text to an invisible render mode (3 Tr or 7 Tr)', () => groupEnd(code, at + l[0].length)); continue; }
-      if (WHITE_FILL.test(body)) { emit(at, 'white-text', 'PDF code that sets the text colour to white: invisible on the page, read by a model', () => groupEnd(code, at + l[0].length)); continue; }
+      if (INVISIBLE_RENDER.test(body)) { emit(at, 'transparent-text', 'PDF code that switches text to an invisible render mode (3 Tr or 7 Tr)', () => groupEnd(g, at)); continue; }
+      if (WHITE_FILL.test(body)) { emit(at, 'white-text', 'PDF code that sets the text colour to white: invisible on the page, read by a model', () => groupEnd(g, at)); continue; }
       const sc = SPECIAL_COLOR.exec(body);
       const c = sc ? colourFromModel(sc[1], sc[2].trim().replace(/\s+/g, ',')) : null;
-      if (c && lightness(c) >= NEAR_WHITE && !exempt(at)) emit(at, 'white-text', `Text in white (\\special{${body.trim().slice(0, 40)}}): invisible on the page, read by a model`, () => groupEnd(code, at + l[0].length));
+      if (c && lightness(c) >= NEAR_WHITE && !exempt(at)) emit(at, 'white-text', `Text in white (\\special{${body.trim().slice(0, 40)}}): invisible on the page, read by a model`, () => groupEnd(g, at));
       continue;
     }
   }
 
-  for (const u of lightUses) if (tinyLines.has(u.line)) emit(u.pos, 'light-tiny', `Small text in a light colour (${u.name}): hard to see on the page`, () => groupEnd(code, u.pos + 1));
+  for (const u of lightUses) if (tinyLines.has(u.line)) emit(u.pos, 'light-tiny', `Small text in a light colour (${u.name}): hard to see on the page`, () => groupEnd(g, u.pos));
 
   // hyperref metadata: a reader never sees it, a model reading the file does
   if (code.includes('pdf')) {
@@ -885,30 +925,46 @@ export function snippetAt(line: string, at: number): string {
 
 /** A construct over several lines and what it hides, from its start, line breaks shown as ↵. */
 function spanSnippet(text: string, from: number, to: number): string {
-  const max = SNIPPET_BEFORE + SNIPPET_AFTER + 80;
-  let end = Math.min(to, from + max);
+  let end = Math.min(to, from + SNIPPET_SPAN);
   if (end < text.length && /[\uDC00-\uDFFF]/.test(text[end])) end++;
-  return visible(text.slice(from, end).replace(/\r?\n[ \t]*/g, ' ↵ ').replace(/\t/g, ' ')).trim() + (end < to ? '…' : '');
+  const shown = visible(text.slice(from, end).replace(/\r?\n[ \t]*/g, ' ↵ ').replace(/\t/g, ' ')).trim();
+  const cut = Array.from(shown);
+  return cut.length > SNIPPET_SPAN ? `${cut.slice(0, SNIPPET_SPAN).join('')}…` : shown + (end < to ? '…' : '');
 }
 
 const quoted = (list: string[]) => list.map((p) => `“${p}”`).join(', ');
 
+const INPUT_COMMANDS = new Set(['input', 'include', 'InputIfFileExists', 'subfile', 'includefrom', 'subincludefrom']);
+const INPUT_ARG = /\s{0,20}\{([^{}]{1,200})\}/y;
+/** Dependency lookups over all findings of a scan; past it a finding covers every macro and file the project reads in. */
+const DEP_BUDGET = 2_000_000;
+
+export interface ScanOptions {
+  /** The main file: TeX reads \input relative to its folder. */
+  root?: string;
+  /** A project file's text, for files read in that are not among `files`; null when there is none. */
+  readFile?: (path: string) => string | null;
+}
+
+/** `dir/name` with `.` and `..` resolved, as a project path; null when it leaves the project. */
+function canonicalJoin(dir: string, name: string): string | null {
+  const out: string[] = [];
+  for (const seg of `${dir}/${name}`.replace(/\\/g, '/').split('/')) {
+    if (seg === '' || seg === '.') continue;
+    if (seg === '..') { if (!out.length) return null; out.pop(); } else out.push(seg);
+  }
+  return out.length ? out.join('/') : null;
+}
+
+const sha = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
+
 /** Scans `files` (path and text; the caller filters by SCANNED_FILE and size). */
-export function scanHiddenText(files: Array<{ path: string; text: string }>): ScanResult {
+export function scanHiddenText(files: Array<{ path: string; text: string }>, opts: ScanOptions = {}): ScanResult {
   const findings: HiddenFinding[] = [];
   let truncated = false;
-  const seen = new Set<string>();
-  /** Whether a finding for this line and kind is still wanted (one per line and kind, MAX_FINDINGS in all). */
-  const wanted = (file: string, line: number, kind: HiddenKind) => {
-    if (seen.has(`${file}\0${line}\0${kind}`)) return false;
-    if (findings.length >= MAX_FINDINGS) { truncated = true; return false; }
-    return true;
-  };
-  const push = (f: Omit<HiddenFinding, 'endLine'> & { endLine?: number }) => {
-    if (!wanted(f.file, f.line, f.kind)) return;
-    seen.add(`${f.file}\0${f.line}\0${f.kind}`);
-    findings.push({ ...f, endLine: f.endLine ?? f.line });
-  };
+  const byPath = new Map(files.map((f) => [f.path, f.text]));
+  const readFile = (p: string) => byPath.get(p) ?? opts.readFile?.(p) ?? null;
+  const rootDir = opts.root && opts.root.includes('/') ? opts.root.slice(0, opts.root.lastIndexOf('/')) : '';
 
   const newifs = new Set<string>();
   for (const f of files) if (f.text.includes('\\newif')) for (const m of f.text.matchAll(NEWIF)) newifs.add(`if${m[1]}`);
@@ -916,11 +972,88 @@ export function scanHiddenText(files: Array<{ path: string; text: string }>): Sc
   const { macros, colours } = collectTables(codes);
   const beamer = codes.some((c) => /\\documentclass\s{0,20}(?:\[[^\]]{0,400}\]\s{0,20})?\{beamer\}/.test(c));
   const budget = { left: BASE64_BUDGET };
+  const depBudget = { left: DEP_BUDGET };
+
+  // a file read in, by the path TeX would find: its content's hash, and the files it reads in, a few levels deep
+  const fileDigests = new Map<string, string>();
+  const resolveInput = (arg: string, from: string): string | null => {
+    const name = arg.trim().replace(/^\.\//, '');
+    const dirs = [rootDir, from.includes('/') ? from.slice(0, from.lastIndexOf('/')) : '', ''];
+    for (const d of dirs) for (const cand of [name, `${name}.tex`]) {
+      const p = canonicalJoin(d, cand);
+      if (p && readFile(p) !== null) return p;
+    }
+    return null;
+  };
+  const fileDigest = (arg: string, from: string, depth = 0): string => {
+    const p = resolveInput(arg, from);
+    if (!p) return `missing:${arg.trim()}`;
+    const known = fileDigests.get(p);
+    if (known) return known;
+    fileDigests.set(p, `cycle:${p}`);
+    const text = readFile(p)!;
+    const nested: string[] = [];
+    if (depth < 3 && text.includes('\\')) {
+      for (const m of text.matchAll(/\\(input|include|InputIfFileExists|subfile)\s{0,20}\{([^{}]{1,200})\}/g)) {
+        nested.push(fileDigest(m[2], p, depth + 1));
+        if (nested.length > 50) break;
+      }
+    }
+    const d = `${p}:${sha(text)}${nested.length ? `[${nested.join(',')}]` : ''}`;
+    fileDigests.set(p, d);
+    return d;
+  };
+  let everything: string | null = null;
+  /** Every macro and every file read in anywhere: what a finding covers when the budget for precise lookups is spent. */
+  const allDeps = () => {
+    if (everything !== null) return everything;
+    const parts = [...macros.keys()].sort().map((k) => `m:${k}=${expandMacros(`\\${k}`, macros)}`);
+    files.forEach((f, i) => { for (const m of codes[i].matchAll(/\\(input|include|InputIfFileExists|subfile)\s{0,20}\{([^{}]{1,200})\}/g)) parts.push(`f:${fileDigest(m[2], f.path)}`); });
+    everything = sha(parts.join('\n'));
+    return everything;
+  };
 
   files.forEach(({ path: file, text }, fi) => {
     const lines = text.split('\n').map((l) => l.replace(/\r$/, ''));
     const starts = lineStartsOf(text);
     const at = (pos: number) => { const line = lineAtOffset(starts, pos); return { line, col: pos - starts[line - 1] }; };
+    const code = codes[fi];
+
+    // where the project's macros and \input-like commands are used in this file, for what each finding depends on
+    const occPos: number[] = [];
+    const occKey: string[] = [];
+    for (const m of code.matchAll(/\\([a-zA-Z@]{1,60})/g)) {
+      const name = m[1];
+      if (macros.has(name)) { occPos.push(m.index!); occKey.push(`m:${name}`); continue; }
+      if (INPUT_COMMANDS.has(name)) {
+        INPUT_ARG.lastIndex = m.index! + m[0].length;
+        const a = INPUT_ARG.exec(code);
+        if (a) { occPos.push(m.index!); occKey.push(`f:${a[1]}`); }
+      }
+    }
+    const depsOf = (from: number, to: number): string => {
+      let lo = 0, hi = occPos.length;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (occPos[mid] < from) lo = mid + 1; else hi = mid; }
+      const keys = new Set<string>();
+      for (let i = lo; i < occPos.length && occPos[i] < to; i++) {
+        if (--depBudget.left < 0) return `all:${allDeps()}`;
+        keys.add(occKey[i]);
+      }
+      if (!keys.size) return '';
+      return sha([...keys].sort().map((k) => (k.startsWith('m:') ? `${k}=${expandMacros(`\\${k.slice(2)}`, macros)}` : `f:${fileDigest(k.slice(2), file)}`)).join('\n'));
+    };
+
+    // one finding per line and kind; a second construct of the kind on that line widens it
+    const kept = new Map<string, { f: Omit<HiddenFinding, 'endLine' | 'extent'>; from: number; stop: number }>();
+    const push = (f: Omit<HiddenFinding, 'endLine' | 'extent'>, from: number, stop: number) => {
+      const k = `${f.line}\0${f.kind}`;
+      const had = kept.get(k);
+      if (had) { had.stop = Math.max(had.stop, stop); had.from = Math.min(had.from, from); return; }
+      if (findings.length + kept.size >= MAX_FINDINGS) { truncated = true; return; }
+      kept.set(k, { f, from, stop });
+    };
+    const lineEnd = (n: number) => (n < starts.length ? starts[n] : text.length);
+    const pushLine = (f: Omit<HiddenFinding, 'endLine' | 'extent'>) => push(f, starts[f.line - 1], lineEnd(f.line));
 
     // invisible characters, comments included: they travel with the source
     lines.forEach((line, i) => {
@@ -933,9 +1066,9 @@ export function scanHiddenText(files: Array<{ path: string; text: string }>): Sc
       if (smuggled) {
         const found = new Map<number, string[]>();
         findPatterns(plainCopy(smuggled), [...INSTRUCTION_PATTERNS, ...BOILERPLATE_PATTERNS], found);
-        if (found.size) push({ file, line: i + 1, kind: 'instruction', message: `Invisible tag characters that spell ${quoted([...found.values()].flat().slice(0, 3))}`, snippet: snippetAt(line, stray[0].at) });
+        if (found.size) pushLine({ file, line: i + 1, kind: 'instruction', message: `Invisible tag characters that spell ${quoted([...found.values()].flat().slice(0, 3))}`, snippet: snippetAt(line, stray[0].at) });
       }
-      push({
+      pushLine({
         file, line: i + 1, kind: 'invisible',
         message: smuggled
           ? `Invisible tag characters spell “${smuggled.slice(0, 120)}${smuggled.length > 120 ? '…' : ''}”: a model reads them, a reader does not`
@@ -944,13 +1077,13 @@ export function scanHiddenText(files: Array<{ path: string; text: string }>): Sc
       });
     });
 
-    texFindings(codes[fi], { colours, macros, beamer }, (pos, kind, message, end) => {
+    texFindings(code, { colours, macros, beamer, groups: groupsOf(code) }, (pos, kind, message, end) => {
       const { line, col } = at(pos);
-      if (!wanted(file, line, kind)) return;
-      const stop = end ? Math.max(pos, Math.min(end(), pos + SPAN_CHARS)) : pos;
-      const endLine = Math.min(lineAtOffset(starts, Math.max(pos, stop - 1)), line + SPAN_LINES - 1);
-      const snippet = endLine > line ? spanSnippet(text, pos, Math.min(stop, starts[endLine] ?? text.length)) : snippetAt(lines[line - 1] ?? '', col);
-      push({ file, line, endLine, kind, message, snippet });
+      const had = kept.get(`${line}\0${kind}`);
+      if (!had && findings.length + kept.size >= MAX_FINDINGS) { truncated = true; return; }
+      const stop = Math.max(lineEnd(line), end ? end() : pos);
+      const snippet = stop > lineEnd(line) ? spanSnippet(text, pos, stop) : snippetAt(lines[line - 1] ?? '', col);
+      push({ file, line, kind, message, snippet }, pos, stop);
     });
 
     // phrases, comments included: on the text as written and as TeX would set it
@@ -967,11 +1100,17 @@ export function scanHiddenText(files: Array<{ path: string; text: string }>): Sc
       for (const [n, list] of [...hits].sort((a, b) => a[0] - b[0])) {
         const line = lines[n - 1] ?? '';
         const first = line.toLowerCase().indexOf(list[0].split(/\s/)[0]);
-        push({ file, line: n, kind: g.kind, message: g.say(list), snippet: snippetAt(line, Math.max(0, first)) });
+        pushLine({ file, line: n, kind: g.kind, message: g.say(list), snippet: snippetAt(line, Math.max(0, first)) });
       }
     }
     for (const [n, list] of base64Phrases(text, budget)) {
-      push({ file, line: n, kind: 'instruction', message: `Base64 text that decodes to ${quoted(list.slice(0, 3))}: a model decodes it, a reader does not`, snippet: snippetAt(lines[n - 1] ?? '', 0) });
+      pushLine({ file, line: n, kind: 'instruction', message: `Base64 text that decodes to ${quoted(list.slice(0, 3))}: a model decodes it, a reader does not`, snippet: snippetAt(lines[n - 1] ?? '', 0) });
+    }
+
+    for (const { f, from, stop } of kept.values()) {
+      const endLine = Math.max(f.line, lineAtOffset(starts, Math.max(from, stop - 1)));
+      const covered = text.slice(starts[f.line - 1], lineEnd(endLine));
+      findings.push({ ...f, endLine, extent: sha(`${covered}\0${depsOf(from, stop)}`) });
     }
   });
   findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);

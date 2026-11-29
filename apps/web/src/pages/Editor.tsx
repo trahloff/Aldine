@@ -1964,7 +1964,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         },
       },
       { id: 'share', group: 'Project', title: 'Share or download the PDF…', run: () => setShareOpen(true) },
-      ...(!asGuest ? [{ id: 'presubmission', group: 'Project', title: 'Check before submission…', keywords: 'submit submission hidden text white invisible prompt injection references sign off venue', run: () => setPresubOpen(true) }] : []),
+      ...(!asGuest ? [{ id: 'presubmission', group: 'Project', title: 'Check before submission…', keywords: 'submit submission hidden text white invisible prompt injection sign off venue', run: () => setPresubOpen(true) }] : []),
       { id: 'about', group: 'View', title: 'About Aldine and its source code', run: () => setAboutOpen(true) },
       { id: 'connect-claude', group: 'View', title: 'Connect Claude or ChatGPT (MCP connector)…', run: () => setConnectOpen(true) },
       ...(visualFile

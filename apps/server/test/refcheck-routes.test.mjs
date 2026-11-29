@@ -111,7 +111,7 @@ const markWitness = async () => {
 };
 eq((await markWitness())?.attester?.name, 'Ada Lovelace', 'it is attested, under her account');
 
-// ---- a token reverting a removal brings the line back, not its attestation ----
+// ---- reverting a removal: refused to a token; a person's revert brings the line back, not its attestation ----
 {
   const { execFileSync } = await import('node:child_process');
   const gitops = await import('../src/gitops.ts');
@@ -121,7 +121,8 @@ eq((await markWitness())?.attester?.name, 'Ada Lovelace', 'it is attested, under
   eq((await put('references.verified', before.split('\n').filter((l) => !l.startsWith('a\t')).join('\n'))).statusCode, 200, 'the owner removes the line');
   eq((await call('POST', `/api/projects/${P}/commit`, ada.headers, { branch: 'main', message: 'Remove the mark' })).statusCode, 200, 'and commits');
   const removal = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: wt, encoding: 'utf8' }).trim();
-  eq((await call('POST', `/api/projects/${P}/revert`, bearer, { branch: 'main', hashes: [removal] })).statusCode, 200, 'a token reverts the removal');
+  eq((await call('POST', `/api/projects/${P}/revert`, bearer, { branch: 'main', hashes: [removal] })).statusCode, 403, 'a token cannot revert a commit that touched references.verified');
+  eq((await call('POST', `/api/projects/${P}/revert`, ada.headers, { branch: 'main', hashes: [removal] })).statusCode, 200, 'the owner can');
   const w = await markWitness();
   check(w?.committed && !w.attester, `the restored line is not attested (got ${JSON.stringify(w)})`);
   res = await call('POST', `${base}/verify`, ada.headers, { branch: 'main', key: 'a' });

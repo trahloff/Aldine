@@ -154,7 +154,11 @@ names the key by a short id. The key is not the PDF-link signing secret:
 rotating that one leaves marks counting. Changing or losing the attestation
 key makes every existing mark and sign-off stop counting, and the panel
 says so ("attested with a key this server no longer has") instead of
-blaming the person; mark again to re-attest. Several app nodes must share
+blaming the person; mark again to re-attest. The ids of the keys the server
+has used are kept in `META_DIR/attestation-keys`; only those count as an
+old key, so a pulled commit naming some other key reads as not attested. If
+the key file cannot be read, nothing counts, the panel says the server
+cannot read its key, and marking is refused until it is fixed. Several app nodes must share
 `META_DIR` or set `ALDINE_ATTESTATION_SECRET` to the same value. Only the
 final paragraph of a commit message is read for trailers, at most eight. Only
 three routes write it, and only for a signed-in person, never for an access
@@ -181,11 +185,23 @@ remote state, for example) brings back the marks attested in it, including
 ones reopened since. A new branch always starts from a branch, never from a
 commit hash, so this cannot be done through Aldine's own branch menu or API.
 
-A flagged construct that spans several lines (a colour group, an argument on
-the next line, a size group) is one item over all its lines, and its snippet
-shows what it hides. Its id covers every one of those lines and which copy
-it is among identical ones, so changing the hidden text reopens a dismissed
-item, and a pasted copy is a new item.
+A flagged construct is one item over everything it hides, and its id covers
+all of it, with no cap: a colour or size group to its closing brace (the end
+of the file if it never closes), a `\textcolor` or `\scalebox` argument
+(braced, or the one token TeX takes), a colour switch outside any group to
+the next colour switch or the end of the file. When that text uses the
+project's macros or reads files in (`\input`, `\include`,
+`\InputIfFileExists`, `\subfile`, resolved from the main file's folder as
+TeX does, a few levels deep), the id also covers the macros' expansion and
+the files' content; a file that is missing is part of the id as missing.
+Two constructs of one kind on one line are one item over both. The id also
+says which copy it is among identical ones. So changing the hidden text,
+directly, in a macro or in a file read in, reopens a dismissed item, and a
+pasted copy is a new item. Only the snippet is cut short.
+
+An access token cannot revert a commit that touched `submission.checked` or
+`references.verified`; a person can, and the line a revert brings back does
+not count.
 
 ## Sign-off
 
@@ -201,7 +217,9 @@ sits in the file), how many commits and files changed since it (the record
 files left out), and the sign-off lines no older than it that do not count.
 A newer attested sign-off whose row was deleted or changed since is listed
 as no longer in DECISIONS.md, so removing the newest row cannot quietly make
-an older one current. Signing off needs no item to be closed: it records
+an older one current. A row counts as still there only as a row of the
+decisions table that blames to the commit that wrote it: the same text in a
+code block, or pasted back by another commit, does not. Signing off needs no item to be closed: it records
 what you decided.
 
 **Limits of marks and sign-offs.** They are records, not proof. They show
