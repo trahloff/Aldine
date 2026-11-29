@@ -486,6 +486,23 @@ export const MEMORY_FILES = [
   { path: 'RESULTS.md', holds: 'results' },
 ] as const;
 
+/** Commits project_structure shows, newest first: enough to see what changed
+ *  since the newest memory entry without a separate history call. */
+const HISTORY_COMMITS = 10;
+
+/** One commit as orientation needs it: `by` is the person (for an assistant
+ *  commit, the one it was made for, when known; never the server's own
+ *  "Aldine" identity, which names nobody), `assistant` the client. */
+export function historyRow(c: gitops.LogEntry): { commit: string; date: string; subject: string; by?: string; assistant?: string } {
+  const agent = gitops.isAgentAuthor(c.author);
+  const people = agent ? (c.onBehalfOf ? [c.onBehalfOf] : []) : [c.author, ...(c.coAuthors ?? [])].filter((n) => n && n !== 'Aldine');
+  return {
+    commit: c.hash.slice(0, 7), date: c.date.slice(0, 10), subject: c.message,
+    ...(people.length ? { by: people.join(', ') } : {}),
+    ...(agent ? { assistant: c.client || gitops.AGENT_COMMIT_AUTHOR } : {}),
+  };
+}
+
 export function registerTools(server: McpServer, identity: McpIdentity, ctx: ToolContext = { publicBase: config.publicUrl }): void {
   const base = ctx.publicBase.replace(/\/$/, '');
   const csp = viewerCsp(base);
@@ -594,7 +611,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
 
   server.registerTool('project_structure', {
     ...annotate('Show a project\'s files', READ),
-    description: 'File tree of a project branch plus rootFile, engine, memory (the project memory files that exist: FINDINGS.md, DECISIONS.md, TASKS.md, RESULTS.md at the root; read them before you work and add to them as you learn), and contentVersion (pass it as base_version to edit_file, write_file or a batch_write entry — a write is refused only when its own file changed after that version). Call it before working in a project you have not read yet.',
+    description: 'File tree of a project branch plus rootFile, engine, memory (the project memory files that exist: FINDINGS.md, DECISIONS.md, TASKS.md, RESULTS.md at the root; read them before you work and add to them as you learn), history (the last 10 commits, newest first: commit, date, subject, by — the person — and assistant, the client, on an assistant commit; what changed since the newest memory entry), and contentVersion (pass it as base_version to edit_file, write_file or a batch_write entry — a write is refused only when its own file changed after that version). Call it before working in a project you have not read yet.',
     inputSchema: { project: projectParam, branch: branchParam },
   }, async ({ project, branch = 'main' }) => {
     try {
@@ -604,7 +621,8 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       const files = store.listFiles(meta.id, branch).map((f) => ({ path: f.path, type: f.type, size: f.size, ...(f.type === 'file' ? { binary: !!f.binary } : {}) }));
       const present = new Set(files.filter((f) => f.type === 'file').map((f) => f.path));
       const memory = MEMORY_FILES.filter((m) => present.has(m.path)).map((m) => ({ ...m }));
-      return ok({ files, rootFile: meta.rootFile, engine: meta.engine, memory, contentVersion: contentVersion(meta.id, branch), ...(await echo(meta.id, branch)) });
+      const history = (await gitops.log(meta.id, branch, HISTORY_COMMITS).catch(() => [])).map(historyRow);
+      return ok({ files, rootFile: meta.rootFile, engine: meta.engine, memory, history, contentVersion: contentVersion(meta.id, branch), ...(await echo(meta.id, branch)) });
     } catch (err) { return toolError(err, { project, branch }); }
   });
 

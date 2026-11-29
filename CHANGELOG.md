@@ -23,6 +23,19 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   `ALDINE_CROSSREF_MAILTO`. See [docs/REFERENCE_CHECK.md](docs/REFERENCE_CHECK.md).
 - MCP tool `check_references` (experimental): the last stored reference
   check of a branch. It never starts a check or a lookup.
+- Project memory findings have a **Status** (`open`, `checked`, `refuted`,
+  `dead end`) and an optional **Kind** (data, literature, interpretation) in
+  the article-memory template; entries without them stay valid. Assistants
+  are told to keep refuted claims and dead ends, write a correction as a new
+  entry, and leave `checked` and `refuted` to a person.
+- A **Memory** warnings panel under `FINDINGS.md` and `DECISIONS.md` in the
+  editor: a finding without evidence, a decision that names no person, and a
+  `checked` or `refuted` status last set in an assistant's commit (read from
+  git blame). Read-only; click a warning to go to its line. See
+  [docs/PROJECT_MEMORY.md](docs/PROJECT_MEMORY.md).
+- MCP `project_structure` returns `history`: the branch's last 10 commits
+  with short hash, date, subject, the person and, for an assistant's
+  commit, the client it came through.
 
 ### Fixed
 - Git commands run through the server again stop at the data directory. Since
