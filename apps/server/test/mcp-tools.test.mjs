@@ -855,6 +855,31 @@ check(body.branch === 'main' && typeof body.head === 'string', 'list_citations e
   check(body.result === null && body.enabled === true && body.running === null, `check_references before any run: no result (got ${JSON.stringify(body)})`);
   check(outside.length === 0, `check_references sends nothing out (sent ${outside.join(', ')})`);
   check(body.branch === 'main', 'check_references echoes the branch');
+
+  // with a stored result: returned as stored, no fetch, no new run
+  const run = await import('../src/refcheck-run.ts');
+  check(run.startCheck(p1.id, 'main', 'Someone', false).started, 'a local-only run to store a result');
+  await run.idle();
+  const stored = run.readStored(p1.id, 'main');
+  let fetched = 0;
+  globalThis.fetch = (url, init) => { if (!/^https?:\/\/127\.0\.0\.1[:/]/.test(String(url))) fetched++; return realFetch(url, init); };
+  try {
+    ({ body } = await call('check_references', { project: p1.id }));
+  } finally { globalThis.fetch = realFetch; }
+  check(body.result && body.result.finishedAt === stored.finishedAt && body.result.lookups.state === 'off', `check_references returns the stored result (got ${JSON.stringify(body.result)?.slice(0, 200)})`);
+  check(body.running === null && fetched === 0, 'it starts no run and sends nothing');
+  check(run.readStored(p1.id, 'main').finishedAt === stored.finishedAt, 'and stores no new result');
+
+  // no write tool touches references.verified
+  for (const [tool, args] of [
+    ['write_file', { project: p1.id, path: 'references.verified', content: 'a\t0000000000000000\tX\t2026-01-01\n' }],
+    ['write_file', { project: p1.id, path: 'References.Verified', content: 'x\n' }],
+    ['batch_write', { project: p1.id, message: 'm', files: [{ path: 'references.verified', content: 'x\n' }] }],
+  ]) {
+    const r = await call(tool, args);
+    check(r.isError && /references\.verified records what a person checked/.test(r.body), `${tool} ${args.path ?? args.files[0].path} is refused (got ${JSON.stringify(r.body).slice(0, 160)})`);
+  }
+  check(!store.fileExists(p1.id, 'main', 'references.verified'), 'and nothing was written');
 }
 
 // list_labels: sees a label written moments ago through the flushed index

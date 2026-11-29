@@ -86,6 +86,34 @@ Some text between entries is a comment.
   check(!s.nociteAll, 'no \\nocite{*}');
   check(s.bibitems.has('manual'), '\\bibitem keys are collected');
   check(rc.scanCitations([{ path: 'x.tex', text: '\\nocite{*}' }]).nociteAll, '\\nocite{*} is noticed');
+  const hidden = String.raw`\citetext{see also} \verb|\cite{inverb}| \footcitetext{ft}
+\begin{verbatim}
+\cite{inverbatim}
+\end{verbatim}
+\begin{lstlisting}
+\cite{inlisting}
+\end{lstlisting}
+\begin{minted}{latex}
+\cite{inminted}
+\end{minted}
+\begin{comment}
+\cite{incomment}
+\end{comment}
+\iffalse \cite{iniffalse} \fi
+\cite{after}`;
+  const h = rc.scanCitations([{ path: 'm.tex', text: hidden }]);
+  eq([...h.cited.keys()].sort(), ['after', 'ft'], '\\citetext is no key list; verbatim, listings, minted, comment, \\iffalse and \\verb are not read');
+  eq(h.cited.get('after').line, 15, 'line numbers survive the masking');
+}
+
+// ---- braced values: only \{ and \} are escapes for the depth, as in biber ----
+{
+  const { entries, errors } = rc.parseBibliography('@article{a, title = {Ends in a backslash \\\\}, year = {2020}}\n@article{b, title = {T}}', 'x.bib');
+  eq(errors, [], 'a value ending in \\\\ is read');
+  eq(entries.map((e) => e.key), ['a', 'b'], 'and the next entry too');
+  eq(entries[0].own.year, '2020', 'the field after it is intact');
+  const lit = rc.parseBibliography('@article{c, title = {A \\{ brace}}', 'y.bib');
+  eq(lit.entries[0]?.own.title, 'A \\{ brace', 'an escaped brace does not count');
 }
 
 // ---- normalisation and comparison ----
@@ -182,14 +210,24 @@ const record = (o) => ({ source: 'Crossref', url: 'https://doi.org/10.1/x', titl
   text = rc.withVerifiedLine(text, { key: 'b', hash: 'fedcba9876543210', person: 'Ada', date: '2026-11-29' });
   text = rc.withVerifiedLine(text, { key: 'a', hash: '1111111111111111', person: 'Bob', date: '2026-11-30' });
   const lines = rc.parseVerified(text);
-  eq(lines.map((l) => [l.key, l.hash, l.person]), [['b', 'fedcba9876543210', 'Ada'], ['a', '1111111111111111', 'Bob']], 'one line per key, the newest kept, tabs out of the name');
-  const blame = { [lines[0].line]: { committed: true, agent: false }, [lines[1].line]: { committed: true, agent: true } };
-  const marks = rc.countingMarks(lines, (n) => blame[n], (k) => ({ a: '1111111111111111', b: 'fedcba9876543210' })[k]);
-  eq([...marks.keys()], ['b'], 'a line an assistant committed does not count');
-  const stale = rc.countingMarks(lines, () => ({ committed: true, agent: false }), () => 'ffffffffffffffff');
-  eq(stale.size, 0, 'an edited entry voids its mark');
-  const uncommitted = rc.countingMarks(lines, () => ({ committed: false, agent: false }), (k) => ({ a: '1111111111111111', b: 'fedcba9876543210' })[k]);
-  eq(uncommitted.size, 0, 'an uncommitted line does not count yet');
+  eq(lines.map((l) => [l.key, l.hash, l.person]), [['a', '1111111111111111', 'Bob'], ['b', 'fedcba9876543210', 'Ada']], 'one line per key, replaced in place, tabs out of the name');
+  const hashes = (k) => ({ a: '1111111111111111', b: 'fedcba9876543210' })[k];
+  const by = { [lines[0].line]: { committed: true, author: 'Assistant', agent: true }, [lines[1].line]: { committed: true, author: 'Ada', agent: false } };
+  eq([...rc.countingMarks(lines, (n) => by[n], hashes).keys()], ['b'], 'a line an assistant committed does not count');
+  eq(rc.countingMarks(lines, (n) => ({ committed: true, author: lines.find((l) => l.line === n).person, agent: false }), () => 'ffffffffffffffff').size, 0, 'an edited entry voids its mark');
+  eq(rc.countingMarks(lines, () => ({ committed: false, author: '', agent: false }), hashes).size, 0, 'an uncommitted line does not count yet');
+  eq(rc.countingMarks(lines, () => ({ committed: true, author: 'Aldine', agent: false }), hashes).size, 0, 'the anonymous "Aldine" autosave vouches for nothing');
+  eq(rc.countingMarks(lines, () => ({ committed: true, author: '', agent: false }), hashes).size, 0, 'nor does a commit without an author');
+  eq([...rc.countingMarks(lines, () => ({ committed: true, author: 'Ada', agent: false }), hashes).keys()], ['b'], 'a line counts only when its committer is the person it names');
+  eq(rc.countingMarks(lines, () => ({ committed: true, author: 'Ada', agent: false }), hashes).get('b').by, 'Ada', 'the verifier shown is the committer');
+
+  // every other line keeps its bytes and line ending, so blame keeps naming its writer
+  const crlf = '# header\r\nx\t0000000000000000\tAssistant\t2026-01-01\r\ny\t1111111111111111\tAda\t2026-01-02';
+  const added = rc.withVerifiedLine(crlf, { key: 'z', hash: '2222222222222222', person: 'Ada', date: '2026-11-29' });
+  eq(added, '# header\r\nx\t0000000000000000\tAssistant\t2026-01-01\r\nz\t2222222222222222\tAda\t2026-11-29\r\ny\t1111111111111111\tAda\t2026-01-02', 'a last line without a newline is left as it is; the new line goes before it, CRLF kept');
+  const replaced = rc.withVerifiedLine(crlf, { key: 'x', hash: '3333333333333333', person: 'Ada', date: '2026-11-29' });
+  eq(replaced, '# header\r\nx\t3333333333333333\tAda\t2026-11-29\r\ny\t1111111111111111\tAda\t2026-01-02', 'a replaced line keeps its own ending, the others theirs');
+  check(rc.isVerifiedPath('./References.Verified') && rc.isVerifiedPath('references.verified') && !rc.isVerifiedPath('notes/references.verified'), 'the marks file, however a case-insensitive disk spells it');
 }
 
 // ---- replacement entry ----
@@ -215,6 +253,24 @@ const record = (o) => ({ source: 'Crossref', url: 'https://doi.org/10.1/x', titl
   const same = entry('@article{ok, author = {Vaswani, A.}, title = {Attention is {All} you Need}, year = {2017}, journal = {Advances in Neural Information Processing Systems}}');
   const kept = rc.replacementEntry(same, record({ doi: '10.1/x' }), 'bibtex', []);
   check(kept.includes('{Attention is {All} you Need}'), 'a matching title keeps its brace protection');
+}
+
+// ---- 5,000 entries: parse, inheritance and duplicates stay linear-ish ----
+{
+  const words = 'deep learning graph neural network survey of methods for robust estimation quantum field theory large scale analysis'.split(' ');
+  let src = '';
+  for (let i = 0; i < 5000; i++) {
+    const t = Array.from({ length: 10 }, (_, j) => words[(i * 7 + j * 13 + (i >> 3)) % words.length]).join(' ');
+    src += `@article{k${i},\n  author = {Author${i}, First and Other, Second},\n  title = {A survey of ${t} ${i}},\n  journal = {Journal of Things},\n  year = {${1990 + (i % 30)}},\n  abstract = {${'x '.repeat(250)}},\n}\n\n`;
+  }
+  const t0 = performance.now();
+  const { entries } = rc.parseBibliography(src, 'big.bib');
+  rc.inheritFields(entries);
+  rc.findDuplicates(entries);
+  rc.scanCitations([{ path: 'main.tex', text: entries.map((e) => `\\cite{${e.key}}`).join('\n') }]);
+  const ms = performance.now() - t0;
+  eq(entries.length, 5000, 'every entry parsed');
+  check(ms < 1500, `a 3.6 MB, 5,000-entry bibliography takes ${Math.round(ms)} ms (the quadratic version took over a minute)`);
 }
 
 console.log('refcheck: ALL PASSED');

@@ -10,7 +10,7 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ### Added
 - **Check references** in the Cite panel and the command palette compares
   each cited entry of the `.bib` files the paper loads with Crossref,
-  OpenAlex, DBLP and arXiv, and lists only the entries that match no real
+  OpenAlex, DBLP, doi.org and arXiv, and lists only the entries that match no real
   record (not found, author or title mismatch, year or venue differs,
   retracted), each with the record found, how it was found and who added
   the entry. It also lists cited keys with no entry, duplicates and entries

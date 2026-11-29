@@ -24,6 +24,9 @@ export function createReferenceCheck(aldine, h) {
   let error = '';
   let pollTimer = null;
   let loadSeq = 0;
+  // who is looking: a guest sees no section, someone who cannot edit sees no actions
+  let access = { guest: false, canEdit: true };
+  let accessRead = false;
 
   const muted = { color: 'var(--text-2)', fontSize: '12px', margin: 0 };
   const small = { color: 'var(--text-2)', fontSize: '11px', margin: 0 };
@@ -35,8 +38,22 @@ export function createReferenceCheck(aldine, h) {
     return { ok: res.ok, status: res.status, data };
   };
 
+  async function readAccess() {
+    if (accessRead) return;
+    try {
+      const res = await aldine.fetch(`/api/projects/${aldine.project.id}`);
+      if (res.ok) {
+        const p = await res.json();
+        access = { guest: !!p.guest, canEdit: p.canEdit !== false };
+      }
+    } catch { /* keep the defaults: the server refuses what is not allowed */ }
+    accessRead = true;
+  }
+
   async function load() {
     const seq = ++loadSeq;
+    await readAccess();
+    if (access.guest) { view = null; draw(); return; }
     try {
       const res = await aldine.fetch(`${base()}?branch=${encodeURIComponent(branch())}`);
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
@@ -54,14 +71,14 @@ export function createReferenceCheck(aldine, h) {
 
   function schedulePoll() {
     if (pollTimer) return;
-    pollTimer = setTimeout(() => { pollTimer = null; load(); }, 800);
+    pollTimer = setTimeout(() => { pollTimer = null; load(); }, 2000);
   }
 
   /** "Check references": the consent line first when this project's lookups have none yet. */
   async function start() {
     error = '';
     if (!view) await load();
-    if (!view || phase === 'running' || phase === 'starting') return;
+    if (!view || !access.canEdit || phase === 'running' || phase === 'starting') return;
     const lookups = view.enabled && !view.project.off;
     if (lookups && !view.project.consented) { phase = 'consent'; draw(); return; }
     await run();
@@ -108,6 +125,7 @@ export function createReferenceCheck(aldine, h) {
   }
 
   const trailText = (trail) => trail.map((t) => `${t.service} by ${t.by}: ${t.outcome}`).join(' → ');
+  const webLink = (url) => (/^https?:\/\//i.test(url || '') ? url : null);
 
   function flagRow(f) {
     const tone = CLASS_TONE[f.cls] || 'var(--text-2)';
@@ -124,12 +142,15 @@ export function createReferenceCheck(aldine, h) {
       ...f.reasons.map((r) => h('p', { style: { fontSize: '12px', margin: 0 } }, r)),
       m ? h('p', { style: { fontSize: '12px', margin: 0 }, dataset: { testid: `refcheck-match-${f.key}` } },
         'Found on ', m.source, ': ',
-        h('a', { href: m.url, target: '_blank', rel: 'noopener noreferrer', dataset: { testid: `refcheck-match-link-${f.key}` } }, m.title || m.url),
+        webLink(m.url)
+          ? h('a', { href: webLink(m.url), target: '_blank', rel: 'noopener noreferrer', dataset: { testid: `refcheck-match-link-${f.key}` } }, m.title || m.url)
+          : h('span', { dataset: { testid: `refcheck-match-link-${f.key}` } }, m.title),
         [m.authors, m.year, m.venue].filter(Boolean).length ? ` · ${[m.authors, m.year, m.venue].filter(Boolean).join(' · ')}` : '') : null,
       f.trail.length ? h('p', { style: small, dataset: { testid: `refcheck-trail-${f.key}` } }, `Searched: ${trailText(f.trail)}`) : null,
       h('p', { style: small, dataset: { testid: `refcheck-added-by-${f.key}` } }, f.addedBy ? `Added by ${f.addedBy}` : f.addedBy === '' ? 'Added in a commit that names nobody' : 'Not committed yet', ` · ${f.file}, line ${f.line}`),
       f.changed ? h('p', { style: { ...small, color: 'var(--warn-text)' }, dataset: { testid: `refcheck-changed-${f.key}` } }, 'The entry changed since this check; run it again.') : null,
-      h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
+      f.replacementNote ? h('p', { style: small, dataset: { testid: `refcheck-replacement-note-${f.key}` } }, f.replacementNote) : null,
+      !access.canEdit ? null : h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
         f.replacement && !f.changed ? h('button', { class: 'btn btn--small', dataset: { testid: `refcheck-replace-${f.key}` }, title: 'Add a review suggestion that replaces the entry; the .bib changes only when it is accepted', onclick: () => replace(f) }, 'Replace with the matched record') : null,
         h('button', { class: 'btn btn--small btn--ghost', dataset: { testid: `refcheck-verify-${f.key}` }, title: 'Record in references.verified that you checked this entry yourself', onclick: () => verify(f) }, 'Verified by hand'),
       ),
@@ -165,9 +186,11 @@ export function createReferenceCheck(aldine, h) {
   }
 
   function draw() {
+    root.style.display = access.guest ? 'none' : 'flex';
+    if (access.guest) { root.replaceChildren(); return; }
     const kids = [];
     const running = phase === 'running' || phase === 'starting';
-    kids.push(h('button', {
+    if (access.canEdit) kids.push(h('button', {
       class: 'btn',
       style: { width: '100%', justifyContent: 'center', flex: 'none' },
       dataset: { testid: 'refcheck-run' },
@@ -178,7 +201,7 @@ export function createReferenceCheck(aldine, h) {
     if (phase === 'consent' && view) {
       kids.push(h('div', { dataset: { testid: 'refcheck-consent' }, style: { display: 'flex', flexDirection: 'column', gap: '6px', padding: '8px', border: '1px solid var(--hairline)', borderRadius: '6px' } },
         h('p', { style: { fontSize: '12px', margin: 0 }, dataset: { testid: 'refcheck-consent-text' } },
-          `This sends ${plural(view.pending, 'title or DOI', 'titles and DOIs')} to Crossref, OpenAlex and DBLP, and arXiv ids to arXiv. Run?`),
+          `This sends ${plural(view.pending, 'title or DOI', 'titles and DOIs')} to Crossref, OpenAlex, DBLP and doi.org, and arXiv ids to arXiv. Run?`),
         h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
           h('button', { class: 'btn btn--primary btn--small', dataset: { testid: 'refcheck-consent-run' }, onclick: () => consent(true) }, 'Run check'),
           h('button', { class: 'btn btn--small', dataset: { testid: 'refcheck-consent-off' }, onclick: () => consent(false) }, 'Don’t check this project'),
@@ -188,7 +211,7 @@ export function createReferenceCheck(aldine, h) {
     if (view && !view.enabled) kids.push(h('p', { style: small, dataset: { testid: 'refcheck-instance-off' } }, 'Lookups are switched off on this server; the check runs only the local checks.'));
     else if (view?.project.off) {
       kids.push(h('p', { style: small, dataset: { testid: 'refcheck-project-off' } }, 'Lookups are off for this project; the check runs only the local checks. ',
-        h('button', { class: 'link-button', style: { fontSize: '11px' }, dataset: { testid: 'refcheck-allow' }, onclick: allowLookups }, 'Allow lookups')));
+        access.canEdit ? h('button', { class: 'link-button', style: { fontSize: '11px' }, dataset: { testid: 'refcheck-allow' }, onclick: allowLookups }, 'Allow lookups') : null));
     }
     if (running && view?.running) kids.push(h('p', { style: muted, dataset: { testid: 'refcheck-progress' } }, `Checking ${view.running.done} of ${view.running.total}…`));
     if (error) kids.push(h('p', { style: { ...muted, color: 'var(--error)' }, dataset: { testid: 'refcheck-error' } }, error));

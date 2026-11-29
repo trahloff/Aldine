@@ -10,6 +10,7 @@ process.env.CROSSREF_API_BASE = 'http://cr.test';
 process.env.ARXIV_API_BASE = 'http://ax.test';
 process.env.OPENALEX_API_BASE = 'http://oa.test';
 process.env.DBLP_API_BASE = 'http://db.test';
+process.env.DOI_API_BASE = 'http://doi.test';
 process.env.ALDINE_CROSSREF_MAILTO = 'admin@example.org';
 
 const L = await import('../src/refcheck-lookup.ts');
@@ -48,10 +49,11 @@ const view = (src) => { const { entries } = rc.parseBibliography(src, 'r.bib'); 
 // ---- a DOI Crossref does not have: OpenAlex next; neither: not found ----
 {
   L.clearLookupCache();
-  const { f, log } = fake({ 'http://cr.test/': () => json({}, 404), 'http://oa.test/works/doi:': () => json({}, 404) });
+  const { f, log } = fake({ 'http://cr.test/': () => json({}, 404), 'http://oa.test/works/doi:': () => json({}, 404), 'http://doi.test/ra/': () => json([{ DOI: '10.9999/nope', status: 'DOI does not exist' }]) });
   const out = await L.checkEntry(view('@article{x, author = {Doe, J.}, title = {A Fabricated Paper}, doi = {10.9999/nope}}'), new L.Lookups(100, deps(f)));
-  eq(out.cls, 'not found', 'a DOI no index has is not found');
-  eq(out.trail.map((t) => `${t.service}:${t.outcome}`), ['Crossref:not registered', 'OpenAlex:not registered'], 'Crossref, then OpenAlex');
+  eq(out.cls, 'not found', 'a DOI registered nowhere is not found');
+  eq(out.trail.map((t) => `${t.service}:${t.outcome}`), ['Crossref:not registered', 'OpenAlex:not registered', 'doi.org:not registered'], 'Crossref, then OpenAlex, then doi.org');
+  check(log.some((l) => l.url === 'http://doi.test/ra/10.9999%2Fnope'), 'doi.org is asked which agency registered it');
   check(!log.some((l) => l.url.startsWith('http://oa.test') && l.url.includes('mailto')), 'the Crossref address never goes to OpenAlex');
   check(log.every((l) => l.url.startsWith('http://cr.test') || !(l.ua ?? '').includes('mailto')), 'nor in a User-Agent to anyone else');
 }
@@ -140,6 +142,59 @@ const view = (src) => { const { entries } = rc.parseBibliography(src, 'r.bib'); 
   await L.checkEntry(v, new L.Lookups(100, deps(f)));
   await L.checkEntry(v, new L.Lookups(100, deps(f)));
   eq(calls, 1, 'the second run uses the cached record');
+}
+
+// ---- a DataCite DOI no index has: cannot be checked, not "not found" ----
+{
+  L.clearLookupCache();
+  const { f } = fake({ 'http://cr.test/': () => json({}, 404), 'http://oa.test/works/doi:': () => json({}, 404), 'http://doi.test/ra/': () => json([{ DOI: '10.5281/zenodo.1', RA: 'DataCite' }]) });
+  const out = await L.checkEntry(view('@misc{z, author = {Doe, J.}, title = {A dataset}, doi = {10.5281/zenodo.1}}'), new L.Lookups(100, deps(f)));
+  eq(out.cls, 'cannot be checked', 'registered but in no index');
+  check(out.reasons[0].includes('DataCite'), 'the reason names the agency');
+}
+
+// ---- a DOI lookup that failed is never judged by the arXiv record instead ----
+{
+  L.clearLookupCache();
+  const feed = '<feed><entry><id>http://arxiv.org/abs/2401.01234v1</id><title>Preprint Title</title><published>2024-01-01T00:00:00Z</published><author><name>Ann Lee</name></author></entry></feed>';
+  const { f, log } = fake({ 'http://cr.test/': () => json({}, 500), 'http://oa.test/works/doi:': () => json({}, 404), 'http://ax.test/': () => new Response(feed) });
+  const out = await L.checkEntry(view('@article{p, author = {Lee, Ann}, title = {Preprint title}, year = {2024}, doi = {10.1000/pub}, eprint = {2401.01234}, archiveprefix = {arXiv}}'), new L.Lookups(100, deps(f)));
+  eq(out.cls, 'not checked', 'Crossref failed for the DOI: not checked');
+  check(!log.some((l) => l.url.startsWith('http://ax.test')), 'arXiv is not asked in its place');
+  // and a replacement from an arXiv record keeps the DOI unless the DOI is registered nowhere
+  const { entries } = rc.parseBibliography('@article{p, title = {Other}, doi = {10.1000/pub}, eprint = {2401.01234}}', 'r.bib');
+  const arx = { source: 'arXiv', url: 'https://arxiv.org/abs/2401.01234', title: 'Preprint Title', authors: [], years: [2024], venues: [], arxiv: '2401.01234' };
+  check(rc.replacementEntry(entries[0], arx, 'biblatex', ['The title differs: x']).includes('10.1000/pub'), 'the DOI stays');
+  check(!rc.replacementEntry(entries[0], arx, 'biblatex', ['The title differs: x'], { doiMissing: true }).includes('10.1000/pub'), 'it goes only when it is registered nowhere');
+}
+
+// ---- long titles: cut before the URL, cache keyed on the normalised title ----
+{
+  L.clearLookupCache();
+  let calls = 0;
+  const { f, log } = fake({ 'http://cr.test/works?': () => { calls++; return json({ message: { items: [] } }); }, 'http://oa.test/works?': () => json({ results: [] }) });
+  const long = 'Word '.repeat(400);
+  await L.checkEntry(view(`@article{l, title = {${long}}}`), new L.Lookups(100, deps(f)));
+  check(log.every((l) => decodeURIComponent(l.url).length < 600), 'a 2,000-character title is cut to 300 characters in the URL');
+  await L.checkEntry(view(`@article{l2, title = {${long.toUpperCase()}!}}`), new L.Lookups(100, deps(f)));
+  eq(calls, 1, 'the same title in other case and punctuation is a cache hit');
+}
+
+// ---- the budget and the time limit hold inside a lookup, not only between entries ----
+{
+  L.clearLookupCache();
+  let calls = 0;
+  const { f } = fake({ 'http://cr.test/': () => { calls++; return json({}, 404); }, 'http://oa.test/': () => { calls++; return json({}, 404); }, 'http://doi.test/': () => { calls++; return json([{}]); } });
+  const lk = new L.Lookups(1, deps(f));
+  const out = await L.checkEntry(view('@article{b1, title = {B}, doi = {10.1000/b1x}}'), lk);
+  eq(calls, 1, 'a one-request budget sends one request, even inside one entry');
+  eq(out.cls, 'not checked', 'and the entry is not checked, not "not found"');
+  L.clearLookupCache();
+  calls = 0;
+  clock = 1000;
+  const late = new L.Lookups(100, { ...deps(f), deadline: 500 });
+  eq((await L.checkEntry(view('@article{b2, title = {B}, doi = {10.1000/b2x}}'), late)).cls, 'not checked', 'past the time limit nothing is asked');
+  eq(calls, 0, 'not a single request');
 }
 
 // ---- budget ----

@@ -1,4 +1,4 @@
-import { bestHit, cannotCheck, compareEntry, looksLikeComputerScience, CONFERENCE, type CheckClass, type EntryView, type Service, type TrailStep, type WorkRecord } from './refcheck.js';
+import { bestHit, cannotCheck, compareEntry, looksLikeComputerScience, foldText, CONFERENCE, type CheckClass, type EntryView, type Service, type TrailStep, type WorkRecord } from './refcheck.js';
 
 /**
  * The reference check's lookups: Crossref (DOI and bibliographic search,
@@ -17,6 +17,12 @@ export const CROSSREF_BASE = () => env('CROSSREF_API_BASE', 'https://api.crossre
 export const ARXIV_BASE = () => env('ARXIV_API_BASE', 'https://export.arxiv.org');
 export const OPENALEX_BASE = () => env('OPENALEX_API_BASE', 'https://api.openalex.org');
 export const DBLP_BASE = () => env('DBLP_API_BASE', 'https://dblp.org');
+export const DOI_BASE = () => env('DOI_API_BASE', 'https://doi.org');
+
+/** Longest title sent in a search: real titles are shorter, and a pasted abstract must not become a URL. */
+const TITLE_MAX = 300;
+const searchTitle = (t: string) => t.replace(/\s+/g, ' ').trim().slice(0, TITLE_MAX);
+const titleKey = (t: string) => foldText(t).slice(0, TITLE_MAX);
 
 /** The contact address for Crossref's polite pool; sent to Crossref only. */
 export const crossrefMailto = () => {
@@ -30,6 +36,7 @@ const SPACING: Record<Service, () => number> = {
   arXiv: () => 3000,
   OpenAlex: () => 120,
   DBLP: () => 1000,
+  'doi.org': () => 200,
 };
 const TIMEOUT_MS = 10_000;
 const RETRIES = 3;
@@ -37,7 +44,7 @@ const BACKOFF_CAP_MS = 30_000;
 const RESPONSE_CAP = 4 * 1024 * 1024;
 
 /** `unavailable`: the service is down or busy for the rest of the run, so later lookups skip it. */
-export type LookupAnswer<T> = { status: 'found'; value: T } | { status: 'none' } | { status: 'failed'; message: string; unavailable?: boolean };
+export type LookupAnswer<T> = { status: 'found'; value: T } | { status: 'none' } | { status: 'failed'; message: string; unavailable?: boolean; spent?: boolean };
 
 const cacheTtl = () => Number(process.env.ALDINE_REFERENCE_CHECK_CACHE_HOURS || 168) * 3600_000;
 const CACHE_MAX = 20_000;
@@ -50,7 +57,12 @@ class ServiceUnavailable extends Error {
   constructor(public service: Service, public kind: 'down' | 'busy', message: string) { super(message); }
 }
 
+/** The run's request budget or time is used up: no further request is sent. */
+class RunSpent extends Error {}
+
 export interface LookupDeps {
+  /** Epoch ms after which no request is sent (the run's wall-clock limit). */
+  deadline?: number;
   fetch?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
@@ -66,14 +78,16 @@ export class Lookups {
   private f: typeof fetch;
   private sleep: (ms: number) => Promise<void>;
   private now: () => number;
+  private deadline: number;
 
   constructor(private budget: number, deps: LookupDeps = {}) {
+    this.deadline = deps.deadline ?? Infinity;
     this.f = deps.fetch ?? fetch;
     this.sleep = deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
     this.now = deps.now ?? Date.now;
   }
 
-  get exhausted(): boolean { return this.sent >= this.budget; }
+  get exhausted(): boolean { return this.sent >= this.budget || this.now() >= this.deadline; }
 
   private headers(service: Service): Record<string, string> {
     const mail = crossrefMailto();
@@ -96,6 +110,8 @@ export class Lookups {
       const state = this.unavailable.get(service);
       if (state) throw new ServiceUnavailable(service, state, `${service} is ${state === 'down' ? 'unreachable' : 'refusing requests (rate limit)'}`);
       const wait = (this.next.get(service) ?? 0) - this.now();
+      if (this.sent >= this.budget) throw new RunSpent('This run reached its lookup budget');
+      if (this.now() + Math.max(0, wait) >= this.deadline) throw new RunSpent('This run reached its time limit');
       if (wait > 0) await this.sleep(wait);
       this.next.set(service, this.now() + SPACING[service]());
       this.sent++;
@@ -127,7 +143,7 @@ export class Lookups {
     const hit = cache.get(key);
     if (hit && this.now() - hit.at < cacheTtl()) return hit.answer as LookupAnswer<T>;
     let answer: LookupAnswer<T>;
-    try { answer = await fn(); } catch (err) { return { status: 'failed', message: (err as Error).message, ...(err instanceof ServiceUnavailable ? { unavailable: true } : {}) }; }
+    try { answer = await fn(); } catch (err) { return { status: 'failed', message: (err as Error).message, ...(err instanceof ServiceUnavailable ? { unavailable: true } : {}), ...(err instanceof RunSpent ? { spent: true } : {}) }; }
     if (answer.status !== 'failed') {
       if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
       cache.set(key, { at: this.now(), answer });
@@ -146,8 +162,8 @@ export class Lookups {
   }
 
   crossrefSearch(title: string, author: string): Promise<LookupAnswer<WorkRecord[]>> {
-    const q = `${title} ${author}`.trim();
-    return this.cached<WorkRecord[]>(`crossref:q:${q}`, async () => {
+    const q = `${searchTitle(title)} ${author}`.trim();
+    return this.cached<WorkRecord[]>(`crossref:q:${titleKey(title)}|${author}`, async () => {
       const mail = crossrefMailto();
       const body = await this.get('Crossref', `${CROSSREF_BASE()}/works?query.bibliographic=${encodeURIComponent(q)}&rows=5${mail ? `&mailto=${encodeURIComponent(mail)}` : ''}`);
       const items = body === null ? [] : ((JSON.parse(body) as { message?: { items?: CrossrefWork[] } }).message?.items ?? []);
@@ -173,16 +189,26 @@ export class Lookups {
   }
 
   openalexSearch(title: string): Promise<LookupAnswer<WorkRecord[]>> {
-    return this.cached<WorkRecord[]>(`openalex:q:${title}`, async () => {
-      const body = await this.get('OpenAlex', `${OPENALEX_BASE()}/works?search=${encodeURIComponent(title)}&per_page=5`);
+    return this.cached<WorkRecord[]>(`openalex:q:${titleKey(title)}`, async () => {
+      const body = await this.get('OpenAlex', `${OPENALEX_BASE()}/works?search=${encodeURIComponent(searchTitle(title))}&per_page=5`);
       const results = body === null ? [] : ((JSON.parse(body) as { results?: OpenAlexWork[] }).results ?? []);
       return results.length ? { status: 'found', value: results.map(fromOpenAlex) } : { status: 'none' };
     });
   }
 
+  /** doi.org's registration-agency lookup: which agency registered the DOI, if any (DataCite DOIs are often in no index). */
+  doiAgency(doi: string): Promise<LookupAnswer<string>> {
+    return this.cached<string>(`doi.org:ra:${doi}`, async () => {
+      const body = await this.get('doi.org', `${DOI_BASE()}/ra/${encodeURIComponent(doi)}`);
+      if (body === null) return { status: 'none' };
+      const ra = (JSON.parse(body) as Array<{ RA?: string }>)?.[0]?.RA;
+      return ra ? { status: 'found', value: ra } : { status: 'none' };
+    });
+  }
+
   dblpSearch(title: string): Promise<LookupAnswer<WorkRecord[]>> {
-    return this.cached<WorkRecord[]>(`dblp:q:${title}`, async () => {
-      const body = await this.get('DBLP', `${DBLP_BASE()}/search/publ/api?q=${encodeURIComponent(title)}&format=json&h=5`);
+    return this.cached<WorkRecord[]>(`dblp:q:${titleKey(title)}`, async () => {
+      const body = await this.get('DBLP', `${DBLP_BASE()}/search/publ/api?q=${encodeURIComponent(searchTitle(title))}&format=json&h=5`);
       const hits = body === null ? [] : toArray((JSON.parse(body) as DblpAnswer).result?.hits?.hit);
       return hits.length ? { status: 'found', value: hits.map((h) => fromDblp(h.info ?? {})) } : { status: 'none' };
     });
@@ -321,6 +347,8 @@ export interface EntryOutcome {
   reasons: string[];
   match: WorkRecord | null;
   trail: TrailStep[];
+  /** The indexes and doi.org all said the entry's DOI is registered nowhere. */
+  doiMissing?: boolean;
 }
 
 /**
@@ -335,7 +363,7 @@ export async function checkEntry(v: EntryView, L: Lookups): Promise<EntryOutcome
   const trail: TrailStep[] = [];
   const why = cannotCheck(v);
   if (why) return { cls: 'cannot be checked', reasons: [why], match: null, trail };
-  if (L.exhausted) return { cls: 'not checked', reasons: ['This run reached its lookup budget before this entry.'], match: null, trail };
+  if (L.exhausted) return { cls: 'not checked', reasons: ['This run reached its lookup budget or time limit before this entry.'], match: null, trail };
   let failed = false;
   const note = <T>(service: Service, by: TrailStep['by'], a: LookupAnswer<T>, hit?: boolean) => {
     const outcome: TrailStep['outcome'] = a.status === 'failed' ? 'failed' : a.status === 'none' ? (by === 'title' ? 'no match' : 'not registered') : (hit === false ? 'no match' : 'found');
@@ -345,6 +373,7 @@ export async function checkEntry(v: EntryView, L: Lookups): Promise<EntryOutcome
   let rec: WorkRecord | null = null;
   let arxiv = v.arxiv;
   let doiMissing = false;
+  const notChecked = (why: string): EntryOutcome => ({ cls: 'not checked', reasons: [why], match: null, trail });
 
   if (v.doi) {
     const fromDoi = /^10\.48550\/arxiv\.(.+)$/i.exec(v.doi)?.[1];
@@ -356,7 +385,15 @@ export async function checkEntry(v: EntryView, L: Lookups): Promise<EntryOutcome
       const b = await L.openalexDoi(v.doi);
       note('OpenAlex', 'DOI', b);
       if (b.status === 'found') rec = b.value;
-      else doiMissing = a.status === 'none' && b.status === 'none';
+      // a DOI nobody answered for is not judged by a preprint record instead
+      else if (a.status === 'failed' || b.status === 'failed') return notChecked('A DOI lookup failed, so the indexes could not answer for this entry.');
+      else {
+        const ra = await L.doiAgency(v.doi);
+        trail.push({ service: 'doi.org', by: 'DOI', outcome: ra.status === 'found' ? 'registered' : ra.status === 'none' ? 'not registered' : 'failed', ...(ra.status === 'found' ? { note: ra.value } : ra.status === 'failed' ? { note: ra.message } : {}) });
+        if (ra.status === 'failed') return notChecked('A DOI lookup failed, so the indexes could not answer for this entry.');
+        if (ra.status === 'found') return { cls: 'cannot be checked', reasons: [`The DOI ${v.doi} is registered (${ra.value}), but neither Crossref nor OpenAlex has its metadata.`], match: null, trail };
+        doiMissing = true;
+      }
     }
   }
   if (!rec && arxiv) {
@@ -383,12 +420,12 @@ export async function checkEntry(v: EntryView, L: Lookups): Promise<EntryOutcome
   if (!rec) {
     if (failed) return { cls: 'not checked', reasons: ['A lookup failed, so the indexes could not answer for this entry.'], match: null, trail };
     if (!v.doi && !arxiv && CONFERENCE.has(v.type)) return { cls: 'cannot be checked', reasons: ['No index has this conference paper, and conference papers without a DOI are often not indexed.'], match: null, trail };
-    const reason = v.doi ? `The DOI ${v.doi} is not registered at Crossref or OpenAlex.`
+    const reason = v.doi ? `The DOI ${v.doi} is registered nowhere: not at Crossref, OpenAlex or doi.org.`
       : arxiv ? `arXiv has no paper ${arxiv}.`
       : `No record with this title was found on Crossref, OpenAlex${askedDblp ? ' or DBLP' : ''}.`;
-    return { cls: 'not found', reasons: [reason], match: null, trail };
+    return { cls: 'not found', reasons: [reason], match: null, trail, ...(doiMissing ? { doiMissing } : {}) };
   }
   const c = compareEntry(v, rec);
-  if (doiMissing) return { cls: 'not found', reasons: [`The DOI ${v.doi} is not registered at Crossref or OpenAlex; the arXiv id leads to the record shown.`, ...c.reasons], match: rec, trail };
+  if (doiMissing) return { cls: 'not found', reasons: [`The DOI ${v.doi} is registered nowhere; the arXiv id leads to the record shown.`, ...c.reasons], match: rec, trail, doiMissing };
   return { cls: c.cls, reasons: c.reasons, match: rec, trail };
 }

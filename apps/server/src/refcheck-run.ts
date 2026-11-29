@@ -21,9 +21,13 @@ export function lookupsEnabled(): boolean {
 }
 
 /** The services a run may ask, in the order the consent line names them. */
-export const SERVICES: Service[] = ['Crossref', 'OpenAlex', 'DBLP', 'arXiv'];
+export const SERVICES: Service[] = ['Crossref', 'OpenAlex', 'DBLP', 'doi.org', 'arXiv'];
 
 const MAX_LOOKUPS = () => Math.max(1, Number(process.env.ALDINE_REFERENCE_CHECK_MAX_LOOKUPS || 2000));
+/** Wall-clock limit of one run; what is left after it is "not checked". */
+const MAX_MINUTES = () => Math.max(0.05, Number(process.env.ALDINE_REFERENCE_CHECK_MAX_MINUTES || 10));
+/** A .bib past this is not read: listed as too large, not checked. */
+const BIB_BYTES = 8 * 1024 * 1024;
 /** Runs at once on this server; the indexes' etiquette is per client, and this server is one. */
 const MAX_RUNS = 2;
 
@@ -43,6 +47,8 @@ export interface FlagView {
   addedBy: string | null;
   /** The entry rewritten from the matched record, for "Replace with the matched record". */
   replacement: string | null;
+  /** Why no replacement is offered although a record matched. */
+  replacementNote?: string;
 }
 
 export interface CheckResult {
@@ -88,7 +94,9 @@ async function gather(projectId: string, branch: string): Promise<Gathered> {
   const meta = await store.readMeta(projectId);
   await gitops.ensureWorktree(projectId, branch);
   const sources = texSources(projectId, branch);
-  const files = store.listFiles(projectId, branch).filter((f) => f.type === 'file').map((f) => f.path);
+  const listed = store.listFiles(projectId, branch).filter((f) => f.type === 'file');
+  const sizes = new Map(listed.map((f) => [f.path, f.size ?? 0]));
+  const files = listed.map((f) => f.path);
   const existing = new Set(files);
   const named = loadedBibFiles(sources, meta.rootFile, existing).filter((p) => !isHiddenPath(p));
   const loaded = named.filter((p) => existing.has(p));
@@ -99,6 +107,10 @@ async function gather(projectId: string, branch: string): Promise<Gathered> {
   const entries: RefEntry[] = [];
   const errors: BibParseError[] = [];
   for (const file of loaded) {
+    if ((sizes.get(file) ?? 0) > BIB_BYTES) {
+      errors.push({ file, line: 1, message: `The file is larger than ${BIB_BYTES / 1024 / 1024} MB, so it was not read and its entries were not checked.` });
+      continue;
+    }
     let text: string;
     try { text = docView(utf8.decode(store.readFile(projectId, branch, file))).text; } catch { continue; }
     texts.set(file, text);
@@ -154,6 +166,9 @@ export function forgetResults(projectId: string): void {
 }
 
 const running = new Map<string, { done: number; total: number; startedAt: string }>();
+/** One run per project and one per person at a time. */
+const runningProjects = new Set<string>();
+const runningPeople = new Set<string>();
 const runKey = (projectId: string, branch: string) => `${projectId}::${branch}`;
 
 /** Test hook: resolves when no run is in progress. */
@@ -177,34 +192,47 @@ export function addedByLabel(b: gitops.BlameLine | undefined): string | null {
 // A run
 // ---------------------------------------------------------------------------
 
-export type StartResult = { started: true } | { started: false; reason: 'running' | 'busy' };
+export type StartResult = { started: true } | { started: false; reason: 'running' | 'project' | 'person' | 'busy' };
 
 /**
  * Starts a check of `branch` in the background; `lookups` false runs only
  * the local checks. Flushes open documents first, so the run reads what
  * people see.
  */
-export function startCheck(projectId: string, branch: string, by: string, lookups: boolean, deps: { lookups?: Lookups } = {}): StartResult {
+export function startCheck(projectId: string, branch: string, by: string, lookups: boolean, deps: { lookups?: Lookups; person?: string } = {}): StartResult {
   const k = runKey(projectId, branch);
   if (running.has(k)) return { started: false, reason: 'running' };
+  if (runningProjects.has(projectId)) return { started: false, reason: 'project' };
+  const person = deps.person ?? by;
+  if (runningPeople.has(person)) return { started: false, reason: 'person' };
   if (running.size >= MAX_RUNS) return { started: false, reason: 'busy' };
   const state = { done: 0, total: 0, startedAt: new Date().toISOString() };
   running.set(k, state);
+  runningProjects.add(projectId);
+  runningPeople.add(person);
+  const deadline = Date.now() + MAX_MINUTES() * 60_000;
   void (async () => {
     try {
       flushBranchDocs(projectId, branch);
-      const result = await runCheck(projectId, branch, by, lookups, state, deps.lookups ?? new Lookups(MAX_LOOKUPS()));
-      writeStored(projectId, branch, result);
+      const result = await runCheck(projectId, branch, by, lookups, state, deps.lookups ?? new Lookups(MAX_LOOKUPS(), { deadline }), deadline);
+      if (await projectStillThere(projectId)) writeStored(projectId, branch, result);
     } catch (err) {
       console.error(`[refcheck] ${projectId}: the check failed`, (err as Error)?.message || err);
     } finally {
       running.delete(k);
+      runningProjects.delete(projectId);
+      runningPeople.delete(person);
     }
   })();
   return { started: true };
 }
 
-async function runCheck(projectId: string, branch: string, by: string, lookups: boolean, state: { done: number; total: number; startedAt: string }, L: Lookups): Promise<CheckResult> {
+/** A run that outlived its project (trashed or purged meanwhile) stores nothing. */
+async function projectStillThere(projectId: string): Promise<boolean> {
+  try { return !(await store.readMeta(projectId)).deletedAt && fs.existsSync(store.repoDir(projectId)); } catch { return false; }
+}
+
+async function runCheck(projectId: string, branch: string, by: string, lookups: boolean, state: { done: number; total: number; startedAt: string }, L: Lookups, deadline = Infinity): Promise<CheckResult> {
   const meta = await store.readMeta(projectId);
   const g = await gather(projectId, branch);
   state.total = g.toCheck.length;
@@ -212,11 +240,13 @@ async function runCheck(projectId: string, branch: string, by: string, lookups: 
   const allowed = lookups && lookupsEnabled() && !projectOff;
   const outcomes = new Map<string, EntryOutcome>();
   let dead = false;
+  let outOfTime = false;
   for (const e of g.toCheck) {
     const v = entryView(e);
     const why = cannotCheck(v);
+    outOfTime ||= Date.now() >= deadline;
     if (why) outcomes.set(e.key, { cls: 'cannot be checked', reasons: [why], match: null, trail: [] });
-    else if (!allowed || dead) outcomes.set(e.key, { cls: 'not checked', reasons: [], match: null, trail: [] });
+    else if (!allowed || dead || outOfTime) outcomes.set(e.key, { cls: 'not checked', reasons: outOfTime ? ['The run reached its time limit before this entry.'] : [], match: null, trail: [] });
     else {
       outcomes.set(e.key, await checkEntry(v, L));
       // with neither general index answering, every further lookup would fail the same way
@@ -241,14 +271,16 @@ async function runCheck(projectId: string, branch: string, by: string, lookups: 
   }
   const flags: FlagView[] = flagged.map(({ e, o }) => {
     const v = entryView(e);
-    const offerReplacement = !!o.match && o.cls !== 'retracted';
+    const tooLong = e.end - e.start > comments.MAX_QUOTE;
+    const offerReplacement = !!o.match && o.cls !== 'retracted' && !tooLong;
     return {
       key: e.key, file: e.file, line: e.line, type: e.type, cls: o.cls as CheckClass, reasons: o.reasons, hash: entryHash(e),
       entry: { title: v.title, author: v.authorText, year: v.year, venue: v.venue, doi: v.doi, arxiv: v.arxiv },
       match: o.match ? matchView(o.match) : null,
       trail: o.trail,
       addedBy: addedByLabel(blames.get(e.file)?.[e.line - 1]),
-      replacement: offerReplacement ? replacementEntry(e, o.match!, g.format, o.reasons) : null,
+      replacement: offerReplacement ? replacementEntry(e, o.match!, g.format, o.reasons, { doiMissing: o.doiMissing }) : null,
+      ...(o.match && tooLong ? { replacementNote: `The entry is longer than ${comments.MAX_QUOTE} characters, too long for a review suggestion; edit it by hand.` } : {}),
     };
   });
 
@@ -257,6 +289,7 @@ async function runCheck(projectId: string, branch: string, by: string, lookups: 
   if (!lookupsEnabled()) lookupState = { state: 'off', message: 'Lookups are switched off on this server, so only the local checks ran.' };
   else if (projectOff) lookupState = { state: 'project-off', message: 'Lookups are off for this project, so only the local checks ran.' };
   else if (!lookups) lookupState = { state: 'off', message: 'Only the local checks ran.' };
+  else if (outOfTime) lookupState = { state: 'partial', message: `The run reached its ${MAX_MINUTES()}-minute limit; ${counts.notChecked} ${counts.notChecked === 1 ? 'entry was' : 'entries were'} not checked.` };
   else if (dead) lookupState = { state: 'failed', message: `${down.join('; ')}. Only the local checks ran for the entries not looked up yet.` };
   else if (counts.notChecked) lookupState = { state: 'partial', message: `${counts.notChecked} ${counts.notChecked === 1 ? 'entry' : 'entries'} could not be checked${down.length ? `: ${down.join('; ')}` : ''}.` };
   else lookupState = { state: 'done' };
@@ -272,7 +305,7 @@ async function runCheck(projectId: string, branch: string, by: string, lookups: 
   };
 }
 
-function matchView(r: WorkRecord): NonNullable<FlagView['match']> {
+export function matchView(r: WorkRecord): NonNullable<FlagView['match']> {
   const names = r.authors.slice(0, 4).map((a) => [a.given, a.family].filter(Boolean).join(' '));
   return {
     source: r.source,
@@ -280,7 +313,8 @@ function matchView(r: WorkRecord): NonNullable<FlagView['match']> {
     authors: names.join(', ') + (r.authors.length > 4 ? ', et al.' : ''),
     year: r.years[0] ?? null,
     venue: r.venues[0] ?? '',
-    url: r.url,
+    // only web links reach the panel: an index's record could name any scheme
+    url: /^https?:\/\//i.test(r.url) ? r.url : '',
   };
 }
 
@@ -289,7 +323,7 @@ function matchView(r: WorkRecord): NonNullable<FlagView['match']> {
 // ---------------------------------------------------------------------------
 
 /** The marks in references.verified that count now (refcheck.countingMarks). */
-async function currentMarks(projectId: string, branch: string, g: Gathered): Promise<Map<string, VerifiedLine>> {
+async function currentMarks(projectId: string, branch: string, g: Gathered): Promise<Map<string, VerifiedLine & { by: string }>> {
   if (!store.fileExists(projectId, branch, VERIFIED_FILE)) return new Map();
   let text: string;
   try { text = docView(utf8.decode(store.readFile(projectId, branch, VERIFIED_FILE))).text; } catch { return new Map(); }
@@ -298,7 +332,7 @@ async function currentMarks(projectId: string, branch: string, g: Gathered): Pro
   const blame = await gitops.blameFile(projectId, branch, VERIFIED_FILE, text.split('\n').length);
   return countingMarks(lines, (n) => {
     const b = blame[n - 1];
-    return b && { committed: b.committed, agent: gitops.isAgentAuthor(b.author) };
+    return b && { committed: b.committed, author: b.author, agent: gitops.isAgentAuthor(b.author) };
   }, (key) => {
     const e = g.byKey.get(key);
     return e ? entryHash(e) : undefined;
@@ -319,19 +353,36 @@ export interface CheckView {
   }) | null;
 }
 
+/** What a view reads, kept while the branch's files, head and root file stay the same: the panel polls it. */
+const viewCache = new Map<string, { sig: string; g: Gathered; marks: Map<string, VerifiedLine & { by: string }> }>();
+const VIEW_CACHE_MAX = 200;
+
+async function viewInputs(projectId: string, branch: string, rootFile: string): Promise<{ g: Gathered; marks: Map<string, VerifiedLine & { by: string }> }> {
+  await gitops.ensureWorktree(projectId, branch);
+  const files = store.listFiles(projectId, branch).filter((f) => f.type === 'file' && /\.(tex|bib|verified)$/i.test(f.path));
+  const sig = [rootFile, await gitops.branchHead(projectId, branch), ...files.map((f) => `${f.path}:${f.mtime}:${f.size}`)].join('\n');
+  const k = runKey(projectId, branch);
+  const hit = viewCache.get(k);
+  if (hit && hit.sig === sig) return hit;
+  const g = await gather(projectId, branch);
+  const marks = await currentMarks(projectId, branch, g);
+  if (viewCache.size >= VIEW_CACHE_MAX) viewCache.delete(viewCache.keys().next().value!);
+  viewCache.set(k, { sig, g, marks });
+  return { g, marks };
+}
+
 /** The last stored result with today's marks applied: a flag a counting mark covers moves to `verified`. Reads disk only; starts no lookup. */
 export async function checkView(projectId: string, branch: string): Promise<CheckView> {
   const meta = await store.readMeta(projectId);
-  const g = await gather(projectId, branch);
+  const { g, marks } = await viewInputs(projectId, branch, meta.rootFile);
   const stored = readStored(projectId, branch);
   let result: CheckView['result'] = null;
   if (stored) {
-    const marks = await currentMarks(projectId, branch, g);
     const verified: Array<{ key: string; person: string; date: string }> = [];
     const flags: Array<FlagView & { changed: boolean }> = [];
     for (const f of stored.flags) {
       const mark = marks.get(f.key);
-      if (mark) { verified.push({ key: f.key, person: mark.person, date: mark.date }); continue; }
+      if (mark) { verified.push({ key: f.key, person: mark.by, date: mark.date }); continue; }
       const e = g.byKey.get(f.key);
       flags.push({ ...f, changed: !e || entryHash(e) !== f.hash });
     }
@@ -357,10 +408,11 @@ export class RefCheckError extends Error {
 
 /**
  * Writes the "verified by hand" line for `key` to references.verified and
- * commits it as `author` (the person), nothing else in the commit. The .bib
- * is not touched.
+ * commits it as `author`, nothing else in the commit; the line names the
+ * author, which is what makes it count. The .bib is not touched.
  */
-export async function markVerified(projectId: string, branch: string, key: string, person: string, author: gitops.CommitAuthor | undefined): Promise<{ key: string; hash: string; commit: string | null }> {
+export async function markVerified(projectId: string, branch: string, key: string, author: gitops.CommitAuthor): Promise<{ key: string; hash: string; commit: string | null }> {
+  const person = gitops.authorName(author) ?? '';
   const out = await gitops.withRepoLock(projectId, async () => {
     flushBranchDocs(projectId, branch);
     const g = await gather(projectId, branch);
@@ -369,7 +421,7 @@ export async function markVerified(projectId: string, branch: string, key: strin
     const hash = entryHash(e);
     let before: Buffer | null = null;
     try { before = store.readFile(projectId, branch, VERIFIED_FILE); } catch { /* first mark */ }
-    const after = withVerifiedLine(before ? docView(before.toString('utf8')).text : null, { key, hash, person, date: new Date().toISOString().slice(0, 10) });
+    const after = withVerifiedLine(before ? before.toString('utf8') : null, { key, hash, person, date: new Date().toISOString().slice(0, 10) });
     store.writeFile(projectId, branch, VERIFIED_FILE, after);
     refreshBranchDocsFromDisk(projectId, branch, [VERIFIED_FILE]);
     const r = await gitops.commitWriteHeld(projectId, branch, [{ path: VERIFIED_FILE, before, after }], `Mark ${key} as verified by hand`, author);

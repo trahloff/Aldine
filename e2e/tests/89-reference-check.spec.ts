@@ -102,13 +102,13 @@ test.describe('Reference check', () => {
 
       // consent before the first lookups in a project
       await page.getByTestId('refcheck-run').click();
-      await expect(page.getByTestId('refcheck-consent-text')).toHaveText('This sends 7 titles and DOIs to Crossref, OpenAlex and DBLP, and arXiv ids to arXiv. Run?');
+      await expect(page.getByTestId('refcheck-consent-text')).toHaveText('This sends 7 titles and DOIs to Crossref, OpenAlex, DBLP and doi.org, and arXiv ids to arXiv. Run?');
       await page.getByTestId('refcheck-consent-run').click();
       await expect(page.getByTestId('refcheck-result')).toBeVisible({ timeout: 60_000 });
 
       // the fabricated entry: its DOI is registered nowhere
       await expect(page.getByTestId('refcheck-class-fabricated2023')).toHaveText('not found');
-      await expect(page.getByTestId('refcheck-trail-fabricated2023')).toHaveText('Searched: Crossref by DOI: not registered → OpenAlex by DOI: not registered');
+      await expect(page.getByTestId('refcheck-trail-fabricated2023')).toHaveText('Searched: Crossref by DOI: not registered → OpenAlex by DOI: not registered → doi.org by DOI: not registered');
       await expect(page.getByTestId('refcheck-added-by-fabricated2023')).toContainText('Added by Ada Lovelace');
       // the DOI is real, the first author is not
       await expect(page.getByTestId('refcheck-class-wrongauthor2020')).toHaveText('author mismatch');

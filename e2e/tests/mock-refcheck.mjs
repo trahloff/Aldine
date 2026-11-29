@@ -34,6 +34,8 @@ export function refcheckMock(url, send) {
     send(200, { status: 'ok', message: { items } });
     return true;
   }
+  // doi.org's registration-agency lookup: none of these DOIs is registered anywhere
+  if (p.startsWith('/ra/')) { send(200, [{ DOI: decodeURIComponent(p.slice(4)), status: 'DOI does not exist' }]); return true; }
   if (p.startsWith('/dblp/')) { send(200, { result: { hits: { '@total': '0' } } }); return true; }
   if (p.startsWith('/works/doi:')) { send(404, 'not found'); return true; }
   if (p === '/api/query' && url.searchParams.get('id_list') === 'hep-th/9901001') {

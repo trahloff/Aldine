@@ -53,11 +53,12 @@ export function registerReferenceCheckRoutes(app: FastifyInstance, deps: {
     if (!(await refCheckLimiter.take(clientKey(req, reqUser(req)?.id)))) {
       return reply.code(429).send({ error: 'You started several checks in a row; wait a few minutes before the next one' });
     }
-    const r = startCheck(req.params.id, branch, personName(req), lookups);
+    const r = startCheck(req.params.id, branch, personName(req), lookups, { person: reqUser(req)?.id ?? clientKey(req, undefined) });
     if (!r.started) {
-      return r.reason === 'running'
-        ? reply.code(409).send({ error: 'A check of this branch is running already', code: 'running' })
-        : reply.code(503).send({ error: 'Other reference checks are running on this server; try again in a minute' });
+      if (r.reason === 'running') return reply.code(409).send({ error: 'A check of this branch is running already', code: 'running' });
+      if (r.reason === 'project') return reply.code(409).send({ error: 'A check of another branch of this project is running; try again when it is done' });
+      if (r.reason === 'person') return reply.code(409).send({ error: 'Your check of another project is still running; try again when it is done' });
+      return reply.code(503).send({ error: 'Other reference checks are running on this server; try again in a minute' });
     }
     return reply.code(202).send({ started: true });
   });
@@ -80,7 +81,9 @@ export function registerReferenceCheckRoutes(app: FastifyInstance, deps: {
     if (!branch) return;
     const key = typeof req.body?.key === 'string' ? req.body.key.trim() : '';
     if (!key || key.length > 200 || /[\s\t]/.test(key)) return reply.code(400).send({ error: 'key required' });
-    try { return await markVerified(req.params.id, branch, key, personName(req), commitAuthor(req)); } catch (err) { return fail(reply, err); }
+    // without sign-in there is no account to commit as: the line and the commit name "Someone"
+    const author = commitAuthor(req) ?? personName(req);
+    try { return await markVerified(req.params.id, branch, key, author); } catch (err) { return fail(reply, err); }
   });
 
   app.post<{ Params: { id: string }; Body: { branch?: string; key?: string } }>('/api/projects/:id/references/check/suggest', async (req, reply) => {

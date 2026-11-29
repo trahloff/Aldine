@@ -43,11 +43,16 @@ export function newMacros(): Map<string, string> {
   return new Map(Object.entries(MONTHS));
 }
 
-const lineAt = (text: string, pos: number) => {
-  let n = 1;
-  for (let i = 0; i < pos && i < text.length; i++) if (text.charCodeAt(i) === 10) n++;
-  return n;
-};
+/** 1-based line of an offset, by binary search over the text's newline offsets (built once per text). */
+export function lineIndex(text: string): (pos: number) => number {
+  const nl: number[] = [];
+  for (let i = text.indexOf('\n'); i !== -1; i = text.indexOf('\n', i + 1)) nl.push(i);
+  return (pos: number) => {
+    let lo = 0, hi = nl.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (nl[mid] < pos) lo = mid + 1; else hi = mid; }
+    return lo + 1;
+  };
+}
 
 class ParseFailure extends Error {
   constructor(message: string, public at: number) { super(message); }
@@ -68,6 +73,7 @@ export function parseBibliography(text: string, file: string, macros: Map<string
   const entries: RefEntry[] = [];
   const errors: BibParseError[] = [];
   const n = text.length;
+  const lineAt = lineIndex(text);
   let i = 0;
 
   const ws = () => { while (i < n && /\s/.test(text[i])) i++; };
@@ -84,7 +90,8 @@ export function parseBibliography(text: string, file: string, macros: Map<string
     let depth = 1;
     while (i < n) {
       const c = text[i];
-      if (c === '\\') { i += 2; continue; }
+      // as biber: \{ and \} leave the depth alone, \\ is one character; nothing else, a newline least of all, is skipped
+      if (c === '\\' && (text[i + 1] === '{' || text[i + 1] === '}' || text[i + 1] === '\\')) { i += 2; continue; }
       if (c === '{') depth++;
       else if (c === '}' && --depth === 0) return text.slice(start, i++);
       else if (c === '\n') {
@@ -100,7 +107,7 @@ export function parseBibliography(text: string, file: string, macros: Map<string
     let depth = 0;
     while (i < n) {
       const c = text[i];
-      if (c === '\\') { i += 2; continue; }
+      if (c === '\\' && (text[i + 1] === '{' || text[i + 1] === '}' || text[i + 1] === '\\')) { i += 2; continue; }
       if (c === '{') depth++;
       else if (c === '}') depth--;
       else if (c === '"' && depth === 0) return text.slice(start, i++);
@@ -168,7 +175,9 @@ export function parseBibliography(text: string, file: string, macros: Map<string
         continue;
       }
       ws();
-      key = /[^\s,{}()"#%'=]+/y.exec(text.slice(i))?.[0] ?? '';
+      const keyRe = /[^\s,{}()"#%'=]+/y;
+      keyRe.lastIndex = i;
+      key = keyRe.exec(text)?.[0] ?? '';
       if (!key) throw new ParseFailure(`an @${type} entry has no key`, i);
       i += key.length;
       ws();
@@ -191,12 +200,14 @@ export function parseBibliography(text: string, file: string, macros: Map<string
         ws();
         if (text[i] !== ',' && text[i] !== close) throw new ParseFailure(`entry ${key}: a comma is missing after field "${name}"`, i);
       }
-      entries.push({ key, type, file, line: lineAt(text, at), start: at, end: i, own, fields: { ...own }, raw });
+      entries.push({ key, type, file, line: lineAt(at), start: at, end: i, own, fields: { ...own }, raw });
     } catch (err) {
       if (!(err instanceof ParseFailure)) throw err;
-      errors.push({ file, line: lineAt(text, Math.min(err.at, n)), message: err.message, ...(key ? { key } : {}) });
-      const next = text.slice(Math.max(err.at, at + 1)).search(/\n[ \t]*@[a-zA-Z]+[ \t]*[{(]/);
-      i = next === -1 ? n : Math.max(err.at, at + 1) + next + 1;
+      errors.push({ file, line: lineAt(Math.min(err.at, n)), message: err.message, ...(key ? { key } : {}) });
+      const nextRe = /\n[ \t]*@[a-zA-Z]+[ \t]*[{(]/g;
+      nextRe.lastIndex = Math.max(err.at, at + 1);
+      const next = nextRe.exec(text);
+      i = next ? next.index + 1 : n;
     }
   }
   return { entries, errors };
@@ -239,7 +250,7 @@ export function inheritFields(entries: RefEntry[]): void {
 // ---------------------------------------------------------------------------
 
 /** natbib and biblatex citation commands, \nocite included; \citestyle and the like are not citations. */
-const CITE_NAME = /^(?:no|foot|full|footfull|paren|text|smart|auto|super|vol|pvol|fvol|tvol|avol|note|pnote|fnote)?cites?(?:p|t|alp|alt|num|author|year|yearpar|title|date|url|text)?$/;
+const CITE_NAME = /^(?:(?:no|foot|full|footfull|paren|text|smart|auto|super|vol|pvol|fvol|tvol|avol|note|pnote|fnote)?cites?(?:p|t|alp|alt|num|author|year|yearpar|title|date|url)?|footcitetexts?)$/;
 
 export interface CitationScan {
   /** Cited keys with where each is first cited. */
@@ -255,6 +266,21 @@ export function maskTexComments(text: string): string {
   return text.replace(/(^|[^\\])((?:\\\\)*)%[^\n]*/g, (m: string, pre: string, bs: string) => pre + bs + ' '.repeat(m.length - pre.length - bs.length));
 }
 
+const blank = (m: string) => m.replace(/[^\n]/g, ' ');
+const VERBATIM_ENVS = 'verbatim\\*?|Verbatim\\*?|BVerbatim|LVerbatim|lstlisting|minted|comment|filecontents\\*?';
+
+/**
+ * `text` with what TeX does not read as commands blanked, offsets and line
+ * breaks kept: comments, \verb|..|, verbatim-like environments (verbatim,
+ * lstlisting, minted, comment, filecontents) and \iffalse … \fi.
+ */
+export function maskTexForCitations(text: string): string {
+  let t = text.replace(/\\verb\*?([^a-zA-Z\s*])[^\n]*?\1/g, blank);
+  t = maskTexComments(t);
+  t = t.replace(new RegExp(`\\\\begin\\s*\\{(${VERBATIM_ENVS})\\}[\\s\\S]*?(?:\\\\end\\s*\\{\\1\\}|$)`, 'g'), blank);
+  return t.replace(/\\iffalse\b[\s\S]*?(?:\\fi\b|$)/g, blank);
+}
+
 /**
  * Every citation command in `sources`: \cite, \citep, \citet, \parencite,
  * \textcite, \autocite, \footcite and their relatives, starred, with
@@ -266,7 +292,8 @@ export function scanCitations(sources: Array<{ path: string; text: string }>): C
   const bibitems = new Set<string>();
   let nociteAll = false;
   for (const s of sources) {
-    const t = maskTexComments(s.text);
+    const t = maskTexForCitations(s.text);
+    const lineAt = lineIndex(s.text);
     const re = /\\([a-zA-Z]+)\*?/g;
     let m: RegExpExecArray | null;
     while ((m = re.exec(t))) {
@@ -305,7 +332,7 @@ export function scanCitations(sources: Array<{ path: string; text: string }>): C
         if (c !== '{' || (groups > 0 && !multi)) break;
         const end = t.indexOf('}', k);
         if (end === -1) break;
-        const line = lineAt(s.text, k);
+        const line = lineAt(k);
         for (const raw of t.slice(k + 1, end).split(',')) {
           const key = raw.trim();
           if (!key) continue;
@@ -351,7 +378,10 @@ function bigrams(s: string): Map<string, number> {
 export function similarity(a: string, b: string): number {
   if (!a || !b) return 0;
   if (a === b) return 1;
-  const A = bigrams(a), B = bigrams(b);
+  return diceOf(bigrams(a), bigrams(b));
+}
+
+function diceOf(A: Map<string, number>, B: Map<string, number>): number {
   let inter = 0, total = 0;
   for (const [g, c] of A) { inter += Math.min(c, B.get(g) ?? 0); total += c; }
   for (const c of B.values()) total += c;
@@ -534,7 +564,7 @@ export function entryHash(e: Pick<RefEntry, 'type' | 'key' | 'own'>): string {
 // Records and classes
 // ---------------------------------------------------------------------------
 
-export type Service = 'Crossref' | 'arXiv' | 'OpenAlex' | 'DBLP';
+export type Service = 'Crossref' | 'arXiv' | 'OpenAlex' | 'DBLP' | 'doi.org';
 
 export interface WorkRecord {
   source: Service;
@@ -557,7 +587,7 @@ export interface WorkRecord {
   publisher?: string;
 }
 
-export interface TrailStep { service: Service; by: 'DOI' | 'arXiv id' | 'title'; outcome: 'found' | 'not registered' | 'no match' | 'failed' | 'skipped'; note?: string }
+export interface TrailStep { service: Service; by: 'DOI' | 'arXiv id' | 'title'; outcome: 'found' | 'not registered' | 'registered' | 'no match' | 'failed' | 'skipped'; note?: string }
 
 export type CheckClass = 'ok' | 'not found' | 'author mismatch' | 'title mismatch' | 'year or venue differs' | 'retracted' | 'cannot be checked';
 
@@ -648,16 +678,45 @@ export function findDuplicates(entries: RefEntry[]): DuplicateGroup[] {
     groups.push({ keys: list.map((e) => e.key), reason: 'same DOI', files: [...new Set(list.map((e) => e.file))] });
     for (const e of list) seen.add(e.key);
   }
+  // Titles this close differ by an edit or two, so in the list sorted by
+  // title, or by title read backwards, they sit within a few places of each
+  // other: only neighbours are compared, O(n log n) for any bibliography.
+  const squash = (t: string) => t.replace(/ /g, '');
+  const grams = new Map<number, Map<string, number>>();
+  const gramsOf = (i: number) => {
+    let g = grams.get(i);
+    if (!g) { g = bigrams(views[i].v.titleNorm); grams.set(i, g); }
+    return g;
+  };
+  const candidates = views.map((x, i) => i).filter((i) => !seen.has(views[i].e.key) && views[i].v.titleNorm.length >= 12 && !CONTAINER_TYPES.has(views[i].e.type));
+  const forward = candidates.map((i) => ({ i, k: squash(views[i].v.titleNorm) }));
+  const backward = forward.map(({ i, k }) => ({ i, k: [...k].reverse().join('') }));
+  const near = new Map<number, Set<number>>();
+  const WINDOW = 8;
+  for (const order of [forward, backward]) {
+    order.sort((p, q) => (p.k < q.k ? -1 : p.k > q.k ? 1 : 0));
+    for (let x = 0; x < order.length; x++) {
+      for (let y = x + 1; y < Math.min(order.length, x + 1 + WINDOW); y++) {
+        const a = Math.min(order[x].i, order[y].i), b = Math.max(order[x].i, order[y].i);
+        const A = views[a], B = views[b];
+        if (near.get(a)?.has(b) || A.parents.has(B.e.key) || B.parents.has(A.e.key)) continue;
+        if (A.v.doi && B.v.doi && A.v.doi !== B.v.doi) continue;
+        if (Math.abs(A.v.titleNorm.length - B.v.titleNorm.length) > 0.2 * Math.min(A.v.titleNorm.length, B.v.titleNorm.length)) continue;
+        if (A.v.titleNorm !== B.v.titleNorm && diceOf(gramsOf(a), gramsOf(b)) < TITLE_DUPLICATE) continue;
+        let set = near.get(a);
+        if (!set) { set = new Set(); near.set(a, set); }
+        set.add(b);
+      }
+    }
+  }
   for (let a = 0; a < views.length; a++) {
     const A = views[a];
-    if (seen.has(A.e.key) || A.v.titleNorm.length < 12 || CONTAINER_TYPES.has(A.e.type)) continue;
+    if (seen.has(A.e.key) || !near.has(a)) continue;
     const keys = [A.e.key];
-    for (let b = a + 1; b < views.length; b++) {
-      const B = views[b];
-      if (seen.has(B.e.key) || CONTAINER_TYPES.has(B.e.type) || A.parents.has(B.e.key) || B.parents.has(A.e.key)) continue;
-      if (A.v.doi && B.v.doi && A.v.doi !== B.v.doi) continue;
-      if (Math.abs(A.v.titleNorm.length - B.v.titleNorm.length) > 0.2 * A.v.titleNorm.length) continue;
-      if (similarity(A.v.titleNorm, B.v.titleNorm) >= TITLE_DUPLICATE) { keys.push(B.e.key); seen.add(B.e.key); }
+    for (const b of [...near.get(a)!].sort((p, q) => p - q)) {
+      if (seen.has(views[b].e.key)) continue;
+      keys.push(views[b].e.key);
+      seen.add(views[b].e.key);
     }
     if (keys.length > 1) {
       seen.add(A.e.key);
@@ -691,27 +750,53 @@ export function parseVerified(text: string): VerifiedLine[] {
   return out;
 }
 
-/** `text` with the line for `key` replaced (or added at the end), header first in a new file. */
-export function withVerifiedLine(text: string | null, line: Omit<VerifiedLine, 'line'>): string {
-  const safe = (s: string) => s.replace(/[\t\r\n]+/g, ' ').trim();
-  const kept = (text ?? VERIFIED_HEADER.join('\n') + '\n').split('\n').filter((l) => l.split('\t')[0].trim() !== line.key || l.trimStart().startsWith('#'));
-  while (kept.length && !kept[kept.length - 1].trim()) kept.pop();
-  kept.push([line.key, line.hash, safe(line.person), line.date].join('\t'));
-  return kept.join('\n') + '\n';
+/** Whether a project path is the marks file, as a case-insensitive file system would read it. */
+export function isVerifiedPath(rel: unknown): boolean {
+  if (typeof rel !== 'string') return false;
+  return rel.replace(/\\/g, '/').replace(/^(\.\/)+/, '').replace(/\/+$/, '').toLowerCase() === VERIFIED_FILE;
 }
 
 /**
- * The marks that count: the commit that last wrote the line is a person's
- * (`agent` false) and committed, and the hash matches the entry as it is
- * now. A later line for the same key wins.
+ * `raw` (the file's bytes as text, CRLF and all) with the line for `key`
+ * replaced, or added. Every other line keeps its bytes and its line ending,
+ * so git blame keeps naming whoever wrote it: a last line without a final
+ * newline stays untouched, and the new line goes in before it. A new file
+ * starts with the header.
  */
-export function countingMarks(lines: VerifiedLine[], blame: (line: number) => { committed: boolean; agent: boolean } | undefined, currentHash: (key: string) => string | undefined): Map<string, VerifiedLine> {
-  const out = new Map<string, VerifiedLine>();
+export function withVerifiedLine(raw: string | null, line: Omit<VerifiedLine, 'line'>): string {
+  const safe = (x: string) => x.replace(/[\t\r\n]+/g, ' ').trim();
+  const content = [line.key, line.hash, safe(line.person), line.date].join('\t');
+  if (raw === null || raw === '') return [...VERIFIED_HEADER, content].join('\n') + '\n';
+  const eol = raw.includes('\r\n') ? '\r\n' : '\n';
+  const parts = raw.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+  const isKey = (p: string) => { const t = p.replace(/\r?\n$/, ''); return !t.trimStart().startsWith('#') && t.split('\t')[0].trim() === line.key; };
+  const at = parts.findIndex(isKey);
+  if (at !== -1) {
+    const ending = /\r?\n$/.exec(parts[at])?.[0] ?? '';
+    return parts.map((p, i) => (i === at ? content + ending : isKey(p) ? '' : p)).join('');
+  }
+  if (raw.endsWith('\n')) return raw + content + eol;
+  return parts.slice(0, -1).join('') + content + eol + parts[parts.length - 1];
+}
+
+/** Who git says last wrote a line of the marks file. */
+export interface MarkAuthor { committed: boolean; author: string; agent: boolean }
+
+/**
+ * The marks that count, each with the commit author who vouches for it:
+ * the line is committed, by a named person (not an assistant, not the
+ * anonymous "Aldine" autosave) who is the person the line names, and the
+ * hash matches the entry as it is now. A later line for the same key wins.
+ */
+export function countingMarks(lines: VerifiedLine[], blame: (line: number) => MarkAuthor | undefined, currentHash: (key: string) => string | undefined): Map<string, VerifiedLine & { by: string }> {
+  const out = new Map<string, VerifiedLine & { by: string }>();
   for (const l of lines) {
     const who = blame(l.line);
     if (!who || !who.committed || who.agent) continue;
+    const by = who.author.trim();
+    if (!by || by === 'Aldine' || by !== l.person) continue;
     if (currentHash(l.key) !== l.hash) continue;
-    out.set(l.key, l);
+    out.set(l.key, { ...l, by });
   }
   return out;
 }
@@ -729,7 +814,7 @@ const CROSSREF_TYPE: Record<string, string> = { 'journal-article': 'article', 'p
  * capitals, notes, keywords), under its key and its field names
  * (`date`/`year`, `journaltitle`/`journal`).
  */
-export function replacementEntry(e: RefEntry, r: WorkRecord, format: 'biblatex' | 'bibtex', reasons: string[] = []): string {
+export function replacementEntry(e: RefEntry, r: WorkRecord, format: 'biblatex' | 'bibtex', reasons: string[] = [], opts: { doiMissing?: boolean } = {}): string {
   const v = entryView(e);
   const own: Array<[string, string]> = Object.keys(e.own).map((k) => [k, e.raw[k] ?? `{${e.own[k]}}`]);
   const set = (name: string, value: string) => {
@@ -753,12 +838,13 @@ export function replacementEntry(e: RefEntry, r: WorkRecord, format: 'biblatex' 
     const name = ['journaltitle', 'journal', 'booktitle'].find((n) => n in e.own) ?? (format === 'biblatex' ? 'journaltitle' : 'journal');
     set(name, plain(r.venues[0]));
   }
-  if (r.doi && v.doi !== r.doi.toLowerCase()) set('doi', `{${r.doi}}`);
+  if (r.doi && v.doi !== r.doi.toLowerCase() && (!v.doi || opts.doiMissing || r.source !== 'arXiv')) set('doi', `{${r.doi}}`);
   if (r.arxiv && !v.arxiv) {
     set('eprint', `{${r.arxiv}}`);
     if (format === 'biblatex') set('eprinttype', '{arxiv}'); else set('archiveprefix', '{arXiv}');
   }
-  if (r.source === 'arXiv' && v.doi && !r.doi) drop('doi');
+  // a DOI goes only when the indexes said it is registered nowhere
+  if (opts.doiMissing && v.doi && !r.doi) drop('doi');
   for (const [name, value] of [['volume', r.volume], ['number', r.number], ['pages', r.pages]] as const) {
     if (value && !(name in e.own) && !(name === 'number' && 'issue' in e.own)) set(name, plain(value));
   }

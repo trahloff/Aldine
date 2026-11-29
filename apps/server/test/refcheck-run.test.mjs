@@ -131,7 +131,7 @@ eq(store.readFile(id, 'main', 'refs.bib').toString('utf8'), bibBefore, 'the .bib
 eq((await comments.listComments(id, 'main')).length, 1, 'the suggestion is a review comment');
 
 // ---- verified by hand: committed as the person, counted ----
-const mark = await run.markVerified(id, 'main', 'dup1', 'Ada Lovelace', { name: 'Ada Lovelace', email: 'ada@example.org' });
+const mark = await run.markVerified(id, 'main', 'dup1', { name: 'Ada Lovelace', email: 'ada@example.org' });
 check(mark.commit, 'the mark is committed');
 const last = (await gitops.log(id, 'main', 1))[0];
 eq([last.author, last.message], ['Ada Lovelace', 'Mark dup1 as verified by hand'], 'as the person');
@@ -140,17 +140,34 @@ eq(v.result.verified.map((x) => [x.key, x.person]), [['dup1', 'Ada Lovelace']], 
 check(!v.result.flags.some((f) => f.key === 'dup1'), 'and the flag is gone from the list');
 eq(store.readFile(id, 'main', 'refs.bib').toString('utf8'), bibBefore, 'marking does not touch the .bib');
 
-// ---- an assistant writing a mark: ignored ----
+// ---- an assistant writing a mark: ignored, and a person's mark after it does not adopt it ----
+const dup2Hash = v.result.flags.find((f) => f.key === 'dup2').hash;
+const assistantLine = `dup2\t${dup2Hash}\tAda Lovelace\t2026-11-29`;
 await gitops.withRepoLock(id, async () => {
   const before = store.readFile(id, 'main', VERIFIED_FILE);
-  const hash = v.result.flags.find((f) => f.key === 'dup2').hash;
-  const after = before.toString('utf8') + `dup2\t${hash}\tAda Lovelace\t2026-11-29\n`;
+  // no final newline: a rewrite of the file that adds one would move this line's blame to the next writer
+  const after = before.toString('utf8') + assistantLine;
   store.writeFile(id, 'main', VERIFIED_FILE, after);
   await gitops.commitWriteHeld(id, 'main', [{ path: VERIFIED_FILE, before, after }], gitops.agentCommitMessage('Mark dup2', 'Ada Lovelace'), gitops.AGENT_COMMIT_AUTHOR);
 });
 v = await run.checkView(id, 'main');
 check(v.result.flags.some((f) => f.key === 'dup2'), 'a mark an assistant committed does not count');
+await run.markVerified(id, 'main', 'real2020', { name: 'Ada Lovelace', email: 'ada@example.org' });
+const marksText = store.readFile(id, 'main', VERIFIED_FILE).toString('utf8');
+check(marksText.endsWith(assistantLine), 'the assistant\'s line keeps its bytes, missing newline included');
+v = await run.checkView(id, 'main');
+check(v.result.flags.some((f) => f.key === 'dup2'), 'after the person\'s own mark, the assistant\'s line still does not count');
 eq(v.result.verified.map((x) => x.key), ['dup1'], 'only the person\'s mark counts');
+
+// ---- a line naming someone other than its committer does not count ----
+await gitops.withRepoLock(id, async () => {
+  const before = store.readFile(id, 'main', VERIFIED_FILE);
+  const after = before.toString('utf8').replace(assistantLine, `dup2\t${dup2Hash}\tBob Builder\t2026-11-29`);
+  store.writeFile(id, 'main', VERIFIED_FILE, after);
+  await gitops.commitWriteHeld(id, 'main', [{ path: VERIFIED_FILE, before, after }], 'Ada writes a line for Bob', { name: 'Ada Lovelace', email: 'ada@example.org' });
+});
+v = await run.checkView(id, 'main');
+check(v.result.flags.some((f) => f.key === 'dup2'), 'Ada cannot vouch in Bob\'s name');
 
 // ---- editing the entry voids its mark ----
 store.writeFile(id, 'main', 'refs.bib', store.readFile(id, 'main', 'refs.bib').toString('utf8').replace('@article{dup1, title = {Duplicated Title of a Paper}', '@article{dup1, title = {Duplicated Title of a Paper, Edited}'));
@@ -183,9 +200,54 @@ eq(v.result.lookups.state, 'failed', 'unreachable indexes');
 check(/could not be reached/.test(v.result.lookups.message), 'say so');
 eq(calls, 2, 'after Crossref and OpenAlex failed once each, nothing else is asked');
 
-// ---- purge removes the stored results ----
+// ---- purge removes the stored results (checked on a run left from before) ----
+check(fs.existsSync(path.join(tmp, 'meta', 'refcheck', id)), 'a stored result exists');
+
+// ---- record links: web addresses only ----
+eq(run.matchView({ source: 'DBLP', url: 'javascript:alert(1)', title: 'T', authors: [], years: [], venues: [] }).url, '', 'a non-web link is dropped');
+eq(run.matchView({ source: 'DBLP', url: 'https://dblp.org/rec/x', title: 'T', authors: [], years: [], venues: [] }).url, 'https://dblp.org/rec/x', 'a web link stays');
+
+// ---- an entry too long to anchor a suggestion on gets no replacement, and says why ----
+const longEntry = `@article{longone,\n  author = {Smith, John},\n  title = {A Real Paper},\n  doi = {10.1000/real},\n  date = {2020},\n  abstract = {${'words '.repeat(500)}},\n}\n`;
+store.writeFile(id, 'main', 'refs.bib', store.readFile(id, 'main', 'refs.bib').toString('utf8') + longEntry);
+store.writeFile(id, 'main', root, store.readFile(id, 'main', root).toString('utf8').replace('\\cite{web}', '\\cite{web,longone}'));
+await gitops.commitAll(id, 'main', 'long', 'Ada Lovelace');
+clearLookupCache();
+run.startCheck(id, 'main', 'Ada Lovelace', true, { lookups: lookups() });
+await run.idle();
+v = await run.checkView(id, 'main');
+const longFlag = v.result.flags.find((f) => f.key === 'longone');
+eq([longFlag.cls, longFlag.replacement], ['author mismatch', null], 'flagged, but no replacement');
+check(/too long for a review suggestion/.test(longFlag.replacementNote), 'and the panel can say why');
+
+// ---- one run per project and per person; the time limit; a purged project stores nothing ----
+await gitops.createBranch(id, 'draft', 'main');
+const other = await store.createProject('Other', {});
+let release;
+const held = new Promise((r) => { release = r; });
+const slow = new Lookups(100, { fetch: async (url) => { await held; return fakeFetch(url); }, sleep: async () => {} });
+clearLookupCache();
+check(run.startCheck(id, 'main', 'Ada Lovelace', true, { lookups: slow, person: 'ada' }).started, 'a run starts');
+eq(run.startCheck(id, 'draft', 'Ada Lovelace', true, { person: 'bob' }), { started: false, reason: 'project' }, 'another branch of the same project waits');
+eq(run.startCheck(other.id, 'main', 'Ada Lovelace', true, { person: 'ada' }), { started: false, reason: 'person' }, 'the same person\'s check of another project waits');
 await store.deleteProject(id);
-check(!fs.existsSync(path.join(tmp, 'meta', 'refcheck', id)), 'the stored results go with the project');
+release();
+await run.idle();
+check(!fs.existsSync(path.join(tmp, 'meta', 'refcheck', id)), 'a run that outlived its project stores nothing');
+
+process.env.ALDINE_REFERENCE_CHECK_MAX_MINUTES = '0.05';
+store.writeFile(other.id, 'main', 'main.tex', '\\documentclass{article}\\addbibresource{r.bib}\\begin{document}\\cite{a,b,c}\\end{document}\n');
+store.writeFile(other.id, 'main', 'r.bib', '@article{a, title = {A real paper}, doi = {10.1000/real}}\n@article{b, title = {B}, doi = {10.1000/b9}}\n@article{c, title = {C}, doi = {10.1000/c9}}\n');
+await gitops.commitAll(other.id, 'main', 'seed', 'Ada Lovelace');
+clearLookupCache();
+const sleepy = new Lookups(100, { fetch: async (url) => { await new Promise((r) => setTimeout(r, 3200)); return fakeFetch(url); }, sleep: async () => {} });
+run.startCheck(other.id, 'main', 'Ada Lovelace', true, { lookups: sleepy });
+await run.idle();
+v = await run.checkView(other.id, 'main');
+eq(v.result.lookups.state, 'partial', 'the run stopped at its time limit');
+check(/minute limit/.test(v.result.lookups.message) && v.result.counts.notChecked >= 1, `the rest is not checked (${v.result.lookups.message})`);
+delete process.env.ALDINE_REFERENCE_CHECK_MAX_MINUTES;
+await store.deleteProject(other.id);
 
 console.log('refcheck run: ALL PASSED');
 process.exit(0);
