@@ -28,9 +28,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   or listing body does not count, and the brace that came with `\end{` is
   not doubled (#440).
 - **Dark pages** in the PDF preview header (the moon button) shows the
-  pages dark: lightness inverted, hues kept, so black text turns light and a
-  blue link stays blue. It only changes how this browser shows the preview;
-  the PDF file and its download stay as typeset. The setting is remembered
+  pages dark: the paper turns dark gray and black text light gray, with hues
+  kept, so a blue link stays blue. It only changes how this browser shows
+  the preview; the PDF file and its download stay as typeset. The setting is remembered
   per browser. Photos and other images are inverted too (#436).
 - **Check references** in the Cite panel and the command palette compares
   each cited entry of the `.bib` files the paper loads with Crossref,

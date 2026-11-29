@@ -1136,9 +1136,13 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
    right only, where it scrolls, and never past the pane's left edge. */
 .pdf-pane__inner { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px; box-sizing: border-box; width: max-content; min-width: 100%; }
 .pdf-page { background: #fff; border-radius: 0; box-shadow: 0 0 0 1px var(--hairline), var(--shadow-card); }
-/* Lightness inverted, hue kept: blue links stay blue, black text turns light. */
-.pdf-pane--dark .pdf-page { filter: invert(1) hue-rotate(180deg); }
 :root[data-theme="dark"] .pdf-page { box-shadow: 0 0 0 1px var(--hairline), 0 2px 10px rgba(0, 0, 0, 0.5); }
+/* Dark pages: lightness inverted short of black and white, hue kept, so the
+   paper is a dark gray (#1f1f1f), text a light gray (#e0e0e0, about 12:1) and
+   blue links stay blue. The filter would invert a shadow on the canvas too,
+   so the page's ring and shadow move to its wrapper. */
+.pdf-pane--dark .pdf-page { filter: invert(0.88) hue-rotate(180deg); box-shadow: none; }
+.pdf-pane--dark .pdf-page-wrap { box-shadow: 0 0 0 1px var(--hairline), 0 2px 10px rgba(0, 0, 0, 0.5); }
 
 /* A project file the code editor cannot show (FilePreview), in its place. */
 .file-preview { flex: 1; min-height: 0; display: flex; flex-direction: column; }
