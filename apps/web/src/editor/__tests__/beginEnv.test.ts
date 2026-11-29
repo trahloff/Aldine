@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { EditorState, type TransactionSpec } from '@codemirror/state';
+import { EditorState, Transaction, type TransactionSpec } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { closeBrackets, CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
-import { closeBeginBraceInput, endCompletionSource, openEnvironments } from '../beginEnv';
+import { closeBeginBraceInput, closedLater, endCompletionSource, enterAtBegin, openEnvironments } from '../beginEnv';
 
 /** Text typed as input events, as a `}` needing Option arrives: no key
  *  binding runs, only the input handlers, then the plain insertion. */
@@ -87,5 +87,43 @@ describe('\\end offers the environment still open', () => {
     (opt.apply as (v: EditorView, c: typeof opt, f: number, t: number) => void)(view, opt, res.from, doc.length - 1);
     expect(state.doc.toString()).toBe('\\begin{itemize}\n\\end{itemize}');
     expect(state.selection.main.head).toBe(state.doc.length);
+  });
+});
+
+describe('Enter on a \\begin{…} line (#439)', () => {
+  /** `|` marks the caret. */
+  function enter(withCaret: string) {
+    const at = withCaret.indexOf('|');
+    let state = EditorState.create({ doc: withCaret.replace('|', ''), selection: { anchor: at } });
+    const view = {
+      get state() { return state; },
+      dispatch(spec: TransactionSpec | Transaction) { state = spec instanceof Transaction ? spec.state : state.update(spec).state; },
+    } as unknown as EditorView;
+    const handled = enterAtBegin(view);
+    return { handled, text: state.doc.toString().slice(0, state.selection.main.head) + '|' + state.doc.toString().slice(state.selection.main.head) };
+  }
+
+  it('closes the environment after closeBrackets\' brace, not before it', () => {
+    expect(enter('\\begin{frame|}')).toEqual({ handled: true, text: '\\begin{frame}\n  |\n\\end{frame}' });
+  });
+
+  it('only breaks the line at its start, or when the environment is closed already', () => {
+    expect(enter('|\\begin{frame}\n\\end{frame}')).toEqual({ handled: true, text: '\n|\\begin{frame}\n\\end{frame}' });
+    expect(enter('|\\begin{frame}')).toEqual({ handled: true, text: '\n|\\begin{frame}' });
+    expect(enter('\\begin{frame|}\n\\end{frame}').text).toBe('\\begin{frame}\n|\n\\end{frame}');
+    expect(enter('\\begin{frame}|\n\\end{frame}')).toEqual({ handled: true, text: '\\begin{frame}\n|\n\\end{frame}' });
+  });
+
+  it('leaves Enter after an open \\begin{…} to the language package', () => {
+    expect(enter('\\begin{frame}|').handled).toBe(false);
+    expect(enter('\\begin{document}\n\\begin{frame}|\n\\end{document}').handled).toBe(false);
+    expect(enter('plain| text').handled).toBe(false);
+  });
+
+  it('tells a later \\end of the same environment from one closing an outer one', () => {
+    expect(closedLater('\n\\begin{frame}x\\end{frame}\n\\end{frame}', 'frame')).toBe(true);
+    expect(closedLater('\n\\end{document}\n\\begin{frame}\\end{frame}', 'frame')).toBe(false);
+    expect(closedLater('\n% \\end{frame}\n', 'frame')).toBe(false);
+    expect(closedLater('\nx \\begin{y}\n\\end{verbatim}', 'verbatim')).toBe(true);
   });
 });

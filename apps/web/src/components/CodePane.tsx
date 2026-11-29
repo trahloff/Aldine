@@ -26,7 +26,7 @@ import { agentMarks, setAgentSeen } from '../editor/agentMarks';
 import { toggleStyle, setSectionLevel, toggleItemize } from '../editor/visual/commands';
 import { commentRangesField } from '../editor/visual/suggestions';
 import { commentTips } from '../editor/commentTips';
-import { closeBeginBrace, closeBeginBraceInput, endCompletionSource } from '../editor/beginEnv';
+import { closeBeginBrace, closeBeginBraceInput, endCompletionSource, enterAtBegin } from '../editor/beginEnv';
 import { documentOutline, OutlineEntry } from '../editor/visual/outline';
 import type { PresenceUser } from './Presence';
 import { useToast } from './Toast';
@@ -622,7 +622,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
           // enableTooltips:false so our richer \cite hover (reference preview) is the only hover
           aldineLatex({ autoCloseTags: true, enableLinting: false, enableAutocomplete: false, enableTooltips: false }),
           latexNewlineIndent,
-          Prec.high(keymap.of([{ key: '}', run: closeBeginBrace }])),
+          Prec.high(keymap.of([{ key: '}', run: closeBeginBrace }, { key: 'Enter', run: enterAtBegin }])),
           closeBeginBraceInput,
           keyBraceGuard,
           citeHoverTooltip(projectId, branch),
