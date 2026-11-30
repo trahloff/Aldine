@@ -298,8 +298,9 @@ deeply to read says so and is not checked. The compiler's own ceilings
 laptop), a one-page fixture takes about 0.2–0.4 s, a 20-page article about
 1.4–2.4 s and a 39-page one about 2–3 s: the stream pre-scan, pdf.js's
 operator lists and page text, and Ghostscript's two renders. 300 pages of
-a 10,000-page file take about 10–12 s; a 512 MB stream bomb is refused in
-about 2 s. A Type 3 font with an empty bounding box can make Ghostscript
+a generated 10,000-page file take about 2 s, a 512 MB stream bomb is
+refused in about 2 s, and a check that runs out of memory under a 300 MB
+limit ends at once. A Type 3 font with an empty bounding box can make Ghostscript
 itself slow (13 s for one page of the red-team figure); the time limit
 bounds it.
 
