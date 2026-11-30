@@ -729,11 +729,19 @@ eq((await call('GET', `${base}?branch=main`, cookie)).statusCode, 200, 'a person
   qgit('add', '-A'); qgit('commit', '-qm', 'an unrelated file');
   const reopened = await whiteMarks();
   check(reopened[0].projectChanged && !reopened[0].mark && /check it again/.test(reopened[0].markIgnored ?? ''), 'an unrelated edit anywhere, a binary file included, reopens it');
-  fs.writeFileSync(path.join(qwt, 'DECISIONS.md'), '# Decisions\n');
-  qgit('add', '-A'); qgit('commit', '-qm', 'decisions');
   fs.rmSync(path.join(qwt, 'unrelated.bin'));
   qgit('add', '-A'); qgit('commit', '-qm', 'back');
-  check((await whiteMarks())[0].mark?.action === 'dismissed', 'DECISIONS.md is left out of the snapshot, and with the rest back as it was the mark counts');
+  check((await whiteMarks())[0].mark?.action === 'dismissed', 'with the rest back as it was the mark counts');
+
+  // DECISIONS.md is in the snapshot: TeX can read it, and tokens and assistants may write it
+  writeCase(mk(`${PRE}\\textcolor{white}{\\input{DECISIONS.md}}${END}`, [{ path: 'DECISIONS.md', text: '# Decisions\n' }]));
+  const dec = await whiteMarks();
+  await ps.markItem(Q, 'main', dec[0].id, 'dismissed', 'Only our decisions', adaWho);
+  check((await whiteMarks())[0].mark?.action === 'dismissed', 'the dismissal of \\input{DECISIONS.md} counts');
+  const qbearer = { authorization: `Bearer ${token}` };
+  eq((await call('PUT', `/api/projects/${Q}/file`, qbearer, { branch: 'main', path: 'DECISIONS.md', content: `# Decisions\n\n${PAY_B}\n` })).statusCode, 200, 'a token changes DECISIONS.md');
+  const afterToken = await whiteMarks();
+  check(!afterToken[0].mark && afterToken[0].projectChanged, `and the dismissal stops counting (got ${JSON.stringify(afterToken[0])})`);
 }
 
 // an assistant cannot put a suggestion on a marks file by editing its own comment there (review #12)

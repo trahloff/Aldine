@@ -106,13 +106,6 @@ test.describe('check before submission', () => {
       await expect(panel.getByTestId('presub-done-item')).toHaveCount(2);
       await expect(panel.getByTestId('presub-done-by').first()).toContainText(': Quoted on purpose in the threat model');
 
-      // the person's own sign-off counts
-      await panel.getByTestId('presub-signoff-venue').fill('JMLR');
-      await panel.getByTestId('presub-signoff-button').click();
-      await expect(panel.getByTestId('presub-signoff-latest')).toContainText('Signed off for submission to JMLR');
-      const decisions = await (await request.get(`/api/projects/${id}/file?branch=main&path=DECISIONS.md`)).text();
-      expect(decisions).toMatch(/\| \d{4}-\d{2}-\d{2} \| Checked for submission to JMLR \| Pre-submission checks run; 1 item left open \| [^|]+ \|\n$/);
-
       // reopening brings an item back
       await panel.getByTestId('presub-reopen').first().click();
       await expect(hidden.getByTestId('presub-item')).toHaveCount(2);
@@ -123,6 +116,13 @@ test.describe('check before submission', () => {
       await expect(hidden.getByTestId('presub-item')).toHaveCount(3);
       await expect(panel.getByTestId('presub-check-again')).toContainText('Check again: 1 item was marked before the project last changed');
       await expect(hidden.getByTestId('presub-mark-ignored')).toContainText('The project changed since this was');
+
+      // the person's own sign-off counts, and records what was open
+      await panel.getByTestId('presub-signoff-venue').fill('JMLR');
+      await panel.getByTestId('presub-signoff-button').click();
+      await expect(panel.getByTestId('presub-signoff-latest')).toContainText('Signed off for submission to JMLR');
+      const decisions = await (await request.get(`/api/projects/${id}/file?branch=main&path=DECISIONS.md`)).text();
+      expect(decisions).toMatch(/\| \d{4}-\d{2}-\d{2} \| Checked for submission to JMLR \| Pre-submission checks run; 3 items left open \| [^|]+ \|\n$/);
     } finally {
       await cleanup(request, id);
     }

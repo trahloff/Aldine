@@ -294,15 +294,15 @@ async function scanBranch(projectId: string, branch: string) {
   return entry;
 }
 
-/** Files a hidden-text mark does not depend on: the records the panel itself writes. */
-const SNAPSHOT_IGNORED = new Set([MARKS_FILE, DECISIONS_FILE, 'references.verified']);
+/** Files a hidden-text mark does not depend on: the marks files, which no token or assistant can write (DECISIONS.md is in: TeX can read it). */
+const SNAPSHOT_IGNORED = new Set([MARKS_FILE, 'references.verified']);
 /** Content hashes by path, kept while a file's size, mtime and inode stay the same. */
 const fileHashes = new Map<string, { sig: string; hash: string }>();
 const FILE_HASHES_MAX = 50_000;
 
 /**
  * One hash over every file of the branch, of any type and size (sorted by
- * path, a content hash each), the panel's own records left out. A mark on
+ * path, a content hash each), the two marks files left out. A mark on
  * hidden text counts only while this is what it was: TeX can bring text in
  * from any file in ways no scan follows, so any change reopens it.
  */

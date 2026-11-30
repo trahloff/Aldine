@@ -197,7 +197,12 @@ can bring text in from anywhere (a macro, a file read in, a changed
 character code), and no scan follows all of it. So a dismissal or a "checked
 by hand" on a hidden-text item also records a hash of the whole project: a
 content hash of every file of any type and size, sorted by path, leaving out
-only `submission.checked`, `DECISIONS.md` and `references.verified`. It
+only the two marks files, `submission.checked` and `references.verified`
+(no token or assistant can write them). `DECISIONS.md` is in: TeX can read
+it, and tokens and assistants may edit it. So signing off after dismissing
+hidden-text items reopens those items; the sign-off row already records how
+many items were open, and hidden-text decisions belong to the last pass
+anyway. It
 counts only while the project is byte-identical to when it was made. Any
 change to any project file reopens every hidden-text decision, and the panel
 groups those items under one "Check again" hint, each saying "The project
