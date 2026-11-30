@@ -33,8 +33,14 @@ const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
 const engine = require('./pdfcheck-engine.js');
 
-// stdout carries the results; pdf.js and its polyfills log with console.log
-console.log = console.info = console.warn = console.error = () => {};
+// stdout carries the results. pdf.js reports what it could not parse as a warning on console.log and
+// goes on without it; those warnings are collected per page, and a page with one is checked only partly.
+let pdfWarnings = [];
+const BENIGN = /polyfill|@napi-rs\/canvas|Cannot load|standardFontDataUrl|fetchStandardFontData/i;
+console.log = console.info = console.warn = console.error = (...args) => {
+  const m = args.map(String).join(' ');
+  if (!BENIGN.test(m) && pdfWarnings.length < 20) pdfWarnings.push(m.replace(/^Warning:\s*/, '').slice(0, 160));
+};
 
 const opts = JSON.parse(process.argv[2] || '{}');
 const deadline = Date.now() + Math.max(1000, Number(opts.budgetMs) || 50_000);
@@ -88,15 +94,20 @@ async function main() {
   const data = fs.readFileSync(opts.file);
   const pre = await engine.prescan(data, { maxStreamBytes: MAX_STREAM_BYTES, deadline });
   if (pre.overStream) {
-    out({ t: 'fatal', kind: 'limit', reason: `A stream in the PDF inflates to more than ${Math.round(MAX_STREAM_BYTES / 1024 / 1024)} MB, so it was not checked.` });
+    out({ t: 'fatal', kind: 'limit', reason: `A stream in the PDF decodes to more than ${Math.round(MAX_STREAM_BYTES / 1024 / 1024)} MB, so it was not checked.` });
     return;
   }
+  // what the pre-scan could not account for: pdf.js may drop it silently, so the check is partial
+  if (!pre.scanned) out({ t: 'partial', reason: 'The streams of the PDF were read only partly before the check (its time or size budget ran out), so not all of it was checked.' });
+  if (pre.unreadCount) out({ t: 'partial', reason: `${pre.unreadCount} stream${pre.unreadCount === 1 ? '' : 's'} could not be read before the check (${[...new Set(pre.unread)].slice(0, 3).join('; ')}), so what they hold was not checked.` });
   const pdfjs = await import(pathToFileURL(path.join(opts.pdfjs, 'legacy/build/pdf.mjs')).href);
   pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(path.join(opts.pdfjs, 'legacy/build/pdf.worker.mjs')).href;
   let doc;
+  let lenient = null;
+  let docOptions;
   try {
-    doc = await pdfjs.getDocument({
-      data: new Uint8Array(data.buffer, data.byteOffset, data.length),
+    doc = await pdfjs.getDocument(docOptions = {
+      data: new Uint8Array(data),
       isEvalSupported: false,
       disableFontFace: true,
       fontExtraProperties: true,
@@ -109,8 +120,9 @@ async function main() {
       cMapUrl: `${path.join(opts.pdfjs, 'cmaps')}/`,
       cMapPacked: true,
       standardFontDataUrl: `${path.join(opts.pdfjs, 'standard_fonts')}/`,
-      stopAtErrors: false,
-      verbosity: 0,
+      // an error in a page's content rejects its operator list instead of cutting it short in silence
+      stopAtErrors: true,
+      verbosity: 1,
     }).promise;
   } catch (err) {
     const encrypted = err && err.name === 'PasswordException';
@@ -180,13 +192,21 @@ async function main() {
       }
     }
     let page, vp, ol;
+    pdfWarnings = [];
     try {
       page = await doc.getPage(p);
       vp = page.getViewport({ scale: 1 });
       ol = await page.getOperatorList({ annotationMode: pdfjs.AnnotationMode.ENABLE });
     } catch (err) {
-      out({ t: 'partial', page: p, reason: `Page ${p} could not be read (${String(err && err.message || err).slice(0, 120)}), so it was not checked.` });
-      continue;
+      // the page is checked only partly whatever follows; pdf.js, told to go on past the error, still places what it can
+      out({ t: 'partial', page: p, reason: `Page ${p}: pdf.js could not read all of it (${String(err && err.message || err).slice(0, 120)}), so what it left out was not checked.` });
+      try {
+        lenient ??= await pdfjs.getDocument({ ...docOptions, data: new Uint8Array(data), stopAtErrors: false }).promise;
+        page = await lenient.getPage(p);
+        vp = page.getViewport({ scale: 1 });
+        ol = await page.getOperatorList({ annotationMode: pdfjs.AnnotationMode.ENABLE });
+      } catch { continue; }
+      pdfWarnings = [];
     }
     const toTop = (box) => engine.boxUnder(vp.transform, box[0], box[1], box[2], box[3]);
     const fontOf = (name) => { try { return page.commonObjs.has(name) ? page.commonObjs.get(name) : null; } catch { return null; } };
@@ -200,12 +220,14 @@ async function main() {
     if (frames) {
       const [fa, fb] = frames;
       const sx = fa.w / vp.width, sy = fa.h / vp.height;
-      cmps = engine.compareBoxes(fa, fb, top.map((t) => [t[0] * sx, t[1] * sy, t[2] * sx, t[3] * sy]), words.map((w) => engine.diffLevel(w.size)), words);
+      cmps = engine.compareBoxes(fa, fb, top.map((t) => [t[0] * sx, t[1] * sy, t[2] * sx, t[3] * sy]), words.map((w) => engine.diffLevel(w.size, w.attrs.mode === 0 ? w.attrs.fill : null)), words);
       rendered++;
     }
 
     const verdicts = engine.classify(words, view, view, cmps);
-    seen.add(p, words.filter((w, i) => !w.annot && !verdicts[i] && (!cmps || !cmps[i] || cmps[i].seen)).map((w) => ({ text: w.text, box: w.box, size: w.size })));
+    // a copy that exempts an overlay must be readable with room to spare: its contrast twice the bar, or 96 levels
+    const legible = (w, c) => !c || (c.seen && (c.contrast === null || c.contrast >= Math.min(96, 2 * engine.diffLevel(w.size, w.attrs.fill))));
+    seen.add(p, words.filter((w, i) => !w.annot && !verdicts[i] && legible(w, cmps && cmps[i])).map((w) => ({ text: w.text, box: w.box, size: w.size })));
     for (const item of engine.groupItems(p, words, verdicts)) {
       const id = ++itemSeq;
       const box = toTop(item.box).map(r1);
@@ -244,6 +266,14 @@ async function main() {
         pushString({ where: 'unplaced', page: p, text: clip(text) });
       }
       if (capped) pushString({ where: 'page-text', page: p, text: clip(tc.items.map((it) => it.str || '').join(' '), 200_000) });
+    }
+
+    if (pdfWarnings.length) out({ t: 'partial', page: p, reason: `Page ${p}: pdf.js could not read all of it (${pdfWarnings[0]}), so what it left out was not checked.` });
+    // a page that places no word while Ghostscript draws text on it: pdf.js read something other than what is drawn
+    if (!words.some((w) => !w.annot)) {
+      if (frames && engine.framesDiffer(frames[0], frames[1])) out({ t: 'partial', page: p, reason: `Page ${p}: Ghostscript draws text on it that pdf.js did not place, so it was not checked.` });
+      // no word placed and no render to say the page has none: nothing on it was checked
+      else if (!frames && opts.gs) out({ t: 'partial', page: p, reason: `Page ${p}: pdf.js placed no text on it and it was not rendered, so it was not checked.` });
     }
 
     // reading order: the words inside the page, by line band then left to right; annotation
@@ -348,6 +378,7 @@ async function main() {
   if (exempt.length) out({ t: 'exempt', ids: exempt });
   out({ t: 'done' });
   await doc.destroy();
+  if (lenient) await lenient.destroy();
 }
 
 // exit only once stdout is flushed: a pipe may be written asynchronously

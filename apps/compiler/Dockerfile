@@ -73,6 +73,10 @@ RUN biber --version
 # fails here instead of typesetting with no thumbnails.
 RUN gs --version
 
+# prlimit (util-linux) caps the PDF check's memory, buffers included (pdfcheck.js); the check refuses to
+# run without it, so a base without it fails here instead.
+RUN prlimit --version
+
 # latexindent formats documents (format.js). Both bases ship it and the Perl
 # modules it loads (YAML::Tiny, File::HomeDir); a base without them fails here
 # instead of answering every Format document with "isn't available".

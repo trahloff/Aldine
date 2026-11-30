@@ -96,6 +96,11 @@ eq(out.items.map((i) => i.kind), ['pdf-annotation', 'pdf-metadata', 'pdf-instruc
   'a hidden annotation, long metadata, phrases in metadata, an outline title and an attachment, the attachment by name; a visible note and plain /ActualText are left alone');
 out = pc.itemsFromAnswer({ items: [{ page: 1, kind: 'invisible', reason: 'white or near-white fill', box: [1, 2, 3, 4], words: 'novel and rigorous', count: 3 }, { page: 1, kind: 'bogus', reason: '', box: [], words: 'x', count: 1 }] });
 eq(out.items.map((i) => [i.kind, i.message]), [['pdf-invisible', 'Drawn but not visible when the page is rendered: white or near-white fill']], 'a visibility item, an unknown kind dropped');
+out = pc.itemsFromAnswer({ items: [
+  { page: 1, kind: 'tiny', reason: '3 words in a row under 3.5 pt', box: [1, 2, 3, 4], words: 'a b c', count: 3 },
+  { page: 1, kind: 'extracts-differently', reason: 'a font with no glyph names draws 5 glyphs but extracts 10 letters', box: [1, 2, 3, 4], words: 'acceptance', count: 1 },
+] });
+eq(out.items.map((i) => i.message), ['Tiny in the PDF: 3 words in a row under 3.5 pt', 'Extracts differently from how it is drawn: a font with no glyph names draws 5 glyphs but extracts 10 letters; extracted as “acceptance”'], 'the run rule and the nameless-font rule say what they found, once');
 
 // ---- the project ----
 const { initDb } = await import('../src/db/index.ts');
@@ -250,6 +255,13 @@ answer = fullAnswer;
 fs.writeFileSync(path.join(wt, '.aldine-out', 'main.pdf'), '%PDF-1.7 whole');
 pc.queueCheck(P, 'main');
 await pc.checksIdle();
+
+// one project's branches cannot fill the queue: two may wait at once (S7)
+checkDelay = 300;
+const q = ['q1', 'q2', 'q3', 'q4'].map((b) => pc.queueCheck(P, b));
+eq(q, [true, true, true, false], 'one branch runs, two wait, the fourth of the same project is refused');
+await pc.checksIdle();
+checkDelay = 0;
 
 // SyncTeX lines are the project's own: another project with the same PDF bytes asks again
 const other = await store.createProject('Same bytes', { 'main.tex': '\\documentclass{article}\n\\begin{document}\nHi.\n\\end{document}\n' }, ada.id);

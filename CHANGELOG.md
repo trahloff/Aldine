@@ -28,7 +28,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   are kept by the PDF's hash, except checks that ended on time, memory or a
   crash. Only a file that starts as a PDF is read; streams that inflate past
   a limit are refused before pdf.js or Ghostscript holds them, and the check
-  runs under a memory limit. What could not be checked whole (pages past a
+  runs under a memory limit (prlimit, which the image must have). Every
+  stream's filter chain is decoded and counted before pdf.js reads the
+  file, and a page pdf.js reports an error on, or reads no text from, is
+  listed as not checked. What could not be checked whole (pages past a
   limit, a page whose drawing does not parse, text drawn over other text,
   squeezed, clipped or hairline text) is listed, and the panel says when the
   PDF was checked only partly. Assistants and tokens read the result and

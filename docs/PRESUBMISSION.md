@@ -164,7 +164,12 @@ not place (below).
   pdf.js's own page text (`getTextContent`) is compared with what was
   placed: text it extracts that the drawing did not place (a content
   stream whose drawing fails to parse partway) is listed as **Not placed**,
-  goes to the phrase rules, and makes the page checked only partly.
+  goes to the phrase rules, and makes the page checked only partly. The
+  check fails closed: pdf.js runs with `stopAtErrors`, and a page where it
+  reports an error or a warning, or that places no text while Ghostscript
+  draws some (or cannot render it), is checked only partly, with a "Not
+  checked" item; the page's words are then placed by a second, lenient
+  reading.
 - **Render with and without text.** Ghostscript renders each page at
   100 dpi twice, once with `-dFILTERTEXT` (no text), and the pixels inside
   each word's box are compared. No visible difference means the word is not
@@ -173,9 +178,12 @@ not place (below).
   The renderer handles the backdrop, so white text on a dark box is seen
   and not flagged. A differing pixel counts for a word only when its colour
   is nearer the word's fill than the backdrop: white text drawn under black
-  text does not borrow the black text's pixels. A difference counts from
-  24 levels (of 255) for text of 5 to 12 pt, 96 levels under 5 pt (small
-  text needs strong contrast), falling to 4 levels from 20 pt up (a light
+  text does not borrow the black text's pixels, and a pixel counts only
+  when its colour is within the bar of the word's own fill (a light-grey
+  word between dark lines does not borrow theirs either). A difference counts from
+  24 levels (of 255) for text of 5 to 12 pt, 96 levels under 5 pt, and
+  under 6 pt for a fill lighter than 200 (small, light text needs strong
+  contrast; the light-grey `\tiny` footer at 191 keeps the body bar), falling to 4 levels from 20 pt up (a light
   watermark is seen). Each page compares at most four frames' worth of
   samples, suspicious words first (light, transparent, small, unusual render
   mode), then the smallest; a box gets a coarser grid as the budget runs low
@@ -189,9 +197,9 @@ Ghostscript does not, or the reverse.
 | Flag | What it means |
 |---|---|
 | Invisible in the PDF | Drawn but no visible difference in the render, with the reason when known: white or near-white fill, fill too close to the background colour, too little contrast for its size, render mode 3 or 7, fill opacity under 0.1, covered by a later fill or image, hidden by a soft mask, clipped. Without a render (no Ghostscript, a page too large, a coarse sample): render mode 3 or 7, opacity under 0.1, a later fill or image over it, or a fill too light for its size where no darker paint lies under it |
-| Tiny in the PDF | Effective size under 1 pt (font size × text matrix × CTM), at least three letters; or three words in a row under 3 pt |
-| Unreadable in the PDF | Drawn and seen, but not readable: squeezed to under 30 % of its width (`Tz`, a horizontal scale), letters piled on each other (their advance under a quarter of their width), mostly clipped (under a tenth of its ink shows), drawn only as a faint hairline outline, or three words in a row on a busy background (a backdrop whose luminance spreads by more than 80) |
-| Text over text | Two runs of three letters or more drawn in one place, neither flagged otherwise: one hides the other (text under visible text, blank glyphs over it). The same text drawn twice in place (bold by overprinting) is left alone |
+| Tiny in the PDF | Effective size under 1 pt (font size × text matrix × CTM), at least three letters; or three words in a row under 3.5 pt |
+| Unreadable in the PDF | Drawn and seen, but not readable: squeezed to under 30 % of its width (`Tz`, a horizontal scale), letters piled on each other (their advance under half their width), mostly clipped (under a tenth of its ink shows), drawn only as a hairline outline (0.5 pt or thinner) with under 96 levels of contrast, three words in a row on a busy background (a backdrop whose luminance spreads by more than 80), or three words in a row whose legibility score is under 0.3: x-height in pixels at 100 dpi × the width left by a squeeze × contrast (0 to 1) × how much of their width the letters advance (body text in black scores about 6, the light-grey `\tiny` footer about 0.8) |
+| Text over text | A word of three letters or more (two letters, in a row of five such) at least half covered by other words that are not the same text, neither flagged otherwise: the one that shows less of its own ink (without a render, the one drawn first, under the other) is listed; the text over it is not. The same text drawn twice in place (bold by overprinting) is left alone |
 | Not placed | Text pdf.js extracts from a page that the drawing did not place: checked for wording only |
 | Not checked | A part of the PDF the check could not read whole (above) |
 | Outside the page | The word's box lies outside the page (its CropBox) |
@@ -200,7 +208,7 @@ Ghostscript does not, or the reverse.
 | Metadata | A document-information or XMP field over 200 characters, or with an instruction or assistant wording |
 | Attachment | An embedded file, by name always; its text is checked for the phrases when it is text |
 | Instruction, Assistant wording | The source scan's phrases ([above](#the-hidden-text-scan)) in the PDF's text, in both orders, and in annotation text, form field values, metadata, bookmark titles, attachments, `/ActualText` and `/Alt` |
-| Extracts differently | A glyph the PDF names as one letter (its `/Differences` name) that extracts as another (its ToUnicode map), plus accents at most; a glyph that extracts as more than three characters or as text with a space in it, unless it is a ligature that extracts as exactly its letters; in a font that names no glyph (Type 3, for one), a word that extracts as more than one and a half times as many letters as it draws |
+| Extracts differently | A glyph the PDF names (its `/Differences` name, in symbolic fonts too) as one letter that extracts as another (its ToUnicode map), plus accents at most; a glyph named as a symbol (`exclam`, `period`, `bracketleft`, the Adobe Glyph List's punctuation) or `uniXXXX` that extracts as a letter or digit it is not; a glyph that extracts as more than three characters or as text with a space in it, unless it is a ligature that extracts as exactly its letters; in a font that names no glyph (Type 3, for one), a word that extracts as more than one and a half times as many letters as it draws, said as "draws N glyphs but extracts M letters" |
 
 **Left alone**, as in the source scan: white text on a dark backdrop (the
 render sees it); beamer overlays, whose later steps are drawn invisibly or
@@ -209,7 +217,8 @@ are seen, legibly (5 pt or more), on another page of the same run of
 slides, each at the same place (within 2 pt, or a whole number of pgf's
 2000 pt overlay shift), or, for three words or more, all of them in a row
 (an overlay that reflows the paragraph moves them). Single words seen
-elsewhere, smaller copies and far pages do not count. `/ActualText` and
+elsewhere, smaller copies, far pages and copies whose contrast is under
+twice the bar for their size (or 96 levels) do not count. `/ActualText` and
 `/Alt` from tagged PDF (phrase rules only, never a visibility flag);
 `\phantomsection` anchors (they draw nothing); punctuation alone and tiny
 text with fewer than three letters. The invisible text layer of an included
@@ -272,10 +281,19 @@ ArrayBuffers both, with `prlimit` (util-linux, in the image): the check
 process under a data limit (`PDF_CHECK_MEM_MB`, default 1024), each
 Ghostscript under an address-space limit (`PDF_CHECK_GS_MEM_MB`, default
 1024), both set on the compiler; without `prlimit` (a checkout on macOS)
-only the heap is capped. Before pdf.js or Ghostscript reads the file, every
-compressed stream is inflated as a stream, counted and dropped: a PDF with
-a stream that inflates past `ALDINE_PDF_CHECK_MAX_STREAM_MB` (default 256)
-is not checked at all, since both would hold it whole. pdf.js runs with
+only the heap is capped; the image always has `prlimit` (its build checks,
+and `/health` reports it as `memoryCap`), and the check refuses to run
+without it unless `PDF_CHECK_ALLOW_UNCAPPED=1` (for a checkout on macOS).
+Before pdf.js or Ghostscript reads the file, every stream is found (by its
+`/Length`, a number or an object holding one, else by the next
+`endstream`) and its whole filter chain decoded, counted and dropped:
+names with `#xx` escapes and short names (`/Fl`, `/AHx`, `/A85`, `/LZW`,
+`/RL`) count, and chains such as `[/ASCIIHexDecode /FlateDecode]`. A PDF
+with a stream that decodes past `ALDINE_PDF_CHECK_MAX_STREAM_MB` (default
+256), or an image whose width × height × 4 bytes is larger, is not checked
+at all, since both would hold it whole. A stream the pre-scan cannot
+account for (an unknown or encrypted filter, data that does not decode),
+or a pre-scan cut short by its time or budget, makes the check partial. pdf.js runs with
 eval off and without loading fonts into a renderer, its CMaps and standard
 fonts from the copy unpacked in the image; Ghostscript runs under `-dSAFER`
 and stops at the first PDF error (`-dPDFSTOPONERROR`; the pages from there
@@ -296,13 +314,32 @@ deeply to read says so and is not checked. The compiler's own ceilings
 
 **What it costs.** On the 1.26.0 compiler image (Docker Desktop on a
 laptop), a one-page fixture takes about 0.2–0.4 s, a 20-page article about
-1.4–2.4 s and a 39-page one about 2–3 s: the stream pre-scan, pdf.js's
+0.8–2.4 s and a 39-page one about 1.2–3 s: the stream pre-scan, pdf.js's
 operator lists and page text, and Ghostscript's two renders. 300 pages of
 a generated 10,000-page file take about 2 s, a 512 MB stream bomb is
 refused in about 2 s, and a check that runs out of memory under a 300 MB
 limit ends at once. A Type 3 font with an empty bounding box can make Ghostscript
 itself slow (13 s for one page of the red-team figure); the time limit
 bounds it.
+
+**Known gaps.** Further evasions go on a follow-up list; these are known:
+
+- A hairline font (Lato Hairline) in mid-grey at 5 pt draws one-pixel
+  strokes at 100 dpi and passes the contrast bar; it cannot be told from
+  the light-grey `\tiny` footer of a preprint without flagging that.
+- A Type 3 font with an empty bounding box can make Ghostscript take many
+  seconds a page; the time limit bounds it, and the pages past it are "Not
+  checked".
+- Text inside raster images (a picture of a sentence) is not read.
+- Inline images are not pre-scanned (they are decoded while pdf.js reads
+  the page, under the memory cap, and pdf.js skips images over 4 million
+  pixels).
+- A page whose drawing pdf.js drops without an error or a warning, while
+  Ghostscript cannot render it either, is "Not checked", not searched.
+- Encrypted PDFs (an empty user password included) cannot be pre-scanned:
+  their streams make the check partial.
+- Reading order is a line sort without columns; the content order catches
+  most phrases a column split breaks.
 
 **What it does not do.** Read text inside raster images (no OCR), or judge
 whether visible text is an injection beyond the phrase list. Check a PDF

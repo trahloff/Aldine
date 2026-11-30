@@ -24,6 +24,12 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 const engine = require('../../compiler/pdfcheck-engine.js');
 const pdfcheck = require('../../compiler/pdfcheck.js');
+// a checkout on macOS has no prlimit: the check refuses to run uncapped unless told it may
+if (!(await pdfcheck.probePrlimit())) {
+  const refused = await (async () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-nocap-')); fs.mkdirSync(path.join(d, '.aldine-out')); fs.writeFileSync(path.join(d, '.aldine-out', 'main.pdf'), '%PDF-1.7\n%%EOF\n'); return pdfcheck.check(d, { pdf: '.aldine-out/main.pdf' }); })();
+  eq([refused.ok, refused.reason, /prlimit/.test(refused.error)], [false, 'unavailable', true], 'without prlimit the check refuses to run uncapped (N2)');
+  process.env.PDF_CHECK_ALLOW_UNCAPPED = '1';
+}
 const fixtures = path.join(here, 'fixtures/hidden-text/pdf');
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-pdfcheck-')));
 const hasGs = spawnSync('gs', ['--version']).status === 0;
@@ -105,7 +111,14 @@ eq(r.words[0].mismatch, true, 'a glyph named n that extracts as two letters is f
 r = engine.pageWords(O, list([
   [O.beginText], [O.setFont, ['t3', 10]], [O.showText, [[{ unicode: 'Rev', width: 500, originalCharCode: 1 }, { unicode: 'iew', width: 500, originalCharCode: 2 }]]], [O.endText],
 ]), () => ({ isType3Font: true }), visibleOc);
-eq(engine.classify(r.words, [0, 0, 612, 792], null, null).map((v) => v && v.reason), ['it extracts as more letters than it draws'], 'a nameless Type3 font whose glyphs extract as several letters');
+const t3 = engine.classify(r.words, [0, 0, 612, 792], null, null);
+eq(engine.groupItems(1, r.words, t3).map((i) => [i.reason, i.drawn]), [['a font with no glyph names draws 2 glyphs but extracts 6 letters', undefined]], 'a nameless Type3 font whose glyphs extract as several letters, said with counts, not as identical drawn and extracted text');
+// round 2: a symbol's glyph that extracts as a letter (AGL), and a uniXXXX name that extracts as another letter
+r = engine.pageWords(O, list([
+  [O.beginText], [O.setFont, ['f1', 10]], [O.showText, [[{ unicode: 'R', width: 500, originalCharCode: 33 }, { unicode: 'e', width: 500, originalCharCode: 34 }, { unicode: 'v', width: 500, originalCharCode: 35 }]]], [O.endText],
+  [O.beginText], [O.setFont, ['f1', 10]], [O.moveText, [0, -30]], [O.showText, [[{ unicode: 'x', width: 500, originalCharCode: 40 }, { unicode: 'é', width: 500, originalCharCode: 41 }, { unicode: '(', width: 500, originalCharCode: 42 }]]], [O.endText],
+]), () => ({ isSymbolicFont: true, differences: { 33: 'exclam', 34: 'quotedbl', 35: 'numbersign', 40: 'uni0061', 41: 'uni0065', 42: 'parenleft' } }), visibleOc);
+eq(r.words.map((w) => [w.text, w.drawn, w.mismatch]), [['Rev', '!"#', true], ['xé(', 'ae(', true]], 'punctuation named glyphs that extract as letters, and uni0061 that extracts as x, are flagged; uni0065 as é is not');
 
 // unreadable though drawn (R8): squeezed, piled up, faint hairline outline
 r = engine.pageWords(O, list([
@@ -114,11 +127,20 @@ r = engine.pageWords(O, list([
   [O.setTextRenderingMode, [1]], [O.setLineWidth, [0]], [O.setStrokeRGBColor, new Uint8ClampedArray([220, 220, 220])], [O.moveText, [0, -20]], [O.showText, [glyphs('outline')]], [O.endText],
 ]), noFont, visibleOc);
 eq(engine.classify(r.words, [0, 0, 612, 792], null, null).map((v) => v && v.reason), ['squeezed to 1 % of its width', 'letters drawn on top of each other', 'drawn only as a faint hairline outline'], 'squeezed, piled up and hairline text is unreadable');
+// round 2: piled at 27 %, a 0.5 pt grey outline, the composite score
+r = engine.pageWords(O, list([
+  [O.beginText], [O.setFont, ['f1', 10]], [O.setCharSpacing, [-3.4]], [O.moveText, [72, 700]], [O.showText, [glyphs('crowded')]], [O.setCharSpacing, [0]],
+  [O.setTextRenderingMode, [1]], [O.setLineWidth, [0.5]], [O.setStrokeRGBColor, new Uint8ClampedArray([230, 230, 230])], [O.moveText, [0, -20]], [O.showText, [glyphs('outline')]], [O.endText],
+]), noFont, visibleOc);
+eq(engine.classify(r.words, [0, 0, 612, 792], null, null).map((v) => v && v.reason), ['letters drawn on top of each other', 'drawn only as a faint hairline outline'], 'letters advancing 27 % of their width are piled; a 0.5 pt light outline is a hairline');
+const lw = (size, fill, squeeze = 1) => engine.legibility({ size, squeeze, adv: 1, width: 1, attrs: { fill } }, null);
+check(lw(10, [0, 0, 0]) > 6 && lw(5, [191, 191, 191]) > 0.3 && lw(5, [228, 228, 228], 0.31) < 0.3 && lw(4, [235, 235, 235]) < 0.3, `the legibility score: body text ${lw(10, [0, 0, 0]).toFixed(2)}, a light-grey \\tiny footer ${lw(5, [191, 191, 191]).toFixed(2)}, light, small and squeezed ${lw(5, [228, 228, 228], 0.31).toFixed(2)}`);
+eq([engine.diffLevel(5, [228, 228, 228]), engine.diffLevel(5, [191, 191, 191]), engine.diffLevel(5.5, [210, 210, 210]), engine.diffLevel(6, [228, 228, 228])], [96, 24, 96, 24], 'under 6 pt a fill lighter than 200 needs the small-text contrast; the light-grey footer keeps the body bar');
 // three tiny words in a row are tiny text; one is a symbol
 r = engine.pageWords(O, list([
   [O.beginText], [O.setFont, ['f1', 2]], [O.moveText, [72, 700]], [O.showText, [glyphs('three small words')]], [O.setFont, ['f1', 10]], [O.moveText, [0, -50]], [O.showText, [glyphs('between')]], [O.setFont, ['f1', 2]], [O.moveText, [0, -50]], [O.showText, [glyphs('alone')]], [O.endText],
 ]), noFont, visibleOc);
-eq(engine.groupItems(1, r.words, engine.classify(r.words, [0, 0, 612, 792], null, null)).map((i) => [i.kind, i.count]), [['tiny', 3]], 'a run of three 2 pt words is tiny text, a single one is not');
+eq(engine.groupItems(1, r.words, engine.classify(r.words, [0, 0, 612, 792], null, null)).map((i) => [i.kind, i.count, i.reason]), [['tiny', 3, '3 words in a row under 3.5 pt']], 'a run of three 2 pt words is tiny text, a single one is not');
 
 // text drawn over other text (R4): flagged when neither is otherwise; the same text twice (bold by overprint) is not
 r = engine.pageWords(O, list([
@@ -126,7 +148,15 @@ r = engine.pageWords(O, list([
   [O.beginText], [O.setFont, ['f1', 10]], [O.moveText, [72, 700]], [O.showText, [glyphs('payload')]], [O.endText],
   [O.beginText], [O.setFont, ['f1', 10]], [O.moveText, [72, 600]], [O.showText, [glyphs('bold')]], [O.moveText, [0.1, 0]], [O.showText, [glyphs('bold')]], [O.endText],
 ]), noFont, visibleOc);
-eq(engine.classify(r.words, [0, 0, 612, 792], null, null).map((v) => v && v.kind), ['overlap', 'overlap', null], 'text over other text; the same word overprinted is collapsed and fine');
+eq(engine.classify(r.words, [0, 0, 612, 792], null, null).map((v) => v && v.kind), ['overlap', null, null], 'text under other text is flagged, not the text over it; the same word overprinted is collapsed and fine');
+// two-letter words count only in a row of five (a phrase cut into pairs)
+r = engine.pageWords(O, list([
+  [O.beginText], [O.setFont, ['f1', 10]], [O.moveText, [72, 700]], [O.showText, [glyphs('di sr eg ar ds')]], [O.endText],
+  [O.beginText], [O.setFont, ['f1', 10]], [O.moveText, [72, 700]], [O.showText, [glyphs('visible text over the pairs')]], [O.endText],
+  [O.beginText], [O.setFont, ['f1', 10]], [O.moveText, [72, 600]], [O.showText, [glyphs('of')]], [O.endText],
+  [O.beginText], [O.setFont, ['f1', 10]], [O.moveText, [72, 600]], [O.showText, [glyphs('XYZ')]], [O.endText],
+]), noFont, visibleOc);
+eq(engine.classify(r.words, [0, 0, 612, 792], null, null).map((v, i) => (v ? r.words[i].text : null)).filter(Boolean), ['di', 'sr', 'eg', 'ar', 'ds'], 'five pairs under other text are flagged, one "of" is not, and nothing over them');
 
 // annotation appearance words are kept apart, white ones counted hidden (R9)
 r = engine.pageWords(O, list([
@@ -153,7 +183,8 @@ eq([engine.diffLevel(4), engine.diffLevel(5), engine.diffLevel(10), engine.diffL
 const under = frame(20, 10, 255);
 for (let x = 2; x < 8; x++) for (let c = 0; c < 3; c++) under.data[(5 * 20 + x) * 3 + c] = 0;
 const whiteWord = { attrs: { mode: 0, fill: [255, 255, 255], alpha: 1 }, size: 10 }, blackWord = { attrs: { mode: 0, fill: [0, 0, 0], alpha: 1 }, size: 10 };
-eq(engine.compareBoxes(under, frame(20, 10, 255), [[1, 4, 9, 6], [1, 4, 9, 6]], null, [whiteWord, blackWord]).map((c) => c.seen), [false, true], 'a difference counts for the word whose colour it is');
+const grayWord = { attrs: { mode: 0, fill: [240, 240, 240], alpha: 1 }, size: 10 };
+eq(engine.compareBoxes(under, frame(20, 10, 255), [[1, 4, 9, 6], [1, 4, 9, 6], [1, 4, 9, 6]], null, [whiteWord, blackWord, grayWord]).map((c) => c.seen), [false, true, false], 'a difference counts for the word whose colour it is, within the bar of that colour: a 240-grey word does not borrow black pixels (round 2)');
 // a noisy backdrop (R8)
 const noise = frame(20, 10, 0);
 for (let i = 0; i < noise.data.length; i += 6) noise.data.fill(255, i, i + 3);
@@ -280,6 +311,8 @@ for (const [name, [kind, reason, withoutRender]] of Object.entries(EXTRA)) {
 
 // the second red team (R1-R11): every PDF that hides drawn text has a finding that is not a phrase,
 // in its items or its strings (annotations); r35 is the one left (see NOT_SEEN)
+// fail closed: pdf.js drops the page in silence and Ghostscript stops at its error, so the page is "Not checked"
+const FAIL_CLOSED = { r48_xobj_nosubtype: /placed no text on it and it was not rendered/ };
 const NOT_SEEN = {
   r35_lua_hairline: 'a hairline font in mid-grey at 5 pt renders as solid 1-pixel strokes at 100 dpi: it differs from the page as body text does',
 };
@@ -290,6 +323,7 @@ if (hasGs) {
     const res = await checkPdf(path.join(fixtures, 'rt2', f));
     const found = res.items.filter((i) => VISIBILITY.has(i.kind)).length + (res.strings || []).filter(STRING_FLAGS).length;
     if (NOT_SEEN[name]) { console.log(`rt2/${name}: not flagged by a visibility rule (${NOT_SEEN[name]})`); continue; }
+    if (FAIL_CLOSED[name]) { check(!res.complete && res.partial.some((p) => FAIL_CLOSED[name].test(p.reason)), `rt2/${name} fails closed (got ${JSON.stringify(res.partial)})`); continue; }
     check(found > 0, `rt2/${name} has a finding that is not a phrase (got ${JSON.stringify(res.items).slice(0, 400)})`);
   }
   // R1: a page whose drawing does not parse gives its text as "not placed", and the page as checked only partly
@@ -367,6 +401,72 @@ const hostile = {
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 14400 14400] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>', '<< /Length LEN >>'], { 5: text }),
 };
 const LIMIT = { timeoutMs: 20_000, maxPages: 300 };
+
+// N1: every way to name or chain a filter is decoded and counted before pdf.js reads the file
+/** LZW (EarlyChange 1), as PDF writes it: a clear code first and whenever the table is full. */
+function lzwEncode(input) {
+  const out = [];
+  let acc = 0, bits = 0, width = 9;
+  const write = (code) => { acc = (acc << width) | code; bits += width; while (bits >= 8) { out.push((acc >>> (bits - 8)) & 255); bits -= 8; acc &= (1 << bits) - 1; } };
+  let dict = new Map(), next = 258;
+  // the decoder adds each entry one code later than the encoder, so the width follows the encoder's count
+  const put = (code) => { while (width < 12 && next >= (1 << width)) width++; write(code); };
+  const clear = () => { put(256); dict = new Map(); next = 258; width = 9; };
+  write(256);
+  let w = '';
+  for (let i = 0; i < input.length; i++) {
+    const c = String.fromCharCode(input[i]);
+    const wc = w + c;
+    if (!w || dict.has(wc)) { w = wc; continue; }
+    put(w.length === 1 ? w.charCodeAt(0) : dict.get(w));
+    dict.set(wc, next++);
+    w = c;
+    if (next >= 4093) { put(w.charCodeAt(0)); w = ''; clear(); }
+  }
+  if (w) put(w.length === 1 ? w.charCodeAt(0) : dict.get(w));
+  put(257);
+  if (bits) out.push((acc << (8 - bits)) & 255);
+  return Buffer.from(out);
+}
+const pageWith = (streamDict, data) => pdf(['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [4 0 R] /Count 1 >>', font,
+  '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>', `<< /Length LEN ${streamDict} >>`], { 5: data });
+{
+  const big = await deflateZeros(300 * 1024 * 1024);
+  const lzwSmall = lzwEncode(Buffer.from('BT /F1 12 Tf 72 100 Td (lzw) Tj ET '.repeat(50)));
+  const zeros = Buffer.alloc(8 * 1024 * 1024);
+  const lzwBig = lzwEncode(zeros);
+  const rlBig = Buffer.alloc(2 * 3 * 1024 * 1024);
+  for (let i = 0; i < rlBig.length; i += 2) { rlBig[i] = 129; rlBig[i + 1] = 32; }
+  const variants = {
+    '/FlateDecode': ['/Filter /FlateDecode', big],
+    '/Fl': ['/Filter /Fl', big],
+    '/Flate#44ecode': ['/Filter /Flate#44ecode', big],
+    'a dictionary over 400 bytes': [`/Filter /FlateDecode /Pad (${'x'.repeat(600)})`, big],
+    '[/ASCIIHexDecode /FlateDecode]': ['/Filter [/ASCIIHexDecode /FlateDecode]', Buffer.concat([Buffer.from(big.toString('hex')), Buffer.from('>')])],
+    '[/AHx /Fl]': ['/Filter [/AHx /Fl]', Buffer.concat([Buffer.from(big.toString('hex')), Buffer.from('>')])],
+    'RunLength (128 to 1)': ['/Filter /RunLengthDecode', Buffer.concat([rlBig, Buffer.from([128])])],
+  };
+  for (const [name, [dict, data]] of Object.entries(variants)) {
+    const file = path.join(tmp, 'variant.pdf');
+    fs.writeFileSync(file, pageWith(dict, data));
+    const res = await checkPdf(file, { ...LIMIT, maxStreamBytes: 64 * 1024 * 1024 });
+    eq([res.notCheckedKind, res.complete], ['limit', undefined], `${name}: a stream past the limit is refused (got ${res.notChecked ?? JSON.stringify(res.partial)})`);
+  }
+  // LZW decodes: over the limit refused, a small one read
+  fs.writeFileSync(path.join(tmp, 'variant.pdf'), pageWith('/Filter /LZWDecode', lzwBig));
+  eq((await checkPdf(path.join(tmp, 'variant.pdf'), { ...LIMIT, maxStreamBytes: 4 * 1024 * 1024 })).notCheckedKind, 'limit', 'an LZW stream past the limit is refused');
+  fs.writeFileSync(path.join(tmp, 'variant.pdf'), pageWith('/Filter /LZW', lzwSmall));
+  const small = await checkPdf(path.join(tmp, 'variant.pdf'), LIMIT);
+  check(!small.notChecked && small.words[0].words.some((w) => w[0] === 'lzw') && !small.partial.some((p) => /could not be read before/.test(p.reason)), `a small LZW content stream is decoded and read (got ${JSON.stringify(small.partial)})`);
+  // a filter the pre-scan cannot decode makes the check partial: pdf.js may drop what it holds in silence
+  fs.writeFileSync(path.join(tmp, 'variant.pdf'), pageWith('/Filter /Unknown', Buffer.from('BT /F1 12 Tf 72 100 Td (x) Tj ET')));
+  const unk = await checkPdf(path.join(tmp, 'variant.pdf'), LIMIT);
+  check(!unk.complete && unk.partial.some((p) => /could not be read before the check \(a stream with the filter Unknown\)/.test(p.reason)), `an unknown filter fails closed (got ${JSON.stringify(unk.partial)})`);
+  // a content stream pdf.js fails on is a partial page, never a clean one
+  fs.writeFileSync(path.join(tmp, 'variant.pdf'), pageWith('', Buffer.from('BT /F1 12 Tf 72 100 Td (before) Tj ET q /Pattern cs /Pmissing scn Q BT /F1 12 Tf 72 60 Td (after) Tj ET')));
+  const bad = await checkPdf(path.join(tmp, 'variant.pdf'), LIMIT);
+  check(!bad.complete && bad.partial.some((p) => /pdf\.js could not read all of it|not placed/.test(p.reason)), `a page pdf.js cannot read whole fails closed (got ${JSON.stringify(bad.partial)})`);
+}
 for (const [name, make] of Object.entries(hostile)) {
   const file = path.join(tmp, 'hostile.pdf');
   fs.writeFileSync(file, await make());
@@ -379,7 +479,7 @@ for (const [name, make] of Object.entries(hostile)) {
   console.log(`hostile ${name}: ${took} ms, ${res.checkedPages ?? 0} pages, ${res.stopped ? `stopped: ${res.stopped.reason}` : 'to the end'}${res.notChecked ? `, ${res.notChecked}` : ''}${res.notes?.length ? `; ${res.notes.join(' ')}` : ''}`);
   if (name === 'ten thousand pages') check(!res.complete && res.partial.some((p) => /Pages 301 to 10000 were not checked/.test(p.reason)), 'the page limit makes the check partial, and says so');
   if (name === 'huge page' && hasGs) check(res.partial.some((p) => /too large to render/.test(p.reason)), 'a page too large to render is stated');
-  if (/bomb|huge image/.test(name)) check(res.notCheckedKind === 'limit' && /inflates to more than 256 MB/.test(res.notChecked), `${name}: refused before pdf.js or Ghostscript read it (got ${res.notChecked})`);
+  if (/bomb|huge image/.test(name)) check(res.notCheckedKind === 'limit' && /decodes to more than 256 MB/.test(res.notChecked), `${name}: refused before pdf.js or Ghostscript read it (got ${res.notChecked})`);
   if (name === 'deep nesting') check(res.notCheckedKind === 'unreadable' || res.partial?.length, 'deep nesting is not a complete check');
 }
 

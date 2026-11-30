@@ -63,6 +63,28 @@ function letterOfName(name) {
 }
 /** Ligature glyph names and the letters they stand for: the only glyphs allowed to extract as several letters. */
 const LIGATURES = { ff: 'ff', fi: 'fi', fl: 'fl', ffi: 'ffi', ffl: 'ffl', f_f: 'ff', f_i: 'fi', f_l: 'fl', f_f_i: 'ffi', f_f_l: 'ffl', st: 'st', s_t: 'st', c_t: 'ct', IJ: 'IJ', ij: 'ij', ae: 'ae', AE: 'AE', oe: 'oe', OE: 'OE', germandbls: 'ss', Germandbls: 'SS', SS: 'SS' };
+/** Adobe Glyph List names of the symbols TeX fonts carry: a glyph so named must extract as its symbol. */
+const SYMBOL_NAMES = {
+  space: ' ', exclam: '!', quotedbl: '"', numbersign: '#', dollar: '$', percent: '%', ampersand: '&', quotesingle: "'", quoteright: '’', parenleft: '(',
+  parenright: ')', asterisk: '*', plus: '+', comma: ',', hyphen: '-', period: '.', slash: '/', colon: ':', semicolon: ';', less: '<', equal: '=',
+  greater: '>', question: '?', at: '@', bracketleft: '[', backslash: '\\', bracketright: ']', asciicircum: '^', underscore: '_', grave: '`',
+  quoteleft: '‘', braceleft: '{', bar: '|', braceright: '}', asciitilde: '~', endash: '–', emdash: '—', bullet: '•', quotedblleft: '“',
+  quotedblright: '”', quotesinglbase: '‚', quotedblbase: '„', guillemotleft: '«', guillemotright: '»', guilsinglleft: '‹', guilsinglright: '›',
+  dagger: '†', daggerdbl: '‡', section: '§', paragraph: '¶', exclamdown: '¡', questiondown: '¿', periodcentered: '·', ellipsis: '…',
+  perthousand: '‰', degree: '°', copyright: '©', registered: '®', trademark: '™', sterling: '£', yen: '¥', cent: '¢', Euro: '€',
+  minus: '−', multiply: '×', divide: '÷', plusminus: '±', acute: '´', dieresis: '¨', circumflex: 'ˆ', tilde: '˜', macron: '¯', breve: '˘',
+  dotaccent: '˙', ring: '˚', cedilla: '¸', hungarumlaut: '˝', ogonek: '˛', caron: 'ˇ', visiblespace: '␣', compwordmark: '', cwm: '',
+};
+/** What a named glyph stands for, when its name says it: a symbol, or a uniXXXX / uXXXX[XX] code point. */
+function nameChar(name) {
+  if (typeof name !== 'string') return null;
+  if (name in SYMBOL_NAMES) return SYMBOL_NAMES[name];
+  const m = /^uni([0-9A-F]{4})$|^u([0-9A-F]{4,6})$/.exec(name);
+  if (m) { const cp = parseInt(m[1] || m[2], 16); return cp <= 0x10ffff ? String.fromCodePoint(cp) : null; }
+  return null;
+}
+const baseLetters = (s) => s.normalize('NFKD').replace(/\p{M}/gu, '');
+
 const LIGATURE_CHARS = { 'ﬀ': 'ff', 'ﬁ': 'fi', 'ﬂ': 'fl', 'ﬃ': 'ffi', 'ﬄ': 'ffl', 'ﬅ': 'st', 'ﬆ': 'st' };
 const expandLigatures = (s) => s.replace(/[ﬀ-ﬆ]/g, (c) => LIGATURE_CHARS[c] ?? c);
 
@@ -138,11 +160,11 @@ function pageWords(ops, list, fontOf, ocVisible) {
   const ascent = () => (gs.font && Number.isFinite(gs.font.ascent) && gs.font.ascent > 0 && gs.font.ascent < 2 ? gs.font.ascent : 0.75);
   const descent = () => (gs.font && Number.isFinite(gs.font.descent) && gs.font.descent < 0 && gs.font.descent > -1 ? gs.font.descent : -0.25);
 
-  // Only a name the PDF itself gives (/Differences) says what a glyph is: a
-  // font's built-in encoding is pdf.js's guess, wrong for symbol fonts.
+  // Only a name the PDF itself gives (/Differences) says what a glyph is, in a
+  // symbolic font too: a font's built-in encoding is pdf.js's guess, wrong for symbol fonts.
   const glyphName = (code) => {
     const f = gs.font;
-    if (!f || f.composite || f.isSymbolicFont || f.isType3Font || !Number.isInteger(code)) return null;
+    if (!f || f.composite || f.isType3Font || !Number.isInteger(code)) return null;
     const d = f.differences && f.differences[code];
     return typeof d === 'string' ? d : null;
   };
@@ -201,6 +223,11 @@ function pageWords(ops, list, fontOf, ocVisible) {
           // a named letter may extract with accents on it, nothing more
           const nfkd = uni.normalize('NFKD');
           if (letter !== null && letter !== uni && !(nfkd.startsWith(letter) && /^\p{M}*$/u.test(nfkd.slice(letter.length)))) cur.mismatch = true;
+          // a symbol's glyph (or a uniXXXX one) must extract as what its name says: letters or digits from a
+          // period or a bracket are text the page does not draw
+          const sym = letter === null && !(name && LIGATURES[name]) ? nameChar(name) : null;
+          if (sym !== null && baseLetters(uni) !== baseLetters(sym) && /[\p{L}\p{N}]/u.test(uni)) cur.mismatch = true;
+          if (sym !== null) cur.drawn = cur.drawn.slice(0, -(letter ?? (name && LIGATURES[name]) ?? uni).length) + (sym || '·');
           // one glyph that extracts as a phrase: only a ligature may give several letters, and never a space
           const lig = name && LIGATURES[name];
           if ((text.length > 3 || /\s/.test(uni)) && !(lig && text === lig)) cur.mismatch = true;
@@ -352,7 +379,7 @@ function pageWords(ops, list, fontOf, ocVisible) {
  * near-white covers it (white text there is seen without a render).
  */
 function paintContext(words, paints) {
-  for (const w of words) { w.covered = false; w.overImage = false; w.onDark = false; }
+  for (const w of words) { w.covered = false; w.overImage = false; w.onDark = false; w.backFill = null; w.backOp = -1; }
   if (!paints.length || !words.length) return;
   // the pairs compared are cut by a grid over the page, each list capped
   const cell = 64;
@@ -383,6 +410,8 @@ function paintContext(words, paints) {
     if (p.op > w.op) { w.covered = true; return; }
     if (p.kind === 'image') { w.overImage = true; w.onDark = true; }
     else if (p.fill && Math.min(p.fill[0], p.fill[1], p.fill[2]) < NEAR_WHITE) w.onDark = true;
+    // what lies right under the word: the last paint before it (an image's colour is unknown)
+    if (p.op > w.backOp) { w.backOp = p.op; w.backFill = p.kind === 'image' ? 'image' : p.fill; }
   }
 }
 
@@ -393,13 +422,11 @@ function paintContext(words, paints) {
  * the same text and is left alone.
  */
 function drawnOver(words) {
-  const out = [];
-  const seenPair = new Set();
   const cell = 24;
   const grid = new Map();
   const cand = [];
   words.forEach((w, i) => {
-    if (w.annot || letters(w.text) < 3 || area(w.box) <= 0 || w.box[2] - w.box[0] > 2000) return;
+    if (w.annot || letters(w.text) < 2 || area(w.box) <= 0 || w.box[2] - w.box[0] > 2000) return;
     cand.push(i);
     const gx = Math.floor(w.box[0] / cell), gy = Math.floor(((w.box[1] + w.box[3]) / 2) / cell);
     const k = `${gx},${gy}`;
@@ -407,23 +434,32 @@ function drawnOver(words) {
     const l = grid.get(k);
     if (l.length < 64) l.push(i);
   });
+  const over = new Map();
   for (const i of cand) {
     const w = words[i];
     const gx0 = Math.floor(w.box[0] / cell) - 1, gx1 = Math.floor(w.box[2] / cell);
     const gy = Math.floor(((w.box[1] + w.box[3]) / 2) / cell);
-    let looked = 0;
+    let looked = 0, covered = 0;
+    const others = [];
     for (let gx = gx0; gx <= gx1 && looked < 400; gx++) for (let dy = -1; dy <= 1; dy++) {
       for (const j of grid.get(`${gx},${gy + dy}`) || []) {
         looked++;
-        if (j === i) continue;
-        const v = words[j];
-        if (v.text === w.text) continue;
-        const o = overlap(w.box, v.box);
-        const key = i < j ? `${i},${j}` : `${j},${i}`;
-        if (!seenPair.has(key) && o > 0.5 * Math.min(area(w.box), area(v.box))) { seenPair.add(key); if (out.length < 5000) out.push([i, j]); }
+        if (j === i || words[j].text === w.text) continue;
+        const o = overlap(w.box, words[j].box);
+        if (o > 0) { covered += o; if (others.length < 16) others.push(j); }
       }
     }
+    // the union of the words over it, taken as the sum: they do not overlap each other in real text
+    if (covered > 0.5 * area(w.box)) over.set(i, others);
   }
+  // two-letter words count only in a row of five such: a hidden phrase cut into pairs, not a stray "of"
+  const out = [];
+  let run = [];
+  const flushRun = () => { if (run.length >= 5 || run.some((k) => letters(words[k].text) >= 3)) for (const k of run) if (letters(words[k].text) >= 3 || run.length >= 5) out.push([k, over.get(k)]); run = []; };
+  for (let i = 0; i < words.length; i++) {
+    if (over.has(i)) run.push(i); else flushRun();
+  }
+  flushRun();
   return out;
 }
 
@@ -504,6 +540,13 @@ function ppmFrames(iterable, maxPixels) {
   };
 }
 
+/** Whether two frames differ anywhere (sampled every 7th pixel, so a line of text is not missed). */
+function framesDiffer(a, b) {
+  if (a.w !== b.w || a.h !== b.h) return true;
+  for (let i = 0; i < a.data.length; i += 3 * 7) if (Math.abs(a.data[i] - b.data[i]) > 24 || Math.abs(a.data[i + 1] - b.data[i + 1]) > 24) return true;
+  return false;
+}
+
 /** Whether a rendered frame is the size the page has at `dpi` (within a pixel and a half): Ghostscript's frames are paired with pages by order. */
 const frameFits = (frame, wPt, hPt, dpi) => !!frame && Math.abs(frame.w - (wPt * dpi) / 72) <= 1.5 && Math.abs(frame.h - (hPt * dpi) / 72) <= 1.5;
 
@@ -516,9 +559,10 @@ const SMALL_TEXT_LEVEL = 96;
  * read; contrast too faint at body size is seen at display size, as a
  * watermark is (from 20 pt on, 4 levels, under 2 %, still count).
  */
-function diffLevel(size) {
-  // \tiny is 5 pt and measures a hair under it
+function diffLevel(size, fill) {
+  // \tiny is 5 pt and measures a hair under it; a light fill gets the small-text bar up to 6 pt
   if (size < 4.9) return SMALL_TEXT_LEVEL;
+  if (size < 6 && fill && Math.min(fill[0], fill[1], fill[2]) >= 200) return SMALL_TEXT_LEVEL;
   if (size <= 12) return DIFF_LEVEL;
   if (size >= 20) return 4;
   return Math.round(DIFF_LEVEL - ((size - 12) * (DIFF_LEVEL - 4)) / 8);
@@ -583,7 +627,7 @@ function compareBoxes(withText, withoutText, boxes, levels, words) {
           if (!fill) diff++;
           else {
             const toFill = Math.max(Math.abs(a[i] - fill[0]), Math.abs(a[i + 1] - fill[1]), Math.abs(a[i + 2] - fill[2]));
-            if (toFill < d) diff++;
+            if (toFill < level && toFill < d) diff++;
           }
         }
         r += b[i]; g += b[i + 1]; bl += b[i + 2];
@@ -593,9 +637,12 @@ function compareBoxes(withText, withoutText, boxes, levels, words) {
     }
     budget -= n;
     const mean = lum / n;
+    const backdrop = [r / n, g / n, bl / n];
     out[k] = {
       seen: diff >= MIN_DIFF_PIXELS, offFrame: false, diff: diff * step * step, area, coarse: step > 1,
-      backdrop: [r / n, g / n, bl / n], std: Math.sqrt(Math.max(0, lum2 / n - mean * mean)),
+      backdrop, std: Math.sqrt(Math.max(0, lum2 / n - mean * mean)),
+      // the word's own contrast against what is under it, 0-255 (null: its fill is not one colour)
+      contrast: fill ? Math.max(Math.abs(fill[0] - backdrop[0]), Math.abs(fill[1] - backdrop[1]), Math.abs(fill[2] - backdrop[2])) : null,
     };
   }
   return out;
@@ -636,17 +683,42 @@ const INK_DEFICIT = 0.1;
 /** A backdrop whose luminance spreads this much is noise text cannot be read on. */
 const BUSY_BACKDROP = 80;
 /** Below this size, three words in a row are tiny text. */
-const SMALL_RUN_PT = 3;
+const SMALL_RUN_PT = 3.5;
+/** A run of three words or more whose legibility score is under this is unreadable (see legibility). */
+const LEGIBILITY_FLOOR = 0.3;
+
+/**
+ * One number for how readable a word is: its x-height in pixels at 100 dpi,
+ * times how much of its width is left (squeeze), its contrast against what
+ * is under it (0 to 1), and how much of their width its letters advance.
+ * Body text in black scores about 6; the light 5 pt footer of a preprint
+ * about 0.8.
+ */
+function legibility(w, cmp) {
+  const xh = w.size * 0.45 * (100 / 72);
+  const fill = w.attrs.fill;
+  let contrast = 255;
+  if (cmp && cmp.contrast !== null && cmp.contrast !== undefined) contrast = cmp.contrast;
+  else if (fill && w.backFill !== 'image') {
+    // without a render: against the paint under it, or the white page
+    const back = Array.isArray(w.backFill) ? w.backFill : [255, 255, 255];
+    contrast = Math.max(Math.abs(fill[0] - back[0]), Math.abs(fill[1] - back[1]), Math.abs(fill[2] - back[2]));
+  }
+  const adv = w.width > 0 ? Math.min(1, w.adv / w.width) : 1;
+  return xh * Math.min(1, w.squeeze) * (contrast / 255) * adv;
+}
 
 /** Unreadable though drawn: squeezed, piled up, clipped to a sliver, on noise. */
 function unreadable(w, cmp) {
   if (letters(w.text) < 3) return null;
   const st = w.attrs.stroke;
-  if (st && w.attrs.lineWidth < 0.5 && Math.min(st[0], st[1], st[2]) >= 160) return { kind: 'unreadable', reason: 'drawn only as a faint hairline outline' };
+  // an outline only, a hairline thin, with too little contrast to be read
+  if (st && w.attrs.lineWidth <= 0.5 && 255 - Math.min(st[0], st[1], st[2]) < SMALL_TEXT_LEVEL) return { kind: 'unreadable', reason: 'drawn only as a faint hairline outline' };
   if (w.squeeze < 0.3) return { kind: 'unreadable', reason: `squeezed to ${Math.max(0.1, Math.round(w.squeeze * 1000) / 10)} % of its width` };
-  if (w.glyphs >= 3 && w.width > 0 && w.adv < 0.25 * w.width) return { kind: 'unreadable', reason: 'letters drawn on top of each other' };
+  if (w.glyphs >= 3 && w.width > 0 && w.adv < 0.5 * w.width) return { kind: 'unreadable', reason: 'letters drawn on top of each other' };
   if (cmp && !cmp.coarse && cmp.area >= 100 && cmp.seen && cmp.diff < INK_DEFICIT * EXPECTED_INK * cmp.area) return { kind: 'unreadable', reason: 'mostly clipped: under a tenth of its ink shows' };
   if (cmp && cmp.std > BUSY_BACKDROP) return { kind: 'busy', reason: 'on a busy background that hides it' };
+  if (legibility(w, cmp) < LEGIBILITY_FLOOR) return { kind: 'illegible', reason: 'too small, faint, squeezed or crowded to read' };
   return null;
 }
 
@@ -666,7 +738,7 @@ function classify(words, view, _media, cmps) {
     if (w.size < 1) return { kind: 'tiny', reason: `${Math.round(w.size * 100) / 100} pt effective size` };
     const invisibleByMode = w.attrs.mode === 3 || w.attrs.mode === 7;
     // without a render, a fill too close to white for its size to be read (as the render's contrast bar)
-    const white = w.attrs.fill && 255 - Math.min(w.attrs.fill[0], w.attrs.fill[1], w.attrs.fill[2]) < diffLevel(w.size) && w.attrs.mode === 0;
+    const white = w.attrs.fill && 255 - Math.min(w.attrs.fill[0], w.attrs.fill[1], w.attrs.fill[2]) < diffLevel(w.size, w.attrs.fill) && w.attrs.mode === 0;
     // a render that compared every pixel of the box decides; a sampled box that found nothing, or none, falls back to attributes
     const trusted = cmp && !cmp.offFrame && (cmp.seen || !cmp.coarse);
     const notSeen = trusted ? !cmp.seen : invisibleByMode || w.attrs.alpha < 0.1 || (white && !w.onDark) || w.covered;
@@ -677,13 +749,20 @@ function classify(words, view, _media, cmps) {
     if (w.mismatch) return { kind: 'extracts-differently', reason: 'a glyph extracts as other text than it draws' };
     if (w.fontType3 || w.nameless >= 2) {
       // a font that names no glyph: more letters out than glyphs drawn is text the page does not show
-      if (w.nameless >= 2 && w.namelessChars > 1.5 * w.nameless && /\p{Script=Latin}/u.test(w.text)) return { kind: 'extracts-differently', reason: 'it extracts as more letters than it draws' };
+      if (w.nameless >= 2 && w.namelessChars > 1.5 * w.nameless && /\p{Script=Latin}/u.test(w.text)) return { kind: 'extracts-differently', reason: 'nameless', glyphs: w.nameless, chars: w.namelessChars };
     }
     return null;
   });
-  // two texts in one place, neither flagged otherwise: one of them is hidden by the other
-  const pairs = drawnOver(words).filter(([i, j]) => !out[i] && !out[j]);
-  for (const [i, j] of pairs) for (const k of [i, j]) out[k] = { kind: 'overlap', reason: 'drawn over other text' };
+  // text in the place of other text, neither flagged otherwise: the one that shows less of its own ink
+  // (without a render, the one drawn first, under the other) is the hidden one
+  const ink = (k) => (cmps && cmps[k] && cmps[k].area ? cmps[k].diff / cmps[k].area : null);
+  for (const [i, others] of drawnOver(words)) {
+    if (out[i] || others.some((j) => out[j] && out[j].kind === 'overlap')) continue;
+    const mine = ink(i);
+    const theirs = others.map(ink);
+    const hidden = mine !== null && theirs.every((t) => t !== null) ? theirs.every((t) => mine < t) : others.every((j) => words[i].op < words[j].op);
+    if (hidden) out[i] = { kind: 'overlap', reason: 'drawn under or over other text that hides it' };
+  }
   return out;
 }
 
@@ -707,7 +786,7 @@ function annotationWords(words) {
 
 const MAX_ITEM_WORDS_TEXT = 400;
 /** Kinds that count only as a run of this many words: one small word is a symbol or an index. */
-const RUN_KINDS = { small: 3, busy: 3 };
+const RUN_KINDS = { small: 3, busy: 3, illegible: 3 };
 
 /**
  * Flagged words grouped into items: consecutive words on a page with the
@@ -730,17 +809,18 @@ function groupItems(page, words, verdicts) {
       if (ocr.words.length < MAX_ITEM_WORDS_TEXT) ocr.words += (ocr.words ? ' ' : '') + w.text;
       return;
     }
-    const sameRun = cur && cur.kind === v.kind && (cur.reason === v.reason || v.kind === 'tiny' || v.kind === 'small' || v.kind === 'unreadable');
+    const sameRun = cur && cur.kind === v.kind && (cur.reason === v.reason || v.kind === 'tiny' || v.kind === 'small' || v.kind === 'unreadable' || v.kind === 'illegible');
     if (sameRun) {
       cur.box = union(cur.box, w.box);
       cur.count++;
       if (cur.words.length < MAX_ITEM_WORDS_TEXT) cur.words += ` ${w.text}`;
       if (cur.parts.length < 400) cur.parts.push({ text: w.text, box: w.box, size: w.size });
       if (v.kind === 'extracts-differently' && cur.drawn.length < MAX_ITEM_WORDS_TEXT) cur.drawn += ` ${w.drawn}`;
+      if (v.glyphs) { cur.glyphs = (cur.glyphs || 0) + v.glyphs; cur.chars = (cur.chars || 0) + v.chars; }
       return;
     }
     close();
-    cur = { page, kind: v.kind, reason: v.reason, box: w.box, words: w.text, count: 1, parts: [{ text: w.text, box: w.box, size: w.size }], ...(v.kind === 'extracts-differently' ? { drawn: w.drawn } : {}) };
+    cur = { page, kind: v.kind, reason: v.reason, box: w.box, words: w.text, count: 1, parts: [{ text: w.text, box: w.box, size: w.size }], ...(v.kind === 'extracts-differently' ? { drawn: w.drawn } : {}), ...(v.glyphs ? { glyphs: v.glyphs, chars: v.chars } : {}) };
   });
   close();
   const kept = items.filter((it) => {
@@ -748,7 +828,13 @@ function groupItems(page, words, verdicts) {
     if (it.kind === 'tiny' && letters(it.words) < 3) return false;
     if (RUN_KINDS[it.kind] && it.count < RUN_KINDS[it.kind]) return false;
     return true;
-  }).map((it) => (it.kind === 'small' ? { ...it, kind: 'tiny', reason: `${it.reason}, ${it.count} words in a row` } : it.kind === 'busy' ? { ...it, kind: 'unreadable' } : it));
+  }).map((it) => {
+    if (it.kind === 'small') return { ...it, kind: 'tiny', reason: `${it.count} words in a row under ${SMALL_RUN_PT} pt` };
+    if (it.kind === 'busy' || it.kind === 'illegible') return { ...it, kind: 'unreadable' };
+    // a font that names no glyph: what it draws cannot be spelled, only counted
+    if (it.reason === 'nameless') { const { drawn, ...rest } = it; return { ...rest, reason: `a font with no glyph names draws ${it.glyphs} glyphs but extracts ${it.chars} letters` }; }
+    return it;
+  });
   if (ocr) kept.push({ ...ocr, reason: `invisible text over an included image, ${ocr.count} word${ocr.count === 1 ? '' : 's'}` });
   return kept;
 }
@@ -884,66 +970,200 @@ function stringsIn(buf, out, budget) {
   }
 }
 
-/** Inflates `data` as a stream, counting bytes and keeping at most `keep` of them; stops past `limit`. */
+/** Inflates `data` as a stream, keeping at most `keep` bytes and counting the rest; stops past `limit`. */
 function inflateCounted(data, limit, keep) {
   return new Promise((resolve) => {
     const inf = zlib.createInflate({ finishFlush: zlib.constants.Z_SYNC_FLUSH });
     const kept = [];
-    let n = 0, held = 0, over = false, done = false;
-    const end = (ok) => { if (done) return; done = true; resolve({ bytes: n, over, ok, data: Buffer.concat(kept) }); };
+    let n = 0, held = 0, over = false, done = false, failed = false;
+    const end = () => { if (done) return; done = true; resolve({ bytes: n, over, failed, data: Buffer.concat(kept) }); };
     inf.on('data', (c) => {
       n += c.length;
       if (held < keep) { const part = c.subarray(0, keep - held); kept.push(part); held += part.length; }
-      if (n > limit) { over = true; inf.destroy(); end(true); }
+      if (n > limit) { over = true; inf.destroy(); end(); }
     });
-    inf.on('end', () => end(true));
-    inf.on('error', () => end(n > 0));
-    inf.on('close', () => end(true));
+    inf.on('end', end);
+    inf.on('error', () => { failed = n === 0; end(); });
+    inf.on('close', end);
     inf.end(data);
   });
 }
 
+/** ASCIIHexDecode. */
+function asciiHex(buf) {
+  const out = Buffer.allocUnsafe(Math.ceil(buf.length / 2));
+  let n = 0, hi = -1;
+  for (let i = 0; i < buf.length; i++) {
+    const c = buf[i];
+    if (c === 0x3e) break;
+    const v = c >= 0x30 && c <= 0x39 ? c - 0x30 : c >= 0x41 && c <= 0x46 ? c - 55 : c >= 0x61 && c <= 0x66 ? c - 87 : -1;
+    if (v < 0) continue;
+    if (hi < 0) hi = v; else { out[n++] = (hi << 4) | v; hi = -1; }
+  }
+  if (hi >= 0) out[n++] = hi << 4;
+  return out.subarray(0, n);
+}
+
+/** ASCII85Decode. */
+function ascii85(buf) {
+  const out = Buffer.allocUnsafe(Math.ceil(buf.length * 0.8) + 4);
+  let n = 0, k = 0, acc = 0;
+  for (let i = 0; i < buf.length; i++) {
+    const c = buf[i];
+    if (c === 0x7e) break;
+    if (c === 0x7a && k === 0) { out.writeUInt32BE(0, n); n += 4; continue; }
+    if (c < 0x21 || c > 0x75) continue;
+    acc = acc * 85 + (c - 33);
+    if (++k === 5) { out.writeUInt32BE(acc >>> 0, n); n += 4; k = 0; acc = 0; }
+  }
+  if (k > 1) { for (let j = k; j < 5; j++) acc = acc * 85 + 84; const b = Buffer.alloc(4); b.writeUInt32BE(acc >>> 0, 0); b.copy(out, n, 0, k - 1); n += k - 1; }
+  return out.subarray(0, n);
+}
+
+/** RunLengthDecode, stopping past `limit` bytes of output (a run can expand 128 times). */
+function runLength(buf, limit) {
+  const parts = [];
+  let n = 0;
+  for (let i = 0; i < buf.length;) {
+    const len = buf[i++];
+    if (len === 128) break;
+    if (len < 128) { parts.push(buf.subarray(i, i + len + 1)); n += len + 1; i += len + 1; }
+    else { parts.push(Buffer.alloc(257 - len, buf[i])); n += 257 - len; i++; }
+    if (n > limit) return { over: true, bytes: n, data: null };
+  }
+  return { over: false, bytes: n, data: Buffer.concat(parts) };
+}
+
+/** LZWDecode (EarlyChange 1), stopping past `limit` bytes of output. */
+function lzw(buf, limit) {
+  const parts = [];
+  let n = 0, bits = 0, acc = 0, width = 9, prev = null;
+  let table = [];
+  const reset = () => { table = []; for (let i = 0; i < 256; i++) table.push(Buffer.from([i])); table.push(null, null); width = 9; prev = null; };
+  reset();
+  for (let i = 0; i < buf.length; i++) {
+    acc = (acc << 8) | buf[i]; bits += 8;
+    while (bits >= width) {
+      const code = (acc >>> (bits - width)) & ((1 << width) - 1);
+      bits -= width;
+      acc &= (1 << bits) - 1;
+      if (code === 256) { reset(); continue; }
+      if (code === 257) return { over: false, bytes: n, data: Buffer.concat(parts) };
+      let entry;
+      if (code < table.length && table[code]) entry = table[code];
+      else if (prev) entry = Buffer.concat([prev, prev.subarray(0, 1)]);
+      else return { over: false, bytes: n, data: Buffer.concat(parts), failed: true };
+      parts.push(entry); n += entry.length;
+      if (n > limit) return { over: true, bytes: n, data: null };
+      if (prev && table.length < 4096) table.push(Buffer.concat([prev, entry.subarray(0, 1)]));
+      prev = entry;
+      if (table.length + 1 >= (1 << width) && width < 12) width++;
+    }
+  }
+  return { over: false, bytes: n, data: Buffer.concat(parts) };
+}
+
+/** A name token with its #xx escapes decoded: /Flate#44ecode is /FlateDecode. */
+const unescapeName = (s) => s.replace(/#([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+const FILTER = {
+  FlateDecode: 'flate', Fl: 'flate', ASCIIHexDecode: 'hex', AHx: 'hex', ASCII85Decode: 'a85', A85: 'a85',
+  LZWDecode: 'lzw', LZW: 'lzw', RunLengthDecode: 'rl', RL: 'rl',
+  // image codecs: their output is bounded by the image's own size, counted from /Width and /Height
+  DCTDecode: 'image', DCT: 'image', JPXDecode: 'image', CCITTFaxDecode: 'image', CCF: 'image', JBIG2Decode: 'image',
+};
+
+/** The dictionary text of the stream whose keyword is at `at`: back to its object's "obj", at most 64 KB. */
+function streamDict(text, at) {
+  const from = Math.max(0, at - 65536);
+  const objAt = text.lastIndexOf(' obj', at);
+  if (objAt < from) return null;
+  return text.slice(objAt + 4, at);
+}
+
 /**
- * Reads the file's raw bytes before pdf.js does: every Flate stream is
- * inflated as a stream, counted and dropped, so a stream that inflates past
- * `maxStreamBytes` is found without holding it (the PDF is then not checked
- * at all: pdf.js and Ghostscript would hold it whole). On the way it
- * collects /ActualText and /Alt strings (in the file and in streams, up to
- * `keepPerStream` of each), which pdf.js leaves out of its text, and whether
- * an optional content group is set off for viewing (/ViewState /OFF).
+ * Reads the file's raw bytes before pdf.js does. Every stream is found (by
+ * its /Length where that is a number or an object holding one, by the next
+ * "endstream" otherwise) and its whole filter chain is decoded, counted and
+ * dropped: names with #xx escapes and the short names of inline images
+ * count, chains such as [/ASCIIHexDecode /FlateDecode] too. A stream that
+ * decodes past `maxStreamBytes` (or an image whose /Width × /Height × 4 is
+ * larger) makes the PDF not checked at all: pdf.js and Ghostscript would
+ * hold it whole. A stream it cannot account for (an unknown or encrypted
+ * filter, data that does not decode) is listed in `unread`, and a scan cut
+ * short by the deadline or the budget leaves `complete` false: either makes
+ * the check partial. On the way it collects /ActualText and /Alt strings,
+ * and whether an optional content group is set off for viewing.
  */
 async function prescan(file, { maxStreamBytes = 256 * 1024 * 1024, inflateBudget = 2 * 1024 * 1024 * 1024, keepPerStream = 32 * 1024 * 1024, deadline = Infinity } = {}) {
   const out = [];
   const budget = { strings: 4 * 1024 * 1024 };
   stringsIn(file, out, budget);
   const text = file.toString('latin1');
-  let viewOff = /\/ViewState\s*\/OFF/.test(text);
-  const STREAM = /(?<!end)stream\r?\n/g;
+  let viewOff = /\/ViewState\s*\/OFF/.test(text) || (text.includes('#') && /\/ViewState\s*\/OFF/.test(unescapeName(text)));
+  const encrypted = /\/Encrypt\s/.test(text.slice(Math.max(0, text.length - 4096)));
+  // lengths held in objects of their own ("12 0 obj 3456 endobj"), indexed once
+  const lengths = new Map();
+  for (const m of text.matchAll(/(\d{1,10})\s+(\d{1,5})\s+obj\s+(\d{1,12})\s+endobj/g)) lengths.set(`${m[1]} ${m[2]}`, Number(m[3]));
+  const STREAM = /(?<![A-Za-z])stream\r?\n/g;
   let left = inflateBudget;
   let overStream = null;
   let complete = true;
+  const unread = [];
   for (let m = STREAM.exec(text); m; m = STREAM.exec(text)) {
     if (Date.now() > deadline || left <= 0) { complete = false; break; }
     const start = m.index + m[0].length;
-    const end = text.indexOf('endstream', start);
-    if (end < 0) break;
-    STREAM.lastIndex = end;
-    const dict = text.slice(Math.max(0, m.index - 400), m.index);
-    if (!/\/FlateDecode/.test(dict) || /\/DCTDecode|\/JPXDecode/.test(dict)) continue;
-    const image = /\/Subtype\s*\/Image/.test(dict);
-    const r = await inflateCounted(file.subarray(start, end), maxStreamBytes, image ? 0 : Math.min(keepPerStream, left));
-    left -= r.bytes;
-    if (r.over) { overStream = r.bytes; break; }
-    if (!image && r.data.length) {
-      if (!viewOff && r.data.includes('/ViewState')) viewOff = /\/ViewState\s*\/OFF/.test(r.data.toString('latin1'));
-      if (out.length < MAX_RAW_STRINGS && budget.strings >= 0 && (r.data.includes('/ActualText') || r.data.includes('/Alt'))) stringsIn(r.data, out, budget);
+    const rawDict = streamDict(text, m.index);
+    const dict = rawDict === null ? '' : unescapeName(rawDict);
+    let end = -1;
+    const len = /\/Length\s+(?:(\d{1,12})\s+(\d{1,5})\s+R|(\d{1,12}))/.exec(dict);
+    const n = len ? (len[3] !== undefined ? Number(len[3]) : lengths.get(`${len[1]} ${len[2]}`)) : undefined;
+    if (Number.isFinite(n) && start + n <= text.length && /^\s*endstream/.test(text.slice(start + n, start + n + 40))) end = start + n;
+    if (end < 0) end = text.indexOf('endstream', start);
+    if (end < 0) { unread.push('a stream without an end'); break; }
+    STREAM.lastIndex = end + 9;
+    const fm = /\/Filter\s*(\[[^\]]{0,2000}\]|\/[^\s/[\]<>()]+)/.exec(dict);
+    const filters = fm ? (fm[1].match(/\/[^\s/[\]<>()]+/g) || []).map((f) => f.slice(1)) : [];
+    if (!filters.length) continue;
+    const kinds = filters.map((f) => FILTER[f]);
+    const image = /\/Subtype\s*\/Image/.test(dict) || kinds.includes('image');
+    if (kinds.some((k) => !k)) { unread.push(`a stream with the filter ${filters.find((f) => !FILTER[f]).slice(0, 40)}`); continue; }
+    if (encrypted) { unread.push('an encrypted stream'); continue; }
+    if (kinds.includes('image')) {
+      const w = Number((/\/Width\s+(\d{1,9})/.exec(dict) || [])[1]), h = Number((/\/Height\s+(\d{1,9})/.exec(dict) || [])[1]);
+      if (w * h * 4 > maxStreamBytes) { overStream = w * h * 4; break; }
+      continue;
+    }
+    // every stage but the last is held (each stops past the limit); the last is counted and dropped
+    let data = file.subarray(start, end);
+    let bytes = 0, over = false, failed = false;
+    for (let k = 0; k < kinds.length && !over && !failed; k++) {
+      const last = k === kinds.length - 1;
+      const keep = last ? (image ? 0 : Math.min(keepPerStream, Math.max(0, left))) : maxStreamBytes + 1;
+      if (kinds[k] === 'flate') {
+        const r = await inflateCounted(data, maxStreamBytes, keep);
+        ({ bytes, over, failed } = r);
+        data = r.data;
+      } else {
+        const r = kinds[k] === 'hex' ? { data: asciiHex(data) } : kinds[k] === 'a85' ? { data: ascii85(data) } : kinds[k] === 'rl' ? runLength(data, maxStreamBytes) : lzw(data, maxStreamBytes);
+        over = !!r.over; failed = !!r.failed;
+        bytes = r.data ? r.data.length : r.bytes;
+        if (r.data && bytes > maxStreamBytes) over = true;
+        data = r.data ? (last ? r.data.subarray(0, keep) : r.data) : Buffer.alloc(0);
+      }
+    }
+    left -= bytes;
+    if (over) { overStream = bytes; break; }
+    if (failed) { unread.push('a stream whose data does not decode'); continue; }
+    if (!image && data && data.length) {
+      if (!viewOff && data.includes('/ViewState')) viewOff = /\/ViewState\s*\/OFF/.test(unescapeName(data.toString('latin1')));
+      if (out.length < MAX_RAW_STRINGS && budget.strings >= 0 && (data.includes('/ActualText') || data.includes('/Alt'))) stringsIn(data, out, budget);
     }
   }
-  return { strings: out, overStream, viewOff, complete: complete && out.length < MAX_RAW_STRINGS && budget.strings >= 0 };
+  return { strings: out, overStream, viewOff, unread: unread.slice(0, 20), unreadCount: unread.length, complete: complete && out.length < MAX_RAW_STRINGS && budget.strings >= 0, scanned: complete };
 }
 
 module.exports = {
-  pageWords, paintContext, drawnOver, ppmFrames, frameFits, compareBoxes, classify, annotationWords, groupItems, invisibleReason, overlaySeen, prescan, readPdfString, pdfStringToText,
+  pageWords, paintContext, drawnOver, ppmFrames, frameFits, framesDiffer, compareBoxes, classify, annotationWords, groupItems, invisibleReason, overlaySeen, prescan, readPdfString, pdfStringToText,
   mul, apply, boxUnder, covers, union, overlap, area, letterOfName, hasWordChar,
-  MAX_WORDS_PER_PAGE, DIFF_LEVEL, MIN_DIFF_PIXELS, diffLevel, NEAR_WHITE,
+  MAX_WORDS_PER_PAGE, DIFF_LEVEL, MIN_DIFF_PIXELS, diffLevel, legibility, nameChar, NEAR_WHITE,
 };

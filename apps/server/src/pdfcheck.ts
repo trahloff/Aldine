@@ -331,12 +331,14 @@ const VISIBILITY_MESSAGE: Record<string, (reason: string, words: string, drawn?:
   invisible: (reason) => (/^invisible text over/.test(reason)
     ? `${reason[0].toUpperCase()}${reason.slice(1)}: the text layer of a scan, or text hidden under a picture`
     : `Drawn but not visible when the page is rendered: ${reason}`),
-  tiny: (reason) => `Tiny in the PDF: ${reason}, under 1 pt`,
+  tiny: (reason) => (/under/.test(reason) ? `Tiny in the PDF: ${reason}` : `Tiny in the PDF: ${reason}, under 1 pt`),
   offpage: (reason) => `Drawn ${reason}: no reader sees it, a text extractor reads it`,
   'hidden-layer': () => 'In a layer that is off by default: not shown, but in the text',
-  'extracts-differently': (reason, words, drawn) => `Extracts differently from how it is drawn (${reason}): drawn ${quote(drawn ?? '')}, extracted as ${quote(words)}`,
+  'extracts-differently': (reason, words, drawn) => (drawn
+    ? `Extracts differently from how it is drawn (${reason}): drawn ${quote(drawn)}, extracted as ${quote(words)}`
+    : `Extracts differently from how it is drawn: ${reason}; extracted as ${quote(words)}`),
   unreadable: (reason) => `Drawn, but not readable: ${reason}`,
-  overlap: () => 'Text drawn over other text: one of the two hides the other',
+  overlap: () => 'Text hidden by other text drawn in the same place',
   unplaced: (reason) => `${reason[0].toUpperCase()}${reason.slice(1)}; it was checked only for wording`,
 };
 
@@ -438,6 +440,8 @@ const pending = new Map<string, { projectId: string; branch: string }>();
 let working: string | null = null;
 let idleWaiters: Array<() => void> = [];
 const MAX_PENDING = 32;
+/** Branches of one project waiting at once: one project's branches cannot fill the queue. */
+const MAX_PENDING_PER_PROJECT = 2;
 /** Checks run, not served from the cache: the tests read it. */
 export const checkRuns = { n: 0 };
 
@@ -457,7 +461,9 @@ export const checksIdle = () => (pending.size || working ? new Promise<void>((r)
 export function queueCheck(projectId: string, branch: string, force = false): boolean {
   const key = bkeyOf(projectId, branch);
   if (!pending.has(key)) {
-    if (pending.size >= MAX_PENDING) {
+    let mine = 0;
+    for (const j of pending.values()) if (j.projectId === projectId) mine++;
+    if (pending.size >= MAX_PENDING || mine >= MAX_PENDING_PER_PROJECT) {
       failures.set(key, { at: new Date().toISOString(), message: 'Too many PDF checks are waiting on this server; check again in a few minutes.' });
       return false;
     }
@@ -515,7 +521,7 @@ async function runCheck(projectId: string, branch: string, force: boolean): Prom
   }
   if (!ans.ok) {
     failures.set(bkey, { at: new Date().toISOString(), message: ans.reason === 'unavailable'
-      ? 'The typesetting service cannot check PDFs (it has no pdf.js); ask whoever runs this server to update the compiler.'
+      ? `The typesetting service cannot check PDFs (${ans.error ?? 'it has no pdf.js'}); ask whoever runs this server to update the compiler.`
       : ans.reason === 'busy' ? 'The typesetting service was busy with other checks; check again in a minute.' : `The PDF was not checked: ${ans.error ?? 'the typesetting service refused it'}.` });
     return;
   }

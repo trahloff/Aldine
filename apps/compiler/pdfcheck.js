@@ -84,10 +84,13 @@ function probeGs() {
   return gsProbe;
 }
 
+/** A checkout without prlimit (macOS) may run uncapped when told to; the image never does. */
+const uncappedAllowed = () => process.env.PDF_CHECK_ALLOW_UNCAPPED === '1';
+
 /** What /health reports. */
 async function info() {
-  const gs = await probeGs();
-  return { available: !!locatePdfjs(), renderer: gs ? `ghostscript ${gs}` : null, dpi: DPI };
+  const [gs, prlimit] = await Promise.all([probeGs(), probePrlimit()]);
+  return { available: !!locatePdfjs() && (prlimit || uncappedAllowed()), renderer: gs ? `ghostscript ${gs}` : null, memoryCap: prlimit ? 'prlimit' : null, dpi: DPI };
 }
 
 let running = 0;
@@ -194,6 +197,8 @@ function copyHashed(src, dest) {
 async function check(absDir, body) {
   const t0 = Date.now();
   if (!locatePdfjs()) return { ok: false, reason: 'unavailable', error: 'pdf.js is not installed beside the compiler' };
+  // never uncapped: without prlimit the check's buffers could take the container's memory
+  if (!(await probePrlimit()) && !uncappedAllowed()) return { ok: false, reason: 'unavailable', error: 'prlimit is not installed beside the compiler, so the check cannot cap its memory' };
   const limits = {
     maxBytes: clamp(body.maxBytes, DEFAULTS.maxBytes, CEILING.maxBytes),
     maxPages: Math.floor(clamp(body.maxPages, DEFAULTS.maxPages, CEILING.maxPages)),
