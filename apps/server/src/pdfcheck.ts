@@ -353,13 +353,16 @@ export function itemsFromAnswer(ans: CompilerAnswer): { items: Array<PdfItem & {
 // ---------------------------------------------------------------------------
 
 class CompilerDown extends Error {}
+/** A compiler from before the check answers its routes 404. */
+class CompilerTooOld extends Error {}
 
 async function compiler<T>(route: string, body: unknown, timeoutMs: number): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${config.compilerUrl}${route}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) });
   } catch { throw new CompilerDown(); }
-  if (res.status === 404 || res.status >= 500) throw new CompilerDown();
+  if (res.status === 404) throw new CompilerTooOld();
+  if (res.status >= 500) throw new CompilerDown();
   try { return (await res.json()) as T; } catch { throw new CompilerDown(); }
 }
 
@@ -413,8 +416,10 @@ async function runCheck(projectId: string, branch: string, rootFile: string, rel
   let ans: CompilerAnswer;
   try {
     ans = await compiler<CompilerAnswer>('/pdf-check', { projectDir: relProjectDir(projectId, branch), pdf: rel, maxBytes: s.maxBytes, maxPages: s.maxPages, timeoutMs: s.timeoutMs }, s.timeoutMs + 30_000);
-  } catch {
-    failures.set(bkey, { at: new Date().toISOString(), message: 'The typesetting service did not answer, so the PDF was not checked.' });
+  } catch (err) {
+    failures.set(bkey, { at: new Date().toISOString(), message: err instanceof CompilerTooOld
+      ? 'The typesetting service is older than this server and cannot check PDFs; ask whoever runs this server to update the compiler image.'
+      : 'The typesetting service did not answer, so the PDF was not checked.' });
     return null;
   }
   if (!ans.ok) {

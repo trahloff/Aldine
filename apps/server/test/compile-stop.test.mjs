@@ -24,6 +24,8 @@ const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-compil
 process.env.DATA_DIR = path.join(tmp, 'data');
 process.env.META_DIR = path.join(tmp, 'meta');
 process.env.CACHE_DIR = path.join(tmp, 'cache');
+// the stand-in compiler answers every request as a typeset: no PDF check after one
+process.env.ALDINE_PDF_CHECK = 'off';
 process.env.ALDINE_AUTOCOMMIT_MS = '600000';
 for (const k of ['AUTH_ENABLED', 'DATABASE_URL', 'REDIS_URL', 'ALDINE_PROTECTED_PROJECTS', 'ALDINE_MCP_TOKEN']) delete process.env[k];
 

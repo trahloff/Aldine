@@ -138,29 +138,14 @@ async function main() {
 
   for (let p = 1; p <= sizes.length; p++) {
     if (Date.now() > deadline) { stoppedAt = p; break; }
-    const page = await doc.getPage(p);
-    const vp = page.getViewport({ scale: 1 });
-    const toTop = (box) => engine.boxUnder(vp.transform, box[0], box[1], box[2], box[3]);
-    const ol = await page.getOperatorList({ annotationMode: pdfjs.AnnotationMode.DISABLE });
-    const fontOf = (name) => { try { return page.commonObjs.has(name) ? page.commonObjs.get(name) : null; } catch { return null; } };
-    const { words, paints, capped } = engine.pageWords(pdfjs.OPS, ol, fontOf, ocVisible);
-    engine.paintContext(words, paints);
-    const view = page.view;
-    const top = words.map((w) => toTop(w.box));
-
-    // the render comparison for this page, if Ghostscript renders it
-    let cmps = null;
+    // this page's two renders, read first: the streams stay in step whatever pdf.js makes of the page
+    let frames = null;
     if (rendering && renderable[nextRenderable] === p) {
       nextRenderable++;
       try {
         const [fa, fb] = await Promise.all([a.frames.next(), b.frames.next()]);
-        if (fa && fb && fa.w === fb.w && fa.h === fb.h) {
-          const sx = fa.w / vp.width, sy = fa.h / vp.height;
-          cmps = engine.compareBoxes(fa, fb, top.map((t) => [t[0] * sx, t[1] * sy, t[2] * sx, t[3] * sy]), words.map((w) => engine.diffLevel(w.size)));
-          rendered++;
-          const skipped = cmps.filter((c) => !c).length;
-          if (skipped) out({ t: 'note', text: `Page ${p}: ${skipped} of the largest words were judged by their drawing attributes only (more text area than the comparison reads per page).` });
-        } else {
+        if (fa && fb && fa.w === fb.w && fa.h === fb.h) frames = [fa, fb];
+        else {
           rendering = false;
           killRenders();
           out({ t: 'note', text: `Ghostscript stopped before page ${p}; the pages from there on were checked by their drawing attributes only.` });
@@ -170,6 +155,31 @@ async function main() {
         killRenders();
         out({ t: 'note', text: `Ghostscript's output could not be read from page ${p} on; those pages were checked by their drawing attributes only.` });
       }
+    }
+    let page, vp, ol;
+    try {
+      page = await doc.getPage(p);
+      vp = page.getViewport({ scale: 1 });
+      ol = await page.getOperatorList({ annotationMode: pdfjs.AnnotationMode.DISABLE });
+    } catch (err) {
+      out({ t: 'note', text: `Page ${p} could not be read (${String(err && err.message || err).slice(0, 120)}), so it was not checked.` });
+      continue;
+    }
+    const toTop = (box) => engine.boxUnder(vp.transform, box[0], box[1], box[2], box[3]);
+    const fontOf = (name) => { try { return page.commonObjs.has(name) ? page.commonObjs.get(name) : null; } catch { return null; } };
+    const { words, paints, capped } = engine.pageWords(pdfjs.OPS, ol, fontOf, ocVisible);
+    engine.paintContext(words, paints);
+    const view = page.view;
+    const top = words.map((w) => toTop(w.box));
+
+    let cmps = null;
+    if (frames) {
+      const [fa, fb] = frames;
+      const sx = fa.w / vp.width, sy = fa.h / vp.height;
+      cmps = engine.compareBoxes(fa, fb, top.map((t) => [t[0] * sx, t[1] * sy, t[2] * sx, t[3] * sy]), words.map((w) => engine.diffLevel(w.size)));
+      rendered++;
+      const skipped = cmps.filter((c) => !c).length;
+      if (skipped) out({ t: 'note', text: `Page ${p}: ${skipped} of the largest words were judged by their drawing attributes only (more text area than the comparison reads per page).` });
     }
 
     const verdicts = engine.classify(words, view, view, cmps);
@@ -187,6 +197,7 @@ async function main() {
     const band = (i) => Math.round(((top[i][1] + top[i][3]) / 2) / Math.max(2, Math.min(12, words[i].size * 0.6)));
     inside.sort((x, y) => band(x) - band(y) || top[x][0] - top[y][0]);
     out({ t: 'page', n: p, w: r1(vp.width), h: r1(vp.height), words: words.map((w, i) => [w.text, ...top[i].map(r1)]), order: inside, rendered: !!cmps, capped });
+    if (capped) out({ t: 'note', text: `Page ${p} has more than ${engine.MAX_WORDS_PER_PAGE} words; the rest of that page was not checked.` });
 
     try {
       const annots = await page.getAnnotations({ intent: 'display' });
