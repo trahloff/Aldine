@@ -1183,7 +1183,7 @@ export async function revertCommits(id: string, branch: string, hashes: string[]
     }
     if (refuse) {
       // what the revert would change, however the hashes were listed
-      const staged = (await g.raw(['diff', '--cached', '--name-only', '-z'])).split('\0').filter(Boolean);
+      const staged = (await g.raw(['diff', '--cached', '--no-renames', '--name-only', '-z'])).split('\0').filter(Boolean);
       const hit = refuse(staged);
       if (hit) {
         await g.raw(['revert', '--abort']).catch(() => {});

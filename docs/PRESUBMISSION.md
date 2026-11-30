@@ -120,7 +120,7 @@ Marks and dismissals are lines in `submission.checked` at the project root,
 committed under your account, one commit per mark, nothing else in it:
 
 ```
-<item id>	checked|dismissed	<person>	<date>	<file:line message>	<reason>
+<item id>	checked|dismissed	<person>	<date>	<file:line message>	<reason>	[<project snapshot>, hidden text only]
 ```
 
 The item id is a hash of what was flagged (the check, the file and the
@@ -192,21 +192,24 @@ of the file if it never closes), a `\textcolor` or `\scalebox` argument
 the end of the file. Two constructs of one kind on one line are one item
 over both. The id also says which copy it is among identical ones.
 
-TeX can bring text in from anywhere, so the scan does not try to follow it.
-When what an item hides uses any command beyond a short list of plain ones
-(the flagged constructs themselves, `\textbf`, `\textit`, `\emph` and a
-few like them, `\,`, `\%`, `\&`, `\_`): any macro, `\csname`,
-`\expandafter`, any `\input`, `\include`, `\import` or listing-input form;
-or when any project file sets a character's `\catcode` to escape or active,
-the id also covers every scanned project file. **A dismissed hidden-text
-item that uses macros or reads files reopens whenever any project source
-file changes, so dismiss such items last, just before submitting.** Plain
-text in a hidden construct depends only on its own lines. Only the snippet
-is cut short.
+**Hidden-text decisions are for the very last pass before submitting.** TeX
+can bring text in from anywhere (a macro, a file read in, a changed
+character code), and no scan follows all of it. So a dismissal or a "checked
+by hand" on a hidden-text item also records a hash of the whole project: a
+content hash of every file of any type and size, sorted by path, leaving out
+only `submission.checked`, `DECISIONS.md` and `references.verified`. It
+counts only while the project is byte-identical to when it was made. Any
+change to any project file reopens every hidden-text decision, and the panel
+groups those items under one "Check again" hint, each saying "The project
+changed since this was dismissed; check it again". Putting every file back
+as it was makes them count again. The snapshot is part of the attested line,
+so the attestation covers it too. Reference-check and memory or results
+items are not tied to the snapshot: they depend only on what they flag.
 
 An access token cannot revert a commit that touched `submission.checked` or
-`references.verified` (what the revert would change is checked after it is
-applied and before it is committed; at most 200 commits at once); a person
+`references.verified` (what the revert would change, renames included, is
+checked after it is applied and before it is committed; at most 200
+commits at once); a person
 can, and the line a revert brings back does not count.
 
 ## Sign-off

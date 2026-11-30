@@ -272,6 +272,7 @@ export interface PresubmissionItem {
   refKey?: string;
   mark?: PresubmissionMark;
   markIgnored?: string;
+  projectChanged?: true;
 }
 export interface PresubmissionView {
   branch: string;

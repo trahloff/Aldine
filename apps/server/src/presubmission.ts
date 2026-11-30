@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import crypto from 'node:crypto';
 import * as store from './store.js';
 import * as gitops from './gitops.js';
@@ -50,6 +52,8 @@ export interface CheckItem {
   mark?: Mark;
   /** A line in submission.checked for this item that does not count, and why. */
   markIgnored?: string;
+  /** A hidden-text mark that no longer counts because the project changed since it was made. */
+  projectChanged?: true;
 }
 
 export interface SignOff {
@@ -283,13 +287,47 @@ async function scanBranch(projectId: string, branch: string) {
     files.push({ path: f.path, text });
   }
   scanRuns.n++;
-  const sizes = new Map(all.map((f) => [f.path, f.size ?? 0]));
-  const readIn = (p: string) => (sizes.has(p) && (sizes.get(p) ?? 0) <= MAX_FILE_BYTES ? readText(projectId, branch, p) : null);
-  const entry = { sig, scan: scanHiddenText(files, { root: meta.rootFile, readFile: readIn }), skipped, files: new Map(files.map((f) => [f.path, f.text.split('\n')])) };
+  const entry = { sig, scan: scanHiddenText(files), skipped, files: new Map(files.map((f) => [f.path, f.text.split('\n')])) };
   scanCache.delete(key);
   if (scanCache.size >= SCAN_CACHE_MAX) scanCache.delete(scanCache.keys().next().value!);
   scanCache.set(key, entry);
   return entry;
+}
+
+/** Files a hidden-text mark does not depend on: the records the panel itself writes. */
+const SNAPSHOT_IGNORED = new Set([MARKS_FILE, DECISIONS_FILE, 'references.verified']);
+/** Content hashes by path, kept while a file's size, mtime and inode stay the same. */
+const fileHashes = new Map<string, { sig: string; hash: string }>();
+const FILE_HASHES_MAX = 50_000;
+
+/**
+ * One hash over every file of the branch, of any type and size (sorted by
+ * path, a content hash each), the panel's own records left out. A mark on
+ * hidden text counts only while this is what it was: TeX can bring text in
+ * from any file in ways no scan follows, so any change reopens it.
+ */
+export async function projectSnapshot(projectId: string, branch: string): Promise<string> {
+  const base = store.branchDir(projectId, branch);
+  const parts: string[] = [];
+  const files = store.listFiles(projectId, branch).filter((f) => f.type === 'file' && !isHiddenPath(f.path) && !SNAPSHOT_IGNORED.has(f.path))
+    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  for (const f of files) {
+    const abs = path.join(base, f.path);
+    let st: fs.Stats;
+    try { st = fs.statSync(abs); } catch { continue; }
+    const key = `${projectId}\0${branch}\0${f.path}`;
+    const sig = `${st.size}:${st.mtimeMs}:${st.ino}`;
+    let hit = fileHashes.get(key);
+    if (!hit || hit.sig !== sig) {
+      const h = crypto.createHash('sha256');
+      await new Promise<void>((resolve, reject) => fs.createReadStream(abs).on('data', (c) => h.update(c)).on('end', () => resolve()).on('error', reject)).catch(() => {});
+      hit = { sig, hash: h.digest('hex') };
+      if (fileHashes.size >= FILE_HASHES_MAX) fileHashes.delete(fileHashes.keys().next().value!);
+      fileHashes.set(key, hit);
+    }
+    parts.push(`${f.path}\0${hit.hash}`);
+  }
+  return crypto.createHash('sha256').update(parts.join('\n')).digest('hex');
 }
 
 /** Every check's flagged items on `branch` with the marks applied, and what the view adds to them. Flushes open documents once. */
@@ -343,9 +381,13 @@ async function itemsOf(projectId: string, branch: string) {
   const unique = items.filter((i) => (seen.has(i.id) ? false : (seen.add(i.id), true)));
 
   const { counting, ignored } = await readMarks(projectId, branch);
+  const snapshot = unique.some((i) => i.section === 'hidden' && counting.has(i.id)) ? await projectSnapshot(projectId, branch) : '';
   for (const i of unique) {
     const m = counting.get(i.id);
-    if (m) i.mark = { action: m.action, person: m.person, date: m.date, reason: m.reason };
+    if (m && i.section === 'hidden' && m.snapshot !== snapshot) {
+      i.markIgnored = `The project changed since this was ${m.action === 'dismissed' ? 'dismissed' : 'checked'} (by ${m.person} on ${m.date}); check it again.`;
+      i.projectChanged = true;
+    } else if (m) i.mark = { action: m.action, person: m.person, date: m.date, reason: m.reason };
     else if (ignored.has(i.id)) i.markIgnored = ignored.get(i.id);
   }
   return { items: unique, rc, scanned };
@@ -407,7 +449,8 @@ export async function markItem(projectId: string, branch: string, id: string, ac
     let before: Buffer | null = null;
     try { before = store.readFile(projectId, branch, MARKS_FILE); } catch { /* first mark */ }
     const raw = before ? before.toString('utf8') : null;
-    const mark = action === 'reopen' ? null : { action, person, date: new Date().toISOString().slice(0, 10), reason: why, what: item ? `${item.file}:${item.line} ${item.message}` : '' };
+    const snapshot = action !== 'reopen' && item?.section === 'hidden' ? await projectSnapshot(projectId, branch) : undefined;
+    const mark = action === 'reopen' ? null : { action, person, date: new Date().toISOString().slice(0, 10), reason: why, what: item ? `${item.file}:${item.line} ${item.message}` : '', ...(snapshot ? { snapshot } : {}) };
     const after = withMarkLine(raw, id, mark);
     if (after === (raw ?? '')) return { id, commit: null };
     store.writeFile(projectId, branch, MARKS_FILE, after);

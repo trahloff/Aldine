@@ -165,6 +165,11 @@ export default function PresubmissionPanel({ project, branch, readOnly, onClose,
           <section key={s.id} className="presub__section" data-testid={`presub-section-${s.id}`}>
             <h3>{s.title}{items.length ? ` (${items.length})` : ''}</h3>
             {s.id === 'references' && refStatus}
+            {s.id === 'hidden' && items.some((i) => i.projectChanged) && (
+              <p className="presub__note" data-testid="presub-check-again">
+                Check again: {plural(items.filter((i) => i.projectChanged).length, 'item was', 'items were')} marked before the project last changed. A hidden-text mark counts only while every project file is as it was.
+              </p>
+            )}
             {s.id === 'hidden' && (view.hidden.skipped.length > 0 || view.hidden.truncated) && (
               <p className="presub__note">
                 {view.hidden.truncated ? 'More was flagged than is listed here. ' : ''}

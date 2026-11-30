@@ -26,10 +26,9 @@ export interface HiddenFinding {
   /** The last line of what the construct hides (its argument, group or colour scope, to the end of the file if need be); `line` for a one-line finding. */
   endLine: number;
   /**
-   * A hash of everything the finding covers: every line from `line` to
-   * `endLine`, and when those lines use any command beyond plain text (a
-   * macro, \csname, an \input or \import form; any \catcode in the
-   * project), every scanned project file too. An item's id is built from it.
+   * A hash of every line from `line` to `endLine`: what tells items apart.
+   * A mark on a hidden-text item also needs the whole project unchanged
+   * (presubmission.ts), since TeX can bring text in from anywhere.
    */
   extent: string;
   kind: HiddenKind;
@@ -930,32 +929,12 @@ function spanSnippet(text: string, from: number, to: number): string {
 
 const quoted = (list: string[]) => list.map((p) => `“${p}”`).join(', ');
 
-/**
- * Commands a hidden extent may use and still be read as plain text: the
- * constructs this scan flags and a few that only style letters. Anything
- * else (a macro, \csname, \expandafter, any \input or \import form) can
- * bring text from elsewhere, so such an item covers the whole project.
- */
-const PLAIN_COMMANDS = new Set([
-  'color', 'textcolor', 'fontsize', 'selectfont', 'scalebox', 'resizebox', 'transparent', 'texttransparent', 'tiny', 'scriptsize',
-  'node', 'tikz', 'pdfliteral', 'pdfextension', 'special', 'pdfannot', 'normalcolor',
-  'textbf', 'textit', 'emph', 'textsl', 'textsc', 'textup', 'textrm', 'textsf', 'texttt', 'underline', 'ldots', 'dots', 'par', 'newline',
-]);
-const PLAIN_SYMBOLS = new Set([',', '%', '&', '_', '#', '$', ' ', '\\', '-', '/', '@', '{', '}', '~', "'", '`', '"', '^']);
-
-export interface ScanOptions {
-  /** Kept for callers; the scan reads only `files`. */
-  root?: string;
-  readFile?: (path: string) => string | null;
-}
-
 const sha = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
 
 /** Scans `files` (path and text; the caller filters by SCANNED_FILE and size). */
-export function scanHiddenText(files: Array<{ path: string; text: string }>, opts: ScanOptions = {}): ScanResult {
+export function scanHiddenText(files: Array<{ path: string; text: string }>): ScanResult {
   const findings: HiddenFinding[] = [];
   let truncated = false;
-  void opts;
 
   const newifs = new Set<string>();
   for (const f of files) if (f.text.includes('\\newif')) for (const m of f.text.matchAll(NEWIF)) newifs.add(`if${m[1]}`);
@@ -963,41 +942,11 @@ export function scanHiddenText(files: Array<{ path: string; text: string }>, opt
   const { macros, colours } = collectTables(codes);
   const beamer = codes.some((c) => /\\documentclass\s{0,20}(?:\[[^\]]{0,400}\]\s{0,20})?\{beamer\}/.test(c));
   const budget = { left: BASE64_BUDGET };
-  // a \catcode that makes a character an escape (0) or active (13), or one not read here, makes text
-  // without a backslash able to call a macro: no extent can be read as plain text then
-  const catcodes = codes.some((c) => {
-    if (/\\active(?![a-zA-Z@])/.test(c)) return true;
-    for (const m of c.matchAll(/\\catcode(?![a-zA-Z@])/g)) {
-      const set = /^\s{0,5}`\\?[^\s]\s{0,5}=\s{0,5}([0-9]{1,2})(?![0-9])/.exec(c.slice(m.index! + 8, m.index! + 40));
-      if (!set || set[1] === '0' || set[1] === '13') return true;
-    }
-    return false;
-  });
-  let snapshot: string | null = null;
-  /** One hash of every scanned project file, by path: what an item that may read text from elsewhere covers. */
-  const projectSnapshot = () => {
-    snapshot ??= sha([...files].sort((x, y) => (x.path < y.path ? -1 : x.path > y.path ? 1 : 0)).map((f) => `${f.path}\0${sha(f.text)}`).join('\n'));
-    return snapshot;
-  };
-
   files.forEach(({ path: file, text }, fi) => {
     const lines = text.split('\n').map((l) => l.replace(/\r$/, ''));
     const starts = lineStartsOf(text);
     const at = (pos: number) => { const line = lineAtOffset(starts, pos); return { line, col: pos - starts[line - 1] }; };
     const code = codes[fi];
-
-    // where this file uses a command that is not plain text: an extent holding one covers the whole project
-    const unplain: number[] = [];
-    for (const m of code.matchAll(/\\([a-zA-Z@]{1,60}|[^a-zA-Z@])/g)) {
-      const name = m[1];
-      if (/^[a-zA-Z@]/.test(name) ? !PLAIN_COMMANDS.has(name) : !PLAIN_SYMBOLS.has(name)) unplain.push(m.index!);
-    }
-    const coversProject = (from: number, to: number): boolean => {
-      if (catcodes) return true;
-      let lo = 0, hi = unplain.length;
-      while (lo < hi) { const mid = (lo + hi) >> 1; if (unplain[mid] < from) lo = mid + 1; else hi = mid; }
-      return lo < unplain.length && unplain[lo] < to;
-    };
 
     // one finding per line and kind; a second construct of the kind on that line widens it
     const kept = new Map<string, { f: Omit<HiddenFinding, 'endLine' | 'extent'>; from: number; stop: number }>();
@@ -1066,7 +1015,7 @@ export function scanHiddenText(files: Array<{ path: string; text: string }>, opt
     for (const { f, from, stop } of kept.values()) {
       const endLine = Math.max(f.line, lineAtOffset(starts, Math.max(from, stop - 1)));
       const covered = text.slice(starts[f.line - 1], lineEnd(endLine));
-      findings.push({ ...f, endLine, extent: sha(`${covered}\0${f.kind.startsWith('instruction') || f.kind === 'invisible' || f.kind === 'boilerplate' ? '' : coversProject(from, stop) ? projectSnapshot() : ''}`) });
+      findings.push({ ...f, endLine, extent: sha(covered) });
     }
   });
   findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);

@@ -108,7 +108,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   "Checked for submission to <venue>" to `DECISIONS.md`. A mark or sign-off
   counts only with an attestation trailer the server writes for a signed-in
   person, never for an assistant, a token, a guest, a revert or a copied
-  trailer. It says what it does not check (whether claims are supported by
+  trailer. A decision on hidden text counts only while every project file
+  is as it was when it was made: it is for the last pass before submitting. It says what it does not check (whether claims are supported by
   their sources, the quality of the science) and that a source scan can be
   evaded. Never blocks anything. See
   [docs/PRESUBMISSION.md](docs/PRESUBMISSION.md).
