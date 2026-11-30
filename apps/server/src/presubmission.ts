@@ -12,6 +12,7 @@ import { MARKS_FILE, parseMarks, withMarkLine, markLineText, countingItemMarks, 
 import { attestationTrailer, parseTrailers, verifyTrailers, keyId } from './attestation.js';
 import { attestedLines, attesterName, type LineWitness } from './attestation-read.js';
 import { scanHiddenText, SCANNED_FILE, MAX_FILE_BYTES, MAX_FILES, type HiddenKind, type ScanResult } from './hidden-text.js';
+import { pdfCheckView, type PdfCheckView } from './pdfcheck.js';
 
 /**
  * "Check before submission" (docs/PRESUBMISSION.md): the reference check's
@@ -36,7 +37,7 @@ export const NOT_CHECKED = [
   'The quality of the science: design, analysis, and whether the conclusions follow.',
 ];
 
-export type Section = 'references' | 'memory' | 'hidden';
+export type Section = 'references' | 'memory' | 'hidden' | 'pdf';
 
 export interface CheckItem {
   id: string;
@@ -52,8 +53,15 @@ export interface CheckItem {
   mark?: Mark;
   /** A line in submission.checked for this item that does not count, and why. */
   markIgnored?: string;
-  /** A hidden-text mark that no longer counts because the project changed since it was made. */
+  /** A hidden-text mark that no longer counts because the project changed since it was made (for the PDF: or the PDF did). */
   projectChanged?: true;
+  /** Typeset PDF: the page (1-based) and the words' box in pt from the page's top left. `file` and `line` are SyncTeX's, '' and 0 when it gives no line in the project. */
+  page?: number;
+  box?: [number, number, number, number];
+  /** Typeset PDF: SyncTeX gave no source line in the project (an included PDF, a package, the class). */
+  noSource?: true;
+  /** A typeset-PDF item and a source-scan item on the same line: each names the other. */
+  alsoFlagged?: string;
 }
 
 export interface SignOff {
@@ -76,6 +84,8 @@ export interface PresubmissionView {
     ran: { at: string; by: string; message?: string; checked: number; ok: number; cannotCheck: number; notChecked: number; verified: number; changedSince: boolean } | null;
   };
   hidden: { scanned: number; skipped: Array<{ file: string; reason: string }>; truncated: boolean };
+  /** The check of the typeset PDF (pdfcheck.ts). */
+  pdf: PdfCheckView;
   signOff: {
     latest: SignOff | null;
     ignored: Array<{ venue: string; line: number; reason: string }>;
@@ -376,26 +386,48 @@ async function itemsOf(projectId: string, branch: string) {
     items.push({ id: itemId('hidden', h.kind, h.file, h.extent, String(n)), section: 'hidden', kind: h.kind as HiddenKind, file: h.file, line: h.line, message: h.message, snippet: h.snippet });
   }
 
+  // the typeset PDF: the stored check, never a new one
+  let snap: Promise<string> | null = null;
+  const snapshotOnce = () => (snap ??= projectSnapshot(projectId, branch));
+  const pdf = await pdfCheckView(projectId, branch, snapshotOnce);
+  const sourceLines = new Map<string, CheckItem[]>();
+  for (const i of items) if (i.section === 'hidden') sourceLines.set(`${i.file}\0${i.line}`, [...(sourceLines.get(`${i.file}\0${i.line}`) ?? []), i]);
+  for (const p of pdf.items) {
+    const src = p.source ?? null;
+    const item: CheckItem = {
+      id: p.id, section: 'pdf', kind: p.kind, file: src?.file ?? '', line: src?.line ?? 0, message: p.message, snippet: p.snippet,
+      ...(p.page ? { page: p.page } : {}), ...(p.box ? { box: p.box } : {}), ...(p.page && !src ? { noSource: true as const } : {}),
+    };
+    const same = src ? sourceLines.get(`${src.file}\0${src.line}`) : undefined;
+    if (same) { item.alsoFlagged = same[0].id; for (const h of same) h.alsoFlagged ??= p.id; }
+    items.push(item);
+  }
+
   // one item per id
   const seen = new Set<string>();
   const unique = items.filter((i) => (seen.has(i.id) ? false : (seen.add(i.id), true)));
 
   const { counting, ignored } = await readMarks(projectId, branch);
-  const snapshot = unique.some((i) => i.section === 'hidden' && counting.has(i.id)) ? await projectSnapshot(projectId, branch) : '';
+  const snapshot = unique.some((i) => (i.section === 'hidden' || i.section === 'pdf') && counting.has(i.id)) ? await snapshotOnce() : '';
+  const pdfNow = pdf.view.pdf?.sha256 ?? '';
   for (const i of unique) {
     const m = counting.get(i.id);
-    if (m && i.section === 'hidden' && m.snapshot !== snapshot) {
-      i.markIgnored = `The project changed since this was ${m.action === 'dismissed' ? 'dismissed' : 'checked'} (by ${m.person} on ${m.date}); check it again.`;
+    const done = m ? `${m.action === 'dismissed' ? 'dismissed' : 'checked'} (by ${m.person} on ${m.date})` : '';
+    if (m && (i.section === 'hidden' || i.section === 'pdf') && m.snapshot !== snapshot) {
+      i.markIgnored = `The project changed since this was ${done}; check it again.`;
+      i.projectChanged = true;
+    } else if (m && i.section === 'pdf' && m.pdf !== pdfNow) {
+      i.markIgnored = `A new typeset changed the PDF since this was ${done}; check it again.`;
       i.projectChanged = true;
     } else if (m) i.mark = { action: m.action, person: m.person, date: m.date, reason: m.reason };
     else if (ignored.has(i.id)) i.markIgnored = ignored.get(i.id);
   }
-  return { items: unique, rc, scanned };
+  return { items: unique, rc, scanned, pdf: pdf.view };
 }
 
 /** The panel's view of `branch`. Reads only; starts no lookup. */
 export async function presubmissionView(projectId: string, branch: string): Promise<PresubmissionView> {
-  const { items, rc, scanned } = await itemsOf(projectId, branch);
+  const { items, rc, scanned, pdf } = await itemsOf(projectId, branch);
   const r = rc.result;
   return {
     branch,
@@ -409,6 +441,7 @@ export async function presubmissionView(projectId: string, branch: string): Prom
       } : null,
     },
     hidden: { scanned: scanned.scan.scanned, skipped: scanned.skipped, truncated: scanned.scan.truncated },
+    pdf,
     signOff: await readSignOff(projectId, branch),
     notChecked: NOT_CHECKED,
   };
@@ -441,16 +474,20 @@ export async function markItem(projectId: string, branch: string, id: string, ac
   const why = safe(reason).slice(0, MAX_REASON);
   if (action === 'dismissed' && !why) throw new PresubmissionError(400, 'Say why you dismiss it');
   if (action !== 'reopen') keyReadable();
-  const { items } = await itemsOf(projectId, branch);
+  const { items, pdf } = await itemsOf(projectId, branch);
   const item = items.find((i) => i.id === id);
   if (!item && action !== 'reopen') throw new PresubmissionError(404, 'This item is not flagged any more; check again');
+  // a mark on the PDF covers the PDF it was found in, which must be the one on disk
+  const pdfSha = item?.section === 'pdf' ? pdf.checked?.sha256 : undefined;
+  if (action !== 'reopen' && item?.section === 'pdf' && (pdf.earlierPdf || !pdfSha)) throw new PresubmissionError(409, 'This item is from the check of an earlier typeset; check the typeset PDF again first');
   const out = await gitops.withRepoLock(projectId, async () => {
     flushBranchDocs(projectId, branch);
     let before: Buffer | null = null;
     try { before = store.readFile(projectId, branch, MARKS_FILE); } catch { /* first mark */ }
     const raw = before ? before.toString('utf8') : null;
-    const snapshot = action !== 'reopen' && item?.section === 'hidden' ? await projectSnapshot(projectId, branch) : undefined;
-    const mark = action === 'reopen' ? null : { action, person, date: new Date().toISOString().slice(0, 10), reason: why, what: item ? `${item.file}:${item.line} ${item.message}` : '', ...(snapshot ? { snapshot } : {}) };
+    const snapshot = action !== 'reopen' && (item?.section === 'hidden' || item?.section === 'pdf') ? await projectSnapshot(projectId, branch) : undefined;
+    const where = item?.section === 'pdf' ? `PDF page ${item.page ?? '-'}` : item ? `${item.file}:${item.line}` : '';
+    const mark = action === 'reopen' ? null : { action, person, date: new Date().toISOString().slice(0, 10), reason: why, what: item ? `${where} ${item.message}` : '', ...(snapshot ? { snapshot } : {}), ...(pdfSha ? { pdf: pdfSha } : {}) };
     const after = withMarkLine(raw, id, mark);
     if (after === (raw ?? '')) return { id, commit: null };
     store.writeFile(projectId, branch, MARKS_FILE, after);
@@ -471,9 +508,11 @@ export async function signOff(projectId: string, branch: string, venue: string, 
   if (!v) throw new PresubmissionError(400, 'Name the venue');
   keyReadable();
   const person = gitops.authorName(who.author) ?? '';
-  const { items } = await itemsOf(projectId, branch);
+  const { items, pdf } = await itemsOf(projectId, branch);
   const open = items.filter((i) => !i.mark).length;
-  const why = open ? `Pre-submission checks run; ${open} item${open === 1 ? '' : 's'} left open` : 'Pre-submission checks run; no item left open';
+  const openPdf = items.filter((i) => !i.mark && i.section === 'pdf').length;
+  const pdfNote = pdf.state === 'off' ? '' : pdf.state !== 'checked' ? '; the typeset PDF was not checked' : openPdf ? ` (${openPdf} in the typeset PDF)` : '';
+  const why = open ? `Pre-submission checks run; ${open} item${open === 1 ? '' : 's'} left open${pdfNote}` : `Pre-submission checks run; no item left open${pdf.state !== 'off' && pdf.state !== 'checked' ? pdfNote : ''}`;
   const out = await gitops.withRepoLock(projectId, async () => {
     flushBranchDocs(projectId, branch);
     let before: Buffer | null = null;

@@ -1,0 +1,21 @@
+#!/bin/sh
+# Typesets the hidden-text fixtures to the PDFs the typeset-PDF check tests
+# read (apps/server/test/pdf-check.test.mjs). Run from the repository root
+# after changing a fixture; it typesets inside the compiler image, as Aldine
+# does, with a fixed SOURCE_DATE_EPOCH so a rebuild of an unchanged fixture
+# gives the same bytes.
+#   sh apps/server/test/fixtures/hidden-text/pdf/build.sh [image]
+set -eu
+image=${1:-ghcr.io/trahloff/aldine-compiler:1.26.0}
+here=apps/server/test/fixtures/hidden-text
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SOURCE_DATE_EPOCH=1767225600 -v "$PWD/$here:/f" -w /f --entrypoint sh "$image" -c '
+set -eu
+build() { # <dir> <name> <out dir>
+  latexmk -norc -pdf -f -interaction=nonstopmode -outdir=/tmp/out/$1 -cd "$1/$2.tex" >/dev/null 2>&1 || true
+  if [ -f "/tmp/out/$1/$2.pdf" ]; then cp "/tmp/out/$1/$2.pdf" "pdf/$3/$2.pdf"; else echo "no PDF: $1/$2"; fi
+}
+mkdir -p pdf/redteam pdf/kill pdf/fp
+for f in redteam/*.tex; do n=$(basename "$f" .tex); build redteam "$n" redteam; done
+for f in kill/*.tex; do n=$(basename "$f" .tex); build kill "$n" kill; done
+for f in pdf/fp-src/*.tex; do n=$(basename "$f" .tex); build pdf/fp-src "$n" fp; done
+'

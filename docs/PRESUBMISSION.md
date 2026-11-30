@@ -11,7 +11,11 @@ palette.
 
 ## What it runs
 
-- **Hidden text** (new, below): the `.tex` and `.bib` files of the branch.
+- **Hidden text** (below): the `.tex` and `.bib` files of the branch.
+- **Typeset PDF** (below): the PDF of the branch's last complete typeset,
+  as a reviewer's tool reads it: text drawn but not visible, outside the
+  page or tiny, and the instruction and assistant-wording phrases in its
+  text, annotations, metadata, bookmarks and attachments.
 - **References**: the last stored result of the reference check
   ([REFERENCE_CHECK.md](REFERENCE_CHECK.md)). Opening the panel starts no
   lookup. Without a result it says so and offers **Run the reference
@@ -89,8 +93,8 @@ its colour, by `\phantom`, by placing it off the page or under a figure, by
 an included PDF or image, or by any of the ways TeX's output can be shaped
 that no pattern here anticipates. Many of these are still caught by the
 instruction phrases, which read the words whatever hides them; a paper that
-hides text without such words is not. A check of the text in the typeset
-PDF (what is drawn, and where) is planned next. A paper that quotes an
+hides text without such words is not; the check of the typeset PDF (next
+section) is what catches it. A paper that quotes an
 injection on purpose (a security paper) is flagged and dismissed with a
 reason.
 
@@ -106,6 +110,131 @@ times, open documents written out first, so opening the panel again or
 marking an item does not scan again. Access tokens reading the view are
 rate-limited.
 
+## The typeset PDF
+
+A reviewer's tool, or a model reviewer, reads the PDF, not the source. So
+the panel's **Typeset PDF** section checks the PDF of the branch's last
+complete typeset (one that went to the end of the document; not a draft
+that still owes a full run) and lists what it finds with the same
+**Checked by hand** and **Dismiss…** as the other sections.
+
+**When it runs.** After every complete typeset by default, in the
+background like the page-1 thumbnail; the result is kept by the PDF's
+SHA-256, so opening the panel or marking an item never checks again. The
+administrator sets the default with `ALDINE_PDF_CHECK` (`auto`, the
+default, `on-demand`, or `off`), and each project can choose for itself in
+**Project settings → Check the typeset PDF**: after every typeset, or only
+when someone presses **Check the typeset PDF** in the panel. With the check
+off, or the compiler unreachable, the panel says the PDF was not checked;
+the source scan still runs. A check never typesets: when the project
+changed since the typeset it read, the panel says "typeset again, then
+check".
+
+**How it reads the PDF.** Two ways, together:
+
+- **Every word, with its box.** pdf.js reads the operator list of each page
+  and places every word by the text matrix, the font size and the CTM, in
+  the order the content stream draws it and without cropping (what a naive
+  extractor gives), with how it was drawn: render mode, fill colour,
+  opacity, layer, what was painted over it later. The words are also put in
+  reading order (lines top to bottom, left to right, inside the page).
+- **Render with and without text.** Ghostscript renders each page at
+  100 dpi twice, once with `-dFILTERTEXT` (no text), and the pixels inside
+  each word's box are compared. No visible difference means the word is not
+  seen, whatever caused it: white or a colour that matches the background,
+  render mode 3 or 7, opacity near 0, a fill or image drawn over it, a clip.
+  The renderer handles the backdrop, so white text on a dark box is seen
+  and not flagged. A difference counts from 24 levels (of 255) for body
+  text, falling to 4 levels from 20 pt up: a light watermark is seen.
+
+"Not visible" means "no visible difference when Ghostscript renders the
+page at 100 dpi", and the panel says so. Another reader may draw what
+Ghostscript does not, or the reverse.
+
+| Flag | What it means |
+|---|---|
+| Invisible in the PDF | Drawn but no visible difference in the render, with the reason when known: white or near-white fill, fill too close to the background colour, render mode 3 or 7, fill opacity under 0.1, covered by a later fill or image, hidden by a soft mask, clipped |
+| Tiny in the PDF | Effective size under 1 pt (font size × text matrix × CTM), at least three letters |
+| Outside the page | The word's box lies outside the page (its CropBox) |
+| Hidden layer | Text in optional content that is off by default |
+| Annotation | An annotation with text that is hidden (the Hidden or NoView flag) or lies outside the page, or whose text has an instruction or assistant wording |
+| Metadata | A document-information or XMP field over 200 characters, or with an instruction or assistant wording |
+| Attachment | An embedded file, by name always; its text is checked for the phrases when it is text |
+| Instruction, Assistant wording | The source scan's phrases ([above](#the-hidden-text-scan)) in the PDF's text, in both orders, and in annotation text, form field values, metadata, bookmark titles, attachments, `/ActualText` and `/Alt` |
+| Extracts differently | A glyph the PDF names as one letter (its `/Differences` name) that extracts as another (its ToUnicode map) |
+
+**Left alone**, as in the source scan: white text on a dark backdrop (the
+render sees it); beamer overlays, whose later steps are drawn invisibly or
+off the page on the earlier pages (an item whose words are seen in the same
+order on another page is dropped); `/ActualText` and `/Alt` from tagged PDF
+(phrase rules only, never a visibility flag); `\phantomsection` anchors
+(they draw nothing); punctuation alone and tiny text with fewer than three
+letters. The invisible text layer of an included scanned image is one item
+per page ("invisible text over an included image, N words"), not one per
+word. `\phantom` text is not in the PDF at all: no PDF reader sees it, and
+it stays the source scan's job (it matters for source uploads).
+
+**Each item** carries its page, the words' box in pt from the page's top
+left, the words (clipped, invisible characters shown as in the source scan),
+the reason, and the source file and line from SyncTeX's PDF-to-source lookup
+when it resolves ("no source line: from an included PDF or a package" when
+it does not). **Show in PDF** opens the PDF pane at that page and marks the
+box. An item on a line the source scan flags too says so, in both
+sections. The item id is a hash of the check, the kind, the words and which
+occurrence it is, never the page number: text that moves to another page
+keeps its mark.
+
+**A mark on a PDF item** records the project snapshot (as for hidden text)
+and the PDF's SHA-256, and counts only while both are unchanged; the
+attestation covers both. Any change to any project file, or a new typeset
+with a different PDF, reopens it, grouped under the "Check again" hint.
+Typesets are reproducible (below), so typesetting an unchanged project again
+keeps the PDF's hash and the marks. Marking an item listed from an earlier
+PDF's check is refused until the PDF on disk is checked. The sign-off row
+says how many of the open items are in the typeset PDF, or that the PDF was
+not checked.
+
+**Reproducible typesets.** Every typeset runs with `SOURCE_DATE_EPOCH` set
+to the branch head's commit time, without `FORCE_SOURCE_DATE`: pdfTeX and
+XeTeX then write the same `/CreationDate`, `/ModDate` and `/ID` for an
+unchanged project, so it typesets to the same bytes, while `\today` and
+`\year` stay the day of the typeset. The PDF's creation date is the commit
+time. LuaTeX dates `\today` by `SOURCE_DATE_EPOCH` whether or not
+`FORCE_SOURCE_DATE` is set, so LuaLaTeX typesets get no epoch and are not
+reproducible: each typeset changes the PDF's hash and reopens PDF marks.
+Edits not committed yet keep the previous head's time.
+
+**Where it runs, and its limits.** The PDF is untrusted input made from
+untrusted TeX, so the compiler container reads it (no network, no secrets),
+never the app server, which receives JSON only (`POST /pdf-check`). Each
+check copies the PDF to a private temporary folder and runs in a process of
+its own with a heap limit, killed with its renders at the deadline; pdf.js
+runs with eval off and without loading fonts into a renderer, its CMaps and
+standard fonts from the copy unpacked in the image; Ghostscript runs under
+`-dSAFER`. One check runs at a time, in its own slot beside the typeset
+slots, so checks never take a typeset's place. The bounds, each stated in
+the panel when hit: the PDF's size (`ALDINE_PDF_CHECK_MAX_MB`, default 50),
+pages (`ALDINE_PDF_CHECK_MAX_PAGES`, default 300; the rest "not checked"),
+time (`ALDINE_PDF_CHECK_TIMEOUT_S`, default 60), the render resolution
+(100 dpi, fixed; a page over 12 million pixels at that resolution is
+checked by its drawing attributes only), and 300 items. A check that hits a
+bound returns what it found up to there and says where it stopped.
+Annotations, document strings and `/ActualText` are read within their own
+caps. A PDF nested too deeply to read says so and is not checked. The
+compiler's own ceilings (200 MB, 2,000 pages, 300 s) cap the settings.
+
+**What it costs.** On the 1.26.0 compiler image, a one-page fixture takes
+about 0.1 s, a 20-page article about 0.6 s and a 39-page one about 1.2 s,
+most of it Ghostscript's two renders; 300 pages of a 10,000-page file take
+about 11 s.
+
+**What it does not do.** Read text inside raster images (no OCR), or judge
+whether visible text is an injection beyond the phrase list. Check a PDF
+typeset elsewhere or uploaded by hand: only Aldine's own typeset of the
+branch. Replace the source scan: a source upload (arXiv, some journals)
+carries `\phantom` text, comments and unused files the PDF does not. Block
+a typeset, a download or a submission.
+
 ## Fixing, marking and dismissing
 
 Each item has:
@@ -120,7 +249,7 @@ Marks and dismissals are lines in `submission.checked` at the project root,
 committed under your account, one commit per mark, nothing else in it:
 
 ```
-<item id>	checked|dismissed	<person>	<date>	<file:line message>	<reason>	[<project snapshot>, hidden text only]
+<item id>	checked|dismissed	<person>	<date>	<file:line message>	<reason>	[<project snapshot>, hidden text and the PDF]	[<PDF SHA-256>, the PDF only]
 ```
 
 The item id is a hash of what was flagged (the check, the file and the
@@ -268,3 +397,11 @@ pattern, an index lookup or the project's history.
   with the new view.
 - `POST /api/projects/:id/presubmission/signoff` `{ branch, venue }` — a
   signed-in person only; answers with the new view.
+- `POST /api/projects/:id/presubmission/pdf-check` `{ branch }` — checks
+  the typeset PDF now (or returns the stored check of the same PDF); a
+  signed-in person only, never a token, a guest or an assistant, which read
+  the stored result in the view's `pdf` field and `section: "pdf"` items.
+  Answers with the new view; 409 when the check is off on the server.
+- `PATCH /api/projects/:id` `{ pdfCheck: "auto" | "on-demand" | null }` —
+  the project's choice; `null` follows the server's default, which the
+  project's `pdfCheckDefault` names.

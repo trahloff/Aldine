@@ -1203,6 +1203,20 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       toast(`Could not change it: ${err.message}`, 'error');
     }
   }, [id, project, toast]);
+  const setPdfCheck = useCallback(async (mode: 'auto' | 'on-demand' | null) => {
+    if (!project || mode === (project.pdfCheck ?? null)) return;
+    const before = project.pdfCheck;
+    setProject((prev) => (prev ? { ...prev, pdfCheck: mode ?? undefined } : prev));
+    try {
+      await api.patchProject(id, { pdfCheck: mode });
+      const now = mode ?? project.pdfCheckDefault;
+      toast(now === 'auto' ? 'The typeset PDF is now checked after every typeset' : 'The typeset PDF is now checked only when you ask', 'ok');
+    } catch (err: any) {
+      setProject((prev) => (prev ? { ...prev, pdfCheck: before } : prev));
+      toast(`Could not change the setting: ${err.message}`, 'error');
+    }
+  }, [id, project, toast]);
+
   const setManualCommits = useCallback(async (on: boolean) => {
     if (!project || on === !!project.manualCommits) return;
     setProject((prev) => (prev ? { ...prev, manualCommits: on } : prev));
@@ -3119,6 +3133,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           readOnly={locked}
           onClose={() => setPresubOpen(false)}
           onJump={(file, line) => { setPresubOpen(false); revealRef.current('editor'); jumpToLine(line, file); }}
+          onShowInPdf={(page, box) => { setPresubOpen(false); revealRef.current('pdf'); requestAnimationFrame(() => pdfRef.current?.showBox(page, box)); }}
           onRunReferenceCheck={pluginCommands.some((c) => c.id === 'check-references') ? () => pluginCommands.find((c) => c.id === 'check-references')?.run() : undefined}
         />
       )}
@@ -3174,6 +3189,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           onSetEngine={setEngine}
           onSetStopOnFirstError={setStopOnFirstError}
           onSetManualCommits={setManualCommits}
+          onSetPdfCheck={setPdfCheck}
           onSetAgentSync={setAgentSync}
           agentSyncOffered={mcpSync}
           onToggleAutoTypeset={toggleAuto}

@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1.7
 # Two selectable TeX Live schemes (build arg TEXLIVE_SCHEME=medium|full):
 #
 #   medium (default) — scheme-medium plus the collections it leaves out that
@@ -66,7 +67,8 @@ RUN echo "packages as of: ${PACKAGES_REFRESH:-local build}" \
 # compile — and the killed half-extracted cache then wedges every compile after.
 RUN biber --version
 
-# Ghostscript renders the page-1 thumbnails (thumbnail.js). Both bases
+# Ghostscript renders the page-1 thumbnails (thumbnail.js) and the pages the
+# typeset-PDF check compares (pdfcheck.js). Both bases
 # install it (texlive/texlive pulls it in for epstopdf); a base without it
 # fails here instead of typesetting with no thumbnails.
 RUN gs --version
@@ -82,8 +84,20 @@ RUN latexindent --version
 # Overleaf/TeX Live default; safe alongside the no-egress + dropped-caps sandbox.
 RUN tlmgr conf texmf shell_escape p
 
+# pdf.js for the typeset-PDF check (pdfcheck.js): the release tarball of the
+# pdfjs-dist the app already depends on (package-lock.json), pinned by its
+# SHA-256 and unpacked, not installed: the service stays free of npm. Keep the
+# version and digest in step with package-lock.json when the deps audit bumps it.
+ADD --checksum=sha256:1011b38553532d7078c59f26b15a471f8dae00f101b60e2add9b8511737a1ce0 \
+    https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-4.10.38.tgz /tmp/pdfjs-dist.tgz
+RUN mkdir -p /srv/vendor/pdfjs \
+    && tar -xzf /tmp/pdfjs-dist.tgz -C /srv/vendor/pdfjs --strip-components=1 \
+       package/package.json package/LICENSE package/legacy/build/pdf.mjs package/legacy/build/pdf.worker.mjs \
+       package/cmaps package/standard_fonts \
+    && rm /tmp/pdfjs-dist.tgz
+
 WORKDIR /srv
-COPY server.js catalog.js preamble.js thumbnail.js format.js ./
+COPY server.js catalog.js preamble.js thumbnail.js format.js pdfcheck.js pdfcheck-child.js pdfcheck-engine.js ./
 # server.js reports the scheme at GET /health; the ARG must be re-declared
 # after FROM to be visible in this stage.
 ARG TEXLIVE_SCHEME

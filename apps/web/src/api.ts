@@ -85,6 +85,10 @@ export interface ProjectSummary {
   manualCommits?: boolean;
   /** The owner lets Claude push and pull this project (instances with agent sync on). */
   agentSync?: boolean;
+  /** The typeset-PDF check: after every typeset or only when asked; absent: the server's default. */
+  pdfCheck?: 'auto' | 'on-demand';
+  /** The server's default for `pdfCheck`; 'off' hides the setting. Absent from servers before the check. */
+  pdfCheckDefault?: 'auto' | 'on-demand' | 'off';
   /** Set when GitLab provisioning was configured but failed at create time:
    *  the project exists locally only until a retry succeeds. */
   remotePending?: { provider: 'gitlab'; namespace: string } | null;
@@ -263,7 +267,7 @@ export interface MemoryWarning { path: string; line: number; message: string }
 export interface PresubmissionMark { action: 'checked' | 'dismissed'; person: string; date: string; reason: string }
 export interface PresubmissionItem {
   id: string;
-  section: 'references' | 'memory' | 'hidden';
+  section: 'references' | 'memory' | 'hidden' | 'pdf';
   kind: string;
   file: string;
   line: number;
@@ -273,6 +277,25 @@ export interface PresubmissionItem {
   mark?: PresubmissionMark;
   markIgnored?: string;
   projectChanged?: true;
+  /** Typeset PDF: page (1-based) and box in pt from the page's top left; file and line are SyncTeX's ('' and 0 without). */
+  page?: number;
+  box?: [number, number, number, number];
+  noSource?: true;
+  /** The id of the item in the other section on the same source line. */
+  alsoFlagged?: string;
+}
+export type PdfCheckMode = 'auto' | 'on-demand' | 'off';
+export interface PdfCheckView {
+  mode: PdfCheckMode; serverMode: PdfCheckMode; projectMode: 'auto' | 'on-demand' | null;
+  state: 'off' | 'no-pdf' | 'running' | 'checked' | 'not-checked' | 'failed';
+  pdf: { path: string; sha256: string; bytes: number; typesetAt: string } | null;
+  checked: {
+    sha256: string; bytes: number; checkedAt: string; durationMs: number; pages: number | null; checkedPages: number; renderedPages: number;
+    dpi: number; renderer: string | null; stopped: { reason: string; afterPage: number } | null; notes: string[]; notChecked?: string; truncated: boolean;
+  } | null;
+  earlierPdf: boolean;
+  projectChanged: boolean;
+  failure: { at: string; message: string } | null;
 }
 export interface PresubmissionView {
   branch: string;
@@ -282,6 +305,8 @@ export interface PresubmissionView {
     ran: { at: string; by: string; message?: string; checked: number; ok: number; cannotCheck: number; notChecked: number; verified: number; changedSince: boolean } | null;
   };
   hidden: { scanned: number; skipped: Array<{ file: string; reason: string }>; truncated: boolean };
+  /** Absent from servers before the typeset-PDF check. */
+  pdf?: PdfCheckView;
   signOff: {
     latest: { venue: string; line: number; text: string; by: string; hash: string; at: string; since?: { commits: number; files: number } } | null;
     ignored: Array<{ venue: string; line: number; reason: string }>;
@@ -680,7 +705,7 @@ export const api = {
     withBase(`/api/projects/${id}/output?branch=${encodeURIComponent(branch)}&path=${encodeURIComponent(outputPath)}`),
   compilerInfo: () => req<CompilerInfo>('/api/compiler'),
   getProject: (id: string) => req<ProjectDetail>(`/api/projects/${id}`),
-  patchProject: (id: string, patch: Partial<Pick<ProjectSummary, 'name' | 'rootFile' | 'engine' | 'stopOnFirstError' | 'manualCommits' | 'agentSync'>>) =>
+  patchProject: (id: string, patch: Partial<Pick<ProjectSummary, 'name' | 'rootFile' | 'engine' | 'stopOnFirstError' | 'manualCommits' | 'agentSync'>> & { pdfCheck?: 'auto' | 'on-demand' | null }) =>
     req<ProjectSummary>(`/api/projects/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
   /** `purgeAt`: when a project moved to the trash stops being restorable (not sent for a permanent delete).
    *  `remoteError`: the GitLab repository Aldine created could not be deleted; `remoteScheduledFor`: GitLab
@@ -798,6 +823,8 @@ export const api = {
     req<PresubmissionView>(`/api/projects/${id}/presubmission?branch=${encodeURIComponent(branch)}`),
   presubmissionMark: (id: string, branch: string, item: string, action: 'checked' | 'dismissed' | 'reopen', reason = '') =>
     req<PresubmissionView>(`/api/projects/${id}/presubmission/mark`, { method: 'POST', body: JSON.stringify({ branch, id: item, action, reason }) }),
+  presubmissionPdfCheck: (id: string, branch: string) =>
+    req<PresubmissionView>(`/api/projects/${id}/presubmission/pdf-check`, { method: 'POST', body: JSON.stringify({ branch }) }),
   presubmissionSignOff: (id: string, branch: string, venue: string) =>
     req<PresubmissionView>(`/api/projects/${id}/presubmission/signoff`, { method: 'POST', body: JSON.stringify({ branch, venue }) }),
   referenceVerify: (id: string, branch: string, key: string) =>

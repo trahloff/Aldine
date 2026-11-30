@@ -1,0 +1,12 @@
+\documentclass{article}
+\usepackage[table]{xcolor}
+\usepackage{tikz,listings,tcolorbox,pgfplots,fancyhdr}
+\pgfplotsset{compat=1.18}
+\pagestyle{fancy}
+\begin{document}
+This page typesets a false-positive fixture of the source scan.
+\newcommand{\hlbox}[1]{%
+  \colorbox{red}{%
+    \textcolor{white}{#1}}}
+Results: \hlbox{significant at p<0.01}.
+\end{document}

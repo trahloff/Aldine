@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Modal from './Modal';
 import { api, type PresubmissionItem, type PresubmissionView } from '../api';
 
 const SECTIONS: Array<{ id: PresubmissionItem['section']; title: string; empty: string }> = [
   { id: 'hidden', title: 'Hidden text', empty: 'No hidden text, instructions to a model or assistant wording found in the .tex and .bib files.' },
+  { id: 'pdf', title: 'Typeset PDF', empty: 'Nothing drawn but not visible, and no instruction or assistant wording, in the typeset PDF.' },
   { id: 'references', title: 'References', empty: 'No flagged references in the last reference check.' },
   { id: 'memory', title: 'Project memory and results', empty: 'No warnings on FINDINGS.md, DECISIONS.md or the results.' },
 ];
@@ -12,6 +13,9 @@ const KIND_LABEL: Record<string, string> = {
   'white-text': 'White text', 'tiny-text': 'Tiny text', 'light-tiny': 'Faint text', 'scaled-text': 'Scaled away', 'transparent-text': 'Transparent',
   'hidden-annotation': 'Hidden annotation', metadata: 'Metadata', invisible: 'Invisible', instruction: 'Instruction', boilerplate: 'Assistant wording',
   warning: 'Warning', 'missing key': 'Missing', duplicate: 'Duplicate', 'parse error': 'Parse error',
+  'pdf-invisible': 'Invisible in the PDF', 'pdf-tiny': 'Tiny in the PDF', 'pdf-offpage': 'Outside the page', 'pdf-hidden-layer': 'Hidden layer',
+  'pdf-annotation': 'Annotation', 'pdf-metadata': 'Metadata', 'pdf-attachment': 'Attachment', 'pdf-instruction': 'Instruction',
+  'pdf-boilerplate': 'Assistant wording', 'pdf-extracts-differently': 'Extracts differently',
 };
 
 /** What the panel itself says it does not do, beside the server's list. */
@@ -26,12 +30,14 @@ const day = (iso: string) => iso.slice(0, 10);
  * warnings, each with its evidence, and the latest sign-off. Opening it
  * starts no reference lookup; it never blocks anything.
  */
-export default function PresubmissionPanel({ project, branch, readOnly, onClose, onJump, onRunReferenceCheck }: {
+export default function PresubmissionPanel({ project, branch, readOnly, onClose, onJump, onShowInPdf, onRunReferenceCheck }: {
   project: string;
   branch: string;
   readOnly: boolean;
   onClose: () => void;
   onJump: (file: string, line: number) => void;
+  /** Opens the PDF pane at the page and marks the box (pt from the page's top left). */
+  onShowInPdf?: (page: number, box: [number, number, number, number]) => void;
   /** The Cite panel's "Check references", consent line and all; absent when that plugin is off. */
   onRunReferenceCheck?: () => void;
 }) {
@@ -51,6 +57,14 @@ export default function PresubmissionPanel({ project, branch, readOnly, onClose,
     }
   }, [project, branch]);
   useEffect(() => { void load(); }, [load]);
+  // a check after a typeset runs in the background: look again until it is done, a few minutes at most
+  const pdfPending = view?.pdf?.state === 'running' || (view?.pdf?.state === 'not-checked' && view.pdf.mode === 'auto');
+  const polls = useRef(0);
+  useEffect(() => {
+    if (!pdfPending || polls.current >= 60) return;
+    const t = setTimeout(() => { polls.current++; void load(); }, 3000);
+    return () => clearTimeout(t);
+  }, [pdfPending, view, load]);
 
   /** Runs an action; the mark and sign-off routes answer with the new view, the reference mark does not. */
   const act = async (key: string, fn: () => Promise<PresubmissionView | unknown>) => {
@@ -69,18 +83,70 @@ export default function PresubmissionPanel({ project, branch, readOnly, onClose,
     : api.presubmissionMark(project, branch, item.id, 'checked')));
   const dismiss = (id: string, reason: string) => act(id, async () => { const v = await api.presubmissionMark(project, branch, id, 'dismissed', reason); setDismissing(null); return v; });
   const reopen = (id: string) => act(id, () => api.presubmissionMark(project, branch, id, 'reopen'));
+  const checkPdf = () => act('pdf-check', () => api.presubmissionPdfCheck(project, branch));
   const signOff = () => act('signoff', async () => { const v = await api.presubmissionSignOff(project, branch, venue.trim()); setVenue(''); return v; });
 
   const open = view?.items.filter((i) => !i.mark) ?? [];
   const done = view?.items.filter((i) => i.mark) ?? [];
 
+  /** Where an item is: its source line, and for the typeset PDF its page. */
+  const where = (i: PresubmissionItem) => (
+    <>
+      {i.section === 'pdf' && i.page && (
+        <button className="presub__where" onClick={() => i.box && onShowInPdf?.(i.page!, i.box)} disabled={!i.box || !onShowInPdf} title="Open the PDF at this page and mark the words" data-testid="presub-show-pdf">
+          Show in PDF, page {i.page}
+        </button>
+      )}
+      {i.file
+        ? <button className="presub__where" onClick={() => onJump(i.file, i.line)} title={`Go to ${i.file}, line ${i.line}`} data-testid="presub-jump">{i.file}:{i.line}</button>
+        : i.section === 'pdf' && i.page && <span className="presub__nosource" data-testid="presub-no-source">no source line: from an included PDF or a package</span>}
+    </>
+  );
+
+  const pdf = view?.pdf;
+  const pdfButton = (label: string) => !readOnly && (
+    <button className="btn btn--small" onClick={() => void checkPdf()} disabled={busy === 'pdf-check'} data-testid="presub-pdf-check">
+      {busy === 'pdf-check' ? 'Checking…' : label}
+    </button>
+  );
+  const pdfStatus = pdf && (
+    <div className="presub__status" data-testid="presub-pdf-status" data-state={pdf.state}>
+      {pdf.state === 'off' && <p>The typeset PDF is not checked on this server; the source scan above still runs.</p>}
+      {pdf.state === 'no-pdf' && <p>There is no typeset PDF on this branch yet: typeset, then check.</p>}
+      {pdf.state === 'running' && <p>Checking the typeset PDF…</p>}
+      {pdf.state === 'not-checked' && (
+        <>
+          <p>The typeset PDF ({pdf.pdf?.path}, typeset {day(pdf.pdf?.typesetAt ?? '')}) has not been checked{pdf.mode === 'auto' ? ' yet' : ''}.{pdf.earlierPdf ? ' The items below are from an earlier typeset.' : ''}</p>
+          {pdfButton('Check the typeset PDF')}
+        </>
+      )}
+      {pdf.state === 'failed' && (
+        <>
+          <p>{pdf.failure?.message ?? 'The typeset PDF was not checked.'}</p>
+          {pdfButton('Check the typeset PDF again')}
+        </>
+      )}
+      {pdf.checked && pdf.state === 'checked' && (
+        <p data-testid="presub-pdf-checked">
+          Checked {pdf.pdf?.path} (typeset {day(pdf.pdf?.typesetAt ?? '')}, SHA-256 {pdf.checked.sha256.slice(0, 12)}):
+          {pdf.checked.notChecked ? ` ${pdf.checked.notChecked}` : ` ${pdf.checked.checkedPages} of ${pdf.checked.pages ?? pdf.checked.checkedPages} pages, ${pdf.checked.renderedPages} of them rendered${pdf.checked.renderer ? ` by ${pdf.checked.renderer}` : ''} at ${pdf.checked.dpi} dpi. “Not visible” means no visible difference in that render.`}
+        </p>
+      )}
+      {pdf.checked?.stopped && <p data-testid="presub-pdf-stopped">{pdf.checked.stopped.reason}</p>}
+      {(pdf.checked?.notes ?? []).map((n) => <p key={n} className="presub__note">{n}</p>)}
+      {pdf.checked?.truncated && <p className="presub__note">More was flagged than is listed here.</p>}
+      {pdf.projectChanged && <p className="presub__note" data-testid="presub-pdf-project-changed">The project changed since this typeset: typeset again, then check.</p>}
+    </div>
+  );
+
   const row = (i: PresubmissionItem) => (
     <li key={i.id} className="presub__item" data-testid="presub-item" data-section={i.section} data-kind={i.kind}>
       <div className="presub__head">
         <span className="errors__badge errors__badge--warning">{KIND_LABEL[i.kind] ?? i.kind}</span>
-        <button className="presub__where" onClick={() => onJump(i.file, i.line)} title={`Go to ${i.file}, line ${i.line}`} data-testid="presub-jump">{i.file}:{i.line}</button>
+        {where(i)}
       </div>
       <p className="presub__msg" data-testid="presub-message">{i.message}</p>
+      {i.alsoFlagged && <p className="presub__note" data-testid="presub-also">{i.section === 'pdf' ? 'The source scan flags this line too.' : 'The typeset-PDF check flags this line too.'}</p>}
       {i.snippet && <code className="presub__snippet" data-testid="presub-snippet">{i.snippet}</code>}
       {i.markIgnored && <p className="presub__note" data-testid="presub-mark-ignored">{i.markIgnored}</p>}
       {!readOnly && (dismissing?.id === i.id ? (
@@ -132,7 +198,7 @@ export default function PresubmissionPanel({ project, branch, readOnly, onClose,
       <p className="modal__sub">
         Only what needs a look, each with its evidence. Nothing here blocks or changes your files: fix what is wrong,
         mark what you checked by hand, and dismiss the rest with a reason. Marks and dismissals are committed to submission.checked under your account.
-        It reads the source, so text hidden in ways only the typeset PDF shows can pass it.
+        The source scan reads the files; the typeset-PDF check reads the PDF Aldine typeset, as a reviewer's tool would.
       </p>
 
       <div className="presub__signoff" data-testid="presub-signoff">
@@ -159,15 +225,17 @@ export default function PresubmissionPanel({ project, branch, readOnly, onClose,
       {error && <p className="presub__error" role="alert" data-testid="presub-error">{error}</p>}
       {!view && !error && <p className="modal__sub">Checking…</p>}
 
-      {view && SECTIONS.map((s) => {
+      {view && SECTIONS.filter((s) => s.id !== 'pdf' || view.pdf).map((s) => {
         const items = open.filter((i) => i.section === s.id);
         return (
           <section key={s.id} className="presub__section" data-testid={`presub-section-${s.id}`}>
             <h3>{s.title}{items.length ? ` (${items.length})` : ''}</h3>
             {s.id === 'references' && refStatus}
-            {s.id === 'hidden' && items.some((i) => i.projectChanged) && (
-              <p className="presub__note" data-testid="presub-check-again">
-                Check again: {plural(items.filter((i) => i.projectChanged).length, 'item was', 'items were')} marked before the project last changed. A hidden-text mark counts only while every project file is as it was.
+            {s.id === 'pdf' && pdfStatus}
+            {(s.id === 'hidden' || s.id === 'pdf') && items.some((i) => i.projectChanged) && (
+              <p className="presub__note" data-testid={s.id === 'pdf' ? 'presub-pdf-check-again' : 'presub-check-again'}>
+                Check again: {plural(items.filter((i) => i.projectChanged).length, 'item was', 'items were')} marked before the project last changed.
+                {s.id === 'pdf' ? ' A mark on the typeset PDF counts only while every project file and the PDF are as they were.' : ' A hidden-text mark counts only while every project file is as it was.'}
               </p>
             )}
             {s.id === 'hidden' && (view.hidden.skipped.length > 0 || view.hidden.truncated) && (
@@ -176,7 +244,9 @@ export default function PresubmissionPanel({ project, branch, readOnly, onClose,
                 {view.hidden.skipped.length ? `Not scanned: ${view.hidden.skipped.slice(0, 5).map((f) => `${f.file} (${f.reason})`).join(', ')}${view.hidden.skipped.length > 5 ? ` and ${view.hidden.skipped.length - 5} more` : ''}.` : ''}
               </p>
             )}
-            {items.length ? <ul className="presub__list">{items.map(row)}</ul> : (s.id !== 'references' || refs?.ran) && <p className="presub__empty">{s.empty}</p>}
+            {items.length
+              ? <ul className="presub__list">{items.map(row)}</ul>
+              : (s.id === 'references' ? refs?.ran : s.id === 'pdf' ? pdf?.state === 'checked' && !pdf.checked?.notChecked : true) && <p className="presub__empty">{s.empty}</p>}
           </section>
         );
       })}
@@ -192,7 +262,7 @@ export default function PresubmissionPanel({ project, branch, readOnly, onClose,
                 <li key={i.id} className="presub__item presub__item--done" data-testid="presub-done-item">
                   <div className="presub__head">
                     <span className="errors__badge">{i.mark!.action === 'checked' ? 'Checked' : 'Dismissed'}</span>
-                    <button className="presub__where" onClick={() => onJump(i.file, i.line)} data-testid="presub-jump">{i.file}:{i.line}</button>
+                    {where(i)}
                   </div>
                   <p className="presub__msg">{i.message}</p>
                   <p className="presub__note" data-testid="presub-done-by">

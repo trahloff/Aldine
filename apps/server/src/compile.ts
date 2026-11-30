@@ -3,7 +3,9 @@ import path from 'node:path';
 import { config } from './config.js';
 import { branchDir, readMeta, writeMeta } from './store.js';
 import { detectRoot } from './root.js';
-import { ensureWorktree } from './gitops.js';
+import { ensureWorktree, branchHeadTime } from './gitops.js';
+import { projectSnapshot } from './presubmission.js';
+import * as pdfcheck from './pdfcheck.js';
 import { flushBranchDocs, signalAgentTypeset, signalTypesetFinished } from './collab.js';
 import { noteCompile } from './activity.js';
 
@@ -375,6 +377,10 @@ async function runCompileInner(projectId: string, branch: string, agent: boolean
 
   type Raw = Partial<Omit<CompileResult, 'pdfUrl'>> & { error?: string; pdfFresh?: boolean; synctexFresh?: boolean };
   const stopped = () => (stoppedUpTo.get(`${projectId}::${branch}`) ?? 0) >= request;
+  // What the PDF check records as typeset: the files after the flush, before TeX reads them.
+  const snapshot = pdfcheck.modeOf(meta) !== 'off' ? await projectSnapshot(projectId, branch).catch(() => null) : null;
+  // The engines date the PDF by the branch head's commit, so an unchanged project typesets to the same bytes.
+  const sourceDateEpoch = await branchHeadTime(projectId, branch);
   // The SyncTeX file goes with the rest of the output.
   if (clean && !stopped()) lastSynctexId.delete(`${projectId}::${branch}`);
   // A stop that came while this run waited for the one before ends it here.
@@ -385,6 +391,7 @@ async function runCompileInner(projectId: string, branch: string, agent: boolean
       rootFile: meta.rootFile,
       engine: meta.engine,
       haltOnError: !!meta.stopOnFirstError,
+      ...(sourceDateEpoch ? { sourceDateEpoch } : {}),
       ...(draft ? { draft: true } : {}),
       ...(clean ? { clean: true } : {}),
     });
@@ -439,12 +446,15 @@ async function runCompileInner(projectId: string, branch: string, agent: boolean
     return { ...body, pdfUrl: url, compileId: id, runId, ...(pages !== null ? { pages } : {}), ...(writtenAt !== undefined ? { pdfWrittenAt: writtenAt } : {}) };
   };
   const cutShort = !!meta.stopOnFirstError || !!body.timedOut || !!body.stopped;
-  if (body.pdf && pdfFresh && (body.ok || !cutShort)) return shown(mintUrl(compileId), compileId);
+  // A PDF that went to the end of the document; a draft that owes a full run is not one yet.
+  const checkPdf = () => { if (!(body.draft && body.needsFullRun)) void pdfcheck.afterTypeset(projectId, branch, snapshot); };
+  if (body.pdf && pdfFresh && (body.ok || !cutShort)) { checkPdf(); return shown(mintUrl(compileId), compileId); }
   // latexmk found nothing to redo: the PDF on disk is this run's result even
   // though nothing was rewritten. It keeps its URL and compileId — a fresh
   // cache-buster would refetch identical bytes and unbind SyncTeX, and
   // calling it stale would flag every typeset of an unchanged document.
   if (body.ok && body.pdf) {
+    checkPdf();
     const id = previous?.compileId ?? compileId;
     if (!lastSynctexId.has(key) && body.synctex) lastSynctexId.set(key, id);
     return shown(previous?.url ?? mintUrl(id), id);
