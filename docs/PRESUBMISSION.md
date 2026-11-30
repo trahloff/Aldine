@@ -169,7 +169,13 @@ not place (below).
   reports an error or a warning, or that places no text while Ghostscript
   draws some (or cannot render it), is checked only partly, with a "Not
   checked" item; the page's words are then placed by a second, lenient
-  reading.
+  reading. A page whose content streams hold drawing that pdf.js reads none
+  of is partial too.
+- **A second reader.** Ghostscript also extracts each page's text
+  (`txtwrite`, under the same memory and time limits). Words it extracts
+  that pdf.js did not place are listed as **Not placed**, go to the phrase
+  rules, and make the page partial: pdf.js drops what it cannot hold in
+  silence, and text drawn invisibly leaves no ink for the render to miss.
 - **Render with and without text.** Ghostscript renders each page at
   100 dpi twice, once with `-dFILTERTEXT` (no text), and the pixels inside
   each word's box are compared. No visible difference means the word is not
@@ -291,7 +297,11 @@ names with `#xx` escapes and short names (`/Fl`, `/AHx`, `/A85`, `/LZW`,
 `/RL`) count, and chains such as `[/ASCIIHexDecode /FlateDecode]`. A PDF
 with a stream that decodes past `ALDINE_PDF_CHECK_MAX_STREAM_MB` (default
 256), or an image whose width × height × 4 bytes is larger, is not checked
-at all, since both would hold it whole. A stream the pre-scan cannot
+at all, since both would hold it whole. The pre-scan also adds up what each
+page draws, its `/Contents` streams and the form XObjects its resources
+name (followed into theirs): a page over the same limit in sum is not read
+by pdf.js and is "Not checked", while what Ghostscript extracts there is
+still listed and checked for wording. A stream the pre-scan cannot
 account for (an unknown or encrypted filter, data that does not decode),
 or a pre-scan cut short by its time or budget, makes the check partial. pdf.js runs with
 eval off and without loading fonts into a renderer, its CMaps and standard
@@ -314,7 +324,7 @@ deeply to read says so and is not checked. The compiler's own ceilings
 
 **What it costs.** On the 1.26.0 compiler image (Docker Desktop on a
 laptop), a one-page fixture takes about 0.2–0.4 s, a 20-page article about
-0.8–2.4 s and a 39-page one about 1.2–3 s: the stream pre-scan, pdf.js's
+0.8–2.4 s and a 39-page one about 1.3–3 s (Ghostscript's text extraction runs beside the renders): the stream pre-scan, pdf.js's
 operator lists and page text, and Ghostscript's two renders. 300 pages of
 a generated 10,000-page file take about 2 s, a 512 MB stream bomb is
 refused in about 2 s, and a check that runs out of memory under a 300 MB
@@ -328,8 +338,12 @@ bounds it.
   strokes at 100 dpi and passes the contrast bar; it cannot be told from
   the light-grey `\tiny` footer of a preprint without flagging that.
 - A Type 3 font with an empty bounding box can make Ghostscript take many
-  seconds a page; the time limit bounds it, and the pages past it are "Not
-  checked".
+  seconds a page (its text extraction most of all, up to the time limit);
+  the limit bounds it, and what was not finished is "Not checked".
+- Ghostscript and pdf.js read fonts without a ToUnicode map differently; a
+  page where they disagree by ten letters or more is partial and its
+  difference listed as "Not placed". No ordinary paper in the fixtures
+  does this.
 - Text inside raster images (a picture of a sentence) is not read.
 - Inline images are not pre-scanned (they are decoded while pdf.js reads
   the page, under the memory cap, and pdf.js skips images over 4 million

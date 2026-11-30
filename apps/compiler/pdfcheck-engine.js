@@ -210,7 +210,7 @@ function pageWords(ops, list, fontOf, ocVisible) {
           if (eff < cur.size) cur.size = eff;
           if (squeeze < cur.squeeze) cur.squeeze = squeeze;
         }
-        if (!annot) for (const ch of uni) if (/[\p{L}\p{N}]/u.test(ch)) placedLetters.set(ch, (placedLetters.get(ch) || 0) + 1);
+        if (!annot) for (const ch of baseLetters(expandLigatures(uni))) if (/[\p{L}\p{N}]/u.test(ch)) placedLetters.set(ch, (placedLetters.get(ch) || 0) + 1);
         cur.glyphs++;
         cur.width += Math.abs(w0 * fs * th) * Math.hypot(gs.ctm[0], gs.ctm[1]) * Math.hypot(tm[0], tm[1]);
         cur.adv += Math.abs(adv) * Math.hypot(gs.ctm[0], gs.ctm[1]) * Math.hypot(tm[0], tm[1]);
@@ -975,10 +975,11 @@ function inflateCounted(data, limit, keep) {
   return new Promise((resolve) => {
     const inf = zlib.createInflate({ finishFlush: zlib.constants.Z_SYNC_FLUSH });
     const kept = [];
-    let n = 0, held = 0, over = false, done = false, failed = false;
-    const end = () => { if (done) return; done = true; resolve({ bytes: n, over, failed, data: Buffer.concat(kept) }); };
+    let n = 0, held = 0, over = false, done = false, failed = false, ink = false;
+    const end = () => { if (done) return; done = true; resolve({ bytes: n, over, failed, ink, data: Buffer.concat(kept) }); };
     inf.on('data', (c) => {
       n += c.length;
+      if (!ink) ink = hasInk(c);
       if (held < keep) { const part = c.subarray(0, keep - held); kept.push(part); held += part.length; }
       if (n > limit) { over = true; inf.destroy(); end(); }
     });
@@ -987,6 +988,12 @@ function inflateCounted(data, limit, keep) {
     inf.on('close', end);
     inf.end(data);
   });
+}
+
+/** Whether bytes hold anything but white space: content that draws, or tries to. */
+function hasInk(buf) {
+  for (let i = 0; i < buf.length; i++) { const c = buf[i]; if (c !== 32 && c !== 10 && c !== 13 && c !== 9 && c !== 12 && c !== 0) return true; }
+  return false;
 }
 
 /** ASCIIHexDecode. */
@@ -1072,12 +1079,77 @@ const FILTER = {
   DCTDecode: 'image', DCT: 'image', JPXDecode: 'image', CCITTFaxDecode: 'image', CCF: 'image', JBIG2Decode: 'image',
 };
 
-/** The dictionary text of the stream whose keyword is at `at`: back to its object's "obj", at most 64 KB. */
+/** The dictionary text of the stream whose keyword is at `at`, back to its object's "obj" (at most 64 KB), and the object's number. */
 function streamDict(text, at) {
   const from = Math.max(0, at - 65536);
   const objAt = text.lastIndexOf(' obj', at);
   if (objAt < from) return null;
-  return text.slice(objAt + 4, at);
+  const head = /(\d{1,10})\s+(\d{1,5})\s*$/.exec(text.slice(Math.max(0, objAt - 24), objAt));
+  return { dict: text.slice(objAt + 4, at), key: head ? `${Number(head[1])} ${Number(head[2])}` : null };
+}
+
+const REF = /(\d{1,10})\s+(\d{1,5})\s+R/g;
+const refsIn = (s) => [...s.matchAll(REF)].map((m) => `${Number(m[1])} ${Number(m[2])}`);
+
+/**
+ * How many decoded bytes each page draws: its /Contents streams and the form
+ * XObjects its resources name, followed into their own resources (depth 16,
+ * 10,000 objects at most), and whether its content streams hold anything but
+ * white space. `objects`: text of each object (top level and in object
+ * streams), `streams`: decoded size and ink by object. Pages in page-tree
+ * order, as pdf.js numbers them.
+ */
+function pageModel(text, objects, streams, maxPages) {
+  const root = [...text.matchAll(/\/Root\s+(\d{1,10})\s+(\d{1,5})\s+R/g)].pop();
+  if (!root) return null;
+  const catalog = objects.get(`${Number(root[1])} ${Number(root[2])}`) || '';
+  const pagesRef = /\/Pages\s+(\d{1,10})\s+(\d{1,5})\s+R/.exec(catalog);
+  if (!pagesRef) return null;
+  const pages = [];
+  let visits = 0;
+  const resourcesOf = (dict) => {
+    const r = /\/Resources\s*(\d{1,10}\s+\d{1,5}\s+R|<<)/.exec(dict);
+    if (!r) return null;
+    if (r[1] !== '<<') return objects.get(refsIn(r[1])[0]) || '';
+    return dict.slice(r.index, r.index + 8192);
+  };
+  const xobjects = (res) => {
+    if (!res) return [];
+    const m = /\/XObject\s*(\d{1,10}\s+\d{1,5}\s+R|<<(?:[^<>]|<<[^<>]*>>){0,4000}>>)/.exec(res);
+    if (!m) return [];
+    return refsIn(m[1].startsWith('<<') ? m[1] : objects.get(refsIn(m[1])[0]) || '');
+  };
+  const formBytes = (keys, depth, seen) => {
+    let n = 0;
+    for (const k of keys) {
+      if (seen.has(k) || ++visits > 10_000 || depth > 16) continue;
+      seen.add(k);
+      const st = streams.get(k);
+      const dict = objects.get(k) || '';
+      if (!st || !/\/Subtype\s*\/Form/.test(dict)) continue;
+      n += st.bytes + formBytes(xobjects(resourcesOf(dict)), depth + 1, seen);
+    }
+    return n;
+  };
+  const walk = (key, inherited, depth) => {
+    if (pages.length >= maxPages || depth > 64 || ++visits > 100_000) return;
+    const node = objects.get(key);
+    if (!node) return;
+    const res = resourcesOf(node) ?? inherited;
+    if (/\/Type\s*\/Pages\b/.test(node)) {
+      const kids = /\/Kids\s*\[([^\]]{0,200000})\]/.exec(node);
+      for (const k of kids ? refsIn(kids[1]) : []) walk(k, res, depth + 1);
+      return;
+    }
+    const c = /\/Contents\s*(\[[^\]]{0,20000}\]|\d{1,10}\s+\d{1,5}\s+R)/.exec(node);
+    const contents = c ? refsIn(c[1]) : [];
+    let bytes = 0, ink = false;
+    for (const k of contents) { const st = streams.get(k); if (st) { bytes += st.bytes; ink ||= st.ink; } }
+    bytes += formBytes(xobjects(res), 0, new Set());
+    pages.push({ bytes, ink });
+  };
+  walk(`${Number(pagesRef[1])} ${Number(pagesRef[2])}`, null, 0);
+  return pages;
 }
 
 /**
@@ -1094,7 +1166,7 @@ function streamDict(text, at) {
  * the check partial. On the way it collects /ActualText and /Alt strings,
  * and whether an optional content group is set off for viewing.
  */
-async function prescan(file, { maxStreamBytes = 256 * 1024 * 1024, inflateBudget = 2 * 1024 * 1024 * 1024, keepPerStream = 32 * 1024 * 1024, deadline = Infinity } = {}) {
+async function prescan(file, { maxStreamBytes = 256 * 1024 * 1024, inflateBudget = 2 * 1024 * 1024 * 1024, keepPerStream = 32 * 1024 * 1024, deadline = Infinity, maxPages = 2000 } = {}) {
   const out = [];
   const budget = { strings: 4 * 1024 * 1024 };
   stringsIn(file, out, budget);
@@ -1104,6 +1176,18 @@ async function prescan(file, { maxStreamBytes = 256 * 1024 * 1024, inflateBudget
   // lengths held in objects of their own ("12 0 obj 3456 endobj"), indexed once
   const lengths = new Map();
   for (const m of text.matchAll(/(\d{1,10})\s+(\d{1,5})\s+obj\s+(\d{1,12})\s+endobj/g)) lengths.set(`${m[1]} ${m[2]}`, Number(m[3]));
+  // every object's text (a stream's up to its keyword), for the page model
+  const objects = new Map();
+  const streams = new Map();
+  const OBJ = /(\d{1,10})\s+(\d{1,5})\s+obj\b/g;
+  for (let m = OBJ.exec(text); m && objects.size < 2_000_000; m = OBJ.exec(text)) {
+    const from = m.index + m[0].length;
+    let to = text.indexOf('endobj', from);
+    if (to < 0) to = text.length;
+    const st = text.indexOf('stream', from);
+    if (st >= 0 && st < to) to = st;
+    objects.set(`${Number(m[1])} ${Number(m[2])}`, unescapeName(text.slice(from, Math.min(to, from + 65536))));
+  }
   const STREAM = /(?<![A-Za-z])stream\r?\n/g;
   let left = inflateBudget;
   let overStream = null;
@@ -1112,8 +1196,8 @@ async function prescan(file, { maxStreamBytes = 256 * 1024 * 1024, inflateBudget
   for (let m = STREAM.exec(text); m; m = STREAM.exec(text)) {
     if (Date.now() > deadline || left <= 0) { complete = false; break; }
     const start = m.index + m[0].length;
-    const rawDict = streamDict(text, m.index);
-    const dict = rawDict === null ? '' : unescapeName(rawDict);
+    const sd = streamDict(text, m.index);
+    const dict = sd === null ? '' : unescapeName(sd.dict);
     let end = -1;
     const len = /\/Length\s+(?:(\d{1,12})\s+(\d{1,5})\s+R|(\d{1,12}))/.exec(dict);
     const n = len ? (len[3] !== undefined ? Number(len[3]) : lengths.get(`${len[1]} ${len[2]}`)) : undefined;
@@ -1123,7 +1207,10 @@ async function prescan(file, { maxStreamBytes = 256 * 1024 * 1024, inflateBudget
     STREAM.lastIndex = end + 9;
     const fm = /\/Filter\s*(\[[^\]]{0,2000}\]|\/[^\s/[\]<>()]+)/.exec(dict);
     const filters = fm ? (fm[1].match(/\/[^\s/[\]<>()]+/g) || []).map((f) => f.slice(1)) : [];
-    if (!filters.length) continue;
+    if (!filters.length) {
+      if (sd && sd.key) streams.set(sd.key, { bytes: end - start, ink: hasInk(file.subarray(start, Math.min(end, start + (1 << 20)))) });
+      continue;
+    }
     const kinds = filters.map((f) => FILTER[f]);
     const image = /\/Subtype\s*\/Image/.test(dict) || kinds.includes('image');
     if (kinds.some((k) => !k)) { unread.push(`a stream with the filter ${filters.find((f) => !FILTER[f]).slice(0, 40)}`); continue; }
@@ -1135,20 +1222,34 @@ async function prescan(file, { maxStreamBytes = 256 * 1024 * 1024, inflateBudget
     }
     // every stage but the last is held (each stops past the limit); the last is counted and dropped
     let data = file.subarray(start, end);
-    let bytes = 0, over = false, failed = false;
+    let bytes = 0, over = false, failed = false, ink = false;
+    const objStm = /\/Type\s*\/ObjStm/.test(dict);
     for (let k = 0; k < kinds.length && !over && !failed; k++) {
       const last = k === kinds.length - 1;
-      const keep = last ? (image ? 0 : Math.min(keepPerStream, Math.max(0, left))) : maxStreamBytes + 1;
+      const keep = last ? (image ? 0 : objStm ? maxStreamBytes : Math.min(keepPerStream, Math.max(0, left))) : maxStreamBytes + 1;
       if (kinds[k] === 'flate') {
         const r = await inflateCounted(data, maxStreamBytes, keep);
-        ({ bytes, over, failed } = r);
+        ({ bytes, over, failed, ink } = r);
         data = r.data;
       } else {
         const r = kinds[k] === 'hex' ? { data: asciiHex(data) } : kinds[k] === 'a85' ? { data: ascii85(data) } : kinds[k] === 'rl' ? runLength(data, maxStreamBytes) : lzw(data, maxStreamBytes);
         over = !!r.over; failed = !!r.failed;
         bytes = r.data ? r.data.length : r.bytes;
         if (r.data && bytes > maxStreamBytes) over = true;
+        if (last && r.data) ink = hasInk(r.data);
         data = r.data ? (last ? r.data.subarray(0, keep) : r.data) : Buffer.alloc(0);
+      }
+    }
+    if (sd && sd.key) streams.set(sd.key, { bytes, ink });
+    // the objects an object stream holds: page dictionaries live there in PDF 1.5 files
+    if (objStm && data && data.length && !over) {
+      const first = Number((/\/First\s+(\d{1,10})/.exec(dict) || [])[1]), count = Number((/\/N\s+(\d{1,7})/.exec(dict) || [])[1]);
+      if (Number.isFinite(first) && Number.isFinite(count)) {
+        const head = data.subarray(0, first).toString('latin1').trim().split(/\s+/).map(Number);
+        for (let j = 0; j + 1 < head.length && j < 2 * count && objects.size < 2_000_000; j += 2) {
+          const from = first + head[j + 1], to = j + 3 < head.length ? first + head[j + 3] : data.length;
+          if (Number.isFinite(from) && from < data.length) objects.set(`${head[j]} 0`, data.subarray(from, Math.min(to, from + 65536)).toString('latin1'));
+        }
       }
     }
     left -= bytes;
@@ -1159,11 +1260,12 @@ async function prescan(file, { maxStreamBytes = 256 * 1024 * 1024, inflateBudget
       if (out.length < MAX_RAW_STRINGS && budget.strings >= 0 && (data.includes('/ActualText') || data.includes('/Alt'))) stringsIn(data, out, budget);
     }
   }
-  return { strings: out, overStream, viewOff, unread: unread.slice(0, 20), unreadCount: unread.length, complete: complete && out.length < MAX_RAW_STRINGS && budget.strings >= 0, scanned: complete };
+  const pages = overStream ? null : pageModel(text, objects, streams, maxPages);
+  return { strings: out, overStream, viewOff, pages, unread: unread.slice(0, 20), unreadCount: unread.length, complete: complete && out.length < MAX_RAW_STRINGS && budget.strings >= 0, scanned: complete };
 }
 
 module.exports = {
-  pageWords, paintContext, drawnOver, ppmFrames, frameFits, framesDiffer, compareBoxes, classify, annotationWords, groupItems, invisibleReason, overlaySeen, prescan, readPdfString, pdfStringToText,
+  baseLetters, expandLigatures, pageWords, paintContext, drawnOver, ppmFrames, frameFits, framesDiffer, pageModel, hasInk, compareBoxes, classify, annotationWords, groupItems, invisibleReason, overlaySeen, prescan, readPdfString, pdfStringToText,
   mul, apply, boxUnder, covers, union, overlap, area, letterOfName, hasWordChar,
   MAX_WORDS_PER_PAGE, DIFF_LEVEL, MIN_DIFF_PIXELS, diffLevel, legibility, nameChar, NEAR_WHITE,
 };

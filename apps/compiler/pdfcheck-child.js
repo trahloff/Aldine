@@ -83,22 +83,50 @@ function render(file, pages, withoutText) {
   return { child, frames: engine.ppmFrames(child.stdout, MAX_PIXELS) };
 }
 
-/** Letters and digits of a token, counted. */
+/** Letters and digits of a token, counted, accents and ligatures taken apart as the placed glyphs are. */
 function letterCounts(tok) {
   const m = new Map();
-  for (const ch of tok) if (/[\p{L}\p{N}]/u.test(ch)) m.set(ch, (m.get(ch) || 0) + 1);
+  for (const ch of engine.baseLetters(engine.expandLigatures(tok))) if (/[\p{L}\p{N}]/u.test(ch)) m.set(ch, (m.get(ch) || 0) + 1);
   return m;
+}
+
+/** The tokens of `text` whose letters are not all left in `have` (taken out of it as they are found). */
+function notPlaced(tokens, have) {
+  const out = [];
+  for (const tok of tokens) {
+    const need = letterCounts(tok);
+    if (!need.size) continue;
+    let ok = true;
+    for (const [ch, n] of need) if ((have.get(ch) || 0) < n) { ok = false; break; }
+    if (ok) { for (const [ch, n] of need) have.set(ch, have.get(ch) - n); continue; }
+    if (out.length < 2000) out.push(tok);
+  }
+  return out;
+}
+
+/**
+ * Ghostscript's text of each page (txtwrite), one file per page in `dir`: a
+ * second reader. Words it extracts that pdf.js did not place (pdf.js dropped
+ * a stream it could not hold, or parses the page differently) are listed.
+ */
+function extractText(file, dir, last) {
+  const args = ['-q', '-dSAFER', '-dBATCH', '-dNOPAUSE', '-dNOPROMPT', '-sDEVICE=txtwrite', '-dTextFormat=3', `-sPageList=1-${last}`, '-sstdout=%stderr', `-sOutputFile=${path.join(dir, 'text-%d.txt')}`, file];
+  const [cmd, cmdArgs] = opts.prlimit && opts.gsMemBytes ? ['prlimit', [`--as=${opts.gsMemBytes}`, '--', opts.gs, ...args]] : [opts.gs, args];
+  const child = spawn(cmd, cmdArgs, { stdio: ['ignore', 'ignore', 'ignore'], env: { PATH: process.env.PATH, HOME: '/tmp' } });
+  const done = new Promise((resolve) => { child.on('error', () => resolve(false)); child.on('close', (code) => resolve(code === 0)); });
+  return { child, done };
 }
 
 async function main() {
   const data = fs.readFileSync(opts.file);
-  const pre = await engine.prescan(data, { maxStreamBytes: MAX_STREAM_BYTES, deadline });
+  const pre = await engine.prescan(data, { maxStreamBytes: MAX_STREAM_BYTES, deadline, maxPages: MAX_PAGES });
   if (pre.overStream) {
     out({ t: 'fatal', kind: 'limit', reason: `A stream in the PDF decodes to more than ${Math.round(MAX_STREAM_BYTES / 1024 / 1024)} MB, so it was not checked.` });
     return;
   }
   // what the pre-scan could not account for: pdf.js may drop it silently, so the check is partial
   if (!pre.scanned) out({ t: 'partial', reason: 'The streams of the PDF were read only partly before the check (its time or size budget ran out), so not all of it was checked.' });
+  const MAX_PAGE_BYTES = Number(opts.maxPageBytes) || MAX_STREAM_BYTES;
   if (pre.unreadCount) out({ t: 'partial', reason: `${pre.unreadCount} stream${pre.unreadCount === 1 ? '' : 's'} could not be read before the check (${[...new Set(pre.unread)].slice(0, 3).join('; ')}), so what they hold was not checked.` });
   const pdfjs = await import(pathToFileURL(path.join(opts.pdfjs, 'legacy/build/pdf.mjs')).href);
   pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(path.join(opts.pdfjs, 'legacy/build/pdf.worker.mjs')).href;
@@ -159,6 +187,8 @@ async function main() {
   } else if (!opts.gs) {
     out({ t: 'partial', reason: 'Ghostscript is not available, so no page was rendered: pages were checked by their drawing attributes only.' });
   }
+  const texts = opts.gs && sizes.length ? extractText(opts.file, path.dirname(opts.file), sizes.length) : null;
+  const placedByPage = new Map();
   const killRenders = () => { for (const r of [a, b]) if (r) { try { r.child.kill('SIGKILL'); } catch { /* gone */ } } };
   let rendering = !!a;
   let rendered = 0;
@@ -191,6 +221,14 @@ async function main() {
         stopRendering(p, 'Ghostscript\'s output could not be read');
       }
     }
+    // a page that draws more than the limit, its form XObjects counted in: pdf.js would hold it whole
+    const model = pre.pages && pre.pages[p - 1];
+    if (model && model.bytes > MAX_PAGE_BYTES) {
+      out({ t: 'partial', page: p, reason: `Page ${p} draws more than ${Math.round(MAX_PAGE_BYTES / 1024 / 1024)} MB of content, so it was not checked.` });
+      // what Ghostscript reads on it is still listed and checked for wording
+      placedByPage.set(p, new Map());
+      continue;
+    }
     let page, vp, ol;
     pdfWarnings = [];
     try {
@@ -211,6 +249,9 @@ async function main() {
     const toTop = (box) => engine.boxUnder(vp.transform, box[0], box[1], box[2], box[3]);
     const fontOf = (name) => { try { return page.commonObjs.has(name) ? page.commonObjs.get(name) : null; } catch { return null; } };
     const { words, paints, capped, placedLetters } = engine.pageWords(pdfjs.OPS, ol, fontOf, ocVisible);
+    placedByPage.set(p, new Map(placedLetters));
+    // content the pre-scan saw drawing, and pdf.js read none of it
+    if (model && model.ink && !words.length && ol.fnArray.length <= 2) out({ t: 'partial', page: p, reason: `Page ${p}: its content streams hold drawing that pdf.js did not read, so it was not checked.` });
     engine.paintContext(words, paints);
     const view = page.view;
     const top = words.map((w) => toTop(w.box));
@@ -321,6 +362,27 @@ async function main() {
     page.cleanup();
   }
   killRenders();
+  // the second reader: Ghostscript's words that pdf.js did not place
+  if (texts) {
+    const left = Math.max(0, deadline - Date.now());
+    const finished = await Promise.race([texts.done, new Promise((r) => setTimeout(() => r(null), left))]);
+    if (finished === null) { try { texts.child.kill('SIGKILL'); } catch { /* gone */ } }
+    if (finished !== true) out({ t: 'partial', reason: 'Ghostscript\'s text of the pages could not be read to the end, so the text was not compared with what pdf.js placed.' });
+    for (const [p, have] of placedByPage) {
+      let gsText = '';
+      try {
+        const f = path.join(path.dirname(opts.file), `text-${p}.txt`);
+        if (fs.statSync(f).size <= 4 * 1024 * 1024) gsText = fs.readFileSync(f, 'utf8');
+      } catch { continue; }
+      const extra = notPlaced(gsText.split(/\s+/), have);
+      const letters = extra.join('').match(/\p{L}/gu) || [];
+      if (letters.length < 10) continue;
+      const text = extra.join(' ');
+      out({ t: 'item', id: ++itemSeq, page: p, kind: 'unplaced', reason: 'text Ghostscript extracts that pdf.js did not place', box: [0, 0, r1(sizes[p - 1].w), r1(sizes[p - 1].h)], words: text.slice(0, 400), count: extra.length });
+      out({ t: 'partial', page: p, reason: `Page ${p}: Ghostscript extracts ${extra.length} words pdf.js did not place, so they were checked only for wording.` });
+      pushString({ where: 'unplaced', page: p, text: clip(text) });
+    }
+  }
   if (stoppedAt) out({ t: 'partial', page: stoppedAt, reason: `The check reached its time limit at page ${stoppedAt}; the pages from there on were not checked.`, stopped: true });
   if (rendered) out({ t: 'rendered', pages: rendered });
 
