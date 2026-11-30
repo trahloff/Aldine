@@ -124,7 +124,7 @@ test.describe('check before submission', () => {
       await panel.getByTestId('presub-signoff-button').click();
       await expect(panel.getByTestId('presub-signoff-latest')).toContainText('Signed off for submission to JMLR');
       const decisions = await (await request.get(`/api/projects/${id}/file?branch=main&path=DECISIONS.md`)).text();
-      expect(decisions).toMatch(/\| \d{4}-\d{2}-\d{2} \| Checked for submission to JMLR \| Pre-submission checks run; 3 items left open(; the typeset PDF was not checked)? \| [^|]+ \|\n$/);
+      expect(decisions).toMatch(/\| \d{4}-\d{2}-\d{2} \| Checked for submission to JMLR \| Pre-submission checks run; 3 items left open( \(the typeset PDF was not checked\))? \| [^|]+ \|\n$/);
     } finally {
       await cleanup(request, id);
     }
