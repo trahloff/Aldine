@@ -480,6 +480,8 @@ export async function markItem(projectId: string, branch: string, id: string, ac
   // a mark on the PDF covers the PDF it was found in, which must be the one on disk
   const pdfSha = item?.section === 'pdf' ? pdf.checked?.sha256 : undefined;
   if (action !== 'reopen' && item?.section === 'pdf' && (pdf.earlierPdf || !pdfSha)) throw new PresubmissionError(409, 'This item is from the check of an earlier typeset; check the typeset PDF again first');
+  // the PDF must show the sources as they are: a mark on an older typeset would count for text it never saw
+  if (action !== 'reopen' && item?.section === 'pdf' && pdf.projectChanged) throw new PresubmissionError(409, 'The project changed since this typeset: typeset again, then check, before marking a PDF item');
   const out = await gitops.withRepoLock(projectId, async () => {
     flushBranchDocs(projectId, branch);
     let before: Buffer | null = null;
@@ -511,8 +513,15 @@ export async function signOff(projectId: string, branch: string, venue: string, 
   const { items, pdf } = await itemsOf(projectId, branch);
   const open = items.filter((i) => !i.mark).length;
   const openPdf = items.filter((i) => !i.mark && i.section === 'pdf').length;
-  const pdfNote = pdf.state === 'off' ? '' : pdf.state !== 'checked' ? '; the typeset PDF was not checked' : openPdf ? ` (${openPdf} in the typeset PDF)` : '';
-  const why = open ? `Pre-submission checks run; ${open} item${open === 1 ? '' : 's'} left open${pdfNote}` : `Pre-submission checks run; no item left open${pdf.state !== 'off' && pdf.state !== 'checked' ? pdfNote : ''}`;
+  const pdfState = pdf.state === 'off' ? ''
+    : pdf.earlierPdf || !pdf.checked || pdf.state === 'not-checked' || pdf.state === 'failed' || pdf.state === 'running' || pdf.state === 'no-pdf' ? 'the typeset PDF was not checked'
+      : pdf.state === 'partial' ? 'the typeset PDF was checked only partly' : '';
+  const notes = [
+    openPdf ? `${openPdf} in the typeset PDF` : '',
+    pdfState,
+    pdf.state !== 'off' && pdf.projectChanged ? 'the typeset PDF is older than the project' : '',
+  ].filter(Boolean);
+  const why = `Pre-submission checks run; ${open ? `${open} item${open === 1 ? '' : 's'} left open` : 'no item left open'}${notes.length ? ` (${notes.join('; ')})` : ''}`;
   const out = await gitops.withRepoLock(projectId, async () => {
     flushBranchDocs(projectId, branch);
     let before: Buffer | null = null;

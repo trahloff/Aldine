@@ -24,12 +24,20 @@ const { spawn } = require('child_process');
 
 const CHILD = path.join(__dirname, 'pdfcheck-child.js');
 /** Hard ceilings: the app server's settings are clamped to these. */
-const CEILING = { maxBytes: 200 * 1024 * 1024, maxPages: 2000, timeoutMs: 300_000 };
-const DEFAULTS = { maxBytes: 50 * 1024 * 1024, maxPages: 300, timeoutMs: 60_000 };
+const CEILING = { maxBytes: 200 * 1024 * 1024, maxPages: 2000, timeoutMs: 300_000, maxStreamBytes: 1024 * 1024 * 1024 };
+const DEFAULTS = { maxBytes: 50 * 1024 * 1024, maxPages: 300, timeoutMs: 60_000, maxStreamBytes: 256 * 1024 * 1024 };
 const DPI = 100;
 /** Pixels per rendered page: a page larger than this at DPI is checked by attributes only. */
 const MAX_PIXELS = Number(process.env.PDF_CHECK_MAX_PIXELS || 12_000_000);
-const HEAP_MB = Number(process.env.PDF_CHECK_HEAP_MB || 768);
+const HEAP_MB = Number(process.env.PDF_CHECK_HEAP_MB || 512);
+/**
+ * Memory the check may hold, V8's heap and ArrayBuffers both (the heap limit
+ * alone does not cap buffers): the child runs under this RLIMIT_DATA and each
+ * Ghostscript under this address-space limit, with prlimit (util-linux, in
+ * the image); without prlimit (a checkout on macOS) only the heap is capped.
+ */
+const memMb = () => Number(process.env.PDF_CHECK_MEM_MB || 1024);
+const gsMemMb = () => Number(process.env.PDF_CHECK_GS_MEM_MB || 1024);
 /** What the child may write before it is stopped: words of 2000 pages fit. */
 const MAX_OUTPUT_BYTES = 96 * 1024 * 1024;
 const MAX_WAITING = 4;
@@ -43,6 +51,20 @@ function locatePdfjs() {
   try { candidates.push(path.dirname(require.resolve('pdfjs-dist/package.json', { paths: [__dirname, path.resolve(__dirname, '../..')] }))); } catch { /* not a checkout */ }
   pdfjsDir = candidates.find((d) => d && fs.existsSync(path.join(d, 'legacy/build/pdf.mjs')) && fs.existsSync(path.join(d, 'legacy/build/pdf.worker.mjs'))) || null;
   return pdfjsDir;
+}
+
+let prlimitProbe = null;
+/** Whether prlimit runs here. */
+function probePrlimit() {
+  if (!prlimitProbe) {
+    prlimitProbe = new Promise((resolve) => {
+      let child;
+      try { child = spawn('prlimit', ['--version'], { stdio: 'ignore' }); } catch { resolve(false); return; }
+      child.on('error', () => resolve(false));
+      child.on('close', (code) => resolve(code === 0));
+    });
+  }
+  return prlimitProbe;
 }
 
 let gsProbe = null;
@@ -102,17 +124,19 @@ function pdfInProject(absDir, rel) {
 }
 
 /** Runs the child on `file`; resolves with its lines and how it ended. */
-function runChild(file, limits, gs) {
+function runChild(file, limits, gs, prlimit) {
   return new Promise((resolve) => {
     const lines = [];
     let bytes = 0;
     let rest = '';
     let ended = null;
     const budgetMs = Math.max(1000, limits.timeoutMs - 3000);
-    const args = [`--max-old-space-size=${HEAP_MB}`, CHILD, JSON.stringify({
-      file, pdfjs: locatePdfjs(), gs: gs ? 'gs' : null, dpi: DPI, maxPages: limits.maxPages, maxPixels: MAX_PIXELS, budgetMs,
+    const node = [`--max-old-space-size=${HEAP_MB}`, CHILD, JSON.stringify({
+      file, pdfjs: locatePdfjs(), gs: gs ? 'gs' : null, dpi: DPI, maxPages: limits.maxPages, maxPixels: MAX_PIXELS, maxStreamBytes: limits.maxStreamBytes, budgetMs,
+      prlimit, gsMemBytes: gsMemMb() * 1024 * 1024,
     })];
-    const child = spawn(process.execPath, args, { cwd: path.dirname(file), detached: true, stdio: ['ignore', 'pipe', 'ignore'], env: { PATH: process.env.PATH, HOME: path.dirname(file) } });
+    const [cmd, args] = prlimit ? ['prlimit', [`--data=${memMb() * 1024 * 1024}`, '--', process.execPath, ...node]] : [process.execPath, node];
+    const child = spawn(cmd, args, { cwd: path.dirname(file), detached: true, stdio: ['ignore', 'pipe', 'ignore'], env: { PATH: process.env.PATH, HOME: path.dirname(file) } });
     const kill = (why) => { if (!ended) ended = why; try { process.kill(-child.pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch { /* gone */ } } };
     const timer = setTimeout(() => kill('time'), limits.timeoutMs);
     child.stdout.on('data', (d) => {
@@ -143,10 +167,29 @@ const STOP_REASON = {
   spawn: () => 'The check could not start',
 };
 
+/** Copies `src` to `dest` and hashes it on the way, without holding the file or blocking the event loop. */
+function copyHashed(src, dest) {
+  return new Promise((resolve, reject) => {
+    const h = crypto.createHash('sha256');
+    let bytes = 0;
+    let head = Buffer.alloc(0);
+    const r = fs.createReadStream(src);
+    const w = fs.createWriteStream(dest);
+    r.on('data', (c) => { h.update(c); bytes += c.length; if (head.length < 1024) head = Buffer.concat([head, c.subarray(0, 1024 - head.length)]); });
+    r.on('error', reject);
+    w.on('error', reject);
+    w.on('finish', () => resolve({ sha256: h.digest('hex'), bytes, head }));
+    r.pipe(w);
+  });
+}
+
 /**
  * Checks the PDF at `pdf` (project-relative) of `projectDir`, whose absolute
  * path `absDir` the caller resolved. `limits`: { maxBytes, maxPages,
- * timeoutMs } from the app server's settings, clamped to CEILING.
+ * timeoutMs, maxStreamBytes } from the app server's settings, clamped to CEILING.
+ *
+ * Only a file that starts with "%PDF-" is read: Ghostscript runs a file that
+ * starts otherwise as PostScript, and TeX can write the output file itself.
  */
 async function check(absDir, body) {
   const t0 = Date.now();
@@ -155,37 +198,44 @@ async function check(absDir, body) {
     maxBytes: clamp(body.maxBytes, DEFAULTS.maxBytes, CEILING.maxBytes),
     maxPages: Math.floor(clamp(body.maxPages, DEFAULTS.maxPages, CEILING.maxPages)),
     timeoutMs: clamp(body.timeoutMs, DEFAULTS.timeoutMs, CEILING.timeoutMs),
+    maxStreamBytes: clamp(body.maxStreamBytes, DEFAULTS.maxStreamBytes, CEILING.maxStreamBytes),
   };
   const { abs, st } = pdfInProject(absDir, body.pdf);
   if (st.size > limits.maxBytes) {
-    return { ok: true, sha256: null, bytes: st.size, notChecked: `The PDF is ${Math.ceil(st.size / 1024 / 1024)} MB, over the ${Math.round(limits.maxBytes / 1024 / 1024)} MB limit, so it was not checked.` };
+    return { ok: true, sha256: null, bytes: st.size, notCheckedKind: 'limit', notChecked: `The PDF is ${Math.ceil(st.size / 1024 / 1024)} MB, over the ${Math.round(limits.maxBytes / 1024 / 1024)} MB limit, so it was not checked.` };
   }
   if (!(await acquire())) return { ok: false, reason: 'busy', error: 'Another PDF check is running; try again in a minute.' };
   let tmp = null;
   try {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-pdfcheck-'));
     const copy = path.join(tmp, 'in.pdf');
-    const buf = fs.readFileSync(abs);
-    if (buf.length > limits.maxBytes) return { ok: true, sha256: null, bytes: buf.length, notChecked: `The PDF is over the ${Math.round(limits.maxBytes / 1024 / 1024)} MB limit, so it was not checked.` };
-    if (buf.subarray(0, 1024).indexOf('%PDF-') < 0) return { ok: true, sha256: crypto.createHash('sha256').update(buf).digest('hex'), bytes: buf.length, notChecked: 'The file is not a PDF.' };
-    fs.writeFileSync(copy, buf);
-    const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
-    const gs = await probeGs();
-    const { lines, ended } = await runChild(copy, limits, gs);
-    return assemble(lines, ended, { sha256, bytes: buf.length, limits, gs, durationMs: Date.now() - t0 });
+    const { sha256, bytes, head } = await copyHashed(abs, copy);
+    if (bytes > limits.maxBytes) return { ok: true, sha256: null, bytes, notCheckedKind: 'limit', notChecked: `The PDF is over the ${Math.round(limits.maxBytes / 1024 / 1024)} MB limit, so it was not checked.` };
+    if (head.subarray(0, 5).toString('latin1') !== '%PDF-') return { ok: true, sha256, bytes, notCheckedKind: 'not-pdf', notChecked: 'The file does not start as a PDF does, so it was not checked.' };
+    const [gs, prlimit] = await Promise.all([probeGs(), probePrlimit()]);
+    const { lines, ended } = await runChild(copy, limits, gs, prlimit);
+    return assemble(lines, ended, { sha256, bytes, limits, gs, durationMs: Date.now() - t0 });
   } finally {
     release();
     if (tmp) { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* best effort */ } }
   }
 }
 
-/** The child's lines as the answer: pages, items (exemptions applied, capped), strings, notes. */
+/**
+ * The child's lines as the answer: pages, items (exemptions applied, capped),
+ * strings, notes, and how complete the check is. `complete`: every page read
+ * and rendered to the end. `partial`: what was checked only partly, a page's
+ * or the document's, each said in the panel. `transient`: it ended for a
+ * reason another run may not meet (time, memory, a crash); such an answer is
+ * shown but not kept as the PDF's result.
+ */
 function assemble(lines, ended, { sha256, bytes, limits, gs, durationMs }) {
   let pages = null;
   let rendered = 0;
   const words = [];
   const items = [];
   const notes = [];
+  const partial = [];
   let strings = [];
   const exempt = new Set();
   let fatal = null;
@@ -193,33 +243,43 @@ function assemble(lines, ended, { sha256, bytes, limits, gs, durationMs }) {
   for (const l of lines) {
     if (!l || typeof l !== 'object') continue;
     if (l.t === 'doc') pages = l.pages;
-    else if (l.t === 'page') words.push({ n: l.n, w: l.w, h: l.h, words: l.words, order: l.order, rendered: !!l.rendered, capped: !!l.capped });
+    else if (l.t === 'page') words.push({ n: l.n, w: l.w, h: l.h, words: l.words, order: l.order, rendered: !!l.rendered });
     else if (l.t === 'item') items.push(l);
     else if (l.t === 'note' && typeof l.text === 'string') notes.push(l.text);
+    else if (l.t === 'partial' && typeof l.reason === 'string') partial.push({ ...(Number.isInteger(l.page) ? { page: l.page } : {}), reason: l.reason, ...(l.stopped ? { stopped: true } : {}) });
     else if (l.t === 'strings' && Array.isArray(l.list)) strings = l.list;
     else if (l.t === 'exempt' && Array.isArray(l.ids)) for (const id of l.ids) exempt.add(id);
     else if (l.t === 'rendered') rendered = l.pages;
-    else if (l.t === 'fatal') fatal = l.reason;
+    else if (l.t === 'fatal') fatal = l;
     else if (l.t === 'done') done = true;
   }
-  if (fatal && !words.length) return { ok: true, sha256, bytes, notChecked: fatal };
+  if (fatal && !words.length) {
+    const kind = ['encrypted', 'limit', 'unreadable', 'memory'].includes(fatal.kind) ? fatal.kind : 'crash';
+    return { ok: true, sha256, bytes, notCheckedKind: kind, notChecked: fatal.reason, transient: kind === 'crash' || kind === 'memory', durationMs };
+  }
   const kept = items.filter((i) => !exempt.has(i.id));
   let stopped = null;
   if (!done) {
     const last = words.length ? words[words.length - 1].n : 0;
     const why = (STOP_REASON[ended] || STOP_REASON.crash)(`${Math.round(limits.timeoutMs / 1000)} s`);
     stopped = { reason: `${why}${last ? ` after page ${last}` : ' before the first page'}; what it found up to there is listed.`, afterPage: last };
+    if (pages && last < Math.min(pages, limits.maxPages)) partial.push({ reason: `Pages ${last + 1} to ${Math.min(pages, limits.maxPages)} were not checked (${why.toLowerCase()}).`, stopped: true });
   }
+  const checkedPages = words.length;
+  const complete = done && !partial.length && checkedPages === pages;
   return {
     ok: true,
     sha256,
     bytes,
     pages,
-    checkedPages: words.length,
+    checkedPages,
     renderedPages: rendered || words.filter((p) => p.rendered).length,
     dpi: DPI,
     renderer: gs ? `Ghostscript ${gs}` : null,
     limits,
+    complete,
+    partial,
+    transient: !done || partial.some((p) => p.stopped),
     stopped,
     notes,
     words,
@@ -230,4 +290,4 @@ function assemble(lines, ended, { sha256, bytes, limits, gs, durationMs }) {
   };
 }
 
-module.exports = { check, info, locatePdfjs, probeGs, assemble, pdfInProject, DPI, CEILING, DEFAULTS };
+module.exports = { check, info, locatePdfjs, probeGs, probePrlimit, assemble, pdfInProject, copyHashed, DPI, CEILING, DEFAULTS };

@@ -60,6 +60,18 @@ try {
   const lines = fs.readFileSync(envLog, 'utf8').trim().split('\n');
   eq([lines[0], lines.at(-1)], [`SDE=${EPOCH} FSD=unset`, 'SDE=unset FSD=unset'], 'the epoch reaches latexmk, FORCE_SOURCE_DATE never does, a bad value is ignored');
 
+  // ---- a typeset that leaves no finished PDF is not complete (the PDF check reads only finished ones) ----
+  const { wellFormedPdf } = (await import('node:module')).createRequire(import.meta.url)(compilerJs);
+  const probe = path.join(tmp, 'probe.pdf');
+  for (const [bytes, want, what] of [
+    ['%PDF-1.7\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n', true, 'a PDF with its end marker'],
+    ['%PDF-1.7\n1 0 obj << >> endobj\n', false, 'a PDF cut off by a crash'],
+    ['%!PS\n%PDF-1.4 decoy\n%%EOF\n', false, 'PostScript with a PDF header further in'],
+  ]) {
+    fs.writeFileSync(probe, bytes);
+    eq(wellFormedPdf(probe), want, what);
+  }
+
   // ---- real engines ----
   const hasTex = spawnSync('latexmk', ['-v']).status === 0 && spawnSync('kpsewhich', ['hyperref.sty']).status === 0;
   if (!hasTex) {
@@ -90,6 +102,12 @@ try {
       }
       console.log(`compiler-reproducible: ${engine} gives the same bytes`);
     }
+    // pdfTeX crashes (exit 139) on a \pdfglyphtounicode of more than about 64 code points: no complete typeset
+    const crash = project('crash');
+    fs.writeFileSync(path.join(dataDir, crash, 'main.tex'), fs.readFileSync(path.join(here, 'fixtures/hidden-text/pdf/rt2-src/r32_fi_tounicode.tex')));
+    const c = await compile({ projectDir: crash, rootFile: 'main.tex', engine: 'pdf', clean: true });
+    if (c.ok) console.log('compiler-reproducible: this pdfTeX does not crash on a long \\pdfglyphtounicode; crash case skipped');
+    else check(c.pdfComplete === false, `a crashed typeset is not complete (got pdfComplete ${c.pdfComplete})`);
   }
 } finally {
   for (const c of children) c.kill('SIGKILL');

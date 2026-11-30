@@ -1,26 +1,31 @@
 /**
  * One typeset-PDF check, in a process of its own (pdfcheck.js starts it
- * with a heap limit and kills its process group at the deadline). Reads
+ * under a memory limit and kills its process group at the deadline). Reads
  * the copy of the PDF named in its argument, never the project, and writes
  * one JSON object per line to stdout as it goes, so whatever it found
  * before a limit stopped it reaches the parent:
  *
  *   {t:'doc', pages}                       page count
- *   {t:'page', n, w, h, words, order, rendered, capped}
+ *   {t:'page', n, w, h, words, order, rendered}
  *                                          words: [[text, x0, y0, x1, y1]] in pt from the
  *                                          page's top left, content-stream order, uncropped;
  *                                          order: indices of the words inside the page in
  *                                          reading order
  *   {t:'item', ...}                        a flagged run of words (pdfcheck-engine groupItems)
- *   {t:'strings', list}                    annotations, metadata, outlines, attachments, /ActualText, /Alt
- *   {t:'note', text}                       a limit or a missing renderer, said in the panel
- *   {t:'exempt', ids}                      items dropped at the end (overlays seen on another page)
+ *   {t:'partial', page?, reason}           a page, or the document, checked only partly
+ *   {t:'strings', list}                    annotations, metadata, outlines, attachments,
+ *                                          /ActualText, /Alt, text the check could not place
+ *   {t:'note', text}                       said in the panel
+ *   {t:'exempt', ids}                      items dropped at the end (overlays seen beside them)
+ *   {t:'fatal', reason, kind}              not checked at all
  *   {t:'done'}
  *
  * pdf.js runs with eval off, without font loading and with its CMaps and
  * standard fonts read from the vendored copy; Ghostscript runs under
- * -dSAFER. The process has no network to use either way (the compiler's
- * network is internal).
+ * -dSAFER, stopping at the first PDF error. Before either reads the file,
+ * every compressed stream is inflated and counted (engine.prescan), and a
+ * PDF with a stream past the limit is not checked. The process has no
+ * network to use either way (the compiler's network is internal).
  */
 const fs = require('fs');
 const path = require('path');
@@ -36,8 +41,11 @@ const deadline = Date.now() + Math.max(1000, Number(opts.budgetMs) || 50_000);
 const DPI = Number(opts.dpi) || 100;
 const MAX_PAGES = Math.max(1, Number(opts.maxPages) || 300);
 const MAX_PIXELS = Number(opts.maxPixels) || 12_000_000;
+const MAX_STREAM_BYTES = Number(opts.maxStreamBytes) || 256 * 1024 * 1024;
 const MAX_STRINGS = 3000;
 const MAX_TEXT = 4000;
+/** Annotation subtypes no viewer shows the /Contents of: text there is for tools only. */
+const CONTENTS_UNSHOWN = new Set(['Link', 'Widget', 'PrinterMark', 'TrapNet', 'Watermark', 'Screen', 'Movie', '3D', 'Popup']);
 
 const out = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
 const r1 = (x) => Math.round(x * 10) / 10;
@@ -55,27 +63,40 @@ function pageRanges(list) {
   return parts.join(',');
 }
 
-/** One Ghostscript render of `pages` to a PPM stream, with or without text. */
+/** One Ghostscript render of `pages` to a PPM stream, with or without text, under its own memory limit. */
 function render(file, pages, withoutText) {
   const args = [
-    '-q', '-dSAFER', '-dBATCH', '-dNOPAUSE', '-dNOPROMPT', '-dUseCropBox', '-dShowAnnots=false',
+    '-q', '-dSAFER', '-dBATCH', '-dNOPAUSE', '-dNOPROMPT', '-dPDFSTOPONERROR', '-dUseCropBox', '-dShowAnnots=false',
     '-dTextAlphaBits=1', '-dGraphicsAlphaBits=1', '-dNOINTERPOLATE', `-r${DPI}`,
     ...(withoutText ? ['-dFILTERTEXT'] : []),
     '-sDEVICE=ppmraw', `-sPageList=${pageRanges(pages)}`, '-sstdout=%stderr', '-sOutputFile=-', file,
   ];
-  const child = spawn(opts.gs || 'gs', args, { stdio: ['ignore', 'pipe', 'ignore'], env: { PATH: process.env.PATH, HOME: '/tmp' } });
+  const [cmd, cmdArgs] = opts.prlimit && opts.gsMemBytes ? ['prlimit', [`--as=${opts.gsMemBytes}`, '--', opts.gs, ...args]] : [opts.gs, args];
+  const child = spawn(cmd, cmdArgs, { stdio: ['ignore', 'pipe', 'ignore'], env: { PATH: process.env.PATH, HOME: '/tmp' } });
   child.on('error', () => {});
   return { child, frames: engine.ppmFrames(child.stdout, MAX_PIXELS) };
 }
 
+/** Letters and digits of a token, counted. */
+function letterCounts(tok) {
+  const m = new Map();
+  for (const ch of tok) if (/[\p{L}\p{N}]/u.test(ch)) m.set(ch, (m.get(ch) || 0) + 1);
+  return m;
+}
+
 async function main() {
+  const data = fs.readFileSync(opts.file);
+  const pre = await engine.prescan(data, { maxStreamBytes: MAX_STREAM_BYTES, deadline });
+  if (pre.overStream) {
+    out({ t: 'fatal', kind: 'limit', reason: `A stream in the PDF inflates to more than ${Math.round(MAX_STREAM_BYTES / 1024 / 1024)} MB, so it was not checked.` });
+    return;
+  }
   const pdfjs = await import(pathToFileURL(path.join(opts.pdfjs, 'legacy/build/pdf.mjs')).href);
   pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(path.join(opts.pdfjs, 'legacy/build/pdf.worker.mjs')).href;
-  const data = fs.readFileSync(opts.file);
   let doc;
   try {
     doc = await pdfjs.getDocument({
-      data: new Uint8Array(data),
+      data: new Uint8Array(data.buffer, data.byteOffset, data.length),
       isEvalSupported: false,
       disableFontFace: true,
       fontExtraProperties: true,
@@ -92,16 +113,18 @@ async function main() {
       verbosity: 0,
     }).promise;
   } catch (err) {
-    out({ t: 'fatal', reason: err && err.name === 'PasswordException' ? 'The PDF is encrypted, so it was not checked.' : `pdf.js could not read the PDF (${String(err && err.message || err).slice(0, 200)}).` });
+    const encrypted = err && err.name === 'PasswordException';
+    out({ t: 'fatal', kind: encrypted ? 'encrypted' : 'unreadable', reason: encrypted ? 'The PDF is encrypted, so it was not checked.' : `pdf.js could not read the PDF (${String(err && err.message || err).slice(0, 200)}).` });
     return;
   }
   out({ t: 'doc', pages: doc.numPages });
   const limit = Math.min(doc.numPages, MAX_PAGES);
-  if (doc.numPages > limit) out({ t: 'note', text: `Only the first ${limit} of ${doc.numPages} pages were checked (the page limit).` });
+  if (doc.numPages > limit) out({ t: 'partial', reason: `Pages ${limit + 1} to ${doc.numPages} were not checked (the limit is ${limit} pages).` });
 
   let oc = null;
   try { oc = await doc.getOptionalContentConfig(); } catch { oc = null; }
-  const ocVisible = (d) => (oc ? oc.isVisible(d) : true);
+  // a layer pdf.js cannot resolve counts as off when the file sets a layer off for viewing
+  const ocVisible = (d) => (d ? (oc ? oc.isVisible(d) : true) : !pre.viewOff);
 
   // page sizes first: Ghostscript is told which pages to render before any is read
   const sizes = [];
@@ -115,20 +138,24 @@ async function main() {
   }
   const px = (s) => Math.ceil((s.w * DPI) / 72) * Math.ceil((s.h * DPI) / 72);
   const renderable = sizes.filter((s) => s.w > 0 && s.h > 0 && px(s) <= MAX_PIXELS).map((s) => s.n);
-  const tooLarge = sizes.filter((s) => s.w > 0 && s.h > 0 && px(s) > MAX_PIXELS).length;
-  if (tooLarge) out({ t: 'note', text: `${tooLarge} page${tooLarge === 1 ? ' is' : 's are'} too large to render at ${DPI} dpi; only their drawing attributes were checked.` });
+  for (const s of sizes) if (s.w > 0 && s.h > 0 && px(s) > MAX_PIXELS) out({ t: 'partial', page: s.n, reason: `Page ${s.n} is too large to render at ${DPI} dpi: it was checked by its drawing attributes only.` });
 
   let a = null, b = null;
   if (opts.gs && renderable.length) {
     a = render(opts.file, renderable, false);
     b = render(opts.file, renderable, true);
   } else if (!opts.gs) {
-    out({ t: 'note', text: 'Ghostscript is not available, so no page was rendered: only render mode and opacity were checked.' });
+    out({ t: 'partial', reason: 'Ghostscript is not available, so no page was rendered: pages were checked by their drawing attributes only.' });
   }
   const killRenders = () => { for (const r of [a, b]) if (r) { try { r.child.kill('SIGKILL'); } catch { /* gone */ } } };
   let rendering = !!a;
   let rendered = 0;
   let nextRenderable = 0;
+  const stopRendering = (p, why) => {
+    rendering = false;
+    killRenders();
+    out({ t: 'partial', page: p, reason: `${why} at page ${p}; from there on pages were checked by their drawing attributes only.` });
+  };
 
   const seen = engine.overlaySeen();
   const hiddenItems = [];
@@ -144,81 +171,127 @@ async function main() {
       nextRenderable++;
       try {
         const [fa, fb] = await Promise.all([a.frames.next(), b.frames.next()]);
-        if (fa && fb && fa.w === fb.w && fa.h === fb.h) frames = [fa, fb];
-        else {
-          rendering = false;
-          killRenders();
-          out({ t: 'note', text: `Ghostscript stopped before page ${p}; the pages from there on were checked by their drawing attributes only.` });
-        }
+        const s = sizes[p - 1];
+        // each frame must be this page's: a page Ghostscript skipped would shift every later frame onto the wrong page
+        if (engine.frameFits(fa, s.w, s.h, DPI) && engine.frameFits(fb, s.w, s.h, DPI)) frames = [fa, fb];
+        else stopRendering(p, fa && fb ? 'Ghostscript\'s pages stopped matching the PDF\'s' : 'Ghostscript stopped');
       } catch {
-        rendering = false;
-        killRenders();
-        out({ t: 'note', text: `Ghostscript's output could not be read from page ${p} on; those pages were checked by their drawing attributes only.` });
+        stopRendering(p, 'Ghostscript\'s output could not be read');
       }
     }
     let page, vp, ol;
     try {
       page = await doc.getPage(p);
       vp = page.getViewport({ scale: 1 });
-      ol = await page.getOperatorList({ annotationMode: pdfjs.AnnotationMode.DISABLE });
+      ol = await page.getOperatorList({ annotationMode: pdfjs.AnnotationMode.ENABLE });
     } catch (err) {
-      out({ t: 'note', text: `Page ${p} could not be read (${String(err && err.message || err).slice(0, 120)}), so it was not checked.` });
+      out({ t: 'partial', page: p, reason: `Page ${p} could not be read (${String(err && err.message || err).slice(0, 120)}), so it was not checked.` });
       continue;
     }
     const toTop = (box) => engine.boxUnder(vp.transform, box[0], box[1], box[2], box[3]);
     const fontOf = (name) => { try { return page.commonObjs.has(name) ? page.commonObjs.get(name) : null; } catch { return null; } };
-    const { words, paints, capped } = engine.pageWords(pdfjs.OPS, ol, fontOf, ocVisible);
+    const { words, paints, capped, placedLetters } = engine.pageWords(pdfjs.OPS, ol, fontOf, ocVisible);
     engine.paintContext(words, paints);
     const view = page.view;
     const top = words.map((w) => toTop(w.box));
+    if (capped) out({ t: 'partial', page: p, reason: `Page ${p} has more than ${engine.MAX_WORDS_PER_PAGE} words: the rest of it was checked only for wording.` });
 
     let cmps = null;
     if (frames) {
       const [fa, fb] = frames;
       const sx = fa.w / vp.width, sy = fa.h / vp.height;
-      cmps = engine.compareBoxes(fa, fb, top.map((t) => [t[0] * sx, t[1] * sy, t[2] * sx, t[3] * sy]), words.map((w) => engine.diffLevel(w.size)));
+      cmps = engine.compareBoxes(fa, fb, top.map((t) => [t[0] * sx, t[1] * sy, t[2] * sx, t[3] * sy]), words.map((w) => engine.diffLevel(w.size)), words);
       rendered++;
-      const skipped = cmps.filter((c) => !c).length;
-      if (skipped) out({ t: 'note', text: `Page ${p}: ${skipped} of the largest words were judged by their drawing attributes only (more text area than the comparison reads per page).` });
     }
 
     const verdicts = engine.classify(words, view, view, cmps);
-    seen.add(p, words.filter((w, i) => !verdicts[i] && (!cmps || !cmps[i] || cmps[i].seen)).map((w) => w.text));
+    seen.add(p, words.filter((w, i) => !w.annot && !verdicts[i] && (!cmps || !cmps[i] || cmps[i].seen)).map((w) => ({ text: w.text, box: w.box, size: w.size })));
     for (const item of engine.groupItems(p, words, verdicts)) {
       const id = ++itemSeq;
       const box = toTop(item.box).map(r1);
       out({ t: 'item', id, page: p, kind: item.kind, reason: item.reason, box, words: item.words, count: item.count, ...(item.drawn ? { drawn: item.drawn } : {}) });
-      if ((item.kind === 'invisible' || item.kind === 'offpage') && !/^invisible text over/.test(item.reason) && item.count <= 400) hiddenItems.push({ id, page: p, words: item.words.split(' ') });
+      if ((item.kind === 'invisible' || item.kind === 'offpage') && !/^invisible text over/.test(item.reason) && item.parts.length === item.count) hiddenItems.push({ id, page: p, parts: item.parts });
     }
 
-    // reading order: the words inside the page, by line band then left to right
+    // text pdf.js extracts that the drawing did not place: a content stream whose drawing failed to parse
+    let tc = null;
+    try { tc = await page.getTextContent({ disableNormalization: true }); } catch { tc = null; }
+    if (tc) {
+      const have = placedLetters;
+      const unplaced = [];
+      let ubox = null;
+      for (const it of tc.items) {
+        if (typeof it.str !== 'string' || !it.str.trim()) continue;
+        for (const tok of it.str.split(/\s+/)) {
+          const need = letterCounts(tok);
+          if (!need.size) continue;
+          let ok = true;
+          for (const [ch, n] of need) if ((have.get(ch) || 0) < n) { ok = false; break; }
+          if (ok) { for (const [ch, n] of need) have.set(ch, have.get(ch) - n); continue; }
+          if (unplaced.length < 2000) unplaced.push(tok);
+          if (Array.isArray(it.transform)) {
+            const [x, y] = [it.transform[4], it.transform[5]];
+            const bx = [x, y, x + (it.width || 0), y + (it.height || Math.abs(it.transform[3]) || 0)];
+            ubox = ubox ? engine.union(ubox, bx) : bx;
+          }
+        }
+      }
+      const letters = unplaced.join('').match(/\p{L}/gu) || [];
+      if (letters.length >= 3) {
+        const text = unplaced.join(' ');
+        out({ t: 'item', id: ++itemSeq, page: p, kind: 'unplaced', reason: 'text the check could not place: the page\'s drawing failed to parse', box: ubox ? toTop(ubox).map(r1) : [0, 0, r1(vp.width), r1(vp.height)], words: text.slice(0, 400), count: unplaced.length });
+        out({ t: 'partial', page: p, reason: `Page ${p}: ${unplaced.length} words pdf.js extracts were not placed by the drawing, so they were checked only for wording.` });
+        pushString({ where: 'unplaced', page: p, text: clip(text) });
+      }
+      if (capped) pushString({ where: 'page-text', page: p, text: clip(tc.items.map((it) => it.str || '').join(' '), 200_000) });
+    }
+
+    // reading order: the words inside the page, by line band then left to right; annotation
+    // appearance words go out as annotation text, not page text
+    const keep = [];
+    const remap = new Map();
+    words.forEach((w, i) => { if (!w.annot) { remap.set(i, keep.length); keep.push([w.text, ...top[i].map(r1)]); } });
     const inside = [];
-    top.forEach((t, i) => { if (t[2] > 0 && t[0] < vp.width && t[3] > 0 && t[1] < vp.height) inside.push(i); });
+    top.forEach((t, i) => { if (!words[i].annot && t[2] > 0 && t[0] < vp.width && t[3] > 0 && t[1] < vp.height) inside.push(i); });
     const band = (i) => Math.round(((top[i][1] + top[i][3]) / 2) / Math.max(2, Math.min(12, words[i].size * 0.6)));
     inside.sort((x, y) => band(x) - band(y) || top[x][0] - top[y][0]);
-    out({ t: 'page', n: p, w: r1(vp.width), h: r1(vp.height), words: words.map((w, i) => [w.text, ...top[i].map(r1)]), order: inside, rendered: !!cmps, capped });
-    if (capped) out({ t: 'note', text: `Page ${p} has more than ${engine.MAX_WORDS_PER_PAGE} words; the rest of that page was not checked.` });
+    out({ t: 'page', n: p, w: r1(vp.width), h: r1(vp.height), words: keep, order: inside.map((i) => remap.get(i)), rendered: !!cmps });
 
     try {
       const annots = await page.getAnnotations({ intent: 'display' });
-      for (const an of annots.slice(0, 500)) {
-        // 16: a Popup shows its parent's text, listed with the parent
-        if (an.annotationType === 16) continue;
+      const drawn = engine.annotationWords(words);
+      const texts = annots.map((an) => (an.contentsObj && an.contentsObj.str) || '');
+      for (const [k, an] of annots.slice(0, 500).entries()) {
+        const subtype = clip(an.subtype, 40);
         const flags = Number(an.annotationFlags) || 0;
         const rect = Array.isArray(an.rect) && an.rect.length === 4 ? an.rect : null;
         const box = rect ? toTop(rect).map(r1) : null;
         const outside = rect ? !engine.overlap([Math.min(rect[0], rect[2]), Math.min(rect[1], rect[3]), Math.max(rect[0], rect[2]), Math.max(rect[1], rect[3])], view) : false;
+        const contents = (an.contentsObj && an.contentsObj.str) || '';
+        // a Popup shows its parent's text; one without a parent, or with text of its own, is text no one sees
+        if (an.annotationType === 16 && an.parentRect && (!contents || texts.some((t, j) => j !== k && t === contents))) continue;
         const value = Array.isArray(an.fieldValue) ? an.fieldValue.join(' ') : an.fieldValue;
-        const text = [an.contentsObj && an.contentsObj.str, an.titleObj && an.titleObj.str, typeof value === 'string' ? value : '', an.alternativeText].filter((s) => typeof s === 'string' && s.trim()).join(' — ');
+        const ap = Array.isArray(an.textContent) ? an.textContent.join(' ') : '';
+        const parts = [contents, an.titleObj && an.titleObj.str, typeof value === 'string' ? value : '', an.alternativeText, ap];
+        const text = [...new Set(parts.filter((s) => typeof s === 'string' && s.trim()))].join(' — ');
         if (an.file && an.file.filename) attachment(an.file, p);
-        if (!text) continue;
-        pushString({ where: 'annotation', page: p, box, subtype: clip(an.subtype, 40), hidden: !!(flags & 2) || !!(flags & 32), outside, text: clip(text) });
+        const d = drawn.get(String(an.id));
+        const apText = (d && d.text) || ap;
+        // appearance text drawn only invisibly, or text the annotation has but does not draw
+        const apHidden = !!apText.trim() && (!d || (d.hidden && !d.shown));
+        const all = [text, d && d.text && !text.includes(d.text) ? d.text : ''].filter(Boolean).join(' — ');
+        if (!all) continue;
+        pushString({
+          where: 'annotation', page: p, box, subtype, hidden: !!(flags & 2) || !!(flags & 32), outside, text: clip(all),
+          ...(apHidden ? { apHidden: true } : {}),
+          ...(contents.trim() && CONTENTS_UNSHOWN.has(subtype) ? { unshown: true } : {}),
+        });
       }
     } catch { /* an annotation pdf.js cannot read is not text it shows */ }
     page.cleanup();
   }
   killRenders();
-  if (stoppedAt) out({ t: 'note', text: `The check reached its time limit at page ${stoppedAt}; the pages from there on were not checked.`, stoppedAt });
+  if (stoppedAt) out({ t: 'partial', page: stoppedAt, reason: `The check reached its time limit at page ${stoppedAt}; the pages from there on were not checked.`, stopped: true });
   if (rendered) out({ t: 'rendered', pages: rendered });
 
   function attachment(f, page) {
@@ -252,11 +325,11 @@ async function main() {
   } catch { /* no metadata */ }
   try {
     const outline = await doc.getOutline();
-    let seen = 0;
+    let count = 0;
     const walk = (items, depth) => {
       if (!Array.isArray(items) || depth > 64) return;
       for (const it of items) {
-        if (++seen > 5000) return;
+        if (++count > 5000) return;
         if (it && typeof it.title === 'string' && it.title.trim()) pushString({ where: 'outline', text: clip(it.title) });
         walk(it && it.items, depth + 1);
       }
@@ -267,14 +340,11 @@ async function main() {
     const att = await doc.getAttachments();
     if (att) for (const f of Object.values(att).slice(0, 200)) attachment(f, null);
   } catch { /* no attachments */ }
-  if (Date.now() < deadline) {
-    const raw = engine.rawStrings(data, { deadline });
-    for (const s of raw.strings) pushString(s);
-    if (!raw.complete) out({ t: 'note', text: '/ActualText and /Alt were read only partly: the file has more of them, or more compressed data, than the check reads.' });
-  }
+  for (const s of pre.strings) pushString(s);
+  if (!pre.complete) out({ t: 'note', text: '/ActualText and /Alt were read only partly: the file has more of them, or more compressed data, than the check reads.' });
   out({ t: 'strings', list: strings });
 
-  const exempt = hiddenItems.filter((it) => seen.has(it.page, it.words)).map((it) => it.id);
+  const exempt = hiddenItems.filter((it) => seen.has(it.page, it.parts)).map((it) => it.id);
   if (exempt.length) out({ t: 'exempt', ids: exempt });
   out({ t: 'done' });
   await doc.destroy();
@@ -283,6 +353,12 @@ async function main() {
 // exit only once stdout is flushed: a pipe may be written asynchronously
 const exit = (code) => process.stdout.write('', () => process.exit(code));
 main().then(() => exit(0), (err) => {
-  out({ t: 'fatal', reason: err instanceof RangeError || /call stack/i.test(String(err && err.message)) ? 'The PDF nests its objects too deeply to be read, so it was not checked.' : `The check failed: ${String(err && err.message || err).slice(0, 200)}` });
+  const msg = String(err && err.message || err);
+  const deep = /call stack/i.test(msg);
+  const memory = /allocation failed|out of memory|Invalid array length|Cannot create a string longer/i.test(msg);
+  out({
+    t: 'fatal', kind: deep ? 'unreadable' : memory ? 'memory' : 'crash',
+    reason: deep ? 'The PDF nests its objects too deeply to be read, so it was not checked.' : memory ? 'The check ran out of memory, so the PDF was not checked.' : `The check failed: ${msg.slice(0, 200)}`,
+  });
   exit(1);
 });

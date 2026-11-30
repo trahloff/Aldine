@@ -552,8 +552,11 @@ async function compileInner(body, job) {
   // from SOURCE_DATE_EPOCH whatever FORCE_SOURCE_DATE says, so it does not get it.
   const epoch = engine !== 'lualatex' && Number.isInteger(body.sourceDateEpoch) && body.sourceDateEpoch > 0 && body.sourceDateEpoch < 2 ** 33 ? { SOURCE_DATE_EPOCH: String(body.sourceDateEpoch) } : {};
   const optsFor = (withFormat) => {
-    const env = { ...process.env, HOME: process.env.HOME || '/tmp', max_print_line: '10000', ...epoch, ...(withFormat ? pre.env : {}) };
+    const env = { ...process.env, HOME: process.env.HOME || '/tmp', max_print_line: '10000', ...(withFormat ? pre.env : {}) };
+    // whatever the service itself was started with: only the request decides the epoch
+    delete env.SOURCE_DATE_EPOCH;
     delete env.FORCE_SOURCE_DATE;
+    Object.assign(env, epoch);
     return { cwd: absDir, detached: true, env };
   };
   let runOpts = optsFor(usingFormat);
@@ -679,7 +682,10 @@ async function compileInner(body, job) {
   // document and wrote a fresh PDF is shown even when it logged errors, so it
   // is rendered too. A run that halted, timed out or wrote nothing keeps the
   // previous image.
-  const complete = ok || (!haltOnError && !timedOut && !stopped && isFresh(pdfPath) && !/no output PDF file produced|No pages of output/i.test(log));
+  // a PDF the engine finished: its header and an %%EOF at its end (a crashed engine, or TeX writing the file
+  // itself through \openout, leaves something else)
+  const finished = wellFormedPdf(pdfPath);
+  const complete = finished && (ok || (!haltOnError && !timedOut && !stopped && isFresh(pdfPath) && !/no output PDF file produced|No pages of output/i.test(log)));
   if (complete) thumbnail.schedule(outAbs, base);
   const synctexPath = path.join(absDir, rootDir, OUT_SUBDIR, `${base}.synctex.gz`);
   return {
@@ -690,6 +696,8 @@ async function compileInner(body, job) {
     // paths relative to the project dir; the app server serves them
     pdf: fs.existsSync(pdfPath) ? rel(`${base}.pdf`) : null,
     pdfFresh: isFresh(pdfPath),
+    // the typeset went to the end and wrote a finished PDF: what the PDF check reads
+    pdfComplete: complete,
     synctex: fs.existsSync(synctexPath) ? rel(`${base}.synctex.gz`) : null,
     synctexFresh: isFresh(synctexPath),
     log: clipLog(log),
@@ -699,6 +707,25 @@ async function compileInner(body, job) {
     preambleCache,
     ...(draft ? { draft: true, needsFullRun } : {}),
   };
+}
+
+/** Whether `file` starts with a PDF header and ends with an end-of-file marker in its last 1 KB. */
+function wellFormedPdf(file) {
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const size = fs.fstatSync(fd).size;
+    const head = Buffer.alloc(5);
+    if (fs.readSync(fd, head, 0, 5, 0) !== 5 || head.toString('latin1') !== '%PDF-') return false;
+    const n = Math.min(size, 1024);
+    const tail = Buffer.alloc(n);
+    fs.readSync(fd, tail, 0, n, size - n);
+    return tail.includes('%%EOF');
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
 }
 
 /** SyncTeX forward (code->pdf) and inverse (pdf->code) lookups. */
@@ -753,7 +780,10 @@ async function pdfCheckSources(body) {
   if (typeof body.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(body.sha256)) throw new Error('invalid sha256');
   const points = Array.isArray(body.points) ? body.points.slice(0, 300) : [];
   if (st.size > pdfcheck.CEILING.maxBytes) return { ok: true, sources: points.map(() => null) };
-  const now = crypto.createHash('sha256').update(fs.readFileSync(abs)).digest('hex');
+  const now = await new Promise((resolve, reject) => {
+    const h = crypto.createHash('sha256');
+    fs.createReadStream(abs).on('data', (c) => h.update(c)).on('end', () => resolve(h.digest('hex'))).on('error', reject);
+  });
   if (now !== body.sha256) return { ok: true, changed: true, sources: points.map(() => null) };
   const synctexAbs = abs.replace(/\.pdf$/i, '.synctex.gz');
   let fresh = false;
@@ -840,7 +870,7 @@ const server = http.createServer(async (req, res) => {
 
 // The log parsers are pure and worth testing without a TeX Live image; the
 // server only starts when this file is run directly (the image's CMD).
-module.exports = { parseLog, parseBibLog, latexmkFailure, invalidRootFile, documentBodyReached, clipLog, preambleIdle: preamble.idle, thumbnailsIdle: thumbnail.idle };
+module.exports = { wellFormedPdf, parseLog, parseBibLog, latexmkFailure, invalidRootFile, documentBodyReached, clipLog, preambleIdle: preamble.idle, thumbnailsIdle: thumbnail.idle };
 
 if (require.main === module) {
   Promise.allSettled([probeTexLive(), thumbnail.probe(), formatter.probe(), pdfcheck.probeGs()]).then(() => {

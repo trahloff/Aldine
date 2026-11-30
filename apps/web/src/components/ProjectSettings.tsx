@@ -271,7 +271,8 @@ export default function ProjectSettings({ project, files, mainDocs, autoTypeset,
                 className="input"
                 value={project.pdfCheck ?? 'default'}
                 onChange={(e) => void onSetPdfCheck(e.target.value === 'default' ? null : e.target.value as 'auto' | 'on-demand')}
-                disabled={readOnly || !canConfigure}
+                disabled={readOnly || !project.isOwner}
+                title={project.isOwner ? undefined : 'Only the owner can change this'}
                 data-testid="settings-pdf-check"
               >
                 <option value="default">{project.pdfCheckDefault === 'auto' ? 'After every typeset (server default)' : 'When I ask (server default)'}</option>

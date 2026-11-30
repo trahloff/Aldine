@@ -25,13 +25,22 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   stay clean. Marks on PDF items count while the project and the PDF's
   SHA-256 are unchanged. The check runs in a child process with heap, time,
   size and page limits and its own slot beside the typeset slots; results
-  are kept by the PDF's hash. Assistants and tokens read the result and
-  cannot start a check. See [docs/PRESUBMISSION.md](docs/PRESUBMISSION.md#the-typeset-pdf).
+  are kept by the PDF's hash, except checks that ended on time, memory or a
+  crash. Only a file that starts as a PDF is read; streams that inflate past
+  a limit are refused before pdf.js or Ghostscript holds them, and the check
+  runs under a memory limit. What could not be checked whole (pages past a
+  limit, a page whose drawing does not parse, text drawn over other text,
+  squeezed, clipped or hairline text) is listed, and the panel says when the
+  PDF was checked only partly. Assistants and tokens read the result and
+  cannot start a check or change the project's setting, which is the
+  owner's. See [docs/PRESUBMISSION.md](docs/PRESUBMISSION.md#the-typeset-pdf).
 - Typesets are reproducible: `SOURCE_DATE_EPOCH` is the branch head's
-  commit time (without `FORCE_SOURCE_DATE`, so `\today` is unchanged), and an
+  commit time (without `FORCE_SOURCE_DATE`, so plain `\today` is unchanged), and an
   unchanged project typesets to the same PDF bytes with pdfTeX and XeTeX.
-  The PDF's creation date is now the commit time. LuaLaTeX typesets are not
-  reproducible: LuaTeX would date `\today` by it too.
+  The PDF's `/CreationDate`, `/ModDate` and hyperref's XMP dates are now the
+  commit time, and so is whatever reads `\pdfcreationdate`: datetime2's
+  `\DTMnow`, and its `\today` with a regional style. LuaLaTeX typesets are
+  not reproducible: LuaTeX would date `\today` by it too, so it gets none.
 - **Connect to Zotero**: on a server whose administrator registered an
   application at zotero.org/oauth/apps (`ZOTERO_OAUTH_CLIENT_KEY`,
   `ZOTERO_OAUTH_CLIENT_SECRET`, with `ALDINE_PUBLIC_URL` set), the Zotero panel and Account settings show

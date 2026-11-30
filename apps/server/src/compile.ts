@@ -375,7 +375,7 @@ async function runCompileInner(projectId: string, branch: string, agent: boolean
     await writeMeta(meta);
   }
 
-  type Raw = Partial<Omit<CompileResult, 'pdfUrl'>> & { error?: string; pdfFresh?: boolean; synctexFresh?: boolean };
+  type Raw = Partial<Omit<CompileResult, 'pdfUrl'>> & { error?: string; pdfFresh?: boolean; synctexFresh?: boolean; pdfComplete?: boolean };
   const stopped = () => (stoppedUpTo.get(`${projectId}::${branch}`) ?? 0) >= request;
   // What the PDF check records as typeset: the files after the flush, hashed while TeX reads them
   // (not awaited here: a first snapshot of a large project must not hold up the typeset).
@@ -448,7 +448,8 @@ async function runCompileInner(projectId: string, branch: string, agent: boolean
   };
   const cutShort = !!meta.stopOnFirstError || !!body.timedOut || !!body.stopped;
   // A PDF that went to the end of the document; a draft that owes a full run is not one yet.
-  const checkPdf = () => { if (!(body.draft && body.needsFullRun)) void pdfcheck.afterTypeset(projectId, branch, snapshot); };
+  // the compiler's word that the file is a finished PDF (older compilers do not say)
+  const checkPdf = () => { if (!(body.draft && body.needsFullRun) && raw.pdfComplete !== false) void pdfcheck.afterTypeset(projectId, branch, snapshot); };
   if (body.pdf && pdfFresh && (body.ok || !cutShort)) { checkPdf(); return shown(mintUrl(compileId), compileId); }
   // latexmk found nothing to redo: the PDF on disk is this run's result even
   // though nothing was rewritten. It keeps its URL and compileId — a fresh

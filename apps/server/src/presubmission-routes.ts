@@ -3,7 +3,7 @@ import * as gitops from './gitops.js';
 import type * as auth from './auth.js';
 import { BRANCH_RE } from './util.js';
 import { presubmissionView, markItem, signOff, PresubmissionError, type Attester } from './presubmission.js';
-import { checkNow, modeOf } from './pdfcheck.js';
+import { queueCheck, modeOf } from './pdfcheck.js';
 import * as store from './store.js';
 import { attesterOf } from './attestation-read.js';
 import { presubmissionLimiter, clientKey } from './ratelimit.js';
@@ -72,8 +72,9 @@ export function registerPresubmissionRoutes(app: FastifyInstance, deps: {
     const branch = await branchOf(req, reply, req.body?.branch);
     if (!branch) return;
     if (modeOf(await store.readMeta(req.params.id)) === 'off') return reply.code(409).send({ error: 'The typeset-PDF check is off on this server' });
-    await checkNow(req.params.id, branch);
-    return presubmissionView(req.params.id, branch);
+    // queued, not awaited: the panel looks again while the view says "running"
+    queueCheck(req.params.id, branch, true);
+    return reply.code(202).send(await presubmissionView(req.params.id, branch));
   });
 
   app.post<{ Params: { id: string }; Body: { branch?: string; venue?: string } }>('/api/projects/:id/presubmission/signoff', async (req, reply) => {

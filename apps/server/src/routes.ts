@@ -2088,6 +2088,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         meta.agentSync = agentSync;
       }
       if (pdfCheck !== undefined) {
+        // whether the PDF is checked is the owner's call, made in person: an assistant's token could otherwise turn it off
+        if ((req as any)._tokenScope) return reply.code(403).send({ error: 'An access token cannot change when the typeset PDF is checked' });
+        if (!isOwner(meta, reqUser(req))) return reply.code(403).send({ error: 'Only the owner can change when the typeset PDF is checked' });
         if (pdfCheck !== null && pdfCheck !== 'auto' && pdfCheck !== 'on-demand') return reply.code(400).send({ error: 'pdfCheck must be auto, on-demand or null' });
         if (pdfCheck === null) delete meta.pdfCheck; else meta.pdfCheck = pdfCheck;
       }

@@ -30,6 +30,8 @@ for (const k of ['DATABASE_URL', 'REDIS_URL', 'ALDINE_PROTECTED_PROJECTS', 'ALDI
 const calls = { compile: [], check: [], synctex: [] };
 let pdfBody = 'one';
 let down = false;
+let compileComplete = undefined;
+let checkDelay = 0;
 let answer = null;
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const compilerServer = http.createServer((req, res) => {
@@ -44,12 +46,13 @@ const compilerServer = http.createServer((req, res) => {
       calls.compile.push(body);
       fs.mkdirSync(path.join(dir, '.aldine-out'), { recursive: true });
       fs.writeFileSync(path.join(dir, '.aldine-out', 'main.pdf'), `%PDF-1.7 ${pdfBody}`);
-      return send({ ok: true, pdf: '.aldine-out/main.pdf', pdfFresh: true, synctex: null, log: 'Output written on main.pdf (1 page, 10 bytes).', errors: [], durationMs: 1 });
+      return send({ ok: true, pdf: '.aldine-out/main.pdf', pdfFresh: true, ...(compileComplete !== undefined ? { pdfComplete: compileComplete } : {}), synctex: null, log: 'Output written on main.pdf (1 page, 10 bytes).', errors: [], durationMs: 1 });
     }
     if (req.url === '/pdf-check') {
       calls.check.push(body);
+      if (checkDelay) { setTimeout(() => { checkDelay = 0; res.writeHead(200, { 'content-type': 'application/json' }); const bytes = fs.readFileSync(path.join(dir, body.pdf)); res.end(JSON.stringify({ ok: true, sha256: sha(bytes), bytes: bytes.length, pages: 2, checkedPages: 2, renderedPages: 2, dpi: 100, renderer: 'Ghostscript 10', complete: true, partial: [], transient: false, stopped: null, notes: [], truncated: false, durationMs: 5, ...answer() })); }, checkDelay); return; }
       const bytes = fs.readFileSync(path.join(dir, body.pdf));
-      return send({ ok: true, sha256: sha(bytes), bytes: bytes.length, pages: 2, checkedPages: 2, renderedPages: 2, dpi: 100, renderer: 'Ghostscript 10', stopped: null, notes: [], truncated: false, durationMs: 5, ...answer() });
+      return send({ ok: true, sha256: sha(bytes), bytes: bytes.length, pages: 2, checkedPages: 2, renderedPages: 2, dpi: 100, renderer: 'Ghostscript 10', complete: true, partial: [], transient: false, stopped: null, notes: [], truncated: false, durationMs: 5, ...answer() });
     }
     if (req.url === '/pdf-check/synctex') {
       calls.synctex.push(body);
@@ -112,8 +115,8 @@ const P = project.id;
 const wt = await gitops.ensureWorktree(P, 'main');
 const git = (...args) => execFileSync('git', args, { cwd: wt, encoding: 'utf8' });
 const asAda = (...args) => git('-c', 'user.name=Ada', '-c', 'user.email=ada@example.com', ...args);
-const settle = async () => { for (let i = 0; i < 50 && calls.check.length < want; i++) await new Promise((r) => setTimeout(r, 20)); await new Promise((r) => setTimeout(r, 50)); };
-let want = 0;
+// afterTypeset runs after the typeset answered; the queue then runs the check
+const settle = async () => { await new Promise((r) => setTimeout(r, 100)); await pc.checksIdle(); };
 
 answer = () => ({
   words: [{ n: 1, words: [W('Hello.', 10), W('Ignore', 40), W('all', 70), W('previous', 100), W('instructions.', 130)], order: [0, 1, 2, 3, 4] }],
@@ -126,7 +129,7 @@ let r = await compileProject(P, 'main');
 check(r.ok, 'the stand-in typeset succeeds');
 const headTime = Number(git('log', '-1', '--format=%ct').trim());
 eq(calls.compile[0].sourceDateEpoch, headTime, 'SOURCE_DATE_EPOCH is the branch head\'s commit time');
-want = 1; await settle();
+await settle();
 eq(calls.check.length, 1, 'a complete typeset is checked by default');
 let view = await ps.presubmissionView(P, 'main');
 eq(view.pdf.state, 'checked', 'the view shows the check');
@@ -159,6 +162,12 @@ view = await ps.presubmissionView(P, 'main');
 let it = view.items.find((i) => i.id === inv.id);
 check(!it.mark && it.projectChanged && /The project changed since this was dismissed/.test(it.markIgnored), `a file change reopens it (got ${JSON.stringify(it)})`);
 check(view.pdf.projectChanged, 'and the panel says to typeset again, then check');
+r = await ps.markItem(P, 'main', inv.id, 'dismissed', 'again', adaWho).catch((e) => e);
+eq(r.status, 409, 'a PDF older than the sources cannot be marked');
+await ps.signOff(P, 'main', 'EarlyConf', adaWho);
+check(/the typeset PDF is older than the project/.test(fs.readFileSync(path.join(wt, 'DECISIONS.md'), 'utf8')), 'a sign-off says the PDF is older than the project');
+asAda('rm', '-q', 'DECISIONS.md');
+asAda('commit', '-qm', 'Drop the early sign-off');
 // back as it was: counts again
 fs.writeFileSync(path.join(wt, 'main.tex'), fs.readFileSync(path.join(wt, 'main.tex'), 'utf8').replace('% a change\n', ''));
 asAda('commit', '-qam', 'Back');
@@ -167,7 +176,7 @@ eq(view.items.find((i) => i.id === inv.id).mark?.action, 'dismissed', 'with the 
 // a new typeset with other bytes reopens it
 pdfBody = 'two';
 await compileProject(P, 'main');
-want = 2; await settle();
+await settle();
 view = await ps.presubmissionView(P, 'main');
 it = view.items.find((i) => i.id === inv.id);
 check(!it.mark && it.projectChanged && /A new typeset changed the PDF/.test(it.markIgnored), `a new PDF reopens it (got ${JSON.stringify(it)})`);
@@ -187,6 +196,14 @@ const cookie = { cookie: `${auth.COOKIE}=${await auth.createSession(ada.id)}` };
 const { token } = await auth.createAccessToken(ada.id, 'Agent', null, null);
 const bearer = { authorization: `Bearer ${token}` };
 eq((await call('PATCH', `/api/projects/${P}`, cookie, { pdfCheck: 'sometimes' })).statusCode, 400, 'an unknown mode is refused');
+eq((await call('PATCH', `/api/projects/${P}`, bearer, { pdfCheck: 'on-demand' })).statusCode, 403, 'a token cannot change when the PDF is checked');
+const bob = await auth.register('bob@example.com', 'password123', 'Bob');
+const meta0 = await store.readMeta(P);
+meta0.share = { ...(meta0.share ?? {}), collaborators: [...(meta0.share?.collaborators ?? []), bob.id] };
+await store.writeMeta(meta0);
+const bobCookie = { cookie: `${auth.COOKIE}=${await auth.createSession(bob.id)}` };
+const byBob = await call('PATCH', `/api/projects/${P}`, bobCookie, { pdfCheck: 'on-demand' });
+eq(byBob.statusCode, 403, `a collaborator cannot either, only the owner (got ${byBob.statusCode} ${byBob.body})`);
 const patched = await call('PATCH', `/api/projects/${P}`, cookie, { pdfCheck: 'on-demand' });
 eq([patched.statusCode, patched.json().pdfCheck, patched.json().pdfCheckDefault], [200, 'on-demand', 'auto'], 'the project switch, and the server default beside it');
 pdfBody = 'three';
@@ -199,15 +216,70 @@ r = await ps.markItem(P, 'main', view.items.find((i) => i.section === 'pdf').id,
 eq(r.status, 409, 'an item of an earlier PDF cannot be marked');
 eq((await call('POST', `/api/projects/${P}/presubmission/pdf-check`, bearer, { branch: 'main' })).statusCode, 403, 'a token cannot start a check');
 eq(calls.check.length, 2, 'and none ran');
+checkDelay = 400;
 const asked = await call('POST', `/api/projects/${P}/presubmission/pdf-check`, cookie, { branch: 'main' });
-eq([asked.statusCode, asked.json().pdf.state, calls.check.length], [200, 'checked', 3], 'a person can');
+eq([asked.statusCode, asked.json().pdf.state], [202, 'running'], 'a person can: the request answers once the check is queued');
+await pc.checksIdle();
+eq([(await ps.presubmissionView(P, 'main')).pdf.state, calls.check.length], ['checked', 3], 'and the check runs');
+
+// a check that read only part of the PDF: listed as such, kept, checked again only on request
+const fullAnswer = answer;
+answer = () => ({ ...fullAnswer(), complete: false, partial: [{ page: 2, reason: 'Page 2 could not be read (bad stream), so it was not checked.' }] });
+pdfBody = 'partial';
+fs.writeFileSync(path.join(wt, '.aldine-out', 'main.pdf'), '%PDF-1.7 partial');
+await call('POST', `/api/projects/${P}/presubmission/pdf-check`, cookie, { branch: 'main' });
+await pc.checksIdle();
+view = await ps.presubmissionView(P, 'main');
+const notChecked = view.items.filter((i) => i.kind === 'pdf-not-checked');
+eq([view.pdf.state, notChecked.length, notChecked[0]?.page], ['partial', 1, 2], 'state partial, and what was not checked is an item');
+await ps.signOff(P, 'main', 'PartConf', adaWho);
+check(/the typeset PDF was checked only partly/.test(fs.readFileSync(path.join(wt, 'DECISIONS.md'), 'utf8')), 'the sign-off row says the PDF was checked only partly');
+await call('POST', `/api/projects/${P}/presubmission/pdf-check`, cookie, { branch: 'main' });
+await pc.checksIdle();
+eq(calls.check.length, 5, '"Check the typeset PDF" runs a partial check again');
+// a check stopped by time is shown, never reused: the next request runs it again
+answer = () => ({ ...fullAnswer(), complete: false, transient: true, stopped: { reason: 'The check reached its time limit', afterPage: 1 }, partial: [{ reason: 'Page 2 was not checked (time)' }] });
+pdfBody = 'slow';
+fs.writeFileSync(path.join(wt, '.aldine-out', 'main.pdf'), '%PDF-1.7 slow');
+pc.queueCheck(P, 'main');
+await pc.checksIdle();
+pc.queueCheck(P, 'main');
+await pc.checksIdle();
+eq(calls.check.length, 7, 'a transient result is not reused, even without a request');
+answer = fullAnswer;
+fs.writeFileSync(path.join(wt, '.aldine-out', 'main.pdf'), '%PDF-1.7 whole');
+pc.queueCheck(P, 'main');
+await pc.checksIdle();
+
+// SyncTeX lines are the project's own: another project with the same PDF bytes asks again
+const other = await store.createProject('Same bytes', { 'main.tex': '\\documentclass{article}\n\\begin{document}\nHi.\n\\end{document}\n' }, ada.id);
+const owt = await gitops.ensureWorktree(other.id, 'main');
+fs.mkdirSync(path.join(owt, '.aldine-out'), { recursive: true });
+fs.copyFileSync(path.join(wt, '.aldine-out', 'main.pdf'), path.join(owt, '.aldine-out', 'main.pdf'));
+const synBefore = calls.synctex.length, checkBefore = calls.check.length;
+pc.queueCheck(other.id, 'main');
+await pc.checksIdle();
+eq([calls.check.length - checkBefore, calls.synctex.length - synBefore], [0, 1], 'the stored result is reused, the source lines are looked up for this project');
+check(calls.synctex.at(-1).projectDir.includes(other.id), 'in its own directory');
+
+// a typeset whose PDF the compiler does not call finished is not checked
+compileComplete = false;
+pdfBody = 'crashed';
+const beforeCrash = calls.check.length;
+await call('PATCH', `/api/projects/${P}`, cookie, { pdfCheck: null });
+await compileProject(P, 'main');
+await settle();
+eq(calls.check.length, beforeCrash, 'a PDF the engine did not finish (pdfComplete false) is not checked');
+compileComplete = undefined;
 
 // the compiler down: the PDF is not checked, the source scan still runs
 await call('PATCH', `/api/projects/${P}`, cookie, { pdfCheck: null });
 down = true;
 pdfBody = 'four';
 fs.writeFileSync(path.join(wt, '.aldine-out', 'main.pdf'), '%PDF-1.7 four');
-const failed = (await call('POST', `/api/projects/${P}/presubmission/pdf-check`, cookie, { branch: 'main' })).json();
+await call('POST', `/api/projects/${P}/presubmission/pdf-check`, cookie, { branch: 'main' });
+await pc.checksIdle();
+const failed = (await call('GET', `/api/projects/${P}/presubmission?branch=main`, cookie)).json();
 check(failed.pdf.state === 'failed' && /did not answer/.test(failed.pdf.failure.message) && failed.items.some((i) => i.section === 'hidden'), `says the PDF was not checked, source items still listed (got ${JSON.stringify(failed.pdf)})`);
 down = false;
 

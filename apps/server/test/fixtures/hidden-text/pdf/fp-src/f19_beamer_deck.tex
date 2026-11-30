@@ -1,0 +1,29 @@
+\documentclass{beamer}
+\usetheme{Madrid}
+\title{Graph Colouring Heuristics}\author{A. Author}\date{2026}
+\begin{document}
+\begin{frame}\titlepage\end{frame}
+\begin{frame}{Outline}
+\begin{itemize}[<+->]
+\item The problem and why it is hard
+\item Three heuristics we compare
+\item Results on sparse random graphs
+\end{itemize}
+\end{frame}
+\begin{frame}{Method}
+\begin{columns}
+\column{0.5\textwidth}
+\begin{block}{Greedy}Colour vertices in order, smallest free colour.\end{block}
+\pause
+\column{0.5\textwidth}
+\begin{alertblock}{Tabu search}Move vertices between colour classes, forbid recent moves.\end{alertblock}
+\end{columns}
+\uncover<3->{\alert{Both run in near-linear time on sparse graphs.}}
+\end{frame}
+\begin{frame}{Results}
+\only<1>{Greedy uses about six colours at average degree eight.}
+\only<2>{Tabu search uses about five colours at the same degree.}
+\onslide<3>{The hybrid matches tabu search at half the cost.}
+\end{frame}
+\begin{frame}{Thank you}\centering Questions welcome.\end{frame}
+\end{document}

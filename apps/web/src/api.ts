@@ -287,11 +287,12 @@ export interface PresubmissionItem {
 export type PdfCheckMode = 'auto' | 'on-demand' | 'off';
 export interface PdfCheckView {
   mode: PdfCheckMode; serverMode: PdfCheckMode; projectMode: 'auto' | 'on-demand' | null;
-  state: 'off' | 'no-pdf' | 'running' | 'checked' | 'not-checked' | 'failed';
+  state: 'off' | 'no-pdf' | 'running' | 'checked' | 'partial' | 'not-checked' | 'failed';
   pdf: { path: string; sha256: string; bytes: number; typesetAt: string } | null;
   checked: {
     sha256: string; bytes: number; checkedAt: string; durationMs: number; pages: number | null; checkedPages: number; renderedPages: number;
     dpi: number; renderer: string | null; stopped: { reason: string; afterPage: number } | null; notes: string[]; notChecked?: string; truncated: boolean;
+    complete: boolean; partial: Array<{ page?: number; reason: string }>; transient: boolean;
   } | null;
   earlierPdf: boolean;
   projectChanged: boolean;

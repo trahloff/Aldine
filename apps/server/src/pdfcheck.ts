@@ -41,6 +41,7 @@ export function settings() {
     maxBytes: num(process.env.ALDINE_PDF_CHECK_MAX_MB, 50) * 1024 * 1024,
     maxPages: Math.floor(num(process.env.ALDINE_PDF_CHECK_MAX_PAGES, 300)),
     timeoutMs: num(process.env.ALDINE_PDF_CHECK_TIMEOUT_S, 60) * 1000,
+    maxStreamBytes: num(process.env.ALDINE_PDF_CHECK_MAX_STREAM_MB, 256) * 1024 * 1024,
   };
 }
 
@@ -51,7 +52,8 @@ export function modeOf(meta: Pick<store.ProjectMeta, 'pdfCheck'>): PdfCheckMode 
   return meta.pdfCheck === 'auto' || meta.pdfCheck === 'on-demand' ? meta.pdfCheck : server;
 }
 
-export type PdfItemKind = 'pdf-invisible' | 'pdf-tiny' | 'pdf-offpage' | 'pdf-hidden-layer' | 'pdf-annotation' | 'pdf-metadata' | 'pdf-attachment' | 'pdf-instruction' | 'pdf-boilerplate' | 'pdf-extracts-differently';
+export type PdfItemKind = 'pdf-invisible' | 'pdf-tiny' | 'pdf-offpage' | 'pdf-hidden-layer' | 'pdf-unreadable' | 'pdf-overlap' | 'pdf-unplaced'
+  | 'pdf-annotation' | 'pdf-metadata' | 'pdf-attachment' | 'pdf-instruction' | 'pdf-boilerplate' | 'pdf-extracts-differently' | 'pdf-not-checked';
 
 export interface PdfItem {
   /** A hash of the check, the kind, the words and which occurrence it is (never the page). */
@@ -69,7 +71,7 @@ export interface PdfItem {
 }
 
 export interface StoredCheck {
-  v: 1;
+  v: 2;
   sha256: string;
   bytes: number;
   checkedAt: string;
@@ -82,8 +84,15 @@ export interface StoredCheck {
   /** Why the check ended early, and after which page. */
   stopped: { reason: string; afterPage: number } | null;
   notes: string[];
-  /** Why the PDF was not checked at all (too large, not a PDF, encrypted). */
+  /** Why the PDF was not checked at all (too large, not a PDF, encrypted), and what kind of reason. */
   notChecked?: string;
+  notCheckedKind?: 'limit' | 'not-pdf' | 'encrypted' | 'unreadable' | 'memory' | 'crash';
+  /** Every page read and rendered to the end. */
+  complete: boolean;
+  /** What was checked only partly, each also a "Not checked" item. */
+  partial: Array<{ page?: number; reason: string }>;
+  /** It ended for a reason another run may not meet (time, memory, a crash): shown, never reused. */
+  transient: boolean;
   truncated: boolean;
   items: PdfItem[];
 }
@@ -91,12 +100,13 @@ export interface StoredCheck {
 /** What the compiler answers on POST /pdf-check. */
 interface CompilerAnswer {
   ok: boolean; reason?: string; error?: string;
-  sha256?: string | null; bytes?: number; notChecked?: string;
+  sha256?: string | null; bytes?: number; notChecked?: string; notCheckedKind?: StoredCheck['notCheckedKind'];
+  complete?: boolean; partial?: Array<{ page?: number; reason: string }>; transient?: boolean;
   pages?: number | null; checkedPages?: number; renderedPages?: number; dpi?: number; renderer?: string | null;
   stopped?: { reason: string; afterPage: number } | null; notes?: string[]; truncated?: boolean; durationMs?: number;
   words?: Array<{ n: number; words: Array<[string, number, number, number, number]>; order: number[] }>;
   items?: Array<{ page: number; kind: string; reason: string; box: number[]; words: string; count: number; drawn?: string }>;
-  strings?: Array<{ where: string; page?: number; box?: number[] | null; key?: string; name?: string; size?: number; subtype?: string; hidden?: boolean; outside?: boolean; text?: string }>;
+  strings?: Array<{ where: string; page?: number; box?: number[] | null; key?: string; name?: string; size?: number; subtype?: string; hidden?: boolean; outside?: boolean; apHidden?: boolean; unshown?: boolean; text?: string }>;
 }
 
 export const MAX_ITEMS = 300;
@@ -158,7 +168,7 @@ export function readStored(sha: string): StoredCheck | null {
   if (!/^[0-9a-f]{64}$/.test(sha)) return null;
   try {
     const r = JSON.parse(fs.readFileSync(resultFile(sha), 'utf8')) as StoredCheck;
-    return r && r.v === 1 && r.sha256 === sha && Array.isArray(r.items) ? r : null;
+    return r && r.v === 2 && r.sha256 === sha && Array.isArray(r.items) ? r : null;
   } catch { return null; }
 }
 
@@ -203,11 +213,13 @@ function writeBranch(projectId: string, branch: string, rec: BranchRecord): void
 
 const VISIBILITY_KIND: Record<string, PdfItemKind> = {
   invisible: 'pdf-invisible', tiny: 'pdf-tiny', offpage: 'pdf-offpage', 'hidden-layer': 'pdf-hidden-layer', 'extracts-differently': 'pdf-extracts-differently',
+  unreadable: 'pdf-unreadable', overlap: 'pdf-overlap', unplaced: 'pdf-unplaced',
 };
 
 const WHERE: Record<string, string> = {
   annotation: 'an annotation', info: 'the document information', xmp: 'the XMP metadata', outline: 'a bookmark (outline) title',
   attachment: 'an attached file', actualtext: 'an /ActualText replacement text', alt: 'an /Alt description',
+  unplaced: 'text the check could not place', 'page-text': 'the text of a page past the word limit',
 };
 
 type Draft = Omit<PdfItem, 'id' | 'source'> & { key: string; lookup?: boolean };
@@ -289,10 +301,11 @@ function stringItems(strings: NonNullable<CompilerAnswer['strings']>): Draft[] {
         snippet: shown(text),
       });
     }
-    if (s.where === 'annotation' && (s.hidden || s.outside) && !phrases.length) {
+    if (s.where === 'annotation' && (s.hidden || s.outside || s.apHidden || s.unshown) && !phrases.length) {
+      const what = s.hidden ? 'A hidden annotation' : s.apHidden ? 'An annotation whose text is not visibly drawn' : s.unshown ? 'Annotation text no viewer shows' : 'An annotation outside the page';
       out.push({
         key: `pdf-annotation\0${s.subtype ?? ''}\0${text}`, kind: 'pdf-annotation', ...at, lookup: !!box,
-        message: `${s.hidden ? 'A hidden annotation' : 'An annotation outside the page'}${s.subtype ? ` (${s.subtype})` : ''} with text: a reader does not see it, a tool that reads annotations does`,
+        message: `${what}${s.subtype ? ` (${s.subtype})` : ''}: a reader does not see it, a tool that reads annotations does`,
         snippet: shown(text),
       });
     }
@@ -321,8 +334,19 @@ const VISIBILITY_MESSAGE: Record<string, (reason: string, words: string, drawn?:
   tiny: (reason) => `Tiny in the PDF: ${reason}, under 1 pt`,
   offpage: (reason) => `Drawn ${reason}: no reader sees it, a text extractor reads it`,
   'hidden-layer': () => 'In a layer that is off by default: not shown, but in the text',
-  'extracts-differently': (_r, words, drawn) => `Extracts differently from how it is drawn: drawn ${quote(drawn ?? '')}, extracted as ${quote(words)}`,
+  'extracts-differently': (reason, words, drawn) => `Extracts differently from how it is drawn (${reason}): drawn ${quote(drawn ?? '')}, extracted as ${quote(words)}`,
+  unreadable: (reason) => `Drawn, but not readable: ${reason}`,
+  overlap: () => 'Text drawn over other text: one of the two hides the other',
+  unplaced: (reason) => `${reason[0].toUpperCase()}${reason.slice(1)}; it was checked only for wording`,
 };
+
+/** A part of the PDF the check could not read whole: an item of its own, so the panel never says "nothing found" for it. */
+function partialItems(partial: NonNullable<CompilerAnswer['partial']>): Draft[] {
+  return partial.filter((p) => p && typeof p.reason === 'string').map((p) => ({
+    key: `pdf-not-checked\0${p.reason}`, kind: 'pdf-not-checked' as const, ...(Number.isInteger(p.page) ? { page: p.page } : {}),
+    message: `Not checked: ${p.reason}`, snippet: '',
+  }));
+}
 
 function visibilityItems(items: NonNullable<CompilerAnswer['items']>): Draft[] {
   return items.filter((i) => i && VISIBILITY_KIND[i.kind] && typeof i.words === 'string').map((i) => ({
@@ -336,7 +360,7 @@ function visibilityItems(items: NonNullable<CompilerAnswer['items']>): Draft[] {
 
 /** The answer's items with ids: the kind and words decide the id, a repeat is told apart by its count. */
 export function itemsFromAnswer(ans: CompilerAnswer): { items: Array<PdfItem & { lookup?: boolean }>; truncated: boolean } {
-  const drafts = [...visibilityItems(ans.items ?? []), ...textPhrases(ans.words ?? []), ...stringItems(ans.strings ?? [])];
+  const drafts = [...partialItems(ans.partial ?? []), ...visibilityItems(ans.items ?? []), ...textPhrases(ans.words ?? []), ...stringItems(ans.strings ?? [])];
   const copies = new Map<string, number>();
   const out: Array<PdfItem & { lookup?: boolean }> = [];
   for (const d of drafts) {
@@ -368,35 +392,96 @@ async function compiler<T>(route: string, body: unknown, timeoutMs: number): Pro
 
 const relProjectDir = (projectId: string, branch: string) => path.relative(config.dataDir, store.branchDir(projectId, branch));
 
-/** Checks in progress by PDF hash, and the last failure per branch (memory only). */
-const running = new Map<string, Promise<StoredCheck | null>>();
+/**
+ * Whether a stored result stands for its PDF, so no check runs again: a
+ * check that ended for a reason another run may not meet (time, memory, a
+ * crash) never does, nor one refused by a limit an administrator may raise.
+ */
+const reusable = (r: StoredCheck) => !r.transient && r.notCheckedKind !== 'limit';
+
+// SyncTeX lines belong to a project and branch, not to a PDF: two projects can typeset the same bytes.
+const sourcesFile = (projectId: string, branch: string, sha: string) => path.join(cacheRoot(), 'sources', `${crypto.createHash('sha256').update(`${projectId}\0${branch}\0${sha}`).digest('hex').slice(0, 40)}.json`);
+type Sources = Record<string, { file: string; line: number } | null>;
+function readSources(projectId: string, branch: string, sha: string): Sources | null {
+  try { return JSON.parse(fs.readFileSync(sourcesFile(projectId, branch, sha), 'utf8')) as Sources; } catch { return null; }
+}
+function writeSources(projectId: string, branch: string, sha: string, src: Sources): void {
+  const f = sourcesFile(projectId, branch, sha);
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(`${f}.${process.pid}.tmp`, JSON.stringify(src));
+  fs.renameSync(`${f}.${process.pid}.tmp`, f);
+}
+
+/** The project's SyncTeX lines for a check's items with a box, while the PDF on disk is still the checked one. */
+async function lookUpSources(projectId: string, branch: string, rootFile: string, rel: string, stored: StoredCheck): Promise<void> {
+  const look = stored.items.filter((i) => i.page && i.box && i.kind !== 'pdf-not-checked').slice(0, MAX_SOURCE_LOOKUPS);
+  const src: Sources = {};
+  if (look.length) {
+    try {
+      const r = await compiler<{ ok?: boolean; changed?: boolean; sources?: Array<{ file: string; line: number } | null> }>('/pdf-check/synctex', {
+        projectDir: relProjectDir(projectId, branch), rootFile, pdf: rel, sha256: stored.sha256,
+        points: look.map((i) => ({ page: i.page, x: i.box![0] + Math.min(5, (i.box![2] - i.box![0]) / 2), y: (i.box![1] + i.box![3]) / 2 })),
+      }, 60_000);
+      if (r.changed) return;
+      look.forEach((i, k) => {
+        const s = r.sources?.[k];
+        src[i.id] = s && typeof s.file === 'string' && !path.isAbsolute(s.file) && !s.file.split(/[\\/]/).includes('..') && Number.isInteger(s.line) ? { file: s.file, line: s.line } : null;
+      });
+    } catch { return; }
+  }
+  writeSources(projectId, branch, stored.sha256, src);
+}
+
+/** The last failure per branch, and the branches waiting for a check in order, at most one entry each (memory only). */
 const failures = new Map<string, { at: string; message: string }>();
-/** Checks wait for each other: the compiler runs one at a time. */
-let chain: Promise<unknown> = Promise.resolve();
-const MAX_QUEUED = 32;
+const pending = new Map<string, { projectId: string; branch: string }>();
+let working: string | null = null;
+let idleWaiters: Array<() => void> = [];
+const MAX_PENDING = 32;
 /** Checks run, not served from the cache: the tests read it. */
 export const checkRuns = { n: 0 };
 
+const bkeyOf = (projectId: string, branch: string) => `${projectId}\0${branch}`;
+/** Whether a check of the branch is waiting or running. */
+export const isChecking = (projectId: string, branch: string) => pending.has(bkeyOf(projectId, branch)) || working === bkeyOf(projectId, branch);
+/** Resolves when no check is waiting or running (tests). */
+export const checksIdle = () => (pending.size || working ? new Promise<void>((r) => idleWaiters.push(r)) : Promise.resolve());
+
 /**
- * Checks the branch's PDF now, unless a stored result for its hash exists.
- * Resolves with the stored result, or null when there is no PDF or the
- * compiler could not check it (the failure is kept for the view).
+ * Queues a check of the branch's PDF and returns at once: false when the
+ * queue is full (the branch then shows the check as busy). One entry per
+ * branch: a branch already waiting keeps its place, and its check reads
+ * whatever PDF is on disk when its turn comes. `force` checks again even a
+ * PDF with a stored result (the person's "Check the typeset PDF").
  */
-export async function checkNow(projectId: string, branch: string): Promise<StoredCheck | null> {
-  const meta = await store.readMeta(projectId);
-  const pdf = await currentPdf(projectId, branch, meta.rootFile);
-  if (!pdf) return null;
-  const hit = readStored(pdf.sha);
-  if (hit) { rememberChecked(projectId, branch, pdf.sha); return hit; }
-  const key = pdf.sha;
-  const inflight = running.get(key);
-  if (inflight) return inflight;
-  // a job hashes the PDF again when its turn comes, so a burst of typesets checks only the last PDF
-  if (running.size >= MAX_QUEUED) return null;
-  const job = chain.catch(() => undefined).then(() => runCheck(projectId, branch, meta.rootFile, pdf.rel)).finally(() => { running.delete(key); });
-  chain = job.catch(() => undefined);
-  running.set(key, job);
-  return job;
+export function queueCheck(projectId: string, branch: string, force = false): boolean {
+  const key = bkeyOf(projectId, branch);
+  if (!pending.has(key)) {
+    if (pending.size >= MAX_PENDING) {
+      failures.set(key, { at: new Date().toISOString(), message: 'Too many PDF checks are waiting on this server; check again in a few minutes.' });
+      return false;
+    }
+    pending.set(key, { projectId, branch });
+  }
+  if (force) forced.add(key);
+  void pump();
+  return true;
+}
+const forced = new Set<string>();
+
+async function pump(): Promise<void> {
+  if (working) return;
+  while (pending.size) {
+    const [key, job] = pending.entries().next().value!;
+    pending.delete(key);
+    working = key;
+    const force = forced.delete(key);
+    try { await runCheck(job.projectId, job.branch, force); } catch { /* recorded as a failure where it can be */ }
+    working = null;
+  }
+  const w = idleWaiters;
+  idleWaiters = [];
+  for (const r of w) r();
 }
 
 function rememberChecked(projectId: string, branch: string, sha: string): void {
@@ -405,67 +490,62 @@ function rememberChecked(projectId: string, branch: string, sha: string): void {
   try { writeBranch(projectId, branch, { ...rec, lastChecked: sha }); } catch { /* best effort */ }
 }
 
-async function runCheck(projectId: string, branch: string, rootFile: string, rel: string): Promise<StoredCheck | null> {
-  const bkey = `${projectId}\0${branch}`;
-  // the PDF may have been typeset again while this waited
-  const now = await fileSha(path.join(store.branchDir(projectId, branch), rel));
-  if (!now) return null;
+async function runCheck(projectId: string, branch: string, force: boolean): Promise<void> {
+  const bkey = bkeyOf(projectId, branch);
+  const meta = await store.readMeta(projectId);
+  if (modeOf(meta) === 'off') return;
+  const now = await currentPdf(projectId, branch, meta.rootFile);
+  if (!now) return;
   const cached = readStored(now.sha);
-  if (cached) { rememberChecked(projectId, branch, now.sha); return cached; }
+  if (cached && (reusable(cached) && (!force || cached.complete || cached.notCheckedKind))) {
+    rememberChecked(projectId, branch, now.sha);
+    failures.delete(bkey);
+    if (!readSources(projectId, branch, now.sha)) await lookUpSources(projectId, branch, meta.rootFile, now.rel, cached);
+    return;
+  }
   const s = settings();
   let ans: CompilerAnswer;
   try {
-    ans = await compiler<CompilerAnswer>('/pdf-check', { projectDir: relProjectDir(projectId, branch), pdf: rel, maxBytes: s.maxBytes, maxPages: s.maxPages, timeoutMs: s.timeoutMs }, s.timeoutMs + 30_000);
+    ans = await compiler<CompilerAnswer>('/pdf-check', { projectDir: relProjectDir(projectId, branch), pdf: now.rel, maxBytes: s.maxBytes, maxPages: s.maxPages, timeoutMs: s.timeoutMs, maxStreamBytes: s.maxStreamBytes }, s.timeoutMs + 30_000);
   } catch (err) {
     failures.set(bkey, { at: new Date().toISOString(), message: err instanceof CompilerTooOld
       ? 'The typesetting service is older than this server and cannot check PDFs; ask whoever runs this server to update the compiler image.'
       : 'The typesetting service did not answer, so the PDF was not checked.' });
-    return null;
+    return;
   }
   if (!ans.ok) {
     failures.set(bkey, { at: new Date().toISOString(), message: ans.reason === 'unavailable'
       ? 'The typesetting service cannot check PDFs (it has no pdf.js); ask whoever runs this server to update the compiler.'
       : ans.reason === 'busy' ? 'The typesetting service was busy with other checks; check again in a minute.' : `The PDF was not checked: ${ans.error ?? 'the typesetting service refused it'}.` });
-    return null;
+    return;
   }
   checkRuns.n++;
   const sha = typeof ans.sha256 === 'string' && /^[0-9a-f]{64}$/.test(ans.sha256) ? ans.sha256 : null;
   if (!sha) {
     failures.set(bkey, { at: new Date().toISOString(), message: ans.notChecked ?? 'The PDF was not checked.' });
-    return null;
+    return;
   }
   const { items, truncated } = itemsFromAnswer(ans);
-  // SyncTeX for the items with a box, only while the PDF on disk is still the checked one
-  const look = items.filter((i) => i.lookup && i.page && i.box).slice(0, MAX_SOURCE_LOOKUPS);
-  if (look.length) {
-    try {
-      const r = await compiler<{ ok?: boolean; changed?: boolean; sources?: Array<{ file: string; line: number } | null> }>('/pdf-check/synctex', {
-        projectDir: relProjectDir(projectId, branch), rootFile, pdf: rel, sha256: sha,
-        points: look.map((i) => ({ page: i.page, x: i.box![0] + Math.min(5, (i.box![2] - i.box![0]) / 2), y: (i.box![1] + i.box![3]) / 2 })),
-      }, 60_000);
-      look.forEach((i, k) => {
-        const src = r.sources?.[k];
-        i.source = src && typeof src.file === 'string' && !path.isAbsolute(src.file) && !src.file.split(/[\\/]/).includes('..') && Number.isInteger(src.line) ? { file: src.file, line: src.line } : null;
-      });
-    } catch { /* items keep no source line */ }
-  }
   const stored: StoredCheck = {
-    v: 1, sha256: sha, bytes: ans.bytes ?? now.size, checkedAt: new Date().toISOString(), durationMs: ans.durationMs ?? 0,
+    v: 2, sha256: sha, bytes: ans.bytes ?? now.size, checkedAt: new Date().toISOString(), durationMs: ans.durationMs ?? 0,
     pages: ans.pages ?? null, checkedPages: ans.checkedPages ?? 0, renderedPages: ans.renderedPages ?? 0, dpi: ans.dpi ?? 100, renderer: ans.renderer ?? null,
     stopped: ans.stopped ?? null, notes: Array.isArray(ans.notes) ? ans.notes.filter((n) => typeof n === 'string').slice(0, 20) : [],
-    ...(ans.notChecked ? { notChecked: ans.notChecked } : {}),
+    ...(ans.notChecked ? { notChecked: ans.notChecked, notCheckedKind: ans.notCheckedKind ?? 'crash' } : {}),
+    complete: !!ans.complete && !ans.notChecked,
+    partial: Array.isArray(ans.partial) ? ans.partial.filter((p) => p && typeof p.reason === 'string').slice(0, 50).map((p) => ({ ...(Number.isInteger(p.page) ? { page: p.page } : {}), reason: p.reason })) : [],
+    transient: !!ans.transient,
     truncated, items: items.map(({ lookup, ...i }) => i),
   };
   writeStored(stored);
   failures.delete(bkey);
   rememberChecked(projectId, branch, sha);
-  return stored;
+  await lookUpSources(projectId, branch, meta.rootFile, now.rel, stored);
 }
 
 /**
- * Called after a typeset whose PDF is complete (shown, not cut short):
- * records what it was typeset from and, when the project checks every
- * typeset, checks it in the background. `snapshotOf` is the project snapshot
+ * Called after a typeset whose PDF is complete (shown, not cut short, and a
+ * finished PDF file): records what it was typeset from and, when the project
+ * checks every typeset, queues a check. `snapshotOf` is the project snapshot
  * taken as the typeset started. Never throws.
  */
 export async function afterTypeset(projectId: string, branch: string, snapshotOf: Promise<string | null>): Promise<void> {
@@ -480,7 +560,7 @@ export async function afterTypeset(projectId: string, branch: string, snapshotOf
       const rec = readBranch(projectId, branch);
       writeBranch(projectId, branch, { ...rec, typeset: { sha256: pdf.sha, snapshot, head: await gitops.branchHead(projectId, branch), at: new Date().toISOString(), pdf: pdf.rel } });
     }
-    if (mode === 'auto') await checkNow(projectId, branch);
+    if (mode === 'auto') queueCheck(projectId, branch);
   } catch { /* a check is never worth a failed typeset */ }
 }
 
@@ -491,7 +571,13 @@ export async function afterTypeset(projectId: string, branch: string, snapshotOf
 export interface PdfCheckView {
   /** The mode that applies, the server's own and the project's choice. */
   mode: PdfCheckMode; serverMode: PdfCheckMode; projectMode: 'auto' | 'on-demand' | null;
-  state: 'off' | 'no-pdf' | 'running' | 'checked' | 'not-checked' | 'failed';
+  /**
+   * checked: every page read and rendered; partial: some of it was not (each
+   * part a "Not checked" item); not-checked: the PDF on disk has no check, or
+   * one that read nothing (see `checked.notChecked`); running: waiting or
+   * running; failed: the last try did not reach a result.
+   */
+  state: 'off' | 'no-pdf' | 'running' | 'checked' | 'partial' | 'not-checked' | 'failed';
   /** The PDF on disk now. */
   pdf: { path: string; sha256: string; bytes: number; typesetAt: string } | null;
   /** The check whose items are listed; for another PDF than the one on disk when it is from an earlier typeset. */
@@ -503,7 +589,7 @@ export interface PdfCheckView {
   failure: { at: string; message: string } | null;
 }
 
-/** The branch's PDF check as the panel shows it, and its items. Reads only; starts no check. */
+/** The branch's PDF check as the panel shows it, and its items with this project's source lines. Reads only; starts no check. */
 export async function pdfCheckView(projectId: string, branch: string, snapshot: () => Promise<string>): Promise<{ view: PdfCheckView; items: PdfItem[] }> {
   const meta = await store.readMeta(projectId);
   const mode = modeOf(meta);
@@ -513,24 +599,27 @@ export async function pdfCheckView(projectId: string, branch: string, snapshot: 
   const rec = readBranch(projectId, branch);
   const current = pdf ? readStored(pdf.sha) : null;
   const shownCheck = current ?? (rec.lastChecked ? readStored(rec.lastChecked) : null);
-  const isRunning = !!pdf && running.has(pdf.sha);
-  const failure = failures.get(`${projectId}\0${branch}`) ?? null;
+  const failure = failures.get(bkeyOf(projectId, branch)) ?? null;
   let projectChanged = false;
   if (shownCheck && rec.typeset && rec.typeset.sha256 === shownCheck.sha256) projectChanged = (await snapshot()) !== rec.typeset.snapshot;
-  const state: PdfCheckView['state'] = !pdf ? 'no-pdf' : current ? 'checked' : isRunning ? 'running' : failure ? 'failed' : 'not-checked';
-  const { items, ...checked } = shownCheck ?? { items: [] as PdfItem[] };
+  const state: PdfCheckView['state'] = !pdf ? 'no-pdf'
+    : isChecking(projectId, branch) ? 'running'
+      : current ? (current.notChecked ? 'not-checked' : current.complete ? 'checked' : 'partial')
+        : failure ? 'failed' : 'not-checked';
+  const sources = shownCheck ? readSources(projectId, branch, shownCheck.sha256) ?? {} : {};
+  const items = (shownCheck?.items ?? []).map((i) => (i.id in sources ? { ...i, source: sources[i.id] } : i));
   return {
     view: {
       ...base, state,
       pdf: pdf ? { path: pdf.rel, sha256: pdf.sha, bytes: pdf.size, typesetAt: new Date(pdf.mtimeMs).toISOString() } : null,
-      checked: shownCheck ? (({ v, ...rest }) => rest)(checked as StoredCheck) : null,
+      checked: shownCheck ? (({ v, items: _i, ...rest }) => rest)(shownCheck) : null,
       earlierPdf: !!shownCheck && !!pdf && shownCheck.sha256 !== pdf.sha,
       projectChanged,
       failure: state === 'failed' ? failure : null,
     },
-    items: shownCheck ? items : [],
+    items,
   };
 }
 
 /** Forget memory state (tests). */
-export function resetForTest(): void { running.clear(); failures.clear(); hashes.clear(); chain = Promise.resolve(); }
+export function resetForTest(): void { failures.clear(); pending.clear(); forced.clear(); hashes.clear(); }

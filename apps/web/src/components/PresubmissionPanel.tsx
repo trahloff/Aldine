@@ -15,7 +15,8 @@ const KIND_LABEL: Record<string, string> = {
   warning: 'Warning', 'missing key': 'Missing', duplicate: 'Duplicate', 'parse error': 'Parse error',
   'pdf-invisible': 'Invisible in the PDF', 'pdf-tiny': 'Tiny in the PDF', 'pdf-offpage': 'Outside the page', 'pdf-hidden-layer': 'Hidden layer',
   'pdf-annotation': 'Annotation', 'pdf-metadata': 'Metadata', 'pdf-attachment': 'Attachment', 'pdf-instruction': 'Instruction',
-  'pdf-boilerplate': 'Assistant wording', 'pdf-extracts-differently': 'Extracts differently',
+  'pdf-boilerplate': 'Assistant wording', 'pdf-extracts-differently': 'Extracts differently', 'pdf-unreadable': 'Unreadable in the PDF',
+  'pdf-overlap': 'Text over text', 'pdf-unplaced': 'Not placed', 'pdf-not-checked': 'Not checked',
 };
 
 /** What the panel itself says it does not do, beside the server's list. */
@@ -116,13 +117,26 @@ export default function PresubmissionPanel({ project, branch, readOnly, onClose,
       {pdf.state === 'running' && <p>Checking the typeset PDF…</p>}
       {pdf.state === 'not-checked' && (
         <>
-          <p>The typeset PDF ({pdf.pdf?.path}, typeset {day(pdf.pdf?.typesetAt ?? '')}) has not been checked{pdf.mode === 'auto' ? ' yet' : ''}.{pdf.earlierPdf ? ' The items below are from an earlier typeset.' : ''}</p>
+          <p>
+            {pdf.checked && !pdf.earlierPdf && pdf.checked.notChecked
+              ? `The typeset PDF (${pdf.pdf?.path}) was not checked: ${pdf.checked.notChecked}`
+              : `The typeset PDF (${pdf.pdf?.path}, typeset ${day(pdf.pdf?.typesetAt ?? '')}) has not been checked${pdf.mode === 'auto' ? ' yet' : ''}.`}
+            {pdf.earlierPdf ? ' The items below are from an earlier typeset.' : ''}
+          </p>
           {pdfButton('Check the typeset PDF')}
         </>
       )}
       {pdf.state === 'failed' && (
         <>
           <p>{pdf.failure?.message ?? 'The typeset PDF was not checked.'}</p>
+          {pdfButton('Check the typeset PDF again')}
+        </>
+      )}
+      {pdf.checked && pdf.state === 'partial' && (
+        <>
+          <p data-testid="presub-pdf-checked">
+            Checked only partly: {pdf.pdf?.path} (typeset {day(pdf.pdf?.typesetAt ?? '')}, SHA-256 {pdf.checked.sha256.slice(0, 12)}), {pdf.checked.checkedPages} of {pdf.checked.pages ?? pdf.checked.checkedPages} pages read. What was not checked is listed as “Not checked”.
+          </p>
           {pdfButton('Check the typeset PDF again')}
         </>
       )}
@@ -246,7 +260,7 @@ export default function PresubmissionPanel({ project, branch, readOnly, onClose,
             )}
             {items.length
               ? <ul className="presub__list">{items.map(row)}</ul>
-              : (s.id === 'references' ? refs?.ran : s.id === 'pdf' ? pdf?.state === 'checked' && !pdf.checked?.notChecked : true) && <p className="presub__empty">{s.empty}</p>}
+              : (s.id === 'references' ? refs?.ran : s.id === 'pdf' ? pdf?.state === 'checked' && !pdf.earlierPdf : true) && <p className="presub__empty">{s.empty}</p>}
           </section>
         );
       })}

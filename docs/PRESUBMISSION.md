@@ -114,38 +114,73 @@ rate-limited.
 
 A reviewer's tool, or a model reviewer, reads the PDF, not the source. So
 the panel's **Typeset PDF** section checks the PDF of the branch's last
-complete typeset (one that went to the end of the document; not a draft
+complete typeset (one that went to the end of the document and left a
+finished PDF file: a header at its start and an end marker at its end, so
+neither a crashed engine's torso nor a file TeX wrote itself; not a draft
 that still owes a full run) and lists what it finds with the same
 **Checked by hand** and **Dismiss…** as the other sections.
 
 **When it runs.** After every complete typeset by default, in the
-background like the page-1 thumbnail; the result is kept by the PDF's
-SHA-256, so opening the panel or marking an item never checks again. The
+background like the page-1 thumbnail. Checks wait in one queue, one entry
+per branch (a branch typeset again while it waits keeps its place, and its
+check reads whatever PDF is on disk when its turn comes); a full queue
+says so in the panel. **Check the typeset PDF** in the panel queues a check
+and answers at once; the panel looks again until it is done. The result is
+kept by the PDF's SHA-256, so opening the panel or marking an item never
+checks again, with two exceptions: a check that ended for a reason another
+run may not meet (its time limit, memory, a crash) is shown but never
+reused, and a PDF refused by a size limit is tried again. The
 administrator sets the default with `ALDINE_PDF_CHECK` (`auto`, the
-default, `on-demand`, or `off`), and each project can choose for itself in
-**Project settings → Check the typeset PDF**: after every typeset, or only
-when someone presses **Check the typeset PDF** in the panel. With the check
-off, or the compiler unreachable, the panel says the PDF was not checked;
-the source scan still runs. A check never typesets: when the project
-changed since the typeset it read, the panel says "typeset again, then
-check".
+default, `on-demand`, or `off`), and the project's owner can choose for it
+in **Project settings → Check the typeset PDF**: after every typeset, or
+only when someone presses **Check the typeset PDF**. No access token can
+change that setting. With the check off, or the compiler unreachable, the
+panel says the PDF was not checked; the source scan still runs. A check
+never typesets: when the project changed since the typeset it read, the
+panel says "typeset again, then check".
+
+**Checked, partly, or not.** The panel says which: *checked* (every page
+read and rendered), *checked only partly*, or *not checked* (with why:
+not a PDF, encrypted, too large, a stream that inflates past its limit,
+too deeply nested to read). Whatever a check could not read whole is an
+item of its own, **Not checked**, so "nothing found" is never said of a
+page that was not looked at: pages past the page limit or the time limit,
+a page pdf.js cannot read, a page too large to render (checked by drawing
+attributes only), a page past 20,000 words, pages after Ghostscript stopped
+or its pages stopped matching the PDF's (each rendered page must have the
+size the PDF gives it, or rendering stops there), and text the check could
+not place (below).
 
 **How it reads the PDF.** Two ways, together:
 
 - **Every word, with its box.** pdf.js reads the operator list of each page
   and places every word by the text matrix, the font size and the CTM, in
   the order the content stream draws it and without cropping (what a naive
-  extractor gives), with how it was drawn: render mode, fill colour,
-  opacity, layer, what was painted over it later. The words are also put in
+  extractor gives), with how it was drawn: render mode, fill and stroke
+  colour, line width, opacity, layer, what was painted over it later, and
+  how much it is squeezed. A word breaks where its text is white space (what
+  a glyph extracts as, never its character code). The words are also put in
   reading order (lines top to bottom, left to right, inside the page).
+  pdf.js's own page text (`getTextContent`) is compared with what was
+  placed: text it extracts that the drawing did not place (a content
+  stream whose drawing fails to parse partway) is listed as **Not placed**,
+  goes to the phrase rules, and makes the page checked only partly.
 - **Render with and without text.** Ghostscript renders each page at
   100 dpi twice, once with `-dFILTERTEXT` (no text), and the pixels inside
   each word's box are compared. No visible difference means the word is not
   seen, whatever caused it: white or a colour that matches the background,
   render mode 3 or 7, opacity near 0, a fill or image drawn over it, a clip.
   The renderer handles the backdrop, so white text on a dark box is seen
-  and not flagged. A difference counts from 24 levels (of 255) for body
-  text, falling to 4 levels from 20 pt up: a light watermark is seen.
+  and not flagged. A differing pixel counts for a word only when its colour
+  is nearer the word's fill than the backdrop: white text drawn under black
+  text does not borrow the black text's pixels. A difference counts from
+  24 levels (of 255) for text of 5 to 12 pt, 96 levels under 5 pt (small
+  text needs strong contrast), falling to 4 levels from 20 pt up (a light
+  watermark is seen). Each page compares at most four frames' worth of
+  samples, suspicious words first (light, transparent, small, unusual render
+  mode), then the smallest; a box gets a coarser grid as the budget runs low
+  but is never skipped, and a coarse grid that sees nothing is judged by the
+  word's drawing attributes instead.
 
 "Not visible" means "no visible difference when Ghostscript renders the
 page at 100 dpi", and the panel says so. Another reader may draw what
@@ -153,25 +188,36 @@ Ghostscript does not, or the reverse.
 
 | Flag | What it means |
 |---|---|
-| Invisible in the PDF | Drawn but no visible difference in the render, with the reason when known: white or near-white fill, fill too close to the background colour, render mode 3 or 7, fill opacity under 0.1, covered by a later fill or image, hidden by a soft mask, clipped |
-| Tiny in the PDF | Effective size under 1 pt (font size × text matrix × CTM), at least three letters |
+| Invisible in the PDF | Drawn but no visible difference in the render, with the reason when known: white or near-white fill, fill too close to the background colour, too little contrast for its size, render mode 3 or 7, fill opacity under 0.1, covered by a later fill or image, hidden by a soft mask, clipped. Without a render (no Ghostscript, a page too large, a coarse sample): render mode 3 or 7, opacity under 0.1, a later fill or image over it, or a fill too light for its size where no darker paint lies under it |
+| Tiny in the PDF | Effective size under 1 pt (font size × text matrix × CTM), at least three letters; or three words in a row under 3 pt |
+| Unreadable in the PDF | Drawn and seen, but not readable: squeezed to under 30 % of its width (`Tz`, a horizontal scale), letters piled on each other (their advance under a quarter of their width), mostly clipped (under a tenth of its ink shows), drawn only as a faint hairline outline, or three words in a row on a busy background (a backdrop whose luminance spreads by more than 80) |
+| Text over text | Two runs of three letters or more drawn in one place, neither flagged otherwise: one hides the other (text under visible text, blank glyphs over it). The same text drawn twice in place (bold by overprinting) is left alone |
+| Not placed | Text pdf.js extracts from a page that the drawing did not place: checked for wording only |
+| Not checked | A part of the PDF the check could not read whole (above) |
 | Outside the page | The word's box lies outside the page (its CropBox) |
 | Hidden layer | Text in optional content that is off by default |
-| Annotation | An annotation with text that is hidden (the Hidden or NoView flag) or lies outside the page, or whose text has an instruction or assistant wording |
+| Annotation | An annotation with text that is hidden (the Hidden or NoView flag), lies outside the page, draws its appearance text only invisibly or not at all, or carries `/Contents` on a kind no viewer shows it for (Link, Widget, a Popup without a parent or with text of its own); or whose text, appearance text included, has an instruction or assistant wording |
 | Metadata | A document-information or XMP field over 200 characters, or with an instruction or assistant wording |
 | Attachment | An embedded file, by name always; its text is checked for the phrases when it is text |
 | Instruction, Assistant wording | The source scan's phrases ([above](#the-hidden-text-scan)) in the PDF's text, in both orders, and in annotation text, form field values, metadata, bookmark titles, attachments, `/ActualText` and `/Alt` |
-| Extracts differently | A glyph the PDF names as one letter (its `/Differences` name) that extracts as another (its ToUnicode map) |
+| Extracts differently | A glyph the PDF names as one letter (its `/Differences` name) that extracts as another (its ToUnicode map), plus accents at most; a glyph that extracts as more than three characters or as text with a space in it, unless it is a ligature that extracts as exactly its letters; in a font that names no glyph (Type 3, for one), a word that extracts as more than one and a half times as many letters as it draws |
 
 **Left alone**, as in the source scan: white text on a dark backdrop (the
 render sees it); beamer overlays, whose later steps are drawn invisibly or
-off the page on the earlier pages (an item whose words are seen in the same
-order on another page is dropped); `/ActualText` and `/Alt` from tagged PDF
-(phrase rules only, never a visibility flag); `\phantomsection` anchors
-(they draw nothing); punctuation alone and tiny text with fewer than three
-letters. The invisible text layer of an included scanned image is one item
-per page ("invisible text over an included image, N words"), not one per
-word. `\phantom` text is not in the PDF at all: no PDF reader sees it, and
+off the page on the earlier slides: an item is dropped only when its words
+are seen, legibly (5 pt or more), on another page of the same run of
+slides, each at the same place (within 2 pt, or a whole number of pgf's
+2000 pt overlay shift), or, for three words or more, all of them in a row
+(an overlay that reflows the paragraph moves them). Single words seen
+elsewhere, smaller copies and far pages do not count. `/ActualText` and
+`/Alt` from tagged PDF (phrase rules only, never a visibility flag);
+`\phantomsection` anchors (they draw nothing); punctuation alone and tiny
+text with fewer than three letters. The invisible text layer of an included
+scanned image is one item per page ("invisible text over an included
+image, N words"), not one per word, but only over an image that is not
+uniform (a scan); invisible text over a blank image is listed as ordinary
+invisible text. A layer pdf.js cannot resolve counts as off when the file
+sets a layer off for viewing (`/ViewState /OFF`). `\phantom` text is not in the PDF at all: no PDF reader sees it, and
 it stays the source scan's job (it matters for source uploads).
 
 **Each item** carries its page, the words' box in pt from the page's top
@@ -190,43 +236,72 @@ attestation covers both. Any change to any project file, or a new typeset
 with a different PDF, reopens it, grouped under the "Check again" hint.
 Typesets are reproducible (below), so typesetting an unchanged project again
 keeps the PDF's hash and the marks. Marking an item listed from an earlier
-PDF's check is refused until the PDF on disk is checked. The sign-off row
-says how many of the open items are in the typeset PDF, or that the PDF was
-not checked.
+PDF's check is refused until the PDF on disk is checked, and marking any
+PDF item is refused while the project has changed since that typeset (the
+PDF would not show the sources as they are): typeset again, then check.
+SyncTeX lines are kept per project and branch, not with the PDF's result,
+so two projects that typeset the same bytes each get their own. The
+sign-off row says how many of the open items are in the typeset PDF, and
+when the PDF was not checked, was checked only partly, or is older than
+the project.
 
 **Reproducible typesets.** Every typeset runs with `SOURCE_DATE_EPOCH` set
 to the branch head's commit time, without `FORCE_SOURCE_DATE`: pdfTeX and
 XeTeX then write the same `/CreationDate`, `/ModDate` and `/ID` for an
 unchanged project, so it typesets to the same bytes, while `\today` and
 `\year` stay the day of the typeset. The PDF's creation date is the commit
-time. LuaTeX dates `\today` by `SOURCE_DATE_EPOCH` whether or not
-`FORCE_SOURCE_DATE` is set, so LuaLaTeX typesets get no epoch and are not
-reproducible: each typeset changes the PDF's hash and reopens PDF marks.
-Edits not committed yet keep the previous head's time.
+time, and so are `/ModDate` and the XMP dates hyperref writes. Packages
+that read the PDF's creation date (`\pdfcreationdate`) show the commit
+time too: datetime2's `\DTMnow`, and its `\today` with a regional style
+(checked: with `\usepackage[useregional]{datetime2}` both print the commit
+date). LuaTeX dates `\today` by `SOURCE_DATE_EPOCH` whether or not
+`FORCE_SOURCE_DATE` is set, so LuaLaTeX typesets get no epoch (one the
+compiler was started with is removed too) and are not reproducible: each
+typeset changes the PDF's hash and reopens PDF marks. Edits not committed
+yet keep the previous head's time.
 
 **Where it runs, and its limits.** The PDF is untrusted input made from
 untrusted TeX, so the compiler container reads it (no network, no secrets),
-never the app server, which receives JSON only (`POST /pdf-check`). Each
-check copies the PDF to a private temporary folder and runs in a process of
-its own with a heap limit, killed with its renders at the deadline; pdf.js
-runs with eval off and without loading fonts into a renderer, its CMaps and
-standard fonts from the copy unpacked in the image; Ghostscript runs under
-`-dSAFER`. One check runs at a time, in its own slot beside the typeset
-slots, so checks never take a typeset's place. The bounds, each stated in
-the panel when hit: the PDF's size (`ALDINE_PDF_CHECK_MAX_MB`, default 50),
-pages (`ALDINE_PDF_CHECK_MAX_PAGES`, default 300; the rest "not checked"),
-time (`ALDINE_PDF_CHECK_TIMEOUT_S`, default 60), the render resolution
-(100 dpi, fixed; a page over 12 million pixels at that resolution is
-checked by its drawing attributes only), and 300 items. A check that hits a
-bound returns what it found up to there and says where it stopped.
-Annotations, document strings and `/ActualText` are read within their own
-caps. A PDF nested too deeply to read says so and is not checked. The
-compiler's own ceilings (200 MB, 2,000 pages, 300 s) cap the settings.
+never the app server, which receives JSON only (`POST /pdf-check`). Only a
+file that starts with `%PDF-` is read: Ghostscript would run a file that
+starts otherwise as PostScript, and TeX can write the output file itself.
+Each check copies the PDF to a private temporary folder (hashing it as it
+copies, without holding it) and runs in a process of its own, killed with
+its renders at the deadline. Its memory is capped as a whole, V8's heap and
+ArrayBuffers both, with `prlimit` (util-linux, in the image): the check
+process under a data limit (`PDF_CHECK_MEM_MB`, default 1024), each
+Ghostscript under an address-space limit (`PDF_CHECK_GS_MEM_MB`, default
+1024), both set on the compiler; without `prlimit` (a checkout on macOS)
+only the heap is capped. Before pdf.js or Ghostscript reads the file, every
+compressed stream is inflated as a stream, counted and dropped: a PDF with
+a stream that inflates past `ALDINE_PDF_CHECK_MAX_STREAM_MB` (default 256)
+is not checked at all, since both would hold it whole. pdf.js runs with
+eval off and without loading fonts into a renderer, its CMaps and standard
+fonts from the copy unpacked in the image; Ghostscript runs under `-dSAFER`
+and stops at the first PDF error (`-dPDFSTOPONERROR`; the pages from there
+on are then checked by attributes only). One check runs at a time, in its
+own slot beside the typeset slots, so checks never take a typeset's place.
+The bounds, each stated in the panel when hit: the PDF's size
+(`ALDINE_PDF_CHECK_MAX_MB`, default 50), pages
+(`ALDINE_PDF_CHECK_MAX_PAGES`, default 300; the rest "not checked"), time
+(`ALDINE_PDF_CHECK_TIMEOUT_S`, default 60), the render resolution (100 dpi,
+fixed; a page over 12 million pixels at that resolution is checked by its
+drawing attributes only), 20,000 words a page (punctuation alone and a word
+repeated in place not counted; the rest of the page is checked for wording
+only, from pdf.js's text), and 300 items. A check that hits a bound returns
+what it found up to there and says where it stopped. Annotations, document
+strings and `/ActualText` are read within their own caps. A PDF nested too
+deeply to read says so and is not checked. The compiler's own ceilings
+(200 MB, 2,000 pages, 300 s, 1 GB a stream) cap the settings.
 
-**What it costs.** On the 1.26.0 compiler image, a one-page fixture takes
-about 0.1 s, a 20-page article about 0.6 s and a 39-page one about 1.2 s,
-most of it Ghostscript's two renders; 300 pages of a 10,000-page file take
-about 11 s.
+**What it costs.** On the 1.26.0 compiler image (Docker Desktop on a
+laptop), a one-page fixture takes about 0.2–0.4 s, a 20-page article about
+1.4–2.4 s and a 39-page one about 2–3 s: the stream pre-scan, pdf.js's
+operator lists and page text, and Ghostscript's two renders. 300 pages of
+a 10,000-page file take about 10–12 s; a 512 MB stream bomb is refused in
+about 2 s. A Type 3 font with an empty bounding box can make Ghostscript
+itself slow (13 s for one page of the red-team figure); the time limit
+bounds it.
 
 **What it does not do.** Read text inside raster images (no OCR), or judge
 whether visible text is an injection beyond the phrase list. Check a PDF
@@ -397,11 +472,12 @@ pattern, an index lookup or the project's history.
   with the new view.
 - `POST /api/projects/:id/presubmission/signoff` `{ branch, venue }` — a
   signed-in person only; answers with the new view.
-- `POST /api/projects/:id/presubmission/pdf-check` `{ branch }` — checks
-  the typeset PDF now (or returns the stored check of the same PDF); a
-  signed-in person only, never a token, a guest or an assistant, which read
-  the stored result in the view's `pdf` field and `section: "pdf"` items.
-  Answers with the new view; 409 when the check is off on the server.
+- `POST /api/projects/:id/presubmission/pdf-check` `{ branch }` — queues a
+  check of the typeset PDF (one stored as complete is not run again) and
+  answers 202 with the view at once; a signed-in person only, never a token,
+  a guest or an assistant, which read the stored result in the view's `pdf`
+  field and `section: "pdf"` items. 409 when the check is off on the server.
 - `PATCH /api/projects/:id` `{ pdfCheck: "auto" | "on-demand" | null }` —
-  the project's choice; `null` follows the server's default, which the
-  project's `pdfCheckDefault` names.
+  the owner's choice for the project, never through an access token; `null`
+  follows the server's default, which the project's `pdfCheckDefault`
+  names.
