@@ -91,6 +91,8 @@ export default function Modal({ onClose, children, label, wide, width, testId, c
       const items = focusables();
       if (!items.length) { e.preventDefault(); return; }
       const first = items[0], last = items[items.length - 1];
+      // the panel itself holds focus after initialFocus="panel": Tab goes in, Shift+Tab wraps to the end
+      if (document.activeElement === panel) { e.preventDefault(); (e.shiftKey ? last : first).focus(); return; }
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     };

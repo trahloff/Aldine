@@ -35,6 +35,20 @@ async function signIn(page: Page, p: Persona, origin = '') {
 }
 
 test.describe('OIDC sign-in', () => {
+  test('the sign-in title is the card\'s heading, and the reset screen offers no single sign-on', async ({ page }) => {
+    await page.goto('/');
+    const title = page.locator('.login__title');
+    await expect(title).toHaveText('Sign in to your projects.');
+    const sso = (await page.getByTestId('oauth-oidc').boundingBox())!;
+    const t = (await title.boundingBox())!;
+    expect(sso.y - (t.y + t.height)).toBeGreaterThanOrEqual(10);
+    expect(await title.evaluate((el) => getComputedStyle(el).fontWeight)).toBe('600');
+    await page.getByTestId('auth-forgot').click();
+    await expect(title).toHaveText('Reset your password.');
+    await expect(page.getByTestId('oauth-oidc')).toHaveCount(0);
+    await expect(page.locator('.login__or')).toHaveCount(0);
+  });
+
   test('first sign-in creates the account, the second lands in the same one', async ({ page }) => {
     const p = await persona();
     await signIn(page, p);

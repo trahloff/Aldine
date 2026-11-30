@@ -16,7 +16,7 @@ import ActionSheet from '../components/ActionSheet';
 import { IconChevronDown, IconPlus } from '../components/Icons';
 import HomeToolbar, { HomeSearch, startItems, type AccountActions, type StartActions } from '../components/home/HomeToolbar';
 import {
-  BlankSheet, ImportSheet, pageRatio, ProjectSheet, SkeletonSheet, stageRatio, TemplateSheet, TrashSheet, type SheetActions, type TemplateKind,
+  BlankSheet, commonRatio, ImportSheet, pageRatio, ProjectSheet, SkeletonSheet, stageRatio, TemplateSheet, TrashSheet, type SheetActions, type TemplateKind,
 } from '../components/home/ProjectSheet';
 import NewProjectSheet from '../components/NewProjectSheet';
 import { useAppearance } from '../theme';
@@ -101,7 +101,6 @@ interface ImportJob {
   ctrl: AbortController;
 }
 
-const ratioOf = (p: ProjectSummary) => pageRatio(p.thumb);
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
@@ -648,7 +647,7 @@ export default function Home() {
         { id: 'unarchive', label: 'Unarchive', onSelect: () => unarchive(p), testId: 'menu-unarchive' },
         { kind: 'separator' },
         ...downloads,
-        ...(canManage(p) ? [{ kind: 'separator' } as MenuEntry, { id: 'trash', label: 'Move to Trash', shortcut: trashKeys, danger: true, onSelect: () => moveToTrash(p), testId: 'menu-trash' } as MenuEntry] : []),
+        ...(canManage(p) ? [{ kind: 'separator' } as MenuEntry, { id: 'trash', label: 'Move to Trash', shortcut: trashKeys, onSelect: () => moveToTrash(p), testId: 'menu-trash' } as MenuEntry] : []),
       ];
     }
     const claimItem: MenuEntry[] = authEnabled && !p.ownerId
@@ -677,7 +676,7 @@ export default function Home() {
       ...claimItem,
       { kind: 'separator' },
       { id: 'archive', label: 'Archive', onSelect: () => archive(p), testId: 'menu-archive' },
-      { id: 'trash', label: 'Move to Trash', shortcut: trashKeys, danger: true, onSelect: () => moveToTrash(p), testId: 'menu-trash' },
+      { id: 'trash', label: 'Move to Trash', shortcut: trashKeys, onSelect: () => moveToTrash(p), testId: 'menu-trash' },
     ];
   };
 
@@ -924,16 +923,19 @@ export default function Home() {
   })();
 
   // ---------- the shelf ----------
-  const blankRatio = visible.length ? ratioOf(visible[visible.length - 1]) : pageRatio(null);
-  /** Each sheet's stage, per section, recomputed only when the rows can change. */
+  /** Each sheet's stage, per section, recomputed only when the rows can change. A project never typeset (and an
+   *  import still on its way) has no paper size of its own: it takes the one most of its section is typeset on. */
   const stages = useMemo(() => ({
     trash: rowStages(trashVisible.map((t) => pageRatio(t.thumb)), cols),
     sections: sections.map((s, si) => {
+      const plain = commonRatio(s.items);
+      const ratios = s.items.map((p) => (p.thumb ? pageRatio(p.thumb) : plain));
       const lead = si === 0 ? imports.length : 0;
+      const blank = ratios.length ? ratios[ratios.length - 1] : plain;
       const withBlank = si === sections.length - 1 && blankSheet;
-      return rowStages([...Array.from({ length: lead }, () => pageRatio(null)), ...s.items.map(ratioOf), ...(withBlank ? [blankRatio] : [])], cols);
+      return { plain, blank, rows: rowStages([...Array.from({ length: lead }, () => plain), ...ratios, ...(withBlank ? [blank] : [])], cols) };
     }),
-  }), [trashVisible, sections, imports.length, blankSheet, blankRatio, cols]);
+  }), [trashVisible, sections, imports.length, blankSheet, cols]);
 
   const renderShelf = () => {
     if (projects === null) {
@@ -992,17 +994,17 @@ export default function Home() {
     return sections.map((s, si) => {
       const lead = si === 0 ? imports : [];
       const withBlank = si === sections.length - 1 && blankSheet;
-      const stage = stages.sections[si];
+      const { rows: stage, plain, blank } = stages.sections[si];
       return (
       <section key={s.key} aria-labelledby={`sec-${s.key}`} className="shelf__section">
         <h2 id={`sec-${s.key}`} className={s.label ? 'shelf__heading' : 'visually-hidden'}>{s.label ?? (show === 'shared' ? 'Shared with me' : show === 'archived' ? 'Archived' : 'All projects')}</h2>
         <ul role="list" className="shelf__grid" data-testid={si === 0 ? 'project-grid' : undefined}>
           {lead.map((j, i) => (
-            <ImportSheet key={j.key} testId={j.key} name={j.name} state={j.state} progress={j.progress} error={j.error} stage={stage[i]}
+            <ImportSheet key={j.key} testId={j.key} name={j.name} state={j.state} progress={j.progress} error={j.error} stage={stage[i]} ratio={plain}
               onCancel={() => { j.ctrl.abort(); setImports((cur) => cur.filter((x) => x.key !== j.key)); }} />
           ))}
           {s.items.map((p, i) => (
-              <ProjectSheet key={p.id} leaving={leaving.has(p.id)} p={p} accounts={authEnabled} myId={myId} now={now} compact={compact} tabIndex={tabIndexOf(p.id)} actions={actions} stage={stage[lead.length + i]} />
+              <ProjectSheet key={p.id} leaving={leaving.has(p.id)} p={p} accounts={authEnabled} myId={myId} now={now} compact={compact} tabIndex={tabIndexOf(p.id)} actions={actions} stage={stage[lead.length + i]} plainRatio={plain} />
           ))}
           {withBlank && (
             <BlankSheet
@@ -1010,7 +1012,7 @@ export default function Home() {
               testId="new-project-tile"
               title="New project"
               detail="Blank or from a template"
-              ratio={blankRatio}
+              ratio={blank}
               tabIndex={tabIndexOf('new')}
               onActivate={() => setCreating({})}
               onKeyDown={onItemKeyDown('new')}

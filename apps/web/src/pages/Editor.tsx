@@ -127,6 +127,8 @@ const CHANGE_MARKS = 'aldine.changeMarks';
 /** The outline under the file tree, '0' when folded. */
 const OUTLINE_OPEN = 'aldine.outlineOpen';
 const PHONE = '(max-width: 640px)';
+/** The file name a downloaded PDF gets: the project's name without the characters file systems refuse. */
+const pdfFileName = (name: string) => `${(name || 'document').replace(/[\\/:*?"<>|]/g, '-')}.pdf`;
 const LAYOUT_ICONS = { editor: IconLayoutEditor, both: IconLayoutBoth, pdf: IconLayoutPdf };
 
 /** A text field that is not the code editor. */
@@ -2909,7 +2911,6 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           onKeyDown={zoomKeys(zoomPdf)}
         >
           <div className="pane__header">
-            {phone && shown === 'pdf' && phoneSwitch}
             <span className="pdf-status" data-testid="pdf-status">
               {agentTypesetting && compile.status !== 'compiling' ? (
                 <span data-testid="agent-typesetting"><span className="dot dot--busy" /> Typesetting the assistant’s edits…</span>
@@ -2969,7 +2970,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 title={`Show this line in the PDF (${keys.jump})`}
                 data-testid="jump-to-pdf"
               >
-                Jump<span className="jump__more"> to PDF</span> <span className="kbd">{keys.jump}</span>
+                <span>Jump<span className="jump__more"> to PDF</span></span> <span className="kbd">{keys.jump}</span>
               </button>
             )}
             <PdfPageNav store={pdfPages} onGo={(page) => pdfRef.current?.goToPage(page)} />
@@ -2989,7 +2990,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               <IconMoon />
             </button>
             {compile.result?.pdfUrl ? (
-              <a className="btn btn--ghost btn--small pdf-download" href={compile.result.pdfUrl} download={`${(project.name || 'document').replace(/[\\/:*?"<>|]/g, '-')}.pdf`} title="Download the PDF" aria-label="Download the PDF" data-testid="pdf-download"><IconDownload /></a>
+              <a className="btn btn--ghost btn--small pdf-download" href={compile.result.pdfUrl} download={pdfFileName(project.name)} title="Download the PDF" aria-label="Download the PDF" data-testid="pdf-download"><IconDownload /></a>
             ) : (
               <button className="btn btn--ghost btn--small pdf-download" disabled title="Typeset the document first to download its PDF" aria-label="Download the PDF" data-testid="pdf-download"><IconDownload /></button>
             )}
@@ -3004,6 +3005,51 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               <span className="auto-toggle__knob" />
               <span className="auto-toggle__label">Auto</span>
             </button>
+            {phone && (
+              // a phone's row holds the switch, the status and the page: the other controls are in here
+              <MenuButton
+                className="btn btn--ghost btn--small pdf-more"
+                label="PDF options"
+                ariaLabel="More PDF options"
+                title="More PDF options"
+                placement="bottom-end"
+                testId="pdf-more"
+                menuTestId="pdf-more-menu"
+                sheetTitle="PDF"
+                items={() => {
+                  const jumps: MenuEntry[] = [
+                    ...(hasPdf ? [{ id: 'source', label: 'Jump to source', onSelect: jumpToSource, testId: 'pdf-more-source' } as MenuEntry] : []),
+                    ...(activeFile && !previewing ? [{ id: 'jump', label: 'Show this line in the PDF', onSelect: () => jumpToPdf(), testId: 'pdf-more-jump' } as MenuEntry] : []),
+                  ];
+                  return [
+                    ...(jumps.length ? [...jumps, { kind: 'separator' } as MenuEntry] : []),
+                    { id: 'zoom-in', label: 'Zoom in', onSelect: () => zoomPdf(1), testId: 'pdf-more-zoom-in' },
+                    { id: 'zoom-out', label: 'Zoom out', onSelect: () => zoomPdf(-1), testId: 'pdf-more-zoom-out' },
+                    { id: 'zoom-fit', label: `Fit width (now ${Math.round(zoom * 100)}%)`, onSelect: () => zoomPdf(0), testId: 'pdf-more-zoom-fit' },
+                    { id: 'dark', label: 'Dark pages', role: 'checkbox', checked: darkPage, onSelect: toggleDarkPage, testId: 'pdf-more-dark' },
+                    { kind: 'separator' },
+                    {
+                      id: 'download',
+                      label: 'Download the PDF',
+                      disabled: !compile.result?.pdfUrl,
+                      testId: 'pdf-more-download',
+                      onSelect: () => {
+                        const a = document.createElement('a');
+                        a.href = compile.result!.pdfUrl!;
+                        a.download = pdfFileName(project.name);
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                      },
+                    },
+                    { id: 'auto', label: 'Auto-typeset', role: 'checkbox', checked: auto, onSelect: toggleAuto, testId: 'pdf-more-auto' },
+                  ];
+                }}
+              >
+                <IconEllipsis width={16} height={16} />
+              </MenuButton>
+            )}
+            {phone && shown === 'pdf' && phoneSwitch}
           </div>
           <PdfPane
             ref={pdfRef}

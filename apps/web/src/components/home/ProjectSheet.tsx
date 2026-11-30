@@ -18,6 +18,21 @@ export function pageRatio(thumb: Pick<ProjectThumb, 'w' | 'h'> | null | undefine
   return thumb && thumb.w > 0 && thumb.h > 0 ? thumb.h / thumb.w : A4;
 }
 
+/** The page ratio most typeset projects share; A4 when none is typeset. */
+export function commonRatio(projects: Pick<ProjectSummary, 'thumb'>[]): number {
+  const counts = new Map<string, { ratio: number; n: number }>();
+  for (const p of projects) {
+    if (!p.thumb) continue;
+    const ratio = pageRatio(p.thumb);
+    const key = String(Math.round(ratio * 50));
+    const c = counts.get(key);
+    if (c) c.n++; else counts.set(key, { ratio, n: 1 });
+  }
+  let best: { ratio: number; n: number } | null = null;
+  for (const c of counts.values()) if (!best || c.n > best.n) best = c;
+  return best?.ratio ?? pageRatio(null);
+}
+
 /** The stage of a row: as tall as its tallest page, at most A4. */
 export function stageRatio(ratios: number[]): number {
   return Math.min(A4, Math.max(0.3, ...ratios));
@@ -200,13 +215,16 @@ interface SheetProps {
   leaving?: boolean;
   /** Height to width of the stage its row stands on. */
   stage?: number;
+  /** Height to width of the title page drawn while the project has no typeset page. */
+  plainRatio?: number;
 }
 
-export const ProjectSheet = memo(function ProjectSheet({ p, accounts, myId, now, compact, tabIndex, actions, leaving, stage }: SheetProps) {
+export const ProjectSheet = memo(function ProjectSheet({ p, accounts, myId, now, compact, tabIndex, actions, leaving, stage, plainRatio = A4 }: SheetProps) {
   const metaId = useId();
   const link = useRef<HTMLAnchorElement>(null);
   const [thumbFailed, setThumbFailed] = useState(false);
   const thumb = !thumbFailed ? p.thumb : null;
+  const ratio = thumb ? pageRatio(thumb) : plainRatio;
   const unread = isUnread(p, myId);
   const failing = p.compile?.status === 'error';
   const ownerChip = ownerChipShown(p, accounts);
@@ -220,9 +238,9 @@ export const ProjectSheet = memo(function ProjectSheet({ p, accounts, myId, now,
   // Chips and the editor's name sit above the link's cover for their titles; a click on them still opens the project.
   const forward = () => link.current?.click();
   return (
-    <li className={`sheet${leaving ? ' is-leaving' : ''}${unread ? ' sheet--unread' : ''}`} data-testid={`project-card-${p.id}`} data-id={p.id} style={sheetVars(stage, pageRatio(thumb))}>
+    <li className={`sheet${leaving ? ' is-leaving' : ''}${unread ? ' sheet--unread' : ''}`} data-testid={`project-card-${p.id}`} data-id={p.id} style={sheetVars(stage, ratio)}>
       <div className="sheet__stage">
-        <span className={`sheet__paper${thumb ? ' sheet__paper--typeset' : ''}`} style={paperStyle(pageRatio(thumb))}>
+        <span className={`sheet__paper${thumb ? ' sheet__paper--typeset' : ''}`} style={paperStyle(ratio)}>
           {thumb ? <Thumbnail id={p.id} thumb={thumb} onFail={() => setThumbFailed(true)} /> : <TitlePage title={p.name} />}
           {failing && (
             <span className="sheet__status" data-testid={`compile-error-${p.id}`}>
@@ -416,17 +434,19 @@ export function TemplateSheet({ title, name, detail, kind, testId, onActivate, t
 }
 
 /** A ZIP on its way in: progress on the page, Cancel underneath while the upload can still be stopped. */
-export function ImportSheet({ name, state, progress, error, onCancel, testId, stage }: {
+export function ImportSheet({ name, state, progress, error, onCancel, testId, stage, ratio = A4 }: {
   name: string; state: 'uploading' | 'importing' | 'failed'; progress: number | null; error?: string; onCancel(): void; testId: string; stage?: number;
+  /** Height to width of its title page: the paper its section is mostly typeset on. */
+  ratio?: number;
 }) {
   const pct = progress === null ? null : Math.round(progress * 100);
   const label = state === 'failed' ? `Not imported: ${error ?? 'unknown error'}`
     : state === 'importing' ? 'Importing…'
       : pct === null ? 'Uploading…' : `Uploading ${pct}%`;
   return (
-    <li className={`sheet sheet--import${state === 'failed' ? ' sheet--failed' : ''}`} data-testid={testId} style={sheetVars(stage, A4)}>
+    <li className={`sheet sheet--import${state === 'failed' ? ' sheet--failed' : ''}`} data-testid={testId} style={sheetVars(stage, ratio)}>
       <div className="sheet__stage">
-        <span className="sheet__paper" style={paperStyle(A4)}>
+        <span className="sheet__paper" style={paperStyle(ratio)}>
           <TitlePage title={name} />
           {state !== 'failed' && (
             <span className="sheet__progress" role="progressbar" aria-label={`Importing ${name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={state === 'importing' ? 100 : pct ?? undefined}>

@@ -251,6 +251,7 @@
 .home-filter .seg__btn--active { color: var(--text); }
 .home-filter .seg__btn--active { background: var(--seg-thumb); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14), 0 0 0 0.5px rgba(0, 0, 0, 0.04); }
 :root[data-theme="dark"] .home-filter .seg__btn--active { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
+.shelf-page .home-filter .seg__btn--active:focus-visible { box-shadow: 0 0 0 2px var(--bg-app), 0 0 0 4px var(--accent); }
 .home-filter__count { color: inherit; font-variant-numeric: tabular-nums; font-weight: 500; }
 .shelf-note { margin: 0 0 20px; font-size: var(--text-s); color: var(--text-2); }
 
@@ -357,6 +358,8 @@
 .titlepage__bar { width: 56%; height: 1.3cqw; background: rgba(27, 27, 29, 0.12); margin-bottom: 1.8cqw; flex: none; }
 .titlepage__bar--short { width: 40%; }
 .titlepage__folio { position: absolute; left: 0; right: 0; bottom: 5.4cqw; font-size: 3.4cqw; color: rgba(27, 27, 29, 0.5); }
+/* the error pill sits where the folio is */
+.sheet__paper:has(.sheet__status) .titlepage__folio { display: none; }
 .titlepage--slide { justify-content: center; padding-top: 0; }
 .titlepage--slide .titlepage__title { font-size: 7.4cqw; -webkit-line-clamp: 2; }
 .titlepage--slide .titlepage__rule { margin: 3.5cqw 0; }
@@ -666,6 +669,9 @@
 .action-sheet__icon { flex: none; display: inline-flex; width: 20px; justify-content: center; color: var(--text-2); }
 .action-sheet__item--primary .action-sheet__icon { color: inherit; }
 .action-sheet__detail { margin-left: auto; color: var(--text-3); font-size: var(--text-s); }
+/* a checked item (Auto-typeset, a sort order) says so on the right, as the menu does */
+.action-sheet__check { margin-left: auto; display: inline-flex; color: var(--accent); }
+.action-sheet__detail + .action-sheet__check { margin-left: 8px; }
 .action-sheet__cancel { margin-top: var(--space-2); justify-content: center; background: var(--bg-hover); font-weight: 600; }
 
 /* ---------- sizes ---------- */
