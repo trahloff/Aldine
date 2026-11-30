@@ -91,7 +91,7 @@ import { asPng, droppedImagePath, freePath, KEPT_TYPES, labelsIn, lacksGraphicx,
 import PasteImageDialog from '../components/PasteImageDialog';
 import { toBase64 } from '../util/upload';
 import { SPELLCHECK, SPELLCHECK_LANG, spellLangKnown } from '../editor/spellcheck';
-import { LAYOUTS, readLayout, rememberLayout, revealLayout, shownLayout, type Layout } from '../util/layout';
+import { BOTH_MIN_WIDTH, LAYOUTS, readLayout, rememberLayout, revealLayout, shownLayout, type Layout } from '../util/layout';
 import { OPEN_BRANCH_MENU } from '../util/usePopover';
 
 type CompileStatus = 'idle' | 'compiling' | 'ok' | 'error';
@@ -600,6 +600,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   useEffect(() => pdfPages.subscribe(() => setPagesShown(pdfPages.get() !== null)), [pdfPages]);
   const [pdfOutlineAvailable, setPdfOutlineAvailable] = useState(false);
   const [pdfOutlineOpen, setPdfOutlineOpen] = useState(false);
+  const pdfOutlineToggle = useRef<HTMLButtonElement>(null);
+  const closePdfOutline = useCallback(() => {
+    setPdfOutlineOpen(false);
+    pdfOutlineToggle.current?.focus({ preventScroll: true });
+  }, []);
   const onPdfOutlineAvailable = useCallback((available: boolean) => {
     setPdfOutlineAvailable(available);
     if (!available) setPdfOutlineOpen(false);
@@ -3664,11 +3669,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 )}
                 <button className="btn btn--ghost btn--small btn--icon" onClick={() => zoomPdf(1)} aria-disabled={!hasPdf || undefined} {...(hasPdf ? tip('Zoom in', '+') : tip(NO_PDF))} aria-label="Zoom in"><IconPlus size="s" /></button>
               </div>
-              {pdfOutlineAvailable && hasPdf && (
+              {pdfOutlineAvailable && (
                 <button
                   type="button"
                   className="btn btn--ghost btn--small btn--icon pdf-outline-toggle"
-                  onClick={() => setPdfOutlineOpen((open) => !open)}
+                  ref={pdfOutlineToggle}
+                  onClick={() => pdfOutlineOpen ? closePdfOutline() : setPdfOutlineOpen(true)}
                   aria-label="PDF bookmarks"
                   aria-expanded={pdfOutlineOpen}
                   aria-controls="pdf-outline"
@@ -3770,7 +3776,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             onZoom={setZoom}
             darkPage={darkPage}
             outlineOpen={pdfOutlineOpen}
-            onOutlineOpenChange={setPdfOutlineOpen}
+            closeOutlineOnNavigate={winWidth < BOTH_MIN_WIDTH}
+            onOutlineClose={closePdfOutline}
             onOutlineAvailable={onPdfOutlineAvailable}
           />
         </section>

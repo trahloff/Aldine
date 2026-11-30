@@ -1649,6 +1649,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 /* too narrow for one row (a phone): what wraps sits at the right, under the controls it follows */
 @container (max-width: 347px) { .pane--preview > .pane__header { justify-content: flex-end; } }
 .pdf-dark-toggle--on { color: var(--accent-text); }
+.pdf-outline-toggle { width: 24px; padding: 0; justify-content: center; }
 
 /* The file tabs sit beside the preview's header row: both use --pane-bar-h so
    their bottom borders meet in one line across the split. */

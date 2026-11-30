@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { safeLinkUrl } from '../util/pdfLinks';
 
@@ -6,10 +7,11 @@ export type PdfOutlineItem = NonNullable<Awaited<ReturnType<PDFDocumentProxy['ge
 type Props = {
   items: PdfOutlineItem[];
   onNavigate(dest: NonNullable<PdfOutlineItem['dest']>): void;
+  onOpenLink(): void;
   onClose(): void;
 };
 
-function Entries({ items, onNavigate }: Pick<Props, 'items' | 'onNavigate'>) {
+function Entries({ items, onNavigate, onOpenLink }: Omit<Props, 'onClose'>) {
   return (
     <ol className="pdf-outline__list">
       {items.map((item, index) => {
@@ -36,6 +38,7 @@ function Entries({ items, onNavigate }: Pick<Props, 'items' | 'onNavigate'>) {
                 href={url}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={onOpenLink}
                 title={title}
                 data-testid="pdf-outline-item"
               >
@@ -46,7 +49,7 @@ function Entries({ items, onNavigate }: Pick<Props, 'items' | 'onNavigate'>) {
                 {title}
               </span>
             )}
-            {children.length > 0 && <Entries items={children} onNavigate={onNavigate} />}
+            {children.length > 0 && <Entries items={children} onNavigate={onNavigate} onOpenLink={onOpenLink} />}
           </li>
         );
       })}
@@ -54,9 +57,16 @@ function Entries({ items, onNavigate }: Pick<Props, 'items' | 'onNavigate'>) {
   );
 }
 
-export default function PdfOutline({ items, onNavigate, onClose }: Props) {
+export default function PdfOutline({ onClose, ...entries }: Props) {
+  const panel = useRef<HTMLElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    (panel.current?.querySelector<HTMLElement>('button.pdf-outline__entry, a.pdf-outline__entry') ?? close.current)?.focus();
+  }, []);
+
   return (
     <aside
+      ref={panel}
       id="pdf-outline"
       className="pdf-outline"
       aria-label="PDF bookmarks"
@@ -71,6 +81,7 @@ export default function PdfOutline({ items, onNavigate, onClose }: Props) {
       <div className="pdf-outline__header">
         <span className="pdf-outline__title">PDF bookmarks</span>
         <button
+          ref={close}
           type="button"
           className="pdf-outline__close"
           aria-label="Close PDF bookmarks"
@@ -82,7 +93,7 @@ export default function PdfOutline({ items, onNavigate, onClose }: Props) {
         </button>
       </div>
       <nav className="pdf-outline__tree" aria-label="Bookmark navigation">
-        <Entries items={items} onNavigate={onNavigate} />
+        <Entries {...entries} />
       </nav>
     </aside>
   );
