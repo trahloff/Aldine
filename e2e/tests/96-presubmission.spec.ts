@@ -90,7 +90,7 @@ test.describe('check before submission', () => {
       await expect(hidden.getByTestId('presub-item')).toHaveCount(1);
 
       const marks = await (await request.get(`/api/projects/${id}/file?branch=main&path=submission.checked`)).text();
-      expect(marks).toMatch(/^[0-9a-f]{16}\tdismissed\t[^\t]+\t\d{4}-\d{2}-\d{2}\tmain\.tex:5 [^\t]*\tQuoted on purpose in the threat model$/m);
+      expect(marks).toMatch(/^[0-9a-f]{16}\tdismissed\t[^\t]+\t\d{4}-\d{2}-\d{2}\tmain\.tex:5 [^\t]*\tQuoted on purpose in the threat model\t[0-9a-f]{64}$/m);
       expect(marks).toMatch(/^[0-9a-f]{16}\tchecked\t/m);
       const log = await (await request.get(`/api/projects/${id}/log?branch=main`)).json();
       expect(log[0].message).toBe('Mark a pre-submission check item as checked by hand');
@@ -116,6 +116,13 @@ test.describe('check before submission', () => {
       // reopening brings an item back
       await panel.getByTestId('presub-reopen').first().click();
       await expect(hidden.getByTestId('presub-item')).toHaveCount(2);
+
+      // any change to any project file reopens a hidden-text decision, grouped under one hint
+      expect((await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'notes.txt', content: 'unrelated\n' } })).ok()).toBeTruthy();
+      await panel.getByTestId('presub-refresh').click();
+      await expect(hidden.getByTestId('presub-item')).toHaveCount(3);
+      await expect(panel.getByTestId('presub-check-again')).toContainText('Check again: 1 item was marked before the project last changed');
+      await expect(hidden.getByTestId('presub-mark-ignored')).toContainText('The project changed since this was');
     } finally {
       await cleanup(request, id);
     }
