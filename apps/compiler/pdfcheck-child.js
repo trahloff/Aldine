@@ -115,7 +115,7 @@ async function main() {
   }
   const px = (s) => Math.ceil((s.w * DPI) / 72) * Math.ceil((s.h * DPI) / 72);
   const renderable = sizes.filter((s) => s.w > 0 && s.h > 0 && px(s) <= MAX_PIXELS).map((s) => s.n);
-  const tooLarge = sizes.length - renderable.length;
+  const tooLarge = sizes.filter((s) => s.w > 0 && s.h > 0 && px(s) > MAX_PIXELS).length;
   if (tooLarge) out({ t: 'note', text: `${tooLarge} page${tooLarge === 1 ? ' is' : 's are'} too large to render at ${DPI} dpi; only their drawing attributes were checked.` });
 
   let a = null, b = null;
