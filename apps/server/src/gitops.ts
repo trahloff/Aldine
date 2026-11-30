@@ -8,6 +8,7 @@ import { repoDir, branchDir, git, readMeta, removeTree } from './store.js';
 import { spawn } from 'node:child_process';
 import { BRANCH_RE, isHiddenPath } from './util.js';
 import { noteStorageChanged } from './storage.js';
+import { stripAttestation } from './attestation.js';
 
 export interface BranchInfo { name: string; current?: boolean; head: string; message: string; date: string }
 
@@ -54,10 +55,18 @@ export async function createBranch(id: string, name: string, from = 'main'): Pro
   if (name === 'main') throw new Error('main already exists');
   return withRepoLock(id, async () => {
     const g = git(repoDir(id));
+    // a base is a branch, never a commit: an old commit would bring back marks reopened since (docs/PRESUBMISSION.md)
+    if (!(await isBranch(id, from))) throw new Error(`No branch named ${from}`);
     const dir = branchDir(id, name);
     fs.mkdirSync(path.dirname(dir), { recursive: true });
-    await g.raw(['worktree', 'add', '-b', name, dir, from]);
+    await g.raw(['worktree', 'add', '-b', name, dir, `refs/heads/${from}`]);
   });
+}
+
+/** Whether `name` is a local branch (refs/heads/<name>), not a tag, a remote ref or a commit. */
+export async function isBranch(id: string, name: string): Promise<boolean> {
+  if (!BRANCH_RE.test(name) || name.includes('..')) return false;
+  return gitPlumb(repoDir(id), ['show-ref', '--verify', '--quiet', `refs/heads/${name}`]).then(() => true, () => false);
 }
 
 /**
@@ -289,7 +298,7 @@ function authorArg(a: CommitAuthor | undefined): string[] {
  * simple-git refuses a supplied env that carries the operator's GIT_EDITOR.
  */
 async function commitArgv(g: ReturnType<typeof git>, message: string, author: CommitAuthor | undefined, paths?: string[]): Promise<string> {
-  const args = ['--literal-pathspecs', 'commit', '-m', message, ...authorArg(author)];
+  const args = ['--literal-pathspecs', 'commit', '-m', stripAttestation(message), ...authorArg(author)];
   if (paths?.length) args.push('--', ...paths);
   await g.raw(args);
   return (await g.revparse(['HEAD'])).trim();
@@ -411,7 +420,10 @@ export interface FileSnapshot { path: string; content: string | Buffer }
  * is pointed at the committed blobs so status does not read them as staged
  * reversals. An unborn branch (no HEAD) falls back to a working-tree commit.
  */
-export async function commitSnapshotHeld(id: string, branch: string, files: FileSnapshot[], message: string, author?: CommitAuthor): Promise<{ committed: boolean; hash?: string; files: string[] }> {
+/** `attest` adds a trailer bound to the commit's own tree and parent (attestation.ts); every other message has such trailers stripped. */
+export interface CommitOptions { attest?: (tree: string, parent: string) => string }
+
+export async function commitSnapshotHeld(id: string, branch: string, files: FileSnapshot[], message: string, author?: CommitAuthor, opts: CommitOptions = {}): Promise<{ committed: boolean; hash?: string; files: string[] }> {
   if (!files.length) return { committed: false, files: [] };
   const dir = await ensureWorktree(id, branch);
   const head = await gitPlumb(dir, ['rev-parse', '--verify', '--quiet', 'HEAD']).then((h) => h.trim(), () => '');
@@ -443,7 +455,8 @@ export async function commitSnapshotHeld(id: string, branch: string, files: File
     const tree = (await gitPlumb(dir, ['write-tree'], { env })).trim();
     const who = author && authorName(author) ? authorIdent(author) : null;
     const ident: Record<string, string> = who ? { GIT_AUTHOR_NAME: who.name, GIT_AUTHOR_EMAIL: who.email } : {};
-    const hash = (await gitPlumb(dir, ['commit-tree', tree, '-p', head, '-m', message], { env: ident })).trim();
+    const body = stripAttestation(message) + (opts.attest ? `\n\n${opts.attest(tree, head)}` : '');
+    const hash = (await gitPlumb(dir, ['commit-tree', tree, '-p', head, '-m', body], { env: ident })).trim();
     // The worktree's HEAD is the branch ref; the old value guards against a
     // ref that moved underneath (impossible under the repo lock, fatal if not).
     await gitPlumb(dir, ['update-ref', 'HEAD', hash, head]);
@@ -463,14 +476,14 @@ export async function commitSnapshotHeld(id: string, branch: string, files: File
  * write's delta and nothing else, whatever lands on disk meanwhile. `before`
  * null = the file did not exist. Callers hold the repo lock.
  */
-export async function commitWriteHeld(id: string, branch: string, files: Array<{ path: string; before: string | Buffer | null; after: string }>, message: string, author?: CommitAuthor): Promise<{ committed: boolean; hash?: string; files: string[] }> {
+export async function commitWriteHeld(id: string, branch: string, files: Array<{ path: string; before: string | Buffer | null; after: string }>, message: string, author?: CommitAuthor, opts: CommitOptions = {}): Promise<{ committed: boolean; hash?: string; files: string[] }> {
   const typed = files.filter((f) => f.before !== null).map((f) => ({ path: f.path, content: f.before as string | Buffer }));
   if (typed.length) {
     const taken = takeWriters(id, branch, typed.map((f) => f.path));
     const signed = signedBy('aldine: autosave', undefined, taken);
     await commitSnapshotHeld(id, branch, typed, signed.message, signed.author).catch((err) => { restoreWriters(id, branch, taken); throw err; });
   }
-  return commitSnapshotHeld(id, branch, files.map((f) => ({ path: f.path, content: f.after })), message, author);
+  return commitSnapshotHeld(id, branch, files.map((f) => ({ path: f.path, content: f.after })), message, author, opts);
 }
 
 /** commitWriteHeld under Claude: the commit pair every agent write makes. */
@@ -592,7 +605,7 @@ export function checkpoint(id: string, branch: string, message: string, author?:
     const g = git(await ensureWorktree(id, branch));
     const tree = (rev: string) => g.revparse([`${rev}^{tree}`]).then((t) => t.trim());
     if ((await tree(base)) === (await tree(head))) return r;
-    const args = ['commit', '--allow-empty', '-m', message, ...authorArg(author)];
+    const args = ['commit', '--allow-empty', '-m', stripAttestation(message), ...authorArg(author)];
     await g.raw(args);
     return { committed: true, hash: (await g.revparse(['HEAD'])).trim() };
   });
@@ -1130,7 +1143,10 @@ export class RevertRefusedError extends Error {}
  * nothing is committed. A merge is undone against its first parent: what it
  * brought into this branch goes, the branch's own line stays.
  */
-export async function revertCommits(id: string, branch: string, hashes: string[], message: string, author?: CommitAuthor): Promise<{ ok: boolean; hash?: string }> {
+/** A revert that would change a file `refuse` named: nothing was changed. */
+export class RevertTouchesError extends Error {}
+
+export async function revertCommits(id: string, branch: string, hashes: string[], message: string, author?: CommitAuthor, refuse?: (paths: string[]) => string | null): Promise<{ ok: boolean; hash?: string }> {
   if (!hashes.length || hashes.some((h) => !/^[0-9a-f]{4,40}$/.test(h))) throw new Error('bad commit hash');
   return withRepoLock(id, async () => {
     const dir = await ensureWorktree(id, branch);
@@ -1165,6 +1181,17 @@ export async function revertCommits(id: string, branch: string, hashes: string[]
         ? `Could not revert "${title}" (${at.slice(0, 7)}) — later edits overlap it. Undo them by hand (History shows both diffs), then revert again`
         : 'Could not revert cleanly — later edits overlap these changes. Undo them by hand (History shows both diffs), then revert again');
     }
+    if (refuse) {
+      // what the revert would change, however the hashes were listed
+      const staged = (await g.raw(['diff', '--cached', '--no-renames', '--name-only', '-z'])).split('\0').filter(Boolean);
+      const hit = refuse(staged);
+      if (hit) {
+        await g.raw(['revert', '--abort']).catch(() => {});
+        await g.raw(['reset', '--merge', 'HEAD']).catch(() => {});
+        await g.raw(['revert', '--quit']).catch(() => {});
+        throw new RevertTouchesError(hit);
+      }
+    }
     const status = await g.status();
     if (status.staged.length === 0 && status.files.length === 0) return { ok: false };
     return { ok: true, hash: await commitArgv(g, message, author) };
@@ -1178,6 +1205,57 @@ export async function commitAuthors(id: string, hashes: string[]): Promise<strin
   if (!hashes.length || hashes.some((h) => !/^[0-9a-f]{4,40}$/.test(h))) throw new Error('bad commit hash');
   const raw = await git(repoDir(id)).raw(['show', '-s', '--format=%an', ...hashes]).catch(() => '');
   return raw.split('\n').map((l) => l.trim()).filter(Boolean);
+}
+
+/** Commits on `branch` after `hash`, and the files changed since it other than `ignore`. */
+export async function changesSince(id: string, branch: string, hash: string, ignore: string[] = []): Promise<{ commits: number; files: number } | null> {
+  if (!/^[0-9a-f]{40}$/.test(hash) || !BRANCH_RE.test(branch) || branch.includes('..')) return null;
+  const g = git(repoDir(id));
+  try {
+    const commits = Number((await g.raw(['rev-list', '--count', `${hash}..refs/heads/${branch}`])).trim()) || 0;
+    const names = (await g.raw(['diff', '--name-only', hash, `refs/heads/${branch}`, '--'])).split('\n').map((l) => l.trim()).filter((f) => f && !ignore.includes(f));
+    return { commits, files: names.length };
+  } catch { return null; }
+}
+
+/** The newest commits on `branch` that changed `file` and carry an attestation trailer, with the lines they added there. */
+export async function attestedCommits(id: string, branch: string, file: string, limit: number): Promise<Array<{ hash: string; time: number; subject: string; added: string[] }>> {
+  if (!BRANCH_RE.test(branch) || branch.includes('..')) return [];
+  const g = git(repoDir(id));
+  const raw = await g.raw(['--literal-pathspecs', 'log', `-${limit}`, '--format=%H%x1f%ct%x1f%s', '--grep=^Aldine-Attested-by:', `refs/heads/${branch}`, '--', file]).catch(() => '');
+  const out: Array<{ hash: string; time: number; subject: string; added: string[] }> = [];
+  for (const line of raw.split('\n')) {
+    const [hash, time, subject] = line.split('\x1f');
+    if (!/^[0-9a-f]{40}$/.test(hash ?? '')) continue;
+    const diff = await g.raw(['--literal-pathspecs', 'show', '--format=', '--unified=0', '--no-color', hash, '--', file]).catch(() => '');
+    const added = diff.split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++')).map((l) => l.slice(1).replace(/\r$/, '')).slice(0, 20);
+    out.push({ hash, time: Number(time) || 0, subject: subject ?? '', added });
+  }
+  return out;
+}
+
+/** The paths a commit changed (for a merge, against its first parent). */
+export async function pathsOfCommit(id: string, hash: string): Promise<string[]> {
+  if (!/^[0-9a-f]{4,40}$/.test(hash)) return [];
+  const raw = await git(repoDir(id)).raw(['show', '-m', '--first-parent', '--name-only', '--format=', hash, '--']).catch(() => '');
+  return raw.split('\n').map((l) => l.trim()).filter(Boolean);
+}
+
+export interface CommitDetails { tree: string; parent: string; time: number; message: string }
+
+/** Tree, first parent, committer time (seconds) and full message of each commit, by hash. */
+export async function commitDetails(id: string, hashes: string[]): Promise<Map<string, CommitDetails>> {
+  const out = new Map<string, CommitDetails>();
+  const want = [...new Set(hashes)].filter((h) => /^[0-9a-f]{40}$/.test(h));
+  for (let i = 0; i < want.length; i += 200) {
+    const raw = await git(repoDir(id)).raw(['show', '-s', '--no-walk=unsorted', '--format=%H%x1f%T%x1f%P%x1f%ct%x1f%B%x1e', ...want.slice(i, i + 200)]).catch(() => '');
+    for (const rec of raw.split('\x1e')) {
+      const f = rec.replace(/^\n+/, '').split('\x1f');
+      if (f.length < 5 || !/^[0-9a-f]{40}$/.test(f[0])) continue;
+      out.set(f[0], { tree: f[1], parent: f[2].split(' ')[0] ?? '', time: Number(f[3]) || 0, message: f.slice(4).join('\x1f') });
+    }
+  }
+  return out;
 }
 
 /** Unified patch for a single commit (handles root commits, which have no parent).

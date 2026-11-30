@@ -1377,6 +1377,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       const target = reply_index === undefined ? c : c.replies[reply_index];
       if (!target) return fail(`Thread ${comment_id} has ${c.replies.length} replies (reply_index counts from 0)`);
       if (!writtenForMe(target)) return fail(`${target.author} wrote that, not you or an assistant for you: reply instead`);
+      if (suggestion !== undefined && suggestion !== null) assertNotVerifiedMarks(c.file);
       const next = await comments.editComment(meta.id, comment_id, { ...(body !== undefined ? { body } : {}), ...(suggestion !== undefined ? { suggestion: suggestion === null ? null : suggestion.replace(/\r\n?/g, '\n') } : {}) }, reply_index);
       if (!next) return fail(noComment(comment_id));
       bumpCommentsSignal(meta.id, next.branch);

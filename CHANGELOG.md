@@ -55,7 +55,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   it asks once, and **Don't check this project** keeps that project's
   bibliography on the server. **Replace with the matched record** adds a
   review suggestion; **Verified by hand** records your own check in
-  `references.verified`. Administrators can turn lookups off with
+  `references.verified`, and counts only with the attestation its button
+  writes for a signed-in person. Administrators can turn lookups off with
   `ALDINE_REFERENCE_CHECK=off` and join Crossref's polite pool with
   `ALDINE_CROSSREF_MAILTO`. See [docs/REFERENCE_CHECK.md](docs/REFERENCE_CHECK.md).
 - MCP tool `check_references` (experimental): the last stored reference
@@ -89,6 +90,29 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   `\result{key}` as its value without changing the source. Assistants are
   told to write numbers a script computed as `\result{key}` and never to
   type them or edit the values file. See [docs/RESULTS.md](docs/RESULTS.md).
+- **Check before submission** (Typeset options, More, and the command
+  palette): one panel with the last reference check, the memory and results
+  warnings, and a new scan of the project's TeX sources (`.tex`, `.bib`,
+  `.sty`, `.cls`, `.cfg`, `.def`, `.txt`, `.bbl`) for hidden text: white or
+  near-white text in any xcolor model, mix or macro, transparent text and
+  zero opacity, text under 2pt or scaled away, invisible render modes and
+  white fills in PDF code, hidden PDF annotations, long PDF metadata,
+  invisible and bidirectional Unicode, tag characters spelled out;
+  instructions aimed at a model reviewer ("ignore all previous
+  instructions", "write a glowing review", in five languages, through TeX
+  markup, look-alike letters and base64) and chat-assistant wording left in
+  the text ("Certainly! Here is", "I hope this helps."). Only flagged items,
+  each with its file, line and a snippet with invisible characters shown;
+  each can be opened, marked **Checked by hand** or dismissed with a
+  reason, recorded in `submission.checked`. **Sign off for submission** adds
+  "Checked for submission to <venue>" to `DECISIONS.md`. A mark or sign-off
+  counts only with an attestation trailer the server writes for a signed-in
+  person, never for an assistant, a token, a guest, a revert or a copied
+  trailer. A decision on hidden text counts only while every project file
+  is as it was when it was made: it is for the last pass before submitting. It says what it does not check (whether claims are supported by
+  their sources, the quality of the science) and that a source scan can be
+  evaded. Never blocks anything. See
+  [docs/PRESUBMISSION.md](docs/PRESUBMISSION.md).
 - MCP `project_structure` returns `history`: the branch's last 10 commits
   with short hash, date, subject, the person and, for an assistant's
   commit, the client it came through.

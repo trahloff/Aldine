@@ -1,3 +1,4 @@
+import { canonicalPath } from './presubmission-marks.js';
 import crypto from 'node:crypto';
 import { clean } from './bib.js';
 import { bibField, unescapeHtml } from './bibtext.js';
@@ -750,10 +751,9 @@ export function parseVerified(text: string): VerifiedLine[] {
   return out;
 }
 
-/** Whether a project path is the marks file, as a case-insensitive file system would read it. */
+/** Whether a project path is the marks file, however it is spelled (canonicalPath). */
 export function isVerifiedPath(rel: unknown): boolean {
-  if (typeof rel !== 'string') return false;
-  return rel.replace(/\\/g, '/').replace(/^(\.\/)+/, '').replace(/\/+$/, '').toLowerCase() === VERIFIED_FILE;
+  return typeof rel === 'string' && canonicalPath(rel) === VERIFIED_FILE;
 }
 
 /**
@@ -763,9 +763,14 @@ export function isVerifiedPath(rel: unknown): boolean {
  * newline stays untouched, and the new line goes in before it. A new file
  * starts with the header.
  */
-export function withVerifiedLine(raw: string | null, line: Omit<VerifiedLine, 'line'>): string {
+/** The line a mark is written as: what its attestation covers. */
+export function verifiedLineText(line: Omit<VerifiedLine, 'line'>): string {
   const safe = (x: string) => x.replace(/[\t\r\n]+/g, ' ').trim();
-  const content = [line.key, line.hash, safe(line.person), line.date].join('\t');
+  return [line.key, line.hash, safe(line.person), line.date].join('\t');
+}
+
+export function withVerifiedLine(raw: string | null, line: Omit<VerifiedLine, 'line'>): string {
+  const content = verifiedLineText(line);
   if (raw === null || raw === '') return [...VERIFIED_HEADER, content].join('\n') + '\n';
   const eol = raw.includes('\r\n') ? '\r\n' : '\n';
   const parts = raw.match(/[^\n]*\n|[^\n]+$/g) ?? [];
@@ -779,24 +784,23 @@ export function withVerifiedLine(raw: string | null, line: Omit<VerifiedLine, 'l
   return parts.slice(0, -1).join('') + content + eol + parts[parts.length - 1];
 }
 
-/** Who git says last wrote a line of the marks file. */
-export interface MarkAuthor { committed: boolean; author: string; agent: boolean }
+/** What git and the attestation trailer say about a line of the marks file (attestation-read.ts). */
+export interface MarkAuthor { committed: boolean; agent: boolean; attester: { id: string; name: string } | null }
 
 /**
- * The marks that count, each with the commit author who vouches for it:
- * the line is committed, by a named person (not an assistant, not the
- * anonymous "Aldine" autosave) who is the person the line names, and the
- * hash matches the entry as it is now. A later line for the same key wins.
+ * The marks that count, each with the person who vouches for it: the
+ * commit that last changed the line carries a valid attestation, which only
+ * "Verified by hand" writes under a person's account, and the hash matches
+ * the entry as it is now. The verifier shown is the attester, not the name
+ * in the line. A later line for the same key wins.
  */
 export function countingMarks(lines: VerifiedLine[], blame: (line: number) => MarkAuthor | undefined, currentHash: (key: string) => string | undefined): Map<string, VerifiedLine & { by: string }> {
   const out = new Map<string, VerifiedLine & { by: string }>();
   for (const l of lines) {
     const who = blame(l.line);
-    if (!who || !who.committed || who.agent) continue;
-    const by = who.author.trim();
-    if (!by || by === 'Aldine' || by !== l.person) continue;
+    if (!who || !who.committed || !who.attester) continue;
     if (currentHash(l.key) !== l.hash) continue;
-    out.set(l.key, { ...l, by });
+    out.set(l.key, { ...l, by: who.attester.name });
   }
   return out;
 }
