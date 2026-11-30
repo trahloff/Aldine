@@ -118,6 +118,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   commit, the client it came through.
 
 ### Fixed
+- The open-file tab strip is as tall as the preview's header beside it,
+  so the two bars end on one line across the split (#437).
 - Enter on a line ending in `\begin{…}` closes the environment after its
   brace, once. With the caret before the `}` that came with `{`, as after
   typing an environment's name, the `\end{…}` went in front of that brace,
