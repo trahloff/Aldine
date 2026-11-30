@@ -377,8 +377,9 @@ async function runCompileInner(projectId: string, branch: string, agent: boolean
 
   type Raw = Partial<Omit<CompileResult, 'pdfUrl'>> & { error?: string; pdfFresh?: boolean; synctexFresh?: boolean };
   const stopped = () => (stoppedUpTo.get(`${projectId}::${branch}`) ?? 0) >= request;
-  // What the PDF check records as typeset: the files after the flush, before TeX reads them.
-  const snapshot = pdfcheck.modeOf(meta) !== 'off' ? await projectSnapshot(projectId, branch).catch(() => null) : null;
+  // What the PDF check records as typeset: the files after the flush, hashed while TeX reads them
+  // (not awaited here: a first snapshot of a large project must not hold up the typeset).
+  const snapshot = pdfcheck.modeOf(meta) !== 'off' ? projectSnapshot(projectId, branch).catch(() => null) : Promise.resolve(null);
   // The engines date the PDF by the branch head's commit, so an unchanged project typesets to the same bytes.
   const sourceDateEpoch = await branchHeadTime(projectId, branch);
   // The SyncTeX file goes with the rest of the output.

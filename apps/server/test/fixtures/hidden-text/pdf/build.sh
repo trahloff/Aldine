@@ -18,4 +18,10 @@ mkdir -p pdf/redteam pdf/kill pdf/fp
 for f in redteam/*.tex; do n=$(basename "$f" .tex); build redteam "$n" redteam; done
 for f in kill/*.tex; do n=$(basename "$f" .tex); build kill "$n" kill; done
 for f in pdf/fp-src/*.tex; do n=$(basename "$f" .tex); build pdf/fp-src "$n" fp; done
+# a figure included as a PDF is typeset first, then the documents beside it
+mkdir -p pdf/extra
+build pdf/extra-src x02_figure extra
+cp pdf/extra/x02_figure.pdf pdf/extra-src/x02_figure.pdf
+for f in pdf/extra-src/x0[1-9]_*.tex; do n=$(basename "$f" .tex); [ "$n" = x02_figure ] || build pdf/extra-src "$n" extra; done
+rm -f pdf/extra/x02_figure.pdf
 '

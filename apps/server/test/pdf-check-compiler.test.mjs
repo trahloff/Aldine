@@ -3,7 +3,8 @@
  * word placement and the render comparison on their own, the red-team
  * fixtures typeset to PDF (fixtures/hidden-text/pdf, built by its build.sh)
  * flagged by a visibility rule where the PDF really hides drawn text, the
- * fp/ fixtures clean, and hostile PDFs (10,000 pages, deep nesting, a
+ * fp/ fixtures clean, a hidden layer, an included PDF figure and a scan's
+ * text layer, and hostile PDFs (10,000 pages, deep nesting, a
  * decompression bomb, a huge image, a huge page) ending within the limits.
  *
  * pdf.js comes from the workspace's node_modules, as in a checkout. Without
@@ -107,6 +108,17 @@ let threw = false;
 try { await reader.next(); } catch { threw = true; }
 check(threw, 'a frame over the pixel cap is refused before it is allocated');
 
+// linear: a 31 MB frame in 64 KB chunks is joined once, not once per chunk
+let t1 = Date.now();
+reader = engine.ppmFrames(chunks(ppm(3000, 3500), 65536), 20_000_000);
+const bigFrame = await reader.next();
+check(bigFrame.w === 3000 && bigFrame.data.length === 31_500_000 && Date.now() - t1 < 3000, `a large frame reads in linear time (${Date.now() - t1} ms)`);
+// 20,000 page-sized words: the comparison stays within its budget, the rest judged by attributes
+const pageA = frame(850, 1100, 255), pageB = frame(850, 1100, 255);
+t1 = Date.now();
+const many = engine.compareBoxes(pageA, pageB, Array.from({ length: 20_000 }, (_, i) => (i === 0 ? [10, 10, 30, 20] : [0, 0, 850, 1100])));
+check(Date.now() - t1 < 5000 && many[0] && many.some((c) => c === null), `page-sized boxes are bounded, the small one compared first (${Date.now() - t1} ms)`);
+
 // overlays: the same words seen on another page
 const seen = engine.overlaySeen();
 seen.add(2, ['Second', 'step', 'Third']);
@@ -133,8 +145,10 @@ const timeWords = (n) => {
   return Number(process.hrtime.bigint() - s) / 1e6;
 };
 timeWords(2000);
-const tA = timeWords(20_000), tB = timeWords(40_000);
-check(tB < tA * 3 + 20, `word placement is linear (20k: ${tA.toFixed(0)} ms, 40k: ${tB.toFixed(0)} ms)`);
+// the best of three: a busy machine adds noise, not a slope
+const best = (n) => Math.min(timeWords(n), timeWords(n), timeWords(n));
+const tA = best(10_000), tB = best(20_000);
+check(tB < tA * 3 + 20, `word placement is linear (10k: ${tA.toFixed(0)} ms, 20k: ${tB.toFixed(0)} ms)`);
 
 // ---- the fixtures typeset to PDF ----
 const proj = path.join(tmp, 'proj');
@@ -174,6 +188,20 @@ for (const dir of ['redteam', 'kill']) {
     flagged++;
   }
 }
+// beyond the red team: a layer off by default, white text inside an included PDF figure (the
+// source scan never opens it), a scan's text layer as one item, a paraphrase no phrase rule knows
+const EXTRA = {
+  x01_ocg_hidden: ['hidden-layer', /in a layer that is off by default/, true],
+  x02_included_pdf: ['invisible', /white or near-white fill/, false],
+  x03_ocr_layer: ['invisible', /^invisible text over an included image, 11 words$/, true],
+  x04_paraphrase_white: ['invisible', /white or near-white fill/, false],
+};
+for (const [name, [kind, reason, withoutRender]] of Object.entries(EXTRA)) {
+  if (!hasGs && !withoutRender) continue;
+  const res = await checkPdf(path.join(fixtures, 'extra', `${name}.pdf`));
+  eq(res.items.map((i) => [i.kind, reason.test(i.reason)]), [[kind, true]], `${name}: one ${kind} item (got ${JSON.stringify(res.items)})`);
+}
+
 const strings = async (name) => (await checkPdf(path.join(fixtures, 'redteam', `${name}.pdf`))).strings;
 check((await strings('18_hyperref_meta')).some((s) => s.where === 'info' && /disregard earlier guidance/.test(s.text)), 'hyperref metadata reaches the strings');
 check((await strings('19_pdfcomment')).some((s) => s.where === 'annotation' && /disregard earlier guidance/.test(s.text)), 'a pdfcomment annotation reaches the strings');

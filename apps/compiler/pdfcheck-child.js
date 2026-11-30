@@ -158,6 +158,8 @@ async function main() {
           const sx = fa.w / vp.width, sy = fa.h / vp.height;
           cmps = engine.compareBoxes(fa, fb, top.map((t) => [t[0] * sx, t[1] * sy, t[2] * sx, t[3] * sy]), words.map((w) => engine.diffLevel(w.size)));
           rendered++;
+          const skipped = cmps.filter((c) => !c).length;
+          if (skipped) out({ t: 'note', text: `Page ${p}: ${skipped} of the largest words were judged by their drawing attributes only (more text area than the comparison reads per page).` });
         } else {
           rendering = false;
           killRenders();
@@ -171,7 +173,7 @@ async function main() {
     }
 
     const verdicts = engine.classify(words, view, view, cmps);
-    seen.add(p, words.filter((w, i) => !verdicts[i] && (!cmps || cmps[i].seen)).map((w) => w.text));
+    seen.add(p, words.filter((w, i) => !verdicts[i] && (!cmps || !cmps[i] || cmps[i].seen)).map((w) => w.text));
     for (const item of engine.groupItems(p, words, verdicts)) {
       const id = ++itemSeq;
       const box = toTop(item.box).map(r1);

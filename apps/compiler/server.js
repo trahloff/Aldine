@@ -752,6 +752,7 @@ async function pdfCheckSources(body) {
   const { abs, st } = pdfcheck.pdfInProject(absDir, body.pdf);
   if (typeof body.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(body.sha256)) throw new Error('invalid sha256');
   const points = Array.isArray(body.points) ? body.points.slice(0, 300) : [];
+  if (st.size > pdfcheck.CEILING.maxBytes) return { ok: true, sources: points.map(() => null) };
   const now = crypto.createHash('sha256').update(fs.readFileSync(abs)).digest('hex');
   if (now !== body.sha256) return { ok: true, changed: true, sources: points.map(() => null) };
   const synctexAbs = abs.replace(/\.pdf$/i, '.synctex.gz');

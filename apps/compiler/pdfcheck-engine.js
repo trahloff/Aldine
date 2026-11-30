@@ -375,35 +375,52 @@ function paintContext(words, paints) {
  */
 function ppmFrames(iterable, maxPixels) {
   const it = iterable[Symbol.asyncIterator]();
-  let buf = Buffer.alloc(0);
+  // chunks are kept as they come and joined once per frame: joining on every
+  // chunk would copy a frame once per chunk
+  const chunks = [];
+  let total = 0;
   let done = false;
   async function fill(n) {
-    while (buf.length < n && !done) {
+    while (total < n && !done) {
       const r = await it.next();
       if (r.done) { done = true; break; }
-      buf = buf.length ? Buffer.concat([buf, r.value]) : Buffer.from(r.value);
+      chunks.push(Buffer.from(r.value));
+      total += r.value.length;
     }
-    return buf.length >= n;
+    return total >= n;
+  }
+  /** The first `n` bytes, taken off the front. */
+  function take(n) {
+    const out = Buffer.allocUnsafe(n);
+    let at = 0;
+    while (at < n) {
+      const c = chunks[0];
+      const k = Math.min(c.length, n - at);
+      c.copy(out, at, 0, k);
+      at += k;
+      if (k === c.length) chunks.shift(); else chunks[0] = c.subarray(k);
+    }
+    total -= n;
+    return out;
   }
   return {
     async next() {
-      // header: "P6" whitespace width whitespace height whitespace maxval single-whitespace
-      if (!(await fill(2))) return null;
+      // header: "P6" whitespace width whitespace height whitespace maxval single-whitespace, under 256 bytes
+      if (!(await fill(1))) return null;
+      await fill(256);
+      const firsts = [];
+      for (let k = 0, got = 0; k < chunks.length && got < 256; k++) { firsts.push(chunks[k]); got += chunks[k].length; }
+      const head = Buffer.concat(firsts).subarray(0, Math.min(total, 256));
       let pos = 0;
       const tokens = [];
       while (tokens.length < 4) {
-        if (pos >= buf.length && !(await fill(pos + 1))) return null;
-        if (pos > 256) throw new Error('bad PPM header');
-        const c = buf[pos];
-        if (c === 0x23) { // comment to end of line
-          while (true) { if (pos >= buf.length && !(await fill(pos + 1))) return null; if (buf[pos] === 0x0a) break; pos++; if (pos > 256) throw new Error('bad PPM header'); }
-          continue;
-        }
+        if (pos >= head.length) throw new Error('bad PPM header');
+        const c = head[pos];
+        if (c === 0x23) { while (pos < head.length && head[pos] !== 0x0a) pos++; continue; }
         if (c === 0x20 || c === 0x0a || c === 0x0d || c === 0x09) { pos++; continue; }
         let tok = '';
-        while (true) {
-          if (pos >= buf.length && !(await fill(pos + 1))) break;
-          const d = buf[pos];
+        while (pos < head.length) {
+          const d = head[pos];
           if (d === 0x20 || d === 0x0a || d === 0x0d || d === 0x09 || d === 0x23) break;
           tok += String.fromCharCode(d);
           pos++;
@@ -417,11 +434,8 @@ function ppmFrames(iterable, maxPixels) {
       if (!Number.isInteger(w) || !Number.isInteger(h) || w <= 0 || h <= 0 || w * h > maxPixels) throw new Error('PPM frame too large');
       const size = w * h * 3;
       if (!(await fill(pos + size))) return null;
-      const data = buf.subarray(pos, pos + size);
-      // the frame is copied out so the rest of the buffer can be released
-      const frame = { w, h, data: Buffer.from(data) };
-      buf = buf.subarray(pos + size);
-      return frame;
+      take(pos);
+      return { w, h, data: take(size) };
     },
   };
 }
@@ -446,23 +460,44 @@ const MIN_DIFF_PIXELS = 3;
 function compareBoxes(withText, withoutText, boxes, levels) {
   const { w, h } = withText;
   const a = withText.data, b = withoutText.data;
-  return boxes.map((px, k) => {
-    const level = levels ? levels[k] : DIFF_LEVEL;
+  const out = new Array(boxes.length).fill(null);
+  const rect = boxes.map((px) => {
     const x0 = Math.max(0, Math.floor(px[0]) - 1), y0 = Math.max(0, Math.floor(px[1]) - 1);
     const x1 = Math.min(w, Math.ceil(px[2]) + 1), y1 = Math.min(h, Math.ceil(px[3]) + 1);
-    if (x1 <= x0 || y1 <= y0) return { seen: false, offFrame: true, diff: 0, backdrop: null };
+    return [x0, y0, x1, y1, Math.max(0, x1 - x0) * Math.max(0, y1 - y0)];
+  });
+  // smallest boxes first, within a budget of samples per page: a page of
+  // page-sized words cannot make the comparison quadratic, and what runs out
+  // of budget is the largest text, the least likely to be hidden
+  const order = rect.map((_, k) => k).sort((p, q) => rect[p][4] - rect[q][4]);
+  let budget = Math.max(COMPARE_BUDGET_MIN, COMPARE_BUDGET_FRAMES * w * h);
+  for (const k of order) {
+    const [x0, y0, x1, y1, area] = rect[k];
+    if (area === 0) { out[k] = { seen: false, offFrame: true, diff: 0, backdrop: null }; continue; }
+    // a box over MAX_BOX_SAMPLES is sampled on a grid; its glyphs are large in proportion
+    const step = area > MAX_BOX_SAMPLES ? Math.ceil(Math.sqrt(area / MAX_BOX_SAMPLES)) : 1;
+    const cost = Math.ceil(area / (step * step));
+    if (cost > budget) continue;
+    budget -= cost;
+    const level = levels ? levels[k] : DIFF_LEVEL;
     let diff = 0, n = 0, r = 0, g = 0, bl = 0;
-    for (let y = y0; y < y1; y++) {
+    for (let y = y0; y < y1; y += step) {
       let i = (y * w + x0) * 3;
-      for (let x = x0; x < x1; x++, i += 3) {
+      for (let x = x0; x < x1; x += step, i += 3 * step) {
         const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2]));
         if (d >= level) diff++;
         r += b[i]; g += b[i + 1]; bl += b[i + 2]; n++;
       }
     }
-    return { seen: diff >= MIN_DIFF_PIXELS, offFrame: false, diff, backdrop: n ? [r / n, g / n, bl / n] : null };
-  });
+    out[k] = { seen: diff >= MIN_DIFF_PIXELS, offFrame: false, diff, backdrop: n ? [r / n, g / n, bl / n] : null };
+  }
+  return out;
 }
+
+/** Samples compared per page: this many frames' worth, at least COMPARE_BUDGET_MIN. */
+const COMPARE_BUDGET_FRAMES = 4;
+const COMPARE_BUDGET_MIN = 4_000_000;
+const MAX_BOX_SAMPLES = 250_000;
 
 // ---------------------------------------------------------------------------
 // Why a word is not seen, and items
@@ -502,6 +537,7 @@ const letters = (s) => (s.match(/\p{L}/gu) || []).length;
  */
 function classify(words, view, media, cmps) {
   return words.map((w, i) => {
+    // a word the comparison had no budget for is judged by its attributes, as on a page not rendered
     const cmp = cmps ? cmps[i] : null;
     // punctuation alone hides no text: a period below a pixel is not a finding
     if (!/[\p{L}\p{N}]/u.test(w.text)) return null;

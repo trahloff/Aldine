@@ -460,11 +460,12 @@ async function runCheck(projectId: string, branch: string, rootFile: string, rel
 /**
  * Called after a typeset whose PDF is complete (shown, not cut short):
  * records what it was typeset from and, when the project checks every
- * typeset, checks it in the background. `snapshot` is the project snapshot
- * taken before the typeset started. Never throws.
+ * typeset, checks it in the background. `snapshotOf` is the project snapshot
+ * taken as the typeset started. Never throws.
  */
-export async function afterTypeset(projectId: string, branch: string, snapshot: string | null): Promise<void> {
+export async function afterTypeset(projectId: string, branch: string, snapshotOf: Promise<string | null>): Promise<void> {
   try {
+    const snapshot = await snapshotOf;
     const meta = await store.readMeta(projectId);
     const mode = modeOf(meta);
     if (mode === 'off') return;
