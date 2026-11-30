@@ -79,13 +79,17 @@ test.describe('preview header', () => {
     try {
       // two-digit page count, the widest the header gets in practice
       const pages = Array.from({ length: 25 }, (_, i) => `\\section{Part ${i + 1}}\nWords on page ${i + 1}.\n\\newpage\n`).join('');
-      expect((await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: `\\documentclass{article}\n\\begin{document}\n${pages}\\end{document}\n` } })).ok()).toBeTruthy();
+      expect((await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: `\\documentclass{article}\n\\usepackage{hyperref}\n\\begin{document}\n${pages}\\end{document}\n` } })).ok()).toBeTruthy();
       await page.setViewportSize({ width: 1024, height: 700 });
       await openProject(page, id);
       const header = page.locator('.pane--preview > .pane__header');
       await expect(header).toBeVisible({ timeout: 15_000 });
       // typeset: the status then carries the time and the page count
       await expectTypesetOk(page);
+      const bookmarks = header.getByTestId('pdf-outline-toggle');
+      await expect(bookmarks).toBeVisible();
+      await expect(bookmarks).toHaveCSS('width', '24px');
+      await expect(bookmarks).toHaveCSS('padding', '0px');
       const m = await header.evaluate((el) => ({
         pane: Math.round(el.getBoundingClientRect().width),
         height: Math.round(el.getBoundingClientRect().height),
@@ -96,7 +100,7 @@ test.describe('preview header', () => {
       expect(m.height, JSON.stringify(m)).toBeLessThanOrEqual(36);
       expect(m.overflow, JSON.stringify(m)).toBe(false);
       // the compact toggles fit in that row too
-      for (const testId of ['pdf-dark-toggle', 'pdf-download', 'auto-toggle']) {
+      for (const testId of ['pdf-outline-toggle', 'pdf-dark-toggle', 'pdf-download', 'auto-toggle']) {
         const box = await header.getByTestId(testId).boundingBox();
         const row = (await header.boundingBox())!;
         expect(box, testId).not.toBeNull();

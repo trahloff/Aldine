@@ -80,7 +80,7 @@ import { asPng, freePath, KEPT_TYPES, labelsIn, lacksGraphicx, pastedImagePath, 
 import PasteImageDialog from '../components/PasteImageDialog';
 import { toBase64 } from '../util/upload';
 import { SPELLCHECK, SPELLCHECK_LANG, spellLangKnown } from '../editor/spellcheck';
-import { LAYOUTS, readLayout, rememberLayout, revealLayout, shownLayout, type Layout } from '../util/layout';
+import { BOTH_MIN_WIDTH, LAYOUTS, readLayout, rememberLayout, revealLayout, shownLayout, type Layout } from '../util/layout';
 
 type CompileStatus = 'idle' | 'compiling' | 'ok' | 'error';
 /** `outdated`: the branch's last run, shown on open until a typeset brings
@@ -438,6 +438,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const [pdfPages] = useState(createPdfPagesStore);
   const [pdfOutlineAvailable, setPdfOutlineAvailable] = useState(false);
   const [pdfOutlineOpen, setPdfOutlineOpen] = useState(false);
+  const pdfOutlineToggle = useRef<HTMLButtonElement>(null);
+  const closePdfOutline = useCallback(() => {
+    setPdfOutlineOpen(false);
+    pdfOutlineToggle.current?.focus({ preventScroll: true });
+  }, []);
   const onPdfOutlineAvailable = useCallback((available: boolean) => {
     setPdfOutlineAvailable(available);
     if (!available) setPdfOutlineOpen(false);
@@ -2985,11 +2990,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 <span>Jump<span className="jump__more"> to PDF</span></span> <span className="kbd">{keys.jump}</span>
               </button>
             )}
-            {pdfOutlineAvailable && hasPdf && (
+            {pdfOutlineAvailable && (
               <button
                 type="button"
                 className="btn btn--ghost btn--small pdf-outline-toggle"
-                onClick={() => setPdfOutlineOpen((open) => !open)}
+                ref={pdfOutlineToggle}
+                onClick={() => pdfOutlineOpen ? closePdfOutline() : setPdfOutlineOpen(true)}
                 title={pdfOutlineOpen ? 'Hide PDF bookmarks' : 'Show PDF bookmarks'}
                 aria-label="PDF bookmarks"
                 aria-expanded={pdfOutlineOpen}
@@ -3105,7 +3111,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             onZoom={setZoom}
             darkPage={darkPage}
             outlineOpen={pdfOutlineOpen}
-            onOutlineOpenChange={setPdfOutlineOpen}
+            closeOutlineOnNavigate={winWidth < BOTH_MIN_WIDTH}
+            onOutlineClose={closePdfOutline}
             onOutlineAvailable={onPdfOutlineAvailable}
           />
         </section>
