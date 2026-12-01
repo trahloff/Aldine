@@ -439,6 +439,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const [pdfOutlineAvailable, setPdfOutlineAvailable] = useState(false);
   const [pdfOutlineOpen, setPdfOutlineOpen] = useState(false);
   const pdfOutlineToggle = useRef<HTMLButtonElement>(null);
+  const pdfHeaderRef = useRef<HTMLDivElement>(null);
+  const [pdfMoreNeeded, setPdfMoreNeeded] = useState(false);
+  const pdfHeaderFullWidth = useRef(0);
   const closePdfOutline = useCallback(() => {
     setPdfOutlineOpen(false);
     pdfOutlineToggle.current?.focus({ preventScroll: true });
@@ -2157,6 +2160,26 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       setCopying(false);
     }
   };
+  useLayoutEffect(() => {
+    const header = pdfHeaderRef.current;
+    if (!header) return;
+    const measure = () => {
+      if (phone) {
+        pdfHeaderFullWidth.current = 0;
+        setPdfMoreNeeded(false);
+      } else if (pdfMoreNeeded) {
+        setPdfMoreNeeded(header.clientWidth < pdfHeaderFullWidth.current);
+      } else {
+        pdfHeaderFullWidth.current = header.scrollWidth;
+        setPdfMoreNeeded(header.scrollWidth > header.clientWidth);
+      }
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [project, phone, pdfMoreNeeded, pdfOutlineAvailable, hasPdf, activeFile, previewing, compile.result?.pdfUrl, auto, darkPage, zoom]);
+
   if (!project) return loadError ? <ProjectUnavailable projectId={id} error={loadError} onRetry={() => setLoadTry((n) => n + 1)} /> : <div className="editor-shell" />;
 
   /** Signed in again over the editor: everything that was refused asks again. */
@@ -2927,7 +2950,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           data-pdf={compile.result?.pdfUrl || undefined}
           onKeyDown={zoomKeys(zoomPdf)}
         >
-          <div className="pane__header">
+          <div className="pane__header" ref={pdfHeaderRef} data-pdf-overflow={pdfMoreNeeded || undefined}>
             <span className="pdf-status" data-testid="pdf-status">
               {agentTypesetting && compile.status !== 'compiling' ? (
                 <span data-testid="agent-typesetting"><span className="dot dot--busy" /> Typesetting the assistant’s edits…</span>
@@ -3037,8 +3060,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               <span className="auto-toggle__knob" />
               <span className="auto-toggle__label">Auto</span>
             </button>
-            {phone && (
-              // a phone's row holds the switch, the status and the page: the other controls are in here
+            {(phone || pdfMoreNeeded) && (
+              // A phone or overfull preview row puts secondary controls in More.
               <MenuButton
                 className="btn btn--ghost btn--small pdf-more"
                 label="PDF options"
@@ -3055,6 +3078,14 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   ];
                   return [
                     ...(jumps.length ? [...jumps, { kind: 'separator' } as MenuEntry] : []),
+                    ...(pdfMoreNeeded && pdfOutlineAvailable ? [{
+                      id: 'bookmarks',
+                      label: pdfOutlineOpen ? 'Hide PDF bookmarks' : 'Show PDF bookmarks',
+                      role: 'checkbox' as const,
+                      checked: pdfOutlineOpen,
+                      onSelect: () => setPdfOutlineOpen((open) => !open),
+                      testId: 'pdf-more-bookmarks',
+                    }] : []),
                     { id: 'zoom-in', label: 'Zoom in', onSelect: () => zoomPdf(1), testId: 'pdf-more-zoom-in' },
                     { id: 'zoom-out', label: 'Zoom out', onSelect: () => zoomPdf(-1), testId: 'pdf-more-zoom-out' },
                     { id: 'zoom-fit', label: `Fit width (now ${Math.round(zoom * 100)}%)`, onSelect: () => zoomPdf(0), testId: 'pdf-more-zoom-fit' },

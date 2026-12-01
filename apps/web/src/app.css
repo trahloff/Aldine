@@ -942,7 +942,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 @container (max-width: 660px) { .pdf-status__verb { display: none; } }
 @container (max-width: 596px) { .auto-toggle__label { display: none; } }
 @container (max-width: 562px) { .pane__header > .pdf-words { display: none; } }
-@container (max-width: 472px) { .jump__more { display: none; } }
+@container (max-width: 472px) { .pane--preview > .pane__header { gap: 4px; } .jump__more { display: none; } }
 .jump__source, .pdf-outline-toggle { width: 24px; padding: 0; justify-content: center; }
 .pdf-download { width: 24px; padding: 0; justify-content: center; }
 .pdf-dark-toggle { width: 24px; padding: 0; justify-content: center; }
@@ -2153,6 +2153,8 @@ button.pdf-outline__entry, a.pdf-outline__entry { cursor: pointer; }
   .typeset-short--ok .typeset-short__text { display: none; }
   .typeset-short { min-width: 24px; text-align: center; }
 }
+/* At desktop pane widths, the same overflow menu takes the secondary actions. */
+.pane--preview > .pane__header[data-pdf-overflow] > :is(.jump__source, [data-testid="jump-to-pdf"], .pdf-outline-toggle, .zoom, .pdf-dark-toggle, .pdf-download, .auto-toggle) { display: none; }
 /* A phone's PDF row has room for the status, the page, the … menu and the
    switch; the menu holds the jumps, the zoom, Dark pages, Download and Auto-typeset. */
 .pdf-more { width: 24px; padding: 0; justify-content: center; }
