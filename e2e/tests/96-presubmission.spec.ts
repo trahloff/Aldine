@@ -30,6 +30,8 @@ test.describe('check before submission', () => {
         expect((await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path, content } })).ok()).toBeTruthy();
       }
       expect((await request.post(`/api/projects/${id}/commit`, { data: { branch: 'main', message: 'Paper', author: 'Ada' } })).ok()).toBeTruthy();
+      // the source scan's items only: the typeset PDF has its own spec (97-pdf-check)
+      expect((await request.patch(`/api/projects/${id}`, { data: { pdfCheck: 'on-demand' } })).ok()).toBeTruthy();
 
       const client = new Client({ name: 'aldine-e2e-presubmission', version: '0.0.0' });
       await client.connect(new StreamableHTTPClientTransport(new URL(`${baseURL}/mcp`), {
@@ -122,7 +124,7 @@ test.describe('check before submission', () => {
       await panel.getByTestId('presub-signoff-button').click();
       await expect(panel.getByTestId('presub-signoff-latest')).toContainText('Signed off for submission to JMLR');
       const decisions = await (await request.get(`/api/projects/${id}/file?branch=main&path=DECISIONS.md`)).text();
-      expect(decisions).toMatch(/\| \d{4}-\d{2}-\d{2} \| Checked for submission to JMLR \| Pre-submission checks run; 3 items left open \| [^|]+ \|\n$/);
+      expect(decisions).toMatch(/\| \d{4}-\d{2}-\d{2} \| Checked for submission to JMLR \| Pre-submission checks run; 3 items left open( \(the typeset PDF was not checked\))? \| [^|]+ \|\n$/);
     } finally {
       await cleanup(request, id);
     }

@@ -7,7 +7,7 @@ import { chordConflict, chordFor, chordFromEvent, chordProblem, formatChord, isD
 import { SPELL_LANGS } from '../editor/spellcheck';
 
 interface Props {
-  project: Pick<ProjectSummary, 'id' | 'name' | 'rootFile' | 'engine' | 'stopOnFirstError' | 'manualCommits' | 'agentSync' | 'isOwner' | 'remote'>;
+  project: Pick<ProjectSummary, 'id' | 'name' | 'rootFile' | 'engine' | 'stopOnFirstError' | 'manualCommits' | 'agentSync' | 'isOwner' | 'remote' | 'pdfCheck' | 'pdfCheckDefault'>;
   /** The instance offers the agent push and pull (ALDINE_MCP_SYNC): the owner's switch shows. */
   agentSyncOffered?: boolean;
   files: TreeEntry[];
@@ -33,6 +33,8 @@ interface Props {
   onSetStopOnFirstError(on: boolean): Promise<void>;
   onSetManualCommits(on: boolean): Promise<void>;
   onSetAgentSync?(on: boolean): Promise<void>;
+  /** null: follow the server's default. */
+  onSetPdfCheck?(mode: 'auto' | 'on-demand' | null): Promise<void>;
   onToggleAutoTypeset(): void;
   onToggleVim(): void;
   /** Opened from the palette's shortcut command: scroll to that section. */
@@ -145,7 +147,7 @@ function ShortcutRow({ id, label }: { id: ShortcutId; label: string }) {
  * remembers on its own is kept apart. Every change saves on its own; there is
  * no Save button.
  */
-export default function ProjectSettings({ project, files, mainDocs, autoTypeset, vim, spellcheck, spellLang, onToggleSpellcheck, onSetSpellLang, importNote, canConfigure = true, onClose, onRename, onSetRoot, onSetEngine, onSetStopOnFirstError, onSetManualCommits, onSetAgentSync, agentSyncOffered, onToggleAutoTypeset, onToggleVim, focus, readOnly = false, yourName, onSetYourName, viewOnly = false }: Props) {
+export default function ProjectSettings({ project, files, mainDocs, autoTypeset, vim, spellcheck, spellLang, onToggleSpellcheck, onSetSpellLang, importNote, canConfigure = true, onClose, onRename, onSetRoot, onSetEngine, onSetStopOnFirstError, onSetManualCommits, onSetAgentSync, onSetPdfCheck, agentSyncOffered, onToggleAutoTypeset, onToggleVim, focus, readOnly = false, yourName, onSetYourName, viewOnly = false }: Props) {
   const [name, setName] = useState(project.name);
   const appearance = useAppearance();
   const [compiler, setCompiler] = useState<CompilerInfo | null>(null);
@@ -256,6 +258,29 @@ export default function ProjectSettings({ project, files, mainDocs, autoTypeset,
               <option value="manual">When I commit</option>
             </select>
           </Row>
+          {onSetPdfCheck && project.pdfCheckDefault && project.pdfCheckDefault !== 'off' && (
+            <Row
+              label="Check the typeset PDF"
+              htmlFor="settings-pdf-check"
+              hint={(project.pdfCheck ?? project.pdfCheckDefault) === 'auto'
+                ? 'After every complete typeset, for text drawn but not visible; results in Check before submission'
+                : 'Only when you press Check the typeset PDF in Check before submission'}
+            >
+              <select
+                id="settings-pdf-check"
+                className="input"
+                value={project.pdfCheck ?? 'default'}
+                onChange={(e) => void onSetPdfCheck(e.target.value === 'default' ? null : e.target.value as 'auto' | 'on-demand')}
+                disabled={readOnly || !project.isOwner}
+                title={project.isOwner ? undefined : 'Only the owner can change this'}
+                data-testid="settings-pdf-check"
+              >
+                <option value="default">{project.pdfCheckDefault === 'auto' ? 'After every typeset (server default)' : 'When I ask (server default)'}</option>
+                <option value="auto">After every typeset</option>
+                <option value="on-demand">When I ask</option>
+              </select>
+            </Row>
+          )}
           {agentSyncOffered && onSetAgentSync && (
             <Row
               label="Let assistants push and pull"

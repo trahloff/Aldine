@@ -13,6 +13,15 @@
  *                        latexindent: { available: true, version } | { available: false, error } }
  *   GET  /catalog  -> { ok, generatedAt, classes: [{ id, cls, kind, license, sample }] }
  *   POST /format   { text, indent?, ext? } -> { ok, text } | { ok: false, reason, error }  (format.js)
+ *   POST /pdf-check { projectDir, pdf, maxBytes?, maxPages?, timeoutMs? } -> JSON only (pdfcheck.js)
+ *   POST /pdf-check/synctex { projectDir, rootFile, pdf, sha256, points: [{ page, x, y }] } ->
+ *     { ok, sources: [{ file, line } | null] }: SyncTeX for each point, only while the PDF on
+ *     disk is still the one with that SHA-256
+ *
+ * A /compile body may carry sourceDateEpoch (seconds): pdfTeX and XeTeX get it
+ * as SOURCE_DATE_EPOCH, without FORCE_SOURCE_DATE, so an unchanged document
+ * typesets to the same bytes while \today stays today. LuaTeX would date
+ * \today by it too, so LuaLaTeX typesets are not reproducible.
  *
  * The compiler shares the projects volume (read) and an output cache volume
  * (write) with the app server, so no file transfer is needed.
@@ -31,6 +40,7 @@ const { getCatalog } = require('./catalog.js');
 const preamble = require('./preamble.js');
 const thumbnail = require('./thumbnail.js');
 const formatter = require('./format.js');
+const pdfcheck = require('./pdfcheck.js');
 
 const PORT = process.env.PORT ? Number(process.env.PORT) : 4020;
 const DATA_DIR = process.env.DATA_DIR || path.resolve(__dirname, '../../.data');
@@ -537,7 +547,18 @@ async function compileInner(body, job) {
   // unchanged document "recompiles" in ~a second instead of a full rebuild.
   const pre = await preamble.prepare({ projectRoot: absDir, cwd: path.join(absDir, rootDir), outAbs, base, rootPath: path.join(absDir, rootFile), engine });
   let usingFormat = pre.use;
-  const optsFor = (withFormat) => ({ cwd: absDir, detached: true, env: { ...process.env, HOME: process.env.HOME || '/tmp', max_print_line: '10000', ...(withFormat ? pre.env : {}) } });
+  // the dates and /ID pdfTeX and XeTeX write: an unchanged project gives the same PDF (FORCE_SOURCE_DATE
+  // stays unset, so \today and \time are the typeset's own). LuaTeX takes \year, \today and \time
+  // from SOURCE_DATE_EPOCH whatever FORCE_SOURCE_DATE says, so it does not get it.
+  const epoch = engine !== 'lualatex' && Number.isInteger(body.sourceDateEpoch) && body.sourceDateEpoch > 0 && body.sourceDateEpoch < 2 ** 33 ? { SOURCE_DATE_EPOCH: String(body.sourceDateEpoch) } : {};
+  const optsFor = (withFormat) => {
+    const env = { ...process.env, HOME: process.env.HOME || '/tmp', max_print_line: '10000', ...(withFormat ? pre.env : {}) };
+    // whatever the service itself was started with: only the request decides the epoch
+    delete env.SOURCE_DATE_EPOCH;
+    delete env.FORCE_SOURCE_DATE;
+    Object.assign(env, epoch);
+    return { cwd: absDir, detached: true, env };
+  };
   let runOpts = optsFor(usingFormat);
   // Freshness reference on the SAME filesystem clock as the outputs: a file
   // touched now. Comparing output mtimes against Date.now() needs slack for
@@ -661,7 +682,10 @@ async function compileInner(body, job) {
   // document and wrote a fresh PDF is shown even when it logged errors, so it
   // is rendered too. A run that halted, timed out or wrote nothing keeps the
   // previous image.
-  const complete = ok || (!haltOnError && !timedOut && !stopped && isFresh(pdfPath) && !/no output PDF file produced|No pages of output/i.test(log));
+  // a PDF the engine finished: its header and an %%EOF at its end (a crashed engine, or TeX writing the file
+  // itself through \openout, leaves something else)
+  const finished = wellFormedPdf(pdfPath);
+  const complete = finished && (ok || (!haltOnError && !timedOut && !stopped && isFresh(pdfPath) && !/no output PDF file produced|No pages of output/i.test(log)));
   if (complete) thumbnail.schedule(outAbs, base);
   const synctexPath = path.join(absDir, rootDir, OUT_SUBDIR, `${base}.synctex.gz`);
   return {
@@ -672,6 +696,8 @@ async function compileInner(body, job) {
     // paths relative to the project dir; the app server serves them
     pdf: fs.existsSync(pdfPath) ? rel(`${base}.pdf`) : null,
     pdfFresh: isFresh(pdfPath),
+    // the typeset went to the end and wrote a finished PDF: what the PDF check reads
+    pdfComplete: complete,
     synctex: fs.existsSync(synctexPath) ? rel(`${base}.synctex.gz`) : null,
     synctexFresh: isFresh(synctexPath),
     log: clipLog(log),
@@ -681,6 +707,25 @@ async function compileInner(body, job) {
     preambleCache,
     ...(draft ? { draft: true, needsFullRun } : {}),
   };
+}
+
+/** Whether `file` starts with a PDF header and ends with an end-of-file marker in its last 1 KB. */
+function wellFormedPdf(file) {
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const size = fs.fstatSync(fd).size;
+    const head = Buffer.alloc(5);
+    if (fs.readSync(fd, head, 0, 5, 0) !== 5 || head.toString('latin1') !== '%PDF-') return false;
+    const n = Math.min(size, 1024);
+    const tail = Buffer.alloc(n);
+    fs.readSync(fd, tail, 0, n, size - n);
+    return tail.includes('%%EOF');
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
 }
 
 /** SyncTeX forward (code->pdf) and inverse (pdf->code) lookups. */
@@ -728,8 +773,38 @@ async function synctex(body) {
   return { ok: true, records };
 }
 
+/** SyncTeX for points of a checked PDF, refused once the PDF on disk is another one. */
+async function pdfCheckSources(body) {
+  const absDir = projectRoot(body.projectDir);
+  const { abs, st } = pdfcheck.pdfInProject(absDir, body.pdf);
+  if (typeof body.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(body.sha256)) throw new Error('invalid sha256');
+  const points = Array.isArray(body.points) ? body.points.slice(0, 300) : [];
+  if (st.size > pdfcheck.CEILING.maxBytes) return { ok: true, sources: points.map(() => null) };
+  const now = await new Promise((resolve, reject) => {
+    const h = crypto.createHash('sha256');
+    fs.createReadStream(abs).on('data', (c) => h.update(c)).on('end', () => resolve(h.digest('hex'))).on('error', reject);
+  });
+  if (now !== body.sha256) return { ok: true, changed: true, sources: points.map(() => null) };
+  const synctexAbs = abs.replace(/\.pdf$/i, '.synctex.gz');
+  let fresh = false;
+  try { fresh = fs.statSync(synctexAbs).mtimeMs >= st.mtimeMs - 5000; } catch { fresh = false; }
+  if (!fresh) return { ok: true, sources: points.map(() => null) };
+  const sources = [];
+  const deadline = Date.now() + 30_000;
+  for (const p of points) {
+    const ok = p && Number.isInteger(p.page) && p.page > 0 && Number.isFinite(p.x) && Number.isFinite(p.y);
+    if (!ok || Date.now() > deadline) { sources.push(null); continue; }
+    try {
+      const r = await synctex({ projectDir: body.projectDir, rootFile: body.rootFile, direction: 'inverse', page: p.page, x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 });
+      const rec = r.records.find((x) => typeof x.input === 'string' && Number.isInteger(x.line) && x.line > 0);
+      sources.push(rec ? { file: rec.input, line: rec.line } : null);
+    } catch { sources.push(null); }
+  }
+  return { ok: true, sources };
+}
+
 const server = http.createServer(async (req, res) => {
-  if (req.method === 'GET' && req.url === '/health') return json(res, 200, { ok: true, texlive, thumbnails: thumbnail.rendererName(), latexindent: formatter.info() });
+  if (req.method === 'GET' && req.url === '/health') return json(res, 200, { ok: true, texlive, thumbnails: thumbnail.rendererName(), latexindent: formatter.info(), pdfCheck: await pdfcheck.info() });
   if (req.method === 'GET' && (req.url === '/catalog' || req.url.startsWith('/catalog?'))) {
     return getCatalog().then((c) => json(res, 200, c), (err) => json(res, 500, { ok: false, error: String(err && err.message || err) }));
   }
@@ -758,6 +833,22 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === 'POST' && (req.url === '/pdf-check' || req.url === '/pdf-check/synctex')) {
+    let raw = '';
+    let over = false;
+    req.on('data', (d) => { if (over) return; raw += d; if (raw.length > 256 * 1024) { over = true; raw = ''; } });
+    req.on('end', async () => {
+      if (over) return json(res, 400, { ok: false, error: 'request too large' });
+      try {
+        const body = JSON.parse(raw || '{}');
+        json(res, 200, req.url === '/pdf-check' ? await pdfcheck.check(projectRoot(body.projectDir), body) : await pdfCheckSources(body));
+      } catch (err) {
+        json(res, 400, { ok: false, error: String(err && err.message || err) });
+      }
+    });
+    return;
+  }
+
   if (req.method === 'POST' && (req.url === '/compile' || req.url === '/synctex' || req.url === '/stop')) {
     let raw = '';
     req.on('data', (d) => { raw += d; });
@@ -779,10 +870,10 @@ const server = http.createServer(async (req, res) => {
 
 // The log parsers are pure and worth testing without a TeX Live image; the
 // server only starts when this file is run directly (the image's CMD).
-module.exports = { parseLog, parseBibLog, latexmkFailure, invalidRootFile, documentBodyReached, clipLog, preambleIdle: preamble.idle, thumbnailsIdle: thumbnail.idle };
+module.exports = { wellFormedPdf, parseLog, parseBibLog, latexmkFailure, invalidRootFile, documentBodyReached, clipLog, preambleIdle: preamble.idle, thumbnailsIdle: thumbnail.idle };
 
 if (require.main === module) {
-  Promise.allSettled([probeTexLive(), thumbnail.probe(), formatter.probe()]).then(() => {
+  Promise.allSettled([probeTexLive(), thumbnail.probe(), formatter.probe(), pdfcheck.probeGs()]).then(() => {
     const li = formatter.info();
     server.listen(PORT, () => console.log(`[compiler] listening on :${PORT}, data=${DATA_DIR}, texlive=${texlive.release} (${texlive.scheme}), thumbnails=${thumbnail.rendererName()}, latexindent=${li.available ? li.version : `none (${li.error})`}`));
   });

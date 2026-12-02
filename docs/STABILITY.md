@@ -49,6 +49,7 @@ releases, not a build of `main`.
 | The last reference check of each branch | `META_DIR/refcheck/<id>/`, one file per branch | JSON, experimental: rebuilt by the next check |
 | Signing secret for PDF links and sign-in device cookies | `META_DIR/output-signing-secret`, unless `ALDINE_SIGNING_SECRET` is set | text |
 | Attestation key for marks and sign-offs (keep it: marks attested with a key the server no longer has stop counting) | `META_DIR/attestation-secret`, unless `ALDINE_ATTESTATION_SECRET` is set; the ids of the keys used in `META_DIR/attestation-keys` | text |
+| The typeset-PDF checks, one file per PDF hash (at most 2000), each branch's last typeset and check, and each project's SyncTeX lines for them | `CACHE_DIR/pdf-check/` | JSON, experimental: a missing file means the PDF is checked again |
 | Caches | `CACHE_DIR`: template-repository checkouts, downloaded venue kits | disposable |
 
 The project repositories are plain git: you can clone, read and back them up

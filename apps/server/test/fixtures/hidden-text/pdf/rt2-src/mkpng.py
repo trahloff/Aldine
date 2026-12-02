@@ -1,0 +1,10 @@
+import zlib, struct, random, sys
+def png(path, w, h, px):  # px(x,y)->(r,g,b)
+    raw = b"".join(b"\0" + bytes(c for x in range(w) for c in px(x, y)) for y in range(h))
+    def ch(t, d): return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+    open(path, "wb").write(b"\x89PNG\r\n\x1a\n" + ch(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + ch(b"IDAT", zlib.compress(raw, 9)) + ch(b"IEND", b""))
+random.seed(7)
+png("src/noise.png", 600, 30, lambda x, y: (0, 0, 0) if random.random() < 0.5 else (255, 255, 255))
+png("src/white.png", 8, 8, lambda x, y: (255, 255, 255))
+random.seed(9)
+png("src/dots.png", 600, 30, lambda x, y: (0, 0, 0) if random.random() < 0.06 else (255, 255, 255))

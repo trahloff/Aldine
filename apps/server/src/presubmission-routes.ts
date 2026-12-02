@@ -3,6 +3,8 @@ import * as gitops from './gitops.js';
 import type * as auth from './auth.js';
 import { BRANCH_RE } from './util.js';
 import { presubmissionView, markItem, signOff, PresubmissionError, type Attester } from './presubmission.js';
+import { queueCheck, modeOf } from './pdfcheck.js';
+import * as store from './store.js';
 import { attesterOf } from './attestation-read.js';
 import { presubmissionLimiter, clientKey } from './ratelimit.js';
 
@@ -12,7 +14,8 @@ import { presubmissionLimiter, clientKey } from './ratelimit.js';
  * a view scans the whole branch. Marking, dismissing and signing off are
  * POSTs outside TOKEN_PROJECT_WRITES and GUEST_ROUTES, refused here to
  * tokens and guests as well: only these routes write the attestation that
- * makes a mark or a sign-off count. Each answers with the new view.
+ * makes a mark or a sign-off count. Checking the typeset PDF is refused to
+ * them the same way. Each answers with the new view.
  */
 export function registerPresubmissionRoutes(app: FastifyInstance, deps: {
   reqUser: (req: any) => auth.PublicUser | null;
@@ -59,6 +62,19 @@ export function registerPresubmissionRoutes(app: FastifyInstance, deps: {
     const reason = typeof req.body?.reason === 'string' ? req.body.reason : '';
     try { await markItem(req.params.id, branch, id, action, reason, who); } catch (err) { return fail(reply, err); }
     return presubmissionView(req.params.id, branch);
+  });
+
+  // Checks the typeset PDF now (pdfcheck.ts), a person's request only: a token, a guest or an
+  // assistant reads the stored result through the view and never starts a check.
+  app.post<{ Params: { id: string }; Body: { branch?: string } }>('/api/projects/:id/presubmission/pdf-check', async (req, reply) => {
+    const who = attester(req, reply);
+    if (!who) return;
+    const branch = await branchOf(req, reply, req.body?.branch);
+    if (!branch) return;
+    if (modeOf(await store.readMeta(req.params.id)) === 'off') return reply.code(409).send({ error: 'The typeset-PDF check is off on this server' });
+    // queued, not awaited: the panel looks again while the view says "running"
+    queueCheck(req.params.id, branch, true);
+    return reply.code(202).send(await presubmissionView(req.params.id, branch));
   });
 
   app.post<{ Params: { id: string }; Body: { branch?: string; venue?: string } }>('/api/projects/:id/presubmission/signoff', async (req, reply) => {
