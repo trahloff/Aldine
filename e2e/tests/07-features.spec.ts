@@ -48,7 +48,7 @@ test.describe('v0.2 features', () => {
     const id = await createProject(request, 'Auto Typeset');
     try {
       await openProject(page, id);
-      await expect(page.getByTestId('auto-toggle')).toHaveClass(/auto-toggle--on/);
+      await expect(page.getByTestId('auto-toggle')).toBeChecked();
       await page.locator('.cm-content').click();
       await page.keyboard.type(' \\par More text. ');
       // no Cmd+S — auto should fire (~2s debounce)

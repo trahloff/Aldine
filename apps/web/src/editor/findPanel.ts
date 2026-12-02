@@ -72,7 +72,7 @@ const findTheme = EditorView.theme({
     fontFamily: 'var(--font-mono)', fontSize: 'var(--text-m)',
   },
   '.cm-textfield::placeholder': { color: 'var(--text-3)' },
-  '.cm-textfield:focus': { outline: 'none', borderColor: 'var(--accent)', boxShadow: '0 0 0 3px var(--accent-soft)' },
+  '.cm-textfield:focus': { outline: 'none', borderColor: 'var(--accent)', boxShadow: '0 0 0 3px var(--focus-halo)' },
   '.cm-button': {
     height: 'var(--control-m)', padding: '0 12px', verticalAlign: 'middle',
     border: '1px solid var(--hairline-strong)', borderRadius: 'var(--radius-sm)',
@@ -80,7 +80,7 @@ const findTheme = EditorView.theme({
     fontFamily: 'var(--font-ui)', fontSize: 'var(--text-m)', fontWeight: '500', cursor: 'pointer',
   },
   '.cm-button:active': { backgroundImage: 'none', backgroundColor: 'var(--bg-active)' },
-  '.cm-button:focus-visible': { outline: '2px solid var(--accent)', outlineOffset: '1px' },
+  '.cm-button:focus-visible': { outline: '2px solid var(--accent)', outlineOffset: '2px' },
   '.cm-panel.cm-search label': {
     display: 'inline-flex', alignItems: 'center', gap: '6px', verticalAlign: 'middle',
     fontSize: 'var(--text-s)', color: 'var(--text-2)', cursor: 'pointer',
@@ -90,7 +90,7 @@ const findTheme = EditorView.theme({
     top: '6px', right: '6px', width: 'var(--control-m)', height: 'var(--control-m)', borderRadius: 'var(--radius-sm)',
     color: 'var(--text-2)', fontSize: 'var(--text-xl)', lineHeight: 'var(--control-m)', cursor: 'pointer',
   },
-  '.cm-panel.cm-search [name=close]:focus-visible': { outline: '2px solid var(--accent)', outlineOffset: '1px' },
+  '.cm-panel.cm-search [name=close]:focus-visible': { outline: '2px solid var(--accent)', outlineOffset: '2px' },
   '.cm-search-status': {
     display: 'inline-block', minWidth: '7em', margin: '3px 6px 3px 0', verticalAlign: 'middle',
     fontSize: 'var(--text-s)', color: 'var(--text-2)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap',

@@ -358,9 +358,9 @@ export default function SearchPanel({ projectId, branch, rootFile, manual, autho
           }}
         />
         <span className="search__toggles">
-          <button className="search__toggle" aria-pressed={toggles.caseSensitive} title="Match case" aria-label="Match case" data-testid="search-case" onClick={() => setToggle('caseSensitive')}>Aa</button>
-          <button className="search__toggle search__toggle--word" aria-pressed={toggles.wholeWord} title="Whole word" aria-label="Whole word" data-testid="search-word" onClick={() => setToggle('wholeWord')}>ab</button>
-          <button className="search__toggle search__toggle--mono" aria-pressed={toggles.regex} title="Regular expression" aria-label="Regular expression" data-testid="search-regex" onClick={() => setToggle('regex')}>.*</button>
+          <button className="search__toggle" aria-pressed={toggles.caseSensitive} data-tip="Match case" aria-label="Match case" data-testid="search-case" onClick={() => setToggle('caseSensitive')}>Aa</button>
+          <button className="search__toggle search__toggle--word" aria-pressed={toggles.wholeWord} data-tip="Whole word" aria-label="Whole word" data-testid="search-word" onClick={() => setToggle('wholeWord')}>ab</button>
+          <button className="search__toggle search__toggle--mono" aria-pressed={toggles.regex} data-tip="Regular expression" aria-label="Regular expression" data-testid="search-regex" onClick={() => setToggle('regex')}>.*</button>
         </span>
       </div>
       {!readOnly && <div className="search__replace">
@@ -381,7 +381,7 @@ export default function SearchPanel({ projectId, branch, rootFile, manual, autho
         <button
           className="btn btn--small"
           aria-disabled={!canActOnAll || empty}
-          title={replaceAllTitle}
+          data-tip={replaceAllTitle}
           data-testid="search-replace-all"
           onClick={() => void replaceAll(false)}
         >
@@ -390,7 +390,7 @@ export default function SearchPanel({ projectId, branch, rootFile, manual, autho
         <button
           className="btn btn--small search__delete-all"
           aria-disabled={!canActOnAll}
-          title={deleteAllTitle}
+          data-tip={deleteAllTitle}
           aria-label="Delete matches"
           data-testid="search-delete-all"
           onClick={() => void replaceAll(true)}
@@ -407,7 +407,7 @@ export default function SearchPanel({ projectId, branch, rootFile, manual, autho
               Show {count(leftOut, 'left-out file')}
             </button>
           )}
-          <button className="search__refresh" title="Search again" aria-label="Search again" data-testid="search-refresh" onClick={() => run()}><IconRefresh /></button>
+          <button className="search__refresh" data-tip="Search again" aria-label="Search again" data-testid="search-refresh" onClick={() => run()}><IconRefresh /></button>
         </div>
       )}
       {error && <div className="search__error" role="alert" data-testid="search-error">{error}</div>}
@@ -464,7 +464,7 @@ export default function SearchPanel({ projectId, branch, rootFile, manual, autho
                   {/* Delete on the focused file does the same from the keyboard */}
                   <button
                     className="search__icon-btn search__file-dismiss"
-                    title="Leave this file out"
+                    data-tip="Leave this file out"
                     aria-label={`Leave ${f.path} out`}
                     tabIndex={-1}
                     data-testid="search-file-dismiss"
@@ -503,7 +503,7 @@ export default function SearchPanel({ projectId, branch, rootFile, manual, autho
                           {!readOnly && !empty && (
                             <button
                               className="search__icon-btn search__replace-one"
-                              title="Replace this match"
+                              data-tip="Replace this match"
                               aria-label="Replace this match"
                               tabIndex={tabStop === key ? 0 : -1}
                               aria-disabled={busy}

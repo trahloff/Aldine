@@ -103,8 +103,8 @@ export default function RemoteImport({ provider, onClose, onImported }: {
                 {status.baseUrl && <span style={{ color: 'var(--text-3)' }}> on {status.baseUrl.replace(/^https?:\/\//, '')}</span>}
               </span>
               <span style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-                <button className="btn btn--ghost btn--small" onClick={() => setReplacing(!replacing)} data-testid={`${provider}-replace-token`}>Replace token</button>
-                <button className="btn btn--ghost btn--small" onClick={disconnect} data-testid={`${provider}-disconnect`}>Disconnect</button>
+                <button className="btn btn--text btn--small" onClick={() => setReplacing(!replacing)} data-testid={`${provider}-replace-token`}>Replace token</button>
+                <button className="btn btn--text btn--danger-text btn--small" onClick={disconnect} data-testid={`${provider}-disconnect`}>Disconnect</button>
               </span>
             </p>
             {replacing && status && <RemoteConnectForm provider={provider} status={status} onConnected={replaced} />}

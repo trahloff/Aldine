@@ -5,12 +5,13 @@ import { MenuButton, type MenuEntry } from '../Menu';
 import { AvatarFace } from '../AvatarFace';
 import { OperatorBadge } from '../Operator';
 import { INSTANCE, legalLinks, supportHref } from '../../instance';
-import { IconChevronDown, IconEllipsis, IconFile, IconPlus, IconSearch, IconX } from '../Icons';
+import { IconChevronDown, IconCommand, IconEllipsis, IconFile, IconPlus, IconSearch, IconX } from '../Icons';
 import Wordmark from '../Wordmark';
 import { REMOTES } from '../../remotes';
 import { appearanceMenuItems } from '../Appearance';
 import { useAppearance } from '../../theme';
-import { useShortcutLabel } from '../../util/shortcuts';
+import { chordFor, useShortcutLabel } from '../../util/shortcuts';
+import { tip } from '../Tooltip';
 import { initials } from '../../util/homeList';
 
 export interface StartActions {
@@ -100,7 +101,7 @@ export function AccountButton(a: AccountActions) {
   const items = () => accountItems(a, appearance);
   if (a.accounts && a.user) {
     return (
-      <MenuButton items={items} label="Account" ariaLabel={`Account: ${a.user.name}`} title={a.user.name} className="home-avatar" testId="account-menu" menuTestId="account-menu-list" placement="bottom-end">
+      <MenuButton items={items} label="Account" ariaLabel={`Account: ${a.user.name}`} tip={a.user.name} className="home-avatar" testId="account-menu" menuTestId="account-menu-list" placement="bottom-end">
         <span className="home-avatar__face" aria-hidden="true">
           <AvatarFace avatar={a.user.avatar ? `${a.user.id}/${a.user.avatar}` : undefined}>{initials(a.user.name)}</AvatarFace>
         </span>
@@ -108,7 +109,7 @@ export function AccountButton(a: AccountActions) {
     );
   }
   return (
-    <MenuButton items={items} label="More" ariaLabel="More" title="More" className="home-tool home-tool--icon" testId="home-more" menuTestId="home-more-list" placement="bottom-end">
+    <MenuButton items={items} label="More" ariaLabel="More" tip="More" className="home-tool home-tool--icon" testId="home-more" menuTestId="home-more-list" placement="bottom-end">
       <IconEllipsis />
     </MenuButton>
   );
@@ -117,14 +118,12 @@ export function AccountButton(a: AccountActions) {
 interface SearchProps {
   value: string;
   onChange(v: string): void;
-  onOpenPalette(): void;
   /** Arrow Down from the field moves into the results. */
   onExit?(): void;
 }
 
-/** Filters the shelf in place as you type; the keycap opens the command palette. */
-export const HomeSearch = forwardRef<HTMLInputElement, SearchProps>(function HomeSearch({ value, onChange, onOpenPalette, onExit }, ref) {
-  const keys = useShortcutLabel('palette');
+/** Filters the shelf in place as you type; "/" anywhere on the page focuses it. */
+export const HomeSearch = forwardRef<HTMLInputElement, SearchProps>(function HomeSearch({ value, onChange, onExit }, ref) {
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -148,6 +147,7 @@ export const HomeSearch = forwardRef<HTMLInputElement, SearchProps>(function Hom
         autoComplete="off"
         spellCheck={false}
         enterKeyHint="search"
+        aria-keyshortcuts="/"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKeyDown}
@@ -156,13 +156,31 @@ export const HomeSearch = forwardRef<HTMLInputElement, SearchProps>(function Hom
       {value ? (
         <button type="button" className="home-search__clear" aria-label="Clear the search" onClick={() => onChange('')} data-testid="home-search-clear"><IconX /></button>
       ) : (
-        <button type="button" className="home-search__kbd" onClick={onOpenPalette} aria-label={`Search commands (${keys})`} aria-haspopup="dialog" title="Search commands" data-testid="palette-open">
-          <kbd className="kbd">{keys}</kbd>
-        </button>
+        // the field's own key; a click on it lands in the field
+        <label htmlFor="home-search" className="home-search__key" aria-hidden="true"><kbd className="kbd">/</kbd></label>
       )}
     </div>
   );
 });
+
+/** The command palette's door on the project list, beside New project. */
+function PaletteButton({ onOpen }: { onOpen(): void }) {
+  // re-renders when the shortcut changes in settings
+  useShortcutLabel('palette');
+  return (
+    <button
+      type="button"
+      className="home-tool home-tool--icon"
+      onClick={onOpen}
+      aria-label="Commands"
+      aria-haspopup="dialog"
+      {...tip('Commands', chordFor('palette'))}
+      data-testid="palette-open"
+    >
+      <IconCommand />
+    </button>
+  );
+}
 
 interface ToolbarProps {
   compact: boolean;
@@ -173,11 +191,12 @@ interface ToolbarProps {
   account: AccountActions;
   /** `keyboard`: opened with a key, so focus goes onto its first row. */
   onOpenAddSheet(keyboard: boolean): void;
+  onOpenPalette(): void;
   search: React.ReactNode;
 }
 
 /** Wordmark, search, New project and the account: the one bar of the project list. */
-export default function HomeToolbar({ compact, scrolled, titleInBar, start, account, onOpenAddSheet, search }: ToolbarProps) {
+export default function HomeToolbar({ compact, scrolled, titleInBar, start, account, onOpenAddSheet, onOpenPalette, search }: ToolbarProps) {
   return (
     <header className={`home-bar${scrolled ? ' is-scrolled' : ''}${compact ? ' home-bar--compact' : ''}`} aria-label="Projects toolbar" data-testid="home-bar">
       <div className="home-bar__inner">
@@ -186,6 +205,7 @@ export default function HomeToolbar({ compact, scrolled, titleInBar, start, acco
         {compact && <span className={`home-bar__title${titleInBar ? ' is-shown' : ''}`} aria-hidden="true">Projects</span>}
         {!compact && search}
         <span className="home-bar__spacer" />
+        {!compact && <PaletteButton onOpen={onOpenPalette} />}
         {!compact && (
           <div className="split" role="group" aria-label="New project">
             <button type="button" className="split__main" onClick={start.onNew} data-testid="new-project">
@@ -196,7 +216,7 @@ export default function HomeToolbar({ compact, scrolled, titleInBar, start, acco
               items={() => startItems(start)}
               label="More ways to start a project"
               ariaLabel="More ways to start a project"
-              title="More ways to start a project"
+              tip="More ways to start a project"
               className="split__more"
               testId="new-menu"
               menuTestId="new-menu-list"

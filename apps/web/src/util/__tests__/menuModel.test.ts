@@ -118,6 +118,15 @@ describe('menu placement', () => {
     expect(placeMenu({ type: 'rect', rect: low, placement: 'bottom-start' }, 220, 120, VW, VH)).toMatchObject({ top: 616, origin: 'bottom left' });
   });
 
+  it('centres a tooltip under its control with its own gap, above it near the bottom, inside the edges', () => {
+    const rect = { top: 40, bottom: 68, left: 300, right: 328 };
+    expect(placeMenu({ type: 'rect', rect, placement: 'bottom', gap: 6 }, 60, 24, VW, VH)).toMatchObject({ left: 284, top: 74, origin: 'top center' });
+    const low = { top: 770, bottom: 798, left: 300, right: 328 };
+    expect(placeMenu({ type: 'rect', rect: low, placement: 'bottom', gap: 6 }, 60, 24, VW, VH)).toMatchObject({ top: 740, origin: 'bottom center' });
+    const edge = { top: 40, bottom: 68, left: 2, right: 30 };
+    expect(placeMenu({ type: 'rect', rect: edge, placement: 'bottom', gap: 6 }, 120, 24, VW, VH)).toMatchObject({ left: 8 });
+  });
+
   it('keeps a button menu inside the right edge', () => {
     const rect = { top: 40, bottom: 68, left: 900, right: 990 };
     expect(placeMenu({ type: 'rect', rect, placement: 'bottom-start' }, 220, 120, VW, VH)).toMatchObject({ left: 770, origin: 'top right' });

@@ -882,7 +882,6 @@ export default function Home() {
       ref={searchRef}
       value={query}
       onChange={setQuery}
-      onOpenPalette={() => setPaletteOpen(true)}
       onExit={() => { if (tabKey) focusKey(tabKey); }}
     />
   );
@@ -1052,7 +1051,7 @@ export default function Home() {
     <div className="shelf-page" {...dropHandlers}>
       <a className="skip-link" href="#projects">Skip to projects</a>
       <div ref={sentinel} className="shelf-page__sentinel" aria-hidden="true" />
-      <HomeToolbar compact={compact} scrolled={scrolled} titleInBar={titleUnder} start={start} account={account} onOpenAddSheet={(keyboard) => setAddSheet({ keyboard })} search={search} />
+      <HomeToolbar compact={compact} scrolled={scrolled} titleInBar={titleUnder} start={start} account={account} onOpenAddSheet={(keyboard) => setAddSheet({ keyboard })} onOpenPalette={() => setPaletteOpen(true)} search={search} />
       <input ref={zipInput} type="file" accept=".zip,application/zip" multiple hidden data-testid="import-input" aria-hidden="true" tabIndex={-1}
         onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ''; if (files.length) importFiles(files); }} />
 
@@ -1067,7 +1066,7 @@ export default function Home() {
               testId="sort-menu"
               menuTestId="sort-menu-list"
               placement="bottom-end"
-              title="Sort by"
+              tip="Sort by"
             >
               <span className="visually-hidden">Sort by </span>{sortLabel}<IconChevronDown />
             </MenuButton>

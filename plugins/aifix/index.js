@@ -120,16 +120,17 @@ export default {
             : compile && compile.ok ? 'Your document compiles cleanly — nothing to fix right now. This tool fixes compile errors, not warnings.'
             : 'Typeset the document; if it fails, come back here to diagnose and fix.';
 
-          wrap.append(
-            h('p', { style: { color: 'var(--text-2)', fontSize: '12px', lineHeight: '1.5', margin: 0 } }, hint),
-            h('button', {
-              class: 'btn btn--primary',
-              style: { width: '100%', justifyContent: 'center' },
+          wrap.append(h('p', { style: { color: 'var(--text-2)', fontSize: '12px', lineHeight: '1.5', margin: 0 } }, hint));
+          // after a clean typeset there is nothing to diagnose
+          if (!(compile && compile.ok) || busy) {
+            wrap.append(h('button', {
+              class: 'btn btn--tinted',
+              style: { alignSelf: 'flex-start' },
               dataset: { testid: 'aifix-diagnose' },
               disabled: busy ? '' : null,
               onclick: diagnose,
-            }, busy ? 'Diagnosing…' : 'Diagnose & fix'),
-          );
+            }, busy ? 'Diagnosing…' : 'Diagnose & fix'));
+          }
 
           if (autoFix) wrap.append(h('p', { style: { color: 'var(--text-2)', fontSize: '12px', lineHeight: '1.5', margin: 0 }, dataset: { testid: 'aifix-auto' } },
             'When a typeset you ask for fails, the diagnosis runs on its own.'));

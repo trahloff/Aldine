@@ -151,8 +151,8 @@ export function createReferenceCheck(aldine, h) {
       f.changed ? h('p', { style: { ...small, color: 'var(--warn-text)' }, dataset: { testid: `refcheck-changed-${f.key}` } }, 'The entry changed since this check; run it again.') : null,
       f.replacementNote ? h('p', { style: small, dataset: { testid: `refcheck-replacement-note-${f.key}` } }, f.replacementNote) : null,
       !access.canEdit ? null : h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
-        f.replacement && !f.changed ? h('button', { class: 'btn btn--small', dataset: { testid: `refcheck-replace-${f.key}` }, title: 'Add a review suggestion that replaces the entry; the .bib changes only when it is accepted', onclick: () => replace(f) }, 'Replace with the matched record') : null,
-        h('button', { class: 'btn btn--small btn--ghost', dataset: { testid: `refcheck-verify-${f.key}` }, title: 'Record in references.verified that you checked this entry yourself', onclick: () => verify(f) }, 'Verified by hand'),
+        f.replacement && !f.changed ? h('button', { class: 'btn btn--small', dataset: { testid: `refcheck-replace-${f.key}`, tip: 'Add a review suggestion that replaces the entry; the .bib changes only when it is accepted' }, onclick: () => replace(f) }, 'Replace with the matched record') : null,
+        h('button', { class: 'btn btn--small btn--text', dataset: { testid: `refcheck-verify-${f.key}`, tip: 'Record in references.verified that you checked this entry yourself' }, onclick: () => verify(f) }, 'Verified by hand'),
       ),
     );
   }
@@ -193,9 +193,8 @@ export function createReferenceCheck(aldine, h) {
     if (access.canEdit) kids.push(h('button', {
       class: 'btn',
       style: { width: '100%', justifyContent: 'center', flex: 'none' },
-      dataset: { testid: 'refcheck-run' },
+      dataset: { testid: 'refcheck-run', tip: 'Compare the cited entries of the .bib files the paper loads with Crossref, OpenAlex, DBLP and arXiv' },
       disabled: running || phase === 'consent' ? '' : null,
-      title: 'Compare the cited entries of the .bib files the paper loads with Crossref, OpenAlex, DBLP and arXiv',
       onclick: start,
     }, running ? 'Checking…' : 'Check references'));
     if (phase === 'consent' && view) {
@@ -203,7 +202,7 @@ export function createReferenceCheck(aldine, h) {
         h('p', { style: { fontSize: '12px', margin: 0 }, dataset: { testid: 'refcheck-consent-text' } },
           `This sends ${plural(view.pending, 'title or DOI', 'titles and DOIs')} to Crossref, OpenAlex, DBLP and doi.org, and arXiv ids to arXiv. Run?`),
         h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
-          h('button', { class: 'btn btn--primary btn--small', dataset: { testid: 'refcheck-consent-run' }, onclick: () => consent(true) }, 'Run check'),
+          h('button', { class: 'btn btn--tinted btn--small', dataset: { testid: 'refcheck-consent-run' }, onclick: () => consent(true) }, 'Run check'),
           h('button', { class: 'btn btn--small', dataset: { testid: 'refcheck-consent-off' }, onclick: () => consent(false) }, 'Don’t check this project'),
           h('button', { class: 'btn btn--small btn--ghost', dataset: { testid: 'refcheck-consent-cancel' }, onclick: () => { phase = 'idle'; draw(); } }, 'Cancel'),
         )));

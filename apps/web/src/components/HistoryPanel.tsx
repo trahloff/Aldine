@@ -195,12 +195,12 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
         onClick={() => void openDiff(v)}
       >
         <div className="history__msg">
-          {v.kind === 'checkpoint' && <span className="history__mark" title="A checkpoint someone named" data-testid="checkpoint-mark"><IconBookmark /><span className="visually-hidden">Checkpoint: </span></span>}
+          {v.kind === 'checkpoint' && <span className="history__mark" data-tip="A checkpoint someone named" data-testid="checkpoint-mark"><IconBookmark /><span className="visually-hidden">Checkpoint: </span></span>}
           {v.title}
         </div>
         <div className="history__meta">
           {v.kind === 'agent' && <span className="dot dot--agent" aria-hidden="true" data-testid="agent-commit-dot" />}
-          <span title={c.coAuthors?.length ? SHARED_SAVE : undefined} data-testid="history-people">{peopleSummary(people([c]))}</span>
+          <span data-tip={c.coAuthors?.length ? SHARED_SAVE : undefined} data-testid="history-people">{peopleSummary(people([c]))}</span>
           {person(c) || c.coAuthors?.length ? ' · ' : ''}{dateTime(c.date)}
         </div>
         {!!c.files?.length && <div className="history__files" data-testid="history-files">{filesSummary(c.files, c.fileCount)}</div>}
@@ -235,7 +235,7 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
           <button
             className="history__item history__item--group"
             aria-expanded={unfolded.has(r.key)}
-            title="Show each autosave"
+            data-tip="Show each autosave"
             data-testid="history-autosaves-toggle"
             onClick={() => setUnfolded((u) => { const next = new Set(u); if (!next.delete(r.key)) next.add(r.key); return next; })}
           >
@@ -244,7 +244,7 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
               {r.views.length} autosaves
             </div>
             <div className="history__meta">
-              {people(r.views.map((v) => v.entry)).length > 0 && <span title={SHARED_SAVE} data-testid="history-people">{peopleSummary(people([...r.views].reverse().map((v) => v.entry)))} · </span>}
+              {people(r.views.map((v) => v.entry)).length > 0 && <span data-tip={SHARED_SAVE} data-testid="history-people">{peopleSummary(people([...r.views].reverse().map((v) => v.entry)))} · </span>}
               {span(r.views[r.views.length - 1].entry.date, r.views[0].entry.date)}
             </div>
             {r.files.length > 0 && <div className="history__files" data-testid="history-files">{filesSummary(r.files, r.fileCount)}</div>}
@@ -267,7 +267,7 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
           <div className="modal__row">
             <button className="btn" onClick={() => setDiff(null)} data-testid="diff-close">Close</button>
             {!readOnly && diff.view.entry.parents !== 0 && !!diff.patch.trim() && (
-              <button className="btn" onClick={() => void undo(diff.view)} aria-disabled={undoing} data-testid="diff-undo" title="Makes a new commit that takes this change back out; History keeps both">
+              <button className="btn" onClick={() => void undo(diff.view)} aria-disabled={undoing} data-testid="diff-undo" data-tip="Makes a new commit that takes this change back out; History keeps both">
                 Undo this change
               </button>
             )}

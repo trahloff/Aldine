@@ -48,7 +48,9 @@ test.describe('editor tools', () => {
       await expect(line(page, 'Third alpha')).toHaveCount(1);
       expect(await page.locator('.cm-line').count()).toBe(DOC.split('\n').length);
       expect(await stored(request, id)).toBe(DOC);
-      await expect(page.getByTestId('typeset-button')).toHaveAttribute('title', /Typeset \((⌘S or ⌘↩|Ctrl\+S or Ctrl\+Enter)\)/);
+      await expect(page.getByTestId('typeset-button')).toHaveAttribute('data-tip', 'Typeset');
+      await expect(page.getByTestId('typeset-button')).toHaveAttribute('data-tip-keys', /^(⌘S\n⌘↩|Ctrl\+S\nCtrl\+Enter)$/);
+      await expect(page.getByTestId('typeset-button')).toHaveAttribute('aria-keyshortcuts', /^(Meta\+S Meta\+Enter|Control\+S Control\+Enter)$/);
       await page.getByTestId('project-settings-open').click();
       await expect(page.getByTestId('shortcut-hint-typeset')).toHaveText(/(⌘↩|Ctrl\+Enter) typesets too/);
     } finally {
@@ -328,9 +330,10 @@ test.describe('editor tools', () => {
       expect((await (await request.get(`/api/projects/${id}`)).json()).name).toBe('Name Escape');
 
       const autoToggle = page.getByTestId('auto-toggle');
-      await expect(autoToggle).toHaveAttribute('aria-pressed', 'true');
+      await expect(autoToggle).toHaveAttribute('role', 'switch');
+      await expect(autoToggle).toHaveAttribute('aria-checked', 'true');
       await autoToggle.click();
-      await expect(autoToggle).toHaveAttribute('aria-pressed', 'false');
+      await expect(autoToggle).toHaveAttribute('aria-checked', 'false');
       await autoToggle.click();
     } finally {
       await cleanup(request, id);

@@ -43,8 +43,10 @@ export type MenuEntry =
   | { kind: 'label'; id?: string; label: string }
   /** Who or what the menu is about, above its items (an account's name and email). */
   | { kind: 'header'; id?: string; title: string; detail?: string | null; testId?: string }
-  /** A line of advice that does nothing when chosen ("Drop .zip files anywhere on this page"). */
-  | { kind: 'hint'; id?: string; label: string; testId?: string };
+  /** A line of advice that does nothing when chosen. Right after an item it is
+   *  that item's description; `standalone` (or after a separator, or first)
+   *  it stands on its own, like a group label ("Here now: …"). */
+  | { kind: 'hint'; id?: string; label: string; testId?: string; standalone?: boolean };
 
 export type MenuCloseReason = 'escape' | 'tab' | 'outside' | 'select';
 export type { MenuAnchor };
@@ -61,7 +63,7 @@ const TYPEAHEAD_MS = 500;
 const PHONE = '(max-width: 640px)';
 export const sheetFits = () => typeof window !== 'undefined' && !!window.matchMedia?.(PHONE).matches;
 
-const takesFocus = (e: MenuEntry) => e.kind !== 'separator' && e.kind !== 'label' && e.kind !== 'header';
+const takesFocus = (e: MenuEntry) => e.kind !== 'separator' && e.kind !== 'label' && e.kind !== 'header' && e.kind !== 'hint';
 const labelOf = (e: MenuEntry) => ('label' in e ? e.label : '');
 
 interface Tree {
@@ -323,6 +325,14 @@ function MenuLevel({ tree, depth, items, anchor, initialFocus, focusNonce, label
   const hasCheck = items.some((e) => (e.kind === undefined || e.kind === 'item') && e.checked !== undefined);
   const hasIcon = items.some((e) => 'icon' in e && !!e.icon);
   const rowId = (i: number) => `${menuId}-row-${i}`;
+  // A hint is not an item: right after one, it describes it.
+  const hintFor = new Map<number, string>();
+  items.forEach((e, i) => {
+    if (e.kind !== 'hint' || e.standalone) return;
+    let j = i - 1;
+    while (j >= 0 && items[j].kind === 'hint') j--;
+    if (j >= 0 && takesFocus(items[j])) hintFor.set(j, [hintFor.get(j), rowId(i)].filter(Boolean).join(' '));
+  });
 
   const body = items.map((e, i) => {
     if (e.kind === 'separator') return <div key={e.id ?? `sep-${i}`} role="separator" className="menu__sep" />;
@@ -341,11 +351,12 @@ function MenuLevel({ tree, depth, items, anchor, initialFocus, focusNonce, label
       tabIndex: -1,
       onPointerMove: (ev: ReactPointerEvent<HTMLElement>) => onRowPointerMove(i, ev),
       onClick: () => activate(i, false),
+      'aria-describedby': hintFor.get(i),
       'data-testid': e.testId,
     };
     if (e.kind === 'hint') {
       return (
-        <div key={e.id ?? `hint-${i}`} {...common} role="menuitem" aria-disabled="true" className="menu__item menu__item--hint">
+        <div key={e.id ?? `hint-${i}`} id={rowId(i)} role="presentation" className="menu__item menu__item--hint" data-testid={e.testId}>
           <span className="menu__text">{e.label}</span>
         </div>
       );
@@ -451,7 +462,7 @@ type Placement = 'bottom-start' | 'bottom-end';
  * it with nothing highlighted; the arrow keys then start at either end.
  */
 export function MenuButton({
-  items, label, children, className = 'btn', testId, menuTestId, placement = 'bottom-start', title, ariaLabel, disabled, menuClassName, tabIndex, sheetTitle, role, selected, ariaHidden,
+  items, label, children, className = 'btn', testId, menuTestId, placement = 'bottom-start', tip, ariaLabel, disabled, menuClassName, tabIndex, sheetTitle, role, selected, ariaHidden,
 }: {
   items: MenuEntry[] | (() => MenuEntry[]);
   /** The menu's name for assistive tech when the button's own text does not name it. */
@@ -461,7 +472,8 @@ export function MenuButton({
   testId?: string;
   menuTestId?: string;
   placement?: Placement;
-  title?: string;
+  /** The button's tooltip (Tooltip.tsx). */
+  tip?: string;
   ariaLabel?: string;
   disabled?: boolean;
   menuClassName?: string;
@@ -500,7 +512,7 @@ export function MenuButton({
         aria-controls={open ? menuId : undefined}
         aria-label={ariaLabel}
         aria-hidden={ariaHidden || undefined}
-        title={title}
+        data-tip={tip}
         disabled={disabled}
         tabIndex={tabIndex}
         data-testid={testId}

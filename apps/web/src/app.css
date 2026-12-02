@@ -6,27 +6,31 @@
   gap: 6px;
   height: var(--control-m);
   padding: 0 12px;
-  border: 1px solid var(--hairline);
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  background: var(--bg-panel);
+  /* the secondary tier, most actions: a quiet fill that reads as a button at rest */
+  background: var(--bg-hover);
   color: var(--text);
   font-size: var(--text-m);
   font-weight: 500;
   cursor: pointer;
   user-select: none;
   white-space: nowrap;
-  transition: background 150ms var(--ease), border-color 150ms var(--ease), transform 120ms var(--ease-out);
+  transition: background-color var(--t-hover) var(--ease), color var(--t-hover) var(--ease), filter var(--t-hover) var(--ease), transform 120ms var(--ease-out);
   line-height: var(--lh-m);
 }
 /* Hover styles need a real pointer: on a touch screen a tap leaves :hover
    stuck on whatever was tapped last. */
-@media (hover: hover) and (pointer: fine) { .btn:hover { background: var(--bg-hover); } }
+@media (hover: hover) and (pointer: fine) { .btn:hover { background: var(--bg-active); } }
 /* The press answers on pointer-down, before the click lands: no transition
-   on the way in, the 120ms above only eases the release. */
-.btn:active { transform: scale(0.97); background: var(--bg-active); transition-duration: 0ms; }
-.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.btn:disabled { opacity: 0.45; cursor: default; }
-.btn:disabled:active { transform: none; background: var(--bg-panel); }
+   on the way in. A text button on a fine pointer darkens; icon buttons and
+   anything under a finger also give a little (below). */
+.btn:active { background: var(--bg-active); filter: brightness(0.92); transition-duration: 0ms; }
+.btn--icon:active, .btn--small.btn--ghost:active:has(> svg:only-child) { transform: scale(0.97); }
+@media (pointer: coarse) { .btn:active { transform: scale(0.97); } }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+.btn:disabled:active { transform: none; filter: none; background: var(--bg-hover); }
 /* A ring in the accent around an accent fill has no contrast with it: filled
    buttons get a gap in the surface colour first. The transparent outline is
    what forced-colors mode draws, since it drops box-shadow. */
@@ -36,10 +40,12 @@
   box-shadow: 0 0 0 2px var(--focus-gap), 0 0 0 4px var(--accent);
 }
 
+/* At most one per window: Typeset, a dialog's confirm. */
 .btn--primary {
   background: var(--accent-fill);
   border-color: transparent;
   color: var(--on-accent);
+  font-weight: 600;
 }
 @media (hover: hover) and (pointer: fine) { .btn--primary:hover { background: var(--accent-fill-hover); } }
 .btn--primary:active { background: var(--accent-fill); filter: brightness(0.92); }
@@ -49,9 +55,24 @@
    click that does nothing looks like a broken one. */
 .btn--primary[aria-busy="true"]:disabled { opacity: 1; cursor: progress; }
 
+/* Icon-only buttons: no fill until the pointer is on them. */
 .btn--ghost { border-color: transparent; background: transparent; }
 @media (hover: hover) and (pointer: fine) { .btn--ghost:hover { background: var(--bg-hover); } }
 .btn--ghost:disabled:active { background: transparent; }
+
+/* An in-panel primary (Accept, Add & cite, Connect, Run): the accent without
+   the fill, so the toolbar's Typeset stays the one filled action. */
+.btn--tinted { background: var(--accent-soft); color: var(--accent-text); }
+@media (hover: hover) and (pointer: fine) { .btn--tinted:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); } }
+.btn--tinted:active { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.btn--tinted:disabled:active { background: var(--accent-soft); }
+
+/* A text action inline in a row (Resolve, View log); --danger for Remove and Revoke. */
+.btn--text { background: transparent; color: var(--accent-text); padding-left: 6px; padding-right: 6px; }
+.btn--danger-text { color: var(--error); }
+@media (hover: hover) and (pointer: fine) { .btn--text:hover { background: var(--bg-hover); } }
+.btn--text:active { background: var(--bg-hover); }
+.btn--text:disabled:active { background: transparent; }
 
 .btn--small { height: var(--control-s); padding: 0 8px; font-size: var(--text-s); line-height: var(--lh-s); border-radius: var(--radius-s); }
 /* an icon alone: a square, so the glyph never changes the button's width */
@@ -77,7 +98,7 @@ button, [role="button"], a.btn, .menu__item, .palette__item { touch-action: mani
   transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease);
 }
 .input:disabled { opacity: 0.45; cursor: default; }
-.input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.input:focus { outline: 2px solid transparent; border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-halo); }
 /* One drawn chevron for every select: the native one differs per browser and
    sits against the border on macOS. */
 select.input, .fmt__select {
@@ -101,6 +122,37 @@ select.input { padding-right: 32px; text-overflow: ellipsis; }
   padding: 0 4px;
   margin-left: 2px;
 }
+
+/* The tooltip (Tooltip.tsx): the menu material, 12px, with the shortcut as a
+   trailing key cap. Fixed and out of the hit test, so it never covers the
+   pointer's next target. */
+.tooltip {
+  position: fixed;
+  z-index: 400;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: min(320px, calc(100vw - 16px));
+  min-height: var(--control-s);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-s);
+  background: var(--material-menu);
+  backdrop-filter: var(--material-menu-blur);
+  -webkit-backdrop-filter: var(--material-menu-blur);
+  box-shadow: var(--shadow-menu);
+  color: var(--text);
+  font: 500 var(--text-s)/var(--lh-s) var(--font-ui);
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.97);
+  transition: opacity 80ms var(--ease), transform 80ms var(--ease);
+}
+.tooltip[data-state="open"] { opacity: 1; transform: none; transition-duration: 120ms; transition-timing-function: var(--ease-out); }
+.tooltip[data-instant="true"] { transition: none; }
+.tooltip[hidden] { display: none; }
+.tooltip__kbd { margin-left: 0; flex: none; }
+@media (prefers-reduced-motion: reduce) { .tooltip { transform: none; } }
+@media (forced-colors: active) { .tooltip { border: 1px solid CanvasText; } }
 
 .menu {
   position: absolute;
@@ -184,7 +236,11 @@ select.input { padding-right: 32px; text-overflow: ellipsis; }
 .menu__item--danger { color: var(--error); }
 .menu--floating .menu__item--danger:focus { background: var(--error-fill); color: #fff; }
 .menu__item[aria-disabled="true"] { color: var(--text-3); cursor: default; }
-.menu__item--hint { color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); }
+/* a hint is text, not an item: it never highlights */
+.menu__item--hint { color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); cursor: default; white-space: normal; }
+/* a hint wraps inside the menu's width instead of ending in "…" */
+.menu__item--hint .menu__text { white-space: normal; overflow: visible; text-overflow: clip; max-width: 280px; }
+@media (hover: hover) and (pointer: fine) { .menu__item--hint:hover { background: transparent; color: var(--text-2); } }
 .menu--floating .menu__item[aria-disabled="true"]:focus { background: var(--bg-active); color: var(--text-2); }
 @media (hover: hover) and (pointer: fine) { .menu__item[aria-disabled="true"]:hover { background: var(--bg-active); color: var(--text-2); } }
 .menu__check, .menu__icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 12px; }
@@ -740,7 +796,7 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 .agent-command .btn { flex-shrink: 0; }
 /* the shown-once secret: wraps so all 48 characters are readable, one click selects the whole thing */
 .agent-token { display: block; font-family: var(--font-mono); font-size: var(--text-s); line-height: var(--lh-s); padding: 4px 12px; border: 1px solid var(--hairline); border-radius: var(--radius-m); background: var(--bg-inset); overflow-wrap: anywhere; user-select: all; cursor: text; }
-.agent-token:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.agent-token:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-halo); }
 .field__error { color: var(--error); font-size: var(--text-s); line-height: var(--lh-s); margin: -4px 0 8px; }
 .input[aria-invalid="true"] { border-color: var(--error); }
 @media (max-width: 480px) {
@@ -763,9 +819,8 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 .settings__heading { margin: 0 0 2px; padding: 0; }
 .settings__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .settings__text .settings__label { color: var(--text); }
-.settings__control { flex: 0 0 210px; display: flex; align-items: center; min-width: 0; }
+.settings__control { flex: 0 0 210px; display: flex; align-items: center; justify-content: flex-end; min-width: 0; }
 .settings__control > .input { width: 100%; min-width: 0; }
-.settings__control > input[type="checkbox"] { margin: 0 0 0 12px; }
 /* text read-only beside the selects lines up with their text, not their border */
 .settings__value { padding: 0 12px; font-variant-numeric: tabular-nums; }
 .settings__hint--error { color: var(--error); }
@@ -777,6 +832,9 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 @media (max-width: 480px) {
   .settings__row:has(.settings__control) { flex-wrap: wrap; }
   .settings__control { flex-basis: 100%; }
+  /* a switch stays on its label's row */
+  .settings__row:has(> .settings__control > .switch) { flex-wrap: nowrap; }
+  .settings__control:has(> .switch) { flex-basis: auto; }
 }
 
 /* Share: the downloads under the access settings */
@@ -884,7 +942,7 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
   white-space: nowrap;
 }
 @media (hover: hover) and (pointer: fine) { .toolbar__name[contenteditable]:hover { border-color: var(--hairline); } }
-.toolbar__name:focus { outline: none; border-color: var(--accent); background: var(--bg-panel); }
+.toolbar__name:focus { outline: 2px solid transparent; border-color: var(--accent); background: var(--bg-panel); box-shadow: 0 0 0 3px var(--focus-halo); }
 .toolbar__spacer { flex: 1; }
 .toolbar__group { display: flex; align-items: center; gap: 6px; }
 /* A primary action with its options beside it: one shape split by a hairline. */
@@ -894,6 +952,13 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 .split-btn__main[aria-busy] .typeset-label { visibility: hidden; }
 .typeset-spinner { position: absolute; inset: 0; margin: auto; }
 .split-btn__more { border-top-left-radius: 0; border-bottom-left-radius: 0; padding: 0 8px; }
+/* One ring around the pair, drawn by the group, so it never cuts into the
+   other half; the focused half is marked inside its own fill. The halves
+   press by darkening, not shrinking, so the seam between them stays put. */
+.split-btn { border-radius: var(--radius-sm); }
+.split-btn:has(> :focus-visible) { box-shadow: 0 0 0 2px var(--focus-gap), 0 0 0 4px var(--accent); }
+.split-btn > .btn:focus-visible { outline: 2px solid transparent; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.85); }
+.split-btn > .btn:active { transform: none; }
 /* Short of room, the project name gives way first, then the search field;
    no button is squeezed or pushed out, Typeset least of all. */
 .toolbar > * { flex-shrink: 0; }
@@ -973,8 +1038,8 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .pane--editor { position: relative; }
 
 /* The preview's header stays one row. Short of room it drops, in turn,
-   "Typeset in" (the time stays), the switch's "Auto" (its tooltip and label
-   stay), the word count, then "to PDF"; the shortcut stays. The query is on
+   "Typeset in" (the time stays), the switch's "Auto" (its tooltip and
+   accessible name stay), the word count, then "to PDF"; the shortcut stays. The query is on
    the pane, not the window, since the pane is resizable. Only a pane too
    narrow for even that (a phone) wraps. The widths are measured with a
    two-digit page count and a five-digit word count: all of it needs 656px; the
@@ -994,7 +1059,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   .pane--preview > .pane__header > .toolbar__spacer { flex-shrink: 1; }
 }
 @container (max-width: 668px) { .pdf-status__verb { display: none; } }
-@container (max-width: 604px) { .auto-toggle__label { display: none; } }
+@container (max-width: 604px) { .pdf-auto .switch__text { display: none; } }
 @container (max-width: 570px) { .pane__header > .pdf-words { display: none; } }
 @container (max-width: 480px) { .jump__more { display: none; } }
 .jump__source { width: var(--control-s); padding: 0; justify-content: center; }
@@ -1042,8 +1107,11 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   border-radius: var(--radius-s);
   cursor: pointer;
   white-space: nowrap;
+  transition: background-color var(--t-hover) var(--ease), color var(--t-hover) var(--ease);
 }
 @media (hover: hover) and (pointer: fine) { .sidebar__tab:hover { background: var(--bg-hover); } }
+/* inside the tab row, which clips: the ring is drawn within the tab */
+.sidebar__tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .sidebar__tab:active { background: var(--bg-active); }
 .sidebar__tab--active { background: var(--bg-active); color: var(--text); font-weight: 600; }
 /* every tab is an icon with its name in the tooltip: the 230px row has no
@@ -1140,7 +1208,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   .tree__row:hover > .tree__item { padding-right: calc(var(--control-s) + 4px); }
   .tree__more:hover { background: var(--bg-active); color: var(--text); }
 }
-.tree__more:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.tree__more:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .tree__item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* the focused row shows its menu too, as the open one does */
 .tree__item:focus-visible ~ .tree__more { display: inline-flex; }
@@ -1154,7 +1222,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .tree__hidden { display: flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; color: var(--text-3); font-size: var(--text-xs); line-height: var(--lh-xs); }
 .tree__show-all { padding: 0; border: 0; background: none; color: var(--accent-text); font: inherit; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .tree__show-all:hover { text-decoration: underline; text-underline-offset: 2px; } }
-.tree__show-all:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: var(--radius-xs); }
+.tree__show-all:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-xs); }
 
 /* editor pane */
 .code-pane { flex: 1; min-height: 0; overflow: hidden; position: relative; }
@@ -1293,6 +1361,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   padding: 0 4px;
   border-radius: var(--radius-s);
   min-height: var(--control-s);
+  transition: background-color var(--t-hover) var(--ease);
 }
 @media (hover: hover) and (pointer: fine) { .zoom__label:hover { background: var(--bg-hover); } }
 .zoom__label:active { background: var(--bg-active); }
@@ -1335,50 +1404,70 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   outline: none;
 }
 
-.auto-toggle {
+/* One on/off switch (Switch.tsx): 32×18 with a 14px knob, 26×16 with a 12px
+   knob in pane headers and menus. The button is at least 24px tall, so the
+   small track still has a full hit area. */
+.switch {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1h);
+  flex: none;
+  min-height: var(--control-s);
+  padding: 0;
   border: 0;
+  border-radius: var(--radius-pill);
   background: none;
   color: var(--text-2);
   font-size: var(--text-s);
   line-height: var(--lh-s);
   font-weight: 500;
   cursor: pointer;
-  padding: 2px 4px;
-  border-radius: var(--radius-s);
-  min-height: var(--control-s);
+  --track-w: 32px;
+  --track-h: 18px;
+  --knob: 14px;
 }
-.auto-toggle__knob {
-  width: 26px;
-  height: 16px;
-  border-radius: var(--radius-m);
-  background: var(--hairline-strong);
+.switch--s { --track-w: 26px; --track-h: 16px; --knob: 12px; }
+.switch__track {
   position: relative;
-  transition: background 180ms var(--ease);
+  flex: none;
+  width: var(--track-w);
+  height: var(--track-h);
+  border-radius: var(--radius-pill);
+  background: var(--switch-off);
+  transition: background-color 160ms var(--ease);
 }
-.auto-toggle__knob::after {
-  content: '';
+.switch__knob {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
+  width: var(--knob);
+  height: var(--knob);
+  border-radius: var(--radius-pill);
   background: #fff;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-  transition: transform 200ms var(--ease-out), width 120ms var(--ease-out);
+  transition: transform 160ms var(--ease-out), width 120ms var(--ease-out);
 }
+.switch--on { color: var(--text); }
+.switch--on .switch__track { background: var(--accent-fill); }
+.switch--on .switch__knob { transform: translateX(calc(var(--track-w) - var(--knob) - 4px)); }
 /* the knob stretches toward where it is going while the pointer is down */
-.auto-toggle:active .auto-toggle__knob::after { width: 15px; }
-.auto-toggle--on:active .auto-toggle__knob::after { transform: translateX(7px); }
-.auto-toggle--on { color: var(--text); }
-.auto-toggle--on .auto-toggle__knob { background: var(--accent-fill); }
-/* 26px track, 12px knob, 2px inset on both sides */
-.auto-toggle--on .auto-toggle__knob::after { transform: translateX(10px); }
-/* read-only for members (autopush): the state still shows, the switch does not invite a click */
-.auto-toggle:disabled { cursor: default; opacity: 0.75; }
+.switch:active:not(:disabled) .switch__knob { width: calc(var(--knob) + 3px); }
+.switch--on:active:not(:disabled) .switch__knob { transform: translateX(calc(var(--track-w) - var(--knob) - 7px)); }
+/* the ring goes round the track, which is the control; text beside it is its label */
+.switch:focus-visible { outline: none; }
+.switch:focus-visible .switch__track { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* read-only (autopush for members): the state still shows, the switch does not invite a click */
+.switch:disabled { cursor: default; opacity: 0.6; }
+/* a finger gets 44px around the track, whatever its drawn size */
+@media (pointer: coarse) {
+  .switch { position: relative; }
+  .switch::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }
+}
+@media (forced-colors: active) {
+  .switch__track { border: 1px solid CanvasText; }
+  .switch--on .switch__track { background: Highlight; }
+  .switch__knob { background: CanvasText; }
+}
 
 /* editor status bar */
 .statusbar {
@@ -1709,13 +1798,13 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   font: inherit;
   font-size: var(--text-m);
   cursor: pointer;
-  transition: border-color 150ms var(--ease), color 150ms var(--ease), transform 120ms var(--ease);
+  transition: border-color var(--t-hover) var(--ease), color var(--t-hover) var(--ease), background-color var(--t-hover) var(--ease);
 }
 .palette-trigger > svg { flex: none; }
 .palette-trigger__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; white-space: nowrap; }
 .palette-trigger__kbd { margin-left: 0; }
 @media (hover: hover) and (pointer: fine) { .palette-trigger:hover { border-color: var(--text-3); color: var(--text-2); } }
-.palette-trigger:active { transform: scale(0.98); transition-duration: 0ms; }
+.palette-trigger:active { background: var(--bg-active); transition-duration: 0ms; }
 @media (max-width: 900px) {
   .palette-trigger { width: auto; min-width: 0; padding: 0 8px; }
   .palette-trigger__label, .palette-trigger__kbd { display: none; }
@@ -1761,6 +1850,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   font-size: var(--text-l);
   line-height: var(--lh-l);
   outline: none;
+  box-shadow: none;
 }
 .palette__list { max-height: 44vh; overflow: auto; padding: 6px; }
 .palette__item {
@@ -1886,6 +1976,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .review__quote { color: var(--accent-text); }
 .review__body { font-size: var(--text-m); line-height: var(--lh-m); white-space: pre-wrap; overflow-wrap: anywhere; }
 .review__suggestion { background: var(--bg-inset); border: 1px solid var(--hairline); border-radius: var(--radius-s); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.review__suggestion > .btn { align-self: flex-start; }
 .review__sugg-label { color: var(--text-3); }
 .review__sugg-text { margin: 0; font-family: var(--font-mono); font-size: var(--text-s); line-height: var(--lh-s); white-space: pre-wrap; color: var(--ok-text); }
 .review__meta { font-size: var(--text-xs); line-height: var(--lh-xs); color: var(--text-2); }
@@ -1895,7 +1986,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .review__actions { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
 .review__reply-box { display: grid; gap: 4px; }
 .review__reply-row { display: flex; align-items: flex-start; gap: 6px; }
-.review__reply-input { flex: 1; min-width: 0; min-height: var(--control-m); resize: vertical; font-family: inherit; line-height: var(--lh-m); padding-top: 4px; padding-bottom: 4px; }
+.review__reply-input { flex: 1; min-width: 0; min-height: var(--control-m); font-family: inherit; line-height: var(--lh-m); padding-top: 4px; padding-bottom: 4px; resize: none; }
 .composer__count { margin: -4px 0 8px; font-size: var(--text-xs); line-height: var(--lh-xs); color: var(--text-3); }
 .composer__count--over { color: var(--error); }
 .review__filter { margin-bottom: 8px; }
@@ -1923,7 +2014,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .runner__files { margin: 0 0 6px; padding-left: 16px; overflow-wrap: anywhere; }
 .runner__skipped { margin: 0 0 6px; color: var(--text-2); overflow-wrap: anywhere; }
 .runner__log { margin: 0; max-height: 50vh; overflow: auto; padding: 8px 12px; border-radius: var(--radius-s); background: var(--bg-inset); font-family: var(--font-mono); font-size: var(--text-xs); line-height: var(--lh-xs); white-space: pre; tab-size: 4; }
-.runner__log:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.runner__log:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .runner__head { display: flex; flex-direction: column; gap: 4px; }
 .runner__title { margin: 0; font-size: var(--text-m); font-weight: 600; display: flex; align-items: center; gap: 6px; }
 
@@ -1945,7 +2036,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .search__toggles { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); display: flex; gap: 1px; }
 .search__toggle { width: var(--control-s); height: var(--control-s); padding: 0; border: 1px solid transparent; border-radius: var(--radius-s); background: transparent; color: var(--text-3); font: 600 var(--text-xs)/var(--lh-xs) var(--font-ui); cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .search__toggle:hover { background: var(--bg-hover); color: var(--text); } }
-.search__toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.search__toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .search__toggle[aria-pressed="true"] { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, transparent); color: var(--accent-text); }
 .search__toggle--word { text-decoration: underline; text-underline-offset: 2px; }
 .search__toggle--mono { font-family: var(--font-mono); }
@@ -1961,15 +2052,15 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .search__summary { flex: 1; min-width: 0; }
 .search__link { flex: none; padding: 0 2px; border: 0; background: none; color: var(--accent-text); font: inherit; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .search__link:hover { text-decoration: underline; } }
-.search__link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: var(--radius-xs); }
+.search__link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-xs); }
 .search__refresh, .search__icon-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--control-s); height: var(--control-s); padding: 0; border: 0; border-radius: var(--radius-s); background: transparent; color: var(--text-3); cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .search__refresh:hover, .search__icon-btn:hover { background: var(--bg-hover); color: var(--text); } }
-.search__refresh:focus-visible, .search__icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.search__refresh:focus-visible, .search__icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .search__icon-btn[aria-disabled="true"] { opacity: 0.45; cursor: default; }
 .search__error { padding: 0 2px; color: var(--error); font-size: var(--text-s); line-height: var(--lh-s); overflow-wrap: anywhere; }
 .search__note { padding: 0 2px; color: var(--text-3); font-size: var(--text-xs); line-height: var(--lh-xs); }
 .search__large > summary { cursor: pointer; }
-.search__large > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: var(--radius-xs); }
+.search__large > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius-xs); }
 .search__large ul { margin: 2px 0 0; padding-left: 16px; font-family: var(--font-mono); overflow-wrap: anywhere; }
 .search__empty { margin: 0; padding: 4px 2px; color: var(--text-3); font-size: var(--text-s); line-height: var(--lh-s); overflow-wrap: anywhere; }
 .search__results { flex: 1; min-height: 0; overflow: auto; }
@@ -2074,6 +2165,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 @media (hover: hover) and (pointer: fine) { .seg__btn:hover { color: var(--text); } }
 .seg__btn:active:not(.seg__btn--active) { background: var(--bg-active); }
 .seg__btn--active { color: var(--text); }
+.seg__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* visual-mode formatting toolbar */
 .fmt { display: inline-flex; gap: 2px; margin-left: 8px; align-items: center; }
@@ -2157,7 +2249,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
    switch; the menu holds the jumps, the zoom, Dark pages, Download and Auto-typeset. */
 .pdf-more { width: 24px; padding: 0; justify-content: center; }
 @media (max-width: 640px) {
-  .pane--preview > .pane__header > :is(.jump__source, [data-testid="jump-to-pdf"], .zoom, .pdf-dark-toggle, .pdf-download, .auto-toggle) { display: none; }
+  .pane--preview > .pane__header > :is(.jump__source, [data-testid="jump-to-pdf"], .zoom, .pdf-dark-toggle, .pdf-download, .pdf-auto) { display: none; }
   /* the same inset as the editor's header: the Editor/PDF switch stays put between the two */
   .pane--preview > .pane__header { padding: 0 var(--bar-inset); }
   .workspace { overflow-x: clip; }
@@ -2176,7 +2268,8 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 @media (hover: hover) and (pointer: fine) { .outline__head:hover { color: var(--text); background: var(--bg-hover); } }
 .outline__chev { display: inline-flex; transition: transform 150ms var(--ease); }
 .outline__chev--open { transform: rotate(90deg); }
-.outline__list { list-style: none; margin: 0; padding: 0 0 4px; overflow: auto; min-height: 0; }
+.outline__list { list-style: none; margin: 0; padding: 2px 0 4px; overflow: auto; min-height: 0; }
+.outline__item:focus-visible, .outline__head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .outline__item { display: block; width: 100%; border: 0; background: transparent; color: var(--text-2); font: var(--text-m)/var(--lh-s) var(--font-ui); text-align: left; padding: 4px 8px; border-radius: var(--radius-s); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { .outline__item:hover { background: var(--bg-hover); color: var(--text); } }
 .outline__item--current { color: var(--text); background: var(--accent-soft); font-weight: 600; }
@@ -2224,6 +2317,8 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .consent .email-banner { margin: 0 0 12px; }
 
 /* The typesetting log opens at its first error; mark it so the eye lands there. */
+.logview__stop { margin-right: auto; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-0); min-width: 0; }
+.logview__hint { color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); }
 .logview__hit {
   background: color-mix(in srgb, var(--error) 22%, transparent);
   color: inherit;

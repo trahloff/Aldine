@@ -642,7 +642,7 @@ test.describe('auto-typeset follows the agent', () => {
     try {
       await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: MAIN } });
       await openProject(page, id);
-      await expect(page.getByTestId('auto-toggle')).not.toHaveClass(/auto-toggle--on/);
+      await expect(page.getByTestId('auto-toggle')).not.toBeChecked();
       await page.getByTestId('typeset-button').click();
       await expectTypesetOk(page);
       const before = await previewRun(page);

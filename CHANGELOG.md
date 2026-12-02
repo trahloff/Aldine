@@ -222,6 +222,42 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   - `npm run lint:css -w apps/web` (in CI) keeps spacing, text sizes, line
     heights, radii and weights on these scales, and fails on a CSS variable
     that is defined nowhere.
+- Shared controls, from the same audit:
+  - On/off settings are switches: Stop on first error, Auto-typeset, Vim
+    keybindings, Spellcheck, assistant sync, comment emails, the log's Stop on
+    first error and Autopush. Screen readers hear "on" or "off", and in
+    Settings every control ends on one edge.
+  - The editor's chrome (toolbar, sidebar, file tree, pane headers, format
+    bar, find, search, history, branches and git sync) has one tooltip
+    instead of the browser's: half a second after the pointer rests, at once
+    next to another or on keyboard focus, with the shortcut as key caps, never
+    on touch. Escape closes it and nothing else. A screen reader hears the
+    tooltip as the control's description and its keys as its shortcuts.
+    Truncated names (file tabs, tree rows, search results, commits) keep the
+    browser's title; dialogs, Home's cards, Admin and the sign-in pages still
+    use it too.
+  - Why a control is unavailable is written beside it, not only in a
+    tooltip: assistant sync for non-owners, Autopush, the tracked branch,
+    and Stop on first error in the log. Download PDF before the first typeset
+    stays focusable and says why when pressed.
+  - One focus ring: 2 px of accent outside a control, inside it in tabs,
+    lists and segmented controls, and a stronger halo on text fields.
+    Checkboxes have it too, the Typeset and New project split buttons draw one
+    ring around both halves, and the outline no longer cuts it off.
+  - Buttons come in tiers: Typeset and a dialog's confirm are the only filled
+    ones; other buttons have a quiet fill at rest; panel actions (Accept, Add &
+    cite, Connect, Run, Diagnose & fix) are tinted; Resolve, View log, Remove
+    and Revoke are text actions, the last two in red. Diagnose & fix is hidden
+    while the document typesets cleanly.
+  - Text buttons darken when pressed instead of shrinking, and the sidebar
+    tabs fade their hover like the other bar controls.
+  - The project list's search shows its own key, /; the command palette moved
+    to a ⌘ button beside New project.
+  - A menu's hint is no longer an item: under Typeset from scratch it is
+    read as that item's description, elsewhere ("Here now: …") as a label,
+    and long hints wrap instead of ending in "…".
+  - An off switch's track has 3:1 contrast, and on a touch screen every
+    switch takes a 44 px tap.
 
 ## [1.26.0] — 2026-11-26
 

@@ -44,6 +44,8 @@ import RemotePendingBanner from '../components/RemotePendingBanner';
 import { isRemoteProviderId, remoteDescriptor, type RemoteProviderId } from '../remotes';
 import CommentComposer from '../components/CommentComposer';
 import Modal from '../components/Modal';
+import Switch from '../components/Switch';
+import { tip } from '../components/Tooltip';
 import DiffView from '../components/DiffView';
 import { filesInPatch } from '../util/patch';
 import { readSeen, markPrompted, markAcknowledged } from '../util/agentSeen';
@@ -56,7 +58,7 @@ import Splitter from '../components/Splitter';
 import { useAppearance } from '../theme';
 import { appearanceCommands } from '../components/Appearance';
 import { useDocumentTitle } from '../util/documentTitle';
-import { FORMAT_DOCUMENT_KEYS, formatChord, isFindKey, isTypesetEnter, matchesShortcut, TYPESET_ENTER, useShortcutLabel } from '../util/shortcuts';
+import { FORMAT_DOCUMENT_KEYS, chordFor, formatChord, isFindKey, sameChord, isTypesetEnter, matchesShortcut, TYPESET_ENTER, useShortcutLabel } from '../util/shortcuts';
 import { shortcut } from '../platform';
 import { MenuButton, type MenuEntry } from '../components/Menu';
 import ProjectSettings from '../components/ProjectSettings';
@@ -1180,7 +1182,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 
   const setStopOnFirstError = useCallback(async (on: boolean) => {
     if (!project || on === !!project.stopOnFirstError) return;
-    // The checkbox is controlled: flip it now so it follows the click, and
+    // The switch is controlled: flip it now so it follows the click, and
     // roll back if the server refuses.
     setProject((prev) => (prev ? { ...prev, stopOnFirstError: on } : prev));
     try {
@@ -2176,7 +2178,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     : shortKind === 'ok' ? `Typeset in ${((compile.wallMs ?? compile.result!.durationMs) / 1000).toFixed(1)}s`
       : errCount > 0 ? `${errCount} error${errCount === 1 ? '' : 's'}` : 'Failed';
   const typesetShort = shortKind ? (
-    <button className={`typeset-short typeset-short--${shortKind}`} onClick={() => revealRef.current('pdf')} title={`${shortText} · Show the PDF`} aria-label={`${shortText}. Show the PDF`} data-testid="typeset-status-short">
+    <button className={`typeset-short typeset-short--${shortKind}`} onClick={() => revealRef.current('pdf')} data-tip="Show the PDF" aria-label={`${shortText}. Show the PDF`} data-testid="typeset-status-short">
       <span className={`dot dot--${shortKind}`} /> <span className="typeset-short__text">{shortText}</span>
     </button>
   ) : null;
@@ -2243,13 +2245,15 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     <div className="editor-shell" data-testid="editor-shell" inert={sessionEnded || undefined}>
       <PluginHost ctx={pluginCtx} onPanels={setPluginPanels} onErrorsActions={setPluginActions} onCommands={setPluginCommands} files={files} />
       <header className="toolbar" aria-label="Project toolbar">
-        <button className="btn btn--ghost" onClick={() => leaving(() => navigate(homeReturn(safeSession.get(HOME_RETURN_KEY))))} title="Back to projects" aria-label="Back to projects" data-testid="back-to-projects"><IconChevronLeft /></button>
+        <button className="btn btn--ghost" onClick={() => leaving(() => navigate(homeReturn(safeSession.get(HOME_RETURN_KEY))))} data-tip="Back to projects" aria-label="Back to projects" data-testid="back-to-projects"><IconChevronLeft /></button>
         <span
           className="toolbar__name"
           contentEditable={(canSync && !locked) || undefined}
           role={canSync && !locked ? 'textbox' : undefined}
           aria-label={canSync && !locked ? 'Project name' : undefined}
-          title={viewOnly ? 'You can view this project, not rename it' : canSync ? undefined : 'Only the owner and collaborators can rename this project'}
+          data-tip={viewOnly ? 'You can view this project, not rename it' : canSync ? undefined : 'Only the owner and collaborators can rename this project'}
+          // read-only, the name still takes focus, so the keyboard reaches why
+          tabIndex={viewOnly || !canSync ? 0 : undefined}
           suppressContentEditableWarning
           data-testid="project-name"
           onBlur={(e) => renameProject(e.currentTarget, e.currentTarget.textContent || '')}
@@ -2298,11 +2302,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         )}
         <div className="toolbar__spacer" />
         <PaletteTrigger label="Search files and commands" onOpen={() => setPaletteOpen(true)} />
-        <button className="btn toolbar__wide" onClick={() => setShareOpen(true)} data-testid="share-project" title={canManageSharing ? 'Invite collaborators, share by link, download the PDF or the source' : 'Download the PDF or the source'}>Share</button>
-        <button className="btn toolbar__wide" onClick={() => setSettingsOpen(true)} data-testid="project-settings-open" title="Project settings: compiler, main document, TeX Live">Settings</button>
+        <button className="btn toolbar__wide" onClick={() => setShareOpen(true)} data-testid="share-project" data-tip={canManageSharing ? 'Invite collaborators, share by link, download the PDF or the source' : 'Download the PDF or the source'}>Share</button>
+        <button className="btn toolbar__wide" onClick={() => setSettingsOpen(true)} data-testid="project-settings-open" data-tip="Project settings: compiler, main document, TeX Live">Settings</button>
         {!noComments && (
-          <button className="btn toolbar__wide" onClick={startComment} data-testid="add-comment" title={`Comment on the selected text (${keys.comment})`}>
-            Comment <kbd className="kbd toolbar__kbd">{keys.comment}</kbd>
+          <button className="btn toolbar__wide" onClick={startComment} data-testid="add-comment" {...tip('Comment on the selected text', chordFor('comment'))}>
+            Comment <kbd className="kbd toolbar__kbd" aria-hidden="true">{keys.comment}</kbd>
           </button>
         )}
         <Presence rows={presenceRows(users, peers, activeFile, identity)} onJump={jumpToPeer} />
@@ -2310,7 +2314,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           {LAYOUTS.map((l) => {
             const Icon = LAYOUT_ICONS[l.id];
             return (
-              <button key={l.id} aria-pressed={shown === l.id} aria-label={l.label} className={`seg__btn ${shown === l.id ? 'seg__btn--active' : ''}`} onClick={() => chooseLayout(l.id)} title={l.title} data-testid={`layout-${l.id}`}>
+              <button key={l.id} aria-pressed={shown === l.id} aria-label={l.label} className={`seg__btn ${shown === l.id ? 'seg__btn--active' : ''}`} onClick={() => chooseLayout(l.id)} data-tip={l.title} data-testid={`layout-${l.id}`}>
                 <Icon />
               </button>
             );
@@ -2324,7 +2328,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             aria-busy={compile.status === 'compiling' || undefined}
             aria-label="Typeset"
             data-testid="typeset-button"
-            title={`Typeset (${keys.typeset === formatChord(TYPESET_ENTER) ? keys.typeset : `${keys.typeset} or ${formatChord(TYPESET_ENTER)}`})`}
+            {...(sameChord(chordFor('typeset'), TYPESET_ENTER) ? tip('Typeset', TYPESET_ENTER) : tip('Typeset', chordFor('typeset'), TYPESET_ENTER))}
           >
             <span className="typeset-label">Typeset</span>
             {compile.status === 'compiling' ? <span className="spinner typeset-spinner" /> : null}
@@ -2333,7 +2337,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             className="btn btn--primary split-btn__more"
             label="Typeset options"
             ariaLabel="Typeset options"
-            title="Typeset options"
+            tip="Typeset options"
             placement="bottom-end"
             testId="typeset-options"
             menuTestId="typeset-options-menu"
@@ -2347,13 +2351,13 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             <IconChevronDown />
           </MenuButton>
         </div>}
-        {asGuest && <button className="btn toolbar__wide" onClick={leaveAsGuest} data-testid="guest-leave" title="Stop being a guest in this project">Leave project</button>}
+        {asGuest && <button className="btn toolbar__wide" onClick={leaveAsGuest} data-testid="guest-leave" data-tip="Stop being a guest in this project">Leave project</button>}
         <button
           className="btn btn--ghost toolbar__more"
           onClick={(e) => setMoreOpen({ keyboard: e.detail === 0 })}
           aria-label="More"
           aria-haspopup="dialog"
-          title="More"
+          data-tip="More"
           data-testid="toolbar-more"
         >
           <IconEllipsis />
@@ -2380,7 +2384,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             ...(!asGuest ? [{ id: 'presubmission', label: 'Check before submission…', onSelect: () => setPresubOpen(true), testId: 'more-presubmission' } as MenuEntry] : []),
             { id: 'settings', label: 'Settings…', onSelect: () => setSettingsOpen(true), testId: 'more-settings' },
             ...(asGuest ? [{ id: 'leave', label: 'Leave project…', onSelect: leaveAsGuest, testId: 'more-guest-leave' } as MenuEntry] : []),
-            ...(users.length > 1 ? [{ kind: 'hint', label: `Here now: ${users.map((u) => u.name).join(', ')}`, testId: 'more-presence' } as MenuEntry] : []),
+            ...(users.length > 1 ? [{ kind: 'hint', label: `Here now: ${users.map((u) => u.name).join(', ')}`, testId: 'more-presence', standalone: true } as MenuEntry] : []),
           ]}
         />
       )}
@@ -2415,7 +2419,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         {!sidebarHidden && <div className="sidebar-scrim" onClick={() => setSidebarHidden(true)} aria-hidden="true" data-testid="sidebar-scrim" />}
         {sidebarHidden && (
           <div className="sidebar-rail">
-            <button className="btn btn--ghost sidebar-rail__btn" onClick={() => setSidebar(false)} title="Show the sidebar" aria-label="Show the sidebar" data-testid="sidebar-expand"><IconSidebar /></button>
+            <button className="btn btn--ghost sidebar-rail__btn" onClick={() => setSidebar(false)} data-tip="Show the sidebar" aria-label="Show the sidebar" data-testid="sidebar-expand"><IconSidebar /></button>
           </div>
         )}
         <aside
@@ -2431,7 +2435,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               role="tab"
               aria-selected={tab === 'files'}
               aria-label="Files"
-              title="Files"
+              data-tip="Files"
               data-testid="tab-files"
             >
               <IconFiles />
@@ -2442,7 +2446,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               role="tab"
               aria-selected={tab === 'search'}
               aria-label="Search"
-              title={`Search the project (${keys.search})`}
+              {...tip('Search the project', chordFor('search'))}
               data-testid="tab-search"
             >
               <IconSearch />
@@ -2453,7 +2457,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               role="tab"
               aria-selected={tab === 'history'}
               aria-label="History"
-              title="History: every change, and the way back"
+              data-tip="History: every change, and the way back"
               data-testid="tab-history"
             >
               <IconHistory />
@@ -2465,7 +2469,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 role="tab"
                 aria-selected={tab === 'runner'}
                 aria-label="Runner (experimental)"
-                title="Runner (experimental): run a command on a copy of the project"
+                data-tip="Runner (experimental): run a command on a copy of the project"
                 data-testid="tab-runner"
               >
                 <IconRun />
@@ -2474,7 +2478,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             {pluginPanels.filter((p) => PINNED_PANELS.includes(p.id)).map((p) => {
               const Icon = PANEL_ICONS[p.id];
               return (
-                <button key={p.id} className={`sidebar__tab sidebar__tab--icon ${tab === p.id ? 'sidebar__tab--active' : ''}`} onClick={() => setTab(p.id)} role="tab" aria-selected={tab === p.id} aria-label={p.title} title={p.title} data-testid={`tab-${p.id}`}>
+                <button key={p.id} className={`sidebar__tab sidebar__tab--icon ${tab === p.id ? 'sidebar__tab--active' : ''}`} onClick={() => setTab(p.id)} role="tab" aria-selected={tab === p.id} aria-label={p.title} data-tip={p.title} data-testid={`tab-${p.id}`}>
                   {Icon ? <Icon /> : p.title.slice(0, 1)}
                 </button>
               );
@@ -2483,7 +2487,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               const open = comments.filter((c) => !c.resolved).length;
               const label = open ? `Review, ${open} open thread${open === 1 ? '' : 's'}` : 'Review';
               return (
-                <button className={`sidebar__tab sidebar__tab--icon ${tab === 'review' ? 'sidebar__tab--active' : ''}`} onClick={() => setTab('review')} role="tab" aria-selected={tab === 'review'} aria-label={label} title={label} data-testid="tab-review">
+                <button className={`sidebar__tab sidebar__tab--icon ${tab === 'review' ? 'sidebar__tab--active' : ''}`} onClick={() => setTab('review')} role="tab" aria-selected={tab === 'review'} aria-label={label} data-tip={label} data-testid="tab-review">
                   <IconComment />
                   {open > 0 && <span className="sidebar__badge" aria-hidden="true" data-testid="tab-review-count">{open > 99 ? '99+' : open}</span>}
                 </button>
@@ -2492,7 +2496,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             {pluginPanels.filter((p) => !PINNED_PANELS.includes(p.id)).slice(0, extraTabs).map((p) => {
               const Icon = PANEL_ICONS[p.id];
               return (
-                <button key={p.id} className={`sidebar__tab sidebar__tab--icon ${tab === p.id ? 'sidebar__tab--active' : ''}`} onClick={() => setTab(p.id)} role="tab" aria-selected={tab === p.id} aria-label={p.title} title={p.title} data-testid={`tab-${p.id}`} data-overflow="">
+                <button key={p.id} className={`sidebar__tab sidebar__tab--icon ${tab === p.id ? 'sidebar__tab--active' : ''}`} onClick={() => setTab(p.id)} role="tab" aria-selected={tab === p.id} aria-label={p.title} data-tip={p.title} data-testid={`tab-${p.id}`} data-overflow="">
                   {Icon ? <Icon /> : p.title.slice(0, 1)}
                 </button>
               );
@@ -2509,7 +2513,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                     selected={!!shown}
                     label="More panels"
                     ariaLabel={shown ? `More panels: ${shown.title}` : 'More panels'}
-                    title={shown ? `More panels: ${shown.title}` : 'More panels'}
+                    tip={shown ? `More panels: ${shown.title}` : 'More panels'}
                     placement="bottom-end"
                     testId="tab-more"
                     menuTestId="tab-more-menu"
@@ -2520,7 +2524,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 </div>
               );
             })()}
-            <button className="sidebar__collapse" onClick={() => setSidebar(true)} title="Hide the sidebar" aria-label="Hide the sidebar" data-testid="sidebar-collapse"><IconSidebar /></button>
+            <button className="sidebar__collapse" onClick={() => setSidebar(true)} data-tip="Hide the sidebar" aria-label="Hide the sidebar" data-testid="sidebar-collapse"><IconSidebar /></button>
           </div>
           <div className="sidebar__body">
             {/* Files, History and Review stay mounted too, like Search below:
@@ -2696,7 +2700,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 <button
                   className="btn btn--ghost btn--small pane__find"
                   onClick={() => codeRef.current?.openFind()}
-                  title={`Find in this file (${formatChord({ mod: true, shift: false, alt: false, key: 'f' })})`}
+                  {...tip('Find in this file', { mod: true, shift: false, alt: false, key: 'f' })}
                   aria-label="Find in this file"
                   data-testid="find-open"
                 >
@@ -2801,7 +2805,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                     {clickable
                       ? <button className="errors__jump" onClick={() => jumpToLine(e.line, target)}>{body}</button>
                       : <span className="errors__jump" style={{ cursor: 'default' }}>{body}</span>}
-                    <button className="btn btn--ghost btn--small errors__ignore" onClick={() => ignoreWarning(e.message)} title="Hide warnings like this one in this project" data-testid="problem-ignore">Ignore</button>
+                    <button className="btn btn--text btn--small errors__ignore" onClick={() => ignoreWarning(e.message)} data-tip="Hide warnings like this one in this project" data-testid="problem-ignore">Ignore</button>
                   </div>
                 );
               }
@@ -2814,7 +2818,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                       : <span className="errors__jump" style={{ cursor: 'default' }}>{body}</span>}
                     <button className="btn btn--small errors__offer" onClick={typesetWithUnicodeFont} data-testid="problem-engine-font">Typeset with XeLaTeX and a font that has these characters</button>
                     {ENGINES.filter((x) => x.id !== 'pdf').map((x) => (
-                      <button key={x.id} className="btn btn--ghost btn--small errors__offer" onClick={() => setEngine(x.id)} data-testid={`problem-engine-${x.id}`}>Typeset with {x.label}</button>
+                      <button key={x.id} className="btn btn--text btn--small errors__offer" onClick={() => setEngine(x.id)} data-testid={`problem-engine-${x.id}`}>Typeset with {x.label}</button>
                     ))}
                   </div>
                 );
@@ -2852,14 +2856,14 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   )}
                   <span className="errors__actions">
                     {ignoredHere > 0 && (
-                      <button className="btn btn--ghost btn--small" onClick={() => setIgnored([])} title="Show the warnings you ignored in this project again" data-testid="problems-unignore">
+                      <button className="btn btn--text btn--small" onClick={() => setIgnored([])} data-tip="Show the warnings you ignored in this project again" data-testid="problems-unignore">
                         {ignoredHere} ignored · Show
                       </button>
                     )}
                     {failed && pluginActions.map((a) => (
-                      <button key={a.id} className="btn btn--ghost btn--small" onClick={a.run} title={a.title} data-testid={`errors-action-${a.id}`}>{a.label}</button>
+                      <button key={a.id} className="btn btn--text btn--small" onClick={a.run} data-tip={a.title} data-testid={`errors-action-${a.id}`}>{a.label}</button>
                     ))}
-                    <button className="btn btn--ghost btn--small" onClick={() => setShowLog(true)} data-testid="view-log">View log</button>
+                    <button className="btn btn--text btn--small" onClick={() => setShowLog(true)} data-testid="view-log">View log</button>
                   </span>
                 </div>
                 {problemsExpanded && (layoutOnly ? capped(layout, 'problem-layout') : (
@@ -2923,10 +2927,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               ) : (compile.status === 'ok' || compile.status === 'error' || (compile.status === 'idle' && compile.outdated)) && compile.result ? (
                 // The run's outcome opens its log: after a clean run there is no
                 // problems panel to hold the button.
-                <button className="pdf-status__log" onClick={() => setShowLog(true)} title="View the typesetting log" data-testid="pdf-status-log">
+                <button className="pdf-status__log" onClick={() => setShowLog(true)} data-tip="View the typesetting log" data-testid="pdf-status-log">
                   {compile.status === 'idle' && <><span className="dot dot--warn" /> Out of date</>}
                   {compile.status === 'ok' && <><span className="dot dot--ok" /> <span className="pdf-status__verb">Typeset in </span>{((compile.wallMs ?? compile.result.durationMs) / 1000).toFixed(1)}s{compile.result.needsFullRun && (
-                    <span className="pdf-status__draft" data-testid="draft-pending" title="A quick single pass while you type. References and the bibliography settle in a full typeset a few seconds after you stop, or when you press Typeset."> · draft, references next</span>
+                    <span className="pdf-status__draft" data-testid="draft-pending"> · draft, references next</span>
                   )}</>}
                   {compile.status === 'error' && (compile.result.stopped
                     ? <><span className="dot dot--warn" /> Stopped</>
@@ -2937,7 +2941,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 {compile.status === 'error' && <><span className="dot dot--error" /> {errCount > 0 ? `${errCount} error${errCount === 1 ? '' : 's'}` : 'Failed'}</>}
               </>)}
               {compile.status === 'compiling' && stoppable && !project.readOnly && (
-                <button className="btn btn--ghost btn--small" onClick={stopTypeset} title="Stop this typeset" data-testid="typeset-stop">Stop</button>
+                <button className="btn btn--text btn--small" onClick={stopTypeset} data-tip="Stop this typeset" data-testid="typeset-stop">Stop</button>
               )}
             </span>
             {activeFile && !previewing && (() => {
@@ -2949,7 +2953,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 <span
                   className="pdf-status pdf-words"
                   data-testid="word-count"
-                  title={inDoc ? 'Words in the whole document (root file plus everything it includes)' : 'Words in this file (it is not included from the root file)'}
+                  data-tip={inDoc ? 'Words in the whole document (root file plus everything it includes)' : 'Words in this file (it is not included from the root file)'}
                 >
                   {stats.selWords != null
                     ? `${stats.selWords.toLocaleString()} of ${total.toLocaleString()} words`
@@ -2962,7 +2966,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               <button
                 className="btn btn--ghost btn--small jump__source"
                 onClick={jumpToSource}
-                title="Jump to source: the text in the middle of the preview"
+                data-tip="Jump to source: the text in the middle of the preview"
                 aria-label="Jump to source"
                 data-testid="jump-to-source"
               >
@@ -2973,22 +2977,22 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               <button
                 className="btn btn--ghost btn--small"
                 onClick={() => jumpToPdf()}
-                title={`Show this line in the PDF (${keys.jump})`}
+                {...tip('Show this line in the PDF', chordFor('jump'))}
                 data-testid="jump-to-pdf"
               >
-                <span>Jump<span className="jump__more"> to PDF</span></span> <span className="kbd">{keys.jump}</span>
+                <span>Jump<span className="jump__more"> to PDF</span></span> <span className="kbd" aria-hidden="true">{keys.jump}</span>
               </button>
             )}
             <PdfPageNav store={pdfPages} onGo={(page) => pdfRef.current?.goToPage(page)} />
             <div className="zoom" data-testid="zoom-controls">
-              <button className="btn btn--ghost btn--small" onClick={() => zoomPdf(-1)} title="Zoom out (-)" aria-label="Zoom out">−</button>
-              <button className="zoom__label" onClick={() => zoomPdf(0)} title="Reset to fit width (0)" aria-label={`PDF zoom ${Math.round(zoom * 100)}%, click to reset`}>{Math.round(zoom * 100)}%</button>
-              <button className="btn btn--ghost btn--small" onClick={() => zoomPdf(1)} title="Zoom in (+)" aria-label="Zoom in">+</button>
+              <button className="btn btn--ghost btn--small" onClick={() => zoomPdf(-1)} {...tip('Zoom out', '-')} aria-label="Zoom out">−</button>
+              <button className="zoom__label" onClick={() => zoomPdf(0)} {...tip('Reset to fit width', '0')} aria-label={`PDF zoom ${Math.round(zoom * 100)}%, click to reset`}>{Math.round(zoom * 100)}%</button>
+              <button className="btn btn--ghost btn--small" onClick={() => zoomPdf(1)} {...tip('Zoom in', '+')} aria-label="Zoom in">+</button>
             </div>
             <button
               className={`btn btn--ghost btn--small pdf-dark-toggle${darkPage ? ' pdf-dark-toggle--on' : ''}`}
               onClick={toggleDarkPage}
-              title={darkPage ? 'Dark pages are on: the preview shows the pages inverted, the PDF file is unchanged' : 'Show the pages dark: inverts the preview only, never the PDF file'}
+              data-tip="Show the pages dark: inverts the preview only, never the PDF file"
               aria-label="Dark pages"
               aria-pressed={darkPage}
               data-testid="pdf-dark-toggle"
@@ -2996,28 +3000,28 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               <IconMoon />
             </button>
             {compile.result?.pdfUrl ? (
-              <a className="btn btn--ghost btn--small pdf-download" href={compile.result.pdfUrl} download={pdfFileName(project.name)} title="Download the PDF" aria-label="Download the PDF" data-testid="pdf-download"><IconDownload /></a>
+              <a className="btn btn--ghost btn--small pdf-download" href={compile.result.pdfUrl} download={pdfFileName(project.name)} data-tip="Download the PDF" aria-label="Download the PDF" data-testid="pdf-download"><IconDownload /></a>
             ) : (
-              <button className="btn btn--ghost btn--small pdf-download" disabled title="Typeset the document first to download its PDF" aria-label="Download the PDF" data-testid="pdf-download"><IconDownload /></button>
+              <button className="btn btn--ghost btn--small pdf-download" aria-disabled="true" onClick={() => toast('Typeset the document first to download its PDF', 'info')} data-tip="Typeset the document first to download its PDF" aria-label="Download the PDF" data-testid="pdf-download"><IconDownload /></button>
             )}
-            <button
-              className={`auto-toggle ${auto ? 'auto-toggle--on' : ''}`}
-              onClick={toggleAuto}
-              title={auto ? 'Auto-typeset is on — typesets shortly after you stop typing' : 'Auto-typeset is off'}
-              aria-label="Auto-typeset"
-              aria-pressed={auto}
-              data-testid="auto-toggle"
+            <Switch
+              size="s"
+              className="pdf-auto"
+              checked={auto}
+              onChange={toggleAuto}
+              label="Auto-typeset"
+              tip="Typeset shortly after you stop typing"
+              testId="auto-toggle"
             >
-              <span className="auto-toggle__knob" />
-              <span className="auto-toggle__label">Auto</span>
-            </button>
+              Auto
+            </Switch>
             {phone && (
               // a phone's row holds the switch, the status and the page: the other controls are in here
               <MenuButton
                 className="btn btn--ghost btn--small pdf-more"
                 label="PDF options"
                 ariaLabel="More PDF options"
-                title="More PDF options"
+                tip="More PDF options"
                 placement="bottom-end"
                 testId="pdf-more"
                 menuTestId="pdf-more-menu"
@@ -3145,7 +3149,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             <div className="modal__row">
               <button className="btn" onClick={() => setAgentReview(null)}>Close</button>
               {!locked && (
-                <button className="btn" onClick={revertAgent} data-testid="agent-revert" title="Creates a new commit that undoes these changes — history is kept">
+                <button className="btn" onClick={revertAgent} data-testid="agent-revert" data-tip="Creates a new commit that undoes these changes — history is kept">
                   Revert these changes
                 </button>
               )}
@@ -3213,10 +3217,22 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               </>);
             })()}</pre>
             <div className="modal__row">
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginRight: 'auto', fontSize: 'var(--text-s)' }} title="On: the run stops at the first error and the preview keeps the previous PDF. Off: the run continues to the end and the complete PDF is shown beside the errors">
-                <input type="checkbox" data-testid="stop-on-error-toggle" checked={!!project?.stopOnFirstError} onChange={(e) => setStopOnFirstError(e.target.checked)} disabled={!!project?.readOnly || (authEnabled && project?.canEdit === false)} />
-                Stop on first error
-              </label>
+              <span className="logview__stop">
+                <Switch
+                  checked={!!project?.stopOnFirstError}
+                  onChange={setStopOnFirstError}
+                  disabled={!!project?.readOnly || (authEnabled && project?.canEdit === false)}
+                  describedBy="logview-stop-hint"
+                  testId="stop-on-error-toggle"
+                >
+                  Stop on first error
+                </Switch>
+                <span className="logview__hint" id="logview-stop-hint">
+                  {project?.readOnly || (authEnabled && project?.canEdit === false)
+                    ? 'Only collaborators who can edit change this'
+                    : 'On, the preview keeps the last good PDF; off, the full PDF shows beside the errors'}
+                </span>
+              </span>
               <button className="btn" onClick={() => setShowLog(false)}>Close</button>
             </div>
           </div>

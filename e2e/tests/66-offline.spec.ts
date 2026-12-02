@@ -50,7 +50,7 @@ test.describe('offline and unsaved edits', () => {
       await expect(page.locator('.cm-content')).toContainText('Typed online. Typed offline.');
       await expect(status).toHaveAttribute('data-unsynced', 'true');
       await expect(status).toHaveText('Not saved · offline');
-      await expect(status).toHaveAttribute('title', /Keep the tab open/);
+      await expect(status).toHaveAttribute('data-tip', /Keep the tab open/);
       expect(await readFile(request, id)).not.toContain('Typed offline.');
 
       await context.setOffline(false);

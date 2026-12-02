@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { CodePaneHandle } from './CodePane';
 import type { OutlineEntry } from '../editor/visual/outline';
-import { shortcut } from '../platform';
+import { tip } from './Tooltip';
 
 interface Props {
   target: React.RefObject<CodePaneHandle | null>;
@@ -12,12 +12,12 @@ export default function FormatToolbar({ target }: Props) {
   const fmt = (action: Parameters<CodePaneHandle['format']>[0]) => () => target.current?.format(action);
   return (
     <span className="fmt" data-testid="format-toolbar">
-      <button className="fmt__btn fmt__btn--b" title={`Bold (${shortcut('B')})`} aria-label="Bold" onClick={fmt('bold')}>B</button>
-      <button className="fmt__btn fmt__btn--i" title={`Italic (${shortcut('I')})`} aria-label="Italic" onClick={fmt('italic')}>I</button>
-      <button className="fmt__btn" title="Bullet list" aria-label="Bullet list" onClick={fmt('list')}>•≡</button>
+      <button className="fmt__btn fmt__btn--b" {...tip('Bold', { mod: true, shift: false, alt: false, key: 'b' })} aria-label="Bold" onClick={fmt('bold')}>B</button>
+      <button className="fmt__btn fmt__btn--i" {...tip('Italic', { mod: true, shift: false, alt: false, key: 'i' })} aria-label="Italic" onClick={fmt('italic')}>I</button>
+      <button className="fmt__btn" data-tip="Bullet list" aria-label="Bullet list" onClick={fmt('list')}>•≡</button>
       <select
         className="fmt__select"
-        title="Heading level"
+        data-tip="Heading level"
         aria-label="Heading level"
         value=""
         onChange={(e) => {
@@ -42,7 +42,7 @@ function ContentsDropdown({ target }: Props) {
   return (
     <select
       className="fmt__select"
-      title="Contents"
+      data-tip="Contents"
       aria-label="Contents"
       data-testid="outline-dropdown"
       value=""

@@ -65,7 +65,7 @@ function ChangeMark({ kind, noun, folder = false }: { kind: ChangeTreeMark | und
   const label = folder ? `Holds files changed since the last ${noun}`
     : kind === 'added' ? `Added since the last ${noun}` : `Changed since the last ${noun}`;
   return (
-    <span className={`tree__change tree__change--${kind} ${folder ? 'tree__change--folder' : ''}`} title={label} aria-label={label} role="img" data-testid={folder ? 'tree-change-folder' : `tree-change-${kind}`}>
+    <span className={`tree__change tree__change--${kind} ${folder ? 'tree__change--folder' : ''}`} data-tip={label} aria-label={label} role="img" data-testid={folder ? 'tree-change-folder' : `tree-change-${kind}`}>
       {!folder && (kind === 'added' ? 'A' : 'M')}
     </span>
   );
@@ -86,7 +86,7 @@ function AgentMark({ kind }: { kind: AgentTreeMark | undefined }) {
   if (!kind) return null;
   const label = kind === 'live' ? 'An assistant is editing this file' : 'Changed by an assistant since your last review';
   return (
-    <span className={`tree__agent tree__agent--${kind}`} title={label} aria-label={label} role="img" data-testid={`tree-agent-${kind}`}>
+    <span className={`tree__agent tree__agent--${kind}`} data-tip={label} aria-label={label} role="img" data-testid={`tree-agent-${kind}`}>
       {kind === 'live' && <IconSpark />}
     </span>
   );
@@ -657,7 +657,7 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
     <MenuButton
       items={() => (node.type === 'dir' ? folderActions(node.path) : fileActions(node.path))}
       label={node.type === 'dir' ? 'Folder actions' : 'File actions'}
-      ariaLabel={`Actions for ${node.path}`} title={node.type === 'dir' ? 'Folder actions' : 'File actions'}
+      ariaLabel={`Actions for ${node.path}`} tip={node.type === 'dir' ? 'Folder actions' : 'File actions'}
       className="tree__more" testId={`row-menu-${node.path}`} menuTestId={node.type === 'dir' ? 'folder-menu' : 'file-menu'} tabIndex={-1} ariaHidden
     >
       <IconEllipsis />
@@ -798,15 +798,15 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
         <div className="tree__actions">
           {!readOnly && (
             <>
-              <button className="btn btn--ghost btn--icon" onClick={() => startAdding('file')} data-testid="new-file" title="New file" aria-label="New file"><IconFilePlus /></button>
-              <button className="btn btn--ghost btn--icon" onClick={() => startAdding('folder')} data-testid="new-folder" title="New folder" aria-label="New folder"><IconFolderPlus /></button>
-              <button className="btn btn--ghost btn--icon" onClick={() => chooseUpload('')} data-testid="upload-file" title="Upload files" aria-label="Upload files"><IconUpload /></button>
-              <button className="btn btn--ghost btn--icon" onClick={() => chooseFolder('')} data-testid="upload-folder" title="Upload a folder" aria-label="Upload a folder"><IconFolderUpload /></button>
+              <button className="btn btn--ghost btn--icon" onClick={() => startAdding('file')} data-testid="new-file" data-tip="New file" aria-label="New file"><IconFilePlus /></button>
+              <button className="btn btn--ghost btn--icon" onClick={() => startAdding('folder')} data-testid="new-folder" data-tip="New folder" aria-label="New folder"><IconFolderPlus /></button>
+              <button className="btn btn--ghost btn--icon" onClick={() => chooseUpload('')} data-testid="upload-file" data-tip="Upload files" aria-label="Upload files"><IconUpload /></button>
+              <button className="btn btn--ghost btn--icon" onClick={() => chooseFolder('')} data-testid="upload-folder" data-tip="Upload a folder" aria-label="Upload a folder"><IconFolderUpload /></button>
             </>
           )}
           <button
             className="btn btn--ghost btn--icon tree__filter" onClick={() => setSourceOnly((v) => !v)} aria-pressed={sourceOnly}
-            data-testid="source-only" title="Show only source files: LaTeX, bibliographies, figures, data and notes" aria-label="Show only source files"
+            data-testid="source-only" data-tip="Show only source files: LaTeX, bibliographies, figures, data and notes" aria-label="Show only source files"
           ><IconFilter /></button>
         </div>
       </div>

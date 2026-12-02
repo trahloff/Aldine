@@ -189,7 +189,7 @@ export default function RunnerPanel({ projectId, branch, readOnly, onChanged, on
             {stopping ? 'Stopping…' : 'Stop'}
           </button>
         ) : (
-          <button className="btn btn--small btn--primary" type="submit" disabled={readOnly || !command.trim()} data-testid="runner-run">Run</button>
+          <button className="btn btn--small btn--tinted" type="submit" disabled={readOnly || !command.trim()} data-testid="runner-run">Run</button>
         )}
       </form>
       {suggestion && (

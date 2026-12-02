@@ -144,7 +144,7 @@ test.describe('GitLab auto-provisioning', () => {
     await page.getByTestId('branch-menu').click();
     const autopush = page.getByTestId('gitlab-autopush');
     await expect(autopush).toHaveText('On');
-    await expect(autopush).toHaveAttribute('aria-pressed', 'true');
+    await expect(autopush).toHaveAttribute('aria-checked', 'true');
 
     const s = await summary(request, teamPaperId);
     expect(s.remote?.fullName).toMatch(/^research\/latex\/team-paper(-\d+)?$/);
@@ -197,7 +197,7 @@ test.describe('GitLab auto-provisioning', () => {
     const menu = page.getByTestId('branch-menu');
     const autopush = page.getByTestId('gitlab-autopush');
     await menu.click();
-    await expect(autopush).toHaveAttribute('aria-pressed', 'true');
+    await expect(autopush).toHaveAttribute('aria-checked', 'true');
     await page.keyboard.press('Escape');
 
     // The autosave commit waits 20 s after edits settle; the commit route takes
@@ -209,7 +209,7 @@ test.describe('GitLab auto-provisioning', () => {
 
     await menu.click();
     await autopush.click();
-    await expect(autopush).toHaveAttribute('aria-pressed', 'false');
+    await expect(autopush).toHaveAttribute('aria-checked', 'false');
     await expect(autopush).toHaveText('Off');
     await page.keyboard.press('Escape');
     const second = `E2E-HELD-${Date.now()}`;
@@ -220,7 +220,7 @@ test.describe('GitLab auto-provisioning', () => {
 
     await menu.click();
     await autopush.click();
-    await expect(autopush).toHaveAttribute('aria-pressed', 'true');
+    await expect(autopush).toHaveAttribute('aria-checked', 'true');
     await request.post(`/api/projects/${teamPaperId}/commit`, { data: { branch: 'main', message: 'e2e released' } });
     await expect.poll(() => bareMainTex(teamPaperRepo), { timeout: 4_000 }).toContain(second);
   });

@@ -8,6 +8,7 @@ import { ACCOUNT_DELETED_KEY, useAuth } from './Auth';
 import { withBase } from '../basePath';
 import { safeSession } from '../util/safeStorage';
 import Modal from './Modal';
+import Switch from './Switch';
 import { friendlyDate } from '../util/dates';
 import { ClaudeConnectSteps, useConnectorUrl } from './ClaudeConnect';
 import LoadError from './LoadError';
@@ -455,7 +456,7 @@ function AgentAccess({ onSecret }: { onSecret?: (shown: boolean) => void }) {
         {t.clientName !== null && (
           <span className="gh-repo__badge" title="Created when you connected an assistant; revoking ends the connection and the assistant asks you to connect again" data-testid="agent-token-via-connect">via Connect</span>
         )}
-        <button className="btn btn--ghost btn--small" style={{ flexShrink: 0 }} onClick={() => setRevoking(t)} aria-label={`Revoke ${t.name}`} data-testid="agent-token-revoke">Revoke</button>
+        <button className="btn btn--text btn--danger-text btn--small" style={{ flexShrink: 0 }} onClick={() => setRevoking(t)} aria-label={`Revoke ${t.name}`} data-testid="agent-token-revoke">Revoke</button>
       </span>
       <span style={{ display: 'flex', gap: 10, flexWrap: 'wrap', color: 'var(--text-3)', fontSize: 'var(--text-s)' }}>
         <span title={scopeNames(t)} data-testid="agent-token-scope">{scopeLabel(t)}</span>
@@ -825,8 +826,8 @@ function CommentMailRow({ user }: { user: AuthUser }) {
     <div className="settings__row" data-testid="account-comment-mail-row">
       <label className="settings__label" htmlFor="account-comment-mail">Email me about comments</label>
       <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-        <input id="account-comment-mail" type="checkbox" checked={on} disabled={busy} onChange={(e) => void set(e.target.checked)} aria-describedby="account-comment-mail-hint" data-testid="account-comment-mail" />
         <span className="login__hint" id="account-comment-mail-hint" style={{ margin: 0 }}>When someone @mentions you or assigns you a thread</span>
+        <Switch id="account-comment-mail" checked={on} disabled={busy} onChange={(next) => void set(next)} describedBy="account-comment-mail-hint" testId="account-comment-mail" />
       </span>
     </div>
   );

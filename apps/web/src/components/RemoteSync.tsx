@@ -10,6 +10,7 @@ import { usePopover } from '../util/usePopover';
 import { safeStorage } from '../util/safeStorage';
 import RemoteAccess from './RemoteAccess';
 import Modal from './Modal';
+import Switch from './Switch';
 
 /** The branch pill of a project linked to a git host. The host's branches are
  *  the project's branches: local `main` tracks one of them, and push, pull
@@ -289,35 +290,35 @@ export default function RemoteSync({ projectId, link, autopush, isOwner, current
         onClick={() => pop.setOpen(!pop.open)}
         disabled={busy === 'branch'}
         data-testid="branch-menu"
-        title={`Branches · synced with ${link.fullName} on ${d.label}`}
+        data-tip={`Branches · synced with ${link.fullName} on ${d.label}`}
         aria-expanded={pop.open}
       >
         <BranchIcon />
         <span className="branch-pill__name">{busy === 'branch' ? '…' : label}</span>
         {onMain && (ahead > 0 || behind > 0) && (
           <span className="branch-pill__counts" data-testid={`${p}-counts`}>
-            {ahead > 0 && <span title={`${ahead} local commit(s) to push`}>↑{ahead}</span>}
-            {behind > 0 && <span title={`${behind} remote commit(s) to pull`}>↓{behind}</span>}
+            {ahead > 0 && <span data-tip={`${ahead} local commit(s) to push`}>↑{ahead}</span>}
+            {behind > 0 && <span data-tip={`${behind} remote commit(s) to pull`}>↓{behind}</span>}
           </span>
         )}
       </button>
       {rejected && (
-        <button className="btn btn--small btn--danger" onClick={() => setShowAccess(true)} data-testid={`${p}-reconnect`} title={rejected}>
+        <button className="btn btn--small btn--danger" onClick={() => setShowAccess(true)} data-testid={`${p}-reconnect`} data-tip={rejected}>
           Reconnect
         </button>
       )}
       {!rejected && noConnection && (
-        <button className="btn btn--small" onClick={() => setShowAccess(true)} data-testid={`${p}-connect-pill`} title={`${nobody}. ${statusError?.message ?? ''}`.trim()}>
+        <button className="btn btn--small" onClick={() => setShowAccess(true)} data-testid={`${p}-connect-pill`} data-tip={`${nobody}. ${statusError?.message ?? ''}`.trim()}>
           Connect
         </button>
       )}
       {onMain && behind > 0 && (
-        <button className="btn btn--small btn--primary" onClick={pull} disabled={!!busy} data-testid={`${p}-sync-action`} title={`Pull ${behind} new ${behind === 1 ? 'commit' : 'commits'} from ${d.label}`}>
+        <button className="btn btn--small btn--primary" onClick={pull} disabled={!!busy} data-testid={`${p}-sync-action`} data-tip={`Pull ${behind} new ${behind === 1 ? 'commit' : 'commits'} from ${d.label}`}>
           {busy === 'pull' ? '…' : 'Pull'}
         </button>
       )}
       {onMain && behind === 0 && ahead > 0 && (
-        <button className="btn btn--small" onClick={openPush} disabled={!!busy} data-testid={`${p}-sync-action`} title={`Push ${ahead} ${ahead === 1 ? 'commit' : 'commits'} to ${d.label}`}>
+        <button className="btn btn--small" onClick={openPush} disabled={!!busy} data-testid={`${p}-sync-action`} data-tip={`Push ${ahead} ${ahead === 1 ? 'commit' : 'commits'} to ${d.label}`}>
           {busy === 'push' ? '…' : 'Push'}
         </button>
       )}
@@ -333,31 +334,34 @@ export default function RemoteSync({ projectId, link, autopush, isOwner, current
               <div className="branch-menu__sync">
                 <span className="branch-menu__state" data-testid={`${p}-state`} style={statusError ? { color: 'var(--error)' } : undefined}>{stateText}</span>
                 {noConnection ? (
-                  <button className="btn btn--small btn--primary" onClick={openAccess} data-testid={`${p}-no-connection-access`} title={statusError?.message}>Git access…</button>
+                  <button className="btn btn--small btn--primary" onClick={openAccess} data-testid={`${p}-no-connection-access`} data-tip={statusError?.message}>Git access…</button>
                 ) : (
                   <>
-                    <button className={`btn btn--small ${behind > 0 ? 'btn--primary' : ''}`} onClick={pull} disabled={!!busy} data-testid={`${p}-pull-btn`} title={`Pull from ${d.label}`}>Pull</button>
-                    <button className="btn btn--small" onClick={openPush} disabled={!!busy} data-testid={`${p}-push-btn`} title={`Commit what is waiting and push to ${d.label}`}>Push…</button>
+                    <button className={`btn btn--small ${behind > 0 ? 'btn--primary' : ''}`} onClick={pull} disabled={!!busy} data-testid={`${p}-pull-btn`} data-tip={`Pull from ${d.label}`}>Pull</button>
+                    <button className="btn btn--small" onClick={openPush} disabled={!!busy} data-testid={`${p}-push-btn`} data-tip={`Commit what is waiting and push to ${d.label}`}>Push…</button>
                   </>
                 )}
               </div>
               <div className="branch-menu__setting">
-                <span>Autopush</span>
-                <button
-                  className={`auto-toggle ${autopush ? 'auto-toggle--on' : ''}`}
-                  onClick={toggleAutopush}
+                <span id={`${p}-autopush-label`}>Autopush</span>
+                <Switch
+                  size="s"
+                  checked={autopush}
+                  onChange={toggleAutopush}
                   disabled={!isOwner || autopushBusy}
-                  aria-pressed={autopush}
-                  data-testid={`${p}-autopush`}
-                  title={isOwner ? `Push every autosave to ${d.label} from the server` : 'Only the project owner can change autopush'}
+                  labelledBy={`${p}-autopush-label`}
+                  describedBy={`${p}-autopush-note`}
+                  testId={`${p}-autopush`}
                 >
-                  <span className="auto-toggle__knob" />
                   {autopush ? 'On' : 'Off'}
-                </button>
+                </Switch>
               </div>
+              <p className="branch-menu__note" id={`${p}-autopush-note`} data-testid={`${p}-autopush-note`}>
+                {isOwner ? `Pushes every autosave to ${d.label} from the server` : 'Only the project owner can change autopush'}
+              </p>
               {pausedBecause && (
                 <p className="branch-menu__note" style={{ color: 'var(--warn-text)' }} data-testid={`${p}-autopush-paused`}
-                  title={autopushPaused ? `Not pushed since ${new Date(autopushPaused.since).toLocaleString()}` : undefined}>
+                  data-tip={autopushPaused ? `Not pushed since ${new Date(autopushPaused.since).toLocaleString()}` : undefined}>
                   <strong>Autopush paused.</strong> {pausedBecause}
                 </p>
               )}
@@ -367,13 +371,13 @@ export default function RemoteSync({ projectId, link, autopush, isOwner, current
           )}
           <div className="menu__sep" />
           <div className="menu__label">On {d.label}</div>
+          {!isOwner && <p className="branch-menu__note">Only the project owner can switch the tracked branch</p>}
           {(branchInfo?.branches ?? [tracked]).map((b) => (
             <button
               key={b}
               className="menu__item"
               onClick={() => switchTo(b)}
               disabled={!isOwner && b !== tracked}
-              title={!isOwner && b !== tracked ? 'Only the project owner can switch the tracked branch' : undefined}
               data-testid={`${p}-branch-${b}`}
             >
               <span className="branch-menu__check">{onMain && b === tracked ? '✓' : ''}</span>

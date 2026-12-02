@@ -301,7 +301,7 @@ test.describe('auth', () => {
     // the name is not a field she could type into
     await expect(page.getByTestId('project-name')).toHaveText(name);
     await expect(page.getByTestId('project-name')).not.toHaveAttribute('contenteditable');
-    await expect(page.getByTestId('project-name')).toHaveAttribute('title', 'Only the owner and collaborators can rename this project');
+    await expect(page.getByTestId('project-name')).toHaveAttribute('data-tip', 'Only the owner and collaborators can rename this project');
     // what is stored with the project is shown, not offered; this browser's settings still are
     await page.getByTestId('project-settings-open').click();
     await expect(page.getByTestId('settings-project-locked')).toHaveText('Only the owner and collaborators can change these.');
@@ -785,9 +785,9 @@ test.describe('auth', () => {
     await expect(carolPage.locator('.cm-content')).toBeVisible();
 
     // awareness carries the account, so History's author and the avatar agree
-    await expect(carolPage.getByTestId('presence')).toHaveAttribute('title', /Ada Presence/, { timeout: 15_000 });
-    await expect(page.getByTestId('presence')).toHaveAttribute('title', /Carol Visitor/, { timeout: 15_000 });
-    await expect(page.getByTestId('presence')).not.toHaveAttribute('title', /Writer \d+/);
+    await expect(carolPage.getByTestId('presence')).toHaveAttribute('aria-label', /Ada Presence/, { timeout: 15_000 });
+    await expect(page.getByTestId('presence')).toHaveAttribute('aria-label', /Carol Visitor/, { timeout: 15_000 });
+    await expect(page.getByTestId('presence')).not.toHaveAttribute('aria-label', /Writer \d+/);
     await carol.close();
   });
 
