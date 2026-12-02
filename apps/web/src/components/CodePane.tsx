@@ -267,22 +267,22 @@ const aldineTheme = EditorView.theme({
     // to size it, which squeezes the background to the last word while the text overflows it.
     // An indented line's hanging indent (wrapIndent.ts) is a negative text-indent, which the label would
     // inherit: its name would start left of its own background.
-    position: 'absolute', top: '-1.35em', left: '-1px', textIndent: '0', fontSize: '10px', fontWeight: '600', lineHeight: 'normal',
-    color: '#fff', padding: '1px 5px', borderRadius: '4px 4px 4px 0', whiteSpace: 'nowrap', opacity: '1',
+    position: 'absolute', top: '-1.35em', left: '-1px', textIndent: '0', fontSize: 'var(--text-xs)', fontWeight: '600', lineHeight: 'var(--lh-xs)',
+    color: '#fff', padding: '0 4px', borderRadius: 'var(--radius-xs) var(--radius-xs) var(--radius-xs) 0', whiteSpace: 'nowrap', opacity: '1',
     userSelect: 'none', pointerEvents: 'none', zIndex: '20', fontFamily: 'var(--font-ui)',
   },
   // Above the first line the label would be cut off by the editor's top edge: it hangs below the caret there.
-  '.cm-line:first-child .cm-ySelectionInfo': { top: '100%', borderRadius: '0 4px 4px 4px' },
+  '.cm-line:first-child .cm-ySelectionInfo': { top: '100%', borderRadius: '0 var(--radius-xs) var(--radius-xs) var(--radius-xs)' },
   '.cm-tooltip': {
     backgroundColor: 'var(--bg-panel)',
     border: '1px solid var(--hairline)',
-    borderRadius: '8px',
-    boxShadow: 'var(--shadow-pop)',
+    borderRadius: 'var(--radius-m)',
+    boxShadow: 'var(--shadow-menu)',
     fontFamily: 'var(--font-ui)',
     overflow: 'hidden',
   },
   '.cm-tooltip-autocomplete ul li[aria-selected]': { backgroundColor: 'var(--accent-fill)', color: 'var(--on-accent)' },
-  '.cm-completionDetail': { fontStyle: 'normal', opacity: 0.65, fontSize: '11px' },
+  '.cm-completionDetail': { fontStyle: 'normal', opacity: 0.65, fontSize: 'var(--text-xs)' },
   '.cm-panels': { backgroundColor: 'var(--bg-inset)', color: 'var(--text)', borderColor: 'var(--hairline)' },
 });
 

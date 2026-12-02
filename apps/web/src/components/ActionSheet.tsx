@@ -60,7 +60,7 @@ export default function ActionSheet({ label, title, items, onClose, testId, prim
         {hasIcon && <span className="action-sheet__icon" aria-hidden="true">{e.icon}</span>}
         {e.label}
         {details && e.shortcut && <span className="action-sheet__detail">{e.shortcut}</span>}
-        {e.checked && <span className="action-sheet__check" aria-hidden="true"><IconCheck width={16} height={16} /></span>}
+        {e.checked && <span className="action-sheet__check" aria-hidden="true"><IconCheck size="m" /></span>}
       </button>,
     );
   });

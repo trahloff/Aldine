@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type DragEvent, type JSX, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { ApiError, TreeEntry, api } from '../api';
-import { fileIcon, IconChevronRight, IconEllipsis, IconFilePlus, IconFilter, IconFolderPlus, IconFolderUpload, IconSpark, IconUpload } from './Icons';
+import { fileIcon, IconChevronRight, IconEllipsis, IconFilePlus, IconFilter, IconFolder, IconFolderPlus, IconFolderUpload, IconSpark, IconUpload } from './Icons';
 import { useDialogs } from './Dialogs';
 import { MenuButton, useContextMenu, type MenuEntry } from './Menu';
 import { useToast } from './Toast';
@@ -118,12 +118,6 @@ function nameList(names: string[]): string {
   if (rest) return `${shown.join(', ')} and ${rest} more`;
   return shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}` : shown[0];
 }
-
-const FolderIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" style={{ opacity: 0.65 }}>
-    <path d="M1.75 4c0-.97.78-1.75 1.75-1.75h2.19c.46 0 .9.18 1.24.51l.79.79h4.53c.97 0 1.75.78 1.75 1.75v6.19c0 .97-.78 1.75-1.75 1.75h-8.75c-.97 0-1.75-.78-1.75-1.75V4z" />
-  </svg>
-);
 
 /** Where a path's extension starts: a rename selects the name, not the `.tex`. */
 export function stemEnd(path: string): number {
@@ -666,7 +660,7 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
       ariaLabel={`Actions for ${node.path}`} title={node.type === 'dir' ? 'Folder actions' : 'File actions'}
       className="tree__more" testId={`row-menu-${node.path}`} menuTestId={node.type === 'dir' ? 'folder-menu' : 'file-menu'} tabIndex={-1} ariaHidden
     >
-      <IconEllipsis width={14} height={14} />
+      <IconEllipsis />
     </MenuButton>
   );
 
@@ -724,7 +718,7 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
               {...rowProps(node, depth, pos, size)}
             >
               <span className={`tree__chevron ${open ? 'tree__chevron--open' : ''}`}><IconChevronRight /></span>
-              <span className="tree__icon"><FolderIcon /></span>
+              <span className="tree__icon"><IconFolder /></span>
               <span className="tree__name">{node.name}</span>
               {!open && <AgentMark kind={folderMark(agentMarks, node.path)} />}
               {!open && <ChangeMark kind={folderChange(changeMarks, node.path)} noun={changeNoun} folder />}

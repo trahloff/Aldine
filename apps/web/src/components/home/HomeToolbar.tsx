@@ -109,7 +109,7 @@ export function AccountButton(a: AccountActions) {
   }
   return (
     <MenuButton items={items} label="More" ariaLabel="More" title="More" className="home-tool home-tool--icon" testId="home-more" menuTestId="home-more-list" placement="bottom-end">
-      <IconEllipsis width={16} height={16} />
+      <IconEllipsis />
     </MenuButton>
   );
 }
@@ -137,7 +137,7 @@ export const HomeSearch = forwardRef<HTMLInputElement, SearchProps>(function Hom
   };
   return (
     <div className="home-search" role="search">
-      <IconSearch width={15} height={15} aria-hidden="true" className="home-search__glass" />
+      <IconSearch aria-hidden="true" className="home-search__glass" />
       <label htmlFor="home-search" className="visually-hidden">Search projects</label>
       <input
         ref={ref}
@@ -154,7 +154,7 @@ export const HomeSearch = forwardRef<HTMLInputElement, SearchProps>(function Hom
         data-testid="home-search"
       />
       {value ? (
-        <button type="button" className="home-search__clear" aria-label="Clear the search" onClick={() => onChange('')} data-testid="home-search-clear"><IconX width={12} height={12} /></button>
+        <button type="button" className="home-search__clear" aria-label="Clear the search" onClick={() => onChange('')} data-testid="home-search-clear"><IconX /></button>
       ) : (
         <button type="button" className="home-search__kbd" onClick={onOpenPalette} aria-label={`Search commands (${keys})`} aria-haspopup="dialog" title="Search commands" data-testid="palette-open">
           <kbd className="kbd">{keys}</kbd>
@@ -189,7 +189,7 @@ export default function HomeToolbar({ compact, scrolled, titleInBar, start, acco
         {!compact && (
           <div className="split" role="group" aria-label="New project">
             <button type="button" className="split__main" onClick={start.onNew} data-testid="new-project">
-              <IconPlus width={14} height={14} strokeWidth={1.8} aria-hidden="true" />
+              <IconPlus aria-hidden="true" />
               New project
             </button>
             <MenuButton
@@ -202,14 +202,14 @@ export default function HomeToolbar({ compact, scrolled, titleInBar, start, acco
               menuTestId="new-menu-list"
               placement="bottom-end"
             >
-              <IconChevronDown width={12} height={12} />
+              <IconChevronDown />
             </MenuButton>
           </div>
         )}
         <AccountButton {...account} />
         {compact && (
           <button type="button" className="home-tool home-tool--icon home-tool--add" onClick={(e) => onOpenAddSheet(e.detail === 0)} aria-label="New project" aria-haspopup="dialog" data-testid="home-add">
-            <IconPlus width={22} height={22} strokeWidth={1.8} />
+            <IconPlus />
           </button>
         )}
       </div>

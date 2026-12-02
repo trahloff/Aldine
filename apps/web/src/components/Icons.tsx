@@ -1,20 +1,35 @@
 /** Aldine icon set — inline SVG, 1.5px stroke, currentColor. Native-feel replacements for emoji. */
 import { SVGProps } from 'react';
 
-const base = (props: SVGProps<SVGSVGElement>): SVGProps<SVGSVGElement> => ({
-  width: 14,
-  height: 14,
-  viewBox: '0 0 16 16',
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: 1.5,
-  strokeLinecap: 'round',
-  strokeLinejoin: 'round',
-  'aria-hidden': true,
-  ...props,
-});
+/** Two sizes: 'm' (16px, the native 16-unit grid, 1.5 stroke) for icon
+ *  buttons, the tree, menus and tabs; 's' (12px, 1.25 stroke) for chevrons,
+ *  chips, badges and inline status. The stroke is set for the size drawn, so a
+ *  16-unit glyph at 12px keeps its weight. width/height are for display glyphs
+ *  (an empty state, a placeholder page) only. */
+export type IconSize = 's' | 'm';
+export type IconProps = SVGProps<SVGSVGElement> & { size?: IconSize };
 
-export const IconDoc = (p: SVGProps<SVGSVGElement>) => (
+const PX: Record<IconSize, number> = { s: 12, m: 16 };
+const STROKE: Record<IconSize, number> = { s: 1.25, m: 1.5 };
+
+const base = ({ size, ...props }: IconProps, own: { size?: IconSize; grid?: number; filled?: boolean } = {}): SVGProps<SVGSVGElement> => {
+  const s = size ?? own.size ?? 'm';
+  const grid = own.grid ?? 16;
+  return {
+    width: PX[s],
+    height: PX[s],
+    viewBox: `0 0 ${grid} ${grid}`,
+    fill: own.filled ? 'currentColor' : 'none',
+    stroke: own.filled ? undefined : 'currentColor',
+    strokeWidth: own.filled ? undefined : Math.round((STROKE[s] * grid / PX[s]) * 1000) / 1000,
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+    'aria-hidden': true,
+    ...props,
+  };
+};
+
+export const IconDoc = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M4 1.75h5.5L13 5.25v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-10.5a1 1 0 0 1 1-1Z" />
     <path d="M9.5 1.75v3.5H13" />
@@ -22,7 +37,7 @@ export const IconDoc = (p: SVGProps<SVGSVGElement>) => (
   </svg>
 );
 
-export const IconBook = (p: SVGProps<SVGSVGElement>) => (
+export const IconBook = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M2.5 2.75A1.25 1.25 0 0 1 3.75 1.5H13a.5.5 0 0 1 .5.5v11a.5.5 0 0 1-.5.5H3.75a1.25 1.25 0 0 1-1.25-1.25V2.75Z" />
     <path d="M2.5 11.5c0-.69.56-1.25 1.25-1.25H13.5" />
@@ -30,13 +45,13 @@ export const IconBook = (p: SVGProps<SVGSVGElement>) => (
   </svg>
 );
 
-export const IconStar = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base(p)} fill="currentColor" strokeWidth={0}>
+export const IconStar = (p: IconProps) => (
+  <svg {...base(p, { filled: true })}>
     <path d="M8 1.6l1.9 3.9 4.3.6-3.1 3 0.7 4.3L8 11.4l-3.8 2 .7-4.3-3.1-3 4.3-.6L8 1.6Z" />
   </svg>
 );
 
-export const IconImage = (p: SVGProps<SVGSVGElement>) => (
+export const IconImage = (p: IconProps) => (
   <svg {...base(p)}>
     <rect x="2" y="2.5" width="12" height="11" rx="1.5" />
     <circle cx="5.5" cy="6" r="1.1" fill="currentColor" strokeWidth={0} />
@@ -44,28 +59,28 @@ export const IconImage = (p: SVGProps<SVGSVGElement>) => (
   </svg>
 );
 
-export const IconFile = (p: SVGProps<SVGSVGElement>) => (
+export const IconFile = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M4 1.75h5.5L13 5.25v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-10.5a1 1 0 0 1 1-1Z" />
     <path d="M9.5 1.75v3.5H13" />
   </svg>
 );
 
-export const IconSearch = (p: SVGProps<SVGSVGElement>) => (
+export const IconSearch = (p: IconProps) => (
   <svg {...base(p)}>
     <circle cx="7" cy="7" r="4.5" />
     <path d="m10.5 10.5 3.25 3.25" />
   </svg>
 );
 
-export const IconChevronLeft = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base(p)} width={15} height={15}>
+export const IconChevronLeft = (p: IconProps) => (
+  <svg {...base(p)}>
     <path d="M10 2.5 4.8 8 10 13.5" />
   </svg>
 );
 
 /** An arrow back to the margin: from the PDF to the source beside it. */
-export const IconToSource = (p: SVGProps<SVGSVGElement>) => (
+export const IconToSource = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M2.75 3.5v9" />
     <path d="M13.25 8H5.5" />
@@ -73,22 +88,22 @@ export const IconToSource = (p: SVGProps<SVGSVGElement>) => (
   </svg>
 );
 
-export const IconChevronRight = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base(p)} width={10} height={10} strokeWidth={1.75}>
-    <path d="M6 3.5 10.5 8 6 12.5" />
+export const IconChevronRight = (p: IconProps) => (
+  <svg {...base(p, { size: 's', grid: 12 })}>
+    <path d="M4.75 2.5 8.25 6l-3.5 3.5" />
   </svg>
 );
 
 /** A window with its side panel: the sidebar's own show/hide control. */
-export const IconSidebar = (p: SVGProps<SVGSVGElement>) => (
+export const IconSidebar = (p: IconProps) => (
   <svg {...base(p)}>
     <rect x="2" y="3" width="12" height="10" rx="2" />
     <path d="M6.5 3v10" />
   </svg>
 );
 
-export const IconLink = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base(p)} width={12} height={12}>
+export const IconLink = (p: IconProps) => (
+  <svg {...base(p, { size: 's' })}>
     <path d="M6.5 9.5 9.5 6.5" />
     <path d="M7.5 4 9 2.5a2.47 2.47 0 0 1 3.5 3.5L11 7.5" />
     <path d="M5 8.5 3.5 10A2.47 2.47 0 0 0 7 13.5L8.5 12" />
@@ -96,8 +111,8 @@ export const IconLink = (p: SVGProps<SVGSVGElement>) => (
 );
 
 /** Spark/asterisk glyph — the agent avatar (an initial would collide with human names). */
-export const IconSpark = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base(p)} width={12} height={12}>
+export const IconSpark = (p: IconProps) => (
+  <svg {...base(p, { size: 's' })}>
     <path d="M8 1.5v13" />
     <path d="M2.4 4.75l11.2 6.5" />
     <path d="M13.6 4.75l-11.2 6.5" />
@@ -105,15 +120,15 @@ export const IconSpark = (p: SVGProps<SVGSVGElement>) => (
 );
 
 /** Text in, text out: a search row's "Replace this match". */
-export const IconReplace = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base(p)} width={13} height={13}>
+export const IconReplace = (p: IconProps) => (
+  <svg {...base(p)}>
     <path d="M2.5 5.5h9l-2.5-2.5" />
     <path d="M13.5 10.5h-9l2.5 2.5" />
   </svg>
 );
 
 /** A clock whose rim turns back: History, the earlier versions. */
-export const IconFiles = (p: SVGProps<SVGSVGElement>) => (
+export const IconFiles = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M5.5 1.75H10L13 4.75v6.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1v-8.5a1 1 0 0 1 1-1Z" />
     <path d="M10 1.75v3h3" />
@@ -121,7 +136,7 @@ export const IconFiles = (p: SVGProps<SVGSVGElement>) => (
   </svg>
 );
 
-export const IconQuote = (p: SVGProps<SVGSVGElement>) => (
+export const IconQuote = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M2.5 9.5c0-3 1.25-5 3.5-6" />
     <path d="M2.5 9.5a1.75 1.75 0 1 0 3.5 0 1.75 1.75 0 1 0-3.5 0Z" />
@@ -130,13 +145,13 @@ export const IconQuote = (p: SVGProps<SVGSVGElement>) => (
   </svg>
 );
 
-export const IconComment = (p: SVGProps<SVGSVGElement>) => (
+export const IconComment = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M2.25 3.25a1 1 0 0 1 1-1h9.5a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H7l-3 2.5v-2.5h-.75a1 1 0 0 1-1-1v-6.5Z" />
   </svg>
 );
 
-export const IconHistory = (p: SVGProps<SVGSVGElement>) => (
+export const IconHistory = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M2.75 8a5.25 5.25 0 1 0 1.54-3.71" />
     <path d="M2.5 2.25v2.5H5" />
@@ -145,7 +160,7 @@ export const IconHistory = (p: SVGProps<SVGSVGElement>) => (
 );
 
 /** The runner: a play triangle in a box. */
-export const IconRun = (p: SVGProps<SVGSVGElement>) => (
+export const IconRun = (p: IconProps) => (
   <svg {...base(p)}>
     <rect x="2.25" y="2.75" width="11.5" height="10.5" rx="1.5" />
     <path d="M6.5 5.75v4.5L10.25 8Z" />
@@ -153,40 +168,40 @@ export const IconRun = (p: SVGProps<SVGSVGElement>) => (
 );
 
 /** A bookmark: a version someone named. */
-export const IconBookmark = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base(p)} width={11} height={11}>
+export const IconBookmark = (p: IconProps) => (
+  <svg {...base(p, { size: 's' })}>
     <path d="M4.5 2h7v12L8 11.25 4.5 14Z" />
   </svg>
 );
 
 /** A circular arrow: run the same thing again. */
-export const IconRefresh = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base(p)} width={13} height={13}>
+export const IconRefresh = (p: IconProps) => (
+  <svg {...base(p)}>
     <path d="M13 8a5 5 0 1 1-1.46-3.54" />
     <path d="M13 2.5v3h-3" />
   </svg>
 );
 
-export const IconX = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base(p)} width={11} height={11}>
-    <path d="M3 3l10 10M13 3 3 13" />
+export const IconX = (p: IconProps) => (
+  <svg {...base(p, { size: 's', grid: 12 })}>
+    <path d="M3 3l6 6M9 3 3 9" />
   </svg>
 );
 
-export const IconCheck = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base(p)} width={12} height={12} strokeWidth={1.75}>
-    <path d="M3 8.5 6.5 12 13 4.5" />
+export const IconCheck = (p: IconProps) => (
+  <svg {...base(p, { size: 's', grid: 12 })}>
+    <path d="M2.5 6.25 5 8.75l4.5-5.5" />
   </svg>
 );
 
-export const IconPlus = (p: SVGProps<SVGSVGElement>) => (
+export const IconPlus = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M8 3v10M3 8h10" />
   </svg>
 );
 
 /** A page with a plus: make a new file. */
-export const IconFilePlus = (p: SVGProps<SVGSVGElement>) => (
+export const IconFilePlus = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M4 1.75h5.5L13 5.25v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-10.5a1 1 0 0 1 1-1Z" />
     <path d="M9.5 1.75v3.5H13" />
@@ -194,8 +209,15 @@ export const IconFilePlus = (p: SVGProps<SVGSVGElement>) => (
   </svg>
 );
 
+/** A folder, outlined like the files beside it. */
+export const IconFolder = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M1.75 4.25c0-.83.67-1.5 1.5-1.5h2.5l1.5 1.5h5.5c.83 0 1.5.67 1.5 1.5v6c0 .83-.67 1.5-1.5 1.5H3.25c-.83 0-1.5-.67-1.5-1.5v-7.5Z" />
+  </svg>
+);
+
 /** A folder with a plus: make a new folder. */
-export const IconFolderPlus = (p: SVGProps<SVGSVGElement>) => (
+export const IconFolderPlus = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M1.75 4.25c0-.83.67-1.5 1.5-1.5h2.5l1.5 1.5h5.5c.83 0 1.5.67 1.5 1.5v6c0 .83-.67 1.5-1.5 1.5H3.25c-.83 0-1.5-.67-1.5-1.5v-7.5Z" />
     <path d="M8 6.75v4M6 8.75h4" />
@@ -203,7 +225,7 @@ export const IconFolderPlus = (p: SVGProps<SVGSVGElement>) => (
 );
 
 /** An arrow up out of a tray: upload. */
-export const IconUpload = (p: SVGProps<SVGSVGElement>) => (
+export const IconUpload = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M8 10.25V2.5M4.75 5.75 8 2.5l3.25 3.25" />
     <path d="M2.5 10v2.25c0 .69.56 1.25 1.25 1.25h8.5c.69 0 1.25-.56 1.25-1.25V10" />
@@ -211,7 +233,7 @@ export const IconUpload = (p: SVGProps<SVGSVGElement>) => (
 );
 
 /** An arrow down into a tray: download. */
-export const IconDownload = (p: SVGProps<SVGSVGElement>) => (
+export const IconDownload = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M8 2.5v7.75M4.75 7 8 10.25 11.25 7" />
     <path d="M2.5 10v2.25c0 .69.56 1.25 1.25 1.25h8.5c.69 0 1.25-.56 1.25-1.25V10" />
@@ -219,7 +241,7 @@ export const IconDownload = (p: SVGProps<SVGSVGElement>) => (
 );
 
 /** A folder with an arrow up out of it: upload a folder. */
-export const IconFolderUpload = (p: SVGProps<SVGSVGElement>) => (
+export const IconFolderUpload = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M1.75 4.25c0-.83.67-1.5 1.5-1.5h2.5l1.5 1.5h5.5c.83 0 1.5.67 1.5 1.5v6c0 .83-.67 1.5-1.5 1.5H3.25c-.83 0-1.5-.67-1.5-1.5v-7.5Z" />
     <path d="M8 11.25v-4.5M6 8.75l2-2 2 2" />
@@ -227,22 +249,22 @@ export const IconFolderUpload = (p: SVGProps<SVGSVGElement>) => (
 );
 
 /** A funnel: show only some of the list. */
-export const IconFilter = (p: SVGProps<SVGSVGElement>) => (
+export const IconFilter = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M2.25 3h11.5l-4.5 5.25v4.25l-2.5 1.25v-5.5L2.25 3Z" />
   </svg>
 );
 
-/** "More actions": three dots, filled so they read at 14px. */
-export const IconEllipsis = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base(p)} fill="currentColor" strokeWidth={0}>
+/** "More actions": three dots, filled so they read at the small size too. */
+export const IconEllipsis = (p: IconProps) => (
+  <svg {...base(p, { filled: true })}>
     <circle cx="3.25" cy="8" r="1.3" />
     <circle cx="8" cy="8" r="1.3" />
     <circle cx="12.75" cy="8" r="1.3" />
   </svg>
 );
 
-export const IconPeople = (p: SVGProps<SVGSVGElement>) => (
+export const IconPeople = (p: IconProps) => (
   <svg {...base(p)}>
     <circle cx="6" cy="5.25" r="2.25" />
     <path d="M1.75 13.5c0-2.35 1.9-4 4.25-4s4.25 1.65 4.25 4" />
@@ -251,7 +273,7 @@ export const IconPeople = (p: SVGProps<SVGSVGElement>) => (
   </svg>
 );
 
-export const IconTrash = (p: SVGProps<SVGSVGElement>) => (
+export const IconTrash = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M2.5 4h11" />
     <path d="M6 4V2.75h4V4" />
@@ -261,7 +283,7 @@ export const IconTrash = (p: SVGProps<SVGSVGElement>) => (
 );
 
 /** A git branch: a line that forks off and keeps going. */
-export const IconBranch = (p: SVGProps<SVGSVGElement>) => (
+export const IconBranch = (p: IconProps) => (
   <svg {...base(p)}>
     <circle cx="4.5" cy="3.5" r="1.5" />
     <circle cx="4.5" cy="12.5" r="1.5" />
@@ -271,33 +293,33 @@ export const IconBranch = (p: SVGProps<SVGSVGElement>) => (
   </svg>
 );
 
-export const IconChevronDown = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base(p)} width={10} height={10} strokeWidth={1.75}>
-    <path d="M3.5 6 8 10.5 12.5 6" />
+export const IconChevronDown = (p: IconProps) => (
+  <svg {...base(p, { size: 's', grid: 12 })}>
+    <path d="M2.5 4.25 6 7.75l3.5-3.5" />
   </svg>
 );
 
-export const IconChevronUp = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base(p)} width={10} height={10} strokeWidth={1.75}>
-    <path d="M3.5 10 8 5.5 12.5 10" />
+export const IconChevronUp = (p: IconProps) => (
+  <svg {...base(p, { size: 's', grid: 12 })}>
+    <path d="M2.5 7.75 6 4.25l3.5 3.5" />
   </svg>
 );
 
-export const IconSun = (p: SVGProps<SVGSVGElement>) => (
+export const IconSun = (p: IconProps) => (
   <svg {...base(p)}>
     <circle cx="8" cy="8" r="2.75" />
     <path d="M8 1.25v1.5M8 13.25v1.5M1.25 8h1.5M13.25 8h1.5M3.23 3.23l1.06 1.06M11.71 11.71l1.06 1.06M3.23 12.77l1.06-1.06M11.71 4.29l1.06-1.06" />
   </svg>
 );
 
-export const IconMoon = (p: SVGProps<SVGSVGElement>) => (
+export const IconMoon = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M13.25 9.6A5.5 5.5 0 1 1 6.4 2.75a4.5 4.5 0 0 0 6.85 6.85Z" />
   </svg>
 );
 
 /** A display: the appearance that follows the operating system. */
-export const IconMonitor = (p: SVGProps<SVGSVGElement>) => (
+export const IconMonitor = (p: IconProps) => (
   <svg {...base(p)}>
     <rect x="1.75" y="2.5" width="12.5" height="8.5" rx="1.5" />
     <path d="M5.5 13.75h5M8 11v2.75" />
@@ -305,20 +327,20 @@ export const IconMonitor = (p: SVGProps<SVGSVGElement>) => (
 );
 
 /** The editor's layouts: the code alone, code and PDF side by side, the PDF alone. */
-export const IconLayoutEditor = (p: SVGProps<SVGSVGElement>) => (
+export const IconLayoutEditor = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M6 4.5 2.75 8 6 11.5M10 4.5 13.25 8 10 11.5" />
   </svg>
 );
 
-export const IconLayoutBoth = (p: SVGProps<SVGSVGElement>) => (
+export const IconLayoutBoth = (p: IconProps) => (
   <svg {...base(p)}>
     <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5" />
     <path d="M8 2.75v10.5M4 6h2M4 8.5h2M10 6h2M10 8.5h2" />
   </svg>
 );
 
-export const IconLayoutPdf = (p: SVGProps<SVGSVGElement>) => (
+export const IconLayoutPdf = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M4 1.75h5.5L13 5.25v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-10.5a1 1 0 0 1 1-1Z" />
     <path d="M9.5 1.75v3.5H13M5.5 8.5h5M5.5 11h3" />
@@ -327,7 +349,7 @@ export const IconLayoutPdf = (p: SVGProps<SVGSVGElement>) => (
 
 /** Icon for a file path. */
 export function fileIcon(path: string, isRoot: boolean) {
-  if (isRoot) return <IconStar style={{ color: 'var(--warn)' }} />;
+  if (isRoot) return <IconStar style={{ color: 'var(--warn-text)' }} />;
   if (path.endsWith('.tex')) return <IconDoc />;
   if (path.endsWith('.bib')) return <IconBook />;
   if (/\.(png|jpe?g|gif|svg|webp|pdf)$/i.test(path)) return <IconImage />;

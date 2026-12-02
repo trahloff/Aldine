@@ -314,7 +314,7 @@ function SignInMethods({ focus }: { focus: boolean }) {
           onSubmit={(e) => { e.preventDefault(); connect(asking, password); }}>
           <div className="login__field">
             <label className="field__label" htmlFor="sign-in-method-password">Enter your password to connect {asking.label}</label>
-            <input id="sign-in-method-password" ref={passwordRef} className="input login__input" type="password" autoComplete="current-password" value={password}
+            <input id="sign-in-method-password" ref={passwordRef} className="input" type="password" autoComplete="current-password" value={password}
               data-testid="sign-in-method-password-input" onChange={(e) => { setPassword(e.target.value); setError(''); }} />
             <p className="login__hint">You signed in more than 10 minutes ago, so confirm it is you.</p>
           </div>
@@ -690,7 +690,7 @@ function DeleteAccountDialog({ onClose }: { onClose(): void }) {
         {info.reauth === 'password' && (
           <div className="login__field" style={{ marginTop: 10 }}>
             <label className="field__label" htmlFor="account-delete-password">Your password</label>
-            <input id="account-delete-password" className="input login__input" type="password" autoComplete="current-password" value={password}
+            <input id="account-delete-password" className="input" type="password" autoComplete="current-password" value={password}
               data-testid="account-delete-password" onChange={(e) => { setPassword(e.target.value); setError(''); }} />
             <p className="login__hint">You signed in more than 10 minutes ago, so confirm it is you.</p>
           </div>
@@ -730,7 +730,7 @@ function YourData() {
       </p>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <a className="btn btn--small" href={api.accountExportUrl()} download data-testid="account-export">Export your data</a>
-        <button type="button" className="btn btn--small btn--danger" onClick={() => setDeleting(true)} data-testid="account-delete">Delete account</button>
+        <button type="button" className="btn btn--small btn--danger-quiet" onClick={() => setDeleting(true)} data-testid="account-delete">Delete account</button>
       </div>
       {deleting && <DeleteAccountDialog onClose={() => setDeleting(false)} />}
     </div>
@@ -983,11 +983,11 @@ export default function AccountSettings({ user, onClose, focus }: { user: AuthUs
               <input type="text" name="username" autoComplete="username" value={user.email ?? ''} readOnly hidden />
               <div className="login__field">
                 <label className="field__label" htmlFor="account-current-password">Current password</label>
-                <input id="account-current-password" className="input login__input" type="password" name="current-password" autoComplete="current-password" value={current} data-testid="current-password" onChange={(e) => { setCurrent(e.target.value); setPasswordError(''); }} />
+                <input id="account-current-password" className="input" type="password" name="current-password" autoComplete="current-password" value={current} data-testid="current-password" onChange={(e) => { setCurrent(e.target.value); setPasswordError(''); }} />
               </div>
               <div className="login__field">
                 <label className="field__label" htmlFor="account-new-password">New password</label>
-                <input id="account-new-password" className="input login__input" type="password" name="new-password" autoComplete="new-password" aria-describedby="account-new-password-hint" value={next} data-testid="new-password" onChange={(e) => { setNext(e.target.value); setPasswordError(''); }} />
+                <input id="account-new-password" className="input" type="password" name="new-password" autoComplete="new-password" aria-describedby="account-new-password-hint" value={next} data-testid="new-password" onChange={(e) => { setNext(e.target.value); setPasswordError(''); }} />
                 <p className="login__hint" id="account-new-password-hint">At least 8 characters.</p>
               </div>
               {passwordError && <p className="login__error" role="alert" data-testid="password-error">{passwordError}</p>}

@@ -159,7 +159,7 @@ function chipsFor(p: ProjectSummary, accounts: boolean, myId: string | null): { 
     out.push({ sr: 'Unclaimed', node: <Chip key="unclaimed" title={t} testId={`unclaimed-${p.id}`}>Unclaimed</Chip> });
   }
   const branch = p.opened?.branch;
-  if (branch && branch !== 'main') out.push({ sr: `Opens on ${branch}`, node: <Chip key="branch" title={`Opens on ${branch}`}><IconBranch width={11} height={11} /><span className="chip__text">{branch}</span></Chip> });
+  if (branch && branch !== 'main') out.push({ sr: `Opens on ${branch}`, node: <Chip key="branch" title={`Opens on ${branch}`}><IconBranch size="s" /><span className="chip__text">{branch}</span></Chip> });
   if (accounts && p.ownerId) {
     if (ownerChipShown(p, accounts)) {
       const owner = p.ownerName || 'someone';
@@ -169,18 +169,18 @@ function chipsFor(p: ProjectSummary, accounts: boolean, myId: string | null): { 
         node: (
           <Chip key="owner" title={t} testId={`owner-${p.id}`}>
             <span className="chip__text">{firstName(p.ownerName) || 'Shared'}</span>
-            {p.access === 'link' && <IconLink width={11} height={11} />}
+            {p.access === 'link' && <IconLink />}
           </Chip>
         ),
       });
     } else if (p.share?.mode === 'link') {
       const n = p.share.links?.filter((l) => !l.expiresAt || Date.parse(l.expiresAt) > Date.now()).length ?? 0;
       const t = n > 1 ? `${n} share links let people in` : 'A share link lets people in';
-      out.push({ sr: t, node: <Chip key="link" title={t} testId={`shared-link-${p.id}`}><IconLink width={11} height={11} /><span className="chip__text">Link</span></Chip> });
+      out.push({ sr: t, node: <Chip key="link" title={t} testId={`shared-link-${p.id}`}><IconLink /><span className="chip__text">Link</span></Chip> });
     } else if (p.share?.collaborators.length) {
       const n = p.share.collaborators.length;
       const t = `Shared with ${n} ${n === 1 ? 'person' : 'people'}`;
-      out.push({ sr: t, node: <Chip key="people" title={t} testId={`shared-people-${p.id}`}><IconPeople width={12} height={12} /><span className="chip__text">{n}</span></Chip> });
+      out.push({ sr: t, node: <Chip key="people" title={t} testId={`shared-people-${p.id}`}><IconPeople size="s" /><span className="chip__text">{n}</span></Chip> });
     }
   }
   if (p.remote && REMOTES[p.remote.provider]) {
@@ -259,7 +259,7 @@ export const ProjectSheet = memo(function ProjectSheet({ p, accounts, myId, now,
         tabIndex={-1}
         sheetTitle={p.name}
       >
-        <IconEllipsis width={14} height={14} />
+        <IconEllipsis />
       </MenuButton>
       <Link
         ref={link}
@@ -341,7 +341,7 @@ export const TrashSheet = memo(function TrashSheet({ t, now, tabIndex, actions, 
         tabIndex={-1}
         sheetTitle={t.name}
       >
-        <IconEllipsis width={14} height={14} />
+        <IconEllipsis />
       </MenuButton>
       <button
         ref={btn}
