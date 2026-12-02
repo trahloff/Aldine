@@ -245,6 +245,7 @@ function assemble(lines, ended, { sha256, bytes, limits, gs, durationMs }) {
   const exempt = new Set();
   let fatal = null;
   let done = false;
+  let memoryLimitBytes = null;
   for (const l of lines) {
     if (!l || typeof l !== 'object') continue;
     if (l.t === 'doc') pages = l.pages;
@@ -255,12 +256,13 @@ function assemble(lines, ended, { sha256, bytes, limits, gs, durationMs }) {
     else if (l.t === 'strings' && Array.isArray(l.list)) strings = l.list;
     else if (l.t === 'exempt' && Array.isArray(l.ids)) for (const id of l.ids) exempt.add(id);
     else if (l.t === 'rendered') rendered = l.pages;
+    else if (l.t === 'limits') memoryLimitBytes = Number.isFinite(l.dataBytes) ? l.dataBytes : null;
     else if (l.t === 'fatal') fatal = l;
     else if (l.t === 'done') done = true;
   }
   if (fatal && !words.length) {
     const kind = ['encrypted', 'limit', 'unreadable', 'memory'].includes(fatal.kind) ? fatal.kind : 'crash';
-    return { ok: true, sha256, bytes, notCheckedKind: kind, notChecked: fatal.reason, transient: kind === 'crash' || kind === 'memory', durationMs };
+    return { ok: true, sha256, bytes, notCheckedKind: kind, notChecked: fatal.reason, transient: kind === 'crash' || kind === 'memory', memoryLimitBytes, durationMs };
   }
   const kept = items.filter((i) => !exempt.has(i.id));
   let stopped = null;
@@ -282,6 +284,8 @@ function assemble(lines, ended, { sha256, bytes, limits, gs, durationMs }) {
     dpi: DPI,
     renderer: gs ? `Ghostscript ${gs}` : null,
     limits,
+    // the data limit the check process ran under, as the kernel reported it (null: not Linux, or uncapped)
+    memoryLimitBytes,
     complete,
     partial,
     transient: !done || partial.some((p) => p.stopped),

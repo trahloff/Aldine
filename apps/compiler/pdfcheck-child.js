@@ -117,7 +117,16 @@ function extractText(file, dir, last) {
   return { child, done };
 }
 
+/** This process's data limit in bytes as the kernel holds it (Linux), or null: what the check ran under. */
+function dataLimit() {
+  try {
+    const m = /^Max data size\s+(\S+)/m.exec(fs.readFileSync('/proc/self/limits', 'utf8'));
+    return m && /^\d+$/.test(m[1]) ? Number(m[1]) : null;
+  } catch { return null; }
+}
+
 async function main() {
+  out({ t: 'limits', dataBytes: dataLimit() });
   const data = fs.readFileSync(opts.file);
   const pre = await engine.prescan(data, { maxStreamBytes: MAX_STREAM_BYTES, deadline, maxPages: MAX_PAGES });
   if (pre.overStream) {
