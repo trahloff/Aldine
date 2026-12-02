@@ -2356,7 +2356,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           title="More"
           data-testid="toolbar-more"
         >
-          <IconEllipsis width={16} height={16} />
+          <IconEllipsis />
         </button>
       </header>
       {moreOpen && (
@@ -3052,7 +3052,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   ];
                 }}
               >
-                <IconEllipsis width={16} height={16} />
+                <IconEllipsis />
               </MenuButton>
             )}
             {phone && shown === 'pdf' && phoneSwitch}

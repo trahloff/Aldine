@@ -40,6 +40,8 @@ jobs:
       - name: Typecheck (web)
         run: npx tsc --noEmit
         working-directory: apps/web
+      - name: Lint CSS (web, the design scales)
+        run: npm run lint:css -w apps/web
       - name: Build web
         run: npm run build -w apps/web
       - name: GitHub-sync integration test

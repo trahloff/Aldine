@@ -7,98 +7,155 @@
   --font-serif: "Iowan Old Style", "Palatino", "Book Antiqua", Georgia, serif;
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
 
-  --bg-app: #f5f5f7;
+  /* Surfaces: three levels plus raised. The toolbar, the sidebar and the pane
+     headers share the chrome value, so they read as one frame around the
+     content; the PDF sits in the darker well. --bg-app, --bg-toolbar and
+     --bg-inset are names for the chrome. */
+  --bg-well: #e6e6ea;
+  --bg-chrome: #f0f0f2;
+  --bg-app: var(--bg-chrome);
+  --bg-toolbar: var(--bg-chrome);
+  --bg-inset: var(--bg-chrome);
   --bg-panel: #ffffff;
-  --bg-inset: #fafafa;
+  --bg-panel-raised: #ffffff;
   --bg-hover: rgba(0, 0, 0, 0.045);
   --bg-active: rgba(0, 0, 0, 0.08);
-  --bg-toolbar: #f6f6f8;
 
   --text: #1d1d1f;
-  /* secondary (meta, section headings) sits a step above tertiary: 6.3:1 on #f5f5f7 */
-  --text-2: #5c5c61;
+  /* secondary (meta, section headings): 7:1 or more on every surface */
+  --text-2: #424245;
   /* tertiary carries real text (palette group labels, hints, badges) and sits
-     on --bg-app as well as on panels: 4.9:1 on #f5f5f7 */
-  --text-3: #6b6b70;
+     on every surface: 4.8:1 on the well, the lowest of them */
+  --text-3: #636368;
 
   --hairline: rgba(0, 0, 0, 0.10);
   --hairline-strong: rgba(0, 0, 0, 0.16);
 
   --accent: #2e62e9;          /* ink blue */
   --accent-hover: #2554cf;
+  /* the accent as running text (links): 4.5:1 or more on the chrome too */
+  --accent-text: #2554cf;
   --accent-fill: #2e62e9;     /* filled-button surface */
   --accent-fill-hover: #2554cf;
   --accent-soft: rgba(46, 98, 233, 0.10);
   --selection: rgba(46, 98, 233, 0.22);
   --on-accent: #ffffff;
 
-  /* syntax palette — calm, one family. Comments are core content in LaTeX
-     (preambles, TODOs) — keep them readable, not decorative. */
-  --syn-command: #2456c8;
+  /* syntax palette: calm, one family. Comments are core content in LaTeX
+     (preambles, TODOs): keep them readable, not decorative. Blue is for
+     interaction and violet for the agent; syntax uses neither. */
+  --syn-command: #3b4a8c;
   --syn-comment: #7a7a80;
   --syn-string: #7d5b34;
-  --syn-value: #6e56cf;
+  --syn-value: #2f7d4f;
 
-  --ok: #28a745;
-  --ok-text: #1e7e34;   /* --ok is a dot/fill color; text needs the darker grade */
-  --warn: #b58a00;
-  --warn-text: #8a6d00;
-  --warn-soft: rgba(181, 138, 0, 0.12);
+  --ok: #248a3d;
+  /* #248a3d is 4.4:1 on white: text takes a darker grade, 4.5:1 or more on --ok-soft over every surface */
+  --ok-text: #1b6e31;
+  --ok-soft: rgba(36, 138, 61, 0.10);
+  /* --warn is the fill (dots, underlines); text takes --warn-text */
+  --warn: #ff9f0a;
+  --warn-text: #b25000;
+  --warn-soft: rgba(255, 159, 10, 0.14);
   --error: #d70015;
+  /* the surface of a filled danger button, under white text */
+  --error-fill: #d70015;
   --error-soft: rgba(215, 0, 21, 0.08);
   /* the reserved agent violet (presence chip, history dot): #a78bfa is the
-     dark-theme identity, too pale on light surfaces (2.5:1) — this grade is
-     ≥ 5:1 on every light surface and carries the white glyph at 5.6:1 */
+     dark-theme identity, too pale on light surfaces (2.5:1); this grade is
+     5:1 or more on every light surface and carries the white glyph at 5.6:1 */
   --agent: #6d4fd8;
-  --bg-panel-raised: #ffffff;
+
+  /* Find: every match, and the current one in the editor and the PDF alike. */
+  --find: rgba(255, 214, 10, 0.30);
+  --find-current: #ffd60a;
+  --find-current-ink: #1d1d1f;
+  /* a comment's range at rest: an underline, no fill */
+  --comment-mark: color-mix(in srgb, var(--warn) 70%, transparent);
+  --comment-fill: color-mix(in srgb, var(--warn) 18%, transparent);
 
   /* Paper: the typeset page as a surface (aldine.dev's paper), the same in
      both themes. Ink and rules drawn on it use the paper's own colours. */
   --paper: #faf8f2;
   --paper-ink: #1b1b1d;
   --paper-line: rgba(27, 27, 29, 0.16);
-  /* cream on #f5f5f7 is nearly the page's own colour: the edge and the shadow carry the sheet */
+  /* the PDF preview stays true white, so figure colours read as printed */
+  --paper-preview: #ffffff;
+  /* cream on the chrome is nearly the page's own colour: the edge and the shadow carry the sheet */
   --shadow-paper: 0 0 0 0.5px rgba(0, 0, 0, 0.16), 0 1px 3px rgba(0, 0, 0, 0.08), 0 8px 20px rgba(0, 0, 0, 0.07);
 
-  /* The spacing scale. */
+  /* The spacing scale. Literal px in layout rules stay on it too
+     (stylelint.config.mjs). */
+  --space-0: 2px;
   --space-1: 4px;
+  --space-1h: 6px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 24px;
   --space-6: 32px;
   --space-7: 48px;
+  /* the inset of the toolbar, the pane headers and the panel headers */
+  --bar-inset: 12px;
+  --pane-head-h: 34px;
+  /* the pane headers and the file tabs beside them (#460) */
+  --pane-bar-h: var(--pane-head-h);
+  --toolbar-h: 46px;
 
-  /* A toolbar control's height; a finger needs 44px (below). */
-  --control-h: 32px;
+  /* Control heights. Icon buttons are squares of -s or -m. */
+  --control-s: 24px;   /* pane-header controls, inline row actions */
+  --control-m: 28px;   /* toolbar, dialog buttons, inputs, selects, segmented controls */
+  --control-l: 32px;   /* Home's bar and filter, the admin support row */
+  --control-xl: 36px;  /* sign-in fields and submit, consent and alert buttons */
+  /* Home's bar controls; a finger needs 44px (below). */
+  --control-h: var(--control-l);
 
   /* The surface behind a focus ring's gap (app.css, filled buttons). */
   --focus-gap: var(--bg-app);
 
-  --radius-xs: 4px;
+  /* Radii follow the control's size: 6 up to 24px, 7 at 28px, 8 at 32-36px
+     and on code wells, 12 on cards, menus and popovers, 16 on dialogs. */
+  --radius-mark: 2px;  /* text-highlight marks and paper corners only */
+  --radius-xs: 4px;    /* key caps */
   --radius-s: 6px;
+  --radius-sm: 7px;
   --radius-m: 8px;
   --radius-l: 12px;
+  --radius-xl: 16px;
+  --radius-pill: 999px; /* status and count pills only */
 
-  /* The type scale: five steps for the interface, two for display. In rem,
-     so the reader's browser text size applies. --text-code is the editor's
-     own size and not a step of the scale. */
-  --text-xs: 0.6875rem;   /* 11px: captions, badges, uppercase labels */
-  --text-s: 0.75rem;      /* 12px: secondary rows, hints */
-  --text-m: 0.8125rem;    /* 13px: body, controls */
-  --text-l: 0.9375rem;    /* 15px: dialog titles, the palette field */
-  --text-xl: 1.0625rem;   /* 17px */
-  --text-2xl: 1.375rem;   /* 22px */
-  --text-3xl: 1.75rem;    /* 28px: the wordmark, big numbers */
+  /* The type scale: five steps for the interface, two for display, each with
+     its own whole-pixel line height. In rem, so the reader's browser text size
+     applies. --text-code is the editor's own size, not a step of the scale.
+     Weights: 400, 500 and 600 (700 only on the Bold format button). */
+  --text-xs: 0.6875rem;   /* 11px: badges, key caps, metadata; never uppercase */
+  --lh-xs: 1rem;
+  --text-s: 0.75rem;      /* 12px: second lines, hints, pane-header numerals */
+  --lh-s: 1rem;
+  --text-m: 0.8125rem;    /* 13px: the default for rows, menus, buttons */
+  --lh-m: 1.125rem;
+  --lh-row: 1.25rem;      /* 20px: 13px text in settings rows */
+  --text-l: 0.9375rem;    /* 15px: small titles, empty-state titles */
+  --lh-l: 1.25rem;
+  --text-xl: 1.0625rem;   /* 17px: dialog and pane titles, the sign-in title */
+  --lh-xl: 1.375rem;
+  --text-2xl: 1.375rem;   /* 22px: page titles */
+  --lh-2xl: 1.75rem;
+  --text-3xl: 1.75rem;    /* 28px: the Projects title, big numbers */
+  --lh-3xl: 2.125rem;
   --text-code: 0.84375rem; /* 13.5px */
+  --lh-code: 1.3125rem;    /* 21px */
 
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.05), 0 1px 6px rgba(0, 0, 0, 0.05);
   --shadow-card-hover: 0 2px 6px rgba(0, 0, 0, 0.07), 0 6px 20px rgba(0, 0, 0, 0.09);
-  --shadow-pop: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 10px 34px rgba(0, 0, 0, 0.18);
+  /* menus and toasts sit close over the page; dialogs and the palette float further up */
+  --shadow-menu: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(0, 0, 0, 0.14);
+  --shadow-dialog: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 4px 12px rgba(0, 0, 0, 0.08), 0 24px 64px rgba(0, 0, 0, 0.28);
 
-  /* Floating surfaces (menus, palette, toasts) are a material over the
-     document, not another panel: translucent, blurred behind. */
-  --material-pop: rgba(255, 255, 255, 0.82);
+  /* Floating surfaces (palette, toasts, find) are a material over the
+     document, not another panel: blurred behind, and opaque enough that the
+     dense text under them does not read through. */
+  --material-pop: rgba(255, 255, 255, 0.94);
   --material-blur: blur(24px) saturate(180%);
   /* Menus open over pages and paper: nearly opaque, so no light content reads through them. */
   --material-menu: rgba(255, 255, 255, 0.96);
@@ -119,23 +176,26 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg-app: #1c1c1e;
-  --bg-panel: #232326;
-  --bg-inset: #1e1e21;
+  /* well, chrome, panel, raised: each a visible step (1.08 to 1.13:1) from the next */
+  --bg-well: #141416;
+  --bg-chrome: #1c1c1e;
+  --bg-panel: #26262a;
+  --bg-panel-raised: #2c2c30;
   --bg-hover: rgba(255, 255, 255, 0.06);
   --bg-active: rgba(255, 255, 255, 0.11);
-  --bg-toolbar: #202023;
 
   --text: #f5f5f7;
-  --text-2: #a1a1a6;
-  --text-3: #8b8b95;
+  /* neutral greys: 7:1 and 4.85:1 or more, the lowest on the raised surface */
+  --text-2: #b8b8bf;
+  --text-3: #98989f;
 
   --hairline: rgba(255, 255, 255, 0.10);
   --hairline-strong: rgba(255, 255, 255, 0.18);
 
   --accent: #5b8cff;
   --accent-hover: #729cff;
-  /* fill surfaces carry white text — #3568ee clears 4.5:1, the lighter accents
+  --accent-text: #6f9bff;
+  /* fill surfaces carry white text: #3568ee clears 4.5:1, the lighter accents
      don't, so hover goes darker here too (#4676f0 was 4.1:1) */
   --accent-fill: #3568ee;
   --accent-fill-hover: #2c5ce0;
@@ -143,27 +203,33 @@
   --selection: rgba(91, 140, 255, 0.30);
   --on-accent: #ffffff;
 
-  --syn-command: #7aa2ff;
-  --syn-comment: #84848e;
+  --syn-command: #9fb2e8;
+  --syn-comment: #8a8a94;
   --syn-string: #c9a35e;
-  --syn-value: #b8a6ff;
+  --syn-value: #7fc99a;
 
-  --ok: #32d74b;
-  --ok-text: #32d74b;
+  --ok: #30d158;
+  /* the raw green reads as neon in a sentence: short labels only */
+  --ok-text: #7ee08f;
+  --ok-soft: rgba(48, 209, 88, 0.14);
   --warn: #ffd60a;
   --warn-text: #ffd60a;
   --warn-soft: rgba(255, 214, 10, 0.14);
-  --error: #ff453a;
-  --error-soft: rgba(255, 69, 58, 0.12);
+  /* as text: 4.5:1 or more on the raised surface and on --error-soft over it (#ff453a was 4.1:1) */
+  --error: #ff7b74;
+  /* white on #ff453a is 3.4:1; on this 4.83:1 */
+  --error-fill: #d92d20;
+  --error-soft: rgba(255, 123, 116, 0.12);
   --agent: #a78bfa;
-  --bg-panel-raised: #28282c;
 
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-card-hover: 0 4px 14px rgba(0, 0, 0, 0.5);
-  --shadow-pop: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 10px 34px rgba(0, 0, 0, 0.6);
+  /* on dark surfaces the drop is darker and a top highlight draws the edge */
+  --shadow-menu: 0 0 0 0.5px rgba(255, 255, 255, 0.14), inset 0 0.5px 0 rgba(255, 255, 255, 0.14), 0 2px 6px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-dialog: 0 0 0 0.5px rgba(255, 255, 255, 0.14), inset 0 0.5px 0 rgba(255, 255, 255, 0.14), 0 4px 12px rgba(0, 0, 0, 0.3), 0 24px 64px rgba(0, 0, 0, 0.6);
   --shadow-paper: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 22px rgba(0, 0, 0, 0.4);
 
-  --material-pop: rgba(44, 44, 48, 0.82);
+  --material-pop: rgba(44, 44, 48, 0.94);
   --material-menu: rgba(44, 44, 48, 0.96);
   --material-bar-compact: rgba(28, 28, 30, 0.92);
   /* the panes are dark already, so the scrim has to go further to push them back */
@@ -182,9 +248,7 @@ html {
 }
 
 body {
-  font-family: var(--font-ui);
-  font-size: var(--text-m);
-  line-height: 1.45;
+  font: var(--text-m)/var(--lh-m) var(--font-ui);
   color: var(--text);
   background: var(--bg-app);
   -webkit-font-smoothing: antialiased;
@@ -203,10 +267,33 @@ button, input, select, textarea { font: inherit; color: inherit; }
   outline-offset: 1px;
 }
 
+/* Links read as the accent and underline under the pointer. :where() keeps
+   this at zero specificity: a component's own link style wins. */
+:where(a) { color: var(--accent-text); text-decoration: none; }
+@media (hover: hover) and (pointer: fine) { :where(a):hover { text-decoration: underline; } }
+
+/* The checkboxes and radios that stay native take the app's accent and one size. */
+:where(input[type="checkbox"], input[type="radio"]) { width: 16px; height: 16px; accent-color: var(--accent-fill); }
+
 /* iOS zooms the page when a focused field's text is under 16px. */
 @media (pointer: coarse) {
   :root { --control-h: 44px; }
   input, select, textarea { font-size: 16px; }
+}
+/* A tablet's toolbar has room for finger-sized controls. */
+@media (pointer: coarse) and (min-width: 641px) {
+  :root { --toolbar-h: 52px; }
+}
+/* On a phone the labels match the 16px fields: the scale itself moves up a
+   step, so no component rule changes (12/13/15/17/20). */
+@media (pointer: coarse) and (max-width: 640px) {
+  :root {
+    --text-xs: 0.75rem; --lh-xs: 1rem;
+    --text-s: 0.8125rem; --lh-s: 1.125rem;
+    --text-m: 0.9375rem; --lh-m: 1.25rem; --lh-row: 1.375rem;
+    --text-l: 1.0625rem; --lh-l: 1.375rem;
+    --text-xl: 1.25rem; --lh-xl: 1.625rem;
+  }
 }
 
 /* Reduced motion keeps the feedback and drops the travel: transitions settle
@@ -218,7 +305,15 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* A half-pixel ring is lost on a 1x screen. */
 @media (max-resolution: 1dppx) {
-  :root:not([data-theme="dark"]) { --shadow-paper: 0 0 0 1px rgba(0, 0, 0, 0.10), 0 1px 3px rgba(0, 0, 0, 0.08), 0 8px 20px rgba(0, 0, 0, 0.07); }
+  :root:not([data-theme="dark"]) {
+    --shadow-paper: 0 0 0 1px rgba(0, 0, 0, 0.10), 0 1px 3px rgba(0, 0, 0, 0.08), 0 8px 20px rgba(0, 0, 0, 0.07);
+    --shadow-menu: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(0, 0, 0, 0.14);
+    --shadow-dialog: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 4px 12px rgba(0, 0, 0, 0.08), 0 24px 64px rgba(0, 0, 0, 0.28);
+  }
+  :root[data-theme="dark"] {
+    --shadow-menu: 0 0 0 1px rgba(255, 255, 255, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 6px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.45);
+    --shadow-dialog: 0 0 0 1px rgba(255, 255, 255, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.3), 0 24px 64px rgba(0, 0, 0, 0.6);
+  }
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -229,7 +324,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 @media (prefers-contrast: more) {
   :root, :root[data-theme="dark"] { --material-blur: none; --material-menu-blur: none; }
-  :root { --hairline: rgba(0, 0, 0, 0.32); --hairline-strong: rgba(0, 0, 0, 0.5); --text-2: #48484d; --text-3: #55555a; --material-pop: #ffffff; --material-menu: #ffffff; --material-bar-compact: #ffffff; --paper: #ffffff; }
+  :root { --hairline: rgba(0, 0, 0, 0.32); --hairline-strong: rgba(0, 0, 0, 0.5); --text-2: #333336; --text-3: #4a4a4e; --material-pop: #ffffff; --material-menu: #ffffff; --material-bar-compact: #ffffff; --paper: #ffffff; }
   :root[data-theme="dark"] { --hairline: rgba(255, 255, 255, 0.34); --hairline-strong: rgba(255, 255, 255, 0.52); --text-2: #c2c2c8; --text-3: #b0b0b8; --material-pop: #2c2c30; --material-menu: #2c2c30; --material-bar-compact: #1c1c1e; --paper: #ffffff; }
 }
 

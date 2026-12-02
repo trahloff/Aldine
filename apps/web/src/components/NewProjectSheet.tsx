@@ -45,7 +45,7 @@ function Preview({ t }: { t: TemplateInfo }) {
   if (t.id === 'blank') {
     return (
       <span className="tpl__paper tpl__paper--blank" style={{ aspectRatio: ratio }} aria-hidden="true">
-        <IconPlus width={22} height={22} />
+        <IconPlus />
       </span>
     );
   }

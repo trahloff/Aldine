@@ -30,7 +30,7 @@ test.describe('appearance', () => {
     await expect(toggle).toBeFocused();
 
     await expect.poll(() => themeOf(page)).toBe('light');
-    expect(await metaColor(page)).toBe('#f5f5f7');
+    expect(await metaColor(page)).toBe('#f0f0f2');
     await page.emulateMedia({ colorScheme: 'dark' });
     await expect.poll(() => themeOf(page)).toBe('dark');
     expect(await metaColor(page)).toBe('#1c1c1e');

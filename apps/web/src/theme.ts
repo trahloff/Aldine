@@ -11,7 +11,7 @@ const DARK_QUERY = '(prefers-color-scheme: dark)';
 
 /** Each theme's --bg-app, for the browser's own chrome. The pre-paint script
  *  in index.html repeats these two values and the rules below. */
-export const THEME_COLOR: Record<Theme, string> = { dark: '#1c1c1e', light: '#f5f5f7' };
+export const THEME_COLOR: Record<Theme, string> = { dark: '#1c1c1e', light: '#f0f0f2' };
 
 export const APPEARANCES: readonly { id: Appearance; label: string }[] = [
   { id: 'system', label: 'Match system' },

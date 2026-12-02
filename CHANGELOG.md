@@ -196,6 +196,32 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - Visual mode no longer draws the grey band behind the line with the caret.
 - The sidebar shows every panel as a tab when it has room, Zotero and Fix
   included; the "⋯" menu only appears for the panels that do not fit.
+- One set of design tokens for the whole interface, from the 2026-12 design
+  audit:
+  - Text: rows, menus, buttons, the file tree, the outline, history and
+    sharing rows are 13 px (they were 12), dialog titles 17 px and the admin
+    page title 22 px. Every size has a whole-pixel line height, the weights
+    are 400, 500 and 600, and section labels are sentence case. On a phone the
+    scale moves up a step, so labels match the 16 px fields.
+  - Controls are 24, 28, 32 or 36 px tall, with corners that follow the
+    height. Icon buttons are square, and icons are drawn at 16 or 12 px with a
+    stroke that keeps its weight. Folders are outlined like files.
+  - Surfaces: the toolbar, sidebar and pane headers share one colour, the PDF
+    sits in a darker well, and the dark theme's levels are further apart.
+    Secondary and tertiary text are easier to tell apart and pass contrast on
+    every surface, including dialogs.
+  - Colours: the code's commands and values no longer use the accent blue and
+    the agent violet. Status colours are one family. Delete account opens
+    from a quiet red button, and a filled red button's text passes contrast in
+    dark. Find marks every match in yellow and the current one in solid
+    yellow, in the editor and the PDF alike. A comment's range is underlined
+    and fills under the pointer.
+  - Menus, toasts and dialogs have their own shadows, and the palette and
+    toasts no longer let the text behind them show through.
+  - In dark, the PDF page is slightly dimmed and has a paper shadow.
+  - `npm run lint:css -w apps/web` (in CI) keeps spacing, text sizes, line
+    heights, radii and weights on these scales, and fails on a CSS variable
+    that is defined nowhere.
 
 ## [1.26.0] — 2026-11-26
 

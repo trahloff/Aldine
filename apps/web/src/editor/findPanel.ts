@@ -63,32 +63,32 @@ const findPhrases = EditorState.phrases.of({
  * 70% of the editor's size, which iOS zooms in on.
  */
 const findTheme = EditorView.theme({
-  '.cm-panel.cm-search': { padding: '6px 40px 6px 8px', fontFamily: 'var(--font-ui)', fontSize: 'var(--text-m)' },
+  '.cm-panel.cm-search': { padding: '6px 40px 6px 8px', fontFamily: 'var(--font-ui)', fontSize: 'var(--text-m)', lineHeight: 'var(--lh-m)' },
   '.cm-panel.cm-search input, .cm-panel.cm-search button, .cm-panel.cm-search label': { margin: '3px 6px 3px 0' },
   '.cm-textfield': {
-    height: '28px', padding: '0 8px', verticalAlign: 'middle',
-    border: '1px solid var(--hairline-strong)', borderRadius: 'var(--radius-m)',
+    height: 'var(--control-m)', padding: '0 8px', verticalAlign: 'middle',
+    border: '1px solid var(--hairline-strong)', borderRadius: 'var(--radius-sm)',
     backgroundColor: 'var(--bg-panel)', color: 'var(--text)', caretColor: 'var(--text)',
     fontFamily: 'var(--font-mono)', fontSize: 'var(--text-m)',
   },
   '.cm-textfield::placeholder': { color: 'var(--text-3)' },
   '.cm-textfield:focus': { outline: 'none', borderColor: 'var(--accent)', boxShadow: '0 0 0 3px var(--accent-soft)' },
   '.cm-button': {
-    height: '28px', padding: '0 10px', verticalAlign: 'middle',
-    border: '1px solid var(--hairline-strong)', borderRadius: 'var(--radius-m)',
+    height: 'var(--control-m)', padding: '0 12px', verticalAlign: 'middle',
+    border: '1px solid var(--hairline-strong)', borderRadius: 'var(--radius-sm)',
     backgroundColor: 'var(--bg-panel)', backgroundImage: 'none', color: 'var(--text)',
     fontFamily: 'var(--font-ui)', fontSize: 'var(--text-m)', fontWeight: '500', cursor: 'pointer',
   },
   '.cm-button:active': { backgroundImage: 'none', backgroundColor: 'var(--bg-active)' },
   '.cm-button:focus-visible': { outline: '2px solid var(--accent)', outlineOffset: '1px' },
   '.cm-panel.cm-search label': {
-    display: 'inline-flex', alignItems: 'center', gap: '5px', verticalAlign: 'middle',
+    display: 'inline-flex', alignItems: 'center', gap: '6px', verticalAlign: 'middle',
     fontSize: 'var(--text-s)', color: 'var(--text-2)', cursor: 'pointer',
   },
   '.cm-panel.cm-search input[type=checkbox]': { margin: '0', accentColor: 'var(--accent-fill)' },
   '.cm-panel.cm-search [name=close]': {
-    top: '6px', right: '6px', width: '28px', height: '28px', borderRadius: 'var(--radius-m)',
-    color: 'var(--text-2)', fontSize: '18px', lineHeight: '28px', cursor: 'pointer',
+    top: '6px', right: '6px', width: 'var(--control-m)', height: 'var(--control-m)', borderRadius: 'var(--radius-sm)',
+    color: 'var(--text-2)', fontSize: 'var(--text-xl)', lineHeight: 'var(--control-m)', cursor: 'pointer',
   },
   '.cm-panel.cm-search [name=close]:focus-visible': { outline: '2px solid var(--accent)', outlineOffset: '1px' },
   '.cm-search-status': {
@@ -96,9 +96,11 @@ const findTheme = EditorView.theme({
     fontSize: 'var(--text-s)', color: 'var(--text-2)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap',
   },
   '.cm-search-status--none': { color: 'var(--error)' },
-  '.cm-searchMatch': { backgroundColor: 'var(--warn-soft)', borderRadius: '2px' },
-  // the selected match is the editor's selection too, drawn beneath it
-  '.cm-searchMatch-selected': { backgroundColor: 'transparent', outline: '1px solid var(--accent)' },
+  // the find colours of theme.css, shared with the PDF: every match a yellow
+  // wash, the current one solid with dark ink in both themes
+  '.cm-searchMatch': { backgroundColor: 'var(--find)', borderRadius: 'var(--radius-mark)' },
+  '.cm-searchMatch.cm-searchMatch-selected': { backgroundColor: 'var(--find-current)', color: 'var(--find-current-ink)' },
+  '.cm-searchMatch.cm-searchMatch-selected *': { color: 'inherit' },
   '.cm-selectionMatch': { backgroundColor: 'var(--accent-soft)' },
   '@media (hover: hover) and (pointer: fine)': {
     '.cm-button:hover': { backgroundColor: 'var(--bg-hover)' },

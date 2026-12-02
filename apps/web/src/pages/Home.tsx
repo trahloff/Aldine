@@ -1069,7 +1069,7 @@ export default function Home() {
               placement="bottom-end"
               title="Sort by"
             >
-              <span className="visually-hidden">Sort by </span>{sortLabel}<IconChevronDown width={11} height={11} />
+              <span className="visually-hidden">Sort by </span>{sortLabel}<IconChevronDown />
             </MenuButton>
           )}
           {show === 'trash' && !!trash?.length && (
@@ -1148,7 +1148,7 @@ export default function Home() {
           keyboard={addSheet.keyboard}
           onClose={() => setAddSheet(null)}
           items={[
-            { id: 'new', label: 'New project…', icon: <IconPlus width={15} height={15} strokeWidth={1.8} />, onSelect: () => setCreating({}), testId: 'new-project' },
+            { id: 'new', label: 'New project…', icon: <IconPlus />, onSelect: () => setCreating({}), testId: 'new-project' },
             { kind: 'separator' },
             ...startItems(start).filter((m) => m.kind === undefined || m.kind === 'item'),
           ]}

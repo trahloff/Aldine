@@ -275,7 +275,7 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
             </li>
           )}
           <li>
-            <button className="btn btn--danger" onClick={() => setView('delete')} disabled={!!keepWhy} data-testid="admin-delete">Delete account</button>
+            <button className="btn btn--danger-quiet" onClick={() => setView('delete')} disabled={!!keepWhy} data-testid="admin-delete">Delete account</button>
             <span>{keepWhy ?? 'Removes the account for good. You choose what happens to its projects.'}</span>
           </li>
         </ul>
