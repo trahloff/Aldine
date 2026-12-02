@@ -20,6 +20,10 @@ test.describe('file tabs', () => {
       await expect(tabs).toHaveCount(3);
       await expect(page.locator('[data-testid="file-tab"][data-active="true"]')).toHaveAttribute('data-path', 'results.tex');
 
+      const strip = await page.getByTestId('file-tabs').boundingBox();
+      const previewBar = await page.locator('.pane--preview > .pane__header').boundingBox();
+      expect(strip!.y + strip!.height, 'the tab strip ends where the preview header does').toBeCloseTo(previewBar!.y + previewBar!.height, 0);
+
       await tabs.filter({ hasText: 'methods.tex' }).getByTestId('file-tab-name').click();
       await expect(page.getByTestId('active-file')).toHaveText('methods.tex');
       await expect(page.locator('.cm-content')).toContainText('METHODS-FILE');
