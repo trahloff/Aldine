@@ -1,9 +1,10 @@
 /**
  * The keyboard and placement rules of components/Menu.tsx, kept free of the
- * DOM. Indices count the rows that take focus: items, submenu items and hint
- * rows. Disabled rows take focus too, as the ARIA menu pattern recommends, so
- * a screen reader reaches them; activating one does nothing. Separators and
- * group labels are not counted.
+ * DOM. Indices count the rows that take focus: items and submenu items.
+ * Disabled rows take focus too, as the ARIA menu pattern recommends, so a
+ * screen reader reaches them; activating one does nothing. Separators, group
+ * labels and hints (the description of the item next to them) are not
+ * counted.
  */
 
 export type MenuKeyAction =
@@ -83,9 +84,11 @@ export function menuKey(e: KeyLike, s: MenuKeyState): MenuKeyAction | null {
 export type MenuAnchor =
   | { type: 'point'; x: number; y: number }
   | {
-    type: 'rect'; rect: { top: number; right: number; bottom: number; left: number }; placement: 'bottom-start' | 'bottom-end' | 'right-start';
+    type: 'rect'; rect: { top: number; right: number; bottom: number; left: number }; placement: 'bottom-start' | 'bottom-end' | 'bottom' | 'right-start';
     /** right-start: the parent menu's box. A submenu hangs from its edge, not the row's, so it never covers the rows. */
     outer?: { left: number; right: number };
+    /** The space between the anchor and the box (a tooltip's is wider than a menu's). */
+    gap?: number;
   };
 
 export interface MenuPlacement { left: number; top: number; maxHeight: number; origin: string }
@@ -121,8 +124,15 @@ export function placeMenu(anchor: MenuAnchor, w: number, h: number, vw: number, 
     if (left + w > vw - margin) { left = o.left - w + PAD; ox = 'right'; }
   } else {
     const r = anchor.rect;
-    top = r.bottom + GAP;
-    if (top + ht > vh - margin && r.top - GAP - ht >= margin) { top = r.top - GAP - ht; oy = 'bottom'; }
+    const gap = anchor.gap ?? GAP;
+    top = r.bottom + gap;
+    if (top + ht > vh - margin && r.top - gap - ht >= margin) { top = r.top - gap - ht; oy = 'bottom'; }
+    if (anchor.placement === 'bottom') {
+      left = (r.left + r.right - w) / 2;
+      left = Math.max(margin, Math.min(left, vw - margin - w));
+      top = Math.max(margin, Math.min(top, vh - margin - ht));
+      return { left: Math.round(left), top: Math.round(top), maxHeight, origin: `${oy} center` };
+    }
     if (anchor.placement === 'bottom-end') { left = r.right - w; ox = 'right'; } else left = r.left;
     if (ox === 'left' && left + w > vw - margin) { left = r.right - w; ox = 'right'; }
     if (ox === 'right' && left < margin) { left = r.left; ox = 'left'; }

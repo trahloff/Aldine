@@ -9,6 +9,7 @@ import { DialogProvider } from './components/Dialogs';
 import { AuthProvider, GuestScope, SIGNUP_PATH, useAuth } from './components/Auth';
 import ErrorBoundary from './components/ErrorBoundary';
 import { startThemeSync } from './theme';
+import { startTooltips } from './components/Tooltip';
 // before the router: the editor's Back/Forward guard must hear a popstate first
 import './editor/leaveGuard';
 import { useDocumentTitle } from './util/documentTitle';
@@ -52,6 +53,7 @@ function NotFound() {
 }
 
 startThemeSync();
+startTooltips();
 
 // A share link pasted over its own project's open page changes only the
 // fragment, and the browser loads nothing: the page loads again for it.

@@ -34,7 +34,7 @@ export default function FileTabs({ tabs, active, onSelect, onClose }: {
             <button type="button" className="file-tab__name" data-testid="file-tab-name" title={path} aria-current={on ? 'page' : undefined} onClick={() => onSelect(path)}>
               {labels[i]}
             </button>
-            <button type="button" className="file-tab__close" aria-label={`Close ${path}`} title="Close tab" data-testid="file-tab-close" onClick={() => onClose(path)}>
+            <button type="button" className="file-tab__close" aria-label={`Close ${path}`} data-tip="Close tab" data-testid="file-tab-close" onClick={() => onClose(path)}>
               <IconX />
             </button>
           </div>

@@ -22,7 +22,7 @@ export default function SyncStatus({ state, readOnly }: { state: SyncState; read
     <span
       className={`sync-status sync-status--${phase}`}
       role="status"
-      title={title}
+      data-tip={title}
       data-testid="sync-status"
       data-state={phase}
       data-unsynced={state.unsynced ? 'true' : 'false'}

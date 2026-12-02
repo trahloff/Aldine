@@ -181,3 +181,10 @@ export function formatChord(c: Chord, mac = isMac): string {
   if (mac) return `${c.alt ? '⌥' : ''}${c.shift ? '⇧' : ''}${c.mod ? '⌘' : ''}${key}`;
   return [c.mod && 'Ctrl', c.alt && 'Alt', c.shift && 'Shift', key].filter(Boolean).join('+');
 }
+
+/** The chord as aria-keyshortcuts writes it ("Meta+Shift+M", "Control+Enter"). */
+export function ariaChord(c: Chord, mac = isMac): string {
+  // "+" separates the keys in the attribute, so the key itself is "Plus"
+  const key = c.key === ' ' ? 'Space' : c.key === '+' ? 'Plus' : c.key.length === 1 ? c.key.toUpperCase() : c.key;
+  return [c.mod && (mac ? 'Meta' : 'Control'), c.alt && 'Alt', c.shift && 'Shift', key].filter(Boolean).join('+');
+}

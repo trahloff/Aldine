@@ -67,7 +67,7 @@ export default function InvitationsStrip({ onAccepted, refresh = 0 }: { onAccept
               <strong>{inv.ownerName || 'Someone'}</strong> invited you to <strong className="invites-strip__project">{inv.project.name}</strong>
             </span>
             <span className="invites-strip__actions">
-              <button className="btn btn--small btn--ghost" onClick={() => decline(inv)} disabled={busy === inv.id} data-testid="home-invitation-decline">Decline</button>
+              <button className="btn btn--small btn--text" onClick={() => decline(inv)} disabled={busy === inv.id} data-testid="home-invitation-decline">Decline</button>
               <button className="btn btn--small btn--primary" onClick={() => accept(inv)} disabled={busy === inv.id} data-testid="home-invitation-accept">Accept</button>
             </span>
           </li>

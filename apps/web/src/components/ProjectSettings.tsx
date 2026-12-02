@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { api, CompilerInfo, ProjectSummary, TreeEntry } from '../api';
 import Modal from './Modal';
+import Switch from './Switch';
 import { ENGINES, texliveLabel } from '../util/engines';
 import { Appearance, APPEARANCES, setAppearance, useAppearance } from '../theme';
 import { chordConflict, chordFor, chordFromEvent, chordProblem, formatChord, isDefaultChord, sameChord, setChord, ShortcutId, SHORTCUTS, TYPESET_ENTER, useShortcutLabel } from '../util/shortcuts';
@@ -134,7 +135,7 @@ function ShortcutRow({ id, label }: { id: ShortcutId; label: string }) {
         {recording ? 'Press keys…' : <kbd className="kbd">{keys}</kbd>}
       </button>
       {!isDefaultChord(id) && (
-        <button type="button" className="btn btn--small shortcut__reset" onClick={() => setChord(id, null)} title="Use the default keys" data-testid={`shortcut-reset-${id}`}>Reset</button>
+        <button type="button" className="btn btn--small shortcut__reset" onClick={() => setChord(id, null)} data-tip="Use the default keys" data-testid={`shortcut-reset-${id}`}>Reset</button>
       )}
     </Row>
   );
@@ -225,20 +226,19 @@ export default function ProjectSettings({ project, files, mainDocs, autoTypeset,
             </select>
           </Row>
           <Row label="TeX Live" hint="Set by this server">
-            <span className="settings__value" data-testid="settings-texlive" title="Release and scheme of the compiler this server talks to">{texliveLabel(compiler)}</span>
+            <span className="settings__value" data-testid="settings-texlive">{texliveLabel(compiler)}</span>
           </Row>
           <Row
             label="Stop on first error"
             htmlFor="settings-stop-on-error"
             hint={project.stopOnFirstError ? 'The run stops at the first error and keeps the previous PDF' : 'The run continues to the end and lists the errors beside the PDF'}
           >
-            <input
+            <Switch
               id="settings-stop-on-error"
-              type="checkbox"
               checked={!!project.stopOnFirstError}
-              onChange={(e) => onSetStopOnFirstError(e.target.checked)}
+              onChange={onSetStopOnFirstError}
               disabled={readOnly || !canConfigure}
-              data-testid="settings-stop-on-error"
+              testId="settings-stop-on-error"
             />
           </Row>
           <Row
@@ -285,20 +285,21 @@ export default function ProjectSettings({ project, files, mainDocs, autoTypeset,
             <Row
               label="Let assistants push and pull"
               htmlFor="settings-agent-sync"
-              hint={!project.remote
-                ? 'Link a git repository first; then assistants can sync with it when you ask'
-                : project.agentSync
-                  ? `Assistants can push to and pull from ${project.remote.fullName} when asked`
-                  : `Assistants can read and edit, but not push to or pull from ${project.remote.fullName}`}
+              hint={<>
+                {!project.remote
+                  ? 'Link a git repository first; then assistants can sync with it when you ask'
+                  : project.agentSync
+                    ? `Assistants can push to and pull from ${project.remote.fullName} when asked`
+                    : `Assistants can read and edit, but not push to or pull from ${project.remote.fullName}`}
+                {!project.isOwner && !readOnly && <> · Only the owner can change this</>}
+              </>}
             >
-              <input
+              <Switch
                 id="settings-agent-sync"
-                type="checkbox"
                 checked={!!project.agentSync}
-                onChange={(e) => onSetAgentSync(e.target.checked)}
+                onChange={onSetAgentSync}
                 disabled={readOnly || !project.isOwner}
-                title={project.isOwner ? undefined : 'Only the owner can change this'}
-                data-testid="settings-agent-sync"
+                testId="settings-agent-sync"
               />
             </Row>
           )}
@@ -316,12 +317,11 @@ export default function ProjectSettings({ project, files, mainDocs, autoTypeset,
             htmlFor="settings-auto-typeset"
             hint={autoTypeset ? 'Typesets shortly after you stop typing' : 'Typeset by hand only'}
           >
-            <input
+            <Switch
               id="settings-auto-typeset"
-              type="checkbox"
               checked={autoTypeset}
               onChange={onToggleAutoTypeset}
-              data-testid="settings-auto-typeset"
+              testId="settings-auto-typeset"
             />
           </Row>
           <Row
@@ -329,12 +329,11 @@ export default function ProjectSettings({ project, files, mainDocs, autoTypeset,
             htmlFor="settings-vim"
             hint={vim ? 'Esc for normal mode, i to insert' : 'Standard editing keys'}
           >
-            <input
+            <Switch
               id="settings-vim"
-              type="checkbox"
               checked={vim}
               onChange={onToggleVim}
-              data-testid="settings-vim"
+              testId="settings-vim"
             />
           </Row>
           <Row
@@ -342,12 +341,11 @@ export default function ProjectSettings({ project, files, mainDocs, autoTypeset,
             htmlFor="settings-spellcheck"
             hint={spellcheck ? 'Underlines misspelled words in .tex and .md files, never in commands or math' : 'No underlines'}
           >
-            <input
+            <Switch
               id="settings-spellcheck"
-              type="checkbox"
               checked={spellcheck}
               onChange={onToggleSpellcheck}
-              data-testid="settings-spellcheck"
+              testId="settings-spellcheck"
             />
           </Row>
           <Row label="Spellcheck language" htmlFor="settings-spell-lang" hint="Checked with the browser’s dictionary for it, where the browser has one">

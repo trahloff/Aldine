@@ -188,8 +188,8 @@ export function LocalBranchRow({ name, current, onOpen, onMerge, onDelete, readO
       </button>
       {name !== 'main' && !readOnly && (
         <>
-          <button className="btn btn--ghost btn--small" title={`Merge ${name} into main`} aria-label={`Merge ${name} into main`} onClick={onMerge} data-testid={`merge-${name}`}>⤝ main</button>
-          <button className="btn btn--ghost btn--small" title={`Delete ${name}`} aria-label={`Delete branch ${name}`} onClick={onDelete} data-testid={`delete-${name}`}>✕</button>
+          <button className="btn btn--ghost btn--small" data-tip={`Merge ${name} into main`} aria-label={`Merge ${name} into main`} onClick={onMerge} data-testid={`merge-${name}`}>⤝ main</button>
+          <button className="btn btn--ghost btn--small" data-tip={`Delete ${name}`} aria-label={`Delete branch ${name}`} onClick={onDelete} data-testid={`delete-${name}`}>✕</button>
         </>
       )}
     </div>
@@ -262,7 +262,7 @@ export default function BranchMenu({ projectId, current, onSwitch, onChanged, on
 
   return (
     <div ref={pop.ref} className="branch">
-      <button ref={pop.trigger} className="branch-pill" onClick={() => pop.setOpen(!pop.open)} data-testid="branch-menu" title="Branches" aria-expanded={pop.open}>
+      <button ref={pop.trigger} className="branch-pill" onClick={() => pop.setOpen(!pop.open)} data-testid="branch-menu" data-tip="Branches" aria-expanded={pop.open}>
         <BranchIcon />
         <span className="branch-pill__name">{current}</span>
       </button>
@@ -289,7 +289,7 @@ export default function BranchMenu({ projectId, current, onSwitch, onChanged, on
           {onPublish && (
             <>
               <div className="menu__sep" />
-              <button className="menu__item" onClick={() => { pop.close(); onPublish(); }} data-testid="remote-publish-open" title="Publish this project to a git host — backup + sync">
+              <button className="menu__item" onClick={() => { pop.close(); onPublish(); }} data-testid="remote-publish-open" data-tip="Publish this project to a git host — backup + sync">
                 <span className="branch-menu__check" />Publish to a git host…
               </button>
             </>

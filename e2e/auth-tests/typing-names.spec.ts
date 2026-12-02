@@ -59,7 +59,7 @@ test('an autosave names everyone who typed in it, and History shows them', async
     await ada.page.getByTestId('tab-history').click();
     const people = ada.page.getByTestId('history-panel').getByTestId('history-people').first();
     await expect(people).toHaveText(/^(Ada Typist and Ben Typist|Ben Typist and Ada Typist)$/, { timeout: 15_000 });
-    await expect(people).toHaveAttribute('title', /Everyone who typed in this save/);
+    await expect(people).toHaveAttribute('data-tip', /Everyone who typed in this save/);
   } finally {
     await ada.page.request.delete(`/api/projects/${proj.id}?permanent=1`);
     await ada.ctx.close();

@@ -35,7 +35,7 @@ export function AppearanceMenuButton({ testId = 'theme-toggle', className = 'btn
       items={() => appearanceMenuItems(appearance)}
       label="Appearance"
       ariaLabel="Appearance"
-      title="Appearance"
+      tip="Appearance"
       className={className}
       testId={testId}
       menuTestId="appearance-menu"

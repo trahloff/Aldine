@@ -124,7 +124,7 @@ test.describe('compiler settings panel', () => {
       await expect(page.getByTestId('settings-auto-typeset')).not.toBeChecked();
       await page.getByTestId('settings-auto-typeset').check();
       await expect.poll(() => page.evaluate(() => window.localStorage.getItem('aldine.autoTypeset'))).toBe('1');
-      await expect(page.getByTestId('auto-toggle')).toHaveClass(/auto-toggle--on/);
+      await expect(page.getByTestId('auto-toggle')).toBeChecked();
 
       // Theme lives here too: the editor has no visible theme control, and
       // outside the command palette this dialog is the only way back to dark.

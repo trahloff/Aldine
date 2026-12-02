@@ -293,7 +293,7 @@ function PeopleList({ people, roles, onRemove, onRole }: { people: string[]; rol
           <li key={who} className="share__person" data-testid="person-row" data-to={who}>
             <span className="share__invite-to" data-testid="person-name">{who}</span>
             <RoleSelect value={roleOf(roles, who)} disabled={busy === who} onChange={(role) => run(who, () => onRole(who, role))} label={`What ${who} can do`} testId="person-role" />
-            <button className="btn btn--small btn--ghost" disabled={busy === who} onClick={() => run(who, () => onRemove(who))}
+            <button className="btn btn--small btn--text btn--danger-text" disabled={busy === who} onClick={() => run(who, () => onRemove(who))}
               aria-label={`Remove ${who}`} data-testid="person-remove">Remove</button>
           </li>
         ))}
@@ -356,14 +356,14 @@ function InvitationList({ projectId, invites, onChange, roles, onRole }: { proje
                     <button className="btn btn--small" disabled={busy === inv.id} data-testid="invite-resend"
                       onClick={() => run(inv, () => api.resendInvitation(projectId, inv.id), (r) => mailed(r, inv.to, 'Invitation'))}>Resend</button>
                   )}
-                  <button className="btn btn--small btn--ghost" disabled={busy === inv.id} data-testid="invite-withdraw"
+                  <button className="btn btn--small btn--text btn--danger-text" disabled={busy === inv.id} data-testid="invite-withdraw"
                     onClick={() => run(inv, () => api.withdrawInvitation(projectId, inv.id), () => `Withdrew the invitation to ${inv.to}`)}>Withdraw</button>
                 </>
               ) : (
                 <>
                   <button className="btn btn--small" disabled={busy === inv.id} data-testid="invite-again"
                     onClick={() => run(inv, () => api.invite(projectId, inv.to), (r) => mailed(r, inv.to, 'New invitation'))}>Invite again</button>
-                  <button className="btn btn--small btn--ghost" disabled={busy === inv.id} data-testid="invite-remove"
+                  <button className="btn btn--small btn--text btn--danger-text" disabled={busy === inv.id} data-testid="invite-remove"
                     onClick={() => run(inv, () => api.withdrawInvitation(projectId, inv.id), () => `Removed ${inv.to} from the invitations`)}>Remove</button>
                 </>
               )}
@@ -497,11 +497,11 @@ function ShareLinks({ project, links, onChange }: { project: Pick<ProjectSummary
               <div className="share__invite-actions">
                 <button className="btn btn--small" onClick={() => copy(l)} data-testid="share-link-copy">Copy link</button>
                 {l.token && (
-                  <button className="btn btn--small btn--ghost" disabled={busy === l.id} onClick={() => toggleGuests(l)} data-testid="share-link-toggle-guests">
+                  <button className="btn btn--small btn--text" disabled={busy === l.id} onClick={() => toggleGuests(l)} data-testid="share-link-toggle-guests">
                     {l.guests ? 'Turn off guests' : 'Allow guests'}
                   </button>
                 )}
-                <button className="btn btn--small btn--ghost" disabled={busy === l.id} onClick={() => revoke(l)} data-testid="share-link-revoke">Revoke</button>
+                <button className="btn btn--small btn--text btn--danger-text" disabled={busy === l.id} onClick={() => revoke(l)} data-testid="share-link-revoke">Revoke</button>
               </div>
               {shown === l.id && <LinkField link={shareLinkUrl(project.id, l)} to={l.label || 'this link'} />}
             </li>

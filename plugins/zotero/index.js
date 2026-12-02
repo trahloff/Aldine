@@ -448,7 +448,7 @@ export default {
             h('span', {}, `${load.rootFile || 'The document'} doesn’t load ${load.bibFile}, so its citations stay undefined.`),
             load.fix
               ? h('button', {
-                class: 'btn btn--small btn--primary',
+                class: 'btn btn--small btn--tinted',
                 style: { height: 'auto', minHeight: '28px', padding: '4px 10px', whiteSpace: 'normal', textAlign: 'left', overflowWrap: 'anywhere' },
                 dataset: { testid: 'zotero-load-bib' },
                 disabled: adding ? '' : null,
@@ -492,8 +492,8 @@ export default {
                 section('Connect Zotero'),
                 hint('Zotero asks you to sign in and approve read-only access to your library and your groups. Aldine keeps the key for your other projects and never shows it.'),
                 h('button', {
-                  class: 'btn btn--primary',
-                  style: { width: '100%', justifyContent: 'center' },
+                  class: 'btn btn--tinted',
+                  style: { alignSelf: 'flex-start' },
                   dataset: { testid: 'zotero-oauth-connect' },
                   disabled: busy ? '' : null,
                   onclick: connectOAuth,
@@ -524,8 +524,8 @@ export default {
                 onkeydown: (e) => { if (e.key === 'Enter') connect(); },
               }),
               h('button', {
-                class: 'btn btn--primary',
-                style: { width: '100%', justifyContent: 'center' },
+                class: 'btn btn--tinted',
+                style: { alignSelf: 'flex-start' },
                 dataset: { testid: 'zotero-connect' },
                 disabled: busy ? '' : null,
                 onclick: connect,
@@ -589,8 +589,8 @@ export default {
               libSelect,
               colSelect,
               h('button', {
-                class: 'btn btn--primary',
-                style: { marginTop: '8px', width: '100%', justifyContent: 'center' },
+                class: 'btn btn--tinted',
+                style: { marginTop: '8px', alignSelf: 'flex-start' },
                 dataset: { testid: 'zotero-import' },
                 disabled: busy ? '' : null,
                 onclick: () => link(colSelect.value),
@@ -616,8 +616,8 @@ export default {
           const collection = z.collectionKey ? ` › ${z.collectionName || `collection ${z.collectionKey}`}` : '';
           const actions = [
             state.isMember ? h('button', { class: 'btn btn--small', dataset: { testid: 'zotero-sync' }, disabled: busy ? '' : null, onclick: sync }, busy ? 'Syncing…' : 'Sync now') : null,
-            state.isOwner ? h('button', { class: 'btn btn--small btn--ghost', dataset: { testid: 'zotero-change' }, disabled: busy ? '' : null, onclick: startChange }, 'Change library or collection') : null,
-            state.isOwner ? h('button', { class: 'btn btn--small btn--ghost', dataset: { testid: 'zotero-unlink' }, onclick: unlink }, 'Unlink') : null,
+            state.isOwner ? h('button', { class: 'btn btn--small btn--text', dataset: { testid: 'zotero-change' }, disabled: busy ? '' : null, onclick: startChange }, 'Change library or collection') : null,
+            state.isOwner ? h('button', { class: 'btn btn--small btn--text btn--danger-text', dataset: { testid: 'zotero-unlink' }, onclick: unlink }, 'Unlink') : null,
           ].filter(Boolean);
           add(wrap,
             section('Linked library'),

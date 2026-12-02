@@ -107,7 +107,7 @@ export default function ReviewPanel({ comments, load = 'ok', onRetry, activeFile
         <div className="review__suggestion">
           <div className="review__sugg-label">Suggested change</div>
           <pre className="review__sugg-text">{c.suggestion || '(delete)'}</pre>
-          {!c.resolved && !readOnly && canAccept && <button className="btn btn--small btn--primary" data-testid={`accept-${c.id}`} onClick={() => onAccept(c)}>Accept</button>}
+          {!c.resolved && !readOnly && canAccept && <button className="btn btn--small btn--tinted" data-testid={`accept-${c.id}`} onClick={() => onAccept(c)}>Accept</button>}
         </div>
       )}
       <div className="review__meta">{c.author} · {friendlyDate(c.createdAt)}{c.editedAt ? ' · edited' : ''}</div>
@@ -133,10 +133,10 @@ export default function ReviewPanel({ comments, load = 'ok', onRetry, activeFile
       ))}
       {!readOnly && !c.resolved && <ReplyBox c={c} onReply={onReply} people={people} />}
       {!readOnly && <div className="review__actions">
-        <button className="btn btn--ghost btn--small" data-testid={`resolve-${c.id}`} onClick={() => onResolve(c, !c.resolved)}>
+        <button className="btn btn--text btn--small" data-testid={`resolve-${c.id}`} onClick={() => onResolve(c, !c.resolved)}>
           {c.resolved ? 'Reopen' : 'Resolve'}
         </button>
-        {canDelete(c) && <button className="btn btn--ghost btn--small" title="Delete comment" aria-label="Delete comment" data-testid={`delete-${c.id}`} onClick={() => onDelete(c)}>✕</button>}
+        {canDelete(c) && <button className="btn btn--ghost btn--small" data-tip="Delete comment" aria-label="Delete comment" data-testid={`delete-${c.id}`} onClick={() => onDelete(c)}>✕</button>}
       </div>}
     </div>
   );

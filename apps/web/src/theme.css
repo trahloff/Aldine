@@ -30,6 +30,8 @@
 
   --hairline: rgba(0, 0, 0, 0.10);
   --hairline-strong: rgba(0, 0, 0, 0.16);
+  /* an off switch's track: 3:1 against the panel and the chrome (WCAG 1.4.11) */
+  --switch-off: #8a8a90;
 
   --accent: #2e62e9;          /* ink blue */
   --accent-hover: #2554cf;
@@ -112,6 +114,10 @@
 
   /* The surface behind a focus ring's gap (app.css, filled buttons). */
   --focus-gap: var(--bg-app);
+  /* A focused text field's halo: about 3:1 against the surfaces. */
+  --focus-halo: color-mix(in srgb, var(--accent) 45%, transparent);
+  /* Hover answers on bar controls; dense rows (tree, outline, menus) stay instant. */
+  --t-hover: 120ms;
 
   /* Radii follow the control's size: 6 up to 24px, 7 at 28px, 8 at 32-36px
      and on code wells, 12 on cards, menus and popovers, 16 on dialogs. */
@@ -191,6 +197,8 @@
 
   --hairline: rgba(255, 255, 255, 0.10);
   --hairline-strong: rgba(255, 255, 255, 0.18);
+  /* 3:1 against the raised surface, the lightest it sits on */
+  --switch-off: #7c7c84;
 
   --accent: #5b8cff;
   --accent-hover: #729cff;
@@ -259,12 +267,20 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 ::selection { background: var(--selection); }
 
-/* Every control shows where the keyboard is, not only .btn. :where() keeps
-   this at zero specificity so a component's own focus style still wins.
-   No [tabindex] in the list: a dialog focuses its own panel on open. */
-:where(button, a, select, summary, [role="button"]):focus-visible {
+/* Focus has two recipes. A free-standing control gets a 2px accent ring 2px
+   outside it; a control inside a track, list or scroller draws it 2px inside
+   (outline-offset: -2px at the component), where nothing clips it. Filled
+   buttons keep a gap in the surface colour, and text fields a halo (app.css).
+   :where() keeps this at zero specificity so a component's own focus style
+   still wins. No [tabindex] in the list: a dialog focuses its own panel on
+   open. */
+:where(button, a, select, summary, input, [role="button"]):focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline-offset: 2px;
+}
+:where(input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="password"], input[type="url"], input[type="number"], textarea):focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 3px var(--focus-halo);
 }
 
 /* Links read as the accent and underline under the pointer. :where() keeps

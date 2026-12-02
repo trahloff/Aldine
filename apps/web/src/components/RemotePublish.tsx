@@ -129,7 +129,7 @@ export default function RemotePublish({ projectId, projectName, initialProvider,
           <>
             <p className="modal__sub" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, margin: '4px 0 0' }}>
               <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Connected as <strong>{status.login}</strong></span>
-              <button className="btn btn--ghost btn--small" onClick={() => setReplacing(!replacing)} data-testid={`${provider}-replace-token`}>Replace token</button>
+              <button className="btn btn--text btn--small" onClick={() => setReplacing(!replacing)} data-testid={`${provider}-replace-token`}>Replace token</button>
             </p>
             {replacing && <RemoteConnectForm key={provider} provider={provider} status={status} onConnected={async () => { setReplacing(false); await loadStatus(provider); }} returnTo={`/p/${projectId}`} reopen="publish" />}
             {owners.length > 1 && (

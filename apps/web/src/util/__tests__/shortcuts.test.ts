@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FORMAT_DOCUMENT_KEYS, chordConflict, chordFor, chordFromEvent, chordProblem, formatChord, isDefaultChord, isFindKey, isTypesetEnter, matchesChord, setChord } from '../shortcuts';
+import { FORMAT_DOCUMENT_KEYS, ariaChord, chordConflict, chordFor, chordFromEvent, chordProblem, formatChord, isDefaultChord, isFindKey, isTypesetEnter, matchesChord, setChord } from '../shortcuts';
 
 const key = (k: string, code: string, mods: Partial<Record<'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey', boolean>> = {}, altGraph = false) =>
   ({ key: k, code, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, ...mods, getModifierState: (m: string) => m === 'AltGraph' && altGraph }) as unknown as KeyboardEvent;
@@ -124,5 +124,16 @@ describe('choosing a chord', () => {
     setChord('comment', null);
     expect(isDefaultChord('comment')).toBe(true);
     expect(formatChord(chordFor('comment'), true)).toBe('⇧⌘M');
+  });
+});
+
+describe('aria-keyshortcuts', () => {
+  it('names the modifiers the way the attribute does', () => {
+    const comment = { mod: true, shift: true, alt: false, key: 'm' };
+    expect(ariaChord(comment, true)).toBe('Meta+Shift+M');
+    expect(ariaChord(comment, false)).toBe('Control+Shift+M');
+    expect(ariaChord({ mod: true, shift: false, alt: false, key: 'Enter' }, false)).toBe('Control+Enter');
+    expect(ariaChord({ mod: false, shift: false, alt: false, key: '+' }, true)).toBe('Plus');
+    expect(ariaChord({ mod: false, shift: true, alt: false, key: ' ' }, true)).toBe('Shift+Space');
   });
 });

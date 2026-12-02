@@ -376,7 +376,7 @@ test.describe('GitLab sync', () => {
       // the host's branch list is the first call that meets the refused token
       const reconnect = page.getByTestId('gitlab-reconnect');
       await expect(reconnect).toBeVisible();
-      await expect(reconnect).toHaveAttribute('title', 'GitLab rejected your token (e2e-user). Reconnect to keep syncing.');
+      await expect(reconnect).toHaveAttribute('data-tip', 'GitLab rejected your token (e2e-user). Reconnect to keep syncing.');
 
       await reconnect.click();
       await expect(page.getByTestId('gitlab-access-dialog')).toBeVisible();
@@ -426,7 +426,7 @@ test.describe('GitLab sync', () => {
       // the project's token expiring is told apart from the account's
       await request.get(`${MOCK}/__revoke?token=e2e-project`);
       await page.reload();
-      await expect(page.getByTestId('gitlab-reconnect')).toHaveAttribute('title', "GitLab rejected this project's token. Replace it to keep syncing.");
+      await expect(page.getByTestId('gitlab-reconnect')).toHaveAttribute('data-tip', "GitLab rejected this project's token. Replace it to keep syncing.");
       await page.getByTestId('gitlab-reconnect').click();
       await page.getByTestId('gitlab-project-token-remove').click();
       await expect(page.locator('.toast').filter({ hasText: "Removed this project's token" })).toBeVisible();

@@ -73,6 +73,13 @@ export const IconSearch = (p: IconProps) => (
   </svg>
 );
 
+/** The command key: the palette's door. */
+export const IconCommand = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M10 4v8a2 2 0 1 0 2-2H4a2 2 0 1 0 2 2V4a2 2 0 1 0-2 2h8a2 2 0 1 0-2-2Z" />
+  </svg>
+);
+
 export const IconChevronLeft = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M10 2.5 4.8 8 10 13.5" />

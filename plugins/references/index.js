@@ -184,8 +184,8 @@ export default {
           onkeydown: (e) => { if (e.key === 'Enter') add(); },
         });
         const addButton = h('button', {
-          class: 'btn btn--primary',
-          style: { width: '100%', justifyContent: 'center' },
+          class: 'btn btn--tinted',
+          style: { alignSelf: 'flex-start' },
           dataset: { testid: 'reference-add' },
           onclick: add,
         });

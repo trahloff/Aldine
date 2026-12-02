@@ -1,4 +1,5 @@
 import type { CSSProperties, KeyboardEvent, RefObject } from 'react';
+import { tip } from './Tooltip';
 import { IconChevronDown, IconChevronUp, IconX } from './Icons';
 
 interface Props {
@@ -41,9 +42,9 @@ export default function PdfFindBar({ query, onQuery, count, canStep, onStep, onC
         data-testid="pdf-find-input"
       />
       <span className="pdf-find__count" aria-live="polite" data-testid="pdf-find-count">{count}</span>
-      <button className="btn btn--ghost btn--small btn--icon" onClick={() => onStep(-1)} disabled={!canStep} title="Previous match (Shift+Enter)" aria-label="Previous match" data-testid="pdf-find-prev"><IconChevronUp /></button>
-      <button className="btn btn--ghost btn--small btn--icon" onClick={() => onStep(1)} disabled={!canStep} title="Next match (Enter)" aria-label="Next match" data-testid="pdf-find-next"><IconChevronDown /></button>
-      <button className="btn btn--ghost btn--small btn--icon" onClick={onClose} title="Close Find (Esc)" aria-label="Close Find" data-testid="pdf-find-close"><IconX /></button>
+      <button className="btn btn--ghost btn--small btn--icon" onClick={() => onStep(-1)} disabled={!canStep} {...tip('Previous match', { mod: false, shift: true, alt: false, key: 'Enter' })} aria-label="Previous match" data-testid="pdf-find-prev"><IconChevronUp /></button>
+      <button className="btn btn--ghost btn--small btn--icon" onClick={() => onStep(1)} disabled={!canStep} {...tip('Next match', 'Enter')} aria-label="Next match" data-testid="pdf-find-next"><IconChevronDown /></button>
+      <button className="btn btn--ghost btn--small btn--icon" onClick={onClose} {...tip('Close Find', 'Escape')} aria-label="Close Find" data-testid="pdf-find-close"><IconX /></button>
     </div>
   );
 }
