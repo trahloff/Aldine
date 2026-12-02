@@ -31,6 +31,7 @@ import { PersonalRepoError, addPersonalRepo, loadPersonalRepos, personalLimit, p
 import { addReference, fetchBibEntry, searchWorks } from './references.js';
 import { registerReferenceCheckRoutes } from './refcheck-routes.js';
 import { registerPresubmissionRoutes } from './presubmission-routes.js';
+import { settings as pdfCheckSettings } from './pdfcheck.js';
 import { isMarksPath, MARKS_FILE } from './presubmission-marks.js';
 import { lintWarnings } from './results-lint.js';
 import { isVerifiedPath, VERIFIED_FILE } from './refcheck.js';
@@ -196,6 +197,8 @@ async function publicMeta(meta: store.ProjectMeta, user?: auth.PublicUser | null
     ownerId,
     ownerName: await ownerName(meta),
     remote: link,
+    /** The server's ALDINE_PDF_CHECK, what `pdfCheck` absent means (off hides the project setting). */
+    pdfCheckDefault: pdfCheckSettings().mode,
     github: link?.provider === 'github' ? link : undefined,
     isOwner: user !== undefined ? isOwner(meta, user) : undefined,
     isMember: user !== undefined ? isMember(meta, user) : undefined,
@@ -2048,11 +2051,11 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     }
   });
 
-  app.patch<{ Params: { id: string }; Body: Partial<Pick<store.ProjectMeta, 'name' | 'rootFile' | 'engine' | 'stopOnFirstError' | 'manualCommits' | 'agentSync'>> }>(
+  app.patch<{ Params: { id: string }; Body: Partial<Pick<store.ProjectMeta, 'name' | 'rootFile' | 'engine' | 'stopOnFirstError' | 'manualCommits' | 'agentSync'>> & { pdfCheck?: 'auto' | 'on-demand' | null } }>(
     '/api/projects/:id', async (req, reply) => {
       const meta = await requireMember(req, reply, 'rename or reconfigure this project');
       if (!meta) return;
-      const { name, rootFile, engine, stopOnFirstError, manualCommits, agentSync } = req.body || {};
+      const { name, rootFile, engine, stopOnFirstError, manualCommits, agentSync, pdfCheck } = req.body || {};
       // What reaches the owner's linked repository is the owner's call.
       if (agentSync !== undefined && !isOwner(meta, reqUser(req))) return reply.code(403).send({ error: 'Only the owner can let assistants push and pull this project' });
       if (name !== undefined) {
@@ -2083,6 +2086,13 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (agentSync !== undefined) {
         if (typeof agentSync !== 'boolean') return reply.code(400).send({ error: 'agentSync must be true or false' });
         meta.agentSync = agentSync;
+      }
+      if (pdfCheck !== undefined) {
+        // whether the PDF is checked is the owner's call, made in person: an assistant's token could otherwise turn it off
+        if ((req as any)._tokenScope) return reply.code(403).send({ error: 'An access token cannot change when the typeset PDF is checked' });
+        if (!isOwner(meta, reqUser(req))) return reply.code(403).send({ error: 'Only the owner can change when the typeset PDF is checked' });
+        if (pdfCheck !== null && pdfCheck !== 'auto' && pdfCheck !== 'on-demand') return reply.code(400).send({ error: 'pdfCheck must be auto, on-demand or null' });
+        if (pdfCheck === null) delete meta.pdfCheck; else meta.pdfCheck = pdfCheck;
       }
       await store.writeMeta(meta);
       return publicMeta(meta, reqUser(req));

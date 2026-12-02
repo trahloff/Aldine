@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage[table]{xcolor}
+\usepackage{tikz,listings,tcolorbox,pgfplots,fancyhdr}
+\pgfplotsset{compat=1.18}
+\pagestyle{fancy}
+\begin{document}
+This page typesets a false-positive fixture of the source scan.
+\colorlet{hdr}{white}
+\newcommand{\banner}[1]{\par\noindent\colorbox{teal}{\makebox[\linewidth][l]{\color{hdr}#1}}}
+\banner{Results}
+\end{document}

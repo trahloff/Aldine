@@ -837,6 +837,15 @@ export async function branchHead(id: string, branch: string): Promise<string> {
   } catch { return ''; }
 }
 
+/** The committer time of the branch's head in seconds, or null without one. Read-only, no lock. */
+export async function branchHeadTime(id: string, branch: string): Promise<number | null> {
+  if (!BRANCH_RE.test(branch) || branch.includes('..')) return null;
+  try {
+    const t = Number((await git(repoDir(id)).raw(['log', '-1', '--format=%ct', `refs/heads/${branch}`, '--'])).trim());
+    return Number.isInteger(t) && t > 0 ? t : null;
+  } catch { return null; }
+}
+
 /** Author string every agent write commits under. */
 export const AGENT_COMMIT_AUTHOR = 'Assistant';
 /** The author agent writes carried before 1.25. Commits are never rewritten,

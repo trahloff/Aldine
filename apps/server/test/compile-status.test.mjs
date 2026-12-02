@@ -14,6 +14,8 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-compile-status-'));
 process.env.DATA_DIR = path.join(tmp, 'data');
 process.env.META_DIR = path.join(tmp, 'secrets');
 process.env.CACHE_DIR = path.join(tmp, 'cache');
+// the stand-in compiler answers every request as a typeset: no PDF check after one
+process.env.ALDINE_PDF_CHECK = 'off';
 delete process.env.DATABASE_URL;
 delete process.env.REDIS_URL;
 

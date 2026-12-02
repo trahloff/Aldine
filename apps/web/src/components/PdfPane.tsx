@@ -14,6 +14,8 @@ import type { TextContent, TextItem } from 'pdfjs-dist/types/src/display/api';
 export interface PdfPaneHandle {
   /** Scroll to a page + PDF-space y and flash a highlight (forward SyncTeX). */
   showForward(page: number, y: number, h?: number): void;
+  /** Scroll to a page and mark a box on it, [x0, y0, x1, y1] in pt from the page's top left (Check before submission). */
+  showBox(page: number, box: [number, number, number, number]): void;
   /** Re-run the fit-to-width layout without changing zoom — the zoom label's
    *  reset is a no-op at 100%, which is exactly where a stale fit hurts. */
   refit(): void;
@@ -518,6 +520,26 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
       const top = info.el.offsetTop + y * shownScale(info);
       scroller.scrollTo({ top: top - scroller.clientHeight / 3, behavior: 'smooth' });
       flash(info, y - h, h * 2);
+    },
+    showBox(page, box) {
+      const info = pageInfo.current[page - 1];
+      const scroller = scrollRef.current;
+      if (!info || !scroller) return;
+      const scale = shownScale(info);
+      // a box off the page is marked at the page's nearest edge
+      const pw = info.el.clientWidth / scale, ph = info.el.clientHeight / scale;
+      const x0 = Math.min(Math.max(box[0], 0), pw - 4), y0 = Math.min(Math.max(box[1], 0), ph - 4);
+      const x1 = Math.max(Math.min(box[2], pw), x0 + 4), y1 = Math.max(Math.min(box[3], ph), y0 + 4);
+      scroller.scrollTo({ top: info.el.offsetTop + y0 * scale - scroller.clientHeight / 3, behavior: 'smooth' });
+      const el = document.createElement('div');
+      el.className = 'pdf-flash pdf-flash--box';
+      el.dataset.testid = 'pdf-box-mark';
+      el.style.left = `${info.el.offsetLeft + x0 * scale - 3}px`;
+      el.style.top = `${info.el.offsetTop + y0 * scale - 3}px`;
+      el.style.width = `${(x1 - x0) * scale + 6}px`;
+      el.style.height = `${(y1 - y0) * scale + 6}px`;
+      innerRef.current?.appendChild(el);
+      setTimeout(() => el.remove(), 4000);
     },
     refit() {
       setRefitTick((n) => n + 1);

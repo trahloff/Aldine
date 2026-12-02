@@ -7,8 +7,8 @@
 export const MARKS_FILE = 'submission.checked';
 export const MARKS_HEADER = [
   '# Pre-submission check items a person checked by hand or dismissed (Aldine).',
-  '# One per line, separated by tabs: item id, checked or dismissed, person, date, item, reason, and for hidden text the project snapshot.',
-  '# The id is taken from the flagged text: changing that text voids the line; for hidden text, so does any change to the project.',
+  '# One per line, separated by tabs: item id, checked or dismissed, person, date, item, reason, for hidden text the project snapshot, for the typeset PDF also its SHA-256.',
+  '# The id is taken from the flagged text: changing that text voids the line; for hidden text, so does any change to the project, and for the PDF any new typeset of it.',
 ];
 export type MarkAction = 'checked' | 'dismissed';
 
@@ -16,6 +16,8 @@ export interface Mark {
   action: MarkAction; person: string; date: string; reason: string;
   /** For hidden text: a hash of the whole project when the mark was made (presubmission.projectSnapshot). */
   snapshot?: string;
+  /** For an item of the typeset PDF: the SHA-256 of the PDF it was found in. */
+  pdf?: string;
 }
 
 export interface MarkLine extends Mark { id: string; line: number }
@@ -25,9 +27,14 @@ export function parseMarks(text: string): MarkLine[] {
   text.split('\n').forEach((raw, i) => {
     const l = raw.replace(/\r$/, '');
     if (!l.trim() || l.trimStart().startsWith('#') || l.length > 2000) return;
-    const [id, action, person, date, , reason, snapshot] = l.split('\t').map((s) => s.trim());
+    const [id, action, person, date, , reason, snapshot, pdf] = l.split('\t').map((s) => s.trim());
     if (!/^[0-9a-f]{16}$/.test(id ?? '') || (action !== 'checked' && action !== 'dismissed')) return;
-    out.push({ id, action, person: person ?? '', date: date ?? '', reason: reason ?? '', ...(snapshot && /^[0-9a-f]{64}$/.test(snapshot) ? { snapshot } : {}), line: i + 1 });
+    out.push({
+      id, action, person: person ?? '', date: date ?? '', reason: reason ?? '',
+      ...(snapshot && /^[0-9a-f]{64}$/.test(snapshot) ? { snapshot } : {}),
+      ...(pdf && /^[0-9a-f]{64}$/.test(pdf) ? { pdf } : {}),
+      line: i + 1,
+    });
   });
   return out;
 }
@@ -58,7 +65,7 @@ const safe = (x: string) => x.replace(/[\t\r\n]+/g, ' ').trim();
 
 /** The line a mark is written as: what its attestation covers. */
 export function markLineText(id: string, mark: Mark & { what: string }): string {
-  return [id, mark.action, safe(mark.person), mark.date, safe(mark.what).slice(0, 200), safe(mark.reason), ...(mark.snapshot ? [mark.snapshot] : [])].join('\t');
+  return [id, mark.action, safe(mark.person), mark.date, safe(mark.what).slice(0, 200), safe(mark.reason), ...(mark.snapshot ? [mark.snapshot] : mark.pdf ? [''] : []), ...(mark.pdf ? [mark.pdf] : [])].join('\t');
 }
 
 /**

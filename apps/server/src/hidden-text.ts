@@ -880,6 +880,31 @@ function findPatterns(n: Normaliser, patterns: RegExp[], hits: Map<number, strin
   }
 }
 
+/**
+ * Instructions and assistant wording in plain text (text extracted from a
+ * typeset PDF), each with where it starts and ends in `text`: the same
+ * phrases and folding as the source scan, offsets instead of lines.
+ */
+export function phrasesIn(text: string): Array<{ kind: 'instruction' | 'boilerplate'; from: number; to: number; phrase: string }> {
+  const n = new Normaliser();
+  let at = 0;
+  for (const ch of text) { n.push(ch, at); at += ch.length; }
+  const out: Array<{ kind: 'instruction' | 'boilerplate'; from: number; to: number; phrase: string }> = [];
+  const groups: Array<['instruction' | 'boilerplate', RegExp[]]> = [['instruction', INSTRUCTION_PATTERNS], ['boilerplate', BOILERPLATE_PATTERNS]];
+  for (const [kind, patterns] of groups) {
+    for (const re of patterns) {
+      re.lastIndex = 0;
+      for (let m = re.exec(n.text); m; m = re.exec(n.text)) {
+        if (m[0] === '') { re.lastIndex++; continue; }
+        const from = n.lineAt(m.index);
+        const to = n.lineAt(m.index + m[0].length - 1) + 1;
+        out.push({ kind, from, to, phrase: m[0].replace(/\s+/g, ' ').trim().slice(0, 120) });
+      }
+    }
+  }
+  return out.sort((a, b) => a.from - b.from);
+}
+
 const BASE64_RUN = /[A-Za-z0-9+/]{40,}={0,2}/g;
 
 /** Base64 runs that decode to text with an instruction or assistant wording, by line. */

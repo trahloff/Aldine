@@ -67,6 +67,10 @@ jobs:
       # copy into a paper, and the gallery shows a licence on every tile.
       - name: Template licence gate
         run: npm run templates:check
+      # The typeset-PDF check compares Ghostscript renders (apps/compiler/pdfcheck.js);
+      # without gs its tests check drawing attributes only.
+      - name: Ghostscript for the typeset-PDF check tests
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ghostscript
       - name: Server unit tests
         run: npm run test:unit -w apps/server
       - name: Web unit tests
@@ -121,10 +125,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # before the compiler: it mounts pdf.js from node_modules
+      - run: npm ci
       - uses: ./.github/actions/e2e-compiler
         with:
           data-dir: ${{ github.workspace }}/${{ matrix.data }}
-      - run: npm ci
       - name: Playwright version
         id: playwright
         run: echo "version=$(npx playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"

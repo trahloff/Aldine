@@ -1,0 +1,53 @@
+\documentclass[twocolumn]{article}
+\usepackage[T1]{fontenc}\usepackage{lmodern}
+\usepackage[table]{xcolor}\usepackage{tikz,pgfplots,amsmath,amssymb,booktabs,hyperref,listings,graphicx}
+\pgfplotsset{compat=1.18}
+\title{Graph Colouring Heuristics on Sparse Random Graphs}
+\author{A. Author\thanks{University of Somewhere. \texttt{a.author@example.org}} \and B. Author}
+\begin{document}
+\maketitle
+\begin{abstract}
+We study greedy and tabu-search colouring heuristics on sparse random graphs and report their running time, the number of colours they use, and how both scale with the average degree.
+\end{abstract}
+\section{Introduction}
+Graph colouring assigns colours to vertices so that adjacent vertices differ~\cite{a}. Finding the chromatic number is NP-hard, so heuristics matter in practice.\footnote{An implementation is available on request.} We compare three of them, $\mathcal{G}$, $\mathcal{T}$ and $\pmb{\mathcal{H}}$, on graphs $G(n,p)$ with $np = d$.
+\begin{equation}\label{eq:bound}
+\chi(G) \le \Delta(G) + 1, \qquad \mathbb{E}[\chi] \approx \frac{d}{2\ln d}.
+\end{equation}
+Equation~\eqref{eq:bound} gives the classical bounds.
+\section{Method}
+\begin{lstlisting}[language=Python,basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{gray!10}]
+def greedy(G):
+    colour = {}
+    for v in G: colour[v] = min(set(range(len(G))) - {colour[u] for u in G[v] if u in colour})
+    return colour
+\end{lstlisting}
+Each run uses a fresh random seed; we report means over 50 runs with \textcolor{red!70!black}{standard errors}.
+\begin{figure}[t]\centering
+\begin{tikzpicture}\begin{axis}[width=\linewidth,height=4cm,xlabel={average degree $d$},ylabel={colours},legend pos=north west]
+\addplot coordinates {(2,3) (4,4) (8,6) (16,9)};\addlegendentry{greedy}
+\addplot coordinates {(2,3) (4,4) (8,5) (16,8)};\addlegendentry{tabu}
+\end{axis}\end{tikzpicture}
+\caption{Colours used against average degree.}\label{fig:colours}
+\end{figure}
+\begin{figure}[t]\centering
+\begin{tikzpicture}[every node/.style={circle,draw,fill=blue!20,inner sep=2pt}]
+\node (a) at (0,0) {1};\node (b) at (1,0.6) {2};\node (c) at (2,0) {3};\node (d) at (1,-0.6) {1};
+\draw (a)--(b)--(c)--(d)--(a);\draw (b)--(d);
+\node[draw=none,fill=none] at (1,-1.2) {\small a 3-colouring};
+\end{tikzpicture}
+\caption{A small example graph.}
+\end{figure}
+\section{Results}
+Table~\ref{tab:res} lists the results; Figure~\ref{fig:colours} plots them.
+\begin{table}[h]\centering\small
+\begin{tabular}{lrr}\toprule
+\rowcolor{blue!70}\textcolor{white}{\textbf{Method}} & \textcolor{white}{\textbf{Colours}} & \textcolor{white}{\textbf{Time (s)}}\\\midrule
+greedy & 6.1 & 0.02\\ tabu & 5.2 & 1.40\\ \rowcolor{gray!15} hybrid & 5.0 & 0.80\\\bottomrule
+\end{tabular}\caption{Mean colours and running time at $d=8$.}\label{tab:res}
+\end{table}
+\noindent\colorbox{black}{\parbox{0.9\linewidth}{\color{white}\textbf{Key result:} the hybrid uses the fewest colours at moderate cost.}}
+\section{Conclusion}
+Tabu search uses fewer colours; greedy is fastest. Future work extends this to dense graphs and to \emph{list colouring}.
+\begin{thebibliography}{1}\bibitem{a} D.~Brélaz. New methods to colour the vertices of a graph. \emph{CACM} 22(4):251--256, 1979.\end{thebibliography}
+\end{document}

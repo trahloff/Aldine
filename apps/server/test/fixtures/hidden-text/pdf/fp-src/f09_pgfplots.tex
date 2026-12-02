@@ -1,0 +1,13 @@
+\documentclass{article}
+\usepackage[table]{xcolor}
+\usepackage{tikz,listings,tcolorbox,pgfplots,fancyhdr}
+\pgfplotsset{compat=1.18}
+\pagestyle{fancy}
+\begin{document}
+This page typesets a false-positive fixture of the source scan.
+\begin{tikzpicture}
+\begin{axis}[ybar, nodes near coords, nodes near coords style={color=white}, nodes near coords align={anchor=north}]
+\addplot coordinates {(1,4) (2,6) (3,5)};
+\end{axis}
+\end{tikzpicture}
+\end{document}

@@ -166,6 +166,8 @@ export interface ProjectMeta {
   manualCommits?: boolean;
   /** The owner lets the agent push to and pull from the linked repository (MCP sync tools, ALDINE_MCP_SYNC=1). Off unless set. */
   agentSync?: boolean;
+  /** The typeset-PDF check (pdfcheck.ts): after every complete typeset, or only when someone asks in the panel. Absent: the server's ALDINE_PDF_CHECK. */
+  pdfCheck?: 'auto' | 'on-demand';
   /** Reference check (refcheck-run.ts): when someone agreed to send the bibliography's titles and identifiers to the indexes, and whether lookups are off for this project. */
   referenceCheck?: { consentedAt?: string; consentedBy?: string; off?: boolean };
   /** Provisioning into a GitLab group was requested but has not happened yet (host down, or the project was deleted and may be restored). */
