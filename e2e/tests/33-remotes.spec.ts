@@ -272,6 +272,15 @@ test.describe('Gitea / Forgejo sync', () => {
     const modal = page.getByTestId('remote-publish');
     await expect(modal).toBeVisible();
     await expect(page.getByTestId('remote-publish-provider-gitea')).toHaveText('Gitea / Forgejo');
+    // the hosts are one tab list: End chooses the last, Home the first
+    const hosts = page.getByRole('tablist', { name: 'Git host' });
+    const tabs = hosts.getByRole('tab');
+    await tabs.first().focus();
+    await page.keyboard.press('End');
+    await expect(tabs.last()).toHaveAttribute('aria-selected', 'true');
+    await expect(tabs.last()).toBeFocused();
+    await page.keyboard.press('Home');
+    await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
     await page.getByTestId('remote-publish-provider-gitea').click();
     await expect(modal).toContainText('Publish to Gitea / Forgejo');
 

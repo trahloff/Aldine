@@ -3,6 +3,7 @@ import { Comment, type Person } from '../api';
 import MentionTextarea, { MentionText, mentionsIn } from './MentionTextarea';
 import { friendlyDate } from '../util/dates';
 import LoadError from './LoadError';
+import Segmented from './Segmented';
 import { COMMENT_MAX, LengthNote } from './CommentComposer';
 import { reviewOrder } from '../util/reviewOrder';
 
@@ -144,10 +145,16 @@ export default function ReviewPanel({ comments, load = 'ok', onRetry, activeFile
   return (
     <div className="panel-list" data-testid="review-panel" ref={listRef}>
       {meId && people.length > 0 && comments.length > 0 && (
-        <div className="seg review__filter" role="group" aria-label="Which threads">
-          <button className={`seg__btn${!mine ? ' seg__btn--active' : ''}`} aria-pressed={!mine} onClick={() => setMine(false)} data-testid="review-filter-all">All</button>
-          <button className={`seg__btn${mine ? ' seg__btn--active' : ''}`} aria-pressed={mine} onClick={() => setMine(true)} data-testid="review-filter-mine">For me{forMe ? ` (${forMe})` : ''}</button>
-        </div>
+        <Segmented
+          className="review__filter"
+          label="Which threads"
+          value={mine ? 'mine' : 'all'}
+          onChange={(v) => setMine(v === 'mine')}
+          options={[
+            { value: 'all', label: 'All', testId: 'review-filter-all' },
+            { value: 'mine', label: `For me${forMe ? ` (${forMe})` : ''}`, testId: 'review-filter-mine' },
+          ]}
+        />
       )}
       {mine && ordered.length === 0 && comments.length > 0 && (
         <p style={{ color: 'var(--text-2)', padding: 8, fontSize: 'var(--text-s)' }} data-testid="review-mine-empty">No thread is assigned to you or mentions you.</p>

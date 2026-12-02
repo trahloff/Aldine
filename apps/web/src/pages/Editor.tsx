@@ -45,6 +45,7 @@ import { isRemoteProviderId, remoteDescriptor, type RemoteProviderId } from '../
 import CommentComposer from '../components/CommentComposer';
 import Modal from '../components/Modal';
 import Switch from '../components/Switch';
+import Segmented from '../components/Segmented';
 import { tip } from '../components/Tooltip';
 import DiffView from '../components/DiffView';
 import { filesInPatch } from '../util/patch';
@@ -342,6 +343,14 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const [winWidth, setWinWidth] = useState(() => window.innerWidth);
   const [phone, setPhone] = useState(() => { try { return window.matchMedia(PHONE).matches; } catch { return false; } });
   const [phoneView, setPhoneView] = useState<'editor' | 'pdf'>('editor');
+  // The switch sits in the header of the pane on screen, so a choice made
+  // with the keys unmounts the focused one: focus follows to the other copy.
+  const phoneSwitchKeys = useRef(false);
+  useLayoutEffect(() => {
+    if (!phoneSwitchKeys.current) return;
+    phoneSwitchKeys.current = false;
+    document.querySelector<HTMLElement>(`[data-testid="phone-show-${phoneView}"]`)?.focus();
+  }, [phoneView]);
   useEffect(() => {
     const onResize = () => {
       setWinWidth(window.innerWidth);
@@ -405,11 +414,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const [mode, setMode] = useState<EditorMode>(() => {
     return safeStorage.get(EDITOR_MODE) === 'visual' ? 'visual' : 'source';
   });
-  const switchMode = (m: EditorMode) => {
+  const switchMode = (m: EditorMode, keepFocus = false) => {
     setMode(m);
     safeStorage.set(EDITOR_MODE, m);
-    // after the palette that ran it has closed, or off the button that was clicked
-    requestAnimationFrame(() => codeRef.current?.focus());
+    // after the palette that ran it has closed, or off the button that was
+    // clicked; the arrow keys on the toolbar's control leave focus there
+    if (!keepFocus) requestAnimationFrame(() => codeRef.current?.focus());
   };
   // Visual renders LaTeX documents: a .bib, .sty or .cls opens as source, and
   // the remembered choice applies again at the next .tex
@@ -2180,10 +2190,17 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 
   /** Editor or PDF on a phone, which has room for one: in the header of the pane on screen. */
   const phoneSwitch = (
-    <div className="seg phone-switch" role="group" aria-label="Show" data-testid="phone-switch">
-      <button aria-pressed={shown !== 'pdf'} className={`seg__btn ${shown !== 'pdf' ? 'seg__btn--active' : ''}`} onClick={() => setPhoneView('editor')} data-testid="phone-show-editor">Editor</button>
-      <button aria-pressed={shown === 'pdf'} className={`seg__btn ${shown === 'pdf' ? 'seg__btn--active' : ''}`} onClick={() => setPhoneView('pdf')} data-testid="phone-show-pdf">PDF</button>
-    </div>
+    <Segmented
+      className="phone-switch"
+      label="Show"
+      testId="phone-switch"
+      value={shown === 'pdf' ? 'pdf' : 'editor'}
+      onChange={(v, keyboard) => { phoneSwitchKeys.current = keyboard; setPhoneView(v); }}
+      options={[
+        { value: 'editor', label: 'Editor', testId: 'phone-show-editor' },
+        { value: 'pdf', label: 'PDF', testId: 'phone-show-pdf' },
+      ]}
+    />
   );
   /** The typeset's state where the preview is not on screen; a click shows it. */
   const busy = compile.status === 'compiling' || agentTypesetting;
@@ -2309,10 +2326,17 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           />
         )}
         {visualFile && (
-          <div className="seg toolbar__wide" role="group" aria-label="Editing mode" data-testid="mode-toggle">
-            <button aria-pressed={mode === 'source'} className={`seg__btn ${mode === 'source' ? 'seg__btn--active' : ''}`} onClick={() => switchMode('source')} data-testid="mode-source">Source</button>
-            <button aria-pressed={mode === 'visual'} className={`seg__btn ${mode === 'visual' ? 'seg__btn--active' : ''}`} onClick={() => switchMode('visual')} data-testid="mode-visual">Visual</button>
-          </div>
+          <Segmented
+            className="toolbar__wide"
+            label="Editing mode"
+            testId="mode-toggle"
+            value={mode}
+            onChange={(m, keyboard) => switchMode(m, keyboard)}
+            options={[
+              { value: 'source', label: 'Source', testId: 'mode-source' },
+              { value: 'visual', label: 'Visual', testId: 'mode-visual' },
+            ]}
+          />
         )}
         <div className="toolbar__spacer" />
         <PaletteTrigger label="Search files and commands" onOpen={() => setPaletteOpen(true)} />
@@ -2324,19 +2348,21 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           </button>
         )}
         <Presence rows={presenceRows(users, peers, activeFile, identity)} onJump={jumpToPeer} />
-        <div className="seg layout-toggle toolbar__wide" role="group" aria-label="Layout" data-testid="pane-layout">
-          {LAYOUTS.map((l) => {
+        <Segmented
+          className="layout-toggle toolbar__wide"
+          label="Layout"
+          testId="pane-layout"
+          value={shown}
+          onChange={(l) => chooseLayout(l)}
+          options={LAYOUTS.map((l) => {
             const Icon = LAYOUT_ICONS[l.id];
-            return (
-              <button key={l.id} aria-pressed={shown === l.id} aria-label={l.label} className={`seg__btn ${shown === l.id ? 'seg__btn--active' : ''}`} onClick={() => chooseLayout(l.id)} data-tip={l.title} data-testid={`layout-${l.id}`}>
-                <Icon />
-              </button>
-            );
+            return { value: l.id, label: <Icon />, ariaLabel: l.label, testId: `layout-${l.id}`, extra: tip(l.title) };
           })}
-        </div>
-        {!asGuest && <div className="toolbar__group split-btn">
+        />
+        {!asGuest && <div className="split" role="group" aria-label="Typeset">
           <button
-            className="btn btn--primary split-btn__main"
+            type="button"
+            className="split__main"
             onClick={() => doCompile()}
             disabled={compile.status === 'compiling'}
             aria-busy={compile.status === 'compiling' || undefined}
@@ -2348,7 +2374,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             {compile.status === 'compiling' ? <span className="spinner typeset-spinner" /> : null}
           </button>
           <MenuButton
-            className="btn btn--primary split-btn__more"
+            className="split__more"
             label="Typeset options"
             ariaLabel="Typeset options"
             tip="Typeset options"

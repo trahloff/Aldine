@@ -35,7 +35,7 @@ async function seed(request: APIRequestContext, name: string, extra: Record<stri
 
 async function openSource(page: Page, id: string) {
   await openProject(page, id);
-  await expect(page.getByTestId('mode-source')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('mode-source')).toHaveAttribute('aria-checked', 'true');
 }
 
 test.describe('typing LaTeX', () => {

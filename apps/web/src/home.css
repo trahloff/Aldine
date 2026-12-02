@@ -3,7 +3,6 @@
 .shelf-page {
   --shelf-max: 1168px;
   --gutter: var(--space-5);
-  --seg-thumb: #ffffff;
   --sheet-lift: 0 10px 24px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.06);
   --blank-edge: rgba(0, 0, 0, 0.22);
   position: relative;
@@ -13,7 +12,6 @@
   background: var(--bg-app);
 }
 :root[data-theme="dark"] .shelf-page {
-  --seg-thumb: #3a3a3e;
   --sheet-lift: 0 14px 30px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
   --blank-edge: rgba(255, 255, 255, 0.24);
 }
@@ -140,31 +138,24 @@
 .home-avatar[aria-expanded="true"] .home-avatar__face { box-shadow: 0 0 0 3px var(--bg-active); }
 
 /* the two-tone halo of B4 on every control of the page */
-.shelf-page :is(.home-tool, .home-avatar, .home-sort, .home-bar__brand, .link-button, .seg__btn):focus-visible {
+.shelf-page :is(.home-tool, .home-avatar, .home-sort, .home-bar__brand, .link-button):focus-visible {
   outline: 2px solid transparent;
   box-shadow: 0 0 0 2px var(--bg-app), 0 0 0 4px var(--accent);
 }
 
 /* search: filters the shelf in place */
-.home-search {
+.search-field.home-search {
   position: relative;
   flex: 0 1 240px;
   min-width: 140px;
   height: var(--control-h);
   margin-left: var(--space-5);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0 6px 0 12px;
   border-radius: var(--radius-m);
-  background: var(--bg-hover);
-  color: var(--text-2);
   transition: flex-basis 200ms var(--ease-out), box-shadow 150ms var(--ease);
 }
 .home-search:focus-within { flex-basis: 320px; }
 /* the ring belongs to the field: the clear button inside draws its own */
 .home-search:has(.home-search__input:focus) { box-shadow: 0 0 0 3px var(--focus-halo); }
-.home-search__glass { flex: none; }
 .home-search__input {
   flex: 1;
   min-width: 0;
@@ -179,7 +170,6 @@
 .home-search__input::placeholder { color: var(--text-2); }
 .home-search__input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 .home-search__key { flex: none; display: inline-flex; align-items: center; padding: 0 var(--space-1); cursor: text; }
-.home-search__key .kbd { margin: 0; color: var(--text-3); }
 .home-search:focus-within .home-search__key { visibility: hidden; }
 .home-search__clear {
   flex: none;
@@ -199,38 +189,10 @@
 @media (hover: hover) and (pointer: fine) { .home-search__clear:hover { color: var(--text); background: var(--bg-hover); } }
 .home-search__clear:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
-/* New project | ▾ */
-.split { display: inline-flex; flex: none; height: var(--control-h); border-radius: var(--radius-m); }
-.split__main, .split__more {
-  display: inline-flex;
-  align-items: center;
-  border: 0;
-  background: var(--accent-fill);
-  color: var(--on-accent);
-  cursor: pointer;
-  transition: background-color 150ms var(--ease), filter 150ms var(--ease-out);
-}
-.split__main {
-  gap: 6px;
-  padding: 0 12px 0 12px;
-  border-radius: var(--radius-m) 0 0 var(--radius-m);
-  font-size: var(--text-m);
-  font-weight: 600;
-  white-space: nowrap;
-}
-.split__more {
-  width: 28px;
-  justify-content: center;
-  border-radius: 0 var(--radius-m) var(--radius-m) 0;
-  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.22);
-}
-@media (hover: hover) and (pointer: fine) { .split__main:hover, .split__more:hover { background: var(--accent-fill-hover); } }
-.split__main:active, .split__more:active, .split__more[aria-expanded="true"] { filter: brightness(0.9); transition-duration: 0ms; }
-/* One ring around the pair, drawn by the group, so it never cuts into the
-   other half; the focused half is marked inside its own fill. The
-   transparent outline is what forced-colors mode draws. */
-.split:has(:focus-visible) { box-shadow: 0 0 0 2px var(--focus-gap), 0 0 0 4px var(--accent); }
-.split > :focus-visible { outline: 2px solid transparent; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.85); }
+/* New project | ▾: the shared .split at the bar's height */
+.home-bar .split { height: var(--control-h); border-radius: var(--radius-m); }
+.home-bar .split__main { border-radius: var(--radius-m) 0 0 var(--radius-m); }
+.home-bar .split__more { border-radius: 0 var(--radius-m) var(--radius-m) 0; }
 
 /* ---------- title, sort, filters ---------- */
 
@@ -248,20 +210,13 @@
 
 .home-filter.seg {
   display: inline-flex;
-  gap: 2px;
   margin-top: 12px;
-  border: 0;
-  background: var(--bg-hover);
+  height: var(--control-l);
   border-radius: var(--radius-m);
 }
-/* Segments as wide as their labels; the raised fill sits on the active one
-   itself, since the sliding thumb of .seg assumes equal widths. */
-.home-filter.seg::before { display: none; }
-.home-filter .seg__btn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 4px 12px; color: color-mix(in srgb, var(--text) 72%, transparent); text-decoration: none; font-weight: 500; min-height: var(--control-m); }
-.home-filter .seg__btn--active { color: var(--text); background: var(--seg-thumb); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14), 0 0 0 0.5px rgba(0, 0, 0, 0.04); }
-:root[data-theme="dark"] .home-filter .seg__btn--active { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
-.shelf-page .home-filter .seg__btn--active:focus-visible { box-shadow: 0 0 0 2px var(--bg-app), 0 0 0 4px var(--accent); }
-.home-filter__count { color: inherit; font-variant-numeric: tabular-nums; font-weight: 500; }
+/* segments as wide as their labels, the thumb 28px inside the 32px track */
+.home-filter .seg__btn { flex: none; }
+.home-filter__count { color: var(--text-3); font-size: var(--text-s); line-height: var(--lh-s); font-variant-numeric: tabular-nums; }
 .shelf-note { margin: 0 0 24px; font-size: var(--text-s); line-height: var(--lh-s); color: var(--text-2); }
 
 /* ---------- the shelf ---------- */
@@ -697,8 +652,7 @@
   .home-sort { min-height: 44px; }
   .home-avatar { width: 44px; height: 44px; }
   /* 36px drawn, 44px to a finger */
-  .home-filter .seg__btn { position: relative; min-height: 36px; }
-  .home-filter .seg__btn::after { content: ''; position: absolute; inset: -4px 0; }
+  .home-filter.seg { height: 36px; }
   .home-search__clear::before { content: ''; position: absolute; inset: -10px; }
 }
 
@@ -711,7 +665,7 @@
   .home-tool--icon { width: 44px; height: 44px; }
   .shelf-page__main { padding-top: 4px; }
   .shelf-page__title { font-size: var(--text-3xl); }
-  .home-search { flex: none; width: 100%; height: var(--control-xl); margin: 12px 0 0; padding: 0 8px 0 12px; border-radius: var(--radius-m); background: var(--bg-active); }
+  .search-field.home-search { flex: none; width: 100%; height: var(--control-xl); margin: 12px 0 0; padding: 0 8px 0 12px; border-radius: var(--radius-m); background: var(--bg-active); }
   .home-search:focus-within { flex-basis: auto; }
   .home-search__key { display: none; }
   .home-filter.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; margin: 12px 0 0; border-radius: var(--radius-m); }
@@ -725,6 +679,8 @@
   .shelf-page__colophon { margin-top: 40px; }
 }
 
+@media (pointer: coarse) and (max-width: 640px) { .home-filter.seg { height: 44px; } }
+
 @media (prefers-reduced-motion: reduce) {
   .sheet.is-leaving { transform: none; }
 }
@@ -732,7 +688,7 @@
 @media (forced-colors: active) {
   .sheet__paper { border: 1px solid CanvasText; }
   .sheet:has(.sheet__link:focus-visible) .sheet__paper { outline: 3px solid Highlight; outline-offset: 2px; }
-  .chip, .sheet__status, .sheet__more, .home-search { border: 1px solid CanvasText; }
+  .chip, .sheet__status, .sheet__more { border: 1px solid CanvasText; }
   .sheet__unread { forced-color-adjust: none; background: Highlight; }
   .shelf-page :is(.home-tool, .home-avatar, .home-sort, .split__main, .split__more, .home-bar__brand, .link-button, .seg__btn):focus-visible { outline: 2px solid Highlight; }
   /* the fill and shadow that mark the current place are gone here */

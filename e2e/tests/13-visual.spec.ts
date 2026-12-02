@@ -26,14 +26,14 @@ test.describe('the Source/Visual switch', () => {
     const id = await createProject(request, 'Visual Switch');
     await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: DOC } });
     const toggle = page.getByTestId('mode-toggle');
-    const selected = (name: 'Source' | 'Visual') => expect(page.getByTestId(`mode-${name.toLowerCase()}`)).toHaveAttribute('aria-pressed', 'true');
+    const selected = (name: 'Source' | 'Visual') => expect(page.getByTestId(`mode-${name.toLowerCase()}`)).toHaveAttribute('aria-checked', 'true');
     try {
       await openProject(page, id);
       await expect(toggle).toBeVisible();
       await selected('Source');
       await expect(page.locator('.cm-content')).toContainText('Hello \\textbf{brave} new');
       await expect(page.getByTestId('format-toolbar')).toHaveCount(0);
-      await expect(toggle).toHaveAttribute('role', 'group');
+      await expect(toggle).toHaveAttribute('role', 'radiogroup');
 
       // the switch hands the keyboard back to the text, the caret where it was
       await page.locator('.cm-line', { hasText: 'More prose here.' }).click();
@@ -990,7 +990,7 @@ test.describe('visual editor: widgets, formulas and keys', () => {
       await expect(page.getByTestId('vis-math')).toHaveCount(0);
       await page.getByTestId('file-main.tex').click();
       await expect(page.getByTestId('format-toolbar')).toBeVisible();
-      await expect(page.getByTestId('mode-visual')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('mode-visual')).toHaveAttribute('aria-checked', 'true');
     } finally {
       await cleanup(request, id);
     }
@@ -1340,7 +1340,7 @@ test.describe('visual editor: widgets, formulas and keys', () => {
       await expect(content).toContainText('\\section{Introduction}');
       // another file opens in Visual too, the match selected once it has loaded
       await open('y_1', 'other.tex');
-      await expect(page.getByTestId('mode-visual')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('mode-visual')).toHaveAttribute('aria-checked', 'true');
       await expect(content).toContainText('$y_1$ inside');
 
       await page.waitForTimeout(2500);

@@ -45,7 +45,7 @@ test('Enter on a \\begin{…} line closes it once, after its brace (#439)', asyn
   try {
     await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: DOC } });
     await openProject(page, id);
-    await expect(page.getByTestId('mode-source')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('mode-source')).toHaveAttribute('aria-checked', 'true');
     await typeFrame(page);
     await expect.poll(() => stored(request, id), { timeout: 20_000 })
       .toBe(DOC.replace('Slides\n', 'Slides\n\n\\begin{frame}\n  Hi\n\\end{frame}\n'));

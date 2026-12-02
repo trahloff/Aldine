@@ -28,7 +28,7 @@ for (const theme of ['dark', 'light'] as const) {
     try {
       await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: DOC } });
       await openProject(page, id);
-      await expect(page.getByTestId('mode-source')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('mode-source')).toHaveAttribute('aria-checked', 'true');
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await expect(page.locator('.cm-line', { hasText: 'Plain words' })).toBeVisible();
 

@@ -67,6 +67,34 @@
 .btn--tinted:active { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .btn--tinted:disabled:active { background: var(--accent-soft); }
 
+/* A primary action with its options beside it (Typeset, New project): one
+   filled shape, split by a hairline. 28px in the editor, 32px in Home's bar. */
+.split { display: inline-flex; flex: none; height: var(--control-m); border-radius: var(--radius-sm); }
+.split__main, .split__more {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  font: 600 var(--text-m)/var(--lh-m) var(--font-ui);
+  cursor: pointer;
+  transition: background-color var(--t-hover) var(--ease), filter var(--t-hover) var(--ease);
+}
+.split__main { gap: 6px; padding: 0 12px; border-radius: var(--radius-sm) 0 0 var(--radius-sm); white-space: nowrap; }
+.split__more { width: 28px; justify-content: center; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.22); }
+@media (hover: hover) and (pointer: fine) { .split__main:hover:enabled, .split__more:hover:enabled { background: var(--accent-fill-hover); } }
+/* The halves press by darkening, not shrinking, so the seam between them stays put. */
+.split__main:active:enabled, .split__more:active:enabled, .split__more[aria-expanded="true"] { filter: brightness(0.9); transition-duration: 0ms; }
+/* working, it stays saturated: the spinner carries the state */
+.split__main:disabled { cursor: progress; }
+/* One ring around the pair, drawn by the group, so it never cuts into the
+   other half; the focused half is marked inside its own fill. The
+   transparent outline is what forced-colors mode draws. */
+.split:has(:focus-visible) { box-shadow: 0 0 0 2px var(--focus-gap), 0 0 0 4px var(--accent); }
+.split > :focus-visible { outline: 2px solid transparent; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.85); }
+@media (pointer: coarse) { .split { height: var(--control-h); } }
+
 /* A text action inline in a row (Resolve, View log); --danger for Remove and Revoke. */
 .btn--text { background: transparent; color: var(--accent-text); padding-left: 6px; padding-right: 6px; }
 .btn--danger-text { color: var(--error); }
@@ -945,20 +973,9 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 .toolbar__name:focus { outline: 2px solid transparent; border-color: var(--accent); background: var(--bg-panel); box-shadow: 0 0 0 3px var(--focus-halo); }
 .toolbar__spacer { flex: 1; }
 .toolbar__group { display: flex; align-items: center; gap: 6px; }
-/* A primary action with its options beside it: one shape split by a hairline. */
-.toolbar__group.split-btn { gap: 1px; }
 /* The spinner sits over the hidden label: the button, and the toolbar after it, keep their width while it runs. */
-.split-btn__main { position: relative; border-top-right-radius: 0; border-bottom-right-radius: 0; }
-.split-btn__main[aria-busy] .typeset-label { visibility: hidden; }
+.split__main[aria-busy] .typeset-label { visibility: hidden; }
 .typeset-spinner { position: absolute; inset: 0; margin: auto; }
-.split-btn__more { border-top-left-radius: 0; border-bottom-left-radius: 0; padding: 0 8px; }
-/* One ring around the pair, drawn by the group, so it never cuts into the
-   other half; the focused half is marked inside its own fill. The halves
-   press by darkening, not shrinking, so the seam between them stays put. */
-.split-btn { border-radius: var(--radius-sm); }
-.split-btn:has(> :focus-visible) { box-shadow: 0 0 0 2px var(--focus-gap), 0 0 0 4px var(--accent); }
-.split-btn > .btn:focus-visible { outline: 2px solid transparent; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.85); }
-.split-btn > .btn:active { transform: none; }
 /* Short of room, the project name gives way first, then the search field;
    no button is squeezed or pushed out, Typeset least of all. */
 .toolbar > * { flex-shrink: 0; }
@@ -967,25 +984,27 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 .toolbar__kbd { margin-left: 0; }
 @media (max-width: 1100px) { .toolbar__kbd { display: none; } }
 
+/* The branch: a borderless control with the quiet fill of the segmented track beside it. */
 .branch-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   height: var(--control-m);
   padding: 0 8px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--hairline);
-  background: var(--bg-panel);
+  border-radius: var(--radius-m);
+  border: 0;
+  background: var(--bg-hover);
+  color: var(--text);
   font-size: var(--text-m);
   font-weight: 500;
   cursor: pointer;
-  transition: background 150ms var(--ease);
+  transition: background-color var(--t-hover) var(--ease);
   max-width: 220px;
   min-width: 0;
   white-space: nowrap;
 }
-@media (hover: hover) and (pointer: fine) { .branch-pill:hover { background: var(--bg-hover); } }
-.branch-pill:active { background: var(--bg-active); }
+@media (hover: hover) and (pointer: fine) { .branch-pill:hover { background: var(--bg-active); } }
+.branch-pill:active, .branch-pill[aria-expanded="true"] { background: var(--bg-active); }
 .branch-pill:disabled { cursor: progress; }
 .branch-pill svg { opacity: 0.6; flex: none; }
 .branch-pill__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -1788,30 +1807,37 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
    hairline is no longer drawn by .pane + .pane */
 .resizer--sidebar + .pane { border-left: 1px solid var(--hairline); }
 
+/* the git host choice in Publish */
+.remote-publish__hosts { margin: 8px 0 12px; justify-self: start; }
+
 /* command palette */
-/* A field that looks like search and opens the palette; the label tells
-   people what Mod+K does before they know to press it. */
-.palette-trigger {
-  display: inline-flex;
+/* A search field (Home's project search, the editor's palette field): a
+   quiet fill, no border, the glass leading and the key cap trailing. */
+.search-field {
+  display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   height: var(--control-m);
+  padding: 0 6px 0 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--bg-hover);
+  color: var(--text-2);
+  font: 400 var(--text-m)/var(--lh-m) var(--font-ui);
+}
+.search-field > svg { flex: none; }
+.search-field .kbd { margin: 0; color: var(--text-3); }
+
+/* The field that opens the palette; the label tells people what Mod+K does
+   before they know to press it. */
+.palette-trigger {
   width: 260px;
   min-width: 120px;
-  padding: 0 6px 0 8px;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-sm);
-  background: var(--bg-panel);
-  color: var(--text-3);
-  font: inherit;
-  font-size: var(--text-m);
   cursor: pointer;
-  transition: border-color var(--t-hover) var(--ease), color var(--t-hover) var(--ease), background-color var(--t-hover) var(--ease);
+  transition: color var(--t-hover) var(--ease), background-color var(--t-hover) var(--ease);
 }
-.palette-trigger > svg { flex: none; }
 .palette-trigger__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; white-space: nowrap; }
-.palette-trigger__kbd { margin-left: 0; }
-@media (hover: hover) and (pointer: fine) { .palette-trigger:hover { border-color: var(--text-3); color: var(--text-2); } }
+@media (hover: hover) and (pointer: fine) { .palette-trigger:hover { background: var(--bg-active); color: var(--text); } }
 .palette-trigger:active { background: var(--bg-active); transition-duration: 0ms; }
 @media (max-width: 900px) {
   .palette-trigger { width: auto; min-width: 0; padding: 0 8px; }
@@ -2145,34 +2171,55 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .history__older { display: block; margin: 6px auto 4px; }
 @media (prefers-reduced-motion: reduce) { .history__chev { transition: none; } }
 
-/* segmented control (Source | Visual): equal segments, one thumb that
-   slides to the selected one. Position and count come from the markup. */
-.seg { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 2px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--bg-inset); --n: 2; --i: 0; }
-.seg:has(.seg__btn:nth-child(3)) { --n: 3; }
-.seg:has(.seg__btn:nth-child(4)) { --n: 4; }
-.seg:has(.seg__btn:nth-child(5)) { --n: 5; }
-.seg:has(.seg__btn--active:nth-child(2)) { --i: 1; }
-.seg:has(.seg__btn--active:nth-child(3)) { --i: 2; }
-.seg:has(.seg__btn--active:nth-child(4)) { --i: 3; }
-.seg:has(.seg__btn--active:nth-child(5)) { --i: 4; }
-.seg::before {
+/* Segmented control (Segmented.tsx): a filled track with no border and a
+   raised thumb on the chosen segment. The segments fill the track's height,
+   so the whole 28px is the target; the thumb is drawn 2px inside it. The
+   thumb follows the measured segment (--x, --w from useSegThumb), so it
+   slides between segments of any width. */
+.seg {
+  position: relative;
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  height: var(--control-m);
+  border-radius: var(--radius-sm);
+  background: var(--bg-hover);
+}
+.seg[data-thumb]::before {
   content: '';
   position: absolute;
   top: 2px;
   bottom: 2px;
-  left: 2px;
-  width: calc((100% - 4px) / var(--n));
+  left: 0;
+  width: calc(var(--w) - 4px);
   border-radius: var(--radius-s);
-  background: var(--bg-panel);
-  box-shadow: var(--shadow-card);
-  transform: translateX(calc(var(--i) * 100%));
-  transition: transform 220ms var(--ease-out);
+  background: var(--seg-thumb);
+  box-shadow: var(--seg-thumb-shadow);
+  transform: translateX(calc(var(--x) + 2px));
+  transition: transform 220ms var(--ease-out), width 220ms var(--ease-out);
 }
-.seg:not(:has(.seg__btn--active))::before { display: none; }
-.seg__btn { position: relative; border: 0; background: transparent; color: var(--text-2); font: 500 var(--text-m)/var(--lh-m) var(--font-ui); padding: 2px 12px; min-height: calc(var(--control-m) - 6px); border-radius: var(--radius-s); cursor: pointer; white-space: nowrap; transition: color 150ms var(--ease); }
+.seg__btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 100%;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  font: 500 var(--text-m)/var(--lh-m) var(--font-ui);
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--t-hover) var(--ease);
+}
 @media (hover: hover) and (pointer: fine) { .seg__btn:hover { color: var(--text); } }
-.seg__btn:active:not(.seg__btn--active) { background: var(--bg-active); }
 .seg__btn--active { color: var(--text); }
+/* before the thumb is measured, and on a track without one, the chosen segment carries the fill itself */
+.seg:not([data-thumb]) .seg__btn--active { background: var(--seg-thumb); box-shadow: var(--seg-thumb-shadow); }
 .seg__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* visual-mode formatting toolbar */
@@ -2194,10 +2241,13 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .vis-math-popover__notice { max-width: 360px; color: var(--text-2); font: var(--text-s)/var(--lh-s) var(--font-ui); }
 /* thumbs on the visual editor's own controls: the 24px minimum is a desktop size */
 @media (pointer: coarse) {
-  .seg__btn { min-height: 36px; }
+  /* 36px drawn, 44px to a finger; on a phone 44px drawn */
+  .seg { height: 36px; }
+  .seg__btn::after { content: ''; position: absolute; inset: -4px 0; }
   .fmt__btn { width: 36px; height: 36px; }
   .vis-math-popover__btn { min-height: 40px; }
 }
+@media (pointer: coarse) and (max-width: 640px) { .seg { height: 44px; } .seg__btn::after { content: none; } }
 
 /* 404 */
 .notfound { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 24px; }
@@ -2238,7 +2288,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .typeset-short { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; color: var(--text-2); font: inherit; padding: 2px 4px; border-radius: var(--radius-s); cursor: pointer; white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { .typeset-short:hover { color: var(--text); background: var(--bg-hover); } }
 .pane__find { width: var(--control-s); padding: 0; justify-content: center; }
-.phone-switch .seg__btn { padding: 4px 8px; }
+.phone-switch .seg__btn { padding: 0 8px; }
 /* One row on a phone, Visual's formatting buttons aside: the file's name
    and the two states give way to Find and the switch. */
 @media (max-width: 640px) {
@@ -2262,7 +2312,8 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   .pane--preview > .pane__header { padding: 0 var(--bar-inset); }
   .workspace { overflow-x: clip; }
 }
-.layout-toggle .seg__btn { display: inline-flex; align-items: center; justify-content: center; padding: 4px 8px; }
+/* icon segments: 32x28 targets around a 28x24 thumb */
+.layout-toggle .seg__btn { width: 32px; padding: 0; }
 @media (pointer: coarse) { .pane__find { width: 40px; height: 40px; } }
 @media (pointer: coarse) { .pdf-more { width: 40px; height: 40px; } }
 
@@ -2401,6 +2452,7 @@ a.btn { text-decoration: none; }
   .palette__item--sel { outline: 2px solid Highlight; outline-offset: -2px; }
   .tpl--active { outline: 2px solid Highlight; outline-offset: 1px; }
   .seg__btn--active, .tree__item--active, .sidebar__tab--active { outline: 1px solid Highlight; outline-offset: -1px; }
+  .seg, .search-field, .branch-pill { border: 1px solid CanvasText; }
   .dot { forced-color-adjust: none; }
   .diff__del .diff__word { text-decoration: line-through; }
   .diff__add .diff__word { text-decoration: underline; }
