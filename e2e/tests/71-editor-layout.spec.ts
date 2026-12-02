@@ -35,7 +35,7 @@ test.describe('layout on a desktop', () => {
       await openProject(page, id);
       const editor = page.locator('.pane--editor');
       const preview = page.getByTestId('preview');
-      await expect(page.getByTestId('layout-both')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('layout-both')).toHaveAttribute('aria-checked', 'true');
       await expect(preview).toBeVisible();
       await expect(page.getByTestId('pdf-status')).toContainText('Typeset in', { timeout: 120_000 });
 
@@ -49,21 +49,21 @@ test.describe('layout on a desktop', () => {
 
       await page.reload();
       await openProject(page, id);
-      await expect(page.getByTestId('layout-editor')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('layout-editor')).toHaveAttribute('aria-checked', 'true');
       await expect(preview).toBeHidden();
 
       // the short status shows the PDF for now; the choice stays the editor alone
       await expect(short).toContainText('Typeset in', { timeout: 120_000 });
       await short.click();
       await expect(preview).toBeVisible();
-      await expect(page.getByTestId('layout-both')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('layout-both')).toHaveAttribute('aria-checked', 'true');
       expect(await page.evaluate(() => localStorage.getItem('aldine.layout'))).toBe('editor');
 
       await palette(page, 'show the pdf only');
       await expect(editor).toBeHidden();
       await expect(preview).toBeVisible();
       expect(await width(preview)).toBeGreaterThan(1000);
-      await expect(page.getByTestId('layout-pdf')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('layout-pdf')).toHaveAttribute('aria-checked', 'true');
 
       await page.getByTestId('layout-both').click();
       await expect(editor).toBeVisible();
@@ -79,13 +79,13 @@ test.describe('layout on a desktop', () => {
     try {
       await page.setViewportSize({ width: 760, height: 900 });
       await openProject(page, id);
-      await expect(page.getByTestId('layout-editor')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('layout-editor')).toHaveAttribute('aria-checked', 'true');
       await expect(page.getByTestId('preview')).toBeHidden();
       await expect(page.getByTestId('typeset-status-short')).toContainText('Typeset in', { timeout: 120_000 });
       await page.locator('.cm-line', { hasText: 'Layout text' }).click();
       await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+j`);
       await expect(page.getByTestId('preview')).toBeVisible();
-      await expect(page.getByTestId('layout-both')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('layout-both')).toHaveAttribute('aria-checked', 'true');
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     } finally {
       await cleanup(request, id);
@@ -103,7 +103,7 @@ test.describe('layout on a desktop', () => {
       await expect(page.getByTestId('pdf-errors-hidden')).toHaveText('The typeset stopped on errors.');
       await expect(empty).not.toContainText('on the left');
       await page.getByTestId('pdf-show-errors').click();
-      await expect(page.getByTestId('layout-both')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('layout-both')).toHaveAttribute('aria-checked', 'true');
       await expect(page.getByTestId('errors-panel')).toBeVisible();
       await expect(empty).toContainText('Fix the errors on the left');
     } finally {
@@ -232,7 +232,7 @@ test.describe('layout on a phone', () => {
       await page.getByTestId('pdf-show-errors').tap();
       await expect(page.locator('.pane--editor')).toBeVisible();
       await expect(page.getByTestId('errors-panel')).toBeVisible();
-      await expect(page.getByTestId('phone-show-editor')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('phone-show-editor')).toHaveAttribute('aria-checked', 'true');
     } finally {
       await cleanup(request, id);
     }

@@ -402,7 +402,9 @@ test.describe('accessibility', () => {
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Tab');
     await expect(all).toBeFocused();
-    expect(await all.evaluate((el) => getComputedStyle(el).boxShadow)).toMatch(/0px 0px 0px 4px/);
+    // the ring of a control inside a track: 2px of accent, drawn just inside the segment
+    const ring = await all.evaluate((el) => { const s = getComputedStyle(el); return [s.outlineStyle, s.outlineWidth, s.outlineOffset]; });
+    expect(ring).toEqual(['solid', '2px', '-2px']);
   });
 
   for (const theme of ['dark', 'light'] as const) {

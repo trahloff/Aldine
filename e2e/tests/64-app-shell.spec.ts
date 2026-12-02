@@ -148,7 +148,7 @@ test.describe('app shell on a tablet', () => {
     try {
       await openProject(page, id);
       // portrait is narrower than 800px: the editor alone until both are chosen
-      await expect(page.getByTestId('layout-editor')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('layout-editor')).toHaveAttribute('aria-checked', 'true');
       await page.getByTestId('layout-both').tap();
       await expectTypesetOk(page);
       for (const t of ['sidebar-resizer', 'pane-resizer']) await expect(page.getByTestId(t)).toBeVisible();

@@ -154,6 +154,9 @@
 
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.05), 0 1px 6px rgba(0, 0, 0, 0.05);
   --shadow-card-hover: 0 2px 6px rgba(0, 0, 0, 0.07), 0 6px 20px rgba(0, 0, 0, 0.09);
+  /* the raised thumb of a segmented control, on its --bg-hover track */
+  --seg-thumb: #ffffff;
+  --seg-thumb-shadow: 0 1px 2px rgba(0, 0, 0, 0.14), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
   /* menus and toasts sit close over the page; dialogs and the palette float further up */
   --shadow-menu: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(0, 0, 0, 0.14);
   --shadow-dialog: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 4px 12px rgba(0, 0, 0, 0.08), 0 24px 64px rgba(0, 0, 0, 0.28);
@@ -232,6 +235,8 @@
 
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-card-hover: 0 4px 14px rgba(0, 0, 0, 0.5);
+  --seg-thumb: #3a3a3e;
+  --seg-thumb-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(0, 0, 0, 0.4);
   /* on dark surfaces the drop is darker and a top highlight draws the edge */
   --shadow-menu: 0 0 0 0.5px rgba(255, 255, 255, 0.14), inset 0 0.5px 0 rgba(255, 255, 255, 0.14), 0 2px 6px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.45);
   --shadow-dialog: 0 0 0 0.5px rgba(255, 255, 255, 0.14), inset 0 0.5px 0 rgba(255, 255, 255, 0.14), 0 4px 12px rgba(0, 0, 0, 0.3), 0 24px 64px rgba(0, 0, 0, 0.6);
@@ -339,7 +344,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 
 @media (prefers-contrast: more) {
-  :root, :root[data-theme="dark"] { --material-blur: none; --material-menu-blur: none; }
+  :root, :root[data-theme="dark"] { --material-blur: none; --material-menu-blur: none; --seg-thumb-shadow: 0 0 0 1px var(--text-3); }
   :root { --hairline: rgba(0, 0, 0, 0.32); --hairline-strong: rgba(0, 0, 0, 0.5); --text-2: #333336; --text-3: #4a4a4e; --material-pop: #ffffff; --material-menu: #ffffff; --material-bar-compact: #ffffff; --paper: #ffffff; }
   :root[data-theme="dark"] { --hairline: rgba(255, 255, 255, 0.34); --hairline-strong: rgba(255, 255, 255, 0.52); --text-2: #c2c2c8; --text-3: #b0b0b8; --material-pop: #2c2c30; --material-menu: #2c2c30; --material-bar-compact: #1c1c1e; --paper: #ffffff; }
 }

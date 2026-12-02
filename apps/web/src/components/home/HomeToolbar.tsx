@@ -135,8 +135,8 @@ export const HomeSearch = forwardRef<HTMLInputElement, SearchProps>(function Hom
     }
   };
   return (
-    <div className="home-search" role="search">
-      <IconSearch aria-hidden="true" className="home-search__glass" />
+    <div className="search-field home-search" role="search">
+      <IconSearch aria-hidden="true" />
       <label htmlFor="home-search" className="visually-hidden">Search projects</label>
       <input
         ref={ref}

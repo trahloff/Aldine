@@ -3,6 +3,7 @@ import { withBase } from '../basePath';
 import { useAuth } from './Auth';
 import { useToast } from './Toast';
 import Modal from './Modal';
+import Segmented from './Segmented';
 
 /** claude.ai and ChatGPT call the instance from their providers' clouds:
  *  plain http, loopback, RFC 1918 ranges and .local names never resolve from
@@ -126,11 +127,18 @@ export function ClaudeConnectSteps({ compact = false }: { compact?: boolean }) {
 
   return (
     <div className="connect" data-testid="claude-connect">
-      <div className="seg connect__clients" role="tablist" aria-label="Assistant">
-        <button role="tab" aria-selected={client === 'cloud'} className={`seg__btn ${client === 'cloud' ? 'seg__btn--active' : ''}`} onClick={() => setClient('cloud')} data-testid="connect-client-cloud">claude.ai, Desktop, Cowork</button>
-        <button role="tab" aria-selected={client === 'code'} className={`seg__btn ${client === 'code' ? 'seg__btn--active' : ''}`} onClick={() => setClient('code')} data-testid="connect-client-code">Claude Code</button>
-        <button role="tab" aria-selected={client === 'chatgpt'} className={`seg__btn ${client === 'chatgpt' ? 'seg__btn--active' : ''}`} onClick={() => setClient('chatgpt')} data-testid="connect-client-chatgpt">ChatGPT</button>
-      </div>
+      <Segmented
+        kind="tab"
+        className="connect__clients"
+        label="Assistant"
+        value={client}
+        onChange={(c) => setClient(c)}
+        options={[
+          { value: 'cloud', label: 'claude.ai, Desktop, Cowork', testId: 'connect-client-cloud' },
+          { value: 'code', label: 'Claude Code', testId: 'connect-client-code' },
+          { value: 'chatgpt', label: 'ChatGPT', testId: 'connect-client-chatgpt' },
+        ]}
+      />
       {client === 'cloud' ? cloudSteps : client === 'code' ? code : chatgpt}
       <p className="connect__text connect__text--quiet">To check it, ask {client === 'chatgpt' ? 'ChatGPT' : 'Claude'} to ping Aldine or to list your projects.</p>
     </div>

@@ -35,7 +35,7 @@ interface Props {
 export function PaletteTrigger({ onOpen, label }: { onOpen(): void; label: string }) {
   const keys = useShortcutLabel('palette');
   return (
-    <button type="button" className="palette-trigger" onClick={onOpen} data-testid="palette-open" aria-label={`${label} (${keys})`} aria-haspopup="dialog">
+    <button type="button" className="search-field palette-trigger" onClick={onOpen} data-testid="palette-open" aria-label={`${label} (${keys})`} aria-haspopup="dialog">
       <IconSearch />
       <span className="palette-trigger__label">{label}</span>
       <kbd className="kbd palette-trigger__kbd">{keys}</kbd>

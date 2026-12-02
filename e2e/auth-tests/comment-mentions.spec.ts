@@ -82,6 +82,13 @@ test('mention someone with @, assign them the thread, and they find it under For
     await expect(adaPanel).toBeVisible({ timeout: 15_000 });
     await expect(adaPanel.getByTestId(`comment-${thread.id}`)).toHaveAttribute('aria-current', 'true');
     await expect(adaPanel.getByTestId('review-filter-mine')).toHaveText('For me (1)');
+    // one radio group: the arrows choose, Tab stops once
+    await expect(adaPanel.getByRole('radiogroup', { name: 'Which threads' }).getByRole('radio')).toHaveCount(2);
+    await adaPanel.getByTestId('review-filter-all').focus();
+    await adaPanel.getByTestId('review-filter-all').press('ArrowRight');
+    await expect(adaPanel.getByTestId('review-filter-mine')).toHaveAttribute('aria-checked', 'true');
+    await adaPanel.getByTestId('review-filter-mine').press('ArrowLeft');
+    await expect(adaPanel.getByTestId('review-filter-all')).toHaveAttribute('aria-checked', 'true');
     await adaPanel.getByTestId('review-filter-mine').click();
     await expect(adaPanel.locator('[data-comment-card]')).toHaveCount(1);
 

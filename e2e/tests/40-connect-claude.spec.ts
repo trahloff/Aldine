@@ -81,6 +81,15 @@ test.describe('Connect Claude', () => {
       await expect(page.getByTestId('connect-static-header')).toContainText('X-Aldine-Token');
       await expect(page.getByTestId('agent-connector-unreachable')).toHaveCount(0);
 
+      // one Tab stop with tab semantics: the arrows move between the clients
+      await expect(page.getByRole('tablist', { name: 'Assistant' }).getByRole('tab')).toHaveCount(3);
+      await page.getByTestId('connect-client-cloud').focus();
+      await page.keyboard.press('End');
+      await expect(page.getByTestId('connect-client-chatgpt')).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByTestId('connect-client-chatgpt')).toBeFocused();
+      await expect(page.getByTestId('connect-client-cloud')).toHaveAttribute('tabindex', '-1');
+      await page.keyboard.press('ArrowRight');
+      await expect(page.getByTestId('connect-client-cloud')).toHaveAttribute('aria-selected', 'true');
       await page.getByTestId('connect-client-code').click();
       await expect(page.getByTestId('agent-claude-code-command')).toHaveText(
         'claude mcp add --transport http aldine https://papers.example.org/mcp --header "X-Aldine-Token: <ALDINE_MCP_TOKEN>"',

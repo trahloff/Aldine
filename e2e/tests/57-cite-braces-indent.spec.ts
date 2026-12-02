@@ -28,7 +28,7 @@ test.describe('cite braces and Enter indentation', () => {
     const id = await seed(request, 'Cite Braces');
     try {
       await openProject(page, id);
-      await expect(page.getByTestId('mode-source')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('mode-source')).toHaveAttribute('aria-checked', 'true');
       await line(page, 'See').click();
       await page.keyboard.press('End');
       await page.keyboard.type(' \\ci');
@@ -59,7 +59,7 @@ test.describe('cite braces and Enter indentation', () => {
     const id = await seed(request, 'Brace Enter');
     try {
       await openProject(page, id);
-      await expect(page.getByTestId('mode-source')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('mode-source')).toHaveAttribute('aria-checked', 'true');
       await line(page, '\\section{Intro}').click();
       await page.keyboard.press('End');
       await page.keyboard.press('Enter');

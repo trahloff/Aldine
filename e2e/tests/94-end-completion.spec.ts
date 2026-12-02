@@ -15,7 +15,7 @@ test('\\end completes the innermost open environment first (#440)', async ({ pag
   try {
     await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: DOC } });
     await openProject(page, id);
-    await expect(page.getByTestId('mode-source')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('mode-source')).toHaveAttribute('aria-checked', 'true');
     await line(page, '\\item One').click();
     await page.keyboard.press('End');
     await page.keyboard.press('Enter');

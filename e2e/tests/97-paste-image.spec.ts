@@ -132,7 +132,7 @@ test.describe('pasting an image (#438)', () => {
       await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: DOC } });
       await openProject(page, id);
       await page.getByTestId('mode-visual').click();
-      await expect(page.getByTestId('mode-visual')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('mode-visual')).toHaveAttribute('aria-checked', 'true');
       await caretAfter(page, 'Outro.');
       await page.keyboard.press('Enter');
       await paste(page, { image: true });

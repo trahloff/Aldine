@@ -294,6 +294,25 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
     and long hints wrap instead of ending in "…".
   - An off switch's track has 3:1 contrast, and on a touch screen every
     switch takes a 44 px tap.
+- Segmented controls, split buttons and search fields, from the same audit,
+  each drawn one way, as on the project list:
+  - Segmented controls (Source/Visual, the layout, Editor/PDF on a phone,
+    All/For me in Review, the project list's filter, the assistant and git
+    host choices) have a filled track without a border and a raised thumb
+    that slides to the chosen segment, also between segments of different
+    widths. The whole height is the target; the layout's icons are 32 × 28.
+  - Each is one Tab stop: the arrow keys, Home and End change the choice
+    (the project list's filter stays a row of links, one per view). A
+    screen reader hears the editor's and Review's as one group of radio
+    buttons ("1 of 3") instead of separate toggle buttons. Changing the
+    editing mode with the keys leaves focus on the control.
+  - The project list's filter is 32 px tall, like the bar above it, and its
+    counts are smaller and grey, apart from their labels.
+  - Typeset and New project are the same split button: a hairline between
+    the halves, a 28 px chevron, and a press that darkens both evenly.
+  - The editor's search field has the project list's look: a quiet fill and
+    no border, the key cap in grey.
+  - The branch button has no border, the same fill and 8 px corners.
 
 ## [1.26.0] — 2026-11-26
 

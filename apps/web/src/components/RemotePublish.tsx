@@ -3,6 +3,7 @@ import { api, LINKED_PUSH_FAILED, NAME_TAKEN, RemoteInfo, RemoteOwner, RemoteSta
 import { remoteDescriptor, RemoteProviderId } from '../remotes';
 import { useToast } from './Toast';
 import Modal from './Modal';
+import Segmented from './Segmented';
 import RemoteConnectForm from './RemoteConnect';
 
 const slug = (s: string) => s.trim().replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 100);
@@ -19,6 +20,8 @@ export default function RemotePublish({ projectId, projectName, initialProvider,
 }) {
   const [providers, setProviders] = useState<RemoteInfo[] | null>(null);
   const [provider, setProvider] = useState<RemoteProviderId | null>(null);
+  // the name field takes focus when the dialog opens, not when the host changes under the keyboard
+  const hostChosen = useRef(false);
   const [statusOf, setStatusOf] = useState<{ provider: RemoteProviderId; status: RemoteStatus } | null>(null);
   const [ownersOf, setOwnersOf] = useState<{ provider: RemoteProviderId; owners: RemoteOwner[] } | null>(null);
   const [owner, setOwner] = useState('');
@@ -102,14 +105,14 @@ export default function RemotePublish({ projectId, projectName, initialProvider,
         </p>
 
         {providers && providers.length > 1 && (
-          <div className="seg" role="tablist" aria-label="Git host" style={{ margin: '8px 0 12px' }}>
-            {providers.map((p) => (
-              <button key={p.id} role="tab" aria-selected={provider === p.id} className={`seg__btn ${provider === p.id ? 'seg__btn--active' : ''}`}
-                onClick={() => setProvider(p.id)} data-testid={`remote-publish-provider-${p.id}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                {remoteDescriptor(p.id).icon} {p.label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            kind="tab"
+            className="remote-publish__hosts"
+            label="Git host"
+            value={provider}
+            onChange={(p) => { hostChosen.current = true; setProvider(p); }}
+            options={providers.map((p) => ({ value: p.id, label: <>{remoteDescriptor(p.id).icon} {p.label}</>, testId: `remote-publish-provider-${p.id}` }))}
+          />
         )}
 
         {providers && providers.length === 0 && (
@@ -143,7 +146,7 @@ export default function RemotePublish({ projectId, projectName, initialProvider,
               </>
             )}
             <label style={{ display: 'block', margin: '10px 0 4px', color: 'var(--text-2)', fontSize: 'var(--text-s)' }}>Repository name</label>
-            <input ref={nameRef} className="input" style={{ width: '100%' }} value={name} data-testid="publish-repo-name" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && publish()} autoFocus />
+            <input ref={nameRef} className="input" style={{ width: '100%' }} value={name} data-testid="publish-repo-name" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && publish()} autoFocus={!hostChosen.current} />
             <label style={{ display: 'flex', alignItems: 'center', gap: 7, margin: '10px 0 0', fontSize: 'var(--text-m)', cursor: 'pointer' }}>
               <input type="checkbox" checked={priv} data-testid="publish-private" onChange={(e) => setPriv(e.target.checked)} />
               Private repository

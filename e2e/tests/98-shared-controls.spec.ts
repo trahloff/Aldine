@@ -143,6 +143,148 @@ test.describe('shared controls', () => {
   });
 });
 
+/** One segmented control, split button and search field, the Home versions as the reference. */
+test.describe('segmented controls, split buttons, search fields', () => {
+  const thumbMatches = async (group: import('@playwright/test').Locator) => group.evaluate((el) => {
+    const active = el.querySelector<HTMLElement>(':scope > .seg__btn--active')!;
+    return el.hasAttribute('data-thumb')
+      && el.style.getPropertyValue('--x') === `${active.offsetLeft}px`
+      && el.style.getPropertyValue('--w') === `${active.offsetWidth}px`;
+  });
+
+  test('a segmented control is one Tab stop: the arrows, Home and End move the choice', async ({ page, request }) => {
+    const id = await createProject(request, 'Shared Segmented');
+    try {
+      await openProject(page, id);
+      const layout = page.getByRole('radiogroup', { name: 'Layout' });
+      await expect(layout.getByRole('radio')).toHaveCount(3);
+      await page.getByTestId('layout-editor').click();
+      await expect(page.getByTestId('layout-editor')).toHaveAttribute('aria-checked', 'true');
+      // only the chosen segment takes Tab
+      await expect(layout.locator('[tabindex="0"]')).toHaveCount(1);
+      await expect(page.getByTestId('layout-editor')).toHaveAttribute('tabindex', '0');
+      await page.keyboard.press('ArrowRight');
+      await expect(page.getByTestId('layout-both')).toHaveAttribute('aria-checked', 'true');
+      await expect(page.getByTestId('layout-both')).toBeFocused();
+      await page.keyboard.press('End');
+      await expect(page.getByTestId('layout-pdf')).toHaveAttribute('aria-checked', 'true');
+      await page.keyboard.press('ArrowRight');
+      await expect(page.getByTestId('layout-editor')).toHaveAttribute('aria-checked', 'true');
+      await page.keyboard.press('Home');
+      await expect(page.getByTestId('layout-editor')).toBeFocused();
+      expect(await thumbMatches(page.getByTestId('pane-layout'))).toBe(true);
+      // icon segments are 32x28 targets
+      const box = (await page.getByTestId('layout-editor').boundingBox())!;
+      expect(Math.round(box.width)).toBe(32);
+      expect(Math.round(box.height)).toBe(28);
+
+      await page.getByTestId('layout-both').click();
+      const mode = page.getByRole('radiogroup', { name: 'Editing mode' });
+      await expect(mode).toHaveAttribute('data-thumb', '');
+      await page.getByTestId('mode-source').focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(page.getByTestId('mode-visual')).toHaveAttribute('aria-checked', 'true');
+      // the keys leave focus on the control, not in the text
+      await expect(page.getByTestId('mode-visual')).toBeFocused();
+      expect(await thumbMatches(page.getByTestId('mode-toggle'))).toBe(true);
+      // Tab leaves the group instead of visiting the other segment
+      await page.keyboard.press('Tab');
+      await expect(page.getByTestId('mode-source')).not.toBeFocused();
+      await expect(page.getByTestId('palette-open')).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(page.getByTestId('mode-visual')).toBeFocused();
+      await page.keyboard.press('ArrowLeft');
+      await expect(page.getByTestId('mode-source')).toHaveAttribute('aria-checked', 'true');
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('the editor and Home draw one segmented control, split button and search field', async ({ page, request }) => {
+    const id = await createProject(request, 'Shared Look');
+    const trashed = await createProject(request, 'Shared Look Trashed');
+    expect((await request.delete(`/api/projects/${trashed}`)).ok()).toBeTruthy();
+    try {
+      const look = (loc: import('@playwright/test').Locator) => loc.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { border: s.borderTopWidth, bg: s.backgroundColor, radius: parseFloat(s.borderTopLeftRadius), h: el.getBoundingClientRect().height };
+      });
+      await openProject(page, id);
+      const seg = await look(page.getByTestId('pane-layout'));
+      const typeset = await look(page.getByTestId('typeset-button'));
+      const field = await look(page.getByTestId('palette-open'));
+      const branch = await look(page.getByTestId('branch-menu'));
+      await expect(page.getByTestId('typeset-button')).toHaveClass(/split__main/);
+      expect([seg.border, field.border, branch.border]).toEqual(['0px', '0px', '0px']);
+      expect([seg.h, typeset.h, field.h, branch.h]).toEqual([28, 28, 28, 28]);
+      expect(branch.radius).toBe(8);
+
+      await page.goto('/');
+      await expect(page.getByTestId('home-bar')).toBeVisible();
+      const filter = page.locator('.home-filter');
+      const homeSeg = await look(filter);
+      const homeNew = await look(page.getByTestId('new-project'));
+      const homeField = await look(page.locator('.home-search'));
+      await expect(page.getByTestId('new-project')).toHaveClass(/split__main/);
+      expect([homeSeg.border, homeField.border]).toEqual(['0px', '0px']);
+      expect([homeSeg.h, homeNew.h, homeField.h]).toEqual([32, 32, 32]);
+      // the same fills: the track and the field are the same quiet fill on both screens
+      expect(homeSeg.bg).toBe(seg.bg);
+      expect(homeField.bg).toBe(field.bg);
+      expect(homeNew.bg).toBe(typeset.bg);
+      // the thumb follows a filter of any width
+      expect(await thumbMatches(filter)).toBe(true);
+      await page.getByTestId('open-trash').click();
+      await expect(page.getByTestId('open-trash')).toHaveAttribute('aria-current', 'page');
+      await expect.poll(() => thumbMatches(filter)).toBe(true);
+      // the count reads apart from its label
+      const count = page.getByTestId('open-trash').locator('.home-filter__count');
+      await expect(count).toHaveCSS('font-size', '12px');
+      await expect(count).toHaveCSS('font-variant-numeric', 'tabular-nums');
+    } finally {
+      await cleanup(request, id);
+      await cleanup(request, trashed);
+    }
+  });
+});
+
+test.describe('segmented controls under reduced motion', () => {
+  test('the thumb moves without sliding', async ({ page, request }) => {
+    const id = await createProject(request, 'Shared Seg Still');
+    try {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await openProject(page, id);
+      const ms = await page.getByTestId('pane-layout').evaluate((el) => getComputedStyle(el, '::before').transitionDuration);
+      // the app-wide reduced-motion rule settles transitions in 0.01ms
+      expect(ms.split(',').every((d) => parseFloat(d) < 0.001)).toBe(true);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+});
+
+test.describe('segmented controls on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test('the Editor/PDF switch keeps the keyboard when it moves to the other header', async ({ page, request }) => {
+    const id = await createProject(request, 'Shared Seg Phone');
+    try {
+      await openProject(page, id);
+      const sw = page.getByTestId('phone-switch');
+      await expect(sw).toHaveAttribute('role', 'radiogroup');
+      await page.getByTestId('phone-show-editor').focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(page.getByTestId('phone-show-pdf')).toHaveAttribute('aria-checked', 'true');
+      await expect(page.getByTestId('phone-show-pdf')).toBeFocused();
+      await page.keyboard.press('ArrowLeft');
+      await expect(page.getByTestId('phone-show-editor')).toBeFocused();
+      // 44px drawn on a phone
+      expect(Math.round((await sw.boundingBox())!.height)).toBe(44);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+});
+
 test.describe('shared controls on a touch screen', () => {
   test.use({ hasTouch: true });
   test('a tap shows no tooltip', async ({ page, request }) => {

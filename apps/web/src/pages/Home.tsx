@@ -25,6 +25,7 @@ import RemoteImport from '../components/RemoteImport';
 import { isRemoteProviderId } from '../remotes';
 import { rememberedNamespace } from '../components/NamespacePicker';
 import About from '../components/About';
+import { useSegThumb } from '../components/Segmented';
 import CommandPalette, { Command, usePaletteHotkey } from '../components/CommandPalette';
 import ConnectClaudeModal from '../components/ClaudeConnect';
 import { shortDate, useMinuteTick } from '../util/dates';
@@ -910,6 +911,8 @@ export default function Home() {
     ...(archived?.length || show === 'archived' ? [{ show: 'archived' as Show, label: 'Archived', count: (counted && archived?.length) || undefined, testId: 'filter-archived', to: homeHref('archived', query) }] : []),
     { show: 'trash', label: 'Trash', count: (counted && trash?.length) || undefined, testId: 'open-trash', to: homeHref('trash', query) },
   ];
+  const filterRef = useRef<HTMLElement>(null);
+  useSegThumb(filterRef, filters.map((f) => `${f.show === show ? '>' : ''}${f.label}${f.count ?? ''}`).join('|'));
   const sortLabel = SORTS.find((s) => s.id === sort)!.label;
   const searching = !!query.trim();
   const listed = show === 'trash' ? trashVisible.length : visible.length;
@@ -1079,7 +1082,7 @@ export default function Home() {
         {authEnabled && show !== 'trash' && <InvitationsStrip refresh={invitesAsked} onAccepted={() => { load(); }} />}
         {authEnabled && show !== 'trash' && <ForYouStrip refresh={invitesAsked} />}
         {compact && search}
-        <nav className="seg home-filter" aria-label="Show">
+        <nav ref={filterRef} className="seg home-filter" aria-label="Show">
           {filters.map((f) => (
             <Link key={f.show} to={f.to} className={`seg__btn${show === f.show ? ' seg__btn--active' : ''}`} aria-current={show === f.show ? 'page' : undefined} data-testid={f.testId}>
               {f.label}{f.count ? <span className="home-filter__count">{f.count}</span> : null}
