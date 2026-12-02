@@ -20,6 +20,8 @@ export default function RemotePublish({ projectId, projectName, initialProvider,
 }) {
   const [providers, setProviders] = useState<RemoteInfo[] | null>(null);
   const [provider, setProvider] = useState<RemoteProviderId | null>(null);
+  // the name field takes focus when the dialog opens, not when the host changes under the keyboard
+  const hostChosen = useRef(false);
   const [statusOf, setStatusOf] = useState<{ provider: RemoteProviderId; status: RemoteStatus } | null>(null);
   const [ownersOf, setOwnersOf] = useState<{ provider: RemoteProviderId; owners: RemoteOwner[] } | null>(null);
   const [owner, setOwner] = useState('');
@@ -108,7 +110,7 @@ export default function RemotePublish({ projectId, projectName, initialProvider,
             className="remote-publish__hosts"
             label="Git host"
             value={provider}
-            onChange={(p) => setProvider(p)}
+            onChange={(p) => { hostChosen.current = true; setProvider(p); }}
             options={providers.map((p) => ({ value: p.id, label: <>{remoteDescriptor(p.id).icon} {p.label}</>, testId: `remote-publish-provider-${p.id}` }))}
           />
         )}
@@ -144,7 +146,7 @@ export default function RemotePublish({ projectId, projectName, initialProvider,
               </>
             )}
             <label style={{ display: 'block', margin: '10px 0 4px', color: 'var(--text-2)', fontSize: 'var(--text-s)' }}>Repository name</label>
-            <input ref={nameRef} className="input" style={{ width: '100%' }} value={name} data-testid="publish-repo-name" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && publish()} autoFocus />
+            <input ref={nameRef} className="input" style={{ width: '100%' }} value={name} data-testid="publish-repo-name" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && publish()} autoFocus={!hostChosen.current} />
             <label style={{ display: 'flex', alignItems: 'center', gap: 7, margin: '10px 0 0', fontSize: 'var(--text-m)', cursor: 'pointer' }}>
               <input type="checkbox" checked={priv} data-testid="publish-private" onChange={(e) => setPriv(e.target.checked)} />
               Private repository

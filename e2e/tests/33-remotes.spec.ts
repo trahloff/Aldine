@@ -251,7 +251,8 @@ test.describe('Gitea / Forgejo sync', () => {
     const res = await page.request.get(`${GITEA_MOCK}/__pulls`);
     expect(res.ok()).toBeTruthy();
     const list: { repo: string; head: string; base: string; title: string }[] = await res.json();
-    const mine = list.filter((m) => m.repo === 'e2e-user/paper' && m.title === 'E2E pull request');
+    // its own branch: a failed earlier attempt may have left a pull request behind
+    const mine = list.filter((m) => m.repo === 'e2e-user/paper' && m.title === 'E2E pull request' && m.head === branch);
     expect(mine).toHaveLength(1);
     expect(mine[0]).toMatchObject({ head: branch, base: 'main' });
   });
