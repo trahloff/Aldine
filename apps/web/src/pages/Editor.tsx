@@ -29,7 +29,7 @@ import FileTabs from '../components/FileTabs';
 import { PluginHost, PluginPanel, type PluginErrorsAction, type PluginCommand, type PluginConfirm } from '../plugins/host';
 import { hintFor, offersUnicodeEngine } from '../editor/errorHints';
 import { unicodeFontPlan, type UnicodeFontPlan } from '../editor/unicodeFont';
-import { IconChevronDown, IconChevronLeft, IconChevronRight, IconComment, IconDownload, IconEllipsis, IconMoon, IconFiles, IconBook, IconHistory, IconQuote, IconRun, IconSpark, IconLayoutBoth, IconLayoutEditor, IconLayoutPdf, IconSearch, IconSidebar, IconToSource } from '../components/Icons';
+import { IconBookmark, IconChevronDown, IconChevronLeft, IconChevronRight, IconComment, IconDownload, IconEllipsis, IconMoon, IconFiles, IconBook, IconHistory, IconQuote, IconRun, IconSpark, IconLayoutBoth, IconLayoutEditor, IconLayoutPdf, IconSearch, IconSidebar, IconToSource } from '../components/Icons';
 import CommandPalette, { Command, PaletteTrigger } from '../components/CommandPalette';
 import ConnectClaudeModal from '../components/ClaudeConnect';
 import { invalidateBibCache, invalidateLabelCache } from '../editor/latexExtras';
@@ -80,7 +80,7 @@ import { asPng, freePath, KEPT_TYPES, labelsIn, lacksGraphicx, pastedImagePath, 
 import PasteImageDialog from '../components/PasteImageDialog';
 import { toBase64 } from '../util/upload';
 import { SPELLCHECK, SPELLCHECK_LANG, spellLangKnown } from '../editor/spellcheck';
-import { LAYOUTS, readLayout, rememberLayout, revealLayout, shownLayout, type Layout } from '../util/layout';
+import { BOTH_MIN_WIDTH, LAYOUTS, readLayout, rememberLayout, revealLayout, shownLayout, type Layout } from '../util/layout';
 
 type CompileStatus = 'idle' | 'compiling' | 'ok' | 'error';
 /** `outdated`: the branch's last run, shown on open until a typeset brings
@@ -436,6 +436,20 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const codeRef = useRef<CodePaneHandle>(null);
   const pdfRef = useRef<PdfPaneHandle>(null);
   const [pdfPages] = useState(createPdfPagesStore);
+  const [pdfOutlineAvailable, setPdfOutlineAvailable] = useState(false);
+  const [pdfOutlineOpen, setPdfOutlineOpen] = useState(false);
+  const pdfOutlineToggle = useRef<HTMLButtonElement>(null);
+  const pdfHeaderRef = useRef<HTMLDivElement>(null);
+  const [pdfMoreNeeded, setPdfMoreNeeded] = useState(false);
+  const pdfHeaderFullWidth = useRef(0);
+  const closePdfOutline = useCallback(() => {
+    setPdfOutlineOpen(false);
+    pdfOutlineToggle.current?.focus({ preventScroll: true });
+  }, []);
+  const onPdfOutlineAvailable = useCallback((available: boolean) => {
+    setPdfOutlineAvailable(available);
+    if (!available) setPdfOutlineOpen(false);
+  }, []);
   const compilingRef = useRef(false);
   const pendingRef = useRef(false);
   /** A queued typeset owes a full run (someone asked for one while a draft ran). */
@@ -2146,6 +2160,26 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       setCopying(false);
     }
   };
+  useLayoutEffect(() => {
+    const header = pdfHeaderRef.current;
+    if (!header) return;
+    const measure = () => {
+      if (phone) {
+        pdfHeaderFullWidth.current = 0;
+        setPdfMoreNeeded(false);
+      } else if (pdfMoreNeeded) {
+        setPdfMoreNeeded(header.clientWidth < pdfHeaderFullWidth.current);
+      } else {
+        pdfHeaderFullWidth.current = header.scrollWidth;
+        setPdfMoreNeeded(header.scrollWidth > header.clientWidth);
+      }
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [project, phone, pdfMoreNeeded, pdfOutlineAvailable, hasPdf, activeFile, previewing, compile.result?.pdfUrl, auto, darkPage, zoom]);
+
   if (!project) return loadError ? <ProjectUnavailable projectId={id} error={loadError} onRetry={() => setLoadTry((n) => n + 1)} /> : <div className="editor-shell" />;
 
   /** Signed in again over the editor: everything that was refused asks again. */
@@ -2916,7 +2950,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           data-pdf={compile.result?.pdfUrl || undefined}
           onKeyDown={zoomKeys(zoomPdf)}
         >
-          <div className="pane__header">
+          <div className="pane__header" ref={pdfHeaderRef} data-pdf-overflow={pdfMoreNeeded || undefined}>
             <span className="pdf-status" data-testid="pdf-status">
               {agentTypesetting && compile.status !== 'compiling' ? (
                 <span data-testid="agent-typesetting"><span className="dot dot--busy" /> Typesetting the assistant’s edits…</span>
@@ -2979,6 +3013,21 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 <span>Jump<span className="jump__more"> to PDF</span></span> <span className="kbd">{keys.jump}</span>
               </button>
             )}
+            {pdfOutlineAvailable && (
+              <button
+                type="button"
+                className="btn btn--ghost btn--small pdf-outline-toggle"
+                ref={pdfOutlineToggle}
+                onClick={() => pdfOutlineOpen ? closePdfOutline() : setPdfOutlineOpen(true)}
+                title={pdfOutlineOpen ? 'Hide PDF bookmarks' : 'Show PDF bookmarks'}
+                aria-label="PDF bookmarks"
+                aria-expanded={pdfOutlineOpen}
+                aria-controls="pdf-outline"
+                data-testid="pdf-outline-toggle"
+              >
+                <IconBookmark />
+              </button>
+            )}
             <PdfPageNav store={pdfPages} onGo={(page) => pdfRef.current?.goToPage(page)} />
             <div className="zoom" data-testid="zoom-controls">
               <button className="btn btn--ghost btn--small" onClick={() => zoomPdf(-1)} title="Zoom out (-)" aria-label="Zoom out">−</button>
@@ -3011,8 +3060,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               <span className="auto-toggle__knob" />
               <span className="auto-toggle__label">Auto</span>
             </button>
-            {phone && (
-              // a phone's row holds the switch, the status and the page: the other controls are in here
+            {(phone || pdfMoreNeeded) && (
+              // A phone or overfull preview row puts secondary controls in More.
               <MenuButton
                 className="btn btn--ghost btn--small pdf-more"
                 label="PDF options"
@@ -3029,6 +3078,14 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   ];
                   return [
                     ...(jumps.length ? [...jumps, { kind: 'separator' } as MenuEntry] : []),
+                    ...(pdfMoreNeeded && pdfOutlineAvailable ? [{
+                      id: 'bookmarks',
+                      label: pdfOutlineOpen ? 'Hide PDF bookmarks' : 'Show PDF bookmarks',
+                      role: 'checkbox' as const,
+                      checked: pdfOutlineOpen,
+                      onSelect: () => setPdfOutlineOpen((open) => !open),
+                      testId: 'pdf-more-bookmarks',
+                    }] : []),
                     { id: 'zoom-in', label: 'Zoom in', onSelect: () => zoomPdf(1), testId: 'pdf-more-zoom-in' },
                     { id: 'zoom-out', label: 'Zoom out', onSelect: () => zoomPdf(-1), testId: 'pdf-more-zoom-out' },
                     { id: 'zoom-fit', label: `Fit width (now ${Math.round(zoom * 100)}%)`, onSelect: () => zoomPdf(0), testId: 'pdf-more-zoom-fit' },
@@ -3084,6 +3141,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             pages={pdfPages}
             onZoom={setZoom}
             darkPage={darkPage}
+            outlineOpen={pdfOutlineOpen}
+            closeOutlineOnNavigate={winWidth < BOTH_MIN_WIDTH}
+            onOutlineClose={closePdfOutline}
+            onOutlineAvailable={onPdfOutlineAvailable}
           />
         </section>
       </div>

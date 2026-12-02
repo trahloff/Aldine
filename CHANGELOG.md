@@ -116,6 +116,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - MCP `project_structure` returns `history`: the branch's last 10 commits
   with short hash, date, subject, the person and, for an assistant's
   commit, the client it came through.
+- The typeset PDF preview can show the PDF's native bookmarks as a navigable
+  outline, including nested entries.
 
 ### Fixed
 - The open-file tab strip is as tall as the preview's header beside it,

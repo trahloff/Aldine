@@ -90,6 +90,13 @@ test.describe('the editor never scrolls sideways', () => {
         await page.setViewportSize({ width: s.w, height: s.h });
         await openProject(page, id);
         await expectTypesetOk(page);
+        if (s.w === 900) {
+          const more = page.getByTestId('pdf-more');
+          await expect(more).toBeVisible();
+          await more.click();
+          await expect(page.getByTestId('pdf-more-bookmarks')).toBeVisible();
+          await page.keyboard.press('Escape');
+        }
         const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         expect(over).toBeLessThanOrEqual(0);
         // Typeset is the one button that must never be pushed out
