@@ -1,4 +1,4 @@
-import { EditorSelection, EditorState, Prec } from '@codemirror/state';
+import { EditorSelection, EditorState, Prec, type StateField } from '@codemirror/state';
 import type { Extension } from '@codemirror/state';
 import { EditorView, ViewPlugin, keymap } from '@codemirror/view';
 import { syntaxTree } from '@codemirror/language';
@@ -28,7 +28,17 @@ import {
   itemHome, listItemEnter, markerOn, paragraphEnter, selectConstructBackward, selectConstructForward, visibleLineAbove,
 } from './commands';
 import { chipClicked, clickSequence, retargetsClick } from './clicks';
+import { diagnosticBars } from '../diagnostics';
 import { resultKey } from './resultCommand';
+
+/** Problem bars: a problem inside a construct drawn whole is marked at the construct's first line. */
+const problemBars = diagnosticBars((state, pos) => {
+  let from: number | null = null;
+  state.field(atomicField).deco.between(pos, pos + 1, (f, t, d) => {
+    if (d.spec.closed && f <= pos && pos < t && (from === null || f < from)) from = f;
+  });
+  return from;
+}, [atomicField as StateField<unknown>]);
 
 /** The construct a chip drawn at `at` stands for, as the atomic decorations have it. */
 function chipRange(view: EditorView, at: number): { from: number; to: number } | null {
@@ -268,7 +278,7 @@ export { publishEditorFocus } from './remoteCarets';
 export function visualExtensions(deps: VisualDeps): Extension {
   setVisualContext(deps.projectId, deps.branch, deps.rootFile, deps.notify);
   return [
-    revealField, macroField, atomicField, atomicFiller, markPlugin, visualTheme, widgetClick, clickSequence, pasteLatex, katexLifecycle,
+    revealField, macroField, atomicField, atomicFiller, markPlugin, visualTheme, EditorView.editorAttributes.of({ class: 'cm-visual' }), problemBars, widgetClick, clickSequence, pasteLatex, katexLifecycle,
     deps.undoManager ? undoBoundary.of(() => deps.undoManager!.stopCapturing()) : [],
     // after atomicField: a mark of lower precedence than a widget wraps it
     pickedConstructs, peerOutlines(deps.awareness),

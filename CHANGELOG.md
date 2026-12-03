@@ -541,6 +541,56 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
     font with its count inside (it steps aside for a long query), previous,
     next and Done, all 44 px. The editor's toggles and the Replace switch
     are behind an options button.
+- Visual mode, from the same audit (drawing only; the text is never changed):
+  - A heading with the caret in it keeps its size: `\section{` and `}` show
+    small and grey beside the title instead of turning the line into a raw
+    macro, and Visual no longer draws bracket boxes. In Source the matching
+    bracket is a soft accent tint.
+  - Headings are 22, 18 and 16 px at weight 600 with more room above than
+    below, and a blank line is a short paragraph gap (shorter under a
+    heading) instead of a full empty line.
+  - Citations and references read as part of the sentence: accent text, a
+    citation in brackets, no box and no CITE or REF label (screen readers
+    still hear it). Only a key missing from the bibliography gets a dashed
+    box. The `~` before a reference or citation is drawn as the space it
+    typesets.
+  - A suggested edit is the old text struck through in grey and the new text
+    on a green tint, wrapping with the sentence. Accept and dismiss are on
+    the comment card that comes with the caret in the text or the new text,
+    or the pointer on either, in Source mode too; Alt+Enter goes into the
+    card and Escape back to the text.
+  - The comment card floats on the menu material with the author's initials
+    and how long ago, shows a suggestion as the edit it is, has Open in
+    Review as a link, and stays inside the editor's pane.
+  - The format bar has drawn Bold, Italic and Bulleted list icons that stay
+    pressed while the caret is in that style, then a Heading menu that names
+    the current block (Body, Section, …) and Contents, indented by level,
+    which hides while the sidebar's Outline shows the same headings. Below
+    the header it is one row that scrolls sideways when short of room, with
+    44 px rows on a phone.
+  - A table's buttons (Add row, Add column, Rows and columns…, Edit source,
+    12 px) show while the pointer or focus is in the table and take no
+    clicks while hidden; on a touch screen they come with a tapped cell and
+    take no room before. A booktabs table is drawn with its three rules
+    instead of a grid.
+  - The text column keeps its side margins in a narrow pane, and headings
+    and list items get the spacing and indent meant for them.
+  - A figure is a card at the column's width: the image, or "TikZ figure,
+    shown in the PDF" with a picture glyph, then its whole caption after a
+    bold "Figure.".
+  - The formula editor uses the menu material, the app's focus ring and
+    colours, and hides MathLive's keyboard toggle where there is a mouse.
+- The last typeset's errors and warnings are marked at their lines: a red
+  (or amber) bar on the line number in Source and beside the text in Visual,
+  and a tint on the line. The pointer on the bar, or F8 and Shift+F8 (next
+  and previous problem), opens a card with the message and **Show in
+  Problems**, which opens the list at that row. Marks stay with their lines
+  while you edit until the next typeset, and ignored warnings drop out.
+- The code gutter is quieter: small tabular line numbers, no rule beside
+  them, fold chevrons only under the pointer or on a folded block, and
+  wrapped lines stop at about 100 characters and keep clear of the pane's
+  edge, while the current line's band and clicks still span the pane. On a
+  phone the fold column is gone and the numbers are narrower.
 
 ## [1.26.0] — 2026-11-26
 

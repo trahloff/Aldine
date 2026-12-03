@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { createProject, openProject, cleanup, phoneMore } from './helpers';
+import { createProject, openProject, cleanup, phoneMore, typeset, autoTypesetItem } from './helpers';
 
 const DOC = [
   '\\section{Introduction}',
@@ -384,6 +384,8 @@ test.describe('visual editor', () => {
       let text = await (await request.get(`/api/projects/${id}/file?branch=main&path=main.tex`)).text();
       expect(text).toContain('a & beta');
       // add a row
+      // the table's tools take clicks once the pointer is in the table
+      await page.getByTestId('vis-table').first().locator('td').first().hover();
       await page.getByTestId('vis-table-addrow').click();
       await page.waitForTimeout(2500);
       text = await (await request.get(`/api/projects/${id}/file?branch=main&path=main.tex`)).text();
@@ -398,12 +400,19 @@ test.describe('visual editor', () => {
     try {
       await openProject(page, id);
       await page.locator('.cm-line', { hasText: 'More prose here.' }).click();
+      // Contents repeats the sidebar's Outline: it shows once the Outline is folded
+      await expect(page.getByTestId('outline-dropdown')).toHaveCount(0);
+      await page.getByTestId('outline-toggle').click();
       const dd = page.getByTestId('outline-dropdown');
-      await dd.focus();
-      await expect(dd.locator('option', { hasText: 'Introduction' })).toHaveCount(1);
-      await expect(dd.locator('option', { hasText: 'Details' })).toHaveCount(1);
+      await dd.click();
+      const menu = page.getByTestId('outline-menu');
+      await expect(menu.getByRole('menuitem', { name: 'Introduction' })).toHaveCount(1);
+      await expect(menu.getByRole('menuitem', { name: 'Details' })).toHaveCount(1);
+      // a subsection sits a step in from its section
+      const indent = (name: string) => menu.getByRole('menuitem', { name }).locator('.menu__text').evaluate((t) => parseFloat(getComputedStyle(t).paddingLeft));
+      expect(await indent('Details')).toBeGreaterThan(await indent('Introduction'));
       // a jump lands at the end of the heading's text; its source shows in the heading's type
-      await dd.selectOption({ value: '4' }); // Details, on line 4
+      await page.getByTestId('outline-item-4').click(); // Details, on line 4
       await expect(page.locator('.cm-content')).toBeFocused();
       await page.keyboard.type(' more');
       await expectStored(request, id, DOC.replace('{Details}', '{Details more}'));
@@ -431,7 +440,9 @@ test.describe('visual editor', () => {
       await page.locator('.cm-line', { hasText: 'Hello' }).click();
       await expect(page.getByTestId('vis-suggest')).toBeVisible();
       await expect(page.locator('.cm-vis-strike')).toContainText('More prose');
-      await page.getByTestId('vis-suggest-accept').click();
+      // accept is on the suggestion's card, which comes with the caret in its text
+      await page.locator('.cm-vis-strike').click();
+      await page.getByTestId('comment-tip').getByTestId('vis-suggest-accept').click();
       await page.waitForTimeout(2500);
       const text = await (await request.get(`/api/projects/${id}/file?branch=main&path=main.tex`)).text();
       expect(text).toContain('Less prose here.');
@@ -550,6 +561,8 @@ test.describe('visual editor: widgets, formulas and keys', () => {
       expected = expected.replace('a & b \\\\', 'a & beta \\\\');
       await expectStored(request, id, expected);
 
+      // the table's tools take clicks once the pointer is in the table
+      await page.getByTestId('vis-table').first().locator('td').first().hover();
       await page.getByTestId('vis-table-addrow').click();
       expected = expected.replace('c & d \\\\\n', 'c & d \\\\\n&  \\\\\n');
       await expectStored(request, id, expected);
@@ -565,6 +578,8 @@ test.describe('visual editor: widgets, formulas and keys', () => {
       expected = expected.replace('\\cite{knuth1984}', '\\cite{knuth1984,Z}');
       await expectStored(request, id, expected);
       await page.locator('.cm-line', { hasText: 'plain end' }).click();
+      // the table's tools take clicks once the pointer is in the table
+      await page.getByTestId('vis-table').first().locator('td').first().hover();
       await page.getByTestId('vis-table-source').click();
       await page.keyboard.type('Y');
       expected = expected.replace('a & beta', 'Ya & beta');
@@ -775,6 +790,8 @@ test.describe('visual editor: widgets, formulas and keys', () => {
       await expect(grid).not.toContainText('commented');
       await expect(grid).not.toContainText('[2pt]');
       await expect(grid.locator('td', { hasText: /^1$/ })).toHaveCount(1);
+      // the table's tools take clicks once the pointer is in the table
+      await page.getByTestId('vis-table').first().locator('td').first().hover();
       await page.getByTestId('vis-table-addcol').click();
       await expectStored(request, id, doc
         .replace('{|l|c|}', '{|l|c|l|}')
@@ -883,7 +900,8 @@ test.describe('visual editor: widgets, formulas and keys', () => {
 
       await page.locator('.cm-line', { hasText: 'Methods' }).click();
       await page.keyboard.press('End');
-      await page.getByTestId('format-toolbar').getByLabel('Heading level').selectOption('1');
+      await page.getByTestId('fmt-heading').click();
+      await page.getByTestId('fmt-heading-1').click();
       await expect(page.locator('.cm-content')).toBeFocused();
       await page.keyboard.press('Enter');
       await page.keyboard.type('We did things.');
@@ -1071,7 +1089,7 @@ test.describe('visual editor: widgets, formulas and keys', () => {
       await expect(figures.nth(0).getByTestId('vis-figure-img')).toHaveAttribute('alt', '');
       await expect.poll(() => figures.nth(0).getByTestId('vis-figure-img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
       await expect(figures.nth(1).getByTestId('vis-figure-img')).toHaveAttribute('src', /^data:image\/png/, { timeout: 15_000 });
-      await expect(figures.nth(2)).toContainText('Figure: Two panels');
+      await expect(figures.nth(2)).toContainText('Figure. Two panels');
       // a replaced figure shows its new bytes, without a reload
       const first = figures.nth(0).getByTestId('vis-figure-img');
       const firstSrc = await first.getAttribute('src');
@@ -1397,10 +1415,11 @@ test.describe('visual editor: widgets, formulas and keys', () => {
         },
       });
       await openProject(page, id);
-      await page.locator('.cm-line', { hasText: 'Hello' }).click();
-      const accept = page.getByTestId('vis-suggest-accept');
+      await page.locator('.cm-vis-strike').click();
+      const accept = page.getByTestId('comment-tip').getByTestId('vis-suggest-accept');
       await expect(accept).toHaveAttribute('aria-label', 'Accept suggestion: Less prose');
       await accept.focus();
+      await expect(accept).toBeFocused();
       await page.keyboard.press('Enter');
       await expectStored(request, id, DOC.replace('More prose here.', 'Less prose here.'));
     } finally {
@@ -1414,7 +1433,8 @@ test.describe('visual editor: widgets, formulas and keys', () => {
       await openProject(page, id);
       await page.locator('.cm-line', { hasText: 'plain end' }).click();
       await expect(page.getByTestId('vis-math').locator('math')).toHaveCount(1);
-      await expect(page.getByTestId('vis-chip-cite').locator('.cm-vis-sr')).toHaveText(/^Citation:\s*$/);
+      // the seed's bibliography has no key k: the chip says so too
+      await expect(page.getByTestId('vis-chip-cite').locator('.cm-vis-sr')).toHaveText(/^Citation, not in the bibliography:\s*$/);
       await expect(page.locator('.cm-content')).toHaveAttribute('aria-label', 'Text of main.tex');
     } finally {
       await cleanup(request, id);
@@ -1494,10 +1514,14 @@ test.describe('visual editor: wrapped cells, new rows, collaborators in a table,
       await page.locator('.cm-line', { hasText: 'plain end' }).click();
       const grids = page.getByTestId('vis-table');
       await expect(grids).toHaveCount(2);
+      // the table's tools take clicks once the pointer is in the table
+      await grids.nth(0).locator('td').first().hover();
       await grids.nth(0).getByTestId('vis-table-addrow').click();
       let expected = doc.replace('c & d\n', 'c & d \\\\\n&  \\\\\n');
       await expectStored(request, id, expected);
       await expect(grids.nth(0).locator('tr')).toHaveCount(3);
+      // the table's tools take clicks once the pointer is in the table
+      await grids.nth(1).locator('td').first().hover();
       await grids.nth(1).getByTestId('vis-table-addrow').click();
       expected = expected.replace('first\\\\second\\end', 'first\\\\second \\\\ \\\\\\end');
       await expectStored(request, id, expected);
@@ -1735,7 +1759,10 @@ test.describe('visual editor: pastes, escapes, keys and formulas', () => {
       await page.keyboard.press('Home');
       for (let i = 0; i < 90; i++) await page.keyboard.press('ArrowRight');
       await page.keyboard.press('End');
-      await page.locator('.cm-line.cm-vis-h1').click();
+      // on the title's text: the line's middle is past a revealed heading's end
+      const h1 = page.locator('.cm-line.cm-vis-h1');
+      const hb = (await h1.boundingBox())!;
+      await h1.click({ position: { x: 20, y: hb.height - 12 } });
       await expect(page.locator('.cm-content')).toContainText('\\label{sec:costs}');
       await page.waitForTimeout(2500);
       expect(await stored(request, id)).toBe(doc);
@@ -1784,7 +1811,8 @@ test.describe('visual editor: pastes, escapes, keys and formulas', () => {
       await page.locator('.cm-line', { hasText: 'plain end' }).click();
       await page.keyboard.press('End');
       await page.keyboard.press('Enter');
-      await page.getByTestId('format-toolbar').getByLabel('Heading level').selectOption('1');
+      await page.getByTestId('fmt-heading').click();
+      await page.getByTestId('fmt-heading-1').click();
       await expect(page.locator('.cm-content')).toBeFocused();
       await page.keyboard.type('New');
       expected = expected.replace('plain end\n', 'plain end\n\\section{New}\n');
@@ -1868,10 +1896,19 @@ test.describe('visual editor on a phone (VIS-21)', () => {
       expect(popBottom).toBeLessThanOrEqual(limit);
       await page.getByTestId('math-popover-source').tap();
       await page.locator('.cm-line', { hasText: 'plain end' }).tap();
+      // without a pointer the table's tools take no room until a cell has focus
+      await expect(page.getByTestId('vis-table-addrow')).toBeHidden();
+      await page.getByTestId('vis-table').locator('td').first().tap();
       for (const testid of ['vis-table-addrow', 'vis-table-addcol', 'vis-table-source']) {
         const box = (await page.getByTestId(testid).boundingBox())!;
         expect(box.height, testid).toBeGreaterThanOrEqual(24);
       }
+      // the tools stay for the next tap after one of them redrew the table
+      await page.getByTestId('vis-table-addrow').tap();
+      await expect(page.getByTestId('vis-table').locator('tr')).toHaveCount(2);
+      await expect(page.getByTestId('vis-table-addrow')).toBeVisible();
+      // the caret back in plain text, out of the table and the formula
+      await page.locator('.cm-line', { hasText: 'plain end' }).tap();
       // the editing mode is in the toolbar's … sheet on a phone, a row a thumb can hit
       await expect(page.getByTestId('mode-toggle')).toBeHidden();
       await page.getByTestId('toolbar-more').tap();
@@ -1885,6 +1922,8 @@ test.describe('visual editor on a phone (VIS-21)', () => {
       await page.getByTestId('toolbar-more').tap();
       await expect(page.getByTestId('toolbar-more-sheet').getByTestId('more-mode')).toHaveText('Switch to Visual editing');
       await page.getByTestId('toolbar-more-sheet').getByTestId('more-mode').tap();
+      // a sheet's tap can reach the text under it and leave the caret in the formula; out of it, it is drawn
+      await page.locator('.cm-line', { hasText: 'plain end' }).tap();
       await expect(page.getByTestId('vis-math')).toHaveCount(1);
     } finally {
       await cleanup(request, id);
@@ -2246,6 +2285,307 @@ test.describe('visual editor: what shows as source (vis-1, vis-2, vis-4, vis-5, 
       await page.keyboard.press('Escape');
       await page.locator('.cm-line', { hasText: 'plain end' }).click();
       expect(await drawn(page)).not.toContain('\\label');
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+});
+
+test.describe('visual surface (design audit 2026-12, batch 7)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem('aldine.editorMode', 'visual'));
+  });
+
+  test('headings keep their spacing and list items their indent, over the editor\'s own line padding', async ({ page, request }) => {
+    const doc = '\\section{Head}\nText.\n\\begin{itemize}\n\\item One\n\\end{itemize}\nplain end\n';
+    const id = await seedDoc(request, 'Visual Spacing', doc);
+    try {
+      await openProject(page, id);
+      await page.locator('.cm-line', { hasText: 'plain end' }).click();
+      const px = (sel: string, prop: 'paddingTop' | 'paddingBottom' | 'paddingLeft') =>
+        page.locator(sel).first().evaluate((el, p) => parseFloat(getComputedStyle(el)[p as 'paddingTop']), prop);
+      // 1.4em of a 22px heading above it, 0.25em below
+      expect(await px('.cm-line.cm-vis-h1', 'paddingTop')).toBeGreaterThan(28);
+      expect(await px('.cm-line.cm-vis-h1', 'paddingBottom')).toBeGreaterThan(4);
+      // 1.4em of the 16px text
+      expect(await px('.cm-line.cm-vis-li', 'paddingLeft')).toBeGreaterThan(20);
+      expect(await px('.cm-content', 'paddingLeft')).toBeGreaterThanOrEqual(16);
+      expect(await stored(request, id)).toBe(doc);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('the format bar shows what is on at the caret', async ({ page, request }) => {
+    const id = await seedDoc(request, 'Visual Pressed', 'Plain \\textbf{bold} and \\textit{slanted} text.\nplain end\n');
+    try {
+      await openProject(page, id);
+      await page.locator('.cm-line', { hasText: 'plain end' }).click();
+      const bold = page.getByTestId('fmt-bold');
+      const italic = page.getByTestId('fmt-italic');
+      await expect(bold).toHaveAttribute('aria-pressed', 'false');
+      await page.locator('.cm-vis-b').click();
+      await expect(bold).toHaveAttribute('aria-pressed', 'true');
+      await expect(italic).toHaveAttribute('aria-pressed', 'false');
+      await page.locator('.cm-vis-i').click();
+      await expect(italic).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('fmt-heading')).toHaveText('Body');
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('a table\'s tools take no clicks until the pointer or focus is in the table', async ({ page, request }) => {
+    const id = await seedDoc(request, 'Visual Table Bar', 'Before.\n\\begin{tabular}{ll}\n\\toprule\na & b \\\\\n\\bottomrule\n\\end{tabular}\nplain end\n');
+    try {
+      await openProject(page, id);
+      await page.locator('.cm-line', { hasText: 'plain end' }).click();
+      const add = page.getByTestId('vis-table-addrow');
+      const style = () => add.evaluate((b) => { const bar = b.parentElement!; const cs = getComputedStyle(bar); return `${cs.opacity} ${cs.pointerEvents}`; });
+      expect(await style()).toBe('0 none');
+      await expect(page.getByTestId('vis-table')).toHaveClass(/cm-vis-table--booktabs/);
+      await page.getByTestId('vis-table').locator('td').first().hover();
+      await expect.poll(style).toBe('1 auto');
+      await expect(add).toHaveText('Add row');
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('a citation whose key the bibliography has is spoken as a citation', async ({ page, request }) => {
+    const id = await seedDoc(request, 'Visual Cite Spoken', 'See \\cite{knuth1984}.\nplain end\n');
+    try {
+      await openProject(page, id);
+      await page.locator('.cm-line', { hasText: 'plain end' }).click();
+      const chip = page.getByTestId('vis-chip-cite');
+      await expect(chip).toContainText('Knuth 1984');
+      await expect(chip.locator('.cm-vis-sr')).toHaveText(/^Citation:\s*$/);
+      await expect(chip).not.toHaveClass(/cm-vis-chip--missing/);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('a suggestion\'s new text opens its card, and Alt+Enter goes into it', async ({ page, request }) => {
+    const doc = 'Hello there.\nMore prose here.\nplain end\n';
+    const id = await seedDoc(request, 'Visual Suggest Card', doc);
+    try {
+      await request.post(`/api/projects/${id}/comments`, {
+        data: {
+          branch: 'main', file: 'main.tex',
+          anchor: { from: doc.indexOf('More prose'), to: doc.indexOf('More prose') + 'More prose'.length, quote: 'More prose' },
+          body: 'tighten this', suggestion: 'Less prose', author: 'Reviewer',
+        },
+      });
+      await openProject(page, id);
+      await page.locator('.cm-line', { hasText: 'plain end' }).click();
+      await expect(page.locator('del.cm-vis-strike')).toHaveText('More prose');
+      await page.getByTestId('vis-suggest').click();
+      const card = page.getByTestId('comment-tip');
+      await expect(card).toHaveAttribute('role', 'group');
+      await expect(card).toHaveAttribute('aria-label', 'Suggestion by Reviewer');
+      await page.keyboard.press('Alt+Enter');
+      await expect(card.getByTestId('vis-suggest-accept')).toBeFocused();
+      // Escape: the button's tooltip first, if it shows (WCAG 1.4.13), then the card
+      await page.keyboard.press('Escape');
+      if (await card.count()) await page.keyboard.press('Escape');
+      await expect(card).toHaveCount(0);
+      await expect(page.locator('.cm-content')).toBeFocused();
+      expect(await stored(request, id)).toBe(doc);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+});
+
+test.describe('visual surface: wide tables and cards that keep focus', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem('aldine.editorMode', 'visual'));
+  });
+  const TABLE = 'Table text.\n\\begin{tabular}{llll}\n\\toprule\nDesign & Apply & Merge & Metadata \\\\\n\\midrule\nOT (central) & $O(1)$ & $O(c)$ & $O(1)$ \\\\\nList CRDT & $O(\\log n)$ & $O(\\log n)$ & $O(n)$ \\\\\n\\bottomrule\n\\end{tabular}\nplain end\n';
+  for (const [width, height] of [[390, 844], [1024, 768]] as const) {
+    test(`a four-column table scrolls in its own box, never the pane, at ${width}`, async ({ page, request }) => {
+      await page.setViewportSize({ width, height });
+      const id = await seedDoc(request, `Visual Wide Table ${width}`, TABLE);
+      try {
+        await openProject(page, id);
+        await expect(page.getByTestId('vis-table')).toBeVisible();
+        await page.waitForTimeout(500);
+        const { scroll, client } = await page.locator('.cm-scroller').evaluate((s) => ({ scroll: s.scrollWidth, client: s.clientWidth }));
+        expect(scroll).toBeLessThanOrEqual(client);
+      } finally {
+        await cleanup(request, id);
+      }
+    });
+  }
+
+  test('the suggestion card keeps the focus while someone else types elsewhere', async ({ page, request, browser }) => {
+    const doc = 'Hello there.\nMore prose here.\nplain end\n';
+    const id = await seedDoc(request, 'Visual Card Focus', doc);
+    try {
+      await request.post(`/api/projects/${id}/comments`, {
+        data: {
+          branch: 'main', file: 'main.tex',
+          anchor: { from: doc.indexOf('More prose'), to: doc.indexOf('More prose') + 'More prose'.length, quote: 'More prose' },
+          body: 'tighten this', suggestion: 'Less prose', author: 'Reviewer',
+        },
+      });
+      const other = await browser.newContext({ storageState: await page.context().storageState() });
+      const B = await other.newPage();
+      await B.addInitScript(() => window.localStorage.setItem('aldine.editorMode', 'source'));
+      await openProject(page, id);
+      await openProject(B, id);
+      await page.locator('.cm-vis-strike').click();
+      await page.keyboard.press('Alt+Enter');
+      const accept = page.getByTestId('comment-tip').getByTestId('vis-suggest-accept');
+      await expect(accept).toBeFocused();
+      // another person types on a line above the suggestion
+      await B.locator('.cm-line', { hasText: 'Hello there.' }).click();
+      await B.keyboard.press('End');
+      await B.keyboard.type(' Typed by B.');
+      await expect(page.locator('.cm-content')).toContainText('Typed by B.');
+      await expect(accept).toBeFocused();
+      await other.close();
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+});
+
+test.describe('problems at their lines (VIS-15)', () => {
+  const DOC = '\\documentclass{article}\n\\begin{document}\nFirst.\n\\undefinedmacro\nLast.\n\\end{document}\n';
+  /** Typesets once by hand, auto-typeset off so no later run places the marks again. */
+  const typesetOnce = async (page: import('@playwright/test').Page) => {
+    const item = await autoTypesetItem(page);
+    if ((await item.getAttribute('aria-checked')) === 'true') await item.click();
+    else await page.keyboard.press('Escape');
+    await typeset(page);
+    await expect(page.getByTestId('pdf-status')).toContainText(/error/i, { timeout: 120_000 });
+  };
+
+  test('Source: a bar on the line number, its card with Show in Problems, and F8', async ({ page, request }) => {
+    await page.addInitScript(() => window.localStorage.setItem('aldine.editorMode', 'source'));
+    const id = await seedDoc(request, 'Problems Source', DOC);
+    try {
+      await openProject(page, id);
+      const numbers = page.locator('.cm-lineNumbers');
+      const before = await numbers.evaluate((g) => g.getBoundingClientRect().width);
+      await typesetOnce(page);
+      const mark = page.locator('.cm-lineNumbers .cm-diag-gl--error');
+      await expect(mark).toHaveText('4');
+      // the mark is drawn on the line number, in no column of its own
+      expect(await numbers.evaluate((g) => g.getBoundingClientRect().width)).toBe(before);
+      await expect(page.locator('.cm-diag-gutter')).toHaveCount(0);
+      await expect(page.locator('.cm-line.cm-diag-line--error')).toContainText('\\undefinedmacro');
+      await mark.hover();
+      const tip = page.getByTestId('diag-tip');
+      await expect(tip).toContainText(/Undefined control sequence/);
+      await expect(tip).toHaveAttribute('role', 'group');
+      await tip.getByTestId('diag-tip-show').click();
+      await expect.poll(() => page.evaluate(() => (document.activeElement?.closest('[data-problem-line]') as HTMLElement | null)?.dataset.problemLine)).toBe('4');
+      // the keyboard: F8 goes to the line and into its card, Escape back to the text
+      await page.locator('.cm-line', { hasText: 'First.' }).click();
+      await page.keyboard.press('F8');
+      await expect(tip.getByTestId('diag-tip-show')).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(tip).toHaveCount(0);
+      await expect(page.locator('.cm-content')).toBeFocused();
+      expect(await stored(request, id)).toBe(DOC);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('a mark stays on its line when lines are added above, through a file-list reload', async ({ page, request }) => {
+    await page.addInitScript(() => window.localStorage.setItem('aldine.editorMode', 'source'));
+    const id = await seedDoc(request, 'Problems Moved', DOC);
+    try {
+      await openProject(page, id);
+      await typesetOnce(page);
+      const mark = page.locator('.cm-lineNumbers .cm-diag-gl--error');
+      await expect(mark).toHaveText('4');
+      await page.locator('.cm-line', { hasText: 'First.' }).click();
+      await page.keyboard.press('Home');
+      await page.keyboard.type('One.\nTwo.\n');
+      await expect(mark).toHaveText('6');
+      await expectStored(request, id, DOC.replace('First.', 'One.\nTwo.\nFirst.'));
+      // the page coming back to the front reloads the file list
+      const listed = page.waitForResponse((r) => /\/api\/projects\/[^/]+\/files/.test(r.url()));
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await listed;
+      await page.waitForTimeout(500);
+      await expect(mark).toHaveText('6');
+      await expect(page.locator('.cm-line.cm-diag-line--error')).toContainText('\\undefinedmacro');
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('Visual: a bar beside the line, named, opens the card; the paragraph itself does not', async ({ page, request }) => {
+    await page.addInitScript(() => window.localStorage.setItem('aldine.editorMode', 'visual'));
+    const id = await seedDoc(request, 'Problems Visual', DOC);
+    try {
+      await openProject(page, id);
+      await typesetOnce(page);
+      const bar = page.getByTestId('diag-bar');
+      await expect(bar).toHaveCount(1);
+      await expect(bar).toHaveAttribute('aria-label', /^Error on line 4: .*Undefined control sequence/);
+      await page.locator('.cm-line', { hasText: 'undefinedmacro' }).hover();
+      await page.waitForTimeout(800);
+      await expect(page.getByTestId('diag-tip')).toHaveCount(0);
+      await bar.hover();
+      await expect(page.getByTestId('diag-tip')).toContainText(/Undefined control sequence/);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('Visual: a problem inside a drawn table is marked at the table', async ({ page, request }) => {
+    await page.addInitScript(() => window.localStorage.setItem('aldine.editorMode', 'visual'));
+    const doc = '\\documentclass{article}\n\\begin{document}\nBefore.\n\\begin{tabular}{ll}\na & \\undefinedmacro b \\\\\n\\end{tabular}\nplain end\n\\end{document}\n';
+    const id = await seedDoc(request, 'Problems In Table', doc);
+    try {
+      await openProject(page, id);
+      await typesetOnce(page);
+      await expect(page.getByTestId('vis-table')).toBeVisible();
+      const bar = page.getByTestId('diag-bar');
+      await expect(bar).toHaveCount(1);
+      await expect(bar).toHaveAttribute('aria-label', /^Error on line 5: /);
+      await bar.hover();
+      await expect(page.getByTestId('diag-tip')).toContainText(/Undefined control sequence/);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('the palette has Next problem, F8', async ({ page, request }) => {
+    await page.addInitScript(() => window.localStorage.setItem('aldine.editorMode', 'source'));
+    const id = await seedDoc(request, 'Problems Palette', DOC);
+    try {
+      await openProject(page, id);
+      await typesetOnce(page);
+      await page.getByTestId('palette-open').click();
+      await page.getByTestId('palette-input').fill('next problem');
+      await expect(page.getByTestId('palette-item-next-problem')).toContainText('F8');
+      await page.getByTestId('palette-item-next-problem').click();
+      await expect(page.getByTestId('diag-tip').getByTestId('diag-tip-show')).toBeFocused();
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+});
+
+test.describe('the code gutter on a phone (MOB-20)', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('has no fold column and leaves the text most of the width', async ({ page, request }) => {
+    await page.addInitScript(() => window.localStorage.setItem('aldine.editorMode', 'source'));
+    const id = await seedDoc(request, 'Phone Gutter', '\\begin{itemize}\n\\item One\n\\end{itemize}\nplain end\n');
+    try {
+      await openProject(page, id);
+      await expect(page.locator('.cm-foldGutter')).toBeHidden();
+      const left = await page.locator('.cm-line', { hasText: 'plain end' }).evaluate((l) => l.getBoundingClientRect().left);
+      expect(left).toBeLessThan(48);
     } finally {
       await cleanup(request, id);
     }

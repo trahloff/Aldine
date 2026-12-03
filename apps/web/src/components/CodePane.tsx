@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
-import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, rectangularSelection, highlightSpecialChars, Decoration, DecorationSet } from '@codemirror/view';
+import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, rectangularSelection, highlightSpecialChars, tooltips, Decoration, DecorationSet } from '@codemirror/view';
 import { EditorState, StateField, StateEffect, Compartment, Prec } from '@codemirror/state';
 import { indentOnInput, indentUnit, bracketMatching, foldGutter, syntaxHighlighting, defaultHighlightStyle } from '@codemirror/language';
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
@@ -23,7 +23,7 @@ import { setComments, CommentRange } from '../editor/commentsEffect';
 import { visualExtensions, editAtCursor, publishEditorFocus, recordOwnCopies, type VisualDeps } from '../editor/visual';
 import { agentHighlight } from '../editor/agentHighlight';
 import { agentMarks, setAgentSeen } from '../editor/agentMarks';
-import { toggleStyle, setSectionLevel, toggleItemize } from '../editor/visual/commands';
+import { toggleStyle, setSectionLevel, toggleItemize, formatStateAt, sameFormatState, type FormatState } from '../editor/visual/commands';
 import { commentRangesField } from '../editor/visual/suggestions';
 import { commentTips } from '../editor/commentTips';
 import { closeBeginBrace, closeBeginBraceInput, endCompletionSource, enterAtBeginKey } from '../editor/beginEnv';
@@ -43,6 +43,8 @@ import { jumpEffects, jumpHold } from '../editor/jumpHold';
 import { titleBlockJump } from '../editor/titleBlock';
 import { watchSync, reconnectProvider, type SyncState } from '../editor/syncStatus';
 import { citationEdit } from '../editor/citeInsert';
+import { diagnostics as diagnosticsExt, diagnosticNumberHandlers, setDiagnostics, setHiddenDiagnostics, stepDiagnostic, type Diagnostic } from '../editor/diagnostics';
+import { foldMarker } from '../editor/foldMarker';
 
 export type EditorMode = 'source' | 'visual';
 
@@ -141,6 +143,8 @@ export interface CodePaneHandle {
   selectAllMatches(): boolean;
   /** The Go to line prompt above the text. */
   gotoLinePrompt(): void;
+  /** The caret to the next (1) or previous (-1) line the last typeset marked, its card open; false when none is marked. */
+  stepProblem(dir: 1 | -1): boolean;
   /** Runs `format` on the document's text and indent unit, then applies only
    *  the characters that differ, in one undo step of its own. 'stale': the
    *  document changed before `format` answered, and nothing was applied;
@@ -151,7 +155,11 @@ export interface CodePaneHandle {
 
 /** Comment highlight decorations, updatable via an effect and tracking edits.
  *  Each carries its comment's id, which editor/commentTips and the tests read. */
-const commentMark = (r: CommentRange) => Decoration.mark({ class: r.resolved ? 'cm-comment-range cm-comment-resolved' : 'cm-comment-range', attributes: { 'data-comment-id': r.id } });
+const commentMark = (r: CommentRange) => Decoration.mark({
+  // an open suggestion is drawn as the edit it proposes, not as a comment (suggestions.ts, app.css)
+  class: r.resolved ? 'cm-comment-range cm-comment-resolved' : r.suggestion != null ? 'cm-comment-range cm-comment-range--suggestion' : 'cm-comment-range',
+  attributes: { 'data-comment-id': r.id },
+});
 const commentField = StateField.define<DecorationSet>({
   create() { return Decoration.none; },
   update(deco, tr) {
@@ -244,6 +252,17 @@ interface Props {
   manualCommits?: boolean;
   /** A paste that carries only an image; true when it is taken care of. */
   onPasteImage?(image: File): boolean;
+  /** The last typeset's problems in this file, marked at their lines. */
+  diagnostics?: Diagnostic[];
+  /** The typeset the diagnostics come from: they are placed again only for a new one, or when they
+   *  change; otherwise the marks stay where edits since moved them. */
+  diagnosticsRun?: unknown;
+  /** Messages of the warnings this project ignores: their marks are left out. */
+  hiddenDiagnostics?: readonly string[];
+  /** "Show in Problems" on a problem's card. */
+  onShowProblems?(line: number): void;
+  /** What the format bar shows as on at the caret, whenever that changes. */
+  onFormatState?(state: FormatState): void;
 }
 
 /** Approximate word count for LaTeX prose: strips comments, commands, math. */
@@ -257,6 +276,13 @@ export function latexWordCount(src: string): number {
   const words = stripped.match(/[\p{L}\p{N}][\p{L}\p{N}'’\-]*/gu);
   return words ? words.length : 0;
 }
+
+const NO_DIAGNOSTICS: Diagnostic[] = [];
+const NO_HIDDEN: readonly string[] = [];
+
+/** Source mode's own: wrapped lines under their indentation, \begin completion, and the
+ *  matching bracket (Visual draws its braces as the construct, so it has none). */
+const sourceExtensions = [wrapIndent, enterAtBeginKey, bracketMatching()];
 
 const aldineTheme = EditorView.theme({
   '&': { backgroundColor: 'var(--bg-panel)', color: 'var(--text)' },
@@ -298,11 +324,11 @@ function headingAt(entries: OutlineEntry[], line: number): number {
 const sameOutline = (a: OutlineEntry[], b: OutlineEntry[]) =>
   a.length === b.length && a.every((h, i) => h.line === b[i].line && h.level === b[i].level && h.title === b[i].title && h.pos === b[i].pos);
 
-const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId, branch, filePath, rootFile, onUsers, onDocChanged, onStats, spellcheck = false, spellLang = '', onOutline, vim = false, onWrite, onAccessDenied, mode = 'source', identity, readOnly = false, onSync, onScope, onOpenComment, onCommentCaret, agentSeenAt = null, changeMarks = false, baselineVersion = 0, manualCommits = false, onFormat, onAgentWait, onPasteImage }, ref) {
+const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId, branch, filePath, rootFile, onUsers, onDocChanged, onStats, spellcheck = false, spellLang = '', onOutline, vim = false, onWrite, onAccessDenied, mode = 'source', identity, readOnly = false, onSync, onScope, onOpenComment, onCommentCaret, agentSeenAt = null, changeMarks = false, baselineVersion = 0, manualCommits = false, onFormat, onAgentWait, onPasteImage, diagnostics = NO_DIAGNOSTICS, diagnosticsRun, hiddenDiagnostics = NO_HIDDEN, onShowProblems, onFormatState }, ref) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
-  const cbRef = useRef({ onDocChanged, onStats, onWrite, onAccessDenied, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage });
-  cbRef.current = { onDocChanged, onStats, onWrite, onAccessDenied, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage };
+  const cbRef = useRef({ onDocChanged, onStats, onWrite, onAccessDenied, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage, onShowProblems, onFormatState });
+  cbRef.current = { onDocChanged, onStats, onWrite, onAccessDenied, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage, onShowProblems, onFormatState };
   const providerRef = useRef<HocuspocusProvider | null>(null);
   const toast = useToast();
   const toastRef = useRef(toast);
@@ -313,6 +339,12 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
   const baselineRef = useRef<DiffBaseline | null>(null);
   const readOnlyRef = useRef<{ comp: Compartment; ydoc: Y.Doc; on: boolean } | null>(null);
   const lastCommentRanges = useRef<CommentRange[]>([]);
+  const diagRef = useRef({ list: diagnostics, hidden: hiddenDiagnostics });
+  diagRef.current = { list: diagnostics, hidden: hiddenDiagnostics };
+  const diagRunRef = useRef(diagnosticsRun);
+  diagRunRef.current = diagnosticsRun;
+  /** What the marks were last placed from: a run and its list's content. */
+  const diagPlaced = useRef<{ run: unknown; content: string } | null>(null);
   const agentSeenRef = useRef(agentSeenAt);
   agentSeenRef.current = agentSeenAt;
   const syncedRef = useRef(false);
@@ -489,6 +521,12 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       const view = viewRef.current;
       return view ? selectAllMatches(view) : false;
     },
+    stepProblem(dir) {
+      const view = viewRef.current;
+      if (!view) return false;
+      view.focus();
+      return stepDiagnostic(dir)(view);
+    },
     gotoLinePrompt() {
       const view = viewRef.current;
       if (view) gotoLineTop(view);
@@ -517,6 +555,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
   useLayoutEffect(() => {
     if (!hostRef.current) return;
     let statsTimer: ReturnType<typeof setTimeout> | null = null;
+    let lastFormat: FormatState | null = null;
     let outlineTimer: ReturnType<typeof setTimeout> | null = null;
     let outline: { entries: OutlineEntry[]; current: number } | null = null;
     // Read again only after the typing stops: the whole file is parsed for it.
@@ -612,18 +651,19 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
           // first, though its own precedence already puts it ahead of every keymap
           vimComp.of((vim && vimIfLoaded()) || []),
           vimWrite.of(() => cbRef.current.onWrite?.()),
-          lineNumbers(),
+          lineNumbers({ domEventHandlers: diagnosticNumberHandlers }),
+          // The typeset's problems: a gutter bar in Source, beside the text in Visual.
+          diagnosticsExt((line) => cbRef.current.onShowProblems?.(line)),
           // Visual hides the gutters: the marks are a Source view only.
           diffComp.of(changeMarks && mode === 'source' ? diffGutter(provider.isSynced ? baselineRef.current : null, manualCommits ? 'commit' : 'checkpoint') : []),
           highlightActiveLineGutter(),
           highlightSpecialChars(),
-          foldGutter(),
+          foldGutter({ markerDOM: foldMarker }),
           drawSelection(),
           EditorState.allowMultipleSelections.of(true),
           indentOnInput(),
           syntaxHighlighting(aldineHighlight),
           syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
-          bracketMatching(),
           closeBrackets(),
           latexCloseBrackets(filePath),
           rectangularSelection(),
@@ -682,6 +722,8 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
           ]),
           EditorView.updateListener.of((u) => {
             if (u.docChanged || u.selectionSet) {
+              const fs = formatStateAt(u.state, u.state.selection.main.head);
+              if (!lastFormat || !sameFormatState(fs, lastFormat)) { lastFormat = fs; cbRef.current.onFormatState?.(fs); }
               if (statsTimer) clearTimeout(statsTimer);
               statsTimer = setTimeout(() => {
                 const state = viewRef.current?.state;
@@ -709,13 +751,15 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
           commentTips((id) => cbRef.current.onOpenComment?.(id), (id) => cbRef.current.onCommentCaret?.(id)),
           flashField,
           aldineTheme,
+          // cards (comments, problems, completions) place and flip inside the editor, never over the next pane
+          tooltips({ tooltipSpace: (view) => view.dom.getBoundingClientRect() }),
           EditorView.lineWrapping,
           // browser-native spellcheck on prose (only meaningful for .tex/.md)
           spellComp.of(spellcheckExtension(spellcheck, spellLang, filePath)),
           EditorView.contentAttributes.of({ 'aria-label': `Text of ${filePath}` }),
           readOnlyComp.of(readOnly ? readOnlyDoc(ydoc) : []),
           loadGate.of(provider.isSynced ? [] : readOnlyDoc(ydoc)),
-          modeComp.of(mode === 'visual' ? visualExtensions(deps) : [wrapIndent, enterAtBeginKey]),
+          modeComp.of(mode === 'visual' ? visualExtensions(deps) : sourceExtensions),
           yCollab(ytext, awareness, { undoManager }),
           publishEditorFocus(awareness),
           agentMarks(ydoc, ytext, agentSeenRef.current),
@@ -768,6 +812,8 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       reportOutline(true);
       // Re-anchor comments against the now-populated doc: a push that arrived
       // before the Yjs sync ran against an empty document.
+      diagPlaced.current = { run: diagRunRef.current, content: JSON.stringify(diagRef.current.list) };
+      view.dispatch({ effects: [setDiagnostics.of(diagRef.current.list), setHiddenDiagnostics.of(diagRef.current.hidden)] });
       if (lastCommentRanges.current.length) {
         view.dispatch({ effects: setComments.of(lastCommentRanges.current.map((r) => reanchor(view.state.doc, r))) });
       }
@@ -843,6 +889,22 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     viewRef.current?.dispatch({ effects: setAgentSeen.of(agentSeenAt) });
   }, [agentSeenAt]);
 
+  // Placed again only for a new typeset or a changed list: a list that is only a new array
+  // (the file list reloaded) would put the marks back on the lines edits have since moved.
+  const diagContent = JSON.stringify(diagnostics);
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view || !syncedRef.current) return;
+    const placed = diagPlaced.current;
+    if (placed && placed.run === diagnosticsRun && placed.content === diagContent) return;
+    diagPlaced.current = { run: diagnosticsRun, content: diagContent };
+    view.dispatch({ effects: setDiagnostics.of(diagRef.current.list) });
+  }, [diagnosticsRun, diagContent]);
+  const hiddenContent = JSON.stringify(hiddenDiagnostics);
+  useEffect(() => {
+    viewRef.current?.dispatch({ effects: setHiddenDiagnostics.of(diagRef.current.hidden) });
+  }, [hiddenContent]);
+
   useEffect(() => {
     const view = viewRef.current, rc = reconfRef.current;
     if (!view || !rc) return;
@@ -869,7 +931,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
   useEffect(() => {
     const view = viewRef.current, rc = reconfRef.current;
     if (!view || !rc) return;
-    view.dispatch({ effects: rc.modeComp.reconfigure(mode === 'visual' ? visualExtensions(rc.deps) : [wrapIndent, enterAtBeginKey]) });
+    view.dispatch({ effects: rc.modeComp.reconfigure(mode === 'visual' ? visualExtensions(rc.deps) : sourceExtensions) });
   }, [mode]);
   useEffect(() => {
     const view = viewRef.current, rc = reconfRef.current;

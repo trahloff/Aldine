@@ -12,6 +12,8 @@ import About from '../components/About';
 import FileTree, { stemEnd } from '../components/FileTree';
 import { KEEP_FILE, within } from '../util/fileTree';
 import CodePane, { CodePaneHandle, EditorMode, type AgentWaitNotice } from '../components/CodePane';
+import type { Diagnostic } from '../editor/diagnostics';
+import type { FormatState } from '../editor/visual/commands';
 import { setVisualEngine, setVisualFiles } from '../editor/visual/context';
 import { closeParkedDocs } from '../editor/docCache';
 import PdfPane, { PdfPaneHandle, type PdfFit } from '../components/PdfPane';
@@ -60,7 +62,7 @@ import { PluginPanelFrame } from '../components/Panel';
 import { useAppearance } from '../theme';
 import { appearanceCommands } from '../components/Appearance';
 import { useDocumentTitle } from '../util/documentTitle';
-import { FORMAT_DOCUMENT_KEYS, chordFor, formatChord, isFindKey, sameChord, isTypesetEnter, matchesShortcut, TYPESET_ENTER, useShortcutLabel } from '../util/shortcuts';
+import { FORMAT_DOCUMENT_KEYS, NEXT_PROBLEM, PREVIOUS_PROBLEM, chordFor, formatChord, isFindKey, sameChord, isTypesetEnter, matchesShortcut, TYPESET_ENTER, useShortcutLabel } from '../util/shortcuts';
 import { shortcut } from '../platform';
 import { MenuButton, type MenuEntry } from '../components/Menu';
 import ProjectSettings from '../components/ProjectSettings';
@@ -549,6 +551,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // editor is wide enough for both, and take a row of their own below that,
   // so switching modes moves the code only in a narrow editor.
   const [editorWide, setEditorWide] = useState(true);
+  const [formatState, setFormatState] = useState<FormatState | null>(null);
   const editorObserver = useRef<ResizeObserver | null>(null);
   const editorPaneRef = useCallback((el: HTMLElement | null) => {
     editorObserver.current?.disconnect();
@@ -1537,7 +1540,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (!activeFile) return;
     const ranges = comments
       .filter((c) => c.file === activeFile)
-      .map((c) => ({ id: c.id, from: c.anchor.from, to: c.anchor.to, resolved: c.resolved, suggestion: c.suggestion, quote: c.anchor.quote, author: c.author, body: c.body, replies: c.replies.length }));
+      .map((c) => ({ id: c.id, from: c.anchor.from, to: c.anchor.to, resolved: c.resolved, suggestion: c.suggestion, quote: c.anchor.quote, author: c.author, body: c.body, replies: c.replies.length, at: c.createdAt }));
     requestAnimationFrame(() => codeRef.current?.setCommentRanges(ranges));
   }, [comments, activeFile]);
   useEffect(() => setActiveComment(null), [activeFile]);
@@ -2095,6 +2098,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           keywords: 'latexindent indent indentation tidy beautify prettify', run: () => { revealRef.current('editor'); void formatDocument(); },
         },
         { id: 'goto-line', group: 'Actions', title: 'Go to line…', hint: formatChord({ mod: true, shift: false, alt: true, key: 'g' }), keywords: 'jump line number', run: () => { revealRef.current('editor'); codeRef.current?.gotoLinePrompt(); } },
+        { id: 'next-problem', group: 'Actions', title: 'Next problem', hint: formatChord(NEXT_PROBLEM), keywords: 'error warning typeset diagnostics', run: () => { revealRef.current('editor'); if (!codeRef.current?.stepProblem(1)) toast('No problems from the last typeset in this file', 'info'); } },
+        { id: 'previous-problem', group: 'Actions', title: 'Previous problem', hint: formatChord(PREVIOUS_PROBLEM), keywords: 'error warning typeset diagnostics', run: () => { revealRef.current('editor'); if (!codeRef.current?.stepProblem(-1)) toast('No problems from the last typeset in this file', 'info'); } },
       ] : []),
       ...ENGINES.map((e) => ({ id: `engine-${e.id}`, group: 'Actions', title: `Typeset with ${e.label}`, run: () => setEngine(e.id) })),
       { id: 'stop-on-error', group: 'Actions', title: project?.stopOnFirstError ? 'Stop on first error: on' : 'Stop on first error: off', run: () => setStopOnFirstError(!project?.stopOnFirstError) },
@@ -2259,6 +2264,25 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     [compile.result],
   );
   const errors = allProblems.filter((e) => e.type !== 'warning' || !ignored.includes(warningKey(e.message)));
+  /** The project file a problem's row goes to: the file it names, the only .tex, or (an error without a file) the root file. */
+  const problemTarget = (e: { type: string; file?: string }) =>
+    e.file ? projectFileFor(files, e.file) ?? undefined : texFiles.length === 1 ? texFiles[0].path : e.type === 'error' ? project?.rootFile : undefined;
+  // The open file's problems at their lines, where the Problems list's rows go;
+  // ignored warnings are left out in the editor (hiddenDiagnostics), so ignoring
+  // one never puts the others back where the typeset first placed them.
+  const diagnosticsHere = useMemo(() => {
+    const out: Diagnostic[] = [];
+    if (!activeFile || compile.result?.stopped) return out;
+    for (const e of allProblems) {
+      if (e.line == null) continue;
+      if (problemTarget(e) === activeFile) out.push({ line: e.line, severity: e.type === 'error' ? 'error' : 'warning', message: e.message });
+    }
+    return out;
+  }, [allProblems, activeFile, files, project?.rootFile, compile.result?.stopped]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hiddenDiagnostics = useMemo(
+    () => allProblems.filter((e) => e.type === 'warning' && ignored.includes(warningKey(e.message))).map((e) => e.message),
+    [allProblems, ignored],
+  );
   const ignoredHere = allProblems.length - errors.length;
   const errCount = errors.filter((e) => e.type === 'error').length;
   // The run's outcome for the status region; an adopted, out-of-date PDF on
@@ -2292,6 +2316,20 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const [fold, setFold] = useState<ErrorsFold & { result: CompileResult | null }>({ ...NO_ERRORS, result: null });
   if (fold.result !== compile.result) setFold({ ...errorsFoldAfter(fold, compile.trigger ?? 'user', runErrorKeys(compile.result)), result: compile.result });
   const problemsExpanded = problemsFoldable ? (layoutOnly ? layoutOpen : problemsOpen) : fold.open;
+  /** The sidebar shows the open file's Outline, which Visual's Contents menu would repeat. */
+  const outlineShown = !phone && !sidebarHidden && tab === 'files' && outlineOpen && !!outline?.entries.length;
+  /** A problem's card in the text asked for the list: it opens, at that line's row. */
+  const showProblems = (line: number) => {
+    if (problemsFoldable) { if (!layoutOnly && !problemsOpen) toggleProblems(); }
+    else setFold((f) => ({ ...f, open: true }));
+    requestAnimationFrame(() => {
+      const panel = document.querySelector<HTMLElement>('[data-testid="errors-panel"]');
+      const row = panel?.querySelector<HTMLElement>(`[data-problem-line="${line}"][data-problem-file="${CSS.escape(activeFile ?? '')}"]`);
+      const target = row ? (row.matches('button') ? row : row.querySelector<HTMLElement>('button')) : panel?.querySelector<HTMLElement>('.errors__toggle');
+      target?.scrollIntoView({ block: 'nearest' });
+      target?.focus({ preventScroll: true });
+    });
+  };
   const ignoreWarning = (message: string) => {
     const key = warningKey(message);
     const before = ignored;
@@ -2909,7 +2947,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               preview's header: one band, one rule across the window. */}
           <div className="pane__header editor-head">
             <FileTabs tabs={tabs} active={activeFile} onSelect={openFile} onClose={closeTab} />
-            {activeFile && !previewing && paneMode === 'visual' && editorWide && <FormatToolbar target={codeRef} />}
+            {activeFile && !previewing && paneMode === 'visual' && editorWide && <FormatToolbar target={codeRef} state={formatState} outlineShown={outlineShown} />}
             {activeFile && !previewing && sync?.key === paneKey && <SyncStatus state={sync.state} readOnly={locked} />}
             {activeFile && !previewing && shown === 'editor' && typesetShort}
             {activeFile && !previewing && (
@@ -2929,7 +2967,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             <FilePreview key={`${id}::${branch}::${activeFile}`} projectId={id} branch={branch} path={activeFile} entry={activeEntry} />
           ) : activeFile ? (
             <>
-              {paneMode === 'visual' && !editorWide && <div className="pane__header pane__toolrow"><FormatToolbar target={codeRef} /></div>}
+              {paneMode === 'visual' && !editorWide && <div className="pane__header pane__toolrow"><FormatToolbar target={codeRef} state={formatState} outlineShown={outlineShown} /></div>}
               {agentWait?.key === paneKey && agentWait.notice.id !== agentWaitDismissed && (
                 <div className="remote-pending" role="status" data-testid="agent-wait-banner">
                   <span className="remote-pending__text">{agentWait.notice.agent} wants to edit this paragraph and is waiting until you pause typing.</span>
@@ -2973,6 +3011,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 onFormat={formatDocument}
                 onAgentWait={(notice) => setAgentWait(notice ? { key: paneKey, notice } : null)}
                 onPasteImage={onPasteImage}
+                onFormatState={setFormatState}
+                diagnostics={diagnosticsHere}
+                diagnosticsRun={compile.result?.errors}
+                hiddenDiagnostics={hiddenDiagnostics}
+                onShowProblems={showProblems}
               />
             </>
           ) : filesLoaded && !hasFiles ? (
@@ -3015,6 +3058,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               const target = file ? projectFileFor(files, file) ?? undefined : texFiles.length === 1 ? texFiles[0].path : undefined;
               const clickable = e.line != null && (target != null || (e.type === 'error' && !file));
               const kind = e.type === 'typesetting' ? 'layout' : e.type;
+              // where the editor's "Show in Problems" finds this row
+              const at = { 'data-problem-line': e.line ?? undefined, 'data-problem-file': problemTarget(e) };
               const severity = e.type === 'error' ? 'Error' : e.type === 'warning' ? 'Warning' : 'Layout';
               // three fixed columns: the severity's glyph, the message, where
               const body = (
@@ -3030,7 +3075,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               );
               if (e.type === 'warning') {
                 return (
-                  <div key={i} className="errors__row errors__row--warning" data-testid="problem-warning">
+                  <div key={i} className="errors__row errors__row--warning" data-testid="problem-warning" {...at}>
                     {clickable
                       ? <button className="errors__jump" onClick={() => jumpToLine(e.line, target)}>{body}</button>
                       : <span className="errors__jump errors__jump--still">{body}</span>}
@@ -3041,7 +3086,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               // once, on the first such error: each character the engine stops at is a row of its own
               if (e === unicodeOffer && project?.engine === 'pdf' && !project.readOnly && !(authEnabled && !project.isMember)) {
                 return (
-                  <div key={i} className="errors__row errors__row--offer" data-testid="problem-unicode">
+                  <div key={i} className="errors__row errors__row--offer" data-testid="problem-unicode" {...at}>
                     {clickable
                       ? <button className="errors__jump" onClick={() => jumpToLine(e.line, target)}>{body}</button>
                       : <span className="errors__jump errors__jump--still">{body}</span>}
@@ -3053,9 +3098,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 );
               }
               return clickable ? (
-                <button key={i} className="errors__row" onClick={() => jumpToLine(e.line, target)} data-testid={testId}>{body}</button>
+                <button key={i} className="errors__row" onClick={() => jumpToLine(e.line, target)} data-testid={testId} {...at}>{body}</button>
               ) : (
-                <div key={i} className="errors__row errors__row--plain" data-testid={testId}>{body}</div>
+                <div key={i} className="errors__row errors__row--plain" data-testid={testId} {...at}>{body}</div>
               );
             };
             const capped = (list: typeof errors, testId?: string) => {

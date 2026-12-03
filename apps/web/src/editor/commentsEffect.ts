@@ -12,6 +12,8 @@ export interface CommentRange {
   author?: string;
   body?: string;
   replies?: number;
+  /** When it was written (ISO). */
+  at?: string;
 }
 
 export const setComments = StateEffect.define<CommentRange[]>();

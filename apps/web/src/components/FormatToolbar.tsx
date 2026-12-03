@@ -1,65 +1,75 @@
-import { useState } from 'react';
 import type { CodePaneHandle } from './CodePane';
-import type { OutlineEntry } from '../editor/visual/outline';
+import type { FormatState } from '../editor/visual/commands';
 import { tip } from './Tooltip';
+import { MenuButton, type MenuEntry } from './Menu';
+import { IconBold, IconChevronDown, IconItalic, IconListBullet } from './Icons';
 
 interface Props {
   target: React.RefObject<CodePaneHandle | null>;
+  /** What is on at the caret; null before the editor has reported. */
+  state?: FormatState | null;
+  /** The sidebar's Outline is on screen, so Contents would repeat it. */
+  outlineShown?: boolean;
 }
 
+const LEVELS = ['Section', 'Subsection', 'Subsubsection', 'Paragraph'] as const;
+
 /** Formatting affordances for Visual mode; every action is a plain text edit. */
-export default function FormatToolbar({ target }: Props) {
+export default function FormatToolbar({ target, state, outlineShown = false }: Props) {
   const fmt = (action: Parameters<CodePaneHandle['format']>[0]) => () => target.current?.format(action);
+  const level = state?.heading ?? null;
+  const block = level ? LEVELS[Math.min(level, 4) - 1] : 'Body';
+  const headingItems: MenuEntry[] = LEVELS.map((name, i) => ({
+    id: name,
+    label: name,
+    role: 'radio',
+    checked: level === i + 1,
+    testId: `fmt-heading-${i + 1}`,
+    onSelect: () => target.current?.format({ section: (i + 1) as 1 | 2 | 3 | 4 }),
+  }));
   return (
     <span className="fmt" data-testid="format-toolbar">
-      <button className="fmt__btn fmt__btn--b" {...tip('Bold', { mod: true, shift: false, alt: false, key: 'b' })} aria-label="Bold" onClick={fmt('bold')}>B</button>
-      <button className="fmt__btn fmt__btn--i" {...tip('Italic', { mod: true, shift: false, alt: false, key: 'i' })} aria-label="Italic" onClick={fmt('italic')}>I</button>
-      <button className="fmt__btn" data-tip="Bullet list" aria-label="Bullet list" onClick={fmt('list')}>•≡</button>
-      <select
-        className="fmt__select"
-        data-tip="Heading level"
-        aria-label="Heading level"
-        value=""
-        onChange={(e) => {
-          const v = Number(e.target.value);
-          if (v >= 1 && v <= 4) target.current?.format({ section: v as 1 | 2 | 3 | 4 });
-          e.target.value = '';
-        }}
+      <button className="fmt__btn" {...tip('Bold', { mod: true, shift: false, alt: false, key: 'b' })} aria-label="Bold" aria-pressed={!!state?.bold} onClick={fmt('bold')} data-testid="fmt-bold"><IconBold /></button>
+      <button className="fmt__btn" {...tip('Italic', { mod: true, shift: false, alt: false, key: 'i' })} aria-label="Italic" aria-pressed={!!state?.italic} onClick={fmt('italic')} data-testid="fmt-italic"><IconItalic /></button>
+      <button className="fmt__btn" data-tip="Bulleted list" aria-label="Bulleted list" aria-pressed={!!state?.list} onClick={fmt('list')} data-testid="fmt-list"><IconListBullet /></button>
+      <span className="fmt__sep" aria-hidden="true" />
+      <MenuButton
+        items={headingItems}
+        label="Heading level"
+        ariaLabel={`Heading level: ${block}`}
+        className="fmt__menu"
+        testId="fmt-heading"
+        menuTestId="fmt-heading-menu"
+        tip="Heading level"
+        sheetTitle="Heading level"
       >
-        <option value="" disabled>Heading…</option>
-        <option value="1">Section</option>
-        <option value="2">Subsection</option>
-        <option value="3">Subsubsection</option>
-        <option value="4">Paragraph</option>
-      </select>
-      <ContentsDropdown target={target} />
+        <span className="fmt__menu-label">{block}</span><IconChevronDown />
+      </MenuButton>
+      {!outlineShown && <ContentsMenu target={target} />}
     </span>
   );
 }
 
-function ContentsDropdown({ target }: Props) {
-  const [outline, setOutline] = useState<OutlineEntry[] | null>(null);
-  return (
-    <select
-      className="fmt__select"
-      data-tip="Contents"
-      aria-label="Contents"
-      data-testid="outline-dropdown"
-      value=""
-      onFocus={() => setOutline(target.current?.getOutline() ?? [])}
-      onChange={(e) => {
-        const line = Number(e.target.value);
-        // read again: the offsets listed on focus go stale with every edit
-        const heading = line ? target.current?.getOutline().find((h) => h.line === line) : undefined;
+function ContentsMenu({ target }: Props) {
+  // read when the menu opens: the offsets go stale with every edit
+  const items = (): MenuEntry[] => {
+    const outline = target.current?.getOutline() ?? [];
+    if (!outline.length) return [{ kind: 'hint', label: 'No headings yet', standalone: true }];
+    return outline.map((h, i) => ({
+      id: `h${i}`,
+      label: h.title,
+      level: h.level - 1,
+      testId: `outline-item-${h.line}`,
+      onSelect: () => {
+        const heading = target.current?.getOutline().find((x) => x.line === h.line);
         if (heading) target.current?.revealPos(heading.pos);
-        else if (line) target.current?.gotoLine(line);
-        e.target.value = '';
-      }}
-    >
-      <option value="" disabled>Contents…</option>
-      {(outline ?? []).map((h, i) => (
-        <option key={i} value={h.line}>{'\u2007'.repeat((h.level - 1) * 2) + h.title}</option>
-      ))}
-    </select>
+        else target.current?.gotoLine(h.line);
+      },
+    }));
+  };
+  return (
+    <MenuButton items={items} label="Contents" className="fmt__menu" testId="outline-dropdown" menuTestId="outline-menu" tip="Contents" sheetTitle="Contents">
+      <span className="fmt__menu-label">Contents</span><IconChevronDown />
+    </MenuButton>
   );
 }

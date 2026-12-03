@@ -81,8 +81,14 @@ for (const scheme of ['light', 'dark']) {
     await p.getByTestId('pdf-status').getByText(/Typeset in/).waitFor({ timeout: 120000 }).catch(() => {});
     await p.waitForSelector('canvas.pdf-page', { timeout: 120000 }).catch(() => {});
     // jump to §2 so the shot shows rendered headings + display math, not the preamble
-    await p.getByTestId('outline-dropdown').focus();
-    await p.getByTestId('outline-dropdown').selectOption({ label: 'Convergence' }).catch(() => {});
+    // (the format bar's Contents menu shows only while the sidebar's Outline is hidden)
+    const contents = p.getByTestId('outline-dropdown');
+    if (await contents.isVisible().catch(() => false)) {
+      await contents.click();
+      await p.getByTestId('outline-menu').getByRole('menuitem', { name: 'Convergence' }).click().catch(() => {});
+    } else {
+      await p.getByTestId('outline-item').filter({ hasText: 'Convergence' }).first().click().catch(() => {});
+    }
     await p.waitForTimeout(600);
   });
   await shoot(ctx, `review-${scheme}`, async (p) => {

@@ -87,7 +87,7 @@ describe('visual decorations', () => {
     expect(markRanges(s)).toEqual([[10, 14, 'cm-vis-b']]); // around text still bold
   });
 
-  it('a revealed heading shows its source in the heading\'s type', () => {
+  it('a revealed heading keeps its title\'s type and shows its markup small beside it', () => {
     const doc = '\\section{Intro}\n\\paragraph{Run} in text\nBody';
     for (const anchor of [3, doc.indexOf('Run') + 1]) {
       const s = state(doc, { anchor });
@@ -95,9 +95,25 @@ describe('visual decorations', () => {
     }
     const runAt = doc.indexOf('Run');
     const s = state(doc, { anchor: 3 });
-    expect(markRanges(s).filter(([, , cls]) => cls.startsWith('cm-vis-h'))).toEqual([[0, 0, 'cm-vis-h cm-vis-h1'], [runAt, runAt + 3, 'cm-vis-hrun']]);
+    const open = '\\section{'.length;
+    expect(markRanges(s).filter(([, , cls]) => cls.startsWith('cm-vis-h'))).toEqual([
+      [0, 0, 'cm-vis-h cm-vis-h1'], [0, open, 'cm-vis-hmark'], [open + 5, open + 6, 'cm-vis-hmark'], [runAt, runAt + 3, 'cm-vis-hrun'],
+    ]);
     const run = state(doc, { anchor: runAt + 1 });
     expect(markRanges(run).filter(([, , cls]) => cls === 'cm-vis-hrun')).toEqual([[runAt, runAt + 3, 'cm-vis-hrun']]);
+  });
+
+  it('a blank line is a short paragraph gap, shorter right under a heading', () => {
+    const doc = '\\section{Intro}\n\nText.\n\nMore.';
+    const gaps = markRanges(state(doc, { anchor: doc.length })).filter(([, , cls]) => cls.startsWith('cm-vis-gap'));
+    expect(gaps).toEqual([[16, 16, 'cm-vis-gap cm-vis-gap--tight'], [23, 23, 'cm-vis-gap']]);
+  });
+
+  it('the tie before a drawn reference is drawn as a space, and shows again with the reference revealed', () => {
+    const doc = 'Table~\\ref{tab:x} and~\\cite{k} but \\~\\ref{y}.';
+    const ties = (anchor: number) => markRanges(state(doc, { anchor })).filter(([, , cls]) => cls === 'cm-vis-tie').map(([f]) => f);
+    expect(ties(0)).toEqual([5, doc.indexOf('~\\cite')]);
+    expect(ties(doc.indexOf('tab:x') + 1)).toEqual([doc.indexOf('~\\cite')]);
   });
 
   it('cursor outside the construct keeps it rendered', () => {

@@ -52,6 +52,13 @@ const styleMarks = Object.fromEntries(
   Object.entries(STYLE_CLASS).map(([k, cls]) => [k, Decoration.mark({ class: cls })]),
 ) as Record<string, Decoration>;
 const headingLines = [1, 2, 3, 4].map((n) => Decoration.line({ class: `cm-vis-h cm-vis-h${n}` }));
+/** A revealed heading's `\section{` and `}`: shown small beside a title that keeps its look. */
+const headingMarker = Decoration.mark({ class: 'cm-vis-hmark' });
+/** A blank line, and one right under a heading. */
+const gapLine = Decoration.line({ class: 'cm-vis-gap' });
+const tightGapLine = Decoration.line({ class: 'cm-vis-gap cm-vis-gap--tight' });
+/** The `~` tying a word to a \ref or \cite after it: it typesets as a space. */
+const tieMark = Decoration.mark({ class: 'cm-vis-tie' });
 /** A heading sharing its line with body text (\paragraph{Para} text): only the argument is styled. */
 const headingRun = Decoration.mark({ class: 'cm-vis-hrun' });
 const urlMark = Decoration.mark({ class: 'cm-vis-url' });
@@ -171,13 +178,17 @@ function wrapperParts(node: SyntaxNode, argName: string) {
   return { openEnd: open.to, closeFrom: close.from, closeTo: close.to };
 }
 
+/** Past this many characters a caption is cut, with an ellipsis. */
+const CAPTION_MAX = 240;
+
 /** First braced-argument interior text of a node (e.g. a caption), trimmed. */
 function argText(node: SyntaxNode, doc: Doc): string {
   const arg = node.getChild('TextArgument') ?? node.getChild('ShortTextArgument');
   const open = arg?.getChild('OpenBrace');
   const close = arg?.getChild('CloseBrace');
   if (!arg || !open || !close) return '';
-  return doc.sliceString(open.to, close.from).trim().slice(0, 60);
+  const text = doc.sliceString(open.to, close.from).trim().replace(/\s+/g, ' ');
+  return text.length > CAPTION_MAX ? `${text.slice(0, CAPTION_MAX - 1).trimEnd()}…` : text;
 }
 
 function findDescendant(node: SyntaxNode, name: string): SyntaxNode | null {
@@ -307,7 +318,8 @@ export function walk(state: EditorState, reveals: readonly RevealRange[], from: 
           const close = igArg.getChild('CloseBrace');
           image = open && close ? doc.sliceString(open.to, close.from).trim() : doc.sliceString(igArg.from, igArg.to).trim();
         }
-        emit.atomic(n.from, n.to, Decoration.replace({ widget: figureChip(label, image), closed: true }));
+        const kind = image ? 'graphic' : /\\begin\s*\{tikzpicture\}/.test(doc.sliceString(n.from, n.to)) ? 'tikz' : 'other';
+        emit.atomic(n.from, n.to, Decoration.replace({ widget: figureChip(label, image, kind), closed: true }));
         return false;
       }
 
@@ -331,6 +343,7 @@ export function walk(state: EditorState, reveals: readonly RevealRange[], from: 
         const close = inner?.getChild('CloseBrace');
         if (!inner || !open || !close || close.to !== n.to) return;
         const keys = doc.sliceString(open.to, close.from).trim();
+        if (n.from > 0 && doc.sliceString(n.from - 1, n.from) === '~' && doc.sliceString(n.from - 2, n.from - 1) !== '\\') emit.mark(n.from - 1, n.from, tieMark);
         if (n.name === 'Cite') {
           const notes = n.node.getChildren('OptionalArgument').map((o) => doc.sliceString(o.from + 1, o.to - 1));
           emit.atomic(n.from, n.to, Decoration.replace({ widget: citeChip(keys, notes), closed: true }));
@@ -349,13 +362,23 @@ export function walk(state: EditorState, reveals: readonly RevealRange[], from: 
         const line = doc.lineAt(cmd.from);
         const rest = doc.sliceString(parts.closeTo, line.to);
         const ownLine = !doc.sliceString(line.from, cmd.from).trim() && headingLineTail(rest);
-        // revealed, the source shows in the heading's own type: the line keeps its size
+        const withLabels = ownLine && labelsOnlyTail(rest);
+        const tail = withLabels ? line.to : parts.closeTo;
         if (!intersectsReveal(reveals, cmd.from, cmd.to)) {
           emit.atomic(cmd.from, parts.openEnd, hide);
-          if (ownLine && labelsOnlyTail(rest)) emit.atomic(parts.closeFrom, line.to, hideHeadingCloser);
-          else emit.atomic(parts.closeFrom, parts.closeTo, hide);
+          emit.atomic(parts.closeFrom, tail, withLabels ? hideHeadingCloser : hide);
+        } else {
+          // revealed, the title keeps the heading's look and the markup shows small beside it
+          emit.mark(cmd.from, parts.openEnd, headingMarker);
+          emit.mark(parts.closeFrom, tail, headingMarker);
         }
-        if (ownLine) emit.mark(line.from, line.from, headingLines[rank - 1]);
+        if (ownLine) {
+          emit.mark(line.from, line.from, headingLines[rank - 1]);
+          if (line.number < doc.lines) {
+            const next = doc.line(line.number + 1);
+            if (!next.text.trim()) emit.mark(next.from, next.from, tightGapLine);
+          }
+        }
         else if (parts.openEnd < parts.closeFrom) emit.mark(parts.openEnd, parts.closeFrom, headingRun);
         return; // children of the heading argument render as plain heading text
       }
@@ -432,6 +455,12 @@ export function atomicRangesIn(state: EditorState, reveals: readonly RevealRange
   return ranges;
 }
 
+/** Whether `node` lies in verbatim text, where a blank line is text as written. */
+function inVerbatim(node: SyntaxNode | null): boolean {
+  for (let n = node; n; n = n.parent) if (n.name === 'VerbatimEnvironment') return true;
+  return false;
+}
+
 /** Full-document atomic set (replace decorations). */
 export function buildAtomic(state: EditorState, reveals: readonly RevealRange[]): DecorationSet {
   return Decoration.set(atomicRangesIn(state, reveals, 0, state.doc.length), true);
@@ -445,6 +474,16 @@ export function buildMarks(state: EditorState, reveals: readonly RevealRange[], 
       atomic: () => {},
       mark: (from, to, deco) => ranges.push({ from, to, deco }),
     });
+  }
+  const tree = syntaxTree(state);
+  const headingGaps = new Set(ranges.filter((r) => r.deco === tightGapLine).map((r) => r.from));
+  for (const v of visible) {
+    for (let pos = v.from; pos <= v.to;) {
+      const line = state.doc.lineAt(pos);
+      pos = line.to + 1;
+      if (line.text.trim() || headingGaps.has(line.from) || inVerbatim(tree.resolveInner(line.from, 1))) continue;
+      ranges.push({ from: line.from, to: line.from, deco: gapLine });
+    }
   }
   // line decorations are zero-length at line start and must precede marks there
   ranges.sort((a, b) => a.from - b.from || a.to - b.to);

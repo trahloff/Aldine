@@ -2,6 +2,8 @@ import { StateEffect, StateField, type EditorState, type Extension, type Transac
 import { EditorView, hoverTooltip, keymap, showTooltip, type Tooltip } from '@codemirror/view';
 import type { CommentRange } from './commentsEffect';
 import { commentRangesField } from './visual/suggestions';
+import { initials } from '../util/homeList';
+import { timeAgo } from '../util/dates';
 
 /**
  * Commented text shows its comment: on hover, and while the caret is in it
@@ -10,10 +12,14 @@ import { commentRangesField } from './visual/suggestions';
  * tooltips only: the document is never touched.
  */
 
-/** The comments whose text holds `pos`, the shortest (innermost) first. */
+/** Where an open suggestion's proposed text is drawn: right after the text it replaces. */
+const insertsAtEnd = (r: CommentRange) => r.suggestion != null && !r.resolved;
+
+/** The comments whose text holds `pos`, the shortest (innermost) first. An open
+ *  suggestion also holds its end, where its new text is drawn. */
 export function commentsAt(ranges: readonly CommentRange[], pos: number, docLen: number): CommentRange[] {
   return ranges
-    .filter((r) => r.from < r.to && r.to <= docLen && r.from <= pos && pos < r.to)
+    .filter((r) => r.from < r.to && r.to <= docLen && r.from <= pos && (pos < r.to || (pos === r.to && insertsAtEnd(r))))
     .sort((a, b) => (a.to - a.from) - (b.to - b.from));
 }
 
@@ -29,6 +35,8 @@ export function commentAtCaret(state: EditorState, exact = false): string | null
 interface CaretTip { open: string | null; dismissed: string | null }
 
 const closeTip = StateEffect.define<null>();
+/** Shows the caret's card again after typing or Escape put it away. */
+const reopenTip = StateEffect.define<null>();
 
 const typed = (tr: Transaction) => tr.docChanged && ['input', 'delete', 'undo', 'redo', 'move'].some((e) => tr.isUserEvent(e));
 
@@ -37,24 +45,76 @@ const caretTip = StateField.define<CaretTip>({
   update(value, tr) {
     const at = commentAtCaret(tr.state);
     if (tr.effects.some((e) => e.is(closeTip)) || typed(tr)) return { open: null, dismissed: at };
+    if (tr.effects.some((e) => e.is(reopenTip))) return { open: at, dismissed: null };
     if (!tr.selection && !tr.docChanged && !tr.effects.length) return value;
     const dismissed = at && at === value.dismissed ? at : null;
     return { open: at && at !== dismissed ? at : null, dismissed };
   },
 });
 
-/** What a card says about one comment. */
-function card(r: CommentRange, onOpen: (id: string) => void): HTMLElement {
+const SVG = 'http://www.w3.org/2000/svg';
+
+/** A 12px stroke glyph on the 12-unit grid (Icons.tsx's small size). */
+function glyph(d: string): SVGSVGElement {
+  const svg = document.createElementNS(SVG, 'svg');
+  for (const [k, v] of [['width', '12'], ['height', '12'], ['viewBox', '0 0 12 12'], ['fill', 'none'], ['stroke', 'currentColor'],
+    ['stroke-width', '1.25'], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round'], ['aria-hidden', 'true']]) svg.setAttribute(k, v);
+  const path = document.createElementNS(SVG, 'path');
+  path.setAttribute('d', d);
+  svg.appendChild(path);
+  return svg;
+}
+const CHECK = 'M2.5 6.25 5 8.75l4.5-5.5';
+const CROSS = 'M3 3l6 6M9 3 3 9';
+
+/** Accepting or dismissing a suggestion goes the way Review's buttons go (Editor.tsx listens). */
+function suggestionButton(r: CommentRange, action: 'accept' | 'resolve'): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = `cm-comment-tip__act cm-comment-tip__act--${action}`;
+  const label = action === 'accept' ? `Accept suggestion: ${r.suggestion}` : 'Dismiss suggestion';
+  b.setAttribute('aria-label', label);
+  b.dataset.tip = action === 'accept' ? 'Accept' : 'Dismiss';
+  b.dataset.testid = `vis-suggest-${action}`;
+  b.append(glyph(action === 'accept' ? CHECK : CROSS));
+  // mousedown would move the caret out of the suggestion before the click lands
+  b.addEventListener('mousedown', (e) => e.preventDefault());
+  b.addEventListener('click', (e) => {
+    e.preventDefault();
+    window.dispatchEvent(new CustomEvent('aldine:suggestion', { detail: { id: r.id, action } }));
+  });
+  return b;
+}
+
+/** What a card says about one comment; `text` is the commented text as the document has it now. */
+function card(r: CommentRange, text: string, onOpen: (id: string) => void): HTMLElement {
   const box = document.createElement('div');
   box.className = 'cm-comment-tip__item';
   box.dataset.commentId = r.id;
   const head = document.createElement('div');
   head.className = 'cm-comment-tip__head';
+  const face = document.createElement('span');
+  face.className = 'cm-comment-tip__avatar';
+  face.setAttribute('aria-hidden', 'true');
+  face.textContent = initials(r.author || 'Comment');
   const who = document.createElement('strong');
   who.textContent = r.author || 'Comment';
-  head.append(who);
-  const extra = [r.resolved ? 'Resolved' : '', r.replies ? `${r.replies} ${r.replies === 1 ? 'reply' : 'replies'}` : ''].filter(Boolean).join(' · ');
-  if (extra) head.append(` · ${extra}`);
+  head.append(face, who);
+  const when = r.at ? timeAgo(r.at, Date.now(), { short: true }) : '';
+  const extra = [when, r.resolved ? 'Resolved' : '', r.replies ? `${r.replies} ${r.replies === 1 ? 'reply' : 'replies'}` : ''].filter(Boolean).join(' · ');
+  if (extra) {
+    const meta = document.createElement('span');
+    meta.className = 'cm-comment-tip__meta';
+    meta.textContent = extra;
+    head.append(meta);
+  }
+  const live = r.suggestion != null && !r.resolved;
+  if (live) {
+    const acts = document.createElement('span');
+    acts.className = 'cm-comment-tip__acts';
+    acts.append(suggestionButton(r, 'accept'), suggestionButton(r, 'resolve'));
+    head.append(acts);
+  }
   box.append(head);
   if (r.body) {
     const body = document.createElement('div');
@@ -65,12 +125,24 @@ function card(r: CommentRange, onOpen: (id: string) => void): HTMLElement {
   if (r.suggestion !== undefined) {
     const sugg = document.createElement('div');
     sugg.className = 'cm-comment-tip__suggestion';
-    sugg.textContent = r.suggestion ? `Suggests: ${r.suggestion}` : 'Suggests deleting this text';
+    const del = document.createElement('del');
+    del.textContent = text;
+    sugg.append(del);
+    if (r.suggestion) {
+      const ins = document.createElement('ins');
+      ins.textContent = r.suggestion;
+      sugg.append(' ', ins);
+    } else {
+      const note = document.createElement('span');
+      note.className = 'cm-comment-tip__note';
+      note.textContent = ' Suggests deleting this text';
+      sugg.append(note);
+    }
     box.append(sugg);
   }
   const open = document.createElement('button');
   open.type = 'button';
-  open.className = 'btn btn--small cm-comment-tip__open';
+  open.className = 'cm-comment-tip__open';
   open.textContent = 'Open in Review';
   open.dataset.testid = 'comment-tip-open';
   // mousedown would move the caret out of the comment before the click lands
@@ -80,20 +152,45 @@ function card(r: CommentRange, onOpen: (id: string) => void): HTMLElement {
   return box;
 }
 
-function tooltipFor(list: CommentRange[], onOpen: (id: string) => void, testId: string): Tooltip {
+/** What the card is to assistive technology: a named group. */
+function cardLabel(list: CommentRange[]): string {
+  if (list.length > 1) return `${list.length} comments`;
+  const r = list[0];
+  return `${r.suggestion != null ? 'Suggestion' : 'Comment'} by ${r.author || 'someone'}`;
+}
+
+/** A card's create, kept while what the card says is unchanged (see commentTips). */
+type CardCache = { key: string; create: Tooltip['create'] } | null;
+
+function tooltipFor(state: EditorState, list: CommentRange[], onOpen: (id: string) => void, testId: string, cache?: { current: CardCache }): Tooltip {
   const first = list[0];
-  return {
+  const key = JSON.stringify(list.map((r) => [r.id, r.author, r.body, r.suggestion, r.resolved, r.replies, r.at, state.sliceDoc(r.from, r.to)]));
+  if (cache?.current?.key === key) return { pos: first.from, end: first.to, above: true, create: cache.current.create };
+  const tip: Tooltip = {
     pos: first.from,
     end: first.to,
     above: true,
-    create() {
+    create(view) {
       const dom = document.createElement('div');
       dom.className = 'cm-comment-tip';
       dom.dataset.testid = testId;
-      for (const r of list.slice(0, 3)) dom.append(card(r, onOpen));
+      dom.setAttribute('role', 'group');
+      dom.setAttribute('aria-label', cardLabel(list));
+      dom.setAttribute('aria-keyshortcuts', 'Alt+Enter');
+      for (const r of list.slice(0, 3)) dom.append(card(r, state.sliceDoc(r.from, r.to), onOpen));
+      // Escape in the card puts it away and goes back to the text
+      dom.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        e.preventDefault();
+        e.stopPropagation();
+        view.dispatch({ effects: closeTip.of(null) });
+        view.focus();
+      });
       return { dom };
     },
   };
+  if (cache) cache.current = { key, create: tip.create };
+  return tip;
 }
 
 /**
@@ -102,6 +199,9 @@ function tooltipFor(list: CommentRange[], onOpen: (id: string) => void, testId: 
  */
 export function commentTips(onOpen: (id: string) => void, onCaret: (id: string | null) => void): Extension {
   let lastCaret: string | null = null;
+  // The caret's card keeps one create while it says the same: CodeMirror then keeps its
+  // DOM, and the focus in it, through edits elsewhere (a collaborator typing).
+  const caretCard: { current: CardCache } = { current: null };
   return [
     caretTip,
     showTooltip.compute([caretTip, commentRangesField], (state) => {
@@ -109,20 +209,36 @@ export function commentTips(onOpen: (id: string) => void, onCaret: (id: string |
       if (!open) return null;
       const ranges = state.field(commentRangesField, false) ?? [];
       const list = commentsAt(ranges, state.selection.main.head, state.doc.length);
-      return list.length ? tooltipFor(list, onOpen, 'comment-tip') : null;
+      return list.length ? tooltipFor(state, list, onOpen, 'comment-tip', caretCard) : null;
     }),
     hoverTooltip((view, pos, side) => {
       const ranges = view.state.field(commentRangesField, false) ?? [];
       // the character on the hovered side of `pos`
       const list = commentsAt(ranges, side < 0 ? pos - 1 : pos, view.state.doc.length);
       if (!list.length || view.state.field(caretTip).open === list[0].id) return null;
-      return tooltipFor(list, onOpen, 'comment-hover');
+      return tooltipFor(view.state, list, onOpen, 'comment-hover');
     }, { hoverTime: 250 }),
     keymap.of([{
       key: 'Escape',
       run: (view) => {
         if (!view.state.field(caretTip).open) return false;
         view.dispatch({ effects: closeTip.of(null) });
+        return true;
+      },
+    }, {
+      // into the caret's card: its first button (Accept on a suggestion)
+      key: 'Alt-Enter',
+      run: (view) => {
+        if (!commentAtCaret(view.state)) return false;
+        if (!view.state.field(caretTip).open) view.dispatch({ effects: reopenTip.of(null) });
+        // the card mounts in the view's next measure: wait a few frames for it
+        let frames = 10;
+        const focus = () => {
+          const button = view.dom.querySelector<HTMLElement>('[data-testid="comment-tip"] button');
+          if (button) button.focus();
+          else if (frames-- > 0) requestAnimationFrame(focus);
+        };
+        focus();
         return true;
       },
     }]),

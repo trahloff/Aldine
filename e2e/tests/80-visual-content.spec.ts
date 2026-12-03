@@ -149,6 +149,8 @@ test.describe('visual editor: tables, formulas and pastes (d-visual-content)', (
       // the bar's button acts on the cell chosen last; Shift+F10 opens the menu from the keyboard
       await grid.locator('td', { hasText: /^d$/ }).click();
       await page.keyboard.press('Escape');
+      // the table's tools take clicks once the pointer is in the table
+      await page.getByTestId('vis-table').first().locator('td').first().hover();
       await page.getByTestId('vis-table-menu-button').click();
       await expect(page.getByTestId('vis-table-menu-cell')).toHaveText('Row 2, column 2');
       await op('deleteColumn').click();

@@ -9,7 +9,7 @@ import { tip } from './Tooltip';
 import { isMac } from '../platform';
 import { ENGINES, texliveLabel } from '../util/engines';
 import { Appearance, APPEARANCES, setAppearance, useAppearance } from '../theme';
-import { chordConflict, chordFor, chordFromEvent, chordKeys, chordProblem, formatChord, isDefaultChord, sameChord, setChord, ShortcutId, SHORTCUTS, TYPESET_ENTER, useShortcutLabel } from '../util/shortcuts';
+import { chordConflict, chordFor, chordFromEvent, chordKeys, chordProblem, FIXED_KEYS, formatChord, isDefaultChord, sameChord, setChord, ShortcutId, SHORTCUTS, TYPESET_ENTER, useShortcutLabel } from '../util/shortcuts';
 import { SPELL_LANGS } from '../editor/spellcheck';
 
 interface Props {
@@ -385,9 +385,20 @@ export default function ProjectSettings({ project, files, mainDocs, autoTypeset,
   );
 
   const shortcutsPane = (
-    <SettingsGroup testId="settings-shortcuts" footer="Click a shortcut and press the new keys; Esc keeps the old ones.">
-      {SHORTCUTS.map((s) => <ShortcutRow key={s.id} id={s.id} label={s.label} />)}
-    </SettingsGroup>
+    <>
+      <SettingsGroup testId="settings-shortcuts" footer="Click a shortcut and press the new keys; Esc keeps the old ones.">
+        {SHORTCUTS.map((s) => <ShortcutRow key={s.id} id={s.id} label={s.label} />)}
+      </SettingsGroup>
+      <SettingsGroup title="In the text" testId="settings-fixed-keys">
+        {FIXED_KEYS.map((k) => (
+          <SettingsRow key={k.id} label={k.label}>
+            <span className="shortcut shortcut--fixed" data-testid={`shortcut-${k.id}`} aria-label={`${k.label}: ${formatChord(k.chord)}`}>
+              {chordKeys(k.chord).map((c, i) => <kbd key={i} className="shortcut__cap">{c}</kbd>)}
+            </span>
+          </SettingsRow>
+        ))}
+      </SettingsGroup>
+    </>
   );
 
   return (
