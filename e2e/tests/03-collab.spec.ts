@@ -54,6 +54,7 @@ test.describe('real-time collaboration', () => {
       await expect(b.getByTestId('presence')).toContainText(/W\d/); // "Writer 123": the made-up name, two initials
 
       await a.getByTestId('project-settings-open').click();
+      await a.getByTestId('settings-tab-editor').click();
       const field = a.getByTestId('settings-your-name');
       await expect(field).toHaveValue(/^Writer \d{3}$/);
       await field.fill('Grace Hopper');
@@ -66,6 +67,7 @@ test.describe('real-time collaboration', () => {
 
       // a blank name keeps the one it had
       await a.getByTestId('project-settings-open').click();
+      await a.getByTestId('settings-tab-editor').click();
       await a.getByTestId('settings-your-name').fill('  ');
       await a.getByTestId('settings-your-name').blur();
       await expect(a.getByTestId('settings-your-name')).toHaveValue('Grace Hopper');

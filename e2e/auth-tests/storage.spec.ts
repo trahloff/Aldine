@@ -44,6 +44,7 @@ test('over the storage limit, uploads are refused with a sentence and typing sti
   await page.getByTestId('account-menu').click();
   await page.getByTestId('user-name').click();
   const settings = page.getByTestId('account-settings');
+  await settings.getByTestId('account-tab-data').click();
   await expect(settings.getByTestId('account-storage')).toHaveText(/^[\d.]+ MB of 1 MB$/);
   await expect(settings.getByTestId('account-storage-over')).toContainText('Editing keeps working.');
   await page.keyboard.press('Escape');

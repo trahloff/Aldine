@@ -121,6 +121,10 @@ test.describe('compiler settings panel', () => {
       await expect.poll(async () => (await meta(request, id)).stopOnFirstError).toBe(true);
       await expect(page.locator('.toast').filter({ hasText: 'stops at the first error' })).toBeVisible();
 
+      // this browser's settings are one segment over
+      await page.getByTestId('settings-tab-editor').click();
+      await expect(page.getByTestId('settings-tab-editor')).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByTestId('settings-scope')).toHaveText('Only in this browser.');
       await expect(page.getByTestId('settings-auto-typeset')).not.toBeChecked();
       await page.getByTestId('settings-auto-typeset').check();
       await expect.poll(() => page.evaluate(() => window.localStorage.getItem('aldine.autoTypeset'))).toBe('1');
@@ -128,13 +132,14 @@ test.describe('compiler settings panel', () => {
 
       // Theme lives here too: the editor has no visible theme control, and
       // outside the command palette this dialog is the only way back to dark.
-      await expect(page.getByTestId('settings-theme')).toHaveValue('dark');
-      await page.getByTestId('settings-theme').selectOption('light');
+      await expect(page.getByTestId('settings-theme-dark')).toHaveAttribute('aria-checked', 'true');
+      await page.getByTestId('settings-theme-light').click();
       await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('light');
       await expect.poll(() => page.evaluate(() => window.localStorage.getItem('aldine.theme'))).toBe('light');
-      await page.getByTestId('settings-theme').selectOption('dark');
+      await page.getByTestId('settings-theme-dark').click();
       await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
 
+      await page.getByTestId('settings-tab-project').click();
       await page.getByTestId('settings-root-file').selectOption('other.tex');
       await expect.poll(async () => (await meta(request, id)).rootFile).toBe('other.tex');
       await expect(page.locator('.toast').filter({ hasText: 'Main document is now other.tex' })).toBeVisible();
@@ -164,8 +169,9 @@ test.describe('compiler settings panel', () => {
       await page.getByTestId('palette-item-settings').click();
       await expect(page.getByTestId('settings-engine')).toHaveValue('lualatex');
       await expect(page.getByTestId('settings-stop-on-error')).toBeChecked();
-      await expect(page.getByTestId('settings-auto-typeset')).not.toBeChecked();
       await expect(page.getByTestId('settings-root-file')).toHaveValue('other.tex');
+      await page.getByTestId('settings-tab-editor').click();
+      await expect(page.getByTestId('settings-auto-typeset')).not.toBeChecked();
     } finally { await cleanup(request, id); }
   });
 

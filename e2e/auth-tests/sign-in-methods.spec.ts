@@ -42,10 +42,12 @@ async function passwordAccount(browser: Browser, ip: string): Promise<{ page: Pa
   return { page, address };
 }
 
+/** Account settings, on its Sign-in and security pane. */
 async function openAccount(page: Page) {
   await page.getByTestId('account-menu').click();
   await page.getByTestId('user-name').click();
   await expect(page.getByTestId('account-settings')).toBeVisible();
+  await page.getByTestId('account-tab-security').click();
   return page.getByTestId('account-settings');
 }
 
@@ -62,14 +64,17 @@ test.describe('sign-in methods', () => {
     const persona = await orcidPersona();
     const settings = await openAccount(page);
     const methods = settings.getByTestId('sign-in-methods');
-    await expect(methods.getByTestId('sign-in-method-password')).toHaveText('Email & password');
+    await expect(methods.getByTestId('account-sign-in')).toHaveText('Email & password');
+    await expect(methods.getByTestId('account-password-change')).toBeVisible();
     await methods.getByTestId('sign-in-method-orcid-connect').click();
     await page.getByTestId(`persona-${persona.code}`).click();
 
     // Back in Account settings, with the connection listed.
     await expect(page.getByTestId('account-settings')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText('ORCID is connected. You can sign in with it from now on.')).toBeVisible();
-    await expect(page.getByTestId('sign-in-method-orcid')).toContainText('ORCID · connected');
+    // the pane it came back to is the one it left
+    await expect(page.getByTestId('account-tab-security')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('sign-in-method-orcid')).toContainText('Connected');
     await expect(page.getByTestId('sign-in-method-orcid-disconnect')).toBeVisible();
     expect(new URL(page.url()).search, 'the return parameters are gone').toBe('');
 
@@ -94,7 +99,7 @@ test.describe('sign-in methods', () => {
     const first = await passwordAccount(browser, '203.0.113.82');
     await (await openAccount(first.page)).getByTestId('sign-in-method-oidc-connect').click();
     await first.page.getByTestId(`oidc-persona-${persona.code}`).click();
-    await expect(first.page.getByTestId('sign-in-method-oidc')).toContainText('Single sign-on · connected', { timeout: 15_000 });
+    await expect(first.page.getByTestId('sign-in-method-oidc')).toContainText('Connected', { timeout: 15_000 });
 
     const second = await passwordAccount(browser, '203.0.113.83');
     await (await openAccount(second.page)).getByTestId('sign-in-method-oidc-connect').click();
@@ -132,7 +137,7 @@ test.describe('sign-in methods', () => {
     await settings.getByTestId('sign-in-method-password-input').fill('password123');
     await settings.getByTestId('sign-in-method-reauth-submit').click();
     await page.getByTestId(`oidc-persona-${persona.code}`).click();
-    await expect(page.getByTestId('sign-in-method-oidc')).toContainText('Single sign-on · connected', { timeout: 15_000 });
+    await expect(page.getByTestId('sign-in-method-oidc')).toContainText('Connected', { timeout: 15_000 });
     await page.context().close();
   });
 
@@ -144,8 +149,11 @@ test.describe('sign-in methods', () => {
     await ownPage.getByTestId('oauth-orcid').click();
     await ownPage.getByTestId(`persona-${persona.code}`).click();
     await expect(ownPage.getByTestId('new-project')).toBeVisible({ timeout: 15_000 });
-    // A single sign-on account has no Sign-in methods to connect.
-    await expect((await openAccount(ownPage)).getByTestId('sign-in-methods')).toHaveCount(0);
+    // A single sign-on account has no sign-in methods to connect, and no password.
+    const ownSettings = await openAccount(ownPage);
+    await expect(ownSettings.getByTestId('account-sign-in')).toHaveText('Single sign-on (ORCID)');
+    await expect(ownSettings.locator('[data-testid$="-connect"]')).toHaveCount(0);
+    await expect(ownSettings.getByTestId('account-password-change')).toHaveCount(0);
     await own.close();
 
     const { page } = await passwordAccount(browser, '203.0.113.86');
@@ -171,6 +179,7 @@ test.describe('sign-in methods', () => {
     await (await openAccount(page)).getByTestId('sign-in-method-orcid-connect').click();
     await page.getByTestId(`persona-${persona.code}`).click();
     await expect(page.getByTestId('sign-in-method-orcid-disconnect')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('account-tab-profile').click();
     await expect(page.getByTestId('account-orcid')).toHaveText(persona.orcid);
     await page.keyboard.press('Escape');
 
@@ -187,6 +196,7 @@ test.describe('sign-in methods', () => {
     // Disconnected, a new invitation to the iD does not reach the account.
     await (await openAccount(page)).getByTestId('sign-in-method-orcid-disconnect').click();
     await expect(page.getByText('Invitations and projects shared with your ORCID iD no longer reach it either')).toBeVisible();
+    await page.getByTestId('account-tab-profile').click();
     await expect(page.getByTestId('account-orcid')).toHaveCount(0);
     await page.keyboard.press('Escape');
     const later = await invite(`After disconnect ${uid()}`);

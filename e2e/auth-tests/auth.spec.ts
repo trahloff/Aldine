@@ -305,9 +305,10 @@ test.describe('auth', () => {
     // what is stored with the project is shown, not offered; this browser's settings still are
     await page.getByTestId('project-settings-open').click();
     await expect(page.getByTestId('settings-project-locked')).toHaveText('Only the owner and collaborators can change these.');
-    for (const control of ['settings-name', 'settings-root-file', 'settings-engine', 'settings-stop-on-error', 'settings-commit-mode']) {
+    for (const control of ['settings-name', 'settings-root-file', 'settings-engine', 'settings-stop-on-error', 'settings-commit-mode-auto', 'settings-commit-mode-manual']) {
       await expect(page.getByTestId(control), control).toBeDisabled();
     }
+    await page.getByTestId('settings-tab-editor').click();
     await expect(page.getByTestId('settings-auto-typeset')).toBeEnabled();
     await page.getByTestId('settings-close').click();
     // and the file tree does not offer to change the main document
@@ -1282,6 +1283,11 @@ test.describe('auth depth', () => {
     await page.getByTestId('user-name').click();
     const settings = page.getByTestId('account-settings');
     await expect(settings).toBeVisible();
+    // no footer: the password is changed in its own row, under Sign-in and security
+    await expect(settings.locator('.modal__row')).toHaveCount(0);
+    await settings.getByTestId('account-tab-security').click();
+    await settings.getByTestId('account-password-change').click();
+    await expect(settings.getByLabel('Current password')).toBeFocused();
     // the account the new password belongs to, for the manager to update
     await expect(settings.getByTestId('change-password-form').locator('input[autocomplete="username"]')).toHaveValue(email);
     const current = settings.getByLabel('Current password');
@@ -1345,6 +1351,8 @@ test.describe('auth depth', () => {
     await page.getByTestId('account-menu').click();
     await page.getByTestId('user-name').click();
     await expect(page.getByTestId('account-settings')).toBeVisible();
+    await page.getByTestId('account-tab-security').click();
+    await page.getByTestId('account-password-change').click();
     await page.getByTestId('current-password').fill('password123');
     await page.getByTestId('new-password').fill('changed-pw-99');
     await page.getByTestId('save-password').click();
@@ -1598,6 +1606,7 @@ test.describe('ORCID sign-in', () => {
     const settings = page.getByTestId('account-settings');
     await expect(settings.getByTestId('account-orcid')).toHaveText(ORCID_PRIVATE);
     await expect(settings.getByTestId('account-email')).toHaveText('No email address on this account');
+    await settings.getByTestId('account-tab-security').click();
     await expect(settings).toContainText('Single sign-on (ORCID)');
     await page.keyboard.press('Escape');
 
@@ -1783,8 +1792,10 @@ test.describe('git hosts in account settings', () => {
     await expect(page.getByTestId('new-project')).toBeVisible({ timeout: 15_000 });
     await page.getByTestId('account-menu').click();
     await page.getByTestId('user-name').click();
+    await page.getByTestId('account-tab-connections').click();
     const hosts = page.getByTestId('account-settings').getByTestId('account-git-hosts');
-    await expect(hosts.getByTestId('account-git-github')).toHaveText(/GitHub · octo/);
+    await expect(hosts.getByTestId('account-git-github')).toContainText('GitHub');
+    await expect(hosts.getByTestId('account-git-github')).toContainText('octo');
     await expect(hosts.getByTestId('account-git-gitea')).toContainText('robin on codeberg.org');
 
     await hosts.getByTestId('account-git-github-disconnect').click();
@@ -1793,7 +1804,7 @@ test.describe('git hosts in account settings', () => {
     expect(unbound).toEqual(['github']);
 
     await hosts.getByTestId('account-git-gitea-disconnect').click();
-    await expect(hosts).toContainText('No git host connected.');
+    await expect(hosts.getByTestId('account-git-none')).toContainText('None connected');
   });
 
   test('the connections list needs a signed-in user', async ({ request }) => {
@@ -1815,8 +1826,14 @@ test.describe('names and the trash', () => {
     await expect(settings.getByTestId('account-name')).toHaveText('jsmith42');
     await settings.getByTestId('account-name-edit').click();
     await settings.getByTestId('account-name-input').fill('   ');
-    await settings.getByTestId('account-name-save').click();
+    await settings.getByTestId('account-name-input').press('Enter');
     await expect(settings.getByTestId('account-name-error')).toHaveText('Enter a name');
+    // Escape puts the name back and keeps the dialog
+    await settings.getByTestId('account-name-input').press('Escape');
+    await expect(settings.getByTestId('account-name')).toHaveText('jsmith42');
+    await expect(settings.getByTestId('account-name-edit')).toBeFocused();
+    await expect(settings).toBeVisible();
+    await settings.getByTestId('account-name-edit').click();
     await settings.getByTestId('account-name-input').fill('Jane Smith');
     await settings.getByTestId('account-name-input').press('Enter');
     await expect(page.locator('.toast', { hasText: 'Co-authors now see you as Jane Smith' })).toBeVisible();

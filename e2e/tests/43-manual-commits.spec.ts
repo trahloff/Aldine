@@ -8,8 +8,8 @@ test.describe('Manual commits', () => {
     try {
       await openProject(page, id);
       await page.getByTestId('project-settings-open').click();
-      await page.getByTestId('settings-commit-mode').selectOption('manual');
-      await expect(page.getByTestId('settings-commit-mode')).toHaveValue('manual');
+      await page.getByTestId('settings-commit-mode-manual').click();
+      await expect(page.getByTestId('settings-commit-mode-manual')).toHaveAttribute('aria-checked', 'true');
       await page.getByTestId('settings-close').click();
       expect((await (await request.get(`/api/projects/${id}`)).json()).manualCommits).toBe(true);
       const before = (await (await request.get(`/api/projects/${id}/log?branch=main`)).json()).length;

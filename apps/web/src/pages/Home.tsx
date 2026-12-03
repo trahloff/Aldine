@@ -184,7 +184,7 @@ export default function Home() {
   const [creating, setCreating] = useState<{ template?: string } | null>(null);
   const [sharing, setSharing] = useState<ProjectSummary | null>(null);
   const [showAccount, setShowAccount] = useState(false);
-  const [accountFocus, setAccountFocus] = useState<'sign-in' | 'zotero' | undefined>();
+  const [accountFocus, setAccountFocus] = useState<'sign-in' | 'zotero' | 'agents' | undefined>();
   // Back from connecting a sign-in method: …/?account=sign-in&connected=<provider>.
   useEffect(() => {
     if (params.get('account') !== 'sign-in' || !user) return;
@@ -1138,7 +1138,7 @@ export default function Home() {
 
       {ctx.element}
       {aboutOpen && <About onClose={() => setAboutOpen(false)} />}
-      {connectOpen && <ConnectClaudeModal onClose={() => setConnectOpen(false)} onManage={authEnabled && user ? () => setShowAccount(true) : undefined} />}
+      {connectOpen && <ConnectClaudeModal onClose={() => setConnectOpen(false)} onManage={authEnabled && user ? () => { setAccountFocus('agents'); setShowAccount(true); } : undefined} />}
       <CommandPalette open={paletteOpen} commands={paletteCommands} onClose={() => setPaletteOpen(false)} placeholder="Type a command or project…" groupOrder={PALETTE_GROUPS} idleSectionLimit={8} />
 
       {addSheet && (

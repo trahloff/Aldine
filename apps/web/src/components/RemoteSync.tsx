@@ -30,7 +30,7 @@ export default function RemoteSync({ projectId, link, autopush, isOwner, current
   isOwner: boolean;
   /** The open branch of this project (local). */
   current: string;
-  /** The project commits by hand ("Commit changes: When I commit"). */
+  /** The project commits by hand ("Commit changes: Manual"). */
   manual?: boolean;
   /** Open Git access once: a host connect started there came back. */
   reopenAccess?: boolean;
@@ -428,7 +428,7 @@ export default function RemoteSync({ projectId, link, autopush, isOwner, current
           <p className="push-dialog__note" data-testid="push-summary">{pushSummary(pushInfo, manual, d.label)}</p>
           {!manual && (
             <p className="push-dialog__note" data-testid="push-commit-mode">
-              Every pause in typing is saved as a checkpoint, and each one reaches {d.label} as a commit of its own. For one commit per push, with your message, set Commit changes to “When I commit” in project settings.
+              Every pause in typing is saved as a checkpoint, and each one reaches {d.label} as a commit of its own. For one commit per push, with your message, set Commit changes to Manual in Settings.
               {onOpenSettings && <> <button className="btn btn--ghost btn--small push-dialog__link" onClick={() => { setShowPush(false); onOpenSettings(); }} data-testid="push-open-settings">Open project settings</button></>}
             </p>
           )}

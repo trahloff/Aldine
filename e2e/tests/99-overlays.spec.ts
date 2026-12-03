@@ -62,14 +62,15 @@ test.describe('settings header', () => {
   test('the title and close stay put while the body scrolls, and the hairline shows only once it has', async ({ page, request }) => {
     const id = await createPaperProject(request, 'Overlay Settings');
     try {
-      await page.setViewportSize({ width: 1280, height: 800 });
+      // short enough that the Project pane scrolls inside its fixed frame
+      await page.setViewportSize({ width: 1280, height: 640 });
       await openProject(page, id);
       const opener = page.getByTestId('project-settings-open');
       await opener.click();
       const dialog = page.getByTestId('project-settings');
       await expect(dialog).toBeFocused();
       // named by its visible title
-      await expect(dialog).toHaveAccessibleName('Project settings');
+      await expect(dialog).toHaveAccessibleName('Settings');
       await expect(dialog.locator('.modal__row')).toHaveCount(0);
       const head = dialog.locator('.modal__head');
       const close = page.getByTestId('settings-close');
@@ -85,14 +86,60 @@ test.describe('settings header', () => {
       await expect(dialog).toHaveClass(/is-scrolled/);
       expect((await head.boundingBox())!.y).toBe(before.y);
       expect((await close.boundingBox())!.y).toBe(closeBefore.y);
-      await expect.poll(() => head.evaluate((h) => getComputedStyle(h).borderBottomColor)).not.toBe('rgba(0, 0, 0, 0)');
+      // with panes picked under the title, the hairline is drawn under them
+      const tabs = dialog.locator('.modal__tabs');
+      await expect.poll(() => tabs.evaluate((h) => getComputedStyle(h).borderBottomColor)).not.toBe('rgba(0, 0, 0, 0)');
+      await expect.poll(() => head.evaluate((h) => getComputedStyle(h).borderBottomColor)).toBe('rgba(0, 0, 0, 0)');
       // centred in the window
       const d = (await dialog.boundingBox())!;
-      expect(Math.abs((d.y + d.height / 2) - 400)).toBeLessThanOrEqual(2);
+      expect(Math.abs((d.y + d.height / 2) - 320)).toBeLessThanOrEqual(2);
       // the close hands focus back
       await close.click();
       await expect(dialog).toHaveCount(0);
       await expect(opener).toBeFocused();
+    } finally { await cleanup(request, id); }
+  });
+});
+
+test.describe('settings panes', () => {
+  test('Project, Editor and Shortcuts are tabs in the header; the frame keeps its size and the hints never change', async ({ page, request }) => {
+    const id = await createProject(request, 'Overlay Panes');
+    try {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await openProject(page, id);
+      await page.getByTestId('project-settings-open').click();
+      const dialog = page.getByTestId('project-settings');
+      await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+      const tabs = dialog.getByRole('tablist', { name: 'Settings' });
+      await expect(tabs.getByRole('tab')).toHaveText(['Project', 'Editor', 'Shortcuts']);
+      const panel = dialog.getByRole('tabpanel');
+      await expect(panel).toHaveAccessibleName('Project');
+      await expect(page.getByTestId('settings-scope')).toHaveText('Shared with everyone on this project.');
+      // settings sit in grouped cards, not loose hairline rows
+      await expect(dialog.locator('.settings-group__card').first()).toBeVisible();
+      const frame = (await dialog.boundingBox())!;
+
+      // the arrow keys move between panes, and the frame does not resize
+      await page.getByTestId('settings-tab-project').focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(page.getByTestId('settings-tab-editor')).toBeFocused();
+      await expect(panel).toHaveAccessibleName('Editor');
+      await expect(page.getByTestId('settings-scope')).toHaveText('Only in this browser.');
+      expect((await dialog.boundingBox())!.height).toBe(frame.height);
+      await page.keyboard.press('End');
+      await expect(panel).toHaveAccessibleName('Shortcuts');
+      expect((await dialog.boundingBox())!.height).toBe(frame.height);
+
+      // a switch's hint says what it does, whatever its state
+      await page.getByTestId('settings-tab-editor').click();
+      const hint = dialog.locator('.settings-row', { has: page.getByTestId('settings-vim') }).locator('.settings-row__hint');
+      const before = await hint.textContent();
+      await page.getByTestId('settings-vim').click();
+      await expect(page.getByTestId('settings-vim')).toHaveAttribute('aria-checked', 'true');
+      await expect(hint).toHaveText(before!);
+      await page.getByTestId('settings-vim').click();
+      // without accounts there is no Account settings to point to
+      await expect(page.getByTestId('settings-open-account')).toHaveCount(0);
     } finally { await cleanup(request, id); }
   });
 });
@@ -109,7 +156,9 @@ test.describe('settings focus', () => {
       // the close comes first in the header, but the first Tab goes to the name
       await page.keyboard.press('Tab');
       await expect(page.locator('#settings-name')).toBeFocused();
-      // Shift+Tab from the name reaches the close, and Shift+Tab again wraps to the end of the body
+      // Shift+Tab from the name reaches the chosen segment, then the close, and Shift+Tab again wraps to the end of the body
+      await page.keyboard.press('Shift+Tab');
+      await expect(page.getByTestId('settings-tab-project')).toBeFocused();
       await page.keyboard.press('Shift+Tab');
       await expect(close).toBeFocused();
       await page.keyboard.press('Shift+Tab');

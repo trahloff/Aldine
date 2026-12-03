@@ -31,8 +31,10 @@ test('the commit email from Account settings is the author email of a checkpoint
   const settings = page.getByTestId('account-settings');
   await expect(settings.getByTestId('account-commit-email')).toHaveText('Not set');
   await settings.getByTestId('account-commit-email-edit').click();
+  // the field takes the row's room, whatever the label beside it
+  expect((await settings.getByTestId('account-commit-email-input').boundingBox())!.width).toBeGreaterThanOrEqual(200);
   await settings.getByTestId('account-commit-email-input').fill('grace hopper@example.org');
-  await settings.getByTestId('account-commit-email-save').click();
+  await settings.getByTestId('account-commit-email-input').press('Enter');
   await expect(settings.getByTestId('account-commit-email-error')).toHaveText('Enter an email address like name@example.com');
   const noreply = '1234+grace@users.noreply.github.com';
   await settings.getByTestId('account-commit-email-input').fill(`  ${noreply} `);

@@ -94,9 +94,10 @@ test.describe('the editor remembers, refuses and stays out of the way', () => {
       await expect(page.getByTestId('comment-composer')).toHaveCount(0);
       await page.getByTestId('project-settings-open').click();
       await expect(page.getByTestId('settings-read-only')).toBeVisible();
-      for (const field of ['settings-name', 'settings-root-file', 'settings-engine', 'settings-stop-on-error', 'settings-commit-mode']) {
+      for (const field of ['settings-name', 'settings-root-file', 'settings-engine', 'settings-stop-on-error', 'settings-commit-mode-auto', 'settings-commit-mode-manual']) {
         await expect(page.getByTestId(field), field).toBeDisabled();
       }
+      await page.getByTestId('settings-tab-editor').click();
       await expect(page.getByTestId('settings-auto-typeset'), 'this browser\'s settings stay').toBeEnabled();
       await page.getByTestId('settings-close').click();
       await page.getByTestId('palette-open').click();

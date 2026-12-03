@@ -24,6 +24,7 @@ test.describe('keyboard shortcut settings', () => {
       await expect(page.locator('.cm-content')).toContainText('PLACEHOLDER', { timeout: 10_000 });
 
       await page.getByTestId('project-settings-open').click();
+      await page.getByTestId('settings-tab-shortcuts').click();
       const recorder = page.getByTestId('shortcut-comment');
       await expect(recorder).toContainText(DEFAULT_COMMENT);
       await recorder.click();
@@ -47,6 +48,7 @@ test.describe('keyboard shortcut settings', () => {
       await expect(page.getByTestId('add-comment')).toContainText(MOD_E, { timeout: 15_000 });
 
       await page.getByTestId('project-settings-open').click();
+      await page.getByTestId('settings-tab-shortcuts').click();
       await page.getByTestId('shortcut-reset-comment').click();
       await expect(page.getByTestId('shortcut-comment')).toContainText(DEFAULT_COMMENT);
       await expect(page.getByTestId('shortcut-reset-comment')).toHaveCount(0);
@@ -58,8 +60,13 @@ test.describe('keyboard shortcut settings', () => {
     try {
       await openProject(page, id);
       await page.getByTestId('project-settings-open').click();
+      await page.getByTestId('settings-tab-shortcuts').click();
+      const row = page.locator('.settings-row', { has: page.getByTestId('shortcut-typeset') });
+      const height = (await row.boundingBox())!.height;
       await page.getByTestId('shortcut-typeset').click();
-      await expect(page.getByTestId('shortcut-typeset')).toHaveText('Press keys…');
+      await expect(page.getByTestId('shortcut-typeset')).toHaveText('Type shortcut');
+      // recording changes the button, not the row
+      expect((await row.boundingBox())!.height).toBe(height);
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('project-settings')).toBeVisible();
       await expect(page.getByTestId('shortcut-typeset')).toContainText(/⌘S|Ctrl\+S/);
@@ -76,6 +83,7 @@ test.describe('keyboard shortcut settings', () => {
       await page.addInitScript(() => localStorage.setItem('aldine.shortcuts', JSON.stringify({ jump: { mod: true, shift: true, alt: false, key: 'f', code: 'KeyF' } })));
       await openProject(page, id);
       await page.getByTestId('project-settings-open').click();
+      await page.getByTestId('settings-tab-shortcuts').click();
       await expect(page.getByTestId('shortcut-hint-jump')).toContainText('is also Search the project — change one of them');
       await expect(page.getByTestId('shortcut-hint-search')).toContainText('is also Jump the PDF to the cursor — change one of them');
       await page.getByTestId('shortcut-reset-jump').click();
@@ -92,6 +100,7 @@ test.describe('keyboard shortcut settings', () => {
       await page.getByTestId('palette-input').fill('keyboard shortcuts');
       await page.keyboard.press('Enter');
       await expect(page.getByTestId('settings-shortcuts')).toBeInViewport();
+      await expect(page.getByTestId('settings-tab-shortcuts')).toHaveAttribute('aria-selected', 'true');
     } finally { await cleanup(request, id); }
   });
 });

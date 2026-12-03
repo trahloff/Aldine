@@ -31,6 +31,7 @@ test('a person exports their data and deletes their own account (#125)', async (
   await page.getByTestId('account-menu').click();
   await page.getByTestId('user-name').click();
   const settings = page.getByTestId('account-settings');
+  await settings.getByTestId('account-tab-data').click();
   const exportLink = settings.getByTestId('account-export');
   await exportLink.scrollIntoViewIfNeeded();
   const [download] = await Promise.all([page.waitForEvent('download'), exportLink.click()]);
@@ -43,8 +44,15 @@ test('a person exports their data and deletes their own account (#125)', async (
   expect(row.name).toBe('Exported Paper');
   expect(unzip(files[row.branches.main])['notes.tex'].toString('utf8')).toBe('EXPORT-MARKER\n');
 
+  // the confirmation takes the pane's place, with a way back, instead of a second dialog
   await settings.getByTestId('account-delete').click();
   const dialog = page.getByTestId('account-delete-dialog');
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await expect(settings.getByRole('heading', { name: 'Delete your account?' })).toBeVisible();
+  await settings.getByTestId('account-confirm-back').click();
+  await expect(dialog).toHaveCount(0);
+  await expect(settings.getByTestId('account-export')).toBeVisible();
+  await settings.getByTestId('account-delete').click();
   await expect(dialog.getByTestId('account-delete-projects')).toContainText('Your 1 project is deleted for good');
   await expect(dialog.getByTestId(`account-delete-shared-${proj.id}`)).toContainText('Exported Paper');
   await expect(dialog.getByTestId(`account-delete-shared-${proj.id}`)).toContainText('1 other person');
