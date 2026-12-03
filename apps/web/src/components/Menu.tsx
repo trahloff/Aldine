@@ -18,6 +18,8 @@ export interface MenuAction {
   icon?: ReactNode;
   /** The command's keys, shown on the right. */
   shortcut?: string;
+  /** What the command does, as a wrapping second line inside the item. */
+  detail?: string;
   /** Destroys or removes something: drawn in the error colour. */
   danger?: boolean;
   disabled?: boolean;
@@ -89,6 +91,9 @@ export interface MenuProps {
   returnFocus?: HTMLElement | null;
   /** A press on this element is not a press outside (the button that toggles the menu). */
   trigger?: HTMLElement | null;
+  /** Mark the trigger with data-menu-open while the menu is open, for a
+   *  card or row that shows it is what the menu acts on. */
+  markTrigger?: boolean;
   className?: string;
   onClose(reason: MenuCloseReason): void;
 }
@@ -99,7 +104,7 @@ export interface MenuProps {
  * that flips to stay inside the window. Focus returns to `returnFocus` when
  * it closes. Usually opened through MenuButton or useContextMenu.
  */
-export function Menu({ items, anchor, label, labelledBy, id, testId, initialFocus = 'first', instant = false, returnFocus, trigger, className, onClose }: MenuProps) {
+export function Menu({ items, anchor, label, labelledBy, id, testId, initialFocus = 'first', instant = false, returnFocus, trigger, markTrigger = false, className, onClose }: MenuProps) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const closed = useRef(false);
@@ -133,6 +138,14 @@ export function Menu({ items, anchor, label, labelledBy, id, testId, initialFocu
     // One tree per open menu: the props it reads are fixed while it is open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // What the menu acts on shows it while the menu is open (a card, a tree row).
+  useEffect(() => {
+    if (!markTrigger) return;
+    const on = trigger ?? returnFocus;
+    on?.setAttribute('data-menu-open', '');
+    return () => on?.removeAttribute('data-menu-open');
+  }, [markTrigger, trigger, returnFocus]);
 
   useEffect(() => {
     const inside = (target: EventTarget | null) => target instanceof Node && [...tree.elements].some((el) => el.contains(target));
@@ -322,7 +335,10 @@ function MenuLevel({ tree, depth, items, anchor, initialFocus, focusNonce, label
     }
   };
 
-  const hasCheck = items.some((e) => (e.kind === undefined || e.kind === 'item') && e.checked !== undefined);
+  // The check column only where it will hold a check: an on/off item, or a
+  // set of choices with one chosen. A set with none chosen here (overflowed
+  // panels while another panel shows) would leave an empty gutter.
+  const hasCheck = items.some((e) => (e.kind === undefined || e.kind === 'item') && e.checked !== undefined && (e.checked || e.role === 'checkbox'));
   const hasIcon = items.some((e) => 'icon' in e && !!e.icon);
   const rowId = (i: number) => `${menuId}-row-${i}`;
   // A hint is not an item: right after one, it describes it.
@@ -361,11 +377,17 @@ function MenuLevel({ tree, depth, items, anchor, initialFocus, focusNonce, label
         </div>
       );
     }
+    const detail = e.kind !== 'submenu' ? e.detail : undefined;
     const lead = (
       <>
         {hasCheck && <span className="menu__check" aria-hidden="true">{e.kind !== 'submenu' && e.checked ? <IconCheck /> : null}</span>}
         {hasIcon && <span className="menu__icon" aria-hidden="true">{e.icon}</span>}
-        <span className="menu__text">{e.label}</span>
+        {detail ? (
+          <span className="menu__stack">
+            <span className="menu__text" id={`${rowId(i)}-label`}>{e.label}</span>
+            <span className="menu__detail" id={`${rowId(i)}-detail`}>{detail}</span>
+          </span>
+        ) : <span className="menu__text">{e.label}</span>}
       </>
     );
     if (e.kind === 'submenu') {
@@ -393,6 +415,8 @@ function MenuLevel({ tree, depth, items, anchor, initialFocus, focusNonce, label
         role={role}
         aria-checked={e.checked === undefined ? undefined : e.checked}
         aria-disabled={e.disabled || undefined}
+        aria-labelledby={detail ? `${rowId(i)}-label` : undefined}
+        aria-describedby={detail ? [`${rowId(i)}-detail`, hintFor.get(i)].filter(Boolean).join(' ') : hintFor.get(i)}
         className={`menu__item${e.danger ? ' menu__item--danger' : ''}`}
       >
         {lead}
@@ -462,7 +486,7 @@ type Placement = 'bottom-start' | 'bottom-end';
  * it with nothing highlighted; the arrow keys then start at either end.
  */
 export function MenuButton({
-  items, label, children, className = 'btn', testId, menuTestId, placement = 'bottom-start', tip, ariaLabel, disabled, menuClassName, tabIndex, sheetTitle, role, selected, ariaHidden,
+  items, label, children, className = 'btn', testId, menuTestId, placement = 'bottom-start', tip, ariaLabel, disabled, menuClassName, tabIndex, sheetTitle, role, selected, ariaHidden, markTrigger,
 }: {
   items: MenuEntry[] | (() => MenuEntry[]);
   /** The menu's name for assistive tech when the button's own text does not name it. */
@@ -484,6 +508,8 @@ export function MenuButton({
   /** A tab whose menu holds further tabs: `selected` while it shows one of them. */
   role?: 'tab';
   selected?: boolean;
+  /** The button carries data-menu-open while its menu is open (Menu's markTrigger). */
+  markTrigger?: boolean;
   /** Out of the accessibility tree, beside an item that opens the same menu
    *  with Shift+F10 (a tree's row, whose tree may hold nothing but rows). */
   ariaHidden?: boolean;
@@ -540,6 +566,7 @@ export function MenuButton({
           instant={open.keyboard}
           returnFocus={btn.current}
           trigger={btn.current}
+          markTrigger={markTrigger}
           className={menuClassName}
           onClose={() => setOpen(null)}
         />
@@ -574,7 +601,7 @@ function besideElement(el: HTMLElement): MenuAnchor {
  * long press on touch, and Shift+F10 or the Menu key. Spread
  * `bind(() => items)` onto the element and render `element`.
  */
-export function useContextMenu({ label, testId, className }: { label: string; testId?: string; className?: string }) {
+export function useContextMenu({ label, testId, className, markTrigger }: { label: string; testId?: string; className?: string; markTrigger?: boolean }) {
   const [state, setState] = useState<{ items: MenuEntry[]; anchor: MenuAnchor; trigger: HTMLElement; keyboard: boolean; sheet?: string | null } | null>(null);
   const press = useRef<{ timer: number; x: number; y: number; fired: boolean } | null>(null);
 
@@ -649,6 +676,7 @@ export function useContextMenu({ label, testId, className }: { label: string; te
       initialFocus={state.keyboard ? 'first' : 'menu'}
       instant={state.keyboard}
       returnFocus={state.trigger}
+      markTrigger={markTrigger}
       onClose={() => setState(null)}
     />
   ) : null;

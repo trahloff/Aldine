@@ -123,14 +123,15 @@ test.describe('app shell on a phone', () => {
       const toast = page.locator('.toast', { hasText: 'is not in this project' });
       await expect(toast).toBeVisible();
       await phoneMore(page, 'more-settings', 'tap');
+      // Settings has no action row at the bottom: its close sits in the fixed
+      // header, so the toasts stay at the bottom edge, clear of it
       const close = page.getByTestId('settings-close');
       await expect(close).toBeVisible();
-      await expect.poll(async () => (await toast.boundingBox())!.y).toBeLessThan(PHONE.height / 3);
-      const row = (await page.locator('.modal .modal__row').boundingBox())!;
+      await expect(page.locator('[data-testid="project-settings"] .modal__row')).toHaveCount(0);
+      await expect.poll(async () => (await toast.boundingBox())!.y).toBeGreaterThan(PHONE.height / 2);
+      const c = (await close.boundingBox())!;
       const t = (await toast.boundingBox())!;
-      expect(t.y + t.height).toBeLessThanOrEqual(row.y);
-      // the sheet scrolls; its Close sits at the end
-      await close.scrollIntoViewIfNeeded();
+      expect(c.y + c.height).toBeLessThanOrEqual(t.y);
       expect(await onTop(page, close)).toBe(true);
 
       await toast.getByTestId('toast-dismiss').tap();

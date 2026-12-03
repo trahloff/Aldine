@@ -112,6 +112,13 @@
   /* Home's bar controls; a finger needs 44px (below). */
   --control-h: var(--control-l);
 
+  /* Dialog widths: alerts and About, the everyday dialog, and the big sheets
+     (new project, logs, diffs). The settings dialogs keep 560px until they
+     become a window of their own. */
+  --dialog-s: 360px;
+  --dialog-m: 480px;
+  --dialog-l: min(960px, 92vw);
+
   /* The surface behind a focus ring's gap (app.css, filled buttons). */
   --focus-gap: var(--bg-app);
   /* A focused text field's halo: about 3:1 against the surfaces. */

@@ -260,7 +260,7 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
       {log?.length === 0 && !failed && <p style={{ color: 'var(--text-2)', padding: 8 }}>No history yet on this branch.</p>}
 
       {diff && (
-        <Modal onClose={() => setDiff(null)} label={`Changes in “${diff.view.title}”`} wide testId="diff-dialog">
+        <Modal onClose={() => setDiff(null)} label={`Changes in “${diff.view.title}”`} size="l" testId="diff-dialog">
           <h2 style={{ marginBottom: 2 }}>{diff.view.title}</h2>
           <p className="modal__sub" data-testid="diff-people">{[peopleSummary(people([diff.view.entry]), 8), dateTime(diff.view.entry.date), diff.view.entry.hash.slice(0, 10)].filter(Boolean).join(' · ')}</p>
           <DiffView patch={diff.patch} />

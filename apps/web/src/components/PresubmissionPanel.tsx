@@ -207,7 +207,7 @@ export default function PresubmissionPanel({ project, branch, readOnly, onClose,
   );
 
   return (
-    <Modal onClose={onClose} label="Check before submission" width={720} testId="presub">
+    <Modal onClose={onClose} label="Check before submission" size="l" testId="presub">
       <h2>Check before submission</h2>
       <p className="modal__sub">
         Only what needs a look, each with its evidence. Nothing here blocks or changes your files: fix what is wrong,

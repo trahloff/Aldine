@@ -289,6 +289,99 @@ export const IconTrash = (p: IconProps) => (
   </svg>
 );
 
+/** A page with an arrow down: download a document (the PDF). */
+export const IconFileDown = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M4 1.75h5.5L13 5.25v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-10.5a1 1 0 0 1 1-1Z" />
+    <path d="M9.5 1.75v3.5H13" />
+    <path d="M8 7v4.75M6 9.75l2 2 2-2" />
+  </svg>
+);
+
+/** A pencil: rename. */
+export const IconPencil = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M10.75 2.75a1.77 1.77 0 0 1 2.5 2.5L5.5 13 2.5 13.5 3 10.5l7.75-7.75Z" />
+    <path d="M9.5 4l2.5 2.5" />
+  </svg>
+);
+
+/** Two overlapping pages: duplicate, make a copy. */
+export const IconCopy = (p: IconProps) => (
+  <svg {...base(p)}>
+    <rect x="5.25" y="5.25" width="8.5" height="8.5" rx="1.5" />
+    <path d="M10.75 5.25V3.75a1.5 1.5 0 0 0-1.5-1.5h-5.5a1.5 1.5 0 0 0-1.5 1.5v5.5a1.5 1.5 0 0 0 1.5 1.5h1.5" />
+  </svg>
+);
+
+/** A person with a plus: share, invite. */
+export const IconPersonPlus = (p: IconProps) => (
+  <svg {...base(p)}>
+    <circle cx="6.25" cy="5.25" r="2.5" />
+    <path d="M1.75 13.75c0-2.5 2-4.25 4.5-4.25s4.5 1.75 4.5 4.25" />
+    <path d="M12.75 4.5v4M10.75 6.5h4" />
+  </svg>
+);
+
+/** A box with a lid: archive. */
+export const IconArchive = (p: IconProps) => (
+  <svg {...base(p)}>
+    <rect x="1.75" y="2.75" width="12.5" height="3" rx="1" />
+    <path d="M2.75 5.75v6.5c0 .83.67 1.5 1.5 1.5h7.5c.83 0 1.5-.67 1.5-1.5v-6.5" />
+    <path d="M6.5 8.75h3" />
+  </svg>
+);
+
+/** An arrow out of a box: open elsewhere (a new tab). */
+export const IconExternal = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M7 3.25H4.25c-.83 0-1.5.67-1.5 1.5v7c0 .83.67 1.5 1.5 1.5h7c.83 0 1.5-.67 1.5-1.5V9" />
+    <path d="M9.5 2.75h3.75V6.5M13.25 2.75 7.75 8.25" />
+  </svg>
+);
+
+/** A gear: settings. */
+export const IconGear = (p: IconProps) => (
+  <svg {...base(p)}>
+    <circle cx="8" cy="8" r="2" />
+    <path d="M8 1.75v1.5M8 12.75v1.5M14.25 8h-1.5M3.25 8h-1.5M12.42 3.58l-1.06 1.06M4.64 11.36l-1.06 1.06M12.42 12.42l-1.06-1.06M4.64 4.64 3.58 3.58" />
+    <circle cx="8" cy="8" r="4.25" />
+  </svg>
+);
+
+/** An i in a circle: about. */
+export const IconInfo = (p: IconProps) => (
+  <svg {...base(p)}>
+    <circle cx="8" cy="8" r="6.25" />
+    <path d="M8 7.25v4" />
+    <path d="M8 4.75v.01" />
+  </svg>
+);
+
+/** A question mark in a circle: help. */
+export const IconHelp = (p: IconProps) => (
+  <svg {...base(p)}>
+    <circle cx="8" cy="8" r="6.25" />
+    <path d="M6.25 6.25a1.75 1.75 0 1 1 2.5 1.6c-.5.25-.75.6-.75 1.15v.25" />
+    <path d="M8 11.25v.01" />
+  </svg>
+);
+
+/** A shield: server administration. */
+export const IconShield = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M8 1.75 2.75 3.75v4c0 3.1 2.2 5.3 5.25 6.5 3.05-1.2 5.25-3.4 5.25-6.5v-4L8 1.75Z" />
+  </svg>
+);
+
+/** An arrow leaving a door: sign out. */
+export const IconSignOut = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M6.5 13.25H3.75c-.83 0-1.5-.67-1.5-1.5v-7.5c0-.83.67-1.5 1.5-1.5H6.5" />
+    <path d="M10.5 5 13.5 8l-3 3M13.5 8H6.25" />
+  </svg>
+);
+
 /** A git branch: a line that forks off and keeps going. */
 export const IconBranch = (p: IconProps) => (
   <svg {...base(p)}>

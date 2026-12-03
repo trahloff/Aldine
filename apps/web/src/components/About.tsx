@@ -16,7 +16,7 @@ const SOURCE_URL = 'https://github.com/trahloff/Aldine';
 export default function About({ onClose }: { onClose: () => void }) {
   const rev = __ALDINE_REV__;
   return (
-    <Modal onClose={onClose} label="About Aldine" testId="about-modal" width={460}>
+    <Modal onClose={onClose} label="About Aldine" testId="about-modal" size="s">
       <h2>Aldine</h2>
       <p className="modal__sub">
         A slim, self-hosted LaTeX collaboration platform. Version {__ALDINE_VERSION__}

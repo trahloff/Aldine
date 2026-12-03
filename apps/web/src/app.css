@@ -274,6 +274,13 @@ select.input { padding-right: 32px; text-overflow: ellipsis; }
 .menu__check, .menu__icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 12px; }
 .menu__icon { width: 16px; }
 .menu__text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* an item with a description: the label over a wrapping second line, and a
+   menu no wider than it needs to be for a short sentence */
+.menu__stack { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 4px 0; }
+.menu__detail { font-size: var(--text-s); line-height: var(--lh-s); color: var(--text-2); white-space: normal; }
+.menu--floating .menu__item:focus .menu__detail { color: inherit; }
+@media (hover: hover) and (pointer: fine) { .menu__item:hover .menu__detail { color: inherit; } }
+.menu--floating:has(.menu__detail) { max-width: min(300px, calc(100vw - 16px)); }
 .menu__chev { flex: none; margin-left: auto; display: inline-flex; color: var(--text-3); }
 .menu--floating .menu__item:focus .menu__hint,
 .menu--floating .menu__item:focus .menu__chev { color: inherit; }
@@ -350,7 +357,7 @@ select.input { padding-right: 32px; text-overflow: ellipsis; }
 }
 @keyframes fade-in { from { opacity: 0; } }
 .modal {
-  width: 440px;
+  width: var(--dialog-m);
   max-width: calc(100vw - 48px);
   max-height: 70vh;
   /* below the backdrop's 14vh top offset, with 32px left under the panel */
@@ -362,27 +369,30 @@ select.input { padding-right: 32px; text-overflow: ellipsis; }
   background: var(--bg-panel-raised);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-dialog);
-  padding: 24px;
+  --modal-pad: 24px;
+  padding: var(--modal-pad);
   animation: pop-in 200ms var(--ease-out);
   --focus-gap: var(--bg-panel-raised);
 }
-.modal h2 { margin: 0 0 4px; font-size: var(--text-xl); line-height: var(--lh-xl); font-weight: 600; }
+.modal--s { width: var(--dialog-s); }
+.modal--l { width: var(--dialog-l); }
+.modal h2 { margin: 0 0 6px; font-size: var(--text-xl); line-height: var(--lh-xl); font-weight: 600; }
 .modal p.modal__sub { margin: 0 0 12px; color: var(--text-2); }
 .modal .legal-links { margin: 0 0 12px; }
 /* The action row stays put while a long dialog scrolls under it. The template
    gallery and the settings list are both taller than the height cap, and a
    Create button that has scrolled out of sight reads as a dialog with no way
-   to finish. `bottom` cancels the panel's own bottom padding so the row sits
-   flush with the panel edge. */
+   to finish. `bottom` cancels the scroller's own bottom padding so the row
+   sits flush with the panel edge. */
 .modal__row {
   display: flex;
   gap: 8px;
   justify-content: flex-end;
   position: sticky;
-  bottom: -24px;
+  bottom: calc(-1 * var(--modal-pad));
   z-index: 1;
-  margin: 12px -24px -24px;
-  padding: 12px 24px 24px;
+  margin: 12px calc(-1 * var(--modal-pad)) calc(-1 * var(--modal-pad));
+  padding: 12px var(--modal-pad) var(--modal-pad);
   background: var(--bg-panel-raised);
 }
 /* where the content scrolls under the action row it fades out instead of
@@ -397,6 +407,71 @@ select.input { padding-right: 32px; text-overflow: ellipsis; }
   background: linear-gradient(to top, var(--bg-panel-raised), transparent);
   pointer-events: none;
 }
+
+/* An alert never grows while it is open, so it can sit at the optical centre
+   (a little above the middle). Dialogs that grow keep the 14vh top anchor:
+   centred, they would jump as rows arrive. So does an alert with a text
+   field, and any alert in a short window: an on-screen keyboard takes the
+   lower half. */
+@media (min-height: 521px) {
+  .modal-backdrop:has(> .modal--s:not(.modal--field)) { align-items: center; padding-top: 0; padding-bottom: 8vh; }
+  .modal-backdrop > .modal--s:not(.modal--field) { max-height: min(760px, calc(100dvh - 8vh - 32px)); }
+}
+/* stylelint-disable-next-line aldine/spacing-scale -- an alert's gap between its title and its buttons */
+.modal--s .modal__row { margin-top: 20px; }
+/* two answers to one question weigh the same */
+.modal--s .modal__row > .btn:first-child:nth-last-child(2),
+.modal--s .modal__row > .btn:first-child:nth-last-child(2) ~ .btn { flex: 1 1 0; justify-content: center; }
+
+/* A dialog with a fixed header (Modal's `title`): the title and the close
+   button stay while the body scrolls under them; the hairline and the fades
+   show only where content goes on past an edge. */
+.modal--chrome { --modal-pad: 20px; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.modal__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 52px;
+  padding: 0 var(--space-3) 0 var(--modal-pad);
+  border-bottom: 1px solid transparent;
+  transition: border-color var(--t-hover) var(--ease-out);
+}
+.modal--chrome.is-scrolled .modal__head { border-bottom-color: var(--hairline); }
+.modal__head h2 { flex: 1; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modal__close { flex: none; }
+/* a 44px close fills the header's height; it keeps a 4px edge */
+@media (pointer: coarse) { .modal__head { padding-right: var(--space-1); } }
+.modal__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-bottom: 72px;
+  padding: 0 var(--modal-pad) var(--modal-pad);
+}
+/* the edge fades: sticky, so they stay at the scrollport's edges */
+.modal__body::before, .modal__body::after {
+  content: '';
+  position: sticky;
+  z-index: 2;
+  display: block;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--t-hover) var(--ease-out);
+}
+.modal__body::before { top: 0; height: 12px; margin-bottom: -12px; background: linear-gradient(var(--bg-panel-raised), transparent); }
+/* the bottom one also covers the body's padding below the last line */
+.modal__body::after { bottom: calc(-1 * var(--modal-pad)); height: 32px; margin-top: -32px; background: linear-gradient(transparent, var(--bg-panel-raised)); }
+.modal--chrome.is-scrolled .modal__body::before { opacity: 1; }
+/* an action row at the end already fades what scrolls under it */
+.modal--chrome.has-more .modal__body:not(:has(.modal__row))::after { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .modal__head, .modal__body::before, .modal__body::after { transition: none; } }
+
+/* Settings: the interim size until settings get a window of their own. Centred
+   like an alert: the body scrolls inside a fixed frame, so nothing jumps. */
+.modal.modal--settings { width: 560px; max-height: min(720px, 86vh); }
+.modal-backdrop:has(> .modal--settings) { align-items: center; padding-top: 0; }
 .modal .input { width: 100%; }
 /* the panel takes focus on open (initialFocus="panel") only to start the Tab order: no ring */
 .modal:focus { outline: none; }
@@ -408,20 +483,23 @@ select.input { padding-right: 32px; text-overflow: ellipsis; }
    the home indicator. The page behind it does not scroll while it is open. */
 @media (max-width: 640px) {
   html:has(.modal-backdrop:not(.is-leaving)) { overflow: hidden; }
-  .modal-backdrop:has(> .modal) { align-items: flex-end; padding-top: 0; }
-  .modal {
+  .modal-backdrop:has(> .modal) { align-items: flex-end; padding-top: 0; padding-bottom: 0; }
+  .modal, .modal.modal--settings {
     min-width: 100%;
     max-width: 100%;
     max-height: 92vh;
     max-height: calc(100dvh - max(env(safe-area-inset-top), 12px) - 24px);
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--modal-pad) + env(safe-area-inset-bottom));
     animation: sheet-in 300ms var(--ease-out);
   }
+  .modal.modal--chrome { padding-bottom: 0; }
+  .modal__body { padding-bottom: calc(var(--modal-pad) + env(safe-area-inset-bottom)); }
+  .modal__body::after { bottom: calc(-1 * var(--modal-pad) - env(safe-area-inset-bottom)); }
   .modal__row {
-    bottom: calc(-24px - env(safe-area-inset-bottom));
-    margin-bottom: calc(-24px - env(safe-area-inset-bottom));
-    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+    bottom: calc(-1 * var(--modal-pad) - env(safe-area-inset-bottom));
+    margin-bottom: calc(-1 * var(--modal-pad) - env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--modal-pad) + env(safe-area-inset-bottom));
   }
   .modal-backdrop.is-leaving > .modal { animation: sheet-out 200ms var(--ease-in) forwards; }
 }
@@ -436,7 +514,7 @@ select.input { padding-right: 32px; text-overflow: ellipsis; }
 /* A fixed-size sheet: the rail and the gallery scroll inside it, the name
    and Create stay in the footer whatever the window height. */
 .modal.modal--chooser {
-  width: min(960px, 92vw);
+  width: var(--dialog-l);
   max-width: none;
   height: min(720px, 86vh);
   max-height: none;
@@ -838,7 +916,7 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
   .btn--icon { width: var(--control-h); }
   .btn--small { height: 36px; }
   .login__input, .login__submit, .login__oauth { height: 44px; }
-  .toast__actions .btn--ghost { min-width: 40px; height: 40px; justify-content: center; }
+  .toast__actions .btn { min-width: 40px; height: 40px; justify-content: center; }
 }
 .settings__label { color: var(--text-2); }
 .settings__hint { color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); }
@@ -1200,6 +1278,9 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .tree__change--folder { min-width: 0; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.8; }
 .tree__item--active:active { background: var(--accent-soft); }
 .tree__item--active { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+/* the row a context menu or its … menu acts on, while that menu is open */
+.tree__item[data-menu-open]:not(.tree__item--active),
+.tree__row:has(> .tree__more[data-menu-open]) > .tree__item:not(.tree__item--active) { background: var(--bg-active); }
 /* Accent text on the accent tint stays under 4.5:1 in both themes: the name and tag take the text colour, the icon the accent. */
 .tree__item--active svg { color: var(--accent-text); }
 .tree__item--active .tree__root-tag { color: inherit; }
@@ -1533,7 +1614,6 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .diff__add .diff__word { background: color-mix(in srgb, var(--ok) 32%, transparent); }
 
 /* log viewer */
-.modal--wide { width: 760px; }
 
 .logview {
   font-family: var(--font-mono);
@@ -1913,22 +1993,28 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 @media (hover: none) and (max-width: 640px) { .palette__hint { display: none; } }
 .palette__empty { padding: 16px; text-align: center; color: var(--text-2); font-size: var(--text-m); }
 
-/* toast — capped to the viewport; on a phone the action group drops under
-   the sentence as a whole. Dot + text and Review + × are each one flex item,
-   so wrapping can never strand the dot or the × on a line of its own. */
-.toasts { position: fixed; bottom: calc(18px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 300; width: max-content; max-width: min(560px, calc(100vw - 24px)); }
+/* toast: one shape for all of them. A sentence of up to two lines (all of it
+   while the pointer or focus holds the toast), then the action as accent
+   text, then the dismiss on the ones that wait. On a phone the action group
+   drops under the sentence as a whole: dot + text and action + dismiss are
+   each one flex item, so wrapping never strands the dot or the dismiss. */
+.toasts { position: fixed; bottom: calc(18px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 300; width: max-content; max-width: min(480px, calc(100vw - 24px)); }
 .toast {
   background: var(--material-pop);
   backdrop-filter: var(--material-blur);
   -webkit-backdrop-filter: var(--material-blur);
   border-radius: var(--radius-l);
   box-shadow: var(--shadow-menu);
-  padding: 8px 16px;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 36px;
+  /* stylelint-disable-next-line aldine/spacing-scale -- 2px more on the left, where the dot's round edge reads as an inset */
+  padding: 8px 12px 8px 14px;
   font-size: var(--text-m);
+  line-height: var(--lh-row);
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
+  gap: 12px;
+  align-items: flex-start;
   animation: toast-in 240ms var(--ease-out);
 }
 /* leaves the way it came: down and out */
@@ -1937,13 +2023,25 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .toast__body { display: flex; align-items: flex-start; gap: 8px; flex: 1 1 auto; min-width: 0; }
 /* centred on the first line of the sentence, wrapped or not */
 .toast__body .dot { margin-top: calc((1lh - 7px) / 2); }
-.toast__text { min-width: 0; }
-.toast__actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.toast--dismiss-only { flex-wrap: nowrap; }
-/* A phone's dialog is a sheet with its buttons at the bottom edge, where the
-   toasts are: while one is open they show at the top instead. */
+.toast__text { min-width: 0; overflow-wrap: anywhere; }
+/* a passing notice is cut at two lines (all of it while held); an error or a
+   toast that waits for you is read whole */
+.toast--clamp .toast__text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.toast--clamp:hover .toast__text, .toast--clamp:focus-within .toast__text { -webkit-line-clamp: unset; }
+/* on the last line: the toasts hang from the bottom edge, so that line stays
+   put when a held notice shows the rest of its sentence */
+.toast__actions { display: flex; align-items: center; gap: 4px; margin: -2px 0 -2px auto; flex: none; align-self: flex-end; }
+.toast__action { height: var(--control-s); padding: 0 6px; font-size: var(--text-m); line-height: var(--lh-row); font-weight: 500; }
+.toast__dismiss { width: var(--control-s); height: var(--control-s); color: var(--text-2); margin-right: -4px; }
 @media (max-width: 640px) {
-  html:has(.modal-backdrop:not(.is-leaving) > .modal) .toasts { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }
+  .toast { flex-wrap: wrap; row-gap: 4px; align-items: center; }
+}
+/* A phone's dialog is a sheet with its buttons at the bottom edge, where the
+   toasts are: while one is open they show at the top instead. A sheet whose
+   only button is the close in its header (settings) keeps them at the bottom. */
+@media (max-width: 640px) {
+  html:has(.modal-backdrop:not(.is-leaving) > .modal:not(.modal--chrome)) .toasts,
+  html:has(.modal-backdrop:not(.is-leaving) > .modal--chrome .modal__row) .toasts { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }
 }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
 

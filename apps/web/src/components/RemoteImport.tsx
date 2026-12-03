@@ -80,7 +80,7 @@ export default function RemoteImport({ provider, onClose, onImported }: {
   const shown = [...local, ...(found || []).filter((r) => !local.some((l) => l.fullName === r.fullName))];
 
   return (
-    <Modal onClose={onClose} label={`Clone from ${d.label}`} wide testId={`${provider}-import`}>
+    <Modal onClose={onClose} label={`Clone from ${d.label}`} size="l" testId={`${provider}-import`}>
       <div>
         <h2 style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>{d.icon} Clone from {d.label}</h2>
 

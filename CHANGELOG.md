@@ -313,6 +313,26 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   - The editor's search field has the project list's look: a quiet fill and
     no border, the key cap in grey.
   - The branch button has no border, the same fill and 8 px corners.
+- Dialogs, menus and toasts, from the same audit:
+  - Dialogs come in three widths: 360 px for confirmations, prompts and
+    About, 480 px for everyday dialogs (Share, Connect, comments, git), and
+    up to 960 px for logs, diffs and long lists. Confirmations and prompts
+    sit at the optical centre of the window with two equal-width buttons;
+    dialogs that grow while open stay anchored near the top.
+  - Project settings and Account settings keep their title and a close
+    button in a fixed header while the rest scrolls, with a hairline and a
+    fade only once there is content past an edge. Project settings no longer
+    has a footer with only Close; both open centred, up to 720 px tall.
+  - The menu on a project card or a file row marks what it acts on while it
+    is open: a ring around the card, a fill on the row.
+  - The project card and account menus have icons; the More panels menu
+    shows each panel's own icon and drops the empty check column.
+  - Typeset from scratch explains itself in a second line inside the item
+    ("Clears build files, keeps your sources."), and the menu is no wider
+    than 300 px.
+  - Toasts have one shape: up to two lines of text, the action as accent
+    text on the same line, and a drawn × on the toasts that wait for you.
+    The publish nudge is short enough for one line.
 
 ## [1.26.0] — 2026-11-26
 

@@ -181,9 +181,8 @@ export default function ProjectSettings({ project, files, mainDocs, autoTypeset,
   const close = () => { commitName(); onClose(); };
 
   return (
-    <Modal onClose={close} label="Project settings" testId="project-settings" width={560} initialFocus="panel">
+    <Modal onClose={close} label="Project settings" title="Project settings" closeTestId="settings-close" className="modal--settings" testId="project-settings" initialFocus="panel">
       <div>
-        <h2>Project settings</h2>
         <p className="modal__sub">Changes save as you make them.</p>
 
         <section className="settings__section" data-testid="settings-this-project">
@@ -378,9 +377,6 @@ export default function ProjectSettings({ project, files, mainDocs, autoTypeset,
           {SHORTCUTS.map((s) => <ShortcutRow key={s.id} id={s.id} label={s.label} />)}
         </section>
 
-        <div className="modal__row">
-          <button className="btn" onClick={close} data-testid="settings-close">Close</button>
-        </div>
       </div>
     </Modal>
   );

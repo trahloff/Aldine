@@ -687,7 +687,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       const owner = !authEnabled || !!p.isOwner;
       if (owner && !p.remote && !safeStorage.get('aldine.remoteNudged') && !safeStorage.get(`aldine.remoteNudged.${id}`)) {
         safeStorage.set('aldine.remoteNudged', '1');
-        toast('This project lives only on this server — publish it to a git host to keep a synced copy.', 'info', { label: 'Publish…', testId: 'remote-nudge-publish', onClick: () => setPublishOpen(true) });
+        toast('This project is only on this server. Publish it to keep a synced copy.', 'info', { label: 'Publish…', testId: 'remote-nudge-publish', onClick: () => setPublishOpen(true) });
       }
     })();
   }, [id, branch, loadTry]);
@@ -2381,9 +2381,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             placement="bottom-end"
             testId="typeset-options"
             menuTestId="typeset-options-menu"
+            sheetTitle="Typeset"
             items={[
-              { id: 'clean', label: 'Typeset from scratch', onSelect: () => doCompile(0, { clean: true }), testId: 'typeset-clean' },
-              { kind: 'hint', label: 'Deletes the generated build files, never your sources, and typesets the document again.' },
+              { id: 'clean', label: 'Typeset from scratch', detail: 'Clears build files, keeps your sources.', onSelect: () => doCompile(0, { clean: true }), testId: 'typeset-clean' },
               { kind: 'separator' },
               { id: 'presubmission', label: 'Check before submission…', onSelect: () => setPresubOpen(true), testId: 'typeset-presubmission' },
             ]}
@@ -2557,7 +2557,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                     placement="bottom-end"
                     testId="tab-more"
                     menuTestId="tab-more-menu"
-                    items={more.map((p) => ({ id: p.id, label: p.title, checked: tab === p.id, role: 'radio' as const, testId: `tab-${p.id}`, onSelect: () => setTab(p.id) }))}
+                    items={more.map((p) => {
+                      const Icon = PANEL_ICONS[p.id];
+                      return { id: p.id, label: p.title, icon: Icon ? <Icon /> : undefined, checked: tab === p.id, role: 'radio' as const, testId: `tab-${p.id}`, onSelect: () => setTab(p.id) };
+                    })}
                   >
                     <IconEllipsis />
                   </MenuButton>
@@ -3170,7 +3173,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       {connectOpen && <ConnectClaudeModal onClose={() => setConnectOpen(false)} />}
 
       {agentReview && (
-        <Modal onClose={() => setAgentReview(null)} label="Review the assistant’s edits" wide testId="agent-review-modal">
+        <Modal onClose={() => setAgentReview(null)} label="Review the assistant’s edits" size="l" testId="agent-review-modal">
           <div>
             <h2>The assistant’s edits</h2>
             <p className="modal__sub">
@@ -3242,7 +3245,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       )}
 
       {showLog && compile.result && (
-        <Modal onClose={() => setShowLog(false)} label="Typesetting log" wide>
+        <Modal onClose={() => setShowLog(false)} label="Typesetting log" size="l">
           <div>
             <h2>Typesetting log</h2>
             <pre className="logview" data-testid="log-view">{(() => {

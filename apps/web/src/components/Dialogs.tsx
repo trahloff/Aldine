@@ -75,7 +75,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
     <Ctx.Provider value={api.current}>
       {children}
       {open && (
-        <Modal onClose={cancel} label={open.o.title} testId="app-dialog" initialFocus={open.kind === 'confirm' && !open.o.danger ? confirmRef : 'first'}>
+        <Modal onClose={cancel} label={open.o.title} size="s" className={open.kind === 'prompt' ? 'modal--field' : undefined} testId="app-dialog" initialFocus={open.kind === 'confirm' && !open.o.danger ? confirmRef : 'first'}>
           <form onSubmit={(e) => { e.preventDefault(); accept(); }}>
             <h2 data-testid="dialog-title">{open.o.title}</h2>
             {open.o.body && <p className="modal__sub" data-testid="dialog-message">{open.o.body}</p>}

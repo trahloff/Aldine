@@ -1,0 +1,262 @@
+import { test, expect } from '../fixtures';
+import { createPaperProject, createProject, openProject, cleanup, projectAction } from './helpers';
+
+/**
+ * The overlay system: three dialog sizes (alerts centred, everything else
+ * hung from the top), a fixed header on the settings dialogs, menus that mark
+ * what they act on and keep their leading columns honest, and one toast shape.
+ */
+
+const box = async (page: import('@playwright/test').Page, selector: string) =>
+  // layout boxes: the entrance animation scales the panel while it runs
+  page.locator(selector).first().evaluate((el: HTMLElement) => ({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight }));
+
+test.describe('dialog sizes', () => {
+  test('a confirmation is a small alert at the optical centre, with two equal answers', async ({ page, request }) => {
+    const id = await createPaperProject(request, 'Overlay Alert');
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await openProject(page, id);
+      await page.getByTestId('file-references.bib').hover();
+      await page.getByTestId('row-menu-references.bib').click();
+      await page.getByTestId('file-menu-delete').click();
+      const dialog = page.getByTestId('app-dialog');
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toHaveAttribute('role', 'dialog');
+      await expect(dialog).toHaveAccessibleName(/references\.bib/);
+      const d = await box(page, '[data-testid="app-dialog"]');
+      expect(Math.round(d.w)).toBe(360);
+      // centred, a little above the middle
+      const mid = d.y + d.h / 2;
+      expect(mid).toBeLessThan(450);
+      expect(mid).toBeGreaterThan(300);
+      const cancel = await box(page, '[data-testid="dialog-cancel"]');
+      const confirm = await box(page, '[data-testid="dialog-confirm"]');
+      expect(Math.abs(cancel.w - confirm.w)).toBeLessThanOrEqual(1);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByTestId('file-references.bib')).toBeVisible();
+    } finally { await cleanup(request, id); }
+  });
+
+  test('an everyday dialog is 480px and hangs from the top, so it does not jump as it grows', async ({ page, request }) => {
+    const id = await createProject(request, 'Overlay Medium');
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await openProject(page, id);
+      await expect(page.locator('.cm-content')).toContainText('documentclass', { timeout: 10_000 });
+      const line = await page.locator('.cm-line').first().boundingBox();
+      await page.mouse.dblclick(line!.x + 30, line!.y + line!.height / 2);
+      await page.getByTestId('add-comment').click();
+      const composer = page.getByTestId('comment-composer');
+      await expect(composer).toBeVisible();
+      const d = await box(page, '[data-testid="comment-composer"]');
+      expect(Math.round(d.w)).toBe(480);
+      expect(Math.round(d.y)).toBe(Math.round(900 * 0.14));
+      await page.keyboard.press('Escape');
+    } finally { await cleanup(request, id); }
+  });
+});
+
+test.describe('settings header', () => {
+  test('the title and close stay put while the body scrolls, and the hairline shows only once it has', async ({ page, request }) => {
+    const id = await createPaperProject(request, 'Overlay Settings');
+    try {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await openProject(page, id);
+      const opener = page.getByTestId('project-settings-open');
+      await opener.click();
+      const dialog = page.getByTestId('project-settings');
+      await expect(dialog).toBeFocused();
+      // named by its visible title
+      await expect(dialog).toHaveAccessibleName('Project settings');
+      await expect(dialog.locator('.modal__row')).toHaveCount(0);
+      const head = dialog.locator('.modal__head');
+      const close = page.getByTestId('settings-close');
+      await expect(close).toHaveAccessibleName('Close');
+      await expect(dialog).not.toHaveClass(/is-scrolled/);
+      // more below: the bottom edge fades
+      await expect(dialog).toHaveClass(/has-more/);
+      await expect.poll(() => dialog.locator('.modal__body').evaluate((b) => getComputedStyle(b, '::after').opacity)).toBe('1');
+      await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+      const before = (await head.boundingBox())!;
+      const closeBefore = (await close.boundingBox())!;
+      await dialog.locator('.modal__body').evaluate((b) => { b.scrollTop = 300; });
+      await expect(dialog).toHaveClass(/is-scrolled/);
+      expect((await head.boundingBox())!.y).toBe(before.y);
+      expect((await close.boundingBox())!.y).toBe(closeBefore.y);
+      await expect.poll(() => head.evaluate((h) => getComputedStyle(h).borderBottomColor)).not.toBe('rgba(0, 0, 0, 0)');
+      // centred in the window
+      const d = (await dialog.boundingBox())!;
+      expect(Math.abs((d.y + d.height / 2) - 400)).toBeLessThanOrEqual(2);
+      // the close hands focus back
+      await close.click();
+      await expect(dialog).toHaveCount(0);
+      await expect(opener).toBeFocused();
+    } finally { await cleanup(request, id); }
+  });
+});
+
+test.describe('settings focus', () => {
+  test('Tab from the panel skips the header close to the first setting, and the trap wraps through the close', async ({ page, request }) => {
+    const id = await createProject(request, 'Overlay Trap');
+    try {
+      await openProject(page, id);
+      await page.getByTestId('project-settings-open').click();
+      const dialog = page.getByTestId('project-settings');
+      await expect(dialog).toBeFocused();
+      const close = page.getByTestId('settings-close');
+      // the close comes first in the header, but the first Tab goes to the name
+      await page.keyboard.press('Tab');
+      await expect(page.locator('#settings-name')).toBeFocused();
+      // Shift+Tab from the name reaches the close, and Shift+Tab again wraps to the end of the body
+      await page.keyboard.press('Shift+Tab');
+      await expect(close).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      const last = await page.evaluate(() => !!document.activeElement?.closest('[data-testid="project-settings"] .modal__body'));
+      expect(last).toBe(true);
+      // and Tab from the end wraps back to the close
+      await page.keyboard.press('Tab');
+      await expect(close).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+    } finally { await cleanup(request, id); }
+  });
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('Typeset options open as a sheet that keeps the item\'s description', async ({ page, request }) => {
+    const id = await createProject(request, 'Overlay Sheet Detail');
+    try {
+      await openProject(page, id);
+      await page.getByTestId('typeset-options').tap();
+      const sheet = page.getByTestId('typeset-options-menu');
+      await expect(sheet).toBeVisible();
+      await expect(sheet.getByTestId('typeset-clean')).toHaveAccessibleDescription('Clears build files, keeps your sources.');
+      await expect(sheet.getByTestId('typeset-clean')).toContainText('Clears build files, keeps your sources.');
+    } finally { await cleanup(request, id); }
+  });
+});
+
+test.describe('menus', () => {
+  test('the row a menu acts on stays marked while it is open', async ({ page, request }) => {
+    const id = await createPaperProject(request, 'Overlay Menu Row');
+    try {
+      await openProject(page, id);
+      const row = page.getByTestId('file-references.bib');
+      const rest = await row.evaluate((el) => getComputedStyle(el).backgroundColor);
+      await row.click({ button: 'right' });
+      await expect(page.getByTestId('file-menu')).toBeVisible();
+      await expect(row).toHaveAttribute('data-menu-open', '');
+      expect(await row.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(rest);
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('file-menu')).toHaveCount(0);
+      await expect(row).not.toHaveAttribute('data-menu-open', '');
+    } finally { await cleanup(request, id); }
+  });
+
+  test('a project card shows a ring while its menu is open, and the long menu has icons', async ({ page, request }) => {
+    const id = await createProject(request, `Overlay Card ${Date.now()}`);
+    try {
+      await page.goto('/');
+      const card = page.getByTestId(`project-card-${id}`);
+      await card.getByTestId(`open-${id}`).click({ button: 'right' });
+      const menu = page.getByTestId('project-menu');
+      await expect(menu).toBeVisible();
+      await expect(card.locator('[data-menu-open]')).toHaveCount(1);
+      expect(await card.locator('.sheet__paper').evaluate((el) => getComputedStyle(el).boxShadow)).toMatch(/0px 0px 0px 4px/);
+      // every action row starts at the same x, behind its icon
+      const lefts = await menu.locator('[role="menuitem"] .menu__text').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
+      expect(new Set(lefts).size).toBe(1);
+      await expect(menu.getByTestId('menu-rename').locator('.menu__icon svg')).toHaveCount(1);
+      await expect(menu.locator('.menu__check')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(card.locator('[data-menu-open]')).toHaveCount(0);
+    } finally { await cleanup(request, id); }
+  });
+
+  test('overflowed panels show their own icons, with no empty check column', async ({ page, request }) => {
+    const id = await createProject(request, 'Overlay More Panels');
+    try {
+      await page.addInitScript(() => localStorage.setItem('aldine.sidebarWidth', '180'));
+      await openProject(page, id);
+      await page.getByTestId('tab-more').click();
+      const menu = page.getByTestId('tab-more-menu');
+      await expect(menu).toBeVisible();
+      await expect(menu.getByRole('menuitemradio').first()).toBeVisible();
+      await expect(menu.locator('.menu__check')).toHaveCount(0);
+      expect(await menu.locator('.menu__icon svg').count()).toBeGreaterThan(0);
+      // once one of them is the panel on show, the check column comes back for its check
+      await menu.getByRole('menuitemradio').first().click();
+      await page.getByTestId('tab-more').click();
+      await expect(menu.locator('.menu__check svg')).toHaveCount(1);
+      await page.keyboard.press('Escape');
+    } finally { await cleanup(request, id); }
+  });
+});
+
+test.describe('toasts', () => {
+  test('a passing notice is cut at two lines and shown whole while held; an error is never cut', async ({ page, request }) => {
+    const long = `Overlay Clamp ${'with a very long project name that keeps going '.repeat(4)}${Date.now()}`;
+    const id = await createProject(request, long);
+    try {
+      await page.goto('/');
+      await projectAction(page, id, 'menu-trash');
+      const toast = page.locator('.toast', { hasText: 'to the trash' });
+      await expect(toast).toBeVisible();
+      await toast.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+      const text = toast.locator('.toast__text');
+      const clamped = (await text.boundingBox())!.height;
+      expect(clamped).toBeLessThanOrEqual(40);
+      const undo = toast.getByTestId('undo-trash');
+      const at = (await undo.boundingBox())!.y;
+      await text.hover();
+      await expect.poll(async () => (await text.boundingBox())!.height).toBeGreaterThan(40);
+      // the action does not move when the sentence opens up
+      expect((await undo.boundingBox())!.y).toBe(at);
+      await undo.click();
+
+      await page.goto(`/p/${id}?file=${'a-folder-with-a-long-name/'.repeat(8)}missing.tex`);
+      const error = page.locator('.toast', { hasText: 'is not in this project' });
+      await expect(error).toBeVisible();
+      await page.mouse.move(0, 0);
+      expect((await error.locator('.toast__text').boundingBox())!.height).toBeGreaterThan(40);
+    } finally { await cleanup(request, id); }
+  });
+
+  test('one shape: the action sits on the sentence\'s line as text, and a waiting toast has a drawn dismiss', async ({ page, request }) => {
+    const id = await createProject(request, `Overlay Toast ${Date.now()}`);
+    try {
+      await page.goto('/');
+      await projectAction(page, id, 'menu-trash');
+      const toast = page.locator('.toast', { hasText: 'to the trash' });
+      await expect(toast).toBeVisible();
+      await toast.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+      const t = (await toast.boundingBox())!;
+      // at most two lines of 20px in 8px padding, never wider than 480px
+      expect(t.height).toBeLessThanOrEqual(56);
+      expect(t.width).toBeLessThanOrEqual(480);
+      const undo = toast.getByTestId('undo-trash');
+      const u = (await undo.boundingBox())!;
+      const text = (await toast.locator('.toast__text').boundingBox())!;
+      // the action stays beside the sentence, on its last line, never on a line of its own
+      expect(u.x).toBeGreaterThanOrEqual(text.x + text.width);
+      expect(Math.abs((u.y + u.height / 2) - (text.y + text.height - 10))).toBeLessThanOrEqual(1);
+      expect(await undo.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe('rgba(0, 0, 0, 0)');
+      await undo.click();
+      await expect(page.getByTestId(`project-card-${id}`)).toBeVisible();
+
+      await page.goto(`/p/${id}?file=missing.tex`);
+      const error = page.locator('.toast', { hasText: 'is not in this project' });
+      await expect(error).toBeVisible();
+      const dismiss = error.getByTestId('toast-dismiss');
+      await expect(dismiss.locator('svg')).toHaveCount(1);
+      const d = (await dismiss.boundingBox())!;
+      expect(Math.round(d.width)).toBe(24);
+      await dismiss.click();
+      await expect(error).toHaveCount(0);
+    } finally { await cleanup(request, id); }
+  });
+});

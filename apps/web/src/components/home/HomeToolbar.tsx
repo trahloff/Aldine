@@ -5,7 +5,7 @@ import { MenuButton, type MenuEntry } from '../Menu';
 import { AvatarFace } from '../AvatarFace';
 import { OperatorBadge } from '../Operator';
 import { INSTANCE, legalLinks, supportHref } from '../../instance';
-import { IconChevronDown, IconCommand, IconEllipsis, IconFile, IconPlus, IconSearch, IconX } from '../Icons';
+import { IconChevronDown, IconCommand, IconEllipsis, IconFile, IconGear, IconHelp, IconInfo, IconMonitor, IconPlus, IconSearch, IconShield, IconSignOut, IconSpark, IconX } from '../Icons';
 import Wordmark from '../Wordmark';
 import { REMOTES } from '../../remotes';
 import { appearanceMenuItems } from '../Appearance';
@@ -51,7 +51,7 @@ export function startItems(a: StartActions): MenuEntry[] {
   ];
 }
 
-const helpItem = (): MenuEntry[] => (INSTANCE?.support ? [{ id: 'help', label: 'Get help…', onSelect: openSupport, testId: 'get-help' }] : []);
+const helpItem = (): MenuEntry[] => (INSTANCE?.support ? [{ id: 'help', label: 'Get help…', icon: <IconHelp />, onSelect: openSupport, testId: 'get-help' }] : []);
 /** The operator's privacy policy, legal notice and terms, each in a new tab. */
 const legalItems = (): MenuEntry[] => legalLinks(INSTANCE).map((l) => ({
   id: `legal-${l.id}`,
@@ -61,29 +61,29 @@ const legalItems = (): MenuEntry[] => legalLinks(INSTANCE).map((l) => ({
 }));
 
 function accountItems(a: AccountActions, appearance: ReturnType<typeof useAppearance>): MenuEntry[] {
-  const appearanceSub: MenuEntry = { kind: 'submenu', id: 'appearance', label: 'Appearance', items: appearanceMenuItems(appearance), testId: 'appearance' };
+  const appearanceSub: MenuEntry = { kind: 'submenu', id: 'appearance', label: 'Appearance', icon: <IconMonitor />, items: appearanceMenuItems(appearance), testId: 'appearance' };
   if (!a.accounts || !a.user) {
     return [
       appearanceSub,
-      { id: 'connect', label: 'Connect Claude or ChatGPT…', onSelect: a.onConnect, testId: 'open-connect-claude' },
+      { id: 'connect', label: 'Connect Claude or ChatGPT…', icon: <IconSpark />, onSelect: a.onConnect, testId: 'open-connect-claude' },
       { kind: 'separator' },
       ...helpItem(),
-      { id: 'about', label: 'About & source', onSelect: a.onAbout, testId: 'open-about' },
+      { id: 'about', label: 'About & source', icon: <IconInfo />, onSelect: a.onAbout, testId: 'open-about' },
       ...legalItems(),
     ];
   }
   return [
     { kind: 'header', title: a.user.name, detail: a.user.email ?? (a.user.orcid ? `ORCID ${a.user.orcid}` : null), testId: 'account-header' },
     { kind: 'separator' },
-    { id: 'account', label: 'Account settings…', onSelect: a.onAccount, testId: 'user-name' },
+    { id: 'account', label: 'Account settings…', icon: <IconGear />, onSelect: a.onAccount, testId: 'user-name' },
     appearanceSub,
-    { id: 'connect', label: 'Connect Claude or ChatGPT…', onSelect: a.onConnect, testId: 'open-connect-claude' },
-    ...(a.admin ? [{ id: 'admin', label: 'Server admin', onSelect: a.onAdmin, testId: 'admin-link' } as MenuEntry] : []),
+    { id: 'connect', label: 'Connect Claude or ChatGPT…', icon: <IconSpark />, onSelect: a.onConnect, testId: 'open-connect-claude' },
+    ...(a.admin ? [{ id: 'admin', label: 'Server admin', icon: <IconShield />, onSelect: a.onAdmin, testId: 'admin-link' } as MenuEntry] : []),
     { kind: 'separator' },
     ...helpItem(),
-    { id: 'about', label: 'About & source', onSelect: a.onAbout, testId: 'open-about' },
+    { id: 'about', label: 'About & source', icon: <IconInfo />, onSelect: a.onAbout, testId: 'open-about' },
     ...legalItems(),
-    { id: 'sign-out', label: 'Sign out', onSelect: a.onSignOut, testId: 'logout' },
+    { id: 'sign-out', label: 'Sign out', icon: <IconSignOut />, onSelect: a.onSignOut, testId: 'logout' },
   ];
 }
 

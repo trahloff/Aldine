@@ -566,7 +566,7 @@ function AgentAccess({ onSecret }: { onSecret?: (shown: boolean) => void }) {
       {scripted.map(row)}
 
       {revoking && (
-        <Modal onClose={() => setRevoking(null)} label="Revoke access token" testId="agent-token-revoke-dialog">
+        <Modal onClose={() => setRevoking(null)} label="Revoke access token" size="s" testId="agent-token-revoke-dialog">
           <div>
             <h2>Revoke “{revoking.name}”?</h2>
             <p className="modal__sub">
@@ -711,7 +711,7 @@ function DeleteAccountDialog({ onClose }: { onClose(): void }) {
     );
   }
   return (
-    <Modal onClose={onClose} label="Delete your account" testId="account-delete-dialog" width={520} dismissable={!busy}>
+    <Modal onClose={onClose} label="Delete your account" testId="account-delete-dialog" dismissable={!busy}>
       <div>
         <h2>Delete your account?</h2>
         {body}
@@ -936,9 +936,8 @@ export default function AccountSettings({ user, onClose, focus }: { user: AuthUs
   };
 
   return (
-    <Modal onClose={onClose} label="Account settings" testId="account-settings" dismissable={!secretShown} initialFocus="panel">
+    <Modal onClose={onClose} label="Account settings" title="Account" closeTestId="account-close" className="modal--settings" testId="account-settings" dismissable={!secretShown} initialFocus="panel">
       <div>
-        <h2 style={{ marginBottom: 2 }}>Account</h2>
         <p className="modal__sub" data-testid="account-email">{user.email ?? 'No email address on this account'}</p>
 
         <NameRow user={user} />
@@ -999,10 +998,9 @@ export default function AccountSettings({ user, onClose, focus }: { user: AuthUs
 
         <YourData />
 
-        <div className="modal__row" style={{ marginTop: 18 }}>
-          <button className="btn" onClick={onClose}>Close</button>
-          {!isSso && <button type="submit" form="change-password" className={`btn${passwordReady ? ' btn--primary' : ''}`} disabled={busy} aria-busy={busy || undefined} data-testid="save-password">{busy ? '…' : 'Update password'}</button>}
-        </div>
+        {!isSso && <div className="modal__row" style={{ marginTop: 18 }}>
+          <button type="submit" form="change-password" className={`btn${passwordReady ? ' btn--primary' : ''}`} disabled={busy} aria-busy={busy || undefined} data-testid="save-password">{busy ? '…' : 'Update password'}</button>
+        </div>}
       </div>
     </Modal>
   );

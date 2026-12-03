@@ -149,7 +149,7 @@ export function ClaudeConnectSteps({ compact = false }: { compact?: boolean }) {
 export default function ConnectClaudeModal({ onClose, onManage }: { onClose(): void; onManage?: () => void }) {
   const { authEnabled, mcpEnabled } = useAuth();
   return (
-    <Modal onClose={onClose} label="Connect Claude or ChatGPT" width={520} testId="connect-claude">
+    <Modal onClose={onClose} label="Connect Claude or ChatGPT" testId="connect-claude">
       <h2 style={{ marginBottom: 4 }}>Connect Claude or ChatGPT</h2>
       <p className="modal__sub" style={{ marginBottom: 12 }}>Your assistant reads, edits and typesets your projects through the Aldine MCP connector.</p>
       <ClaudeConnectSteps />

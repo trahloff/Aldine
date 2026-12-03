@@ -13,7 +13,7 @@ import { appearanceCommands } from '../components/Appearance';
 import AccountSettings from '../components/AccountSettings';
 import { MenuButton, useContextMenu, type MenuEntry } from '../components/Menu';
 import ActionSheet from '../components/ActionSheet';
-import { IconChevronDown, IconPlus } from '../components/Icons';
+import { IconArchive, IconChevronDown, IconCopy, IconDoc, IconDownload, IconExternal, IconFileDown, IconPencil, IconPeople, IconPersonPlus, IconPlus, IconTrash, IconX } from '../components/Icons';
 import HomeToolbar, { HomeSearch, startItems, type AccountActions, type StartActions } from '../components/home/HomeToolbar';
 import {
   BlankSheet, commonRatio, ImportSheet, pageRatio, ProjectSheet, SkeletonSheet, stageRatio, TemplateSheet, TrashSheet, type SheetActions, type TemplateKind,
@@ -633,51 +633,51 @@ export default function Home() {
   const projectMenu = (p: ProjectSummary): MenuEntry[] => {
     const href = projectHref(p);
     const open: MenuEntry[] = [
-      { id: 'open', label: 'Open', shortcut: '↩', onSelect: () => navigate(href), testId: 'menu-open' },
-      { id: 'open-tab', label: 'Open in new tab', shortcut: isMac ? '⌘↩' : 'Ctrl+↩', onSelect: () => window.open(withBase(href), '_blank', 'noopener'), testId: 'menu-open-tab' },
+      { id: 'open', label: 'Open', icon: <IconDoc />, shortcut: '↩', onSelect: () => navigate(href), testId: 'menu-open' },
+      { id: 'open-tab', label: 'Open in new tab', icon: <IconExternal />, shortcut: isMac ? '⌘↩' : 'Ctrl+↩', onSelect: () => window.open(withBase(href), '_blank', 'noopener'), testId: 'menu-open-tab' },
     ];
     const downloads: MenuEntry[] = [
       // A thumbnail is optional (the compiler may render none); a finished typeset is what makes the PDF.
-      { id: 'pdf', label: 'Download PDF', disabled: !p.thumb && p.compile?.status !== 'ok', onSelect: () => downloadPdf(p), testId: 'menu-download-pdf' },
-      { id: 'zip', label: 'Download source (.zip)', onSelect: () => download(api.archiveUrl(p.id, p.opened?.branch ?? 'main')), testId: 'menu-download-zip' },
+      { id: 'pdf', label: 'Download PDF', icon: <IconFileDown />, disabled: !p.thumb && p.compile?.status !== 'ok', onSelect: () => downloadPdf(p), testId: 'menu-download-pdf' },
+      { id: 'zip', label: 'Download source (.zip)', icon: <IconDownload />, onSelect: () => download(api.archiveUrl(p.id, p.opened?.branch ?? 'main')), testId: 'menu-download-zip' },
     ];
     if (show === 'archived') {
       return [
         ...open,
         { kind: 'separator' },
-        { id: 'unarchive', label: 'Unarchive', onSelect: () => unarchive(p), testId: 'menu-unarchive' },
+        { id: 'unarchive', label: 'Unarchive', icon: <IconArchive />, onSelect: () => unarchive(p), testId: 'menu-unarchive' },
         { kind: 'separator' },
         ...downloads,
-        ...(canManage(p) ? [{ kind: 'separator' } as MenuEntry, { id: 'trash', label: 'Move to Trash', shortcut: trashKeys, onSelect: () => moveToTrash(p), testId: 'menu-trash' } as MenuEntry] : []),
+        ...(canManage(p) ? [{ kind: 'separator' } as MenuEntry, { id: 'trash', label: 'Move to Trash', icon: <IconTrash />, shortcut: trashKeys, onSelect: () => moveToTrash(p), testId: 'menu-trash' } as MenuEntry] : []),
       ];
     }
     const claimItem: MenuEntry[] = authEnabled && !p.ownerId
-      ? [{ kind: 'separator' }, { id: 'claim', label: 'Claim project…', onSelect: () => claim(p), testId: `claim-${p.id}` }]
+      ? [{ kind: 'separator' }, { id: 'claim', label: 'Claim project…', icon: <IconPeople />, onSelect: () => claim(p), testId: `claim-${p.id}` }]
       : [];
     if (!canManage(p)) {
       return [
         ...open,
         { kind: 'separator' },
         // The server lets anyone who may download the source copy it, and own the copy.
-        { id: 'duplicate', label: 'Make a copy', onSelect: () => duplicate(p), testId: 'menu-duplicate' },
+        { id: 'duplicate', label: 'Make a copy', icon: <IconCopy />, onSelect: () => duplicate(p), testId: 'menu-duplicate' },
         { kind: 'separator' },
         ...downloads,
         ...claimItem,
-        ...(p.ownerId ? [{ kind: 'separator' } as MenuEntry, { id: 'remove', label: 'Remove from my list', onSelect: () => removeFromList(p), testId: 'menu-remove' } as MenuEntry] : []),
+        ...(p.ownerId ? [{ kind: 'separator' } as MenuEntry, { id: 'remove', label: 'Remove from my list', icon: <IconX size="m" />, onSelect: () => removeFromList(p), testId: 'menu-remove' } as MenuEntry] : []),
       ];
     }
     return [
       ...open,
       { kind: 'separator' },
-      { id: 'rename', label: 'Rename…', onSelect: () => rename(p), testId: 'menu-rename' },
-      { id: 'duplicate', label: 'Duplicate', onSelect: () => duplicate(p), testId: 'menu-duplicate' },
-      ...(authEnabled ? [{ id: 'share', label: 'Share…', disabled: fromCache(p), onSelect: () => setSharing(p), testId: `share-${p.id}` } as MenuEntry] : []),
+      { id: 'rename', label: 'Rename…', icon: <IconPencil />, onSelect: () => rename(p), testId: 'menu-rename' },
+      { id: 'duplicate', label: 'Duplicate', icon: <IconCopy />, onSelect: () => duplicate(p), testId: 'menu-duplicate' },
+      ...(authEnabled ? [{ id: 'share', label: 'Share…', icon: <IconPersonPlus />, disabled: fromCache(p), onSelect: () => setSharing(p), testId: `share-${p.id}` } as MenuEntry] : []),
       { kind: 'separator' },
       ...downloads,
       ...claimItem,
       { kind: 'separator' },
-      { id: 'archive', label: 'Archive', onSelect: () => archive(p), testId: 'menu-archive' },
-      { id: 'trash', label: 'Move to Trash', shortcut: trashKeys, onSelect: () => moveToTrash(p), testId: 'menu-trash' },
+      { id: 'archive', label: 'Archive', icon: <IconArchive />, onSelect: () => archive(p), testId: 'menu-archive' },
+      { id: 'trash', label: 'Move to Trash', icon: <IconTrash />, shortcut: trashKeys, onSelect: () => moveToTrash(p), testId: 'menu-trash' },
     ];
   };
 
@@ -687,7 +687,7 @@ export default function Home() {
     { id: 'purge', label: 'Delete forever…', danger: true, onSelect: () => purge(t), testId: `purge-${t.id}` },
   ];
 
-  const ctx = useContextMenu({ label: 'Project actions', testId: 'project-menu' });
+  const ctx = useContextMenu({ label: 'Project actions', testId: 'project-menu', markTrigger: true });
 
   // ---------- importing ----------
   const importFiles = async (files: File[]) => {
