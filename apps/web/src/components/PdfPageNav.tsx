@@ -8,7 +8,11 @@ import { parsePageInput, type PdfPagesStore } from '../util/pdfPages';
  * and a PDF file's preview can be on screen together: each names its own
  * test ids (`${testId}-nav`, `-indicator`, `-input`).
  */
-export default function PdfPageNav({ store, onGo, testId = 'pdf-page' }: { store: PdfPagesStore; onGo(page: number): void; testId?: string }) {
+export default function PdfPageNav({ store, onGo, testId = 'pdf-page', placeholder = false }: {
+  store: PdfPagesStore; onGo(page: number): void; testId?: string;
+  /** Without pages, keep the place with a dimmed "– / –", so nothing beside it moves when a PDF arrives. */
+  placeholder?: boolean;
+}) {
   const pages = useSyncExternalStore(store.subscribe, store.get);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
@@ -21,7 +25,13 @@ export default function PdfPageNav({ store, onGo, testId = 'pdf-page' }: { store
   // A typeset can replace the PDF mid-edit; with no PDF left there is nothing to go to.
   useEffect(() => { if (!pages) setEditing(false); }, [pages]);
 
-  if (!pages) return null;
+  if (!pages) {
+    return placeholder ? (
+      <div className="pdf-pages pdf-pages--none" aria-hidden="true" data-testid={`${testId}-none`}>
+        <span className="pdf-pages__label"><span className="pdf-pages__num">–</span> / –</span>
+      </div>
+    ) : null;
+  }
   const { current, total } = pages;
 
   const close = (go: boolean) => {

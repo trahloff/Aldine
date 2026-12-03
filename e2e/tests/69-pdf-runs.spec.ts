@@ -140,7 +140,7 @@ test.describe('the PDF preview across typesets', () => {
       expect(Date.now() - started).toBeLessThan(15_000);
       await expect(page.getByTestId('typeset-button')).toBeEnabled();
       await expect(stop).toHaveCount(0);
-      await expect(page.getByTestId('pdf-notice')).toHaveText('Typesetting was stopped.');
+      await expect(page.getByTestId('pdf-notice')).toHaveText('It was stopped before it made a PDF.');
       await expect(page.getByTestId('errors-panel')).toHaveCount(0);
       // the branch remembers the stopped run, for the co-authors who adopt it
       const status = await (await request.get(`/api/projects/${id}/compile-status?branch=main`)).json();

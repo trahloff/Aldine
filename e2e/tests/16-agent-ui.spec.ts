@@ -1,7 +1,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { test, expect } from '../fixtures';
-import { createProject, openProject, expectTypesetOk, cleanup, openSidebarTab } from './helpers';
+import { createProject, openProject, expectTypesetOk, cleanup, openSidebarTab, autoTypesetItem } from './helpers';
 
 /**
  * Agent presence + audit trust layer (UX.md), pinned end to end in a real
@@ -642,7 +642,8 @@ test.describe('auto-typeset follows the agent', () => {
     try {
       await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: MAIN } });
       await openProject(page, id);
-      await expect(page.getByTestId('auto-toggle')).not.toBeChecked();
+      await expect(await autoTypesetItem(page)).not.toBeChecked();
+      await page.keyboard.press('Escape');
       await page.getByTestId('typeset-button').click();
       await expectTypesetOk(page);
       const before = await previewRun(page);

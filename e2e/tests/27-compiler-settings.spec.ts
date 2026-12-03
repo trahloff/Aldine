@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { createProject, openProject, cleanup, buildZip, expectTypesetOk } from './helpers';
+import { createProject, openProject, cleanup, buildZip, expectTypesetOk, autoTypesetItem } from './helpers';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -128,7 +128,6 @@ test.describe('compiler settings panel', () => {
       await expect(page.getByTestId('settings-auto-typeset')).not.toBeChecked();
       await page.getByTestId('settings-auto-typeset').check();
       await expect.poll(() => page.evaluate(() => window.localStorage.getItem('aldine.autoTypeset'))).toBe('1');
-      await expect(page.getByTestId('auto-toggle')).toBeChecked();
 
       // Theme lives here too: the editor has no visible theme control, and
       // outside the command palette this dialog is the only way back to dark.
@@ -159,6 +158,9 @@ test.describe('compiler settings panel', () => {
       await page.getByTestId('project-settings-open').click();
       await page.getByTestId('settings-close').click();
       await expect(page.getByTestId('project-settings')).toHaveCount(0);
+      // the Typeset menu shows what Settings turned on
+      await expect(await autoTypesetItem(page)).toHaveAttribute('aria-checked', 'true');
+      await page.keyboard.press('Escape');
 
       // the project options are meta and survive a reload; auto-typeset is
       // browser state, and the init script above turns it off again on reload

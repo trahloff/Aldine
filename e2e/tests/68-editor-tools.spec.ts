@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures';
 import type { APIRequestContext, Page } from '@playwright/test';
-import { createProject, openProject, cleanup } from './helpers';
+import { createProject, openProject, cleanup, autoTypesetItem } from './helpers';
 
 /**
  * The editor's everyday tools: Mod+Enter, spellcheck, the outline, the
@@ -333,12 +333,16 @@ test.describe('editor tools', () => {
       await page.waitForTimeout(300);
       expect((await (await request.get(`/api/projects/${id}`)).json()).name).toBe('Name Escape');
 
-      const autoToggle = page.getByTestId('auto-toggle');
-      await expect(autoToggle).toHaveAttribute('role', 'switch');
+      // Typeset as you type: a checked item in the Typeset options menu, and
+      // the status says Auto while it is on
+      let autoToggle = await autoTypesetItem(page);
+      await expect(autoToggle).toHaveAttribute('role', 'menuitemcheckbox');
       await expect(autoToggle).toHaveAttribute('aria-checked', 'true');
       await autoToggle.click();
+      autoToggle = await autoTypesetItem(page);
       await expect(autoToggle).toHaveAttribute('aria-checked', 'false');
       await autoToggle.click();
+      await expect.poll(() => page.evaluate(() => window.localStorage.getItem('aldine.autoTypeset'))).toBe('1');
     } finally {
       await cleanup(request, id);
     }

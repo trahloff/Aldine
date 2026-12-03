@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { createProject, openProject, cleanup } from './helpers';
+import { createProject, openProject, cleanup, autoTypesetItem } from './helpers';
 
 /** The shared controls: one Switch, one Tooltip, menu hints that are not items. */
 test.describe('shared controls', () => {
@@ -7,7 +7,9 @@ test.describe('shared controls', () => {
     const id = await createProject(request, 'Shared Switch');
     try {
       await openProject(page, id);
-      await expect(page.getByTestId('auto-toggle')).toHaveAttribute('role', 'switch');
+      // Typeset as you type is a checked menu item, not a bare switch in the PDF bar
+      await expect(await autoTypesetItem(page)).toHaveAttribute('role', 'menuitemcheckbox');
+      await page.keyboard.press('Escape');
       await page.getByTestId('project-settings-open').click();
       await page.getByTestId('settings-tab-editor').click();
       const vim = page.getByTestId('settings-vim');
@@ -113,10 +115,10 @@ test.describe('shared controls', () => {
       await expect(download).toHaveAttribute('aria-disabled', 'true');
       await download.focus();
       await expect(download).toBeFocused();
-      await expect(download).toHaveAccessibleDescription('Typeset the document first to download its PDF');
+      await expect(download).toHaveAccessibleDescription('There is no PDF yet: typeset first');
       // aria-disabled: Playwright waits on it like a disabled button, a person can still press it
       await page.keyboard.press('Enter');
-      await expect(page.locator('.toast').filter({ hasText: 'Typeset the document first' })).toBeVisible();
+      await expect(page.locator('.toast').filter({ hasText: 'There is no PDF yet: typeset first' })).toBeVisible();
     } finally {
       await cleanup(request, id);
     }

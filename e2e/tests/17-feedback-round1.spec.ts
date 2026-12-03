@@ -88,7 +88,9 @@ test.describe('forward SyncTeX', () => {
       await withoutAutoTypeset(page);
       await openProject(page, id);
       await page.locator('.cm-content').click();
-      await page.getByTestId('jump-to-pdf').click();
+      // drawn disabled while there is no PDF, it still says why when pressed
+      await expect(page.getByTestId('jump-to-pdf')).toHaveAttribute('aria-disabled', 'true');
+      await page.getByTestId('jump-to-pdf').click({ force: true });
       await expect(page.locator('.toast').filter({ hasText: /typeset first|Jump unavailable/ })).toBeVisible();
     } finally { await cleanup(request, id); }
   });

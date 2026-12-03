@@ -98,14 +98,18 @@ test.describe('layout on a desktop', () => {
       await openProject(page, id);
       await expect(page.getByTestId('errors-panel')).toBeVisible({ timeout: 120_000 });
       const empty = page.getByTestId('pdf-pane').locator('.pdf-empty');
-      await expect(empty).toContainText('Fix the errors on the left');
+      // beside the editor: what stopped it, and the first error one click away
+      await expect(page.getByTestId('pdf-errors')).toHaveText(/^Typesetting stopped on \d+ errors?$/);
+      await expect(empty).toContainText(/Fix (it|them) in Problems/);
+      await page.getByTestId('pdf-first-error').click();
+      await expect(page.locator('.cm-content')).toBeFocused();
       await page.getByTestId('layout-pdf').click();
-      await expect(page.getByTestId('pdf-errors-hidden')).toHaveText('The typeset stopped on errors.');
-      await expect(empty).not.toContainText('on the left');
+      await expect(page.getByTestId('pdf-errors-hidden')).toHaveText(/^Typesetting stopped on \d+ errors?$/);
+      await expect(empty).not.toContainText(/Fix (it|them) in Problems/);
       await page.getByTestId('pdf-show-errors').click();
       await expect(page.getByTestId('layout-both')).toHaveAttribute('aria-checked', 'true');
       await expect(page.getByTestId('errors-panel')).toBeVisible();
-      await expect(empty).toContainText('Fix the errors on the left');
+      await expect(empty).toContainText(/Fix (it|them) in Problems/);
     } finally {
       await cleanup(request, id);
     }
@@ -201,7 +205,7 @@ test.describe('layout on a phone', () => {
       const after = (await page.getByTestId('phone-switch').boundingBox())!;
       expect(Math.abs(after.x + after.width - (before.x + before.width))).toBeLessThanOrEqual(2);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-      for (const t of ['zoom-controls', 'pdf-dark-toggle', 'pdf-download', 'auto-toggle', 'jump-to-source']) await expect(page.getByTestId(t)).toBeHidden();
+      for (const t of ['zoom-controls', 'pdf-dark-toggle', 'pdf-download', 'jump-to-source']) await expect(page.getByTestId(t)).toBeHidden();
       const header = page.getByTestId('preview').locator('.pane__header');
       const row = (await header.boundingBox())!;
       expect(row.height).toBeLessThanOrEqual(48);
@@ -216,7 +220,7 @@ test.describe('layout on a phone', () => {
       await expect(page.locator('.modal-backdrop[aria-hidden="true"]')).toHaveCount(0);
       await page.getByTestId('pdf-more').tap();
       await sheet.getByTestId('pdf-more-zoom-in').tap();
-      await expect(page.getByTestId('zoom-controls').locator('.zoom__label')).not.toHaveText('100%');
+      await expect(page.getByTestId('zoom-controls')).not.toHaveAttribute('data-zoom', '1');
     } finally {
       await cleanup(request, id);
     }
@@ -228,7 +232,7 @@ test.describe('layout on a phone', () => {
       await openProject(page, id);
       await expect(page.getByTestId('typeset-status-short')).toContainText('error', { timeout: 120_000 });
       await page.getByTestId('phone-show-pdf').tap();
-      await expect(page.getByTestId('pdf-errors-hidden')).toHaveText('The typeset stopped on errors.');
+      await expect(page.getByTestId('pdf-errors-hidden')).toHaveText(/^Typesetting stopped on \d+ errors?$/);
       await page.getByTestId('pdf-show-errors').tap();
       await expect(page.locator('.pane--editor')).toBeVisible();
       await expect(page.getByTestId('errors-panel')).toBeVisible();

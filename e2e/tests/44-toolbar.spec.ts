@@ -216,7 +216,7 @@ test.describe('preview header', () => {
       expect(m.height, JSON.stringify(m)).toBeLessThanOrEqual(36);
       expect(m.overflow, JSON.stringify(m)).toBe(false);
       // the compact toggles fit in that row too
-      for (const testId of ['pdf-dark-toggle', 'pdf-download', 'auto-toggle']) {
+      for (const testId of ['jump-to-pdf', 'jump-to-source', 'pdf-dark-toggle', 'pdf-download']) {
         const box = await header.getByTestId(testId).boundingBox();
         const row = (await header.boundingBox())!;
         expect(box, testId).not.toBeNull();

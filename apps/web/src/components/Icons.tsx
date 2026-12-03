@@ -95,6 +95,15 @@ export const IconToSource = (p: IconProps) => (
   </svg>
 );
 
+/** The pair of IconToSource: from the line in the source to its place in the PDF. */
+export const IconToPdf = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M13.25 3.5v9" />
+    <path d="M2.75 8h7.75" />
+    <path d="M7.25 4.75 10.5 8l-3.25 3.25" />
+  </svg>
+);
+
 export const IconChevronRight = (p: IconProps) => (
   <svg {...base(p, { size: 's', grid: 12 })}>
     <path d="M4.75 2.5 8.25 6l-3.5 3.5" />
@@ -211,6 +220,21 @@ export const IconSend = (p: IconProps) => (
 export const IconPlus = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M8 3v10M3 8h10" />
+  </svg>
+);
+
+export const IconMinus = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M3 8h10" />
+  </svg>
+);
+
+/** A page with an exclamation mark: a typeset that stopped. */
+export const IconFileAlert = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M4 1.75h5.5L13 5.25v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-10.5a1 1 0 0 1 1-1Z" />
+    <path d="M9.5 1.75v3.5H13" />
+    <path d="M8 7.25v2.5M8 11.9v.1" />
   </svg>
 );
 

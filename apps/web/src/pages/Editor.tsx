@@ -14,9 +14,9 @@ import { KEEP_FILE, within } from '../util/fileTree';
 import CodePane, { CodePaneHandle, EditorMode, type AgentWaitNotice } from '../components/CodePane';
 import { setVisualEngine, setVisualFiles } from '../editor/visual/context';
 import { closeParkedDocs } from '../editor/docCache';
-import PdfPane, { PdfPaneHandle } from '../components/PdfPane';
+import PdfPane, { PdfPaneHandle, type PdfFit } from '../components/PdfPane';
 import FilePreview from '../components/FilePreview';
-import { nextZoom, PDF_ZOOM_STEPS, previewKind, zoomKeys } from '../util/filePreview';
+import { nextZoom, PDF_ZOOM_RANGE, PDF_ZOOM_STEPS, previewKind, zoomKeys } from '../util/filePreview';
 import PdfPageNav from '../components/PdfPageNav';
 import { createPdfPagesStore } from '../util/pdfPages';
 import BranchMenu from '../components/BranchMenu';
@@ -29,7 +29,7 @@ import FileTabs from '../components/FileTabs';
 import { PluginHost, PluginPanel, type PluginErrorsAction, type PluginCommand, type PluginConfirm } from '../plugins/host';
 import { foldSignOffs, hintFor, offersUnicodeEngine } from '../editor/errorHints';
 import { unicodeFontPlan, type UnicodeFontPlan } from '../editor/unicodeFont';
-import { IconChevronDown, IconChevronLeft, IconChevronRight, IconComment, IconDownload, IconEllipsis, IconGear, IconMoon, IconFiles, IconBook, IconHistory, IconQuote, IconRun, IconSpark, IconLayoutBoth, IconLayoutEditor, IconLayoutPdf, IconSearch, IconSidebar, IconToSource } from '../components/Icons';
+import { IconChevronDown, IconChevronLeft, IconChevronRight, IconComment, IconDownload, IconEllipsis, IconGear, IconMoon, IconFiles, IconBook, IconHistory, IconQuote, IconRun, IconSpark, IconLayoutBoth, IconLayoutEditor, IconLayoutPdf, IconSearch, IconSidebar, IconToSource, IconToPdf, IconMinus, IconPlus } from '../components/Icons';
 import CommandPalette, { Command, PaletteTrigger } from '../components/CommandPalette';
 import ConnectClaudeModal from '../components/ClaudeConnect';
 import { invalidateBibCache, invalidateLabelCache } from '../editor/latexExtras';
@@ -94,6 +94,12 @@ type CompileStatus = 'idle' | 'compiling' | 'ok' | 'error';
 type CompileState = { status: CompileStatus; result: CompileResult | null; wallMs?: number; trigger?: TypesetTrigger; outdated?: boolean; requestError?: string };
 /** A typeset this long gets a Stop button; a quicker one would only flash it. */
 const STOP_AFTER_MS = 1000;
+const [ZOOM_MIN, ZOOM_MAX] = PDF_ZOOM_RANGE;
+/** Why the jumps, the zoom (buttons, keys, the phone's menu) and Download do
+ *  nothing yet: their tooltip, and the one note a press gets. */
+const NO_PDF = 'There is no PDF yet: typeset first';
+/** One key, so pressing several of them shows the note once. */
+const NO_PDF_TOAST = { key: 'no-pdf' };
 
 /** Commits the review dialog will render: one diff request each, so a branch
  *  Claude wrote hundreds of commits into shows a count, not a wall. */
@@ -208,6 +214,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const [activeFile, setActiveFile] = useState<string | null>(null);
   const [tab, setTab] = useState<'files' | 'history' | string>('files');
   const [compile, setCompile] = useState<CompileState>({ status: 'idle', result: null });
+  /** Whether there are pages to zoom and jump in (hasPdf below), for
+   *  callbacks that outlive a render. */
+  const pdfOnHand = useRef(false);
+  /** What the screen reader last heard about a run's outcome (see the status region). */
+  const [announce, setAnnounce] = useState('');
   const [pdfWidth, setPdfWidth] = useState(() => {
     const w = Number(safeStorage.get(PDF_WIDTH));
     return w >= 280 ? w : pdfDefault();
@@ -288,7 +299,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const [stats, setStats] = useState<{ words: number; selWords: number | null }>({ words: 0, selWords: null });
   const [zoom, setZoomState] = useState(() => {
     const z = Number(safeStorage.get('aldine.pdfZoom'));
-    return z >= 0.5 && z <= 3 ? z : 1;
+    return z >= ZOOM_MIN && z <= ZOOM_MAX ? z : 1;
   });
   const setZoom = useCallback((v: number | ((z: number) => number)) => {
     setZoomState((prev) => {
@@ -481,6 +492,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const codeRef = useRef<CodePaneHandle>(null);
   const pdfRef = useRef<PdfPaneHandle>(null);
   const [pdfPages] = useState(createPdfPagesStore);
+  // Whether the preview shows pages: also the last good ones after a run that
+  // left no PDF. Only the flip re-renders, not every page scrolled past.
+  const [pagesShown, setPagesShown] = useState(false);
+  useEffect(() => pdfPages.subscribe(() => setPagesShown(pdfPages.get() !== null)), [pdfPages]);
   const compilingRef = useRef(false);
   const pendingRef = useRef(false);
   /** A queued typeset owes a full run (someone asked for one while a draft ran). */
@@ -797,6 +812,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     invalidateBibCache();
     invalidateLabelCache();
     setCompile((c) => ({ ...c, status: 'compiling' }));
+    // A run someone asked for is read out when it ends, even with the outcome
+    // before; an auto-typeset is read only when its outcome changes.
+    if (trigger === 'user') setAnnounce('');
     const t0 = Date.now();
     try {
       const result = await api.compile(id, branch, opts?.reason, draft ? 'draft' : undefined, clean);
@@ -1905,6 +1923,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // Forward SyncTeX: from the editor, jump the PDF to the current line.
   const jumpToPdf = useCallback(async () => {
     if (!activeFile) return;
+    if (!pdfOnHand.current) { toast(NO_PDF, 'info', NO_PDF_TOAST); return; }
     const line = codeRef.current?.currentLine();
     if (line == null) return;
     try {
@@ -1921,15 +1940,48 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 
   // Inverse SyncTeX without a mouse: the text in the middle of the preview.
   const jumpToSource = useCallback(() => {
-    if (!pdfRef.current?.sourceAtView()) toast('Typeset first: there is no PDF to jump from', 'error');
+    if (pdfRef.current?.sourceAtView()) return;
+    toast(pdfOnHand.current ? 'The PDF is still opening: try again in a moment' : NO_PDF, 'info', NO_PDF_TOAST);
   }, [toast]);
 
   /** A zoom step in or out, or back to fit width (0), which refits the pages
    *  when they already are at fit width. */
   const zoomPdf = (dir: 1 | -1 | 0) => {
+    if (!pdfOnHand.current) { toast(NO_PDF, 'info', NO_PDF_TOAST); return; }
     if (dir !== 0) setZoom((z) => nextZoom(z, dir, PDF_ZOOM_STEPS));
     else if (zoom === 1) pdfRef.current?.refit();
     else setZoom(1);
+  };
+  /** What fit width means for the PDF on screen; the zoom label shows the
+   *  pages' true size from it, 100% being actual size. */
+  const [pdfFit, setPdfFit] = useState<PdfFit | null>(null);
+  const onPdfFit = useCallback((f: PdfFit) => {
+    setPdfFit((p) => (p && Math.abs(p.scale - f.scale) < 1e-4 && Math.abs(p.page - f.page) < 1e-4 ? p : f));
+  }, []);
+  /** A size the range holds, or null: the menu offers only what it can show. */
+  const inRange = (z: number) => (z >= ZOOM_MIN - 1e-6 && z <= ZOOM_MAX + 1e-6 ? z : null);
+  const zoomPct = pdfFit ? Math.round(zoom * pdfFit.scale * 100) : null;
+  const zoomItems = (): MenuEntry[] => {
+    const fitPage = pdfFit != null && zoom !== 1 && Math.abs(zoom - pdfFit.page) < 0.005;
+    const sized = zoom !== 1 && !fitPage;
+    return [
+      { id: 'fit-width', label: 'Fit width', role: 'radio', checked: zoom === 1, shortcut: '0', onSelect: () => zoomPdf(0), testId: 'zoom-fit-width' },
+      { id: 'fit-page', label: 'Fit page', role: 'radio', checked: fitPage, disabled: !pdfFit || inRange(pdfFit.page) == null, onSelect: () => pdfFit && setZoom(pdfFit.page), testId: 'zoom-fit-page' },
+      { kind: 'separator' },
+      ...[50, 75, 100, 150, 200].map((pct): MenuEntry => {
+        const z = pdfFit ? inRange(pct / 100 / pdfFit.scale) : null;
+        return {
+          id: `zoom-${pct}`,
+          label: `${pct}%`,
+          shortcut: pct === 100 ? 'Actual size' : undefined,
+          role: 'radio',
+          checked: sized && zoomPct === pct,
+          disabled: z == null,
+          onSelect: () => { if (z != null) setZoom(z); },
+          testId: pct === 100 ? 'zoom-actual' : `zoom-${pct}`,
+        };
+      }),
+    ];
   };
 
   // Typeset, command palette, jump to PDF and comment, on the keys this
@@ -2022,10 +2074,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     const cmds: Command[] = [
       { id: 'typeset', group: 'Actions', title: 'Typeset document', hint: keys.typeset, keywords: 'compile recompile build pdf', run: doCompile },
       { id: 'typeset-clean', group: 'Actions', title: 'Typeset from scratch', keywords: 'recompile clean clear cache aux build files stale rebuild compile', run: () => doCompile(0, { clean: true }) },
-      { id: 'auto', group: 'Actions', title: auto ? 'Turn auto-typeset off' : 'Turn auto-typeset on', run: toggleAuto },
+      { id: 'auto', group: 'Actions', title: auto ? 'Turn off Typeset as you type' : 'Turn on Typeset as you type', keywords: 'auto-typeset automatic', run: toggleAuto },
       {
         id: 'draft-typeset', group: 'Actions',
-        title: draftTypeset ? 'Auto-typeset: run the full cycle every time (slower)' : 'Auto-typeset: quick draft while typing',
+        title: draftTypeset ? 'Typeset as you type: run the full cycle every time (slower)' : 'Typeset as you type: a quick draft while typing',
         run: () => setDraftTypeset((d) => { safeStorage.set('aldine.draftTypeset', d ? '0' : '1'); return !d; }),
       },
       { id: 'jump-pdf', group: 'Actions', title: 'Jump PDF to cursor', hint: keys.jump, run: () => jumpToPdf() },
@@ -2208,6 +2260,25 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const errors = allProblems.filter((e) => e.type !== 'warning' || !ignored.includes(warningKey(e.message)));
   const ignoredHere = allProblems.length - errors.length;
   const errCount = errors.filter((e) => e.type === 'error').length;
+  // The run's outcome for the status region; an adopted, out-of-date PDF on
+  // opening is not news.
+  useEffect(() => {
+    const r = compile.result;
+    if (!r || compile.outdated || (compile.status !== 'ok' && compile.status !== 'error')) return;
+    setAnnounce(r.stopped ? 'Typesetting stopped'
+      : r.ok ? 'Typeset: the PDF is up to date'
+      : errCount > 0 ? `Typesetting stopped on ${errCount} error${errCount === 1 ? '' : 's'}`
+      : 'Typesetting failed: the log has the details');
+  }, [compile.result, compile.outdated, compile.status, errCount]);
+  /** The first error with a line to go to, where the Problems list's row would go. */
+  const firstError = (() => {
+    for (const e of errors) {
+      if (e.type !== 'error' || e.line == null) continue;
+      const target = e.file ? projectFileFor(files, e.file) ?? undefined : texFiles.length === 1 ? texFiles[0].path : undefined;
+      if (target != null || !e.file) return { line: e.line, target };
+    }
+    return null;
+  })();
   const warnCount = errors.length - errCount;
   /** Overfull and underfull boxes: text in the margin, or spread too thin. */
   const layout = compile.result?.errors?.filter((e) => e.type === 'typesetting') || [];
@@ -2227,7 +2298,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     toast('Warnings like this are hidden in this project', 'ok', { label: 'Undo', testId: 'undo-ignore-warning', onClick: () => setIgnored(before) });
   };
   // a PDF is already on screen when the last compile produced one (recompiles keep it visible)
-  const hasPdf = compile.result?.pdfUrl != null;
+  const hasPdf = compile.result?.pdfUrl != null || pagesShown;
+  pdfOnHand.current = hasPdf;
+  // Without pages there is no true size to show.
+  const zoomText = hasPdf && zoomPct != null ? `${zoomPct}%` : zoom === 1 ? 'Fit' : '–';
 
   // A showcase visitor edits their own copy, opened in its place.
   const [copying, setCopying] = useState(false);
@@ -2471,8 +2545,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 data-testid="typeset-button"
                 {...(sameChord(chordFor('typeset'), TYPESET_ENTER) ? tip('Typeset', TYPESET_ENTER) : tip('Typeset', chordFor('typeset'), TYPESET_ENTER))}
               >
-                <span className="typeset-label">Typeset</span>
                 {compile.status === 'compiling' ? <span className="spinner typeset-spinner" /> : null}
+                <span className="typeset-label">Typeset</span>
               </button>
               <MenuButton
                 className="split__more"
@@ -2483,7 +2557,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 testId="typeset-options"
                 menuTestId="typeset-options-menu"
                 sheetTitle="Typeset"
-                items={[
+                items={() => [
+                  { id: 'auto', label: 'Typeset as you type', detail: 'Shortly after you stop typing.', role: 'checkbox', checked: auto, onSelect: toggleAuto, testId: 'auto-toggle' },
+                  { kind: 'separator' },
                   { id: 'clean', label: 'Typeset from scratch', detail: 'Clears build files, keeps your sources.', onSelect: () => doCompile(0, { clean: true }), testId: 'typeset-clean' },
                   { kind: 'separator' },
                   { id: 'presubmission', label: 'Check before submission…', onSelect: () => setPresubOpen(true), testId: 'typeset-presubmission' },
@@ -3111,30 +3187,47 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           data-pdf={compile.result?.pdfUrl || undefined}
           onKeyDown={zoomKeys(zoomPdf)}
         >
-          <div className="pane__header">
-            <span className="pdf-status" data-testid="pdf-status">
-              {agentTypesetting && compile.status !== 'compiling' ? (
+          <div className="pane__header pdf-head">
+            {(() => {
+              const run = compile.result;
+              const secs = run ? `${((compile.wallMs ?? run.durationMs) / 1000).toFixed(1)}s` : '';
+              const failedLabel = <><span className="dot dot--error" /> {errCount > 0 ? `${errCount} error${errCount === 1 ? '' : 's'}` : 'Failed'}</>;
+              const state = agentTypesetting && compile.status !== 'compiling' ? (
                 <span data-testid="agent-typesetting"><span className="dot dot--busy" /> Typesetting the assistant’s edits…</span>
-              ) : (compile.status === 'ok' || compile.status === 'error' || (compile.status === 'idle' && compile.outdated)) && compile.result ? (
+              ) : compile.status === 'compiling' && hasPdf ? (
+                // The spinner takes the dot's place; short of room it stands alone.
+                <span className="pdf-status__busy">
+                  <span className="spinner pdf-status__spinner" aria-hidden="true" />
+                  <span className="pdf-status__verb">Typesetting…</span>
+                </span>
+              ) : (compile.status === 'ok' || compile.status === 'error' || (compile.status === 'idle' && compile.outdated)) && run ? (
                 // The run's outcome opens its log: after a clean run there is no
                 // problems panel to hold the button.
                 <button className="pdf-status__log" onClick={() => setShowLog(true)} data-tip="View the typesetting log" data-testid="pdf-status-log">
                   {compile.status === 'idle' && <><span className="dot dot--warn" /> Out of date</>}
-                  {compile.status === 'ok' && <><span className="dot dot--ok" /> <span className="pdf-status__verb">Typeset in </span>{((compile.wallMs ?? compile.result.durationMs) / 1000).toFixed(1)}s{compile.result.needsFullRun && (
+                  {compile.status === 'ok' && <><span className="dot dot--ok" /> <span className="pdf-status__verb">Typeset in </span>{secs}{run.needsFullRun && (
                     <span className="pdf-status__draft" data-testid="draft-pending"> · draft, references next</span>
                   )}</>}
-                  {compile.status === 'error' && (compile.result.stopped
-                    ? <><span className="dot dot--warn" /> Stopped</>
-                    : <><span className="dot dot--error" /> {errCount > 0 ? `${errCount} error${errCount === 1 ? '' : 's'}` : 'Failed'}</>)}
+                  {compile.status === 'error' && (run.stopped ? <><span className="dot dot--warn" /> Stopped</> : failedLabel)}
                 </button>
-              ) : (<>
-                {compile.status === 'compiling' && hasPdf && <><span className="dot dot--busy" /> Typesetting…</>}
-                {compile.status === 'error' && <><span className="dot dot--error" /> {errCount > 0 ? `${errCount} error${errCount === 1 ? '' : 's'}` : 'Failed'}</>}
-              </>)}
-              {compile.status === 'compiling' && stoppable && !project.readOnly && (
-                <button className="btn btn--text btn--small" onClick={stopTypeset} data-tip="Stop this typeset" data-testid="typeset-stop">Stop</button>
-              )}
-            </span>
+              ) : compile.status === 'error' ? failedLabel : null;
+              const stop = compile.status === 'compiling' && stoppable && !project.readOnly;
+              // One slot for the run, wide enough for each of its states, so
+              // nothing after it moves twice a typeset; Stop takes Auto's place.
+              return (
+                <span className="pdf-status" data-testid="pdf-status">
+                  {/* held from the start, so the first result moves nothing either */}
+                  <span className="pdf-status__slot">
+                    {state}
+                    {stop ? (
+                      <button className="btn btn--text btn--small" onClick={stopTypeset} data-tip="Stop this typeset" data-testid="typeset-stop">Stop</button>
+                    ) : auto && !asGuest && state && (
+                      <span className="pdf-status__auto" data-testid="pdf-auto-on" data-tip="Typesets as you type: turn it off in Typeset options">Auto</span>
+                    )}
+                  </span>
+                </span>
+              );
+            })()}
             {activeFile && !previewing && (() => {
               // document total with the open file's count kept live; a file
               // outside the include graph falls back to its own count
@@ -3153,61 +3246,75 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               );
             })()}
             <span className="toolbar__spacer" />
-            {hasPdf && (
+            {/* the two directions of SyncTeX, one pair */}
+            <div className="pdf-head__group pdf-head__sync">
+              {activeFile && !previewing && (
+                <button
+                  className="btn btn--ghost btn--small btn--icon"
+                  onClick={() => jumpToPdf()}
+                  aria-label="Jump to PDF"
+                  aria-disabled={!hasPdf || undefined}
+                  {...(hasPdf ? tip('Show this line in the PDF', chordFor('jump')) : tip(NO_PDF))}
+                  data-testid="jump-to-pdf"
+                >
+                  <IconToPdf />
+                </button>
+              )}
               <button
-                className="btn btn--ghost btn--small jump__source"
+                className="btn btn--ghost btn--small btn--icon jump__source"
                 onClick={jumpToSource}
-                data-tip="Jump to source: the text in the middle of the preview"
                 aria-label="Jump to source"
+                aria-disabled={!hasPdf || undefined}
+                data-tip={hasPdf ? 'Jump to source: the text in the middle of the preview' : NO_PDF}
                 data-testid="jump-to-source"
               >
                 <IconToSource />
               </button>
-            )}
-            {activeFile && !previewing && (
-              <button
-                className="btn btn--ghost btn--small"
-                onClick={() => jumpToPdf()}
-                {...tip('Show this line in the PDF', chordFor('jump'))}
-                data-testid="jump-to-pdf"
-              >
-                <span>Jump<span className="jump__more"> to PDF</span></span> <span className="kbd" aria-hidden="true">{keys.jump}</span>
-              </button>
-            )}
-            <PdfPageNav store={pdfPages} onGo={(page) => pdfRef.current?.goToPage(page)} />
-            <div className="zoom" data-testid="zoom-controls">
-              <button className="btn btn--ghost btn--small" onClick={() => zoomPdf(-1)} {...tip('Zoom out', '-')} aria-label="Zoom out">−</button>
-              <button className="zoom__label" onClick={() => zoomPdf(0)} {...tip('Reset to fit width', '0')} aria-label={`PDF zoom ${Math.round(zoom * 100)}%, click to reset`}>{Math.round(zoom * 100)}%</button>
-              <button className="btn btn--ghost btn--small" onClick={() => zoomPdf(1)} {...tip('Zoom in', '+')} aria-label="Zoom in">+</button>
             </div>
-            <button
-              className={`btn btn--ghost btn--small pdf-dark-toggle${darkPage ? ' pdf-dark-toggle--on' : ''}`}
-              onClick={toggleDarkPage}
-              data-tip="Show the pages dark: inverts the preview only, never the PDF file"
-              aria-label="Dark pages"
-              aria-pressed={darkPage}
-              data-testid="pdf-dark-toggle"
-            >
-              <IconMoon />
-            </button>
-            {compile.result?.pdfUrl ? (
-              <a className="btn btn--ghost btn--small pdf-download" href={compile.result.pdfUrl} download={pdfFileName(project.name)} data-tip="Download the PDF" aria-label="Download the PDF" data-testid="pdf-download"><IconDownload /></a>
-            ) : (
-              <button className="btn btn--ghost btn--small pdf-download" aria-disabled="true" onClick={() => toast('Typeset the document first to download its PDF', 'info')} data-tip="Typeset the document first to download its PDF" aria-label="Download the PDF" data-testid="pdf-download"><IconDownload /></button>
-            )}
-            <Switch
-              size="s"
-              className="pdf-auto"
-              checked={auto}
-              onChange={toggleAuto}
-              label="Auto-typeset"
-              tip="Typeset shortly after you stop typing"
-              testId="auto-toggle"
-            >
-              Auto
-            </Switch>
+            <div className="pdf-head__group pdf-head__view">
+              <PdfPageNav store={pdfPages} onGo={(page) => pdfRef.current?.goToPage(page)} placeholder />
+              {/* without a PDF the three wait alike: aria-disabled, focusable, saying why */}
+              <div className="zoom" data-testid="zoom-controls" data-zoom={zoom}>
+                <button className="btn btn--ghost btn--small btn--icon" onClick={() => zoomPdf(-1)} aria-disabled={!hasPdf || undefined} {...(hasPdf ? tip('Zoom out', '-') : tip(NO_PDF))} aria-label="Zoom out"><IconMinus size="s" /></button>
+                {hasPdf ? (
+                  <MenuButton
+                    className="zoom__label"
+                    label="Zoom"
+                    ariaLabel={`Zoom ${zoomText}${zoom === 1 ? ', fit width' : ''}`}
+                    tip="Fit width, fit page or a size"
+                    placement="bottom-end"
+                    testId="zoom-menu"
+                    menuTestId="zoom-menu-list"
+                    sheetTitle="Zoom"
+                    items={zoomItems}
+                  >
+                    {zoomText}
+                  </MenuButton>
+                ) : (
+                  <button type="button" className="zoom__label" aria-disabled="true" onClick={() => zoomPdf(0)} aria-label={`Zoom ${zoomText}`} {...tip(NO_PDF)} data-testid="zoom-menu">{zoomText}</button>
+                )}
+                <button className="btn btn--ghost btn--small btn--icon" onClick={() => zoomPdf(1)} aria-disabled={!hasPdf || undefined} {...(hasPdf ? tip('Zoom in', '+') : tip(NO_PDF))} aria-label="Zoom in"><IconPlus size="s" /></button>
+              </div>
+            </div>
+            <div className="pdf-head__group pdf-head__file">
+              <button
+                className={`btn btn--ghost btn--small btn--icon pdf-dark-toggle${darkPage ? ' pdf-dark-toggle--on' : ''}`}
+                onClick={toggleDarkPage}
+                data-tip="Show the pages dark: inverts the preview only, never the PDF file"
+                aria-label="Dark pages"
+                aria-pressed={darkPage}
+                data-testid="pdf-dark-toggle"
+              >
+                <IconMoon />
+              </button>
+              {compile.result?.pdfUrl ? (
+                <a className="btn btn--ghost btn--small btn--icon pdf-download" href={compile.result.pdfUrl} download={pdfFileName(project.name)} data-tip="Download the PDF" aria-label="Download the PDF" data-testid="pdf-download"><IconDownload /></a>
+              ) : (
+                <button className="btn btn--ghost btn--small btn--icon pdf-download" aria-disabled="true" onClick={() => toast(NO_PDF, 'info', NO_PDF_TOAST)} data-tip={NO_PDF} aria-label="Download the PDF" data-testid="pdf-download"><IconDownload /></button>
+              )}
+            </div>
             {phone && (
-              // a phone's row holds the switch, the status and the page: the other controls are in here
+              // a phone's row holds the status, the page and the Editor/PDF switch: the other controls are in here
               <MenuButton
                 className="btn btn--ghost btn--small pdf-more"
                 label="PDF options"
@@ -3226,7 +3333,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                     ...(jumps.length ? [...jumps, { kind: 'separator' } as MenuEntry] : []),
                     { id: 'zoom-in', label: 'Zoom in', onSelect: () => zoomPdf(1), testId: 'pdf-more-zoom-in' },
                     { id: 'zoom-out', label: 'Zoom out', onSelect: () => zoomPdf(-1), testId: 'pdf-more-zoom-out' },
-                    { id: 'zoom-fit', label: `Fit width (now ${Math.round(zoom * 100)}%)`, onSelect: () => zoomPdf(0), testId: 'pdf-more-zoom-fit' },
+                    { id: 'zoom-fit', label: `Fit width (now ${zoomText})`, onSelect: () => zoomPdf(0), testId: 'pdf-more-zoom-fit' },
                     { id: 'dark', label: 'Dark pages', role: 'checkbox', checked: darkPage, onSelect: toggleDarkPage, testId: 'pdf-more-dark' },
                     { kind: 'separator' },
                     {
@@ -3243,7 +3350,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                         a.remove();
                       },
                     },
-                    { id: 'auto', label: 'Auto-typeset', role: 'checkbox', checked: auto, onSelect: toggleAuto, testId: 'pdf-more-auto' },
+                    { id: 'auto', label: 'Typeset as you type', role: 'checkbox', checked: auto, onSelect: toggleAuto, testId: 'pdf-more-auto' },
                   ];
                 }}
               >
@@ -3259,17 +3366,22 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             status={compile.status}
             zoom={zoom}
             hasErrors={errCount > 0}
+            errorCount={errCount}
+            onTypeset={asGuest ? undefined : () => doCompile()}
+            onFirstError={firstError ? () => jumpToLine(firstError.line, firstError.target) : undefined}
+            onShowLog={() => setShowLog(true)}
+            onFit={onPdfFit}
             stale={pdfStale || !!compile.outdated}
             staleNote={compile.outdated
               ? (compile.status === 'compiling' || auto ? 'Out of date: this is the last typeset PDF. Typesetting it again…' : `Out of date: this is the last typeset PDF. Press ${keys.typeset} to typeset it again.`)
               : undefined}
             notice={compile.requestError
-              ? { text: compile.requestError, action: { label: 'Try again', onClick: () => doCompile(), testId: 'pdf-retry' } }
+              ? { title: 'Could not typeset', text: compile.requestError, action: { label: 'Try again', onClick: () => doCompile(), testId: 'pdf-retry' } }
               : compile.result?.stopped
-                ? { text: 'Typesetting was stopped.', action: { label: 'Typeset again', onClick: () => doCompile(), testId: 'pdf-retry' } }
-                : compile.result ? { text: 'Typesetting didn’t finish — open the log for details.', action: { label: 'View log', onClick: () => setShowLog(true), testId: 'pdf-view-log' } } : undefined}
-            // The on-open typeset is auto-typeset's job — a user who turned the
-            // toggle off gets the "Press ⌘S" empty state, not a surprise compile.
+                ? { title: 'Typesetting stopped', text: 'It was stopped before it made a PDF.', action: { label: 'Typeset again', onClick: () => doCompile(), testId: 'pdf-retry' } }
+                : compile.result ? { title: 'Typesetting didn’t finish', text: 'TeX named no error: open the log for details.', action: { label: 'View log', onClick: () => setShowLog(true), testId: 'pdf-view-log' } } : undefined}
+            // The on-open typeset is auto-typeset's job — a user who turned it
+            // off gets the "No PDF yet" empty state, not a surprise compile.
             // A project without a .tex has nothing to typeset.
             ready={filesLoaded && filesFor === `${id}::${branch}`}
             hasTex={hasTex}
@@ -3283,6 +3395,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         </section>
       </div>
 
+      {/* The run's outcome, for a screen reader: never "Typesetting…"; an
+          auto-typeset only when its outcome changes, a run someone asked for
+          every time (doCompile empties it first). */}
+      <p className="visually-hidden" role="status" data-testid="typeset-announce">{announce}</p>
       <CommandPalette open={paletteOpen} commands={commands} onClose={() => setPaletteOpen(false)} />
 
       {composing && (

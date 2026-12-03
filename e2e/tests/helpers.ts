@@ -72,6 +72,13 @@ export async function typeset(page: Page): Promise<void> {
   await page.getByTestId('typeset-button').click();
 }
 
+/** Typeset as you type is a checked item in the Typeset options menu: opens
+ *  the menu and returns the item (Escape closes the menu again). */
+export async function autoTypesetItem(page: Page) {
+  await page.getByTestId('typeset-options').click();
+  return page.getByTestId('typeset-options-menu').getByTestId('auto-toggle');
+}
+
 export async function expectTypesetOk(page: Page, timeout = 120_000): Promise<void> {
   await expect(page.getByTestId('pdf-status')).toContainText('Typeset in', { timeout });
   await expect(page.locator('canvas.pdf-page').first()).toBeVisible({ timeout: 20_000 });
