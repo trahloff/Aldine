@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { EditorState, type TransactionSpec } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { getSearchQuery, replaceAll, SearchQuery, setSearchQuery } from '@codemirror/search';
-import { countMatches, findPanel, findStatusText } from '../findPanel';
+import { countMatches, currentOf, findCountText, findPanel, findStatusText, matchList } from '../findPanel';
 
 /** What the find panel dispatches on each keystroke: a query built without `literal`. */
 function committed(doc: string, search: string, replace = '') {
@@ -65,5 +65,27 @@ describe('the match count beside the Find field', () => {
     const q = getSearchQuery(committed(doc, 'alpha'));
     expect(findStatusText(q, { total: 0, current: null, capped: false }, 3)).toBe('Replaced 3 matches');
     expect(findStatusText(q, null, 1)).toBe('Replaced 1 match');
+  });
+});
+
+describe('the count in the pill', () => {
+  const doc = 'alpha beta alpha gamma alpha';
+
+  it('fits its slot: Invalid, and what Replace all replaced, short', () => {
+    const q = getSearchQuery(committed(doc, 'alpha'));
+    expect(findCountText(q, { total: 3, current: 2, capped: false })).toBe('2 of 3');
+    expect(findCountText(q, { total: 0, current: null, capped: false })).toBe('No matches');
+    expect(findCountText(q, null, 3)).toBe('3 replaced');
+    expect(findCountText(new SearchQuery({ search: '(', regexp: true }), null)).toBe('Invalid');
+  });
+
+  it('finds the selected match among cached ranges without searching again', () => {
+    const state = committed(doc, 'alpha');
+    const list = matchList(state, getSearchQuery(state));
+    expect(list.ranges.map((r) => r.from)).toEqual([0, 11, 23]);
+    for (const [i, from] of [[1, 0], [2, 11], [3, 23]] as const) {
+      expect(currentOf(state.update({ selection: { anchor: from, head: from + 5 } }).state, list)).toEqual({ total: 3, current: i, capped: false });
+    }
+    expect(currentOf(state.update({ selection: { anchor: 11, head: 13 } }).state, list).current).toBeNull();
   });
 });

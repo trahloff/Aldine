@@ -187,7 +187,7 @@ test.describe('editor tools', () => {
       await openProject(page, id);
       await line(page, '\\documentclass').click();
       await page.keyboard.press(`${mod}+f`);
-      const panel = page.locator('.cm-panels-top .cm-search');
+      const panel = page.getByTestId('find');
       const status = panel.getByTestId('find-status');
       await page.keyboard.type('alpha');
       await expect(status).toHaveText('3 matches');
@@ -203,9 +203,12 @@ test.describe('editor tools', () => {
       };
       await retype('search', 'omega');
       await expect(status).toHaveText('No matches');
-      await expect(status).toHaveClass(/cm-search-status--none/);
+      // grey, like the PDF's: red is for a broken regular expression
+      await expect(panel.getByTestId('find-count')).toHaveText('No matches');
+      await expect(panel.getByTestId('find-count')).not.toHaveClass(/find-pill__count--invalid/);
       await retype('search', 'alpha');
       await expect(status).toHaveText('2 of 3');
+      await panel.getByTestId('find-replace-toggle').click();
       await retype('replace', 'beta');
       await panel.getByRole('button', { name: 'Replace all' }).click();
       await expect(status).toHaveText('Replaced 3 matches');
@@ -219,7 +222,7 @@ test.describe('editor tools', () => {
     const id = await seed(request, 'Find Anywhere', { 'other.tex': 'Other alpha.\n' });
     try {
       await openProject(page, id);
-      const panel = page.locator('.cm-panels-top .cm-search');
+      const panel = page.getByTestId('find');
       const field = panel.locator('input[name=search]');
       await page.getByTestId('file-other.tex').click();
       await expect(page.getByTestId('active-file')).toHaveText('other.tex');
@@ -250,7 +253,7 @@ test.describe('editor tools', () => {
     const id = await seed(request, 'Find Palette');
     try {
       await openProject(page, id);
-      const panel = page.locator('.cm-panels-top .cm-search');
+      const panel = page.getByTestId('find');
       const palette = async (q: string) => {
         await page.keyboard.press(`${mod}+k`);
         await page.getByTestId('palette-input').fill(q);

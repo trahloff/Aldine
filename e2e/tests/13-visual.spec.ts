@@ -2233,14 +2233,15 @@ test.describe('visual editor: what shows as source (vis-1, vis-2, vis-4, vis-5, 
       await page.locator('.cm-line', { hasText: 'plain end' }).click();
       expect(await drawn(page)).not.toContain('\\label');
       await page.keyboard.press(`${mod}+f`);
-      const panel = page.locator('.cm-panels-top .cm-search');
+      const panel = page.getByTestId('find');
       await expect(panel.locator('input[name=search]')).toBeFocused();
       await page.keyboard.type('sec:intro');
       await page.keyboard.press('Enter');
       await expect(page.locator('.cm-content')).toContainText('\\label{sec:intro}');
+      await panel.getByTestId('find-replace-toggle').click();
       await panel.locator('input[name=replace]').click();
       await page.keyboard.type('sec:start');
-      await panel.getByRole('button', { name: 'Replace', exact: true }).click();
+      await panel.getByRole('button', { name: 'Replace this match', exact: true }).click();
       await expectStored(request, id, doc.replace('sec:intro', 'sec:start'));
       await page.keyboard.press('Escape');
       await page.locator('.cm-line', { hasText: 'plain end' }).click();

@@ -520,6 +520,27 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
     too) and Download wait until there is a PDF and say so once when
     pressed, without asking the server; the status and the page count keep
     their places, so nothing moves when the PDF arrives.
+- Find, from the same audit:
+  - Find in the file is one floating pill over the top right of the text,
+    the same as Find in the PDF. Opening it moves nothing: the text gains
+    room above it while the pill is open, so the first lines scroll clear
+    of the pill, and a match found anywhere is brought into view below it.
+    The field holds the project search's Aa, ab and .* toggles; then come
+    the count in a fixed slot ("3 of 12", a grey "No matches", "Invalid"
+    for a broken regular expression, which also turns the field red),
+    previous and next match, and close.
+  - Replace is a second row behind the chevron at the pill's start, with
+    Replace and All; Mod+Alt+F (and Replace in this file in the palette)
+    opens Find on it, and the row stays open for the next file until you
+    close it. With it open, Tab goes from Find to Replace and back. Select
+    all matches is Mod+Shift+L or Alt+Enter in the field, or the palette.
+  - The field is mono in Source and the interface font in Visual. A screen
+    reader hears the count once it settles, not at every keystroke, in both
+    Finds.
+  - On a phone both Finds are one 52 px row: the field in the interface
+    font with its count inside (it steps aside for a long query), previous,
+    next and Done, all 44 px. The editor's toggles and the Replace switch
+    are behind an options button.
 
 ## [1.26.0] — 2026-11-26
 
