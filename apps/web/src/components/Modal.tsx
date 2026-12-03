@@ -14,6 +14,8 @@ interface Props {
   title?: string;
   /** The header close button's test id. */
   closeTestId?: string;
+  /** The header title's id, for content that names itself after it (a step in the dialog). */
+  titleId?: string;
   /** Before the title in the header: a phone pane's back button. */
   headStart?: ReactNode;
   /** Under the title, still in the fixed header: the segmented control that
@@ -64,11 +66,12 @@ export function useBackdropDismiss(onClose: () => void) {
   };
 }
 
-export default function Modal({ onClose, children, label, size = 'm', title, closeTestId, headStart, tabs, sidebar, scrollKey, testId, className, initialFocus = 'first', dismissable = true }: Props) {
+export default function Modal({ onClose, children, label, size = 'm', title, closeTestId, titleId: givenTitleId, headStart, tabs, sidebar, scrollKey, testId, className, initialFocus = 'first', dismissable = true }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const titleId = useId();
+  const ownTitleId = useId();
+  const titleId = givenTitleId ?? ownTitleId;
   const [edges, setEdges] = useState({ top: false, end: false });
   const leave = useExitGhost();
   const self = useRef(Symbol('modal'));

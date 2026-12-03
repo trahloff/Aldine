@@ -367,6 +367,28 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   - Creating an access token asks for All projects or Selected projects;
     only Selected shows the list. The command to run in Claude Code sits in
     one well with its copy button inside.
+- Admin, from the same audit:
+  - Server admin has the project list's bar, with the account menu, and
+    under it a way back to Projects, the page title, Refresh and when the
+    numbers were last updated. On a phone it is one bar: back, the title
+    and Refresh. Someone who is not an administrator is told to ask the
+    person who runs the server, without the name of a setting.
+  - The numbers are one strip of eight cells instead of nine cards, and the
+    accounts follow straight under it, with how many wait for approval next
+    to their heading. Compile time is labelled this month.
+  - The accounts table shows a person's name over their address, a status
+    only when it is not the norm (Waiting for approval, Disabled, Not
+    confirmed), dates as Nov 29, 2026 and how long ago someone was last
+    seen. A whole row opens Manage. When a table is wider than the window
+    the first column stays and the right edge fades. Below 900 px the
+    accounts and the assistant clients are lists of two-line rows.
+  - Dates and times everywhere use the interface's language (Nov 29, 2026),
+    with the browser's 12- or 24-hour clock.
+  - Manage puts the facts in one line under the name and the actions in
+    one card of rows, each with its own button; Close is the header's ×,
+    and Delete is red only on its final confirmation.
+  - The support contact and assistant client registration are rows in a
+    Server card; the contact is edited in place.
 
 ## [1.26.0] — 2026-11-26
 

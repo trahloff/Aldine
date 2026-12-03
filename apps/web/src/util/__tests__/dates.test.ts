@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { dayAgo, shortDate, subscribeMinute, timeAgo, timeSection } from '../dates';
+import { calendarDate, dayAgo, monthYear, shortDate, subscribeMinute, timeAgo, timeSection } from '../dates';
 
 const NOW = new Date(2026, 9, 25, 15, 30, 0).getTime(); // Sun Oct 25 2026, 15:30 local
 const ago = (ms: number) => new Date(NOW - ms).toISOString();
@@ -83,5 +83,17 @@ describe('the minute tick', () => {
     vi.advanceTimersByTime(120_000);
     expect(a).toHaveBeenCalledTimes(2);
     spy.mockRestore();
+  });
+});
+
+describe('calendarDate and monthYear', () => {
+  it('name the month and keep the year, never numbers alone', () => {
+    expect(calendarDate(new Date(2026, 10, 29, 20, 36).toISOString())).toBe('Nov 29, 2026');
+    expect(calendarDate('not a date')).toBe('');
+    expect(monthYear('2026-11')).toBe('Nov 2026');
+    expect(monthYear('garbage')).toBe('garbage');
+  });
+  it('a table cell drops the "on" before a date', () => {
+    expect(timeAgo(new Date(2026, 8, 3, 12).toISOString(), NOW, { short: true, bareDate: true })).toBe('Sep 3');
   });
 });

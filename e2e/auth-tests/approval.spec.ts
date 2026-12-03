@@ -66,7 +66,8 @@ async function approve(admin: Page, email: string) {
   await admin.getByTestId('admin-action-confirm').click();
   await expect(admin.getByTestId('admin-account-status')).toHaveText('Active');
   await admin.getByTestId('admin-account-close').click();
-  await expect(row.getByTestId('admin-status-active')).toBeVisible();
+  await expect(row).toHaveAttribute('data-status', 'active');
+  await expect(row.getByTestId('admin-status-waiting')).toHaveCount(0);
 }
 
 test.describe('sign-up with approval', () => {
@@ -103,7 +104,7 @@ test.describe('sign-up with approval', () => {
     const admin = await ownBrowser(browser);
     await signInAdmin(admin);
     await expect(admin.getByTestId('stat-users-waiting')).toBeVisible();
-    expect(Number(await admin.getByTestId('stat-users-waiting').locator('.admin__stat-value').textContent())).toBeGreaterThanOrEqual(1);
+    expect(Number(await admin.getByTestId('stat-users-waiting').locator('.admin__count').textContent())).toBeGreaterThanOrEqual(1);
     // Waiting accounts are listed first.
     await expect(admin.getByTestId('admin-user-row').first().getByTestId('admin-status-waiting')).toBeVisible();
     await approve(admin, email);
@@ -245,7 +246,7 @@ test.describe('sign-up with approval', () => {
     await expect(person.getByTestId('new-project')).toBeVisible();
 
     await admin.goto('/admin');
-    await expect(admin.getByTestId('admin-user-row').filter({ hasText: email }).getByTestId('admin-status-active')).toBeVisible();
+    await expect(admin.getByTestId('admin-user-row').filter({ hasText: email })).toHaveAttribute('data-status', 'active');
     await person.context().close();
     await admin.context().close();
   });

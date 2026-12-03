@@ -1,43 +1,222 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError, AdminStats, AdminUserRow, type AdminClientRow, type AdminClients, type SupportSetting } from '../api';
 import { useAuth } from '../components/Auth';
 import Wordmark from '../components/Wordmark';
 import AdminAccountDialog from '../components/AdminAccountDialog';
+import AccountSettings from '../components/AccountSettings';
+import About from '../components/About';
+import ConnectClaudeModal from '../components/ClaudeConnect';
+import { AccountButton, type AccountActions } from '../components/home/HomeToolbar';
+import { OperatorBadge } from '../components/Operator';
+import { SettingsGroup, SettingsRow, useRefocus, useSavedFlash } from '../components/SettingsGroup';
+import { IconChevronLeft, IconChevronRight, IconRefresh } from '../components/Icons';
+import { tip } from '../components/Tooltip';
 import { useDialogs } from '../components/Dialogs';
 import { useDocumentTitle } from '../util/documentTitle';
+import { calendarDate, dateTime, monthYear, timeAgo, useMinuteTick } from '../util/dates';
+import { useMediaQuery } from '../util/useMediaQuery';
 import { formatMb, storageLine } from '../util/storage';
+import { accountName, overStorage, signInMethodsOf } from '../util/adminAccounts';
 
 /**
  * Instance administration: who is on this server and how busy it is, and
- * the account actions (Manage on each row). Everything shown is metadata the
+ * the account actions (a row opens Manage). Everything shown is metadata the
  * server already holds about accounts and projects — never a project's
  * files. The server guards the routes; this page only decides what to render.
  */
 
-function ago(iso: string | undefined, now: number): string {
-  if (!iso) return 'never';
-  const mins = Math.max(0, Math.round((now - Date.parse(iso)) / 60000));
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins} min ago`;
-  const hours = Math.round(mins / 60);
-  if (hours < 48) return `${hours} h ago`;
-  const days = Math.round(hours / 24);
-  if (days < 60) return `${days} d ago`;
-  return new Date(iso).toLocaleDateString();
-}
+const PHONE = '(max-width: 640px)';
+/** Below this the tables have no room for their columns: lists of rows instead. */
+const NARROW = '(max-width: 899px)';
 
 function minutes(seconds: number): string {
   return seconds < 60 ? `${Math.round(seconds)} s` : `${Math.round(seconds / 60)} min`;
 }
 
+const lastSeen = (iso: string | undefined | null, now: number) => (iso ? timeAgo(iso, now, { short: true, bareDate: true }) : 'Never');
+/** A date's full time, shown on hover where the cell gives only the day or how long ago. */
+const exact = (iso: string | undefined | null) => (iso ? tip(dateTime(iso)) : {});
+
+/** What a row carries in data-status; only the exceptions show on it. */
+function statusOf(u: AdminUserRow): 'waiting' | 'disabled' | 'active' {
+  return u.awaitingApproval ? 'waiting' : u.disabledAt ? 'disabled' : 'active';
+}
+
+const hasExceptions = (u: AdminUserRow) => !!(u.awaitingApproval || u.disabledAt || (u.email && u.emailPending));
+
+function StatusPills({ u, storage = false }: { u: AdminUserRow; storage?: boolean }) {
+  return (
+    <>
+      {u.awaitingApproval
+        ? <span className="admin-pill admin-pill--waiting" data-testid="admin-status-waiting" {...tip('Signed up and cannot sign in until you approve the account')}>Waiting for approval</span>
+        : u.disabledAt && <span className="admin-pill admin-pill--off" data-testid="admin-status-disabled" {...tip(`Disabled ${dateTime(u.disabledAt)}`)}>Disabled</span>}
+      {u.email && u.emailPending && (
+        <span className="admin-pill" data-testid="admin-email-pending" {...tip('Invites by email and the admin list ignore this address until it is confirmed')}>Not confirmed</span>
+      )}
+      {storage && overStorage(u) && <span className="admin-pill admin-pill--off">Over storage limit</span>}
+    </>
+  );
+}
+
+/** One number in the strip: its label, the value, and a hint line that is always there, so the values line up. */
 function Stat({ label, value, hint, testId }: { label: string; value: string | number; hint?: string; testId: string }) {
   return (
     <div className="admin__stat" data-testid={testId}>
-      <div className="admin__stat-value">{value}</div>
-      <div className="admin__stat-label">{label}</div>
-      {hint && <div className="admin__stat-hint">{hint}</div>}
+      <dt className="admin__stat-label">{label}</dt>
+      <dd className="admin__stat-value">{value}</dd>
+      <dd className="admin__stat-hint">{hint ?? ' '}</dd>
     </div>
+  );
+}
+
+/** A horizontal scroller's edges: whether there is more to either side, for its fade and its pinned column's edge. */
+function useScrollEdges() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ start: false, end: false });
+  const measure = () => {
+    const el = ref.current;
+    if (!el) return;
+    const start = el.scrollLeft > 0;
+    const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+    setEdges((e) => (e.start === start && e.end === end ? e : { start, end }));
+  };
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return { ref, edges, onScroll: measure };
+}
+
+/** A table in a card that scrolls sideways: its first column stays, and the right edge fades while there is more. */
+function ScrollTable({ children, testId }: { children: ReactNode; testId?: string }) {
+  const { ref, edges, onScroll } = useScrollEdges();
+  return (
+    <div className={`admin__table-frame${edges.start ? ' is-scrolled' : ''}${edges.end ? ' has-more' : ''}`} data-testid={testId}>
+      <div className="admin__table-wrap" ref={ref} onScroll={onScroll}>{children}</div>
+    </div>
+  );
+}
+
+/** A press on a row opens it, unless it landed on a control of its own or ends a text selection. */
+function rowClick(open: () => void) {
+  return (e: ReactMouseEvent<HTMLElement>) => {
+    if ((e.target as Element).closest('button, a, input, select')) return;
+    if (window.getSelection()?.toString()) return;
+    open();
+  };
+}
+
+interface AccountsProps {
+  users: AdminUserRow[];
+  now: number;
+  /** Opens Manage; null where accounts are off and there is nothing to manage. */
+  manage: ((u: AdminUserRow) => void) | null;
+  labelledBy: string;
+}
+
+function AccountsTable({ users, now, manage, labelledBy }: AccountsProps) {
+  return (
+    <ScrollTable testId="admin-users-frame">
+      <table className="admin__table admin__table--accounts" aria-labelledby={labelledBy} data-testid="admin-users">
+        <thead>
+          <tr>
+            <th scope="col" className="admin__pin">Person</th>
+            <th scope="col">Status</th>
+            <th scope="col">Sign-in</th>
+            <th scope="col">Joined</th>
+            <th scope="col">Last seen</th>
+            <th scope="col" className="admin__num">Projects</th>
+            <th scope="col" className="admin__num admin__wrap">Compile this month</th>
+            <th scope="col" className="admin__num">Storage</th>
+            {manage && <th scope="col" className="admin__open"><span className="visually-hidden">Manage</span></th>}
+          </tr>
+        </thead>
+        <tbody>
+          {users.map((u) => (
+            <tr
+              key={u.id}
+              className={manage ? 'is-openable' : undefined}
+              onClick={manage ? rowClick(() => manage(u)) : undefined}
+              data-status={statusOf(u)}
+              data-testid="admin-user-row"
+            >
+              <th scope="row" className="admin__pin">
+                <span className="admin-person">
+                  <span className="admin-person__name">
+                    <span className="admin-person__text">{u.name}</span>
+                    {u.admin && <span className="admin__badge" {...tip('On the admin list')}>admin</span>}
+                  </span>
+                  <span className="admin-person__email">{u.email || 'No email address'}</span>
+                  {u.awaitingApproval && u.signupNote && <span className="admin__note" {...tip(u.signupNote)} data-testid="admin-signup-note">“{u.signupNote}”</span>}
+                </span>
+              </th>
+              <td>
+                {hasExceptions(u)
+                  ? <span className="admin-pills"><StatusPills u={u} /></span>
+                  : <span className="visually-hidden">Active</span>}
+              </td>
+              <td className="admin__quiet" data-testid="admin-sign-in">{signInMethodsOf(u).join(', ')}</td>
+              <td className="admin__quiet"><span {...exact(u.createdAt)}>{calendarDate(u.createdAt)}</span></td>
+              <td className="admin__quiet"><span {...exact(u.lastSeenAt)}>{lastSeen(u.lastSeenAt, now)}</span></td>
+              <td className="admin__num">{u.projects}</td>
+              <td className="admin__num">{minutes(u.compileSecondsThisMonth)}</td>
+              <td className="admin__num" data-testid="admin-storage">
+                {u.storageBytes === undefined ? '—' : (
+                  <span className={overStorage(u) ? 'admin__over' : undefined}>{storageLine(u.storageBytes, u.storageLimitBytes ?? 0)}</span>
+                )}
+              </td>
+              {manage && (
+                <td className="admin__open">
+                  <button type="button" className="btn btn--ghost btn--small btn--icon admin__open-btn" onClick={() => manage(u)} aria-label={`Manage ${accountName(u)}`} {...tip('Manage')} data-testid="admin-manage">
+                    <IconChevronRight />
+                  </button>
+                </td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </ScrollTable>
+  );
+}
+
+/** The accounts on a narrow screen: two lines a row, and the whole row opens it. */
+function AccountsList({ users, now, manage, labelledBy }: AccountsProps) {
+  return (
+    <ul className="admin-list" aria-labelledby={labelledBy} data-testid="admin-users">
+      {users.map((u) => {
+        const body = (
+          <>
+            <span className="admin-list__text">
+              <span className="admin-list__name">
+                {manage && <span className="visually-hidden">Manage </span>}
+                <span className="admin-person__text">{u.name}</span>
+                {u.admin && <span className="admin__badge">admin</span>}
+              </span>
+              <span className="admin-list__email">{u.email || 'No email address'}</span>
+              {(hasExceptions(u) || overStorage(u)) && <span className="admin-pills"><StatusPills u={u} storage /></span>}
+              {u.awaitingApproval && u.signupNote && <span className="admin__note" data-testid="admin-signup-note">“{u.signupNote}”</span>}
+            </span>
+            <span className="admin-list__seen"><span className="visually-hidden">Last seen </span>{lastSeen(u.lastSeenAt, now)}</span>
+            {manage && <IconChevronRight className="admin-list__chev" aria-hidden="true" />}
+          </>
+        );
+        return (
+          <li key={u.id} className="admin-list__item" data-status={statusOf(u)} data-testid="admin-user-row">
+            {manage
+              ? <button type="button" className="admin-list__row" onClick={() => manage(u)} data-testid="admin-manage">{body}</button>
+              : <div className="admin-list__row">{body}</div>}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -46,78 +225,132 @@ function Stat({ label, value, hint, testId }: { label: string; value: string | n
  * help… in the account menu. Saved here, it overrides ALDINE_SUPPORT; cleared,
  * that one applies again. The app picks it up on the next page load.
  */
-function SupportCard() {
-  const [setting, setSetting] = useState<SupportSetting | null>(null);
+function SupportRow({ setting, onChange, onMessage }: { setting: SupportSetting; onChange(s: SupportSetting): void; onMessage(text: string | null): void }) {
+  const [editing, setEditing] = useState(false);
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
-  useEffect(() => {
-    api.adminSupport().then((s) => { setSetting(s); setValue(s.source === 'admin' ? s.support!.value : ''); }, () => {});
-  }, []);
-  if (!setting) return null;
+  const [error, setError] = useState('');
+  const [saved, flash] = useSavedFlash();
+  const [editRef, backToEdit] = useRefocus<HTMLButtonElement>(editing);
+  const hintId = useId();
+  const errorId = useId();
+  const current = setting.support?.value ?? null;
+  const open = () => { setValue(setting.source === 'admin' ? setting.support!.value : ''); setError(''); onMessage(null); setEditing(true); };
+  const cancel = () => { backToEdit(); setEditing(false); setError(''); };
   const save = async (next: string) => {
+    // nothing saved here and nothing typed: there is nothing to clear
+    if (!next && setting.source !== 'admin') { cancel(); return; }
     setBusy(true);
-    setMessage(null);
+    setError('');
     try {
       const s = await api.setAdminSupport(next);
-      setSetting(s);
-      setValue(s.source === 'admin' ? s.support!.value : '');
-      const text = !next
+      onChange(s);
+      backToEdit();
+      setEditing(false);
+      flash();
+      onMessage(!next
         ? (s.support ? `Cleared. People see ${s.support.value} from ALDINE_SUPPORT again after their next page load.` : 'Cleared. People see no support contact.')
-        : `Saved. People see ${s.support!.value} after their next page load.`;
-      setMessage({ text, error: false });
+        : `Saved. People see ${s.support!.value} after their next page load.`);
     } catch (err) {
-      setMessage({ text: err instanceof ApiError ? err.message : 'Could not save the support contact', error: true });
+      setError(err instanceof ApiError ? err.message : 'Could not save the support contact');
     } finally { setBusy(false); }
   };
   const envNote = setting.env
     ? (setting.source === 'admin' ? `This replaces ${setting.env.value} from ALDINE_SUPPORT. Clear it to use that again.` : `Now ${setting.env.value}, from ALDINE_SUPPORT. A contact saved here replaces it.`)
     : null;
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLFormElement>) => { if (e.key === 'Escape') { e.preventDefault(); cancel(); } };
+  const form = (
+    <form className="settings-form admin-support-form" onSubmit={(e) => { e.preventDefault(); if (!busy) save(value.trim()); }} onKeyDown={onKeyDown} data-own-escape="" noValidate data-testid="admin-support-form">
+      <label className="settings-form__label" htmlFor="admin-support-input">Email or https link</label>
+      <input
+        id="admin-support-input"
+        className="input"
+        value={value}
+        placeholder={setting.env?.value ?? 'latex-help@example.org'}
+        maxLength={2000}
+        autoCapitalize="none"
+        autoComplete="off"
+        spellCheck={false}
+        autoFocus
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : envNote ? hintId : undefined}
+        onChange={(e) => { setValue(e.target.value); setError(''); }}
+        data-testid="admin-support-input"
+      />
+      {error
+        ? <p className="settings-form__error" id={errorId} role="alert" data-testid="admin-support-error">{error}</p>
+        : envNote && <p className="settings-form__hint" id={hintId} data-testid="admin-support-env">{envNote}</p>}
+      <span className="settings-form__actions">
+        {setting.source === 'admin' && <button type="button" className="btn btn--text btn--danger-text admin-support-form__clear" disabled={busy} onClick={() => save('')} data-testid="admin-support-clear">Clear</button>}
+        <button type="button" className="btn" onClick={cancel} data-testid="admin-support-cancel">Cancel</button>
+        <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy || undefined} data-testid="admin-support-save">Save</button>
+      </span>
+    </form>
+  );
   return (
-    <section className="admin__card" data-testid="admin-support">
-      <h2 className="home__section">Support contact</h2>
-      <p className="admin__muted">Shown on the sign-in page, in About and as Get help… in the account menu. An email address or a link to your help page.</p>
-      <form className="admin__support-form" onSubmit={(e) => { e.preventDefault(); save(value); }}>
-        <label className="field__label" htmlFor="admin-support-input">Email or https link</label>
-        <div className="admin__support-row">
-          <input id="admin-support-input" className="input" value={value} placeholder={setting.env?.value ?? 'latex-help@example.org'} maxLength={2000} autoCapitalize="none" spellCheck={false} onChange={(e) => setValue(e.target.value)} data-testid="admin-support-input" />
-          <button type="submit" className="btn btn--primary" disabled={busy} data-testid="admin-support-save">Save</button>
-          {setting.source === 'admin' && <button type="button" className="btn" disabled={busy} onClick={() => save('')} data-testid="admin-support-clear">Clear</button>}
-        </div>
-      </form>
-      {envNote && <p className="admin__muted" data-testid="admin-support-env">{envNote}</p>}
-      {message && <p className={message.error ? 'admin__error' : 'admin__muted'} role={message.error ? 'alert' : 'status'} data-testid="admin-support-message">{message.text}</p>}
-    </section>
+    <SettingsRow label="Support contact" hint="On the sign-in page, in About and in the account menu" long saved={saved} below={editing ? form : undefined} testId="admin-support-row">
+      <span className={`settings-row__value${current ? '' : ' settings-row__value--empty'}`} data-testid="admin-support-value">{current ?? 'Not set'}</span>
+      {!editing && <button ref={editRef} type="button" className="btn btn--text admin-support__edit" onClick={open} aria-label="Edit the support contact" data-testid="admin-support-edit">Edit</button>}
+    </SettingsRow>
+  );
+}
+
+/** The server's own settings: the support contact, and who may register an assistant client. */
+function ServerGroup({ clients }: { clients: AdminClients | null }) {
+  const [setting, setSetting] = useState<SupportSetting | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const load = () => api.adminSupport().then((s) => { setSetting(s); setFailed(false); }, () => setFailed(true));
+  useEffect(() => { load(); }, []);
+  return (
+    <>
+      {(setting || failed || clients) && (
+        <SettingsGroup testId="admin-support">
+          {setting && <SupportRow setting={setting} onChange={setSetting} onMessage={setMessage} />}
+          {!setting && failed && (
+            <SettingsRow label="Support contact" hint="Couldn’t load the support contact." hintError testId="admin-support-row">
+              <button type="button" className="btn" onClick={load} data-testid="admin-support-retry">Retry</button>
+            </SettingsRow>
+          )}
+          {clients && (
+            <SettingsRow label="Assistant client registration" hint="Set with ALDINE_OAUTH_REGISTRATION">
+              <span className="settings-row__value" data-testid="admin-clients-registration">
+                {clients.registration === 'closed' ? 'Closed (registered clients only)' : 'Open (approval required)'}
+              </span>
+            </SettingsRow>
+          )}
+        </SettingsGroup>
+      )}
+      <div role="status" className="admin__live">
+        {message && <p className="settings-group__footer" data-testid="admin-support-message">{message}</p>}
+      </div>
+    </>
   );
 }
 
 const connectionCount = (n: number) => `${n} ${n === 1 ? 'connection' : 'connections'}`;
+const clientKind = (c: AdminClientRow) => (c.kind === 'registered' ? 'Registered here' : c.kind === 'metadata' ? 'Metadata document' : 'Registration gone');
+const clientKindHint = (c: AdminClientRow) => (c.kind === 'registered'
+  ? 'Stored on this server, by the client itself or with oauth:add-client'
+  : c.kind === 'metadata'
+    ? 'The client names itself with a document at its own address; nothing is stored here'
+    : 'The registration was removed or replaced while people were still connected');
 
 /**
  * The assistant clients people connected with Connect (Claude, ChatGPT and
  * others), over all accounts, and the one action on them: Remove ends every
  * connection made through the client and deletes its registration. Whose
  * connections they are is not shown; each person sees their own in Account
- * settings. `now` moves with every refresh of the page's numbers; the list
- * reloads with it.
+ * settings.
  */
-function ClientsCard({ now }: { now: number }) {
+function ClientsSection({ data, failed, now, narrow, reload }: { data: AdminClients | null; failed: boolean; now: number; narrow: boolean; reload(): void }) {
   const dialogs = useDialogs();
-  const [data, setData] = useState<AdminClients | null>(null);
+  const headingId = useId();
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
-  const [failed, setFailed] = useState(false);
-  const load = () => api.adminClients().then((d) => { setData(d); setFailed(false); }, () => setFailed(true));
-  useEffect(() => { load(); }, [now]);
-  if (!data) {
-    return failed ? (
-      <section data-testid="admin-clients">
-        <h2 className="home__section">Assistant clients</h2>
-        <p className="admin__error" role="alert" data-testid="admin-clients-error">Could not load the assistant clients. Use Refresh to try again.</p>
-      </section>
-    ) : null;
-  }
+  if (!data && !failed) return null;
   const remove = async (c: AdminClientRow) => {
+    if (!data) return;
     const comeBack = data.registration === 'closed'
       ? (c.kind === 'registered' ? 'Registration is closed on this server, so the client cannot come back until you register it again.' : 'Registration is closed on this server, so the client cannot connect again.')
       : 'Registration is open on this server, so the client can register again and people can connect again.';
@@ -133,230 +366,304 @@ function ClientsCard({ now }: { now: number }) {
       setMessage({ text: err instanceof ApiError ? err.message : `Could not remove ${c.name}`, error: true });
     } finally {
       setBusy(null);
-      load();
+      reload();
     }
   };
-  const kind = (c: AdminClientRow) => (c.kind === 'registered' ? 'Registered here' : c.kind === 'metadata' ? 'Metadata document' : 'Registration gone');
-  const kindHint = (c: AdminClientRow) => (c.kind === 'registered'
-    ? 'Stored on this server, by the client itself or with oauth:add-client'
-    : c.kind === 'metadata'
-      ? 'The client names itself with a document at its own address; nothing is stored here'
-      : 'The registration was removed or replaced while people were still connected');
+  const removeButton = (c: AdminClientRow) => (
+    <button type="button" className="btn btn--text btn--danger-text" disabled={busy !== null} onClick={() => remove(c)} aria-label={`Remove ${c.name}`} data-testid="admin-client-remove">Remove…</button>
+  );
   return (
-    <section data-testid="admin-clients">
-      <h2 className="home__section">Assistant clients</h2>
-      <p className="admin__muted admin__clients-lead" data-testid="admin-clients-registration">
-        {data.registration === 'closed'
-          ? 'Registration is closed (ALDINE_OAUTH_REGISTRATION=closed): only clients registered on this server can connect.'
-          : 'Registration is open: any assistant client can register itself, and a person still has to approve each connection.'}
-      </p>
-      {data.clients.length === 0 ? (
-        <p className="admin__muted" data-testid="admin-clients-empty">No assistant client is registered or connected.</p>
+    <section className="admin__section" aria-labelledby={headingId} data-testid="admin-clients">
+      <h2 className="admin__heading" id={headingId}>Assistant clients</h2>
+      {!data ? (
+        <p className="admin__error" role="alert" data-testid="admin-clients-error">Could not load the assistant clients. Refresh to try again.</p>
+      ) : data.clients.length === 0 ? (
+        <p className="admin__empty" data-testid="admin-clients-empty">No assistant client is registered or connected.</p>
+      ) : narrow ? (
+        <ul className="admin-list" aria-labelledby={headingId} data-testid="admin-clients-table">
+          {data.clients.map((c) => (
+            <li key={c.id} className="admin-list__item" data-testid="admin-client-row">
+              <div className="admin-list__row">
+                <span className="admin-list__text">
+                  <span className="admin-list__name"><span className="admin-person__text">{c.name}</span></span>
+                  <span className="admin-list__email">{c.hosts.length ? c.hosts.join(', ') : clientKind(c)}</span>
+                  <span className="admin-list__meta">
+                    <span data-testid="admin-client-connections">{c.connections}</span> {c.connections === 1 ? 'connection' : 'connections'} · last used {lastSeen(c.lastUsedAt, now).toLowerCase()}
+                  </span>
+                </span>
+                {removeButton(c)}
+              </div>
+            </li>
+          ))}
+        </ul>
       ) : (
-        <div className="admin__table-wrap">
-          <table className="admin__table" data-testid="admin-clients-table">
+        <ScrollTable testId="admin-clients-frame">
+          <table className="admin__table" aria-labelledby={headingId} data-testid="admin-clients-table">
             <thead>
               <tr>
-                <th>Client</th><th>Sends people back to</th><th>Kind</th><th>Registered</th><th>Last used</th>
-                <th className="admin__num">Connections</th><th><span className="visually-hidden">Actions</span></th>
+                <th scope="col" className="admin__pin">Client</th><th scope="col">Sends people back to</th><th scope="col">Kind</th><th scope="col">Registered</th><th scope="col">Last used</th>
+                <th scope="col" className="admin__num">Connections</th><th scope="col" className="admin__open"><span className="visually-hidden">Actions</span></th>
               </tr>
             </thead>
             <tbody>
               {data.clients.map((c) => (
                 <tr key={c.id} data-testid="admin-client-row">
-                  <td title={c.id}>{c.name}</td>
-                  <td>{c.hosts.length ? c.hosts.join(', ') : <span className="admin__muted">—</span>}</td>
-                  <td title={kindHint(c)}>{kind(c)}</td>
-                  <td title={c.createdAt ?? undefined}>{c.createdAt ? new Date(c.createdAt).toLocaleDateString() : <span className="admin__muted">—</span>}</td>
-                  <td title={c.lastUsedAt ?? undefined}>{c.lastUsedAt ? ago(c.lastUsedAt, now) : <span className="admin__muted">—</span>}</td>
+                  <th scope="row" className="admin__pin"><span {...tip(c.id)}>{c.name}</span></th>
+                  <td className="admin__quiet">{c.hosts.length ? c.hosts.join(', ') : '—'}</td>
+                  <td className="admin__quiet"><span {...tip(clientKindHint(c))}>{clientKind(c)}</span></td>
+                  <td className="admin__quiet"><span {...exact(c.createdAt)}>{c.createdAt ? calendarDate(c.createdAt) : '—'}</span></td>
+                  <td className="admin__quiet"><span {...exact(c.lastUsedAt)}>{lastSeen(c.lastUsedAt, now)}</span></td>
                   <td className="admin__num" data-testid="admin-client-connections">{c.connections}</td>
-                  <td>
-                    <button className="btn btn--small" disabled={busy !== null} onClick={() => remove(c)} aria-label={`Remove ${c.name}`} data-testid="admin-client-remove">Remove</button>
-                  </td>
+                  <td className="admin__open">{removeButton(c)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollTable>
       )}
-      {message && <p className={message.error ? 'admin__error' : 'admin__notice'} role={message.error ? 'alert' : 'status'} data-testid="admin-clients-message">{message.text}</p>}
+      {message?.error && <p className="admin__error" role="alert" data-testid="admin-clients-message">{message.text}</p>}
+      <div role="status" className="admin__live">
+        {message && !message.error && <p className="admin__notice" data-testid="admin-clients-message">{message.text}</p>}
+      </div>
     </section>
   );
 }
 
+function Denied() {
+  return (
+    <div className="notfound admin-denied" data-testid="admin-denied">
+      <h1>Administrator access required</h1>
+      <p>Ask the person who runs this server for access.</p>
+      <Link className="btn btn--primary" to="/">Back to your projects</Link>
+    </div>
+  );
+}
+
+/** A refresh someone asked for spins at least this long, so it reads as done. */
+const SPIN_MS = 600;
+
 export default function Admin() {
-  const { authEnabled, admin, user: me, sendsEmail, passwordAuth, signupApproval } = useAuth();
+  const { authEnabled, admin, user: me, setUser, sendsEmail, passwordAuth } = useAuth();
+  const navigate = useNavigate();
+  const compact = useMediaQuery(PHONE);
+  const narrow = useMediaQuery(NARROW);
+  const tick = useMinuteTick();
+  const accountsId = useId();
+  const serverId = useId();
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [users, setUsers] = useState<AdminUserRow[] | null>(null);
+  const [clients, setClients] = useState<AdminClients | null>(null);
+  const [clientsFailed, setClientsFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [now, setNow] = useState(() => Date.now());
+  const [loadedAt, setLoadedAt] = useState<number | null>(null);
+  const [spinning, setSpinning] = useState(false);
   const [managing, setManaging] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [scrolled, setScrolled] = useState(false);
+  const [showAccount, setShowAccount] = useState(false);
+  const [accountFocus, setAccountFocus] = useState<'sign-in' | 'zotero' | 'agents' | undefined>();
+  const [connectOpen, setConnectOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const sentinel = useRef<HTMLDivElement>(null);
   useDocumentTitle('Server admin');
+  const denied = authEnabled && !admin;
 
+  const loadClients = () => api.adminClients().then((d) => { setClients(d); setClientsFailed(false); }, () => setClientsFailed(true));
   const load = async () => {
+    if (authEnabled) loadClients();
     try {
       const [s, u] = await Promise.all([api.adminStats(), api.adminUsers()]);
       setStats(s);
       setUsers(u);
-      setNow(Date.now());
+      setLoadedAt(Date.now());
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not load server statistics');
     }
   };
+  const refresh = async () => {
+    const started = Date.now();
+    setSpinning(true);
+    await load();
+    window.setTimeout(() => setSpinning(false), Math.max(0, SPIN_MS - (Date.now() - started)));
+  };
 
   useEffect(() => {
-    if (authEnabled && !admin) return;
+    if (denied) return;
     load();
     // The online count changes with every socket; keep the numbers live while the page is open.
     const t = setInterval(load, 30_000);
     return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authEnabled, admin]);
+
+  // The bar takes its material once anything has scrolled under it.
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => setScrolled(!e.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, [denied]);
+
+  if (denied) return <Denied />;
 
   // Accounts waiting for approval first, the rest oldest first as the server lists them.
   const listed = (users || []).filter((u) => u.awaitingApproval).concat((users || []).filter((u) => !u.awaitingApproval));
   const waitingCount = stats?.users.awaitingApproval ?? 0;
+  const manage = authEnabled ? (u: AdminUserRow) => { setNotice(null); setManaging(u.id); } : null;
+  // against the page's minute clock, never ahead of the load itself
+  const updated = loadedAt ? `Updated ${timeAgo(new Date(loadedAt).toISOString(), Math.max(tick, loadedAt), { short: true })}` : null;
 
-  if (authEnabled && !admin) {
-    return (
-      <div className="notfound" data-testid="admin-denied">
-        <h1>Administrator access required</h1>
-        <p>Your account is not on this server’s admin list (ALDINE_ADMIN_EMAILS).</p>
-        <Link className="btn btn--primary" to="/">Back to your projects</Link>
-      </div>
-    );
-  }
+  const account: AccountActions = {
+    accounts: authEnabled,
+    user: me,
+    // this is the admin page: the menu does not offer it again
+    admin: false,
+    onAccount: () => setShowAccount(true),
+    onConnect: () => setConnectOpen(true),
+    onAbout: () => setAboutOpen(true),
+    onAdmin: () => {},
+    onSignOut: async () => {
+      const res = await api.logout();
+      if (res.redirect) { window.location.assign(res.redirect); return; }
+      setUser(null);
+      navigate('/');
+    },
+  };
+
+  const refreshButton = (
+    <button
+      type="button"
+      className={`${compact ? 'home-tool home-tool--icon' : 'btn btn--ghost btn--icon admin__refresh'}${spinning ? ' is-spinning' : ''}`}
+      onClick={refresh}
+      aria-label="Refresh"
+      aria-busy={spinning || undefined}
+      {...tip('Refresh')}
+      data-testid="admin-refresh"
+    >
+      <IconRefresh />
+    </button>
+  );
 
   return (
-    <div className="home admin" data-testid="admin-page">
-      <div className="home__inner">
-        <header className="home__bar">
-          <div>
-            <Link className="home__brand" to="/" aria-label="Aldine, back to projects"><Wordmark height={18} /></Link>
-            <h1 className="home__tag admin__title">Server admin</h1>
-          </div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <button className="btn" onClick={load} data-testid="admin-refresh">Refresh</button>
-            <Link className="btn" to="/">Back to projects</Link>
-          </div>
-        </header>
+    <div className="shelf-page admin" data-testid="admin-page">
+      <a className="skip-link" href="#admin-main">Skip to content</a>
+      <div ref={sentinel} className="shelf-page__sentinel" aria-hidden="true" />
+      <header className={`home-bar admin-bar${scrolled ? ' is-scrolled' : ''}${compact ? ' home-bar--compact' : ''}`} aria-label="Admin toolbar" data-testid="admin-bar">
+        <div className="home-bar__inner">
+          {compact ? (
+            <>
+              <Link to="/" className="home-tool home-tool--icon admin-bar__back" aria-label="Projects" data-testid="admin-back"><IconChevronLeft /></Link>
+              <h1 className="admin-bar__title">Server admin</h1>
+              {refreshButton}
+            </>
+          ) : (
+            <>
+              <Link to="/" className="home-bar__brand" aria-label="Aldine, back to projects"><Wordmark height={18} /></Link>
+              <OperatorBadge />
+              <span className="home-bar__spacer" />
+              <AccountButton {...account} />
+            </>
+          )}
+        </div>
+      </header>
 
-        {error && <p className="admin__error" data-testid="admin-error">{error}</p>}
-        {notice && <p className="admin__notice" role="status" data-testid="admin-notice">{notice}</p>}
+      <main className="admin__main" id="admin-main" tabIndex={-1}>
+        {!compact && (
+          <div className="admin__head">
+            <Link to="/" className="admin__back" data-testid="admin-back"><IconChevronLeft aria-hidden="true" />Projects</Link>
+            <div className="admin__title-row">
+              <h1 className="admin__title">Server admin</h1>
+              {refreshButton}
+              {updated && <span className="admin__updated" data-testid="admin-updated">{updated}</span>}
+            </div>
+          </div>
+        )}
+        {compact && updated && <p className="admin__updated admin__updated--compact" data-testid="admin-updated">{updated}</p>}
+
+        {error && <p className="admin__error" role="alert" data-testid="admin-error">{error}</p>}
+        <div role="status" className="admin__live">
+          {notice && <p className="admin__notice" data-testid="admin-notice">{notice}</p>}
+        </div>
 
         {stats && (
           <>
-            <h2 className="home__section">People</h2>
-            <div className="admin__stats">
-              <Stat label="Accounts" value={stats.users.total} testId="stat-users-total" />
-              <Stat label="Active, last 7 days" value={stats.users.active7d} testId="stat-users-active7d" />
-              <Stat label="Active, last 30 days" value={stats.users.active30d} testId="stat-users-active30d" />
-              <Stat label="Editing right now" value={stats.users.onlineNow} hint={`${stats.collab.connections} open sockets`} testId="stat-users-online" />
-              {(signupApproval || waitingCount > 0) && (
-                <Stat label="Waiting for approval" value={waitingCount} hint={waitingCount ? 'Listed first below' : undefined} testId="stat-users-waiting" />
-              )}
-            </div>
-
-            <h2 className="home__section">Work</h2>
-            <div className="admin__stats">
-              <Stat label="Projects" value={stats.projects.total} hint={stats.projects.trashed ? `${stats.projects.trashed} in trash` : undefined} testId="stat-projects" />
-              <Stat label="Open documents" value={stats.collab.documents} testId="stat-docs" />
-              <Stat
-                label={`Compile time, ${stats.compile.month}`}
-                value={minutes(stats.compile.seconds)}
-                hint={stats.compile.metering ? `${minutes(stats.compile.quotaSeconds)} quota per user` : 'no quota set'}
-                testId="stat-compile"
-              />
-              {stats.storage && (
+            <div className="admin__stats" data-testid="admin-stats">
+              <dl className="admin__stats-group" aria-label="People">
+                <Stat label="Accounts" value={stats.users.total} testId="stat-users-total" />
+                <Stat label="Active, last 7 days" value={stats.users.active7d} testId="stat-users-active7d" />
+                <Stat label="Active, last 30 days" value={stats.users.active30d} testId="stat-users-active30d" />
+                <Stat label="Editing right now" value={stats.users.onlineNow} hint={`${stats.collab.connections} open ${stats.collab.connections === 1 ? 'socket' : 'sockets'}`} testId="stat-users-online" />
+              </dl>
+              <dl className="admin__stats-group" aria-label="Work">
+                <Stat label="Projects" value={stats.projects.total} hint={stats.projects.trashed ? `${stats.projects.trashed} in the trash` : undefined} testId="stat-projects" />
+                <Stat label="Open documents" value={stats.collab.documents} testId="stat-docs" />
                 <Stat
-                  label="Storage"
-                  value={formatMb(stats.storage.bytes)}
-                  hint={stats.storage.quotaBytes ? `${formatMb(stats.storage.quotaBytes)} limit per owner` : 'no limit set'}
-                  testId="stat-storage"
+                  label="Compile time this month"
+                  value={minutes(stats.compile.seconds)}
+                  hint={`${monthYear(stats.compile.month)} · ${stats.compile.metering ? `${minutes(stats.compile.quotaSeconds)} quota per person` : 'no quota set'}`}
+                  testId="stat-compile"
                 />
-              )}
+                {stats.storage && (
+                  <Stat
+                    label="Storage"
+                    value={formatMb(stats.storage.bytes)}
+                    hint={stats.storage.quotaBytes ? `${formatMb(stats.storage.quotaBytes)} limit per owner` : 'No limit set'}
+                    testId="stat-storage"
+                  />
+                )}
+              </dl>
             </div>
 
-            <SupportCard />
+            <section className="admin__section" aria-labelledby={accountsId}>
+              <div className="admin__section-head">
+                <h2 className="admin__heading" id={accountsId}>Accounts</h2>
+                {waitingCount > 0 && (
+                  <span className="admin-pill admin-pill--waiting" data-testid="stat-users-waiting">
+                    <span className="admin__count">{waitingCount}</span>&nbsp;waiting for approval, listed first
+                  </span>
+                )}
+              </div>
+              {narrow
+                ? <AccountsList users={listed} now={tick} manage={manage} labelledBy={accountsId} />
+                : <AccountsTable users={listed} now={tick} manage={manage} labelledBy={accountsId} />}
+            </section>
 
-            {authEnabled && <ClientsCard now={now} />}
+            <section className="admin__section" aria-labelledby={serverId}>
+              <h2 className="admin__heading" id={serverId}>Server</h2>
+              <ServerGroup clients={authEnabled ? clients : null} />
+            </section>
 
-            <h2 className="home__section">Accounts</h2>
-            <div className="admin__table-wrap">
-              <table className="admin__table" data-testid="admin-users">
-                <thead>
-                  <tr>
-                    <th>Name</th><th>Email</th><th>Address</th><th>Account</th><th>Sign-in</th><th>Joined</th><th>Last seen</th>
-                    <th className="admin__num">Projects</th><th className="admin__num">Compile, this month</th><th className="admin__num">Storage</th><th><span className="visually-hidden">Actions</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {listed.map((u) => (
-                    <tr key={u.id} data-testid="admin-user-row">
-                      <td>
-                        {u.name}{u.admin && <span className="admin__badge" title="On the admin list">admin</span>}
-                        {u.awaitingApproval && u.signupNote && <div className="admin__note" title={u.signupNote} data-testid="admin-signup-note">“{u.signupNote}”</div>}
-                      </td>
-                      <td>{u.email || <span className="admin__muted">no email</span>}</td>
-                      <td>
-                        {!u.email ? <span className="admin__muted">—</span>
-                          : u.emailPending ? <span className="admin__muted" data-testid="admin-email-pending" title="Invites by email and the admin list ignore this address until it is confirmed">Not confirmed</span>
-                            : 'Confirmed'}
-                      </td>
-                      <td>
-                        {u.awaitingApproval
-                          ? <span className="admin__status admin__status--waiting" data-testid="admin-status-waiting" title="Signed up and cannot sign in until you approve the account (Manage)">Waiting for approval</span>
-                          : u.disabledAt
-                            ? <span className="admin__status admin__status--off" data-testid="admin-status-disabled" title={`Disabled ${new Date(u.disabledAt).toLocaleString()}`}>Disabled</span>
-                            : <span className="admin__status" data-testid="admin-status-active">Active</span>}
-                      </td>
-                      <td data-testid="admin-sign-in">{(u.signInMethods ?? [u.signIn]).join(', ')}</td>
-                      <td title={u.createdAt}>{new Date(u.createdAt).toLocaleDateString()}</td>
-                      <td title={u.lastSeenAt}>{ago(u.lastSeenAt, now)}</td>
-                      <td className="admin__num">{u.projects}</td>
-                      <td className="admin__num">{minutes(u.compileSecondsThisMonth)}</td>
-                      <td className="admin__num" data-testid="admin-storage">
-                        {u.storageBytes === undefined ? '—' : (
-                          <span style={u.storageLimitBytes && u.storageBytes >= u.storageLimitBytes ? { color: 'var(--error)' } : undefined}>
-                            {storageLine(u.storageBytes, u.storageLimitBytes ?? 0)}
-                          </span>
-                        )}
-                      </td>
-                      <td>
-                        {authEnabled && (
-                          <button className="btn btn--small" onClick={() => { setNotice(null); setManaging(u.id); }} aria-label={`Manage ${u.email ?? u.name}`} data-testid="admin-manage">Manage</button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {authEnabled && <ClientsSection data={clients} failed={clientsFailed} now={tick} narrow={narrow} reload={loadClients} />}
+
             <p className="admin__foot">
               Admins: {stats.admins.length ? stats.admins.join(', ') : 'none configured (auth is off, so everyone can see this page)'}.
               Activity is recorded to the nearest few minutes. Project files are never shown here.
             </p>
           </>
         )}
-        {managing && users && (() => {
-          const u = users.find((x) => x.id === managing);
-          if (!u) return null;
-          return (
-            <AdminAccountDialog
-              user={u}
-              accounts={users}
-              meId={me?.id ?? null}
-              admins={stats?.admins ?? []}
-              sendsEmail={sendsEmail}
-              passwordAuth={passwordAuth}
-              onChanged={(row) => setUsers((cur) => (cur || []).map((x) => (x.id === row.id ? row : x)))}
-              onDeleted={(message) => { setManaging(null); setNotice(message); load(); }}
-              onClose={() => setManaging(null)}
-            />
-          );
-        })()}
-      </div>
+      </main>
+      {managing && users && (() => {
+        const u = users.find((x) => x.id === managing);
+        if (!u) return null;
+        return (
+          <AdminAccountDialog
+            user={u}
+            accounts={users}
+            meId={me?.id ?? null}
+            admins={stats?.admins ?? []}
+            sendsEmail={sendsEmail}
+            passwordAuth={passwordAuth}
+            onChanged={(row) => setUsers((cur) => (cur || []).map((x) => (x.id === row.id ? row : x)))}
+            onDeleted={(message) => { setManaging(null); setNotice(message); load(); }}
+            onClose={() => setManaging(null)}
+          />
+        );
+      })()}
+      {aboutOpen && <About onClose={() => setAboutOpen(false)} />}
+      {connectOpen && <ConnectClaudeModal onClose={() => setConnectOpen(false)} onManage={authEnabled && me ? () => { setAccountFocus('agents'); setShowAccount(true); } : undefined} />}
+      {showAccount && me && <AccountSettings user={me} focus={accountFocus} onClose={() => { setShowAccount(false); setAccountFocus(undefined); }} />}
     </div>
   );
 }

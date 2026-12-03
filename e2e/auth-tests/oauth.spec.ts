@@ -345,7 +345,7 @@ test.describe('OAuth Connect flow', () => {
       await admin.goto('/admin');
       const section = admin.getByTestId('admin-clients');
       await expect(section).toBeVisible();
-      await expect(section.getByTestId('admin-clients-registration')).toContainText('Registration is open');
+      await expect(admin.getByTestId('admin-clients-registration')).toHaveText('Open (approval required)');
       const row = section.getByTestId('admin-client-row').filter({ hasText: 'Removable e2e client' });
       await expect(row).toHaveCount(1);
       await expect(row).toContainText('127.0.0.1');
