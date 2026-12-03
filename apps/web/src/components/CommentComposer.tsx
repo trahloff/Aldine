@@ -45,7 +45,7 @@ export default function CommentComposer({ quote, onSubmit, onClose, people = [] 
   };
 
   return (
-    <Modal onClose={onClose} label="Add a comment" width={500} testId="comment-composer">
+    <Modal onClose={onClose} label="Add a comment" testId="comment-composer">
       <div>
         <h2 style={{ marginBottom: 8 }}>Add a comment</h2>
         <blockquote className="composer__quote" title={quote}>{quote}</blockquote>

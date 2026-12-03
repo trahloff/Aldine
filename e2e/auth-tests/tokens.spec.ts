@@ -86,7 +86,7 @@ test.describe('agent access tokens', () => {
 /** Bottom edge of a card element must sit above the dialog's sticky action row. */
 async function clearOfFooter(page: import('@playwright/test').Page, testId: string) {
   const el = await page.getByTestId(testId).boundingBox();
-  const footer = await page.getByTestId('account-settings').locator(':scope > div > .modal__row').boundingBox();
+  const footer = await page.getByTestId('account-settings').locator('.modal__content > div > .modal__row').boundingBox();
   expect(el, `${testId} has a box`).toBeTruthy();
   expect(footer, 'the sticky footer has a box').toBeTruthy();
   expect(el!.y + el!.height, `${testId} is clear of the sticky footer`).toBeLessThanOrEqual(footer!.y);

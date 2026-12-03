@@ -55,7 +55,7 @@ test.describe('typeset from scratch', () => {
       await page.getByTestId('typeset-options').click();
       const menu = page.getByTestId('typeset-options-menu');
       await expect(menu).toBeVisible();
-      await expect(menu).toContainText('never your sources');
+      await expect(menu).toContainText('keeps your sources');
       const fromMenu = cleanRun(page);
       await page.getByTestId('typeset-clean').click();
       expect((await (await fromMenu).json()).ok, 'the clean run succeeds').toBe(true);

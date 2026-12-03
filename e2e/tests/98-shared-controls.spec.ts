@@ -74,7 +74,7 @@ test.describe('shared controls', () => {
     }
   });
 
-  test('a menu hint is not an item; it describes the item above it', async ({ page, request }) => {
+  test('an item\'s description is a second line inside it, not an item of its own', async ({ page, request }) => {
     const id = await createProject(request, 'Shared Hint');
     try {
       await openProject(page, id);
@@ -82,7 +82,11 @@ test.describe('shared controls', () => {
       const menu = page.getByTestId('typeset-options-menu');
       await expect(menu).toBeVisible();
       await expect(menu.getByRole('menuitem')).toHaveCount(2);
-      await expect(menu.getByRole('menuitem', { name: 'Typeset from scratch' })).toHaveAccessibleDescription(/Deletes the generated build files/);
+      const item = menu.getByRole('menuitem', { name: 'Typeset from scratch', exact: true });
+      await expect(item).toHaveAccessibleDescription('Clears build files, keeps your sources.');
+      await expect(item.locator('.menu__detail')).toBeVisible();
+      // the menu fits the sentence instead of stretching to it
+      expect((await menu.boundingBox())!.width).toBeLessThanOrEqual(300);
       await page.keyboard.press('Escape');
     } finally {
       await cleanup(request, id);

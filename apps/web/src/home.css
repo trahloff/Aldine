@@ -279,7 +279,8 @@
   .sheet:not(.sheet--skeleton):not(.sheet--import):hover .sheet__paper::after { opacity: 1; }
 }
 .sheet:has(.sheet__link:active) .sheet__paper { transform: scale(0.98); transition-duration: 0ms; }
-.sheet:has(.sheet__link:focus-visible) .sheet__paper { box-shadow: 0 0 0 2px var(--bg-app), 0 0 0 4px var(--accent), var(--shadow-paper); }
+.sheet:has(.sheet__link:focus-visible) .sheet__paper,
+.sheet:has([data-menu-open]) .sheet__paper { box-shadow: 0 0 0 2px var(--bg-app), 0 0 0 4px var(--accent), var(--shadow-paper); }
 
 .sheet__img {
   position: absolute;
@@ -499,7 +500,7 @@
   transition: opacity 150ms var(--ease), transform 150ms var(--ease-out);
 }
 .sheet__more::before { content: ''; position: absolute; inset: -6px; }
-.sheet:hover .sheet__more, .sheet:focus-within .sheet__more, .sheet__more[aria-expanded="true"] { opacity: 1; }
+.sheet:hover .sheet__more, .sheet:focus-within .sheet__more, .sheet__more[aria-expanded="true"], .sheet:has([data-menu-open]) .sheet__more { opacity: 1; }
 .sheet__more:active { transform: scale(0.94); transition-duration: 0ms; }
 .sheet__more:focus-visible { opacity: 1; outline: 2px solid transparent; box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--accent); }
 @media (hover: none), (pointer: coarse) {
@@ -640,6 +641,8 @@
 .action-sheet__item[aria-disabled="true"] { color: var(--text-3); cursor: default; }
 .action-sheet__icon { flex: none; display: inline-flex; width: 20px; justify-content: center; color: var(--text-2); }
 .action-sheet__item--primary .action-sheet__icon { color: inherit; }
+.action-sheet__stack { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; min-width: 0; }
+.action-sheet__desc { font-size: var(--text-s); line-height: var(--lh-s); color: var(--text-2); }
 .action-sheet__detail { margin-left: auto; color: var(--text-3); font-size: var(--text-s); line-height: var(--lh-s); }
 /* a checked item (Auto-typeset, a sort order) says so on the right, as the menu does */
 .action-sheet__check { margin-left: auto; display: inline-flex; color: var(--accent-text); }
@@ -687,7 +690,7 @@
 
 @media (forced-colors: active) {
   .sheet__paper { border: 1px solid CanvasText; }
-  .sheet:has(.sheet__link:focus-visible) .sheet__paper { outline: 3px solid Highlight; outline-offset: 2px; }
+  .sheet:has(.sheet__link:focus-visible) .sheet__paper, .sheet:has([data-menu-open]) .sheet__paper { outline: 3px solid Highlight; outline-offset: 2px; }
   .chip, .sheet__status, .sheet__more { border: 1px solid CanvasText; }
   .sheet__unread { forced-color-adjust: none; background: Highlight; }
   .shelf-page :is(.home-tool, .home-avatar, .home-sort, .split__main, .split__more, .home-bar__brand, .link-button, .seg__btn):focus-visible { outline: 2px solid Highlight; }

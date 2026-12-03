@@ -418,7 +418,7 @@ export default function RemoteSync({ projectId, link, autopush, isOwner, current
       )}
 
       {showPush && (
-        <Modal onClose={() => setShowPush(false)} label={`Push to ${d.label}`} width={440} testId="push-dialog" initialFocus={pushInfo.pending > 0 ? 'first' : pushConfirm}>
+        <Modal onClose={() => setShowPush(false)} label={`Push to ${d.label}`} testId="push-dialog" initialFocus={pushInfo.pending > 0 ? 'first' : pushConfirm}>
           <h2 style={{ marginBottom: 8 }}>Push to {d.label}</h2>
           <p className="modal__sub" style={{ marginBottom: 10 }}>{link.fullName} · {tracked}</p>
           {pushInfo.pending > 0 && (
@@ -440,7 +440,7 @@ export default function RemoteSync({ projectId, link, autopush, isOwner, current
       )}
 
       {refused && (
-        <Modal onClose={() => setRefused(null)} label="Push refused" width={520} testId="push-refused-dialog">
+        <Modal onClose={() => setRefused(null)} label="Push refused" testId="push-refused-dialog">
           <h2 style={{ marginBottom: 8 }}>{d.label} refused the push</h2>
           {refused.detail
             ? <pre className="push-refused__detail" data-testid="push-refused-detail">{refused.detail}</pre>
@@ -489,7 +489,7 @@ export default function RemoteSync({ projectId, link, autopush, isOwner, current
 
       {local.dialog}
       {conflicts && (
-        <Modal onClose={() => setConflicts(null)} label="Merge conflict" width={480} testId="conflict-dialog">
+        <Modal onClose={() => setConflicts(null)} label="Merge conflict" testId="conflict-dialog">
           <h2 style={{ marginBottom: 8 }}>Merge conflict</h2>
           <p className="modal__sub">Everyone's changes not yet on {d.label} and {d.label}'s newer commits change the same lines{conflicts.files.length ? ' in:' : '.'}</p>
           {conflicts.files.length > 0 && <ul className="conflict__list">{conflicts.files.map((f) => <li key={f}>{f}</li>)}</ul>}

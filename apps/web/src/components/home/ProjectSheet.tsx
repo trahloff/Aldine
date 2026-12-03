@@ -254,6 +254,7 @@ export const ProjectSheet = memo(function ProjectSheet({ p, accounts, myId, now,
         label={`Actions for ${p.name}`}
         ariaLabel={`Actions for ${p.name}`}
         className="sheet__more"
+        markTrigger
         testId={`project-menu-${p.id}`}
         menuTestId="project-menu"
         tabIndex={-1}
@@ -336,6 +337,7 @@ export const TrashSheet = memo(function TrashSheet({ t, now, tabIndex, actions, 
         label={`Actions for ${t.name}`}
         ariaLabel={`Actions for ${t.name}`}
         className="sheet__more"
+        markTrigger
         testId={`trash-menu-${t.id}`}
         menuTestId="project-menu"
         tabIndex={-1}
@@ -384,6 +386,7 @@ export const TrashSheet = memo(function TrashSheet({ t, now, tabIndex, actions, 
           instant={open.keyboard}
           returnFocus={btn.current}
           trigger={btn.current}
+          markTrigger
           onClose={() => setOpen(null)}
         />
       )}

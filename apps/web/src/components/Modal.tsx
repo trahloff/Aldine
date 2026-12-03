@@ -1,13 +1,19 @@
-import { useEffect, useRef, ReactNode, type MouseEvent, type PointerEvent, type RefObject } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, ReactNode, type MouseEvent, type PointerEvent, type RefObject } from 'react';
 import { useExitGhost } from '../exitGhost';
+import { IconX } from './Icons';
 
 interface Props {
   onClose: () => void;
   children: ReactNode;
   label: string;
-  wide?: boolean;
-  /** Panel width in px (padding included) — overrides the 440px default. */
-  width?: number;
+  /** s: alerts, prompts and About (centred, they never grow). m: the everyday
+   *  dialog. l: logs, diffs, long lists. */
+  size?: 's' | 'm' | 'l';
+  /** A fixed header with this title and a close button above a body that
+   *  scrolls on its own: for long dialogs that save as they go (settings). */
+  title?: string;
+  /** The header close button's test id. */
+  closeTestId?: string;
   testId?: string;
   /** Extra class on the panel, for a dialog that sets its own size. */
   className?: string;
@@ -16,7 +22,7 @@ interface Props {
   initialFocus?: 'first' | 'panel' | RefObject<HTMLElement | null>;
   /** False while the dialog shows something it cannot show again (a token, a
    *  reset link): Escape and a click outside leave it open, only its own
-   *  buttons close it. */
+   *  buttons (the header's close among them) close it. */
   dismissable?: boolean;
 }
 
@@ -48,8 +54,12 @@ export function useBackdropDismiss(onClose: () => void) {
   };
 }
 
-export default function Modal({ onClose, children, label, wide, width, testId, className, initialFocus = 'first', dismissable = true }: Props) {
+export default function Modal({ onClose, children, label, size = 'm', title, closeTestId, testId, className, initialFocus = 'first', dismissable = true }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const [edges, setEdges] = useState({ top: false, end: false });
   const leave = useExitGhost();
   const self = useRef(Symbol('modal'));
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -91,8 +101,14 @@ export default function Modal({ onClose, children, label, wide, width, testId, c
       const items = focusables();
       if (!items.length) { e.preventDefault(); return; }
       const first = items[0], last = items[items.length - 1];
-      // the panel itself holds focus after initialFocus="panel": Tab goes in, Shift+Tab wraps to the end
-      if (document.activeElement === panel) { e.preventDefault(); (e.shiftKey ? last : first).focus(); return; }
+      // the panel itself holds focus after initialFocus="panel": Tab goes in,
+      // to the first control of the body (past a header's close), Shift+Tab wraps to the end
+      if (document.activeElement === panel) {
+        e.preventDefault();
+        const body = panel?.querySelector('.modal__body');
+        (e.shiftKey ? last : items.find((el) => body?.contains(el)) ?? first).focus();
+        return;
+      }
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     };
@@ -105,20 +121,54 @@ export default function Modal({ onClose, children, label, wide, width, testId, c
     };
   }, []);
 
+  // With a header, the body is the scroller: the header's hairline and the
+  // edge fades show only where there is content beyond the edge.
+  const measure = () => {
+    const b = bodyRef.current;
+    if (!b) return;
+    const top = b.scrollTop > 0;
+    const end = b.scrollTop + b.clientHeight < b.scrollHeight - 1;
+    setEdges((e) => (e.top === top && e.end === end ? e : { top, end }));
+  };
+  useLayoutEffect(() => {
+    const b = bodyRef.current;
+    if (!b) return;
+    measure();
+    // the body (its own height) and the wrapper around everything in it (the content's)
+    const ro = new ResizeObserver(measure);
+    ro.observe(b);
+    if (contentRef.current) ro.observe(contentRef.current);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const chrome = title !== undefined;
   return (
     <div ref={leave} className="modal-backdrop" {...backdrop}>
       <div
         ref={panelRef}
-        className={`modal${wide ? ' modal--wide' : ''}${className ? ` ${className}` : ''}`}
-        style={width ? { width } : undefined}
+        className={`modal modal--${size}${chrome ? ' modal--chrome' : ''}${edges.top ? ' is-scrolled' : ''}${edges.end ? ' has-more' : ''}${className ? ` ${className}` : ''}`}
         role="dialog"
         aria-modal="true"
-        aria-label={label}
+        aria-label={chrome && label === title ? undefined : label}
+        aria-labelledby={chrome && label === title ? titleId : undefined}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         data-testid={testId}
       >
-        {children}
+        {chrome ? (
+          <>
+            <div className="modal__head">
+              <h2 id={titleId}>{title}</h2>
+              <button type="button" className="btn btn--ghost btn--icon modal__close" aria-label="Close" data-testid={closeTestId} onClick={() => closeRef.current()}>
+                <IconX size="m" />
+              </button>
+            </div>
+            <div ref={bodyRef} className="modal__body" onScroll={measure}>
+              <div ref={contentRef} className="modal__content">{children}</div>
+            </div>
+          </>
+        ) : children}
       </div>
     </div>
   );

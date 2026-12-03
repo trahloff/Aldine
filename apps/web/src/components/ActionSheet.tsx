@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Modal from './Modal';
 import { IconCheck } from './Icons';
@@ -24,6 +24,7 @@ export default function ActionSheet({ label, title, items, onClose, testId, prim
   keyboard?: boolean;
 }) {
   const rows: ReactNode[] = [];
+  const ownId = useId();
   const flat = items.flatMap((e) => (e.kind === 'submenu' ? e.items : [e]));
   const hasIcon = flat.some((e) => 'icon' in e && !!e.icon);
   let pendingSep = false;
@@ -50,6 +51,7 @@ export default function ActionSheet({ label, title, items, onClose, testId, prim
         className={`action-sheet__item${e.id === primaryId ? ' action-sheet__item--primary' : ''}${e.danger ? ' action-sheet__item--danger' : ''}`}
         aria-disabled={e.disabled || undefined}
         aria-pressed={e.checked}
+        aria-describedby={e.detail ? `${ownId}-${i}-detail` : undefined}
         data-testid={e.testId}
         onClick={() => {
           if (e.disabled) return;
@@ -58,7 +60,12 @@ export default function ActionSheet({ label, title, items, onClose, testId, prim
         }}
       >
         {hasIcon && <span className="action-sheet__icon" aria-hidden="true">{e.icon}</span>}
-        {e.label}
+        {e.detail ? (
+          <span className="action-sheet__stack">
+            <span>{e.label}</span>
+            <span className="action-sheet__desc" id={`${ownId}-${i}-detail`}>{e.detail}</span>
+          </span>
+        ) : e.label}
         {details && e.shortcut && <span className="action-sheet__detail">{e.shortcut}</span>}
         {e.checked && <span className="action-sheet__check" aria-hidden="true"><IconCheck size="m" /></span>}
       </button>,

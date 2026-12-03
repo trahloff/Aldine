@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { IconX } from './Icons';
 
 export interface ToastAction {
   label: string;
@@ -82,7 +83,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`toast${!t.action && t.kind === 'error' ? ' toast--dismiss-only' : ''}${t.leaving ? ' toast--out' : ''}`}
+            className={`toast${t.kind !== 'error' && !t.action?.sticky ? ' toast--clamp' : ''}${t.leaving ? ' toast--out' : ''}`}
             onPointerEnter={() => hold(t.id)}
             onPointerLeave={() => { if (t.ms && !t.leaving) arm(t.id, t.ms); }}
             onFocus={() => hold(t.id)}
@@ -96,7 +97,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               <span className="toast__actions" data-testid="toast-actions">
                 {t.action && (
                   <button
-                    className="btn btn--small"
+                    className="btn btn--text toast__action"
                     data-testid={t.action.testId}
                     onClick={() => {
                       dismiss(t.id);
@@ -108,14 +109,14 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 )}
                 {(t.action?.sticky || t.kind === 'error') && (
                   <button
-                    className="btn btn--ghost btn--small"
+                    className="btn btn--ghost btn--icon toast__dismiss"
                     aria-label="Dismiss"
                     data-testid="toast-dismiss"
                     onClick={() => {
                       dismiss(t.id);
                       t.action?.onDismiss?.();
                     }}
-                  >×</button>
+                  ><IconX /></button>
                 )}
               </span>
             )}

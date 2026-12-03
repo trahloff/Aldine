@@ -508,7 +508,7 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
     onDelete(path);
   };
 
-  const fileMenu = useContextMenu({ label: 'File actions', testId: 'file-menu' });
+  const fileMenu = useContextMenu({ label: 'File actions', testId: 'file-menu', markTrigger: true });
   const fileActions = (path: string): MenuEntry[] => [
     // Only a .tex file can be the main document, and the one that already is
     // needs no offer: project settings uses the same /\.tex$/i test.
@@ -553,7 +553,7 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
     reveal(to);
     return to;
   };
-  const folderMenu = useContextMenu({ label: 'Folder actions', testId: 'folder-menu' });
+  const folderMenu = useContextMenu({ label: 'Folder actions', testId: 'folder-menu', markTrigger: true });
   const folderActions = (dir: string): MenuEntry[] => [
     { id: 'new-file', label: 'New file in folder…', testId: 'folder-menu-new-file', onSelect: () => startAdding('file', dir) },
     { id: 'new-folder', label: 'New folder in folder…', testId: 'folder-menu-new-folder', onSelect: () => startAdding('folder', dir) },
@@ -658,7 +658,7 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
       items={() => (node.type === 'dir' ? folderActions(node.path) : fileActions(node.path))}
       label={node.type === 'dir' ? 'Folder actions' : 'File actions'}
       ariaLabel={`Actions for ${node.path}`} tip={node.type === 'dir' ? 'Folder actions' : 'File actions'}
-      className="tree__more" testId={`row-menu-${node.path}`} menuTestId={node.type === 'dir' ? 'folder-menu' : 'file-menu'} tabIndex={-1} ariaHidden
+      className="tree__more" markTrigger testId={`row-menu-${node.path}`} menuTestId={node.type === 'dir' ? 'folder-menu' : 'file-menu'} tabIndex={-1} ariaHidden
     >
       <IconEllipsis />
     </MenuButton>

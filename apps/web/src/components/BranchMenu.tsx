@@ -129,7 +129,7 @@ export function useLocalBranches({ projectId, current, onSwitch, onChanged, clos
   };
 
   const dialog = conflict && (
-    <Modal onClose={() => setConflict(null)} label={`${conflict.from} and main changed the same lines`} width={480} testId="merge-conflict-dialog">
+    <Modal onClose={() => setConflict(null)} label={`${conflict.from} and main changed the same lines`} testId="merge-conflict-dialog">
       <h2 style={{ marginBottom: 8 }}>{conflict.from} and main changed the same lines</h2>
       <p className="modal__sub">Nothing was merged. Both branches changed {conflict.files.length === 1 ? 'this file' : 'these files'}:</p>
       <ul className="conflict__list" data-testid="merge-conflict-files">{conflict.files.map((f) => <li key={f}>{f}</li>)}</ul>
