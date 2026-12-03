@@ -140,7 +140,7 @@ export function visiblePath(rel: string): string {
  */
 /** references.verified (refcheck.ts) and submission.checked (presubmission.ts) record a person's own check: no tool writes them, comments on them with a suggestion, or accepts one there. */
 export function assertNotVerifiedMarks(rel: string): void {
-  if (isVerifiedPath(rel)) throw new McpDenied(`${VERIFIED_FILE} records what a person checked by hand; assistants cannot change it. Ask the user to click "Verified by hand" in the Cite panel`);
+  if (isVerifiedPath(rel)) throw new McpDenied(`${VERIFIED_FILE} records what a person checked by hand; assistants cannot change it. Ask the user to click "Verified by hand" in the References panel`);
   if (isMarksPath(rel)) throw new McpDenied(`${MARKS_FILE} records what a person checked by hand or dismissed before submission; assistants cannot change it. Ask the user to do it in Check before submission`);
 }
 

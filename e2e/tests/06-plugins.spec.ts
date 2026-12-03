@@ -63,6 +63,11 @@ test.describe('plugin system', () => {
       await openPluginTab(page, 'api-probe');
       const panel = page.getByTestId('api-probe-panel');
       await expect(panel).toHaveText(`version 1, project ${id}, branch main`);
+      // the app draws the panel's head with its title; render() got the head's actions
+      const frame = page.getByRole('region', { name: 'API probe' });
+      await expect(frame.getByRole('heading', { name: 'API probe' })).toBeVisible();
+      await frame.getByTestId('api-probe-action').click();
+      await expect(page.getByText('The probe action ran')).toBeVisible();
       expect(await page.evaluate(() => {
         const a = (window as any).__aldineProbe;
         return { version: a.version, id: a.project.id, branch: a.project.branch, activeFile: a.project.activeFile() };

@@ -47,7 +47,7 @@ test.describe('the PDF preview across typesets', () => {
       await typeOnLine(page, 'Some text.', ' \\nosuchmacro');
       await expect(page.getByTestId('pdf-status')).toContainText('1 error', { timeout: 60_000 });
       await expect(panel).toHaveAttribute('data-open', 'false');
-      await expect(toggle).toHaveText('1 error');
+      await expect(toggle).toHaveText('Problems, 1 error');
       expect((await panel.boundingBox())!.height).toBeLessThan(40);
 
       // the same error on the next run is no half-typed command any more
@@ -81,13 +81,13 @@ test.describe('the PDF preview across typesets', () => {
       await group.click();
       const box = page.getByTestId('problem-layout');
       await expect(box).toContainText(/Overfull \\hbox/);
-      await expect(box).toContainText('main.tex · line 5');
+      await expect(box).toContainText('main.tex:5');
       await box.click();
       await expect(page.locator('.cm-activeLine')).toContainText('far too wide');
     } finally { await cleanup(request, id); }
   });
 
-  test('a document whose only problems are bad boxes says Layout (N)', async ({ page, request }) => {
+  test('a document whose only problems are bad boxes says what it holds', async ({ page, request }) => {
     const id = await createProject(request, 'Pane Layout Only');
     try {
       await put(request, id, 'main.tex', doc('\\noindent\\hbox to 1cm{Too wide by far for this}'));
@@ -95,7 +95,7 @@ test.describe('the PDF preview across typesets', () => {
       await openProject(page, id);
       await expectTypesetOk(page);
       const toggle = page.getByTestId('problems-toggle');
-      await expect(toggle).toHaveText('Layout (1)');
+      await expect(toggle).toHaveText('Problems, 1 layout note');
       await expect(page.getByTestId('errors-panel')).toHaveAttribute('data-open', 'false');
       await toggle.click();
       await expect(page.getByTestId('problem-layout')).toHaveCount(1);
@@ -113,7 +113,7 @@ test.describe('the PDF preview across typesets', () => {
       await expectTypesetOk(page);
       await page.getByTestId('problems-toggle').click();
       const row = page.getByTestId('problem-warning').filter({ hasText: 'ghost2001' });
-      await expect(row).toContainText('chapters/one.tex · line 3');
+      await expect(row).toContainText('chapters/one.tex:3');
       await row.locator('button.errors__jump').click();
       await expect(page.getByTestId('active-file')).toHaveText('chapters/one.tex');
       await expect(page.locator('.cm-activeLine')).toContainText('ghost2001');

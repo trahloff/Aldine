@@ -22,7 +22,7 @@ test.describe('review mode', () => {
       await page.getByTestId('comment-suggestion').fill('REPLACED');
       await page.getByTestId('comment-submit').click();
 
-      // it lands in the Review tab
+      // it lands in the Comments panel
       await expect(page.getByTestId('review-panel')).toBeVisible({ timeout: 10_000 });
       await expect(page.getByTestId('review-panel')).toContainText('Rename this');
       await expect(page.getByTestId('review-panel')).toContainText('Suggested change');

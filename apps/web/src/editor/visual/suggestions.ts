@@ -7,7 +7,7 @@ import { setComments, CommentRange } from '../commentsEffect';
  * Inline tracked changes: an unresolved review comment carrying a suggestion
  * renders as strikethrough over the original text plus the proposed
  * replacement with accept/dismiss controls — Word-style track changes over
- * LaTeX. Accepting routes through the exact same API as the Review panel.
+ * LaTeX. Accepting routes through the exact same API as the Comments panel.
  */
 class SuggestionWidget extends WidgetType {
   constructor(readonly id: string, readonly text: string) {

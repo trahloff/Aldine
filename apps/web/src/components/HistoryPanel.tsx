@@ -8,7 +8,8 @@ import { askWaitingCommit } from '../util/waitingCommit';
 import DiffView from './DiffView';
 import Modal from './Modal';
 import LoadError from './LoadError';
-import { IconBookmark, IconChevronRight } from './Icons';
+import { IconBookmark, IconChevronRight, IconPlus } from './Icons';
+import Panel from './Panel';
 
 /** Entries per "Show older". */
 const PAGE = 50;
@@ -48,6 +49,11 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
   const toast = useToast();
   const dialogs = useDialogs();
   const inputRef = useRef<HTMLInputElement>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
+  /** The checkpoint field, opened from the head's + (always open when the
+   *  project commits by hand: committing is the work there). */
+  const [composing, setComposing] = useState(false);
+  const formShown = !readOnly && (manual || composing);
   /** Only the newest request may set the log: a poll can answer after a reload. */
   const seq = useRef(0);
   /** Entries on screen: a reload asks for as many, so "Show older" survives it. */
@@ -104,9 +110,30 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
   useEffect(() => { if (!hidden) load(); }, [projectId, branch, version, manual, hidden]);
   useEffect(() => {
     if (!focusRequest || hidden) return;
-    inputRef.current?.focus();
+    setComposing(true);
     onFocusHandled?.();
   }, [focusRequest, hidden]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Set when the field should take the caret as soon as it is drawn. */
+  const focusField = useRef(false);
+  useEffect(() => {
+    if (focusRequest && !hidden) focusField.current = true;
+  }, [focusRequest, hidden]);
+  useEffect(() => {
+    if (formShown && focusField.current) { focusField.current = false; inputRef.current?.focus(); }
+  });
+  const openForm = () => {
+    // a second + on an empty field takes it away again
+    if (formShown && !manual && !msg.trim()) { closeForm(); return; }
+    if (formShown) { inputRef.current?.focus(); return; }
+    focusField.current = true;
+    setComposing(true);
+  };
+  const closeForm = () => {
+    if (manual) return;
+    setComposing(false);
+    setMsg('');
+    addRef.current?.focus();
+  };
   // Typing changes the working tree without any signal reaching this panel.
   useEffect(() => {
     if (!manual || hidden) return;
@@ -169,6 +196,7 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
       const noun = manual ? 'commit' : 'checkpoint';
       toast(res.committed ? `Saved ${noun}` : `No changes since the last ${noun}`, res.committed ? 'ok' : 'info');
       setMsg('');
+      if (!manual) { setComposing(false); addRef.current?.focus(); }
       load();
     } catch (err: any) {
       toast(`Checkpoint failed: ${err.message}`, 'error');
@@ -194,34 +222,56 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
         data-kind={v.kind}
         onClick={() => void openDiff(v)}
       >
-        <div className="history__msg">
-          {v.kind === 'checkpoint' && <span className="history__mark" data-tip="A checkpoint someone named" data-testid="checkpoint-mark"><IconBookmark /><span className="visually-hidden">Checkpoint: </span></span>}
-          {v.title}
-        </div>
-        <div className="history__meta">
-          {v.kind === 'agent' && <span className="dot dot--agent" aria-hidden="true" data-testid="agent-commit-dot" />}
-          <span data-tip={c.coAuthors?.length ? SHARED_SAVE : undefined} data-testid="history-people">{peopleSummary(people([c]))}</span>
-          {person(c) || c.coAuthors?.length ? ' · ' : ''}{dateTime(c.date)}
-        </div>
-        {!!c.files?.length && <div className="history__files" data-testid="history-files">{filesSummary(c.files, c.fileCount)}</div>}
+        {/* every row has its glyph, so every title starts at the same x */}
+        <span className="history__glyph">
+          {v.kind === 'checkpoint'
+            ? <span className="history__mark" data-tip="A checkpoint someone named" data-testid="checkpoint-mark"><IconBookmark size="s" /></span>
+            : <span className={`history__dot${v.kind === 'agent' ? ' history__dot--agent' : ''}`} aria-hidden="true" data-testid={v.kind === 'agent' ? 'agent-commit-dot' : undefined} />}
+        </span>
+        <span className="history__text">
+          <span className="history__msg">{v.kind === 'checkpoint' && <span className="visually-hidden">Checkpoint: </span>}{v.title}</span>
+          <span className="history__meta">
+            <span data-tip={c.coAuthors?.length ? SHARED_SAVE : undefined} data-testid="history-people">{peopleSummary(people([c]))}</span>
+            {person(c) || c.coAuthors?.length ? ' · ' : ''}{dateTime(c.date)}
+          </span>
+          {!!c.files?.length && <span className="history__files" data-testid="history-files">{filesSummary(c.files, c.fileCount)}</span>}
+        </span>
       </button>
     );
   };
 
   return (
+    <Panel
+      title="History"
+      bodyClassName="panel__body--list"
+      actions={!readOnly && (
+        <button
+          ref={addRef}
+          className="btn btn--ghost btn--small btn--icon"
+          onClick={openForm}
+          aria-expanded={manual ? undefined : formShown}
+          aria-label={manual ? 'Commit' : 'Save a checkpoint'}
+          data-tip={manual ? 'Commit' : 'Save a checkpoint'}
+          data-testid="history-new-checkpoint"
+        ><IconPlus /></button>
+      )}
+    >
     <div className="panel-list" data-testid="history-panel">
-      {!readOnly && <div style={{ display: 'flex', gap: 6, padding: '2px 0 8px' }}>
+      {formShown && <div className="history__form">
         <input
           ref={inputRef}
           className="input"
-          style={{ flex: 1, minWidth: 0 }}
           placeholder={manual ? 'Commit message' : 'Checkpoint message'}
+          aria-label={manual ? 'Commit message' : 'Checkpoint message'}
           value={msg}
           data-testid="commit-message"
           onChange={(e) => setMsg(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) commit(); }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) commit();
+            else if (e.key === 'Escape' && !manual) { e.preventDefault(); e.stopPropagation(); closeForm(); }
+          }}
         />
-        <button className="btn btn--small" onClick={commit} data-testid="commit-button" style={{ height: 28 }}>{manual ? 'Commit' : 'Save'}</button>
+        <button className="btn btn--tinted" onClick={commit} data-testid="commit-button">{manual ? 'Commit' : 'Save'}</button>
       </div>}
       {manual && pending && !readOnly && (
         <div className="history__pending" data-testid="uncommitted-changes" title={pending.join('\n')}>
@@ -229,7 +279,7 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
         </div>
       )}
       {failed && <LoadError text="Couldn’t load the history." onRetry={load} testId="history-error" />}
-      {log === null && !failed && <p style={{ color: 'var(--text-2)', padding: 8 }} data-testid="history-loading">Loading the history…</p>}
+      {log === null && !failed && <p className="history__empty" data-testid="history-loading">Loading the history…</p>}
       {rows.map((r) => (r.kind === 'commit' ? commitRow(r.view) : (
         <div key={`autosaves:${r.key}`} className="history__group" data-testid="history-autosaves">
           <button
@@ -239,15 +289,17 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
             data-testid="history-autosaves-toggle"
             onClick={() => setUnfolded((u) => { const next = new Set(u); if (!next.delete(r.key)) next.add(r.key); return next; })}
           >
-            <div className="history__msg">
-              <span className={`history__chev${unfolded.has(r.key) ? ' history__chev--open' : ''}`} aria-hidden="true"><IconChevronRight /></span>
-              {r.views.length} autosaves
-            </div>
-            <div className="history__meta">
-              {people(r.views.map((v) => v.entry)).length > 0 && <span data-tip={SHARED_SAVE} data-testid="history-people">{peopleSummary(people([...r.views].reverse().map((v) => v.entry)))} · </span>}
-              {span(r.views[r.views.length - 1].entry.date, r.views[0].entry.date)}
-            </div>
-            {r.files.length > 0 && <div className="history__files" data-testid="history-files">{filesSummary(r.files, r.fileCount)}</div>}
+            <span className="history__glyph">
+              <span className={`history__chev${unfolded.has(r.key) ? ' history__chev--open' : ''}`} aria-hidden="true"><IconChevronRight size="s" /></span>
+            </span>
+            <span className="history__text">
+              <span className="history__msg">{r.views.length} autosaves</span>
+              <span className="history__meta">
+                {people(r.views.map((v) => v.entry)).length > 0 && <span data-tip={SHARED_SAVE} data-testid="history-people">{peopleSummary(people([...r.views].reverse().map((v) => v.entry)))} · </span>}
+                {span(r.views[r.views.length - 1].entry.date, r.views[0].entry.date)}
+              </span>
+              {r.files.length > 0 && <span className="history__files" data-testid="history-files">{filesSummary(r.files, r.fileCount)}</span>}
+            </span>
           </button>
           {unfolded.has(r.key) && <div className="history__sub">{r.views.map((v) => commitRow(v))}</div>}
         </div>
@@ -257,7 +309,7 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
           {loadingOlder ? 'Loading older changes…' : 'Show older'}
         </button>
       )}
-      {log?.length === 0 && !failed && <p style={{ color: 'var(--text-2)', padding: 8 }}>No history yet on this branch.</p>}
+      {log?.length === 0 && !failed && <p className="history__empty">No history yet on this branch.</p>}
 
       {diff && (
         <Modal onClose={() => setDiff(null)} label={`Changes in “${diff.view.title}”`} size="l" testId="diff-dialog">
@@ -275,5 +327,6 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
         </Modal>
       )}
     </div>
+    </Panel>
   );
 }

@@ -40,7 +40,7 @@ export default function MemoryWarnings({ project, branch, file, version, onJump 
   if (!here.length) return null;
   const label = `${LINTED_MEMORY_FILES.has(file) ? 'Memory' : 'Results'}: ${here.length} warning${here.length === 1 ? '' : 's'}`;
   return (
-    <div className="errors" data-testid="memory-warnings" data-open={open ? 'true' : 'false'}>
+    <div className="errors errors--memory" data-testid="memory-warnings" data-open={open ? 'true' : 'false'}>
       <div className="errors__head">
         <button className="errors__toggle" onClick={() => setOpen((o) => !o)} aria-expanded={open} data-testid="memory-warnings-toggle">
           <span className={`errors__chev${open ? ' errors__chev--open' : ''}`} aria-hidden><IconChevronRight /></span>{label}
@@ -48,9 +48,9 @@ export default function MemoryWarnings({ project, branch, file, version, onJump 
       </div>
       {open && here.map((w, i) => (
         <button key={`${w.line}-${i}`} className="errors__row" onClick={() => onJump(w.line)} data-testid="memory-warning">
-          <span className="errors__badge errors__badge--warning">Warning</span>
+          <span className="errors__sev errors__sev--warning" aria-hidden="true" />
+          <span className="errors__msgwrap"><span className="errors__msg" title={w.message}><span className="visually-hidden">Warning: </span>{w.message}</span></span>
           <span className="errors__line">line {w.line}</span>
-          <span className="errors__msgwrap"><span className="errors__msg" title={w.message}>{w.message}</span></span>
         </button>
       ))}
       {open && file === 'RESULTS.md' && <p className="errors__note" data-testid="results-blind-spot">{RESULTS_BLIND_SPOT}</p>}

@@ -153,7 +153,7 @@ test.describe('command palette', () => {
       await expect(page.getByTestId('new-branch-name')).toBeFocused();
       await page.keyboard.press('Escape');
 
-      await palette(page, 'show review comments');
+      await palette(page, 'show comments');
       await page.keyboard.press('Enter');
       await expect(page.getByTestId('review-panel')).toBeVisible();
 

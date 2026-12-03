@@ -21,7 +21,7 @@ const HINTS: Array<{ re: RegExp; hint: string }> = [
   { re: /Overfull \\hbox/i, hint: 'A line is too wide — often a long word or URL; consider \\sloppy or breaking it manually.' },
   { re: /Package biblatex Error: Please \(re\)run Biber/i, hint: 'The bibliography needs another pass — typeset again.' },
   { re: /Paragraph ended before .* was complete/i, hint: 'A command argument spans a blank line — remove the blank line or close the argument.' },
-  { re: /Emergency stop/i, hint: 'TeX gave up — fix the first error above; the rest usually follow from it.' },
+  { re: /Emergency stop/i, hint: 'TeX gave up here; the log says what it read last.' },
 ];
 
 export function hintFor(message: string): string | null {
@@ -31,6 +31,45 @@ export function hintFor(message: string): string | null {
   }
   return null;
 }
+
+/** TeX's own sign-off after a real error ("Emergency stop", "==> Fatal error
+ *  occurred, no output PDF file produced!"): nothing to fix on its own line. */
+const SIGN_OFF = /^(?:!\s*)?(?:Emergency stop|(?:==>\s*)?Fatal error occurred)/i;
+
+export function isSignOff(message: string): boolean {
+  return SIGN_OFF.test(message.trim());
+}
+
+/** A problem as the errors list holds it: what the folding needs of one. */
+interface Problem { type: string; message: string }
+
+/**
+ * Drops each sign-off that follows a real error and names, for that error,
+ * what the sign-off said: TeX stopped there, and with "no output PDF file
+ * produced" that there is no PDF. A sign-off with no real error before it
+ * stays in the list, since it is then the only word on why the run failed.
+ * Relies on `problems` being in log order, as the compiler reports them
+ * (apps/compiler/server.js parseLog; a .blg's errors come after the log's).
+ */
+export function foldSignOffs<T extends Problem>(problems: T[]): { problems: T[]; stopped: Map<T, string> } {
+  const kept: T[] = [];
+  const stopped = new Map<T, string>();
+  let last: T | null = null;
+  for (const p of problems) {
+    if (p.type === 'error' && isSignOff(p.message)) {
+      if (last) {
+        const noPdf = /no output PDF/i.test(p.message) || stopped.get(last) === STOPPED_NO_PDF;
+        stopped.set(last, noPdf ? STOPPED_NO_PDF : STOPPED);
+        continue;
+      }
+    } else if (p.type === 'error') last = p;
+    kept.push(p);
+  }
+  return { problems: kept, stopped };
+}
+
+export const STOPPED = 'TeX stopped at this error.';
+export const STOPPED_NO_PDF = 'TeX stopped at this error and produced no PDF.';
 
 /** Whether the error is one another engine fixes: pdfLaTeX stopping at a Unicode character. */
 export function offersUnicodeEngine(message: string): boolean {

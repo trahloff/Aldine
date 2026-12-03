@@ -11,7 +11,8 @@ import { withBase } from '../basePath';
 export interface PluginPanel {
   id: string;
   title: string;
-  mount(el: HTMLElement): void;
+  /** `el` is the panel's body; `actions` its head's actions, empty until filled. */
+  mount(el: HTMLElement, actions: HTMLElement): void;
   /** Called each time the panel comes into view. */
   onShow?(): void;
 }
@@ -98,8 +99,12 @@ export interface AldineAPI {
   fetch(url: string, init?: RequestInit): Promise<Response>;
   ui: {
     /** `render` runs once, when the panel is first shown; `onShow` each time
-     *  it comes into view, which is the moment to re-read what may have changed. */
-    registerSidebarPanel(panel: { id: string; title: string; render(el: HTMLElement): void; onShow?(): void }): void;
+     *  it comes into view, which is the moment to re-read what may have changed.
+     *  The app draws the panel's head with `title`; `render` gets the body,
+     *  which scrolls and is inset, and the head's `actions` element for 24px
+     *  ghost glyph buttons (`btn btn--ghost btn--small btn--icon`). The body's
+     *  building blocks are the `panel__*` classes in app.css. */
+    registerSidebarPanel(panel: { id: string; title: string; render(el: HTMLElement, head: { actions: HTMLElement }): void; onShow?(): void }): void;
     /** Select one of this plugin's panels by the id it registered. A hidden
      *  sidebar is shown too, unless `reveal` is false. */
     showPanel(id: string, opts?: { reveal?: boolean }): void;
@@ -163,7 +168,7 @@ export function PluginHost({ ctx, onPanels, onErrorsActions, onCommands, files }
           const onShow = typeof panel.onShow === 'function'
             ? () => { try { panel.onShow!(); } catch (err) { console.error(`[plugins] ${panel.id}: onShow failed`, err); } }
             : undefined;
-          panels.push({ id: `plugin:${panel.id}`, title: panel.title, mount: (el) => panel.render(el), onShow });
+          panels.push({ id: `plugin:${panel.id}`, title: panel.title, mount: (el, actions) => panel.render(el, { actions }), onShow });
         },
         showPanel: (panelId, opts) => ctxRef.current.showPanel(`plugin:${panelId}`, opts?.reveal !== false),
         registerErrorsAction(action) {

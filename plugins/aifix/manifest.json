@@ -1,6 +1,6 @@
 {
   "id": "aifix",
-  "name": "Fix",
+  "name": "AI fix",
   "description": "AI diagnosis and one-click fixes for LaTeX compile errors (bring your own API key).",
   "version": "0.1.0",
   "entry": "index.js",

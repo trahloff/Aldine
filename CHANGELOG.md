@@ -433,6 +433,57 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
     pointer.
   - Enter in the project's name saves it and Escape puts it back; either
     way the keyboard stays on the name.
+- Sidebar panels, from the same audit:
+  - Every panel has a head with its name (Files, Search, History,
+    References, Comments, Zotero, AI fix, Run) and its own actions on the
+    right, and the same inset: text starts 12 px from the sidebar's edge in
+    each one. Plugins get the same head and body; `render(el, { actions })`
+    hands a plugin the head's actions, and the `panel__*` classes are the
+    parts its body is built from. The Cite and Fix panels are now called
+    References and AI fix, the Review tab Comments and the Runner tab Run.
+  - For plugin authors: the app now draws your panel's title and its
+    inset, so drop your own heading and outer padding. The `panel__*`
+    classes are a convenience, not a stable surface (docs/STABILITY.md).
+  - Files: New file, New folder and the two uploads are one + menu in the
+    panel's head, beside the Source filter, so they stay in one place
+    however long the tree is. The drop hint shows only while a project has
+    at most one file; a drag still says where it will land. The outline
+    follows the tree and stays at the panel's foot when the tree is longer
+    than the panel.
+  - The open file and the outline's current heading are marked by the fill
+    and the icon's colour; the text keeps its weight, so the name no longer
+    widens and moves the marks after it. The main document is the star, with
+    "Main document" in its tooltip; the "root" badge is gone.
+  - History: Save a checkpoint is a + in the head that opens the field over
+    the list (Escape closes it), so the list comes first. A project that
+    commits by hand keeps the field open. Every entry has its glyph (a
+    bookmark for a checkpoint, a dot for an autosave or a commit, violet for
+    the assistant's), so every title starts at the same place.
+  - Search: the replace field is as wide as the search field, and Delete
+    matches and Replace all share one row under them, on the right.
+  - Comments: threads are rows split by a rule instead of boxes inside
+    boxes; the active one has a rule in the comment colour at its left and
+    a light fill. A suggestion is a green-tinted block in the text's colour
+    with Accept under it. Who a thread waits on is a chip after the author
+    and time that changes it; assigning and deleting are in the thread's …
+    menu, so the bare ✕ is gone. Reply is one line until it has the caret
+    and sends with an arrow. All or For me is a filter in the head.
+  - References: Check references is the head's action; the entries scroll
+    under it and search and add stay at the foot. The Zotero and AI fix
+    panels use the same type and spacing, with no headings that repeat the
+    panel's name.
+  - Problems: each row is a glyph (a red dot for an error, an amber
+    triangle for a warning), the message with its hint, and the file and
+    line at the right edge, so messages start at one place whether or not
+    they have a line. The head says "Problems" and what it holds ("1 error,
+    2 warnings"). TeX's "Emergency stop" and "Fatal error occurred" after a
+    real error are no longer listed as errors of their own: the error TeX
+    stopped at (the last one before the sign-off) says so, and that no PDF
+    came out when none did. The list is as tall as what it holds, up to
+    200 px; a divider above it sets a height of your own (96 px up to 60 %
+    of the window), which is kept. On a
+    phone the head reads at 15 px, rows are 44 px targets whose message
+    wraps to three lines, and the list can take half the screen.
 
 ## [1.26.0] — 2026-11-26
 

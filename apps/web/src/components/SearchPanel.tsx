@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Panel from './Panel';
 import { api, ApiError, ReplaceResult, SearchMatch, SearchQuery, SearchResult } from '../api';
 import { useDialogs } from './Dialogs';
 import { useToast } from './Toast';
@@ -338,6 +339,7 @@ export default function SearchPanel({ projectId, branch, rootFile, manual, autho
   const setRef = (key: string) => (el: HTMLElement | null) => { if (el) itemRefs.current.set(key, el); else itemRefs.current.delete(key); };
 
   return (
+    <Panel title="Search" bodyClassName="search__body">
     <div ref={panelRef} className="search" data-testid="search-panel">
       <div className="search__live" role="status" aria-live="polite" data-testid="search-status">{announcement}</div>
       <div className="search__field">
@@ -377,26 +379,28 @@ export default function SearchPanel({ projectId, branch, rootFile, manual, autho
           onChange={(e) => setReplacement(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void replaceAll(false); } }}
         />
-        {/* aria-disabled, not disabled: the confirm hands focus back to this button as it closes */}
-        <button
-          className="btn btn--small"
-          aria-disabled={!canActOnAll || empty}
-          data-tip={replaceAllTitle}
-          data-testid="search-replace-all"
-          onClick={() => void replaceAll(false)}
-        >
-          Replace all
-        </button>
-        <button
-          className="btn btn--small search__delete-all"
-          aria-disabled={!canActOnAll}
-          data-tip={deleteAllTitle}
-          aria-label="Delete matches"
-          data-testid="search-delete-all"
-          onClick={() => void replaceAll(true)}
-        >
-          <IconTrash />
-        </button>
+        <div className="search__replace-actions">
+          {/* aria-disabled, not disabled: the confirm hands focus back to the button as it closes */}
+          <button
+            className="btn btn--ghost btn--small btn--icon search__delete-all"
+            aria-disabled={!canActOnAll}
+            data-tip={deleteAllTitle}
+            aria-label="Delete matches"
+            data-testid="search-delete-all"
+            onClick={() => void replaceAll(true)}
+          >
+            <IconTrash />
+          </button>
+          <button
+            className="btn btn--ghost btn--small"
+            aria-disabled={!canActOnAll || empty}
+            data-tip={replaceAllTitle}
+            data-testid="search-replace-all"
+            onClick={() => void replaceAll(false)}
+          >
+            Replace all
+          </button>
+        </div>
       </div>}
 
       {query && (searching || (shown && shown.result.files.length > 0)) && (
@@ -524,5 +528,6 @@ export default function SearchPanel({ projectId, branch, rootFile, manual, autho
         </div>
       )}
     </div>
+    </Panel>
   );
 }

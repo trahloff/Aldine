@@ -592,7 +592,9 @@ plugins/hello/
 ```
 
 The `aldine` API exposes `ui.registerSidebarPanel` (with an optional
-`onShow`, called each time the panel comes into view), `ui.showPanel` (select
+`onShow`, called each time the panel comes into view; the app draws the
+panel's head with its title, and `render(el, { actions })` gets the body and
+the head's actions element), `ui.showPanel` (select
 one of the plugin's own panels), `ui.registerCommand` (a palette command),
 `ui.confirm` (a question in the app's own dialog),
 `editor.insertAtCursor`, `editor.insertCitation`, `project` context,

@@ -431,36 +431,29 @@ export default {
         let busy = false;
         const setBusy = (b) => { busy = b; rerender(); };
 
-        const section = (label) => h('div', { class: 'menu__label', style: { padding: '8px 2px 4px' } }, label);
+        const section = (label) => h('div', { class: 'label-group panel__label' }, label);
 
         // Without the line that loads it, every citation from the .bib is undefined.
         function unloadedNote() {
           const load = state.bibLoad;
           if (!load || load.loaded) return null;
-          return h('div', {
-            dataset: { testid: 'zotero-bib-unloaded' },
-            style: {
-              display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px',
-              margin: '10px 0 2px', padding: '8px 10px', borderRadius: 'var(--radius-m)',
-              background: 'var(--warn-soft)', fontSize: '12px', lineHeight: '1.5',
-            },
-          },
-            h('span', {}, `${load.rootFile || 'The document'} doesn’t load ${load.bibFile}, so its citations stay undefined.`),
+          return h('div', { class: 'panel__card panel__card--warn', dataset: { testid: 'zotero-bib-unloaded' } },
+            h('p', { class: 'panel__text' }, `${load.rootFile || 'The document'} doesn’t load ${load.bibFile}, so its citations stay undefined.`),
             load.fix
               ? h('button', {
-                class: 'btn btn--small btn--tinted',
-                style: { height: 'auto', minHeight: '28px', padding: '4px 10px', whiteSpace: 'normal', textAlign: 'left', overflowWrap: 'anywhere' },
+                class: 'btn btn--small btn--tinted panel__wrap-btn',
                 dataset: { testid: 'zotero-load-bib' },
                 disabled: adding ? '' : null,
                 onclick: addBibLine,
               }, adding ? 'Adding…' : fixLabel(load.fix))
-              : h('span', { dataset: { testid: 'zotero-bib-hint' }, style: { color: 'var(--text-2)' } },
+              : h('p', { class: 'panel__note', dataset: { testid: 'zotero-bib-hint' } },
                 `Add ${load.lines.biblatex} after \\usepackage{biblatex}, or ${load.lines.bibtex} after \\bibliographystyle{…} for BibTeX.`),
           );
         }
 
         function build() {
-          const wrap = h('div', { class: 'panel-list', dataset: { testid: 'zotero-panel' }, style: { padding: '2px' } });
+          // The panel's body is inset and scrolls; the panel__* classes are the app's.
+          const wrap = h('div', { class: 'panel-list panel__stack', dataset: { testid: 'zotero-panel' } });
 
           if (state.view === 'loading') {
             wrap.append(h('div', { class: 'spinner', style: { margin: '20px auto' } }));
@@ -468,18 +461,15 @@ export default {
           }
 
           if (state.view === 'ask-owner') {
-            Object.assign(wrap.style, { display: 'flex', flexDirection: 'column', gap: '10px', padding: '8px 6px' });
             add(wrap,
-              section('Zotero'),
-              h('p', { style: { color: 'var(--text-2)', fontSize: '12px', lineHeight: '1.5', margin: '0' }, dataset: { testid: 'zotero-ask-owner' } },
+              h('p', { class: 'panel__note', dataset: { testid: 'zotero-ask-owner' } },
                 `Only ${state.ownerName ? `${state.ownerName}, the project owner,` : 'the project owner'} can link a Zotero library. Ask them to link one; its references then show here.`),
             );
             return wrap;
           }
 
           if (state.view === 'connect') {
-            Object.assign(wrap.style, { display: 'flex', flexDirection: 'column', gap: '10px', padding: '8px 6px' });
-            const hint = (...children) => h('p', { style: { color: 'var(--text-2)', fontSize: '12px', lineHeight: '1.5', margin: '0' } }, ...children);
+            const hint = (...children) => h('p', { class: 'panel__note' }, ...children);
             const keepSaved = state.changing || state.saved
               ? h('button', {
                 class: 'btn btn--ghost btn--small',
@@ -489,18 +479,15 @@ export default {
               : null;
             if (state.oauth && !state.pasting) {
               add(wrap,
-                section('Connect Zotero'),
                 hint('Zotero asks you to sign in and approve read-only access to your library and your groups. Aldine keeps the key for your other projects and never shows it.'),
                 h('button', {
                   class: 'btn btn--tinted',
-                  style: { alignSelf: 'flex-start' },
                   dataset: { testid: 'zotero-oauth-connect' },
                   disabled: busy ? '' : null,
                   onclick: connectOAuth,
                 }, busy ? 'Opening Zotero…' : 'Connect to Zotero'),
                 h('button', {
-                  class: 'link-button',
-                  style: { fontSize: '12px', alignSelf: 'flex-start' },
+                  class: 'link-button panel__link',
                   dataset: { testid: 'zotero-paste-instead' },
                   onclick: () => { state.pasting = true; rerender(); },
                 }, 'Paste an API key instead'),
@@ -509,15 +496,14 @@ export default {
               return wrap;
             }
             add(wrap,
-              section('Connect Zotero'),
               hint('Paste a Zotero API key. ',
-                h('a', { href: keyFormUrl(), target: '_blank', rel: 'noopener', style: { color: 'var(--accent)' }, dataset: { testid: 'zotero-create-key' } }, 'Create a key at Zotero'),
+                h('a', { href: keyFormUrl(), target: '_blank', rel: 'noopener', dataset: { testid: 'zotero-create-key' } }, 'Create a key at Zotero'),
                 ', sign in if asked, then on the form tick “Allow library access” and set “Default Group Permissions” to “Read Only” so your group libraries show up here. Save, copy the key, and paste it below. Aldine keeps it for your other projects and never shows it again.'),
               h('input', {
                 class: 'input',
                 type: 'password',
                 placeholder: 'Zotero API key',
-                style: { width: '100%' },
+                'aria-label': 'Zotero API key',
                 dataset: { testid: 'zotero-key' },
                 value: state.apiKey,
                 oninput: (e) => { state.apiKey = e.target.value; },
@@ -525,15 +511,13 @@ export default {
               }),
               h('button', {
                 class: 'btn btn--tinted',
-                style: { alignSelf: 'flex-start' },
                 dataset: { testid: 'zotero-connect' },
                 disabled: busy ? '' : null,
                 onclick: connect,
               }, busy ? 'Checking…' : 'Connect'),
               state.oauth
                 ? h('button', {
-                  class: 'link-button',
-                  style: { fontSize: '12px', alignSelf: 'flex-start' },
+                  class: 'link-button panel__link',
                   dataset: { testid: 'zotero-oauth-instead' },
                   onclick: () => { state.pasting = false; rerender(); },
                 }, 'Connect through Zotero instead')
@@ -545,28 +529,27 @@ export default {
 
           if (state.view === 'pick') {
             add(wrap,
-              h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' } },
-                section(`Signed in as ${state.username}`),
-                h('span', { style: { display: 'flex', gap: '10px' } },
+              h('div', { class: 'panel__stack panel__stack--tight' },
+                h('p', { class: 'panel__text' }, `Signed in as ${state.username}`),
+                h('div', { class: 'panel__actions-row panel__note' },
                   h('button', {
                     class: 'link-button',
-                    style: { fontSize: '12px' },
                     dataset: { testid: 'zotero-other-key' },
                     onclick: () => { state.view = 'connect'; rerender(); },
                   }, 'Use a different key'),
                   state.viaOAuth && !state.changing
-                    ? h('button', { class: 'link-button', style: { fontSize: '12px' }, dataset: { testid: 'zotero-disconnect' }, onclick: disconnect }, 'Disconnect')
+                    ? h('button', { class: 'link-button', dataset: { testid: 'zotero-disconnect' }, onclick: disconnect }, 'Disconnect')
                     : null,
                 ),
               ),
             );
             if (!state.groupAccess) {
-              add(wrap, h('p', { style: { color: 'var(--text-2)', fontSize: '12px', lineHeight: '1.5', margin: '0 0 6px' }, dataset: { testid: 'zotero-no-groups' } },
+              add(wrap, h('p', { class: 'panel__note', dataset: { testid: 'zotero-no-groups' } },
                 state.oauth
                   ? 'This key can’t read your group libraries. To cite from a group, choose Use a different key and connect through Zotero again.'
                   : 'This key can’t read your group libraries. To cite from a group, edit the key at zotero.org/settings/keys and set “Default Group Permissions” to “Read Only”.'));
             }
-            const libSelect = h('select', { class: 'input', style: { width: '100%' }, dataset: { testid: 'zotero-library' } },
+            const libSelect = h('select', { class: 'input', 'aria-label': 'Library', dataset: { testid: 'zotero-library' } },
               h('option', { value: `users/${state.userID}` }, 'My Library'),
               ...state.groups.map((g) => h('option', { value: `groups/${g.id}` }, `Group: ${g.name}`)),
             );
@@ -578,7 +561,7 @@ export default {
               rerender();
             });
             // Subcollections under their parents' names: two "Drafts" tell apart.
-            const colSelect = h('select', { class: 'input', style: { width: '100%', marginTop: '6px' }, dataset: { testid: 'zotero-collection' } },
+            const colSelect = h('select', { class: 'input', 'aria-label': 'Collection', dataset: { testid: 'zotero-collection' } },
               h('option', { value: '' }, 'Entire library'),
               ...state.collections.map((c) => h('option', { value: c.key }, c.path)),
             );
@@ -586,11 +569,9 @@ export default {
             colSelect.addEventListener('change', () => { state.collectionKey = colSelect.value; });
             const target = state.changing && state.link ? state.link.bibFile : 'zotero.bib';
             add(wrap,
-              libSelect,
-              colSelect,
+              h('div', { class: 'panel__stack panel__stack--tight' }, section('Import from'), libSelect, colSelect),
               h('button', {
                 class: 'btn btn--tinted',
-                style: { marginTop: '8px', alignSelf: 'flex-start' },
                 dataset: { testid: 'zotero-import' },
                 disabled: busy ? '' : null,
                 onclick: () => link(colSelect.value),
@@ -598,7 +579,6 @@ export default {
               state.changing
                 ? h('button', {
                   class: 'btn btn--ghost btn--small',
-                  style: { marginTop: '6px', width: '100%', justifyContent: 'center' },
                   dataset: { testid: 'zotero-change-cancel' },
                   onclick: () => { state.changing = false; state.view = 'linked'; rerender(); },
                 }, 'Cancel')
@@ -620,18 +600,23 @@ export default {
             state.isOwner ? h('button', { class: 'btn btn--small btn--text btn--danger-text', dataset: { testid: 'zotero-unlink' }, onclick: unlink }, 'Unlink') : null,
           ].filter(Boolean);
           add(wrap,
-            section('Linked library'),
-            h('div', { style: { fontSize: '12px', color: 'var(--text-2)', padding: '0 2px 6px' }, dataset: { testid: 'zotero-linked' } },
-              `${library}${collection} → ${z.bibFile}`,
-              z.lastSyncedAt ? h('div', {}, `Last synced ${new Date(z.lastSyncedAt).toLocaleString()}`) : null,
+            h('div', { class: 'panel__stack panel__stack--tight' },
+              section('Linked library'),
+              h('div', { class: 'panel__note', dataset: { testid: 'zotero-linked' } },
+                h('div', { class: 'panel__text' }, `${library}${collection} → ${z.bibFile}`),
+                z.lastSyncedAt ? h('div', {}, `Last synced ${new Date(z.lastSyncedAt).toLocaleString()}`) : null,
+              ),
+              ...(actions.length ? [h('div', { class: 'panel__actions-row' }, ...actions)] : []),
             ),
-            ...(actions.length ? [h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '6px' } }, ...actions)] : []),
             ...[unloadedNote()].filter(Boolean),
+          );
+          const find = h('div', { class: 'panel__stack panel__stack--tight' });
+          add(find,
             section('Insert citation'),
             h('input', {
               class: 'input',
               placeholder: 'Search key, author, title…',
-              style: { width: '100%' },
+              'aria-label': 'Search the linked library',
               dataset: { testid: 'zotero-search' },
               value: state.searching,
               oninput: (e) => { state.searching = e.target.value; rerender(); },
@@ -643,22 +628,22 @@ export default {
           const matches = state.bibEntries
             .filter((e) => !q || e.key.toLowerCase().includes(q) || (e.author || '').toLowerCase().includes(q) || (e.title || '').toLowerCase().includes(q))
             .slice(0, 30);
-          const list = h('div', { style: { marginTop: '6px' } });
+          const list = h('div', { class: 'panel__list' });
           for (const e of matches) {
             list.append(h('button', {
-              class: 'tree__item',
-              style: { height: 'auto', padding: '5px 8px', display: 'block' },
+              class: 'panel__item',
               dataset: { testid: `cite-${e.key}` },
               title: `Insert \\cite{${e.key}}`,
               onclick: () => citeToast(aldine, e.key, aldine.editor.insertCitation ? aldine.editor.insertCitation(e.key) : (aldine.editor.insertAtCursor(`\\cite{${e.key}}`), 'inserted')),
             },
-              h('div', { style: { fontWeight: '600', overflow: 'hidden', textOverflow: 'ellipsis' } }, e.key),
-              h('div', { style: { color: 'var(--text-2)', fontSize: '11px', overflow: 'hidden', textOverflow: 'ellipsis' } },
+              h('span', { class: 'panel__item-title' }, e.key),
+              h('span', { class: 'panel__item-sub' },
                 [e.author, e.year].filter(Boolean).join(' · ') || e.title || ''),
             ));
           }
-          if (state.bibEntries.length && !matches.length) list.append(h('p', { style: { color: 'var(--text-2)', fontSize: '12px', padding: '4px' } }, 'No matches.'));
-          wrap.append(list);
+          if (state.bibEntries.length && !matches.length) list.append(h('p', { class: 'panel__empty' }, 'No matches.'));
+          find.append(list);
+          wrap.append(find);
           return wrap;
         }
 

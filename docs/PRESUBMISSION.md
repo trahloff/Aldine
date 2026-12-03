@@ -19,7 +19,7 @@ palette.
 - **References**: the last stored result of the reference check
   ([REFERENCE_CHECK.md](REFERENCE_CHECK.md)). Opening the panel starts no
   lookup. Without a result it says so and offers **Run the reference
-  check**, which is the Cite panel's own action: the consent line for a
+  check**, which is the References panel's own action: the consent line for a
   project's first lookups and the per-project off switch apply as there.
   Missing keys, duplicates and parse errors from that result are listed too.
 - **Project memory and results**: the warnings the editor shows under
@@ -369,7 +369,7 @@ Each item has:
 - the file and line, which opens the file at that line;
 - **Checked by hand**: you looked and it is fine. For a reference flag this
   is the reference check's own **Verified by hand**
-  (`references.verified`), so the Cite panel shows it too;
+  (`references.verified`), so the References panel shows it too;
 - **Dismiss…** with a reason (required, up to 300 characters).
 
 Marks and dismissals are lines in `submission.checked` at the project root,

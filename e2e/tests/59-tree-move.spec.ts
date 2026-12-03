@@ -40,7 +40,7 @@ test.describe('moving folders and files in the file tree', () => {
       await expect(page.getByTestId('dir-chapters')).toHaveCount(0);
       await expect(page.getByTestId('active-file'), 'the open file stays open under its new path').toHaveText('parts/intro.tex');
       await expect(page.locator('.cm-content')).toContainText('Intro text');
-      await expect(page.getByTestId('file-parts/thesis.tex').locator('.tree__root-tag')).toHaveText('root');
+      await expect(page.getByTestId('file-parts/thesis.tex').getByTestId('tree-root-mark')).toHaveAttribute('data-tip', 'Main document');
       await expect.poll(() => rootOf(request, id)).toBe('parts/thesis.tex');
       expect((await listing(request, id)).filter((p) => p.startsWith('parts/'))).toEqual(['parts/intro.tex', 'parts/thesis.tex']);
 
@@ -76,7 +76,7 @@ test.describe('moving folders and files in the file tree', () => {
       await expect(page.getByTestId('dir-draft')).toHaveCount(0);
       await expect.poll(async () => (await listing(request, id)).filter((p) => p.startsWith('draft/'))).toEqual([]);
       await expect.poll(() => rootOf(request, id)).toBe('main.tex');
-      await expect(page.getByTestId('file-main.tex').locator('.tree__root-tag')).toHaveText('root');
+      await expect(page.getByTestId('file-main.tex').getByTestId('tree-root-mark')).toHaveAttribute('data-tip', 'Main document');
       await expect(page.getByTestId('active-file'), 'the deleted open file is closed').toHaveCount(0);
     } finally { await cleanup(request, id); }
   });
@@ -116,7 +116,7 @@ test.describe('moving folders and files in the file tree', () => {
       await expect(page.getByTestId('file-chapters/figures/plot.tex')).toBeVisible();
 
       // onto the space below the rows: the top level
-      await page.getByTestId('file-chapters/one.tex').dragTo(page.locator('.filetree__hint'));
+      await page.getByTestId('file-chapters/one.tex').dragTo(page.getByTestId('file-tree'), { targetPosition: { x: 40, y: (await page.getByTestId('file-tree').boundingBox())!.height - 12 } });
       await expect(page.getByTestId('file-one.tex')).toBeVisible();
 
       // a folder dropped onto a folder inside itself stays put

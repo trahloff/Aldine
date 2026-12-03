@@ -56,6 +56,7 @@ test.describe('guards against losing work', () => {
       await openProject(a, id);
       await openProject(b, id);
 
+      await a.getByTestId('tree-add').click();
       await a.getByTestId('new-file').click();
       await a.locator('input[placeholder="chapter.tex"]').fill('chapter2.tex');
       await a.keyboard.press('Enter');

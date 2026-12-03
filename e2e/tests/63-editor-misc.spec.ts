@@ -65,10 +65,17 @@ test.describe('the editor remembers, refuses and stays out of the way', () => {
       await expect(content).toHaveAttribute('aria-readonly', 'true');
 
       // the file tree opens files and folders and changes its view, and nothing else
-      for (const control of ['new-file', 'new-folder', 'upload-file', 'row-menu-main.tex', 'row-menu-chapters']) {
+      for (const control of ['tree-add', 'row-menu-main.tex', 'row-menu-chapters']) {
         await expect(page.getByTestId(control), control).toHaveCount(0);
       }
-      await expect(page.locator('.filetree__hint')).toHaveCount(0);
+      // nor does it take a drop: files dragged over it raise no drop overlay
+      await page.getByTestId('file-tree').evaluate((el) => {
+        const dt = new DataTransfer();
+        dt.items.add(new File(['x'], 'dropped.tex'));
+        el.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      });
+      await expect(page.locator('.filetree--drag')).toHaveCount(0);
+      await expect(page.getByTestId('tree-drop-hint')).toHaveCount(0);
       await page.getByTestId('source-only').click();
       await expect(page.getByTestId('source-only')).toHaveAttribute('aria-pressed', 'false');
       await page.getByTestId('source-only').click();
@@ -144,6 +151,7 @@ test.describe('the editor remembers, refuses and stays out of the way', () => {
       await expect(page.getByTestId('history-panel')).toBeVisible();
       await expect(page.getByTestId('commit-button')).toHaveCount(0);
       await expect(page.getByTestId('commit-message')).toHaveCount(0);
+      await expect(page.getByTestId('history-new-checkpoint')).toHaveCount(0);
       // branches open, and are not created, merged or deleted
       await page.getByTestId('branch-menu').click();
       await expect(page.getByTestId('branch-draft')).toBeVisible();
@@ -163,9 +171,10 @@ test.describe('the editor remembers, refuses and stays out of the way', () => {
       copy = new URL(page.url()).pathname.split('/').pop()!;
       await expect(page.getByTestId('showcase-note')).toHaveCount(0);
       await expect(page.getByTestId('add-comment')).toBeVisible();
-      await expect(page.getByTestId('new-file')).toBeVisible();
+      await expect(page.getByTestId('tree-add')).toBeVisible();
       await expect(page.getByTestId('row-menu-main.tex')).toHaveCount(1);
       await openSidebarTab(page, 'history');
+      await page.getByTestId('history-new-checkpoint').click();
       await expect(page.getByTestId('commit-button')).toBeVisible();
       await expect(page.locator('.cm-content')).not.toHaveAttribute('aria-readonly', 'true');
       await page.locator('.cm-line', { hasText: 'Showcase text.' }).click();
@@ -192,7 +201,7 @@ test.describe('the editor remembers, refuses and stays out of the way', () => {
       await expect(page.getByTestId('empty-project')).toBeVisible();
       await expect(page.getByTestId('empty-showcase')).toHaveText('This showcase project is read-only. Make a copy to edit it.');
       await expect(page.getByTestId('empty-new-file')).toHaveCount(0);
-      await expect(page.getByTestId('new-file')).toHaveCount(0);
+      await expect(page.getByTestId('tree-add')).toHaveCount(0);
     } finally {
       await request.delete(`/api/test/showcase/${id}`).catch(() => {});
       await cleanup(request, id);
