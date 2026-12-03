@@ -5,9 +5,10 @@ import { cMapUrl, pdfjs } from '../util/pdfjs';
 import { pageLinks, resolveDest, toPage, type DestTarget, type PageBox } from '../util/pdfLinks';
 import { findCount, findMatches, findPattern, pageText, type Match, type PageText } from '../util/pdfFind';
 import { bindSelection, markHits, unbindSelection, type TextSpans } from '../util/pdfText';
-import { clampZoom, PDF_ZOOM_STEPS, wheelZoom } from '../util/filePreview';
+import { clampZoom, PDF_ZOOM_RANGE, PDF_ZOOM_STEPS, wheelZoom } from '../util/filePreview';
 import { outputFileName } from '../util/outputFiles';
 import PdfFindBar from './PdfFindBar';
+import { IconFile, IconFileAlert } from './Icons';
 import type { PageViewport, PDFDocumentProxy, RenderTask, TextLayer } from 'pdfjs-dist';
 import type { TextContent, TextItem } from 'pdfjs-dist/types/src/display/api';
 
@@ -27,6 +28,18 @@ export interface PdfPaneHandle {
   openFind(): void;
 }
 
+/** What fitting the first page asks of the zoom: `scale` is its size at zoom 1
+ *  against its printed size (1 = actual size, 96 CSS px to the inch), `page`
+ *  the zoom that shows the whole page in the pane's height. */
+export interface PdfFit { scale: number; page: number }
+
+/** Fit width stops here: wider, prose runs past a comfortable measure. A
+ *  document of landscape pages only (slides) may grow until a page fills the
+ *  pane's height. */
+const FIT_MAX = 880;
+/** The pages' inset in the pane, each side (.pdf-pane__inner's padding). */
+const PAGE_INSET = 24;
+
 interface Props {
   pdfUrl: string | null;
   /** The branch whose PDF is shown; a change empties the pane (see below). */
@@ -35,13 +48,25 @@ interface Props {
   zoom?: number; // multiplier on fit-width (1 = fit width)
   /** Whether the failed compile produced actual parsed errors — gates the "fix the errors" copy. */
   hasErrors?: boolean;
+  /** How many errors the run stopped on, for the empty pane's title. */
+  errorCount?: number;
+  /** The empty pane's action when no PDF was typeset yet; unset where the
+   *  viewer cannot typeset. */
+  onTypeset?(): void;
+  /** Moves the caret to the first error that has a line: the empty pane's
+   *  action while the errors list is in sight. */
+  onFirstError?(): void;
+  /** Opens the typesetting log: the action when no error has a line to go to. */
+  onShowLog?(): void;
+  /** What fitting the pages asks of the zoom, after each layout. */
+  onFit?(fit: PdfFit): void;
   /** The last run failed: whatever is on screen is from the last successful typeset. */
   stale?: boolean;
   /** What the banner over stale pages says instead of the default. */
   staleNote?: string;
   /** What the pane says, and offers, when a run left no page to show and
    *  there are no errors to point at: a failed request, a stopped run. */
-  notice?: { text: string; action?: { label: string; onClick(): void; testId: string } };
+  notice?: { title: string; text: string; action?: { label: string; onClick(): void; testId: string } };
   /** onFirstOpen waits for this: the parent knows what the project holds only
    *  after its file listing arrives. */
   ready?: boolean;
@@ -432,7 +457,7 @@ function stretch(info: PageInfo[], ratio: number) {
 /** CSS pixels per PDF point of a page as it is sized now, stretched or not. */
 const shownScale = (info: PageInfo) => info.el.offsetHeight / info.view.height;
 
-const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, branch, status, zoom = 1, hasErrors = false, stale = false, staleNote, notice, ready = true, hasTex = true, onFirstOpen, onInverse, onShowErrors, pages, onZoom, darkPage = false }, ref) {
+const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, branch, status, zoom = 1, hasErrors = false, errorCount = 0, onTypeset, onFirstError, onShowLog, onFit, stale = false, staleNote, notice, ready = true, hasTex = true, onFirstOpen, onInverse, onShowErrors, pages, onZoom, darkPage = false }, ref) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const typesetKeys = useShortcutLabel('typeset');
   const innerRef = useRef<HTMLDivElement>(null);
@@ -461,6 +486,8 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
   const openedFor = useRef<string | null>(null);
   const onInverseRef = useRef(onInverse);
   onInverseRef.current = onInverse;
+  const onFitRef = useRef(onFit);
+  onFitRef.current = onFit;
   // per-page viewport info for coordinate mapping
   const pageInfo = useRef<PageInfo[]>([]);
   /** Whether the first click of the current click run landed on a link. */
@@ -485,17 +512,43 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
     markHits(spans, on.map((k) => ({ ranges: m!.list[k].ranges, current: k === m!.current })));
   }, []);
 
-  /** Flash a band across a page, `top` and `height` in PDF points. */
-  const flash = (info: PageInfo, top: number, height: number) => {
+  /** The bar left beside the last forward jump; it goes at the next scroll or jump. */
+  const jumpMark = useRef<(() => void) | null>(null);
+  /** Flash a band over a page's text block, `top` and `height` in PDF
+   *  points; `mark` leaves a bar in the margin beside it. */
+  const flash = (info: PageInfo, top: number, height: number, mark = false) => {
     const el = document.createElement('div');
     const scale = shownScale(info);
+    // the band covers the text block, not the margins
+    const inset = Math.round(info.el.clientWidth * 0.12);
+    const y = info.el.offsetTop + top * scale, h = Math.max(16, height * scale);
     el.className = 'pdf-flash';
-    el.style.left = `${info.el.offsetLeft}px`;
-    el.style.top = `${info.el.offsetTop + top * scale}px`;
-    el.style.width = `${info.el.clientWidth}px`;
-    el.style.height = `${Math.max(16, height * scale)}px`;
+    el.style.left = `${info.el.offsetLeft + inset}px`;
+    el.style.top = `${y}px`;
+    el.style.width = `${info.el.clientWidth - 2 * inset}px`;
+    el.style.height = `${h}px`;
     innerRef.current?.appendChild(el);
-    setTimeout(() => el.remove(), 1400);
+    setTimeout(() => el.remove(), 2000);
+    jumpMark.current?.();
+    jumpMark.current = null;
+    const scroller = scrollRef.current;
+    if (!mark || !scroller) return;
+    const bar = document.createElement('div');
+    bar.className = 'pdf-jump-mark';
+    bar.dataset.testid = 'pdf-jump-mark';
+    bar.style.left = `${info.el.offsetLeft + inset - 11}px`;
+    bar.style.top = `${y}px`;
+    bar.style.height = `${h}px`;
+    innerRef.current?.appendChild(bar);
+    // The jump's own smooth scroll must not take it away: only what the reader does.
+    const events = ['wheel', 'touchmove', 'keydown', 'pointerdown'] as const;
+    const drop = () => {
+      bar.remove();
+      for (const t of events) scroller.removeEventListener(t, drop);
+      if (jumpMark.current === drop) jumpMark.current = null;
+    };
+    for (const t of events) scroller.addEventListener(t, drop, { passive: true });
+    jumpMark.current = drop;
   };
 
   /** An internal link: its destination near the top of the pane, flashed. */
@@ -519,7 +572,7 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
       if (!info || !scroller) return;
       const top = info.el.offsetTop + y * shownScale(info);
       scroller.scrollTo({ top: top - scroller.clientHeight / 3, behavior: 'smooth' });
-      flash(info, y - h, h * 2);
+      flash(info, y - h, h * 2, true);
     },
     showBox(page, box) {
       const info = pageInfo.current[page - 1];
@@ -640,7 +693,7 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey) return;
       e.preventDefault();
-      zoomTo(wheelZoom(zoomRef.current, e, PDF_ZOOM_STEPS), e.clientX, e.clientY);
+      zoomTo(wheelZoom(zoomRef.current, e, PDF_ZOOM_STEPS, PDF_ZOOM_RANGE), e.clientX, e.clientY);
     };
     // Safari reports a pinch as gesture events, each with the scale since the
     // gesture began.
@@ -649,7 +702,7 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
       e.preventDefault();
       const g = e as Event & { scale: number; clientX: number; clientY: number };
       if (e.type === 'gesturestart') start = zoomRef.current;
-      else if (e.type === 'gesturechange') zoomTo(clampZoom(start * g.scale, PDF_ZOOM_STEPS), g.clientX, g.clientY);
+      else if (e.type === 'gesturechange') zoomTo(clampZoom(start * g.scale, PDF_ZOOM_STEPS, PDF_ZOOM_RANGE), g.clientX, g.clientY);
     };
     const gestures = ['gesturestart', 'gesturechange', 'gestureend'];
     el.addEventListener('wheel', onWheel, { passive: false });
@@ -693,12 +746,13 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
     const el = scrollRef.current;
     if (!el) return;
     let t: ReturnType<typeof setTimeout> | undefined;
-    let last = el.clientWidth;
+    // The height counts too: Fit page and a landscape page's width follow it.
+    let last = el.clientWidth, lastH = el.clientHeight;
     const ro = new ResizeObserver(() => {
       measurePage(); // a taller or shorter pane can put another page on screen
       clearTimeout(t);
       t = setTimeout(() => {
-        if (el.clientWidth !== last) { last = el.clientWidth; setWidthTick((n) => n + 1); }
+        if (el.clientWidth !== last || el.clientHeight !== lastH) { last = el.clientWidth; lastH = el.clientHeight; setWidthTick((n) => n + 1); }
       }, 150);
     });
     ro.observe(el);
@@ -794,7 +848,16 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
     const current = () => my === renderTask.current && docRef.current === doc;
     let map = dests.current.get(doc.pdf);
     if (!map) dests.current.set(doc.pdf, (map = new Map()));
-    const width = Math.max(320, scroller.clientWidth - 36) * layoutZoom;
+    const first = doc.views[0];
+    // only a document of landscape pages (slides): one portrait page among them keeps the measure
+    const landscape = doc.views.length > 0 && doc.views.every((v) => v.width > v.height);
+    const cap = landscape ? Math.max(FIT_MAX, (scroller.clientHeight - 2 * PAGE_INSET) * first.width / first.height) : FIT_MAX;
+    const fit = Math.min(cap, Math.max(320, scroller.clientWidth - 2 * PAGE_INSET));
+    const width = fit * layoutZoom;
+    if (first) {
+      const fitHeight = fit * first.height / first.width;
+      onFitRef.current?.({ scale: fit / (first.width * 96 / 72), page: Math.max(0.1, (scroller.clientHeight - 2 * PAGE_INSET) / fitHeight) });
+    }
     const layout = createLayout(doc, width, layoutZoom, map, markPage);
     const spotNow = () => {
       const on = shown.current;
@@ -1011,39 +1074,62 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
           <div className="pdf-stale" data-testid="pdf-stale">{staleNote ?? 'Preview is from the last successful typeset'}</div>
         )}
         <div className="pdf-pane__inner" ref={innerRef} onClick={handleClick} onDoubleClick={handleDblClick} title={onInverse ? 'Double-click to jump to source' : undefined} />
-        {!rendered && (
-          <div className="pdf-empty">
-            {status === 'compiling' ? (
-              <><span className="spinner" /><p>Typesetting your document…</p></>
-            ) : pdfUrl && failedUrl === pdfUrl ? (
-              <>
-                <p data-testid="pdf-load-error">Could not open the typeset PDF. Download it to open it in another app, or typeset again.</p>
-                <a className="btn" href={pdfUrl} download={outputFileName(pdfUrl) ?? true} data-testid="pdf-load-error-download">Download the PDF</a>
-              </>
-            ) : pdfUrl ? (
-              <><span className="spinner" /><p>Opening the PDF…</p></>
-            ) : status === 'error' && hasErrors && onShowErrors ? (
-              <>
-                <p data-testid="pdf-errors-hidden">The typeset stopped on errors.</p>
-                <button className="btn" onClick={onShowErrors} data-testid="pdf-show-errors">Show the errors</button>
-              </>
-            ) : status === 'error' ? (
-              // Only blame the document when there are errors to fix — a failed
-              // run without parsed errors (missing root, server trouble) isn't
-              // the user's LaTeX.
-              notice && !hasErrors ? (
-                <>
-                  <p data-testid="pdf-notice">{notice.text}</p>
-                  {notice.action && <button className="btn" onClick={notice.action.onClick} data-testid={notice.action.testId}>{notice.action.label}</button>}
-                </>
-              ) : <p>{hasErrors ? 'Fix the errors on the left, then typeset again.' : 'Typesetting didn’t finish — open the log for details.'}</p>
-            ) : ready && !hasTex ? (
-              <p data-testid="pdf-empty-no-tex">Create a .tex file to typeset and preview.</p>
-            ) : (
-              <p>Press <span className="kbd">{typesetKeys}</span> to typeset and preview.</p>
-            )}
-          </div>
-        )}
+        {!rendered && (() => {
+          const errorsTitle = errorCount > 0 ? `Typesetting stopped on ${errorCount} error${errorCount === 1 ? '' : 's'}` : 'Typesetting stopped on errors';
+          return status === 'compiling' ? (
+            <EmptyState busy title="Typesetting your document…" />
+          ) : pdfUrl && failedUrl === pdfUrl ? (
+            <EmptyState
+              alert
+              title="Could not open the typeset PDF"
+              body="Download it to open it in another app, or typeset again."
+              testId="pdf-load-error"
+              action={<a className="btn" href={pdfUrl} download={outputFileName(pdfUrl) ?? true} data-testid="pdf-load-error-download">Download the PDF</a>}
+            />
+          ) : pdfUrl ? (
+            <EmptyState busy title="Opening the PDF…" />
+          ) : status === 'error' && hasErrors && onShowErrors ? (
+            <EmptyState
+              alert
+              title={errorsTitle}
+              testId="pdf-errors-hidden"
+              body={errorCount === 1 ? 'It is listed under the editor.' : 'They are listed under the editor.'}
+              action={<button className="btn" onClick={onShowErrors} data-testid="pdf-show-errors">Show the errors</button>}
+            />
+          ) : status === 'error' && hasErrors ? (
+            <EmptyState
+              alert
+              title={errorsTitle}
+              testId="pdf-errors"
+              body={onFirstError
+                ? `Fix ${errorCount === 1 ? 'it' : 'them'} in Problems, under the editor, then typeset again.`
+                : `${errorCount === 1 ? 'It has' : 'They have'} no line in your files: the log shows where TeX stopped.`}
+              action={onFirstError
+                ? <button className="btn" onClick={onFirstError} data-testid="pdf-first-error">Show the first error</button>
+                : onShowLog && <button className="btn" onClick={onShowLog} data-testid="pdf-errors-log">View log</button>}
+            />
+          ) : status === 'error' ? (
+            // Only blame the document when there are errors to fix — a failed
+            // run without parsed errors (missing root, server trouble) isn't
+            // the user's LaTeX.
+            <EmptyState
+              alert
+              title={notice?.title ?? 'Typesetting didn’t finish'}
+              body={notice?.text ?? 'Open the log for details.'}
+              bodyTestId={notice ? 'pdf-notice' : undefined}
+              action={notice?.action && <button className="btn" onClick={notice.action.onClick} data-testid={notice.action.testId}>{notice.action.label}</button>}
+            />
+          ) : ready && !hasTex ? (
+            <EmptyState title="Nothing to typeset" body="Create a .tex file to typeset and preview." bodyTestId="pdf-empty-no-tex" />
+          ) : (
+            <EmptyState
+              title="No PDF yet"
+              body={onTypeset ? 'Typeset the document to see its pages here.' : 'The pages show here once the document is typeset.'}
+              testId="pdf-empty-idle"
+              action={onTypeset && <button className="btn" onClick={onTypeset} data-testid="pdf-empty-typeset">Typeset <span className="kbd pdf-empty__keys" aria-hidden="true">{typesetKeys}</span></button>}
+            />
+          );
+        })()}
       </div>
       {findOpen && (
         <PdfFindBar
@@ -1061,5 +1147,21 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
     </div>
   );
 });
+
+/** The pane without pages: a glyph, what happened, one line, and the next step. */
+function EmptyState({ title, body, action, busy = false, alert = false, testId, bodyTestId }: {
+  title: string; body?: string; action?: React.ReactNode; busy?: boolean; alert?: boolean; testId?: string; bodyTestId?: string;
+}) {
+  return (
+    <div className="pdf-empty">
+      <div className="pdf-empty__glyph" aria-hidden="true">
+        {busy ? <span className="spinner" /> : alert ? <IconFileAlert width={40} height={40} strokeWidth={0.6} /> : <IconFile width={40} height={40} strokeWidth={0.6} />}
+      </div>
+      <p className="pdf-empty__title" data-testid={testId}>{title}</p>
+      {body && <p className="pdf-empty__body" data-testid={bodyTestId}>{body}</p>}
+      {action}
+    </div>
+  );
+}
 
 export default PdfPane;

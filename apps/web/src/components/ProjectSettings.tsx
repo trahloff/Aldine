@@ -335,7 +335,7 @@ export default function ProjectSettings({ project, files, mainDocs, autoTypeset,
             <YourNameField name={yourName} onSave={onSetYourName} />
           </SettingsRow>
         )}
-        <SettingsRow label="Auto-typeset" htmlFor="settings-auto-typeset" hint="Typeset shortly after you stop typing">
+        <SettingsRow label="Typeset as you type" htmlFor="settings-auto-typeset" hint="Typeset shortly after you stop typing">
           <Switch id="settings-auto-typeset" checked={autoTypeset} onChange={onToggleAutoTypeset} testId="settings-auto-typeset" />
         </SettingsRow>
         <SettingsRow label="Vim keybindings" htmlFor="settings-vim" hint="Use Vim keys in the editor">

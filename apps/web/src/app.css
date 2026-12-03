@@ -1275,8 +1275,6 @@ a.settings-row__value { color: var(--accent-text); }
 .share__invite-field .input:not(select) { flex: 1; min-width: 0; }
 .share__invite-line .share__role { margin-left: auto; }
 
-/* the word count follows the typeset status, a dot between when both show */
-.pdf-status:not(:empty) + .pdf-words::before { content: '·'; color: var(--text-3); }
 .login__oauth { width: 100%; justify-content: center; gap: 8px; height: var(--control-xl); margin-bottom: 8px; }
 @media (pointer: coarse) { .login__oauth { height: 44px; } }
 .login__or { display: flex; align-items: center; gap: 8px; color: var(--text-3); font-size: var(--text-xs); line-height: var(--lh-xs); margin: 6px 0 12px; }
@@ -1366,9 +1364,13 @@ a.settings-row__value { color: var(--accent-text); }
    arriving narrows the search field and moves nothing else */
 .toolbar__presence { display: flex; justify-content: flex-end; }
 .toolbar__presence:empty { display: none; }
-/* The spinner sits over the hidden label: the button, and the toolbar after it, keep their width while it runs. */
-.split__main[aria-busy] .typeset-label { visibility: hidden; }
-.typeset-spinner { position: absolute; inset: 0; margin: auto; }
+/* Working, the label stays and a spinner comes before it; the padding gives
+   the spinner its room, so the button, and the toolbar after it, keep their
+   width (16 + 16 at rest, 8 + 12 + 4 + 8 busy). */
+.split__main:has(> .typeset-label) { padding: 0 var(--space-4); }
+.split__main[aria-busy] { padding: 0 var(--space-2); gap: var(--space-1); }
+.split__main[aria-busy] .typeset-label { opacity: 0.85; }
+.typeset-spinner { width: 12px; height: 12px; border-width: 1.5px; flex: none; }
 /* Short of room, the project name gives way first, then the search field;
    no button is squeezed or pushed out, Typeset least of all. */
 :is(.toolbar__lead, .toolbar__trail, .toolbar__group) > * { flex-shrink: 0; }
@@ -1453,18 +1455,21 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
    positioned pane they cover the sidebar and toolbar too. */
 .pane--editor { position: relative; }
 
-/* The preview's header stays one row. Short of room it drops, in turn,
-   "Typeset in" (the time stays), the switch's "Auto" (its tooltip and
-   accessible name stay), Jump's shortcut (the tooltip keeps it), the word
-   count, then "to PDF". The query is on the pane, not the window, since the
-   pane is resizable. Only a pane too narrow for even that (a phone) wraps.
-   The widths are measured with a two-digit page count and a five-digit word
-   count: all of it needs 656px; the default pane (518px at 1440) keeps the
-   word count. Below 436px the gaps narrow: a 1024px window's pane is 420px. */
+/* The preview's header: the run's status and the word count, then three
+   groups 12px apart (the SyncTeX pair; the page and the zoom; dark pages and
+   download), 2px apart inside. Every control is 24px and every number
+   12px/500 tabular. It stays one row: short of room it drops, in turn,
+   "Typeset in" (the time stays), then the word count. The query is on the
+   pane, not the window, since the pane is resizable. Only a pane too narrow
+   for even that (a phone) wraps. Measured with a two-digit page count and a
+   five-digit word count, the default pane (518px at 1440) keeps the word
+   count. Below 436px the gaps narrow: a 1024px window's pane is 420px. */
 .pane--preview { container-type: inline-size; }
+.pane__header.pdf-head { gap: var(--space-3); }
+.pdf-head__group { display: flex; align-items: center; gap: var(--space-0); }
 @container (max-width: 435px) {
-  .pane--preview > .pane__header { gap: 4px; padding: 0 8px; }
-  .pane--preview .zoom__label { padding: 0 2px; }
+  .pane--preview > .pane__header { gap: var(--space-2); padding: 0 var(--space-2); }
+  .pane--preview .zoom__label { padding: 0 var(--space-0); }
 }
 @container (min-width: 348px) {
   .pane--preview > .pane__header { flex-wrap: nowrap; }
@@ -1472,14 +1477,19 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   .pane--preview > .pane__header > .pdf-status:not(.pdf-words) { min-width: 24px; flex-shrink: 1; overflow: hidden; white-space: nowrap; }
   .pane--preview > .pane__header > .toolbar__spacer { flex-shrink: 1; }
 }
-@container (max-width: 668px) { .pdf-status__verb { display: none; } }
-@container (max-width: 604px) { .pdf-auto .switch__text { display: none; } }
-@container (max-width: 580px) { .pane--preview > .pane__header .btn .kbd { display: none; } }
+/* The run's slot holds its width from "Typeset in 0.4s  Auto" to
+   "Typesetting…  Stop" and back, so nothing after it moves twice a typeset. */
+.pdf-status__slot { display: inline-flex; align-items: center; gap: var(--space-1h); min-width: 144px; }
+.pdf-status__busy { display: inline-flex; align-items: center; gap: var(--space-1h); }
+.pdf-status__spinner { width: 12px; height: 12px; border-width: 1.5px; flex: none; }
+.pdf-status__auto { color: var(--text-3); }
+@container (max-width: 668px) {
+  .pdf-status__verb { display: none; }
+  .pdf-status__slot { min-width: 76px; }
+}
 @container (max-width: 500px) { .pane__header > .pdf-words { display: none; } }
-@container (max-width: 480px) { .jump__more { display: none; } }
-.jump__source { width: var(--control-s); padding: 0; justify-content: center; }
-.pdf-download { width: var(--control-s); padding: 0; justify-content: center; }
-.pdf-dark-toggle { width: var(--control-s); padding: 0; justify-content: center; }
+/* too narrow for one row (a phone): what wraps sits at the right, under the controls it follows */
+@container (max-width: 347px) { .pane--preview > .pane__header { justify-content: flex-end; } }
 .pdf-dark-toggle--on { color: var(--accent-text); }
 
 /* The file tabs sit beside the preview's header row: both use --pane-bar-h so
@@ -1737,8 +1747,8 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .pdf-pane:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* As wide as the widest page: a page wider than the pane overflows to the
    right only, where it scrolls, and never past the pane's left edge. */
-/* 16px at the sides: a 540px page at 100% fits the default 576px pane */
-.pdf-pane__inner { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 24px 16px; box-sizing: border-box; width: max-content; min-width: 100%; position: relative; }
+/* 24px at the sides, the same inset the fit width leaves (PdfPane's PAGE_INSET) */
+.pdf-pane__inner { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 24px; box-sizing: border-box; width: max-content; min-width: 100%; position: relative; }
 .pdf-page { background: var(--paper-preview); border-radius: 0; box-shadow: var(--shadow-paper); }
 /* The white sheet is the brightest thing in the dark theme: dimmed a little,
    colours kept. A layer over the page rather than a filter on its wrapper: a
@@ -1815,17 +1825,16 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .file-preview__size { margin: 0; font-variant-numeric: tabular-nums; }
 .file-preview__note { margin: 6px 0 12px; font-size: var(--text-s); line-height: var(--lh-s); color: var(--text-3); }
 
-/* zoom + auto-typeset controls in the preview header */
-.zoom { display: flex; align-items: center; gap: 0; }
+/* zoom in the preview header: −, the true size (a menu of fits and sizes), + */
+.zoom { display: flex; align-items: center; gap: var(--space-0); }
 .zoom .btn--small { width: var(--control-s); height: var(--control-s); padding: 0; justify-content: center; }
 .zoom__label {
   border: 0;
   background: none;
   color: var(--text-2);
-  font-size: var(--text-xs);
-  line-height: var(--lh-xs);
+  font: 500 var(--text-s)/var(--lh-s) var(--font-ui);
   font-variant-numeric: tabular-nums;
-  min-width: 38px;
+  min-width: 42px;
   cursor: pointer;
   padding: 0 4px;
   border-radius: var(--radius-s);
@@ -1833,10 +1842,20 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   transition: background-color var(--t-hover) var(--ease);
 }
 @media (hover: hover) and (pointer: fine) { .zoom__label:hover { background: var(--bg-hover); } }
-.zoom__label:active { background: var(--bg-active); }
+.zoom__label:active, .zoom__label[aria-expanded="true"] { background: var(--bg-active); }
+.zoom__label[aria-disabled="true"] { cursor: default; opacity: 0.45; }
+.zoom__label[aria-disabled="true"]:is(:hover, :active) { background: none; }
+/* no PDF yet: the page's place is kept, dimmed. Room for "99 / 99" either
+   way, so the controls before it stay put when the pages arrive. */
+.pdf-head .pdf-pages { min-width: 64px; justify-content: flex-end; }
+.pdf-pages--none { opacity: 0.45; }
+.pdf-pages--none .pdf-pages__label { cursor: default; }
+/* A control that waits (aria-disabled, still focusable for its tooltip) does
+   not answer the pointer as if it would act. */
+.pdf-head .btn--ghost[aria-disabled="true"]:is(:hover, :active) { transform: none; filter: none; background: transparent; }
 
 /* page on screen / page count, a field while choosing a page to go to */
-.pdf-pages { display: flex; align-items: center; color: var(--text-2); font-size: var(--text-xs); line-height: var(--lh-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pdf-pages { display: flex; align-items: center; color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pdf-pages__label {
   display: inline-flex;
   align-items: center;
@@ -2024,9 +2043,16 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  /* optically centred: a little above the middle */
+  padding: var(--space-5) var(--space-5) 10%;
+  text-align: center;
   color: var(--text-2);
 }
+.pdf-empty__glyph { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-bottom: var(--space-3); color: var(--text-3); }
+.pdf-empty__glyph .spinner { width: 20px; height: 20px; }
+.pdf-empty__title { margin: 0; color: var(--text); font: 600 var(--text-l)/var(--lh-l) var(--font-ui); }
+.pdf-empty__body { max-width: 280px; margin: var(--space-1) 0 0; color: var(--text-2); font-size: var(--text-m); line-height: var(--lh-m); overflow-wrap: anywhere; }
+.pdf-empty > .btn { margin-top: var(--space-4); }
 .pdf-status { display: flex; align-items: center; gap: 6px; font-weight: 500; color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); }
 /* The run's outcome is the button to its log, drawn as the status it is. */
 .pdf-status__log { min-height: var(--control-s); display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 0; border: 0; border-radius: var(--radius-s); background: none; color: inherit; font: inherit; cursor: pointer; }
@@ -2049,12 +2075,23 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   position: absolute;
   background: var(--accent);
   opacity: 0;
-  border-radius: var(--radius-mark);
+  border-radius: var(--radius-xs);
   pointer-events: none;
   mix-blend-mode: multiply;
-  animation: pdf-flash 1.4s var(--ease);
+  animation: pdf-flash 2s linear;
 }
-@keyframes pdf-flash { 15% { opacity: 0.35; } 100% { opacity: 0; } }
+/* in fast, held long enough to be found, then a slow fade */
+@keyframes pdf-flash {
+  0% { opacity: 0; }
+  8% { opacity: 0.4; }
+  30% { opacity: 0.4; animation-timing-function: var(--ease-out); }
+  100% { opacity: 0; }
+}
+/* where the last jump landed, in the margin beside it, until the reader scrolls or jumps again */
+.pdf-jump-mark { position: absolute; width: 3px; border-radius: var(--radius-mark); background: var(--accent); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .pdf-flash { animation: none; opacity: 0.3; }
+}
 /* The box of a typeset-PDF item (Check before submission): an outline that stays a while, since the text in it may be invisible. */
 .pdf-flash--box {
   background: transparent;
@@ -2868,10 +2905,15 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   .typeset-short { min-width: 24px; text-align: center; }
 }
 /* A phone's PDF row has room for the status, the page, the … menu and the
-   switch; the menu holds the jumps, the zoom, Dark pages, Download and Auto-typeset. */
+   Editor/PDF switch; the menu holds the jumps, the zoom, Dark pages,
+   Download and Typeset as you type. */
 .pdf-more { width: 24px; padding: 0; justify-content: center; }
 @media (max-width: 640px) {
-  .pane--preview > .pane__header > :is(.jump__source, [data-testid="jump-to-pdf"], .zoom, .pdf-dark-toggle, .pdf-download, .pdf-auto) { display: none; }
+  .pane--preview > .pane__header :is(.pdf-head__sync, .zoom, .pdf-head__file) { display: none; }
+  /* a phone's row has no room for a held slot or the Auto suffix; the status is its dot */
+  .pdf-status__slot { min-width: 0; }
+  .pdf-status__auto { display: none; }
+  .pdf-empty__keys { display: none; }
   /* the same inset as the editor's header: the Editor/PDF switch stays put between the two */
   .pane--preview > .pane__header { padding: 0 var(--bar-inset); }
   .workspace { overflow-x: clip; }

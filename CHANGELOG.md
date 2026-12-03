@@ -484,6 +484,42 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
     of the window), which is kept. On a
     phone the head reads at 15 px, rows are 44 px targets whose message
     wraps to three lines, and the list can take half the screen.
+- PDF pane, from the same audit:
+  - Auto-typeset is **Typeset as you type**, a checked item in the Typeset
+    button's menu, instead of a switch at the right end of the PDF's header
+    that lost its label in the default layout. While it is on, the status
+    ends in a grey "Auto".
+  - The header is the run's status and the word count, then three groups:
+    Jump to PDF and Jump to source as a matched pair of arrow buttons (the
+    shortcut is in the tooltip), the page and the zoom, then Dark pages and
+    Download. Every control is 24 px and every number 12 px and tabular; the
+    zoom's − and + are drawn icons.
+  - A running typeset keeps the status's place: a spinner takes the dot's
+    and Stop takes Auto's, so the word count no longer jumps twice per
+    typeset. The Typeset button keeps its label, with a spinner before it,
+    at the same width. A screen reader hears how a typeset you started
+    ended (the PDF is up to date, or stopped on 2 errors), and an
+    auto-typeset only when its outcome changes; never "Typesetting…", and
+    not the out-of-date PDF a project opens on.
+  - The zoom shows the pages' true size, 100 % being actual size, instead
+    of a multiple of fit width; a click on it offers Fit width, Fit page and
+    50 % to 200 % (a size the pane cannot show is greyed out). Past the
+    largest or smallest step, + and − hold the zoom instead of jumping back.
+    Fit width stops at 880 px for portrait pages, so the PDF alone in a wide
+    window keeps a reading measure; a document of landscape pages (slides)
+    grows until a page fills the pane's height.
+  - Jump to PDF lights the line over the text block, not across the margins,
+    holds the light long enough to find it, and leaves a mark in the margin
+    until you scroll or jump again; with reduced motion the light does not
+    fade.
+  - Without a PDF the pane shows what happened and the next step: No PDF
+    yet with a Typeset button, Typesetting stopped on 2 errors with Show the
+    first error (View log when no error names a line, Show the errors when
+    the editor is hidden), Could not open the typeset PDF with Download,
+    Typesetting stopped with Typeset again. The jumps, the zoom (its keys
+    too) and Download wait until there is a PDF and say so once when
+    pressed, without asking the server; the status and the page count keep
+    their places, so nothing moves when the PDF arrives.
 
 ## [1.26.0] — 2026-11-26
 

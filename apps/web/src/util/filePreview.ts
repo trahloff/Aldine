@@ -30,14 +30,18 @@ export function formatBytes(n: number): string {
 export const IMAGE_ZOOM_STEPS = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8];
 /** PDF scales: multiples of the fit-width size. */
 export const PDF_ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
+/** The PDF zoom's range, in multiples of fit width: wider than the steps,
+ *  where a true size (200%, Actual size) asks for it in a small pane. */
+export const PDF_ZOOM_RANGE: [number, number] = [0.25, 4];
 
 /** The next step up or down from `current`, which need not be a step itself
- *  (fit-to-pane lands between them); clamped at either end. */
+ *  (fit-to-pane lands between them). Past the last step in the direction
+ *  asked, the zoom stays where it is: a step never moves the other way. */
 export function nextZoom(current: number, dir: 1 | -1, steps: number[]): number {
   const eps = 1e-6;
-  if (dir > 0) return steps.find((s) => s > current + eps) ?? steps[steps.length - 1];
+  if (dir > 0) return steps.find((s) => s > current + eps) ?? Math.max(current, steps[steps.length - 1]);
   for (let i = steps.length - 1; i >= 0; i--) if (steps[i] < current - eps) return steps[i];
-  return steps[0];
+  return Math.min(current, steps[0]);
 }
 
 /** + and - zoom, 0 fits, wherever focus is inside the preview but in the
@@ -52,9 +56,10 @@ export function zoomKeys(onZoom: (dir: 1 | -1 | 0) => void) {
   };
 }
 
-/** `zoom` held to the ends of `steps`. */
-export function clampZoom(zoom: number, steps: number[]): number {
-  return Math.min(Math.max(zoom, steps[0]), steps[steps.length - 1]);
+/** `zoom` held to the ends of `steps`, or to `range` when given. */
+export function clampZoom(zoom: number, steps: number[], range?: [number, number]): number {
+  const [lo, hi] = range ?? [steps[0], steps[steps.length - 1]];
+  return Math.min(Math.max(zoom, lo), hi);
 }
 
 /**
@@ -63,8 +68,8 @@ export function clampZoom(zoom: number, steps: number[]): number {
  * exp(-deltaY / 100) an event, as in pdf.js; a mouse wheel's notch, in lines
  * or a large pixel delta, moves one step.
  */
-export function wheelZoom(current: number, e: Pick<WheelEvent, 'deltaY' | 'deltaMode'>, steps: number[]): number {
+export function wheelZoom(current: number, e: Pick<WheelEvent, 'deltaY' | 'deltaMode'>, steps: number[], range?: [number, number]): number {
   if (!e.deltaY) return current;
-  if (e.deltaMode === 0 && Math.abs(e.deltaY) < 50) return clampZoom(current * Math.exp(-e.deltaY / 100), steps);
+  if (e.deltaMode === 0 && Math.abs(e.deltaY) < 50) return clampZoom(current * Math.exp(-e.deltaY / 100), steps, range);
   return nextZoom(current, e.deltaY < 0 ? 1 : -1, steps);
 }

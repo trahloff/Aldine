@@ -16,7 +16,9 @@ const PAGES = [
   '',
 ].join('\n');
 
-const zoomLabel = (page: import('@playwright/test').Page) => page.getByTestId('zoom-controls').locator('.zoom__label');
+/** The zoom as a multiple of fit width (1 = fit width); the label shows the true size. */
+const zoomLabel = (page: import('@playwright/test').Page) => page.getByTestId('zoom-controls');
+const zoomOf = (pct: string) => String(Number(pct.replace('%', '')) / 100);
 
 /** In the page: the pages on screen that show no ink, a page drawn white or
  *  not drawn at all. */
@@ -79,9 +81,9 @@ test.describe('PDF preview', () => {
       // + and - step through the zoom steps, from the focused pane
       await pane.focus();
       await page.keyboard.press('+');
-      await expect(zoomLabel(page)).toHaveText('125%');
+      await expect(zoomLabel(page)).toHaveAttribute('data-zoom', zoomOf('125%'));
       await page.keyboard.press('+');
-      await expect(zoomLabel(page)).toHaveText('150%');
+      await expect(zoomLabel(page)).toHaveAttribute('data-zoom', zoomOf('150%'));
 
       // the page's left edge is reachable, and so is its right
       const edges = async (left: 'start' | 'end') => pane.evaluate((el, at) => {
@@ -104,14 +106,14 @@ test.describe('PDF preview', () => {
       await page.keyboard.down('Control');
       await page.mouse.wheel(0, -100);
       await page.keyboard.up('Control');
-      await expect(zoomLabel(page)).toHaveText('200%');
+      await expect(zoomLabel(page)).toHaveAttribute('data-zoom', zoomOf('200%'));
       expect(await page.evaluate(() => (window as any).__wheel)).toEqual([true]);
 
       // 0 is fit width again, - steps below it
       await page.keyboard.press('0');
-      await expect(zoomLabel(page)).toHaveText('100%');
+      await expect(zoomLabel(page)).toHaveAttribute('data-zoom', zoomOf('100%'));
       await page.getByTestId('zoom-controls').getByRole('button', { name: 'Zoom out' }).click();
-      await expect(zoomLabel(page)).toHaveText('75%');
+      await expect(zoomLabel(page)).toHaveAttribute('data-zoom', zoomOf('75%'));
     } finally { await cleanup(request, id); }
   });
 
@@ -332,7 +334,7 @@ test.describe('PDF preview', () => {
       await expect(page.getByTestId('pdf-load-error')).toContainText('Could not open the typeset PDF');
       const pdf = await page.getByTestId('preview').getAttribute('data-pdf');
       await expect(page.getByTestId('pdf-load-error-download')).toHaveAttribute('href', pdf!);
-      await expect(page.getByTestId('pdf-pane')).not.toContainText('to typeset and preview');
+      await expect(page.getByTestId('pdf-empty-idle')).toHaveCount(0);
     } finally { await cleanup(request, id); }
   });
 
@@ -369,7 +371,7 @@ test.describe('PDF preview', () => {
       await pane.focus();
       for (const [key, label] of [['+', '125%'], ['+', '150%'], ['+', '200%'], ['0', '100%'], ['-', '75%'], ['-', '50%'], ['0', '100%']]) {
         await page.keyboard.press(key);
-        await expect(zoomLabel(page)).toHaveText(label);
+        await expect(zoomLabel(page)).toHaveAttribute('data-zoom', zoomOf(label));
         await expect.poll(sharp).toBe(true);
         await expect(indicator).toHaveText('3 / 6');
         expect(await inMiddle()).toBe(true);
@@ -448,7 +450,7 @@ test.describe('PDF preview', () => {
       const pane = page.getByTestId('pdf-pane');
       await pane.focus();
       await page.keyboard.press('+');
-      await expect(zoomLabel(page)).toHaveText('125%');
+      await expect(zoomLabel(page)).toHaveAttribute('data-zoom', zoomOf('125%'));
       await expect.poll(() => page.locator('canvas[data-page="1"]').evaluate((c: HTMLCanvasElement) => c.width / c.clientWidth)).toBeGreaterThan(0.95);
       const indicator = page.getByTestId('pdf-page-indicator');
       await indicator.click();

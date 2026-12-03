@@ -2,8 +2,9 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { IconX } from './Icons';
 
 export interface ToastAction {
-  label: string;
-  onClick: () => void;
+  /** The button's text; without it the action only carries `key` (no button). */
+  label?: string;
+  onClick?: () => void;
   testId?: string;
   /** Stay until acted on or dismissed — for a review prompt that arrives
    *  when nobody is looking at the screen. */
@@ -93,15 +94,15 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               {t.kind === 'error' ? <span className="dot dot--error" /> : t.kind === 'ok' ? <span className="dot dot--ok" /> : null}
               <span className="toast__text">{t.text}</span>
             </span>
-            {(t.action || t.kind === 'error') && (
+            {(t.action?.label || t.action?.sticky || t.kind === 'error') && (
               <span className="toast__actions" data-testid="toast-actions">
-                {t.action && (
+                {t.action?.label && (
                   <button
                     className="btn btn--text toast__action"
                     data-testid={t.action.testId}
                     onClick={() => {
                       dismiss(t.id);
-                      t.action!.onClick();
+                      t.action!.onClick?.();
                     }}
                   >
                     {t.action.label}

@@ -41,7 +41,14 @@ describe('nextZoom', () => {
     expect(nextZoom(1, -1, PDF_ZOOM_STEPS)).toBe(0.75);
     expect(nextZoom(3, 1, PDF_ZOOM_STEPS)).toBe(3);
     expect(nextZoom(0.5, -1, PDF_ZOOM_STEPS)).toBe(0.5);
-    expect(nextZoom(0.01, -1, IMAGE_ZOOM_STEPS)).toBe(0.1);
+    // past the steps (a true size in a small pane), a step never goes the other way
+    expect(nextZoom(3.4, 1, PDF_ZOOM_STEPS)).toBe(3.4);
+    expect(nextZoom(0.3, -1, PDF_ZOOM_STEPS)).toBe(0.3);
+    expect(nextZoom(3.4, -1, PDF_ZOOM_STEPS)).toBe(3);
+    expect(nextZoom(0.3, 1, PDF_ZOOM_STEPS)).toBe(0.5);
+    expect(clampZoom(3.6, PDF_ZOOM_STEPS, [0.25, 4])).toBe(3.6);
+    expect(clampZoom(5, PDF_ZOOM_STEPS, [0.25, 4])).toBe(4);
+    expect(nextZoom(0.01, -1, IMAGE_ZOOM_STEPS)).toBe(0.01);
   });
 });
 
