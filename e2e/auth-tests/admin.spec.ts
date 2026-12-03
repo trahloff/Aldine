@@ -40,14 +40,19 @@ test.describe('server admin', () => {
       await page.goto('/admin');
       const card = page.getByTestId('admin-support');
       await expect(card).toBeVisible();
+      // the row shows the contact; Edit opens the field in place, focused
+      await card.getByTestId('admin-support-edit').click();
+      await expect(card.getByTestId('admin-support-input')).toBeFocused();
       await card.getByTestId('admin-support-input').fill('javascript:alert(1)');
       await card.getByTestId('admin-support-save').click();
-      await expect(card.getByTestId('admin-support-message')).toHaveText('Enter an email address or a link that starts with https://');
+      await expect(card.getByTestId('admin-support-error')).toHaveText('Enter an email address or a link that starts with https://');
 
       await card.getByTestId('admin-support-input').fill('mailto:latex-help@example.org');
       await card.getByTestId('admin-support-save').click();
-      await expect(card.getByTestId('admin-support-message')).toHaveText('Saved. People see latex-help@example.org after their next page load.');
-      await expect(card.getByTestId('admin-support-input')).toHaveValue('latex-help@example.org');
+      await expect(page.getByTestId('admin-support-message')).toHaveText('Saved. People see latex-help@example.org after their next page load.');
+      await expect(card.getByTestId('admin-support-value')).toHaveText('latex-help@example.org');
+      await expect(card.getByTestId('admin-support-input')).toHaveCount(0);
+      await expect(card.getByTestId('admin-support-edit')).toBeFocused();
 
       const visitor = await browser.newContext();
       const anon = await visitor.newPage();
@@ -69,6 +74,8 @@ test.describe('server admin', () => {
       await plain.close();
 
       await page.goto('/admin');
+      await page.getByTestId('admin-support-edit').click();
+      await expect(page.getByTestId('admin-support-input')).toHaveValue('latex-help@example.org');
       await page.getByTestId('admin-support-clear').click();
       await expect(page.getByTestId('admin-support-message')).toHaveText('Cleared. People see no support contact.');
     } finally {
@@ -154,7 +161,9 @@ test.describe('account actions on the admin page', () => {
     await signIn(page, ADMIN_EMAIL, 'Admin');
     await page.goto('/admin');
     const row = page.getByTestId('admin-user-row').filter({ hasText: victimEmail });
-    await expect(row.getByTestId('admin-status-active')).toBeVisible();
+    // an active account shows no status: the row says only what is not the norm
+    await expect(row).toHaveAttribute('data-status', 'active');
+    await expect(row.locator('.admin-pill')).toHaveCount(0);
     await row.getByTestId('admin-manage').click();
     await page.getByTestId('admin-disable').click();
     await expect(page.getByTestId('admin-action-message')).toContainText('signed out everywhere');
@@ -177,11 +186,103 @@ test.describe('account actions on the admin page', () => {
     await page.getByTestId('admin-action-confirm').click();
     await expect(page.getByTestId('admin-account-status')).toHaveText('Active');
     await page.getByTestId('admin-account-close').click();
-    await expect(row.getByTestId('admin-status-active')).toBeVisible();
+    await expect(row).toHaveAttribute('data-status', 'active');
+    await expect(row.getByTestId('admin-status-disabled')).toHaveCount(0);
 
     await victim.getByTestId('auth-submit').click();
     await expect(victim.getByTestId('new-project')).toBeVisible({ timeout: 15_000 });
     await victim.context().close();
+    await page.context().close();
+  });
+
+  test('accounts show only exceptions and dates by name; a row opens Manage, which closes from its header; a phone gets list rows', async ({ browser }) => {
+    const page = await ownBrowser(browser);
+    await signIn(page, ADMIN_EMAIL, 'Admin');
+    await page.goto('/admin');
+    await expect(page.getByRole('heading', { level: 1, name: 'Server admin' })).toBeVisible();
+    await expect(page.getByTestId('admin-updated')).toHaveText(/^Updated /);
+    const row = page.getByTestId('admin-user-row').filter({ hasText: ADMIN_EMAIL });
+    await expect(row).toHaveAttribute('data-status', 'active');
+    // Joined names the month in the interface's language, whatever the browser's locale
+    const me = (await (await page.request.get('/api/admin/users')).json()).find((u: { email: string }) => u.email === ADMIN_EMAIL);
+    const expected = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(me.createdAt));
+    const joined = await page.getByRole('columnheader').evaluateAll((ths) => ths.findIndex((th) => th.textContent === 'Joined'));
+    await expect(row.locator(':scope > *').nth(joined)).toHaveText(expected);
+
+    // a press anywhere on the row opens Manage
+    await row.locator(':scope > *').nth(joined).click();
+    const dialog = page.getByTestId('admin-account-dialog');
+    await expect(dialog.getByTestId('admin-account-facts')).toContainText('Address confirmed');
+    await expect(dialog.getByTestId('admin-account-facts')).toContainText('Signs in with a password');
+    await expect(dialog.getByTestId('admin-account-status')).toHaveText('Active');
+    await expect(dialog.getByTestId('admin-delete')).toHaveClass(/btn--danger-quiet/);
+    await page.getByTestId('admin-account-close').click();
+    await expect(dialog).toHaveCount(0);
+
+    // a phone: one bar, the accounts as rows that open Manage, nothing wider than the screen
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByTestId('admin-bar').getByRole('heading', { name: 'Server admin' })).toBeVisible();
+    await expect(page.locator('table[data-testid="admin-users"]')).toHaveCount(0);
+    const item = page.getByTestId('admin-user-row').filter({ hasText: ADMIN_EMAIL }).getByTestId('admin-manage');
+    await expect(item).toHaveAccessibleName(/^Manage Maria|^Manage Admin/);
+    await item.click();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.context().close();
+  });
+
+  test('a table wider than the window keeps the person column and fades its right edge', async ({ browser }) => {
+    const long = `maximilian.alexander.von-hohenstein-schwarzenberg.${Date.now()}@physik.uni-heidelberg.example.org`;
+    const other = (await ownBrowser(browser)).context();
+    expect((await other.request.post('/api/auth/register', { data: { email: long, password: 'password123', name: 'Maximilian Alexander von Hohenstein-Schwarzenberg' } })).ok()).toBeTruthy();
+    await other.close();
+    const page = await ownBrowser(browser);
+    await page.setViewportSize({ width: 920, height: 800 });
+    await signIn(page, ADMIN_EMAIL, 'Admin');
+    await page.goto('/admin');
+    const pin = page.getByTestId('admin-user-row').filter({ hasText: long }).locator('th');
+    await expect(pin).toBeVisible();
+    const frame = page.getByTestId('admin-users-frame');
+    const wrap = frame.locator('.admin__table-wrap');
+    // the columns fit this window now; a wider table stands in for a server with more of them
+    if (!(await wrap.evaluate((el) => el.scrollWidth > el.clientWidth))) await page.addStyleTag({ content: '.admin__table--accounts { min-width: 1400px; }' });
+    expect(await wrap.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    await expect(frame).toHaveClass(/has-more/);
+    const before = (await pin.boundingBox())!.x;
+    await wrap.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+    await expect(frame).toHaveClass(/is-scrolled/);
+    await expect(frame).not.toHaveClass(/has-more/);
+    expect(Math.round((await pin.boundingBox())!.x)).toBe(Math.round(before));
+    await page.context().close();
+  });
+
+  test('Escape leaves the support contact unchanged and focus on Edit; Cancel in a step returns focus to its action', async ({ browser }) => {
+    const email = uniq('focus');
+    const other = (await ownBrowser(browser)).context();
+    expect((await other.request.post('/api/auth/register', { data: { email, password: 'password123', name: 'Focus' } })).ok()).toBeTruthy();
+    await other.close();
+    const page = await ownBrowser(browser);
+    await signIn(page, ADMIN_EMAIL, 'Admin');
+    await page.goto('/admin');
+    const value = await page.getByTestId('admin-support-value').textContent();
+    await page.getByTestId('admin-support-edit').click();
+    await page.getByTestId('admin-support-input').fill('mailto:nobody@example.org');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('admin-support-input')).toHaveCount(0);
+    await expect(page.getByTestId('admin-support-edit')).toBeFocused();
+    await expect(page.getByTestId('admin-support-value')).toHaveText(value!);
+
+    await page.getByTestId('admin-user-row').filter({ hasText: email }).getByTestId('admin-manage').click();
+    await page.getByTestId('admin-disable').click();
+    await expect(page.getByTestId('admin-action-step')).toHaveAccessibleName(/^Disable Focus\?/);
+    await page.getByTestId('admin-action-cancel').click();
+    await expect(page.getByTestId('admin-disable')).toBeFocused();
+    // the header's × in a step goes back to the actions, like Cancel
+    await page.getByTestId('admin-disable').click();
+    await page.getByTestId('admin-account-close').click();
+    await expect(page.getByTestId('admin-disable')).toBeFocused();
     await page.context().close();
   });
 

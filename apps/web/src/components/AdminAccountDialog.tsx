@@ -1,6 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Modal from './Modal';
+import { SettingsGroup, SettingsRow } from './SettingsGroup';
 import { api, ApiError, AdminUserRow, AdminResetResult } from '../api';
+import { dateTime } from '../util/dates';
+import { storageLine } from '../util/storage';
+import { overStorage, signsInWith } from '../util/adminAccounts';
 
 /**
  * One account on the admin page: its status and the actions an administrator
@@ -28,9 +32,7 @@ interface Props {
 
 const errorText = (err: unknown) => (err instanceof ApiError ? err.message : 'Something went wrong. Try again.');
 
-function since(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-}
+const since = (iso: string) => dateTime(iso);
 
 export default function AdminAccountDialog({ user, accounts, meId, admins, sendsEmail, passwordAuth, onChanged, onDeleted, onClose }: Props) {
   const [view, setView] = useState<View>('main');
@@ -38,11 +40,15 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
   const [error, setError] = useState<string | null>(null);
   const [revoke, setRevoke] = useState(false);
   const [reset, setReset] = useState<AdminResetResult | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'no' | 'yes' | 'selected'>('no');
   const owned = user.projects + user.trashedProjects;
-  const [mode, setMode] = useState<'transfer' | 'trash' | null>(owned === 0 ? 'trash' : null);
+  const firstMode = owned === 0 ? 'trash' : null;
+  const [mode, setMode] = useState<'transfer' | 'trash' | null>(firstMode);
   const [heir, setHeir] = useState('');
   const [typed, setTyped] = useState('');
+  const titleId = useId();
+  const messageId = useId();
+  const linkRef = useRef<HTMLInputElement>(null);
 
   const self = user.id === meId;
   const label = user.email ?? user.name;
@@ -69,25 +75,70 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
     setError(null);
     try { await action(); } catch (err) { setError(errorText(err)); } finally { setBusy(false); }
   };
-  const back = () => { setView('main'); setError(null); };
+  // Every way back to the actions leaves nothing of the step behind.
+  const back = () => {
+    setView('main');
+    setError(null);
+    setRevoke(false);
+    setReset(null);
+    setCopied('no');
+    setMode(firstMode);
+    setHeir('');
+    setTyped('');
+  };
 
-  const confirmStep = (title: string, body: React.ReactNode, confirmLabel: string, onConfirm: () => Promise<void>, danger = false, extra?: React.ReactNode) => (
-    <form onSubmit={(e) => { e.preventDefault(); run(onConfirm); }} data-testid="admin-action-step">
-      <h2>{title}</h2>
-      <p className="modal__sub" data-testid="admin-action-message">{body}</p>
+  // Back on the actions, focus returns to the one that was taken; the panel holds it on open.
+  const opener = useRef<View | null>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const go = (next: View) => { if (next !== 'reset-done') opener.current = next; setError(null); setView(next); };
+  useEffect(() => {
+    if (view !== 'main' || !opener.current) return;
+    const id = opener.current === 'enable' || opener.current === 'approve' || opener.current === 'disable' ? 'admin-account-state' : `admin-${opener.current}`;
+    const el = bodyRef.current?.querySelector<HTMLButtonElement>(`[data-action="${id}"]`);
+    (el && !el.disabled ? el : bodyRef.current?.closest<HTMLElement>('.modal'))?.focus({ preventScroll: true });
+  }, [view]);
+
+  const copy = async () => {
+    const link = linkRef.current?.value ?? '';
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied('yes');
+    } catch {
+      // no clipboard (plain http, or refused): the link is selected for the keyboard
+      linkRef.current?.focus();
+      linkRef.current?.select();
+      setCopied('selected');
+    }
+  };
+
+  // A step names itself after the header's title and is described by its message, so moving into it is announced.
+  const step = { role: 'group', 'aria-labelledby': titleId, 'aria-describedby': messageId } as const;
+  const confirmStep = (body: React.ReactNode, confirmLabel: string, onConfirm: () => Promise<void>, danger = false, extra?: React.ReactNode) => (
+    <form {...step} onSubmit={(e) => { e.preventDefault(); run(onConfirm); }} data-testid="admin-action-step">
+      <p className="modal__sub" id={messageId} data-testid="admin-action-message">{body}</p>
       {extra}
       {error && <p className="admin__error" role="alert" data-testid="admin-action-error">{error}</p>}
       <div className="modal__row">
-        <button type="button" className="btn" onClick={back} data-testid="admin-action-cancel">Cancel</button>
-        <button type="submit" className={`btn ${danger ? 'btn--danger' : 'btn--primary'}`} disabled={busy} data-testid="admin-action-confirm">{confirmLabel}</button>
+        {/* a red answer starts on Cancel; any other on itself */}
+        <button type="button" className="btn" onClick={back} autoFocus={danger} data-testid="admin-action-cancel">Cancel</button>
+        <button type="submit" className={`btn ${danger ? 'btn--danger' : 'btn--primary'}`} disabled={busy} autoFocus={!danger} data-testid="admin-action-confirm">{confirmLabel}</button>
       </div>
     </form>
   );
 
+  const resetLink = view === 'reset-done' && reset?.link ? new URL(reset.link, window.location.origin).toString() : null;
+  const title = view === 'disable' ? `Disable ${user.name}?`
+    : view === 'enable' ? `Enable ${user.name}?`
+      : view === 'approve' ? `Approve ${user.name}?`
+        : view === 'confirm-email' ? `Confirm ${user.email}?`
+          : view === 'reset' ? (sendsEmail ? `Email ${user.name} a reset link?` : `Create a reset link for ${user.name}?`)
+            : view === 'reset-done' ? (resetLink ? 'Reset link' : 'Reset email sent')
+              : view === 'delete' ? `Delete ${user.name}?`
+                : user.name;
+
   let content: React.ReactNode;
   if (view === 'disable') {
     content = confirmStep(
-      `Disable ${user.name}?`,
       'They are signed out everywhere at once and cannot sign in again, with a password or single sign-on. Their access tokens and connected agents stop working while the account is disabled. Their projects stay, and collaborators keep access.',
       'Disable account',
       async () => { onChanged(await api.adminDisable(user.id, revoke)); back(); },
@@ -99,70 +150,54 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
     );
   } else if (view === 'enable') {
     content = confirmStep(
-      `Enable ${user.name}?`,
       'They can sign in again. Access tokens and agent connections that were not revoked work again.',
       'Enable account',
       async () => { onChanged(await api.adminEnable(user.id)); back(); },
     );
   } else if (view === 'approve') {
     content = confirmStep(
-      `Approve ${user.name}?`,
       `They can sign in from now on.${sendsEmail && user.email ? ` Aldine emails ${user.email} to tell them.` : ''}`,
       'Approve account',
       async () => { onChanged(await api.adminEnable(user.id)); back(); },
     );
   } else if (view === 'confirm-email') {
     content = confirmStep(
-      `Confirm ${user.email}?`,
       'Confirm it only when you know the address belongs to this person: projects shared with it appear in their list at once.',
       'Confirm address',
       async () => { onChanged(await api.adminConfirmEmail(user.id)); back(); },
     );
   } else if (view === 'reset') {
-    content = sendsEmail
-      ? confirmStep(
-        `Email ${user.name} a reset link?`,
-        `Aldine sends ${user.email} the mail the “Forgot password” form sends. The link works once, for an hour.`,
-        'Email reset link',
-        async () => { setReset(await api.adminResetLink(user.id)); setView('reset-done'); },
-      )
-      : confirmStep(
-        `Create a reset link for ${user.name}?`,
-        `This server sends no email, so you get the link to pass on yourself. It works once, for an hour, and whoever opens it can set the password: send it to ${user.email} only.`,
-        'Create reset link',
-        async () => { setReset(await api.adminResetLink(user.id)); setView('reset-done'); },
-      );
+    content = confirmStep(
+      sendsEmail
+        ? `Aldine sends ${user.email} the mail the “Forgot password” form sends. The link works once, for an hour.`
+        : `This server sends no email, so you get the link to pass on yourself. It works once, for an hour, and whoever opens it can set the password: send it to ${user.email} only.`,
+      sendsEmail ? 'Email reset link' : 'Create reset link',
+      async () => { setReset(await api.adminResetLink(user.id)); go('reset-done'); },
+    );
   } else if (view === 'reset-done' && reset) {
-    const link = reset.link ? new URL(reset.link, window.location.origin).toString() : null;
     content = (
-      <div data-testid="admin-reset-result">
-        <h2>{link ? 'Reset link' : 'Reset email sent'}</h2>
-        {link ? (
+      <div {...step} data-testid="admin-reset-result">
+        {resetLink ? (
           <>
-            <p className="modal__sub">Pass this link on to {user.email}. It works once, for an hour, and is not shown again.</p>
+            <p className="modal__sub" id={messageId}>Pass this link on to {user.email}. It works once, for an hour, and is not shown again.</p>
             <div className="admin-account__link">
-              <input className="input" readOnly value={link} aria-label="Reset link" data-testid="admin-reset-link-value" onFocus={(e) => e.target.select()} />
-              <button
-                type="button"
-                className="btn"
-                data-testid="admin-reset-link-copy"
-                onClick={() => { navigator.clipboard?.writeText(link).then(() => setCopied(true), () => setCopied(false)); }}
-              >
-                {copied ? 'Copied' : 'Copy link'}
-              </button>
+              <input ref={linkRef} className="input" readOnly value={resetLink} aria-label="Reset link" data-testid="admin-reset-link-value" onFocus={(e) => e.target.select()} />
+              <button type="button" className="btn" autoFocus onClick={copy} data-testid="admin-reset-link-copy">{copied === 'yes' ? 'Copied' : 'Copy link'}</button>
             </div>
+            {copied === 'selected' && <p className="settings-form__hint" role="status">The link is selected: copy it with your keyboard.</p>}
           </>
         ) : (
-          <p className="modal__sub" data-testid="admin-reset-sent">Sent to {reset.to}. The link in it works once, for an hour.</p>
+          <p className="modal__sub" id={messageId} data-testid="admin-reset-sent">Sent to {reset.to}. The link in it works once, for an hour.</p>
         )}
         <div className="modal__row">
-          <button type="button" className="btn btn--primary" onClick={() => { setReset(null); back(); }} data-testid="admin-reset-done">Done</button>
+          <button type="button" className="btn btn--primary" onClick={back} autoFocus={!resetLink} data-testid="admin-reset-done">Done</button>
         </div>
       </div>
     );
   } else if (view === 'delete') {
     content = (
       <form
+        {...step}
         data-testid="admin-delete-step"
         onSubmit={(e) => {
           e.preventDefault();
@@ -178,8 +213,7 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
           });
         }}
       >
-        <h2>Delete {user.name}?</h2>
-        <p className="modal__sub">
+        <p className="modal__sub" id={messageId}>
           This cannot be undone. The account, its sessions, access tokens and agent connections are removed, and it comes off every project it was invited to.
         </p>
         {owned === 0 ? (
@@ -217,78 +251,81 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
         />
         {error && <p className="admin__error" role="alert" data-testid="admin-action-error">{error}</p>}
         <div className="modal__row">
-          <button type="button" className="btn" onClick={back} data-testid="admin-action-cancel">Cancel</button>
+          <button type="button" className="btn" onClick={back} autoFocus data-testid="admin-action-cancel">Cancel</button>
           <button type="submit" className="btn btn--danger" disabled={!canDelete} data-testid="admin-delete-submit">Delete account</button>
         </div>
       </form>
     );
   } else {
+    const status = user.awaitingApproval ? `Waiting for approval since ${since(user.createdAt)}` : user.disabledAt ? `Disabled since ${since(user.disabledAt)}` : 'Active';
+    const projects = `${user.projects} ${user.projects === 1 ? 'project' : 'projects'}${user.trashedProjects ? `, ${user.trashedProjects} in the trash` : ''}`;
     content = (
-      <div>
-        <h2>{user.name}</h2>
-        <p className="modal__sub">{user.email ?? 'No email address'}</p>
-        <dl className="admin-account__facts">
-          <dt>Address</dt>
-          <dd>{!user.email ? '—' : user.emailPending ? 'Not confirmed' : 'Confirmed'}</dd>
-          <dt>Account</dt>
-          <dd data-testid="admin-account-status">{user.awaitingApproval ? `Waiting for approval since ${since(user.createdAt)}` : user.disabledAt ? `Disabled since ${since(user.disabledAt)}` : 'Active'}</dd>
-          {user.signupNote && (
-            <>
-              <dt>Sign-up note</dt>
-              <dd data-testid="admin-account-note">{user.signupNote}</dd>
-            </>
+      <div className="admin-account">
+        <p className="admin-account__email">{user.email ?? 'No email address'}</p>
+        <p className="admin-account__meta settings-row__meta" data-testid="admin-account-facts">
+          {user.email && <span>{user.emailPending ? 'Address not confirmed' : 'Address confirmed'}</span>}
+          <span data-testid="admin-account-status">{status}</span>
+          <span>{signsInWith(user)}</span>
+          <span>{user.lastSeenAt ? `Last seen ${since(user.lastSeenAt)}` : 'Last seen never'}</span>
+          <span>{projects}</span>
+          {user.storageBytes !== undefined && (
+            <span className={overStorage(user) ? 'admin__over' : undefined} data-testid="admin-account-storage">
+              {storageLine(user.storageBytes, user.storageLimitBytes ?? 0)}{overStorage(user) ? ', over the limit' : ''}
+            </span>
           )}
-          <dt>Sign-in</dt>
-          <dd>{user.signIn}</dd>
-          <dt>Last seen</dt>
-          <dd>{user.lastSeenAt ? since(user.lastSeenAt) : 'never'}</dd>
-          <dt>Projects</dt>
-          <dd>{user.projects}{user.trashedProjects ? `, ${user.trashedProjects} in the trash` : ''}</dd>
-        </dl>
-        <ul className="admin-account__actions">
+        </p>
+        {user.signupNote && (
+          <figure className="admin-account__note">
+            <figcaption>Sign-up note</figcaption>
+            <blockquote data-testid="admin-account-note">{user.signupNote}</blockquote>
+          </figure>
+        )}
+        <SettingsGroup testId="admin-account-actions">
           {user.awaitingApproval ? (
-            <li>
-              <button className="btn btn--primary" onClick={() => setView('approve')} data-testid="admin-approve">Approve account</button>
-              <span>Lets them sign in. To turn them away, delete the account.</span>
-            </li>
+            <SettingsRow label="Approve account" hint="Lets them sign in. To turn them away, delete the account.">
+              <button className="btn btn--tinted" onClick={() => go('approve')} data-action="admin-account-state" data-testid="admin-approve">Approve…</button>
+            </SettingsRow>
           ) : user.disabledAt ? (
-            <li>
-              <button className="btn" onClick={() => setView('enable')} data-testid="admin-enable">Enable account</button>
-              <span>Lets them sign in again.</span>
-            </li>
+            <SettingsRow label="Enable account" hint="Lets them sign in again.">
+              <button className="btn" onClick={() => go('enable')} data-action="admin-account-state" data-testid="admin-enable">Enable…</button>
+            </SettingsRow>
           ) : (
-            <li>
-              <button className="btn" onClick={() => setView('disable')} disabled={!!keepWhy} data-testid="admin-disable">Disable account</button>
-              <span>{keepWhy ?? 'Signs them out everywhere and stops every sign-in. Reversible.'}</span>
-            </li>
+            <SettingsRow label="Disable account" hint={keepWhy ?? 'Signs them out everywhere and stops every sign-in. Reversible.'} disabled={!!keepWhy}>
+              <button className="btn" onClick={() => go('disable')} disabled={!!keepWhy} data-action="admin-account-state" data-testid="admin-disable">Disable…</button>
+            </SettingsRow>
           )}
           {user.emailPending && (
-            <li>
-              <button className="btn" onClick={() => setView('confirm-email')} disabled={!!confirmWhy} data-testid="admin-confirm-email">Confirm address</button>
-              <span>{confirmWhy ?? 'For a server without email, in place of the link from the log.'}</span>
-            </li>
+            <SettingsRow label="Confirm address" hint={confirmWhy ?? 'For a server without email, in place of the link from the log.'} disabled={!!confirmWhy}>
+              <button className="btn" onClick={() => go('confirm-email')} disabled={!!confirmWhy} data-action="admin-confirm-email" data-testid="admin-confirm-email">Confirm…</button>
+            </SettingsRow>
           )}
           {user.password && (
-            <li>
-              <button className="btn" onClick={() => setView('reset')} disabled={!!resetWhy} data-testid="admin-reset-link">{sendsEmail ? 'Email reset link' : 'Create reset link'}</button>
-              <span>{resetWhy ?? (sendsEmail ? `Mails ${user.email} a link to set a new password.` : 'Gives you a link to set a new password, to pass on.')}</span>
-            </li>
+            <SettingsRow label="Reset password" hint={resetWhy ?? (sendsEmail ? `Mails ${user.email} a link to set a new password.` : 'Gives you a link to set a new password, to pass on.')} disabled={!!resetWhy}>
+              <button className="btn" onClick={() => go('reset')} disabled={!!resetWhy} data-action="admin-reset" data-testid="admin-reset-link">{sendsEmail ? 'Email link…' : 'Create link…'}</button>
+            </SettingsRow>
           )}
-          <li>
-            <button className="btn btn--danger-quiet" onClick={() => setView('delete')} disabled={!!keepWhy} data-testid="admin-delete">Delete account</button>
-            <span>{keepWhy ?? 'Removes the account for good. You choose what happens to its projects.'}</span>
-          </li>
-        </ul>
-        <div className="modal__row">
-          <button type="button" className="btn" onClick={onClose} data-testid="admin-account-close">Close</button>
-        </div>
+          <SettingsRow label="Delete account" hint={keepWhy ?? 'Removes the account for good. You choose what happens to its projects.'} disabled={!!keepWhy}>
+            <button className="btn btn--danger-quiet" onClick={() => go('delete')} disabled={!!keepWhy} data-action="admin-delete" data-testid="admin-delete">Delete…</button>
+          </SettingsRow>
+        </SettingsGroup>
       </div>
     );
   }
 
   return (
-    <Modal onClose={onClose} label={`Manage ${label}`} testId="admin-account-dialog" dismissable={!(view === 'reset-done' && reset?.link)}>
-      {content}
+    <Modal
+      onClose={view === 'main' ? onClose : back}
+      label={`Manage ${label}`}
+      title={title}
+      titleId={titleId}
+      closeTestId="admin-account-close"
+      initialFocus="panel"
+      scrollKey={view}
+      className="admin-account-dialog"
+      testId="admin-account-dialog"
+      dismissable={!resetLink}
+    >
+      <div ref={bodyRef}>{content}</div>
     </Modal>
   );
 }

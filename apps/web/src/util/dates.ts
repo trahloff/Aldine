@@ -1,9 +1,20 @@
 import { useSyncExternalStore } from 'react';
 
+/**
+ * One locale for every date and time: the interface's language. The words
+ * around them ("Edited …", "Last seen …") are English, so a date in the
+ * browser's language would make half-translated sentences; only the clock
+ * follows the browser (12 or 24 hours).
+ */
+export const DATE_LOCALE = 'en';
+const hourCycle = (() => {
+  try { return new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hourCycle; } catch { return undefined; }
+})();
+
 /** macOS-style dates: "Today, 11:55 PM" / "Jul 7, 2026". */
 
-const timeFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
-const dateFmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+const timeFmt = new Intl.DateTimeFormat(DATE_LOCALE, { hour: 'numeric', minute: '2-digit', ...(hourCycle ? { hourCycle } : {}) });
+const dateFmt = new Intl.DateTimeFormat(DATE_LOCALE, { month: 'short', day: 'numeric', year: 'numeric' });
 
 export function friendlyDate(iso: string): string {
   const d = new Date(iso);
@@ -16,7 +27,7 @@ export function friendlyDate(iso: string): string {
   return dateFmt.format(d);
 }
 
-const monthDayFmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+const monthDayFmt = new Intl.DateTimeFormat(DATE_LOCALE, { month: 'short', day: 'numeric' });
 
 /** friendlyDate with the time on every day: "Today, 11:55 AM", "Oct 3, 11:55 AM", "Oct 3, 2025, 11:55 AM". */
 export function dateTime(iso: string, now: Date = new Date()): string {
@@ -28,6 +39,20 @@ export function dateTime(iso: string, now: Date = new Date()): string {
   yesterday.setDate(now.getDate() - 1);
   if (d.toDateString() === yesterday.toDateString()) return `Yesterday, ${time}`;
   return `${d.getFullYear() === now.getFullYear() ? monthDayFmt.format(d) : dateFmt.format(d)}, ${time}`;
+}
+
+/** "Nov 29, 2026": a calendar date with its year, for tables of dates. */
+export function calendarDate(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : dateFmt.format(d);
+}
+
+const monthYearFmt = new Intl.DateTimeFormat(DATE_LOCALE, { month: 'short', year: 'numeric' });
+
+/** "Nov 2026" from "2026-11". */
+export function monthYear(ym: string): string {
+  const [y, m] = ym.split('-').map(Number);
+  return y && m ? monthYearFmt.format(new Date(y, m - 1, 1)) : ym;
 }
 
 /** "11:55 AM" */
@@ -45,15 +70,13 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-// The sentences around these ("Edited …", "gone …") are English, so the
-// phrases inside them are too.
-const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+const rtf = new Intl.RelativeTimeFormat(DATE_LOCALE, { numeric: 'auto' });
 // "3 min. ago" in ICU; the periods go, as in "3 min ago".
-const rtfShort = new Intl.RelativeTimeFormat('en', { numeric: 'auto', style: 'short' });
+const rtfShort = new Intl.RelativeTimeFormat(DATE_LOCALE, { numeric: 'auto', style: 'short' });
 const shortRel = (n: number, unit: Intl.RelativeTimeFormatUnit) => rtfShort.format(n, unit).replace(/\./g, '');
-const monthDay = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' });
-const monthDayYear = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric' });
-const monthName = new Intl.DateTimeFormat('en', { month: 'long' });
+const monthDay = new Intl.DateTimeFormat(DATE_LOCALE, { month: 'short', day: 'numeric' });
+const monthDayYear = new Intl.DateTimeFormat(DATE_LOCALE, { month: 'short', day: 'numeric', year: 'numeric' });
+const monthName = new Intl.DateTimeFormat(DATE_LOCALE, { month: 'long' });
 
 /** Midnight at the start of `t`'s day, local time. */
 function dayStart(t: number): number {
@@ -76,10 +99,10 @@ export function shortDate(iso: string, now: number = Date.now()): string {
 /**
  * How long ago, the way a document browser says it: "just now", "3 minutes
  * ago", "5 hours ago", "yesterday", "4 days ago", up to "29 days ago", and a
- * date after that ("on Sep 3"). A time in the future (a clock that runs
- * ahead) reads "just now".
+ * date after that ("on Sep 3", or "Sep 3" with `bareDate`, for a table
+ * cell). A time in the future (a clock that runs ahead) reads "just now".
  */
-export function timeAgo(iso: string, now: number = Date.now(), { short = false }: { short?: boolean } = {}): string {
+export function timeAgo(iso: string, now: number = Date.now(), { short = false, bareDate = false }: { short?: boolean; bareDate?: boolean } = {}): string {
   const t = new Date(iso).getTime();
   if (Number.isNaN(t)) return '';
   const rel = short ? shortRel : (n: number, unit: Intl.RelativeTimeFormatUnit) => rtf.format(n, unit);
@@ -89,7 +112,7 @@ export function timeAgo(iso: string, now: number = Date.now(), { short = false }
   const days = daysAgo(t, now);
   if (days === 0 || diff < 6 * HOUR) return rel(-Math.floor(diff / HOUR), 'hour');
   if (days < 30) return rel(-days, 'day');
-  return `on ${shortDate(iso, now)}`;
+  return bareDate ? shortDate(iso, now) : `on ${shortDate(iso, now)}`;
 }
 
 /** "today", "yesterday", "4 days ago", "on Sep 3": a day, not a time. */

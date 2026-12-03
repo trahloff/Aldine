@@ -56,6 +56,7 @@
 .btn--primary[aria-busy="true"]:disabled { opacity: 1; cursor: progress; }
 
 /* Icon-only buttons: no fill until the pointer is on them. */
+a.btn, a.btn:hover { text-decoration: none; }
 .btn--ghost { border-color: transparent; background: transparent; }
 @media (hover: hover) and (pointer: fine) { .btn--ghost:hover { background: var(--bg-hover); } }
 .btn--ghost:disabled:active { background: transparent; }
@@ -335,7 +336,7 @@ select.input { padding-right: 32px; text-overflow: ellipsis; }
   line-height: var(--lh-xs);
   font-weight: 600;
 }
-.label-section, .home__section {
+.label-section {
   font-size: var(--text-m);
   line-height: var(--lh-m);
   font-weight: 600;
@@ -1283,18 +1284,10 @@ a.settings-row__value { color: var(--accent-text); }
 .login__or::before, .login__or::after { content: ''; flex: 1; height: 1px; background: var(--hairline); }
 
 
-/* ---------- admin (the old project-list frame) ---------- */
-
-.home {
-  min-height: 100%;
-  padding: 48px 24px 80px;
-}
-.home__inner { max-width: 980px; margin: 0 auto; }
-/* holds the Wordmark; as a heading it takes the drawing's own height */
+/* the wordmark on the sign-in, invite and unavailable pages; as a heading it takes the drawing's own height */
 .home__brand { display: flex; align-items: center; margin: 0; color: var(--text); line-height: 0; }
-.home__tag { color: var(--text-2); margin: 2px 0 0; font-size: var(--text-m); }
-.admin__title { margin-top: 8px; color: var(--text); font-size: var(--text-2xl); line-height: var(--lh-2xl); font-weight: 600; letter-spacing: -0.01em; }
-.home__bar { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 32px; gap: 16px; flex-wrap: wrap; }
+/* the line under the wordmark on the connect (OAuth consent) page */
+.consent__tag { color: var(--text-2); margin: var(--space-0) 0 0; font-size: var(--text-m); }
 .email-banner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 16px 0 8px; padding: 12px 16px; font-size: var(--text-s); line-height: var(--lh-s); color: var(--text); background: color-mix(in srgb, var(--accent) 8%, var(--bg-panel)); border: 1px solid var(--hairline); border-radius: var(--radius-l); }
 .email-banner__text { flex: 1; min-width: 14em; overflow-wrap: anywhere; }
 .email-banner--ok { background: color-mix(in srgb, var(--ok) 10%, var(--bg-panel)); }
@@ -1321,7 +1314,6 @@ a.settings-row__value { color: var(--accent-text); }
 .for-you__quote { color: var(--text-2); font-size: var(--text-xs); line-height: var(--lh-xs); }
 .for-you__when { color: var(--text-3); font-size: var(--text-xs); line-height: var(--lh-xs); margin-left: auto; white-space: nowrap; }
 .for-you__more { margin: 6px 0 0; color: var(--text-2); font-size: var(--text-xs); line-height: var(--lh-xs); }
-.home__section { margin: 24px 0 8px; }
 
 /* ---------- editor shell ---------- */
 
@@ -2684,8 +2676,6 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   .toolbar__more { display: inline-flex; }
 }
 @media (max-width: 640px) {
-  .home__bar { flex-direction: column; align-items: stretch; gap: 12px; }
-  .home__bar > div:last-child { flex-wrap: wrap; }
   .sidebar { position: absolute; z-index: 30; height: 100%; width: calc(100vw - 40px); box-shadow: var(--shadow-dialog); }
   /* The overlay hides the editor; a deep link to a line collapses it and
      Show files in the toolbar's sheet brings it back, so the rail is not needed. */
@@ -2793,51 +2783,205 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   padding: 0 2px;
 }
 
-/* ---------- server admin ---------- */
-a.btn { text-decoration: none; }
-.admin__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
-.admin__stat { padding: 16px 16px; border: 1px solid var(--hairline); border-radius: var(--radius-l); background: var(--bg-panel); }
-.admin__stat-value { font-size: var(--text-3xl); line-height: var(--lh-3xl); font-weight: 600; letter-spacing: -0.02em; }
-.admin__stat-label { color: var(--text-2); font-size: var(--text-m); margin-top: 2px; }
-.admin__stat-hint { color: var(--text-3); font-size: var(--text-s); line-height: var(--lh-s); margin-top: 2px; }
-.admin__table-wrap { overflow-x: auto; border: 1px solid var(--hairline); border-radius: var(--radius-l); }
-.admin__table { width: 100%; border-collapse: collapse; font-size: var(--text-m); }
-.admin__table th, .admin__table td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--hairline); white-space: nowrap; }
-.admin__table th { color: var(--text-2); font-weight: 600; font-size: var(--text-s); line-height: var(--lh-s); }
-.admin__table tbody tr:last-child td { border-bottom: 0; }
-.admin__num { text-align: right !important; font-variant-numeric: tabular-nums; }
-.admin__badge { margin-left: 6px; background: var(--accent-soft); color: var(--text); }
+/* ---------- server admin: Home's bar, a stat strip, the accounts ---------- */
+
+.admin__main {
+  flex: none;
+  width: 100%;
+  max-width: calc(var(--shelf-max) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: var(--space-4) var(--gutter) 80px;
+  outline: none;
+}
+.admin__head { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); margin-bottom: var(--space-5); }
+.admin__back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0);
+  margin-left: calc(-1 * var(--space-1));
+  padding: var(--space-0) var(--space-1);
+  border-radius: var(--radius-s);
+  color: var(--accent-text);
+  font-size: var(--text-m);
+  line-height: var(--lh-m);
+}
+.admin__back:hover { text-decoration: none; }
+@media (hover: hover) and (pointer: fine) { .admin__back:hover { background: var(--bg-hover); } }
+.admin__back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.admin__title-row { display: flex; align-items: center; gap: var(--space-2); min-width: 0; flex-wrap: wrap; }
+.admin__title { margin: 0 var(--space-1) 0 0; font-size: var(--text-2xl); line-height: var(--lh-2xl); font-weight: 600; letter-spacing: -0.01em; }
+.admin__refresh { color: var(--text-2); }
+.admin__updated { color: var(--text-3); font-size: var(--text-s); line-height: var(--lh-s); font-variant-numeric: tabular-nums; }
+.admin__updated--compact { margin: 0 0 var(--space-3); }
+
+/* the phone's bar: the way back, the title, Refresh */
+.admin-bar__title { flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: var(--text-l); line-height: var(--lh-l); font-weight: 600; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.admin-bar__back { color: var(--accent-text); }
+.shelf-page :is(.admin-bar__back, .admin__refresh):focus-visible { outline: 2px solid transparent; box-shadow: 0 0 0 2px var(--bg-app), 0 0 0 4px var(--accent); }
+
+/* page sections: 32px above a heading, 12px below it */
+.admin__section { margin-top: var(--space-6); }
+.admin__heading { margin: 0 0 var(--space-3); font-size: var(--text-l); line-height: var(--lh-l); font-weight: 600; color: var(--text); }
+.admin__empty { margin: 0; color: var(--text-2); }
+
+/* The stat strip: one card, a grid of 4 × 2 (2 × 4 on a phone); each group of
+   four is a row, and the hairlines between cells line up. */
+.admin__stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--radius-l); background: var(--settings-group); }
+.admin__stats-group { display: contents; }
+.admin__stat { min-width: 0; margin: 0; padding: var(--space-3) var(--space-4); }
+.admin__stat:not(:first-child) { border-left: 1px solid var(--hairline); }
+.admin__stats-group + .admin__stats-group .admin__stat { border-top: 1px solid var(--hairline); }
+.admin__stat > dd { margin: 0; }
+.admin__stat-label { color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin__stat-value { margin-top: var(--space-0); font-size: var(--text-2xl); line-height: var(--lh-2xl); font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.admin__stat-hint { color: var(--text-3); font-size: var(--text-s); line-height: var(--lh-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 760px) {
+  .admin__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin__stat:not(:first-child) { border-left: 0; }
+  .admin__stat:nth-child(even) { border-left: 1px solid var(--hairline); }
+  .admin__stat:nth-child(n + 3) { border-top: 1px solid var(--hairline); }
+}
+@media (max-width: 640px) { .admin__stat { padding: var(--space-2) var(--space-3); } }
+
+/* Tables: a card that scrolls sideways; the first column stays, and a fade says there is more. */
+.admin__table-frame { position: relative; border: 1px solid var(--hairline); border-radius: var(--radius-l); background: var(--settings-group); overflow: hidden; }
+.admin__table-frame::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 24px;
+  background: linear-gradient(to right, transparent, var(--settings-group));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--t-hover) var(--ease-out);
+}
+.admin__table-frame.has-more::after { opacity: 1; }
+.admin__table-wrap { overflow-x: auto; overscroll-behavior-x: contain; }
+.admin__table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--text-m); line-height: var(--lh-m); }
+.admin__table :is(th, td) { padding: var(--space-2) var(--space-3); text-align: left; vertical-align: middle; white-space: nowrap; background: var(--settings-group); }
+.admin__table tbody :is(th, td) { border-top: 1px solid var(--hairline); }
+.admin__table tbody th { font-weight: 500; }
+.admin__table thead th { padding-top: var(--space-2); padding-bottom: var(--space-2); color: var(--text-3); font-size: var(--text-s); line-height: var(--lh-s); font-weight: 500; }
+.admin__table tbody tr { height: 44px; }
+.admin__quiet { color: var(--text-2); }
+.admin__table :is(th, td).admin__num { text-align: right; }
+.admin__num { font-variant-numeric: tabular-nums; }
+.admin__table :is(th, td).admin__open { width: 1px; padding-left: 0; text-align: right; }
+.admin__table :is(th, td).admin__wrap { min-width: 72px; white-space: normal; }
+.admin__open-btn { color: var(--text-3); }
+.admin__over { color: var(--error); }
+/* the row's fill, laid over each cell's own opaque one: the pinned cell covers what scrolls under it */
+.admin__table tbody tr.is-openable { cursor: pointer; }
+@media (hover: hover) and (pointer: fine) {
+  .admin__table tbody tr:hover > :is(th, td) { background-image: linear-gradient(var(--bg-hover), var(--bg-hover)); }
+  .admin__table tbody tr.is-openable:hover .admin__open-btn { color: var(--text); }
+}
+.admin__pin { position: sticky; left: 0; z-index: 1; }
+.admin__table-frame.is-scrolled .admin__pin { box-shadow: 1px 0 0 var(--hairline); }
+
+/* the person: name over address, one cell */
+.admin-person { display: flex; flex-direction: column; min-width: 0; max-width: 280px; }
+.admin-person__name { display: flex; align-items: center; gap: var(--space-1h); min-width: 0; font-weight: 500; }
+.admin-person__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-person__email { overflow: hidden; color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.admin__badge { flex: none; background: var(--accent-soft); color: var(--accent-text); }
+.admin__note { max-width: 28rem; margin-top: var(--space-0); color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); font-weight: 400; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* status shows only where it is not the norm */
+.admin-pills { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
+.admin-pill { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--bg-active); color: var(--text-2); font-size: var(--text-xs); line-height: var(--lh-xs); font-weight: 500; white-space: nowrap; }
+.admin-pill--waiting { background: var(--warn-soft); color: var(--warn-text); }
+.admin-pill--off { background: var(--error-soft); color: var(--error); }
+
+/* the accounts on a narrow screen: a list of two-line rows */
+.admin-list { margin: 0; padding: 0; list-style: none; overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--radius-l); background: var(--settings-group); }
+.admin-list__item { position: relative; }
+.admin-list__item + .admin-list__item::before { content: ''; position: absolute; top: 0; left: var(--space-4); right: 0; height: 1px; background: var(--hairline); pointer-events: none; }
+.admin-list__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 60px;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+button.admin-list__row { cursor: pointer; }
+button.admin-list__row:active { background: var(--bg-hover); }
+@media (hover: hover) and (pointer: fine) { button.admin-list__row:hover { background: var(--bg-hover); } }
+.admin-list__row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.admin-list__text { flex: 1; display: flex; flex-direction: column; gap: var(--space-0); min-width: 0; }
+.admin-list__name { display: flex; align-items: center; gap: var(--space-1h); min-width: 0; font-size: var(--text-l); line-height: var(--lh-l); font-weight: 600; }
+.admin-list__email { overflow: hidden; color: var(--text-2); font-size: var(--text-m); line-height: var(--lh-m); text-overflow: ellipsis; white-space: nowrap; }
+.admin-list .admin-pills { margin-top: var(--space-1); }
+.admin-list__seen { flex: none; align-self: flex-start; padding-top: var(--space-0); color: var(--text-3); font-size: var(--text-s); line-height: var(--lh-s); font-variant-numeric: tabular-nums; }
+.admin-list__chev { flex: none; color: var(--text-3); }
+
 .admin__muted { color: var(--text-3); }
-.admin__note { max-width: 28rem; margin-top: 2px; color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .admin__error { color: var(--error); }
-.admin__foot { color: var(--text-3); font-size: var(--text-s); line-height: var(--lh-s); margin-top: 12px; }
-.admin__card p { margin: 6px 0 0; font-size: var(--text-s); line-height: var(--lh-s); }
-.admin__clients-lead { margin: 0 0 8px; font-size: var(--text-s); line-height: var(--lh-s); }
-.admin__support-form { margin-top: 8px; max-width: 560px; }
-.admin__support-row { display: flex; gap: 8px; margin-top: 4px; }
-.admin__support-row .btn { height: var(--control-l); }
-.admin__support-row .input { flex: 1; min-width: 0; height: var(--control-l); }
-.admin .home__inner { max-width: 1280px; }
-.admin__notice { padding: 8px 12px; border: 1px solid var(--hairline); border-radius: var(--radius-l); background: color-mix(in srgb, var(--ok) 10%, var(--bg-panel)); }
-.admin__status { font-size: var(--text-s); line-height: var(--lh-s); }
-.admin__status--off { padding: 1px 6px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--error) 14%, transparent); color: var(--error); font-weight: 600; }
-.admin__status--waiting { padding: 1px 6px; border-radius: var(--radius-pill); background: var(--warn-soft); color: var(--warn-text); font-weight: 600; white-space: nowrap; }
-.admin-account__facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0 0 16px; font-size: var(--text-m); }
-.admin-account__facts dt { color: var(--text-2); }
-.admin-account__facts dd { margin: 0; overflow-wrap: anywhere; }
-.admin-account__actions { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.admin-account__actions li { display: grid; grid-template-columns: 10.5rem 1fr; gap: 12px; align-items: center; }
-.admin-account__actions .btn { justify-content: center; }
-.admin-account__actions span { color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); }
-@media (max-width: 480px) { .admin-account__actions li { grid-template-columns: 1fr; gap: 4px; } }
-.admin-account__check, .admin-account__choice label { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 8px; font-size: var(--text-m); line-height: var(--lh-m); }
-.admin-account__check input, .admin-account__choice input { margin-top: 4px; flex-shrink: 0; }
-.admin-account__choice { border: 0; margin: 0 0 6px; padding: 0; min-width: 0; }
-.admin-account__choice legend { padding: 0; margin: 0 0 8px; font-size: var(--text-m); }
-.modal .admin-account__heir { margin: -2px 0 8px 24px; width: calc(100% - 24px); }
-.admin-account__type { display: block; margin: 6px 0 4px; }
-.admin-account__link { display: flex; gap: 8px; }
+.admin__notice { margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-l); background: color-mix(in srgb, var(--ok) 10%, var(--bg-panel)); }
+.admin__section .admin__notice, .admin__section .admin__error { margin: var(--space-2) 0 0; }
+.admin__foot { margin: var(--space-6) 0 0; color: var(--text-3); font-size: var(--text-s); line-height: var(--lh-s); }
+
+/* Server: the support contact edits in place, at the page's 32px */
+.admin-support-form .input, .admin-support-form .btn { height: var(--control-l); }
+.admin-support-form__clear { margin-right: auto; }
+@media (min-width: 641px) { .admin .settings-row--long .settings-row__value { max-width: 360px; } }
+
+/* denied: the reason and the way out, close together */
+.admin-denied { gap: var(--space-2); }
+.admin-denied .btn { margin-top: var(--space-3); }
+
+/* Manage: the facts as one line under the name, then the actions as rows */
+.admin-account__email { margin: 0; color: var(--text-2); overflow-wrap: anywhere; }
+.admin-account__meta { margin: var(--space-0) 0 var(--space-4); color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); }
+/* a fact never breaks inside, and a wrapped line never starts with its dot */
+.admin-account__meta > span { white-space: nowrap; }
+.admin-account__meta > span + span::before { content: none; }
+.admin-account__meta > span:not(:last-child)::after { content: '·'; margin-left: var(--space-1h); }
+.admin-account__note { margin: 0 0 var(--space-4); padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--bg-hover); }
+.admin-account__note figcaption { color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); }
+.admin-account__note blockquote { margin: var(--space-0) 0 0; overflow-wrap: anywhere; }
+.admin-account-dialog .settings-row__control .btn { flex: none; }
+/* the confirmations' action row ends the body: the body's own bottom padding would double it */
+.admin-account-dialog .modal__body:has(.modal__row) { padding-bottom: 0; }
+.admin-account-dialog .modal__row { bottom: 0; margin-bottom: 0; }
+.admin-account__check, .admin-account__choice label { display: flex; gap: var(--space-2); align-items: flex-start; margin: 0 0 var(--space-2); font-size: var(--text-m); line-height: var(--lh-m); }
+.admin-account__check input, .admin-account__choice input { margin-top: var(--space-0); flex-shrink: 0; }
+.admin-account__choice { border: 0; margin: 0 0 var(--space-1h); padding: 0; min-width: 0; }
+.admin-account__choice legend { padding: 0; margin: 0 0 var(--space-2); font-size: var(--text-m); }
+.modal .admin-account__heir { margin: calc(-1 * var(--space-0)) 0 var(--space-2) var(--space-5); width: calc(100% - var(--space-5)); }
+.admin-account__type { display: block; margin: var(--space-1h) 0 var(--space-1); }
+.admin-account__link { display: flex; gap: var(--space-2); }
 .admin-account__link .input { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: var(--text-s); line-height: var(--lh-s); }
+
+/* the Accounts heading carries the count still waiting for approval */
+.admin__section-head { display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-3); }
+.admin__section-head .admin__heading { margin: 0; }
+.admin__count { font-weight: 600; font-variant-numeric: tabular-nums; }
+.admin-list__meta { color: var(--text-3); font-size: var(--text-s); line-height: var(--lh-s); }
+/* Refresh spins while a refresh someone asked for is under way */
+.is-spinning svg { animation: spin 700ms linear infinite; }
+@media (prefers-reduced-motion: reduce) { .is-spinning svg { animation: none; opacity: 0.5; } }
+/* the phone bar is a solid surface once rows pass under it */
+@media (max-width: 640px) { .admin-bar.is-scrolled { --bar-fill: color-mix(in srgb, var(--bg-app) 96%, transparent); } }
+/* a narrower window: the table gives up padding and the person column's width first */
+@media (max-width: 1199px) {
+  .admin__table :is(th, td) { padding-left: var(--space-2); padding-right: var(--space-2); }
+  .admin__table .admin__pin { padding-left: var(--space-3); }
+  .admin-person { max-width: 200px; }
+}
+/* on a phone the saved check sits in the row's edge, so a long value's Edit stays at the end */
+@media (max-width: 640px) {
+  .settings-row--long .settings-row__control { position: relative; }
+  .settings-row--long .settings-row__saved { position: absolute; right: calc(-1 * var(--space-3)); margin: 0; }
+}
 
 /* a lazily loaded page, for the moment before its code arrives */
 .page-loading { min-height: 100%; background: var(--bg-app); }
