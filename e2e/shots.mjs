@@ -117,7 +117,8 @@ for (const scheme of ['light', 'dark']) {
     await p.waitForSelector('canvas.pdf-page', { timeout: 120000 }).catch(() => {});
     await p.getByTestId('pdf-status').getByText(/Typeset in/).waitFor({ timeout: 120000 }).catch(() => {});
     await p.waitForSelector('canvas.pdf-page', { timeout: 120000 }).catch(() => {});
-    await p.getByTestId('tab-more').click();
+    // a tab of its own when the sidebar has room, else in More
+    if (!(await p.getByTestId('tab-plugin:zotero').isVisible())) await p.getByTestId('tab-more').click();
     await p.getByTestId('tab-plugin:zotero').click();
     await p.waitForTimeout(400);
   });

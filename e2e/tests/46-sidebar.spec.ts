@@ -6,13 +6,16 @@ const put = (request: import('@playwright/test').APIRequestContext, id: string, 
 
 /**
  * The sidebar keeps its own tabs (Files, Search, History, Cite, Review) and
- * one More menu for the other panels; it folds to a rail and remembers that,
- * and its divider sets its width (#193).
+ * one More menu for the other panels when the row runs out of room; the
+ * toolbar's toggle folds it away and it remembers that, and its divider sets
+ * its width (#193).
  */
 test.describe('sidebar', () => {
   test('Files, Search, History, Cite and Review are tabs; the other panels are in More', async ({ page, request }) => {
     const id = await createProject(request, 'Sidebar Tabs');
     try {
+      // wide enough for every panel's tab, whatever the default width
+      await page.addInitScript(() => { if (!localStorage.getItem('aldine.sidebarWidth')) localStorage.setItem('aldine.sidebarWidth', '300'); });
       await openProject(page, id);
       await expect(page.getByTestId('tab-plugin:references')).toBeVisible({ timeout: 15_000 });
       // every tab is an icon named in its label and tooltip
@@ -20,18 +23,19 @@ test.describe('sidebar', () => {
         await expect(page.getByTestId(t)).toHaveAttribute('aria-label', name);
         await expect(page.getByTestId(t)).toHaveText('');
       }
-      // nothing in the row is cut at the default width
+      // nothing in the row is cut
       const cut = await page.locator('.sidebar__tabs > *').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).length);
       expect(cut).toBe(0);
-      // at the narrowest sidebar the icons give way and Hide stays in the row
+      // a 300px sidebar has room for every panel; the narrowest keeps the
+      // five and puts the rest in More, with nothing pushed out of the row
+      await expect(page.getByTestId('tab-plugin:zotero')).toBeVisible();
+      await expect(page.getByTestId('tab-more')).toHaveCount(0);
       await page.evaluate(() => localStorage.setItem('aldine.sidebarWidth', '180'));
       await page.reload();
       await expect(page.getByTestId('tab-files')).toBeVisible({ timeout: 15_000 });
       const row = (await page.locator('.sidebar__tabs').boundingBox())!;
-      const hide = (await page.getByTestId('sidebar-collapse').boundingBox())!;
-      expect(hide.x + hide.width).toBeLessThanOrEqual(row.x + row.width);
-      await page.evaluate(() => localStorage.removeItem('aldine.sidebarWidth'));
-      await page.reload();
+      const more = (await page.getByTestId('tab-more').boundingBox())!;
+      expect(more.x + more.width).toBeLessThanOrEqual(row.x + row.width);
       await expect(page.getByTestId('tab-plugin:references')).toBeVisible({ timeout: 15_000 });
       // History is one click away, where Overleaf people look for it
       await expect(page.getByTestId('tab-history')).toBeVisible();
@@ -57,7 +61,7 @@ test.describe('sidebar', () => {
     } finally { await cleanup(request, id); }
   });
 
-  test('the sidebar folds to a rail and stays folded after a reload', async ({ page, request }) => {
+  test('the sidebar folds away and stays folded after a reload', async ({ page, request }) => {
     const id = await createProject(request, 'Sidebar Fold');
     try {
       await openProject(page, id);
@@ -141,7 +145,7 @@ test.describe('sidebar', () => {
       expect(await width()).toBe(230);
       expect(await page.evaluate(() => localStorage.getItem('aldine.sidebarWidth'))).toBeNull();
 
-      // Folded to the rail there is nothing to drag.
+      // Folded away there is nothing to drag.
       await page.getByTestId('sidebar-collapse').click();
       await expect(divider).toHaveCount(0);
       await page.getByTestId('sidebar-expand').click();
@@ -262,7 +266,7 @@ test.describe('sidebar', () => {
       await page.getByTestId('tab-plugin:zotero').click();
       await expect(page.getByTestId('zotero-panel')).toBeVisible();
       // narrowed by hand, the tabs that no longer fit move back into More
-      await page.evaluate(() => { const s = document.querySelector<HTMLElement>('[data-testid="sidebar"]')!; s.style.setProperty('--sidebar-w', '230px'); });
+      await page.evaluate(() => { const s = document.querySelector<HTMLElement>('[data-testid="sidebar"]')!; s.style.setProperty('--sidebar-w', '180px'); });
       await expect(page.getByTestId('tab-more')).toBeVisible();
       await expect(page.getByTestId('tab-more')).toHaveAttribute('aria-label', 'More panels: Zotero');
       const cut = await page.locator('.sidebar__tabs > *').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).length);

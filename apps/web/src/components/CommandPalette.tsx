@@ -32,12 +32,14 @@ interface Props {
 }
 
 /** The palette's visible door: a search field in the toolbar that names its shortcut. */
-export function PaletteTrigger({ onOpen, label }: { onOpen(): void; label: string }) {
+export function PaletteTrigger({ onOpen, label, shortLabel = 'Search' }: { onOpen(): void; label: string; shortLabel?: string }) {
   const keys = useShortcutLabel('palette');
   return (
     <button type="button" className="search-field palette-trigger" onClick={onOpen} data-testid="palette-open" aria-label={`${label} (${keys})`} aria-haspopup="dialog">
       <IconSearch />
-      <span className="palette-trigger__label">{label}</span>
+      {/* a field too narrow for the whole label says the short one, never half of the long one */}
+      <span className="palette-trigger__label palette-trigger__label--long" aria-hidden="true">{label}</span>
+      <span className="palette-trigger__label palette-trigger__label--short" aria-hidden="true">{shortLabel}</span>
       <kbd className="kbd palette-trigger__kbd">{keys}</kbd>
     </button>
   );

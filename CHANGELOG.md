@@ -389,6 +389,50 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
     and Delete is red only on its final confirmation.
   - The support contact and assistant client registration are rows in a
     Server card; the contact is edited in place.
+- Editor frame, from the same audit:
+  - The toolbar is three groups: back, the sidebar toggle, the project's
+    name and branch on the left; Source/Visual on the window's centre,
+    where it stays whatever the name; search, Share, Settings, Comment,
+    the layout and Typeset on the right. Every control is 28 px tall, Share,
+    Settings and Comment have no fill until the pointer is on them, and
+    Settings and Comment are icons with their names and the comment
+    shortcut in the tooltip; the settings icon is a cog. Typeset is the only
+    filled button. Short of room the search field narrows first and then says
+    only "Search".
+  - Someone joining the project appears left of Share, growing in; the
+    search field makes room and no button moves.
+  - The open files are the editor's header, with one file as with many:
+    opening a second file no longer adds a row and moves the code down, and
+    the path row under the tabs is gone. A tab shows its folder in grey
+    before the file name; a long name is cut at the end of its tab, and many
+    tabs narrow before the strip scrolls, fading at the edge that hides
+    more. Saved, the typeset's state and Find end the same row. Visual's
+    formatting buttons sit in the same row when the editor is wide enough
+    and in a row under it otherwise; a preview's zoom has a row of its own.
+  - The tabs are one Tab stop: the arrow keys, Home and End move between
+    them, Enter opens one and Delete closes it.
+  - The sidebar's tabs, the editor's tabs and the PDF's header are one band
+    of the same height, with one rule across the window.
+  - The sidebar has one button in the toolbar, in the same place when the
+    sidebar is hidden, which keeps the keyboard and tells a screen reader
+    whether the sidebar is shown; the 38 px strip that held
+    Show the sidebar is gone, so the editor uses the whole width. With the
+    button out of the sidebar's tab row, that row has room for another
+    panel's tab before More.
+  - The preview opens at 36 % of the window (420 to 640 px) instead of 40 %,
+    and the dividers leave the code at least 400 px (a third of a narrower
+    window), so at 1440 px the code has about 80 columns. A width you
+    dragged to is kept. The preview's header keeps the word count down to
+    a 500 px pane; Jump's shortcut gives way first.
+  - A divider no longer flashes blue when the pointer crosses it: it turns
+    grey after a moment, and blue only while it is held or has the keyboard.
+  - Opening a project shows the editor's frame (the toolbar with Back, the
+    sidebar, both pane headers) after a moment instead of an empty page, a
+    screen reader hears "Opening project…", and the content fades in. Once the file has loaded, the caret is in
+    the code, unless a link asked for another place or a finger is the
+    pointer.
+  - Enter in the project's name saves it and Escape puts it back; either
+    way the keyboard stays on the name.
 
 ## [1.26.0] — 2026-11-26
 

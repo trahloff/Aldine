@@ -36,7 +36,7 @@ test.describe('keyboard shortcut settings', () => {
       await expect(page.getByTestId('shortcut-reset-comment')).toBeVisible();
       await page.getByTestId('settings-close').click();
 
-      await expect(page.getByTestId('add-comment')).toContainText(MOD_E);
+      await expect(page.getByTestId('add-comment')).toHaveAttribute('data-tip-keys', MOD_E);
       await selectPlaceholder(page);
       await page.keyboard.press(`${mod}+Shift+m`);
       await expect(page.getByTestId('comment-composer')).toHaveCount(0);
@@ -45,7 +45,7 @@ test.describe('keyboard shortcut settings', () => {
       await page.keyboard.press('Escape');
 
       await page.reload();
-      await expect(page.getByTestId('add-comment')).toContainText(MOD_E, { timeout: 15_000 });
+      await expect(page.getByTestId('add-comment')).toHaveAttribute('data-tip-keys', MOD_E, { timeout: 15_000 });
 
       await page.getByTestId('project-settings-open').click();
       await page.getByTestId('settings-tab-shortcuts').click();

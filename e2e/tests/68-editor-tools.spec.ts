@@ -328,7 +328,8 @@ test.describe('editor tools', () => {
       await expect(name).toHaveText('Name Escape draft');
       await page.keyboard.press('Escape');
       await expect(name).toHaveText('Name Escape');
-      await expect(name).not.toBeFocused();
+      // the keyboard stays on the name, so it can be edited again or left with Tab
+      await expect(name).toBeFocused();
       await page.waitForTimeout(300);
       expect((await (await request.get(`/api/projects/${id}`)).json()).name).toBe('Name Escape');
 

@@ -44,15 +44,3 @@ export function renameTabs(tabs: readonly string[], from: string, to: string): s
   const moved = tabs.map((p) => (p === from ? to : p.startsWith(`${from}/`) ? to + p.slice(from.length) : p));
   return [...new Set(moved)];
 }
-
-/** What each tab shows: the file name, with as much of its folder as tells two same-named files apart. */
-export function tabLabels(tabs: readonly string[]): string[] {
-  const parts = tabs.map((p) => p.split('/'));
-  return parts.map((segs, i) => {
-    for (let n = 1; n <= segs.length; n++) {
-      const tail = segs.slice(-n).join('/');
-      if (!parts.some((o, j) => j !== i && o.slice(-n).join('/') === tail)) return tail;
-    }
-    return tabs[i];
-  });
-}

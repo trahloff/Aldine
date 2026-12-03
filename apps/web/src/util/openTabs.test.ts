@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closeTab, loadTabs, MAX_TABS, renameTabs, saveTabs, tabLabels, withTab } from './openTabs';
+import { closeTab, loadTabs, MAX_TABS, renameTabs, saveTabs, withTab } from './openTabs';
 import { makeSafeStore } from './safeStorage';
 
 const memory = () => {
@@ -32,10 +32,6 @@ describe('open tabs', () => {
   it('follows a renamed file or folder in place', () => {
     expect(renameTabs(['main.tex', 'ch/a.tex', 'ch/b.tex', 'chx.tex'], 'ch', 'chapters')).toEqual(['main.tex', 'chapters/a.tex', 'chapters/b.tex', 'chx.tex']);
     expect(renameTabs(['a.tex', 'b.tex'], 'a.tex', 'c.tex')).toEqual(['c.tex', 'b.tex']);
-  });
-
-  it('labels same-named files with enough of their folder', () => {
-    expect(tabLabels(['main.tex', 'a/intro.tex', 'b/intro.tex', 'x/y/z.tex'])).toEqual(['main.tex', 'a/intro.tex', 'b/intro.tex', 'z.tex']);
   });
 
   it('keeps the strip per project and branch, and survives junk', () => {

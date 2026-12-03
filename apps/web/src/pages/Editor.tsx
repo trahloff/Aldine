@@ -29,7 +29,7 @@ import FileTabs from '../components/FileTabs';
 import { PluginHost, PluginPanel, type PluginErrorsAction, type PluginCommand, type PluginConfirm } from '../plugins/host';
 import { hintFor, offersUnicodeEngine } from '../editor/errorHints';
 import { unicodeFontPlan, type UnicodeFontPlan } from '../editor/unicodeFont';
-import { IconChevronDown, IconChevronLeft, IconChevronRight, IconComment, IconDownload, IconEllipsis, IconMoon, IconFiles, IconBook, IconHistory, IconQuote, IconRun, IconSpark, IconLayoutBoth, IconLayoutEditor, IconLayoutPdf, IconSearch, IconSidebar, IconToSource } from '../components/Icons';
+import { IconChevronDown, IconChevronLeft, IconChevronRight, IconComment, IconDownload, IconEllipsis, IconGear, IconMoon, IconFiles, IconBook, IconHistory, IconQuote, IconRun, IconSpark, IconLayoutBoth, IconLayoutEditor, IconLayoutPdf, IconSearch, IconSidebar, IconToSource } from '../components/Icons';
 import CommandPalette, { Command, PaletteTrigger } from '../components/CommandPalette';
 import ConnectClaudeModal from '../components/ClaudeConnect';
 import { invalidateBibCache, invalidateLabelCache } from '../editor/latexExtras';
@@ -111,15 +111,21 @@ const SIDEBAR_WIDTH = 'aldine.sidebarWidth';
 const SIDEBAR_DEFAULT = 230;
 const SIDEBAR_MIN = 180;
 const SIDEBAR_MAX = 520;
-/** What the two dividers always leave the code editor between them. */
-const EDITOR_MIN = 270;
+/** What the two dividers always leave the code editor between them: about
+ *  60 columns of code, or a third of a narrower window, so a tablet's
+ *  dividers still have room to move. */
+const editorMin = () => Math.min(400, Math.round(window.innerWidth * 0.35));
 /** The room the preview leaves for the sidebar: its width, and never less than
  *  the default, so a narrow or hidden sidebar doesn't let the preview take
  *  space that showing or widening it again would need. */
 const sidebarRoom = (w: number) => Math.max(SIDEBAR_DEFAULT, w);
 /** The preview's width in px, once someone has dragged its divider. */
 const PDF_WIDTH = 'aldine.pdfWidth';
-const pdfDefault = () => Math.max(360, Math.round(window.innerWidth * 0.4));
+/** The preview's width until someone drags it: a third of the window or a
+ *  little more, so the code beside it keeps about 80 columns at 1440px. */
+const pdfDefault = () => Math.min(640, Math.max(420, Math.round(window.innerWidth * 0.36)));
+/** The editor width from which Visual's formatting buttons fit in its header beside a few tabs. */
+const FORMAT_IN_HEADER_MIN = 640;
 /** Source or Visual, the last one this browser chose; Source until then. */
 const EDITOR_MODE = 'aldine.editorMode';
 /** Vim keybindings in the code editor, '1' when on. */
@@ -222,9 +228,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const [resizing, setResizing] = useState(false);
   // Floor the upper bound so a narrow window can't push it below the 280
   // minimum (which would invert the clamp and collapse the pane).
-  const pdfMax = Math.max(360, window.innerWidth - sidebarRoom(sidebarWidth) - EDITOR_MIN);
+  const pdfMax = Math.max(360, window.innerWidth - sidebarRoom(sidebarWidth) - editorMin());
   const clampPdfWidth = (w: number) => Math.min(Math.max(280, w), pdfMax);
-  const sidebarMax = Math.max(SIDEBAR_MIN, Math.min(SIDEBAR_MAX, window.innerWidth - pdfWidth - EDITOR_MIN));
+  const sidebarMax = Math.max(SIDEBAR_MIN, Math.min(SIDEBAR_MAX, window.innerWidth - pdfWidth - editorMin()));
   // Both panes keep an absolute width, so shrinking the window would otherwise
   // leave them wider than the room for them and squeeze the editor away. The
   // preview gives way first, then the sidebar; a remembered sidebar width
@@ -232,9 +238,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   useEffect(() => {
     const fit = () => {
       const chosen = sidebarChosen.current;
-      const pdf = Math.min(pdfChosen.current, Math.max(280, window.innerWidth - sidebarRoom(chosen) - EDITOR_MIN));
+      const pdf = Math.min(pdfChosen.current, Math.max(280, window.innerWidth - sidebarRoom(chosen) - editorMin()));
       setPdfWidth(pdf);
-      setSidebarWidth(Math.min(chosen, Math.max(SIDEBAR_MIN, window.innerWidth - pdf - EDITOR_MIN)));
+      setSidebarWidth(Math.min(chosen, Math.max(SIDEBAR_MIN, window.innerWidth - pdf - editorMin())));
     };
     fit();
     window.addEventListener('resize', fit);
@@ -330,7 +336,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // Phones show the sidebar as an overlay over the code: it starts folded
   // unless there is no file to show, opening a file or a deep link to a line
   // folds it, and the toolbar button restores it.
-  // Wider screens collapse it to a rail by choice, remembered per browser.
+  // Wider screens fold it away by choice, with the toolbar's toggle,
+  // remembered per browser.
   const [sidebarHidden, setSidebarHidden] = useState(() => {
     try { return window.matchMedia('(max-width: 640px)').matches || safeStorage.get(SIDEBAR_HIDDEN) === '1'; } catch { return false; }
   });
@@ -398,11 +405,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       const extra = pluginPanels.filter((p) => !PINNED_PANELS.includes(p.id)).length;
       const first = row.querySelector<HTMLElement>('.sidebar__tab--icon');
       const collapse = row.querySelector<HTMLElement>('.sidebar__collapse');
-      if (!extra || !first || !collapse) { setExtraTabs(0); return; }
+      if (!extra || !first) { setExtraTabs(0); return; }
       const style = getComputedStyle(row);
       // a slot is a tab's basis plus the gap; a shrunk tab's width would overcount
       const slot = (parseFloat(getComputedStyle(first).flexBasis) || first.offsetWidth) + (parseFloat(style.columnGap) || 0);
-      const room = row.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - collapse.offsetWidth;
+      const room = row.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - (collapse?.offsetWidth ?? 0);
       const fixed = row.querySelectorAll('.sidebar__tab--icon:not([data-overflow])').length;
       const free = Math.floor(room / slot) - fixed;
       // the More button takes a slot itself, so it only pays off for two or more
@@ -412,7 +419,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     const observer = new ResizeObserver(measure);
     observer.observe(row);
     return () => observer.disconnect();
-  }, [pluginPanels, runnerEnabled]);
+  }, [pluginPanels, runnerEnabled, phone]);
   const [mode, setMode] = useState<EditorMode>(() => {
     return safeStorage.get(EDITOR_MODE) === 'visual' ? 'visual' : 'source';
   });
@@ -496,6 +503,27 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // place (ProjectUnavailable); once open, a reload that fails keeps the
   // editor. An ended session is shown in place either way.
   const [loadError, setLoadError] = useState<ProjectLoadError | null>(null);
+  // The frame stands in for the project after a moment (a fast load shows
+  // nothing in between), and the editor fades in over it when it had.
+  const [waited, setWaited] = useState(false);
+  // Visual's formatting buttons stay in the header beside the tabs while the
+  // editor is wide enough for both, and take a row of their own below that,
+  // so switching modes moves the code only in a narrow editor.
+  const [editorWide, setEditorWide] = useState(true);
+  const editorObserver = useRef<ResizeObserver | null>(null);
+  const editorPaneRef = useCallback((el: HTMLElement | null) => {
+    editorObserver.current?.disconnect();
+    editorObserver.current = null;
+    if (!el) return;
+    editorObserver.current = new ResizeObserver(() => setEditorWide(el.clientWidth >= FORMAT_IN_HEADER_MIN));
+    editorObserver.current.observe(el);
+  }, []);
+  const loaded = !!project;
+  useEffect(() => {
+    // once loaded, the fade is over: files opened later appear at once
+    const t = loaded ? setTimeout(() => setWaited(false), 200) : setTimeout(() => setWaited(true), 150);
+    return () => clearTimeout(t);
+  }, [loaded]);
   const [loadTry, setLoadTry] = useState(0);
   const openedRef = useRef<string | null>(null);
   // The session ended while the project was open: the sign-in comes up over
@@ -592,6 +620,18 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const deepLinkRef = useRef(params.has('file') || params.has('line')
     ? { file: params.get('file') || '', line: Math.floor(Number(params.get('line'))) || null }
     : null);
+  // Opening a project puts the caret in the code once the document is there,
+  // unless a link asked for a place, a finger is the pointer, or something
+  // else already has the keyboard.
+  const landedRef = useRef(deepLinkRef.current != null || params.has('comment') || params.has('reopen'));
+  useEffect(() => {
+    if (landedRef.current || !sync?.state.loaded) return;
+    landedRef.current = true;
+    try { if (!window.matchMedia('(pointer: fine)').matches) return; } catch { return; }
+    const at = document.activeElement;
+    if (at && at !== document.body) return;
+    codeRef.current?.focus();
+  }, [sync]);
   // Back from a host's OAuth connect (?remote=<host>&reopen=publish|access):
   // the dialog it started from opens again once the project has loaded.
   const reopenRef = useRef((() => {
@@ -2174,7 +2214,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       setCopying(false);
     }
   };
-  if (!project) return loadError ? <ProjectUnavailable projectId={id} error={loadError} onRetry={() => setLoadTry((n) => n + 1)} /> : <div className="editor-shell" />;
+  if (!project) {
+    if (loadError) return <ProjectUnavailable projectId={id} error={loadError} onRetry={() => setLoadTry((n) => n + 1)} />;
+    return waited ? <EditorFrame sidebar={!sidebarHidden && !phone} preview={shown !== 'editor'} editor={shown !== 'pdf'} pdfWidth={pdfWidth} sidebarWidth={sidebarWidth} onBack={() => navigate(homeReturn(safeSession.get(HOME_RETURN_KEY)))} /> : <div className="editor-shell" />;
+  }
 
   /** Signed in again over the editor: everything that was refused asks again. */
   const resumeSession = (u: AuthUser) => {
@@ -2275,135 +2318,164 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   };
 
   return (<>
-    <div className="editor-shell" data-testid="editor-shell" inert={sessionEnded || undefined}>
+    <div className={`editor-shell${waited ? ' editor-shell--arrived' : ''}`} data-testid="editor-shell" inert={sessionEnded || undefined}>
       <PluginHost ctx={pluginCtx} onPanels={setPluginPanels} onErrorsActions={setPluginActions} onCommands={setPluginCommands} files={files} />
       <header className="toolbar" aria-label="Project toolbar">
-        <button className="btn btn--ghost" onClick={() => leaving(() => navigate(homeReturn(safeSession.get(HOME_RETURN_KEY))))} data-tip="Back to projects" aria-label="Back to projects" data-testid="back-to-projects"><IconChevronLeft /></button>
-        <span
-          className="toolbar__name"
-          contentEditable={(canSync && !locked) || undefined}
-          role={canSync && !locked ? 'textbox' : undefined}
-          aria-label={canSync && !locked ? 'Project name' : undefined}
-          data-tip={viewOnly ? 'You can view this project, not rename it' : canSync ? undefined : 'Only the owner and collaborators can rename this project'}
-          // read-only, the name still takes focus, so the keyboard reaches why
-          tabIndex={viewOnly || !canSync ? 0 : undefined}
-          suppressContentEditableWarning
-          data-testid="project-name"
-          onBlur={(e) => renameProject(e.currentTarget, e.currentTarget.textContent || '')}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLElement).blur(); }
-            // the name as it was, and nothing for the blur to save
-            if (e.key === 'Escape') { e.preventDefault(); e.currentTarget.textContent = project.name; e.currentTarget.blur(); }
-          }}
-        >
-          {project.name}
-        </span>
-        {/* Syncing is members-only and publishing is owner-only server-side —
-            don't offer either to someone here on a share link. */}
-        {project.remote && canSync && !locked ? (
-          <RemoteSync
-            projectId={id}
-            link={project.remote}
-            autopush={!!project.autopush}
-            isOwner={isProjectOwner}
-            current={branch}
-            manual={!!project.manualCommits}
-            reopenAccess={reopenAccess}
-            onSwitch={switchBranch}
-            onChanged={() => { loadProject(); loadFiles(); }}
-            onPulled={() => { loadFiles(); loadProject(); }}
-            onAutopushChange={() => loadProject()}
-            onOpenSettings={() => setSettingsOpen(true)}
-            onReopened={() => setReopenAccess(false)}
-          />
-        ) : (
-          <BranchMenu
-            projectId={id}
-            current={branch}
-            onSwitch={switchBranch}
-            onChanged={() => { loadProject(); loadFiles(); }}
-            onPublish={!project.remote && isProjectOwner && !locked ? () => setPublishOpen(true) : undefined}
-            readOnly={locked || asGuest}
-            manual={!!project.manualCommits}
-          />
-        )}
-        {visualFile && (
-          <Segmented
-            className="toolbar__wide"
-            label="Editing mode"
-            testId="mode-toggle"
-            value={mode}
-            onChange={(m, keyboard) => switchMode(m, keyboard)}
-            options={[
-              { value: 'source', label: 'Source', testId: 'mode-source' },
-              { value: 'visual', label: 'Visual', testId: 'mode-visual' },
-            ]}
-          />
-        )}
-        <div className="toolbar__spacer" />
-        <PaletteTrigger label="Search files and commands" onOpen={() => setPaletteOpen(true)} />
-        <button className="btn toolbar__wide" onClick={() => setShareOpen(true)} data-testid="share-project" data-tip={canManageSharing ? 'Invite collaborators, share by link, download the PDF or the source' : 'Download the PDF or the source'}>Share</button>
-        <button className="btn toolbar__wide" onClick={() => setSettingsOpen(true)} data-testid="project-settings-open" data-tip="Project settings: compiler, main document, TeX Live">Settings</button>
-        {!noComments && (
-          <button className="btn toolbar__wide" onClick={startComment} data-testid="add-comment" {...tip('Comment on the selected text', chordFor('comment'))}>
-            Comment <kbd className="kbd toolbar__kbd" aria-hidden="true">{keys.comment}</kbd>
-          </button>
-        )}
-        <Presence rows={presenceRows(users, peers, activeFile, identity)} onJump={jumpToPeer} />
-        <Segmented
-          className="layout-toggle toolbar__wide"
-          label="Layout"
-          testId="pane-layout"
-          value={shown}
-          onChange={(l) => chooseLayout(l)}
-          options={LAYOUTS.map((l) => {
-            const Icon = LAYOUT_ICONS[l.id];
-            return { value: l.id, label: <Icon />, ariaLabel: l.label, testId: `layout-${l.id}`, extra: tip(l.title) };
-          })}
-        />
-        {!asGuest && <div className="split" role="group" aria-label="Typeset">
-          <button
-            type="button"
-            className="split__main"
-            onClick={() => doCompile()}
-            disabled={compile.status === 'compiling'}
-            aria-busy={compile.status === 'compiling' || undefined}
-            aria-label="Typeset"
-            data-testid="typeset-button"
-            {...(sameChord(chordFor('typeset'), TYPESET_ENTER) ? tip('Typeset', TYPESET_ENTER) : tip('Typeset', chordFor('typeset'), TYPESET_ENTER))}
+        <div className="toolbar__lead">
+          <button className="btn btn--ghost btn--icon" onClick={() => leaving(() => navigate(homeReturn(safeSession.get(HOME_RETURN_KEY))))} data-tip="Back to projects" aria-label="Back to projects" data-testid="back-to-projects"><IconChevronLeft /></button>
+          {/* One toggle in one place for both states, so focus stays on it; a
+              phone's sidebar is an overlay with its own close button. */}
+          {!phone && (
+            <button
+              className="btn btn--ghost btn--icon"
+              onClick={() => setSidebar(!sidebarHidden)}
+              aria-label="Sidebar"
+              aria-expanded={!sidebarHidden}
+              aria-controls="editor-sidebar"
+              data-tip-disclosure=""
+              data-tip={sidebarHidden ? 'Show the sidebar' : 'Hide the sidebar'}
+              data-testid={sidebarHidden ? 'sidebar-expand' : 'sidebar-collapse'}
+            >
+              <IconSidebar />
+            </button>
+          )}
+          <span
+            className="toolbar__name"
+            contentEditable={(canSync && !locked) || undefined}
+            role={canSync && !locked ? 'textbox' : undefined}
+            aria-label={canSync && !locked ? 'Project name' : undefined}
+            data-tip={viewOnly ? 'You can view this project, not rename it' : canSync ? undefined : 'Only the owner and collaborators can rename this project'}
+            // read-only, the name still takes focus, so the keyboard reaches why
+            tabIndex={viewOnly || !canSync ? 0 : undefined}
+            suppressContentEditableWarning
+            data-testid="project-name"
+            onBlur={(e) => renameProject(e.currentTarget, e.currentTarget.textContent || '')}
+            onKeyDown={(e) => {
+              // saved where it is: the keyboard stays on the name, as it does for Escape
+            if (e.key === 'Enter') { e.preventDefault(); void renameProject(e.currentTarget, e.currentTarget.textContent || ''); }
+              // the name as it was, and the keyboard stays on it
+              if (e.key === 'Escape') { e.preventDefault(); e.currentTarget.textContent = project.name; }
+            }}
           >
-            <span className="typeset-label">Typeset</span>
-            {compile.status === 'compiling' ? <span className="spinner typeset-spinner" /> : null}
-          </button>
-          <MenuButton
-            className="split__more"
-            label="Typeset options"
-            ariaLabel="Typeset options"
-            tip="Typeset options"
-            placement="bottom-end"
-            testId="typeset-options"
-            menuTestId="typeset-options-menu"
-            sheetTitle="Typeset"
-            items={[
-              { id: 'clean', label: 'Typeset from scratch', detail: 'Clears build files, keeps your sources.', onSelect: () => doCompile(0, { clean: true }), testId: 'typeset-clean' },
-              { kind: 'separator' },
-              { id: 'presubmission', label: 'Check before submission…', onSelect: () => setPresubOpen(true), testId: 'typeset-presubmission' },
-            ]}
-          >
-            <IconChevronDown />
-          </MenuButton>
-        </div>}
-        {asGuest && <button className="btn toolbar__wide" onClick={leaveAsGuest} data-testid="guest-leave" data-tip="Stop being a guest in this project">Leave project</button>}
-        <button
-          className="btn btn--ghost toolbar__more"
-          onClick={(e) => setMoreOpen({ keyboard: e.detail === 0 })}
-          aria-label="More"
-          aria-haspopup="dialog"
-          data-tip="More"
-          data-testid="toolbar-more"
-        >
-          <IconEllipsis />
-        </button>
+            {project.name}
+          </span>
+          {/* Syncing is members-only and publishing is owner-only server-side —
+              don't offer either to someone here on a share link. */}
+          {project.remote && canSync && !locked ? (
+            <RemoteSync
+              projectId={id}
+              link={project.remote}
+              autopush={!!project.autopush}
+              isOwner={isProjectOwner}
+              current={branch}
+              manual={!!project.manualCommits}
+              reopenAccess={reopenAccess}
+              onSwitch={switchBranch}
+              onChanged={() => { loadProject(); loadFiles(); }}
+              onPulled={() => { loadFiles(); loadProject(); }}
+              onAutopushChange={() => loadProject()}
+              onOpenSettings={() => setSettingsOpen(true)}
+              onReopened={() => setReopenAccess(false)}
+            />
+          ) : (
+            <BranchMenu
+              projectId={id}
+              current={branch}
+              onSwitch={switchBranch}
+              onChanged={() => { loadProject(); loadFiles(); }}
+              onPublish={!project.remote && isProjectOwner && !locked ? () => setPublishOpen(true) : undefined}
+              readOnly={locked || asGuest}
+              manual={!!project.manualCommits}
+            />
+          )}
+        </div>
+        <div className="toolbar__mid">
+          {visualFile && (
+            <Segmented
+              className="toolbar__wide"
+              label="Editing mode"
+              testId="mode-toggle"
+              value={mode}
+              onChange={(m, keyboard) => switchMode(m, keyboard)}
+              options={[
+                { value: 'source', label: 'Source', testId: 'mode-source' },
+                { value: 'visual', label: 'Visual', testId: 'mode-visual' },
+              ]}
+            />
+          )}
+        </div>
+        <div className="toolbar__trail">
+          <PaletteTrigger label="Search files and commands" onOpen={() => setPaletteOpen(true)} />
+          <div className="toolbar__group">
+            {/* the people here keep a slot of their own, so one arriving moves nothing to its right */}
+            <div className="toolbar__presence">
+              <Presence rows={presenceRows(users, peers, activeFile, identity)} onJump={jumpToPeer} />
+            </div>
+            <button className="btn btn--ghost toolbar__wide" onClick={() => setShareOpen(true)} data-testid="share-project" data-tip={canManageSharing ? 'Invite collaborators, share by link, download the PDF or the source' : 'Download the PDF or the source'}>Share</button>
+            <button className="btn btn--ghost btn--icon toolbar__wide" onClick={() => setSettingsOpen(true)} aria-label="Project settings" data-testid="project-settings-open" data-tip="Project settings: compiler, main document, TeX Live"><IconGear /></button>
+            {!noComments && (
+              <button className="btn btn--ghost btn--icon toolbar__wide" onClick={startComment} aria-label="Comment" data-testid="add-comment" {...tip('Comment on the selected text', chordFor('comment'))}>
+                <IconComment />
+              </button>
+            )}
+          </div>
+          <div className="toolbar__group">
+            <Segmented
+              className="layout-toggle toolbar__wide"
+              label="Layout"
+              testId="pane-layout"
+              value={shown}
+              onChange={(l) => chooseLayout(l)}
+              options={LAYOUTS.map((l) => {
+                const Icon = LAYOUT_ICONS[l.id];
+                return { value: l.id, label: <Icon />, ariaLabel: l.label, testId: `layout-${l.id}`, extra: tip(l.title) };
+              })}
+            />
+            {!asGuest && <div className="split" role="group" aria-label="Typeset">
+              <button
+                type="button"
+                className="split__main"
+                onClick={() => doCompile()}
+                disabled={compile.status === 'compiling'}
+                aria-busy={compile.status === 'compiling' || undefined}
+                aria-label="Typeset"
+                data-testid="typeset-button"
+                {...(sameChord(chordFor('typeset'), TYPESET_ENTER) ? tip('Typeset', TYPESET_ENTER) : tip('Typeset', chordFor('typeset'), TYPESET_ENTER))}
+              >
+                <span className="typeset-label">Typeset</span>
+                {compile.status === 'compiling' ? <span className="spinner typeset-spinner" /> : null}
+              </button>
+              <MenuButton
+                className="split__more"
+                label="Typeset options"
+                ariaLabel="Typeset options"
+                tip="Typeset options"
+                placement="bottom-end"
+                testId="typeset-options"
+                menuTestId="typeset-options-menu"
+                sheetTitle="Typeset"
+                items={[
+                  { id: 'clean', label: 'Typeset from scratch', detail: 'Clears build files, keeps your sources.', onSelect: () => doCompile(0, { clean: true }), testId: 'typeset-clean' },
+                  { kind: 'separator' },
+                  { id: 'presubmission', label: 'Check before submission…', onSelect: () => setPresubOpen(true), testId: 'typeset-presubmission' },
+                ]}
+              >
+                <IconChevronDown />
+              </MenuButton>
+            </div>}
+            {asGuest && <button className="btn toolbar__wide" onClick={leaveAsGuest} data-testid="guest-leave" data-tip="Stop being a guest in this project">Leave project</button>}
+            <button
+              className="btn btn--ghost toolbar__more"
+              onClick={(e) => setMoreOpen({ keyboard: e.detail === 0 })}
+              aria-label="More"
+              aria-haspopup="dialog"
+              data-tip="More"
+              data-testid="toolbar-more"
+            >
+              <IconEllipsis />
+            </button>
+          </div>
+        </div>
       </header>
       {moreOpen && (
         <ActionSheet
@@ -2459,12 +2531,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 
       <div className={`workspace${resizing ? ' workspace--resizing' : ''}`}>
         {!sidebarHidden && <div className="sidebar-scrim" onClick={() => setSidebarHidden(true)} aria-hidden="true" data-testid="sidebar-scrim" />}
-        {sidebarHidden && (
-          <div className="sidebar-rail">
-            <button className="btn btn--ghost sidebar-rail__btn" onClick={() => setSidebar(false)} data-tip="Show the sidebar" aria-label="Show the sidebar" data-testid="sidebar-expand"><IconSidebar /></button>
-          </div>
-        )}
         <aside
+          id="editor-sidebar"
           className={`pane sidebar${sidebarHidden ? ' sidebar--hidden' : ''}`}
           aria-label="Sidebar"
           data-testid="sidebar"
@@ -2569,7 +2637,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 </div>
               );
             })()}
-            <button className="sidebar__collapse" onClick={() => setSidebar(true)} data-tip="Hide the sidebar" aria-label="Hide the sidebar" data-testid="sidebar-collapse"><IconSidebar /></button>
+            {phone && <button className="sidebar__collapse" onClick={() => { setSidebar(true); document.querySelector<HTMLElement>('[data-testid="toolbar-more"]')?.focus(); }} data-tip="Hide the sidebar" aria-label="Hide the sidebar" data-testid="sidebar-collapse"><IconSidebar /></button>}
           </div>
           <div className="sidebar__body">
             {/* Files, History and Review stay mounted too, like Search below:
@@ -2730,29 +2798,32 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           />
         )}
 
-        <main className={`pane pane--editor${shown === 'pdf' ? ' pane--away' : ''}`} aria-label="Editor" style={{ flex: 1 }}>
-          <FileTabs tabs={tabs} active={activeFile} onSelect={openFile} onClose={closeTab} />
+        <main ref={editorPaneRef} className={`pane pane--editor${shown === 'pdf' ? ' pane--away' : ''}`} aria-label="Editor" style={{ flex: 1 }}>
+          {/* The open files are the header, beside the sidebar's tabs and the
+              preview's header: one band, one rule across the window. */}
+          <div className="pane__header editor-head">
+            <FileTabs tabs={tabs} active={activeFile} onSelect={openFile} onClose={closeTab} />
+            {activeFile && !previewing && paneMode === 'visual' && editorWide && <FormatToolbar target={codeRef} />}
+            {activeFile && !previewing && sync?.key === paneKey && <SyncStatus state={sync.state} readOnly={locked} />}
+            {activeFile && !previewing && shown === 'editor' && typesetShort}
+            {activeFile && !previewing && (
+              <button
+                className="btn btn--ghost btn--small pane__find"
+                onClick={() => codeRef.current?.openFind()}
+                {...tip('Find in this file', { mod: true, shift: false, alt: false, key: 'f' })}
+                aria-label="Find in this file"
+                data-testid="find-open"
+              >
+                <IconSearch />
+              </button>
+            )}
+            {phone && shown !== 'pdf' && phoneSwitch}
+          </div>
           {activeFile && previewing ? (
             <FilePreview key={`${id}::${branch}::${activeFile}`} projectId={id} branch={branch} path={activeFile} entry={activeEntry} />
           ) : activeFile ? (
             <>
-              <div className="pane__header">
-                <span className="statusbar__file" data-testid="active-file">{activeFile}</span>
-                {paneMode === 'visual' && <FormatToolbar target={codeRef} />}
-                <span className="toolbar__spacer" />
-                {sync?.key === paneKey && <SyncStatus state={sync.state} readOnly={locked} />}
-                {shown === 'editor' && typesetShort}
-                <button
-                  className="btn btn--ghost btn--small pane__find"
-                  onClick={() => codeRef.current?.openFind()}
-                  {...tip('Find in this file', { mod: true, shift: false, alt: false, key: 'f' })}
-                  aria-label="Find in this file"
-                  data-testid="find-open"
-                >
-                  <IconSearch />
-                </button>
-                {phone && shown !== 'pdf' && phoneSwitch}
-              </div>
+              {paneMode === 'visual' && !editorWide && <div className="pane__header pane__toolrow"><FormatToolbar target={codeRef} /></div>}
               {agentWait?.key === paneKey && agentWait.notice.id !== agentWaitDismissed && (
                 <div className="remote-pending" role="status" data-testid="agent-wait-banner">
                   <span className="remote-pending__text">{agentWait.notice.agent} wants to edit this paragraph and is waiting until you pause typing.</span>
@@ -2950,7 +3021,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             label="Resize preview"
             testId="pane-resizer"
             onResize={resizePdf}
-            onReset={() => { pdfChosen.current = pdfDefault(); setPdfWidth(clampPdfWidth(Math.round(window.innerWidth * 0.4))); safeStorage.remove(PDF_WIDTH); }}
+            onReset={() => { pdfChosen.current = pdfDefault(); setPdfWidth(clampPdfWidth(pdfDefault())); safeStorage.remove(PDF_WIDTH); }}
             onDragging={setResizing}
           />
         )}
@@ -3300,4 +3371,44 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       </div>
     )}
   </>);
+}
+
+/** The editor's frame while the project loads: the toolbar with Back, the
+ *  sidebar, both pane headers and their rules, with grey bars where the
+ *  name, the files and the lines will be. Nothing moves or shimmers. */
+function EditorFrame({ sidebar, preview, editor, pdfWidth, sidebarWidth, onBack }: { sidebar: boolean; preview: boolean; editor: boolean; pdfWidth: number; sidebarWidth: number; onBack(): void }) {
+  const bars = (n: number, cls: string) => Array.from({ length: n }, (_, i) => <span key={i} className={`skeleton ${cls}`} />);
+  return (
+    <div className="editor-shell editor-frame" aria-busy="true" data-testid="editor-loading">
+      <p className="visually-hidden" role="status">Opening project…</p>
+      <header className="toolbar" aria-label="Project toolbar">
+        <div className="toolbar__lead">
+          <button className="btn btn--ghost btn--icon" onClick={onBack} data-tip="Back to projects" aria-label="Back to projects"><IconChevronLeft /></button>
+          <span className="skeleton editor-frame__title" />
+        </div>
+        <div className="toolbar__mid" />
+        <div className="toolbar__trail" />
+      </header>
+      <div className="workspace">
+        {sidebar && (
+          <aside className="pane sidebar" style={{ '--sidebar-w': `${sidebarWidth}px` } as CSSProperties} aria-hidden="true">
+            <div className="sidebar__tabs" />
+            <div className="sidebar__body editor-frame__rows">{bars(6, 'editor-frame__row')}</div>
+          </aside>
+        )}
+        {editor && (
+          <div className="pane pane--editor" style={{ flex: 1 }} aria-hidden="true">
+            <div className="pane__header" />
+            <div className="editor-frame__lines">{bars(12, 'editor-frame__line')}</div>
+          </div>
+        )}
+        {preview && (
+          <div className="pane pane--preview" style={editor ? { width: pdfWidth, flex: 'none' } : { flex: 1 }} aria-hidden="true">
+            <div className="pane__header" />
+            <div className="editor-frame__well"><div className="editor-frame__paper" /></div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
