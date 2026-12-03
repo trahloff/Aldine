@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { EditorState, EditorSelection } from '@codemirror/state';
 import { latex } from 'codemirror-lang-latex';
 import { buildAtomic, buildMarks } from '../decorations';
+import { headingTextEnd } from '../commands';
 import { computeRevealRanges, revealField } from '../reveal';
 import { parsedState } from './parsedState';
 
@@ -87,7 +88,7 @@ describe('visual decorations', () => {
     expect(markRanges(s)).toEqual([[10, 14, 'cm-vis-b']]); // around text still bold
   });
 
-  it('a revealed heading shows its source in the heading\'s type', () => {
+  it('a revealed heading keeps its title\'s type and shows its markup small beside it', () => {
     const doc = '\\section{Intro}\n\\paragraph{Run} in text\nBody';
     for (const anchor of [3, doc.indexOf('Run') + 1]) {
       const s = state(doc, { anchor });
@@ -95,9 +96,35 @@ describe('visual decorations', () => {
     }
     const runAt = doc.indexOf('Run');
     const s = state(doc, { anchor: 3 });
-    expect(markRanges(s).filter(([, , cls]) => cls.startsWith('cm-vis-h'))).toEqual([[0, 0, 'cm-vis-h cm-vis-h1'], [runAt, runAt + 3, 'cm-vis-hrun']]);
+    const open = '\\section{'.length;
+    expect(markRanges(s).filter(([, , cls]) => cls.startsWith('cm-vis-h'))).toEqual([
+      [0, 0, 'cm-vis-h cm-vis-h1'], [0, open, 'cm-vis-hmark'], [open + 5, open + 6, 'cm-vis-hmark'], [runAt, runAt + 3, 'cm-vis-hrun'],
+    ]);
     const run = state(doc, { anchor: runAt + 1 });
     expect(markRanges(run).filter(([, , cls]) => cls === 'cm-vis-hrun')).toEqual([[runAt, runAt + 3, 'cm-vis-hrun']]);
+  });
+
+  it('a blank line is a short paragraph gap, shorter right under a heading', () => {
+    const doc = '\\section{Intro}\n\nText.\n\nMore.';
+    const gaps = markRanges(state(doc, { anchor: doc.length })).filter(([, , cls]) => cls.startsWith('cm-vis-gap'));
+    expect(gaps).toEqual([[16, 16, 'cm-vis-gap cm-vis-gap--tight'], [23, 23, 'cm-vis-gap']]);
+  });
+
+  it('the tie before a drawn reference is drawn as a space, and shows again with the reference revealed', () => {
+    const doc = 'Table~\\ref{tab:x} and~\\cite{k} but \\~\\ref{y}.';
+    const ties = (anchor: number) => markRanges(state(doc, { anchor })).filter(([, , cls]) => cls === 'cm-vis-tie').map(([f]) => f);
+    expect(ties(0)).toEqual([5, doc.indexOf('~\\cite')]);
+    expect(ties(doc.indexOf('tab:x') + 1)).toEqual([doc.indexOf('~\\cite')]);
+  });
+
+  it('a heading on its own line ends, for the pointer, before its brace, its \\label after it too; other lines have no such end', () => {
+    const doc = '\\section{Intro}\n\\subsection{Setup} \\label{sec:s}\nText \\paragraph{Run} on.\nplain\n';
+    const s = state(doc, { anchor: doc.length });
+    const at = (n: number) => headingTextEnd(s, s.doc.line(n));
+    expect(at(1)).toBe(doc.indexOf('}'));
+    expect(at(2)).toBe(doc.indexOf('} \\label'));
+    expect(at(3)).toBeNull();
+    expect(at(4)).toBeNull();
   });
 
   it('cursor outside the construct keeps it rendered', () => {

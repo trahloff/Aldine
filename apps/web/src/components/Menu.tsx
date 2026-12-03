@@ -18,6 +18,8 @@ export interface MenuAction {
   icon?: ReactNode;
   /** The command's keys, shown on the right. */
   shortcut?: string;
+  /** Depth in an outline (0 for the top), drawn as an indent. */
+  level?: number;
   /** What the command does, as a wrapping second line inside the item. */
   detail?: string;
   /** Destroys or removes something: drawn in the error colour. */
@@ -387,7 +389,7 @@ function MenuLevel({ tree, depth, items, anchor, initialFocus, focusNonce, label
             <span className="menu__text" id={`${rowId(i)}-label`}>{e.label}</span>
             <span className="menu__detail" id={`${rowId(i)}-detail`}>{detail}</span>
           </span>
-        ) : <span className="menu__text">{e.label}</span>}
+        ) : <span className="menu__text" data-level={e.kind !== 'submenu' && e.level ? Math.min(e.level, 3) : undefined}>{e.label}</span>}
       </>
     );
     if (e.kind === 'submenu') {

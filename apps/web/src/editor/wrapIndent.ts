@@ -14,9 +14,9 @@ export function leadingColumns(text: string, tabSize: number): number {
 /** Past this share of the text width the continuation keeps the left edge. */
 const MAX_SHARE = 0.5;
 
-// CodeMirror's base theme pads .cm-line 6px on the left; the inline padding
+// app.css pads .cm-line by --line-pad on the left; the inline padding
 // replaces that, so it is added back.
-const BASE_PAD_PX = 6;
+const BASE_PAD = 'var(--line-pad, 6px)';
 
 const lineDecos = new Map<number, Decoration>();
 function lineDeco(cols: number): Decoration {
@@ -24,7 +24,7 @@ function lineDeco(cols: number): Decoration {
   if (!d) {
     d = Decoration.line({
       class: 'cm-wrapIndent',
-      attributes: { style: `padding-left: calc(${cols}ch + ${BASE_PAD_PX}px); text-indent: -${cols}ch` },
+      attributes: { style: `padding-left: calc(${cols}ch + ${BASE_PAD}); text-indent: -${cols}ch` },
     });
     lineDecos.set(cols, d);
   }

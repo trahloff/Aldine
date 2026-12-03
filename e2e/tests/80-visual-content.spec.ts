@@ -149,6 +149,8 @@ test.describe('visual editor: tables, formulas and pastes (d-visual-content)', (
       // the bar's button acts on the cell chosen last; Shift+F10 opens the menu from the keyboard
       await grid.locator('td', { hasText: /^d$/ }).click();
       await page.keyboard.press('Escape');
+      // the table's tools take clicks once the pointer is in the table
+      await page.getByTestId('vis-table').first().locator('td').first().hover();
       await page.getByTestId('vis-table-menu-button').click();
       await expect(page.getByTestId('vis-table-menu-cell')).toHaveText('Row 2, column 2');
       await op('deleteColumn').click();
@@ -164,6 +166,30 @@ test.describe('visual editor: tables, formulas and pastes (d-visual-content)', (
       expected = expected.replace('c & \\\\\n', '');
       await expectStored(request, id, expected);
       await expect(grid.locator('tr')).toHaveCount(1);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('the cell chosen right after a table edit stays the one its menu acts on; hovering chooses none', async ({ page, request }) => {
+    const doc = 'Before.\n\\begin{tabular}{ll}\na & b \\\\\nc & d \\\\\n\\end{tabular}\nplain end\n';
+    const id = await seedDoc(request, 'Visual Table Chosen Cell', doc);
+    try {
+      await openProject(page, id);
+      await page.locator('.cm-line', { hasText: 'plain end' }).click();
+      const grid = page.getByTestId('vis-table');
+      await grid.locator('td').first().hover();
+      await page.getByTestId('vis-table-addrow').click();
+      // at once, before the table has settled: another cell, then back to the text
+      await grid.locator('td', { hasText: /^d$/ }).click();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.cm-content')).toBeFocused();
+      await page.waitForTimeout(300);
+      await expect(page.locator('.cm-content')).toBeFocused();
+      await grid.locator('td').first().hover();
+      await page.getByTestId('vis-table-menu-button').click();
+      await expect(page.getByTestId('vis-table-menu-cell')).toHaveText('Row 2, column 2');
+      await page.keyboard.press('Escape');
     } finally {
       await cleanup(request, id);
     }

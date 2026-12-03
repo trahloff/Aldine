@@ -132,6 +132,19 @@ function headingCloserOn(state: EditorState, line: { from: number; to: number })
 }
 
 /**
+ * Where a heading's own line ends for the pointer: before its `}` when the
+ * heading stands on its own line and nothing but \label{…}s follow the brace;
+ * null for any other line. Typing there lands in the heading.
+ */
+export function headingTextEnd(state: EditorState, line: { from: number; to: number }): number | null {
+  const close = headingCloserOn(state, line);
+  const cmd = close?.parent?.parent;
+  if (!close || !cmd) return null;
+  if (state.doc.sliceString(line.from, cmd.from).trim() || !labelsOnlyTail(state.doc.sliceString(close.to, line.to))) return null;
+  return close.from;
+}
+
+/**
  * Enter with the caret at the closing brace of a heading that ends its line
  * (End, a click past the heading and the Heading menu all leave it there),
  * or at the end of that line: the new line starts after the heading, not
@@ -645,6 +658,21 @@ export function toggleItemize(view: EditorView): boolean {
   view.dispatch({ changes });
   return true;
 }
+
+/** What the format bar shows as on at the caret: what its buttons would undo, and the heading level. */
+export interface FormatState { bold: boolean; italic: boolean; list: boolean; heading: number | null }
+
+export function formatStateAt(state: EditorState, pos: number): FormatState {
+  return {
+    bold: !!ancestor(state, pos, STYLE.bold.node),
+    italic: !!ancestor(state, pos, STYLE.italic.node),
+    list: !!ancestor(state, pos, 'ListEnvironment'),
+    heading: sectionLevelAt(state, pos),
+  };
+}
+
+export const sameFormatState = (a: FormatState, b: FormatState) =>
+  a.bold === b.bold && a.italic === b.italic && a.list === b.list && a.heading === b.heading;
 
 /** Current heading level at the cursor (for the toolbar dropdown), or null. */
 export function sectionLevelAt(state: EditorState, pos: number): number | null {

@@ -424,6 +424,30 @@ export const IconBranch = (p: IconProps) => (
   </svg>
 );
 
+/** Bold: a heavy B drawn on the 16-unit grid. */
+export const IconBold = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M4.75 2.75h4a2.6 2.6 0 0 1 0 5.2h-4ZM4.75 7.95h4.75a2.65 2.65 0 0 1 0 5.3H4.75Z" strokeWidth="1.9" />
+  </svg>
+);
+
+/** Italic: a slanted stem between two serifs. */
+export const IconItalic = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M7 2.75h5M4 13.25h5M9.6 2.75 6.4 13.25" />
+  </svg>
+);
+
+/** Bulleted list: three dots, three lines. */
+export const IconListBullet = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M6.25 4h7.25M6.25 8h7.25M6.25 12h7.25" />
+    <circle cx="3" cy="4" r="0.9" fill="currentColor" stroke="none" />
+    <circle cx="3" cy="8" r="0.9" fill="currentColor" stroke="none" />
+    <circle cx="3" cy="12" r="0.9" fill="currentColor" stroke="none" />
+  </svg>
+);
+
 export const IconChevronDown = (p: IconProps) => (
   <svg {...base(p, { size: 's', grid: 12 })}>
     <path d="M2.5 4.25 6 7.75l3.5-3.5" />

@@ -22,6 +22,12 @@ describe('commentsAt', () => {
     expect(commentsAt([method, works], 29, text.length)).toEqual([]);
     expect(commentsAt([{ ...method, to: 99 }], 20, text.length), 'a range the doc does not have yet').toEqual([]);
   });
+
+  it('an open suggestion also holds its end, where its new text is drawn; a resolved one does not', () => {
+    const sugg: CommentRange = { ...works, suggestion: 'runs' };
+    expect(commentsAt([sugg], 28, text.length).map((r) => r.id)).toEqual(['w']);
+    expect(commentsAt([{ ...sugg, resolved: true }], 28, text.length)).toEqual([]);
+  });
 });
 
 describe('the caret card', () => {

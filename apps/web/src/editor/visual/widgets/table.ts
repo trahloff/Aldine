@@ -550,6 +550,37 @@ function applyEdit(view: EditorView, at: number, edit: TableEdit, open = false) 
   view.dispatch({ changes: edit.changes.map((c) => ({ from: at + c.from, to: at + c.to, insert: c.insert })), userEvent: 'input.visual' });
   boundary();
   focusGrid(view, at, edit.focus.r, edit.focus.g, open);
+  // The grid may be drawn anew a frame later (the synced edit, a measure),
+  // taking the focused cell with it: the focus then goes to the new grid's
+  // cell, so the table keeps its tools, on a touch screen too, where they show
+  // only while a cell has focus. Only focus that went nowhere is put back, and
+  // only until the person's next press: a cell or the text they chose since
+  // keeps it, and with it the cell the table's menu acts on.
+  if (!open) keepGridFocus(view, at, edit.focus.r, edit.focus.g);
+}
+
+const KEEP_FOCUS_FRAMES = 3;
+
+function keepGridFocus(view: EditorView, at: number, r: number, g: number) {
+  let frames = KEEP_FOCUS_FRAMES;
+  let done = false;
+  const stop = () => { done = true; };
+  window.addEventListener('pointerdown', stop, { capture: true, once: true });
+  window.addEventListener('keydown', stop, { capture: true, once: true });
+  const end = () => {
+    window.removeEventListener('pointerdown', stop, { capture: true });
+    window.removeEventListener('keydown', stop, { capture: true });
+  };
+  const keep = () => {
+    if (done) return end();
+    const focused = document.activeElement;
+    if (!focused || focused === document.body || !focused.isConnected) {
+      if (tableDomAt(view, at)) focusGrid(view, at, r, g, false);
+    }
+    if (frames-- > 0) requestAnimationFrame(keep);
+    else end();
+  };
+  requestAnimationFrame(keep);
 }
 
 function runOp(view: EditorView, anchor: TrackedRange, r: number, c: number, op: TableOp) {
@@ -640,7 +671,8 @@ export class TableWidget extends WidgetType {
 
   toDOM(view: EditorView): HTMLElement {
     const wrap = document.createElement('span');
-    wrap.className = 'cm-vis-table';
+    // a table set with booktabs rules is drawn with them, as the PDF has it
+    wrap.className = /\\(?:top|mid|bottom)rule(?![A-Za-z])/.test(this.source) ? 'cm-vis-table cm-vis-table--booktabs' : 'cm-vis-table';
     wrap.setAttribute('data-testid', 'vis-table');
     const table = document.createElement('table');
     table.className = 'cm-vis-table__grid';
@@ -728,13 +760,13 @@ export class TableWidget extends WidgetType {
       return b;
     };
     const { model } = this;
-    btn('+ row', 'Add a row', () => {
+    btn('Add row', 'Add a row after the last one', () => {
       const at = this.locate(view, wrap);
       if (at != null) applyEdit(view, at, addRowEdit(model));
     }, 'vis-table-addrow');
     // Spec and rows move together in one change: rows without the spec break
     // every row at the next compile.
-    btn('+ col', 'Add a column', () => {
+    btn('Add column', 'Add a column after the last one', () => {
       const at = this.locate(view, wrap);
       if (at == null || model.colInsert == null) return;
       applyEdit(view, at, {
@@ -745,7 +777,7 @@ export class TableWidget extends WidgetType {
         focus: { r: 0, g: model.cols },
       });
     }, 'vis-table-addcol', model.colSpec ? undefined : 'No column spec found: add columns in the source');
-    const menuBtn = btn('Rows and columns', 'Insert, delete or merge the rows and columns of the selected cell (Shift+F10 in a cell)', (b, keyboard) => {
+    const menuBtn = btn('Rows and columns…', 'Insert, delete or merge the rows and columns of the selected cell (Shift+F10 in a cell)', (b, keyboard) => {
       this.menu(view, wrap, current.get(wrap) ?? null, null, keyboard, b);
     }, 'vis-table-menu-button');
     menuBtn.setAttribute('aria-haspopup', 'menu');

@@ -5,9 +5,10 @@ import { setComments, CommentRange } from '../commentsEffect';
 
 /**
  * Inline tracked changes: an unresolved review comment carrying a suggestion
- * renders as strikethrough over the original text plus the proposed
- * replacement with accept/dismiss controls — Word-style track changes over
- * LaTeX. Accepting routes through the exact same API as the Comments panel.
+ * renders as the original text struck through plus the proposed replacement,
+ * Word-style track changes over LaTeX. Accept and dismiss are on the
+ * comment's card over the text (commentTips.ts), which shows with the caret
+ * in the text or the pointer on it, and go through the same API as Review.
  */
 class SuggestionWidget extends WidgetType {
   constructor(readonly id: string, readonly text: string) {
@@ -22,39 +23,20 @@ class SuggestionWidget extends WidgetType {
     const el = document.createElement('span');
     el.className = 'cm-vis-suggest';
     el.setAttribute('data-testid', 'vis-suggest');
-    const ins = document.createElement('span');
+    const ins = document.createElement('ins');
     ins.className = 'cm-vis-suggest__ins';
     ins.textContent = this.text;
     el.appendChild(ins);
-    const mk = (label: string, title: string, action: 'accept' | 'resolve') => {
-      const b = document.createElement('button');
-      b.className = 'cm-vis-suggest__btn';
-      b.textContent = label;
-      b.title = title;
-      b.setAttribute('aria-label', title);
-      b.setAttribute('data-testid', `vis-suggest-${action}`);
-      // mousedown keeps the editor's selection; click (also Enter and Space
-      // on a focused button) acts
-      b.onmousedown = (e) => { e.preventDefault(); e.stopPropagation(); };
-      b.onclick = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        window.dispatchEvent(new CustomEvent('aldine:suggestion', { detail: { id: this.id, action } }));
-      };
-      el.appendChild(b);
-    };
-    mk('✓', `Accept suggestion: ${this.text}`, 'accept');
-    mk('✕', 'Dismiss suggestion', 'resolve');
     return el;
   }
 
-  /** The buttons handle their own events; CodeMirror must not turn their Enter into a newline. */
-  ignoreEvent(event: Event): boolean {
-    return !!(event.target as HTMLElement | null)?.closest?.('button');
+  /** A click on the new text lands at its end, inside the suggestion, so its card opens. */
+  ignoreEvent(): boolean {
+    return false;
   }
 }
 
-const strike = Decoration.mark({ class: 'cm-vis-strike' });
+const strike = Decoration.mark({ class: 'cm-vis-strike', tagName: 'del' });
 
 /**
  * The review-comment ranges the pane last pushed, mapped through every edit
@@ -87,7 +69,7 @@ function build(ranges: CommentRange[], docLen: number): DecorationSet {
   const decos = [];
   for (const r of active) {
     decos.push(strike.range(r.from, r.to));
-    decos.push(Decoration.widget({ widget: new SuggestionWidget(r.id, r.suggestion!), side: 1 }).range(r.to));
+    if (r.suggestion) decos.push(Decoration.widget({ widget: new SuggestionWidget(r.id, r.suggestion), side: 1 }).range(r.to));
   }
   return Decoration.set(decos, true);
 }

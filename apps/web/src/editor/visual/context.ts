@@ -222,6 +222,13 @@ export function citeLabel(keys: string): string | null {
   return parts.length ? parts.join('; ') : null;
 }
 
+/** Whether the loaded bibliography lacks one of the comma-separated `keys`; false until one with entries
+ *  is loaded (a failed load and a \bibitem-only document both look empty). */
+export function citeMissing(keys: string): boolean {
+  if (!bib?.size) return false;
+  return keys.split(',').map((k) => k.trim()).filter(Boolean).some((key) => !bib!.get(key));
+}
+
 /** Collapse ./ and ../ segments the way TeX would ("paper" + "../figs/x" → "figs/x"). */
 function joinPath(dir: string, p: string): string {
   const parts = (dir ? dir + '/' + p : p).split('/');
