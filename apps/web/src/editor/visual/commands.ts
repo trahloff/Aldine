@@ -132,6 +132,19 @@ function headingCloserOn(state: EditorState, line: { from: number; to: number })
 }
 
 /**
+ * Where a heading's own line ends for the pointer: before its `}` when the
+ * heading stands on its own line and nothing but \label{…}s follow the brace;
+ * null for any other line. Typing there lands in the heading.
+ */
+export function headingTextEnd(state: EditorState, line: { from: number; to: number }): number | null {
+  const close = headingCloserOn(state, line);
+  const cmd = close?.parent?.parent;
+  if (!close || !cmd) return null;
+  if (state.doc.sliceString(line.from, cmd.from).trim() || !labelsOnlyTail(state.doc.sliceString(close.to, line.to))) return null;
+  return close.from;
+}
+
+/**
  * Enter with the caret at the closing brace of a heading that ends its line
  * (End, a click past the heading and the Heading menu all leave it there),
  * or at the end of that line: the new line starts after the heading, not

@@ -3,6 +3,7 @@ import type { EditorState, SelectionRange } from '@codemirror/state';
 import { EditorView, ViewPlugin } from '@codemirror/view';
 import type { MouseSelectionStyle, ViewUpdate } from '@codemirror/view';
 import { revealField, type RevealState } from './reveal';
+import { headingTextEnd } from './commands';
 
 /** Pointer travel in pixels past which a held click is a drag; CodeMirror's own threshold. */
 const DRAG = 10;
@@ -130,7 +131,11 @@ export const clickSequence = ViewPlugin.fromClass(class {
     const first = this.first;
     if (event.detail < 2 || !first || first.down !== this.downs - 1) {
       const at = view.posAndSideAtCoords({ x: event.clientX, y: event.clientY }, false);
-      this.first = { down: this.downs, pos: at.pos, assoc: at.assoc, reveal: view.state.field(revealField) };
+      // past a heading's text the click lands before its brace (headingCloserStop): a
+      // double-click retargeted here selects the heading's last word, not the brace
+      const line = view.state.doc.lineAt(at.pos);
+      const textEnd = at.pos === line.to ? headingTextEnd(view.state, line) : null;
+      this.first = { down: this.downs, pos: textEnd ?? at.pos, assoc: textEnd === null ? at.assoc : -1, reveal: view.state.field(revealField) };
       return null;
     }
     const from = this.retarget(view, event);

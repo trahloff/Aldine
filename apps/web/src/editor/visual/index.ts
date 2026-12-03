@@ -24,7 +24,7 @@ import { focusTableAt } from './widgets/table';
 import { undoBoundary } from './history';
 import { chipCaret, labelsOnlyTail, mathParts } from './decorations';
 import {
-  backspaceHiddenLine, backspaceIntoConstruct, breakAfterHeading, deleteHiddenLine, deleteIntoConstruct, itemBackspace, itemDelete,
+  backspaceHiddenLine, backspaceIntoConstruct, breakAfterHeading, deleteHiddenLine, deleteIntoConstruct, headingTextEnd, itemBackspace, itemDelete,
   itemHome, listItemEnter, markerOn, paragraphEnter, selectConstructBackward, selectConstructForward, visibleLineAbove,
 } from './commands';
 import { chipClicked, clickSequence, retargetsClick } from './clicks';
@@ -122,22 +122,35 @@ const katexLifecycle = ViewPlugin.define((view) => {
 /**
  * A cursor at the end of a rendered heading's line sits after its hidden `}`,
  * where typing would land outside the heading: End, a click past the text
- * and arrowing into the line all put it before the brace instead. Once the
- * caret is inside, the heading shows its source and the brace can be passed.
+ * and arrowing into the line all put it before the brace instead, and a click
+ * past the text of a heading showing its source too. Once the caret is
+ * inside, the arrow keys can pass the brace.
  */
 const headingCloserStop = EditorState.transactionFilter.of((tr) => {
   if (!tr.selection || tr.docChanged || tr.selection.ranges.length > 1) return tr;
   const head = tr.selection.main;
-  if (!head.empty) return tr;
   if (tr.startState.field(atomicField, false) === undefined) return tr;
+  if (!head.empty) {
+    // A click placed before the brace, then placed again after the heading
+    // revealed under the held button, reads as a drag over the brace alone:
+    // it is the click's caret, before the brace.
+    if (!tr.isUserEvent('select.pointer')) return tr;
+    const line = tr.startState.doc.lineAt(head.head);
+    const end = headingTextEnd(tr.startState, line);
+    if (end === null || head.from < end || head.to > line.to) return tr;
+    return [tr, { selection: EditorSelection.cursor(end), sequential: true }];
+  }
   const line = tr.startState.doc.lineAt(head.head);
   if (head.head !== line.to) return tr;
-  const deco = atomicDecoAt(tr.startState, line.from, line.to);
-  if (!deco) return tr;
   let stop = -1;
-  deco.between(line.from, line.to, (from, to, d) => {
+  const deco = atomicDecoAt(tr.startState, line.from, line.to);
+  deco?.between(line.from, line.to, (from, to, d) => {
     if (to === line.to && d.spec.headingCloser) stop = from;
   });
+  // The pointer past a heading's text lands before the brace with the source
+  // showing too: a click is re-placed after the heading reveals under the
+  // held button, and its line is narrower then, so the pointer is past its end.
+  if (stop < 0 && tr.isUserEvent('select.pointer')) stop = headingTextEnd(tr.startState, line) ?? -1;
   if (stop < 0) return tr;
   return [tr, { selection: EditorSelection.cursor(stop), sequential: true }];
 });

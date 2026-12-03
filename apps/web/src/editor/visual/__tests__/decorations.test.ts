@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { EditorState, EditorSelection } from '@codemirror/state';
 import { latex } from 'codemirror-lang-latex';
 import { buildAtomic, buildMarks } from '../decorations';
+import { headingTextEnd } from '../commands';
 import { computeRevealRanges, revealField } from '../reveal';
 import { parsedState } from './parsedState';
 
@@ -114,6 +115,16 @@ describe('visual decorations', () => {
     const ties = (anchor: number) => markRanges(state(doc, { anchor })).filter(([, , cls]) => cls === 'cm-vis-tie').map(([f]) => f);
     expect(ties(0)).toEqual([5, doc.indexOf('~\\cite')]);
     expect(ties(doc.indexOf('tab:x') + 1)).toEqual([doc.indexOf('~\\cite')]);
+  });
+
+  it('a heading on its own line ends, for the pointer, before its brace, its \\label after it too; other lines have no such end', () => {
+    const doc = '\\section{Intro}\n\\subsection{Setup} \\label{sec:s}\nText \\paragraph{Run} on.\nplain\n';
+    const s = state(doc, { anchor: doc.length });
+    const at = (n: number) => headingTextEnd(s, s.doc.line(n));
+    expect(at(1)).toBe(doc.indexOf('}'));
+    expect(at(2)).toBe(doc.indexOf('} \\label'));
+    expect(at(3)).toBeNull();
+    expect(at(4)).toBeNull();
   });
 
   it('cursor outside the construct keeps it rendered', () => {

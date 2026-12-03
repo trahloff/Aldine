@@ -2452,6 +2452,54 @@ test.describe('visual surface: wide tables and cards that keep focus', () => {
   });
 });
 
+test.describe('a click past a heading\'s text, however slow (VIS-07)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem('aldine.editorMode', 'visual'));
+  });
+  const doc = 'Intro.\n\\section{Heading}\nBody.\n\\subsection{Details} \\label{sec:d}\nplain end\n';
+  const pastText = async (page: import('@playwright/test').Page, sel: string) => {
+    const box = (await page.locator(sel).boundingBox())!;
+    return { x: box.x + box.width - 20, y: box.y + box.height / 2 };
+  };
+
+  test('a held click (the heading shows its source under the pointer) still lands before the brace, and End stays there', async ({ page, request }) => {
+    const id = await seedDoc(request, 'Visual Slow Click', doc);
+    try {
+      await openProject(page, id);
+      await page.locator('.cm-line', { hasText: 'plain end' }).click();
+      const at = await pastText(page, '.cm-line.cm-vis-h1');
+      await page.mouse.move(at.x, at.y);
+      await page.mouse.down();
+      await page.waitForTimeout(400);
+      await page.mouse.up();
+      await page.keyboard.press('End');
+      await page.keyboard.type(' two');
+      await expectStored(request, id, doc.replace('\\section{Heading}', '\\section{Heading two}'));
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('a slow double-click past a heading\'s text selects its last word, never the brace', async ({ page, request }) => {
+    const id = await seedDoc(request, 'Visual Slow Double Click', doc);
+    try {
+      await openProject(page, id);
+      await page.locator('.cm-line', { hasText: 'plain end' }).click();
+      const at = await pastText(page, '.cm-line.cm-vis-h2');
+      await page.mouse.move(at.x, at.y);
+      await page.mouse.down({ clickCount: 1 });
+      await page.mouse.up({ clickCount: 1 });
+      await page.waitForTimeout(250);
+      await page.mouse.down({ clickCount: 2 });
+      await page.mouse.up({ clickCount: 2 });
+      await page.keyboard.type('Findings');
+      await expectStored(request, id, doc.replace('\\subsection{Details}', '\\subsection{Findings}'));
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+});
+
 test.describe('problems at their lines (VIS-15)', () => {
   const DOC = '\\documentclass{article}\n\\begin{document}\nFirst.\n\\undefinedmacro\nLast.\n\\end{document}\n';
   /** Typesets once by hand, auto-typeset off so no later run places the marks again. */
