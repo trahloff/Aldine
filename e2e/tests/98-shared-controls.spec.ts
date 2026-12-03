@@ -9,6 +9,7 @@ test.describe('shared controls', () => {
       await openProject(page, id);
       await expect(page.getByTestId('auto-toggle')).toHaveAttribute('role', 'switch');
       await page.getByTestId('project-settings-open').click();
+      await page.getByTestId('settings-tab-editor').click();
       const vim = page.getByTestId('settings-vim');
       await expect(vim).toHaveAttribute('role', 'switch');
       await expect(vim).toHaveAttribute('aria-checked', 'false');
@@ -17,9 +18,9 @@ test.describe('shared controls', () => {
       await expect(vim).toHaveAttribute('aria-checked', 'true');
       await vim.click();
       await expect(vim).not.toBeChecked();
-      // the switch ends on the same edge as the selects above it
+      // the switch ends on the same edge as the select below it
       const sw = (await vim.boundingBox())!;
-      const sel = (await page.getByTestId('settings-engine').boundingBox())!;
+      const sel = (await page.getByTestId('settings-spell-lang').boundingBox())!;
       expect(Math.abs(sw.x + sw.width - (sel.x + sel.width))).toBeLessThanOrEqual(1);
     } finally {
       await cleanup(request, id);
@@ -129,9 +130,11 @@ test.describe('shared controls', () => {
       });
       await openProject(page, id);
       await page.getByTestId('project-settings-open').click();
+      await page.getByTestId('settings-tab-shortcuts').click();
       const reset = page.getByTestId('shortcut-reset-comment');
+      // the reset sits before the keys, which keep the row's trailing edge
       await page.getByTestId('shortcut-comment').focus();
-      await page.keyboard.press('Tab');
+      await page.keyboard.press('Shift+Tab');
       await expect(reset).toBeFocused();
       const tip = page.getByTestId('tooltip');
       await expect(tip).toHaveText('Use the default keys');

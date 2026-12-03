@@ -18,6 +18,10 @@
   --bg-inset: var(--bg-chrome);
   --bg-panel: #ffffff;
   --bg-panel-raised: #ffffff;
+  /* settings windows: a canvas, white grouped cards on it, and a sidebar a step darker */
+  --settings-canvas: #f5f5f7;
+  --settings-group: #ffffff;
+  --settings-side: #ebebef;
   --bg-hover: rgba(0, 0, 0, 0.045);
   --bg-active: rgba(0, 0, 0, 0.08);
 
@@ -197,6 +201,10 @@
   --bg-chrome: #1c1c1e;
   --bg-panel: #26262a;
   --bg-panel-raised: #2c2c30;
+  /* the cards step up from the canvas, as in a grouped list; --text-3 is 4.85:1 on them */
+  --settings-canvas: #1e1e21;
+  --settings-group: #2c2c30;
+  --settings-side: #26262a;
   --bg-hover: rgba(255, 255, 255, 0.06);
   --bg-active: rgba(255, 255, 255, 0.11);
 

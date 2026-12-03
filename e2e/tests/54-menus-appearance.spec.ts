@@ -61,9 +61,11 @@ test.describe('appearance', () => {
       await page.keyboard.press('Escape');
 
       await page.getByTestId('project-settings-open').click();
-      const select = page.getByTestId('settings-theme');
-      await expect(select.locator('option')).toHaveText(['Match system', 'Light', 'Dark']);
-      await select.selectOption('system');
+      await page.getByTestId('settings-tab-editor').click();
+      const theme = page.getByTestId('settings-theme');
+      await expect(theme.getByRole('radio')).toHaveText(['System', 'Light', 'Dark']);
+      await page.getByTestId('settings-theme-system').click();
+      await expect(page.getByTestId('settings-theme-system')).toHaveAttribute('aria-checked', 'true');
       await expect.poll(() => page.evaluate(() => localStorage.getItem('aldine.theme'))).toBe('system');
     } finally { await cleanup(request, id); }
   });

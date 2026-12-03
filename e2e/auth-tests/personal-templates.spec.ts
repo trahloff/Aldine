@@ -59,6 +59,7 @@ test('a personal template repository is listed and used by its owner only (#308)
     await page.getByTestId('account-menu').click();
     await page.getByTestId('user-name').click();
     const settings = page.getByTestId('account-settings');
+    await settings.getByTestId('account-tab-connections').click();
     const section = settings.getByTestId('account-templates');
     await expect(section).toContainText('only you see');
     await section.getByTestId('account-templates-add').click();
@@ -110,6 +111,7 @@ test('a personal template repository is listed and used by its owner only (#308)
     await page.goto('/');
     await page.getByTestId('account-menu').click();
     await page.getByTestId('user-name').click();
+    await page.getByTestId('account-tab-connections').click();
     await page.getByTestId('account-template-repo-my-letters-remove').click();
     await page.getByRole('button', { name: 'Remove', exact: true }).click();
     await expect(page.locator('.toast', { hasText: 'Removed My letters' })).toBeVisible();

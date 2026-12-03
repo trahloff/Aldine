@@ -1,9 +1,36 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { withBase } from '../basePath';
 import { useAuth } from './Auth';
 import { useToast } from './Toast';
 import Modal from './Modal';
 import Segmented from './Segmented';
+import { IconCheck, IconCopy } from './Icons';
+import { tip } from './Tooltip';
+
+/** A copy button pinned inside a code well; a check stands in for the glyph
+ *  for a moment after the copy. */
+function CopyButton({ label, onCopy, testId }: { label: string; onCopy(): Promise<boolean>; testId: string }) {
+  const [done, setDone] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  return (
+    <button
+      type="button"
+      className={`btn btn--ghost btn--icon btn--small code-well__copy${done ? ' is-done' : ''}`}
+      aria-label={label}
+      {...tip(label)}
+      onClick={async () => {
+        if (!(await onCopy())) return;
+        setDone(true);
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => setDone(false), 1200);
+      }}
+      data-testid={testId}
+    >
+      {done ? <IconCheck size="m" /> : <IconCopy size="m" />}
+    </button>
+  );
+}
 
 /** claude.ai and ChatGPT call the instance from their providers' clouds:
  *  plain http, loopback, RFC 1918 ranges and .local names never resolve from
@@ -45,8 +72,10 @@ export function ClaudeConnectSteps({ compact = false }: { compact?: boolean }) {
     try {
       await navigator.clipboard.writeText(value);
       toast(`${label} copied`, 'ok');
+      return true;
     } catch {
       toast(`Could not copy the ${label.toLowerCase()}. Select it and copy it by hand.`, 'error');
+      return false;
     }
   };
 
@@ -59,9 +88,9 @@ export function ClaudeConnectSteps({ compact = false }: { compact?: boolean }) {
   }
 
   const urlRow = (
-    <div className="agent-connector">
+    <div className="code-well agent-connector">
       <code data-testid="agent-connector-url">{connectorUrl}</code>
-      <button className="btn btn--small" onClick={() => copy(connectorUrl, 'Connector URL')} data-testid="agent-connector-copy">Copy connector URL</button>
+      <CopyButton label="Copy connector URL" onCopy={() => copy(connectorUrl, 'Connector URL')} testId="agent-connector-copy" />
     </div>
   );
   const unreachable = (
@@ -78,9 +107,9 @@ export function ClaudeConnectSteps({ compact = false }: { compact?: boolean }) {
           ? 'Run this once in Claude Code, then type /mcp in a session and pick Aldine. It asks which projects Claude may touch.'
           : 'Run this once in a terminal, with this server\'s ALDINE_MCP_TOKEN in place of the placeholder (whoever runs the server has it).'}
       </p>
-      <div className="agent-command">
+      <div className="code-well agent-command">
         <code data-testid="agent-claude-code-command">claude mcp add --transport http aldine <span data-testid="agent-connector-url">{connectorUrl}</span>{header}</code>
-        <button className="btn btn--small" onClick={() => copy(command, 'Command')} data-testid="agent-claude-code-copy">Copy command</button>
+        <CopyButton label="Copy command" onCopy={() => copy(command, 'Command')} testId="agent-claude-code-copy" />
       </div>
       {cloudBlocked && unreachable}
     </>
@@ -150,14 +179,14 @@ export default function ConnectClaudeModal({ onClose, onManage }: { onClose(): v
   const { authEnabled, mcpEnabled } = useAuth();
   return (
     <Modal onClose={onClose} label="Connect Claude or ChatGPT" testId="connect-claude">
-      <h2 style={{ marginBottom: 4 }}>Connect Claude or ChatGPT</h2>
-      <p className="modal__sub" style={{ marginBottom: 12 }}>Your assistant reads, edits and typesets your projects through the Aldine MCP connector.</p>
+      <h2 className="connect__title">Connect Claude or ChatGPT</h2>
+      <p className="modal__sub">Your assistant reads, edits and typesets your projects through the Aldine MCP connector.</p>
       <ClaudeConnectSteps />
-      <div className="modal__row" style={{ marginTop: 14 }}>
+      <div className="modal__row">
         {authEnabled && mcpEnabled && (
           onManage
             ? <button className="btn" onClick={() => { onClose(); onManage(); }} data-testid="connect-manage">Connections and tokens</button>
-            : <span className="connect__text connect__text--quiet" style={{ marginRight: 'auto' }}>Connections and tokens are in Account settings, on the project list.</span>
+            : <span className="connect__text connect__text--quiet connect__where">Connections and tokens are in Account settings, on the project list.</span>
         )}
         <button className="btn btn--primary" onClick={onClose} data-testid="connect-done">Done</button>
       </div>

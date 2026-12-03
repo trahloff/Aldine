@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { FORMAT_DOCUMENT_KEYS, ariaChord, chordConflict, chordFor, chordFromEvent, chordProblem, formatChord, isDefaultChord, isFindKey, isTypesetEnter, matchesChord, setChord } from '../shortcuts';
+import { FORMAT_DOCUMENT_KEYS, ariaChord, chordConflict, chordKeys, chordFor, chordFromEvent, chordProblem, formatChord, isDefaultChord, isFindKey, isTypesetEnter, matchesChord, setChord } from '../shortcuts';
 
 const key = (k: string, code: string, mods: Partial<Record<'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey', boolean>> = {}, altGraph = false) =>
   ({ key: k, code, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, ...mods, getModifierState: (m: string) => m === 'AltGraph' && altGraph }) as unknown as KeyboardEvent;
 
 describe('shortcut labels', () => {
+  it('splits a chord into one key cap per key, in the same order as its label', () => {
+    expect(chordKeys(chordFor('comment'), true)).toEqual(['⇧', '⌘', 'M']);
+    expect(chordKeys(chordFor('comment'), false)).toEqual(['Ctrl', 'Shift', 'M']);
+    const optionP = { mod: true, shift: true, alt: true, key: 'p' };
+    expect(chordKeys(optionP, true).join('')).toBe(formatChord(optionP, true));
+    expect(chordKeys(optionP, false).join('+')).toBe(formatChord(optionP, false));
+  });
   it('writes the Mac glyphs in Apple order and spells the chord out elsewhere', () => {
     expect(formatChord(chordFor('comment'), true)).toBe('⇧⌘M');
     expect(formatChord(chordFor('comment'), false)).toBe('Ctrl+Shift+M');

@@ -30,10 +30,11 @@ test.describe('Vim keybindings', () => {
       await expect(page.locator('.cm-vim-panel')).toHaveCount(0);
 
       await page.getByTestId('project-settings-open').click();
+      await page.getByTestId('settings-tab-editor').click();
       const box = page.getByTestId('settings-vim');
       await expect(box).not.toBeChecked();
       await box.check();
-      await expect(page.getByTestId('project-settings')).toContainText('Esc for normal mode');
+      await expect(box).toBeChecked();
       await page.getByTestId('settings-close').click();
       await expect(page.locator('.cm-vim-panel')).toContainText('--NORMAL--');
 

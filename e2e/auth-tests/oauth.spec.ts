@@ -250,6 +250,7 @@ test.describe('OAuth Connect flow', () => {
     await page.getByTestId('account-menu').click();
     await page.getByTestId('user-name').click();
     await expect(page.getByTestId('account-settings')).toBeVisible();
+    await page.getByTestId('account-tab-agents').click();
     await expect(page.getByTestId('agent-token-via-connect')).toBeVisible();
     await expect(page.getByTestId('account-settings')).toContainText('Loopback e2e client');
     // a Connect row lists under its own heading, names its project and never shows the daily access-token expiry

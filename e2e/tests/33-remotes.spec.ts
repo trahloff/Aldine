@@ -895,7 +895,7 @@ test.describe('sync failures, conflicts and where to publish', () => {
     await expect(page.getByTestId('push-message')).toHaveCount(0);
     await expect(page.getByTestId('push-confirm')).toHaveText('Push');
     await expect(page.getByTestId('push-confirm')).toBeFocused();
-    await expect(page.getByTestId('push-commit-mode')).toContainText('set Commit changes to “When I commit” in project settings');
+    await expect(page.getByTestId('push-commit-mode')).toContainText('set Commit changes to Manual in Settings');
     // it points at the setting
     await page.getByTestId('push-open-settings').click();
     await expect(dialog).toHaveCount(0);

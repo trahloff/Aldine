@@ -333,6 +333,40 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   - Toasts have one shape: up to two lines of text, the action as accent
     text on the same line, and a drawn × on the toasts that wait for you.
     The publish nudge is short enough for one line.
+- Settings, from the same audit:
+  - Settings are grouped lists: white cards (a step lighter in dark) on a
+    grey canvas, rows of one height with the label and a one-line hint on
+    the left and the control on the right, separators inset to the text,
+    and explanations as a line under the card instead of a paragraph
+    between rows.
+  - The editor's Settings has three panes picked in its header, Project,
+    Editor and Shortcuts, each saying whether it is shared with the
+    project or only this browser. The dialog keeps its size when you switch.
+    Appearance and Commit changes are segmented controls, selects are as
+    wide as their choices, and the Editor pane links to Account settings.
+  - Shortcuts show their keys as caps at the row's end, the caps are the
+    button, and the reset is an icon that shows on hover or focus.
+  - A hint says what a setting does and no longer rewrites itself, and the
+    rows below no longer jump, when the setting changes.
+  - Account settings is a window with a sidebar: Profile, Sign-in and
+    security, Connections, Assistants and tokens, and Data, moved through
+    with the arrow keys. On a phone the panes are a list that opens each one,
+    with a way back.
+  - There is no footer: the password is changed in its own row under
+    Sign-in and security (still one form a password manager can fill), and
+    the name and commit email are edited in place, saved on Enter or when
+    the field loses focus, put back on Escape, with a check once saved.
+  - Revoking a token and deleting the account ask in place of the pane, in
+    the same dialog, with a way back; Delete account sits alone in the last
+    group and is red only on its final confirmation.
+  - A Zotero key can be pasted in Account settings when the server offers
+    no Connect to Zotero; git hosts, Zotero and personal templates are rows
+    in one card under Connections.
+  - Focus returns to what opened an inline form, a confirmation or a phone
+    pane when it closes, and an error in a row is announced.
+  - Creating an access token asks for All projects or Selected projects;
+    only Selected shows the list. The command to run in Claude Code sits in
+    one well with its copy button inside.
 
 ## [1.26.0] — 2026-11-26
 

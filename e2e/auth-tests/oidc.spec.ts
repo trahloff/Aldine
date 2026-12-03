@@ -58,8 +58,9 @@ test.describe('OIDC sign-in', () => {
     await page.getByTestId('user-name').click();
     const settings = page.getByTestId('account-settings');
     await expect(settings.getByTestId('account-email')).toHaveText(p.claims.email as string);
+    await settings.getByTestId('account-tab-security').click();
     await expect(settings.getByTestId('account-sign-in')).toHaveText('Single sign-on');
-    await expect(settings).toContainText('Your password is managed by your identity provider.');
+    await expect(settings).toContainText('Your password is managed by your identity provider');
     await page.keyboard.press('Escape');
 
     // The API refuses a password too: it would outlive the IdP account and OIDC_ALLOWED_GROUPS.

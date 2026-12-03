@@ -48,15 +48,18 @@ export interface SegOption<T extends string> {
  * same keys with tab semantics, for a choice that swaps the content below.
  */
 export default function Segmented<T extends string>({
-  value, options, onChange, label, kind = 'radio', className, testId,
+  value, options, onChange, label, labelledBy, kind = 'radio', className, testId, disabled,
 }: {
   value: T | null;
   /** Typed by `value`, so a literal here is checked against it. */
   options: SegOption<NoInfer<T>>[];
   /** `keyboard`: the choice came from a key, so focus stays on the control. */
   onChange(next: NoInfer<T>, keyboard: boolean): void;
-  label: string;
+  label?: string;
+  /** The id of visible text that names it, instead of `label`. */
+  labelledBy?: string;
   kind?: 'radio' | 'tab';
+  disabled?: boolean;
   className?: string;
   testId?: string;
 }) {
@@ -78,7 +81,7 @@ export default function Segmented<T extends string>({
         : e.key === 'Home' ? 0
           : e.key === 'End' ? n - 1
             : -1;
-    if (next < 0 || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (disabled || next < 0 || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
     onChange(options[next].value, true);
     buttons[next]?.focus();
@@ -90,6 +93,8 @@ export default function Segmented<T extends string>({
       className={`seg${className ? ` ${className}` : ''}`}
       role={kind === 'tab' ? 'tablist' : 'radiogroup'}
       aria-label={label}
+      aria-labelledby={labelledBy}
+      aria-disabled={disabled || undefined}
       onKeyDown={onKeyDown}
       data-testid={testId}
     >
@@ -104,6 +109,7 @@ export default function Segmented<T extends string>({
             aria-selected={kind === 'tab' ? on : undefined}
             aria-label={o.ariaLabel}
             tabIndex={i === stop ? 0 : -1}
+            disabled={disabled}
             className={`seg__btn${on ? ' seg__btn--active' : ''}`}
             onClick={(e) => onChange(o.value, e.detail === 0)}
             data-testid={o.testId}

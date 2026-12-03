@@ -52,6 +52,7 @@ test.describe('editor tools', () => {
       await expect(page.getByTestId('typeset-button')).toHaveAttribute('data-tip-keys', /^(⌘S\n⌘↩|Ctrl\+S\nCtrl\+Enter)$/);
       await expect(page.getByTestId('typeset-button')).toHaveAttribute('aria-keyshortcuts', /^(Meta\+S Meta\+Enter|Control\+S Control\+Enter)$/);
       await page.getByTestId('project-settings-open').click();
+      await page.getByTestId('settings-tab-shortcuts').click();
       await expect(page.getByTestId('shortcut-hint-typeset')).toHaveText(/(⌘↩|Ctrl\+Enter) typesets too/);
     } finally {
       await cleanup(request, id);
@@ -69,6 +70,7 @@ test.describe('editor tools', () => {
       await expect(page.locator('.cm-content [spellcheck="false"]', { hasText: 'paragraph' })).toHaveCount(0);
 
       await page.getByTestId('project-settings-open').click();
+      await page.getByTestId('settings-tab-editor').click();
       await expect(page.getByTestId('settings-spellcheck')).toBeChecked();
       await page.getByTestId('settings-spell-lang').selectOption('de-DE');
       await expect(content).toHaveAttribute('lang', 'de-DE');
@@ -81,6 +83,7 @@ test.describe('editor tools', () => {
       await openProject(page, id);
       await expect(content).toHaveAttribute('spellcheck', 'false');
       await page.getByTestId('project-settings-open').click();
+      await page.getByTestId('settings-tab-editor').click();
       await page.getByTestId('settings-spellcheck').check();
       await expect(content).toHaveAttribute('spellcheck', 'true');
       await expect(content).toHaveAttribute('lang', 'de-DE');

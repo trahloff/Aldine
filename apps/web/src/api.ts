@@ -972,6 +972,8 @@ export const api = {
   /** `oauth`: the server connects through Zotero's sign-in; `viaOAuth`: the saved key came from it.
    *  `linked` adds how many of the account's projects sync through the key. */
   zoteroKey: (linked = false) => req<{ saved: boolean; oauth?: boolean; viaOAuth?: boolean; userID?: number; username?: string | null; linkedProjects?: number }>(`/api/zotero/key${linked ? '?linked=1' : ''}`),
+  /** Checks a pasted key with Zotero and keeps it for the account's next link. */
+  saveZoteroKey: (apiKey: string) => req<{ saved: boolean; userID: number; username: string | null }>('/api/zotero/key', { method: 'PUT', body: JSON.stringify({ apiKey }) }),
   /** `revoke`: also delete the key at Zotero (only a key Aldine made through OAuth). */
   forgetZoteroKey: (revoke = false) => req<{ ok: boolean; revoked?: boolean }>(`/api/zotero/key${revoke ? '?revoke=1' : ''}`, { method: 'DELETE' }),
   /** Where to send the browser to approve a key at Zotero; the callback comes back to the project, else account settings. */

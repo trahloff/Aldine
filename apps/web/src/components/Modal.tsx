@@ -14,6 +14,16 @@ interface Props {
   title?: string;
   /** The header close button's test id. */
   closeTestId?: string;
+  /** Before the title in the header: a phone pane's back button. */
+  headStart?: ReactNode;
+  /** Under the title, still in the fixed header: the segmented control that
+   *  picks what the body shows. */
+  tabs?: ReactNode;
+  /** A full-height column before the header and body: a settings window's
+   *  sidebar. */
+  sidebar?: ReactNode;
+  /** The body scrolls back to the top when this changes (another pane). */
+  scrollKey?: unknown;
   testId?: string;
   /** Extra class on the panel, for a dialog that sets its own size. */
   className?: string;
@@ -54,7 +64,7 @@ export function useBackdropDismiss(onClose: () => void) {
   };
 }
 
-export default function Modal({ onClose, children, label, size = 'm', title, closeTestId, testId, className, initialFocus = 'first', dismissable = true }: Props) {
+export default function Modal({ onClose, children, label, size = 'm', title, closeTestId, headStart, tabs, sidebar, scrollKey, testId, className, initialFocus = 'first', dismissable = true }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -81,9 +91,10 @@ export default function Modal({ onClose, children, label, size = 'm', title, clo
     // focus the first focusable control, else the panel itself — without
     // scrolling: a long dialog's first control can sit in the sticky action
     // row at the bottom, and scrolling it into view opens the dialog at its end
+    // what Tab can reach: not a hidden pane's controls, nor a form folding away
     const focusables = () => Array.from(
       panel?.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])') ?? [],
-    );
+    ).filter((el) => !el.closest('[hidden], [inert]') && el.getClientRects().length > 0);
     const chosen = typeof initialFocus === 'object' ? initialFocus.current : null;
     (chosen ?? (initialFocus === 'panel' ? null : focusables()[0]) ?? panel)?.focus({ preventScroll: true });
     if (chosen instanceof HTMLInputElement) chosen.select();
@@ -94,6 +105,8 @@ export default function Modal({ onClose, children, label, size = 'm', title, clo
       if (e.target instanceof Element && e.target.closest('.menu--floating')) return;
       // So does an open suggestion list of a field inside it (the @mention menu).
       if (e.target instanceof Element && e.target.getAttribute('role') === 'combobox' && e.target.getAttribute('aria-expanded') === 'true') return;
+      // A field edited in place reverts on Escape (its own handler) and stays open.
+      if (e.key === 'Escape' && e.target instanceof Element && e.target.closest('[data-own-escape]')) return;
       // A search field with text clears it on Escape (its own handler); the next Escape closes.
       if (e.key === 'Escape' && e.target instanceof HTMLInputElement && e.target.type === 'search' && e.target.value) return;
       if (e.key === 'Escape') { e.stopPropagation(); if (dismissRef.current) closeRef.current(); return; }
@@ -105,8 +118,10 @@ export default function Modal({ onClose, children, label, size = 'm', title, clo
       // to the first control of the body (past a header's close), Shift+Tab wraps to the end
       if (document.activeElement === panel) {
         e.preventDefault();
+        // a window with a sidebar starts at its chosen pane, the others at the body
         const body = panel?.querySelector('.modal__body');
-        (e.shiftKey ? last : items.find((el) => body?.contains(el)) ?? first).focus();
+        const pane = panel?.querySelector<HTMLElement>('.modal__side [role="tab"][aria-selected="true"]');
+        (e.shiftKey ? last : pane ?? items.find((el) => body?.contains(el)) ?? first).focus();
         return;
       }
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
@@ -141,13 +156,20 @@ export default function Modal({ onClose, children, label, size = 'm', title, clo
     return () => ro.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const firstKey = useRef(true);
+  useLayoutEffect(() => {
+    if (firstKey.current) { firstKey.current = false; return; }
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+    measure();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scrollKey]);
 
   const chrome = title !== undefined;
   return (
     <div ref={leave} className="modal-backdrop" {...backdrop}>
       <div
         ref={panelRef}
-        className={`modal modal--${size}${chrome ? ' modal--chrome' : ''}${edges.top ? ' is-scrolled' : ''}${edges.end ? ' has-more' : ''}${className ? ` ${className}` : ''}`}
+        className={`modal modal--${size}${chrome ? ' modal--chrome' : ''}${sidebar ? ' modal--split' : ''}${edges.top ? ' is-scrolled' : ''}${edges.end ? ' has-more' : ''}${className ? ` ${className}` : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={chrome && label === title ? undefined : label}
@@ -158,14 +180,19 @@ export default function Modal({ onClose, children, label, size = 'm', title, clo
       >
         {chrome ? (
           <>
-            <div className="modal__head">
-              <h2 id={titleId}>{title}</h2>
-              <button type="button" className="btn btn--ghost btn--icon modal__close" aria-label="Close" data-testid={closeTestId} onClick={() => closeRef.current()}>
-                <IconX size="m" />
-              </button>
-            </div>
-            <div ref={bodyRef} className="modal__body" onScroll={measure}>
-              <div ref={contentRef} className="modal__content">{children}</div>
+            {sidebar && <div className="modal__side">{sidebar}</div>}
+            <div className="modal__main">
+              <div className="modal__head">
+                {headStart}
+                <h2 id={titleId}>{title}</h2>
+                <button type="button" className="btn btn--ghost btn--icon modal__close" aria-label="Close" data-testid={closeTestId} onClick={() => closeRef.current()}>
+                  <IconX size="m" />
+                </button>
+              </div>
+              {tabs && <div className="modal__tabs">{tabs}</div>}
+              <div ref={bodyRef} className="modal__body" onScroll={measure}>
+                <div ref={contentRef} className="modal__content">{children}</div>
+              </div>
             </div>
           </>
         ) : children}

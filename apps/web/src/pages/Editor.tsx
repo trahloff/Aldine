@@ -63,6 +63,7 @@ import { FORMAT_DOCUMENT_KEYS, chordFor, formatChord, isFindKey, sameChord, isTy
 import { shortcut } from '../platform';
 import { MenuButton, type MenuEntry } from '../components/Menu';
 import ProjectSettings from '../components/ProjectSettings';
+import AccountSettings from '../components/AccountSettings';
 import { ENGINES } from '../util/engines';
 import { loadIgnored, saveIgnored, warningKey } from '../util/warnings';
 import { safeSession, safeStorage } from '../util/safeStorage';
@@ -303,6 +304,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const [reopenAccess, setReopenAccess] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState<boolean | 'shortcuts'>(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const keys = { typeset: useShortcutLabel('typeset'), comment: useShortcutLabel('comment'), jump: useShortcutLabel('jump'), search: useShortcutLabel('search') };
   const [searchFocus, setSearchFocus] = useState<SearchFocus | null>(null);
   /** Bumped when an Undo puts back text the project search found matches in. */
@@ -3227,12 +3229,15 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           agentSyncOffered={mcpSync}
           onToggleAutoTypeset={toggleAuto}
           onToggleVim={toggleVim}
+          onOpenAccount={authEnabled && user ? () => setAccountOpen(true) : undefined}
           focus={settingsOpen === 'shortcuts' ? 'shortcuts' : undefined}
           readOnly={!!project.readOnly}
           yourName={authEnabled ? undefined : localName}
           onSetYourName={authEnabled ? undefined : (n) => setLocalNameState(setLocalName(n))}
         />
       )}
+
+      {accountOpen && user && <AccountSettings user={user} onClose={() => setAccountOpen(false)} />}
 
       {shareOpen && (
         <ShareModal

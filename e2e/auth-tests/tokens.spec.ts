@@ -27,8 +27,12 @@ test.describe('agent access tokens', () => {
     await page.getByTestId('account-menu').click();
     await page.getByTestId('user-name').click();
     await expect(page.getByTestId('account-settings')).toBeVisible();
+    await page.getByTestId('account-tab-agents').click();
     await page.getByTestId('agent-token-create').click();
     await page.getByTestId('agent-token-name').fill('Claude e2e');
+    // all projects unless the list is asked for
+    await expect(page.getByTestId(`agent-token-scope-${inScope.id}`)).toHaveCount(0);
+    await page.getByTestId('agent-token-limit-some').click();
     await page.getByTestId(`agent-token-scope-${inScope.id}`).check();
     await page.getByTestId('agent-token-submit').click();
     await expect(page.getByTestId('agent-token-value')).toBeVisible();
@@ -70,7 +74,9 @@ test.describe('agent access tokens', () => {
       await expect(page.getByTestId('agent-token-scope')).toHaveText('Agent In Scope');
       await expect(page.getByTestId('agent-token-scope')).toHaveAttribute('title', 'Agent In Scope');
       await page.getByTestId('agent-token-revoke').click();
-      await expect(page.getByTestId('agent-token-revoke-dialog')).toContainText('Claude e2e');
+      // the question takes the pane's place; its title names the token
+      await expect(page.getByTestId('agent-token-revoke-dialog')).toBeVisible();
+      await expect(page.getByTestId('account-settings').locator('.modal__head h2')).toHaveText('Revoke “Claude e2e”?');
       await page.getByTestId('agent-token-revoke-confirm').click();
       await expect(page.getByTestId('agent-token-revoke')).toHaveCount(0);
 
@@ -83,13 +89,14 @@ test.describe('agent access tokens', () => {
   });
 });
 
-/** Bottom edge of a card element must sit above the dialog's sticky action row. */
-async function clearOfFooter(page: import('@playwright/test').Page, testId: string) {
+/** The element is in view inside the dialog's scrolling body, not cut by its edges. */
+async function inBody(page: import('@playwright/test').Page, testId: string) {
   const el = await page.getByTestId(testId).boundingBox();
-  const footer = await page.getByTestId('account-settings').locator('.modal__content > div > .modal__row').boundingBox();
+  const body = await page.getByTestId('account-settings').locator('.modal__body').boundingBox();
   expect(el, `${testId} has a box`).toBeTruthy();
-  expect(footer, 'the sticky footer has a box').toBeTruthy();
-  expect(el!.y + el!.height, `${testId} is clear of the sticky footer`).toBeLessThanOrEqual(footer!.y);
+  expect(body, 'the body has a box').toBeTruthy();
+  expect(el!.y, `${testId} starts inside the body`).toBeGreaterThanOrEqual(body!.y - 1);
+  expect(el!.y + el!.height, `${testId} ends inside the body`).toBeLessThanOrEqual(body!.y + body!.height + 1);
 }
 
 test.describe('agent access card at 1280×800', () => {
@@ -118,21 +125,28 @@ test.describe('agent access card at 1280×800', () => {
     await expect(modal).toContainText('ask ChatGPT to ping Aldine');
   });
 
-  test('the create form and the shown-once token scroll clear of the footer and take focus; an empty name is marked on the field', async ({ page }) => {
+  test('the create form and the shown-once token scroll into view and take focus; an empty name is marked on the field', async ({ page }) => {
     await register(page, uniq());
     // a project makes the form grow by a checklist that loads after it opened
     await page.request.post('/api/projects', { data: { name: 'Scroll target' } });
     await page.getByTestId('account-menu').click();
     await page.getByTestId('user-name').click();
     await expect(page.getByTestId('account-settings')).toBeVisible();
-    // opened without scrolling: the whole form, Create button included, is above the footer
-    await clearOfFooter(page, 'agent-token-create');
+    // no footer holds an action of its own: everything saves in its row
+    await expect(page.getByTestId('account-settings').locator('.modal__row')).toHaveCount(0);
+    await page.getByTestId('account-tab-agents').click();
+    await expect(page.getByTestId('account-tab-agents')).toHaveAttribute('aria-selected', 'true');
+    await inBody(page, 'agent-token-create');
     await page.getByTestId('agent-token-create').click();
     await expect(page.getByTestId('agent-token-name')).toBeFocused();
     await expect(page.getByTestId('agent-token-expiry')).toBeVisible();
+    await expect(page.locator('[data-testid^="agent-token-scope-"]')).toHaveCount(0);
+    await page.getByTestId('agent-token-limit-some').click();
     await expect(page.locator('[data-testid^="agent-token-scope-"]')).toHaveCount(1);
-    await clearOfFooter(page, 'agent-token-submit');
-    await clearOfFooter(page, 'agent-token-expiry');
+    await page.getByTestId('agent-token-submit').scrollIntoViewIfNeeded();
+    await inBody(page, 'agent-token-submit');
+    await inBody(page, 'agent-token-expiry');
+    await page.getByTestId('agent-token-limit-all').click();
 
     // empty name: the field is marked, not just the toast
     await page.getByTestId('agent-token-submit').click();
@@ -148,8 +162,9 @@ test.describe('agent access card at 1280×800', () => {
     await page.getByTestId('agent-token-name').press('Enter');
     await expect(page.getByTestId('agent-token-value')).toBeFocused();
     await expect(page.getByTestId('agent-token-value')).toContainText(/^aldn_/);
-    await clearOfFooter(page, 'agent-token-value');
-    await clearOfFooter(page, 'agent-token-copy');
+    await inBody(page, 'agent-token-value');
+    await page.getByTestId('agent-token-copy').scrollIntoViewIfNeeded();
+    await inBody(page, 'agent-token-copy');
     const clipped = await page.getByTestId('agent-token-value').evaluate((el) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight);
     expect(clipped, 'the whole secret is readable').toBe(false);
     // focusing selected the whole secret for a keyboard copy
@@ -165,6 +180,10 @@ test.describe('agent access card on a phone', () => {
     await page.getByTestId('account-menu').click();
     await page.getByTestId('user-name').click();
     await expect(page.getByTestId('account-settings')).toBeVisible();
+    // the panes are a list first; one tap pushes the pane, and back returns to the list
+    await page.getByTestId('account-tab-agents').tap();
+    await expect(page.getByTestId('account-settings').locator('.modal__head h2')).toHaveText('Assistants and tokens');
+    await expect(page.getByTestId('account-back')).toBeVisible();
     for (const id of ['agent-token-create', 'agent-claude-code-copy']) {
       const box = await page.getByTestId(id).boundingBox();
       expect(box!.height, `${id} is thumb-sized`).toBeGreaterThanOrEqual(32);
@@ -172,5 +191,8 @@ test.describe('agent access card on a phone', () => {
     const url = page.getByTestId('agent-connector-url');
     await expect(url).toHaveText(`${baseURL}/mcp`);
     expect(await url.evaluate((el) => el.scrollWidth > el.clientWidth), 'the URL is not ellipsised').toBe(false);
+    await page.getByTestId('account-back').tap();
+    await expect(page.getByTestId('account-settings').locator('.modal__head h2')).toHaveText('Account');
+    await expect(page.getByTestId('account-tab-profile')).toBeVisible();
   });
 });

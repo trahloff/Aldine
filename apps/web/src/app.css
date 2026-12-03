@@ -335,7 +335,7 @@ select.input { padding-right: 32px; text-overflow: ellipsis; }
   line-height: var(--lh-xs);
   font-weight: 600;
 }
-.label-section, .menu__label.settings__heading, .home__section {
+.label-section, .home__section {
   font-size: var(--text-m);
   line-height: var(--lh-m);
   font-weight: 600;
@@ -366,13 +366,15 @@ select.input { padding-right: 32px; text-overflow: ellipsis; }
   /* the sticky action row below overlays the last 60px of the scrollport;
      scrollIntoView and focus have to land above it, with a little room */
   scroll-padding-bottom: 72px;
-  background: var(--bg-panel-raised);
+  /* the dialog's own surface: the fades and the action row are drawn in it */
+  --modal-surface: var(--bg-panel-raised);
+  background: var(--modal-surface);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-dialog);
   --modal-pad: 24px;
   padding: var(--modal-pad);
   animation: pop-in 200ms var(--ease-out);
-  --focus-gap: var(--bg-panel-raised);
+  --focus-gap: var(--modal-surface);
 }
 .modal--s { width: var(--dialog-s); }
 .modal--l { width: var(--dialog-l); }
@@ -393,7 +395,7 @@ select.input { padding-right: 32px; text-overflow: ellipsis; }
   z-index: 1;
   margin: 12px calc(-1 * var(--modal-pad)) calc(-1 * var(--modal-pad));
   padding: 12px var(--modal-pad) var(--modal-pad);
-  background: var(--bg-panel-raised);
+  background: var(--modal-surface);
 }
 /* where the content scrolls under the action row it fades out instead of
    being cut by a hard edge */
@@ -404,7 +406,7 @@ select.input { padding-right: 32px; text-overflow: ellipsis; }
   right: 0;
   bottom: 100%;
   height: 16px;
-  background: linear-gradient(to top, var(--bg-panel-raised), transparent);
+  background: linear-gradient(to top, var(--modal-surface), transparent);
   pointer-events: none;
 }
 
@@ -427,6 +429,7 @@ select.input { padding-right: 32px; text-overflow: ellipsis; }
    button stay while the body scrolls under them; the hairline and the fades
    show only where content goes on past an edge. */
 .modal--chrome { --modal-pad: 20px; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.modal__main { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .modal__head {
   flex: none;
   display: flex;
@@ -440,6 +443,20 @@ select.input { padding-right: 32px; text-overflow: ellipsis; }
 .modal--chrome.is-scrolled .modal__head { border-bottom-color: var(--hairline); }
 .modal__head h2 { flex: 1; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .modal__close { flex: none; }
+/* a pane's way back (a phone pane, a confirmation): the chevron and where it leads */
+.modal__back { flex: none; gap: var(--space-0); margin-left: calc(-1 * var(--space-2)); padding: 0 var(--space-2) 0 var(--space-1); color: var(--accent-text); }
+.modal__back--icon { width: var(--control-m); padding: 0; justify-content: center; }
+/* What the body shows, picked under the title: the hairline moves below it. */
+.modal__tabs {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--modal-pad) var(--space-3);
+  border-bottom: 1px solid transparent;
+  transition: border-color var(--t-hover) var(--ease-out);
+}
+.modal--chrome.is-scrolled .modal__head:has(+ .modal__tabs) { border-bottom-color: transparent; }
+.modal--chrome.is-scrolled .modal__tabs { border-bottom-color: var(--hairline); }
 /* a 44px close fills the header's height; it keeps a 4px edge */
 @media (pointer: coarse) { .modal__head { padding-right: var(--space-1); } }
 .modal__body {
@@ -460,18 +477,42 @@ select.input { padding-right: 32px; text-overflow: ellipsis; }
   opacity: 0;
   transition: opacity var(--t-hover) var(--ease-out);
 }
-.modal__body::before { top: 0; height: 12px; margin-bottom: -12px; background: linear-gradient(var(--bg-panel-raised), transparent); }
+.modal__body::before { top: 0; height: 12px; margin-bottom: -12px; background: linear-gradient(var(--modal-surface), transparent); }
 /* the bottom one also covers the body's padding below the last line */
-.modal__body::after { bottom: calc(-1 * var(--modal-pad)); height: 32px; margin-top: -32px; background: linear-gradient(transparent, var(--bg-panel-raised)); }
+.modal__body::after { bottom: calc(-1 * var(--modal-pad)); height: 32px; margin-top: -32px; background: linear-gradient(transparent, var(--modal-surface)); }
 .modal--chrome.is-scrolled .modal__body::before { opacity: 1; }
 /* an action row at the end already fades what scrolls under it */
 .modal--chrome.has-more .modal__body:not(:has(.modal__row))::after { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .modal__head, .modal__body::before, .modal__body::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .modal__head, .modal__tabs, .modal__body::before, .modal__body::after { transition: none; } }
 
-/* Settings: the interim size until settings get a window of their own. Centred
-   like an alert: the body scrolls inside a fixed frame, so nothing jumps. */
-.modal.modal--settings { width: 560px; max-height: min(720px, 86vh); }
+/* Settings: grouped rows on a canvas, in a frame of fixed height, centred.
+   Switching panes swaps the body inside the frame, so nothing jumps. */
+.modal.modal--settings {
+  --modal-pad: 24px;
+  --modal-surface: var(--settings-canvas);
+  width: 580px;
+  height: min(720px, calc(100dvh - 64px));
+  max-height: none;
+}
 .modal-backdrop:has(> .modal--settings) { align-items: center; padding-top: 0; }
+/* Account: a window with a sidebar of panes. */
+.modal.modal--window {
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr);
+  width: min(760px, 92vw);
+  height: min(600px, 86vh);
+}
+.modal--window .modal__content { max-width: 560px; }
+.modal__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: var(--space-2);
+  overflow: auto;
+  background: var(--settings-side);
+  border-right: 1px solid var(--hairline);
+}
 .modal .input { width: 100%; }
 /* the panel takes focus on open (initialFocus="panel") only to start the Tab order: no ring */
 .modal:focus { outline: none; }
@@ -484,7 +525,7 @@ select.input { padding-right: 32px; text-overflow: ellipsis; }
 @media (max-width: 640px) {
   html:has(.modal-backdrop:not(.is-leaving)) { overflow: hidden; }
   .modal-backdrop:has(> .modal) { align-items: flex-end; padding-top: 0; padding-bottom: 0; }
-  .modal, .modal.modal--settings {
+  .modal, .modal.modal--settings, .modal.modal--window {
     min-width: 100%;
     max-width: 100%;
     max-height: 92vh;
@@ -502,6 +543,23 @@ select.input { padding-right: 32px; text-overflow: ellipsis; }
     padding-bottom: calc(var(--modal-pad) + env(safe-area-inset-bottom));
   }
   .modal-backdrop.is-leaving > .modal { animation: sheet-out 200ms var(--ease-in) forwards; }
+}
+/* A settings sheet takes the height it can, so a pane switch never resizes
+   it; the grabber says it is a sheet. The window's sidebar becomes the
+   sheet's first screen (AccountSettings). */
+@media (max-width: 640px) {
+  .modal.modal--settings { position: relative; height: calc(100dvh - max(env(safe-area-inset-top), 12px) - 24px); }
+  .modal.modal--window { display: flex; flex-direction: column; }
+  .modal.modal--settings::before {
+    content: '';
+    position: absolute;
+    top: var(--space-2);
+    left: calc(50% - 18px);
+    width: 36px;
+    height: 5px;
+    border-radius: var(--radius-pill);
+    background: var(--hairline-strong);
+  }
 }
 @keyframes sheet-in { from { transform: translateY(100%); } }
 @keyframes sheet-out { to { transform: translateY(100%); } }
@@ -890,26 +948,38 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 .connect { display: flex; flex-direction: column; gap: 8px; }
 .connect__clients { align-self: flex-start; }
 .connect__text { color: var(--text-2); font-size: var(--text-m); line-height: var(--lh-m); margin: 0; }
+.modal h2.connect__title { margin-bottom: var(--space-1); }
+.connect__where { margin-right: auto; }
 .connect__text--quiet { color: var(--text-3); font-size: var(--text-s); line-height: var(--lh-s); }
 .connect__steps { margin: 0; padding-left: 24px; display: flex; flex-direction: column; gap: 8px; color: var(--text-2); font-size: var(--text-m); line-height: var(--lh-m); }
-.connect__steps .agent-connector { margin: 6px 0 0; }
-.agent-connector { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
-.agent-connector code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-s); line-height: var(--lh-s); }
-.agent-connector .btn { flex-shrink: 0; margin-left: auto; }
-.agent-command { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 6px; }
-/* stylelint-disable-next-line aldine/line-height-token -- one line as tall as the 24px Copy button beside it */
-.agent-command code { flex: 1; min-width: 0; font-size: var(--text-s); overflow-wrap: anywhere; line-height: 24px; }
-.agent-command .btn { flex-shrink: 0; }
+.connect__steps .code-well { margin: 6px 0 0; }
+/* A command or address to copy: one well, wrapped where it must, the copy
+   button pinned inside its top-right corner. */
+.code-well {
+  position: relative;
+  min-width: 0;
+  padding: var(--space-2) 40px var(--space-2) var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-m);
+  background: var(--bg-inset);
+}
+.code-well code {
+  display: block;
+  padding: 0;
+  background: none;
+  font-family: var(--font-mono);
+  font-size: var(--text-s);
+  line-height: var(--lh-m);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.code-well__copy { position: absolute; top: var(--space-1); right: var(--space-1); }
+.code-well__copy.is-done { color: var(--ok-text); }
 /* the shown-once secret: wraps so all 48 characters are readable, one click selects the whole thing */
 .agent-token { display: block; font-family: var(--font-mono); font-size: var(--text-s); line-height: var(--lh-s); padding: 4px 12px; border: 1px solid var(--hairline); border-radius: var(--radius-m); background: var(--bg-inset); overflow-wrap: anywhere; user-select: all; cursor: text; }
 .agent-token:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-halo); }
 .field__error { color: var(--error); font-size: var(--text-s); line-height: var(--lh-s); margin: -4px 0 8px; }
 .input[aria-invalid="true"] { border-color: var(--error); }
-@media (max-width: 480px) {
-  /* the address about to be copied has to be readable: wrap it, button underneath */
-  .agent-connector, .agent-command { flex-wrap: wrap; }
-  .agent-connector code, .agent-command code { flex-basis: 100%; white-space: normal; overflow-wrap: anywhere; }
-}
 /* thumbs: a 24px button is a miss waiting to happen; the glyphs keep their size */
 @media (pointer: coarse) {
   .btn { height: var(--control-h); }
@@ -918,30 +988,270 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
   .login__input, .login__submit, .login__oauth { height: 44px; }
   .toast__actions .btn { min-width: 40px; height: 40px; justify-content: center; }
 }
+/* the bare rows Share and Git access still use */
 .settings__label { color: var(--text-2); }
 .settings__hint { color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); }
-/* project settings: label over its explanation, every control in one column */
-.settings__section { margin-top: 16px; }
-.settings__heading { margin: 0 0 2px; padding: 0; }
-.settings__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.settings__text .settings__label { color: var(--text); }
-.settings__control { flex: 0 0 210px; display: flex; align-items: center; justify-content: flex-end; min-width: 0; }
-.settings__control > .input { width: 100%; min-width: 0; }
-/* text read-only beside the selects lines up with their text, not their border */
-.settings__value { padding: 0 12px; font-variant-numeric: tabular-nums; }
-.settings__hint--error { color: var(--error); }
-/* a shortcut is a button that records the next chord pressed */
-.shortcut { display: flex; align-items: center; font: inherit; text-align: left; cursor: pointer; color: var(--text-2); }
-.shortcut .kbd { margin-left: 0; font-size: var(--text-s); line-height: var(--lh-s); color: var(--text); }
-.shortcut.is-recording { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-.shortcut__reset { flex: none; margin-left: 6px; }
-@media (max-width: 480px) {
-  .settings__row:has(.settings__control) { flex-wrap: wrap; }
-  .settings__control { flex-basis: 100%; }
-  /* a switch stays on its label's row */
-  .settings__row:has(> .settings__control > .switch) { flex-wrap: nowrap; }
-  .settings__control:has(> .switch) { flex-basis: auto; }
+
+/* ---------- settings: grouped rows (SettingsGroup.tsx) ---------- */
+/* A pane is a column of groups, 24px apart; its scope line sits closer to the first. */
+.settings-pane { display: flex; flex-direction: column; gap: var(--space-5); }
+.settings-pane[hidden] { display: none; }
+.settings-note { margin: 0 0 calc(-1 * var(--space-3)); padding: 0 var(--space-3); color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); }
+.settings-note--locked { color: var(--text); }
+.settings-note--end { margin: 0; }
+.settings-group { min-width: 0; }
+.settings-group__title { margin: 0 0 var(--space-2); padding-left: var(--space-3); font: 600 var(--text-m)/var(--lh-m) var(--font-ui); color: var(--text); }
+.settings-group__card {
+  --focus-gap: var(--settings-group);
+  background: var(--settings-group);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-l);
 }
+.settings-group__footer { margin: var(--space-1h) var(--space-3) 0; color: var(--text-3); font-size: var(--text-s); line-height: var(--lh-s); }
+.settings-group__footer--error { color: var(--error); }
+.settings-group__block { padding: var(--space-3); }
+/* separators between rows, inset to the text like a grouped list's, none
+   before the first; a part (Connections' git hosts, Zotero, templates) only
+   groups rows, so the rule looks through it */
+.settings-group__part { display: contents; }
+.settings-group__card :is(.settings-row, .settings-group__block, .account-list__item, .settings-link) { position: relative; }
+.settings-group__card > .settings-group__part:first-child > :first-child::before,
+.settings-group__card > :first-child:not(.settings-group__part)::before { display: none; }
+.settings-group__card :is(.settings-row, .settings-group__block, .account-list__item, .settings-link)::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: var(--space-3);
+  right: 0;
+  height: 1px;
+  background: var(--hairline);
+  pointer-events: none;
+}
+
+.settings-row {
+  display: grid;
+  /* the control takes what it needs up to 60%, so neither side starves */
+  grid-template-columns: minmax(0, 1fr) fit-content(60%);
+  align-items: center;
+  column-gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-m);
+  line-height: var(--lh-row);
+}
+.settings-row:has(> .settings-row__text > .settings-row__hint) { min-height: 56px; }
+.settings-row__text { display: flex; flex-direction: column; gap: var(--space-0); min-width: 0; }
+.settings-row__label { color: var(--text); overflow-wrap: anywhere; }
+.settings-row__hint { color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); overflow-wrap: anywhere; }
+.settings-row__hint--error { color: var(--error); }
+.settings-row.is-disabled .settings-row__label, .settings-row.is-disabled .settings-row__hint { color: var(--text-3); }
+.settings-row__control { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); min-width: 0; }
+/* a choice is as wide as its longest option, not the column */
+.modal .settings-row__control > select.input { width: auto; min-width: 120px; max-width: 220px; }
+/* a text field takes the room its label leaves, up to 280px */
+.settings-row--field { grid-template-columns: fit-content(45%) minmax(0, 1fr); }
+.modal .settings-row--field .settings-row__control > .input { width: 100%; max-width: 280px; text-overflow: ellipsis; }
+.settings-row__value { min-width: 0; overflow: hidden; color: var(--text-2); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.settings-row__value--empty { color: var(--text-3); }
+.settings-row__value--error { color: var(--error); }
+a.settings-row__value { color: var(--accent-text); }
+.settings-row__badge { margin-left: var(--space-2); vertical-align: 1px; }
+.settings-row__meta { display: flex; flex-wrap: wrap; column-gap: var(--space-1h); }
+.settings-row__meta > span + span::before { content: '·'; margin-right: var(--space-1h); }
+/* the check after a save, at the trailing edge for a moment */
+.settings-row__saved:not(.is-shown) { width: 0; margin-left: calc(-1 * var(--space-2)); }
+.settings-row__saved { display: inline-flex; color: var(--ok-text); opacity: 0; transition: opacity 200ms var(--ease-out); }
+.settings-row__saved.is-shown { opacity: 1; }
+/* An inline form opens under its row: the height unfolds while the form fades in. */
+.settings-row__below {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-rows: 1fr;
+  animation: settings-unfold 200ms var(--ease-out);
+}
+.settings-row__below > * { min-height: 0; overflow: clip; overflow-clip-margin: 6px; }
+@keyframes settings-unfold { from { grid-template-rows: 0fr; opacity: 0; } }
+/* and folds away when it closes, faster than it came */
+.settings-row__below.is-closing { animation: settings-fold 150ms var(--ease-in) forwards; pointer-events: none; }
+@keyframes settings-fold { to { grid-template-rows: 0fr; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .settings-row__below { animation-name: fade-only; animation-duration: 120ms; }
+  .settings-row__below.is-closing { animation-name: fade-out-only; }
+}
+
+/* forms inside a group: one 28px height, 12px between a field and the next label */
+.settings-form { display: flex; flex-direction: column; gap: var(--space-1h); padding: var(--space-2) 0 var(--space-1); }
+.settings-form__label { margin-top: var(--space-1h); color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); font-weight: 500; }
+.settings-form > .settings-form__label:first-child, .settings-form > input[hidden] + .settings-form__label { margin-top: 0; }
+.settings-form__hint, .settings-form__error { margin: 0; font-size: var(--text-s); line-height: var(--lh-s); }
+.settings-form__hint { color: var(--text-3); }
+.settings-form__error { color: var(--error); }
+.settings-form__pair { display: flex; gap: var(--space-1h); }
+.settings-form__pair > .input { flex: 1; min-width: 0; }
+.settings-form__seg { align-self: flex-start; }
+.modal .settings-form__select { width: auto; min-width: 180px; align-self: flex-start; }
+.settings-form__actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-1h); }
+/* a list to check from: 28px rows, four and a half in view, the last fading out */
+.settings-checklist {
+  max-height: 126px;
+  overflow-y: auto;
+  padding: var(--space-0) var(--space-1);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-m);
+  background: var(--bg-panel);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+}
+.settings-checklist__row { display: flex; align-items: center; gap: var(--space-2); min-height: 28px; padding: 0 var(--space-1); border-radius: var(--radius-s); cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .settings-checklist__row:hover { background: var(--bg-hover); } }
+.settings-checklist__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* a confirmation in place of its pane */
+.settings-confirm-view, .settings-confirm, .settings-minted { display: flex; flex-direction: column; gap: var(--space-3); }
+.settings-minted { gap: var(--space-2); }
+.settings-confirm__lede, .settings-confirm__text, .settings-minted__lede { margin: 0; }
+.settings-confirm__lede { color: var(--text-2); }
+.settings-minted__lede { font-weight: 500; }
+
+/* Project settings' panes, picked in the header */
+.settings-tabs { width: 100%; max-width: 360px; }
+
+/* a shortcut: its keys as caps at the row's end; the caps are the button */
+.shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0);
+  min-height: var(--control-s);
+  padding: var(--space-0) var(--space-1);
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--t-hover) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) { .shortcut:hover { background: var(--bg-active); } }
+.shortcut__part { display: inline-flex; }
+.shortcut__cap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-xs);
+  background: var(--bg-hover);
+  font: 500 var(--text-s)/var(--lh-s) var(--font-ui);
+}
+.shortcut.is-recording { justify-content: center; min-width: 110px; color: var(--accent-text); font: 500 var(--text-s)/var(--lh-s) var(--font-ui); box-shadow: 0 0 0 2px var(--accent); }
+.shortcut__reset { color: var(--text-2); }
+@media (hover: hover) and (pointer: fine) {
+  .shortcut__reset { opacity: 0; transition: opacity var(--t-hover) var(--ease); }
+  .shortcut-row:hover .shortcut__reset, .shortcut-row:focus-within .shortcut__reset { opacity: 1; }
+}
+
+/* Account's sidebar: who is signed in, then the panes */
+.account-id { display: flex; align-items: center; gap: var(--space-2); min-width: 0; padding: var(--space-3) var(--space-2) var(--space-2); }
+.account-id__text { display: flex; flex-direction: column; gap: var(--space-0); min-width: 0; }
+.account-id__face {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: color-mix(in srgb, var(--accent) 60%, var(--text));
+  font: 600 var(--text-s)/var(--lh-s) var(--font-ui);
+}
+.account-id__name { overflow: hidden; font: 600 var(--text-m)/var(--lh-m) var(--font-ui); text-overflow: ellipsis; white-space: nowrap; }
+.account-id__email { overflow: hidden; color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); text-overflow: ellipsis; white-space: nowrap; }
+.account-nav { display: flex; flex-direction: column; gap: var(--space-0); }
+.account-nav__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-m);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text);
+  font: 500 var(--text-m)/var(--lh-m) var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--t-hover) var(--ease);
+}
+.account-nav__item > svg { flex: none; color: var(--text-2); }
+.account-nav__item > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: hover) and (pointer: fine) { .account-nav__item:hover { background: var(--bg-hover); } }
+.account-nav__item.is-selected { background: var(--bg-active); }
+.account-nav__item.is-selected > svg { color: var(--accent); }
+.account-nav__item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* on a phone the same panes are the sheet's first screen, a list that pushes */
+.account-list .settings-group__card, .settings-links .settings-group__card { overflow: hidden; }
+.account-list__item, .settings-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: 400 var(--text-m)/var(--lh-row) var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+.account-list__item:active, .settings-link:active { background: var(--bg-hover); }
+.account-list__item:focus-visible, .settings-link:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.settings-link__title { flex: 1; min-width: 0; color: var(--accent-text); }
+.settings-link__chev { flex: none; color: var(--text-3); }
+.account-list__icon { display: inline-flex; color: var(--accent); }
+.account-list__title { flex: 1; min-width: 0; }
+.account-list__chev { flex: none; color: var(--text-3); }
+
+@media (max-width: 640px) {
+  .settings-tabs { max-width: none; }
+  /* a field and a long value go under their label */
+  .settings-row--field, .settings-row--long { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-1h); }
+  .settings-row--field .settings-row__control { justify-content: flex-start; }
+  /* a long value runs from the leading edge, its Change stays trailing */
+  .settings-row--long .settings-row__control { justify-content: space-between; }
+  /* a row with a wide control: the label shares row one with it, the hint runs underneath */
+  .settings-row:not(.settings-row--field, .settings-row--long) > .settings-row__text { display: contents; }
+  .settings-row:not(.settings-row--field, .settings-row--long) > .settings-row__text > .settings-row__hint { grid-column: 1 / -1; grid-row: 2; }
+  .settings-row:not(.settings-row--field, .settings-row--long) > .settings-row__control { grid-row: 1; grid-column: 2; }
+  .settings-row:not(.settings-row--field, .settings-row--long):has(> .settings-row__text > .settings-row__hint) { row-gap: var(--space-0); align-content: center; }
+  .modal .settings-row--field .settings-row__control > .input { max-width: none; }
+  .settings-row--long .settings-row__value { white-space: normal; overflow-wrap: anywhere; }
+  /* a choice stays on its row as its value, the chevron after it, like an iOS menu row */
+  .modal .settings-row__control > select.input {
+    max-width: 55vw;
+    min-width: 0;
+    padding-left: 0;
+    border-color: transparent;
+    background-color: transparent;
+    color: var(--text-2);
+    text-align: right;
+    text-align-last: right;
+  }
+  .account-id { padding: 0 var(--space-3) var(--space-4); }
+  .account-id__email { white-space: normal; overflow-wrap: anywhere; }
+  /* the account sheet's title sits centred between the way back and the close */
+  .modal--settings .modal__head { display: grid; grid-template-columns: minmax(44px, 1fr) minmax(0, auto) minmax(44px, 1fr); }
+  .modal--settings .modal__head > h2 { grid-column: 2; text-align: center; }
+  .modal--settings .modal__back { grid-column: 1; justify-self: start; }
+  .modal--settings .modal__close { grid-column: 3; justify-self: end; }
+  .account-list .account-list__item + .account-list__item::before { left: 44px; }
+}
+@media (pointer: coarse) and (max-width: 640px) {
+  .modal .settings-row__control > select.input, .settings-form .input { min-height: 44px; }
+}
+@media (pointer: coarse) { .settings-checklist__row { min-height: 44px; } }
 
 /* Share: the downloads under the access settings */
 .share__downloads { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--hairline); }
