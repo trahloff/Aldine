@@ -33,6 +33,12 @@ export const recordOwnCopies = EditorView.clipboardOutputFilter.of((text) => {
   return text;
 });
 
+/** Records text this editor put on the clipboard itself (Visual's cut), as a copy would be. */
+export function recordOwnCopy(text: string): void {
+  last = hash(text);
+  safeStorage.set(KEY, last);
+}
+
 export function isOwnCopy(text: string): boolean {
   const h = hash(text);
   return h === last || h === safeStorage.get(KEY);

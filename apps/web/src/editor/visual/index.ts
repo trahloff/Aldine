@@ -5,7 +5,7 @@ import { syntaxTree } from '@codemirror/language';
 import type { SyntaxNode } from '@lezer/common';
 import type * as Y from 'yjs';
 import type { Awareness } from 'y-protocols/awareness';
-import { revealField } from './reveal';
+import { revealField, setPreambleOpen } from './reveal';
 import { atomicDecoAt, atomicField, atomicFiller } from './atomicField';
 import { macroField } from './macros';
 import { markPlugin } from './markPlugin';
@@ -30,6 +30,8 @@ import {
 import { chipClicked, clickSequence, retargetsClick } from './clicks';
 import { diagnosticBars } from '../diagnostics';
 import { resultKey } from './resultCommand';
+import { preambleInfo, titleInfo, visualJoin, joinableBreak } from './structure';
+import { commentKeepingStructure, composeRepair, edgeInput, endBeforeTag, indentKeepingStructure, insidePreamble, settleCaret, structCompose, structCut, structEdgeAt, structGuard, structInvariant, structProtect, structStop, structType, structWhole, preambleCaret } from './guard';
 
 /** Problem bars: a problem inside a construct drawn whole is marked at the construct's first line. */
 const problemBars = diagnosticBars((state, pos) => {
@@ -265,6 +267,153 @@ function headingEnd(view: EditorView): boolean {
   return true;
 }
 
+/** Where a click on a structure widget puts the caret: inside its source, which then shows. */
+function structTarget(view: EditorView, kind: string, at: number, part: string | undefined): number | null {
+  const { state } = view;
+  const doc = state.doc;
+  if (kind === 'title') {
+    const info = titleInfo(doc);
+    const t = part === 'author' ? info?.authorAt : part === 'date' ? info?.dateAt : info?.titleAt;
+    return t ?? info?.titleAt ?? (doc.lineAt(at).to > at + 1 ? at + 1 : null);
+  }
+  if (kind === 'label') {
+    // the tag stands for the \label at the end of what it replaces
+    let to = -1;
+    state.field(atomicField).deco.between(at, at, (f, t, d) => { if (f === at && d.spec.closed) to = t; });
+    // a heading's \label is hidden with its closing brace: search the rest of its line
+    const text = doc.sliceString(at, to > 0 ? to : doc.lineAt(at).to);
+    const all = [...text.matchAll(/\\label\s*\{[^{}]*\}/g)];
+    if (!all.length) return null;
+    // the tag clicked (one of a group) opens its own \label; without one, the last
+    const n = part !== undefined && /^\d+$/.test(part) ? Math.min(Number(part), all.length - 1) : to > 0 ? all.length - 1 : 0;
+    return at + all[n].index! + all[n][0].length - 1;
+  }
+  if (kind === 'env' || kind === 'frame') {
+    // a run-in label sits at the start of the line after its \begin; a frame edge on the line it hides
+    const line = kind === 'env' ? doc.lineAt(Math.max(0, doc.lineAt(at).from - 1)) : doc.lineAt(at);
+    const text = line.text.trimEnd();
+    const opt = /\[([^\]]*)\]/.exec(text);
+    if (opt && kind === 'env') return line.from + opt.index + opt[0].length - 1;
+    return text.length > 1 ? line.from + text.length - 1 : null;
+  }
+  return null;
+}
+
+/** Opens or folds the preamble from its row or Mod-Enter; open, the caret goes to its first line, folded to the first text below it. */
+function togglePreamble(view: EditorView, open: boolean): boolean {
+  const { state } = view;
+  const pre = preambleInfo(state);
+  if (!pre) return false;
+  const first = state.doc.line(1);
+  const caret = open
+    ? (first.to > 0 && first.to < pre.to ? first.to : insidePreamble(state) ?? 0)
+    : null;
+  view.dispatch({ effects: setPreambleOpen.of(open), ...(caret !== null ? { selection: { anchor: caret } } : {}), userEvent: 'select' });
+  if (!open) {
+    const head = view.state.selection.main.head;
+    if (head <= pre.to) view.dispatch({ selection: { anchor: settleCaret(view.state, pre.to + 1 <= view.state.doc.length ? pre.to + 1 : pre.to, false) }, userEvent: 'select' });
+  }
+  view.focus();
+  return true;
+}
+
+const structClick = EditorView.domEventHandlers({
+  mousedown(e, view) {
+    if (e.button !== 0 || retargetsClick(view, e)) return false;
+    const t = (e.target as HTMLElement).closest?.('.cm-vis-struct') as HTMLElement | null;
+    if (!t || !t.dataset.struct) return false;
+    if (t.dataset.struct === 'preamble') {
+      e.preventDefault();
+      return togglePreamble(view, !view.state.field(revealField).preambleOpen);
+    }
+    const at = widgetPos(view, t);
+    if (at == null) return false;
+    const part = ((e.target as HTMLElement).closest?.('[data-part]') as HTMLElement | null)?.dataset.part;
+    const target = structTarget(view, t.dataset.struct, at, part);
+    if (target == null) return false;
+    e.preventDefault();
+    view.dispatch({ selection: { anchor: target }, scrollIntoView: true, userEvent: 'select' });
+    view.focus();
+    return true;
+  },
+});
+
+/** Focus arriving with the caret on hidden structure (a fresh document starts at 0) puts it on the first text that shows. */
+const structFocus = EditorView.domEventHandlers({
+  focus(_e, view) {
+    const sel = view.state.selection;
+    if (sel.ranges.length > 1 || !sel.main.empty || view.state.field(atomicField, false) === undefined) return false;
+    if (!structEdgeAt(view.state, sel.main.head)) return false;
+    const at = settleCaret(view.state, sel.main.head, false);
+    if (at !== sel.main.head) view.dispatch({ selection: { anchor: at }, userEvent: 'select' });
+    return false;
+  },
+});
+
+/**
+ * Mod-Enter beside hidden structure shows its source: on the folded
+ * preamble's edge, or at the start of the first line below it, the preamble
+ * (and folds an open one with the caret in it); at the start of a line below
+ * a hidden line (a theorem's label, the title block) that line.
+ */
+function openStructure(view: EditorView): boolean {
+  const { state } = view;
+  const pos = state.selection.main.head;
+  const pre = preambleInfo(state);
+  if (pre && state.field(revealField).preambleOpen && pos <= pre.to) return togglePreamble(view, false);
+  const edge = structEdgeAt(state, pos);
+  if (edge?.preamble) return togglePreamble(view, true);
+  const line = state.doc.lineAt(pos);
+  if (line.number < 2 || state.doc.sliceString(line.from, pos).trim()) return false;
+  const above = state.doc.line(line.number - 1);
+  const hidden = structEdgeAt(state, above.to);
+  if (!hidden) return false;
+  if (hidden.preamble) return togglePreamble(view, true);
+  const tagged = state.doc.lineAt(hidden.from);
+  const info = /\\(?:maketitle|titlepage)/.test(tagged.text) ? titleInfo(state.doc) : null;
+  const text = tagged.text.trimEnd();
+  const opt = /\[([^\]]*)\]/.exec(text);
+  const target = info?.titleAt ?? (opt ? tagged.from + opt.index + opt[0].length - 1 : tagged.from + text.length - 1);
+  view.dispatch({ selection: { anchor: target }, scrollIntoView: true, userEvent: 'select' });
+  return true;
+}
+
+/** The joined line break the caret is at either side of, as drawn: its span. */
+function joinAt(state: EditorState, pos: number): { from: number; to: number } | null {
+  let hit: { from: number; to: number } | null = null;
+  state.field(atomicField).deco.between(pos, pos, (from, to, d) => { if (d.spec.join && (from === pos || to === pos)) hit = { from, to }; });
+  return hit;
+}
+
+/**
+ * With paragraph joining on, a single line break in prose draws as a space,
+ * so Enter starts a new paragraph: a blank line, which is what LaTeX reads
+ * as one. At a joined break the break itself becomes the blank line.
+ */
+const joinEnter = ({ state, dispatch }: { state: EditorState; dispatch: (tr: import('@codemirror/state').Transaction) => void }): boolean => {
+  if (!state.facet(visualJoin)) return false;
+  const sel = state.selection.main;
+  if (!sel.empty || state.selection.ranges.length > 1) return false;
+  const pos = sel.head;
+  const line = state.doc.lineAt(pos);
+  const join = joinAt(state, pos);
+  if (join) {
+    const nl = state.doc.sliceString(join.from, join.to).indexOf('\n') + join.from;
+    const next = state.doc.lineAt(nl + 1);
+    const indent = /^[ \t]*/.exec(next.text)![0];
+    dispatch(state.update({ changes: { from: join.from, to: nl + 1, insert: '\n\n' }, selection: { anchor: join.from + 2 + indent.length }, scrollIntoView: true, userEvent: 'input' }));
+    return true;
+  }
+  const prose = (line.number > 1 && joinableBreak(state, line.from - 1)) || joinableBreak(state, line.to);
+  if (!prose) return false;
+  const indent = /^[ \t]*/.exec(line.text)![0];
+  // no line of spaces is left behind: the blank line is empty
+  const before = state.doc.sliceString(line.from, pos).trimEnd().length + line.from;
+  const insert = `\n\n${indent}`;
+  dispatch(state.update({ changes: { from: before, to: pos, insert }, selection: { anchor: before + insert.length }, scrollIntoView: true, userEvent: 'input' }));
+  return true;
+};
+
 /** Everything the visual mode needs from the hosting CodePane. */
 export interface VisualDeps {
   projectId: string;
@@ -277,6 +426,8 @@ export interface VisualDeps {
   notify?: (text: string, kind: NoticeKind) => void;
   /** The editor's undo history, which a table operation closes the open step of on both sides. */
   undoManager?: { stopCapturing(): void };
+  /** Draw hard-wrapped prose lines as one paragraph (aldine.experimental.visualJoin). */
+  join?: boolean;
 }
 
 /**
@@ -291,16 +442,18 @@ export { publishEditorFocus } from './remoteCarets';
 export function visualExtensions(deps: VisualDeps): Extension {
   setVisualContext(deps.projectId, deps.branch, deps.rootFile, deps.notify);
   return [
+    visualJoin.of(!!deps.join), deps.join ? EditorView.editorAttributes.of({ class: 'cm-vis-joined' }) : [],
     revealField, macroField, atomicField, atomicFiller, markPlugin, visualTheme, EditorView.editorAttributes.of({ class: 'cm-visual' }), problemBars, widgetClick, clickSequence, pasteLatex, katexLifecycle,
     deps.undoManager ? undoBoundary.of(() => deps.undoManager!.stopCapturing()) : [],
     // after atomicField: a mark of lower precedence than a widget wraps it
     pickedConstructs, peerOutlines(deps.awareness),
-    commentRangesField, suggestField, rangeTracker, headingCloserStop, itemMarkerStop, controlWordGap,
+    commentRangesField, suggestField, rangeTracker, headingCloserStop, itemMarkerStop, composeRepair, structProtect, structWhole, structInvariant, preambleCaret, structStop, structGuard, structCut, structCompose, structType, edgeInput, structFocus, structClick, controlWordGap,
     Prec.high(keymap.of([
       // elsewhere, and in a formula that only edits as source, Mod-Enter keeps its usual meaning
-      { key: 'Mod-Enter', run: (view) => openAtCursor(view) === 'opened' },
+      { key: 'Mod-Enter', run: (view) => openAtCursor(view) === 'opened' || openStructure(view) },
       { key: 'Enter', run: breakAfterHeading, shift: breakAfterHeading },
       { key: 'Enter', run: listItemEnter },
+      { key: 'Enter', run: joinEnter },
       { key: 'Enter', run: paragraphEnter },
       { key: 'Backspace', run: itemBackspace },
       { key: 'Backspace', run: selectConstructBackward },
@@ -312,8 +465,15 @@ export function visualExtensions(deps: VisualDeps): Extension {
       { key: 'Delete', run: deleteHiddenLine },
       { key: 'Home', run: itemHome(false), shift: itemHome(true) },
       { mac: 'Cmd-ArrowLeft', run: itemHome(false), shift: itemHome(true) },
+      { key: 'End', run: endBeforeTag },
+      { mac: 'Cmd-ArrowRight', run: endBeforeTag },
       { key: 'End', run: headingEnd },
       { mac: 'Cmd-ArrowRight', run: headingEnd },
+      { key: 'Mod-/', run: commentKeepingStructure },
+      { key: 'Tab', run: indentKeepingStructure(true) },
+      { key: 'Shift-Tab', run: indentKeepingStructure(false) },
+      { key: 'Mod-]', run: indentKeepingStructure(true) },
+      { key: 'Mod-[', run: indentKeepingStructure(false) },
     ])),
   ];
 }

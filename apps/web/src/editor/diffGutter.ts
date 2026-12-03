@@ -11,6 +11,7 @@
 import { Decoration, EditorView, GutterMarker, ViewPlugin, WidgetType, gutter, keymap, type DecorationSet } from '@codemirror/view';
 import { Prec, RangeSet, StateEffect, StateField, type EditorState, type Extension, type Text } from '@codemirror/state';
 import { diffLines, splitLines, type Hunk } from './lineDiff';
+import { structureAware } from './visual/guard';
 
 /** The baseline's text by line; null when the file was not in it (every line is new). */
 export interface DiffBaseline { commit: string; lines: string[] | null }
@@ -176,7 +177,7 @@ function revertOpenHunk(view: EditorView): void {
   const doc = view.state.doc;
   const h = hunkAtLine(s.hunks, doc.lineAt(Math.min(s.peek, doc.length)).number, doc.lines);
   if (!h) return;
-  view.dispatch({ changes: revertChange(h, doc), effects: [setPeek.of(null), recompute.of(null)], userEvent: 'input' });
+  view.dispatch({ changes: revertChange(h, doc), effects: [setPeek.of(null), recompute.of(null)], userEvent: 'input', annotations: structureAware.of(true) });
   view.focus();
 }
 

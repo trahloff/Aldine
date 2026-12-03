@@ -7,7 +7,8 @@ import { EditorView } from '@codemirror/view';
  */
 export const visualTheme = EditorView.theme({
   // &.cm-editor beats app.css's .code-pane .cm-scroller mono rule on specificity
-  '&.cm-editor .cm-scroller': { fontFamily: 'var(--font-serif)', fontSize: '16px', lineHeight: '1.65' },
+  // a container, so a \label's tag moves into the margin when the pane has one
+  '&.cm-editor .cm-scroller': { fontFamily: 'var(--font-serif)', fontSize: '16px', lineHeight: '1.65', containerType: 'inline-size' },
   // &.cm-editor: these line and column rules must beat CodeMirror's base .cm-line and .cm-content and app.css
   // on specificity, or the prose loses its margins, the headings their spacing and the items their indent
   // min-width 0: a wide table scrolls inside its own box instead of widening the column (and the pane)
@@ -98,6 +99,109 @@ export const visualTheme = EditorView.theme({
   '.cm-vis-figure__tag': { fontFamily: 'var(--font-ui)', fontWeight: '600', color: 'var(--text)' },
   '.cm-vis-cap': { fontStyle: 'italic', color: 'var(--text-2)' },
 
+  // Structure (design audit 2026-12, VIS-1). Spacing sits in padding, never
+  // margins: CodeMirror measures lines and block widgets by their boxes. Rules
+  // and card edges are borders, never backgrounds or shadows, so the selection
+  // and the problem tint beneath the text still show.
+  // the row starts at the well's edge and "Preamble" at the text's; the chevron hangs in the margin
+  '.cm-vis-preamble': {
+    position: 'relative', display: 'flex', alignItems: 'center', gap: '6px', boxSizing: 'border-box', minHeight: '30px', padding: '0 8px 0 6px',
+    font: '500 12px/16px var(--font-ui)', color: 'var(--text-2)', borderRadius: 'var(--radius-m)', cursor: 'pointer', userSelect: 'none',
+  },
+  '.cm-vis-preamble__chev': { position: 'absolute', left: '-14px', flex: 'none', color: 'var(--text-3)', transition: 'transform 120ms var(--ease-out)' },
+  '.cm-vis-preamble--open .cm-vis-preamble__chev': { transform: 'rotate(90deg)' },
+  '.cm-vis-preamble__sum': { color: 'var(--text-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: '0' },
+  // the open preamble is code: mono in a quiet well
+  '&.cm-editor .cm-line.cm-vis-pre': {
+    font: '400 13.5px/21px var(--font-mono)', background: 'color-mix(in srgb, var(--bg-inset) 70%, transparent)', padding: '0 12px',
+  },
+  '&.cm-editor .cm-line.cm-vis-pre--first': { borderTopLeftRadius: '8px', borderTopRightRadius: '8px', paddingTop: '8px' },
+  '&.cm-editor .cm-line.cm-vis-pre--last': { borderBottomLeftRadius: '8px', borderBottomRightRadius: '8px', paddingBottom: '8px' },
+  '.cm-vis-titleblock': { padding: '32px 0 24px', textAlign: 'center', cursor: 'text' },
+  '.cm-vis-titleblock--frame': { borderLeft: '1px solid var(--hairline)', borderRight: '1px solid var(--hairline)', padding: '24px 16px 16px' },
+  '.cm-vis-titleblock__title': { font: '600 28px/1.2 var(--font-serif)', letterSpacing: '-0.01em', color: 'var(--text)', textWrap: 'balance' },
+  '.cm-vis-titleblock__author': { font: '400 15px/1.45 var(--font-serif)', color: 'var(--text)', marginTop: '12px' },
+  '.cm-vis-titleblock__date': { font: '400 13px/1.45 var(--font-serif)', color: 'var(--text-2)', marginTop: '4px' },
+  // theorem, proof, abstract: a rule down the left, the label run into the first line
+  '&.cm-editor .cm-line.cm-vis-env': { position: 'relative', borderLeft: '2px solid var(--hairline-strong)', paddingLeft: '13px' },
+  '&.cm-editor .cm-line.cm-vis-env--d2': { paddingLeft: '28px' },
+  '&.cm-editor .cm-line.cm-vis-env--d3': { paddingLeft: '43px' },
+  '&.cm-editor .cm-line.cm-vis-env--d2::before, &.cm-editor .cm-line.cm-vis-env--d3::before, &.cm-editor .cm-line.cm-vis-env--d3::after': {
+    content: '""', position: 'absolute', top: '0', bottom: '0', width: '2px', background: 'var(--hairline-strong)', pointerEvents: 'none',
+  },
+  '&.cm-editor .cm-line.cm-vis-env--d2::before, &.cm-editor .cm-line.cm-vis-env--d3::before': { left: '13px' },
+  '&.cm-editor .cm-line.cm-vis-env--d3::after': { left: '28px' },
+  '&.cm-editor .cm-line.cm-vis-env.cm-vis-li': { paddingLeft: 'calc(13px + 1.4em)' },
+  '&.cm-editor .cm-line.cm-vis-env--d2.cm-vis-li': { paddingLeft: 'calc(28px + 1.4em)' },
+  '&.cm-editor .cm-line.cm-vis-env--d3.cm-vis-li': { paddingLeft: 'calc(43px + 1.4em)' },
+  '.cm-vis-env--plain': { fontStyle: 'italic' },
+  '.cm-vis-env--plain .cm-vis-envlabel': { fontStyle: 'normal' },
+  '.cm-vis-envlabel': { cursor: 'pointer' },
+  '.cm-vis-envlabel--theorem .cm-vis-envlabel__head': { fontWeight: '700' },
+  '.cm-vis-envlabel--proof .cm-vis-envlabel__head': { fontStyle: 'italic' },
+  '.cm-vis-envlabel--abstract .cm-vis-envlabel__head': { font: '600 11px/16px var(--font-ui)', fontVariantCaps: 'all-small-caps', letterSpacing: '0.06em', color: 'var(--text-3)' },
+  // held to the last word by a no-break space; after display math, flush to the end of a row of its own
+  '.cm-vis-qed': { color: 'var(--text-2)' },
+  '.cm-vis-qedmark::after': { content: '"\\00a0\\220e"', color: 'var(--text-2)', fontStyle: 'normal' },
+  // where alt text for generated content is understood, it is read as words
+  '@supports (content: "x" / "y")': {
+    '.cm-vis-qedmark::after': { content: '"\\00a0\\220e" / "End of proof"' },
+  },
+  '.cm-vis-qed--block': { display: 'block', textAlign: 'end' },
+  // \label: a quiet tag. Where the pane has a margin it sits there; in a
+  // middle width it floats right on its own row; in a narrow one it runs
+  // inline after the text.
+  '.cm-vis-label': { cursor: 'pointer' },
+  // The key is cut with an ellipsis inside the tag (its full text in the
+  // tooltip), so the tag keeps a hit area that nothing clips.
+  '.cm-vis-label__group': { display: 'inline-flex', gap: '4px', marginInlineStart: '6px', verticalAlign: 'baseline', maxWidth: '100%' },
+  '.cm-vis-envlabel .cm-vis-label__tag': { marginInline: '6px' },
+  '.cm-vis-label__tag': {
+    display: 'inline-flex', flex: '0 1 auto', minWidth: '0', verticalAlign: 'baseline', position: 'relative',
+    font: '500 11px/16px var(--font-ui)', fontStyle: 'normal', color: 'var(--text-3)',
+    border: '1px solid var(--hairline)', borderRadius: '6px', padding: '0 5px', cursor: 'pointer',
+  },
+  '.cm-vis-label__key': { display: 'inline-block', minWidth: '0', maxWidth: '10em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  '@container (min-width: 640px)': {
+    '.cm-vis-label__group, .cm-vis-envlabel .cm-vis-label__tag': { float: 'inline-end', marginTop: '0.3em', maxWidth: '16em' },
+    '.cm-vis-label__key': { maxWidth: '7em' },
+    // a tag out of the run of text leaves no double space behind
+    '.cm-vis-label__space': { display: 'none' },
+  },
+  '&.cm-editor .cm-line.cm-vis-hastag': { position: 'relative' },
+  '@container (min-width: 1000px)': {
+    // in the margin, never wider than the margin: nothing scrolls sideways
+    '.cm-vis-label__group, .cm-vis-envlabel .cm-vis-label__tag': {
+      float: 'none', position: 'absolute', insetInlineStart: 'calc(100% + 20px)', marginInline: '0', marginTop: '0.3em',
+      // the margin: half the pane past the 736px text column (.cm-content is border-box), less the 20px gap
+      maxWidth: 'max(4em, calc(50cqw - 356px))',
+    },
+    '.cm-vis-label__key': { maxWidth: '12em' },
+  },
+  // Beamer frames: a card per slide, titled by its frame title
+  '&.cm-editor .cm-line.cm-vis-frame': { borderLeft: '1px solid var(--hairline)', borderRight: '1px solid var(--hairline)', paddingLeft: '16px', paddingRight: '16px' },
+  '&.cm-editor .cm-line.cm-vis-frame.cm-vis-li': { paddingLeft: 'calc(16px + 1.4em)' },
+  '&.cm-editor .cm-line.cm-vis-frame--head': {
+    borderTop: '1px solid var(--hairline)', borderRadius: '12px 12px 0 0',
+    paddingTop: '12px', paddingBottom: '6px', font: '600 15px/20px var(--font-ui)',
+  },
+  '&.cm-editor .cm-line.cm-vis-frame--title': { font: '600 15px/20px var(--font-ui)', paddingBottom: '6px' },
+  '.cm-vis-frameedge__box': { height: '12px', border: '1px solid var(--hairline)' },
+  '.cm-vis-frameedge--top .cm-vis-frameedge__box': { borderBottom: '0', borderRadius: '12px 12px 0 0' },
+  '.cm-vis-frameedge--bottom': { paddingBottom: '12px' },
+  '.cm-vis-frameedge--bottom .cm-vis-frameedge__box': { borderTop: '0', borderRadius: '0 0 12px 12px' },
+  // VIS-7 (experimental): a joined line break is a space. Its return mark has
+  // no width, holds to the word before it, and shows only beside the caret's line.
+  '&.cm-vis-joined .cm-line': { textWrap: 'pretty' },
+  '&.cm-vis-joined .cm-line.cm-activeLine': { textWrap: 'wrap' },
+  '.cm-vis-join__mark': {
+    display: 'inline-block', width: '0', overflow: 'visible', visibility: 'hidden',
+    fontFamily: 'var(--font-ui)', fontSize: '10px', lineHeight: '0', color: 'var(--text-3)', pointerEvents: 'none',
+  },
+  '.cm-vis-join__mark::before': { content: '"\\21b5"' },
+  '.cm-vis-join--near .cm-vis-join__mark': { visibility: 'visible' },
+
+
   // a construct a selection covers whole, and one a collaborator's caret is in
   '.cm-vis-picked .cm-vis-chip, .cm-vis-picked .cm-vis-math, .cm-vis-picked .cm-vis-table': {
     outline: '2px solid var(--accent)', outlineOffset: '1px', borderRadius: '4px', background: 'var(--selection)',
@@ -143,6 +247,8 @@ export const visualTheme = EditorView.theme({
   // a tap leaves :hover stuck on touch screens, so hover styles need a real pointer
   '@media (hover: hover) and (pointer: fine)': {
     '.cm-vis-math:hover': { background: 'var(--accent-soft)' },
+    '.cm-vis-preamble:hover': { background: 'var(--bg-hover)', color: 'var(--text)' },
+    '.cm-vis-label__tag:hover': { color: 'var(--text-2)', borderColor: 'var(--hairline-strong)' },
     '.cm-vis-chip:hover': { background: 'var(--accent-soft)' },
     '.cm-vis-chip--result:hover, .cm-vis-chip--missing:hover': { background: 'var(--bg-hover)' },
     '.cm-vis-figure:hover': { background: 'var(--bg-inset)', borderColor: 'var(--hairline-strong)' },
@@ -158,10 +264,15 @@ export const visualTheme = EditorView.theme({
     '.cm-vis-table:focus-within .cm-vis-table__bar, .cm-vis-picked .cm-vis-table__bar': { display: 'flex' },
   },
   '@media (pointer: coarse)': {
+    '.cm-vis-preamble': { minHeight: '44px' },
+    // 18px drawn; the hit area stays inside its own row (about 4px of gap above and below), so it never reaches the
+    // tag on a neighbouring row and a tap above it still places the caret
+    '.cm-vis-label__tag::after': { content: '""', position: 'absolute', inset: '-4px -8px' },
     '.cm-vis-table__btn': { minHeight: '36px', padding: '0 12px', fontSize: 'var(--text-m)' },
     '.cm-vis-table__note': { fontSize: 'var(--text-s)' },
   },
   '@media (prefers-reduced-motion: reduce)': {
+    '.cm-vis-preamble__chev': { transition: 'none' },
     '.cm-vis-table__bar': { transition: 'none' },
   },
 });

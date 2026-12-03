@@ -5,7 +5,8 @@ import type { DecorationSet } from '@codemirror/view';
 import { syntaxTree } from '@codemirror/language';
 import type { SyntaxNode, Tree } from '@lezer/common';
 import { revealField, RevealRange, RevealState } from './reveal';
-import { CONSTRUCT_NODES, atomicRangesIn, buildAtomic } from './decorations';
+import { atomicRangesIn, buildAtomic, isConstruct, structGrow } from './decorations';
+import { carryStructure, envSet, titleKey, visualJoin } from './structure';
 import { resourceArrived } from './refresh';
 import { macrosOf } from './macros';
 
@@ -21,6 +22,17 @@ export const atomicChunking = Facet.define<{ min: number; chunk: number }, { min
   combine: (values) => values[0] ?? { min: 60_000, chunk: 12_000 },
 });
 
+/** Every line that may hold a \maketitle or \titlepage, all drawn from the same title. */
+function titleLines(doc: EditorState['doc']): number[] {
+  const out: number[] = [];
+  let pos = 0;
+  for (const it = doc.iterLines(); !it.next().done;) {
+    if (/\\(?:maketitle|titlepage)/.test(it.value)) out.push(pos);
+    pos += it.value.length + 1;
+  }
+  return out;
+}
+
 /** Builds pending decorations, those meeting `near` (the viewport) first. */
 export const buildPending = StateEffect.define<{ from: number; to: number } | null>();
 
@@ -28,11 +40,11 @@ export const buildPending = StateEffect.define<{ from: number; to: number } | nu
 const FULL_REBUILD_SHARE = 0.5;
 
 /** Grow [from,to] by every construct node in `tree` that contains or touches either end. */
-function constructsAt(tree: Tree, from: number, to: number, grow: (a: number, b: number) => void): void {
+function constructsAt(state: EditorState, tree: Tree, doc: { sliceString(a: number, b: number): string }, from: number, to: number, grow: (a: number, b: number) => void): void {
   for (const pos of from === to ? [from] : [from, to]) {
     for (const side of [-1, 1] as const) {
       for (let n: SyntaxNode | null = tree.resolveInner(pos, side); n; n = n.parent) {
-        if (CONSTRUCT_NODES.has(n.name)) grow(n.from, n.to);
+        if (isConstruct(n, doc, state)) grow(n.from, n.to);
       }
     }
   }
@@ -46,18 +58,19 @@ function constructsAt(tree: Tree, from: number, to: number, grow: (a: number, b:
  */
 function settleRegion(
   state: EditorState, deco: DecorationSet, from: number, to: number,
-  old: { tree: Tree; changes: ChangeSet } | null,
+  old: { tree: Tree; changes: ChangeSet; doc: { sliceString(a: number, b: number): string } } | null,
 ): [number, number] {
   const tree = syntaxTree(state);
   for (;;) {
     let a = from;
     let b = to;
     const grow = (x: number, y: number) => { if (x < a) a = x; if (y > b) b = y; };
-    constructsAt(tree, from, to, grow);
+    constructsAt(state, tree, state.doc, from, to, grow);
     if (old) {
       const back = old.changes.invertedDesc;
-      constructsAt(old.tree, back.mapPos(from, -1), back.mapPos(to, 1), (x, y) => grow(old.changes.mapPos(x, -1), old.changes.mapPos(y, 1)));
+      constructsAt(state, old.tree, old.doc, back.mapPos(from, -1), back.mapPos(to, 1), (x, y) => grow(old.changes.mapPos(x, -1), old.changes.mapPos(y, 1)));
     }
+    structGrow(state, from, to, grow);
     deco.between(a, b, (x, y) => grow(x, y));
     if (a === from && b === to) return [a, b];
     from = a;
@@ -131,21 +144,51 @@ function update(value: AtomicValue, tr: Transaction, rv: RevealState): { deco: D
   const regions: Array<[number, number]> = [];
   const oldTree = syntaxTree(tr.startState);
   const newTree = syntaxTree(state);
-  let old: { tree: Tree; changes: ChangeSet } | null = null;
+  let old: { tree: Tree; changes: ChangeSet; doc: { sliceString(a: number, b: number): string } } | null = null;
   if (tr.docChanged) {
     deco = deco.map(tr.changes);
-    old = { tree: oldTree, changes: tr.changes };
+    old = { tree: oldTree, changes: tr.changes, doc: tr.startState.doc };
     regions.push(...changedSpans(oldTree, newTree, tr.changes));
   } else if (newTree !== oldTree) {
     // A partial tree ends where parsing stopped; text before that parses the
     // same once the parser goes on, so only what it reached is new.
     if (newTree.length <= oldTree.length) return null;
-    old = { tree: oldTree, changes: ChangeSet.empty(len) };
+    old = { tree: oldTree, changes: ChangeSet.empty(len), doc: state.doc };
     regions.push([oldTree.length, newTree.length]);
   }
   const before = tr.docChanged
     ? value.forReveal.ranges.map((r) => ({ from: tr.changes.mapPos(r.from, -1), to: tr.changes.mapPos(r.to, 1) }))
     : value.forReveal.ranges;
+  // whether \end{document} hides depends on the text after it: an edit writing or removing another one re-walks it
+  if (tr.docChanged) {
+    let touches = false;
+    tr.changes.iterChangedRanges((fA, tA, fB, tB) => {
+      const nd = state.doc;
+      const od = tr.startState.doc;
+      if (/document/.test(nd.sliceString(nd.lineAt(fB).from, nd.lineAt(tB).to)) || /document/.test(od.sliceString(od.lineAt(fA).from, od.lineAt(tA).to))) touches = true;
+    });
+    if (touches) {
+      newTree.iterate({
+        enter(n) {
+          if (n.name !== 'DocumentEnvironment') return n.name === 'LaTeX' || n.name === 'Text' || n.name === 'KnownEnvironment' ? undefined : false;
+          const end = n.node.getChild('EndEnv');
+          if (end) { const l = state.doc.lineAt(end.from); regions.push([l.from, l.to]); }
+          return false;
+        },
+      });
+    }
+  }
+  // a joined break's return mark follows the caret's source line
+  if (state.facet(visualJoin) && (tr.selection || tr.docChanged)) {
+    const was = tr.startState.selection.main;
+    const now = state.selection.main;
+    const at = (pos: number) => state.doc.lineAt(Math.min(state.doc.length, pos));
+    if (was.empty !== now.empty || at(tr.changes.mapPos(was.head)).number !== at(now.head).number || tr.docChanged) {
+      const a = at(tr.changes.mapPos(was.head));
+      const b = at(now.head);
+      regions.push([a.from, a.to], [b.from, b.to]);
+    }
+  }
   if (!sameRanges(before, rv.ranges)) {
     for (const r of before) regions.push([r.from, r.to]);
     for (const r of rv.ranges) regions.push([r.from, r.to]);
@@ -167,7 +210,7 @@ function update(value: AtomicValue, tr: Transaction, rv: RevealState): { deco: D
   for (const [a, b] of settled) {
     for (const r of atomicRangesIn(state, rv.ranges, a, b)) {
       // a construct only touching the region from outside is unchanged and kept
-      if (r.to > a && r.from < b) add.push(r);
+      if ((r.to > a || (r.from === r.to && r.from >= a)) && r.from < b) add.push(r);
     }
   }
   return { deco: replaceIn(deco, settled, add), settled };
@@ -185,7 +228,7 @@ function replaceIn(deco: DecorationSet, regions: Array<[number, number]>, add: R
 function walkRegion(state: EditorState, rv: RevealState, deco: DecorationSet, from: number, to: number): { deco: DecorationSet; region: [number, number] } {
   const doc = state.doc;
   const [a, b] = settleRegion(state, deco, doc.lineAt(from).from, doc.lineAt(to).to, null);
-  const add = atomicRangesIn(state, rv.ranges, a, b).filter((r) => r.to > a && r.from < b);
+  const add = atomicRangesIn(state, rv.ranges, a, b).filter((r) => (r.to > a || (r.from === r.to && r.from >= a)) && r.from < b);
   return { deco: replaceIn(deco, [[a, b]], add), region: [a, b] };
 }
 
@@ -244,14 +287,15 @@ export const atomicField = StateField.define<AtomicValue>({
     return build(state, state.field(revealField), null, null);
   },
   update(value, tr) {
+    carryStructure(tr);
     const rv = tr.state.field(revealField);
     const poke = tr.effects.find((e) => e.is(resourceArrived));
-    // every formula's rendering depends on the macros
-    if (poke || macrosOf(tr.state) !== macrosOf(tr.startState)) {
+    // every formula's rendering depends on the macros, every structure environment on the theorems the preamble declares
+    if (poke || macrosOf(tr.state) !== macrosOf(tr.startState) || (tr.docChanged && envSet(tr.state) !== envSet(tr.startState))) {
       return build(tr.state, rv, tr.docChanged ? value.deco.map(tr.changes) : value.deco, poke?.value ?? null);
     }
     let next = value;
-    if (tr.docChanged || rv !== value.forReveal || syntaxTree(tr.state) !== syntaxTree(tr.startState)) {
+    if (tr.docChanged || rv !== value.forReveal || syntaxTree(tr.state) !== syntaxTree(tr.startState) || (tr.selection && tr.state.facet(visualJoin))) {
       const pending = tr.docChanged
         ? value.pending.map(([a, b]): [number, number] => [tr.changes.mapPos(a, -1), tr.changes.mapPos(b, 1)]).filter(([a, b]) => b > a)
         : value.pending;
@@ -259,6 +303,13 @@ export const atomicField = StateField.define<AtomicValue>({
       next = done
         ? { deco: done.deco, forReveal: rv, pending: subtract(pending, done.settled) }
         : build(tr.state, rv, tr.docChanged ? value.deco.map(tr.changes) : value.deco, null);
+    }
+    // the title block draws text from the preamble, far from its \maketitle line
+    if (tr.docChanged && titleKey(tr.state.doc) !== titleKey(tr.startState.doc)) {
+      for (const at of titleLines(tr.state.doc)) {
+        const { deco, region } = walkRegion(tr.state, rv, next.deco, at, at);
+        next = { deco, forReveal: rv, pending: subtract(next.pending, [region]) };
+      }
     }
     for (const e of tr.effects) if (e.is(buildPending)) next = fill(next, tr.state, e.value);
     return next;

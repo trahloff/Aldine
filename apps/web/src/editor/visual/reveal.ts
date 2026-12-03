@@ -1,7 +1,8 @@
-import { EditorState, StateField } from '@codemirror/state';
+import { EditorState, StateEffect, StateField } from '@codemirror/state';
 import { syntaxTree } from '@codemirror/language';
 import type { SyntaxNode, Tree } from '@lezer/common';
 import { resultKey } from './resultCommand';
+import { carryStructure, ctrlSeq, preambleInfo, strictLineAt } from './structure';
 
 export interface RevealRange { from: number; to: number }
 
@@ -14,7 +15,7 @@ export interface RevealRange { from: number; to: number }
 export const CLOSED_UNITS = new Set([
   'Cite', 'Ref',
   'DollarMath', 'BracketMath', 'ParenMath', 'EquationEnvironment', 'EquationArrayEnvironment',
-  'FigureEnvironment', 'TabularEnvironment',
+  'FigureEnvironment', 'TabularEnvironment', 'Label',
 ]);
 
 /**
@@ -61,7 +62,8 @@ export function headingLineTail(rest: string): boolean {
  * from `node`. A closed unit `pos` is not strictly inside hides everything in
  * it, so the climb goes on above it.
  */
-function unitAt(doc: Doc, node: SyntaxNode, pos: number, caret: boolean): RevealRange | null {
+function unitAt(state: EditorState, tree: Tree, node: SyntaxNode, pos: number, caret: boolean): RevealRange | null {
+  const doc = state.doc;
   let found: RevealRange | null = null;
   for (let n: SyntaxNode | null = node; n; n = n.parent) {
     const inside = n.from < pos && pos < n.to;
@@ -71,7 +73,11 @@ function unitAt(doc: Doc, node: SyntaxNode, pos: number, caret: boolean): Reveal
       continue;
     }
     if (found) continue;
-    if (n.name === ITEM) {
+    // a hidden structure line shows only from strictly inside it (strictLines)
+    if ((n.name === 'BeginEnv' || n.name === 'EndEnv') && strictLineAt(state, tree, doc.lineAt(n.from))) continue;
+    if (n.name === 'UnknownCommand' && ctrlSeq(n, doc) === '\\frametitle' && (caret || inside)) {
+      found = { from: n.from, to: n.to };
+    } else if (n.name === ITEM) {
       const tok = n.getChild('ItemCtrlSeq');
       if (tok && tok.from < pos && pos < itemMarkerEnd(doc, tok)) found = { from: tok.from, to: tok.to };
     } else if ((UNIT_NAMES.has(n.name) || closed) && (caret || inside)) {
@@ -116,8 +122,9 @@ function pushUnique(out: RevealRange[], r: RevealRange | null) {
 }
 
 function revealAt(state: EditorState, tree: Tree, pos: number, caret: boolean, out: RevealRange[]) {
-  for (const side of [-1, 1] as const) pushUnique(out, unitAt(state.doc, tree.resolveInner(pos, side), pos, caret));
+  for (const side of [-1, 1] as const) pushUnique(out, unitAt(state, tree, tree.resolveInner(pos, side), pos, caret));
   pushUnique(out, headingTailAt(state, tree, pos));
+  strictLines(state, tree, pos, out);
   if (!caret) return;
   // A list's \begin/\end line is hidden whole, indentation included: a
   // caret in that indentation is on the hidden line.
@@ -126,10 +133,20 @@ function revealAt(state: EditorState, tree: Tree, pos: number, caret: boolean, o
   const end = line.to - (line.text.length - line.text.trimEnd().length);
   if (start > end || (start === line.from && end === line.to) || (pos > start && pos < end)) return;
   for (let n: SyntaxNode | null = tree.resolveInner(start, 1); n && n.from === start; n = n.parent) {
-    if ((n.name === 'BeginEnv' || n.name === 'EndEnv' || n.name === 'Centering') && n.to === end && !outsideClosed(state.doc, n, pos)) {
+    if ((n.name === 'BeginEnv' || n.name === 'EndEnv' || n.name === 'Centering') && n.to === end && !outsideClosed(state.doc, n, pos) && !strictLineAt(state, tree, line)) {
       pushUnique(out, { from: n.from, to: n.to });
     }
   }
+}
+
+/**
+ * The structure lines Visual hides whole show as
+ * source only while a caret or a selection end is strictly inside them: at
+ * their edges, where arrows step over them, they stay drawn.
+ */
+function strictLines(state: EditorState, tree: Tree, pos: number, out: RevealRange[]) {
+  const line = state.doc.lineAt(pos);
+  if (pos > line.from && pos < line.to && strictLineAt(state, tree, line)) pushUnique(out, { from: line.from, to: line.to });
 }
 
 /**
@@ -139,13 +156,15 @@ function revealAt(state: EditorState, tree: Tree, pos: number, caret: boolean, o
  * selection. Sorted by `from`; nested ranges are kept apart, so a closed unit
  * can tell a caret inside it from an enclosing construct that is revealed.
  */
-export function computeRevealRanges(state: EditorState): RevealRange[] {
+export function computeRevealRanges(state: EditorState, preambleOpen = false): RevealRange[] {
   const tree = syntaxTree(state);
   const out: RevealRange[] = [];
   for (const r of state.selection.ranges) {
     revealAt(state, tree, r.head, r.empty, out);
     if (!r.empty) revealAt(state, tree, r.anchor, false, out);
   }
+  const pre = preambleOpen ? preambleInfo(state) : null;
+  if (pre) pushUnique(out, { from: 0, to: pre.to });
   out.sort((a, b) => a.from - b.from || a.to - b.to);
   return out;
 }
@@ -154,7 +173,31 @@ function sameRanges(a: RevealRange[], b: RevealRange[]): boolean {
   return a.length === b.length && a.every((r, i) => r.from === b[i].from && r.to === b[i].to);
 }
 
-export interface RevealState { ranges: RevealRange[] }
+export interface RevealState { ranges: RevealRange[]; preambleOpen: boolean }
+
+/** Opens (true) or folds (false) the preamble: its row's click, Mod-Enter. */
+export const setPreambleOpen = StateEffect.define<boolean>();
+
+/**
+ * Whether the preamble shows as source after `tr`. A caret or selection end
+ * strictly inside opens it (a Find match, arrows from the body, a click on
+ * the title); it stays open while the person works with the pointer
+ * anywhere, and folds on its row, Mod-Enter, or the keyboard taking the
+ * caret out into the body.
+ */
+function preambleOpenAfter(open: boolean, tr: import('@codemirror/state').Transaction): boolean {
+  const pre = preambleInfo(tr.state);
+  if (!pre) return false;
+  for (const e of tr.effects) if (e.is(setPreambleOpen)) return e.value;
+  const inside = (p: number) => p > 0 && p < pre.to;
+  if (tr.state.selection.ranges.some((r) => inside(r.head) || (!r.empty && inside(r.anchor)))) return true;
+  // the keyboard taking the caret out of the preamble into the body folds it; typing or a click in the body does not
+  const was = tr.startState.selection.main.head;
+  const prev = preambleInfo(tr.startState);
+  if (open && tr.selection && !tr.docChanged && !tr.isUserEvent('select.pointer') && prev && was <= prev.to
+    && tr.state.selection.ranges.every((r) => r.head > pre.to)) return false;
+  return open;
+}
 
 /**
  * Reveal ranges, recomputed on selection and doc changes, and when the
@@ -166,13 +209,15 @@ export interface RevealState { ranges: RevealRange[] }
  */
 export const revealField = StateField.define<RevealState>({
   create(state) {
-    return { ranges: computeRevealRanges(state) };
+    return { ranges: computeRevealRanges(state), preambleOpen: false };
   },
   update(value, tr) {
-    if (!tr.docChanged && !tr.selection && syntaxTree(tr.state) === syntaxTree(tr.startState)) return value;
-    const ranges = computeRevealRanges(tr.state);
-    if (!tr.docChanged && sameRanges(ranges, value.ranges)) return value;
-    return { ranges };
+    if (!tr.docChanged && !tr.selection && syntaxTree(tr.state) === syntaxTree(tr.startState) && !tr.effects.some((e) => e.is(setPreambleOpen))) return value;
+    carryStructure(tr);
+    const open = preambleOpenAfter(value.preambleOpen, tr);
+    const ranges = computeRevealRanges(tr.state, open);
+    if (!tr.docChanged && open === value.preambleOpen && sameRanges(ranges, value.ranges)) return value;
+    return { ranges, preambleOpen: open };
   },
 });
 
