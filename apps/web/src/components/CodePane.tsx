@@ -11,7 +11,7 @@ import { yCollab, yUndoManagerKeymap, ySyncFacet, YRange } from 'y-codemirror.ne
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 import { api, localUser } from '../api';
 import { citeCompletionSource, refCompletionSource, keyCommandCompletionSource, latexPackageCompletions, latexCloseBrackets, keyBraceGuard, citeHoverTooltip, warmBib } from '../editor/latexExtras';
-import { findKeymap, findPanel, gotoLineTop, openFind, restoreFind } from '../editor/findPanel';
+import { findKeymap, findPanel, gotoLineTop, openFind, restoreFind, selectAllMatches } from '../editor/findPanel';
 import { formatChanges } from '../editor/formatChanges';
 import { wrapIndent } from '../editor/wrapIndent';
 import { FORMAT_DOCUMENT_KEYS, matchesChord } from '../util/shortcuts';
@@ -137,6 +137,8 @@ export interface CodePaneHandle {
   editDocument(edit: (text: string) => Array<{ from: number; to: number; insert: string }> | null, done?: (changed: boolean) => void): void;
   /** In-file Find, its search (or replace) field focused; false without an editor to find in. */
   openFind(field?: 'search' | 'replace'): boolean;
+  /** Every match of Find's query selected, the text focused; Find opens when there is no query yet. */
+  selectAllMatches(): boolean;
   /** The Go to line prompt above the text. */
   gotoLinePrompt(): void;
   /** Runs `format` on the document's text and indent unit, then applies only
@@ -482,6 +484,10 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     openFind(field) {
       const view = viewRef.current;
       return view ? openFind(view, field) : false;
+    },
+    selectAllMatches() {
+      const view = viewRef.current;
+      return view ? selectAllMatches(view) : false;
     },
     gotoLinePrompt() {
       const view = viewRef.current;

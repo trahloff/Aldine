@@ -2160,30 +2160,88 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 
 /* The pages, and Find over their top right corner. */
 .pdf-view { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; position: relative; }
-.pdf-find {
+.pdf-find { right: 12px; max-width: calc(100% - 24px); }
+
+/* The editor's pill sits in .cm-panels-top (sticky, so its containing
+   block), below whatever else is up there; alone there it takes no room. */
+.cm-editor .find-pill { top: calc(100% + 8px); right: 12px; max-width: calc(100% - 24px); }
+.cm-editor .cm-panels-top:has(> .find-pill:only-child) { border: 0; background: transparent; }
+
+/* ---------- Find: one pill, in the editor (findPanel.ts) and over the PDF (PdfFindBar.tsx) ----------
+   A row of field (with its toggles inside and the count after it),
+   previous, next and close; the editor adds a chevron for the Replace row.
+   It floats, so opening it never moves the text. */
+.find-pill {
   position: absolute;
-  right: 20px;
   z-index: 3;
   display: flex;
-  align-items: center;
-  gap: 2px;
+  flex-direction: column;
+  gap: var(--space-1);
   box-sizing: border-box;
-  max-width: calc(100% - 40px);
-  padding: 4px;
+  padding: var(--space-1);
   background: var(--material-pop);
   backdrop-filter: var(--material-blur);
   -webkit-backdrop-filter: var(--material-blur);
   border-radius: var(--radius-l);
   box-shadow: var(--shadow-menu);
+  color: var(--text);
+  font: var(--text-m)/var(--lh-m) var(--font-ui);
   transform-origin: top right;
   animation: pop-in 140ms var(--ease-out);
 }
-@media (prefers-reduced-motion: reduce) { .pdf-find { animation-name: fade-only; } }
-.pdf-find__input { flex: 1 1 180px; width: 180px; min-width: 0; height: var(--control-m); font-size: var(--text-m); }
-.pdf-find__count { min-width: 64px; padding: 0 6px; color: var(--text-2); font-size: var(--text-xs); line-height: var(--lh-xs); font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .find-pill { animation-name: fade-only; } }
+.find__row { display: flex; align-items: center; gap: var(--space-0); }
+.find__row[hidden] { display: none; }
+.find-pill__field { position: relative; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; }
+.find__box { position: relative; flex: 0 1 240px; width: 240px; min-width: 180px; display: flex; }
+.find-pill__input { width: 100%; min-width: 0; height: var(--control-m); padding: 0 var(--space-1); font-size: var(--text-m); }
+.find__input { font-family: var(--font-mono); }
+.find__box:has(> .find__toggles) .find-pill__input { padding-right: 80px; }
+/* project search's in-field toggles (.search__toggle), at the field's right edge */
+.find__toggles { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); display: flex; gap: 1px; }
+/* a fixed slot, so the pill keeps its width while the count changes */
+.find-pill__count { flex: none; box-sizing: border-box; width: 76px; padding: 0 var(--space-1); overflow: hidden; color: var(--text-3); font: var(--text-xs)/var(--lh-xs) var(--font-ui); font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.find-pill__count--invalid { color: var(--error); }
+.find__expand svg { transition: transform var(--t-hover) var(--ease-out); }
+.find__expand[aria-expanded="true"] svg { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .find__expand svg { transition: none; } }
+.find__expand-label, .find__options-btn { display: none; }
+/* Replace's field starts under Find's: past the 24px chevron and the 2px gap */
+.find__row--replace { padding-left: calc(var(--control-s) + var(--space-0)); }
+.find__row--replace .find-pill__field { flex: 0 1 auto; }
 @media (pointer: coarse) {
-  .pdf-find__input { height: 36px; font-size: 16px; }
-  .pdf-find .btn--icon { width: 36px; height: 36px; }
+  .find-pill__input { height: 36px; font-size: 16px; }
+  .find-pill .btn--small { height: 36px; }
+  .find-pill .btn--icon { width: 36px; }
+  .find__toggles .search__toggle { width: var(--control-l); height: var(--control-l); }
+  .find__box:has(> .find__toggles) .find-pill__input { padding-right: 104px; }
+  .find__row--replace { padding-left: calc(36px + var(--space-0)); }
+}
+/* The phone: one 52px row (the count inside the field, previous, next,
+   options, Done); the toggles and the Replace switch are in the options row */
+@media (max-width: 640px) {
+  .cm-editor .find-pill, .pdf-find { left: var(--space-1); right: var(--space-1); max-width: none; }
+  .find__row { gap: var(--space-1); }
+  .find__box { flex: 1 1 auto; width: auto; min-width: 0; }
+  .find-pill__input, .find__input { height: 44px; font-family: var(--font-ui); font-size: 16px; }
+  .find-pill__input { padding-right: calc(76px + var(--space-2)); }
+  .find-pill__count { position: absolute; right: var(--space-1); top: 50%; transform: translateY(-50%); padding: 0; text-align: right; pointer-events: none; }
+  /* a query longer than the field less the count: the count steps aside */
+  .find__box--long + .find-pill__count { display: none; }
+  .find__box--long .find-pill__input { padding-right: var(--space-2); }
+  .find-pill .btn--small { height: 44px; }
+  .find-pill .btn--icon { width: 44px; }
+  .find-pill__close { padding: 0 var(--space-3); color: var(--accent-text); font-weight: 600; }
+  .find__options-btn { display: inline-flex; }
+  .find__options-btn[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent-text); }
+  .find__row--options .find__toggles { position: static; margin-left: auto; transform: none; gap: var(--space-1); }
+  .find__row--options .search__toggle { width: 44px; height: 44px; font-size: var(--text-m); }
+  /* the switch sits over the Replace row it opens, the toggles at the end */
+  .find__row--options .find__expand { width: auto; padding: 0 var(--space-3) 0 var(--space-2); gap: var(--space-1h); }
+  .find__expand-label { display: inline; }
+  .find__row--replace { padding-left: 0; }
+  .find__row--replace .find-pill__field { flex: 1 1 auto; }
+  .find__row--replace .find-pill__input { padding-right: var(--space-2); }
 }
 
 /* errors panel: rows on three fixed columns (the severity's glyph, the

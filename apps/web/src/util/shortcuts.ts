@@ -30,6 +30,7 @@ const TAKEN: Record<string, string> = {
   'mod+z': 'Undo', 'mod+shift+z': 'Redo', 'mod+y': 'Redo',
   'mod+c': 'Copy', 'mod+x': 'Cut', 'mod+v': 'Paste', 'mod+a': 'Select all',
   'mod+f': 'Find', 'mod+g': 'Find next', 'mod+shift+g': 'Find previous', 'mod+d': 'Select next match',
+  'mod+alt+f': 'Replace', 'mod+shift+l': 'Select all matches',
   'mod+b': 'Bold', 'mod+i': 'Italic', 'mod+/': 'Comment out lines',
   'mod+[': 'Outdent', 'mod+]': 'Indent', 'mod+shift+k': 'Delete line',
 };

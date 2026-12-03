@@ -124,7 +124,7 @@ test.describe('PDF text', () => {
       // The editor's Mod+F is the editor's.
       await page.locator('.cm-line', { hasText: 'zanzibar' }).first().click();
       await page.keyboard.press(`${mod}+f`);
-      await expect(page.locator('.cm-search')).toBeVisible();
+      await expect(page.getByTestId('find')).toBeVisible();
       await expect(bar).toHaveCount(0);
       await page.keyboard.press('Escape');
 

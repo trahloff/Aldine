@@ -2088,7 +2088,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       { id: 'replace', group: 'Actions', title: 'Replace in the project…', run: () => openSearch(undefined, 'replace') },
       ...(activeFile && !previewing ? [
         { id: 'find-in-file', group: 'Actions', title: 'Find in this file…', hint: formatChord({ mod: true, shift: false, alt: false, key: 'f' }), keywords: 'search', run: () => { if (codeRef.current?.openFind()) revealRef.current('editor'); } },
-        { id: 'replace-in-file', group: 'Actions', title: 'Replace in this file…', keywords: 'find', run: () => { if (codeRef.current?.openFind('replace')) revealRef.current('editor'); } },
+        { id: 'replace-in-file', group: 'Actions', title: 'Replace in this file…', hint: formatChord({ mod: true, shift: false, alt: true, key: 'f' }), keywords: 'find', run: () => { if (codeRef.current?.openFind('replace')) revealRef.current('editor'); } },
+        { id: 'select-all-matches', group: 'Actions', title: 'Select all matches', hint: formatChord({ mod: true, shift: true, alt: false, key: 'l' }), keywords: 'find multiple cursors', run: () => { if (codeRef.current?.selectAllMatches()) revealRef.current('editor'); } },
         {
           id: 'format-document', group: 'Actions', title: 'Format document', hint: formatChord(FORMAT_DOCUMENT_KEYS),
           keywords: 'latexindent indent indentation tidy beautify prettify', run: () => { revealRef.current('editor'); void formatDocument(); },
