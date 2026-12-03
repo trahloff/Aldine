@@ -50,7 +50,7 @@ test.describe('palette trigger', () => {
       await openProject(page, id);
       const trigger = page.getByTestId('palette-open');
       await expect(trigger).toBeVisible();
-      await expect(trigger.locator('.palette-trigger__label')).toBeHidden();
+      await expect(trigger.locator('.palette-trigger__label:visible')).toHaveCount(0);
       expect((await trigger.boundingBox())!.width).toBeLessThan(44);
 
       await page.setViewportSize({ width: 390, height: 844 });

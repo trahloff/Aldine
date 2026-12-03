@@ -26,11 +26,10 @@ export default function FilePreview({ projectId, branch, path, entry }: Props) {
   const kind = previewKind(path, entry) ?? 'file';
   const name = path.slice(path.lastIndexOf('/') + 1);
   const url = api.fileUrl(projectId, branch, path, entry?.mtime);
-  if (kind === 'image') return <ImagePreview url={url} path={path} name={name} size={entry?.size} />;
-  if (kind === 'pdf') return <PdfPreview url={url} path={path} name={name} />;
+  if (kind === 'image') return <ImagePreview url={url} name={name} size={entry?.size} />;
+  if (kind === 'pdf') return <PdfPreview url={url} name={name} />;
   return (
     <div className="file-preview" data-testid="file-preview" data-kind="file">
-      <PreviewHeader path={path} />
       <div className="file-preview__stage">
         <div className="file-preview__card" data-testid="preview-file-card">
           <IconFile width={28} height={28} aria-hidden="true" />
@@ -44,13 +43,9 @@ export default function FilePreview({ projectId, branch, path, entry }: Props) {
   );
 }
 
-function PreviewHeader({ path, children }: { path: string; children?: ReactNode }) {
-  return (
-    <div className="pane__header file-preview__header">
-      <span className="statusbar__file" data-testid="active-file" title={path}>{path}</span>
-      {children}
-    </div>
-  );
+/** The preview's own controls, in a row under the editor's header, which names the file. */
+function PreviewHeader({ children }: { children: ReactNode }) {
+  return <div className="pane__header pane__toolrow">{children}</div>;
 }
 
 function DownloadLink({ url, name, primary = false }: { url: string; name: string; primary?: boolean }) {
@@ -71,7 +66,7 @@ function ZoomControls({ label, fitLabel, onZoom }: { label: string; fitLabel: st
   );
 }
 
-function ImagePreview({ url, path, name, size }: { url: string; path: string; name: string; size?: number }) {
+function ImagePreview({ url, name, size }: { url: string; name: string; size?: number }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -105,7 +100,7 @@ function ImagePreview({ url, path, name, size }: { url: string; path: string; na
 
   return (
     <div className="file-preview" data-testid="file-preview" data-kind="image" onKeyDown={dims ? zoomKeys(onZoom) : undefined}>
-      <PreviewHeader path={path}>
+      <PreviewHeader>
         {dims && <span className="file-preview__meta" data-testid="preview-dimensions">{dims.w} × {dims.h} px</span>}
         {size != null && <span className="file-preview__meta">{formatBytes(size)}</span>}
         <span className="toolbar__spacer" />
@@ -141,7 +136,7 @@ type LoadedPdf = { pdf: PDFDocumentProxy; sizes: Array<{ w: number; h: number }>
  * its laid-out size at once, pixels only near the viewport, and pages far
  * off screen give their bitmaps back.
  */
-function PdfPreview({ url, path, name }: { url: string; path: string; name: string }) {
+function PdfPreview({ url, name }: { url: string; name: string }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const pagesRef = useRef<Array<HTMLCanvasElement | null>>([]);
   const [doc, setDoc] = useState<LoadedPdf | null>(null);
@@ -289,7 +284,7 @@ function PdfPreview({ url, path, name }: { url: string; path: string; name: stri
 
   return (
     <div className="file-preview" data-testid="file-preview" data-kind="pdf" onKeyDown={doc ? zoomKeys(onZoom) : undefined}>
-      <PreviewHeader path={path}>
+      <PreviewHeader>
         <span className="toolbar__spacer" />
         {doc && <PdfPageNav store={pages} onGo={goToPage} testId="preview-page" />}
         {doc && <ZoomControls label={`${Math.round(zoom * 100)}%`} fitLabel="Fit width" onZoom={onZoom} />}

@@ -1324,10 +1324,16 @@ a.settings-row__value { color: var(--accent-text); }
   background: var(--bg-app);
 }
 
+/* Three columns: the document (back, sidebar, name, branch), the editing
+   mode in the middle, and the actions with Typeset at the end. The outer two
+   share the rest equally, so the mode stays on the window's centre whatever
+   the name; the search field narrows first, and only when the actions no
+   longer fit their half do they push the mode aside. */
 .toolbar {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(min-content, 1fr);
   align-items: center;
-  gap: 8px;
+  column-gap: var(--space-4);
   height: var(--toolbar-h);
   padding: 0 var(--bar-inset);
   /* Solid on purpose. Nothing scrolls under this bar, and a backdrop-filter
@@ -1340,6 +1346,7 @@ a.settings-row__value { color: var(--accent-text); }
 .toolbar__name {
   font-weight: 600;
   font-size: var(--text-m);
+  color: var(--text);
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   padding: 4px 8px;
@@ -1352,17 +1359,24 @@ a.settings-row__value { color: var(--accent-text); }
 @media (hover: hover) and (pointer: fine) { .toolbar__name[contenteditable]:hover { border-color: var(--hairline); } }
 .toolbar__name:focus { outline: 2px solid transparent; border-color: var(--accent); background: var(--bg-panel); box-shadow: 0 0 0 3px var(--focus-halo); }
 .toolbar__spacer { flex: 1; }
-.toolbar__group { display: flex; align-items: center; gap: 6px; }
+/* 4px between the items of a group, 16px between groups */
+.toolbar__lead, .toolbar__trail, .toolbar__group { display: flex; align-items: center; gap: var(--space-1); min-width: 0; }
+.toolbar__mid { display: flex; justify-content: center; }
+.toolbar__trail { justify-content: flex-end; gap: var(--space-4); }
+/* the people here, left of Share: the half is right-aligned, so someone
+   arriving narrows the search field and moves nothing else */
+.toolbar__presence { display: flex; justify-content: flex-end; }
+.toolbar__presence:empty { display: none; }
 /* The spinner sits over the hidden label: the button, and the toolbar after it, keep their width while it runs. */
 .split__main[aria-busy] .typeset-label { visibility: hidden; }
 .typeset-spinner { position: absolute; inset: 0; margin: auto; }
 /* Short of room, the project name gives way first, then the search field;
    no button is squeezed or pushed out, Typeset least of all. */
-.toolbar > * { flex-shrink: 0; }
-.toolbar > .toolbar__name { flex-shrink: 1; }
-.toolbar > .palette-trigger { flex-shrink: 1; }
-.toolbar__kbd { margin-left: 0; }
-@media (max-width: 1100px) { .toolbar__kbd { display: none; } }
+:is(.toolbar__lead, .toolbar__trail, .toolbar__group) > * { flex-shrink: 0; }
+.toolbar .toolbar__name { flex-shrink: 1; }
+.toolbar .palette-trigger { flex-shrink: 1; }
+/* the field gives way first, down to 120px, so the mode stays centred; up to 260px with room */
+.toolbar__trail > .palette-trigger { width: auto; flex: 1 1 260px; min-width: 120px; max-width: 260px; }
 
 /* The branch: a borderless control with the quiet fill of the segmented track beside it. */
 .branch-pill {
@@ -1417,8 +1431,12 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   line-height: var(--lh-xs);
   font-weight: 600;
   color: #fff;
+  /* someone arriving grows in where their slot already is */
+  animation: presence-in 160ms var(--ease-out);
 }
 .presence__avatar:first-child { margin-left: 0; }
+@keyframes presence-in { from { opacity: 0; transform: scale(0.8); } }
+@media (prefers-reduced-motion: reduce) { .presence__avatar { animation: none; } }
 .presence__avatar--agent svg { display: block; }
 /* a profile picture fills its avatar circle; the circle keeps the ring */
 .avatar-img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
@@ -1438,18 +1456,16 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 
 /* The preview's header stays one row. Short of room it drops, in turn,
    "Typeset in" (the time stays), the switch's "Auto" (its tooltip and
-   accessible name stay), the word count, then "to PDF"; the shortcut stays. The query is on
-   the pane, not the window, since the pane is resizable. Only a pane too
-   narrow for even that (a phone) wraps. The widths are measured with a
-   two-digit page count and a five-digit word count: all of it needs 656px; the
-   default pane (576px) keeps the word count. Below 428px the gaps narrow and
-   Jump drops its shortcut (the tooltip keeps it): a 1024px window's pane is
-   about 410px and wrapped to two rows with a two-digit page count. */
+   accessible name stay), Jump's shortcut (the tooltip keeps it), the word
+   count, then "to PDF". The query is on the pane, not the window, since the
+   pane is resizable. Only a pane too narrow for even that (a phone) wraps.
+   The widths are measured with a two-digit page count and a five-digit word
+   count: all of it needs 656px; the default pane (518px at 1440) keeps the
+   word count. Below 436px the gaps narrow: a 1024px window's pane is 420px. */
 .pane--preview { container-type: inline-size; }
 @container (max-width: 435px) {
   .pane--preview > .pane__header { gap: 4px; padding: 0 8px; }
   .pane--preview .zoom__label { padding: 0 2px; }
-  .pane--preview > .pane__header .btn .kbd { display: none; }
 }
 @container (min-width: 348px) {
   .pane--preview > .pane__header { flex-wrap: nowrap; }
@@ -1459,14 +1475,14 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 }
 @container (max-width: 668px) { .pdf-status__verb { display: none; } }
 @container (max-width: 604px) { .pdf-auto .switch__text { display: none; } }
-@container (max-width: 570px) { .pane__header > .pdf-words { display: none; } }
+@container (max-width: 580px) { .pane--preview > .pane__header .btn .kbd { display: none; } }
+@container (max-width: 500px) { .pane__header > .pdf-words { display: none; } }
 @container (max-width: 480px) { .jump__more { display: none; } }
 .jump__source { width: var(--control-s); padding: 0; justify-content: center; }
 .pdf-download { width: var(--control-s); padding: 0; justify-content: center; }
 .pdf-dark-toggle { width: var(--control-s); padding: 0; justify-content: center; }
 .pdf-dark-toggle--on { color: var(--accent-text); }
 
-.pane__header .statusbar__file { font-size: var(--text-m); }
 /* The file tabs sit beside the preview's header row: both use --pane-bar-h so
    their bottom borders meet in one line across the split. */
 .pane__header {
@@ -1490,7 +1506,9 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 }
 
 .sidebar { width: var(--sidebar-w, 230px); flex: none; background: var(--bg-inset); }
-.sidebar__tabs { display: flex; align-items: center; gap: 2px; padding: 6px 6px 0; }
+/* the sidebar's share of the header band under the toolbar: as tall as the
+   pane headers beside it, with the same rule, so one line runs across */
+.sidebar__tabs { display: flex; align-items: center; gap: 2px; flex: none; min-height: var(--pane-bar-h); padding: 0 6px; border-bottom: 1px solid var(--hairline); }
 .sidebar__tab {
   flex: 1 1 auto;
   min-width: 0;
@@ -1534,9 +1552,6 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
    each scrolls on its own, so a tab keeps its place while another is shown */
 .sidebar__panel { height: 100%; overflow: auto; }
 .sidebar--hidden { display: none; }
-.sidebar-rail { flex: none; display: flex; flex-direction: column; align-items: center; width: 38px; padding-top: 6px; background: var(--bg-inset); }
-.sidebar-rail__btn { width: var(--control-m); height: var(--control-m); padding: 0; justify-content: center; color: var(--text-3); }
-@media (hover: hover) and (pointer: fine) { .sidebar-rail__btn:hover { color: var(--text); } }
 .sidebar__body { flex: 1; overflow: auto; padding: 6px; }
 /* On a phone the sidebar is an overlay over the code: a tap on the strip of
    editor beside it folds it, and it is as tall as the workspace under the
@@ -1687,7 +1702,6 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 
 /* A project file the code editor cannot show (FilePreview), in its place. */
 .file-preview { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.file-preview__header .statusbar__file { min-width: 0; }
 .file-preview__meta { color: var(--text-3); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .file-preview__stage {
   flex: 1;
@@ -1886,7 +1900,6 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   background: var(--bg-chrome);
   font-variant-numeric: tabular-nums;
 }
-.statusbar__file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .statusbar__spacer { flex: 1; }
 
 /* diff viewer */
@@ -2169,20 +2182,23 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   content: '';
   position: absolute;
   inset: 0 3px;
-  background: var(--accent);
+  background: var(--hairline-strong);
   opacity: 0;
   transition: opacity 150ms var(--ease);
 }
-.resizer:focus-visible::after { opacity: 0.5; }
-@media (hover: hover) and (pointer: fine) { .resizer:hover::after { opacity: 0.5; } }
-.resizer--drag::after { opacity: 0.8; transition-duration: 0ms; }
+/* A pointer crossing the divider on its way somewhere leaves it alone: the
+   grey shows after a pause and fades without one. The accent is for the
+   keyboard and for holding it. */
+@media (hover: hover) and (pointer: fine) { .resizer:hover::after { opacity: 1; transition-delay: 250ms; } }
+.resizer:focus-visible::after { background: var(--accent); opacity: 0.5; transition-delay: 0ms; }
+.resizer--drag::after, .resizer--drag:hover::after { background: var(--accent); opacity: 0.8; transition-duration: 0ms; transition-delay: 0ms; }
 .resizer:focus-visible { outline: none; }
 /* while the divider is held, the drag owns the pointer: no text selection,
    and the cursor stays a resize cursor over both panes */
 .workspace--resizing { cursor: col-resize; user-select: none; -webkit-user-select: none; }
 .workspace--resizing .pane { pointer-events: none; }
 /* stylelint-disable-next-line aldine/spacing-scale -- a 21px handle over the 1px rule: the margins are its geometry */
-@media (pointer: coarse) { .resizer { width: 21px; margin: 0 -10px; } .resizer::after { inset: 0 9px; opacity: 0.25; } }
+@media (pointer: coarse) { .resizer { width: 21px; margin: 0 -10px; } .resizer::after { inset: 0 9px; background: var(--accent); opacity: 0.25; } }
 /* a phone shows one pane at a time (the preview is hidden, the sidebar an overlay): nothing to divide */
 @media (max-width: 640px) { .editor-shell .resizer { display: none; } }
 /* the divider stands between the sidebar and the editor, so the editor's
@@ -2219,6 +2235,12 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   transition: color var(--t-hover) var(--ease), background-color var(--t-hover) var(--ease);
 }
 .palette-trigger__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; white-space: nowrap; }
+.palette-trigger__label--short { display: none; }
+@media (min-width: 901px) { .palette-trigger { container: palette-trigger / inline-size; } }
+@container palette-trigger (max-width: 250px) {
+  .palette-trigger__label--long { display: none; }
+  .palette-trigger__label--short { display: block; }
+}
 @media (hover: hover) and (pointer: fine) { .palette-trigger:hover { background: var(--bg-active); color: var(--text); } }
 .palette-trigger:active { background: var(--bg-active); transition-duration: 0ms; }
 @media (max-width: 900px) {
@@ -2236,8 +2258,6 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   .sidebar__tab--icon, .sidebar__more--icon > .sidebar__tab { width: 40px; flex: 0 1 40px; min-width: 20px; }
   .sidebar__more--icon { flex: 0 1 auto; min-width: 20px; }
   .sidebar__collapse { width: 40px; height: 40px; flex: 0 1 40px; min-width: 28px; }
-  .sidebar-rail { width: 48px; }
-  .sidebar-rail__btn { width: 40px; height: 40px; }
   .branch-pill { height: var(--control-h); }
   .branch-menu .menu__item { min-height: 44px; }
   .palette-trigger { height: var(--control-h); }
@@ -2663,7 +2683,11 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 /* responsive: below 900px the toolbar wraps instead of pushing its buttons
    off the edge; the dividers stay, so the panes can still be resized */
 @media (max-width: 900px) {
-  .toolbar { flex-wrap: wrap; height: auto; row-gap: 4px; padding-top: 6px; padding-bottom: 6px; }
+  .toolbar { display: flex; flex-wrap: wrap; height: auto; gap: 4px 8px; padding-top: 6px; padding-bottom: 6px; }
+  .toolbar__lead, .toolbar__mid, .toolbar__trail, .toolbar__group, .toolbar__presence { display: contents; }
+  /* the editing mode stays beside the branch; the actions go to the end of the row */
+  .toolbar__mid::after { content: ''; flex: 1; }
+  .toolbar__trail > .palette-trigger { flex: none; width: auto; min-width: 0; }
   .toolbar__name { max-width: 40vw; }
 }
 /* A phone keeps back, the name, the branch and Typeset in one row; the rest
@@ -2671,15 +2695,12 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .toolbar__more { display: none; }
 @media (max-width: 640px) {
   .toolbar { flex-wrap: nowrap; }
-  .toolbar > .toolbar__wide, .toolbar > .palette-trigger, .toolbar > .presence { display: none; }
-  .toolbar > .branch { flex-shrink: 1; }
+  .toolbar .toolbar__wide, .toolbar .palette-trigger, .toolbar .presence { display: none; }
+  .toolbar__lead > .branch { flex-shrink: 1; }
   .toolbar__more { display: inline-flex; }
 }
 @media (max-width: 640px) {
   .sidebar { position: absolute; z-index: 30; height: 100%; width: calc(100vw - 40px); box-shadow: var(--shadow-dialog); }
-  /* The overlay hides the editor; a deep link to a line collapses it and
-     Show files in the toolbar's sheet brings it back, so the rail is not needed. */
-  .sidebar-rail { display: none; }
 }
 
 /* where the preview is not on screen: the typeset's state, a click shows the PDF */
@@ -2690,13 +2711,10 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 /* One row on a phone, Visual's formatting buttons aside: the file's name
    and the two states give way to Find and the switch. */
 @media (max-width: 640px) {
-  .pane--editor > .pane__header:not(:has(.fmt)) { flex-wrap: nowrap; }
-  .pane--editor > .pane__header:not(:has(.fmt)) > * { flex-shrink: 0; }
-  .pane--editor > .pane__header:not(:has(.fmt)) > :is(.statusbar__file, .sync-status, .typeset-short) {
+  .pane--editor > .editor-head > :is(.sync-status, .typeset-short) {
     display: inline-block; flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
-  .pane--editor > .pane__header:not(:has(.fmt)) > .statusbar__file { flex-shrink: 8; }
-  .pane--editor > .pane__header:not(:has(.fmt)) .dot { display: inline-block; vertical-align: 1px; }
+  .editor-head .dot { display: inline-block; vertical-align: 1px; }
   /* a clean typeset is its dot; the label says the rest */
   .typeset-short--ok .typeset-short__text { display: none; }
   .typeset-short { min-width: 24px; text-align: center; }
@@ -3011,16 +3029,59 @@ button.admin-list__row:active { background: var(--bg-hover); }
 }
 
 /* open-file tabs above the editor */
-.file-tabs { position: relative; display: flex; align-items: stretch; min-height: var(--pane-bar-h); overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; border-bottom: 1px solid var(--hairline); background: var(--bg-inset); flex-shrink: 0; }
-.file-tab { display: flex; align-items: center; flex-shrink: 0; max-width: 220px; border-right: 1px solid var(--hairline); color: var(--text-2); font-size: var(--text-m); }
-.file-tab:hover { background: var(--bg-hover); color: var(--text); }
+/* The editor's header is its open files: the strip fills the row from the
+   pane's left edge, and Saved, the typeset's state and Find end it. The
+   strip uses --pane-bar-h (#460), so its rule meets the preview's and the
+   sidebar's in one line across the window. */
+.pane--editor > .editor-head { flex-wrap: nowrap; padding-left: 0; align-items: stretch; }
+.editor-head > :not(.file-tabs) { align-self: center; flex-shrink: 0; }
+.file-tabs { position: relative; display: flex; flex: 1 1 auto; align-items: stretch; min-width: 0; min-height: calc(var(--pane-bar-h) - 1px); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; font-weight: 400; }
+/* tabs that scrolled out of sight fade at the edge they went past */
+.file-tabs--fade-start { mask-image: linear-gradient(to right, transparent, #000 24px); }
+.file-tabs--fade-end { mask-image: linear-gradient(to left, transparent, #000 24px); }
+.file-tabs--fade-start.file-tabs--fade-end { mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
+/* short of room the tabs narrow first, down to a name's start, then the strip scrolls */
+.file-tab { display: flex; align-items: center; flex: 0 1 auto; min-width: 88px; max-width: 260px; border-right: 1px solid var(--hairline); color: var(--text-2); font-size: var(--text-m); line-height: var(--lh-m); }
+@media (hover: hover) and (pointer: fine) { .file-tab:hover { background: var(--bg-hover); color: var(--text); } }
 .file-tab--active { background: var(--bg-panel); color: var(--text); box-shadow: inset 0 2px 0 var(--accent); }
-.file-tab__name { border: 0; background: none; color: inherit; font: inherit; padding: 0 4px 0 12px; height: 100%; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.file-tab__close { border: 0; background: none; color: var(--text-3); width: var(--control-s); height: var(--control-s); margin-right: 4px; border-radius: var(--radius-s); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; opacity: 0; }
-.file-tab:hover .file-tab__close, .file-tab--active .file-tab__close, .file-tab__close:focus-visible { opacity: 1; }
+/* the open file keeps its whole name; the others narrow around it */
+.file-tab--active:not(:only-child) { flex-shrink: 0; }
+/* a lone tab has nothing to stand out from */
+.file-tab--sole { box-shadow: none; }
+.file-tab__name { display: flex; border: 0; background: none; color: inherit; font: inherit; padding: 0 4px 0 12px; height: 100%; cursor: pointer; white-space: nowrap; min-width: 0; }
+.file-tab__label { display: flex; align-items: center; min-width: 0; }
+/* the folder gives way first; the file's name stays whole */
+.file-tab__dir { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-3); }
+.file-tab__base { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.file-tab__close { flex: none; border: 0; background: none; color: var(--text-3); width: var(--control-s); height: var(--control-s); margin-right: 4px; border-radius: var(--radius-s); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; opacity: 0; }
+.file-tab:hover .file-tab__close, .file-tab--active .file-tab__close, .file-tab:focus-within .file-tab__close { opacity: 1; }
 .file-tab__close:hover { background: var(--bg-hover); color: var(--text); }
 .file-tab__name:focus-visible, .file-tab__close:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (hover: none) { .file-tab__close { opacity: 1; } }
+/* A row of the open file's own tools under the header: Visual's formatting,
+   a preview's zoom and download. */
+.pane__toolrow > .fmt { margin-left: 0; }
+
+/* The frame while a project loads: still bars where the content will be. */
+.editor-frame .skeleton { display: block; border-radius: var(--radius-s); background: var(--bg-hover); }
+.editor-frame__title { width: 120px; height: 12px; margin-left: 8px; }
+.editor-frame__rows { display: flex; flex-direction: column; gap: 16px; padding: 12px; }
+.editor-frame__row { width: 70%; height: 10px; }
+.editor-frame__row:nth-child(3n + 2) { width: 52%; }
+.editor-frame__lines { display: flex; flex-direction: column; gap: 12px; padding: 16px 16px 16px 56px; }
+/* 9px bars 12px apart: the code's 21px line rhythm */
+.editor-frame__line { width: 78%; height: 9px; }
+.editor-frame__line:nth-child(4n + 2) { width: 64%; }
+.editor-frame__line:nth-child(4n + 3) { width: 86%; }
+.editor-frame__line:nth-child(6n) { width: 30%; }
+.editor-frame__well { flex: 1; display: flex; justify-content: center; padding: 24px 16px; background: var(--bg-well); overflow: hidden; }
+.editor-frame__paper { align-self: flex-start; width: min(100%, 420px); aspect-ratio: 1 / 1.4142; background: var(--paper-preview); box-shadow: var(--shadow-paper); }
+/* in dark, a sheet that is still to come: the page's own white, faint, so the typeset one replaces it without a flash */
+:root[data-theme="dark"] .editor-frame__paper { background: color-mix(in srgb, var(--paper-preview) 10%, var(--bg-well)); }
+/* the frame stays put; what fills it fades in */
+.editor-shell--arrived :is(.toolbar__lead, .toolbar__mid, .toolbar__trail, .sidebar__body, .pane--editor > :not(.pane__header), .pane--preview > :not(.pane__header)) { animation: editor-arrive 120ms var(--ease); }
+@keyframes editor-arrive { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .editor-shell--arrived :is(.toolbar__lead, .toolbar__mid, .toolbar__trail, .sidebar__body, .pane--editor > :not(.pane__header), .pane--preview > :not(.pane__header)) { animation: none; } }
 
 /* Insert pasted image */
 .paste-image__preview { display: block; max-width: 100%; max-height: 160px; margin: 0 0 12px; border: 1px solid var(--hairline); border-radius: var(--radius-s); background: #fff; object-fit: contain; }

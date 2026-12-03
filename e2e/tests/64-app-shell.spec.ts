@@ -216,6 +216,8 @@ test.describe('dialogs and menus', () => {
   test('More opens from the keyboard, moves with the arrows and gives focus back', async ({ page, request }) => {
     const id = await createProject(request, 'More Keys');
     try {
+      // the narrowest sidebar has room for the pinned tabs only
+      await page.addInitScript(() => localStorage.setItem('aldine.sidebarWidth', '180'));
       await openProject(page, id);
       const more = page.getByTestId('tab-more');
       await expect(more).toBeVisible({ timeout: 15_000 });

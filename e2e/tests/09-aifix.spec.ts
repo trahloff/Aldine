@@ -68,6 +68,8 @@ test.describe('AI error fix (plugin)', () => {
   test('with ALDINE_AI_AUTOFIX a failed typeset opens Fix and diagnoses once', async ({ page, request }) => {
     const id = await createProject(request, 'AI Fix Auto');
     try {
+      // wide enough for Fix to be a tab of its own
+      await page.addInitScript(() => localStorage.setItem('aldine.sidebarWidth', '300'));
       // the e2e server runs without the flag; the client only reads it from here
       await page.route('**/api/ai/status', async (route) => {
         const res = await route.fetch();
@@ -83,7 +85,7 @@ test.describe('AI error fix (plugin)', () => {
 
       await page.getByTestId('typeset-button').click();
       await expect(page.getByTestId('pdf-status')).toContainText(/error/i, { timeout: 120_000 });
-      await expect(page.getByTestId('tab-more')).toHaveAttribute('aria-label', 'More panels: Fix', { timeout: 10_000 });
+      await expect(page.getByTestId('tab-plugin:aifix')).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
       await expect(page.getByTestId('aifix-explanation')).toContainText(/not defined/, { timeout: 20_000 });
       await expect(page.getByTestId('aifix-auto')).toBeVisible();
       expect(diagnoses).toBe(1);
@@ -136,6 +138,8 @@ test.describe('AI error fix (plugin)', () => {
   test('Diagnose with AI in the errors list opens Fix with the explanation', async ({ page, request }) => {
     const id = await createProject(request, 'AI Fix Header');
     try {
+      // wide enough for Fix to be a tab of its own
+      await page.addInitScript(() => localStorage.setItem('aldine.sidebarWidth', '300'));
       await page.addInitScript(() => localStorage.setItem('aldine.sidebarHidden', '1'));
       await request.put(`/api/projects/${id}/file`, {
         data: { branch: 'main', path: 'main.tex', content: '\\documentclass{article}\n\\begin{document}\n\\thisisnotacommand\nHello world.\n\\end{document}\n' },
@@ -145,7 +149,7 @@ test.describe('AI error fix (plugin)', () => {
       await expect(action).toHaveText('Diagnose with AI', { timeout: 120_000 });
       await action.click();
       await expect(page.getByTestId('sidebar-expand')).toHaveCount(0);
-      await expect(page.getByTestId('tab-more')).toHaveAttribute('aria-label', 'More panels: Fix');
+      await expect(page.getByTestId('tab-plugin:aifix')).toHaveAttribute('aria-selected', 'true');
       await expect(page.getByTestId('aifix-explanation')).toContainText(/not defined/, { timeout: 20_000 });
     } finally {
       await cleanup(request, id);

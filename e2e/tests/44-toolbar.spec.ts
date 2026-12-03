@@ -43,7 +43,9 @@ test.describe('editor toolbar', () => {
       await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: 'PLACEHOLDER needs a word.\n' } });
       await openProject(page, id);
       await expect(page.locator('.cm-content')).toContainText('PLACEHOLDER', { timeout: 10_000 });
-      await expect(page.getByTestId('add-comment')).toContainText(/⇧⌘M|Ctrl\+Shift\+M/);
+      // a glyph button: the shortcut is in its tooltip, not drawn inside it
+      await expect(page.getByTestId('add-comment')).toHaveAttribute('data-tip-keys', /⇧⌘M|Ctrl\+Shift\+M/);
+      await expect(page.getByTestId('add-comment')).toHaveAccessibleName('Comment');
 
       const line = await page.locator('.cm-line').first().boundingBox();
       await page.mouse.dblclick(line!.x + 30, line!.y + line!.height / 2);
@@ -53,9 +55,127 @@ test.describe('editor toolbar', () => {
     } finally { await cleanup(request, id); }
   });
 
+  test('one control height, the editing mode on the centre whatever the name, the sidebar toggle in one place', async ({ page, request }) => {
+    const id = await createProject(request, 'Short');
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await openProject(page, id);
+      const centre = async () => { const b = (await page.getByTestId('mode-toggle').boundingBox())!; return b.x + b.width / 2; };
+      expect(Math.abs(await centre() - 720), 'the mode switch sits on the window centre').toBeLessThanOrEqual(1);
+      // narrower, the search field gives way and the switch stays on the centre
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await expect.poll(async () => Math.abs(await centre() - 640)).toBeLessThanOrEqual(1);
+      // a field too narrow for its label says "Search", not half of the label
+      const label = page.getByTestId('palette-open').locator('.palette-trigger__label:visible');
+      await expect(label).toHaveCount(1);
+      expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      // every control in the bar is 28px tall; only Typeset is filled
+      for (const t of ['back-to-projects', 'sidebar-collapse', 'branch-menu', 'mode-toggle', 'palette-open', 'share-project', 'project-settings-open', 'add-comment', 'pane-layout', 'typeset-button']) {
+        expect(Math.round((await page.getByTestId(t).boundingBox())!.height), t).toBe(28);
+      }
+      for (const t of ['share-project', 'project-settings-open', 'add-comment']) {
+        expect(await page.getByTestId(t).evaluate((el) => getComputedStyle(el).backgroundColor), t).toBe('rgba(0, 0, 0, 0)');
+      }
+      // a long name leaves the switch where it was
+      const name = page.getByTestId('project-name');
+      await name.click();
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.keyboard.type('A much longer project name than the one before it');
+      await page.keyboard.press('Enter');
+      await expect(name).toHaveText('A much longer project name than the one before it');
+      // saved in place: the keyboard stays on the name
+      await expect(name).toBeFocused();
+      await expect.poll(async () => (await (await request.get(`/api/projects/${id}`)).json()).name).toBe('A much longer project name than the one before it');
+      expect(Math.abs(await centre() - 720)).toBeLessThanOrEqual(1);
+      // Escape restores the name and keeps the keyboard on it
+      await name.click();
+      await page.keyboard.type(' typo');
+      await page.keyboard.press('Escape');
+      await expect(name).toHaveText('A much longer project name than the one before it');
+      await expect(name).toBeFocused();
+
+      // the sidebar toggle: the same place and the same focus, folded or not, and no rail
+      const toggle = page.getByTestId('sidebar-collapse');
+      const at = (await toggle.boundingBox())!;
+      await toggle.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('sidebar')).toBeHidden();
+      const expand = page.getByTestId('sidebar-expand');
+      await expect(expand).toBeFocused();
+      await expect(expand).toHaveAttribute('aria-expanded', 'false');
+      await expect(expand).toHaveAccessibleName('Sidebar');
+      expect((await expand.boundingBox())!.x).toBe(at.x);
+      await expect(page.locator('.sidebar-rail')).toHaveCount(0);
+      const editor = (await page.locator('.pane--editor').boundingBox())!;
+      expect(editor.x, 'the editor starts at the window edge').toBeLessThanOrEqual(1);
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('sidebar')).toBeVisible();
+      await expect(page.getByTestId('sidebar-collapse')).toBeFocused();
+    } finally {
+      await page.evaluate(() => localStorage.removeItem('aldine.sidebarHidden')).catch(() => {});
+      await cleanup(request, id);
+    }
+  });
+
+  test('opening a project shows its frame while it loads, then the caret is in the code', async ({ page, request }) => {
+    const id = await createProject(request, 'Frame First');
+    try {
+      await page.route(`**/api/projects/${id}`, async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue(); });
+      await page.goto(`/p/${id}`);
+      const frame = page.getByTestId('editor-loading');
+      await expect(frame).toBeVisible();
+      await expect(frame.getByRole('button', { name: 'Back to projects' })).toBeVisible();
+      await expect(frame.locator('.pane__header')).toHaveCount(2);
+      await expect(frame.getByRole('status')).toHaveText('Opening project…');
+      await expect(page.getByTestId('editor-shell')).toBeVisible({ timeout: 15_000 });
+      await expect(frame).toHaveCount(0);
+      await expect(page.locator('.cm-content')).toBeFocused({ timeout: 15_000 });
+    } finally {
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+      await cleanup(request, id);
+    }
+  });
+
+  test('people joining narrow the search field and move no button', async ({ page, browser, request }) => {
+    const id = await createProject(request, 'Peers Arrive');
+    const others = [await browser.newContext(), await browser.newContext()];
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await openProject(page, id);
+      await expect(page.getByTestId('presence')).toHaveCount(0);
+      const x = async (t: string) => Math.round((await page.getByTestId(t).boundingBox())!.x);
+      const before = { share: await x('share-project'), mode: await x('mode-toggle') };
+      for (const [i, ctx] of others.entries()) {
+        await ctx.addInitScript((n) => localStorage.setItem('aldine.name', n), `Peer ${i + 1}`);
+        await openProject(await ctx.newPage(), id);
+        await expect(page.getByTestId('presence').locator('.presence__avatar')).toHaveCount(i + 1, { timeout: 15_000 });
+        expect(await x('share-project'), 'Share stays where it was').toBe(before.share);
+        expect(await x('mode-toggle'), 'and so does the mode switch').toBe(before.mode);
+      }
+    } finally {
+      for (const ctx of others) await ctx.close();
+      await cleanup(request, id);
+    }
+  });
+
+  test('a fast open shows no frame in between', async ({ page, request }) => {
+    const id = await createProject(request, 'Frame Never');
+    try {
+      await page.addInitScript(() => {
+        new MutationObserver(() => { if (document.querySelector('[data-testid="editor-loading"]')) (window as unknown as { sawFrame: boolean }).sawFrame = true; })
+          .observe(document, { childList: true, subtree: true });
+      });
+      await openProject(page, id);
+      expect(await page.evaluate(() => (window as unknown as { sawFrame?: boolean }).sawFrame ?? false)).toBe(false);
+    } finally { await cleanup(request, id); }
+  });
+
   test('plugin panels share one More tab', async ({ page, request }) => {
     const id = await createProject(request, 'More Tab');
     try {
+      // the narrowest sidebar has room for the pinned tabs only
+      await page.addInitScript(() => localStorage.setItem('aldine.sidebarWidth', '180'));
       await openProject(page, id);
       const more = page.getByTestId('tab-more');
       await expect(more).toBeVisible({ timeout: 15_000 });
@@ -145,5 +265,17 @@ test.describe('preview header', () => {
       await cleanup(request, first);
       await cleanup(request, second);
     }
+  });
+});
+
+test.describe('opening on a touch screen', () => {
+  test.use({ hasTouch: true });
+  test('leaves the keyboard where it was: a finger puts the caret where it taps', async ({ page, request }) => {
+    const id = await createProject(request, 'No Caret Grab');
+    try {
+      await openProject(page, id);
+      await page.waitForTimeout(500);
+      await expect(page.locator('.cm-content')).not.toBeFocused();
+    } finally { await cleanup(request, id); }
   });
 });

@@ -111,7 +111,8 @@ function describe(el: HTMLElement) {
 
 function show(el: HTMLElement, instant: boolean) {
   // a menu or popover it opened is over the same spot
-  if (!el.isConnected || el.getAttribute('aria-expanded') === 'true' || document.hidden) return;
+  // (not for a disclosure such as the sidebar toggle, which opens nothing over itself)
+  if (!el.isConnected || (el.getAttribute('aria-expanded') === 'true' && !el.hasAttribute('data-tip-disclosure')) || document.hidden) return;
   const b = fill(el);
   if (!b) return;
   b.hidden = false;

@@ -10,7 +10,11 @@ test.describe('file tabs', () => {
       await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'methods.tex', content: 'METHODS-FILE text.\n' } });
       await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'results.tex', content: 'RESULTS-FILE text.\n' } });
       await openProject(page, id);
-      await expect(page.getByTestId('file-tabs'), 'one file needs no strip').toHaveCount(0);
+      // the strip is the editor's header with one file too, so a second one moves nothing
+      await expect(page.getByTestId('file-tab')).toHaveCount(1);
+      const code = async () => (await page.locator('.cm-content').boundingBox())!.y;
+      await expect(page.locator('.cm-content')).toBeVisible();
+      const top = await code();
 
       await page.getByTestId('file-methods.tex').click();
       await expect(page.locator('.cm-content')).toContainText('METHODS-FILE');
@@ -20,9 +24,13 @@ test.describe('file tabs', () => {
       await expect(tabs).toHaveCount(3);
       await expect(page.locator('[data-testid="file-tab"][data-active="true"]')).toHaveAttribute('data-path', 'results.tex');
 
-      const strip = await page.getByTestId('file-tabs').boundingBox();
-      const previewBar = await page.locator('.pane--preview > .pane__header').boundingBox();
-      expect(strip!.y + strip!.height, 'the tab strip ends where the preview header does').toBeCloseTo(previewBar!.y + previewBar!.height, 0);
+      expect(await code(), 'opening files moves no code').toBe(top);
+      // one rule across the window: the sidebar's tabs, the editor's and the preview's headers end on one line
+      const bottom = async (sel: string) => { const b = (await page.locator(sel).boundingBox())!; return b.y + b.height; };
+      const band = await bottom('.pane--editor > .editor-head');
+      expect(band, 'the tab strip ends where the preview header does').toBeCloseTo(await bottom('.pane--preview > .pane__header'), 0);
+      expect(band, 'and where the sidebar\'s tabs do').toBeCloseTo(await bottom('.sidebar__tabs'), 0);
+      expect((await page.getByTestId('file-tabs').boundingBox())!.height).toBeGreaterThanOrEqual(33);
 
       await tabs.filter({ hasText: 'methods.tex' }).getByTestId('file-tab-name').click();
       await expect(page.getByTestId('active-file')).toHaveText('methods.tex');
@@ -39,7 +47,67 @@ test.describe('file tabs', () => {
       await expect(page.locator('[data-testid="file-tab"][data-path="methods.tex"]')).toHaveCount(0);
 
       await tabs.filter({ hasText: 'results.tex' }).getByTestId('file-tab-close').click();
-      await expect(page.getByTestId('file-tabs')).toHaveCount(0);
+      await expect(tabs).toHaveCount(1);
+      await tabs.getByTestId('file-tab-close').click();
+      await expect(tabs).toHaveCount(0);
+      await expect(page.getByTestId('active-file')).toHaveCount(0);
+      // the header stays, so the band is unbroken with no file open
+      await expect(page.locator('.pane--editor > .editor-head')).toBeVisible();
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+});
+
+test.describe('file tabs, crowded', () => {
+  test('a long name fits its tab, many tabs narrow first, and the strip is one Tab stop', async ({ page, request }) => {
+    const id = await createProject(request, 'Tabs Crowded');
+    const long = 'chapters/appendix/a_really_quite_long_file_name_for_the_supplementary_material.tex';
+    try {
+      await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: long, content: 'LONG text.\n' } });
+      for (const n of ['one', 'two', 'three', 'four', 'five']) await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: `${n}.tex`, content: `${n}\n` } });
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await openProject(page, id);
+      await page.goto(`/p/${id}?file=${encodeURIComponent(long)}`);
+      await expect(page.getByTestId('active-file')).toHaveText(long);
+      // the long tab stays inside its own box: the name is cut, not drawn over its ×
+      const tab = page.locator(`[data-testid="file-tab"][data-path="${long}"]`);
+      const fits = await tab.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return [...el.querySelectorAll('.file-tab__dir, .file-tab__base, .file-tab__close')].every((c) => { const b = c.getBoundingClientRect(); return b.left >= r.left - 0.5 && b.right <= r.right + 0.5; });
+      });
+      expect(fits).toBe(true);
+      expect((await tab.boundingBox())!.width).toBeLessThanOrEqual(260.5);
+      for (const n of ['one', 'two', 'three', 'four', 'five']) {
+        await page.getByTestId(`file-${n}.tex`).click();
+        await expect(page.getByTestId('active-file')).toHaveText(`${n}.tex`);
+      }
+      // crowded, the tabs narrow before the strip scrolls, and the open one is in view
+      const strip = page.getByTestId('file-tabs');
+      await expect.poll(async () => {
+        const open = (await page.locator('[data-testid="file-tab"][data-active="true"]').boundingBox())!;
+        const box = (await strip.boundingBox())!;
+        return open.x + open.width - (box.x + box.width);
+      }).toBeLessThanOrEqual(0.5);
+      expect(await strip.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+      await expect(strip).toHaveClass(/file-tabs--fade-start/);
+
+      // one Tab stop: the arrows move, Enter opens, Delete closes
+      const tabs = strip.getByRole('tab');
+      await expect(strip.locator('[role="tab"][tabindex="0"]')).toHaveCount(1);
+      await strip.locator('[role="tab"][aria-selected="true"]').focus();
+      await page.keyboard.press('Home');
+      await expect(tabs.first()).toBeFocused();
+      await page.keyboard.press('ArrowRight');
+      await expect(tabs.nth(1)).toBeFocused();
+      const second = await tabs.nth(1).getAttribute('title');
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('active-file')).toHaveText(second!);
+      const count = await tabs.count();
+      await page.keyboard.press('Delete');
+      await expect(tabs).toHaveCount(count - 1);
+      await expect(strip.locator('[role="tab"]:focus')).toHaveCount(1);
+      await expect(page.getByTestId('file-tab-close').first()).toHaveAttribute('tabindex', '-1');
     } finally {
       await cleanup(request, id);
     }

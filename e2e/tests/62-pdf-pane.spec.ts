@@ -143,12 +143,13 @@ test.describe('PDF preview', () => {
       await openProject(page, id);
       const preview = page.getByTestId('preview');
       const width = async () => Math.round((await preview.boundingBox())!.width);
-      expect(await width()).toBe(576);
+      // 36% of the window: the code beside it keeps about 80 columns
+      expect(await width()).toBe(518);
       const divider = page.getByTestId('pane-resizer');
       const b = (await divider.boundingBox())!;
       await page.mouse.move(b.x + b.width / 2, b.y + 100);
       await page.mouse.down();
-      await page.mouse.move(b.x + b.width / 2 - 124, b.y + 100, { steps: 6 });
+      await page.mouse.move(b.x + b.width / 2 - 182, b.y + 100, { steps: 6 });
       await page.mouse.up();
       expect(await width()).toBe(700);
 
@@ -163,7 +164,7 @@ test.describe('PDF preview', () => {
       await expect.poll(width).toBe(700);
 
       await divider.dblclick();
-      expect(await width()).toBe(576);
+      expect(await width()).toBe(518);
       expect(await page.evaluate(() => localStorage.getItem('aldine.pdfWidth'))).toBeNull();
     } finally { await cleanup(request, id); }
   });

@@ -106,6 +106,8 @@ test.describe('PDF text', () => {
   test('Find in the PDF counts and steps through matches, and the editor keeps its own Find', async ({ page, request }) => {
     const id = await createProject(request, 'PDF Text Find');
     try {
+      // a page tall enough that the first match, on page 2, is out of view until Find scrolls to it
+      await page.addInitScript(() => localStorage.setItem('aldine.pdfWidth', '576'));
       await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: DOC } });
       await openProject(page, id);
       await expectTypesetOk(page);
