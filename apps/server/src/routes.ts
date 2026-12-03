@@ -971,7 +971,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const marks = scope && req.method !== 'GET' && req.method !== 'HEAD' ? await touchesPersonMarks(req, id) : null;
       if (marks) {
         return reply.code(403).send({ error: marks === VERIFIED_FILE
-          ? `Access tokens cannot change ${VERIFIED_FILE}: a person marks an entry as verified by hand in the Cite panel`
+          ? `Access tokens cannot change ${VERIFIED_FILE}: a person marks an entry as verified by hand in the References panel`
           : `Access tokens cannot change ${MARKS_FILE}: a person marks or dismisses an item in Check before submission` });
       }
       if (user.guest && !guestMay(req.method, route)) {
@@ -4140,7 +4140,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   const runnerRefusal = async (req: any): Promise<{ code: number; error: string } | null> => {
     const user = reqUser(req);
     if (!runnerConfigured()) return { code: 404, error: 'The runner is not turned on for this instance' };
-    if (req.headers.authorization !== undefined) return { code: 403, error: 'Runs start from the Runner panel in Aldine, not with an access token' };
+    if (req.headers.authorization !== undefined) return { code: 403, error: 'Runs start from the Run panel in Aldine, not with an access token' };
     if (user && !user.guest && user.emailPending) return { code: 403, error: 'Confirm your email address first; the runner is only for confirmed addresses.' };
     if (!user || !runnerAllowed(user)) return { code: 403, error: 'Your account may not use the runner. The administrator can add your address to ALDINE_RUNNER_USERS.' };
     const origin = req.headers.origin;

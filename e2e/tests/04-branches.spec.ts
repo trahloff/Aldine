@@ -69,6 +69,7 @@ test.describe('git branches', () => {
       await page.keyboard.type('CHECKPOINT-CONTENT ');
       await page.waitForTimeout(2500);
       await openSidebarTab(page, 'history');
+      await page.getByTestId('history-new-checkpoint').click();
       await page.getByTestId('commit-message').fill('My checkpoint');
       await page.getByTestId('commit-button').click();
       await expect(page.getByTestId('history-panel')).toContainText('My checkpoint', { timeout: 10_000 });

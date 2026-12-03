@@ -1,5 +1,5 @@
 /**
- * ALDINE_AI_AUTOFIX turns on the Fix tab's diagnosis without a click, off by
+ * ALDINE_AI_AUTOFIX turns on the AI fix panel's diagnosis without a click, off by
  * default and only where a model is configured to answer it.
  */
 import { check } from './assert.mjs';

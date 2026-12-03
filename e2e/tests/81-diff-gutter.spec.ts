@@ -50,6 +50,7 @@ test.describe('change marks', () => {
 
       // a checkpoint is the new baseline, on every open editor
       await openSidebarTab(page, 'history');
+      await page.getByTestId('history-new-checkpoint').click();
       await page.getByTestId('commit-message').fill('Add a line');
       await page.getByTestId('commit-button').click();
       await expect(page.getByTestId('history-panel')).toContainText('Add a line', { timeout: 10_000 });

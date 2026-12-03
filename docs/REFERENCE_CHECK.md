@@ -1,6 +1,6 @@
 # Reference check
 
-**Check references** in the Cite panel (or in the command palette) compares
+**Check references** in the References panel (or in the command palette) compares
 each cited entry of your bibliography with the public scholarly indexes and
 lists only the entries that do not match a real record. With each one it
 shows the record it found, how it found it, and who added the entry. It uses

@@ -15,7 +15,7 @@ requirement for the code, and the security review checks the code against it.
 ## What a run does
 
 1. A signed-in person who is allowed to use the runner types a command
-   in the Runner panel and presses Run.
+   in the Run panel and presses Run.
 2. The server writes pending typing to disk, so the run starts from the
    files as they are.
 3. The server reads the branch's files from disk (not `.git`, not

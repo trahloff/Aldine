@@ -102,7 +102,7 @@ test.describe('file tree: rename, drops, view and row menu', () => {
       const onPdf = await dropFiles(page, '[data-testid="pdf-pane"]', [{ name: 'figure.png', text: 'png' }]);
       expect(onPdf).toEqual({ overTaken: true, dropTaken: true });
 
-      // the tree fills the sidebar above the outline: the space at its foot takes a drop to the top level
+      // the tree fills the panel: the space at its foot takes a drop to the top level
       const box = (await page.getByTestId('file-tree').boundingBox())!;
       const foot = { x: box.x + box.width / 2, y: box.y + box.height - 12 };
       expect(await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('[data-testid="file-tree"]'), foot)).toBe(true);
@@ -154,12 +154,13 @@ test.describe('file tree: rename, drops, view and row menu', () => {
       expect(order.slice(0, 3)).toEqual(['file-sections/s1.tex', 'file-sections/s2.tex', 'file-sections/s3.tex']);
       expect(order.at(-1)).toBe('file-sections/s40.tex');
 
-      const treePanel = page.getByTestId('file-tree').locator('xpath=..');
+      const treePanel = page.getByTestId('file-tree');
       await treePanel.evaluate((el) => { el.scrollTop = 300; });
       const scrolled = await treePanel.evaluate((el) => el.scrollTop);
       expect(scrolled).toBeGreaterThan(100);
 
       await openSidebarTab(page, 'history');
+      await page.getByTestId('history-new-checkpoint').click();
       await page.getByTestId('commit-message').fill('Half a message');
       await page.getByTestId('tab-review').click();
       const reply = page.locator('[data-testid^="reply-"]').first();
@@ -192,6 +193,7 @@ test.describe('file tree: rename, drops, view and row menu', () => {
       await put(request, id, 'figures/plot.tex');
       await openProject(page, id);
 
+      await page.getByTestId('tree-add').click();
       await page.getByTestId('new-file').click();
       const name = page.getByTestId('new-file-name');
       await name.fill('introduction');

@@ -78,7 +78,7 @@ ALDINE_RUNNER_SOCKET=/run/aldine-runner/runner.sock
 ALDINE_RUNNER_USERS=you@example.org
 ```
 
-It needs `AUTH_ENABLED=1`. Each listed person then turns the Runner panel on
+It needs `AUTH_ENABLED=1`. Each listed person then turns the Run panel on
 from the command palette. Removing the three lines and deploying turns it off
 again; `docker compose --profile runner down runner` stops a running one.
 

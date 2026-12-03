@@ -215,9 +215,12 @@ ES module whose default export has `activate(aldine)`. The `aldine` object says
   citation at the cursor, else a new `\cite{key}`; answers `'inserted'`,
   `'added'`, `'present'`, or `false` with no TeX file open), `compile()`,
   `toast(text, kind?)`, `fetch(url, init?)`
-- `ui.registerSidebarPanel({ id, title, render(el), onShow? })` (`render`
+- `ui.registerSidebarPanel({ id, title, render(el, head), onShow? })` (`render`
   runs once, when the panel is first shown; `onShow()` each time it comes
-  into view, since 1.9.1),
+  into view, since 1.9.1; since 1.27.0 the app draws the panel's head with
+  `title`, `el` is its inset body, and `head.actions` is the head's element
+  for the panel's own 24 px glyph buttons, so a plugin draws no heading of
+  its own and no outer padding),
   `ui.showPanel(id, { reveal? })` (`reveal: false` leaves a hidden sidebar
   hidden), `ui.registerErrorsAction({ id, label, title?, run() })` (a button
   in the errors list's header while the last typeset failed),
@@ -229,7 +232,10 @@ ES module whose default export has `activate(aldine)`. The `aldine` object says
 From 1.0 these keep working across 1.x. A change that breaks a plugin raises
 `aldine.version` and ships in a major release. The routes a plugin reaches
 with `fetch()` are the REST API, which is not covered (below), and neither
-is the page around a panel: its markup and styles.
+is the page around a panel: its markup and styles. The `panel__*` and `btn`
+classes the bundled plugins use are the app's own CSS, offered as a
+convenience: they may change in a minor release, and a plugin that must
+look the same across upgrades brings its own styles.
 
 ## REST API
 

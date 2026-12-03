@@ -1,5 +1,5 @@
 /**
- * "Check references" in the Cite panel (docs/REFERENCE_CHECK.md): the
+ * "Check references" in the References panel (docs/REFERENCE_CHECK.md): the
  * consent line before a project's first lookups, the run, and the flagged
  * entries with what was found, how, and who added them.
  */
@@ -28,9 +28,19 @@ export function createReferenceCheck(aldine, h) {
   let access = { guest: false, canEdit: true };
   let accessRead = false;
 
-  const muted = { color: 'var(--text-2)', fontSize: '12px', margin: 0 };
-  const small = { color: 'var(--text-2)', fontSize: '11px', margin: 0 };
-  const root = h('div', { dataset: { testid: 'refcheck' }, style: { display: 'flex', flexDirection: 'column', gap: '8px' } });
+  const root = h('div', { class: 'panel__stack panel__stack--tight', dataset: { testid: 'refcheck' } });
+  // The panel's head holds it: a 24px glyph, its name in the tooltip.
+  const svg = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4h7M2.5 8h5M2.5 12h4"/><path d="m9.5 11 1.75 1.75L14 9.5"/></svg>';
+  const runButton = h('button', {
+    class: 'btn btn--ghost btn--small btn--icon',
+    dataset: { testid: 'refcheck-run', tip: 'Check references: compare the cited entries with Crossref, OpenAlex, DBLP and arXiv' },
+    'aria-label': 'Check references',
+    // aria-disabled, not disabled: a button that takes the focus keeps it while a check runs
+    onclick: () => { if (runButton.getAttribute('aria-disabled') !== 'true') start(); },
+  });
+  /** Set by a button that the next draw removes: the keyboard moves on instead of falling to the page. */
+  let refocus = false;
+  runButton.innerHTML = svg;
 
   const post = async (url, body) => {
     const res = await aldine.fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -130,27 +140,24 @@ export function createReferenceCheck(aldine, h) {
   function flagRow(f) {
     const tone = CLASS_TONE[f.cls] || 'var(--text-2)';
     const m = f.match;
-    return h('div', {
-      dataset: { testid: `refcheck-flag-${f.key}` },
-      style: { flex: 'none', display: 'flex', flexDirection: 'column', gap: '4px', padding: '6px 8px', border: '1px solid var(--hairline)', borderRadius: '6px' },
-    },
-      h('div', { style: { display: 'flex', gap: '6px', alignItems: 'baseline', minWidth: 0 } },
-        h('span', { style: { fontWeight: '600', fontSize: '12.5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, f.key),
-        h('span', { dataset: { testid: `refcheck-class-${f.key}` }, style: { fontSize: '11px', color: tone, whiteSpace: 'nowrap' } }, f.cls),
+    return h('div', { class: 'panel__card', dataset: { testid: `refcheck-flag-${f.key}` } },
+      h('div', { class: 'panel__card-head' },
+        h('span', { class: 'panel__card-title' }, f.key),
+        h('span', { class: 'panel__card-tag', dataset: { testid: `refcheck-class-${f.key}` }, style: { color: tone } }, f.cls),
       ),
-      h('p', { style: muted }, [f.entry.title || '(no title)', f.entry.author, f.entry.year].filter(Boolean).join(' · ')),
-      ...f.reasons.map((r) => h('p', { style: { fontSize: '12px', margin: 0 } }, r)),
-      m ? h('p', { style: { fontSize: '12px', margin: 0 }, dataset: { testid: `refcheck-match-${f.key}` } },
+      h('p', { class: 'panel__note' }, [f.entry.title || '(no title)', f.entry.author, f.entry.year].filter(Boolean).join(' · ')),
+      ...f.reasons.map((r) => h('p', { class: 'panel__text' }, r)),
+      m ? h('p', { class: 'panel__text', dataset: { testid: `refcheck-match-${f.key}` } },
         'Found on ', m.source, ': ',
         webLink(m.url)
           ? h('a', { href: webLink(m.url), target: '_blank', rel: 'noopener noreferrer', dataset: { testid: `refcheck-match-link-${f.key}` } }, m.title || m.url)
           : h('span', { dataset: { testid: `refcheck-match-link-${f.key}` } }, m.title),
         [m.authors, m.year, m.venue].filter(Boolean).length ? ` · ${[m.authors, m.year, m.venue].filter(Boolean).join(' · ')}` : '') : null,
-      f.trail.length ? h('p', { style: small, dataset: { testid: `refcheck-trail-${f.key}` } }, `Searched: ${trailText(f.trail)}`) : null,
-      h('p', { style: small, dataset: { testid: `refcheck-added-by-${f.key}` } }, f.addedBy ? `Added by ${f.addedBy}` : f.addedBy === '' ? 'Added in a commit that names nobody' : 'Not committed yet', ` · ${f.file}, line ${f.line}`),
-      f.changed ? h('p', { style: { ...small, color: 'var(--warn-text)' }, dataset: { testid: `refcheck-changed-${f.key}` } }, 'The entry changed since this check; run it again.') : null,
-      f.replacementNote ? h('p', { style: small, dataset: { testid: `refcheck-replacement-note-${f.key}` } }, f.replacementNote) : null,
-      !access.canEdit ? null : h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
+      f.trail.length ? h('p', { class: 'panel__note', dataset: { testid: `refcheck-trail-${f.key}` } }, `Searched: ${trailText(f.trail)}`) : null,
+      h('p', { class: 'panel__note', dataset: { testid: `refcheck-added-by-${f.key}` } }, f.addedBy ? `Added by ${f.addedBy}` : f.addedBy === '' ? 'Added in a commit that names nobody' : 'Not committed yet', ` · ${f.file}, line ${f.line}`),
+      f.changed ? h('p', { class: 'panel__note panel__note--warn', dataset: { testid: `refcheck-changed-${f.key}` } }, 'The entry changed since this check; run it again.') : null,
+      f.replacementNote ? h('p', { class: 'panel__note', dataset: { testid: `refcheck-replacement-note-${f.key}` } }, f.replacementNote) : null,
+      !access.canEdit ? null : h('div', { class: 'panel__actions-row' },
         f.replacement && !f.changed ? h('button', { class: 'btn btn--small', dataset: { testid: `refcheck-replace-${f.key}`, tip: 'Add a review suggestion that replaces the entry; the .bib changes only when it is accepted' }, onclick: () => replace(f) }, 'Replace with the matched record') : null,
         h('button', { class: 'btn btn--small btn--text', dataset: { testid: `refcheck-verify-${f.key}`, tip: 'Record in references.verified that you checked this entry yourself' }, onclick: () => verify(f) }, 'Verified by hand'),
       ),
@@ -159,9 +166,9 @@ export function createReferenceCheck(aldine, h) {
 
   function section(testid, title, items) {
     if (!items.length) return null;
-    return h('div', { dataset: { testid }, style: { display: 'flex', flexDirection: 'column', gap: '2px' } },
-      h('p', { style: { fontSize: '12px', fontWeight: '600', margin: 0 } }, title),
-      ...items.map((t) => h('p', { style: muted }, t)));
+    return h('div', { class: 'panel__stack panel__stack--tight', dataset: { testid } },
+      h('p', { class: 'label-group panel__label' }, title),
+      ...items.map((t) => h('p', { class: 'panel__note' }, t)));
   }
 
   function resultBlock(r) {
@@ -171,14 +178,14 @@ export function createReferenceCheck(aldine, h) {
     if (c.notChecked) parts.push(`${c.notChecked} not checked`);
     if (r.verified.length) parts.push(`${r.verified.length} verified by hand`);
     parts.push(plural(r.flags.length, 'flagged', 'flagged'));
-    return h('div', { dataset: { testid: 'refcheck-result' }, style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
-      h('p', { style: muted, dataset: { testid: 'refcheck-summary' } }, `${plural(c.checked, 'cited entry', 'cited entries')} checked ${when}: ${parts.join(', ')}.`),
-      r.lookups.message ? h('p', { style: { ...muted, color: r.lookups.state === 'failed' || r.lookups.state === 'partial' ? 'var(--warn-text)' : 'var(--text-2)' }, dataset: { testid: 'refcheck-lookups-message' } }, r.lookups.message) : null,
+    return h('div', { class: 'panel__stack', dataset: { testid: 'refcheck-result' } },
+      h('p', { class: 'panel__note', dataset: { testid: 'refcheck-summary' } }, `${plural(c.checked, 'cited entry', 'cited entries')} checked ${when}: ${parts.join(', ')}.`),
+      r.lookups.message ? h('p', { class: `panel__note${r.lookups.state === 'failed' || r.lookups.state === 'partial' ? ' panel__note--warn' : ''}`, dataset: { testid: 'refcheck-lookups-message' } }, r.lookups.message) : null,
       section('refcheck-parse-errors', 'Cannot read', r.parseErrors.map((e) => `${e.file}, line ${e.line}: ${e.message}`)),
       section('refcheck-missing', 'Cited but not in the bibliography', r.missingKeys.map((m) => `${m.key} (${m.file}, line ${m.line})`)),
       ...(r.flags.length
-        ? [h('div', { dataset: { testid: 'refcheck-flags' }, style: { display: 'flex', flexDirection: 'column', gap: '6px' } }, ...r.flags.map(flagRow))]
-        : [h('p', { style: muted, dataset: { testid: 'refcheck-no-flags' } }, 'No entry is flagged.')]),
+        ? [h('div', { class: 'panel__stack panel__stack--tight', dataset: { testid: 'refcheck-flags' } }, ...r.flags.map(flagRow))]
+        : [h('p', { class: 'panel__note', dataset: { testid: 'refcheck-no-flags' } }, 'No entry is flagged.')]),
       section('refcheck-duplicates', 'Duplicates', r.duplicates.map((d) => `${listNames(d.keys)}: ${d.reason}`)),
       r.uncited ? section('refcheck-uncited', 'Never cited', [r.uncited.map((u) => u.key).join(', ')].filter(Boolean)) : null,
       section('refcheck-not-loaded', 'Not loaded, not checked', [...r.files.notLoaded, ...r.files.missing.map((f) => `${f} (named, but missing)`)]),
@@ -187,37 +194,46 @@ export function createReferenceCheck(aldine, h) {
 
   function draw() {
     root.style.display = access.guest ? 'none' : 'flex';
+    runButton.style.display = access.canEdit && !access.guest ? '' : 'none';
     if (access.guest) { root.replaceChildren(); return; }
     const kids = [];
     const running = phase === 'running' || phase === 'starting';
-    if (access.canEdit) kids.push(h('button', {
-      class: 'btn',
-      style: { width: '100%', justifyContent: 'center', flex: 'none' },
-      dataset: { testid: 'refcheck-run', tip: 'Compare the cited entries of the .bib files the paper loads with Crossref, OpenAlex, DBLP and arXiv' },
-      disabled: running || phase === 'consent' ? '' : null,
-      onclick: start,
-    }, running ? 'Checking…' : 'Check references'));
+    if (running || phase === 'consent') runButton.setAttribute('aria-disabled', 'true'); else runButton.removeAttribute('aria-disabled');
+    runButton.setAttribute('aria-label', running ? 'Checking references…' : 'Check references');
+    if (running) runButton.setAttribute('aria-busy', 'true'); else runButton.removeAttribute('aria-busy');
+    // until a first result exists, the action is named in the body too
+    if (access.canEdit && !view?.result && !running && phase !== 'consent') {
+      kids.push(h('button', { class: 'btn', dataset: { testid: 'refcheck-start' }, onclick: () => { refocus = true; start().finally(() => { refocus = false; }); } }, 'Check references'));
+      kids.push(h('p', { class: 'panel__note' }, 'Compares the cited entries with Crossref, OpenAlex, DBLP and arXiv.'));
+    }
     if (phase === 'consent' && view) {
-      kids.push(h('div', { dataset: { testid: 'refcheck-consent' }, style: { display: 'flex', flexDirection: 'column', gap: '6px', padding: '8px', border: '1px solid var(--hairline)', borderRadius: '6px' } },
-        h('p', { style: { fontSize: '12px', margin: 0 }, dataset: { testid: 'refcheck-consent-text' } },
+      kids.push(h('div', { class: 'panel__card', dataset: { testid: 'refcheck-consent' } },
+        h('p', { class: 'panel__text', dataset: { testid: 'refcheck-consent-text' } },
           `This sends ${plural(view.pending, 'title or DOI', 'titles and DOIs')} to Crossref, OpenAlex, DBLP and doi.org, and arXiv ids to arXiv. Run?`),
-        h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
-          h('button', { class: 'btn btn--tinted btn--small', dataset: { testid: 'refcheck-consent-run' }, onclick: () => consent(true) }, 'Run check'),
-          h('button', { class: 'btn btn--small', dataset: { testid: 'refcheck-consent-off' }, onclick: () => consent(false) }, 'Don’t check this project'),
-          h('button', { class: 'btn btn--small btn--ghost', dataset: { testid: 'refcheck-consent-cancel' }, onclick: () => { phase = 'idle'; draw(); } }, 'Cancel'),
+        h('div', { class: 'panel__actions-row' },
+          h('button', { class: 'btn btn--tinted btn--small', dataset: { testid: 'refcheck-consent-run' }, onclick: () => { refocus = true; consent(true).finally(() => { refocus = false; }); } }, 'Run check'),
+          h('button', { class: 'btn btn--small', dataset: { testid: 'refcheck-consent-off' }, onclick: () => { refocus = true; consent(false).finally(() => { refocus = false; }); } }, 'Don’t check this project'),
+          h('button', { class: 'btn btn--small btn--ghost', dataset: { testid: 'refcheck-consent-cancel' }, onclick: () => { refocus = true; phase = 'idle'; draw(); } }, 'Cancel'),
         )));
     }
-    if (view && !view.enabled) kids.push(h('p', { style: small, dataset: { testid: 'refcheck-instance-off' } }, 'Lookups are switched off on this server; the check runs only the local checks.'));
+    if (view && !view.enabled) kids.push(h('p', { class: 'panel__note', dataset: { testid: 'refcheck-instance-off' } }, 'Lookups are switched off on this server; the check runs only the local checks.'));
     else if (view?.project.off) {
-      kids.push(h('p', { style: small, dataset: { testid: 'refcheck-project-off' } }, 'Lookups are off for this project; the check runs only the local checks. ',
-        access.canEdit ? h('button', { class: 'link-button', style: { fontSize: '11px' }, dataset: { testid: 'refcheck-allow' }, onclick: allowLookups }, 'Allow lookups') : null));
+      kids.push(h('p', { class: 'panel__note', dataset: { testid: 'refcheck-project-off' } }, 'Lookups are off for this project; the check runs only the local checks. ',
+        access.canEdit ? h('button', { class: 'link-button', dataset: { testid: 'refcheck-allow' }, onclick: allowLookups }, 'Allow lookups') : null));
     }
-    if (running && view?.running) kids.push(h('p', { style: muted, dataset: { testid: 'refcheck-progress' } }, `Checking ${view.running.done} of ${view.running.total}…`));
-    if (error) kids.push(h('p', { style: { ...muted, color: 'var(--error)' }, dataset: { testid: 'refcheck-error' } }, error));
+    if (running && view?.running) kids.push(h('p', { class: 'panel__note', dataset: { testid: 'refcheck-progress' } }, `Checking ${view.running.done} of ${view.running.total}…`));
+    if (error) kids.push(h('p', { class: 'panel__note panel__note--error', dataset: { testid: 'refcheck-error' } }, error));
     if (view?.result && !running) kids.push(resultBlock(view.result));
     root.replaceChildren(...kids);
+    if (refocus) {
+      refocus = false;
+      const next = root.querySelector('[data-testid="refcheck-consent-run"]') || root.querySelector('[data-testid="refcheck-start"]');
+      (next || runButton).focus();
+    }
+    // an empty section takes no room in the panel's stack
+    root.style.display = kids.length ? 'flex' : 'none';
   }
 
   draw();
-  return { element: root, start, reload: load };
+  return { element: root, runButton, start, reload: load };
 }

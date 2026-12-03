@@ -3,7 +3,9 @@ import { Comment, type Person } from '../api';
 import MentionTextarea, { MentionText, mentionsIn } from './MentionTextarea';
 import { friendlyDate } from '../util/dates';
 import LoadError from './LoadError';
-import Segmented from './Segmented';
+import Panel from './Panel';
+import { MenuButton, type MenuEntry } from './Menu';
+import { IconEllipsis, IconFilter, IconSend } from './Icons';
 import { COMMENT_MAX, LengthNote } from './CommentComposer';
 import { reviewOrder } from '../util/reviewOrder';
 
@@ -68,7 +70,7 @@ function ReplyBox({ c, onReply, people }: { c: Comment; onReply(c: Comment, body
           className="input review__reply-input"
           placeholder={people.length ? 'Reply… @ mentions' : 'Reply…'}
           aria-label={`Reply to ${c.author}`}
-          rows={text.includes('\n') ? 3 : 1}
+          rows={1}
           value={text}
           people={people}
           data-testid={`reply-${c.id}`}
@@ -77,7 +79,7 @@ function ReplyBox({ c, onReply, people }: { c: Comment; onReply(c: Comment, body
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); }
           }}
         />
-        <button className="btn btn--small" disabled={!ready} onClick={() => void send()} data-testid={`reply-send-${c.id}`}>{busy ? 'Sending…' : 'Reply'}</button>
+        <button className="btn btn--tinted btn--icon review__send" disabled={!ready} onClick={() => void send()} aria-label={busy ? 'Sending…' : 'Reply'} data-tip="Reply" aria-busy={busy || undefined} data-testid={`reply-send-${c.id}`}><IconSend /></button>
       </div>
       <LengthNote length={body.length} testId={`reply-count-${c.id}`} />
     </div>
@@ -96,7 +98,23 @@ export default function ReviewPanel({ comments, load = 'ok', onRetry, activeFile
     listRef.current?.querySelector(`[data-comment-card="${CSS.escape(active.id)}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [active?.id, active?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const card = (c: Comment) => (
+  const canAssign = (c: Comment) => people.length > 0 && !readOnly && !c.resolved && !!onAssign;
+  const assignItems = (c: Comment): MenuEntry[] => [
+    { id: 'nobody', label: 'Nobody', role: 'radio', checked: !c.assignee, testId: `assign-${c.id}-nobody`, onSelect: () => onAssign?.(c, null) },
+    ...(c.assignee && !people.some((p) => p.id === c.assignee!.id)
+      ? [{ id: c.assignee.id, label: c.assignee.name, role: 'radio' as const, checked: true, onSelect: () => {} }]
+      : []),
+    ...people.map((p) => ({ id: p.id, label: p.id === meId ? `${p.name} (you)` : p.name, role: 'radio' as const, checked: c.assignee?.id === p.id, testId: `assign-${c.id}-${p.id}`, onSelect: () => onAssign?.(c, p.id) })),
+  ];
+  const assigneeName = (c: Comment) => (c.assignee ? (c.assignee.id === meId ? 'you' : c.assignee.name) : '');
+
+  const card = (c: Comment) => {
+    const more: MenuEntry[] = [
+      ...(canAssign(c) ? [{ kind: 'submenu' as const, id: 'assign', label: 'Assign to', items: assignItems(c), testId: `assign-menu-${c.id}` }] : []),
+      ...(canAssign(c) && canDelete(c) ? [{ kind: 'separator' as const }] : []),
+      ...(canDelete(c) ? [{ id: 'delete', label: 'Delete thread', danger: true, testId: `delete-${c.id}`, onSelect: () => onDelete(c) }] : []),
+    ];
+    return (
     <div key={c.id} className={`review__item${c.resolved ? ' review__item--resolved' : ''}${active?.id === c.id ? ' review__item--active' : ''}`}
       data-testid={`comment-${c.id}`} data-comment-card={c.id} aria-current={active?.id === c.id || undefined}>
       <button className="review__anchor" onClick={() => onReveal(c)} title="Jump to the commented text">
@@ -108,25 +126,25 @@ export default function ReviewPanel({ comments, load = 'ok', onRetry, activeFile
         <div className="review__suggestion">
           <div className="review__sugg-label">Suggested change</div>
           <pre className="review__sugg-text">{c.suggestion || '(delete)'}</pre>
-          {!c.resolved && !readOnly && canAccept && <button className="btn btn--small btn--tinted" data-testid={`accept-${c.id}`} onClick={() => onAccept(c)}>Accept</button>}
+          {!c.resolved && !readOnly && canAccept && <button className="btn btn--small review__accept" data-testid={`accept-${c.id}`} onClick={() => onAccept(c)}>Accept</button>}
         </div>
       )}
-      <div className="review__meta">{c.author} · {friendlyDate(c.createdAt)}{c.editedAt ? ' · edited' : ''}</div>
-      {(c.assignee || (people.length > 0 && !readOnly && !c.resolved && onAssign)) && (
-        <div className="review__assign">
-          {people.length > 0 && !readOnly && !c.resolved && onAssign ? (
-            <label className="review__assign-label">
-              <span>Assigned to</span>
-              <select className="input review__assign-select" value={c.assignee?.id ?? ''} data-testid={`assign-${c.id}`}
-                onChange={(e) => onAssign(c, e.target.value || null)}>
-                <option value="">Nobody</option>
-                {c.assignee && !people.some((p) => p.id === c.assignee!.id) && <option value={c.assignee.id}>{c.assignee.name}</option>}
-                {people.map((p) => <option key={p.id} value={p.id}>{p.id === meId ? `${p.name} (you)` : p.name}</option>)}
-              </select>
-            </label>
-          ) : c.assignee && <span className="review__assignee" data-testid={`assignee-${c.id}`}>Assigned to {c.assignee.id === meId ? 'you' : c.assignee.name}</span>}
-        </div>
-      )}
+      <div className="review__meta">
+        <span>{c.author} · {friendlyDate(c.createdAt)}{c.editedAt ? ' · edited' : ''}</span>
+        {canAssign(c) ? (
+          <MenuButton
+            className={`review__assignee-chip${c.assignee ? '' : ' review__assignee-chip--none'}`}
+            label="Assign to"
+            ariaLabel={c.assignee ? `Assigned to ${assigneeName(c)}` : 'Assign to someone'}
+            tip={c.assignee ? 'Change who this waits on' : 'Assign to someone'}
+            testId={`assign-${c.id}`}
+            menuTestId={`assign-${c.id}-menu`}
+            items={() => assignItems(c)}
+          >
+            {c.assignee ? <><span aria-hidden="true">→</span>{assigneeName(c)}</> : 'Assign'}
+          </MenuButton>
+        ) : c.assignee && <span className="review__assignee" data-testid={`assignee-${c.id}`}><span aria-hidden="true">→ </span><span className="visually-hidden">Assigned to </span>{assigneeName(c)}</span>}
+      </div>
       {c.replies.map((r, i) => (
         <div key={i} className="review__reply">
           <span className="review__reply-author">{r.author}</span> <MentionText text={r.body} mentions={r.mentions} people={people} />{r.editedAt ? <span className="review__reply-edited"> (edited)</span> : null}
@@ -137,40 +155,58 @@ export default function ReviewPanel({ comments, load = 'ok', onRetry, activeFile
         <button className="btn btn--text btn--small" data-testid={`resolve-${c.id}`} onClick={() => onResolve(c, !c.resolved)}>
           {c.resolved ? 'Reopen' : 'Resolve'}
         </button>
-        {canDelete(c) && <button className="btn btn--ghost btn--small" data-tip="Delete comment" aria-label="Delete comment" data-testid={`delete-${c.id}`} onClick={() => onDelete(c)}>✕</button>}
+        {more.length > 0 && (
+          <MenuButton className="btn btn--ghost btn--small btn--icon" label="Thread actions" ariaLabel="More actions for this thread" tip="More" placement="bottom-end" testId={`thread-more-${c.id}`} menuTestId={`thread-more-${c.id}-menu`} items={more}>
+            <IconEllipsis />
+          </MenuButton>
+        )}
       </div>}
     </div>
-  );
+    );
+  };
 
+  const filtered = meId && people.length > 0 && comments.length > 0;
   return (
-    <div className="panel-list" data-testid="review-panel" ref={listRef}>
-      {meId && people.length > 0 && comments.length > 0 && (
-        <Segmented
-          className="review__filter"
+    <Panel
+      title="Comments"
+      bodyClassName="review__body-list"
+      actions={filtered && (
+        <MenuButton
+          className={`btn btn--ghost btn--small btn--icon${mine ? ' review__filter--on' : ''}`}
           label="Which threads"
-          value={mine ? 'mine' : 'all'}
-          onChange={(v) => setMine(v === 'mine')}
-          options={[
-            { value: 'all', label: 'All', testId: 'review-filter-all' },
-            { value: 'mine', label: `For me${forMe ? ` (${forMe})` : ''}`, testId: 'review-filter-mine' },
+          ariaLabel={mine ? `Which threads: for me${forMe ? ` (${forMe})` : ''}` : 'Which threads: all'}
+          tip={mine ? 'Showing threads for you' : 'Showing all threads'}
+          placement="bottom-end"
+          testId="review-filter"
+          menuTestId="review-filter-menu"
+          items={[
+            { id: 'all', label: 'All threads', role: 'radio', checked: !mine, testId: 'review-filter-all', onSelect: () => setMine(false) },
+            { id: 'mine', label: `For me${forMe ? ` (${forMe})` : ''}`, detail: 'Assigned to you or mentioning you', role: 'radio', checked: mine, testId: 'review-filter-mine', onSelect: () => setMine(true) },
           ]}
-        />
+        >
+          <IconFilter />
+          {mine && <span className="visually-hidden">: for me</span>}
+        </MenuButton>
       )}
+    >
+    <div className={`panel-list review${mine ? ' review--mine' : ''}`} data-testid="review-panel" ref={listRef}>
+      {mine && <p className="review__note" data-testid="review-mine-note">Threads for you{forMe ? ` (${forMe} open)` : ''} · <button type="button" className="link-button" onClick={() => setMine(false)} data-testid="review-show-all">Show all</button></p>}
       {mine && ordered.length === 0 && comments.length > 0 && (
-        <p style={{ color: 'var(--text-2)', padding: 8, fontSize: 'var(--text-s)' }} data-testid="review-mine-empty">No thread is assigned to you or mentions you.</p>
+        <p className="review__note" data-testid="review-mine-empty">No thread is assigned to you or mentions you.</p>
       )}
-      {load === 'error' && <LoadError text="Couldn’t load the review comments." onRetry={() => onRetry?.()} testId="review-error" />}
-      {load === 'loading' && comments.length === 0 && <p style={{ color: 'var(--text-2)', padding: 8, fontSize: 'var(--text-s)' }} data-testid="review-loading">Loading the comments…</p>}
+      {load === 'error' && <LoadError text="Couldn’t load the comments." onRetry={() => onRetry?.()} testId="review-error" />}
+      {load === 'loading' && comments.length === 0 && <p className="review__note" data-testid="review-loading">Loading the comments…</p>}
       {load === 'ok' && comments.length === 0 && (
-        <p style={{ color: 'var(--text-2)', padding: 8, fontSize: 'var(--text-s)' }} data-testid="review-empty">
+        <p className="review__note" data-testid="review-empty">
           {readOnly
             ? readOnlyNote
-            : <>Select text in the editor and click <strong>Comment</strong> to start a review thread.</>}
+            : <>Select text in the editor and click <strong>Comment</strong> to start a thread.</>}
         </p>
       )}
       {open.map(card)}
       {resolved.length > 0 && <div className="review__divider">Resolved ({resolved.length})</div>}
       {resolved.map(card)}
     </div>
+    </Panel>
   );
 }

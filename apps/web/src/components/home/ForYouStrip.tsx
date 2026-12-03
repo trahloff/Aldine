@@ -35,7 +35,7 @@ export default function ForYouStrip({ refresh = 0 }: { /** Bumped to fetch the l
           </li>
         ))}
       </ul>
-      {items.length > shown.length && <p className="for-you__more">And {items.length - shown.length} more: open a project’s Review panel and choose For me.</p>}
+      {items.length > shown.length && <p className="for-you__more">And {items.length - shown.length} more: open a project’s Comments panel and choose For me in its filter.</p>}
     </section>
   );
 }

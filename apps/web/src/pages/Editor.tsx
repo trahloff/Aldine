@@ -27,7 +27,7 @@ import RunnerPanel, { RUNNER_FLAG } from '../components/RunnerPanel';
 import Presence, { PresenceUser } from '../components/Presence';
 import FileTabs from '../components/FileTabs';
 import { PluginHost, PluginPanel, type PluginErrorsAction, type PluginCommand, type PluginConfirm } from '../plugins/host';
-import { hintFor, offersUnicodeEngine } from '../editor/errorHints';
+import { foldSignOffs, hintFor, offersUnicodeEngine } from '../editor/errorHints';
 import { unicodeFontPlan, type UnicodeFontPlan } from '../editor/unicodeFont';
 import { IconChevronDown, IconChevronLeft, IconChevronRight, IconComment, IconDownload, IconEllipsis, IconGear, IconMoon, IconFiles, IconBook, IconHistory, IconQuote, IconRun, IconSpark, IconLayoutBoth, IconLayoutEditor, IconLayoutPdf, IconSearch, IconSidebar, IconToSource } from '../components/Icons';
 import CommandPalette, { Command, PaletteTrigger } from '../components/CommandPalette';
@@ -56,6 +56,7 @@ import { useAgentUnseen } from '../editor/agentUnseen';
 import type { AgentTreeMark, ChangeTreeMark } from '../components/FileTree';
 import FormatToolbar from '../components/FormatToolbar';
 import Splitter from '../components/Splitter';
+import { PluginPanelFrame } from '../components/Panel';
 import { useAppearance } from '../theme';
 import { appearanceCommands } from '../components/Appearance';
 import { useDocumentTitle } from '../util/documentTitle';
@@ -108,6 +109,13 @@ const PANEL_ICONS: Record<string, typeof IconQuote> = { 'plugin:references': Ico
 const SIDEBAR_HIDDEN = 'aldine.sidebarHidden';
 /** The sidebar's width in px, once someone has dragged it. */
 const SIDEBAR_WIDTH = 'aldine.sidebarWidth';
+/** The problems list's height in px, once someone has dragged its divider. */
+const PROBLEMS_HEIGHT = 'aldine.problemsHeight';
+const PROBLEMS_DEFAULT = 200;
+const PROBLEMS_MIN = 96;
+/** The problems list's height kept between 96px and 60% of the window, whatever was stored. */
+const problemsMax = () => Math.max(PROBLEMS_MIN, Math.round(window.innerHeight * 0.6));
+const problemsClamp = (h: number) => Math.min(problemsMax(), Math.max(PROBLEMS_MIN, Math.round(h)));
 const SIDEBAR_DEFAULT = 230;
 const SIDEBAR_MIN = 180;
 const SIDEBAR_MAX = 520;
@@ -212,6 +220,22 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     pdfChosen.current = w;
     safeStorage.set(PDF_WIDTH, String(w));
   };
+  /** null until someone sets a height with the divider: the list is then as tall as what it holds, up to the default. */
+  const [problemsHeight, setProblemsHeight] = useState<number | null>(() => {
+    const kept = Number(safeStorage.get(PROBLEMS_HEIGHT));
+    return safeStorage.get(PROBLEMS_HEIGHT) != null && Number.isFinite(kept) && kept > 0 ? problemsClamp(kept) : null;
+  });
+  /** The height the list is drawn at while it sizes itself: where a resize starts from. */
+  const [problemsDrawn, setProblemsDrawn] = useState<number | null>(null);
+  const problemsObserver = useRef<ResizeObserver | null>(null);
+  const problemsRef = useCallback((el: HTMLDivElement | null) => {
+    problemsObserver.current?.disconnect();
+    problemsObserver.current = null;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setProblemsDrawn(Math.round(el.getBoundingClientRect().height)));
+    ro.observe(el);
+    problemsObserver.current = ro;
+  }, []);
   const [sidebarWidth, setSidebarWidth] = useState(() => {
     const w = Number(safeStorage.get(SIDEBAR_WIDTH));
     return w >= SIDEBAR_MIN && w <= SIDEBAR_MAX ? w : SIDEBAR_DEFAULT;
@@ -723,7 +747,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       setFilesLoaded(true);
       // One nudge per browser, on the first unlinked project opened: work on
       // it exists only on this server until it's published to a git host.
-      // Per project, it sat over the Problems bar and the Cite panel's button
+      // Per project, it sat over the Problems bar and the References panel's button
       // on every new project. Only the owner can publish, so only the owner
       // is nudged. (aldine.remoteNudged.<id> is what earlier versions set.)
       const owner = !authEnabled || !!p.isOwner;
@@ -2087,7 +2111,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           setTimeout(() => click('new-branch'), 0);
         },
       },
-      { id: 'show-review', group: 'View', title: 'Show review comments', keywords: 'review threads suggestions', run: () => { setTab('review'); setSidebar(false); } },
+      { id: 'show-review', group: 'View', title: 'Show comments', keywords: 'review comments threads suggestions', run: () => { setTab('review'); setSidebar(false); } },
       ...(['file', 'folder', 'upload'] as const).map((kind) => ({
         id: kind === 'upload' ? 'upload-files' : `new-${kind}`,
         group: 'Project',
@@ -2175,7 +2199,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     return cmds;
   }, [pluginCommands, files, activeFile, id, branch, auto, spellcheck, vim, toggleVim, changeMarks, toggleChangeMarks, doCompile, toggleAuto, jumpToPdf, jumpToSource, compile.result != null, setEngine, setStopOnFirstError, project?.stopOnFirstError, setManualCommits, project?.manualCommits, project?.remote, project?.readOnly, project?.isOwner, project?.isMember, authEnabled, insertAtCursor, loadFiles, loadProject, toast, ignored, setIgnored, draftTypeset, startComment, keys.typeset, keys.jump, keys.comment, keys.search, openSearch, sidebarHidden, setSidebar, mode, paneMode, appearance, reviewClaudeEdits, onDeleted, identity, project?.rootFile, project?.canEdit, project?.role, previewing, phone, shown, formatDocument, asGuest]);
 
-  const allProblems = compile.result?.errors?.filter((e) => e.type !== 'typesetting') || [];
+  // TeX's sign-off ("Emergency stop", "Fatal error occurred") after a real
+  // error is said in that error's hint instead of listed as one more.
+  const { problems: allProblems, stopped: stoppedAt } = useMemo(
+    () => foldSignOffs(compile.result?.errors?.filter((e) => e.type !== 'typesetting') || []),
+    [compile.result],
+  );
   const errors = allProblems.filter((e) => e.type !== 'warning' || !ignored.includes(warningKey(e.message)));
   const ignoredHere = allProblems.length - errors.length;
   const errCount = errors.filter((e) => e.type === 'error').length;
@@ -2578,8 +2607,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 onClick={() => setTab('runner')}
                 role="tab"
                 aria-selected={tab === 'runner'}
-                aria-label="Runner (experimental)"
-                data-tip="Runner (experimental): run a command on a copy of the project"
+                aria-label="Run (experimental)"
+                data-tip="Run (experimental): a command on a copy of the project"
                 data-testid="tab-runner"
               >
                 <IconRun />
@@ -2595,7 +2624,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             })}
             {(() => {
               const open = comments.filter((c) => !c.resolved).length;
-              const label = open ? `Review, ${open} open thread${open === 1 ? '' : 's'}` : 'Review';
+              const label = open ? `Comments, ${open} open thread${open === 1 ? '' : 's'}` : 'Comments';
               return (
                 <button className={`sidebar__tab sidebar__tab--icon ${tab === 'review' ? 'sidebar__tab--active' : ''}`} onClick={() => setTab('review')} role="tab" aria-selected={tab === 'review'} aria-label={label} data-tip={label} data-testid="tab-review">
                   <IconComment />
@@ -2643,8 +2672,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             {/* Files, History and Review stay mounted too, like Search below:
                 the tree's view, a half-typed reply or commit message and each
                 panel's scroll survive a trip to another tab. */}
-            <div className="sidebar__panel sidebar__panel--files" style={{ display: tab === 'files' ? 'flex' : 'none' }}>
-              <div className="sidebar__tree">
+            <div className="sidebar__panel" style={{ display: tab === 'files' ? 'block' : 'none' }}>
               <FileTree
                 files={files}
                 active={activeFile}
@@ -2718,21 +2746,20 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   }
                 }}
                 onSetRoot={canSync && !locked ? setRootFile : undefined}
+                after={activeFile && !previewing && /\.tex$/i.test(activeFile) && (
+                  <Outline
+                    entries={outline?.key === paneKey ? outline.entries : null}
+                    current={outline?.key === paneKey ? outline.current : -1}
+                    open={outlineOpen}
+                    onToggle={toggleOutline}
+                    onPick={(h) => {
+                      revealRef.current('editor');
+                      if (phone) setSidebarHidden(true);
+                      codeRef.current?.revealPos(h.pos);
+                    }}
+                  />
+                )}
               />
-              </div>
-              {activeFile && !previewing && /\.tex$/i.test(activeFile) && (
-                <Outline
-                  entries={outline?.key === paneKey ? outline.entries : null}
-                  current={outline?.key === paneKey ? outline.current : -1}
-                  open={outlineOpen}
-                  onToggle={toggleOutline}
-                  onPick={(h) => {
-                    revealRef.current('editor');
-                    if (phone) setSidebarHidden(true);
-                    codeRef.current?.revealPos(h.pos);
-                  }}
-                />
-              )}
             </div>
             <div className="sidebar__panel" style={{ display: tab === 'history' ? 'block' : 'none' }}><HistoryPanel projectId={id} branch={branch} version={historyVersion} live={agentPresent} manual={!!project?.manualCommits} focusRequest={commitFocusRequest} onFocusHandled={() => setCommitFocusRequest(0)} readOnly={locked} onReverted={() => onDocChanged(true)} hidden={tab !== 'history'} /></div>
             <div className="sidebar__panel" style={{ display: tab === 'review' ? 'block' : 'none' }}>
@@ -2779,7 +2806,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               </div>
             )}
             {pluginPanels.map((p) => (
-              <div key={p.id} className="sidebar__panel" style={{ display: tab === p.id ? 'block' : 'none' }} ref={(el) => { if (el && !el.hasChildNodes()) p.mount(el); }} />
+              <div key={p.id} className="sidebar__panel" style={{ display: tab === p.id ? 'block' : 'none' }}>
+                <PluginPanelFrame title={p.title} mount={p.mount} />
+              </div>
             ))}
           </div>
         </aside>
@@ -2890,9 +2919,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           )}
           {showErrors && (() => {
             const failed = !compile.result!.ok;
-            const label = errCount > 0
-              ? `${errCount} error${errCount === 1 ? '' : 's'}`
-              : warnCount > 0 ? `${warnCount} warning${warnCount === 1 ? '' : 's'}` : layoutOnly ? `Layout (${layout.length})` : 'Problems';
+            const counts = [
+              errCount > 0 ? `${errCount} error${errCount === 1 ? '' : 's'}` : '',
+              warnCount > 0 ? `${warnCount} warning${warnCount === 1 ? '' : 's'}` : '',
+              layoutOnly ? `${layout.length} layout note${layout.length === 1 ? '' : 's'}` : '',
+            ].filter(Boolean).join(', ') || (failed ? 'Failed' : '');
+            const label = <><span className="errors__title">Problems</span>{counts && <><span className="visually-hidden">, </span><span className="errors__count">{counts}</span></>}</>;
             const chev = (open: boolean) => <span className={`errors__chev${open ? ' errors__chev--open' : ''}`} aria-hidden><IconChevronRight /></span>;
             // A row links to its line in the file it names, in the only .tex
             // there is, or (for an error TeX gave no file) in the main document.
@@ -2901,18 +2933,22 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             const unicodeOffer = [...errors].sort((a, b) => (a.type === 'error' ? 0 : 1) - (b.type === 'error' ? 0 : 1)).find((x) => offersUnicodeEngine(x.message));
             const row = (e: (typeof errors)[number], i: number, testId?: string) => {
               const hint = hintFor(e.message);
+              const stop = stoppedAt.get(e);
               const file = e.file;
               const target = file ? projectFileFor(files, file) ?? undefined : texFiles.length === 1 ? texFiles[0].path : undefined;
               const clickable = e.line != null && (target != null || (e.type === 'error' && !file));
-              const badge = e.type === 'error' ? 'Error' : e.type === 'warning' ? 'Warning' : 'Layout';
+              const kind = e.type === 'typesetting' ? 'layout' : e.type;
+              const severity = e.type === 'error' ? 'Error' : e.type === 'warning' ? 'Warning' : 'Layout';
+              // three fixed columns: the severity's glyph, the message, where
               const body = (
                 <>
-                  <span className={`errors__badge errors__badge--${e.type === 'typesetting' ? 'layout' : e.type}`}>{badge}</span>
-                  {e.line != null && <span className="errors__line">{file ? `${fileLabel(file)} · ` : ''}line {e.line}</span>}
+                  <span className={`errors__sev errors__sev--${kind}`} aria-hidden="true" />
                   <span className="errors__msgwrap">
-                    <span className="errors__msg" title={e.message}>{e.message}</span>
+                    <span className="errors__msg" title={e.message}><span className="visually-hidden">{severity}: </span>{e.message}</span>
                     {hint && <span className="errors__hint">{hint}</span>}
+                    {stop && <span className="errors__stopped" data-testid="problem-stopped">{stop}</span>}
                   </span>
+                  <span className="errors__line">{e.line != null ? (file ? `${fileLabel(file)}:${e.line}` : `line ${e.line}`) : ''}</span>
                 </>
               );
               if (e.type === 'warning') {
@@ -2920,7 +2956,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   <div key={i} className="errors__row errors__row--warning" data-testid="problem-warning">
                     {clickable
                       ? <button className="errors__jump" onClick={() => jumpToLine(e.line, target)}>{body}</button>
-                      : <span className="errors__jump" style={{ cursor: 'default' }}>{body}</span>}
+                      : <span className="errors__jump errors__jump--still">{body}</span>}
                     <button className="btn btn--text btn--small errors__ignore" onClick={() => ignoreWarning(e.message)} data-tip="Hide warnings like this one in this project" data-testid="problem-ignore">Ignore</button>
                   </div>
                 );
@@ -2931,7 +2967,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   <div key={i} className="errors__row errors__row--offer" data-testid="problem-unicode">
                     {clickable
                       ? <button className="errors__jump" onClick={() => jumpToLine(e.line, target)}>{body}</button>
-                      : <span className="errors__jump" style={{ cursor: 'default' }}>{body}</span>}
+                      : <span className="errors__jump errors__jump--still">{body}</span>}
                     <button className="btn btn--small errors__offer" onClick={typesetWithUnicodeFont} data-testid="problem-engine-font">Typeset with XeLaTeX and a font that has these characters</button>
                     {ENGINES.filter((x) => x.id !== 'pdf').map((x) => (
                       <button key={x.id} className="btn btn--text btn--small errors__offer" onClick={() => setEngine(x.id)} data-testid={`problem-engine-${x.id}`}>Typeset with {x.label}</button>
@@ -2942,16 +2978,19 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               return clickable ? (
                 <button key={i} className="errors__row" onClick={() => jumpToLine(e.line, target)} data-testid={testId}>{body}</button>
               ) : (
-                <div key={i} className="errors__row" style={{ cursor: 'default' }} data-testid={testId}>{body}</div>
+                <div key={i} className="errors__row errors__row--plain" data-testid={testId}>{body}</div>
               );
             };
             const capped = (list: typeof errors, testId?: string) => {
-              const shown = list.slice(0, 50);
+              // the error TeX stopped at stays in view past the cap: it says there is no PDF
+              const stop = list.findIndex((e) => stoppedAt.has(e));
+              const shown = stop >= 50 ? [...list.slice(0, 49), list[stop]] : list.slice(0, 50);
               return (
                 <>
                   {shown.map((e, i) => row(e, i, testId))}
                   {list.length > shown.length && (
-                    <div className="errors__row" style={{ cursor: 'default' }}>
+                    <div className="errors__row errors__row--plain">
+                      <span className="errors__sev" aria-hidden="true" />
                       <span className="errors__msg">… {list.length - shown.length} more — open the log for the full list.</span>
                     </div>
                   )}
@@ -2959,7 +2998,21 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               );
             };
             return (
-              <div className={`errors${problemsExpanded ? '' : ' errors--folded'}`} data-testid="errors-panel" data-open={problemsExpanded ? 'true' : 'false'}>
+              <>
+              {problemsExpanded && !phone && (
+                <Splitter
+                  orientation="horizontal"
+                  value={problemsClamp(problemsHeight ?? problemsDrawn ?? PROBLEMS_DEFAULT)}
+                  min={PROBLEMS_MIN}
+                  max={problemsMax()}
+                  side={-1}
+                  label="Resize the problems list"
+                  testId="problems-resizer"
+                  onResize={(h, done) => { setProblemsHeight(h); if (done) safeStorage.set(PROBLEMS_HEIGHT, String(Math.round(h))); }}
+                  onReset={() => { setProblemsHeight(null); safeStorage.remove(PROBLEMS_HEIGHT); }}
+                />
+              )}
+              <div ref={problemsRef} className={`errors${problemsExpanded ? '' : ' errors--folded'}${problemsHeight != null ? ' errors--sized' : ''}`} data-testid="errors-panel" data-open={problemsExpanded ? 'true' : 'false'} style={problemsHeight != null ? { '--errors-h': `${problemsClamp(problemsHeight)}px` } as CSSProperties : undefined}>
                 <div className="errors__head">
                   {problemsFoldable ? (warnCount > 0 || layoutOnly ? (
                     <button className="errors__toggle" onClick={layoutOnly ? toggleLayout : toggleProblems} aria-expanded={problemsExpanded} data-testid="problems-toggle">
@@ -2970,6 +3023,25 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                       {chev(problemsExpanded)}{label}
                     </button>
                   )}
+                  {phone ? (
+                    // a phone keeps the head on one row: its actions are a menu
+                    <MenuButton
+                      className="btn btn--ghost btn--icon errors__more"
+                      label="Problems"
+                      ariaLabel="More for the problems list"
+                      placement="bottom-end"
+                      sheetTitle="Problems"
+                      testId="problems-more"
+                      menuTestId="problems-more-menu"
+                      items={[
+                        ...(failed ? pluginActions.map((a) => ({ id: a.id, label: a.label, testId: `errors-action-${a.id}`, onSelect: a.run })) : []),
+                        ...(ignoredHere > 0 ? [{ id: 'unignore', label: `Show ${ignoredHere} ignored`, testId: 'problems-unignore', onSelect: () => setIgnored([]) }] : []),
+                        { id: 'log', label: 'View log', testId: 'view-log', onSelect: () => setShowLog(true) },
+                      ]}
+                    >
+                      <IconEllipsis />
+                    </MenuButton>
+                  ) : (
                   <span className="errors__actions">
                     {ignoredHere > 0 && (
                       <button className="btn btn--text btn--small" onClick={() => setIgnored([])} data-tip="Show the warnings you ignored in this project again" data-testid="problems-unignore">
@@ -2981,6 +3053,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                     ))}
                     <button className="btn btn--text btn--small" onClick={() => setShowLog(true)} data-testid="view-log">View log</button>
                   </span>
+                  )}
                 </div>
                 {problemsExpanded && (layoutOnly ? capped(layout, 'problem-layout') : (
                   <>
@@ -2997,8 +3070,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                       </>
                     )}
                     {failed && errors.length === 0 && (
-                      <div className="errors__row" style={{ cursor: 'default' }}>
-                        <span className="errors__msg">
+                      <div className="errors__row errors__row--plain">
+                        <span className="errors__sev errors__sev--error" aria-hidden="true" />
+                        <span className="errors__msg errors__msg--wrap">
                           {compile.result?.timedOut
                             ? 'Typesetting timed out — the document took too long (a possible infinite loop, or it needs a bigger compile budget). Open the log for details.'
                             : 'Typesetting failed — open the log for details.'}
@@ -3008,6 +3082,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   </>
                 ))}
               </div>
+              </>
             );
           })()}
         </main>

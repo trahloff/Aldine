@@ -11,6 +11,7 @@ test.describe('git diff view', () => {
       await page.keyboard.type(' UNIQUE-DIFF-LINE ');
       await page.waitForTimeout(2500); // let it flush to disk
       await openSidebarTab(page, 'history');
+      await page.getByTestId('history-new-checkpoint').click();
       await page.getByTestId('commit-message').fill('Add unique line');
       await page.getByTestId('commit-button').click();
       await expect(page.getByTestId('history-panel')).toContainText('Add unique line', { timeout: 10_000 });

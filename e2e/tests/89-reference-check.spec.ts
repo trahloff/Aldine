@@ -158,6 +158,8 @@ test.describe('Reference check', () => {
       await expect(page.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true');
       await page.getByTestId('palette-open').click();
       await page.keyboard.type('Check references');
+      // plugins load after the editor: Enter only once their command is the one chosen
+      await expect(page.getByTestId('palette-item-plugin-check-references')).toHaveAttribute('data-sel', 'true');
       // the lookups are cached by now, so the run can finish before "Checking…" is ever drawn: wait for the run itself
       const started = page.waitForResponse((r) => r.request().method() === 'POST' && /\/references\/check$/.test(new URL(r.url()).pathname));
       await page.keyboard.press('Enter');

@@ -42,10 +42,10 @@ export default {
     });
     aldine.ui.registerSidebarPanel({
       id: 'references',
-      title: 'Cite',
+      title: 'References',
       // references typed into an open .bib since the last file-list change
       onShow: () => { reload(); refcheck?.reload(); },
-      render(root) {
+      render(root, head) {
         let busy = false;
         let query = '';
         let searchTerm = '';
@@ -151,41 +151,40 @@ export default {
           else aldine.toast(`Open a .tex file and put the cursor where \\cite{${key}} goes`, 'error');
         };
 
-        const line1 = { fontWeight: '600', fontSize: '12.5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
-        const line2 = { color: 'var(--text-2)', fontSize: '11px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
-        const label = (text, top) => h('div', { class: 'menu__label', style: { padding: `${top ? 10 : 0}px 2px 0` } }, text);
+        const label = (text) => h('div', { class: 'label-group panel__label' }, text);
+        const twoLines = (attrs, title, sub) => h('button', { class: 'panel__item', ...attrs },
+          h('span', { class: 'panel__item-title' }, title),
+          h('span', { class: 'panel__item-sub' }, sub));
 
         // Inputs are built once and kept: redrawing only the lists keeps focus
         // and the caret in the field the user is typing in.
         const bibFilter = h('input', {
           class: 'input',
           placeholder: 'Filter by key, author, title…',
-          // an input in a scrolling flex column shrinks below its own height
-          style: { width: '100%', flex: 'none' },
+          'aria-label': 'Filter the project’s references',
           dataset: { testid: 'cite-bib-filter' },
           oninput: (e) => { filter = e.target.value; drawBib(); },
         });
-        const bibList = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '2px' }, dataset: { testid: 'cite-bib-list' } });
+        const bibList = h('div', { class: 'panel__list', dataset: { testid: 'cite-bib-list' } });
         const searchInput = h('input', {
           class: 'input',
           placeholder: 'Title, author, keywords…',
-          style: { width: '100%' },
+          'aria-label': 'Search papers',
           dataset: { testid: 'reference-search' },
           oninput: (e) => onSearchInput(e.target.value),
         });
         // rows carry flex: none; in a height-capped flex column they would shrink and clip instead of scrolling
-        const hits = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '220px', overflowY: 'auto' }, dataset: { testid: 'reference-hits' } });
+        const hits = h('div', { class: 'panel__list panel__list--capped', dataset: { testid: 'reference-hits' } });
         const queryInput = h('input', {
           class: 'input',
           placeholder: '10.1145/… · arXiv:2401.01234',
-          style: { width: '100%' },
+          'aria-label': 'DOI or arXiv id',
           dataset: { testid: 'reference-query' },
           oninput: (e) => { query = e.target.value; },
           onkeydown: (e) => { if (e.key === 'Enter') add(); },
         });
         const addButton = h('button', {
           class: 'btn btn--tinted',
-          style: { alignSelf: 'flex-start' },
           dataset: { testid: 'reference-add' },
           onclick: add,
         });
@@ -193,41 +192,31 @@ export default {
         function drawBib() {
           const q = filter.trim().toLowerCase();
           const matches = bib.filter((e) => !q || [e.key, e.author, e.title, e.year].some((v) => String(v || '').toLowerCase().includes(q)));
-          const rows = matches.slice(0, 50).map((e) => h('button', {
-            class: 'tree__item',
-            style: { height: 'auto', flex: 'none', padding: '5px 8px', display: 'block' },
-            dataset: { testid: `cite-bib-${e.key}` },
-            title: `Insert \\cite{${e.key}}`,
-            onclick: () => insertKey(e.key),
-          },
-            h('div', { style: line1 }, e.title || e.key),
-            h('div', { style: line2 }, [e.key, e.author, e.year].filter(Boolean).join(' · ')),
+          const rows = matches.slice(0, 50).map((e) => twoLines(
+            { dataset: { testid: `cite-bib-${e.key}` }, title: `Insert \\cite{${e.key}}`, onclick: () => insertKey(e.key) },
+            e.title || e.key,
+            [e.key, e.author, e.year].filter(Boolean).join(' · '),
           ));
           if (!bibLoaded) rows.push(h('div', { class: 'spinner', style: { margin: '6px auto' } }));
           else if (!bib.length) {
-            rows.push(h('p', { style: { color: 'var(--text-2)', fontSize: '12px', padding: '2px 4px', margin: 0 }, dataset: { testid: 'cite-bib-empty' } },
+            rows.push(h('p', { class: 'panel__empty', dataset: { testid: 'cite-bib-empty' } },
               'No entries in this project’s .bib files yet. Search below to add one, or ',
-              h('button', { class: 'link-button', style: { fontSize: '12px' }, dataset: { testid: 'cite-import-zotero' }, onclick: () => aldine.ui.showPanel('zotero') }, 'import from Zotero'),
+              h('button', { class: 'link-button', dataset: { testid: 'cite-import-zotero' }, onclick: () => aldine.ui.showPanel('zotero') }, 'import from Zotero'),
               '.'));
           }
-          else if (!matches.length) rows.push(h('p', { style: { color: 'var(--text-2)', fontSize: '12px', padding: '2px 4px', margin: 0 } }, 'No matches.'));
-          else if (matches.length > 50) rows.push(h('p', { style: { color: 'var(--text-2)', fontSize: '11px', padding: '2px 4px', margin: 0 } }, `${matches.length - 50} more; narrow the filter.`));
+          else if (!matches.length) rows.push(h('p', { class: 'panel__empty' }, 'No matches.'));
+          else if (matches.length > 50) rows.push(h('p', { class: 'panel__empty' }, `${matches.length - 50} more; narrow the filter.`));
           bibFilter.style.display = bib.length > 8 ? '' : 'none';
           bibList.replaceChildren(...rows);
         }
 
         function draw() {
           hits.replaceChildren(...(searching ? [h('div', { class: 'spinner', style: { margin: '6px auto' } })] : []),
-            ...(searchStatus ? [h('p', { style: { color: 'var(--text-2)', fontSize: '12px', padding: '2px 4px', margin: 0 }, dataset: { testid: 'reference-search-status' } }, searchStatus)] : []),
-            ...results.slice(0, 12).map((hit) => h('button', {
-              class: 'tree__item',
-              style: { height: 'auto', flex: 'none', padding: '6px 8px', display: 'block' },
-              dataset: { testid: `search-hit-${hit.id}` },
-              title: `Insert \\cite for “${hit.title}”`,
-              onclick: () => cite(hit),
-            },
-              h('div', { style: line1 }, hit.title),
-              h('div', { style: line2 }, [hit.authors, hit.year, hit.venue].filter(Boolean).join(' · ')),
+            ...(searchStatus ? [h('p', { class: 'panel__empty', dataset: { testid: 'reference-search-status' } }, searchStatus)] : []),
+            ...results.slice(0, 12).map((hit) => twoLines(
+              { dataset: { testid: `search-hit-${hit.id}` }, title: `Insert \\cite for “${hit.title}”`, onclick: () => cite(hit) },
+              hit.title,
+              [hit.authors, hit.year, hit.venue].filter(Boolean).join(' · '),
             )));
           hits.style.display = searching || results.length || searchStatus ? 'flex' : 'none';
           queryInput.value = query;
@@ -236,15 +225,18 @@ export default {
         }
 
         refcheck = createReferenceCheck(aldine, h);
+        // "Check references" is the panel's own action, in its head
+        if (head?.actions) head.actions.append(refcheck.runButton);
         // The project's entries scroll; search and add stay pinned below them.
-        root.replaceChildren(h('div', { class: 'panel-list', dataset: { testid: 'references-panel' }, style: { height: '100%', minHeight: '0' } },
-          h('div', { dataset: { testid: 'cite-project' }, style: { flex: '1', minHeight: '0', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px', padding: '8px 6px' } },
+        root.replaceChildren(h('div', { class: 'panel-list panel__split', dataset: { testid: 'references-panel' } },
+          h('div', { class: 'panel__split-main panel__stack', dataset: { testid: 'cite-project' } },
+            head?.actions ? null : refcheck.runButton,
             refcheck.element,
-            label('In this project', true), bibFilter, bibList,
+            h('div', { class: 'panel__stack panel__stack--tight' }, label('In this project'), bibFilter, bibList),
           ),
-          h('div', { dataset: { testid: 'cite-find' }, style: { flex: 'none', display: 'flex', flexDirection: 'column', gap: '10px', padding: '10px 6px 8px', borderTop: '1px solid var(--hairline)' } },
-            label('Search papers'), searchInput, hits,
-            label('Or add by identifier', true), queryInput, addButton,
+          h('div', { class: 'panel__split-foot panel__stack', dataset: { testid: 'cite-find' } },
+            h('div', { class: 'panel__stack panel__stack--tight' }, label('Search papers'), searchInput, hits),
+            h('div', { class: 'panel__stack panel__stack--tight' }, label('Or add by identifier'), queryInput, addButton),
           ),
         ));
         draw();

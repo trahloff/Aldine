@@ -141,6 +141,7 @@ test.describe('file tree: Source view and new files', () => {
       // uploaded and created files of any kind stay listed
       await page.getByTestId('upload-input').setInputFiles({ name: 'build.sh', mimeType: 'text/plain', buffer: Buffer.from('echo hi\n') });
       await expect(page.getByTestId('file-build.sh')).toBeVisible();
+      await page.getByTestId('tree-add').click();
       await page.getByTestId('new-file').click();
       await page.getByTestId('new-file-name').fill('notes.yaml');
       await page.getByTestId('new-file-name').press('Enter');
@@ -178,6 +179,7 @@ test.describe('file tree: Source view and new files', () => {
       await page.getByTestId('file-chapters/intro.tex').click();
       await expect(page.getByTestId('active-file')).toHaveText('chapters/intro.tex');
 
+      await page.getByTestId('tree-add').click();
       await page.getByTestId('new-file').click();
       const name = page.getByTestId('new-file-name');
       await expect(name).toHaveValue('chapters/');
@@ -189,16 +191,16 @@ test.describe('file tree: Source view and new files', () => {
       await expect(page.getByTestId('active-file')).toHaveText('chapters/methods.tex');
       await expect.poll(() => listing(request, id)).toContain('chapters/methods.tex');
 
-      // a long open folder: the toolbar stays at the foot of the panel, at the top and the bottom of the scroll
+      // a long open folder: the panel's actions stay in its head, at the top and the bottom of the scroll
       await page.getByTestId('dir-sections').click();
       await expect(page.getByTestId('file-sections/s40.tex')).toHaveCount(1);
-      const panel = page.getByTestId('file-tree').locator('xpath=..');
+      const panel = page.getByTestId('file-tree');
       await expect.poll(() => panel.evaluate((el) => el.scrollHeight > el.clientHeight + 200)).toBe(true);
       await panel.evaluate((el) => { el.scrollTop = 0; });
-      await expect(page.getByTestId('new-file')).toBeInViewport();
+      await expect(page.getByTestId('tree-add')).toBeInViewport();
       await expect(page.getByTestId('file-sections/s40.tex')).not.toBeInViewport();
       await panel.evaluate((el) => { el.scrollTop = el.scrollHeight; });
-      await expect(page.getByTestId('new-file')).toBeInViewport();
+      await expect(page.getByTestId('tree-add')).toBeInViewport();
       await expect(page.getByTestId('file-sections/s40.tex')).toBeInViewport();
     } finally { await cleanup(request, id); }
   });

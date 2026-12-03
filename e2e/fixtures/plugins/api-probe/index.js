@@ -12,11 +12,19 @@ export default {
     aldine.ui.registerSidebarPanel({
       id: 'api-probe',
       title: 'API probe',
-      render(el) {
+      render(el, { actions }) {
         const p = document.createElement('p');
         p.dataset.testid = 'api-probe-panel';
         p.textContent = seen;
         el.append(p);
+        // the head's actions element: a glyph button of the plugin's own
+        const b = document.createElement('button');
+        b.className = 'btn btn--ghost btn--small btn--icon';
+        b.dataset.testid = 'api-probe-action';
+        b.setAttribute('aria-label', 'Probe action');
+        b.textContent = '!';
+        b.addEventListener('click', () => aldine.toast('The probe action ran', 'ok'));
+        actions.append(b);
       },
     });
   },

@@ -4,7 +4,7 @@ import { test, expect } from '../fixtures';
  * @mentions and assignment on review comments: a collaborator types @ in the
  * composer, picks the owner from the project's people, and assigns the
  * thread to her. The owner finds it under For you on Home, which opens the
- * project at the thread, and under For me in the Review panel.
+ * project at the thread, and under For me in the Comments panel.
  */
 const uniq = (tag: string) => `${tag}${Date.now()}${Math.floor(Math.random() * 1000)}@test.com`;
 
@@ -67,9 +67,27 @@ test('mention someone with @, assign them the thread, and they find it under For
     expect(thread.mentions).toEqual([me.id]);
 
     // ---- and assigns it to her ----
-    await panel.getByTestId(`assign-${thread.id}`).selectOption({ label: 'Ada Lovelace' });
+    // a quiet chip on an unassigned thread opens the people; so does … → Assign to
+    await expect(panel.getByTestId(`assign-${thread.id}`)).toHaveAccessibleName('Assign to someone');
+    await panel.getByTestId(`thread-more-${thread.id}`).click();
+    await page.getByTestId(`assign-menu-${thread.id}`).click();
+    await page.getByTestId(`assign-${thread.id}-${me.id}`).click();
     await expect.poll(async () => (await (await page.request.get(`/api/projects/${proj.id}/comments?branch=main`)).json())[0].assignee?.id).toBe(me.id);
-    await expect(panel.getByTestId('review-filter-mine')).toHaveText('For me');
+    await expect(panel.getByTestId(`assign-${thread.id}`)).toHaveAccessibleName('Assigned to Ada Lovelace');
+    // the chip itself changes it: to nobody, and back to Ada in one more pick
+    const comments = async () => (await (await page.request.get(`/api/projects/${proj.id}/comments?branch=main`)).json())[0].assignee?.id ?? null;
+    await panel.getByTestId(`assign-${thread.id}`).click();
+    await page.getByTestId(`assign-${thread.id}-nobody`).click();
+    await expect.poll(comments).toBe(null);
+    await expect(panel.getByTestId(`assign-${thread.id}`)).toHaveAccessibleName('Assign to someone');
+    await panel.getByTestId(`assign-${thread.id}`).click();
+    await expect(page.getByTestId(`assign-${thread.id}-menu`)).toBeVisible();
+    await page.getByTestId(`assign-${thread.id}-${me.id}`).click();
+    await expect.poll(comments).toBe(me.id);
+    await expect(panel.getByTestId(`assign-${thread.id}`)).toHaveAccessibleName('Assigned to Ada Lovelace');
+    await page.getByTestId('review-filter').click();
+    await expect(page.getByTestId('review-filter-mine')).toContainText('For me');
+    await page.keyboard.press('Escape');
 
     // ---- Ada finds it on Home and opens it there ----
     await ada.page.goto('/');
@@ -81,15 +99,20 @@ test('mention someone with @, assign them the thread, and they find it under For
     const adaPanel = ada.page.getByTestId('review-panel');
     await expect(adaPanel).toBeVisible({ timeout: 15_000 });
     await expect(adaPanel.getByTestId(`comment-${thread.id}`)).toHaveAttribute('aria-current', 'true');
-    await expect(adaPanel.getByTestId('review-filter-mine')).toHaveText('For me (1)');
-    // one radio group: the arrows choose, Tab stops once
-    await expect(adaPanel.getByRole('radiogroup', { name: 'Which threads' }).getByRole('radio')).toHaveCount(2);
-    await adaPanel.getByTestId('review-filter-all').focus();
-    await adaPanel.getByTestId('review-filter-all').press('ArrowRight');
-    await expect(adaPanel.getByTestId('review-filter-mine')).toHaveAttribute('aria-checked', 'true');
-    await adaPanel.getByTestId('review-filter-mine').press('ArrowLeft');
-    await expect(adaPanel.getByTestId('review-filter-all')).toHaveAttribute('aria-checked', 'true');
-    await adaPanel.getByTestId('review-filter-mine').click();
+    // the filter is a menu in the panel's head: For me shows the count, the note says how to get back
+    const filter = ada.page.getByTestId('review-filter');
+    await filter.click();
+    await expect(ada.page.getByTestId('review-filter-mine')).toContainText('For me (1)');
+    await expect(ada.page.getByTestId('review-filter-all')).toHaveAttribute('aria-checked', 'true');
+    await ada.page.getByTestId('review-filter-mine').click();
+    await expect(adaPanel.getByTestId('review-mine-note')).toContainText('Threads for you');
+    await expect(filter).toHaveAccessibleName(/for me/);
+    await adaPanel.getByTestId('review-show-all').click();
+    await expect(adaPanel.getByTestId('review-mine-note')).toHaveCount(0);
+    await filter.press('Enter');
+    await expect(ada.page.getByTestId('review-filter-menu')).toBeVisible();
+    await ada.page.getByTestId('review-filter-mine').click();
+    await expect(adaPanel.getByTestId('review-mine-note')).toBeVisible();
     await expect(adaPanel.locator('[data-comment-card]')).toHaveCount(1);
 
     // ---- a reply mention ----

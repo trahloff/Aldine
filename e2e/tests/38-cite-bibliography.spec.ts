@@ -16,7 +16,7 @@ const BIB = `@article{turing1950,
 }
 `;
 
-test.describe('Cite panel: the project bibliography', () => {
+test.describe('References panel: the project bibliography', () => {
   test('lists the .bib entries and inserts the one clicked', async ({ page, request }) => {
     const id = await createProject(request, 'Bib List');
     try {

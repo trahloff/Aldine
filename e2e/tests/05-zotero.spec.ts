@@ -124,7 +124,7 @@ test.describe('Zotero integration (via plugin system)', () => {
       expect(await bibOn('revision')).toBe(200);
       expect(await bibOn('main')).toBe(404);
 
-      // the Cite tab, mounted before the import, lists what it brought in
+      // the References panel, mounted before the import, lists what it brought in
       await openPluginTab(page, 'references');
       await expect(page.getByTestId('cite-bib-turing1950')).toBeVisible();
 

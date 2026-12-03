@@ -39,7 +39,7 @@ export default function PresubmissionPanel({ project, branch, readOnly, onClose,
   onJump: (file: string, line: number) => void;
   /** Opens the PDF pane at the page and marks the box (pt from the page's top left). */
   onShowInPdf?: (page: number, box: [number, number, number, number]) => void;
-  /** The Cite panel's "Check references", consent line and all; absent when that plugin is off. */
+  /** The References panel's "Check references", consent line and all; absent when that plugin is off. */
   onRunReferenceCheck?: () => void;
 }) {
   const [view, setView] = useState<PresubmissionView | null>(null);

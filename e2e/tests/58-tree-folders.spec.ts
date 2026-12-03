@@ -13,6 +13,7 @@ const listing = async (request: APIRequestContext, id: string): Promise<string[]
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
 async function newFolder(page: Page, name: string) {
+  await page.getByTestId('tree-add').click();
   await page.getByTestId('new-folder').click();
   const input = page.getByTestId('new-folder-name');
   await input.fill(name);
@@ -34,7 +35,7 @@ test.describe('folders in the file tree', () => {
       const b = await other.newPage();
       await openProject(b, id);
 
-      await expect(page.getByTestId('new-folder')).toHaveAttribute('aria-label', 'New folder');
+      await expect(page.getByTestId('tree-add')).toHaveAttribute('aria-label', 'New file, folder or upload');
       await newFolder(page, 'figures');
       await expect(page.getByTestId('dir-figures')).toBeVisible();
       await expect(page.getByTestId('dir-empty-figures')).toHaveText('Empty folder');

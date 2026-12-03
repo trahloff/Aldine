@@ -44,6 +44,7 @@ test.describe('file tree change marks', () => {
 
       // a checkpoint is the new baseline
       await openSidebarTab(page, 'history');
+      await page.getByTestId('history-new-checkpoint').click();
       await page.getByTestId('commit-message').fill('Edit and extend');
       await page.getByTestId('commit-button').click();
       await expect(page.getByTestId('history-panel')).toContainText('Edit and extend', { timeout: 10_000 });

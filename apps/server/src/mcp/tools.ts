@@ -1625,7 +1625,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
 
   server.registerTool('check_references', {
     ...annotate('Read the reference check', READ),
-    description: 'The last reference check a person ran in Aldine for this branch: entries that match no real record (not found, author mismatch, title mismatch, year or venue differs, retracted) with the record found and how, plus missing keys, duplicates and never-cited entries, and when it ran: {result, enabled, running}. It never starts a check or a lookup; result null means nobody ran one yet — ask the user to click "Check references" in the Cite panel. Report flags to the user; do not mark entries verified or rewrite them on your own.',
+    description: 'The last reference check a person ran in Aldine for this branch: entries that match no real record (not found, author mismatch, title mismatch, year or venue differs, retracted) with the record found and how, plus missing keys, duplicates and never-cited entries, and when it ran: {result, enabled, running}. It never starts a check or a lookup; result null means nobody ran one yet — ask the user to click "Check references" in the References panel. Report flags to the user; do not mark entries verified or rewrite them on your own.',
     inputSchema: { project: projectParam, branch: branchParam },
   }, async ({ project, branch = 'main' }) => {
     try {

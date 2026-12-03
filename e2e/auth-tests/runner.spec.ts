@@ -10,7 +10,7 @@ import { test, expect } from '../fixtures';
  */
 const RUNNER_USER = 'runner-e2e@test.com';
 
-test('a listed person runs a command from the Runner panel and gets its file back', async ({ browser }) => {
+test('a listed person runs a command from the Run panel and gets its file back', async ({ browser }) => {
   test.skip(!!process.env.ALDINE_AUTH_URL, 'needs the dev runner the local config starts');
   const ctx = await browser.newContext({ extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.71' } });
   const page = await ctx.newPage();
@@ -88,7 +88,7 @@ async function runnerSession(browser: Browser, ip: string): Promise<{ page: Page
   return { page, close: () => ctx.close() };
 }
 
-/** A project of the runner user with `files`, opened on its Runner panel. */
+/** A project of the runner user with `files`, opened on its Run panel. */
 async function projectWithPanel(page: Page, name: string, files: Record<string, string> = {}): Promise<string> {
   const proj = await (await page.request.post('/api/projects', { data: { name } })).json();
   for (const [path, content] of Object.entries(files)) {
@@ -112,7 +112,7 @@ async function settled(page: Page, projectId: string, jobId: string) {
   await expect.poll(async () => (await (await page.request.get(`/api/projects/${projectId}/runner/jobs/${jobId}`)).json()).job?.status, { timeout: 60_000 }).toMatch(/^(done|failed)$/);
 }
 
-test.describe('runner panel states', () => {
+test.describe('Run panel states', () => {
   test.skip(!!process.env.ALDINE_AUTH_URL, 'needs the dev runner the local config starts');
 
   test('a failing command shows its exit code and the whole log', async ({ browser }) => {

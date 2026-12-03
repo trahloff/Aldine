@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import Panel from './Panel';
 import { api, ApiError, type RunnerJob } from '../api';
 import { safeStorage } from '../util/safeStorage';
 
@@ -164,13 +165,11 @@ export default function RunnerPanel({ projectId, branch, readOnly, onChanged, on
   const elapsed = job?.startedAt ? Math.max(0, now - job.startedAt) : 0;
 
   return (
+    <Panel title="Run" actions={<span className="runner__badge">experimental</span>}>
     <div className="runner" data-testid="runner-panel">
-      <div className="runner__head">
-        <h3 className="runner__title">Runner <span className="runner__badge">experimental</span></h3>
-        <p className="runner__note">
-          Runs one command on a copy of this branch and brings back the files it creates or changes. Python 3.13 with NumPy and Matplotlib, and LaTeX for PGF figures. No network, so packages cannot be installed.
-        </p>
-      </div>
+      <p className="runner__note">
+        Runs one command on a copy of this branch and brings back the files it creates or changes. Python 3.13 with NumPy and Matplotlib, and LaTeX for PGF figures. No network, so packages cannot be installed.
+      </p>
       <form className="runner__form" onSubmit={(e) => { e.preventDefault(); void run(); }}>
         <input
           className="input runner__command"
@@ -242,5 +241,6 @@ export default function RunnerPanel({ projectId, branch, readOnly, onChanged, on
         </div>
       )}
     </div>
+    </Panel>
   );
 }

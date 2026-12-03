@@ -19,7 +19,7 @@ test.describe('sidebar', () => {
       await openProject(page, id);
       await expect(page.getByTestId('tab-plugin:references')).toBeVisible({ timeout: 15_000 });
       // every tab is an icon named in its label and tooltip
-      for (const [t, name] of [['tab-files', 'Files'], ['tab-search', 'Search'], ['tab-history', 'History'], ['tab-plugin:references', 'Cite'], ['tab-review', 'Review']]) {
+      for (const [t, name] of [['tab-files', 'Files'], ['tab-search', 'Search'], ['tab-history', 'History'], ['tab-plugin:references', 'References'], ['tab-review', 'Comments']]) {
         await expect(page.getByTestId(t)).toHaveAttribute('aria-label', name);
         await expect(page.getByTestId(t)).toHaveText('');
       }
@@ -221,6 +221,8 @@ test.describe('sidebar', () => {
       // an entry typed into the open .bib changes no file list
       await page.getByTestId('tab-files').click();
       await page.getByTestId('file-references.bib').click();
+      // the .bib, not the file open before it, takes the typing
+      await expect(page.locator('.cm-content')).toContainText('The {\\TeX}book');
       await page.locator('.cm-content').click();
       await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+End`);
       await page.keyboard.insertText('\n@article{lamport,\n  title = {LaTeX},\n  author = {Lamport, Leslie},\n  year = {1986}\n}\n');

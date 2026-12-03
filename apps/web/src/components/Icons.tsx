@@ -201,6 +201,13 @@ export const IconCheck = (p: IconProps) => (
   </svg>
 );
 
+/** Send a reply: an arrow up, as messages apps draw it. */
+export const IconSend = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M8 13V3M3.75 7.25 8 3l4.25 4.25" />
+  </svg>
+);
+
 export const IconPlus = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M8 3v10M3 8h10" />

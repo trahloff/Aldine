@@ -2,7 +2,7 @@
  * A comment always carries the text it quotes. A client that sends an anchor
  * without a quote gets the anchored text filled in, and a comment stored
  * without one (before this was checked) reads back with an empty quote:
- * the Review panel slices it, and an undefined quote took the editor down.
+ * the Comments panel slices it, and an undefined quote took the editor down.
  */
 import fs from 'node:fs';
 import os from 'node:os';

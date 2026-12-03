@@ -1,6 +1,6 @@
 /**
- * The Fix tab answers with the server's AI key. On a server without one the
- * plugin list marks it disabled, so the editor loads no Fix tab that could
+ * The AI fix panel answers with the server's AI key. On a server without one the
+ * plugin list marks it disabled, so the editor loads no AI fix panel that could
  * only tell co-authors to set a key they cannot set. The other plugins load
  * either way.
  */
@@ -25,7 +25,7 @@ await registerRoutes(app);
 const enabled = async () => Object.fromEntries((await app.inject({ method: 'GET', url: '/api/plugins' })).json().map((p) => [p.id, p.enabled]));
 try {
   let list = await enabled();
-  eq(list.aifix, false, 'without a key the Fix tab is not loaded');
+  eq(list.aifix, false, 'without a key the AI fix panel is not loaded');
   eq(list.references, true, 'the other plugins are');
 
   process.env.ANTHROPIC_API_KEY = 'test-ai-key';

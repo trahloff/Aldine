@@ -1,6 +1,7 @@
-import { useEffect, useId, useMemo, useRef, useState, type DragEvent, type JSX, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type DragEvent, type JSX, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { ApiError, TreeEntry, api } from '../api';
-import { fileIcon, IconChevronRight, IconEllipsis, IconFilePlus, IconFilter, IconFolder, IconFolderPlus, IconFolderUpload, IconSpark, IconUpload } from './Icons';
+import { fileIcon, IconChevronRight, IconEllipsis, IconFilePlus, IconFilter, IconFolder, IconFolderPlus, IconFolderUpload, IconPlus, IconSpark, IconUpload } from './Icons';
+import Panel from './Panel';
 import { useDialogs } from './Dialogs';
 import { MenuButton, useContextMenu, type MenuEntry } from './Menu';
 import { useToast } from './Toast';
@@ -44,6 +45,8 @@ interface Props {
    *  `changeNoun` names (the editor gutter's change marks). */
   changeMarks?: ReadonlyMap<string, ChangeTreeMark>;
   changeNoun?: 'checkpoint' | 'commit';
+  /** Under the tree, a region of its own: the open file's outline. */
+  after?: ReactNode;
 }
 
 export type AgentTreeMark = 'live' | 'changed';
@@ -166,7 +169,7 @@ type Sent = { kind: 'ok' } | { kind: 'exists' } | { kind: 'unreadable' } | { kin
 /** What the progress row shows, summed over every upload under way. */
 interface Progress { done: number; total: number; fraction: number; name: string }
 
-export default function FileTree({ files, active, rootFile, projectId, branch, onOpen, onCreate, onCreateFolder, onUploaded, onDelete, onRename, onSetRoot, newFileRequest = 0, newFileKind = 'file', onNewFileHandled, hidden = false, readOnly = false, agentMarks, changeMarks, changeNoun = 'checkpoint' }: Props) {
+export default function FileTree({ files, active, rootFile, projectId, branch, onOpen, onCreate, onCreateFolder, onUploaded, onDelete, onRename, onSetRoot, newFileRequest = 0, newFileKind = 'file', onNewFileHandled, hidden = false, readOnly = false, agentMarks, changeMarks, changeNoun = 'checkpoint', after }: Props) {
   const dialogs = useDialogs();
   const toast = useToast();
   const errorId = useId();
@@ -752,9 +755,11 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
           title={node.path}
         >
           <span className="tree__chevron" />
-          <span className="tree__icon">{fileIcon(node.path, node.path === rootFile)}</span>
+          {node.path === rootFile
+            ? <span className="tree__icon" data-tip="Main document" data-testid="tree-root-mark">{fileIcon(node.path, true)}</span>
+            : <span className="tree__icon">{fileIcon(node.path, false)}</span>}
           <span className="tree__name">{node.name}</span>
-          {node.path === rootFile && <span className="tree__root-tag">root</span>}
+          {node.path === rootFile && <span className="visually-hidden">, main document</span>}
           <AgentMark kind={agentMarks?.get(node.path)} />
           <ChangeMark kind={changeMarks?.get(node.path)} noun={changeNoun} />
         </button>
@@ -765,13 +770,38 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
 
   const uploadLabel = progress && (progress.total === 1 ? `Uploading ${progress.name}…` : `Uploading ${Math.min(progress.done + 1, progress.total)} of ${progress.total}…`);
 
+  const addItems: MenuEntry[] = [
+    { id: 'new-file', label: 'New file', icon: <IconFilePlus />, testId: 'new-file', onSelect: () => startAdding('file') },
+    { id: 'new-folder', label: 'New folder', icon: <IconFolderPlus />, testId: 'new-folder', onSelect: () => startAdding('folder') },
+    { kind: 'separator' },
+    { id: 'upload-file', label: 'Upload files…', icon: <IconUpload />, testId: 'upload-file', onSelect: () => chooseUpload('') },
+    { id: 'upload-folder', label: 'Upload a folder…', icon: <IconFolderUpload />, testId: 'upload-folder', onSelect: () => chooseFolder('') },
+  ];
+  const actions = (
+    <>
+      {!readOnly && (
+        <MenuButton className="btn btn--ghost btn--small btn--icon" label="Add" ariaLabel="New file, folder or upload" tip="New file, folder or upload" placement="bottom-end" testId="tree-add" menuTestId="tree-add-menu" items={addItems}>
+          <IconPlus />
+        </MenuButton>
+      )}
+      <button
+        className="btn btn--ghost btn--small btn--icon" onClick={() => setSourceOnly((v) => !v)} aria-pressed={sourceOnly}
+        data-testid="source-only" data-tip="Show only source files: LaTeX, bibliographies, figures, data and notes" aria-label="Show only source files"
+      ><IconFilter /></button>
+    </>
+  );
+  /** Teaching text for a project that has hardly started; the drag overlay says it during a drag. */
+  const fileCount = files.reduce((n, f) => n + (f.type === 'dir' ? 0 : 1), 0);
+
   return (
-    <div
-      className={`panel-list filetree ${dropDir === '' ? 'filetree--drag' : ''}`}
-      data-testid="file-tree" data-drop={dropDir === '' && dragged.current !== null ? 'move' : undefined}
-      {...dropTarget('')}
-      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropDir(null); }}
-    >
+    <Panel title="Files" actions={actions} bodyClassName="filetree-body">
+      <div
+        className={`filetree${dropDir === '' ? ' filetree--drag' : ''}`}
+        data-testid="file-tree"
+        data-drop={dropDir === '' && dragged.current !== null ? 'move' : undefined}
+        {...dropTarget('')}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropDir(null); }}
+      >
       {/* Rows only: the tree view's own controls and notes sit outside it. */}
       <div ref={treeEl} role="tree" aria-label="Files" data-testid="file-tree-rows">
         {tree.map((n, i) => renderNode(n, 0, i + 1, tree.length))}
@@ -784,33 +814,19 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
           <button type="button" className="tree__show-all" onClick={() => setSourceOnly(false)} data-testid="tree-show-all">Show all</button>
         </div>
       )}
-
-      {/* Pinned to the foot of the panel while a long tree scrolls under it. */}
-      <div className="tree__foot">
-        <div role="status">
-          {progress && progressShown && (
-            <div className="tree__upload" data-testid="upload-progress">
-              <span className="tree__upload-label">{uploadLabel}</span>
-              <span className="tree__upload-bar"><span style={{ transform: `scaleX(${progress.fraction})` }} /></span>
-            </div>
-          )}
-        </div>
-        <div className="tree__actions">
-          {!readOnly && (
-            <>
-              <button className="btn btn--ghost btn--icon" onClick={() => startAdding('file')} data-testid="new-file" data-tip="New file" aria-label="New file"><IconFilePlus /></button>
-              <button className="btn btn--ghost btn--icon" onClick={() => startAdding('folder')} data-testid="new-folder" data-tip="New folder" aria-label="New folder"><IconFolderPlus /></button>
-              <button className="btn btn--ghost btn--icon" onClick={() => chooseUpload('')} data-testid="upload-file" data-tip="Upload files" aria-label="Upload files"><IconUpload /></button>
-              <button className="btn btn--ghost btn--icon" onClick={() => chooseFolder('')} data-testid="upload-folder" data-tip="Upload a folder" aria-label="Upload a folder"><IconFolderUpload /></button>
-            </>
-          )}
-          <button
-            className="btn btn--ghost btn--icon tree__filter" onClick={() => setSourceOnly((v) => !v)} aria-pressed={sourceOnly}
-            data-testid="source-only" data-tip="Show only source files: LaTeX, bibliographies, figures, data and notes" aria-label="Show only source files"
-          ><IconFilter /></button>
-        </div>
+      {!readOnly && fileCount <= 1 && <p className="filetree__hint" data-testid="tree-drop-hint">Drop files or folders here to upload, or onto a folder</p>}
+      {/* Pinned to the foot of the tree while a long tree scrolls under it. */}
+      <div className="tree__foot" role="status">
+        {progress && progressShown && (
+          <div className="tree__upload" data-testid="upload-progress">
+            <span className="tree__upload-label">{uploadLabel}</span>
+            <span className="tree__upload-bar"><span style={{ transform: `scaleX(${progress.fraction})` }} /></span>
+          </div>
+        )}
       </div>
-      {/* Outside the toolbar: a folder's menu opens the pickers too. */}
+      </div>
+      {after}
+      {/* Outside the head: a folder's menu opens the pickers too. */}
       <input ref={fileInput} type="file" multiple hidden data-testid="upload-input"
         onChange={async (e) => {
           const dir = uploadDir.current;
@@ -829,10 +845,9 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
           if (list.length > MAX_UPLOAD_FILES) tooMany();
           else if (list.length) await uploadPicked(list, dir);
         }} />
-      {!readOnly && <p className="filetree__hint">Drop files or folders here to upload, or onto a folder</p>}
 
       {fileMenu.element}
       {folderMenu.element}
-    </div>
+    </Panel>
   );
 }

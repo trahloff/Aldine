@@ -24,13 +24,13 @@ export default {
     aldine.ui.registerErrorsAction({
       id: 'aifix-diagnose',
       label: 'Diagnose with AI',
-      title: 'Explain the errors and propose fixes in the Fix tab',
+      title: 'Explain the errors and propose fixes in the AI fix panel',
       run: () => { aldine.ui.showPanel('aifix'); diagnose(); },
     });
 
     aldine.ui.registerSidebarPanel({
       id: 'aifix',
-      title: 'Fix',
+      title: 'AI fix',
       render(root) {
         let busy = false;
         let result = null;   // { explanation, fixes: [...] }
@@ -98,21 +98,19 @@ export default {
         };
 
         function draw() {
-          const wrap = h('div', { class: 'panel-list', dataset: { testid: 'aifix-panel' }, style: { display: 'flex', flexDirection: 'column', gap: '10px', padding: '8px 6px' } });
+          // The panel's body is inset and scrolls; the panel__* classes are the app's.
+          const wrap = h('div', { class: 'panel-list panel__stack', dataset: { testid: 'aifix-panel' } });
 
           // The tab is hidden on a server without a key; this is a status
           // request that failed.
           if (configured === false) {
             wrap.append(
-              h('div', { class: 'menu__label', style: { padding: '0 2px' } }, 'AI fix'),
-              h('p', { style: { color: 'var(--text-2)', fontSize: '12px', lineHeight: '1.5', margin: 0 } },
+              h('p', { class: 'panel__note' },
                 'AI fixes aren’t available right now. If this keeps happening, ask whoever runs this server whether an AI key is set up.'),
             );
             root.replaceChildren(wrap);
             return;
           }
-
-          wrap.append(h('div', { class: 'menu__label', style: { padding: '0 2px' } }, 'AI fix'));
 
           const compile = aldine.project.lastCompile();
           const hasErrors = compile && !compile.ok;
@@ -120,44 +118,44 @@ export default {
             : compile && compile.ok ? 'Your document compiles cleanly — nothing to fix right now. This tool fixes compile errors, not warnings.'
             : 'Typeset the document; if it fails, come back here to diagnose and fix.';
 
-          wrap.append(h('p', { style: { color: 'var(--text-2)', fontSize: '12px', lineHeight: '1.5', margin: 0 } }, hint));
+          wrap.append(h('p', { class: 'panel__note' }, hint));
           // after a clean typeset there is nothing to diagnose
           if (!(compile && compile.ok) || busy) {
             wrap.append(h('button', {
               class: 'btn btn--tinted',
-              style: { alignSelf: 'flex-start' },
               dataset: { testid: 'aifix-diagnose' },
               disabled: busy ? '' : null,
               onclick: diagnose,
             }, busy ? 'Diagnosing…' : 'Diagnose & fix'));
           }
 
-          if (autoFix) wrap.append(h('p', { style: { color: 'var(--text-2)', fontSize: '12px', lineHeight: '1.5', margin: 0 }, dataset: { testid: 'aifix-auto' } },
+          if (autoFix) wrap.append(h('p', { class: 'panel__note', dataset: { testid: 'aifix-auto' } },
             'When a typeset you ask for fails, the diagnosis runs on its own.'));
 
-          if (error) wrap.append(h('p', { style: { color: 'var(--error)', fontSize: '12px' } }, error));
+          if (error) wrap.append(h('p', { class: 'panel__note panel__note--error' }, error));
 
           if (result) {
             wrap.append(
-              h('div', { style: { fontSize: '12.5px', lineHeight: '1.5', background: 'var(--bg-inset)', border: '1px solid var(--hairline)', borderRadius: '8px', padding: '10px' }, dataset: { testid: 'aifix-explanation' } },
+              h('div', { class: 'panel__card panel__text', dataset: { testid: 'aifix-explanation' } },
                 result.explanation || 'No explanation.'),
             );
             if (!result.fixes || !result.fixes.length) {
-              wrap.append(h('p', { style: { color: 'var(--text-2)', fontSize: '12px' } }, 'No automatic fix proposed — check the explanation.'));
+              wrap.append(h('p', { class: 'panel__note' }, 'No automatic fix proposed — check the explanation.'));
             }
             for (let i = 0; i < (result.fixes || []).length; i++) {
               const fix = result.fixes[i];
-              wrap.append(h('div', { style: { border: '1px solid var(--hairline)', borderRadius: '8px', padding: '8px', display: 'flex', flexDirection: 'column', gap: '6px' } },
-                h('div', { style: { fontSize: '11px', color: 'var(--text-2)' } }, `${fix.file}${fix.note ? ' · ' + fix.note : ''}`),
-                h('pre', { style: { margin: 0, fontFamily: 'var(--font-mono)', fontSize: '11px', whiteSpace: 'pre-wrap', color: 'var(--error)' } }, '- ' + fix.find.slice(0, 200)),
-                h('pre', { style: { margin: 0, fontFamily: 'var(--font-mono)', fontSize: '11px', whiteSpace: 'pre-wrap', color: 'var(--ok)' } }, '+ ' + fix.replace.slice(0, 200)),
-                h('button', {
-                  class: 'btn btn--small',
-                  style: { alignSelf: 'flex-start' },
-                  dataset: { testid: `aifix-apply-${i}` },
-                  disabled: fix._applied ? '' : null,
-                  onclick: () => applyFix(fix),
-                }, fix._applied ? 'Applied ✓' : 'Apply fix'),
+              wrap.append(h('div', { class: 'panel__card' },
+                h('p', { class: 'panel__note' }, `${fix.file}${fix.note ? ' · ' + fix.note : ''}`),
+                h('pre', { class: 'panel__code panel__code--del' }, '- ' + fix.find.slice(0, 200)),
+                h('pre', { class: 'panel__code panel__code--ins' }, '+ ' + fix.replace.slice(0, 200)),
+                h('div', { class: 'panel__actions-row' },
+                  h('button', {
+                    class: 'btn btn--small btn--tinted',
+                    dataset: { testid: `aifix-apply-${i}` },
+                    disabled: fix._applied ? '' : null,
+                    onclick: () => applyFix(fix),
+                  }, fix._applied ? 'Applied ✓' : 'Apply fix'),
+                ),
               ));
             }
           }
