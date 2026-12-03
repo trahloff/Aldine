@@ -550,16 +550,35 @@ function applyEdit(view: EditorView, at: number, edit: TableEdit, open = false) 
   view.dispatch({ changes: edit.changes.map((c) => ({ from: at + c.from, to: at + c.to, insert: c.insert })), userEvent: 'input.visual' });
   boundary();
   focusGrid(view, at, edit.focus.r, edit.focus.g, open);
-  // The grid may be drawn anew a frame later (the synced edit, a measure): the
-  // focus goes to the new grid's cell, so the table keeps its tools, on a touch
-  // screen too, where they show only while a cell has focus.
-  if (open) return;
-  let frames = 3;
+  // The grid may be drawn anew a frame later (the synced edit, a measure),
+  // taking the focused cell with it: the focus then goes to the new grid's
+  // cell, so the table keeps its tools, on a touch screen too, where they show
+  // only while a cell has focus. Only focus that went nowhere is put back, and
+  // only until the person's next press: a cell or the text they chose since
+  // keeps it, and with it the cell the table's menu acts on.
+  if (!open) keepGridFocus(view, at, edit.focus.r, edit.focus.g);
+}
+
+const KEEP_FOCUS_FRAMES = 3;
+
+function keepGridFocus(view: EditorView, at: number, r: number, g: number) {
+  let frames = KEEP_FOCUS_FRAMES;
+  let done = false;
+  const stop = () => { done = true; };
+  window.addEventListener('pointerdown', stop, { capture: true, once: true });
+  window.addEventListener('keydown', stop, { capture: true, once: true });
+  const end = () => {
+    window.removeEventListener('pointerdown', stop, { capture: true });
+    window.removeEventListener('keydown', stop, { capture: true });
+  };
   const keep = () => {
-    const wrap = tableDomAt(view, at);
-    if (!wrap) return;
-    if (!wrap.contains(document.activeElement)) return focusGrid(view, at, edit.focus.r, edit.focus.g, false);
+    if (done) return end();
+    const focused = document.activeElement;
+    if (!focused || focused === document.body || !focused.isConnected) {
+      if (tableDomAt(view, at)) focusGrid(view, at, r, g, false);
+    }
     if (frames-- > 0) requestAnimationFrame(keep);
+    else end();
   };
   requestAnimationFrame(keep);
 }

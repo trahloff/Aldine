@@ -171,6 +171,30 @@ test.describe('visual editor: tables, formulas and pastes (d-visual-content)', (
     }
   });
 
+  test('the cell chosen right after a table edit stays the one its menu acts on; hovering chooses none', async ({ page, request }) => {
+    const doc = 'Before.\n\\begin{tabular}{ll}\na & b \\\\\nc & d \\\\\n\\end{tabular}\nplain end\n';
+    const id = await seedDoc(request, 'Visual Table Chosen Cell', doc);
+    try {
+      await openProject(page, id);
+      await page.locator('.cm-line', { hasText: 'plain end' }).click();
+      const grid = page.getByTestId('vis-table');
+      await grid.locator('td').first().hover();
+      await page.getByTestId('vis-table-addrow').click();
+      // at once, before the table has settled: another cell, then back to the text
+      await grid.locator('td', { hasText: /^d$/ }).click();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.cm-content')).toBeFocused();
+      await page.waitForTimeout(300);
+      await expect(page.locator('.cm-content')).toBeFocused();
+      await grid.locator('td').first().hover();
+      await page.getByTestId('vis-table-menu-button').click();
+      await expect(page.getByTestId('vis-table-menu-cell')).toHaveText('Row 2, column 2');
+      await page.keyboard.press('Escape');
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
   test('a table is filled from the keyboard: + row keeps focus, arrows move between cells, Tab in the last cell adds a row (vis-15)', async ({ page, request }) => {
     const id = await seedDoc(request, 'Visual Table Typing', TABLE);
     try {
