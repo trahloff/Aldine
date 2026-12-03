@@ -219,6 +219,38 @@ test.describe('in-file Find', () => {
     }
   });
 
+  test('steps with Ctrl+G and back with Shift+Ctrl+G where Ctrl is the modifier (Linux, Windows)', async ({ page, request }) => {
+    // CodeMirror and the app read the platform at load: this page is a Linux one on any host
+    await page.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, 'platform', { get: () => 'Linux x86_64' });
+      Object.defineProperty(Navigator.prototype, 'userAgent', { get: () => 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' });
+    });
+    const id = await seed(request, 'Find Ctrl Keys', { 'main.tex': DOC + 'See again, see once more.\n' });
+    try {
+      await openProject(page, id);
+      await line(page, 'Row').click();
+      await page.keyboard.press('Control+f');
+      const panel = page.getByTestId('find');
+      await page.keyboard.type('see');
+      const status = panel.getByTestId('find-status');
+      await expect(status).toHaveText('3 matches');
+      // in the field, then in the text
+      await page.keyboard.press('Control+g');
+      await expect(status).toHaveText('2 of 3');
+      await page.keyboard.press('Control+g');
+      await expect(status).toHaveText('3 of 3');
+      await page.keyboard.press('Shift+Control+g');
+      await expect(status).toHaveText('2 of 3');
+      await page.locator('.cm-content').focus();
+      await page.keyboard.press('Shift+Control+g');
+      await expect(status).toHaveText('1 of 3');
+      await page.keyboard.press('Control+g');
+      await expect(status).toHaveText('2 of 3');
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
   for (const width of [1024, 390]) test(`a match on the first line shows below the pill at ${width} px`, async ({ page, request }) => {
     await page.setViewportSize({ width, height: 800 });
     const first = '\\documentclass{article} % a long first line, so its words reach under the pill on any width, ending with the word zanzibar';

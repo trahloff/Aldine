@@ -1,4 +1,4 @@
-import { EditorSelection, EditorState, type Extension, type StateEffect } from '@codemirror/state';
+import { EditorSelection, EditorState, Prec, type Extension, type StateEffect } from '@codemirror/state';
 import { EditorView, runScopeHandlers, showDialog, type Command, type KeyBinding, type Panel, type ViewUpdate } from '@codemirror/view';
 import {
   closeSearchPanel, findNext, findPrevious, getSearchQuery, gotoLine, openSearchPanel, replaceAll, replaceNext, search, searchKeymap,
@@ -6,6 +6,7 @@ import {
 } from '@codemirror/search';
 import { tip } from '../components/Tooltip';
 import { crowdsCount } from '../util/findFit';
+import { matchesChord } from '../util/shortcuts';
 import { safeStorage } from '../util/safeStorage';
 import { jumpEffects } from './jumpHold';
 
@@ -467,7 +468,9 @@ class FindPanel implements Panel {
 
   private keydown(e: KeyboardEvent) {
     if (e.isComposing) return;
-    if (runScopeHandlers(this.view, e, 'search-panel')) {
+    if (stepKey(this.view, e)) {
+      e.preventDefault();
+    } else if (runScopeHandlers(this.view, e, 'search-panel')) {
       e.preventDefault();
     } else if (e.key === 'Enter' && e.target === this.field) {
       e.preventDefault();
@@ -580,6 +583,28 @@ class FindPanel implements Panel {
   }
 }
 
+const NEXT_KEYS = { mod: true, shift: false, alt: false, key: 'g' };
+const PREV_KEYS = { mod: true, shift: true, alt: false, key: 'g' };
+
+/**
+ * Mod+G and Shift+Mod+G, matched with Shift itself: CodeMirror's keymap reads
+ * a shifted letter from the key it types ("G"), and a Shift+Ctrl+G whose key
+ * stays "g" (Chrome under automation on Linux) runs Find next instead.
+ */
+function stepKey(view: EditorView, e: KeyboardEvent): boolean {
+  if (matchesChord(e, PREV_KEYS)) return findPrevious(view);
+  if (matchesChord(e, NEXT_KEYS)) return findNext(view);
+  return false;
+}
+
+const stepKeys = Prec.highest(EditorView.domEventHandlers({
+  keydown: (e, view) => {
+    if (e.isComposing || !stepKey(view, e)) return false;
+    e.preventDefault();
+    return true;
+  },
+}));
+
 /**
  * Matches scrolled to stay below the pill: it floats over the text, so the
  * editor's own panel margin is 0.
@@ -616,7 +641,7 @@ export function selectAllMatches(view: EditorView): boolean {
 export function findPanel(): Extension {
   return [
     search({ top: true, literal: true, ...storedToggles(), createPanel: (view) => new FindPanel(view) }),
-    literalQueries, rememberQuery, findPhrases, findTheme, pillMargin,
+    literalQueries, rememberQuery, findPhrases, findTheme, pillMargin, stepKeys,
   ];
 }
 
