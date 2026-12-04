@@ -11,6 +11,11 @@ import { TableWidget, tableModel } from './widgets/table';
 import { ItemMarkerWidget } from './widgets/listMarker';
 import { SymbolWidget } from './widgets/symbol';
 import { macrosOf } from './macros';
+import {
+  ctrlSeq, envKind, envLayout, envName, envSet, isFinalDocEnd, joinableBreak, joinSpan, ownLine, preambleInfo, strictLineAt, theoremNumbers, titleInfo, visualJoin,
+  type EnvLayout,
+} from './structure';
+import { EnvLabelWidget, FrameEdgeWidget, JoinWidget, MarginTagWidget, PreambleWidget, QedWidget, TitleBlockWidget } from './widgets/structure';
 
 /** Copied from codemirror-lang-latex (internal SECTION_RANK, not exported). */
 export const SECTION_RANK: Record<string, number> = {
@@ -37,12 +42,41 @@ const MATH_NODES = ['DollarMath', 'BracketMath', 'ParenMath', 'EquationEnvironme
 export const CONSTRUCT_NODES = new Set([
   'ListEnvironment', 'TableEnvironment', 'BeginEnv', 'EndEnv', 'Item', 'Caption',
   'FigureEnvironment', 'TabularEnvironment', 'Cite', 'Ref', 'SectioningCommand',
-  'VerbatimEnvironment', 'Comment', 'UnknownCommand', 'UrlCommand', 'Centering',
+  'VerbatimEnvironment', 'Comment', 'UnknownCommand', 'UrlCommand', 'Centering', 'Label', 'Maketitle', 'Title', 'Author', 'Date',
   ...MATH_NODES,
   ...Object.keys(STYLE_CLASS),
 ]);
 
 const hide = Decoration.replace({});
+/** A line Visual hides whole that shows as source only with a caret strictly inside (structure.ts strictLineAt). */
+const hideStructLine = Decoration.replace({ block: true, struct: true });
+/** Markup on a structure line that stays visible (a frame's title row). */
+const hideStruct = Decoration.replace({ struct: true });
+/** A frame title's closing markup at its line's end: End and clicks stop before it, as for a heading (index.ts). */
+const hideStructCloser = Decoration.replace({ struct: true, headingCloser: true });
+const joinDeco = Decoration.replace({ widget: new JoinWidget(false), join: true });
+const joinNearDeco = Decoration.replace({ widget: new JoinWidget(true), join: true });
+const frameTop = Decoration.replace({ block: true, struct: true, widget: new FrameEdgeWidget('top') });
+const frameBottom = Decoration.replace({ block: true, struct: true, widget: new FrameEdgeWidget('bottom') });
+/** ∎ drawn after the proof's last word (CSS), so no line break falls between them. */
+const qedMark = Decoration.mark({ class: 'cm-vis-qedmark' });
+const qedBlock = Decoration.widget({ widget: new QedWidget(true), side: 1 });
+/** A line with a margin tag on it: it holds the tag's room where the margin is too narrow. */
+const tagLine = Decoration.line({ class: 'cm-vis-hastag' });
+const envLines = new Map<string, Decoration>();
+function envLine(kind: string, style: string, depth: number): Decoration {
+  const k = `${kind}/${style}/${depth}`;
+  let d = envLines.get(k);
+  if (!d) envLines.set(k, d = Decoration.line({ class: kind === 'frame' ? 'cm-vis-frame' : `cm-vis-env cm-vis-env--${style} cm-vis-env--d${Math.min(depth, 3)}${kind === 'abstract' ? ' cm-vis-env--abstract' : ''}` }));
+  return d;
+}
+const frameHeadLine = Decoration.line({ class: 'cm-vis-frame cm-vis-frame--head' });
+const preLine = Decoration.line({ class: 'cm-vis-pre' });
+const preLineFirst = Decoration.line({ class: 'cm-vis-pre cm-vis-pre--first' });
+const preLineLast = Decoration.line({ class: 'cm-vis-pre cm-vis-pre--last' });
+const preLineOnly = Decoration.line({ class: 'cm-vis-pre cm-vis-pre--first cm-vis-pre--last' });
+const frameTitleLine = Decoration.line({ class: 'cm-vis-frame--title' });
+
 /** The closing brace of a heading that ends its line: End and clicks past the
  *  heading land before it, inside the heading (the filter in index.ts). */
 export const hideHeadingCloser = Decoration.replace({ headingCloser: true });
@@ -123,6 +157,57 @@ export interface WalkEmit {
   atomic(from: number, to: number, deco: Decoration): void;
   /** Styling marks / line classes (viewport ViewPlugin). */
   mark(from: number, to: number, deco: Decoration): void;
+  /** Which of the two the caller keeps, so the other's costly parts are skipped. */
+  only?: 'atomic' | 'marks';
+}
+
+/** Whether `n` is a construct whose decorations depend on all of it (an edit inside re-walks it whole). */
+export function isConstruct(n: SyntaxNode, doc: Doc, state: EditorState): boolean {
+  if (CONSTRUCT_NODES.has(n.name)) return true;
+  return n.name === 'Environment' && envKind(envSet(state), envName(n, doc)) !== null;
+}
+
+const OWN_LABEL = /^\s*\\label\s*\{[^{}]*\}\s*$/;
+
+/**
+ * Grows [a,b] by what structure decorations make depend on each other: the
+ * preamble row is one unit, a \label alone on its line joins the line above,
+ * and a joined line break depends on both its lines.
+ */
+export function structGrow(state: EditorState, a: number, b: number, grow: (x: number, y: number) => void): void {
+  const doc = state.doc;
+  const pre = preambleInfo(state);
+  if (pre && a <= pre.to) grow(0, pre.to);
+  if (b < doc.length && doc.sliceString(b, b + 1) === '\n') {
+    const next = doc.lineAt(b + 1);
+    if (OWN_LABEL.test(next.text)) grow(b, next.to);
+    else if (state.facet(visualJoin)) grow(b, b + 1);
+  }
+  if (a > 0 && state.facet(visualJoin) && doc.sliceString(a - 1, a) === '\n') grow(a - 1, a);
+}
+
+/** The \label key inside `node` (a Label), or null when it is not closed. */
+function labelKey(node: SyntaxNode, doc: Doc): string | null {
+  const arg = node.getChild('LabelArgument')?.getChild('ShortTextArgument');
+  const open = arg?.getChild('OpenBrace');
+  const close = arg?.getChild('CloseBrace');
+  if (!arg || !open || !close || close.to !== node.to) return null;
+  return doc.sliceString(open.to, close.from).trim();
+}
+
+function inside(node: SyntaxNode, name: string): boolean {
+  for (let p = node.parent; p; p = p.parent) if (p.name === name) return true;
+  return false;
+}
+
+/** The run-in label a theorem, proof or abstract starts with. */
+function envLabel(state: EditorState, lay: EnvLayout): Decoration {
+  const k = lay.kind;
+  let head = k.label;
+  if (k.kind === 'theorem' && k.counter) head += ` ${theoremNumbers(state).get(lay.begin.from) ?? ''}`.trimEnd();
+  if (k.kind === 'proof' && lay.note) head = lay.note;
+  const note = k.kind === 'theorem' ? lay.note : '';
+  return Decoration.widget({ widget: new EnvLabelWidget(k.kind, head, note, lay.label), side: -1 });
 }
 
 type Doc = { sliceString(from: number, to: number): string };
@@ -248,17 +333,174 @@ const captionMark = Decoration.mark({ class: 'cm-vis-cap' });
 export function walk(state: EditorState, reveals: readonly RevealRange[], from: number, to: number, emit: WalkEmit): void {
   const doc = state.doc;
   const macros = macrosOf(state);
+  const tree = syntaxTree(state);
+  const marks = emit.only !== 'atomic';
+  const envs = envSet(state);
   // enumerate counters per list nesting depth
   const listStack: Array<{ name: string; counter: number }> = [];
-  syntaxTree(state).iterate({
-    from,
+  // structure environments open around the node, for their rule's depth
+  const envStack: Array<{ from: number; frame: boolean }> = [];
+  /** \begin/\end nodes of structure environments, drawn by their environment. */
+  const structEdges = new Set<number>();
+  /** Labels before this are on a line drawn otherwise (a heading's, a theorem's \begin). */
+  let skipLabelsUntil = -1;
+  const pre = preambleInfo(state);
+  let start = from;
+  let skipTo = -1;
+  if (pre && !reveals.some((r) => r.from === 0 && r.to === pre.to)) {
+    skipTo = pre.to;
+    if (from <= pre.to) emit.atomic(0, pre.to, Decoration.replace({ block: true, widget: new PreambleWidget(pre.summary, false), struct: true, preamble: true, closed: true }));
+    start = Math.max(from, pre.to + 1);
+  } else if (pre && from === 0) {
+    // open, the row stays above the source as its disclosure
+    emit.atomic(0, 0, Decoration.widget({ block: true, side: -1, widget: new PreambleWidget(pre.summary, true), point: true }));
+  }
+  if (pre && skipTo < 0 && marks && from <= pre.to) {
+    // the open preamble is code: a mono well
+    for (let pos = Math.max(0, doc.lineAt(Math.min(from, pre.to)).from); pos <= Math.min(pre.to, to);) {
+      const line = doc.lineAt(pos);
+      emit.mark(line.from, line.from, line.from === 0 ? (line.to >= pre.to ? preLineOnly : preLineFirst) : line.to >= pre.to ? preLineLast : preLine);
+      pos = line.to + 1;
+    }
+  }
+  const lineRevealed = (line: { from: number; to: number }) => intersectsReveal(reveals, line.from, line.to);
+  if (start <= to && start <= doc.length) tree.iterate({
+    from: start,
     to,
     leave(n) {
       if (n.name === 'ListEnvironment' || n.name === 'TableEnvironment') listStack.pop();
+      if (n.name === 'Environment' && envStack[envStack.length - 1]?.from === n.from) envStack.pop();
     },
     enter(n) {
+      // a construct that starts in the collapsed preamble is drawn by it (a \section there spans the body)
+      if (n.from <= skipTo) return;
       if (n.name === 'VerbatimEnvironment') return false;
       if (n.name === 'Comment') return false;
+
+      if (n.name === 'Environment') {
+        const lay = envLayout(n.node, state, envs);
+        if (!lay) return;
+        structEdges.add(lay.begin.from);
+        structEdges.add(lay.end.from);
+        const frame = lay.kind.kind === 'frame';
+        envStack.push({ from: n.from, frame });
+        const beginShown = lineRevealed(lay.beginLine);
+        const endShown = lineRevealed(lay.endLine);
+        if (!frame) skipLabelsUntil = Math.max(skipLabelsUntil, lay.beginLine.to);
+        // the \begin line
+        if (frame && lay.frameTitle) {
+          const t = lay.frameTitle;
+          if (!beginShown) {
+            emit.atomic(lay.beginLine.from, t.openEnd, hideStruct);
+            emit.atomic(t.closeFrom, lay.beginLine.to, hideStructCloser);
+          } else {
+            emit.mark(lay.begin.from, t.openEnd, headingMarker);
+            emit.mark(t.closeFrom, lay.begin.to, headingMarker);
+          }
+          emit.mark(lay.beginLine.from, lay.beginLine.from, frameHeadLine);
+        } else if (!beginShown) {
+          emit.atomic(lay.beginLine.from, lay.beginLine.to, frame ? frameTop : hideStructLine);
+        } else if (frame) emit.mark(lay.beginLine.from, lay.beginLine.from, envLine('frame', '', 0));
+        if (!endShown) emit.atomic(lay.endLine.from, lay.endLine.to, frame ? frameBottom : hideStructLine);
+        else if (frame) emit.mark(lay.endLine.from, lay.endLine.from, envLine('frame', '', 0));
+        if (marks) {
+          const first = lay.beginLine.to + 1;
+          const last = lay.endLine.from - 1;
+          const deco = envLine(lay.kind.kind, lay.kind.style, envStack.filter((e) => !e.frame).length);
+          for (let pos = Math.max(first, doc.lineAt(Math.max(from, first)).from); pos <= Math.min(last, to);) {
+            const line = doc.lineAt(pos);
+            emit.mark(line.from, line.from, deco);
+            pos = line.to + 1;
+          }
+          if (!frame && !beginShown && first >= from && first <= to) {
+            emit.mark(first, first, envLabel(state, lay));
+            if (lay.label) emit.mark(first, first, tagLine);
+          }
+          if (lay.kind.kind === 'proof' && !endShown) {
+            // the mark goes after the last text, past a list's or another environment's hidden \end
+            const DISPLAY = /(?:\\\]|\$\$|\\end\s*\{(?:equation|align|gather|multline|eqnarray|displaymath)\*?\})\s*$/;
+            let line = doc.lineAt(last);
+            // past an own-line \label and a list's hidden \end; a display formula's \end is where it stops
+            for (let k = 0; k < 12 && line.from > first && !DISPLAY.test(line.text)
+              && (!line.text.trim() || OWN_LABEL.test(line.text) || /^\s*\\(?:end|begin)\s*\{[^}]*\}\s*$/.test(line.text)); k++) line = doc.lineAt(line.from - 1);
+            const afterMath = DISPLAY.test(line.text);
+            if (line.to >= from && line.to <= to && line.text.trim()) {
+              if (afterMath) emit.mark(line.to, line.to, qedBlock);
+              else emit.mark(line.from + /\S+\s*$/.exec(line.text)!.index, line.to, qedMark);
+            }
+          }
+        }
+        return;
+      }
+      if ((n.name === 'BeginEnv' || n.name === 'EndEnv') && structEdges.has(n.from)) return;
+      if (n.name === 'BeginEnv' && n.node.parent?.name === 'DocumentEnvironment') return;
+      if (n.name === 'EndEnv' && n.node.parent?.name === 'DocumentEnvironment') {
+        const line = ownLine(doc, n.from, n.to);
+        if (line && !lineRevealed(line) && isFinalDocEnd(doc, n)) emit.atomic(line.from, line.to, hideStructLine);
+        return;
+      }
+
+      if (n.name === 'Maketitle' || (n.name === 'UnknownCommand' && ctrlSeq(n.node, doc) === '\\titlepage')) {
+        const info = titleInfo(doc);
+        const line = ownLine(doc, n.from, n.to);
+        if (!info || !line) return n.name === 'Maketitle' ? false : undefined;
+        if (!lineRevealed(line)) {
+          const inFrame = envStack.some((e) => e.frame);
+          emit.atomic(line.from, line.to, Decoration.replace({ block: true, struct: true, widget: new TitleBlockWidget(info.title, info.author, info.date, inFrame) }));
+        }
+        return false;
+      }
+      if ((n.name === 'Title' || n.name === 'Author' || n.name === 'Date') && strictLineAt(state, tree, doc.lineAt(n.from))) {
+        const line = doc.lineAt(n.from);
+        if (!lineRevealed(line)) {
+          emit.atomic(line.from, line.to, hideStructLine);
+          return false;
+        }
+      }
+
+      if (n.name === 'Label') {
+        if (n.from < skipLabelsUntil || revealsWithin(reveals, n.from, n.to) || inside(n.node, 'FigureEnvironment')) return false;
+        const key = labelKey(n.node, doc);
+        if (key === null) return false;
+        const line = doc.lineAt(n.from);
+        // labels one after another on a line are one tag group
+        const keys = [key];
+        let end = n.to;
+        for (let m = /^\s*\\label\s*\{([^{}]*)\}/.exec(doc.sliceString(end, line.to)); m; m = /^\s*\\label\s*\{([^{}]*)\}/.exec(doc.sliceString(end, line.to))) {
+          if (revealsWithin(reveals, end, end + m[0].length)) break;
+          keys.push(m[1].trim());
+          end += m[0].length;
+        }
+        skipLabelsUntil = Math.max(skipLabelsUntil, end);
+        const prev = line.number > 1 ? doc.line(line.number - 1) : null;
+        // a label between two spaces takes the one after it, shown only where the tag runs inline (no double space beside a tag in the margin)
+        const spaced = doc.sliceString(n.from - 1, n.from) === ' ' && doc.sliceString(end, end + 1) === ' ';
+        const tag = { widget: new MarginTagWidget(keys.join('\u0000'), spaced), closed: true, struct: true, tag: true };
+        if (prev && OWN_LABEL.test(line.text) && prev.text.trim() && !OWN_LABEL.test(prev.text)
+          && !/^\s*\\(?:begin|end|centering|maketitle|titlepage)(?![A-Za-z])/.test(prev.text) && !(pre && prev.to <= pre.to)) {
+          emit.atomic(prev.to, line.to, Decoration.replace({ ...tag, joined: true }));
+          emit.mark(prev.from, prev.from, tagLine);
+        } else {
+          emit.atomic(n.from, spaced ? end + 1 : end, Decoration.replace(tag));
+          emit.mark(line.from, line.from, tagLine);
+        }
+        return false;
+      }
+
+      if (n.name === 'UnknownCommand' && ctrlSeq(n.node, doc) === '\\frametitle' && inside(n.node, 'Environment')) {
+        const parts = wrapperParts(n.node, 'TextArgument');
+        const line = parts && ownLine(doc, n.from, n.to);
+        if (!parts || !line || parts.openEnd >= parts.closeFrom) return;
+        if (!intersectsReveal(reveals, n.from, n.to)) {
+          emit.atomic(line.from, parts.openEnd, hideStruct);
+          emit.atomic(parts.closeFrom, line.to, hideStructCloser);
+        } else {
+          emit.mark(n.from, parts.openEnd, headingMarker);
+          emit.mark(parts.closeFrom, parts.closeTo, headingMarker);
+        }
+        emit.mark(line.from, line.from, frameTitleLine);
+        return;
+      }
 
       if (n.name === 'ListEnvironment' || n.name === 'TableEnvironment') {
         const envName = findDescendant(n.node, n.name === 'ListEnvironment' ? 'ListEnvName' : 'TableEnvName');
@@ -364,9 +606,16 @@ export function walk(state: EditorState, reveals: readonly RevealRange[], from: 
         const ownLine = !doc.sliceString(line.from, cmd.from).trim() && headingLineTail(rest);
         const withLabels = ownLine && labelsOnlyTail(rest);
         const tail = withLabels ? line.to : parts.closeTo;
+        if (ownLine) skipLabelsUntil = Math.max(skipLabelsUntil, line.to);
         if (!intersectsReveal(reveals, cmd.from, cmd.to)) {
           emit.atomic(cmd.from, parts.openEnd, hide);
           emit.atomic(parts.closeFrom, tail, withLabels ? hideHeadingCloser : hide);
+          // its \label shows as a tag, like any other
+          const keys = withLabels ? [...rest.matchAll(/\\label\s*\{([^{}]*)\}/g)].map((m) => m[1].trim()) : [];
+          if (keys.length && marks) {
+            emit.mark(parts.closeFrom, parts.closeFrom, Decoration.widget({ widget: new MarginTagWidget(keys.join('\u0000')), side: -1 }));
+            emit.mark(line.from, line.from, tagLine);
+          }
         } else {
           // revealed, the title keeps the heading's look and the markup shows small beside it
           emit.mark(cmd.from, parts.openEnd, headingMarker);
@@ -443,14 +692,28 @@ export function walk(state: EditorState, reveals: readonly RevealRange[], from: 
       }
     },
   });
+  if (emit.only !== 'marks' && state.facet(visualJoin)) {
+    // the breaks at either end of the caret's own source line show their return mark
+    const sel = state.selection.main;
+    const caretLine = sel.empty ? doc.lineAt(sel.head) : null;
+    for (let line = doc.lineAt(Math.max(0, from - 1)); ; line = doc.line(line.number + 1)) {
+      if (line.to + 1 > from && line.to < to && joinableBreak(state, line.to)) {
+        const span = joinSpan(doc, line.to);
+        const near = !!caretLine && (line.number === caretLine.number || line.number + 1 === caretLine.number);
+        emit.atomic(span.from, span.to, near ? joinNearDeco : joinDeco);
+      }
+      if (line.to >= to || line.number >= doc.lines) break;
+    }
+  }
 }
 
 /** Atomic (replace) decorations for [from,to] as ranges, unsorted. */
 export function atomicRangesIn(state: EditorState, reveals: readonly RevealRange[], from: number, to: number): Range<Decoration>[] {
   const ranges: Range<Decoration>[] = [];
   walk(state, reveals, from, to, {
-    atomic: (a, b, deco) => { if (a < b) ranges.push(deco.range(a, b)); },
+    atomic: (a, b, deco) => { if (a < b || (a === b && deco.spec.point)) ranges.push(deco.range(a, b)); },
     mark: () => {},
+    only: 'atomic',
   });
   return ranges;
 }
@@ -473,6 +736,7 @@ export function buildMarks(state: EditorState, reveals: readonly RevealRange[], 
     walk(state, reveals, v.from, v.to, {
       atomic: () => {},
       mark: (from, to, deco) => ranges.push({ from, to, deco }),
+      only: 'marks',
     });
   }
   const tree = syntaxTree(state);
@@ -486,13 +750,15 @@ export function buildMarks(state: EditorState, reveals: readonly RevealRange[], 
     }
   }
   // line decorations are zero-length at line start and must precede marks there
-  ranges.sort((a, b) => a.from - b.from || a.to - b.to);
+  ranges.sort((a, b) => a.from - b.from || a.deco.startSide - b.deco.startSide || a.to - b.to);
   const b = new RangeSetBuilder<Decoration>();
-  let prev: { from: number; to: number } | null = null;
+  let here: Array<{ from: number; to: number; deco: Decoration }> = [];
   for (const r of ranges) {
-    if (prev && prev.from === r.from && prev.to === r.to) continue; // dedupe overlapping viewport chunks
+    if (here.length && here[0].from !== r.from) here = [];
+    // dedupe overlapping viewport chunks
+    if (here.some((p) => p.to === r.to && (p.deco === r.deco || p.deco.eq(r.deco)))) continue;
     b.add(r.from, r.to, r.deco);
-    prev = r;
+    here.push(r);
   }
   return b.finish();
 }

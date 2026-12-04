@@ -580,6 +580,55 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
     bold "Figure.".
   - The formula editor uses the menu material, the app's focus ring and
     colours, and hides MathLive's keyboard toggle where there is a mouse.
+- Visual mode structure, from the same audit (drawing only; the text is never
+  changed by what is drawn, and each hidden part shows as source while the
+  caret is inside it):
+  - The preamble is one row, "Preamble · article, 11pt · 6 packages". A click
+    on the row, moving up into it from the body (the arrow keys, ⌘↑ or
+    Ctrl+Home), ⌘↵ or Ctrl+Enter beside it, or a Find match inside it opens
+    it: the row stays above it, and its source is set in the code font. It
+    folds on its row, ⌘↵ or Ctrl+Enter, or when the keyboard moves the caret
+    out of it into the body; a click or typing in the text leaves it open.
+  - `\maketitle` (and Beamer's `\titlepage`) shows the title, the authors
+    and the date. A click on one opens its source, in the preamble when it
+    is there. `\begin{document}`, `\end{document}` and a `\title`,
+    `\author` or `\date` in the body no longer show as lines.
+  - Theorems, lemmas and the others `\newtheorem` declares, proofs and
+    abstracts have a rule down their left side and a run-in label instead of
+    their `\begin` and `\end` lines: "Theorem 1.1 (Convergence).", numbered
+    from the source (shared counters, numbering within sections, starred
+    variants unnumbered), "Proof." ending in ∎, and "Abstract". A click on
+    the label, or ⌘↵ or Ctrl+Enter at the start of the first line, opens its
+    `\begin` line.
+  - A `\label` is a small tag: in the margin when the pane has one, at the
+    end of its row in a middle width, after the text on a narrow screen.
+    A `\label` alone on its line goes with the line above, labels one after
+    another form one group, and a heading's `\label` shows too. A click on
+    the tag opens it.
+  - A Beamer frame is a card titled by its frame title, which is edited in
+    place.
+  - Nothing that does not show is edited by accident. The caret never stops
+    on a hidden line or after `\end{document}`; Backspace and Delete beside
+    one move past it; and deleting, cutting, pasting or typing over a
+    selection, an input method's composition, dropping text, ⌘/ (Ctrl+/) or
+    Tab and Shift+Tab removes or changes only what shows, keeping every
+    hidden `\begin` and `\end` unless the selection holds both (the folded
+    preamble goes only with the whole document). Typing over a selection
+    replaces exactly what Backspace would delete. Only the last
+    `\end{document}` is hidden: an earlier one, and notes after the end, show
+    as source; with none or with two, the end of the document shows.
+    Commands (moving a line, Bold, Italic, a list, indenting, a palette
+    insert, a plugin) that would split or copy a hidden line do nothing;
+    an insert over a selection replaces what Backspace would delete. An
+    input method's composition runs undisturbed, and any hidden line it
+    took comes back when it ends.
+  - Experimental, off by default: **Enable experimental paragraph joining in
+    Visual** in the command palette (`aldine.experimental.visualJoin`) draws
+    the hard-wrapped lines of a paragraph as one paragraph, with a faint
+    return mark at the source line breaks beside the caret's line. Enter then
+    starts a new paragraph (a blank line), and the arrow keys cross a line
+    break as one space. Lines inside figures, tables, TikZ and other
+    environments that are not running text are never joined.
 - The last typeset's errors and warnings are marked at their lines: a red
   (or amber) bar on the line number in Source and beside the text in Visual,
   and a tint on the line. The pointer on the bar, or F8 and Shift+F8 (next

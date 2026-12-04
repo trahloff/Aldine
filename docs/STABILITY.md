@@ -154,8 +154,10 @@ They exist for the test suites and for tuning, and may change in any release.
 `RL_RUNNER_REFILL_PER_MIN`), its compose overlay
 `deploy/docker-compose.runner.yml` and its image `aldine-runner`
 ([RUNNER.md](RUNNER.md)). Other experimental features are switched on per
-browser, from the command palette (`aldine.experimental.*` flags). Both may
-change or disappear in any release.
+browser, from the command palette (`aldine.experimental.*` flags:
+`agentPresence`, the agent's edit highlights; `runner`, the Run panel;
+`visualJoin`, paragraph joining in Visual mode). All of these may change or
+disappear in any release.
 
 `DATABASE_URL` and `REDIS_URL` are stable settings, but running more than
 one app node with them is not a supported topology

@@ -21,6 +21,8 @@ import { latexNewlineIndent } from '../editor/newlineIndent';
 import { aldineHighlight, aldineLatex } from '../editor/latexHighlight';
 import { setComments, CommentRange } from '../editor/commentsEffect';
 import { visualExtensions, editAtCursor, publishEditorFocus, recordOwnCopies, type VisualDeps } from '../editor/visual';
+import { JOIN_FLAG } from '../editor/visual/structure';
+import { structureAware } from '../editor/visual/guard';
 import { agentHighlight } from '../editor/agentHighlight';
 import { agentMarks, setAgentSeen } from '../editor/agentMarks';
 import { toggleStyle, setSectionLevel, toggleItemize, formatStateAt, sameFormatState, type FormatState } from '../editor/visual/commands';
@@ -506,7 +508,8 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
         const changes = view ? edit(view.state.doc.toString()) : null;
         if (!view || !changes?.length) { done?.(false); return; }
         undoRef.current?.stopCapturing();
-        view.dispatch({ changes, userEvent: 'input' });
+        // a deliberate edit of the source (a rename, a fix): hidden lines may change with it
+        view.dispatch({ changes, userEvent: 'input', annotations: structureAware.of(true) });
         undoRef.current?.stopCapturing();
         done?.(true);
       };
@@ -592,7 +595,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     // Until the first sync the editor holds an empty document: an edit made to
     // it would land at the top of the file once the server's text arrives.
     const loadGate = new Compartment();
-    const deps: VisualDeps = { projectId, branch, rootFile, ydoc, awareness, undoManager, notify: (text, kind) => toastRef.current(text, kind) };
+    const deps: VisualDeps = { projectId, branch, rootFile, ydoc, awareness, undoManager, notify: (text, kind) => toastRef.current(text, kind), join: safeStorage.get(JOIN_FLAG) === '1' };
     undoRef.current = undoManager;
     // First-seen times per agent client, so the presence tooltip can say when
     // the session started; entries drop with the awareness state so the next

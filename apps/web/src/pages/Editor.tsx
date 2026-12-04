@@ -26,6 +26,7 @@ import HistoryPanel from '../components/HistoryPanel';
 import ReviewPanel from '../components/ReviewPanel';
 import SearchPanel, { SearchFocus } from '../components/SearchPanel';
 import RunnerPanel, { RUNNER_FLAG } from '../components/RunnerPanel';
+import { JOIN_FLAG } from '../editor/visual/structure';
 import Presence, { PresenceUser } from '../components/Presence';
 import FileTabs from '../components/FileTabs';
 import { PluginHost, PluginPanel, type PluginErrorsAction, type PluginCommand, type PluginConfirm } from '../plugins/host';
@@ -2153,6 +2154,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           : { id: 'experimental-runner', group: 'View', title: 'Enable experimental runner', keywords: 'run python script figure', run: () => { safeStorage.set(RUNNER_FLAG, '1'); location.reload(); } }]
         : []),
       ...(runnerEnabled ? [{ id: 'show-runner', group: 'Actions', title: 'Run a command…', keywords: 'runner python script figure', run: () => { setTab('runner'); setSidebar(false); } }] : []),
+      ...(safeStorage.get(JOIN_FLAG) === '1'
+        ? [{ id: 'experimental-visual-join-off', group: 'View', title: 'Disable experimental paragraph joining in Visual', keywords: 'visual line breaks wrap prose', run: () => { safeStorage.set(JOIN_FLAG, '0'); location.reload(); } }]
+        : [{ id: 'experimental-visual-join', group: 'View', title: 'Enable experimental paragraph joining in Visual', keywords: 'visual line breaks wrap prose', run: () => { safeStorage.set(JOIN_FLAG, '1'); location.reload(); } }]),
       ...(agentPresenceEnabled
         ? [{ id: 'experimental-agent-off', group: 'View', title: 'Disable experimental agent edit highlights', run: () => { safeStorage.set('aldine.experimental.agentPresence', '0'); location.reload(); } }]
         : [{ id: 'experimental-agent', group: 'View', title: 'Enable experimental agent edit highlights', run: () => { safeStorage.set('aldine.experimental.agentPresence', '1'); location.reload(); } }]),
