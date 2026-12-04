@@ -25,6 +25,12 @@ export interface PromptOptions {
   selectFrom?: number;
   /** Where the selection ends, the end if unset: before a file's extension. */
   selectTo?: number;
+  /** An empty answer is one too (it clears a name); otherwise the action waits for text. */
+  allowEmpty?: boolean;
+  /** A date picker in place of the text field: the answer is YYYY-MM-DD. */
+  inputType?: 'text' | 'date';
+  /** The earliest date a date picker offers, as YYYY-MM-DD. */
+  min?: string;
 }
 
 export interface Dialogs {
@@ -83,6 +89,8 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
               <input
                 className="input"
                 style={{ marginTop: 10 }}
+                type={open.o.inputType ?? 'text'}
+                min={open.o.min}
                 value={text}
                 placeholder={open.o.placeholder}
                 aria-label={open.o.title}
@@ -90,7 +98,8 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
                 autoComplete="off"
                 spellCheck={false}
                 onChange={(e) => setText(e.target.value)}
-                onFocus={(e) => e.target.setSelectionRange(open.o.selectFrom ?? 0, open.o.selectTo ?? e.target.value.length)}
+                // a date field has no text selection to set
+                onFocus={(e) => { if (e.target.type === 'text') e.target.setSelectionRange(open.o.selectFrom ?? 0, open.o.selectTo ?? e.target.value.length); }}
               />
             )}
             <div className="modal__row">
@@ -99,7 +108,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
                 ref={confirmRef}
                 type="submit"
                 className={`btn ${open.kind === 'confirm' && open.o.danger ? 'btn--danger' : 'btn--primary'}`}
-                disabled={open.kind === 'prompt' && !text.trim()}
+                disabled={open.kind === 'prompt' && !open.o.allowEmpty && !text.trim()}
                 data-testid="dialog-confirm"
               >
                 {open.o.confirmLabel}

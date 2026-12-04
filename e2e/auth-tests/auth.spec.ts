@@ -27,6 +27,67 @@ async function acceptInvitation(request: import('@playwright/test').APIRequestCo
   expect((await request.post(`/api/invitations/${inv.id}/accept`)).ok()).toBeTruthy();
 }
 
+type Page = import('@playwright/test').Page;
+type Locator = import('@playwright/test').Locator;
+/** Opens the menu of a share link's row and chooses `item` (a test id). */
+async function linkMenu(page: Page, row: Locator, item: string) {
+  await row.getByTestId('share-link-menu').click();
+  await page.getByTestId(item).click();
+}
+/** Creates a link in the open Share dialog (a Can review link, copied), then
+ *  sets its role, name, a 30-day expiry and guests from its row's menu. */
+async function makeLink(page: Page, o: { role?: 'edit' | 'review' | 'view'; label?: string; expires?: boolean; guests?: boolean } = {}) {
+  const rows = page.getByTestId('share-link-row');
+  const n = await rows.count();
+  await page.getByTestId('share-link-create').click();
+  await expect(rows).toHaveCount(n + 1);
+  // copied, or, without clipboard access, shown under its row to copy by hand
+  await expect(page.locator('.toast', { hasText: /^Link created/ }).last()).toBeVisible();
+  const row = rows.nth(n);
+  await expect(row.getByTestId('share-link-role')).toHaveText('Can review');
+  if (o.role && o.role !== 'review') {
+    await linkMenu(page, row, `share-link-role-${o.role}`);
+    await expect(row.getByTestId('share-link-role')).toHaveText(o.role === 'edit' ? 'Can edit' : 'Can view');
+  }
+  if (o.label) {
+    await linkMenu(page, row, 'share-link-rename');
+    await page.getByTestId('dialog-input').fill(o.label);
+    await page.getByTestId('dialog-confirm').click();
+    await expect(row.getByTestId('share-link-label')).toHaveText(o.label);
+  }
+  if (o.expires) {
+    await linkMenu(page, row, 'share-link-expiry-menu');
+    await page.getByTestId('share-link-expiry-30').click();
+    await expect(row.getByTestId('share-link-expiry')).toContainText('Expires');
+  }
+  if (o.guests) {
+    await linkMenu(page, row, 'share-link-toggle-guests');
+    await expect(row.getByTestId('share-link-guests')).toHaveText('No account needed');
+  }
+  return row;
+}
+/** Focus is somewhere inside the open Share dialog, not on the page behind it. */
+const focusInShare = (page: Page) => page.evaluate(() => !!document.activeElement?.closest('[data-testid="share-modal"]'));
+/** The expiry choices of a link's menu that show as chosen, by test id, and how many there are. */
+async function checkedExpiry(page: Page, row: Locator) {
+  await linkMenu(page, row, 'share-link-expiry-menu');
+  const items = page.locator('[role^="menuitem"][data-testid^="share-link-expiry-"]:not([data-testid="share-link-expiry-menu"])');
+  await expect(items.first()).toBeVisible();
+  const ids = await items.evaluateAll((els) => els.filter((e) => e.getAttribute('aria-checked') === 'true').map((e) => (e as HTMLElement).dataset.testid));
+  const all = await items.count();
+  // one Escape per open level; one more would close the dialog
+  for (let i = 0; i < 2 && await page.getByTestId('share-link-menu-list').count(); i++) await page.keyboard.press('Escape');
+  await expect(page.getByTestId('share-link-menu-list')).toHaveCount(0);
+  return { ids, all };
+}
+/** The entries on the Share dialog's list of people with access, in order. */
+const peopleOnList = (page: Page) => page.locator('[data-testid="person-row"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.to));
+/** Chooses `item` from the role menu of a person or invitation row. */
+async function roleMenu(page: Page, row: Locator, testId: 'person-role' | 'invite-role', item: string) {
+  await row.getByTestId(testId).click();
+  await page.getByTestId(item).click();
+}
+
 async function register(page: import('@playwright/test').Page, email: string, password = 'password123', name = 'Tester') {
   await page.goto('/');
   await expect(page.getByTestId('auth-email')).toBeVisible();
@@ -374,45 +435,113 @@ test.describe('auth', () => {
     await expect(page.getByTestId('share-modal')).toBeVisible();
     await expect(page.getByTestId('share-link-row')).toHaveCount(0);
 
-    // a link applies when it is created
-    await page.getByTestId('share-link-new-role').selectOption('edit');
-    await page.getByTestId('share-link-create').click();
+    await expect(page.getByTestId('share-links-empty')).toBeVisible();
+    await expect(page.getByTestId('share-owner')).toContainText(email);
+
+    // a link applies when it is created: a Can review link named after when it was made, its role changed from its menu
+    const link = await makeLink(page, { role: 'edit' });
+    await expect(page.getByTestId('share-link-label')).toHaveText(/^Link created /);
+    const madeName = await page.getByTestId('share-link-label').textContent();
+    // a name can be cleared again: the link goes back to its made-at name
+    const second = await makeLink(page, { label: 'Temporary' });
+    await linkMenu(page, second, 'share-link-rename');
+    await expect(page.getByTestId('dialog-message')).toHaveText(/^Anyone who opens the link sees this name/);
+    await page.getByTestId('dialog-input').fill('');
+    await expect(page.getByTestId('dialog-confirm')).toBeEnabled();
+    await page.getByTestId('dialog-confirm').click();
+    await expect(second.getByTestId('share-link-label')).toHaveText(/^Link created /);
+    // made in the same minute, the two still have different names
+    await expect(second.getByTestId('share-link-label')).not.toHaveText(madeName!);
+    // revoking it leaves the first link's name as it was, and focus in the dialog
+    await linkMenu(page, second, 'share-link-revoke');
+    await page.getByTestId('dialog-confirm').click();
     await expect(page.getByTestId('share-link-row')).toHaveCount(1);
-    await expect(page.getByTestId('share-link-label')).toHaveText('Unnamed link');
+    await expect(page.getByTestId('share-link-label')).toHaveText(madeName!);
+    expect(await focusInShare(page)).toBe(true);
+    // expiry: none, a preset that shows as chosen with no extra dated entry, a custom date, and none again
+    expect(await checkedExpiry(page, link)).toEqual({ ids: ['share-link-expiry-never'], all: 5 });
+    await linkMenu(page, link, 'share-link-expiry-menu');
+    await page.getByTestId('share-link-expiry-7').click();
+    await expect(page.locator('.toast', { hasText: /expires at the end of/ }).last()).toBeVisible();
+    await expect(link.getByTestId('share-link-expiry')).toContainText('Expires');
+    expect(await checkedExpiry(page, link)).toEqual({ ids: ['share-link-expiry-7'], all: 5 });
+    await linkMenu(page, link, 'share-link-expiry-menu');
+    await page.getByTestId('share-link-expiry-90').click();
+    await expect.poll(async () => (await checkedExpiry(page, link)).ids).toEqual(['share-link-expiry-90']);
+    await linkMenu(page, link, 'share-link-expiry-menu');
+    await page.getByTestId('share-link-expiry-custom').click();
+    await page.getByTestId('dialog-input').fill('2099-12-31');
+    await page.getByTestId('dialog-confirm').click();
+    await expect(link.getByTestId('share-link-expiry')).toContainText('2099');
+    expect(await checkedExpiry(page, link)).toEqual({ ids: ['share-link-expiry-custom'], all: 5 });
+    await linkMenu(page, link, 'share-link-expiry-menu');
+    await page.getByTestId('share-link-expiry-never').click();
+    await expect(page.locator('.toast', { hasText: 'no longer expires' })).toBeVisible();
+    await expect(link.getByTestId('share-link-expiry')).toHaveText('No expiry');
+    await expect(page.getByTestId('share-invite')).toBeDisabled();
     await page.getByTestId('share-emails').fill('not-an-email');
-    await page.getByTestId('share-save').click();
-    await expect(page.getByTestId('share-modal')).toBeVisible(); // refused, still open
+    await page.getByTestId('share-invite').click();
+    await expect(page.locator('.toast', { hasText: 'Not an email address or ORCID iD: not-an-email' })).toBeVisible();
+    await expect(page.getByTestId('share-emails')).toHaveValue('not-an-email'); // refused, kept
 
     // this server sends no email, so the dialog offers the invite links
     const invitee = uniq();
     await page.getByTestId('share-emails').fill(`${invitee}, 0000-0002-1825-0097`);
-    await page.getByTestId('share-save').click();
+    await page.getByTestId('share-emails').press('Enter');
     await expect(page.getByTestId('share-invite-manual')).toContainText(`This server doesn’t send email, so copy the invite link for ${invitee} and send it yourself.`);
     await expect(page.getByTestId('share-invite-manual')).toContainText('ORCID iDs get no email: copy the invite link for 0000-0002-1825-0097');
     await expect(page.getByTestId('share-invite-sent')).toHaveCount(0);
     await expect(page.getByTestId('invite-row')).toHaveCount(2);
     await expect(page.locator(`[data-testid="invite-row"][data-to="${invitee}"]`).getByTestId('invite-state')).toHaveText('Pending · not emailed');
-    await expect(page.getByTestId('invite-resend')).toHaveCount(0); // nothing to resend without email
+    await expect(page.getByTestId('share-emails')).toHaveValue('');
+    // two invitations and a link fit without scrolling at 1440×900
+    expect(await page.locator('.modal').evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+    // nothing to resend without email; withdrawing is the menu's last item
+    await page.locator(`[data-testid="invite-row"][data-to="${invitee}"]`).getByTestId('invite-role').click();
+    await expect(page.getByTestId('invite-withdraw')).toBeVisible();
+    await expect(page.getByTestId('invite-resend')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('share-modal')).toBeVisible();
     await page.getByTestId('share-done').click();
     await expect(page.getByTestId('share-modal')).toHaveCount(0);
-    // saving the same list again adds nobody, so the dialog just closes
+    // inviting someone already invited says so and keeps the dialog open
     await page.getByTestId('share-project').click();
-    await page.getByTestId('share-save').click();
+    await page.getByTestId('share-emails').fill(invitee);
+    await page.getByTestId('share-invite').click();
+    await expect(page.locator('.toast', { hasText: `${invitee} is invited already` })).toBeVisible();
+    // the emptied field takes the focus the Invite button held
+    await expect(page.getByTestId('share-emails')).toBeFocused();
+    await page.getByTestId('share-done').click();
     await expect(page.getByTestId('share-modal')).toHaveCount(0);
+    // Done with an address still typed invites it; with no email to send, it
+    // stays open on the note to send the invite link by hand, and closes after
+    const late = uniq();
+    await page.getByTestId('share-project').click();
+    await page.getByTestId('share-emails').fill(late);
+    await page.getByTestId('share-done').click();
+    await expect(page.getByTestId('share-invite-manual')).toContainText(`copy the invite link for ${late}`);
+    await expect(page.locator(`[data-testid="invite-row"][data-to="${late}"]`).getByTestId('invite-copy')).toBeVisible();
+    await page.getByTestId('share-done').click();
+    await expect(page.getByTestId('share-modal')).toHaveCount(0);
+    const invited = await (await page.request.get(`/api/projects/${proj.id}/invitations`)).json();
+    expect(invited.map((i: { to: string }) => i.to)).toContain(late);
     const after = await (await page.request.get(`/api/projects/${proj.id}`)).json();
     expect(after.share.mode).toBe('link');
 
-    // a link visitor opens the same project: Share holds only the downloads
-    const carol = await browser.newContext();
+    // a link visitor opens the same project: Share says who can share it
+    const carol = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
     await carol.request.post('/api/auth/register', { data: { email: uniq(), password: 'password123' } });
     const carolPage = await carol.newPage();
     await carolPage.goto(`/p/${proj.id}#link=${after.share.links[0].token}`);
     await expect(carolPage.getByTestId('editor-shell')).toBeVisible();
     await carolPage.getByTestId('share-project').click();
-    await expect(carolPage.getByTestId('share-downloads')).toBeVisible();
+    await expect(carolPage.getByTestId('share-not-owner')).toContainText('can invite people and create share links');
     await expect(carolPage.getByTestId('share-links')).toHaveCount(0);
-    await expect(carolPage.getByTestId('share-save')).toHaveCount(0);
-    await carolPage.getByTestId('share-close').click();
+    await expect(carolPage.getByTestId('share-invite')).toHaveCount(0);
+    await carolPage.getByTestId('share-copy-address').click();
+    await expect(carolPage.locator('.toast', { hasText: 'Address copied' })).toBeVisible();
+    expect(await carolPage.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`/p/${proj.id}$`));
+    await carolPage.getByTestId('share-done').click();
     await carolPage.getByTestId('branch-menu').click();
     await expect(carolPage.getByTestId('branch-list')).toBeVisible();
     await expect(carolPage.getByTestId('remote-publish-open')).toHaveCount(0);
@@ -434,11 +563,7 @@ test.describe('auth', () => {
     const urls: Record<string, string> = {};
     await page.getByTestId('share-project').click();
     for (const [role, label] of [['edit', 'Co-authors'], ['review', 'Reviewers'], ['view', 'Readers']] as const) {
-      await page.getByTestId('share-link-new-label').fill(label);
-      await page.getByTestId('share-link-new-role').selectOption(role);
-      if (role === 'review') await page.getByTestId('share-link-new-expiry').fill('2099-12-31');
-      await page.getByTestId('share-link-create').click();
-      await expect(page.locator('.toast', { hasText: 'Link created and copied' }).last()).toBeVisible();
+      await makeLink(page, { role, label, expires: role === 'review' });
       // the toast of the link before may still be up: wait for this link in the clipboard
       await expect.poll(async () => { const got = await page.evaluate(() => navigator.clipboard.readText()); return got.includes(`/p/${proj.id}#link=`) && !Object.values(urls).includes(got); }).toBe(true);
       urls[role] = await page.evaluate(() => navigator.clipboard.readText());
@@ -448,9 +573,13 @@ test.describe('auth', () => {
     await expect(rows).toHaveCount(3);
     const reviewersRow = rows.filter({ hasText: 'Reviewers' });
     await expect(reviewersRow.getByTestId('share-link-role')).toHaveText('Can review');
-    await expect(reviewersRow.getByTestId('share-link-expiry')).toContainText('2099');
+    await expect(reviewersRow.getByTestId('share-link-expiry')).toContainText(/Expires \w+ \d+, \d{4}/);
     await expect(rows.filter({ hasText: 'Readers' }).getByTestId('share-link-expiry')).toHaveText('No expiry');
-    await page.getByTestId('share-close').click();
+    // the copy button copies again, and shows that it did
+    await rows.filter({ hasText: 'Readers' }).getByTestId('share-link-copy').click();
+    await expect(page.locator('.toast', { hasText: 'Link copied' })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(urls.view);
+    await page.getByTestId('share-done').click();
 
     const visitor = async (name: string) => {
       const ctx = await browser.newContext({ extraHTTPHeaders: headers });
@@ -506,14 +635,14 @@ test.describe('auth', () => {
 
     // revoking the review link asks first, then shuts Rita out at once
     await page.getByTestId('share-project').click();
-    await reviewersRow.getByTestId('share-link-revoke').click();
+    await linkMenu(page, reviewersRow, 'share-link-revoke');
     await expect(page.getByTestId('dialog-title')).toHaveText('Revoke “Reviewers”?');
     await expect(page.getByRole('dialog').last()).toContainText('The person who came in through it loses access');
     await expect(page.getByRole('dialog').last()).toContainText('People you invited by email or ORCID iD keep their access.');
     await page.getByTestId('dialog-confirm').click();
     await expect(page.locator('.toast', { hasText: 'Revoked “Reviewers”' })).toBeVisible();
     await expect(rows).toHaveCount(2);
-    await page.getByTestId('share-close').click();
+    await page.getByTestId('share-done').click();
     // her open editor is cut off and sent home
     await expect(rita.page.locator('.toast', { hasText: 'You no longer have access' })).toBeVisible({ timeout: 15_000 });
     expect((await rita.ctx.request.get(`/api/projects/${proj.id}`)).status()).toBe(403);
@@ -544,11 +673,8 @@ test.describe('auth', () => {
     const urls: Record<string, string> = {};
     await page.getByTestId('share-project').click();
     for (const [role, label] of [['edit', 'Workshop'], ['view', '']] as const) {
-      await page.getByTestId('share-link-new-label').fill(label);
-      await page.getByTestId('share-link-new-role').selectOption(role);
-      await page.getByTestId('share-link-new-guests').check();
-      await page.getByTestId('share-link-create').click();
-      await expect(page.locator('.toast', { hasText: 'with or without an account' }).last()).toBeVisible();
+      await makeLink(page, { role, label, guests: true });
+      await expect(page.locator('.toast', { hasText: 'Anyone with the link can join now, no account needed' }).last()).toBeVisible();
       // the toast of the link before may still be up: wait for this link in the clipboard
       await expect.poll(async () => { const got = await page.evaluate(() => navigator.clipboard.readText()); return got.includes(`/p/${proj.id}#link=`) && !Object.values(urls).includes(got); }).toBe(true);
       urls[role] = await page.evaluate(() => navigator.clipboard.readText());
@@ -556,7 +682,7 @@ test.describe('auth', () => {
     const rows = page.getByTestId('share-link-row');
     await expect(rows).toHaveCount(2);
     await expect(rows.first().getByTestId('share-link-guests')).toHaveText('No account needed');
-    await page.getByTestId('share-close').click();
+    await page.getByTestId('share-done').click();
 
     // a fresh browser with no account: asked for a name, the link's name filled in
     const gwenCtx = await browser.newContext({ extraHTTPHeaders: headers });
@@ -599,10 +725,10 @@ test.describe('auth', () => {
 
     // revoking the edit link cuts Gwen off at once, and she is signed out everywhere
     await page.getByTestId('share-project').click();
-    await rows.filter({ hasText: 'Workshop' }).getByTestId('share-link-revoke').click();
+    await linkMenu(page, rows.filter({ hasText: 'Workshop' }), 'share-link-revoke');
     await page.getByTestId('dialog-confirm').click();
     await expect(page.locator('.toast', { hasText: 'Revoked “Workshop”' })).toBeVisible();
-    await page.getByTestId('share-close').click();
+    await page.getByTestId('share-done').click();
     await expect(gwen.locator('.toast', { hasText: 'Your guest access to this project has ended' })).toBeVisible({ timeout: 15_000 });
     await expect(gwen.getByTestId('auth-email')).toBeVisible();
     expect((await gwenCtx.request.get(`/api/projects/${proj.id}`)).status()).toBe(403);
@@ -870,7 +996,7 @@ test.describe('invitations', () => {
     const bEmail = uniq();
     await ownerPage.getByTestId('share-project').click();
     await ownerPage.getByTestId('share-emails').fill(bEmail);
-    await ownerPage.getByTestId('share-save').click();
+    await ownerPage.getByTestId('share-invite').click();
     await expect(ownerPage.getByTestId('share-invite-manual')).toContainText(`This server doesn’t send email, so copy the invite link for ${bEmail} and send it yourself. The invitation also waits on their Home once they sign in with that address.`);
     const bRow = ownerPage.locator(`[data-testid="invite-row"][data-to="${bEmail}"]`);
     await expect(bRow.getByTestId('invite-state')).toHaveText('Pending · not emailed');
@@ -967,13 +1093,17 @@ test.describe('invitations', () => {
     await ownerPage.getByTestId('share-project').click();
     const dRow = ownerPage.locator(`[data-testid="invite-row"][data-to="${dEmail}"]`);
     await expect(dRow.getByTestId('invite-state')).toHaveText('Declined');
-    await expect(dRow.getByTestId('invite-again')).toBeVisible();
+    await dRow.getByTestId('invite-role').click();
+    await expect(ownerPage.getByTestId('invite-again')).toBeVisible();
+    await ownerPage.keyboard.press('Escape');
     await expect(ownerPage.locator(`[data-testid="invite-row"][data-to="${bEmail}"]`)).toHaveCount(0); // accepted: on the list of people instead
-    await expect(ownerPage.getByTestId('person-name')).toHaveText([bEmail, cEmail]);
+    expect(await peopleOnList(ownerPage)).toEqual([bEmail, cEmail]);
+    // the people are named after their accounts, the address under the name
+    await expect(ownerPage.locator(`[data-testid="person-row"][data-to="${bEmail}"]`)).toContainText(bEmail);
     await expect(ownerPage.getByTestId('share-emails')).toHaveValue(''); // the field only invites
     const eRow = ownerPage.locator(`[data-testid="invite-row"][data-to="${eEmail}"]`);
     const eLink = (await (await ownerPage.request.get(`/api/projects/${proj.id}/invitations`)).json()).find((i: { to: string }) => i.to === eEmail).link;
-    await eRow.getByTestId('invite-withdraw').click();
+    await roleMenu(ownerPage, eRow, 'invite-role', 'invite-withdraw');
     await expect(eRow).toHaveCount(0);
     await ownerPage.keyboard.press('Escape');
     const e = await browser.newContext();
@@ -989,15 +1119,21 @@ test.describe('invitations', () => {
     // The owner removes C, who has the project open; B keeps access
     await ownerPage.getByTestId('share-project').click();
     const cPerson = ownerPage.locator(`[data-testid="person-row"][data-to="${cEmail}"]`);
-    await cPerson.getByTestId('person-remove').click();
-    await expect(ownerPage.getByTestId('dialog-title')).toHaveText(`Remove ${cEmail}?`);
+    await roleMenu(ownerPage, cPerson, 'person-role', 'person-remove');
+    // the account's name over the address, and in the question
+    await expect(cPerson.getByTestId('person-name')).toHaveText('Carol');
+    await expect(ownerPage.getByTestId('dialog-title')).toHaveText('Remove Carol?');
     await ownerPage.getByTestId('dialog-cancel').click();
     await expect(cPerson).toBeVisible();
-    await cPerson.getByTestId('person-remove').click();
-    await expect(ownerPage.getByTestId('dialog-message')).toContainText(`${cEmail} loses access to “${name}” right away.`);
+    // focus is back on the role button, inside the dialog
+    await expect(cPerson.getByTestId('person-role')).toBeFocused();
+    await roleMenu(ownerPage, cPerson, 'person-role', 'person-remove');
+    await expect(ownerPage.getByTestId('dialog-message')).toContainText(`Carol loses access to “${name}” right away.`);
     await ownerPage.getByTestId('dialog-confirm').click();
-    await expect(ownerPage.locator('.toast', { hasText: `Removed ${cEmail}` })).toBeVisible();
-    await expect(ownerPage.getByTestId('person-name')).toHaveText([bEmail]);
+    await expect(ownerPage.locator('.toast', { hasText: 'Removed Carol' })).toBeVisible();
+    expect(await peopleOnList(ownerPage)).toEqual([bEmail]);
+    // the row is gone: focus moves to a neighbour, not onto the page
+    expect(await focusInShare(ownerPage)).toBe(true);
     expect((await c.request.get(`/api/projects/${proj.id}`)).status()).toBe(403);
     expect((await b.request.get(`/api/projects/${proj.id}`)).ok()).toBeTruthy();
     // C's open editor learns it on reconnecting, and leaves
@@ -1928,10 +2064,15 @@ test.describe('view-only sharing', () => {
     expect(field.width).toBeGreaterThan(role.width * 2);
     expect(role.x + role.width).toBeLessThanOrEqual(dialog.x + dialog.width);
     await page.getByTestId('share-emails').fill(rEmail);
-    await page.getByTestId('share-invite-role').selectOption('review');
-    await page.getByTestId('share-save').click();
+    await page.getByTestId('share-invite-role').click();
+    // each role says what it allows
+    await expect(page.getByTestId('role-review')).toContainText('Comment, suggest changes and typeset');
+    await expect(page.getByTestId('role-view')).toContainText('Read and typeset');
+    await page.getByTestId('role-review').click();
+    await expect(page.getByTestId('share-invite-role')).toHaveText('Can review');
+    await page.getByTestId('share-invite').click();
     await expect(page.getByTestId('share-invite-result')).toBeVisible();
-    await expect(page.locator(`[data-testid="invite-row"][data-to="${rEmail}"]`).getByTestId('invite-role')).toHaveValue('review');
+    await expect(page.locator(`[data-testid="invite-row"][data-to="${rEmail}"]`).getByTestId('invite-role')).toHaveText('Can review');
     await page.getByTestId('share-done').click();
     await acceptInvitation(reader.request, proj.id);
 
@@ -1961,10 +2102,11 @@ test.describe('view-only sharing', () => {
     // Can edit, from the owner's list of people
     await page.getByTestId('share-project').click();
     const row = page.locator(`[data-testid="person-row"][data-to="${rEmail}"]`);
-    await expect(row.getByTestId('person-role')).toHaveValue('review');
-    await row.getByTestId('person-role').selectOption('edit');
-    await expect(page.locator('.toast', { hasText: `${rEmail} can edit now` })).toBeVisible();
-    await page.getByTestId('share-close').click();
+    await expect(row.getByTestId('person-role')).toHaveText('Can review');
+    await roleMenu(page, row, 'person-role', 'role-edit');
+    await expect(page.locator('.toast', { hasText: 'Rhea Reader can edit now' })).toBeVisible();
+    await expect(row.getByTestId('person-role')).toHaveText('Can edit');
+    await page.getByTestId('share-done').click();
 
     // her open editor follows without a reload
     await expect(rp.getByTestId('view-only-note')).toHaveCount(0, { timeout: 15_000 });
@@ -2075,7 +2217,7 @@ test.describe('share dialog', () => {
 
     const invitee = uniq();
     await page.getByTestId('share-emails').fill(invitee);
-    await page.getByTestId('share-save').click();
+    await page.getByTestId('share-invite').click();
     const row = page.locator(`[data-testid="invite-row"][data-to="${invitee}"]`);
     await expect(row).toBeVisible();
     await page.waitForTimeout(3500);

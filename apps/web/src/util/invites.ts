@@ -70,7 +70,7 @@ const WHY: Record<NonNullable<InviteReport['reason']>, string> = {
   failed: 'The email could not be sent',
 };
 
-/** The lines the share dialog shows after a save that invited someone. */
+/** The lines the share dialog shows after an invite that reached someone new. */
 export function inviteSummary(added: string[], report: InviteReport): { sent: string | null; manual: string | null } {
   const emails = added.filter((a) => a.includes('@'));
   const orcids = added.filter((a) => !a.includes('@'));

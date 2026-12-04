@@ -242,7 +242,12 @@ test.describe('PDF pane header and states', () => {
       await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: DOC('Hello.') } });
       await openProject(page, id);
       await expect(page.getByTestId('pdf-empty-idle')).toHaveText('No PDF yet');
-      for (const t of ['jump-to-pdf', 'jump-to-source', 'pdf-download']) await expect(page.getByTestId(t)).toHaveAttribute('aria-disabled', 'true');
+      for (const t of ['jump-to-pdf', 'jump-to-source']) await expect(page.getByTestId(t)).toHaveAttribute('aria-disabled', 'true');
+      // the source downloads without a PDF; the PDF item says what it waits for
+      await page.getByTestId('pdf-download').click();
+      await expect(page.getByTestId('pdf-download-menu').getByTestId('download-pdf')).toHaveAttribute('aria-disabled', 'true');
+      await expect(page.getByTestId('pdf-download-menu').getByTestId('download-zip')).not.toHaveAttribute('aria-disabled', 'true');
+      await page.keyboard.press('Escape');
       await expect(page.getByTestId('zoom-menu')).toBeDisabled();
       // the page's place is kept, so the jumps do not move when a PDF arrives
       await expect(page.getByTestId('pdf-page-none')).toBeVisible();

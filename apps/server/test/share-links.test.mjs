@@ -79,6 +79,8 @@ eq((await json('GET', `/api/projects/${P}`, owner)).share, { mode: 'private', co
 await json('POST', `/api/projects/${P}/share`, owner, { collaborators: [ivy.email], previous: [] });
 await json('POST', `/api/invitations/${(await json('GET', '/api/invitations', ivy)).find((i) => i.project.id === P).id}/accept`, ivy);
 
+eq(await json('GET', `/api/projects/${P}/collaborators`, owner), [{ entry: ivy.email, name: 'Ivy' }], 'the owner sees the name of the account behind each entry');
+eq((await call('GET', `/api/projects/${P}/collaborators`, ivy)).statusCode, 403, 'nobody else sees whose addresses are on the list');
 eq((await call('POST', links, ivy, { role: 'edit' })).statusCode, 403, 'a collaborator cannot create links');
 eq((await call('POST', links, owner, { role: 'admin' })).statusCode, 400, 'a role is edit, review or view');
 eq((await call('POST', links, owner, { role: 'view', expiresAt: '2020-01-01T00:00:00Z' })).statusCode, 400, 'an expiry in the past is refused');

@@ -23,13 +23,18 @@ test.describe('the PDF preview across typesets', () => {
       await withoutAutoTypeset(page);
       await openProject(page, id);
       const download = page.getByTestId('pdf-download');
-      await expect(download).toBeDisabled();
+      const item = page.getByTestId('pdf-download-menu').getByTestId('download-pdf');
+      await download.click();
+      await expect(item).toHaveAttribute('aria-disabled', 'true');
+      await expect(item).toContainText('Typeset first');
+      await page.keyboard.press('Escape');
       await typeset(page);
       await expectTypesetOk(page);
-      await expect(download).toHaveAttribute('href', /\/api\/projects\/.+\/output\?.*path=.*main\.pdf/);
-      const file = page.waitForEvent('download');
       await download.click();
+      const file = page.waitForEvent('download');
+      await item.click();
       expect((await file).suggestedFilename()).toBe('Pane Download.pdf');
+      expect((await file).url()).toMatch(/\/api\/projects\/.+\/output\?.*path=.*main\.pdf/);
     } finally { await cleanup(request, id); }
   });
 

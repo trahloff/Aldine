@@ -587,6 +587,37 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   wrapped lines stop at about 100 characters and keep clear of the pane's
   edge, while the current line's band and clicks still span the pane. On a
   phone the fold column is gone and the numbers are narrower.
+- Share, from the same audit, is about who has access and nothing else:
+  - The invite field has its own **Invite** button and a role menu beside
+    it; roles, links and removals apply where they are chosen, and **Done**
+    closes the dialog. The policy paragraphs are gone: each role in its menu
+    says what it allows (edit: change the files; review: comment, suggest
+    changes and typeset; view: read and typeset).
+  - People with access are rows with a picture or initials, the account's
+    name over the address, and the role as a menu whose last item is
+    **Remove access**. The owner is the first row. Open and declined
+    invitations sit below with their state, a copy button for the invite
+    link, and Resend, Withdraw or Invite again in the same menu.
+  - **Create link** makes a Can review link and copies it; until it is
+    renamed it is named after when it was created and the end of its id
+    ("Link created 9 Dec, 14:05 · 3f9a"), which stays put when another link
+    is revoked. Each link is one
+    row with its role, expiry and how many joined, a copy button that turns
+    into a check, and a "…" menu for the role, Allow guests, the expiry (7, 30
+    or 90 days, a date of your choice, or none), Rename… (an empty name
+    clears it) and Revoke link. A link revoked in another window says so
+    when you copy or change it.
+  - **Done** with an address still in the field invites it first, and
+    stays open when the invite link has to be sent by hand. Focus
+    stays in the dialog after an action, and moves to the next row when one
+    goes away. Confirmations and toasts use the person's name.
+  - Someone who is not the owner sees who can share the project and can copy
+    its address.
+- Downloads moved from Share to the PDF pane: its Download button is a menu
+  with Download PDF, Download source (.zip), and the typeset's `main.bbl` and
+  `main.log` with the note that arXiv needs the `.bbl` the ZIP leaves out.
+  The source downloads before a first typeset. The palette has the same
+  items, and on a phone they are in the PDF's "…" menu.
 
 ### Fixed
 - The open-file tab strip is as tall as the preview's header beside it,

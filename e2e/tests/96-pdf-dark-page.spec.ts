@@ -14,7 +14,12 @@ test('Dark pages inverts the preview, keeps the file and stays on after a reload
     const toggle = page.getByTestId('pdf-dark-toggle');
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
     expect(await pageFilter(page)).toBe('none');
-    const href = await page.getByTestId('pdf-download').getAttribute('href');
+    const downloaded = async () => {
+      await page.getByTestId('pdf-download').click();
+      const [file] = await Promise.all([page.waitForEvent('download'), page.getByTestId('pdf-download-menu').getByTestId('download-pdf').click()]);
+      return file.url();
+    };
+    const href = await downloaded();
 
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
@@ -25,7 +30,7 @@ test('Dark pages inverts the preview, keeps the file and stays on after a reload
     expect(await page.locator('.pdf-page').first().evaluate((el) => getComputedStyle(el).boxShadow)).toBe('none');
     expect(await page.locator('.pdf-page-wrap').first().evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe('none');
     // a view setting: the download is the same file
-    expect(await page.getByTestId('pdf-download').getAttribute('href')).toBe(href);
+    expect(await downloaded()).toBe(href);
 
     await page.reload();
     await expect(page.locator('.pdf-page').first()).toBeVisible({ timeout: 60_000 });

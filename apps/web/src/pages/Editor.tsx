@@ -6,6 +6,7 @@ import { useToast, useToastDismiss } from '../components/Toast';
 import { useDialogs } from '../components/Dialogs';
 import { useAuth } from '../components/Auth';
 import ShareModal from '../components/ShareModal';
+import { downloadEntries, startDownload, useOutputFiles } from '../components/DownloadMenu';
 import ProjectUnavailable, { type ProjectLoadError } from '../components/ProjectUnavailable';
 import { forgetProjectResume } from '../util/projectResume';
 import About from '../components/About';
@@ -217,6 +218,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const [activeFile, setActiveFile] = useState<string | null>(null);
   const [tab, setTab] = useState<'files' | 'history' | string>('files');
   const [compile, setCompile] = useState<CompileState>({ status: 'idle', result: null });
+  const outputs = useOutputFiles(compile.result?.pdfUrl || null);
   /** Whether there are pages to zoom and jump in (hasPdf below), for
    *  callbacks that outlive a render. */
   const pdfOnHand = useRef(false);
@@ -2117,7 +2119,15 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           ? { id: 'layout-editor', group: 'View', title: 'Show the editor', keywords: 'layout code source', run: () => setPhoneView('editor') }
           : { id: 'layout-pdf', group: 'View', title: 'Show the PDF', keywords: 'layout preview', run: () => setPhoneView('pdf') }]
         : LAYOUTS.filter((l) => l.id !== shown).map((l) => ({ id: `layout-${l.id}`, group: 'View', title: l.title, keywords: 'layout preview pane split', run: () => chooseLayout(l.id) }))),
-      { id: 'download-zip', group: 'Project', title: `Download the project source as ZIP (${branch})`, run: () => { window.location.assign(api.archiveUrl(id, branch)); } },
+      {
+        id: 'download-pdf', group: 'Project', title: 'Download PDF', keywords: 'save export',
+        run: () => { const url = compile.result?.pdfUrl; if (url) startDownload(url, pdfFileName(project?.name ?? '')); else toast(NO_PDF, 'info', NO_PDF_TOAST); },
+      },
+      { id: 'download-zip', group: 'Project', title: `Download source (.zip, ${branch})`, keywords: 'save export archive overleaf', run: () => startDownload(api.archiveUrl(id, branch)) },
+      ...outputs.map((f) => ({
+        id: `download-${f.name}`, group: 'Project', title: `Download ${f.name}`,
+        keywords: f.name.endsWith('.bbl') ? 'bibliography arxiv submission output' : 'typesetting log output', run: () => startDownload(f.url, f.name),
+      })),
       {
         id: 'make-copy', group: 'Project', title: 'Make a copy of this project', keywords: 'duplicate copy fork', run: async () => {
           try {
@@ -2130,7 +2140,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           }
         },
       },
-      { id: 'share', group: 'Project', title: 'Share or download the PDF…', run: () => setShareOpen(true) },
+      { id: 'share', group: 'Project', title: 'Share…', keywords: 'invite collaborators people link access', run: () => setShareOpen(true) },
       ...(!asGuest ? [{ id: 'presubmission', group: 'Project', title: 'Check before submission…', keywords: 'submit submission hidden text white invisible prompt injection sign off venue', run: () => setPresubOpen(true) }] : []),
       { id: 'about', group: 'View', title: 'About Aldine and its source code', run: () => setAboutOpen(true) },
       { id: 'connect-claude', group: 'View', title: 'Connect Claude or ChatGPT (MCP connector)…', run: () => setConnectOpen(true) },
@@ -2259,7 +2269,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     // Someone here on a share link may not reconfigure the project: these would only be refused.
     if (authEnabled && project && !project.isMember) return cmds.filter((c) => !VISITOR_REFUSES.has(c.id) && !c.id.startsWith('engine-'));
     return cmds;
-  }, [pluginCommands, files, activeFile, id, branch, auto, spellcheck, vim, toggleVim, changeMarks, toggleChangeMarks, doCompile, toggleAuto, jumpToPdf, jumpToSource, compile.result != null, setEngine, setStopOnFirstError, project?.stopOnFirstError, setManualCommits, project?.manualCommits, project?.remote, project?.readOnly, project?.isOwner, project?.isMember, authEnabled, insertAtCursor, loadFiles, loadProject, toast, ignored, setIgnored, draftTypeset, startComment, keys.typeset, keys.jump, keys.comment, keys.search, openSearch, sidebarHidden, setSidebar, mode, paneMode, appearance, reviewClaudeEdits, onDeleted, identity, project?.rootFile, project?.canEdit, project?.role, previewing, phone, shown, formatDocument, asGuest]);
+  }, [pluginCommands, files, activeFile, id, branch, auto, spellcheck, vim, toggleVim, changeMarks, toggleChangeMarks, doCompile, toggleAuto, jumpToPdf, jumpToSource, compile.result != null, compile.result?.pdfUrl, outputs, setEngine, setStopOnFirstError, project?.stopOnFirstError, setManualCommits, project?.manualCommits, project?.remote, project?.readOnly, project?.isOwner, project?.isMember, authEnabled, insertAtCursor, loadFiles, loadProject, toast, ignored, setIgnored, draftTypeset, startComment, keys.typeset, keys.jump, keys.comment, keys.search, openSearch, sidebarHidden, setSidebar, mode, paneMode, appearance, reviewClaudeEdits, onDeleted, identity, project?.rootFile, project?.canEdit, project?.role, previewing, phone, shown, formatDocument, asGuest]);
 
   // TeX's sign-off ("Emergency stop", "Fatal error occurred") after a real
   // error is said in that error's hint instead of listed as one more.
@@ -2410,6 +2420,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const canSync = !authEnabled || !!project.isMember;
   // Access exists only with sign-in, and only the owner may change it.
   const canManageSharing = authEnabled && !!project.isOwner;
+  const downloads = { projectId: id, branch, pdfUrl: compile.result?.pdfUrl || null, pdfName: pdfFileName(project.name), outputs };
   // "Can view": the files are as read-only as a showcase's, comments are not.
   const viewOnly = authEnabled && project.canEdit === false && !project.readOnly;
   const locked = !!project.readOnly || viewOnly;
@@ -2557,7 +2568,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             <div className="toolbar__presence">
               <Presence rows={presenceRows(users, peers, activeFile, identity)} onJump={jumpToPeer} />
             </div>
-            <button className="btn btn--ghost toolbar__wide" onClick={() => setShareOpen(true)} data-testid="share-project" data-tip={canManageSharing ? 'Invite collaborators, share by link, download the PDF or the source' : 'Download the PDF or the source'}>Share</button>
+            <button className="btn btn--ghost toolbar__wide" onClick={() => setShareOpen(true)} data-testid="share-project" data-tip={canManageSharing ? 'Invite people and share links' : 'Who can share this project'}>Share</button>
             <button className="btn btn--ghost btn--icon toolbar__wide" onClick={() => setSettingsOpen(true)} aria-label="Project settings" data-testid="project-settings-open" data-tip="Project settings: compiler, main document, TeX Live"><IconGear /></button>
             {!noComments && (
               <button className="btn btn--ghost btn--icon toolbar__wide" onClick={startComment} aria-label="Comment" data-testid="add-comment" {...tip('Comment on the selected text', chordFor('comment'))}>
@@ -3357,11 +3368,19 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               >
                 <IconMoon />
               </button>
-              {compile.result?.pdfUrl ? (
-                <a className="btn btn--ghost btn--small btn--icon pdf-download" href={compile.result.pdfUrl} download={pdfFileName(project.name)} data-tip="Download the PDF" aria-label="Download the PDF" data-testid="pdf-download"><IconDownload /></a>
-              ) : (
-                <button className="btn btn--ghost btn--small btn--icon pdf-download" aria-disabled="true" onClick={() => toast(NO_PDF, 'info', NO_PDF_TOAST)} data-tip={NO_PDF} aria-label="Download the PDF" data-testid="pdf-download"><IconDownload /></button>
-              )}
+              <MenuButton
+                className="btn btn--ghost btn--small btn--icon pdf-download"
+                label="Download"
+                ariaLabel="Download"
+                tip="Download the PDF, the source or the files arXiv asks for"
+                placement="bottom-end"
+                testId="pdf-download"
+                menuTestId="pdf-download-menu"
+                sheetTitle="Download"
+                items={() => downloadEntries(downloads)}
+              >
+                <IconDownload />
+              </MenuButton>
             </div>
             {phone && (
               // a phone's row holds the status, the page and the Editor/PDF switch: the other controls are in here
@@ -3386,20 +3405,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                     { id: 'zoom-fit', label: `Fit width (now ${zoomText})`, onSelect: () => zoomPdf(0), testId: 'pdf-more-zoom-fit' },
                     { id: 'dark', label: 'Dark pages', role: 'checkbox', checked: darkPage, onSelect: toggleDarkPage, testId: 'pdf-more-dark' },
                     { kind: 'separator' },
-                    {
-                      id: 'download',
-                      label: 'Download the PDF',
-                      disabled: !compile.result?.pdfUrl,
-                      testId: 'pdf-more-download',
-                      onSelect: () => {
-                        const a = document.createElement('a');
-                        a.href = compile.result!.pdfUrl!;
-                        a.download = pdfFileName(project.name);
-                        document.body.appendChild(a);
-                        a.click();
-                        a.remove();
-                      },
-                    },
+                    ...downloadEntries(downloads).map((e) => (e.kind === 'hint' || e.kind === 'separator' ? e : { ...e, testId: `pdf-more-${'testId' in e ? e.testId : e.id}` } as MenuEntry)),
+                    { kind: 'separator' },
                     { id: 'auto', label: 'Typeset as you type', role: 'checkbox', checked: auto, onSelect: toggleAuto, testId: 'pdf-more-auto' },
                   ];
                 }}
@@ -3555,7 +3562,6 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         <ShareModal
           project={project}
           canManage={canManageSharing}
-          downloads={{ branch, pdfUrl: compile.result?.pdfUrl || null }}
           onClose={() => setShareOpen(false)}
           onSaved={(updated) => { setShareOpen(false); setProject((prev) => (prev ? { ...prev, share: updated.share } : prev)); }}
         />

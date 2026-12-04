@@ -53,17 +53,17 @@ test.describe('download a project as ZIP', () => {
     } finally { await cleanup(request, id); }
   });
 
-  test('the share dialog offers the download and the browser saves a .zip', async ({ page, request }) => {
-    const id = await createPaperProject(request, 'Zip From Share');
+  test('the PDF pane download menu saves the source as a .zip', async ({ page, request }) => {
+    const id = await createPaperProject(request, 'Zip From Pane');
     try {
       await openProject(page, id);
-      await page.getByTestId('share-project').click();
-      const link = page.getByTestId('download-zip');
-      await expect(link).toBeVisible();
-      await expect(link).toHaveAttribute('href', /\/api\/projects\/.+\/archive\?branch=main$/);
-      const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
+      await page.getByTestId('pdf-download').click();
+      const item = page.getByTestId('pdf-download-menu').getByTestId('download-zip');
+      await expect(item).toHaveText('Download source (.zip)');
+      const [download] = await Promise.all([page.waitForEvent('download'), item.click()]);
+      expect(download.url()).toMatch(/\/api\/projects\/.+\/archive\?branch=main$/);
       // Browsers prefer the UTF-8 name over the ASCII fallback in the header.
-      expect(download.suggestedFilename()).toBe('Zip From Share.zip');
+      expect(download.suggestedFilename()).toBe('Zip From Pane.zip');
       const saved = await download.path();
       expect(saved).toBeTruthy();
       const entries = unzip(fs.readFileSync(saved!));
