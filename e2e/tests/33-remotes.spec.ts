@@ -116,8 +116,13 @@ test.describe('remote providers on Home', () => {
     };
     let link = await connectForm('new-from-github', 'github');
     await expect(link).toHaveText('Create a token on github.com');
-    await expect(link).toHaveAttribute('href', 'https://github.com/settings/tokens/new?scopes=repo&description=Aldine');
+    // fine-grained, permissions filled in; a classic repo-scope token is the alternative
+    await expect(link).toHaveAttribute('href', 'https://github.com/settings/personal-access-tokens/new?name=Aldine&description=Aldine+sync&administration=write&contents=write&pull_requests=write&members=read');
     await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link.locator('..')).toContainText('Set Resource owner to the account or organisation your papers will live under');
+    const classic = page.getByTestId('github-alt-token-page');
+    await expect(classic).toHaveText('use a classic token with the repo scope');
+    await expect(classic).toHaveAttribute('href', 'https://github.com/settings/tokens/new?scopes=repo&description=Aldine');
     // one repository: a fine-grained token, limited to it
     await page.getByTestId('github-single').click();
     const githubSingle = page.getByTestId('github-single-token-page');
@@ -130,7 +135,8 @@ test.describe('remote providers on Home', () => {
     await expect(page.getByTestId('github-selfhosted-toggle').locator('..')).toHaveText('Using GitHub Enterprise Server?');
     await page.getByTestId('github-baseurl').fill('https://github.example.edu');
     await expect(link).toHaveText('Create a token on github.example.edu');
-    await expect(link).toHaveAttribute('href', 'https://github.example.edu/settings/tokens/new?scopes=repo&description=Aldine');
+    await expect(link).toHaveAttribute('href', 'https://github.example.edu/settings/personal-access-tokens/new?name=Aldine&description=Aldine+sync&administration=write&contents=write&pull_requests=write&members=read');
+    await expect(classic).toHaveAttribute('href', 'https://github.example.edu/settings/tokens/new?scopes=repo&description=Aldine');
 
     link = await connectForm('new-from-gitlab', 'gitlab');
     await expect(link).toHaveAttribute('href', 'https://gitlab.com/-/user_settings/personal_access_tokens?name=Aldine&scopes=api');
@@ -697,6 +703,16 @@ test.describe('GitLab sync', () => {
       await page.getByTestId('gitlab-connect').click();
     }
     await expect(nameInput).toBeVisible();
+    // a long name is cut short inside the dialog, not pushed past its edge with Cancel
+    const long = `a-very${'-very'.repeat(15)}-long-name`;
+    await nameInput.fill(long);
+    const submit = page.getByTestId('publish-submit');
+    await expect(submit).toHaveAttribute('title', `Publish to GitLab as ${long}`);
+    const box = (await modal.boundingBox())!;
+    for (const b of [await submit.boundingBox(), await modal.getByRole('button', { name: 'Cancel' }).boundingBox()]) {
+      expect(b!.x).toBeGreaterThanOrEqual(box.x);
+      expect(b!.x + b!.width).toBeLessThanOrEqual(box.x + box.width);
+    }
     await nameInput.fill('my-new-paper');
     await expect(page.getByTestId('publish-submit')).toContainText('Publish to GitLab as my-new-paper');
     await page.getByTestId('publish-submit').click();

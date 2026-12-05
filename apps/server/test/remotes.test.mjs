@@ -115,7 +115,7 @@ eq([github.id, github.label, github.changeRequestLabel, github.selfHosted], ['gi
 eq([gitlab.gitlab.id, gitlab.gitlab.label, gitlab.gitlab.changeRequestLabel, gitlab.gitlab.selfHosted], ['gitlab', 'GitLab', 'merge request', true], 'gitlab descriptor');
 check(typeof gitlab.gitlab.normalizeBaseUrl === 'function' && typeof github.normalizeBaseUrl === 'function', 'GitLab and GitHub (Enterprise Server) take a base URL');
 // the copy the generic routes interpolate lives on the provider, never in routes.ts
-eq([github.tokenScopeHint, github.pathHint, github.baseUrlExample], ['repo scope', 'Expected "owner/repo"', undefined], 'github hints');
+eq([github.tokenScopeHint, github.pathHint, github.baseUrlExample], ['the repo scope (a classic token) or Administration and Contents: read and write (a fine-grained token)', 'Expected "owner/repo"', undefined], 'github hints');
 eq([gitlab.gitlab.tokenScopeHint, gitlab.gitlab.pathHint, gitlab.gitlab.baseUrlExample], ['the api scope', 'Expected a project path like "group/project"', undefined], 'gitlab hints');
 
 // ---------- instanceOrigin / checkCloneUrl: git only ever talks to the connection's instance ----------

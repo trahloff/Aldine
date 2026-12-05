@@ -35,6 +35,13 @@ function remoteSays(message: string): string {
     .replace(/[.\s]+$/, '');
 }
 
+/** The `message` of a `<Label> API <status>: <json>` error; '' when the body is not JSON (or was cut short). */
+function apiSays(message: string): string {
+  let said: unknown;
+  try { said = JSON.parse(message.slice(message.indexOf('{')))?.message; } catch { return ''; }
+  return typeof said === 'string' ? said.replace(/[.\s]+$/, '').trim() : '';
+}
+
 /** Every `remote:` line the host printed, trimmed and capped: a hook's whole explanation. */
 function remoteDetail(message: string): string {
   return message.split('\n')
@@ -123,7 +130,8 @@ export function explainCreateRepoFailure(err: unknown, ctx: CreateRepoContext): 
     return { status: 409, code: 'name-taken', error: `${ctx.owner} already has a repository called ${ctx.name} on ${ctx.label}. Pick another name.` };
   }
   if (err.status === 403) {
-    return { status: 403, code: 'no-create', error: `This ${ctx.label} token cannot create a repository in ${ctx.owner}. Check it has ${ctx.scopeHint}, or pick another owner.` };
+    const said = apiSays(m);
+    return { status: 403, code: 'no-create', error: `This ${ctx.label} token cannot create a repository in ${ctx.owner}${said ? ` (${ctx.label}: ${said})` : ''}. Check it has ${ctx.scopeHint}, or pick another owner.` };
   }
   return null;
 }

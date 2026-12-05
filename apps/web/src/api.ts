@@ -878,7 +878,7 @@ export const api = {
   remoteDisconnect: (p: RemoteProviderId) => req<{ ok: boolean }>(`/api/remotes/${p}/disconnect`, { method: 'POST' }),
   /** The projects this account linked to `p`, which a Disconnect stops syncing for people without their own connection. */
   remoteLinkedProjects: (p: RemoteProviderId) => req<Array<{ id: string; name: string; autopush: boolean }>>(`/api/remotes/${p}/linked`),
-  remoteOwners: (p: RemoteProviderId) => req<{ owners: RemoteOwner[] }>(`/api/remotes/${p}/owners`),
+  remoteOwners: (p: RemoteProviderId) => req<{ owners: RemoteOwner[]; hint?: string }>(`/api/remotes/${p}/owners`),
   /** Without `q` the first page of the user's repositories; with it, the host's own search (an exact owner/repo is looked up directly). */
   remoteRepos: async (p: RemoteProviderId, q?: string): Promise<RemoteRepo[]> => {
     const res = await fetch(withBase(`/api/remotes/${p}/repos${q ? `?q=${encodeURIComponent(q)}` : ''}`));
