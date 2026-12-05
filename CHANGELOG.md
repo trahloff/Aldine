@@ -161,8 +161,7 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   appears even without the organisation permission Members: read, and the
   personal account is no longer offered when the token cannot use it. When
   the owner cannot be told, the dialog says what an organisation needs. A
-  refused repository creation (403 or 404) gives GitHub's reason and asks
-  whether the token may act for that owner.
+  refused repository creation (403) gives the host's own reason.
 - The Publish dialog's **Publish as owner/repo** button stays inside the
   dialog with a long repository name: the label is cut short with an
   ellipsis, the whole of it in the tooltip, and Cancel stays in view.

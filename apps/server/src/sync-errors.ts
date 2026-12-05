@@ -35,12 +35,11 @@ function remoteSays(message: string): string {
     .replace(/[.\s]+$/, '');
 }
 
-/** The `message` of a `<Label> API <status>: <json>` error; '' for a bare "Not Found" or a body that is not JSON (or was cut short). */
+/** The `message` of a `<Label> API <status>: <json>` error; '' when the body is not JSON (or was cut short). */
 function apiSays(message: string): string {
   let said: unknown;
   try { said = JSON.parse(message.slice(message.indexOf('{')))?.message; } catch { return ''; }
-  if (typeof said !== 'string' || /^not found$/i.test(said.trim())) return '';
-  return said.replace(/[.\s]+$/, '').trim();
+  return typeof said === 'string' ? said.replace(/[.\s]+$/, '').trim() : '';
 }
 
 /** Every `remote:` line the host printed, trimmed and capped: a hook's whole explanation. */
@@ -130,10 +129,9 @@ export function explainCreateRepoFailure(err: unknown, ctx: CreateRepoContext): 
   if ((err.status === 422 && /name already exists/i.test(m)) || (err.status === 400 && /has already been taken/i.test(m)) || (err.status === 409 && /already exists/i.test(m))) {
     return { status: 409, code: 'name-taken', error: `${ctx.owner} already has a repository called ${ctx.name} on ${ctx.label}. Pick another name.` };
   }
-  // A 404 is how GitHub answers for an organisation a fine-grained token is not bound to.
-  if (err.status === 403 || err.status === 404) {
+  if (err.status === 403) {
     const said = apiSays(m);
-    return { status: 403, code: 'no-create', error: `This ${ctx.label} token cannot create a repository in ${ctx.owner}${said ? ` (${ctx.label}: ${said})` : ''}. Check it has ${ctx.scopeHint} and may act for ${ctx.owner}, or pick another owner.` };
+    return { status: 403, code: 'no-create', error: `This ${ctx.label} token cannot create a repository in ${ctx.owner}${said ? ` (${ctx.label}: ${said})` : ''}. Check it has ${ctx.scopeHint}, or pick another owner.` };
   }
   return null;
 }
