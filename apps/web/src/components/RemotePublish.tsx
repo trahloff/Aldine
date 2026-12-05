@@ -23,7 +23,7 @@ export default function RemotePublish({ projectId, projectName, initialProvider,
   // the name field takes focus when the dialog opens, not when the host changes under the keyboard
   const hostChosen = useRef(false);
   const [statusOf, setStatusOf] = useState<{ provider: RemoteProviderId; status: RemoteStatus } | null>(null);
-  const [ownersOf, setOwnersOf] = useState<{ provider: RemoteProviderId; owners: RemoteOwner[] } | null>(null);
+  const [ownersOf, setOwnersOf] = useState<{ provider: RemoteProviderId; owners: RemoteOwner[]; hint?: string } | null>(null);
   const [owner, setOwner] = useState('');
   const [name, setName] = useState(slug(projectName));
   const [priv, setPriv] = useState(true);
@@ -57,9 +57,17 @@ export default function RemotePublish({ projectId, projectName, initialProvider,
     if (!provider || !connectedLogin) return;
     const p = provider;
     setOwner('');
-    api.remoteOwners(p).then((r) => { if (providerRef.current === p) setOwnersOf({ provider: p, owners: r.owners }); }).catch(() => {});
+    api.remoteOwners(p).then((r) => {
+      if (providerRef.current !== p) return;
+      setOwnersOf({ provider: p, owners: r.owners, hint: r.hint });
+      // A token bound to an organisation does not list the account: its first owner is the default.
+      if (r.owners.length && !r.owners.some((o) => o.path === connectedLogin)) setOwner(r.owners[0].path);
+    }).catch(() => {});
   }, [provider, connectedLogin]);
   const owners = ownersOf?.provider === provider ? ownersOf.owners : [];
+  const ownersHint = ownersOf?.provider === provider ? ownersOf.hint : undefined;
+  // One owner that is not the account (a token bound to an organisation) is shown too, so the dialog names it.
+  const showOwners = owners.length > 1 || (owners.length === 1 && owners[0].path !== connectedLogin);
   // The account's own namespace is the default and is sent as no namespace at all.
   const namespace = owner && owner !== connectedLogin ? owner : undefined;
 
@@ -135,7 +143,7 @@ export default function RemotePublish({ projectId, projectName, initialProvider,
               <button className="btn btn--text btn--small" onClick={() => setReplacing(!replacing)} data-testid={`${provider}-replace-token`}>Replace token</button>
             </p>
             {replacing && <RemoteConnectForm key={provider} provider={provider} status={status} onConnected={async () => { setReplacing(false); await loadStatus(provider); }} returnTo={`/p/${projectId}`} reopen="publish" />}
-            {owners.length > 1 && (
+            {showOwners && (
               <>
                 <label htmlFor="publish-owner" style={{ display: 'block', margin: '10px 0 4px', color: 'var(--text-2)', fontSize: 'var(--text-s)' }}>Owner</label>
                 <select id="publish-owner" className="input" style={{ width: '100%' }} value={owner || connectedLogin || ''} onChange={(e) => setOwner(e.target.value)} data-testid="publish-owner">
@@ -145,6 +153,7 @@ export default function RemotePublish({ projectId, projectName, initialProvider,
                 </select>
               </>
             )}
+            {ownersHint && <p className="modal__sub" style={{ margin: '8px 0 0', fontSize: 'var(--text-s)' }} data-testid="publish-owner-hint">{ownersHint}</p>}
             <label style={{ display: 'block', margin: '10px 0 4px', color: 'var(--text-2)', fontSize: 'var(--text-s)' }}>Repository name</label>
             <input ref={nameRef} className="input" style={{ width: '100%' }} value={name} data-testid="publish-repo-name" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && publish()} autoFocus={!hostChosen.current} />
             <label style={{ display: 'flex', alignItems: 'center', gap: 7, margin: '10px 0 0', fontSize: 'var(--text-m)', cursor: 'pointer' }}>
@@ -153,8 +162,8 @@ export default function RemotePublish({ projectId, projectName, initialProvider,
             </label>
             <div className="modal__row" style={{ marginTop: 16 }}>
               <button className="btn" onClick={onClose}>Cancel</button>
-              <button className="btn btn--primary" onClick={publish} disabled={busy === 'publish'} data-testid="publish-submit">
-                {busy === 'publish' ? 'Publishing…' : submitLabel()}
+              <button className="btn btn--primary remote-publish__submit" onClick={publish} disabled={busy === 'publish'} title={busy === 'publish' ? undefined : submitLabel()} data-testid="publish-submit">
+                <span>{busy === 'publish' ? 'Publishing…' : submitLabel()}</span>
               </button>
             </div>
           </>

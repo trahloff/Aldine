@@ -130,8 +130,10 @@ for (const [status, body] of [
   eq(r?.error, 'octo already has a repository called paper on GitHub. Pick another name.', 'names owner and name');
 }
 eq(explainCreateRepoFailure(new RemoteApiError('GitHub API 403: {"message":"You need admin access to the organization before adding a repository to it."}', 403), { ...repo, owner: 'acme' })?.error,
-  'This GitHub token cannot create a repository in acme. Check it has repo scope, or pick another owner.', 'an owner the token may not create in');
-eq(explainCreateRepoFailure(new RemoteApiError('GitHub API 404: {"message":"Not Found"}', 404), repo), null, 'a 404 keeps the route message');
+  'This GitHub token cannot create a repository in acme (GitHub: You need admin access to the organization before adding a repository to it). Check it has repo scope and may act for acme, or pick another owner.', 'an owner the token may not create in, with the host\'s reason');
+eq(explainCreateRepoFailure(new RemoteApiError('GitHub API 404: {"message":"Not Found"}', 404), { ...repo, owner: 'acme' })?.error,
+  'This GitHub token cannot create a repository in acme. Check it has repo scope and may act for acme, or pick another owner.', 'a 404 (an owner a fine-grained token is not bound to) is the same refusal, without "Not Found"');
+eq(explainCreateRepoFailure(new RemoteApiError('GitHub API 403: <html>', 403), repo)?.code, 'no-create', 'a body that is not JSON still explains');
 eq(explainCreateRepoFailure(new Error('boom'), repo), null, 'not a host answer → null');
 
 // ---- pull and merge requests ----

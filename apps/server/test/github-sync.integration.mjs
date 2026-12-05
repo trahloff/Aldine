@@ -30,6 +30,11 @@ const mock = http.createServer(async (req,res)=>{ res.setHeader('content-type','
     if (b.name==='hello') { res.statusCode=422; return res.end(JSON.stringify({ message:'Repository creation failed.', errors:[{ resource:'Repository', code:'custom', field:'name', message:'name already exists on this account' }] })); }
     res.statusCode=201; return res.end(JSON.stringify({ ...repoJson, full_name:`tester/${b.name}`, name:b.name, owner:{login:'tester'}, clone_url:`file://${userBare}` }));
   }
+  // fine-grained tokens: one bound to the acme organisation without Members: read, one whose owner cannot be told
+  const fineGrained = /^Bearer github_pat_(org|blank)$/.exec(req.headers.authorization || '')?.[1];
+  if (fineGrained && req.url.startsWith('/user/orgs')) return res.end('[]');
+  if (fineGrained==='org' && req.url.startsWith('/user/repos?')) return res.end(JSON.stringify([{ ...farJson, private:true }, { ...repoJson, full_name:'tester/public-notes', name:'public-notes', owner:{login:'tester'} }]));
+  if (fineGrained==='blank' && req.url.startsWith('/user/repos?')) return res.end('[]');
   if (req.url==='/user') return res.end(JSON.stringify({login:'tester',name:'Tester'}));
   if (req.url.startsWith('/user/repos')) return res.end(JSON.stringify([repoJson]));
   if (req.url.startsWith('/user/orgs')) return res.end(JSON.stringify([{login:'acme'}]));
@@ -218,6 +223,17 @@ check(r.statusCode===400 && J(r).code==='no-connection' && J(r).error==='Connect
 // publish: where to, a name already in use, and an organisation
 r = await app.inject({url:'/api/github/owners'});
 check(JSON.stringify(J(r).owners)===JSON.stringify([{path:'tester',kind:'user'},{path:'acme',kind:'org'}]), 'owners: the account, then its organisations: '+r.body);
+check(J(r).hint===undefined, 'a classic token gets no hint: '+r.body);
+// a fine-grained token bound to an organisation: only that organisation, though /user/orgs is empty
+r = await app.inject({method:'POST',url:'/api/github/connect',payload:{token:'github_pat_org'}});
+check(r.statusCode===200, 'fine-grained connect: '+r.body);
+r = await app.inject({url:'/api/github/owners'});
+check(JSON.stringify(J(r).owners)===JSON.stringify([{path:'acme',kind:'org'}]) && J(r).hint===undefined, 'owners: the resource owner its private repositories share, not the account: '+r.body);
+// one whose resource owner cannot be told: the account, and a sentence on what an organisation needs
+r = await app.inject({method:'POST',url:'/api/github/connect',payload:{token:'github_pat_blank'}});
+r = await app.inject({url:'/api/github/owners'});
+check(JSON.stringify(J(r).owners)===JSON.stringify([{path:'tester',kind:'user'}]) && /Members: read-only/.test(J(r).hint), 'owners: the account, with a hint: '+r.body);
+r = await app.inject({method:'POST',url:'/api/github/connect',payload:{token:'fake'}});
 r = await app.inject({method:'POST',url:'/api/projects',payload:{name:'Taken'}});
 const taken = J(r).id;
 r = await app.inject({method:'POST',url:`/api/projects/${taken}/remote/link`,payload:{provider:'github',name:'hello'}});

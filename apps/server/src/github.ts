@@ -4,7 +4,7 @@ import { jsonRequest, normalizeInstanceUrl, type RemoteConnection, type RemoteOw
 /**
  * GitHub, github.com or a GitHub Enterprise Server, as a remote provider.
  * The token comes from either an OAuth "connect" with repo scope or a pasted
- * PAT.
+ * PAT, classic (repo scope) or fine-grained (one resource owner).
  *
  * Which instance: a PAT connection may carry its own `baseUrl` (an Enterprise
  * Server, `https://<host>`); OAuth connections and the rest use GITHUB_URL
@@ -57,6 +57,21 @@ function mapRepo(r: any): RemoteRepo {
   };
 }
 
+/** GitHub's fine-grained personal access tokens; classic ones start `ghp_`, OAuth ones `gho_`. */
+function isFineGrained(token: string): boolean {
+  return token.startsWith('github_pat_');
+}
+
+/** The one account owning every repository a fine-grained token sees, its
+ *  private ones when it sees any (a public repository of another owner is
+ *  readable by every token), or null when they do not agree on one. */
+async function resourceOwner(conn: RemoteConnection): Promise<string | null> {
+  const repos = ((await api(conn, '/user/repos?per_page=100')) as any[] || []).map(mapRepo);
+  const mine = repos.some((r) => r.private) ? repos.filter((r) => r.private) : repos;
+  const holders = new Set(mine.map((r) => r.owner).filter(Boolean));
+  return holders.size === 1 ? [...holders][0] : null;
+}
+
 /** `owner/repo` → API path segment; anything else is refused before it reaches the network. */
 function repoPath(fullName: string): string {
   const parts = fullName.split('/');
@@ -69,7 +84,7 @@ export const github: RemoteProvider = {
   label: 'GitHub',
   changeRequestLabel: 'pull request',
   selfHosted: true,
-  tokenScopeHint: 'repo scope',
+  tokenScopeHint: 'the repo scope (a classic token) or Administration and Contents: read and write (a fine-grained token)',
   pathHint: 'Expected "owner/repo"',
   normalizeBaseUrl,
   instanceOrigin(conn) { return new URL(conn.baseUrl || instanceUrl()).origin; },
@@ -158,9 +173,23 @@ export const github: RemoteProvider = {
     return list?.[0] ? { url: list[0].html_url, number: list[0].number } : null;
   },
 
+  /** A classic token or OAuth: the account, then the organisations it
+   *  belongs to. A fine-grained token acts for one resource owner only, and
+   *  GitHub has no endpoint that names it; its private repositories all
+   *  belong to it, so when they share one owner that owner is the only one
+   *  offered. That also finds an organisation `/user/orgs` leaves out, which
+   *  it does for a fine-grained token without the organisation permission
+   *  Members: read. */
   async listOwners(conn) {
+    const holder = isFineGrained(conn.token) ? await resourceOwner(conn).catch(() => null) : null;
+    if (holder) return [holder.toLowerCase() === conn.login.toLowerCase() ? { path: conn.login, kind: 'user' } : { path: holder, kind: 'org' }];
     const orgs = (await api(conn, '/user/orgs?per_page=100')) as Array<{ login: string }>;
     return [{ path: conn.login, kind: 'user' }, ...(orgs || []).map((o): RemoteOwner => ({ path: o.login, kind: 'org' }))];
+  },
+
+  ownersHint(conn, owners) {
+    if (!isFineGrained(conn.token) || owners.some((o) => o.kind !== 'user')) return undefined;
+    return 'This fine-grained token publishes only under its resource owner. For an organisation, create a token with the organisation as resource owner and the organisation permission Members: read-only, so it is listed here.';
   },
 
   tokenUrl(cloneUrl, token) {

@@ -154,6 +154,18 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   commit, the client it came through.
 
 ### Fixed
+- Publish to GitHub with a **fine-grained token** offers the owner the
+  token can create repositories in. A fine-grained token acts for one
+  resource owner: when its private repositories all belong to one account or
+  organisation, only that owner is listed and chosen, so an organisation
+  appears even without the organisation permission Members: read, and the
+  personal account is no longer offered when the token cannot use it. When
+  the owner cannot be told, the dialog says what an organisation needs. A
+  refused repository creation (403 or 404) gives GitHub's reason and asks
+  whether the token may act for that owner.
+- The Publish dialog's **Publish as owner/repo** button stays inside the
+  dialog with a long repository name: the label is cut short with an
+  ellipsis, the whole of it in the tooltip, and Cancel stays in view.
 - The open-file tab strip is as tall as the preview's header beside it,
   so the two bars end on one line across the split (#437).
 - Enter on a line ending in `\begin{…}` closes the environment after its
@@ -209,6 +221,12 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   page when one is tapped.
 
 ### Changed
+- GitHub's **Create a token** link opens the **fine-grained** token page
+  with Administration, Contents and Pull requests (read and write) and
+  organisation Members (read) filled in, and says to pick the account or
+  organisation your papers live under as resource owner. A classic token
+  with the repo scope, which reaches every repository of the account and
+  its organisations, is the second link.
 - The "publish to a git host" hint shows once per browser instead of once per
   project, so it no longer covers buttons on every new project.
 - Sign-in: the card's title is its heading again (it was drawn as a grey

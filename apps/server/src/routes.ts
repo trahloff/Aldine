@@ -3595,13 +3595,18 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   });
 
   // Where Publish may create the repository: the account, then its
-  // organisations or groups. A host that will not list them (a Gitea token
-  // without read:organization) leaves the account alone.
+  // organisations or groups, or only the owner a fine-grained GitHub token is
+  // bound to. A host that will not list them (a Gitea token without
+  // read:organization) leaves the account alone.
   providerRoute('get', 'owners', async (p, req, reply) => {
     if (requireSignIn(req, reply)) return;
     const conn = await remotes.getConnection(remoteUserId(req), p.id);
     if (!conn) return reply.code(400).send({ error: `${p.label} is not connected` });
-    try { return { owners: await p.listOwners(conn) }; }
+    try {
+      const owners = await p.listOwners(conn);
+      const hint = p.ownersHint?.(conn, owners);
+      return { owners, ...(hint ? { hint } : {}) };
+    }
     catch (err: any) {
       if (err instanceof remotes.RemoteApiError && err.status === 401) return upstreamError(reply, err, p.label);
       return { owners: [{ path: conn.login, kind: 'user' }] };

@@ -79,11 +79,13 @@ export function TokenHelp({ provider, base, instanceUrl, testId, oneRepo }: {
   const repoPage = oneRepo ? d.repoTokenPage : undefined;
   const at = instanceBase(base) ?? instanceBase(instanceUrl) ?? undefined;
   const page = repoPage ? repoPage.page(at) : d.tokenPage(at);
+  const alt = page && !repoPage ? d.altTokenPage : undefined;
   return (
     <p style={{ color: 'var(--text-3)', fontSize: 'var(--text-s)', marginTop: 8 }}>
       {page
         ? <><a href={page} target="_blank" rel="noopener noreferrer" data-testid={testId}>Create a token on {new URL(page).host}</a>{repoPage?.note ?? d.tokenPageNote}</>
         : d.tokenHelp}
+      {alt && <> Or <a href={alt.page(at)} target="_blank" rel="noopener noreferrer" data-testid={`${provider}-alt-token-page`}>{alt.label}</a>{alt.note}</>}
     </p>
   );
 }
