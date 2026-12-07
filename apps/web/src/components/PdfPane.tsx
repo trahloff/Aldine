@@ -891,8 +891,10 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
       setOutline({ pdf: visiblePdf, items: next });
       onOutlineAvailable?.(next.length > 0);
     }).catch((err) => {
-      if (!live) return;
+      if (!live || shown.current?.pdf !== visiblePdf) return;
       console.error('[pdf] outline failed', err);
+      setOutline({ pdf: visiblePdf, items: [] });
+      onOutlineAvailable?.(false);
     });
     return () => { live = false; };
   }, [visiblePdf, onOutlineAvailable]);

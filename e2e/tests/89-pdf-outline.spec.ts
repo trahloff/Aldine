@@ -1,5 +1,6 @@
 import { test, expect } from '../fixtures';
 import { createProject, openProject, expectTypesetOk, cleanup } from './helpers';
+import { BOTH_MIN_WIDTH, PHONE_MAX_WIDTH } from '../../apps/web/src/util/layout';
 
 const WITH_BOOKMARKS = [
   '\\documentclass{article}',
@@ -26,6 +27,12 @@ const WITHOUT_BOOKMARKS = [
   '\\end{document}',
   '',
 ].join('\n');
+
+const NAVIGATION_VIEWPORTS = [
+  { width: PHONE_MAX_WIDTH, closes: true, pdfControl: 'phone-show-pdf' },
+  { width: BOTH_MIN_WIDTH - 1, closes: true, pdfControl: 'layout-pdf' },
+  { width: BOTH_MIN_WIDTH, closes: false, pdfControl: 'layout-pdf' },
+] as const;
 
 test.describe('PDF bookmarks', () => {
   test('shows the nested native outline and follows a bookmark', async ({ page, request }) => {
@@ -102,13 +109,13 @@ test.describe('PDF bookmarks', () => {
   });
 
   test.describe('close after navigation', () => {
-    for (const { width, closes } of [{ width: 390, closes: true }, { width: 799, closes: true }, { width: 800, closes: false }]) test(`${closes ? 'closes' : 'keeps'} the outline after following a bookmark at ${width} px`, async ({ page, request }) => {
+    for (const { width, closes, pdfControl } of NAVIGATION_VIEWPORTS) test(`${closes ? 'closes' : 'keeps'} the outline after following a bookmark at ${width} px`, async ({ page, request }) => {
       const id = await createProject(request, `PDF Bookmarks at ${width} px`);
       try {
         expect((await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: WITH_BOOKMARKS } })).ok()).toBeTruthy();
         await page.setViewportSize({ width, height: 800 });
         await openProject(page, id);
-        await page.getByTestId(width < 800 ? 'phone-show-pdf' : 'layout-pdf').click();
+        await page.getByTestId(pdfControl).click();
         await expectTypesetOk(page);
         const toggle = page.getByTestId('pdf-outline-toggle');
         await toggle.click();
