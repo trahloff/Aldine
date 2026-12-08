@@ -37,6 +37,7 @@ const sha512 = (b) => crypto.createHash('sha512').update(b).digest('hex');
 
 const archives = {
   pgf: archive('pgf', { 'tex/generic/pgf/frontendlayer/tikz.code.tex': '% tikz', 'tex/latex/pgf/frontendlayer/tikz.sty': '\\ProvidesPackage{tikz}' }),
+  lipsum: archive('lipsum', { 'tex/latex/lipsum/lipsum.sty': '% lipsum', 'tex/latex/lipsum/lipsum.ltd.tex': '% lorem' }),
   cmfonts: archive('cmfonts', { 'texmf-dist/fonts/tfm/public/cm/cmr10.tfm': 'tfm-bytes' }),
   tampered: archive('tampered', { 'tex/latex/tampered/tampered.sty': 'x' }),
   linked: archive('linked', { 'tex/latex/linked/real.sty': 'ok' }, { 'tex/latex/linked/linked.sty': '/etc/passwd' }),
@@ -59,6 +60,7 @@ const entry = (name, files, buf, reloc = true) => [
 const tlpdb = (release) => [
   'name 00texlive.config', 'category TLCore', `depend release/${release}`, '',
   entry('pgf', ['RELOC/tex/generic/pgf/frontendlayer/tikz.code.tex', 'RELOC/tex/latex/pgf/frontendlayer/tikz.sty'], archives.pgf),
+  entry('lipsum', ['RELOC/tex/latex/lipsum/lipsum.sty', 'RELOC/tex/latex/lipsum/lipsum.ltd.tex'], archives.lipsum),
   entry('cmfonts', ['texmf-dist/fonts/tfm/public/cm/cmr10.tfm'], archives.cmfonts, false),
   // The database's checksum is of other bytes than the mirror serves.
   entry('tampered', ['RELOC/tex/latex/tampered/tampered.sty'], Buffer.from('not the archive')),
@@ -98,6 +100,9 @@ try {
   eq(requests, [], 'from the package already fetched');
   const tfm = await s.resolve(3, 'cmr10');
   eq(tfm && fs.readFileSync(tfm, 'utf8'), 'tfm-bytes', 'a bare font name gets its format\'s suffix, in a non-relocated package');
+  const ltd = await s.resolve(26, 'lipsum.ltd');
+  eq(ltd && fs.readFileSync(ltd, 'utf8'), '% lorem', 'a name whose extension is not one of the format\'s gets its suffixes too (lipsum.ltd.tex)');
+  eq(await s.resolve(26, 'tikz.sty.tex'), null, 'a suffix is never stripped to find a file');
   eq(await s.resolve(26, 'nothing-like-this.sty'), null, 'a file TeX Live lacks is a miss');
   requests.length = 0;
   eq(await s.resolve(26, 'nothing-like-this.sty'), null, 'and stays one');

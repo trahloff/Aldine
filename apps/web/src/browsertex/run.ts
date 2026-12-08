@@ -132,10 +132,14 @@ async function upload(projectId: string, meta: Record<string, unknown>, out: Eng
   if (out.pdf) entries.push(['pdf', out.pdf]);
   if (out.synctex) entries.push(['synctex', out.synctex]);
   if (thumb) entries.push(['thumb', thumb.jpeg]);
+  const body = encodeBundle(entries);
+  // A run over the server's limit would be sent whole only to be refused.
+  const max = (await typesetInfo())?.publishMaxBytes;
+  if (max && body.length > max) throw new ApiError('This typeset is larger than the server publishes', 413);
   return getJson<CompileResult>(`/api/projects/${projectId}/compile/publish`, {
     method: 'POST',
     headers: { 'content-type': BUNDLE_TYPE },
-    body: new Blob([encodeBundle(entries) as BlobPart]),
+    body: new Blob([body as BlobPart]),
   });
 }
 
@@ -169,6 +173,8 @@ function schedulePublish(run: LocalRun): void {
     } catch (err) {
       // A viewer may typeset here but not publish; nothing to retry.
       if (err instanceof ApiError && (err.status === 403 || err.status === 401)) st.refused = true;
+      // Too large for the server: the same document would be again.
+      if (err instanceof ApiError && err.status === 413) st.lastInputs = next.inputs;
     }
     if (st.pending) schedulePublish(st.pending);
   }, wait);

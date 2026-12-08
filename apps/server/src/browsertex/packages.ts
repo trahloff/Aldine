@@ -147,8 +147,11 @@ export class PackageSource {
   /** The package and runfile for a kpathsea request, or null. */
   private locate(name: string, format: number): { pkg: Pkg; file: string } | null {
     const db = this.db!;
-    const candidates = [name, ...(path.extname(name) ? [] : (SUFFIXES[format] ?? []).map((s) => name + s))];
     const suffixes = SUFFIXES[format];
+    // As kpathsea does: the format's suffixes are tried unless the name
+    // already ends in one of them, so lipsum.ltd is also lipsum.ltd.tex.
+    const complete = !!suffixes?.includes(path.extname(name).toLowerCase());
+    const candidates = [name, ...(complete ? [] : (suffixes ?? []).map((s) => name + s))];
     for (const c of candidates) {
       const hits = db.byFile.get(c.toLowerCase());
       if (!hits) continue;

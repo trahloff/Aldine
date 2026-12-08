@@ -2345,7 +2345,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       ...(safeStorage.get(JOIN_FLAG) === '1'
         ? [{ id: 'experimental-visual-join-off', group: 'View', title: 'Disable experimental paragraph joining in Visual', setting: true, keywords: 'visual line breaks wrap prose', run: () => { safeStorage.set(JOIN_FLAG, '0'); location.reload(); } }]
         : [{ id: 'experimental-visual-join', group: 'View', title: 'Enable experimental paragraph joining in Visual', setting: true, keywords: 'visual line breaks wrap prose', run: () => { safeStorage.set(JOIN_FLAG, '1'); location.reload(); } }]),
-      ...(!texOffered ? [] : typesetHerePreference() !== 'off' && typesetsHere
+      ...(!texOffered || asGuest ? [] : typesetHerePreference() !== 'off' && typesetsHere
         ? [{ id: 'browser-tex-off', group: 'View', title: 'Stop typesetting in this browser (follow published PDFs)', setting: true, keywords: 'tex wasm local download phone', run: () => { setTypesetHerePreference('off'); location.reload(); } }]
         : [{ id: 'browser-tex-on', group: 'View', title: 'Typeset in this browser', setting: true, keywords: 'tex wasm local download phone', run: () => { setTypesetHerePreference('on'); location.reload(); } }]),
       ...(agentPresenceEnabled

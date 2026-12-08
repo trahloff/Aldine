@@ -1,6 +1,6 @@
 import { test as base, expect } from '../fixtures';
 import type { APIRequestContext, BrowserContext, Page } from '@playwright/test';
-import { createPaperProject, openProject, typeset, expectTypesetOk, typeAtEnd, cleanup } from '../tests/helpers';
+import { createProject, createPaperProject, openProject, typeset, expectTypesetOk, typeAtEnd, cleanup } from '../tests/helpers';
 
 /**
  * ALDINE_TYPESET=browser end to end, in a real browser running TeX Live as
@@ -141,6 +141,23 @@ test.describe('typesetting in the browser', () => {
       await expectTypesetOk(page, 150_000);
       // revtex4-2.cls is not in the basic profile: it came on demand.
       expect(seen.some((r) => /^GET \/api\/texlive\/\d+\/revtex4-2\.cls$/.test(r))).toBe(true);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('a file with a two-part name comes on demand (lipsum.ltd.tex)', async ({ page, request }) => {
+    const id = await createProject(request, 'Browser TeX Lipsum');
+    const put = await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: '\\documentclass{article}\n\\usepackage{lipsum}\n\\begin{document}\n\\lipsum[1]\n\\end{document}\n' } });
+    expect(put.ok()).toBeTruthy();
+    const answered: string[] = [];
+    page.on('response', (r) => { if (r.ok()) answered.push(new URL(r.url()).pathname); });
+    try {
+      await openProject(page, id);
+      await typeset(page);
+      await expectTypesetOk(page, 150_000);
+      // kpathsea asks for lipsum.ltd; TeX Live carries it as lipsum.ltd.tex.
+      expect(answered.some((p) => /\/api\/texlive\/\d+\/lipsum\.ltd$/.test(p))).toBe(true);
     } finally {
       await cleanup(request, id);
     }

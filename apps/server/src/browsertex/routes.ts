@@ -17,7 +17,9 @@ import { parseRun, type Upload } from './ingest.js';
 
 type ReqUser = (req: unknown) => auth.PublicUser | null;
 
-const UPLOAD_LIMIT = Number(process.env.ALDINE_BROWSER_UPLOAD_MAX_BYTES || 256 * 1024 * 1024);
+// The body is buffered whole, so the default is what a small server can hold
+// several of at once.
+const UPLOAD_LIMIT = Number(process.env.ALDINE_BROWSER_UPLOAD_MAX_BYTES || 50 * 1024 * 1024);
 
 export async function registerBrowserTex(app: FastifyInstance, reqUser: ReqUser): Promise<void> {
   const a = browserTexAssets();
@@ -27,7 +29,7 @@ export async function registerBrowserTex(app: FastifyInstance, reqUser: ReqUser)
   const signedIn = (req: unknown) => !auth.AUTH_ENABLED || !!reqUser(req);
 
   // What the editor needs to typeset in this browser; a server in server mode
-  // has no such route, which tells the editor so.
+  // answers the same route with { mode: 'server' } (routes.ts).
   app.get('/api/typeset', async (req, reply) => {
     if (!signedIn(req)) return reply.code(401).send({ error: 'Sign in required' });
     const m = a.manifest;
@@ -44,6 +46,7 @@ export async function registerBrowserTex(app: FastifyInstance, reqUser: ReqUser)
         bytes: a.files.reduce((n, f) => n + m.files[f].size, 0),
       },
       ...(packageSource() ? { packages: { endpoint: `${config.basePath}/api/texlive/` } } : {}),
+      publishMaxBytes: UPLOAD_LIMIT,
       ...a.state(),
     };
   });

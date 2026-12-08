@@ -95,7 +95,7 @@ immutable.
 | `ALDINE_TEXLIVE_ONDEMAND` | on | `0` turns on-demand packages off |
 | `ALDINE_TEXLIVE_MIRROR` | `https://mirror.ctan.org/systems/texlive/tlnet` | The tlnet on-demand packages come from. It must be the build's TeX Live release, 2026; once TeX Live 2027 is out, use a historic archive's `2026/tlnet-final` |
 | `ALDINE_TEXLIVE_CACHE_MAX_MB` | `4096` | Packages fetched on demand stop being added beyond this |
-| `ALDINE_BROWSER_UPLOAD_MAX_BYTES` | 256 MB | Largest published run (PDF, SyncTeX, log). A proxy in front needs `client_max_body_size` at least this |
+| `ALDINE_BROWSER_UPLOAD_MAX_BYTES` | 50 MB | Largest published run (PDF, SyncTeX, log), in bytes. Each upload is held in memory while it arrives, so raise it only as far as the server's memory allows: a thesis with a PDF beyond 50 MB still typesets in its tabs, but is not published until this is raised. A proxy in front needs `client_max_body_size` at least this |
 | `ALDINE_BROWSER_TYPESET_MAX_BYTES` | 256 MB | Largest project a browser is given to typeset |
 | `ALDINE_BROWSER_CLAIM_MS` | `20000` | How long an agent's or API caller's typeset waits for a tab to take it |
 | `ALDINE_BROWSER_TYPESET_TIMEOUT_MS` | `300000` | How long a tab may take with a run it took |

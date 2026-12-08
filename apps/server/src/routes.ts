@@ -4278,9 +4278,13 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     return { job };
   });
 
+  // How this server typesets, asked by every editor on load: a route in both
+  // modes, so the default one never answers that question with a 404.
   if (config.typeset === 'browser') {
     const { registerBrowserTex } = await import('./browsertex/routes.js');
     await registerBrowserTex(app, reqUser);
+  } else {
+    app.get('/api/typeset', async () => ({ mode: 'server' }));
   }
 
   // ---------- plugins ----------

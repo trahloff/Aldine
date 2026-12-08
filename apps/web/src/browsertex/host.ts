@@ -8,12 +8,15 @@ import { setBrowserTexHints } from '../editor/errorHints';
  * the next typeset starts a fresh one from the browser's cache).
  */
 
-/** GET /api/typeset in browser mode; a server without it typesets itself. */
+/** GET /api/typeset in browser mode; a server that typesets itself answers
+ *  { mode: 'server' }, and one from before this route has none. */
 export interface TypesetInfo {
   mode: 'browser';
   assets: { base: string; version: string; texlive: string; profile: string; bundle: string; biber: boolean; bytes: number };
   /** Where missing TeX Live files are fetched from, when the server offers it. */
   packages?: { endpoint: string };
+  /** Largest run the server takes on /compile/publish. */
+  publishMaxBytes?: number;
   state: 'ready' | 'downloading' | 'failed';
   done?: number;
   total?: number;
@@ -57,10 +60,12 @@ async function askTypeset(): Promise<TypesetInfo | null> {
   for (let attempt = 1; ; attempt++) {
     try {
       const res = await fetch(withBase('/api/typeset'));
-      // The route exists only in browser mode.
+      // A server older than the route typesets itself.
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`The server answered HTTP ${res.status} when asked how it typesets`);
-      lastInfo = (await res.json()) as TypesetInfo;
+      const info = (await res.json()) as TypesetInfo | { mode: 'server' };
+      if (info.mode !== 'browser') return null;
+      lastInfo = info;
       return lastInfo;
     } catch (err) {
       if (lastInfo) return lastInfo;
