@@ -22,7 +22,16 @@ const SUFFIXES: Record<number, string[]> = {
 };
 
 const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,254}$/;
+/** A package name becomes a directory name here and a file name at the mirror. */
+const SAFE_PACKAGE = /^[A-Za-z0-9][A-Za-z0-9_+-]{0,127}$/;
 const DB_MAX_AGE_MS = 24 * 60 * 60_000;
+/** texlive.tlpdb is about 20 MB; nothing near this is one. */
+const MAX_DB_BYTES = 128 * 1024 * 1024;
+const FETCH_TIMEOUT_MS = 120_000;
+/** Archives fetched and unpacked at once: each is held in memory. */
+const MAX_FETCHES = 2;
+/** xz packs TeX sources to a fifth or so; beyond this an archive is no package. */
+const MAX_UNPACK_RATIO = 50;
 
 interface Pkg { name: string; size: number; sha512: string; files: string[]; license: string | null; version: string | null; home: string | null }
 
@@ -37,6 +46,8 @@ export interface PackageSourceOptions {
   /** A package archive larger than this is not fetched. */
   maxPackageBytes: number;
   fetchImpl?: typeof fetch;
+  /** How long the mirror has to answer one request (default two minutes). */
+  timeoutMs?: number;
 }
 
 /** Parses texlive.tlpdb: runfile basename → package, and each package's archive. */
@@ -51,7 +62,7 @@ export function parseTlpdb(text: string): { release: string | null; packages: Ma
       cur = { name: line.slice(5).trim(), size: 0, sha512: '', files: [], license: null, version: null, home: null };
       inRunfiles = false;
       // Platform binaries (pkg.x86_64-linux) are of no use to a browser.
-      if (!cur.name.includes('.')) packages.set(cur.name, cur);
+      if (SAFE_PACKAGE.test(cur.name)) packages.set(cur.name, cur);
       continue;
     }
     if (!cur) continue;
@@ -91,6 +102,45 @@ export class PackageSource {
   constructor(private opts: PackageSourceOptions) {}
 
   private get fetchImpl() { return this.opts.fetchImpl ?? fetch; }
+
+  /**
+   * The body of url, refused beyond maxBytes and after FETCH_TIMEOUT_MS: the
+   * mirror is someone else's server, and what it declares about a size is not
+   * what it sends. A mirror asked over https that answers from plain http
+   * (a redirect) is refused too.
+   */
+  private async fetchBytes(url: string, maxBytes: number): Promise<{ bytes: Buffer; url: string }> {
+    const res = await this.fetchImpl(url, { redirect: 'follow', signal: AbortSignal.timeout(this.opts.timeoutMs ?? FETCH_TIMEOUT_MS) });
+    if (!res.ok || !res.body) throw new Error(`${url} answered HTTP ${res.status}`);
+    const from = res.url || url;
+    if (url.startsWith('https:') && !from.startsWith('https:')) throw new Error(`${url} redirected to ${from}, which is not https`);
+    const chunks: Buffer[] = [];
+    let size = 0;
+    const reader = res.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new Error(`${url} sent more than the ${maxBytes} bytes expected`);
+      }
+      chunks.push(Buffer.from(value.buffer, value.byteOffset, value.byteLength));
+    }
+    return { bytes: Buffer.concat(chunks), url: from };
+  }
+
+  private active = 0;
+  private waiting: Array<() => void> = [];
+  /** Runs fn with at most MAX_FETCHES others. */
+  private async limited<T>(fn: () => Promise<T>): Promise<T> {
+    if (this.active >= MAX_FETCHES) await new Promise<void>((go) => this.waiting.push(go));
+    else this.active++;
+    try { return await fn(); } finally {
+      const next = this.waiting.shift();
+      if (next) next(); else this.active--;
+    }
+  }
   private get pkgDir() { return path.join(this.opts.cacheDir, this.opts.release, 'packages'); }
 
   /**
@@ -114,14 +164,13 @@ export class PackageSource {
       }
       try {
         const url = `${this.configuredMirror}/tlpkg/texlive.tlpdb`;
-        const res = await this.fetchImpl(url, { redirect: 'follow' });
-        if (!res.ok) throw new Error(`${url} answered HTTP ${res.status}`);
-        const text = await res.text();
+        const got = await this.fetchBytes(url, MAX_DB_BYTES);
+        const text = got.bytes.toString('utf8');
         const release = parseTlpdb(text).release;
         if (release !== this.opts.release) {
           throw new Error(`${this.opts.mirror} carries TeX Live ${release ?? 'of an unknown release'}, the browser's TeX is ${this.opts.release} — set ALDINE_TEXLIVE_MIRROR to a ${this.opts.release} tlnet (after its release year, a historic archive's tlnet-final)`);
         }
-        const base = (res.url || url).replace(/\/tlpkg\/texlive\.tlpdb$/, '');
+        const base = got.url.replace(/\/tlpkg\/texlive\.tlpdb$/, '');
         fs.writeFileSync(`${cached}.tmp`, text);
         fs.renameSync(`${cached}.tmp`, cached);
         fs.writeFileSync(mirrorFile, base);
@@ -181,11 +230,11 @@ export class PackageSource {
   /** One archive, checked against the database's sha512. */
   private async download(base: string, pkg: Pkg): Promise<Buffer> {
     const url = `${base}/archive/${pkg.name}.tar.xz`;
-    const res = await this.fetchImpl(url, { redirect: 'follow' });
-    if (!res.ok) throw new Error(`${url} answered HTTP ${res.status}`);
-    const archive = Buffer.from(await res.arrayBuffer());
+    // Nothing is unpacked that the database does not vouch for.
+    if (!/^[0-9a-f]{128}$/.test(pkg.sha512)) throw new Error(`the package database has no checksum for ${pkg.name}`);
+    const { bytes: archive } = await this.fetchBytes(url, pkg.size);
     const sum = crypto.createHash('sha512').update(archive).digest('hex');
-    if (pkg.sha512 && sum !== pkg.sha512) throw new Error(`${url} does not match the package database's checksum`);
+    if (sum !== pkg.sha512) throw new Error(`${url} does not match the package database's checksum`);
     return archive;
   }
 
@@ -201,7 +250,7 @@ export class PackageSource {
     if (fs.existsSync(path.join(dir, '.complete'))) return Promise.resolve();
     let p = this.fetching.get(name);
     if (p) return p;
-    p = (async () => {
+    p = this.limited(async () => {
       let archive: Buffer | null = null;
       let pkg = this.db!.packages.get(name)!;
       let lastError: Error | null = null;
@@ -220,13 +269,18 @@ export class PackageSource {
       const tmp = `${dir}.${process.pid}.tmp`;
       fs.rmSync(tmp, { recursive: true, force: true });
       fs.mkdirSync(tmp, { recursive: true });
-      await untarXz(archive, tmp);
+      try {
+        await untarXz(archive, tmp, Math.max(archive.length * MAX_UNPACK_RATIO, 16 * 1024 * 1024));
+      } catch (err) {
+        fs.rmSync(tmp, { recursive: true, force: true });
+        throw err;
+      }
       fs.writeFileSync(path.join(tmp, '.complete'), '');
       fs.rmSync(dir, { recursive: true, force: true });
       fs.renameSync(tmp, dir);
       this.cacheBytes = -1;
       console.log(`[aldine] TeX Live package ${pkg.name} fetched for the browser's TeX (${Math.round(pkg.size / 1024)} KB)`);
-    })().finally(() => { this.fetching.delete(name); });
+    }).finally(() => { this.fetching.delete(name); });
     return p;
   }
 
@@ -290,19 +344,30 @@ function tar(args: string[], input: Buffer): Promise<string> {
  * Unpacks a .tar.xz with the system's tar (Node has no xz decoder). The
  * archive comes from a mirror, so nothing in it may land outside `into` or
  * point there: names are checked before unpacking (busybox tar, the app
- * image's, does not refuse ".." itself) and links are removed after.
+ * image's, does not refuse ".." itself), and after it only directories and
+ * plain files stay. A symbolic link, a device or a FIFO is removed, and so is
+ * a file with a second name: a hard link may name a file outside the package.
+ * More than maxBytes unpacked is refused.
  */
-async function untarXz(archive: Buffer, into: string): Promise<void> {
+async function untarXz(archive: Buffer, into: string, maxBytes: number): Promise<void> {
   const names = (await tar(['-tJf', '-'], archive)).split('\n').filter(Boolean);
   const bad = names.find((n) => n.startsWith('/') || n.split('/').includes('..'));
   if (bad) throw new Error(`the package names a file outside itself (${bad})`);
   await tar(['-xJf', '-', '-C', into, '--no-same-owner', '--no-same-permissions'], archive);
-  const prune = (d: string) => {
+  // Decided for every member before any is removed: removing one name of a
+  // shared file would leave the other looking like a file of its own.
+  let bytes = 0;
+  const unwanted: string[] = [];
+  const survey = (d: string) => {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       const p = path.join(d, e.name);
-      if (e.isSymbolicLink()) fs.rmSync(p, { force: true });
-      else if (e.isDirectory()) prune(p);
+      if (e.isDirectory()) { survey(p); continue; }
+      const st = fs.lstatSync(p);
+      if (!st.isFile() || st.nlink !== 1) { unwanted.push(p); continue; }
+      bytes += st.size;
+      if (bytes > maxBytes) throw new Error('the package unpacks to more than a package holds');
     }
   };
-  prune(into);
+  survey(into);
+  for (const p of unwanted) fs.rmSync(p, { force: true });
 }

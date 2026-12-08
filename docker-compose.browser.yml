@@ -13,10 +13,14 @@ name: aldine
 
 services:
   app:
-    image: ghcr.io/trahloff/aldine-app:${ALDINE_VERSION:-1.9.1}
+    image: ghcr.io/trahloff/aldine-app:${ALDINE_VERSION:-1.27.3}
     ports:
       - "8080:3000"
+    # Read from .env beside this file. AUTH_ENABLED=1 turns on accounts;
+    # without it, anyone who reaches port 8080 can open every project.
     environment:
+      AUTH_ENABLED: ${AUTH_ENABLED:-}
+      ALDINE_PUBLIC_URL: ${ALDINE_PUBLIC_URL:-}
       ALDINE_TYPESET: browser
       # basic (~125 MB per browser), recommended (~235 MB) or extra (~375 MB).
       ALDINE_BROWSER_TEX_PROFILE: ${ALDINE_BROWSER_TEX_PROFILE:-recommended}
@@ -26,6 +30,21 @@ services:
     volumes:
       - aldine-data:/data
       - aldine-secrets:/secrets
+    # The app runs as the unprivileged user aldine; the entrypoint needs these
+    # capabilities only to hand it the volumes (CACHE_DIR included), then
+    # drops them. KILL lets the init process pass on `docker stop`, so open
+    # documents are saved.
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - KILL
+      - SETUID
+      - SETGID
+    security_opt:
+      - no-new-privileges
     init: true
     restart: unless-stopped
 

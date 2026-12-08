@@ -4,8 +4,8 @@
  * - A snapshot names the root file, engine and every file of the checkout
  *   with a change key, and reserves the run's id; the files come from the
  *   ordinary file route.
- * - /api/typeset/parse reads a log as the compiler would, for a run the
- *   browser only shows.
+ * - The log of a run the browser only shows is read in that browser, by the
+ *   compiler's own parsers (apps/compiler/logparse.mjs); no route does it.
  * - A published run finishes as a compiler run would: output in .aldine-out,
  *   the PDF served, rows parsed from the log, a thumbnail written, under the
  *   reserved id; a failed one keeps the previous PDF (pdfStale).
@@ -54,6 +54,7 @@ const store = await import('../src/store.ts');
 const { compileProject } = await import('../src/compile.ts');
 const { browserTexAssets } = await import('../src/browsertex/build.ts');
 const { encodeBundle, BUNDLE_TYPE } = await import('../src/browsertex/bundle.ts');
+const { readRun } = await import('../../compiler/logparse.mjs');
 await browserTexAssets().ready();
 
 const app = Fastify({ logger: false });
@@ -90,11 +91,12 @@ try {
   eq(file.rawPayload.length, 4, 'files come from the file route, bytes intact');
 
   // ---- a run the browser only shows is read like the compiler reads it ----
-  const parsed = (await post('/api/typeset/parse', { log, rootFile: 'paper/main.tex', exitCode: 0, pdf: true })).json();
+  const parsed = readRun({ log, rootFile: 'paper/main.tex', exitCode: 0, pdf: true, draft: false });
   const row0 = parsed.errors.find((e) => e.type === 'error');
   eq(row0 && { file: row0.file, line: row0.line }, { file: 'paper/chapters/ch1.tex', line: 2 }, 'rows are project-relative');
   eq([parsed.ok, parsed.pages], [true, 2], 'with the verdict and page count');
-  eq((await post('/api/typeset/parse', { log: '', rootFile: 'main.tex', exitCode: 1, pdf: false })).json().errors.length, 1, 'a run with nothing in its log still says it failed');
+  eq(readRun({ log: '', rootFile: 'main.tex', exitCode: 1, pdf: false, draft: false }).errors.length, 1, 'a run with nothing in its log still says it failed');
+  eq((await post('/api/typeset/parse', { log })).statusCode, 404, 'the server parses no log it does not store');
 
   // ---- a published run ----
   const publish = (meta, entries) => post(`/api/projects/${p.id}/compile/publish`, encodeBundle([['meta', Buffer.from(JSON.stringify(meta))], ...entries.map(([k, v]) => [k, Buffer.isBuffer(v) ? v : Buffer.from(v)])]), { 'content-type': BUNDLE_TYPE });
@@ -117,6 +119,33 @@ try {
   const failed = (await publish({ branch: 'main', rootFile: s2.rootFile, runId: s2.runId, exitCode: 1 }, [['log', '(./main.tex\n! LaTeX Error: File `nope.sty\' not found.\n\nl.3 \\usepackage{nope}\n)\n']])).json();
   eq({ ok: failed.ok, pdfStale: failed.pdfStale, pdfUrl: failed.pdfUrl }, { ok: false, pdfStale: true, pdfUrl: reused.pdfUrl }, 'the previous PDF stays, marked stale');
   check(failed.errors.some((e) => /nope\.sty/.test(e.message)), 'the error says why');
+
+  // ---- what a browser sends is not taken at its word ----
+  const hiddenRoot = path.join(store.branchDir(p.id, 'main'), '.git', 'x.tex');
+  fs.writeFileSync(hiddenRoot, main);
+  eq((await publish({ branch: 'main', rootFile: '.git/x.tex', exitCode: 0 }, [['pdf', pdf], ['log', log]])).statusCode, 400, 'a root file under .git is refused');
+  check(!fs.existsSync(path.join(store.branchDir(p.id, 'main'), '.git', '.aldine-out')), 'and nothing is written there');
+  fs.rmSync(hiddenRoot);
+  eq((await publish({ branch: 'main', rootFile: 'paper/chapters', exitCode: 0 }, [['pdf', pdf]])).statusCode, 400, 'so is one that is no file');
+  eq((await publish({ branch: 'a..b', rootFile: 'paper/main.tex', exitCode: 0 }, [['pdf', pdf]])).statusCode, 400, 'and a branch name that climbs');
+  eq((await post(`/api/projects/${p.id}/compile/publish`, encodeBundle([['meta', Buffer.from('null')]]), { 'content-type': BUNDLE_TYPE })).statusCode, 400, 'and a description that is no object');
+  const long = (await publish({ branch: 'main', rootFile: 'paper/main.tex', exitCode: 0, durationMs: 1e15 }, [['pdf', pdf], ['log', log]])).json();
+  check(long.ok && long.durationMs <= 300_000, 'a run is never longer than a tab is given');
+  // Lines no engine writes, each of which costs the parsers a quadratic scan
+  // unless it is cut first; and more error rows than anyone reads.
+  const hostile = [
+    `!\nl.1 ${' '.repeat(2_000_000)}x\n`,
+    `Missing character: There is no a (U+0041) in font ${' '.repeat(2_000_000)}x\n`,
+    '!\n'.repeat(1_000_000),
+  ];
+  for (const text of hostile) {
+    const started = Date.now();
+    const answer = await publish({ branch: 'main', rootFile: 'paper/main.tex', exitCode: 1 }, [['log', text]]);
+    eq(answer.statusCode, 200, 'a hostile log is still answered');
+    check(Date.now() - started < 5000, `within seconds (${Date.now() - started} ms)`);
+    check(answer.json().errors.length <= 2000 && answer.json().log.length < 300_000, 'with a bounded number of rows and a clipped log');
+  }
+  check(fs.statSync(path.join(store.branchDir(p.id, 'main'), 'paper', '.aldine-out', 'main.log')).size <= 8 * 1024 * 1024, 'and the log kept on disk is bounded too');
 
   // ---- a run nobody's browser asked for waits for a tab ----
   const apiRun = post(`/api/projects/${p.id}/compile`, { branch: 'main' });

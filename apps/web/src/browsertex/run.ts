@@ -1,4 +1,5 @@
 import { ApiError, type CompileResult } from '../api';
+import { readRun } from '../../../compiler/logparse.mjs';
 import { withBase } from '../basePath';
 import { pdfjs } from '../util/pdfjs';
 import { BUNDLE_TYPE, encodeBundle } from './bundle';
@@ -213,11 +214,7 @@ async function typesetHereInner(projectId: string, branch: string, opts: { draft
     throw err;
   }
   const { out, durationMs } = ran;
-  const parsed = await getJson<{ ok: boolean; errors: CompileResult['errors']; log: string; needsFullRun?: boolean; pages?: number }>('/api/typeset/parse', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ log: out.log || out.transcript, blg: out.blg || undefined, rootFile: snap.rootFile, exitCode: out.exitCode, pdf: !!out.pdf, draft }),
-  });
+  const parsed = readRun({ log: out.log || out.transcript || '', blg: out.blg || undefined, rootFile: snap.rootFile, exitCode: out.exitCode, pdf: !!out.pdf, draft });
   const runId = snap.runId ?? Date.now();
   const outPdf = `${snap.rootFile.includes('/') ? `${snap.rootFile.slice(0, snap.rootFile.lastIndexOf('/'))}/` : ''}.aldine-out/${snap.rootFile.replace(/^.*\//, '').replace(/\.tex$/i, '')}.pdf`;
   // A run that stopped at an error keeps the previous PDF on screen: the

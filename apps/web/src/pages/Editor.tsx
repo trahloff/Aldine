@@ -193,6 +193,9 @@ const VISITOR_REFUSES = new Set(['stop-on-error', 'manual-commits']);
 /** Palette commands a guest (no account) is refused, with the engine and remote ones: no typesetting, nothing an account has. */
 const GUEST_REFUSES = new Set([...VISITOR_REFUSES, 'typeset', 'typeset-clean', 'make-copy', 'connect-claude', 'format-document', 'newbranch']);
 
+/** What a guest does after all where their own browser typesets. */
+const GUEST_TYPESETS = new Set(['typeset', 'typeset-clean']);
+
 /** The card over the editor when the session ends while it is open. */
 const SESSION_ENDED: ProjectLoadError = { reason: 'signed-out', message: 'Sign in required', status: 401 };
 
@@ -561,7 +564,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // The server hands out TeX and this tab runs it: every typeset happens
   // here, on every change, and other tabs' PDFs are never adopted. A guest
   // never typesets, so never downloads TeX either: they follow published PDFs.
-  const { offered: texOffered, here: typesetsHere } = useTypesetsHere(!asGuest);
+  const { offered: texOffered, here: typesetsHere } = useTypesetsHere();
   const typesetsHereRef = useRef(typesetsHere);
   typesetsHereRef.current = typesetsHere;
   const [mode, setMode] = useState<EditorMode>(() => {
@@ -890,7 +893,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     const clean = !!opts?.clean;
     const draft = !clean && !!opts?.draft;
     const trigger = opts?.trigger ?? 'user';
-    if (guestRef.current) {
+    if (guestRef.current && !typesetsHereRef.current) {
       try {
         const { result: run } = await api.compileStatus(id, branch);
         if (branchRef.current !== branch || !run || !shouldAdoptRun(shownRunIdRef.current, run.runId, false)) return;
@@ -1594,10 +1597,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const signalHandle = useBranchSignal(
     id, branch,
     { onFilesChanged, onAgentWrite, onAgentTypesetStarted, onAgentTypesetFinished, onTypesetFinished, onCommitted, onRoster: setPeers, onAgent, onBrowserJob },
-    // On a server that hands out TeX, only tabs that typeset here take part:
-    // the election picks the one that publishes for the others and claims
-    // waiting runs, which a tab following published PDFs cannot do.
-    texOffered ? typesetsHere && hasTex : auto && hasTex,
+    // On a server that hands out TeX, only tabs that typeset here and may
+    // publish take part: the election picks the one that publishes for the
+    // others and claims waiting runs. A viewer or a guest typesets for
+    // themselves only; elected, they would be refused and the branch's PDF
+    // would stand still.
+    texOffered ? typesetsHere && hasTex && !asGuest && !!project && !project.readOnly && !(authEnabled && project.canEdit === false) : auto && hasTex,
     session,
     { name: identity.name, color: identity.color, avatar: 'avatar' in identity ? identity.avatar : undefined, file: activeFile },
   );
@@ -2345,7 +2350,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       ...(safeStorage.get(JOIN_FLAG) === '1'
         ? [{ id: 'experimental-visual-join-off', group: 'View', title: 'Disable experimental paragraph joining in Visual', setting: true, keywords: 'visual line breaks wrap prose', run: () => { safeStorage.set(JOIN_FLAG, '0'); location.reload(); } }]
         : [{ id: 'experimental-visual-join', group: 'View', title: 'Enable experimental paragraph joining in Visual', setting: true, keywords: 'visual line breaks wrap prose', run: () => { safeStorage.set(JOIN_FLAG, '1'); location.reload(); } }]),
-      ...(!texOffered || asGuest ? [] : typesetHerePreference() !== 'off' && typesetsHere
+      ...(!texOffered ? [] : typesetHerePreference() !== 'off' && typesetsHere
         ? [{ id: 'browser-tex-off', group: 'View', title: 'Stop typesetting in this browser (follow published PDFs)', setting: true, keywords: 'tex wasm local download phone', run: () => { setTypesetHerePreference('off'); location.reload(); } }]
         : [{ id: 'browser-tex-on', group: 'View', title: 'Typeset in this browser', setting: true, keywords: 'tex wasm local download phone', run: () => { setTypesetHerePreference('on'); location.reload(); } }]),
       ...(agentPresenceEnabled
@@ -2436,7 +2441,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     // A showcase refuses every write; these commands would only fail or open nothing.
     if (project?.readOnly) return cmds.filter((c) => !SHOWCASE_REFUSES.has(c.id) && !c.id.startsWith('engine-') && !c.id.startsWith('remote-'));
     if (asGuest) {
-      return cmds.filter((c) => !GUEST_REFUSES.has(c.id) && !c.id.startsWith('engine-') && !c.id.startsWith('remote-')
+      return cmds.filter((c) => (!GUEST_REFUSES.has(c.id) || (typesetsHere && GUEST_TYPESETS.has(c.id))) && !c.id.startsWith('engine-') && !c.id.startsWith('remote-')
         && !(project?.canEdit === false && VIEWER_REFUSES.has(c.id)) && !(c.id === 'comment' && project?.role === 'view'));
     }
     if (authEnabled && project?.canEdit === false) return cmds.filter((c) => !VIEWER_REFUSES.has(c.id) && !(c.id === 'comment' && project.role === 'view') && !c.id.startsWith('engine-') && !c.id.startsWith('remote-'));
@@ -2688,7 +2693,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     { id: 'share', label: 'Share…', icon: <IconPersonPlus />, onSelect: () => setShareOpen(true), testId: 'more-share' },
     ...(phone ? [{ id: 'branches', label: 'Branches…', shortcut: branch, icon: <IconBranch />, onSelect: openBranchMenu, testId: 'more-branches' } as MenuEntry] : []),
     // a phone's Typeset has no menu of its own: its options are here
-    ...(phone && !asGuest ? [
+    ...(phone && (!asGuest || typesetsHere) ? [
       { kind: 'separator' } as MenuEntry,
       { id: 'auto', label: 'Typeset as you type', role: 'checkbox', checked: auto, icon: <IconRun />, onSelect: toggleAuto, testId: 'more-auto' } as MenuEntry,
       { id: 'clean', label: 'Typeset from scratch', detail: 'Clears build files, keeps your sources.', icon: <IconRefresh />, onSelect: () => doCompile(0, { clean: true }), testId: 'more-typeset-clean' } as MenuEntry,
@@ -2890,7 +2895,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 return { value: l.id, label: <Icon />, ariaLabel: l.label, testId: `layout-${l.id}`, extra: tip(l.title) };
               })}
             />
-            {!asGuest && <div className="split" role="group" aria-label="Typeset" data-testid="typeset-split">
+            {(!asGuest || typesetsHere) && <div className="split" role="group" aria-label="Typeset" data-testid="typeset-split">
               <button
                 type="button"
                 className="split__main"
@@ -2918,8 +2923,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   { id: 'auto', label: 'Typeset as you type', detail: 'Shortly after you stop typing.', role: 'checkbox', checked: auto, onSelect: toggleAuto, testId: 'auto-toggle' },
                   { kind: 'separator' },
                   { id: 'clean', label: 'Typeset from scratch', detail: 'Clears build files, keeps your sources.', onSelect: () => doCompile(0, { clean: true }), testId: 'typeset-clean' },
-                  { kind: 'separator' },
-                  { id: 'presubmission', label: 'Check before submission…', onSelect: () => setPresubOpen(true), testId: 'typeset-presubmission' },
+                  ...(asGuest ? [] : [
+                    { kind: 'separator' } as MenuEntry,
+                    { id: 'presubmission', label: 'Check before submission…', onSelect: () => setPresubOpen(true), testId: 'typeset-presubmission' } as MenuEntry,
+                  ]),
                 ]}
               >
                 <IconChevronDown />
@@ -2966,7 +2973,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         <div className="showcase-note" role="status" data-testid="guest-note">
           <span className="showcase-note__text">You’re a guest here, as {guest?.name}. {project.role === 'edit'
             ? 'You can edit the text with the others.'
-            : project.role === 'review' ? 'You can comment and suggest changes.' : 'You can read the project.'} The PDF is the one the others typeset last; sign in to typeset it yourself.</span>
+            : project.role === 'review' ? 'You can comment and suggest changes.' : 'You can read the project.'}{typesetsHere ? '' : ' The PDF is the one the others typeset last; sign in to typeset it yourself.'}</span>
         </div>
       )}
       {viewOnly && !asGuest && (
@@ -3603,7 +3610,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                     {state}
                     {stop ? (
                       <button className="btn btn--text btn--small" onClick={stopTypeset} data-tip="Stop this typeset" data-testid="typeset-stop">Stop</button>
-                    ) : auto && !asGuest && state && (
+                    ) : auto && (!asGuest || typesetsHere) && state && (
                       <span className="pdf-status__auto" data-testid="pdf-auto-on" data-tip="Typesets as you type: turn it off in Typeset options">Auto</span>
                     )}
                   </span>
@@ -3744,7 +3751,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             zoom={zoom}
             hasErrors={errCount > 0}
             errorCount={errCount}
-            onTypeset={asGuest ? undefined : () => doCompile()}
+            onTypeset={asGuest && !typesetsHere ? undefined : () => doCompile()}
+            idleNote={!asGuest || typesetsHere ? undefined
+              : texOffered ? (typesetHerePreference() === 'off'
+                ? 'Nobody has published a PDF of this project yet, and this browser has not run LaTeX itself because typesetting is turned off in it. Choose “Typeset in this browser” in the command palette to see the pages.'
+                : 'Nobody has published a PDF of this project yet, and this browser has not run LaTeX itself: on a phone, TeX is downloaded only when you ask. Choose “Typeset in this browser” in the command palette to see the pages.')
+                : 'Nobody who may typeset this project has done so yet, and guests cannot typeset it here. The pages show once someone with an account typesets it.'}
             onFirstError={firstError ? () => jumpToLine(firstError.line, firstError.target) : undefined}
             onShowLog={() => setShowLog(true)}
             onFit={onPdfFit}

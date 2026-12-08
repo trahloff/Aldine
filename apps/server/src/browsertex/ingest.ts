@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { createRequire } from 'node:module';
+import { boundLog, readRun } from '../../../compiler/logparse.mjs';
 import { branchDir } from '../store.js';
+import { safeJoin } from '../util.js';
 import { thumbFiles, thumbVersion } from '../thumbnail.js';
 import type { RawResult } from './jobs.js';
 
@@ -12,25 +13,11 @@ import type { RawResult } from './jobs.js';
  * thumbnail, the agent's get_pdf_url — works unchanged.
  */
 
-interface LogParsers {
-  parseLog(log: string): ParsedError[];
-  parseBibLog(log: string): ParsedError[];
-  documentBodyReached(log: string): boolean;
-  clipLog(log: string): string;
-}
-interface ParsedError { type: string; file?: string | null; line: number | null; message: string; context?: string }
-
-// The compiler's parsers, so both modes report the same rows for the same
-// log. server.js only listens when run directly.
-let parsers: LogParsers | null = null;
-function logParsers(): LogParsers {
-  parsers ??= createRequire(import.meta.url)('../../../compiler/server.js') as LogParsers;
-  return parsers;
-}
-
-/** apps/compiler/server.js DRAFT_RERUN_HINT. */
-const DRAFT_RERUN_HINT = /Rerun to get|Label\(s\) may have changed|Please \(?re\)?run (Biber|BibTeX)|rerun LaTeX/i;
+// The compiler's own reading of a log (apps/compiler/logparse.mjs), which the
+// tab that ran TeX uses too: a run reads the same wherever it is read.
 const MAX_THUMB_BYTES = 2 * 1024 * 1024;
+/** No run a tab reports took longer than a tab is given (jobs.ts RUN_MS). */
+const MAX_DURATION_MS = Number(process.env.ALDINE_BROWSER_TYPESET_TIMEOUT_MS || 300_000);
 const MAX_THUMB_SIDE = 4096;
 
 export interface Upload {
@@ -50,59 +37,16 @@ function writeAtomic(file: string, data: Buffer | string): void {
   fs.renameSync(tmp, file);
 }
 
-/**
- * TeX names the files it read relative to the root file's directory; the
- * editor wants them relative to the project, and an error inside generated
- * output is no place the user can go (as the compiler reports it).
- */
-export function projectRelative(errors: ParsedError[], rootDir: string): ParsedError[] {
-  for (const e of errors) {
-    if (typeof e.file !== 'string' || !e.file || e.file.startsWith('/')) continue;
-    const rel = path.posix.normalize(path.posix.join(rootDir, e.file));
-    if (rel.startsWith('../')) continue;
-    e.file = rel;
-    if (rel.split('/').includes('.aldine-out')) {
-      e.message = `${path.posix.basename(rel)} (generated)${e.line != null ? ` line ${e.line}` : ''}: ${e.message}`;
-      e.file = null;
-      e.line = null;
-    }
-  }
-  const seen = new Set<string>();
-  return errors.filter((e) => {
-    const key = `${e.type}\u0000${e.file ?? ''}\u0000${e.line ?? ''}\u0000${e.message}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
-
-export interface ParsedRun { ok: boolean; errors: ParsedError[]; log: string; needsFullRun?: boolean }
-
-/**
- * The rows, verdict and clipped log of a run, as the compiler reports them:
- * for a run a browser shows itself (POST /api/typeset/parse) and for one it
- * publishes, so both read the same.
- */
-export function parseRun(input: { log: string; blg?: string; rootFile: string; exitCode: number; pdf: boolean; draft: boolean }): ParsedRun {
-  const { parseLog, parseBibLog, documentBodyReached, clipLog } = logParsers();
-  const rootDir = path.posix.dirname(input.rootFile) === '.' ? '' : path.posix.dirname(input.rootFile);
-  const errors = parseLog(input.log);
-  if (input.blg && documentBodyReached(input.log)) errors.push(...parseBibLog(input.blg));
-  const rows = projectRelative(errors, rootDir);
-  const ok = input.exitCode === 0 && input.pdf;
-  if (!ok && !rows.some((e) => e.type === 'error')) {
-    rows.push({ type: 'error', line: null, message: input.pdf ? `TeX stopped with exit code ${input.exitCode}` : 'TeX produced no PDF — see the log for why' });
-  }
-  return { ok, errors: rows, log: clipLog(input.log), ...(input.draft ? { needsFullRun: ok && DRAFT_RERUN_HINT.test(input.log) } : {}) };
-}
-
 export function ingestUpload(projectId: string, spec: { branch: string; rootFile: string; draft: boolean }, up: Upload): RawResult {
   const root = spec.rootFile;
   const rootDir = path.posix.dirname(root) === '.' ? '' : path.posix.dirname(root);
   const base = path.posix.basename(root).replace(/\.tex$/i, '');
   const outRel = path.posix.join(rootDir, '.aldine-out');
-  const outAbs = path.join(branchDir(projectId, spec.branch), outRel);
+  // safeJoin refuses a root under a link; the output directory itself must
+  // be a directory too, never a link to somewhere else.
+  const outAbs = safeJoin(branchDir(projectId, spec.branch), outRel);
   fs.mkdirSync(outAbs, { recursive: true });
+  if (!fs.lstatSync(outAbs).isDirectory()) throw new Error('the output directory is not a directory');
   const rel = (name: string) => path.posix.join(outRel, name);
   const at = (name: string) => path.join(outAbs, name);
 
@@ -110,14 +54,14 @@ export function ingestUpload(projectId: string, spec: { branch: string; rootFile
   const pdfOk = !!up.pdf && up.pdf.subarray(0, 5).toString('latin1') === '%PDF-';
   // gzip magic: a SyncTeX file the lookup can open.
   const synctexOk = !!up.synctex && up.synctex[0] === 0x1f && up.synctex[1] === 0x8b;
-  const log = up.log || up.transcript || '';
+  const log = boundLog(up.log || up.transcript || '');
   writeAtomic(at(`${base}.log`), log);
-  if (up.blg) writeAtomic(at(`${base}.blg`), up.blg);
+  if (up.blg) writeAtomic(at(`${base}.blg`), boundLog(up.blg));
   if (pdfOk) writeAtomic(at(`${base}.pdf`), up.pdf!);
   if (synctexOk) writeAtomic(at(`${base}.synctex.gz`), up.synctex!);
   if (pdfOk && up.thumb) storeThumb(at, base, up.thumb, up.meta.thumb, at(`${base}.pdf`));
 
-  const parsed = parseRun({ log, blg: up.blg, rootFile: root, exitCode, pdf: pdfOk, draft: spec.draft });
+  const parsed = readRun({ log, blg: up.blg, rootFile: root, exitCode, pdf: pdfOk, draft: spec.draft });
   return {
     ok: parsed.ok,
     timedOut: false,
@@ -128,7 +72,7 @@ export function ingestUpload(projectId: string, spec: { branch: string; rootFile
     synctexFresh: synctexOk,
     log: parsed.log,
     errors: parsed.errors,
-    durationMs: Number.isFinite(up.meta.durationMs) ? Math.max(0, Math.round(up.meta.durationMs!)) : 0,
+    durationMs: Number.isFinite(up.meta.durationMs) ? Math.min(MAX_DURATION_MS, Math.max(0, Math.round(up.meta.durationMs!))) : 0,
     ...(spec.draft ? { draft: true, needsFullRun: !!parsed.needsFullRun } : {}),
   };
 }

@@ -292,13 +292,16 @@ const roleMay = (role: ShareRole, method: string, route: string | undefined) => 
   : (role === 'review' ? REVIEWER_WRITES : VIEWER_WRITES).has(route ?? ''));
 /** What a guest (guest.ts) may reach at all, before their link's role
  *  narrows it further (roleMay): their project's text, comments, history
- *  and latest PDF. Never a typeset or another use of the compiler, nor
+ *  and latest PDF. Never a typeset or another use of the compiler (the
+ *  snapshot is what a guest's own browser typesets from, on a server that
+ *  hands out TeX; it exists on no other), nor
  *  anything an account has (lists, copies, settings, branches, remotes,
  *  linked accounts, sharing), so a route added later is closed to guests
  *  until it is listed here. */
 const GUEST_ROUTES = new Set([
   ...['', '/files', '/file', '/comments', '/output', '/output/exists', '/compile-status', '/labels', '/bib', '/search', '/wordcount',
     '/branches', '/branches/unmerged', '/log', '/changes', '/commit/:hash/diff', '/diff-baseline', '/baseline-changes', '/memory/warnings', '/thumbnail', '/archive',
+    '/compile/snapshot',
   ].map((r) => `GET /api/projects/:id${r}`),
   ...['/synctex', '/comments', '/comments/:cid/reply', '/comments/:cid/resolve', '/comments/:cid/accept', '/file/rename', '/replace', '/commit'].map((r) => `POST /api/projects/:id${r}`),
   'DELETE /api/projects/:id/comments/:cid', 'PUT /api/projects/:id/file', 'DELETE /api/projects/:id/file',

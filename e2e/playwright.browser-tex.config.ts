@@ -35,7 +35,7 @@ export default defineConfig({
       timeout: 900_000,
     },
     {
-      command: `PORT=${AUTH_PORT} AUTH_ENABLED=1 ALDINE_TYPESET=browser ALDINE_BROWSER_TEX_PROFILE=basic ${BAKED} COMPILER_URL=http://127.0.0.1:9 DATA_DIR=$(pwd)/.data-browser-tex-auth META_DIR=$(pwd)/.secrets-browser-tex-auth CACHE_DIR=$(pwd)/.data-browser-tex/cache npx tsx apps/server/src/index.ts`,
+      command: `PORT=${AUTH_PORT} AUTH_ENABLED=1 RL_REGISTER_BURST=200 ALDINE_TYPESET=browser ALDINE_BROWSER_TEX_PROFILE=basic ${BAKED} COMPILER_URL=http://127.0.0.1:9 DATA_DIR=$(pwd)/.data-browser-tex-auth META_DIR=$(pwd)/.secrets-browser-tex-auth CACHE_DIR=$(pwd)/.data-browser-tex/cache npx tsx apps/server/src/index.ts`,
       cwd: '..',
       port: AUTH_PORT,
       reuseExistingServer: true,

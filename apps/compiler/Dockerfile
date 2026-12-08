@@ -117,7 +117,7 @@ RUN mkdir /tmp/fontwarm && chown 10001:0 /tmp/fontwarm && cd /tmp/fontwarm \
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/aldine-entrypoint
 
 WORKDIR /srv
-COPY server.js catalog.js preamble.js thumbnail.js format.js pdfcheck.js pdfcheck-child.js pdfcheck-engine.js parcache.js ./
+COPY server.js logparse.mjs catalog.js preamble.js thumbnail.js format.js pdfcheck.js pdfcheck-child.js pdfcheck-engine.js parcache.js ./
 # server.js reports the scheme at GET /health; the ARG must be re-declared
 # after FROM to be visible in this stage.
 ARG TEXLIVE_SCHEME

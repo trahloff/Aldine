@@ -2,8 +2,10 @@
  * TeX Live files on demand for the browser's TeX: a file is served from the
  * package the database names, fetched once and checked against the
  * database's sha512; a mirror of another release, an archive with other
- * bytes, one that names paths outside itself or carries links, and names
- * that are not file names are all refused.
+ * bytes, more bytes than the database declares or no checksum there at all,
+ * one that names paths outside itself, and names that are not file names are
+ * all refused; of an archive's members only plain files with one name are
+ * kept; a mirror that does not answer is given up on.
  *
  * The mirror is a local server with archives made by the system's tar.
  */
@@ -41,7 +43,22 @@ const archives = {
   cmfonts: archive('cmfonts', { 'texmf-dist/fonts/tfm/public/cm/cmr10.tfm': 'tfm-bytes' }),
   tampered: archive('tampered', { 'tex/latex/tampered/tampered.sty': 'x' }),
   linked: archive('linked', { 'tex/latex/linked/real.sty': 'ok' }, { 'tex/latex/linked/linked.sty': '/etc/passwd' }),
+  unsigned: archive('unsigned', { 'tex/latex/unsigned/unsigned.sty': 'x' }),
+  padded: archive('padded', { 'tex/latex/padded/padded.sty': 'x'.repeat(4000) }),
 };
+// Members that are no plain file of the package's own: a second name for one
+// file (a hard link, which could as well name a file outside) and a FIFO.
+archives.odd = (() => {
+  const dir = path.join(tmp, 'src', 'odd', 'tex', 'latex', 'odd');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'plain.sty'), 'plain');
+  fs.writeFileSync(path.join(dir, 'first.sty'), 'shared');
+  fs.linkSync(path.join(dir, 'first.sty'), path.join(dir, 'second.sty'));
+  execFileSync('mkfifo', [path.join(dir, 'pipe.sty')]);
+  const out = path.join(tmp, 'odd.tar.xz');
+  execFileSync('tar', ['-cJf', out, '-C', path.join(tmp, 'src', 'odd'), '.']);
+  return fs.readFileSync(out);
+})();
 // An archive whose member climbs out with "..": made by hand (tar refuses to).
 const evilDir = path.join(tmp, 'src', 'evil');
 fs.mkdirSync(path.join(evilDir, 'a'), { recursive: true });
@@ -63,7 +80,13 @@ const tlpdb = (release) => [
   entry('lipsum', ['RELOC/tex/latex/lipsum/lipsum.sty', 'RELOC/tex/latex/lipsum/lipsum.ltd.tex'], archives.lipsum),
   entry('cmfonts', ['texmf-dist/fonts/tfm/public/cm/cmr10.tfm'], archives.cmfonts, false),
   // The database's checksum is of other bytes than the mirror serves.
-  entry('tampered', ['RELOC/tex/latex/tampered/tampered.sty'], Buffer.from('not the archive')),
+  entry('tampered', ['RELOC/tex/latex/tampered/tampered.sty'], archives.tampered).replace(sha512(archives.tampered), sha512(Buffer.from('not the archive'))),
+  // No checksum at all for this one.
+  entry('unsigned', ['RELOC/tex/latex/unsigned/unsigned.sty'], archives.unsigned).replace(`containerchecksum ${sha512(archives.unsigned)}\n`, ''),
+  // The database declares fewer bytes than the mirror sends.
+  entry('padded', ['RELOC/tex/latex/padded/padded.sty'], archives.padded).replace(`containersize ${archives.padded.length}`, 'containersize 10'),
+  entry('odd', ['plain', 'first', 'second', 'pipe'].map((f) => `RELOC/tex/latex/odd/${f}.sty`), archives.odd),
+  entry('slow', ['RELOC/tex/latex/slow/slow.sty'], Buffer.alloc(10)),
   entry('linked', ['RELOC/tex/latex/linked/real.sty', 'RELOC/tex/latex/linked/linked.sty'], archives.linked),
   entry('evil', ['RELOC/tex/latex/evil/evil.sty'], archives.evil),
   entry('huge', ['RELOC/tex/latex/huge/huge.sty'], Buffer.alloc(10)).replace('containersize 10', 'containersize 999999999'),
@@ -74,6 +97,8 @@ let release = '2026';
 const requests = [];
 const mirror = http.createServer((req, res) => {
   requests.push(req.url);
+  // Never answered: the caller's patience is what ends it.
+  if (req.url === '/tlnet/archive/slow.tar.xz') return;
   if (req.url === '/tlnet/tlpkg/texlive.tlpdb') { res.end(tlpdb(release)); return; }
   const m = /^\/tlnet\/archive\/([a-z]+)\.tar\.xz$/.exec(req.url);
   if (m && archives[m[1]]) { res.end(archives[m[1]]); return; }
@@ -132,6 +157,17 @@ try {
   eq(await s.resolve(26, 'linked.sty'), null, 'a link in an archive is never served');
   check(await s.resolve(26, 'real.sty'), 'while the package\'s real files are');
   await throws(() => s.resolve(26, 'huge.sty'), 'per-package limit', 'a package over the size limit is not fetched');
+  await throws(() => s.resolve(26, 'unsigned.sty'), 'no checksum', 'a package the database has no checksum for is not fetched');
+  check(!requests.includes('/tlnet/archive/unsigned.tar.xz'), 'not even asked for');
+  await throws(() => s.resolve(26, 'padded.sty'), 'more than the 10 bytes', 'a mirror that sends more than the database declares is cut off');
+  check(await s.resolve(26, 'plain.sty'), 'a package\'s plain files are served');
+  eq([await s.resolve(26, 'first.sty'), await s.resolve(26, 'second.sty'), await s.resolve(26, 'pipe.sty')], [null, null, null], 'a file with a second name and a FIFO are not');
+  const oddDir = path.join(tmp, 'cache', '2026', 'packages', 'odd', 'tex', 'latex', 'odd');
+  eq(fs.readdirSync(oddDir), ['plain.sty'], 'nor kept');
+  const impatient = source(path.join(tmp, 'cache-slow'), { timeoutMs: 300 });
+  const asked = Date.now();
+  await throws(() => impatient.resolve(26, 'slow.sty'), '', 'a mirror that never answers is given up on');
+  check(Date.now() - asked < 5000, 'within its time limit');
 
   // ---- the mirror the database came from goes away ----
   const deadDir = path.join(tmp, 'cache-dead');

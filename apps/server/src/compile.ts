@@ -186,9 +186,15 @@ function nextCompileId(): number {
  *  branch's runs, and a client can never pick an id of its own. */
 const reservedIds = new Map<number, number>();
 const RESERVED_ID_MS = 60 * 60_000;
+const MAX_RESERVED_IDS = 10_000;
 export function reserveRunId(): number {
   const now = Date.now();
-  for (const [id, until] of reservedIds) if (until < now) reservedIds.delete(id);
+  // Oldest first (a Map keeps insertion order), so this stops at the first
+  // one still valid; the cap keeps a loop of snapshots from growing it.
+  for (const [id, until] of reservedIds) {
+    if (until >= now && reservedIds.size < MAX_RESERVED_IDS) break;
+    reservedIds.delete(id);
+  }
   const id = nextCompileId();
   reservedIds.set(id, now + RESERVED_ID_MS);
   return id;

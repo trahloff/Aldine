@@ -17,7 +17,15 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   TeX Live mirror on demand and cached. Some runs are published to the
   server for the project list, share links, the agent, and phones, which
   show those instead of downloading TeX. `docker-compose.browser.yml` runs
-  it; docs/BROWSER_TEX.md says what differs from the compiler.
+  it; docs/BROWSER_TEX.md says what differs from the compiler and what this
+  mode trusts: a published PDF is what an editor's browser sent, and
+  on-demand packages are as trustworthy as the mirror. Only tabs that may
+  edit publish; logs, uploads and package downloads from a browser or a
+  mirror are bounded in size and time. A guest on a share link typesets in
+  their own browser too, publishing nothing
+  (`ALDINE_BROWSER_GUEST_TYPESET=0` turns that off). The compiler's log
+  parsers moved to `apps/compiler/logparse.mjs`, which the web app loads as
+  well, so a tab reads its own log.
 - A Zenodo DOI for Aldine (10.5281/zenodo.25073516, all versions): a badge
   in the README, `doi` in `CITATION.cff`, and the abstract as the Zenodo
   description of each release instead of its release notes.

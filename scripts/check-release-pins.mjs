@@ -6,6 +6,9 @@
 //     a fresh `docker compose up` pulls
 //   - the same default in the README's copy-paste block (documented as the
 //     compose file "verbatim")
+//   - the same default for the app image in docker-compose.browser.yml, and
+//     the ARG ALDINE_VERSION default of deploy/browser-tex/Dockerfile, which
+//     bakes the browser TeX build into that image
 //   - the literal image tags in deploy/casaos/docker-compose.yml (CasaOS does
 //     not apply ${VAR:-default}) and its x-casaos version, which the app store
 //     shows as the release
@@ -59,6 +62,10 @@ for (const [file, pin, missing] of pinned) {
     if (!seen.has(image)) found.push([`${file} (${image})`, missing]);
   }
 }
+const browserPin = /aldine-app:\$\{ALDINE_VERSION:-([^}]+)\}/.exec(read('docker-compose.browser.yml'));
+found.push(['docker-compose.browser.yml (app)', browserPin ? browserPin[1] : `<no ${'${ALDINE_VERSION:-…}'} default>`]);
+const bakedPin = /^ARG ALDINE_VERSION=(\S+)$/m.exec(read('deploy/browser-tex/Dockerfile'));
+found.push(['deploy/browser-tex/Dockerfile (ARG ALDINE_VERSION)', bakedPin ? bakedPin[1] : '<no ARG ALDINE_VERSION default>']);
 const runnerPin = /aldine-runner:\$\{ALDINE_VERSION:-([^}]+)\}/.exec(read('deploy/docker-compose.runner.yml'));
 found.push(['deploy/docker-compose.runner.yml (runner)', runnerPin ? runnerPin[1] : `<no ${'${ALDINE_VERSION:-…}'} default>`]);
 const casaVersion = /^ {2}version: "([^"]+)"$/m.exec(read('deploy/casaos/docker-compose.yml'));
@@ -89,7 +96,7 @@ if (tag) {
 if (problems.length) {
   console.error(`check-release-pins: expected every pin to be ${expected} (from package.json), but:`);
   for (const p of problems) console.error(`  - ${p}`);
-  console.error('Fix: npm pkg set version=X.Y.Z --workspaces --include-workspace-root, then update the compose default (also in deploy/docker-compose.runner.yml), the README block, the image tags and x-casaos version in deploy/casaos/docker-compose.yml, the image tags in docs/TRUENAS.md, softwareVersion (with dateModified) in site/index.html, the Status: line in site/llms.txt, the compose block, FROM tag and "Applies to" line in site/self-hosting/index.html, and "version" in server.json.');
+  console.error('Fix: npm pkg set version=X.Y.Z --workspaces --include-workspace-root, then update the compose default (also in deploy/docker-compose.runner.yml and docker-compose.browser.yml, and ARG ALDINE_VERSION in deploy/browser-tex/Dockerfile), the README block, the image tags and x-casaos version in deploy/casaos/docker-compose.yml, the image tags in docs/TRUENAS.md, softwareVersion (with dateModified) in site/index.html, the Status: line in site/llms.txt, the compose block, FROM tag and "Applies to" line in site/self-hosting/index.html, and "version" in server.json.');
   process.exit(1);
 }
 console.log(`check-release-pins: all ${found.length} pins say ${expected}${tag ? `, tag ${tag} matches` : ''}`);

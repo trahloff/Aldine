@@ -62,6 +62,9 @@ async function askTypeset(): Promise<TypesetInfo | null> {
       const res = await fetch(withBase('/api/typeset'));
       // A server older than the route typesets itself.
       if (res.status === 404) return null;
+      // Nobody this server hands TeX to: signed out, or a guest where the
+      // operator keeps TeX from guests. They follow published PDFs.
+      if (res.status === 401 || res.status === 403) return null;
       if (!res.ok) throw new Error(`The server answered HTTP ${res.status} when asked how it typesets`);
       const info = (await res.json()) as TypesetInfo | { mode: 'server' };
       if (info.mode !== 'browser') return null;

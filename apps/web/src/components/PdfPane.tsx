@@ -53,6 +53,9 @@ interface Props {
   /** The empty pane's action when no PDF was typeset yet; unset where the
    *  viewer cannot typeset. */
   onTypeset?(): void;
+  /** Why there is no PDF and no way to make one here, for someone who
+   *  cannot typeset (no onTypeset): shown in place of the usual line. */
+  idleNote?: string;
   /** Moves the caret to the first error that has a line: the empty pane's
    *  action while the errors list is in sight. */
   onFirstError?(): void;
@@ -471,7 +474,7 @@ function stretch(info: PageInfo[], ratio: number) {
 /** CSS pixels per PDF point of a page as it is sized now, stretched or not. */
 const shownScale = (info: PageInfo) => info.el.offsetHeight / info.view.height;
 
-const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, branch, status, zoom = 1, hasErrors = false, errorCount = 0, onTypeset, onFirstError, onShowLog, onFit, stale = false, staleNote, notice, ready = true, hasTex = true, onFirstOpen, onInverse, onShowErrors, pages, onZoom, darkPage = false }, ref) {
+const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, branch, status, zoom = 1, hasErrors = false, errorCount = 0, onTypeset, idleNote, onFirstError, onShowLog, onFit, stale = false, staleNote, notice, ready = true, hasTex = true, onFirstOpen, onInverse, onShowErrors, pages, onZoom, darkPage = false }, ref) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const typesetKeys = useShortcutLabel('typeset');
   const innerRef = useRef<HTMLDivElement>(null);
@@ -1196,7 +1199,8 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
           ) : (
             <EmptyState
               title="No PDF yet"
-              body={onTypeset ? 'Typeset the document to see its pages here.' : 'The pages show here once the document is typeset.'}
+              body={onTypeset ? 'Typeset the document to see its pages here.' : idleNote ?? 'The pages show here once the document is typeset.'}
+              bodyTestId={!onTypeset && idleNote ? 'pdf-empty-cannot-typeset' : undefined}
               testId="pdf-empty-idle"
               action={onTypeset && <button className="btn" onClick={onTypeset} data-testid="pdf-empty-typeset">Typeset <span className="kbd pdf-empty__keys" aria-hidden="true">{typesetKeys}</span></button>}
             />

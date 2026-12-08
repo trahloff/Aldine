@@ -18,7 +18,7 @@ typesets.
 - **Every tab with TeX typesets its own PDF**, on every change: your edits,
   a co-author's and an agent's. The PDF is shown from memory, and SyncTeX
   runs in the tab. Error rows come from the compiler's own log parser, which
-  the app server runs.
+  the tab runs too.
 - **Some runs are published to the server**: runs whose PDF is final (a
   full typeset, or a quick draft that left no references behind), from one
   tab per branch, at most every 10 seconds, and never twice for the same
@@ -62,8 +62,7 @@ Bake the build into an image, so nothing is downloaded at start:
 
 ```bash
 docker build -f deploy/browser-tex/Dockerfile \
-  --build-arg ALDINE_VERSION=1.9.1 --build-arg BROWSER_TEX_PROFILE=recommended \
-  -t aldine-app:1.9.1-browser .
+  --build-arg BROWSER_TEX_PROFILE=recommended -t aldine-app:browser .
 ```
 
 Use that image in `docker-compose.browser.yml`. The image carries the build's
@@ -96,12 +95,45 @@ immutable.
 | `ALDINE_TEXLIVE_MIRROR` | `https://mirror.ctan.org/systems/texlive/tlnet` | The tlnet on-demand packages come from. It must be the build's TeX Live release, 2026; once TeX Live 2027 is out, use a historic archive's `2026/tlnet-final` |
 | `ALDINE_TEXLIVE_CACHE_MAX_MB` | `4096` | Packages fetched on demand stop being added beyond this |
 | `ALDINE_BROWSER_UPLOAD_MAX_BYTES` | 50 MB | Largest published run (PDF, SyncTeX, log), in bytes. Each upload is held in memory while it arrives, so raise it only as far as the server's memory allows: a thesis with a PDF beyond 50 MB still typesets in its tabs, but is not published until this is raised. A proxy in front needs `client_max_body_size` at least this |
+| `ALDINE_BROWSER_GUEST_TYPESET` | `1` | `0` keeps TeX from guests on share links; they then see the PDFs the others publish |
 | `ALDINE_BROWSER_TYPESET_MAX_BYTES` | 256 MB | Largest project a browser is given to typeset |
 | `ALDINE_BROWSER_CLAIM_MS` | `20000` | How long an agent's or API caller's typeset waits for a tab to take it |
-| `ALDINE_BROWSER_TYPESET_TIMEOUT_MS` | `300000` | How long a tab may take with a run it took |
+| `ALDINE_BROWSER_TYPESET_TIMEOUT_MS` | `300000` | How long a tab may take with a run it took for an assistant or an API caller |
 
 With accounts on (`AUTH_ENABLED=1`), only signed-in people can download the
 build and on-demand packages.
+
+## What this mode trusts
+
+With the compiler, the server makes every PDF itself. Here it does not, and
+an operator should know what stands in for that.
+
+- **A published PDF is what an editor's browser sent.** Anyone who may edit
+  a project may publish its PDF, log and thumbnail, and the server cannot
+  tell whether they were typeset from the project's files. Someone who may
+  edit could already change the document; what this adds is a PDF that does
+  not match the source, shown to viewers, share-link visitors, the project
+  list and an assistant's `get_pdf_url`. Viewers, guests and access tokens
+  cannot publish.
+- **Guests are handed TeX.** Someone who came in through a share link that
+  admits guests typesets in their own browser, for themselves only. That
+  costs the server the download of the build and the packages their document
+  asks for. `ALDINE_BROWSER_GUEST_TYPESET=0` keeps TeX from guests, who then
+  see the PDFs the others publish, as with the compiler.
+- **Check before submission cannot check the typeset PDF.** That check runs
+  in the compiler, which this mode does not have.
+- **On-demand packages are as trustworthy as the mirror.** A package is
+  checked against the sha512 in the mirror's own package database, which
+  guards against a broken download, not against a mirror that serves a
+  changed database. TeX code from it runs in every browser that typesets.
+  For a mirror you do not trust, set `ALDINE_TEXLIVE_MIRROR` to one you run,
+  or set `ALDINE_TEXLIVE_ONDEMAND=0` and serve the `extra` profile. A mirror
+  given as `https` is never followed to plain `http`.
+- **The engine is pinned.** Each file of the build is checked against the
+  sha256 in the manifest before it is served.
+- **A typeset has no time limit.** A document that never finishes keeps a
+  tab busy until its person presses Stop. The compiler stops a run after
+  `COMPILE_TIMEOUT_MS`.
 
 ## What differs from the compiler
 
