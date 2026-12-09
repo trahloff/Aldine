@@ -139,6 +139,9 @@ ALDINE_STORAGE_QUOTA_MB=
 # largest project ZIP the import accepts, in MB (blank = 60, at most 1024).
 # The archive is held in memory while it is imported; a reverse proxy in
 # front has to allow this figure times 4/3 plus 1 MB (81 MB for the default).
+# A repository imported from GitHub, GitLab or Gitea may take three times
+# this figure on disk, history included (at least 200 MB), and has 10
+# minutes to download; past either, the import stops and leaves nothing.
 ALDINE_IMPORT_MAX_MB=
 
 # error tracking (optional). SENTRY_ENVIRONMENT separates this instance from

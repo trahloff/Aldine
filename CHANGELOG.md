@@ -152,6 +152,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   `TRUST_PROXY` is unset (every visitor then shares one rate-limit bucket).
 - The app names `ALDINE_TEST_HOOKS=1` and `ALDINE_RESET_ECHO=1` in a warning
   at every start.
+- Importing a repository from a git host is bounded like a ZIP import: at
+  most three times `ALDINE_IMPORT_MAX_MB` on disk (200 MB by default) and 10
+  minutes, and the clone counts against the owner's storage quota.
 
 ## [1.27.0] — 2026-12-09
 

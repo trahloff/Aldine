@@ -4,6 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import * as store from './store.js';
 import * as gitops from './gitops.js';
+import { cloneWithinLimits, ImportTooLargeError, ImportTimeoutError } from './repoimport.js';
 import * as zotero from './zotero.js';
 import * as zoteroOAuth from './zotero-oauth.js';
 import { bibLoadState, addBibLoad, referenceTarget, paperBibFormat } from './bibload.js';
@@ -3757,7 +3758,12 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     if (await storageFull(reply, reqUser(req)?.id, reqUser(req), 0, 'import')) return;
     const id = newId();
     try {
-      const { remoteBranch } = await gitops.cloneRepo(id, p.tokenUrl(info.cloneUrl, conn.token, conn.login));
+      const { remoteBranch, bytes } = await cloneWithinLimits(id, p.tokenUrl(info.cloneUrl, conn.token, conn.login));
+      // Its size is known only now; the project has no metadata yet, so it is not counted in the owner's usage.
+      if (await storageFull(reply, reqUser(req)?.id, reqUser(req), bytes, 'import')) {
+        fs.rmSync(store.repoDir(id), { recursive: true, force: true });
+        return;
+      }
       const rootFile = detectRoot(id, 'main');
       const meta: store.ProjectMeta = {
         id, name: info.name, rootFile, engine: 'pdf', createdAt: new Date().toISOString(),
@@ -3771,6 +3777,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       return publicMeta(meta, reqUser(req));
     } catch (err: any) {
       fs.rmSync(store.repoDir(id), { recursive: true, force: true });
+      if (err instanceof ImportTooLargeError) return reply.code(413).send({ error: `${info.fullName} is too large to import: ${err.message}.`, code: 'too-large' });
+      if (err instanceof ImportTimeoutError) return reply.code(504).send({ error: `Importing ${info.fullName} stopped: ${err.message}. Try again later.`, code: 'timeout' });
       if (err instanceof gitops.EmptyRepositoryError) return reply.code(400).send({ error: `${info.fullName} has no commits yet. Push a first commit to it on ${p.label}, then import it again.`, code: 'empty-repository' });
       const known = explainGitFailure(String(err?.message || err), { label: p.label, host: conn.baseUrl ? importHost(p, conn) : undefined, fullName: info.fullName, branch: info.defaultBranch, op: 'clone' });
       if (known) return reply.code(known.status).send({ error: known.error, code: known.code });
