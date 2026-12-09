@@ -34,7 +34,7 @@ export function refusedBodyType(method: string, route: string | undefined, conte
  * Origin and Host, and an IP address or localhost cannot be rebound.
  * Compared by host and port; the scheme may differ behind a TLS proxy.
  */
-export interface OriginPolicy { publicHost: string | null; extra: Set<string>; warnings: string[] }
+export interface OriginPolicy { publicHost: string | null; extra: Set<string>; warnings: string[]; trustForwarded: boolean }
 
 export function originPolicy(env: NodeJS.ProcessEnv = process.env): OriginPolicy {
   let publicHost: string | null = null;
@@ -48,7 +48,9 @@ export function originPolicy(env: NodeJS.ProcessEnv = process.env): OriginPolicy
     else extra.add(origin.toLowerCase());
   }
   const warnings = bad.length ? [`[aldine] ALDINE_ALLOWED_ORIGINS: ignored ${bad.map((b) => JSON.stringify(b.slice(0, 80))).join(', ')}; each entry is an origin like https://aldine.example.org`] : [];
-  return { publicHost, extra, warnings };
+  // X-Forwarded-Host is a client's word unless a proxy in front writes it.
+  const proxy = (env.TRUST_PROXY || '').trim();
+  return { publicHost, extra, warnings, trustForwarded: !!proxy && proxy !== '0' };
 }
 
 const POLICY = originPolicy();
@@ -61,8 +63,9 @@ const unrebindable = (hostname: string) => {
 
 /** Whether a browser request with this Origin header may act here. No Origin
  *  passes: browsers send one with every POST and WebSocket, other clients
- *  (curl, agents with tokens) need none. `hosts`: the Host header, and the
- *  X-Forwarded-Host a reverse proxy set. */
+ *  (curl, agents with tokens) need none. `hosts`: the Host header, then the
+ *  X-Forwarded-Host, which counts only with TRUST_PROXY set. A port that is
+ *  the default for the Origin's scheme is the same host without it. */
 export function originAllowed(origin: string | undefined, hosts: Array<string | string[] | undefined>, policy: OriginPolicy = POLICY): boolean {
   if (origin === undefined) return true;
   let u: URL;
@@ -72,7 +75,9 @@ export function originAllowed(origin: string | undefined, hosts: Array<string | 
   const host = u.host.toLowerCase();
   if (policy.publicHost === host) return true;
   if (policy.publicHost && !unrebindable(u.hostname)) return false;
-  return hosts.some((h) => typeof h === 'string' && h.split(',')[0].trim().toLowerCase() === host);
+  const defaultPort = u.protocol === 'https:' ? ':443' : ':80';
+  const bare = (h: string) => { const v = h.split(',')[0].trim().toLowerCase(); return v.endsWith(defaultPort) ? v.slice(0, -defaultPort.length) : v; };
+  return hosts.some((h, i) => typeof h === 'string' && (i === 0 || policy.trustForwarded) && bare(h) === host);
 }
 
 /** Protocol endpoints that browser-based OAuth and MCP clients call from

@@ -45,7 +45,14 @@ try {
   check(originAllowed('http://localhost:5173', H('localhost:5173'), pub), 'localhost that is the Host passes');
   check(!originAllowed('http://localhost:5173', H('localhost:3000'), pub), 'localhost on another port is refused');
   check(originAllowed('http://aldine.lan:8080', H('aldine.lan:8080'), none), 'without a public URL, the Host is the origin');
-  check(originAllowed('https://aldine.lan', [undefined, 'aldine.lan'], none), 'or the X-Forwarded-Host a proxy set');
+  check(!originAllowed('https://aldine.lan', [undefined, 'aldine.lan'], none), 'X-Forwarded-Host counts for nothing without TRUST_PROXY');
+  const proxied = originPolicy({ TRUST_PROXY: '1' });
+  check(originAllowed('https://aldine.lan', [undefined, 'aldine.lan'], proxied), 'with TRUST_PROXY, the X-Forwarded-Host a proxy set');
+  check(!originAllowed('https://aldine.lan', [undefined, 'aldine.lan'], originPolicy({ TRUST_PROXY: '0' })), 'TRUST_PROXY=0 is off');
+  check(originAllowed('https://aldine.lan', H('aldine.lan:443'), none), 'Host with the https default port is the same host');
+  check(originAllowed('http://aldine.lan', H('aldine.lan:80'), none), 'and with the http default port');
+  check(!originAllowed('https://aldine.lan', H('aldine.lan:80'), none), 'but not the other scheme\'s default port');
+  check(originAllowed('http://127.0.0.1', H('127.0.0.1:80'), pub), 'also for an IP address Host');
   check(!originAllowed('https://evil.example', H('aldine.lan:8080'), none), 'and anything else is refused');
   check(!originAllowed('null', H('aldine.lan'), none), 'Origin: null is refused');
   check(!originAllowed('chrome-extension://abc', H('abc'), none), 'non-web schemes are refused');
