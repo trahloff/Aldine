@@ -1,5 +1,6 @@
 import net from 'node:net';
 import type { FastifyInstance } from 'fastify';
+import { trustProxyOff } from './util.js';
 
 /**
  * Bodies a browser can send cross-site without a CORS preflight: a plain
@@ -49,8 +50,7 @@ export function originPolicy(env: NodeJS.ProcessEnv = process.env): OriginPolicy
   }
   const warnings = bad.length ? [`[aldine] ALDINE_ALLOWED_ORIGINS: ignored ${bad.map((b) => JSON.stringify(b.slice(0, 80))).join(', ')}; each entry is an origin like https://aldine.example.org`] : [];
   // X-Forwarded-Host is a client's word unless a proxy in front writes it.
-  const proxy = (env.TRUST_PROXY || '').trim();
-  return { publicHost, extra, warnings, trustForwarded: !!proxy && proxy !== '0' };
+  return { publicHost, extra, warnings, trustForwarded: !trustProxyOff(env.TRUST_PROXY) };
 }
 
 const POLICY = originPolicy();

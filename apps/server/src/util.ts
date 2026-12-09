@@ -304,3 +304,9 @@ const TEX_SPECIALS: Record<string, string> = { '\\': '\\textbackslash{}', '&': '
 export function latexEscape(s: string): string {
   return s.replace(/[\\&%$#_{}~^]/g, (c) => TEX_SPECIALS[c]);
 }
+
+/** TRUST_PROXY values that mean no proxy is trusted. Every reader of
+ *  TRUST_PROXY (request IPs, the origin check, the start warning) uses this. */
+export function trustProxyOff(raw: string | undefined): boolean {
+  return ['', '0', 'false', 'no', 'off'].includes((raw || '').trim().toLowerCase());
+}

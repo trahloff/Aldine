@@ -1,5 +1,6 @@
 import Fastify, { LogController, type FastifyInstance, type FastifyReply } from 'fastify';
 import { stampInstance } from './instance.js';
+import { trustProxyOff } from './util.js';
 import fastifyStatic from '@fastify/static';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -95,7 +96,8 @@ export function isNearbyAddress(address: string): boolean {
  * outermost trusted proxy appended to X-Forwarded-For, never an entry the
  * client wrote itself (nginx's $proxy_add_x_forwarded_for and a load
  * balancer append to the client's header rather than replace it). Unset,
- * `0` or an unreadable value: off, req.ip is the socket address.
+ * `0`, `false`, `no`, `off` (trustProxyOff) or an unreadable value: off,
+ * req.ip is the socket address.
  *
  * A hop count is honoured only for a connection from a nearby address.
  * Fastify 5.12 refuses a bare number, because a count says nothing about who
@@ -105,7 +107,7 @@ export function isNearbyAddress(address: string): boolean {
  */
 export function trustProxySetting(raw: string | undefined): ((address: string, hop: number) => boolean) | string | false {
   const v = (raw || '').trim();
-  if (!v || v === '0') return false;
+  if (trustProxyOff(v)) return false;
   if (/^\d+$/.test(v)) {
     const hops = Number(v);
     return (address, hop) => hop < hops && (hop > 0 || isNearbyAddress(address));

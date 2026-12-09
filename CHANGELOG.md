@@ -97,6 +97,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - Visual mode: undo or redo while an input method composes waits for the composition to end; before, it doubled a character and left the composition open.
 
 ### Security
+- `TRUST_PROXY` reads `false`, `no` and `off` as off, as it does `0` and
+  empty, for request addresses, the origin check and the start-up warning.
 - `AUTH_ENABLED` accepts `1`/`true`/`yes`/`on` and `0`/`false`/`no`/`off`
   in any case; any other value stops the server at start instead of leaving
   accounts off. The start log says whether accounts are on, and warns when
@@ -111,7 +113,7 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - State-changing requests and collab sockets that a browser sends from
   another origin are refused with 403. Allowed: the host of
   `ALDINE_PUBLIC_URL` (when unset, the host the request was sent to, or the
-  `X-Forwarded-Host` with `TRUST_PROXY` set), an IP address or `localhost`,
+  `X-Forwarded-Host` with `TRUST_PROXY` on), an IP address or `localhost`,
   and the new `ALDINE_ALLOWED_ORIGINS`. Clients
   without an `Origin` header and bearer-token requests are unaffected.
   **Upgrade note:** with `ALDINE_PUBLIC_URL` set, people who reach the

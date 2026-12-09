@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
+import { trustProxyOff } from './util.js';
 import { db } from './db/index.js';
 import type { EmailPending, TokenRecord, User } from './db/types.js';
 import { config } from './config.js';
@@ -57,7 +58,7 @@ export function authBootLines(env: NodeJS.ProcessEnv = process.env, on = parseAu
   let host = '';
   try { host = env.ALDINE_PUBLIC_URL ? new URL(env.ALDINE_PUBLIC_URL).hostname.replace(/^\[|\]$/g, '') : ''; } catch { /* not a URL */ }
   const loopback = !host || host === 'localhost' || host.endsWith('.localhost') || host === '::1' || /^127\./.test(host);
-  const proxied = !!(env.TRUST_PROXY || '').trim() && (env.TRUST_PROXY || '').trim() !== '0';
+  const proxied = !trustProxyOff(env.TRUST_PROXY);
   if (loopback && !proxied) return { info, warning: null };
   const where = !loopback ? `ALDINE_PUBLIC_URL is ${host}` : 'TRUST_PROXY says a reverse proxy serves it';
   return { info, warning: `[aldine] WARNING: accounts are off, but ${where}. Anyone who can reach it can read and change every project. Set AUTH_ENABLED=1 unless only you can reach this server.` };
