@@ -641,6 +641,20 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   edge, while the current line's band and clicks still span the pane. On a
   phone the fold column is gone and the numbers are narrower.
 
+### Security
+- The compiler runs latexmk's external commands (the engine, bibtex, biber,
+  makeindex, kpsewhich) without a shell, and does not read an .aux file
+  whose name holds a pipe or redirection character.
+- Refuse shell metacharacters in the main document's name: each part may use
+  letters, digits, spaces and `. _ + @ = , ( ) [ ] ' -`. A file with another name
+  is not picked as the main document on import or creation, and a project
+  whose main document already has one is asked to rename it.
+- Every git command the server runs pins the settings that make git run
+  programs (hooks, `core.fsmonitor`, editors, pagers, credential helpers,
+  `core.sshCommand`, signing), and the server refuses to run git in a
+  project whose `.git` config sets a key outside the ones Aldine and git
+  write, holds an executable hook, or points at another folder.
+
 ## [1.26.0] — 2026-11-26
 
 ### Added

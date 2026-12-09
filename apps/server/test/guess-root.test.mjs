@@ -26,4 +26,9 @@ check(guessRoot({ 'refs.bib': B('@book{x}') }) === undefined, 'no .tex at all �
 const late = B('%'.repeat(300 * 1024) + '\n' + doc());
 eq(guessRoot({ 'huge.tex': late, 'main.tex': B('text') }), 'main.tex', '\\documentclass beyond the 256 KB scan window is not seen; fallback still names a real file');
 
+// A name the compiler would refuse is never adopted as the main document.
+eq(guessRoot({ '`touch pwned`.tex': B(doc()), 'notes.tex': B('text') }), 'notes.tex', 'a refused name is skipped, even as the only candidate with \\documentclass');
+check(guessRoot({ '$(touch pwned).tex': B(doc()) }) === undefined, 'a refused name as the only .tex → nothing');
+eq(guessRoot({ 'Über die Arbeit.tex': B(doc()) }), 'Über die Arbeit.tex', 'unicode letters and spaces are adopted');
+
 console.log('guessRoot: all checks passed');

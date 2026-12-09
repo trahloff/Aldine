@@ -26,6 +26,7 @@
  * The compiler shares the projects volume (read) and an output cache volume
  * (write) with the app server, so no file transfer is needed.
  * Security: restricted shell-escape (whitelist only), no latexmk rc file, no
+ * shell between latexmk and the programs it runs (LATEXMK_ARGV), no
  * symbolic link out of the project, nonstopmode, wall-clock timeout, output
  * confined to OUT_DIR/<hash>.
  * After a successful typeset, page 1 is rendered beside the PDF in the
@@ -417,12 +418,49 @@ async function compile(body) {
  * latexmk reads "-pdflatex=<program>" as an option that runs <program>: with
  * it, whoever can name the main document runs commands in this container.
  * The "./" prefix in mkArgs is the second lock on the same door.
+ *
+ * Every segment must also consist of ROOT_SEGMENT's characters only. latexmk
+ * puts the name, in double quotes, into a command string for sh, where ` and
+ * $( still expand; LATEXMK_ARGV takes sh out of that path, and this is the
+ * second lock. The server's invalidRootFile (apps/server/src/util.ts) keeps
+ * the same rule.
  */
-function invalidRootFile(rootFile) {
-  if (typeof rootFile !== 'string' || !rootFile) return true;
-  if (rootFile.includes('..') || path.isAbsolute(rootFile)) return true;
-  return rootFile.split(/[\\/]/).some((seg) => seg.startsWith('-'));
+const ROOT_SEGMENT = /^[\p{L}\p{M}\p{N} ._+@=,()'\[\]-]+$/u;
+/** Why rootFile cannot be typeset, or null. */
+function rootFileProblem(rootFile) {
+  if (typeof rootFile !== 'string' || !rootFile) return 'invalid rootFile';
+  if (rootFile.includes('..') || path.isAbsolute(rootFile)) return 'invalid rootFile';
+  if (rootFile.split(/[\\/]/).some((seg) => seg.startsWith('-'))) return 'Rename the main document: its name cannot start with "-"';
+  if (!rootFile.split('/').every((seg) => ROOT_SEGMENT.test(seg))) return 'Rename the main document: its name can only use letters, digits, spaces and . _ + @ = , ( ) [ ] \' -';
+  return null;
 }
+function invalidRootFile(rootFile) {
+  return rootFileProblem(rootFile) !== null;
+}
+
+/**
+ * Perl for latexmk's -e, run before latexmk reads anything. latexmk hands
+ * every external command (the engine, bibtex, biber, makeindex) to sh as one
+ * string with file names in double quotes, starts kpsewhich through a shell
+ * pipe, and opens .aux files named in other .aux files with Perl's
+ * two-argument open, which runs a name ending in "|". Those names are not
+ * only the main document's: the document writes .aux files and \bibdata
+ * itself. Run becomes an argv exec (the string is split with latexmk's own
+ * parse_quotes, which honours the quotes it added), kpsewhich gets its
+ * arguments as argv and never a document name that reads as an option, and
+ * an .aux name with a pipe or redirection character is not opened. When any
+ * of these routines is missing (a latexmk that renamed them), latexmk stops
+ * before it runs anything.
+ */
+const LATEXMK_ARGV = [
+  'no warnings "redefine";',
+  'for my $s (qw(Run kpsewhich parse_aux1 parse_quotes)) { die "Aldine: this latexmk has no $s routine\\n" unless defined &{"main::$s"}; }',
+  'my $aldine_run = \\&Run;',
+  '*Run = sub { my $c = $_[0]; return $aldine_run->(@_) if $c =~ /^\\s*(?:internal|NONE)\\b/; return (0, 1) if $c =~ /^\\s*start\\b/; $c =~ s/^\\s*nostart\\s+//; my @a = parse_quotes($c); return (0, 1) unless @a; return (0, system { $a[0] } @a); };',
+  '*kpsewhich = sub { my @a = grep { !/^-/ || /^-format=[\\w .-]+$/ } @_; return () unless grep { !/^-/ } @a; open(my $fh, "-|", "kpsewhich", @a) or return (); my @f; while (my $l = <$fh>) { $l =~ s/\\r?\\n$//; push @f, $l; } close $fh; return @f; };',
+  'my $aldine_aux = \\&parse_aux1;',
+  '*parse_aux1 = sub { if ($_[0] =~ /[|<>&]|^\\s|\\s$/) { warn "Aldine: not reading aux file \'$_[0]\'\\n"; return 0; } return $aldine_aux->(@_); };',
+].join(' ');
 
 /**
  * The first symbolic link under `absDir` (project-relative) that does not
@@ -485,7 +523,8 @@ async function cleanOutput(absDir, rootDir) {
 async function compileInner(body, job) {
   const { projectDir, rootFile = 'main.tex', engine = 'pdf', haltOnError = false, draft = false } = body;
   const absDir = projectRoot(projectDir);
-  if (invalidRootFile(rootFile)) throw new Error('invalid rootFile');
+  const badRoot = rootFileProblem(rootFile);
+  if (badRoot) throw new Error(badRoot);
   if (!fs.existsSync(path.join(absDir, rootFile))) throw new Error(`root file not found: ${rootFile}`);
   // Before anything is written: the output directory itself may be a link.
   const outside = linkOutOfProject(absDir);
@@ -506,6 +545,7 @@ async function compileInner(body, job) {
     // service's own rights, outside shell_escape, openin_any and openout_any,
     // which bind TeX only. Every setting comes from this command line.
     '-norc',
+    '-e', LATEXMK_ARGV,
     engineFlag,
     ...(force ? ['-g'] : []), // -g: run even if latexmk thinks it's up-to-date
     // Draft: one engine pass on the previous run's .aux/.bbl, no biber/bibtex.
@@ -870,7 +910,7 @@ const server = http.createServer(async (req, res) => {
 
 // The log parsers are pure and worth testing without a TeX Live image; the
 // server only starts when this file is run directly (the image's CMD).
-module.exports = { wellFormedPdf, parseLog, parseBibLog, latexmkFailure, invalidRootFile, documentBodyReached, clipLog, preambleIdle: preamble.idle, thumbnailsIdle: thumbnail.idle };
+module.exports = { LATEXMK_ARGV, wellFormedPdf, parseLog, parseBibLog, latexmkFailure, invalidRootFile, documentBodyReached, clipLog, preambleIdle: preamble.idle, thumbnailsIdle: thumbnail.idle };
 
 if (require.main === module) {
   Promise.allSettled([probeTexLive(), thumbnail.probe(), formatter.probe(), pdfcheck.probeGs()]).then(() => {
