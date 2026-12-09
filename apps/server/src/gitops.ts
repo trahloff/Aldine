@@ -10,6 +10,7 @@ import { BRANCH_RE, isHiddenPath } from './util.js';
 import { noteStorageChanged } from './storage.js';
 import { assertGitSafe, gitHardeningArgs } from './gitguard.js';
 import { stripAttestation } from './attestation.js';
+import { gitTransportConfig } from './remote-types.js';
 
 export interface BranchInfo { name: string; current?: boolean; head: string; message: string; date: string }
 
@@ -1301,6 +1302,12 @@ export function stripCreds(url: string): string {
  * failures. Every network op below rethrows through this so no caller can
  * forward a credential in an error message, a toast or a log line.
  */
+/** A git instance for network ops to `url`: redirects and addresses held
+ *  as for the host's API (gitTransportConfig). */
+async function remoteGit(dir: string, url: string) {
+  return git(dir, await gitTransportConfig(url));
+}
+
 async function scrubbed<T>(op: () => Promise<T>): Promise<T> {
   try { return await op(); }
   catch (err: any) {
@@ -1339,7 +1346,7 @@ export async function cloneRepo(id: string, tokenUrl: string): Promise<{ remoteB
   const dir = repoDir(id);
   if (fs.existsSync(dir)) throw new Error('project already exists');
   fs.mkdirSync(projectsDir, { recursive: true });
-  await scrubbed(() => git(projectsDir).clone(tokenUrl, dir, ['--no-single-branch']));
+  await scrubbed(async () => (await remoteGit(projectsDir, tokenUrl)).clone(tokenUrl, dir, ['--no-single-branch']));
   const g = git(dir);
   await g.remote(['set-url', 'origin', stripCreds(tokenUrl)]); // never persist the token
   await g.addConfig('user.name', 'Aldine');
@@ -1357,7 +1364,7 @@ export async function cloneRepo(id: string, tokenUrl: string): Promise<{ remoteB
  *  host having moved on, which the next status poll must see. */
 export async function pushToRemote(id: string, remoteBranch: string, tokenUrl: string): Promise<void> {
   if (!BRANCH_RE.test(remoteBranch)) throw new Error('bad branch name');
-  try { await scrubbed(() => git(repoDir(id)).raw(['push', tokenUrl, `refs/heads/main:refs/heads/${remoteBranch}`])); }
+  try { await scrubbed(async () => (await remoteGit(repoDir(id), tokenUrl)).raw(['push', tokenUrl, `refs/heads/main:refs/heads/${remoteBranch}`])); }
   finally { forgetRemoteStatus(id); }
 }
 
@@ -1387,7 +1394,7 @@ export async function remoteStatus(id: string, remoteBranch: string, tokenUrl: s
   const key = `${id}\0${remoteBranch}\0${tokenUrl}`;
   let f = statusFetches.get(key);
   if (!f || Date.now() - f.at > REMOTE_STATUS_TTL_MS) {
-    f = { at: Date.now(), done: scrubbed(() => g.raw(['fetch', '--no-write-fetch-head', tokenUrl, `+refs/heads/${remoteBranch}:${STATUS_REF}`])).then(() => {}) };
+    f = { at: Date.now(), done: scrubbed(async () => (await remoteGit(repoDir(id), tokenUrl)).raw(['fetch', '--no-write-fetch-head', tokenUrl, `+refs/heads/${remoteBranch}:${STATUS_REF}`])).then(() => {}) };
     statusFetches.set(key, f);
     f.done.catch(() => { if (statusFetches.get(key) === f) statusFetches.delete(key); });
   }
@@ -1430,7 +1437,7 @@ async function resetMain(id: string, remoteBranch: string, tokenUrl: string, kee
   forgetRemoteStatus(id);
   return withRepoLock(id, async () => {
     const g = git(repoDir(id));
-    await scrubbed(() => g.raw(['fetch', tokenUrl, remoteBranch]));
+    await scrubbed(async () => (await remoteGit(repoDir(id), tokenUrl)).raw(['fetch', tokenUrl, remoteBranch]));
     const head = () => g.raw(['rev-parse', '-q', '--verify', 'HEAD']).then((h) => h.trim(), () => '');
     const before = await head();
     let kept: string | null = null;
@@ -1470,7 +1477,7 @@ export async function combineUnpushed(id: string, remoteBranch: string, tokenUrl
   forgetRemoteStatus(id);
   return withRepoLock(id, async () => {
     const g = git(repoDir(id));
-    await scrubbed(() => g.raw(['fetch', tokenUrl, remoteBranch]));
+    await scrubbed(async () => (await remoteGit(repoDir(id), tokenUrl)).raw(['fetch', tokenUrl, remoteBranch]));
     const remote = (await g.raw(['rev-parse', 'FETCH_HEAD'])).trim();
     // Exit codes are not read here: simple-git's raw() resolves a failing command that prints nothing.
     const onRemote = (await g.raw(['merge-base', remote, 'refs/heads/main']).catch(() => '')).trim() === remote;
@@ -1535,7 +1542,7 @@ export async function pullFromRemote(id: string, remoteBranch: string, tokenUrl:
   forgetRemoteStatus(id);
   return withRepoLock(id, async () => {
     const g = git(repoDir(id));
-    await scrubbed(() => g.raw(['fetch', tokenUrl, remoteBranch]));
+    await scrubbed(async () => (await remoteGit(repoDir(id), tokenUrl)).raw(['fetch', tokenUrl, remoteBranch]));
     // simple-git's raw() does NOT reject on a merge conflict, so check for unmerged
     // paths after the merge rather than relying on the command to throw.
     let mergeErr: unknown = null;

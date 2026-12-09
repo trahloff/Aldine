@@ -158,6 +158,32 @@ function checkedLookup(hostname: string, options: dns.LookupOptions, callback: (
   });
 }
 
+/**
+ * `-c` settings for a git clone, fetch or push to `url`, which the git CLI
+ * resolves and follows on its own. For a user-chosen host: no redirects, and
+ * the host pinned to the addresses checked here (http.curloptResolve, git
+ * 2.37 and later), so git connects to nothing else. Throws BlockedHostError
+ * for a host with a blocked address. Nothing for operator hosts and for
+ * other schemes (checkCloneUrl keeps those to tests).
+ */
+export async function gitTransportConfig(url: string): Promise<string[]> {
+  let u: URL;
+  try { u = new URL(url); } catch { return []; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return [];
+  const host = bareHost(u.hostname);
+  if (operatorHosts().has(host)) return [];
+  const noRedirects = 'http.followRedirects=false';
+  if (net.isIP(host)) {
+    if (isBlockedAddress(host)) throw new BlockedHostError(u.hostname);
+    return [noRedirects];
+  }
+  const addresses = (await dns.promises.lookup(host, { all: true })).map((a) => a.address);
+  if (!addresses.length || addresses.some(isBlockedAddress)) throw new BlockedHostError(u.hostname);
+  const port = u.port || (u.protocol === 'https:' ? '443' : '80');
+  const pinned = addresses.map((a) => (net.isIP(a) === 6 ? `[${a}]` : a)).join(',');
+  return [noRedirects, `http.curloptResolve=${host}:${port}:${pinned}`];
+}
+
 const GUARDED_TIMEOUT_MS = 30_000;
 const GUARDED_MAX_BYTES = 32 * 1024 * 1024;
 const GUARDED_MAX_REDIRECTS = 5;

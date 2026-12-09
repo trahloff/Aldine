@@ -36,9 +36,10 @@ export function branchDir(id: string, branch: string): string {
  *  project dir that lost its repo lets git find an enclosing checkout and
  *  commit it as "aldine: autosave".
  *  GIT_HARDENING and assertGitSafe (gitguard.ts): the repository's own
- *  config and hooks are writable from the compiler. */
-export function git(dir: string): SimpleGit {
-  const g = simpleGit({ baseDir: dir, config: ['core.symlinks=false', ...GIT_HARDENING], allowConfig: ['core.symlinks', ...GIT_HARDENING_KEYS], allowEnvironment: ['GIT_CEILING_DIRECTORIES'] });
+ *  config and hooks are writable from the compiler. `extra`: more
+ *  `key=value` settings for every command of this instance. */
+export function git(dir: string, extra: string[] = []): SimpleGit {
+  const g = simpleGit({ baseDir: dir, config: ['core.symlinks=false', ...GIT_HARDENING, ...extra], allowConfig: ['core.symlinks', ...GIT_HARDENING_KEYS, ...extra.map((kv) => kv.slice(0, kv.indexOf('=')))], allowEnvironment: ['GIT_CEILING_DIRECTORIES'] });
   // The check runs right before each spawn, not once here: callers reuse one
   // instance for several commands, and the repository can change in between.
   // simple-git has no public per-command hook; its plugin store is what its
