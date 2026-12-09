@@ -45,6 +45,42 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   something replaces it, and both fields start at two lines and grow with
   the text.
 
+- Home and sign-in, from the December 2026 design audit:
+  - The project list is one stack under **Projects**: the filter sits 12px
+    under the title in every view, so it no longer jumps when you open the
+    trash. Invitations and the review threads that wait on you follow as
+    one **Needs your attention** list with an initial, the project in bold
+    and the answer buttons on the right (on a phone, under the sentence as
+    two large buttons). Section headings are larger and rows sit further
+    apart.
+  - A failed typeset is said in red in the meta line, above the time,
+    instead of a pill on the page, and the "…" on a page is a dark chip in
+    both themes.
+  - A first visit, with no projects and nothing shared, archived or in the
+    trash, shows no filter or sort. **Start your first project** is a
+    section under the title, the presentation starter is centred,
+    **More templates…** is a dashed page like Blank, and **Bring a project
+    over** is a row of buttons: Import a ZIP from Overleaf and Clone from
+    each host the server offers.
+  - While the list loads, or when it fails to load, the filter keeps the
+    segments and counts it last showed. A failed load is a centred message
+    with **Try again**; what the server answered is under **Details**. On a
+    short page the footer rests at the bottom of the window.
+  - The sign-in card is 360px wide and sits near the top, so switching to
+    sign-up or showing an error grows it downward. **Forgot password?** is
+    in the password row, and **Need an account? Sign up** is one line under
+    the button. A wrong password marks the field, links it to the message
+    and selects it for retyping. On a phone the form is the page, without a
+    card around it.
+  - The 404 page, the error page and "Administrator access required" show
+    the wordmark and keep the title, sentence and button together.
+  - New project: every page in a row stands on one line, so the names
+    below line up; Blank takes its row's page size and is drawn dashed. The
+    chosen template is a ring on its page. Tiles show three lines of
+    description and no licence; the footer says the licence of the one
+    chosen. The footer is one row: the name field, what Create starts from,
+    then Cancel and Create at 32px.
+
 ### Fixed
 - Visual mode: theorem numbers follow the preamble again when a collaborator removes `\begin{document}` or the root file's theorem declarations change; they no longer keep the old numbering until a reload (#476).
 - A file brought back with **Undo** (or by a revert) right after it was

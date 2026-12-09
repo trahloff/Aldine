@@ -93,6 +93,12 @@ test('mention someone with @, assign them the thread, and they find it under For
     await ada.page.goto('/');
     const forYou = ada.page.getByTestId('home-for-you');
     await expect(forYou).toBeVisible({ timeout: 15_000 });
+    // one group of what waits on a decision, under the filter, which keeps its place
+    const attention = ada.page.getByTestId('home-attention');
+    await expect(attention.getByRole('heading', { level: 2 })).toHaveText('Needs your attention');
+    await expect(attention.getByTestId('home-for-you')).toBeVisible();
+    const filterBox = (await ada.page.getByTestId('home-filter').boundingBox())!;
+    expect((await attention.boundingBox())!.y).toBeGreaterThan(filterBox.y + filterBox.height);
     await expect(forYou.getByTestId('home-for-you-item')).toContainText(['Assigned to you in Mention Paper']);
     await forYou.getByTestId('home-for-you-item').first().getByRole('link').click();
     await expect(ada.page).toHaveURL(new RegExp(`/p/${proj.id}$`));

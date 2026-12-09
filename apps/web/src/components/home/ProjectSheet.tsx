@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api, type ProjectSummary, type ProjectThumb, type TrashedProject } from '../../api';
 import { Menu, MenuButton, sheetFits, type MenuEntry } from '../Menu';
 import ActionSheet from '../ActionSheet';
-import { IconBranch, IconEllipsis, IconLink, IconPeople, IconPlus } from '../Icons';
+import { IconBranch, IconEllipsis, IconGrid, IconLink, IconPeople, IconPlus } from '../Icons';
 import { REMOTES } from '../../remotes';
 import { errorLabel, firstName, isUnread, metaLine, ownerChipShown, projectHref } from '../../util/homeList';
 import { dayAgo, shortDate } from '../../util/dates';
@@ -229,7 +229,8 @@ export const ProjectSheet = memo(function ProjectSheet({ p, accounts, myId, now,
   const failing = p.compile?.status === 'error';
   const ownerChip = ownerChipShown(p, accounts);
   const meta = metaLine(p, myId, now, { ownerOnChip: ownerChip });
-  const shown = compact ? metaLine(p, myId, now, { ownerOnChip: ownerChip, short: true }) : meta;
+  const short = !!compact;
+  const shown = short ? metaLine(p, myId, now, { ownerOnChip: ownerChip, short: true }) : meta;
   const sentence = meta.who ? `${meta.who} ${meta.text}` : meta.text;
   const when = p.lastEdit?.at ?? p.createdAt;
   const chips = chipsFor(p, accounts, myId);
@@ -242,11 +243,6 @@ export const ProjectSheet = memo(function ProjectSheet({ p, accounts, myId, now,
       <div className="sheet__stage">
         <span className={`sheet__paper${thumb ? ' sheet__paper--typeset' : ''}`} style={paperStyle(ratio)}>
           {thumb ? <Thumbnail id={p.id} thumb={thumb} onFail={() => setThumbFailed(true)} /> : <TitlePage title={p.name} />}
-          {failing && (
-            <span className="sheet__status" data-testid={`compile-error-${p.id}`}>
-              <span className="dot dot--error" aria-hidden="true" />{errorLabel(p.compile!.errors)}
-            </span>
-          )}
         </span>
       </div>
       <MenuButton
@@ -286,12 +282,16 @@ export const ProjectSheet = memo(function ProjectSheet({ p, accounts, myId, now,
           <span className="sheet__name">{p.name}</span>
         </span>
         {unread && <span className="visually-hidden">, changed since you opened it</span>}
-        {failing && <span className="visually-hidden">, {errorLabel(p.compile!.errors)}</span>}
       </Link>
-      <p className="sheet__meta" id={metaId} title={compact ? sentence : undefined}>
-        {compact && <span className="visually-hidden">{sentence}</span>}
-        {shown.who && <span className="sheet__who" title={meta.who ?? undefined} onClick={forward} aria-hidden={compact || undefined}>{shown.who}&nbsp;</span>}
-        <time className="sheet__when" dateTime={when} aria-hidden={compact || undefined}>{shown.text}</time>
+      <p className="sheet__meta" id={metaId} title={short ? sentence : undefined}>
+        {failing && (
+          <span className="sheet__status" data-testid={`compile-error-${p.id}`}>
+            <span className="dot dot--error" aria-hidden="true" />{errorLabel(p.compile!.errors)}<span className="visually-hidden">. </span>
+          </span>
+        )}
+        {short && <span className="visually-hidden">{sentence}</span>}
+        {shown.who && <span className="sheet__who" title={meta.who ?? undefined} onClick={forward} aria-hidden={short || undefined}>{shown.who}&nbsp;</span>}
+        <time className="sheet__when" dateTime={when} aria-hidden={short || undefined}>{shown.text}</time>
         {chips.length > 0 && <span className="visually-hidden">. {chips.map((c) => c.sr).join('. ')}</span>}
       </p>
       {chips.length > 0 && <p className="sheet__chips" aria-hidden="true" onClick={forward}>{chips.map((c) => c.node)}</p>}
@@ -306,8 +306,10 @@ function sameExceptNow<T extends { now: number }>(a: T, b: T): boolean {
 }
 /** What a sheet shows that the clock changes; a tick that leaves it as it was re-renders nothing. */
 const sheetMeta = ({ p, myId, now, accounts, compact }: SheetProps) => {
-  const m = metaLine(p, myId, now, { ownerOnChip: ownerChipShown(p, accounts), short: compact });
-  return `${m.who} ${m.text}`;
+  const ownerOnChip = ownerChipShown(p, accounts);
+  const m = metaLine(p, myId, now, { ownerOnChip });
+  const s = compact ? metaLine(p, myId, now, { ownerOnChip, short: true }) : m;
+  return `${m.who} ${m.text}|${s.who} ${s.text}`;
 };
 const trashMeta = (t: TrashedProject, now: number) => `Deleted ${dayAgo(t.deletedAt, now)}${t.purgeAt ? ` · gone ${shortDate(t.purgeAt, now)}` : ''}`;
 
@@ -395,16 +397,18 @@ export const TrashSheet = memo(function TrashSheet({ t, now, tabIndex, actions, 
 }, (a, b) => sameExceptNow(a, b) && (a.now === b.now || trashMeta(a.t, a.now) === trashMeta(b.t, b.now)));
 
 /** The blank page that ends a short shelf, or starts an empty one. */
-export function BlankSheet({ title, detail, tabIndex, testId, ratio = A4, stage, onActivate, onKeyDown, onFocus }: {
-  title: string; detail: string; tabIndex?: number; testId: string; ratio?: number; stage?: number; onActivate(): void;
-  onKeyDown?(e: KeyboardEvent<HTMLElement>): void; onFocus?(): void;
+export function BlankSheet({ title, detail, tabIndex, testId, ratio = A4, stage, glyph = 'plus', onActivate, onKeyDown, onFocus }: {
+  title: string; detail: string; tabIndex?: number; testId: string; ratio?: number; stage?: number;
+  /** 'more': the way to every template, not a new blank page. */
+  glyph?: 'plus' | 'more';
+  onActivate(): void; onKeyDown?(e: KeyboardEvent<HTMLElement>): void; onFocus?(): void;
 }) {
   const metaId = useId();
   return (
     <li className="sheet sheet--blank" data-testid={`${testId}-item`} style={sheetVars(stage, ratio)}>
       <div className="sheet__stage">
         <span className="sheet__paper sheet__paper--blank" style={paperStyle(ratio)}>
-          <IconPlus width={28} height={28} strokeWidth={1.4} aria-hidden="true" />
+          {glyph === 'more' ? <IconGrid width={28} height={28} strokeWidth={1.4} aria-hidden="true" /> : <IconPlus width={28} height={28} strokeWidth={1.4} aria-hidden="true" />}
         </span>
       </div>
       <button type="button" className="sheet__link" tabIndex={tabIndex} aria-describedby={metaId} data-testid={testId} onClick={onActivate} onKeyDown={onKeyDown} onFocus={onFocus}>
@@ -422,7 +426,7 @@ export function TemplateSheet({ title, name, detail, kind, testId, onActivate, t
 }) {
   const metaId = useId();
   return (
-    <li className="sheet" data-testid={`${testId}-item`} style={sheetVars(A4, kind === 'slides' ? 9 / 16 : A4)}>
+    <li className={`sheet${kind === 'slides' ? ' sheet--slide' : ''}`} data-testid={`${testId}-item`} style={sheetVars(A4, kind === 'slides' ? 9 / 16 : A4)}>
       <div className="sheet__stage">
         <span className="sheet__paper" style={paperStyle(kind === 'slides' ? 9 / 16 : A4)}>
           {kind ? <TemplatePage kind={kind} title={title} /> : <TitlePage title={title} />}

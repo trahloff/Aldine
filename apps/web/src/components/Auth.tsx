@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type JSX } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type JSX } from 'react';
 import { useLocation } from 'react-router-dom';
 import { BASE_PATH, withBase } from '../basePath';
 import { api, ApiError, AuthUser, OAuthProviderInfo, type GuestInfo } from '../api';
@@ -285,6 +285,9 @@ export function LoginScreen({ providers, passwordAuth, startWithSignUp, signupAp
   /** The account waits for an administrator's approval: what happens next. */
   const [waiting, setWaiting] = useState('');
   const [busy, setBusy] = useState(false);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  // only a 401 is the password's fault; a rate limit or a dropped connection is not
+  const [badCredentials, setBadCredentials] = useState(false);
   // A throttled sign-in: the button waits out the server's Retry-After.
   const [waitUntil, setWaitUntil] = useState(0);
   const [now, setNow] = useState(() => Date.now());
@@ -300,7 +303,7 @@ export function LoginScreen({ providers, passwordAuth, startWithSignUp, signupAp
 
   // The arrival notice says why the person is here; it outlasts a switch to
   // sign-up and a failed attempt.
-  const reset = () => { setError(''); setInfo((i) => (notice && i === notice ? i : '')); setWaiting(''); setWaitUntil(0); };
+  const reset = () => { setError(''); setBadCredentials(false); setInfo((i) => (notice && i === notice ? i : '')); setWaiting(''); setWaitUntil(0); };
 
   // Arriving from a password-reset email link (…/?reset_token=…): pre-fill the
   // token and jump straight to the "set a new password" step.
@@ -355,6 +358,11 @@ export function LoginScreen({ providers, passwordAuth, startWithSignUp, signupAp
         return;
       }
       setError(err.message);
+      // A wrong password is typed again: it is selected, ready to be replaced.
+      if (mode === 'login' && err instanceof ApiError && err.status === 401) {
+        setBadCredentials(true);
+        requestAnimationFrame(() => { passwordRef.current?.focus(); passwordRef.current?.select(); });
+      }
       if (err instanceof ApiError && err.status === 429 && err.retryAfter) { setNow(Date.now()); setWaitUntil(Date.now() + err.retryAfter * 1000); }
       setBusy(false);
     }
@@ -425,19 +433,25 @@ export function LoginScreen({ providers, passwordAuth, startWithSignUp, signupAp
                 </div>
               )}
               {mode !== 'forgot' && (
-                <div className="login__field">
+                <div className={`login__field${mode === 'login' ? ' login__field--forgot' : ''}`}>
                   <label className="field__label" htmlFor="auth-password">{mode === 'reset' ? 'New password' : 'Password'}</label>
                   <input
+                    ref={passwordRef}
                     id="auth-password"
                     className="input login__input"
                     type="password"
                     name="password"
                     autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                    aria-describedby={mode === 'login' ? undefined : 'auth-password-hint'}
+                    aria-describedby={mode === 'login' ? (error ? 'auth-error' : undefined) : 'auth-password-hint'}
+                    aria-invalid={(mode === 'login' && badCredentials) || undefined}
                     value={password}
                     data-testid="auth-password"
                     onChange={(e) => setPassword(e.target.value)}
                   />
+                  {/* after the input in the DOM, so Tab from the email reaches the password first; the grid puts it in the label row */}
+                  {mode === 'login' && (
+                    <button type="button" className="link-button login__forgot" data-testid="auth-forgot" onClick={() => { reset(); setMode('forgot'); }}>Forgot password?</button>
+                  )}
                   {mode !== 'login' && <p className="login__hint" id="auth-password-hint">At least 8 characters.</p>}
                 </div>
               )}
@@ -453,7 +467,7 @@ export function LoginScreen({ providers, passwordAuth, startWithSignUp, signupAp
               {mode === 'register' && approvalNote}
               {mode === 'register' && <SignupAgreement />}
 
-              {error && <p className="login__error" role="alert" data-testid="auth-error">{error}</p>}
+              {error && <p className="login__error" id="auth-error" role="alert" data-testid="auth-error">{error}</p>}
               {info && <p className={`login__info${info === notice && noticeTone === 'warn' ? ' login__info--warn' : ''}`} role="status" data-testid="auth-info">{info}</p>}
               {waiting && <p className="login__info login__info--warn" role="status" data-testid="auth-waiting">{waiting}</p>}
 
@@ -468,15 +482,15 @@ export function LoginScreen({ providers, passwordAuth, startWithSignUp, signupAp
             </form>
 
             {!bothModes && (mode === 'login' || mode === 'register') && (
-              <button type="button" className="btn btn--ghost login__switch" data-testid="auth-switch" onClick={switchMode}>
-                {mode === 'login' ? 'Need an account? Sign up' : 'Have an account? Sign in'}
-              </button>
-            )}
-            {mode === 'login' && (
-              <button type="button" className="btn btn--ghost login__switch" data-testid="auth-forgot" onClick={() => { reset(); setMode('forgot'); }}>Forgot password?</button>
+              <p className="login__alt">
+                {mode === 'login' ? 'Need an account? ' : 'Have an account? '}
+                <button type="button" className="link-button" data-testid="auth-switch" onClick={switchMode}>{mode === 'login' ? 'Sign up' : 'Sign in'}</button>
+              </p>
             )}
             {(mode === 'forgot' || mode === 'reset') && (
-              <button type="button" className="btn btn--ghost login__switch" onClick={() => { reset(); setMode('login'); }}>Back to sign in</button>
+              <p className="login__alt">
+                <button type="button" className="link-button" data-testid="auth-back" onClick={() => { reset(); setMode('login'); }}>Back to sign in</button>
+              </p>
             )}
           </>
         )}

@@ -48,10 +48,10 @@ test.describe('venue kits fetched from the publisher', () => {
     await page.getByTestId('template-search').fill('E2E Venue Kit');
     // The download happens at create time, and the tile says so before the pick.
     await expect(page.getByTestId('template-kit-venue:e2ekit')).toContainText(`Downloads the official kit from ${kit.kit!.host}`);
-    await expect(page.getByTestId('template-license-venue:e2ekit')).toContainText('Publisher terms');
 
     await page.getByTestId('new-project-name').fill('Kit Paper');
     await pick(page, 'E2E Venue Kit', 'venue:e2ekit');
+    await expect(page.getByTestId('template-choice')).toContainText('Publisher terms');
     await page.getByTestId('create-project').click();
 
     await expect(page.getByTestId('editor-shell')).toBeVisible();

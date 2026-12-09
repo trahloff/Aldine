@@ -8,6 +8,7 @@ import { ToastProvider } from './components/Toast';
 import { DialogProvider } from './components/Dialogs';
 import { AuthProvider, GuestScope, SIGNUP_PATH, useAuth } from './components/Auth';
 import ErrorBoundary from './components/ErrorBoundary';
+import Wordmark from './components/Wordmark';
 import { startThemeSync } from './theme';
 import { startTooltips } from './components/Tooltip';
 // before the router: the editor's Back/Forward guard must hear a popstate first
@@ -45,6 +46,7 @@ function NotFound() {
   useDocumentTitle('Page not found');
   return (
     <main className="notfound">
+      <Wordmark className="notfound__brand" height={21} />
       <h1>Page not found</h1>
       <p>That page doesn’t exist.</p>
       <Link className="btn btn--primary" to="/">Back to your projects</Link>

@@ -217,6 +217,15 @@ export const IconSend = (p: IconProps) => (
   </svg>
 );
 
+export const IconGrid = (p: IconProps) => (
+  <svg {...base(p)}>
+    <rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1" />
+    <rect x="9" y="2.5" width="4.5" height="4.5" rx="1" />
+    <rect x="2.5" y="9" width="4.5" height="4.5" rx="1" />
+    <rect x="9" y="9" width="4.5" height="4.5" rx="1" />
+  </svg>
+);
+
 export const IconPlus = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M8 3v10M3 8h10" />
