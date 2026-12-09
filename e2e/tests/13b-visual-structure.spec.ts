@@ -908,6 +908,136 @@ for (const fonts of ['app fonts', 'Linux fallback fonts'] as const) {
       }
     });
 
+    test('on Android, after Backspace from a top selection, an input method that takes up the source before the caret leaves the preamble folded and whole (#479)', async ({ browser, request }) => {
+      const id = await seed(request, 'Struct 479', ARTICLE);
+      const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36' });
+      await ctx.addInitScript((css) => {
+        window.localStorage.setItem('aldine.onboarded', '1');
+        window.localStorage.setItem('aldine.editorMode', 'visual');
+        if (css) document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = css; document.head.append(s); });
+      }, fonts === 'app fonts' ? '' : LINUX_FONTS);
+      const page = await ctx.newPage();
+      const pre = ARTICLE.slice(0, ARTICLE.indexOf('\\begin{document}') + '\\begin{document}\n'.length);
+      try {
+        await openProject(page, id);
+        const ed = page.getByTestId('phone-show-editor'); if (await ed.isVisible().catch(() => false)) await ed.click();
+        await setSel(page, ARTICLE.indexOf('Some prose here'), 0);
+        await page.keyboard.press('Backspace');
+        expect(await page.evaluate(() => !!(document.querySelector('.cm-content') as unknown as { editContext?: unknown }).editContext)).toBe(true);
+        // Gboard with suggestions on: a composition over the word before the caret, in the source the edit context holds, with its caret on the hidden \begin{document} line
+        await page.evaluate(() => {
+          type Ctx = EventTarget & { text: string; selectionStart: number };
+          const ec = (document.querySelector('.cm-content') as unknown as { editContext: Ctx }).editContext;
+          const TextUpdate = (window as unknown as { TextUpdateEvent: new (t: string, i: object) => Event }).TextUpdateEvent;
+          const base = ec.selectionStart - 1;
+          let k = base;
+          while (k > 0 && /\S/.test(ec.text[k - 1])) k--;
+          ec.dispatchEvent(new CompositionEvent('compositionstart', { data: '' }));
+          ec.dispatchEvent(new TextUpdate('textupdate', { updateRangeStart: k, updateRangeEnd: base, text: ec.text.slice(k, base), selectionStart: base, selectionEnd: base }));
+          (window as unknown as { region: number[] }).region = [k, base];
+        });
+        await page.waitForTimeout(100);
+        await expect(page.locator('.cm-vis-preamble--open')).toHaveCount(0);
+        expect(await head(page)).toBeGreaterThanOrEqual(pre.length);
+        // the person types: the input method replaces the region it took up
+        await page.evaluate(() => {
+          const ec = (document.querySelector('.cm-content') as unknown as { editContext: EventTarget }).editContext;
+          const TextUpdate = (window as unknown as { TextUpdateEvent: new (t: string, i: object) => Event }).TextUpdateEvent;
+          const [k, base] = (window as unknown as { region: number[] }).region;
+          ec.dispatchEvent(new TextUpdate('textupdate', { updateRangeStart: k, updateRangeEnd: base, text: 'é', selectionStart: k + 1, selectionEnd: k + 1 }));
+          ec.dispatchEvent(new CompositionEvent('compositionend', { data: 'é' }));
+        });
+        await page.waitForTimeout(400);
+        const doc = (await view(page)).doc;
+        expect(doc.startsWith(pre)).toBe(true);
+        expect(doc.match(/é/g)?.length).toBe(1);
+        await expect(page.locator('.cm-vis-preamble--open')).toHaveCount(0);
+        await expectStored(request, id, doc);
+      } finally {
+        await ctx.close();
+        await cleanup(request, id);
+      }
+    });
+
+    test('on Android, text an input method composes inside the folded preamble comes out after it, with the caret, and typing follows it (#479)', async ({ browser, request }) => {
+      const id = await seed(request, 'Struct 479 inside', ARTICLE);
+      const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36' });
+      await ctx.addInitScript((css) => {
+        window.localStorage.setItem('aldine.onboarded', '1');
+        window.localStorage.setItem('aldine.editorMode', 'visual');
+        if (css) document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = css; document.head.append(s); });
+      }, fonts === 'app fonts' ? '' : LINUX_FONTS);
+      const page = await ctx.newPage();
+      const pre = ARTICLE.slice(0, ARTICLE.indexOf('\\begin{document}') + '\\begin{document}'.length);
+      try {
+        await openProject(page, id);
+        const ed = page.getByTestId('phone-show-editor'); if (await ed.isVisible().catch(() => false)) await ed.click();
+        await setSel(page, ARTICLE.indexOf('We study'), ARTICLE.indexOf('We study'));
+        // the input method's region is a word of the preamble's source (amsmath), which it replaces
+        await page.evaluate(() => {
+          type Ctx = EventTarget & { text: string };
+          const ec = (document.querySelector('.cm-content') as unknown as { editContext: Ctx }).editContext;
+          const TextUpdate = (window as unknown as { TextUpdateEvent: new (t: string, i: object) => Event }).TextUpdateEvent;
+          const k = ec.text.indexOf('amsmath');
+          ec.dispatchEvent(new CompositionEvent('compositionstart', { data: '' }));
+          ec.dispatchEvent(new TextUpdate('textupdate', { updateRangeStart: k, updateRangeEnd: k + 7, text: 'é', selectionStart: k + 1, selectionEnd: k + 1 }));
+          ec.dispatchEvent(new CompositionEvent('compositionend', { data: 'é' }));
+        });
+        await page.waitForTimeout(400);
+        await page.keyboard.type('xy');
+        await page.waitForTimeout(200);
+        const doc = (await view(page)).doc;
+        expect(doc).toBe(ARTICLE.replace(pre, `${pre}\néxy`));
+        await expect(page.locator('.cm-vis-preamble--open')).toHaveCount(0);
+        await expectStored(request, id, doc);
+      } finally {
+        await ctx.close();
+        await cleanup(request, id);
+      }
+    });
+
+    test('undo while an input method composes does nothing, and the composition ends once (#479)', async ({ page, request }) => {
+      const D = '\\documentclass{article}\n\\usepackage{x}\n\\begin{document}\nLead text.\nTail.\n\\end{document}\n';
+      const id = await seed(request, 'Struct undo compose', D);
+      try {
+        await openProject(page, id);
+        await setSel(page, D.indexOf('Tail.') + 5, D.indexOf('Tail.') + 5);
+        await page.keyboard.type('Q');
+        await setSel(page, D.indexOf('Lead'), D.indexOf('Lead'));
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Input.imeSetComposition', { text: 'か', selectionStart: 1, selectionEnd: 1 });
+        await page.waitForTimeout(30);
+        await page.keyboard.press(`${mod}+z`);
+        await page.waitForTimeout(30);
+        await cdp.send('Input.insertText', { text: 'か' });
+        await page.waitForTimeout(300);
+        const doc = (await view(page)).doc;
+        expect(doc).toBe(D.replace('Lead', 'かLead').replace('Tail.', 'Tail.Q'));
+        expect(await page.evaluate(() => (document.querySelector('.cm-content') as unknown as { cmTile: { root: { view: { inputState: { composing: number } } } } }).cmTile.root.view.inputState.composing)).toBe(-1);
+        await expectStored(request, id, doc);
+      } finally {
+        await cleanup(request, id);
+      }
+    });
+
+    test('a composition that began and was abandoned unwritten leaves undo working', async ({ page, request }) => {
+      const D = '\\documentclass{article}\n\\usepackage{x}\n\\begin{document}\nLead text.\nTail.\n\\end{document}\n';
+      const id = await seed(request, 'Struct undo abandoned', D);
+      try {
+        await openProject(page, id);
+        await setSel(page, D.indexOf('Lead'), D.indexOf('Lead'));
+        await page.evaluate(() => document.querySelector('.cm-content')!.dispatchEvent(new CompositionEvent('compositionstart', { data: '' })));
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+        await setSel(page, D.indexOf('Tail.') + 5, D.indexOf('Tail.') + 5);
+        await page.keyboard.type('Q');
+        expect((await view(page)).doc).toContain('Tail.Q');
+        await page.keyboard.press(`${mod}+z`);
+        await expect.poll(async () => (await view(page)).doc).toBe(D);
+      } finally {
+        await cleanup(request, id);
+      }
+    });
+
     test('after a composition with no keydown over a theorem\'s first line, the flag ends and typing still arrives (round 5, M4)', async ({ page, request }) => {
       const T = '\\documentclass{article}\n\\begin{document}\nLead.\n\\begin{theorem}[Note]\nBody.\n\\end{theorem}\nAfter.\n\\end{document}\n';
       const id = await seed(request, 'Struct R5 M4', T);

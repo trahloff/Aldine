@@ -9,8 +9,8 @@ import { atomicDecoAt, atomicField } from './atomicField';
 import { recordOwnCopy } from './clipboard';
 import { markerOn } from './commands';
 import { envKind, envLayout, envSet, isFinalDocEnd, maketitleAt, ownLine, preambleInfo } from './structure';
-import { composeHold, composeOver } from './composeHold';
-import { revealField } from './reveal';
+import { composeHold, composeOver, imeComposing, imeOpen } from './composeHold';
+import { revealField, setPreambleOpen } from './reveal';
 
 /**
  * Hidden structure is never edited by accident. A caret never rests where
@@ -156,11 +156,19 @@ export const structStop = EditorState.transactionFilter.of((tr) => {
   if (tr.startState.field(composeHold, false)) return tr;
   const before = tr.startState.selection;
   const pointer = tr.isUserEvent('select.pointer');
+  // an input method's own caret never opens the folded preamble: what it composes there would replace its source
+  const pre = tr.startState.field(imeOpen, false) && !tr.startState.field(revealField, false)?.preambleOpen ? preambleInfo(tr.state) : null;
   let changed = false;
   const ranges = tr.selection.ranges.map((r, i): SelectionRange => {
+    // (a selection reaching on into the body, select-all among them, is the person's)
+    if (pre && r.head <= pre.to && r.anchor <= pre.to) {
+      changed = true;
+      return EditorSelection.cursor(bodyStart(tr.state, pre.to));
+    }
     if (!r.empty) return r;
     const old = (before.ranges[i] ?? before.main).head;
-    const t = settleOne(tr.state, r.head, old, pointer);
+    let t = settleOne(tr.state, r.head, old, pointer);
+    if (pre && t <= pre.to) t = bodyStart(tr.state, pre.to);
     if (t === r.head) return r;
     changed = true;
     return EditorSelection.cursor(t);
@@ -314,7 +322,12 @@ function placeFor(state: EditorState, from: number, to: number): number {
 function outOfPreamble(state: EditorState, pos: number): number {
   const pre = preambleInfo(state);
   if (!pre || pos > pre.to || state.field(revealField, false)?.preambleOpen) return pos;
-  const body = Math.min(state.doc.length, pre.to + 1);
+  return bodyStart(state, pre.to);
+}
+
+/** The first body position that shows, after a preamble ending at `preTo`. */
+function bodyStart(state: EditorState, preTo: number): number {
+  const body = Math.min(state.doc.length, preTo + 1);
   return structEdgeAt(state, body) ? settleCaret(state, body, false) : body;
 }
 
@@ -337,7 +350,23 @@ function settleAfterEnd(view: EditorView, delay: number): void {
   setTimeout(() => {
     if ((compositionsBegun.get(view) ?? 0) !== at && imeLive(view)) return;
     settleComposition(view, true);
+    markComposing(view, false);
   }, delay);
+}
+
+/** Drops the editor's count of a composition the browser has abandoned without a compositionend. */
+function forgetComposition(view: EditorView): void {
+  const input = (view as unknown as { inputState?: Record<string, unknown> }).inputState;
+  if (!input) return;
+  input.composing = -1;
+  input.compositionFirstChange = null;
+  input.compositionPendingChange = false;
+}
+
+/** Records that an input method's composition began or ended (imeOpen). */
+function markComposing(view: EditorView, on: boolean): void {
+  if (view.state.field(imeOpen, false) === on || (on && !preambleInfo(view.state))) return;
+  view.dispatch({ effects: imeComposing.of(on) });
 }
 
 /** [from,to] widened over any drawn construct an end falls inside, as CodeMirror widens a deletion over an atomic range. */
@@ -607,6 +636,7 @@ export const structCompose = EditorView.domEventHandlers({
   compositionstart(_e, view) {
     beginComposition(view);
     atCompositionStart(view);
+    markComposing(view, true);
     return false;
   },
 });
@@ -798,7 +828,8 @@ function typingLike(tr: Transaction): boolean {
     || tr.isUserEvent('delete') || tr.annotation(Transaction.userEvent) === 'input';
 }
 
-type Piece = { from: number; to: number; text: string; line: boolean };
+/** `after`: text that went into the piece goes back after it, not before (the preamble: nothing may stand before \documentclass). */
+type Piece = { from: number; to: number; text: string; line: boolean; after?: boolean };
 
 /**
  * The hidden source in [lo, hi] (whole document without bounds) that an
@@ -819,8 +850,8 @@ export function protectedPieces(state: EditorState, lo = 0, hi = state.doc.lengt
     const startsLine = d.spec.block || state.doc.lineAt(f).from === f;
     const endsLine = d.spec.block || state.doc.lineAt(t).to === t;
     if (startsLine && f > 0 && state.sliceDoc(f - 1, f) === '\n') out.push({ from: f - 1, to: f, text: '\n', line: false });
-    out.push({ from: f, to: t, text: state.sliceDoc(f, t), line: startsLine && endsLine });
-    if (endsLine && t < len && state.sliceDoc(t, t + 1) === '\n') out.push({ from: t, to: t + 1, text: '\n', line: false });
+    out.push({ from: f, to: t, text: state.sliceDoc(f, t), line: startsLine && endsLine, after: !!d.spec.preamble });
+    if (endsLine && t < len && state.sliceDoc(t, t + 1) === '\n') out.push({ from: t, to: t + 1, text: '\n', line: false, after: !!d.spec.preamble });
     if (lines) for (const l of state.sliceDoc(f, t).split('\n')) if (l.trim()) lines.push(l.trim());
   });
   // a line break shared by two hidden lines is one piece
@@ -946,8 +977,11 @@ export const structWhole = EditorState.transactionFilter.of((tr) => {
 });
 
 /** Changes that put back what a change removed of the pieces, at their mapped places, leaving any text that went in there beside them. */
-function repairOf(doc: Text, pieces: Array<Piece & { a: number; b: number }>): ChangeSpec[] {
-  const out: Array<{ from: number; to: number; insert: string }> = [];
+/** A repair change; `moved`: it carries text written into the preamble out after it. */
+type Repair = { from: number; to: number; insert: string; moved?: boolean };
+
+function repairOf(doc: Text, pieces: Array<Piece & { a: number; b: number }>): Repair[] {
+  const out: Repair[] = [];
   for (const p of pieces) {
     const a = p.a;
     const b = Math.max(p.a, p.b);
@@ -960,10 +994,10 @@ function repairOf(doc: Text, pieces: Array<Piece & { a: number; b: number }>): C
     let suf = 0;
     while (suf < cur.length - pre && suf < p.text.length - pre && cur[cur.length - 1 - suf] === p.text[p.text.length - 1 - suf]) suf++;
     const extra = cur.slice(pre, cur.length - suf);
-    // text that went into a hidden line stays, on a line of its own before it
-    const insert = !extra ? p.text : p.line ? `${extra}\n${p.text}` : extra + p.text;
+    // text that went into a hidden line stays, on a line of its own before it (after the preamble)
+    const insert = !extra ? p.text : p.line ? (p.after ? `${p.text}\n${extra}` : `${extra}\n${p.text}`) : p.after ? p.text + extra : extra + p.text;
     if (out.length && a < out[out.length - 1].to) continue;
-    out.push({ from: a, to: b, insert });
+    out.push({ from: a, to: b, insert, moved: !!extra && p.after });
   }
   return out;
 }
@@ -1046,7 +1080,8 @@ export const composeSnapshot = StateField.define<Array<Piece & { a: number; b: n
         let hit = false;
         tr.changes.iterChangedRanges((fromA, toA) => { if (toA > fromA ? fromA < p.b && toA > p.a : fromA > p.a && fromA < p.b) hit = true; });
         return !hit;
-      }).map((p) => ({ ...p, a: tr.changes.mapPos(p.a, 1), b: tr.changes.mapPos(p.b, -1) }));
+        // text put in at the very start or end of the preamble is inside it too: it comes back on a body line of its own
+      }).map((p) => ({ ...p, a: tr.changes.mapPos(p.a, p.after && p.a === 0 ? -1 : 1), b: tr.changes.mapPos(p.b, p.after && p.line ? 1 : -1) }));
     }
     return value;
   },
@@ -1083,19 +1118,41 @@ function settleComposition(view: EditorView, force: boolean): void {
     endComposition(view);
   }
   const now = view.state.field(composeSnapshot, false);
-  const repair = now ? repairOf(view.state.doc, now) : [];
+  const repair: Array<Repair | { from: number; insert: string }> = now ? repairOf(view.state.doc, now) : [];
   const lent = view.state.field(composeBorrow, false);
   if (lent) {
     const at = lent.after ? lent.end : lent.pos;
     if (!repair.some((r) => { const c = r as { from: number; to?: number }; return at >= c.from && at <= (c.to ?? c.from); })) repair.push({ from: at, insert: lent.text });
   }
-  view.dispatch({ changes: repair, effects: composeOver.of(null), annotations: [structureAware.of(true), Transaction.addToHistory.of(repair.length > 0)] });
+  // text the composition wrote into the folded preamble now stands after it: the caret follows it there, and the preamble folds
+  const moved = repair.find((r): r is Repair => 'moved' in r && !!r.moved);
+  const cs = view.state.changes(repair);
+  view.dispatch({
+    changes: cs, effects: moved ? [composeOver.of(null), setPreambleOpen.of(false)] : composeOver.of(null),
+    selection: moved ? { anchor: cs.mapPos(moved.to, 1) } : undefined,
+    annotations: [structureAware.of(true), Transaction.addToHistory.of(repair.length > 0)],
+  });
 }
 
 export const composeRepair = [
   composeHold,
   composeSnapshot,
   composeBorrow,
+  imeOpen,
+  // undo or redo while a composition has text in the document rewrites it under the input method: it doubles a character and never ends
+  // (only then: a composition that began and was abandoned unwritten must not keep undo refused)
+  Prec.highest(EditorView.domEventHandlers({
+    keydown(e, view) {
+      if (!view.composing || !(e.metaKey || e.ctrlKey) || !/^[zy]$/i.test(e.key)) return false;
+      e.preventDefault();
+      return true;
+    },
+    beforeinput(e, view) {
+      if (!view.composing || (e.inputType !== 'historyUndo' && e.inputType !== 'historyRedo')) return false;
+      e.preventDefault();
+      return true;
+    },
+  })),
   EditorView.domEventHandlers({
     compositionend(_e, view) {
       // the editor applies the last of the composition just after this event; a flag still set then is stuck
@@ -1103,14 +1160,19 @@ export const composeRepair = [
       return false;
     },
     blur(_e, view) {
-      setTimeout(() => settleComposition(view, false), 0);
+      setTimeout(() => {
+        // the browser ends a composition when focus leaves; one the editor still counts then never got its end
+        if (!view.hasFocus && imeLive(view)) forgetComposition(view);
+        settleComposition(view, false);
+        if (!imeLive(view)) markComposing(view, false);
+      }, 0);
       return false;
     },
   }),
   ViewPlugin.define((view) => {
     // with EditContext (Chrome on Android) a composition starts and ends on the context, not on the content
     let context: EventTarget | null = null;
-    const start = () => { beginComposition(view); atCompositionStart(view); };
+    const start = () => { beginComposition(view); atCompositionStart(view); markComposing(view, true); };
     // EditContext applies each update as it comes: nothing is pending at its end
     const end = () => settleAfterEnd(view, 10);
     // the context is made with the view's DOM observer, which may come after this plugin
@@ -1132,6 +1194,8 @@ export const composeRepair = [
     },
     update(u) {
       attach();
+      // an end the editor took without an event (a missed compositionend) still ends the record
+      if (u.state.field(imeOpen, false)) setTimeout(() => { if (!imeLive(view)) markComposing(view, false); }, 0);
       if (!u.state.field(composeSnapshot, false) && !u.state.field(composeHold, false) && !u.state.field(composeBorrow, false)) return;
       // a plain edit while the editor still counts a composition: the composition is over, whatever the flag says
       // (not the edit that readies it: ending the composition there makes its commit arrive again as typed text)
