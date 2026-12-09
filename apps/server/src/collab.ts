@@ -16,6 +16,8 @@ import { linkAccessEnds } from './sharelinks.js';
 import { redisAvailable, createDedicatedClient } from './redis.js';
 import { noteEdit, AGENT_EDITOR, editorOf } from './activity.js';
 import { diffSpans } from './textdiff.js';
+import { isVerifiedPath } from './refcheck.js';
+import { isMarksPath } from './presubmission-marks.js';
 
 /**
  * Document naming: `${projectId}/${branch}/${filePath}`
@@ -493,6 +495,9 @@ const authHook = AUTH_ENABLED ? {
       const bearer = await userFromToken(header);
       if (!bearer) throw new Error('Not authenticated');
       if (bearer.tokenScope.projectIds && !bearer.tokenScope.projectIds.includes(parsed.projectId)) throw new Error('Access denied');
+      // The person-marks files take a person's own hand, as over REST and MCP:
+      // a token reads them and never writes.
+      if (isVerifiedPath(parsed.filePath) || isMarksPath(parsed.filePath)) connection.readOnly = true;
       user = bearer.user;
     } else {
       user = await userFromRequest(requestHeaders.cookie as string | undefined);
