@@ -63,6 +63,7 @@ import { invitationMail, newInvitationId, inviteExpiry, stateOf, recipientKeys, 
 import { searchProject, replaceInProject, SearchError, type ReplaceBody } from './search.js';
 import { safeJoin, isTextFile, rawFileType, RAW_FILE_CSP, importPath, wrapperFolder, isHiddenPath, optionLikePath, cleanCommitMessage, overlongPath, pathConflict, seedError, newId, rootSiblingPath, BRANCH_RE, PROJECT_ID_RE, invalidRootFile, invalidBranchName, publicBase } from './util.js';
 import { registerOAuth } from './oauth/routes.js';
+import { registerRequestGuards } from './requestguard.js';
 import { verifyOutputSignature, isOutputPath } from './output-signing.js';
 import { projectThumb, readThumbImage, etagMatches } from './thumbnail.js';
 import { readTemplatePreview, withPreviews } from './templatepreviews.js';
@@ -344,6 +345,7 @@ export function repoQuery(raw: unknown): string {
   return q.replace(/\.git$/, '').replace(/^\/+|\/+$/g, '');
 }
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
+  registerRequestGuards(app);
   app.get('/api/health', async (req, reply) => {
     try {
       await db().check?.();
@@ -1941,7 +1943,13 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // IMPORT_MAX_ZIP_BYTES. deploy/nginx.conf's client_max_body_size must stay
   // >= this figure.
   const importBodyLimit = IMPORT_LIMIT.bodyBytes;
+  // Multipart is parsed for the import route only: a plain HTML <form> can
+  // send it cross-site without a preflight, so no other route may accept it.
   app.addContentTypeParser('multipart/form-data', { parseAs: 'buffer' }, (req, body: Buffer, done) => {
+    if (req.routeOptions.url !== '/api/projects/import' || req.method !== 'POST') {
+      done(Object.assign(new Error('This route takes a JSON body, not multipart/form-data'), { statusCode: 415 }), undefined);
+      return;
+    }
     try {
       const boundary = multipartBoundary(req.headers['content-type']);
       if (!boundary) throw new Error('multipart/form-data without a boundary');
