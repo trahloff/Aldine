@@ -16,6 +16,7 @@
 //     current release
 //   - the copy-paste compose block, the Dockerfile FROM tag and the "Applies
 //     to Aldine x.y.z" line of the self-hosting guide (site/self-hosting/)
+//   - CITATION.cff "version" (GitHub's "Cite this repository")
 //   - server.json "version", the entry in the official MCP Registry
 //     (mcp-registry.yml stamps it from the tag anyway; this keeps the file
 //     honest for anyone who validates or publishes it by hand)
@@ -72,6 +73,8 @@ found.push(['site/self-hosting/index.html (Applies to)', guideApplies ? guideApp
 const llmsVersion = /^Status: (\S+) \(/m.exec(read('site/llms.txt'));
 found.push(['site/llms.txt (Status)', llmsVersion ? llmsVersion[1] : '<no Status: line>']);
 found.push(['server.json', version('server.json')]);
+const citeVersion = /^version: (\S+)$/m.exec(read('CITATION.cff'));
+found.push(['CITATION.cff (version)', citeVersion ? citeVersion[1] : '<no version: line>']);
 
 const expected = found[0][1];
 const problems = found.filter(([, v]) => v !== expected).map(([where, v]) => `${where}: ${v}`);

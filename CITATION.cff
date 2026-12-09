@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If Aldine helped with your paper, please cite it as below."
+title: "Aldine: a self-hosted collaborative LaTeX editor"
+type: software
+authors:
+  - family-names: Rahloff
+    given-names: Tobias
+repository-code: "https://github.com/trahloff/Aldine"
+url: "https://aldine.dev"
+license: AGPL-3.0-only
+version: 1.27.0
+date-released: 2026-12-09
+keywords:
+  - LaTeX
+  - collaborative editing
+  - scientific writing
+  - self-hosted
+  - research software
+abstract: >-
+  Aldine is a self-hosted collaborative LaTeX editor. Every project is a git
+  repository; it typesets in a sandboxed TeX Live service, offers a visual
+  editing mode that never changes the source bytes, and lets research
+  assistants work in a project through a documented, attributed interface.

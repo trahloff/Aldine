@@ -615,6 +615,13 @@ see, such as letters with their own address, under Account settings →
 Personal templates. Layout, manifest fields, placeholders and
 private-repository tokens: [templates/README.md](templates/README.md).
 
+## Citing Aldine
+
+If Aldine helped with your paper or thesis, a line in the acknowledgements
+("Written in Aldine, https://aldine.dev") is the simplest thanks. To cite the
+software itself, use "Cite this repository" on GitHub; it reads
+[`CITATION.cff`](CITATION.cff).
+
 ## License
 
 Copyright (C) 2026 Tobias Rahloff.
