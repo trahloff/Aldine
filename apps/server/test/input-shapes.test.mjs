@@ -1,7 +1,7 @@
 /**
- * Values that end up in a URL path or an operator's log are checked for
- * shape first: Zotero library and collection, and a sign-up address with a
- * control character in it.
+ * Values that end up in a URL path, a browser window or an operator's log
+ * are checked for shape first: Zotero library and collection, a git host's
+ * change-request address, and a sign-up address with a control character.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -29,6 +29,10 @@ try { await auth.signUp('ann\u001b[31m@example.com', 'long enough password'); } 
 eq(err?.message, 'Enter a valid email address', 'an address with an escape character is refused');
 const ok = await auth.signUp('ann@example.com', 'long enough password');
 eq(ok.user.email, 'ann@example.com', 'a plain address signs up');
+const { webUrlOrEmpty } = await import('../src/routes.ts');
+eq(webUrlOrEmpty('https://github.com/a/b/pull/1'), 'https://github.com/a/b/pull/1', 'a host\'s web address passes');
+eq(webUrlOrEmpty('javascript:alert(1)'), '', 'anything else does not');
+eq(webUrlOrEmpty(undefined), '', 'nor a missing one');
 await closeDb?.();
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('input-shapes: ok');
