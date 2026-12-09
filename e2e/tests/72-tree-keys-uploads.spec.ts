@@ -97,21 +97,21 @@ test.describe('file tree: keyboard', () => {
       await page.keyboard.press('Enter');
       await expect(page.getByTestId('active-file')).toHaveText('zotero.bib');
 
-      // F2 renames, the name selected without its extension; focus follows the new name
+      // F2 renames in the row, the name selected without its extension; focus follows the new name
       await page.getByTestId('file-zotero.bib').focus();
       await page.keyboard.press('F2');
-      const input = page.getByTestId('dialog-input');
+      const input = page.getByTestId('tree-rename-input');
+      await expect(input).toBeFocused();
       await expect(input).toHaveValue('zotero.bib');
       await page.keyboard.type('sources');
       await page.keyboard.press('Enter');
       await expect(page.getByTestId('file-sources.bib')).toBeFocused();
       await expect.poll(() => listing(request, id)).toContain('sources.bib');
 
-      // Delete asks, then deletes; focus stays in the tree, on the row above the last one
+      // Delete deletes a file at once (the toast has Undo); focus stays in the tree, on the row above the last one
       await page.keyboard.press('Delete');
-      await expect(page.getByTestId('dialog-title')).toHaveText('Delete sources.bib?');
-      await page.getByTestId('dialog-confirm').click();
       await expect(page.getByTestId('file-sources.bib')).toHaveCount(0);
+      await expect(page.getByTestId('delete-undo')).toBeVisible();
       await expect(page.getByTestId('file-references.bib')).toBeFocused();
       await expect.poll(() => listing(request, id)).not.toContain('sources.bib');
       // a folder too
@@ -182,10 +182,14 @@ test.describe('file tree: Source view and new files', () => {
       await page.getByTestId('tree-add').click();
       await page.getByTestId('new-file').click();
       const name = page.getByTestId('new-file-name');
-      await expect(name).toHaveValue('chapters/');
+      await expect(name, 'typed relative to the folder it sits in').toHaveValue('');
+      await expect(name).toHaveAttribute('placeholder', 'name.tex');
       await expect(name).toBeFocused();
       const group = page.locator('[role="group"]').filter({ has: page.getByTestId('file-chapters/intro.tex') });
       await expect(group.getByTestId('new-file-name'), 'the input is inside the folder').toBeVisible();
+      // a row at the folder's depth, with the icon its file will have
+      const indent = async (el: import('@playwright/test').Locator) => el.evaluate((e) => e.querySelector('.tree__icon')!.getBoundingClientRect().left);
+      expect(Math.round(await indent(group.locator('.tree__item--editing')))).toBe(Math.round(await indent(page.getByTestId('file-chapters/intro.tex'))));
       await page.keyboard.type('methods');
       await page.keyboard.press('Enter');
       await expect(page.getByTestId('active-file')).toHaveText('chapters/methods.tex');

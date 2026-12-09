@@ -104,8 +104,8 @@ test.describe('folders in the file tree', () => {
 
       await folderMenu(page, 'chapters', 'new-file');
       const fileName = page.getByTestId('new-file-name');
-      await expect(fileName).toHaveValue('chapters/');
-      await fileName.press('End');
+      // inside the folder, the name is typed without it
+      await expect(fileName).toHaveValue('');
       await page.keyboard.type('intro.tex');
       await fileName.press('Enter');
       await expect(page.getByTestId('file-chapters/intro.tex')).toBeVisible();
@@ -114,8 +114,7 @@ test.describe('folders in the file tree', () => {
 
       await folderMenu(page, 'chapters', 'new-folder');
       const folderName = page.getByTestId('new-folder-name');
-      await expect(folderName).toHaveValue('chapters/');
-      await folderName.press('End');
+      await expect(folderName).toHaveValue('');
       await page.keyboard.type('figures');
       await folderName.press('Enter');
       await expect(page.getByTestId('dir-chapters/figures')).toBeVisible();
@@ -128,13 +127,38 @@ test.describe('folders in the file tree', () => {
       await expect.poll(() => listing(request, id)).toContain('chapters/figures/plot.png');
       expect(await listing(request, id), 'the upload went into the folder, not the top level').not.toContain('plot.png');
 
-      // an empty folder, nested ones included, can be deleted
-      await newFolder(page, 'tables');
+      // an empty folder, nested ones included, can be deleted; the toolbar's
+      // row starts in the open file's folder, Backspace in the empty field moves it up
+      await page.getByTestId('tree-add').click();
+      await page.getByTestId('new-folder').click();
+      await expect(page.locator('[role="group"]').getByTestId('new-folder-name'), 'beside the open file').toBeVisible();
+      await page.keyboard.press('Backspace');
+      await expect(page.locator('[role="group"]').getByTestId('new-folder-name')).toHaveCount(0);
+      await expect(page.getByTestId('new-folder-name')).toBeFocused();
+      await page.keyboard.type('tables');
+      await page.keyboard.press('Enter');
       await folderMenu(page, 'tables', 'new-folder');
-      await page.getByTestId('new-folder-name').press('End');
+      await expect(page.getByTestId('new-folder-name')).toBeFocused();
       await page.keyboard.type('drafts');
       await page.keyboard.press('Enter');
       await expect(page.getByTestId('dir-tables/drafts')).toBeVisible();
+
+      // in a folder's row, a leading slash names the path from the top
+      await folderMenu(page, 'chapters', 'new-file');
+      await page.keyboard.type('/appendix.tex');
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('new-name-error')).toHaveCount(0);
+      await expect(page.getByTestId('file-appendix.tex')).toBeVisible();
+      await expect.poll(() => listing(request, id)).toContain('appendix.tex');
+
+      // a held Backspace goes up one folder, not to the top
+      await folderMenu(page, 'chapters/figures', 'new-file');
+      await page.keyboard.down('Backspace');
+      await page.keyboard.down('Backspace');
+      await page.keyboard.down('Backspace');
+      await page.keyboard.up('Backspace');
+      await expect(page.getByTestId('new-file-name')).toHaveAttribute('aria-label', 'New file name in chapters');
+      await page.keyboard.press('Escape');
       await folderMenu(page, 'tables', 'delete');
       await expect(page.getByTestId('dialog-title')).toHaveText('Delete tables?');
       await page.getByTestId('dialog-confirm').click();

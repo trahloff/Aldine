@@ -104,6 +104,9 @@ a.btn, a.btn:hover { text-decoration: none; }
 @media (hover: hover) and (pointer: fine) { .btn--text:hover { background: var(--bg-hover); } }
 .btn--text:active { background: var(--bg-hover); }
 .btn--text:disabled:active { background: transparent; }
+/* A button that sits in a sentence and reads as its link. */
+.text-link { display: inline; padding: 0; border: 0; background: none; color: var(--accent-text); font: inherit; cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .text-link:hover { text-decoration: underline; } }
 
 .btn--small { height: var(--control-s); padding: 0 8px; font-size: var(--text-s); line-height: var(--lh-s); border-radius: var(--radius-s); }
 /* an icon alone: a square, so the glyph never changes the button's width */
@@ -384,6 +387,13 @@ select.input {
   --focus-gap: var(--modal-surface);
 }
 .modal--s { width: var(--dialog-s); }
+/* About, as a Mac About panel: the wordmark, the version, the licence in a short measure, centred. */
+.about { text-align: center; }
+.modal h2.about__mark { display: flex; justify-content: center; margin: 8px 0 6px; color: var(--text); }
+.about__version { margin: 0 0 16px; color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); font-variant-numeric: tabular-nums; }
+.about__version code { font-family: var(--font-mono); font-size: inherit; background: none; padding: 0; }
+.about__text { max-width: 320px; margin: 0 auto 8px; color: var(--text-2); font-size: var(--text-m); line-height: var(--lh-m); }
+.about__licence { color: var(--text-3); font-size: var(--text-s); line-height: var(--lh-s); }
 .modal--l { width: var(--dialog-l); }
 .modal h2 { margin: 0 0 6px; font-size: var(--text-xl); line-height: var(--lh-xl); font-weight: 600; }
 .modal p.modal__sub { margin: 0 0 12px; color: var(--text-2); }
@@ -864,8 +874,14 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 
 /* comment composer */
 .composer__quote { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--bg-inset); border-radius: 0 var(--radius-s) var(--radius-s) 0; color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); max-height: 84px; overflow-y: auto; white-space: pre-wrap; }
-.composer__body { width: 100%; min-height: 72px; resize: vertical; font-family: inherit; line-height: var(--lh-m); margin-bottom: 8px; }
-.composer__suggest { padding-left: 0; color: var(--accent-text); }
+.composer__quote--replaced { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--text-2) 70%, transparent); }
+/* grows with its text (useAutoGrow) from two lines, then scrolls */
+.composer__body { display: block; width: 100%; min-height: 56px; max-height: 200px; resize: none; font-family: inherit; line-height: var(--lh-m); }
+.composer__suggestion { margin-top: 12px; }
+.composer__label { display: block; margin-bottom: 6px; color: var(--text-3); font-size: var(--text-s); line-height: var(--lh-s); font-weight: 600; }
+/* the replacement, marked as the text that goes in */
+.composer__replacement, .composer__replacement:focus { border-left: 2px solid var(--ok); }
+.composer__suggest { margin: 8px 0 0 -6px; }
 .composer__hint { font-size: var(--text-xs); line-height: var(--lh-xs); opacity: 0.6; margin-left: 4px; }
 
 /* file tree directories */
@@ -955,7 +971,6 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 .connect__clients { align-self: flex-start; }
 .connect__text { color: var(--text-2); font-size: var(--text-m); line-height: var(--lh-m); margin: 0; }
 .modal h2.connect__title { margin-bottom: var(--space-1); }
-.connect__where { margin-right: auto; }
 .connect__text--quiet { color: var(--text-3); font-size: var(--text-s); line-height: var(--lh-s); }
 .connect__steps { margin: 0; padding-left: 24px; display: flex; flex-direction: column; gap: 8px; color: var(--text-2); font-size: var(--text-m); line-height: var(--lh-m); }
 .connect__steps .code-well { margin: 6px 0 0; }
@@ -979,7 +994,9 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.code-well__copy { position: absolute; top: var(--space-1); right: var(--space-1); }
+.code-well__copy { position: absolute; top: calc(50% - var(--control-m) / 2); right: 4px; width: var(--control-m); height: var(--control-m); }
+/* The command runs as one line: it scrolls sideways rather than wrap where a shell would not. */
+.agent-command code { white-space: pre; overflow-wrap: normal; overflow-x: auto; scrollbar-width: thin; }
 .code-well__copy.is-done { color: var(--ok-text); }
 /* the shown-once secret: wraps so all 48 characters are readable, one click selects the whole thing */
 .agent-token { display: block; font-family: var(--font-mono); font-size: var(--text-s); line-height: var(--lh-s); padding: 4px 12px; border: 1px solid var(--hairline); border-radius: var(--radius-m); background: var(--bg-inset); overflow-wrap: anywhere; user-select: all; cursor: text; }
@@ -1708,9 +1725,17 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 /* the folder a dragged row or file would land in */
 .tree__item.tree__item--drop { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .tree__icon { flex: none; opacity: 0.75; width: 16px; text-align: center; }
-.tree__new { margin: 4px 0; }
-.tree__new .input { width: 100%; }
-.tree__error { margin: 4px 2px 0; color: var(--error); font-size: var(--text-s); line-height: var(--lh-s); overflow-wrap: anywhere; }
+.tree__item--editing { cursor: text; background: var(--bg-panel); box-shadow: inset 0 0 0 1px var(--accent); }
+.tree__item--editing.tree__item--invalid { box-shadow: inset 0 0 0 1px var(--error); }
+.tree__item--editing .tree__icon { opacity: 1; color: var(--text-2); }
+/* the name as a borderless field in the row's own type */
+.tree__field { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: var(--text); font: inherit; outline: none; }
+.tree__field::placeholder { color: var(--text-3); }
+/* the row's ring is the field's focus */
+.tree__field:focus-visible { outline: none; box-shadow: none; }
+.tree__prefix { flex: none; color: var(--text-3); }
+@media (pointer: coarse) { .tree__field { font-size: 16px; } }
+.tree__error { margin: 4px 8px 4px 0; color: var(--error); font-size: var(--text-s); line-height: var(--lh-s); overflow-wrap: anywhere; }
 .tree__empty { display: flex; align-items: center; height: 24px; color: var(--text-3); font-size: var(--text-xs); line-height: var(--lh-xs); }
 /* a row's "⋯" menu: on the open file's row, and on the row under a mouse */
 .tree__row { position: relative; }
@@ -2563,7 +2588,9 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 }
 
 .palette {
-  width: 560px;
+  display: flex;
+  flex-direction: column;
+  width: 600px;
   max-width: calc(100vw - 48px);
   background: var(--material-pop);
   backdrop-filter: var(--material-blur);
@@ -2573,42 +2600,70 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   overflow: hidden;
   animation: pop-in 160ms var(--ease-out);
 }
+/* Spotlight's field: a large query with the glass leading. */
+.palette__field { position: relative; flex: none; border-bottom: 1px solid var(--hairline); }
+.palette__glass { position: absolute; left: var(--space-4); top: calc(50% - 8px); color: var(--text-3); pointer-events: none; }
 .palette__input {
   width: 100%;
-  height: 48px;
-  padding: 0 16px;
+  height: 52px;
+  padding: 0 var(--space-4) 0 40px;
   border: 0;
-  border-bottom: 1px solid var(--hairline);
   background: transparent;
-  font-size: var(--text-l);
-  line-height: var(--lh-l);
+  font-size: var(--text-xl);
+  line-height: var(--lh-xl);
   outline: none;
   box-shadow: none;
 }
-.palette__list { max-height: 44vh; overflow: auto; padding: 6px; }
+/* Nine 36px rows and the list's padding: a long list stops on a whole row. */
+/* the row chosen with the arrow keys stops above the fade */
+.palette__list { max-height: min(calc(9 * 36px + 12px), 56dvh); overflow: auto; padding: 6px; scroll-padding-bottom: 24px; }
+.palette__list.has-more { mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
 .palette__item {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
+  align-items: center;
+  gap: var(--space-2);
   width: 100%;
-  padding: 8px 12px;
+  min-height: 36px;
+  padding: var(--space-2) var(--space-3);
   border: 0;
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-m);
   background: transparent;
+  font-size: var(--text-m);
+  line-height: var(--lh-row);
   text-align: left;
   cursor: pointer;
 }
+.palette__icon { display: inline-flex; flex: none; width: 16px; height: 16px; color: var(--text-3); }
 .palette__item--sel { background: var(--accent-fill); color: var(--on-accent); }
 .palette__item:active { filter: brightness(0.92); }
-.palette__item--sel .palette__hint { color: var(--on-accent); }
+.palette__item--sel .palette__icon, .palette__item--sel .palette__detail { color: var(--on-accent); }
+.palette__item--sel .palette__hint { color: var(--on-accent); background: color-mix(in srgb, var(--on-accent) 18%, transparent); }
 .palette__group + .palette__group { margin-top: 4px; }
 /* opened from the keyboard: there and gone at once */
 .modal-backdrop--instant, .modal-backdrop--instant > .palette { animation: none; }
-.palette__title { flex: 1; font-size: var(--text-m); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette__match { font-weight: 600; }
 .palette__title--path { display: flex; min-width: 0; }
 .palette__dir { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .palette__base { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.palette__hint { font-size: var(--text-xs); line-height: var(--lh-xs); color: var(--text-2); }
+.palette__detail { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs); line-height: var(--lh-xs); color: var(--text-3); }
+/* the shortcut as a key cap */
+.palette__hint {
+  flex: none;
+  min-width: 18px;
+  margin: 0;
+  padding: 1px 6px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: var(--bg-hover);
+  color: var(--text-2);
+  font: 500 var(--text-xs)/var(--lh-xs) var(--font-ui);
+  text-align: center;
+}
+.palette__foot { display: flex; flex: none; gap: var(--space-3); padding: 6px var(--space-3); border-top: 1px solid var(--hairline); color: var(--text-3); font-size: var(--text-xs); line-height: var(--lh-xs); }
+.palette__foot .kbd { margin: 0 2px 0 0; color: var(--text-3); }
+@media (hover: none) { .palette__foot { display: none; } }
+@media (max-width: 640px) { .palette__detail { display: none; } }
 @media (hover: none) and (max-width: 640px) { .palette__hint { display: none; } }
 .palette__empty { padding: 16px; text-align: center; color: var(--text-2); font-size: var(--text-m); }
 
@@ -2781,7 +2836,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   .review__assignee-chip { height: 44px; padding: 0 var(--space-3); }
 }
 .review__send { flex: none; }
-.composer__count { margin: -4px 0 8px; font-size: var(--text-xs); line-height: var(--lh-xs); color: var(--text-3); }
+.composer__count { margin: 4px 0 0; font-size: var(--text-xs); line-height: var(--lh-xs); color: var(--text-3); }
 .composer__count--over { color: var(--error); }
 .mention { color: var(--accent-text); font-weight: 600; }
 .mention-box { position: relative; flex: 1; min-width: 0; display: grid; }

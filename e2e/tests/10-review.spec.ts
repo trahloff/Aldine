@@ -48,8 +48,18 @@ test.describe('review mode', () => {
 
       await page.getByTestId('add-comment').click();
       await page.getByTestId('comment-suggest-toggle').click();
-      await expect(page.getByTestId('comment-suggestion')).toHaveValue('REDUNDANT');
+      // the second field says what it is, and the quote is struck through only once something replaces it
+      await expect(page.getByTestId('comment-composer').getByLabel('Replace with')).toHaveValue('REDUNDANT');
+      await expect(page.getByTestId('comment-quote')).not.toHaveClass(/composer__quote--replaced/);
       await expect(page.getByTestId('comment-submit'), 'an unchanged suggestion with no comment is nothing to send').toBeDisabled();
+      // both fields start at two lines and grow with what is typed
+      const suggestion = page.getByTestId('comment-suggestion');
+      const h0 = (await suggestion.boundingBox())!.height;
+      expect(Math.round(h0)).toBe(56);
+      await expect(suggestion).toHaveCSS('resize', 'none');
+      await suggestion.fill('one\ntwo\nthree\nfour');
+      await expect.poll(async () => (await suggestion.boundingBox())!.height).toBeGreaterThan(h0);
+      await expect(page.getByTestId('comment-quote')).toHaveClass(/composer__quote--replaced/);
       await page.getByTestId('comment-suggestion').fill('');
       await expect(page.getByTestId('comment-submit')).toContainText('Suggest deleting');
       await page.getByTestId('comment-submit').click();

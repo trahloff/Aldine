@@ -388,6 +388,12 @@ export async function commitRemovalHeld(id: string, branch: string, rel: string,
   return commitPathsHeld(id, branch, gone, message, author);
 }
 
+/** Whether git ignores `rel` on the branch: its deletion can never be committed, so never reverted. */
+export async function isIgnored(id: string, branch: string, rel: string): Promise<boolean> {
+  const dir = await ensureWorktree(id, branch);
+  return (await git(dir).checkIgnore([rel])).length > 0;
+}
+
 /** One git invocation with stdin and extra env — the plumbing below needs
  *  both, which simple-git's raw() does not offer. */
 function gitPlumb(dir: string, args: string[], opts: { input?: string | Buffer; env?: Record<string, string> } = {}): Promise<string> {

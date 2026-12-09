@@ -39,7 +39,7 @@ const dropFiles = (page: Page, at: string | { x: number; y: number }, files: Dro
   }, { at, files });
 
 test.describe('file tree: rename, drops, view and row menu', () => {
-  test('renaming a file or folder inside a folder selects only its name, so it stays there', async ({ page, request }) => {
+  test('a file or folder is renamed in its own row, its name selected, so it stays in its folder', async ({ page, request }) => {
     const id = await createProject(request, 'Tree Rename Nested');
     try {
       await put(request, id, 'chapters/intro.tex', 'Intro text\n');
@@ -48,13 +48,17 @@ test.describe('file tree: rename, drops, view and row menu', () => {
       await page.getByTestId('dir-chapters').click();
       await page.getByTestId('file-chapters/intro.tex').click({ button: 'right' });
       await page.getByTestId('file-menu-rename').click();
-      const input = page.getByTestId('dialog-input');
-      await expect(input).toHaveValue('chapters/intro.tex');
-      await expect.poll(() => selection(input)).toEqual([9, 14]);
+      const input = page.getByTestId('tree-rename-input');
+      await expect(page.getByTestId('app-dialog')).toHaveCount(0);
+      // the row keeps its place: inside chapters, at its depth
+      await expect(page.locator('[role="group"]').getByTestId('tree-rename-input')).toBeVisible();
+      await expect(input).toHaveValue('intro.tex');
+      await expect.poll(() => selection(input)).toEqual([0, 5]);
       await page.keyboard.type('introduction');
-      await expect(input).toHaveValue('chapters/introduction.tex');
-      await page.getByTestId('dialog-confirm').click();
+      await expect(input).toHaveValue('introduction.tex');
+      await page.keyboard.press('Enter');
       await expect(page.getByTestId('file-chapters/introduction.tex')).toBeVisible();
+      await expect(page.getByTestId('file-chapters/introduction.tex')).toBeFocused();
       await expect.poll(() => listing(request, id)).toContain('chapters/introduction.tex');
       expect(await listing(request, id), 'not moved to the top level').not.toContain('introduction.tex');
 
@@ -64,21 +68,50 @@ test.describe('file tree: rename, drops, view and row menu', () => {
       await page.keyboard.press('ControlOrMeta+k');
       await page.getByTestId('palette-input').fill('rename');
       await page.getByTestId('palette-item-rename-file').click();
-      await expect(input).toHaveValue('chapters/introduction.tex');
-      await expect.poll(() => selection(input)).toEqual([9, 21]);
+      await expect(input).toBeFocused();
+      await expect(input).toHaveValue('introduction.tex');
+      await expect.poll(() => selection(input)).toEqual([0, 12]);
       await page.keyboard.type('opening');
-      await page.getByTestId('dialog-confirm').click();
+      await page.keyboard.press('Enter');
       await expect(page.getByTestId('active-file')).toHaveText('chapters/opening.tex');
+
+      // Escape leaves the name as it was; a name the server would refuse keeps the field open with the reason
+      await page.getByTestId('file-chapters/opening.tex').click({ button: 'right' });
+      await page.getByTestId('file-menu-rename').click();
+      await page.keyboard.type('other');
+      await page.keyboard.press('Escape');
+      await expect(input).toHaveCount(0);
+      await expect(page.getByTestId('file-chapters/opening.tex')).toBeFocused();
+      await page.keyboard.press('F2');
+      await page.keyboard.type('-draft');
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('rename-error')).toHaveText('Names cannot start with "-"');
+      await expect(input).toHaveAttribute('aria-invalid', 'true');
+      await page.keyboard.press('Escape');
+      await expect.poll(() => listing(request, id)).toContain('chapters/opening.tex');
+
+      // a name the server refuses (taken) keeps the field open, with what was typed and why
+      expect((await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'chapters/closing.tex', content: 'x\n' } })).ok()).toBeTruthy();
+      await expect(page.getByTestId('file-chapters/closing.tex')).toBeVisible();
+      await page.getByTestId('file-chapters/opening.tex').focus();
+      await page.keyboard.press('F2');
+      await page.keyboard.type('closing');
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('rename-error')).toContainText('already exists');
+      await expect(input).toHaveValue('closing.tex');
+      await expect(input).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('file-chapters/opening.tex')).toBeVisible();
       await expect(page.locator('.cm-content')).toContainText('Intro text');
 
       // a folder: its own name, not the folders above it
       await page.getByTestId('dir-parts').click();
       await page.getByTestId('dir-parts/old').click({ button: 'right' });
       await page.getByTestId('folder-menu-rename').click();
-      await expect(input).toHaveValue('parts/old');
-      await expect.poll(() => selection(input)).toEqual([6, 9]);
+      await expect(input).toHaveValue('old');
+      await expect.poll(() => selection(input)).toEqual([0, 3]);
       await page.keyboard.type('new');
-      await page.getByTestId('dialog-confirm').click();
+      await page.keyboard.press('Enter');
       await expect(page.getByTestId('dir-parts/new')).toBeVisible();
       await expect.poll(() => listing(request, id)).toContain('parts/new/a.tex');
     } finally { await cleanup(request, id); }
@@ -231,7 +264,6 @@ test.describe('file tree: rename, drops, view and row menu', () => {
         : route.fallback()));
       await page.getByTestId('file-figures/plot.tex').click({ button: 'right' });
       await page.getByTestId('file-menu-delete').click();
-      await page.getByTestId('dialog-confirm').click();
       await expect(toast(page, 'Could not delete figures/plot.tex: the disk is read-only')).toBeVisible();
       await expect(page.getByTestId('file-figures/plot.tex')).toBeVisible();
 
@@ -241,6 +273,8 @@ test.describe('file tree: rename, drops, view and row menu', () => {
       await page.keyboard.press('ControlOrMeta+k');
       await page.getByTestId('palette-input').fill('delete');
       await page.getByTestId('palette-item-delete-file').click();
+      // the main document asks first, Undo or not
+      await expect(page.getByTestId('dialog-title')).toHaveText('Delete main.tex?');
       await page.getByTestId('dialog-confirm').click();
       await expect(toast(page, 'Could not delete main.tex: the disk is read-only')).toBeVisible();
       await expect(page.getByTestId('active-file')).toHaveText('main.tex');

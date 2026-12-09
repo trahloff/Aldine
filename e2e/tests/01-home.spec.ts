@@ -124,5 +124,8 @@ test.describe('source offer', () => {
       'href',
       'https://github.com/trahloff/Aldine',
     );
+    // the panel opens on its action, never on the licence link inside the sentence
+    await expect(about.getByTestId('about-source')).toBeFocused();
+    await expect(about.getByTestId('about-version')).toHaveText(/^Version \d+\.\d+\.\d+/);
   });
 });

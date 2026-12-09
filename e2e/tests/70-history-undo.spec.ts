@@ -128,9 +128,10 @@ test.describe('History', () => {
       expect((await put(request, id, 'main', 'chapters/two.tex', 'Chapter two.\n')).ok()).toBeTruthy();
       await openProject(page, id);
 
+      // a file goes at once, no question: the toast's Undo is the way back
       await page.getByTestId('file-notes.tex').click({ button: 'right' });
       await page.getByTestId('file-menu-delete').click();
-      await page.getByTestId('dialog-confirm').click();
+      await expect(page.getByTestId('app-dialog')).toHaveCount(0);
       await expect(page.getByTestId('file-notes.tex')).toHaveCount(0);
       await expect(toast(page, 'Deleted notes.tex')).toBeVisible();
       await page.getByTestId('delete-undo').click();
@@ -352,6 +353,93 @@ test.describe('manual commits', () => {
       await expect(page.getByTestId('dir-chapters')).toBeVisible();
       expect(await fileText(request, id, 'chapters/a.tex')).toBe('colour in a\n');
       expect((await log(request, id)).length).toBe(before);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('a file whose deletion cannot be undone is deleted only after asking, and ⌘K ↵ never deletes', async ({ page, request }) => {
+    const id = await createProject(request, 'Delete Without Undo');
+    try {
+      const put = (path: string, content: string) => request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path, content } });
+      // git ignores scratch.tex: no commit can bring it back
+      const ignore = await (await request.get(`/api/projects/${id}/file?branch=main&path=.gitignore`)).text();
+      expect((await put('.gitignore', `${ignore}scratch.tex\n`)).ok()).toBeTruthy();
+      expect((await put('scratch.tex', 'Scratch\n')).ok()).toBeTruthy();
+      expect((await put('kept.tex', 'Kept\n')).ok()).toBeTruthy();
+      // a palette that remembers deleting and renaming the open file
+      await page.addInitScript((key) => window.localStorage.setItem(key, JSON.stringify(['delete-file', 'rename-file', 'make-copy'])), `aldine.paletteRecent.${id}`);
+      await openProject(page, id);
+
+      await page.getByTestId('file-scratch.tex').click({ button: 'right' });
+      await page.getByTestId('file-menu-delete').click();
+      await expect(page.getByTestId('dialog-title')).toHaveText('Delete scratch.tex?');
+      await expect(page.getByTestId('dialog-message')).toContainText('cannot be undone');
+      await page.getByTestId('dialog-cancel').click();
+      await expect(page.getByTestId('file-scratch.tex')).toBeVisible();
+      await expect.poll(async () => (await request.get(`/api/projects/${id}/file?branch=main&path=scratch.tex`)).status()).toBe(200);
+      await page.getByTestId('file-scratch.tex').click({ button: 'right' });
+      await page.getByTestId('file-menu-delete').click();
+      await page.getByTestId('dialog-confirm').click();
+      await expect(page.getByTestId('file-scratch.tex')).toHaveCount(0);
+
+      // a tracked file still goes at once, with Undo
+      await page.getByTestId('file-kept.tex').click({ button: 'right' });
+      await page.getByTestId('file-menu-delete').click();
+      await expect(page.getByTestId('app-dialog')).toHaveCount(0);
+      await expect(page.getByTestId('delete-undo')).toBeVisible();
+      await page.getByTestId('delete-undo').click();
+      await expect(page.getByTestId('file-kept.tex')).toBeVisible();
+
+      // the palette's delete of the open file is this window's own, not news from someone else
+      await page.getByTestId('file-kept.tex').click();
+      await expect(page.getByTestId('active-file')).toHaveText('kept.tex');
+      await page.keyboard.press('ControlOrMeta+k');
+      await page.getByTestId('palette-input').fill('delete kept');
+      await page.getByTestId('palette-item-delete-file').click();
+      await expect(page.locator('.toast').filter({ hasText: 'Deleted kept.tex' })).toBeVisible();
+      await expect(page.getByTestId('file-kept.tex')).toHaveCount(0);
+      await page.waitForTimeout(1000);
+      await expect(page.locator('.toast').filter({ hasText: 'someone else' })).toHaveCount(0);
+
+      // ⌘K ↵: what acts on the open file is never waiting under Recent
+      await page.getByTestId('file-main.tex').click();
+      await page.keyboard.press('ControlOrMeta+k');
+      await expect(page.getByTestId('palette-input')).toBeFocused();
+      await expect(page.getByTestId('palette-item-delete-file')).toHaveCount(0);
+      await expect(page.getByTestId('palette-item-rename-file')).toHaveCount(0);
+      await expect(page.getByTestId('palette-item-make-copy')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect.poll(async () => (await request.get(`/api/projects/${id}/file?branch=main&path=main.tex`)).status()).toBe(200);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('a file brought back with Undo opens, takes typing and keeps it after a reload', async ({ page, request }) => {
+    const id = await createProject(request, 'Undo Then Type');
+    try {
+      expect((await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'notes.tex', content: 'First line.\n' } })).ok()).toBeTruthy();
+      await openProject(page, id);
+      await page.getByTestId('file-notes.tex').click();
+      await expect(page.locator('.cm-content')).toContainText('First line.');
+      await page.getByTestId('file-notes.tex').click({ button: 'right' });
+      await page.getByTestId('file-menu-delete').click();
+      await expect(page.getByTestId('file-notes.tex')).toHaveCount(0);
+      await page.getByTestId('delete-undo').click();
+      await expect(page.getByTestId('file-notes.tex')).toBeVisible();
+
+      await page.getByTestId('file-notes.tex').click();
+      await expect(page.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true', { timeout: 10_000 });
+      await expect(page.locator('.cm-content')).toHaveText('First line.');
+      await page.locator('.cm-line').first().click();
+      await page.keyboard.press('End');
+      await page.keyboard.type(' Typed after the undo.');
+      await expect.poll(async () => (await request.get(`/api/projects/${id}/file?branch=main&path=notes.tex`)).text(), { timeout: 15_000 }).toContain('Typed after the undo.');
+      await page.reload();
+      await page.getByTestId('file-notes.tex').click();
+      await expect(page.locator('.cm-content')).toContainText('First line. Typed after the undo.');
+      await expect(page.locator('.cm-content'), 'once, not doubled').not.toContainText('First line.First line.');
     } finally {
       await cleanup(request, id);
     }
