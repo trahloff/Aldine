@@ -80,7 +80,11 @@ function json(res, code, body) {
   res.end(buf);
 }
 
-/** Rows parseLog returns at most: past this many, a log has nothing more anyone reads. */
+/**
+ * Rows of each type (error, warning, typesetting) parseLog returns at most:
+ * past this many, a log has nothing more anyone reads. Each type has its own
+ * count, so thousands of bad boxes never push out the error after them.
+ */
 const MAX_LOG_ROWS = 2000;
 
 /**
@@ -146,6 +150,8 @@ function fileStack() {
 /** Parse LaTeX log for errors/warnings with file/line where possible. */
 function parseLog(log) {
   const errors = [];
+  const counts = { error: 0, warning: 0, typesetting: 0 };
+  const add = (row) => { if (counts[row.type]++ < MAX_LOG_ROWS) errors.push(row); };
   const missing = new Set();
   const lines = log.split('\n');
   const files = fileStack();
@@ -164,7 +170,7 @@ function parseLog(log) {
       if (/^l\.\d+/.test(lines[j])) { quoted = j + 1 - i; return; }
     }
   };
-  for (let i = 0; i < lines.length && errors.length < MAX_LOG_ROWS; i++) {
+  for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (quoted > 0) { quoted--; if (!errorLine(line)) continue; quoted = 0; }
     if (boxDump) { if (line.trim() === '') boxDump = false; continue; }
@@ -178,7 +184,7 @@ function parseLog(log) {
       if (message && next.startsWith('\\') && !next.startsWith('\\l.')) message += ` — ${next}`;
       const ctx = errorContext(lines, i);
       if (ctx.token && /^Undefined control sequence/.test(message) && !message.includes(' — ')) message += ` — ${ctx.token}`;
-      errors.push({ type: 'error', file: fle[1], line: Number(fle[2]), message, ...(ctx.context ? { context: ctx.context } : {}) });
+      add({ type: 'error', file: fle[1], line: Number(fle[2]), message, ...(ctx.context ? { context: ctx.context } : {}) });
       quoteContext(i);
       continue;
     }
@@ -187,13 +193,13 @@ function parseLog(log) {
       let message = line.replace(/^!\s*/, '');
       const ctx = errorContext(lines, i);
       if (ctx.token && /^Undefined control sequence/.test(message)) message += ` — ${ctx.token}`;
-      errors.push({ type: 'error', ...(file && ctx.line != null ? { file } : {}), line: ctx.line, message, ...(ctx.context ? { context: ctx.context } : {}) });
+      add({ type: 'error', ...(file && ctx.line != null ? { file } : {}), line: ctx.line, message, ...(ctx.context ? { context: ctx.context } : {}) });
       quoteContext(i);
       continue;
     } else if (/^(LaTeX|Package|Class) .*Warning/.test(line)) {
       let message = line;
       const m = line.match(/on input line (\d+)/) || (lines[i + 1] || '').match(/on input line (\d+)/);
-      errors.push({ type: 'warning', ...(file && m ? { file } : {}), line: m ? Number(m[1]) : null, message: message.trim() });
+      add({ type: 'warning', ...(file && m ? { file } : {}), line: m ? Number(m[1]) : null, message: message.trim() });
     } else if (/^Missing character: There is no /.test(line)) {
       // XeLaTeX and LuaLaTeX leave out a character the font lacks and only log it, once per occurrence
       const m = line.match(/^Missing character: There is no (\S+) \((?:U\+|")([0-9A-Fa-f]+)\) in font /);
@@ -204,11 +210,11 @@ function parseLog(log) {
       const message = `Missing character: There is no ${m[1]} (U+${m[2].toUpperCase().padStart(4, '0')}) in font ${font}`;
       if (missing.has(message)) continue;
       missing.add(message);
-      errors.push({ type: 'warning', line: null, message });
+      add({ type: 'warning', line: null, message });
     } else if (/^Underfull|^Overfull/.test(line)) {
       // "in paragraph at lines 57--58", "in alignment at lines …", "detected at line 4"
       const m = line.match(/at lines? (\d+)/);
-      errors.push({ type: 'typesetting', ...(file && m ? { file } : {}), line: m ? Number(m[1]) : null, message: line.trim() });
+      add({ type: 'typesetting', ...(file && m ? { file } : {}), line: m ? Number(m[1]) : null, message: line.trim() });
       // An \hbox's contents follow, up to a blank line.
       if (/\\hbox/.test(line)) boxDump = true;
     }

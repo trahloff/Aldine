@@ -1,7 +1,8 @@
 /**
  * Inputs the compiler takes from the document's own output:
  *  - the log parser stays linear on long crafted lines and returns a bounded
- *    number of rows, whatever the log holds
+ *    number of rows, whatever the log holds, and never drops an error for
+ *    the warnings and bad boxes before it
  *  - the precompiled-preamble manifest never makes it read a file outside the
  *    project
  */
@@ -31,6 +32,11 @@ eq(r.rows[0].message, 'Undefined control sequence. — \\thisisnotacommand', 'th
 
 r = timed(Array.from({ length: 5000 }, (_, i) => `LaTeX Warning: Reference \`r${i}' on page 1 undefined on input line ${i + 1}.`).join('\n'));
 eq(r.rows.length, 2000, 'rows stop at 2000');
+
+const underfull = Array.from({ length: 2500 }, (_, i) => `Underfull \\vbox (badness 10000) has occurred while \\output is active []\n`).join('\n');
+r = timed(`${underfull}\n! LaTeX Error: Environment foo undefined.\nl.9 \\begin{foo}\n`);
+eq(r.rows.filter((row) => row.type === 'error').length, 1, 'an error after 2,500 bad boxes is still reported');
+eq(r.rows.filter((row) => row.type === 'typesetting').length, 2000, 'while the bad boxes stop at 2000');
 
 const { hashInputs } = require('../../compiler/preamble.js');
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-preamble-inputs-')));
