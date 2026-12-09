@@ -52,6 +52,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   typed in it was not saved until a reload. It now opens at once with its
   text, and an editor that still had it open reconnects without doubling it.
 
+- Reference check: **Check references** pressed while the References panel was still loading (from the command palette right after opening a project, say) no longer does nothing, and a check that has just started no longer shows the previous result as if it had finished.
+
 ## [1.27.0] — 2026-12-09
 
 ### Added

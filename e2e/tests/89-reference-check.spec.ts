@@ -194,4 +194,28 @@ test.describe('Reference check', () => {
       await cleanup(request, id);
     }
   });
+
+  test('the palette starts a check while the panel is still reading the last one', async ({ page, request }) => {
+    const id = await createProject(request, 'Reference Check Race');
+    try {
+      await seed(request, id);
+      expect((await request.post(`/api/projects/${id}/references/check/consent`, { data: { consent: true } })).ok()).toBeTruthy();
+      // every read answers late, so Enter lands before the panel knows the project,
+      // and showing the panel starts a second read that replaces the first
+      await page.route(/\/references\/check\?/, async (route) => {
+        if (route.request().method() === 'GET') await new Promise((r) => setTimeout(r, 1500));
+        await route.continue();
+      });
+      await openProject(page, id);
+      await page.getByTestId('palette-open').click();
+      await page.keyboard.type('Check references');
+      await expect(page.getByTestId('palette-item-plugin-check-references')).toHaveAttribute('data-sel', 'true');
+      const started = page.waitForResponse((r) => r.request().method() === 'POST' && /\/references\/check$/.test(new URL(r.url()).pathname), { timeout: 15_000 });
+      await page.keyboard.press('Enter');
+      expect((await started).status()).toBe(202);
+      await expect(page.getByTestId('refcheck-result')).toBeVisible({ timeout: 60_000 });
+    } finally {
+      await cleanup(request, id);
+    }
+  });
 });
