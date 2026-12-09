@@ -18,7 +18,7 @@ export function pdfThumbnail(url: string): Promise<string | null> {
 
 async function render(url: string): Promise<string | null> {
   const { pdfjs } = await import('../../../util/pdfjs');
-  const doc = await pdfjs.getDocument({ url }).promise;
+  const doc = await pdfjs.getDocument({ url, isEvalSupported: false }).promise;
   try {
     const page = await doc.getPage(1);
     const natural = page.getViewport({ scale: 1 });

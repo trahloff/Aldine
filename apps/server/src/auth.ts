@@ -12,7 +12,7 @@ import { subkey } from './output-signing.js';
 import { SESSION_DAYS, firstExpiry, renewIfDue } from './sessions.js';
 import { avatarVersion, removeAvatar } from './avatars.js';
 import { removeAllPersonalRepos } from './templaterepos.js';
-import { recipientKeys, stateOf } from './invites.js';
+import { recipientKeys, stateOf, isEmailAddress } from './invites.js';
 
 /** A provider's name for use inside a sentence ("sign in with single sign-on"). */
 const providerLabel = (id: string) => {
@@ -226,7 +226,7 @@ export async function signUp(email: string, password: string, name?: string, not
 async function createAccount(email: string | null, password: string, name?: string, provider?: string, subject?: string, note = ''): Promise<{ user: User; confirmToken: string | null }> {
   email = email ? email.trim().toLowerCase() : null;
   if (email === null && !(provider && subject)) throw new Error('Enter a valid email address');
-  if (email !== null && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Enter a valid email address');
+  if (email !== null && !isEmailAddress(email)) throw new Error('Enter a valid email address');
   if (!provider && password.length < 8) throw new Error('Password must be at least 8 characters');
   if (email !== null && await db().findUserByEmail(email)) throw new Error('An account with that email already exists');
   const salt = crypto.randomBytes(16).toString('hex');

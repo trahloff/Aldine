@@ -9,6 +9,7 @@ import { config } from './config.js';
 import { registerRoutes } from './routes.js';
 import { initObservability } from './observability.js';
 import { untrustedProxyWarning } from './deploywarnings.js';
+import { SECURE_COOKIES } from './auth.js';
 
 const BASE = config.basePath;
 
@@ -135,7 +136,10 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   let proxyWarned = false;
-  app.addHook('onRequest', async (req) => {
+  app.addHook('onRequest', async (req, reply) => {
+    reply.header('x-content-type-options', 'nosniff');
+    // Only where cookies are Secure, which means the instance is served over https.
+    if (SECURE_COOKIES) reply.header('strict-transport-security', 'max-age=15552000');
     if (proxyWarned) return;
     const warning = untrustedProxyWarning(process.env.TRUST_PROXY, req.socket.remoteAddress, req.headers['x-forwarded-for'], isNearbyAddress);
     if (warning) { proxyWarned = true; console.warn(warning); }

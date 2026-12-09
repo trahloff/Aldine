@@ -250,7 +250,7 @@ export default function RemoteSync({ projectId, link, autopush, isOwner, current
     try {
       const cr = await api.remoteChangeRequest(projectId, crTitle.trim() || undefined, checkpoint);
       toast(`Opened ${d.changeRequest} #${cr.number}`, 'ok');
-      window.open(cr.url, '_blank', 'noopener');
+      if (/^https?:\/\//.test(cr.url)) window.open(cr.url, '_blank', 'noopener');
     } catch (err: any) { failed(err); }
   };
 

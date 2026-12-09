@@ -175,6 +175,16 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - `deploy/aws`: both containers drop the capabilities the images do not
   use; the README and `SECURITY.md` state that the Fargate stack's compiler
   shares the app task's network and role, unlike the compose stacks.
+- Every response carries `X-Content-Type-Options: nosniff`, and
+  `Strict-Transport-Security` (180 days) where cookies are Secure.
+- The web app opens a change request's address only when it is http(s), and
+  the server passes on no other; the PDF viewer and the visual editor's PDF
+  thumbnails run pdf.js with `isEvalSupported: false`.
+- Zotero library and collection values must have Zotero's shape, and a
+  sign-up address may not contain control characters.
+- `deploy/backup.sh` writes the archive readable by its owner only, owned by
+  whoever runs the script. The CI workflow runs with read-only repository
+  permissions.
 
 ## [1.27.0] — 2026-12-09
 

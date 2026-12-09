@@ -336,6 +336,9 @@ async function storageFull(reply: any, ownerId: string | undefined, user: auth.P
 const seedBytes = (files: Record<string, string | Buffer> | undefined) =>
   files ? Object.values(files).reduce((n, c) => n + Buffer.byteLength(c), 0) : 0;
 
+/** `url` when it is an http(s) address, else ''. */
+export const webUrlOrEmpty = (url: unknown): string => (typeof url === 'string' && /^https?:\/\//i.test(url) ? url : '');
+
 /** A repository as typed or pasted into the import search: `owner/repo`, a
  *  name, or the repository's web or clone URL, reduced to its path (a
  *  GitHub /tree/… or GitLab /-/… suffix dropped). */
@@ -3209,6 +3212,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     if (!account) return;
     const { libraryPrefix } = req.body || {};
     if (!libraryPrefix) return reply.code(400).send({ error: 'libraryPrefix required' });
+    if (!zotero.isLibraryPrefix(libraryPrefix)) return reply.code(400).send({ error: 'libraryPrefix must be users/<id> or groups/<id>' });
     const apiKey = await zoteroKey(req, account, req.body?.apiKey, req.body?.projectId);
     if (!apiKey) return reply.code(400).send({ error: NO_ZOTERO_KEY });
     try {
@@ -3227,6 +3231,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const owned = await requireOwner(req, reply, 'link a Zotero library');
       if (!owned) return;
       if (!libraryPrefix) return reply.code(400).send({ error: 'libraryPrefix required' });
+      if (!zotero.isLibraryPrefix(libraryPrefix)) return reply.code(400).send({ error: 'libraryPrefix must be users/<id> or groups/<id>' });
+      if (collectionKey !== undefined && collectionKey !== null && collectionKey !== '' && !zotero.isCollectionKey(collectionKey)) return reply.code(400).send({ error: 'invalid collectionKey' });
       const apiKey = await zoteroKey(req, reqUser(req)?.id || 'local', req.body?.apiKey, req.params.id);
       if (!apiKey) return reply.code(400).send({ error: NO_ZOTERO_KEY });
       try {
@@ -4048,17 +4054,19 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const repo = await l.provider.getRepo(l.conn, l.link.fullName);
       base = repo.defaultBranch;
       if (l.remoteBranch === repo.defaultBranch) return reply.code(400).send({ error: `You're on the default branch (${repo.defaultBranch}). Create a branch first.` });
-      return await l.provider.createChangeRequest(l.conn, l.link.fullName, {
+      const cr = await l.provider.createChangeRequest(l.conn, l.link.fullName, {
         title: String(req.body?.title || '').trim() || `Update ${l.remoteBranch}`,
         head: l.remoteBranch,
         base: repo.defaultBranch,
       });
+      // The host's answer is opened in the browser: nothing but a web address.
+      return { ...cr, url: webUrlOrEmpty(cr.url) };
     } catch (err: any) {
       const known = base ? explainChangeRequestFailure(err, { label: l.provider.label, noun, head: l.remoteBranch, base }) : null;
       if (known?.code === 'change-request-open') {
         const open = await l.provider.findChangeRequest(l.conn, l.link.fullName, { head: l.remoteBranch, base }).catch(() => null);
         return reply.code(known.status).send(open
-          ? { error: `A ${noun} from ${l.remoteBranch} into ${base} is already open: #${open.number}.`, code: known.code, url: open.url, number: open.number }
+          ? { error: `A ${noun} from ${l.remoteBranch} into ${base} is already open: #${open.number}.`, code: known.code, url: webUrlOrEmpty(open.url), number: open.number }
           : { error: known.error, code: known.code });
       }
       if (known) return reply.code(known.status).send({ error: known.error, code: known.code });
