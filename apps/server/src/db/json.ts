@@ -3,6 +3,7 @@ import path from 'node:path';
 import { PROJECT_ID_RE } from '../util.js';
 import { LINK_UNSUPPORTED, replaceFileDurable, writeFileSynced } from '../durable.js';
 import { PRE_RENEWAL_SESSION_MS } from './types.js';
+import { isStoredDigest, lookupKeys, storedSecret } from './secrets.js';
 import type { DataStore, User, EmailPending, SessionRow, ResetRow, TokenRecord, ProjectMeta, ProjectVisit, ProjectOpen, ProjectActivity, LastEdit, CompileMark, Comment, OAuthClient, RefreshTokenRecord, Invitation, SignInLink } from './types.js';
 
 /** The top-level files, beside meta/ and comments/. */
@@ -346,19 +347,27 @@ export class JsonStore implements DataStore {
     const s = this.sessions();
     const now = Date.now();
     for (const [k, v] of Object.entries(s)) if (v.exp < now) delete s[k]; // opportunistic prune
-    s[sid] = { userId, exp, createdAt, ...(idToken ? { idToken } : {}) };
+    s[storedSecret(sid)] = { userId, exp, createdAt, ...(idToken ? { idToken } : {}) };
     this.write(this.sessionsPath, s);
   }
-  async getSession(sid: string) { const r = this.sessions()[sid]; return r ? sessionRow(r) : null; }
+  /** The key `sid`'s row is stored under, if there is one (secrets.ts). */
+  private sessionKey(s: Record<string, StoredSession>, sid: string): string | null {
+    return lookupKeys(sid).find((k) => Object.hasOwn(s, k)) ?? null;
+  }
+  async getSession(sid: string) { const s = this.sessions(); const k = this.sessionKey(s, sid); return k ? sessionRow(s[k]) : null; }
   async renewSession(sid: string, exp: number) {
     const s = this.sessions();
-    const r = s[sid];
-    if (!r || r.exp >= exp) return false;
-    s[sid] = { ...sessionRow(r), exp };
+    const k = this.sessionKey(s, sid);
+    if (!k || s[k].exp >= exp) return false;
+    s[k] = { ...sessionRow(s[k]), exp };
     this.write(this.sessionsPath, s);
     return true;
   }
-  async deleteSession(sid: string) { const s = this.sessions(); if (s[sid]) { delete s[sid]; this.write(this.sessionsPath, s); } }
+  async deleteSession(sid: string) {
+    const s = this.sessions(); let changed = false;
+    for (const k of lookupKeys(sid)) if (Object.hasOwn(s, k)) { delete s[k]; changed = true; }
+    if (changed) this.write(this.sessionsPath, s);
+  }
   async deleteSessionsForUser(userId: string) {
     const s = this.sessions(); let changed = false;
     for (const [k, v] of Object.entries(s)) if (v.userId === userId) { delete s[k]; changed = true; }
@@ -371,11 +380,37 @@ export class JsonStore implements DataStore {
     const r = this.resets();
     const now = Date.now();
     for (const [t, v] of Object.entries(r)) if (v.exp < now) delete r[t];
-    r[token] = { userId, exp };
+    r[storedSecret(token)] = { userId, exp };
     this.write(this.resetsPath, r);
   }
-  async getReset(token: string) { return this.clone(this.resets()[token] || null); }
-  async deleteReset(token: string) { const r = this.resets(); if (r[token]) { delete r[token]; this.write(this.resetsPath, r); } }
+  async getReset(token: string) {
+    const r = this.resets();
+    const k = lookupKeys(token).find((key) => Object.hasOwn(r, key));
+    return this.clone(k ? r[k] : null);
+  }
+  async deleteReset(token: string) {
+    const r = this.resets(); let changed = false;
+    for (const k of lookupKeys(token)) if (Object.hasOwn(r, k)) { delete r[k]; changed = true; }
+    if (changed) this.write(this.resetsPath, r);
+  }
+  async deleteResetsForUser(userId: string) {
+    const r = this.resets(); let changed = false;
+    for (const [k, v] of Object.entries(r)) if (v.userId === userId) { delete r[k]; changed = true; }
+    if (changed) this.write(this.resetsPath, r);
+  }
+
+  async sealLegacySecrets(): Promise<number> {
+    let sealed = 0;
+    for (const file of [this.sessionsPath, this.resetsPath]) {
+      const rows = this.read<Record<string, unknown>>(file, {});
+      const legacy = Object.keys(rows).filter((k) => !isStoredDigest(k));
+      if (!legacy.length) continue;
+      for (const k of legacy) { rows[storedSecret(k)] = rows[k]; delete rows[k]; }
+      this.write(file, rows);
+      sealed += legacy.length;
+    }
+    return sealed;
+  }
 
   // ---- personal access tokens ----
   private tokens() { return this.read<Record<string, TokenRecord>>(this.tokensPath, {}); }

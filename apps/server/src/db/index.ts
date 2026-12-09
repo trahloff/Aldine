@@ -38,6 +38,8 @@ export async function initDb(): Promise<DataStore> {
     : new SqliteStore(file, config.metaRoot);
   await store.init();
   console.log(`[aldine] datastore: ${kind === 'sqlite' ? `sqlite (${file})` : kind}`);
+  const sealed = await store.sealLegacySecrets();
+  if (sealed) console.log(`[aldine] datastore: stored ${sealed} session id(s) and reset link(s) as digests; signed-in people stay signed in`);
   if (kind === 'json' && fs.existsSync(file)) {
     console.warn(`[aldine] datastore: ALDINE_DATASTORE=json, so ${file} is not used. Whatever changed while Aldine ran on it is only there, not in the JSON files.`);
   }

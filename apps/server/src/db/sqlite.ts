@@ -6,6 +6,7 @@ import { PROJECT_ID_RE } from '../util.js';
 import { LINK_UNSUPPORTED, fsyncDir } from '../durable.js';
 import { DamagedStoreFileError, JsonStore, type StoreDump } from './json.js';
 import { PRE_RENEWAL_SESSION_MS } from './types.js';
+import { isStoredDigest, lookupKeys, storedSecret } from './secrets.js';
 import type { DataStore, User, EmailPending, TokenRecord, ProjectMeta, ProjectVisit, ProjectOpen, ProjectActivity, LastEdit, CompileMark, Comment, OAuthClient, RefreshTokenRecord, Invitation, SignInLink } from './types.js';
 
 const INVITATION_ID_RE = /^[0-9a-f]{32}$/;
@@ -245,8 +246,8 @@ export class SqliteStore implements DataStore {
     };
     try {
       await copy(() => 'users.json', d.users, (u) => this.createUser(u));
-      await copy(() => 'sessions.json', d.sessions, (s) => this.createSession(s.sid, s.userId, s.exp, s.createdAt, s.idToken));
-      await copy(() => 'resets.json', d.resets, (r) => this.createReset(r.token, r.userId, r.exp));
+      await copy(() => 'sessions.json', d.sessions, async (s) => this.insertSession(s.sid, s.userId, s.exp, s.createdAt, s.idToken));
+      await copy(() => 'resets.json', d.resets, async (r) => this.insertReset(r.token, r.userId, r.exp));
       await copy(() => 'tokens.json', d.tokens, (t) => this.createToken(t));
       await copy(() => 'oauth_clients.json', d.oauthClients, (c) => this.createOAuthClient(c));
       await copy(() => 'refresh_tokens.json', d.refreshTokens, (r) => this.createRefresh(r));
@@ -353,35 +354,62 @@ export class SqliteStore implements DataStore {
   async findUserByEmail(email: string) { const r = this.get(`SELECT * FROM users WHERE email=?1`, email); return r ? this.rowToUser(r) : null; }
   async findUserBySubject(subject: string) { const r = this.get(`SELECT * FROM users WHERE subject=?1`, subject); return r ? this.rowToUser(r) : null; }
 
-  // ---- sessions ----
+  // ---- sessions (keys are digests: secrets.ts) ----
   async createSession(sid: string, userId: string, exp: number, createdAt: number, idToken?: string) {
+    this.insertSession(storedSecret(sid), userId, exp, createdAt, idToken);
+  }
+  /** A session row under `key` as given: a copied store's keys are stored already. */
+  private insertSession(key: string, userId: string, exp: number, createdAt: number, idToken?: string) {
     this.tx(() => {
       this.run(`DELETE FROM sessions WHERE exp < ?1`, Date.now());
-      this.run(`INSERT INTO sessions(sid,user_id,exp,created_at,id_token) VALUES(?1,?2,?3,?4,?5)`, sid, userId, exp, createdAt, idToken ?? null);
+      this.run(`INSERT INTO sessions(sid,user_id,exp,created_at,id_token) VALUES(?1,?2,?3,?4,?5)`, key, userId, exp, createdAt, idToken ?? null);
     });
   }
   async getSession(sid: string) {
-    const r = this.get(`SELECT user_id, exp, created_at, id_token FROM sessions WHERE sid=?1`, sid);
-    return r ? { userId: r.user_id as string, exp: Number(r.exp), createdAt: Number(r.created_at), ...(r.id_token ? { idToken: r.id_token as string } : {}) } : null;
+    for (const key of lookupKeys(sid)) {
+      const r = this.get(`SELECT user_id, exp, created_at, id_token FROM sessions WHERE sid=?1`, key);
+      if (r) return { userId: r.user_id as string, exp: Number(r.exp), createdAt: Number(r.created_at), ...(r.id_token ? { idToken: r.id_token as string } : {}) };
+    }
+    return null;
   }
   async renewSession(sid: string, exp: number) {
-    return this.run(`UPDATE sessions SET exp=?2 WHERE sid=?1 AND exp < ?2`, sid, exp) > 0;
+    return lookupKeys(sid).some((key) => this.run(`UPDATE sessions SET exp=?2 WHERE sid=?1 AND exp < ?2`, key, exp) > 0);
   }
-  async deleteSession(sid: string) { this.run(`DELETE FROM sessions WHERE sid=?1`, sid); }
+  async deleteSession(sid: string) { for (const key of lookupKeys(sid)) this.run(`DELETE FROM sessions WHERE sid=?1`, key); }
   async deleteSessionsForUser(userId: string) { this.run(`DELETE FROM sessions WHERE user_id=?1`, userId); }
 
-  // ---- resets ----
-  async createReset(token: string, userId: string, exp: number) {
+  // ---- resets (keys are digests, like sessions) ----
+  async createReset(token: string, userId: string, exp: number) { this.insertReset(storedSecret(token), userId, exp); }
+  private insertReset(key: string, userId: string, exp: number) {
     this.tx(() => {
       this.run(`DELETE FROM resets WHERE exp < ?1`, Date.now());
-      this.run(`INSERT INTO resets(token,user_id,exp) VALUES(?1,?2,?3)`, token, userId, exp);
+      this.run(`INSERT INTO resets(token,user_id,exp) VALUES(?1,?2,?3)`, key, userId, exp);
     });
   }
   async getReset(token: string) {
-    const r = this.get(`SELECT user_id, exp FROM resets WHERE token=?1`, token);
-    return r ? { userId: r.user_id as string, exp: Number(r.exp) } : null;
+    for (const key of lookupKeys(token)) {
+      const r = this.get(`SELECT user_id, exp FROM resets WHERE token=?1`, key);
+      if (r) return { userId: r.user_id as string, exp: Number(r.exp) };
+    }
+    return null;
   }
-  async deleteReset(token: string) { this.run(`DELETE FROM resets WHERE token=?1`, token); }
+  async deleteReset(token: string) { for (const key of lookupKeys(token)) this.run(`DELETE FROM resets WHERE token=?1`, key); }
+  async deleteResetsForUser(userId: string) { this.run(`DELETE FROM resets WHERE user_id=?1`, userId); }
+
+  async sealLegacySecrets(): Promise<number> {
+    let sealed = 0;
+    this.tx(() => {
+      for (const [table, col] of [['sessions', 'sid'], ['resets', 'token']] as const) {
+        for (const r of this.all(`SELECT ${col} AS k FROM ${table}`)) {
+          const key = String(r.k);
+          if (isStoredDigest(key)) continue;
+          this.run(`UPDATE ${table} SET ${col}=?2 WHERE ${col}=?1`, key, storedSecret(key));
+          sealed++;
+        }
+      }
+    });
+    return sealed;
+  }
 
   // ---- personal access tokens ----
   private rowToToken(r: Row): TokenRecord {

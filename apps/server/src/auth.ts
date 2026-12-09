@@ -689,6 +689,7 @@ export async function changePassword(userId: string, current: string, next: stri
   user.salt = crypto.randomBytes(16).toString('hex');
   user.hash = await hashPassword(next, user.salt);
   await db().updateUser(user);
+  await db().deleteResetsForUser(userId); // a link mailed for the old password must not set another
   await revokeUser(userId); // sign out everywhere; caller re-issues the current session
   return revokeAgentAccess(userId);
 }
@@ -722,7 +723,7 @@ export async function resetPassword(token: string, next: string): Promise<number
   const confirms = !!user.emailPending && process.env.ALDINE_RESET_ECHO !== '1';
   if (confirms) delete user.emailPending;
   await db().updateUser(user);
-  await db().deleteReset(token);
+  await db().deleteResetsForUser(user.id);
   await revokeUser(user.id);
   // An account that approvesItself does so at its next sign-in instead.
   if (confirms && awaitingApproval(user) && !(await approvesItself(user))) announceWaiting(user);

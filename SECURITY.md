@@ -85,6 +85,11 @@ you in the fix's release notes unless you prefer otherwise.
   An administrator is trusted with the accounts: on a server without email
   the reset link they are shown lets them set any other password account's
   password, and deleting an account can give its projects to them.
+- The datastore keeps no live credential: session ids, password-reset
+  tokens and access tokens are stored as SHA-256 digests, so a copy of the
+  datastore or a backup signs nobody in. Rows an earlier release stored are
+  rewritten when the server starts, and their sessions stay signed in. A new
+  password ends every reset link of the account.
 
 ## Hall of fame
 

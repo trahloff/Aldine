@@ -1,5 +1,6 @@
 import { PROJECT_ID_RE } from '../util.js';
 import { PRE_RENEWAL_SESSION_MS } from './types.js';
+import { isStoredDigest, lookupKeys, storedSecret } from './secrets.js';
 import type { DataStore, User, EmailPending, SessionRow, TokenRecord, ProjectMeta, ProjectVisit, ProjectOpen, ProjectActivity, LastEdit, CompileMark, Comment, OAuthClient, RefreshTokenRecord, Invitation, SignInLink } from './types.js';
 
 const INVITATION_ID_RE = /^[0-9a-f]{32}$/;
@@ -235,36 +236,51 @@ export class PgStore implements DataStore {
     return rows[0] ? this.rowToUser(rows[0]) : null;
   }
 
-  // ---- sessions ----
+  // ---- sessions (keys are digests: secrets.ts) ----
   async createSession(sid: string, userId: string, exp: number, createdAt: number, idToken?: string) {
     await this.pool.query(`DELETE FROM sessions WHERE exp < $1`, [Date.now()]);
-    await this.pool.query(`INSERT INTO sessions(sid,user_id,exp,created_at,id_token) VALUES($1,$2,$3,$4,$5)`, [sid, userId, exp, createdAt, idToken ?? null]);
+    await this.pool.query(`INSERT INTO sessions(sid,user_id,exp,created_at,id_token) VALUES($1,$2,$3,$4,$5)`, [storedSecret(sid), userId, exp, createdAt, idToken ?? null]);
   }
   // A node still on an earlier release inserts rows without created_at.
   async getSession(sid: string): Promise<SessionRow | null> {
-    const { rows } = await this.pool.query(`SELECT user_id, exp, COALESCE(created_at, exp - ${PRE_RENEWAL_SESSION_MS}) AS created_at, id_token FROM sessions WHERE sid=$1`, [sid]);
+    const { rows } = await this.pool.query(`SELECT user_id, exp, COALESCE(created_at, exp - ${PRE_RENEWAL_SESSION_MS}) AS created_at, id_token FROM sessions WHERE sid = ANY($1::text[]) ORDER BY sid = $2 DESC LIMIT 1`, [lookupKeys(sid), storedSecret(sid)]);
     return rows[0] ? { userId: rows[0].user_id, exp: Number(rows[0].exp), createdAt: Number(rows[0].created_at), ...(rows[0].id_token ? { idToken: rows[0].id_token as string } : {}) } : null;
   }
   async renewSession(sid: string, exp: number) {
     const { rows } = await this.pool.query(
-      `UPDATE sessions SET exp=$2, created_at=COALESCE(created_at, exp - ${PRE_RENEWAL_SESSION_MS}) WHERE sid=$1 AND exp < $2 RETURNING sid`,
-      [sid, exp],
+      `UPDATE sessions SET exp=$2, created_at=COALESCE(created_at, exp - ${PRE_RENEWAL_SESSION_MS}) WHERE sid = ANY($1::text[]) AND exp < $2 RETURNING sid`,
+      [lookupKeys(sid), exp],
     );
     return rows.length > 0;
   }
-  async deleteSession(sid: string) { await this.pool.query(`DELETE FROM sessions WHERE sid=$1`, [sid]); }
+  async deleteSession(sid: string) { await this.pool.query(`DELETE FROM sessions WHERE sid = ANY($1::text[])`, [lookupKeys(sid)]); }
   async deleteSessionsForUser(userId: string) { await this.pool.query(`DELETE FROM sessions WHERE user_id=$1`, [userId]); }
 
-  // ---- resets ----
+  // ---- resets (keys are digests, like sessions) ----
   async createReset(token: string, userId: string, exp: number) {
     await this.pool.query(`DELETE FROM resets WHERE exp < $1`, [Date.now()]);
-    await this.pool.query(`INSERT INTO resets(token,user_id,exp) VALUES($1,$2,$3)`, [token, userId, exp]);
+    await this.pool.query(`INSERT INTO resets(token,user_id,exp) VALUES($1,$2,$3)`, [storedSecret(token), userId, exp]);
   }
   async getReset(token: string) {
-    const { rows } = await this.pool.query(`SELECT user_id, exp FROM resets WHERE token=$1`, [token]);
-    return rows[0] ? { userId: rows[0].user_id, exp: Number(rows[0].exp) } : null;
+    const { rows } = await this.pool.query(`SELECT user_id, exp FROM resets WHERE token = ANY($1::text[]) ORDER BY token = $2 DESC LIMIT 1`, [lookupKeys(token), storedSecret(token)]);
+    return rows[0] ? { userId: rows[0].user_id as string, exp: Number(rows[0].exp) } : null;
   }
-  async deleteReset(token: string) { await this.pool.query(`DELETE FROM resets WHERE token=$1`, [token]); }
+  async deleteReset(token: string) { await this.pool.query(`DELETE FROM resets WHERE token = ANY($1::text[])`, [lookupKeys(token)]); }
+  async deleteResetsForUser(userId: string) { await this.pool.query(`DELETE FROM resets WHERE user_id=$1`, [userId]); }
+
+  async sealLegacySecrets(): Promise<number> {
+    let sealed = 0;
+    for (const [table, col] of [['sessions', 'sid'], ['resets', 'token']] as const) {
+      const { rows } = await this.pool.query(`SELECT ${col} AS k FROM ${table} WHERE ${col} !~ '^[0-9a-f]{64}$'`);
+      for (const r of rows) {
+        const key = String(r.k);
+        if (isStoredDigest(key)) continue;
+        await this.pool.query(`UPDATE ${table} SET ${col}=$2 WHERE ${col}=$1`, [key, storedSecret(key)]);
+        sealed++;
+      }
+    }
+    return sealed;
+  }
 
   // ---- personal access tokens ----
   private rowToToken(r: any): TokenRecord {
