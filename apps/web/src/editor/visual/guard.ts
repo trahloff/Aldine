@@ -318,6 +318,28 @@ function outOfPreamble(state: EditorState, pos: number): number {
   return structEdgeAt(state, body) ? settleCaret(state, body, false) : body;
 }
 
+/** Whether the editor counts a composition, written to or not (view.composing only counts one that has written). */
+function imeLive(view: EditorView): boolean {
+  const input = (view as unknown as { inputState?: { composing?: number } }).inputState;
+  return (input?.composing ?? -1) >= 0;
+}
+
+/** How many compositions each view has begun: a settle scheduled at one composition's end must not end the next. */
+const compositionsBegun = new WeakMap<EditorView, number>();
+
+function beginComposition(view: EditorView): void {
+  compositionsBegun.set(view, (compositionsBegun.get(view) ?? 0) + 1);
+}
+
+/** Settles the composition that just ended, after `delay`, unless another has begun since (its own end settles both). */
+function settleAfterEnd(view: EditorView, delay: number): void {
+  const at = compositionsBegun.get(view) ?? 0;
+  setTimeout(() => {
+    if ((compositionsBegun.get(view) ?? 0) !== at && imeLive(view)) return;
+    settleComposition(view, true);
+  }, delay);
+}
+
 /** [from,to] widened over any drawn construct an end falls inside, as CodeMirror widens a deletion over an atomic range. */
 export function widenToAtomic(state: EditorState, from: number, to: number): Range {
   let a = from;
@@ -505,6 +527,9 @@ function drawnAt(state: EditorState, pos: number): boolean {
   return !inside;
 }
 
+/** Marks what atCompositionStart changes as the composition begins: it readies the composition and never ends it. */
+const composeSetup = Annotation.define<boolean>();
+
 /**
  * Where no keydown came first, the composition is about to replace a
  * selection the browser can only partly see. Nothing may move under it
@@ -550,7 +575,7 @@ function atCompositionStart(view: EditorView): void {
       } else rest.push(g);
     }
     const cs = state.changes(rest);
-    view.dispatch({ changes: cs, selection: EditorSelection.single(cs.mapPos(h.from, 1), cs.mapPos(h.to, -1)), userEvent: 'delete.selection', filter: false });
+    view.dispatch({ changes: cs, selection: EditorSelection.single(cs.mapPos(h.from, 1), cs.mapPos(h.to, -1)), userEvent: 'delete.selection', filter: false, annotations: composeSetup.of(true) });
     return;
   }
   // Backspace leaves no text of it: borrow the character beside the caret it would leave
@@ -564,11 +589,11 @@ function atCompositionStart(view: EditorView): void {
   const prev = line && caret! > line.from ? caret! - 1 : null;
   const at = next ?? prev;
   if (at === null || caret === null) {
-    view.dispatch({ changes: cs, selection: { anchor: caret ?? cs.mapPos(from, -1) }, userEvent: 'delete.selection', filter: false });
+    view.dispatch({ changes: cs, selection: { anchor: caret ?? cs.mapPos(from, -1) }, userEvent: 'delete.selection', filter: false, annotations: composeSetup.of(true) });
     return;
   }
   view.dispatch({
-    changes: cs, selection: EditorSelection.single(at, at + 1), userEvent: 'delete.selection', filter: false,
+    changes: cs, selection: EditorSelection.single(at, at + 1), userEvent: 'delete.selection', filter: false, annotations: composeSetup.of(true),
     effects: borrow.of({ pos: at, text: after.sliceString(at, at + 1), after: at === next }),
   });
 }
@@ -580,6 +605,7 @@ export const structCompose = EditorView.domEventHandlers({
     return false;
   },
   compositionstart(_e, view) {
+    beginComposition(view);
     atCompositionStart(view);
     return false;
   },
@@ -1073,7 +1099,7 @@ export const composeRepair = [
   EditorView.domEventHandlers({
     compositionend(_e, view) {
       // the editor applies the last of the composition just after this event; a flag still set then is stuck
-      setTimeout(() => settleComposition(view, true), 80);
+      settleAfterEnd(view, 80);
       return false;
     },
     blur(_e, view) {
@@ -1084,9 +1110,9 @@ export const composeRepair = [
   ViewPlugin.define((view) => {
     // with EditContext (Chrome on Android) a composition starts and ends on the context, not on the content
     let context: EventTarget | null = null;
-    const start = () => atCompositionStart(view);
+    const start = () => { beginComposition(view); atCompositionStart(view); };
     // EditContext applies each update as it comes: nothing is pending at its end
-    const end = () => { setTimeout(() => settleComposition(view, true), 10); };
+    const end = () => settleAfterEnd(view, 10);
     // the context is made with the view's DOM observer, which may come after this plugin
     const attach = () => {
       const now = (view.contentDOM as unknown as { editContext?: EventTarget | null }).editContext ?? null;
@@ -1108,7 +1134,8 @@ export const composeRepair = [
       attach();
       if (!u.state.field(composeSnapshot, false) && !u.state.field(composeHold, false) && !u.state.field(composeBorrow, false)) return;
       // a plain edit while the editor still counts a composition: the composition is over, whatever the flag says
-      if (u.transactions.some((t) => t.docChanged && !composing(t) && !exempt(t) && (t.isUserEvent('input') || t.isUserEvent('delete')))) {
+      // (not the edit that readies it: ending the composition there makes its commit arrive again as typed text)
+      if (u.transactions.some((t) => t.docChanged && !composing(t) && !exempt(t) && !t.annotation(composeSetup) && (t.isUserEvent('input') || t.isUserEvent('delete')))) {
         setTimeout(() => settleComposition(view, true), 0);
       } else if (!view.composing) {
         setTimeout(() => settleComposition(view, false), 0);

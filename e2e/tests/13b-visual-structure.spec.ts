@@ -933,6 +933,54 @@ for (const fonts of ['app fonts', 'Linux fallback fonts'] as const) {
       }
     });
 
+    test('an input method with no keydown first, over a selection from the top of the file to the title block, writes once, into text, and ends (#478)', async ({ page, request }) => {
+      const TL = '\\documentclass{article}\n\\title{T}\n\\author{A}\n\\begin{document}\n\\maketitle\nLead.\n\\section{Intro}\nBody.\n\\end{document}\n';
+      const id = await seed(request, 'Struct compose top no 229', TL);
+      try {
+        await openProject(page, id);
+        const to = TL.indexOf('\\maketitle') + '\\maketitle'.length;
+        await setSel(page, 0, to);
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Input.imeSetComposition', { text: 'é', selectionStart: 1, selectionEnd: 1 });
+        // a person commits a moment later, not in the same task
+        await page.waitForTimeout(50);
+        await cdp.send('Input.insertText', { text: 'é' });
+        await page.waitForTimeout(400);
+        const doc = (await view(page)).doc;
+        expect(doc.startsWith(TL.slice(0, TL.indexOf('\\maketitle')))).toBe(true);
+        expect((doc.match(/é/g) ?? []).length).toBe(1);
+        expect(doc).toContain('éLead.');
+        expect(doc).toContain('\\section{Intro}\nBody.\n\\end{document}\n');
+        expect(await page.evaluate(() => (document.querySelector('.cm-content') as unknown as { cmTile: { root: { view: { inputState: { composing: number } } } } }).cmTile.root.view.inputState.composing)).toBe(-1);
+        await expectStored(request, id, doc);
+      } finally {
+        await cleanup(request, id);
+      }
+    });
+
+    test('a composition begun right after another ended is not ended by the first one\'s settling, and writes once (#478)', async ({ page, request }) => {
+      const id = await seed(request, 'Struct compose twice', ARTICLE);
+      try {
+        await openProject(page, id);
+        const cdp = await page.context().newCDPSession(page);
+        await setSel(page, ARTICLE.indexOf('Every sequence'), ARTICLE.indexOf('Every sequence'));
+        await cdp.send('Input.imeSetComposition', { text: 'に', selectionStart: 1, selectionEnd: 1 });
+        await cdp.send('Input.insertText', { text: 'に' });
+        // the next composition starts inside the first one's settle delay, and commits after it
+        const at = ARTICLE.indexOf('We study');
+        await setSel(page, at, at);
+        await cdp.send('Input.imeSetComposition', { text: 'é', selectionStart: 1, selectionEnd: 1 });
+        await page.waitForTimeout(150);
+        await cdp.send('Input.insertText', { text: 'é' });
+        await page.waitForTimeout(300);
+        const doc = (await view(page)).doc;
+        expect(doc).toBe(ARTICLE.replace('Every sequence', 'にEvery sequence').replace('We study', 'éWe study'));
+        await expectStored(request, id, doc);
+      } finally {
+        await cleanup(request, id);
+      }
+    });
+
     for (const [name, doc] of [
       ['no \\end{document}', '\\documentclass{article}\n\\usepackage{x}\n\\begin{document}\nIntro.\nHello world.\n'],
       ['two \\end{document}', '\\documentclass{article}\n\\usepackage{x}\n\\begin{document}\nIntro.\nHello world.\n\\end{document}\nPASTED\n\\end{document}\n'],

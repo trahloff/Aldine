@@ -54,6 +54,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 - Reference check: **Check references** pressed while the References panel was still loading (from the command palette right after opening a project, say) no longer does nothing, and a check that has just started no longer shows the previous result as if it had finished.
 
+- Visual mode: an input method that starts without its keydown (Safari, dictation, handwriting) over a selection of only hidden structure, such as from the top of the file to `\maketitle`, writes its text once; before, the composition could be ended as it began and its commit typed the text a second time (#478).
+- Visual mode: a composition begun within a moment of the previous one ending (two quick words with an input method) is no longer ended by the first one's tidy-up, which typed its text twice (#478).
+
 ## [1.27.0] — 2026-12-09
 
 ### Added
