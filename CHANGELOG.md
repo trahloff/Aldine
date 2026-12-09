@@ -7,6 +7,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ## [Unreleased]
 
+### Fixed
+- Visual mode: theorem numbers follow the preamble again when a collaborator removes `\begin{document}` or the root file's theorem declarations change; they no longer keep the old numbering until a reload (#476).
+
 ## [1.27.0] — 2026-12-09
 
 ### Added

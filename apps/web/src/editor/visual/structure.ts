@@ -238,7 +238,8 @@ function builtIn(): Map<string, EnvKind> {
 export interface EnvSet { kinds: Map<string, EnvKind>; key: string }
 
 const envCache = new Map<string, EnvSet>();
-let envByDoc = new WeakMap<Text, EnvSet>();
+/** `root` is the root preamble the set was read from, or false when the file has a preamble of its own. */
+let envByDoc = new WeakMap<Text, { set: EnvSet; root: string | null | false }>();
 
 /** \newtheorem{name}[shared]{Label}[within], \newtheorem*{name}{Label}, \declaretheorem{name}, under \theoremstyle{…}. */
 export function theoremDecls(preamble: string): Array<[string, EnvKind]> {
@@ -283,9 +284,13 @@ export function theoremDecls(preamble: string): Array<[string, EnvKind]> {
 export function envSet(state: EditorState): EnvSet {
   const doc = state.doc;
   const known = envByDoc.get(doc);
-  if (known) return known;
-  const own = /\\begin\s*\{document\}/.exec(doc.sliceString(0, Math.min(doc.length, 200_000)));
-  const preamble = own ? doc.sliceString(0, own.index) : rootPreambleText() ?? '';
+  // the root preamble is read again in the background; a set borrowed from it is good only while it stands
+  if (known && (known.root === false || known.root === rootPreambleText())) return known.set;
+  const head = doc.sliceString(0, Math.min(doc.length, 200_000));
+  const own = /\\begin\s*\{document\}/.exec(head);
+  // a file with a \documentclass is the root itself: with no \begin{document} it declares nothing, as on a fresh load
+  const root = own || /\\documentclass(?![A-Za-z])/.test(stripComments(head)) ? false : rootPreambleText();
+  const preamble = own ? head.slice(0, own.index) : root || '';
   const decls = theoremDecls(preamble);
   const key = decls.map(([n, k]) => `${n}/${k.label}/${k.style}/${k.counter}/${k.within}`).join('\n');
   let set = envCache.get(key);
@@ -296,7 +301,7 @@ export function envSet(state: EditorState): EnvSet {
     if (envCache.size > 50) envCache.clear();
     envCache.set(key, set);
   }
-  envByDoc.set(doc, set);
+  envByDoc.set(doc, { set, root });
   return set;
 }
 
@@ -420,7 +425,7 @@ export function ctrlSeq(node: SyntaxNode, doc: { sliceString(from: number, to: n
 
 // ---------------------------------------------------------------- numbering
 
-let numberCache = new WeakMap<Text, Map<number, string>>();
+let numberCache = new WeakMap<Text, { set: EnvSet; out: Map<number, string> }>();
 
 /**
  * Theorem numbers by the position of their \begin, counted as LaTeX would
@@ -428,9 +433,9 @@ let numberCache = new WeakMap<Text, Map<number, string>>();
  * variants unnumbered. \appendix and counters set by hand are not followed.
  */
 export function theoremNumbers(state: EditorState): Map<number, string> {
-  const known = numberCache.get(state.doc);
-  if (known) return known;
   const set = envSet(state);
+  const known = numberCache.get(state.doc);
+  if (known && known.set === set) return known.out;
   const out = new Map<number, string>();
   const counters = new Map<string, number>();
   const sec: Record<string, number> = { chapter: 0, section: 0, subsection: 0 };
@@ -458,7 +463,7 @@ export function theoremNumbers(state: EditorState): Map<number, string> {
     const prefix = within === 'section' ? `${sec.chapter ? `${sec.chapter}.` : ''}${sec.section}.` : within === 'chapter' ? `${sec.chapter}.` : within === 'subsection' ? `${sec.section}.${sec.subsection}.` : '';
     out.set(m.index, `${prefix}${n}`);
   }
-  numberCache.set(state.doc, out);
+  numberCache.set(state.doc, { set, out });
   return out;
 }
 
