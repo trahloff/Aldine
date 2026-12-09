@@ -3634,13 +3634,28 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   });
 
   // OAuth "Connect with <provider>" — links the signed-in user's account.
+  /** What binds a connect's state to the session that started it, so the
+   *  callback stores the token for that account only: a callback in another
+   *  session, or after signing out, stores nothing. With accounts off there
+   *  is no session to bind to. */
+  const remoteStateBinding = (req: any, p: Provider, state: string): string => {
+    const sid = auth.AUTH_ENABLED ? auth.sidFromRequest(req.headers.cookie) : undefined;
+    return sid ? auth.linkBinding(sid, `remote:${p.id}`, state) : 'open';
+  };
+  const remoteStateMatches = (req: any, p: Provider, state: string, binding: string): boolean => {
+    if (!auth.AUTH_ENABLED) return binding === 'open';
+    const sid = auth.sidFromRequest(req.headers.cookie);
+    return !!sid && auth.linkBindingMatches(binding, sid, `remote:${p.id}`, state);
+  };
+
   providerRoute('get', 'oauth', async (p, req, reply) => {
     if (!p.oauthEnabled()) return reply.code(404).send({ error: `${p.label} OAuth is not configured` });
     if (auth.AUTH_ENABLED && !reqUser(req)) return reply.code(401).send({ error: 'Sign in required' });
     const state = crypto.randomBytes(12).toString('hex');
     const back = oauthReturnPath(req.query?.return);
     const reopen = back ? oauthReopen(req.query?.reopen) : null;
-    reply.header('set-cookie', `aldine_remote_state=${p.id}.${state}${back ? `.${encodeURIComponent(back)}${reopen ? `.${reopen}` : ''}` : ''}; HttpOnly; SameSite=Lax; Path=${auth.COOKIE_PATH}; Max-Age=600${auth.SECURE_COOKIES ? '; Secure' : ''}`);
+    const binding = remoteStateBinding(req, p, state);
+    reply.header('set-cookie', `aldine_remote_state=${p.id}.${state}.${binding}${back ? `.${encodeURIComponent(back)}${reopen ? `.${reopen}` : ''}` : ''}; HttpOnly; SameSite=Lax; Path=${auth.COOKIE_PATH}; Max-Age=600${auth.SECURE_COOKIES ? '; Secure' : ''}`);
     return reply.redirect(p.connectUrl(state, `${publicBase(req)}${oauthCallbackPath(p)}`));
   });
 
@@ -3648,9 +3663,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     if (!p.oauthEnabled()) return reply.code(404).send({ error: `${p.label} OAuth is not configured` });
     const cookies = auth.parseCookies(req.headers.cookie);
     const q = req.query as { code?: string; state?: string };
-    // A valid return path has no dot, so a cookie with more parts than these four is not ours.
-    const [cookieProvider, cookieState, cookieBack = '', cookieReopen, ...extra] = (cookies.aldine_remote_state || '').split('.');
-    if (!q.code || !q.state || cookieProvider !== p.id || cookieState !== q.state) {
+    // A valid return path has no dot, so a cookie with more parts than these five is not ours.
+    const [cookieProvider, cookieState, cookieBinding = '', cookieBack = '', cookieReopen, ...extra] = (cookies.aldine_remote_state || '').split('.');
+    if (auth.AUTH_ENABLED && !reqUser(req)) return reply.code(401).send({ error: `Sign in, then connect ${p.label} again` });
+    if (!q.code || !q.state || cookieProvider !== p.id || cookieState !== q.state || !remoteStateMatches(req, p, cookieState, cookieBinding)) {
       return reply.code(400).send({ error: 'OAuth state mismatch — please try again' });
     }
     const back = extra.length ? null : oauthReturnPath(cookieBack);
