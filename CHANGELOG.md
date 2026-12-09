@@ -7,6 +7,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ## [Unreleased]
 
+## [1.27.0] — 2026-12-09
+
 ### Added
 - **Check before submission** checks the **typeset PDF** too, as a
   reviewer's tool reads it. After every complete typeset (or only when you
@@ -152,61 +154,6 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - MCP `project_structure` returns `history`: the branch's last 10 commits
   with short hash, date, subject, the person and, for an assistant's
   commit, the client it came through.
-
-### Fixed
-- The open-file tab strip is as tall as the preview's header beside it,
-  so the two bars end on one line across the split (#437).
-- Enter on a line ending in `\begin{…}` closes the environment after its
-  brace, once. With the caret before the `}` that came with `{`, as after
-  typing an environment's name, the `\end{…}` went in front of that brace,
-  which then trailed the `\end`, and the `\begin` lost it; Enter at the start
-  of the line put an `\end{…}` before the `\begin`. Enter after a `\begin`
-  whose `\end` is already there now just starts a new line (#439).
-- The focused filter on the projects page shows its focus ring in the dark
-  theme; the selected one drew none.
-- "Jump to PDF" no longer has a double gap between its words, collaborator
-  name labels use the interface font, and the command palette hides
-  shortcut hints on phones.
-- HTML, CSS, JavaScript, R, Julia, MATLAB, shell, Stata, SQL, C and
-  notebook files now open in the editor instead of the download panel, and
-  the assistant's `project_structure` no longer marks them as binary while
-  `read_file` reads them. HTML is still served as a download, never rendered.
-- `/api/zotero/validate` no longer sends the saved Zotero key back to the
-  browser; Zotero's own answer carries it, and the route passed that on.
-- **Check references** no longer asks to send "0 titles and DOIs" when no
-  entry is cited (for example when the only `\cite` is in a comment); the
-  local checks run straight away and no consent is recorded.
-- Git commands run through the server again stop at the data directory. Since
-  the move to simple-git 4 they had lost that limit, so an autosave in a
-  project folder whose repository was just deleted could commit into a git
-  checkout that holds the data directory (for example a development
-  worktree).
-- The PDF pane's header stays one row in a 1024 px window; it wrapped to
-  two rows once the PDF had ten or more pages. The Jump button drops its
-  shortcut in a narrow pane (the tooltip keeps it).
-- The command palette cuts a long file path in its folders, so the file name
-  stays readable.
-- Combining unpushed commits into one, after a git host refused a push,
-  keeps which assistant wrote for whom: an assistant commit becomes a
-  co-author such as "ChatGPT (for Ada)" on the combined commit. Before, it
-  became a bare "Assistant" co-author and lost its client and person.
-- References panel: a long list of paper search results scrolls again. Each
-  result was squeezed to a sliver with its title and authors cut off.
-- The Outline under a long file tree is no longer squeezed to a cut-off
-  sliver; the tree scrolls instead.
-- A review comment created without its quoted text (possible through the
-  API) no longer stops the editor from opening; the server fills in the
-  anchored text, and comments already stored that way show an empty quote.
-- The Zotero panel no longer prints the word "null" under its buttons.
-- Cite: the filter above a long bibliography keeps its full height.
-- File tree: long file and folder names end in "…" inside the row instead of
-  running under the row's menu button and the ROOT badge.
-- The branch menu is wider on a wide window and shows each branch's full
-  name on hover, so long names that differ at the end can be told apart.
-- Search: in a narrow sidebar the "Replace all" buttons move to a second line
-  instead of squeezing the replace field.
-- On a phone, every text field uses a 16 px font, so iOS no longer zooms the
-  page when one is tapped.
 
 ### Changed
 - The "publish to a git host" hint shows once per browser instead of once per
@@ -640,6 +587,61 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   wrapped lines stop at about 100 characters and keep clear of the pane's
   edge, while the current line's band and clicks still span the pane. On a
   phone the fold column is gone and the numbers are narrower.
+
+### Fixed
+- The open-file tab strip is as tall as the preview's header beside it,
+  so the two bars end on one line across the split (#437).
+- Enter on a line ending in `\begin{…}` closes the environment after its
+  brace, once. With the caret before the `}` that came with `{`, as after
+  typing an environment's name, the `\end{…}` went in front of that brace,
+  which then trailed the `\end`, and the `\begin` lost it; Enter at the start
+  of the line put an `\end{…}` before the `\begin`. Enter after a `\begin`
+  whose `\end` is already there now just starts a new line (#439).
+- The focused filter on the projects page shows its focus ring in the dark
+  theme; the selected one drew none.
+- "Jump to PDF" no longer has a double gap between its words, collaborator
+  name labels use the interface font, and the command palette hides
+  shortcut hints on phones.
+- HTML, CSS, JavaScript, R, Julia, MATLAB, shell, Stata, SQL, C and
+  notebook files now open in the editor instead of the download panel, and
+  the assistant's `project_structure` no longer marks them as binary while
+  `read_file` reads them. HTML is still served as a download, never rendered.
+- `/api/zotero/validate` no longer sends the saved Zotero key back to the
+  browser; Zotero's own answer carries it, and the route passed that on.
+- **Check references** no longer asks to send "0 titles and DOIs" when no
+  entry is cited (for example when the only `\cite` is in a comment); the
+  local checks run straight away and no consent is recorded.
+- Git commands run through the server again stop at the data directory. Since
+  the move to simple-git 4 they had lost that limit, so an autosave in a
+  project folder whose repository was just deleted could commit into a git
+  checkout that holds the data directory (for example a development
+  worktree).
+- The PDF pane's header stays one row in a 1024 px window; it wrapped to
+  two rows once the PDF had ten or more pages. The Jump button drops its
+  shortcut in a narrow pane (the tooltip keeps it).
+- The command palette cuts a long file path in its folders, so the file name
+  stays readable.
+- Combining unpushed commits into one, after a git host refused a push,
+  keeps which assistant wrote for whom: an assistant commit becomes a
+  co-author such as "ChatGPT (for Ada)" on the combined commit. Before, it
+  became a bare "Assistant" co-author and lost its client and person.
+- References panel: a long list of paper search results scrolls again. Each
+  result was squeezed to a sliver with its title and authors cut off.
+- The Outline under a long file tree is no longer squeezed to a cut-off
+  sliver; the tree scrolls instead.
+- A review comment created without its quoted text (possible through the
+  API) no longer stops the editor from opening; the server fills in the
+  anchored text, and comments already stored that way show an empty quote.
+- The Zotero panel no longer prints the word "null" under its buttons.
+- Cite: the filter above a long bibliography keeps its full height.
+- File tree: long file and folder names end in "…" inside the row instead of
+  running under the row's menu button and the ROOT badge.
+- The branch menu is wider on a wide window and shows each branch's full
+  name on hover, so long names that differ at the end can be told apart.
+- Search: in a narrow sidebar the "Replace all" buttons move to a second line
+  instead of squeezing the replace field.
+- On a phone, every text field uses a 16 px font, so iOS no longer zooms the
+  page when one is tapped.
 
 ### Security
 - The compiler runs latexmk's external commands (the engine, bibtex, biber,
