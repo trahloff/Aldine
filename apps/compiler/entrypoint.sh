@@ -30,24 +30,28 @@ STAMP=.aldine-owner-v1
 # Give one directory tree to aldine, in one walk. `shared` trees (DATA_DIR,
 # which app and compiler both write) also get group write, as umask 002 would
 # have made them; chmod skips symlinks because it would follow them out of the
-# volume. The walk runs once per volume: the stamp file, or a top directory
-# aldine already owns, ends it, so later starts cost nothing and owners set on
-# a bind mount afterwards stay as they are. ALDINE_SKIP_CHOWN=1 skips it.
+# volume. Only the stamp, written after a walk that finished, marks a volume
+# done: a walk cut short starts over on the next start. Both services walk
+# DATA_DIR; the lock makes the second wait for the first, so neither serves
+# a half-converted volume. ALDINE_SKIP_CHOWN=1 skips all of it.
 own() {
   dir=$1 mode=$2
   [ -d "$dir" ] || return 0
   [ "${ALDINE_SKIP_CHOWN:-}" != 1 ] || return 0
   [ ! -e "$dir/$STAMP" ] || return 0
-  [ "$(stat -c %u:%g "$dir")" != "$RUN_UID:$RUN_GID" ] || return 0
-  say "giving $dir to uid $RUN_UID (once; a large volume takes a while)"
-  if [ "$mode" = shared ]; then
-    find "$dir" \( ! \( ! -user "$RUN_UID" -o ! -group "$RUN_GID" \) -o -exec chown -h "$RUN_UID:$RUN_GID" {} + \) \
-      ! -type l \( \( -type d ! -perm -g=rwx \) -o \( -type f -perm -u=w ! -perm -g=w \) \) \
-      -exec chmod g+rwX {} + || return 1
-  else
-    find "$dir" \( ! -user "$RUN_UID" -o ! -group "$RUN_GID" \) -exec chown -h "$RUN_UID:$RUN_GID" {} + || return 1
-  fi
-  : > "$dir/$STAMP" && chown "$RUN_UID:$RUN_GID" "$dir/$STAMP" || return 1
+  (
+    flock 9 || exit 1
+    [ ! -e "$dir/$STAMP" ] || exit 0
+    say "giving $dir to uid $RUN_UID (once; a large volume takes a while)"
+    if [ "$mode" = shared ]; then
+      find "$dir" \( ! \( ! -user "$RUN_UID" -o ! -group "$RUN_GID" \) -o -exec chown -h "$RUN_UID:$RUN_GID" {} + \) \
+        ! -type l \( \( -type d ! -perm -g=rwx \) -o \( -type f -perm -u=w ! -perm -g=w \) \) \
+        -exec chmod g+rwX {} + || exit 1
+    else
+      find "$dir" \( ! -user "$RUN_UID" -o ! -group "$RUN_GID" \) -exec chown -h "$RUN_UID:$RUN_GID" {} + || exit 1
+    fi
+    : > "$dir/$STAMP.new" && chown "$RUN_UID:$RUN_GID" "$dir/$STAMP.new" && mv "$dir/$STAMP.new" "$dir/$STAMP"
+  ) 9>>"$dir/.aldine-owner.lock"
 }
 
 if [ "$(id -u)" = 0 ] && [ "${ALDINE_RUN_AS_ROOT:-}" != 1 ]; then

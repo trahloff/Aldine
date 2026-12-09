@@ -359,8 +359,13 @@ user without capabilities.
 
 - The first start after an upgrade changes the owner of every file in
   `aldine-data` and `aldine-secrets` (or the host folders mounted there),
-  in one walk that can take a minute on a large instance. It then leaves an
-  empty `.aldine-owner-v1` file in each, and later starts skip the walk.
+  in one walk that can take a minute on a large instance; the app starts
+  serving when it is done. Only a finished walk leaves an empty
+  `.aldine-owner-v1` file in each, and later starts skip the walk; a walk
+  cut short starts over. `deploy/restore.sh` deletes the file, so a
+  restored backup is walked again. Files copied in another way (a volume
+  moved between hosts, a `docker compose exec` as root) keep the file: delete
+  `.aldine-owner-v1` in both and restart to make the next start walk them.
 - On host folders whose owner you set yourself (Unraid's `99:100`, a NAS
   share), set `ALDINE_SKIP_CHOWN=1` on both services and make the folders
   writable for uid 10001 or group 0 yourself (`chown -R 10001:0` or

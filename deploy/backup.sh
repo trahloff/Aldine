@@ -103,6 +103,9 @@ if [ -n "$SNAPSHOT" ]; then
       rm -f /snap/secrets/aldine.db /snap/secrets/aldine.db-wal /snap/secrets/aldine.db-shm
       cp /sqlite/aldine.db /snap/secrets/aldine.db
       chmod 600 /snap/secrets/aldine.db
+      # The copy is root'\''s; the app that opens it after a restore is the
+      # owner of /secrets (uid 10001 in the unprivileged images).
+      chown "$(stat -c %u:%g /secrets)" /snap/secrets/aldine.db
       umask 077
       tar czf "/backup/$0" -C /snap data secrets
       chown "$1" "/backup/$0"' "${OUT_FILE}" "${OWNER}"
