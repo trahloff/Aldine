@@ -101,7 +101,7 @@ jobs:
   e2e:
     name: e2e (${{ matrix.suite }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -132,7 +132,12 @@ jobs:
           data-dir: ${{ github.workspace }}/${{ matrix.data }}
       - name: Playwright version
         id: playwright
-        run: echo "version=$(npx playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+        run: |
+          {
+            echo "version=$(npx playwright --version | cut -d' ' -f2)"
+            echo "image-os=$ImageOS"
+            echo "image-version=$ImageVersion"
+          } >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         id: browsers
         with:
@@ -141,10 +146,68 @@ jobs:
       # The main suite's firefox project (playwright.config.ts) runs 95-begin-enter in Firefox too
       - name: Install the browsers
         if: steps.browsers.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium ${{ startsWith(matrix.id, 'main') && 'firefox' || '' }}
+        timeout-minutes: 10
+        env:
+          BROWSERS: chromium ${{ startsWith(matrix.id, 'main') && 'firefox' || '' }}
+        run: |
+          read -ra browsers <<< "$BROWSERS"
+          for attempt in 1 2 3; do
+            timeout 180 npx playwright install "${browsers[@]}" && exit 0
+            [ "$attempt" -lt 3 ] && sleep $((attempt * 15))
+          done
+          exit 1
+      # The .debs install-deps downloads, kept between runs: the region's Ubuntu
+      # mirror has served them at tens of kB/s (24 minutes of a 30-minute job).
+      # Keyed on the runner image too, so a newer image refreshes them.
+      - name: Restore the browsers' system packages
+        id: apt
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/playwright-apt
+          key: playwright-apt-${{ steps.playwright.outputs.image-os }}-${{ steps.playwright.outputs.version }}${{ startsWith(matrix.id, 'main') && '-firefox' || '' }}-${{ steps.playwright.outputs.image-version }}
+          restore-keys: |
+            playwright-apt-${{ steps.playwright.outputs.image-os }}-${{ steps.playwright.outputs.version }}${{ startsWith(matrix.id, 'main') && '-firefox' || '' }}-
+            playwright-apt-${{ steps.playwright.outputs.image-os }}-
+      # Each attempt has its own deadline, so a stalled mirror is retried instead
+      # of eating the job's timeout; .debs finished by a killed attempt stay in
+      # the cache dir, so the next one picks up where it stopped.
       - name: Install the browsers' system libraries
-        if: steps.browsers.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium ${{ startsWith(matrix.id, 'main') && 'firefox' || '' }}
+        timeout-minutes: 15
+        env:
+          BROWSERS: chromium ${{ startsWith(matrix.id, 'main') && 'firefox' || '' }}
+        run: |
+          cache="$HOME/.cache/playwright-apt"
+          mkdir -p "$cache/partial"
+          printf 'Dir::Cache::Archives "%s/";\nAPT::Keep-Downloaded-Packages "true";\nAcquire::Retries "3";\nAcquire::http::Timeout "30";\n' "$cache" \
+            | sudo tee /etc/apt/apt.conf.d/90aldine-playwright >/dev/null
+          read -ra browsers <<< "$BROWSERS"
+          for attempt in 1 2 3; do
+            timeout 240 npx playwright install-deps "${browsers[@]}" && exit 0
+            echo "::warning::install-deps attempt $attempt failed"
+            sudo dpkg --configure -a || true
+            # Seen once (run 48364100537): apt-get update listed no Ubuntu
+            # archive at all, so every package was "Unable to locate".
+            if ! apt-cache policy | grep -q 'ubuntu\.com/ubuntu'; then
+              . /etc/os-release
+              printf 'Types: deb\nURIs: http://archive.ubuntu.com/ubuntu\nSuites: %s %s-updates %s-security\nComponents: main restricted universe multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' \
+                "$VERSION_CODENAME" "$VERSION_CODENAME" "$VERSION_CODENAME" | sudo tee /etc/apt/sources.list.d/aldine-fallback.sources >/dev/null
+            fi
+            [ "$attempt" -lt 3 ] && sleep $((attempt * 15))
+          done
+          exit 1
+      - name: Keep the browsers' system packages for the next run
+        if: steps.apt.outputs.cache-hit != 'true'
+        run: |
+          cache="$HOME/.cache/playwright-apt"
+          # superseded versions out, apt's own lock and partial downloads too
+          sudo apt-get autoclean -q
+          sudo rm -rf "$cache/partial" "$cache/lock"
+          sudo chown -R "$(id -u):$(id -g)" "$cache"
+      - uses: actions/cache/save@v4
+        if: steps.apt.outputs.cache-hit != 'true'
+        with:
+          path: ~/.cache/playwright-apt
+          key: ${{ steps.apt.outputs.cache-primary-key }}
       - name: Configure git identity (the specs commit to their own fixture repos)
         run: |
           git config --global user.email ci@aldine.local
