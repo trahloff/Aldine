@@ -163,6 +163,32 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - An access token on the collab socket opens `references.verified` and
   `submission.checked` read-only, as REST and MCP already refuse it those
   writes.
+- `AUTH_ENABLED` accepts `1`/`true`/`yes`/`on` and `0`/`false`/`no`/`off`
+  in any case; any other value stops the server at start instead of leaving
+  accounts off. The start log says whether accounts are on, and warns when
+  they are off on a server others can reach. The minimal
+  `docker-compose.yml` passes `AUTH_ENABLED` and `ALDINE_PUBLIC_URL` from
+  `.env` to the app.
+- **Let assistants push and pull** can only be changed by the owner signed
+  in, never with an access token.
+- The API takes JSON request bodies only. A `multipart/form-data`,
+  form-encoded or `text/plain` body is refused with 415, except
+  multipart on the ZIP import and the sign-up note's form.
+- State-changing requests and collab sockets that a browser sends from
+  another origin are refused with 403. Allowed: the host of
+  `ALDINE_PUBLIC_URL` (when unset, the host the request was sent to), an IP
+  address or `localhost`, and the new `ALDINE_ALLOWED_ORIGINS`. Clients
+  without an `Origin` header and bearer-token requests are unaffected.
+  **Upgrade note:** with `ALDINE_PUBLIC_URL` set, people who reach the
+  instance under another DNS name need that origin in
+  `ALDINE_ALLOWED_ORIGINS`.
+- An access token on the collab socket opens `references.verified` and
+  `submission.checked` read-only, as REST and MCP already refuse it those
+  writes.
+- Open collab sockets close when the credential they connected with ends:
+  signing out, a password change or reset, revoking an access token or an
+  assistant's connection. Every socket is also checked again each minute,
+  which covers other nodes and expired sessions.
 
 ## [1.27.0] — 2026-12-09
 

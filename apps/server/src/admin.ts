@@ -368,6 +368,7 @@ export async function registerAdminRoutes(app: FastifyInstance, reqUser: (req: F
       const removed = await db().deleteOAuthClient(row.id);
       discardCodesForClient(row.id);
       await db().revokeCredentialsForClient(row.id, new Date().toISOString());
+      auth.credentialsEnded();
       console.log(`[aldine] admin ${who(actor)} removed assistant client ${JSON.stringify(row.name)} [${row.id}] (${count(row.connections, 'connection')} ended${removed ? '' : ', nothing stored to delete'})`);
       return { ok: true, removed, connections: row.connections };
     });

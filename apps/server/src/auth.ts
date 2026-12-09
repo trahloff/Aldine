@@ -742,12 +742,21 @@ export async function destroySession(sid: string | undefined): Promise<string | 
   if (!sid) return undefined;
   const s = await db().getSession(sid);
   await db().deleteSession(sid);
+  if (s) credentialsEnded(s.userId);
   return s?.idToken;
 }
 
 export async function revokeUser(userId: string): Promise<void> {
   await db().deleteSessionsForUser(userId);
+  credentialsEnded(userId);
 }
+
+/** Told when sessions or tokens end, so that open collab sockets which
+ *  authenticated with them close (collab.ts listens). Without `userId`:
+ *  any account's may have ended. */
+let credentialsEndedListener: ((userId?: string) => void) | null = null;
+export function onCredentialsEnded(fn: (userId?: string) => void): void { credentialsEndedListener = fn; }
+export function credentialsEnded(userId?: string): void { credentialsEndedListener?.(userId); }
 
 /**
  * End every agent credential of the account: access tokens, OAuth refresh
@@ -759,6 +768,7 @@ export async function revokeAgentAccess(userId: string): Promise<number> {
   const listed = (await db().listTokensForUser(userId)).filter((t) => !t.revokedAt).length;
   discardCodesForUser(userId);
   await db().revokeCredentialsForUser(userId, new Date().toISOString());
+  credentialsEnded(userId);
   return listed;
 }
 
@@ -905,6 +915,7 @@ export async function revokeAccessToken(userId: string, tokenId: string): Promis
     await db().revokeRefreshFamily(t.family, now);
     await db().revokeTokensInFamily(t.family, now);
   }
+  credentialsEnded(userId);
   return true;
 }
 
