@@ -5,6 +5,11 @@
  * gitops and is provider-neutral; everything user-facing (which provider a
  * project is linked to) is stored on the project, never taken from a request.
  */
+import dns from 'node:dns';
+import http from 'node:http';
+import https from 'node:https';
+import net from 'node:net';
+import { isBlockedAddress } from './oauth/cimd.js';
 
 export type RemoteProviderId = 'github' | 'gitlab' | 'gitea';
 
@@ -109,8 +114,104 @@ export function checkCloneUrl(p: RemoteProvider, conn: RemoteConnection, cloneUr
   return cloneUrl;
 }
 
+/** A git host URL that resolves to a loopback, private, link-local or
+ *  otherwise non-public address the operator did not allow. */
+export class BlockedHostError extends Error {
+  constructor(host: string) {
+    super(`${host} is a private or local network address, which this server does not connect to for a git host. An administrator can allow it with ALDINE_PRIVATE_GIT_HOSTS.`);
+  }
+}
+
+const bareHost = (h: string) => h.trim().toLowerCase().replace(/^\[|\]$/g, '');
+/**
+ * Hosts whose addresses are not checked: the public default instances, the
+ * instances the operator configured (GITHUB_URL, GITLAB_URL, GITEA_URL and
+ * the *_API_BASE overrides) and ALDINE_PRIVATE_GIT_HOSTS, host names or IP addresses for
+ * an internal GitLab or Gitea that users connect by URL. Any other host is
+ * user-chosen and may only be a public address.
+ */
+export function operatorHosts(env: NodeJS.ProcessEnv = process.env): Set<string> {
+  const out = new Set<string>(['github.com', 'api.github.com', 'gitlab.com']);
+  for (const v of [env.GITHUB_URL, env.GITLAB_URL, env.GITEA_URL, env.GITHUB_API_BASE, env.GITLAB_API_BASE, env.GITEA_API_BASE]) {
+    try { if (v) out.add(bareHost(new URL(v).hostname)); } catch { /* the provider warns about it */ }
+  }
+  for (const raw of (env.ALDINE_PRIVATE_GIT_HOSTS || '').split(',').map((x) => x.trim()).filter(Boolean)) {
+    try { out.add(bareHost(raw.includes('://') ? new URL(raw).hostname : raw)); } catch { /* not a host */ }
+  }
+  return out;
+}
+
+/** dns.lookup for http.request that refuses a name with any blocked address.
+ *  It runs when the socket connects, so the address checked is the address
+ *  used: a name cannot resolve to a public address for a check and a private
+ *  one for the connection. */
+function checkedLookup(hostname: string, options: dns.LookupOptions, callback: (err: NodeJS.ErrnoException | null, address: string | dns.LookupAddress[], family?: number) => void): void {
+  dns.lookup(hostname, { ...options, all: true }, (err, addresses) => {
+    if (err) return callback(err, '');
+    if (!addresses.length || addresses.some((a) => isBlockedAddress(a.address))) return callback(new BlockedHostError(hostname), '');
+    if (options.all) return callback(null, addresses);
+    callback(null, addresses[0].address, addresses[0].family);
+  });
+}
+
+const GUARDED_TIMEOUT_MS = 30_000;
+const GUARDED_MAX_BYTES = 32 * 1024 * 1024;
+const GUARDED_MAX_REDIRECTS = 5;
+
+/** One request to a user-chosen host: its addresses checked at connect. */
+function guardedOnce(u: URL, method: string, headers: Record<string, string>, body: string | undefined): Promise<{ status: number; headers: Headers; text: string }> {
+  const host = bareHost(u.hostname);
+  if (net.isIP(host) && isBlockedAddress(host)) return Promise.reject(new BlockedHostError(u.hostname));
+  const lib = u.protocol === 'https:' ? https : http;
+  return new Promise((resolve, reject) => {
+    const req = lib.request(u, { method, headers, lookup: checkedLookup as never, timeout: GUARDED_TIMEOUT_MS }, (res) => {
+      const chunks: Buffer[] = [];
+      let size = 0;
+      res.on('data', (c: Buffer) => {
+        size += c.length;
+        if (size > GUARDED_MAX_BYTES) { req.destroy(new Error('the answer is too large')); return; }
+        chunks.push(c);
+      });
+      res.on('end', () => {
+        const h = new Headers();
+        for (const [k, v] of Object.entries(res.headers)) if (v !== undefined) h.set(k, Array.isArray(v) ? v.join(', ') : v);
+        resolve({ status: res.statusCode || 0, headers: h, text: Buffer.concat(chunks).toString('utf8') });
+      });
+      res.on('error', reject);
+    });
+    req.on('timeout', () => req.destroy(Object.assign(new Error('no answer in time'), { code: 'ETIMEDOUT' })));
+    req.on('error', reject);
+    req.end(body);
+  });
+}
+
+/** A request to a user-chosen host, following redirects on its own origin only. */
+async function guardedRequest(url: string, init: RequestInit, label: string): Promise<{ status: number; headers: Headers; text: string }> {
+  let u = new URL(url);
+  const origin = u.origin;
+  let method = (init.method || 'GET').toUpperCase();
+  let body = typeof init.body === 'string' ? init.body : undefined;
+  const headers: Record<string, string> = {};
+  new Headers(init.headers as HeadersInit | undefined).forEach((v, k) => { headers[k] = v; });
+  for (let hop = 0; ; hop++) {
+    const res = await guardedOnce(u, method, headers, body);
+    const location = res.headers.get('location');
+    if (res.status < 300 || res.status >= 400 || !location) return res;
+    if (hop >= GUARDED_MAX_REDIRECTS) throw new RemoteApiError(`${label} redirected more than ${GUARDED_MAX_REDIRECTS} times`, 502);
+    const next = new URL(location, u);
+    if (next.origin !== origin) throw new RemoteApiError(`${label} redirected to ${next.host}, another host than the instance`, 502);
+    if (res.status === 303 || ((res.status === 301 || res.status === 302) && method === 'POST')) { method = 'GET'; body = undefined; delete headers['content-type']; }
+    u = next;
+  }
+}
+
 /** Shared fetch wrapper: JSON in/out plus the response headers, throws RemoteApiError with the upstream status. */
 export async function jsonResponse(url: string, init: RequestInit, label: string): Promise<{ body: any; headers: Headers }> {
+  if (!operatorHosts().has(bareHost(new URL(url).hostname))) {
+    const res = await guardedRequest(url, init, label);
+    if (res.status < 200 || res.status >= 300) throw new RemoteApiError(`${label} API ${res.status}: ${res.text.slice(0, 200)}`, res.status);
+    return { body: res.status === 204 ? null : JSON.parse(res.text), headers: res.headers };
+  }
   const res = await fetch(url, init);
   if (!res.ok) {
     const body = await res.text().catch(() => '');

@@ -95,7 +95,7 @@ const NO_ANSWER = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ETIMEDOUT'
 
 /** The host gave no answer: fetch() failed before any HTTP status. */
 export function noAnswer(err: any): boolean {
-  return !(err instanceof RemoteApiError) && (NO_ANSWER.has(err?.cause?.code) || err?.message === 'fetch failed');
+  return !(err instanceof RemoteApiError) && (NO_ANSWER.has(err?.cause?.code) || NO_ANSWER.has(err?.code) || err?.message === 'fetch failed');
 }
 
 export interface ReadRepoContext { label: string; host?: string; fullName: string }

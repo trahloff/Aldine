@@ -3554,6 +3554,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     if (err instanceof remotes.RemoteApiError && err.status === 401) {
       return reply.code(401).send({ error: `${label} rejected the stored token. Reconnect to continue.`, reason: 'token-invalid' });
     }
+    if (err instanceof remotes.BlockedHostError) return reply.code(400).send({ error: err.message });
     return reply.code(502).send({ error: err?.message || String(err) });
   };
   /** Register `handler` under the generic provider path and, for GitHub, the pre-GitLab alias. */
@@ -3591,7 +3592,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const me = await p.whoami({ token, login: '', baseUrl });
       await remotes.setConnection(remoteUserId(req), p.id, { token, login: me.login, name: me.name, ...(baseUrl ? { baseUrl } : {}) });
       return { connected: true, login: me.login, baseUrl };
-    } catch {
+    } catch (err) {
+      if (err instanceof remotes.BlockedHostError) return reply.code(400).send({ error: err.message });
       return reply.code(400).send({ error: `That token was rejected by ${p.label}. Check it has ${p.tokenScopeHint}${baseUrl ? ` and that ${baseUrl} is the right instance` : ''}.` });
     }
   });
@@ -3733,6 +3735,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       conn = { token: ownToken, login: '', ...(baseUrl ? { baseUrl } : {}) };
       try { const me = await p.whoami(conn); conn.login = me.login; conn.name = me.name; }
       catch (err) {
+        if (err instanceof remotes.BlockedHostError) return reply.code(400).send({ error: err.message });
         if (noAnswer(err)) return reply.code(502).send({ error: `Could not reach ${baseUrl ? importHost(p, conn) : p.label} just now. Try again in a moment.`, code: 'unreachable' });
         return reply.code(400).send({ error: `That token was rejected by ${p.label}. Check it has ${p.tokenScopeHint}${baseUrl ? ` and that ${baseUrl} is the right instance` : ''}.` });
       }
