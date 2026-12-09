@@ -101,7 +101,7 @@ jobs:
   e2e:
     name: e2e (${{ matrix.suite }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -153,7 +153,7 @@ jobs:
           read -ra browsers <<< "$BROWSERS"
           for attempt in 1 2 3; do
             timeout 180 npx playwright install "${browsers[@]}" && exit 0
-            sleep $((attempt * 15))
+            [ "$attempt" -lt 3 ] && sleep $((attempt * 15))
           done
           exit 1
       # The .debs install-deps downloads, kept between runs: the region's Ubuntu
@@ -192,7 +192,7 @@ jobs:
               printf 'Types: deb\nURIs: http://archive.ubuntu.com/ubuntu\nSuites: %s %s-updates %s-security\nComponents: main restricted universe multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' \
                 "$VERSION_CODENAME" "$VERSION_CODENAME" "$VERSION_CODENAME" | sudo tee /etc/apt/sources.list.d/aldine-fallback.sources >/dev/null
             fi
-            sleep $((attempt * 15))
+            [ "$attempt" -lt 3 ] && sleep $((attempt * 15))
           done
           exit 1
       - name: Keep the browsers' system packages for the next run
