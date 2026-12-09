@@ -106,6 +106,14 @@ RUN mkdir -p /srv/vendor/pdfjs \
 # The service runs as aldine (uid 10001, group 0); entrypoint.sh hands it the
 # data volume. The app image uses the same uid: both write DATA_DIR.
 RUN useradd --uid 10001 --gid 0 --create-home --home-dir /home/aldine --no-log-init --shell /usr/sbin/nologin aldine
+# No setuid or setgid programs: nothing in the image may regain root.
+RUN find / -xdev -type f -perm /6000 -exec chmod ug-s {} +
+# LuaLaTeX and XeLaTeX build their font caches under $HOME on first use
+# (about 15 s each); build them here for aldine, not on a user's first compile.
+RUN mkdir /tmp/fontwarm && chown 10001:0 /tmp/fontwarm && cd /tmp/fontwarm \
+    && printf '%s\n' '\documentclass{article}\usepackage{fontspec}\begin{document}x\end{document}' > w.tex \
+    && setpriv --reuid=10001 --regid=0 --clear-groups env HOME=/home/aldine sh -c 'lualatex -interaction=batchmode w.tex && xelatex -interaction=batchmode w.tex' >/dev/null \
+    && cd / && rm -r /tmp/fontwarm
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/aldine-entrypoint
 
 WORKDIR /srv

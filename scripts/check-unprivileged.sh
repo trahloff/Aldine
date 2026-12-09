@@ -18,13 +18,22 @@ for service in app compiler; do
     echo "check-unprivileged: uid 10001 can write /srv in $service" >&2
     exit 1
   fi
-  echo "check-unprivileged: ok  $service serves as uid 10001; /srv is read-only to it"
+  setid="$(docker exec "$container" find / -xdev -type f -perm /6000 2>/dev/null || true)"
+  if [ -n "$setid" ]; then
+    echo "check-unprivileged: $service has setuid or setgid programs:" >&2
+    echo "$setid" >&2
+    exit 1
+  fi
+  echo "check-unprivileged: ok  $service serves as uid 10001; /srv is read-only to it; no setuid programs"
 done
 
 docker compose "$@" stop app >/dev/null
 container="$(docker compose "$@" ps -aq app)"
 code="$(docker inspect -f '{{.State.ExitCode}}' "$container")"
-if [ "$code" != 0 ] || ! docker logs --tail 20 "$container" 2>&1 | grep -q 'flushed .* exiting'; then
+# Read first: grep -q quits at the first match, and with pipefail the write
+# that fails behind it would count as a missing line.
+logs="$(docker logs --tail 20 "$container" 2>&1)"
+if [ "$code" != 0 ] || ! grep -q 'flushed .* exiting' <<<"$logs"; then
   echo "check-unprivileged: the app did not shut down cleanly on docker stop (exit $code)" >&2
   docker logs --tail 5 "$container" >&2
   exit 1

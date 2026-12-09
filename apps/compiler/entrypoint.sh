@@ -2,8 +2,7 @@
 # Entrypoint of the app and the compiler image. Started as root, it hands the
 # volumes to the unprivileged user aldine (uid 10001, group 0) and runs the
 # service as that user. Earlier releases ran as root, so their volumes hold
-# root-owned files; every start gives back whatever is not aldine's yet (a
-# `docker compose exec` as root can leave such files too).
+# root-owned files; the first start gives them to aldine (own, below).
 #
 # Both images use the same uid and group 0, and both set umask 002: whichever
 # of the two runs as aldine or as root, the other can still write what it
@@ -26,15 +25,29 @@ RUN_GID=0
 
 say() { echo "[entrypoint] $*" >&2; }
 
-# Give one directory tree to aldine. `shared` trees (DATA_DIR, which app and
-# compiler both write) also get group write, as umask 002 would have made them.
+STAMP=.aldine-owner-v1
+
+# Give one directory tree to aldine, in one walk. `shared` trees (DATA_DIR,
+# which app and compiler both write) also get group write, as umask 002 would
+# have made them; chmod skips symlinks because it would follow them out of the
+# volume. The walk runs once per volume: the stamp file, or a top directory
+# aldine already owns, ends it, so later starts cost nothing and owners set on
+# a bind mount afterwards stay as they are. ALDINE_SKIP_CHOWN=1 skips it.
 own() {
   dir=$1 mode=$2
   [ -d "$dir" ] || return 0
-  find "$dir" \( ! -user "$RUN_UID" -o ! -group "$RUN_GID" \) -exec chown -h "$RUN_UID:$RUN_GID" {} + || return 1
-  [ "$mode" = shared ] || return 0
-  find "$dir" -type d ! -perm -g=rwx -exec chmod g+rwx {} + || return 1
-  find "$dir" -type f -perm -u=w ! -perm -g=w -exec chmod g+w {} + || return 1
+  [ "${ALDINE_SKIP_CHOWN:-}" != 1 ] || return 0
+  [ ! -e "$dir/$STAMP" ] || return 0
+  [ "$(stat -c %u:%g "$dir")" != "$RUN_UID:$RUN_GID" ] || return 0
+  say "giving $dir to uid $RUN_UID (once; a large volume takes a while)"
+  if [ "$mode" = shared ]; then
+    find "$dir" \( ! \( ! -user "$RUN_UID" -o ! -group "$RUN_GID" \) -o -exec chown -h "$RUN_UID:$RUN_GID" {} + \) \
+      ! -type l \( \( -type d ! -perm -g=rwx \) -o \( -type f -perm -u=w ! -perm -g=w \) \) \
+      -exec chmod g+rwX {} + || return 1
+  else
+    find "$dir" \( ! -user "$RUN_UID" -o ! -group "$RUN_GID" \) -exec chown -h "$RUN_UID:$RUN_GID" {} + || return 1
+  fi
+  : > "$dir/$STAMP" && chown "$RUN_UID:$RUN_GID" "$dir/$STAMP" || return 1
 }
 
 if [ "$(id -u)" = 0 ] && [ "${ALDINE_RUN_AS_ROOT:-}" != 1 ]; then

@@ -28,7 +28,9 @@ FROM node:22-alpine
 ARG PACKAGES_REFRESH=
 # sqlite: the sqlite3 shell, for an operator looking into /secrets/aldine.db.
 # setpriv: entrypoint.sh drops from root to aldine with it.
-RUN echo "packages as of: ${PACKAGES_REFRESH:-local build}" && apk add --no-cache git sqlite setpriv
+# findutils: entrypoint.sh fixes owners and modes in one walk, and BusyBox
+# find runs only the last of several `-exec … +`.
+RUN echo "packages as of: ${PACKAGES_REFRESH:-local build}" && apk add --no-cache git sqlite setpriv findutils
 # The app runs as aldine (uid 10001, group 0), the compiler image's user too:
 # both write DATA_DIR. /srv/.cache is CACHE_DIR's default.
 RUN adduser -D -u 10001 -G root -h /home/aldine -s /sbin/nologin aldine \

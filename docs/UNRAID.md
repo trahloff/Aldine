@@ -21,7 +21,11 @@ keeps every limit from the repository's `docker-compose.yml`.
    the data in appdata instead, edit the three volume lines (two on `app`, one
    on `compiler`) to read `- /mnt/user/appdata/aldine/data:/data` and
    `- /mnt/user/appdata/aldine/secrets:/secrets`, and delete the `volumes:`
-   block at the end of the file.
+   block at the end of the file. The services run as uid 10001, and their
+   first start gives those folders to that user. To keep Unraid's
+   `nobody:users` (99:100) on them, add `ALDINE_SKIP_CHOWN=1` to both
+   services and make the folders writable for uid 10001 yourself
+   ([deploy/README.md](../deploy/README.md), "Unprivileged containers").
 5. Start the stack (compose up). The first start pulls the compiler image,
    which carries TeX Live (about 2.4 GB to download, 5 GB on disk).
 6. Open `http://<server>:8080`. If 8080 is taken, change the left side of
