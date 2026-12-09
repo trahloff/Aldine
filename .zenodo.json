@@ -1,0 +1,7 @@
+{
+  "title": "Aldine: a self-hosted collaborative LaTeX editor",
+  "upload_type": "software",
+  "creators": [{ "name": "Rahloff, Tobias" }],
+  "license": "AGPL-3.0-only",
+  "keywords": ["LaTeX", "collaborative editing", "scientific writing", "self-hosted", "research software"]
+}
