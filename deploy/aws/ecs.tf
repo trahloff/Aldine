@@ -70,12 +70,18 @@ locals {
     } : {},
   )
 
+  # Docker's default capabilities minus the six the images' entrypoint uses:
+  # it starts as root, hands the EFS volumes to the user aldine (uid 10001)
+  # and runs the service as that user with none at all. KILL stays for the
+  # init process (initProcessEnabled), which is root and must pass on SIGTERM.
+  dropped_capabilities = ["AUDIT_WRITE", "FSETID", "MKNOD", "NET_BIND_SERVICE", "NET_RAW", "SETFCAP", "SETPCAP", "SYS_CHROOT"]
+
   container_definitions = { for name, d in local.deployments : name => jsonencode([
     {
       name            = "compiler"
       image           = "${d.repos.compiler}:${d.image_tag}"
       essential       = true
-      linuxParameters = { initProcessEnabled = true } # reap orphaned pdflatex/biber
+      linuxParameters = { initProcessEnabled = true, capabilities = { drop = local.dropped_capabilities } } # init reaps orphaned pdflatex/biber
       environment     = [{ name = "DATA_DIR", value = "/data" }, { name = "PORT", value = "4020" }]
       mountPoints     = [{ sourceVolume = "data", containerPath = "/data", readOnly = false }]
       healthCheck = {
@@ -98,7 +104,7 @@ locals {
       name            = "server"
       image           = "${d.repos.server}:${d.image_tag}"
       essential       = true
-      linuxParameters = { initProcessEnabled = true } # reap orphaned git children
+      linuxParameters = { initProcessEnabled = true, capabilities = { drop = local.dropped_capabilities } } # init reaps orphaned git children
       environment     = [for k, v in d.env : { name = k, value = tostring(v) }]
       secrets         = [for k, p in d.secrets : { name = k, valueFrom = p.arn }]
       dependsOn       = [{ containerName = "compiler", condition = "HEALTHY" }]

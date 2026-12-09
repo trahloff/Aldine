@@ -172,6 +172,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   reads no file outside the project; two log-parser patterns no longer take
   quadratic time, and a log yields at most 2000 rows. Run from a checkout it
   listens on 127.0.0.1 only; the image sets `COMPILER_BIND=0.0.0.0`.
+- `deploy/aws`: both containers drop the capabilities the images do not
+  use; the README and `SECURITY.md` state that the Fargate stack's compiler
+  shares the app task's network and role, unlike the compose stacks.
 
 ## [1.27.0] — 2026-12-09
 
