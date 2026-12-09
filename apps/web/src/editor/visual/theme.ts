@@ -168,7 +168,8 @@ export const visualTheme = EditorView.theme({
     // a tag out of the run of text leaves no double space behind
     '.cm-vis-label__space': { display: 'none' },
   },
-  '&.cm-editor .cm-line.cm-vis-hastag': { position: 'relative' },
+  // the line holds its floated tag: where the text fills the last row the tag takes a row of this line, not the next line's first
+  '&.cm-editor .cm-line.cm-vis-hastag': { position: 'relative', display: 'flow-root' },
   '@container (min-width: 1000px)': {
     // in the margin, never wider than the margin: nothing scrolls sideways
     '.cm-vis-label__group, .cm-vis-envlabel .cm-vis-label__tag': {

@@ -56,6 +56,7 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 - Visual mode: an input method that starts without its keydown (Safari, dictation, handwriting) over a selection of only hidden structure, such as from the top of the file to `\maketitle`, writes its text once; before, the composition could be ended as it began and its commit typed the text a second time (#478).
 - Visual mode: a composition begun within a moment of the previous one ending (two quick words with an input method) is no longer ended by the first one's tidy-up, which typed its text twice (#478).
+- Visual mode: in a 640–999px pane, a label tag whose line of text fills its last row takes a row of its own line; before, it dropped onto the first row of the next line, which then wrapped around it. Seen first with right-to-left text, it happened with any text that filled the row (#477).
 
 ## [1.27.0] — 2026-12-09
 

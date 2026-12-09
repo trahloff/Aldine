@@ -465,6 +465,31 @@ for (const fonts of ['app fonts', 'Linux fallback fonts'] as const) {
       }
     });
 
+    test('in a middle-width pane a tag stays within its own line, right-to-left text or not, when the text fills the row (#477)', async ({ page, request }) => {
+      const he = 'שלום עולם זה טקסט בעברית ארוך '.repeat(4);
+      const en = 'Hello world this is some text '.repeat(4);
+      // lengths across the point where the text alone fills a row: the tag has no room left beside it
+      const lines = [he, en].flatMap((t, k) => Array.from({ length: 24 }, (_, i) => `${t.slice(0, 40 + i * 4)} \\label{${k ? 'en' : 'he'}${i}}`));
+      const id = await seed(request, 'Struct RTL tags', ['\\documentclass{article}', '\\begin{document}', ...lines, 'plain end', '\\end{document}', ''].join('\n'));
+      try {
+        await page.setViewportSize({ width: 1100, height: 2400 });
+        await openProject(page, id);
+        await page.getByTestId('layout-editor').click().catch(() => {});
+        await expect(page.getByTestId('vis-label')).toHaveCount(48);
+        const width = await page.locator('.cm-scroller').evaluate((e) => e.getBoundingClientRect().width);
+        expect(width).toBeGreaterThanOrEqual(640);
+        expect(width).toBeLessThan(1000);
+        const escaped = await page.evaluate(() => [...document.querySelectorAll('[data-testid=vis-label]')].flatMap((t) => {
+          const line = t.closest('.cm-line')!.getBoundingClientRect();
+          const tag = t.getBoundingClientRect();
+          return tag.top >= line.top - 0.5 && tag.bottom <= line.bottom + 0.5 ? [] : [t.textContent];
+        }));
+        expect(escaped).toEqual([]);
+      } finally {
+        await cleanup(request, id);
+      }
+    });
+
     test('Find reaches a theorem\'s hidden \\begin line and a margin label, and shows them while selected', async ({ page, request }) => {
       const id = await seed(request, 'Struct Find', ARTICLE);
       try {
