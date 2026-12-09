@@ -11,6 +11,7 @@ import { revealField } from '../reveal';
 import { atomicChunking, atomicField, buildPending } from '../atomicField';
 import { commentKeepingStructure, compositionRepair, composeSnapshot, edgeInput, hiddenDocEnd, holdsEvery, protectedPieces, settleCaret, structGuard, structInvariant, structProtect, structStop, structureAware, structureOf, structWhole, preambleCaret } from '../guard';
 import { resetStructureCaches, visualJoin } from '../structure';
+import { imeComposing, imeOpen } from '../composeHold';
 
 const ARTICLE = [
   '\\documentclass[11pt,a4paper]{article}',
@@ -153,6 +154,32 @@ describe('the protection layer (changeFilter)', () => {
     // the composed text stays, once each
     expect(doc.match(/é/g)?.length).toBe(1);
     expect(doc.match(/ö/g)?.length).toBe(1);
+  });
+
+  it('text a composition writes into the preamble comes back after it, never before \\documentclass (#479)', () => {
+    const D = '\\documentclass{article}\n\\title{T}\n\\begin{document}\nLead.\n\\end{document}\n';
+    let s = start(D, at(D, 'Lead.'));
+    const word = at(D, 'document}\nLead');
+    s = s.update({ changes: { from: word, to: word + 'document}'.length, insert: 'é' }, userEvent: 'input.type.compose' }).state;
+    s = s.update({ changes: compositionRepair(s), annotations: structureAware.of(true) }).state;
+    expect(s.doc.toString()).toBe('\\documentclass{article}\n\\title{T}\n\\begin{document}\né\nLead.\n\\end{document}\n');
+  });
+
+  it('a composition at the very start of the file, or across the line break after the preamble, ends up on a body line of its own (#479)', () => {
+    const D = '\\documentclass{article}\n\\title{T}\n\\begin{document}\nLead.\n\\end{document}\n';
+    const settle = (s: EditorState) => s.update({ changes: compositionRepair(s), annotations: structureAware.of(true) }).state.doc.toString();
+    let s = start(D, at(D, 'Lead.'));
+    s = s.update({ changes: { from: 0, insert: 'é' }, userEvent: 'input.type.compose' }).state;
+    expect(settle(s)).toBe(D.replace('{document}\n', '{document}\né\n'));
+    // the repair says it carried text out, so the caret can follow it
+    expect(compositionRepair(s).some((c) => (c as { moved?: boolean }).moved)).toBe(true);
+    s = start(D, at(D, 'Lead.'));
+    const brk = at(D, '\nLead');
+    s = s.update({ changes: { from: brk, to: brk + 3, insert: 'é' }, userEvent: 'input.type.compose' }).state;
+    expect(settle(s)).toBe(D.replace('{document}\nLe', '{document}\né'));
+    s = start(D, at(D, 'Lead.'));
+    s = s.update({ changes: { from: brk - 1, to: brk + 2, insert: 'é' }, userEvent: 'input.type.compose' }).state;
+    expect(settle(s)).toBe(D.replace('{document}\nLe', '{document}\né\ne'));
   });
 
   it('protects changes with no user event (commands, the palette, plugins); remote, undo, widgets and marked edits pass', () => {
@@ -374,6 +401,19 @@ describe('where a caret rests', () => {
     const t = s.update({ selection: { anchor: first } }).state.update({ selection: { anchor: first - 1 }, userEvent: 'select' }).state;
     expect(t.selection.main.head).toBeLessThan(at(ARTICLE, '\\begin{document}'));
     expect(t.field(revealField).preambleOpen).toBe(true);
+  });
+
+  it('a caret an input method places on the folded preamble, before it writes, goes to the body and leaves it folded (#479)', () => {
+    const pre = at(ARTICLE, '\\maketitle') - 1;
+    for (const target of [pre, at(ARTICLE, '\\title'), 0]) {
+      const s = start(ARTICLE, at(ARTICLE, 'We study'), [imeOpen]).update({ effects: imeComposing.of(true) }).state;
+      const t = s.update({ selection: { anchor: target }, userEvent: 'select' }).state;
+      expect(t.selection.main.head).toBeGreaterThan(pre);
+      expect(t.field(revealField).preambleOpen).toBe(false);
+      // once the composition is over, the keyboard opens it again
+      const k = t.update({ effects: imeComposing.of(false) }).state.update({ selection: { anchor: at(ARTICLE, 'We study') } }).state;
+      expect(k.update({ selection: { anchor: at(ARTICLE, 'We study') - 1 }, userEvent: 'select' }).state.field(revealField).preambleOpen).toBe(true);
+    }
   });
 
   it('moving right out of a revealed \\begin line passes it once it hides, never resting on its edge', () => {
