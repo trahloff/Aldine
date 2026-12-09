@@ -20,6 +20,7 @@ import { backfillMissingLastEdits, flushActivity } from './activity.js';
 import { discover, oidcBootLine, oidcConfig, oidcConfigWarnings, oidcLogoutWarning } from './oidc.js';
 import { startTemplatePreviews } from './templatepreviews.js';
 import { logRunnerReadiness } from './runner.js';
+import { originConfigWarnings, upgradeAllowed } from './requestguard.js';
 
 // Never let a stray rejection take down the collaboration server.
 process.on('unhandledRejection', (reason) => { console.error('[aldine] unhandledRejection', reason); captureError(reason); });
@@ -45,6 +46,12 @@ void logRunnerReadiness();
 // Yjs collaboration over WebSocket at <basePath>/collab
 const wss = new WebSocketServer({ noServer: true });
 app.server.on('upgrade', (request, socket, head) => {
+  // A WebSocket is not bound by the same-origin policy: any page could open
+  // one with the visitor's cookie.
+  if (isCollabUpgrade(request.url) && !upgradeAllowed(request.headers)) {
+    socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+    return;
+  }
   if (isCollabUpgrade(request.url)) {
     wss.handleUpgrade(request, socket, head, (ws) => {
       hocuspocus.handleConnection(ws, request);
@@ -64,6 +71,7 @@ for (const warning of signupConfigWarnings()) console.warn(warning);
 if (IMPORT_LIMIT.warning) console.warn(IMPORT_LIMIT.warning);
 if (IMPORT_LIMIT.mb !== IMPORT_DEFAULT_MB) console.log(`[aldine] ZIP import up to ${IMPORT_LIMIT.mb} MB; a reverse proxy in front has to allow ${proxyBodyMb()} MB bodies`);
 for (const warning of registrationConfigWarnings()) console.warn(warning);
+for (const warning of originConfigWarnings()) console.warn(warning);
 for (const warning of instance.warnings) console.warn(warning);
 if (AUTH_ENABLED) {
   for (const warning of oidcConfigWarnings()) console.warn(warning);

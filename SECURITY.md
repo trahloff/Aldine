@@ -34,6 +34,14 @@ you in the fix's release notes unless you prefer otherwise.
 - Auth is **off by default** (single-tenant). Before exposing an instance to
   the internet, set `AUTH_ENABLED=1` and serve over HTTPS (the `tls` profile in
   `docker-compose.full.yml` ships a Caddy config that gets certificates for you).
+- A state-changing request or collab socket that a browser sends from
+  another origin is refused (403): the origin must be the host of
+  `ALDINE_PUBLIC_URL` (or, when that is unset, the host the request was sent
+  to), an IP address or `localhost` the request was sent to, or one listed in
+  `ALDINE_ALLOWED_ORIGINS`. Set `ALDINE_PUBLIC_URL` to also refuse pages that
+  rebind their DNS name to your server. Clients that send no `Origin` (curl,
+  agents) and bearer-token requests are not affected. The API takes JSON
+  bodies only (415 otherwise), except the ZIP import's upload.
 - Session cookies are HTTP-only and revocable server-side; passwords are
   scrypt-hashed. They carry the Secure flag when `ALDINE_PUBLIC_URL` starts
   with `https`; behind HTTPS without it, set `COOKIE_SECURE=1` (the prod
