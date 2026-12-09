@@ -80,6 +80,9 @@ function json(res, code, body) {
   res.end(buf);
 }
 
+/** Rows parseLog returns at most: past this many, a log has nothing more anyone reads. */
+const MAX_LOG_ROWS = 2000;
+
 /**
  * The "l.<n> <source>" line TeX prints after an error, split at the point it
  * stopped reading: the first half ends with the offending token, the second
@@ -91,10 +94,11 @@ function errorContext(lines, i) {
   for (let j = i + 1; j < Math.min(i + 12, lines.length); j++) {
     const m = lines[j].match(/^l\.(\d+)(?:\s(.*))?$/);
     if (!m) continue;
-    const head = (m[2] || '').replace(/\s+$/, '');
+    const head = (m[2] || '').trimEnd();
     // ^^M is TeX's end-of-line marker, not source text
     const tail = (lines[j + 1] || '').trim().replace(/\^\^M$/, '');
-    const token = (head.match(/(\\[A-Za-z@]+|\\[^A-Za-z@\s])\s*$/) || [])[1] || null;
+    // The token is at the end; a bounded tail keeps the match linear on TeX's 10000-character lines.
+    const token = (head.slice(-200).match(/(\\[A-Za-z@]+|\\[^A-Za-z@\s])\s*$/) || [])[1] || null;
     return { line: Number(m[1]), context: (head + tail).trim() || null, token };
   }
   return { line: null, context: null, token: null };
@@ -160,7 +164,7 @@ function parseLog(log) {
       if (/^l\.\d+/.test(lines[j])) { quoted = j + 1 - i; return; }
     }
   };
-  for (let i = 0; i < lines.length; i++) {
+  for (let i = 0; i < lines.length && errors.length < MAX_LOG_ROWS; i++) {
     const line = lines[i];
     if (quoted > 0) { quoted--; if (!errorLine(line)) continue; quoted = 0; }
     if (boxDump) { if (line.trim() === '') boxDump = false; continue; }
@@ -192,9 +196,11 @@ function parseLog(log) {
       errors.push({ type: 'warning', ...(file && m ? { file } : {}), line: m ? Number(m[1]) : null, message: message.trim() });
     } else if (/^Missing character: There is no /.test(line)) {
       // XeLaTeX and LuaLaTeX leave out a character the font lacks and only log it, once per occurrence
-      const m = line.match(/^Missing character: There is no (\S+) \((?:U\+|")([0-9A-Fa-f]+)\) in font (.+?)!?\s*$/);
+      const m = line.match(/^Missing character: There is no (\S+) \((?:U\+|")([0-9A-Fa-f]+)\) in font /);
       if (!m) continue;
-      const font = m[3].replace(/^\[([^\]]+)\].*$/, '$1');
+      const rest = line.slice(m[0].length).trimEnd().replace(/!$/, '');
+      if (!rest) continue;
+      const font = rest.replace(/^\[([^\]]+)\].*$/, '$1');
       const message = `Missing character: There is no ${m[1]} (U+${m[2].toUpperCase().padStart(4, '0')}) in font ${font}`;
       if (missing.has(message)) continue;
       missing.add(message);
@@ -340,11 +346,12 @@ function stopJobs(absDir) {
   return set.size;
 }
 
-/** DATA_DIR/<projectDir>, refused when it would leave DATA_DIR. */
+/** DATA_DIR/<projectDir>, a directory strictly inside DATA_DIR; anything else is refused. */
 function projectRoot(projectDir) {
-  if (typeof projectDir !== 'string' || !projectDir || projectDir.includes('..')) throw new Error('invalid projectDir');
-  const absDir = path.resolve(DATA_DIR, projectDir);
-  if (!absDir.startsWith(path.resolve(DATA_DIR))) throw new Error('projectDir escapes DATA_DIR');
+  if (typeof projectDir !== 'string' || !projectDir || projectDir.includes('..') || path.isAbsolute(projectDir) || projectDir.includes('\0')) throw new Error('invalid projectDir');
+  const root = path.resolve(DATA_DIR);
+  const absDir = path.resolve(root, projectDir);
+  if (!absDir.startsWith(root + path.sep)) throw new Error('projectDir escapes DATA_DIR');
   return absDir;
 }
 
@@ -771,10 +778,12 @@ function wellFormedPdf(file) {
 /** SyncTeX forward (code->pdf) and inverse (pdf->code) lookups. */
 async function synctex(body) {
   const { projectDir, rootFile = 'main.tex', direction, line, column = 0, page, x, y } = body;
-  if (!projectDir || projectDir.includes('..')) throw new Error('invalid projectDir');
+  const absDir = projectRoot(projectDir);
   if (invalidRootFile(rootFile)) throw new Error('invalid rootFile');
-  const absDir = path.resolve(DATA_DIR, projectDir);
-  if (!absDir.startsWith(path.resolve(DATA_DIR))) throw new Error('projectDir escapes DATA_DIR');
+  const num = (v) => typeof v === 'number' && Number.isFinite(v);
+  if (direction === 'forward' ? !(Number.isInteger(line) && line >= 0 && Number.isInteger(column) && column >= 0) : !(Number.isInteger(page) && page > 0 && num(x) && num(y))) {
+    throw new Error('invalid synctex position');
+  }
   const rootDir = path.dirname(rootFile);
   const base = path.basename(rootFile).replace(/\.tex$/i, '');
   const pdf = path.join(rootDir, OUT_SUBDIR, `${base}.pdf`);
@@ -890,9 +899,12 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && (req.url === '/compile' || req.url === '/synctex' || req.url === '/stop')) {
+    // The app sends a handful of short fields; a body past this is no request of its.
     let raw = '';
-    req.on('data', (d) => { raw += d; });
+    let over = false;
+    req.on('data', (d) => { if (over) return; raw += d; if (raw.length > 64 * 1024) { over = true; raw = ''; } });
     req.on('end', async () => {
+      if (over) return json(res, 400, { ok: false, error: 'request too large' });
       try {
         const body = JSON.parse(raw || '{}');
         const result = req.url === '/compile' ? await compile(body)
@@ -915,6 +927,9 @@ module.exports = { LATEXMK_ARGV, wellFormedPdf, parseLog, parseBibLog, latexmkFa
 if (require.main === module) {
   Promise.allSettled([probeTexLive(), thumbnail.probe(), formatter.probe(), pdfcheck.probeGs()]).then(() => {
     const li = formatter.info();
-    server.listen(PORT, () => console.log(`[compiler] listening on :${PORT}, data=${DATA_DIR}, texlive=${texlive.release} (${texlive.scheme}), thumbnails=${thumbnail.rendererName()}, latexindent=${li.available ? li.version : `none (${li.error})`}`));
+    // All interfaces in the image (COMPILER_BIND=0.0.0.0, the app reaches it
+    // over the compose network); loopback when run from a checkout, so a
+    // development machine does not offer an unauthenticated compiler to its LAN.
+    server.listen(PORT, process.env.COMPILER_BIND || '127.0.0.1', () => console.log(`[compiler] listening on :${PORT}, data=${DATA_DIR}, texlive=${texlive.release} (${texlive.scheme}), thumbnails=${thumbnail.rendererName()}, latexindent=${li.available ? li.version : `none (${li.error})`}`));
   });
 }

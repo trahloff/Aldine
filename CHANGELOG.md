@@ -166,6 +166,12 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   `ALDINE_RUN_AS_ROOT=1` keeps root on purpose. Going back to an earlier
   release needs the files given back to root first (deploy/README.md,
   "Unprivileged containers").
+- Compiler service: a project directory must be a relative path strictly
+  inside `DATA_DIR`; SyncTeX positions must be numbers; `/compile`,
+  `/synctex` and `/stop` read at most 64 KB; the precompiled-preamble cache
+  reads no file outside the project; two log-parser patterns no longer take
+  quadratic time, and a log yields at most 2000 rows. Run from a checkout it
+  listens on 127.0.0.1 only; the image sets `COMPILER_BIND=0.0.0.0`.
 
 ## [1.27.0] — 2026-12-09
 

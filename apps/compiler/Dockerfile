@@ -115,6 +115,7 @@ COPY server.js catalog.js preamble.js thumbnail.js format.js pdfcheck.js pdfchec
 ARG TEXLIVE_SCHEME
 RUN echo "${TEXLIVE_SCHEME}" > /srv/texlive-scheme
 ENV PORT=4020 \
+    COMPILER_BIND=0.0.0.0 \
     DATA_DIR=/data \
     openin_any=p \
     openout_any=p
