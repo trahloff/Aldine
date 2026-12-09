@@ -32,6 +32,20 @@ services:
     networks:
       - frontend
       - backend
+    # The app runs as the unprivileged user aldine; the entrypoint needs these
+    # capabilities only to hand it the volumes, then drops them. KILL lets the
+    # init process pass on `docker stop`, so open documents are saved.
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - KILL
+      - SETUID
+      - SETGID
+    security_opt:
+      - no-new-privileges
     init: true # reap orphaned git/compile children (node runs as PID 1 otherwise)
     restart: unless-stopped
     x-casaos:
@@ -94,6 +108,16 @@ services:
     pids_limit: 256
     cap_drop:
       - ALL
+    # The entrypoint starts as root to hand the data volume to the user aldine
+    # and drops these before TeX runs; KILL lets the init process pass on
+    # `docker stop`.
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - KILL
+      - SETUID
+      - SETGID
     security_opt:
       - no-new-privileges
     init: true # reap orphaned pdflatex/biber children left by killed latexmk runs

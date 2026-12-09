@@ -87,7 +87,7 @@ services:
       ALDINE_MCP: ${ALDINE_MCP:-}
       ALDINE_MCP_TOKEN: ${ALDINE_MCP_TOKEN:-}
       # closed = only OAuth clients an administrator added with
-      # `docker compose exec app node dist/cli/oauth-add-client.js`.
+      # `docker compose exec -u aldine app node dist/cli/oauth-add-client.js`.
       ALDINE_OAUTH_REGISTRATION: ${ALDINE_OAUTH_REGISTRATION:-}
       ALDINE_SIGNING_SECRET: ${ALDINE_SIGNING_SECRET:-}
       # Optional outbound email for password resets: SMTP (any provider) or AWS
@@ -143,6 +143,20 @@ services:
       start_period: 30s
     restart: unless-stopped
     stop_grace_period: 30s
+    # The app runs as the unprivileged user aldine; the entrypoint needs these
+    # capabilities only to hand it the volumes, then drops them. KILL lets the
+    # init process pass on `docker stop`, so open documents are saved.
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - KILL
+      - SETUID
+      - SETGID
+    security_opt:
+      - no-new-privileges
     init: true # reap orphaned git/compile children (node runs as PID 1 otherwise)
     networks:
       - frontend
@@ -178,6 +192,16 @@ services:
     pids_limit: 256
     cap_drop:
       - ALL
+    # The entrypoint starts as root to hand the data volume to the user aldine
+    # and drops these before TeX runs; KILL lets the init process pass on
+    # `docker stop`.
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - KILL
+      - SETUID
+      - SETGID
     security_opt:
       - no-new-privileges
     init: true # reap orphaned pdflatex/biber children left by killed latexmk runs

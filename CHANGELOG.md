@@ -155,6 +155,17 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - Importing a repository from a git host is bounded like a ZIP import: at
   most three times `ALDINE_IMPORT_MAX_MB` on disk (200 MB by default) and 10
   minutes, and the clone counts against the owner's storage quota.
+- The app and compiler images serve as the unprivileged user `aldine` (uid
+  10001, group 0). Their new entrypoint starts as root, gives the data
+  volumes to that user, and drops every capability. The compose files add
+  `cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETUID, SETGID]` to both services
+  for that step, and the app now also has `cap_drop: [ALL]` and
+  `no-new-privileges`. **Upgrade:** the first start changes the owner of
+  every file in the data and secrets volumes. A compose file without the new
+  `cap_add` lines keeps both services on root, with a warning;
+  `ALDINE_RUN_AS_ROOT=1` keeps root on purpose. Going back to an earlier
+  release needs the files given back to root first (deploy/README.md,
+  "Unprivileged containers").
 
 ## [1.27.0] — 2026-12-09
 

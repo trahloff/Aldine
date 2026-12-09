@@ -335,6 +335,36 @@ docker compose -f docker-compose.full.yml -f deploy/docker-compose.prod.yml up -
 # (append --profile tls if you use the bundled Caddy, plus any other profiles you run)
 ```
 
+### Unprivileged containers
+
+The app and the compiler start as root only long enough to hand the data
+volumes to their own user, `aldine` (uid 10001, group 0), then serve as that
+user without capabilities. The first start after an upgrade from a release
+that ran as root changes the owner of every file in `aldine-data` and
+`aldine-secrets` (or the host folders you mounted there); later starts fix
+only what a `docker compose exec` as root left behind.
+
+- This needs `cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETUID, SETGID]`
+  on both services, as the shipped compose files have (KILL lets `init: true`
+  pass on `docker stop`, so the app saves open documents before it exits). A compose file of your own
+  without them keeps working, with both services still running as root and
+  a warning in their logs: copy the `cap_drop`, `cap_add` and `security_opt`
+  lines from `docker-compose.yml`. Once the volumes belong to `aldine`, keep
+  them.
+- `ALDINE_RUN_AS_ROOT=1` on a service keeps it on root, for a volume that
+  refuses `chown` (NFS with `root_squash`, some SMB shares).
+- Run maintenance commands as the same user, `docker compose exec -u aldine
+  app …`.
+- **Going back to an earlier release**: those run as root, and git refuses
+  repositories another user owns. Stop the stack and give the files back to
+  root first:
+
+  ```bash
+  docker compose down
+  docker run --rm -v aldine_aldine-data:/data -v aldine_aldine-secrets:/secrets \
+    alpine chown -R 0:0 /data /secrets
+  ```
+
 ### From before 1.7: JSON files to SQLite
 
 Up to 1.6 the default datastore was JSON files in `aldine-secrets`. From 1.7
@@ -355,7 +385,7 @@ instead (docs/STABILITY.md: there is no downgrade). To look into the
 database, the image has the `sqlite3` shell:
 
 ```bash
-docker compose exec app sqlite3 /secrets/aldine.db '.tables'
+docker compose exec -u aldine app sqlite3 /secrets/aldine.db '.tables'
 ```
 
 ## Sign-up and invites

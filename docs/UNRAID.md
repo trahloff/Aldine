@@ -63,7 +63,7 @@ Then install **Aldine-Compiler** first, on the network `aldine-internal`, and
 compiler template carries the sandbox in **Extra Parameters**:
 
 ```
---pids-limit 256 --memory=2g --cap-drop=ALL --security-opt=no-new-privileges --init
+--pids-limit 256 --memory=2g --cap-drop=ALL --cap-add=CHOWN --cap-add=DAC_OVERRIDE --cap-add=FOWNER --cap-add=KILL --cap-add=SETUID --cap-add=SETGID --security-opt=no-new-privileges --init
 ```
 
 Keep it as it is. Aldine then answers at `http://<server>:8480`.
