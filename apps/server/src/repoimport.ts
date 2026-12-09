@@ -17,7 +17,7 @@ const POLL_MS = 1000;
 
 export class ImportTooLargeError extends Error {
   constructor(readonly maxBytes: number) {
-    super(`the repository is larger than the ${Math.round(maxBytes / (1024 * 1024))} MB an import may take`);
+    super(`the repository is larger than the ${Math.round(maxBytes / (1024 * 1024))} MB an import may take (three times ALDINE_IMPORT_MAX_MB, which the server administrator sets)`);
   }
 }
 

@@ -339,31 +339,45 @@ docker compose -f docker-compose.full.yml -f deploy/docker-compose.prod.yml up -
 
 The app and the compiler start as root only long enough to hand the data
 volumes to their own user, `aldine` (uid 10001, group 0), then serve as that
-user without capabilities. The first start after an upgrade from a release
-that ran as root changes the owner of every file in `aldine-data` and
-`aldine-secrets` (or the host folders you mounted there); later starts fix
-only what a `docker compose exec` as root left behind.
+user without capabilities.
 
-- This needs `cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETUID, SETGID]`
-  on both services, as the shipped compose files have (KILL lets `init: true`
-  pass on `docker stop`, so the app saves open documents before it exits). A compose file of your own
-  without them keeps working, with both services still running as root and
-  a warning in their logs: copy the `cap_drop`, `cap_add` and `security_opt`
-  lines from `docker-compose.yml`. Once the volumes belong to `aldine`, keep
-  them.
+> **Going back to an earlier release needs one command first.** Releases
+> before this one run as root, and git refuses repositories another user
+> owns: an older app starts and edits work, but **nothing is committed any
+> more** and the log shows `detected dubious ownership`. Stop the stack and
+> give the files back to root before you start the older version:
+>
+> ```bash
+> docker compose down
+> docker run --rm -v aldine_aldine-data:/data -v aldine_aldine-secrets:/secrets \
+>   alpine chown -R 0:0 /data /secrets
+> ```
+>
+> With host folders instead of volumes, run `sudo chown -R 0:0` on them.
+> Upgrading again later gives them back to `aldine`.
+
+- The first start after an upgrade changes the owner of every file in
+  `aldine-data` and `aldine-secrets` (or the host folders mounted there),
+  in one walk that can take a minute on a large instance. It then leaves an
+  empty `.aldine-owner-v1` file in each, and later starts skip the walk.
+- On host folders whose owner you set yourself (Unraid's `99:100`, a NAS
+  share), set `ALDINE_SKIP_CHOWN=1` on both services and make the folders
+  writable for uid 10001 or group 0 yourself (`chown -R 10001:0` or
+  `chmod -R g+rwX` with group 0). The services still drop to `aldine`.
+- This needs `cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETUID, SETGID]`,
+  as the shipped compose files have (KILL lets `init: true` pass on `docker
+  stop`, so the app saves open documents before it exits). With a compose
+  file from an earlier release, the app still drops to `aldine` (it has
+  Docker's default capabilities there) and only the compiler, which had
+  `cap_drop: [ALL]`, stays root with a warning in its log. Copy the
+  `cap_drop`, `cap_add` and `security_opt` lines from `docker-compose.yml`
+  to fix that.
 - `ALDINE_RUN_AS_ROOT=1` on a service keeps it on root, for a volume that
   refuses `chown` (NFS with `root_squash`, some SMB shares).
-- Run maintenance commands as the same user, `docker compose exec -u aldine
-  app …`.
-- **Going back to an earlier release**: those run as root, and git refuses
-  repositories another user owns. Stop the stack and give the files back to
-  root first:
-
-  ```bash
-  docker compose down
-  docker run --rm -v aldine_aldine-data:/data -v aldine_aldine-secrets:/secrets \
-    alpine chown -R 0:0 /data /secrets
-  ```
+- Run maintenance and git commands as the same user, `docker compose exec
+  -u aldine app …` (for example `docker compose exec -u aldine app git -C
+  /data/projects/<id> log`). Files a root `exec` creates belong to root,
+  and the app cannot change them later.
 
 ### From before 1.7: JSON files to SQLite
 

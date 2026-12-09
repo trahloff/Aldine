@@ -3,6 +3,7 @@ import path from 'node:path';
 import { simpleGit, SimpleGit, type SimpleGitOptions } from 'simple-git';
 import { projectsDir, worktreesDir } from './config.js';
 import { assertGitSafe, GIT_HARDENING, GIT_HARDENING_KEYS } from './gitguard.js';
+import { gitErrors } from './gitownership.js';
 import { newId, safeJoin, BRANCH_RE, PROJECT_ID_RE, isTextFile, importPath, isHiddenPath, isHiddenName, latexEscape, invalidRootFile } from './util.js';
 import { db } from './db/index.js';
 import type { ProjectMeta, ProjectVisit, ProjectOpen, RemoteLink, Invitation } from './db/types.js';
@@ -39,7 +40,7 @@ export function branchDir(id: string, branch: string): string {
  *  config and hooks are writable from the compiler. `extra`: more
  *  `key=value` settings for every command of this instance. */
 export function git(dir: string, extra: string[] = [], opts: Pick<Partial<SimpleGitOptions>, 'abort'> = {}): SimpleGit {
-  const g = simpleGit({ ...opts, baseDir: dir, config: ['core.symlinks=false', ...GIT_HARDENING, ...extra], allowConfig: ['core.symlinks', ...GIT_HARDENING_KEYS, ...extra.map((kv) => kv.slice(0, kv.indexOf('=')))], allowEnvironment: ['GIT_CEILING_DIRECTORIES'] });
+  const g = simpleGit({ ...opts, baseDir: dir, config: ['core.symlinks=false', ...GIT_HARDENING, ...extra], allowConfig: ['core.symlinks', ...GIT_HARDENING_KEYS, ...extra.map((kv) => kv.slice(0, kv.indexOf('=')))], allowEnvironment: ['GIT_CEILING_DIRECTORIES'], errors: gitErrors(dir) });
   // The check runs right before each spawn, not once here: callers reuse one
   // instance for several commands, and the repository can change in between.
   // simple-git has no public per-command hook; its plugin store is what its

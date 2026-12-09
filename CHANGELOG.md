@@ -154,18 +154,24 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   at every start.
 - Importing a repository from a git host is bounded like a ZIP import: at
   most three times `ALDINE_IMPORT_MAX_MB` on disk (200 MB by default) and 10
-  minutes, and the clone counts against the owner's storage quota.
+  minutes, and the clone counts against the owner's storage quota. The
+  error names `ALDINE_IMPORT_MAX_MB`.
 - The app and compiler images serve as the unprivileged user `aldine` (uid
   10001, group 0). Their new entrypoint starts as root, gives the data
-  volumes to that user, and drops every capability. The compose files add
-  `cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETUID, SETGID]` to both services
-  for that step, and the app now also has `cap_drop: [ALL]` and
-  `no-new-privileges`. **Upgrade:** the first start changes the owner of
-  every file in the data and secrets volumes. A compose file without the new
-  `cap_add` lines keeps both services on root, with a warning;
-  `ALDINE_RUN_AS_ROOT=1` keeps root on purpose. Going back to an earlier
-  release needs the files given back to root first (deploy/README.md,
-  "Unprivileged containers").
+  volumes to that user once (one walk, then a `.aldine-owner-v1` stamp; set
+  `ALDINE_SKIP_CHOWN=1` to keep owners you set on host folders), and drops
+  every capability. The compose files add `cap_add: [CHOWN, DAC_OVERRIDE,
+  FOWNER, KILL, SETUID, SETGID]` to both services for that step, and the app
+  now also has `cap_drop: [ALL]` and `no-new-privileges`. With a compose file
+  from an earlier release the app still drops to `aldine` and the compiler
+  stays root, with a warning; `ALDINE_RUN_AS_ROOT=1` keeps root on purpose.
+  The compiler image has no setuid programs, and its LuaLaTeX and XeLaTeX
+  font caches are built in. The app logs how to fix it when git refuses a
+  repository for its owner.
+- **Downgrade: before you start an earlier release again, give the files
+  back to root** (`chown -R 0:0` on both volumes; deploy/README.md,
+  "Unprivileged containers"). Without it the older release starts and edits
+  work, but nothing is committed.
 - Compiler service: a project directory must be a relative path strictly
   inside `DATA_DIR`; SyncTeX positions must be numbers; `/compile`,
   `/synctex` and `/stop` read at most 64 KB; the precompiled-preamble cache
