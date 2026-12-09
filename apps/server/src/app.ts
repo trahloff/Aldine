@@ -8,6 +8,7 @@ import path from 'node:path';
 import { config } from './config.js';
 import { registerRoutes } from './routes.js';
 import { initObservability } from './observability.js';
+import { untrustedProxyWarning } from './deploywarnings.js';
 
 const BASE = config.basePath;
 
@@ -131,6 +132,13 @@ export async function buildApp(): Promise<FastifyInstance> {
     bodyLimit: 32 * 1024 * 1024,
     trustProxy: trustProxySetting(process.env.TRUST_PROXY),
     rewriteUrl: (req) => rewriteUrl(req.url || '/'),
+  });
+
+  let proxyWarned = false;
+  app.addHook('onRequest', async (req) => {
+    if (proxyWarned) return;
+    const warning = untrustedProxyWarning(process.env.TRUST_PROXY, req.socket.remoteAddress, req.headers['x-forwarded-for'], isNearbyAddress);
+    if (warning) { proxyWarned = true; console.warn(warning); }
   });
 
   await initObservability(app);

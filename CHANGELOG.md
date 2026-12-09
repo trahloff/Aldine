@@ -143,6 +143,16 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   **Upgrade note:** going back to an earlier release afterwards signs
   everyone out and voids open reset links, as it cannot read digests.
 
+- `docker-compose.full.yml`: Postgres and Redis move to their own internal
+  network (`store`) shared only with the app; the compiler no longer reaches
+  them. The app warns at start when `DATABASE_URL` uses the default
+  password `aldine`.
+- `docker-compose.full.yml` passes `TRUST_PROXY` from `.env` to the app, and
+  the app warns once when requests arrive through a proxy while
+  `TRUST_PROXY` is unset (every visitor then shares one rate-limit bucket).
+- The app names `ALDINE_TEST_HOOKS=1` and `ALDINE_RESET_ECHO=1` in a warning
+  at every start.
+
 ## [1.27.0] — 2026-12-09
 
 ### Added

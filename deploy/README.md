@@ -617,8 +617,10 @@ accepts only a JSON body.
   volume (fine for one node). Postgres is the prerequisite for ever running
   more than one app node, and the switch is config, not code:
   ```bash
-  # in .env
-  DATABASE_URL=postgres://aldine:aldine@db:5432/aldine
+  # in .env: a secret password, set before the bundled Postgres first starts
+  # (it keeps the password it was created with; the fallback `aldine` is public)
+  POSTGRES_PASSWORD=<a long random value>
+  DATABASE_URL=postgres://aldine:<the same value>@db:5432/aldine
   # bring up with the bundled Postgres (or point at a managed one)
   docker compose -f docker-compose.full.yml -f deploy/docker-compose.prod.yml \
     --profile postgres up -d
@@ -634,7 +636,9 @@ accepts only a JSON body.
   SQLite a block-backed volume, not an NFS or SMB share: SQLite's file
   locking is not reliable on those. Or use Postgres.
   Enabling Redis works the same way: `--profile redis` plus the `REDIS_URL`
-  line in `.env`.
+  line in `.env`. Postgres and Redis sit on their own internal network
+  (`store`) with the app; the compiler, which runs untrusted TeX, cannot
+  reach them.
 
 See [../docs/SCALING.md](../docs/SCALING.md) for the full multi-node picture
 and the remaining single-node walls.
