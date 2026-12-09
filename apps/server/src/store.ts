@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { simpleGit, SimpleGit } from 'simple-git';
 import { projectsDir, worktreesDir } from './config.js';
-import { newId, safeJoin, BRANCH_RE, PROJECT_ID_RE, isTextFile, importPath, isHiddenPath, isHiddenName, latexEscape } from './util.js';
+import { assertGitSafe, GIT_HARDENING, GIT_HARDENING_KEYS } from './gitguard.js';
+import { newId, safeJoin, BRANCH_RE, PROJECT_ID_RE, isTextFile, importPath, isHiddenPath, isHiddenName, latexEscape, invalidRootFile } from './util.js';
 import { db } from './db/index.js';
 import type { ProjectMeta, ProjectVisit, ProjectOpen, RemoteLink, Invitation } from './db/types.js';
 import { normalizeMeta } from './sharelinks.js';
@@ -33,9 +34,16 @@ export function branchDir(id: string, branch: string): string {
  *  Its environment guard also strips ambient GIT_* variables from every
  *  child: GIT_CEILING_DIRECTORIES (config.ts) must be let through, or a
  *  project dir that lost its repo lets git find an enclosing checkout and
- *  commit it as "aldine: autosave". */
+ *  commit it as "aldine: autosave".
+ *  GIT_HARDENING and assertGitSafe (gitguard.ts): the repository's own
+ *  config and hooks are writable from the compiler. */
 export function git(dir: string): SimpleGit {
-  return simpleGit({ baseDir: dir, config: ['core.symlinks=false'], allowConfig: ['core.symlinks'], allowEnvironment: ['GIT_CEILING_DIRECTORIES'] });
+  // Refused: every command rejects, as a failing git command would. Not a
+  // synchronous throw, which would escape callers that only handle rejections.
+  try { assertGitSafe(dir); } catch (err) {
+    return new Proxy({} as SimpleGit, { get: (_t, prop) => (prop === 'then' ? undefined : () => Promise.reject(err)) });
+  }
+  return simpleGit({ baseDir: dir, config: ['core.symlinks=false', ...GIT_HARDENING], allowConfig: ['core.symlinks', ...GIT_HARDENING_KEYS], allowEnvironment: ['GIT_CEILING_DIRECTORIES'] });
 }
 
 /** Throws 'project not found' when absent, preserving the try/catch semantics at call sites. */
@@ -172,7 +180,7 @@ export async function createProject(name: string, files?: Record<string, string 
     throw err;
   }
 
-  const rootFile = written.includes('main.tex') ? 'main.tex' : written.find((f) => f.endsWith('.tex')) || '';
+  const rootFile = written.includes('main.tex') ? 'main.tex' : written.find((f) => f.endsWith('.tex') && !invalidRootFile(f)) || '';
   const meta: ProjectMeta = { id, name, rootFile, engine: 'pdf', createdAt: new Date().toISOString() };
   if (ownerId) { meta.ownerId = ownerId; meta.share = { collaborators: [], links: [] }; }
   if (opts.createdVia) meta.createdVia = opts.createdVia;

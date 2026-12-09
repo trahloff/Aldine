@@ -97,6 +97,26 @@ test.describe('blank project', () => {
     } finally { await cleanup(request, id); }
   });
 
+  test('a .tex whose name the compiler refuses is never made the main document', async ({ request }) => {
+    const id = await createBlank(request, 'Blank Refused Name');
+    try {
+      const bad = '`touch pwned`.tex';
+      const put = await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: bad, content: '\\documentclass{article}\\begin{document}x\\end{document}', createOnly: true } });
+      expect(put.ok()).toBeTruthy();
+      expect((await put.json()).newRoot).toBeUndefined();
+      expect(await rootOf(request, id)).toBe('');
+
+      const patch = await request.patch(`/api/projects/${id}`, { data: { rootFile: bad } });
+      expect(patch.status()).toBe(400);
+      expect((await patch.json()).error).toBe('Main document name can only use letters, digits, spaces and . _ + @ = , ( ) -');
+
+      const compile = await request.post(`/api/projects/${id}/compile`, { data: { branch: 'main' } });
+      expect(compile.status()).toBe(400);
+      expect((await compile.json()).error).toContain(`Rename the main document: ${bad} cannot be typeset`);
+      expect((await userFiles(request, id)).filter((f) => f.startsWith('pwned'))).toEqual([]);
+    } finally { await cleanup(request, id); }
+  });
+
   test('the API refuses to typeset a project with no .tex and adopts the first one written', async ({ request }) => {
     const res = await request.post('/api/projects', { data: { name: 'Blank API', files: {} } });
     expect(res.ok()).toBeTruthy();

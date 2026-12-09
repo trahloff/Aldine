@@ -98,6 +98,12 @@ traces as the `playwright-<suite>` artifact.
   drive `localStorage['aldine.theme']` instead.
 - git tokens are passed inline per operation, never written to `.git/config`
   (the compiler can read project dirs).
+- The compiler can also write every project's `.git`. Run git only through
+  `store.git()` or the helpers in `gitops.ts`: they add `gitguard.ts`'s
+  pinned settings and its config/hooks check. A new bare `spawn('git')`
+  skips both.
+- latexmk hands its commands to `sh`; `LATEXMK_ARGV` in the compiler
+  replaces that with argv calls. Every latexmk invocation must carry it.
 - Playwright `webServer` timeouts are long on purpose; kill stray
   `tsx watch` processes if local ports hang.
 - Image tags: a version tag builds immutable `x.y.z` images and stops;

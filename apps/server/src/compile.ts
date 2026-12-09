@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.js';
 import { branchDir, readMeta, writeMeta } from './store.js';
-import { detectRoot } from './root.js';
+import { detectRoot, refusedRootCandidate } from './root.js';
+import { invalidRootFile } from './util.js';
 import { ensureWorktree, branchHeadTime } from './gitops.js';
 import { projectSnapshot } from './presubmission.js';
 import * as pdfcheck from './pdfcheck.js';
@@ -370,10 +371,17 @@ async function runCompileInner(projectId: string, branch: string, agent: boolean
   // sync) without passing the file routes.
   if (!meta.rootFile) {
     const root = detectRoot(projectId, branch);
-    if (!root) throw new Error('No .tex file to typeset. Create one to start writing.');
+    if (!root) {
+      const refused = refusedRootCandidate(projectId, branch);
+      if (refused) throw new Error(`Rename the main document: ${refused} cannot be typeset, a main document's name can only use letters, digits, spaces and . _ + @ = , ( ) -`);
+      throw new Error('No .tex file to typeset. Create one to start writing.');
+    }
     meta.rootFile = root;
     await writeMeta(meta);
   }
+  // A main document named before the compiler refused such names.
+  const badRoot = invalidRootFile(meta.rootFile);
+  if (badRoot) throw new Error(`Rename the main document: ${badRoot.replace(/^Main document name /, 'its name ')}`);
 
   type Raw = Partial<Omit<CompileResult, 'pdfUrl'>> & { error?: string; pdfFresh?: boolean; synctexFresh?: boolean; pdfComplete?: boolean };
   const stopped = () => (stoppedUpTo.get(`${projectId}::${branch}`) ?? 0) >= request;
