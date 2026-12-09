@@ -1913,14 +1913,15 @@ test.describe('visual editor on a phone (VIS-21)', () => {
       await expect(page.getByTestId('mode-toggle')).toBeHidden();
       await page.getByTestId('toolbar-more').tap();
       const modeRow = page.getByTestId('toolbar-more-sheet').getByTestId('more-mode');
-      await expect(modeRow).toHaveText('Switch to Source editing');
+      await expect(modeRow).toHaveText('Visual editing');
+      await expect(modeRow).toHaveAttribute('aria-pressed', 'true');
       expect((await modeRow.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await page.getByTestId('toolbar-more-sheet-cancel').tap();
       await phoneMore(page, 'more-mode', 'tap');
       await expect(page.getByTestId('vis-math')).toHaveCount(0);
       await expect(page.locator('.cm-line', { hasText: 'Near the bottom $x+y$ here.' })).toHaveCount(1);
       await page.getByTestId('toolbar-more').tap();
-      await expect(page.getByTestId('toolbar-more-sheet').getByTestId('more-mode')).toHaveText('Switch to Visual editing');
+      await expect(page.getByTestId('toolbar-more-sheet').getByTestId('more-mode')).toHaveAttribute('aria-pressed', 'false');
       await page.getByTestId('toolbar-more-sheet').getByTestId('more-mode').tap();
       // a sheet's tap can reach the text under it and leave the caret in the formula; out of it, it is drawn
       await page.locator('.cm-line', { hasText: 'plain end' }).tap();

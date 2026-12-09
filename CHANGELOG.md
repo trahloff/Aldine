@@ -82,6 +82,36 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
     description and no licence; the footer says the licence of the one
     chosen. The footer is one row: the name field, what Create starts from,
     then Cancel and Create at 32px.
+- The editor on tablets, phones held sideways and narrow windows, from the
+  2026-12 design audit:
+  - Up to 900px the toolbar is one row and never wraps: back, the sidebar
+    toggle, the name, the branch, Source/Visual and Typeset, then **…**.
+    Search, Share, Settings, Comment and the layout are in the **…** sheet.
+    Up to 1100px the sidebar starts folded until you open or close it
+    yourself (following the window across 1100px until then), and the
+    search field is its magnifier. Below 840px, an upright iPad included,
+    the editor opens alone instead of beside the PDF.
+  - A phone held sideways is laid out like one upright: one pane at a time,
+    the files in a drawer, and a 44px toolbar with the Editor/PDF switch in
+    its middle.
+  - On a phone the toolbar holds back, the project's name (with the branch
+    under it when it is not main), Typeset and **…**. Branches, Typeset as
+    you type and Typeset from scratch moved into the **…** sheet, and a dot
+    on **…** says comment threads are open.
+  - The Editor/PDF switch on a phone has one place, a bar under the pane,
+    so it no longer jumps between the two headers and its thumb slides.
+    Toasts show above that bar, not over it.
+  - On a phone the open file's name above the code opens the files. The
+    drawer is at most 320px wide over a darker backdrop, keeps Tab inside
+    it and closes with Escape, and the tree no longer offers to take
+    dropped files on a touch screen. A comment's card never draws over the
+    drawer or a sheet. Branches… opened from the keyboard takes focus into
+    the list and gives it back to **…**.
+  - The **…** sheets have an icon on every row, rules that start where the
+    text does, and a check beside what is on ("Visual editing ✓").
+  - On touch screens wider than a phone, buttons, fields and Typeset are
+    drawn at 36px and answer a finger 44px tall; on a phone, text fields
+    are 44px like the buttons beside them.
 
 ### Fixed
 - Visual mode: theorem numbers follow the preamble again when a collaborator removes `\begin{document}` or the root file's theorem declarations change; they no longer keep the old numbering until a reload (#476).

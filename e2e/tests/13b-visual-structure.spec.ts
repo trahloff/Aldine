@@ -473,6 +473,8 @@ for (const fonts of ['app fonts', 'Linux fallback fonts'] as const) {
       const id = await seed(request, 'Struct RTL tags', ['\\documentclass{article}', '\\begin{document}', ...lines, 'plain end', '\\end{document}', ''].join('\n'));
       try {
         await page.setViewportSize({ width: 1100, height: 2400 });
+        // the sidebar open, as it starts above 1100px: the pane is the middle width this is about
+        await page.addInitScript(() => localStorage.setItem('aldine.sidebarHidden', '0'));
         await openProject(page, id);
         await page.getByTestId('layout-editor').click().catch(() => {});
         await expect(page.getByTestId('vis-label')).toHaveCount(48);

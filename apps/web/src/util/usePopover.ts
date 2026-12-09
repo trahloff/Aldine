@@ -8,19 +8,45 @@ export function usePopover() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  /** Opened from elsewhere (a phone's … sheet, the trigger hidden): focus
+   *  goes into the panel, and back to that control on close. */
+  const returnTo = useRef<HTMLElement | null>(null);
   const isOpen = useRef(open);
   isOpen.current = open;
   const close = useCallback(() => {
-    if (isOpen.current && ref.current?.contains(document.activeElement)) trigger.current?.focus({ preventScroll: true });
+    const back = returnTo.current;
+    returnTo.current = null;
+    if (isOpen.current && back) back.focus({ preventScroll: true });
+    else if (isOpen.current && ref.current?.contains(document.activeElement)) trigger.current?.focus({ preventScroll: true });
     setOpen(false);
   }, []);
+  const openFrom = useCallback((from: HTMLElement | null) => { returnTo.current = from; setOpen(true); }, []);
   useEffect(() => {
     if (!open) return;
-    const away = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const away = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) { returnTo.current = null; setOpen(false); } };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
     window.addEventListener('pointerdown', away);
     window.addEventListener('keydown', key);
-    return () => { window.removeEventListener('pointerdown', away); window.removeEventListener('keydown', key); };
+    // a sheet that opened it hands focus back to its own button as it closes: take it after that
+    let raf = 0;
+    const t = returnTo.current ? window.setTimeout(() => {
+      raf = requestAnimationFrame(() => {
+        const first = [...(ref.current?.querySelectorAll<HTMLElement>('.menu button:not(:disabled), .menu input') ?? [])][0];
+        first?.focus({ preventScroll: true });
+      });
+    }, 0) : 0;
+    return () => { window.removeEventListener('pointerdown', away); window.removeEventListener('keydown', key); clearTimeout(t); cancelAnimationFrame(raf); };
   }, [open, close]);
-  return { open, setOpen, close, ref, trigger };
+  return { open, setOpen, close, openFrom, ref, trigger };
+}
+
+/** Asks the toolbar's branch menu to open, its pill hidden (a phone): focus goes into it and back to `from`. */
+export const OPEN_BRANCH_MENU = 'aldine:open-branch-menu';
+export function useOpenFromEvent(pop: ReturnType<typeof usePopover>) {
+  const { openFrom, trigger } = pop;
+  useEffect(() => {
+    const on = (e: Event) => { if (trigger.current?.closest('.toolbar')) openFrom((e as CustomEvent<HTMLElement | null>).detail); };
+    window.addEventListener(OPEN_BRANCH_MENU, on);
+    return () => window.removeEventListener(OPEN_BRANCH_MENU, on);
+  }, [openFrom, trigger]);
 }

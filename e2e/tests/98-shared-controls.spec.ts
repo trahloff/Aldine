@@ -274,7 +274,7 @@ test.describe('segmented controls under reduced motion', () => {
 
 test.describe('segmented controls on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  test('the Editor/PDF switch keeps the keyboard when it moves to the other header', async ({ page, request }) => {
+  test('the Editor/PDF switch keeps the keyboard as it changes the pane', async ({ page, request }) => {
     const id = await createProject(request, 'Shared Seg Phone');
     try {
       await openProject(page, id);
@@ -286,8 +286,8 @@ test.describe('segmented controls on a phone', () => {
       await expect(page.getByTestId('phone-show-pdf')).toBeFocused();
       await page.keyboard.press('ArrowLeft');
       await expect(page.getByTestId('phone-show-editor')).toBeFocused();
-      // 44px drawn on a phone
-      expect(Math.round((await sw.boundingBox())!.height)).toBe(44);
+      // in the bar under the panes: 36px drawn, 44px to a finger (102-compact-shell)
+      expect(Math.round((await sw.boundingBox())!.height)).toBe(36);
     } finally {
       await cleanup(request, id);
     }

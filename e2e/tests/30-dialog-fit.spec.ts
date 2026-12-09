@@ -123,6 +123,8 @@ test.describe('every sidebar tab stays reachable', () => {
       const id = await createPaperProject(request, `Tabs ${c.w}-${c.zoom}`);
       try {
         await page.setViewportSize({ width: c.w, height: 800 });
+        // up to 1100px the sidebar starts folded: this is about the tabs once it is open
+        await page.addInitScript(() => localStorage.setItem('aldine.sidebarHidden', '0'));
         await openProject(page, id);
         await page.evaluate((z) => { (document.body.style as any).zoom = String(z); }, c.zoom);
         const clipped = await page.evaluate(() => {

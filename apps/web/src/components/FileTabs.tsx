@@ -125,7 +125,7 @@ export default function FileTabs({ tabs, active, onSelect, onClose }: {
 }
 
 /** The folder, cut first when the tab is short of room, then the file name. */
-function TabLabel({ path, testId }: { path: string; testId?: string }) {
+export function TabLabel({ path, testId }: { path: string; testId?: string }) {
   const cut = path.lastIndexOf('/') + 1;
   return (
     <span className="file-tab__label" data-testid={testId}>
