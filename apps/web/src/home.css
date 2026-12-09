@@ -610,7 +610,7 @@
   font-weight: 600;
 }
 
-/* ---------- the phone's + sheet ---------- */
+/* ---------- action sheets: the phone's + sheet, the editor's … sheet ---------- */
 
 .action-sheet { display: flex; flex-direction: column; gap: 2px; }
 /* opened by touch, the sheet itself holds focus: it is not a control and draws no ring */
@@ -618,6 +618,8 @@
 .action-sheet__header { margin: 2px 12px 6px; font-size: var(--text-s); line-height: var(--lh-s); font-weight: 600; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .action-sheet__hint { margin: 6px 12px; font-size: var(--text-s); line-height: var(--lh-s); color: var(--text-2); }
 .action-sheet__sep { height: 1px; margin: 4px 12px; background: var(--hairline); flex: none; }
+/* with leading icons, a rule starts where the text does (12px inset, 20px icon, 8px gap) */
+.action-sheet--icons .action-sheet__sep { margin-left: 40px; }
 .action-sheet__item {
   display: flex;
   align-items: center;

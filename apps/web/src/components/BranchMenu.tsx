@@ -5,7 +5,7 @@ import { useDialogs } from './Dialogs';
 import Modal from './Modal';
 import { IconBranch } from './Icons';
 import { useExitGhost } from '../exitGhost';
-import { usePopover } from '../util/usePopover';
+import { usePopover, useOpenFromEvent } from '../util/usePopover';
 import { copySeen } from '../util/agentSeen';
 import { askWaitingCommit } from '../util/waitingCommit';
 
@@ -256,6 +256,7 @@ export default function BranchMenu({ projectId, current, onSwitch, onChanged, on
   manual?: boolean;
 }) {
   const pop = usePopover();
+  useOpenFromEvent(pop);
   const leave = useExitGhost();
   const local = useLocalBranches({ projectId, current, onSwitch, onChanged, close: pop.close, manual });
   useEffect(() => { if (pop.open) local.load(); }, [pop.open, projectId]);

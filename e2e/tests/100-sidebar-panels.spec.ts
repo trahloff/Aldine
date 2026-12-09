@@ -186,6 +186,7 @@ test.describe('sidebar panels', () => {
       await expect(page.getByTestId('problems-resizer')).toHaveAttribute('aria-valuenow', '96');
 
       await page.setViewportSize({ width: 390, height: 844 });
+      await expect(page.getByTestId('editor-shell')).toHaveClass(/editor-shell--phone/);
       // a phone's sidebar is an overlay: fold it to reach the code's pane
       const scrim = page.getByTestId('sidebar-scrim');
       if (await scrim.isVisible()) await scrim.click({ position: { x: 380, y: 400 } });

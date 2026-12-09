@@ -183,6 +183,8 @@
   /* the phone's bar carries a centred title over the shelf */
   --material-bar-compact: rgba(255, 255, 255, 0.92);
   --scrim: rgba(0, 0, 0, 0.28);
+  /* behind the phone's file drawer: dim enough that the strip beside it reads as "tap to close" */
+  --scrim-drawer: rgba(0, 0, 0, 0.42);
 
   /* --ease moves state that is already on screen (hover, toggles); --ease-out
      is for anything arriving, which has to be fast at the start; --ease-in
@@ -262,6 +264,7 @@
   --material-bar-compact: rgba(28, 28, 30, 0.92);
   /* the panes are dark already, so the scrim has to go further to push them back */
   --scrim: rgba(0, 0, 0, 0.5);
+  --scrim-drawer: rgba(0, 0, 0, 0.62);
 }
 
 * { box-sizing: border-box; }
@@ -316,9 +319,18 @@ button, input, select, textarea { font: inherit; color: inherit; }
   :root { --control-h: 44px; }
   input, select, textarea { font-size: 16px; }
 }
-/* A tablet's toolbar has room for finger-sized controls. */
-@media (pointer: coarse) and (min-width: 641px) {
+/* A finger's toolbar is 52px: 44px controls on a phone, and above 640px
+   (a tablet, a phone on its side) controls drawn at 36px whose ::after
+   (app.css) makes them 44px to a finger. */
+@media (pointer: coarse) {
   :root { --toolbar-h: 52px; }
+}
+@media (pointer: coarse) and (min-width: 641px) {
+  :root { --control-h: 36px; }
+}
+/* A phone on its side has 390px of height: one 44px bar, so the pane keeps it. */
+@media (pointer: coarse) and (max-height: 500px) and (max-width: 960px) {
+  :root { --toolbar-h: 44px; }
 }
 /* On a phone the labels match the 16px fields: the scale itself moves up a
    step, so no component rule changes (12/13/15/17/20). */

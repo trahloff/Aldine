@@ -6,8 +6,8 @@ export type Layout = 'editor' | 'both' | 'pdf';
 /** The layout last chosen with the toggle or the palette; unset, the window's width decides. */
 export const LAYOUT = 'aldine.layout';
 
-/** Narrower than this a window opens on the editor alone: side by side, the code gets about 20 characters a line. */
-export const BOTH_MIN_WIDTH = 800;
+/** Narrower than this a window opens on the editor alone: side by side, the code gets about 20 characters a line. 840 so an upright iPad (810–834) opens on the editor. */
+export const BOTH_MIN_WIDTH = 840;
 
 export const LAYOUTS: ReadonlyArray<{ id: Layout; label: string; title: string }> = [
   { id: 'editor', label: 'Editor', title: 'Show the editor only' },

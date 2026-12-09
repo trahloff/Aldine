@@ -170,22 +170,42 @@ test.describe('main document', () => {
 test.describe('layout on a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
-  test('one toolbar row; the rest is in the … sheet', async ({ page, request }) => {
+  test('one toolbar row: back, the name, Typeset and …; the rest is in the … sheet', async ({ page, request }) => {
     const id = await seed(request, 'Phone Toolbar');
     try {
       await openProject(page, id);
       const bar = page.locator('header.toolbar');
       expect((await bar.boundingBox())!.height).toBeLessThan(60);
-      for (const t of ['project-name', 'branch-menu', 'typeset-button', 'toolbar-more']) await expect(page.getByTestId(t)).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Back to projects' })).toBeVisible();
-      for (const t of ['share-project', 'project-settings-open', 'add-comment', 'palette-open', 'pane-layout']) await expect(page.getByTestId(t)).toBeHidden();
+      for (const t of ['project-name', 'typeset-button', 'toolbar-more', 'back-to-projects']) await expect(page.getByTestId(t)).toBeVisible();
+      // no branch pill, no Typeset menu, nothing else
+      for (const t of ['branch-menu', 'typeset-options', 'share-project', 'project-settings-open', 'add-comment', 'palette-open', 'pane-layout', 'mode-toggle']) await expect(page.getByTestId(t)).toBeHidden();
+      // on main, the branch is not named under the title
+      await expect(page.getByTestId('toolbar-branch-line')).toHaveCount(0);
+      // the name takes what is left between back and Typeset, at the larger title size
+      const name = (await page.getByTestId('project-name').boundingBox())!;
+      const back = (await page.getByTestId('back-to-projects').boundingBox())!;
       const typeset = (await page.getByTestId('typeset-button').boundingBox())!;
+      expect(name.x).toBeGreaterThanOrEqual(back.x + back.width);
+      expect(name.x + name.width).toBeLessThanOrEqual(typeset.x);
+      expect(await page.getByTestId('project-name').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(15);
+      expect(typeset.height).toBeGreaterThanOrEqual(44);
       expect(typeset.x + typeset.width).toBeLessThanOrEqual(PHONE.width);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
       await page.getByTestId('toolbar-more').tap();
       const sheet = page.getByTestId('toolbar-more-sheet');
-      for (const t of ['more-palette', 'sidebar-toggle', 'more-show-pdf', 'more-comment', 'more-share', 'more-settings']) await expect(sheet.getByTestId(t)).toBeVisible();
+      for (const t of ['more-palette', 'sidebar-toggle', 'more-comments', 'more-comment', 'more-share', 'more-branches', 'more-auto', 'more-typeset-clean', 'more-settings']) await expect(sheet.getByTestId(t)).toBeVisible();
+      // the Editor/PDF switch is on screen, so the sheet does not repeat it
+      await expect(sheet.getByTestId('more-show-pdf')).toHaveCount(0);
+      // every row has its icon, the branch says which one, and what is on has its check
+      expect(await sheet.locator('.action-sheet__item:not(.action-sheet__cancel)').evaluateAll((rows) => rows.every((r) => !!r.querySelector('.action-sheet__icon svg')))).toBe(true);
+      await expect(sheet.getByTestId('more-branches')).toContainText('main');
+      await expect(sheet.getByTestId('more-auto')).toHaveAttribute('aria-pressed', 'true');
+      await expect(sheet.getByTestId('more-auto').locator('.action-sheet__check')).toBeVisible();
+      // a rule starts where the text of the rows does
+      const text = (await sheet.getByTestId('more-share').locator('.action-sheet__text').boundingBox())!;
+      const rule = (await sheet.locator('.action-sheet__sep').first().boundingBox())!;
+      expect(Math.abs(rule.x - text.x)).toBeLessThanOrEqual(1);
       await sheet.getByTestId('more-settings').tap();
       await expect(page.getByTestId('project-settings')).toBeVisible();
     } finally {
@@ -193,7 +213,32 @@ test.describe('layout on a phone', () => {
     }
   });
 
-  for (const width of [PHONE.width, 320]) test(`the PDF row fits a ${width} px phone: the switch stays at the right, the rest is in its … menu`, async ({ page, request }) => {
+  test('the branch is named under the title and Branches… opens its menu under the bar', async ({ page, request }) => {
+    const id = await seed(request, 'Phone Branch');
+    try {
+      expect((await request.post(`/api/projects/${id}/branches`, { data: { name: 'revision-2', from: 'main' } })).ok()).toBeTruthy();
+      await openProject(page, id);
+      await phoneMore(page, 'more-branches', 'tap');
+      await page.getByTestId('branch-revision-2').tap();
+      await expect(page.getByTestId('toolbar-branch-line')).toHaveText('revision-2');
+      const name = (await page.getByTestId('project-name').boundingBox())!;
+      const line = (await page.getByTestId('toolbar-branch-line').boundingBox())!;
+      expect(line.y).toBeGreaterThanOrEqual(name.y + name.height - 1);
+      expect(line.y + line.height).toBeLessThanOrEqual((await page.locator('header.toolbar').boundingBox())!.height);
+      // Typeset as you type, from the sheet, is the same setting as the PDF's menu
+      await phoneMore(page, 'more-auto', 'tap');
+      await page.getByTestId('toolbar-more').tap();
+      await expect(page.getByTestId('toolbar-more-sheet').getByTestId('more-auto')).toHaveAttribute('aria-pressed', 'false');
+      await page.getByTestId('toolbar-more-sheet').getByTestId('more-auto').tap();
+      await expect(page.locator('.modal-backdrop[aria-hidden="true"]')).toHaveCount(0);
+      await page.getByTestId('toolbar-more').tap();
+      await expect(page.getByTestId('toolbar-more-sheet').getByTestId('more-auto')).toHaveAttribute('aria-pressed', 'true');
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  for (const width of [PHONE.width, 320]) test(`the PDF row fits a ${width} px phone: the switch stays put under the pane, the rest is in its … menu`, async ({ page, request }) => {
     const id = await seed(request, `Phone PDF Row ${width}`);
     try {
       await page.setViewportSize({ width, height: PHONE.height });
@@ -203,7 +248,13 @@ test.describe('layout on a phone', () => {
       await page.getByTestId('phone-show-pdf').tap();
       await expect(page.locator('canvas.pdf-page').first()).toBeVisible({ timeout: 20_000 });
       const after = (await page.getByTestId('phone-switch').boundingBox())!;
-      expect(Math.abs(after.x + after.width - (before.x + before.width))).toBeLessThanOrEqual(2);
+      // one switch in a bar of its own: tapped, it does not move
+      expect(after).toEqual(before);
+      await expect(page.getByTestId('phone-bar').getByTestId('phone-switch')).toBeVisible();
+      await expect(page.getByTestId('phone-switch')).toHaveCount(1);
+      const bar = (await page.getByTestId('phone-bar').boundingBox())!;
+      expect(bar.y + bar.height).toBeLessThanOrEqual(PHONE.height + 0.5);
+      expect(after.height).toBeGreaterThanOrEqual(36);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       for (const t of ['zoom-controls', 'pdf-dark-toggle', 'pdf-download', 'jump-to-source']) await expect(page.getByTestId(t)).toBeHidden();
       const header = page.getByTestId('preview').locator('.pane__header');
@@ -242,7 +293,7 @@ test.describe('layout on a phone', () => {
     }
   });
 
-  test('Editor and PDF switch in the pane\'s header, with the typeset\'s state beside the code', async ({ page, request }) => {
+  test('Editor and PDF switch under the pane; the open file\'s name opens the files', async ({ page, request }) => {
     const id = await seed(request, 'Phone Switch');
     try {
       await openProject(page, id);
@@ -273,6 +324,16 @@ test.describe('layout on a phone', () => {
       await phoneMore(page, 'sidebar-toggle', 'tap');
       await page.getByTestId('file-main.tex').tap();
       await expect(editor).toBeVisible();
+
+      // the open file's name is a 44px button that opens the drawer on Files
+      const file = page.getByTestId('phone-files');
+      await expect(file.getByTestId('active-file')).toHaveText('main.tex');
+      await expect(page.getByTestId('file-tabs')).toHaveCount(0);
+      expect((await file.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await file.tap();
+      await expect(page.getByTestId('sidebar')).toBeVisible();
+      await expect(page.getByTestId('tab-files')).toHaveAttribute('aria-selected', 'true');
+      await expect(file).toHaveAttribute('aria-expanded', 'true');
     } finally {
       await cleanup(request, id);
     }

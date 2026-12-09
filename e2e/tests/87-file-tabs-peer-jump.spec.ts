@@ -67,6 +67,8 @@ test.describe('file tabs, crowded', () => {
       await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: long, content: 'LONG text.\n' } });
       for (const n of ['one', 'two', 'three', 'four', 'five']) await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: `${n}.tex`, content: `${n}\n` } });
       await page.setViewportSize({ width: 1024, height: 768 });
+      // up to 1100px the sidebar starts folded; the files are opened from it
+      await page.addInitScript(() => localStorage.setItem('aldine.sidebarHidden', '0'));
       await openProject(page, id);
       await page.goto(`/p/${id}?file=${encodeURIComponent(long)}`);
       await expect(page.getByTestId('active-file')).toHaveText(long);

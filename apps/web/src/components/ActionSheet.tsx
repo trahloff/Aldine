@@ -74,7 +74,7 @@ export default function ActionSheet({ label, title, items, onClose, testId, prim
   // On the body: an item of the shelf is a container, which would hold a fixed sheet inside its own box.
   return createPortal(
     <Modal onClose={onClose} label={label} testId={testId} initialFocus={keyboard ? 'first' : 'panel'}>
-      <div className="action-sheet">
+      <div className={`action-sheet${hasIcon ? ' action-sheet--icons' : ''}`}>
         {title && <div className="action-sheet__header" data-testid={testId ? `${testId}-title` : undefined}>{title}</div>}
         {rows}
         <button type="button" className="action-sheet__item action-sheet__cancel" onClick={onClose} data-testid={testId ? `${testId}-cancel` : undefined}>Cancel</button>

@@ -29,11 +29,11 @@ import SearchPanel, { SearchFocus } from '../components/SearchPanel';
 import RunnerPanel, { RUNNER_FLAG } from '../components/RunnerPanel';
 import { JOIN_FLAG } from '../editor/visual/structure';
 import Presence, { PresenceUser } from '../components/Presence';
-import FileTabs from '../components/FileTabs';
+import FileTabs, { TabLabel } from '../components/FileTabs';
 import { PluginHost, PluginPanel, type PluginErrorsAction, type PluginCommand, type PluginConfirm } from '../plugins/host';
 import { foldSignOffs, hintFor, offersUnicodeEngine } from '../editor/errorHints';
 import { unicodeFontPlan, type UnicodeFontPlan } from '../editor/unicodeFont';
-import { IconChevronDown, IconChevronLeft, IconChevronRight, IconComment, IconDownload, IconEllipsis, IconGear, IconMoon, IconFiles, IconBook, IconHistory, IconQuote, IconRun, IconSpark, IconLayoutBoth, IconLayoutEditor, IconLayoutPdf, IconSearch, IconSidebar, IconToSource, IconToPdf, IconMinus, IconPlus, IconRefresh, IconReplace, IconCopy, IconPeople, IconShield, IconInfo, IconPencil, IconBookmark, IconUpload, IconFolderPlus, IconFilePlus, IconFolderUpload, IconTrash } from '../components/Icons';
+import { IconBranch, IconChevronDown, IconChevronLeft, IconChevronRight, IconComment, IconFile, IconPersonPlus, IconDownload, IconEllipsis, IconGear, IconMoon, IconFiles, IconBook, IconHistory, IconQuote, IconRun, IconSpark, IconLayoutBoth, IconLayoutEditor, IconLayoutPdf, IconSearch, IconSidebar, IconToSource, IconToPdf, IconMinus, IconPlus, IconRefresh, IconReplace, IconCopy, IconPeople, IconShield, IconInfo, IconPencil, IconBookmark, IconUpload, IconFolderPlus, IconFilePlus, IconFolderUpload, IconTrash, IconSignOut } from '../components/Icons';
 import CommandPalette, { Command, PaletteTrigger } from '../components/CommandPalette';
 import ConnectClaudeModal from '../components/ClaudeConnect';
 import { invalidateBibCache, invalidateLabelCache } from '../editor/latexExtras';
@@ -90,6 +90,7 @@ import PasteImageDialog from '../components/PasteImageDialog';
 import { toBase64 } from '../util/upload';
 import { SPELLCHECK, SPELLCHECK_LANG, spellLangKnown } from '../editor/spellcheck';
 import { LAYOUTS, readLayout, rememberLayout, revealLayout, shownLayout, type Layout } from '../util/layout';
+import { OPEN_BRANCH_MENU } from '../util/usePopover';
 
 type CompileStatus = 'idle' | 'compiling' | 'ok' | 'error';
 /** `outdated`: the branch's last run, shown on open until a typeset brings
@@ -155,10 +156,18 @@ const TREE_CHANGES_DELAY_MS = 1500;
 const CHANGE_MARKS = 'aldine.changeMarks';
 /** The outline under the file tree, '0' when folded. */
 const OUTLINE_OPEN = 'aldine.outlineOpen';
-const PHONE = '(max-width: 640px)';
+/** One pane at a time, the sidebar over it: a phone held either way. A phone
+ *  on its side is wider than 640px but too short for two rows of chrome and
+ *  two panes; a short desktop window (a fine pointer) keeps its panes. */
+const PHONE = '(max-width: 640px), (max-height: 500px) and (max-width: 960px) and (pointer: coarse)';
+/** Up to this width the sidebar starts folded until someone opens it: three
+ *  panes would leave the editor about 380px at 1024. */
+const SIDEBAR_FOLDED_MAX = 1100;
 /** The file name a downloaded PDF gets: the project's name without the characters file systems refuse. */
 const pdfFileName = (name: string) => `${(name || 'document').replace(/[\\/:*?"<>|]/g, '-')}.pdf`;
 const LAYOUT_ICONS = { editor: IconLayoutEditor, both: IconLayoutBoth, pdf: IconLayoutPdf };
+/** The layouts as rows of the compact toolbar's … sheet. */
+const LAYOUT_ROWS = { editor: 'Editor only', both: 'Editor and PDF', pdf: 'PDF only' };
 
 /** A text field that is not the code editor. */
 function inTextField(target: EventTarget | null): boolean {
@@ -381,29 +390,48 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // unless there is no file to show, opening a file or a deep link to a line
   // folds it, and the toolbar button restores it.
   // Wider screens fold it away by choice, with the toolbar's toggle,
-  // remembered per browser.
+  // remembered per browser; until someone chooses, a window up to
+  // SIDEBAR_FOLDED_MAX wide starts with it folded.
   const [sidebarHidden, setSidebarHidden] = useState(() => {
-    try { return window.matchMedia('(max-width: 640px)').matches || safeStorage.get(SIDEBAR_HIDDEN) === '1'; } catch { return false; }
+    try {
+      if (window.matchMedia(PHONE).matches) return true;
+      const chosen = safeStorage.get(SIDEBAR_HIDDEN);
+      return chosen ? chosen === '1' : window.innerWidth <= SIDEBAR_FOLDED_MAX;
+    } catch { return false; }
   });
+  // until someone chooses, the fold follows the window across SIDEBAR_FOLDED_MAX
+  useEffect(() => {
+    let mq: MediaQueryList;
+    try { mq = window.matchMedia(`(max-width: ${SIDEBAR_FOLDED_MAX}px)`); } catch { return; }
+    const on = () => {
+      if (window.matchMedia(PHONE).matches || safeStorage.get(SIDEBAR_HIDDEN)) return;
+      setSidebarHidden(mq.matches);
+    };
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
   const setSidebar = useCallback((hidden: boolean) => {
     setSidebarHidden(hidden);
-    try { if (!window.matchMedia('(max-width: 640px)').matches) safeStorage.set(SIDEBAR_HIDDEN, hidden ? '1' : '0'); } catch { /* no matchMedia: this visit only */ }
+    try { if (!window.matchMedia(PHONE).matches) safeStorage.set(SIDEBAR_HIDDEN, hidden ? '1' : '0'); } catch { /* no matchMedia: this visit only */ }
   }, []);
   // The editor, the PDF or both: chosen with the toolbar's toggle and
   // remembered; until then a narrow window opens on the editor alone. A
-  // phone has room for one, switched from the panes' headers for this visit.
+  // phone has room for one, switched with the Editor/PDF switch for this visit.
   const [chosenLayout, setLayout] = useState<Layout | null>(readLayout);
   const [winWidth, setWinWidth] = useState(() => window.innerWidth);
   const [phone, setPhone] = useState(() => { try { return window.matchMedia(PHONE).matches; } catch { return false; } });
+  // A phone's drawer is modal: Tab stays inside it, Escape closes it and
+  // focus goes back to the file name that opened it.
+  const drawerShown = phone && !sidebarHidden;
+  const drawerWas = useRef(drawerShown);
+  useEffect(() => {
+    const was = drawerWas.current;
+    drawerWas.current = drawerShown;
+    if (!drawerShown || was) return;
+    const aside = document.getElementById('editor-sidebar');
+    if (aside && !aside.contains(document.activeElement)) aside.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
+  }, [drawerShown]);
   const [phoneView, setPhoneView] = useState<'editor' | 'pdf'>('editor');
-  // The switch sits in the header of the pane on screen, so a choice made
-  // with the keys unmounts the focused one: focus follows to the other copy.
-  const phoneSwitchKeys = useRef(false);
-  useLayoutEffect(() => {
-    if (!phoneSwitchKeys.current) return;
-    phoneSwitchKeys.current = false;
-    document.querySelector<HTMLElement>(`[data-testid="phone-show-${phoneView}"]`)?.focus();
-  }, [phoneView]);
   useEffect(() => {
     const onResize = () => {
       setWinWidth(window.innerWidth);
@@ -422,7 +450,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   };
   const openFile = useCallback((path: string) => {
     setActiveFile(path);
-    if (window.matchMedia('(max-width: 640px)').matches) setSidebarHidden(true);
+    if (window.matchMedia(PHONE).matches) setSidebarHidden(true);
     revealRef.current('editor');
   }, []);
   const runnerScripts = useMemo(() => files.filter((f) => f.type === 'file' && /\.py$/i.test(f.path)).map((f) => f.path), [files]);
@@ -722,7 +750,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     // not here means nothing (line 12 of a missing chapter is not line 12 of main).
     const line = target || !norm ? dl.line : null;
     if (line != null && line > 0) {
-      if (window.matchMedia('(max-width: 640px)').matches) setSidebarHidden(true);
+      if (window.matchMedia(PHONE).matches) setSidebarHidden(true);
       // The pane for `open` mounts on the next render; poll briefly for it.
       const jump = (tries: number) => {
         const code = codeRef.current;
@@ -766,7 +794,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       const first = (last && f.find((e) => e.type === 'file' && e.path === last)) || f.find((e) => e.path === p.rootFile) || f.find((e) => e.type === 'file' && e.path.endsWith('.tex')) || f.find((e) => isUserFile(e) && !e.binary);
       setActiveFile((cur) => (cur && f.some((e) => e.path === cur) ? cur : first?.path || null));
       setOpenFor(`${id}::${branch}`);
-      if (!first && window.matchMedia('(max-width: 640px)').matches) setSidebarHidden(false);
+      if (!first && window.matchMedia(PHONE).matches) setSidebarHidden(false);
       applyDeepLink(p, f);
       applyReopen(p);
       setFilesLoaded(true);
@@ -1767,7 +1795,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     revealRef.current('editor');
     // The phone's sidebar is an overlay over the code the match is in. Enter
     // in the list keeps focus on the row, so the sidebar stays.
-    if (focusEditor && window.matchMedia('(max-width: 640px)').matches) setSidebarHidden(true);
+    if (focusEditor && window.matchMedia(PHONE).matches) setSidebarHidden(true);
     // The preview's text around the match tells two occurrences apart once
     // edits have moved the offsets.
     const { text, start, end } = m.preview;
@@ -2116,7 +2144,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     // unfolded for this visit only; a phone's sidebar is an overlay over the code
     showPanel: (panelId: string, reveal = true) => {
       setTab(panelId);
-      if (reveal && !window.matchMedia('(max-width: 640px)').matches) setSidebarHidden(false);
+      if (reveal && !window.matchMedia(PHONE).matches) setSidebarHidden(false);
     },
     confirm: (o: PluginConfirm) => dialogs.confirm(o),
   }), [id, branch, activeFile, compile.result, compile.trigger, insertAtCursor, insertCitation, loadFiles, loadProject, doCompile, toast, dialogs]);
@@ -2425,7 +2453,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   };
   if (!project) {
     if (loadError) return <ProjectUnavailable projectId={id} error={loadError} onRetry={() => setLoadTry((n) => n + 1)} />;
-    return waited ? <EditorFrame sidebar={!sidebarHidden && !phone} preview={shown !== 'editor'} editor={shown !== 'pdf'} pdfWidth={pdfWidth} sidebarWidth={sidebarWidth} onBack={() => navigate(homeReturn(safeSession.get(HOME_RETURN_KEY)))} /> : <div className="editor-shell" />;
+    return waited ? <EditorFrame phone={phone} sidebar={!sidebarHidden && !phone} preview={shown !== 'editor'} editor={shown !== 'pdf'} pdfWidth={pdfWidth} sidebarWidth={sidebarWidth} onBack={() => navigate(homeReturn(safeSession.get(HOME_RETURN_KEY)))} /> : <div className="editor-shell" />;
   }
 
   /** Signed in again over the editor: everything that was refused asks again. */
@@ -2442,20 +2470,75 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     requestAnimationFrame(() => codeRef.current?.focus());
   };
 
-  /** Editor or PDF on a phone, which has room for one: in the header of the pane on screen. */
+  /** Editor or PDF on a phone, which has room for one. It has one place that
+   *  neither pane owns, so it stays put when tapped and its thumb slides: the
+   *  toolbar's middle on a phone held sideways, a bar under the panes when
+   *  held upright (the toolbar has no room beside the name and Typeset). */
   const phoneSwitch = (
     <Segmented
       className="phone-switch"
       label="Show"
       testId="phone-switch"
       value={shown === 'pdf' ? 'pdf' : 'editor'}
-      onChange={(v, keyboard) => { phoneSwitchKeys.current = keyboard; setPhoneView(v); }}
+      onChange={(v) => setPhoneView(v)}
       options={[
         { value: 'editor', label: 'Editor', testId: 'phone-show-editor' },
         { value: 'pdf', label: 'PDF', testId: 'phone-show-pdf' },
       ]}
     />
   );
+  /** A phone on its side: the switch fits in the toolbar's middle. */
+  const phoneWide = phone && winWidth > 640;
+  const openThreads = comments.filter((c) => !c.resolved).length;
+  /** The pill is not drawn on a phone; its menu still hangs under the toolbar. */
+  const drawerKeys = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.defaultPrevented) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      setSidebarHidden(true);
+      document.querySelector<HTMLElement>('[data-testid="phone-files"]')?.focus({ preventScroll: true });
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const all = [...e.currentTarget.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+      .filter((el) => !el.hasAttribute('disabled') && el.tabIndex >= 0 && el.getClientRects().length > 0);
+    if (!all.length) return;
+    const first = all[0], last = all[all.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
+  const openBranchMenu = () => window.dispatchEvent(new CustomEvent(OPEN_BRANCH_MENU, { detail: document.querySelector<HTMLElement>('[data-testid="toolbar-more"]') }));
+  /** The toolbar's … sheet: what the bar has no room for. A compact window
+   *  keeps the sidebar toggle, the branch, the editing mode and the split
+   *  Typeset in the bar; a phone keeps the name and Typeset only. */
+  const moreItems = (): MenuEntry[] => [
+    { id: 'palette', label: 'Search files and commands', icon: <IconSearch />, onSelect: () => setPaletteOpen(true), testId: 'more-palette' },
+    ...(phone ? [{ id: 'files', label: sidebarHidden ? 'Show files' : 'Hide files', icon: <IconSidebar />, onSelect: () => setSidebarHidden((h) => !h), testId: 'sidebar-toggle' } as MenuEntry] : []),
+    { id: 'comments', label: 'Comments', shortcut: openThreads ? `${openThreads} open` : undefined, icon: <IconComment />, onSelect: () => { setTab('review'); setSidebar(false); }, testId: 'more-comments' },
+    ...(phone && visualFile ? [{ id: 'mode', label: 'Visual editing', role: 'checkbox', checked: mode === 'visual', icon: <IconPencil />, onSelect: () => switchMode(mode === 'visual' ? 'source' : 'visual'), testId: 'more-mode' } as MenuEntry] : []),
+    // a phone has the Editor/PDF switch on screen; a compact window chooses the layout here
+    ...(phone ? [] : [
+      { kind: 'separator' } as MenuEntry,
+      ...LAYOUTS.map((l) => ({
+        id: `layout-${l.id}`, label: LAYOUT_ROWS[l.id], role: 'radio', checked: shown === l.id, icon: (() => { const Icon = LAYOUT_ICONS[l.id]; return <Icon />; })(),
+        onSelect: () => chooseLayout(l.id), testId: `more-layout-${l.id}`,
+      } as MenuEntry)),
+    ]),
+    { kind: 'separator' },
+    ...(!noComments ? [{ id: 'comment', label: 'Comment on the selection', icon: <IconQuote />, onSelect: startComment, testId: 'more-comment' } as MenuEntry] : []),
+    { id: 'share', label: 'Share…', icon: <IconPersonPlus />, onSelect: () => setShareOpen(true), testId: 'more-share' },
+    ...(phone ? [{ id: 'branches', label: 'Branches…', shortcut: branch, icon: <IconBranch />, onSelect: openBranchMenu, testId: 'more-branches' } as MenuEntry] : []),
+    // a phone's Typeset has no menu of its own: its options are here
+    ...(phone && !asGuest ? [
+      { kind: 'separator' } as MenuEntry,
+      { id: 'auto', label: 'Typeset as you type', role: 'checkbox', checked: auto, icon: <IconRun />, onSelect: toggleAuto, testId: 'more-auto' } as MenuEntry,
+      { id: 'clean', label: 'Typeset from scratch', detail: 'Clears build files, keeps your sources.', icon: <IconRefresh />, onSelect: () => doCompile(0, { clean: true }), testId: 'more-typeset-clean' } as MenuEntry,
+    ] : []),
+    ...(!asGuest ? [{ id: 'presubmission', label: 'Check before submission…', icon: <IconShield />, onSelect: () => setPresubOpen(true), testId: 'more-presubmission' } as MenuEntry] : []),
+    { id: 'settings', label: 'Settings…', icon: <IconGear />, onSelect: () => setSettingsOpen(true), testId: 'more-settings' },
+    ...(asGuest ? [{ id: 'leave', label: 'Leave project…', icon: <IconSignOut />, onSelect: leaveAsGuest, testId: 'more-guest-leave' } as MenuEntry] : []),
+    ...(users.length > 1 ? [{ kind: 'hint', label: `Here now: ${users.map((u) => u.name).join(', ')}`, testId: 'more-presence', standalone: true } as MenuEntry] : []),
+  ];
   /** The typeset's state where the preview is not on screen; a click shows it. */
   const busy = compile.status === 'compiling' || agentTypesetting;
   const shortKind = busy ? 'busy' : compile.status === 'ok' && compile.result ? 'ok' : compile.status === 'error' ? 'error' : null;
@@ -2528,7 +2611,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   };
 
   return (<>
-    <div className={`editor-shell${waited ? ' editor-shell--arrived' : ''}`} data-testid="editor-shell" inert={sessionEnded || undefined}>
+    <div className={`editor-shell${waited ? ' editor-shell--arrived' : ''}${phone ? ' editor-shell--phone' : ''}`} data-testid="editor-shell" inert={sessionEnded || undefined}>
       <PluginHost ctx={pluginCtx} onPanels={setPluginPanels} onErrorsActions={setPluginActions} onCommands={setPluginCommands} files={files} />
       <header className="toolbar" aria-label="Project toolbar">
         <div className="toolbar__lead">
@@ -2569,6 +2652,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           >
             {project.name}
           </span>
+          {/* a phone's bar has no room for the branch control (it is in the
+              … sheet): a branch other than main is named under the title */}
+          {phone && branch !== 'main' && <span className="toolbar__branch-line" data-testid="toolbar-branch-line">{branch}</span>}
           {/* Syncing is members-only and publishing is owner-only server-side —
               don't offer either to someone here on a share link. */}
           {project.remote && canSync && !locked ? (
@@ -2600,9 +2686,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           )}
         </div>
         <div className="toolbar__mid">
-          {visualFile && (
+          {phone && phoneWide ? phoneSwitch : visualFile && (
             <Segmented
-              className="toolbar__wide"
+              className="toolbar__mode"
               label="Editing mode"
               testId="mode-toggle"
               value={mode}
@@ -2677,14 +2763,15 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             </div>}
             {asGuest && <button className="btn toolbar__wide" onClick={leaveAsGuest} data-testid="guest-leave" data-tip="Stop being a guest in this project">Leave project</button>}
             <button
-              className="btn btn--ghost toolbar__more"
+              className="btn btn--ghost btn--icon toolbar__more"
               onClick={(e) => setMoreOpen({ keyboard: e.detail === 0 })}
-              aria-label="More"
+              aria-label={openThreads ? `More, ${openThreads} open comment thread${openThreads === 1 ? '' : 's'}` : 'More'}
               aria-haspopup="dialog"
               data-tip="More"
               data-testid="toolbar-more"
             >
               <IconEllipsis />
+              {openThreads > 0 && <span className="toolbar__more-dot" aria-hidden="true" data-testid="toolbar-more-dot" />}
             </button>
           </div>
         </div>
@@ -2695,23 +2782,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           testId="toolbar-more-sheet"
           keyboard={moreOpen.keyboard}
           onClose={() => setMoreOpen(null)}
-          items={[
-            { id: 'palette', label: 'Search files and commands', onSelect: () => setPaletteOpen(true), testId: 'more-palette' },
-            { id: 'files', label: sidebarHidden ? 'Show files' : 'Hide files', onSelect: () => setSidebarHidden((h) => !h), testId: 'sidebar-toggle' },
-            shown === 'pdf'
-              ? { id: 'show-editor', label: 'Show the editor', onSelect: () => revealRef.current('editor'), testId: 'more-show-editor' }
-              : { id: 'show-pdf', label: 'Show the PDF', onSelect: () => revealRef.current('pdf'), testId: 'more-show-pdf' },
-            ...(visualFile ? [
-              { id: 'mode', label: mode === 'visual' ? 'Switch to Source editing' : 'Switch to Visual editing', onSelect: () => switchMode(mode === 'visual' ? 'source' : 'visual'), testId: 'more-mode' } as MenuEntry,
-            ] : []),
-            { kind: 'separator' },
-            ...(!noComments ? [{ id: 'comment', label: 'Comment on the selection', onSelect: startComment, testId: 'more-comment' } as MenuEntry] : []),
-            { id: 'share', label: 'Share…', onSelect: () => setShareOpen(true), testId: 'more-share' },
-            ...(!asGuest ? [{ id: 'presubmission', label: 'Check before submission…', onSelect: () => setPresubOpen(true), testId: 'more-presubmission' } as MenuEntry] : []),
-            { id: 'settings', label: 'Settings…', onSelect: () => setSettingsOpen(true), testId: 'more-settings' },
-            ...(asGuest ? [{ id: 'leave', label: 'Leave project…', onSelect: leaveAsGuest, testId: 'more-guest-leave' } as MenuEntry] : []),
-            ...(users.length > 1 ? [{ kind: 'hint', label: `Here now: ${users.map((u) => u.name).join(', ')}`, testId: 'more-presence', standalone: true } as MenuEntry] : []),
-          ]}
+          details
+          items={moreItems()}
         />
       )}
 
@@ -2749,6 +2821,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           aria-label="Sidebar"
           data-testid="sidebar"
           style={{ '--sidebar-w': `${sidebarWidth}px` } as CSSProperties}
+          onKeyDown={phone && !sidebarHidden ? drawerKeys : undefined}
         >
           <div className="sidebar__tabs" role="tablist" ref={tabRowRef}>
             <button
@@ -3015,7 +3088,22 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           {/* The open files are the header, beside the sidebar's tabs and the
               preview's header: one band, one rule across the window. */}
           <div className="pane__header editor-head">
-            <FileTabs tabs={tabs} active={activeFile} onSelect={openFile} onClose={closeTab} />
+            {phone ? (
+              // a phone has no room for tabs: the open file's name is the way to the others
+              <button
+                type="button"
+                className="phone-file"
+                onClick={() => { setTab('files'); setSidebar(false); }}
+                aria-label={activeFile ? `${activeFile}. Show the files` : 'Show the files'}
+                aria-expanded={!sidebarHidden}
+                aria-controls="editor-sidebar"
+                data-testid="phone-files"
+              >
+                <IconFile />
+                {activeFile ? <TabLabel path={activeFile} testId="active-file" /> : <span className="file-tab__label">Files</span>}
+                <IconChevronDown size="s" />
+              </button>
+            ) : <FileTabs tabs={tabs} active={activeFile} onSelect={openFile} onClose={closeTab} />}
             {activeFile && !previewing && paneMode === 'visual' && editorWide && <FormatToolbar target={codeRef} state={formatState} outlineShown={outlineShown} />}
             {activeFile && !previewing && sync?.key === paneKey && <SyncStatus state={sync.state} readOnly={locked} />}
             {activeFile && !previewing && shown === 'editor' && typesetShort}
@@ -3030,7 +3118,6 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 <IconSearch />
               </button>
             )}
-            {phone && shown !== 'pdf' && phoneSwitch}
           </div>
           {activeFile && previewing ? (
             <FilePreview key={`${id}::${branch}::${activeFile}`} projectId={id} branch={branch} path={activeFile} entry={activeEntry} />
@@ -3437,7 +3524,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               </MenuButton>
             </div>
             {phone && (
-              // a phone's row holds the status, the page and the Editor/PDF switch: the other controls are in here
+              // a phone's row holds the status and the page: the other controls are in here
               <MenuButton
                 className="btn btn--ghost btn--small pdf-more"
                 label="PDF options"
@@ -3468,7 +3555,6 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 <IconEllipsis />
               </MenuButton>
             )}
-            {phone && shown === 'pdf' && phoneSwitch}
           </div>
           <PdfPane
             ref={pdfRef}
@@ -3505,6 +3591,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           />
         </section>
       </div>
+      {phone && !phoneWide && <nav className="phone-bar" aria-label="View" data-testid="phone-bar">{phoneSwitch}</nav>}
 
       {/* The run's outcome, for a screen reader: never "Typesetting…"; an
           auto-typeset only when its outcome changes, a run someone asked for
@@ -3677,10 +3764,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 /** The editor's frame while the project loads: the toolbar with Back, the
  *  sidebar, both pane headers and their rules, with grey bars where the
  *  name, the files and the lines will be. Nothing moves or shimmers. */
-function EditorFrame({ sidebar, preview, editor, pdfWidth, sidebarWidth, onBack }: { sidebar: boolean; preview: boolean; editor: boolean; pdfWidth: number; sidebarWidth: number; onBack(): void }) {
+function EditorFrame({ phone, sidebar, preview, editor, pdfWidth, sidebarWidth, onBack }: { phone: boolean; sidebar: boolean; preview: boolean; editor: boolean; pdfWidth: number; sidebarWidth: number; onBack(): void }) {
   const bars = (n: number, cls: string) => Array.from({ length: n }, (_, i) => <span key={i} className={`skeleton ${cls}`} />);
   return (
-    <div className="editor-shell editor-frame" aria-busy="true" data-testid="editor-loading">
+    <div className={`editor-shell editor-frame${phone ? ' editor-shell--phone' : ''}`} aria-busy="true" data-testid="editor-loading">
       <p className="visually-hidden" role="status">Opening project…</p>
       <header className="toolbar" aria-label="Project toolbar">
         <div className="toolbar__lead">

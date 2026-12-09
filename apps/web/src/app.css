@@ -922,6 +922,8 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 .branch-menu__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .branch-menu__new { display: flex; gap: 4px; padding: 2px 4px; }
 .branch-menu__new .input { flex: 1; min-width: 0; height: var(--control-m); font-size: var(--text-m); }
+/* the name and Create share a row: one height under a finger */
+@media (pointer: coarse) { .branch-menu__new :is(.input, .btn) { height: var(--control-h); } }
 .branch-menu__repo { display: flex; align-items: center; gap: 8px; padding: 6px 8px; color: var(--text); font-size: var(--text-s); line-height: var(--lh-s); font-weight: 600; text-decoration: none; border-radius: var(--radius-s); }
 .branch-menu__repo > span:first-of-type { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { a.branch-menu__repo:hover { background: var(--bg-hover); } }
@@ -1023,13 +1025,30 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 .agent-token:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-halo); }
 .field__error { color: var(--error); font-size: var(--text-s); line-height: var(--lh-s); margin: -4px 0 8px; }
 .input[aria-invalid="true"] { border-color: var(--error); }
-/* thumbs: a 24px button is a miss waiting to happen; the glyphs keep their size */
+/* thumbs: a 24px button is a miss waiting to happen; the glyphs keep their
+   size. A field is as tall as the buttons beside it, so a row has one
+   control height (44px on a phone, 36px above it). */
 @media (pointer: coarse) {
   .btn { height: var(--control-h); }
   .btn--icon { width: var(--control-h); }
   .btn--small { height: 36px; }
+  .input { height: var(--control-h); }
+  textarea.input { min-height: var(--control-h); }
   .login__input, .login__submit, .login__oauth { height: 44px; }
   .toast__actions .btn { min-width: 40px; height: 40px; justify-content: center; }
+  /* A button drawn under 44px is 44px to a finger: its ::after takes the
+     rest. :where() so a button placed absolutely keeps its own position. */
+  :where(.btn) { position: relative; }
+  .btn--small::after { content: ''; position: absolute; inset: -5px -1px; }
+}
+/* above a phone's width the controls are drawn at 36px (theme.css) */
+@media (pointer: coarse) and (min-width: 641px) {
+  /* inset counts from inside the 1px border: -5px makes a 36px button 44px */
+  .btn::after, .split__main::after, .split__more::after { content: ''; position: absolute; inset: -5px -1px; }
+  .branch-pill::after, .palette-trigger::after { content: ''; position: absolute; inset: -4px 0; }
+  .palette-trigger { position: relative; }
+  /* Typeset's options: a 36px square beside it, not a 28px sliver */
+  .split__more { width: 36px; }
 }
 /* the bare rows Share and Git access still use */
 .settings__label { color: var(--text-2); }
@@ -1485,6 +1504,7 @@ a.settings-row__value { color: var(--accent-text); }
    no button is squeezed or pushed out, Typeset least of all. */
 :is(.toolbar__lead, .toolbar__trail, .toolbar__group) > * { flex-shrink: 0; }
 .toolbar .toolbar__name { flex-shrink: 1; }
+@media (max-width: 1100px) { .toolbar .toolbar__name { max-width: 240px; } }
 .toolbar .palette-trigger { flex-shrink: 1; }
 /* the field gives way first, down to 120px, so the mode stays centred; up to 260px with room */
 .toolbar__trail > .palette-trigger { width: auto; flex: 1 1 260px; min-width: 120px; max-width: 260px; }
@@ -1516,11 +1536,8 @@ a.settings-row__value { color: var(--accent-text); }
 .branch-pill__counts { display: flex; gap: 4px; color: var(--text-2); font-variant-numeric: tabular-nums; }
 /* A phone has no room for a 300px panel hanging from the pill: it spans the
    screen under the toolbar, above the sidebar overlay and its scrim. */
-@media (max-width: 640px) {
-  .toolbar { position: relative; z-index: 31; }
-  .branch { position: static; }
-  .branch-menu { top: calc(100% + 4px); left: 8px; right: 8px; width: auto; max-height: 70dvh; overflow-y: auto; }
-}
+.editor-shell--phone .branch { position: static; }
+.editor-shell--phone .branch-menu { top: calc(100% + 4px); left: 8px; right: 8px; width: auto; max-height: 70dvh; overflow-y: auto; }
 
 .presence { display: flex; align-items: center; padding: 2px; }
 button.presence__avatar { padding: 0; cursor: pointer; font-family: inherit; position: relative; }
@@ -1557,7 +1574,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
    back at once and where it was; the preview's pages stay laid out. */
 .pane.pane--away { position: absolute; top: 0; bottom: 0; right: 0; visibility: hidden; pointer-events: none; }
 .pane--editor.pane--away { left: 0; }
-@media (max-width: 640px) { .pane--away { left: 0; } }
+.editor-shell--phone .pane--away { left: 0; }
 
 .pane { background: var(--bg-panel); min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .pane + .pane { border-left: 1px solid var(--hairline); }
@@ -1735,9 +1752,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
    editor beside it folds it, and it is as tall as the workspace under the
    toolbar, not the window. */
 .sidebar-scrim { display: none; }
-@media (max-width: 640px) {
-  .sidebar-scrim { display: block; position: absolute; inset: 0; z-index: 29; background: var(--scrim); }
-}
+.editor-shell--phone .sidebar-scrim { display: block; position: absolute; inset: 0; z-index: 29; background: var(--scrim-drawer); }
 
 /* file tree */
 .tree__item {
@@ -2200,6 +2215,8 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 }
 .panel:has(.filetree--drag[data-drop="move"])::after { content: 'Drop to move to the top level'; }
 .filetree__hint { margin: var(--space-3) var(--space-2) var(--space-1); color: var(--text-3); font-size: var(--text-s); line-height: var(--lh-s); }
+/* nothing to drag files from on a touch screen */
+@media (hover: none) { .filetree__hint { display: none; } }
 .pdf-empty {
   position: absolute;
   inset: 0;
@@ -2523,23 +2540,21 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 @media (prefers-reduced-motion: reduce) { .errors__chev { transition: none; } }
 /* A phone: the header reads at 15px, a row is a 44px target whose message
    wraps to three lines, and the list takes up to half the screen. */
-@media (max-width: 640px) {
-  .errors, .errors[data-open="true"]:not(.errors--memory), .errors--sized[data-open="true"] { height: auto; max-height: 50dvh; }
-  .errors__head { min-height: 44px; font-size: var(--text-l); line-height: var(--lh-l); }
-  .errors__count { overflow: hidden; text-overflow: ellipsis; }
-  .errors__more { width: 44px; height: 44px; }
-  /* the location goes under the message, the hint keeps two lines */
-  .errors__row, .errors__jump { grid-template-columns: 16px minmax(0, 1fr); }
-  .errors__line { grid-column: 2; justify-self: start; }
-  .errors__hint { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .errors__group { min-height: 44px; }
-  .errors__row { min-height: 44px; align-items: start; padding-top: var(--space-3); padding-bottom: var(--space-3); }
-  .errors__row--warning, .errors__row--offer { padding-top: 0; padding-bottom: 0; }
-  .errors__jump { min-height: 44px; padding: var(--space-3) 0; align-items: start; }
-  .errors__msg { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
-  .errors__actions .btn, .errors__ignore, .errors__offer { min-height: 44px; }
-  .errors__toggle { min-width: 0; overflow: hidden; min-height: 44px; align-items: center; }
-}
+.editor-shell--phone .errors, .editor-shell--phone .errors[data-open="true"]:not(.errors--memory), .editor-shell--phone .errors--sized[data-open="true"] { height: auto; max-height: 50dvh; }
+.editor-shell--phone .errors__head { min-height: 44px; font-size: var(--text-l); line-height: var(--lh-l); }
+.editor-shell--phone .errors__count { overflow: hidden; text-overflow: ellipsis; }
+.editor-shell--phone .errors__more { width: 44px; height: 44px; }
+/* the location goes under the message, the hint keeps two lines */
+.editor-shell--phone .errors__row, .editor-shell--phone .errors__jump { grid-template-columns: 16px minmax(0, 1fr); }
+.editor-shell--phone .errors__line { grid-column: 2; justify-self: start; }
+.editor-shell--phone .errors__hint { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.editor-shell--phone .errors__group { min-height: 44px; }
+.editor-shell--phone .errors__row { min-height: 44px; align-items: start; padding-top: var(--space-3); padding-bottom: var(--space-3); }
+.editor-shell--phone .errors__row--warning, .editor-shell--phone .errors__row--offer { padding-top: 0; padding-bottom: 0; }
+.editor-shell--phone .errors__jump { min-height: 44px; padding: var(--space-3) 0; align-items: start; }
+.editor-shell--phone .errors__msg { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.editor-shell--phone .errors__actions .btn, .editor-shell--phone .errors__ignore, .editor-shell--phone .errors__offer { min-height: 44px; }
+.editor-shell--phone .errors__toggle { min-width: 0; overflow: hidden; min-height: 44px; align-items: center; }
 
 /* resizer */
 .resizer {
@@ -2581,7 +2596,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 }
 /* stylelint-enable aldine/spacing-scale, aldine/height-scale */
 /* a phone shows one pane at a time (the preview is hidden, the sidebar an overlay): nothing to divide */
-@media (max-width: 640px) { .editor-shell .resizer { display: none; } }
+.editor-shell--phone .resizer { display: none; }
 /* the divider stands between the sidebar and the editor, so the editor's
    hairline is no longer drawn by .pane + .pane */
 .resizer--sidebar + .pane { border-left: 1px solid var(--hairline); }
@@ -2617,17 +2632,19 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 }
 .palette-trigger__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; white-space: nowrap; }
 .palette-trigger__label--short { display: none; }
-@media (min-width: 901px) { .palette-trigger { container: palette-trigger / inline-size; } }
+@media (min-width: 1101px) { .palette-trigger { container: palette-trigger / inline-size; } }
 @container palette-trigger (max-width: 250px) {
   .palette-trigger__label--long { display: none; }
   .palette-trigger__label--short { display: block; }
 }
 @media (hover: hover) and (pointer: fine) { .palette-trigger:hover { background: var(--bg-active); color: var(--text); } }
 .palette-trigger:active { background: var(--bg-active); transition-duration: 0ms; }
-@media (max-width: 900px) {
-  .palette-trigger { width: auto; min-width: 0; padding: 0 8px; }
+/* up to 1100px the field is its glass, a square button: the name gets the room */
+@media (max-width: 1100px) {
+  .toolbar__trail > .palette-trigger { flex: none; width: var(--control-m); min-width: 0; padding: 0; justify-content: center; }
   .palette-trigger__label, .palette-trigger__kbd { display: none; }
 }
+@media (max-width: 1100px) and (pointer: coarse) { .toolbar__trail > .palette-trigger { width: var(--control-h); } }
 /* thumbs: the shell's rows, tabs and pane controls at touch size, like every
    .btn. `.zoom .btn--small` outranks the plain .btn--small rule, so it is
    restated here. */
@@ -2639,11 +2656,15 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   .sidebar__tab--icon, .sidebar__more--icon > .sidebar__tab { width: 40px; flex: 0 1 40px; min-width: 20px; }
   .sidebar__more--icon { flex: 0 1 auto; min-width: 20px; }
   .sidebar__collapse { width: 40px; height: 40px; flex: 0 1 40px; min-width: 28px; }
-  .branch-pill { height: var(--control-h); }
+  .branch-pill { position: relative; height: var(--control-h); }
   .branch-menu .menu__item { min-height: 44px; }
   .palette-trigger { height: var(--control-h); }
   .zoom .btn--small { width: 36px; height: 36px; }
   .pdf-pages__label { height: 36px; }
+  /* the row's … is 36px drawn on the 40px row and answers to the row's edges */
+  .tree__more { top: 2px; right: var(--space-0); width: 36px; height: 36px; }
+  :is(.tree__more, .zoom__label)::after { content: ''; position: absolute; inset: -4px 0; }
+  .zoom__label { position: relative; height: 36px; }
 }
 
 .palette {
@@ -2769,6 +2790,10 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 @media (max-width: 640px) {
   .toast { flex-wrap: wrap; row-gap: 4px; align-items: center; }
 }
+/* a phone on its side is wider than 640px: a sheet there still puts the toasts at the top */
+html:has(.editor-shell--phone):has(.modal-backdrop:not(.is-leaving) > .modal:not(.modal--chrome)) .toasts { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }
+/* the phone's Editor/PDF bar (52px) stays tappable under a toast */
+html:has(.phone-bar) .toasts { bottom: calc(64px + env(safe-area-inset-bottom)); }
 /* A phone's dialog is a sheet with its buttons at the bottom edge, where the
    toasts are: while one is open they show at the top instead. A sheet whose
    only button is the close in its header (settings) keeps them at the bottom. */
@@ -2838,6 +2863,9 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .review__item--active { background: var(--bg-hover); box-shadow: inset 2px 0 0 var(--warn); }
 /* the card over commented text: a floating layer of its own, inside the editor's pane */
 .code-pane .cm-editor .cm-tooltip:is(.cm-comment-tip, .cm-diag-tip) { background: var(--material-pop); backdrop-filter: var(--material-blur); -webkit-backdrop-filter: var(--material-blur); border: 0; border-radius: var(--radius-l); box-shadow: var(--shadow-menu); }
+/* A card that hangs from the caret never draws over a sheet or a phone's open drawer. */
+html:has(.modal-backdrop .action-sheet) .code-pane .cm-tooltip:is(.cm-comment-tip, .cm-diag-tip),
+.editor-shell--phone:has(.sidebar:not(.sidebar--hidden)) .code-pane .cm-tooltip:is(.cm-comment-tip, .cm-diag-tip) { visibility: hidden; }
 .cm-comment-tip { padding: var(--space-2) var(--space-3); max-width: 320px; font-family: var(--font-ui); font-size: var(--text-s); line-height: var(--lh-s); display: grid; gap: var(--space-2); }
 .cm-comment-tip__item { display: grid; gap: var(--space-1h); justify-items: start; }
 .cm-comment-tip__item + .cm-comment-tip__item { border-top: 1px solid var(--hairline); padding-top: var(--space-2); }
@@ -3150,59 +3178,82 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
    clipped the last tabs on wider system fonts and at browser zoom, with no
    hint that more existed (#59). Each tab stretches to fill its row. */
 
-/* responsive: below 900px the toolbar wraps instead of pushing its buttons
-   off the edge; the dividers stay, so the panes can still be resized */
+/* Compact, up to 900px (a tablet upright, a narrow window): the bar never
+   wraps. It keeps back, the sidebar toggle, the name, the branch, the editing
+   mode and Typeset; search, people, Share, Settings, Comment and the layout
+   are in the "…" sheet. The name gives way first. */
+.toolbar__more { display: none; position: relative; }
+/* open comment threads wait in the sheet */
+.toolbar__more-dot { position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-fill); box-shadow: 0 0 0 2px var(--bg-toolbar); pointer-events: none; }
 @media (max-width: 900px) {
-  .toolbar { display: flex; flex-wrap: wrap; height: auto; gap: 4px 8px; padding-top: 6px; padding-bottom: 6px; }
-  .toolbar__lead, .toolbar__mid, .toolbar__trail, .toolbar__group, .toolbar__presence { display: contents; }
-  /* the editing mode stays beside the branch; the actions go to the end of the row */
-  .toolbar__mid::after { content: ''; flex: 1; }
-  .toolbar__trail > .palette-trigger { flex: none; width: auto; min-width: 0; }
-  .toolbar__name { max-width: 40vw; }
-}
-/* A phone keeps back, the name, the branch and Typeset in one row; the rest
-   is in the "…" sheet. The pill and the name give way to keep Typeset in. */
-.toolbar__more { display: none; }
-@media (max-width: 640px) {
-  .toolbar { flex-wrap: nowrap; }
+  .toolbar { grid-template-columns: minmax(0, 1fr) auto auto; }
   .toolbar .toolbar__wide, .toolbar .palette-trigger, .toolbar .presence { display: none; }
-  .toolbar__lead > .branch { flex-shrink: 1; }
   .toolbar__more { display: inline-flex; }
 }
-@media (max-width: 640px) {
-  .sidebar { position: absolute; z-index: 30; height: 100%; width: calc(100vw - 40px); box-shadow: var(--shadow-dialog); }
-}
+/* A phone, upright or on its side: back, the name, Typeset and "…". The
+   branch is in the sheet (its menu still hangs under the bar) and named
+   under the title when it is not main; Typeset's options are in the sheet. */
+/* above the drawer and its scrim, for the branch menu hanging from it */
+.editor-shell--phone .toolbar { position: relative; z-index: 31; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: var(--space-2); }
+.editor-shell--phone .toolbar .toolbar__wide, .editor-shell--phone .toolbar .toolbar__mode,
+.editor-shell--phone .toolbar .palette-trigger, .editor-shell--phone .toolbar .presence { display: none; }
+.editor-shell--phone .toolbar__more { display: inline-flex; }
+.editor-shell--phone .toolbar__lead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: var(--space-1); }
+.editor-shell--phone .toolbar__lead > :first-child { grid-row: 1 / span 2; }
+.editor-shell--phone .toolbar__lead > .branch { grid-column: 3; grid-row: 1 / span 2; }
+.editor-shell--phone .toolbar__name { grid-column: 2; grid-row: 1 / span 2; justify-self: start; max-width: 100%; font-size: var(--text-l); line-height: var(--lh-l); }
+.editor-shell--phone .toolbar__name:has(+ .toolbar__branch-line) { grid-row: 1; padding-top: 0; padding-bottom: 0; }
+.editor-shell--phone .toolbar .branch-pill { display: none; }
+.toolbar__branch-line { grid-column: 2; grid-row: 2; min-width: 0; padding: 0 var(--space-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: var(--text-xs); line-height: var(--lh-xs); }
+.editor-shell--phone .split__more { display: none; }
+.editor-shell--phone .split__main { border-radius: var(--radius-sm); }
+/* sideways, the Editor/PDF switch is in the bar's middle, on its centre */
+.editor-shell--phone .toolbar:has(> .toolbar__mid > .phone-switch) { grid-template-columns: minmax(0, 1fr) auto minmax(min-content, 1fr); }
+
+/* The phone's sidebar is a drawer over the code: at most 320px, and the
+   dimmed rest of the screen reads as "tap to close". */
+/* the drawer's top edge would cut a tab's count in half */
+.editor-shell--phone .sidebar__badge { top: 2px; }
+.editor-shell--phone .sidebar { position: absolute; z-index: 30; height: 100%; width: min(320px, calc(100vw - 56px)); box-shadow: var(--shadow-dialog); }
+
+/* Editor or PDF: one switch that neither pane owns, 160 x 36 drawn and 44px
+   to a finger. Upright it has a bar of its own under the panes. */
+.phone-bar { flex: none; display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 var(--bar-inset) env(safe-area-inset-bottom); border-top: 1px solid var(--hairline); background: var(--bg-chrome); }
+.seg.phone-switch { width: 160px; height: 36px; }
+.phone-switch .seg__btn { flex: 1 1 0; padding: 0 var(--space-2); font-weight: 600; }
+@media (pointer: coarse) { .phone-switch .seg__btn::after { content: ''; position: absolute; inset: -4px 0; } }
+
+/* The open file's name is the way to the others: a 44px button that opens the drawer on Files. */
+.phone-file { display: inline-flex; flex: 1 1 auto; align-items: center; gap: var(--space-1h); min-width: 0; min-height: 44px; padding: 0 var(--space-2) 0 var(--bar-inset); border: 0; background: transparent; color: var(--text); font: 500 var(--text-m)/var(--lh-m) var(--font-ui); cursor: pointer; }
+.phone-file > svg { flex: none; color: var(--text-3); }
+.phone-file:active { background: var(--bg-active); }
+.phone-file:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* where the preview is not on screen: the typeset's state, a click shows the PDF */
 .typeset-short { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; color: var(--text-2); font: inherit; padding: 2px 4px; border-radius: var(--radius-s); cursor: pointer; white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { .typeset-short:hover { color: var(--text); background: var(--bg-hover); } }
 .pane__find { width: var(--control-s); padding: 0; justify-content: center; }
-.phone-switch .seg__btn { padding: 0 8px; }
 /* One row on a phone, Visual's formatting buttons aside: the file's name
    and the two states give way to Find and the switch. */
-@media (max-width: 640px) {
-  .pane--editor > .editor-head > :is(.sync-status, .typeset-short) {
-    display: inline-block; flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
-  .editor-head .dot { display: inline-block; vertical-align: 1px; }
-  /* a clean typeset is its dot; the label says the rest */
-  .typeset-short--ok .typeset-short__text { display: none; }
-  .typeset-short { min-width: 24px; text-align: center; }
+.editor-shell--phone .pane--editor > .editor-head > :is(.sync-status, .typeset-short) {
+  display: inline-block; flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.editor-shell--phone .editor-head .dot { display: inline-block; vertical-align: 1px; }
+/* a clean typeset is its dot; the label says the rest */
+.editor-shell--phone .typeset-short--ok .typeset-short__text { display: none; }
+.editor-shell--phone .typeset-short { min-width: 24px; text-align: center; }
 /* A phone's PDF row has room for the status, the page, the … menu and the
    Editor/PDF switch; the menu holds the jumps, the zoom, Dark pages,
    Download and Typeset as you type. */
 .pdf-more { width: 24px; padding: 0; justify-content: center; }
-@media (max-width: 640px) {
-  .pane--preview > .pane__header :is(.pdf-head__sync, .zoom, .pdf-head__file) { display: none; }
-  /* a phone's row has no room for a held slot or the Auto suffix; the status is its dot */
-  .pdf-status__slot { min-width: 0; }
-  .pdf-status__auto { display: none; }
-  .pdf-empty__keys { display: none; }
-  /* the same inset as the editor's header: the Editor/PDF switch stays put between the two */
-  .pane--preview > .pane__header { padding: 0 var(--bar-inset); }
-  .workspace { overflow-x: clip; }
-}
+.editor-shell--phone .pane--preview > .pane__header :is(.pdf-head__sync, .zoom, .pdf-head__file) { display: none; }
+/* a phone's row has no room for a held slot or the Auto suffix; the status is its dot */
+.editor-shell--phone .pdf-status__slot { min-width: 0; }
+.editor-shell--phone .pdf-status__auto { display: none; }
+.editor-shell--phone .pdf-empty__keys { display: none; }
+/* the same inset as the editor's header: the Editor/PDF switch stays put between the two */
+.editor-shell--phone .pane--preview > .pane__header { padding: 0 var(--bar-inset); }
+.editor-shell--phone .workspace { overflow-x: clip; }
 /* icon segments: 32x28 targets around a 28x24 thumb */
 .layout-toggle .seg__btn { width: 32px; padding: 0; }
 @media (pointer: coarse) { .pane__find { width: 40px; height: 40px; } }
@@ -3542,10 +3593,8 @@ button.admin-list__row:active { background: var(--bg-hover); }
 .pane__toolrow:has(> .fmt) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .pane__toolrow:has(> .fmt)::-webkit-scrollbar { display: none; }
 .pane__toolrow > .fmt { flex: none; margin-left: 0; }
-@media (max-width: 640px) {
-  .pane__toolrow:has(> .fmt) { min-height: 44px; mask-image: linear-gradient(to left, transparent, #000 16px); }
-  .pane__toolrow > .fmt { padding-right: var(--space-4); }
-}
+.editor-shell--phone .pane__toolrow:has(> .fmt) { min-height: 44px; mask-image: linear-gradient(to left, transparent, #000 16px); }
+.editor-shell--phone .pane__toolrow > .fmt { padding-right: var(--space-4); }
 
 /* The frame while a project loads: still bars where the content will be. */
 .editor-frame .skeleton { display: block; border-radius: var(--radius-s); background: var(--bg-hover); }

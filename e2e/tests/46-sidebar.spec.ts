@@ -160,6 +160,8 @@ test.describe('sidebar', () => {
     const id = await createProject(request, 'Sidebar Narrow');
     try {
       await page.addInitScript(() => localStorage.setItem('aldine.sidebarWidth', '520'));
+      // chosen open: until then it folds itself up to 1100px
+      await page.addInitScript(() => localStorage.setItem('aldine.sidebarHidden', '0'));
       await openProject(page, id);
       expect(Math.round((await page.getByTestId('sidebar').boundingBox())!.width)).toBe(520);
 
@@ -171,17 +173,17 @@ test.describe('sidebar', () => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await expect.poll(async () => Math.round((await page.getByTestId('sidebar').boundingBox())!.width)).toBe(520);
 
-      // A phone shows the sidebar as an overlay of its own width, with no divider.
+      // A phone shows the sidebar as a drawer of its own width (at most 320px), with no divider.
       await page.setViewportSize({ width: 390, height: 844 });
       await page.reload();
       await page.getByTestId('toolbar-more').click({ timeout: 15_000 });
       await page.getByTestId('toolbar-more-sheet').getByTestId('sidebar-toggle').click();
       await expect(page.getByTestId('tab-files')).toBeVisible();
-      expect(Math.round((await page.getByTestId('sidebar').boundingBox())!.width)).toBe(350);
+      expect(Math.round((await page.getByTestId('sidebar').boundingBox())!.width)).toBe(320);
       await expect(page.getByTestId('sidebar-resizer')).toBeHidden();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     } finally {
-      await page.evaluate(() => localStorage.removeItem('aldine.sidebarWidth')).catch(() => {});
+      await page.evaluate(() => { localStorage.removeItem('aldine.sidebarWidth'); localStorage.removeItem('aldine.sidebarHidden'); }).catch(() => {});
       await cleanup(request, id);
     }
   });

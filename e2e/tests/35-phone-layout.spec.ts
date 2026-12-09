@@ -56,7 +56,8 @@ test.describe('phone layout', () => {
       await phoneMore(page, 'sidebar-toggle'); // "Show files"
       await openSidebarTab(page, 'history');
       const sidebar = await page.locator('.sidebar').boundingBox();
-      expect(sidebar!.width).toBeGreaterThanOrEqual(PHONE.width - 60);
+      // a drawer: up to 320px, the strip beside it left for a tap that closes it
+      expect(Math.round(sidebar!.width)).toBe(Math.min(320, PHONE.width - 56));
       await phoneMore(page, 'sidebar-toggle'); // "Hide files"
 
       // a deep link to a line (the PDF viewer's and Claude's click-through) lands in the same state
