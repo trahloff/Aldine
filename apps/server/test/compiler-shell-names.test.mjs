@@ -107,11 +107,28 @@ try {
       check(fs.existsSync(path.join(dir, '.aldine-out', 'main.pdf')), `${name}: a PDF was written`);
       eq(planted(), [], `${name}: nothing named in the document ran`);
     }
-    // An ordinary bibliography still goes through bibtex.
-    const dir = project('real-bib', { 'main.tex': DOC('See \\cite{key}.\\bibliographystyle{plain}\\bibliography{refs}'), 'refs.bib': bib });
-    const { status, body } = await real('projects/real-bib');
+    // An ordinary bibliography still goes through bibtex, with a main
+    // document whose name holds a quote and brackets (harmless without sh).
+    const root = "l'article [v2].tex";
+    const dir = project('real-bib', { [root]: DOC('See \\cite{key}.\\bibliographystyle{plain}\\bibliography{refs}'), 'refs.bib': bib });
+    const { status, body } = await real('projects/real-bib', root);
     check(status === 200 && body.ok, `an ordinary bibliography typesets (${body.error ?? body.errors?.map((e) => e.message).join('; ')})`);
-    check(fs.readFileSync(path.join(dir, '.aldine-out', 'main.bbl'), 'utf8').includes('An~Author'), 'bibtex ran and resolved the citation');
+    check(fs.readFileSync(path.join(dir, '.aldine-out', "l'article [v2].bbl"), 'utf8').includes('An~Author'), 'bibtex ran and resolved the citation');
+
+    // The control: the same probes under latexmk without LATEXMK_ARGV, run
+    // directly (the service has no switch to drop it). Each must fire, or the
+    // checks above prove nothing.
+    const version = /Version (\d+)\.(\d+)/.exec(spawnSync('latexmk', ['-v'], { encoding: 'utf8' }).stdout ?? '');
+    if (version && (Number(version[1]) > 4 || (Number(version[1]) === 4 && Number(version[2]) >= 87))) {
+      const marks = { 'bibtex-aux': 'pwned-bibtex', 'kpsewhich-bib': 'pwned-kpse', 'aux-pipe': 'pwned-aux', imakeidx: 'pwned-index' };
+      for (const [name, doc] of Object.entries(probes)) {
+        const ctl = project(`control-${name}`, { 'main.tex': doc, 'refs.bib': bib });
+        spawnSync('latexmk', ['-norc', '-pdf', '-interaction=nonstopmode', '-f', '-cd', '-outdir=.aldine-out', './main.tex'], { cwd: ctl, stdio: 'ignore', timeout: 120_000 });
+        check(planted().some((p) => p.startsWith(path.join('data', 'projects', `control-${name}`)) && path.basename(p) === marks[name]), `${name}: without LATEXMK_ARGV the probe fires (control; found ${JSON.stringify(planted())})`);
+      }
+    } else {
+      console.log('compiler-shell-names: control SKIPPED (latexmk older than 4.87)');
+    }
     console.log('compiler-shell-names: recorded and TeX Live runs PASSED');
   }
 } finally {

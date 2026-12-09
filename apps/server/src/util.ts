@@ -116,7 +116,7 @@ export function rootSiblingPath(rootFile: string, name: string): string {
 /** The characters a main document's path segment may use. latexmk puts the
  *  name, in double quotes, into a command string for sh, where ` and $(
  *  still expand; the compiler applies the same rule (apps/compiler/server.js). */
-const ROOT_SEGMENT = /^[\p{L}\p{M}\p{N} ._+@=,()-]+$/u;
+const ROOT_SEGMENT = /^[\p{L}\p{M}\p{N} ._+@=,()'\[\]-]+$/u;
 
 /**
  * Why a value cannot be the project's main document, or null when it can. The
@@ -129,7 +129,7 @@ export function invalidRootFile(rootFile: unknown): string | null {
   if (typeof rootFile !== 'string' || !rootFile.trim()) return 'Main document cannot be empty';
   if (rootFile.includes('..') || rootFile.startsWith('/') || rootFile.startsWith('\\')) return 'Main document must be a path inside the project';
   if (optionLikePath(rootFile)) return 'Main document name cannot start with "-"';
-  if (!rootFile.split('/').every((seg) => ROOT_SEGMENT.test(seg))) return 'Main document name can only use letters, digits, spaces and . _ + @ = , ( ) -';
+  if (!rootFile.split('/').every((seg) => ROOT_SEGMENT.test(seg))) return 'Main document name can only use letters, digits, spaces and . _ + @ = , ( ) [ ] \' -';
   return null;
 }
 

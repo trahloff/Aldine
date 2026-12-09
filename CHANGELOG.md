@@ -646,7 +646,7 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   makeindex, kpsewhich) without a shell, and does not read an .aux file
   whose name holds a pipe or redirection character.
 - Refuse shell metacharacters in the main document's name: each part may use
-  letters, digits, spaces and `. _ + @ = , ( ) -`. A file with another name
+  letters, digits, spaces and `. _ + @ = , ( ) [ ] ' -`. A file with another name
   is not picked as the main document on import or creation, and a project
   whose main document already has one is asked to rename it.
 - Every git command the server runs pins the settings that make git run

@@ -38,12 +38,15 @@ export function branchDir(id: string, branch: string): string {
  *  GIT_HARDENING and assertGitSafe (gitguard.ts): the repository's own
  *  config and hooks are writable from the compiler. */
 export function git(dir: string): SimpleGit {
-  // Refused: every command rejects, as a failing git command would. Not a
-  // synchronous throw, which would escape callers that only handle rejections.
-  try { assertGitSafe(dir); } catch (err) {
-    return new Proxy({} as SimpleGit, { get: (_t, prop) => (prop === 'then' ? undefined : () => Promise.reject(err)) });
-  }
-  return simpleGit({ baseDir: dir, config: ['core.symlinks=false', ...GIT_HARDENING], allowConfig: ['core.symlinks', ...GIT_HARDENING_KEYS], allowEnvironment: ['GIT_CEILING_DIRECTORIES'] });
+  const g = simpleGit({ baseDir: dir, config: ['core.symlinks=false', ...GIT_HARDENING], allowConfig: ['core.symlinks', ...GIT_HARDENING_KEYS], allowEnvironment: ['GIT_CEILING_DIRECTORIES'] });
+  // The check runs right before each spawn, not once here: callers reuse one
+  // instance for several commands, and the repository can change in between.
+  // simple-git has no public per-command hook; its plugin store is what its
+  // own options use. A throw there rejects that command only.
+  const plugins = (g as unknown as { _plugins?: { append?: (type: string, action: (args: string[]) => string[]) => unknown } })._plugins;
+  if (typeof plugins?.append !== 'function') throw new Error('simple-git has no plugin store: the per-command repository check cannot be installed');
+  plugins.append('spawn.args', (args) => { assertGitSafe(dir); return args; });
+  return g;
 }
 
 /** Throws 'project not found' when absent, preserving the try/catch semantics at call sites. */

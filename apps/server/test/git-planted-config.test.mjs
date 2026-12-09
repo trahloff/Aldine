@@ -123,6 +123,28 @@ try {
   fs.writeFileSync(path.join(wt, '.git'), dotGit);
   eq(gitDirIssue(wt), null, 'restored, it passes');
 
+  // A simple-git object built while the repository was clean and reused after
+  // a filter driver was planted: the check runs before each command, not once.
+  const reused = store.git(dir);
+  await reused.status();
+  const filter = path.join(tmp, 'filter.sh');
+  fs.writeFileSync(filter, `#!/bin/sh\necho filter >> '${marker}'\ncat\n`, { mode: 0o755 });
+  sh(['config', 'filter.x.clean', filter], dir);
+  fs.writeFileSync(path.join(gitDir, 'info', 'attributes'), '* filter=x\n');
+  fs.writeFileSync(path.join(dir, 'main.tex'), 'filtered edit\n');
+  const reusedErr = await refusal(() => reused.add(['-A']));
+  check(/its config sets "filter\.x\.clean"/.test(reusedErr), `a reused instance refuses once filter.x.clean appears (got ${JSON.stringify(reusedErr)})`);
+  const plumbErr = await refusal(() => gitops.workingTreeId(meta.id, 'main'));
+  check(/filter\.x\.clean/.test(plumbErr), `the plumbing path refuses it too (got ${JSON.stringify(plumbErr)})`);
+  eq(ran(), '', 'the planted filter did not run');
+  sh(['add', '-A'], dir);
+  check(ran().includes('filter'), `plain git runs the filter (control; got ${JSON.stringify(ran())})`);
+  fs.rmSync(marker, { force: true });
+  sh(['config', '--unset', 'filter.x.clean'], dir);
+  fs.rmSync(path.join(gitDir, 'info', 'attributes'));
+  await reused.status();
+  eq(ran(), '', 'the same instance works again once the filter is gone');
+
   eq(ran(), '', 'nothing planted ran at any point');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

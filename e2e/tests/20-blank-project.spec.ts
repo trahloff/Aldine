@@ -108,7 +108,7 @@ test.describe('blank project', () => {
 
       const patch = await request.patch(`/api/projects/${id}`, { data: { rootFile: bad } });
       expect(patch.status()).toBe(400);
-      expect((await patch.json()).error).toBe('Main document name can only use letters, digits, spaces and . _ + @ = , ( ) -');
+      expect((await patch.json()).error).toBe('Main document name can only use letters, digits, spaces and . _ + @ = , ( ) [ ] \' -');
 
       const compile = await request.post(`/api/projects/${id}/compile`, { data: { branch: 'main' } });
       expect(compile.status()).toBe(400);

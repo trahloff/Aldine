@@ -11,7 +11,7 @@ import { check, eq } from './assert.mjs';
 const { invalidRootFile: serverGuard } = await import('../src/util.ts');
 const { invalidRootFile: compilerGuard, parseLog } = createRequire(import.meta.url)('../../compiler/server.js');
 
-const accepted = ['main.tex', 'paper/main.tex', 'MAIN.TEX', 'my-paper.tex', 'src/v2-final.tex', 'thesis.ltx', 'Über die Arbeit.tex', 'Kapitel 1/Einführung (v2).tex', '論文.tex', 'cafe\u0301.tex', 'a+b_c@d=e,f.tex'];
+const accepted = ['main.tex', 'paper/main.tex', 'MAIN.TEX', 'my-paper.tex', 'src/v2-final.tex', 'thesis.ltx', 'Über die Arbeit.tex', 'Kapitel 1/Einführung (v2).tex', '論文.tex', 'cafe\u0301.tex', 'a+b_c@d=e,f.tex', "l'article [v2].tex"];
 const refused = [
   '-pdflatex=touch /tmp/x #.tex',
   '--version',
@@ -25,7 +25,6 @@ const refused = [
   '$(touch pwned).tex',
   'paper/$(id).tex',
   'a"b.tex',
-  "a'b.tex",
   'a;b.tex',
   'a|b.tex',
   'a&b.tex',

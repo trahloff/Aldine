@@ -46,7 +46,7 @@ try {
   const old = await store.createProject('Old', { 'main.tex': DOC, [bad]: DOC });
   await store.writeMeta({ ...(await store.readMeta(old.id)), rootFile: bad });
   const oldErr = await error(compileProject(old.id, 'main'));
-  eq(oldErr, 'Rename the main document: its name can only use letters, digits, spaces and . _ + @ = , ( ) -', 'an existing refused main document gets the rename message, not a crash');
+  eq(oldErr, 'Rename the main document: its name can only use letters, digits, spaces and . _ + @ = , ( ) [ ] \' -', 'an existing refused main document gets the rename message, not a crash');
 
   eq(fs.readdirSync(store.repoDir(old.id)).filter((f) => f.startsWith('pwned')), [], 'nothing ran');
 } finally {

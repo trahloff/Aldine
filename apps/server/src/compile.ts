@@ -373,7 +373,7 @@ async function runCompileInner(projectId: string, branch: string, agent: boolean
     const root = detectRoot(projectId, branch);
     if (!root) {
       const refused = refusedRootCandidate(projectId, branch);
-      if (refused) throw new Error(`Rename the main document: ${refused} cannot be typeset, a main document's name can only use letters, digits, spaces and . _ + @ = , ( ) -`);
+      if (refused) throw new Error(`Rename the main document: ${refused} cannot be typeset, a main document's name can only use letters, digits, spaces and . _ + @ = , ( ) [ ] ' -`);
       throw new Error('No .tex file to typeset. Create one to start writing.');
     }
     meta.rootFile = root;

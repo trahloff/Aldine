@@ -36,6 +36,7 @@ export const GIT_HARDENING = [
   'commit.gpgSign=false',
   'tag.gpgSign=false',
   'log.showSignature=false',
+  'core.askPass=true',
   'protocol.ext.allow=never',
 ] as const;
 
@@ -57,7 +58,9 @@ const CONFIG_KEYS: RegExp[] = [
 ];
 
 const configVerdicts = new Map<string, { stamp: string; issue: string | null }>();
-const logged = new Set<string>();
+/** Last time each folder and reason was logged: once a minute, not once ever. */
+const logged = new Map<string, number>();
+const LOG_EVERY_MS = 60_000;
 
 function within(child: string, parent: string): boolean {
   return child === parent || child.startsWith(parent + path.sep);
@@ -145,14 +148,15 @@ export function gitDirIssue(dir: string): string | null {
   return configIssue(path.join(commonDir, 'config')) ?? hooksIssue(path.join(commonDir, 'hooks'));
 }
 
-/** Throws, and logs once per folder and reason, when git must not run in `dir`. */
+/** Throws, and logs at most once a minute per folder and reason, when git must not run in `dir`. */
 export function assertGitSafe(dir: string): void {
   const issue = gitDirIssue(dir);
   if (!issue) return;
   const rel = path.relative(config.dataDir, path.resolve(dir));
   const key = `${rel}\0${issue}`;
-  if (!logged.has(key)) {
-    logged.add(key);
+  const now = Date.now();
+  if (now - (logged.get(key) ?? -Infinity) >= LOG_EVERY_MS) {
+    logged.set(key, now);
     console.error(`[git] refusing to run git in ${rel}: ${issue}`);
   }
   throw new Error(`Refusing to run git in this project: ${issue}. Ask the server's operator to check the repository.`);

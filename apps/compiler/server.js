@@ -425,13 +425,13 @@ async function compile(body) {
  * second lock. The server's invalidRootFile (apps/server/src/util.ts) keeps
  * the same rule.
  */
-const ROOT_SEGMENT = /^[\p{L}\p{M}\p{N} ._+@=,()-]+$/u;
+const ROOT_SEGMENT = /^[\p{L}\p{M}\p{N} ._+@=,()'\[\]-]+$/u;
 /** Why rootFile cannot be typeset, or null. */
 function rootFileProblem(rootFile) {
   if (typeof rootFile !== 'string' || !rootFile) return 'invalid rootFile';
   if (rootFile.includes('..') || path.isAbsolute(rootFile)) return 'invalid rootFile';
   if (rootFile.split(/[\\/]/).some((seg) => seg.startsWith('-'))) return 'Rename the main document: its name cannot start with "-"';
-  if (!rootFile.split('/').every((seg) => ROOT_SEGMENT.test(seg))) return 'Rename the main document: its name can only use letters, digits, spaces and . _ + @ = , ( ) -';
+  if (!rootFile.split('/').every((seg) => ROOT_SEGMENT.test(seg))) return 'Rename the main document: its name can only use letters, digits, spaces and . _ + @ = , ( ) [ ] \' -';
   return null;
 }
 function invalidRootFile(rootFile) {
