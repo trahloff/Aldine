@@ -1,22 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../api';
 import { useAuth } from '../Auth';
 import { useDialogs } from '../Dialogs';
 import { useToast } from '../Toast';
 import type { MyInvitation } from '../../util/invites';
+import { Initial } from './Initial';
 
-/** Invitations to the signed-in account's confirmed address or ORCID iD,
- *  answered in place. This is where an invitation reaches its person when
- *  the server sends no email: signing in with the invited address is enough. */
-export default function InvitationsStrip({ onAccepted, refresh = 0 }: { onAccepted(): void; /** Bumped to fetch the list again. */ refresh?: number }) {
+/** Invitations to the signed-in account's confirmed address or ORCID iD.
+ *  This is where an invitation reaches its person when the server sends no
+ *  email: signing in with the invited address is enough. */
+export function useMyInvitations(refresh: number) {
   const { user } = useAuth();
-  const navigate = useNavigate();
-  const dialogs = useDialogs();
-  const toast = useToast();
   const [items, setItems] = useState<MyInvitation[]>([]);
-  const [busy, setBusy] = useState<string | null>(null);
-
   useEffect(() => {
     if (!user) { setItems([]); return; }
     let cancelled = false;
@@ -24,10 +20,17 @@ export default function InvitationsStrip({ onAccepted, refresh = 0 }: { onAccept
     return () => { cancelled = true; };
   }, [user?.id, user?.emailPending, refresh]);
   // Answered, withdrawn or expired elsewhere: the list says what is left.
-  const reload = () => api.myInvitations().then(setItems).catch(() => {});
+  const reload = useCallback(() => { api.myInvitations().then(setItems).catch(() => {}); }, []);
+  const drop = useCallback((id: string) => setItems((cur) => cur.filter((i) => i.id !== id)), []);
+  return { items, reload, drop };
+}
 
-  if (!items.length) return null;
-  const drop = (id: string) => setItems((cur) => cur.filter((i) => i.id !== id));
+/** The invitations' rows in Needs your attention, answered in place. */
+export default function InvitationRows({ items, drop, reload, onAccepted }: ReturnType<typeof useMyInvitations> & { onAccepted(): void }) {
+  const navigate = useNavigate();
+  const dialogs = useDialogs();
+  const toast = useToast();
+  const [busy, setBusy] = useState<string | null>(null);
 
   const accept = async (inv: MyInvitation) => {
     setBusy(inv.id);
@@ -58,21 +61,19 @@ export default function InvitationsStrip({ onAccepted, refresh = 0 }: { onAccept
   };
 
   return (
-    <section className="invites-strip" aria-labelledby="invites-strip-title" data-testid="home-invitations">
-      <h2 id="invites-strip-title" className="invites-strip__title">{items.length === 1 ? 'Invitation' : `Invitations (${items.length})`}</h2>
-      <ul role="list" className="invites-strip__list">
-        {items.map((inv) => (
-          <li key={inv.id} className="invites-strip__item" data-testid="home-invitation" data-project={inv.project.id}>
-            <span className="invites-strip__text">
-              <strong>{inv.ownerName || 'Someone'}</strong> invited you to <strong className="invites-strip__project">{inv.project.name}</strong>
-            </span>
-            <span className="invites-strip__actions">
-              <button className="btn btn--small btn--text" onClick={() => decline(inv)} disabled={busy === inv.id} data-testid="home-invitation-decline">Decline</button>
-              <button className="btn btn--small btn--primary" onClick={() => accept(inv)} disabled={busy === inv.id} data-testid="home-invitation-accept">Accept</button>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <ul role="list" className="attention__list" aria-label={items.length === 1 ? 'Invitation' : `Invitations (${items.length})`} data-testid="home-invitations">
+      {items.map((inv) => (
+        <li key={inv.id} className="attention__row attention__row--invite" data-testid="home-invitation" data-project={inv.project.id}>
+          <Initial name={inv.ownerName || 'Someone'} />
+          <span className="attention__main">
+            <strong className="attention__who">{inv.ownerName || 'Someone'}</strong> invited you to <strong className="attention__project">{inv.project.name}</strong>
+          </span>
+          <span className="attention__actions">
+            <button className="btn" onClick={() => decline(inv)} disabled={busy === inv.id} data-testid="home-invitation-decline">Decline</button>
+            <button className="btn btn--tinted" onClick={() => accept(inv)} disabled={busy === inv.id} data-testid="home-invitation-accept">Accept</button>
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

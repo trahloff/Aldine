@@ -52,8 +52,12 @@ test.describe('template gallery', () => {
     await expect(page.getByTestId('template-category-General')).toBeVisible();
     for (const id of ['article', 'beamer', 'iac-paper', 'report']) {
       await expect(page.getByTestId(`template-${id}`)).toBeVisible();
-      await expect(page.getByTestId(`template-license-${id}`)).not.toBeEmpty();
     }
+    // the licence is in the footer, for the template chosen, not on every tile
+    await expect(page.locator('[data-testid^="template-license-"]')).toHaveCount(0);
+    await page.getByTestId('template-beamer').click();
+    await expect(page.getByTestId('template-choice')).toHaveText(/^Starting from .+ \(.+\)/);
+    await page.getByTestId('template-article').click();
 
     const search = page.getByTestId('template-search');
     await expect(search).toBeVisible();
@@ -87,7 +91,8 @@ test.describe('template gallery', () => {
     const tile = page.getByTestId(`template-${venue.id}`);
     await expect(tile).toBeVisible();
     await expect(tile).toContainText(venue.name);
-    if (venue.license) await expect(page.getByTestId(`template-license-${venue.id}`)).toContainText(venue.license);
+    await tile.click();
+    if (venue.license) await expect(page.getByTestId('template-choice')).toContainText(`(${venue.license})`);
     // Venues live in their own category, never in the folder-template bucket.
     expect(venue.category).not.toBe('General');
     await expect(page.getByTestId(`template-category-${venue.category}`)).toBeVisible();

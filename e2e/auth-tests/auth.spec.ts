@@ -188,8 +188,81 @@ test.describe('auth', () => {
     await page.getByTestId('logout').click();
     await page.getByTestId('auth-email').fill(email);
     await page.getByTestId('auth-password').fill('wrongpassword');
+    const card = page.locator('.login__card');
+    const before = (await card.boundingBox())!;
     await page.getByTestId('auth-submit').click();
     await expect(page.getByTestId('auth-error')).toContainText(/incorrect/i);
+    // the field that was wrong says so and is ready to be typed again; the card does not move
+    const password = page.getByTestId('auth-password');
+    await expect(password).toHaveAttribute('aria-invalid', 'true');
+    await expect(password).toHaveAttribute('aria-describedby', 'auth-error');
+    await expect(password).toBeFocused();
+    await expect.poll(() => password.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([0, 'wrongpassword'.length]);
+    expect(Math.round((await card.boundingBox())!.y)).toBe(Math.round(before.y));
+  });
+
+  test('the sign-in card: Forgot password in the password row, the other mode on one line under the button', async ({ page }) => {
+    await page.goto('/');
+    const card = page.locator('.login__card');
+    await expect(page.getByTestId('auth-email')).toBeVisible();
+    const box = (await card.boundingBox())!;
+    expect(Math.round(box.width)).toBe(360);
+    // pinned near the top: switching modes grows the card downward
+    await expect(page.locator('label[for="auth-password"]')).toBeVisible();
+    const forgot = (await page.getByTestId('auth-forgot').boundingBox())!;
+    const label = (await page.locator('label[for="auth-password"]').boundingBox())!;
+    expect(Math.abs((forgot.y + forgot.height / 2) - (label.y + label.height / 2))).toBeLessThanOrEqual(2);
+    expect(forgot.height).toBeGreaterThanOrEqual(24);
+    expect(forgot.x + forgot.width).toBeGreaterThan(box.x + box.width - 40);
+    const submit = (await page.getByTestId('auth-submit').boundingBox())!;
+    expect(Math.round(submit.height)).toBe(36);
+    await expect(page.locator('.login__alt')).toHaveText('Need an account? Sign up');
+    const alt = (await page.locator('.login__alt').boundingBox())!;
+    expect(Math.round(alt.y - (submit.y + submit.height))).toBe(16);
+    await page.getByTestId('auth-switch').click();
+    await expect(page.getByTestId('auth-name')).toBeVisible();
+    expect(Math.round((await card.boundingBox())!.y)).toBe(Math.round(box.y));
+    await expect(page.locator('.login__alt')).toHaveText('Have an account? Sign in');
+    await page.getByTestId('auth-switch').click();
+    await page.getByTestId('auth-forgot').click();
+    await expect(page.getByTestId('auth-back')).toHaveText('Back to sign in');
+    expect(Math.round((await card.boundingBox())!.y)).toBe(Math.round(box.y));
+    await page.getByTestId('auth-back').click();
+    await expect(page.getByTestId('auth-password')).toBeVisible();
+  });
+
+  test('Tab from the email goes to the password, and a space in it stays a space', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('auth-email').fill('tab@test.com');
+    await page.getByTestId('auth-email').focus();
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('auth-password')).toBeFocused();
+    await page.keyboard.type('two words');
+    await expect(page.getByTestId('auth-password')).toHaveValue('two words');
+    await expect(page.getByTestId('auth-password')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('auth-forgot')).toBeFocused();
+  });
+
+  test('a refused sign-in that is not the password leaves the password alone', async ({ page }) => {
+    await page.route('**/api/auth/login', (r) => r.fulfill({ status: 429, contentType: 'application/json', body: JSON.stringify({ error: 'Too many attempts. Try again in a minute.' }) }));
+    await page.goto('/');
+    await page.getByTestId('auth-email').fill('slow@test.com');
+    await page.getByTestId('auth-password').fill('password123');
+    await page.getByTestId('auth-submit').click();
+    await expect(page.getByTestId('auth-error')).toContainText('Too many attempts');
+    await expect(page.getByTestId('auth-password')).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  test('on a phone the sign-in form is the page, not a card on it', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await expect(page.getByTestId('auth-email')).toBeVisible();
+    const card = page.locator('.login__card');
+    await expect(card).toHaveCSS('box-shadow', 'none');
+    await expect(card).toHaveCSS('border-top-width', '0px');
+    expect(Math.round((await page.getByTestId('auth-email').boundingBox())!.width)).toBeGreaterThanOrEqual(350);
+    expect((await page.getByTestId('auth-forgot').boundingBox())!.height).toBeGreaterThanOrEqual(24);
   });
 
   test('a second user cannot access a private project but can after accepting the invitation', async ({ browser, request }) => {

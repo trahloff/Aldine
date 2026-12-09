@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import Wordmark from './Wordmark';
 
 interface State { error: Error | null }
 
@@ -23,6 +24,7 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, St
     if (!error) return this.props.children;
     return (
       <main className="notfound" role="alert" data-testid="app-error">
+        <Wordmark className="notfound__brand" height={21} />
         <h1>This page stopped working</h1>
         <p>Reload it to carry on. If it happens again, the details below help whoever runs this server.</p>
         <button className="btn btn--primary" onClick={() => window.location.reload()} data-testid="app-error-reload">Reload</button>

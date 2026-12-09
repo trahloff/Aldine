@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, TemplateInfo, TemplateRepoState } from '../api';
 import Modal from './Modal';
@@ -39,19 +39,48 @@ function useMedia(query: string): boolean {
 /** A printable key with no command modifier: what typeahead sends to the search. */
 const printable = (e: ReactKeyboardEvent) => e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && e.key !== ' ';
 
-function Preview({ t }: { t: TemplateInfo }) {
+const A4 = Math.SQRT2;
+/** Height to width of a template's first page; one with no preview is drawn as A4. */
+const ratioOf = (t: TemplateInfo) => (t.preview && t.preview.w > 0 && t.preview.h > 0 ? t.preview.h / t.preview.w : A4);
+/** The tile track and gap of .tpl-grid (app.css): the columns are counted from the same numbers. */
+const COL_MIN = 136;
+const COL_GAP = 16;
+const PHONE_COLS = 2;
+/** Each tile's stage: as tall as the tallest page in its row, at most A4. Pages stand on its bottom edge, so
+ *  the names under them start on one line, as on Home's shelf. Blank has no size of its own and takes the row's. */
+function rowStages(list: TemplateInfo[], cols: number): number[] {
+  const n = Math.max(1, cols);
+  return list.map((_, i) => {
+    const start = i - (i % n);
+    const row = list.slice(start, start + n).filter((t) => t.id !== 'blank').map(ratioOf);
+    return row.length ? Math.min(A4, Math.max(...row)) : A4;
+  });
+}
+/** A page of `ratio` on a stage of `stage`: as wide as the tile, or narrower when it is taller than the stage. */
+const paperStyle = (ratio: number, stage: number): CSSProperties => ({ aspectRatio: `1 / ${ratio}`, width: ratio > stage ? `${(stage / ratio) * 100}%` : '100%' });
+
+function Preview({ t, stage }: { t: TemplateInfo; stage: number }) {
+  return (
+    <span className="tpl__stage" style={{ aspectRatio: `1 / ${stage}` }} aria-hidden="true">
+      <Paper t={t} stage={stage} />
+    </span>
+  );
+}
+
+function Paper({ t, stage }: { t: TemplateInfo; stage: number }) {
   const [failed, setFailed] = useState(false);
-  const ratio = t.preview ? `${t.preview.w} / ${t.preview.h}` : '210 / 297';
   if (t.id === 'blank') {
+    // Blank has no page size of its own: it takes the stage's.
     return (
-      <span className="tpl__paper tpl__paper--blank" style={{ aspectRatio: ratio }} aria-hidden="true">
+      <span className="tpl__paper tpl__paper--blank" style={paperStyle(stage, stage)}>
         <IconPlus />
       </span>
     );
   }
+  const style = paperStyle(ratioOf(t), stage);
   if (t.preview && !failed) {
     return (
-      <span className="tpl__paper" style={{ aspectRatio: ratio }} aria-hidden="true">
+      <span className="tpl__paper" style={style}>
         <img
           className="tpl__img"
           src={api.templatePreviewUrl(t.id, t.preview.v)}
@@ -70,7 +99,7 @@ function Preview({ t }: { t: TemplateInfo }) {
   // A title page drawn in CSS: a venue whose class is never typeset here, or
   // a template whose first typeset has not finished.
   return (
-    <span className="tpl__paper tpl__paper--placeholder" style={{ aspectRatio: ratio }} aria-hidden="true" data-testid={`template-placeholder-${t.id}`}>
+    <span className="tpl__paper tpl__paper--placeholder" style={style} data-testid={`template-placeholder-${t.id}`}>
       <span className="tpl__ph-title">{t.name}</span>
       <span className="tpl__ph-rule" />
       <span className="tpl__ph-line" />
@@ -140,6 +169,19 @@ export default function NewProjectSheet({ onClose, template: preselected, provis
   const shown = useMemo(() => shownTemplates(all, repoStates, railKey, query), [all, repoStates, railKey, query]);
   const groups = useMemo(() => galleryGroups(shown, repoStates), [shown, repoStates]);
   const ordered = useMemo(() => groups.flatMap((g) => g.items), [groups]);
+  const [galleryWidth, setGalleryWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = gridRef.current;
+    if (!el) return;
+    const measure = () => { const cs = getComputedStyle(el); setGalleryWidth(el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)); };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const cols = railRow ? PHONE_COLS : Math.max(1, Math.floor((galleryWidth + COL_GAP) / (COL_MIN + COL_GAP)));
+  const stages = useMemo(() => new Map(groups.flatMap((g) => { const st = rowStages(g.items, cols); return g.items.map((t, i) => [t.id, st[i]] as const); })), [groups, cols]);
 
   // A search or a rail pick that hides the chosen tile would leave Create
   // acting on something the user cannot see, so the first tile on screen
@@ -281,7 +323,7 @@ export default function NewProjectSheet({ onClose, template: preselected, provis
               ref={searchRef}
               type="search"
               className="input"
-              placeholder="Search templates, for example IEEE or NeurIPS"
+              placeholder="Search templates, like IEEE or NeurIPS"
               aria-label="Search templates"
               aria-controls="template-grid"
               value={query}
@@ -354,7 +396,7 @@ export default function NewProjectSheet({ onClose, template: preselected, provis
                             onDoubleClick={() => { setTemplate(t.id); if (!t.kit?.manual) create(); }}
                             title={t.description}
                           >
-                            <Preview t={t} />
+                            <Preview t={t} stage={stages.get(t.id) ?? A4} />
                             <span className="tpl__name">{t.name}</span>
                             {t.description && <span className="tpl__desc">{t.description}</span>}
                             {/* The kit is downloaded when the project is created, not now:
@@ -364,10 +406,10 @@ export default function NewProjectSheet({ onClose, template: preselected, provis
                                 {t.kit.manual ? `Download the kit from ${t.kit.host}, then import the ZIP` : `Downloads the official kit from ${t.kit.host}`}
                               </span>
                             )}
-                            {(t.license || t.source?.kind === 'repo') && (
+                            {/* The licence is said once, in the footer, for the chosen template. */}
+                            {t.source?.kind === 'repo' && (
                               <span className="tpl__meta">
-                                {t.license && <span className="tpl__license" data-testid={`template-license-${t.id}`}>{t.license}</span>}
-                                {t.source?.kind === 'repo' && <span className="tpl__source" data-testid={`template-source-${t.id}`}>{t.source.label ?? repoIdOf(t)}</span>}
+                                <span className="tpl__source" data-testid={`template-source-${t.id}`}>{t.source.label ?? repoIdOf(t)}</span>
                               </span>
                             )}
                           </button>
@@ -384,11 +426,12 @@ export default function NewProjectSheet({ onClose, template: preselected, provis
         <footer className="chooser__foot">
           {provisioning && <div className="chooser__ns"><NamespacePicker value={namespace} onChange={setNamespace} /></div>}
           <div className="chooser__name">
-            <label className="field__label" htmlFor="new-project-name">Project name</label>
+            <label className="visually-hidden" htmlFor="new-project-name">Project name</label>
             <input
               ref={nameRef}
               id="new-project-name"
               className="input"
+              placeholder="Project name"
               value={name}
               data-testid="new-project-name"
               autoComplete="off"

@@ -122,8 +122,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: var(--accent-soft);
   /* the accent alone is too faint on its own soft fill at this size */
@@ -193,21 +193,27 @@
 .home-bar .split { height: var(--control-h); border-radius: var(--radius-m); }
 .home-bar .split__main { border-radius: var(--radius-m) 0 0 var(--radius-m); }
 .home-bar .split__more { border-radius: 0 var(--radius-m) var(--radius-m) 0; }
+/* 12px from New project to the account */
+.home-bar .split + .home-avatar { margin-left: -4px; }
 
 /* ---------- title, sort, filters ---------- */
 
+/* One stack from the top: title, filter 12px under it, notices 24px under that, sections 32px apart.
+   The filter comes before anything that can appear or go, so it stays put in every view. */
 .shelf-page__main {
-  flex: none;
+  /* a short page still ends at the window's bottom edge: the colophon rests there */
+  flex: 1 0 auto;
   width: 100%;
   max-width: calc(var(--shelf-max) + 2 * var(--gutter));
   margin: 0 auto;
-  padding: 24px var(--gutter) 0;
+  padding: 32px var(--gutter) 0;
   outline: none;
 }
-.shelf-page__title-row { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
+.shelf-page__title-row { display: flex; align-items: last baseline; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
 .shelf-page__title { margin: 0; font-size: var(--text-3xl); font-weight: 600; line-height: var(--lh-3xl); letter-spacing: -0.01em; outline: none; }
-.home-sort { min-height: 24px; padding: 4px 6px; font-size: var(--text-m); white-space: nowrap; }
+.home-sort { min-height: 24px; padding: 2px 6px; font-size: var(--text-m); line-height: var(--lh-row); white-space: nowrap; }
 
+.home-filter.seg[hidden] { display: none; }
 .home-filter.seg {
   display: inline-flex;
   margin-top: 12px;
@@ -222,10 +228,10 @@
 /* ---------- the shelf ---------- */
 
 .shelf { animation: fade-in 120ms var(--ease-out); }
-.shelf__section { margin-top: 24px; }
+.shelf__section { margin-top: 32px; }
 /* the height of a section heading and its margin */
-.shelf__heading--placeholder { position: relative; top: 2px; display: block; width: 60px; height: 14px; margin: 0 0 16px; border-radius: var(--radius-mark); background: var(--bg-hover); }
-.shelf__heading { margin: 0 0 12px; font-size: var(--text-m); font-weight: 600; color: var(--text); }
+.shelf__heading--placeholder { position: relative; top: 0; display: block; width: 64px; height: 20px; margin: 0 0 16px; padding: 4px 0; background-clip: content-box; border-radius: var(--radius-mark); background: var(--bg-hover); }
+.shelf__heading { margin: 0 0 16px; font-size: var(--text-l); line-height: var(--lh-l); font-weight: 600; color: var(--text); }
 .shelf__grid {
   list-style: none;
   margin: 0;
@@ -234,7 +240,7 @@
   /* Mirrors COL_MIN and COL_GAP in Home.tsx, which counts the columns from the same numbers. */
   grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
   column-gap: 32px;
-  row-gap: 32px;
+  row-gap: 48px;
   --stage-ratio: 1.41421;
 }
 
@@ -324,8 +330,6 @@
 .titlepage__bar { width: 56%; height: 1.3cqw; background: rgba(27, 27, 29, 0.12); margin-bottom: 1.8cqw; flex: none; }
 .titlepage__bar--short { width: 40%; }
 .titlepage__folio { position: absolute; left: 0; right: 0; bottom: 5.4cqw; font-size: 3.4cqw; color: rgba(27, 27, 29, 0.5); }
-/* the error pill sits where the folio is */
-.sheet__paper:has(.sheet__status) .titlepage__folio { display: none; }
 .titlepage--slide { justify-content: center; padding-top: 0; }
 .titlepage--slide .titlepage__title { font-size: 7.4cqw; -webkit-line-clamp: 2; }
 .titlepage--slide .titlepage__rule { margin: 3.5cqw 0; }
@@ -377,28 +381,10 @@
 .tpage__footer { position: absolute; left: 0; right: 0; bottom: 0; height: calc(7 * var(--u)); background: rgba(27, 27, 29, 0.08); box-shadow: inset 0 calc(0.6 * var(--u)) 0 rgba(27, 27, 29, 0.14); }
 /* stylelint-enable aldine/font-size-token, aldine/line-height-token, aldine/font-weight-scale, aldine/no-uppercase */
 
-/* failing: the last good page, with the reason on it */
-.sheet__status {
-  position: absolute;
-  left: 6px;
-  bottom: 6px;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: calc(100% - 12px);
-  padding: 2px 8px 2px 6px;
-  border-radius: var(--radius-pill);
-  background: var(--material-pop);
-  backdrop-filter: var(--material-blur);
-  -webkit-backdrop-filter: var(--material-blur);
-  box-shadow: 0 0 0 0.5px var(--hairline-strong);
-  color: var(--text);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  line-height: var(--lh-xs);
-  white-space: nowrap;
-}
+/* failing: the last good page stays clean; the meta line opens with the reason */
+.sheet__meta:has(.sheet__status) { flex-wrap: wrap; }
+/* a line of its own: beside the time it cut the time off in a 168px column */
+.sheet__status { flex: 0 0 100%; display: flex; align-items: center; gap: 4px; color: var(--error); font-weight: 500; }
 .sheet__status .dot { width: 6px; height: 6px; }
 
 /* The name is the link; its ::after covers the whole item. */
@@ -485,15 +471,13 @@
   align-items: center;
   justify-content: center;
   width: var(--control-s);
-  height: 24px;
+  height: var(--control-s);
   padding: 0;
   border: 0;
   border-radius: var(--radius-s);
-  background: var(--material-pop);
-  backdrop-filter: var(--material-blur);
-  -webkit-backdrop-filter: var(--material-blur);
-  box-shadow: 0 0 0 0.5px var(--hairline-strong);
-  color: var(--text);
+  /* on the paper, which is cream in both themes: it follows the paper, not the theme */
+  background: rgba(27, 27, 29, 0.72);
+  color: #fff;
   cursor: pointer;
   pointer-events: auto;
   opacity: 0;
@@ -510,9 +494,6 @@
     width: var(--control-m);
     height: var(--control-m);
     background: transparent;
-    box-shadow: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
     color: var(--text-2);
     opacity: 1;
   }
@@ -543,6 +524,8 @@
 .sheet__progress { position: absolute; left: 14%; right: 14%; bottom: 12%; height: 3px; border-radius: var(--radius-mark); background: var(--paper-line); overflow: hidden; }
 .sheet__progress-bar { position: absolute; inset: 0; background: var(--accent-fill); transform-origin: left center; transition: transform 200ms var(--ease-out); }
 .sheet--failed .titlepage { opacity: 0.45; }
+/* a slide on a page-sized stage: centred, not sunk to the bottom with a hole above it */
+.sheet--slide .sheet__stage { align-items: center; }
 .sheet--failed .sheet__meta { color: var(--error); white-space: normal; }
 
 .sheet--skeleton .sheet__paper { background: color-mix(in srgb, var(--paper) 7%, transparent); box-shadow: none; }
@@ -553,22 +536,38 @@
 
 /* ---------- empty, failed, nothing found ---------- */
 
-.shelf-start { margin-top: 40px; }
-.shelf-start__title { margin: 0; font-size: var(--text-2xl); line-height: var(--lh-2xl); font-weight: 600; letter-spacing: -0.005em; }
-.shelf-start__text { margin: 6px 0 32px; font-size: var(--text-m); color: var(--text-2); }
-.shelf-start__import { margin: 32px 0 4px; font-size: var(--text-m); color: var(--text-2); }
-.shelf-start__hint { margin: 0; font-size: var(--text-xs); line-height: var(--lh-xs); color: var(--text-3); }
+.shelf-start { margin-top: 32px; }
+/* a section of the page under the one title, not a second title */
+.shelf-start__title { margin: 0; font-size: var(--text-xl); line-height: var(--lh-xl); font-weight: 600; }
+.shelf-start__text { margin: 4px 0 16px; font-size: var(--text-m); line-height: var(--lh-m); color: var(--text-2); }
+.shelf-start__import { margin-top: 24px; }
+.shelf-start__label { margin: 0 0 8px; font-size: var(--text-m); line-height: var(--lh-m); font-weight: 600; color: var(--text); }
+.shelf-start__buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.shelf-start__btn { height: var(--control-h); border-radius: var(--radius-m); }
+.shelf-start__hint { margin: 8px 0 0; font-size: var(--text-s); line-height: var(--lh-s); color: var(--text-3); }
 .link-button { padding: 0; border: 0; border-radius: var(--radius-xs); background: none; color: var(--accent-text); font: inherit; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .link-button:hover { text-decoration: underline; } }
 
-.shelf-empty { padding: 48px 0 8px; }
-.shelf-empty__title { margin: 0; font-size: var(--text-xl); line-height: var(--lh-xl); font-weight: 600; }
-.shelf-empty__text { margin: 6px 0 16px; font-size: var(--text-m); color: var(--text-2); max-width: 46ch; }
+/* nothing to show, or nothing loaded: one centred block in the space the shelf would take */
+.shelf-empty, .shelf-state {
+  min-height: 320px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.shelf-empty__title, .shelf-state__title { margin: 0; font-size: var(--text-l); line-height: var(--lh-l); font-weight: 600; color: var(--text); }
+.shelf-empty__text, .shelf-state__text { margin: 0; max-width: 44ch; font-size: var(--text-m); line-height: var(--lh-m); color: var(--text-2); }
+.shelf-empty .btn, .shelf-state__action { height: var(--control-h); margin-top: 6px; border-radius: var(--radius-m); }
+.shelf-state__details { margin-top: 6px; font-size: var(--text-s); line-height: var(--lh-s); color: var(--text-3); }
+.shelf-state__details summary { cursor: pointer; border-radius: var(--radius-xs); }
+.shelf-state__details p { margin: 4px 0 0; max-width: 60ch; overflow-wrap: anywhere; color: var(--text-2); }
 
-.home-error { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin-top: 40px; }
+.home-error { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
 .home-error__text { margin: 0; color: var(--text-2); }
 .home-error__text strong { color: var(--text); font-weight: 600; }
-.home-error--inline { margin-top: var(--space-4); padding: 8px 8px 8px 12px; border-radius: var(--radius-m); background: var(--error-soft); }
+.home-error--inline { margin-top: 24px; padding: 8px 8px 8px 12px; border-radius: var(--radius-m); background: var(--error-soft); }
 .home-error--inline .btn { height: var(--control-s); }
 
 /* ---------- colophon ---------- */
@@ -668,17 +667,18 @@
   .home-tool--icon { width: 44px; height: 44px; }
   .shelf-page__main { padding-top: 4px; }
   .shelf-page__title { font-size: var(--text-3xl); }
-  .search-field.home-search { flex: none; width: 100%; height: var(--control-xl); margin: 12px 0 0; padding: 0 8px 0 12px; border-radius: var(--radius-m); background: var(--bg-active); }
+  .search-field.home-search { flex: none; width: 100%; height: 44px; margin: 12px 0 0; padding: 0 8px 0 12px; border-radius: var(--radius-l); background: var(--bg-active); }
   .home-search:focus-within { flex-basis: auto; }
   .home-search__key { display: none; }
   .home-filter.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; margin: 12px 0 0; border-radius: var(--radius-m); }
   .home-filter .seg__btn { font-size: var(--text-m); }
-  .shelf__section { margin-top: 16px; }
+  .shelf__section { margin-top: 24px; }
   .shelf__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); justify-content: stretch; column-gap: var(--space-4); row-gap: 24px; }
   .sheet__link { margin-top: 8px; font-size: var(--text-m); line-height: var(--lh-m); }
   .sheet__unread { top: 5px; }
   .sheet__more { top: calc(var(--stage-ratio) * 100cqw + 6px); }
-  .shelf-start { margin-top: 32px; }
+  .shelf-start { margin-top: 24px; }
+  .shelf-empty, .shelf-state { min-height: 280px; }
   .shelf-page__colophon { margin-top: 40px; }
 }
 

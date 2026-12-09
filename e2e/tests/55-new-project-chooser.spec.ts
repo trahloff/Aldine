@@ -78,6 +78,32 @@ test.describe('New project chooser', () => {
     expect(text).not.toMatch(/\p{Extended_Pictographic}/u);
   });
 
+  test('pages stand on one line per row, so the names below share a baseline; the footer is one row', async ({ page }) => {
+    await openChooser(page);
+    const tiles = page.locator('[data-testid="template-category-General"] [role="option"]');
+    await expect(tiles.first()).toBeVisible();
+    const rows = new Map<number, number[]>();
+    for (let i = 0; i < await tiles.count(); i++) {
+      const tile = (await tiles.nth(i).boundingBox())!;
+      const name = (await tiles.nth(i).locator('.tpl__name').boundingBox())!;
+      rows.set(Math.round(tile.y), [...(rows.get(Math.round(tile.y)) ?? []), Math.round(name.y)]);
+    }
+    for (const names of rows.values()) expect(Math.max(...names) - Math.min(...names)).toBeLessThanOrEqual(1);
+    // Blank takes its row's page size: its bottom edge is the others'
+    const paperBottom = (id: string) => page.getByTestId(`template-${id}`).locator('.tpl__paper').boundingBox().then((b) => Math.round(b!.y + b!.height));
+    expect(Math.abs((await paperBottom('blank')) - (await paperBottom('article')))).toBeLessThanOrEqual(1);
+    // the chosen tile is a ring on its page, not a filled card
+    expect(await page.getByTestId('template-article').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+    // one row: the name, what Create starts from (with the licence), Cancel and Create
+    const create = (await page.getByTestId('create-project').boundingBox())!;
+    const name = (await page.getByLabel('Project name').boundingBox())!;
+    expect(Math.round(create.height)).toBe(32);
+    expect(Math.round(name.height)).toBe(32);
+    expect(Math.abs((create.y + create.height / 2) - (name.y + name.height / 2))).toBeLessThanOrEqual(1);
+    await expect(page.getByTestId('template-choice')).toHaveText(/^Starting from Article \(.+\)/);
+    await expect(page.locator('.tpl__license')).toHaveCount(0);
+  });
+
   test('the rail holds only tabs, and the templates are one listbox of options', async ({ page }) => {
     await openChooser(page);
     const rail = page.getByTestId('template-rail');
