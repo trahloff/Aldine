@@ -350,11 +350,12 @@ user without capabilities.
 > ```bash
 > docker compose down
 > docker run --rm -v aldine_aldine-data:/data -v aldine_aldine-secrets:/secrets \
->   alpine chown -R 0:0 /data /secrets
+>   alpine sh -c 'chown -R 0:0 /data /secrets && rm -f /data/.aldine-owner-v1 /secrets/.aldine-owner-v1'
 > ```
 >
-> With host folders instead of volumes, run `sudo chown -R 0:0` on them.
-> Upgrading again later gives them back to `aldine`.
+> With host folders instead of volumes, run `sudo chown -R 0:0` on them and
+> delete the two `.aldine-owner-v1` files. Upgrading again later then gives
+> them back to `aldine`; with the stamp left in place it would not.
 
 - The first start after an upgrade changes the owner of every file in
   `aldine-data` and `aldine-secrets` (or the host folders mounted there),

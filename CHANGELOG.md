@@ -169,7 +169,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   font caches are built in. The app logs how to fix it when git refuses a
   repository for its owner.
 - **Downgrade: before you start an earlier release again, give the files
-  back to root** (`chown -R 0:0` on both volumes; deploy/README.md,
+  back to root** (`chown -R 0:0` on both volumes and delete their
+  `.aldine-owner-v1` files; deploy/README.md,
   "Unprivileged containers"). Without it the older release starts and edits
   work, but nothing is committed.
 - Compiler service: a project directory must be a relative path strictly
