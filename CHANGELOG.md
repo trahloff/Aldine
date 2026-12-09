@@ -103,6 +103,14 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   they are off on a server others can reach. The minimal
   `docker-compose.yml` passes `AUTH_ENABLED` and `ALDINE_PUBLIC_URL` from
   `.env` to the app.
+- `AUTH_ENABLED` accepts `1`/`true`/`yes`/`on` and `0`/`false`/`no`/`off`
+  in any case; any other value stops the server at start instead of leaving
+  accounts off. The start log says whether accounts are on, and warns when
+  they are off on a server others can reach. The minimal
+  `docker-compose.yml` passes `AUTH_ENABLED` and `ALDINE_PUBLIC_URL` from
+  `.env` to the app.
+- **Let assistants push and pull** can only be changed by the owner signed
+  in, never with an access token.
 
 ## [1.27.0] — 2026-12-09
 

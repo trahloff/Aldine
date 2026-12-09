@@ -2066,6 +2066,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const { name, rootFile, engine, stopOnFirstError, manualCommits, agentSync, pdfCheck } = req.body || {};
       // What reaches the owner's linked repository is the owner's call.
       if (agentSync !== undefined && !isOwner(meta, reqUser(req))) return reply.code(403).send({ error: 'Only the owner can let assistants push and pull this project' });
+      // ...and made in person: a token must not grant itself push and pull.
+      if (agentSync !== undefined && (req as any)._tokenScope) return reply.code(403).send({ error: 'An access token cannot change whether assistants push and pull this project. Sign in to change it in Project settings.' });
       if (name !== undefined) {
         const trimmed = String(name).trim();
         if (!trimmed) return reply.code(400).send({ error: 'Project name cannot be empty' });
