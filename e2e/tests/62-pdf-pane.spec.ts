@@ -273,9 +273,10 @@ test.describe('PDF preview', () => {
       await expect(page.locator('.cm-activeLine')).toContainText('nobody2020');
 
       // no bibliography, no .bbl to offer; the log is there
-      await page.getByTestId('share-project').click();
-      await expect(page.getByTestId('download-log')).toHaveText('main.log');
+      await page.getByTestId('pdf-download').click();
+      await expect(page.getByTestId('pdf-download-menu').getByTestId('download-log')).toHaveText('main.log');
       await expect(page.getByTestId('download-bbl')).toHaveCount(0);
+      await expect(page.getByTestId('download-arxiv-hint')).toHaveCount(0);
     } finally { await cleanup(request, id); }
   });
 
@@ -305,22 +306,27 @@ test.describe('PDF preview', () => {
     } finally { await cleanup(request, id); }
   });
 
-  test('Share offers the .bbl arXiv asks for, through the output route', async ({ page, request }) => {
+  test('the PDF pane download menu offers the .bbl arXiv asks for, through the output route, and so does the palette', async ({ page, request }) => {
     const id = await createPaperProject(request, 'Pane Bbl');
     try {
       await openProject(page, id);
       await expectTypesetOk(page);
-      await page.getByTestId('share-project').click();
-      const bbl = page.getByTestId('download-bbl');
-      await expect(bbl).toHaveText('main.bbl');
-      await expect(bbl).toHaveAttribute('download', 'main.bbl');
-      const href = (await bbl.getAttribute('href'))!;
-      expect(href).toMatch(/\/api\/projects\/[^/]+\/output\?.*path=\.aldine-out%2Fmain\.bbl/);
-      const res = await request.get(href);
+      await page.getByTestId('pdf-download').click();
+      const menu = page.getByTestId('pdf-download-menu');
+      await expect(menu.getByRole('menuitem')).toHaveText(['Download PDF', 'Download source (.zip)', 'main.bbl', 'main.log']);
+      await expect(menu.getByTestId('download-arxiv-hint')).toHaveText('arXiv needs main.bbl; the ZIP leaves it out.');
+      const [file] = await Promise.all([page.waitForEvent('download'), menu.getByTestId('download-bbl').click()]);
+      expect(file.suggestedFilename()).toBe('main.bbl');
+      expect(file.url()).toMatch(/\/api\/projects\/[^/]+\/output\?.*path=\.aldine-out%2Fmain\.bbl/);
+      const res = await request.get(file.url());
       expect(res.ok()).toBe(true);
       expect(await res.text()).toContain('\\begin{thebibliography}');
-      await expect(page.getByTestId('download-log')).toHaveText('main.log');
-      await expect(page.getByTestId('share-downloads')).toContainText('arXiv also needs main.bbl');
+      // the palette lists the same files
+      await page.locator('.cm-content').click();
+      await page.keyboard.press(`${mod}+k`);
+      await page.getByTestId('palette-input').fill('download main.log');
+      const [log] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
+      expect(log.suggestedFilename()).toBe('main.log');
     } finally { await cleanup(request, id); }
   });
 

@@ -211,7 +211,7 @@ test.describe('layout on a phone', () => {
       expect(row.height).toBeLessThanOrEqual(48);
       await page.getByTestId('pdf-more').tap();
       const sheet = page.getByTestId('pdf-more-menu');
-      for (const t of ['pdf-more-source', 'pdf-more-zoom-in', 'pdf-more-zoom-out', 'pdf-more-zoom-fit', 'pdf-more-download', 'pdf-more-auto']) await expect(sheet.getByTestId(t)).toBeVisible();
+      for (const t of ['pdf-more-source', 'pdf-more-zoom-in', 'pdf-more-zoom-out', 'pdf-more-zoom-fit', 'pdf-more-download-pdf', 'pdf-more-download-zip', 'pdf-more-auto']) await expect(sheet.getByTestId(t)).toBeVisible();
       await expect(sheet.getByTestId('pdf-more-auto')).toHaveAttribute('aria-pressed', 'true');
       await expect(sheet.getByTestId('pdf-more-dark')).toHaveAttribute('aria-pressed', 'false');
       await sheet.getByTestId('pdf-more-dark').tap();

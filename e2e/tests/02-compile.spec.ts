@@ -12,10 +12,10 @@ test.describe('LaTeX compilation', () => {
       expect(pages).toBeGreaterThanOrEqual(2);
       // status shows craft detail: "Typeset in X.Xs"
       await expect(page.getByTestId('pdf-status')).toContainText(/Typeset in \d+(\.\d+)?s/);
-      // the compiled PDF can be downloaded from Share, named after the project
-      await page.getByTestId('share-project').click();
+      // the compiled PDF can be downloaded from the PDF pane, named after the project
+      await page.getByTestId('pdf-download').click();
       const downloading = page.waitForEvent('download');
-      await page.getByTestId('download-pdf').click();
+      await page.getByTestId('pdf-download-menu').getByTestId('download-pdf').click();
       const download = await downloading;
       expect(download.suggestedFilename()).toMatch(/\.pdf$/);
     } finally {

@@ -67,6 +67,8 @@ a.btn, a.btn:hover { text-decoration: none; }
 @media (hover: hover) and (pointer: fine) { .btn--tinted:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); } }
 .btn--tinted:active { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .btn--tinted:disabled:active { background: var(--accent-soft); }
+/* --accent-text is 4.1:1 on the tint over a dark dialog; toward --text it clears 5:1 */
+:root[data-theme="dark"] .btn--tinted:not(:disabled) { color: color-mix(in srgb, var(--accent-text) 70%, var(--text)); }
 
 /* A primary action with its options beside it (Typeset, New project): one
    filled shape, split by a hairline. 28px in the editor, 32px in Home's bar. */
@@ -127,6 +129,8 @@ button, [role="button"], a.btn, .menu__item, .palette__item { touch-action: mani
   transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease);
 }
 .input:disabled { opacity: 0.45; cursor: default; }
+/* the browsers' own placeholder grey is 3:1 on a dark field */
+.input::placeholder { color: var(--text-3); opacity: 1; }
 .input:focus { outline: 2px solid transparent; border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-halo); }
 /* One drawn chevron for every select: the native one differs per browser and
    sits against the border on macOS. */
@@ -253,7 +257,8 @@ select.input {
    and the focused row is the highlighted one, whatever moved the focus. */
 .menu--floating {
   position: fixed;
-  z-index: 250;
+  /* over the toasts (300), whose text can wait; under the tooltip (400) */
+  z-index: 350;
   max-width: min(320px, calc(100vw - 16px));
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1257,27 +1262,52 @@ a.settings-row__value { color: var(--accent-text); }
 }
 @media (pointer: coarse) { .settings-checklist__row { min-height: 44px; } }
 
-/* Share: the downloads under the access settings */
-.share__downloads { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--hairline); }
-.share__label { margin: 0 0 8px; padding: 0; }
-.share__buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
-#share-emails-hint { margin: 4px 0 0; }
-/* Share: invitations waiting for an answer */
-.share__invites { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--hairline); }
-.share__invite-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.share__invite { display: grid; gap: 6px; }
-.share__invite-line { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: var(--text-m); }
-.share__invite-to { font-weight: 500; overflow-wrap: anywhere; min-width: 0; }
-.share__invite-state { color: var(--text-3); font-size: var(--text-xs); line-height: var(--lh-xs); }
-.share__invite-state--declined, .share__invite-state--expired { color: var(--warn-text); }
-.share__invite-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-.share__invite-link { font-size: var(--text-s); line-height: var(--lh-s); }
-.share__person { display: flex; align-items: center; gap: 8px; font-size: var(--text-m); }
-.share__person .share__invite-to { flex: 1; }
-.share__role, .modal .share__role { width: auto; flex-shrink: 0; font-size: var(--text-m); padding-top: 2px; padding-bottom: 2px; }
-.share__invite-field { display: flex; gap: 8px; align-items: center; }
-.share__invite-field .input:not(select) { flex: 1; min-width: 0; }
-.share__invite-line .share__role { margin-left: auto; }
+/* Share: the invite field, then people and links as rows of one metric */
+.modal .share h2 { margin-bottom: var(--space-4); }
+.share__invite-field { display: flex; gap: var(--space-2); align-items: center; }
+.share__invite-field .input { flex: 1; min-width: 0; }
+@media (max-width: 640px) {
+  .share__invite-field { flex-wrap: wrap; }
+  .share__invite-field .input { flex-basis: 100%; }
+  .share__invite-field .share__role { margin-left: auto; }
+}
+.share__note { margin: var(--space-1) 0 0; color: var(--text-3); font-size: var(--text-s); line-height: var(--lh-s); }
+.share__note p { margin: 0; color: var(--text-2); }
+.share__note p + p { margin-top: var(--space-1); }
+.share__section { margin-top: var(--space-5); }
+.share__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--control-m); margin: 0 0 var(--space-1); }
+.share__head h3 { margin: 0; }
+.share__list { list-style: none; margin: 0; padding: 0; }
+.share__row { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; }
+.share__face {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-m);
+  height: var(--control-m);
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--accent-soft);
+  color: color-mix(in srgb, var(--accent) 60%, var(--text));
+  font-size: var(--text-xs);
+  line-height: var(--lh-xs);
+  font-weight: 600;
+}
+/* an invitation is not a person with access yet; a link is not a person */
+.share__face--pending { background: transparent; box-shadow: inset 0 0 0 1px var(--hairline); color: var(--text-3); }
+.share__face--link { background: var(--bg-hover); color: var(--text-2); }
+.share__who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.share__name { font-size: var(--text-m); line-height: var(--lh-m); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.share__detail { font-size: var(--text-s); line-height: var(--lh-s); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.share__detail--wrap { white-space: normal; }
+.share__state--declined, .share__state--expired { color: var(--warn-text); }
+.share__end { flex: none; display: flex; align-items: center; gap: var(--space-1); }
+.share__static { padding: 0 var(--space-2); color: var(--text-3); font-size: var(--text-m); line-height: var(--lh-m); }
+.share__role { gap: var(--space-1); padding: 0 var(--space-2); color: var(--text-2); }
+.share__role[aria-expanded="true"] { background: var(--bg-active); color: var(--text); }
+.modal .share__link-field { margin: 0 0 var(--space-2) calc(var(--control-m) + var(--space-3)); width: calc(100% - var(--control-m) - var(--space-3)); font-size: var(--text-s); line-height: var(--lh-s); }
+.share__empty { margin: 0; padding: var(--space-2) 0; color: var(--text-3); font-size: var(--text-s); line-height: var(--lh-s); }
 
 .login__oauth { width: 100%; justify-content: center; gap: 8px; height: var(--control-xl); margin-bottom: 8px; }
 @media (pointer: coarse) { .login__oauth { height: 44px; } }

@@ -109,8 +109,9 @@ test.describe('served under a base path (#27)', () => {
     await expect(page.getByTestId('pdf-status')).toContainText('Typeset in', { timeout: 120_000 });
     await expect(page.locator('canvas.pdf-page').first()).toBeVisible({ timeout: 30_000 });
 
-    await page.getByTestId('share-project').click();
-    const href = await page.getByTestId('download-pdf').getAttribute('href');
+    await page.getByTestId('pdf-download').click();
+    const [file] = await Promise.all([page.waitForEvent('download'), page.getByTestId('pdf-download-menu').getByTestId('download-pdf').click()]);
+    const href = new URL(file.url()).pathname + new URL(file.url()).search;
     expect(href).toMatch(new RegExp(`^${BASE}/api/projects/${id}/output\\?`));
     const pdf = await request.get(href!);
     expect(pdf.status()).toBe(200);

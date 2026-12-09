@@ -45,7 +45,7 @@ import { detectEngine, decodeText } from './detect.js';
 import { multipartBoundary, parseMultipart } from './multipart.js';
 import { aiAutoFix, aiConfigured, aiModel, diagnose } from './ai.js';
 import * as comments from './comments.js';
-import { projectPeople, mentionedIn } from './people.js';
+import { projectPeople, mentionedIn, collaboratorAccounts } from './people.js';
 import { notifyComment } from './commentmail.js';
 import * as auth from './auth.js';
 import * as oauth from './oauth.js';
@@ -1273,6 +1273,14 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     });
     recheckSessions(meta.id);
     return publicMeta(saved, user);
+  });
+
+  // The names and pictures of the accounts on the share list: the roster is
+  // the owner's, so only the owner sees whom its entries belong to.
+  app.get<{ Params: { id: string } }>('/api/projects/:id/collaborators', async (req, reply) => {
+    const meta = await requireOwner(req, reply, 'see who has access');
+    if (!meta) return;
+    return collaboratorAccounts(meta);
   });
 
   // "Can edit", "Can review" or "Can view" for one person with access or

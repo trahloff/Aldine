@@ -78,9 +78,9 @@ test.describe(`deployed instance${BASE ? ` under ${BASE}` : ''}`, () => {
       await page.getByTestId('typeset-button').click();
       await expect(page.getByTestId('pdf-status')).toContainText('Typeset in', { timeout: 240_000 });
       await expect(page.locator('canvas.pdf-page').first()).toBeVisible({ timeout: 30_000 });
-      await page.getByTestId('share-project').click();
-      await expect(page.getByTestId('download-pdf')).toHaveAttribute('href', new RegExp(`^${BASE}/api/projects/${projectId}/output`));
-      await page.keyboard.press('Escape');
+      await page.getByTestId('pdf-download').click();
+      const [file] = await Promise.all([page.waitForEvent('download'), page.getByTestId('pdf-download-menu').getByTestId('download-pdf').click()]);
+      expect(new URL(file.url()).pathname).toMatch(new RegExp(`^${BASE}/api/projects/${projectId}/output`));
     }
 
     // a share link opens this project under the public URL (sharing exists only with sign-in)
