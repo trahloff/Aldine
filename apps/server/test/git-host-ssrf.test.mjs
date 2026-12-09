@@ -7,7 +7,7 @@
  * hosts on ALDINE_PRIVATE_GIT_HOSTS, are not checked. The connect route says
  * why in a 400.
  *
- * Loopback stubs; ALDINE_TEST_ALLOW_LOOPBACK_CIMD stands in for "this
+ * Loopback stubs; ALDINE_TEST_ALLOW_LOOPBACK_GIT_HOSTS stands in for "this
  * address is public" where a stub has to answer.
  */
 import fs from 'node:fs';
@@ -35,7 +35,7 @@ const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-git-ho
 process.env.DATA_DIR = path.join(tmp, 'data');
 process.env.META_DIR = path.join(tmp, 'meta');
 process.env.CACHE_DIR = path.join(tmp, 'cache');
-for (const k of ['AUTH_ENABLED', 'DATABASE_URL', 'REDIS_URL', 'ALDINE_PUBLIC_URL', 'ALDINE_BASE_PATH', 'REMOTE_PROVIDERS', 'ALDINE_PRIVATE_GIT_HOSTS', 'ALDINE_TEST_ALLOW_LOOPBACK_CIMD',
+for (const k of ['AUTH_ENABLED', 'DATABASE_URL', 'REDIS_URL', 'ALDINE_PUBLIC_URL', 'ALDINE_BASE_PATH', 'REMOTE_PROVIDERS', 'ALDINE_PRIVATE_GIT_HOSTS', 'ALDINE_TEST_ALLOW_LOOPBACK_CIMD', 'ALDINE_TEST_ALLOW_LOOPBACK_GIT_HOSTS',
   'GITHUB_URL', 'GITLAB_URL', 'GITEA_URL', 'GITHUB_API_BASE', 'GITLAB_API_BASE', 'GITEA_API_BASE']) delete process.env[k];
 
 const { initDb, closeDb } = await import('../src/db/index.ts');
@@ -65,6 +65,13 @@ try {
     'http://10.0.0.1/x',
     'http://192.168.1.1/x',
     'http://[fd00::1]/x',
+    'http://[::7f00:1]/x',
+    'http://[::127.0.0.1]/x',
+    'http://[2002:7f00:1::]/x',
+    'http://[2001:0:4136:e378:8000:63bf:80ff:fffe]/x',
+    'http://[fec0::1]/x',
+    'http://[64:ff9b:1::a00:1]/x',
+    'http://192.88.99.1/x',
   ]) {
     const err = await refusal(url);
     check(err instanceof BlockedHostError, `${url} is refused as a private address (${err?.message})`);
@@ -72,12 +79,15 @@ try {
   eq(internal.hits.length, 0, 'the internal service received nothing');
 
   // ---- redirects stay on the instance's origin ----
-  process.env.ALDINE_TEST_ALLOW_LOOPBACK_CIMD = '1'; // the stubs count as public from here
+  process.env.ALDINE_TEST_ALLOW_LOOPBACK_CIMD = '1'; // the CIMD switch does not open git hosts
+  check((await refusal(`http://127.0.0.1:${H}/moved`)) instanceof BlockedHostError, 'ALDINE_TEST_ALLOW_LOOPBACK_CIMD leaves the git-host check on');
+  delete process.env.ALDINE_TEST_ALLOW_LOOPBACK_CIMD;
+  process.env.ALDINE_TEST_ALLOW_LOOPBACK_GIT_HOSTS = '1'; // the stubs count as public from here
   const away = await refusal(`http://127.0.0.1:${H}/away`);
   check(away instanceof RemoteApiError && /redirected to 127\.0\.0\.1:\d+, another host/.test(away.message), `a redirect to another host is refused (${away?.message})`);
   eq(internal.hits.length, 0, 'and the redirect target received nothing');
   eq((await jsonRequest(`http://127.0.0.1:${H}/moved`, {}, 'Gitea')).login, 'gitea-user', 'a redirect on the same origin is followed');
-  delete process.env.ALDINE_TEST_ALLOW_LOOPBACK_CIMD;
+  delete process.env.ALDINE_TEST_ALLOW_LOOPBACK_GIT_HOSTS;
 
   // ---- what the operator configured, or allowed, is not checked ----
   check(operatorHosts({}).has('github.com') && operatorHosts({}).has('gitlab.com'), 'the public default instances are known');

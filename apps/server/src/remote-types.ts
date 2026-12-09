@@ -9,7 +9,7 @@ import dns from 'node:dns';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
-import { isBlockedAddress } from './oauth/cimd.js';
+import { addressBlocked } from './oauth/cimd.js';
 
 export type RemoteProviderId = 'github' | 'gitlab' | 'gitea';
 
@@ -140,6 +140,10 @@ export function operatorHosts(env: NodeJS.ProcessEnv = process.env): Set<string>
   }
   return out;
 }
+
+/** ALDINE_TEST_ALLOW_LOOPBACK_GIT_HOSTS=1 lets a test reach a loopback stub
+ *  as if it were public. Never set it in a deployment. */
+const isBlockedAddress = (ip: string) => process.env.ALDINE_TEST_ALLOW_LOOPBACK_GIT_HOSTS !== '1' && addressBlocked(ip);
 
 /** dns.lookup for http.request that refuses a name with any blocked address.
  *  It runs when the socket connects, so the address checked is the address
