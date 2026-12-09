@@ -96,6 +96,14 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - Visual mode on Android: a caret the keyboard's input method places on the folded preamble while it composes (Gboard with suggestions on takes up the word before the caret, hidden source included) now goes to the body; the preamble stays folded and the composed text goes into the body. Text a composition writes into the preamble, at its very start or across its last line break included, comes back on a body line after it with the caret, never before `\documentclass` (#479).
 - Visual mode: undo or redo while an input method composes waits for the composition to end; before, it doubled a character and left the composition open.
 
+### Security
+- `AUTH_ENABLED` accepts `1`/`true`/`yes`/`on` and `0`/`false`/`no`/`off`
+  in any case; any other value stops the server at start instead of leaving
+  accounts off. The start log says whether accounts are on, and warns when
+  they are off on a server others can reach. The minimal
+  `docker-compose.yml` passes `AUTH_ENABLED` and `ALDINE_PUBLIC_URL` from
+  `.env` to the app.
+
 ## [1.27.0] — 2026-12-09
 
 ### Added

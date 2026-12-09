@@ -13,7 +13,7 @@ import { captureError } from './observability.js';
 import { initDb, closeDb } from './db/index.js';
 import { initRateLimit } from './ratelimit.js';
 import { ensureSigningSecret } from './output-signing.js';
-import { AUTH_ENABLED, signupConfigWarnings } from './auth.js';
+import { AUTH_ENABLED, authBootLines, signupConfigWarnings } from './auth.js';
 import { IMPORT_LIMIT, IMPORT_DEFAULT_MB, proxyBodyMb } from './importlimit.js';
 import { registrationConfigWarnings } from './oauth/registration.js';
 import { backfillMissingLastEdits, flushActivity } from './activity.js';
@@ -55,6 +55,11 @@ app.server.on('upgrade', (request, socket, head) => {
 });
 
 console.log(`[aldine] server on :${config.port}${config.basePath} — data=${config.dataDir} compiler=${config.compilerUrl}`);
+{
+  const { info, warning } = authBootLines(process.env, AUTH_ENABLED);
+  console.log(info);
+  if (warning) console.warn(warning);
+}
 for (const warning of signupConfigWarnings()) console.warn(warning);
 if (IMPORT_LIMIT.warning) console.warn(IMPORT_LIMIT.warning);
 if (IMPORT_LIMIT.mb !== IMPORT_DEFAULT_MB) console.log(`[aldine] ZIP import up to ${IMPORT_LIMIT.mb} MB; a reverse proxy in front has to allow ${proxyBodyMb()} MB bodies`);
