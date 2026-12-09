@@ -238,7 +238,8 @@ test.describe('preview header', () => {
   test('the palette cuts a long path in its folders and keeps the file name whole', async ({ page, request }) => {
     const id = await createProject(request, 'Palette Paths');
     try {
-      const file = 'sections/introduction_and_motivation/a_really_quite_long_descriptive_folder/file_74_final.tex';
+      // longer than a 600px palette row in any font, so the folders must give way
+      const file = 'sections/introduction_and_motivation/a_really_quite_long_descriptive_folder/with_one_more_long_folder_inside_it/file_74_final.tex';
       expect((await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: file, content: 'x\n' } })).ok()).toBeTruthy();
       await page.setViewportSize({ width: 1024, height: 700 });
       await openProject(page, id);

@@ -10,8 +10,47 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ### Added
 - `CITATION.cff` and a "Citing Aldine" section in the README, so GitHub offers "Cite this repository" and each release can get a Zenodo DOI.
 
+### Changed
+- The command palette, from the 2026-12 design audit, reads like a search: a larger
+  field with the magnifier, 36px rows with an icon for each file, project
+  and command, the letters that matched in bold, shortcuts as key caps, and
+  a list that stops on a whole row and fades when there is more. Before
+  anything is typed it shows **Recent** (what you last chose there, then the
+  other open files) and **Suggested** (Typeset, Search, New file, History,
+  Share, Download PDF); settings toggles appear once you type. Titles are a
+  verb and its object, with any qualifier set apart ("Jump to source", "From
+  the middle of the PDF"), and words may be split between the two.
+- Files are renamed in their own row of the tree, from its menu, F2 or the
+  palette: the name becomes a field with the extension left unselected,
+  Enter or leaving the field renames, Escape keeps the old name, and a name
+  the server would refuse keeps the field open with the reason. **New file**
+  and **New folder** open the same kind of row inside the folder, at its
+  depth and with the file's icon, and the name is typed without the folder.
+  Backspace in the empty field moves the row up a folder, and a name that
+  starts with "/" is taken from the top of the project.
+- Deleting a file no longer asks first when it can be undone: the toast
+  that follows has **Undo**. A file git ignores, or one too large to keep
+  with manual commits, is deleted only after asking, and so is a folder.
+  The palette never lists delete, rename or Make a copy before anything is
+  typed, so ⌘K then Enter cannot run them.
+- About Aldine is laid out as an About panel: the wordmark, the version and
+  build, and the licence, centred; it opens with **Get the source** focused,
+  never the licence link. Dialogs never put the first focus on a link inside
+  a sentence.
+- Connect Claude or ChatGPT shows the Claude Code command on one line that
+  scrolls, with its copy button inside the well, opens with **Done**
+  focused, and links to connections and tokens from its first sentence.
+- The comment composer labels the suggestion field **Replace with** and
+  marks it with a green edge, strikes through the quoted text once
+  something replaces it, and both fields start at two lines and grow with
+  the text.
+
 ### Fixed
 - Visual mode: theorem numbers follow the preamble again when a collaborator removes `\begin{document}` or the root file's theorem declarations change; they no longer keep the old numbering until a reload (#476).
+- A file brought back with **Undo** (or by a revert) right after it was
+  deleted opened blank, said "Connecting…" for up to a minute, and what was
+  typed in it was not saved until a reload. It now opens at once with its
+  text, and an editor that still had it open reconnects without doubling it.
 
 ## [1.27.0] — 2026-12-09
 

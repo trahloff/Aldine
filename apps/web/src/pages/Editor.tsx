@@ -10,7 +10,7 @@ import { downloadEntries, startDownload, useOutputFiles } from '../components/Do
 import ProjectUnavailable, { type ProjectLoadError } from '../components/ProjectUnavailable';
 import { forgetProjectResume } from '../util/projectResume';
 import About from '../components/About';
-import FileTree, { stemEnd } from '../components/FileTree';
+import FileTree from '../components/FileTree';
 import { KEEP_FILE, within } from '../util/fileTree';
 import CodePane, { CodePaneHandle, EditorMode, type AgentWaitNotice } from '../components/CodePane';
 import type { Diagnostic } from '../editor/diagnostics';
@@ -33,7 +33,7 @@ import FileTabs from '../components/FileTabs';
 import { PluginHost, PluginPanel, type PluginErrorsAction, type PluginCommand, type PluginConfirm } from '../plugins/host';
 import { foldSignOffs, hintFor, offersUnicodeEngine } from '../editor/errorHints';
 import { unicodeFontPlan, type UnicodeFontPlan } from '../editor/unicodeFont';
-import { IconChevronDown, IconChevronLeft, IconChevronRight, IconComment, IconDownload, IconEllipsis, IconGear, IconMoon, IconFiles, IconBook, IconHistory, IconQuote, IconRun, IconSpark, IconLayoutBoth, IconLayoutEditor, IconLayoutPdf, IconSearch, IconSidebar, IconToSource, IconToPdf, IconMinus, IconPlus } from '../components/Icons';
+import { IconChevronDown, IconChevronLeft, IconChevronRight, IconComment, IconDownload, IconEllipsis, IconGear, IconMoon, IconFiles, IconBook, IconHistory, IconQuote, IconRun, IconSpark, IconLayoutBoth, IconLayoutEditor, IconLayoutPdf, IconSearch, IconSidebar, IconToSource, IconToPdf, IconMinus, IconPlus, IconRefresh, IconReplace, IconCopy, IconPeople, IconShield, IconInfo, IconPencil, IconBookmark, IconUpload, IconFolderPlus, IconFilePlus, IconFolderUpload, IconTrash } from '../components/Icons';
 import CommandPalette, { Command, PaletteTrigger } from '../components/CommandPalette';
 import ConnectClaudeModal from '../components/ClaudeConnect';
 import { invalidateBibCache, invalidateLabelCache } from '../editor/latexExtras';
@@ -169,6 +169,8 @@ function inTextField(target: EventTarget | null): boolean {
 }
 
 /** Palette commands a read-only showcase would refuse (with the engine and remote ones). */
+/** Tells this browser's other windows which file a deletion here removed. */
+const DELETES_CHANNEL = 'aldine.deletes';
 const SHOWCASE_REFUSES = new Set(['format-document', 'comment', 'stop-on-error', 'manual-commits', 'commit', 'newbranch', 'rename-file', 'delete-file', 'new-file', 'new-folder', 'upload-files', 'upload-folder', 'replace-in-file']);
 /** Palette commands someone who can only view would see refused (with the engine and remote ones): what the showcase refuses, less commenting. */
 const VIEWER_REFUSES = new Set([...SHOWCASE_REFUSES].filter((c) => c !== 'comment'));
@@ -213,6 +215,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
    *  that branch's files, not on the ones of the branch it came from. */
   const [filesFor, setFilesFor] = useState('');
   const [newFileRequest, setNewFileRequest] = useState(0);
+  /** The palette's Rename: the tree renames that file in its row. */
+  const [renameRequest, setRenameRequest] = useState<{ path: string; n: number } | null>(null);
   const [newEntryKind, setNewEntryKind] = useState<'file' | 'folder' | 'upload' | 'upload-folder'>('file');
   const [commitFocusRequest, setCommitFocusRequest] = useState(0);
   const [activeFile, setActiveFile] = useState<string | null>(null);
@@ -1497,6 +1501,16 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // say so. This tab's own delete/rename names the path first, so it stays
   // silent for those.
   const localRemoval = useRef<string | null>(null);
+  /** Paths this browser's other windows deleted a moment ago: their removal is no one else's. */
+  const removedNearby = useRef(new Map<string, number>());
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const ch = new BroadcastChannel(DELETES_CHANNEL);
+    ch.onmessage = (e: MessageEvent<{ project?: string; branch?: string; path?: string }>) => {
+      if (e.data?.project === id && e.data.branch === branch && typeof e.data.path === 'string') removedNearby.current.set(e.data.path, Date.now());
+    };
+    return () => ch.close();
+  }, [id, branch]);
   useEffect(() => {
     if (!filesLoaded || !activeFile || (localRemoval.current && within(activeFile, localRemoval.current))) return;
     if (files.some((f) => f.path === activeFile)) return;
@@ -1504,7 +1518,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       || files.find((e) => e.type === 'file' && /\.tex$/i.test(e.path))
       || files.find((e) => isUserFile(e) && !e.binary);
     setActiveFile(next?.path || null);
-    toast(`${activeFile} was removed from the project by someone else`);
+    const mine = [...removedNearby.current].some(([p, at]) => Date.now() - at < 30_000 && within(activeFile, p));
+    toast(mine ? `${activeFile} was deleted in another window` : `${activeFile} was removed from the project by someone else`);
   }, [files]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // figure previews in Visual mode ask only for files that exist
@@ -1809,6 +1824,41 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     toast(`${deleted ? 'Deleted' : 'Replaced'} ${n(res.replaced, 'match', 'matches')} in ${where}${pending}${skipped}`, 'ok', undo);
   }, [id, branch, identity, bumpHistory, onDocChanged, toast]);
 
+  /** Deletes a file at once when the server can undo it, else only after
+   *  asking: a gitignored file, or one too large to keep with manual commits.
+   *  Null when the person kept it. A folder has been asked about already. */
+  const deleteWithUndo = useCallback(async (path: string, isDir: boolean) => {
+    const announce = <T,>(res: T) => {
+      if (typeof BroadcastChannel !== 'undefined') {
+        const ch = new BroadcastChannel(DELETES_CHANNEL);
+        ch.postMessage({ project: id, branch, path });
+        ch.close();
+      }
+      return res;
+    };
+    // the main document asks even with Undo: typesetting moves to another file
+    const asked = !isDir && path === project?.rootFile;
+    if (asked && !(await dialogs.confirm({
+      title: `Delete ${path}?`,
+      body: 'It is the main document: the next typeset starts from another .tex file.',
+      confirmLabel: 'Delete',
+      danger: true,
+    }))) return null;
+    try {
+      return announce(await api.deleteFile(id, branch, path, identity.name, { undoable: !isDir }));
+    } catch (err) {
+      if (!(err instanceof ApiError && err.code === 'no-undo')) throw err;
+    }
+    // asked already as the main document, but not that there is no way back
+    const ok = await dialogs.confirm({
+      title: `Delete ${path}?`,
+      body: 'This deletion cannot be undone: the file is not kept in the project history.',
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    return ok ? announce(await api.deleteFile(id, branch, path, identity.name)) : null;
+  }, [id, branch, identity, dialogs, project?.rootFile]);
+
   // With automatic commits a deletion is one commit; reverting it is the
   // undo. The tree follows the files signal the revert sends.
   const onDeleted = useCallback((path: string, res: { commit?: string | null; pending?: boolean; undo?: string | null }, rootBefore?: string) => {
@@ -2078,23 +2128,24 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 
   const commands: Command[] = useMemo(() => {
     const cmds: Command[] = [
-      { id: 'typeset', group: 'Actions', title: 'Typeset document', hint: keys.typeset, keywords: 'compile recompile build pdf', run: doCompile },
-      { id: 'typeset-clean', group: 'Actions', title: 'Typeset from scratch', keywords: 'recompile clean clear cache aux build files stale rebuild compile', run: () => doCompile(0, { clean: true }) },
-      { id: 'auto', group: 'Actions', title: auto ? 'Turn off Typeset as you type' : 'Turn on Typeset as you type', keywords: 'auto-typeset automatic', run: toggleAuto },
+      { id: 'typeset', group: 'Actions', title: 'Typeset document', hint: keys.typeset, icon: <IconRun />, keywords: 'compile recompile build pdf', run: doCompile },
+      { id: 'typeset-clean', group: 'Actions', title: 'Typeset from scratch', icon: <IconRefresh />, keywords: 'recompile clean clear cache aux build files stale rebuild compile', run: () => doCompile(0, { clean: true }) },
+      { id: 'auto', group: 'Actions', title: auto ? 'Turn off Typeset as you type' : 'Turn on Typeset as you type', keywords: 'auto-typeset automatic', setting: true, run: toggleAuto },
       {
         id: 'draft-typeset', group: 'Actions',
-        title: draftTypeset ? 'Typeset as you type: run the full cycle every time (slower)' : 'Typeset as you type: a quick draft while typing',
+        title: draftTypeset ? 'Typeset as you type: full cycle' : 'Typeset as you type: quick draft',
+        detail: draftTypeset ? 'Every run, slower' : 'While typing', keywords: 'auto-typeset draft', setting: true,
         run: () => setDraftTypeset((d) => { safeStorage.set('aldine.draftTypeset', d ? '0' : '1'); return !d; }),
       },
-      { id: 'jump-pdf', group: 'Actions', title: 'Jump PDF to cursor', hint: keys.jump, run: () => jumpToPdf() },
-      { id: 'jump-source', group: 'Actions', title: 'Jump to source: the middle of the PDF preview', run: jumpToSource },
-      { id: 'find-in-pdf', group: 'Actions', title: 'Find in the PDF…', keywords: 'search preview text', run: () => pdfRef.current?.openFind() },
-      { id: 'comment', group: 'Actions', title: 'Comment on the selected text', hint: keys.comment, run: startComment },
-      { id: 'search', group: 'Actions', title: 'Search the project…', hint: keys.search, run: () => openSearch() },
-      { id: 'replace', group: 'Actions', title: 'Replace in the project…', run: () => openSearch(undefined, 'replace') },
+      { id: 'jump-pdf', group: 'Actions', title: 'Jump PDF to cursor', hint: keys.jump, icon: <IconToPdf />, run: () => jumpToPdf() },
+      { id: 'jump-source', group: 'Actions', title: 'Jump to source', detail: 'From the middle of the PDF', icon: <IconToSource />, run: jumpToSource },
+      { id: 'find-in-pdf', group: 'Actions', title: 'Find in the PDF…', keywords: 'search preview text', icon: <IconSearch />, run: () => pdfRef.current?.openFind() },
+      { id: 'comment', group: 'Actions', title: 'Comment on the selected text', hint: keys.comment, icon: <IconComment />, run: startComment },
+      { id: 'search', group: 'Actions', title: 'Search the project…', hint: keys.search, icon: <IconSearch />, run: () => openSearch() },
+      { id: 'replace', group: 'Actions', title: 'Replace in the project…', icon: <IconReplace />, run: () => openSearch(undefined, 'replace') },
       ...(activeFile && !previewing ? [
-        { id: 'find-in-file', group: 'Actions', title: 'Find in this file…', hint: formatChord({ mod: true, shift: false, alt: false, key: 'f' }), keywords: 'search', run: () => { if (codeRef.current?.openFind()) revealRef.current('editor'); } },
-        { id: 'replace-in-file', group: 'Actions', title: 'Replace in this file…', hint: formatChord({ mod: true, shift: false, alt: true, key: 'f' }), keywords: 'find', run: () => { if (codeRef.current?.openFind('replace')) revealRef.current('editor'); } },
+        { id: 'find-in-file', group: 'Actions', title: 'Find in this file…', icon: <IconSearch />, hint: formatChord({ mod: true, shift: false, alt: false, key: 'f' }), keywords: 'search', run: () => { if (codeRef.current?.openFind()) revealRef.current('editor'); } },
+        { id: 'replace-in-file', group: 'Actions', title: 'Replace in this file…', icon: <IconReplace />, hint: formatChord({ mod: true, shift: false, alt: true, key: 'f' }), keywords: 'find', run: () => { if (codeRef.current?.openFind('replace')) revealRef.current('editor'); } },
         { id: 'select-all-matches', group: 'Actions', title: 'Select all matches', hint: formatChord({ mod: true, shift: true, alt: false, key: 'l' }), keywords: 'find multiple cursors', run: () => { if (codeRef.current?.selectAllMatches()) revealRef.current('editor'); } },
         {
           id: 'format-document', group: 'Actions', title: 'Format document', hint: formatChord(FORMAT_DOCUMENT_KEYS),
@@ -2104,32 +2155,32 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         { id: 'next-problem', group: 'Actions', title: 'Next problem', hint: formatChord(NEXT_PROBLEM), keywords: 'error warning typeset diagnostics', run: () => { revealRef.current('editor'); if (!codeRef.current?.stepProblem(1)) toast('No problems from the last typeset in this file', 'info'); } },
         { id: 'previous-problem', group: 'Actions', title: 'Previous problem', hint: formatChord(PREVIOUS_PROBLEM), keywords: 'error warning typeset diagnostics', run: () => { revealRef.current('editor'); if (!codeRef.current?.stepProblem(-1)) toast('No problems from the last typeset in this file', 'info'); } },
       ] : []),
-      ...ENGINES.map((e) => ({ id: `engine-${e.id}`, group: 'Actions', title: `Typeset with ${e.label}`, run: () => setEngine(e.id) })),
-      { id: 'stop-on-error', group: 'Actions', title: project?.stopOnFirstError ? 'Stop on first error: on' : 'Stop on first error: off', run: () => setStopOnFirstError(!project?.stopOnFirstError) },
-      { id: 'manual-commits', group: 'Actions', title: project?.manualCommits ? 'Commit changes: when I commit' : 'Commit changes: automatically', run: () => setManualCommits(!project?.manualCommits) },
-      { id: 'spell', group: 'Actions', title: spellcheck ? 'Turn spellcheck off' : 'Turn spellcheck on', run: toggleSpellcheck },
-      { id: 'change-marks', group: 'Actions', title: `${changeMarks ? 'Hide' : 'Show'} the lines and files changed since the last ${project?.manualCommits ? 'commit' : 'checkpoint'}`, keywords: 'diff gutter changes file tree', run: toggleChangeMarks },
-      { id: 'vim', group: 'Actions', title: vim ? 'Turn Vim keybindings off' : 'Turn Vim keybindings on', run: () => { toggleVim(); requestAnimationFrame(() => codeRef.current?.focus()); } },
+      ...ENGINES.map((e) => ({ id: `engine-${e.id}`, group: 'Actions', title: `Typeset with ${e.label}`, setting: true, run: () => setEngine(e.id) })),
+      { id: 'stop-on-error', group: 'Actions', title: project?.stopOnFirstError ? 'Stop on first error: on' : 'Stop on first error: off', setting: true, run: () => setStopOnFirstError(!project?.stopOnFirstError) },
+      { id: 'manual-commits', group: 'Actions', title: project?.manualCommits ? 'Commit changes: when I commit' : 'Commit changes: automatically', setting: true, run: () => setManualCommits(!project?.manualCommits) },
+      { id: 'spell', group: 'Actions', title: spellcheck ? 'Turn spellcheck off' : 'Turn spellcheck on', setting: true, run: toggleSpellcheck },
+      { id: 'change-marks', group: 'Actions', title: `${changeMarks ? 'Hide' : 'Show'} change marks`, detail: `Lines and files changed since the last ${project?.manualCommits ? 'commit' : 'checkpoint'}`, keywords: 'diff gutter changes file tree', setting: true, run: toggleChangeMarks },
+      { id: 'vim', group: 'Actions', title: vim ? 'Turn Vim keybindings off' : 'Turn Vim keybindings on', setting: true, run: () => { toggleVim(); requestAnimationFrame(() => codeRef.current?.focus()); } },
       ...appearanceCommands(appearance),
-      { id: 'settings', group: 'View', title: 'Project settings: compiler, main document, TeX Live', run: () => setSettingsOpen(true) },
-      { id: 'shortcuts', group: 'View', title: 'Change keyboard shortcuts…', run: () => setSettingsOpen('shortcuts') },
-      { id: 'sidebar', group: 'View', title: sidebarHidden ? 'Show the sidebar' : 'Hide the sidebar', run: () => setSidebar(!sidebarHidden) },
+      { id: 'settings', group: 'View', title: 'Project settings…', detail: 'Compiler, main document, TeX Live', icon: <IconGear />, run: () => setSettingsOpen(true) },
+      { id: 'shortcuts', group: 'View', title: 'Change keyboard shortcuts…', icon: <IconGear />, run: () => setSettingsOpen('shortcuts') },
+      { id: 'sidebar', group: 'View', title: sidebarHidden ? 'Show the sidebar' : 'Hide the sidebar', setting: true, run: () => setSidebar(!sidebarHidden) },
       ...(phone
         ? [shown === 'pdf'
           ? { id: 'layout-editor', group: 'View', title: 'Show the editor', keywords: 'layout code source', run: () => setPhoneView('editor') }
           : { id: 'layout-pdf', group: 'View', title: 'Show the PDF', keywords: 'layout preview', run: () => setPhoneView('pdf') }]
-        : LAYOUTS.filter((l) => l.id !== shown).map((l) => ({ id: `layout-${l.id}`, group: 'View', title: l.title, keywords: 'layout preview pane split', run: () => chooseLayout(l.id) }))),
+        : LAYOUTS.filter((l) => l.id !== shown).map((l) => ({ id: `layout-${l.id}`, group: 'View', title: l.title, keywords: 'layout preview pane split', icon: l.id === 'editor' ? <IconLayoutEditor /> : l.id === 'pdf' ? <IconLayoutPdf /> : <IconLayoutBoth />, run: () => chooseLayout(l.id) }))),
       {
-        id: 'download-pdf', group: 'Project', title: 'Download PDF', keywords: 'save export',
+        id: 'download-pdf', group: 'Project', title: 'Download PDF', keywords: 'save export', icon: <IconDownload />,
         run: () => { const url = compile.result?.pdfUrl; if (url) startDownload(url, pdfFileName(project?.name ?? '')); else toast(NO_PDF, 'info', NO_PDF_TOAST); },
       },
-      { id: 'download-zip', group: 'Project', title: `Download source (.zip, ${branch})`, keywords: 'save export archive overleaf', run: () => startDownload(api.archiveUrl(id, branch)) },
+      { id: 'download-zip', group: 'Project', title: 'Download source', detail: `.zip, ${branch}`, keywords: 'save export archive overleaf zip', icon: <IconDownload />, run: () => startDownload(api.archiveUrl(id, branch)) },
       ...outputs.map((f) => ({
-        id: `download-${f.name}`, group: 'Project', title: `Download ${f.name}`,
+        id: `download-${f.name}`, group: 'Project', title: `Download ${f.name}`, icon: <IconDownload />,
         keywords: f.name.endsWith('.bbl') ? 'bibliography arxiv submission output' : 'typesetting log output', run: () => startDownload(f.url, f.name),
       })),
       {
-        id: 'make-copy', group: 'Project', title: 'Make a copy of this project', keywords: 'duplicate copy fork', run: async () => {
+        id: 'make-copy', noRecent: true, group: 'Project', title: 'Make a copy of this project', keywords: 'duplicate copy fork', icon: <IconCopy />, run: async () => {
           try {
             // The copy is of the main branch, whichever branch is open here.
             const c = await api.copyProject(id);
@@ -2140,16 +2191,16 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           }
         },
       },
-      { id: 'share', group: 'Project', title: 'Share…', keywords: 'invite collaborators people link access', run: () => setShareOpen(true) },
-      ...(!asGuest ? [{ id: 'presubmission', group: 'Project', title: 'Check before submission…', keywords: 'submit submission hidden text white invisible prompt injection sign off venue', run: () => setPresubOpen(true) }] : []),
-      { id: 'about', group: 'View', title: 'About Aldine and its source code', run: () => setAboutOpen(true) },
-      { id: 'connect-claude', group: 'View', title: 'Connect Claude or ChatGPT (MCP connector)…', run: () => setConnectOpen(true) },
+      { id: 'share', group: 'Project', title: 'Share…', keywords: 'invite collaborators people link access', icon: <IconPeople />, run: () => setShareOpen(true) },
+      ...(!asGuest ? [{ id: 'presubmission', group: 'Project', title: 'Check before submission…', keywords: 'submit submission hidden text white invisible prompt injection sign off venue', icon: <IconShield />, run: () => setPresubOpen(true) }] : []),
+      { id: 'about', group: 'View', title: 'About Aldine', detail: 'Version and source code', icon: <IconInfo />, run: () => setAboutOpen(true) },
+      { id: 'connect-claude', group: 'View', title: 'Connect Claude or ChatGPT…', detail: 'MCP connector', keywords: 'mcp connector assistant agent', icon: <IconSpark />, run: () => setConnectOpen(true) },
       ...(visualFile
         ? [{ id: 'mode', group: 'View', title: mode === 'visual' ? 'Switch to Source editing' : 'Switch to Visual editing', run: () => switchMode(mode === 'visual' ? 'source' : 'visual') }]
         : []),
       ...(paneMode === 'visual'
         ? [{
-          id: 'edit-at-cursor', group: 'Actions', title: 'Edit the formula, table, citation or figure at the cursor', hint: shortcut('Enter'),
+          id: 'edit-at-cursor', group: 'Actions', title: 'Edit at the cursor', detail: 'Formula, table, citation or figure', keywords: 'formula table citation figure', hint: shortcut('Enter'), icon: <IconPencil />,
           run: () => {
             const opened = codeRef.current?.editAtCursor();
             if (opened === 'source') toast('This formula opens as source: the formula editor would rewrite its alignment, comments, line breaks or a \\label inside it');
@@ -2160,19 +2211,19 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         : []),
       ...(runner
         ? [runnerEnabled
-          ? { id: 'experimental-runner-off', group: 'View', title: 'Disable experimental runner', keywords: 'run python script figure', run: () => { safeStorage.set(RUNNER_FLAG, '0'); location.reload(); } }
-          : { id: 'experimental-runner', group: 'View', title: 'Enable experimental runner', keywords: 'run python script figure', run: () => { safeStorage.set(RUNNER_FLAG, '1'); location.reload(); } }]
+          ? { id: 'experimental-runner-off', group: 'View', title: 'Disable experimental runner', setting: true, keywords: 'run python script figure', run: () => { safeStorage.set(RUNNER_FLAG, '0'); location.reload(); } }
+          : { id: 'experimental-runner', group: 'View', title: 'Enable experimental runner', setting: true, keywords: 'run python script figure', run: () => { safeStorage.set(RUNNER_FLAG, '1'); location.reload(); } }]
         : []),
       ...(runnerEnabled ? [{ id: 'show-runner', group: 'Actions', title: 'Run a command…', keywords: 'runner python script figure', run: () => { setTab('runner'); setSidebar(false); } }] : []),
       ...(safeStorage.get(JOIN_FLAG) === '1'
-        ? [{ id: 'experimental-visual-join-off', group: 'View', title: 'Disable experimental paragraph joining in Visual', keywords: 'visual line breaks wrap prose', run: () => { safeStorage.set(JOIN_FLAG, '0'); location.reload(); } }]
-        : [{ id: 'experimental-visual-join', group: 'View', title: 'Enable experimental paragraph joining in Visual', keywords: 'visual line breaks wrap prose', run: () => { safeStorage.set(JOIN_FLAG, '1'); location.reload(); } }]),
+        ? [{ id: 'experimental-visual-join-off', group: 'View', title: 'Disable experimental paragraph joining in Visual', setting: true, keywords: 'visual line breaks wrap prose', run: () => { safeStorage.set(JOIN_FLAG, '0'); location.reload(); } }]
+        : [{ id: 'experimental-visual-join', group: 'View', title: 'Enable experimental paragraph joining in Visual', setting: true, keywords: 'visual line breaks wrap prose', run: () => { safeStorage.set(JOIN_FLAG, '1'); location.reload(); } }]),
       ...(agentPresenceEnabled
-        ? [{ id: 'experimental-agent-off', group: 'View', title: 'Disable experimental agent edit highlights', run: () => { safeStorage.set('aldine.experimental.agentPresence', '0'); location.reload(); } }]
-        : [{ id: 'experimental-agent', group: 'View', title: 'Enable experimental agent edit highlights', run: () => { safeStorage.set('aldine.experimental.agentPresence', '1'); location.reload(); } }]),
-      { id: 'show-history', group: 'Git', title: 'Show history', keywords: 'versions checkpoints commits', run: () => { setTab('history'); setSidebar(false); } },
-      { id: 'review-claude', group: 'Git', title: 'Review the assistant’s recent edits', keywords: 'agent ai assistant claude chatgpt session revert undo', run: () => { void reviewClaudeEdits(); } },
-      { id: 'commit', group: 'Git', title: 'Save a checkpoint…', keywords: 'history versions commit', run: () => { setTab('history'); setSidebar(false); setCommitFocusRequest((n) => n + 1); } },
+        ? [{ id: 'experimental-agent-off', group: 'View', title: 'Disable experimental agent edit highlights', setting: true, run: () => { safeStorage.set('aldine.experimental.agentPresence', '0'); location.reload(); } }]
+        : [{ id: 'experimental-agent', group: 'View', title: 'Enable experimental agent edit highlights', setting: true, run: () => { safeStorage.set('aldine.experimental.agentPresence', '1'); location.reload(); } }]),
+      { id: 'show-history', group: 'Git', title: 'Show history', keywords: 'versions checkpoints commits', icon: <IconHistory />, run: () => { setTab('history'); setSidebar(false); } },
+      { id: 'review-claude', group: 'Git', title: 'Review the assistant’s recent edits', keywords: 'agent ai assistant claude chatgpt session revert undo', icon: <IconSpark />, run: () => { void reviewClaudeEdits(); } },
+      { id: 'commit', group: 'Git', title: 'Save a checkpoint…', keywords: 'history versions commit', icon: <IconBookmark />, run: () => { setTab('history'); setSidebar(false); setCommitFocusRequest((n) => n + 1); } },
       {
         id: 'newbranch', group: 'Git', title: 'New branch…', run: () => {
           setTab('files');
@@ -2183,15 +2234,16 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           setTimeout(() => click('new-branch'), 0);
         },
       },
-      { id: 'show-review', group: 'View', title: 'Show comments', keywords: 'review comments threads suggestions', run: () => { setTab('review'); setSidebar(false); } },
+      { id: 'show-review', group: 'View', title: 'Show comments', keywords: 'review comments threads suggestions', icon: <IconComment />, run: () => { setTab('review'); setSidebar(false); } },
       ...(['file', 'folder', 'upload'] as const).map((kind) => ({
         id: kind === 'upload' ? 'upload-files' : `new-${kind}`,
         group: 'Project',
         title: kind === 'upload' ? 'Upload files…' : `New ${kind}…`,
         keywords: kind === 'upload' ? 'add import images' : `create add${kind === 'folder' ? ' directory' : ''}`,
+        icon: kind === 'upload' ? <IconUpload /> : kind === 'folder' ? <IconFolderPlus /> : <IconFilePlus />,
         run: () => { setTab('files'); setSidebar(false); setNewEntryKind(kind); setNewFileRequest((n) => n + 1); },
       })),
-      { id: 'upload-folder', group: 'Project', title: 'Upload a folder…', keywords: 'add import directory', run: () => { setTab('files'); setSidebar(false); setNewEntryKind('upload-folder'); setNewFileRequest((n) => n + 1); } },
+      { id: 'upload-folder', group: 'Project', title: 'Upload a folder…', keywords: 'add import directory', icon: <IconFolderUpload />, run: () => { setTab('files'); setSidebar(false); setNewEntryKind('upload-folder'); setNewFileRequest((n) => n + 1); } },
     ];
     if (compile.result != null) {
       cmds.push({ id: 'view-log', group: 'View', title: 'View the typesetting log', run: () => setShowLog(true) });
@@ -2215,35 +2267,27 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     }
     if (activeFile) {
       cmds.push({
-        id: 'rename-file', group: 'Project', title: `Rename ${activeFile}…`, run: async () => {
-          const to = (await dialogs.prompt({ title: `Rename ${activeFile}`, value: activeFile, confirmLabel: 'Rename', selectFrom: activeFile.lastIndexOf('/') + 1, selectTo: stemEnd(activeFile) }))?.trim();
-          if (to && to !== activeFile) {
-            try {
-              await api.renameFile(id, branch, activeFile, to);
-            } catch (err: any) {
-              toast(err.message || 'Could not rename the file', 'error');
-              return;
-            }
-            await loadFiles();
-            loadProject(); // the root designation may have moved with the rename
-            setActiveFile(to);
-          }
-        },
+        id: 'rename-file', noRecent: true, group: 'Project', title: `Rename ${activeFile}`, icon: <IconPencil />,
+        // renamed in its row of the file tree, as the tree's own Rename does
+        run: () => { setTab('files'); setSidebar(false); setRenameRequest({ path: activeFile, n: Date.now() }); },
       });
       cmds.push({
-        id: 'delete-file', group: 'Project', title: `Delete ${activeFile}…`, run: async () => {
-          if (await dialogs.confirm({ title: `Delete ${activeFile}?`, confirmLabel: 'Delete file', danger: true })) {
-            const rootBefore = project?.rootFile;
-            let res: Awaited<ReturnType<typeof api.deleteFile>>;
-            try {
-              res = await api.deleteFile(id, branch, activeFile, identity.name);
-            } catch (err: any) {
-              toast(`Could not delete ${activeFile}: ${err.message}`, 'error');
-              return;
-            }
+        id: 'delete-file', noRecent: true, group: 'Project', title: `Delete ${activeFile}`, icon: <IconTrash />, run: async () => {
+          // no question when the toast's Undo can take it back
+          const rootBefore = project?.rootFile;
+          // this window's own deletion: the listing that follows is no news from someone else
+          localRemoval.current = activeFile;
+          let res: Awaited<ReturnType<typeof api.deleteFile>> | null;
+          try {
+            res = await deleteWithUndo(activeFile, false);
+            if (!res) return;
             await loadFiles();
             setActiveFile(null);
             onDeleted(activeFile, res, rootBefore);
+          } catch (err: any) {
+            toast(`Could not delete ${activeFile}: ${err.message}`, 'error');
+          } finally {
+            setTimeout(() => { if (localRemoval.current === activeFile) localRemoval.current = null; }, 0);
           }
         },
       });
@@ -2269,7 +2313,16 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     // Someone here on a share link may not reconfigure the project: these would only be refused.
     if (authEnabled && project && !project.isMember) return cmds.filter((c) => !VISITOR_REFUSES.has(c.id) && !c.id.startsWith('engine-'));
     return cmds;
-  }, [pluginCommands, files, activeFile, id, branch, auto, spellcheck, vim, toggleVim, changeMarks, toggleChangeMarks, doCompile, toggleAuto, jumpToPdf, jumpToSource, compile.result != null, compile.result?.pdfUrl, outputs, setEngine, setStopOnFirstError, project?.stopOnFirstError, setManualCommits, project?.manualCommits, project?.remote, project?.readOnly, project?.isOwner, project?.isMember, authEnabled, insertAtCursor, loadFiles, loadProject, toast, ignored, setIgnored, draftTypeset, startComment, keys.typeset, keys.jump, keys.comment, keys.search, openSearch, sidebarHidden, setSidebar, mode, paneMode, appearance, reviewClaudeEdits, onDeleted, identity, project?.rootFile, project?.canEdit, project?.role, previewing, phone, shown, formatDocument, asGuest]);
+  }, [pluginCommands, deleteWithUndo, files, activeFile, id, branch, auto, spellcheck, vim, toggleVim, changeMarks, toggleChangeMarks, doCompile, toggleAuto, jumpToPdf, jumpToSource, compile.result != null, compile.result?.pdfUrl, outputs, setEngine, setStopOnFirstError, project?.stopOnFirstError, setManualCommits, project?.manualCommits, project?.remote, project?.readOnly, project?.isOwner, project?.isMember, authEnabled, insertAtCursor, loadFiles, loadProject, toast, ignored, setIgnored, draftTypeset, startComment, keys.typeset, keys.jump, keys.comment, keys.search, openSearch, sidebarHidden, setSidebar, mode, paneMode, appearance, reviewClaudeEdits, onDeleted, identity, project?.rootFile, project?.canEdit, project?.role, previewing, phone, shown, formatDocument, asGuest]);
+
+  // Before anything is typed: what was chosen here last, else the other open
+  // files, then a few verbs. The open file is already on screen.
+  const paletteIdle = useMemo(() => ({
+    storageKey: `aldine.paletteRecent.${id}`,
+    suggested: ['typeset', 'search', 'new-file', 'show-history', 'share', 'download-pdf'],
+    fill: tabs.filter((p) => p !== activeFile).map((p) => `open-${p}`),
+    skip: activeFile ? [`open-${activeFile}`] : [],
+  }), [id, tabs, activeFile]);
 
   // TeX's sign-off ("Emergency stop", "Fatal error occurred") after a real
   // error is said in that error's hint instead of listed as one more.
@@ -2813,6 +2866,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 newFileRequest={newFileRequest}
                 newFileKind={newEntryKind}
                 onNewFileHandled={() => { setNewFileRequest(0); setNewEntryKind('file'); }}
+                renameRequest={renameRequest}
                 hidden={tab !== 'files'}
                 readOnly={locked}
                 agentMarks={agentTreeMarks}
@@ -2845,7 +2899,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   localRemoval.current = path;
                   const rootBefore = project.rootFile;
                   try {
-                    const res = await api.deleteFile(id, branch, path, identity.name);
+                    const res = await deleteWithUndo(path, files.some((f) => f.type === 'dir' && f.path === path) || files.some((f) => within(f.path, path) && f.path !== path));
+                    if (!res) return;
                     await loadFiles();
                     loadProject(); // deleting the root re-derives (or unsets) it
                     // the open file's neighbour in the strip takes its place, when one survives
@@ -2869,8 +2924,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                     if (activeFile && within(activeFile, from)) setActiveFile(to + activeFile.slice(from.length));
                     return true;
                   } catch (err: any) {
-                    toast(/already exists/i.test(err?.message) ? `"${to}" already exists` : `Could not rename: ${err.message}`, 'error');
-                    return false;
+                    return /already exists/i.test(err?.message) ? `"${to}" already exists` : `Could not rename: ${err.message}`;
                   } finally {
                     setTimeout(() => { if (localRemoval.current === from) localRemoval.current = null; }, 0);
                   }
@@ -3456,7 +3510,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           auto-typeset only when its outcome changes, a run someone asked for
           every time (doCompile empties it first). */}
       <p className="visually-hidden" role="status" data-testid="typeset-announce">{announce}</p>
-      <CommandPalette open={paletteOpen} commands={commands} onClose={() => setPaletteOpen(false)} />
+      <CommandPalette open={paletteOpen} commands={commands} onClose={() => setPaletteOpen(false)} idle={paletteIdle} />
 
       {composing && (
         <CommentComposer quote={composing.quote} onSubmit={submitComment} onClose={() => setComposing(null)} people={people} />

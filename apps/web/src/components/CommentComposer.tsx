@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
+import { useAutoGrow } from '../util/autoGrow';
 import Modal from './Modal';
 import { isMac } from '../platform';
 import type { Person } from '../api';
@@ -44,12 +45,20 @@ export default function CommentComposer({ quote, onSubmit, onClose, people = [] 
     onSubmit(body.trim(), suggested, mentionsIn(body, people)).catch(() => setBusy(false));
   };
 
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const suggestionRef = useRef<HTMLTextAreaElement>(null);
+  const suggestionId = useId();
+  useAutoGrow(bodyRef, body);
+  useAutoGrow(suggestionRef, suggesting ? suggestion : '');
+
   return (
     <Modal onClose={onClose} label="Add a comment" testId="comment-composer">
       <div>
-        <h2 style={{ marginBottom: 8 }}>Add a comment</h2>
-        <blockquote className="composer__quote" title={quote}>{quote}</blockquote>
+        <h2>Add a comment</h2>
+        {/* struck through once a replacement for it is written: the quote is what goes */}
+        <blockquote className={`composer__quote${suggested !== undefined ? ' composer__quote--replaced' : ''}`} title={quote} data-testid="comment-quote">{quote}{suggested !== undefined && <span className="visually-hidden"> (to be replaced)</span>}</blockquote>
         <MentionTextarea
+          ref={bodyRef}
           className="input composer__body"
           placeholder={people.length ? 'Your comment… Type @ to mention someone' : 'Your comment…'}
           aria-label="Your comment"
@@ -62,25 +71,29 @@ export default function CommentComposer({ quote, onSubmit, onClose, people = [] 
         />
         <LengthNote length={body.trim().length} testId="comment-count" />
 
-        {suggesting ? (<>
-          <textarea
-            className="input composer__body"
-            placeholder="Leave empty to suggest deleting the selected text"
-            aria-label="Suggested replacement for the selected text"
-            value={suggestion}
-            data-testid="comment-suggestion"
-            autoFocus
-            onChange={(e) => setSuggestion(e.target.value)}
-            onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') submit(); }}
-          />
-          <LengthNote length={suggestion.length} testId="comment-suggestion-count" />
-        </>) : (
-          <button className="btn btn--ghost btn--small composer__suggest" onClick={() => { setSuggestion(quote); setSuggesting(true); }} data-testid="comment-suggest-toggle">
-            + Suggest a replacement
+        {suggesting ? (
+          <div className="composer__suggestion">
+            <label className="composer__label" htmlFor={suggestionId}>Replace with</label>
+            <textarea
+              ref={suggestionRef}
+              id={suggestionId}
+              className="input composer__body composer__replacement"
+              placeholder="Leave empty to suggest deleting the selected text"
+              value={suggestion}
+              data-testid="comment-suggestion"
+              autoFocus
+              onChange={(e) => setSuggestion(e.target.value)}
+              onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') submit(); }}
+            />
+            <LengthNote length={suggestion.length} testId="comment-suggestion-count" />
+          </div>
+        ) : (
+          <button className="btn btn--text btn--small composer__suggest" onClick={() => { setSuggestion(quote); setSuggesting(true); }} data-testid="comment-suggest-toggle">
+            Suggest a replacement
           </button>
         )}
 
-        <div className="modal__row" style={{ marginTop: 12 }}>
+        <div className="modal__row">
           <button className="btn" onClick={onClose}>Cancel</button>
           <button className="btn btn--primary" onClick={submit} disabled={!ready} data-testid="comment-submit">
             {busy ? '…' : suggested === '' ? 'Suggest deleting' : 'Comment'} <span className="composer__hint">{isMac ? '⌘⏎' : 'Ctrl+Enter'}</span>

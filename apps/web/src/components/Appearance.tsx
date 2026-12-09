@@ -15,14 +15,19 @@ export function appearanceMenuItems(current: Appearance): MenuEntry[] {
 
 /** The same choices for the command palette, under "Appearance". */
 export function appearanceCommands(current: Appearance): Command[] {
-  return APPEARANCES.map(({ id, label }) => ({
-    id: `appearance-${id}`,
-    group: 'Appearance',
-    title: label,
-    keywords: 'theme appearance light dark system mode',
-    hint: current === id ? 'Current' : undefined,
-    run: () => setAppearance(id),
-  }));
+  return APPEARANCES.map(({ id, label }) => {
+    const Icon = ICON[id];
+    return {
+      id: `appearance-${id}`,
+      group: 'Appearance',
+      title: label,
+      keywords: 'theme appearance light dark system mode',
+      detail: current === id ? 'Current' : undefined,
+      icon: <Icon />,
+      setting: true,
+      run: () => setAppearance(id),
+    };
+  });
 }
 
 /** A toolbar button showing what is on screen, with the three choices in its menu. */

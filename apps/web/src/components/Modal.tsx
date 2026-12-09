@@ -29,7 +29,7 @@ interface Props {
   testId?: string;
   /** Extra class on the panel, for a dialog that sets its own size. */
   className?: string;
-  /** Where focus goes on open: the first control, the panel itself (a sheet opened by touch, where a ring on its
+  /** Where focus goes on open: the first control that is not an inline link, the panel itself (a sheet opened by touch, where a ring on its
    *  first row would read as a selection), or a given element (an input's text is selected). */
   initialFocus?: 'first' | 'panel' | RefObject<HTMLElement | null>;
   /** False while the dialog shows something it cannot show again (a token, a
@@ -99,7 +99,10 @@ export default function Modal({ onClose, children, label, size = 'm', title, clo
       panel?.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])') ?? [],
     ).filter((el) => !el.closest('[hidden], [inert]') && el.getClientRects().length > 0);
     const chosen = typeof initialFocus === 'object' ? initialFocus.current : null;
-    (chosen ?? (initialFocus === 'panel' ? null : focusables()[0]) ?? panel)?.focus({ preventScroll: true });
+    // never an inline link: a ring around a sentence's link reads as a selection
+    const inline = (el: HTMLElement) => (el instanceof HTMLAnchorElement && !el.classList.contains('btn')) || el.classList.contains('text-link');
+    const first = focusables().find((el) => !inline(el));
+    (chosen ?? (initialFocus === 'panel' ? null : first) ?? panel)?.focus({ preventScroll: true });
     if (chosen instanceof HTMLInputElement) chosen.select();
 
     const onKey = (e: KeyboardEvent) => {

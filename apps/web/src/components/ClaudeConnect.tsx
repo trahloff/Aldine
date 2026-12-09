@@ -177,18 +177,21 @@ export function ClaudeConnectSteps({ compact = false }: { compact?: boolean }) {
 /** The setup on its own, reachable from the palette and project settings. */
 export default function ConnectClaudeModal({ onClose, onManage }: { onClose(): void; onManage?: () => void }) {
   const { authEnabled, mcpEnabled } = useAuth();
+  const done = useRef<HTMLButtonElement>(null);
   return (
-    <Modal onClose={onClose} label="Connect Claude or ChatGPT" testId="connect-claude">
+    <Modal onClose={onClose} label="Connect Claude or ChatGPT" testId="connect-claude" initialFocus={done}>
       <h2 className="connect__title">Connect Claude or ChatGPT</h2>
-      <p className="modal__sub">Your assistant reads, edits and typesets your projects through the Aldine MCP connector.</p>
-      <ClaudeConnectSteps />
-      <div className="modal__row">
+      <p className="modal__sub connect__sub">
+        Your assistant reads, edits and typesets your projects through the Aldine MCP connector.
         {authEnabled && mcpEnabled && (
           onManage
-            ? <button className="btn" onClick={() => { onClose(); onManage(); }} data-testid="connect-manage">Connections and tokens</button>
-            : <span className="connect__text connect__text--quiet connect__where">Connections and tokens are in Account settings, on the project list.</span>
+            ? <>{' '}<button type="button" className="text-link" onClick={() => { onClose(); onManage(); }} data-testid="connect-manage">Connections and tokens</button></>
+            : <> Connections and tokens are in Account settings, on the project list.</>
         )}
-        <button className="btn btn--primary" onClick={onClose} data-testid="connect-done">Done</button>
+      </p>
+      <ClaudeConnectSteps />
+      <div className="modal__row">
+        <button ref={done} className="btn btn--primary" onClick={onClose} data-testid="connect-done">Done</button>
       </div>
     </Modal>
   );

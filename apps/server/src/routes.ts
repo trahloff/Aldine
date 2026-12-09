@@ -2407,7 +2407,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       return { ok: true, ...(newRoot ? { newRoot } : {}) };
     });
 
-  app.delete<{ Params: { id: string }; Querystring: Q & { author?: string } }>('/api/projects/:id/file', async (req, reply) => {
+  // `undoable=1`: delete only if the deletion can be undone (its commit
+  // reverted, or with manual commits its contents kept); else 409 no-undo and
+  // nothing changes, so the client can ask first.
+  app.delete<{ Params: { id: string }; Querystring: Q & { author?: string; undoable?: string } }>('/api/projects/:id/file', async (req, reply) => {
     const { branch = 'main', path: rel } = req.query;
     if (!rel) return reply.code(400).send({ error: 'path required' });
     if (!namesEntry(rel)) return reply.code(400).send({ error: NOT_AN_ENTRY });
@@ -2433,6 +2436,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       flushBranchDocs(req.params.id, branch);
       const files = wasDir ? listed.filter((p) => p.startsWith(`${norm}/`) && !store.isDirectory(req.params.id, branch, p)) : [norm];
       undo = await saveImage(req.params.id, branch, files.map((p) => ({ path: p, before: store.readFile(req.params.id, branch, p), after: null }))).catch(() => null);
+    }
+    if (req.query.undoable === '1' && existed && norm) {
+      const canUndo = manual ? undo !== null : !(await gitops.isIgnored(req.params.id, branch, norm).catch(() => true));
+      if (!canUndo) return reply.code(409).send({ error: `Deleting ${norm} cannot be undone`, code: 'no-undo' });
     }
     if (own) {
       // the last typing in these files must be on disk for the checkpoint below

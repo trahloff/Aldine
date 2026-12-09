@@ -13,7 +13,7 @@ import { appearanceCommands } from '../components/Appearance';
 import AccountSettings from '../components/AccountSettings';
 import { MenuButton, useContextMenu, type MenuEntry } from '../components/Menu';
 import ActionSheet from '../components/ActionSheet';
-import { IconArchive, IconChevronDown, IconCopy, IconDoc, IconDownload, IconExternal, IconFileDown, IconPencil, IconPeople, IconPersonPlus, IconPlus, IconTrash, IconX } from '../components/Icons';
+import { IconArchive, IconBranch, IconGear, IconInfo, IconShield, IconSpark, IconUpload, IconChevronDown, IconCopy, IconDoc, IconDownload, IconExternal, IconFileDown, IconPencil, IconPeople, IconPersonPlus, IconPlus, IconTrash, IconX } from '../components/Icons';
 import HomeToolbar, { HomeSearch, startItems, type AccountActions, type StartActions } from '../components/home/HomeToolbar';
 import {
   BlankSheet, commonRatio, ImportSheet, pageRatio, ProjectSheet, SkeletonSheet, stageRatio, TemplateSheet, TrashSheet, type SheetActions, type TemplateKind,
@@ -864,18 +864,18 @@ export default function Home() {
   };
 
   const paletteCommands: Command[] = useMemo(() => [
-    ...(projects || []).map((p) => ({ id: `open-${p.id}`, group: 'Projects', title: p.name, run: () => navigate(projectHref(p)) })),
-    { id: 'new-project', group: 'New', title: 'New project…', run: () => setCreating({}) },
-    { id: 'import-zip', group: 'New', title: 'Import a ZIP…', keywords: 'overleaf upload', run: () => zipInput.current?.click() },
-    ...remotes.map((r) => ({ id: `new-from-${r.id}`, group: 'New', title: `Clone from ${r.label}…`, keywords: 'import git repository', run: () => setImportFrom(r.id) })),
+    ...(projects || []).map((p) => ({ id: `open-${p.id}`, group: 'Projects', title: p.name, icon: <IconDoc />, run: () => navigate(projectHref(p)) })),
+    { id: 'new-project', group: 'New', title: 'New project…', icon: <IconPlus />, run: () => setCreating({}) },
+    { id: 'import-zip', group: 'New', title: 'Import a ZIP…', keywords: 'overleaf upload', icon: <IconUpload />, run: () => zipInput.current?.click() },
+    ...remotes.map((r) => ({ id: `new-from-${r.id}`, group: 'New', title: `Clone from ${r.label}…`, keywords: 'import git repository', icon: <IconBranch />, run: () => setImportFrom(r.id) })),
     ...appearanceCommands(appearance),
-    ...(authEnabled ? [{ id: 'shared', group: 'More', title: 'Show projects shared with me', run: () => navigate('/?show=shared') }] : []),
-    ...(archived?.length ? [{ id: 'archived', group: 'More', title: `Show archived projects (${archived.length})`, run: () => navigate('/?show=archived') }] : []),
-    { id: 'trash', group: 'More', title: trash?.length ? `Show the trash (${trash.length})` : 'Show the trash', run: () => navigate('/?show=trash') },
-    ...(authEnabled && user ? [{ id: 'account', group: 'More', title: 'Account settings…', run: () => setShowAccount(true) }] : []),
-    ...(admin && authEnabled ? [{ id: 'admin', group: 'More', title: 'Server admin: accounts and usage', run: () => navigate('/admin') }] : []),
-    { id: 'about', group: 'More', title: 'About Aldine and its source code', run: () => setAboutOpen(true) },
-    { id: 'connect-claude', group: 'More', title: 'Connect Claude or ChatGPT (MCP connector)…', run: () => setConnectOpen(true) },
+    ...(authEnabled ? [{ id: 'shared', group: 'More', title: 'Show projects shared with me', icon: <IconPeople />, run: () => navigate('/?show=shared') }] : []),
+    ...(archived?.length ? [{ id: 'archived', group: 'More', title: 'Show archived projects', detail: String(archived.length), icon: <IconArchive />, run: () => navigate('/?show=archived') }] : []),
+    { id: 'trash', group: 'More', title: 'Show the trash', detail: trash?.length ? String(trash.length) : undefined, icon: <IconTrash />, run: () => navigate('/?show=trash') },
+    ...(authEnabled && user ? [{ id: 'account', group: 'More', title: 'Account settings…', icon: <IconGear />, run: () => setShowAccount(true) }] : []),
+    ...(admin && authEnabled ? [{ id: 'admin', group: 'More', title: 'Server admin', detail: 'Accounts and usage', icon: <IconShield />, run: () => navigate('/admin') }] : []),
+    { id: 'about', group: 'More', title: 'About Aldine', detail: 'Version and source code', icon: <IconInfo />, run: () => setAboutOpen(true) },
+    { id: 'connect-claude', group: 'More', title: 'Connect Claude or ChatGPT…', detail: 'MCP connector', keywords: 'mcp connector assistant agent', icon: <IconSpark />, run: () => setConnectOpen(true) },
   ], [remotes, authEnabled, user, admin, trash, archived, projects, navigate, appearance]);
 
   const search = (

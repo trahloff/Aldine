@@ -776,9 +776,10 @@ export const api = {
     }),
   createFile: (id: string, branch: string, path: string) =>
     req<{ ok: boolean }>(`/api/projects/${id}/file`, { method: 'PUT', body: JSON.stringify({ branch, path, content: '', createOnly: true }) }),
-  /** `commit`: the deletion's own commit, whose revert undoes it; `pending`: it waits for a hand-made commit. */
-  deleteFile: (id: string, branch: string, path: string, author?: string) =>
-    req<{ ok: boolean; newRoot?: string; commit?: string | null; pending?: boolean; undo?: string | null }>(`/api/projects/${id}/file?branch=${encodeURIComponent(branch)}&path=${encodeURIComponent(path)}${author ? `&author=${encodeURIComponent(author)}` : ''}`, { method: 'DELETE' }),
+  /** `commit`: the deletion's own commit, whose revert undoes it; `pending`: it waits for a hand-made commit.
+   *  `undoable`: refuse (ApiError code `no-undo`, nothing deleted) unless the deletion can be undone. */
+  deleteFile: (id: string, branch: string, path: string, author?: string, opts: { undoable?: boolean } = {}) =>
+    req<{ ok: boolean; newRoot?: string; commit?: string | null; pending?: boolean; undo?: string | null }>(`/api/projects/${id}/file?branch=${encodeURIComponent(branch)}&path=${encodeURIComponent(path)}${author ? `&author=${encodeURIComponent(author)}` : ''}${opts.undoable ? '&undoable=1' : ''}`, { method: 'DELETE' }),
   renameFile: (id: string, branch: string, from: string, to: string) =>
     req<{ ok: boolean }>(`/api/projects/${id}/file/rename`, { method: 'POST', body: JSON.stringify({ branch, from, to }) }),
 
