@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, forwardRef, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, forwardRef, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { matchesChord, useShortcutLabel, type Chord } from '../util/shortcuts';
 import { pagesAt, pagesOnScreen, scrollTopForPage, scrollToSpot, spotAt, type PageSpot, type PdfPagesStore } from '../util/pdfPages';
 import { cMapUrl, pdfjs } from '../util/pdfjs';
-import { pageLinks, resolveDest, toPage, type DestTarget, type PageBox } from '../util/pdfLinks';
+import { linkText, pageLinks, rectToBox, resolveDest, toPage, type DestTarget, type PageBox } from '../util/pdfLinks';
 import { findCount, findMatches, findPattern, pageText, type Match, type PageText } from '../util/pdfFind';
 import { bindSelection, markHits, unbindSelection, type TextSpans } from '../util/pdfText';
 import { clampZoom, PDF_ZOOM_RANGE, PDF_ZOOM_STEPS, wheelZoom } from '../util/filePreview';
@@ -106,9 +106,11 @@ const LINK_MARGIN = 12;
 const LINK_FLASH = 24;
 
 /** A link's element over its page: an anchor for an address, a button for a
- *  place in this PDF. */
-function linkElement(box: PageBox, target: LinkTarget): HTMLElement {
-  let el: HTMLElement, label: string;
+ *  place in this PDF. Named by the words it covers; out of the Tab order, as
+ *  a page may hold dozens: Tab from the pages reaches the first one in view
+ *  and the arrow keys the rest (PdfPane's onLinkKeys). */
+function linkElement(box: PageBox, target: LinkTarget, words: string): HTMLElement {
+  let el: HTMLElement, label: string, name: string;
   if ('url' in target) {
     const a = document.createElement('a');
     a.href = target.url;
@@ -116,6 +118,7 @@ function linkElement(box: PageBox, target: LinkTarget): HTMLElement {
     a.rel = 'noopener noreferrer';
     el = a;
     label = target.url;
+    name = words ? `${words}: ${target.url}` : target.url;
   } else {
     const b = document.createElement('button');
     b.type = 'button';
@@ -123,11 +126,13 @@ function linkElement(box: PageBox, target: LinkTarget): HTMLElement {
     if (target.y != null) b.dataset.destY = String(target.y);
     el = b;
     label = `Go to page ${target.page}`;
+    name = words ? `${words}: go to page ${target.page}` : label;
   }
   el.className = 'pdf-link';
   el.dataset.testid = 'pdf-link';
+  el.tabIndex = -1;
   el.title = label;
-  el.setAttribute('aria-label', label);
+  el.setAttribute('aria-label', name);
   el.style.left = `${box.left}%`;
   el.style.top = `${box.top}%`;
   el.style.width = `${box.width}%`;
@@ -309,15 +314,24 @@ function createLayout(
         if (!live) return;
         const view = info[i - 1]?.view;
         if (!view) return;
-        const found = await Promise.all(pageLinks(annotations, view).map(async (link): Promise<[PageBox, LinkTarget] | null> => {
-          if ('url' in link) return [link.box, { url: link.url }];
+        // the words under each link name it; a page whose text will not come still gets its links
+        const words = await textOf(doc, i).then((c) => c.items.flatMap((it) => {
+          if (!('str' in it) || !it.str) return [];
+          const [x, y] = [it.transform[4], it.transform[5]];
+          const h = it.height || Math.hypot(it.transform[2], it.transform[3]);
+          const box = rectToBox([x, y, x + it.width, y + h], view);
+          return box ? [{ box, str: it.str }] : [];
+        }), () => []);
+        if (!live) return;
+        const found = await Promise.all(pageLinks(annotations, view).map(async (link): Promise<[PageBox, LinkTarget, string] | null> => {
+          if ('url' in link) return [link.box, { url: link.url }, linkText(link.box, words)];
           const key = typeof link.dest === 'string' ? `name:${link.dest}` : JSON.stringify(link.dest);
           let target = dests.get(key);
           if (!target) dests.set(key, (target = resolveDest(pdf, link.dest)));
           const t = await target;
           const on = t && info[t.page - 1]?.view;
           if (!t || !on) return null;
-          return [link.box, { page: t.page, y: t.y == null ? null : Math.max(0, toPage(on, t.x ?? 0, t.y)[1]) }];
+          return [link.box, { page: t.page, y: t.y == null ? null : Math.max(0, toPage(on, t.x ?? 0, t.y)[1]) }, linkText(link.box, words)];
         }));
         const host = info[i - 1]?.el.parentElement;
         if (!live || !host) return;
@@ -1049,7 +1063,13 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
     if (e.detail > 1) { e.preventDefault(); return; }
     if (link instanceof HTMLAnchorElement) return; // the browser opens it in a new tab
     const page = Number(link.dataset.destPage);
-    if (page) followLink(page, link.dataset.destY ? Number(link.dataset.destY) : null);
+    if (!page) return;
+    followLink(page, link.dataset.destY ? Number(link.dataset.destY) : null);
+    // From the keyboard the link is now off screen: focus goes to the pages, and where it went is said.
+    if (e.detail === 0) {
+      scrollRef.current?.focus({ preventScroll: true });
+      setLinkSaid((s) => (s === `Page ${page}` ? `Page ${page}\u00a0` : `Page ${page}`));
+    }
   };
 
   const handleDblClick = (e: React.MouseEvent) => {
@@ -1067,9 +1087,61 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
     onInverse(idx + 1, (e.clientX - rect.left) / scale, (e.clientY - rect.top) / scale, span?.textContent ?? '');
   };
 
+  const linkHintId = `pdf-links-hint${useId()}`;
+  /** Where a link followed from the keyboard went, for a screen reader. */
+  const [linkSaid, setLinkSaid] = useState('');
+  /** The page's links are one Tab stop: Tab from the pages lands on the first
+   *  link in view, arrows move between links, Escape returns to the pages. */
+  const onLinkKeys = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const pane = scrollRef.current;
+    if (!pane || e.altKey || e.ctrlKey || e.metaKey) return;
+    const t = e.target as HTMLElement;
+    if (e.key === 'Tab' && !e.shiftKey && (t === pane || t.classList.contains('pdf-link'))) {
+      if (t === pane) {
+        const r = pane.getBoundingClientRect();
+        const first = [...pane.querySelectorAll<HTMLElement>('.pdf-link')].find((l) => {
+          const b = l.getBoundingClientRect();
+          return b.width > 0 && b.bottom > r.top && b.top < r.bottom;
+        });
+        if (first) { e.preventDefault(); first.focus(); return; }
+      }
+      // Out of the pages: the next stop after them, or round to the toolbar when they are the last
+      // (the links sit out of the Tab order, so the browser would go on to the page itself).
+      const stops = [...document.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]')]
+        .filter((el) => el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0 && !el.closest('[inert], [hidden]'));
+      const after = stops.find((el) => !pane.contains(el) && pane.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+      const to = after ?? stops.find((el) => el.closest('[data-testid="editor-shell"] > .toolbar'));
+      if (to) { e.preventDefault(); to.focus(); }
+      return;
+    }
+    if (!t.classList.contains('pdf-link')) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); pane.focus({ preventScroll: true }); return; }
+    const links = [...pane.querySelectorAll<HTMLElement>('.pdf-link')];
+    const at = links.indexOf(t);
+    const to = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? at + 1
+      : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? at - 1
+        : e.key === 'Home' ? 0 : e.key === 'End' ? links.length - 1 : null;
+    if (to == null) return;
+    e.preventDefault();
+    const next = links[Math.max(0, Math.min(to, links.length - 1))];
+    next?.focus({ preventScroll: true });
+    next?.scrollIntoView({ block: 'nearest' });
+  };
+
   return (
     <div className="pdf-view" onKeyDown={onFindKeys} onCopy={copyText}>
-      <div className={`pdf-pane${darkPage ? ' pdf-pane--dark' : ''}`} ref={scrollRef} tabIndex={0} role="region" aria-label="Pages of the typeset PDF" data-testid="pdf-pane">
+      <p className="visually-hidden" role="status" data-testid="pdf-link-announce">{linkSaid}</p>
+      <p id={linkHintId} hidden>Tab reaches the links on the pages in view. The arrow keys move between links, Escape goes back to the pages.</p>
+      <div
+        className={`pdf-pane${darkPage ? ' pdf-pane--dark' : ''}`}
+        ref={scrollRef}
+        tabIndex={0}
+        role="region"
+        aria-label="Pages of the typeset PDF"
+        aria-describedby={linkHintId}
+        data-testid="pdf-pane"
+        onKeyDown={onLinkKeys}
+      >
         {stale && rendered && (
           <div className="pdf-stale" data-testid="pdf-stale">{staleNote ?? 'Preview is from the last successful typeset'}</div>
         )}

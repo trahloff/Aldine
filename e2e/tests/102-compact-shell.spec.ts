@@ -279,6 +279,8 @@ test.describe('iPad (gen 7) upright', () => {
       await page.getByTestId('new-branch').tap();
       const field = page.getByTestId('new-branch-name');
       await expect(field).toBeVisible();
+      // measured once the menu has finished growing in
+      await field.evaluate((el) => Promise.all((el.closest('.menu') ?? el).getAnimations({ subtree: true }).map((a) => a.finished)));
       expect(Math.round((await box(field)).height)).toBe(36);
       expect(Math.round((await box(page.getByTestId('new-branch-create'))).height)).toBe(36);
     } finally {
@@ -368,8 +370,10 @@ test.describe('a phone-width window and a keyboard', () => {
         await page.keyboard.press(i % 3 ? 'Tab' : 'Shift+Tab');
         expect(await drawer.evaluate((el) => el.contains(document.activeElement)), `step ${i}`).toBe(true);
       }
+      // one Escape closes the drawer, even with a keyboard tooltip showing on the focused control
       await page.keyboard.press('Escape');
       await expect(drawer).toBeHidden();
+      await expect(page.locator('#aldine-tooltip')).toBeHidden();
       await expect(page.getByTestId('phone-files')).toBeFocused();
     } finally {
       await cleanup(request, id);

@@ -64,7 +64,7 @@ import { PluginPanelFrame } from '../components/Panel';
 import { useAppearance } from '../theme';
 import { appearanceCommands } from '../components/Appearance';
 import { useDocumentTitle } from '../util/documentTitle';
-import { FORMAT_DOCUMENT_KEYS, NEXT_PROBLEM, PREVIOUS_PROBLEM, chordFor, formatChord, isFindKey, sameChord, isTypesetEnter, matchesShortcut, TYPESET_ENTER, useShortcutLabel } from '../util/shortcuts';
+import { FORMAT_DOCUMENT_KEYS, matchesChord, NEXT_PANE, NEXT_PROBLEM, PREVIOUS_PANE, PREVIOUS_PROBLEM, chordFor, formatChord, isFindKey, sameChord, isTypesetEnter, matchesShortcut, TYPESET_ENTER, useShortcutLabel } from '../util/shortcuts';
 import { shortcut } from '../platform';
 import { MenuButton, type MenuEntry } from '../components/Menu';
 import ProjectSettings from '../components/ProjectSettings';
@@ -197,6 +197,23 @@ const SESSION_ENDED: ProjectLoadError = { reason: 'signed-out', message: 'Sign i
  *  dialog leaves for its exit animation has no role. */
 const dialogOpen = () => !!document.querySelector('[role="dialog"][aria-modal="true"]');
 
+/** The editor's panes, in the order F6 visits them. */
+type PaneId = 'toolbar' | 'sidebar' | 'editor' | 'pdf';
+const PANES: readonly PaneId[] = ['toolbar', 'sidebar', 'editor', 'pdf'];
+const PANE_NAMES: Record<PaneId, string> = { toolbar: 'Toolbar', sidebar: 'Sidebar', editor: 'Editor', pdf: 'PDF' };
+const paneEl = (p: PaneId): HTMLElement | null => {
+  const shell = document.querySelector('[data-testid="editor-shell"]');
+  if (!shell) return null;
+  if (p === 'toolbar') return shell.querySelector<HTMLElement>(':scope > .toolbar');
+  if (p === 'sidebar') return shell.querySelector<HTMLElement>('#editor-sidebar');
+  if (p === 'editor') return shell.querySelector<HTMLElement>('.pane--editor');
+  return shell.querySelector<HTMLElement>('.pane--preview');
+};
+const paneShown = (el: HTMLElement | null): el is HTMLElement =>
+  !!el && !el.classList.contains('pane--away') && !el.classList.contains('sidebar--hidden') && el.getClientRects().length > 0;
+const tabbable = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex], [contenteditable="true"]')]
+  .filter((el) => !el.hasAttribute('disabled') && el.tabIndex >= 0 && el.getClientRects().length > 0 && !el.closest('[inert], [aria-hidden="true"], [hidden]'));
+
 /** The upload limit the file tree has too. */
 const MAX_PASTED_IMAGE = 10 * 1024 * 1024;
 
@@ -237,6 +254,23 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const pdfOnHand = useRef(false);
   /** What the screen reader last heard about a run's outcome (see the status region). */
   const [announce, setAnnounce] = useState('');
+  /** Says `text` in the status region, again even when it is what was said last. */
+  const say = useCallback((text: string) => setAnnounce((a) => (a === text ? `${text}\u00a0` : text)), []);
+  const paneCycle = useRef<(dir: 1 | -1) => void>(() => {});
+  /** A pane asked for on a phone while the other one showed: focused once it is drawn. */
+  const paneAfterSwitch = useRef<PaneId | null>(null);
+  const enterPaneRef = useRef<(p: PaneId) => void>(() => {});
+  /** Where focus last was in each pane, for F6 to come back to. */
+  const paneFocus = useRef<Partial<Record<PaneId, HTMLElement>>>({});
+  useEffect(() => {
+    const on = (e: FocusEvent) => {
+      const t = e.target as HTMLElement;
+      const p = PANES.find((id) => paneEl(id)?.contains(t));
+      if (p) paneFocus.current[p] = t;
+    };
+    document.addEventListener('focusin', on);
+    return () => document.removeEventListener('focusin', on);
+  }, []);
   const [pdfWidth, setPdfWidth] = useState(() => {
     const w = Number(safeStorage.get(PDF_WIDTH));
     return w >= 280 ? w : pdfDefault();
@@ -432,6 +466,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (aside && !aside.contains(document.activeElement)) aside.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
   }, [drawerShown]);
   const [phoneView, setPhoneView] = useState<'editor' | 'pdf'>('editor');
+  useEffect(() => {
+    const p = paneAfterSwitch.current;
+    if (!p || p !== phoneView) return;
+    paneAfterSwitch.current = null;
+    enterPaneRef.current(p);
+  }, [phoneView]);
   useEffect(() => {
     const onResize = () => {
       setWinWidth(window.innerWidth);
@@ -1263,6 +1303,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 
   const switchBranch = (name: string) => {
     setParams(name === 'main' ? {} : { branch: name });
+    say(`Switched to ${name}`);
   };
   // The branch can also change through the URL (Back/Forward), not only
   // through switchBranch, and the preview belongs to the old one either way.
@@ -2116,6 +2157,18 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [doCompile, jumpToPdf, openSearch]);
+  // F6 and Shift+F6 move between the panes, from anywhere but a dialog.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || dialogOpen()) return;
+      const dir = matchesChord(e, NEXT_PANE) ? 1 : matchesChord(e, PREVIOUS_PANE) ? -1 : 0;
+      if (!dir) return;
+      e.preventDefault();
+      paneCycle.current(dir);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   // The comment chord is taken before the editor sees it: CodeMirror reads
   // Ctrl+Shift+M as its Ctrl+M (Tab focus mode) on Linux and Windows and
   // claims the key. An open dialog keeps it.
@@ -2193,6 +2246,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       { id: 'settings', group: 'View', title: 'Project settings…', detail: 'Compiler, main document, TeX Live', icon: <IconGear />, run: () => setSettingsOpen(true) },
       { id: 'shortcuts', group: 'View', title: 'Change keyboard shortcuts…', icon: <IconGear />, run: () => setSettingsOpen('shortcuts') },
       { id: 'sidebar', group: 'View', title: sidebarHidden ? 'Show the sidebar' : 'Hide the sidebar', setting: true, run: () => setSidebar(!sidebarHidden) },
+      { id: 'next-pane', group: 'View', title: 'Move to the next pane', detail: 'Toolbar, sidebar, editor, PDF', hint: formatChord(NEXT_PANE), keywords: 'focus keyboard f6 region', run: () => requestAnimationFrame(() => paneCycle.current(1)) },
+      { id: 'previous-pane', group: 'View', title: 'Move to the previous pane', hint: formatChord(PREVIOUS_PANE), keywords: 'focus keyboard f6 region', run: () => requestAnimationFrame(() => paneCycle.current(-1)) },
       ...(phone
         ? [shown === 'pdf'
           ? { id: 'layout-editor', group: 'View', title: 'Show the editor', keywords: 'layout code source', run: () => setPhoneView('editor') }
@@ -2507,6 +2562,57 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   };
+  /** Focus into a pane, where it was last or on the pane's own stop, and say which pane it is. */
+  const enterPane = (p: PaneId) => {
+    if (phone && (p === 'editor' || p === 'pdf') && phoneView !== p) {
+      // the pane is drawn by the next render: the effect on phoneView focuses it
+      paneAfterSwitch.current = p;
+      setPhoneView(p);
+      return;
+    }
+    const el = paneEl(p);
+    if (!el) return;
+    const last = paneFocus.current[p];
+    const text = el.querySelector<HTMLElement>('.cm-content');
+    if (p === 'editor' && text) codeRef.current?.focus();
+    else if (last?.isConnected && el.contains(last) && last.getClientRects().length > 0 && last.tabIndex >= -1) last.focus({ preventScroll: true });
+    else if (p === 'sidebar') (el.querySelector<HTMLElement>('[role="tab"][tabindex="0"]') ?? tabbable(el)[0])?.focus({ preventScroll: true });
+    else if (p === 'pdf') (el.querySelector<HTMLElement>('[data-testid="pdf-pane"]') ?? tabbable(el)[0])?.focus({ preventScroll: true });
+    else tabbable(el)[0]?.focus({ preventScroll: true });
+    say(PANE_NAMES[p]);
+  };
+  enterPaneRef.current = enterPane;
+  /** F6 and Shift+F6: the next or previous pane on screen, wrapping around. */
+  paneCycle.current = (dir: 1 | -1) => {
+    // a phone's open drawer is modal: Escape closes it first
+    if (drawerShown) return;
+    const order = PANES.filter((p) => paneShown(paneEl(p)));
+    if (!order.length) return;
+    const at = order.findIndex((p) => paneEl(p)?.contains(document.activeElement));
+    enterPane(order[at < 0 ? (dir > 0 ? 0 : order.length - 1) : (at + dir + order.length) % order.length]);
+  };
+  /** The sidebar's tabs are one Tab stop: the shown panel's tab (or More,
+   *  when it holds the shown panel). Left and Right, Home and End move between
+   *  tabs; Enter or Space shows one. */
+  const tabStrip = [
+    'files', 'search', 'history', ...(runnerEnabled ? ['runner'] : []),
+    ...pluginPanels.filter((p) => PINNED_PANELS.includes(p.id)).map((p) => p.id), 'review',
+    ...pluginPanels.filter((p) => !PINNED_PANELS.includes(p.id)).slice(0, extraTabs).map((p) => p.id),
+  ];
+  const inMore = !tabStrip.includes(tab) && pluginPanels.some((p) => p.id === tab);
+  const tabStopId = tabStrip.includes(tab) ? tab : inMore ? null : 'files';
+  const sidebarTabId = tabStrip.includes(tab) ? `sidebar-tab-${tab}` : inMore ? 'sidebar-tab-more' : undefined;
+  const tabProps = (t: string) => ({ id: `sidebar-tab-${t}`, tabIndex: t === tabStopId ? 0 : -1, 'aria-controls': 'sidebar-panel' });
+  const sidebarTabKeys = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    const tabs = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')].filter((el) => el.getClientRects().length > 0);
+    const at = tabs.indexOf(document.activeElement as HTMLElement);
+    if (at < 0) return;
+    e.preventDefault();
+    const to = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (at + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+    tabs[to]?.focus();
+  };
   const openBranchMenu = () => window.dispatchEvent(new CustomEvent(OPEN_BRANCH_MENU, { detail: document.querySelector<HTMLElement>('[data-testid="toolbar-more"]') }));
   /** The toolbar's … sheet: what the bar has no room for. A compact window
    *  keeps the sidebar toggle, the branch, the editing mode and the split
@@ -2613,6 +2719,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   return (<>
     <div className={`editor-shell${waited ? ' editor-shell--arrived' : ''}${phone ? ' editor-shell--phone' : ''}`} data-testid="editor-shell" inert={sessionEnded || undefined}>
       <PluginHost ctx={pluginCtx} onPanels={setPluginPanels} onErrorsActions={setPluginActions} onCommands={setPluginCommands} files={files} />
+      {/* the first Tab stops: past the toolbar and the sidebar, straight to the text or the pages */}
+      {(phone || shown !== 'pdf') && <a className="skip-link" href="#editor-pane" onClick={(e) => { e.preventDefault(); enterPane('editor'); }} data-testid="skip-to-editor">Skip to editor</a>}
+      {(phone || shown !== 'editor') && <a className="skip-link" href="#pdf-pane" onClick={(e) => { e.preventDefault(); enterPane('pdf'); }} data-testid="skip-to-pdf">Skip to PDF</a>}
       <header className="toolbar" aria-label="Project toolbar">
         <div className="toolbar__lead">
           <button className="btn btn--ghost btn--icon" onClick={() => leaving(() => navigate(homeReturn(safeSession.get(HOME_RETURN_KEY))))} data-tip="Back to projects" aria-label="Back to projects" data-testid="back-to-projects"><IconChevronLeft /></button>
@@ -2731,8 +2840,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               <button
                 type="button"
                 className="split__main"
-                onClick={() => doCompile()}
-                disabled={compile.status === 'compiling'}
+                // aria-disabled, not disabled: a disabled button would drop the keyboard's focus onto the page
+                onClick={() => { if (compile.status !== 'compiling') doCompile(); }}
+                aria-disabled={compile.status === 'compiling' || undefined}
                 aria-busy={compile.status === 'compiling' || undefined}
                 aria-label="Typeset"
                 data-testid="typeset-button"
@@ -2822,13 +2932,16 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           data-testid="sidebar"
           style={{ '--sidebar-w': `${sidebarWidth}px` } as CSSProperties}
           onKeyDown={phone && !sidebarHidden ? drawerKeys : undefined}
+          // one Escape closes the drawer, a tooltip with it
+          data-escape-through={drawerShown || undefined}
         >
-          <div className="sidebar__tabs" role="tablist" ref={tabRowRef}>
+          <div className="sidebar__tabs" role="tablist" aria-label="Sidebar panels" ref={tabRowRef} onKeyDown={sidebarTabKeys}>
             <button
               className={`sidebar__tab sidebar__tab--icon ${tab === 'files' ? 'sidebar__tab--active' : ''}`}
               onClick={() => setTab('files')}
               role="tab"
               aria-selected={tab === 'files'}
+              {...tabProps('files')}
               aria-label="Files"
               data-tip="Files"
               data-testid="tab-files"
@@ -2840,6 +2953,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               onClick={() => openSearch()}
               role="tab"
               aria-selected={tab === 'search'}
+              {...tabProps('search')}
               aria-label="Search"
               {...tip('Search the project', chordFor('search'))}
               data-testid="tab-search"
@@ -2851,6 +2965,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               onClick={() => setTab('history')}
               role="tab"
               aria-selected={tab === 'history'}
+              {...tabProps('history')}
               aria-label="History"
               data-tip="History: every change, and the way back"
               data-testid="tab-history"
@@ -2863,6 +2978,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 onClick={() => setTab('runner')}
                 role="tab"
                 aria-selected={tab === 'runner'}
+                {...tabProps('runner')}
                 aria-label="Run (experimental)"
                 data-tip="Run (experimental): a command on a copy of the project"
                 data-testid="tab-runner"
@@ -2873,7 +2989,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             {pluginPanels.filter((p) => PINNED_PANELS.includes(p.id)).map((p) => {
               const Icon = PANEL_ICONS[p.id];
               return (
-                <button key={p.id} className={`sidebar__tab sidebar__tab--icon ${tab === p.id ? 'sidebar__tab--active' : ''}`} onClick={() => setTab(p.id)} role="tab" aria-selected={tab === p.id} aria-label={p.title} data-tip={p.title} data-testid={`tab-${p.id}`}>
+                <button key={p.id} className={`sidebar__tab sidebar__tab--icon ${tab === p.id ? 'sidebar__tab--active' : ''}`} onClick={() => setTab(p.id)} role="tab" aria-selected={tab === p.id} {...tabProps(p.id)} aria-label={p.title} data-tip={p.title} data-testid={`tab-${p.id}`}>
                   {Icon ? <Icon /> : p.title.slice(0, 1)}
                 </button>
               );
@@ -2882,7 +2998,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               const open = comments.filter((c) => !c.resolved).length;
               const label = open ? `Comments, ${open} open thread${open === 1 ? '' : 's'}` : 'Comments';
               return (
-                <button className={`sidebar__tab sidebar__tab--icon ${tab === 'review' ? 'sidebar__tab--active' : ''}`} onClick={() => setTab('review')} role="tab" aria-selected={tab === 'review'} aria-label={label} data-tip={label} data-testid="tab-review">
+                <button className={`sidebar__tab sidebar__tab--icon ${tab === 'review' ? 'sidebar__tab--active' : ''}`} onClick={() => setTab('review')} role="tab" aria-selected={tab === 'review'} {...tabProps('review')} aria-label={label} data-tip={label} data-testid="tab-review">
                   <IconComment />
                   {open > 0 && <span className="sidebar__badge" aria-hidden="true" data-testid="tab-review-count">{open > 99 ? '99+' : open}</span>}
                 </button>
@@ -2891,7 +3007,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             {pluginPanels.filter((p) => !PINNED_PANELS.includes(p.id)).slice(0, extraTabs).map((p) => {
               const Icon = PANEL_ICONS[p.id];
               return (
-                <button key={p.id} className={`sidebar__tab sidebar__tab--icon ${tab === p.id ? 'sidebar__tab--active' : ''}`} onClick={() => setTab(p.id)} role="tab" aria-selected={tab === p.id} aria-label={p.title} data-tip={p.title} data-testid={`tab-${p.id}`} data-overflow="">
+                <button key={p.id} className={`sidebar__tab sidebar__tab--icon ${tab === p.id ? 'sidebar__tab--active' : ''}`} onClick={() => setTab(p.id)} role="tab" aria-selected={tab === p.id} {...tabProps(p.id)} aria-label={p.title} data-tip={p.title} data-testid={`tab-${p.id}`} data-overflow="">
                   {Icon ? <Icon /> : p.title.slice(0, 1)}
                 </button>
               );
@@ -2906,6 +3022,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                     className={`sidebar__tab ${shown ? 'sidebar__tab--active' : ''}`}
                     role="tab"
                     selected={!!shown}
+                    tabIndex={shown ? 0 : -1}
+                    id="sidebar-tab-more"
                     label="More panels"
                     ariaLabel={shown ? `More panels: ${shown.title}` : 'More panels'}
                     tip={shown ? `More panels: ${shown.title}` : 'More panels'}
@@ -2924,7 +3042,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             })()}
             {phone && <button className="sidebar__collapse" onClick={() => { setSidebar(true); document.querySelector<HTMLElement>('[data-testid="toolbar-more"]')?.focus(); }} data-tip="Hide the sidebar" aria-label="Hide the sidebar" data-testid="sidebar-collapse"><IconSidebar /></button>}
           </div>
-          <div className="sidebar__body">
+          <div className="sidebar__body" role="tabpanel" id="sidebar-panel" aria-labelledby={sidebarTabId}>
             {/* Files, History and Review stay mounted too, like Search below:
                 the tree's view, a half-typed reply or commit message and each
                 panel's scroll survive a trip to another tab. */}
@@ -3084,7 +3202,13 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           />
         )}
 
-        <main ref={editorPaneRef} className={`pane pane--editor${shown === 'pdf' ? ' pane--away' : ''}`} aria-label="Editor" style={{ flex: 1 }}>
+        <main
+          ref={editorPaneRef}
+          id="editor-pane"
+          className={`pane pane--editor${shown === 'pdf' ? ' pane--away' : ''}`}
+          aria-label="Editor"
+          style={{ flex: 1 }}
+        >
           {/* The open files are the header, beside the sidebar's tabs and the
               preview's header: one band, one rule across the window. */}
           <div className="pane__header editor-head">
@@ -3140,6 +3264,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               <CodePane
                 key={`${id}::${branch}::${activeFile}`}
                 ref={codeRef}
+                onTabLeaves={() => say('Tab now leaves the editor')}
                 projectId={id}
                 branch={branch}
                 filePath={activeFile}

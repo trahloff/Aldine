@@ -199,7 +199,7 @@ test.describe('PDF text', () => {
       await expectTypesetOk(page);
       const pane = page.getByTestId('pdf-pane');
       const indicator = page.getByTestId('pdf-page-indicator');
-      const link = page.getByTestId('pdf-link').and(page.getByRole('button', { name: 'Go to page 2' }));
+      const link = page.getByTestId('pdf-link').and(page.getByRole('button', { name: /go to page 2$/i }));
       await expect(link).toHaveCount(1);
       await expect.poll(() => charBoxes(page, 'marker')).not.toBeNull();
 

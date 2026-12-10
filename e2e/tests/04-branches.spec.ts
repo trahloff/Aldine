@@ -52,7 +52,7 @@ test.describe('git branches', () => {
       await page.keyboard.press('Enter');
       await expect(page.getByTestId('branch-menu')).toContainText('revision', { timeout: 15_000 });
       await page.getByTestId('branch-menu').click();
-      await page.getByRole('button', { name: 'Delete branch revision' }).click();
+      await page.getByRole('menuitem', { name: 'Delete branch revision' }).click();
       await expect(page.getByTestId('dialog-title')).toHaveText('Delete branch revision?');
       await page.getByTestId('dialog-confirm').click();
       await expect(page.getByTestId('branch-revision')).toHaveCount(0);

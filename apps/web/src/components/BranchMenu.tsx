@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { api, BranchInfo, localUser } from '../api';
 import { useToast } from './Toast';
 import { useDialogs } from './Dialogs';
 import Modal from './Modal';
-import { IconBranch } from './Icons';
-import { useExitGhost } from '../exitGhost';
-import { usePopover, useOpenFromEvent } from '../util/usePopover';
+import { IconBranch, IconMerge, IconTrash } from './Icons';
+import { Menu, type MenuAnchor, type MenuEntry } from './Menu';
+import { OPEN_BRANCH_MENU } from '../util/usePopover';
 import { copySeen } from '../util/agentSeen';
 import { askWaitingCommit } from '../util/waitingCommit';
 
@@ -37,7 +37,10 @@ export function useLocalBranches({ projectId, current, onSwitch, onChanged, clos
   const waiting = (on: string[], before: string, confirmLabel: string) =>
     (manual ? askWaitingCommit(dialogs, projectId, on, { before, confirmLabel }) : Promise.resolve(undefined));
 
-  const create = async (n: string) => {
+  /** true: made and switched to; false: the person cancelled; a string: why it failed, for under the field. */
+  const create = async (n: string): Promise<boolean | string> => {
+    const taken = branchNameProblem(n, branches.map((b) => b.name));
+    if (taken) return taken;
     const checkpoint = await waiting([current], 'branching', 'Commit and create branch');
     if (checkpoint === null) return false;
     try {
@@ -50,8 +53,7 @@ export function useLocalBranches({ projectId, current, onSwitch, onChanged, clos
       toast(`Created branch ${n}`, 'ok');
       return true;
     } catch (err: any) {
-      toast(`Could not create branch: ${err.message}`, 'error');
-      return false;
+      return err?.message ? String(err.message) : 'Could not create the branch';
     }
   };
 
@@ -188,25 +190,45 @@ export function LocalBranchRow({ name, current, onOpen, onMerge, onDelete, readO
       </button>
       {name !== 'main' && !readOnly && (
         <>
-          <button className="btn btn--ghost btn--small" data-tip={`Merge ${name} into main`} aria-label={`Merge ${name} into main`} onClick={onMerge} data-testid={`merge-${name}`}>⤝ main</button>
-          <button className="btn btn--ghost btn--small" data-tip={`Delete ${name}`} aria-label={`Delete branch ${name}`} onClick={onDelete} data-testid={`delete-${name}`}>✕</button>
+          <button className="menu__action" data-tip={`Merge ${name} into main`} aria-label={`Merge ${name} into main`} onClick={onMerge} data-testid={`merge-${name}`}><IconMerge size="s" /></button>
+          <button className="menu__action" data-tip={`Delete branch ${name}`} aria-label={`Delete branch ${name}`} onClick={onDelete} data-testid={`delete-${name}`}><IconTrash size="s" /></button>
         </>
       )}
     </div>
   );
 }
 
-/** "+ New branch from X", then a name field in its place. */
+/** Why a new branch cannot have this name before the server is asked, or null. */
+export function branchNameProblem(name: string, existing: readonly string[]): string | null {
+  if (!name.trim()) return 'Type a name for the branch';
+  if (existing.includes(name)) return `There is already a branch named ${name}`;
+  return null;
+}
+
+/** Only these characters reach git: anything else typed becomes a hyphen. */
+const branchChars = (v: string) => v.replace(/[^A-Za-z0-9._/-]/g, '-');
+
+/** "+ New branch from X", then a name field in its place, its error under it. */
 /** `blocked` is the sentence that says why this person cannot start one here. */
-export function NewBranch({ from, onCreate, blocked }: { from: string; onCreate(name: string): Promise<boolean>; blocked?: string }) {
+export function NewBranch({ from, onCreate, blocked }: { from: string; onCreate(name: string): Promise<boolean | string>; blocked?: string }) {
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const errorId = useId();
   /** Escape in the field: focus goes back to the button that replaces it, not to the page. */
   const cancelled = useRef(false);
+  const toast = useToast();
   const submit = async () => {
     const n = name.trim();
-    if (!n) return;
-    if (await onCreate(n)) { setName(''); setCreating(false); }
+    if (!n) { setError('Type a name for the branch'); field.current?.focus(); return; }
+    const res = await onCreate(n);
+    if (res === true) { setName(''); setError(null); setCreating(false); }
+    else if (typeof res === 'string') {
+      // the popover closed while the name was out: the reason goes to a toast
+      if (!field.current?.isConnected) { toast(`Could not create branch ${n}: ${res}`, 'error'); return; }
+      setError(res); field.current.focus(); field.current.select();
+    }
   };
   if (blocked) {
     return (
@@ -226,23 +248,32 @@ export function NewBranch({ from, onCreate, blocked }: { from: string; onCreate(
     );
   }
   return (
-    <div className="branch-menu__new">
-      <input
-        autoFocus
-        className="input"
-        placeholder="branch name"
-        value={name}
-        data-testid="new-branch-name"
-        onChange={(e) => setName(e.target.value.replace(/[^A-Za-z0-9._/-]/g, '-'))}
-        onKeyDown={(e) => { if (e.key === 'Enter') submit(); if (e.key === 'Escape') { e.stopPropagation(); cancelled.current = true; setCreating(false); } }}
-      />
-      <button className="btn btn--small" onClick={submit} data-testid="new-branch-create">Create</button>
+    <div className="menu__field">
+      <div className="menu__field-row">
+        <input
+          ref={field}
+          autoFocus
+          className="input"
+          placeholder="Branch name"
+          aria-label={`New branch from ${from}`}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          value={name}
+          data-testid="new-branch-name"
+          onChange={(e) => { setName(branchChars(e.target.value)); setError(null); }}
+          onKeyDown={(e) => { if (e.key === 'Enter') submit(); if (e.key === 'Escape') { e.stopPropagation(); cancelled.current = true; setCreating(false); setError(null); } }}
+        />
+        <button className="btn btn--small" onClick={submit} data-testid="new-branch-create">Create</button>
+      </div>
+      {error && <p id={errorId} className="menu__error" role="alert" data-testid="new-branch-error">{error}</p>}
     </div>
   );
 }
 
 /** The branch pill of a project that lives only on this server. A linked
- *  project gets RemoteSync instead, which folds the git host in. */
+ *  project gets RemoteSync instead, which folds the git host in. The menu is
+ *  the shared Menu: arrows, Home/End and typeahead; Right arrow reaches a
+ *  row's merge and delete. */
 export default function BranchMenu({ projectId, current, onSwitch, onChanged, onPublish, readOnly = false, manual = false }: {
   projectId: string;
   current: string;
@@ -255,47 +286,139 @@ export default function BranchMenu({ projectId, current, onSwitch, onChanged, on
   /** The project commits by hand. */
   manual?: boolean;
 }) {
-  const pop = usePopover();
-  useOpenFromEvent(pop);
-  const leave = useExitGhost();
-  const local = useLocalBranches({ projectId, current, onSwitch, onChanged, close: pop.close, manual });
-  useEffect(() => { if (pop.open) local.load(); }, [pop.open, projectId]);
+  const pill = useRef<HTMLButtonElement>(null);
+  const pillId = useId();
+  const menuId = useId();
+  const [open, setOpen] = useState<{ focus: 'first' | 'last' | 'menu'; keyboard: boolean; returnTo: HTMLElement | null; anchor: MenuAnchor; phone: boolean } | null>(null);
+  /** The new branch's name while it is being typed, and what is wrong with it. */
+  const [naming, setNaming] = useState<{ value: string; error: string | null; note?: string | null } | null>(null);
+  const shown = useRef(open);
+  shown.current = open;
+  const toast = useToast();
+
+  /** Closed from outside the menu (a branch made, a merge done): focus goes back where the menu came from. */
+  const close = useCallback(() => {
+    const o = shown.current;
+    if (o && document.activeElement instanceof Element && document.activeElement.closest('.branch-menu')) (o.returnTo ?? pill.current)?.focus({ preventScroll: true });
+    setOpen(null);
+    setNaming(null);
+  }, []);
+  const local = useLocalBranches({ projectId, current, onSwitch, onChanged, close, manual });
+  // Loaded ahead, so the menu opens with its rows and focus lands on the first.
+  useEffect(() => { local.load(); }, [projectId, current]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) local.load(); }, [!!open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** On a phone the pill is not drawn: the menu hangs under the whole toolbar. */
+  const show = useCallback((focus: 'first' | 'last' | 'menu', keyboard: boolean, returnTo: HTMLElement | null) => {
+    const p = pill.current;
+    if (!p) return;
+    const drawn = p.getClientRects().length > 0;
+    const bar = p.closest('.toolbar')?.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const anchor: MenuAnchor = drawn
+      ? { type: 'rect', rect: p.getBoundingClientRect(), placement: 'bottom-start' }
+      : { type: 'rect', rect: { left: 8, right: vw - 8, top: bar?.top ?? 0, bottom: bar?.bottom ?? 0 }, placement: 'bottom-start' };
+    setNaming(null);
+    setOpen({ focus, keyboard, returnTo: returnTo ?? p, anchor, phone: !drawn });
+  }, []);
+
+  // Branches… in a phone's … sheet: the sheet hands focus back to its own button as it closes; the menu takes it after that.
+  useEffect(() => {
+    const on = (e: Event) => {
+      if (!pill.current?.closest('.toolbar')) return;
+      const from = (e as CustomEvent<HTMLElement | null>).detail;
+      window.setTimeout(() => requestAnimationFrame(() => show('first', true, from)), 0);
+    };
+    window.addEventListener(OPEN_BRANCH_MENU, on);
+    return () => window.removeEventListener(OPEN_BRANCH_MENU, on);
+  }, [show]);
+
+  const submit = async () => {
+    if (!naming) return;
+    const n = naming.value.trim();
+    const problem = branchNameProblem(n, local.branches.map((b) => b.name));
+    if (problem) { setNaming({ value: naming.value, error: problem }); return; }
+    const res = await local.create(n);
+    if (typeof res !== 'string') return;
+    // the menu closed while the name was out (the commit question): the reason goes to a toast
+    if (shown.current) setNaming((s) => s && { ...s, error: res });
+    else toast(`Could not create branch ${n}: ${res}`, 'error');
+  };
+
+  const items: MenuEntry[] = [
+    { kind: 'label', label: 'Branches' },
+    ...local.branches.map((b): MenuEntry => ({
+      id: `branch-${b.name}`,
+      label: b.name,
+      role: 'radio',
+      checked: b.name === current,
+      testId: `branch-${b.name}`,
+      onSelect: () => onSwitch(b.name),
+      actions: b.name !== 'main' && !readOnly ? [
+        { id: 'merge', label: `Merge ${b.name} into main`, icon: <IconMerge size="s" />, onSelect: () => void local.mergeIntoMain(b.name), testId: `merge-${b.name}` },
+        { id: 'delete', label: `Delete branch ${b.name}`, icon: <IconTrash size="s" />, onSelect: () => void local.remove(b.name), testId: `delete-${b.name}` },
+      ] : undefined,
+    })),
+    ...(!readOnly ? [
+      { kind: 'separator' } as const,
+      naming
+        ? {
+          kind: 'field', id: 'new-branch-name', label: `New branch from ${current}`, placeholder: 'Branch name',
+          value: naming.value, error: naming.error, note: naming.note, submitLabel: 'Create',
+          onChange: (v: string) => {
+            const value = branchChars(v);
+            // once a character was changed, the note stays and follows the name
+            setNaming((s) => ({ value, error: null, note: value && (value !== v || s?.note) ? `Spaces and symbols become hyphens: ${value}` : null }));
+          },
+          onSubmit: () => void submit(),
+          onCancel: () => setNaming(null),
+          testId: 'new-branch-name', submitTestId: 'new-branch-create', errorTestId: 'new-branch-error',
+        } as const
+        : { id: 'new-branch', label: `New branch from ${current}`, keepOpen: true, onSelect: () => setNaming({ value: '', error: null }), testId: 'new-branch' },
+    ] : []),
+    ...(onPublish ? [
+      { kind: 'separator' } as const,
+      { id: 'publish', label: 'Publish to a git host…', detail: 'Back up and sync on GitHub, GitLab or Gitea', onSelect: onPublish, testId: 'remote-publish-open' },
+    ] : []),
+  ];
 
   return (
-    <div ref={pop.ref} className="branch">
-      <button ref={pop.trigger} className="branch-pill" onClick={() => pop.setOpen(!pop.open)} data-testid="branch-menu" data-tip="Branches" aria-expanded={pop.open}>
+    <div className="branch">
+      <button
+        ref={pill}
+        id={pillId}
+        type="button"
+        className="branch-pill"
+        aria-haspopup="menu"
+        aria-expanded={!!open}
+        aria-controls={open ? menuId : undefined}
+        onClick={(e) => (open ? close() : show(e.detail === 0 ? 'first' : 'menu', e.detail === 0, null))}
+        onKeyDown={(e) => {
+          if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+          e.preventDefault();
+          show(e.key === 'ArrowDown' ? 'first' : 'last', true, null);
+        }}
+        data-testid="branch-menu"
+        data-tip="Branches"
+        aria-label={`Branch: ${current}`}
+      >
         <BranchIcon />
         <span className="branch-pill__name">{current}</span>
       </button>
-      {pop.open && (
-        <div ref={leave} className="menu branch-menu" data-testid="branch-list">
-          <div className="menu__label">Branches</div>
-          {local.branches.map((b) => (
-            <LocalBranchRow
-              key={b.name}
-              name={b.name}
-              current={b.name === current}
-              onOpen={() => { pop.close(); onSwitch(b.name); }}
-              onMerge={() => local.mergeIntoMain(b.name)}
-              onDelete={() => local.remove(b.name)}
-              readOnly={readOnly}
-            />
-          ))}
-          {!readOnly && (
-            <>
-              <div className="menu__sep" />
-              <NewBranch from={current} onCreate={local.create} />
-            </>
-          )}
-          {onPublish && (
-            <>
-              <div className="menu__sep" />
-              <button className="menu__item" onClick={() => { pop.close(); onPublish(); }} data-testid="remote-publish-open" data-tip="Publish this project to a git host — backup + sync">
-                <span className="branch-menu__check" />Publish to a git host…
-              </button>
-            </>
-          )}
-        </div>
+      {open && (
+        <Menu
+          items={items}
+          anchor={open.anchor}
+          label="Branches"
+          id={menuId}
+          testId="branch-list"
+          initialFocus={open.focus}
+          instant={open.keyboard}
+          returnFocus={open.returnTo}
+          trigger={pill.current}
+          className={`branch-menu${open.phone ? ' branch-menu--phone' : ''}`}
+          onClose={() => { setOpen(null); setNaming(null); }}
+        />
       )}
       {local.dialog}
     </div>

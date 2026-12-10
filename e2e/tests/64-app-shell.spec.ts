@@ -277,12 +277,11 @@ test.describe('dialogs and menus', () => {
     try {
       await openProject(page, id);
       const pill = page.getByTestId('branch-menu');
-      // it holds a field and switches: a disclosure, not an ARIA menu
-      await expect(pill).not.toHaveAttribute('aria-haspopup', /.*/);
-      await pill.click();
+      // the shared Menu: the pill says it opens a menu, and the keyboard opens it on its first row
+      await expect(pill).toHaveAttribute('aria-haspopup', 'menu');
+      await pill.focus();
+      await page.keyboard.press('Enter');
       await expect(pill).toHaveAttribute('aria-expanded', 'true');
-      await expect(page.getByTestId('branch-main')).toBeVisible();
-      await page.keyboard.press('Tab');
       await expect(page.getByTestId('branch-main')).toBeFocused();
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('branch-list')).toHaveCount(0);
