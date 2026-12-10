@@ -65,8 +65,8 @@ RUN echo "packages as of: ${PACKAGES_REFRESH:-local build}" \
 # Warm biber's PAR self-extraction cache at build time. Cold extraction takes
 # ~90s, which would blow the compile timeout on a user's very first biblatex
 # compile — and the killed half-extracted cache then wedges every compile after.
-# One cache directory for every user (root, aldine, the uid CI runs it as):
-# once extracted it is only read.
+# One cache directory for every user (root, aldine, the uid CI runs it as);
+# each typeset runs biber from a fresh directory linked to it (parcache.js).
 ENV PAR_GLOBAL_TEMP=/var/cache/biber
 RUN mkdir -p /var/cache/biber && biber --version && chmod -R a+rX /var/cache/biber
 
@@ -117,7 +117,7 @@ RUN mkdir /tmp/fontwarm && chown 10001:0 /tmp/fontwarm && cd /tmp/fontwarm \
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/aldine-entrypoint
 
 WORKDIR /srv
-COPY server.js catalog.js preamble.js thumbnail.js format.js pdfcheck.js pdfcheck-child.js pdfcheck-engine.js ./
+COPY server.js catalog.js preamble.js thumbnail.js format.js pdfcheck.js pdfcheck-child.js pdfcheck-engine.js parcache.js ./
 # server.js reports the scheme at GET /health; the ARG must be re-declared
 # after FROM to be visible in this stage.
 ARG TEXLIVE_SCHEME

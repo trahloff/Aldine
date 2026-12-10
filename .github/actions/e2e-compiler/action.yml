@@ -40,7 +40,8 @@ runs:
         # an image older than the check has none of its own.
         if [ -d node_modules/pdfjs-dist ]; then mounts+=(-v "$PWD/node_modules/pdfjs-dist:/srv/vendor/pdfjs:ro"); fi
         # The runner's uid, so the app server can delete what a typeset wrote;
-        # HOME is where TeX and biber keep their per-user caches.
+        # HOME is where TeX keeps its per-user caches; biber runs from the
+        # image's extracted copy (apps/compiler/parcache.js).
         docker run -d --name "aldine-compiler-$PORT" --network host --init \
           --user "$(id -u):$(id -g)" -e HOME=/tmp \
           -e PORT="$PORT" -e DATA_DIR="$DATA" -v "$DATA:$DATA" "${mounts[@]}" \
@@ -50,6 +51,3 @@ runs:
           sleep 1
         done
         curl -fsS "http://localhost:$PORT/health" >/dev/null
-        # The image warmed biber's self-extraction cache for root only; a cold
-        # extraction inside the first biblatex typeset can outlast its timeout.
-        docker exec "aldine-compiler-$PORT" biber --version
