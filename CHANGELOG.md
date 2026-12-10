@@ -7,6 +7,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ## [Unreleased]
 
+## [1.27.2] — 2026-12-10
+
 ### Fixed
 - biblatex documents typeset again in the compiler image on x86_64. Since
   1.27.1 the compiler runs as an unprivileged user, and biber stopped with
