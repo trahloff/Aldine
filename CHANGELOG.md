@@ -7,6 +7,14 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ## [Unreleased]
 
+### Fixed
+- biblatex documents typeset again in the compiler image on x86_64. Since
+  1.27.1 the compiler runs as an unprivileged user, and biber stopped with
+  "Could not open biber log file": it must write to its extraction cache on
+  every start, and the image's cache belongs to root. Each typeset now runs
+  biber from a fresh private directory linked to that cache, removed when it
+  ends, for whatever user the compiler runs as. `/health` reports `biber`.
+
 ## [1.27.1] — 2026-12-10
 
 ### Added

@@ -42,6 +42,7 @@ const preamble = require('./preamble.js');
 const thumbnail = require('./thumbnail.js');
 const formatter = require('./format.js');
 const pdfcheck = require('./pdfcheck.js');
+const parcache = require('./parcache.js');
 
 const PORT = process.env.PORT ? Number(process.env.PORT) : 4020;
 const DATA_DIR = process.env.DATA_DIR || path.resolve(__dirname, '../../.data');
@@ -55,6 +56,10 @@ const DRAFT_RERUN_HINT = /Rerun to get|Label\(s\) may have changed|Please \(?re\
 // The Dockerfile writes the build arg TEXLIVE_SCHEME here; a checkout running
 // server.js directly has no such file and reports "unknown".
 const SCHEME_FILE = process.env.TEXLIVE_SCHEME_FILE || path.join(__dirname, 'texlive-scheme');
+// biber's extracted copy in the image; each typeset runs biber from its own
+// directory linked to it (parcache.js). Unset outside the image.
+const PAR_SHARED = process.env.PAR_GLOBAL_TEMP || '';
+let biber = { available: true };
 
 const LOG_MAX = 200_000;
 const LOG_HEAD = 20_000;
@@ -416,8 +421,12 @@ async function compile(body) {
     if (!(await acquire(job))) return stoppedBeforeStart();
     try {
       if (job.stopped) return stoppedBeforeStart();
+      if (PAR_SHARED) {
+        try { job.parDir = parcache.open(PAR_SHARED); } catch (e) { job.parError = String(e && e.message || e); }
+      }
       return await compileInner(body, job);
     } finally {
+      parcache.close(job.parDir);
       release();
     }
   } finally {
@@ -606,6 +615,7 @@ async function compileInner(body, job) {
   const epoch = engine !== 'lualatex' && Number.isInteger(body.sourceDateEpoch) && body.sourceDateEpoch > 0 && body.sourceDateEpoch < 2 ** 33 ? { SOURCE_DATE_EPOCH: String(body.sourceDateEpoch) } : {};
   const optsFor = (withFormat) => {
     const env = { ...process.env, HOME: process.env.HOME || '/tmp', max_print_line: '10000', ...(withFormat ? pre.env : {}) };
+    if (job.parDir) env.PAR_GLOBAL_TEMP = job.parDir;
     // whatever the service itself was started with: only the request decides the epoch
     delete env.SOURCE_DATE_EPOCH;
     delete env.FORCE_SOURCE_DATE;
@@ -686,6 +696,7 @@ async function compileInner(body, job) {
   // the .blg on disk — whatever its mtime says on a coarse-clock volume — is
   // not this run's.
   const bibRuleFailed = /\b(bibtex|biber)\b[^\n]*gave an error/i.test(out);
+  if (job.parError && /\bbiber\b/.test(out)) errors.push({ type: 'error', line: null, message: `Typesetting failed: biber cannot run in this compiler: ${job.parError}` });
   if (documentBodyReached(log) && (isFresh(bibLogPath) || bibRuleFailed)) {
     try { errors.push(...parseBibLog(fs.readFileSync(bibLogPath, 'utf8'))); } catch { /* unreadable is not an error */ }
   }
@@ -859,7 +870,7 @@ async function pdfCheckSources(body) {
 }
 
 const server = http.createServer(async (req, res) => {
-  if (req.method === 'GET' && req.url === '/health') return json(res, 200, { ok: true, texlive, thumbnails: thumbnail.rendererName(), latexindent: formatter.info(), pdfCheck: await pdfcheck.info() });
+  if (req.method === 'GET' && req.url === '/health') return json(res, 200, { ok: true, texlive, thumbnails: thumbnail.rendererName(), latexindent: formatter.info(), pdfCheck: await pdfcheck.info(), biber });
   if (req.method === 'GET' && (req.url === '/catalog' || req.url.startsWith('/catalog?'))) {
     return getCatalog().then((c) => json(res, 200, c), (err) => json(res, 500, { ok: false, error: String(err && err.message || err) }));
   }
@@ -931,6 +942,8 @@ const server = http.createServer(async (req, res) => {
 module.exports = { LATEXMK_ARGV, wellFormedPdf, parseLog, parseBibLog, latexmkFailure, invalidRootFile, documentBodyReached, clipLog, preambleIdle: preamble.idle, thumbnailsIdle: thumbnail.idle };
 
 if (require.main === module) {
+  biber = parcache.probe(PAR_SHARED);
+  if (!biber.available) console.warn(`[compiler] WARNING: biber cannot run, biblatex documents will fail: ${biber.error}`);
   Promise.allSettled([probeTexLive(), thumbnail.probe(), formatter.probe(), pdfcheck.probeGs()]).then(() => {
     const li = formatter.info();
     // All interfaces in the image (COMPILER_BIND=0.0.0.0, the app reaches it
