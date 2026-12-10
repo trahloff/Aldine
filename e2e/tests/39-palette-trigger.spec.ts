@@ -43,15 +43,24 @@ test.describe('palette trigger', () => {
     }
   });
 
-  test('in a narrow window the field shrinks to its icon, and on a phone it is in the … sheet', async ({ page, request }) => {
+  test('up to 1100 px the field shrinks to its icon; up to 900 px and on a phone it is in the … sheet', async ({ page, request }) => {
     const id = await createProject(request, 'Palette Phone');
     try {
-      await page.setViewportSize({ width: 800, height: 844 });
+      await page.setViewportSize({ width: 1024, height: 844 });
       await openProject(page, id);
       const trigger = page.getByTestId('palette-open');
       await expect(trigger).toBeVisible();
       await expect(trigger.locator('.palette-trigger__label:visible')).toHaveCount(0);
-      expect((await trigger.boundingBox())!.width).toBeLessThan(44);
+      const icon = (await trigger.boundingBox())!;
+      expect(icon.width).toBeLessThan(44);
+      expect(Math.abs(icon.width - icon.height)).toBeLessThanOrEqual(1);
+
+      await page.setViewportSize({ width: 800, height: 844 });
+      await expect(trigger).toBeHidden();
+      await phoneMore(page, 'more-palette');
+      await expect(page.getByTestId('palette-input')).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('palette-input')).toBeHidden();
 
       await page.setViewportSize({ width: 390, height: 844 });
       await expect(trigger).toBeHidden();

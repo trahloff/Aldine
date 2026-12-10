@@ -6,7 +6,7 @@ import { useDialogs } from './Dialogs';
 import { useExitGhost } from '../exitGhost';
 import { BranchIcon, LocalBranchRow, NewBranch, useLocalBranches } from './BranchMenu';
 import { askWaitingCommit } from '../util/waitingCommit';
-import { usePopover } from '../util/usePopover';
+import { usePopover, useOpenFromEvent } from '../util/usePopover';
 import { safeStorage } from '../util/safeStorage';
 import RemoteAccess from './RemoteAccess';
 import Modal from './Modal';
@@ -66,6 +66,7 @@ export default function RemoteSync({ projectId, link, autopush, isOwner, current
   const [rejected, setRejected] = useState<string | null>(null);
   const [showAccess, setShowAccess] = useState(false);
   const pop = usePopover();
+  useOpenFromEvent(pop);
   const toast = useToast();
   const dialogs = useDialogs();
   const leave = useExitGhost();

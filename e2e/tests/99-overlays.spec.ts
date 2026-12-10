@@ -181,15 +181,17 @@ test.describe('settings focus', () => {
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('Typeset options open as a sheet that keeps the item\'s description', async ({ page, request }) => {
+  test('Typeset from scratch keeps its description in the … sheet', async ({ page, request }) => {
     const id = await createProject(request, 'Overlay Sheet Detail');
     try {
       await openProject(page, id);
-      await page.getByTestId('typeset-options').tap();
-      const sheet = page.getByTestId('typeset-options-menu');
+      // on a phone the Typeset options are rows of the toolbar's … sheet
+      await expect(page.getByTestId('typeset-options')).toBeHidden();
+      await page.getByTestId('toolbar-more').tap();
+      const sheet = page.getByTestId('toolbar-more-sheet');
       await expect(sheet).toBeVisible();
-      await expect(sheet.getByTestId('typeset-clean')).toHaveAccessibleDescription('Clears build files, keeps your sources.');
-      await expect(sheet.getByTestId('typeset-clean')).toContainText('Clears build files, keeps your sources.');
+      await expect(sheet.getByTestId('more-typeset-clean')).toHaveAccessibleDescription('Clears build files, keeps your sources.');
+      await expect(sheet.getByTestId('more-typeset-clean')).toContainText('Clears build files, keeps your sources.');
     } finally { await cleanup(request, id); }
   });
 });

@@ -19,6 +19,16 @@ const MAIN = '\\documentclass{article}\n\\begin{document}\nMain text.\n\\end{doc
 async function height(l: Locator) { return (await l.boundingBox())!.height; }
 async function width(l: Locator) { return (await l.boundingBox())!.width; }
 
+/** Does a tap `dy` px beyond the button's top (dy < 0) or bottom edge (dy > 0) still reach it? */
+async function reaches(page: Page, l: Locator, dy: number) {
+  const b = (await l.boundingBox())!;
+  const handle = await l.elementHandle();
+  return page.evaluate(({ x, y, el }) => {
+    const hit = document.elementFromPoint(x, y);
+    return !!hit && (hit === el || el!.contains(hit));
+  }, { x: b.x + b.width / 2, y: dy < 0 ? b.y + dy : b.y + b.height + dy, el: handle });
+}
+
 /** Is the element the one drawn at its own centre, not covered by something else? */
 async function onTop(page: Page, l: Locator) {
   const b = (await l.boundingBox())!;
@@ -78,7 +88,9 @@ test.describe('app shell on a phone', () => {
       await openProject(page, id);
       await phoneMore(page, 'sidebar-toggle', 'tap');
       await expect(page.getByTestId('sidebar')).toBeVisible();
-      await page.getByTestId('branch-menu').tap();
+      // the bar has no branch pill on a phone: Branches… is in the … sheet, and its menu hangs under the bar
+      await expect(page.getByTestId('branch-menu')).toBeHidden();
+      await phoneMore(page, 'more-branches', 'tap');
       const menu = page.getByTestId('branch-list');
       await expect(page.getByTestId(`delete-${branch}`)).toBeVisible();
       const box = (await menu.boundingBox())!;
@@ -110,8 +122,11 @@ test.describe('app shell on a phone', () => {
         expect(await height(page.getByTestId(t))).toBeGreaterThanOrEqual(40);
         expect(await width(page.getByTestId(t))).toBeGreaterThanOrEqual(40);
       }
-      expect(await height(page.getByTestId('branch-menu'))).toBeGreaterThanOrEqual(44);
-      for (const t of ['toolbar-more', 'typeset-button']) expect(await height(page.getByTestId(t))).toBeGreaterThanOrEqual(44);
+      for (const t of ['back-to-projects', 'toolbar-more']) {
+        expect(await height(page.getByTestId(t))).toBeGreaterThanOrEqual(44);
+        expect(await width(page.getByTestId(t))).toBeGreaterThanOrEqual(44);
+      }
+      expect(await height(page.getByTestId('typeset-button'))).toBeGreaterThanOrEqual(44);
     } finally { await cleanup(request, id); }
   });
 
@@ -144,14 +159,26 @@ test.describe('app shell on a phone', () => {
 test.describe('app shell on a tablet', () => {
   test.use({ viewport: TABLET, hasTouch: true });
 
-  test('both dividers are there, and the preview controls are big enough to tap', async ({ page, request }) => {
+  test('one toolbar row, both dividers once the sidebar is open, and 36px controls that answer a 44px finger', async ({ page, request }) => {
     const id = await createPaperProject(request, 'Tablet Shell');
     try {
       await openProject(page, id);
-      // portrait is narrower than 800px: the editor alone until both are chosen
-      await expect(page.getByTestId('layout-editor')).toHaveAttribute('aria-checked', 'true');
-      await page.getByTestId('layout-both').tap();
+      // one row: the bar never wraps, and Typeset is at its end
+      const bar = (await page.locator('header.toolbar').boundingBox())!;
+      expect(Math.round(bar.height)).toBe(52);
+      const typeset = (await page.getByTestId('typeset-button').boundingBox())!;
+      expect(typeset.y + typeset.height / 2).toBeCloseTo(bar.y + bar.height / 2, 0);
+      for (const t of ['share-project', 'project-settings-open', 'add-comment', 'palette-open', 'pane-layout']) await expect(page.getByTestId(t)).toBeHidden();
+      await expect(page.getByTestId('mode-toggle')).toBeVisible();
+      // up to 1100px the sidebar starts folded; portrait opens on the editor alone
+      await expect(page.getByTestId('sidebar')).toBeHidden();
+      await page.getByTestId('toolbar-more').tap();
+      const sheet = page.getByTestId('toolbar-more-sheet');
+      await expect(sheet.getByTestId('more-layout-editor')).toHaveAttribute('aria-pressed', 'true');
+      await sheet.getByTestId('more-layout-both').tap();
+      await expect(page.locator('.modal-backdrop[aria-hidden="true"]')).toHaveCount(0);
       await expectTypesetOk(page);
+      await page.getByTestId('sidebar-expand').tap();
       for (const t of ['sidebar-resizer', 'pane-resizer']) await expect(page.getByTestId(t)).toBeVisible();
       // each one moves the editor's edge
       const editor = page.locator('.pane--editor');
@@ -170,11 +197,13 @@ test.describe('app shell on a tablet', () => {
         expect(await width(b)).toBeGreaterThanOrEqual(36);
       }
       expect(await height(page.getByTestId('pdf-page-indicator'))).toBeGreaterThanOrEqual(36);
-
-      await page.getByTestId('sidebar-collapse').tap();
-      const expand = page.getByTestId('sidebar-expand');
-      expect(await height(expand)).toBeGreaterThanOrEqual(40);
-      expect(await width(expand)).toBeGreaterThanOrEqual(40);
+      // drawn at 36px, a finger 4px above or below still lands on the button
+      for (const t of ['sidebar-collapse', 'toolbar-more', 'back-to-projects', 'typeset-button']) {
+        const b = page.getByTestId(t);
+        expect(Math.round(await height(b)), t).toBe(36);
+        expect(await reaches(page, b, -3), t).toBe(true);
+        expect(await reaches(page, b, 3), t).toBe(true);
+      }
     } finally {
       await page.evaluate(() => { localStorage.removeItem('aldine.sidebarHidden'); localStorage.removeItem('aldine.layout'); }).catch(() => {});
       await cleanup(request, id);

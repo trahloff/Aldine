@@ -10,8 +10,9 @@ import { LAYOUT, readLayout, rememberLayout, revealLayout, shownLayout } from '.
 describe('editor layout', () => {
   it('opens a narrow window on the editor alone until a layout is chosen', () => {
     expect(shownLayout(null, 1440)).toBe('both');
-    expect(shownLayout(null, 800)).toBe('both');
-    expect(shownLayout(null, 799)).toBe('editor');
+    expect(shownLayout(null, 840)).toBe('both');
+    expect(shownLayout(null, 839)).toBe('editor');
+    expect(shownLayout(null, 810)).toBe('editor');
     expect(shownLayout(null, 683)).toBe('editor');
     expect(shownLayout('both', 683)).toBe('both');
     expect(shownLayout('pdf', 1440)).toBe('pdf');
