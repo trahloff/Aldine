@@ -8,8 +8,8 @@ authors:
 repository-code: "https://github.com/trahloff/Aldine"
 url: "https://aldine.dev"
 license: AGPL-3.0-only
-version: 1.27.0
-date-released: 2026-12-09
+version: 1.27.1
+date-released: 2026-12-10
 keywords:
   - LaTeX
   - collaborative editing
