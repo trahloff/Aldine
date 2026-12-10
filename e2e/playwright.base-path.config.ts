@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { tourSeen } from './fixtures';
 
 /**
  * The app served under a URL prefix (ALDINE_BASE_PATH=/internal/aldine) on
@@ -27,7 +28,7 @@ export default defineConfig({
   retries: 1,
   workers: 1,
   reporter: [['list']],
-  use: { baseURL: BASE, trace: 'retain-on-failure', viewport: { width: 1440, height: 900 } },
+  use: { baseURL: BASE, storageState: tourSeen(BASE), trace: 'retain-on-failure', viewport: { width: 1440, height: 900 } },
   webServer: process.env.ALDINE_BASE_PATH_URL ? undefined : [
     {
       command: `npm run build -w apps/web && PORT=${PORT} ALDINE_BASE_PATH=/internal/aldine ALDINE_TEST_HOOKS=1 ALDINE_MCP=1 ALDINE_MCP_TOKEN=aldine-e2e-mcp DATA_DIR=$(pwd)/.data-base-path META_DIR=$(pwd)/.secrets-base-path CACHE_DIR=$(pwd)/.data-base-path/cache npx tsx apps/server/src/index.ts`,

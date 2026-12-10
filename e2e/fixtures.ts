@@ -11,6 +11,15 @@ export const LINUX_FONTS = `:root, :root[data-theme] {
   --font-mono: "DejaVu Sans Mono", "Liberation Mono", monospace !important;
 }`;
 
+/** The onboarding tour, answered. Every config starts its contexts with it
+ *  (storageState), so no spec but the tour's own meets the first-run offer;
+ *  the tour's spec starts from empty storage instead. */
+export const TOUR_SEEN = JSON.stringify({ version: 1, home: 'skipped', editor: 'skipped', at: '2026-01-01T00:00:00.000Z' });
+export const tourSeen = (...urls: string[]) => ({
+  cookies: [],
+  origins: urls.map((u) => ({ origin: new URL(u).origin, localStorage: [{ name: 'aldine.tour', value: TOUR_SEEN }] })),
+});
+
 /** Shared test base for the suites, so a page-wide setup has one place to go. */
 export const test = process.env.E2E_LINUX_FONTS
   ? base.extend({

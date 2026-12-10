@@ -33,7 +33,7 @@ import FileTabs, { TabLabel } from '../components/FileTabs';
 import { PluginHost, PluginPanel, type PluginErrorsAction, type PluginCommand, type PluginConfirm } from '../plugins/host';
 import { foldSignOffs, hintFor, offersUnicodeEngine } from '../editor/errorHints';
 import { unicodeFontPlan, type UnicodeFontPlan } from '../editor/unicodeFont';
-import { IconBranch, IconChevronDown, IconChevronLeft, IconChevronRight, IconComment, IconFile, IconPersonPlus, IconDownload, IconEllipsis, IconGear, IconMoon, IconFiles, IconBook, IconHistory, IconQuote, IconRun, IconSpark, IconLayoutBoth, IconLayoutEditor, IconLayoutPdf, IconSearch, IconSidebar, IconToSource, IconToPdf, IconMinus, IconPlus, IconRefresh, IconReplace, IconCopy, IconPeople, IconShield, IconInfo, IconPencil, IconBookmark, IconUpload, IconFolderPlus, IconFilePlus, IconFolderUpload, IconTrash, IconSignOut } from '../components/Icons';
+import { IconHelp, IconBranch, IconChevronDown, IconChevronLeft, IconChevronRight, IconComment, IconFile, IconPersonPlus, IconDownload, IconEllipsis, IconGear, IconMoon, IconFiles, IconBook, IconHistory, IconQuote, IconRun, IconSpark, IconLayoutBoth, IconLayoutEditor, IconLayoutPdf, IconSearch, IconSidebar, IconToSource, IconToPdf, IconMinus, IconPlus, IconRefresh, IconReplace, IconCopy, IconPeople, IconShield, IconInfo, IconPencil, IconBookmark, IconUpload, IconFolderPlus, IconFilePlus, IconFolderUpload, IconTrash, IconSignOut } from '../components/Icons';
 import CommandPalette, { Command, PaletteTrigger } from '../components/CommandPalette';
 import ConnectClaudeModal from '../components/ClaudeConnect';
 import { invalidateBibCache, invalidateLabelCache } from '../editor/latexExtras';
@@ -83,6 +83,8 @@ import ActionSheet from '../components/ActionSheet';
 import Outline from '../components/Outline';
 import MemoryWarnings, { hasLintWarnings } from '../components/MemoryWarnings';
 import PresubmissionPanel from '../components/PresubmissionPanel';
+import TourHost from '../tour/TourHost';
+import { startTour, type TourActions } from '../tour/state';
 import type { OutlineEntry } from '../editor/visual/outline';
 import { mainDocuments, relativePath, setCompletionFiles } from '../editor/completions';
 import { asPng, freePath, KEPT_TYPES, labelsIn, lacksGraphicx, pastedImagePath, placeSnippet, uniqueLabel, figureLabel } from '../editor/pasteImage';
@@ -198,10 +200,12 @@ const SESSION_ENDED: ProjectLoadError = { reason: 'signed-out', message: 'Sign i
 const dialogOpen = () => !!document.querySelector('[role="dialog"][aria-modal="true"]');
 
 /** The editor's panes, in the order F6 visits them. */
-type PaneId = 'toolbar' | 'sidebar' | 'editor' | 'pdf';
+type PaneId = 'toolbar' | 'sidebar' | 'editor' | 'pdf' | 'tour';
 const PANES: readonly PaneId[] = ['toolbar', 'sidebar', 'editor', 'pdf'];
-const PANE_NAMES: Record<PaneId, string> = { toolbar: 'Toolbar', sidebar: 'Sidebar', editor: 'Editor', pdf: 'PDF' };
+const PANE_NAMES: Record<PaneId, string> = { toolbar: 'Toolbar', sidebar: 'Sidebar', editor: 'Editor', pdf: 'PDF', tour: 'Tour' };
 const paneEl = (p: PaneId): HTMLElement | null => {
+  // the tour's card is drawn over the page, outside the shell
+  if (p === 'tour') return document.querySelector<HTMLElement>('[data-tour-card]:not([hidden])');
   const shell = document.querySelector('[data-testid="editor-shell"]');
   if (!shell) return null;
   if (p === 'toolbar') return shell.querySelector<HTMLElement>(':scope > .toolbar');
@@ -213,6 +217,9 @@ const paneShown = (el: HTMLElement | null): el is HTMLElement =>
   !!el && !el.classList.contains('pane--away') && !el.classList.contains('sidebar--hidden') && el.getClientRects().length > 0;
 const tabbable = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex], [contenteditable="true"]')]
   .filter((el) => !el.hasAttribute('disabled') && el.tabIndex >= 0 && el.getClientRects().length > 0 && !el.closest('[inert], [aria-hidden="true"], [hidden]'));
+
+/** The project memory files, at the project's top (docs/PROJECT_MEMORY.md). */
+const MEMORY_FILES = ['FINDINGS.md', 'DECISIONS.md', 'TASKS.md', 'RESULTS.md'];
 
 /** The upload limit the file tree has too. */
 const MAX_PASTED_IMAGE = 10 * 1024 * 1024;
@@ -337,6 +344,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // Everyone else on the branch and the file they have open (the branch signal).
   const [peers, setPeers] = useState<BranchPeer[]>([]);
   const [pluginPanels, setPluginPanels] = useState<PluginPanel[]>([]);
+  // The plugins' panels are in (or never coming): the tour decides its stops after that.
+  const [pluginsSettled, setPluginsSettled] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setPluginsSettled(true), 4000); return () => clearTimeout(t); }, []);
   const tabRowRef = useRef<HTMLDivElement>(null);
   /** How many of the unpinned plugin panels get a tab of their own; the rest
    *  sit in the More menu, which only shows when one is left over. */
@@ -405,7 +415,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const [connectOpen, setConnectOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [presubOpen, setPresubOpen] = useState(false);
-  const { authEnabled, user, setUser, guest, setGuest, mcpSync, runner } = useAuth();
+  const { authEnabled, user, setUser, guest, setGuest, mcpSync, mcpEnabled, runner, tourOn } = useAuth();
   // A guest (no account, here on a share link) never typesets: they see
   // the PDF the others typeset. A ref, for the typeset callbacks.
   const asGuest = authEnabled && !user && guest?.projectId === id;
@@ -448,6 +458,21 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     setSidebarHidden(hidden);
     try { if (!window.matchMedia(PHONE).matches) safeStorage.set(SIDEBAR_HIDDEN, hidden ? '1' : '0'); } catch { /* no matchMedia: this visit only */ }
   }, []);
+  // The tour shows the sidebar on a tab for a stop and puts both back after;
+  // the saved preference is not touched.
+  const sidebarNow = useRef({ hidden: sidebarHidden, tab });
+  sidebarNow.current = { hidden: sidebarHidden, tab };
+  const tourActions = useMemo<TourActions>(() => ({
+    showSidebar: (t) => {
+      const was = { ...sidebarNow.current };
+      if (was.hidden) setSidebarHidden(false);
+      if (t) setTab(t);
+      return () => {
+        setTab(was.tab);
+        if (was.hidden) setSidebarHidden(true);
+      };
+    },
+  }), []);
   // The editor, the PDF or both: chosen with the toolbar's toggle and
   // remembered; until then a narrow window opens on the editor alone. A
   // phone has room for one, switched with the Editor/PDF switch for this visit.
@@ -2277,6 +2302,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       { id: 'share', group: 'Project', title: 'Share…', keywords: 'invite collaborators people link access', icon: <IconPeople />, run: () => setShareOpen(true) },
       ...(!asGuest ? [{ id: 'presubmission', group: 'Project', title: 'Check before submission…', keywords: 'submit submission hidden text white invisible prompt injection sign off venue', icon: <IconShield />, run: () => setPresubOpen(true) }] : []),
       { id: 'about', group: 'View', title: 'About Aldine', detail: 'Version and source code', icon: <IconInfo />, run: () => setAboutOpen(true) },
+      ...(tourOn ? [{ id: 'tour', group: 'Help', title: 'Show the tour', keywords: 'tour onboarding help getting started what is this', icon: <IconHelp />, run: startTour }] : []),
       { id: 'connect-claude', group: 'View', title: 'Connect Claude or ChatGPT…', detail: 'MCP connector', keywords: 'mcp connector assistant agent', icon: <IconSpark />, run: () => setConnectOpen(true) },
       ...(visualFile
         ? [{ id: 'mode', group: 'View', title: mode === 'visual' ? 'Switch to Source editing' : 'Switch to Visual editing', run: () => switchMode(mode === 'visual' ? 'source' : 'visual') }]
@@ -2396,7 +2422,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     // Someone here on a share link may not reconfigure the project: these would only be refused.
     if (authEnabled && project && !project.isMember) return cmds.filter((c) => !VISITOR_REFUSES.has(c.id) && !c.id.startsWith('engine-'));
     return cmds;
-  }, [pluginCommands, deleteWithUndo, files, activeFile, id, branch, auto, spellcheck, vim, toggleVim, changeMarks, toggleChangeMarks, doCompile, toggleAuto, jumpToPdf, jumpToSource, compile.result != null, compile.result?.pdfUrl, outputs, setEngine, setStopOnFirstError, project?.stopOnFirstError, setManualCommits, project?.manualCommits, project?.remote, project?.readOnly, project?.isOwner, project?.isMember, authEnabled, insertAtCursor, loadFiles, loadProject, toast, ignored, setIgnored, draftTypeset, startComment, keys.typeset, keys.jump, keys.comment, keys.search, openSearch, sidebarHidden, setSidebar, mode, paneMode, appearance, reviewClaudeEdits, onDeleted, identity, project?.rootFile, project?.canEdit, project?.role, previewing, phone, shown, formatDocument, asGuest]);
+  }, [pluginCommands, deleteWithUndo, files, activeFile, id, branch, auto, spellcheck, vim, toggleVim, changeMarks, toggleChangeMarks, doCompile, toggleAuto, jumpToPdf, jumpToSource, compile.result != null, compile.result?.pdfUrl, outputs, setEngine, setStopOnFirstError, project?.stopOnFirstError, setManualCommits, project?.manualCommits, project?.remote, project?.readOnly, project?.isOwner, project?.isMember, authEnabled, insertAtCursor, loadFiles, loadProject, toast, ignored, setIgnored, draftTypeset, startComment, keys.typeset, keys.jump, keys.comment, keys.search, openSearch, sidebarHidden, setSidebar, mode, paneMode, appearance, reviewClaudeEdits, onDeleted, identity, project?.rootFile, project?.canEdit, project?.role, previewing, phone, shown, formatDocument, asGuest, tourOn]);
 
   // Before anything is typed: what was chosen here last, else the other open
   // files, then a few verbs. The open file is already on screen.
@@ -2572,6 +2598,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     }
     const el = paneEl(p);
     if (!el) return;
+    if (p === 'tour') {
+      el.querySelector<HTMLElement>('[data-testid="tour-title"]')?.focus({ preventScroll: true });
+      say(PANE_NAMES[p]);
+      return;
+    }
     const last = paneFocus.current[p];
     const text = el.querySelector<HTMLElement>('.cm-content');
     if (p === 'editor' && text) codeRef.current?.focus();
@@ -2586,7 +2617,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   paneCycle.current = (dir: 1 | -1) => {
     // a phone's open drawer is modal: Escape closes it first
     if (drawerShown) return;
-    const order = PANES.filter((p) => paneShown(paneEl(p)));
+    // an open tour card is the last stop of the cycle
+    const order = [...PANES, 'tour' as const].filter((p) => paneShown(paneEl(p)));
     if (!order.length) return;
     const at = order.findIndex((p) => paneEl(p)?.contains(document.activeElement));
     enterPane(order[at < 0 ? (dir > 0 ? 0 : order.length - 1) : (at + dir + order.length) % order.length]);
@@ -2642,6 +2674,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     ] : []),
     ...(!asGuest ? [{ id: 'presubmission', label: 'Check before submission…', icon: <IconShield />, onSelect: () => setPresubOpen(true), testId: 'more-presubmission' } as MenuEntry] : []),
     { id: 'settings', label: 'Settings…', icon: <IconGear />, onSelect: () => setSettingsOpen(true), testId: 'more-settings' },
+    ...(tourOn ? [{ id: 'tour', label: 'Show the tour', icon: <IconHelp />, onSelect: startTour, testId: 'menu-tour' } as MenuEntry] : []),
     ...(asGuest ? [{ id: 'leave', label: 'Leave project…', icon: <IconSignOut />, onSelect: leaveAsGuest, testId: 'more-guest-leave' } as MenuEntry] : []),
     ...(users.length > 1 ? [{ kind: 'hint', label: `Here now: ${users.map((u) => u.name).join(', ')}`, testId: 'more-presence', standalone: true } as MenuEntry] : []),
   ];
@@ -2718,7 +2751,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 
   return (<>
     <div className={`editor-shell${waited ? ' editor-shell--arrived' : ''}${phone ? ' editor-shell--phone' : ''}`} data-testid="editor-shell" inert={sessionEnded || undefined}>
-      <PluginHost ctx={pluginCtx} onPanels={setPluginPanels} onErrorsActions={setPluginActions} onCommands={setPluginCommands} files={files} />
+      <PluginHost ctx={pluginCtx} onPanels={(p) => { setPluginPanels(p); setPluginsSettled(true); }} onErrorsActions={setPluginActions} onCommands={setPluginCommands} files={files} />
       {/* the first Tab stops: past the toolbar and the sidebar, straight to the text or the pages */}
       {(phone || shown !== 'pdf') && <a className="skip-link" href="#editor-pane" onClick={(e) => { e.preventDefault(); enterPane('editor'); }} data-testid="skip-to-editor">Skip to editor</a>}
       {(phone || shown !== 'editor') && <a className="skip-link" href="#pdf-pane" onClick={(e) => { e.preventDefault(); enterPane('pdf'); }} data-testid="skip-to-pdf">Skip to PDF</a>}
@@ -2836,7 +2869,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 return { value: l.id, label: <Icon />, ariaLabel: l.label, testId: `layout-${l.id}`, extra: tip(l.title) };
               })}
             />
-            {!asGuest && <div className="split" role="group" aria-label="Typeset">
+            {!asGuest && <div className="split" role="group" aria-label="Typeset" data-testid="typeset-split">
               <button
                 type="button"
                 className="split__main"
@@ -3723,6 +3756,22 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           every time (doCompile empties it first). */}
       <p className="visually-hidden" role="status" data-testid="typeset-announce">{announce}</p>
       <CommandPalette open={paletteOpen} commands={commands} onClose={() => setPaletteOpen(false)} idle={paletteIdle} />
+      <TourHost
+        part="editor"
+        ready={pluginsSettled && filesLoaded && filesFor === `${id}::${branch}`}
+        actions={tourActions}
+        ctx={{
+          layout: phone ? 'phone' : 'desktop',
+          guest: asGuest,
+          authEnabled,
+          canComment: !noComments,
+          canManageSharing,
+          memoryFiles: MEMORY_FILES.filter((f) => files.some((x) => x.path === f)),
+          references: pluginPanels.some((p) => p.id === 'plugin:references') && files.some((f) => /\.bib$/i.test(f.path)),
+          runner: runnerEnabled,
+          assistant: mcpEnabled,
+        }}
+      />
 
       {composing && (
         <CommentComposer quote={composing.quote} onSubmit={submitComment} onClose={() => setComposing(null)} people={people} />
@@ -3803,6 +3852,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           canConfigure={canSync && !viewOnly}
           viewOnly={viewOnly}
           onClose={() => setSettingsOpen(false)}
+          onShowTour={tourOn ? () => { setSettingsOpen(false); startTour(); } : undefined}
           onRename={saveName}
           onSetRoot={(path: string) => setRootFile(path, { typeset: true })}
           mainDocs={mainDocs?.key === `${id}::${branch}` ? mainDocs.paths : undefined}

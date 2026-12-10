@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 import { trustProxyOff } from './util.js';
 import { db } from './db/index.js';
-import type { EmailPending, TokenRecord, User } from './db/types.js';
+import type { EmailPending, TokenRecord, TourRecord, User } from './db/types.js';
 import { config } from './config.js';
 import * as mail from './email.js';
 import { providers, type OAuthProfile } from './oauth.js';
@@ -134,14 +134,15 @@ export type { User } from './db/types.js';
  *  (guest.ts); never set for an account. */
 /** `commentMail`: 'off' when the person turned off mention and assignment
  *  emails. Like `commitEmail`, only for the person themself. */
-export interface PublicUser { id: string; email: string | null; name: string; provider?: string; orcid?: string; emailPending?: true; avatar?: string; commitEmail?: string; commentMail?: 'off'; guest?: true }
+/** `tour`: how far the person got through the onboarding tour; only for the person themself. */
+export interface PublicUser { id: string; email: string | null; name: string; provider?: string; orcid?: string; emailPending?: true; avatar?: string; commitEmail?: string; commentMail?: 'off'; tour?: TourRecord; guest?: true }
 
 /** Session and OAuth-state cookies get the Secure flag when the deployment is HTTPS. */
 export const SECURE_COOKIES = (process.env.ALDINE_PUBLIC_URL || '').startsWith('https') || process.env.COOKIE_SECURE === '1';
 
 export function pub(u: User): PublicUser {
   const avatar = avatarVersion(u.id);
-  return { id: u.id, email: u.email, name: u.name, provider: u.provider, orcid: orcidOf(u), ...(u.emailPending ? { emailPending: true as const } : {}), ...(avatar ? { avatar } : {}), ...(u.commitEmail ? { commitEmail: u.commitEmail } : {}), ...(u.commentMail === 'off' ? { commentMail: 'off' as const } : {}) };
+  return { id: u.id, email: u.email, name: u.name, provider: u.provider, orcid: orcidOf(u), ...(u.emailPending ? { emailPending: true as const } : {}), ...(avatar ? { avatar } : {}), ...(u.commitEmail ? { commitEmail: u.commitEmail } : {}), ...(u.commentMail === 'off' ? { commentMail: 'off' as const } : {}), ...(u.tour ? { tour: u.tour } : {}) };
 }
 /** The ORCID iD behind an `orcid:…` subject, for display and author metadata. */
 export function orcidOf(u: { subject?: string }): string | undefined {
@@ -553,6 +554,31 @@ export async function setCommentMail(userId: string, on: boolean): Promise<Publi
   if (!user) throw new Error('User not found');
   if (on) delete user.commentMail;
   else user.commentMail = 'off';
+  await db().updateUser(user);
+  return pubFull(user);
+}
+
+const TOUR_ANSWERS = new Set([null, 'done', 'skipped']);
+/** The highest tour content version a browser may record: well above any
+ *  release, so a stale page can never claim a version from far ahead. */
+const TOUR_VERSION_MAX = 1000;
+
+/** A TourRecord from a request body, or an Error that says what is wrong. */
+export function cleanTour(v: unknown): TourRecord {
+  const r = (v ?? {}) as Record<string, unknown>;
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) throw new Error('tour is an object');
+  if (!Number.isInteger(r.version) || (r.version as number) < 1 || (r.version as number) > TOUR_VERSION_MAX) throw new Error('tour.version is a whole number from 1');
+  const home = r.home ?? null, editor = r.editor ?? null;
+  if (!TOUR_ANSWERS.has(home as string | null) || !TOUR_ANSWERS.has(editor as string | null)) throw new Error('tour.home and tour.editor are "done", "skipped" or null');
+  return { version: r.version as number, home: home as TourRecord['home'], editor: editor as TourRecord['editor'], at: new Date().toISOString() };
+}
+
+/** Record how far the person got through the onboarding tour. */
+export async function setTour(userId: string, value: unknown): Promise<PublicUser> {
+  const tour = cleanTour(value);
+  const user = await db().getUser(userId);
+  if (!user) throw new Error('User not found');
+  user.tour = tour;
   await db().updateUser(user);
   return pubFull(user);
 }

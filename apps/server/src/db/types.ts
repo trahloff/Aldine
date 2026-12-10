@@ -44,6 +44,19 @@ export interface User {
   /** 'off': no email when someone mentions this person in a review comment
    *  or assigns them one. Absent means the emails are on. */
   commentMail?: 'off';
+  /** How far this person got through the onboarding tour (TourRecord).
+   *  Absent: never offered or never answered. */
+  tour?: TourRecord;
+}
+
+/** The onboarding tour's seen-state, the same shape the browser keeps in
+ *  localStorage without accounts. `version` is the tour content version the
+ *  answer was given for; `home` and `editor` are its two parts. */
+export interface TourRecord {
+  version: number;
+  home: 'done' | 'skipped' | null;
+  editor: 'done' | 'skipped' | null;
+  at: string;
 }
 
 /** The one-time confirmation link of a pending address: `hash` is the

@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { readFileSync, readdirSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
 
 const pkg = createRequire(import.meta.url)('./package.json') as { version: string };
@@ -44,6 +45,26 @@ function pdfjsCmaps(): Plugin {
   };
 }
 
+// The onboarding tour loads only when it is offered or started, so its whole
+// engine has to stay small enough not to be noticed: the build fails above
+// the budget instead of letting it grow unseen.
+const TOUR_CHUNK_BUDGET = 8 * 1024;
+function tourBudget(): Plugin {
+  return {
+    name: 'tour-chunk-budget',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      for (const out of Object.values(bundle)) {
+        if (out.type !== 'chunk' || !out.facadeModuleId?.endsWith('/src/tour/Tour.tsx')) continue;
+        const size = gzipSync(out.code).length;
+        if (size > TOUR_CHUNK_BUDGET) this.error(`The tour's chunk is ${size} bytes gzipped, over its ${TOUR_CHUNK_BUDGET}-byte budget`);
+        return;
+      }
+      this.error('The tour is no longer a chunk of its own: its budget cannot be checked');
+    },
+  };
+}
+
 export default defineConfig({
   // Relative base: chunk and asset URLs resolve from the loading script's own
   // URL, so one build serves at the root or under ALDINE_BASE_PATH. The server
@@ -53,7 +74,7 @@ export default defineConfig({
     __ALDINE_VERSION__: JSON.stringify(pkg.version),
     __ALDINE_REV__: JSON.stringify(gitRev()),
   },
-  plugins: [react(), pdfjsCmaps()],
+  plugins: [react(), pdfjsCmaps(), tourBudget()],
   server: {
     port: 5173,
     proxy: {

@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { tourSeen } from './fixtures';
 
 /**
  * GitLab auto-provisioning (#51 Stage B) runs against its own app server: the
@@ -25,6 +26,7 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: BASE,
+    storageState: tourSeen(BASE),
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     viewport: { width: 1440, height: 900 },

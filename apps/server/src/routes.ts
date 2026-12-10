@@ -391,6 +391,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       runner: runnerAllowed(user),
       mcpEnabled: process.env.ALDINE_MCP === '1', mcpSync: process.env.ALDINE_MCP === '1' && process.env.ALDINE_MCP_SYNC === '1', publicUrl: config.publicUrl || null, sendsEmail: sendsEmail(), signup: auth.SIGNUP_MODE,
       importMaxMb: IMPORT_LIMIT.mb,
+      // ALDINE_TOUR=0: no onboarding tour, no offer and no way to start it
+      tour: process.env.ALDINE_TOUR !== '0',
     };
   });
 
@@ -454,6 +456,19 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       if ('commitEmail' in body) out = await auth.setCommitEmail(user.id, body.commitEmail);
       if ('commentMail' in body) out = await auth.setCommentMail(user.id, body.commentMail as boolean);
       return { user: out };
+    } catch (err: any) { return reply.code(400).send({ error: err.message }); }
+  });
+
+  // How far the person got through the onboarding tour. Session only, like
+  // the rest of the account; without accounts the browser keeps it.
+  app.patch<{ Body: { tour?: unknown } }>('/api/account/tour', async (req, reply) => {
+    if (!auth.AUTH_ENABLED) return reply.code(400).send({ error: 'Auth is not enabled' });
+    if ((req as any)._tokenScope) return reply.code(403).send({ error: 'Access tokens cannot change the account — sign in to do this' });
+    const user = reqUser(req);
+    if (!user) return reply.code(401).send({ error: 'Sign in required' });
+    if (!(await visitLimiter.take(clientKey(req, user.id)))) return reply.code(429).send({ error: 'Rate limit reached — please slow down' });
+    try {
+      return { user: await auth.setTour(user.id, req.body?.tour) };
     } catch (err: any) { return reply.code(400).send({ error: err.message }); }
   });
 
