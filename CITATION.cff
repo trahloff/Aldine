@@ -8,7 +8,7 @@ authors:
 repository-code: "https://github.com/trahloff/Aldine"
 url: "https://aldine.dev"
 license: AGPL-3.0-only
-version: 1.27.2
+version: 1.27.3
 date-released: 2026-12-10
 keywords:
   - LaTeX

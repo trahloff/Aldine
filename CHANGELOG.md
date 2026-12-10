@@ -7,6 +7,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ## [Unreleased]
 
+## [1.27.3] — 2026-12-10
+
 ## [1.27.2] — 2026-12-10
 
 ### Fixed
