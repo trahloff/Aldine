@@ -19,6 +19,8 @@ process.env.DATA_DIR = path.join(tmp, 'data');
 process.env.META_DIR = path.join(tmp, 'meta');
 process.env.CACHE_DIR = path.join(tmp, 'cache');
 for (const k of ['AUTH_ENABLED', 'DATABASE_URL', 'REDIS_URL', 'ALDINE_IMPORT_MAX_MB']) delete process.env[k];
+// The stalled remote below listens on loopback, which the git-host guard refuses.
+process.env.ALDINE_PRIVATE_GIT_HOSTS = '127.0.0.1';
 const store = await import('../src/store.ts');
 const { cloneWithinLimits, ImportTooLargeError, ImportTimeoutError, IMPORT_CLONE_TIMEOUT_MS } = await import('../src/repoimport.ts');
 const { IMPORT_LIMIT } = await import('../src/importlimit.ts');
