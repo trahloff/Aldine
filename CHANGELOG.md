@@ -7,6 +7,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ## [Unreleased]
 
+## [1.27.1] — 2026-12-10
+
 ### Added
 - `CITATION.cff` and a "Citing Aldine" section in the README, so GitHub offers "Cite this repository" and each release can get a Zenodo DOI.
 
