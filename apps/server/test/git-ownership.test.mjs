@@ -42,7 +42,7 @@ fs.mkdirSync(dir);
 fs.writeFileSync(path.join(dir, '.git'), 'gitdir: /nonexistent\n');
 let err;
 try { await store.git(dir).raw(['status']); } catch (e) { err = e; }
-check(err && /not a git repository|gitdir/i.test(err.message), `an ordinary git failure still rejects with git's message (got ${err?.message})`);
+check(err && /not a git repository|gitdir|gitfile|valid repository/i.test(err.message), `an ordinary git failure still rejects with git's message (got ${err?.message})`);
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('git-ownership: ok');
