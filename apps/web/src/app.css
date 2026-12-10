@@ -2387,7 +2387,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   color: var(--text);
   background: var(--bg-panel);
   border-right: 1px solid var(--hairline);
-  box-shadow: var(--shadow-pop);
+  box-shadow: var(--shadow-menu);
 }
 .pdf-outline__header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--control-xl); padding: 0 var(--space-2) 0 var(--bar-inset); border-bottom: 1px solid var(--hairline); }
 .pdf-outline__title { font-size: var(--text-s); font-weight: 600; }
