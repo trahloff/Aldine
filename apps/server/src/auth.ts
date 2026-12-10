@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
+import { trustProxyOff } from './util.js';
 import { db } from './db/index.js';
 import type { EmailPending, TokenRecord, User } from './db/types.js';
 import { config } from './config.js';
@@ -28,7 +29,40 @@ const providerLabel = (id: string) => {
  * and cookie shaping.
  */
 
-export const AUTH_ENABLED = process.env.AUTH_ENABLED === '1' || process.env.AUTH_ENABLED === 'true';
+/**
+ * AUTH_ENABLED as an on/off switch, case-insensitive: 1/true/yes/on, or
+ * 0/false/no/off/unset/empty. Anything else throws: a misspelt "on" must stop
+ * the server, never leave every project open to whoever reaches it.
+ */
+export function parseAuthEnabled(raw: string | undefined): boolean {
+  const v = (raw ?? '').trim().toLowerCase();
+  if (['1', 'true', 'yes', 'on'].includes(v)) return true;
+  if (['', '0', 'false', 'no', 'off'].includes(v)) return false;
+  throw new Error(`AUTH_ENABLED=${JSON.stringify(String(raw).slice(0, 40))} is not a value Aldine knows. Use 1 to turn accounts on, or leave it unset (or 0) for a single-tenant server without sign-in.`);
+}
+export const AUTH_ENABLED = (() => {
+  try {
+    return parseAuthEnabled(process.env.AUTH_ENABLED);
+  } catch (err) {
+    console.error(`[aldine] ${(err as Error).message}`);
+    process.exit(1);
+  }
+})();
+
+/** The boot lines on accounts: always one saying whether they are on, and a
+ *  warning when they are off but ALDINE_PUBLIC_URL names a host other than
+ *  this machine, or TRUST_PROXY says a reverse proxy serves it to others. */
+export function authBootLines(env: NodeJS.ProcessEnv = process.env, on = parseAuthEnabled(env.AUTH_ENABLED)): { info: string; warning: string | null } {
+  if (on) return { info: '[aldine] accounts: on (AUTH_ENABLED)', warning: null };
+  const info = '[aldine] accounts: off. Everyone who reaches this server can open, change and delete every project';
+  let host = '';
+  try { host = env.ALDINE_PUBLIC_URL ? new URL(env.ALDINE_PUBLIC_URL).hostname.replace(/^\[|\]$/g, '') : ''; } catch { /* not a URL */ }
+  const loopback = !host || host === 'localhost' || host.endsWith('.localhost') || host === '::1' || /^127\./.test(host);
+  const proxied = !trustProxyOff(env.TRUST_PROXY);
+  if (loopback && !proxied) return { info, warning: null };
+  const where = !loopback ? `ALDINE_PUBLIC_URL is ${host}` : 'TRUST_PROXY says a reverse proxy serves it';
+  return { info, warning: `[aldine] WARNING: accounts are off, but ${where}. Anyone who can reach it can read and change every project. Set AUTH_ENABLED=1 unless only you can reach this server.` };
+}
 /** SSO-only mode: disable all password endpoints (register/login/reset/change) — sign-in is exclusively via a configured OAuth provider. */
 export const SSO_ONLY = process.env.ALDINE_SSO_ONLY === '1' || process.env.ALDINE_SSO_ONLY === 'true';
 /**
@@ -65,7 +99,9 @@ export function signupConfigWarnings(env: NodeJS.ProcessEnv = process.env): stri
     out.push(`[aldine] ALDINE_SIGNUP=${JSON.stringify(raw.slice(0, 40))} is neither "open" nor "approval"; using "approval"`);
   }
   if (signupMode(env) !== 'approval') return out;
-  if (env.AUTH_ENABLED !== '1' && env.AUTH_ENABLED !== 'true') {
+  let accounts = false;
+  try { accounts = parseAuthEnabled(env.AUTH_ENABLED); } catch { /* refused at boot */ }
+  if (!accounts) {
     out.push('[aldine] ALDINE_SIGNUP=approval has no effect: AUTH_ENABLED is off, so there are no accounts and everyone who reaches this server can use it');
   } else if (!(env.ALDINE_ADMIN_EMAILS || '').split(',').some((s) => s.trim())) {
     out.push('[aldine] ALDINE_SIGNUP=approval, but ALDINE_ADMIN_EMAILS is empty: new accounts wait for an approval nobody can give. Add your address to ALDINE_ADMIN_EMAILS and restart');
@@ -654,6 +690,7 @@ export async function changePassword(userId: string, current: string, next: stri
   user.salt = crypto.randomBytes(16).toString('hex');
   user.hash = await hashPassword(next, user.salt);
   await db().updateUser(user);
+  await db().deleteResetsForUser(userId); // a link mailed for the old password must not set another
   await revokeUser(userId); // sign out everywhere; caller re-issues the current session
   return revokeAgentAccess(userId);
 }
@@ -687,7 +724,7 @@ export async function resetPassword(token: string, next: string): Promise<number
   const confirms = !!user.emailPending && process.env.ALDINE_RESET_ECHO !== '1';
   if (confirms) delete user.emailPending;
   await db().updateUser(user);
-  await db().deleteReset(token);
+  await db().deleteResetsForUser(user.id);
   await revokeUser(user.id);
   // An account that approvesItself does so at its next sign-in instead.
   if (confirms && awaitingApproval(user) && !(await approvesItself(user))) announceWaiting(user);
@@ -707,12 +744,21 @@ export async function destroySession(sid: string | undefined): Promise<string | 
   if (!sid) return undefined;
   const s = await db().getSession(sid);
   await db().deleteSession(sid);
+  if (s) credentialsEnded(s.userId);
   return s?.idToken;
 }
 
 export async function revokeUser(userId: string): Promise<void> {
   await db().deleteSessionsForUser(userId);
+  credentialsEnded(userId);
 }
+
+/** Told when sessions or tokens end, so that open collab sockets which
+ *  authenticated with them close (collab.ts listens). Without `userId`:
+ *  any account's may have ended. */
+let credentialsEndedListener: ((userId?: string) => void) | null = null;
+export function onCredentialsEnded(fn: (userId?: string) => void): void { credentialsEndedListener = fn; }
+export function credentialsEnded(userId?: string): void { credentialsEndedListener?.(userId); }
 
 /**
  * End every agent credential of the account: access tokens, OAuth refresh
@@ -724,6 +770,7 @@ export async function revokeAgentAccess(userId: string): Promise<number> {
   const listed = (await db().listTokensForUser(userId)).filter((t) => !t.revokedAt).length;
   discardCodesForUser(userId);
   await db().revokeCredentialsForUser(userId, new Date().toISOString());
+  credentialsEnded(userId);
   return listed;
 }
 
@@ -870,6 +917,7 @@ export async function revokeAccessToken(userId: string, tokenId: string): Promis
     await db().revokeRefreshFamily(t.family, now);
     await db().revokeTokensInFamily(t.family, now);
   }
+  credentialsEnded(userId);
   return true;
 }
 

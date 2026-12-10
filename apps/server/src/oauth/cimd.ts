@@ -58,7 +58,7 @@ function ipv4ToInt(ip: string): number {
 const V4_BLOCKED: Array<[string, number]> = [
   ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16],
   ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15],
-  ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 4], ['240.0.0.0', 4],
+  ['192.88.99.0', 24], ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 4], ['240.0.0.0', 4],
 ];
 function v4Blocked(ip: string): boolean {
   const n = ipv4ToInt(ip);
@@ -88,8 +88,13 @@ function v6Blocked(ip: string): boolean {
   if (!p) return true;
   const isV4Mapped = p.slice(0, 5).every((x) => x === 0) && p[5] === 0xffff;
   if (isV4Mapped) return v4Blocked(`${p[6] >> 8}.${p[6] & 0xff}.${p[7] >> 8}.${p[7] & 0xff}`);
-  if (p.every((x) => x === 0)) return true;                       // ::
-  if (p.slice(0, 7).every((x) => x === 0) && p[7] === 1) return true; // ::1
+  if (p.slice(0, 6).every((x) => x === 0)) return true;            // ::/96 IPv4-compatible, :: and ::1 among them
+  // Prefixes that carry an IPv4 address inside, routed by relays: refused
+  // whole, as the address they reach is not the one checked.
+  if (p[0] === 0x2002) return true;                                 // 2002::/16 6to4
+  if (p[0] === 0x2001 && p[1] === 0) return true;                   // 2001::/32 Teredo
+  if (p[0] === 0x64 && p[1] === 0xff9b && p[2] === 1) return true; // 64:ff9b:1::/48 local NAT64
+  if ((p[0] & 0xffc0) === 0xfec0) return true;                     // fec0::/10 site-local
   if ((p[0] & 0xfe00) === 0xfc00) return true;                     // fc00::/7 unique local
   if ((p[0] & 0xffc0) === 0xfe80) return true;                     // fe80::/10 link-local
   if ((p[0] & 0xff00) === 0xff00) return true;                     // ff00::/8 multicast
@@ -101,6 +106,11 @@ function v6Blocked(ip: string): boolean {
 /** True when connecting to this address could reach something that is not the public internet. */
 export function isBlockedAddress(ip: string): boolean {
   if (testLoopback()) return false;
+  return addressBlocked(ip);
+}
+
+/** isBlockedAddress without the CIMD test switch, for callers with their own. */
+export function addressBlocked(ip: string): boolean {
   const fam = net.isIP(ip);
   if (fam === 4) return v4Blocked(ip);
   if (fam === 6) return v6Blocked(ip);

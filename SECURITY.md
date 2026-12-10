@@ -34,6 +34,14 @@ you in the fix's release notes unless you prefer otherwise.
 - Auth is **off by default** (single-tenant). Before exposing an instance to
   the internet, set `AUTH_ENABLED=1` and serve over HTTPS (the `tls` profile in
   `docker-compose.full.yml` ships a Caddy config that gets certificates for you).
+- A state-changing request or collab socket that a browser sends from
+  another origin is refused (403): the origin must be the host of
+  `ALDINE_PUBLIC_URL` (or, when that is unset, the host the request was sent
+  to), an IP address or `localhost` the request was sent to, or one listed in
+  `ALDINE_ALLOWED_ORIGINS`. Set `ALDINE_PUBLIC_URL` to also refuse pages that
+  rebind their DNS name to your server. Clients that send no `Origin` (curl,
+  agents) and bearer-token requests are not affected. The API takes JSON
+  bodies only (415 otherwise), except the ZIP import's upload.
 - Session cookies are HTTP-only and revocable server-side; passwords are
   scrypt-hashed. They carry the Secure flag when `ALDINE_PUBLIC_URL` starts
   with `https`; behind HTTPS without it, set `COOKIE_SECURE=1` (the prod
@@ -77,6 +85,11 @@ you in the fix's release notes unless you prefer otherwise.
   An administrator is trusted with the accounts: on a server without email
   the reset link they are shown lets them set any other password account's
   password, and deleting an account can give its projects to them.
+- The datastore keeps no live credential: session ids, password-reset
+  tokens and access tokens are stored as SHA-256 digests, so a copy of the
+  datastore or a backup signs nobody in. Rows an earlier release stored are
+  rewritten when the server starts, and their sessions stay signed in. A new
+  password ends every reset link of the account.
 
 ## Hall of fame
 

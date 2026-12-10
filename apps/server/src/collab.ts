@@ -9,13 +9,15 @@ import { config } from './config.js';
 import { autosave, ensureWorktree, registerAttributedPaths, pendingAttributionKeys, commitAgentWriteHeld, AGENT_COMMIT_AUTHOR, noteWriters, type Writer } from './gitops.js';
 import { safeJoin, debouncePerKey, importPath, isHiddenPath } from './util.js';
 import { replaceFileDurable } from './durable.js';
-import { AUTH_ENABLED, TOKEN_PREFIX, userFromRequest, userFromToken } from './auth.js';
+import { AUTH_ENABLED, TOKEN_PREFIX, onCredentialsEnded, userFromRequest, userFromToken } from './auth.js';
 import { canAccess, canEdit } from './authz.js';
 import { guestFromRequest } from './guest.js';
 import { linkAccessEnds } from './sharelinks.js';
 import { redisAvailable, createDedicatedClient } from './redis.js';
 import { noteEdit, AGENT_EDITOR, editorOf } from './activity.js';
 import { diffSpans } from './textdiff.js';
+import { isVerifiedPath } from './refcheck.js';
+import { isMarksPath } from './presubmission-marks.js';
 
 /**
  * Document naming: `${projectId}/${branch}/${filePath}`
@@ -493,6 +495,9 @@ const authHook = AUTH_ENABLED ? {
       const bearer = await userFromToken(header);
       if (!bearer) throw new Error('Not authenticated');
       if (bearer.tokenScope.projectIds && !bearer.tokenScope.projectIds.includes(parsed.projectId)) throw new Error('Access denied');
+      // The person-marks files take a person's own hand, as over REST and MCP:
+      // a token reads them and never writes.
+      if (isVerifiedPath(parsed.filePath) || isMarksPath(parsed.filePath)) connection.readOnly = true;
       user = bearer.user;
     } else {
       user = await userFromRequest(requestHeaders.cookie as string | undefined);
@@ -903,6 +908,59 @@ export function closeUserConnections(userId: string): void {
     }
   });
 }
+
+/**
+ * Close this node's sockets whose credential no longer signs anyone in: the
+ * session ended (signed out, a password change or reset, expiry), the access
+ * token was revoked or expired, the guest's link ended, or the account was
+ * disabled. Access is otherwise decided once, at connect. Each socket is
+ * checked again with the headers it connected with; the client reconnects
+ * and the auth hook decides afresh. `userId`: only that account's sockets.
+ * A check that fails on a datastore error keeps the socket.
+ */
+export async function closeSignedOutConnections(userId?: string): Promise<number> {
+  if (!AUTH_ENABLED) return 0;
+  const checks = new Map<unknown, Map<string, Promise<boolean>>>();
+  const pending: Array<{ conn: { close(e?: { code: number; reason: string }): void }; live: Promise<boolean> }> = [];
+  hocuspocus.documents.forEach((doc, name) => {
+    const projectId = parseDocName(name)?.projectId;
+    for (const c of doc.getConnections()) {
+      const owner = (c.context as { userId?: string } | undefined)?.userId;
+      if (!owner || !projectId || (userId && owner !== userId)) continue;
+      const request = (c as unknown as { request?: { headers: Record<string, string | string[] | undefined> } }).request;
+      if (!request) continue;
+      let perProject = checks.get(request);
+      if (!perProject) checks.set(request, perProject = new Map());
+      let live = perProject.get(projectId);
+      if (!live) perProject.set(projectId, live = stillSignedIn(request.headers, owner, projectId).catch(() => true));
+      pending.push({ conn: c, live });
+    }
+  });
+  let closed = 0;
+  for (const { conn, live } of pending) {
+    if (await live) continue;
+    conn.close({ code: 4205, reason: 'Reset Connection' });
+    closed++;
+  }
+  return closed;
+}
+
+async function stillSignedIn(headers: Record<string, string | string[] | undefined>, userId: string, projectId: string): Promise<boolean> {
+  const header = headers.authorization;
+  if (typeof header === 'string' && header.startsWith(`Bearer ${TOKEN_PREFIX}`)) return (await userFromToken(header))?.user.id === userId;
+  const cookie = headers.cookie as string | undefined;
+  const user = await userFromRequest(cookie);
+  if (user) return user.id === userId;
+  const guest = await guestFromRequest(cookie, projectId);
+  return !!guest && guest !== 'ended' && guest.id === userId;
+}
+
+/** How often every socket is checked again (closeSignedOutConnections):
+ *  what reaches a socket on another node, or ends without an event here
+ *  (an expiry), reaches it within this. */
+export const SIGNED_OUT_CHECK_MS = 60_000;
+
+if (AUTH_ENABLED) onCredentialsEnded((userId) => { closeSignedOutConnections(userId).catch(() => {}); });
 
 /**
  * Where a comment's text is in `content` now: its stored offsets while they

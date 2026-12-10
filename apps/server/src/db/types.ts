@@ -384,7 +384,8 @@ export interface DataStore {
    *  so a removal cut short can be run again. */
   deleteUser(id: string): Promise<void>;
 
-  // sessions (revocable)
+  // sessions (revocable). Every method takes the session id itself and
+  // stores and finds its digest (secrets.ts).
   createSession(sid: string, userId: string, exp: number, createdAt: number, idToken?: string): Promise<void>;
   getSession(sid: string): Promise<SessionRow | null>;
   /** Move the session's expiry to `exp`, writing that field alone, and
@@ -395,10 +396,15 @@ export interface DataStore {
   deleteSession(sid: string): Promise<void>;
   deleteSessionsForUser(userId: string): Promise<void>;
 
-  // password-reset tokens
+  // password-reset tokens, stored as their digest like sessions
   createReset(token: string, userId: string, exp: number): Promise<void>;
   getReset(token: string): Promise<ResetRow | null>;
   deleteReset(token: string): Promise<void>;
+  /** Every reset link of the account: a new password ends them all. */
+  deleteResetsForUser(userId: string): Promise<void>;
+  /** Rewrite session and reset rows that a release before digests stored
+   *  under the secret itself; returns how many. Run once at start. */
+  sealLegacySecrets(): Promise<number>;
 
   // personal access tokens (looked up by SHA-256 digest on every bearer request)
   /** Also prunes OAuth-minted records (family != null) revoked for over a

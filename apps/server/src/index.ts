@@ -2,7 +2,7 @@ import { WebSocketServer } from 'ws';
 import { config } from './config.js';
 import { instance } from './instance.js';
 import { buildApp, isCollabUpgrade } from './app.js';
-import { hocuspocus, shutdownFlushSet, closeProjectConnections, closeUserConnections, onAutoCommit, closeExpiredLinkSessions } from './collab.js';
+import { hocuspocus, shutdownFlushSet, closeProjectConnections, closeUserConnections, onAutoCommit, closeExpiredLinkSessions, closeSignedOutConnections, SIGNED_OUT_CHECK_MS } from './collab.js';
 import { scheduleAutopush } from './autopush.js';
 import { checkProvisioning, deprovisionProject } from './provision.js';
 import { TRASH_DAYS } from './trash.js';
@@ -13,13 +13,14 @@ import { captureError } from './observability.js';
 import { initDb, closeDb } from './db/index.js';
 import { initRateLimit } from './ratelimit.js';
 import { ensureSigningSecret } from './output-signing.js';
-import { AUTH_ENABLED, signupConfigWarnings } from './auth.js';
+import { AUTH_ENABLED, authBootLines, signupConfigWarnings } from './auth.js';
 import { IMPORT_LIMIT, IMPORT_DEFAULT_MB, proxyBodyMb } from './importlimit.js';
 import { registrationConfigWarnings } from './oauth/registration.js';
 import { backfillMissingLastEdits, flushActivity } from './activity.js';
 import { discover, oidcBootLine, oidcConfig, oidcConfigWarnings, oidcLogoutWarning } from './oidc.js';
 import { startTemplatePreviews } from './templatepreviews.js';
 import { logRunnerReadiness } from './runner.js';
+import { originConfigWarnings, upgradeAllowed } from './requestguard.js';
 
 // Never let a stray rejection take down the collaboration server.
 process.on('unhandledRejection', (reason) => { console.error('[aldine] unhandledRejection', reason); captureError(reason); });
@@ -45,6 +46,12 @@ void logRunnerReadiness();
 // Yjs collaboration over WebSocket at <basePath>/collab
 const wss = new WebSocketServer({ noServer: true });
 app.server.on('upgrade', (request, socket, head) => {
+  // A WebSocket is not bound by the same-origin policy: any page could open
+  // one with the visitor's cookie.
+  if (isCollabUpgrade(request.url) && !upgradeAllowed(request.headers)) {
+    socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+    return;
+  }
   if (isCollabUpgrade(request.url)) {
     wss.handleUpgrade(request, socket, head, (ws) => {
       hocuspocus.handleConnection(ws, request);
@@ -55,10 +62,16 @@ app.server.on('upgrade', (request, socket, head) => {
 });
 
 console.log(`[aldine] server on :${config.port}${config.basePath} — data=${config.dataDir} compiler=${config.compilerUrl}`);
+{
+  const { info, warning } = authBootLines(process.env, AUTH_ENABLED);
+  console.log(info);
+  if (warning) console.warn(warning);
+}
 for (const warning of signupConfigWarnings()) console.warn(warning);
 if (IMPORT_LIMIT.warning) console.warn(IMPORT_LIMIT.warning);
 if (IMPORT_LIMIT.mb !== IMPORT_DEFAULT_MB) console.log(`[aldine] ZIP import up to ${IMPORT_LIMIT.mb} MB; a reverse proxy in front has to allow ${proxyBodyMb()} MB bodies`);
 for (const warning of registrationConfigWarnings()) console.warn(warning);
+for (const warning of originConfigWarnings()) console.warn(warning);
 for (const warning of instance.warnings) console.warn(warning);
 if (AUTH_ENABLED) {
   for (const warning of oidcConfigWarnings()) console.warn(warning);
@@ -89,6 +102,7 @@ setInterval(sweepTrash, 24 * 60 * 60 * 1000).unref();
 // A share link's expiry reaches the sockets it let in within this interval;
 // REST requests are refused from the moment it passes.
 setInterval(() => { closeExpiredLinkSessions(); }, 15_000).unref();
+setInterval(() => { closeSignedOutConnections().catch((err) => console.error('[aldine] collab credential check failed', err)); }, SIGNED_OUT_CHECK_MS).unref();
 // Projects from before last edits were recorded get one from their history,
 // in the background; the project list asks for any this misses.
 backfillMissingLastEdits().catch((err) => console.error('[aldine] last-edit backfill failed', err));

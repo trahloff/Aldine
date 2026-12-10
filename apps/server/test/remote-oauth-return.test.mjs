@@ -64,7 +64,7 @@ const callback = (state, value) => app.inject({ method: 'GET', url: `/api/remote
 {
   const s = await start('/api/remotes/gitlab/oauth?return=%2Fp%2Fabc123');
   check(s.location.startsWith(`${GITLAB}/oauth/authorize?`), `authorize on the configured instance (${s.location})`);
-  eq(s.value, `gitlab.${s.state}.${encodeURIComponent('/p/abc123')}`, 'the cookie carries the return path');
+  eq(s.value, `gitlab.${s.state}.open.${encodeURIComponent('/p/abc123')}`, 'the cookie carries the return path');
   const r = await callback(s.state, s.value);
   eq(r.statusCode, 302, `callback redirects (${r.body})`);
   eq(r.headers.location, '/p/abc123', 'to the project the connect started in');
@@ -73,7 +73,7 @@ const callback = (state, value) => app.inject({ method: 'GET', url: `/api/remote
 // ---- started in a dialog: back to the project, which reopens it ----
 for (const dialog of ['publish', 'access']) {
   const s = await start(`/api/remotes/gitlab/oauth?return=%2Fp%2Fabc123&reopen=${dialog}`);
-  eq(s.value, `gitlab.${s.state}.${encodeURIComponent('/p/abc123')}.${dialog}`, `the cookie carries the dialog (${dialog})`);
+  eq(s.value, `gitlab.${s.state}.open.${encodeURIComponent('/p/abc123')}.${dialog}`, `the cookie carries the dialog (${dialog})`);
   const r = await callback(s.state, s.value);
   eq(r.headers.location, `/p/abc123?remote=gitlab&reopen=${dialog}`, `the callback names host and dialog (${dialog})`);
 }
@@ -81,25 +81,25 @@ for (const dialog of ['publish', 'access']) {
 // ---- a dialog name outside the list, or without a project, is dropped ----
 for (const bad of ['settings', 'publish.access', 'PUBLISH', '"><script>', '']) {
   const s = await start(`/api/remotes/gitlab/oauth?return=%2Fp%2Fabc123&reopen=${encodeURIComponent(bad)}`);
-  eq(s.value, `gitlab.${s.state}.${encodeURIComponent('/p/abc123')}`, `reopen ${JSON.stringify(bad)} is not stored`);
+  eq(s.value, `gitlab.${s.state}.open.${encodeURIComponent('/p/abc123')}`, `reopen ${JSON.stringify(bad)} is not stored`);
   eq((await callback(s.state, s.value)).headers.location, '/p/abc123', `and the project opens without it (${JSON.stringify(bad)})`);
 }
 {
   const s = await start('/api/remotes/gitlab/oauth?reopen=publish');
-  eq(s.value, `gitlab.${s.state}`, 'a dialog without a project to open it in is not stored');
+  eq(s.value, `gitlab.${s.state}.open`, 'a dialog without a project to open it in is not stored');
   eq((await callback(s.state, s.value)).headers.location, '/?remote=gitlab', 'Home, as before');
 }
 // a forged cookie can name a listed dialog at most, and nothing past it
 for (const [forged, location] of [['/p/abc.settings', '/p/abc'], ['/p/abc.publish.x', '/?remote=gitlab'], ['/p/abc.access', '/p/abc?remote=gitlab&reopen=access']]) {
   const s = await start('/api/remotes/gitlab/oauth');
-  const r = await callback(s.state, `gitlab.${s.state}.${encodeURIComponent(forged)}`);
+  const r = await callback(s.state, `gitlab.${s.state}.open.${encodeURIComponent(forged)}`);
   eq(r.headers.location, location, `forged ${JSON.stringify(forged)}`);
 }
 
 // ---- no return: Home's import dialog, as before ----
 {
   const s = await start('/api/remotes/gitlab/oauth');
-  eq(s.value, `gitlab.${s.state}`, 'the cookie carries only provider and state');
+  eq(s.value, `gitlab.${s.state}.open`, 'the cookie carries only provider, state and its (empty, accounts off) binding');
   const r = await callback(s.state, s.value);
   eq(r.headers.location, '/?remote=gitlab', 'callback opens the import dialog on Home');
 }
@@ -107,7 +107,7 @@ for (const [forged, location] of [['/p/abc.settings', '/p/abc'], ['/p/abc.publis
 // ---- anything but /p/<id> is dropped on the way in ----
 for (const bad of ['//evil.example', 'https://evil.example/p/abc', '/\\evil.example', '/p/abc/../../admin', '/p/abc?x=1', '/p/', '/x', 'p/abc', '/p/abc%2F..']) {
   const s = await start(`/api/remotes/gitlab/oauth?return=${encodeURIComponent(bad)}`);
-  eq(s.value, `gitlab.${s.state}`, `return ${JSON.stringify(bad)} is not stored`);
+  eq(s.value, `gitlab.${s.state}.open`, `return ${JSON.stringify(bad)} is not stored`);
   const r = await callback(s.state, s.value);
   eq(r.headers.location, '/?remote=gitlab', `and the callback goes to Home (${JSON.stringify(bad)})`);
 }
@@ -115,7 +115,7 @@ for (const bad of ['//evil.example', 'https://evil.example/p/abc', '/\\evil.exam
 // ---- and again on the way out: a cookie set by anyone else cannot redirect elsewhere ----
 for (const forged of ['//evil.example', 'https://evil.example', '/p/abc/../x']) {
   const s = await start('/api/remotes/gitlab/oauth');
-  const r = await callback(s.state, `gitlab.${s.state}.${encodeURIComponent(forged)}`);
+  const r = await callback(s.state, `gitlab.${s.state}.open.${encodeURIComponent(forged)}`);
   eq(r.statusCode, 302, `a forged return ${JSON.stringify(forged)} still connects`);
   eq(r.headers.location, '/?remote=gitlab', `but is not followed (${JSON.stringify(forged)})`);
 }
@@ -131,7 +131,7 @@ for (const forged of ['//evil.example', 'https://evil.example', '/p/abc/../x']) 
 for (const url of ['/api/remotes/github/oauth?return=%2Fp%2Fgh1', '/api/github/oauth?return=%2Fp%2Fgh1']) {
   const s = await start(url);
   check(s.location.startsWith('https://github.com/login/oauth/authorize?'), `GitHub authorize (${url})`);
-  eq(s.value, `github.${s.state}.${encodeURIComponent('/p/gh1')}`, `the cookie carries the return path (${url})`);
+  eq(s.value, `github.${s.state}.open.${encodeURIComponent('/p/gh1')}`, `the cookie carries the return path (${url})`);
 }
 
 // ---- the status names the instance a token connect without a URL reaches ----

@@ -63,6 +63,7 @@ import { invitationMail, newInvitationId, inviteExpiry, stateOf, recipientKeys, 
 import { searchProject, replaceInProject, SearchError, type ReplaceBody } from './search.js';
 import { safeJoin, isTextFile, rawFileType, RAW_FILE_CSP, importPath, wrapperFolder, isHiddenPath, optionLikePath, cleanCommitMessage, overlongPath, pathConflict, seedError, newId, rootSiblingPath, BRANCH_RE, PROJECT_ID_RE, invalidRootFile, invalidBranchName, publicBase } from './util.js';
 import { registerOAuth } from './oauth/routes.js';
+import { registerRequestGuards } from './requestguard.js';
 import { verifyOutputSignature, isOutputPath } from './output-signing.js';
 import { projectThumb, readThumbImage, etagMatches } from './thumbnail.js';
 import { readTemplatePreview, withPreviews } from './templatepreviews.js';
@@ -344,6 +345,7 @@ export function repoQuery(raw: unknown): string {
   return q.replace(/\.git$/, '').replace(/^\/+|\/+$/g, '');
 }
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
+  registerRequestGuards(app);
   app.get('/api/health', async (req, reply) => {
     try {
       await db().check?.();
@@ -1941,7 +1943,13 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // IMPORT_MAX_ZIP_BYTES. deploy/nginx.conf's client_max_body_size must stay
   // >= this figure.
   const importBodyLimit = IMPORT_LIMIT.bodyBytes;
+  // Multipart is parsed for the import route only: a plain HTML <form> can
+  // send it cross-site without a preflight, so no other route may accept it.
   app.addContentTypeParser('multipart/form-data', { parseAs: 'buffer' }, (req, body: Buffer, done) => {
+    if (req.routeOptions.url !== '/api/projects/import' || req.method !== 'POST') {
+      done(Object.assign(new Error('This route takes a JSON body, not multipart/form-data'), { statusCode: 415 }), undefined);
+      return;
+    }
     try {
       const boundary = multipartBoundary(req.headers['content-type']);
       if (!boundary) throw new Error('multipart/form-data without a boundary');
@@ -2066,6 +2074,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const { name, rootFile, engine, stopOnFirstError, manualCommits, agentSync, pdfCheck } = req.body || {};
       // What reaches the owner's linked repository is the owner's call.
       if (agentSync !== undefined && !isOwner(meta, reqUser(req))) return reply.code(403).send({ error: 'Only the owner can let assistants push and pull this project' });
+      // ...and made in person: a token must not grant itself push and pull.
+      if (agentSync !== undefined && (req as any)._tokenScope) return reply.code(403).send({ error: 'An access token cannot change whether assistants push and pull this project. Sign in to change it in Project settings.' });
       if (name !== undefined) {
         const trimmed = String(name).trim();
         if (!trimmed) return reply.code(400).send({ error: 'Project name cannot be empty' });
@@ -3544,6 +3554,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     if (err instanceof remotes.RemoteApiError && err.status === 401) {
       return reply.code(401).send({ error: `${label} rejected the stored token. Reconnect to continue.`, reason: 'token-invalid' });
     }
+    if (err instanceof remotes.BlockedHostError) return reply.code(400).send({ error: err.message });
     return reply.code(502).send({ error: err?.message || String(err) });
   };
   /** Register `handler` under the generic provider path and, for GitHub, the pre-GitLab alias. */
@@ -3581,7 +3592,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const me = await p.whoami({ token, login: '', baseUrl });
       await remotes.setConnection(remoteUserId(req), p.id, { token, login: me.login, name: me.name, ...(baseUrl ? { baseUrl } : {}) });
       return { connected: true, login: me.login, baseUrl };
-    } catch {
+    } catch (err) {
+      if (err instanceof remotes.BlockedHostError) return reply.code(400).send({ error: err.message });
       return reply.code(400).send({ error: `That token was rejected by ${p.label}. Check it has ${p.tokenScopeHint}${baseUrl ? ` and that ${baseUrl} is the right instance` : ''}.` });
     }
   });
@@ -3624,13 +3636,28 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   });
 
   // OAuth "Connect with <provider>" — links the signed-in user's account.
+  /** What binds a connect's state to the session that started it, so the
+   *  callback stores the token for that account only: a callback in another
+   *  session, or after signing out, stores nothing. With accounts off there
+   *  is no session to bind to. */
+  const remoteStateBinding = (req: any, p: Provider, state: string): string => {
+    const sid = auth.AUTH_ENABLED ? auth.sidFromRequest(req.headers.cookie) : undefined;
+    return sid ? auth.linkBinding(sid, `remote:${p.id}`, state) : 'open';
+  };
+  const remoteStateMatches = (req: any, p: Provider, state: string, binding: string): boolean => {
+    if (!auth.AUTH_ENABLED) return binding === 'open';
+    const sid = auth.sidFromRequest(req.headers.cookie);
+    return !!sid && auth.linkBindingMatches(binding, sid, `remote:${p.id}`, state);
+  };
+
   providerRoute('get', 'oauth', async (p, req, reply) => {
     if (!p.oauthEnabled()) return reply.code(404).send({ error: `${p.label} OAuth is not configured` });
     if (auth.AUTH_ENABLED && !reqUser(req)) return reply.code(401).send({ error: 'Sign in required' });
     const state = crypto.randomBytes(12).toString('hex');
     const back = oauthReturnPath(req.query?.return);
     const reopen = back ? oauthReopen(req.query?.reopen) : null;
-    reply.header('set-cookie', `aldine_remote_state=${p.id}.${state}${back ? `.${encodeURIComponent(back)}${reopen ? `.${reopen}` : ''}` : ''}; HttpOnly; SameSite=Lax; Path=${auth.COOKIE_PATH}; Max-Age=600${auth.SECURE_COOKIES ? '; Secure' : ''}`);
+    const binding = remoteStateBinding(req, p, state);
+    reply.header('set-cookie', `aldine_remote_state=${p.id}.${state}.${binding}${back ? `.${encodeURIComponent(back)}${reopen ? `.${reopen}` : ''}` : ''}; HttpOnly; SameSite=Lax; Path=${auth.COOKIE_PATH}; Max-Age=600${auth.SECURE_COOKIES ? '; Secure' : ''}`);
     return reply.redirect(p.connectUrl(state, `${publicBase(req)}${oauthCallbackPath(p)}`));
   });
 
@@ -3638,9 +3665,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     if (!p.oauthEnabled()) return reply.code(404).send({ error: `${p.label} OAuth is not configured` });
     const cookies = auth.parseCookies(req.headers.cookie);
     const q = req.query as { code?: string; state?: string };
-    // A valid return path has no dot, so a cookie with more parts than these four is not ours.
-    const [cookieProvider, cookieState, cookieBack = '', cookieReopen, ...extra] = (cookies.aldine_remote_state || '').split('.');
-    if (!q.code || !q.state || cookieProvider !== p.id || cookieState !== q.state) {
+    // A valid return path has no dot, so a cookie with more parts than these five is not ours.
+    const [cookieProvider, cookieState, cookieBinding = '', cookieBack = '', cookieReopen, ...extra] = (cookies.aldine_remote_state || '').split('.');
+    if (auth.AUTH_ENABLED && !reqUser(req)) return reply.code(401).send({ error: `Sign in, then connect ${p.label} again` });
+    if (!q.code || !q.state || cookieProvider !== p.id || cookieState !== q.state || !remoteStateMatches(req, p, cookieState, cookieBinding)) {
       return reply.code(400).send({ error: 'OAuth state mismatch — please try again' });
     }
     const back = extra.length ? null : oauthReturnPath(cookieBack);
@@ -3707,6 +3735,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       conn = { token: ownToken, login: '', ...(baseUrl ? { baseUrl } : {}) };
       try { const me = await p.whoami(conn); conn.login = me.login; conn.name = me.name; }
       catch (err) {
+        if (err instanceof remotes.BlockedHostError) return reply.code(400).send({ error: err.message });
         if (noAnswer(err)) return reply.code(502).send({ error: `Could not reach ${baseUrl ? importHost(p, conn) : p.label} just now. Try again in a moment.`, code: 'unreachable' });
         return reply.code(400).send({ error: `That token was rejected by ${p.label}. Check it has ${p.tokenScopeHint}${baseUrl ? ` and that ${baseUrl} is the right instance` : ''}.` });
       }

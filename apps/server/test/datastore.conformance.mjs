@@ -19,6 +19,28 @@ import { firstExpiry, renewIfDue } from '../src/sessions.ts';
 
 const uniq = () => crypto.randomBytes(6).toString('hex');
 
+/** Reaches past the interface into a backend's own rows, to plant what an
+ *  earlier release stored and to see what this one stores. */
+function rawRows(store, label) {
+  const tables = { sessions: ['sid', 'sessionsPath'], resets: ['token', 'resetsPath'] };
+  if (label === 'JsonStore') return {
+    keys: async (table) => Object.keys(store.read(store[tables[table][1]], {})),
+    plant: async (table, key, row) => { const file = store[tables[table][1]]; const all = store.read(file, {}); all[key] = row; store.write(file, all); },
+  };
+  if (label === 'SqliteStore') return {
+    keys: async (table) => store.db.prepare(`SELECT ${tables[table][0]} AS k FROM ${table}`).all().map((r) => r.k),
+    plant: async (table, key, row) => table === 'sessions'
+      ? store.db.prepare('INSERT INTO sessions(sid,user_id,exp,created_at) VALUES(?,?,?,?)').run(key, row.userId, row.exp, row.createdAt)
+      : store.db.prepare('INSERT INTO resets(token,user_id,exp) VALUES(?,?,?)').run(key, row.userId, row.exp),
+  };
+  return {
+    keys: async (table) => (await store.pool.query(`SELECT ${tables[table][0]} AS k FROM ${table}`)).rows.map((r) => r.k),
+    plant: async (table, key, row) => table === 'sessions'
+      ? store.pool.query('INSERT INTO sessions(sid,user_id,exp,created_at) VALUES($1,$2,$3,$4)', [key, row.userId, row.exp, row.createdAt])
+      : store.pool.query('INSERT INTO resets(token,user_id,exp) VALUES($1,$2,$3)', [key, row.userId, row.exp]),
+  };
+}
+
 async function runSuite(store, label) {
   await store.init();
   const t = uniq();
@@ -264,6 +286,49 @@ async function runSuite(store, label) {
   eq(await store.getReset(token), { userId: user.id, exp }, `${label}: getReset`);
   await store.deleteReset(token);
   check((await store.getReset(token)) === null, `${label}: deleteReset`);
+  await store.createReset(`tokA-${t}`, user.id, exp);
+  await store.createReset(`tokB-${t}`, user.id, exp);
+  await store.createReset(`tokC-${t}`, `other-${t}`, exp);
+  await store.deleteResetsForUser(user.id);
+  check((await store.getReset(`tokA-${t}`)) === null && (await store.getReset(`tokB-${t}`)) === null, `${label}: deleteResetsForUser ends the account's links`);
+  eq(await store.getReset(`tokC-${t}`), { userId: `other-${t}`, exp }, `${label}: and leaves another account's`);
+  await store.deleteReset(`tokC-${t}`);
+
+  // ---- session ids and reset tokens are stored as digests (secrets.ts) ----
+  {
+    const { storedSecret } = await import('../src/db/secrets.ts');
+    const raw = rawRows(store, label);
+    const live = `live-${t}`;
+    await store.createSession(live, user.id, exp, signedIn);
+    await store.createReset(`reset-${t}`, user.id, exp);
+    const sessionKeys = await raw.keys('sessions');
+    check(!sessionKeys.includes(live) && sessionKeys.includes(storedSecret(live)), `${label}: a session is stored under its digest, not its id`);
+    const resetKeys = await raw.keys('resets');
+    check(!resetKeys.includes(`reset-${t}`) && resetKeys.includes(storedSecret(`reset-${t}`)), `${label}: a reset link is stored under its digest`);
+    check((await store.getSession(storedSecret(live))) === null, `${label}: a stored key read out of the store does not work as a session id`);
+    check((await store.getReset(storedSecret(`reset-${t}`))) === null, `${label}: nor as a reset token`);
+    await store.deleteSession(live);
+    await store.deleteReset(`reset-${t}`);
+
+    // Rows an earlier release wrote under the secret itself still work, and the start-up pass seals them.
+    const old = `legacy-${t}`;
+    await raw.plant('sessions', old, { userId: user.id, exp, createdAt: signedIn });
+    await raw.plant('resets', `legacyreset-${t}`, { userId: user.id, exp });
+    eq(await store.getSession(old), { userId: user.id, exp, createdAt: signedIn }, `${label}: a session stored under its id is still found`);
+    check(await store.renewSession(old, exp + 10), `${label}: and renews`);
+    eq(await store.getReset(`legacyreset-${t}`), { userId: user.id, exp }, `${label}: a reset link stored under its token is still found`);
+    check((await store.sealLegacySecrets()) >= 2, `${label}: sealLegacySecrets rewrites them`);
+    check(!(await raw.keys('sessions')).includes(old) && !(await raw.keys('resets')).includes(`legacyreset-${t}`), `${label}: no secret is left as a key`);
+    eq((await store.getSession(old))?.exp, exp + 10, `${label}: the sealed session stays signed in`);
+    eq(await store.getReset(`legacyreset-${t}`), { userId: user.id, exp }, `${label}: the sealed reset link still works`);
+    eq(await store.sealLegacySecrets(), 0, `${label}: a second pass finds nothing`);
+    await raw.plant('sessions', `legacy2-${t}`, { userId: user.id, exp, createdAt: signedIn });
+    await store.deleteSession(`legacy2-${t}`);
+    check((await store.getSession(`legacy2-${t}`)) === null, `${label}: deleteSession ends an unsealed session too`);
+    await store.deleteSession(old);
+    await store.deleteReset(`legacyreset-${t}`);
+    check((await store.getSession(old)) === null && (await store.getReset(`legacyreset-${t}`)) === null, `${label}: delete ends sealed rows`);
+  }
 
   // ---- personal access tokens ----
   const tok = { id: `pat1-${t}`, userId: user.id, name: 'Agent', hash: `digest-${t}`, projectIds: null, createdAt: '2026-01-01T00:00:00.000Z', lastUsedAt: null, expiresAt: null, revokedAt: null, clientName: null, family: null };

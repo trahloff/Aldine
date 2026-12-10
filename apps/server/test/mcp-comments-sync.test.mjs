@@ -150,6 +150,15 @@ let res = await patch(vic, { agentSync: true });
 eq(res.statusCode, 403, 'a collaborator cannot let Claude push and pull');
 eq((await store.readMeta(id)).agentSync, undefined, 'and nothing changed');
 eq((await patch(ada, { agentSync: 'yes' })).statusCode, 400, 'the value is a boolean');
+{
+  // The owner's own access token cannot grant itself push and pull: only a person, signed in, can.
+  const { token } = await auth.createAccessToken(ada.id, 'assistant', null, null);
+  res = await app.inject({ method: 'PATCH', url: `/api/projects/${id}`, headers: { authorization: `Bearer ${token}` }, payload: { agentSync: true } });
+  eq(res.statusCode, 403, `the owner's access token cannot turn agentSync on (${res.body})`);
+  eq((await store.readMeta(id)).agentSync, undefined, 'and nothing changed');
+  res = await app.inject({ method: 'PATCH', url: `/api/projects/${id}`, headers: { authorization: `Bearer ${token}` }, payload: { name: 'Renamed by token' } });
+  eq(res.statusCode, 200, 'the same token still renames the project');
+}
 res = await patch(ada, { agentSync: true });
 eq([res.statusCode, res.json().agentSync], [200, true], 'the owner turns it on, and the project says so');
 r = await asAda('sync_status', { project: id });

@@ -952,9 +952,10 @@ test.describe('auth', () => {
     // the typeset a project opens with must be over, or the button is still busy
     await expect(page.getByTestId('typeset-button')).toBeEnabled({ timeout: 90_000 });
 
-    // the socket stays up; the next request is refused
+    // the next request is refused; signing out also closes the collab
+    // socket, which can bring the same sign-in up first and cover the button
     expect((await page.request.post('/api/auth/logout')).ok()).toBeTruthy();
-    await page.getByTestId('typeset-button').click();
+    await page.getByTestId('typeset-button').click({ force: true });
     await expect(page.getByTestId('session-ended')).toBeVisible();
     await page.getByTestId('project-signin').click();
     await page.getByTestId('auth-password').fill('password123');

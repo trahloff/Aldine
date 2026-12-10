@@ -9,6 +9,11 @@ services:
     image: ghcr.io/trahloff/aldine-app:${ALDINE_VERSION:-1.27.0}
     ports:
       - "8080:3000"
+    # Read from .env beside this file. AUTH_ENABLED=1 turns on accounts;
+    # without it, anyone who reaches port 8080 can open every project.
+    environment:
+      AUTH_ENABLED: ${AUTH_ENABLED:-}
+      ALDINE_PUBLIC_URL: ${ALDINE_PUBLIC_URL:-}
     volumes:
       - aldine-data:/data
       - aldine-secrets:/secrets

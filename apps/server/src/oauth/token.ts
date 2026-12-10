@@ -60,6 +60,7 @@ async function revokeFamily(family: string): Promise<void> {
   const now = new Date().toISOString();
   await db().revokeRefreshFamily(family, now);
   await db().revokeTokensInFamily(family, now);
+  auth.credentialsEnded();
 }
 
 const VERIFIER_RE = /^[A-Za-z0-9\-._~]{43,128}$/;

@@ -96,6 +96,53 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - Visual mode on Android: a caret the keyboard's input method places on the folded preamble while it composes (Gboard with suggestions on takes up the word before the caret, hidden source included) now goes to the body; the preamble stays folded and the composed text goes into the body. Text a composition writes into the preamble, at its very start or across its last line break included, comes back on a body line after it with the caret, never before `\documentclass` (#479).
 - Visual mode: undo or redo while an input method composes waits for the composition to end; before, it doubled a character and left the composition open.
 
+### Security
+- `TRUST_PROXY` reads `false`, `no` and `off` as off, as it does `0` and
+  empty, for request addresses, the origin check and the start-up warning.
+- `AUTH_ENABLED` accepts `1`/`true`/`yes`/`on` and `0`/`false`/`no`/`off`
+  in any case; any other value stops the server at start instead of leaving
+  accounts off. The start log says whether accounts are on, and warns when
+  they are off on a server others can reach. The minimal
+  `docker-compose.yml` passes `AUTH_ENABLED` and `ALDINE_PUBLIC_URL` from
+  `.env` to the app.
+- **Let assistants push and pull** can only be changed by the owner signed
+  in, never with an access token.
+- The API takes JSON request bodies only. A `multipart/form-data`,
+  form-encoded or `text/plain` body is refused with 415, except
+  multipart on the ZIP import and the sign-up note's form.
+- State-changing requests and collab sockets that a browser sends from
+  another origin are refused with 403. Allowed: the host of
+  `ALDINE_PUBLIC_URL` (when unset, the host the request was sent to, or the
+  `X-Forwarded-Host` with `TRUST_PROXY` on), an IP address or `localhost`,
+  and the new `ALDINE_ALLOWED_ORIGINS`. Clients
+  without an `Origin` header and bearer-token requests are unaffected.
+  **Upgrade note:** with `ALDINE_PUBLIC_URL` set, people who reach the
+  instance under another DNS name need that origin in
+  `ALDINE_ALLOWED_ORIGINS`.
+- An access token on the collab socket opens `references.verified` and
+  `submission.checked` read-only, as REST and MCP already refuse it those
+  writes.
+- Open collab sockets close when the credential they connected with ends:
+  signing out, a password change or reset, revoking an access token or an
+  assistant's connection. Every socket is also checked again each minute,
+  which covers other nodes and expired sessions.
+- With accounts on, the git-host **Connect** callback (GitHub, GitLab)
+  needs the signed-in session that started the connect, and stores the
+  token for that account only.
+- A GitLab, Gitea or Forgejo instance a user connects by URL is reached at
+  public addresses only. API calls check the address when they connect and
+  follow redirects on the same origin only; clone, fetch and push pin git
+  to the addresses checked and follow no redirect. **Upgrade note:** an
+  internal instance users connect by URL needs its host in the new
+  `ALDINE_PRIVATE_GIT_HOSTS` (the configured `GITHUB_URL`, `GITLAB_URL` and
+  `GITEA_URL` need none).
+- Session ids and password-reset tokens are stored as SHA-256 digests in
+  all three datastores, as access tokens already were. The server rewrites
+  existing rows when it starts; nobody is signed out. A password change or
+  reset now ends every reset link of the account, not just the one used.
+  **Upgrade note:** going back to an earlier release afterwards signs
+  everyone out and voids open reset links, as it cannot read digests.
+
 ## [1.27.0] — 2026-12-09
 
 ### Added
