@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { OutlineEntry } from '../editor/visual/outline';
 import { IconChevronRight } from './Icons';
 
@@ -12,10 +12,26 @@ interface Props {
   onPick(entry: OutlineEntry): void;
 }
 
-/** The open file's headings under the file tree, the one the caret is in marked. */
+/** The open file's headings under the file tree, the one the caret is in
+ *  marked. One Tab stop, like the file tree: Up and Down, Home and End move
+ *  between headings, Enter goes to one. */
 export default function Outline({ entries, current, open, onToggle, onPick }: Props) {
   const list = useRef<HTMLOListElement>(null);
   const top = (entries ?? []).reduce((m, h) => Math.min(m, h.level), 9);
+  /** The heading the keyboard is on; null: the Tab stop is the current heading. */
+  const [cursor, setCursor] = useState<number | null>(null);
+  const count = entries?.length ?? 0;
+  const stop = cursor != null && cursor < count ? cursor : Math.max(0, Math.min(current, count - 1));
+  const onKey = (e: KeyboardEvent<HTMLOListElement>) => {
+    if (!count || e.altKey || e.ctrlKey || e.metaKey) return;
+    const to = e.key === 'ArrowDown' ? Math.min(stop + 1, count - 1)
+      : e.key === 'ArrowUp' ? Math.max(stop - 1, 0)
+        : e.key === 'Home' ? 0 : e.key === 'End' ? count - 1 : null;
+    if (to == null) return;
+    e.preventDefault();
+    setCursor(to);
+    list.current?.querySelectorAll<HTMLElement>('[role="treeitem"]')[to]?.focus();
+  };
   useEffect(() => {
     list.current?.querySelector<HTMLElement>('.outline__item--current')?.scrollIntoView({ block: 'nearest' });
   }, [current, open]);
@@ -26,11 +42,24 @@ export default function Outline({ entries, current, open, onToggle, onPick }: Pr
         Outline
       </button>
       {open && entries && (entries.length ? (
-        <ol className="outline__list" ref={list}>
+        <ol
+          className="outline__list"
+          ref={list}
+          role="tree"
+          aria-label="Sections"
+          onKeyDown={onKey}
+          // leaving the list, the Tab stop goes back to the heading the caret is in
+          onBlur={(e) => { if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setCursor(null); }}
+        >
           {entries.map((h, i) => (
-            <li key={`${h.line}:${i}`}>
+            <li key={`${h.line}:${i}`} role="none">
               <button
                 type="button"
+                role="treeitem"
+                aria-level={h.level - top + 1}
+                aria-selected={i === current}
+                tabIndex={i === stop ? 0 : -1}
+                onFocus={() => setCursor(i)}
                 className={`outline__item${i === current ? ' outline__item--current' : ''}`}
                 style={{ paddingLeft: 8 + (h.level - top) * 12 }}
                 aria-current={i === current ? 'location' : undefined}

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { pageLinks, rectToBox, resolveDest, safeLinkUrl, toPage, type DestLookup, type PageView } from '../pdfLinks';
+import { linkText, pageLinks, rectToBox, resolveDest, safeLinkUrl, toPage, type DestLookup, type PageView } from '../pdfLinks';
 
 // pdf.js's viewport at scale 1 for a US Letter page (612 × 792 pt): y flips.
 const LETTER: PageView = { transform: [1, 0, 0, -1, 0, 792], width: 612, height: 792 };
@@ -162,5 +162,42 @@ describe('resolveDest', () => {
     for (const dest of [[], [ref], ['page', { name: 'Fit' }], [{ num: 'x', gen: 0 }, { name: 'Fit' }], [1.5, { name: 'Fit' }], 'odd']) {
       expect(await resolveDest(doc, dest as string | unknown[])).toBeNull();
     }
+  });
+});
+
+describe('linkText', () => {
+  const box = (left: number, top: number, width: number, height: number) => ({ left, top, width, height });
+
+  it('takes the characters of a run whose centres fall inside the link', () => {
+    // "Section 3 shows" across 0–30%; the link covers the "3"
+    const run = 'Section 3 shows';
+    const per = 30 / run.length;
+    const at = run.indexOf('3');
+    expect(linkText(box(at * per, 10, per, 2), [{ box: box(0, 10, 30, 2), str: run }])).toBe('3');
+  });
+
+  it('joins the runs under a link on one line, and ignores other lines', () => {
+    const items = [
+      { box: box(10, 20, 10, 2), str: 'an example' },
+      { box: box(20.5, 20, 5, 2), str: 'site' },
+      { box: box(10, 23, 20, 2), str: 'the next line' },
+    ];
+    expect(linkText(box(10, 20, 16, 2), items)).toBe('an example site');
+  });
+
+  it('is empty where no text lies under the link', () => {
+    expect(linkText(box(50, 50, 5, 2), [{ box: box(0, 10, 30, 2), str: 'elsewhere' }])).toBe('');
+  });
+
+  it('shortens a very long name', () => {
+    const long = 'x'.repeat(300);
+    expect(linkText(box(0, 0, 100, 2), [{ box: box(0, 0, 100, 2), str: long }])).toHaveLength(120);
+  });
+});
+
+describe('linkText, punctuation', () => {
+  it('drops a stop or comma the even share of a run puts at the link\'s edge', () => {
+    const box = (left: number, width: number) => ({ left, top: 0, width, height: 2 });
+    expect(linkText(box(0, 9), [{ box: box(0, 8), str: 'a site.' }])).toBe('a site');
   });
 });

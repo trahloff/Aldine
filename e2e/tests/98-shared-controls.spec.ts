@@ -55,8 +55,9 @@ test.describe('shared controls', () => {
       await expect(tip).toBeHidden();
 
       // the keyboard: the shortcut is a trailing key cap, and the tip describes the tab
+      // (the tabs are one Tab stop: the arrow keys move between them)
       await files.focus();
-      await page.keyboard.press('Tab');
+      await page.keyboard.press('ArrowRight');
       const search = page.getByTestId('tab-search');
       await expect(search).toBeFocused();
       await expect(tip).toBeVisible();

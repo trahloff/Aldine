@@ -42,7 +42,8 @@ export default function ActionSheet({ label, title, items, onClose, testId, prim
       rows.push(<p key={e.id ?? `hint-${i}`} className="action-sheet__hint" data-testid={e.testId}>{e.label}</p>);
       return;
     }
-    if (e.kind === 'submenu') return;
+    // a sheet is a list of taps: a field belongs to the menu it was drawn in
+    if (e.kind === 'submenu' || e.kind === 'field') return;
     if (sep) rows.push(sep);
     rows.push(
       <button

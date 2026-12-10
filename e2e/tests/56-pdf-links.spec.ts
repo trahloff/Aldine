@@ -45,8 +45,9 @@ test.describe('PDF links', () => {
       const indicator = page.getByTestId('pdf-page-indicator');
       const flash = page.locator('.pdf-flash');
       const links = page.getByTestId('pdf-link');
-      const internal = links.and(page.getByRole('button', { name: 'Go to page 2' }));
-      const external = links.and(page.getByRole('link', { name: 'https://example.org/' }));
+      // named by the words they cover, and where they go
+      const internal = links.and(page.getByRole('button', { name: '1: go to page 2', exact: true }));
+      const external = links.and(page.getByRole('link', { name: 'an example site: https://example.org/', exact: true }));
       await expect(links).toHaveCount(2);
       await expect(internal).toHaveAttribute('title', 'Go to page 2');
       await expect(internal).toHaveCSS('cursor', 'pointer');

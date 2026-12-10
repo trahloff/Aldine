@@ -229,7 +229,7 @@ test.describe('PDF preview', () => {
         const banner = el.querySelector('.pdf-stale')!.getBoundingClientRect();
         return el.querySelector(sel)!.getBoundingClientRect().top - banner.bottom;
       }, selector);
-      await page.getByRole('button', { name: 'Go to page 2' }).click();
+      await page.getByRole('button', { name: /go to page 2$/i }).click();
       await expect(page.locator('.pdf-flash')).toHaveCount(1);
       // the pane scrolls to the target over a few frames
       await expect.poll(() => below('.pdf-flash')).toBeLessThan(24);

@@ -46,6 +46,30 @@ export function rectToBox(rect: ArrayLike<number>, view: PageView): PageBox | nu
   };
 }
 
+/** The words a link covers on its page, for its accessible name: the
+ *  characters of the text items under its box, an item split by where each
+ *  character's centre falls (a reference "3" inside a sentence's run). Boxes
+ *  are percent of the page, as rectToBox makes them. */
+export function linkText(link: PageBox, items: readonly { box: PageBox; str: string }[]): string {
+  const right = link.left + link.width, bottom = link.top + link.height;
+  const parts: string[] = [];
+  for (const { box: b, str } of items) {
+    if (!str) continue;
+    const overlap = Math.min(bottom, b.top + b.height) - Math.max(link.top, b.top);
+    if (overlap < Math.min(link.height, b.height) / 2) continue;
+    if (b.left > right || b.left + b.width < link.left) continue;
+    let out = '';
+    for (let k = 0; k < str.length; k++) {
+      const c = b.left + (b.width * (k + 0.5)) / str.length;
+      if (c >= link.left && c <= right) out += str[k];
+    }
+    if (out.trim()) parts.push(out);
+  }
+  // the run's width is shared out evenly, so a stop or comma right after the link can fall inside it
+  const text = parts.join(' ').replace(/\s+/g, ' ').trim().replace(/^[.,;:]+\s*|\s*[.,;:]+$/g, '');
+  return text.length > 120 ? `${text.slice(0, 119)}…` : text;
+}
+
 /** A destination as pdf.js reports it: a name, or an explicit array
  *  [page ref or index, { name: kind }, ...kind's numbers]. */
 export type PdfDest = string | unknown[];

@@ -1,7 +1,7 @@
 import {
   useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
   type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode,
-  type TouchEvent as ReactTouchEvent,
+  type TouchEvent as ReactTouchEvent, type CSSProperties,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { IconCheck, IconChevronRight } from './Icons';
@@ -28,6 +28,39 @@ export interface MenuAction {
   checked?: boolean;
   role?: 'radio' | 'checkbox';
   testId?: string;
+  /** Choosing it leaves the menu open (it turns into a field in the next render). */
+  keepOpen?: boolean;
+  /** Icon buttons at the row's right edge, shown on hover or focus; Right arrow reaches them. */
+  actions?: MenuRowAction[];
+}
+
+/** A command on one row: merge, delete. Drawn as a 24×24 icon button inside the row's highlight. */
+export interface MenuRowAction {
+  id: string;
+  label: string;
+  icon: ReactNode;
+  onSelect(): void;
+  testId?: string;
+}
+
+/** A text field in the menu, for the name of what an item makes: Enter submits, Escape
+ *  goes back to the item, and the menu stays open for an error under the field. */
+export interface MenuField {
+  kind: 'field';
+  id: string;
+  label: string;
+  value: string;
+  placeholder?: string;
+  error?: string | null;
+  /** Said quietly under the field when there is no error, e.g. how the input was changed. */
+  note?: string | null;
+  submitLabel: string;
+  onChange(value: string): void;
+  onSubmit(): void;
+  onCancel(): void;
+  testId?: string;
+  submitTestId?: string;
+  errorTestId?: string;
 }
 
 export interface MenuSubmenu {
@@ -43,6 +76,7 @@ export interface MenuSubmenu {
 export type MenuEntry =
   | MenuAction
   | MenuSubmenu
+  | MenuField
   | { kind: 'separator'; id?: string }
   | { kind: 'label'; id?: string; label: string }
   /** Who or what the menu is about, above its items (an account's name and email). */
@@ -68,7 +102,7 @@ const PHONE = '(max-width: 640px)';
 export const sheetFits = () => typeof window !== 'undefined' && !!window.matchMedia?.(PHONE).matches;
 
 const takesFocus = (e: MenuEntry) => e.kind !== 'separator' && e.kind !== 'label' && e.kind !== 'header' && e.kind !== 'hint';
-const labelOf = (e: MenuEntry) => ('label' in e ? e.label : '');
+const labelOf = (e: MenuEntry) => (e.kind !== 'field' && 'label' in e ? e.label : '');
 
 interface Tree {
   instant: boolean;
@@ -223,6 +257,12 @@ function MenuLevel({ tree, depth, items, anchor, initialFocus, focusNonce, label
   const ref = useRef<HTMLDivElement | null>(null);
   const leave = useExitGhost();
   const rows = useRef<(HTMLElement | null)[]>([]);
+  /** A row that holds more than its item: one with actions, or a field. */
+  const groups = useRef<(HTMLElement | null)[]>([]);
+  const actionEls = useRef(new Map<number, (HTMLElement | null)[]>());
+  /** The row to focus once the next render has drawn it (an item that became a field, and back). */
+  const pending = useRef<number | null>(null);
+  const shownErrors = useRef(new Map<string, string>());
   const [place, setPlace] = useState<MenuPlacement | null>(null);
   const [sub, setSub] = useState<{ index: number; rect: DOMRect; outer: { left: number; right: number }; focus: 'first' | 'none'; nonce: number } | null>(null);
   const openTimer = useRef<{ index: number; id: number } | null>(null);
@@ -230,7 +270,10 @@ function MenuLevel({ tree, depth, items, anchor, initialFocus, focusNonce, label
   const typed = useRef({ text: '', timer: 0 });
 
   const focusable = items.map((e, i) => (takesFocus(e) ? i : -1)).filter((i) => i >= 0);
-  const current = () => focusable.findIndex((i) => rows.current[i] === document.activeElement);
+  const current = () => {
+    const a = document.activeElement;
+    return focusable.findIndex((i) => rows.current[i] === a || (!!a && !!groups.current[i]?.contains(a)));
+  };
   const focusRow = (n: number) => { if (n >= 0) rows.current[focusable[n]]?.focus(); };
 
   const cancelTimers = useCallback(() => {
@@ -259,6 +302,24 @@ function MenuLevel({ tree, depth, items, anchor, initialFocus, focusNonce, label
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [place, focusNonce]);
 
+  useLayoutEffect(() => {
+    if (pending.current !== null) {
+      const el = rows.current[pending.current];
+      pending.current = null;
+      el?.focus({ preventScroll: true });
+    }
+    // A field that gets an error keeps its text selected, to be typed over.
+    items.forEach((e, i) => {
+      if (e.kind !== 'field') return;
+      const was = shownErrors.current.get(e.id);
+      if (e.error && e.error !== was) {
+        const input = rows.current[i];
+        if (input instanceof HTMLInputElement) { input.focus({ preventScroll: true }); input.select(); }
+      }
+      if (e.error) shownErrors.current.set(e.id, e.error); else shownErrors.current.delete(e.id);
+    });
+  });
+
   const openSub = (index: number, focus: 'first' | 'none') => {
     const row = rows.current[index];
     if (!row) return;
@@ -277,15 +338,58 @@ function MenuLevel({ tree, depth, items, anchor, initialFocus, focusNonce, label
   const activate = (index: number, fromKeyboard: boolean) => {
     const e = items[index];
     if (e.kind === 'submenu') { if (!e.disabled) openSub(index, fromKeyboard ? 'first' : 'none'); return; }
-    if (e.kind === 'separator' || e.kind === 'label' || e.kind === 'header' || e.kind === 'hint' || e.disabled) return;
+    if (e.kind === 'separator' || e.kind === 'label' || e.kind === 'header' || e.kind === 'hint' || e.kind === 'field' || e.disabled) return;
+    if (e.keepOpen) { pending.current = index; e.onSelect(); return; }
     tree.select(e);
   };
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     // A submenu is drawn apart from its parent: its keys are its own.
     if (!ref.current?.contains(e.target as Node)) return;
+    // F6 moves to the next pane: the menu closes first, and the key goes on to the page
+    if (e.key === 'F6') { tree.closeAll('tab'); return; }
+    const target = e.target as HTMLElement;
+    // A field keeps its own keys: letters, Space, Home and End, Left and Right.
+    const fieldAt = focusable.find((i) => items[i].kind === 'field' && !!groups.current[i]?.contains(target));
+    if (fieldAt !== undefined) {
+      const f = items[fieldAt] as MenuField;
+      const onInput = target instanceof HTMLInputElement;
+      if (e.nativeEvent.isComposing) return;
+      if (e.key === 'Enter') {
+        if (!onInput) return; // the button's own click
+        e.preventDefault();
+        e.stopPropagation();
+        f.onSubmit();
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        pending.current = fieldAt;
+        f.onCancel();
+        return;
+      }
+      // between the field and its button; past either end the menu closes, as Tab does anywhere in it
+      if (e.key === 'Tab' && onInput !== e.shiftKey) return;
+      if (e.key !== 'Tab' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    }
     const at = current();
     const entry = at >= 0 ? items[focusable[at]] : null;
+    const acts = entry && (entry.kind === undefined || entry.kind === 'item') ? entry.actions : undefined;
+    if (acts?.length) {
+      const els = actionEls.current.get(focusable[at]) ?? [];
+      const k = els.findIndex((el) => el === document.activeElement);
+      const move = (el: HTMLElement | null | undefined) => { e.preventDefault(); e.stopPropagation(); el?.focus({ preventScroll: true }); };
+      if (e.key === 'ArrowRight') { move(els[Math.min(k + 1, els.length - 1)]); return; }
+      if (e.key === 'ArrowLeft' && k >= 0) { move(k > 0 ? els[k - 1] : rows.current[focusable[at]]); return; }
+      if ((e.key === 'Enter' || (e.key === ' ' && !typed.current.text)) && k >= 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        tree.closeAll('select');
+        acts[k].onSelect();
+        return;
+      }
+    }
     const action = menuKey(e, {
       count: focusable.length,
       index: at,
@@ -365,6 +469,33 @@ function MenuLevel({ tree, depth, items, anchor, initialFocus, focusNonce, label
         </div>
       );
     }
+    if (e.kind === 'field') {
+      const errId = `${rowId(i)}-error`;
+      return (
+        <div key={e.id} role="none" className="menu__field" ref={(el) => { groups.current[i] = el; }}>
+          <div className="menu__field-row">
+            <input
+              ref={(el) => { rows.current[i] = el; }}
+              id={rowId(i)}
+              className="input"
+              aria-label={e.label}
+              placeholder={e.placeholder}
+              value={e.value}
+              spellCheck={false}
+              autoComplete="off"
+              aria-invalid={e.error ? true : undefined}
+              aria-describedby={e.error || e.note ? errId : undefined}
+              data-testid={e.testId}
+              onChange={(ev) => e.onChange(ev.target.value)}
+            />
+            <button type="button" className="btn btn--small" onClick={e.onSubmit} data-testid={e.submitTestId}>{e.submitLabel}</button>
+          </div>
+          {e.error
+            ? <p id={errId} className="menu__error" role="alert" data-testid={e.errorTestId}>{e.error}</p>
+            : <p id={errId} className="menu__note" aria-live="polite" data-testid={e.testId && `${e.testId}-note`}>{e.note}</p>}
+        </div>
+      );
+    }
     const common = {
       id: rowId(i),
       ref: (el: HTMLElement | null) => { rows.current[i] = el; },
@@ -412,7 +543,10 @@ function MenuLevel({ tree, depth, items, anchor, initialFocus, focusNonce, label
       );
     }
     const role = e.checked === undefined ? 'menuitem' : e.role === 'checkbox' ? 'menuitemcheckbox' : 'menuitemradio';
-    return (
+    const acts = e.actions?.length ? e.actions : null;
+    const actsId = acts ? `${rowId(i)}-actions` : undefined;
+    const described = [...(detail ? [`${rowId(i)}-detail`] : []), hintFor.get(i), actsId].filter(Boolean).join(' ') || undefined;
+    const row = (
       <div
         key={e.id}
         {...common}
@@ -420,11 +554,36 @@ function MenuLevel({ tree, depth, items, anchor, initialFocus, focusNonce, label
         aria-checked={e.checked === undefined ? undefined : e.checked}
         aria-disabled={e.disabled || undefined}
         aria-labelledby={detail ? `${rowId(i)}-label` : undefined}
-        aria-describedby={detail ? [`${rowId(i)}-detail`, hintFor.get(i)].filter(Boolean).join(' ') : hintFor.get(i)}
+        aria-describedby={described}
         className={`menu__item${e.danger ? ' menu__item--danger' : ''}`}
       >
         {lead}
         {e.shortcut && <span className="menu__hint">{e.shortcut}</span>}
+        {acts && <span id={actsId} hidden>Press Right arrow for: {acts.map((a) => a.label).join('; ')}</span>}
+      </div>
+    );
+    if (!acts) return row;
+    return (
+      <div key={e.id} role="none" className="menu__row" style={{ '--menu-actions': acts.length } as CSSProperties} ref={(el) => { groups.current[i] = el; }}>
+        {row}
+        <span role="none" className="menu__actions">
+          {acts.map((a, k) => (
+            <div
+              key={a.id}
+              role="menuitem"
+              tabIndex={-1}
+              aria-label={a.label}
+              data-tip={a.label}
+              className="menu__action"
+              data-testid={a.testId}
+              ref={(el) => { const list = actionEls.current.get(i) ?? []; list[k] = el; actionEls.current.set(i, list); }}
+              onPointerMove={(ev) => { if (ev.pointerType !== 'touch' && document.activeElement !== ev.currentTarget) ev.currentTarget.focus({ preventScroll: true }); }}
+              onClick={() => { tree.closeAll('select'); a.onSelect(); }}
+            >
+              {a.icon}
+            </div>
+          ))}
+        </span>
       </div>
     );
   });
@@ -450,7 +609,8 @@ function MenuLevel({ tree, depth, items, anchor, initialFocus, focusNonce, label
       onPointerEnter={() => { cancelTimers(); onPointerEnterLevel?.(); }}
       onPointerLeave={(e) => {
         // Leaving the menu takes the highlight along, unless it went into the open submenu.
-        if (e.pointerType !== 'touch' && !sub && ref.current?.contains(document.activeElement)) ref.current.focus({ preventScroll: true });
+        // A field being typed in keeps the caret.
+        if (e.pointerType !== 'touch' && !sub && ref.current?.contains(document.activeElement) && !(document.activeElement instanceof HTMLInputElement)) ref.current.focus({ preventScroll: true });
       }}
       onContextMenu={(e: ReactMouseEvent) => e.preventDefault()}
     >
@@ -500,7 +660,7 @@ function clearOfToasts(vh: number): number {
  * it with nothing highlighted; the arrow keys then start at either end.
  */
 export function MenuButton({
-  items, label, children, className = 'btn', testId, menuTestId, placement = 'bottom-start', tip, ariaLabel, disabled, busy, focusChecked, menuClassName, tabIndex, sheetTitle, role, selected, ariaHidden, markTrigger,
+  items, label, children, className = 'btn', testId, menuTestId, placement = 'bottom-start', tip, ariaLabel, disabled, busy, focusChecked, menuClassName, tabIndex, sheetTitle, role, selected, ariaHidden, markTrigger, id,
 }: {
   items: MenuEntry[] | (() => MenuEntry[]);
   /** The menu's name for assistive tech when the button's own text does not name it. */
@@ -522,6 +682,7 @@ export function MenuButton({
   menuClassName?: string;
   /** -1 keeps the button off the Tab order where a roving item already reaches its menu. */
   tabIndex?: number;
+  id?: string;
   /** Given, a tap on a phone opens the menu as a sheet with this title. */
   sheetTitle?: string;
   /** A tab whose menu holds further tabs: `selected` while it shows one of them. */
@@ -534,7 +695,8 @@ export function MenuButton({
   ariaHidden?: boolean;
 }) {
   const btn = useRef<HTMLButtonElement>(null);
-  const btnId = useId();
+  const ownId = useId();
+  const btnId = id ?? ownId;
   const menuId = useId();
   const lastPointer = useRef('');
   const [open, setOpen] = useState<{ items: MenuEntry[]; rect: DOMRect; focus: 'first' | 'last' | 'menu' | 'checked'; keyboard: boolean; sheet: boolean } | null>(null);

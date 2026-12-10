@@ -24,7 +24,8 @@ export function usePopover() {
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) { returnTo.current = null; setOpen(false); } };
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    // F6 leaves for the next pane: the popover closes on the way
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' || e.key === 'F6') close(); };
     window.addEventListener('pointerdown', away);
     window.addEventListener('keydown', key);
     // a sheet that opened it hands focus back to its own button as it closes: take it after that

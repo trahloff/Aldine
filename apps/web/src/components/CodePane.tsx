@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
+import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, rectangularSelection, highlightSpecialChars, tooltips, Decoration, DecorationSet } from '@codemirror/view';
 import { EditorState, StateField, StateEffect, Compartment, Prec } from '@codemirror/state';
 import { indentOnInput, indentUnit, bracketMatching, foldGutter, syntaxHighlighting, defaultHighlightStyle } from '@codemirror/language';
@@ -265,6 +265,8 @@ interface Props {
   onShowProblems?(line: number): void;
   /** What the format bar shows as on at the caret, whenever that changes. */
   onFormatState?(state: FormatState): void;
+  /** Escape that nothing else used: Tab now leaves the text, for a screen reader to be told. */
+  onTabLeaves?(): void;
 }
 
 /** Approximate word count for LaTeX prose: strips comments, commands, math. */
@@ -326,11 +328,16 @@ function headingAt(entries: OutlineEntry[], line: number): number {
 const sameOutline = (a: OutlineEntry[], b: OutlineEntry[]) =>
   a.length === b.length && a.every((h, i) => h.line === b[i].line && h.level === b[i].level && h.title === b[i].title && h.pos === b[i].pos);
 
-const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId, branch, filePath, rootFile, onUsers, onDocChanged, onStats, spellcheck = false, spellLang = '', onOutline, vim = false, onWrite, onAccessDenied, mode = 'source', identity, readOnly = false, onSync, onScope, onOpenComment, onCommentCaret, agentSeenAt = null, changeMarks = false, baselineVersion = 0, manualCommits = false, onFormat, onAgentWait, onPasteImage, diagnostics = NO_DIAGNOSTICS, diagnosticsRun, hiddenDiagnostics = NO_HIDDEN, onShowProblems, onFormatState }, ref) {
+/** Keys that leave Escape's Tab-out in place: Tab itself, Escape again, and modifiers. */
+const TAB_OUT_KEEPS = new Set(['Tab', 'Escape', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'AltGraph', 'F6']);
+
+const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId, branch, filePath, rootFile, onUsers, onDocChanged, onStats, spellcheck = false, spellLang = '', onOutline, vim = false, onWrite, onAccessDenied, mode = 'source', identity, readOnly = false, onSync, onScope, onOpenComment, onCommentCaret, agentSeenAt = null, changeMarks = false, baselineVersion = 0, manualCommits = false, onFormat, onAgentWait, onPasteImage, diagnostics = NO_DIAGNOSTICS, diagnosticsRun, hiddenDiagnostics = NO_HIDDEN, onShowProblems, onFormatState, onTabLeaves }, ref) {
   const hostRef = useRef<HTMLDivElement>(null);
+  /** The text a screen reader reads after the editor's name: how Tab behaves, and the way out. */
+  const keysHint = `editor-keys${useId()}`;
   const viewRef = useRef<EditorView | null>(null);
-  const cbRef = useRef({ onDocChanged, onStats, onWrite, onAccessDenied, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage, onShowProblems, onFormatState });
-  cbRef.current = { onDocChanged, onStats, onWrite, onAccessDenied, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage, onShowProblems, onFormatState };
+  const cbRef = useRef({ onDocChanged, onStats, onWrite, onAccessDenied, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage, onShowProblems, onFormatState, onTabLeaves });
+  cbRef.current = { onDocChanged, onStats, onWrite, onAccessDenied, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage, onShowProblems, onFormatState, onTabLeaves };
   const providerRef = useRef<HocuspocusProvider | null>(null);
   const toast = useToast();
   const toastRef = useRef(toast);
@@ -590,6 +597,8 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     const modeComp = new Compartment();
     const spellComp = new Compartment();
     const vimComp = new Compartment();
+    /** Escape turned Tab into the way out of the text (setTabFocusMode below). */
+    let tabOut = false;
     const diffComp = new Compartment();
     const readOnlyComp = new Compartment();
     // Until the first sync the editor holds an empty document: an edit made to
@@ -714,6 +723,28 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
             },
           }),
           findPanel(),
+          // An Escape nothing else used makes Tab leave the text, and it stays so until focus
+          // goes or a key is typed: CodeMirror's own two seconds are too short to hear the hint.
+          Prec.lowest(keymap.of([{
+            key: 'Escape',
+            run: (view) => {
+              if (tabOut) return false;
+              view.setTabFocusMode(true);
+              tabOut = true;
+              cbRef.current.onTabLeaves?.();
+              return false;
+            },
+          }])),
+          EditorView.domEventHandlers({
+            keydown: (e, view) => {
+              if (tabOut && !TAB_OUT_KEEPS.has(e.key)) { tabOut = false; view.setTabFocusMode(false); }
+              return false;
+            },
+            blur: (_e, view) => {
+              if (tabOut) { tabOut = false; view.setTabFocusMode(false); }
+              return false;
+            },
+          }),
           keymap.of([
             ...closeBracketsKeymap,
             // Mod-Enter typesets (the editor page's keys), after Visual's formula and table editors
@@ -759,7 +790,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
           EditorView.lineWrapping,
           // browser-native spellcheck on prose (only meaningful for .tex/.md)
           spellComp.of(spellcheckExtension(spellcheck, spellLang, filePath)),
-          EditorView.contentAttributes.of({ 'aria-label': `Text of ${filePath}` }),
+          EditorView.contentAttributes.of({ 'aria-label': `Text of ${filePath}`, 'aria-describedby': keysHint }),
           readOnlyComp.of(readOnly ? readOnlyDoc(ydoc) : []),
           loadGate.of(provider.isSynced ? [] : readOnlyDoc(ydoc)),
           modeComp.of(mode === 'visual' ? visualExtensions(deps) : sourceExtensions),
@@ -968,7 +999,14 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     view.dispatch({ effects: ro.comp.reconfigure(readOnly ? readOnlyDoc(ro.ydoc) : []) });
   }, [readOnly]);
 
-  return <div ref={hostRef} className="code-pane" data-testid="code-pane" />;
+  return (
+    <>
+      <div ref={hostRef} className="code-pane" data-testid="code-pane" />
+      <p id={keysHint} hidden data-testid="editor-keys-hint">{vim
+        ? 'Tab indents. Press F6 to move focus out of the editor, to the next pane.'
+        : 'Tab indents. Press Escape, then Tab, to move focus out of the editor. F6 moves to the next pane.'}</p>
+    </>
+  );
 });
 
 export default CodePane;

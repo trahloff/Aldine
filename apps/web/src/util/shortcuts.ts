@@ -48,9 +48,14 @@ export function isTypesetEnter(e: KeyboardEvent, mac = isMac): boolean {
 /** The editor's fixed keys: they are listed with the shortcuts but not changeable. */
 export const NEXT_PROBLEM: Chord = { mod: false, shift: false, alt: false, key: 'F8' };
 export const PREVIOUS_PROBLEM: Chord = { mod: false, shift: true, alt: false, key: 'F8' };
+/** The editor's panes in turn: toolbar, sidebar, editor, PDF. */
+export const NEXT_PANE: Chord = { mod: false, shift: false, alt: false, key: 'F6', code: 'F6' };
+export const PREVIOUS_PANE: Chord = { mod: false, shift: true, alt: false, key: 'F6', code: 'F6' };
 export const FIXED_KEYS: readonly { id: string; label: string; chord: Chord }[] = [
   { id: 'next-problem', label: 'Next problem from the last typeset', chord: NEXT_PROBLEM },
   { id: 'previous-problem', label: 'Previous problem', chord: PREVIOUS_PROBLEM },
+  { id: 'next-pane', label: 'Next pane: toolbar, sidebar, editor, PDF', chord: NEXT_PANE },
+  { id: 'previous-pane', label: 'Previous pane', chord: PREVIOUS_PANE },
 ];
 
 /** Format document in the code editor, VS Code's keys; not changeable (no mod key). */

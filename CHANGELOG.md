@@ -124,6 +124,30 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   - On touch screens wider than a phone, buttons, fields and Typeset are
     drawn at 36px and answer a finger 44px tall; on a phone, text fields
     are 44px like the buttons beside them.
+- The editor from the keyboard alone, from the 2026-12 design audit:
+  - The first Tab stops are **Skip to editor** and **Skip to PDF**; on a
+    phone they switch the view too.
+  - F6 and Shift+F6 move between the toolbar, the sidebar, the editor and
+    the PDF, coming back to where focus was in each, and a screen reader
+    hears which pane it is. Both are in the palette and in Settings →
+    Shortcuts.
+  - The sidebar's tabs, the outline and a page's PDF links are one Tab
+    stop each: the arrow keys, Home and End move within them. A PDF link
+    is named by the words it covers ("3: go to page 2"); following one moves
+    focus to the pages and says "Page 2", and Escape goes from a link back
+    to the pages.
+  - The editor tells a screen reader that Tab indents and that Escape, then
+    Tab, leaves the text (with vim keys: F6). After Escape, Tab leaves until
+    you type or focus goes elsewhere, not only for two seconds.
+  - **Typeset** keeps keyboard focus while it runs.
+  - The branch menu works like every other menu: the arrow keys, Home, End
+    and typing a name move through it, and Right arrow reaches a branch's
+    merge and delete, now drawn icons inside its row. A branch name that is
+    taken or that git refuses is said under the name field, which keeps its
+    text selected, instead of in a toast at the bottom of the window; the
+    field says when spaces became hyphens. The pill is named "Branch: main",
+    and a switch is announced. F6 closes an open menu on its way.
+  - Error toasts are read out at once (`role="alert"`).
 
 ### Fixed
 - Visual mode: theorem numbers follow the preamble again when a collaborator removes `\begin{document}` or the root file's theorem declarations change; they no longer keep the old numbering until a reload (#476).

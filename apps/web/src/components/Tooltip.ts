@@ -202,7 +202,8 @@ export function startTooltips() {
   // on the window, in capture: before any dialog or menu hears the Escape
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Tab' || e.key === 'Shift') return;
-    if (e.key === 'Escape' && visible()) {
+    // a modal drawer marked data-escape-through closes on the same Escape, the tooltip with it
+    if (e.key === 'Escape' && visible() && !(e.target instanceof Element && e.target.closest('[data-escape-through]'))) {
       // the tooltip is what Escape dismisses; the dialog under it stays (WCAG 1.4.13)
       e.preventDefault();
       e.stopPropagation();

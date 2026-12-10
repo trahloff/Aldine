@@ -433,6 +433,16 @@ export const IconBranch = (p: IconProps) => (
   </svg>
 );
 
+/** Merge: a branch's line curving back into the one it left. */
+export const IconMerge = (p: IconProps) => (
+  <svg {...base(p)}>
+    <circle cx="4.5" cy="3.5" r="1.5" />
+    <circle cx="11.5" cy="11.5" r="1.5" />
+    <path d="M4.5 5v8.5" />
+    <path d="M11.5 10c0-2.9-2.2-4.5-5-4.5H4.5" />
+  </svg>
+);
+
 /** Bold: a heavy B drawn on the 16-unit grid. */
 export const IconBold = (p: IconProps) => (
   <svg {...base(p)}>

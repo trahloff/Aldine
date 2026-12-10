@@ -90,7 +90,7 @@ a.btn, a.btn:hover { text-decoration: none; }
 /* The halves press by darkening, not shrinking, so the seam between them stays put. */
 .split__main:active:enabled, .split__more:active:enabled, .split__more[aria-expanded="true"] { filter: brightness(0.9); transition-duration: 0ms; }
 /* working, it stays saturated: the spinner carries the state */
-.split__main:disabled { cursor: progress; }
+.split__main:disabled, .split__main[aria-disabled="true"] { cursor: progress; }
 /* One ring around the pair, drawn by the group, so it never cuts into the
    other half; the focused half is marked inside its own fill. The
    transparent outline is what forced-colors mode draws. */
@@ -278,6 +278,36 @@ select.input {
 .menu__item--hint { color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); cursor: default; white-space: normal; }
 /* a hint wraps inside the menu's width instead of ending in "…" */
 .menu__item--hint .menu__text { white-space: normal; overflow: visible; text-overflow: clip; max-width: 280px; }
+/* A row with its own commands (merge, delete): 24×24 icon buttons inside the
+   row's highlight, 8px in from its right edge, shown on hover or focus. */
+.menu__row { position: relative; }
+.menu__row > .menu__item { padding-right: calc(8px + var(--menu-actions, 1) * 26px); }
+.menu--floating .menu__row:focus-within > .menu__item { background: var(--accent-fill); color: var(--on-accent); }
+@media (hover: hover) and (pointer: fine) { .menu__row:hover > .menu__item { background: var(--accent-fill); color: var(--on-accent); } }
+.menu__actions { position: absolute; top: 50%; right: 8px; display: flex; gap: 2px; transform: translateY(-50%); opacity: 0; }
+.menu__row:focus-within .menu__actions { opacity: 1; color: var(--on-accent); }
+@media (hover: hover) and (pointer: fine) { .menu__row:hover .menu__actions { opacity: 1; color: var(--on-accent); } }
+/* no hover to reveal them on a touch screen */
+@media (hover: none) { .menu__actions { opacity: 1; } }
+.menu__action {
+  display: inline-grid; place-items: center; flex: none;
+  width: 24px; height: 24px; padding: 0;
+  border: 0; border-radius: var(--radius-s);
+  background: transparent; color: inherit; cursor: pointer;
+}
+.menu__action svg { width: 14px; height: 14px; }
+.menu__action:focus { outline: none; }
+.menu__action:focus-visible, .menu__row .menu__action:focus { background: color-mix(in srgb, var(--on-accent) 22%, transparent); outline: 2px solid var(--on-accent); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) { .menu__action:hover { background: color-mix(in srgb, currentColor 18%, transparent); } }
+/* A field in a menu (a new branch's name), its error right under it. */
+.menu__field { padding: 2px 4px; }
+.menu__field-row { display: flex; gap: 4px; }
+.menu__field .input { flex: 1; min-width: 0; height: var(--control-m); font-size: var(--text-m); }
+/* the name and its button share a row: one height under a finger */
+@media (pointer: coarse) { .menu__field :is(.input, .btn) { height: var(--control-h); } }
+.menu__error { margin: 4px 4px 2px; color: var(--error); font-size: var(--text-s); line-height: var(--lh-s); overflow-wrap: anywhere; }
+.menu__note { margin: 4px 4px 2px; color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); overflow-wrap: anywhere; }
+.menu__note:empty { margin: 0; }
 @media (hover: hover) and (pointer: fine) { .menu__item--hint:hover { background: transparent; color: var(--text-2); } }
 .menu--floating .menu__item[aria-disabled="true"]:focus { background: var(--bg-active); color: var(--text-2); }
 @media (hover: hover) and (pointer: fine) { .menu__item[aria-disabled="true"]:hover { background: var(--bg-active); color: var(--text-2); } }
@@ -920,10 +950,11 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 .branch-menu__row .menu__item { flex: 1; min-width: 0; }
 .branch-menu__check { width: 14px; flex: none; text-align: center; }
 .branch-menu__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.branch-menu__new { display: flex; gap: 4px; padding: 2px 4px; }
-.branch-menu__new .input { flex: 1; min-width: 0; height: var(--control-m); font-size: var(--text-m); }
-/* the name and Create share a row: one height under a finger */
-@media (pointer: coarse) { .branch-menu__new :is(.input, .btn) { height: var(--control-h); } }
+.menu--floating.branch-menu { max-width: calc(100vw - 16px); }
+/* a phone has no pill: the menu hangs under the whole toolbar */
+.menu--floating.branch-menu--phone { width: calc(100vw - 16px); max-height: 70dvh; }
+/* RemoteSync's rows: merge and delete stay visible beside the row */
+.branch-menu__row .menu__action { opacity: 1; color: var(--text-2); }
 .branch-menu__repo { display: flex; align-items: center; gap: 8px; padding: 6px 8px; color: var(--text); font-size: var(--text-s); line-height: var(--lh-s); font-weight: 600; text-decoration: none; border-radius: var(--radius-s); }
 .branch-menu__repo > span:first-of-type { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { a.branch-menu__repo:hover { background: var(--bg-hover); } }
@@ -2298,6 +2329,8 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   pointer-events: auto;
 }
 @media (hover: hover) and (pointer: fine) { .pdf-link:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); } }
+/* a link reached from the keyboard: the layer clips at the page's edge, so the ring sits on the link */
+.pdf-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; background: color-mix(in srgb, var(--accent) 14%, transparent); }
 /* While text is being selected over a page, its links let the drag through. */
 .pdf-text-box:has(> .selecting) ~ .pdf-links .pdf-link { pointer-events: none; }
 

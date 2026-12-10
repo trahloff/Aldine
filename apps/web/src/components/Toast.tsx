@@ -85,6 +85,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           <div
             key={t.id}
             className={`toast${t.kind !== 'error' && !t.action?.sticky ? ' toast--clamp' : ''}${t.leaving ? ' toast--out' : ''}`}
+            // an error is said at once, over whatever is being read out
+            role={t.kind === 'error' ? 'alert' : undefined}
+            data-kind={t.kind}
             onPointerEnter={() => hold(t.id)}
             onPointerLeave={() => { if (t.ms && !t.leaving) arm(t.id, t.ms); }}
             onFocus={() => hold(t.id)}
