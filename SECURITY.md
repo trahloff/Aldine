@@ -22,7 +22,12 @@ you in the fix's release notes unless you prefer otherwise.
   `docker-compose.yml` and `docker-compose.full.yml`: the `internal: true`
   backend network, `cap_drop: [ALL]`, `no-new-privileges`, and the memory/PID
   bounds (the full file adds a CPU cap). If you write your own compose file,
-  carry them over.
+  carry them over. Both the compiler and the app serve as the unprivileged
+  user `aldine`; the `cap_add` lines in the compose files exist only so their
+  entrypoint can hand the volumes to that user (deploy/README.md,
+  "Unprivileged containers"). The AWS Fargate stack in `deploy/aws` runs the
+  compiler in the app's task, with the task's network and role: it does not
+  have this isolation (deploy/aws/README.md).
 - The runner (experimental, off by default) executes code people type. It
   is only as safe as its container settings: use
   `deploy/docker-compose.runner.yml` unchanged (no network, a separate

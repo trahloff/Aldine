@@ -33,6 +33,11 @@ services:
       start_period: 30s
     # the shutdown hook flushes open Yjs docs and autosave-commits them
     stop_grace_period: 120s
+    cap_drop: [ALL]
+    # The entrypoint starts as root to hand the volumes to the user aldine and
+    # drops these before the service runs; KILL lets init pass on `docker stop`.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETUID, SETGID]
+    security_opt: [no-new-privileges]
     init: true
     restart: unless-stopped
     logging: *logging
@@ -56,6 +61,9 @@ services:
     mem_limit: ${ALDINE_COMPILER_MEM:-2g}
     pids_limit: 256
     cap_drop: [ALL]
+    # The entrypoint starts as root to hand the volumes to the user aldine and
+    # drops these before the service runs; KILL lets init pass on `docker stop`.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETUID, SETGID]
     security_opt: [no-new-privileges]
     init: true
     restart: unless-stopped

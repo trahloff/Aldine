@@ -85,10 +85,15 @@ function preambleOf(text) {
 
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 
-function hashInputs(cwd, inputs) {
+/** SHA-1 of each input, by its path relative to cwd. The list can come from a
+ *  manifest the document itself could have written, so a path outside the
+ *  project is never read. */
+function hashInputs(cwd, inputs, projectRoot) {
   const out = {};
   for (const rel of inputs) {
-    try { out[rel] = sha1(fs.readFileSync(path.resolve(cwd, rel))); } catch { out[rel] = null; }
+    const abs = path.resolve(cwd, String(rel));
+    if (!abs.startsWith(projectRoot + path.sep)) { out[rel] = null; continue; }
+    try { out[rel] = sha1(fs.readFileSync(abs)); } catch { out[rel] = null; }
   }
   return out;
 }
@@ -116,7 +121,7 @@ async function prepare({ projectRoot, cwd, outAbs, base, rootPath, engine }) {
   const manifest = readJson(path.join(state.fmtDir, 'manifest.json'));
   const ready = manifest && manifest.hash === hash && !manifest.bad
     && fs.existsSync(path.join(state.fmtDir, `${base}.fmt`))
-    && JSON.stringify(hashInputs(cwd, Object.keys(manifest.inputs || {}))) === JSON.stringify(manifest.inputs || {});
+    && JSON.stringify(hashInputs(cwd, Object.keys(manifest.inputs || {}), projectRoot)) === JSON.stringify(manifest.inputs || {});
   if (!ready) {
     const bad = manifest && manifest.hash === hash && manifest.bad;
     return { ...state, status: bad ? 'bad' : 'miss', reason: bad ? 'format failed for this preamble' : null, hash, manifest };
@@ -201,10 +206,10 @@ async function build(state) {
     // manifest with the new format.
     fs.rmSync(path.join(fmtDir, 'manifest.json'), { force: true });
     fs.renameSync(fmt, path.join(fmtDir, `${base}.fmt`));
-    writeManifest(fmtDir, { hash, inputs: hashInputs(cwd, inputs), builtAt: new Date().toISOString(), verified: false, bad: false });
+    writeManifest(fmtDir, { hash, inputs: hashInputs(cwd, inputs, projectRoot), builtAt: new Date().toISOString(), verified: false, bad: false });
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }
 }
 
-module.exports = { prepare, settle, scheduleBuild, idle, idleIn, preambleOf, ENABLED };
+module.exports = { prepare, settle, scheduleBuild, idle, idleIn, preambleOf, hashInputs, ENABLED };

@@ -143,6 +143,57 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   **Upgrade note:** going back to an earlier release afterwards signs
   everyone out and voids open reset links, as it cannot read digests.
 
+- `docker-compose.full.yml`: Postgres and Redis move to their own internal
+  network (`store`) shared only with the app; the compiler no longer reaches
+  them. The app warns at start when `DATABASE_URL` uses the default
+  password `aldine`.
+- `docker-compose.full.yml` passes `TRUST_PROXY` from `.env` to the app, and
+  the app warns once when requests arrive through a proxy while
+  `TRUST_PROXY` is unset (every visitor then shares one rate-limit bucket).
+- The app names `ALDINE_TEST_HOOKS=1` and `ALDINE_RESET_ECHO=1` in a warning
+  at every start.
+- Importing a repository from a git host is bounded like a ZIP import: at
+  most three times `ALDINE_IMPORT_MAX_MB` on disk (200 MB by default) and 10
+  minutes, and the clone counts against the owner's storage quota. The
+  error names `ALDINE_IMPORT_MAX_MB`.
+- The app and compiler images serve as the unprivileged user `aldine` (uid
+  10001, group 0). Their new entrypoint starts as root, gives the data
+  volumes to that user once (one walk, then a `.aldine-owner-v1` stamp; set
+  `ALDINE_SKIP_CHOWN=1` to keep owners you set on host folders), and drops
+  every capability. The compose files add `cap_add: [CHOWN, DAC_OVERRIDE,
+  FOWNER, KILL, SETUID, SETGID]` to both services for that step, and the app
+  now also has `cap_drop: [ALL]` and `no-new-privileges`. With a compose file
+  from an earlier release the app still drops to `aldine` and the compiler
+  stays root, with a warning; `ALDINE_RUN_AS_ROOT=1` keeps root on purpose.
+  The compiler image has no setuid programs, and its LuaLaTeX and XeLaTeX
+  font caches are built in. The app logs how to fix it when git refuses a
+  repository for its owner.
+- **Downgrade: before you start an earlier release again, give the files
+  back to root** (`chown -R 0:0` on both volumes and delete their
+  `.aldine-owner-v1` files; deploy/README.md,
+  "Unprivileged containers"). Without it the older release starts and edits
+  work, but nothing is committed.
+- Compiler service: a project directory must be a relative path strictly
+  inside `DATA_DIR`; SyncTeX positions must be numbers; `/compile`,
+  `/synctex` and `/stop` read at most 64 KB; the precompiled-preamble cache
+  reads no file outside the project; two log-parser patterns no longer take
+  quadratic time, and a log yields at most 2000 warnings and 2000 bad boxes
+  while keeping every error. Run from a checkout it
+  listens on 127.0.0.1 only; the image sets `COMPILER_BIND=0.0.0.0`.
+- `deploy/aws`: both containers drop the capabilities the images do not
+  use; the README and `SECURITY.md` state that the Fargate stack's compiler
+  shares the app task's network and role, unlike the compose stacks.
+- Every response carries `X-Content-Type-Options: nosniff`, and
+  `Strict-Transport-Security` (180 days) where cookies are Secure.
+- The web app opens a change request's address only when it is http(s), and
+  the server passes on no other; the PDF viewer and the visual editor's PDF
+  thumbnails run pdf.js with `isEvalSupported: false`.
+- Zotero library and collection values must have Zotero's shape, and a
+  sign-up address may not contain control characters.
+- `deploy/backup.sh` writes the archive readable by its owner only, owned by
+  whoever runs the script. The CI workflow runs with read-only repository
+  permissions.
+
 ## [1.27.0] — 2026-12-09
 
 ### Added

@@ -4,6 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import * as store from './store.js';
 import * as gitops from './gitops.js';
+import { cloneWithinLimits, ImportTooLargeError, ImportTimeoutError } from './repoimport.js';
 import * as zotero from './zotero.js';
 import * as zoteroOAuth from './zotero-oauth.js';
 import { bibLoadState, addBibLoad, referenceTarget, paperBibFormat } from './bibload.js';
@@ -334,6 +335,9 @@ async function storageFull(reply: any, ownerId: string | undefined, user: auth.P
 }
 const seedBytes = (files: Record<string, string | Buffer> | undefined) =>
   files ? Object.values(files).reduce((n, c) => n + Buffer.byteLength(c), 0) : 0;
+
+/** `url` when it is an http(s) address, else ''. */
+export const webUrlOrEmpty = (url: unknown): string => (typeof url === 'string' && /^https?:\/\//i.test(url) ? url : '');
 
 /** A repository as typed or pasted into the import search: `owner/repo`, a
  *  name, or the repository's web or clone URL, reduced to its path (a
@@ -3208,6 +3212,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     if (!account) return;
     const { libraryPrefix } = req.body || {};
     if (!libraryPrefix) return reply.code(400).send({ error: 'libraryPrefix required' });
+    if (!zotero.isLibraryPrefix(libraryPrefix)) return reply.code(400).send({ error: 'libraryPrefix must be users/<id> or groups/<id>' });
     const apiKey = await zoteroKey(req, account, req.body?.apiKey, req.body?.projectId);
     if (!apiKey) return reply.code(400).send({ error: NO_ZOTERO_KEY });
     try {
@@ -3226,6 +3231,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const owned = await requireOwner(req, reply, 'link a Zotero library');
       if (!owned) return;
       if (!libraryPrefix) return reply.code(400).send({ error: 'libraryPrefix required' });
+      if (!zotero.isLibraryPrefix(libraryPrefix)) return reply.code(400).send({ error: 'libraryPrefix must be users/<id> or groups/<id>' });
+      if (collectionKey !== undefined && collectionKey !== null && collectionKey !== '' && !zotero.isCollectionKey(collectionKey)) return reply.code(400).send({ error: 'invalid collectionKey' });
       const apiKey = await zoteroKey(req, reqUser(req)?.id || 'local', req.body?.apiKey, req.params.id);
       if (!apiKey) return reply.code(400).send({ error: NO_ZOTERO_KEY });
       try {
@@ -3757,7 +3764,12 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     if (await storageFull(reply, reqUser(req)?.id, reqUser(req), 0, 'import')) return;
     const id = newId();
     try {
-      const { remoteBranch } = await gitops.cloneRepo(id, p.tokenUrl(info.cloneUrl, conn.token, conn.login));
+      const { remoteBranch, bytes } = await cloneWithinLimits(id, p.tokenUrl(info.cloneUrl, conn.token, conn.login));
+      // Its size is known only now; the project has no metadata yet, so it is not counted in the owner's usage.
+      if (await storageFull(reply, reqUser(req)?.id, reqUser(req), bytes, 'import')) {
+        fs.rmSync(store.repoDir(id), { recursive: true, force: true });
+        return;
+      }
       const rootFile = detectRoot(id, 'main');
       const meta: store.ProjectMeta = {
         id, name: info.name, rootFile, engine: 'pdf', createdAt: new Date().toISOString(),
@@ -3771,6 +3783,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       return publicMeta(meta, reqUser(req));
     } catch (err: any) {
       fs.rmSync(store.repoDir(id), { recursive: true, force: true });
+      if (err instanceof ImportTooLargeError) return reply.code(413).send({ error: `${info.fullName} is too large to import: ${err.message}.`, code: 'too-large' });
+      if (err instanceof ImportTimeoutError) return reply.code(504).send({ error: `Importing ${info.fullName} stopped: ${err.message}. Try again later.`, code: 'timeout' });
       if (err instanceof gitops.EmptyRepositoryError) return reply.code(400).send({ error: `${info.fullName} has no commits yet. Push a first commit to it on ${p.label}, then import it again.`, code: 'empty-repository' });
       const known = explainGitFailure(String(err?.message || err), { label: p.label, host: conn.baseUrl ? importHost(p, conn) : undefined, fullName: info.fullName, branch: info.defaultBranch, op: 'clone' });
       if (known) return reply.code(known.status).send({ error: known.error, code: known.code });
@@ -4040,17 +4054,19 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const repo = await l.provider.getRepo(l.conn, l.link.fullName);
       base = repo.defaultBranch;
       if (l.remoteBranch === repo.defaultBranch) return reply.code(400).send({ error: `You're on the default branch (${repo.defaultBranch}). Create a branch first.` });
-      return await l.provider.createChangeRequest(l.conn, l.link.fullName, {
+      const cr = await l.provider.createChangeRequest(l.conn, l.link.fullName, {
         title: String(req.body?.title || '').trim() || `Update ${l.remoteBranch}`,
         head: l.remoteBranch,
         base: repo.defaultBranch,
       });
+      // The host's answer is opened in the browser: nothing but a web address.
+      return { ...cr, url: webUrlOrEmpty(cr.url) };
     } catch (err: any) {
       const known = base ? explainChangeRequestFailure(err, { label: l.provider.label, noun, head: l.remoteBranch, base }) : null;
       if (known?.code === 'change-request-open') {
         const open = await l.provider.findChangeRequest(l.conn, l.link.fullName, { head: l.remoteBranch, base }).catch(() => null);
         return reply.code(known.status).send(open
-          ? { error: `A ${noun} from ${l.remoteBranch} into ${base} is already open: #${open.number}.`, code: known.code, url: open.url, number: open.number }
+          ? { error: `A ${noun} from ${l.remoteBranch} into ${base} is already open: #${open.number}.`, code: known.code, url: webUrlOrEmpty(open.url), number: open.number }
           : { error: known.error, code: known.code });
       }
       if (known) return reply.code(known.status).send({ error: known.error, code: known.code });

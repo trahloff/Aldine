@@ -147,6 +147,10 @@ if [ "$DATASTORE" = sqlite ]; then
   # Not grep -q: an early exit would SIGPIPE tar under pipefail.
   if ! tar -tzf "$BACKUP" | grep -x 'secrets/aldine.db' >/dev/null; then echo "the backup holds no secrets/aldine.db" >&2; exit 1; fi
   if tar -tzf "$BACKUP" | grep -E '^secrets/aldine\.db-(wal|shm)$' >/dev/null; then echo "the backup holds the live write-ahead log instead of a copy" >&2; exit 1; fi
+  # The database copy must belong to whoever owns the rest of /secrets, or
+  # the restored app (uid 10001) cannot open it.
+  owners="$(docker run --rm -v "$(dirname "$BACKUP")":/b:ro "$ALPINE" tar -tvzf "/b/$(basename "$BACKUP")" | awk '$NF ~ /^secrets\/[^\/]+$/ { print $2 }' | sort -u)"
+  if [ "$(printf '%s\n' "$owners" | wc -l | tr -d ' ')" != 1 ]; then echo "the backup's secrets files have different owners:" $owners >&2; exit 1; fi
 fi
 step "delete the stack and every volume it had"
 dc down -v
@@ -158,6 +162,7 @@ if [ "$DATASTORE" = postgres ]; then
   dc up -d --wait db
 fi
 ALDINE_PROJECT="$PROJECT" deploy/restore.sh --yes "$BACKUP"
+if [ "$(in_secrets 'ls -a /secrets' | grep -cx '.aldine-owner-v1' || true)" != 0 ]; then echo "restore left the ownership stamp, so the next start would not walk the restored files" >&2; exit 1; fi
 dc up -d --wait --wait-timeout 600
 expect_datastore
 node scripts/lifecycle/data.mjs verify --state "$STATE"

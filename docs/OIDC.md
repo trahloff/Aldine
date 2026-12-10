@@ -203,7 +203,7 @@ node -e "const [i,s]=process.argv.slice(1);console.log('oidc:'+require('crypto')
 using the issuer exactly as the new discovery document reports it. Then:
 
 - **SQLite** (the default), while Aldine runs:
-  `docker compose exec app sqlite3 /secrets/aldine.db "UPDATE users SET subject = '<new subject>' WHERE subject = '<old subject>';"`
+  `docker compose exec -u aldine app sqlite3 /secrets/aldine.db "UPDATE users SET subject = '<new subject>' WHERE subject = '<old subject>';"`
 - **Postgres** (`DATABASE_URL`):
   `UPDATE users SET subject = '<new subject>' WHERE subject = '<old subject>';`
 - **JSON files** (`ALDINE_DATASTORE=json`): stop Aldine, change the `subject` of the
@@ -301,7 +301,7 @@ for the client. Register it, or most IdPs stop on their own page.
   "Managing accounts"). Without an administrator account, remove the
   person's sessions and tokens by hand:
   - **SQLite**, while Aldine runs, in
-    `docker compose exec app sqlite3 /secrets/aldine.db`:
+    `docker compose exec -u aldine app sqlite3 /secrets/aldine.db`:
     `DELETE FROM sessions WHERE user_id = '<id>'; UPDATE tokens SET revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ') WHERE user_id = '<id>' AND revoked_at IS NULL; UPDATE refresh_tokens SET revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ') WHERE user_id = '<id>' AND revoked_at IS NULL;`
   - **Postgres**:
     `DELETE FROM sessions WHERE user_id = '<id>'; UPDATE tokens SET revoked_at = now()::text WHERE user_id = '<id>' AND revoked_at IS NULL; UPDATE refresh_tokens SET revoked_at = now()::text WHERE user_id = '<id>' AND revoked_at IS NULL;`

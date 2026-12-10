@@ -161,6 +161,8 @@ jobs:
         env:
           ALDINE_URL: http://localhost:8080
           EXPECT_SCHEME: ${{ matrix.variant }}
+      - name: The services run unprivileged
+        run: scripts/check-unprivileged.sh -f docker-compose.yml -f deploy/docker-compose.smoke.yml
       - name: Container logs
         if: failure()
         run: docker compose -f docker-compose.yml -f deploy/docker-compose.smoke.yml logs --no-color | tail -200

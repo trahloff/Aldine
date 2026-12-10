@@ -17,6 +17,8 @@ mkdir -p "$(dirname "$OUT")"
 OUT_DIR="$(cd "$(dirname "$OUT")" && pwd)"
 OUT_FILE="$(basename "$OUT")"
 ALPINE=alpine@sha256:14358309a308569c32bdc37e2e0e9694be33a9d99e68afb0f5ff33cc1f695dce
+# The archive holds every account's secrets: readable by whoever runs this, nobody else.
+OWNER="$(id -u):$(id -g)"
 
 # Volumes are created as <project>_<name> by docker compose.
 DATA_VOL="${PROJECT}_aldine-data"
@@ -101,14 +103,21 @@ if [ -n "$SNAPSHOT" ]; then
       rm -f /snap/secrets/aldine.db /snap/secrets/aldine.db-wal /snap/secrets/aldine.db-shm
       cp /sqlite/aldine.db /snap/secrets/aldine.db
       chmod 600 /snap/secrets/aldine.db
-      tar czf "/backup/$0" -C /snap data secrets' "${OUT_FILE}"
+      # The copy is root'\''s; the app that opens it after a restore is the
+      # owner of /secrets (uid 10001 in the unprivileged images).
+      chown "$(stat -c %u:%g /secrets)" /snap/secrets/aldine.db
+      umask 077
+      tar czf "/backup/$0" -C /snap data secrets
+      chown "$1" "/backup/$0"' "${OUT_FILE}" "${OWNER}"
 else
   docker run --rm \
     -v "${DATA_VOL}":/data:ro \
     -v "${SECRETS_VOL}":/secrets:ro \
     -v "${STAGE}":/postgres:ro \
     -v "${OUT_DIR}":/backup \
-    "$ALPINE" tar czf "/backup/${OUT_FILE}" -C / "${PARTS[@]}"
+    "$ALPINE" sh -c 'set -e; umask 077; out="$1" owner="$2"; shift 2
+      tar czf "/backup/$out" -C / "$@"
+      chown "$owner" "/backup/$out"' sh "${OUT_FILE}" "${OWNER}" "${PARTS[@]}"
 fi
 
 echo "Backup written: ${OUT_DIR}/${OUT_FILE}"

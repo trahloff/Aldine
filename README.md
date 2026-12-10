@@ -182,6 +182,9 @@ services:
       - aldine-data:/data
       - aldine-secrets:/secrets
     networks: [frontend, backend]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETUID, SETGID] # to hand the volumes to its own user
+    security_opt: [no-new-privileges]
     init: true
     restart: unless-stopped
 
@@ -194,6 +197,7 @@ services:
     mem_limit: 2g
     pids_limit: 256
     cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETUID, SETGID] # to hand the volume to its own user
     security_opt: [no-new-privileges]
     init: true
     restart: unless-stopped

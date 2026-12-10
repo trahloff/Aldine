@@ -30,6 +30,21 @@ SSM      OAuth/API secrets (SecureString) ─► injected into the server
   work — restore a point-in-time copy from the AWS Backup console if anything
   is ever lost or fat-fingered.
 
+## The compiler is not sandboxed here as it is under compose
+
+The compose files give the compiler, which runs untrusted TeX, a network
+with no route out and no reach to anything but the app. This stack does
+not: the compiler is a second container in the app's task, so it shares the
+task's network namespace and security group and the task role. Code that
+escapes TeX inside it could reach the internet and the app on
+`localhost:3000`, and use the task role's credentials (`ses:SendEmail`, and
+ECS Exec when enabled). Both containers serve as the unprivileged user
+`aldine` without the capabilities the task drops, but that limits what
+such code can do to the files, not where it can connect. Separating the
+compiler into its own service, in a security group with no egress, reached
+through Service Connect and without a task role, is not built. Prefer the
+compose stacks where users are not trusted.
+
 ## Prerequisites
 
 1. **AWS account + SSO configured** (`aws configure sso`, then `aws sso login --profile papyr`).

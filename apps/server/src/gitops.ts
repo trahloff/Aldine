@@ -1,3 +1,4 @@
+import type { SimpleGitOptions } from 'simple-git';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -1304,8 +1305,8 @@ export function stripCreds(url: string): string {
  */
 /** A git instance for network ops to `url`: redirects and addresses held
  *  as for the host's API (gitTransportConfig). */
-async function remoteGit(dir: string, url: string) {
-  return git(dir, await gitTransportConfig(url));
+async function remoteGit(dir: string, url: string, opts: Pick<Partial<SimpleGitOptions>, 'abort'> = {}) {
+  return git(dir, await gitTransportConfig(url), opts);
 }
 
 async function scrubbed<T>(op: () => Promise<T>): Promise<T> {
@@ -1342,11 +1343,11 @@ export class EmptyRepositoryError extends Error {
  * checked-out default branch is renamed to `main` locally; the original name is
  * returned as `remoteBranch` for push/pull mapping. The token is scrubbed from origin.
  */
-export async function cloneRepo(id: string, tokenUrl: string): Promise<{ remoteBranch: string }> {
+export async function cloneRepo(id: string, tokenUrl: string, opts: { signal?: AbortSignal } = {}): Promise<{ remoteBranch: string }> {
   const dir = repoDir(id);
   if (fs.existsSync(dir)) throw new Error('project already exists');
   fs.mkdirSync(projectsDir, { recursive: true });
-  await scrubbed(async () => (await remoteGit(projectsDir, tokenUrl)).clone(tokenUrl, dir, ['--no-single-branch']));
+  await scrubbed(async () => (await remoteGit(projectsDir, tokenUrl, opts.signal ? { abort: opts.signal } : {})).clone(tokenUrl, dir, ['--no-single-branch']));
   const g = git(dir);
   await g.remote(['set-url', 'origin', stripCreds(tokenUrl)]); // never persist the token
   await g.addConfig('user.name', 'Aldine');

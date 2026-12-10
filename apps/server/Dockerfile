@@ -27,7 +27,15 @@ FROM node:22-alpine
 # Alpine's current security fixes; the build stages above stay cached.
 ARG PACKAGES_REFRESH=
 # sqlite: the sqlite3 shell, for an operator looking into /secrets/aldine.db.
-RUN echo "packages as of: ${PACKAGES_REFRESH:-local build}" && apk add --no-cache git sqlite
+# setpriv: entrypoint.sh drops from root to aldine with it.
+# findutils: entrypoint.sh fixes owners and modes in one walk, and BusyBox
+# find runs only the last of several `-exec … +`.
+RUN echo "packages as of: ${PACKAGES_REFRESH:-local build}" && apk add --no-cache git sqlite setpriv findutils
+# The app runs as aldine (uid 10001, group 0), the compiler image's user too:
+# both write DATA_DIR. /srv/.cache is CACHE_DIR's default.
+RUN adduser -D -u 10001 -G root -h /home/aldine -s /sbin/nologin aldine \
+    && mkdir -p /srv/.cache && chown 10001:0 /srv/.cache && chmod 0775 /srv/.cache
+COPY --chmod=0755 apps/compiler/entrypoint.sh /usr/local/bin/aldine-entrypoint
 WORKDIR /srv
 COPY package.json package-lock.json ./
 COPY apps/server/package.json apps/server/
@@ -54,4 +62,5 @@ LABEL org.opencontainers.image.source="https://github.com/trahloff/Aldine" \
       org.opencontainers.image.description="Aldine app: self-hosted collaborative LaTeX editor (API, real-time collaboration, web UI)" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
 WORKDIR /srv/apps/server
+ENTRYPOINT ["aldine-entrypoint"]
 CMD ["node", "dist/index.js"]

@@ -289,8 +289,8 @@ claude mcp add --transport stdio aldine \
 ```
 
 Inside the published image the compiled file is `dist/mcp/stdio.js` in the
-container's working directory (`docker compose exec -T app node
-dist/mcp/stdio.js`). Notes on the stdio transport:
+container's working directory (`docker compose exec -T -u aldine app
+node dist/mcp/stdio.js`). Notes on the stdio transport:
 
 - It does not need `ALDINE_MCP=1`; it is a separate process that opens the
   data directory itself, so `DATA_DIR`, `META_DIR` and `COMPILER_URL` must be
@@ -379,7 +379,7 @@ npm run oauth:add-client -w apps/server -- --name Claude \
   --redirect-uri https://claude.com/api/mcp/auth_callback \
   --redirect-uri http://localhost/callback
 # in the published image
-docker compose exec app node dist/cli/oauth-add-client.js --name Claude \
+docker compose exec -u aldine app node dist/cli/oauth-add-client.js --name Claude \
   --redirect-uri https://claude.ai/api/mcp/auth_callback \
   --redirect-uri https://claude.com/api/mcp/auth_callback \
   --redirect-uri http://localhost/callback

@@ -15,6 +15,10 @@ export class ZoteroAccessError extends Error {
 }
 
 const API = process.env.ZOTERO_API_BASE || 'https://api.zotero.org';
+
+/** Library and collection as they go into an API path: `users/<n>` or `groups/<n>`, and an alphanumeric key. */
+export const isLibraryPrefix = (v: unknown): v is string => typeof v === 'string' && /^(users|groups)\/\d{1,20}$/.test(v);
+export const isCollectionKey = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9]{1,32}$/.test(v);
 const HEADERS = (key: string) => ({ 'Zotero-API-Version': '3', 'Zotero-API-Key': key });
 
 export interface ZoteroKeyInfo { userID: number; username?: string; access: unknown }

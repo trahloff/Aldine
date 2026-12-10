@@ -139,6 +139,9 @@ ALDINE_STORAGE_QUOTA_MB=
 # largest project ZIP the import accepts, in MB (blank = 60, at most 1024).
 # The archive is held in memory while it is imported; a reverse proxy in
 # front has to allow this figure times 4/3 plus 1 MB (81 MB for the default).
+# A repository imported from GitHub, GitLab or Gitea may take three times
+# this figure on disk, history included (at least 200 MB), and has 10
+# minutes to download; past either, the import stops and leaves nothing.
 ALDINE_IMPORT_MAX_MB=
 
 # error tracking (optional). SENTRY_ENVIRONMENT separates this instance from
@@ -332,6 +335,56 @@ docker compose -f docker-compose.full.yml -f deploy/docker-compose.prod.yml up -
 # (append --profile tls if you use the bundled Caddy, plus any other profiles you run)
 ```
 
+### Unprivileged containers
+
+The app and the compiler start as root only long enough to hand the data
+volumes to their own user, `aldine` (uid 10001, group 0), then serve as that
+user without capabilities.
+
+> **Going back to an earlier release needs one command first.** Releases
+> before this one run as root, and git refuses repositories another user
+> owns: an older app starts and edits work, but **nothing is committed any
+> more** and the log shows `detected dubious ownership`. Stop the stack and
+> give the files back to root before you start the older version:
+>
+> ```bash
+> docker compose down
+> docker run --rm -v aldine_aldine-data:/data -v aldine_aldine-secrets:/secrets \
+>   alpine sh -c 'chown -R 0:0 /data /secrets && rm -f /data/.aldine-owner-v1 /secrets/.aldine-owner-v1'
+> ```
+>
+> With host folders instead of volumes, run `sudo chown -R 0:0` on them and
+> delete the two `.aldine-owner-v1` files. Upgrading again later then gives
+> them back to `aldine`; with the stamp left in place it would not.
+
+- The first start after an upgrade changes the owner of every file in
+  `aldine-data` and `aldine-secrets` (or the host folders mounted there),
+  in one walk that can take a minute on a large instance; the app starts
+  serving when it is done. Only a finished walk leaves an empty
+  `.aldine-owner-v1` file in each, and later starts skip the walk; a walk
+  cut short starts over. `deploy/restore.sh` deletes the file, so a
+  restored backup is walked again. Files copied in another way (a volume
+  moved between hosts, a `docker compose exec` as root) keep the file: delete
+  `.aldine-owner-v1` in both and restart to make the next start walk them.
+- On host folders whose owner you set yourself (Unraid's `99:100`, a NAS
+  share), set `ALDINE_SKIP_CHOWN=1` on both services and make the folders
+  writable for uid 10001 or group 0 yourself (`chown -R 10001:0` or
+  `chmod -R g+rwX` with group 0). The services still drop to `aldine`.
+- This needs `cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETUID, SETGID]`,
+  as the shipped compose files have (KILL lets `init: true` pass on `docker
+  stop`, so the app saves open documents before it exits). With a compose
+  file from an earlier release, the app still drops to `aldine` (it has
+  Docker's default capabilities there) and only the compiler, which had
+  `cap_drop: [ALL]`, stays root with a warning in its log. Copy the
+  `cap_drop`, `cap_add` and `security_opt` lines from `docker-compose.yml`
+  to fix that.
+- `ALDINE_RUN_AS_ROOT=1` on a service keeps it on root, for a volume that
+  refuses `chown` (NFS with `root_squash`, some SMB shares).
+- Run maintenance and git commands as the same user, `docker compose exec
+  -u aldine app …` (for example `docker compose exec -u aldine app git -C
+  /data/projects/<id> log`). Files a root `exec` creates belong to root,
+  and the app cannot change them later.
+
 ### From before 1.7: JSON files to SQLite
 
 Up to 1.6 the default datastore was JSON files in `aldine-secrets`. From 1.7
@@ -352,7 +405,7 @@ instead (docs/STABILITY.md: there is no downgrade). To look into the
 database, the image has the `sqlite3` shell:
 
 ```bash
-docker compose exec app sqlite3 /secrets/aldine.db '.tables'
+docker compose exec -u aldine app sqlite3 /secrets/aldine.db '.tables'
 ```
 
 ## Sign-up and invites
@@ -617,8 +670,10 @@ accepts only a JSON body.
   volume (fine for one node). Postgres is the prerequisite for ever running
   more than one app node, and the switch is config, not code:
   ```bash
-  # in .env
-  DATABASE_URL=postgres://aldine:aldine@db:5432/aldine
+  # in .env: a secret password, set before the bundled Postgres first starts
+  # (it keeps the password it was created with; the fallback `aldine` is public)
+  POSTGRES_PASSWORD=<a long random value>
+  DATABASE_URL=postgres://aldine:<the same value>@db:5432/aldine
   # bring up with the bundled Postgres (or point at a managed one)
   docker compose -f docker-compose.full.yml -f deploy/docker-compose.prod.yml \
     --profile postgres up -d
@@ -634,7 +689,9 @@ accepts only a JSON body.
   SQLite a block-backed volume, not an NFS or SMB share: SQLite's file
   locking is not reliable on those. Or use Postgres.
   Enabling Redis works the same way: `--profile redis` plus the `REDIS_URL`
-  line in `.env`.
+  line in `.env`. Postgres and Redis sit on their own internal network
+  (`store`) with the app; the compiler, which runs untrusted TeX, cannot
+  reach them.
 
 See [../docs/SCALING.md](../docs/SCALING.md) for the full multi-node picture
 and the remaining single-node walls.

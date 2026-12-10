@@ -69,7 +69,8 @@ export function forgetProjectStorage(projectId: string): void {
 
 const SKIPPED = new Set(['.aldine-out', '.papyr-out']);
 
-async function treeBytes(dir: string): Promise<number> {
+/** File bytes under `dir`, typeset output left out (see the module comment). */
+export async function treeBytes(dir: string): Promise<number> {
   let entries: fs.Dirent[];
   try { entries = await fs.promises.readdir(dir, { withFileTypes: true }); } catch { return 0; }
   const sizes = await Promise.all(entries.map(async (e) => {

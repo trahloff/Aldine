@@ -61,11 +61,13 @@ for v in aldine-data aldine-secrets; do
   docker volume create --label "com.docker.compose.project=${PROJECT}" --label "com.docker.compose.volume=${v}" "${PROJECT}_${v}" >/dev/null
 done
 
+# The ownership stamps go: the restored files carry whatever owners the
+# backup had, and the next start must walk them (apps/compiler/entrypoint.sh).
 docker run --rm \
   -v "${DATA_VOL}":/data \
   -v "${SECRETS_VOL}":/secrets \
   -v "${IN_DIR}":/backup:ro \
-  "$ALPINE" sh -c 'find /data /secrets -mindepth 1 -maxdepth 1 -exec rm -rf {} + && tar xzf "/backup/$0" -C / data secrets' "${IN_FILE}"
+  "$ALPINE" sh -c 'find /data /secrets -mindepth 1 -maxdepth 1 -exec rm -rf {} + && tar xzf "/backup/$0" -C / data secrets && rm -f /data/.aldine-owner-v1 /secrets/.aldine-owner-v1' "${IN_FILE}"
 
 if [ -n "$DB" ]; then
   tar -xzOf "$IN" postgres/aldine.sql \

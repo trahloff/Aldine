@@ -65,7 +65,10 @@ RUN echo "packages as of: ${PACKAGES_REFRESH:-local build}" \
 # Warm biber's PAR self-extraction cache at build time. Cold extraction takes
 # ~90s, which would blow the compile timeout on a user's very first biblatex
 # compile — and the killed half-extracted cache then wedges every compile after.
-RUN biber --version
+# One cache directory for every user (root, aldine, the uid CI runs it as):
+# once extracted it is only read.
+ENV PAR_GLOBAL_TEMP=/var/cache/biber
+RUN mkdir -p /var/cache/biber && biber --version && chmod -R a+rX /var/cache/biber
 
 # Ghostscript renders the page-1 thumbnails (thumbnail.js) and the pages the
 # typeset-PDF check compares (pdfcheck.js). Both bases
@@ -100,6 +103,19 @@ RUN mkdir -p /srv/vendor/pdfjs \
        package/cmaps package/standard_fonts \
     && rm /tmp/pdfjs-dist.tgz
 
+# The service runs as aldine (uid 10001, group 0); entrypoint.sh hands it the
+# data volume. The app image uses the same uid: both write DATA_DIR.
+RUN useradd --uid 10001 --gid 0 --create-home --home-dir /home/aldine --no-log-init --shell /usr/sbin/nologin aldine
+# No setuid or setgid programs: nothing in the image may regain root.
+RUN find / -xdev -type f -perm /6000 -exec chmod ug-s {} +
+# LuaLaTeX and XeLaTeX build their font caches under $HOME on first use
+# (about 15 s each); build them here for aldine, not on a user's first compile.
+RUN mkdir /tmp/fontwarm && chown 10001:0 /tmp/fontwarm && cd /tmp/fontwarm \
+    && printf '%s\n' '\documentclass{article}\usepackage{fontspec}\begin{document}x\end{document}' > w.tex \
+    && setpriv --reuid=10001 --regid=0 --clear-groups env HOME=/home/aldine sh -c 'lualatex -interaction=batchmode w.tex && xelatex -interaction=batchmode w.tex' >/dev/null \
+    && cd / && rm -r /tmp/fontwarm
+COPY --chmod=0755 entrypoint.sh /usr/local/bin/aldine-entrypoint
+
 WORKDIR /srv
 COPY server.js catalog.js preamble.js thumbnail.js format.js pdfcheck.js pdfcheck-child.js pdfcheck-engine.js ./
 # server.js reports the scheme at GET /health; the ARG must be re-declared
@@ -107,6 +123,7 @@ COPY server.js catalog.js preamble.js thumbnail.js format.js pdfcheck.js pdfchec
 ARG TEXLIVE_SCHEME
 RUN echo "${TEXLIVE_SCHEME}" > /srv/texlive-scheme
 ENV PORT=4020 \
+    COMPILER_BIND=0.0.0.0 \
     DATA_DIR=/data \
     openin_any=p \
     openout_any=p
@@ -117,4 +134,5 @@ LABEL org.opencontainers.image.source="https://github.com/trahloff/Aldine" \
       org.opencontainers.image.url="https://aldine.dev" \
       org.opencontainers.image.description="Aldine compiler: sandboxed TeX Live and latexmk compile service" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
+ENTRYPOINT ["aldine-entrypoint"]
 CMD ["node", "server.js"]

@@ -809,7 +809,7 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
     // CJK PDFs embed Identity-H CID fonts; pdf.js needs the packed CMaps to
     // map their glyphs or every CJK character renders as blank space (Latin
     // text and math are unaffected). cMapUrl says where they are served from.
-    const task = pdfjs.getDocument({ url: pdfUrl, cMapUrl, cMapPacked: true });
+    const task = pdfjs.getDocument({ url: pdfUrl, cMapUrl, cMapPacked: true, isEvalSupported: false });
     (async () => {
       try {
         const pdf = await task.promise;

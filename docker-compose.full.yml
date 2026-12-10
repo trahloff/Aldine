@@ -87,7 +87,7 @@ services:
       ALDINE_MCP: ${ALDINE_MCP:-}
       ALDINE_MCP_TOKEN: ${ALDINE_MCP_TOKEN:-}
       # closed = only OAuth clients an administrator added with
-      # `docker compose exec app node dist/cli/oauth-add-client.js`.
+      # `docker compose exec -u aldine app node dist/cli/oauth-add-client.js`.
       ALDINE_OAUTH_REGISTRATION: ${ALDINE_OAUTH_REGISTRATION:-}
       ALDINE_SIGNING_SECRET: ${ALDINE_SIGNING_SECRET:-}
       # Optional outbound email for password resets: SMTP (any provider) or AWS
@@ -109,6 +109,11 @@ services:
       # and typeset but nobody may edit; per-client typeset budget per minute.
       ALDINE_PROTECTED_PROJECTS: ${ALDINE_PROTECTED_PROJECTS:-}
       ALDINE_COMPILE_PER_MIN: ${ALDINE_COMPILE_PER_MIN:-}
+      # Behind the `tls` profile's Caddy or your own reverse proxy, set
+      # TRUST_PROXY=1 (and ALDINE_APP_BIND=127.0.0.1) so rate limits see each
+      # visitor's address instead of the proxy's. Leave it unset when clients
+      # reach the app port directly: they could then pick their own address.
+      TRUST_PROXY: ${TRUST_PROXY:-}
       # Optional template repositories (templates/README.md): a JSON array, or a
       # path to one. A private repo's read token is the env var its "tokenEnv"
       # names, so add that variable here as well.
@@ -138,10 +143,25 @@ services:
       start_period: 30s
     restart: unless-stopped
     stop_grace_period: 30s
+    # The app runs as the unprivileged user aldine; the entrypoint needs these
+    # capabilities only to hand it the volumes, then drops them. KILL lets the
+    # init process pass on `docker stop`, so open documents are saved.
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - KILL
+      - SETUID
+      - SETGID
+    security_opt:
+      - no-new-privileges
     init: true # reap orphaned git/compile children (node runs as PID 1 otherwise)
     networks:
       - frontend
       - backend
+      - store
 
   compiler:
     build:
@@ -172,6 +192,16 @@ services:
     pids_limit: 256
     cap_drop:
       - ALL
+    # The entrypoint starts as root to hand the data volume to the user aldine
+    # and drops these before TeX runs; KILL lets the init process pass on
+    # `docker stop`.
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - KILL
+      - SETUID
+      - SETGID
     security_opt:
       - no-new-privileges
     init: true # reap orphaned pdflatex/biber children left by killed latexmk runs
@@ -198,7 +228,8 @@ services:
       - frontend
 
   # Optional Redis for cross-node rate limiting. Enable with `--profile redis`
-  # and set REDIS_URL=redis://redis:6379 in .env.
+  # and set REDIS_URL=redis://redis:6379 in .env. It has no password: only the
+  # app can reach it (the `store` network), never the compiler.
   redis:
     # Pinned to the last BSD-3 release: Redis 7.4 moved to RSALv2/SSPL, and the
     # floating 7-alpine tag would pull that in silently.
@@ -207,10 +238,12 @@ services:
     command: ["redis-server", "--save", "", "--appendonly", "no"]
     restart: unless-stopped
     networks:
-      - backend
+      - store
 
   # Optional Postgres for the scalable datastore. Enable with `--profile postgres`
-  # and set DATABASE_URL=postgres://aldine:aldine@db:5432/aldine in .env.
+  # and set DATABASE_URL=postgres://aldine:<password>@db:5432/aldine in .env.
+  # Set POSTGRES_PASSWORD in .env before the first start: the fallback `aldine`
+  # is public, and Postgres keeps the password it was first started with.
   db:
     image: postgres:16-alpine
     profiles: ["postgres"]
@@ -222,12 +255,17 @@ services:
       - aldine-pg:/var/lib/postgresql/data
     restart: unless-stopped
     networks:
-      - backend
+      - store
 
+# The compiler runs untrusted TeX, so it shares a network with the app and
+# nothing else: `backend` (app + compiler) and `store` (app + Postgres + Redis)
+# are separate, and neither reaches the internet.
 networks:
   frontend: {}
   backend:
-    internal: true   # compiler (and db) have no route to the internet
+    internal: true
+  store:
+    internal: true
 
 volumes:
   aldine-data:
