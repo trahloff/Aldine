@@ -85,8 +85,9 @@ export interface MenuProps {
   labelledBy?: string;
   id?: string;
   testId?: string;
-  /** Keyboard opens focus an item; a pointer opens the menu with nothing highlighted. */
-  initialFocus?: 'first' | 'last' | 'menu';
+  /** Keyboard opens focus an item; a pointer opens the menu with nothing
+   *  highlighted. `checked`: the chosen one of a set of choices, else the first. */
+  initialFocus?: 'first' | 'last' | 'menu' | 'checked';
   /** Opened from the keyboard: no entrance or exit animation. */
   instant?: boolean;
   /** Focus goes back here when the menu closes. */
@@ -204,7 +205,7 @@ interface LevelProps {
   depth: number;
   items: MenuEntry[];
   anchor: MenuAnchor;
-  initialFocus: 'first' | 'last' | 'menu' | 'none';
+  initialFocus: 'first' | 'last' | 'menu' | 'checked' | 'none';
   /** Bumped by the parent to move focus into an already open submenu. */
   focusNonce: number;
   label: string;
@@ -243,7 +244,7 @@ function MenuLevel({ tree, depth, items, anchor, initialFocus, focusNonce, label
     if (!el) return;
     tree.elements.add(el);
     // Layout size: the entrance animation scales the box while it is measured.
-    setPlace(placeMenu(anchor, el.offsetWidth, el.offsetHeight, document.documentElement.clientWidth || window.innerWidth, window.innerHeight));
+    setPlace(placeMenu(anchor, el.offsetWidth, el.offsetHeight, document.documentElement.clientWidth || window.innerWidth, clearOfToasts(window.innerHeight)));
     return () => { tree.elements.delete(el); };
     // Placed once, when it opens: a menu does not follow its anchor around.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -252,6 +253,7 @@ function MenuLevel({ tree, depth, items, anchor, initialFocus, focusNonce, label
   useLayoutEffect(() => {
     if (!place) return;
     if (initialFocus === 'first') focusRow(0);
+    else if (initialFocus === 'checked') focusRow(Math.max(0, focusable.findIndex((i) => { const e = items[i]; return (e.kind === undefined || e.kind === 'item') && e.checked === true && e.role !== 'checkbox'; })));
     else if (initialFocus === 'last') focusRow(focusable.length - 1);
     else if (initialFocus === 'menu') ref.current?.focus({ preventScroll: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -482,13 +484,23 @@ function MenuLevel({ tree, depth, items, anchor, initialFocus, focusNonce, label
 
 type Placement = 'bottom-start' | 'bottom-end';
 
+/** The height a menu may use: above the toasts on screen at the bottom, so
+ *  one that would open over them opens upwards instead. */
+function clearOfToasts(vh: number): number {
+  const toasts = document.querySelector('.toasts');
+  if (!toasts?.childElementCount) return vh;
+  const top = toasts.getBoundingClientRect().top;
+  // a window too short to leave a menu room above them keeps its full height
+  return top > vh / 2 ? Math.min(vh, top) : vh;
+}
+
 /**
  * A button that opens a menu: click, Enter or Space opens it, ArrowDown
  * opens it on its first item and ArrowUp on its last. A pointer click opens
  * it with nothing highlighted; the arrow keys then start at either end.
  */
 export function MenuButton({
-  items, label, children, className = 'btn', testId, menuTestId, placement = 'bottom-start', tip, ariaLabel, disabled, menuClassName, tabIndex, sheetTitle, role, selected, ariaHidden, markTrigger,
+  items, label, children, className = 'btn', testId, menuTestId, placement = 'bottom-start', tip, ariaLabel, disabled, busy, focusChecked, menuClassName, tabIndex, sheetTitle, role, selected, ariaHidden, markTrigger,
 }: {
   items: MenuEntry[] | (() => MenuEntry[]);
   /** The menu's name for assistive tech when the button's own text does not name it. */
@@ -502,6 +514,11 @@ export function MenuButton({
   tip?: string;
   ariaLabel?: string;
   disabled?: boolean;
+  /** Working on the last choice: the menu does not open, but the button keeps
+   *  focus (a disabled one would drop it onto the page). */
+  busy?: boolean;
+  /** A keyboard open starts at the checked item (a role menu), not the first. */
+  focusChecked?: boolean;
   menuClassName?: string;
   /** -1 keeps the button off the Tab order where a roving item already reaches its menu. */
   tabIndex?: number;
@@ -520,11 +537,11 @@ export function MenuButton({
   const btnId = useId();
   const menuId = useId();
   const lastPointer = useRef('');
-  const [open, setOpen] = useState<{ items: MenuEntry[]; rect: DOMRect; focus: 'first' | 'last' | 'menu'; keyboard: boolean; sheet: boolean } | null>(null);
+  const [open, setOpen] = useState<{ items: MenuEntry[]; rect: DOMRect; focus: 'first' | 'last' | 'menu' | 'checked'; keyboard: boolean; sheet: boolean } | null>(null);
   const show = (focus: 'first' | 'last' | 'menu', keyboard: boolean) => {
-    if (!btn.current) return;
+    if (!btn.current || busy) return;
     const sheet = !keyboard && sheetTitle !== undefined && lastPointer.current === 'touch' && sheetFits();
-    setOpen({ items: typeof items === 'function' ? items() : items, rect: btn.current.getBoundingClientRect(), focus, keyboard, sheet });
+    setOpen({ items: typeof items === 'function' ? items() : items, rect: btn.current.getBoundingClientRect(), focus: focusChecked && focus === 'first' ? 'checked' : focus, keyboard, sheet });
   };
   return (
     <>
@@ -542,6 +559,8 @@ export function MenuButton({
         aria-hidden={ariaHidden || undefined}
         data-tip={tip}
         disabled={disabled}
+        aria-disabled={busy || undefined}
+        aria-busy={busy || undefined}
         tabIndex={tabIndex}
         data-testid={testId}
         // A click from Enter or Space has no pointer position (detail 0).

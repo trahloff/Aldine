@@ -162,8 +162,9 @@ test.describe('menu', () => {
       await expect(page.getByTestId('file-menu-rename')).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(menu).toHaveCount(0);
-      await expect(page.getByTestId('dialog-message').or(page.getByRole('dialog'))).toBeVisible();
+      await expect(page.getByTestId('tree-rename-input')).toBeFocused();
       await page.keyboard.press('Escape');
+      await expect(row).toBeFocused();
       // "Set as main document" is only for .tex files that are not already
       // the main document: neither references.bib nor main.tex offers it.
       await row.click({ button: 'right' });

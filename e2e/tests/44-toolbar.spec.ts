@@ -9,7 +9,7 @@ const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
  * the preview header holds what belongs to the PDF.
  */
 test.describe('editor toolbar', () => {
-  test('one branch pill; publishing lives in its menu, downloads in Share', async ({ page, request }) => {
+  test('one branch pill; publishing lives in its menu, downloads beside the PDF', async ({ page, request }) => {
     const id = await createPaperProject(request, 'Toolbar Pill');
     try {
       await openProject(page, id);
@@ -24,10 +24,16 @@ test.describe('editor toolbar', () => {
       await expect(page.getByTestId('remote-publish')).toBeVisible();
       await page.keyboard.press('Escape');
 
+      // Share is about access; without accounts it says so and offers the address
       await page.getByTestId('share-project').click();
-      await expect(page.getByTestId('download-pdf')).toHaveAttribute('href', /\/api\/projects\/.+\/output/);
-      await expect(page.getByTestId('download-zip')).toHaveAttribute('href', /\/archive\?branch=main$/);
-      await page.getByTestId('share-close').click();
+      await expect(page.getByTestId('share-not-owner')).toContainText('no accounts');
+      await expect(page.getByTestId('share-modal').getByTestId('download-pdf')).toHaveCount(0);
+      await page.getByTestId('share-done').click();
+      await page.getByTestId('pdf-download').click();
+      const downloads = page.getByTestId('pdf-download-menu');
+      await expect(downloads.getByTestId('download-pdf')).not.toHaveAttribute('aria-disabled', 'true');
+      await expect(downloads.getByTestId('download-zip')).toBeVisible();
+      await page.keyboard.press('Escape');
 
       // the preview header holds the PDF's own controls, and no title
       const preview = page.locator('.pane--preview .pane__header');
@@ -232,7 +238,8 @@ test.describe('preview header', () => {
   test('the palette cuts a long path in its folders and keeps the file name whole', async ({ page, request }) => {
     const id = await createProject(request, 'Palette Paths');
     try {
-      const file = 'sections/introduction_and_motivation/a_really_quite_long_descriptive_folder/file_74_final.tex';
+      // longer than a 600px palette row in any font, so the folders must give way
+      const file = 'sections/introduction_and_motivation/a_really_quite_long_descriptive_folder/with_one_more_long_folder_inside_it/file_74_final.tex';
       expect((await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: file, content: 'x\n' } })).ok()).toBeTruthy();
       await page.setViewportSize({ width: 1024, height: 700 });
       await openProject(page, id);

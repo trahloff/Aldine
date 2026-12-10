@@ -253,7 +253,8 @@ describe('entryPathError', () => {
   it('refuses what the server refuses, saying why', () => {
     expect(entryPathError('')).toBe('Enter a name');
     expect(entryPathError('/figures')).toMatch(/leading slash/);
-    expect(entryPathError('C:/figures')).toMatch(/leading slash/);
+    expect(entryPathError('C:/figures')).toBe('Names cannot start with "C:"');
+    expect(entryPathError('a:b.bib')).toBe('Names cannot start with "a:"');
     expect(entryPathError('../figures')).toBe('Names cannot contain ".."');
     expect(entryPathError('a..b')).toBe('Names cannot contain ".."');
     expect(entryPathError('figures/.git')).toMatch(/reserved/);

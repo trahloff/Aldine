@@ -45,7 +45,7 @@ import { detectEngine, decodeText } from './detect.js';
 import { multipartBoundary, parseMultipart } from './multipart.js';
 import { aiAutoFix, aiConfigured, aiModel, diagnose } from './ai.js';
 import * as comments from './comments.js';
-import { projectPeople, mentionedIn } from './people.js';
+import { projectPeople, mentionedIn, collaboratorAccounts } from './people.js';
 import { notifyComment } from './commentmail.js';
 import * as auth from './auth.js';
 import * as oauth from './oauth.js';
@@ -1275,6 +1275,14 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     return publicMeta(saved, user);
   });
 
+  // The names and pictures of the accounts on the share list: the roster is
+  // the owner's, so only the owner sees whom its entries belong to.
+  app.get<{ Params: { id: string } }>('/api/projects/:id/collaborators', async (req, reply) => {
+    const meta = await requireOwner(req, reply, 'see who has access');
+    if (!meta) return;
+    return collaboratorAccounts(meta);
+  });
+
   // "Can edit", "Can review" or "Can view" for one person with access or
   // with an open invitation. Their sockets reconnect under the new role at once.
   app.put<{ Params: { id: string; entry: string }; Body: { role?: unknown } }>('/api/projects/:id/collaborators/:entry', async (req, reply) => {
@@ -2399,7 +2407,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       return { ok: true, ...(newRoot ? { newRoot } : {}) };
     });
 
-  app.delete<{ Params: { id: string }; Querystring: Q & { author?: string } }>('/api/projects/:id/file', async (req, reply) => {
+  // `undoable=1`: delete only if the deletion can be undone (its commit
+  // reverted, or with manual commits its contents kept); else 409 no-undo and
+  // nothing changes, so the client can ask first.
+  app.delete<{ Params: { id: string }; Querystring: Q & { author?: string; undoable?: string } }>('/api/projects/:id/file', async (req, reply) => {
     const { branch = 'main', path: rel } = req.query;
     if (!rel) return reply.code(400).send({ error: 'path required' });
     if (!namesEntry(rel)) return reply.code(400).send({ error: NOT_AN_ENTRY });
@@ -2425,6 +2436,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       flushBranchDocs(req.params.id, branch);
       const files = wasDir ? listed.filter((p) => p.startsWith(`${norm}/`) && !store.isDirectory(req.params.id, branch, p)) : [norm];
       undo = await saveImage(req.params.id, branch, files.map((p) => ({ path: p, before: store.readFile(req.params.id, branch, p), after: null }))).catch(() => null);
+    }
+    if (req.query.undoable === '1' && existed && norm) {
+      const canUndo = manual ? undo !== null : !(await gitops.isIgnored(req.params.id, branch, norm).catch(() => true));
+      if (!canUndo) return reply.code(409).send({ error: `Deleting ${norm} cannot be undone`, code: 'no-undo' });
     }
     if (own) {
       // the last typing in these files must be on disk for the checkpoint below

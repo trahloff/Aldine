@@ -22,6 +22,10 @@ test.describe('Connect Claude', () => {
       await page.getByTestId('palette-item-connect-claude').click();
       const modal = page.getByTestId('connect-claude');
       await expect(modal).toBeVisible();
+      // Done takes the focus, not the copy button
+      await expect(page.getByTestId('connect-done')).toBeFocused();
+      // the command is one line that scrolls sideways
+      await expect(page.getByTestId('agent-claude-code-command')).toHaveCSS('white-space', 'pre');
 
       // localhost: nothing in Anthropic's cloud can reach it, so Claude Code
       // is the only route and there is nothing to switch between

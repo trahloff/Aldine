@@ -24,6 +24,10 @@ export function createReferenceCheck(aldine, h) {
   let error = '';
   let pollTimer = null;
   let loadSeq = 0;
+  // the newest read: one that a later read replaced leaves `view` as it was
+  let loading = Promise.resolve();
+  // bumped when a check is found started: a read sent before that cannot know of it
+  let runs = 0;
   // who is looking: a guest sees no section, someone who cannot edit sees no actions
   let access = { guest: false, canEdit: true };
   let accessRead = false;
@@ -60,8 +64,19 @@ export function createReferenceCheck(aldine, h) {
     accessRead = true;
   }
 
-  async function load() {
+  function load() {
+    loading = read();
+    return loading;
+  }
+
+  async function settled() {
+    let p;
+    do { p = loading; await p; } while (p !== loading);
+  }
+
+  async function read() {
     const seq = ++loadSeq;
+    const runsWhenSent = runs;
     await readAccess();
     if (access.guest) { view = null; draw(); return; }
     try {
@@ -71,7 +86,8 @@ export function createReferenceCheck(aldine, h) {
       if (seq !== loadSeq) return;
       view = next;
       if (view.running) { phase = 'running'; schedulePoll(); }
-      else if (phase === 'running' || phase === 'starting') phase = 'idle';
+      else if (phase === 'running' && runsWhenSent !== runs) schedulePoll();
+      else if (phase === 'running') phase = 'idle';
     } catch (err) {
       if (seq !== loadSeq) return;
       error = `Could not read the reference check: ${err.message}`;
@@ -87,7 +103,8 @@ export function createReferenceCheck(aldine, h) {
   /** "Check references": the consent line first when this project's lookups have none yet. */
   async function start() {
     error = '';
-    if (!view) await load();
+    // the panel shown again starts a newer read, which would leave this one's answer unused
+    if (!view) { load(); await settled(); }
     if (!view || !access.canEdit || phase === 'running' || phase === 'starting') return;
     const lookups = view.enabled && !view.project.off;
     if (lookups && !view.project.consented && view.pending > 0) { phase = 'consent'; draw(); return; }
@@ -97,9 +114,9 @@ export function createReferenceCheck(aldine, h) {
   async function run() {
     phase = 'starting'; draw();
     const r = await post(base(), { branch: branch() });
-    if (r.ok) { phase = 'running'; schedulePoll(); draw(); return; }
+    if (r.ok) { runs++; phase = 'running'; schedulePoll(); draw(); return; }
     if (r.data?.code === 'consent') { phase = 'consent'; draw(); return; }
-    if (r.data?.code === 'running') { phase = 'running'; schedulePoll(); draw(); return; }
+    if (r.data?.code === 'running') { runs++; phase = 'running'; schedulePoll(); draw(); return; }
     phase = 'idle';
     error = r.data?.error || `The check could not start (HTTP ${r.status})`;
     draw();

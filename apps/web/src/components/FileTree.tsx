@@ -24,7 +24,8 @@ interface Props {
   onDelete(path: string): void;
   /** A file or a folder; a drop onto a folder moves it there the same way.
    *  Resolves true once it has moved. */
-  onRename(from: string, to: string): Promise<boolean>;
+  /** True once renamed, else the sentence saying why not. */
+  onRename(from: string, to: string): Promise<true | string>;
   /** Absent for someone who may not reconfigure the project (a link visitor). */
   onSetRoot?(path: string): void;
   /** Bumped by the parent to open the new-file input from outside the tree
@@ -34,6 +35,8 @@ interface Props {
   newFileKind?: 'file' | 'folder' | 'upload' | 'upload-folder';
   /** Called once the request opened the input. */
   onNewFileHandled?(): void;
+  /** The palette's Rename: this file's row turns into its name field. A new `n` asks again. */
+  renameRequest?: { path: string; n: number } | null;
   /** On another sidebar tab: the tree stays mounted there, out of sight. */
   hidden?: boolean;
   /** A read-only showcase: the tree opens files and changes its view, and nothing else. */
@@ -110,6 +113,8 @@ const FOCUS_WAIT_MS = 3000;
 
 /** The name input: a file or a folder, opened at the top level or inside `dir`. */
 interface Adding { kind: 'file' | 'folder'; dir: string }
+/** A row whose name is being edited in place. */
+interface Renaming { path: string; dir: boolean }
 
 /** What a row being dragged carries, so a drop can tell it from files off the desktop. */
 const DRAG_TYPE = 'application/x-aldine-path';
@@ -169,7 +174,7 @@ type Sent = { kind: 'ok' } | { kind: 'exists' } | { kind: 'unreadable' } | { kin
 /** What the progress row shows, summed over every upload under way. */
 interface Progress { done: number; total: number; fraction: number; name: string }
 
-export default function FileTree({ files, active, rootFile, projectId, branch, onOpen, onCreate, onCreateFolder, onUploaded, onDelete, onRename, onSetRoot, newFileRequest = 0, newFileKind = 'file', onNewFileHandled, hidden = false, readOnly = false, agentMarks, changeMarks, changeNoun = 'checkpoint', after }: Props) {
+export default function FileTree({ files, active, rootFile, projectId, branch, onOpen, onCreate, onCreateFolder, onUploaded, onDelete, onRename, onSetRoot, newFileRequest = 0, newFileKind = 'file', onNewFileHandled, renameRequest, hidden = false, readOnly = false, agentMarks, changeMarks, changeNoun = 'checkpoint', after }: Props) {
   const dialogs = useDialogs();
   const toast = useToast();
   const errorId = useId();
@@ -218,8 +223,10 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
     });
   };
   /** A folder that moves keeps the folders open in it open at the new place. */
-  const rename = async (from: string, to: string) => {
-    if (!(await onRename(from, to))) return false;
+  /** `quiet`: the caller shows the refusal itself (the rename field keeps it under the name). */
+  const rename = async (from: string, to: string, quiet = false): Promise<true | string> => {
+    const done = await onRename(from, to);
+    if (done !== true) { if (!quiet) toast(done, 'error'); return done; }
     setOpenDirs((s) => {
       if (![...s].some((p) => within(p, from))) return s;
       return new Set([...s].map((p) => (within(p, from) ? to + p.slice(from.length) : p)));
@@ -258,12 +265,14 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
 
   // A project with no files of the user's own (the .gitignore every project
   // carries does not count) gets main.tex suggested: that name also makes the
-  // file the typeset root without a further step. Inside a folder the input
-  // starts with the folder's path. Unless a folder is named, that is the one
-  // the open file is in.
+  // file the typeset root without a further step. The row sits in a folder
+  // and its name is typed relative to it; unless a folder is named, that is
+  // the one the open file is in.
   const startAdding = (kind: Adding['kind'] = 'file', dir = parentOf(active ?? '')) => {
     const firstFile = kind === 'file' && !dir && !files.some((f) => f.type === 'file' && !f.path.split('/').pop()!.startsWith('.'));
-    setName(dir ? `${dir}/` : firstFile ? 'main.tex' : '');
+    setRenaming(null);
+    // the name is typed relative to the folder the row sits in
+    setName(firstFile ? 'main.tex' : '');
     setNameError(null);
     setAdding({ kind, dir });
     reveal(dir);
@@ -276,6 +285,16 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
     else startAdding(newFileKind);
     onNewFileHandled?.();
   }, [newFileRequest]);
+  /** Backspace in the empty field moves the row up a folder; the remount's blur must not submit. */
+  const climbing = useRef(false);
+  const climb = () => {
+    if (!adding?.dir) return;
+    climbing.current = true;
+    const up = parentOf(adding.dir);
+    setAdding({ kind: adding.kind, dir: up });
+    reveal(up);
+    requestAnimationFrame(() => { climbing.current = false; });
+  };
   const stopAdding = () => { setAdding(null); setName(''); setNameError(null); };
   /** Where the name input shows: inside its folder, or at the top level
    *  while that folder is not in the tree. */
@@ -284,14 +303,16 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
   // An invalid name keeps the input open with the reason under it, on Enter
   // and on blur alike: closing would throw the typed name away.
   const submit = () => {
-    if (!adding) return;
-    const typed = normalizeEntryPath(name);
-    if (!typed || typed === adding.dir) { stopAdding(); return; }
+    if (!adding || climbing.current) return;
+    const rel = normalizeEntryPath(name);
+    if (!rel) { stopAdding(); return; }
+    // a leading slash names the path from the top
+    const typed = adding.dir && !/^\s*[\\/]/.test(name) ? `${adding.dir}/${rel}` : rel;
     const path = adding.kind === 'file' ? withTexExtension(typed) : typed;
     // A directory with no file in it is not in git and not in the Source
     // view: making it a folder again is fine.
     const taken = adding.kind === 'folder' && files.some((f) => f.type === 'file' && within(f.path, path));
-    const error = entryPathError(name) ?? (taken ? `"${path}" already exists` : null);
+    const error = entryPathError(name.trim().replace(/^[\\/]+/, '')) ?? (taken ? `"${path}" already exists` : null);
     if (error) { setNameError(error); return; }
     stopAdding();
     if (adding.kind === 'folder') {
@@ -499,14 +520,79 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
   const typed = useRef({ text: '', at: 0 });
 
   // ---------- row actions ----------
-  /** Resolves the new path once renamed. */
-  const renameFile = async (path: string): Promise<string | null> => {
-    const to = (await dialogs.prompt({ title: `Rename ${path}`, value: path, confirmLabel: 'Rename', selectFrom: nameStart(path), selectTo: stemEnd(path) }))?.trim();
-    return to && to !== path && (await rename(path, to)) ? to : null;
+  // ---------- rename in the row ----------
+  const [renaming, setRenaming] = useState<Renaming | null>(null);
+  const [newName, setNewName] = useState('');
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const renameInput = useRef<HTMLInputElement | null>(null);
+  /** Set once the field is answered: focus leaving it afterwards (Escape puts
+   *  it back on the row) is not a second answer. */
+  const renameSettled = useRef(false);
+  const startRename = (path: string, dir: boolean) => {
+    stopAdding();
+    renameSettled.current = false;
+    reveal(parentOf(path));
+    setRenaming({ path, dir });
+    setNewName(path.slice(nameStart(path)));
+    setRenameError(null);
   };
-  /** `after`: the row focus moves to once the delete is confirmed. */
-  const deleteFile = async (path: string, after: string | null = null) => {
-    if (!(await dialogs.confirm({ title: `Delete ${path}?`, confirmLabel: 'Delete file', danger: true }))) return;
+  // Once the field is on screen: the tree may have been on another tab, or
+  // the sidebar closed, a moment ago.
+  useEffect(() => {
+    if (!renaming) return;
+    let frame = 0;
+    let tries = 0;
+    const focus = () => {
+      const el = renameInput.current;
+      if (el && el.getClientRects().length) {
+        el.focus();
+        const name = renaming.path.slice(nameStart(renaming.path));
+        el.setSelectionRange(0, renaming.dir ? name.length : stemEnd(name));
+      } else if (tries++ < 30) frame = requestAnimationFrame(focus);
+    };
+    focus();
+    return () => cancelAnimationFrame(frame);
+  }, [renaming]);
+  const stopRename = (refocus: boolean) => {
+    renameSettled.current = true;
+    const was = renaming;
+    setRenaming(null);
+    setRenameError(null);
+    if (refocus && was) focusRow(was.path);
+  };
+  // An invalid name keeps the field open with the reason under it, as the new-file row does.
+  const commitRename = async () => {
+    if (!renaming || renameSettled.current) return;
+    const { path, dir } = renaming;
+    const parent = parentOf(path);
+    const typed = normalizeEntryPath(newName);
+    const to = typed && (parent ? `${parent}/${typed}` : typed);
+    if (!to || to === path) { stopRename(true); return; }
+    const error = entryPathError(newName) ?? (dir && within(to, path) ? `${path} cannot move into a folder inside itself` : null);
+    if (error) { setRenameError(error); return; }
+    // answered while the server decides: a blur meanwhile is not a second answer
+    renameSettled.current = true;
+    const done = await rename(path, to, true);
+    if (done !== true) {
+      // refused (taken, or only the case differs on a disk that ignores case): the typed name stays, with the reason
+      renameSettled.current = false;
+      setRenameError(done);
+      renameInput.current?.focus();
+      return;
+    }
+    setRenaming(null);
+    setRenameError(null);
+    reveal(dir ? to : parentOf(to));
+    setFocusWanted(to);
+  };
+  useEffect(() => {
+    if (!renameRequest || readOnly) return;
+    if (files.some((f) => f.path === renameRequest.path)) startRename(renameRequest.path, false);
+  }, [renameRequest?.n]);
+
+  /** `after`: the row focus moves to once it is deleted. No question: the
+   *  toast that follows has Undo. */
+  const deleteFile = (path: string, after: string | null = null) => {
     if (after) setFocusWanted(after);
     onDelete(path);
   };
@@ -516,9 +602,9 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
     // Only a .tex file can be the main document, and the one that already is
     // needs no offer: project settings uses the same /\.tex$/i test.
     ...(onSetRoot && /\.tex$/i.test(path) && path !== rootFile ? [{ id: 'root', label: 'Set as main document', onSelect: () => onSetRoot(path), testId: 'file-menu-set-root' } as MenuEntry] : []),
-    { id: 'rename', label: 'Rename…', testId: 'file-menu-rename', onSelect: () => { void renameFile(path); } },
+    { id: 'rename', label: 'Rename', testId: 'file-menu-rename', onSelect: () => startRename(path, false) },
     { kind: 'separator' },
-    { id: 'delete', label: 'Delete…', danger: true, testId: 'file-menu-delete', onSelect: () => { void deleteFile(path); } },
+    { id: 'delete', label: 'Delete', danger: true, testId: 'file-menu-delete', onSelect: () => deleteFile(path) },
   ];
 
   const deleteFolder = async (dir: string, after: string | null = null) => {
@@ -544,25 +630,13 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
     if (after) setFocusWanted(after);
     onDelete(dir);
   };
-  /** Resolves the new path once renamed. */
-  const renameFolder = async (dir: string): Promise<string | null> => {
-    const raw = await dialogs.prompt({ title: `Rename ${dir}`, value: dir, confirmLabel: 'Rename', selectFrom: nameStart(dir) });
-    if (raw === null) return null;
-    const to = normalizeEntryPath(raw);
-    if (!to || to === dir) return null;
-    const error = entryPathError(raw) ?? (within(to, dir) ? `${dir} cannot move into a folder inside itself` : null);
-    if (error) { toast(error, 'error'); return null; }
-    if (!(await rename(dir, to))) return null;
-    reveal(to);
-    return to;
-  };
   const folderMenu = useContextMenu({ label: 'Folder actions', testId: 'folder-menu', markTrigger: true });
   const folderActions = (dir: string): MenuEntry[] => [
     { id: 'new-file', label: 'New file in folder…', testId: 'folder-menu-new-file', onSelect: () => startAdding('file', dir) },
     { id: 'new-folder', label: 'New folder in folder…', testId: 'folder-menu-new-folder', onSelect: () => startAdding('folder', dir) },
     { id: 'upload', label: 'Upload files to folder…', testId: 'folder-menu-upload', onSelect: () => chooseUpload(dir) },
     { id: 'upload-folder', label: 'Upload folder to folder…', testId: 'folder-menu-upload-folder', onSelect: () => chooseFolder(dir) },
-    { id: 'rename', label: 'Rename folder…', testId: 'folder-menu-rename', onSelect: () => { void renameFolder(dir); } },
+    { id: 'rename', label: 'Rename folder', testId: 'folder-menu-rename', onSelect: () => startRename(dir, true) },
     { kind: 'separator' },
     { id: 'delete', label: 'Delete folder…', danger: true, testId: 'folder-menu-delete', onSelect: () => { void deleteFolder(dir); } },
   ];
@@ -583,17 +657,16 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
     }
     if (!readOnly && plain && e.key === 'F2') {
       e.preventDefault();
-      void (node.type === 'dir' ? renameFolder(node.path) : renameFile(node.path)).then((to) => {
-        if (!to) return;
-        reveal(parentOf(to));
-        setFocusWanted(to);
-      });
+      startRename(node.path, node.type === 'dir');
       return;
     }
     if (!readOnly && ((plain && e.key === 'Delete') || (e.metaKey && !e.shiftKey && e.key === 'Backspace'))) {
+      // a held key would go on to the next row, and the next
+      if (e.repeat) { e.preventDefault(); return; }
       e.preventDefault();
       const after = rowAfter(node.path);
-      void (node.type === 'dir' ? deleteFolder(node.path, after) : deleteFile(node.path, after));
+      if (node.type === 'dir') void deleteFolder(node.path, after);
+      else deleteFile(node.path, after);
       return;
     }
     if (e.key.length === 1 && e.key !== ' ' && !e.metaKey) {
@@ -629,12 +702,12 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
       const from = e.dataTransfer.getData(DRAG_TYPE);
       if (from) {
         const to = moveTarget(from, dir);
-        if (to && (await rename(from, to))) {
+        if (to && (await rename(from, to)) === true) {
           reveal(dir);
           // A slip of the pointer can move a file: the move says so, and can be taken back.
           toast(`Moved ${to.split('/').pop()} to ${dir ? `${dir}/` : 'the top level'}`, 'ok', {
             label: 'Undo', testId: 'undo-move', key: 'tree-move',
-            onClick: () => { void latest.current.rename(to, from).then((ok) => { if (ok) reveal(parentOf(from)); }); },
+            onClick: () => { void latest.current.rename(to, from).then((ok) => { if (ok === true) reveal(parentOf(from)); }); },
           });
         }
         return;
@@ -685,24 +758,66 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
     };
   };
 
-  const nameInput = (depth: number) => adding && (
-    <div className="tree__new" style={depth ? { paddingLeft: depth * 18 } : undefined}>
-      <input
-        key={`${adding.kind}:${adding.dir}`}
-        autoFocus className="input" spellCheck={false} autoComplete="off"
-        placeholder={adding.kind === 'folder' ? 'figures' : 'chapter.tex'}
-        aria-label={adding.kind === 'folder' ? 'New folder name' : 'New file name'}
-        aria-invalid={nameError ? true : undefined}
-        aria-describedby={nameError ? errorId : undefined}
-        value={name}
-        data-testid={adding.kind === 'folder' ? 'new-folder-name' : 'new-file-name'}
-        onFocus={(e) => { if (adding.dir) { const end = e.target.value.length; e.target.setSelectionRange(end, end); } }}
-        onChange={(e) => { setName(e.target.value); setNameError(null); }}
-        onBlur={submit}
-        onKeyDown={(e) => { if (e.key === 'Enter') submit(); if (e.key === 'Escape') stopAdding(); }}
-      />
-      {nameError && <p id={errorId} className="tree__error" role="alert" data-testid="new-name-error">{nameError}</p>}
+  /** A row being named: the icon and indent of the row it makes or renames, the name a borderless field. */
+  const editRow = (depth: number, icon: ReactNode, field: ReactNode, error: string | null, errorTestId: string, prefix?: string) => (
+    <div className="tree__new">
+      <div className={`tree__item tree__item--editing${error ? ' tree__item--invalid' : ''}`} style={{ paddingLeft: 8 + depth * 18 }}>
+        <span className="tree__chevron" />
+        <span className="tree__icon">{icon}</span>
+        {prefix && <span className="tree__prefix">{prefix}</span>}
+        {field}
+      </div>
+      {error && <p id={errorId} className="tree__error" style={{ paddingLeft: 8 + depth * 18 + 40 }} role="alert" data-testid={errorTestId}>{error}</p>}
     </div>
+  );
+  const nameInput = (depth: number) => adding && editRow(
+    depth,
+    adding.kind === 'folder' ? <IconFolder /> : fileIcon(name.includes('.') ? name : `${name}.tex`, false),
+    <input
+      key={`${adding.kind}:${adding.dir}`}
+      autoFocus className="tree__field" spellCheck={false} autoComplete="off"
+      placeholder={adding.kind === 'folder' ? 'Folder name' : 'name.tex'}
+      title={adding.dir ? `In ${adding.dir}. Backspace in the empty field goes up a folder; a name starting with "/" starts from the top.` : undefined}
+      aria-label={adding.kind === 'folder' ? `New folder name${adding.dir ? ` in ${adding.dir}` : ''}` : `New file name${adding.dir ? ` in ${adding.dir}` : ''}`}
+      aria-invalid={nameError ? true : undefined}
+      aria-describedby={nameError ? errorId : undefined}
+      value={name}
+      data-testid={adding.kind === 'folder' ? 'new-folder-name' : 'new-file-name'}
+      onChange={(e) => { setName(e.target.value); setNameError(null); }}
+      onBlur={submit}
+      onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing) return;
+        if (e.key === 'Enter') submit();
+        if (e.key === 'Escape') stopAdding();
+        // one folder per press: a held key would run to the top
+        if (e.key === 'Backspace' && !name && adding.dir) { e.preventDefault(); if (!e.repeat) climb(); }
+      }}
+    />,
+    nameError, 'new-name-error',
+    // outside its folder (the Source view hides it): the field says where the entry goes
+    adding.dir && inputDir !== adding.dir ? `${adding.dir}/` : undefined,
+  );
+  const renameRow = (node: TreeNode, depth: number) => editRow(
+    depth,
+    node.type === 'dir' ? <IconFolder /> : fileIcon(node.path, node.path === rootFile),
+    <input
+      ref={renameInput}
+      className="tree__field" spellCheck={false} autoComplete="off"
+      aria-label={`Rename ${node.path}`}
+      aria-invalid={renameError ? true : undefined}
+      aria-describedby={renameError ? errorId : undefined}
+      value={newName}
+      data-testid="tree-rename-input"
+      data-own-escape=""
+      onChange={(e) => { setNewName(e.target.value); setRenameError(null); }}
+      onBlur={() => { void commitRename(); }}
+      onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing) return;
+        if (e.key === 'Enter') { e.preventDefault(); void commitRename(); }
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); stopRename(true); }
+      }}
+    />,
+    renameError, 'rename-error',
   );
 
   const renderNode = (node: TreeNode, depth: number, pos: number, size: number): JSX.Element => {
@@ -714,7 +829,7 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
       const inputHere = !!adding && open && inputDir === node.path;
       return (
         <div key={node.path}>
-          <div className="tree__row" {...dropTarget(node.path)}>
+          {renaming?.path === node.path ? renameRow(node, depth) : <div className="tree__row" {...dropTarget(node.path)}>
             <button
               className={`tree__item tree__dir ${dropDir === node.path ? 'tree__item--drop' : ''}`} style={{ paddingLeft: pad }} onClick={() => toggle(node.path)}
               data-testid={`dir-${node.path}`} title={node.path} aria-expanded={open}
@@ -727,7 +842,7 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
               {!open && <ChangeMark kind={folderChange(changeMarks, node.path)} noun={changeNoun} folder />}
             </button>
             {!readOnly && rowMenu(node)}
-          </div>
+          </div>}
           {open && (
             <div role="group">
               {inputHere && nameInput(depth + 1)}
@@ -743,6 +858,7 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
         </div>
       );
     }
+    if (renaming?.path === node.path) return <div key={node.path}>{renameRow(node, depth)}</div>;
     return (
       <div key={node.path} className={`tree__row ${active === node.path ? 'tree__row--active' : ''}`} {...dropTarget(parentOf(node.path))}>
         <button

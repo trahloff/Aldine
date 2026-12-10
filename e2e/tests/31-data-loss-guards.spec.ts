@@ -58,7 +58,7 @@ test.describe('guards against losing work', () => {
 
       await a.getByTestId('tree-add').click();
       await a.getByTestId('new-file').click();
-      await a.locator('input[placeholder="chapter.tex"]').fill('chapter2.tex');
+      await a.locator('input[placeholder="name.tex"]').fill('chapter2.tex');
       await a.keyboard.press('Enter');
       await expect(a.getByTestId('file-chapter2.tex')).toBeVisible();
       await expect(b.getByTestId('file-chapter2.tex'), 'the other tab lists the new file').toBeVisible({ timeout: 10_000 });

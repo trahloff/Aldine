@@ -292,6 +292,91 @@ test.describe('search, sort and filters', () => {
   });
 });
 
+test.describe('the stack above the shelf', () => {
+  test('the filter sits under the title in every view, and a first visit, with nothing to filter, has none', async ({ page, request }) => {
+    const id = await createProject(request, 'Filter Place Paper');
+    try {
+      await page.goto('/');
+      await expect(page.getByTestId(`project-card-${id}`)).toBeVisible();
+      const top = async () => Math.round((await page.getByTestId('home-filter').boundingBox())!.y);
+      const title = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
+      const onAll = await top();
+      expect(onAll - (title.y + title.height)).toBeLessThanOrEqual(16);
+      await page.getByTestId('open-trash').click();
+      await expect(page.getByTestId('open-trash')).toHaveAttribute('aria-current', 'page');
+      expect(await top()).toBe(onAll);
+
+      // nothing anywhere: no filter, no sort, the starting points under the one title
+      await page.route(/\/api\/projects(\?archived=1)?$/, (route) => (route.request().method() === 'GET' ? route.fulfill({ json: [] }) : route.continue()));
+      await page.route(/\/api\/projects\/trash$/, (route) => route.fulfill({ json: [] }));
+      await page.evaluate(() => sessionStorage.clear());
+      await page.goto('/');
+      await expect(page.getByTestId('projects-empty')).toBeVisible();
+      await expect(page.getByTestId('home-filter')).toBeHidden();
+      await expect(page.getByTestId('sort-menu')).toHaveCount(0);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Projects');
+      await expect(page.getByTestId('projects-empty').getByRole('heading', { level: 2 })).toHaveText('Start your first project');
+      // More templates is a way in, drawn like Blank; the ways to bring a project over are buttons
+      await expect(page.getByTestId('start-more-item')).toHaveClass(/sheet--blank/);
+      expect(await page.getByTestId('empty-import-zip').evaluate((el) => el.tagName + Math.round(el.getBoundingClientRect().height))).toBe('BUTTON32');
+
+      // something in the trash: the filter is back, as the way to it
+      await page.unroute(/\/api\/projects\/trash$/);
+      await request.delete(`/api/projects/${id}`);
+      await page.reload();
+      await expect(page.getByTestId('projects-empty')).toBeVisible();
+      await expect(page.getByTestId('open-trash')).toBeVisible();
+    } finally { await cleanup(request, id); }
+  });
+
+  test('a load that fails keeps the filter as last shown, and puts what the server said under Details', async ({ page, request }) => {
+    const id = await createProject(request, 'Kept Filter Paper');
+    try {
+      await request.delete(`/api/projects/${id}`);
+      await page.goto('/');
+      await expect(page.getByTestId('open-trash').locator('.home-filter__count')).toBeVisible();
+      const filter = await page.getByTestId('home-filter').innerText();
+      await page.route(/\/api\/projects$/, (route) => route.fulfill({ status: 503, json: { error: 'down for maintenance' } }));
+      // the list kept for the tab would answer first; the filter's own memory stays
+      await page.evaluate(() => { for (const k of Object.keys(sessionStorage)) if (k.startsWith('aldine.home.list')) sessionStorage.removeItem(k); });
+      await page.reload();
+      const alert = page.getByTestId('projects-error');
+      await expect(alert.getByRole('heading')).toHaveText('Couldn’t load your projects');
+      await expect(alert).toContainText('The server couldn’t send the list.');
+      await expect(alert.locator('details')).not.toHaveAttribute('open');
+      await alert.getByText('Details').click();
+      await expect(alert.locator('details')).toContainText('The server answered: down for maintenance.');
+      expect(await page.getByTestId('home-filter').innerText()).toBe(filter);
+      // the colophon rests at the bottom of the window, not under the message
+      const colophon = (await page.getByTestId('colophon').boundingBox())!;
+      expect(colophon.y + colophon.height).toBeGreaterThan(900 - 4);
+    } finally { await cleanup(request, id); }
+  });
+
+  test('a failed typeset is said in the meta line, not drawn on the page', async ({ page, request }) => {
+    const id = await createProject(request, 'Failing Meta Paper');
+    try {
+      await page.route(/\/api\/projects$/, async (route) => {
+        if (route.request().method() !== 'GET') return route.continue();
+        const list = (await (await route.fetch()).json()) as { id: string; compile?: unknown }[];
+        await route.fulfill({ json: list.map((p) => (p.id === id ? { ...p, compile: { status: 'error', errors: 3, at: new Date().toISOString(), branch: 'main' } } : p)) });
+      });
+      await page.goto('/');
+      const card = page.getByTestId(`project-card-${id}`);
+      await expect(card.locator('.sheet__meta').getByTestId(`compile-error-${id}`)).toHaveText(/^3 errors/);
+      await expect(card.locator('.sheet__paper .sheet__status')).toHaveCount(0);
+      // the count and the time both fit: nothing cut off at the edge
+      expect(await card.locator('.sheet__meta').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await expect(card.locator('.sheet__when')).toBeVisible();
+      // the "…" on the paper is the same dark chip in both themes
+      await card.hover();
+      const more = page.getByTestId(`project-menu-${id}`);
+      await expect(more).toHaveCSS('background-color', 'rgba(27, 27, 29, 0.72)');
+      await expect(more).toHaveCSS('width', '24px');
+    } finally { await cleanup(request, id); }
+  });
+});
+
 test.describe('loading', () => {
   test('a failed load says why, offers Try again, and the list comes back', async ({ page, request }) => {
     const id = await createProject(request, 'Back Again Paper');
@@ -312,6 +397,13 @@ test.describe('loading', () => {
 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('the search field is a 44px touch target', async ({ page }) => {
+    await page.goto('/');
+    const field = page.locator('.home-search');
+    await expect(field).toBeVisible();
+    expect(Math.round((await field.boundingBox())!.height)).toBe(44);
+  });
 
   test('a long press opens the project menu as a sheet from the bottom, without key hints', async ({ page, request }) => {
     const id = await createProject(request, 'Long Press Paper');

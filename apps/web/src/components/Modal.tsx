@@ -29,7 +29,7 @@ interface Props {
   testId?: string;
   /** Extra class on the panel, for a dialog that sets its own size. */
   className?: string;
-  /** Where focus goes on open: the first control, the panel itself (a sheet opened by touch, where a ring on its
+  /** Where focus goes on open: the first control that is not an inline link, the panel itself (a sheet opened by touch, where a ring on its
    *  first row would read as a selection), or a given element (an input's text is selected). */
   initialFocus?: 'first' | 'panel' | RefObject<HTMLElement | null>;
   /** False while the dialog shows something it cannot show again (a token, a
@@ -99,7 +99,10 @@ export default function Modal({ onClose, children, label, size = 'm', title, clo
       panel?.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])') ?? [],
     ).filter((el) => !el.closest('[hidden], [inert]') && el.getClientRects().length > 0);
     const chosen = typeof initialFocus === 'object' ? initialFocus.current : null;
-    (chosen ?? (initialFocus === 'panel' ? null : focusables()[0]) ?? panel)?.focus({ preventScroll: true });
+    // never an inline link: a ring around a sentence's link reads as a selection
+    const inline = (el: HTMLElement) => (el instanceof HTMLAnchorElement && !el.classList.contains('btn')) || el.classList.contains('text-link');
+    const first = focusables().find((el) => !inline(el));
+    (chosen ?? (initialFocus === 'panel' ? null : first) ?? panel)?.focus({ preventScroll: true });
     if (chosen instanceof HTMLInputElement) chosen.select();
 
     const onKey = (e: KeyboardEvent) => {
@@ -117,6 +120,14 @@ export default function Modal({ onClose, children, label, size = 'm', title, clo
       const items = focusables();
       if (!items.length) { e.preventDefault(); return; }
       const first = items[0], last = items[items.length - 1];
+      // Focus that fell out (onto the page, when the control holding it went
+      // away) comes back in at the end Tab is heading for.
+      const active = document.activeElement;
+      if (!active || active === document.body || !panel?.contains(active)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+        return;
+      }
       // the panel itself holds focus after initialFocus="panel": Tab goes in,
       // to the first control of the body (past a header's close), Shift+Tab wraps to the end
       if (document.activeElement === panel) {
@@ -130,11 +141,37 @@ export default function Modal({ onClose, children, label, size = 'm', title, clo
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     };
+    // Focus that moves out of the top dialog is brought back: to the panel when
+    // it dropped onto the page, to the first control when the page behind took
+    // it. Only the app's own page counts: what others put into body (a password
+    // manager's overlay) keeps focus, and so do menus, sheets, toasts and other
+    // dialogs drawn over this one.
+    const appRoot = document.getElementById('root');
+    const behind = (el: Element) => !!appRoot?.contains(el) && !panel?.contains(el)
+      && !el.closest('.menu--floating, .action-sheet, .toasts, [role="dialog"], [role="alertdialog"]');
+    const onFocusIn = (e: FocusEvent) => {
+      if (openStack[openStack.length - 1] !== id || !panel?.isConnected) return;
+      if (e.target instanceof Element && behind(e.target)) (focusables()[0] ?? panel).focus({ preventScroll: true });
+    };
+    let dropped = 0;
+    const onFocusOut = (e: FocusEvent) => {
+      if (e.relatedTarget) return;
+      cancelAnimationFrame(dropped);
+      dropped = requestAnimationFrame(() => {
+        if (openStack[openStack.length - 1] !== id || !panel?.isConnected) return;
+        if (document.hasFocus() && (!document.activeElement || document.activeElement === document.body)) panel.focus({ preventScroll: true });
+      });
+    };
     document.addEventListener('keydown', onKey, true);
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', onFocusOut);
     return () => {
       const at = openStack.indexOf(id);
       if (at >= 0) openStack.splice(at, 1);
+      cancelAnimationFrame(dropped);
       document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', onFocusOut);
       returnFocus.current?.focus?.();
     };
   }, []);

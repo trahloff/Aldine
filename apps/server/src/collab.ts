@@ -749,10 +749,52 @@ export function evictTree(projectId: string, branch: string, dir: string, files:
   bumpFilesSignal(projectId, branch);
 }
 
+/**
+ * What a deleted or renamed file's doc held, for a while. When the file comes
+ * back (Undo, a revert, a pull) its doc loads from this state, the one the
+ * clients that had it open still hold: seeded from the restored text instead,
+ * the doc would be new to them and a reconnect would merge it with theirs,
+ * doubling the text.
+ */
+const graves = new Map<string, { state: Uint8Array; at: number }>();
+const GRAVE_MS = 24 * 60 * 60 * 1000;
+const GRAVES_MAX = 500;
+function bury(name: string, doc: Y.Doc | undefined): void {
+  const state = doc ? Y.encodeStateAsUpdate(doc) : readSnapshot(name);
+  if (!state) return;
+  graves.delete(name);
+  graves.set(name, { state, at: Date.now() });
+  const now = Date.now();
+  for (const [n, g] of graves) if (graves.size > GRAVES_MAX || now - g.at > GRAVE_MS) graves.delete(n); else break;
+}
+
+/** Files of the branch back on disk since their doc was dropped: their doc
+ *  state is put back and the tombstone lifted, so the editor reconnects to
+ *  them at once. A path whose doc has started afresh since keeps that one. */
+function reviveDocs(projectId: string, branch: string): void {
+  for (const [name, g] of [...graves]) {
+    const parsed = parseDocName(name);
+    if (!parsed || parsed.projectId !== projectId || parsed.branch !== branch) continue;
+    let abs: string;
+    try { abs = safeJoin(branchDir(projectId, branch), parsed.filePath); } catch { graves.delete(name); continue; }
+    if (!fs.existsSync(abs)) continue;
+    graves.delete(name);
+    if (!hocuspocus.documents.has(name) && !fs.existsSync(snapPath(name))) {
+      try {
+        fs.mkdirSync(YJS_DIR, { recursive: true });
+        replaceFileDurable(snapPath(name), g.state);
+        lastSnapshot.delete(name);
+      } catch (err) { console.error('[collab] snapshot restore failed', (err as Error).message); }
+    }
+    untombstone(name);
+  }
+}
+
 function dropDoc(name: string): void {
   tombstone(name);
   lastWritten.delete(name);
   crlfDocs.delete(name);
+  bury(name, hocuspocus.documents.get(name) as Y.Doc | undefined);
   deleteSnapshot(name); // file deleted/renamed → drop its collab snapshot so a re-create starts clean
   const doc = hocuspocus.documents.get(name) as (Y.Doc & { destroy?: () => void }) | undefined;
   if (doc) {
@@ -1352,6 +1394,7 @@ function shownInEditor(doc: Y.Doc): boolean {
  * loaded doc or, for a file no editor has loaded, in its snapshot.
  */
 export function refreshBranchDocsFromDisk(projectId: string, branch: string, changed?: string[], opts: { agent?: Map<string, string | Buffer | null> } = {}): void {
+  reviveDocs(projectId, branch);
   bumpFilesSignal(projectId, branch); // every caller just changed the branch on disk
   if (changed) markPathsChanged(projectId, branch, changed);
   else markTreeChanged(projectId, branch);

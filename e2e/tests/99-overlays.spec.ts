@@ -15,15 +15,20 @@ test.describe('dialog sizes', () => {
   test('a confirmation is a small alert at the optical centre, with two equal answers', async ({ page, request }) => {
     const id = await createPaperProject(request, 'Overlay Alert');
     try {
+      // a folder's delete asks (a file's has Undo instead)
       await page.setViewportSize({ width: 1440, height: 900 });
       await openProject(page, id);
-      await page.getByTestId('file-references.bib').hover();
-      await page.getByTestId('row-menu-references.bib').click();
-      await page.getByTestId('file-menu-delete').click();
+      await page.getByTestId('tree-add').click();
+      await page.getByTestId('new-folder').click();
+      await page.keyboard.type('drafts');
+      await page.keyboard.press('Enter');
+      await page.getByTestId('dir-drafts').hover();
+      await page.getByTestId('row-menu-drafts').click();
+      await page.getByTestId('folder-menu-delete').click();
       const dialog = page.getByTestId('app-dialog');
       await expect(dialog).toBeVisible();
       await expect(dialog).toHaveAttribute('role', 'dialog');
-      await expect(dialog).toHaveAccessibleName(/references\.bib/);
+      await expect(dialog).toHaveAccessibleName(/drafts/);
       const d = await box(page, '[data-testid="app-dialog"]');
       expect(Math.round(d.w)).toBe(360);
       // centred, a little above the middle
@@ -35,7 +40,7 @@ test.describe('dialog sizes', () => {
       expect(Math.abs(cancel.w - confirm.w)).toBeLessThanOrEqual(1);
       await page.keyboard.press('Escape');
       await expect(dialog).toHaveCount(0);
-      await expect(page.getByTestId('file-references.bib')).toBeVisible();
+      await expect(page.getByTestId('dir-drafts')).toBeVisible();
     } finally { await cleanup(request, id); }
   });
 

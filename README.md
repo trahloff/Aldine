@@ -175,7 +175,7 @@ name: aldine
 
 services:
   app:
-    image: ghcr.io/trahloff/aldine-app:${ALDINE_VERSION:-1.26.0}
+    image: ghcr.io/trahloff/aldine-app:${ALDINE_VERSION:-1.27.0}
     ports:
       - "8080:3000"
     volumes:
@@ -186,7 +186,7 @@ services:
     restart: unless-stopped
 
   compiler:
-    image: ghcr.io/trahloff/aldine-compiler:${ALDINE_VERSION:-1.26.0}${ALDINE_TEXLIVE:-}
+    image: ghcr.io/trahloff/aldine-compiler:${ALDINE_VERSION:-1.27.0}${ALDINE_TEXLIVE:-}
     volumes:
       - aldine-data:/data
     # The compiler runs untrusted LaTeX. Keep this block.
@@ -219,7 +219,7 @@ fixes the volume names, which is what lets you switch compose files later and
 what `deploy/backup.sh` looks for.
 
 - **You are pinned to a version.** The block above says
-  `${ALDINE_VERSION:-1.26.0}`, so a fresh copy installs the current release and
+  `${ALDINE_VERSION:-1.27.0}`, so a fresh copy installs the current release and
   nothing under a running install changes on its own. To upgrade, read the
   [CHANGELOG](CHANGELOG.md), back up (`deploy/backup.sh`), write the new
   version into a `.env` file next to `docker-compose.yml`, then pull:
@@ -269,7 +269,7 @@ what `deploy/backup.sh` looks for.
         image: aldine-compiler-local
         build:
           dockerfile_inline: |
-            FROM ghcr.io/trahloff/aldine-compiler:1.26.0
+            FROM ghcr.io/trahloff/aldine-compiler:1.27.0
             RUN tlmgr install pgfplots tikz-cd
     ```
     Bump the `FROM` tag when you bump `ALDINE_VERSION`. Compose builds the
@@ -614,6 +614,13 @@ create. With accounts on, each person can also add repositories only they
 see, such as letters with their own address, under Account settings →
 Personal templates. Layout, manifest fields, placeholders and
 private-repository tokens: [templates/README.md](templates/README.md).
+
+## Citing Aldine
+
+If Aldine helped with your paper or thesis, a line in the acknowledgements
+("Written in Aldine, https://aldine.dev") is the simplest thanks. To cite the
+software itself, use "Cite this repository" on GitHub; it reads
+[`CITATION.cff`](CITATION.cff).
 
 ## License
 

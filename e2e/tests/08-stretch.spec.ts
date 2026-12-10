@@ -123,12 +123,13 @@ test.describe('deepened features', () => {
       await page.keyboard.press(process.platform === 'darwin' ? 'Meta+k' : 'Control+k');
       await page.getByTestId('palette-input').fill('rename');
       await page.getByTestId('palette-item-rename-file').click();
-      // the name is selected up to the extension, ready to be typed over
-      const input = page.getByTestId('dialog-input');
+      // the file's row becomes its name field, the name selected up to the extension
+      const input = page.getByTestId('tree-rename-input');
+      await expect(input).toBeFocused();
       await expect(input).toHaveValue('main.tex');
       expect(await input.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([0, 4]);
-      await input.fill('renamed.tex');
-      await page.getByTestId('dialog-confirm').click();
+      await page.keyboard.type('renamed');
+      await page.keyboard.press('Enter');
       await expect(page.getByTestId('file-renamed.tex')).toBeVisible({ timeout: 10_000 });
     } finally {
       await cleanup(request, id);

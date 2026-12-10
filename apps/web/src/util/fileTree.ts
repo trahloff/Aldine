@@ -193,7 +193,9 @@ const isReserved = (seg: string) => {
 export function entryPathError(raw: string): string | null {
   const p = raw.trim();
   if (!p) return 'Enter a name';
-  if (/^[\\/]/.test(p) || /^[A-Za-z]:/.test(p)) return 'Use a path inside the project, without a leading slash';
+  if (/^[\\/]/.test(p)) return 'Use a path inside the project, without a leading slash';
+  // read as a Windows drive, so refused like the server refuses it
+  if (/^[A-Za-z]:/.test(p)) return `Names cannot start with "${p.slice(0, 2)}"`;
   if (p.includes('\0')) return 'Names cannot contain a null character';
   if (p.includes('..')) return 'Names cannot contain ".."';
   const segs = p.split(/[\\/]/).filter((s) => s !== '' && s !== '.');

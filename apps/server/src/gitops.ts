@@ -8,6 +8,7 @@ import { repoDir, branchDir, git, readMeta, removeTree } from './store.js';
 import { spawn } from 'node:child_process';
 import { BRANCH_RE, isHiddenPath } from './util.js';
 import { noteStorageChanged } from './storage.js';
+import { assertGitSafe, gitHardeningArgs } from './gitguard.js';
 import { stripAttestation } from './attestation.js';
 
 export interface BranchInfo { name: string; current?: boolean; head: string; message: string; date: string }
@@ -387,11 +388,18 @@ export async function commitRemovalHeld(id: string, branch: string, rel: string,
   return commitPathsHeld(id, branch, gone, message, author);
 }
 
+/** Whether git ignores `rel` on the branch: its deletion can never be committed, so never reverted. */
+export async function isIgnored(id: string, branch: string, rel: string): Promise<boolean> {
+  const dir = await ensureWorktree(id, branch);
+  return (await git(dir).checkIgnore([rel])).length > 0;
+}
+
 /** One git invocation with stdin and extra env — the plumbing below needs
  *  both, which simple-git's raw() does not offer. */
 function gitPlumb(dir: string, args: string[], opts: { input?: string | Buffer; env?: Record<string, string> } = {}): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = execFile('git', args, { cwd: dir, env: { ...process.env, ...opts.env }, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
+    try { assertGitSafe(dir); } catch (err) { reject(err); return; }
+    const child = execFile('git', [...gitHardeningArgs(), ...args], { cwd: dir, env: { ...process.env, ...opts.env }, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
       if (err) reject(new Error(`git ${args[0]} failed: ${String(stderr || err.message).trim()}`));
       else resolve(stdout);
     });
@@ -1552,7 +1560,8 @@ export async function pullFromRemote(id: string, remoteBranch: string, tokenUrl:
 export function archiveZip(id: string, branch: string, treeish: string = branch): Promise<Buffer> {
   if (!BRANCH_RE.test(branch)) return Promise.reject(new Error('bad branch name'));
   return new Promise((resolve, reject) => {
-    const child = spawn('git', ['archive', '--format=zip', treeish], { cwd: repoDir(id) });
+    try { assertGitSafe(repoDir(id)); } catch (err) { reject(err); return; }
+    const child = spawn('git', [...gitHardeningArgs(), 'archive', '--format=zip', treeish], { cwd: repoDir(id) });
     const chunks: Buffer[] = [];
     let err = '';
     child.stdout.on('data', (c: Buffer) => chunks.push(c));
@@ -1575,7 +1584,8 @@ export async function workingTreeId(id: string, branch: string): Promise<string>
   // core.symlinks=false as in store.git(): a link checked out as a plain file
   // keeps its link entry, as a commit records it.
   const run = (args: string[]) => new Promise<string>((resolve, reject) => {
-    execFile('git', ['-c', 'core.symlinks=false', ...args], { cwd: dir, env: { ...process.env, GIT_INDEX_FILE: index } }, (err, out, errOut) => (err ? reject(new Error(String(errOut).trim() || err.message)) : resolve(String(out).trim())));
+    try { assertGitSafe(dir); } catch (err) { reject(err); return; }
+    execFile('git', ['-c', 'core.symlinks=false', ...gitHardeningArgs(), ...args], { cwd: dir, env: { ...process.env, GIT_INDEX_FILE: index } }, (err, out, errOut) => (err ? reject(new Error(String(errOut).trim() || err.message)) : resolve(String(out).trim())));
   });
   try {
     await run(['read-tree', 'HEAD']);

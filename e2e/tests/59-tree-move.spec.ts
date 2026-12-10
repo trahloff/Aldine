@@ -32,9 +32,10 @@ test.describe('moving folders and files in the file tree', () => {
       await expect(page.getByTestId('active-file')).toHaveText('chapters/intro.tex');
 
       await folderMenu(page, 'chapters', 'rename');
-      await expect(page.getByTestId('dialog-title')).toHaveText('Rename chapters');
-      await page.getByTestId('dialog-input').fill('parts');
-      await page.getByTestId('dialog-confirm').click();
+      const input = page.getByTestId('tree-rename-input');
+      await expect(input).toHaveValue('chapters');
+      await input.fill('parts');
+      await input.press('Enter');
 
       await expect(page.getByTestId('dir-parts')).toBeVisible();
       await expect(page.getByTestId('dir-chapters')).toHaveCount(0);
@@ -46,9 +47,10 @@ test.describe('moving folders and files in the file tree', () => {
 
       // moving it into a folder inside itself is refused before the request
       await folderMenu(page, 'parts', 'rename');
-      await page.getByTestId('dialog-input').fill('parts/old/parts');
-      await page.getByTestId('dialog-confirm').click();
-      await expect(page.locator('.toast').filter({ hasText: 'parts cannot move into a folder inside itself' })).toBeVisible();
+      await input.fill('parts/old/parts');
+      await input.press('Enter');
+      await expect(page.getByTestId('rename-error')).toHaveText('parts cannot move into a folder inside itself');
+      await input.press('Escape');
       await expect(page.getByTestId('dir-parts')).toBeVisible();
     } finally { await cleanup(request, id); }
   });
@@ -172,8 +174,8 @@ test.describe('moving folders and files in the file tree', () => {
       // a folder rename carries the comments of the files inside it
       await page.getByTestId('tab-files').click();
       await folderMenu(page, 'sections', 'rename');
-      await page.getByTestId('dialog-input').fill('parts');
-      await page.getByTestId('dialog-confirm').click();
+      await page.getByTestId('tree-rename-input').fill('parts');
+      await page.getByTestId('tree-rename-input').press('Enter');
       await expect(page.getByTestId('active-file')).toHaveText('parts/chapter2.tex');
       await expect.poll(() => fileOf(plain)).toBe('parts/chapter2.tex');
       await expect(page.locator('.cm-comment-range').filter({ hasText: 'second' })).toHaveCount(1);

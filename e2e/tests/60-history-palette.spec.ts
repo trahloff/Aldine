@@ -175,4 +175,52 @@ test.describe('command palette', () => {
       await cleanup(request, id);
     }
   });
+
+  test('starts with Recent and Suggested, marks what matched, and shows icons, key caps and details', async ({ page, request }) => {
+    const id = await createProject(request, 'Palette Shape');
+    try {
+      await put(request, id, 'main', 'chapters/intro.tex', 'Intro\n');
+      await openProject(page, id);
+      const list = page.getByRole('listbox', { name: 'Results' });
+      const groups = () => list.getByRole('group').evaluateAll((els) => els.map((g) => g.querySelector('.palette__label')!.textContent));
+
+      // nothing run yet: the suggested verbs, and no setting toggled from a sentence
+      await page.getByTestId('palette-open').click();
+      await expect.poll(groups).toEqual(['Suggested']);
+      await expect(page.getByTestId('palette-item-typeset')).toBeVisible();
+      await expect(page.getByTestId('palette-item-share')).toBeVisible();
+      await expect(page.getByTestId('palette-item-spell')).toHaveCount(0);
+      await expect(page.getByTestId('palette-item-auto')).toHaveCount(0);
+      // a row per result with its glyph; the shortcut is a key cap
+      await expect(page.getByTestId('palette-item-typeset').locator('.palette__icon svg')).toHaveCount(1);
+      await expect(page.getByTestId('palette-item-typeset').locator('kbd.palette__hint')).not.toBeEmpty();
+      expect(Math.round((await page.getByTestId('palette-item-typeset').boundingBox())!.height)).toBe(36);
+      await expect(page.getByTestId('command-palette').locator('.palette__foot')).toContainText('to run');
+
+      // typed: what matched is in bold, a qualifier sits apart from the verb
+      await page.getByTestId('palette-input').fill('jump to source');
+      await expect(page.getByTestId('palette-item-jump-source').locator('.palette__title')).toHaveText('Jump to source');
+      await expect(page.getByTestId('palette-item-jump-source').locator('.palette__match')).toHaveText('Jump to source');
+      await expect(page.getByTestId('palette-item-jump-source').locator('.palette__detail')).toHaveText('From the middle of the PDF');
+      await page.getByTestId('palette-input').fill('spell');
+      await expect(page.getByTestId('palette-item-spell')).toBeVisible();
+      await page.getByTestId('palette-input').fill('intro');
+      await expect(page.getByTestId('palette-item-open-chapters/intro.tex').locator('.palette__match')).toHaveText('intro');
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('active-file')).toHaveText('chapters/intro.tex');
+
+      // what was chosen leads the next time; the open file is already on screen
+      await palette(page, 'show history');
+      await page.keyboard.press('Enter');
+      await page.getByTestId('palette-open').click();
+      await expect.poll(groups).toEqual(['Recent', 'Suggested']);
+      const recent = list.getByRole('group', { name: 'Recent' }).getByRole('option');
+      await expect(recent).toHaveCount(2);
+      await expect(recent.nth(0)).toHaveAttribute('data-testid', 'palette-item-show-history');
+      await expect(recent.nth(1)).toHaveAttribute('data-testid', 'palette-item-open-main.tex');
+      await expect(list.getByRole('group', { name: 'Suggested' }).getByTestId('palette-item-show-history'), 'listed once').toHaveCount(0);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
 });

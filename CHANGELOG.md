@@ -8,6 +8,115 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ## [Unreleased]
 
 ### Added
+- `CITATION.cff` and a "Citing Aldine" section in the README, so GitHub offers "Cite this repository" and each release can get a Zenodo DOI.
+
+### Changed
+- GitHub's **Create a token** link opens the **fine-grained** token page
+  with Administration, Contents and Pull requests (read and write) and
+  organisation Members (read) filled in, and says to pick the account or
+  organisation your papers live under as resource owner. A classic token
+  with the repo scope, which reaches every repository of the account and
+  its organisations, is the second link.
+- The command palette, from the 2026-12 design audit, reads like a search: a larger
+  field with the magnifier, 36px rows with an icon for each file, project
+  and command, the letters that matched in bold, shortcuts as key caps, and
+  a list that stops on a whole row and fades when there is more. Before
+  anything is typed it shows **Recent** (what you last chose there, then the
+  other open files) and **Suggested** (Typeset, Search, New file, History,
+  Share, Download PDF); settings toggles appear once you type. Titles are a
+  verb and its object, with any qualifier set apart ("Jump to source", "From
+  the middle of the PDF"), and words may be split between the two.
+- Files are renamed in their own row of the tree, from its menu, F2 or the
+  palette: the name becomes a field with the extension left unselected,
+  Enter or leaving the field renames, Escape keeps the old name, and a name
+  the server would refuse keeps the field open with the reason. **New file**
+  and **New folder** open the same kind of row inside the folder, at its
+  depth and with the file's icon, and the name is typed without the folder.
+  Backspace in the empty field moves the row up a folder, and a name that
+  starts with "/" is taken from the top of the project.
+- Deleting a file no longer asks first when it can be undone: the toast
+  that follows has **Undo**. A file git ignores, or one too large to keep
+  with manual commits, is deleted only after asking, and so is a folder.
+  The palette never lists delete, rename or Make a copy before anything is
+  typed, so ⌘K then Enter cannot run them.
+- About Aldine is laid out as an About panel: the wordmark, the version and
+  build, and the licence, centred; it opens with **Get the source** focused,
+  never the licence link. Dialogs never put the first focus on a link inside
+  a sentence.
+- Connect Claude or ChatGPT shows the Claude Code command on one line that
+  scrolls, with its copy button inside the well, opens with **Done**
+  focused, and links to connections and tokens from its first sentence.
+- The comment composer labels the suggestion field **Replace with** and
+  marks it with a green edge, strikes through the quoted text once
+  something replaces it, and both fields start at two lines and grow with
+  the text.
+
+- Home and sign-in, from the December 2026 design audit:
+  - The project list is one stack under **Projects**: the filter sits 12px
+    under the title in every view, so it no longer jumps when you open the
+    trash. Invitations and the review threads that wait on you follow as
+    one **Needs your attention** list with an initial, the project in bold
+    and the answer buttons on the right (on a phone, under the sentence as
+    two large buttons). Section headings are larger and rows sit further
+    apart.
+  - A failed typeset is said in red in the meta line, above the time,
+    instead of a pill on the page, and the "…" on a page is a dark chip in
+    both themes.
+  - A first visit, with no projects and nothing shared, archived or in the
+    trash, shows no filter or sort. **Start your first project** is a
+    section under the title, the presentation starter is centred,
+    **More templates…** is a dashed page like Blank, and **Bring a project
+    over** is a row of buttons: Import a ZIP from Overleaf and Clone from
+    each host the server offers.
+  - While the list loads, or when it fails to load, the filter keeps the
+    segments and counts it last showed. A failed load is a centred message
+    with **Try again**; what the server answered is under **Details**. On a
+    short page the footer rests at the bottom of the window.
+  - The sign-in card is 360px wide and sits near the top, so switching to
+    sign-up or showing an error grows it downward. **Forgot password?** is
+    in the password row, and **Need an account? Sign up** is one line under
+    the button. A wrong password marks the field, links it to the message
+    and selects it for retyping. On a phone the form is the page, without a
+    card around it.
+  - The 404 page, the error page and "Administrator access required" show
+    the wordmark and keep the title, sentence and button together.
+  - New project: every page in a row stands on one line, so the names
+    below line up; Blank takes its row's page size and is drawn dashed. The
+    chosen template is a ring on its page. Tiles show three lines of
+    description and no licence; the footer says the licence of the one
+    chosen. The footer is one row: the name field, what Create starts from,
+    then Cancel and Create at 32px.
+
+### Fixed
+- Publish to GitHub with a **fine-grained token** offers the owner the
+  token can create repositories in. A fine-grained token acts for one
+  resource owner: when its private repositories all belong to one account or
+  organisation, only that owner is listed and chosen, so an organisation
+  appears even without the organisation permission Members: read, and the
+  personal account is no longer offered when the token cannot use it. When
+  the owner cannot be told, the dialog says what an organisation needs. A
+  refused repository creation (403) gives the host's own reason, and a 404
+  names the owner that was not found or that the token cannot act for.
+- The Publish dialog's **Publish as owner/repo** button stays inside the
+  dialog with a long repository name: the label is cut short with an
+  ellipsis, the whole of it in the tooltip, and Cancel stays in view.
+- Visual mode: theorem numbers follow the preamble again when a collaborator removes `\begin{document}` or the root file's theorem declarations change; they no longer keep the old numbering until a reload (#476).
+- A file brought back with **Undo** (or by a revert) right after it was
+  deleted opened blank, said "Connecting…" for up to a minute, and what was
+  typed in it was not saved until a reload. It now opens at once with its
+  text, and an editor that still had it open reconnects without doubling it.
+
+- Reference check: **Check references** pressed while the References panel was still loading (from the command palette right after opening a project, say) no longer does nothing, and a check that has just started no longer shows the previous result as if it had finished.
+
+- Visual mode: an input method that starts without its keydown (Safari, dictation, handwriting) over a selection of only hidden structure, such as from the top of the file to `\maketitle`, writes its text once; before, the composition could be ended as it began and its commit typed the text a second time (#478).
+- Visual mode: a composition begun within a moment of the previous one ending (two quick words with an input method) is no longer ended by the first one's tidy-up, which typed its text twice (#478).
+- Visual mode: in a 640–999px pane, a label tag whose line of text fills its last row takes a row of its own line; before, it dropped onto the first row of the next line, which then wrapped around it. Seen first with right-to-left text, it happened with any text that filled the row (#477).
+- Visual mode on Android: a caret the keyboard's input method places on the folded preamble while it composes (Gboard with suggestions on takes up the word before the caret, hidden source included) now goes to the body; the preamble stays folded and the composed text goes into the body. Text a composition writes into the preamble, at its very start or across its last line break included, comes back on a body line after it with the caret, never before `\documentclass` (#479).
+- Visual mode: undo or redo while an input method composes waits for the composition to end; before, it doubled a character and left the composition open.
+
+## [1.27.0] — 2026-12-09
+
+### Added
 - **Check before submission** checks the **typeset PDF** too, as a
   reviewer's tool reads it. After every complete typeset (or only when you
   press **Check the typeset PDF**, per project in Project settings; the
@@ -153,79 +262,7 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   with short hash, date, subject, the person and, for an assistant's
   commit, the client it came through.
 
-### Fixed
-- Publish to GitHub with a **fine-grained token** offers the owner the
-  token can create repositories in. A fine-grained token acts for one
-  resource owner: when its private repositories all belong to one account or
-  organisation, only that owner is listed and chosen, so an organisation
-  appears even without the organisation permission Members: read, and the
-  personal account is no longer offered when the token cannot use it. When
-  the owner cannot be told, the dialog says what an organisation needs. A
-  refused repository creation (403) gives the host's own reason.
-- The Publish dialog's **Publish as owner/repo** button stays inside the
-  dialog with a long repository name: the label is cut short with an
-  ellipsis, the whole of it in the tooltip, and Cancel stays in view.
-- The open-file tab strip is as tall as the preview's header beside it,
-  so the two bars end on one line across the split (#437).
-- Enter on a line ending in `\begin{…}` closes the environment after its
-  brace, once. With the caret before the `}` that came with `{`, as after
-  typing an environment's name, the `\end{…}` went in front of that brace,
-  which then trailed the `\end`, and the `\begin` lost it; Enter at the start
-  of the line put an `\end{…}` before the `\begin`. Enter after a `\begin`
-  whose `\end` is already there now just starts a new line (#439).
-- The focused filter on the projects page shows its focus ring in the dark
-  theme; the selected one drew none.
-- "Jump to PDF" no longer has a double gap between its words, collaborator
-  name labels use the interface font, and the command palette hides
-  shortcut hints on phones.
-- HTML, CSS, JavaScript, R, Julia, MATLAB, shell, Stata, SQL, C and
-  notebook files now open in the editor instead of the download panel, and
-  the assistant's `project_structure` no longer marks them as binary while
-  `read_file` reads them. HTML is still served as a download, never rendered.
-- `/api/zotero/validate` no longer sends the saved Zotero key back to the
-  browser; Zotero's own answer carries it, and the route passed that on.
-- **Check references** no longer asks to send "0 titles and DOIs" when no
-  entry is cited (for example when the only `\cite` is in a comment); the
-  local checks run straight away and no consent is recorded.
-- Git commands run through the server again stop at the data directory. Since
-  the move to simple-git 4 they had lost that limit, so an autosave in a
-  project folder whose repository was just deleted could commit into a git
-  checkout that holds the data directory (for example a development
-  worktree).
-- The PDF pane's header stays one row in a 1024 px window; it wrapped to
-  two rows once the PDF had ten or more pages. The Jump button drops its
-  shortcut in a narrow pane (the tooltip keeps it).
-- The command palette cuts a long file path in its folders, so the file name
-  stays readable.
-- Combining unpushed commits into one, after a git host refused a push,
-  keeps which assistant wrote for whom: an assistant commit becomes a
-  co-author such as "ChatGPT (for Ada)" on the combined commit. Before, it
-  became a bare "Assistant" co-author and lost its client and person.
-- References panel: a long list of paper search results scrolls again. Each
-  result was squeezed to a sliver with its title and authors cut off.
-- The Outline under a long file tree is no longer squeezed to a cut-off
-  sliver; the tree scrolls instead.
-- A review comment created without its quoted text (possible through the
-  API) no longer stops the editor from opening; the server fills in the
-  anchored text, and comments already stored that way show an empty quote.
-- The Zotero panel no longer prints the word "null" under its buttons.
-- Cite: the filter above a long bibliography keeps its full height.
-- File tree: long file and folder names end in "…" inside the row instead of
-  running under the row's menu button and the ROOT badge.
-- The branch menu is wider on a wide window and shows each branch's full
-  name on hover, so long names that differ at the end can be told apart.
-- Search: in a narrow sidebar the "Replace all" buttons move to a second line
-  instead of squeezing the replace field.
-- On a phone, every text field uses a 16 px font, so iOS no longer zooms the
-  page when one is tapped.
-
 ### Changed
-- GitHub's **Create a token** link opens the **fine-grained** token page
-  with Administration, Contents and Pull requests (read and write) and
-  organisation Members (read) filled in, and says to pick the account or
-  organisation your papers live under as resource owner. A classic token
-  with the repo scope, which reaches every repository of the account and
-  its organisations, is the second link.
 - The "publish to a git host" hint shows once per browser instead of once per
   project, so it no longer covers buttons on every new project.
 - Sign-in: the card's title is its heading again (it was drawn as a grey
@@ -657,6 +694,106 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   wrapped lines stop at about 100 characters and keep clear of the pane's
   edge, while the current line's band and clicks still span the pane. On a
   phone the fold column is gone and the numbers are narrower.
+- Share, from the same audit, is about who has access and nothing else:
+  - The invite field has its own **Invite** button and a role menu beside
+    it; roles, links and removals apply where they are chosen, and **Done**
+    closes the dialog. The policy paragraphs are gone: each role in its menu
+    says what it allows (edit: change the files; review: comment, suggest
+    changes and typeset; view: read and typeset).
+  - People with access are rows with a picture or initials, the account's
+    name over the address, and the role as a menu whose last item is
+    **Remove access**. The owner is the first row. Open and declined
+    invitations sit below with their state, a copy button for the invite
+    link, and Resend, Withdraw or Invite again in the same menu.
+  - **Create link** makes a Can review link and copies it; until it is
+    renamed it is named after when it was created and the end of its id
+    ("Link created 9 Dec, 14:05 · 3f9a"), which stays put when another link
+    is revoked. Each link is one
+    row with its role, expiry and how many joined, a copy button that turns
+    into a check, and a "…" menu for the role, Allow guests, the expiry (7, 30
+    or 90 days, a date of your choice, or none), Rename… (an empty name
+    clears it) and Revoke link. A link revoked in another window says so
+    when you copy or change it.
+  - **Done** with an address still in the field invites it first, and
+    stays open when the invite link has to be sent by hand. Focus
+    stays in the dialog after an action, and moves to the next row when one
+    goes away. Confirmations and toasts use the person's name.
+  - Someone who is not the owner sees who can share the project and can copy
+    its address.
+- Downloads moved from Share to the PDF pane: its Download button is a menu
+  with Download PDF, Download source (.zip), and the typeset's `main.bbl` and
+  `main.log` with the note that arXiv needs the `.bbl` the ZIP leaves out.
+  The source downloads before a first typeset. The palette has the same
+  items, and on a phone they are in the PDF's "…" menu.
+
+### Fixed
+- The open-file tab strip is as tall as the preview's header beside it,
+  so the two bars end on one line across the split (#437).
+- Enter on a line ending in `\begin{…}` closes the environment after its
+  brace, once. With the caret before the `}` that came with `{`, as after
+  typing an environment's name, the `\end{…}` went in front of that brace,
+  which then trailed the `\end`, and the `\begin` lost it; Enter at the start
+  of the line put an `\end{…}` before the `\begin`. Enter after a `\begin`
+  whose `\end` is already there now just starts a new line (#439).
+- The focused filter on the projects page shows its focus ring in the dark
+  theme; the selected one drew none.
+- "Jump to PDF" no longer has a double gap between its words, collaborator
+  name labels use the interface font, and the command palette hides
+  shortcut hints on phones.
+- HTML, CSS, JavaScript, R, Julia, MATLAB, shell, Stata, SQL, C and
+  notebook files now open in the editor instead of the download panel, and
+  the assistant's `project_structure` no longer marks them as binary while
+  `read_file` reads them. HTML is still served as a download, never rendered.
+- `/api/zotero/validate` no longer sends the saved Zotero key back to the
+  browser; Zotero's own answer carries it, and the route passed that on.
+- **Check references** no longer asks to send "0 titles and DOIs" when no
+  entry is cited (for example when the only `\cite` is in a comment); the
+  local checks run straight away and no consent is recorded.
+- Git commands run through the server again stop at the data directory. Since
+  the move to simple-git 4 they had lost that limit, so an autosave in a
+  project folder whose repository was just deleted could commit into a git
+  checkout that holds the data directory (for example a development
+  worktree).
+- The PDF pane's header stays one row in a 1024 px window; it wrapped to
+  two rows once the PDF had ten or more pages. The Jump button drops its
+  shortcut in a narrow pane (the tooltip keeps it).
+- The command palette cuts a long file path in its folders, so the file name
+  stays readable.
+- Combining unpushed commits into one, after a git host refused a push,
+  keeps which assistant wrote for whom: an assistant commit becomes a
+  co-author such as "ChatGPT (for Ada)" on the combined commit. Before, it
+  became a bare "Assistant" co-author and lost its client and person.
+- References panel: a long list of paper search results scrolls again. Each
+  result was squeezed to a sliver with its title and authors cut off.
+- The Outline under a long file tree is no longer squeezed to a cut-off
+  sliver; the tree scrolls instead.
+- A review comment created without its quoted text (possible through the
+  API) no longer stops the editor from opening; the server fills in the
+  anchored text, and comments already stored that way show an empty quote.
+- The Zotero panel no longer prints the word "null" under its buttons.
+- Cite: the filter above a long bibliography keeps its full height.
+- File tree: long file and folder names end in "…" inside the row instead of
+  running under the row's menu button and the ROOT badge.
+- The branch menu is wider on a wide window and shows each branch's full
+  name on hover, so long names that differ at the end can be told apart.
+- Search: in a narrow sidebar the "Replace all" buttons move to a second line
+  instead of squeezing the replace field.
+- On a phone, every text field uses a 16 px font, so iOS no longer zooms the
+  page when one is tapped.
+
+### Security
+- The compiler runs latexmk's external commands (the engine, bibtex, biber,
+  makeindex, kpsewhich) without a shell, and does not read an .aux file
+  whose name holds a pipe or redirection character.
+- Refuse shell metacharacters in the main document's name: each part may use
+  letters, digits, spaces and `. _ + @ = , ( ) [ ] ' -`. A file with another name
+  is not picked as the main document on import or creation, and a project
+  whose main document already has one is asked to rename it.
+- Every git command the server runs pins the settings that make git run
+  programs (hooks, `core.fsmonitor`, editors, pagers, credential helpers,
+  `core.sshCommand`, signing), and the server refuses to run git in a
+  project whose `.git` config sets a key outside the ones Aldine and git
+  write, holds an executable hook, or points at another folder.
 
 ## [1.26.0] — 2026-11-26
 

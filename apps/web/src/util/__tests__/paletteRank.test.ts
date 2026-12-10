@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchScore, rankCommands } from '../paletteRank';
+import { idleSections, matchedRanges, matchScore, pushRecent, rankCommands } from '../paletteRank';
 
 const cmd = (group: string, title: string, keywords?: string) => ({ group, title, keywords });
 
@@ -100,5 +100,76 @@ describe('palette sections', () => {
     const all = [...projects, ...commands];
     expect(rankCommands(all, '', ['Projects', 'New', 'More'], 60, 8)[0].items).toHaveLength(8);
     expect(rankCommands(all, 'paper', ['Projects', 'New', 'More'], 60, 8)[0].items).toHaveLength(60);
+  });
+});
+
+describe('palette highlights and idle state', () => {
+  it('marks the run of letters that matched, else every word, else the scattered letters', () => {
+    expect(matchedRanges('set', 'Typeset document')).toEqual([[4, 7]]);
+    expect(matchedRanges('doc type', 'Typeset document')).toEqual([[0, 4], [8, 11]]);
+    expect(matchedRanges('tsd', 'Typeset document')).toEqual([[0, 1], [4, 5], [8, 9]]);
+    expect(matchedRanges('', 'Typeset document')).toEqual([]);
+    expect(matchedRanges('compile', 'Typeset document')).toEqual([]);
+  });
+
+  it('marks the letters of the title as written, accents and all', () => {
+    expect(matchedRanges('uber', 'Über die Konvergenz')).toEqual([[0, 4]]);
+    expect(matchedRanges('ole', 'Rolé')).toEqual([[1, 4]]);
+  });
+
+  it('searches a command’s detail as it does its keywords', () => {
+    const sections = rankCommands([{ group: 'View', title: 'Project settings…', detail: 'Compiler, main document, TeX Live' }], 'tex live');
+    expect(sections.map((s) => s.items.map((c) => c.title))).toEqual([['Project settings…']]);
+  });
+
+  it('starts with the recent commands, then the suggested ones, and leaves settings toggles for a query', () => {
+    const cmds = [
+      { id: 'typeset', title: 'Typeset document' },
+      { id: 'spell', title: 'Turn spellcheck off', setting: true },
+      { id: 'share', title: 'Share…' },
+      { id: 'open-a.tex', title: 'a.tex' },
+      { id: 'history', title: 'Show history' },
+    ];
+    const out = idleSections(cmds, ['open-a.tex', 'spell', 'gone', 'share'], ['typeset', 'share', 'spell', 'history']);
+    expect(out.map((s) => [s.group, s.items.map((c) => c.id)])).toEqual([
+      ['Recent', ['open-a.tex', 'share']],
+      ['Suggested', ['typeset', 'history']],
+    ]);
+    expect(idleSections(cmds, [], ['typeset']).map((s) => s.group)).toEqual(['Suggested']);
+    expect(idleSections(cmds, ['a', 'b', 'c', 'd', 'e', 'f'].map((x) => 'open-a.tex'), []).flatMap((s) => s.items)).toHaveLength(1);
+  });
+
+  it('keeps a recent list newest first, without repeats', () => {
+    expect(pushRecent(['a', 'b', 'c'], 'b')).toEqual(['b', 'a', 'c']);
+    expect(pushRecent(['a', 'b'], 'c', 2)).toEqual(['c', 'a']);
+  });
+});
+
+describe('palette words split between title and keywords', () => {
+  it('finds a command whose words are partly in its title and partly in its detail', () => {
+    const rows = rankCommands([
+      { group: 'Actions', title: 'Hide change marks', detail: 'Lines and files changed since the last checkpoint', keywords: 'diff gutter' },
+      { group: 'Actions', title: 'Typeset document' },
+    ], 'hide the lines and files changed');
+    expect(rows.flatMap((s) => s.items.map((c) => c.title))).toEqual(['Hide change marks']);
+    expect(matchScore('hide gutter', 'Hide change marks', 'diff gutter')!).toBeGreaterThan(matchScore('hide', 'Hide change marks', 'diff gutter')!);
+  });
+});
+
+describe('palette idle state leaves out what must not run on ⌘K ↵', () => {
+  it('drops noRecent commands from Recent and Suggested', () => {
+    const cmds = [
+      { id: 'delete-file', title: 'Delete main.tex', noRecent: true },
+      { id: 'typeset', title: 'Typeset' },
+    ];
+    const s = idleSections(cmds, ['delete-file', 'typeset'], ['delete-file']);
+    expect(s.flatMap((x) => x.items.map((c) => c.id))).toEqual(['typeset']);
+  });
+});
+
+describe('split words start at a word boundary', () => {
+  it('does not find a word inside another', () => {
+    expect(matchScore('hide lines', 'Hide marks', 'splines')).toBeNull();
+    expect(matchScore('hide splines', 'Hide marks', 'splines')).not.toBeNull();
   });
 });

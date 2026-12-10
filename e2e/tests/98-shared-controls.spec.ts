@@ -110,12 +110,12 @@ test.describe('shared controls', () => {
       await collapse.evaluate((el) => el.remove());
       await expect(tip).toBeHidden();
 
-      // never typeset: Download stays focusable, and its reason shows on focus and on a click
-      const download = page.getByTestId('pdf-download');
-      await expect(download).toHaveAttribute('aria-disabled', 'true');
-      await download.focus();
-      await expect(download).toBeFocused();
-      await expect(download).toHaveAccessibleDescription('There is no PDF yet: typeset first');
+      // never typeset: Jump to source stays focusable, and its reason shows on focus and on a click
+      const jump = page.getByTestId('jump-to-source');
+      await expect(jump).toHaveAttribute('aria-disabled', 'true');
+      await jump.focus();
+      await expect(jump).toBeFocused();
+      await expect(jump).toHaveAccessibleDescription('There is no PDF yet: typeset first');
       // aria-disabled: Playwright waits on it like a disabled button, a person can still press it
       await page.keyboard.press('Enter');
       await expect(page.locator('.toast').filter({ hasText: 'There is no PDF yet: typeset first' })).toBeVisible();

@@ -1,4 +1,5 @@
 import { listFiles, readFile, readMeta, writeMeta } from './store.js';
+import { invalidRootFile } from './util.js';
 
 /** \documentclass or \begin{document} outside a `%` comment — a commented-out
  *  preamble in a snippet must not make it a root candidate. */
@@ -14,7 +15,8 @@ const ROOT_NAMES = /^(main|paper|manuscript|ms|article|thesis)$/i;
  * among them prefer \begin{document} (a template's class stub has none), then
  * a conventional root name, then the shallowest path, then the smallest file
  * (a bundled sample/template outsizes the manuscript). Without any candidate,
- * the shallowest .tex — never a name that is not in the archive.
+ * the shallowest .tex — never a name that is not in the archive, and never one
+ * invalidRootFile refuses: the name reaches latexmk's command line.
  */
 export function guessRoot(files: Record<string, Buffer>): string | undefined {
   type Ranked = { path: string; key: number[] };
@@ -27,7 +29,7 @@ export function guessRoot(files: Record<string, Buffer>): string | undefined {
   let best: Ranked | null = null;
   let fallback: Ranked | null = null;
   for (const [path, data] of Object.entries(files)) {
-    if (!/\.tex$/i.test(path)) continue;
+    if (!/\.tex$/i.test(path) || invalidRootFile(path)) continue;
     const shallow: Ranked = { path, key: [depth(path), named(path), data.length] };
     if (!fallback || before(shallow, fallback)) fallback = shallow;
     const head = data.toString('utf8', 0, Math.min(data.length, ROOT_SCAN_BYTES));
@@ -51,6 +53,12 @@ export function detectRoot(id: string, branch: string): string {
     try { files[f.path] = readFile(id, branch, f.path); } catch { /* removed between listing and reading */ }
   }
   return guessRoot(files) ?? '';
+}
+
+/** The first .tex on the branch that guessRoot skips for its name, if any:
+ *  why a branch with .tex files has no root to typeset. */
+export function refusedRootCandidate(id: string, branch: string): string | undefined {
+  return listFiles(id, branch).find((f) => f.type === 'file' && /\.tex$/i.test(f.path) && invalidRootFile(f.path))?.path;
 }
 
 /** A project without a typeset root (blank, or its last .tex deleted) adopts

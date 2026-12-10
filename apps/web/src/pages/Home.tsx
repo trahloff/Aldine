@@ -6,14 +6,13 @@ import { useToast, useToastDismiss } from '../components/Toast';
 import { useDialogs } from '../components/Dialogs';
 import { useAuth } from '../components/Auth';
 import EmailConfirmBanner from '../components/EmailConfirmBanner';
-import InvitationsStrip from '../components/home/InvitationsStrip';
-import ForYouStrip from '../components/home/ForYouStrip';
+import NeedsAttention from '../components/home/NeedsAttention';
 import ShareModal from '../components/ShareModal';
 import { appearanceCommands } from '../components/Appearance';
 import AccountSettings from '../components/AccountSettings';
 import { MenuButton, useContextMenu, type MenuEntry } from '../components/Menu';
 import ActionSheet from '../components/ActionSheet';
-import { IconArchive, IconChevronDown, IconCopy, IconDoc, IconDownload, IconExternal, IconFileDown, IconPencil, IconPeople, IconPersonPlus, IconPlus, IconTrash, IconX } from '../components/Icons';
+import { IconArchive, IconBranch, IconGear, IconInfo, IconShield, IconSpark, IconUpload, IconChevronDown, IconCopy, IconDoc, IconDownload, IconExternal, IconFileDown, IconPencil, IconPeople, IconPersonPlus, IconPlus, IconTrash, IconX } from '../components/Icons';
 import HomeToolbar, { HomeSearch, startItems, type AccountActions, type StartActions } from '../components/home/HomeToolbar';
 import {
   BlankSheet, commonRatio, ImportSheet, pageRatio, ProjectSheet, SkeletonSheet, stageRatio, TemplateSheet, TrashSheet, type SheetActions, type TemplateKind,
@@ -117,12 +116,17 @@ function download(href: string, filename?: string) {
   a.remove();
 }
 
-function failureReason(err: unknown): string {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'You are offline.';
-  if (err instanceof ApiError && err.status === 0) return 'The server didn’t answer.';
-  if (err instanceof ApiError) return `The server answered: ${err.message}.`;
-  return 'The server didn’t answer.';
+/** Why the list did not load, in words; what the server said, if anything, goes under Details. */
+interface LoadError { text: string; detail?: string }
+function failureReason(err: unknown): LoadError {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return { text: 'You are offline. The list loads again once you are back online.' };
+  if (err instanceof ApiError && err.status !== 0) return { text: 'The server couldn’t send the list.', detail: `The server answered: ${err.message}.` };
+  return { text: 'The server didn’t answer.' };
 }
+
+/** The filter's segments and counts as last loaded: loading and a failed load draw the same control. */
+interface FilterCounts { shared: number; archived: number; trash: number }
+const isFilterCounts = (v: unknown): v is FilterCounts => !!v && typeof v === 'object' && ['shared', 'archived', 'trash'].every((k) => typeof (v as Record<string, unknown>)[k] === 'number');
 
 export default function Home() {
   const navigate = useNavigate();
@@ -166,7 +170,7 @@ export default function Home() {
 
   const cacheKey = `aldine.home.list:${myId ?? 'local'}`;
   const [projects, setProjects] = useState<ProjectSummary[] | null>(() => safeSession.getJSON<ProjectSummary[] | null>(cacheKey, null, (v): v is ProjectSummary[] => Array.isArray(v)));
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<LoadError | null>(null);
   const [trash, setTrash] = useState<TrashedProject[] | null>(null);
   const [archived, setArchived] = useState<ProjectSummary[] | null>(null);
   const [remotes, setRemotes] = useState<RemoteInfo[]>([]);
@@ -864,18 +868,18 @@ export default function Home() {
   };
 
   const paletteCommands: Command[] = useMemo(() => [
-    ...(projects || []).map((p) => ({ id: `open-${p.id}`, group: 'Projects', title: p.name, run: () => navigate(projectHref(p)) })),
-    { id: 'new-project', group: 'New', title: 'New project…', run: () => setCreating({}) },
-    { id: 'import-zip', group: 'New', title: 'Import a ZIP…', keywords: 'overleaf upload', run: () => zipInput.current?.click() },
-    ...remotes.map((r) => ({ id: `new-from-${r.id}`, group: 'New', title: `Clone from ${r.label}…`, keywords: 'import git repository', run: () => setImportFrom(r.id) })),
+    ...(projects || []).map((p) => ({ id: `open-${p.id}`, group: 'Projects', title: p.name, icon: <IconDoc />, run: () => navigate(projectHref(p)) })),
+    { id: 'new-project', group: 'New', title: 'New project…', icon: <IconPlus />, run: () => setCreating({}) },
+    { id: 'import-zip', group: 'New', title: 'Import a ZIP…', keywords: 'overleaf upload', icon: <IconUpload />, run: () => zipInput.current?.click() },
+    ...remotes.map((r) => ({ id: `new-from-${r.id}`, group: 'New', title: `Clone from ${r.label}…`, keywords: 'import git repository', icon: <IconBranch />, run: () => setImportFrom(r.id) })),
     ...appearanceCommands(appearance),
-    ...(authEnabled ? [{ id: 'shared', group: 'More', title: 'Show projects shared with me', run: () => navigate('/?show=shared') }] : []),
-    ...(archived?.length ? [{ id: 'archived', group: 'More', title: `Show archived projects (${archived.length})`, run: () => navigate('/?show=archived') }] : []),
-    { id: 'trash', group: 'More', title: trash?.length ? `Show the trash (${trash.length})` : 'Show the trash', run: () => navigate('/?show=trash') },
-    ...(authEnabled && user ? [{ id: 'account', group: 'More', title: 'Account settings…', run: () => setShowAccount(true) }] : []),
-    ...(admin && authEnabled ? [{ id: 'admin', group: 'More', title: 'Server admin: accounts and usage', run: () => navigate('/admin') }] : []),
-    { id: 'about', group: 'More', title: 'About Aldine and its source code', run: () => setAboutOpen(true) },
-    { id: 'connect-claude', group: 'More', title: 'Connect Claude or ChatGPT (MCP connector)…', run: () => setConnectOpen(true) },
+    ...(authEnabled ? [{ id: 'shared', group: 'More', title: 'Show projects shared with me', icon: <IconPeople />, run: () => navigate('/?show=shared') }] : []),
+    ...(archived?.length ? [{ id: 'archived', group: 'More', title: 'Show archived projects', detail: String(archived.length), icon: <IconArchive />, run: () => navigate('/?show=archived') }] : []),
+    { id: 'trash', group: 'More', title: 'Show the trash', detail: trash?.length ? String(trash.length) : undefined, icon: <IconTrash />, run: () => navigate('/?show=trash') },
+    ...(authEnabled && user ? [{ id: 'account', group: 'More', title: 'Account settings…', icon: <IconGear />, run: () => setShowAccount(true) }] : []),
+    ...(admin && authEnabled ? [{ id: 'admin', group: 'More', title: 'Server admin', detail: 'Accounts and usage', icon: <IconShield />, run: () => navigate('/admin') }] : []),
+    { id: 'about', group: 'More', title: 'About Aldine', detail: 'Version and source code', icon: <IconInfo />, run: () => setAboutOpen(true) },
+    { id: 'connect-claude', group: 'More', title: 'Connect Claude or ChatGPT…', detail: 'MCP connector', keywords: 'mcp connector assistant agent', icon: <IconSpark />, run: () => setConnectOpen(true) },
   ], [remotes, authEnabled, user, admin, trash, archived, projects, navigate, appearance]);
 
   const search = (
@@ -904,13 +908,22 @@ export default function Home() {
 
   // The counts arrive together: one answering before the other would push the segments sideways twice.
   const counted = projects !== null && trash !== null && archived !== null;
+  const filterKey = `aldine.home.filters:${myId ?? 'local'}`;
+  const [lastCounts] = useState(() => safeSession.getJSON<FilterCounts | null>(filterKey, null, (v): v is FilterCounts | null => isFilterCounts(v)));
+  const liveCounts: FilterCounts | null = counted ? { shared: sharedCount, archived: archived!.length, trash: trash!.length } : null;
+  useEffect(() => { if (liveCounts) safeSession.setJSON(filterKey, liveCounts); }, [filterKey, liveCounts?.shared, liveCounts?.archived, liveCounts?.trash]);
+  // Until all three lists answer, the counts last seen: the control keeps its width while the shelf loads or fails.
+  const counts = liveCounts ?? (loadError || projects === null ? lastCounts : null);
   const filters: { show: Show; label: string; count?: number; testId: string; to: string }[] = [
     { show: 'all', label: 'All', testId: 'filter-all', to: homeHref('all', query) },
-    ...(authEnabled ? [{ show: 'shared' as Show, label: compact ? 'Shared' : 'Shared with me', count: (counted && sharedCount) || undefined, testId: 'filter-shared', to: homeHref('shared', query) }] : []),
+    ...(authEnabled ? [{ show: 'shared' as Show, label: compact ? 'Shared' : 'Shared with me', count: counts?.shared || undefined, testId: 'filter-shared', to: homeHref('shared', query) }] : []),
     // Appears once something is archived: until then it would only ever be empty.
-    ...(archived?.length || show === 'archived' ? [{ show: 'archived' as Show, label: 'Archived', count: (counted && archived?.length) || undefined, testId: 'filter-archived', to: homeHref('archived', query) }] : []),
-    { show: 'trash', label: 'Trash', count: (counted && trash?.length) || undefined, testId: 'open-trash', to: homeHref('trash', query) },
+    ...((archived?.length ?? counts?.archived) || show === 'archived' ? [{ show: 'archived' as Show, label: 'Archived', count: counts?.archived || undefined, testId: 'filter-archived', to: homeHref('archived', query) }] : []),
+    { show: 'trash', label: 'Trash', count: counts?.trash || undefined, testId: 'open-trash', to: homeHref('trash', query) },
   ];
+  // A first visit has nothing to filter: no projects, nothing shared, archived or in the trash.
+  // Trash and archive still loading count as not a first visit: the filter stays rather than popping in late.
+  const firstRun = empty && !imports.length && trash !== null && archived !== null && !trash.length && !archived.length;
   const filterRef = useRef<HTMLElement>(null);
   useSegThumb(filterRef, filters.map((f) => `${f.show === show ? '>' : ''}${f.label}${f.count ?? ''}`).join('|'));
   const sortLabel = SORTS.find((s) => s.id === sort)!.label;
@@ -1078,11 +1091,8 @@ export default function Home() {
             <button type="button" className="home-sort" onClick={emptyTrash} disabled={emptying} aria-busy={emptying || undefined} data-testid="empty-trash">Empty trash…</button>
           )}
         </div>
-        {authEnabled && <EmailConfirmBanner />}
-        {authEnabled && show !== 'trash' && <InvitationsStrip refresh={invitesAsked} onAccepted={() => { load(); }} />}
-        {authEnabled && show !== 'trash' && <ForYouStrip refresh={invitesAsked} />}
         {compact && search}
-        <nav ref={filterRef} className="seg home-filter" aria-label="Show">
+        <nav ref={filterRef} className="seg home-filter" aria-label="Show" data-testid="home-filter" hidden={firstRun}>
           {filters.map((f) => (
             <Link key={f.show} to={f.to} className={`seg__btn${show === f.show ? ' seg__btn--active' : ''}`} aria-current={show === f.show ? 'page' : undefined} data-testid={f.testId}>
               {f.label}{f.count ? <span className="home-filter__count">{f.count}</span> : null}
@@ -1090,11 +1100,26 @@ export default function Home() {
           ))}
         </nav>
         <p className="visually-hidden" aria-live="polite" data-testid="search-status">{searching && projects !== null ? matchSentence(listed, query) : ''}</p>
+        {authEnabled && <EmailConfirmBanner />}
+        {authEnabled && show !== 'trash' && <NeedsAttention refresh={invitesAsked} onAccepted={() => { load(); }} />}
 
-        {loadError && (
-          <div className={`home-error${projects ? ' home-error--inline' : ''}`} role="alert" data-testid="projects-error">
-            <p className="home-error__text"><strong>{projects ? 'Couldn’t refresh your projects.' : 'Couldn’t load your projects.'}</strong> {loadError}</p>
+        {loadError && projects && (
+          <div className="home-error home-error--inline" role="alert" data-testid="projects-error">
+            <p className="home-error__text"><strong>Couldn’t refresh your projects.</strong> {loadError.text}{loadError.detail ? ` ${loadError.detail}` : ''}</p>
             <button type="button" className="btn" onClick={() => load()} data-testid="projects-retry">Try again</button>
+          </div>
+        )}
+        {loadError && !projects && (
+          <div className="shelf-state" role="alert" data-testid="projects-error">
+            <h2 className="shelf-state__title">Couldn’t load your projects</h2>
+            <p className="shelf-state__text">{loadError.text}</p>
+            <button type="button" className="btn shelf-state__action" onClick={() => load()} data-testid="projects-retry">Try again</button>
+            {loadError.detail && (
+              <details className="shelf-state__details">
+                <summary>Details</summary>
+                <p>{loadError.detail}</p>
+              </details>
+            )}
           </div>
         )}
 
@@ -1102,21 +1127,24 @@ export default function Home() {
           <div className="shelf-start" data-testid="projects-empty">
             <h2 className="shelf-start__title">Start your first project</h2>
             <p className="shelf-start__text">Pick a starting point. You can change everything later.</p>
-            <ul role="list" className="shelf__grid" ref={startRef}>
+            <ul role="list" className="shelf__grid shelf__grid--start" ref={startRef}>
               <BlankSheet testId="start-blank" title="Blank project" detail="No files yet" {...startRoving('start-blank')} onActivate={() => setCreating({ template: starters?.some((t) => t.id === 'blank') ? 'blank' : undefined })} />
               {starterSheets.map(({ s, t }) => {
                 const testId = startTestId(t);
                 return <TemplateSheet key={t.id} testId={testId} title={s.title} name={s.name(t)} detail={s.detail} kind={s.kind} {...startRoving(testId)} onActivate={() => setCreating({ template: t.id })} />;
               })}
-              <TemplateSheet testId="start-more" title={(() => { const n = (starters?.length ?? 0) - starterSheets.length - 1; return n > 0 ? `${n} more templates` : 'More templates'; })()} name="More templates…" detail="Journals, conferences, theses" {...startRoving('start-more')} onActivate={() => setCreating({})} />
+              <BlankSheet testId="start-more" glyph="more" title="More templates…" detail={(() => { const n = (starters?.length ?? 0) - starterSheets.length - 1; return n > 0 ? `${n} more: journals, theses` : 'Journals, conferences, theses'; })()} {...startRoving('start-more')} onActivate={() => setCreating({})} />
             </ul>
-            <p className="shelf-start__import">
-              Or bring one over: <button type="button" className="link-button" onClick={() => zipInput.current?.click()} data-testid="empty-import-zip">Import a ZIP from Overleaf</button>
-              {remotes.map((r, i) => (
-                <span key={r.id}>{' · '}<button type="button" className="link-button" onClick={() => setImportFrom(r.id)} data-testid={`empty-clone-${r.id}`}>{i === 0 ? `Clone from ${r.label}` : r.label}</button></span>
-              ))}
-            </p>
-            <p className="shelf-start__hint">You can also drop .zip files anywhere on this page.</p>
+            <div className="shelf-start__import">
+              <h3 className="shelf-start__label">Bring a project over</h3>
+              <div className="shelf-start__buttons">
+                <button type="button" className="btn shelf-start__btn" onClick={() => zipInput.current?.click()} data-testid="empty-import-zip">Import a ZIP from Overleaf</button>
+                {remotes.map((r) => (
+                  <button key={r.id} type="button" className="btn shelf-start__btn" onClick={() => setImportFrom(r.id)} data-testid={`empty-clone-${r.id}`}>{`Clone from ${r.label}`}</button>
+                ))}
+              </div>
+              <p className="shelf-start__hint">You can also drop .zip files anywhere on this page.</p>
+            </div>
           </div>
         )}
 

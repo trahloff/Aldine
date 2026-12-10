@@ -432,6 +432,7 @@ function ClientsSection({ data, failed, now, narrow, reload }: { data: AdminClie
 function Denied() {
   return (
     <div className="notfound admin-denied" data-testid="admin-denied">
+      <Wordmark className="notfound__brand" height={21} />
       <h1>Administrator access required</h1>
       <p>Ask the person who runs this server for access.</p>
       <Link className="btn btn--primary" to="/">Back to your projects</Link>

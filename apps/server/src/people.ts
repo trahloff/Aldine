@@ -1,4 +1,5 @@
 import { AUTH_ENABLED, pub } from './auth.js';
+import { avatarVersion } from './avatars.js';
 import { roleOf } from './authz.js';
 import { db } from './db/index.js';
 import type { Comment, ProjectMeta, User } from './db/types.js';
@@ -47,6 +48,23 @@ export async function projectPeople(meta: ProjectMeta, threads?: Comment[]): Pro
     if (people.length >= MAX_PEOPLE) break;
   }
   return people.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** An entry of the share list with an account: how the owner's Share dialog
+ *  shows the person (`avatar` as /api/users/:id/avatar takes it). */
+export interface Collaborator { entry: string; name: string; avatar?: string }
+
+/** The owner's own list, so the entries may be named next to their accounts. */
+export async function collaboratorAccounts(meta: ProjectMeta): Promise<Collaborator[]> {
+  if (!AUTH_ENABLED) return [];
+  const out: Collaborator[] = [];
+  for (const entry of meta.share?.collaborators ?? []) {
+    const u = await accountFor(entry).catch(() => null);
+    if (!u || u.disabledAt) continue;
+    const v = avatarVersion(u.id);
+    out.push({ entry, name: u.name || entry, ...(v ? { avatar: `${u.id}/${v}` } : {}) });
+  }
+  return out;
 }
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
