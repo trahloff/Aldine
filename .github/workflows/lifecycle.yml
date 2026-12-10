@@ -58,6 +58,8 @@ permissions:
 
 env:
   OLDEST_SUPPORTED: 0.14.4
+  # Tags whose release gate failed and that were never promoted to latest.
+  WITHDRAWN: v1.27.1
 
 jobs:
   plan:
@@ -77,7 +79,9 @@ jobs:
           # On a tag, docker-compose.yml already pins the candidate; on a pull
           # request it pins the release users run, the one they upgrade from.
           if [ -z "$PREVIOUS" ] && [ "$GITHUB_REF_TYPE" = tag ]; then
-            PREVIOUS=$(git describe --tags --abbrev=0 "$GITHUB_REF_NAME^")
+            # Skip releases withdrawn before promotion: their images never
+            # reached users, and a broken one cannot seed the upgrade.
+            PREVIOUS=$(git tag --merged "$GITHUB_REF_NAME^" --sort=-v:refname 'v*' | grep -vxF -f <(tr ' ' '\n' <<<"$WITHDRAWN") | head -1)
           elif [ -z "$PREVIOUS" ]; then
             PREVIOUS=$(sed -n 's/.*aldine-app:.{ALDINE_VERSION:-\([^}]*\)}.*/\1/p' docker-compose.yml)
           fi
