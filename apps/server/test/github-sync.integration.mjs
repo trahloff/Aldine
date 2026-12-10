@@ -30,11 +30,17 @@ const mock = http.createServer(async (req,res)=>{ res.setHeader('content-type','
     if (b.name==='hello') { res.statusCode=422; return res.end(JSON.stringify({ message:'Repository creation failed.', errors:[{ resource:'Repository', code:'custom', field:'name', message:'name already exists on this account' }] })); }
     res.statusCode=201; return res.end(JSON.stringify({ ...repoJson, full_name:`tester/${b.name}`, name:b.name, owner:{login:'tester'}, clone_url:`file://${userBare}` }));
   }
-  // fine-grained tokens: one bound to the acme organisation without Members: read, one whose owner cannot be told
-  const fineGrained = /^Bearer github_pat_(org|blank)$/.exec(req.headers.authorization || '')?.[1];
-  if (fineGrained && req.url.startsWith('/user/orgs')) return res.end('[]');
-  if (fineGrained==='org' && req.url.startsWith('/user/repos?')) return res.end(JSON.stringify([{ ...farJson, private:true }, { ...repoJson, full_name:'tester/public-notes', name:'public-notes', owner:{login:'tester'} }]));
-  if (fineGrained==='blank' && req.url.startsWith('/user/repos?')) return res.end('[]');
+  // fine-grained tokens, which see their resource owner's private repositories and every public one:
+  // org: bound to acme without Members: read; user: bound to the account;
+  // public: bound to acme, which has no repositories yet, with Members: read; blank: sees nothing
+  const fineGrained = /^Bearer github_pat_(org|user|public|blank)$/.exec(req.headers.authorization || '')?.[1];
+  if (fineGrained && req.url.startsWith('/user/orgs')) return res.end(fineGrained==='public' ? JSON.stringify([{login:'acme'}]) : '[]');
+  if (fineGrained && req.url.startsWith('/user/repos?')) {
+    const notes = { ...repoJson, full_name:'tester/public-notes', name:'public-notes', owner:{login:'tester'} };
+    const visible = { org:[{ ...farJson, private:true }, notes], user:[{ ...notes, full_name:'tester/thesis', name:'thesis', private:true }, notes], public:[notes], blank:[] }[fineGrained];
+    const priv = new URL(req.url,'http://x').searchParams.get('visibility')==='private';
+    return res.end(JSON.stringify(visible.filter((x) => !priv || x.private)));
+  }
   if (req.url==='/user') return res.end(JSON.stringify({login:'tester',name:'Tester'}));
   if (req.url.startsWith('/user/repos')) return res.end(JSON.stringify([repoJson]));
   if (req.url.startsWith('/user/orgs')) return res.end(JSON.stringify([{login:'acme'}]));
@@ -229,6 +235,15 @@ r = await app.inject({method:'POST',url:'/api/github/connect',payload:{token:'gi
 check(r.statusCode===200, 'fine-grained connect: '+r.body);
 r = await app.inject({url:'/api/github/owners'});
 check(JSON.stringify(J(r).owners)===JSON.stringify([{path:'acme',kind:'org'}]) && J(r).hint===undefined, 'owners: the resource owner its private repositories share, not the account: '+r.body);
+check(seen.some((u)=>u.startsWith('/user/repos?') && u.includes('visibility=private')), 'the owner is told from private repositories only: '+seen.join(' '));
+// bound to the account: only the account, and no hint
+r = await app.inject({method:'POST',url:'/api/github/connect',payload:{token:'github_pat_user'}});
+r = await app.inject({url:'/api/github/owners'});
+check(JSON.stringify(J(r).owners)===JSON.stringify([{path:'tester',kind:'user'}]) && J(r).hint===undefined, 'owners: a token bound to the account lists it alone, without a hint: '+r.body);
+// sees only the account's public repositories: they say nothing of the owner, so its organisations are listed
+r = await app.inject({method:'POST',url:'/api/github/connect',payload:{token:'github_pat_public'}});
+r = await app.inject({url:'/api/github/owners'});
+check(JSON.stringify(J(r).owners)===JSON.stringify([{path:'tester',kind:'user'},{path:'acme',kind:'org'}]), 'owners: public repositories do not decide the owner: '+r.body);
 // one whose resource owner cannot be told: the account, and a sentence on what an organisation needs
 r = await app.inject({method:'POST',url:'/api/github/connect',payload:{token:'github_pat_blank'}});
 r = await app.inject({url:'/api/github/owners'});

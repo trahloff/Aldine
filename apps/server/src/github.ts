@@ -62,14 +62,12 @@ function isFineGrained(token: string): boolean {
   return token.startsWith('github_pat_');
 }
 
-/** The one account owning every repository a fine-grained token sees, its
- *  private ones when it sees any (a public repository of another owner is
- *  readable by every token), or null when they do not agree on one. */
+/** The resource owner of a fine-grained token: the owner of a private
+ *  repository it sees, or null when it sees none. Public repositories say
+ *  nothing about it, since every token can read those of any owner. */
 async function resourceOwner(conn: RemoteConnection): Promise<string | null> {
-  const repos = ((await api(conn, '/user/repos?per_page=100')) as any[] || []).map(mapRepo);
-  const mine = repos.some((r) => r.private) ? repos.filter((r) => r.private) : repos;
-  const holders = new Set(mine.map((r) => r.owner).filter(Boolean));
-  return holders.size === 1 ? [...holders][0] : null;
+  const repos = ((await api(conn, '/user/repos?visibility=private&per_page=1')) as any[] || []).map(mapRepo);
+  return repos[0]?.owner || null;
 }
 
 /** `owner/repo` → API path segment; anything else is refused before it reaches the network. */
@@ -175,21 +173,20 @@ export const github: RemoteProvider = {
 
   /** A classic token or OAuth: the account, then the organisations it
    *  belongs to. A fine-grained token acts for one resource owner only, and
-   *  GitHub has no endpoint that names it; its private repositories all
-   *  belong to it, so when they share one owner that owner is the only one
-   *  offered. That also finds an organisation `/user/orgs` leaves out, which
-   *  it does for a fine-grained token without the organisation permission
-   *  Members: read. */
+   *  GitHub has no endpoint that names it; a private repository it sees
+   *  belongs to it, so that repository's owner is the only one offered. That
+   *  also finds an organisation `/user/orgs` leaves out, which it does for a
+   *  fine-grained token without the organisation permission Members: read.
+   *  When the owner cannot be told and no organisation is listed, the hint
+   *  says what an organisation's token needs. */
   async listOwners(conn) {
-    const holder = isFineGrained(conn.token) ? await resourceOwner(conn).catch(() => null) : null;
-    if (holder) return [holder.toLowerCase() === conn.login.toLowerCase() ? { path: conn.login, kind: 'user' } : { path: holder, kind: 'org' }];
+    const fineGrained = isFineGrained(conn.token);
+    const holder = fineGrained ? await resourceOwner(conn).catch(() => null) : null;
+    if (holder) return { owners: [holder.toLowerCase() === conn.login.toLowerCase() ? { path: conn.login, kind: 'user' } : { path: holder, kind: 'org' }] };
     const orgs = (await api(conn, '/user/orgs?per_page=100')) as Array<{ login: string }>;
-    return [{ path: conn.login, kind: 'user' }, ...(orgs || []).map((o): RemoteOwner => ({ path: o.login, kind: 'org' }))];
-  },
-
-  ownersHint(conn, owners) {
-    if (!isFineGrained(conn.token) || owners.some((o) => o.kind !== 'user')) return undefined;
-    return 'This fine-grained token publishes only under its resource owner. For an organisation, create a token with the organisation as resource owner and the organisation permission Members: read-only, so it is listed here.';
+    const owners: RemoteOwner[] = [{ path: conn.login, kind: 'user' }, ...(orgs || []).map((o): RemoteOwner => ({ path: o.login, kind: 'org' }))];
+    if (!fineGrained || owners.some((o) => o.kind !== 'user')) return { owners };
+    return { owners, hint: 'This fine-grained token publishes only under its resource owner. For an organisation, create a token with the organisation as resource owner and the organisation permission Members: read-only, so it is listed here.' };
   },
 
   tokenUrl(cloneUrl, token) {

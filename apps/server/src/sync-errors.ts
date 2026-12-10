@@ -8,7 +8,7 @@ import { RemoteApiError } from './remote-types.js';
  */
 export type SyncCode =
   | 'pull-first' | 'no-access' | 'token-invalid' | 'repo-missing' | 'protected-branch' | 'remote-rejected' | 'branch-missing' | 'unreachable'
-  | 'name-taken' | 'no-create' | 'change-request-open' | 'nothing-to-compare';
+  | 'name-taken' | 'no-create' | 'owner-missing' | 'change-request-open' | 'nothing-to-compare';
 
 /** `detail`: everything the host printed, for a refusal whose one-line `error` may cut it short. */
 export interface SyncRefusal { status: number; error: string; code: SyncCode; detail?: string; hook?: true }
@@ -120,7 +120,8 @@ export function explainRepoReadFailure(err: unknown, ctx: ReadRepoContext): Sync
   return null;
 }
 
-export interface CreateRepoContext { label: string; owner: string; name: string; scopeHint: string }
+/** `ownerChosen`: the user picked `owner` (a namespace), rather than it being the account. */
+export interface CreateRepoContext { label: string; owner: string; ownerChosen?: boolean; name: string; scopeHint: string }
 
 /** Creating a repository (Publish): a name in use, or an owner the token may not create in. */
 export function explainCreateRepoFailure(err: unknown, ctx: CreateRepoContext): SyncRefusal | null {
@@ -132,6 +133,11 @@ export function explainCreateRepoFailure(err: unknown, ctx: CreateRepoContext): 
   if (err.status === 403) {
     const said = apiSays(m);
     return { status: 403, code: 'no-create', error: `This ${ctx.label} token cannot create a repository in ${ctx.owner}${said ? ` (${ctx.label}: ${said})` : ''}. Check it has ${ctx.scopeHint}, or pick another owner.` };
+  }
+  // GitHub answers 404 for an organisation a fine-grained token is not bound
+  // to, Gitea for one that does not exist; neither says which.
+  if (err.status === 404 && ctx.ownerChosen) {
+    return { status: 404, code: 'owner-missing', error: `${ctx.owner} was not found on ${ctx.label}, or this token cannot act for it. Check the name, or pick another owner.` };
   }
   return null;
 }

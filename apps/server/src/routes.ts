@@ -3618,8 +3618,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const conn = await remotes.getConnection(remoteUserId(req), p.id);
     if (!conn) return reply.code(400).send({ error: `${p.label} is not connected` });
     try {
-      const owners = await p.listOwners(conn);
-      const hint = p.ownersHint?.(conn, owners);
+      const { owners, hint } = await p.listOwners(conn);
       return { owners, ...(hint ? { hint } : {}) };
     }
     catch (err: any) {
@@ -3828,7 +3827,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     let info: remotes.RemoteRepo;
     try { info = await p.createRepo(conn, name, { private: req.body?.private !== false, namespace }); }
     catch (err: any) {
-      const known = explainCreateRepoFailure(err, { label: p.label, owner: namespace ?? conn.login, name, scopeHint: p.tokenScopeHint });
+      const known = explainCreateRepoFailure(err, { label: p.label, owner: namespace ?? conn.login, ownerChosen: !!namespace, name, scopeHint: p.tokenScopeHint });
       if (known) return reply.code(known.status).send({ error: known.error, code: known.code });
       return reply.code(400).send({ error: `Could not create the repository: ${err.message}` });
     }

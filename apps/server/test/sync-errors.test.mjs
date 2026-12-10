@@ -133,7 +133,9 @@ eq(explainCreateRepoFailure(new RemoteApiError('GitHub API 403: {"message":"You 
   'This GitHub token cannot create a repository in acme (GitHub: You need admin access to the organization before adding a repository to it). Check it has repo scope, or pick another owner.', 'an owner the token may not create in, with the host\'s reason');
 eq(explainCreateRepoFailure(new RemoteApiError('GitHub API 403: <html>', 403), repo)?.error,
   'This GitHub token cannot create a repository in octo. Check it has repo scope, or pick another owner.', 'a body that is not JSON: the sentence alone');
-eq(explainCreateRepoFailure(new RemoteApiError('GitHub API 404: {"message":"Not Found"}', 404), repo), null, 'a 404 (an owner that may not exist) keeps the route message');
+eq(explainCreateRepoFailure(new RemoteApiError('GitHub API 404: {"message":"Not Found"}', 404), repo), null, 'a 404 for the account keeps the route message');
+eq(explainCreateRepoFailure(new RemoteApiError('GitHub API 404: {"message":"Not Found"}', 404), { ...repo, owner: 'acme', ownerChosen: true })?.error,
+  'acme was not found on GitHub, or this token cannot act for it. Check the name, or pick another owner.', 'a 404 for a chosen owner names it');
 eq(explainCreateRepoFailure(new Error('boom'), repo), null, 'not a host answer → null');
 
 // ---- pull and merge requests ----
