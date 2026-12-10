@@ -1,0 +1,102 @@
+/* The onboarding tour (Tour.tsx): a card next to what it explains, a ring
+   around that, and the first-run offer. Everything is fixed and out of the
+   page's flow, so nothing moves while it opens, moves or closes. Positions
+   are transforms for the same reason. Menus (100), dialogs (200), toasts
+   (300) and tooltips (400) stay above it. */
+
+.tour-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 80;
+  box-sizing: border-box;
+  border: 2px solid var(--accent);
+  pointer-events: none;
+  transition: transform 160ms var(--ease-out), width 160ms var(--ease-out), height 160ms var(--ease-out);
+}
+
+.tour-card, .tour-offer {
+  position: fixed;
+  z-index: 90;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: var(--dialog-s);
+  max-width: calc(100vw - 24px);
+  padding: var(--space-4);
+  background: var(--bg-panel-raised);
+  color: var(--text);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-menu);
+  --focus-gap: var(--bg-panel-raised);
+}
+/* on light, the raised panel is near the page's own white: a hairline draws its edge */
+:root[data-theme="light"] .tour-card, :root[data-theme="light"] .tour-offer { border: 1px solid var(--hairline); }
+.tour-card {
+  top: 0;
+  left: 0;
+  animation: tour-in 160ms var(--ease-out);
+}
+.tour-card[hidden], .tour-offer[hidden], .tour-ring[hidden] { display: none; }
+@keyframes tour-in { from { opacity: 0; translate: 0 4px; } }
+.tour-card--still { animation-name: fade-only; }
+@media (prefers-reduced-motion: reduce) {
+  .tour-card { animation-name: fade-only; }
+  .tour-ring { transition: none; }
+}
+
+.tour-card__title {
+  margin: 0;
+  font: 600 var(--text-l)/var(--lh-l) var(--font-ui);
+}
+/* focused by the tour on each stop to start the reading there, not as a control */
+.tour-card__title:focus { outline: none; }
+.tour-card__title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-xs); }
+/* moved on with a pointer: the title takes focus for a screen reader, without a ring */
+.tour-card--pointer .tour-card__title:focus-visible { outline: none; }
+.tour-card__text { display: flex; flex-direction: column; gap: var(--space-1h); color: var(--text-2); font: var(--text-m)/var(--lh-m) var(--font-ui); }
+.tour-card__text p { margin: 0; }
+
+.tour-card__foot { display: flex; align-items: center; gap: var(--space-2); }
+.tour-card__progress { color: var(--text-3); font: var(--text-s)/var(--lh-s) var(--font-ui); font-variant-numeric: tabular-nums; }
+.tour-card__dots { display: flex; gap: var(--space-1); }
+.tour-card__dot { width: 6px; height: 6px; border-radius: var(--radius-pill); background: var(--hairline-strong); }
+.tour-card__dot.is-current { background: var(--accent); }
+
+.tour-card__actions { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-1); }
+.tour-card__spacer { flex: 1; }
+.tour-offer .tour-card__actions { justify-content: flex-end; }
+.tour-card__quiet { color: var(--text-2); }
+
+/* The offer: a corner of the window, clear of the toasts in the middle. */
+.tour-offer {
+  right: var(--space-5);
+  bottom: calc(var(--space-5) + env(safe-area-inset-bottom));
+  animation: tour-in 200ms var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) { .tour-offer { animation-name: fade-only; } }
+
+/* A phone: a sheet along the bottom edge (the top one when the target is in
+   the lower half), full width and clear of the home indicator. */
+.tour-card--sheet, .tour-offer--sheet {
+  inset: auto 0 0;
+  width: auto;
+  max-width: none;
+  transform: none;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+  box-shadow: var(--shadow-dialog);
+}
+.tour-card--sheet.tour-card--top {
+  inset: 0 0 auto;
+  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+  padding-top: calc(var(--space-4) + env(safe-area-inset-top));
+  padding-bottom: var(--space-4);
+}
+.tour-offer--sheet { right: 0; bottom: 0; }
+
+/* A finger gets 44px buttons. */
+@media (pointer: coarse), (max-width: 640px) {
+  .tour-card .btn, .tour-offer .btn { min-height: 44px; padding-inline: var(--space-4); }
+}

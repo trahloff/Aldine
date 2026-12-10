@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { tourSeen } from './fixtures';
 
 /**
  * Smoke test against a deployed instance (staging, a fresh compose stack):
@@ -19,5 +20,5 @@ export default defineConfig({
   retries: 0,
   workers: 1,
   reporter: [['list']],
-  use: { baseURL: URL, trace: 'retain-on-failure', screenshot: 'only-on-failure', viewport: { width: 1440, height: 900 } },
+  use: { baseURL: URL, storageState: tourSeen(URL), trace: 'retain-on-failure', screenshot: 'only-on-failure', viewport: { width: 1440, height: 900 } },
 });

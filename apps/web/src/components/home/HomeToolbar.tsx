@@ -32,6 +32,8 @@ export interface AccountActions {
   onAbout(): void;
   onAdmin(): void;
   onSignOut(): void;
+  /** Starts the onboarding tour; absent when the instance has it off. */
+  onTour?(): void;
 }
 
 /** The ways to start a project besides a template: the split button's menu and the phone's + sheet. */
@@ -60,6 +62,8 @@ const legalItems = (): MenuEntry[] => legalLinks(INSTANCE).map((l) => ({
   testId: `menu-legal-${l.id}`,
 }));
 
+const tourItem = (a: AccountActions): MenuEntry[] => (a.onTour ? [{ id: 'tour', label: 'Show the tour', icon: <IconHelp />, onSelect: a.onTour, testId: 'menu-tour' }] : []);
+
 function accountItems(a: AccountActions, appearance: ReturnType<typeof useAppearance>): MenuEntry[] {
   const appearanceSub: MenuEntry = { kind: 'submenu', id: 'appearance', label: 'Appearance', icon: <IconMonitor />, items: appearanceMenuItems(appearance), testId: 'appearance' };
   if (!a.accounts || !a.user) {
@@ -68,6 +72,7 @@ function accountItems(a: AccountActions, appearance: ReturnType<typeof useAppear
       { id: 'connect', label: 'Connect Claude or ChatGPT…', icon: <IconSpark />, onSelect: a.onConnect, testId: 'open-connect-claude' },
       { kind: 'separator' },
       ...helpItem(),
+      ...tourItem(a),
       { id: 'about', label: 'About & source', icon: <IconInfo />, onSelect: a.onAbout, testId: 'open-about' },
       ...legalItems(),
     ];
@@ -81,6 +86,7 @@ function accountItems(a: AccountActions, appearance: ReturnType<typeof useAppear
     ...(a.admin ? [{ id: 'admin', label: 'Server admin', icon: <IconShield />, onSelect: a.onAdmin, testId: 'admin-link' } as MenuEntry] : []),
     { kind: 'separator' },
     ...helpItem(),
+    ...tourItem(a),
     { id: 'about', label: 'About & source', icon: <IconInfo />, onSelect: a.onAbout, testId: 'open-about' },
     ...legalItems(),
     { id: 'sign-out', label: 'Sign out', icon: <IconSignOut />, onSelect: a.onSignOut, testId: 'logout' },

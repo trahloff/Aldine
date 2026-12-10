@@ -30,6 +30,22 @@ export function useToast() {
   return useContext(ToastCtx);
 }
 
+/** While held (the onboarding tour runs), toasts other than errors wait,
+ *  those already on screen with them, and come in order when the last hold ends. */
+let holds = 0;
+const held = new Set<() => void>();
+const released = new Set<() => void>();
+export function holdToasts(): () => void {
+  if (!holds++) held.forEach((f) => f());
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    holds--;
+    if (!holds) released.forEach((f) => f());
+  };
+}
+
 const DismissCtx = createContext<(key: string) => void>(() => {});
 
 /** Takes down the toast whose action carries `key`: its Undo was done another way (a shortcut). */
@@ -62,7 +78,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => () => { timers.current.forEach((t) => clearTimeout(t)); }, []);
 
+  const waiting = useRef<Parameters<typeof push>[]>([]);
   const push = useCallback((text: string, kind: Toast['kind'] = 'info', action?: ToastAction) => {
+    if (holds && kind !== 'error') { waiting.current.push([text, kind, action]); return; }
     const id = Date.now() + Math.random();
     // a toast carrying an action needs time to be acted on; a sticky one waits.
     // An error carries a sentence to read and usually something to do about
@@ -72,6 +90,21 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     setToasts((t) => [...(action?.key ? t.filter((x) => x.action?.key !== action.key) : t), { id, text, kind, action, ms }]);
     if (ms) arm(id, ms);
   }, [arm]);
+  useEffect(() => {
+    const flush = () => { const w = waiting.current; waiting.current = []; w.forEach((a) => push(...a)); };
+    // on screen when the hold begins: taken down unexpired, and shown again after
+    const stash = () => {
+      const up = shown.current.filter((x) => !x.leaving && x.kind !== 'error');
+      if (!up.length) return;
+      up.forEach((x) => { clearTimeout(timers.current.get(x.id)); timers.current.delete(x.id); });
+      waiting.current.push(...up.map((x) => [x.text, x.kind, x.action] as Parameters<typeof push>));
+      const ids = new Set(up.map((x) => x.id));
+      setToasts((t) => t.filter((x) => !ids.has(x.id)));
+    };
+    held.add(stash);
+    released.add(flush);
+    return () => { held.delete(stash); released.delete(flush); };
+  }, [push]);
   const dismissKey = useCallback((key: string) => {
     shown.current.filter((x) => x.action?.key === key && !x.leaving).forEach((x) => dismiss(x.id));
   }, [dismiss]);

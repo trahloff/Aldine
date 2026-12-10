@@ -98,6 +98,8 @@ const ctx = await browser.newContext({
 });
 await ctx.addInitScript((pid) => {
   window.localStorage.setItem('aldine.theme', 'light');
+  // the first-run tour offer stays out of the pictures
+  window.localStorage.setItem('aldine.tour', JSON.stringify({ version: 1, home: 'skipped', editor: 'skipped', at: '2026-01-01T00:00:00.000Z' }));
   window.localStorage.setItem('aldine.experimental.agentPresence', '1');
   window.localStorage.setItem(`aldine.remoteNudged.${pid}`, '1');
 }, id);

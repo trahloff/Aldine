@@ -12,7 +12,7 @@ import { appearanceCommands } from '../components/Appearance';
 import AccountSettings from '../components/AccountSettings';
 import { MenuButton, useContextMenu, type MenuEntry } from '../components/Menu';
 import ActionSheet from '../components/ActionSheet';
-import { IconArchive, IconBranch, IconGear, IconInfo, IconShield, IconSpark, IconUpload, IconChevronDown, IconCopy, IconDoc, IconDownload, IconExternal, IconFileDown, IconPencil, IconPeople, IconPersonPlus, IconPlus, IconTrash, IconX } from '../components/Icons';
+import { IconArchive, IconBranch, IconGear, IconHelp, IconInfo, IconShield, IconSpark, IconUpload, IconChevronDown, IconCopy, IconDoc, IconDownload, IconExternal, IconFileDown, IconPencil, IconPeople, IconPersonPlus, IconPlus, IconTrash, IconX } from '../components/Icons';
 import HomeToolbar, { HomeSearch, startItems, type AccountActions, type StartActions } from '../components/home/HomeToolbar';
 import {
   BlankSheet, commonRatio, ImportSheet, pageRatio, ProjectSheet, SkeletonSheet, stageRatio, TemplateSheet, TrashSheet, type SheetActions, type TemplateKind,
@@ -27,6 +27,8 @@ import About from '../components/About';
 import { useSegThumb } from '../components/Segmented';
 import CommandPalette, { Command, usePaletteHotkey } from '../components/CommandPalette';
 import ConnectClaudeModal from '../components/ClaudeConnect';
+import TourHost from '../tour/TourHost';
+import { startTour } from '../tour/state';
 import { shortDate, useMinuteTick } from '../util/dates';
 import { takeOAuthResume } from '../util/oauthParams';
 import { takeInviteResume } from '../util/invites';
@@ -48,7 +50,7 @@ declare const __ALDINE_VERSION__: string;
 const SOURCE_URL = 'https://github.com/trahloff/Aldine';
 
 /** The palette's sections before anything is typed: projects first. */
-const PALETTE_GROUPS = ['Projects', 'New', 'Appearance', 'More'];
+const PALETTE_GROUPS = ['Projects', 'New', 'Appearance', 'More', 'Help'];
 
 /** Matches .sheet.is-leaving in app.css. */
 const EXIT_MS = 150;
@@ -134,7 +136,7 @@ export default function Home() {
   const dismissToast = useToastDismiss();
   const dialogs = useDialogs();
   const appearance = useAppearance();
-  const { authEnabled, user, admin, setUser, providers, importMaxMb } = useAuth();
+  const { authEnabled, user, admin, setUser, providers, importMaxMb, tourOn } = useAuth();
   const myId = user?.id ?? null;
   const compact = useMediaQuery(PHONE);
   const now = useMinuteTick();
@@ -859,6 +861,7 @@ export default function Home() {
     onConnect: () => setConnectOpen(true),
     onAbout: () => setAboutOpen(true),
     onAdmin: () => navigate('/admin'),
+    onTour: tourOn ? startTour : undefined,
     onSignOut: async () => {
       const res = await api.logout();
       safeSession.remove(cacheKey);
@@ -880,7 +883,8 @@ export default function Home() {
     ...(admin && authEnabled ? [{ id: 'admin', group: 'More', title: 'Server admin', detail: 'Accounts and usage', icon: <IconShield />, run: () => navigate('/admin') }] : []),
     { id: 'about', group: 'More', title: 'About Aldine', detail: 'Version and source code', icon: <IconInfo />, run: () => setAboutOpen(true) },
     { id: 'connect-claude', group: 'More', title: 'Connect Claude or ChatGPT…', detail: 'MCP connector', keywords: 'mcp connector assistant agent', icon: <IconSpark />, run: () => setConnectOpen(true) },
-  ], [remotes, authEnabled, user, admin, trash, archived, projects, navigate, appearance]);
+    ...(tourOn ? [{ id: 'tour', group: 'Help', title: 'Show the tour', keywords: 'tour onboarding help getting started what is this', icon: <IconHelp />, run: startTour }] : []),
+  ], [remotes, authEnabled, user, admin, trash, archived, projects, navigate, appearance, tourOn]);
 
   const search = (
     <HomeSearch
@@ -1148,7 +1152,7 @@ export default function Home() {
           </div>
         )}
 
-        <div ref={shelfRef} className="shelf" key={show}>
+        <div ref={shelfRef} className="shelf" key={show} data-testid="shelf">
           {renderShelf()}
         </div>
       </main>
@@ -1168,6 +1172,12 @@ export default function Home() {
       {aboutOpen && <About onClose={() => setAboutOpen(false)} />}
       {connectOpen && <ConnectClaudeModal onClose={() => setConnectOpen(false)} onManage={authEnabled && user ? () => { setAccountFocus('agents'); setShowAccount(true); } : undefined} />}
       <CommandPalette open={paletteOpen} commands={paletteCommands} onClose={() => setPaletteOpen(false)} placeholder="Type a command or project…" groupOrder={PALETTE_GROUPS} idleSectionLimit={8} />
+
+      <TourHost
+        part="home"
+        ready={counted && show === 'all'}
+        ctx={{ layout: compact ? 'phone' : 'desktop', guest: false, authEnabled, shelfEmpty: empty && !imports.length, remotes: remotes.map((r) => r.label) }}
+      />
 
       {addSheet && (
         <ActionSheet

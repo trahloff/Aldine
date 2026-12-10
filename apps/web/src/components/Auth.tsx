@@ -30,6 +30,8 @@ interface AuthState {
   mcpSync: boolean;
   /** The instance runs the experimental runner and this account may use it (docs/RUNNER.md). */
   runner: boolean;
+  /** The onboarding tour is on for this instance (ALDINE_TOUR=0 turns it off). */
+  tourOn: boolean;
   /** ALDINE_PUBLIC_URL as the server knows it (null when unset). */
   publicUrl: string | null;
   /** Confirmation links go out by mail (otherwise the operator relays them from the log). */
@@ -51,7 +53,7 @@ interface AuthState {
 /** What a server that does not report its limit accepts (every release before ALDINE_IMPORT_MAX_MB). */
 const DEFAULT_IMPORT_MAX_MB = 60;
 
-const Ctx = createContext<AuthState>({ loading: true, authEnabled: false, user: null, admin: false, providers: [], passwordAuth: true, mcpEnabled: false, mcpSync: false, runner: false, publicUrl: null, sendsEmail: false, signupApproval: false, importMaxMb: DEFAULT_IMPORT_MAX_MB, emailNotice: null, clearEmailNotice: () => {}, setUser: () => {}, refresh: async () => {}, guest: null, setGuest: () => {} });
+const Ctx = createContext<AuthState>({ loading: true, authEnabled: false, user: null, admin: false, providers: [], passwordAuth: true, mcpEnabled: false, mcpSync: false, runner: false, tourOn: false, publicUrl: null, sendsEmail: false, signupApproval: false, importMaxMb: DEFAULT_IMPORT_MAX_MB, emailNotice: null, clearEmailNotice: () => {}, setUser: () => {}, refresh: async () => {}, guest: null, setGuest: () => {} });
 
 const CONFIRM_PARAM = 'confirm_email';
 const CONFIRMED = 'Your email address is confirmed. Projects shared with it are in your list now, and invitations to it are on this page.';
@@ -106,6 +108,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [mcpEnabled, setMcpEnabled] = useState(false);
   const [mcpSync, setMcpSync] = useState(false);
   const [runner, setRunner] = useState(false);
+  const [tourOn, setTourOn] = useState(false);
   const [publicUrl, setPublicUrl] = useState<string | null>(null);
   const [sendsEmail, setSendsEmail] = useState(false);
   const [signupApproval, setSignupApproval] = useState(false);
@@ -135,6 +138,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setMcpEnabled(me.mcpEnabled === true);
       setMcpSync(me.mcpSync === true);
       setRunner(me.runner === true);
+      // a server from before the switch has the tour's offer on
+      setTourOn(me.tour !== false);
       setPublicUrl(me.publicUrl || null);
       setSendsEmail(me.sendsEmail === true);
       setImportMaxMb(typeof me.importMaxMb === 'number' && me.importMaxMb > 0 ? me.importMaxMb : DEFAULT_IMPORT_MAX_MB);
@@ -209,7 +214,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return signIn;
   }
 
-  return <Ctx.Provider value={{ loading, authEnabled, user, admin, providers, passwordAuth, mcpEnabled, mcpSync, runner, publicUrl, sendsEmail, signupApproval, importMaxMb, emailNotice, clearEmailNotice: () => setEmailNotice(null), setUser, refresh, guest: user ? null : guest, setGuest }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ loading, authEnabled, user, admin, providers, passwordAuth, mcpEnabled, mcpSync, runner, tourOn, publicUrl, sendsEmail, signupApproval, importMaxMb, emailNotice, clearEmailNotice: () => setEmailNotice(null), setUser, refresh, guest: user ? null : guest, setGuest }}>{children}</Ctx.Provider>;
 }
 
 /** The share link token project `projectId`'s page came with, kept for

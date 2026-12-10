@@ -7,7 +7,9 @@ import type { InviteReport, InvitationView, MyInvitation, OwnerInvitation } from
  *  projects shared with that address stay hidden until it is. */
 /** `avatar`: version of the profile picture the server keeps for the account, absent without one. */
 /** `commitEmail`: author address on the commits Aldine makes for this account; only ever the person's own. */
-export interface AuthUser { id: string; email: string | null; name: string; provider?: string; orcid?: string; emailPending?: true; avatar?: string; commitEmail?: string; commentMail?: 'off' }
+/** How far someone got through the onboarding tour (tour/state.ts). */
+export interface TourRecord { version: number; home: 'done' | 'skipped' | null; editor: 'done' | 'skipped' | null; at: string }
+export interface AuthUser { id: string; email: string | null; name: string; provider?: string; orcid?: string; emailPending?: true; avatar?: string; commitEmail?: string; commentMail?: 'off'; tour?: TourRecord }
 export interface OAuthProviderInfo { id: string; label: string }
 /** The support contact on /admin: `source` says whether it was set there or comes from ALDINE_SUPPORT (`env`). */
 export interface SupportSetting {
@@ -966,7 +968,7 @@ export const api = {
   deleteComment: (id: string, cid: string) =>
     req<{ ok: boolean }>(`/api/projects/${id}/comments/${cid}`, { method: 'DELETE' }),
 
-  me: () => req<{ authEnabled: boolean; passwordAuth: boolean; user: AuthUser | null; providers: OAuthProviderInfo[]; admin: boolean; mcpEnabled?: boolean; mcpSync?: boolean; runner?: boolean; publicUrl?: string | null; sendsEmail?: boolean; signup?: 'open' | 'approval'; importMaxMb?: number }>('/api/auth/me'),
+  me: () => req<{ authEnabled: boolean; passwordAuth: boolean; user: AuthUser | null; providers: OAuthProviderInfo[]; admin: boolean; mcpEnabled?: boolean; mcpSync?: boolean; runner?: boolean; publicUrl?: string | null; sendsEmail?: boolean; signup?: 'open' | 'approval'; importMaxMb?: number; tour?: boolean }>('/api/auth/me'),
   /** The guest this browser is in `project` without an account, if any. */
   guestMe: (project: string) => req<{ guest: GuestInfo | null }>(`/api/auth/guest?project=${encodeURIComponent(project)}`),
   /** Stop being a guest in `project`: off its link, and out of this browser. */
@@ -983,6 +985,7 @@ export const api = {
   zoteroOAuthStart: (projectId?: string) => req<{ url: string }>('/api/zotero/oauth/start', { method: 'POST', body: JSON.stringify(projectId ? { projectId } : {}) }),
   /** The account's display name: what co-authors see on avatars, comments and commits. */
   usage: () => req<Usage>('/api/usage'),
+  saveTour: (tour: TourRecord) => req<{ user: AuthUser }>('/api/account/tour', { method: 'PATCH', body: JSON.stringify({ tour }) }),
   updateMe: (patch: { name?: string; commitEmail?: string; commentMail?: boolean }) => req<{ user: AuthUser }>('/api/auth/me', { method: 'PATCH', body: JSON.stringify(patch) }),
   confirmEmail: (token: string) =>
     req<{ user: AuthUser }>('/api/auth/confirm-email', { method: 'POST', body: JSON.stringify({ token }) }),

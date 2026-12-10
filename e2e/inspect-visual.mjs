@@ -41,6 +41,8 @@ const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 950 }, colorScheme: 'dark' });
 await ctx.addInitScript(() => {
   localStorage.setItem('aldine.theme', 'dark');
+  // the first-run tour offer stays out of the pictures
+  window.localStorage.setItem('aldine.tour', JSON.stringify({ version: 1, home: 'skipped', editor: 'skipped', at: '2026-01-01T00:00:00.000Z' }));
   localStorage.setItem('aldine.editorMode', 'visual');
 });
 

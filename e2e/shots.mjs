@@ -41,6 +41,8 @@ for (const scheme of ['light', 'dark']) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: scheme });
   await ctx.addInitScript((t) => {
     window.localStorage.setItem('aldine.theme', t);
+    // the first-run tour offer stays out of the pictures
+    window.localStorage.setItem('aldine.tour', JSON.stringify({ version: 1, home: 'skipped', editor: 'skipped', at: '2026-01-01T00:00:00.000Z' }));
   }, scheme);
 
   // seed a paper project from the in-repo demo fixture

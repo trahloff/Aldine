@@ -7,6 +7,22 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ## [Unreleased]
 
+### Added
+- An onboarding tour. The first visit to Home offers "Take a 2-minute tour"
+  (Start or Not now); it never starts on its own. A card next to each part
+  of the app, with a ring around it, says what it does in a sentence or
+  two: on Home the projects and the palette, then in the next project you
+  open the files, Source and Visual, Typeset, the PDF, comments, Share,
+  History and Settings, with project memory, Check before submission and
+  the assistant connector told at the stop they belong to, and the
+  reference check and the runner as stops of their own where those are on
+  (never more than 10). Skip tour or Escape hides it for good; Show the
+  tour in Search, the … menu, the Home menu and Settings starts it again.
+  It works from the keyboard (focus on the card's title, arrows to step,
+  F6 to the panes and back) and on a phone, where the card is a sheet. It
+  never changes a file and steps aside while you type. With accounts, how
+  far you got is kept on the account; `ALDINE_TOUR=0` turns it off.
+
 ## [1.27.3] — 2026-12-10
 
 ## [1.27.2] — 2026-12-10

@@ -19,6 +19,7 @@ import { ClaudeConnectSteps, useConnectorUrl } from './ClaudeConnect';
 import LoadError from './LoadError';
 import { storageLine } from '../util/storage';
 import { useMediaQuery } from '../util/useMediaQuery';
+import { startTour } from '../tour/state';
 
 /** A confirmation shown in place of the pane it came from, with a way back:
  *  one dialog layer at a time, never a second modal stacked on this one. */
@@ -952,8 +953,8 @@ function CommentMailGroup({ user }: { user: AuthUser }) {
 }
 
 /** Name, address and the identities co-authors and git hosts see. */
-function Profile({ user }: { user: AuthUser }) {
-  const { setUser } = useAuth();
+function Profile({ user, onClose }: { user: AuthUser; onClose(): void }) {
+  const { setUser, tourOn } = useAuth();
   const toast = useToast();
   const saveName = async (name: string) => {
     if (!name) return 'Enter a name';
@@ -1007,6 +1008,13 @@ function Profile({ user }: { user: AuthUser }) {
         />
       </SettingsGroup>
       <CommentMailGroup user={user} />
+      {tourOn && (
+        <SettingsGroup title="Help">
+          <SettingsRow label="Tour" hint="Where typesetting, the PDF, comments and History are, in about 2 minutes">
+            <button type="button" className="btn" onClick={() => { onClose(); startTour(); }} data-testid="settings-tour">Show the tour</button>
+          </SettingsRow>
+        </SettingsGroup>
+      )}
     </>
   );
 }
@@ -1144,7 +1152,7 @@ export default function AccountSettings({ user, onClose, focus }: { user: AuthUs
 
   const content = (id: Pane) => {
     switch (id) {
-      case 'profile': return <Profile user={user} />;
+      case 'profile': return <Profile user={user} onClose={onClose} />;
       case 'security': return <SignInSecurity user={user} focus={focus === 'sign-in'} onPasswordChanged={onClose} />;
       case 'connections': return (
         <SettingsGroup footer="A git host you connect also reads your private template repositories.">

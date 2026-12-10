@@ -33,6 +33,8 @@ interface Props {
   /** The owner or a collaborator: only they may change what is stored with the project. */
   canConfigure?: boolean;
   onClose(): void;
+  /** Closes Settings and starts the onboarding tour; absent when the instance has it off. */
+  onShowTour?(): void;
   onRename(name: string): Promise<void>;
   onSetRoot(path: string): Promise<void>;
   onSetEngine(engine: string): Promise<void>;
@@ -158,7 +160,7 @@ const PANES: { value: Pane; label: string; scope: string }[] = [
  * remembers on its own is kept apart. Every change saves on its own; there is
  * no Save button.
  */
-export default function ProjectSettings({ project, files, mainDocs, autoTypeset, vim, spellcheck, spellLang, onToggleSpellcheck, onSetSpellLang, importNote, canConfigure = true, onClose, onRename, onSetRoot, onSetEngine, onSetStopOnFirstError, onSetManualCommits, onSetAgentSync, onSetPdfCheck, agentSyncOffered, onToggleAutoTypeset, onToggleVim, onOpenAccount, focus, readOnly = false, yourName, onSetYourName, viewOnly = false }: Props) {
+export default function ProjectSettings({ project, files, mainDocs, autoTypeset, vim, spellcheck, spellLang, onToggleSpellcheck, onSetSpellLang, importNote, canConfigure = true, onClose, onShowTour, onRename, onSetRoot, onSetEngine, onSetStopOnFirstError, onSetManualCommits, onSetAgentSync, onSetPdfCheck, agentSyncOffered, onToggleAutoTypeset, onToggleVim, onOpenAccount, focus, readOnly = false, yourName, onSetYourName, viewOnly = false }: Props) {
   const [name, setName] = useState(project.name);
   const appearance = useAppearance();
   const [compiler, setCompiler] = useState<CompilerInfo | null>(null);
@@ -341,6 +343,11 @@ export default function ProjectSettings({ project, files, mainDocs, autoTypeset,
         <SettingsRow label="Vim keybindings" htmlFor="settings-vim" hint="Use Vim keys in the editor">
           <Switch id="settings-vim" checked={vim} onChange={onToggleVim} testId="settings-vim" />
         </SettingsRow>
+        {onShowTour && (
+          <SettingsRow label="Tour" hint="Where typesetting, the PDF, comments and History are, in about 2 minutes">
+            <button type="button" className="btn" onClick={() => { commitName(); onShowTour(); }} data-testid="settings-tour">Show the tour</button>
+          </SettingsRow>
+        )}
       </SettingsGroup>
 
       <SettingsGroup title="Spelling">

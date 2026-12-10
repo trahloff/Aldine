@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { tourSeen } from './fixtures';
 
 /** Auth-enabled stack on :3200, isolated from the main (no-auth) suite. A
  *  stub of orcid.org on :4929 backs the ORCID sign-in tests and a mock
@@ -29,7 +30,7 @@ export default defineConfig({
   retries: 1,
   workers: 1,
   reporter: [['list']],
-  use: { baseURL: BASE, trace: 'retain-on-failure', viewport: { width: 1440, height: 900 } },
+  use: { baseURL: BASE, storageState: tourSeen(BASE, `http://localhost:${APPROVAL}`, `http://localhost:${LOGOUT}`), trace: 'retain-on-failure', viewport: { width: 1440, height: 900 } },
   webServer: process.env.ALDINE_AUTH_URL ? undefined : [
     {
       command: `E2E_AUTH_MOCK_PORT=${MOCK} node auth-tests/mock-orcid.mjs`,

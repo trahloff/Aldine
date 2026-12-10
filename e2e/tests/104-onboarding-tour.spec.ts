@@ -1,0 +1,365 @@
+import crypto from 'node:crypto';
+import type { APIRequestContext, Page } from '@playwright/test';
+import { test, expect } from '../fixtures';
+import { createPaperProject, createProject, openProject } from './helpers';
+
+/**
+ * The onboarding tour (onboarding-tour-ticket.md): offered on a first run,
+ * never started on its own; skipped, dismissed for good or finished, it
+ * stays away; it starts again from the palette, the … menu and Settings; it
+ * works from the keyboard and on a phone; and its stops for the newer
+ * project features show only where those are on.
+ *
+ * Every other spec starts with the tour answered (TOUR_SEEN in fixtures.ts);
+ * the first-run tests here start from empty storage.
+ */
+
+const EMPTY = { cookies: [], origins: [] };
+const HIDDEN = /^Tour hidden\. Press .+ and type “tour” to show it again\.$/;
+const HIDDEN_PHONE = 'Tour hidden. Show it again from the … menu.';
+
+/** What the card covers on a desktop: the ring, the open sidebar, the editor's text, a toast. */
+async function covers(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const card = document.querySelector('[data-tour-card]')!.getBoundingClientRect();
+    const hit = (q: string) => {
+      const el = document.querySelector(q);
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && card.left < r.right - 1 && r.left + 1 < card.right && card.top < r.bottom - 1 && r.top + 1 < card.bottom;
+    };
+    const big = (() => { const r = document.querySelector('[data-testid="tour-ring"]')!.getBoundingClientRect(); return r.width * r.height > innerWidth * innerHeight * 0.2; })();
+    return [
+      !big && hit('[data-testid="tour-ring"]') && 'target',
+      ['files', 'history', 'references', 'runner'].includes((document.querySelector('[data-tour-card]') as HTMLElement).dataset.stop!) && hit('[data-testid="sidebar"]') && 'sidebar',
+      !big && hit('.pane--editor .cm-scroller') && 'text',
+      hit('.toasts .toast') && 'toast',
+    ].filter(Boolean) as string[];
+  });
+}
+
+/** Next until Done, collecting the stops shown from the current one (stop
+ *  `from` + 1); checks the counter on each. */
+async function walk(page: Page, from = 0, placed = false): Promise<string[]> {
+  const card = page.getByTestId('tour-card');
+  const ids: string[] = [];
+  for (let k = 0; k < 20; k++) {
+    await expect(card).toBeVisible();
+    const stop = (await card.getAttribute('data-stop'))!;
+    ids.push(stop);
+    // the ring and card settle a frame after the stop changes
+    if (placed) await expect.poll(async () => `${stop}: ${(await covers(page)).join(', ')}`).toBe(`${stop}: `);
+    await expect(page.getByTestId('tour-progress')).toHaveText(new RegExp(`^${from + ids.length} of \\d+$`));
+    const done = page.getByTestId('tour-done');
+    if (await done.isVisible()) { await done.click(); break; }
+    await page.getByTestId('tour-next').click();
+  }
+  await expect(card).toHaveCount(0);
+  return ids;
+}
+
+/** Every file of the project and a hash of its bytes. */
+async function hashes(request: APIRequestContext, id: string): Promise<Record<string, string>> {
+  const { files } = (await (await request.get(`/api/projects/${id}/files?branch=main`)).json()) as { files: { path: string; type: string }[] };
+  const out: Record<string, string> = {};
+  for (const f of files.filter((x) => x.type === 'file')) {
+    const body = await (await request.get(`/api/projects/${id}/file?branch=main&path=${encodeURIComponent(f.path)}`)).body();
+    out[f.path] = crypto.createHash('sha256').update(body).digest('hex');
+  }
+  return out;
+}
+
+async function paletteRun(page: Page, title: string) {
+  await page.getByTestId('palette-open').click();
+  // the palette keeps its last query: the title replaces it
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type(title);
+  await expect(page.getByRole('option', { name: new RegExp(title) }).first()).toBeVisible();
+  await page.keyboard.press('Enter');
+}
+
+test.describe('first run', () => {
+  test.use({ storageState: EMPTY });
+
+  test('the offer on Home starts the Home part; the editor part follows in the next project; finished, it is not offered again and changed no file', async ({ page, request }) => {
+    const id = await createPaperProject(request, 'Tour first run');
+    const before = await hashes(request, id);
+
+    await page.goto('/');
+    const offer = page.getByTestId('tour-offer');
+    await expect(offer).toBeVisible();
+    await expect(offer).toContainText('Take a 2-minute tour');
+    // an offer, not a dialog: nothing behind it is blocked and focus stays where it was
+    await expect(offer).not.toHaveAttribute('role', 'dialog');
+    await page.getByTestId('tour-offer-start').click();
+
+    const card = page.getByTestId('tour-card');
+    await expect(card).toHaveAttribute('data-stop', 'home-projects');
+    await expect(card).toHaveAttribute('role', 'dialog');
+    await expect(card).toHaveAttribute('aria-modal', 'false');
+    await expect(page.getByTestId('tour-progress')).toHaveText('1 of 2');
+    await expect(page.getByTestId('tour-title')).toBeFocused();
+    await expect(page.getByTestId('tour-ring')).toBeVisible();
+    await page.getByTestId('tour-next').click();
+    await expect(card).toHaveAttribute('data-stop', 'home-commands');
+    await expect(page.getByTestId('tour-text')).toContainText('Open a project to see the editor part.');
+    await page.getByTestId('tour-done').click();
+    await expect(card).toHaveCount(0);
+
+    await openProject(page, id);
+    // at 1440 the card covers neither what it explains nor the text, at any stop
+    const ids = await walk(page, 0, true);
+    expect(ids).toEqual(['files', 'mode', 'typeset', 'pdf', 'comments', 'references', 'share', 'history', 'settings']);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('aldine.tour') || 'null'))).toMatchObject({ version: 1, home: 'done', editor: 'done' });
+
+    await page.reload();
+    await expect(page.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true');
+    await page.goto('/');
+    await expect(page.getByTestId('shelf')).toBeVisible();
+    await page.waitForTimeout(800);
+    await expect(page.getByTestId('tour-offer')).toHaveCount(0);
+    await expect(page.getByTestId('tour-card')).toHaveCount(0);
+
+    expect(await hashes(request, id)).toEqual(before);
+  });
+
+  test('Escape on a stop skips the tour; it is not offered again, and the palette starts it from the first stop', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('tour-offer-start').click();
+    await page.getByTestId('tour-next').click();
+    await expect(page.getByTestId('tour-card')).toHaveAttribute('data-stop', 'home-commands');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('tour-card')).toHaveCount(0);
+    await expect(page.getByText(HIDDEN)).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByTestId('shelf')).toBeVisible();
+    await page.waitForTimeout(800);
+    await expect(page.getByTestId('tour-offer')).toHaveCount(0);
+
+    await paletteRun(page, 'Show the tour');
+    await expect(page.getByTestId('tour-card')).toHaveAttribute('data-stop', 'home-projects');
+    await expect(page.getByTestId('tour-progress')).toHaveText('1 of 2');
+  });
+
+  test('Not now dismisses the tour for good, on Home and in the editor', async ({ page, request }) => {
+    const id = await createProject(request, 'Tour dismissed');
+    await page.goto('/');
+    await page.getByTestId('tour-offer-dismiss').click();
+    await expect(page.getByTestId('tour-offer')).toHaveCount(0);
+    await expect(page.getByText(HIDDEN)).toBeVisible();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('aldine.tour') || 'null'))).toMatchObject({ home: 'skipped', editor: 'skipped' });
+
+    await page.reload();
+    await expect(page.getByTestId('shelf')).toBeVisible();
+    await page.waitForTimeout(800);
+    await expect(page.getByTestId('tour-offer')).toHaveCount(0);
+    await openProject(page, id);
+    await page.waitForTimeout(800);
+    await expect(page.getByTestId('tour-offer')).toHaveCount(0);
+    await expect(page.getByTestId('tour-card')).toHaveCount(0);
+  });
+
+  test('a phone at 390: the offer and the card are sheets, and the editor part has the phone stops', async ({ page, request }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const id = await createPaperProject(request, 'Tour phone');
+    await page.goto('/');
+    const offer = page.getByTestId('tour-offer');
+    await expect(offer).toBeVisible();
+    await expect(offer).toHaveClass(/tour-offer--sheet/);
+    // the phone tour has no comments or History: the offer does not promise them
+    await expect(offer).toContainText('your files, typesetting and the PDF');
+    await page.getByTestId('tour-offer-start').click();
+    const card = page.getByTestId('tour-card');
+    await expect(card).toHaveClass(/tour-card--sheet/);
+    // measured after the card's 4px rise-in has settled
+    await expect.poll(async () => { const b = await card.boundingBox(); return b && [Math.round(b.width), Math.round(b.y + b.height)]; }).toEqual([390, 844]);
+    for (const b of await card.getByRole('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await page.getByTestId('tour-next').click();
+    await expect(card).toHaveAttribute('data-stop', 'home-commands');
+    await expect(page.getByTestId('tour-title')).toHaveText('The way back');
+    await page.getByTestId('tour-done').click();
+
+    await openProject(page, id);
+    const ids: string[] = [];
+    for (let k = 0; k < 8; k++) {
+      await expect(card).toBeVisible();
+      const stop = (await card.getAttribute('data-stop'))!;
+      ids.push(stop);
+      // the Editor/PDF switch is at the bottom: the sheet moves to the top
+      // no keyboard shortcut on a touch screen
+      if (stop === 'typeset') await expect(page.getByTestId('tour-text')).toContainText('Tap Typeset');
+      if (stop === 'pdf') {
+        await expect(card).toHaveClass(/tour-card--top/);
+        await expect.poll(async () => Math.round((await card.boundingBox())?.y ?? -1)).toBe(0);
+      }
+      if (await page.getByTestId('tour-done').isVisible()) { await page.getByTestId('tour-done').click(); break; }
+      await page.getByTestId('tour-next').click();
+    }
+    expect(ids).toEqual(['files', 'typeset', 'pdf', 'more']);
+    expect(ids.length).toBeLessThanOrEqual(6);
+
+    // hidden on a phone, it points at the … menu, not a palette the phone does not show
+    await page.getByTestId('toolbar-more').click();
+    await page.getByTestId('toolbar-more-sheet').getByTestId('menu-tour').click();
+    await expect(card).toHaveAttribute('data-stop', 'files');
+    await page.getByTestId('tour-skip').click();
+    await expect(page.getByText(HIDDEN_PHONE)).toBeVisible();
+  });
+});
+
+test.describe('started again', () => {
+  test('from the … menu, Settings and the palette', async ({ page, request }) => {
+    const id = await createPaperProject(request, 'Tour restart');
+    await openProject(page, id);
+    await page.waitForTimeout(500);
+    await expect(page.getByTestId('tour-card')).toHaveCount(0);
+
+    // the … menu is in the toolbar of a compact window and a phone
+    await page.setViewportSize({ width: 800, height: 900 });
+    await page.getByTestId('toolbar-more').click();
+    await page.getByTestId('toolbar-more-sheet').getByTestId('menu-tour').click();
+    await expect(page.getByTestId('tour-card')).toHaveAttribute('data-stop', 'files');
+    await page.getByTestId('tour-skip').click();
+    await expect(page.getByTestId('tour-card')).toHaveCount(0);
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    await page.getByTestId('project-settings-open').click();
+    await page.getByTestId('settings-tab-editor').click();
+    await page.getByTestId('settings-tour').click();
+    await expect(page.getByTestId('project-settings')).toHaveCount(0);
+    await expect(page.getByTestId('tour-card')).toHaveAttribute('data-stop', 'files');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('tour-card')).toHaveCount(0);
+
+    await paletteRun(page, 'Show the tour');
+    await expect(page.getByTestId('tour-card')).toHaveAttribute('data-stop', 'files');
+    await expect(page.getByTestId('tour-progress')).toHaveText(/^1 of \d+$/);
+  });
+
+  test('keyboard only: focus on the title, Tab stays in the card, arrows step, F6 leaves and comes back, Escape ends and gives focus back', async ({ page, request }) => {
+    const id = await createPaperProject(request, 'Tour keyboard');
+    await openProject(page, id);
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.keyboard.type('Show the tour');
+    await page.keyboard.press('Enter');
+
+    const card = page.getByTestId('tour-card');
+    const title = page.getByTestId('tour-title');
+    await expect(card).toHaveAttribute('data-stop', 'files');
+    await expect(title).toBeFocused();
+    const total = Number((await page.getByTestId('tour-progress').textContent())!.split(' of ')[1]);
+    await expect(page.getByTestId('tour-live')).toHaveText(`Step 1 of ${total}: Files`);
+    // the target is described by the card's text while the stop is shown
+    const textId = await page.getByTestId('tour-text').getAttribute('id');
+    await expect(page.getByTestId('tab-files')).toHaveAttribute('aria-describedby', new RegExp(textId!.replace(/[:]/g, '\\:')));
+
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('tour-skip')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('tour-next')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('tour-skip')).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(page.getByTestId('tour-next')).toBeFocused();
+
+    await page.keyboard.press('ArrowRight');
+    await expect(card).toHaveAttribute('data-stop', 'mode');
+    await expect(title).toBeFocused();
+    await expect(page.getByTestId('tour-live')).toHaveText(`Step 2 of ${total}: Source and Visual`);
+    await page.keyboard.press('ArrowLeft');
+    await expect(card).toHaveAttribute('data-stop', 'files');
+    await expect(page.getByTestId('tab-files')).toHaveAttribute('aria-describedby', /.+/);
+
+    // Enter on Next
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('tour-next')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(card).toHaveAttribute('data-stop', 'mode');
+    await expect(title).toBeFocused();
+    await expect(page.getByTestId('tab-files')).not.toHaveAttribute('aria-describedby', new RegExp(textId!.replace(/[:]/g, '\\:')));
+
+    // F6 leaves the card for the panes, the card stays, and F6 comes back round to it
+    await page.keyboard.press('F6');
+    expect(await card.evaluate((el) => el.contains(document.activeElement))).toBe(false);
+    await expect(card).toBeVisible();
+    let back = false;
+    for (let k = 0; k < 6 && !back; k++) {
+      await page.keyboard.press('F6');
+      back = await title.evaluate((el) => el === document.activeElement);
+    }
+    expect(back).toBe(true);
+
+    await page.keyboard.press('Escape');
+    await expect(card).toHaveCount(0);
+    expect(await page.evaluate(() => document.activeElement !== document.body && document.activeElement !== null)).toBe(true);
+  });
+
+  for (const [w, h] of [[1440, 900], [390, 844]]) {
+    test(`at ${w}, a toast on screen when the tour starts waits for it to end, and never lands on the card`, async ({ page, request }) => {
+      await page.setViewportSize({ width: w, height: h });
+      const id = await createPaperProject(request, `Tour toast ${w}`);
+      await openProject(page, id);
+      // the first unlinked project opened in this browser nudges to publish it
+      const nudge = page.getByTestId('remote-nudge-publish');
+      await expect(nudge).toBeVisible();
+      if (w > 640) await paletteRun(page, 'Show the tour');
+      else {
+        await page.getByTestId('toolbar-more').click();
+        await page.getByTestId('toolbar-more-sheet').getByTestId('menu-tour').click();
+      }
+      const card = page.getByTestId('tour-card');
+      for (let k = 0; k < 12; k++) {
+        await expect(card).toBeVisible();
+        const apart = await page.evaluate(() => {
+          const c = document.querySelector('[data-tour-card]')!.getBoundingClientRect();
+          return [...document.querySelectorAll('.toasts .toast')].every((t) => {
+            const r = t.getBoundingClientRect();
+            return c.right <= r.left || r.right <= c.left || c.bottom <= r.top || r.bottom <= c.top;
+          });
+        });
+        expect(apart, `stop ${await card.getAttribute('data-stop')}`).toBe(true);
+        await expect(nudge).toHaveCount(0);
+        if (await page.getByTestId('tour-done').isVisible()) { await page.getByTestId('tour-done').click(); break; }
+        await page.getByTestId('tour-next').click();
+      }
+      await expect(card).toHaveCount(0);
+      // and it comes back once the tour is over
+      await expect(nudge).toBeVisible();
+    });
+  }
+
+  test('the newer features (project memory, the reference check, assistants) show only where those are on', async ({ page, request }) => {
+    const plain = await createProject(request, 'Tour plain');
+    await request.put(`/api/projects/${plain}/file`, { data: { branch: 'main', path: 'main.tex', content: '\\documentclass{article}\n\\begin{document}\nHello.\n\\end{document}\n' } });
+    // a new project comes with a references.bib: without one there is nothing to check
+    expect((await request.delete(`/api/projects/${plain}/file?branch=main&path=references.bib`)).ok()).toBeTruthy();
+    await openProject(page, plain);
+    await paletteRun(page, 'Show the tour');
+    const plainIds = await walk(page);
+    expect(plainIds).toEqual(['files', 'mode', 'typeset', 'pdf', 'comments', 'share', 'history', 'settings']);
+
+    const memory = await createPaperProject(request, 'Tour memory');
+    for (const f of ['FINDINGS.md', 'DECISIONS.md']) {
+      await request.put(`/api/projects/${memory}/file`, { data: { branch: 'main', path: f, content: `# ${f}\n` } });
+    }
+    await openProject(page, memory);
+    await paletteRun(page, 'Show the tour');
+    const card = page.getByTestId('tour-card');
+    // project memory is part of the Files stop where the files exist
+    await expect(card).toHaveAttribute('data-stop', 'files');
+    await expect(page.getByTestId('tour-title')).toHaveText('Files and project memory');
+    await expect(page.getByTestId('tour-text')).toContainText('FINDINGS.md');
+    const ids = await walk(page);
+    expect(ids).toContain('references');
+    expect(ids.length).toBeLessThanOrEqual(10);
+    // the assistant connector is on here (ALDINE_MCP=1): it is part of History
+    await paletteRun(page, 'Show the tour');
+    for (let k = 0; k < ids.indexOf('history'); k++) await page.getByTestId('tour-next').click();
+    await expect(card).toHaveAttribute('data-stop', 'history');
+    await expect(page.getByTestId('tour-title')).toHaveText('History and assistants');
+    await expect(page.getByTestId('tour-text')).toContainText('earlier version');
+    await expect(page.getByTestId('tour-text')).toContainText('Search');
+  });
+});

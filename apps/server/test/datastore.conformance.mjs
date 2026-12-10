@@ -91,6 +91,19 @@ async function runSuite(store, label) {
   await store.updateUser(withoutMail);
   check((await store.getUser(user.id)).commentMail === undefined, `${label}: updateUser without it clears commentMail`);
 
+  // ---- tour: how far the person got through the onboarding tour ----
+  check((await store.getUser(user.id)).tour === undefined, `${label}: tour absent by default`);
+  const tour = { version: 1, home: 'done', editor: null, at: '2026-12-10T09:00:00.000Z' };
+  await store.updateUser({ ...(await store.getUser(user.id)), tour });
+  eq((await store.getUser(user.id)).tour, tour, `${label}: updateUser writes tour`);
+  eq((await store.listUsers()).find((u) => u.id === user.id).tour, tour, `${label}: listUsers carries tour`);
+  const { tour: _noTour, ...withoutTour } = await store.getUser(user.id);
+  await store.updateUser(withoutTour);
+  check((await store.getUser(user.id)).tour === undefined, `${label}: updateUser without it clears tour`);
+  const toured = { id: `ut-${t}`, email: `t-${t}@example.com`, name: 'Tia', salt: 's', hash: 'h', createdAt: new Date().toISOString(), tour: { version: 1, home: 'skipped', editor: 'skipped', at: '2026-12-10T09:00:00.000Z' } };
+  await store.createUser(toured);
+  eq(await store.getUser(toured.id), toured, `${label}: tour roundtrips through createUser/getUser`);
+
   // ---- commitEmail: the account's own author address for commits ----
   check((await store.getUser(user.id)).commitEmail === undefined, `${label}: commitEmail absent by default`);
   await store.updateUser({ ...(await store.getUser(user.id)), commitEmail: 'ada@users.noreply.github.com' });
