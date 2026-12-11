@@ -230,6 +230,33 @@ describe('the protection layer (changeFilter)', () => {
       expect(compose(k, k + 3, 'é', k + 1)).toBe(D.replace('\\cite{key}', '\\cite{é}'));
     });
 
+    it('an edit inside a heading\'s or a style\'s markup whose source shows stays as the input method made it', () => {
+      const f = at(D, '\\section{');
+      expect(compose(f + 8, f + 8, '*')).toBe(D.replace('\\section{', '\\section*{'));
+      expect(compose(f, f + '\\section'.length, '\\subsection', f + 3)).toBe(D.replace('\\section{', '\\subsection{'));
+      const e = at(D, '\\emph{');
+      expect(compose(e + 1, e + 2, 'E', e + 2)).toBe(D.replace('\\emph{', '\\Emph{'));
+    });
+
+    it('inside a \\result chip whose source shows, the composition edits that source as written', () => {
+      const R = D.replace('\\cite{key}', '\\result{abc}');
+      const k = at(R, 'abc}');
+      let s = start(R, k + 1);
+      s = s.update({ changes: { from: k + 1, insert: 'x' }, userEvent: 'input.type.compose' }).state;
+      expect(s.update({ changes: compositionRepair(s), annotations: structureAware.of(true) }).state.doc.toString()).toBe(R.replace('abc}', 'axbc}'));
+      s = start(R, k + 2);
+      s = s.update({ changes: { from: k + 2, to: k + 3, insert: 'd' }, userEvent: 'input.type.compose' }).state;
+      expect(s.update({ changes: compositionRepair(s), annotations: structureAware.of(true) }).state.doc.toString()).toBe(R.replace('abc}', 'abd}'));
+    });
+
+    it('two chips it replaces whole come back in their order, the composed text after them', () => {
+      const C = D.replace('\\cite{key}', '\\cite{a}\\ref{b}');
+      const c = at(C, '\\cite{a}');
+      let s = start(C, c + '\\cite{a}\\ref{b}'.length);
+      s = s.update({ changes: { from: c, to: c + '\\cite{a}\\ref{b}'.length, insert: 'é' }, userEvent: 'input.type.compose' }).state;
+      expect(s.update({ changes: compositionRepair(s), annotations: structureAware.of(true) }).state.doc.toString()).toBe(C.replace('\\cite{a}\\ref{b}', '\\cite{a}\\ref{b}é'));
+    });
+
     it('a chip the person selected whole is replaced, as typing over it would', () => {
       const c = at(D, '\\cite{key}');
       let s = start(D, c);

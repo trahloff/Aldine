@@ -1041,6 +1041,44 @@ for (const fonts of ['app fonts', 'Linux fallback fonts'] as const) {
       }
     });
 
+    test('on Android, an input method that takes up a chip as the word before the caret leaves the chip whole, its text after it (#493)', async ({ browser, request }) => {
+      const C = '\\documentclass{article}\n\\begin{document}\nSee \\cite{key}\nNext line.\n\\end{document}\n';
+      const id = await seed(request, 'Struct 493 chip', C);
+      const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36' });
+      await ctx.addInitScript((css) => {
+        window.localStorage.setItem('aldine.onboarded', '1');
+        window.localStorage.setItem('aldine.editorMode', 'visual');
+        if (css) document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = css; document.head.append(s); });
+      }, fonts === 'app fonts' ? '' : LINUX_FONTS);
+      const page = await ctx.newPage();
+      try {
+        await openProject(page, id);
+        const ed = page.getByTestId('phone-show-editor'); if (await ed.isVisible().catch(() => false)) await ed.click();
+        const end = C.indexOf('\\cite{key}') + '\\cite{key}'.length;
+        await setSel(page, end, end);
+        const region = await page.evaluate(() => {
+          type Ctx = EventTarget & { text: string; selectionStart: number };
+          const ec = (document.querySelector('.cm-content') as unknown as { editContext: Ctx }).editContext;
+          const TextUpdate = (window as unknown as { TextUpdateEvent: new (t: string, i: object) => Event }).TextUpdateEvent;
+          const base = ec.selectionStart;
+          let k = base;
+          while (k > 0 && /\S/.test(ec.text[k - 1])) k--;
+          ec.dispatchEvent(new CompositionEvent('compositionstart', { data: '' }));
+          ec.dispatchEvent(new TextUpdate('textupdate', { updateRangeStart: k, updateRangeEnd: base, text: 'é', selectionStart: k + 1, selectionEnd: k + 1 }));
+          ec.dispatchEvent(new CompositionEvent('compositionend', { data: 'é' }));
+          return ec.text.slice(k, base);
+        });
+        await page.waitForTimeout(400);
+        const doc = (await view(page)).doc;
+        expect(region).toBe('\\cite{key}');
+        expect(doc).toBe(C.replace('\\cite{key}', '\\cite{key}é'));
+        await expectStored(request, id, doc);
+      } finally {
+        await ctx.close();
+        await cleanup(request, id);
+      }
+    });
+
     test('undo while an input method composes does nothing, and the composition ends once (#479)', async ({ page, request }) => {
       const D = '\\documentclass{article}\n\\usepackage{x}\n\\begin{document}\nLead text.\nTail.\n\\end{document}\n';
       const id = await seed(request, 'Struct undo compose', D);
