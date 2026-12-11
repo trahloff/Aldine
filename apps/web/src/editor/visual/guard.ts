@@ -1,5 +1,5 @@
 import { Annotation, EditorSelection, EditorState, Prec, StateEffect, StateField, Transaction } from '@codemirror/state';
-import type { ChangeSpec, SelectionRange, StateCommand, TransactionSpec } from '@codemirror/state';
+import type { ChangeSet, ChangeSpec, SelectionRange, StateCommand, TransactionSpec } from '@codemirror/state';
 import { EditorView, ViewPlugin } from '@codemirror/view';
 import type { Text } from '@codemirror/state';
 import { ySyncFacet } from 'y-codemirror.next';
@@ -10,7 +10,8 @@ import { recordOwnCopy } from './clipboard';
 import { markerOn } from './commands';
 import { envKind, envLayout, envSet, isFinalDocEnd, maketitleAt, ownLine, preambleInfo } from './structure';
 import { composeHold, composeOver, imeComposing, imeOpen } from './composeHold';
-import { revealField, setPreambleOpen } from './reveal';
+import { isClosed, revealField, setPreambleOpen } from './reveal';
+import { atomicRangesIn } from './decorations';
 
 /**
  * Hidden structure is never edited by accident. A caret never rests where
@@ -828,8 +829,14 @@ function typingLike(tr: Transaction): boolean {
     || tr.isUserEvent('delete') || tr.annotation(Transaction.userEvent) === 'input';
 }
 
-/** `after`: text that went into the piece goes back after it, not before (the preamble: nothing may stand before \documentclass). */
-type Piece = { from: number; to: number; text: string; line: boolean; after?: boolean };
+/**
+ * `after`: text that went into the piece goes back after it, not before (the preamble: nothing may stand before \documentclass).
+ * `drawn`: markup of a drawn element, and which side of text written over it it goes back on: 'before' (an opening
+ * `\section{`, a chip) or 'after' (a closing brace). `shown`: that markup shows as source beside the caret.
+ */
+type Piece = { from: number; to: number; text: string; line: boolean; after?: boolean; drawn?: 'before' | 'after'; shown?: boolean };
+/** A piece of the composition snapshot: `a`/`b` its mapped ends, `lo` its start mapped to the front of text written over it. */
+type Mapped = Piece & { a: number; b: number; lo: number };
 
 /**
  * The hidden source in [lo, hi] (whole document without bounds) that an
@@ -857,6 +864,56 @@ export function protectedPieces(state: EditorState, lo = 0, hi = state.doc.lengt
   // a line break shared by two hidden lines is one piece
   out.sort((x, y) => x.from - y.from || x.to - y.to);
   return out.filter((p, k) => !k || p.from !== out[k - 1].from || p.to !== out[k - 1].to);
+}
+
+/** Whether a reveal shows a closed unit's source (a chip's): the caret is inside it and its source is the text being edited. */
+function revealsClosedUnit(state: EditorState, r: Range): boolean {
+  for (let n: SyntaxNode | null = syntaxTree(state).resolveInner(r.from, 1); n && n.from === r.from; n = n.parent) {
+    if (n.to === r.to && isClosed(n, state.doc)) return true;
+  }
+  return false;
+}
+
+/**
+ * The markup of drawn elements in [lo, hi] (a heading's `\section{` and `}`, a chip's source, a margin tag), drawn or
+ * shown beside the text a caret is in, except a chip the caret is inside and what a selection of the state takes whole.
+ * An input method composes over the source, markup included, while only the drawn text shows.
+ */
+function drawnPieces(state: EditorState, lo: number, hi: number): Piece[] {
+  const sel = state.selection.ranges.filter((r) => !r.empty).map((r) => widenToAtomic(state, r.from, r.to));
+  const all = state.field(revealField, false)?.ranges ?? [];
+  const reveals = all.filter((r) => revealsClosedUnit(state, r));
+  const found: Range[] = [];
+  for (const d of atomicRangesIn(state, reveals, lo, hi)) {
+    const { from: f, to: t } = d;
+    if (f === t || (d.value.spec.struct && !d.value.spec.tag) || d.value.spec.preamble) continue;
+    if (sel.some((r) => r.from <= f && r.to >= t)) continue;
+    found.push({ from: f, to: t });
+  }
+  found.sort((x, y) => x.from - y.from || x.to - y.to);
+  const starts = new Set(found.map((r) => r.from));
+  const tree = syntaxTree(state);
+  return found.map((r) => {
+    // markup that ends a construct another piece opens: what is written over it goes before it
+    let closes = false;
+    for (let n: SyntaxNode | null = tree.resolveInner(r.from, 1); n && n.to <= r.to; n = n.parent) if (n.from < r.from && starts.has(n.from)) closes = true;
+    return { from: r.from, to: r.to, text: state.sliceDoc(r.from, r.to), line: false, drawn: closes ? 'after' : 'before', shown: all.some((v) => v.from <= r.from && v.to >= r.to) };
+  });
+}
+
+/** A transaction's changes with what each keeps of the text it replaces left out: an input method may rewrite a whole word to change one letter. */
+function trimmedChanges(tr: Transaction): ChangeSet {
+  const specs: ChangeSpec[] = [];
+  tr.changes.iterChanges((fromA, toA, _fB, _tB, text) => {
+    const del = tr.startState.sliceDoc(fromA, toA);
+    const ins = text.toString();
+    let p = 0;
+    while (p < del.length && p < ins.length && del[p] === ins[p]) p++;
+    let q = 0;
+    while (q < del.length - p && q < ins.length - p && del[del.length - 1 - q] === ins[ins.length - 1 - q]) q++;
+    if (toA - q > fromA + p || ins.length - q > p) specs.push({ from: fromA + p, to: toA - q, insert: ins.slice(p, ins.length - q) });
+  });
+  return tr.startState.changes(specs);
 }
 
 function changedSpan(tr: Transaction): Range | null {
@@ -980,11 +1037,17 @@ export const structWhole = EditorState.transactionFilter.of((tr) => {
 /** A repair change; `moved`: it carries text written into the preamble out after it. */
 type Repair = { from: number; to: number; insert: string; moved?: boolean };
 
-function repairOf(doc: Text, pieces: Array<Piece & { a: number; b: number }>): Repair[] {
+function repairOf(doc: Text, pieces: Mapped[]): Repair[] {
   const out: Repair[] = [];
   for (const p of pieces) {
     const a = p.a;
     const b = Math.max(p.a, p.b);
+    if (p.drawn && p.b <= p.a) {
+      // written over whole: the markup goes back on its side of the written text, never inside a repair before it
+      const at = Math.max(p.drawn === 'after' ? p.a : p.lo, out.length ? out[out.length - 1].to : 0);
+      out.push({ from: at, to: at, insert: p.text });
+      continue;
+    }
     const cur = doc.sliceString(a, b);
     if (cur === p.text) continue;
     // a hidden line indented anew (formatting) is still the same line
@@ -994,8 +1057,11 @@ function repairOf(doc: Text, pieces: Array<Piece & { a: number; b: number }>): R
     let suf = 0;
     while (suf < cur.length - pre && suf < p.text.length - pre && cur[cur.length - 1 - suf] === p.text[p.text.length - 1 - suf]) suf++;
     const extra = cur.slice(pre, cur.length - suf);
+    // an edit within markup that shows as source and leaves both its ends is the person's own edit of it (`\section*`, `\subsection`,
+    // `\Emph`): a region that reaches past the markup takes one of its ends. Hidden markup is never the person's to edit this way.
+    if (p.drawn && p.shown && pre > 0 && suf > 0) continue;
     // text that went into a hidden line stays, on a line of its own before it (after the preamble)
-    const insert = !extra ? p.text : p.line ? (p.after ? `${p.text}\n${extra}` : `${extra}\n${p.text}`) : p.after ? p.text + extra : extra + p.text;
+    const insert = !extra ? p.text : p.line ? (p.after ? `${p.text}\n${extra}` : `${extra}\n${p.text}`) : p.after || p.drawn === 'before' ? p.text + extra : extra + p.text;
     if (out.length && a < out[out.length - 1].to) continue;
     out.push({ from: a, to: b, insert, moved: !!extra && p.after });
   }
@@ -1014,7 +1080,7 @@ export const structInvariant = Prec.highest(EditorState.transactionFilter.of((tr
   if (!span) return tr;
   const pieces = protectedPieces(tr.startState, span.from, span.to);
   if (!pieces.length) return tr;
-  const mapped = pieces.map((p) => ({ ...p, a: tr.changes.mapPos(p.from, 1), b: tr.changes.mapPos(p.to, -1) }));
+  const mapped = pieces.map((p) => ({ ...p, a: tr.changes.mapPos(p.from, 1), b: tr.changes.mapPos(p.to, -1), lo: tr.changes.mapPos(p.from, -1) }));
   const repair = repairOf(tr.newDoc, mapped);
   if (!repair.length) return tr;
   // a copy pasted back holds the lines it replaced: nothing is lost
@@ -1065,23 +1131,29 @@ const composeBorrow = StateField.define<Borrowed | null>({
   },
 });
 
-export const composeSnapshot = StateField.define<Array<Piece & { a: number; b: number }> | null>({
+export const composeSnapshot = StateField.define<Mapped[] | null>({
   create: () => null,
   update(value, tr) {
     if (tr.effects.some((e) => e.is(composeOver))) return null;
     if (!value && composing(tr) && tr.docChanged && tr.startState.field(atomicField, false) !== undefined) {
-      value = protectedPieces(tr.startState).map((p) => ({ ...p, a: p.from, b: p.to }));
+      const st = tr.startState;
+      const span = changedSpan(tr)!;
+      // the input method's region is a word at the caret: the lines around it hold all the drawn markup it can reach
+      const lo = st.doc.lineAt(Math.max(0, st.doc.lineAt(span.from).from - 1)).from;
+      const hi = st.doc.lineAt(Math.min(st.doc.length, st.doc.lineAt(span.to).to + 1)).to;
+      value = [...protectedPieces(st), ...drawnPieces(st, lo, hi)].sort((x, y) => x.from - y.from || x.to - y.to).map((p) => ({ ...p, a: p.from, b: p.to, lo: p.from }));
     }
     if (value && tr.docChanged) {
       // only what the composition itself took is put back: a collaborator's change there stands
       const own = composing(tr);
+      const changes = own ? trimmedChanges(tr) : tr.changes;
       value = value.filter((p) => {
         if (own) return true;
         let hit = false;
         tr.changes.iterChangedRanges((fromA, toA) => { if (toA > fromA ? fromA < p.b && toA > p.a : fromA > p.a && fromA < p.b) hit = true; });
         return !hit;
         // text put in at the very start or end of the preamble is inside it too: it comes back on a body line of its own
-      }).map((p) => ({ ...p, a: tr.changes.mapPos(p.a, p.after && p.a === 0 ? -1 : 1), b: tr.changes.mapPos(p.b, p.after && p.line ? 1 : -1) }));
+      }).map((p) => ({ ...p, a: changes.mapPos(p.a, p.after && p.a === 0 ? -1 : 1), b: changes.mapPos(p.b, p.after && p.line ? 1 : -1), lo: changes.mapPos(p.lo, -1) }));
     }
     return value;
   },

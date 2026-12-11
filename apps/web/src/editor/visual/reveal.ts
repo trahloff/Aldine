@@ -31,7 +31,7 @@ const UNIT_NAMES = new Set([
   'BeginEnv', 'EndEnv', 'Caption', 'UrlCommand', 'Centering',
 ]);
 /** A closed unit by its name, or a \result{key} (an UnknownCommand the editor draws as a chip). */
-const isClosed = (n: SyntaxNode, doc: Doc) => CLOSED_UNITS.has(n.name) || resultKey(n, doc) !== null;
+export const isClosed = (n: SyntaxNode, doc: Doc) => CLOSED_UNITS.has(n.name) || resultKey(n, doc) !== null;
 // \item reveals only its marker token, and only from strictly inside it.
 const ITEM = 'Item';
 
