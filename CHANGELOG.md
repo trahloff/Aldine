@@ -24,6 +24,14 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   far you got is kept on the account; `ALDINE_TOUR=0` turns it off.
 
 ### Fixed
+- Undo of a file or folder delete brings the file back without doubling
+  its text in tabs that still had it open, also after a server restart in
+  between (#489). What a deleted file's live document held is now kept on
+  disk under `META_DIR/kept-docs` (never under `DATA_DIR`) for 24 hours,
+  instead of in memory. All kept states together stay under 128 MB, oldest
+  first out, so a large folder delete no longer holds them in RAM; they
+  go with their branch when it is deleted and with their project when the
+  trash is emptied.
 - The first Tab after a project opens no longer indents the text. Opening
   a project still puts the caret in the editor, but Tab moves focus on, as
   after Escape, until you edit the text (typing, a formatting key, undo),

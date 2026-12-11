@@ -46,6 +46,7 @@ releases, not a build of `main`.
 | The same, with `ALDINE_DATASTORE=json` (the default before 1.7) | `META_DIR`: `users.json`, `sessions.json`, `tokens.json` and the other flat files (`opens.json`, `activity.json`, `invitations.json` among them), `meta/<id>.json`, `comments/<id>.json` | JSON |
 | The same, with `DATABASE_URL` set | the Postgres database | tables Aldine creates |
 | Collaboration state | `META_DIR/yjs/`, one `.ybin` file per document | Yjs binary update |
+| What a deleted or renamed file's document held, for 24 hours (at most 128 MB in all), so Undo brings it back without doubling its text in open tabs | `META_DIR/kept-docs/<id>/`, a directory per branch, one `.ybin` file per path | a JSON header and a Yjs binary update, experimental: a missing file means the restored file loads from its text |
 | The last reference check of each branch | `META_DIR/refcheck/<id>/`, one file per branch | JSON, experimental: rebuilt by the next check |
 | Signing secret for PDF links and sign-in device cookies | `META_DIR/output-signing-secret`, unless `ALDINE_SIGNING_SECRET` is set | text |
 | Attestation key for marks and sign-offs (keep it: marks attested with a key the server no longer has stop counting) | `META_DIR/attestation-secret`, unless `ALDINE_ATTESTATION_SECRET` is set; the ids of the keys used in `META_DIR/attestation-keys` | text |

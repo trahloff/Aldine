@@ -9,6 +9,7 @@ import { repoDir, branchDir, git, readMeta, removeTree } from './store.js';
 import { spawn } from 'node:child_process';
 import { BRANCH_RE, isHiddenPath } from './util.js';
 import { noteStorageChanged } from './storage.js';
+import { forgetBranchKeptDocs } from './keptDocs.js';
 import { assertGitSafe, gitHardeningArgs } from './gitguard.js';
 import { stripAttestation } from './attestation.js';
 import { gitTransportConfig } from './remote-types.js';
@@ -101,6 +102,7 @@ export async function deleteBranch(id: string, name: string): Promise<void> {
     // A deleted branch must not keep a stale attribution: nothing can commit
     // under it, and a later branch of the same name would inherit it.
     pendingAttributed.delete(attributionKey(id, name));
+    forgetBranchKeptDocs(id, name);
   });
 }
 

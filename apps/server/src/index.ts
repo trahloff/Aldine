@@ -8,6 +8,7 @@ import { checkProvisioning, deprovisionProject } from './provision.js';
 import { TRASH_DAYS } from './trash.js';
 import { initProjectEvents } from './events.js';
 import { autosave } from './gitops.js';
+import { sweepKeptDocs } from './keptDocs.js';
 import * as store from './store.js';
 import { captureError } from './observability.js';
 import { initDb, closeDb } from './db/index.js';
@@ -101,6 +102,10 @@ const sweepTrash = () => store.purgeExpiredTrash(TRASH_DAYS, async (meta) => { a
   .catch((err) => console.error('[aldine] trash purge failed', err));
 sweepTrash();
 setInterval(sweepTrash, 24 * 60 * 60 * 1000).unref();
+// Kept doc states of removed files (keptDocs.ts) expire after a day.
+const sweepKept = () => { try { sweepKeptDocs(); } catch (err) { console.error('[aldine] kept doc sweep failed', err); } };
+sweepKept();
+setInterval(sweepKept, 60 * 60 * 1000).unref();
 // A share link's expiry reaches the sockets it let in within this interval;
 // REST requests are refused from the moment it passes.
 setInterval(() => { closeExpiredLinkSessions(); }, 15_000).unref();
