@@ -170,6 +170,9 @@ try {
   collab.refreshBranchDocsFromDisk(id, 'main', ['x.tex']);
   eq(kept.keptPaths(id, 'main'), ['y.tex'], 'the file that came back took its state; the one still gone keeps its own');
 
+  // root ignores the mode bits, so the failures below don't happen there
+  const canDeny = process.getuid?.() !== 0;
+
   // an unwritable kept-docs directory never fails the delete
   fs.rmSync(path.join(root, id), { recursive: true, force: true });
   fs.chmodSync(root, 0o500);
@@ -185,7 +188,7 @@ try {
     fs.chmodSync(root, 0o700);
   }
   check(!store.fileExists(id, 'main', 'z.tex'), 'and the file is gone');
-  check(errors.some((e) => e.includes('could not keep')), 'the failure is logged');
+  if (canDeny) check(errors.some((e) => e.includes('could not keep')), 'the failure is logged');
 
   // ---- branch deletion ----
   await gitops.createBranch(id, 'side', 'main');
@@ -208,7 +211,7 @@ try {
     fs.chmodSync(path.join(root, id), 0o700);
   }
   check(!(await gitops.listBranches(id)).some((b) => (b.name ?? b) === 'stuck'), 'the branch is deleted even so');
-  check(errors.some((e) => e.includes('could not remove kept doc states')), 'and the failure is logged');
+  if (canDeny) check(errors.some((e) => e.includes('could not remove kept doc states')), 'and the failure is logged');
 
   // ---- project deletion ----
   check(fs.existsSync(path.join(root, id)), 'setup: the project has kept states');
@@ -228,7 +231,7 @@ try {
     fs.chmodSync(root, 0o700);
   }
   check(!fs.existsSync(store.repoDir(q.id)), 'the project is purged even so');
-  check(errors.some((e) => e.includes('could not remove kept doc states')), 'and the failure is logged');
+  if (canDeny) check(errors.some((e) => e.includes('could not remove kept doc states')), 'and the failure is logged');
 } finally {
   try { fs.chmodSync(root, 0o700); } catch { /* gone */ }
   fs.rmSync(tmp, { recursive: true, force: true });
