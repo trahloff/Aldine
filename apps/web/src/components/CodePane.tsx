@@ -330,11 +330,6 @@ function headingAt(entries: OutlineEntry[], line: number): number {
 const sameOutline = (a: OutlineEntry[], b: OutlineEntry[]) =>
   a.length === b.length && a.every((h, i) => h.line === b[i].line && h.level === b[i].level && h.title === b[i].title && h.pos === b[i].pos);
 
-/** Under Vim, keys that leave Tab-out (Escape's or a page load's) in place: Tab itself, Escape again, and modifiers. */
-const TAB_OUT_KEEPS = new Set(['Tab', 'Escape', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'AltGraph', 'F6']);
-/** User events that end Tab-out: the person edited or moved the caret. */
-const TAB_IN_EVENTS = ['input', 'delete', 'select', 'move', 'undo', 'redo'];
-
 const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId, branch, filePath, rootFile, onUsers, onDocChanged, onStats, spellcheck = false, spellLang = '', onOutline, vim = false, onWrite, onAccessDenied, mode = 'source', identity, readOnly = false, onSync, onScope, onOpenComment, onCommentCaret, agentSeenAt = null, changeMarks = false, baselineVersion = 0, manualCommits = false, onFormat, onAgentWait, onPasteImage, diagnostics = NO_DIAGNOSTICS, diagnosticsRun, hiddenDiagnostics = NO_HIDDEN, onShowProblems, onFormatState, onTabLeaves }, ref) {
   const hostRef = useRef<HTMLDivElement>(null);
   /** The text a screen reader reads after the editor's name: how Tab behaves, and the way out. */
@@ -597,8 +592,18 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     // listener: tr.local distinguishes this client's edits from applied remote
     // updates, so auto-typeset can react to typing without every collaborator
     // recompiling on every remote keystroke.
-    const onYChange = (_e: unknown, tr: { local: boolean }) => cbRef.current.onDocChanged?.(tr.local);
+    // A peer's update, and the server's first load, reach the view as CodeMirror
+    // transactions like any edit; this is true while one is applied, so Tab-out
+    // survives it. Observed before the view exists, ahead of y-codemirror's own
+    // observer that dispatches it; cleared once the Yjs transaction is done.
+    let yRemote = false;
+    const onYChange = (_e: unknown, tr: { local: boolean }) => {
+      yRemote = !tr.local;
+      cbRef.current.onDocChanged?.(tr.local);
+    };
+    const onYDone = () => { yRemote = false; };
     ytext.observe(onYChange);
+    ydoc.on('afterTransaction', onYDone);
     const user = identity ?? localUser();
     provider.setAwarenessField('user', { name: user.name, color: user.color, colorLight: user.color + '55', ...('avatar' in user && user.avatar ? { avatar: user.avatar } : {}) });
 
@@ -668,17 +673,6 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
         doc: ytext.toString(),
         selection: start ? spotSelection(start) : undefined,
         extensions: [
-          // Vim's moves carry no user event, and Vim takes every key at its own (highest)
-          // precedence: only a handler ahead of it in this list sees them. Ctrl and Cmd
-          // chords (save, typeset) end nothing.
-          Prec.highest(EditorView.domEventHandlers({
-            keydown: (e, view) => {
-              if (!tabOutRef.current || TAB_OUT_KEEPS.has(e.key) || e.ctrlKey || e.metaKey) return false;
-              const v = vimComp.get(view.state);
-              if (v && (!Array.isArray(v) || v.length)) { tabOutRef.current = false; view.setTabFocusMode(false); }
-              return false;
-            },
-          })),
           // first, though its own precedence already puts it ahead of every keymap
           vimComp.of((vim && vimIfLoaded()) || []),
           vimWrite.of(() => cbRef.current.onWrite?.()),
@@ -775,7 +769,8 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
             indentWithTab,
           ]),
           EditorView.updateListener.of((u) => {
-            if (tabOutRef.current && u.transactions.some((tr) => TAB_IN_EVENTS.some((ev) => tr.isUserEvent(ev)))) {
+            // any edit or caret move made here, Vim's and the Yjs undo included, ends Tab-out
+            if (tabOutRef.current && !yRemote && u.transactions.some((tr) => tr.docChanged || tr.selection)) {
               tabOutRef.current = false;
               u.view.setTabFocusMode(false);
             }
@@ -917,6 +912,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       undoManager.off('stack-item-popped', onPopped);
       pendingEdits.current = [];
       ytext.unobserve(onYChange);
+      ydoc.off('afterTransaction', onYDone);
       provider.off('synced', initialStats);
       provider.off('authenticationFailed', onDenied);
       provider.off('close', onClosed);
