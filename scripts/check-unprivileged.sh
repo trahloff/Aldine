@@ -5,8 +5,11 @@
 # root and needs CAP_KILL for that). The app is started again afterwards.
 # Arguments are the compose options that select the stack, e.g.:
 #   scripts/check-unprivileged.sh -f docker-compose.yml -f deploy/docker-compose.smoke.yml
+# CHECK_SERVICES names the services to check (default "app compiler"); the
+# docker stop check runs only when app is one of them.
 set -euo pipefail
-for service in app compiler; do
+read -ra services <<< "${CHECK_SERVICES:-app compiler}"
+for service in "${services[@]}"; do
   container="$(docker compose "$@" ps -q "$service")"
   [ -n "$container" ] || { echo "check-unprivileged: no running $service" >&2; exit 1; }
   users="$(docker top "$container" -eo user,pid,args | awk '$3 == "node" { print $1 }' | sort -u)"
@@ -26,6 +29,8 @@ for service in app compiler; do
   fi
   echo "check-unprivileged: ok  $service serves as uid 10001; /srv is read-only to it; no setuid programs"
 done
+
+[[ " ${services[*]} " == *" app "* ]] || exit 0
 
 docker compose "$@" stop app >/dev/null
 container="$(docker compose "$@" ps -aq app)"

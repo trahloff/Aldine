@@ -98,6 +98,95 @@ jobs:
           ALDINE_APP_BIND=127.0.0.1 docker compose -f docker-compose.full.yml -f deploy/docker-compose.prod.yml config >/dev/null
           AppID=aldine docker compose -f deploy/casaos/docker-compose.yml config >/dev/null
 
+  # The e2e suites run the published compiler image with this checkout's
+  # apps/compiler/*.js mounted over it, so they never see what the Dockerfile
+  # or the entrypoint does. Releases and main builds smoke a freshly built
+  # image only after merge; this is the same check on the pull request,
+  # skipped when nothing that goes into the image or its sandbox changed.
+  compiler-changes:
+    name: Compiler image inputs changed
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.files.outputs.image }}
+    steps:
+      # The pull request's merge commit and its first parent, the base branch:
+      # their difference is what merging would change. No extra token scope,
+      # which release.yml and main-images.yml (calling this file) do not grant.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: files
+        run: |
+          set -euo pipefail
+          files="$(git diff --name-only HEAD^1 HEAD)"
+          pattern='^(apps/compiler/|docker-compose\.yml$|deploy/docker-compose\.smoke\.yml$|scripts/(smoke-compiler\.mjs|smoke-documents\.mjs|check-unprivileged\.sh)$|\.github/workflows/ci\.yml$)'
+          if grep -qE "$pattern" <<< "$files"; then image=true; else image=false; fi
+          echo "image=$image" | tee -a "$GITHUB_OUTPUT"
+
+  compiler-image:
+    name: Compiler image typesets unprivileged (amd64)
+    needs: compiler-changes
+    if: needs.compiler-changes.outputs.image == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # A project name of its own, so the network and volume below are this
+      # job's and never an instance's.
+      COMPOSE_PROJECT_NAME: aldine-compiler-smoke
+      ALDINE_COMPILER_IMAGE: aldine-compiler:pr-${{ github.event.pull_request.number }}
+      # deploy/docker-compose.smoke.yml requires both; only the compiler starts.
+      ALDINE_APP_IMAGE: unused
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free runner disk for the compiler image
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+      # build-image.yml passes the release version as PACKAGES_REFRESH. The
+      # same value here reuses that release's layers from its registry cache,
+      # down to the first step this pull request changed.
+      - name: The release the layer cache was built for
+        id: pin
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2016 # the $ is the compose file's, not the shell's
+          version="$(sed -n 's/^ *image: [^:]*aldine-compiler:\${ALDINE_VERSION:-\([0-9][0-9.]*\)}.*/\1/p' docker-compose.yml)"
+          [ -n "$version" ] || { echo "::error::no aldine-compiler version pin in docker-compose.yml"; exit 1; }
+          echo "version=$version" | tee -a "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      # The medium scheme, the published default, built natively for amd64:
+      # the x86_64 biber writes into its extraction directory on every start,
+      # the arm64 one does not. The cache is only read; a pull request never
+      # writes the release cache.
+      - name: Build the compiler image
+        uses: docker/build-push-action@v6
+        with:
+          context: apps/compiler
+          file: apps/compiler/Dockerfile
+          platforms: linux/amd64
+          build-args: |
+            TEXLIVE_SCHEME=medium
+            PACKAGES_REFRESH=${{ steps.pin.outputs.version }}
+          tags: ${{ env.ALDINE_COMPILER_IMAGE }}
+          load: true
+          push: false
+          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aldine-compiler:buildcache-compiler-linux-amd64
+      - name: Start the compiler with the user-facing compose file's sandbox
+        run: docker compose -f docker-compose.yml -f deploy/docker-compose.smoke.yml up -d compiler
+      # As the app does: the project written into the shared volume as uid
+      # 10001, the typeset requested over the internal network.
+      - name: Typeset a biblatex and a plain document
+        run: |
+          docker run --rm --network "${COMPOSE_PROJECT_NAME}_backend" --user 10001:0 \
+            -v "${COMPOSE_PROJECT_NAME}_aldine-data:/data" -v "$PWD/scripts:/scripts:ro" \
+            node:22-trixie-slim@sha256:68c76cfad89921b927eae28ba21407475e29d0ce450afcdbe70c1532db042b64 node /scripts/smoke-compiler.mjs
+      - name: The compiler runs unprivileged
+        run: scripts/check-unprivileged.sh -f docker-compose.yml -f deploy/docker-compose.smoke.yml
+        env:
+          CHECK_SERVICES: compiler
+      - name: Compiler logs
+        if: failure()
+        run: docker compose -f docker-compose.yml -f deploy/docker-compose.smoke.yml logs --no-color compiler | tail -200
+
   # Every Playwright config, against this checkout's server, web build and
   # compiler code. Each suite gets its own runner, so the configs' default
   # ports and data dirs never meet.
