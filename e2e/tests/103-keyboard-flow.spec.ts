@@ -320,6 +320,46 @@ test.describe('keyboard flow', () => {
     } finally { await cleanup(request, id); }
   });
 
+  test('after the load, a formatting key is an edit: Tab indents from then on', async ({ page, request }) => {
+    const id = await seed(request, 'Keys Landing Bold');
+    try {
+      const content = page.locator('.cm-content');
+      await openProject(page, id);
+      await expect(content).toBeFocused();
+      const before = await content.textContent();
+      await page.keyboard.press('ControlOrMeta+b');
+      await expect.poll(() => content.textContent()).not.toBe(before);
+      const bold = await content.textContent();
+      await page.keyboard.press('Tab');
+      await expect(content).toBeFocused();
+      await expect.poll(() => content.textContent()).not.toBe(bold);
+    } finally { await cleanup(request, id); }
+  });
+
+  test('a co-author\'s edit arriving after the load leaves Tab moving on', async ({ page, browser, request }) => {
+    const id = await seed(request, 'Keys Landing Remote');
+    const other = await browser.newContext();
+    try {
+      const content = page.locator('.cm-content');
+      await openProject(page, id);
+      await expect(content).toBeFocused();
+      const b = await other.newPage();
+      await openProject(b, id);
+      await b.locator('.cm-line', { hasText: 'More words.' }).click();
+      await b.keyboard.press('End');
+      await b.keyboard.type(' FROM-A-PEER');
+      await expect(content).toContainText('FROM-A-PEER', { timeout: 10_000 });
+      await expect(content).toBeFocused();
+      const synced = await content.textContent();
+      await page.keyboard.press('Tab');
+      await expect(content).not.toBeFocused();
+      await expect.poll(() => content.textContent()).toBe(synced);
+    } finally {
+      await other.close();
+      await cleanup(request, id);
+    }
+  });
+
   test('under Vim, a motion after the load makes Tab indent, and the hint says F6 leaves', async ({ page, request }) => {
     const id = await seed(request, 'Keys Landing Vim');
     try {
@@ -332,6 +372,17 @@ test.describe('keyboard flow', () => {
       await expect(page.locator(`[id="${hintId}"]`)).toHaveText('Until you type or move the caret, Tab moves on. After that Tab indents. Press F6 to move focus out of the editor, to the next pane.');
       const before = await content.textContent();
       await page.keyboard.press('j');
+      await page.keyboard.press('Tab');
+      await expect(content).toBeFocused();
+      await expect.poll(() => content.textContent()).not.toBe(before);
+      await page.keyboard.press('u');
+      await expect.poll(() => content.textContent()).toBe(before);
+
+      // a Ctrl chord that moves the caret is a motion too
+      await openProject(page, id);
+      await expect(page.locator('.cm-vim-panel')).toContainText('--NORMAL--');
+      await expect(content).toBeFocused();
+      await page.keyboard.press('Control+d');
       await page.keyboard.press('Tab');
       await expect(content).toBeFocused();
       await expect.poll(() => content.textContent()).not.toBe(before);
