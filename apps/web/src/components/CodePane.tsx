@@ -129,8 +129,10 @@ export interface CodePaneHandle {
   allowAgentWait(id: string): void;
   format(action: 'bold' | 'italic' | 'list' | { section: 1 | 2 | 3 | 4 }): void;
   getOutline(): OutlineEntry[];
-  /** Keyboard focus back to the text, the caret where it was. */
-  focus(): void;
+  /** Keyboard focus back to the text, the caret where it was. `tabLeaves`: focus the
+   *  person did not ask for (a page load), so Tab moves on, as after Escape, until
+   *  they type, move the caret or click in the text. */
+  focus(opts?: { tabLeaves?: boolean }): void;
   /** Visual mode: opens the formula editor or the table grid at the caret. 'source': a formula
    *  that edits only as source, which the caret is already in; null: neither is at the caret. */
   editAtCursor(): 'opened' | 'source' | null;
@@ -328,8 +330,10 @@ function headingAt(entries: OutlineEntry[], line: number): number {
 const sameOutline = (a: OutlineEntry[], b: OutlineEntry[]) =>
   a.length === b.length && a.every((h, i) => h.line === b[i].line && h.level === b[i].level && h.title === b[i].title && h.pos === b[i].pos);
 
-/** Keys that leave Escape's Tab-out in place: Tab itself, Escape again, and modifiers. */
+/** Under Vim, keys that leave Tab-out (Escape's or a page load's) in place: Tab itself, Escape again, and modifiers. */
 const TAB_OUT_KEEPS = new Set(['Tab', 'Escape', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'AltGraph', 'F6']);
+/** User events that end Tab-out: the person edited or moved the caret. */
+const TAB_IN_EVENTS = ['input', 'delete', 'select', 'move', 'undo', 'redo'];
 
 const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId, branch, filePath, rootFile, onUsers, onDocChanged, onStats, spellcheck = false, spellLang = '', onOutline, vim = false, onWrite, onAccessDenied, mode = 'source', identity, readOnly = false, onSync, onScope, onOpenComment, onCommentCaret, agentSeenAt = null, changeMarks = false, baselineVersion = 0, manualCommits = false, onFormat, onAgentWait, onPasteImage, diagnostics = NO_DIAGNOSTICS, diagnosticsRun, hiddenDiagnostics = NO_HIDDEN, onShowProblems, onFormatState, onTabLeaves }, ref) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -364,6 +368,8 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
   >(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const undoRef = useRef<Y.UndoManager | null>(null);
+  /** Why Tab leaves the text (setTabFocusMode): an Escape nothing else used, or focus a page load put there. */
+  const tabOutRef = useRef<false | 'escape' | 'load'>(false);
   const pendingEdits = useRef<Array<() => void>>([]);
 
   const applyRange = (view: EditorView, from: number, to: number, opts: RangeOptions) => {
@@ -499,8 +505,11 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       const view = viewRef.current;
       return view ? documentOutline(view.state) : [];
     },
-    focus() {
-      viewRef.current?.focus();
+    focus(opts) {
+      const view = viewRef.current;
+      if (!view) return;
+      view.focus();
+      if (opts?.tabLeaves && view.hasFocus && !tabOutRef.current) { tabOutRef.current = 'load'; view.setTabFocusMode(true); }
     },
     editAtCursor() {
       const view = viewRef.current;
@@ -597,8 +606,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     const modeComp = new Compartment();
     const spellComp = new Compartment();
     const vimComp = new Compartment();
-    /** Escape turned Tab into the way out of the text (setTabFocusMode below). */
-    let tabOut = false;
+    tabOutRef.current = false;
     const diffComp = new Compartment();
     const readOnlyComp = new Compartment();
     // Until the first sync the editor holds an empty document: an edit made to
@@ -660,6 +668,17 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
         doc: ytext.toString(),
         selection: start ? spotSelection(start) : undefined,
         extensions: [
+          // Vim's moves carry no user event, and Vim takes every key at its own (highest)
+          // precedence: only a handler ahead of it in this list sees them. Ctrl and Cmd
+          // chords (save, typeset) end nothing.
+          Prec.highest(EditorView.domEventHandlers({
+            keydown: (e, view) => {
+              if (!tabOutRef.current || TAB_OUT_KEEPS.has(e.key) || e.ctrlKey || e.metaKey) return false;
+              const v = vimComp.get(view.state);
+              if (v && (!Array.isArray(v) || v.length)) { tabOutRef.current = false; view.setTabFocusMode(false); }
+              return false;
+            },
+          })),
           // first, though its own precedence already puts it ahead of every keymap
           vimComp.of((vim && vimIfLoaded()) || []),
           vimWrite.of(() => cbRef.current.onWrite?.()),
@@ -724,24 +743,25 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
           }),
           findPanel(),
           // An Escape nothing else used makes Tab leave the text, and it stays so until focus
-          // goes or a key is typed: CodeMirror's own two seconds are too short to hear the hint.
+          // goes, the text is edited, the caret moves or the text is clicked: CodeMirror's own
+          // two seconds are too short to hear the hint.
           Prec.lowest(keymap.of([{
             key: 'Escape',
             run: (view) => {
-              if (tabOut) return false;
+              if (tabOutRef.current === 'escape') return false;
               view.setTabFocusMode(true);
-              tabOut = true;
+              tabOutRef.current = 'escape';
               cbRef.current.onTabLeaves?.();
               return false;
             },
           }])),
           EditorView.domEventHandlers({
-            keydown: (e, view) => {
-              if (tabOut && !TAB_OUT_KEEPS.has(e.key)) { tabOut = false; view.setTabFocusMode(false); }
+            mousedown: (_e, view) => {
+              if (tabOutRef.current) { tabOutRef.current = false; view.setTabFocusMode(false); }
               return false;
             },
             blur: (_e, view) => {
-              if (tabOut) { tabOut = false; view.setTabFocusMode(false); }
+              if (tabOutRef.current) { tabOutRef.current = false; view.setTabFocusMode(false); }
               return false;
             },
           }),
@@ -755,6 +775,10 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
             indentWithTab,
           ]),
           EditorView.updateListener.of((u) => {
+            if (tabOutRef.current && u.transactions.some((tr) => TAB_IN_EVENTS.some((ev) => tr.isUserEvent(ev)))) {
+              tabOutRef.current = false;
+              u.view.setTabFocusMode(false);
+            }
             if (u.docChanged || u.selectionSet) {
               const fs = formatStateAt(u.state, u.state.selection.main.head);
               if (!lastFormat || !sameFormatState(fs, lastFormat)) { lastFormat = fs; cbRef.current.onFormatState?.(fs); }
@@ -1003,8 +1027,8 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     <>
       <div ref={hostRef} className="code-pane" data-testid="code-pane" />
       <p id={keysHint} hidden data-testid="editor-keys-hint">{vim
-        ? 'Tab indents. Press F6 to move focus out of the editor, to the next pane.'
-        : 'Tab indents. Press Escape, then Tab, to move focus out of the editor. F6 moves to the next pane.'}</p>
+        ? 'Until you type or move the caret, Tab moves on. After that Tab indents. Press F6 to move focus out of the editor, to the next pane.'
+        : 'Until you type or move the caret, Tab moves on. After that Tab indents; press Escape, then Tab, to move focus out of the editor. F6 moves to the next pane.'}</p>
     </>
   );
 });

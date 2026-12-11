@@ -255,7 +255,7 @@ test.describe('keyboard flow', () => {
       const content = page.locator('.cm-content');
       const hintId = await content.getAttribute('aria-describedby');
       expect(hintId).toBeTruthy();
-      await expect(page.locator(`[id="${hintId}"]`)).toHaveText('Tab indents. Press Escape, then Tab, to move focus out of the editor. F6 moves to the next pane.');
+      await expect(page.locator(`[id="${hintId}"]`)).toHaveText('Until you type or move the caret, Tab moves on. After that Tab indents; press Escape, then Tab, to move focus out of the editor. F6 moves to the next pane.');
 
       await page.locator('.cm-line', { hasText: 'More words.' }).click();
       const before = await content.textContent();
@@ -274,6 +274,71 @@ test.describe('keyboard flow', () => {
       await expect(content).toBeFocused();
       expect(await content.textContent()).not.toBe(before);
     } finally { await cleanup(request, id); }
+  });
+
+  test('the caret a page load puts in the text does not keep the first Tab; the arrows or a click make Tab indent again', async ({ page, request }) => {
+    const id = await seed(request, 'Keys Landing');
+    try {
+      const content = page.locator('.cm-content');
+      await openProject(page, id);
+      await expect(content).toBeFocused();
+      const before = await content.textContent();
+      // a modifier alone changes nothing
+      await page.keyboard.press('Shift');
+      await page.keyboard.press('Tab');
+      await expect(content).not.toBeFocused();
+      await expect.poll(() => content.textContent()).toBe(before);
+
+      // moving the caret is editing: Tab indents from then on
+      await openProject(page, id);
+      await expect(content).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Tab');
+      await expect(content).toBeFocused();
+      await expect.poll(() => content.textContent()).not.toBe(before);
+      await page.keyboard.press('Shift+Tab');
+      await expect.poll(() => content.textContent()).toBe(before);
+
+      // so is a click in the text
+      await openProject(page, id);
+      await expect(content).toBeFocused();
+      await page.locator('.cm-line', { hasText: 'More words.' }).click();
+      await page.keyboard.press('Tab');
+      await expect(content).toBeFocused();
+      await expect.poll(() => content.textContent()).not.toBe(before);
+      await page.keyboard.press('Shift+Tab');
+      await expect.poll(() => content.textContent()).toBe(before);
+
+      // Escape still says how Tab behaves when the load already freed it
+      await openProject(page, id);
+      await expect(content).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('typeset-announce')).toHaveText(/^Tab now leaves the editor/);
+      await page.keyboard.press('Tab');
+      await expect(content).not.toBeFocused();
+      await expect.poll(() => content.textContent()).toBe(before);
+    } finally { await cleanup(request, id); }
+  });
+
+  test('under Vim, a motion after the load makes Tab indent, and the hint says F6 leaves', async ({ page, request }) => {
+    const id = await seed(request, 'Keys Landing Vim');
+    try {
+      await page.addInitScript(() => localStorage.setItem('aldine.vim', '1'));
+      const content = page.locator('.cm-content');
+      await openProject(page, id);
+      await expect(page.locator('.cm-vim-panel')).toContainText('--NORMAL--');
+      await expect(content).toBeFocused();
+      const hintId = await content.getAttribute('aria-describedby');
+      await expect(page.locator(`[id="${hintId}"]`)).toHaveText('Until you type or move the caret, Tab moves on. After that Tab indents. Press F6 to move focus out of the editor, to the next pane.');
+      const before = await content.textContent();
+      await page.keyboard.press('j');
+      await page.keyboard.press('Tab');
+      await expect(content).toBeFocused();
+      await expect.poll(() => content.textContent()).not.toBe(before);
+    } finally {
+      await page.evaluate(() => localStorage.removeItem('aldine.vim')).catch(() => {});
+      await cleanup(request, id);
+    }
   });
 
   test('PDF links are out of the Tab order and named by their words; Tab from the pages reaches them, arrows move, Escape returns', async ({ page, request }) => {
