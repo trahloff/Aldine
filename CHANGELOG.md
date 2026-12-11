@@ -27,8 +27,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - The first Tab after a project opens no longer indents the text. Opening
   a project still puts the caret in the editor, but Tab moves focus on, as
   after Escape, until you type, move the caret or click in the text; from
-  then on Tab indents. Clicking in the text also ends the Escape-then-Tab
-  way out now, and the arrow keys end it as typing does.
+  then on Tab indents. The Escape-then-Tab way out now ends the same way,
+  so a shortcut like save no longer ends it, and the editor's described
+  keys say so.
 
 ## [1.27.3] — 2026-12-10
 
