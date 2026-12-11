@@ -330,7 +330,6 @@ function headingAt(entries: OutlineEntry[], line: number): number {
 const sameOutline = (a: OutlineEntry[], b: OutlineEntry[]) =>
   a.length === b.length && a.every((h, i) => h.line === b[i].line && h.level === b[i].level && h.title === b[i].title && h.pos === b[i].pos);
 
-
 const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId, branch, filePath, rootFile, onUsers, onDocChanged, onStats, spellcheck = false, spellLang = '', onOutline, vim = false, onWrite, onAccessDenied, mode = 'source', identity, readOnly = false, onSync, onScope, onOpenComment, onCommentCaret, agentSeenAt = null, changeMarks = false, baselineVersion = 0, manualCommits = false, onFormat, onAgentWait, onPasteImage, diagnostics = NO_DIAGNOSTICS, diagnosticsRun, hiddenDiagnostics = NO_HIDDEN, onShowProblems, onFormatState, onTabLeaves }, ref) {
   const hostRef = useRef<HTMLDivElement>(null);
   /** The text a screen reader reads after the editor's name: how Tab behaves, and the way out. */
