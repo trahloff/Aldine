@@ -1,7 +1,10 @@
 {
   "title": "Aldine: a self-hosted collaborative LaTeX editor",
   "upload_type": "software",
-  "creators": [{ "name": "Rahloff, Tobias" }],
+  "description": "Aldine is a self-hosted collaborative LaTeX editor. Every project is a git repository; it typesets in a sandboxed TeX Live service, offers a visual editing mode that never changes the source bytes, and lets research assistants work in a project through a documented, attributed interface.",
+  "creators": [
+    { "name": "Rahloff, Tobias" }
+  ],
   "license": "AGPL-3.0-only",
   "keywords": ["LaTeX", "collaborative editing", "scientific writing", "self-hosted", "research software"]
 }

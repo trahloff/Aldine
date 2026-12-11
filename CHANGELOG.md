@@ -8,6 +8,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ## [Unreleased]
 
 ### Added
+- A Zenodo DOI for Aldine (10.5281/zenodo.25073516, all versions): a badge
+  in the README, `doi` in `CITATION.cff`, and the abstract as the Zenodo
+  description of each release instead of its release notes.
 - An onboarding tour. The first visit to Home offers "Take a 2-minute tour"
   (Start or Not now); it never starts on its own. A card next to each part
   of the app, with a ring around it, says what it does in a sentence or
