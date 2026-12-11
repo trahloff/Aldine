@@ -23,6 +23,13 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   never changes a file and steps aside while you type. With accounts, how
   far you got is kept on the account; `ALDINE_TOUR=0` turns it off.
 
+### Fixed
+- The first Tab after a project opens no longer indents the text. Opening
+  a project still puts the caret in the editor, but Tab moves focus on, as
+  after Escape, until you type, move the caret or click in the text; from
+  then on Tab indents. Clicking in the text also ends the Escape-then-Tab
+  way out now, and the arrow keys end it as typing does.
+
 ## [1.27.3] — 2026-12-10
 
 ## [1.27.2] — 2026-12-10

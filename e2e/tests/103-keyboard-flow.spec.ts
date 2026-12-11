@@ -276,6 +276,48 @@ test.describe('keyboard flow', () => {
     } finally { await cleanup(request, id); }
   });
 
+  test('the caret a page load puts in the text does not keep the first Tab; the arrows or a click make Tab indent again', async ({ page, request }) => {
+    const id = await seed(request, 'Keys Landing');
+    try {
+      const content = page.locator('.cm-content');
+      await openProject(page, id);
+      await expect(content).toBeFocused();
+      const before = await content.textContent();
+      await page.keyboard.press('Tab');
+      await expect(content).not.toBeFocused();
+      expect(await content.textContent()).toBe(before);
+
+      // moving the caret is editing: Tab indents from then on
+      await openProject(page, id);
+      await expect(content).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Tab');
+      await expect(content).toBeFocused();
+      expect(await content.textContent()).not.toBe(before);
+      await page.keyboard.press('Shift+Tab');
+      await expect.poll(() => content.textContent()).toBe(before);
+
+      // so is a click in the text
+      await openProject(page, id);
+      await expect(content).toBeFocused();
+      await page.locator('.cm-line', { hasText: 'More words.' }).click();
+      await page.keyboard.press('Tab');
+      await expect(content).toBeFocused();
+      expect(await content.textContent()).not.toBe(before);
+      await page.keyboard.press('Shift+Tab');
+      await expect.poll(() => content.textContent()).toBe(before);
+
+      // Escape still says how Tab behaves when the load already freed it
+      await openProject(page, id);
+      await expect(content).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('typeset-announce')).toHaveText(/^Tab now leaves the editor/);
+      await page.keyboard.press('Tab');
+      await expect(content).not.toBeFocused();
+      expect(await content.textContent()).toBe(before);
+    } finally { await cleanup(request, id); }
+  });
+
   test('PDF links are out of the Tab order and named by their words; Tab from the pages reaches them, arrows move, Escape returns', async ({ page, request }) => {
     const id = await seed(request, 'Keys PDF Links');
     try {

@@ -772,7 +772,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     try { if (!window.matchMedia('(pointer: fine)').matches) return; } catch { return; }
     const at = document.activeElement;
     if (at && at !== document.body) return;
-    codeRef.current?.focus();
+    codeRef.current?.focus({ tabLeaves: true });
   }, [sync]);
   // Back from a host's OAuth connect (?remote=<host>&reopen=publish|access):
   // the dialog it started from opens again once the project has loaded.

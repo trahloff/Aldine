@@ -129,8 +129,10 @@ export interface CodePaneHandle {
   allowAgentWait(id: string): void;
   format(action: 'bold' | 'italic' | 'list' | { section: 1 | 2 | 3 | 4 }): void;
   getOutline(): OutlineEntry[];
-  /** Keyboard focus back to the text, the caret where it was. */
-  focus(): void;
+  /** Keyboard focus back to the text, the caret where it was. `tabLeaves`: focus the
+   *  person did not ask for (a page load), so Tab moves on, as after Escape, until
+   *  they type, move the caret or click in the text. */
+  focus(opts?: { tabLeaves?: boolean }): void;
   /** Visual mode: opens the formula editor or the table grid at the caret. 'source': a formula
    *  that edits only as source, which the caret is already in; null: neither is at the caret. */
   editAtCursor(): 'opened' | 'source' | null;
@@ -364,6 +366,8 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
   >(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const undoRef = useRef<Y.UndoManager | null>(null);
+  /** Why Tab leaves the text (setTabFocusMode): an Escape nothing else used, or focus a page load put there. */
+  const tabOutRef = useRef<false | 'escape' | 'load'>(false);
   const pendingEdits = useRef<Array<() => void>>([]);
 
   const applyRange = (view: EditorView, from: number, to: number, opts: RangeOptions) => {
@@ -499,8 +503,11 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       const view = viewRef.current;
       return view ? documentOutline(view.state) : [];
     },
-    focus() {
-      viewRef.current?.focus();
+    focus(opts) {
+      const view = viewRef.current;
+      if (!view) return;
+      view.focus();
+      if (opts?.tabLeaves && !tabOutRef.current) { tabOutRef.current = 'load'; view.setTabFocusMode(true); }
     },
     editAtCursor() {
       const view = viewRef.current;
@@ -597,8 +604,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     const modeComp = new Compartment();
     const spellComp = new Compartment();
     const vimComp = new Compartment();
-    /** Escape turned Tab into the way out of the text (setTabFocusMode below). */
-    let tabOut = false;
+    tabOutRef.current = false;
     const diffComp = new Compartment();
     const readOnlyComp = new Compartment();
     // Until the first sync the editor holds an empty document: an edit made to
@@ -724,27 +730,33 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
           }),
           findPanel(),
           // An Escape nothing else used makes Tab leave the text, and it stays so until focus
-          // goes or a key is typed: CodeMirror's own two seconds are too short to hear the hint.
+          // goes, a key is typed or the text is clicked: CodeMirror's own two seconds are too
+          // short to hear the hint.
           Prec.lowest(keymap.of([{
             key: 'Escape',
             run: (view) => {
-              if (tabOut) return false;
+              if (tabOutRef.current === 'escape') return false;
               view.setTabFocusMode(true);
-              tabOut = true;
+              tabOutRef.current = 'escape';
               cbRef.current.onTabLeaves?.();
               return false;
             },
           }])),
-          EditorView.domEventHandlers({
+          // ahead of the keymaps: a bound key (the arrows, Home) never reaches a handler after them
+          Prec.highest(EditorView.domEventHandlers({
             keydown: (e, view) => {
-              if (tabOut && !TAB_OUT_KEEPS.has(e.key)) { tabOut = false; view.setTabFocusMode(false); }
+              if (tabOutRef.current && !TAB_OUT_KEEPS.has(e.key)) { tabOutRef.current = false; view.setTabFocusMode(false); }
+              return false;
+            },
+            mousedown: (_e, view) => {
+              if (tabOutRef.current) { tabOutRef.current = false; view.setTabFocusMode(false); }
               return false;
             },
             blur: (_e, view) => {
-              if (tabOut) { tabOut = false; view.setTabFocusMode(false); }
+              if (tabOutRef.current) { tabOutRef.current = false; view.setTabFocusMode(false); }
               return false;
             },
-          }),
+          })),
           keymap.of([
             ...closeBracketsKeymap,
             // Mod-Enter typesets (the editor page's keys), after Visual's formula and table editors
