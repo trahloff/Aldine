@@ -61,6 +61,7 @@ function restoreInNewProcess(content) {
   const r = spawnSync(process.execPath, [tsx, fileURLToPath(import.meta.url)], {
     env: { ...process.env, KEPT_PHASE: 'restore', KEPT_TMP: tmp, KEPT_PROJECT: id, KEPT_CONTENT: content },
     encoding: 'utf8',
+    timeout: 60_000,
   });
   const line = r.stdout.split('\n').find((l) => l.startsWith('STATE:'));
   check(r.status === 0 && line, `the restoring process ran: ${r.stderr}`);

@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { config } from './config.js';
-import { replaceFileDurable } from './durable.js';
 import { PROJECT_ID_RE } from './util.js';
 
 /**
@@ -18,9 +17,14 @@ import { PROJECT_ID_RE } from './util.js';
  *
  * Layout: <META_DIR>/kept-docs/<projectId>/<sha1(branch)>/<sha1(path)>.ybin,
  * each file MAGIC, a 4-byte big-endian header length, the JSON header
- * (branch, path, time kept) and the state. Hashed names keep any branch or
- * path (slashes, `..`, unicode, length) from shaping the file name; the
- * header says which path a file is for.
+ * (branch, path, time kept, state length) and the state. Hashed names keep
+ * any branch or path (slashes, `..`, unicode, length) from shaping the file
+ * name; the header says which path a file is for.
+ *
+ * A best-effort cache, not data: losing a file only means the restored file
+ * loads from its text. Writes are therefore not fsync'd (a folder delete
+ * keeps hundreds in one synchronous run on the event loop); a file torn by a
+ * crash fails the length check and reads as none.
  */
 
 export const KEPT_TTL_MS = 24 * 60 * 60 * 1000;
@@ -31,10 +35,11 @@ const HEADER_MAX = 64 * 1024;
 /** A temp file left by a write that died; younger ones may still be renamed into place. */
 const STALE_TMP_MS = 60 * 60 * 1000;
 
-interface Header { branch: string; path: string; at: number }
+interface Header { branch: string; path: string; at: number; n: number }
 
 const root = () => path.join(config.metaRoot, 'kept-docs');
 const sha1 = (s: string) => crypto.createHash('sha1').update(s).digest('hex');
+const errText = (err: unknown) => (err as Error)?.message ?? String(err);
 /** null for an id that is not a project id: it never names a directory. */
 function projectDir(projectId: string): string | null {
   return PROJECT_ID_RE.test(projectId) ? path.join(root(), projectId) : null;
@@ -48,6 +53,14 @@ function fileOf(projectId: string, branch: string, filePath: string): string | n
   return b && path.join(b, `${sha1(filePath)}.ybin`);
 }
 
+function parseHeader(json: Buffer): Header | null {
+  try {
+    const h = JSON.parse(json.toString('utf8')) as Header;
+    return typeof h.branch === 'string' && typeof h.path === 'string' && Number.isFinite(h.at) && Number.isInteger(h.n) && h.n >= 0 ? h : null;
+  } catch { return null; }
+}
+
+/** The header of a whole file; null for one cut short or not a kept state. */
 function readHeader(file: string): Header | null {
   let fd: number;
   try { fd = fs.openSync(file, 'r'); } catch { return null; }
@@ -58,14 +71,38 @@ function readHeader(file: string): Header | null {
     if (len > HEADER_MAX) return null;
     const json = Buffer.alloc(len);
     if (fs.readSync(fd, json, 0, len, 8) < len) return null;
-    const h = JSON.parse(json.toString('utf8')) as Header;
-    return typeof h.branch === 'string' && typeof h.path === 'string' && Number.isFinite(h.at) ? h : null;
+    const h = parseHeader(json);
+    return h && fs.fstatSync(fd).size === 8 + len + h.n ? h : null;
   } catch { return null; } finally { fs.closeSync(fd); }
 }
 
 const remove = (file: string) => { try { fs.rmSync(file, { force: true }); } catch { /* best effort */ } };
 const removeDirIfEmpty = (dir: string) => { try { fs.rmdirSync(dir); } catch { /* not empty or gone */ } };
 
+/** tmp + rename without fsync (see above). */
+function writeAtomic(file: string, data: Buffer): void {
+  const tmp = `${file}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+  try {
+    fs.writeFileSync(tmp, data, { flag: 'wx', mode: 0o600 });
+    fs.renameSync(tmp, file);
+  } catch (err) {
+    remove(tmp);
+    throw err;
+  }
+}
+
+/**
+ * Per branch directory: its paths with their keep times, valid while the
+ * directory's mtime is unchanged. Every keep, take and sweep adds or removes
+ * an entry and so moves the mtime, on this node or another one sharing
+ * META_DIR; refreshes after every write then cost one stat, not a header read
+ * per kept state. Local changes also drop the entry, for filesystems with
+ * coarse timestamps.
+ */
+const listCache = new Map<string, { mtimeMs: number; entries: Array<{ path: string; at: number }> }>();
+
+/** Bytes kept since the last sweep ran: a folder delete stops keeping once it alone passes the cap. */
+let burstBytes = 0;
 let sweepQueued = false;
 /** Once per turn of the event loop: a folder delete keeps many states in one synchronous run. */
 function queueSweep(): void {
@@ -73,50 +110,68 @@ function queueSweep(): void {
   sweepQueued = true;
   setImmediate(() => {
     sweepQueued = false;
-    try { sweepKeptDocs(); } catch (err) { console.error('[collab] kept doc sweep failed', (err as Error).message); }
+    burstBytes = 0;
+    try { sweepKeptDocs(); } catch (err) { console.error('[collab] kept doc sweep failed', errText(err)); }
   }).unref();
 }
 
 /** Keeps a doc's state for its path; replaces one kept earlier for the same path. */
-export function keepDocState(projectId: string, branch: string, filePath: string, state: Uint8Array, now = Date.now()): void {
+export function keepDocState(projectId: string, branch: string, filePath: string, state: Uint8Array, opts: { now?: number; maxBytes?: number } = {}): void {
+  const { now = Date.now(), maxBytes = KEPT_MAX_BYTES } = opts;
   const file = fileOf(projectId, branch, filePath);
   if (!file) return;
-  const header = Buffer.from(JSON.stringify({ branch, path: filePath, at: now } satisfies Header), 'utf8');
-  if (header.length > HEADER_MAX || 8 + header.length + state.length > KEPT_MAX_BYTES) { remove(file); return; }
+  const header = Buffer.from(JSON.stringify({ branch, path: filePath, at: now, n: state.length } satisfies Header), 'utf8');
+  const size = 8 + header.length + state.length;
+  listCache.delete(path.dirname(file));
+  if (header.length > HEADER_MAX || burstBytes + size > maxBytes) { remove(file); return; }
   const len = Buffer.alloc(4);
   len.writeUInt32BE(header.length);
-  try {
+  const data = Buffer.concat([MAGIC, len, header, state]);
+  const write = () => {
     fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-    replaceFileDurable(file, Buffer.concat([MAGIC, len, header, state]), { mode: 0o600 });
+    writeAtomic(file, data);
+  };
+  try {
+    try { write(); } catch (err) {
+      // another node's sweep can remove the emptied directory between mkdir and write
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+      write();
+    }
   } catch (err) {
-    console.error('[collab] could not keep the doc state of a removed file', (err as Error).message);
+    console.error('[collab] could not keep the doc state of a removed file', errText(err));
     return;
   }
+  burstBytes += size;
   queueSweep();
 }
 
-/** Paths of the branch with a kept state still in date. Expired or unreadable ones are removed. */
+/** Paths of the branch with a kept state still in date. */
 export function keptPaths(projectId: string, branch: string, now = Date.now()): string[] {
   const dir = branchDirOf(projectId, branch);
   if (!dir) return [];
-  let names: string[];
-  try { names = fs.readdirSync(dir); } catch { return []; }
-  const out: string[] = [];
-  for (const n of names) {
-    if (!n.endsWith('.ybin')) continue;
-    const file = path.join(dir, n);
-    const h = readHeader(file);
-    if (!h || h.branch !== branch || `${sha1(h.path)}.ybin` !== n || now - h.at > KEPT_TTL_MS) { remove(file); continue; }
-    out.push(h.path);
+  let mtimeMs: number;
+  try { mtimeMs = fs.statSync(dir).mtimeMs; } catch { listCache.delete(dir); return []; }
+  let cached = listCache.get(dir);
+  if (!cached || cached.mtimeMs !== mtimeMs) {
+    let names: string[];
+    try { names = fs.readdirSync(dir); } catch { return []; }
+    const entries: Array<{ path: string; at: number }> = [];
+    for (const n of names) {
+      if (!n.endsWith('.ybin')) continue;
+      const h = readHeader(path.join(dir, n));
+      if (h && h.branch === branch && `${sha1(h.path)}.ybin` === n) entries.push({ path: h.path, at: h.at });
+    }
+    cached = { mtimeMs, entries };
+    listCache.set(dir, cached);
   }
-  if (!out.length) removeDirIfEmpty(dir);
-  return out;
+  return cached.entries.filter((e) => now - e.at <= KEPT_TTL_MS).map((e) => e.path);
 }
 
 /** The kept state of a path, removed as it is read; null when none is in date. */
 export function takeDocState(projectId: string, branch: string, filePath: string, now = Date.now()): Uint8Array | null {
   const file = fileOf(projectId, branch, filePath);
   if (!file) return null;
+  listCache.delete(path.dirname(file));
   let bytes: Buffer;
   try { bytes = fs.readFileSync(file); } catch { return null; }
   remove(file);
@@ -124,8 +179,8 @@ export function takeDocState(projectId: string, branch: string, filePath: string
   if (bytes.length < 8 || !bytes.subarray(0, 4).equals(MAGIC)) return null;
   const len = bytes.readUInt32BE(4);
   if (len > HEADER_MAX || 8 + len > bytes.length) return null;
-  let h: Header;
-  try { h = JSON.parse(bytes.subarray(8, 8 + len).toString('utf8')) as Header; } catch { return null; }
+  const h = parseHeader(bytes.subarray(8, 8 + len));
+  if (!h || bytes.length !== 8 + len + h.n) return null;
   if (h.branch !== branch || h.path !== filePath || !(now - h.at <= KEPT_TTL_MS)) return null;
   return new Uint8Array(bytes.subarray(8 + len));
 }
@@ -137,6 +192,7 @@ export function takeDocState(projectId: string, branch: string, filePath: string
  * sweep at once (every removal tolerates a file already gone).
  */
 export function sweepKeptDocs(now = Date.now(), maxBytes = KEPT_MAX_BYTES): void {
+  listCache.clear();
   let projects: string[];
   try { projects = fs.readdirSync(root()); } catch { return; }
   const live: Array<{ file: string; at: number; size: number }> = [];
@@ -179,7 +235,13 @@ export function sweepKeptDocs(now = Date.now(), maxBytes = KEPT_MAX_BYTES): void
 export function forgetBranchKeptDocs(projectId: string, branch: string): void {
   const dir = branchDirOf(projectId, branch);
   if (!dir) return;
-  fs.rmSync(dir, { recursive: true, force: true });
+  listCache.delete(dir);
+  try {
+    fs.rmSync(dir, { recursive: true, force: true });
+  } catch (err) {
+    console.error('[collab] could not remove kept doc states', errText(err));
+    return;
+  }
   const p = projectDir(projectId);
   if (p) removeDirIfEmpty(p);
 }
@@ -187,5 +249,11 @@ export function forgetBranchKeptDocs(projectId: string, branch: string): void {
 /** A project purged for good. */
 export function forgetProjectKeptDocs(projectId: string): void {
   const dir = projectDir(projectId);
-  if (dir) fs.rmSync(dir, { recursive: true, force: true });
+  if (!dir) return;
+  for (const k of listCache.keys()) if (k.startsWith(dir + path.sep)) listCache.delete(k);
+  try {
+    fs.rmSync(dir, { recursive: true, force: true });
+  } catch (err) {
+    console.error('[collab] could not remove kept doc states', errText(err));
+  }
 }

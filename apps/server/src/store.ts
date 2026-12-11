@@ -278,9 +278,9 @@ export async function deleteProject(id: string): Promise<void> {
   await clearProjectConnections(id);
   const { forgetResults } = await import('./refcheck-run.js');
   forgetResults(id);
-  forgetProjectKeptDocs(id);
   await removeTree(repoDir(id));
   await removeTree(path.join(worktreesDir, id));
+  forgetProjectKeptDocs(id);
   forgetProjectStorage(id);
   await db().deleteMeta(id);
   await db().deleteProjectVisits(id);
