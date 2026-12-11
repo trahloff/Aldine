@@ -832,9 +832,9 @@ function typingLike(tr: Transaction): boolean {
 /**
  * `after`: text that went into the piece goes back after it, not before (the preamble: nothing may stand before \documentclass).
  * `drawn`: markup of a drawn element, and which side of text written over it it goes back on: 'before' (an opening
- * `\section{`, a chip) or 'after' (a closing brace).
+ * `\section{`, a chip) or 'after' (a closing brace). `shown`: that markup shows as source beside the caret.
  */
-type Piece = { from: number; to: number; text: string; line: boolean; after?: boolean; drawn?: 'before' | 'after' };
+type Piece = { from: number; to: number; text: string; line: boolean; after?: boolean; drawn?: 'before' | 'after'; shown?: boolean };
 /** A piece of the composition snapshot: `a`/`b` its mapped ends, `lo` its start mapped to the front of text written over it. */
 type Mapped = Piece & { a: number; b: number; lo: number };
 
@@ -881,7 +881,8 @@ function revealsClosedUnit(state: EditorState, r: Range): boolean {
  */
 function drawnPieces(state: EditorState, lo: number, hi: number): Piece[] {
   const sel = state.selection.ranges.filter((r) => !r.empty).map((r) => widenToAtomic(state, r.from, r.to));
-  const reveals = (state.field(revealField, false)?.ranges ?? []).filter((r) => revealsClosedUnit(state, r));
+  const all = state.field(revealField, false)?.ranges ?? [];
+  const reveals = all.filter((r) => revealsClosedUnit(state, r));
   const found: Range[] = [];
   for (const d of atomicRangesIn(state, reveals, lo, hi)) {
     const { from: f, to: t } = d;
@@ -896,7 +897,7 @@ function drawnPieces(state: EditorState, lo: number, hi: number): Piece[] {
     // markup that ends a construct another piece opens: what is written over it goes before it
     let closes = false;
     for (let n: SyntaxNode | null = tree.resolveInner(r.from, 1); n && n.to <= r.to; n = n.parent) if (n.from < r.from && starts.has(n.from)) closes = true;
-    return { from: r.from, to: r.to, text: state.sliceDoc(r.from, r.to), line: false, drawn: closes ? 'after' : 'before' };
+    return { from: r.from, to: r.to, text: state.sliceDoc(r.from, r.to), line: false, drawn: closes ? 'after' : 'before', shown: all.some((v) => v.from <= r.from && v.to >= r.to) };
   });
 }
 
@@ -1056,9 +1057,9 @@ function repairOf(doc: Text, pieces: Mapped[]): Repair[] {
     let suf = 0;
     while (suf < cur.length - pre && suf < p.text.length - pre && cur[cur.length - 1 - suf] === p.text[p.text.length - 1 - suf]) suf++;
     const extra = cur.slice(pre, cur.length - suf);
-    // an edit within drawn markup that leaves both its ends is the person's own edit of that source (`\section*`, `\subsection`, `\Emph`):
-    // a region that reaches past the markup takes one of its ends
-    if (p.drawn && pre > 0 && suf > 0) continue;
+    // an edit within markup that shows as source and leaves both its ends is the person's own edit of it (`\section*`, `\subsection`,
+    // `\Emph`): a region that reaches past the markup takes one of its ends. Hidden markup is never the person's to edit this way.
+    if (p.drawn && p.shown && pre > 0 && suf > 0) continue;
     // text that went into a hidden line stays, on a line of its own before it (after the preamble)
     const insert = !extra ? p.text : p.line ? (p.after ? `${p.text}\n${extra}` : `${extra}\n${p.text}`) : p.after || p.drawn === 'before' ? p.text + extra : extra + p.text;
     if (out.length && a < out[out.length - 1].to) continue;

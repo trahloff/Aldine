@@ -238,6 +238,16 @@ describe('the protection layer (changeFilter)', () => {
       expect(compose(e + 1, e + 2, 'E', e + 2)).toBe(D.replace('\\emph{', '\\Emph{'));
     });
 
+    it('an edit inside a chip\'s hidden source, the caret right after it, is undone', () => {
+      const c = at(D, '\\cite{key}');
+      expect(compose(c + 1, c + '\\cite{key'.length, '', c + '\\cite{key}'.length)).toBe(D);
+      const M = D.replace('\\cite{key}', '$xy$');
+      const m = at(M, '$xy$');
+      let s = start(M, m + 4);
+      s = s.update({ changes: { from: m + 1, to: m + 2, insert: '' }, userEvent: 'input.type.compose' }).state;
+      expect(s.update({ changes: compositionRepair(s), annotations: structureAware.of(true) }).state.doc.toString()).toBe(M);
+    });
+
     it('inside a \\result chip whose source shows, the composition edits that source as written', () => {
       const R = D.replace('\\cite{key}', '\\result{abc}');
       const k = at(R, 'abc}');
