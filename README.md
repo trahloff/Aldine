@@ -4,6 +4,7 @@
 
 [![CI](https://github.com/trahloff/Aldine/actions/workflows/ci.yml/badge.svg)](https://github.com/trahloff/Aldine/actions/workflows/ci.yml)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25073516.svg)](https://doi.org/10.5281/zenodo.25073516)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/trahloff)
 
@@ -624,7 +625,9 @@ private-repository tokens: [templates/README.md](templates/README.md).
 If Aldine helped with your paper or thesis, a line in the acknowledgements
 ("Written in Aldine, https://aldine.dev") is the simplest thanks. To cite the
 software itself, use "Cite this repository" on GitHub; it reads
-[`CITATION.cff`](CITATION.cff).
+[`CITATION.cff`](CITATION.cff). Each release is archived on Zenodo;
+[10.5281/zenodo.25073516](https://doi.org/10.5281/zenodo.25073516) always
+points to the latest version.
 
 ## License
 

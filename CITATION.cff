@@ -5,6 +5,7 @@ type: software
 authors:
   - family-names: Rahloff
     given-names: Tobias
+doi: 10.5281/zenodo.25073516
 repository-code: "https://github.com/trahloff/Aldine"
 url: "https://aldine.dev"
 license: AGPL-3.0-only
