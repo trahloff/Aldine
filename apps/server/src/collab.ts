@@ -9,6 +9,7 @@ import { config } from './config.js';
 import { autosave, ensureWorktree, registerAttributedPaths, pendingAttributionKeys, commitAgentWriteHeld, AGENT_COMMIT_AUTHOR, noteWriters, type Writer } from './gitops.js';
 import { safeJoin, debouncePerKey, importPath, isHiddenPath } from './util.js';
 import { replaceFileDurable } from './durable.js';
+import { keepDocState, keptPaths, takeDocState } from './keptDocs.js';
 import { AUTH_ENABLED, TOKEN_PREFIX, onCredentialsEnded, userFromRequest, userFromToken } from './auth.js';
 import { canAccess, canEdit } from './authz.js';
 import { guestFromRequest } from './guest.js';
@@ -754,40 +755,28 @@ export function evictTree(projectId: string, branch: string, dir: string, files:
   bumpFilesSignal(projectId, branch);
 }
 
-/**
- * What a deleted or renamed file's doc held, for a while. When the file comes
- * back (Undo, a revert, a pull) its doc loads from this state, the one the
- * clients that had it open still hold: seeded from the restored text instead,
- * the doc would be new to them and a reconnect would merge it with theirs,
- * doubling the text.
- */
-const graves = new Map<string, { state: Uint8Array; at: number }>();
-const GRAVE_MS = 24 * 60 * 60 * 1000;
-const GRAVES_MAX = 500;
+/** A dropped doc's state, kept on disk (keptDocs.ts) for when its file comes back. */
 function bury(name: string, doc: Y.Doc | undefined): void {
+  const parsed = parseDocName(name);
+  if (!parsed) return;
   const state = doc ? Y.encodeStateAsUpdate(doc) : readSnapshot(name);
-  if (!state) return;
-  graves.delete(name);
-  graves.set(name, { state, at: Date.now() });
-  const now = Date.now();
-  for (const [n, g] of graves) if (graves.size > GRAVES_MAX || now - g.at > GRAVE_MS) graves.delete(n); else break;
+  if (state) keepDocState(parsed.projectId, parsed.branch, parsed.filePath, state);
 }
 
 /** Files of the branch back on disk since their doc was dropped: their doc
  *  state is put back and the tombstone lifted, so the editor reconnects to
  *  them at once. A path whose doc has started afresh since keeps that one. */
 function reviveDocs(projectId: string, branch: string): void {
-  for (const [name, g] of [...graves]) {
-    const parsed = parseDocName(name);
-    if (!parsed || parsed.projectId !== projectId || parsed.branch !== branch) continue;
+  for (const filePath of keptPaths(projectId, branch)) {
+    const name = docName(projectId, branch, filePath);
     let abs: string;
-    try { abs = safeJoin(branchDir(projectId, branch), parsed.filePath); } catch { graves.delete(name); continue; }
+    try { abs = safeJoin(branchDir(projectId, branch), filePath); } catch { takeDocState(projectId, branch, filePath); continue; }
     if (!fs.existsSync(abs)) continue;
-    graves.delete(name);
-    if (!hocuspocus.documents.has(name) && !fs.existsSync(snapPath(name))) {
+    const state = takeDocState(projectId, branch, filePath);
+    if (state && !hocuspocus.documents.has(name) && !fs.existsSync(snapPath(name))) {
       try {
         fs.mkdirSync(YJS_DIR, { recursive: true });
-        replaceFileDurable(snapPath(name), g.state);
+        replaceFileDurable(snapPath(name), state);
         lastSnapshot.delete(name);
       } catch (err) { console.error('[collab] snapshot restore failed', (err as Error).message); }
     }

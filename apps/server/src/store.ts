@@ -9,6 +9,7 @@ import { db } from './db/index.js';
 import type { ProjectMeta, ProjectVisit, ProjectOpen, RemoteLink, Invitation } from './db/types.js';
 import { normalizeMeta } from './sharelinks.js';
 import { forgetProjectStorage, noteStorageChanged } from './storage.js';
+import { forgetProjectKeptDocs } from './keptDocs.js';
 
 export type { ProjectMeta, ProjectVisit, ProjectOpen, RemoteLink, Invitation } from './db/types.js';
 
@@ -279,6 +280,7 @@ export async function deleteProject(id: string): Promise<void> {
   forgetResults(id);
   await removeTree(repoDir(id));
   await removeTree(path.join(worktreesDir, id));
+  forgetProjectKeptDocs(id);
   forgetProjectStorage(id);
   await db().deleteMeta(id);
   await db().deleteProjectVisits(id);
