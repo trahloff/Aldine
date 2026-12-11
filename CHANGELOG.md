@@ -31,6 +31,12 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   indents. A co-author's edit arriving meanwhile changes nothing. The
   Escape-then-Tab way out now ends the same way, so a shortcut like save
   no longer ends it, and the editor's described keys say so.
+- In Visual, an input method that composes over the word before the caret
+  (Gboard on Android, for one) no longer deletes the markup of what Visual
+  draws there. After Backspace at the start of a section's first line, a
+  composed `é` used to replace `\section{Intro` and leave `é}`; now the
+  heading stays and only its title is written over. A chip's source or a
+  closing brace it reaches comes back beside the composed text (#493).
 
 ## [1.27.3] — 2026-12-10
 

@@ -998,6 +998,49 @@ for (const fonts of ['app fonts', 'Linux fallback fonts'] as const) {
       }
     });
 
+    test('on Android, after Backspace at the start of a section\'s first line, an input method that takes up the word before the caret keeps the heading markup (#493)', async ({ browser, request }) => {
+      const id = await seed(request, 'Struct 493', ARTICLE);
+      const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36' });
+      await ctx.addInitScript((css) => {
+        window.localStorage.setItem('aldine.onboarded', '1');
+        window.localStorage.setItem('aldine.editorMode', 'visual');
+        if (css) document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = css; document.head.append(s); });
+      }, fonts === 'app fonts' ? '' : LINUX_FONTS);
+      const page = await ctx.newPage();
+      try {
+        await openProject(page, id);
+        const ed = page.getByTestId('phone-show-editor'); if (await ed.isVisible().catch(() => false)) await ed.click();
+        await setSel(page, ARTICLE.indexOf('Some prose here'), ARTICLE.indexOf('Some prose here'));
+        await page.keyboard.press('Backspace');
+        const before = (await view(page)).doc;
+        // Gboard with suggestions on: the word before the caret in the source the edit context holds, markup and all, replaced by what it composes
+        const region = await page.evaluate(() => {
+          type Ctx = EventTarget & { text: string; selectionStart: number };
+          const ec = (document.querySelector('.cm-content') as unknown as { editContext: Ctx }).editContext;
+          const TextUpdate = (window as unknown as { TextUpdateEvent: new (t: string, i: object) => Event }).TextUpdateEvent;
+          const base = ec.selectionStart - 1;
+          let k = base;
+          while (k > 0 && /\S/.test(ec.text[k - 1])) k--;
+          ec.dispatchEvent(new CompositionEvent('compositionstart', { data: '' }));
+          ec.dispatchEvent(new TextUpdate('textupdate', { updateRangeStart: k, updateRangeEnd: base, text: ec.text.slice(k, base), selectionStart: base, selectionEnd: base }));
+          ec.dispatchEvent(new TextUpdate('textupdate', { updateRangeStart: k, updateRangeEnd: base, text: 'é', selectionStart: k + 1, selectionEnd: k + 1 }));
+          ec.dispatchEvent(new CompositionEvent('compositionend', { data: 'é' }));
+          return ec.text.slice(k, base);
+        });
+        await page.waitForTimeout(400);
+        const doc = (await view(page)).doc;
+        expect(region).toContain('\\section{');
+        expect(doc.match(/é/g)?.length).toBe(1);
+        // the heading's markup is whole: only its title was written over
+        expect(doc).toContain('\\section{');
+        expect(doc).toBe(before.replace(/\\section\{Intro/, '\\section{é'));
+        await expectStored(request, id, doc);
+      } finally {
+        await ctx.close();
+        await cleanup(request, id);
+      }
+    });
+
     test('undo while an input method composes does nothing, and the composition ends once (#479)', async ({ page, request }) => {
       const D = '\\documentclass{article}\n\\usepackage{x}\n\\begin{document}\nLead text.\nTail.\n\\end{document}\n';
       const id = await seed(request, 'Struct undo compose', D);

@@ -182,6 +182,64 @@ describe('the protection layer (changeFilter)', () => {
     expect(settle(s)).toBe(D.replace('{document}\nLe', '{document}\né\ne'));
   });
 
+  describe('a composition keeps the markup of drawn elements (#493)', () => {
+    const D = '\\documentclass{article}\n\\begin{document}\n\\section{Intro}\nSome prose \\cite{key} and \\emph{bold} text.\n\\end{document}\n';
+    const compose = (from: number, to: number, insert: string, anchor = to) => {
+      let s = start(D, anchor);
+      s = s.update({ changes: { from, to, insert }, userEvent: 'input.type.compose' }).state;
+      return s.update({ changes: compositionRepair(s), annotations: structureAware.of(true) }).state.doc.toString();
+    };
+
+    it('an input method that replaces a heading\'s opening markup with its text writes over the title only', () => {
+      const f = at(D, '\\section{Intro');
+      expect(compose(f, f + '\\section{Intro'.length, 'é')).toBe(D.replace('\\section{Intro}', '\\section{é}'));
+      // a word that starts inside the markup
+      expect(compose(f + 4, f + '\\section{Intro'.length, 'é')).toBe(D.replace('\\section{Intro}', '\\section{é}'));
+    });
+
+    it('over the title and its closing brace, the brace stays after the composed text', () => {
+      const f = at(D, 'Intro}');
+      expect(compose(f, f + 'Intro}'.length, 'é')).toBe(D.replace('\\section{Intro}', '\\section{é}'));
+      const e = at(D, 'bold}');
+      expect(compose(e, e + 'bold}'.length, 'é')).toBe(D.replace('\\emph{bold}', '\\emph{é}'));
+    });
+
+    it('a chip it replaces whole comes back, with the composed text after it', () => {
+      const c = at(D, '\\cite{key}');
+      expect(compose(c, c + '\\cite{key}'.length, 'é')).toBe(D.replace('\\cite{key}', '\\cite{key}é'));
+    });
+
+    it('rewriting the word as it is, plus a letter, changes nothing else', () => {
+      const f = at(D, '\\section{Intro');
+      expect(compose(f, f + '\\section{Intro'.length, '\\section{Introx')).toBe(D.replace('Intro}', 'Introx}'));
+      const e = at(D, '\\emph{bold');
+      expect(compose(e, e + '\\emph{bold'.length, '\\emph{bolder')).toBe(D.replace('bold}', 'bolder}'));
+    });
+
+    it('with the caret right after the heading, its body line joined on (Backspace at the line\'s start), the markup stays too', () => {
+      const J = D.replace('\\section{Intro}\n', '\\section{Intro}');
+      const f = at(J, '\\section{Intro');
+      let s = start(J, at(J, 'Some prose'));
+      s = s.update({ changes: { from: f, to: f + '\\section{Intro'.length, insert: 'é' }, userEvent: 'input.type.compose' }).state;
+      s = s.update({ changes: compositionRepair(s), annotations: structureAware.of(true) }).state;
+      expect(s.doc.toString()).toBe(J.replace('\\section{Intro}', '\\section{é}'));
+    });
+
+    it('inside a chip whose source shows, the composition edits that source as written', () => {
+      const k = at(D, 'key}');
+      expect(compose(k, k + 3, 'é', k + 1)).toBe(D.replace('\\cite{key}', '\\cite{é}'));
+    });
+
+    it('a chip the person selected whole is replaced, as typing over it would', () => {
+      const c = at(D, '\\cite{key}');
+      let s = start(D, c);
+      s = s.update({ selection: EditorSelection.single(c, c + '\\cite{key}'.length) }).state;
+      s = s.update({ changes: { from: c, to: c + '\\cite{key}'.length, insert: 'é' }, userEvent: 'input.type.compose' }).state;
+      s = s.update({ changes: compositionRepair(s), annotations: structureAware.of(true) }).state;
+      expect(s.doc.toString()).toBe(D.replace('\\cite{key}', 'é'));
+    });
+  });
+
   it('protects changes with no user event (commands, the palette, plugins); remote, undo, widgets and marked edits pass', () => {
     const s = start(M, at(M, 'Lead.'));
     const begin = at(M, '\\begin{theorem}');
