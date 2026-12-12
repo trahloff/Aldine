@@ -50,11 +50,9 @@
   margin: 0;
   font: 600 var(--text-l)/var(--lh-l) var(--font-ui);
 }
-/* focused by the tour on each stop to start the reading there, not as a control */
+/* focused by the tour on each stop to start the reading there; not a control,
+   so no ring, as with a dialog's title */
 .tour-card__title:focus { outline: none; }
-.tour-card__title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-xs); }
-/* moved on with a pointer: the title takes focus for a screen reader, without a ring */
-.tour-card--pointer .tour-card__title:focus-visible { outline: none; }
 .tour-card__text { display: flex; flex-direction: column; gap: var(--space-1h); color: var(--text-2); font: var(--text-m)/var(--lh-m) var(--font-ui); }
 .tour-card__text p { margin: 0; }
 
@@ -66,8 +64,19 @@
 
 .tour-card__actions { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-1); }
 .tour-card__spacer { flex: 1; }
-.tour-offer .tour-card__actions { justify-content: flex-end; }
-.tour-card__quiet { color: var(--text-2); }
+/* Skip tour and Not now: their label lines up with the text above */
+.tour-card .btn.tour-card__quiet, .tour-offer .btn.tour-card__quiet { color: var(--text-2); padding-inline: var(--space-2); margin-inline-start: calc(-1 * var(--space-2) - 1px); }
+
+/* From a card far from its target to the ring: the eye follows it across the window. */
+.tour-line {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+  overflow: visible;
+}
+.tour-line polyline { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.tour-line circle { fill: var(--accent); }
 
 /* The offer: a corner of the window, clear of the toasts in the middle. */
 .tour-offer {

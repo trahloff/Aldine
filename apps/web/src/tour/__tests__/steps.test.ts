@@ -64,6 +64,23 @@ describe('tour stops', () => {
   });
 });
 
+describe('tour wording', () => {
+  // the labels the app shows; a stop that names another sends people looking for it
+  it('names the panels by the labels on screen, and promises nothing History lacks', () => {
+    const all = texts(ALL_ON).join('\n');
+    expect(all).not.toMatch(/\bReview\b/);
+    expect(STOPS.find((s) => s.id === 'comments')!.text).toContain('Comments panel');
+    expect(all).not.toMatch(/compare|earlier version|go back to it/i);
+    expect(STOPS.find((s) => s.id === 'history')!.text).toMatch(/undo/);
+  });
+
+  it('offers on Home the two parts the tour has, and in a project only the editor', () => {
+    for (const t of [TEXT.offerText, TEXT.offerTextPhone]) expect(t).toMatch(/^Two short parts: this page now, and the editor when you open a project/);
+    expect(TEXT.offerTextEditor).not.toMatch(/two|this page/i);
+    expect(TEXT.homeEnd).toMatch(/open a project/);
+  });
+});
+
 describe('fill and orList', () => {
   it('fills known tokens and leaves the rest', () => {
     expect(fill('Press {palette}, then {other}.', { palette: '⌘K' })).toBe('Press ⌘K, then {other}.');

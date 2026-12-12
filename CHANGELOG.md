@@ -206,6 +206,20 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   A project behind an address link still stays off the list of everyone who
   never opened it. A token scoped to projects lists each of them you can
   still open; one scoped to a link-shared project used to list nothing.
+- Onboarding tour: each card now sits next to what it explains instead of
+  over the PDF's header. A toolbar button's card goes right below the PDF's
+  header; a sidebar tab's card, which has no free spot beside it, goes
+  there too with a dashed line back to the tab. On Home the first card goes
+  below the starting points instead of over Blank project and Import a
+  ZIP, and where there is no room outside it, on a free part of them. The
+  ring sits a little further out from what it marks, and the card's title
+  no longer shows a box when it takes focus. The words match the app: the
+  comments are in the Comments panel (there is no Review), History lets
+  you open a saved change and undo it (it never offered to compare or go
+  back to a version), and the offer on Home says the tour has two parts,
+  this page and the editor once a project is open. The offer and the
+  cards share one layout: Skip tour and Not now line up with the text, and
+  Start, Next and Done are the same kind of button.
 - After signing in again over an open project (the session had ended),
   typing goes straight back into the text. About one time in ten the focus
   stayed on the page instead, and what was typed went nowhere until a click.

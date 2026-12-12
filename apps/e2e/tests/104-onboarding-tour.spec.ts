@@ -18,24 +18,39 @@ const EMPTY = { cookies: [], origins: [] };
 const HIDDEN = /^Tour hidden\. Press .+ and type “tour” to show it again\.$/;
 const HIDDEN_PHONE = 'Tour hidden. Show it again from the … menu.';
 
-/** What the card covers on a desktop: the ring, the open sidebar, the editor's text, a toast. */
+/** Farther than this from its target, a card draws a line to it (place.ts FAR). */
+const NEAR = 72;
+
+/** What the card covers on a desktop (the ring, the open sidebar, the
+ *  editor's text, the PDF's header or the toolbar, a toast), and how it
+ *  reaches its target: within NEAR px, inside a large one, or by a line that
+ *  starts on the ring and ends on the card. */
 async function covers(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
+  return page.evaluate((near) => {
     const card = document.querySelector('[data-tour-card]')!.getBoundingClientRect();
+    const ring = document.querySelector('[data-testid="tour-ring"]')!.getBoundingClientRect();
     const hit = (q: string) => {
       const el = document.querySelector(q);
       if (!el) return false;
       const r = el.getBoundingClientRect();
       return r.width > 0 && card.left < r.right - 1 && r.left + 1 < card.right && card.top < r.bottom - 1 && r.top + 1 < card.bottom;
     };
-    const big = (() => { const r = document.querySelector('[data-testid="tour-ring"]')!.getBoundingClientRect(); return r.width * r.height > innerWidth * innerHeight * 0.2; })();
+    const big = ring.width * ring.height > innerWidth * innerHeight * 0.2;
+    const gap = Math.hypot(Math.max(0, ring.left - card.right, card.left - ring.right), Math.max(0, ring.top - card.bottom, card.top - ring.bottom));
+    const line = document.querySelector('[data-testid="tour-line"] polyline');
+    const on = (x: number, y: number, b: DOMRect) => x >= b.left - 1 && x <= b.right + 1 && y >= b.top - 1 && y <= b.bottom + 1;
+    const pts = (line?.getAttribute('points') ?? '').split(' ').filter(Boolean).map((q) => q.split(',').map(Number));
+    const joined = pts.length >= 2 && on(pts[0][0], pts[0][1], ring) && on(pts[pts.length - 1][0], pts[pts.length - 1][1], card);
     return [
       !big && hit('[data-testid="tour-ring"]') && 'target',
       ['files', 'history', 'references', 'runner'].includes((document.querySelector('[data-tour-card]') as HTMLElement).dataset.stop!) && hit('[data-testid="sidebar"]') && 'sidebar',
       !big && hit('.pane--editor .cm-scroller') && 'text',
+      hit('[data-testid="preview"] > .pane__header') && 'PDF header',
+      hit('header.toolbar') && 'toolbar',
       hit('.toasts .toast') && 'toast',
+      !big && (line ? !joined && 'a line that misses' : gap > near && `${Math.round(gap)}px away without a line`),
     ].filter(Boolean) as string[];
-  });
+  }, NEAR);
 }
 
 /** Next until Done, collecting the stops shown from the current one (stop
@@ -89,6 +104,8 @@ test.describe('first run', () => {
     const offer = page.getByTestId('tour-offer');
     await expect(offer).toBeVisible();
     await expect(offer).toContainText('Take a 2-minute tour');
+    // Home's offer says the tour has two parts, this page and the editor
+    await expect(offer).toContainText('Two short parts: this page now, and the editor when you open a project');
     // an offer, not a dialog: nothing behind it is blocked and focus stays where it was
     await expect(offer).not.toHaveAttribute('role', 'dialog');
     await page.getByTestId('tour-offer-start').click();
@@ -102,7 +119,7 @@ test.describe('first run', () => {
     await expect(page.getByTestId('tour-ring')).toBeVisible();
     await page.getByTestId('tour-next').click();
     await expect(card).toHaveAttribute('data-stop', 'home-commands');
-    await expect(page.getByTestId('tour-text')).toContainText('Open a project to see the editor part.');
+    await expect(page.getByTestId('tour-text')).toContainText('The second part starts when you open a project.');
     await page.getByTestId('tour-done').click();
     await expect(card).toHaveCount(0);
 
@@ -168,7 +185,8 @@ test.describe('first run', () => {
     await expect(offer).toBeVisible();
     await expect(offer).toHaveClass(/tour-offer--sheet/);
     // the phone tour has no comments or History: the offer does not promise them
-    await expect(offer).toContainText('your files, typesetting and the PDF');
+    await expect(offer).toContainText('your files, typesetting, the PDF');
+    await expect(offer).not.toContainText('History');
     await page.getByTestId('tour-offer-start').click();
     const card = page.getByTestId('tour-card');
     await expect(card).toHaveClass(/tour-card--sheet/);
@@ -330,6 +348,34 @@ test.describe('started again', () => {
     });
   }
 
+  for (const [w, h] of [[1440, 900], [1024, 768]]) {
+    test(`at ${w}, each card stays off its target, the text and the PDF's header, next to its target or joined to it by a line`, async ({ page, request }) => {
+      await page.setViewportSize({ width: w, height: h });
+      const id = await createPaperProject(request, `Tour placement ${w}`);
+      await openProject(page, id);
+      await paletteRun(page, 'Show the tour');
+      const card = page.getByTestId('tour-card');
+      const seen: string[] = [];
+      for (let k = 0; k < 12; k++) {
+        await expect(card).toBeVisible();
+        const stop = (await card.getAttribute('data-stop'))!;
+        seen.push(stop);
+        await expect.poll(async () => `${stop}: ${(await covers(page)).join(', ')}`).toBe(`${stop}: `);
+        // a toolbar button has room for its card right below the PDF's header: no line needed
+        if (['typeset', 'share', 'settings'].includes(stop)) await expect(page.getByTestId('tour-line')).toHaveCount(0);
+        // a sidebar tab's card is across the text from it: a line leads back
+        if (stop === 'files') await expect(page.getByTestId('tour-line')).toBeVisible();
+        // the title takes focus for a screen reader without drawing a box
+        if (k === 0) expect(await page.getByTestId('tour-title').evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
+        if (await page.getByTestId('tour-done').isVisible()) { await page.getByTestId('tour-done').click(); break; }
+        await page.getByTestId('tour-next').click();
+      }
+      expect(seen).toEqual(expect.arrayContaining(['files', 'typeset', 'pdf', 'share', 'history', 'settings']));
+      await expect(card).toHaveCount(0);
+      await expect(page.getByTestId('tour-line')).toHaveCount(0);
+    });
+  }
+
   test('the newer features (project memory, the reference check, assistants) show only where those are on', async ({ page, request }) => {
     const plain = await createProject(request, 'Tour plain');
     await request.put(`/api/projects/${plain}/file`, { data: { branch: 'main', path: 'main.tex', content: '\\documentclass{article}\n\\begin{document}\nHello.\n\\end{document}\n' } });
@@ -359,7 +405,7 @@ test.describe('started again', () => {
     for (let k = 0; k < ids.indexOf('history'); k++) await page.getByTestId('tour-next').click();
     await expect(card).toHaveAttribute('data-stop', 'history');
     await expect(page.getByTestId('tour-title')).toHaveText('History and assistants');
-    await expect(page.getByTestId('tour-text')).toContainText('earlier version');
+    await expect(page.getByTestId('tour-text')).toContainText('undo it');
     await expect(page.getByTestId('tour-text')).toContainText('Search');
   });
 });
