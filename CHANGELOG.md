@@ -135,6 +135,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   - Error toasts are read out at once (`role="alert"`).
 
 ### Fixed
+- Opening History on a project with many checkpoints no longer adds empty
+  space below the editor and a scrollbar to the whole page; the list
+  scrolls inside its panel.
 - After signing in again over an open project (the session had ended),
   typing goes straight back into the text. About one time in ten the focus
   stayed on the page instead, and what was typed went nowhere until a click.

@@ -1739,7 +1739,9 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   .panel__actions .btn { position: relative; }
   .panel__actions .btn::after { content: ''; position: absolute; inset: -10px; }
 }
-.panel__body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--space-2) var(--bar-inset) var(--space-3); }
+/* position: a scroller clips only descendants whose containing block lies inside it; without it a
+   .visually-hidden label deep in a long list stretches the page and adds a page scrollbar */
+.panel__body { position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--space-2) var(--bar-inset) var(--space-3); }
 .panel__body--list { padding: 0 var(--space-1) var(--space-2); }
 /* a body that pins part of itself (References: the entries scroll, search and add stay) */
 .panel__body:has(> .panel__split) { padding: 0; overflow: hidden; }

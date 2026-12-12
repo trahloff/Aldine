@@ -104,6 +104,21 @@ test.describe('sidebar panels', () => {
     } finally { await cleanup(request, id); }
   });
 
+  test('History: a long list of checkpoints scrolls inside the panel, never the page', async ({ page, request }) => {
+    const id = await createProject(request, 'Panel History Long');
+    try {
+      for (let i = 0; i < 40; i++) {
+        await put(request, id, 'main.tex', `\\documentclass{article}\\begin{document}Version ${i}.\\end{document}\n`);
+        expect((await request.post(`/api/projects/${id}/commit`, { data: { branch: 'main', message: `Checkpoint ${i}` } })).ok()).toBe(true);
+      }
+      await page.setViewportSize({ width: 1280, height: 600 });
+      await openProject(page, id);
+      await openSidebarTab(page, 'history');
+      await expect(page.getByTestId('checkpoint-mark').nth(20)).toBeAttached({ timeout: 10_000 });
+      expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(2);
+    } finally { await cleanup(request, id); }
+  });
+
   test('Comments: a thread is deleted from its … menu', async ({ page, request }) => {
     const id = await createProject(request, 'Panel Comments');
     try {
