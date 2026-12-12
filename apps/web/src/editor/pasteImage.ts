@@ -30,6 +30,16 @@ export function pastedImagePath(type: string, at: Date, folder = 'figures'): str
   return `${folder ? `${folder}/` : ''}pasted-${stamp}.${KEPT_TYPES[type] ?? 'png'}`;
 }
 
+/** `figures/plot-1.png` for a dropped `plot 1.png`: the file's own name, in
+ *  characters every TeX engine reads in a path, with the extension it is
+ *  stored as. A name with none of those falls back to the pasted-image name. */
+export function droppedImagePath(name: string, type: string, at: Date, folder = 'figures'): string {
+  const dot = name.lastIndexOf('.');
+  const base = (dot > 0 ? name.slice(0, dot) : name).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+  if (!base) return pastedImagePath(type, at, folder);
+  return `${folder ? `${folder}/` : ''}${base}.${KEPT_TYPES[type] ?? 'png'}`;
+}
+
 /**
  * Why `path` cannot take a pasted image, or null when it can: a project path
  * with a name, no `..` or hidden parts, and an extension \includegraphics reads.

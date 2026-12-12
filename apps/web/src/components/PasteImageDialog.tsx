@@ -42,11 +42,11 @@ export default function PasteImageDialog({ image, defaultPath, folders, onInsert
   };
 
   return (
-    <Modal onClose={() => { if (!busy) onClose(); }} label="Insert pasted image" testId="paste-image-dialog" initialFocus={pathRef}>
+    <Modal onClose={() => { if (!busy) onClose(); }} label="Insert image" testId="paste-image-dialog" initialFocus={pathRef}>
       <form onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-        <h2>Insert pasted image</h2>
+        <h2>Insert image</h2>
         <p className="modal__sub">The image is saved in the project and placed at the cursor.</p>
-        {preview && <img className="paste-image__preview" src={preview} alt="The pasted image" data-testid="paste-image-preview" />}
+        {preview && <img className="paste-image__preview" src={preview} alt="The image to insert" data-testid="paste-image-preview" />}
         <label className="paste-image__label" htmlFor="paste-image-path">File name</label>
         <input
           id="paste-image-path"
