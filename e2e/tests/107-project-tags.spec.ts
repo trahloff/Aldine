@@ -10,6 +10,8 @@ import { cleanup, createProject, projectAction } from './helpers';
  */
 
 const card = (page: Page, id: string) => page.getByTestId(`project-card-${id}`);
+/** The tags drawn under a project's name, one locator per tag. */
+const shown = (page: Page, id: string) => page.getByTestId(`project-tags-${id}`).locator('.sheet__tag');
 
 async function addTags(page: Page, id: string, tags: string[]) {
   await projectAction(page, id, 'menu-tags');
@@ -35,7 +37,7 @@ test('tag projects, filter by a chip, search by tag, remove a tag, keep them ove
     await expect(card(page, a)).toBeVisible();
 
     await addTags(page, a, [` ${thesis} `, draft]);
-    await expect(page.getByTestId(`project-tags-${a}`)).toHaveText(`#${thesis}#${draft}`);
+    await expect(shown(page, a)).toHaveText([thesis, draft]);
     await expect(page.getByTestId(`open-${a}`)).toHaveAccessibleDescription(new RegExp(`Your tags: ${thesis}, ${draft}`));
 
     // The second project takes the spelling the first one has, from the suggestions.
@@ -45,7 +47,7 @@ test('tag projects, filter by a chip, search by tag, remove a tag, keep them ove
     await dialog.getByTestId(`tags-suggest-${thesis}`).click();
     await expect(dialog.getByTestId('tags-dialog-tag')).toHaveText([thesis]);
     await dialog.getByTestId('tags-save').click();
-    await expect(page.getByTestId(`project-tags-${b}`)).toHaveText(`#${thesis}`);
+    await expect(shown(page, b)).toHaveText([thesis]);
 
     // A chip narrows the list; a second click widens it again; Back returns to it.
     await page.getByTestId(`tag-chip-${thesis}`).click();
@@ -72,12 +74,12 @@ test('tag projects, filter by a chip, search by tag, remove a tag, keep them ove
     await projectAction(page, a, 'menu-tags');
     await page.getByTestId(`tags-remove-${draft}`).click();
     await page.getByTestId('tags-save').click();
-    await expect(page.getByTestId(`project-tags-${a}`)).toHaveText(`#${thesis}`);
+    await expect(shown(page, a)).toHaveText([thesis]);
     await expect(page.getByTestId(`tag-chip-${draft}`)).toHaveCount(0);
 
     await page.reload();
-    await expect(page.getByTestId(`project-tags-${a}`)).toHaveText(`#${thesis}`);
-    await expect(page.getByTestId(`project-tags-${b}`)).toHaveText(`#${thesis}`);
+    await expect(shown(page, a)).toHaveText([thesis]);
+    await expect(shown(page, b)).toHaveText([thesis]);
     await expect(page.getByTestId(`project-tags-${c}`)).toHaveCount(0);
     await expect(page.getByTestId(`tag-chip-${thesis}`)).toBeVisible();
   } finally {
@@ -114,14 +116,14 @@ test('rename and delete a tag on every project', async ({ page, request }) => {
     await page.getByTestId('dialog-input').fill(funding);
     await page.getByTestId('dialog-confirm').click();
     await expect(page).toHaveURL(new RegExp(`[?&]tag=${funding}`));
-    await expect(page.getByTestId(`project-tags-${a}`)).toHaveText(`#${funding}#keep`);
-    await expect(page.getByTestId(`project-tags-${b}`)).toHaveText(`#${funding}`);
+    await expect(shown(page, a)).toHaveText([funding, 'keep']);
+    await expect(shown(page, b)).toHaveText([funding]);
 
     await page.getByTestId('tag-menu').click();
     await page.getByTestId('tag-delete').click();
     await page.getByTestId('dialog-confirm').click();
     await expect(page).not.toHaveURL(/tag=/);
-    await expect(page.getByTestId(`project-tags-${a}`)).toHaveText('#keep');
+    await expect(shown(page, a)).toHaveText(['keep']);
     await expect(page.getByTestId(`project-tags-${b}`)).toHaveCount(0);
     await page.reload();
     await expect(page.getByTestId(`project-tags-${b}`)).toHaveCount(0);
