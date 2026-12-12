@@ -72,8 +72,11 @@ export interface RemoteProvider {
   createChangeRequest(conn: RemoteConnection, fullName: string, opts: { title: string; head: string; base: string; body?: string }): Promise<{ url: string; number: number }>;
   /** The open change request from `head` into `base`, or null: what a refused duplicate links to. */
   findChangeRequest(conn: RemoteConnection, fullName: string, opts: { head: string; base: string }): Promise<{ url: string; number: number } | null>;
-  /** The account first, then the organisations or groups it may create repositories in. */
-  listOwners(conn: RemoteConnection): Promise<RemoteOwner[]>;
+  /** Where the token may create repositories: the account first, then its
+   *  organisations or groups. A token bound to one owner lists only that one.
+   *  `hint` is a sentence for the Publish dialog when the list may be missing
+   *  an owner the user expects. */
+  listOwners(conn: RemoteConnection): Promise<{ owners: RemoteOwner[]; hint?: string }>;
   /** `login` is the connection's account name, for hosts that take the token as a basic-auth password. */
   tokenUrl(cloneUrl: string, token: string, login?: string): string;
 }

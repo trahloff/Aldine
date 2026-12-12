@@ -67,6 +67,12 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - `CITATION.cff` and a "Citing Aldine" section in the README, so GitHub offers "Cite this repository" and each release can get a Zenodo DOI.
 
 ### Changed
+- GitHub's **Create a token** link opens the **fine-grained** token page
+  with Administration, Contents and Pull requests (read and write) and
+  organisation Members (read) filled in, and says to pick the account or
+  organisation your papers live under as resource owner. A classic token
+  with the repo scope, which reaches every repository of the account and
+  its organisations, is the second link.
 - The command palette, from the 2026-12 design audit, reads like a search: a larger
   field with the magnifier, 36px rows with an icon for each file, project
   and command, the letters that matched in bold, shortcuts as key caps, and
@@ -192,6 +198,18 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   - Error toasts are read out at once (`role="alert"`).
 
 ### Fixed
+- Publish to GitHub with a **fine-grained token** offers the owner the
+  token can create repositories in. A fine-grained token acts for one
+  resource owner: when it sees a private repository, that repository's
+  owner is the only one listed and chosen, so an organisation
+  appears even without the organisation permission Members: read, and the
+  personal account is no longer offered when the token cannot use it. When
+  the owner cannot be told, the dialog says what an organisation needs. A
+  refused repository creation (403) gives the host's own reason, and a 404
+  names the owner that was not found or that the token cannot act for.
+- The Publish dialog's **Publish as owner/repo** button stays inside the
+  dialog with a long repository name: the label is cut short with an
+  ellipsis, the whole of it in the tooltip, and Cancel stays in view.
 - Visual mode: theorem numbers follow the preamble again when a collaborator removes `\begin{document}` or the root file's theorem declarations change; they no longer keep the old numbering until a reload (#476).
 - A file brought back with **Undo** (or by a revert) right after it was
   deleted opened blank, said "Connecting…" for up to a minute, and what was

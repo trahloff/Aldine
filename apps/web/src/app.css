@@ -2636,6 +2636,9 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 
 /* the git host choice in Publish */
 .remote-publish__hosts { margin: 8px 0 12px; justify-self: start; }
+/* "Publish as owner/repo" can be wider than the dialog: only this button gives way (Cancel keeps min-width: auto), its tooltip has the whole label */
+.remote-publish__submit { min-width: 0; }
+.remote-publish__submit > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* command palette */
 /* A search field (Home's project search, the editor's palette field): a

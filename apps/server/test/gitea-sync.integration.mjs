@@ -199,7 +199,7 @@ check(r.statusCode === 200 && J(r).provider === 'gitea' && J(r).ahead === 0 && J
 r = await app.inject({method: 'POST', url: '/api/projects', payload: {name: 'Org Paper'}});
 const orgProject = J(r).id;
 r = await app.inject({method: 'POST', url: `/api/projects/${orgProject}/remote/link`, payload: {provider: 'gitea', name: 'org-paper', private: false, namespace: 'nobody'}});
-check(r.statusCode === 400 && /Could not create the repository/.test(J(r).error) && /404/.test(J(r).error), 'unknown organisation → 400 with the host status: ' + r.body);
+check(r.statusCode === 404 && J(r).code === 'owner-missing' && J(r).error === 'nobody was not found on Gitea / Forgejo, or this token cannot act for it. Check the name, or pick another owner.', 'unknown organisation → a sentence naming it: ' + r.body);
 r = await app.inject({method: 'POST', url: `/api/projects/${orgProject}/remote/link`, payload: {provider: 'gitea', name: 'org-paper', private: false, namespace: 'research'}});
 check(r.statusCode === 200 && J(r).remote?.fullName === 'research/org-paper' && J(r).remote?.owner === 'research', 'link into an organisation: ' + r.body);
 created = mock.recorded.created.at(-1);

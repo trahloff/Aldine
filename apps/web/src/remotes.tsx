@@ -19,6 +19,8 @@ export interface RemoteDescriptor {
   tokenPage(base: string | undefined): string | null;
   /** Follows "Create a token on <host>" when that links to `tokenPage`. */
   tokenPageNote: string;
+  /** A second kind of token the host offers, linked after the note: its page, link text and the sentence after it. */
+  altTokenPage?: { page(base: string | undefined): string; label: string; note: string };
   /** A page for a token limited to one repository on the instance at `base`, where the host has one apart from `tokenPage`. */
   repoTokenPage?: { page(base: string | undefined): string; note: string };
   /** The host can be self-hosted, so connecting may take a base URL. */
@@ -30,6 +32,11 @@ export interface RemoteDescriptor {
   defaultBaseUrl: string;
   baseUrlPlaceholder: string;
 }
+
+/** Read and write on what Publish, push and pull requests touch; Members: read
+ *  lets an organisation owner be listed in Publish. Repository access cannot
+ *  be pre-filled. */
+const GITHUB_FINE_GRAINED = 'name=Aldine&description=Aldine+sync&administration=write&contents=write&pull_requests=write&members=read';
 
 const GITHUB_ICON = (
   <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" style={{ flexShrink: 0 }} aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
@@ -50,10 +57,16 @@ export const REMOTES: Record<RemoteProviderId, RemoteDescriptor> = {
     label: 'GitHub',
     icon: GITHUB_ICON,
     changeRequest: 'pull request',
-    tokenPlaceholder: 'GitHub token (needs repo scope)',
-    tokenHelp: 'Create one on GitHub under Settings → Developer settings → Personal access tokens, with repo access.',
-    tokenPage: (base) => `${base || 'https://github.com'}/settings/tokens/new?scopes=repo&description=Aldine`,
-    tokenPageNote: ' with the repo scope already ticked.',
+    tokenPlaceholder: 'GitHub token',
+    tokenHelp: 'Create one on GitHub under Settings → Developer settings → Personal access tokens: a fine-grained token with Administration, Contents and Pull requests: read and write, or a classic token with the repo scope.',
+    // Fine-grained by default: a classic repo token reaches every repository of the account and all its organisations.
+    tokenPage: (base) => `${base || 'https://github.com'}/settings/personal-access-tokens/new?${GITHUB_FINE_GRAINED}`,
+    tokenPageNote: ', a fine-grained token with its permissions filled in. Set Resource owner to the account or organisation your papers will live under and Repository access to All repositories; the token works for that owner only. An organisation may have to allow fine-grained tokens or approve this one.',
+    altTokenPage: {
+      page: (base) => `${base || 'https://github.com'}/settings/tokens/new?scopes=repo&description=Aldine`,
+      label: 'use a classic token with the repo scope',
+      note: ', which works for your account and every organisation you belong to.',
+    },
     repoTokenPage: { page: (base) => `${base || 'https://github.com'}/settings/personal-access-tokens/new`, note: ', choose only this repository and give it Contents: read and write.' },
     selfHosted: true,
     selfHostedQuestion: 'Using GitHub Enterprise Server?',

@@ -193,7 +193,7 @@ export const gitlab: RemoteProvider = {
   /** Groups where the account is at least Developer, the level GitLab lets create projects by default. */
   async listOwners(conn) {
     const groups = (await api(conn, '/groups?min_access_level=30&per_page=100&order_by=path&sort=asc')) as Array<{ full_path: string }>;
-    return [{ path: conn.login, kind: 'user' }, ...(groups || []).map((g): RemoteOwner => ({ path: g.full_path, kind: 'group' }))];
+    return { owners: [{ path: conn.login, kind: 'user' }, ...(groups || []).map((g): RemoteOwner => ({ path: g.full_path, kind: 'group' }))] };
   },
 
   tokenUrl(cloneUrl, token) {

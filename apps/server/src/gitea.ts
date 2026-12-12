@@ -191,7 +191,7 @@ export const gitea: RemoteProvider = {
   async listOwners(conn) {
     const orgs = (await pageAll(conn, '/user/orgs')) as Array<{ name?: string; username?: string }>;
     const names = orgs.map((o) => o.name || o.username).filter((n): n is string => !!n);
-    return [{ path: conn.login, kind: 'user' }, ...names.map((path): RemoteOwner => ({ path, kind: 'org' }))];
+    return { owners: [{ path: conn.login, kind: 'user' }, ...names.map((path): RemoteOwner => ({ path, kind: 'org' }))] };
   },
 
   tokenUrl(cloneUrl, token, login) {
