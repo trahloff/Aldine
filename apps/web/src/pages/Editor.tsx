@@ -671,6 +671,15 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // The session ended while the project was open: the sign-in comes up over
   // the editor, which keeps the edits it holds until it can send them.
   const [sessionEnded, setSessionEnded] = useState(false);
+  // Focus goes back to the text only once the render that drops `inert` and
+  // the sign-in overlay is committed: a frame scheduled at sign-in can run
+  // first, and the overlay's removal then leaves focus on <body>.
+  const refocusAfterSignIn = useRef(false);
+  useEffect(() => {
+    if (sessionEnded || !refocusAfterSignIn.current) return;
+    refocusAfterSignIn.current = false;
+    codeRef.current?.focus();
+  }, [sessionEnded]);
   /** Bumped by a sign-in over the editor: the branch's sockets open again. */
   const [session, setSession] = useState(0);
   const loadProject = useCallback(async () => {
@@ -2547,8 +2556,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     loadFiles();
     loadComments();
     document.title = documentTitle(project.name);
-    // once the editor is no longer inert
-    requestAnimationFrame(() => codeRef.current?.focus());
+    refocusAfterSignIn.current = true;
   };
 
   /** Editor or PDF on a phone, which has room for one. It has one place that

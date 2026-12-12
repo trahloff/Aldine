@@ -101,6 +101,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   - Error toasts are read out at once (`role="alert"`).
 
 ### Fixed
+- After signing in again over an open project (the session had ended),
+  typing goes straight back into the text. About one time in ten the focus
+  stayed on the page instead, and what was typed went nowhere until a click.
 - Undo of a file or folder delete brings the file back without doubling
   its text in tabs that still had it open, also after a server restart in
   between (#489). What a deleted file's live document held is now kept on
