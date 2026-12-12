@@ -32,6 +32,9 @@ export interface StoreDump {
 type StoredSession = Omit<SessionRow, 'createdAt'> & { createdAt?: number };
 const sessionRow = (r: StoredSession): SessionRow => ({ userId: r.userId, exp: r.exp, createdAt: r.createdAt ?? r.exp - PRE_RENEWAL_SESSION_MS, ...(r.idToken ? { idToken: r.idToken } : {}) });
 
+/** One row of opens.json; `tags` is absent when there are none. */
+type OpenEntry = { at: string | null; branch: string | null; hidden: boolean; tags?: string[] };
+
 const INVITATION_ID_RE = /^[0-9a-f]{32}$/;
 const byCreated = (a: Invitation, b: Invitation) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
 
@@ -617,9 +620,9 @@ export class JsonStore implements DataStore {
 
   // ---- project list: opens ----
   // Keyed `{ [userId]: { [projectId]: row } }`.
-  private opens() { return this.read<Record<string, Record<string, { at: string | null; branch: string | null; hidden: boolean }>>>(this.opensPath, {}); }
-  private openRow(userId: string, projectId: string, r: { at: string | null; branch: string | null; hidden: boolean }): ProjectOpen {
-    return { userId, projectId, at: r.at ?? null, branch: r.branch ?? null, hidden: !!r.hidden };
+  private opens() { return this.read<Record<string, Record<string, OpenEntry>>>(this.opensPath, {}); }
+  private openRow(userId: string, projectId: string, r: OpenEntry): ProjectOpen {
+    return { userId, projectId, at: r.at ?? null, branch: r.branch ?? null, hidden: !!r.hidden, ...(r.tags?.length ? { tags: [...r.tags] } : {}) };
   }
   async listProjectOpens(userId: string): Promise<ProjectOpen[]> {
     return Object.entries(this.opens()[userId] ?? {}).map(([projectId, r]) => this.openRow(userId, projectId, r));
@@ -632,7 +635,15 @@ export class JsonStore implements DataStore {
   async setProjectOpen(o: ProjectOpen): Promise<void> {
     if (!PROJECT_ID_RE.test(o.projectId)) throw new Error('bad project id');
     const m = this.opens();
-    (m[o.userId] ||= {})[o.projectId] = { at: o.at, branch: o.branch, hidden: o.hidden };
+    const tags = m[o.userId]?.[o.projectId]?.tags;
+    (m[o.userId] ||= {})[o.projectId] = { at: o.at, branch: o.branch, hidden: o.hidden, ...(tags?.length ? { tags } : {}) };
+    this.write(this.opensPath, m);
+  }
+  async setProjectTags(userId: string, projectId: string, tags: string[]): Promise<void> {
+    if (!PROJECT_ID_RE.test(projectId)) throw new Error('bad project id');
+    const m = this.opens();
+    const { tags: _old, ...row } = m[userId]?.[projectId] ?? { at: null, branch: null, hidden: false };
+    (m[userId] ||= {})[projectId] = tags.length ? { ...row, tags: [...tags] } : row;
     this.write(this.opensPath, m);
   }
   async deleteProjectOpen(userId: string, projectId: string): Promise<void> {

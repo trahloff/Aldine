@@ -680,6 +680,31 @@ async function runSuite(store, label) {
   await store.resetProjectOpenBranch(po1, 'draft');
   eq((await store.getProjectOpen(user.id, po1)).branch, 'keep', `${label}: resetProjectOpenBranch leaves other branches alone`);
 
+  // tags: the person's own, written alone and kept by every other write
+  await store.setProjectTags(user.id, po1, ['Thesis', 'grant']);
+  eq((await store.getProjectOpen(user.id, po1)).tags, ['Thesis', 'grant'], `${label}: setProjectTags roundtrip`);
+  eq((await store.getProjectOpen(user.id, po1)).branch, 'keep', `${label}: setProjectTags leaves the open as it was`);
+  check((await store.getProjectOpen(other, po1)).tags === undefined, `${label}: tags are per user`);
+  await store.setProjectOpen({ userId: user.id, projectId: po1, at: '2026-10-05T00:00:00.000Z', branch: 'main', hidden: true });
+  eq(await store.getProjectOpen(user.id, po1), { userId: user.id, projectId: po1, at: '2026-10-05T00:00:00.000Z', branch: 'main', hidden: true, tags: ['Thesis', 'grant'] }, `${label}: setProjectOpen keeps the tags`);
+  const tagAlias = await store.getProjectOpen(user.id, po1);
+  tagAlias.tags.push('TAMPERED');
+  eq((await store.getProjectOpen(user.id, po1)).tags, ['Thesis', 'grant'], `${label}: the tags read are a copy`);
+  await store.resetProjectOpenBranch(po1, 'main');
+  eq((await store.getProjectOpen(user.id, po1)).tags, ['Thesis', 'grant'], `${label}: resetProjectOpenBranch keeps the tags`);
+  const po3 = `o3${t}`;
+  await store.setProjectTags(user.id, po3, ['solo']);
+  eq(await store.getProjectOpen(user.id, po3), { userId: user.id, projectId: po3, at: null, branch: null, hidden: false, tags: ['solo'] }, `${label}: setProjectTags without a row makes one, never opened and not hidden`);
+  await store.setProjectTags(user.id, po3, []);
+  eq(await store.getProjectOpen(user.id, po3), { userId: user.id, projectId: po3, at: null, branch: null, hidden: false }, `${label}: an empty list stores no tags`);
+  await store.deleteProjectOpen(user.id, po3);
+  await throws(() => store.setProjectTags(user.id, '../evil', ['x']), 'bad project id', `${label}: setProjectTags bad id throws`);
+  await store.setProjectOpen(opened);
+  eq((await store.getProjectOpen(user.id, po1)).tags, ['Thesis', 'grant'], `${label}: and the tags stay through the next open`);
+  await store.setProjectTags(user.id, po1, []);
+  eq(await store.getProjectOpen(user.id, po1), opened, `${label}: cleared tags leave the row as it was`);
+  await store.setProjectTags(user.id, po1, ['kept']);
+
   check((await store.getProjectOpen(user.id, '../evil')) === null, `${label}: getProjectOpen bad id → null`);
   await throws(() => store.setProjectOpen({ ...opened, projectId: '../evil' }), 'bad project id', `${label}: setProjectOpen bad id throws`);
   await throws(() => store.deleteProjectOpens('../evil'), 'bad project id', `${label}: deleteProjectOpens bad id throws`);
@@ -688,7 +713,7 @@ async function runSuite(store, label) {
   check((await store.getProjectOpen(user.id, po2)) === null, `${label}: deleteProjectOpen`);
   await store.deleteProjectOpen(user.id, po2); // no throw on a missing row
   await store.deleteProjectOpens(po1);
-  check((await store.getProjectOpen(user.id, po1)) === null && (await store.getProjectOpen(other, po1)) === null, `${label}: deleteProjectOpens clears every user's row`);
+  check((await store.getProjectOpen(user.id, po1)) === null && (await store.getProjectOpen(other, po1)) === null, `${label}: deleteProjectOpens clears every user's row, tags too`);
   eq(await store.listProjectOpens(user.id), [], `${label}: nothing left for the user`);
 
   // ---- project list: activity ----

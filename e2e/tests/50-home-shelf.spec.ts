@@ -149,7 +149,7 @@ test.describe('menus', () => {
       await page.getByTestId(`project-menu-${id}`).click();
       const menu = page.getByTestId('project-menu');
       await expect(menu).toBeVisible();
-      await expect(menu.getByRole('menuitem')).toHaveText(['Open', 'Open in new tab', 'Rename…', 'Duplicate', 'Download PDF', 'Download source (.zip)', 'Archive', 'Move to Trash'].map((t) => new RegExp(`^${t.replace(/[.()]/g, '\\$&')}`)));
+      await expect(menu.getByRole('menuitem')).toHaveText(['Open', 'Open in new tab', 'Rename…', 'Duplicate', 'Edit tags…', 'Download PDF', 'Download source (.zip)', 'Archive', 'Move to Trash'].map((t) => new RegExp(`^${t.replace(/[.()]/g, '\\$&')}`)));
       await expect(page.getByTestId('menu-download-pdf')).toHaveAttribute('aria-disabled', 'true');
       await page.keyboard.press('Escape');
       await expect(menu).toHaveCount(0);

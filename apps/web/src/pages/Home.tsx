@@ -12,7 +12,8 @@ import { appearanceCommands } from '../components/Appearance';
 import AccountSettings from '../components/AccountSettings';
 import { MenuButton, useContextMenu, type MenuEntry } from '../components/Menu';
 import ActionSheet from '../components/ActionSheet';
-import { IconArchive, IconBranch, IconGear, IconHelp, IconInfo, IconShield, IconSpark, IconUpload, IconChevronDown, IconCopy, IconDoc, IconDownload, IconExternal, IconFileDown, IconPencil, IconPeople, IconPersonPlus, IconPlus, IconTrash, IconX } from '../components/Icons';
+import { IconArchive, IconBranch, IconGear, IconHelp, IconInfo, IconShield, IconSpark, IconUpload, IconChevronDown, IconCopy, IconDoc, IconDownload, IconEllipsis, IconExternal, IconFileDown, IconPencil, IconPeople, IconPersonPlus, IconPlus, IconTag, IconTrash, IconX } from '../components/Icons';
+import TagsDialog from '../components/home/TagsDialog';
 import HomeToolbar, { HomeSearch, startItems, type AccountActions, type StartActions } from '../components/home/HomeToolbar';
 import {
   BlankSheet, commonRatio, ImportSheet, pageRatio, ProjectSheet, SkeletonSheet, stageRatio, TemplateSheet, TrashSheet, type SheetActions, type TemplateKind,
@@ -40,7 +41,7 @@ import { useMediaQuery, prefersReducedMotion } from '../util/useMediaQuery';
 import { useFlip } from '../util/useFlip';
 import { isMac } from '../platform';
 import {
-  HOME_RETURN_KEY, homeHref, isSharedWithMe, trashLosses, matchSentence, matchesQuery, parseShow, parseSort, pdfBranch, pdfOutputPath, projectHref, sectionsOf, SORT_KEY, SORTS,
+  allTags, cleanTag, hasTag, sameTag, HOME_RETURN_KEY, homeHref, isSharedWithMe, trashLosses, matchSentence, matchesQuery, parseShow, parseSort, pdfBranch, pdfOutputPath, projectHref, sectionsOf, SORT_KEY, SORTS,
   sortProjects, type ShelfSection, type Show, type SortKey,
 } from '../util/homeList';
 
@@ -167,7 +168,9 @@ export default function Home() {
       return next;
     }, { replace: true });
   }, [setParams]);
-  useEffect(() => { safeSession.set(HOME_RETURN_KEY, homeHref(show, query)); }, [show, query]);
+  // One tag at a time narrows the list; in the address like the search.
+  const tag = show === 'trash' ? null : cleanTag(params.get('tag') ?? '') || null;
+  useEffect(() => { safeSession.set(HOME_RETURN_KEY, homeHref(show, query, tag)); }, [show, query, tag]);
   useDocumentTitle('Projects');
 
   const cacheKey = `aldine.home.list:${myId ?? 'local'}`;
@@ -189,6 +192,7 @@ export default function Home() {
 
   const [creating, setCreating] = useState<{ template?: string } | null>(null);
   const [sharing, setSharing] = useState<ProjectSummary | null>(null);
+  const [tagging, setTagging] = useState<ProjectSummary | null>(null);
   const [showAccount, setShowAccount] = useState(false);
   const [accountFocus, setAccountFocus] = useState<'sign-in' | 'zotero' | 'agents' | undefined>();
   // Back from connecting a sign-in method: …/?account=sign-in&connected=<provider>.
@@ -374,21 +378,31 @@ export default function Home() {
 
   // ---------- what is shown ----------
   const sharedCount = useMemo(() => (projects ?? []).filter(isSharedWithMe).length, [projects]);
+  const base = useMemo(
+    () => (show === 'archived' ? (archived ?? []) : (projects ?? []).filter((p) => (show === 'shared' ? isSharedWithMe(p) : true))),
+    [projects, archived, show],
+  );
   const visible = useMemo(() => {
-    const base = show === 'archived' ? (archived ?? []) : (projects ?? []).filter((p) => (show === 'shared' ? isSharedWithMe(p) : true));
     const q = query.trim();
-    return sortProjects(q ? base.filter((p) => matchesQuery(p, q)) : base, sort);
-  }, [projects, archived, show, query, sort]);
+    return sortProjects(base.filter((p) => (!tag || hasTag(p, tag)) && (!q || matchesQuery(p, q))), sort);
+  }, [base, tag, query, sort]);
+  /** Every tag of the person's, listed or archived: what the tags dialog offers. */
+  const knownTags = useMemo(() => allTags([...(projects ?? []), ...(archived ?? [])]), [projects, archived]);
+  /** The chips over the shelf: the tags of what this filter shows, and the one in use even when nothing has it any more. */
+  const tagChips = useMemo(() => {
+    const list = allTags(base);
+    return tag && !list.some((t) => sameTag(t, tag)) ? [...list, tag] : list;
+  }, [base, tag]);
   const trashVisible = useMemo(() => {
     const q = query.trim().toLocaleLowerCase();
     return [...(trash ?? [])]
       .filter((t) => !q || t.name.toLocaleLowerCase().includes(q))
       .sort((a, b) => new Date(b.deletedAt).getTime() - new Date(a.deletedAt).getTime());
   }, [trash, query]);
-  const sections: ShelfSection[] = useMemo(() => (query.trim()
+  const sections: ShelfSection[] = useMemo(() => (query.trim() || tag
     ? [{ key: 'all', label: null, items: visible }]
-    : sectionsOf(visible, sort, now)), [visible, sort, now, query]);
-  const blankSheet = show === 'all' && !query.trim() && projects !== null && projects.length > 0 && projects.length <= BLANK_SHEET_MAX;
+    : sectionsOf(visible, sort, now)), [visible, sort, now, query, tag]);
+  const blankSheet = show === 'all' && !query.trim() && !tag && projects !== null && projects.length > 0 && projects.length <= BLANK_SHEET_MAX;
 
   /** The roving items in reading order. */
   const keys: string[] = useMemo(() => {
@@ -633,6 +647,47 @@ export default function Home() {
     download(api.pdfUrl(p.id, pdfBranch(p), pdfOutputPath(p.rootFile)), `${p.name.replace(/[\\/:*?"<>|]/g, '-')}.pdf`);
   };
 
+  /** Puts the stored tags on the project wherever the page holds it. */
+  const showTags = (id: string, tags: string[]) => {
+    change((cur) => cur?.map((x) => (x.id === id ? { ...x, tags } : x)) ?? cur);
+    setArchived((cur) => cur?.map((x) => (x.id === id ? { ...x, tags } : x)) ?? cur);
+  };
+  const saveTags = async (p: ProjectSummary, tags: string[]) => {
+    const stored = await api.setProjectTags(p.id, tags);
+    showTags(p.id, stored.tags);
+    setTagging(null);
+  };
+  const tagHref = (t: string | null) => homeHref(show, query, t);
+  /** Renames the tag on every project of the person's (an empty name takes it off them all) and follows it in the address. */
+  const renameTagEverywhere = async (from: string, to: string) => {
+    try {
+      await api.renameProjectTag(from, to);
+    } catch (err: any) { toast(`Could not ${to ? 'rename' : 'delete'} the tag ${from}: ${err.message}`, 'error'); return; }
+    const relabel = (x: ProjectSummary) => {
+      if (!x.tags?.some((t) => sameTag(t, from) || (to && sameTag(t, to)))) return x;
+      const next: string[] = [];
+      for (const t of x.tags) {
+        const n = sameTag(t, from) || (to && sameTag(t, to)) ? to : t;
+        if (n && !next.some((o) => sameTag(o, n))) next.push(n);
+      }
+      return { ...x, tags: next };
+    };
+    change((cur) => cur?.map(relabel) ?? cur);
+    setArchived((cur) => cur?.map(relabel) ?? cur);
+    navigate(tagHref(to || null), { replace: true });
+    toast(to ? `Renamed the tag ${from} to ${to}` : `Deleted the tag ${from} from your projects`, 'ok');
+  };
+  const renameTag = async (from: string) => {
+    const name = await dialogs.prompt({ title: 'Rename tag', body: 'The new name replaces it on all your projects.', value: from, confirmLabel: 'Rename tag' });
+    const to = cleanTag(name ?? '');
+    if (!to || to === from) return;
+    await renameTagEverywhere(from, to);
+  };
+  const deleteTag = async (t: string) => {
+    if (!(await dialogs.confirm({ title: `Delete the tag “${t}”?`, body: 'It comes off all your projects. The projects stay as they are.', confirmLabel: 'Delete tag', danger: true }))) return;
+    await renameTagEverywhere(t, '');
+  };
+
   const canManage = (p: ProjectSummary) => !authEnabled || !!p.isOwner;
   const trashKeys = isMac ? '⌘⌫' : 'Del';
 
@@ -647,11 +702,13 @@ export default function Home() {
       { id: 'pdf', label: 'Download PDF', icon: <IconFileDown />, disabled: !p.thumb && p.compile?.status !== 'ok', onSelect: () => downloadPdf(p), testId: 'menu-download-pdf' },
       { id: 'zip', label: 'Download source (.zip)', icon: <IconDownload />, onSelect: () => download(api.archiveUrl(p.id, p.opened?.branch ?? 'main')), testId: 'menu-download-zip' },
     ];
+    const tagsItem: MenuEntry = { id: 'tags', label: 'Edit tags…', icon: <IconTag />, onSelect: () => setTagging(p), testId: 'menu-tags' };
     if (show === 'archived') {
       return [
         ...open,
         { kind: 'separator' },
         { id: 'unarchive', label: 'Unarchive', icon: <IconArchive />, onSelect: () => unarchive(p), testId: 'menu-unarchive' },
+        tagsItem,
         { kind: 'separator' },
         ...downloads,
         ...(canManage(p) ? [{ kind: 'separator' } as MenuEntry, { id: 'trash', label: 'Move to Trash', icon: <IconTrash />, shortcut: trashKeys, onSelect: () => moveToTrash(p), testId: 'menu-trash' } as MenuEntry] : []),
@@ -666,6 +723,7 @@ export default function Home() {
         { kind: 'separator' },
         // The server lets anyone who may download the source copy it, and own the copy.
         { id: 'duplicate', label: 'Make a copy', icon: <IconCopy />, onSelect: () => duplicate(p), testId: 'menu-duplicate' },
+        tagsItem,
         { kind: 'separator' },
         ...downloads,
         ...claimItem,
@@ -677,6 +735,7 @@ export default function Home() {
       { kind: 'separator' },
       { id: 'rename', label: 'Rename…', icon: <IconPencil />, onSelect: () => rename(p), testId: 'menu-rename' },
       { id: 'duplicate', label: 'Duplicate', icon: <IconCopy />, onSelect: () => duplicate(p), testId: 'menu-duplicate' },
+      tagsItem,
       ...(authEnabled ? [{ id: 'share', label: 'Share…', icon: <IconPersonPlus />, disabled: fromCache(p), onSelect: () => setSharing(p), testId: `share-${p.id}` } as MenuEntry] : []),
       { kind: 'separator' },
       ...downloads,
@@ -919,16 +978,23 @@ export default function Home() {
   // Until all three lists answer, the counts last seen: the control keeps its width while the shelf loads or fails.
   const counts = liveCounts ?? (loadError || projects === null ? lastCounts : null);
   const filters: { show: Show; label: string; count?: number; testId: string; to: string }[] = [
-    { show: 'all', label: 'All', testId: 'filter-all', to: homeHref('all', query) },
-    ...(authEnabled ? [{ show: 'shared' as Show, label: compact ? 'Shared' : 'Shared with me', count: counts?.shared || undefined, testId: 'filter-shared', to: homeHref('shared', query) }] : []),
+    { show: 'all', label: 'All', testId: 'filter-all', to: homeHref('all', query, tag) },
+    ...(authEnabled ? [{ show: 'shared' as Show, label: compact ? 'Shared' : 'Shared with me', count: counts?.shared || undefined, testId: 'filter-shared', to: homeHref('shared', query, tag) }] : []),
     // Appears once something is archived: until then it would only ever be empty.
-    ...((archived?.length ?? counts?.archived) || show === 'archived' ? [{ show: 'archived' as Show, label: 'Archived', count: counts?.archived || undefined, testId: 'filter-archived', to: homeHref('archived', query) }] : []),
+    ...((archived?.length ?? counts?.archived) || show === 'archived' ? [{ show: 'archived' as Show, label: 'Archived', count: counts?.archived || undefined, testId: 'filter-archived', to: homeHref('archived', query, tag) }] : []),
     { show: 'trash', label: 'Trash', count: counts?.trash || undefined, testId: 'open-trash', to: homeHref('trash', query) },
   ];
   // A first visit has nothing to filter: no projects, nothing shared, archived or in the trash.
   // Trash and archive still loading count as not a first visit: the filter stays rather than popping in late.
   const firstRun = empty && !imports.length && trash !== null && archived !== null && !trash.length && !archived.length;
   const filterRef = useRef<HTMLElement>(null);
+  // On a phone the chips scroll sideways: the one in use is brought into view.
+  const tagsRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = tagsRef.current?.querySelector<HTMLElement>('.home-tag.is-active');
+    const list = tagsRef.current;
+    if (el && list && list.scrollWidth > list.clientWidth) list.scrollLeft = el.offsetLeft - list.offsetLeft - 16;
+  }, [tag, tagChips.length]);
   useSegThumb(filterRef, filters.map((f) => `${f.show === show ? '>' : ''}${f.label}${f.count ?? ''}`).join('|'));
   const sortLabel = SORTS.find((s) => s.id === sort)!.label;
   const searching = !!query.trim();
@@ -995,6 +1061,15 @@ export default function Home() {
     if (empty && !imports.length) return null;
     if (!visible.length && !imports.length) {
       if (searching) return <NoMatches query={query} onClear={() => setQuery('')} />;
+      if (tag) {
+        return (
+          <div className="shelf-empty" data-testid="tag-empty">
+            <h2 className="shelf-empty__title">No projects tagged “{tag}”</h2>
+            <p className="shelf-empty__text">Add the tag to a project from its menu, with Edit tags.</p>
+            <Link to={tagHref(null)} className="btn" data-testid="tag-clear">Show all projects</Link>
+          </div>
+        );
+      }
       if (show === 'archived') {
         return (
           <div className="shelf-empty" data-testid="archived-empty">
@@ -1103,6 +1178,38 @@ export default function Home() {
             </Link>
           ))}
         </nav>
+        {show !== 'trash' && tagChips.length > 0 && (
+          <div className="home-tags" data-testid="home-tags">
+            <nav ref={tagsRef} className="home-tags__list" aria-label="Tags">
+              {tagChips.map((t) => {
+                const on = !!tag && sameTag(t, tag);
+                return (
+                  <Link key={t} to={tagHref(on ? null : t)} className={`home-tag${on ? ' is-active' : ''}`} aria-current={on ? 'true' : undefined}
+                    title={on ? `Show all projects, not only those tagged ${t}` : `Show only the projects tagged ${t}`} data-testid={`tag-chip-${t}`}>
+                    <IconTag size="s" />{t}
+                  </Link>
+                );
+              })}
+            </nav>
+            {tag && (
+              <MenuButton
+                items={() => [
+                  { id: 'rename-tag', label: 'Rename tag…', icon: <IconPencil />, onSelect: () => renameTag(tag), testId: 'tag-rename' },
+                  { id: 'delete-tag', label: 'Delete tag…', icon: <IconTrash />, danger: true, onSelect: () => deleteTag(tag), testId: 'tag-delete' },
+                ]}
+                label={`Actions for the tag ${tag}`}
+                ariaLabel={`Actions for the tag ${tag}`}
+                tip="Rename or delete the tag"
+                className="home-tags__more"
+                testId="tag-menu"
+                menuTestId="tag-menu-list"
+                placement="bottom-end"
+              >
+                <IconEllipsis />
+              </MenuButton>
+            )}
+          </div>
+        )}
         <p className="visually-hidden" aria-live="polite" data-testid="search-status">{searching && projects !== null ? matchSentence(listed, query) : ''}</p>
         {authEnabled && <EmailConfirmBanner />}
         {authEnabled && show !== 'trash' && <NeedsAttention refresh={invitesAsked} onAccepted={() => { load(); }} />}
@@ -1203,6 +1310,15 @@ export default function Home() {
             setSharing(null);
             change((cur) => cur?.map((p) => (p.id === updated.id ? { ...p, share: updated.share } : p)) ?? cur);
           }}
+        />
+      )}
+      {tagging && (
+        <TagsDialog
+          name={tagging.name}
+          tags={tagging.tags ?? []}
+          known={knownTags}
+          onSave={(tags) => saveTags(tagging, tags)}
+          onClose={() => setTagging(null)}
         />
       )}
       {showAccount && user && <AccountSettings user={user} focus={accountFocus} onClose={() => { setShowAccount(false); setAccountFocus(undefined); }} />}

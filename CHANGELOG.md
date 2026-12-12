@@ -20,6 +20,15 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   leaves the rest of the app alone. Each theme is one YAML file in `themes/`;
   an operator adds their own with `THEMES_DIR`. The format is in
   [docs/THEMES.md](docs/THEMES.md).
+- Tags on the project list (#435). **Edit tags…** in a project's "…" menu
+  adds and removes tags, offering the ones you use on other projects. Each
+  project shows its tags under its name; a row of tag chips over the list
+  shows only the projects with one tag (a second click shows them all
+  again; the tag is in the address, so Back returns to it), and the search
+  finds projects by tag. The chip's "…" renames or deletes a tag on all
+  your projects. Tags are private: each person tags for themselves, and
+  someone a project is shared with never sees yours. Up to 10 tags per
+  project, 40 characters each; a tag in another case is the same tag.
 - An image dragged from the desktop onto a `.tex` file opens the same dialog
   as a pasted one, proposing its own name in `figures/` (`my plot.png`
   becomes `figures/my-plot.png`), and the figure goes where it was dropped

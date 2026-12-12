@@ -73,7 +73,7 @@ const proj2 = { id: 'proj2', name: 'Talk', rootFile: 'talk.tex', engine: 'xelate
 const comment = { id: 'c1', branch: 'main', file: 'main.tex', anchor: { from: 0, to: 3, quote: 'abc' }, author: 'Ada', authorId: 'ada', body: 'hi', resolved: false, createdAt: '2026-10-07T00:00:00.000Z', replies: [{ author: 'Wen', body: 'ok', createdAt: '2026-10-07T01:00:00.000Z' }] };
 const visit = { userId: 'ada', projectId: 'proj1', branch: 'draft', head: 'b'.repeat(40), at: '2026-10-08T00:00:00.000Z', promptedHead: 'c'.repeat(40) };
 const opened = { userId: 'ada', projectId: 'proj1', at: '2026-10-09T00:00:00.000Z', branch: 'draft', hidden: false };
-const hidden = { userId: 'wen', projectId: 'proj1', at: null, branch: null, hidden: true };
+const hidden = { userId: 'wen', projectId: 'proj1', at: null, branch: null, hidden: true, tags: ['Thesis', 'grant'] };
 const edit = { at: '2026-10-10T00:00:00.000Z', byId: 'ada', byName: 'Ada', branch: 'main' };
 const mark = { status: 'error', errors: 2, at: '2026-10-10T01:00:00.000Z' };
 const link = { subject: 'oidc:abc:ada-1', userId: 'ada', provider: 'oidc', createdAt: '2026-10-12T00:00:00.000Z' };
@@ -97,6 +97,7 @@ async function seed(dir) {
   await s.setProjectVisit(visit);
   await s.setProjectOpen(opened);
   await s.setProjectOpen(hidden);
+  await s.setProjectTags(hidden.userId, hidden.projectId, hidden.tags);
   await s.setLastEdit('proj1', edit);
   await s.setCompileMark('proj1', 'feature/x', mark);
   await s.setCompileMark('proj2', 'main', mark);
@@ -278,7 +279,7 @@ async function readAll(s) {
   const { DatabaseSync } = await loadSqlite();
   const raw = new DatabaseSync(file);
   // Schema 1 is the current tables without sessions.created_at, sessions.id_token, sign_in_links, users.commit_email, users.signup_note, users.comment_mail and users.tour.
-  raw.exec('ALTER TABLE sessions DROP COLUMN created_at; ALTER TABLE sessions DROP COLUMN id_token; DROP TABLE sign_in_links; ALTER TABLE users DROP COLUMN commit_email; ALTER TABLE users DROP COLUMN signup_note; ALTER TABLE users DROP COLUMN comment_mail; ALTER TABLE users DROP COLUMN tour; PRAGMA user_version=1');
+  raw.exec('ALTER TABLE sessions DROP COLUMN created_at; ALTER TABLE sessions DROP COLUMN id_token; DROP TABLE sign_in_links; ALTER TABLE users DROP COLUMN commit_email; ALTER TABLE users DROP COLUMN signup_note; ALTER TABLE users DROP COLUMN comment_mail; ALTER TABLE users DROP COLUMN tour; ALTER TABLE project_opens DROP COLUMN tags; PRAGMA user_version=1');
   raw.prepare('INSERT INTO sessions(sid,user_id,exp) VALUES(?,?,?)').run('old', 'ada', later);
   raw.close();
   const s = new SqliteStore(file);
@@ -286,7 +287,7 @@ async function readAll(s) {
   eq(await s.getSession('old'), { userId: 'ada', exp: later, createdAt: later - 30 * 86_400_000 }, 'a session from schema 1 began 30 days before its expiry');
   await s.close();
   const after = new DatabaseSync(file);
-  eq(Number(after.prepare('PRAGMA user_version').get().user_version), 8, 'and the file is at schema 8');
+  eq(Number(after.prepare('PRAGMA user_version').get().user_version), 9, 'and the file is at schema 9');
   after.close();
 }
 
@@ -299,7 +300,7 @@ async function readAll(s) {
   await first.close();
   const { DatabaseSync } = await loadSqlite();
   const raw = new DatabaseSync(file);
-  raw.exec('ALTER TABLE sessions DROP COLUMN created_at; ALTER TABLE sessions DROP COLUMN id_token; DROP TABLE sign_in_links; ALTER TABLE users DROP COLUMN commit_email; ALTER TABLE users DROP COLUMN signup_note; ALTER TABLE users DROP COLUMN comment_mail; ALTER TABLE users DROP COLUMN tour; PRAGMA user_version=1');
+  raw.exec('ALTER TABLE sessions DROP COLUMN created_at; ALTER TABLE sessions DROP COLUMN id_token; DROP TABLE sign_in_links; ALTER TABLE users DROP COLUMN commit_email; ALTER TABLE users DROP COLUMN signup_note; ALTER TABLE users DROP COLUMN comment_mail; ALTER TABLE users DROP COLUMN tour; ALTER TABLE project_opens DROP COLUMN tags; PRAGMA user_version=1');
   raw.close();
   const upgraded = new SqliteStore(file);
   await upgraded.init();
@@ -308,7 +309,7 @@ async function readAll(s) {
   eq(await upgraded.listSignInLinks('ada'), [link], 'and read back');
   await upgraded.close();
   const check2 = new DatabaseSync(file);
-  eq(Number(check2.prepare('PRAGMA user_version').get().user_version), 8, 'the file is at schema 8');
+  eq(Number(check2.prepare('PRAGMA user_version').get().user_version), 9, 'the file is at schema 9');
   check2.close();
 }
 
@@ -321,7 +322,7 @@ async function readAll(s) {
   await first.close();
   const { DatabaseSync } = await loadSqlite();
   const raw = new DatabaseSync(file);
-  raw.exec('ALTER TABLE users DROP COLUMN commit_email; ALTER TABLE sessions DROP COLUMN id_token; ALTER TABLE users DROP COLUMN signup_note; ALTER TABLE users DROP COLUMN comment_mail; ALTER TABLE users DROP COLUMN tour; PRAGMA user_version=3');
+  raw.exec('ALTER TABLE users DROP COLUMN commit_email; ALTER TABLE sessions DROP COLUMN id_token; ALTER TABLE users DROP COLUMN signup_note; ALTER TABLE users DROP COLUMN comment_mail; ALTER TABLE users DROP COLUMN tour; ALTER TABLE project_opens DROP COLUMN tags; PRAGMA user_version=3');
   raw.close();
   const upgraded = new SqliteStore(file);
   await upgraded.init();
@@ -341,7 +342,7 @@ async function readAll(s) {
   await first.close();
   const { DatabaseSync } = await loadSqlite();
   const raw = new DatabaseSync(file);
-  raw.exec('ALTER TABLE sessions DROP COLUMN id_token; ALTER TABLE users DROP COLUMN signup_note; ALTER TABLE users DROP COLUMN comment_mail; ALTER TABLE users DROP COLUMN tour; PRAGMA user_version=4');
+  raw.exec('ALTER TABLE sessions DROP COLUMN id_token; ALTER TABLE users DROP COLUMN signup_note; ALTER TABLE users DROP COLUMN comment_mail; ALTER TABLE users DROP COLUMN tour; ALTER TABLE project_opens DROP COLUMN tags; PRAGMA user_version=4');
   raw.close();
   const upgraded = new SqliteStore(file);
   await upgraded.init();
@@ -360,7 +361,7 @@ async function readAll(s) {
   await first.close();
   const { DatabaseSync } = await loadSqlite();
   const raw = new DatabaseSync(file);
-  raw.exec('ALTER TABLE users DROP COLUMN signup_note; ALTER TABLE users DROP COLUMN comment_mail; ALTER TABLE users DROP COLUMN tour; PRAGMA user_version=5');
+  raw.exec('ALTER TABLE users DROP COLUMN signup_note; ALTER TABLE users DROP COLUMN comment_mail; ALTER TABLE users DROP COLUMN tour; ALTER TABLE project_opens DROP COLUMN tags; PRAGMA user_version=5');
   raw.close();
   const upgraded = new SqliteStore(file);
   await upgraded.init();
@@ -380,7 +381,7 @@ async function readAll(s) {
   await first.close();
   const { DatabaseSync } = await loadSqlite();
   const raw = new DatabaseSync(file);
-  raw.exec('ALTER TABLE users DROP COLUMN comment_mail; ALTER TABLE users DROP COLUMN tour; PRAGMA user_version=6');
+  raw.exec('ALTER TABLE users DROP COLUMN comment_mail; ALTER TABLE users DROP COLUMN tour; ALTER TABLE project_opens DROP COLUMN tags; PRAGMA user_version=6');
   raw.close();
   const upgraded = new SqliteStore(file);
   await upgraded.init();
@@ -400,7 +401,7 @@ async function readAll(s) {
   await first.close();
   const { DatabaseSync } = await loadSqlite();
   const raw = new DatabaseSync(file);
-  raw.exec('ALTER TABLE users DROP COLUMN tour; PRAGMA user_version=7');
+  raw.exec('ALTER TABLE users DROP COLUMN tour; ALTER TABLE project_opens DROP COLUMN tags; PRAGMA user_version=7');
   raw.close();
   const upgraded = new SqliteStore(file);
   await upgraded.init();
@@ -409,6 +410,25 @@ async function readAll(s) {
   const tour = { version: 1, home: 'done', editor: null, at: '2026-12-10T09:00:00.000Z' };
   await upgraded.updateUser({ ...kept, tour });
   eq((await upgraded.getUser('ada')).tour, tour, 'and keeps one after the upgrade');
+  await upgraded.close();
+}
+
+// ---- a file from 1.28 (schema 8) gets project_opens.tags, keeping its rows ----
+{
+  const file = at(freshDir(), SQLITE_FILE);
+  const first = new SqliteStore(file);
+  await first.init();
+  await first.setProjectOpen(opened);
+  await first.close();
+  const { DatabaseSync } = await loadSqlite();
+  const raw = new DatabaseSync(file);
+  raw.exec('ALTER TABLE project_opens DROP COLUMN tags; PRAGMA user_version=8');
+  raw.close();
+  const upgraded = new SqliteStore(file);
+  await upgraded.init();
+  eq(await upgraded.getProjectOpen('ada', 'proj1'), opened, 'the open stays, with no tags');
+  await upgraded.setProjectTags('ada', 'proj1', ['Thesis']);
+  eq((await upgraded.getProjectOpen('ada', 'proj1')).tags, ['Thesis'], 'and takes tags after the upgrade');
   await upgraded.close();
 }
 
