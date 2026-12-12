@@ -25,6 +25,10 @@ describe('filterAccounts', () => {
     expect(ids(filterAccounts(users, 'kim anna'))).toBe('c');
     expect(ids(filterAccounts(users, 'kim zoë'))).toBe('');
   });
+  it('matches a further address too', () => {
+    const more = [...users, row('e', 'Eve Park', { emails: [{ email: 'eve@lab.example', confirmed: true }] })];
+    expect(ids(filterAccounts(more, 'lab.example'))).toBe('e');
+  });
   it('keeps everyone for an empty query, and tolerates no address', () => {
     expect(ids(filterAccounts(users, '  '))).toBe('abcd');
     expect(ids(filterAccounts(users, 'ben'))).toBe('d');
