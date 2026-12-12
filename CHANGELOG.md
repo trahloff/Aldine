@@ -90,8 +90,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ### Fixed
 - Publish to GitHub with a **fine-grained token** offers the owner the
   token can create repositories in. A fine-grained token acts for one
-  resource owner: when its private repositories all belong to one account or
-  organisation, only that owner is listed and chosen, so an organisation
+  resource owner: when it sees a private repository, that repository's
+  owner is the only one listed and chosen, so an organisation
   appears even without the organisation permission Members: read, and the
   personal account is no longer offered when the token cannot use it. When
   the owner cannot be told, the dialog says what an organisation needs. A
