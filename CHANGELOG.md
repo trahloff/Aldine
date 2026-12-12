@@ -27,6 +27,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   far you got is kept on the account; `ALDINE_TOUR=0` turns it off.
 
 ### Changed
+- The experimental runner's image carries Debian's `texlive-science`, so
+  plots can use siunitx and physics in their labels (#349). The build fails
+  if either, or pgf or fontspec, is missing.
 - GitHub's **Create a token** link opens the **fine-grained** token page
   with Administration, Contents and Pull requests (read and write) and
   organisation Members (read) filled in, and says to pick the account or
