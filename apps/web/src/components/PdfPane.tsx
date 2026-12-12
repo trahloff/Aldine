@@ -8,6 +8,7 @@ import { bindSelection, markHits, unbindSelection, type TextSpans } from '../uti
 import { clampZoom, PDF_ZOOM_RANGE, PDF_ZOOM_STEPS, wheelZoom } from '../util/filePreview';
 import { outputFileName } from '../util/outputFiles';
 import PdfFindBar from './PdfFindBar';
+import PdfOutline, { type PdfOutlineItem } from './PdfOutline';
 import { IconFile, IconFileAlert } from './Icons';
 import type { PageViewport, PDFDocumentProxy, RenderTask, TextLayer } from 'pdfjs-dist';
 import type { TextContent, TextItem } from 'pdfjs-dist/types/src/display/api';
@@ -85,6 +86,11 @@ interface Props {
   onZoom?(zoom: number): void;
   /** Pages drawn inverted with their hues kept: a view setting, never the file. */
   darkPage?: boolean;
+  /** Show the current PDF's native bookmarks over its pages. */
+  outlineOpen?: boolean;
+  closeOutlineOnNavigate?: boolean;
+  onOutlineClose?(): void;
+  onOutlineAvailable?(available: boolean): void;
 }
 
 /** A laid-out page: its canvas, CSS pixels per PDF point, and its viewport
@@ -471,7 +477,7 @@ function stretch(info: PageInfo[], ratio: number) {
 /** CSS pixels per PDF point of a page as it is sized now, stretched or not. */
 const shownScale = (info: PageInfo) => info.el.offsetHeight / info.view.height;
 
-const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, branch, status, zoom = 1, hasErrors = false, errorCount = 0, onTypeset, onFirstError, onShowLog, onFit, stale = false, staleNote, notice, ready = true, hasTex = true, onFirstOpen, onInverse, onShowErrors, pages, onZoom, darkPage = false }, ref) {
+const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, branch, status, zoom = 1, hasErrors = false, errorCount = 0, onTypeset, onFirstError, onShowLog, onFit, stale = false, staleNote, notice, ready = true, hasTex = true, onFirstOpen, onInverse, onShowErrors, pages, onZoom, darkPage = false, outlineOpen = false, closeOutlineOnNavigate = false, onOutlineClose, onOutlineAvailable }, ref) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const typesetKeys = useShortcutLabel('typeset');
   const innerRef = useRef<HTMLDivElement>(null);
@@ -483,6 +489,8 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
   const renderTask = useRef(0);
   /** The latest PDF loaded for pdfUrl; it is laid out at every zoom and width. */
   const [doc, setDoc] = useState<LoadedPdf | null>(null);
+  const [visiblePdf, setVisiblePdf] = useState<PDFDocumentProxy | null>(null);
+  const [outline, setOutline] = useState<{ pdf: PDFDocumentProxy; items: PdfOutlineItem[] } | null>(null);
   const docRef = useRef<LoadedPdf | null>(null);
   /** The layout on screen. Its document stays open until another one's pages
    *  replace it, also while pdfUrl is null after a run that left no PDF. */
@@ -510,6 +518,7 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
   /** Find: whether its bar is open, what it holds, the matches in a
    *  document, and the one it is on. */
   const [findOpen, setFindOpen] = useState(false);
+  useEffect(() => { if (outlineOpen) setFindOpen(false); }, [outlineOpen]);
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<{ doc: LoadedPdf; query: string; list: FoundMatch[] } | null>(null);
   const [current, setCurrent] = useState(-1);
@@ -577,6 +586,22 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
     }
     scroller.scrollTo({ top: info.el.offsetTop + y * shownScale(info) - LINK_MARGIN, behavior: 'smooth' });
     flash(info, y, LINK_FLASH);
+  };
+
+  const closeOutlineAfterNavigation = () => {
+    if (closeOutlineOnNavigate) onOutlineClose?.();
+  };
+
+  const followOutline = async (dest: NonNullable<PdfOutlineItem['dest']>) => {
+    const pdf = outline?.pdf;
+    if (!pdf || shown.current?.pdf !== pdf) return;
+    const target = await resolveDest(pdf, dest).catch(() => null);
+    if (!target || shown.current?.pdf !== pdf) return;
+    const info = pageInfo.current[target.page - 1];
+    if (!info) return;
+    const top = target.y == null ? null : toPage(info.view, target.x ?? 0, target.y)[1];
+    followLink(target.page, top);
+    closeOutlineAfterNavigation();
   };
 
   useImperativeHandle(ref, () => ({
@@ -792,6 +817,7 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
     shown.current = null;
     docRef.current = null;
     setDoc(null);
+    setVisiblePdf(null);
     collect();
     setRendered(false);
     pagesRef.current?.set(null);
@@ -851,6 +877,28 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
     };
   }, [pdfUrl, loadTick, collect, empty]);
 
+  // Keep the old outline while the replacement PDF's bookmarks load.
+  useEffect(() => {
+    if (!visiblePdf) {
+      setOutline(null);
+      onOutlineAvailable?.(false);
+      return;
+    }
+    let live = true;
+    void visiblePdf.getOutline().then((items) => {
+      if (!live || shown.current?.pdf !== visiblePdf) return;
+      const next = items ?? [];
+      setOutline({ pdf: visiblePdf, items: next });
+      onOutlineAvailable?.(next.length > 0);
+    }).catch((err) => {
+      if (!live || shown.current?.pdf !== visiblePdf) return;
+      console.error('[pdf] outline failed', err);
+      setOutline({ pdf: visiblePdf, items: [] });
+      onOutlineAvailable?.(false);
+    });
+    return () => { live = false; };
+  }, [visiblePdf, onOutlineAvailable]);
+
   // Each layout draws the pages it will put on screen before they replace
   // the ones there, and holds the spot in the middle of the view: a zoom, a
   // width change and a new typeset all keep the page being read, drawn.
@@ -903,6 +951,7 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
         if (ratio() !== 1) stretch(layout.info, ratio());
         if (spot) scrollBackTo(scroller, layout.info, spot, at.x, at.y);
         shown.current = layout;
+        setVisiblePdf(layout.pdf);
         prev?.stop();
         collect();
         // Find's matches can have arrived while the layout drew its text.
@@ -1132,6 +1181,14 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
     <div className="pdf-view" onKeyDown={onFindKeys} onCopy={copyText}>
       <p className="visually-hidden" role="status" data-testid="pdf-link-announce">{linkSaid}</p>
       <p id={linkHintId} hidden>Tab reaches the links on the pages in view. The arrow keys move between links, Escape goes back to the pages.</p>
+      {outlineOpen && outline && outline.items.length > 0 && (
+        <PdfOutline
+          items={outline.items}
+          onNavigate={(dest) => { void followOutline(dest); }}
+          onOpenLink={closeOutlineAfterNavigation}
+          onClose={() => onOutlineClose?.()}
+        />
+      )}
       <div
         className={`pdf-pane${darkPage ? ' pdf-pane--dark' : ''}`}
         ref={scrollRef}

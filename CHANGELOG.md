@@ -17,6 +17,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   "…"): the file as it is now, with what was just typed in it (#513).
 - Text dragged within the editor shows where it will land: a caret-shaped
   mark in the accent colour follows the pointer (#425).
+- The typeset PDF preview can show the PDF's native bookmarks as a navigable
+  outline, including nested entries.
 - A Zenodo DOI for Aldine (10.5281/zenodo.25073516, all versions): a badge
   in the README, `doi` in `CITATION.cff`, and the abstract as the Zenodo
   description of each release instead of its release notes.

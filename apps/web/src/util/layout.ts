@@ -9,6 +9,9 @@ export const LAYOUT = 'aldine.layout';
 /** Narrower than this a window opens on the editor alone: side by side, the code gets about 20 characters a line. 840 so an upright iPad (810–834) opens on the editor. */
 export const BOTH_MIN_WIDTH = 840;
 
+/** At and below this width the editor switches to its phone layout. */
+export const PHONE_MAX_WIDTH = 640;
+
 export const LAYOUTS: ReadonlyArray<{ id: Layout; label: string; title: string }> = [
   { id: 'editor', label: 'Editor', title: 'Show the editor only' },
   { id: 'both', label: 'Both', title: 'Show the editor and the PDF side by side' },

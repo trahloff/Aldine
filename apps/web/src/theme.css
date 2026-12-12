@@ -122,6 +122,8 @@
   --dialog-s: 360px;
   --dialog-m: 480px;
   --dialog-l: min(960px, 92vw);
+  /* The native PDF outline is a compact panel over the page. */
+  --pdf-outline-width: min(300px, 86%);
 
   /* The surface behind a focus ring's gap (app.css, filled buttons). */
   --focus-gap: var(--bg-app);
