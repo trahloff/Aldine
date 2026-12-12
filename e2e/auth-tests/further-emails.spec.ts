@@ -65,7 +65,9 @@ test('add an address, confirm it, see what is shared with it and sign in with it
   // ---- the invitation to it is the account's ----
   await page.goto(`/invite/${invite.id}`);
   await page.getByTestId('invite-accept').click();
-  await expect(page.getByTestId('invite-open')).toBeVisible();
+  // accepting opens the project
+  await expect(page).toHaveURL(new RegExp(`/p/${proj.id}`));
+  await expect(page.getByTestId('editor-shell')).toBeVisible();
   await page.goto('/');
   await expect(page.getByTestId('project-grid')).toContainText('Second Address Paper', { timeout: 15_000 });
 
