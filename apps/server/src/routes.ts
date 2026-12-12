@@ -68,6 +68,7 @@ import { registerRequestGuards } from './requestguard.js';
 import { verifyOutputSignature, isOutputPath } from './output-signing.js';
 import { projectThumb, readThumbImage, etagMatches } from './thumbnail.js';
 import { readTemplatePreview, withPreviews } from './templatepreviews.js';
+import { cleanTag, normalizeTags, renameIn, tagsOf } from './projecttags.js';
 
 type Q = { branch?: string; path?: string; name?: string; force?: string };
 
@@ -250,6 +251,7 @@ async function projectRow(meta: store.ProjectMeta, user: auth.PublicUser | null,
     compile: mark ? { ...mark, branch } : null,
     thumb: await projectThumb(meta, branch),
     access,
+    tags: open?.tags ?? [],
   };
 }
 
@@ -276,7 +278,7 @@ async function requireMember(req: any, reply: any, action: string): Promise<stor
  *  VIEW_ONLY, so a route added later is closed to them until it is listed here. */
 const VIEWER_WRITES = new Set([
   '/api/projects/:id/compile', '/api/projects/:id/synctex',
-  '/api/projects/:id/opened', '/api/projects/:id/listing', '/api/projects/:id/copy',
+  '/api/projects/:id/opened', '/api/projects/:id/listing', '/api/projects/:id/copy', '/api/projects/:id/tags',
   '/api/projects/:id/agent-activity/seen',
 ]);
 const REVIEWER_WRITES = new Set([
@@ -373,7 +375,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       if (id === undefined || !route?.startsWith('/api/projects/:id') || !protectedProjects.has(id)) return;
       if (route === '/api/projects/:id/compile' || route === '/api/projects/:id/synctex') return; // reading the doc includes building it
       // The caller's own list and a copy of their own leave the showcase as it is.
-      if (route === '/api/projects/:id/opened' || route === '/api/projects/:id/listing' || route === '/api/projects/:id/copy') return;
+      if (route === '/api/projects/:id/opened' || route === '/api/projects/:id/listing' || route === '/api/projects/:id/tags' || route === '/api/projects/:id/copy') return;
       return reply.code(403).send({ error: 'This is a read-only showcase project — create your own to try editing.' });
     });
   }
@@ -2236,6 +2238,48 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     }
     await store.setProjectOpen({ userId, projectId: meta.id, at, branch, hidden: false });
     return { ok: true };
+  });
+
+  // The caller's own tags on a project of their list or archive, which
+  // nobody else sees. A spelling the person uses on another project wins
+  // over a new one in another case (projecttags.ts).
+  app.put<{ Params: { id: string }; Body: { tags?: unknown } }>('/api/projects/:id/tags', async (req, reply) => {
+    let meta: store.ProjectMeta;
+    try { meta = await store.readMeta(req.params.id); } catch { return reply.code(404).send({ error: 'project not found' }); }
+    const user = reqUser(req);
+    if (!(await visitLimiter.take(clientKey(req, user?.id)))) return reply.code(429).send({ error: 'Rate limit reached — please slow down' });
+    const userId = listUserId(user);
+    const rows = await store.listProjectOpens(userId);
+    const open = rows.find((o) => o.projectId === meta.id) ?? null;
+    const listed = !!listingAccess(meta, user, open) || (!!open?.hidden && (isOwner(meta, user) || isMember(meta, user)));
+    if (!listed) return reply.code(403).send({ error: 'Only the projects on your list can have your tags. Open the project first.' });
+    const r = normalizeTags(req.body?.tags, tagsOf(rows.filter((o) => o.projectId !== meta.id)));
+    if ('error' in r) return reply.code(400).send({ error: r.error });
+    await store.setProjectTags(userId, meta.id, r.tags);
+    return { tags: r.tags };
+  });
+
+  // Renames one of the caller's tags on every project that has it; an empty
+  // `to` takes it off them all. Session only, like the tags themselves.
+  app.post<{ Body: { from?: unknown; to?: unknown } }>('/api/project-tags/rename', async (req, reply) => {
+    const user = reqUser(req);
+    if (auth.AUTH_ENABLED && !user) return reply.code(401).send({ error: 'Sign in required' });
+    if (user?.guest) return reply.code(403).send({ error: GUEST_REFUSED, code: 'guest' });
+    if (!(await visitLimiter.take(clientKey(req, user?.id)))) return reply.code(429).send({ error: 'Rate limit reached — please slow down' });
+    const from = typeof req.body?.from === 'string' ? cleanTag(req.body.from) : '';
+    if (!from || typeof req.body?.to !== 'string') return reply.code(400).send({ error: 'from and to must be text' });
+    const checked = normalizeTags([req.body.to]);
+    if ('error' in checked) return reply.code(400).send({ error: checked.error });
+    const to = checked.tags[0] ?? '';
+    const userId = listUserId(user);
+    let changed = 0;
+    for (const o of await store.listProjectOpens(userId)) {
+      const next = renameIn(o.tags ?? [], from, to);
+      if (!next) continue;
+      await store.setProjectTags(userId, o.projectId, next);
+      changed++;
+    }
+    return { ok: true, changed };
   });
 
   // Duplicate: anyone who may download the source may copy it, and owns the

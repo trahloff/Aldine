@@ -108,6 +108,8 @@ export interface ProjectSummary {
   /** The caller's last-opened branch's thumbnail, falling back to main's when
    *  that branch has none. Absent from servers that predate thumbnails. */
   thumb?: ProjectThumb | null;
+  /** The caller's own tags on it, which nobody else sees. Project list rows only; absent from servers before tags. */
+  tags?: string[];
 }
 
 /** Last change to a project's files on any branch, by anyone: a collab edit,
@@ -731,6 +733,12 @@ export const api = {
   /** Undoes removeFromList without counting as an open; `opened` is the row as it was. */
   restoreListing: (id: string, opened: { at: string; branch: string } | null | undefined) =>
     req<{ ok: boolean }>(`/api/projects/${id}/listing`, { method: 'PUT', body: JSON.stringify({ opened: opened ?? null }) }),
+  /** The caller's own tags on a project of their list; answers what was stored after the server cleaned them. */
+  setProjectTags: (id: string, tags: string[]) =>
+    req<{ tags: string[] }>(`/api/projects/${id}/tags`, { method: 'PUT', body: JSON.stringify({ tags }) }),
+  /** Renames one of the caller's tags on all their projects; an empty `to` removes it from them all. */
+  renameProjectTag: (from: string, to: string) =>
+    req<{ ok: boolean; changed: number }>('/api/project-tags/rename', { method: 'POST', body: JSON.stringify({ from, to }) }),
   /** Duplicate: the caller owns the copy of the source's main branch files. Name defaults to "<name> copy". */
   copyProject: (id: string, name?: string) =>
     req<CreatedProject>(`/api/projects/${id}/copy`, { method: 'POST', body: JSON.stringify(name === undefined ? {} : { name }) }),

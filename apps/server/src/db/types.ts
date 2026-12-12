@@ -314,6 +314,9 @@ export interface ProjectOpen {
   at: string | null;
   branch: string | null;
   hidden: boolean;
+  /** The person's own tags for the project (projecttags.ts), present only
+   *  when there are any. setProjectOpen leaves them as stored. */
+  tags?: string[];
 }
 
 /**
@@ -500,7 +503,11 @@ export interface DataStore {
   // project list: each person's opens and removals
   listProjectOpens(userId: string): Promise<ProjectOpen[]>;
   getProjectOpen(userId: string, projectId: string): Promise<ProjectOpen | null>;
+  /** Insert or update at, branch and hidden; the row's tags stay as stored. */
   setProjectOpen(o: ProjectOpen): Promise<void>;
+  /** Set the row's tags alone, creating the row (never opened, not hidden)
+   *  when there is none. An empty list stores none. */
+  setProjectTags(userId: string, projectId: string, tags: string[]): Promise<void>;
   deleteProjectOpen(userId: string, projectId: string): Promise<void>;
   /** Point every open of `branch` at main; called when the branch is deleted. */
   resetProjectOpenBranch(projectId: string, branch: string): Promise<void>;

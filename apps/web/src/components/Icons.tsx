@@ -363,6 +363,14 @@ export const IconPersonPlus = (p: IconProps) => (
   </svg>
 );
 
+/** A luggage tag: a project's own tags. */
+export const IconTag = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M2.25 3.25v3.6c0 .4.16.78.44 1.06l5.6 5.6a1.5 1.5 0 0 0 2.12 0l3.03-3.03a1.5 1.5 0 0 0 0-2.12l-5.6-5.6a1.5 1.5 0 0 0-1.06-.44h-3.53a1 1 0 0 0-1 .93Z" />
+    <circle cx="5.25" cy="5.25" r="1" />
+  </svg>
+);
+
 /** A box with a lid: archive. */
 export const IconArchive = (p: IconProps) => (
   <svg {...base(p)}>

@@ -148,6 +148,8 @@ export class PgStore implements DataStore {
       -- 1.20: 'off' when the account wants no mention and assignment emails.
       ALTER TABLE users ADD COLUMN IF NOT EXISTS comment_mail text;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS tour jsonb;
+      -- Each person's own tags on the projects of their list.
+      ALTER TABLE project_opens ADD COLUMN IF NOT EXISTS tags jsonb;
       -- 1.3: invitations, staged before they become share entries.
       CREATE TABLE IF NOT EXISTS invitations (
         id text PRIMARY KEY, project_id text NOT NULL, recipient text NOT NULL,
@@ -544,7 +546,8 @@ export class PgStore implements DataStore {
   // Same id discipline as project meta: a read treats a malformed id as
   // absent, a write or delete refuses it.
   private rowToOpen(r: any): ProjectOpen {
-    return { userId: r.user_id, projectId: r.project_id, at: r.opened_at ?? null, branch: r.branch ?? null, hidden: !!r.hidden };
+    const tags: string[] = Array.isArray(r.tags) ? r.tags : [];
+    return { userId: r.user_id, projectId: r.project_id, at: r.opened_at ?? null, branch: r.branch ?? null, hidden: !!r.hidden, ...(tags.length ? { tags } : {}) };
   }
   async listProjectOpens(userId: string): Promise<ProjectOpen[]> {
     const { rows } = await this.pool.query(`SELECT * FROM project_opens WHERE user_id=$1`, [userId]);
@@ -561,6 +564,14 @@ export class PgStore implements DataStore {
       `INSERT INTO project_opens(user_id,project_id,opened_at,branch,hidden) VALUES($1,$2,$3,$4,$5)
        ON CONFLICT(user_id,project_id) DO UPDATE SET opened_at=EXCLUDED.opened_at, branch=EXCLUDED.branch, hidden=EXCLUDED.hidden`,
       [o.userId, o.projectId, o.at, o.branch, o.hidden],
+    );
+  }
+  async setProjectTags(userId: string, projectId: string, tags: string[]): Promise<void> {
+    if (!PROJECT_ID_RE.test(projectId)) throw new Error('bad project id');
+    await this.pool.query(
+      `INSERT INTO project_opens(user_id,project_id,hidden,tags) VALUES($1,$2,false,$3)
+       ON CONFLICT(user_id,project_id) DO UPDATE SET tags=EXCLUDED.tags`,
+      [userId, projectId, tags.length ? jsonb(tags) : null],
     );
   }
   async deleteProjectOpen(userId: string, projectId: string): Promise<void> {

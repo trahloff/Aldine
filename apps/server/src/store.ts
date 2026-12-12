@@ -126,6 +126,10 @@ export function setProjectOpen(o: ProjectOpen): Promise<void> {
   return db().setProjectOpen(o);
 }
 
+export function setProjectTags(userId: string, id: string, tags: string[]): Promise<void> {
+  return db().setProjectTags(userId, id, tags);
+}
+
 export function deleteProjectOpen(userId: string, id: string): Promise<void> {
   return db().deleteProjectOpen(userId, id);
 }
