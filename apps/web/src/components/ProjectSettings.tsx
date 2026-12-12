@@ -412,7 +412,7 @@ export default function ProjectSettings({ project, files, mainDocs, autoTypeset,
             {FONT_SIZES.map((px) => <option key={px} value={px}>{px === DEFAULT_FONT_SIZE ? `${px} px (default)` : `${px} px`}</option>)}
           </select>
         </SettingsRow>
-        <SettingsRow label="Line spacing" labelId="settings-editor-spacing-label">
+        <SettingsRow label="Line spacing" labelId="settings-editor-spacing-label" field>
           <Segmented
             labelledBy="settings-editor-spacing-label"
             value={look.spacing}
