@@ -35,7 +35,7 @@ runs:
         mkdir -p "$DATA"
         # File by file, so the image's own /srv/texlive-scheme stays visible.
         mounts=()
-        for f in apps/compiler/*.js; do mounts+=(-v "$PWD/$f:/srv/${f##*/}:ro"); done
+        for f in apps/compiler/*.js apps/compiler/*.mjs; do mounts+=(-v "$PWD/$f:/srv/${f##*/}:ro"); done
         # pdf.js for the typeset-PDF check, from the workspace (npm ci runs first):
         # an image older than the check has none of its own.
         if [ -d node_modules/pdfjs-dist ]; then mounts+=(-v "$PWD/node_modules/pdfjs-dist:/srv/vendor/pdfjs:ro"); fi

@@ -11,6 +11,8 @@ dist/
 .data-auth-runner/
 .data-base-path/
 .data-base-path-auth/
+.data-browser-tex/
+.data-browser-tex-auth/
 .data-remote/
 .data-shots/
 .data-demo/
@@ -22,6 +24,8 @@ dist/
 .secrets-auth-logout/
 .secrets-base-path/
 .secrets-base-path-auth/
+.secrets-browser-tex/
+.secrets-browser-tex-auth/
 .secrets-remote/
 .secrets-pb/
 .secrets-shots/

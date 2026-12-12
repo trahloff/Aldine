@@ -93,6 +93,17 @@ export async function guestFromRequest(cookieHeader: string | undefined, project
   return guestIn(meta, entry)?.user ?? 'ended';
 }
 
+/**
+ * Whether this browser is a guest somewhere its link still lets it in: for
+ * what a guest may fetch that belongs to no one project.
+ */
+export async function guestAnywhere(cookieHeader: string | undefined): Promise<boolean> {
+  for (const entry of entries(cookieHeader)) {
+    try { if (guestIn(await readMeta(entry.projectId), entry)) return true; } catch { /* a project that is gone */ }
+  }
+  return false;
+}
+
 /** Set-Cookie for entries `raw`, or one that clears the cookie when there are none. */
 function cookieOf(raw: string[], now = Date.now()): string {
   if (!raw.length) return clearGuestCookie();

@@ -9,6 +9,8 @@ COPY apps/web/package.json apps/web/
 COPY apps/server/package.json apps/server/
 RUN npm ci --workspace apps/web --include-workspace-root=false
 COPY apps/web apps/web
+# The log parsers the browser's TeX shares with the compiler (src/browsertex/run.ts).
+COPY apps/compiler/logparse.mjs apps/compiler/logparse.d.mts apps/compiler/
 RUN npm run build -w apps/web
 
 # ---- build server (TS -> JS, so the container boots in seconds, not minutes) ----
@@ -18,6 +20,7 @@ COPY package.json package-lock.json ./
 COPY apps/server/package.json apps/server/
 RUN npm ci --workspace apps/server --include-workspace-root=false
 COPY apps/server apps/server
+COPY apps/compiler/logparse.mjs apps/compiler/logparse.d.mts apps/compiler/
 RUN npm run build -w apps/server
 
 # ---- runtime ----
@@ -30,7 +33,8 @@ ARG PACKAGES_REFRESH=
 # setpriv: entrypoint.sh drops from root to aldine with it.
 # findutils: entrypoint.sh fixes owners and modes in one walk, and BusyBox
 # find runs only the last of several `-exec … +`.
-RUN echo "packages as of: ${PACKAGES_REFRESH:-local build}" && apk add --no-cache git sqlite setpriv findutils
+# tar, xz: unpack the TeX Live packages ALDINE_TYPESET=browser fetches on demand.
+RUN echo "packages as of: ${PACKAGES_REFRESH:-local build}" && apk add --no-cache git sqlite setpriv findutils tar xz
 # The app runs as aldine (uid 10001, group 0), the compiler image's user too:
 # both write DATA_DIR. /srv/.cache is CACHE_DIR's default.
 RUN adduser -D -u 10001 -G root -h /home/aldine -s /sbin/nologin aldine \
@@ -41,6 +45,9 @@ COPY package.json package-lock.json ./
 COPY apps/server/package.json apps/server/
 RUN npm ci --workspace apps/server --include-workspace-root=false --omit=dev
 COPY apps/server apps/server
+# The compiler's log parsers: with ALDINE_TYPESET=browser the app server reads
+# the logs browsers publish (src/browsertex/ingest.ts). No dependencies.
+COPY apps/compiler/logparse.mjs apps/compiler/
 COPY --from=serverbuild /build/apps/server/dist apps/server/dist
 COPY --from=serverbuild /build/apps/server/assets apps/server/assets
 COPY plugins plugins

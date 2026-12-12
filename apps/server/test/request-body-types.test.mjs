@@ -52,6 +52,9 @@ try {
   check(!refusedBodyType('POST', '/api/projects/import', 'multipart/form-data; boundary=x'), 'the import route takes multipart');
   check(refusedBodyType('POST', '/api/projects/import', 'text/plain'), 'but not text/plain');
   check(!refusedBodyType('POST', '/api/auth/signup-note', 'application/x-www-form-urlencoded'), 'the sign-up note takes its form');
+  check(!refusedBodyType('POST', '/api/projects/:id/compile/publish', 'application/x-aldine-bundle'), 'a browser typeset publishes its bundle');
+  check(refusedBodyType('POST', '/api/projects/:id/compile/publish', 'multipart/form-data; boundary=x'), 'but not as a form');
+  check(refusedBodyType('POST', '/api/tokens', 'application/x-aldine-bundle'), 'and nowhere else');
   check(!refusedBodyType('POST', '/oauth/token', 'application/x-www-form-urlencoded'), 'the OAuth protocol endpoints are not /api routes');
 
   const reg = await app.inject({ method: 'POST', url: '/api/auth/register', payload: { email: 'ada@example.org', password: 'password123', name: 'Ada' } });

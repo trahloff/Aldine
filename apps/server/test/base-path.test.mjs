@@ -107,6 +107,14 @@ check(!html.includes('"./'), 'no document-relative reference survives');
 const app = await buildApp();
 const get = (url) => app.inject({ method: 'GET', url });
 
+// Every editor asks how the server typesets; the default mode answers, it
+// does not 404.
+{
+  const typeset = await get('/internal/aldine/api/typeset');
+  eq(typeset.statusCode, 200, 'GET /api/typeset exists while the server typesets');
+  eq(typeset.json(), { mode: 'server' }, 'and says so');
+}
+
 for (const url of ['/internal/aldine', '/internal/aldine/', '/internal/aldine/p/abc123', '/internal/aldine/index.html']) {
   const res = await get(url);
   eq(res.statusCode, 200, `${url} serves the app`);
