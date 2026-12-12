@@ -112,6 +112,10 @@ await sleep(150);
 await gitops.autoCommit(id, 'main'); // queue behind the last timer fire
 
 const g = store.git(store.repoDir(id));
+// A failure here has not reproduced locally (2026-12): print the whole history
+// with each commit's files, so a CI failure shows which commit broke the split.
+const history = await g.raw(['log', '--format=%h %an: %s', '--name-status']);
+process.on('exit', (code) => { if (code) originalError(`autocommit-race SEED=${SEED} history:\n${history}`); });
 check((await g.status()).files.length === 0, 'nothing is left uncommitted');
 
 const log = (await gitops.log(id, 'main', 1000)).filter((c) => !baseline.has(c.hash));
