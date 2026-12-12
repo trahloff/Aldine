@@ -29,9 +29,10 @@ const WITHOUT_BOOKMARKS = [
 ].join('\n');
 
 const NAVIGATION_VIEWPORTS = [
-  { width: PHONE_MAX_WIDTH, closes: true, pdfControl: 'phone-show-pdf' },
-  { width: BOTH_MIN_WIDTH - 1, closes: true, pdfControl: 'layout-pdf' },
-  { width: BOTH_MIN_WIDTH, closes: false, pdfControl: 'layout-pdf' },
+  { width: PHONE_MAX_WIDTH, closes: true, pdfControl: ['phone-show-pdf'] },
+  // up to 900px the layout switch lives in the toolbar's "…" sheet
+  { width: BOTH_MIN_WIDTH - 1, closes: true, pdfControl: ['toolbar-more', 'more-layout-pdf'] },
+  { width: BOTH_MIN_WIDTH, closes: false, pdfControl: ['toolbar-more', 'more-layout-pdf'] },
 ] as const;
 
 test.describe('PDF bookmarks', () => {
@@ -115,7 +116,7 @@ test.describe('PDF bookmarks', () => {
         expect((await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: WITH_BOOKMARKS } })).ok()).toBeTruthy();
         await page.setViewportSize({ width, height: 800 });
         await openProject(page, id);
-        await page.getByTestId(pdfControl).click();
+        for (const control of pdfControl) await page.getByTestId(control).click();
         await expectTypesetOk(page);
         const toggle = page.getByTestId('pdf-outline-toggle');
         await toggle.click();
