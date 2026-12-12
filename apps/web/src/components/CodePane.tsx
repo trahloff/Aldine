@@ -113,6 +113,8 @@ export interface CodePaneHandle {
   insertAtCursor(text: string): void;
   /** Replaces the selection with what `make` returns for the text before and after it on its lines; false in a read-only editor. */
   insertBesideCaret(make: (lineBefore: string, lineAfter: string, doc: string) => string): boolean;
+  /** The caret to the text at this window point, as a drop there would put it; false when the point is not over the text. */
+  placeCaretAt(x: number, y: number): boolean;
   /** The whole document as the editor holds it; null before the editor exists. */
   getText(): string | null;
   /** Cites `key` at the cursor (citeInsert.ts): 'inserted' a new \cite, 'added' to the citation there, or
@@ -418,6 +420,13 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     },
     getText() {
       return viewRef.current?.state.doc.toString() ?? null;
+    },
+    placeCaretAt(x: number, y: number) {
+      const view = viewRef.current;
+      const pos = view?.posAtCoords({ x, y });
+      if (!view || pos == null) return false;
+      view.dispatch({ selection: { anchor: pos } });
+      return true;
     },
     insertBesideCaret(make: (lineBefore: string, lineAfter: string, doc: string) => string) {
       const view = viewRef.current;

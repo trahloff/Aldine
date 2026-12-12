@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clipboardImage, figureLabel, freePath, imagePathProblem, imageSnippet, labelsIn, lacksGraphicx, pastedImagePath, placeSnippet, uniqueLabel } from '../pasteImage';
+import { clipboardImage, droppedImagePath, figureLabel, freePath, imagePathProblem, imageSnippet, labelsIn, lacksGraphicx, pastedImagePath, placeSnippet, uniqueLabel } from '../pasteImage';
 
 function clipboard(data: Record<string, string>, files: Array<{ type: string }> = []) {
   const items = [
@@ -29,6 +29,15 @@ describe('the pasted image\'s name and text', () => {
     expect(pastedImagePath('image/png', at)).toBe('figures/pasted-20261109-080503.png');
     expect(pastedImagePath('image/jpeg', at)).toBe('figures/pasted-20261109-080503.jpg');
     expect(pastedImagePath('image/gif', at, '')).toBe('pasted-20261109-080503.png');
+  });
+
+  it('keeps a dropped file\'s own name, in characters a TeX path reads', () => {
+    const at = new Date(2026, 10, 9, 8, 5, 3);
+    expect(droppedImagePath('my plot (2).png', 'image/png', at)).toBe('figures/my-plot-2.png');
+    expect(droppedImagePath('scan.JPEG', 'image/jpeg', at)).toBe('figures/scan.jpg');
+    expect(droppedImagePath('diagram.webp', 'image/webp', at)).toBe('figures/diagram.png');
+    expect(droppedImagePath('Übersicht.png', 'image/png', at, '')).toBe('Ubersicht.png');
+    expect(droppedImagePath('…', 'image/png', at)).toBe('figures/pasted-20261109-080503.png');
   });
 
   it('refuses paths LaTeX or the project cannot take', () => {

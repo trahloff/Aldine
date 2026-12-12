@@ -20,6 +20,8 @@ interface Props {
   /** `path` is the folder; the parent creates the .gitkeep that holds it in git. */
   onCreateFolder(path: string): void;
   onUploaded(paths: string[]): void;
+  /** One image dropped on the editor, at this window point: true when it is taken as an image to place (the paste dialog), false to upload it like any file. */
+  onDropImage?(image: File, at: { x: number; y: number }): boolean;
   /** A file, or a folder with everything in it. */
   onDelete(path: string): void;
   /** A file or a folder; a drop onto a folder moves it there the same way.
@@ -174,7 +176,7 @@ type Sent = { kind: 'ok' } | { kind: 'exists' } | { kind: 'unreadable' } | { kin
 /** What the progress row shows, summed over every upload under way. */
 interface Progress { done: number; total: number; fraction: number; name: string }
 
-export default function FileTree({ files, active, rootFile, projectId, branch, onOpen, onCreate, onCreateFolder, onUploaded, onDelete, onRename, onSetRoot, newFileRequest = 0, newFileKind = 'file', onNewFileHandled, renameRequest, hidden = false, readOnly = false, agentMarks, changeMarks, changeNoun = 'checkpoint', after }: Props) {
+export default function FileTree({ files, active, rootFile, projectId, branch, onOpen, onCreate, onCreateFolder, onUploaded, onDropImage, onDelete, onRename, onSetRoot, newFileRequest = 0, newFileKind = 'file', onNewFileHandled, renameRequest, hidden = false, readOnly = false, agentMarks, changeMarks, changeNoun = 'checkpoint', after }: Props) {
   const dialogs = useDialogs();
   const toast = useToast();
   const errorId = useId();
@@ -450,11 +452,12 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
     await uploadPicked(got.picked, dir, got.unreadable);
   };
   /** For what runs after this render's props are gone: an Undo, a window listener. */
-  const latest = useRef({ rename, uploadDrop, readOnly, files });
-  latest.current = { rename, uploadDrop, readOnly, files };
+  const latest = useRef({ rename, uploadDrop, readOnly, files, onDropImage });
+  latest.current = { rename, uploadDrop, readOnly, files, onDropImage };
 
   // A file dragged over the rest of the window must not open in place of the
-  // app. Dropped on the editor it uploads to the top level, as onto the space
+  // app. Dropped on the editor, one image goes to onDropImage (the paste
+  // dialog, placed where it fell); anything else uploads to the top level, as onto the space
   // around the rows: the drop is taken in the capture phase, before
   // CodeMirror's handler would paste the file's text into the shared document
   // (it skips a drop already handled). Dragged text is not a file drag.
@@ -471,6 +474,8 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
       e.preventDefault();
       if (!onEditor(e) || latest.current.readOnly) return;
       const roots = dropRoots(e.dataTransfer!);
+      const one = roots.length === 1 && !roots[0].entry?.isDirectory ? roots[0].file : null;
+      if (one?.type.startsWith('image/') && latest.current.onDropImage?.(one, { x: e.clientX, y: e.clientY })) return;
       if (roots.length) void latest.current.uploadDrop(roots);
     };
     window.addEventListener('dragover', over);

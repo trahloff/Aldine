@@ -87,7 +87,7 @@ import TourHost from '../tour/TourHost';
 import { startTour, type TourActions } from '../tour/state';
 import type { OutlineEntry } from '../editor/visual/outline';
 import { mainDocuments, relativePath, setCompletionFiles } from '../editor/completions';
-import { asPng, freePath, KEPT_TYPES, labelsIn, lacksGraphicx, pastedImagePath, placeSnippet, uniqueLabel, figureLabel } from '../editor/pasteImage';
+import { asPng, droppedImagePath, freePath, KEPT_TYPES, labelsIn, lacksGraphicx, pastedImagePath, placeSnippet, uniqueLabel, figureLabel } from '../editor/pasteImage';
 import PasteImageDialog from '../components/PasteImageDialog';
 import { toBase64 } from '../util/upload';
 import { SPELLCHECK, SPELLCHECK_LANG, spellLangKnown } from '../editor/spellcheck';
@@ -2705,11 +2705,13 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // The documents a typeset can start from: the ones with \documentclass, and the main one.
 
   // A pasted image goes into the project; only an editor that may write a TeX source takes it.
-  const onPasteImage = (image: File) => {
+  const onPasteImage = (image: File, dropped?: { x: number; y: number }) => {
     if (locked || zoteroBib || !activeFile || !/\.tex$/i.test(activeFile)) return false;
-    if (image.size > MAX_PASTED_IMAGE) { toast('The pasted image is larger than 10 MB', 'error'); return true; }
+    if (dropped && !codeRef.current?.placeCaretAt(dropped.x, dropped.y)) return false;
+    if (image.size > MAX_PASTED_IMAGE) { toast(`The ${dropped ? 'dropped' : 'pasted'} image is larger than 10 MB`, 'error'); return true; }
     const taken = new Set(files.map((f) => f.path));
-    setPastedImage({ image, path: freePath(pastedImagePath(image.type, new Date()), (p) => taken.has(p)) });
+    const wanted = dropped ? droppedImagePath(image.name, image.type, new Date()) : pastedImagePath(image.type, new Date());
+    setPastedImage({ image, path: freePath(wanted, (p) => taken.has(p)) });
     return true;
   };
   const insertPastedImage = async (image: File, path: string, figure: boolean): Promise<string | null> => {
@@ -2721,7 +2723,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     try {
       content = toBase64(await (kept ? image : await asPng(image)).arrayBuffer());
     } catch {
-      return 'The pasted image could not be read.';
+      return 'The image could not be read.';
     }
     try {
       await api.writeFile(id, branch, path, content, 'base64', { createOnly: true });
@@ -3115,6 +3117,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                     toast(/already exists/i.test(err?.message) ? `"${path}" already exists` : `Could not create folder: ${err.message}`, 'error');
                   }
                 }}
+                onDropImage={(image, at) => onPasteImage(image, at)}
                 onUploaded={async (paths) => {
                   await loadFiles();
                   toast(paths.length === 1 ? `Uploaded ${paths[0]}` : `Uploaded ${paths.length} files`, 'ok');

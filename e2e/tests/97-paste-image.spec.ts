@@ -165,4 +165,44 @@ test.describe('pasting an image (#438)', () => {
       await cleanup(request, id);
     }
   });
+
+  test('an image dropped on the editor opens the same dialog, under its own name, and lands where it fell (#497)', async ({ page, request }) => {
+    const id = await createProject(request, 'Drop Image');
+    try {
+      await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: DOC } });
+      await openProject(page, id);
+      await caretAfter(page, 'Intro.');
+      const box = (await line(page, 'Outro.').boundingBox())!;
+      // a desktop drag: dragover, then drop, at the end of the Outro. line
+      const taken = await page.evaluate(async ({ x, y }) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 2; canvas.height = 2;
+        const ctx = canvas.getContext('2d')!;
+        ctx.fillStyle = '#3c3'; ctx.fillRect(0, 0, 2, 2);
+        const blob = await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!), 'image/png'));
+        const dt = new DataTransfer();
+        dt.items.add(new File([blob], 'my plot.png', { type: 'image/png' }));
+        const el = document.elementFromPoint(x, y)!;
+        const opts = { bubbles: true, cancelable: true, dataTransfer: dt, clientX: x, clientY: y };
+        el.dispatchEvent(new DragEvent('dragover', opts));
+        return !el.dispatchEvent(new DragEvent('drop', opts));
+      }, { x: box.x + Math.min(box.width - 4, 200), y: box.y + box.height / 2 });
+      expect(taken).toBe(true);
+      await expect(page.getByTestId('paste-image-dialog')).toBeVisible();
+      await expect(page.getByTestId('paste-image-path')).toHaveValue('figures/my-plot.png');
+      await page.getByTestId('paste-image-insert').click();
+      await expect(page.getByTestId('paste-image-dialog')).toHaveCount(0);
+      await expect.poll(() => stored(request, id), { timeout: 20_000 }).toContain('Outro.\n\\begin{figure}[htbp]');
+      const text = await stored(request, id);
+      expect(text).toContain('\\includegraphics[width=0.8\\linewidth]{figures/my-plot.png}');
+      expect(text).toContain('\\label{fig:my-plot}');
+      expect(text.indexOf('Intro.\n\nOutro.')).toBeGreaterThan(-1);
+      expect((await request.get(`/api/projects/${id}/file?branch=main&path=figures/my-plot.png`)).ok()).toBe(true);
+      // nothing else was uploaded at the top level
+      const { files } = (await (await request.get(`/api/projects/${id}/files?branch=main`)).json()) as { files: { path: string }[] };
+      expect(files.map((f) => f.path)).not.toContain('my plot.png');
+    } finally {
+      await cleanup(request, id);
+    }
+  });
 });
