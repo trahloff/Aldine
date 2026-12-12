@@ -7,7 +7,7 @@ import { LINK_UNSUPPORTED, fsyncDir } from '../durable.js';
 import { DamagedStoreFileError, JsonStore, type StoreDump } from './json.js';
 import { PRE_RENEWAL_SESSION_MS } from './types.js';
 import { isStoredDigest, lookupKeys, storedSecret } from './secrets.js';
-import type { DataStore, User, EmailPending, TourRecord, TokenRecord, ProjectMeta, ProjectVisit, ProjectOpen, ProjectActivity, LastEdit, CompileMark, Comment, OAuthClient, RefreshTokenRecord, Invitation, SignInLink } from './types.js';
+import type { DataStore, User, UserEmail, ConfirmEmailResult, EmailPending, TourRecord, TokenRecord, ProjectMeta, ProjectVisit, ProjectOpen, ProjectActivity, LastEdit, CompileMark, Comment, OAuthClient, RefreshTokenRecord, Invitation, SignInLink } from './types.js';
 
 const INVITATION_ID_RE = /^[0-9a-f]{32}$/;
 
@@ -96,6 +96,27 @@ const MIGRATIONS = [
   `ALTER TABLE users ADD COLUMN tour text;`,
   // Each person's own tags on the projects of their list (a JSON array).
   `ALTER TABLE project_opens ADD COLUMN tags text;`,
+  // Further addresses of an account (UserEmail). A confirmed one (pending
+  // NULL) is no other account's: the partial index keeps it from another
+  // confirmed further address, the triggers from another account's address.
+  `CREATE TABLE user_emails (
+    user_id text NOT NULL, email text NOT NULL, added_at text NOT NULL, pending text,
+    PRIMARY KEY (user_id, email)
+  );
+  CREATE UNIQUE INDEX user_emails_confirmed_idx ON user_emails(email) WHERE pending IS NULL;
+  CREATE INDEX user_emails_email_idx ON user_emails(email);
+  CREATE TRIGGER user_emails_taken_insert BEFORE INSERT ON user_emails
+    WHEN NEW.pending IS NULL AND EXISTS (SELECT 1 FROM users WHERE email = NEW.email AND id <> NEW.user_id)
+    BEGIN SELECT RAISE(ABORT, 'aldine: address taken'); END;
+  CREATE TRIGGER user_emails_taken_update BEFORE UPDATE ON user_emails
+    WHEN NEW.pending IS NULL AND EXISTS (SELECT 1 FROM users WHERE email = NEW.email AND id <> NEW.user_id)
+    BEGIN SELECT RAISE(ABORT, 'aldine: address taken'); END;
+  CREATE TRIGGER users_email_taken_insert BEFORE INSERT ON users
+    WHEN NEW.email IS NOT NULL AND EXISTS (SELECT 1 FROM user_emails WHERE email = NEW.email AND pending IS NULL AND user_id <> NEW.id)
+    BEGIN SELECT RAISE(ABORT, 'aldine: address taken'); END;
+  CREATE TRIGGER users_email_taken_update BEFORE UPDATE OF email ON users
+    WHEN NEW.email IS NOT NULL AND EXISTS (SELECT 1 FROM user_emails WHERE email = NEW.email AND pending IS NULL AND user_id <> NEW.id)
+    BEGIN SELECT RAISE(ABORT, 'aldine: address taken'); END;`,
 ];
 
 /** What `PRAGMA user_version` holds once every migration ran. A file with
@@ -321,34 +342,63 @@ export class SqliteStore implements DataStore {
 
   // ---- users ----
   private rowToUser(r: Row): User {
+    const emails = this.all(`SELECT email, added_at, pending FROM user_emails WHERE user_id=?1 ORDER BY added_at, email`, r.id).map((e) => this.rowToEmail(e));
+    return { ...this.rowToUserOnly(r), ...(emails.length ? { emails } : {}) };
+  }
+  private rowToEmail(e: Row): UserEmail {
+    return { email: e.email, addedAt: e.added_at, ...(e.pending ? { pending: parse<EmailPending>(e.pending) } : {}) };
+  }
+  private rowToUserOnly(r: Row): User {
     return { id: r.id, email: r.email, name: r.name, salt: r.salt, hash: r.hash, createdAt: r.created_at, provider: r.provider ?? undefined, subject: r.subject ?? undefined, lastSeenAt: r.last_seen_at ?? undefined, ...(r.email_pending ? { emailPending: parse<EmailPending>(r.email_pending) } : {}), ...(r.disabled_at ? { disabledAt: r.disabled_at } : {}), ...(r.commit_email ? { commitEmail: r.commit_email } : {}), ...(r.signup_note ? { signupNote: r.signup_note } : {}), ...(r.comment_mail === 'off' ? { commentMail: 'off' as const } : {}), ...(r.tour ? { tour: parse<TourRecord>(r.tour) } : {}) };
   }
   async createUser(u: User) {
     try {
-      this.run(
-        `INSERT INTO users(id,email,name,salt,hash,created_at,provider,subject,last_seen_at,email_pending,disabled_at,commit_email,signup_note,comment_mail,tour) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)`,
-        u.id, u.email ?? null, u.name, u.salt, u.hash, u.createdAt, u.provider ?? null, u.subject ?? null, u.lastSeenAt ?? null, u.emailPending ? json(u.emailPending) : null, u.disabledAt ?? null, u.commitEmail ?? null, u.signupNote ?? null, u.commentMail ?? null, u.tour ? json(u.tour) : null,
-      );
+      this.tx(() => {
+        this.run(
+          `INSERT INTO users(id,email,name,salt,hash,created_at,provider,subject,last_seen_at,email_pending,disabled_at,commit_email,signup_note,comment_mail,tour) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)`,
+          u.id, u.email ?? null, u.name, u.salt, u.hash, u.createdAt, u.provider ?? null, u.subject ?? null, u.lastSeenAt ?? null, u.emailPending ? json(u.emailPending) : null, u.disabledAt ?? null, u.commitEmail ?? null, u.signupNote ?? null, u.commentMail ?? null, u.tour ? json(u.tour) : null,
+        );
+        for (const e of u.emails ?? []) {
+          this.run(`INSERT INTO user_emails(user_id,email,added_at,pending) VALUES(?1,?2,?3,?4)`, u.id, e.email, e.addedAt, e.pending ? json(e.pending) : null);
+        }
+      });
     } catch (err) {
       // The other backends' messages, so register() shows one error whatever the datastore.
       const msg = String((err as Error)?.message);
       if (msg.includes('UNIQUE constraint failed: users.subject')) throw new Error('An account for that identity already exists');
-      if (msg.includes('UNIQUE constraint failed: users.email')) throw new Error('An account with that email already exists');
+      if (msg.includes('UNIQUE constraint failed: users.email') || msg.includes('aldine: address taken') || msg.includes('UNIQUE constraint failed: user_emails')) throw new Error('An account with that email already exists');
       throw err;
     }
   }
   async updateUser(u: User) {
-    this.run(
-      `UPDATE users SET email=?2,name=?3,salt=?4,hash=?5,created_at=?6,provider=?7,subject=?8,last_seen_at=?9,email_pending=?10,commit_email=?11,signup_note=?12,comment_mail=?13,tour=?14 WHERE id=?1`,
-      u.id, u.email ?? null, u.name, u.salt, u.hash, u.createdAt, u.provider ?? null, u.subject ?? null, u.lastSeenAt ?? null, u.emailPending ? json(u.emailPending) : null, u.commitEmail ?? null, u.signupNote ?? null, u.commentMail ?? null, u.tour ? json(u.tour) : null,
-    );
+    try {
+      this.run(
+        `UPDATE users SET email=?2,name=?3,salt=?4,hash=?5,created_at=?6,provider=?7,subject=?8,last_seen_at=?9,email_pending=?10,commit_email=?11,signup_note=?12,comment_mail=?13,tour=?14 WHERE id=?1`,
+        u.id, u.email ?? null, u.name, u.salt, u.hash, u.createdAt, u.provider ?? null, u.subject ?? null, u.lastSeenAt ?? null, u.emailPending ? json(u.emailPending) : null, u.commitEmail ?? null, u.signupNote ?? null, u.commentMail ?? null, u.tour ? json(u.tour) : null,
+      );
+    } catch (err) {
+      const msg = String((err as Error)?.message);
+      if (msg.includes('UNIQUE constraint failed: users.email') || msg.includes('aldine: address taken')) throw new Error('An account with that email already exists');
+      throw err;
+    }
   }
-  async listUsers() { return this.all(`SELECT * FROM users ORDER BY created_at, id`).map((r) => this.rowToUser(r)); }
+  async listUsers() {
+    const emails = new Map<string, UserEmail[]>();
+    for (const e of this.all(`SELECT user_id, email, added_at, pending FROM user_emails ORDER BY added_at, email`)) {
+      const list = emails.get(e.user_id) ?? [];
+      list.push(this.rowToEmail(e));
+      emails.set(e.user_id, list);
+    }
+    return this.all(`SELECT * FROM users ORDER BY created_at, id`).map((r) => {
+      const list = emails.get(r.id);
+      return { ...this.rowToUserOnly(r), ...(list ? { emails: list } : {}) };
+    });
+  }
   async touchUser(id: string, lastSeenAt: string) { this.run(`UPDATE users SET last_seen_at=?2 WHERE id=?1`, id, lastSeenAt); }
   async setDisabled(id: string, disabledAt: string | null) { this.run(`UPDATE users SET disabled_at=?2 WHERE id=?1`, id, disabledAt); }
   async deleteUser(id: string) {
     this.tx(() => {
-      for (const table of ['sessions', 'resets', 'tokens', 'refresh_tokens', 'connections', 'project_opens', 'project_visits', 'sign_in_links']) {
+      for (const table of ['user_emails', 'sessions', 'resets', 'tokens', 'refresh_tokens', 'connections', 'project_opens', 'project_visits', 'sign_in_links']) {
         this.run(`DELETE FROM ${table} WHERE user_id=?1`, id);
       }
       this.run(`DELETE FROM users WHERE id=?1`, id);
@@ -356,6 +406,44 @@ export class SqliteStore implements DataStore {
   }
   async setEmailPending(id: string, pending: EmailPending | null) {
     this.run(`UPDATE users SET email_pending=?2 WHERE id=?1`, id, pending ? json(pending) : null);
+  }
+  async addUserEmail(userId: string, email: string, pending: EmailPending, addedAt: string) {
+    return this.tx(() => {
+      const u = this.get(`SELECT email FROM users WHERE id=?1`, userId);
+      if (!u || u.email === email || this.get(`SELECT 1 FROM user_emails WHERE user_id=?1 AND email=?2`, userId, email)) return false;
+      this.run(`INSERT INTO user_emails(user_id,email,added_at,pending) VALUES(?1,?2,?3,?4)`, userId, email, addedAt, json(pending));
+      return true;
+    });
+  }
+  async setUserEmailPending(userId: string, email: string, pending: EmailPending) {
+    return this.run(`UPDATE user_emails SET pending=?3 WHERE user_id=?1 AND email=?2 AND pending IS NOT NULL`, userId, email, json(pending)) > 0;
+  }
+  async confirmUserEmail(userId: string, email: string): Promise<ConfirmEmailResult> {
+    try {
+      return this.run(`UPDATE user_emails SET pending=NULL WHERE user_id=?1 AND email=?2`, userId, email) > 0 ? 'ok' : 'missing';
+    } catch (err) {
+      const msg = String((err as Error)?.message);
+      if (msg.includes('aldine: address taken') || msg.includes('UNIQUE constraint failed: user_emails')) return 'taken';
+      throw err;
+    }
+  }
+  async removeUserEmail(userId: string, email: string) {
+    return this.run(`DELETE FROM user_emails WHERE user_id=?1 AND email=?2`, userId, email) > 0;
+  }
+  async makePrimaryEmail(userId: string, email: string) {
+    return this.tx(() => {
+      const u = this.get(`SELECT email, email_pending FROM users WHERE id=?1`, userId);
+      const e = this.get(`SELECT 1 FROM user_emails WHERE user_id=?1 AND email=?2 AND pending IS NULL`, userId, email);
+      if (!u?.email || u.email_pending || !e) return false;
+      this.run(`DELETE FROM user_emails WHERE user_id=?1 AND email=?2`, userId, email);
+      this.run(`UPDATE users SET email=?2 WHERE id=?1`, userId, email);
+      this.run(`INSERT INTO user_emails(user_id,email,added_at,pending) VALUES(?1,?2,?3,NULL)`, userId, u.email, new Date().toISOString());
+      return true;
+    });
+  }
+  async findUserByExtraEmail(email: string) {
+    const r = this.get(`SELECT u.* FROM users u JOIN user_emails e ON e.user_id = u.id WHERE e.email=?1 AND e.pending IS NULL`, email);
+    return r ? this.rowToUser(r) : null;
   }
   async getUser(id: string) { const r = this.get(`SELECT * FROM users WHERE id=?1`, id); return r ? this.rowToUser(r) : null; }
   async findUserByEmail(email: string) { const r = this.get(`SELECT * FROM users WHERE email=?1`, email); return r ? this.rowToUser(r) : null; }

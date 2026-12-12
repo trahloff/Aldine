@@ -131,6 +131,36 @@ changes at the IdP.
   instead"), not an account from another provider, and not another OIDC
   identity that happens to share the address. A password account can connect
   its identity on purpose instead; see the next section.
+- Further addresses an account added in Account settings (below) never link
+  a single-sign-on login either. An IdP that reports one is refused as above,
+  and creates no second account. One that is still waiting for confirmation
+  counts for nothing: a login with it is a new account, which then has the
+  address, and the account that added it can no longer confirm it.
+- An account created by single sign-on can add further addresses, but keeps
+  the primary address its provider gave it.
+
+### Further email addresses
+
+People use more than one address, and collaborators invite whichever one they
+know. In **Account settings → Profile → Email addresses** a person adds
+further addresses to their account (up to 10). Each one counts only once the
+link mailed to it is followed (on a server without email, the link is in the
+server log for the administrator to pass on). From then on:
+
+- sharing a project with it, or inviting it, shares with the account, and
+  invitations sent to it before it was confirmed can be accepted;
+- it signs in with the account's password, and "Forgot password" sends a
+  reset link to it;
+- it belongs to that account alone: signing up with it, adding it to another
+  account, or a single-sign-on login reporting it is refused with "An account
+  with that email already exists", the answer sign-up already gives.
+
+Adding an address asks for the password, or a sign-in in the last 10
+minutes, since a confirmed address can reset the password. A confirmed
+address can be made primary (where Aldine sends mail, and the address
+`ALDINE_ADMIN_EMAILS` and `ALDINE_RUNNER_USERS` are compared with; further
+addresses never count there). Removing one ends the access it gave. The admin
+page lists each account's further addresses and whether they are confirmed.
 
 ### Connecting single sign-on to a password account
 

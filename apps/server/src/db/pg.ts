@@ -1,9 +1,12 @@
 import { PROJECT_ID_RE } from '../util.js';
 import { PRE_RENEWAL_SESSION_MS } from './types.js';
 import { isStoredDigest, lookupKeys, storedSecret } from './secrets.js';
-import type { DataStore, User, EmailPending, SessionRow, TokenRecord, ProjectMeta, ProjectVisit, ProjectOpen, ProjectActivity, LastEdit, CompileMark, Comment, OAuthClient, RefreshTokenRecord, Invitation, SignInLink } from './types.js';
+import type { DataStore, User, UserEmail, ConfirmEmailResult, EmailPending, SessionRow, TokenRecord, ProjectMeta, ProjectVisit, ProjectOpen, ProjectActivity, LastEdit, CompileMark, Comment, OAuthClient, RefreshTokenRecord, Invitation, SignInLink } from './types.js';
 
 const INVITATION_ID_RE = /^[0-9a-f]{32}$/;
+
+/** An account's row with its further addresses, in one round trip. */
+const USER_COLUMNS = `users.*, (SELECT jsonb_agg(jsonb_build_object('email', e.email, 'addedAt', e.added_at, 'pending', e.pending) ORDER BY e.added_at, e.email) FROM user_emails e WHERE e.user_id = users.id) AS emails`;
 
 /**
  * Postgres DataStore — the horizontally-scalable backend. Multiple app nodes
@@ -168,12 +171,56 @@ export class PgStore implements DataStore {
         subject text PRIMARY KEY, user_id text NOT NULL, provider text NOT NULL, created_at text NOT NULL,
         UNIQUE (user_id, provider)
       );
+      -- Further addresses of an account (UserEmail). A confirmed one (pending
+      -- NULL) is no other account's: the partial index keeps it from another
+      -- confirmed further address, the triggers from another account's
+      -- address. Both triggers take the same advisory lock per address, so a
+      -- sign-up and a confirmation of one address on two nodes run one after
+      -- the other, and the second sees the first.
+      CREATE TABLE IF NOT EXISTS user_emails (
+        user_id text NOT NULL, email text NOT NULL, added_at text NOT NULL, pending jsonb,
+        PRIMARY KEY (user_id, email)
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS user_emails_confirmed_idx ON user_emails(email) WHERE pending IS NULL;
+      CREATE INDEX IF NOT EXISTS user_emails_email_idx ON user_emails(email);
+      CREATE OR REPLACE FUNCTION aldine_user_emails_taken() RETURNS trigger LANGUAGE plpgsql AS $fn$
+      BEGIN
+        IF NEW.pending IS NULL THEN
+          PERFORM pg_advisory_xact_lock(hashtext('aldine-address:' || NEW.email));
+          IF EXISTS (SELECT 1 FROM users WHERE email = NEW.email AND id <> NEW.user_id) THEN
+            RAISE EXCEPTION 'aldine: address taken' USING ERRCODE = 'unique_violation', CONSTRAINT = 'user_emails_taken';
+          END IF;
+        END IF;
+        RETURN NEW;
+      END $fn$;
+      CREATE OR REPLACE FUNCTION aldine_users_email_taken() RETURNS trigger LANGUAGE plpgsql AS $fn$
+      BEGIN
+        IF NEW.email IS NOT NULL AND (TG_OP = 'INSERT' OR NEW.email IS DISTINCT FROM OLD.email) THEN
+          PERFORM pg_advisory_xact_lock(hashtext('aldine-address:' || NEW.email));
+          IF EXISTS (SELECT 1 FROM user_emails WHERE email = NEW.email AND pending IS NULL AND user_id <> NEW.id) THEN
+            RAISE EXCEPTION 'aldine: address taken' USING ERRCODE = 'unique_violation', CONSTRAINT = 'users_email_taken';
+          END IF;
+        END IF;
+        RETURN NEW;
+      END $fn$;
+      DO $do$ BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'user_emails_taken') THEN
+          CREATE TRIGGER user_emails_taken BEFORE INSERT OR UPDATE ON user_emails FOR EACH ROW EXECUTE FUNCTION aldine_user_emails_taken();
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'users_email_taken') THEN
+          CREATE TRIGGER users_email_taken BEFORE INSERT OR UPDATE OF email ON users FOR EACH ROW EXECUTE FUNCTION aldine_users_email_taken();
+        END IF;
+      END $do$;
     `);
   }
   async close(): Promise<void> { await this.pool?.end(); }
 
   // ---- users ----
   private rowToUser(r: any): User {
+    const emails: UserEmail[] = (r.emails ?? []).map((e: any) => ({ email: e.email, addedAt: e.addedAt, ...(e.pending ? { pending: e.pending } : {}) }));
+    return { ...this.rowToUserOnly(r), ...(emails.length ? { emails } : {}) };
+  }
+  private rowToUserOnly(r: any): User {
     return { id: r.id, email: r.email, name: r.name, salt: r.salt, hash: r.hash, createdAt: r.created_at, provider: r.provider ?? undefined, subject: r.subject ?? undefined, lastSeenAt: r.last_seen_at ?? undefined, ...(r.email_pending ? { emailPending: r.email_pending } : {}), ...(r.disabled_at ? { disabledAt: r.disabled_at } : {}), ...(r.commit_email ? { commitEmail: r.commit_email } : {}), ...(r.signup_note ? { signupNote: r.signup_note } : {}), ...(r.comment_mail === 'off' ? { commentMail: 'off' as const } : {}), ...(r.tour ? { tour: r.tour } : {}) };
   }
   async createUser(u: User) {
@@ -191,15 +238,23 @@ export class PgStore implements DataStore {
       }
       throw err;
     }
+    for (const e of u.emails ?? []) {
+      await this.pool.query(`INSERT INTO user_emails(user_id,email,added_at,pending) VALUES($1,$2,$3,$4)`, [u.id, e.email, e.addedAt, e.pending ? jsonb(e.pending) : null]);
+    }
   }
   async updateUser(u: User) {
-    await this.pool.query(
-      `UPDATE users SET email=$2,name=$3,salt=$4,hash=$5,created_at=$6,provider=$7,subject=$8,last_seen_at=$9,email_pending=$10,commit_email=$11,signup_note=$12,comment_mail=$13,tour=$14 WHERE id=$1`,
-      [u.id, u.email, u.name, u.salt, u.hash, u.createdAt, u.provider ?? null, u.subject ?? null, u.lastSeenAt ?? null, u.emailPending ? jsonb(u.emailPending) : null, u.commitEmail ?? null, u.signupNote ?? null, u.commentMail ?? null, u.tour ? jsonb(u.tour) : null],
-    );
+    try {
+      await this.pool.query(
+        `UPDATE users SET email=$2,name=$3,salt=$4,hash=$5,created_at=$6,provider=$7,subject=$8,last_seen_at=$9,email_pending=$10,commit_email=$11,signup_note=$12,comment_mail=$13,tour=$14 WHERE id=$1`,
+        [u.id, u.email, u.name, u.salt, u.hash, u.createdAt, u.provider ?? null, u.subject ?? null, u.lastSeenAt ?? null, u.emailPending ? jsonb(u.emailPending) : null, u.commitEmail ?? null, u.signupNote ?? null, u.commentMail ?? null, u.tour ? jsonb(u.tour) : null],
+      );
+    } catch (err: any) {
+      if (err?.code === '23505' && !String(err.constraint).includes('subject')) throw new Error('An account with that email already exists');
+      throw err;
+    }
   }
   async listUsers() {
-    const { rows } = await this.pool.query(`SELECT * FROM users ORDER BY created_at, id`);
+    const { rows } = await this.pool.query(`SELECT ${USER_COLUMNS} FROM users ORDER BY created_at, id`);
     return rows.map((r: any) => this.rowToUser(r));
   }
   async touchUser(id: string, lastSeenAt: string) {
@@ -211,7 +266,8 @@ export class PgStore implements DataStore {
   // One statement, so the account and its rows go together or not at all.
   async deleteUser(id: string) {
     await this.pool.query(
-      `WITH s AS (DELETE FROM sessions WHERE user_id=$1),
+      `WITH e AS (DELETE FROM user_emails WHERE user_id=$1),
+            s AS (DELETE FROM sessions WHERE user_id=$1),
             r AS (DELETE FROM resets WHERE user_id=$1),
             t AS (DELETE FROM tokens WHERE user_id=$1),
             f AS (DELETE FROM refresh_tokens WHERE user_id=$1),
@@ -226,16 +282,66 @@ export class PgStore implements DataStore {
   async setEmailPending(id: string, pending: EmailPending | null) {
     await this.pool.query(`UPDATE users SET email_pending=$2 WHERE id=$1`, [id, pending ? jsonb(pending) : null]);
   }
+  async addUserEmail(userId: string, email: string, pending: EmailPending, addedAt: string) {
+    const { rows } = await this.pool.query(
+      `INSERT INTO user_emails(user_id,email,added_at,pending)
+       SELECT id, $2::text, $3::text, $4::jsonb FROM users WHERE id=$1 AND email IS DISTINCT FROM $2::text
+       ON CONFLICT (user_id, email) DO NOTHING RETURNING email`,
+      [userId, email, addedAt, jsonb(pending)],
+    );
+    return rows.length === 1;
+  }
+  async setUserEmailPending(userId: string, email: string, pending: EmailPending) {
+    const { rows } = await this.pool.query(`UPDATE user_emails SET pending=$3 WHERE user_id=$1 AND email=$2 AND pending IS NOT NULL RETURNING email`, [userId, email, jsonb(pending)]);
+    return rows.length === 1;
+  }
+  async confirmUserEmail(userId: string, email: string): Promise<ConfirmEmailResult> {
+    try {
+      const { rows } = await this.pool.query(`UPDATE user_emails SET pending=NULL WHERE user_id=$1 AND email=$2 RETURNING email`, [userId, email]);
+      return rows.length === 1 ? 'ok' : 'missing';
+    } catch (err: any) {
+      if (err?.code === '23505') return 'taken';
+      throw err;
+    }
+  }
+  async removeUserEmail(userId: string, email: string) {
+    const { rows } = await this.pool.query(`DELETE FROM user_emails WHERE user_id=$1 AND email=$2 RETURNING email`, [userId, email]);
+    return rows.length === 1;
+  }
+  async makePrimaryEmail(userId: string, email: string) {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query(`SELECT email, email_pending FROM users WHERE id=$1 FOR UPDATE`, [userId]);
+      const old = rows[0];
+      const { rows: extra } = await client.query(`SELECT 1 FROM user_emails WHERE user_id=$1 AND email=$2 AND pending IS NULL`, [userId, email]);
+      if (!old?.email || old.email_pending || !extra.length) { await client.query('ROLLBACK'); return false; }
+      await client.query(`DELETE FROM user_emails WHERE user_id=$1 AND email=$2`, [userId, email]);
+      await client.query(`UPDATE users SET email=$2 WHERE id=$1`, [userId, email]);
+      await client.query(`INSERT INTO user_emails(user_id,email,added_at,pending) VALUES($1,$2,$3,NULL)`, [userId, old.email, new Date().toISOString()]);
+      await client.query('COMMIT');
+      return true;
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+  async findUserByExtraEmail(email: string) {
+    const { rows } = await this.pool.query(`SELECT ${USER_COLUMNS} FROM users WHERE id = (SELECT user_id FROM user_emails WHERE email=$1 AND pending IS NULL)`, [email]);
+    return rows[0] ? this.rowToUser(rows[0]) : null;
+  }
   async getUser(id: string) {
-    const { rows } = await this.pool.query(`SELECT * FROM users WHERE id=$1`, [id]);
+    const { rows } = await this.pool.query(`SELECT ${USER_COLUMNS} FROM users WHERE id=$1`, [id]);
     return rows[0] ? this.rowToUser(rows[0]) : null;
   }
   async findUserByEmail(email: string) {
-    const { rows } = await this.pool.query(`SELECT * FROM users WHERE email=$1`, [email]);
+    const { rows } = await this.pool.query(`SELECT ${USER_COLUMNS} FROM users WHERE email=$1`, [email]);
     return rows[0] ? this.rowToUser(rows[0]) : null;
   }
   async findUserBySubject(subject: string) {
-    const { rows } = await this.pool.query(`SELECT * FROM users WHERE subject=$1`, [subject]);
+    const { rows } = await this.pool.query(`SELECT ${USER_COLUMNS} FROM users WHERE subject=$1`, [subject]);
     return rows[0] ? this.rowToUser(rows[0]) : null;
   }
 

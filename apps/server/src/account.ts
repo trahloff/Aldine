@@ -36,12 +36,11 @@ export function endSockets(userId: string): void {
   publishProjectEvent({ type: 'account-ended', userId });
 }
 
-/** Does this share-list entry name the account: its confirmed address or
- *  its ORCID iD? An invite to an address nobody confirmed is for whoever
- *  owns the address, and stays. */
+/** Does this share-list entry name the account: one of its confirmed
+ *  addresses or its ORCID iD? An invite to an address nobody confirmed is
+ *  for whoever owns the address, and stays. */
 function namesAccount(u: User, orcid: string | undefined, entry: string): boolean {
-  const address = u.emailPending ? undefined : u.email?.toLowerCase();
-  return (!!address && entry.toLowerCase() === address) || (!!orcid && entry.toUpperCase() === orcid.toUpperCase());
+  return auth.addressesOf(u).includes(entry.toLowerCase()) || (!!orcid && entry.toUpperCase() === orcid.toUpperCase());
 }
 
 /** Withdraw the open ones: an invitation nobody may accept any more. */
@@ -93,7 +92,7 @@ async function removeFromShares(u: User): Promise<number> {
     }).catch(() => {}); // a project deleted meanwhile has no sharing left to change
     changed++;
   }
-  const keys = recipientKeys({ email: u.email, orcid, ...(u.emailPending ? { emailPending: true as const } : {}) });
+  const keys = [...auth.addressesOf(u), ...recipientKeys({ email: null, orcid })];
   if (keys.length) await withdrawOpen(await store.listInvitationsTo(keys));
   return changed;
 }
@@ -312,6 +311,7 @@ export async function writeExport(u: auth.PublicUser, zip: ZipStream, author?: g
       id: user.id,
       email: user.email,
       emailConfirmed: !!user.email && !user.emailPending,
+      furtherEmails: (user.emails ?? []).map((e) => ({ email: e.email, confirmed: !e.pending, addedAt: e.addedAt })),
       name: user.name,
       orcid: u.orcid ?? null,
       commitEmail: user.commitEmail ?? null,

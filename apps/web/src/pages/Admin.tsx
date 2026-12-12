@@ -263,7 +263,10 @@ function AccountsList({ users, now, manage, labelledBy }: Omit<AccountsProps, 's
                 <span className="admin-person__text">{u.name}</span>
                 {u.admin && <span className="admin__badge">admin</span>}
               </span>
-              <span className="admin-list__email">{u.email || 'No email address'}</span>
+              <span className="admin-list__email">
+                {u.email || 'No email address'}
+                {!!u.emails?.length && <span data-testid="admin-user-more-emails">{` and ${u.emails.length} more`}</span>}
+              </span>
               {(hasExceptions(u) || overStorage(u)) && <span className="admin-pills"><StatusPills u={u} storage /></span>}
               {u.awaitingApproval && u.signupNote && <span className="admin__note" data-testid="admin-signup-note">“{u.signupNote}”</span>}
             </span>

@@ -31,12 +31,21 @@ export function stateOf(inv: Invitation, now = Date.now()): InvitationState {
   return inv.status;
 }
 
-/** What an account may accept: invitations to its confirmed address, and to
- *  its ORCID iD. An address nobody confirmed is whatever was typed at sign-up. */
-export function recipientKeys(user: { email: string | null; orcid?: string; emailPending?: true } | null): string[] {
+/** The addresses that name an account: its own once confirmed, and its
+ *  confirmed further ones (`emails`, as pub() gives them). An address nobody
+ *  confirmed is whatever was typed, so it names nobody. */
+export function confirmedAddresses(user: { email: string | null; emailPending?: true; emails?: string[] }): string[] {
+  const out: string[] = [];
+  if (user.email && !user.emailPending) out.push(user.email.toLowerCase());
+  for (const e of user.emails ?? []) out.push(e.toLowerCase());
+  return out;
+}
+
+/** What an account may accept: invitations to its confirmed addresses, and
+ *  to its ORCID iD. */
+export function recipientKeys(user: { email: string | null; orcid?: string; emailPending?: true; emails?: string[] } | null): string[] {
   if (!user) return [];
-  const keys: string[] = [];
-  if (user.email && !user.emailPending) keys.push(user.email.toLowerCase());
+  const keys = confirmedAddresses(user);
   if (user.orcid) keys.push(user.orcid.toUpperCase());
   return keys;
 }

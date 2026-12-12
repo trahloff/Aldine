@@ -60,7 +60,7 @@ import { ADDRESS_LINK_ID, LINK_ID_RE, isGuestId, LINK_TOKEN_RE, MAX_ACTIVE_LINKS
 import { noteActivity, registerAdminRoutes } from './admin.js';
 import { registerAccountRoutes } from './account.js';
 import { cleanGuestName, clearGuestCookie, guestCookie, guestCookieWithout, guestDisplayName, guestEntry, guestFromRequest, guestRenewal, newGuestId } from './guest.js';
-import { loginLimiter, registerLimiter, signInBackoff, confirmResendLimiter, aiLimiter, refLimiter, visitLimiter, guestJoinLimiter, guestLinkLimiter, compileGate, compileLimiter, formatLimiter, runnerLimiter, templateRepoLimiter, searchLimiter, replaceLimiter, copyLimiter, inviteLimiter, shareLimiter, shareBurst, clientKey } from './ratelimit.js';
+import { loginLimiter, registerLimiter, signInBackoff, confirmResendLimiter, addressLimiter, aiLimiter, refLimiter, visitLimiter, guestJoinLimiter, guestLinkLimiter, compileGate, compileLimiter, formatLimiter, runnerLimiter, templateRepoLimiter, searchLimiter, replaceLimiter, copyLimiter, inviteLimiter, shareLimiter, shareBurst, clientKey } from './ratelimit.js';
 import { invitationMail, newInvitationId, inviteExpiry, stateOf, recipientKeys, isOrcidId, isEmailAddress, normalizeEntry, INVITE_ID_RE, type InviteReport } from './invites.js';
 import { searchProject, replaceInProject, SearchError, type ReplaceBody } from './search.js';
 import { safeJoin, isTextFile, rawFileType, RAW_FILE_CSP, importPath, wrapperFolder, isHiddenPath, optionLikePath, cleanCommitMessage, overlongPath, pathConflict, seedError, newId, rootSiblingPath, BRANCH_RE, PROJECT_ID_RE, invalidRootFile, invalidBranchName, publicBase } from './util.js';
@@ -495,26 +495,34 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   const loggedConfirmations = new Map<string, string>();
   /** Mail the confirmation link, or log it for the operator. True when mailed.
    *  `waiting`: the account waits for an administrator's approval.
-   *  `returnTo`: the invitation page the link leads back to (inviteReturn). */
-  const deliverConfirmation = (to: string, token: string, signUp: boolean, waiting = false, returnTo: string | null = null): boolean => {
+   *  `returnTo`: the invitation page the link leads back to (inviteReturn).
+   *  `further`: the address was added to an account that has another. */
+  const deliverConfirmation = (to: string, token: string, signUp: boolean, waiting = false, returnTo: string | null = null, further = false): boolean => {
     const link = `${config.publicUrl || config.basePath}${returnTo ?? '/'}?confirm_email=${encodeURIComponent(token)}`;
     if (sendsEmail()) {
       // Nothing but the address comes from the request: the address is
       // unconfirmed, so a name would put the signer's own text and links in
       // a mail this instance sends to anyone.
-      const intro = signUp
-        ? `Welcome to Aldine — write LaTeX together, fast, versioned, and yours. Someone, probably you, just created an account at ${config.publicUrl} with this address.`
-        : `Here is a new link to confirm the address of your Aldine account at ${config.publicUrl}.`;
-      const why = waiting
+      const intro = further
+        ? `Someone, probably you, asked to add this address to their Aldine account at ${config.publicUrl}.`
+        : signUp
+          ? `Welcome to Aldine — write LaTeX together, fast, versioned, and yours. Someone, probably you, just created an account at ${config.publicUrl} with this address.`
+          : `Here is a new link to confirm the address of your Aldine account at ${config.publicUrl}.`;
+      const why = further
+        ? 'Confirm the address to sign in with it and to see the projects people share with it. If you are not signed in, Aldine asks you to sign in first, to the account that added it.'
+        : waiting
         ? 'Confirm the address, then an administrator of this server approves the account. Aldine asks you to sign in to confirm it, and emails you once the account is approved.'
         : returnTo
           ? 'Confirm the address to accept the invitation you signed up from: the link brings you back to it. If you are not signed in, Aldine asks you to sign in first.'
           : 'Confirm the address to see the projects people share with you by email. If you are not signed in, Aldine asks you to sign in first.';
+      const ignore = further
+        ? 'If you did not ask for this, ignore this email: the address stays off that account.'
+        : 'If you did not create this account, ignore this email: the address stays unconfirmed.';
       email.sendMail({
         to,
         subject: 'Confirm your email address for Aldine',
-        text: `Hi there,\n\n${intro}\n\n${why}\n\nConfirm your email address (the link expires in ${auth.CONFIRM_TTL_DAYS} days):\n${link}\n\nIf you did not create this account, ignore this email: the address stays unconfirmed.`,
-        html: `<p>Hi there,</p><p>${intro}</p><p>${why}</p><p><a href="${link}">Confirm your email address</a> (the link expires in ${auth.CONFIRM_TTL_DAYS} days).</p><p>If you did not create this account, ignore this email: the address stays unconfirmed.</p>`,
+        text: `Hi there,\n\n${intro}\n\n${why}\n\nConfirm your email address (the link expires in ${auth.CONFIRM_TTL_DAYS} days):\n${link}\n\n${ignore}`,
+        html: `<p>Hi there,</p><p>${intro}</p><p>${why}</p><p><a href="${link}">Confirm your email address</a> (the link expires in ${auth.CONFIRM_TTL_DAYS} days).</p><p>${ignore}</p>`,
       }).catch((err) => console.error('[aldine] confirmation email failed:', err?.message || err));
       return true;
     }
@@ -641,15 +649,15 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       // to redirect the victim's valid token to their own domain (takeover).
       const base = config.publicUrl;
       const link = `${base}/?reset_token=${encodeURIComponent(r.token)}`;
-      if (email.emailConfigured() && base && r.user.email) {
+      if (email.emailConfigured() && base) {
         // send in the background so the response time doesn't leak whether the
         // address exists, and a slow SMTP/SES call can't hang the request
-        email.sendMail(email.resetMail(r.user.email, link, r.token))
+        email.sendMail(email.resetMail(r.to, link, r.token))
           .catch((err) => console.error('[aldine] reset email failed:', err?.message || err));
       } else {
         // no transport, or no ALDINE_PUBLIC_URL to build a trusted link → don't
         // email a host-derived (poisonable) link; log the token for manual relay
-        console.log(`[aldine] password reset for ${r.user.email}: token=${r.token} (set ALDINE_PUBLIC_URL + an email transport to send links; relay manually, expires in 1h)`);
+        console.log(`[aldine] password reset for ${r.to}: token=${r.token} (set ALDINE_PUBLIC_URL + an email transport to send links; relay manually, expires in 1h)`);
       }
     }
     // never reveal whether the email exists
@@ -665,7 +673,82 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     const user = reqUser(req);
     if (!user) return reply.code(401).send({ error: 'Sign in to confirm your email address' });
     try {
-      return { user: await auth.confirmEmail(user.id, typeof req.body?.token === 'string' ? req.body.token : '') };
+      // `address`: the one this link confirmed; null when the account had
+      // nothing waiting for a link.
+      return await auth.confirmAddress(user.id, typeof req.body?.token === 'string' ? req.body.token : '');
+    } catch (err: any) { return reply.code(400).send({ error: err.message }); }
+  });
+
+  // ---------- further email addresses (Account settings) ----------
+  // Session-only, like every account surface (the bearer guard below).
+  const addressesUser = (req: any, reply: any): auth.PublicUser | null => {
+    if (!auth.AUTH_ENABLED) { reply.code(404).send({ error: 'not found' }); return null; }
+    const user = reqUser(req);
+    if (!user || user.guest) { reply.code(401).send({ error: 'Sign in required' }); return null; }
+    return user;
+  };
+  const addressList = async (userId: string) => ({ addresses: await auth.listAddresses(userId), max: auth.MAX_EXTRA_EMAILS });
+
+  app.get('/api/auth/emails', async (req, reply) => {
+    const user = addressesUser(req, reply);
+    if (!user) return;
+    return addressList(user.id);
+  });
+
+  // Adding asks who is at the keyboard (auth.confirmIdentity): a confirmed
+  // further address signs in and gets password reset links, so a session
+  // left open must not be enough to add one's own.
+  app.post<{ Body: { email?: unknown; password?: unknown } }>('/api/auth/emails', async (req, reply) => {
+    const user = addressesUser(req, reply);
+    if (!user) return;
+    const account = await auth.getUser(user.id);
+    if (!account) return reply.code(401).send({ error: 'Sign in required' });
+    if (req.body?.password !== undefined && !(await loginLimiter.take(clientKey(req, user.id)))) return reply.code(429).send({ error: 'Too many attempts — wait a moment and try again' });
+    try {
+      await auth.confirmIdentity(account, auth.sidFromRequest(req.headers.cookie), req.body?.password);
+    } catch (err: any) {
+      if (err instanceof auth.ReauthRequiredError) return reply.code(403).send({ error: err.message, code: err.code });
+      return reply.code(400).send({ error: err.message });
+    }
+    if (!(await addressLimiter.take(clientKey(req, user.id)))) return reply.code(429).send({ error: 'You added several addresses already. Try again in 10 minutes.' });
+    try {
+      const added = await auth.addAddress(user.id, req.body?.email);
+      const sent = deliverConfirmation(added.email, added.token, false, false, null, true);
+      return { ...(await addressList(user.id)), added: added.email, sent };
+    } catch (err: any) { return reply.code(400).send({ error: err.message }); }
+  });
+
+  app.post<{ Body: { email?: unknown } }>('/api/auth/emails/resend', async (req, reply) => {
+    const user = addressesUser(req, reply);
+    if (!user) return;
+    if (typeof req.body?.email !== 'string') return reply.code(400).send({ error: 'Name the address' });
+    if (!(await confirmResendLimiter.take(clientKey(req, user.id)))) {
+      return reply.code(429).send({ error: 'You asked for several links already. Use the newest one, or ask again in 10 minutes.' });
+    }
+    try {
+      // Without email the operator may be relaying an older link right now.
+      const r = await auth.reissueAddressConfirmation(user.id, req.body.email, !sendsEmail());
+      if (!r) return { ok: true, confirmed: true };
+      return { ok: true, sent: deliverConfirmation(r.email, r.token, false, false, null, true) };
+    } catch (err: any) { return reply.code(400).send({ error: err.message }); }
+  });
+
+  app.post<{ Body: { email?: unknown } }>('/api/auth/emails/primary', async (req, reply) => {
+    const user = addressesUser(req, reply);
+    if (!user) return;
+    if (typeof req.body?.email !== 'string') return reply.code(400).send({ error: 'Name the address' });
+    try {
+      const next = await auth.makePrimaryAddress(user.id, req.body.email);
+      return { user: next, ...(await addressList(user.id)) };
+    } catch (err: any) { return reply.code(400).send({ error: err.message }); }
+  });
+
+  app.delete<{ Params: { email: string } }>('/api/auth/emails/:email', async (req, reply) => {
+    const user = addressesUser(req, reply);
+    if (!user) return;
+    try {
+      await auth.removeAddress(user.id, req.params.email);
+      return { user: await auth.pubFull((await auth.getUser(user.id))!), ...(await addressList(user.id)) };
     } catch (err: any) { return reply.code(400).send({ error: err.message }); }
   });
 

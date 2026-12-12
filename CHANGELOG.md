@@ -29,6 +29,17 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   your projects. Tags are private: each person tags for themselves, and
   someone a project is shared with never sees yours. Up to 10 tags per
   project, 40 characters each; a tag in another case is the same tag.
+- Further email addresses on one account (#456). In Account settings,
+  Profile, a person adds the other addresses people know them by, sees which
+  are confirmed, sends a new link, removes one, and makes a confirmed one
+  primary (where mail goes). An address counts once the link mailed to it is
+  followed: then a project shared with it is the account's, invitations to
+  it can be accepted, and it signs in with the password and takes reset
+  links. A confirmed address belongs to one account; sign-up, another
+  account and single sign-on are refused it. Single sign-on never links an
+  account through a further address. Adding one asks for the password after
+  10 minutes signed in. The admin page lists them. SQLite and Postgres get a
+  `user_emails` table on start.
 - An image dragged from the desktop onto a `.tex` file opens the same dialog
   as a pasted one, proposing its own name in `figures/` (`my plot.png`
   becomes `figures/my-plot.png`), and the figure goes where it was dropped

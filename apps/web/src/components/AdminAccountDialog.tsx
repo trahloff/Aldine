@@ -262,6 +262,11 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
     content = (
       <div className="admin-account">
         <p className="admin-account__email">{user.email ?? 'No email address'}</p>
+        {!!user.emails?.length && (
+          <ul className="admin-account__emails settings-row__meta" aria-label="Further email addresses" data-testid="admin-account-emails">
+            {user.emails.map((e) => <li key={e.email}>{e.email} · {e.confirmed ? 'confirmed' : 'not confirmed, counts for nothing'}</li>)}
+          </ul>
+        )}
         <p className="admin-account__meta settings-row__meta" data-testid="admin-account-facts">
           {user.email && <span>{user.emailPending ? 'Address not confirmed' : 'Address confirmed'}</span>}
           <span data-testid="admin-account-status">{status}</span>

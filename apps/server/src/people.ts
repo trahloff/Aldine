@@ -1,4 +1,4 @@
-import { AUTH_ENABLED, pub } from './auth.js';
+import { AUTH_ENABLED, findAccountByAddress, pub } from './auth.js';
 import { avatarVersion } from './avatars.js';
 import { roleOf } from './authz.js';
 import { db } from './db/index.js';
@@ -20,7 +20,7 @@ const MAX_PEOPLE = 500;
 
 async function accountFor(entry: string): Promise<User | null> {
   if (isOrcidId(entry)) return db().findUserBySubject(`orcid:${entry.toUpperCase()}`);
-  return db().findUserByEmail(entry.toLowerCase());
+  return findAccountByAddress(entry.toLowerCase());
 }
 
 export async function projectPeople(meta: ProjectMeta, threads?: Comment[]): Promise<Person[]> {

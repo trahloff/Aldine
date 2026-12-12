@@ -7,9 +7,13 @@ import type { InviteReport, InvitationView, MyInvitation, OwnerInvitation } from
  *  projects shared with that address stay hidden until it is. */
 /** `avatar`: version of the profile picture the server keeps for the account, absent without one. */
 /** `commitEmail`: author address on the commits Aldine makes for this account; only ever the person's own. */
+/** `emails`: the account's confirmed further addresses; shares and invitations to them are its own. */
 /** How far someone got through the onboarding tour (tour/state.ts). */
 export interface TourRecord { version: number; home: 'done' | 'skipped' | null; editor: 'done' | 'skipped' | null; at: string }
-export interface AuthUser { id: string; email: string | null; name: string; provider?: string; orcid?: string; emailPending?: true; avatar?: string; commitEmail?: string; commentMail?: 'off'; tour?: TourRecord }
+export interface AuthUser { id: string; email: string | null; name: string; provider?: string; orcid?: string; emailPending?: true; emails?: string[]; avatar?: string; commitEmail?: string; commentMail?: 'off'; tour?: TourRecord }
+/** One address of the account in Account settings; `primary` is the one mail goes to. */
+export interface EmailAddress { email: string; primary: boolean; confirmed: boolean; addedAt?: string }
+export interface EmailAddresses { addresses: EmailAddress[]; max: number }
 export interface OAuthProviderInfo { id: string; label: string }
 /** The support contact on /admin: `source` says whether it was set there or comes from ALDINE_SUPPORT (`env`). */
 export interface SupportSetting {
@@ -198,6 +202,8 @@ export interface AdminUserRow {
   createdAt: string;
   lastSeenAt?: string;
   emailPending?: boolean;
+  /** Further addresses, oldest first; an unconfirmed one counts for nothing. */
+  emails?: Array<{ email: string; confirmed: boolean }>;
   /** Since when an administrator has had the account disabled. */
   disabledAt?: string;
   /** Created under ALDINE_SIGNUP=approval and not approved yet; disabledAt is
@@ -997,8 +1003,20 @@ export const api = {
   usage: () => req<Usage>('/api/usage'),
   saveTour: (tour: TourRecord) => req<{ user: AuthUser }>('/api/account/tour', { method: 'PATCH', body: JSON.stringify({ tour }) }),
   updateMe: (patch: { name?: string; commitEmail?: string; commentMail?: boolean }) => req<{ user: AuthUser }>('/api/auth/me', { method: 'PATCH', body: JSON.stringify(patch) }),
+  /** `address`: the one the link confirmed, the account's own or a further
+   *  one; null when nothing on the account waited for a link. */
   confirmEmail: (token: string) =>
-    req<{ user: AuthUser }>('/api/auth/confirm-email', { method: 'POST', body: JSON.stringify({ token }) }),
+    req<{ user: AuthUser; address?: string | null }>('/api/auth/confirm-email', { method: 'POST', body: JSON.stringify({ token }) }),
+  emailAddresses: () => req<EmailAddresses>('/api/auth/emails'),
+  /** `sent`: the link was mailed (else the operator has it). A 403 with code `reauth-required` asks for the password. */
+  addEmailAddress: (email: string, password?: string) =>
+    req<EmailAddresses & { added: string; sent: boolean }>('/api/auth/emails', { method: 'POST', body: JSON.stringify(password ? { email, password } : { email }) }),
+  resendEmailAddress: (email: string) =>
+    req<{ ok: boolean; sent?: boolean; confirmed?: boolean }>('/api/auth/emails/resend', { method: 'POST', body: JSON.stringify({ email }) }),
+  makePrimaryEmailAddress: (email: string) =>
+    req<EmailAddresses & { user: AuthUser }>('/api/auth/emails/primary', { method: 'POST', body: JSON.stringify({ email }) }),
+  removeEmailAddress: (email: string) =>
+    req<EmailAddresses & { user: AuthUser }>(`/api/auth/emails/${encodeURIComponent(email)}`, { method: 'DELETE' }),
   /** `invite`: asked from that invitation's page, whose link the mail then leads back to. */
   resendConfirmation: (invite?: string) =>
     req<{ ok: boolean; sent?: boolean; confirmed?: boolean }>('/api/auth/confirm-email/resend', invite ? { method: 'POST', body: JSON.stringify({ invite }) } : { method: 'POST' }),

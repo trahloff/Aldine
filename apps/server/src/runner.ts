@@ -17,7 +17,7 @@ import { flushBranchDocs, refreshBranchDocsFromDisk, scheduleCommit } from './co
 import { noteEdit, editorOf } from './activity.js';
 import { storageRefusal } from './storage.js';
 import { safeJoin, isHiddenPath, optionLikePath, overlongPath } from './util.js';
-import { normalizeEntry } from './invites.js';
+import { confirmedAddresses, normalizeEntry } from './invites.js';
 import { rolesOf } from './sharelinks.js';
 
 const MB = 1024 * 1024;
@@ -63,10 +63,10 @@ export function runnerAllowed(user: PublicUser | null): boolean {
 export function mayRunIn(meta: ProjectMeta, user: PublicUser): boolean {
   if (!meta.ownerId) return false;
   if (meta.ownerId === user.id) return true;
-  const email = user.emailPending ? undefined : user.email?.toLowerCase();
+  const addresses = new Set(confirmedAddresses(user));
   const roles = rolesOf(meta);
   return (meta.share?.collaborators ?? []).some((c) =>
-    ((email && c.toLowerCase() === email) || (user.orcid && c === user.orcid)) && roles[normalizeEntry(c)] === undefined); // a stored role narrows; none is edit
+    (addresses.has(c.toLowerCase()) || (user.orcid && c === user.orcid)) && roles[normalizeEntry(c)] === undefined); // a stored role narrows; none is edit
 }
 
 // --- paths (the same rules as apps/runner/paths.js, D8) ---------------------

@@ -9,6 +9,7 @@ import { withBase } from '../basePath';
 import { safeSession } from '../util/safeStorage';
 import Modal from './Modal';
 import Switch from './Switch';
+import EmailAddresses from './EmailAddresses';
 import Segmented from './Segmented';
 import { SettingsGroup, SettingsRow, useRefocus, useSavedFlash } from './SettingsGroup';
 import { AvatarFace } from './AvatarFace';
@@ -979,15 +980,18 @@ function Profile({ user, onClose }: { user: AuthUser; onClose(): void }) {
         footer={user.orcid && !user.email ? 'Collaborators invite you by your ORCID iD, since this account has no email address.' : 'Co-authors see your name on your avatar, your comments and your commits.'}
       >
         <InlineEdit id="account-name" label="Name" value={user.name} maxLength={100} autoComplete="name" editLabel="Change your name" testId="account-name" onSave={saveName} />
-        <SettingsRow label="Email" long>
-          <span className={`settings-row__value${user.email ? '' : ' settings-row__value--empty'}`}>{user.email ?? 'None'}</span>
-        </SettingsRow>
+        {!user.email && (
+          <SettingsRow label="Email" long>
+            <span className="settings-row__value settings-row__value--empty">None</span>
+          </SettingsRow>
+        )}
         {user.orcid && (
           <SettingsRow label="ORCID iD" long>
             <a className="settings-row__value" href={`https://orcid.org/${user.orcid}`} target="_blank" rel="noreferrer" data-testid="account-orcid">{user.orcid}</a>
           </SettingsRow>
         )}
       </SettingsGroup>
+      {user.email && <EmailAddresses user={user} />}
       <SettingsGroup
         title="Git"
         footer="Use your host’s noreply address to keep your own private. Leave it empty to stop."

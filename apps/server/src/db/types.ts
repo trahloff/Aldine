@@ -47,7 +47,27 @@ export interface User {
   /** How far this person got through the onboarding tour (TourRecord).
    *  Absent: never offered or never answered. */
   tour?: TourRecord;
+  /** Further addresses besides `email`, oldest first; absent when there are
+   *  none. Only the address methods (addUserEmail …) change them: createUser
+   *  stores those given, updateUser leaves the stored ones as they are. */
+  emails?: UserEmail[];
 }
+
+/** A further address of an account. One that is `pending` counts for
+ *  nothing: no sign-in, no share entry, no invitation, and no other account
+ *  is kept from it. A confirmed one belongs to this account alone: no other
+ *  account has it as its address or as a confirmed further address. */
+export interface UserEmail {
+  /** Lowercased. */
+  email: string;
+  addedAt: string;
+  /** The link that confirms it, until it is confirmed. */
+  pending?: EmailPending;
+}
+
+/** confirmUserEmail's answer: `taken` when another account has the address
+ *  (as its address, confirmed or not, or as a confirmed further address). */
+export type ConfirmEmailResult = 'ok' | 'missing' | 'taken';
 
 /** The onboarding tour's seen-state, the same shape the browser keeps in
  *  localStorage without accounts. `version` is the tour content version the
@@ -389,12 +409,30 @@ export interface DataStore {
   /** Set (a new link) or clear (confirmed) emailPending alone, for the same
    *  reason as touchUser. */
   setEmailPending(id: string, pending: EmailPending | null): Promise<void>;
+  /** Add a further address, waiting for `pending`'s link. False when the
+   *  account is gone or has the address already (as its address or a
+   *  further one). */
+  addUserEmail(userId: string, email: string, pending: EmailPending, addedAt: string): Promise<boolean>;
+  /** A new link for a further address still pending; false when it is not. */
+  setUserEmailPending(userId: string, email: string, pending: EmailPending): Promise<boolean>;
+  /** Confirm a further address. Atomic with the uniqueness check, so two
+   *  accounts confirming one address, or a sign-up racing a confirmation,
+   *  leave it with one account at most. */
+  confirmUserEmail(userId: string, email: string): Promise<ConfirmEmailResult>;
+  /** Take a further address off the account; false when it had none such. */
+  removeUserEmail(userId: string, email: string): Promise<boolean>;
+  /** Swap the account's address with a confirmed further address, in one
+   *  step: the old address stays as a confirmed further one. False (nothing
+   *  changed) unless both are confirmed. */
+  makePrimaryEmail(userId: string, email: string): Promise<boolean>;
+  /** The account with this confirmed further address. Pending ones never match. */
+  findUserByExtraEmail(emailLower: string): Promise<User | null>;
   /** Disable (the time it happened) or enable (null) the account, writing
    *  that field alone. */
   setDisabled(id: string, disabledAt: string | null): Promise<void>;
-  /** Remove the account and every row that exists only for it: sessions,
-   *  reset links, access and refresh tokens, linked connections, sign-in
-   *  links, its project list rows and review marks. Usage seconds stay,
+  /** Remove the account and every row that exists only for it: its further
+   *  addresses, sessions, reset links, access and refresh tokens, linked
+   *  connections, sign-in links, its project list rows and review marks. Usage seconds stay,
    *  they make up the instance totals. The projects it owns and the shares
    *  naming it are the caller's to settle first. The account row goes last,
    *  so a removal cut short can be run again. */
