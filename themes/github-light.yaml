@@ -1,0 +1,25 @@
+# GitHub Light.
+# Palette: GitHub's Primer colours as in the GitHub Theme for Visual Studio
+# Code, https://github.com/primer/github-vscode-theme
+# License: MIT, https://github.com/primer/github-vscode-theme/blob/main/LICENSE
+name: GitHub Light
+kind: light
+editor:
+  background: "#ffffff"
+  foreground: "#24292f"
+  cursor: "#0969da"
+  selection: "rgba(9, 105, 218, 0.18)"
+  gutter-background: "#ffffff"
+  gutter-foreground: "#8c959f"
+  active-line: "rgba(234, 238, 242, 0.5)"
+  matching-bracket: "rgba(52, 208, 88, 0.25)"
+  search-match: "rgba(255, 223, 93, 0.4)"
+tokens:
+  command: "#cf222e"
+  comment: "#6e7781"
+  string: "#0a3069"
+  number: "#0550ae"
+  label: "#953800"
+  heading: "#0550ae"
+  link: "#8250df"
+  punctuation: "#57606a"

@@ -8,7 +8,7 @@ import { EditorView } from '@codemirror/view';
 export const visualTheme = EditorView.theme({
   // &.cm-editor beats app.css's .code-pane .cm-scroller mono rule on specificity
   // a container, so a \label's tag moves into the margin when the pane has one
-  '&.cm-editor .cm-scroller': { fontFamily: 'var(--font-serif)', fontSize: '16px', lineHeight: '1.65', containerType: 'inline-size' },
+  '&.cm-editor .cm-scroller': { fontFamily: 'var(--font-serif)', fontSize: 'var(--vis-font-size, 16px)', lineHeight: 'var(--vis-line-height, 1.65)', containerType: 'inline-size' },
   // &.cm-editor: these line and column rules must beat CodeMirror's base .cm-line and .cm-content and app.css
   // on specificity, or the prose loses its margins, the headings their spacing and the items their indent
   // min-width 0: a wide table scrolls inside its own box instead of widening the column (and the pane)

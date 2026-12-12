@@ -61,16 +61,28 @@ export function aldineLatex(config: Parameters<typeof latex>[0] = {}): LanguageS
   return new LanguageSupport(latexHighlightLanguage, latex(config).support);
 }
 
-/** Calm, ink-blue syntax palette that flips with the color scheme via CSS vars. */
+/**
+ * Calm, ink-blue syntax palette that flips with the color scheme via CSS vars.
+ * An editor theme (editorSettings.ts) sets the --syn-* variables per token
+ * group; the names here are the token names docs/THEMES.md documents.
+ */
 export const aldineHighlight = HighlightStyle.define([
+  // command
   { tag: [t.keyword, t.controlKeyword, t.tagName, t.macroName, t.function(t.variableName)], color: 'var(--syn-command)' },
+  // comment
   { tag: [t.comment, t.lineComment, t.blockComment], color: 'var(--syn-comment)', fontStyle: 'italic' },
+  // string
   { tag: [t.string, t.attributeValue, t.inserted], color: 'var(--syn-string)' },
-  { tag: [t.number, t.literal, t.bool, t.escape], color: 'var(--syn-value)' },
-  { tag: [t.labelName, t.typeName, t.attributeName, t.className], color: 'var(--syn-value)' },
-  { tag: [t.heading], fontWeight: '600', color: 'var(--text)' },
-  { tag: [t.link, t.url], color: 'var(--accent)' },
-  { tag: [t.processingInstruction, t.meta, t.bracket], color: 'var(--text-2)' },
+  // number
+  { tag: [t.number, t.literal, t.bool, t.escape], color: 'var(--syn-number, var(--syn-value))' },
+  // label
+  { tag: [t.labelName, t.typeName, t.attributeName, t.className], color: 'var(--syn-label, var(--syn-value))' },
+  // heading
+  { tag: [t.heading], fontWeight: '600', color: 'var(--syn-heading, var(--text))' },
+  // link
+  { tag: [t.link, t.url], color: 'var(--syn-link, var(--accent))' },
+  // punctuation
+  { tag: [t.processingInstruction, t.meta, t.bracket], color: 'var(--syn-punctuation, var(--text-2))' },
   { tag: t.strong, fontWeight: '600' },
   { tag: t.emphasis, fontStyle: 'italic' },
 ]);

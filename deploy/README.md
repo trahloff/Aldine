@@ -838,6 +838,7 @@ override file.
 | `COMPILER_URL` | Where the app reaches the compiler (default `http://localhost:4020`; the image sets `http://compiler:4020`) |
 | `PORT` | Port inside the container: the app listens on `3000`, the compiler on `4020` |
 | `PLUGINS_DIR` | Folder of plugins the app serves (the image sets `/srv/plugins`, the built-in three) |
+| `THEMES_DIR` | Folder of editor colour themes, one YAML file each (the image sets `/srv/themes`, the built-in six). To add your own, mount a folder with copies of the built-in files plus yours; the format is in [docs/THEMES.md](../docs/THEMES.md). Read at start: restart the app after a change |
 | `ALDINE_MCP_CLIENT_TOKEN` | For the stdio MCP entry point (`dist/mcp/stdio.js`): the value of `ALDINE_MCP_TOKEN`, which it must present when that is set (or pass `--token`) |
 | `RL_COMPILE_CONCURRENCY` | Typesets one client (the signed-in user, else the IP address) may have in flight on an app node (default 2) |
 | `COMPILE_TIMEOUT_MS`, `MAX_CONCURRENT_COMPILES` | Compiler-container limits: per-compile timeout (default 120000 ms) and compiles in flight (default 2). `docker-compose.full.yml` passes both through from `.env` |

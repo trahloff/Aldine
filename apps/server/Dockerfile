@@ -45,6 +45,7 @@ COPY --from=serverbuild /build/apps/server/dist apps/server/dist
 COPY --from=serverbuild /build/apps/server/assets apps/server/assets
 COPY plugins plugins
 COPY templates templates
+COPY themes themes
 COPY --from=webbuild /build/apps/web/dist apps/web/dist
 
 ENV PORT=3000 \
@@ -53,6 +54,7 @@ ENV PORT=3000 \
     COMPILER_URL=http://compiler:4020 \
     PLUGINS_DIR=/srv/plugins \
     TEMPLATES_DIR=/srv/templates \
+    THEMES_DIR=/srv/themes \
     WEB_DIST=/srv/apps/web/dist
 
 EXPOSE 3000

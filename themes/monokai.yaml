@@ -1,0 +1,26 @@
+# Monokai.
+# Palette: Monokai by Wimer Hazenberg, https://monokai.nl; values as in the
+# Monokai theme that ships with Visual Studio Code,
+# https://github.com/microsoft/vscode/tree/main/extensions/theme-monokai
+# License: MIT, https://github.com/microsoft/vscode/blob/main/LICENSE.txt
+name: Monokai
+kind: dark
+editor:
+  background: "#272822"
+  foreground: "#f8f8f2"
+  cursor: "#f8f8f0"
+  selection: "#49483e"
+  gutter-background: "#272822"
+  gutter-foreground: "#90908a"
+  active-line: "rgba(62, 61, 50, 0.6)"
+  matching-bracket: "rgba(248, 248, 242, 0.2)"
+  search-match: "rgba(230, 219, 116, 0.3)"
+tokens:
+  command: "#f92672"
+  comment: "#88846f"
+  string: "#e6db74"
+  number: "#ae81ff"
+  label: "#a6e22e"
+  heading: "#fd971f"
+  link: "#66d9ef"
+  punctuation: "#cfcfc2"
