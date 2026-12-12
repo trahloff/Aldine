@@ -154,6 +154,9 @@ test.describe('menu', () => {
       // references.bib is not LaTeX, so the menu starts at Rename, not at
       // "Set as main document".
       await expect(page.getByTestId('file-menu-rename')).toBeFocused();
+      // d reaches Download first; d again moves on to Delete
+      await page.keyboard.press('d');
+      await expect(page.getByTestId('file-menu-download')).toBeFocused();
       await page.keyboard.press('d');
       await expect(page.getByTestId('file-menu-delete')).toBeFocused();
       await expect(page.getByTestId('file-menu-delete')).toHaveClass(/menu__item--danger/);
