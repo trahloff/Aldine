@@ -159,8 +159,18 @@ Adding an address asks for the password, or a sign-in in the last 10
 minutes, since a confirmed address can reset the password. A confirmed
 address can be made primary (where Aldine sends mail, and the address
 `ALDINE_ADMIN_EMAILS` and `ALDINE_RUNNER_USERS` are compared with; further
-addresses never count there). Removing one ends the access it gave. The admin
-page lists each account's further addresses and whether they are confirmed.
+addresses never count there). Removing one ends the access it gave: open
+editors reconnect and are let in only where the account still has access.
+Removing an address or changing the primary one voids reset links already
+sent. Failed sign-ins count against the account, whichever of its addresses
+was typed. The admin page lists each account's further addresses and whether
+they are confirmed.
+
+If someone signed up with an address and never confirmed it, nobody else can
+confirm it. Its owner reclaims it with "Forgot password" for that address:
+the reset link proves the address and opens that account, which they then
+delete. Servers with `ALDINE_SSO_ONLY` take no further addresses: an account
+there keeps the address its provider gives it.
 
 ### Connecting single sign-on to a password account
 

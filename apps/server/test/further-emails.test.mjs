@@ -223,6 +223,55 @@ eq((await call('GET', `/api/projects/${direct.id}`, alice.cookie)).statusCode, 4
 eq((await login('alice@example.com')).statusCode, 401, 'nor does it sign in');
 eq((await call('POST', '/api/auth/emails', bob.cookie, { email: 'alice@example.com' })).statusCode, 200, 'another account may add it now');
 
+// ---- reset links end with the address they may have gone to ----
+const resetFor = async (email) => (await auth.requestReset(email))?.token;
+const beforePrimary = await resetFor('lab@example.com');
+check(beforePrimary, 'a further address gets a reset link');
+eq((await call('POST', '/api/auth/emails/primary', alice.cookie, { email: 'lab@example.com' })).statusCode, 200, 'another address becomes primary');
+eq((await call('POST', '/api/auth/reset', null, { token: beforePrimary, newPassword: 'password999' })).statusCode, 400, 'a reset link from before the change no longer works');
+const beforeRemoval = await resetFor('alice@work.example');
+eq((await call('DELETE', `/api/auth/emails/${encodeURIComponent('alice@work.example')}`, alice.cookie)).statusCode, 200, 'a confirmed further address is removed');
+eq((await call('POST', '/api/auth/reset', null, { token: beforeRemoval, newPassword: 'password999' })).statusCode, 400, 'the reset link mailed to it no longer works');
+eq((await login('lab@example.com')).statusCode, 200, 'the password is unchanged');
+
+// ---- the failed sign-in budget is the account's, whichever address is typed ----
+const dave = await confirmed('dave@example.com', 'Dave');
+const daveWork = await add(dave, 'dave@work.example');
+eq((await call('POST', '/api/auth/confirm-email', dave.cookie, { token: daveWork })).statusCode, 200, 'dave confirms a further address');
+for (let i = 0; i < 5; i++) {
+  eq((await login(i % 2 ? 'dave@work.example' : 'DAVE@example.com', 'wrong-password')).statusCode, 401, `failed sign-in ${i + 1}, alternating addresses`);
+}
+eq((await login('dave@work.example', 'wrong-password')).statusCode, 429, 'the sixth waits, though neither address had six');
+eq((await login('dave@example.com')).statusCode, 429, 'the primary address waits too');
+for (let i = 0; i < 5; i++) eq((await login('nobody@nowhere.example', 'wrong-password')).statusCode, 401, `unknown address, failure ${i + 1}`);
+eq((await login('nobody@nowhere.example', 'wrong-password')).statusCode, 429, 'an unknown address waits after as many failures as an account');
+
+// ---- a sign-up nobody confirmed holds an address until it is reclaimed ----
+const erin = await confirmed('erin@example.com', 'Erin');
+const erinLab = await add(erin, 'erin@lab.example');
+const squatter = await account('erin@lab.example', 'Squatter');
+const blocked = await call('POST', '/api/auth/confirm-email', erin.cookie, { token: erinLab });
+eq(blocked.statusCode, 400, 'the link confirms nothing while a sign-up holds the address');
+check(/never confirmed it\. If the address is yours, use “Forgot password” on the sign-in page with erin@lab\.example/.test(blocked.json().error), `and says how to reclaim it (${blocked.json().error})`);
+const reclaimFrom = smtp.mails.length;
+eq((await call('POST', '/api/auth/reset-request', null, { email: 'erin@lab.example' })).statusCode, 200, 'a reset to the address is asked for');
+const reclaim = linkToken(await mailTo('erin@lab.example', reclaimFrom), 'reset_token');
+const reclaimed = await call('POST', '/api/auth/reset', null, { token: reclaim, newPassword: 'password123' });
+eq(reclaimed.statusCode, 200, 'the reset link works');
+eq((await db().getUser(squatter.id)).emailPending, undefined, 'following it proved the address and opened the sign-up');
+const squatterSession = sessionOf(await login('erin@lab.example'));
+check(squatterSession, 'and signs in to it');
+eq((await call('POST', '/api/account/delete', squatterSession, { confirm: 'erin@lab.example' })).statusCode, 200, 'that account is deleted from its settings');
+const againFrom = smtp.mails.length;
+eq((await call('POST', '/api/auth/emails/resend', erin.cookie, { email: 'erin@lab.example' })).json().sent, true, 'a new link is sent');
+const erinAgain = linkToken(await mailTo('erin@lab.example', againFrom));
+eq((await call('POST', '/api/auth/confirm-email', erin.cookie, { token: erinAgain })).json().address, 'erin@lab.example', 'and confirms the address for Erin');
+const ginaHub = await add({ cookie: ginaCookie }, 'gh@lab.example');
+const gh = await auth.register('gh@lab.example', '', 'Hub', 'github', 'github:77');
+await db().updateUser({ ...(await db().getUser(gh.id)), emailPending: { hash: 'x', expiresAt: new Date(Date.now() + 60_000).toISOString() } });
+const ssoTaken = await call('POST', '/api/auth/confirm-email', ginaCookie, { token: ginaHub });
+check(/Another account has gh@lab\.example/.test(ssoTaken.json().error), 'an address held by an account without a password gets no reset advice');
+
 await app.close();
 smtp.close();
 console.log('further-emails: all assertions passed');

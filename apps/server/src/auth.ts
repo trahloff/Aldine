@@ -335,7 +335,17 @@ export async function confirmAddress(userId: string, token: string): Promise<{ u
   const extra = waiting.find((e) => linkMatches(e.pending!, token));
   if (!extra) throw new Error(LINK_FAILED);
   const r = await db().confirmUserEmail(user.id, extra.email);
-  if (r === 'taken') throw new Error(`Another account has ${extra.email} by now, so it cannot be added to yours. Remove it from your addresses.`);
+  if (r === 'taken') {
+    // Said only to whoever holds a link mailed to the address. A password
+    // sign-up nobody confirmed is reclaimed with a reset to the address:
+    // following it proves the address and opens that account, which can be
+    // deleted from its Account settings.
+    const holder = await db().findUserByEmail(extra.email);
+    if (holder && holder.id !== user.id && holder.emailPending && hasPassword(holder)) {
+      throw new Error(`Someone signed up with ${extra.email} and never confirmed it. If the address is yours, use “Forgot password” on the sign-in page with ${extra.email}: the reset link proves the address and opens that account, which you can delete in its Account settings. Then send a new link for ${extra.email} here.`);
+    }
+    throw new Error(`Another account has ${extra.email} by now, so it cannot be added to yours. Remove it from your addresses.`);
+  }
   if (r === 'missing') throw new Error(LINK_FAILED);
   return { user: pub((await db().getUser(user.id)) ?? user), address: extra.email };
 }
@@ -346,6 +356,8 @@ export async function confirmAddress(userId: string, token: string): Promise<{ u
 export const MAX_EXTRA_EMAILS = 10;
 /** Longest address RFC 5321 lets through a mail path. */
 const ADDRESS_MAX = 254;
+
+export const FURTHER_SSO_ONLY = 'This server signs in with single sign-on only, so an account keeps the one address its provider gives it.';
 
 /** One address of the account as Account settings lists it. */
 export interface AddressInfo { email: string; primary: boolean; confirmed: boolean; addedAt?: string }
@@ -367,6 +379,10 @@ export async function listAddresses(userId: string): Promise<AddressInfo[]> {
  * so this says no more about who has an account than sign-up does.
  */
 export async function addAddress(userId: string, raw: unknown): Promise<{ token: string; email: string }> {
+  // Further addresses sign in with the password and take reset links, neither
+  // of which exists here; and registration, which is off, is all that may
+  // say whether an address has an account.
+  if (SSO_ONLY) throw new Error(FURTHER_SSO_ONLY);
   const user = await db().getUser(userId);
   if (!user) throw new Error('User not found');
   if (!user.email) throw new Error('Your account has no email address, so it cannot add further ones.');
@@ -397,16 +413,20 @@ export async function reissueAddressConfirmation(userId: string, raw: string, ke
 }
 
 /** Take a further address off the account. Projects shared with it, and
- *  invitations to it, are no longer the account's; its open collab
- *  sockets are checked again. */
-export async function removeAddress(userId: string, raw: string): Promise<void> {
+ *  invitations to it, are no longer the account's; a reset link that may
+ *  have gone to it stops working. Returns whether it was confirmed: the
+ *  caller then ends the account's collab sockets (account.ts endSockets),
+ *  whose reconnect checks access afresh. */
+export async function removeAddress(userId: string, raw: string): Promise<boolean> {
   const user = await db().getUser(userId);
   if (!user) throw new Error('User not found');
   const email = raw.trim().toLowerCase();
   if (email === user.email) throw new Error('This is your primary address. Make another address primary first.');
   const e = user.emails?.find((x) => x.email === email);
   if (!e || !(await db().removeUserEmail(user.id, email))) throw new Error('That address is not on your account.');
-  if (!e.pending) credentialsEnded(user.id);
+  // Reset links do not record their address; every open one goes.
+  if (!e.pending) await db().deleteResetsForUser(user.id);
+  return !e.pending;
 }
 
 /**
@@ -425,6 +445,9 @@ export async function makePrimaryAddress(userId: string, raw: string): Promise<P
   if (!e) throw new Error('That address is not on your account.');
   if (e.pending || user.emailPending) throw new Error(`Confirm ${e.pending ? email : user.email} first, then make it primary.`);
   if (!(await db().makePrimaryEmail(user.id, email))) throw new Error(`Confirm ${email} first, then make it primary.`);
+  // Access is unchanged (both addresses stay confirmed); reset links issued
+  // before the change go, as the mail they went to is no longer where mail goes.
+  await db().deleteResetsForUser(user.id);
   return pubFull((await db().getUser(user.id)) ?? user);
 }
 

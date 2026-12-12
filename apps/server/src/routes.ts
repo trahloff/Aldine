@@ -58,7 +58,7 @@ import * as email from './email.js';
 import { canAccess, canEdit, isAdmin, isMember, isOwner, listingAccess, ownerName, roleOf, type ListAccess } from './authz.js';
 import { ADDRESS_LINK_ID, LINK_ID_RE, isGuestId, LINK_TOKEN_RE, MAX_ACTIVE_LINKS, MAX_LINK_LABEL, MAX_LINK_MEMBERS, anyActiveLink, isShareRole, linkActive, linkByToken, linkExpired, linksOf, newLinkId, newLinkToken, ownerLinkView, pruneLinks, rolesOf, type ShareLink, type ShareRole } from './sharelinks.js';
 import { noteActivity, registerAdminRoutes } from './admin.js';
-import { registerAccountRoutes } from './account.js';
+import { registerAccountRoutes, endSockets } from './account.js';
 import { cleanGuestName, clearGuestCookie, guestCookie, guestCookieWithout, guestDisplayName, guestEntry, guestFromRequest, guestRenewal, newGuestId } from './guest.js';
 import { loginLimiter, registerLimiter, signInBackoff, confirmResendLimiter, addressLimiter, aiLimiter, refLimiter, visitLimiter, guestJoinLimiter, guestLinkLimiter, compileGate, compileLimiter, formatLimiter, runnerLimiter, templateRepoLimiter, searchLimiter, replaceLimiter, copyLimiter, inviteLimiter, shareLimiter, shareBurst, clientKey } from './ratelimit.js';
 import { invitationMail, newInvitationId, inviteExpiry, stateOf, recipientKeys, isOrcidId, isEmailAddress, normalizeEntry, INVITE_ID_RE, type InviteReport } from './invites.js';
@@ -540,8 +540,15 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     return inv && inv.to === to.toLowerCase() ? `/invite/${inv.id}` : null;
   };
   /** The per-account backoff key: this browser's device entry for the typed
-   *  email when it has one, else the email itself (hashed, account or not). */
-  const accountKey = (typed: string) => `a:${auth.secretDigest(typed.trim().toLowerCase())}`;
+   *  email when it has one, else the account's primary address when the typed
+   *  one belongs to an account (one budget across all its addresses), else
+   *  the typed email (hashed; an unknown address is keyed exactly as a known
+   *  primary, so the key reveals nothing). */
+  const accountKey = async (typed: string) => {
+    const typedLower = typed.trim().toLowerCase();
+    const holder = await auth.findAccountByAddress(typedLower);
+    return `a:${auth.secretDigest(holder?.email ?? typedLower)}`;
+  };
   const tooManyForAccount = (reply: any, ms: number) => {
     const s = Math.max(1, Math.ceil(ms / 1000));
     return reply.code(429).header('retry-after', String(s)).send({ error: `Too many failed sign-ins to this account. Try again in ${s} ${s === 1 ? 'second' : 'seconds'}.` });
@@ -586,7 +593,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     if (auth.SSO_ONLY) return passwordDisabled(reply);
     if (!(await loginLimiter.take(clientKey(req)))) return reply.code(429).send({ error: 'Too many attempts — wait a moment and try again' });
     if (badCredentials(req.body)) return reply.code(400).send({ error: 'Email and password are required' });
-    const account = accountKey(req.body.email);
+    const account = await accountKey(req.body.email);
     const device = await auth.trustedDevice(req.headers.cookie, req.body.email);
     const key = device ? `d:${device}` : account;
     const wait = await signInBackoff.attempt(key);
@@ -701,6 +708,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   app.post<{ Body: { email?: unknown; password?: unknown } }>('/api/auth/emails', async (req, reply) => {
     const user = addressesUser(req, reply);
     if (!user) return;
+    if (auth.SSO_ONLY) return reply.code(400).send({ error: auth.FURTHER_SSO_ONLY });
     const account = await auth.getUser(user.id);
     if (!account) return reply.code(401).send({ error: 'Sign in required' });
     if (req.body?.password !== undefined && !(await loginLimiter.take(clientKey(req, user.id)))) return reply.code(429).send({ error: 'Too many attempts — wait a moment and try again' });
@@ -747,7 +755,9 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     const user = addressesUser(req, reply);
     if (!user) return;
     try {
-      await auth.removeAddress(user.id, req.params.email);
+      // Projects shared with the address stop being the account's; open
+      // sockets reconnect, and the reconnect checks access afresh.
+      if (await auth.removeAddress(user.id, req.params.email)) endSockets(user.id);
       return { user: await auth.pubFull((await auth.getUser(user.id))!), ...(await addressList(user.id)) };
     } catch (err: any) { return reply.code(400).send({ error: err.message }); }
   });

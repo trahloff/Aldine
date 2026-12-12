@@ -14,7 +14,7 @@ import LoadError from './LoadError';
  * primary address its provider gave it.
  */
 export default function EmailAddresses({ user }: { user: AuthUser }) {
-  const { setUser, sendsEmail } = useAuth();
+  const { setUser, sendsEmail, passwordAuth } = useAuth();
   const toast = useToast();
   const [list, setList] = useState<EmailAddress[] | null>(null);
   const [max, setMax] = useState(0);
@@ -92,7 +92,8 @@ export default function EmailAddresses({ user }: { user: AuthUser }) {
 
   const further = list?.filter((a) => !a.primary) ?? [];
   const primaryPending = !!user.emailPending;
-  const canAdd = !!list && !primaryPending && further.length < max;
+  // Single-sign-on-only servers refuse further addresses (see the server's addAddress).
+  const canAdd = passwordAuth && !!list && !primaryPending && further.length < max;
   const slug = (email: string) => email.replace(/[^a-z0-9]+/gi, '-');
   const hintOf = (a: EmailAddress) => (a.primary
     ? (a.confirmed ? 'Primary: Aldine sends your mail here' : 'Primary, waiting for confirmation')
