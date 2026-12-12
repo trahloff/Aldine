@@ -602,12 +602,24 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
     onDelete(path);
   };
 
+  /** The file as the server has it now: the route flushes open documents
+   *  first, so a download carries what the editor shows. */
+  const downloadFile = (path: string) => {
+    const a = document.createElement('a');
+    a.href = api.fileUrl(projectId, branch, path);
+    a.download = path.slice(path.lastIndexOf('/') + 1);
+    document.body.append(a);
+    a.click();
+    a.remove();
+  };
+
   const fileMenu = useContextMenu({ label: 'File actions', testId: 'file-menu', markTrigger: true });
   const fileActions = (path: string): MenuEntry[] => [
     // Only a .tex file can be the main document, and the one that already is
     // needs no offer: project settings uses the same /\.tex$/i test.
     ...(onSetRoot && /\.tex$/i.test(path) && path !== rootFile ? [{ id: 'root', label: 'Set as main document', onSelect: () => onSetRoot(path), testId: 'file-menu-set-root' } as MenuEntry] : []),
     { id: 'rename', label: 'Rename', testId: 'file-menu-rename', onSelect: () => startRename(path, false) },
+    { id: 'download', label: 'Download', testId: 'file-menu-download', onSelect: () => downloadFile(path) },
     { kind: 'separator' },
     { id: 'delete', label: 'Delete', danger: true, testId: 'file-menu-delete', onSelect: () => deleteFile(path) },
   ];

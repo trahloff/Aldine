@@ -13,6 +13,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   becomes `figures/my-plot.png`), and the figure goes where it was dropped
   (#497). Several files, a folder or anything but an image still upload as
   before. The dialog is now called "Insert image".
+- **Download** in a file's menu in the file tree (right-click or the row's
+  "…"): the file as it is now, with what was just typed in it (#513).
 - A Zenodo DOI for Aldine (10.5281/zenodo.25073516, all versions): a badge
   in the README, `doi` in `CITATION.cff`, and the abstract as the Zenodo
   description of each release instead of its release notes.
