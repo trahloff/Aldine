@@ -233,6 +233,57 @@ test.describe('account actions on the admin page', () => {
     await page.context().close();
   });
 
+  test('search finds accounts by name or address; column headers and, on a phone, a menu sort them (#474)', async ({ browser }) => {
+    const stamp = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
+    // Ångström: the search ignores accents and case; Zed owns a project
+    for (const [name, projects] of [[`Ångström ${stamp}`, 0], [`Zed ${stamp}`, 1]] as const) {
+      const ctx = (await ownBrowser(browser)).context();
+      expect((await ctx.request.post('/api/auth/register', { data: { email: uniq(`find${stamp}-`), password: 'password123', name } })).ok()).toBeTruthy();
+      for (let i = 0; i < projects; i++) expect((await ctx.request.post('/api/projects', { data: { name: `Sorted ${i}` } })).ok()).toBeTruthy();
+      await ctx.close();
+    }
+    const page = await ownBrowser(browser);
+    await signIn(page, ADMIN_EMAIL, 'Admin');
+    await page.goto('/admin');
+    const rows = page.getByTestId('admin-user-row');
+    const names = () => rows.locator('.admin-person__text').allTextContents();
+
+    const search = page.getByTestId('admin-users-search');
+    await search.fill(`angstrom ${stamp}`);
+    await expect(rows).toHaveCount(1);
+    await expect(page.getByTestId('admin-users-matches')).toHaveText(/^1 of \d+ accounts$/);
+    await search.fill(stamp);
+    await expect(rows).toHaveCount(2);
+
+    // Person sorts A to Z first, then Z to A; Projects sorts most first
+    const person = page.getByTestId('admin-sort-name');
+    await person.click();
+    await expect.poll(names).toEqual([`Ångström ${stamp}`, `Zed ${stamp}`]);
+    await expect(page.getByRole('columnheader', { name: 'Person' })).toHaveAttribute('aria-sort', 'ascending');
+    await person.click();
+    await expect.poll(names).toEqual([`Zed ${stamp}`, `Ångström ${stamp}`]);
+    await page.getByTestId('admin-sort-projects').click();
+    await expect(page.getByRole('columnheader', { name: 'Projects' })).toHaveAttribute('aria-sort', 'descending');
+    await expect(page.getByRole('columnheader', { name: 'Person' })).not.toHaveAttribute('aria-sort');
+    await expect.poll(names).toEqual([`Zed ${stamp}`, `Ångström ${stamp}`]);
+
+    await search.fill(`nobody-${stamp}`);
+    await expect(rows).toHaveCount(0);
+    await expect(page.getByTestId('admin-users-matches')).toHaveText(`No account matches “nobody-${stamp}”.`);
+    await search.press('Escape');
+    await expect(search).toHaveValue('');
+
+    // a phone has no column headers: the same orders come from a menu
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByTestId('admin-users-search').fill(stamp);
+    const sort = page.getByTestId('admin-users-sort');
+    await expect(sort).toHaveValue('projects');
+    await sort.selectOption('name');
+    await expect.poll(() => rows.locator('.admin-person__text').allTextContents()).toEqual([`Ångström ${stamp}`, `Zed ${stamp}`]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.context().close();
+  });
+
   test('a table wider than the window keeps the person column and fades its right edge', async ({ browser }) => {
     const long = `maximilian.alexander.von-hohenstein-schwarzenberg.${Date.now()}@physik.uni-heidelberg.example.org`;
     const other = (await ownBrowser(browser)).context();

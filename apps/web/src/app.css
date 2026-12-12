@@ -3480,6 +3480,13 @@ html:has(.modal-backdrop .action-sheet) .code-pane .cm-tooltip:is(.cm-comment-ti
 .admin__table tbody tr { height: 44px; }
 .admin__quiet { color: var(--text-2); }
 .admin__table :is(th, td).admin__num { text-align: right; }
+/* a header that sorts: the label is the button; the arrow shows on the sorted column, and on hover elsewhere */
+.admin__sort { display: inline-flex; align-items: center; gap: 2px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
+.admin__sort.is-on { color: var(--text); }
+.admin__sort-arrow { flex: none; width: 12px; height: 12px; visibility: hidden; }
+.admin__sort.is-on .admin__sort-arrow { visibility: visible; }
+@media (hover: hover) and (pointer: fine) { .admin__sort:hover { color: var(--text); } .admin__sort:hover .admin__sort-arrow { visibility: visible; } }
+.admin__sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-s); }
 .admin__num { font-variant-numeric: tabular-nums; }
 .admin__table :is(th, td).admin__open { width: 1px; padding-left: 0; text-align: right; }
 .admin__table :is(th, td).admin__wrap { min-width: 72px; white-space: normal; }
@@ -3575,6 +3582,22 @@ button.admin-list__row:active { background: var(--bg-hover); }
 /* the Accounts heading carries the count still waiting for approval */
 .admin__section-head { display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-3); }
 .admin__section-head .admin__heading { margin: 0; }
+/* Accounts: search and, on a narrow screen, the sort, at the head's far end */
+.admin-finder { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; align-self: center; }
+.search-field.admin-search { width: 240px; max-width: 100%; height: var(--control-m); border-radius: var(--radius-m); }
+.admin-search:has(.admin-search__input:focus) { box-shadow: 0 0 0 3px var(--focus-halo); }
+.admin-search__input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; box-shadow: none; background: transparent; color: var(--text); font-size: var(--text-m); }
+.admin-search__input::placeholder { color: var(--text-2); }
+.admin-search__input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.admin-search__clear { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--radius-s); background: transparent; color: var(--text-3); cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .admin-search__clear:hover { color: var(--text); background: var(--bg-hover); } }
+.admin-search__clear:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+select.input.admin-finder__sort { flex: none; width: auto; max-width: 40%; height: var(--control-m); }
+.admin__matches { margin: 0 0 var(--space-2); }
+@media (max-width: 640px) {
+  .admin-finder { flex: 1 1 100%; min-width: 0; margin-left: 0; }
+  .search-field.admin-search { flex: 1; width: auto; min-width: 0; }
+}
 .admin__count { font-weight: 600; font-variant-numeric: tabular-nums; }
 .admin-list__meta { color: var(--text-3); font-size: var(--text-s); line-height: var(--lh-s); }
 /* Refresh spins while a refresh someone asked for is under way */

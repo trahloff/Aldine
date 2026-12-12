@@ -10,14 +10,14 @@ import ConnectClaudeModal from '../components/ClaudeConnect';
 import { AccountButton, type AccountActions } from '../components/home/HomeToolbar';
 import { OperatorBadge } from '../components/Operator';
 import { SettingsGroup, SettingsRow, useRefocus, useSavedFlash } from '../components/SettingsGroup';
-import { IconChevronLeft, IconChevronRight, IconRefresh } from '../components/Icons';
+import { IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconRefresh, IconSearch, IconX } from '../components/Icons';
 import { tip } from '../components/Tooltip';
 import { useDialogs } from '../components/Dialogs';
 import { useDocumentTitle } from '../util/documentTitle';
 import { calendarDate, dateTime, monthYear, timeAgo, useMinuteTick } from '../util/dates';
 import { useMediaQuery } from '../util/useMediaQuery';
 import { formatMb, storageLine } from '../util/storage';
-import { accountName, overStorage, signInMethodsOf } from '../util/adminAccounts';
+import { accountName, filterAccounts, firstDirection, overStorage, signInMethodsOf, sortAccounts, type AccountSort, type AccountSortKey } from '../util/adminAccounts';
 
 /**
  * Instance administration: who is on this server and how busy it is, and
@@ -113,28 +113,91 @@ function rowClick(open: () => void) {
   };
 }
 
+const SORT_CHOICES: Array<{ value: string; label: string; sort: AccountSort | null }> = [
+  { value: '', label: 'Oldest first', sort: null },
+  { value: 'joined', label: 'Newest first', sort: { key: 'joined', desc: true } },
+  { value: 'name', label: 'Name', sort: { key: 'name', desc: false } },
+  { value: 'seen', label: 'Last seen', sort: { key: 'seen', desc: true } },
+  { value: 'projects', label: 'Most projects', sort: { key: 'projects', desc: true } },
+  { value: 'compile', label: 'Most compile time', sort: { key: 'compile', desc: true } },
+  { value: 'storage', label: 'Most storage', sort: { key: 'storage', desc: true } },
+];
+
+/** Search over names and addresses; on a narrow screen, where there are no column headers, the sort too. */
+function AccountsFinder({ query, onQuery, sort, onSortChoice, narrow }: { query: string; onQuery(q: string): void; sort: AccountSort | null; onSortChoice(s: AccountSort | null): void; narrow: boolean }) {
+  const id = useId();
+  // a header's order the list has no name for (names Z to A) shows as Custom until another is picked
+  const match = SORT_CHOICES.find((c) => (c.sort?.key ?? null) === (sort?.key ?? null) && (c.sort?.desc ?? false) === (sort?.desc ?? false));
+  return (
+    <div className="admin-finder">
+      <div className="search-field admin-search" role="search">
+        <IconSearch aria-hidden="true" />
+        <label htmlFor={id} className="visually-hidden">Search accounts</label>
+        <input
+          id={id}
+          className="admin-search__input"
+          type="search"
+          placeholder="Search by name or email"
+          autoComplete="off"
+          spellCheck={false}
+          enterKeyHint="search"
+          value={query}
+          onChange={(e) => onQuery(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.stopPropagation(); onQuery(''); } }}
+          data-testid="admin-users-search"
+        />
+        {query && <button type="button" className="admin-search__clear" aria-label="Clear the search" onClick={() => onQuery('')} data-testid="admin-users-search-clear"><IconX /></button>}
+      </div>
+      {narrow && (
+        <>
+          <label htmlFor={`${id}-sort`} className="visually-hidden">Sort accounts</label>
+          <select id={`${id}-sort`} className="input admin-finder__sort" value={match ? match.value : 'custom'} onChange={(e) => onSortChoice(SORT_CHOICES.find((c) => c.value === e.target.value)?.sort ?? null)} data-testid="admin-users-sort">
+            {!match && <option value="custom" disabled>Custom</option>}
+            {SORT_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+          </select>
+        </>
+      )}
+    </div>
+  );
+}
+
 interface AccountsProps {
   users: AdminUserRow[];
   now: number;
   /** Opens Manage; null where accounts are off and there is nothing to manage. */
   manage: ((u: AdminUserRow) => void) | null;
   labelledBy: string;
+  sort: AccountSort | null;
+  onSort(key: AccountSortKey): void;
 }
 
-function AccountsTable({ users, now, manage, labelledBy }: AccountsProps) {
+/** A column header that sorts the accounts; a second press turns the order round. */
+function SortHeader({ label, k, sort, onSort, className }: { label: string; k: AccountSortKey; sort: AccountSort | null; onSort(key: AccountSortKey): void; className?: string }) {
+  const on = sort?.key === k;
+  const Arrow = on && sort.desc ? IconChevronDown : IconChevronUp;
+  return (
+    <th scope="col" className={className} aria-sort={on ? (sort.desc ? 'descending' : 'ascending') : undefined}>
+      <button type="button" className={`admin__sort${on ? ' is-on' : ''}`} onClick={() => onSort(k)} data-testid={`admin-sort-${k}`}>
+        {label}<Arrow className="admin__sort-arrow" aria-hidden="true" />
+      </button>
+    </th>
+  );
+}
+
+function AccountsTable({ users, now, manage, labelledBy, sort, onSort }: AccountsProps) {
   return (
     <ScrollTable testId="admin-users-frame">
       <table className="admin__table admin__table--accounts" aria-labelledby={labelledBy} data-testid="admin-users">
         <thead>
           <tr>
-            <th scope="col" className="admin__pin">Person</th>
+            <SortHeader label="Person" k="name" sort={sort} onSort={onSort} className="admin__pin" />
             <th scope="col">Status</th>
             <th scope="col">Sign-in</th>
-            <th scope="col">Joined</th>
-            <th scope="col">Last seen</th>
-            <th scope="col" className="admin__num">Projects</th>
-            <th scope="col" className="admin__num admin__wrap">Compile this month</th>
-            <th scope="col" className="admin__num">Storage</th>
+            <SortHeader label="Joined" k="joined" sort={sort} onSort={onSort} />
+            <SortHeader label="Last seen" k="seen" sort={sort} onSort={onSort} />
+            <SortHeader label="Projects" k="projects" sort={sort} onSort={onSort} className="admin__num" />
+            <SortHeader label="Compile this month" k="compile" sort={sort} onSort={onSort} className="admin__num admin__wrap" />
+            <SortHeader label="Storage" k="storage" sort={sort} onSort={onSort} className="admin__num" />
             {manage && <th scope="col" className="admin__open"><span className="visually-hidden">Manage</span></th>}
           </tr>
         </thead>
@@ -188,7 +251,7 @@ function AccountsTable({ users, now, manage, labelledBy }: AccountsProps) {
 }
 
 /** The accounts on a narrow screen: two lines a row, and the whole row opens it. */
-function AccountsList({ users, now, manage, labelledBy }: AccountsProps) {
+function AccountsList({ users, now, manage, labelledBy }: Omit<AccountsProps, 'sort' | 'onSort'>) {
   return (
     <ul className="admin-list" aria-labelledby={labelledBy} data-testid="admin-users">
       {users.map((u) => {
@@ -459,6 +522,8 @@ export default function Admin() {
   const [loadedAt, setLoadedAt] = useState<number | null>(null);
   const [spinning, setSpinning] = useState(false);
   const [managing, setManaging] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<AccountSort | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const [showAccount, setShowAccount] = useState(false);
@@ -509,8 +574,9 @@ export default function Admin() {
 
   if (denied) return <Denied />;
 
-  // Accounts waiting for approval first, the rest oldest first as the server lists them.
-  const listed = (users || []).filter((u) => u.awaitingApproval).concat((users || []).filter((u) => !u.awaitingApproval));
+  // Accounts waiting for approval first, the rest as sorted, or oldest first as the server lists them.
+  const listed = sortAccounts(filterAccounts(users || [], query), sort);
+  const onSort = (key: AccountSortKey) => setSort((s) => (s?.key === key ? { key, desc: !s.desc } : { key, desc: firstDirection(key) }));
   const waitingCount = stats?.users.awaitingApproval ?? 0;
   const manage = authEnabled ? (u: AdminUserRow) => { setNotice(null); setManaging(u.id); } : null;
   // against the page's minute clock, never ahead of the load itself
@@ -625,10 +691,18 @@ export default function Admin() {
                     <span className="admin__count">{waitingCount}</span>&nbsp;waiting for approval, listed first
                   </span>
                 )}
+                {(users?.length ?? 0) > 1 && <AccountsFinder query={query} onQuery={setQuery} sort={sort} onSortChoice={setSort} narrow={narrow} />}
               </div>
-              {narrow
+              {query.trim() && users && (
+                <p className="admin-list__meta admin__matches" role="status" data-testid="admin-users-matches">
+                  {listed.length
+                    ? `${listed.length} of ${users.length} accounts`
+                    : `No account matches “${query.trim()}”.`}
+                </p>
+              )}
+              {listed.length > 0 && (narrow
                 ? <AccountsList users={listed} now={tick} manage={manage} labelledBy={accountsId} />
-                : <AccountsTable users={listed} now={tick} manage={manage} labelledBy={accountsId} />}
+                : <AccountsTable users={listed} now={tick} manage={manage} labelledBy={accountsId} sort={sort} onSort={onSort} />)}
             </section>
 
             <section className="admin__section" aria-labelledby={serverId}>

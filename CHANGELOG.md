@@ -8,6 +8,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ## [Unreleased]
 
 ### Added
+- Server admin: a search field over the accounts' names and addresses
+  (accents and case ignored), and the Person, Joined, Last seen, Projects,
+  Compile and Storage headers sort the table; on a phone a menu offers the
+  same orders. Accounts waiting for approval stay first (#474).
 - An image dragged from the desktop onto a `.tex` file opens the same dialog
   as a pasted one, proposing its own name in `figures/` (`my plot.png`
   becomes `figures/my-plot.png`), and the figure goes where it was dropped
