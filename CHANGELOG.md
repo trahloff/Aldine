@@ -26,6 +26,68 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   never changes a file and steps aside while you type. With accounts, how
   far you got is kept on the account; `ALDINE_TOUR=0` turns it off.
 
+### Changed
+- GitHub's **Create a token** link opens the **fine-grained** token page
+  with Administration, Contents and Pull requests (read and write) and
+  organisation Members (read) filled in, and says to pick the account or
+  organisation your papers live under as resource owner. A classic token
+  with the repo scope, which reaches every repository of the account and
+  its organisations, is the second link.
+- The editor on tablets, phones held sideways and narrow windows, from the
+  2026-12 design audit:
+  - Up to 900px the toolbar is one row and never wraps: back, the sidebar
+    toggle, the name, the branch, Source/Visual and Typeset, then **…**.
+    Search, Share, Settings, Comment and the layout are in the **…** sheet.
+    Up to 1100px the sidebar starts folded until you open or close it
+    yourself (following the window across 1100px until then), and the
+    search field is its magnifier. Below 840px, an upright iPad included,
+    the editor opens alone instead of beside the PDF.
+  - A phone held sideways is laid out like one upright: one pane at a time,
+    the files in a drawer, and a 44px toolbar with the Editor/PDF switch in
+    its middle.
+  - On a phone the toolbar holds back, the project's name (with the branch
+    under it when it is not main), Typeset and **…**. Branches, Typeset as
+    you type and Typeset from scratch moved into the **…** sheet, and a dot
+    on **…** says comment threads are open.
+  - The Editor/PDF switch on a phone has one place, a bar under the pane,
+    so it no longer jumps between the two headers and its thumb slides.
+    Toasts show above that bar, not over it.
+  - On a phone the open file's name above the code opens the files. The
+    drawer is at most 320px wide over a darker backdrop, keeps Tab inside
+    it and closes with Escape, and the tree no longer offers to take
+    dropped files on a touch screen. A comment's card never draws over the
+    drawer or a sheet. Branches… opened from the keyboard takes focus into
+    the list and gives it back to **…**.
+  - The **…** sheets have an icon on every row, rules that start where the
+    text does, and a check beside what is on ("Visual editing ✓").
+  - On touch screens wider than a phone, buttons, fields and Typeset are
+    drawn at 36px and answer a finger 44px tall; on a phone, text fields
+    are 44px like the buttons beside them.
+- The editor from the keyboard alone, from the 2026-12 design audit:
+  - The first Tab stops are **Skip to editor** and **Skip to PDF**; on a
+    phone they switch the view too.
+  - F6 and Shift+F6 move between the toolbar, the sidebar, the editor and
+    the PDF, coming back to where focus was in each, and a screen reader
+    hears which pane it is. Both are in the palette and in Settings →
+    Shortcuts.
+  - The sidebar's tabs, the outline and a page's PDF links are one Tab
+    stop each: the arrow keys, Home and End move within them. A PDF link
+    is named by the words it covers ("3: go to page 2"); following one moves
+    focus to the pages and says "Page 2", and Escape goes from a link back
+    to the pages.
+  - The editor tells a screen reader that Tab indents and that Escape, then
+    Tab, leaves the text (with vim keys: F6). After Escape, Tab leaves until
+    you type or focus goes elsewhere, not only for two seconds.
+  - **Typeset** keeps keyboard focus while it runs.
+  - The branch menu works like every other menu: the arrow keys, Home, End
+    and typing a name move through it, and Right arrow reaches a branch's
+    merge and delete, now drawn icons inside its row. A branch name that is
+    taken or that git refuses is said under the name field, which keeps its
+    text selected, instead of in a toast at the bottom of the window; the
+    field says when spaces became hyphens. The pill is named "Branch: main",
+    and a switch is announced. F6 closes an open menu on its way.
+  - Error toasts are read out at once (`role="alert"`).
+
 ### Fixed
 - Undo of a file or folder delete brings the file back without doubling
   its text in tabs that still had it open, also after a server restart in
@@ -48,6 +110,18 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   composed `é` used to replace `\section{Intro` and leave `é}`; now the
   heading stays and only its title is written over. A chip's source or a
   closing brace it reaches comes back beside the composed text (#493).
+- Publish to GitHub with a **fine-grained token** offers the owner the
+  token can create repositories in. A fine-grained token acts for one
+  resource owner: when it sees a private repository, that repository's
+  owner is the only one listed and chosen, so an organisation
+  appears even without the organisation permission Members: read, and the
+  personal account is no longer offered when the token cannot use it. When
+  the owner cannot be told, the dialog says what an organisation needs. A
+  refused repository creation (403) gives the host's own reason, and a 404
+  names the owner that was not found or that the token cannot act for.
+- The Publish dialog's **Publish as owner/repo** button stays inside the
+  dialog with a long repository name: the label is cut short with an
+  ellipsis, the whole of it in the tooltip, and Cancel stays in view.
 
 ## [1.27.3] — 2026-12-10
 
@@ -67,12 +141,6 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - `CITATION.cff` and a "Citing Aldine" section in the README, so GitHub offers "Cite this repository" and each release can get a Zenodo DOI.
 
 ### Changed
-- GitHub's **Create a token** link opens the **fine-grained** token page
-  with Administration, Contents and Pull requests (read and write) and
-  organisation Members (read) filled in, and says to pick the account or
-  organisation your papers live under as resource owner. A classic token
-  with the repo scope, which reaches every repository of the account and
-  its organisations, is the second link.
 - The command palette, from the 2026-12 design audit, reads like a search: a larger
   field with the magnifier, 36px rows with an icon for each file, project
   and command, the letters that matched in bold, shortcuts as key caps, and
@@ -142,74 +210,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
     description and no licence; the footer says the licence of the one
     chosen. The footer is one row: the name field, what Create starts from,
     then Cancel and Create at 32px.
-- The editor on tablets, phones held sideways and narrow windows, from the
-  2026-12 design audit:
-  - Up to 900px the toolbar is one row and never wraps: back, the sidebar
-    toggle, the name, the branch, Source/Visual and Typeset, then **…**.
-    Search, Share, Settings, Comment and the layout are in the **…** sheet.
-    Up to 1100px the sidebar starts folded until you open or close it
-    yourself (following the window across 1100px until then), and the
-    search field is its magnifier. Below 840px, an upright iPad included,
-    the editor opens alone instead of beside the PDF.
-  - A phone held sideways is laid out like one upright: one pane at a time,
-    the files in a drawer, and a 44px toolbar with the Editor/PDF switch in
-    its middle.
-  - On a phone the toolbar holds back, the project's name (with the branch
-    under it when it is not main), Typeset and **…**. Branches, Typeset as
-    you type and Typeset from scratch moved into the **…** sheet, and a dot
-    on **…** says comment threads are open.
-  - The Editor/PDF switch on a phone has one place, a bar under the pane,
-    so it no longer jumps between the two headers and its thumb slides.
-    Toasts show above that bar, not over it.
-  - On a phone the open file's name above the code opens the files. The
-    drawer is at most 320px wide over a darker backdrop, keeps Tab inside
-    it and closes with Escape, and the tree no longer offers to take
-    dropped files on a touch screen. A comment's card never draws over the
-    drawer or a sheet. Branches… opened from the keyboard takes focus into
-    the list and gives it back to **…**.
-  - The **…** sheets have an icon on every row, rules that start where the
-    text does, and a check beside what is on ("Visual editing ✓").
-  - On touch screens wider than a phone, buttons, fields and Typeset are
-    drawn at 36px and answer a finger 44px tall; on a phone, text fields
-    are 44px like the buttons beside them.
-- The editor from the keyboard alone, from the 2026-12 design audit:
-  - The first Tab stops are **Skip to editor** and **Skip to PDF**; on a
-    phone they switch the view too.
-  - F6 and Shift+F6 move between the toolbar, the sidebar, the editor and
-    the PDF, coming back to where focus was in each, and a screen reader
-    hears which pane it is. Both are in the palette and in Settings →
-    Shortcuts.
-  - The sidebar's tabs, the outline and a page's PDF links are one Tab
-    stop each: the arrow keys, Home and End move within them. A PDF link
-    is named by the words it covers ("3: go to page 2"); following one moves
-    focus to the pages and says "Page 2", and Escape goes from a link back
-    to the pages.
-  - The editor tells a screen reader that Tab indents and that Escape, then
-    Tab, leaves the text (with vim keys: F6). After Escape, Tab leaves until
-    you type or focus goes elsewhere, not only for two seconds.
-  - **Typeset** keeps keyboard focus while it runs.
-  - The branch menu works like every other menu: the arrow keys, Home, End
-    and typing a name move through it, and Right arrow reaches a branch's
-    merge and delete, now drawn icons inside its row. A branch name that is
-    taken or that git refuses is said under the name field, which keeps its
-    text selected, instead of in a toast at the bottom of the window; the
-    field says when spaces became hyphens. The pill is named "Branch: main",
-    and a switch is announced. F6 closes an open menu on its way.
-  - Error toasts are read out at once (`role="alert"`).
 
 ### Fixed
-- Publish to GitHub with a **fine-grained token** offers the owner the
-  token can create repositories in. A fine-grained token acts for one
-  resource owner: when it sees a private repository, that repository's
-  owner is the only one listed and chosen, so an organisation
-  appears even without the organisation permission Members: read, and the
-  personal account is no longer offered when the token cannot use it. When
-  the owner cannot be told, the dialog says what an organisation needs. A
-  refused repository creation (403) gives the host's own reason, and a 404
-  names the owner that was not found or that the token cannot act for.
-- The Publish dialog's **Publish as owner/repo** button stays inside the
-  dialog with a long repository name: the label is cut short with an
-  ellipsis, the whole of it in the tooltip, and Cancel stays in view.
 - Visual mode: theorem numbers follow the preamble again when a collaborator removes `\begin{document}` or the root file's theorem declarations change; they no longer keep the old numbering until a reload (#476).
 - A file brought back with **Undo** (or by a revert) right after it was
   deleted opened blank, said "Connecting…" for up to a minute, and what was
