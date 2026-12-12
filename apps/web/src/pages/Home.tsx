@@ -988,6 +988,13 @@ export default function Home() {
   // Trash and archive still loading count as not a first visit: the filter stays rather than popping in late.
   const firstRun = empty && !imports.length && trash !== null && archived !== null && !trash.length && !archived.length;
   const filterRef = useRef<HTMLElement>(null);
+  // On a phone the chips scroll sideways: the one in use is brought into view.
+  const tagsRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = tagsRef.current?.querySelector<HTMLElement>('.home-tag.is-active');
+    const list = tagsRef.current;
+    if (el && list && list.scrollWidth > list.clientWidth) list.scrollLeft = el.offsetLeft - list.offsetLeft - 16;
+  }, [tag, tagChips.length]);
   useSegThumb(filterRef, filters.map((f) => `${f.show === show ? '>' : ''}${f.label}${f.count ?? ''}`).join('|'));
   const sortLabel = SORTS.find((s) => s.id === sort)!.label;
   const searching = !!query.trim();
@@ -1173,7 +1180,7 @@ export default function Home() {
         </nav>
         {show !== 'trash' && tagChips.length > 0 && (
           <div className="home-tags" data-testid="home-tags">
-            <nav className="home-tags__list" aria-label="Tags">
+            <nav ref={tagsRef} className="home-tags__list" aria-label="Tags">
               {tagChips.map((t) => {
                 const on = !!tag && sameTag(t, tag);
                 return (
