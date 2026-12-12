@@ -252,7 +252,7 @@
   .home-tag:hover { background: var(--bg-active); color: var(--text); }
   .home-tag.is-active:hover { background: var(--accent-soft); color: var(--accent-text); }
 }
-.home-tags__more { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--control-s); height: var(--control-s); border-radius: var(--radius-s); color: var(--text-2); }
+.home-tags__more { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--control-s); height: var(--control-s); padding: 0; border: 0; border-radius: var(--radius-s); background: none; color: var(--text-2); cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .home-tags__more:hover { background: var(--bg-hover); color: var(--text); } }
 
 /* the Edit tags dialog */
@@ -270,7 +270,8 @@
   cursor: text;
 }
 .tags-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-halo); }
-.tags-field__input { flex: 1 1 96px; min-width: 96px; height: 20px; padding: 0 4px; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--text-m); outline: none; }
+/* the field around it draws the focus */
+.tags-field__input { flex: 1 1 96px; min-width: 96px; height: 20px; padding: 0 4px; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--text-m); outline: 0; box-shadow: none; }
 .tags-field__input::placeholder { color: var(--text-3); opacity: 1; }
 .tag-pill {
   display: inline-flex;
