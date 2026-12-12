@@ -205,7 +205,7 @@ origin in git; the panel shows what it wrote.
 
 **D11. The image.** One image, `aldine-runner`: Node.js for the control
 process, Python 3 with NumPy and Matplotlib, and the TeX Live parts
-Matplotlib's PGF output needs. The base image is pinned by digest and the
+Matplotlib's PGF output needs, with siunitx and physics for plot labels. The base image is pinned by digest and the
 Python packages by version and hash (`pip --require-hashes`). The TeX Live
 parts come from Debian's packages for the pinned base and are not pinned
 further. It is built and published with every release,

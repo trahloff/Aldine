@@ -15,13 +15,15 @@ FROM python:3.13-slim-trixie@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d981
 ARG PACKAGES_REFRESH=
 # The TeX Live parts Matplotlib's PGF backend and usetex need: XeLaTeX (its
 # default), pdfLaTeX and LuaLaTeX, fontspec, pgf, the Computer Modern and
-# Latin Modern fonts. util-linux brings prlimit and ipcrm.
+# Latin Modern fonts, and texlive-science for siunitx and physics, which plot
+# labels in the sciences lean on. util-linux brings prlimit and ipcrm.
 RUN echo "packages as of: ${PACKAGES_REFRESH:-local build}" \
     && apt-get update && apt-get install -y --no-install-recommends \
        texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-xetex texlive-luatex \
-       texlive-pictures texlive-fonts-recommended lmodern cm-super dvipng ghostscript fonts-dejavu-core \
+       texlive-pictures texlive-science texlive-fonts-recommended lmodern cm-super dvipng ghostscript fonts-dejavu-core \
        fontconfig libstdc++6 util-linux \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && kpsewhich siunitx.sty physics.sty pgf.sty fontspec.sty >/dev/null
 
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 RUN node --version
