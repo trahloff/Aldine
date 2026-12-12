@@ -26,6 +26,7 @@ import { noteEdit, editorOf, forgetBranch, activitySnapshot, backfillLastEdits }
 import type { ProjectActivity } from './db/types.js';
 import { db } from './db/index.js';
 import { listPlugins, pluginAssetPath } from './plugins.js';
+import { listThemes } from './themes.js';
 import { listAllTemplates, resolveTemplateSeed, type TemplateSeed } from './templates.js';
 import { warmVenueCache } from './catalog.js';
 import { PersonalRepoError, addPersonalRepo, loadPersonalRepos, personalLimit, personalStates, personalView, removePersonalRepo, startTemplateRepoRefresh, syncAllTemplateRepos, syncPersonalRepos, templateRepoStates, templateVisibleTo } from './templaterepos.js';
@@ -4281,6 +4282,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     reply.header('cache-control', 'no-store');
     return { job };
   });
+
+  // ---------- editor themes ----------
+  app.get('/api/themes', async () => ({ themes: listThemes() }));
 
   // ---------- plugins ----------
   // The AI fix runs on the server's key: without one its tab would only say

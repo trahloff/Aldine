@@ -1,0 +1,25 @@
+# One Dark.
+# Palette: Atom's One Dark syntax theme,
+# https://github.com/atom/atom/tree/master/packages/one-dark-syntax
+# License: MIT, https://github.com/atom/atom/blob/master/LICENSE.md
+name: One Dark
+kind: dark
+editor:
+  background: "#282c34"
+  foreground: "#abb2bf"
+  cursor: "#528bff"
+  selection: "#3e4451"
+  gutter-background: "#282c34"
+  gutter-foreground: "#636d83"
+  active-line: "rgba(153, 187, 255, 0.05)"
+  matching-bracket: "rgba(97, 175, 239, 0.25)"
+  search-match: "rgba(229, 192, 123, 0.3)"
+tokens:
+  command: "#c678dd"
+  comment: "#7f848e"
+  string: "#98c379"
+  number: "#d19a66"
+  label: "#e5c07b"
+  heading: "#e06c75"
+  link: "#61afef"
+  punctuation: "#56b6c2"

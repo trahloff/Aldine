@@ -70,6 +70,8 @@ export const config = {
   /** Built-in + user plugins */
   pluginsDir: process.env.PLUGINS_DIR || path.join(repoRoot, 'plugins'),
   templatesDir: process.env.TEMPLATES_DIR || path.join(repoRoot, 'templates'),
+  /** Editor colour themes, one YAML file each (docs/THEMES.md). */
+  themesDir: process.env.THEMES_DIR || path.join(repoRoot, 'themes'),
   /** Page-1 previews of the shipped templates, rendered before release (`npm run templates:previews`). */
   templatePreviewsDir: process.env.TEMPLATE_PREVIEWS_DIR || path.join(repoRoot, 'apps/server/assets/template-previews'),
   /**

@@ -951,6 +951,8 @@ export const api = {
   zoteroUnlink: (id: string) => req<{ ok: boolean }>(`/api/projects/${id}/zotero`, { method: 'DELETE' }),
 
   plugins: () => req<PluginManifest[]>('/api/plugins'),
+  /** Editor colour themes from the server's THEMES_DIR (docs/THEMES.md). */
+  themes: () => req<{ themes: unknown[] }>('/api/themes'),
 
   comments: (id: string, branch: string) => req<Comment[]>(`/api/projects/${id}/comments?branch=${encodeURIComponent(branch)}`),
   addComment: (id: string, body: { branch: string; file: string; anchor: { from: number; to: number; quote: string }; body: string; suggestion?: string; author?: string; mentions?: string[] }) =>

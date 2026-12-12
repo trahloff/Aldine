@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef } from 'react';
+import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, dropCursor, rectangularSelection, highlightSpecialChars, tooltips, Decoration, DecorationSet } from '@codemirror/view';
 import { EditorState, StateField, StateEffect, Compartment, Prec } from '@codemirror/state';
 import { indentOnInput, indentUnit, bracketMatching, foldGutter, syntaxHighlighting, defaultHighlightStyle } from '@codemirror/language';
@@ -35,6 +35,7 @@ import type { PresenceUser } from './Presence';
 import { useToast } from './Toast';
 import type { Text } from '@codemirror/state';
 import { safeStorage } from '../util/safeStorage';
+import { loadEditorThemes, sizeVars, themeVars, useEditorLook } from '../editorSettings';
 import { loadVim, vimIfLoaded, vimWrite } from '../editor/vim';
 import { diffGutter, setDiffBaseline, type DiffBaseline } from '../editor/diffGutter';
 import { splitLines } from '../editor/lineDiff';
@@ -336,6 +337,8 @@ const sameOutline = (a: OutlineEntry[], b: OutlineEntry[]) =>
 
 const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId, branch, filePath, rootFile, onUsers, onDocChanged, onStats, spellcheck = false, spellLang = '', onOutline, vim = false, onWrite, onAccessDenied, mode = 'source', identity, readOnly = false, onSync, onScope, onOpenComment, onCommentCaret, agentSeenAt = null, changeMarks = false, baselineVersion = 0, manualCommits = false, onFormat, onAgentWait, onPasteImage, diagnostics = NO_DIAGNOSTICS, diagnosticsRun, hiddenDiagnostics = NO_HIDDEN, onShowProblems, onFormatState, onTabLeaves }, ref) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const look = useEditorLook();
+  useEffect(() => { void loadEditorThemes(api.themes); }, []);
   /** The text a screen reader reads after the editor's name: how Tab behaves, and the way out. */
   const keysHint = `editor-keys${useId()}`;
   const viewRef = useRef<EditorView | null>(null);
@@ -1031,9 +1034,19 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     view.dispatch({ effects: ro.comp.reconfigure(readOnly ? readOnlyDoc(ro.ydoc) : []) });
   }, [readOnly]);
 
+  // Size and spacing change line heights without a resize CodeMirror would notice.
+  useEffect(() => { viewRef.current?.requestMeasure(); }, [look.fontSize, look.spacing]);
+
   return (
     <>
-      <div ref={hostRef} className="code-pane" data-testid="code-pane" />
+      <div
+        ref={hostRef}
+        className="code-pane"
+        data-testid="code-pane"
+        data-editor-theme={look.theme?.id}
+        data-editor-kind={look.theme?.kind}
+        style={{ ...(look.theme ? themeVars(look.theme) : {}), ...sizeVars(look.fontSize, look.spacing) } as CSSProperties}
+      />
       <p id={keysHint} hidden data-testid="editor-keys-hint">{vim
         ? 'Until you type or move the caret, Tab moves on. After that Tab indents. Press F6 to move focus out of the editor, to the next pane.'
         : 'Until you type or move the caret, Tab moves on. After that Tab indents; press Escape, then Tab, to move focus out of the editor. F6 moves to the next pane.'}</p>

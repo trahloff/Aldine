@@ -12,6 +12,14 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   (accents and case ignored), and the Person, Joined, Last seen, Projects,
   Compile and Storage headers sort the table; on a phone a menu offers the
   same orders. Accounts waiting for approval stay first (#474).
+- Editor colours, text size and line spacing (#301), in Settings → Editor
+  → Appearance and kept per browser. Six colour themes ship: Solarized
+  Light, Solarized Dark, Monokai, One Dark, Dracula and GitHub Light; the
+  default stays Aldine's own colours, which follow the light or dark
+  appearance. A theme repaints the text area in Source and Visual mode and
+  leaves the rest of the app alone. Each theme is one YAML file in `themes/`;
+  an operator adds their own with `THEMES_DIR`. The format is in
+  [docs/THEMES.md](docs/THEMES.md).
 - An image dragged from the desktop onto a `.tex` file opens the same dialog
   as a pasted one, proposing its own name in `figures/` (`my plot.png`
   becomes `figures/my-plot.png`), and the figure goes where it was dropped

@@ -11,6 +11,7 @@ import { ENGINES, texliveLabel } from '../util/engines';
 import { Appearance, APPEARANCES, setAppearance, useAppearance } from '../theme';
 import { chordConflict, chordFor, chordFromEvent, chordKeys, chordProblem, FIXED_KEYS, formatChord, isDefaultChord, sameChord, setChord, ShortcutId, SHORTCUTS, TYPESET_ENTER, useShortcutLabel } from '../util/shortcuts';
 import { SPELL_LANGS } from '../editor/spellcheck';
+import { DEFAULT_FONT_SIZE, DEFAULT_THEME, FONT_SIZES, loadEditorThemes, setEditorFontSize, setEditorSpacing, setEditorTheme, SPACINGS, useEditorLook, type Spacing } from '../editorSettings';
 
 interface Props {
   project: Pick<ProjectSummary, 'id' | 'name' | 'rootFile' | 'engine' | 'stopOnFirstError' | 'manualCommits' | 'agentSync' | 'isOwner' | 'remote' | 'pdfCheck' | 'pdfCheckDefault'>;
@@ -163,6 +164,8 @@ const PANES: { value: Pane; label: string; scope: string }[] = [
 export default function ProjectSettings({ project, files, mainDocs, autoTypeset, vim, spellcheck, spellLang, onToggleSpellcheck, onSetSpellLang, importNote, canConfigure = true, onClose, onShowTour, onRename, onSetRoot, onSetEngine, onSetStopOnFirstError, onSetManualCommits, onSetAgentSync, onSetPdfCheck, agentSyncOffered, onToggleAutoTypeset, onToggleVim, onOpenAccount, focus, readOnly = false, yourName, onSetYourName, viewOnly = false }: Props) {
   const [name, setName] = useState(project.name);
   const appearance = useAppearance();
+  const look = useEditorLook();
+  useEffect(() => { void loadEditorThemes(api.themes); }, []);
   const [compiler, setCompiler] = useState<CompilerInfo | null>(null);
   const [pane, setPane] = useState<Pane>(focus === 'shortcuts' ? 'shortcuts' : 'project');
   useEffect(() => { if (focus === 'shortcuts') setPane('shortcuts'); }, [focus]);
@@ -376,6 +379,46 @@ export default function ProjectSettings({ project, files, mainDocs, autoTypeset,
             onChange={(v) => setAppearance(v as Appearance)}
             testId="settings-theme"
             options={APPEARANCES.map((a) => ({ value: a.id, label: a.id === 'system' ? 'System' : a.label, testId: `settings-theme-${a.id}` }))}
+          />
+        </SettingsRow>
+        <SettingsRow label="Editor colours" htmlFor="settings-editor-theme" hint="The text area only; the rest of Aldine keeps its theme">
+          <select
+            id="settings-editor-theme"
+            className="input"
+            value={look.themeId}
+            onChange={(e) => setEditorTheme(e.target.value)}
+            data-testid="settings-editor-theme"
+          >
+            <option value={DEFAULT_THEME}>Aldine (follows the theme)</option>
+            {look.themes === null && look.themeId !== DEFAULT_THEME && <option value={look.themeId}>{look.theme?.name ?? 'Loading…'}</option>}
+            {(['light', 'dark'] as const).map((kind) => {
+              const list = (look.themes ?? []).filter((t) => t.kind === kind);
+              return list.length > 0 && (
+                <optgroup key={kind} label={kind === 'light' ? 'Light' : 'Dark'}>
+                  {list.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </optgroup>
+              );
+            })}
+          </select>
+        </SettingsRow>
+        <SettingsRow label="Text size" htmlFor="settings-editor-font-size">
+          <select
+            id="settings-editor-font-size"
+            className="input"
+            value={look.fontSize}
+            onChange={(e) => setEditorFontSize(Number(e.target.value))}
+            data-testid="settings-editor-font-size"
+          >
+            {FONT_SIZES.map((px) => <option key={px} value={px}>{px === DEFAULT_FONT_SIZE ? `${px} px (default)` : `${px} px`}</option>)}
+          </select>
+        </SettingsRow>
+        <SettingsRow label="Line spacing" labelId="settings-editor-spacing-label">
+          <Segmented
+            labelledBy="settings-editor-spacing-label"
+            value={look.spacing}
+            onChange={(v) => setEditorSpacing(v as Spacing)}
+            testId="settings-editor-spacing"
+            options={SPACINGS.map((sp) => ({ value: sp.id, label: sp.label, testId: `settings-editor-spacing-${sp.id}` }))}
           />
         </SettingsRow>
       </SettingsGroup>

@@ -1,0 +1,24 @@
+# Solarized Dark.
+# Palette: Solarized by Ethan Schoonover, https://ethanschoonover.com/solarized/
+# License: MIT, https://github.com/altercation/solarized/blob/master/LICENSE
+name: Solarized Dark
+kind: dark
+editor:
+  background: "#002b36"
+  foreground: "#93a1a1"
+  cursor: "#93a1a1"
+  selection: "#073642"
+  gutter-background: "#073642"
+  gutter-foreground: "#657b83"
+  active-line: "rgba(7, 54, 66, 0.6)"
+  matching-bracket: "rgba(147, 161, 161, 0.25)"
+  search-match: "rgba(181, 137, 0, 0.35)"
+tokens:
+  command: "#268bd2"
+  comment: "#657b83"
+  string: "#2aa198"
+  number: "#d33682"
+  label: "#b58900"
+  heading: "#cb4b16"
+  link: "#6c71c4"
+  punctuation: "#839496"

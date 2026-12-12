@@ -1893,6 +1893,42 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 @media (prefers-reduced-motion: reduce) { .cm-fold-marker { transition: none; } }
 /* a matching bracket: a tint, no box */
 .code-pane .cm-editor.cm-focused > .cm-scroller .cm-content .cm-matchingBracket { background: var(--accent-soft); outline: 0; }
+/* An editor colour theme (editorSettings.ts sets the --et-* values on the
+   pane) repaints the text area only: the find bar, tooltips and menus sit
+   outside .cm-scroller and keep the app's appearance. Visual's widgets read
+   the app variables, so they are remapped here rather than restyled. */
+.code-pane[data-editor-theme] .cm-scroller {
+  --bg-panel: var(--et-background);
+  --text: var(--et-foreground);
+  --text-2: var(--et-foreground-2);
+  --text-3: var(--et-foreground-3);
+  --selection: var(--et-selection);
+  --bg-hover: var(--et-active-line);
+  --bg-active: var(--et-active);
+  --bg-inset: var(--et-inset);
+  --hairline: var(--et-hairline);
+  --hairline-strong: var(--et-hairline-strong);
+  --accent: var(--et-accent);
+  --accent-text: var(--et-accent);
+  --accent-soft: var(--et-matching-bracket);
+  --find: var(--et-search-match);
+  --syn-command: var(--et-command);
+  --syn-comment: var(--et-comment);
+  --syn-string: var(--et-string);
+  --syn-value: var(--et-number);
+  --syn-number: var(--et-number);
+  --syn-label: var(--et-label);
+  --syn-heading: var(--et-heading);
+  --syn-link: var(--et-link);
+  --syn-punctuation: var(--et-punctuation);
+  background: var(--et-background);
+  color: var(--et-foreground);
+}
+.code-pane[data-editor-theme] .cm-editor { background: var(--et-background); }
+.code-pane[data-editor-kind="light"] .cm-scroller { color-scheme: light; }
+.code-pane[data-editor-kind="dark"] .cm-scroller { color-scheme: dark; }
+.code-pane[data-editor-theme] .cm-gutters { background: var(--et-gutter-background); color: var(--et-gutter-foreground); }
+.code-pane[data-editor-theme] .cm-cursor { border-left-color: var(--et-cursor); }
 /* the phone gives the text the width: no fold column (the outline folds the
    document), narrow numbers */
 @media (max-width: 640px) {
