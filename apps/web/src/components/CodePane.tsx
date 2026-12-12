@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef } from 'react';
-import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, rectangularSelection, highlightSpecialChars, tooltips, Decoration, DecorationSet } from '@codemirror/view';
+import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, dropCursor, rectangularSelection, highlightSpecialChars, tooltips, Decoration, DecorationSet } from '@codemirror/view';
 import { EditorState, StateField, StateEffect, Compartment, Prec } from '@codemirror/state';
 import { indentOnInput, indentUnit, bracketMatching, foldGutter, syntaxHighlighting, defaultHighlightStyle } from '@codemirror/language';
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
@@ -293,6 +293,8 @@ const sourceExtensions = [wrapIndent, enterAtBeginKey, bracketMatching()];
 const aldineTheme = EditorView.theme({
   '&': { backgroundColor: 'var(--bg-panel)', color: 'var(--text)' },
   '.cm-cursor': { borderLeftColor: 'var(--text)' },
+  // where dragged text lands: the caret's shape in the accent colour, so it is not mistaken for the caret
+  '.cm-dropCursor': { borderLeft: '2px solid var(--accent)' },
   '.cm-selectionBackground, &.cm-focused .cm-selectionBackground': { backgroundColor: 'var(--selection) !important' },
   // remote collaborator caret + always-visible name label (y-codemirror.next)
   '.cm-ySelectionCaret': { position: 'relative', borderLeftWidth: '1.5px', borderRightWidth: '1.5px', marginLeft: '-1px', marginRight: '-1px', boxSizing: 'border-box' },
@@ -685,6 +687,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
           highlightSpecialChars(),
           foldGutter({ markerDOM: foldMarker }),
           drawSelection(),
+          dropCursor(),
           EditorState.allowMultipleSelections.of(true),
           indentOnInput(),
           syntaxHighlighting(aldineHighlight),
