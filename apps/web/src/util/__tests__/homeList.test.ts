@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjectSummary } from '../../api';
 import {
+  addTag, allTags, cleanTag, hasTag, tagSuggestions, TAG_MAX_LENGTH, TAGS_MAX_PER_PROJECT,
   errorLabel, firstName, homeHref, homeReturn, initials, isUnread, matchSentence, matchesQuery, metaLine, ownerChipShown, parseShow, parseSort, pdfBranch,
   pdfOutputPath, projectHref, sectionsOf, sortProjects, trashLosses,
 } from '../homeList';
@@ -151,6 +152,8 @@ describe('the Home address', () => {
     expect(homeHref('all', '')).toBe('/');
     expect(homeHref('shared', 'grant draft')).toBe('/?show=shared&q=grant+draft');
     expect(homeHref('archived', '')).toBe('/?show=archived');
+    expect(homeHref('all', 'draft', 'PhD thesis')).toBe('/?q=draft&tag=PhD+thesis');
+    expect(homeHref('shared', '', null)).toBe('/?show=shared');
     expect(parseShow('archived', false)).toBe('archived');
   });
   it('returns only to a Home address', () => {
@@ -176,3 +179,44 @@ describe('trashLosses', () => {
   });
 });
 
+
+describe('tags', () => {
+  it('cleans a tag as the server does', () => {
+    expect(cleanTag('  grant \t proposal ')).toBe('grant proposal');
+  });
+
+  it('matches a tag in any case', () => {
+    expect(hasTag(p('a', { tags: ['Thesis'] }), 'thesis')).toBe(true);
+    expect(hasTag(p('a'), 'thesis')).toBe(false);
+  });
+
+  it('lists every tag once, first spelling, A to Z', () => {
+    expect(allTags([p('a', { tags: ['thesis', 'Grant'] }), p('b'), p('c', { tags: ['Thesis', 'alpha'] })])).toEqual(['alpha', 'Grant', 'thesis']);
+  });
+
+  it('adds a tag once, in the spelling the person already uses', () => {
+    expect(addTag(['a'], '  b ')).toEqual({ tags: ['a', 'b'] });
+    expect(addTag(['Thesis'], 'THESIS')).toEqual({ tags: ['Thesis'] });
+    expect(addTag([], 'phd', ['PhD'])).toEqual({ tags: ['PhD'] });
+    expect(addTag(['a'], '   ')).toEqual({ tags: ['a'] });
+  });
+
+  it('refuses a tag that is too long or one too many', () => {
+    expect('error' in addTag([], 'x'.repeat(TAG_MAX_LENGTH + 1))).toBe(true);
+    expect('error' in addTag([], 'x'.repeat(TAG_MAX_LENGTH))).toBe(false);
+    const full = Array.from({ length: TAGS_MAX_PER_PROJECT }, (_, i) => `t${i}`);
+    expect('error' in addTag(full, 'one more')).toBe(true);
+  });
+
+  it('suggests the person\'s other tags, those that start with the text first', () => {
+    const known = ['grant', 'Thesis', 'methods', 'thermal'];
+    expect(tagSuggestions(known, ['methods'], '')).toEqual(['grant', 'Thesis', 'thermal']);
+    expect(tagSuggestions(known, [], 'the')).toEqual(['Thesis', 'thermal']);
+    expect(tagSuggestions(known, ['thesis'], 'th')).toEqual(['thermal', 'methods']);
+  });
+
+  it('lets the search find a project by its tags', () => {
+    expect(matchesQuery(p('Paper', { tags: ['Grant proposal'] }), 'proposal')).toBe(true);
+    expect(matchesQuery(p('Paper', { tags: ['Grant proposal'] }), 'thesis')).toBe(false);
+  });
+});

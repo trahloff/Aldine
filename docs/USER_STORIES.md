@@ -20,7 +20,8 @@ default single-tenant deploy.
 ## Onboarding & projects (PROJ)
 
 *Automated in `01-home.spec.ts`; PROJ-3 in `20-blank-project.spec.ts`, PROJ-6
-in `21-zip-import.spec.ts`.*
+in `21-zip-import.spec.ts`, PROJ-8 in `107-project-tags.spec.ts` and
+`apps/server/test/project-tags.test.mjs`.*
 
 - **PROJ-1** — As a new visitor, I land on the home screen and see a first-run
   onboarding overlay that I can dismiss, and it stays dismissed on return.
@@ -36,6 +37,14 @@ in `21-zip-import.spec.ts`.*
   files and folder structure arrive intact.
 - **PROJ-7** — My project list shows all my projects with names and opens the
   right one on click.
+- **PROJ-8** — I tag projects from their "…" menu (Edit tags…, up to 10 tags
+  of up to 40 characters, my other tags offered as I type). The tags show
+  under each project; a tag chip over the list shows only the projects with
+  that tag (`?tag=` in the address, so Back returns to it), and the search
+  finds a project by its tags. The chip's "…" renames or deletes a tag on
+  all my projects. Tags are mine alone: someone the project is shared with
+  never sees them and has their own. They stay through archive, trash and
+  restore and go when the project is deleted for good.
 
 ## Templates (TPL)
 

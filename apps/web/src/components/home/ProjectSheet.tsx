@@ -293,8 +293,14 @@ export const ProjectSheet = memo(function ProjectSheet({ p, accounts, myId, now,
         {shown.who && <span className="sheet__who" title={meta.who ?? undefined} onClick={forward} aria-hidden={short || undefined}>{shown.who}&nbsp;</span>}
         <time className="sheet__when" dateTime={when} aria-hidden={short || undefined}>{shown.text}</time>
         {chips.length > 0 && <span className="visually-hidden">. {chips.map((c) => c.sr).join('. ')}</span>}
+        {!!p.tags?.length && <span className="visually-hidden">. Your tags: {p.tags.join(', ')}</span>}
       </p>
       {chips.length > 0 && <p className="sheet__chips" aria-hidden="true" onClick={forward}>{chips.map((c) => c.node)}</p>}
+      {!!p.tags?.length && (
+        <p className="sheet__tags" aria-hidden="true" title={p.tags.join(', ')} onClick={forward} data-testid={`project-tags-${p.id}`}>
+          {p.tags.map((t) => <span key={t} className="sheet__tag">{t}</span>)}
+        </p>
+      )}
     </li>
   );
 }, (a, b) => sameExceptNow(a, b) && (a.now === b.now || sheetMeta(a) === sheetMeta(b)));

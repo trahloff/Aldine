@@ -223,6 +223,85 @@
 /* segments as wide as their labels, the thumb 28px inside the 32px track */
 .home-filter .seg__btn { flex: none; }
 .home-filter__count { color: var(--text-3); font-size: var(--text-s); line-height: var(--lh-s); font-variant-numeric: tabular-nums; }
+/* the person's tags under the filter: one chip narrows the shelf, a second click on it widens it again */
+.home-tags { display: flex; align-items: flex-start; gap: 4px; min-width: 0; margin-top: 12px; }
+.home-tags__list { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.home-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 200px;
+  height: var(--control-s);
+  padding: 0 8px;
+  border-radius: var(--radius-s);
+  background: var(--bg-hover);
+  color: var(--text-2);
+  font-size: var(--text-s);
+  line-height: var(--lh-s);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-tag svg { flex: none; }
+.home-tag.is-active { background: var(--accent-soft); color: var(--accent-text); }
+.home-tag:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (hover: hover) and (pointer: fine) {
+  .home-tag:hover { background: var(--bg-active); color: var(--text); }
+  .home-tag.is-active:hover { background: var(--accent-soft); color: var(--accent-text); }
+}
+.home-tags__more { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--control-s); height: var(--control-s); border-radius: var(--radius-s); color: var(--text-2); }
+@media (hover: hover) and (pointer: fine) { .home-tags__more:hover { background: var(--bg-hover); color: var(--text); } }
+
+/* the Edit tags dialog */
+.tags-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--control-m);
+  margin-top: 12px;
+  padding: 2px 4px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  cursor: text;
+}
+.tags-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-halo); }
+.tags-field__input { flex: 1 1 96px; min-width: 96px; height: 20px; padding: 0 4px; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--text-m); outline: none; }
+.tags-field__input::placeholder { color: var(--text-3); opacity: 1; }
+.tag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+  height: 20px;
+  padding: 0 2px 0 6px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: var(--bg-hover);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-s);
+  line-height: var(--lh-s);
+}
+.tag-pill__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag-pill__remove { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 16px; height: 16px; padding: 0; border: 0; border-radius: var(--radius-xs); background: none; color: var(--text-2); cursor: pointer; }
+.tag-pill__remove:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.tag-pill--add { padding: 0 6px; color: var(--text-2); cursor: pointer; }
+@media (hover: hover) and (pointer: fine) {
+  .tag-pill__remove:hover { background: var(--bg-active); color: var(--text); }
+  .tag-pill--add:hover { background: var(--bg-active); color: var(--text); }
+}
+.tag-pill--add:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tags-hint { margin: 6px 0 0; font-size: var(--text-s); line-height: var(--lh-s); color: var(--text-3); }
+.tags-hint--error { color: var(--error); }
+.tags-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 12px; }
+.tags-suggest__label { margin-right: 4px; font-size: var(--text-s); line-height: var(--lh-s); color: var(--text-2); }
+
 .shelf-note { margin: 0 0 24px; font-size: var(--text-s); line-height: var(--lh-s); color: var(--text-2); }
 
 /* ---------- the shelf ---------- */
@@ -440,6 +519,10 @@
 .sheet__when { flex: none; }
 .sheet__chips { display: flex; gap: 4px; min-width: 0; margin: 6px 0 0; overflow: hidden; }
 .sheet__chips .btn { position: relative; z-index: 3; margin-left: -8px; }
+/* the person's own tags: quiet text under the chips, one line */
+.sheet__tags { position: relative; z-index: 2; display: flex; gap: 6px; min-width: 0; margin: 4px 0 0; overflow: hidden; white-space: nowrap; cursor: pointer; font-size: var(--text-xs); line-height: var(--lh-xs); color: var(--text-3); }
+.sheet__tag { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sheet__tag::before { content: '#'; opacity: 0.7; }
 
 .chip {
   display: inline-flex;
@@ -674,6 +757,10 @@
   .home-search__key { display: none; }
   .home-filter.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; margin: 12px 0 0; border-radius: var(--radius-m); }
   .home-filter .seg__btn { font-size: var(--text-m); }
+  /* one row that scrolls sideways under the filter, so a long tag list never pushes the shelf down */
+  .home-tags__list { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .home-tags__list::-webkit-scrollbar { display: none; }
+  .home-tag { flex: none; }
   .shelf__section { margin-top: 24px; }
   .shelf__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); justify-content: stretch; column-gap: var(--space-4); row-gap: 24px; }
   .sheet__link { margin-top: 8px; font-size: var(--text-m); line-height: var(--lh-m); }
@@ -685,6 +772,12 @@
 }
 
 @media (pointer: coarse) and (max-width: 640px) { .home-filter.seg { height: 44px; } }
+@media (pointer: coarse) {
+  .home-tag, .home-tags__more { height: 32px; }
+  .home-tags__more { width: 32px; }
+  .tag-pill__remove { width: 24px; height: 24px; }
+  .tag-pill { height: 28px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .sheet.is-leaving { transform: none; }
@@ -693,7 +786,8 @@
 @media (forced-colors: active) {
   .sheet__paper { border: 1px solid CanvasText; }
   .sheet:has(.sheet__link:focus-visible) .sheet__paper, .sheet:has([data-menu-open]) .sheet__paper { outline: 3px solid Highlight; outline-offset: 2px; }
-  .chip, .sheet__status, .sheet__more { border: 1px solid CanvasText; }
+  .chip, .sheet__status, .sheet__more, .home-tag, .tag-pill { border: 1px solid CanvasText; }
+  .home-tag.is-active { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .sheet__unread { forced-color-adjust: none; background: Highlight; }
   .shelf-page :is(.home-tool, .home-avatar, .home-sort, .split__main, .split__more, .home-bar__brand, .link-button, .seg__btn):focus-visible { outline: 2px solid Highlight; }
   /* the fill and shadow that mark the current place are gone here */

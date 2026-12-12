@@ -94,6 +94,8 @@ const MIGRATIONS = [
   `ALTER TABLE users ADD COLUMN comment_mail text;`,
   // The onboarding tour's seen-state (TourRecord as JSON).
   `ALTER TABLE users ADD COLUMN tour text;`,
+  // Each person's own tags on the projects of their list (a JSON array).
+  `ALTER TABLE project_opens ADD COLUMN tags text;`,
 ];
 
 /** What `PRAGMA user_version` holds once every migration ran. A file with
@@ -258,7 +260,10 @@ export class SqliteStore implements DataStore {
       await copy(() => 'usage.json', d.usage, (u) => this.addUsageSeconds(u.userId, u.month, u.seconds));
       await copy(() => 'connections.json', d.connections, (c) => this.setConnection(c.userId, c.provider, c.data));
       await copy(() => 'visits.json', d.visits, (v) => this.setProjectVisit(v));
-      await copy(() => 'opens.json', d.opens, (o) => this.setProjectOpen(o));
+      await copy(() => 'opens.json', d.opens, async (o) => {
+        await this.setProjectOpen(o);
+        if (o.tags?.length) await this.setProjectTags(o.userId, o.projectId, o.tags);
+      });
       await copy(() => 'activity.json', d.activity, async (a) => {
         if (a.lastEdit) await this.setLastEdit(a.projectId, a.lastEdit);
         for (const [branch, mark] of Object.entries(a.compile)) await this.setCompileMark(a.projectId, branch, mark);
@@ -606,7 +611,8 @@ export class SqliteStore implements DataStore {
 
   // ---- project list: opens ----
   private rowToOpen(r: Row): ProjectOpen {
-    return { userId: r.user_id, projectId: r.project_id, at: r.opened_at ?? null, branch: r.branch ?? null, hidden: !!r.hidden };
+    const tags = r.tags ? parse<string[]>(r.tags) : [];
+    return { userId: r.user_id, projectId: r.project_id, at: r.opened_at ?? null, branch: r.branch ?? null, hidden: !!r.hidden, ...(tags.length ? { tags } : {}) };
   }
   async listProjectOpens(userId: string): Promise<ProjectOpen[]> {
     return this.all(`SELECT * FROM project_opens WHERE user_id=?1`, userId).map((r) => this.rowToOpen(r));
@@ -622,6 +628,14 @@ export class SqliteStore implements DataStore {
       `INSERT INTO project_opens(user_id,project_id,opened_at,branch,hidden) VALUES(?1,?2,?3,?4,?5)
        ON CONFLICT(user_id,project_id) DO UPDATE SET opened_at=excluded.opened_at, branch=excluded.branch, hidden=excluded.hidden`,
       o.userId, o.projectId, o.at ?? null, o.branch ?? null, o.hidden ? 1 : 0,
+    );
+  }
+  async setProjectTags(userId: string, projectId: string, tags: string[]): Promise<void> {
+    if (!PROJECT_ID_RE.test(projectId)) throw new Error('bad project id');
+    this.run(
+      `INSERT INTO project_opens(user_id,project_id,hidden,tags) VALUES(?1,?2,0,?3)
+       ON CONFLICT(user_id,project_id) DO UPDATE SET tags=excluded.tags`,
+      userId, projectId, tags.length ? json(tags) : null,
     );
   }
   async deleteProjectOpen(userId: string, projectId: string): Promise<void> {

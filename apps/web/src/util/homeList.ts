@@ -31,13 +31,62 @@ export function parseShow(raw: string | null | undefined, accounts: boolean): Sh
   return 'all';
 }
 
-/** The Home address of a filter and a search: "/", "/?show=shared&q=grant". */
-export function homeHref(show: Show, query: string): string {
+/** The Home address of a filter, a search and a tag: "/", "/?show=shared&q=grant&tag=Thesis". */
+export function homeHref(show: Show, query: string, tag?: string | null): string {
   const p = new URLSearchParams();
   if (show !== 'all') p.set('show', show);
   if (query) p.set('q', query);
+  if (tag) p.set('tag', tag);
   const s = p.toString();
   return s ? `/?${s}` : '/';
+}
+
+/** The server's limits (projecttags.ts): characters in a tag, tags on a project. */
+export const TAG_MAX_LENGTH = 40;
+export const TAGS_MAX_PER_PROJECT = 10;
+
+/** A tag as the server stores it: trimmed, each run of whitespace one space. */
+export function cleanTag(raw: string): string {
+  return raw.replace(/\s+/gu, ' ').trim();
+}
+
+/** Tags are one tag in any case. */
+export function sameTag(a: string, b: string): boolean {
+  return a.toLocaleLowerCase('en') === b.toLocaleLowerCase('en');
+}
+
+/** The project carries `tag`, in any case. */
+export function hasTag(p: Pick<ProjectSummary, 'tags'>, tag: string): boolean {
+  return !!p.tags?.some((t) => sameTag(t, tag));
+}
+
+/** Every tag on the projects, each once in its first spelling, A to Z. */
+export function allTags(list: readonly Pick<ProjectSummary, 'tags'>[]): string[] {
+  const out: string[] = [];
+  for (const p of list) for (const t of p.tags ?? []) if (!out.some((o) => sameTag(o, t))) out.push(t);
+  return out.sort((a, b) => collator.compare(a, b));
+}
+
+/**
+ * `tags` with `raw` added, or why not. A tag the list has already is not
+ * added twice; one the person uses on other projects (`known`) keeps the
+ * spelling it has there.
+ */
+export function addTag(tags: readonly string[], raw: string, known: readonly string[] = []): { tags: string[] } | { error: string } {
+  const tag = cleanTag(raw);
+  if (!tag || tags.some((t) => sameTag(t, tag))) return { tags: [...tags] };
+  if ([...tag].length > TAG_MAX_LENGTH) return { error: `A tag can be at most ${TAG_MAX_LENGTH} characters.` };
+  if (tags.length >= TAGS_MAX_PER_PROJECT) return { error: `A project can have at most ${TAGS_MAX_PER_PROJECT} tags.` };
+  return { tags: [...tags, known.find((k) => sameTag(k, tag)) ?? tag] };
+}
+
+/** The person's tags to offer while they type `text`: not on the project yet, those that start with it first. */
+export function tagSuggestions(known: readonly string[], current: readonly string[], text: string): string[] {
+  const q = cleanTag(text).toLocaleLowerCase('en');
+  const open = known.filter((k) => !current.some((c) => sameTag(c, k)));
+  if (!q) return open;
+  const lower = (t: string) => t.toLocaleLowerCase('en');
+  return [...open.filter((t) => lower(t).startsWith(q)), ...open.filter((t) => !lower(t).startsWith(q) && lower(t).includes(q))];
 }
 
 /** Where the editor's back button returns to: the last Home address of this tab. */
@@ -84,11 +133,11 @@ export function isSharedWithMe(p: ProjectSummary): boolean {
   return !!p.ownerId && p.isOwner === false;
 }
 
-/** Every word of the query appears in the name, the owner's name or the branch the project opens on. */
+/** Every word of the query appears in the name, the owner's name, the branch the project opens on or the caller's tags. */
 export function matchesQuery(p: ProjectSummary, query: string): boolean {
   const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  const hay = [p.name, p.ownerName, p.opened?.branch].filter(Boolean).join(' ').toLocaleLowerCase();
+  const hay = [p.name, p.ownerName, p.opened?.branch, ...(p.tags ?? [])].filter(Boolean).join(' ').toLocaleLowerCase();
   return words.every((w) => hay.includes(w));
 }
 
