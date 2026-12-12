@@ -613,8 +613,8 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
     // Only a .tex file can be the main document, and the one that already is
     // needs no offer: project settings uses the same /\.tex$/i test.
     ...(onSetRoot && /\.tex$/i.test(path) && path !== rootFile ? [{ id: 'root', label: 'Set as main document', onSelect: () => onSetRoot(path), testId: 'file-menu-set-root' } as MenuEntry] : []),
-    { id: 'download', label: 'Download', testId: 'file-menu-download', onSelect: () => downloadFile(path) },
     { id: 'rename', label: 'Rename', testId: 'file-menu-rename', onSelect: () => startRename(path, false) },
+    { id: 'download', label: 'Download', testId: 'file-menu-download', onSelect: () => downloadFile(path) },
     { kind: 'separator' },
     { id: 'delete', label: 'Delete', danger: true, testId: 'file-menu-delete', onSelect: () => deleteFile(path) },
   ];
