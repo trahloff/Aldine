@@ -132,9 +132,9 @@ export interface CodePaneHandle {
   allowAgentWait(id: string): void;
   format(action: 'bold' | 'italic' | 'list' | { section: 1 | 2 | 3 | 4 }): void;
   getOutline(): OutlineEntry[];
-  /** Keyboard focus back to the text, the caret where it was. `tabLeaves`: focus the
-   *  person did not ask for (a page load), so Tab moves on, as after Escape, until
-   *  they type, move the caret or click in the text. */
+  /** Keyboard focus back to the text, the caret where it was. Focus that arrives without a
+   *  pointer already lets Tab move on until the person types, moves the caret or clicks;
+   *  `tabLeaves` does so too when the text had focus already (a page load). */
   focus(opts?: { tabLeaves?: boolean }): void;
   /** Visual mode: opens the formula editor or the table grid at the caret. 'source': a formula
    *  that edits only as source, which the caret is already in; null: neither is at the caret. */
@@ -370,8 +370,9 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
   >(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const undoRef = useRef<Y.UndoManager | null>(null);
-  /** Why Tab leaves the text (setTabFocusMode): an Escape nothing else used, or focus a page load put there. */
-  const tabOutRef = useRef<false | 'escape' | 'load'>(false);
+  /** Why Tab leaves the text (setTabFocusMode): an Escape nothing else used, or focus that
+   *  arrived without a pointer (a page load, Tab, a skip link, F6, a closed dialog). */
+  const tabOutRef = useRef<false | 'escape' | 'focus'>(false);
   const pendingEdits = useRef<Array<() => void>>([]);
 
   const applyRange = (view: EditorView, from: number, to: number, opts: RangeOptions) => {
@@ -504,11 +505,12 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     format(action) {
       const view = viewRef.current;
       if (!view) return;
+      // focus first: the edit after it is what makes Tab indent again
+      view.focus();
       if (action === 'bold') toggleStyle('bold')(view);
       else if (action === 'italic') toggleStyle('italic')(view);
       else if (action === 'list') toggleItemize(view);
       else setSectionLevel(action.section)(view);
-      view.focus();
     },
     getOutline() {
       const view = viewRef.current;
@@ -518,7 +520,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       const view = viewRef.current;
       if (!view) return;
       view.focus();
-      if (opts?.tabLeaves && view.hasFocus && !tabOutRef.current) { tabOutRef.current = 'load'; view.setTabFocusMode(true); }
+      if (opts?.tabLeaves && view.hasFocus && !tabOutRef.current) { tabOutRef.current = 'focus'; view.setTabFocusMode(true); }
     },
     editAtCursor() {
       const view = viewRef.current;
@@ -626,6 +628,15 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     const spellComp = new Compartment();
     const vimComp = new Compartment();
     tabOutRef.current = false;
+    // Whether the last press was a pointer on this pane: focus it brings keeps Tab for
+    // indenting, any other focus (a key, a skip link, F6, a closed dialog) starts with
+    // Tab moving on. Captured on the window, ahead of CodeMirror's own mousedown.
+    let pointerHere = false;
+    const onPointer = (e: Event) => { pointerHere = !!hostRef.current?.contains(e.target as Node); };
+    const onKey = () => { pointerHere = false; };
+    window.addEventListener('pointerdown', onPointer, true);
+    window.addEventListener('mousedown', onPointer, true);
+    window.addEventListener('keydown', onKey, true);
     const diffComp = new Compartment();
     const readOnlyComp = new Compartment();
     // Until the first sync the editor holds an empty document: an edit made to
@@ -751,9 +762,9 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
             },
           }),
           findPanel(),
-          // An Escape nothing else used makes Tab leave the text, and it stays so until focus
-          // goes, the text is edited, the caret moves or the text is clicked: CodeMirror's own
-          // two seconds are too short to hear the hint.
+          // An Escape nothing else used, or focus that came without a pointer, makes Tab leave
+          // the text, and it stays so until focus goes, the text is edited, the caret moves or
+          // the text is clicked: CodeMirror's own two seconds are too short to hear the hint.
           Prec.lowest(keymap.of([{
             key: 'Escape',
             run: (view) => {
@@ -771,6 +782,10 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
             },
             blur: (_e, view) => {
               if (tabOutRef.current) { tabOutRef.current = false; view.setTabFocusMode(false); }
+              return false;
+            },
+            focus: (_e, view) => {
+              if (!pointerHere && !tabOutRef.current) { tabOutRef.current = 'focus'; view.setTabFocusMode(true); }
               return false;
             },
           }),
@@ -919,6 +934,9 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     });
 
     return () => {
+      window.removeEventListener('pointerdown', onPointer, true);
+      window.removeEventListener('mousedown', onPointer, true);
+      window.removeEventListener('keydown', onKey, true);
       if (statsTimer) clearTimeout(statsTimer);
       if (outlineTimer) clearTimeout(outlineTimer);
       if (flashTimer.current) { clearTimeout(flashTimer.current); flashTimer.current = null; }

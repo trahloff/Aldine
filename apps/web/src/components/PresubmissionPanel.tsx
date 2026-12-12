@@ -309,7 +309,7 @@ export default function PresubmissionPanel({ project, branch, readOnly, onClose,
             aria-label="Venue to sign off for"
             data-testid="presub-signoff-venue"
           />
-          <button type="submit" className="btn" disabled={!venue.trim() || busy === 'signoff'} data-testid="presub-signoff-button" title="Adds “Checked for submission to …” to DECISIONS.md and commits it under your name">
+          <button type="submit" className="btn btn--primary" disabled={!venue.trim() || busy === 'signoff'} data-testid="presub-signoff-button" title="Adds “Checked for submission to …” to DECISIONS.md and commits it under your name">
             Sign off for submission
           </button>
         </form>
@@ -317,7 +317,7 @@ export default function PresubmissionPanel({ project, branch, readOnly, onClose,
 
       <div className="modal__row">
         <button className="btn" onClick={() => void load()} data-testid="presub-refresh">Check again</button>
-        <button className="btn btn--primary" onClick={onClose}>Close</button>
+        <button className="btn" onClick={onClose} data-testid="presub-close">Close</button>
       </div>
     </Modal>
   );

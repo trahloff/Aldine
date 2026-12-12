@@ -66,6 +66,14 @@ export function useBackdropDismiss(onClose: () => void) {
   };
 }
 
+/** A radio that Tab skips: its group has a checked radio, and it is not that one. */
+function uncheckedRadio(el: HTMLElement): boolean {
+  if (!(el instanceof HTMLInputElement) || el.type !== 'radio' || el.checked || !el.name) return false;
+  const group = el.form ? el.form.elements.namedItem(el.name) : null;
+  const radios = group instanceof RadioNodeList ? Array.from(group) : Array.from(document.getElementsByName(el.name));
+  return radios.some((r) => r instanceof HTMLInputElement && r.checked);
+}
+
 export default function Modal({ onClose, children, label, size = 'm', title, closeTestId, titleId: givenTitleId, headStart, tabs, sidebar, scrollKey, testId, className, initialFocus = 'first', dismissable = true }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -76,6 +84,9 @@ export default function Modal({ onClose, children, label, size = 'm', title, clo
   const leave = useExitGhost();
   const self = useRef(Symbol('modal'));
   const returnFocus = useRef<HTMLElement | null>(null);
+  // Read while rendering, before the commit: a field inside that autofocuses
+  // has taken focus by the time the effect below runs.
+  const [opener] = useState(() => (typeof document === 'undefined' ? null : document.activeElement as HTMLElement | null));
   // Callers pass an inline arrow, so onClose has a new identity on every parent
   // render. Read it through a ref and mount the effect ONCE: keyed on onClose it
   // would re-run whenever the parent re-renders (a compile tick, a presence
@@ -89,15 +100,18 @@ export default function Modal({ onClose, children, label, size = 'm', title, clo
   useEffect(() => {
     const id = self.current;
     openStack.push(id);
-    returnFocus.current = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
+    returnFocus.current = document.activeElement as HTMLElement | null;
     // focus the first focusable control, else the panel itself — without
     // scrolling: a long dialog's first control can sit in the sticky action
     // row at the bottom, and scrolling it into view opens the dialog at its end
-    // what Tab can reach: not a hidden pane's controls, nor a form folding away
+    // what Tab can reach: not a hidden pane's controls, nor a form folding away, nor
+    // a roving group's other items (tabindex -1) or a radio group's unchecked radios:
+    // with one of those last, the wrap at the end never fires and Tab leaves the dialog
     const focusables = () => Array.from(
       panel?.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])') ?? [],
-    ).filter((el) => !el.closest('[hidden], [inert]') && el.getClientRects().length > 0);
+    ).filter((el) => el.tabIndex >= 0 && !el.closest('[hidden], [inert]') && el.getClientRects().length > 0
+      && getComputedStyle(el).visibility !== 'hidden' && !uncheckedRadio(el));
     const chosen = typeof initialFocus === 'object' ? initialFocus.current : null;
     // never an inline link: a ring around a sentence's link reads as a selection
     const inline = (el: HTMLElement) => (el instanceof HTMLAnchorElement && !el.classList.contains('btn')) || el.classList.contains('text-link');
@@ -172,7 +186,10 @@ export default function Modal({ onClose, children, label, size = 'm', title, clo
       document.removeEventListener('keydown', onKey, true);
       document.removeEventListener('focusin', onFocusIn);
       document.removeEventListener('focusout', onFocusOut);
-      returnFocus.current?.focus?.();
+      // where focus was when the dialog mounted, else where it was when it rendered (a field
+      // inside that autofocused is gone by now; a menu item that opened it may be too)
+      const back = [returnFocus.current, opener].find((el) => el && el.isConnected && el !== document.body && !panel?.contains(el));
+      back?.focus?.();
     };
   }, []);
 

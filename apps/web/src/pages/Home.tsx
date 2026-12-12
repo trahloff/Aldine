@@ -41,7 +41,7 @@ import { useMediaQuery, prefersReducedMotion } from '../util/useMediaQuery';
 import { useFlip } from '../util/useFlip';
 import { isMac } from '../platform';
 import {
-  allTags, cleanTag, hasTag, sameTag, HOME_RETURN_KEY, homeHref, isSharedWithMe, trashLosses, matchSentence, matchesQuery, parseShow, parseSort, pdfBranch, pdfOutputPath, projectHref, sectionsOf, SORT_KEY, SORTS,
+  allTags, cleanTag, hasTag, sameTag, HOME_OPENED_KEY, HOME_RETURN_KEY, homeHref, isSharedWithMe, trashLosses, matchSentence, matchesQuery, parseShow, parseSort, pdfBranch, pdfOutputPath, projectHref, sectionsOf, SORT_KEY, SORTS,
   sortProjects, type ShelfSection, type Show, type SortKey,
 } from '../util/homeList';
 
@@ -836,6 +836,18 @@ export default function Home() {
     const el = linkFor(key);
     if (el) { setActiveKey(key); el.focus(); el.scrollIntoView({ block: 'nearest' }); }
   };
+
+  // Back from a project (its own button or the browser's): focus its card, where the
+  // person left the list, instead of letting it fall to the page.
+  const openedRef = useRef(safeSession.get(HOME_OPENED_KEY));
+  useEffect(() => {
+    const opened = openedRef.current;
+    if (!opened || !keys.includes(opened)) return;
+    openedRef.current = null;
+    safeSession.remove(HOME_OPENED_KEY);
+    const a = document.activeElement;
+    if (!a || a === document.body) focusKey(opened);
+  });
 
   const onItemKeyDown = (key: string) => (e: ReactKeyboardEvent<HTMLElement>) => {
     if (isGridKey(e.key) && !e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey) {

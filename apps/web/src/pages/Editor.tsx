@@ -72,7 +72,7 @@ import AccountSettings from '../components/AccountSettings';
 import { ENGINES } from '../util/engines';
 import { loadIgnored, saveIgnored, warningKey } from '../util/warnings';
 import { safeSession, safeStorage } from '../util/safeStorage';
-import { HOME_RETURN_KEY, homeReturn } from '../util/homeList';
+import { HOME_OPENED_KEY, HOME_RETURN_KEY, homeReturn } from '../util/homeList';
 import { lastOpenFile, rememberOpenFile } from '../util/openFile';
 import SyncStatus from '../components/SyncStatus';
 import type { SyncState } from '../editor/syncStatus';
@@ -238,6 +238,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const toast = useToast();
   const dialogs = useDialogs();
 
+  useEffect(() => { if (id) safeSession.set(HOME_OPENED_KEY, id); }, [id]);
+
   const [project, setProject] = useState<ProjectDetail | null>(null);
   useDocumentTitle(project?.name);
   const appearance = useAppearance();
@@ -397,6 +399,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const setIgnored = useCallback((keys: string[]) => { saveIgnored(id, keys); setIgnoredState(keys); }, [id]);
   // Scroll the log to its first error once the dialog has rendered.
   const logHit = useRef<HTMLElement>(null);
+  // the log opens with focus on its text, for the arrow keys to scroll; the switch below it
+  // changes a project setting with one Space
+  const logView = useRef<HTMLPreElement>(null);
   useEffect(() => {
     if (showLog) logHit.current?.scrollIntoView({ block: 'center' });
   }, [showLog]);
@@ -3929,10 +3934,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       )}
 
       {showLog && compile.result && (
-        <Modal onClose={() => setShowLog(false)} label="Typesetting log" size="l">
+        <Modal onClose={() => setShowLog(false)} label="Typesetting log" size="l" initialFocus={logView} testId="log-dialog">
           <div>
             <h2>Typesetting log</h2>
-            <pre className="logview" data-testid="log-view">{(() => {
+            <pre ref={logView} className="logview" tabIndex={0} aria-label="Log text" data-testid="log-view">{(() => {
               const log = compile.result.log || '(no log)';
               // Open at the first error, not at the pdfTeX banner: the reason
               // for opening the log is 300 lines below the top.
