@@ -979,7 +979,22 @@ fs.rmSync(tmp, { recursive: true, force: true });
 // ---- Postgres leg (only with TEST_DATABASE_URL) ----
 if (process.env.TEST_DATABASE_URL) {
   const { PgStore } = await import('../src/db/pg.ts');
-  await runSuite(new PgStore(process.env.TEST_DATABASE_URL), 'PgStore');
+  // Nodes booting together create the schema one at a time (advisory lock):
+  // concurrent CREATE OR REPLACE FUNCTION otherwise fails "tuple concurrently updated".
+  const nodes = Array.from({ length: 4 }, () => new PgStore(process.env.TEST_DATABASE_URL));
+  await Promise.all(nodes.map((n) => n.init()));
+  const pg = nodes.shift();
+  await Promise.all(nodes.map((n) => n.close()));
+  // An account and its addresses are written together or not at all.
+  const t = uniq();
+  await pg.createUser({ id: `pga-${t}`, email: `pga-${t}@example.com`, name: 'A', salt: 's', hash: 'h', createdAt: new Date().toISOString(), emails: [{ email: `shared-${t}@example.com`, addedAt: new Date().toISOString() }] });
+  let refused = '';
+  try {
+    await pg.createUser({ id: `pgb-${t}`, email: `pgb-${t}@example.com`, name: 'B', salt: 's', hash: 'h', createdAt: new Date().toISOString(), emails: [{ email: `shared-${t}@example.com`, addedAt: new Date().toISOString() }] });
+  } catch (err) { refused = err.message; }
+  eq(refused, 'An account with that email already exists', 'PgStore: an account whose further address is taken is refused');
+  eq(await pg.getUser(`pgb-${t}`), null, 'PgStore: and leaves no account behind');
+  await runSuite(pg, 'PgStore');
 } else {
   console.log('- PgStore: skipped (set TEST_DATABASE_URL to run the postgres leg)');
 }
