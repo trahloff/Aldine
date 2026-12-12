@@ -74,6 +74,9 @@ export interface AdminUserRow {
   lastSeenAt?: string;
   /** A password sign-up that has not confirmed its address yet. */
   emailPending: boolean;
+  /** Further addresses, oldest first; `confirmed` false while the link
+   *  sent to it was not followed (it counts for nothing until then). */
+  emails: Array<{ email: string; confirmed: boolean }>;
   /** Since when an administrator has had the account disabled. */
   disabledAt?: string;
   /** Created under ALDINE_SIGNUP=approval and not approved yet: disabled
@@ -143,6 +146,7 @@ async function rows(users: User[], now: number): Promise<AdminUserRow[]> {
     createdAt: u.createdAt,
     lastSeenAt: u.lastSeenAt,
     emailPending: !!u.emailPending,
+    emails: (u.emails ?? []).map((e) => ({ email: e.email, confirmed: !e.pending })),
     ...(u.disabledAt ? { disabledAt: u.disabledAt } : {}),
     awaitingApproval: auth.awaitingApproval(u),
     ...(u.signupNote ? { signupNote: u.signupNote } : {}),

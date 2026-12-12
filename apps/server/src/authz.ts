@@ -1,6 +1,6 @@
 import { ADMIN_EMAILS, AUTH_ENABLED, PublicUser, getUser } from './auth.js';
 import { ProjectMeta } from './store.js';
-import { normalizeEntry } from './invites.js';
+import { confirmedAddresses, normalizeEntry } from './invites.js';
 import { linkRoleFor, rolesOf, widerRole, type ShareRole } from './sharelinks.js';
 
 /**
@@ -17,11 +17,12 @@ export function isMember(meta: ProjectMeta, user: PublicUser | null): boolean {
   return entriesOf(meta, user).length > 0;
 }
 
-/** The share entries that name this user. An address nobody confirmed is
- *  whatever the person typed at sign-up, so it names nobody. */
+/** The share entries that name this user: its confirmed addresses, further
+ *  ones included, and its ORCID iD. An address nobody confirmed is whatever
+ *  the person typed, so it names nobody. */
 function entriesOf(meta: ProjectMeta, user: PublicUser): string[] {
-  const email = user.emailPending ? undefined : user.email?.toLowerCase();
-  return (meta.share?.collaborators ?? []).filter((c) => (email && c.toLowerCase() === email) || (user.orcid && c === user.orcid));
+  const addresses = new Set(user.guest ? [] : confirmedAddresses(user));
+  return (meta.share?.collaborators ?? []).filter((c) => addresses.has(c.toLowerCase()) || (user.orcid && c === user.orcid));
 }
 
 /** Members-only listing: what the Agent API's list_projects offers. A

@@ -139,7 +139,9 @@ Live collaboration, a recompile, and a SyncTeX jump, in one real recording (comp
   your own OpenID Connect provider (Keycloak, Authentik, Authelia, Pocket ID;
   [docs/OIDC.md](docs/OIDC.md)), or email/password (scrypt-hashed, revocable HTTP-only-cookie sessions);
   `ALDINE_SSO_ONLY=1` disables passwords entirely. Off by default
-  (single-tenant); the collab socket is access-checked.
+  (single-tenant); the collab socket is access-checked. People can add
+  further email addresses to their account and confirm them; sharing with
+  any of them shares with the account ([docs/OIDC.md](docs/OIDC.md#further-email-addresses)).
   `ALDINE_ADMIN_EMAILS=you@example.org` opens `/admin`: accounts, active
   users (7 / 30 days, editing now), projects, compile time, and per account
   disable, confirm address, password reset and delete. Never project content.

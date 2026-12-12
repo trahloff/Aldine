@@ -155,21 +155,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => { refresh(); }, []);
 
   // The server confirms only for the account the link was sent for, so this
-  // waits until someone is signed in. A confirmed account cannot tell whether
-  // the link was its own (the link's digest is gone once confirmed), so the
-  // notice covers a link meant for another account too; that link still
-  // works there, since nothing was spent.
+  // waits until someone is signed in. The link may be for the account's own
+  // address or a further one; only the server knows which. An account with
+  // nothing waiting cannot tell whether the link was its own (the link's
+  // digest is gone once confirmed), so the notice covers a link meant for
+  // another account too; that link still works there, since nothing was spent.
   useEffect(() => {
     if (!confirmToken || !user) return;
     const token = confirmToken;
     setConfirmToken(null);
     stripConfirmParam();
-    if (!user.emailPending) {
-      setEmailNotice({ tone: 'ok', text: `The address of the account you are signed in to${user.email ? ` (${user.email})` : ''} is already confirmed. If the link is for another account, sign out, open the link again and sign in to that account.` });
-      return;
-    }
     api.confirmEmail(token).then(
-      (r) => { setUser(r.user); setEmailNotice({ tone: 'ok', text: CONFIRMED }); },
+      (r) => {
+        setUser(r.user);
+        if (r.address === null) {
+          setEmailNotice({ tone: 'ok', text: `The address of the account you are signed in to${r.user.email ? ` (${r.user.email})` : ''} is already confirmed. If the link is for another account, sign out, open the link again and sign in to that account.` });
+        } else if (r.address && r.address !== r.user.email) {
+          setEmailNotice({ tone: 'ok', text: `${r.address} is confirmed. It signs in to this account, and projects and invitations sent to it are yours now.` });
+        } else {
+          setEmailNotice({ tone: 'ok', text: CONFIRMED });
+        }
+      },
       (err: any) => setEmailNotice({ tone: 'error', text: err.message }),
     );
   }, [confirmToken, user]);

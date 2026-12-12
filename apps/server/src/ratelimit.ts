@@ -159,6 +159,8 @@ export const loginLimiter = new RateLimiter('login', n(process.env.RL_LOGIN_BURS
 export const signInBackoff = new BackoffLimiter('signin', 5, 60);
 /** Confirmation links on request: 3 per account, then 1 / 10 min. */
 export const confirmResendLimiter = new RateLimiter('confirm-resend', 3, 1 / 600);
+/** Further addresses added to an account: 5, then 1 / 10 min. Each one mails a stranger's address. */
+export const addressLimiter = new RateLimiter('address-add', 5, 1 / 600);
 /** register: 5 accounts per client, refill 1 / 5min — bounds account-store spam. */
 export const registerLimiter = new RateLimiter('register', n(process.env.RL_REGISTER_BURST, 5), 1 / 300);
 /** AI fix: 20 burst, refill 1 / 12s (≈5/min sustained) — bounds LLM spend per client. */

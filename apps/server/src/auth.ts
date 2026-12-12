@@ -12,7 +12,7 @@ import { subkey } from './output-signing.js';
 import { SESSION_DAYS, firstExpiry, renewIfDue } from './sessions.js';
 import { avatarVersion, removeAvatar } from './avatars.js';
 import { removeAllPersonalRepos } from './templaterepos.js';
-import { recipientKeys, stateOf, isEmailAddress } from './invites.js';
+import { confirmedAddresses, recipientKeys, stateOf, isEmailAddress } from './invites.js';
 
 /** A provider's name for use inside a sentence ("sign in with single sign-on"). */
 const providerLabel = (id: string) => {
@@ -135,15 +135,34 @@ export type { User } from './db/types.js';
 /** `commentMail`: 'off' when the person turned off mention and assignment
  *  emails. Like `commitEmail`, only for the person themself. */
 /** `tour`: how far the person got through the onboarding tour; only for the person themself. */
-export interface PublicUser { id: string; email: string | null; name: string; provider?: string; orcid?: string; emailPending?: true; avatar?: string; commitEmail?: string; commentMail?: 'off'; tour?: TourRecord; guest?: true }
+/** `emails`: the account's confirmed further addresses (lowercased). Share
+ *  entries and invitations naming one are the account's; only for the person
+ *  themself and the checks their requests meet. */
+export interface PublicUser { id: string; email: string | null; name: string; provider?: string; orcid?: string; emailPending?: true; emails?: string[]; avatar?: string; commitEmail?: string; commentMail?: 'off'; tour?: TourRecord; guest?: true }
 
 /** Session and OAuth-state cookies get the Secure flag when the deployment is HTTPS. */
 export const SECURE_COOKIES = (process.env.ALDINE_PUBLIC_URL || '').startsWith('https') || process.env.COOKIE_SECURE === '1';
 
 export function pub(u: User): PublicUser {
   const avatar = avatarVersion(u.id);
-  return { id: u.id, email: u.email, name: u.name, provider: u.provider, orcid: orcidOf(u), ...(u.emailPending ? { emailPending: true as const } : {}), ...(avatar ? { avatar } : {}), ...(u.commitEmail ? { commitEmail: u.commitEmail } : {}), ...(u.commentMail === 'off' ? { commentMail: 'off' as const } : {}), ...(u.tour ? { tour: u.tour } : {}) };
+  const emails = confirmedExtras(u);
+  return { id: u.id, email: u.email, name: u.name, provider: u.provider, orcid: orcidOf(u), ...(u.emailPending ? { emailPending: true as const } : {}), ...(emails.length ? { emails } : {}), ...(avatar ? { avatar } : {}), ...(u.commitEmail ? { commitEmail: u.commitEmail } : {}), ...(u.commentMail === 'off' ? { commentMail: 'off' as const } : {}), ...(u.tour ? { tour: u.tour } : {}) };
 }
+/** The account's further addresses that are confirmed. */
+export const confirmedExtras = (u: Pick<User, 'emails'>): string[] => (u.emails ?? []).filter((e) => !e.pending).map((e) => e.email);
+/** Every confirmed address of the account, its own first (confirmedAddresses). */
+export const addressesOf = (u: User): string[] => confirmedAddresses({ email: u.email, ...(u.emailPending ? { emailPending: true as const } : {}), emails: confirmedExtras(u) });
+
+/**
+ * The account an address belongs to: the one that has it as its address
+ * (confirmed or not, as sign-up has always treated it), else the one that has
+ * it as a confirmed further address. A further address still pending belongs
+ * to nobody.
+ */
+export async function findAccountByAddress(emailLower: string): Promise<User | null> {
+  return (await db().findUserByEmail(emailLower)) ?? db().findUserByExtraEmail(emailLower);
+}
+
 /** The ORCID iD behind an `orcid:…` subject, for display and author metadata. */
 export function orcidOf(u: { subject?: string }): string | undefined {
   return u.subject?.startsWith('orcid:') ? u.subject.slice('orcid:'.length) : undefined;
@@ -229,7 +248,7 @@ async function createAccount(email: string | null, password: string, name?: stri
   if (email === null && !(provider && subject)) throw new Error('Enter a valid email address');
   if (email !== null && !isEmailAddress(email)) throw new Error('Enter a valid email address');
   if (!provider && password.length < 8) throw new Error('Password must be at least 8 characters');
-  if (email !== null && await db().findUserByEmail(email)) throw new Error('An account with that email already exists');
+  if (email !== null && await findAccountByAddress(email)) throw new Error('An account with that email already exists');
   const salt = crypto.randomBytes(16).toString('hex');
   // Anyone can type any address at sign-up; a provider vouches for its own.
   const confirm = provider ? null : newConfirmation();
@@ -259,35 +278,177 @@ async function createAccount(email: string | null, password: string, name?: stri
 export async function reissueConfirmation(userId: string, keepEarlier = false): Promise<{ token: string; user: PublicUser } | null> {
   const user = await db().getUser(userId);
   if (!user?.emailPending || !user.email) return null;
+  const c = nextConfirmation(user.emailPending, keepEarlier);
+  await db().setEmailPending(user.id, c.pending);
+  return { token: c.token, user: pub(user) };
+}
+
+/** A new link replacing `current`, which keeps working too when
+ *  `keepEarlier` (with its own earlier links, up to EARLIER_LINKS). */
+function nextConfirmation(current: EmailPending, keepEarlier: boolean): { token: string; pending: EmailPending } {
   const c = newConfirmation();
   if (keepEarlier) {
     const now = Date.now();
-    const { earlier = [], ...current } = user.emailPending;
-    const live = [{ hash: current.hash, expiresAt: current.expiresAt }, ...earlier].filter((l) => Date.parse(l.expiresAt) > now);
+    const { earlier = [], ...latest } = current;
+    const live = [{ hash: latest.hash, expiresAt: latest.expiresAt }, ...earlier].filter((l) => Date.parse(l.expiresAt) > now);
     if (live.length) c.pending.earlier = live.slice(0, EARLIER_LINKS);
   }
-  await db().setEmailPending(user.id, c.pending);
-  return { token: c.token, user: pub(user) };
+  return c;
+}
+
+const LINK_FAILED = 'This confirmation link has expired, was replaced by a newer one, or belongs to another account.';
+
+/** `token` is one of the unexpired links of `p`. */
+function linkMatches(p: EmailPending, token: string): boolean {
+  if (!token) return false;
+  const b = Buffer.from(tokenDigest(token), 'hex');
+  return [p, ...(p.earlier || [])].some((l) => {
+    const a = Buffer.from(l.hash, 'hex');
+    return a.length === b.length && crypto.timingSafeEqual(a, b) && Date.parse(l.expiresAt) > Date.now();
+  });
 }
 
 /** Confirm the address of `userId` (the signed-in account) with the link's
  *  secret. Confirming an address already confirmed is not an error. */
 export async function confirmEmail(userId: string, token: string): Promise<PublicUser> {
+  return (await confirmAddress(userId, token)).user;
+}
+
+/**
+ * Confirm, with the link's secret, the address of `userId` (the signed-in
+ * account) that the link was sent to: the account's own address or a
+ * further one. `address`: the one confirmed now; null when nothing on the
+ * account waited for a link, which is not an error. A further address that
+ * another account took meanwhile stays unconfirmed.
+ */
+export async function confirmAddress(userId: string, token: string): Promise<{ user: PublicUser; address: string | null }> {
   const user = await db().getUser(userId);
   if (!user) throw new Error('User not found');
+  const waiting = (user.emails ?? []).filter((e) => e.pending);
   const p = user.emailPending;
-  if (!p) return pub(user);
-  const b = Buffer.from(tokenDigest(token), 'hex');
-  const matches = (l: { hash: string; expiresAt: string }) => {
-    const a = Buffer.from(l.hash, 'hex');
-    return a.length === b.length && crypto.timingSafeEqual(a, b) && Date.parse(l.expiresAt) > Date.now();
-  };
-  if (!token || ![p, ...(p.earlier || [])].some(matches)) {
-    throw new Error('This confirmation link has expired, was replaced by a newer one, or belongs to another account.');
+  if (!p && !waiting.length) return { user: pub(user), address: null };
+  if (p && linkMatches(p, token)) {
+    await db().setEmailPending(user.id, null);
+    delete user.emailPending;
+    return { user: pub(user), address: user.email };
   }
-  await db().setEmailPending(user.id, null);
-  delete user.emailPending;
-  return pub(user);
+  const extra = waiting.find((e) => linkMatches(e.pending!, token));
+  if (!extra) throw new Error(LINK_FAILED);
+  const r = await db().confirmUserEmail(user.id, extra.email);
+  if (r === 'taken') {
+    // Said only to whoever holds a link mailed to the address. A password
+    // sign-up nobody confirmed is reclaimed with a reset to the address:
+    // following it proves the address and opens that account, which can be
+    // deleted from its Account settings.
+    const holder = await db().findUserByEmail(extra.email);
+    if (holder && holder.id !== user.id && holder.emailPending && hasPassword(holder)) {
+      throw new Error(`Someone signed up with ${extra.email} and never confirmed it. If the address is yours, use “Forgot password” on the sign-in page with ${extra.email}: the reset link proves the address and opens that account, which you can delete in its Account settings. Then send a new link for ${extra.email} here.`);
+    }
+    throw new Error(`Another account has ${extra.email} by now, so it cannot be added to yours. Remove it from your addresses.`);
+  }
+  if (r === 'missing') throw new Error(LINK_FAILED);
+  return { user: pub((await db().getUser(user.id)) ?? user), address: extra.email };
+}
+
+// ---------- further addresses (Account settings, Email addresses) ----------
+
+/** Further addresses one account may have besides its own. */
+export const MAX_EXTRA_EMAILS = 10;
+/** Longest address RFC 5321 lets through a mail path. */
+const ADDRESS_MAX = 254;
+
+export const FURTHER_SSO_ONLY = 'This server signs in with single sign-on only, so an account keeps the one address its provider gives it.';
+
+/** One address of the account as Account settings lists it. */
+export interface AddressInfo { email: string; primary: boolean; confirmed: boolean; addedAt?: string }
+
+export async function listAddresses(userId: string): Promise<AddressInfo[]> {
+  const user = await db().getUser(userId);
+  if (!user) throw new Error('User not found');
+  return [
+    ...(user.email ? [{ email: user.email, primary: true, confirmed: !user.emailPending }] : []),
+    ...(user.emails ?? []).map((e) => ({ email: e.email, primary: false, confirmed: !e.pending, addedAt: e.addedAt })),
+  ];
+}
+
+/**
+ * Add a further address to the account, unconfirmed until the person follows
+ * the link `token` names. The caller checks it is the account's owner first
+ * (confirmIdentity): a confirmed further address signs in and gets reset
+ * links. An address another account has is refused in sign-up's own words,
+ * so this says no more about who has an account than sign-up does.
+ */
+export async function addAddress(userId: string, raw: unknown): Promise<{ token: string; email: string }> {
+  // Further addresses sign in with the password and take reset links, neither
+  // of which exists here; and registration, which is off, is all that may
+  // say whether an address has an account.
+  if (SSO_ONLY) throw new Error(FURTHER_SSO_ONLY);
+  const user = await db().getUser(userId);
+  if (!user) throw new Error('User not found');
+  if (!user.email) throw new Error('Your account has no email address, so it cannot add further ones.');
+  if (user.emailPending) throw new Error(`Confirm ${user.email} first, then add further addresses.`);
+  const email = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (!email || email.length > ADDRESS_MAX || !isEmailAddress(email)) throw new Error('Enter a valid email address');
+  if (email === user.email || user.emails?.some((e) => e.email === email)) throw new Error('That address is on your account already.');
+  if ((user.emails?.length ?? 0) >= MAX_EXTRA_EMAILS) throw new Error(`An account has at most ${MAX_EXTRA_EMAILS} further addresses. Remove one first.`);
+  const holder = await findAccountByAddress(email);
+  if (holder && holder.id !== user.id) throw new Error('An account with that email already exists');
+  const c = newConfirmation();
+  if (!(await db().addUserEmail(user.id, email, c.pending, new Date().toISOString()))) throw new Error('That address is on your account already.');
+  return { token: c.token, email };
+}
+
+/** A new link for a further address still unconfirmed; null when it is
+ *  confirmed already. `keepEarlier` as for reissueConfirmation. */
+export async function reissueAddressConfirmation(userId: string, raw: string, keepEarlier = false): Promise<{ token: string; email: string } | null> {
+  const user = await db().getUser(userId);
+  if (!user) throw new Error('User not found');
+  const email = raw.trim().toLowerCase();
+  const e = user.emails?.find((x) => x.email === email);
+  if (!e) throw new Error('That address is not on your account.');
+  if (!e.pending) return null;
+  const c = nextConfirmation(e.pending, keepEarlier);
+  if (!(await db().setUserEmailPending(user.id, email, c.pending))) return null;
+  return { token: c.token, email };
+}
+
+/** Take a further address off the account. Projects shared with it, and
+ *  invitations to it, are no longer the account's; a reset link that may
+ *  have gone to it stops working. Returns whether it was confirmed: the
+ *  caller then ends the account's collab sockets (account.ts endSockets),
+ *  whose reconnect checks access afresh. */
+export async function removeAddress(userId: string, raw: string): Promise<boolean> {
+  const user = await db().getUser(userId);
+  if (!user) throw new Error('User not found');
+  const email = raw.trim().toLowerCase();
+  if (email === user.email) throw new Error('This is your primary address. Make another address primary first.');
+  const e = user.emails?.find((x) => x.email === email);
+  if (!e || !(await db().removeUserEmail(user.id, email))) throw new Error('That address is not on your account.');
+  // Reset links do not record their address; every open one goes.
+  if (!e.pending) await db().deleteResetsForUser(user.id);
+  return !e.pending;
+}
+
+/**
+ * Make a confirmed further address the account's address: where its mail
+ * goes, and what ALDINE_ADMIN_EMAILS and the runner list are compared with.
+ * The old address stays as a confirmed further one. Not for an account
+ * created by single sign-on, whose address its provider manages.
+ */
+export async function makePrimaryAddress(userId: string, raw: string): Promise<PublicUser> {
+  const user = await db().getUser(userId);
+  if (!user) throw new Error('User not found');
+  const email = raw.trim().toLowerCase();
+  if (user.provider) throw new Error(`This account signs in with ${providerLabel(user.provider)}, which manages its primary address.`);
+  if (email === user.email) return pubFull(user);
+  const e = user.emails?.find((x) => x.email === email);
+  if (!e) throw new Error('That address is not on your account.');
+  if (e.pending || user.emailPending) throw new Error(`Confirm ${e.pending ? email : user.email} first, then make it primary.`);
+  if (!(await db().makePrimaryEmail(user.id, email))) throw new Error(`Confirm ${email} first, then make it primary.`);
+  // Access is unchanged (both addresses stay confirmed); reset links issued
+  // before the change go, as the mail they went to is no longer where mail goes.
+  await db().deleteResetsForUser(user.id);
+  return pubFull((await db().getUser(user.id)) ?? user);
 }
 
 /**
@@ -378,7 +539,7 @@ export async function admittedByInvitation(keys: string[]): Promise<boolean> {
  *  invitation admits. An address still pending counts for neither. */
 async function approvesItself(u: User): Promise<boolean> {
   if (adminByAddress(u)) return true;
-  return admittedByInvitation(recipientKeys({ email: u.email, orcid: orcidOf(u), ...(u.emailPending ? { emailPending: true as const } : {}) }));
+  return admittedByInvitation(recipientKeys({ email: u.email, orcid: orcidOf(u), ...(u.emailPending ? { emailPending: true as const } : {}), emails: confirmedExtras(u) }));
 }
 
 /** An account that waits but approvesItself (its address was confirmed, put
@@ -423,7 +584,7 @@ export async function login(email: string, password: string): Promise<PublicUser
  *  confirm its address with, and the password proves the account as a
  *  session would. `emailConfirmed`: the link was used here. */
 export async function passwordSignIn(email: string, password: string, confirmToken?: string): Promise<{ user: PublicUser; emailConfirmed: boolean }> {
-  const user = await db().findUserByEmail(email.trim().toLowerCase());
+  const user = await findAccountByAddress(email.trim().toLowerCase());
   if (!user || user.provider || !user.hash || !(await verifyPassword(password, user))) throw new Error('Incorrect email or password');
   let emailConfirmed = false;
   if (confirmToken && user.emailPending && awaitingApproval(user)) {
@@ -464,7 +625,7 @@ export async function findOrCreateOAuth(profile: OAuthProfile, provider: string)
       // An account created while the IdP had no verified address for the
       // person takes the first one it reports. An address already on the
       // account is kept: project invites and shares are matched by it.
-      if (!bySubject.email && email && !(await db().findUserByEmail(email))) {
+      if (!bySubject.email && email && !(await findAccountByAddress(email))) {
         bySubject.email = email;
         await db().updateUser(bySubject).catch(() => { bySubject.email = null; });
       }
@@ -479,6 +640,14 @@ export async function findOrCreateOAuth(profile: OAuthProfile, provider: string)
     }
   }
   const existing = email ? await db().findUserByEmail(email) : null;
+  // A further address never links a provider's identity to an account: the
+  // provider did not create that account, and the person connects one
+  // explicitly from Sign-in methods. Nor may it start a second account.
+  const holder = !existing && email ? await db().findUserByExtraEmail(email) : null;
+  if (holder) {
+    const how = holder.provider ? `sign in with ${providerLabel(holder.provider)}` : hasPassword(holder) ? 'sign in with your password' : 'sign in the way you usually do';
+    throw new Error(`An account with this email already exists — ${how} instead.`);
+  }
   if (existing) {
     if (existing.provider !== provider) {
       const how = existing.provider ? `sign in with ${providerLabel(existing.provider)}` : 'sign in with your password';
@@ -722,10 +891,13 @@ export async function changePassword(userId: string, current: string, next: stri
 }
 
 /** Create a reset token. Returns {token} for self-host relay; caller may also email it. */
-export async function requestReset(email: string): Promise<{ token: string; user: PublicUser } | null> {
-  const user = await db().findUserByEmail(email.trim().toLowerCase());
-  if (!user || user.provider) return null; // do not leak which emails exist
-  return { token: await newReset(user.id), user: pub(user) };
+/** `to`: the address asked for, the account's or a confirmed further one;
+ *  the link goes there, as it proves the person reads that mailbox. */
+export async function requestReset(email: string): Promise<{ token: string; user: PublicUser; to: string } | null> {
+  const to = email.trim().toLowerCase();
+  const user = await findAccountByAddress(to);
+  if (!user || !hasPassword(user)) return null; // do not leak which emails exist
+  return { token: await newReset(user.id), user: pub(user), to };
 }
 
 async function newReset(userId: string): Promise<string> {
@@ -1042,7 +1214,7 @@ function entryFor(entry: string, user: User): string | null {
 export async function trustedDevice(cookieHeader: string | undefined, email: string): Promise<string | null> {
   const entries = deviceEntries(cookieHeader);
   if (!entries.length) return null;
-  const user = await db().findUserByEmail(email.trim().toLowerCase());
+  const user = await findAccountByAddress(email.trim().toLowerCase());
   if (!user || user.provider || !user.hash) return null;
   for (const entry of entries) {
     const nonce = entryFor(entry, user);

@@ -4,7 +4,7 @@ import { PROJECT_ID_RE } from '../util.js';
 import { LINK_UNSUPPORTED, replaceFileDurable, writeFileSynced } from '../durable.js';
 import { PRE_RENEWAL_SESSION_MS } from './types.js';
 import { isStoredDigest, lookupKeys, storedSecret } from './secrets.js';
-import type { DataStore, User, EmailPending, SessionRow, ResetRow, TokenRecord, ProjectMeta, ProjectVisit, ProjectOpen, ProjectActivity, LastEdit, CompileMark, Comment, OAuthClient, RefreshTokenRecord, Invitation, SignInLink } from './types.js';
+import type { DataStore, User, EmailPending, ConfirmEmailResult, SessionRow, ResetRow, TokenRecord, ProjectMeta, ProjectVisit, ProjectOpen, ProjectActivity, LastEdit, CompileMark, Comment, OAuthClient, RefreshTokenRecord, Invitation, SignInLink } from './types.js';
 
 /** The top-level files, beside meta/ and comments/. */
 const FLAT_FILES = ['users.json', 'sessions.json', 'resets.json', 'tokens.json', 'usage.json', 'connections.json', 'oauth_clients.json', 'refresh_tokens.json', 'visits.json', 'opens.json', 'activity.json', 'invitations.json', 'sign_in_links.json'];
@@ -282,7 +282,7 @@ export class JsonStore implements DataStore {
     // Enforce email-uniqueness like Postgres' UNIQUE(email): this read-check-write
     // is synchronous (no await), so it closes the register() TOCTOU race that two
     // interleaved sign-ups would otherwise slip through on the JSON backend.
-    if (u.email && Object.values(m).some((x) => x.email === u.email && x.id !== u.id)) {
+    if (u.email && Object.values(m).some((x) => x.id !== u.id && (x.email === u.email || !!x.emails?.some((e) => !e.pending && e.email === u.email)))) {
       throw new Error('An account with that email already exists');
     }
     if (u.subject && Object.values(m).some((x) => x.subject === u.subject && x.id !== u.id)) {
@@ -300,6 +300,13 @@ export class JsonStore implements DataStore {
     const disabledAt = m[u.id].disabledAt;
     if (disabledAt) next.disabledAt = disabledAt;
     else delete next.disabledAt;
+    const emails = m[u.id].emails;
+    if (emails?.length) next.emails = emails;
+    else delete next.emails;
+    // An address is changed here only when nobody else has it confirmed.
+    if (next.email && next.email !== m[u.id].email && Object.values(m).some((x) => x.id !== u.id && !!x.emails?.some((e) => !e.pending && e.email === next.email))) {
+      throw new Error('An account with that email already exists');
+    }
     m[u.id] = next;
     this.write(this.usersPath, m);
   }
@@ -339,6 +346,56 @@ export class JsonStore implements DataStore {
     if (pending) m[id].emailPending = this.clone(pending);
     else delete m[id].emailPending;
     this.write(this.usersPath, m);
+  }
+  async addUserEmail(userId: string, email: string, pending: EmailPending, addedAt: string) {
+    const m = this.users();
+    const u = m[userId];
+    if (!u || u.email === email || u.emails?.some((e) => e.email === email)) return false;
+    u.emails = [...(u.emails ?? []), { email, addedAt, pending: this.clone(pending) }];
+    this.write(this.usersPath, m);
+    return true;
+  }
+  async setUserEmailPending(userId: string, email: string, pending: EmailPending) {
+    const m = this.users();
+    const e = m[userId]?.emails?.find((x) => x.email === email);
+    if (!e?.pending) return false;
+    e.pending = this.clone(pending);
+    this.write(this.usersPath, m);
+    return true;
+  }
+  async confirmUserEmail(userId: string, email: string): Promise<ConfirmEmailResult> {
+    const m = this.users();
+    const e = m[userId]?.emails?.find((x) => x.email === email);
+    if (!e) return 'missing';
+    if (Object.values(m).some((x) => x.id !== userId && (x.email === email || !!x.emails?.some((o) => !o.pending && o.email === email)))) return 'taken';
+    if (e.pending) {
+      delete e.pending;
+      this.write(this.usersPath, m);
+    }
+    return 'ok';
+  }
+  async removeUserEmail(userId: string, email: string) {
+    const m = this.users();
+    const u = m[userId];
+    if (!u?.emails?.some((e) => e.email === email)) return false;
+    const rest = u.emails.filter((e) => e.email !== email);
+    if (rest.length) u.emails = rest;
+    else delete u.emails;
+    this.write(this.usersPath, m);
+    return true;
+  }
+  async makePrimaryEmail(userId: string, email: string) {
+    const m = this.users();
+    const u = m[userId];
+    const e = u?.emails?.find((x) => x.email === email);
+    if (!u || !e || e.pending || !u.email || u.emailPending) return false;
+    u.emails = [...u.emails!.filter((x) => x.email !== email), { email: u.email, addedAt: new Date().toISOString() }];
+    u.email = email;
+    this.write(this.usersPath, m);
+    return true;
+  }
+  async findUserByExtraEmail(email: string) {
+    return this.clone(Object.values(this.users()).find((u) => !!u.emails?.some((e) => !e.pending && e.email === email)) || null);
   }
   async getUser(id: string) { return this.clone(this.users()[id] || null); }
   async findUserByEmail(email: string) { return this.clone(Object.values(this.users()).find((u) => u.email === email) || null); }

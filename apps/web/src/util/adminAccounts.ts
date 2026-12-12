@@ -19,12 +19,12 @@ export const accountName = (u: AdminUserRow): string => (u.email ? `${u.name} ($
 /** Lower case without accents, so "jose" finds "José". */
 const fold = (s: string): string => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
 
-/** The accounts whose name or address holds every word of `query`, in their order. */
+/** The accounts whose name or addresses (further ones included) hold every word of `query`, in their order. */
 export function filterAccounts(users: AdminUserRow[], query: string): AdminUserRow[] {
   const words = fold(query).split(/\s+/).filter(Boolean);
   if (!words.length) return users;
   return users.filter((u) => {
-    const hay = fold(`${u.name} ${u.email ?? ''}`);
+    const hay = fold([u.name, u.email ?? '', ...(u.emails ?? []).map((e) => e.email)].join(' '));
     return words.every((w) => hay.includes(w));
   });
 }

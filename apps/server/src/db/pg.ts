@@ -1,75 +1,12 @@
 import { PROJECT_ID_RE } from '../util.js';
 import { PRE_RENEWAL_SESSION_MS } from './types.js';
 import { isStoredDigest, lookupKeys, storedSecret } from './secrets.js';
-import type { DataStore, User, EmailPending, SessionRow, TokenRecord, ProjectMeta, ProjectVisit, ProjectOpen, ProjectActivity, LastEdit, CompileMark, Comment, OAuthClient, RefreshTokenRecord, Invitation, SignInLink } from './types.js';
+import type { DataStore, User, UserEmail, ConfirmEmailResult, EmailPending, SessionRow, TokenRecord, ProjectMeta, ProjectVisit, ProjectOpen, ProjectActivity, LastEdit, CompileMark, Comment, OAuthClient, RefreshTokenRecord, Invitation, SignInLink } from './types.js';
 
 const INVITATION_ID_RE = /^[0-9a-f]{32}$/;
 
-/**
- * Postgres DataStore — the horizontally-scalable backend. Multiple app nodes
- * share one database, so this (unlike the JSON backend) is safe across
- * processes and machines. Enabled by setting DATABASE_URL.
- *
- * `pg` is an optionalDependency loaded dynamically: the SQLite default never
- * needs it installed. Users/sessions/resets are typed columns (indexed,
- * unique-constrained); project metadata and comments are JSONB (read/written
- * wholesale); usage is an upsert with an atomic increment.
- */
-interface PgClient {
-  query(text: string, params?: unknown[]): Promise<{ rows: any[] }>;
-  release(): void;
-}
-interface PgPool {
-  query(text: string, params?: unknown[]): Promise<{ rows: any[] }>;
-  connect(): Promise<PgClient>;
-  end(): Promise<void>;
-}
-
-// Postgres rejects the U+0000 (NUL) character in both jsonb and text. Strip it
-// from string VALUES during serialization (a replacer, not a regex over the
-// escaped output — the latter corrupts values containing the literal text
-// "\u0000"). Text columns are handled by stripNul at the query boundary below.
-function jsonb(v: unknown): string {
-  return JSON.stringify(v, (_k, val) => (typeof val === 'string' ? val.replace(/\u0000/g, '') : val));
-}
-
-/** Strip raw NUL from string query params so text columns (name/email/…) can't 500. */
-function stripNulParams(params?: unknown[]): unknown[] | undefined {
-  return params?.map((p) => (typeof p === 'string' ? p.replace(/\u0000/g, '') : p));
-}
-
-export class PgStore implements DataStore {
-  private pool!: PgPool;
-
-  constructor(private connectionString: string) {}
-
-  async init(): Promise<void> {
-    let Pg: any;
-    try { Pg = await import('pg'); }
-    catch { throw new Error('DATABASE_URL is set but the "pg" package is not installed. Run: npm i pg'); }
-    const Pool = Pg.default?.Pool || Pg.Pool;
-    const pool = new Pool({ connectionString: this.connectionString, max: Number(process.env.PG_POOL_MAX || 10) });
-    // Route every query through a NUL-stripping wrapper so text columns (name,
-    // email, …) can't 500 on a pasted U+0000 — jsonb() already guards jsonb columns.
-    this.pool = {
-      query: (text, params) => pool.query(text, stripNulParams(params)),
-      connect: async () => {
-        const client = await pool.connect();
-        return { query: (text: string, params?: unknown[]) => client.query(text, stripNulParams(params)), release: () => client.release() };
-      },
-      end: () => pool.end(),
-    };
-    // Postgres may still be starting when we come up (compose starts both at once).
-    // Retry the first connection with backoff instead of crash-looping.
-    for (let attempt = 1; ; attempt++) {
-      try { await this.pool.query('SELECT 1'); break; }
-      catch (err) {
-        if (attempt >= 30) throw err;
-        console.log(`[aldine] waiting for postgres (attempt ${attempt})…`);
-        await new Promise((r) => setTimeout(r, 1000));
-      }
-    }
-    await this.pool.query(`
+/** The tables, indexes and triggers, created or brought up to date at every start. */
+const SCHEMA_DDL = `
       CREATE TABLE IF NOT EXISTS users (
         id text PRIMARY KEY, email text UNIQUE NOT NULL, name text NOT NULL,
         salt text NOT NULL, hash text NOT NULL, created_at text NOT NULL, provider text
@@ -168,38 +105,177 @@ export class PgStore implements DataStore {
         subject text PRIMARY KEY, user_id text NOT NULL, provider text NOT NULL, created_at text NOT NULL,
         UNIQUE (user_id, provider)
       );
-    `);
+      -- Further addresses of an account (UserEmail). A confirmed one (pending
+      -- NULL) is no other account's: the partial index keeps it from another
+      -- confirmed further address, the triggers from another account's
+      -- address. Both triggers take the same advisory lock per address, so a
+      -- sign-up and a confirmation of one address on two nodes run one after
+      -- the other, and the second sees the first.
+      CREATE TABLE IF NOT EXISTS user_emails (
+        user_id text NOT NULL, email text NOT NULL, added_at text NOT NULL, pending jsonb,
+        PRIMARY KEY (user_id, email)
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS user_emails_confirmed_idx ON user_emails(email) WHERE pending IS NULL;
+      CREATE INDEX IF NOT EXISTS user_emails_email_idx ON user_emails(email);
+      CREATE OR REPLACE FUNCTION aldine_user_emails_taken() RETURNS trigger LANGUAGE plpgsql AS $fn$
+      BEGIN
+        IF NEW.pending IS NULL THEN
+          PERFORM pg_advisory_xact_lock(hashtext('aldine-address:' || NEW.email));
+          IF EXISTS (SELECT 1 FROM users WHERE email = NEW.email AND id <> NEW.user_id) THEN
+            RAISE EXCEPTION 'aldine: address taken' USING ERRCODE = 'unique_violation', CONSTRAINT = 'user_emails_taken';
+          END IF;
+        END IF;
+        RETURN NEW;
+      END $fn$;
+      CREATE OR REPLACE FUNCTION aldine_users_email_taken() RETURNS trigger LANGUAGE plpgsql AS $fn$
+      BEGIN
+        IF NEW.email IS NOT NULL AND (TG_OP = 'INSERT' OR NEW.email IS DISTINCT FROM OLD.email) THEN
+          PERFORM pg_advisory_xact_lock(hashtext('aldine-address:' || NEW.email));
+          IF EXISTS (SELECT 1 FROM user_emails WHERE email = NEW.email AND pending IS NULL AND user_id <> NEW.id) THEN
+            RAISE EXCEPTION 'aldine: address taken' USING ERRCODE = 'unique_violation', CONSTRAINT = 'users_email_taken';
+          END IF;
+        END IF;
+        RETURN NEW;
+      END $fn$;
+      DO $do$ BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'user_emails_taken') THEN
+          CREATE TRIGGER user_emails_taken BEFORE INSERT OR UPDATE ON user_emails FOR EACH ROW EXECUTE FUNCTION aldine_user_emails_taken();
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'users_email_taken') THEN
+          CREATE TRIGGER users_email_taken BEFORE INSERT OR UPDATE OF email ON users FOR EACH ROW EXECUTE FUNCTION aldine_users_email_taken();
+        END IF;
+      END $do$;
+`;
+
+/** An account's row with its further addresses, in one round trip. */
+const USER_COLUMNS = `users.*, (SELECT jsonb_agg(jsonb_build_object('email', e.email, 'addedAt', e.added_at, 'pending', e.pending) ORDER BY e.added_at, e.email) FROM user_emails e WHERE e.user_id = users.id) AS emails`;
+
+/**
+ * Postgres DataStore — the horizontally-scalable backend. Multiple app nodes
+ * share one database, so this (unlike the JSON backend) is safe across
+ * processes and machines. Enabled by setting DATABASE_URL.
+ *
+ * `pg` is an optionalDependency loaded dynamically: the SQLite default never
+ * needs it installed. Users/sessions/resets are typed columns (indexed,
+ * unique-constrained); project metadata and comments are JSONB (read/written
+ * wholesale); usage is an upsert with an atomic increment.
+ */
+interface PgClient {
+  query(text: string, params?: unknown[]): Promise<{ rows: any[] }>;
+  release(): void;
+}
+interface PgPool {
+  query(text: string, params?: unknown[]): Promise<{ rows: any[] }>;
+  connect(): Promise<PgClient>;
+  end(): Promise<void>;
+}
+
+// Postgres rejects the U+0000 (NUL) character in both jsonb and text. Strip it
+// from string VALUES during serialization (a replacer, not a regex over the
+// escaped output — the latter corrupts values containing the literal text
+// "\u0000"). Text columns are handled by stripNul at the query boundary below.
+function jsonb(v: unknown): string {
+  return JSON.stringify(v, (_k, val) => (typeof val === 'string' ? val.replace(/\u0000/g, '') : val));
+}
+
+/** Strip raw NUL from string query params so text columns (name/email/…) can't 500. */
+function stripNulParams(params?: unknown[]): unknown[] | undefined {
+  return params?.map((p) => (typeof p === 'string' ? p.replace(/\u0000/g, '') : p));
+}
+
+export class PgStore implements DataStore {
+  private pool!: PgPool;
+
+  constructor(private connectionString: string) {}
+
+  async init(): Promise<void> {
+    let Pg: any;
+    try { Pg = await import('pg'); }
+    catch { throw new Error('DATABASE_URL is set but the "pg" package is not installed. Run: npm i pg'); }
+    const Pool = Pg.default?.Pool || Pg.Pool;
+    const pool = new Pool({ connectionString: this.connectionString, max: Number(process.env.PG_POOL_MAX || 10) });
+    // Route every query through a NUL-stripping wrapper so text columns (name,
+    // email, …) can't 500 on a pasted U+0000 — jsonb() already guards jsonb columns.
+    this.pool = {
+      query: (text, params) => pool.query(text, stripNulParams(params)),
+      connect: async () => {
+        const client = await pool.connect();
+        return { query: (text: string, params?: unknown[]) => client.query(text, stripNulParams(params)), release: () => client.release() };
+      },
+      end: () => pool.end(),
+    };
+    // Postgres may still be starting when we come up (compose starts both at once).
+    // Retry the first connection with backoff instead of crash-looping.
+    for (let attempt = 1; ; attempt++) {
+      try { await this.pool.query('SELECT 1'); break; }
+      catch (err) {
+        if (attempt >= 30) throw err;
+        console.log(`[aldine] waiting for postgres (attempt ${attempt})…`);
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+    }
+    // One node at a time: two nodes booting together would otherwise race on
+    // CREATE OR REPLACE FUNCTION and the trigger check ("tuple concurrently
+    // updated", a duplicate trigger). A session lock: unlocked here, or by
+    // Postgres when the connection ends.
+    const ddl = await this.pool.connect();
+    try {
+      await ddl.query(`SELECT pg_advisory_lock(hashtext('aldine-schema'))`);
+      await ddl.query(SCHEMA_DDL);
+    } finally {
+      await ddl.query(`SELECT pg_advisory_unlock(hashtext('aldine-schema'))`).catch(() => {});
+      ddl.release();
+    }
   }
   async close(): Promise<void> { await this.pool?.end(); }
 
   // ---- users ----
   private rowToUser(r: any): User {
+    const emails: UserEmail[] = (r.emails ?? []).map((e: any) => ({ email: e.email, addedAt: e.addedAt, ...(e.pending ? { pending: e.pending } : {}) }));
+    return { ...this.rowToUserOnly(r), ...(emails.length ? { emails } : {}) };
+  }
+  private rowToUserOnly(r: any): User {
     return { id: r.id, email: r.email, name: r.name, salt: r.salt, hash: r.hash, createdAt: r.created_at, provider: r.provider ?? undefined, subject: r.subject ?? undefined, lastSeenAt: r.last_seen_at ?? undefined, ...(r.email_pending ? { emailPending: r.email_pending } : {}), ...(r.disabled_at ? { disabledAt: r.disabled_at } : {}), ...(r.commit_email ? { commitEmail: r.commit_email } : {}), ...(r.signup_note ? { signupNote: r.signup_note } : {}), ...(r.comment_mail === 'off' ? { commentMail: 'off' as const } : {}), ...(r.tour ? { tour: r.tour } : {}) };
   }
+  // The account and its further addresses together or not at all.
   async createUser(u: User) {
+    const client = await this.pool.connect();
     try {
-      await this.pool.query(
+      await client.query('BEGIN');
+      await client.query(
         `INSERT INTO users(id,email,name,salt,hash,created_at,provider,subject,last_seen_at,email_pending,disabled_at,commit_email,signup_note,comment_mail,tour) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
         [u.id, u.email, u.name, u.salt, u.hash, u.createdAt, u.provider ?? null, u.subject ?? null, u.lastSeenAt ?? null, u.emailPending ? jsonb(u.emailPending) : null, u.disabledAt ?? null, u.commitEmail ?? null, u.signupNote ?? null, u.commentMail ?? null, u.tour ? jsonb(u.tour) : null],
       );
+      for (const e of u.emails ?? []) {
+        await client.query(`INSERT INTO user_emails(user_id,email,added_at,pending) VALUES($1,$2,$3,$4)`, [u.id, e.email, e.addedAt, e.pending ? jsonb(e.pending) : null]);
+      }
+      await client.query('COMMIT');
     } catch (err: any) {
+      await client.query('ROLLBACK').catch(() => {});
       // Same messages as the JSON backend, so register() surfaces one
       // user-facing error regardless of datastore (unique_violation on
-      // users.email or users_subject_idx).
+      // users.email, users_subject_idx or an address trigger).
       if (err?.code === '23505') {
         throw new Error(String(err.constraint).includes('subject') ? 'An account for that identity already exists' : 'An account with that email already exists');
       }
       throw err;
+    } finally {
+      client.release();
     }
   }
   async updateUser(u: User) {
-    await this.pool.query(
-      `UPDATE users SET email=$2,name=$3,salt=$4,hash=$5,created_at=$6,provider=$7,subject=$8,last_seen_at=$9,email_pending=$10,commit_email=$11,signup_note=$12,comment_mail=$13,tour=$14 WHERE id=$1`,
-      [u.id, u.email, u.name, u.salt, u.hash, u.createdAt, u.provider ?? null, u.subject ?? null, u.lastSeenAt ?? null, u.emailPending ? jsonb(u.emailPending) : null, u.commitEmail ?? null, u.signupNote ?? null, u.commentMail ?? null, u.tour ? jsonb(u.tour) : null],
-    );
+    try {
+      await this.pool.query(
+        `UPDATE users SET email=$2,name=$3,salt=$4,hash=$5,created_at=$6,provider=$7,subject=$8,last_seen_at=$9,email_pending=$10,commit_email=$11,signup_note=$12,comment_mail=$13,tour=$14 WHERE id=$1`,
+        [u.id, u.email, u.name, u.salt, u.hash, u.createdAt, u.provider ?? null, u.subject ?? null, u.lastSeenAt ?? null, u.emailPending ? jsonb(u.emailPending) : null, u.commitEmail ?? null, u.signupNote ?? null, u.commentMail ?? null, u.tour ? jsonb(u.tour) : null],
+      );
+    } catch (err: any) {
+      if (err?.code === '23505' && !String(err.constraint).includes('subject')) throw new Error('An account with that email already exists');
+      throw err;
+    }
   }
   async listUsers() {
-    const { rows } = await this.pool.query(`SELECT * FROM users ORDER BY created_at, id`);
+    const { rows } = await this.pool.query(`SELECT ${USER_COLUMNS} FROM users ORDER BY created_at, id`);
     return rows.map((r: any) => this.rowToUser(r));
   }
   async touchUser(id: string, lastSeenAt: string) {
@@ -211,7 +287,8 @@ export class PgStore implements DataStore {
   // One statement, so the account and its rows go together or not at all.
   async deleteUser(id: string) {
     await this.pool.query(
-      `WITH s AS (DELETE FROM sessions WHERE user_id=$1),
+      `WITH e AS (DELETE FROM user_emails WHERE user_id=$1),
+            s AS (DELETE FROM sessions WHERE user_id=$1),
             r AS (DELETE FROM resets WHERE user_id=$1),
             t AS (DELETE FROM tokens WHERE user_id=$1),
             f AS (DELETE FROM refresh_tokens WHERE user_id=$1),
@@ -226,16 +303,66 @@ export class PgStore implements DataStore {
   async setEmailPending(id: string, pending: EmailPending | null) {
     await this.pool.query(`UPDATE users SET email_pending=$2 WHERE id=$1`, [id, pending ? jsonb(pending) : null]);
   }
+  async addUserEmail(userId: string, email: string, pending: EmailPending, addedAt: string) {
+    const { rows } = await this.pool.query(
+      `INSERT INTO user_emails(user_id,email,added_at,pending)
+       SELECT id, $2::text, $3::text, $4::jsonb FROM users WHERE id=$1 AND email IS DISTINCT FROM $2::text
+       ON CONFLICT (user_id, email) DO NOTHING RETURNING email`,
+      [userId, email, addedAt, jsonb(pending)],
+    );
+    return rows.length === 1;
+  }
+  async setUserEmailPending(userId: string, email: string, pending: EmailPending) {
+    const { rows } = await this.pool.query(`UPDATE user_emails SET pending=$3 WHERE user_id=$1 AND email=$2 AND pending IS NOT NULL RETURNING email`, [userId, email, jsonb(pending)]);
+    return rows.length === 1;
+  }
+  async confirmUserEmail(userId: string, email: string): Promise<ConfirmEmailResult> {
+    try {
+      const { rows } = await this.pool.query(`UPDATE user_emails SET pending=NULL WHERE user_id=$1 AND email=$2 RETURNING email`, [userId, email]);
+      return rows.length === 1 ? 'ok' : 'missing';
+    } catch (err: any) {
+      if (err?.code === '23505') return 'taken';
+      throw err;
+    }
+  }
+  async removeUserEmail(userId: string, email: string) {
+    const { rows } = await this.pool.query(`DELETE FROM user_emails WHERE user_id=$1 AND email=$2 RETURNING email`, [userId, email]);
+    return rows.length === 1;
+  }
+  async makePrimaryEmail(userId: string, email: string) {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query(`SELECT email, email_pending FROM users WHERE id=$1 FOR UPDATE`, [userId]);
+      const old = rows[0];
+      const { rows: extra } = await client.query(`SELECT 1 FROM user_emails WHERE user_id=$1 AND email=$2 AND pending IS NULL`, [userId, email]);
+      if (!old?.email || old.email_pending || !extra.length) { await client.query('ROLLBACK'); return false; }
+      await client.query(`DELETE FROM user_emails WHERE user_id=$1 AND email=$2`, [userId, email]);
+      await client.query(`UPDATE users SET email=$2 WHERE id=$1`, [userId, email]);
+      await client.query(`INSERT INTO user_emails(user_id,email,added_at,pending) VALUES($1,$2,$3,NULL)`, [userId, old.email, new Date().toISOString()]);
+      await client.query('COMMIT');
+      return true;
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+  async findUserByExtraEmail(email: string) {
+    const { rows } = await this.pool.query(`SELECT ${USER_COLUMNS} FROM users WHERE id = (SELECT user_id FROM user_emails WHERE email=$1 AND pending IS NULL)`, [email]);
+    return rows[0] ? this.rowToUser(rows[0]) : null;
+  }
   async getUser(id: string) {
-    const { rows } = await this.pool.query(`SELECT * FROM users WHERE id=$1`, [id]);
+    const { rows } = await this.pool.query(`SELECT ${USER_COLUMNS} FROM users WHERE id=$1`, [id]);
     return rows[0] ? this.rowToUser(rows[0]) : null;
   }
   async findUserByEmail(email: string) {
-    const { rows } = await this.pool.query(`SELECT * FROM users WHERE email=$1`, [email]);
+    const { rows } = await this.pool.query(`SELECT ${USER_COLUMNS} FROM users WHERE email=$1`, [email]);
     return rows[0] ? this.rowToUser(rows[0]) : null;
   }
   async findUserBySubject(subject: string) {
-    const { rows } = await this.pool.query(`SELECT * FROM users WHERE subject=$1`, [subject]);
+    const { rows } = await this.pool.query(`SELECT ${USER_COLUMNS} FROM users WHERE subject=$1`, [subject]);
     return rows[0] ? this.rowToUser(rows[0]) : null;
   }
 

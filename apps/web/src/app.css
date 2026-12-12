@@ -3594,6 +3594,7 @@ button.admin-list__row:active { background: var(--bg-hover); }
 
 /* Manage: the facts as one line under the name, then the actions as rows */
 .admin-account__email { margin: 0; color: var(--text-2); overflow-wrap: anywhere; }
+.admin-account__emails { margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
 .admin-account__meta { margin: var(--space-0) 0 var(--space-4); color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); }
 /* a fact never breaks inside, and a wrapped line never starts with its dot */
 .admin-account__meta > span { white-space: nowrap; }

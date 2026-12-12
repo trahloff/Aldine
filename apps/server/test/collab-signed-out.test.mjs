@@ -121,6 +121,25 @@ try {
   check(!person.refused, 'her session socket stays');
   eq(openFor(adaDoc, ada.id), 1, 'one socket left: the session');
 
+  // ---- removing a confirmed further address closes the account's sockets ----
+  const carl = await signUp('carl@example.org', 'Carl');
+  const dora = await signUp('dora@example.org', 'Dora');
+  await db().updateUser({ ...(await db().getUser(carl.id)), emailPending: undefined });
+  const lab = await auth.addAddress(carl.id, 'carl@lab.example');
+  eq((await auth.confirmAddress(carl.id, lab.token)).address, 'carl@lab.example', 'Carl confirms a further address');
+  const doraProject = await projectOf(dora.cookie);
+  const shared = await db().readMeta(doraProject);
+  shared.share = { ...(shared.share ?? { links: [] }), collaborators: ['carl@lab.example'] };
+  await db().writeMeta(shared);
+  const doraDoc = collab.docName(doraProject, 'main', 'main.tex');
+  const c1 = await connect({ cookie: carl.cookie }, doraDoc);
+  const d1 = await connect({ cookie: dora.cookie }, doraDoc);
+  eq(openFor(doraDoc, carl.id), 1, "Carl edits Dora's project, shared with that address");
+  eq((await call('DELETE', `/api/auth/emails/${encodeURIComponent('carl@lab.example')}`, carl.cookie)).statusCode, 200, 'Carl removes the address');
+  await until('his socket to close and its reconnect to be refused', () => c1.refused);
+  eq(openFor(doraDoc, carl.id), 0, 'no socket of Carl is left on it');
+  check(!d1.refused, 'Dora keeps hers');
+
   // ---- the periodic check: a session that ended without an event here ----
   eq(await collab.closeSignedOutConnections(), 0, 'nothing to close while every credential holds');
   await db().deleteSessionsForUser(ada.id);

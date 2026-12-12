@@ -76,6 +76,7 @@ export default function Invite() {
         <p className="consent__hint">
           This invitation is for <strong data-testid="invite-to">{view.to}</strong>. You’re signed in as <strong data-testid="invite-signed-in-as">{view.signedInAs}</strong>.{' '}
           {orcid ? `Sign in with ORCID as ${view.to}` : `Sign in with ${view.to}`}, or ask {owner} to invite {view.signedInAs}.
+          {!orcid && ` If ${view.to} is yours too, add it to this account in Account settings, under Email addresses. Once you confirm it, you can accept here.`}
         </p>
         <div className="consent__actions invite__actions">
           <Link className="btn" to="/" data-testid="invite-back">Back to your projects</Link>

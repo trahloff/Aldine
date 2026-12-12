@@ -841,6 +841,59 @@ async function runSuite(store, label) {
   await store.deleteConnection(user.id, 'github');
   check((await store.getConnection(user.id, 'github')) === null, `${label}: deleteConnection`);
 
+  // ---- further addresses (UserEmail): pending ones count for nothing,
+  //      a confirmed one belongs to one account across addresses and further addresses ----
+  {
+    const at = '2026-01-01T00:00:00.000Z';
+    const link = (hash) => ({ hash, expiresAt: '2099-01-01T00:00:00.000Z' });
+    const a = { id: `ea-${t}`, email: `ea-${t}@example.com`, name: 'A', salt: 's', hash: 'h', createdAt: new Date().toISOString() };
+    const b = { id: `eb-${t}`, email: `eb-${t}@example.com`, name: 'B', salt: 's', hash: 'h', createdAt: new Date().toISOString() };
+    await store.createUser(a);
+    await store.createUser(b);
+    const x = `ex-${t}@example.com`;
+    check(await store.addUserEmail(a.id, x, link('1'), at), `${label}: addUserEmail`);
+    check(!(await store.addUserEmail(a.id, x, link('2'), at)), `${label}: addUserEmail refuses an address the account has`);
+    check(!(await store.addUserEmail(a.id, a.email, link('2'), at)), `${label}: addUserEmail refuses the account's own address`);
+    check(!(await store.addUserEmail(`missing-${t}`, `em-${t}@example.com`, link('2'), at)), `${label}: addUserEmail refuses a missing account`);
+    eq((await store.getUser(a.id)).emails, [{ email: x, addedAt: at, pending: link('1') }], `${label}: getUser carries further addresses`);
+    eq((await store.findUserByEmail(a.email)).emails?.length, 1, `${label}: findUserByEmail carries further addresses`);
+    check((await store.findUserByExtraEmail(x)) === null, `${label}: a pending further address finds nobody`);
+    check(await store.addUserEmail(b.id, x, link('3'), at), `${label}: two accounts may wait on one address`);
+    check(await store.setUserEmailPending(a.id, x, link('4')), `${label}: setUserEmailPending`);
+    eq((await store.getUser(a.id)).emails[0].pending, link('4'), `${label}: setUserEmailPending writes the new link`);
+    eq(await store.confirmUserEmail(a.id, x), 'ok', `${label}: confirmUserEmail`);
+    check(!(await store.setUserEmailPending(a.id, x, link('5'))), `${label}: no new link for a confirmed address`);
+    eq((await store.getUser(a.id)).emails, [{ email: x, addedAt: at }], `${label}: a confirmed further address has no link`);
+    eq((await store.findUserByExtraEmail(x))?.id, a.id, `${label}: findUserByExtraEmail`);
+    eq(await store.confirmUserEmail(b.id, x), 'taken', `${label}: another account's confirmed further address is taken`);
+    eq(await store.confirmUserEmail(b.id, `nope-${t}@example.com`), 'missing', `${label}: confirmUserEmail of an address not on the account`);
+    await throws(() => store.createUser({ ...b, id: `ec-${t}`, email: x }), 'An account with that email already exists', `${label}: createUser refuses another account's confirmed further address`);
+    await throws(async () => store.updateUser({ ...(await store.getUser(b.id)), email: x }), 'An account with that email already exists', `${label}: updateUser refuses another account's confirmed further address`);
+    eq((await store.getUser(b.id)).email, b.email, `${label}: the refused updateUser changed nothing`);
+    check(await store.addUserEmail(b.id, a.email, link('6'), at), `${label}: another account's address may wait`);
+    eq(await store.confirmUserEmail(b.id, a.email), 'taken', `${label}: another account's address is taken`);
+    eq((await store.listUsers()).find((u) => u.id === a.id).emails.map((e) => e.email), [x], `${label}: listUsers carries further addresses`);
+    await store.updateUser({ ...(await store.getUser(a.id)), emails: undefined, name: 'A2' });
+    eq((await store.getUser(a.id)).emails?.length, 1, `${label}: updateUser leaves further addresses as stored`);
+    check(!(await store.makePrimaryEmail(b.id, a.email)), `${label}: makePrimaryEmail refuses a pending address`);
+    check(await store.makePrimaryEmail(a.id, x), `${label}: makePrimaryEmail`);
+    const swapped = await store.getUser(a.id);
+    eq([swapped.email, swapped.emails.map((e) => [e.email, !!e.pending])], [x, [[a.email, false]]], `${label}: makePrimaryEmail swaps the addresses`);
+    eq((await store.findUserByEmail(x))?.id, a.id, `${label}: the new address finds the account`);
+    eq((await store.findUserByExtraEmail(a.email))?.id, a.id, `${label}: the old address stays the account's`);
+    eq(await store.confirmUserEmail(b.id, a.email), 'taken', `${label}: the old address is still taken`);
+    check(await store.removeUserEmail(b.id, a.email), `${label}: removeUserEmail`);
+    check(!(await store.removeUserEmail(b.id, a.email)), `${label}: removeUserEmail of an address not there`);
+    await store.deleteUser(a.id);
+    check((await store.findUserByExtraEmail(a.email)) === null, `${label}: deleteUser removes further addresses`);
+    eq(await store.confirmUserEmail(b.id, x), 'ok', `${label}: a deleted account's addresses are free`);
+    const c = { id: `ec2-${t}`, email: `ec2-${t}@example.com`, name: 'C', salt: 's', hash: 'h', createdAt: new Date().toISOString(), emails: [{ email: `ec3-${t}@example.com`, addedAt: at }, { email: `ec4-${t}@example.com`, addedAt: at, pending: link('7') }] };
+    await store.createUser(c);
+    eq(await store.getUser(c.id), c, `${label}: createUser stores the further addresses given`);
+    await store.deleteUser(b.id);
+    await store.deleteUser(c.id);
+  }
+
   // ---- sign-in links: single sign-on identities connected to an account ----
   const linkSub = `oidc:abc:${t}`;
   eq(await store.listSignInLinks(user.id), [], `${label}: no sign-in links by default`);
@@ -926,7 +979,22 @@ fs.rmSync(tmp, { recursive: true, force: true });
 // ---- Postgres leg (only with TEST_DATABASE_URL) ----
 if (process.env.TEST_DATABASE_URL) {
   const { PgStore } = await import('../src/db/pg.ts');
-  await runSuite(new PgStore(process.env.TEST_DATABASE_URL), 'PgStore');
+  // Nodes booting together create the schema one at a time (advisory lock):
+  // concurrent CREATE OR REPLACE FUNCTION otherwise fails "tuple concurrently updated".
+  const nodes = Array.from({ length: 4 }, () => new PgStore(process.env.TEST_DATABASE_URL));
+  await Promise.all(nodes.map((n) => n.init()));
+  const pg = nodes.shift();
+  await Promise.all(nodes.map((n) => n.close()));
+  // An account and its addresses are written together or not at all.
+  const t = uniq();
+  await pg.createUser({ id: `pga-${t}`, email: `pga-${t}@example.com`, name: 'A', salt: 's', hash: 'h', createdAt: new Date().toISOString(), emails: [{ email: `shared-${t}@example.com`, addedAt: new Date().toISOString() }] });
+  let refused = '';
+  try {
+    await pg.createUser({ id: `pgb-${t}`, email: `pgb-${t}@example.com`, name: 'B', salt: 's', hash: 'h', createdAt: new Date().toISOString(), emails: [{ email: `shared-${t}@example.com`, addedAt: new Date().toISOString() }] });
+  } catch (err) { refused = err.message; }
+  eq(refused, 'An account with that email already exists', 'PgStore: an account whose further address is taken is refused');
+  eq(await pg.getUser(`pgb-${t}`), null, 'PgStore: and leaves no account behind');
+  await runSuite(pg, 'PgStore');
 } else {
   console.log('- PgStore: skipped (set TEST_DATABASE_URL to run the postgres leg)');
 }
