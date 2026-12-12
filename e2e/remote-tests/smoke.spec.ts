@@ -62,10 +62,12 @@ test.describe(`deployed instance${BASE ? ` under ${BASE}` : ''}`, () => {
     expect(m, 'editor URL carries the base path').toBeTruthy();
     const projectId = m![1];
     await expect(page.getByTestId('file-main.tex')).toBeVisible();
-    await expect(page.locator('.cm-content')).toBeVisible();
+    // the editor is read-only until the collab doc has synced: keys typed earlier are dropped
+    await expect(page.locator('.cm-content')).toContainText('\\documentclass', { timeout: 30_000 });
 
     // an edit round-trips through the collab websocket and survives a reload
     await typeAtEnd(page, '\nREMOTE-SMOKE-PERSISTED');
+    await expect(page.locator('.cm-content')).toContainText('REMOTE-SMOKE-PERSISTED');
     await expect.poll(() => sockets.some((u) => new URL(u).pathname === `${BASE}/collab`)).toBeTruthy();
     await page.waitForTimeout(9_000);
     await page.reload();
