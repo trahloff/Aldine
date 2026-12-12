@@ -4,6 +4,9 @@
  * plain-English explanation plus one-click fixes applied as exact find/replace.
  */
 
+const lineCount = (fix) => Math.max(fix.find.split('\n').length, fix.replace.split('\n').length);
+const isLong = (fix) => lineCount(fix) > 8 || fix.find.length > 400 || fix.replace.length > 400;
+
 const h = (tag, attrs = {}, ...kids) => {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -38,6 +41,8 @@ export default {
         let autoFix = false;   // ALDINE_AI_AUTOFIX on the server
         let error = '';
         let diagnosed = new Set(); // the errors the result answers
+        let errorsChanged = false; // a typeset since the diagnosis found errors it did not answer
+        let seenKeys = '';         // the error set the cards were last checked against
 
         // warnings and bad boxes stay after a fix, so only errors say whether a result still applies
         const errorKeys = (c) => (c && !c.ok ? c.errors.filter((e) => e.type === 'error').map((e) => `${e.file ?? ''}\n${e.message}`) : []);
@@ -63,7 +68,8 @@ export default {
           const compile = aldine.project.lastCompile();
           if (!compile) { aldine.toast('Typeset the document first to check for errors.', 'info'); return; }
           if (compile.ok) { aldine.toast('Your document compiles cleanly — no errors to fix.', 'ok'); return; }
-          busy = true; error = ''; result = null; diagnosed = new Set(errorKeys(compile)); draw();
+          busy = true; error = ''; result = null; errorsChanged = false;
+          diagnosed = new Set(errorKeys(compile)); seenKeys = errorKeys(compile).join('\0'); draw();
           try {
             result = await jfetch(`/api/projects/${aldine.project.id}/ai/fix`, {
               method: 'POST',
@@ -73,6 +79,27 @@ export default {
             error = err.message;
           }
           busy = false; draw();
+        };
+
+        // A card stays while its target text is still in the file; one whose
+        // text is gone says so instead of disappearing.
+        const markGone = (file, content) => {
+          for (const f of result?.fixes || []) if (f.file === file && !f._applied) f._gone = !content.includes(f.find);
+        };
+
+        const recheckFixes = async () => {
+          const r = result;
+          const files = [...new Set((r?.fixes || []).filter((f) => !f._applied).map((f) => f.file))];
+          for (const file of files) {
+            try {
+              const res = await aldine.fetch(`/api/projects/${aldine.project.id}/file?branch=${encodeURIComponent(aldine.project.branch)}&path=${encodeURIComponent(file)}`);
+              if (!res.ok) continue;
+              const content = await res.text();
+              if (result !== r) return;
+              markGone(file, content);
+            } catch { /* a card keeps its state; Apply checks again */ }
+          }
+          if (result === r) draw();
         };
 
         const applyFix = async (fix) => {
@@ -90,6 +117,7 @@ export default {
             if (!put.ok) throw new Error('could not save the fix');
             aldine.toast(`Applied fix to ${fix.file}`, 'ok');
             fix._applied = true;
+            markGone(fix.file, updated);
             draw();
             aldine.compile();
           } catch (err) {
@@ -134,6 +162,13 @@ export default {
 
           if (error) wrap.append(h('p', { class: 'panel__note panel__note--error' }, error));
 
+          if (result && errorsChanged) {
+            wrap.append(h('div', { class: 'panel__card panel__card--warn', dataset: { testid: 'aifix-stale' } },
+              h('p', { class: 'panel__text' }, 'The errors changed after your fix. The fixes below still apply where their text is in the file; diagnose again for the new errors.'),
+              h('button', { class: 'btn btn--small btn--tinted', dataset: { testid: 'aifix-rediagnose' }, onclick: diagnose }, 'Diagnose again'),
+            ));
+          }
+
           if (result) {
             wrap.append(
               h('div', { class: 'panel__card panel__text', dataset: { testid: 'aifix-explanation' } },
@@ -146,15 +181,20 @@ export default {
               const fix = result.fixes[i];
               wrap.append(h('div', { class: 'panel__card' },
                 h('p', { class: 'panel__note' }, `${fix.file}${fix.note ? ' · ' + fix.note : ''}`),
-                h('pre', { class: 'panel__code panel__code--del' }, '- ' + fix.find.slice(0, 200)),
-                h('pre', { class: 'panel__code panel__code--ins' }, '+ ' + fix.replace.slice(0, 200)),
+                // the whole change, never a cut: Apply writes all of it
+                h('pre', { class: 'panel__code panel__code--del panel__code--capped', tabindex: '0', dataset: { testid: `aifix-del-${i}` } }, '- ' + fix.find),
+                h('pre', { class: 'panel__code panel__code--ins panel__code--capped', tabindex: '0', dataset: { testid: `aifix-ins-${i}` } }, '+ ' + fix.replace),
+                isLong(fix) ? h('p', { class: 'panel__note', dataset: { testid: `aifix-long-${i}` } },
+                  `${lineCount(fix) > 1 ? `This change is ${lineCount(fix)} lines long.` : `This change is ${Math.max(fix.find.length, fix.replace.length)} characters long.`} Scroll the boxes to read all of it before you apply it.`) : null,
+                fix._gone && !fix._applied ? h('p', { class: 'panel__note panel__note--warn', dataset: { testid: `aifix-gone-${i}` } },
+                  'This fix no longer applies: the text it replaces is not in the file any more.') : null,
                 h('div', { class: 'panel__actions-row' },
                   h('button', {
                     class: 'btn btn--small btn--tinted',
                     dataset: { testid: `aifix-apply-${i}` },
-                    disabled: fix._applied ? '' : null,
+                    disabled: fix._applied || fix._gone ? '' : null,
                     onclick: () => applyFix(fix),
-                  }, fix._applied ? 'Applied ✓' : 'Apply fix'),
+                  }, fix._applied ? 'Applied ✓' : fix._gone ? 'No longer applies' : 'Apply fix'),
                 ),
               ));
             }
@@ -175,8 +215,18 @@ export default {
           const has = !!(c && !c.ok);
           if (busy) return;
           const keys = errorKeys(c);
-          const stale = (result || error) && (!has || (diagnosed.size > 0 && !keys.some((k) => diagnosed.has(k))));
-          if (stale) { result = null; error = ''; diagnosed = new Set(); }
+          // a clean typeset leaves nothing to fix; changed errors keep the
+          // cards, each rechecked against the file, under a note that says so
+          let stale = !!((result || error) && !has);
+          if (stale) { result = null; error = ''; diagnosed = new Set(); errorsChanged = false; }
+          if (error && has && diagnosed.size > 0 && !keys.some((k) => diagnosed.has(k))) { error = ''; diagnosed = new Set(); stale = true; }
+          const sig = keys.join('\0');
+          if (result && has && sig !== seenKeys) {
+            seenKeys = sig;
+            if (keys.some((k) => !diagnosed.has(k))) errorsChanged = true;
+            stale = true;
+            recheckFixes();
+          }
           // Once per new error of a typeset someone asked for: auto-typeset
           // fails on every half-typed command, and each diagnosis is a model
           // call. The tab is selected only in a sidebar already showing.
