@@ -25,9 +25,14 @@ function entriesOf(meta: ProjectMeta, user: PublicUser): string[] {
   return (meta.share?.collaborators ?? []).filter((c) => addresses.has(c.toLowerCase()) || (user.orcid && c === user.orcid));
 }
 
-/** Members-only listing: what the Agent API's list_projects offers. A
- *  link-shared project must not surface for every signed-in user. */
-export const isListed = isMember;
+/** What the Agent API's list_projects offers an unscoped token: the member's
+ *  projects, and the link-shared ones on the user's own project list
+ *  (listingAccess). Access alone does not list: an address link lets every
+ *  signed-in user in, and its project must not surface for all of them.
+ *  `open` is the user's ProjectOpen row; without it only members list. */
+export function isListed(meta: ProjectMeta, user: PublicUser | null, open: { hidden: boolean } | null = null): boolean {
+  return isMember(meta, user) || listingAccess(meta, user, open) === 'link';
+}
 
 /**
  * What this user may do in the project, or null when they may not open it:

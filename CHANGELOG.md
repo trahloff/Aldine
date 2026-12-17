@@ -138,6 +138,13 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - Opening History on a project with many checkpoints no longer adds empty
   space below the editor and a scrollbar to the whole page; the list
   scrolls inside its panel.
+- The Agent API's `list_projects` lists a project shared with you through a
+  link once you have opened it, as the project list on the home page does.
+  It used to list only your own projects and those you were invited to, so
+  an agent found nothing to work on although its token reached the project.
+  A project behind an address link still stays off the list of everyone who
+  never opened it. A token scoped to projects lists each of them you can
+  still open; one scoped to a link-shared project used to list nothing.
 - After signing in again over an open project (the session had ended),
   typing goes straight back into the text. About one time in ten the focus
   stayed on the page instead, and what was typed went nowhere until a click.

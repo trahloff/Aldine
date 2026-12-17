@@ -18,7 +18,7 @@ import {
 } from '../collab.js';
 import { compileGate, compileLimiter, agentCompileGate, refLimiter } from '../ratelimit.js';
 import { looksBinary, rootSiblingPath, cleanCommitMessage, COMMIT_MESSAGE_MAX } from '../util.js';
-import { canEdit, canComment, isListed, isMember, isOwner } from '../authz.js';
+import { canAccess, canEdit, canComment, isListed, isMember, isOwner } from '../authz.js';
 import * as comments from '../comments.js';
 import { projectPeople, carriesMention, type Person } from '../people.js';
 import { notifyComment } from '../commentmail.js';
@@ -610,12 +610,17 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
 
   server.registerTool('list_projects', {
     ...annotate('List projects', READ),
-    description: 'List the LaTeX projects this token can reach: id, name, branches, rootFile, engine, agentCreated (true for projects made with create_project — the only ones trash_project accepts), canEdit (false when the owner shares the project as view-only: read and typeset it, never write it). Call it when you do not know the project id. A token scoped to one project makes the project argument optional everywhere.',
+    description: 'List the LaTeX projects this token can reach: id, name, branches, rootFile, engine, agentCreated (true for projects made with create_project — the only ones trash_project accepts), canEdit (false when the owner shares the project as view-only: read and typeset it, never write it). A project shared through a link is listed once the user has opened it in Aldine. Call it when you do not know the project id. A token scoped to one project makes the project argument optional everywhere.',
   }, async () => {
     try {
       const scoped = identity.tokenScope?.projectIds;
-      const metas = (await store.listProjects()).filter((m) =>
-        !m.deletedAt && (!scoped || scoped.includes(m.id)) && isListed(m, identity.user));
+      // A scoped token's projects were picked by the user: list every one
+      // they can still open. Otherwise the user's own project list decides.
+      const opens = !scoped && identity.user ? await store.listProjectOpens(identity.user.id) : [];
+      const openOf = new Map(opens.map((o) => [o.projectId, o]));
+      const metas = (await store.listProjects()).filter((m) => !m.deletedAt && (scoped
+        ? scoped.includes(m.id) && canAccess(m, identity.user)
+        : isListed(m, identity.user, openOf.get(m.id) ?? null)));
       const out = [] as Array<{ id: string; name: string; branches: string[]; rootFile: string; engine: string; agentCreated: boolean; canEdit: boolean }>;
       for (const m of metas) {
         let branches = ['main'];
