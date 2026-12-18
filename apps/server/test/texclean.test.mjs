@@ -77,6 +77,9 @@ eq([...info(String.raw`\lstnewenvironment{code}[1][]{}{}
 \NewTCBListing{Boxed}{ !O{} }{}
 \newenvironment{myv}{\VerbatimEnvironment\begin{Verbatim}}{\end{Verbatim}}`).verbatimEnvs].sort(),
 ['Boxed', 'MyVerb', 'boxed', 'code', 'myv', 'pythoncode', 'shell'], 'verbatim environments the project defines');
+const crossed = info('\\renewenvironment{proof}{\\begin{trivlist}}{\\end{trivlist}}\n\\newenvironment{myverb}{\\VerbatimEnvironment\\begin{Verbatim}}{\\end{Verbatim}}\n');
+eq([...crossed.verbatimEnvs], ['myverb'], 'a \\VerbatimEnvironment in the next definition does not make the one before it verbatim');
+eq([...info('\\newenvironment{code}[1][x]{\\VerbatimEnvironment\\begin{Verbatim}[#1]}{\\end{Verbatim}}').verbatimEnvs], ['code'], 'with arguments too');
 eq([...info('\\newif\\ifdraft \\newif\\ifanon').conditionals].sort(), ['ifanon', 'ifdraft'], '\\newif conditionals');
 eq(info(String.raw`\lstinputlisting[language=C]{src/a.c} \inputminted{python}{x.py} \verbatiminput{log.txt} \VerbatimInput[frame=single]{out}`).verbatimInputs,
   ['src/a.c', 'log.txt', 'out', 'x.py'], 'files the paper prints verbatim');

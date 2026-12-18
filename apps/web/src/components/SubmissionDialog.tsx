@@ -43,6 +43,19 @@ export default function SubmissionDialog({ projectId, branch, onClose }: Props) 
     }
   };
 
+  // The ZIP is kept as long as the server remembers its export (half an hour): check before saving it.
+  const download = async () => {
+    if (!result) return;
+    try {
+      await api.submissionStatus(projectId, result.job);
+      startDownload(result.url);
+    } catch {
+      if (!open.current) return;
+      setResult(null);
+      setError('This ZIP is no longer kept on the server. Prepare it again.');
+    }
+  };
+
   const removed = result ? [
     result.comments ? plural(result.comments, 'comment') : null,
     result.blocks ? plural(result.blocks, 'switched-off block') : null,
@@ -114,7 +127,7 @@ export default function SubmissionDialog({ projectId, branch, onClose }: Props) 
       <div className="modal__row">
         <button type="button" className="btn" onClick={onClose} data-testid="submission-cancel">{result ? 'Close' : 'Cancel'}</button>
         {result
-          ? <button type="button" className="btn btn--primary" onClick={() => startDownload(result.url)} data-testid="submission-download">Download ZIP</button>
+          ? <button type="button" className="btn btn--primary" onClick={() => void download()} data-testid="submission-download">Download ZIP</button>
           : <button type="button" className="btn btn--primary" onClick={() => void prepare()} disabled={busy} data-testid="submission-prepare">{busy ? 'Preparing…' : 'Prepare ZIP'}</button>}
       </div>
     </Modal>

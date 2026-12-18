@@ -41,6 +41,16 @@ export interface Downloads {
   onSubmission?: () => void;
 }
 
+/**
+ * Whether "Download for submission" is offered: wherever the server takes
+ * the request. A read-only showcase refuses every write but typesetting
+ * (routes.ts, showcase guard) and a guest may not typeset at all; viewers
+ * and reviewers may, as with a typeset.
+ */
+export function offersSubmission(project: { readOnly?: boolean }, asGuest: boolean): boolean {
+  return !project.readOnly && !asGuest;
+}
+
 /** The project's downloads: the PDF, the source, and the files arXiv asks for that the source leaves out. */
 export function downloadEntries(d: Downloads): MenuEntry[] {
   const bbl = d.outputs.find((f) => f.name.endsWith('.bbl'));

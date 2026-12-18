@@ -335,7 +335,8 @@ export function projectTex(texts: string[]): ProjectTex {
     // \newminted{python}{…} defines pythoncode; \newminted[name]{python}{…} defines name
     for (const m of all(/\\newminted\s*(?:\[([^\]]+)\])?\s*\{([^}]+)\}/g, t)) info.verbatimEnvs.add((m[1] ?? `${m[2]}code`).trim());
     // an environment built on fancyvrb's \VerbatimEnvironment
-    for (const m of all(/\\(?:re)?newenvironment\*?\s*\{([^}]+)\}[^]{0,300}?\\VerbatimEnvironment/g, t)) info.verbatimEnvs.add(m[1].trim());
+    // its begin code must start with \VerbatimEnvironment: `{name}[n][default]{\VerbatimEnvironment…`
+    for (const m of all(/\\(?:re)?newenvironment\*?\s*\{([^}]+)\}\s*(?:\[[^\]]*\]\s*)*\{\s*\\VerbatimEnvironment/g, t)) info.verbatimEnvs.add(m[1].trim());
     for (const m of all(/\\newif\s*\\(if[A-Za-z@]+)/g, t)) info.conditionals.add(m[1]);
     for (const m of all(new RegExp(String.raw`\\(?:lstinputlisting|verbatiminput|VerbatimInput|LVerbatimInput|BVerbatimInput)${OPT}\{([^}]+)\}`, 'g'), t)) info.verbatimInputs.push(m[1].trim());
     for (const m of all(new RegExp(String.raw`\\inputminted${OPT}\{[^}]*\}\s*\{([^}]+)\}`, 'g'), t)) info.verbatimInputs.push(m[1].trim());

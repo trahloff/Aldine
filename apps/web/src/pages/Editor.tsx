@@ -6,7 +6,7 @@ import { useToast, useToastDismiss } from '../components/Toast';
 import { useDialogs } from '../components/Dialogs';
 import { useAuth } from '../components/Auth';
 import ShareModal from '../components/ShareModal';
-import { downloadEntries, startDownload, useOutputFiles } from '../components/DownloadMenu';
+import { downloadEntries, offersSubmission, startDownload, useOutputFiles } from '../components/DownloadMenu';
 import ProjectUnavailable, { type ProjectLoadError } from '../components/ProjectUnavailable';
 import { forgetProjectResume } from '../util/projectResume';
 import About from '../components/About';
@@ -2716,7 +2716,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const canSync = !authEnabled || !!project.isMember;
   // Access exists only with sign-in, and only the owner may change it.
   const canManageSharing = authEnabled && !!project.isOwner;
-  const downloads = { projectId: id, branch, pdfUrl: compile.result?.pdfUrl || null, pdfName: pdfFileName(project.name), outputs, ...(project.readOnly || asGuest ? {} : { onSubmission: () => setSubmissionOpen(true) }) };
+  const downloads = { projectId: id, branch, pdfUrl: compile.result?.pdfUrl || null, pdfName: pdfFileName(project.name), outputs, ...(offersSubmission(project, asGuest) ? { onSubmission: () => setSubmissionOpen(true) } : {}) };
   // "Can view": the files are as read-only as a showcase's, comments are not.
   const viewOnly = authEnabled && project.canEdit === false && !project.readOnly;
   const locked = !!project.readOnly || viewOnly;

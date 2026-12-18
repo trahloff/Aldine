@@ -195,6 +195,12 @@ test.describe('download for submission', () => {
       expect(download.suggestedFilename()).toBe('Submission From Pane (submission).zip');
       const entries = unzip(fs.readFileSync((await download.path())!));
       expect(Object.keys(entries)).toContain('main.bbl');
+      // once the server has forgotten the export, the dialog says to prepare it again
+      await page.route(`**/api/projects/${id}/submission/*`, (r) => r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'This export is no longer known — start it again' }) }));
+      await dialog.getByTestId('submission-download').click();
+      await expect(dialog.getByTestId('submission-error')).toHaveText('This ZIP is no longer kept on the server. Prepare it again.');
+      await expect(dialog.getByTestId('submission-prepare')).toBeEnabled();
+      await page.unroute(`**/api/projects/${id}/submission/*`);
       await dialog.getByTestId('submission-cancel').click();
       await expect(dialog).toHaveCount(0);
     } finally { await cleanup(request, id); }

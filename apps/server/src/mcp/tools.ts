@@ -1128,8 +1128,8 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       const meta = await resolveProject(identity, project);
       const opts = { shrinkImages: shrinkImages === true };
       const key = compileKey(identity);
-      // a call after "running" picks up the same export, or its result for a while after
-      let job: SubmissionJob | null = currentSubmission(key, meta.id, branch, opts, 10 * 60_000);
+      // a call after "running" picks up the same export, or once its result
+      let job: SubmissionJob | null = currentSubmission(key, meta.id, branch, opts, true);
       if (!job) {
         const user = identity.user;
         if (user && await usage.overQuota(user.id)) return fail('Monthly typeset limit reached for this account — the plan quota resets next month');
@@ -1149,6 +1149,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       clearTimeout(timer);
       if (job.state === 'failed') return fail(job.error ?? 'The export failed');
       const view = jobView(job, (rel) => signOutputUrl({ projectId: meta.id, branch, path: rel, base, t: Date.now() }));
+      job.awaitingPickup = job.state === 'running';
       if (job.state === 'running') return ok({ ...view, note: 'Still running: call export_submission again with the same arguments to wait for it.' });
       return ok({ ok: true, ...view });
     } catch (err) {

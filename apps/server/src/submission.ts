@@ -31,7 +31,7 @@ import { isPng, pngSize, shrinkPngInWorker, stripImageMetadata, SHRINK_MAX_PIXEL
 export const SHRINK_MAX_SIDE = 2000;
 const TYPESET_TIMEOUT_MS = Number(process.env.ALDINE_SUBMISSION_TIMEOUT_MS || 300_000);
 /** How long a finished job's answer stays available. */
-const JOB_TTL_MS = 30 * 60_000;
+const JOB_TTL_MS = Number(process.env.ALDINE_SUBMISSION_JOB_TTL_MS || 30 * 60_000);
 
 export interface SubmissionOptions { shrinkImages?: boolean }
 
@@ -286,6 +286,8 @@ export interface SubmissionJob {
   status?: number;
   /** Settles when the job ends, whichever way; never rejects. */
   done: Promise<void>;
+  /** An agent was told it is still running and to call again: its next call gets this job's end. */
+  awaitingPickup?: boolean;
 }
 
 const jobs = new Map<string, SubmissionJob>();
@@ -294,7 +296,11 @@ const latest = new Map<string, string>();
 
 function prune(now = Date.now()): void {
   for (const [id, j] of jobs) {
-    if (j.state !== 'running' && now - (j.finishedAt ?? now) > JOB_TTL_MS) { jobs.delete(id); liveFiles.delete(submissionFileName(id)); }
+    if (j.state !== 'running' && now - (j.finishedAt ?? now) > JOB_TTL_MS) {
+      jobs.delete(id);
+      liveFiles.delete(submissionFileName(id));
+      for (const [k, v] of latest) if (v === id) latest.delete(k);
+    }
   }
 }
 
@@ -302,16 +308,18 @@ const latestKey = (owner: string, projectId: string, branch: string, opts: Submi
 
 /**
  * The export already running for the same owner, project, branch and
- * options, if any; with `finishedWithinMs`, also one that finished that
- * recently without failing (an agent calling again for its result).
+ * options, if any. With `pickup`, also a finished one an agent was told to
+ * call again for (awaitingPickup), handed out once: any other finished
+ * export may predate edits since, so a new request starts a new one.
  */
-export function currentSubmission(owner: string, projectId: string, branch: string, opts: SubmissionOptions, finishedWithinMs = 0): SubmissionJob | null {
+export function currentSubmission(owner: string, projectId: string, branch: string, opts: SubmissionOptions, pickup = false): SubmissionJob | null {
   prune();
   const id = latest.get(latestKey(owner, projectId, branch, opts));
   const j = id ? jobs.get(id) : undefined;
   if (!j) return null;
   if (j.state === 'running') return j;
-  return j.state === 'done' && Date.now() - (j.finishedAt ?? 0) < finishedWithinMs ? j : null;
+  if (pickup && j.awaitingPickup) { j.awaitingPickup = false; return j; }
+  return null;
 }
 
 /** Starts an export; `onSettled` runs once when it ends, whichever way. Admission (quota, gates) is the caller's. */
@@ -353,4 +361,10 @@ export function jobView(j: SubmissionJob, url: (rel: string) => string): Record<
     ...(j.state === 'done' && j.rel ? { url: url(j.rel), ...j.summary } : {}),
     ...(j.state === 'failed' ? { error: j.error } : {}),
   };
+}
+
+/** How many jobs and newest-job entries are remembered (tests: nothing outlives its job). */
+export function submissionMemory(): { jobs: number; latest: number; liveFiles: number } {
+  prune();
+  return { jobs: jobs.size, latest: latest.size, liveFiles: liveFiles.size };
 }
