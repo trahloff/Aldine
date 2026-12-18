@@ -31,6 +31,9 @@ import { isPng, pngSize, shrinkPngInWorker, stripImageMetadata, SHRINK_MAX_PIXEL
 export const SHRINK_MAX_SIDE = 2000;
 const TYPESET_TIMEOUT_MS = Number(process.env.ALDINE_SUBMISSION_TIMEOUT_MS || 300_000);
 /** How long a finished job's answer stays available. */
+/** An agent told "running" collects the finished export only this soon after;
+ *  later, edits may have happened and a new export starts. */
+const PICKUP_MS = 5 * 60_000;
 const JOB_TTL_MS = Number(process.env.ALDINE_SUBMISSION_JOB_TTL_MS || 30 * 60_000);
 
 export interface SubmissionOptions { shrinkImages?: boolean }
@@ -318,7 +321,7 @@ export function currentSubmission(owner: string, projectId: string, branch: stri
   const j = id ? jobs.get(id) : undefined;
   if (!j) return null;
   if (j.state === 'running') return j;
-  if (pickup && j.awaitingPickup) { j.awaitingPickup = false; return j; }
+  if (pickup && j.awaitingPickup && Date.now() - (j.finishedAt ?? Date.now()) <= PICKUP_MS) { j.awaitingPickup = false; return j; }
   return null;
 }
 
