@@ -4161,10 +4161,10 @@ first published 0.4 release and carries everything listed under 0.4.0.
   the bundle was built from. AGPL section 13 requires a network instance to
   offer its users the corresponding source, and every public deployment had
   been serving a UI that mentioned neither.
-- [`CLA.md`](CLA.md) and a signing workflow: contributors keep their copyright
+- [`CLA.md`](docs/CLA.md) and a signing workflow: contributors keep their copyright
   and grant the right to distribute, including under different licence terms
   later, so the project keeps the option of a commercially licensed edition.
-- [`TRADEMARK.md`](TRADEMARK.md): the AGPL covers the code, not the name. Run
+- [`TRADEMARK.md`](docs/TRADEMARK.md): the AGPL covers the code, not the name. Run
   and rebrand freely; don't ship a modified Aldine under the Aldine name.
 - The README states plainly that a hosted service is planned, that the
   self-hosted edition stays AGPL, and that no feature that works today moves
