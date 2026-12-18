@@ -8,8 +8,9 @@
  * refuses it when that fails, which is what catches such a document.
  *
  * What stays untouched, because % and \ mean something else there:
- * verbatim-like environments, \verb, \lstinline and \mintinline arguments,
- * and the URL arguments of \url, \href and \path.
+ * verbatim-like environments (the known ones and those the project defines,
+ * projectTex), \verb-like inline arguments, and the URL arguments of \url,
+ * \href and \path.
  *
  * A comment that ends a line keeps the line's meaning: TeX drops the end of
  * line after a %, so `foo%` stays `foo%` (removing it would add a space),
@@ -24,6 +25,10 @@ export interface CleanOptions {
   commentEnv?: boolean;
   /** Remove notes: \todo, \todoi, \missingfigure, \listoftodos (todonotes, easy-todo). */
   notes?: boolean;
+  /** Verbatim environments the project defines itself (projectTex). */
+  verbatimEnvs?: ReadonlySet<string>;
+  /** Conditionals the project declares with \newif, e.g. `ifdraft` (projectTex). */
+  conditionals?: ReadonlySet<string>;
 }
 
 export interface CleanStats {
@@ -36,8 +41,34 @@ export interface CleanStats {
 /** Environments whose body TeX reads with other catcodes: nothing in them is a comment. */
 const VERBATIM_ENVS = new Set([
   'verbatim', 'verbatim*', 'Verbatim', 'Verbatim*', 'BVerbatim', 'LVerbatim', 'SaveVerbatim', 'VerbatimOut',
-  'lstlisting', 'minted', 'alltt', 'filecontents', 'filecontents*', 'comment*', 'pythontex', 'pycode', 'luacode', 'luacode*',
+  'lstlisting', 'minted', 'alltt', 'filecontents', 'filecontents*', 'comment*', 'luacode', 'luacode*',
   'tcblisting', 'codebox',
+  // pythontex and sagetex: the code is the program's, % included
+  ...['py', 'sympy', 'pylab', 'pycon', 'sympycon', 'pylabcon'].flatMap((f) => ['code', 'block', 'verbatim', 'console', 'sub', 'concode', 'conblock', 'converbatim'].map((k) => f + k)),
+  'pythontexcustomcode', 'sagesilent', 'sageblock', 'sageverbatim', 'sageexample', 'sagecommandline', 'sagecode',
+]);
+
+/** Inline commands whose argument is read verbatim: \verb|…|, \Verb|…|, \lstinline|…|, \mintinline{lang}|…|, \mint{lang}|…|. */
+const INLINE_VERBATIM = new Set(['verb', 'Verb', 'lstinline', 'mintinline', 'mint', 'pyv', 'sagestr']);
+
+/** TeX's own conditionals (pdfTeX, e-TeX, XeTeX, LuaTeX): what \fi and \else count against. */
+const PRIMITIVE_CONDITIONALS = new Set([
+  'if', 'ifcat', 'ifnum', 'ifdim', 'ifodd', 'ifvmode', 'ifhmode', 'ifmmode', 'ifinner', 'ifvoid', 'ifhbox', 'ifvbox',
+  'ifx', 'ifeof', 'iftrue', 'iffalse', 'ifcase', 'ifdefined', 'ifcsname', 'iffontchar', 'ifincsname', 'ifprimitive',
+  'ifpdfprimitive', 'ifpdfabsnum', 'ifpdfabsdim', 'ifabsnum', 'ifabsdim', 'ifcondition',
+  // \newif conditionals of ifpdf, ifxetex, ifluatex and iftex
+  'ifpdf', 'ifxetex', 'ifluatex', 'ifpdftex', 'ifPDFTeX', 'ifXeTeX', 'ifLuaTeX', 'ifvtex', 'ifVTeX', 'iftutex', 'ifptex', 'ifuptex',
+]);
+
+/** Package macros named \if… that take their branches as arguments, no \fi: etoolbox, ifthen, xifthen, ifmtarg. */
+const ARGUMENT_IFS = new Set([
+  'ifthenelse', 'ifstrequal', 'ifstrempty', 'ifblank', 'ifbool', 'iftoggle', 'ifdef', 'ifundef', 'ifcsdef', 'ifcsundef',
+  'ifdefmacro', 'ifdefparam', 'ifdefprefix', 'ifdefprotected', 'ifdefltxprotect', 'ifdefempty', 'ifdefvoid', 'ifdefequal',
+  'ifdefstring', 'ifdefstrequal', 'ifcsempty', 'ifcsvoid', 'ifcsequal', 'ifcsstring', 'ifcsstrequal', 'ifnumcomp', 'ifnumequal',
+  'ifnumgreater', 'ifnumless', 'ifnumodd', 'ifdimcomp', 'ifdimequal', 'ifdimgreater', 'ifdimless', 'ifcsmacro', 'ifcsparam',
+  'ifcsprefix', 'ifcsprotected', 'ifltxcounter', 'iflinklabel', 'ifinlist', 'ifinlistcs', 'xifinlist', 'xifinlistcs',
+  'ifrmnum', 'ifstrmatch', 'ifboolexpr', 'ifboolexpe', 'iftogl', 'ifcsltxprotect', 'ifpatchable', 'ifdefcounter', 'ifdefdimen',
+  'ifdeflength', 'ifdefskip', 'ifdefmuskip', 'ifcscounter', 'ifcsdimen', 'ifcslength', 'ifmtarg',
 ]);
 
 /** Commands whose first argument is a URL or a path, where % is a character. */
@@ -90,19 +121,26 @@ function optionEnd(text: string, i: number): number {
 
 const skipSpaces = (text: string, i: number) => { while (text[i] === ' ' || text[i] === '\t') i++; return i; };
 
-/** Where a false conditional's text ends: `end` is just past its \\fi; with an
- *  \\else of the same level, what lies between `keepFrom` and `fiAt` stays. */
+/** Where a false conditional's text ends: `end` is just past its \fi; with an
+ *  \else of the same level, what lies between `keepFrom` and `fiAt` stays. */
 interface FalseBranch { end: number; keepFrom: number | null; fiAt: number }
 
-const isConditional = (name: string) => /^if[A-Za-z]*$/.test(name) && name !== 'ifthenelse';
+/** Whether `\name` opens a conditional TeX nests on: 'yes', 'no' (not an
+ *  \if…, or a package macro such as etoolbox's \ifstrequal), or 'unknown'
+ *  for an \if… this cannot tell (a \newif in a file the scan did not see). */
+function conditionalKind(name: string, declared: ReadonlySet<string> | undefined): 'yes' | 'no' | 'unknown' {
+  if (!name.startsWith('if') || ARGUMENT_IFS.has(name)) return 'no';
+  if (PRIMITIVE_CONDITIONALS.has(name) || declared?.has(name) || name.includes('@')) return 'yes';
+  return 'unknown';
+}
 
 /**
- * The text a false \\if… starting at `from` (just after it) skips: up to its
- * \\fi, or up to an \\else of the same level, whose branch is kept. TeX skips
- * that text without verbatim catcodes, nesting on every \\if…, and so does
- * this. Null: no matching \\fi.
+ * The text a false \if… starting at `from` (just after it) skips: up to its
+ * \fi, or up to an \else of the same level, whose branch is kept. TeX skips
+ * that text without verbatim catcodes, nesting on its conditionals, and so
+ * does this. Null: no matching \fi, or an \if… inside whose nesting is unknown.
  */
-function falseBranch(text: string, from: number): FalseBranch | null {
+function falseBranch(text: string, from: number, declared?: ReadonlySet<string>): FalseBranch | null {
   let depth = 0;
   let keepFrom: number | null = null;
   for (let j = from; j < text.length; j++) {
@@ -110,7 +148,10 @@ function falseBranch(text: string, from: number): FalseBranch | null {
     if (c === '%') { const nl = text.indexOf('\n', j); if (nl < 0) return null; j = nl; continue; }
     if (c !== '\\') continue;
     const { name, end } = controlWord(text, j);
-    if (isConditional(name)) depth++;
+    const kind = conditionalKind(name, declared);
+    // nesting that cannot be counted: the block stays as it is
+    if (kind === 'unknown') return null;
+    if (kind === 'yes') depth++;
     else if (name === 'fi') {
       if (depth === 0) return { end, keepFrom, fiAt: j };
       depth--;
@@ -126,6 +167,8 @@ export function cleanTex(text: string, opts: CleanOptions = {}): { text: string;
   const src = text.replace(/\r\n?/g, '\n');
   let out = '';
   let i = 0;
+  /** Open braces around the scan: \end{document} inside a group is part of a definition, not the end. */
+  let depth = 0;
   /** The current output line so far (from its last newline). */
   const lineSoFar = () => out.slice(out.lastIndexOf('\n') + 1);
   /** The current output line holds nothing yet but blanks. */
@@ -164,12 +207,18 @@ export function cleanTex(text: string, opts: CleanOptions = {}): { text: string;
       const lineEnd = nl < 0 ? src.length : nl;
       if (lineBlank()) { i = dropLine(i); continue; }
       const kept = lineSoFar();
-      if (/[ \t]$/.test(kept)) out = out.slice(0, out.length - kept.length) + kept.replace(/[ \t]+$/, '');
+      // `x\ %`: the space is a control space, which a line end would not replace
+      const controlSpace = /(^|[^\\])(\\\\)*\\[ \t]+$/.test(kept);
+      if (/[ \t]$/.test(kept) && !controlSpace) out = out.slice(0, out.length - kept.length) + kept.replace(/[ \t]+$/, '');
       else out += '%';
       i = lineEnd;
       continue;
     }
-    if (c !== '\\') { out += c; i++; continue; }
+    if (c !== '\\') {
+      if (c === '{') depth++;
+      else if (c === '}' && depth > 0) depth--;
+      out += c; i++; continue;
+    }
 
     const { name, end } = controlWord(src, i);
     // \begin{…}: verbatim-like bodies are copied, comment bodies dropped
@@ -187,7 +236,7 @@ export function cleanTex(text: string, opts: CleanOptions = {}): { text: string;
           continue;
         }
       }
-      if (VERBATIM_ENVS.has(env)) {
+      if (VERBATIM_ENVS.has(env) || opts.verbatimEnvs?.has(env)) {
         const endTag = `\\end{${env}}`;
         const stop = src.indexOf(endTag, close);
         const to = stop < 0 ? src.length : stop + endTag.length;
@@ -196,7 +245,7 @@ export function cleanTex(text: string, opts: CleanOptions = {}): { text: string;
         continue;
       }
     }
-    if (name === 'end' && src.startsWith('{document}', end)) {
+    if (name === 'end' && src.startsWith('{document}', end) && depth === 0) {
       const to = end + '{document}'.length;
       out += src.slice(i, to);
       const rest = src.slice(to);
@@ -205,15 +254,15 @@ export function cleanTex(text: string, opts: CleanOptions = {}): { text: string;
       i = src.length;
       continue;
     }
-    // \verb|…| and \verb*|…|; \lstinline and \mintinline with a delimiter or a group
-    if (name === 'verb' || name === 'lstinline' || name === 'mintinline') {
+    // \verb|…|, \verb*|…|, \Verb[opts]|…|, \lstinline[opts]|…| or {…}, \mintinline[opts]{lang}|…|
+    if (INLINE_VERBATIM.has(name)) {
       let j = end;
-      if (name === 'verb' && src[j] === '*') j++;
-      if (name === 'mintinline') { if (src[j] === '[') { const o = optionEnd(src, j); if (o > 0) j = o; } if (src[j] === '{') { const g = groupEnd(src, j); if (g > 0) j = g; } }
-      if (name === 'lstinline' && src[j] === '[') { const o = optionEnd(src, j); if (o > 0) j = o; }
+      if (src[j] === '*') j++;
+      if (src[j] === '[') { const o = optionEnd(src, j); if (o > 0) j = o; }
+      if ((name === 'mintinline' || name === 'mint') && src[j] === '{') { const g = groupEnd(src, j); if (g > 0) j = g; }
       const delim = src[j];
       let to = -1;
-      if (delim === '{' && name !== 'verb') { const close = src.indexOf('}', j + 1); to = close < 0 ? -1 : close + 1; }
+      if (delim === '{' && name !== 'verb' && name !== 'Verb') { const close = src.indexOf('}', j + 1); to = close < 0 ? -1 : close + 1; }
       else if (delim && delim !== '\n' && !isLetter(delim)) { const close = src.indexOf(delim, j + 1); to = close < 0 ? -1 : close + 1; }
       if (to > 0 && !src.slice(j, to).includes('\n')) { out += src.slice(i, to); i = to; continue; }
     }
@@ -229,7 +278,7 @@ export function cleanTex(text: string, opts: CleanOptions = {}): { text: string;
     // \iffalse … \fi and \if0 … \fi that begin a line: a block switched off
     if ((name === 'iffalse' || (name === 'if' && src[end] === '0' && /[\s%]/.test(src[end + 1] ?? '\n'))) && lineBlank()) {
       const from = name === 'if' ? end + 1 : end;
-      const b = falseBranch(src, from);
+      const b = falseBranch(src, from, opts.conditionals);
       if (b) {
         stats.blocks++;
         if (b.keepFrom === null) { i = afterRemoval(b.end); continue; }
@@ -260,13 +309,36 @@ export function cleanTex(text: string, opts: CleanOptions = {}): { text: string;
   return { text: eol === '\n' ? out : out.replace(/\n/g, eol), stats };
 }
 
-/** Whether `texts` load a package that makes \begin{comment} a block to drop. */
-export function loadsCommentPackage(texts: string[]): boolean {
-  const re = /\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}/g;
+export interface ProjectTex {
+  /** The comment or verbatim package is loaded: \begin{comment} is a block to drop. */
+  commentEnv: boolean;
+  /** Verbatim environments the project defines (listings, minted, fancyvrb, tcolorbox). */
+  verbatimEnvs: Set<string>;
+  /** \newif conditionals, without the backslash. */
+  conditionals: Set<string>;
+  /** Arguments of \lstinputlisting, \inputminted, \verbatiminput and the like:
+   *  files the paper prints as they are, which must never be cleaned. */
+  verbatimInputs: string[];
+}
+
+const OPT = String.raw`\s*(?:\[[^\]]*\])?\s*`;
+
+/** What the project's .tex files declare that changes what cleaning may touch. */
+export function projectTex(texts: string[]): ProjectTex {
+  const info: ProjectTex = { commentEnv: false, verbatimEnvs: new Set(), conditionals: new Set(), verbatimInputs: [] };
+  const all = (re: RegExp, t: string) => [...t.matchAll(re)];
   for (const t of texts) {
-    for (const m of t.matchAll(re)) {
-      if (m[1].split(',').map((s) => s.trim()).some((p) => p === 'comment' || p === 'verbatim')) return true;
+    for (const m of all(/\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}/g, t)) {
+      if (m[1].split(',').map((x) => x.trim()).some((p) => p === 'comment' || p === 'verbatim')) info.commentEnv = true;
     }
+    for (const m of all(/\\(?:lstnewenvironment|DefineVerbatimEnvironment|(?:re)?newtcblisting|(?:New|Renew|Declare|Provide)TCBListing)\s*(?:\[[^\]]*\])?\s*\{([^}]+)\}/g, t)) info.verbatimEnvs.add(m[1].trim());
+    // \newminted{python}{…} defines pythoncode; \newminted[name]{python}{…} defines name
+    for (const m of all(/\\newminted\s*(?:\[([^\]]+)\])?\s*\{([^}]+)\}/g, t)) info.verbatimEnvs.add((m[1] ?? `${m[2]}code`).trim());
+    // an environment built on fancyvrb's \VerbatimEnvironment
+    for (const m of all(/\\(?:re)?newenvironment\*?\s*\{([^}]+)\}[^]{0,300}?\\VerbatimEnvironment/g, t)) info.verbatimEnvs.add(m[1].trim());
+    for (const m of all(/\\newif\s*\\(if[A-Za-z@]+)/g, t)) info.conditionals.add(m[1]);
+    for (const m of all(new RegExp(String.raw`\\(?:lstinputlisting|verbatiminput|VerbatimInput|LVerbatimInput|BVerbatimInput)${OPT}\{([^}]+)\}`, 'g'), t)) info.verbatimInputs.push(m[1].trim());
+    for (const m of all(new RegExp(String.raw`\\inputminted${OPT}\{[^}]*\}\s*\{([^}]+)\}`, 'g'), t)) info.verbatimInputs.push(m[1].trim());
   }
-  return false;
+  return info;
 }

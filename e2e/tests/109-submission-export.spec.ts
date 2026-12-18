@@ -70,15 +70,30 @@ async function paper(request: APIRequestContext, name: string): Promise<string> 
   return id;
 }
 
+/** Starts an export and follows it to the end, as the dialog does. */
+async function exportZip(request: APIRequestContext, id: string, data: Record<string, unknown> = { branch: 'main' }): Promise<{ status: number; body: any }> {
+  const res = await request.post(`/api/projects/${id}/submission`, { data });
+  expect(res.status(), await res.text()).toBe(202);
+  let body = await res.json();
+  const end = Date.now() + 200_000;
+  while (body.state === 'running' && Date.now() < end) {
+    await new Promise((r) => setTimeout(r, 500));
+    const poll = await request.get(`/api/projects/${id}/submission/${body.job}`);
+    body = await poll.json();
+    if (body.state !== 'running') return { status: poll.status(), body };
+  }
+  return { status: 200, body };
+}
+
 test.describe('download for submission', () => {
   test.setTimeout(240_000);
 
   test('the ZIP holds what the PDF reads, cleaned, and typesets', async ({ request }) => {
     const id = await paper(request, 'Submission Export');
     try {
-      const res = await request.post(`/api/projects/${id}/submission`, { data: { branch: 'main' }, timeout: 200_000 });
-      expect(res.status(), await res.text()).toBe(200);
-      const body = await res.json();
+      const { status, body } = await exportZip(request, id);
+      expect(status, JSON.stringify(body)).toBe(200);
+      expect(body.state).toBe('done');
       expect(body.files).toEqual(['figures/plot.png', 'main.bbl', 'main.tex', 'refs.bib', 'sections/intro.tex']);
       expect(body.omitted).toEqual(expect.arrayContaining(['figures/old-plot.png', 'notes.md', 'sections/unused-draft.tex']));
       expect(body.omitted).not.toContain('main.tex');
@@ -87,6 +102,7 @@ test.describe('download for submission', () => {
       expect(body.comments).toBeGreaterThanOrEqual(3);
       expect(body.imagesStripped).toBe(1);
       expect(body.bbl).toBe('main.bbl');
+      expect(body.uncleaned).toEqual(['refs.bib']);
       expect(body.pagesBefore).toBeGreaterThan(0);
       expect(body.pagesAfter).toBe(body.pagesBefore);
 
@@ -94,6 +110,7 @@ test.describe('download for submission', () => {
       expect(zipRes.status()).toBe(200);
       expect(zipRes.headers()['content-type']).toBe('application/zip');
       expect(zipRes.headers()['content-disposition']).toContain('Submission-Export-submission.zip');
+      expect(body.url).toMatch(/submission-[0-9a-f]{16}\.zip/);
       const entries = unzip(Buffer.from(await zipRes.body()));
       expect(Object.keys(entries).sort()).toEqual(body.files);
       const all = Object.values(entries).map((b) => b.toString('latin1')).join('\n');
@@ -116,10 +133,47 @@ test.describe('download for submission', () => {
     const id = await createProject(request, 'Submission Broken');
     try {
       await put(request, id, 'main.tex', '\\documentclass{article}\n\\begin{document}\n\\undefinedmacro\n\\end{document}\n');
-      const res = await request.post(`/api/projects/${id}/submission`, { data: { branch: 'main' }, timeout: 200_000 });
-      expect(res.status()).toBe(422);
-      expect((await res.json()).error).toMatch(/does not typeset without errors.*Undefined control sequence/);
+      const { status, body } = await exportZip(request, id);
+      expect(status).toBe(422);
+      expect(body.state).toBe('failed');
+      expect(body.error).toMatch(/does not typeset without errors.*Undefined control sequence/);
     } finally { await cleanup(request, id); }
+  });
+
+  test('a second request while one runs joins it; another export keeps its own ZIP', async ({ request }) => {
+    const id = await paper(request, 'Submission Twice');
+    try {
+      const first = await (await request.post(`/api/projects/${id}/submission`, { data: { branch: 'main' } })).json();
+      const again = await (await request.post(`/api/projects/${id}/submission`, { data: { branch: 'main' } })).json();
+      expect(again.job, 'the same export, not a second pair of typesets').toBe(first.job);
+      const shrunk = await exportZip(request, id, { branch: 'main', shrinkImages: true });
+      expect(shrunk.body.job, 'other options are another export').not.toBe(first.job);
+      let plain = first;
+      while (plain.state === 'running') {
+        await new Promise((r) => setTimeout(r, 500));
+        plain = await (await request.get(`/api/projects/${id}/submission/${first.job}`)).json();
+      }
+      expect(plain.state).toBe('done');
+      expect(shrunk.body.url).not.toBe(plain.url);
+      for (const done of [plain, shrunk.body]) expect((await request.get(done.url)).status(), 'each export keeps its own file').toBe(200);
+      expect((await request.get(`/api/projects/${id}/submission/0123456789abcdef`)).status()).toBe(404);
+    } finally { await cleanup(request, id); }
+  });
+
+  test('a read-only showcase offers no export: its write guard would refuse it', async ({ page, request }) => {
+    const id = await paper(request, 'Submission Showcase');
+    try {
+      expect((await request.post(`/api/test/showcase/${id}`)).ok()).toBe(true);
+      await openProject(page, id);
+      await expect(page.getByTestId('showcase-note')).toBeVisible();
+      await page.getByTestId('pdf-download').click();
+      const menu = page.getByTestId('pdf-download-menu');
+      await expect(menu.getByTestId('download-zip')).toBeVisible();
+      await expect(menu.getByTestId('download-submission')).toHaveCount(0);
+    } finally {
+      await request.delete(`/api/test/showcase/${id}`);
+      await cleanup(request, id);
+    }
   });
 
   test('the PDF pane download menu opens the dialog and saves the ZIP', async ({ page, request }) => {
@@ -156,6 +210,7 @@ test.describe('download for submission', () => {
       const text = (res.content as Array<{ text: string }>)[0].text;
       expect(res.isError, text).toBeFalsy();
       const body = JSON.parse(text);
+      expect(body.state).toBe('done');
       expect(body.url).toMatch(/^https?:\/\/.+[?&]sig=/);
       expect(body.files).toContain('main.bbl');
       const anon = await fetch(body.url);

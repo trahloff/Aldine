@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Modal from './Modal';
 import { api, type SubmissionExport } from '../api';
 import { startDownload } from './DownloadMenu';
@@ -10,6 +10,8 @@ interface Props {
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const POLL_MS = 1500;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** "Download for submission": what the export takes out, then a cleaned ZIP once a typeset of it succeeded. */
 export default function SubmissionDialog({ projectId, branch, onClose }: Props) {
@@ -17,16 +19,27 @@ export default function SubmissionDialog({ projectId, branch, onClose }: Props) 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<SubmissionExport | null>(null);
+  const [progress, setProgress] = useState<{ step: string; seconds: number } | null>(null);
+  // closing the dialog stops following the export; the server finishes it anyway
+  const open = useRef(true);
+  useEffect(() => () => { open.current = false; }, []);
 
   const prepare = async () => {
     setBusy(true);
     setError(null);
     try {
-      setResult(await api.prepareSubmission(projectId, branch, shrink));
+      let job = await api.startSubmission(projectId, branch, shrink);
+      while (job.state === 'running' && open.current) {
+        setProgress({ step: job.step, seconds: Math.round(job.elapsedMs / 1000) });
+        await sleep(POLL_MS);
+        job = await api.submissionStatus(projectId, job.job);
+      }
+      if (job.state === 'done') setResult(job as SubmissionExport);
+      else if (job.state === 'failed') setError(job.error ?? 'The export failed');
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      if (open.current) setError(err instanceof Error ? err.message : String(err));
     } finally {
-      setBusy(false);
+      if (open.current) { setBusy(false); setProgress(null); }
     }
   };
 
@@ -39,7 +52,7 @@ export default function SubmissionDialog({ projectId, branch, onClose }: Props) 
   const pagesDiffer = result && result.pagesBefore !== null && result.pagesAfter !== null && result.pagesBefore !== result.pagesAfter;
 
   return (
-    <Modal onClose={() => { if (!busy) onClose(); }} label="Download for submission" testId="submission-dialog">
+    <Modal onClose={onClose} label="Download for submission" testId="submission-dialog">
       <h2>Download for submission</h2>
       {!result && (
         <>
@@ -72,6 +85,18 @@ export default function SubmissionDialog({ projectId, branch, onClose }: Props) 
                 ? `The cleaned copy has ${result.pagesAfter} pages, the project ${result.pagesBefore}. Compare the two PDFs before you submit.`
                 : `The cleaned copy typesets to the same ${plural(result.pagesAfter, 'page')} as the project.`}
           </p>
+          {result.imagesTooLarge.length > 0 && (
+            <p className="modal__sub" data-testid="submission-too-large">
+              Too large to shrink here, kept as {result.imagesTooLarge.length === 1 ? 'it was' : 'they were'}: {result.imagesTooLarge.map((f, i) => <span key={f}>{i ? ', ' : ''}<code>{f}</code></span>)}.
+            </p>
+          )}
+          {result.uncleaned.length > 0 && (
+            <details className="submission__omitted">
+              <summary>Files kept as they are</summary>
+              <p className="modal__sub">Packages, bibliographies, code and data: a % there may not start a comment, so these are not cleaned. Check them yourself.</p>
+              <ul data-testid="submission-uncleaned">{result.uncleaned.map((f) => <li key={f}><code>{f}</code></li>)}</ul>
+            </details>
+          )}
           {result.omitted.length > 0 && (
             <details className="submission__omitted">
               <summary>Files left out</summary>
@@ -80,10 +105,14 @@ export default function SubmissionDialog({ projectId, branch, onClose }: Props) 
           )}
         </div>
       )}
-      {busy && <p className="modal__sub" role="status" data-testid="submission-busy">Typesetting the project and the cleaned copy. This takes about as long as two typesets.</p>}
+      {busy && (
+        <p className="modal__sub" role="status" data-testid="submission-busy">
+          {progress?.step || 'Starting'}{progress && progress.seconds > 0 ? ` (${progress.seconds} s)` : ''}. This takes about as long as two typesets.
+        </p>
+      )}
       {error && <p className="field__error" role="alert" data-testid="submission-error">{error}</p>}
       <div className="modal__row">
-        <button type="button" className="btn" onClick={onClose} disabled={busy} data-testid="submission-cancel">{result ? 'Close' : 'Cancel'}</button>
+        <button type="button" className="btn" onClick={onClose} data-testid="submission-cancel">{result ? 'Close' : 'Cancel'}</button>
         {result
           ? <button type="button" className="btn btn--primary" onClick={() => startDownload(result.url)} data-testid="submission-download">Download ZIP</button>
           : <button type="button" className="btn btn--primary" onClick={() => void prepare()} disabled={busy} data-testid="submission-prepare">{busy ? 'Preparing…' : 'Prepare ZIP'}</button>}

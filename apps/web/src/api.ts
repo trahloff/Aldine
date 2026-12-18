@@ -548,11 +548,22 @@ export interface RunnerJob {
 }
 
 /** What POST /submission answers: where the cleaned ZIP is and what went into it (server submission.ts). */
-export interface SubmissionExport {
-  ok: true;
+/** An export for submission as the server reports it: running, then done (with the ZIP's link and what went into it) or failed. */
+export interface SubmissionJob {
+  job: string;
+  state: 'running' | 'done' | 'failed';
+  step: string;
+  elapsedMs: number;
+  error?: string;
+}
+
+export interface SubmissionExport extends SubmissionJob {
+  state: 'done';
   url: string;
   files: string[];
   omitted: string[];
+  uncleaned: string[];
+  imagesTooLarge: string[];
   comments: number;
   blocks: number;
   notes: number;
@@ -699,8 +710,10 @@ export const api = {
   /** Direct link (not a fetch): the browser saves the branch's source as a ZIP. */
   archiveUrl: (id: string, branch: string) => withBase(`/api/projects/${id}/archive?branch=${encodeURIComponent(branch)}`),
   /** Typesets a cleaned copy of the branch for a journal or arXiv; the answer links its ZIP. */
-  prepareSubmission: (id: string, branch: string, shrinkImages: boolean) =>
-    req<SubmissionExport>(`/api/projects/${id}/submission`, { method: 'POST', body: JSON.stringify({ branch, shrinkImages }) }),
+  startSubmission: (id: string, branch: string, shrinkImages: boolean) =>
+    req<SubmissionJob | SubmissionExport>(`/api/projects/${id}/submission`, { method: 'POST', body: JSON.stringify({ branch, shrinkImages }) }),
+  submissionStatus: (id: string, job: string) =>
+    req<SubmissionJob | SubmissionExport>(`/api/projects/${id}/submission/${encodeURIComponent(job)}`),
   importZip: (name: string, zip: File, namespace?: string) => {
     const form = new FormData();
     form.append('name', name);

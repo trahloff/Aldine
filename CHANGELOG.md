@@ -15,13 +15,16 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   `.bbl` beside the main file. Comments, `\iffalse` blocks, comment
   environments, `\todo`-style notes (todonotes, easy-todo), anything after
   `\end{document}` and the metadata in PNG and JPEG pictures (location,
-  author, software) are removed; verbatim, listings and URLs keep their
-  `%`. On request, PNG pictures larger than 2000 pixels are scaled down at
-  the same printed size. The cleaned copy is typeset again before it is
-  offered, the dialog compares the page counts, and a document that does
-  not typeset without errors is refused with the first error. The project
-  and its history are not touched. The Agent API has it as
-  `export_submission`.
+  author, software; a JPEG keeps its resolution and orientation) are
+  removed. Verbatim, listings, minted, pythontex and sagetex code, the
+  verbatim environments the project defines and the files it prints with
+  `\lstinputlisting` keep their `%`; packages, bibliographies and data are
+  kept as they are and listed. On request, PNG pictures larger than 2000
+  pixels are scaled down at the same printed size. The cleaned copy is
+  typeset again before it is offered, the dialog shows progress and
+  compares the page counts, and a document that does not typeset without
+  errors is refused with the first error. The project and its history are
+  not touched. The Agent API has it as `export_submission`.
 - Server admin: a search field over the accounts' names and addresses
   (accents and case ignored), and the Person, Joined, Last seen, Projects,
   Compile and Storage headers sort the table; on a phone a menu offers the

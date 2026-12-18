@@ -3,7 +3,7 @@
  * what it must leave alone. Every case states the TeX meaning it keeps.
  */
 import { eq, check } from './assert.mjs';
-import { cleanTex, loadsCommentPackage } from '../src/texclean.ts';
+import { cleanTex, projectTex } from '../src/texclean.ts';
 
 const clean = (src, opts = { notes: true, commentEnv: true }) => cleanTex(src, opts).text;
 
@@ -64,9 +64,49 @@ check(cleanTex('x\n\\end{document}\nscratch\n').stats.trailing, 'and the stats s
 const s = cleanTex('% a\nb % c\n\\iffalse\nz\n\\fi\n\\todo{t}\n', { notes: true }).stats;
 eq(s, { comments: 2, blocks: 1, notes: 1, trailing: false }, 'stats count what went');
 
-// ---- which documents have a comment environment to drop ----
-check(loadsCommentPackage(['\\usepackage{amsmath,comment}']), 'comment in a list');
-check(loadsCommentPackage(['\\usepackage[x]{verbatim}']), 'verbatim with options');
-check(!loadsCommentPackage(['\\newenvironment{comment}{}{}']), 'a defined environment is not the package');
+// ---- what the project itself declares (projectTex) ----
+const info = (src) => projectTex([src]);
+check(info('\\usepackage{amsmath,comment}').commentEnv, 'comment in a list');
+check(info('\\usepackage[x]{verbatim}').commentEnv, 'verbatim with options');
+check(!info('\\newenvironment{comment}{}{}').commentEnv, 'a defined environment is not the package');
+eq([...info(String.raw`\lstnewenvironment{code}[1][]{}{}
+\newminted{python}{frame=single}
+\newminted[shell]{bash}{}
+\DefineVerbatimEnvironment{MyVerb}{Verbatim}{}
+\newtcblisting{boxed}{listing only}
+\NewTCBListing{Boxed}{ !O{} }{}
+\newenvironment{myv}{\VerbatimEnvironment\begin{Verbatim}}{\end{Verbatim}}`).verbatimEnvs].sort(),
+['Boxed', 'MyVerb', 'boxed', 'code', 'myv', 'pythoncode', 'shell'], 'verbatim environments the project defines');
+eq([...info('\\newif\\ifdraft \\newif\\ifanon').conditionals].sort(), ['ifanon', 'ifdraft'], '\\newif conditionals');
+eq(info(String.raw`\lstinputlisting[language=C]{src/a.c} \inputminted{python}{x.py} \verbatiminput{log.txt} \VerbatimInput[frame=single]{out}`).verbatimInputs,
+  ['src/a.c', 'log.txt', 'out', 'x.py'], 'files the paper prints verbatim');
+
+// ---- verbatim the project defines: nothing in it is a comment ----
+const withEnvs = (src) => { const p = projectTex([src]); return cleanTex(src, { notes: true, commentEnv: p.commentEnv, verbatimEnvs: p.verbatimEnvs, conditionals: p.conditionals }).text; };
+const lst = '\\lstnewenvironment{code}{}{}\n\\begin{code}\nprintf("%d\\n", x); % shown\n\\end{code}\n';
+eq(withEnvs(lst), lst, 'a \\lstnewenvironment body keeps its %');
+const mintd = '\\newminted{python}{}\n\\begin{pythoncode}\nprint(7 % 3)\n\\end{pythoncode}\n';
+eq(withEnvs(mintd), mintd, 'a \\newminted environment too');
+for (const env of ['pycode', 'pyblock', 'pyverbatim', 'pyconsole', 'sagesilent', 'sageblock']) {
+  const src = `\\begin{${env}}\nx = 7 % 3\n\\end{${env}}\n`;
+  eq(clean(src), src, `pythontex and sagetex: ${env}`);
+}
+eq(clean('x \\Verb|50%| y % c\n'), 'x \\Verb|50%| y\n', 'fancyvrb \\Verb keeps its %');
+eq(clean('\\Verb[commandchars=\\\\\\{\\}]!a%b!\n'), '\\Verb[commandchars=\\\\\\{\\}]!a%b!\n', '\\Verb with options');
+eq(clean('\\mintinline{c}|a%b| % c\n'), '\\mintinline{c}|a%b|\n', '\\mintinline');
+
+// ---- conditionals that are not TeX's: an \iffalse block around them stays ----
+const etb = '\\ifanon\\else\n\\iffalse\n\\ifstrequal{a}{b}{x}{y}\n\\fi\nAcknowledgements here.\n\\fi\nEnd.\n';
+check(clean(etb).includes('Acknowledgements here.'), 'etoolbox \\ifstrequal is not counted as an \\if, so nothing past its block is eaten');
+eq(clean('\\iffalse\n\\iftoggle{x}{a}{b}\n\\fi\nkept\n'), 'kept\n', 'etoolbox macros take their branches as arguments');
+eq(clean('\\iffalse\n\\ifreview x\\fi\n\\fi\nkept\n'), '\\iffalse\n\\ifreview x\\fi\n\\fi\nkept\n', 'a block holding an \\if… of unknown kind stays whole');
+eq(cleanTex('\\iffalse\n\\ifdraft x\\fi\n\\fi\nkept\n', { conditionals: new Set(['ifdraft']) }).text, 'kept\n', 'a \\newif conditional nests');
+eq(clean('\\iffalse\n\\ifx\\a\\b c\\else d\\fi\n\\fi\nkept\n'), 'kept\n', 'TeX primitives nest');
+
+// ---- \end{document} and control spaces ----
+const stop = '\\newcommand\\stop{\\end{document}}\n\\begin{document}\nHello\n\\end{document}\n';
+eq(clean(stop), stop, '\\end{document} inside a definition is not the end');
+eq(clean('x\\ %c\ny\n'), 'x\\ %\ny\n', 'a control space before % stays a control space');
+eq(clean('x\\\\ % c\ny\n'), 'x\\\\\ny\n', 'after \\\\ the space is an ordinary one');
 
 console.log('texclean: ok');

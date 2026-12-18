@@ -41,7 +41,7 @@ import { bibIndex, labelIndex, wordCount } from './indexes.js';
 import { unzip, zipEntryCount, ZipError } from './unzip.js';
 import { IMPORT_LIMIT } from './importlimit.js';
 import { archiveFolderName, branchArchive } from './archive.js';
-import { buildSubmission, SubmissionError } from './submission.js';
+import { currentSubmission, jobView as submissionView, startSubmission, submissionJob, SUBMISSION_FILE_RE } from './submission.js';
 import { guessRoot, detectRoot, adoptRootIfUnset } from './root.js';
 import { config } from './config.js';
 import { detectEngine, decodeText } from './detect.js';
@@ -2727,7 +2727,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       fs.accessSync(abs); // throws → 404 below if the artifact is missing
       const type = rel.endsWith('.pdf') ? 'application/pdf' : rel.endsWith('.zip') ? 'application/zip' : 'application/octet-stream';
       // The export for submission saves under the project's name.
-      if (rel.endsWith('/submission.zip') || rel === '.aldine-out/submission.zip') {
+      if (SUBMISSION_FILE_RE.test(rel.slice(rel.lastIndexOf('/') + 1))) {
         const name = (await store.readMeta(req.params.id).then((m) => m.name, () => '')).trim() || 'project';
         reply.header('content-disposition', `attachment; filename="${archiveFolderName(name)}-submission.zip"; filename*=UTF-8''${encodeURIComponent(`${name} (submission).zip`)}`);
       }
@@ -2829,31 +2829,36 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   });
 
   // Download for submission (submission.ts): two typesets of a copy, so the
-  // same budget and gates as a typeset; whoever may typeset may ask for it.
+  // same budget and gates as a typeset, held until the export ends; whoever
+  // may typeset may ask for it. POST starts it (or answers with the one
+  // already running for the same person, branch and options), GET follows it.
+  const submissionUrl = (id: string, branch: string) => (rel: string) =>
+    `${config.basePath}/api/projects/${id}/output?branch=${encodeURIComponent(branch)}&path=${encodeURIComponent(rel)}&t=${Date.now()}`;
   app.post<{ Params: { id: string }; Body: { branch?: string; shrinkImages?: boolean } }>('/api/projects/:id/submission', async (req, reply) => {
     const branch = req.body?.branch || 'main';
     if (!BRANCH_RE.test(branch)) return reply.code(400).send({ error: 'invalid branch name' });
+    const opts = { shrinkImages: req.body?.shrinkImages === true };
     const user = reqUser(req);
     const key = clientKey(req, user?.id);
+    const running = currentSubmission(key, req.params.id, branch, opts);
+    if (running) return reply.code(202).send(submissionView(running, submissionUrl(req.params.id, branch)));
     if (user && await usage.overQuota(user.id)) return reply.code(402).send({ error: 'Monthly typeset limit reached — upgrade your plan for more compile time.' });
     if (isBranchClosed(req.params.id, branch)) return reply.code(400).send({ error: 'This branch is being deleted' });
     if (compileLimiter && !(await compileLimiter.take(key))) return reply.code(429).send({ error: 'Typeset budget reached for this minute — try again shortly' });
     if (!compileGate.tryAcquire(key)) return reply.code(429).send({ error: 'Too many typesets in flight — let the current ones finish' });
     const started = Date.now();
-    try {
-      const { rel, summary } = await buildSubmission(req.params.id, branch, { shrinkImages: req.body?.shrinkImages === true }, reqAuthor(req));
-      const url = `${config.basePath}/api/projects/${req.params.id}/output?branch=${encodeURIComponent(branch)}&path=${encodeURIComponent(rel)}&t=${Date.now()}`;
-      return { ok: true, url, ...summary };
-    } catch (err: any) {
-      if (err instanceof SubmissionError) return reply.code(422).send({ error: err.message });
-      if (err instanceof CompilerUnavailableError) return reply.code(503).send({ error: err.message });
-      if (/not found|bad branch/i.test(String(err?.message))) return reply.code(404).send({ error: 'Project or branch not found' });
-      req.log.warn({ err }, 'submission export failed');
-      return reply.code(500).send({ error: 'The export failed on the server' });
-    } finally {
+    const job = startSubmission(req.params.id, branch, opts, key, reqAuthor(req), () => {
       compileGate.release(key);
-      if (user) await usage.recordCompile(user.id, Date.now() - started).catch(() => {});
-    }
+      if (user) usage.recordCompile(user.id, Date.now() - started).catch(() => {});
+    });
+    return reply.code(202).send(submissionView(job, submissionUrl(req.params.id, branch)));
+  });
+
+  app.get<{ Params: { id: string; job: string } }>('/api/projects/:id/submission/:job', async (req, reply) => {
+    const job = submissionJob(req.params.id, req.params.job, clientKey(req, reqUser(req)?.id));
+    if (!job) return reply.code(404).send({ error: 'This export is no longer known — start it again' });
+    const view = submissionView(job, submissionUrl(req.params.id, job.branch));
+    return job.state === 'failed' ? reply.code(job.status ?? 500).send(view) : view;
   });
 
   // Ends the branch's typeset, running or queued, and nothing else. Whoever
