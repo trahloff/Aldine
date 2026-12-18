@@ -59,6 +59,7 @@ const WRITES = {
   write_file: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
   batch_write: { destructiveHint: true, idempotentHint: false, openWorldHint: false },
   compile: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  export_submission: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
   commit: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
   references_add: { destructiveHint: false, idempotentHint: true, openWorldHint: true },
   create_project: { destructiveHint: false, idempotentHint: false, openWorldHint: true },
