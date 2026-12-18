@@ -5,7 +5,7 @@
  */
 import zlib from 'node:zlib';
 import { eq, check } from './assert.mjs';
-import { stripPng, stripJpeg, stripImageMetadata, shrinkPng } from '../src/imageclean.ts';
+import { stripPng, stripJpeg, stripImageMetadata, shrinkPng, shrinkPngInWorker, minimalExif, pngSize, SHRINK_MAX_PIXELS } from '../src/imageclean.ts';
 
 const SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 function chunk(type, data) {
@@ -89,5 +89,66 @@ eq(pal[25], 6, 'a palette picture with transparency becomes RGBA');
 check(shrinkPng(png(100, 100, 2, [1, 2, 3]), 2000) === null, 'a small picture is left alone');
 check(shrinkPng(png(3000, 4, 2, [1, 2, 3], [], 8, 1), 2000) === null, 'an interlaced picture is left alone');
 check(shrinkPng(Buffer.from('nope'), 10) === null, 'not a PNG');
+
+// ---- a camera JPEG: no JFIF header, so EXIF says how large it prints ----
+/** An EXIF body: IFD0 with Make, Orientation, X/YResolution, ResolutionUnit and a GPS pointer, in either byte order. */
+function exifBody(le) {
+  const tags = [[0x010f, 2, 6, 'Camera'], [0x0112, 3, 1, 6], [0x011a, 5, 1, [300, 1]], [0x011b, 5, 1, [300, 1]], [0x0128, 3, 1, 2], [0x8825, 4, 1, 0]];
+  const ifdLen = 2 + 12 * tags.length + 4;
+  const t = Buffer.alloc(8 + ifdLen + 64);
+  const w16 = (v, o) => (le ? t.writeUInt16LE(v, o) : t.writeUInt16BE(v, o));
+  const w32 = (v, o) => (le ? t.writeUInt32LE(v, o) : t.writeUInt32BE(v, o));
+  t.write(le ? 'II' : 'MM', 0, 'latin1'); w16(42, 2); w32(8, 4); w16(tags.length, 8);
+  let data = 8 + ifdLen;
+  tags.forEach(([tag, type, count, v], i) => {
+    const e = 10 + 12 * i;
+    w16(tag, e); w16(type, e + 2); w32(count, e + 4);
+    if (type === 2) { w32(data, e + 8); t.write(`${v}\0`, data, 'latin1'); data += 8; }
+    else if (type === 5) { w32(data, e + 8); w32(v[0], data); w32(v[1], data + 4); data += 8; }
+    else if (type === 3) w16(v, e + 8);
+    else w32(v, e + 8);
+  });
+  return Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), t.subarray(0, data), Buffer.from('GPS 52.5N', 'latin1')]);
+}
+/** The kept EXIF tags as {tag: value}. */
+function exifTags(body) {
+  const t = body.subarray(6);
+  const le = t.toString('latin1', 0, 2) === 'II';
+  const r16 = (o) => (le ? t.readUInt16LE(o) : t.readUInt16BE(o));
+  const r32 = (o) => (le ? t.readUInt32LE(o) : t.readUInt32BE(o));
+  const ifd = r32(4);
+  const out = {};
+  for (let k = 0; k < r16(ifd); k++) {
+    const e = ifd + 2 + 12 * k;
+    const type = r16(e + 2);
+    out[r16(e).toString(16)] = type === 5 ? [r32(r32(e + 8)), r32(r32(e + 8) + 4)] : r16(e + 8);
+  }
+  return out;
+}
+for (const le of [true, false]) {
+  const camera = Buffer.concat([Buffer.from([0xff, 0xd8]), seg(0xe1, exifBody(le)), seg(0xdb, Buffer.alloc(65, 1)), Buffer.from([0xff, 0xda, 0x00, 0x02, 0xff, 0xd9])]);
+  const out = stripJpeg(camera);
+  const order = le ? 'little-endian' : 'big-endian';
+  for (const gone of ['Camera', 'GPS']) check(!out.includes(Buffer.from(gone, 'latin1')), `${order}: ${gone} is gone`);
+  const at = out.indexOf(Buffer.from('Exif\0\0', 'latin1'));
+  check(at > 0, `${order}: an EXIF block stays, as pdfTeX sizes a JPEG without JFIF by it`);
+  const body = out.subarray(at, at + out.readUInt16BE(at - 2) - 2);
+  eq(exifTags(body), { 112: 6, '11a': [300, 1], '11b': [300, 1], 128: 2 }, `${order}: only orientation and resolution remain, with their values`);
+}
+check(minimalExif(Buffer.from('Exif\0\0MM\0*\0\0\0\x08\0\0', 'latin1')) === null, 'EXIF without placement tags goes entirely');
+check(minimalExif(Buffer.from('Exif\0\0junk', 'latin1')) === null, 'unreadable EXIF goes entirely');
+
+// ---- size limits: a large picture is not decoded on the main thread, a huge one not at all ----
+eq(pngSize(png(3000, 12, 2, [1, 2, 3])), { width: 3000, height: 12 }, 'the size comes from the header');
+check(SHRINK_MAX_PIXELS <= 30_000_000, 'the decode cap is about 30 megapixels');
+const huge = Buffer.from(png(2, 2, 2, [1, 2, 3]));
+huge.writeUInt32BE(8000, 16); huge.writeUInt32BE(8000, 20);
+check(shrinkPng(huge, 2000) === null, 'a 64-megapixel picture is not decoded');
+// a header that promises 3000×12 with data that inflates to far more is refused, not decoded
+const bomb = Buffer.concat([SIG, chunk('IHDR', ihdr(3000, 12, 8, 2)), chunk('IDAT', zlib.deflateSync(Buffer.alloc(50_000_000))), chunk('IEND', Buffer.alloc(0))]);
+check(shrinkPng(bomb, 2000) === null, 'image data larger than the header promises is refused');
+const viaWorker = await shrinkPngInWorker(wide, 2000);
+check(viaWorker && viaWorker.equals(small), 'the worker returns what shrinkPng returns');
+check(await shrinkPngInWorker(Buffer.from('nope'), 10) === null, 'and null for what it cannot shrink');
 
 console.log('imageclean: ok');

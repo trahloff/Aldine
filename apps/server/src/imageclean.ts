@@ -1,11 +1,16 @@
+// Runs in a worker as well as in the main thread (shrinkPngInWorker), so this
+// file stays worker-safe: no relative imports and erasable TypeScript only.
 import zlib from 'node:zlib';
+import { isMainThread, parentPort, workerData } from 'node:worker_threads';
 
 /**
  * Pictures as a submission should carry them: without the metadata cameras
  * and editors write (EXIF with GPS position and device, XMP with author and
  * software, comments, IPTC), and on request no larger than a paper needs.
  * Only what the typeset ignores is taken out: a JPEG keeps its JFIF header,
- * its ICC profile and the Adobe marker that says how CMYK is stored; a PNG
+ * its ICC profile, the Adobe marker that says how CMYK is stored, and of its
+ * EXIF block the resolution and orientation (pdfTeX and dvipdfmx size a
+ * camera JPEG without a JFIF header by its EXIF resolution); a PNG
  * keeps every chunk that affects how it is drawn (pHYs sets its size in the
  * PDF, gAMA/cHRM/sRGB/iCCP its colours).
  */
@@ -50,7 +55,53 @@ export function stripPng(buf: Buffer): Buffer | null {
   return Buffer.concat([PNG_SIG, ...chunks.filter((c) => !PNG_DROP.has(c.type)).map((c) => c.raw)]);
 }
 
-/** The JPEG without EXIF, XMP, IPTC and comments; null when it is not a JPEG this can read. */
+/** EXIF tags that change how a picture is placed: orientation, X and Y resolution, resolution unit. */
+const EXIF_KEEP = [0x0112, 0x011a, 0x011b, 0x0128];
+
+/**
+ * An EXIF APP1 body (`Exif\0\0` and a TIFF structure) cut down to EXIF_KEEP
+ * of its first IFD: no camera, no GPS, no thumbnail. Null when it holds none
+ * of them or cannot be read; the segment then goes entirely.
+ */
+export function minimalExif(body: Buffer): Buffer | null {
+  if (body.length < 14 || body.toString('latin1', 0, 6) !== 'Exif\0\0') return null;
+  const tiff = body.subarray(6);
+  const le = tiff.toString('latin1', 0, 2) === 'II';
+  if (!le && tiff.toString('latin1', 0, 2) !== 'MM') return null;
+  const r16 = (o: number) => (le ? tiff.readUInt16LE(o) : tiff.readUInt16BE(o));
+  const r32 = (o: number) => (le ? tiff.readUInt32LE(o) : tiff.readUInt32BE(o));
+  try {
+    const ifd = r32(4);
+    const n = r16(ifd);
+    const kept: Array<{ tag: number; type: number; short?: number; rational?: [number, number] }> = [];
+    for (let k = 0; k < n; k++) {
+      const e = ifd + 2 + 12 * k;
+      const tag = r16(e), type = r16(e + 2), count = r32(e + 4);
+      if (!EXIF_KEEP.includes(tag) || count !== 1) continue;
+      if (type === 3) kept.push({ tag, type, short: r16(e + 8) });
+      else if (type === 5) { const at = r32(e + 8); kept.push({ tag, type, rational: [r32(at), r32(at + 4)] }); }
+    }
+    if (!kept.length) return null;
+    kept.sort((a, b) => a.tag - b.tag);
+    const dataAt = 8 + 2 + 12 * kept.length + 4;
+    const out = Buffer.alloc(dataAt + 8 * kept.filter((k) => k.rational).length);
+    const w16 = (v: number, o: number) => (le ? out.writeUInt16LE(v, o) : out.writeUInt16BE(v, o));
+    const w32 = (v: number, o: number) => (le ? out.writeUInt32LE(v >>> 0, o) : out.writeUInt32BE(v >>> 0, o));
+    out.write(le ? 'II' : 'MM', 0, 'latin1');
+    w16(42, 2); w32(8, 4); w16(kept.length, 8);
+    let data = dataAt;
+    kept.forEach((k, idx) => {
+      const e = 10 + 12 * idx;
+      w16(k.tag, e); w16(k.type, e + 2); w32(1, e + 4);
+      if (k.short !== undefined) w16(k.short, e + 8);
+      else { w32(data, e + 8); w32(k.rational![0], data); w32(k.rational![1], data + 4); data += 8; }
+    });
+    // next IFD: none (the zeros Buffer.alloc left)
+    return Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), out]);
+  } catch { return null; }
+}
+
+/** The JPEG without EXIF (but its placement tags), XMP, IPTC and comments; null when it is not a JPEG this can read. */
 export function stripJpeg(buf: Buffer): Buffer | null {
   if (!isJpeg(buf)) return null;
   const parts: Buffer[] = [buf.subarray(0, 2)];
@@ -74,6 +125,10 @@ export function stripJpeg(buf: Buffer): Buffer | null {
             : marker === 0xfe ? false
               : !(marker >= 0xe1 && marker <= 0xef);
     if (keep) parts.push(seg);
+    else if (marker === 0xe1 && ident('Exif\0\0')) {
+      const small = minimalExif(body);
+      if (small) { const head = Buffer.from([0xff, 0xe1, 0, 0]); head.writeUInt16BE(small.length + 2, 2); parts.push(head, small); }
+    }
     p += 2 + len;
   }
   return null;
@@ -135,6 +190,15 @@ function unfilter(data: Buffer, width: number, height: number, bpp: number, rowB
  * already small enough, interlaced, or in a form this does not read; the
  * caller then keeps the original.
  */
+/** Width and height of a PNG, from its header; null when it is not one. */
+export function pngSize(buf: Buffer): { width: number; height: number } | null {
+  if (!isPng(buf) || buf.length < 24 || buf.toString('latin1', 12, 16) !== 'IHDR') return null;
+  return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+}
+
+/** Pictures above this many pixels are not shrunk (decoding one takes seconds and gigabytes). */
+export const SHRINK_MAX_PIXELS = 30_000_000;
+
 export function shrinkPng(buf: Buffer, maxSide: number): Buffer | null {
   const chunks = isPng(buf) ? pngChunks(buf) : null;
   const ihdr = chunks?.[0];
@@ -145,13 +209,14 @@ export function shrinkPng(buf: Buffer, maxSide: number): Buffer | null {
   const channelsOf: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
   const channels = channelsOf[colorType];
   if (!channels || ![1, 2, 4, 8, 16].includes(depth) || (depth < 8 && colorType !== 0 && colorType !== 3) || (depth === 16 && colorType === 3)) return null;
-  if (width * height > 100_000_000) return null;
+  if (width * height > SHRINK_MAX_PIXELS) return null;
 
-  let inflated: Buffer;
-  try { inflated = zlib.inflateSync(Buffer.concat(chunks.filter((c) => c.type === 'IDAT').map((c) => c.data))); } catch { return null; }
   const bitsPerPixel = channels * depth;
   const bpp = Math.max(1, bitsPerPixel >> 3);
   const rowBytes = Math.ceil((width * bitsPerPixel) / 8);
+  let inflated: Buffer;
+  // no more than the header promises: a small file must not inflate into gigabytes
+  try { inflated = zlib.inflateSync(Buffer.concat(chunks.filter((c) => c.type === 'IDAT').map((c) => c.data)), { maxOutputLength: height * (rowBytes + 1) }); } catch { return null; }
   const raw = unfilter(inflated, width, height, bpp, rowBytes);
   if (!raw) return null;
 
@@ -216,4 +281,23 @@ export function shrinkPng(buf: Buffer, maxSide: number): Buffer | null {
     PNG_SIG, chunk('IHDR', head), ...keepBefore.map((c) => c.raw), chunk('pHYs', physOut), ...keepTrns,
     chunk('IDAT', zlib.deflateSync(outRaw, { level: 9 })), chunk('IEND', Buffer.alloc(0)),
   ]);
+}
+
+/** shrinkPng off the event loop: a worker per picture, ended after `timeoutMs`. Null as shrinkPng, or when the worker failed. */
+export function shrinkPngInWorker(buf: Buffer, maxSide: number, timeoutMs = 60_000): Promise<Buffer | null> {
+  return import('node:worker_threads').then(({ Worker }) => new Promise((resolve) => {
+    const url = new URL(import.meta.url.endsWith('.ts') ? './imageclean.ts' : './imageclean.js', import.meta.url);
+    const worker = new Worker(url, { workerData: { kind: 'aldine-png-shrink', png: buf, maxSide } });
+    let settled = false;
+    const finish = (r: Buffer | null) => { if (settled) return; settled = true; clearTimeout(timer); void worker.terminate(); resolve(r); };
+    const timer = setTimeout(() => finish(null), timeoutMs);
+    worker.once('message', (r: Uint8Array | null) => finish(r ? Buffer.from(r) : null));
+    worker.once('error', () => finish(null));
+    worker.once('exit', () => finish(null));
+  }));
+}
+
+if (!isMainThread && workerData?.kind === 'aldine-png-shrink') {
+  const out = shrinkPng(Buffer.from(workerData.png), workerData.maxSide);
+  parentPort?.postMessage(out);
 }
