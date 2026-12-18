@@ -20,6 +20,51 @@ docs/           Architecture & scaling notes, plus the user-story inventory
 Aldine promises, by domain, with the suite that automates each one. Adding a
 headline feature means adding a story there and a Playwright test for it.
 
+## Architecture
+
+```
+┌────────────┐   HTTP/WS    ┌──────────────────────────────┐
+│  Browser   │ ───────────► │  app (Node 22)               │
+│  React +   │              │  Fastify API + Hocuspocus    │
+│  CM6 + Yjs │              │  git repos + worktrees       │
+└────────────┘              └──────────┬───────────────────┘
+                                       │ shared volume /data
+                            ┌──────────▼───────────────────┐
+                            │  compiler (TeX Live medium)  │
+                            │  latexmk wrapper, sandboxed  │
+                            └──────────────────────────────┘
+```
+
+- One Yjs document per file per branch (`project::branch::path`), persisted
+  straight to the git worktree with debounced writes and auto-commits.
+- Branches are git worktrees, so every branch is editable concurrently.
+- Compile output stays inside the project tree (`.aldine-out/`, kept out of
+  git history) which keeps latexmk's incremental cache warm. When leftover
+  build files break a document whose source is fine, **Recompile from
+  scratch** (the menu beside Typeset, or the command palette) deletes the
+  main document's `.aldine-out/` and typesets it again.
+
+### Data and storage
+
+Two separate concerns, behind two seams:
+
+- **Project files**: real git repos + worktrees on disk (`store.ts`). This is
+  what gives you branches and history.
+- **Relational/metadata**: users, sessions, project metadata, review comments,
+  and usage go through the `DataStore` interface (`db/`). Three backends:
+  - **SQLite** (default): one file, `META_DIR/aldine.db`, through the
+    `node:sqlite` module built into Node, so no dependency. On its first
+    start it copies the JSON files of an earlier release and leaves them as
+    they were.
+  - **JSON files** (`ALDINE_DATASTORE=json`): the default before 1.7, kept
+    for anyone who wants plain files.
+  - **Postgres** (set `DATABASE_URL`): the horizontally-scalable backend, and
+    the prerequisite for ever running multiple app nodes. `pg` is an optional
+    dependency; the same conformance suite runs against all three.
+
+For how this scales past one box (and what the remaining walls are), see
+[docs/SCALING.md](docs/SCALING.md).
+
 ## Local development
 
 ```bash
@@ -43,6 +88,8 @@ npm run typecheck -w apps/server
 npm run build -w apps/web
 npm run test -w apps/web                  # vitest unit tests
 npm run test:github -w apps/server        # hermetic GitHub-sync integration test
+npm run test:gitlab -w apps/server        # GitLab-sync integration
+npm run test:gitea -w apps/server         # Gitea/Forgejo-sync integration
 npm run test:db -w apps/server            # datastore conformance (JSON; add
                                           # TEST_DATABASE_URL for the Postgres leg)
 ```

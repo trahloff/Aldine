@@ -30,6 +30,10 @@ git clone <your-repo> .
 
 Create `/opt/aldine/.env` (compose reads it automatically):
 
+Give each comment its own line: anything after a value becomes part of the
+value, and `AUTH_ENABLED=1  multi-user login` is not `1`, so auth silently
+stays off.
+
 ```dotenv
 ALDINE_PUBLIC_URL=https://aldine.example.com
 ALDINE_APP_BIND=127.0.0.1          # app on loopback only; your proxy fronts it
@@ -334,6 +338,68 @@ cd /opt/aldine && git pull
 docker compose -f docker-compose.full.yml -f deploy/docker-compose.prod.yml up -d --build
 # (append --profile tls if you use the bundled Caddy, plus any other profiles you run)
 ```
+
+### Pinning and upgrading
+
+This runbook builds from the checkout (`--build`). The repo-root
+`docker-compose.yml` uses the published images instead and pins them with
+`${ALDINE_VERSION:-x.y.z}`, so a fresh copy installs the current release and
+nothing under a running install changes on its own. To upgrade it, read the
+[CHANGELOG](../CHANGELOG.md), back up (`deploy/backup.sh`), write the new
+version into a `.env` file next to `docker-compose.yml`, then pull:
+
+    # .env
+    ALDINE_VERSION=<new version>
+
+    docker compose pull && docker compose up -d
+
+Compose reads `.env` on every call, so a later `up` stays on that version.
+A prefix (`ALDINE_VERSION=… docker compose pull && docker compose up -d`)
+reaches only the first command, and `up` starts the old version again. To
+roll back, put the previous release in `.env` and run the same two
+commands. Your projects live in the `aldine-data` and `aldine-secrets`
+volumes and an image swap does not touch them. `:latest` still exists and
+points at the newest release; pinning is what lets you choose when to move.
+Per [SECURITY.md](../SECURITY.md), only the latest release gets security
+fixes; [docs/STABILITY.md](../docs/STABILITY.md) says what every 1.x keeps
+working and how each promise is checked.
+
+`docker-compose.full.yml` carries the same compiler sandbox and the same
+volumes, so you can switch to it without losing data:
+`docker compose -f docker-compose.full.yml up -d --build`. Its first build
+installs TeX Live into the compiler image; expect 20–60 minutes (the
+`tlmgr install` step is most of it), then seconds per start.
+`ALDINE_TEXLIVE_SCHEME=full` builds the all-of-TeX-Live variant instead.
+
+### More TeX packages
+
+The published compiler image carries TeX Live's medium scheme plus the
+pictures, latexextra and bibtexextra collections (pgfplots, tikz-cd,
+cleveref, todonotes, minted, biblatex, …), the publisher classes, and the
+Arabic, Persian, Cyrillic and Greek scripts; the one family it leaves out is
+CJK. The missing-package error in the editor names what is missing, and
+project settings show which image you are on. Two ways to get more:
+
+- Add just that package. Put a `docker-compose.override.yml` next to
+  `docker-compose.yml` that builds a derived compiler image, then
+  `docker compose up -d --build`. `tlmgr` installs from the same dated
+  TeX Live snapshot the release was built from, so this keeps working
+  after the release ages:
+  ```yaml
+  services:
+    compiler:
+      image: aldine-compiler-local
+      build:
+        dockerfile_inline: |
+          FROM ghcr.io/trahloff/aldine-compiler:<version>
+          RUN tlmgr install pgfplots tikz-cd
+  ```
+  Use the same version in the `FROM` tag as in `ALDINE_VERSION`. Compose
+  builds the image on your machine, so this works for `arm64` servers as
+  well.
+- Get everything. Every release from 0.4.0 also ships all of TeX Live as
+  `-full` (about 2.8 GB compressed, 9 GB on disk; CJK is only here). Add
+  `ALDINE_TEXLIVE=-full` next to `ALDINE_VERSION` and pull again.
 
 ### Unprivileged containers
 
