@@ -9,7 +9,8 @@ import * as store from '../store.js';
 import * as gitops from '../gitops.js';
 import * as usage from '../usage.js';
 import { EDIT_ALLOWANCE_BYTES, storageRefusal } from '../storage.js';
-import { compileProject, outputOnDisk, isBranchClosed, type CompileError } from '../compile.js';
+import { compileProject, outputOnDisk, isBranchClosed, CompilerUnavailableError, type CompileError } from '../compile.js';
+import { buildSubmission, SubmissionError } from '../submission.js';
 import { signOutputUrl, OUTPUT_URL_TTL_S } from '../output-signing.js';
 import {
   flushBranchDocs, refreshBranchDocsFromDisk, contentVersion, fileVersion, versionConflict,
@@ -1109,6 +1110,42 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       if (meta.stopOnFirstError && disk.partial) return fail(`The last typeset on ${branch} stopped on an error, so the PDF on disk is incomplete — fix the error and call compile`);
       return okApp({ ok: true, ...(await pdfResult(meta, branch, disk.pdf, { pdfStale: false, pages: disk.pages })) });
     } catch (err) { return toolError(err, { project, branch }); }
+  });
+
+  server.registerTool('export_submission', {
+    ...annotate('Export the source for submission', { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }),
+    description: `Prepare the source as a journal or arXiv wants it and return a signed link to the ZIP (valid ${OUTPUT_URL_TTL_S / 60} minutes). The branch is typeset in a copy to find the files the PDF actually reads; the ZIP holds only those, plus the generated .bbl beside the main file, with comments, \\iffalse blocks, comment environments, \\todo-style notes, text after \\end{document} and picture metadata removed. The copy is typeset again and the export is refused when that fails. The project, its files and history are not changed. Returns {url, files, omitted, comments, blocks, notes, imagesStripped, imagesShrunk, bbl, pagesBefore, pagesAfter}: tell the user what was left out and whether the page counts match. Takes up to a few minutes. A document with typesetting errors is refused: relay the error, do not retry.`,
+    inputSchema: {
+      project: projectParam,
+      branch: branchParam,
+      shrinkImages: z.boolean().optional().describe('Also scale PNG pictures down to at most 2000 pixels on the longer side, keeping their printed size. Only when the user asks, for example to stay under arXiv\'s size limit.'),
+    },
+  }, async ({ project, branch = 'main', shrinkImages }) => {
+    let key: string | null = null;
+    let agentSlot = false;
+    let sharedSlot = false;
+    try {
+      const meta = await resolveProject(identity, project);
+      const user = identity.user;
+      if (user && await usage.overQuota(user.id)) return fail('Monthly typeset limit reached for this account — the plan quota resets next month');
+      if (isBranchClosed(meta.id, branch)) return fail('This branch is being deleted');
+      key = compileKey(identity);
+      if (compileLimiter && !(await compileLimiter.take(key))) return fail('Typeset budget reached for this minute — try again shortly');
+      if (!agentCompileGate.tryAcquire(key)) return fail('An agent typeset is already running for this account — wait for it to finish');
+      agentSlot = true;
+      if (!compileGate.tryAcquire(key)) return fail('Too many typesets in flight — let the current ones finish');
+      sharedSlot = true;
+      const started = Date.now();
+      const { rel, summary } = await buildSubmission(meta.id, branch, { shrinkImages: shrinkImages === true });
+      if (user) await usage.recordCompile(user.id, Date.now() - started);
+      return ok({ ok: true, url: signOutputUrl({ projectId: meta.id, branch, path: rel, base, t: Date.now() }), ...summary });
+    } catch (err) {
+      if (err instanceof SubmissionError || err instanceof CompilerUnavailableError) return fail(err.message);
+      return toolError(err, { project, branch });
+    } finally {
+      if (sharedSlot && key) compileGate.release(key);
+      if (agentSlot && key) agentCompileGate.release(key);
+    }
   });
 
   server.registerTool('commit', {

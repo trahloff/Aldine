@@ -8,6 +8,20 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ## [Unreleased]
 
 ### Added
+- Download for submission (#536): a cleaned ZIP for a journal or arXiv,
+  next to the source ZIP in the PDF pane's download menu. Aldine typesets
+  a copy of the branch to see which files the PDF reads (latexmk's record,
+  not a guess from the text) and keeps only those, plus the generated
+  `.bbl` beside the main file. Comments, `\iffalse` blocks, comment
+  environments, `\todo`-style notes (todonotes, easy-todo), anything after
+  `\end{document}` and the metadata in PNG and JPEG pictures (location,
+  author, software) are removed; verbatim, listings and URLs keep their
+  `%`. On request, PNG pictures larger than 2000 pixels are scaled down at
+  the same printed size. The cleaned copy is typeset again before it is
+  offered, the dialog compares the page counts, and a document that does
+  not typeset without errors is refused with the first error. The project
+  and its history are not touched. The Agent API has it as
+  `export_submission`.
 - Server admin: a search field over the accounts' names and addresses
   (accents and case ignored), and the Person, Joined, Last seen, Projects,
   Compile and Storage headers sort the table; on a phone a menu offers the

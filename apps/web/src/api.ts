@@ -547,6 +547,22 @@ export interface RunnerJob {
   };
 }
 
+/** What POST /submission answers: where the cleaned ZIP is and what went into it (server submission.ts). */
+export interface SubmissionExport {
+  ok: true;
+  url: string;
+  files: string[];
+  omitted: string[];
+  comments: number;
+  blocks: number;
+  notes: number;
+  imagesStripped: number;
+  imagesShrunk: number;
+  bbl: string | null;
+  pagesBefore: number | null;
+  pagesAfter: number | null;
+}
+
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
@@ -682,6 +698,9 @@ export const api = {
    *  shape stays on the server for API clients. */
   /** Direct link (not a fetch): the browser saves the branch's source as a ZIP. */
   archiveUrl: (id: string, branch: string) => withBase(`/api/projects/${id}/archive?branch=${encodeURIComponent(branch)}`),
+  /** Typesets a cleaned copy of the branch for a journal or arXiv; the answer links its ZIP. */
+  prepareSubmission: (id: string, branch: string, shrinkImages: boolean) =>
+    req<SubmissionExport>(`/api/projects/${id}/submission`, { method: 'POST', body: JSON.stringify({ branch, shrinkImages }) }),
   importZip: (name: string, zip: File, namespace?: string) => {
     const form = new FormData();
     form.append('name', name);

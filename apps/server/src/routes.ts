@@ -41,6 +41,7 @@ import { bibIndex, labelIndex, wordCount } from './indexes.js';
 import { unzip, zipEntryCount, ZipError } from './unzip.js';
 import { IMPORT_LIMIT } from './importlimit.js';
 import { archiveFolderName, branchArchive } from './archive.js';
+import { buildSubmission, SubmissionError } from './submission.js';
 import { guessRoot, detectRoot, adoptRootIfUnset } from './root.js';
 import { config } from './config.js';
 import { detectEngine, decodeText } from './detect.js';
@@ -278,7 +279,7 @@ async function requireMember(req: any, reply: any, action: string): Promise<stor
  *  and, with "review", review comments. Every other write answers
  *  VIEW_ONLY, so a route added later is closed to them until it is listed here. */
 const VIEWER_WRITES = new Set([
-  '/api/projects/:id/compile', '/api/projects/:id/synctex',
+  '/api/projects/:id/compile', '/api/projects/:id/synctex', '/api/projects/:id/submission',
   '/api/projects/:id/opened', '/api/projects/:id/listing', '/api/projects/:id/copy', '/api/projects/:id/tags',
   '/api/projects/:id/agent-activity/seen',
 ]);
@@ -2724,7 +2725,12 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     try {
       const abs = safeJoin(store.branchDir(req.params.id, branch), rel);
       fs.accessSync(abs); // throws → 404 below if the artifact is missing
-      const type = rel.endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream';
+      const type = rel.endsWith('.pdf') ? 'application/pdf' : rel.endsWith('.zip') ? 'application/zip' : 'application/octet-stream';
+      // The export for submission saves under the project's name.
+      if (rel.endsWith('/submission.zip') || rel === '.aldine-out/submission.zip') {
+        const name = (await store.readMeta(req.params.id).then((m) => m.name, () => '')).trim() || 'project';
+        reply.header('content-disposition', `attachment; filename="${archiveFolderName(name)}-submission.zip"; filename*=UTF-8''${encodeURIComponent(`${name} (submission).zip`)}`);
+      }
       // Stream from disk (constant memory) instead of buffering the whole PDF per
       // fetch. No Content-Length: a concurrent recompile can change the file size
       // between stat and read, and a fixed length would then hang/truncate the
@@ -2819,6 +2825,34 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       return reply.code(err instanceof CompilerUnavailableError ? 503 : 400).send({ ok: false, pdf: null, pdfUrl: null, log: '', errors: [], durationMs: 0, error: err.message });
     } finally {
       compileGate.release(key);
+    }
+  });
+
+  // Download for submission (submission.ts): two typesets of a copy, so the
+  // same budget and gates as a typeset; whoever may typeset may ask for it.
+  app.post<{ Params: { id: string }; Body: { branch?: string; shrinkImages?: boolean } }>('/api/projects/:id/submission', async (req, reply) => {
+    const branch = req.body?.branch || 'main';
+    if (!BRANCH_RE.test(branch)) return reply.code(400).send({ error: 'invalid branch name' });
+    const user = reqUser(req);
+    const key = clientKey(req, user?.id);
+    if (user && await usage.overQuota(user.id)) return reply.code(402).send({ error: 'Monthly typeset limit reached — upgrade your plan for more compile time.' });
+    if (isBranchClosed(req.params.id, branch)) return reply.code(400).send({ error: 'This branch is being deleted' });
+    if (compileLimiter && !(await compileLimiter.take(key))) return reply.code(429).send({ error: 'Typeset budget reached for this minute — try again shortly' });
+    if (!compileGate.tryAcquire(key)) return reply.code(429).send({ error: 'Too many typesets in flight — let the current ones finish' });
+    const started = Date.now();
+    try {
+      const { rel, summary } = await buildSubmission(req.params.id, branch, { shrinkImages: req.body?.shrinkImages === true }, reqAuthor(req));
+      const url = `${config.basePath}/api/projects/${req.params.id}/output?branch=${encodeURIComponent(branch)}&path=${encodeURIComponent(rel)}&t=${Date.now()}`;
+      return { ok: true, url, ...summary };
+    } catch (err: any) {
+      if (err instanceof SubmissionError) return reply.code(422).send({ error: err.message });
+      if (err instanceof CompilerUnavailableError) return reply.code(503).send({ error: err.message });
+      if (/not found|bad branch/i.test(String(err?.message))) return reply.code(404).send({ error: 'Project or branch not found' });
+      req.log.warn({ err }, 'submission export failed');
+      return reply.code(500).send({ error: 'The export failed on the server' });
+    } finally {
+      compileGate.release(key);
+      if (user) await usage.recordCompile(user.id, Date.now() - started).catch(() => {});
     }
   });
 

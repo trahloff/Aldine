@@ -89,6 +89,7 @@ import type { OutlineEntry } from '../editor/visual/outline';
 import { mainDocuments, relativePath, setCompletionFiles } from '../editor/completions';
 import { asPng, droppedImagePath, freePath, KEPT_TYPES, labelsIn, lacksGraphicx, pastedImagePath, placeSnippet, uniqueLabel, figureLabel } from '../editor/pasteImage';
 import PasteImageDialog from '../components/PasteImageDialog';
+import SubmissionDialog from '../components/SubmissionDialog';
 import { toBase64 } from '../util/upload';
 import { SPELLCHECK, SPELLCHECK_LANG, spellLangKnown } from '../editor/spellcheck';
 import { BOTH_MIN_WIDTH, LAYOUTS, readLayout, rememberLayout, revealLayout, shownLayout, type Layout } from '../util/layout';
@@ -377,6 +378,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     safeStorage.set('aldine.pdfDarkPage', next ? '1' : '0');
   };
   const [pastedImage, setPastedImage] = useState<{ image: File; path: string } | null>(null);
+  const [submissionOpen, setSubmissionOpen] = useState(false);
   const [showLog, setShowLog] = useState(false);
   // Warnings alone fold to the panel's header line; errors open it (see errorsFoldAfter).
   const [problemsOpen, setProblemsOpen] = useState(() => safeStorage.get('aldine.problemsOpen') === '1');
@@ -2714,7 +2716,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const canSync = !authEnabled || !!project.isMember;
   // Access exists only with sign-in, and only the owner may change it.
   const canManageSharing = authEnabled && !!project.isOwner;
-  const downloads = { projectId: id, branch, pdfUrl: compile.result?.pdfUrl || null, pdfName: pdfFileName(project.name), outputs };
+  const downloads = { projectId: id, branch, pdfUrl: compile.result?.pdfUrl || null, pdfName: pdfFileName(project.name), outputs, ...(project.readOnly || asGuest ? {} : { onSubmission: () => setSubmissionOpen(true) }) };
   // "Can view": the files are as read-only as a showcase's, comments are not.
   const viewOnly = authEnabled && project.canEdit === false && !project.readOnly;
   const locked = !!project.readOnly || viewOnly;
@@ -3827,6 +3829,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       )}
 
       {aboutOpen && <About onClose={() => setAboutOpen(false)} />}
+      {submissionOpen && <SubmissionDialog projectId={id} branch={branch} onClose={() => setSubmissionOpen(false)} />}
       {pastedImage && (
         <PasteImageDialog
           image={pastedImage.image}

@@ -166,13 +166,14 @@ one app node with them is not a supported topology
 
 ## Agent API (MCP tools)
 
-The MCP endpoint (`ALDINE_MCP=1`, [AGENT_API.md](AGENT_API.md)) serves 26
-tools, 29 with `ALDINE_MCP_SYNC=1`. The schema a client reads from `tools/list` is the contract:
+The MCP endpoint (`ALDINE_MCP=1`, [AGENT_API.md](AGENT_API.md)) serves 27
+tools, 30 with `ALDINE_MCP_SYNC=1`. The schema a client reads from `tools/list` is the contract:
 
 | Tools | Parameters |
 |---|---|
 | `ping`, `list_projects` | none |
 | `project_structure`, `compile`, `get_pdf_url`, `list_citations`, `list_labels`, `wordcount` | `project?`, `branch?` |
+| `export_submission` | `project?`, `branch?`, `shrinkImages?` |
 | `read_file` | `project?`, `branch?`, `path`, `from_line?`, `to_line?` |
 | `edit_file` | `project?`, `branch?`, `path`, `edits[]` of `{quote, replacement, occurrence?}`, `base_version?`, `message?` |
 | `write_file` | `project?`, `branch?`, `path`, `content`, `base_version?`, `message?` |

@@ -1,0 +1,169 @@
+import { test, expect } from '../fixtures';
+import type { APIRequestContext } from '@playwright/test';
+import zlib from 'node:zlib';
+import fs from 'node:fs';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { createProject, openProject, cleanup } from './helpers';
+import { unzip } from '../../apps/server/src/unzip';
+
+/**
+ * #536: "Download for submission". A typeset of a copy decides which files
+ * the ZIP keeps, the copy loses comments, switched-off blocks, notes and
+ * picture metadata, and it is typeset again before anyone gets it.
+ */
+
+/** A 2×2 PNG carrying an author in a tEXt chunk. */
+function taggedPng(): Buffer {
+  const chunk = (type: string, data: Buffer) => {
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(data.length, 0);
+    head.write(type, 4, 'latin1');
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(zlib.crc32(Buffer.concat([head.subarray(4), data])) >>> 0, 0);
+    return Buffer.concat([head, data, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(2, 0); ihdr.writeUInt32BE(2, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const raw = Buffer.from([0, 255, 0, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255]);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr),
+    chunk('tEXt', Buffer.from('Author\0SECRET-AUTHOR', 'latin1')), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+const MAIN = String.raw`% SECRET-HEADER: internal draft
+\documentclass{article}
+\usepackage{graphicx}
+\newcommand{\todo}[1]{\textbf{[#1]}}
+\begin{document}
+Results improve by 50\% overall. % SECRET-REMARK: check with Ana
+\todo{SECRET-TODO rerun with seed 7}
+\iffalse
+SECRET-BLOCK an old paragraph
+\fi
+\input{sections/intro}
+\includegraphics[width=2cm]{figures/plot}
+See \cite{knuth}.
+\bibliographystyle{plain}
+\bibliography{refs}
+\end{document}
+SECRET-TRAILING scratch notes
+`;
+
+async function put(request: APIRequestContext, id: string, path: string, content: string | Buffer) {
+  const data = typeof content === 'string'
+    ? { branch: 'main', path, content }
+    : { branch: 'main', path, content: content.toString('base64'), encoding: 'base64' };
+  expect((await request.put(`/api/projects/${id}/file`, { data })).ok()).toBeTruthy();
+}
+
+async function paper(request: APIRequestContext, name: string): Promise<string> {
+  const id = await createProject(request, name);
+  await put(request, id, 'main.tex', MAIN);
+  await put(request, id, 'sections/intro.tex', 'An introduction. % SECRET-INTRO\n');
+  await put(request, id, 'sections/unused-draft.tex', 'A chapter nothing inputs.\n');
+  await put(request, id, 'notes.md', '# Reviewer replies\n');
+  await put(request, id, 'figures/plot.png', taggedPng());
+  await put(request, id, 'figures/old-plot.png', taggedPng());
+  await put(request, id, 'refs.bib', '@book{knuth, author={Donald Knuth}, title={The TeXbook}, year={1984}, publisher={Addison-Wesley}}\n');
+  return id;
+}
+
+test.describe('download for submission', () => {
+  test.setTimeout(240_000);
+
+  test('the ZIP holds what the PDF reads, cleaned, and typesets', async ({ request }) => {
+    const id = await paper(request, 'Submission Export');
+    try {
+      const res = await request.post(`/api/projects/${id}/submission`, { data: { branch: 'main' }, timeout: 200_000 });
+      expect(res.status(), await res.text()).toBe(200);
+      const body = await res.json();
+      expect(body.files).toEqual(['figures/plot.png', 'main.bbl', 'main.tex', 'refs.bib', 'sections/intro.tex']);
+      expect(body.omitted).toEqual(expect.arrayContaining(['figures/old-plot.png', 'notes.md', 'sections/unused-draft.tex']));
+      expect(body.omitted).not.toContain('main.tex');
+      expect(body.notes).toBe(1);
+      expect(body.blocks).toBe(1);
+      expect(body.comments).toBeGreaterThanOrEqual(3);
+      expect(body.imagesStripped).toBe(1);
+      expect(body.bbl).toBe('main.bbl');
+      expect(body.pagesBefore).toBeGreaterThan(0);
+      expect(body.pagesAfter).toBe(body.pagesBefore);
+
+      const zipRes = await request.get(body.url);
+      expect(zipRes.status()).toBe(200);
+      expect(zipRes.headers()['content-type']).toBe('application/zip');
+      expect(zipRes.headers()['content-disposition']).toContain('Submission-Export-submission.zip');
+      const entries = unzip(Buffer.from(await zipRes.body()));
+      expect(Object.keys(entries).sort()).toEqual(body.files);
+      const all = Object.values(entries).map((b) => b.toString('latin1')).join('\n');
+      for (const secret of ['SECRET-HEADER', 'SECRET-REMARK', 'SECRET-TODO', 'SECRET-BLOCK', 'SECRET-TRAILING', 'SECRET-INTRO', 'SECRET-AUTHOR']) {
+        expect(all, secret).not.toContain(secret);
+      }
+      const main = entries['main.tex'].toString('utf8');
+      expect(main).toContain('50\\% overall.');
+      expect(main).toContain('\\newcommand{\\todo}[1]');
+      expect(entries['main.bbl'].toString('utf8')).toContain('TeXbook');
+
+      // the project itself is unchanged
+      expect(await (await request.get(`/api/projects/${id}/file?branch=main&path=main.tex`)).text()).toContain('SECRET-REMARK');
+      const { files } = await (await request.get(`/api/projects/${id}/files?branch=main`)).json() as { files: Array<{ path: string }> };
+      expect(files.map((f) => f.path)).toContain('notes.md');
+    } finally { await cleanup(request, id); }
+  });
+
+  test('a document that does not typeset is refused with the reason', async ({ request }) => {
+    const id = await createProject(request, 'Submission Broken');
+    try {
+      await put(request, id, 'main.tex', '\\documentclass{article}\n\\begin{document}\n\\undefinedmacro\n\\end{document}\n');
+      const res = await request.post(`/api/projects/${id}/submission`, { data: { branch: 'main' }, timeout: 200_000 });
+      expect(res.status()).toBe(422);
+      expect((await res.json()).error).toMatch(/does not typeset without errors.*Undefined control sequence/);
+    } finally { await cleanup(request, id); }
+  });
+
+  test('the PDF pane download menu opens the dialog and saves the ZIP', async ({ page, request }) => {
+    const id = await paper(request, 'Submission From Pane');
+    try {
+      await openProject(page, id);
+      await page.getByTestId('pdf-download').click();
+      const item = page.getByTestId('pdf-download-menu').getByTestId('download-submission');
+      await expect(item).toContainText('Download for submission');
+      await item.click();
+      const dialog = page.getByTestId('submission-dialog');
+      await expect(dialog.getByTestId('submission-removes')).toContainText('\\todo');
+      await expect(dialog.getByTestId('submission-shrink')).not.toBeChecked();
+      await dialog.getByTestId('submission-prepare').click();
+      await expect(dialog.getByTestId('submission-summary')).toContainText(/^5 files in the ZIP, \d+ files left out/, { timeout: 200_000 });
+      await expect(dialog.getByTestId('submission-pages')).toContainText('same');
+      await expect(dialog.getByTestId('submission-omitted')).toContainText('notes.md');
+      const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByTestId('submission-download').click()]);
+      expect(download.suggestedFilename()).toBe('Submission From Pane (submission).zip');
+      const entries = unzip(fs.readFileSync((await download.path())!));
+      expect(Object.keys(entries)).toContain('main.bbl');
+      await dialog.getByTestId('submission-cancel').click();
+      await expect(dialog).toHaveCount(0);
+    } finally { await cleanup(request, id); }
+  });
+
+  test('the Agent API hands out a signed link to the same ZIP', async ({ request }) => {
+    const id = await paper(request, 'Submission Agent');
+    const client = new Client({ name: 'aldine-e2e', version: '0.0.0' });
+    const base = process.env.ALDINE_URL || `http://localhost:${process.env.E2E_PORT || 3100}`;
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${process.env.ALDINE_MCP_TOKEN || 'aldine-e2e-mcp'}` } } }));
+    try {
+      const res = await client.callTool({ name: 'export_submission', arguments: { project: id } }, undefined, { timeout: 200_000 });
+      const text = (res.content as Array<{ text: string }>)[0].text;
+      expect(res.isError, text).toBeFalsy();
+      const body = JSON.parse(text);
+      expect(body.url).toMatch(/^https?:\/\/.+[?&]sig=/);
+      expect(body.files).toContain('main.bbl');
+      const anon = await fetch(body.url);
+      expect(anon.status).toBe(200);
+      expect(Object.keys(unzip(Buffer.from(await anon.arrayBuffer()))).sort()).toEqual(body.files);
+    } finally {
+      await client.close();
+      await cleanup(request, id);
+    }
+  });
+});
