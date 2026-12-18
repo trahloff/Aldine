@@ -23,6 +23,10 @@
  * typesets to the same bytes while \today stays today. LuaTeX would date
  * \today by it too, so LuaLaTeX typesets are not reproducible.
  *
+ * `ephemeral: true` marks a typeset of a copy the caller deletes as soon as
+ * it answers: no preamble format build and no thumbnail render is started,
+ * as either would write into the folder while it is being removed.
+ *
  * The compiler shares the projects volume (read) and an output cache volume
  * (write) with the app server, so no file transfer is needed.
  * Security: restricted shell-escape (whitelist only), no latexmk rc file, no
@@ -544,6 +548,7 @@ async function cleanOutput(absDir, rootDir) {
 
 async function compileInner(body, job) {
   const { projectDir, rootFile = 'main.tex', engine = 'pdf', haltOnError = false, draft = false } = body;
+  const ephemeral = body.ephemeral === true;
   const absDir = projectRoot(projectDir);
   const badRoot = rootFileProblem(rootFile);
   if (badRoot) throw new Error(badRoot);
@@ -741,7 +746,7 @@ async function compileInner(body, job) {
   // Never report a failure the user cannot read: a run that fails with nothing
   // in either log falls back to latexmk's own summary.
   if (!ok && !timedOut && !stopped && !errors.some((e) => e.type === 'error')) errors.push(...latexmkFailure(out));
-  if (!usingFormat && pre.status === 'miss' && !timedOut && !stopped && documentBodyReached(log)) preamble.scheduleBuild(pre);
+  if (!ephemeral && !usingFormat && pre.status === 'miss' && !timedOut && !stopped && documentBodyReached(log)) preamble.scheduleBuild(pre);
   // The thumbnail follows the PDF pane: a run that went to the end of the
   // document and wrote a fresh PDF is shown even when it logged errors, so it
   // is rendered too. A run that halted, timed out or wrote nothing keeps the
@@ -750,7 +755,7 @@ async function compileInner(body, job) {
   // itself through \openout, leaves something else)
   const finished = wellFormedPdf(pdfPath);
   const complete = finished && (ok || (!haltOnError && !timedOut && !stopped && isFresh(pdfPath) && !/no output PDF file produced|No pages of output/i.test(log)));
-  if (complete) thumbnail.schedule(outAbs, base);
+  if (complete && !ephemeral) thumbnail.schedule(outAbs, base);
   const synctexPath = path.join(absDir, rootDir, OUT_SUBDIR, `${base}.synctex.gz`);
   return {
     ok,

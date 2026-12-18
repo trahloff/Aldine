@@ -124,9 +124,9 @@ async function startCompiler(pathDirs, env = {}) {
   const base = `http://127.0.0.1:${port}`;
   return {
     health: async () => (await fetch(`${base}/health`)).json(),
-    compile: async (projectDir, rootFile = 'main.tex') => {
+    compile: async (projectDir, rootFile = 'main.tex', extra = {}) => {
       const t0 = Date.now();
-      const res = await fetch(`${base}/compile`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectDir, rootFile }) });
+      const res = await fetch(`${base}/compile`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectDir, rootFile, ...extra }) });
       return { status: res.status, body: await res.json(), ms: Date.now() - t0 };
     },
   };
@@ -185,6 +185,14 @@ try {
   eq(fs.realpathSync(calls[1].cwd), out, 'gs runs in the output directory');
   check(render.includes('./main.pdf') && render.includes('-sOutputFile=./.main.thumb.tmp.jpg'), 'gs gets relative, dot-prefixed names');
   eq(leftovers(out), [], 'no temporary file is left');
+
+  // ---- an ephemeral typeset (a copy deleted as soon as it answers) starts no render ----
+  project('eph');
+  r = await c.compile('projects/eph', 'main.tex', { ephemeral: true });
+  eq(r.body.ok, true, 'the ephemeral typeset succeeds');
+  await sleep(400);
+  eq(gsCalls().length, 2, 'it starts no thumbnail render that would write into a folder about to go');
+  check(!fs.existsSync(path.join(dataDir, 'projects', 'eph', thumbFiles('main.tex').json)), 'and leaves no thumbnail');
 
   // ---- an unchanged PDF is not rendered again ----
   setMode('latexmk', 'noop');

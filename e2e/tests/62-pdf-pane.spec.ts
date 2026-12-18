@@ -313,7 +313,7 @@ test.describe('PDF preview', () => {
       await expectTypesetOk(page);
       await page.getByTestId('pdf-download').click();
       const menu = page.getByTestId('pdf-download-menu');
-      await expect(menu.getByRole('menuitem')).toHaveText(['Download PDF', 'Download source (.zip)', 'main.bbl', 'main.log']);
+      await expect(menu.getByRole('menuitem')).toHaveText(['Download PDF', 'Download source (.zip)', /^Download for submission/, 'main.bbl', 'main.log']);
       await expect(menu.getByTestId('download-arxiv-hint')).toHaveText('arXiv needs main.bbl; the ZIP leaves it out.');
       const [file] = await Promise.all([page.waitForEvent('download'), menu.getByTestId('download-bbl').click()]);
       expect(file.suggestedFilename()).toBe('main.bbl');

@@ -37,6 +37,18 @@ export interface Downloads {
   pdfUrl: string | null;
   pdfName: string;
   outputs: OutputFile[];
+  /** Opens the "Download for submission" dialog. */
+  onSubmission?: () => void;
+}
+
+/**
+ * Whether "Download for submission" is offered: wherever the server takes
+ * the request. A read-only showcase refuses every write but typesetting
+ * (routes.ts, showcase guard) and a guest may not typeset at all; viewers
+ * and reviewers may, as with a typeset.
+ */
+export function offersSubmission(project: { readOnly?: boolean }, asGuest: boolean): boolean {
+  return !project.readOnly && !asGuest;
 }
 
 /** The project's downloads: the PDF, the source, and the files arXiv asks for that the source leaves out. */
@@ -45,6 +57,7 @@ export function downloadEntries(d: Downloads): MenuEntry[] {
   return [
     { id: 'pdf', label: 'Download PDF', disabled: !d.pdfUrl, detail: d.pdfUrl ? undefined : 'Typeset first', onSelect: () => { if (d.pdfUrl) startDownload(d.pdfUrl, d.pdfName); }, testId: 'download-pdf' },
     { id: 'zip', label: 'Download source (.zip)', onSelect: () => startDownload(api.archiveUrl(d.projectId, d.branch)), testId: 'download-zip' },
+    ...(d.onSubmission ? [{ id: 'submission', label: 'Download for submission…', detail: 'Cleaned .zip', onSelect: d.onSubmission, testId: 'download-submission' } as MenuEntry] : []),
     ...(d.outputs.length ? [{ kind: 'separator' } as MenuEntry] : []),
     ...d.outputs.map((f): MenuEntry => ({ id: f.name, label: f.name, onSelect: () => startDownload(f.url, f.name), testId: `download-${f.name.slice(f.name.lastIndexOf('.') + 1)}` })),
     ...(bbl ? [{ kind: 'hint', label: `arXiv needs ${bbl.name}; the ZIP leaves it out.`, standalone: true, testId: 'download-arxiv-hint' } as MenuEntry] : []),
