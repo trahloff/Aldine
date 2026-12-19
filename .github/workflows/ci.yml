@@ -183,6 +183,14 @@ jobs:
           docker run --rm --network "${COMPOSE_PROJECT_NAME}_backend" --user 10001:0 \
             -v "${COMPOSE_PROJECT_NAME}_aldine-data:/data" -v "$PWD/scripts:/scripts:ro" \
             node:22-trixie-slim@sha256:68c76cfad89921b927eae28ba21407475e29d0ce450afcdbe70c1532db042b64 node /scripts/smoke-compiler.mjs
+      - name: latexdiff reads a preamble file
+        run: |
+          docker run --rm --network none --user 10001:0 --entrypoint sh "$ALDINE_COMPILER_IMAGE" -c '
+            set -e; cd /tmp
+            printf "%s\n" "\\documentclass{article}" "\\begin{document}Hello world.\\end{document}" > old.tex
+            sed s/world/there/ old.tex > new.tex
+            echo "%" > preamble.tex
+            latexdiff --preamble=preamble.tex old.tex new.tex | grep -q DIFadd'
       - name: The compiler runs unprivileged
         run: scripts/check-unprivileged.sh -f deploy/docker-compose.yml -f deploy/docker-compose.smoke.yml
         env:

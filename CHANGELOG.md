@@ -163,6 +163,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   - Error toasts are read out at once (`role="alert"`).
 
 ### Fixed
+- `latexdiff` in the compiler image no longer stops with "Can't locate
+  Encode/Locale.pm" when given `--preamble` or another file option without
+  `--encoding` (#544).
 - Opening History on a project with many checkpoints no longer adds empty
   space below the editor and a scrollbar to the whole page; the list
   scrolls inside its panel.
