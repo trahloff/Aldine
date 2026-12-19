@@ -63,9 +63,11 @@ test.describe('typeset changes since a version', () => {
       await page.getByTestId('changes-typeset').click();
       await expect(page.getByTestId('changes-result')).toHaveText('The PDF is ready.', { timeout: 200_000 });
 
-      const popup = page.waitForEvent('popup');
+      // headless Chromium has no PDF viewer for the new tab: take the link it is given
+      await page.evaluate(() => { (window as any).__opened = []; window.open = ((u: string) => { (window as any).__opened.push(u); return null; }) as typeof window.open; });
       await page.getByTestId('changes-open').click();
-      const url = (await popup).url();
+      await expect.poll(() => page.evaluate(() => (window as any).__opened.length)).toBe(1);
+      const url = await page.evaluate(() => (window as any).__opened[0] as string);
       expect(url).toMatch(/\.aldine-out%2Fchanges-[0-9a-f]{16}\.pdf/);
       const pdf = await request.get(url);
       expect(pdf.status()).toBe(200);

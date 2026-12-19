@@ -65,7 +65,9 @@ async function post(route: string, body: unknown): Promise<Record<string, any>> 
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch { throw new CompilerUnavailableError(); }
-  if (res.status >= 500 || res.status === 404) throw new CompilerUnavailableError();
+  // a compiler older than the app has no /latexdiff
+  if (res.status === 404) return { ok: false, reason: 'outdated' };
+  if (res.status >= 500) throw new CompilerUnavailableError();
   return (await res.json().catch(() => ({}))) as Record<string, any>;
 }
 
@@ -108,6 +110,7 @@ async function buildChanges(projectId: string, branch: string, since: string, op
       deleted: opts.deleted,
     });
     if (d.ok !== true) {
+      if (d.reason === 'outdated') throw new ChangesError('This server’s typesetting service is older than Aldine itself and cannot mark changes. Ask whoever runs it to update the compiler image.');
       if (d.reason === 'unavailable') throw new ChangesError('This server’s typesetting service has no latexdiff, which marks the changes. Ask whoever runs it to update the compiler image.');
       if (d.reason === 'busy') throw new ChangesError('The typesetting service is comparing other documents right now. Try again in a minute.');
       throw new ChangesError(`latexdiff could not compare the two versions${d.error ? ` (${d.error})` : ''}.`);
