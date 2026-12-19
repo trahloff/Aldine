@@ -87,6 +87,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   far you got is kept on the account; `ALDINE_TOUR=0` turns it off.
 
 ### Changed
+- A GitHub Release now reads like its changelog section, with links to the
+  quick start, upgrade notes and the pull requests since the last release.
 - The repository root is shorter. Both compose files now live in `deploy/`.
   The root `docker-compose.yml` is gone: if you download it, take it from
   `deploy/docker-compose.yml` (each release from the next one on also
