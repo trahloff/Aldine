@@ -10,12 +10,12 @@
 //     not apply ${VAR:-default}) and its x-casaos version, which the app store
 //     shows as the release
 //   - the literal image tags in the paste-in YAML of docs/TRUENAS.md
-//   - the JSON-LD "softwareVersion" on aldine.dev (site/index.html), which
+//   - the JSON-LD "softwareVersion" on aldine.dev (apps/site/index.html), which
 //     search engines show as the current release
-//   - the "Status:" line of site/llms.txt, which language models quote as the
+//   - the "Status:" line of apps/site/llms.txt, which language models quote as the
 //     current release
 //   - the copy-paste compose block, the Dockerfile FROM tag and the "Applies
-//     to Aldine x.y.z" line of the self-hosting guide (site/self-hosting/)
+//     to Aldine x.y.z" line of the self-hosting guide (apps/site/self-hosting/)
 //   - CITATION.cff "version" (GitHub's "Cite this repository")
 //   - deploy/mcp-registry/server.json "version", the entry in the official MCP Registry
 //     (mcp-registry.yml stamps it from the tag anyway; this keeps the file
@@ -43,7 +43,7 @@ const literalPin = /ghcr\.io\/trahloff\/aldine-(app|compiler):(\d[^\s"'`]*)/g;
 const pinned = [
   ['docker-compose.yml', defaultPin, `<no ${'${ALDINE_VERSION:-…}'} default>`],
   ['README.md', defaultPin, `<no ${'${ALDINE_VERSION:-…}'} default>`],
-  ['site/self-hosting/index.html', defaultPin, `<no ${'${ALDINE_VERSION:-…}'} default>`],
+  ['apps/site/self-hosting/index.html', defaultPin, `<no ${'${ALDINE_VERSION:-…}'} default>`],
   ['deploy/casaos/docker-compose.yml', literalPin, '<no pinned image tag>'],
   ['docs/TRUENAS.md', literalPin, '<no pinned image tag>'],
 ];
@@ -63,15 +63,15 @@ const runnerPin = /aldine-runner:\$\{ALDINE_VERSION:-([^}]+)\}/.exec(read('deplo
 found.push(['deploy/docker-compose.runner.yml (runner)', runnerPin ? runnerPin[1] : `<no ${'${ALDINE_VERSION:-…}'} default>`]);
 const casaVersion = /^ {2}version: "([^"]+)"$/m.exec(read('deploy/casaos/docker-compose.yml'));
 found.push(['deploy/casaos/docker-compose.yml (x-casaos version)', casaVersion ? casaVersion[1] : '<no x-casaos version>']);
-const siteVersion = /"softwareVersion": "([^"]+)"/.exec(read('site/index.html'));
-found.push(['site/index.html (softwareVersion)', siteVersion ? siteVersion[1] : '<no softwareVersion>']);
-const guide = read('site/self-hosting/index.html');
+const siteVersion = /"softwareVersion": "([^"]+)"/.exec(read('apps/site/index.html'));
+found.push(['apps/site/index.html (softwareVersion)', siteVersion ? siteVersion[1] : '<no softwareVersion>']);
+const guide = read('apps/site/self-hosting/index.html');
 const guideFrom = /FROM ghcr\.io\/trahloff\/aldine-compiler:(\d[^\s<]*)/.exec(guide);
-found.push(['site/self-hosting/index.html (FROM)', guideFrom ? guideFrom[1] : '<no FROM tag>']);
+found.push(['apps/site/self-hosting/index.html (FROM)', guideFrom ? guideFrom[1] : '<no FROM tag>']);
 const guideApplies = /Applies to Aldine (\d+\.\d+\.\d+)/.exec(guide);
-found.push(['site/self-hosting/index.html (Applies to)', guideApplies ? guideApplies[1] : '<no "Applies to" line>']);
-const llmsVersion = /^Status: (\S+) \(/m.exec(read('site/llms.txt'));
-found.push(['site/llms.txt (Status)', llmsVersion ? llmsVersion[1] : '<no Status: line>']);
+found.push(['apps/site/self-hosting/index.html (Applies to)', guideApplies ? guideApplies[1] : '<no "Applies to" line>']);
+const llmsVersion = /^Status: (\S+) \(/m.exec(read('apps/site/llms.txt'));
+found.push(['apps/site/llms.txt (Status)', llmsVersion ? llmsVersion[1] : '<no Status: line>']);
 found.push(['server.json', version('deploy/mcp-registry/server.json')]);
 const citeVersion = /^version: (\S+)$/m.exec(read('CITATION.cff'));
 found.push(['CITATION.cff (version)', citeVersion ? citeVersion[1] : '<no version: line>']);
@@ -89,7 +89,7 @@ if (tag) {
 if (problems.length) {
   console.error(`check-release-pins: expected every pin to be ${expected} (from package.json), but:`);
   for (const p of problems) console.error(`  - ${p}`);
-  console.error('Fix: npm pkg set version=X.Y.Z --workspaces --include-workspace-root, then update the compose default (also in deploy/docker-compose.runner.yml), the README block, the image tags and x-casaos version in deploy/casaos/docker-compose.yml, the image tags in docs/TRUENAS.md, softwareVersion (with dateModified) in site/index.html, the Status: line in site/llms.txt, the compose block, FROM tag and "Applies to" line in site/self-hosting/index.html, and "version" in deploy/mcp-registry/server.json.');
+  console.error('Fix: npm pkg set version=X.Y.Z --workspaces --include-workspace-root, then update the compose default (also in deploy/docker-compose.runner.yml), the README block, the image tags and x-casaos version in deploy/casaos/docker-compose.yml, the image tags in docs/TRUENAS.md, softwareVersion (with dateModified) in apps/site/index.html, the Status: line in apps/site/llms.txt, the compose block, FROM tag and "Applies to" line in apps/site/self-hosting/index.html, and "version" in deploy/mcp-registry/server.json.');
   process.exit(1);
 }
 console.log(`check-release-pins: all ${found.length} pins say ${expected}${tag ? `, tag ${tag} matches` : ''}`);

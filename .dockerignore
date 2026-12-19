@@ -9,7 +9,7 @@
 .env
 .env.*
 e2e
-site
+apps/site
 docs
 deploy
 *.log

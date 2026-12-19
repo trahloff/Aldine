@@ -10,7 +10,7 @@
 # apps/web/index.html inlines icon-32.svg as the app's favicon.
 set -eu
 cd "$(dirname "$0")"
-site=../site
+site=..
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 

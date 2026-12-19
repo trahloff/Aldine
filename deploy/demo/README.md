@@ -36,7 +36,7 @@ everyone else. To also keep a showcase paper alive on a world-writable demo:
 
 The nightly wipe destroys the data volumes — and with them the showcase project
 and its id — so re-seed each morning. Do not disable the wipe timer, launch
-week included: docs/AGENT_API.md, `site/llms.txt` and the changelog promise
+week included: docs/AGENT_API.md, `apps/site/llms.txt` and the changelog promise
 strangers that the demo is wiped nightly at 04:00 UTC, and with the connector
 token published (below) that wipe is the only cleanup the box has.
 
@@ -80,7 +80,7 @@ has landed on `main`, because the unit pulls `main` and a build without it
 ignores both lines. Until
 `curl -s -o /dev/null -w '%{http_code}' -X POST https://demo.aldine.dev/mcp -d '{}'`
 prints `401` (a box without the Agent API prints `200`: the SPA answers), the
-present-tense "Try it on the demo" claims in docs/AGENT_API.md, `site/llms.txt`,
+present-tense "Try it on the demo" claims in docs/AGENT_API.md, `apps/site/llms.txt`,
 the landing page and the changelog are false; that check is the gate before
 publishing them.
 
