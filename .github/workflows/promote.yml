@@ -83,10 +83,13 @@ jobs:
       # always pins the release that is latest.
       - name: The compose file at the tag
         run: curl -fsSL -o docker-compose.yml "https://raw.githubusercontent.com/${{ github.repository }}/v${{ inputs.version }}/deploy/docker-compose.yml"
+      # Visitors read the changelog's words, not the pull request titles.
+      - name: Release notes from the changelog
+        run: node scripts/release-notes.mjs "${{ inputs.version }}" "${{ github.repository }}" > release-notes.md
       - name: Publish the GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ inputs.version }}
           make_latest: true
-          generate_release_notes: true
+          body_path: release-notes.md
           files: docker-compose.yml
