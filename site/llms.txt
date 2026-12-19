@@ -148,7 +148,7 @@ Statements about Overleaf are from Overleaf's own pages, checked on 2026-10-12.
 - [README](https://raw.githubusercontent.com/trahloff/Aldine/main/README.md): features, quick start, single-VPS runbook, backup and upgrade recipes
 - [Changelog](https://raw.githubusercontent.com/trahloff/Aldine/main/CHANGELOG.md): release history (Keep a Changelog format)
 - [Scaling notes](https://raw.githubusercontent.com/trahloff/Aldine/main/docs/SCALING.md): architecture, what scales and what is single-node by design
-- [Security policy](https://raw.githubusercontent.com/trahloff/Aldine/main/SECURITY.md): threat model, sandbox details, reporting
+- [Security policy](https://raw.githubusercontent.com/trahloff/Aldine/main/.github/SECURITY.md): threat model, sandbox details, reporting
 - [Contributing](https://raw.githubusercontent.com/trahloff/Aldine/main/.github/CONTRIBUTING.md): dev setup, workspace layout, test commands
 - [MCP server / Agent API](https://raw.githubusercontent.com/trahloff/Aldine/main/docs/AGENT_API.md): connecting Claude over MCP, the tools, reachability, attribution and review, security model
 - [OIDC sign-in](https://raw.githubusercontent.com/trahloff/Aldine/main/docs/OIDC.md): OpenID Connect setup with Keycloak, Authentik, Authelia, Dex; settings, access control, troubleshooting

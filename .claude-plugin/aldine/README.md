@@ -18,7 +18,7 @@ From the marketplace in the Aldine repository:
 Or, from a checkout, for one session:
 
 ```bash
-claude --plugin-dir ./claude-plugin/aldine
+claude --plugin-dir ./.claude-plugin/aldine
 ```
 
 ## Setup

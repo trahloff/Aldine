@@ -17,7 +17,7 @@
 //   - the copy-paste compose block, the Dockerfile FROM tag and the "Applies
 //     to Aldine x.y.z" line of the self-hosting guide (site/self-hosting/)
 //   - CITATION.cff "version" (GitHub's "Cite this repository")
-//   - server.json "version", the entry in the official MCP Registry
+//   - deploy/mcp-registry/server.json "version", the entry in the official MCP Registry
 //     (mcp-registry.yml stamps it from the tag anyway; this keeps the file
 //     honest for anyone who validates or publishes it by hand)
 // With --tag vX.Y.Z (the release preflight) the tag must match too, and the
@@ -72,7 +72,7 @@ const guideApplies = /Applies to Aldine (\d+\.\d+\.\d+)/.exec(guide);
 found.push(['site/self-hosting/index.html (Applies to)', guideApplies ? guideApplies[1] : '<no "Applies to" line>']);
 const llmsVersion = /^Status: (\S+) \(/m.exec(read('site/llms.txt'));
 found.push(['site/llms.txt (Status)', llmsVersion ? llmsVersion[1] : '<no Status: line>']);
-found.push(['server.json', version('server.json')]);
+found.push(['server.json', version('deploy/mcp-registry/server.json')]);
 const citeVersion = /^version: (\S+)$/m.exec(read('CITATION.cff'));
 found.push(['CITATION.cff (version)', citeVersion ? citeVersion[1] : '<no version: line>']);
 
@@ -89,7 +89,7 @@ if (tag) {
 if (problems.length) {
   console.error(`check-release-pins: expected every pin to be ${expected} (from package.json), but:`);
   for (const p of problems) console.error(`  - ${p}`);
-  console.error('Fix: npm pkg set version=X.Y.Z --workspaces --include-workspace-root, then update the compose default (also in deploy/docker-compose.runner.yml), the README block, the image tags and x-casaos version in deploy/casaos/docker-compose.yml, the image tags in docs/TRUENAS.md, softwareVersion (with dateModified) in site/index.html, the Status: line in site/llms.txt, the compose block, FROM tag and "Applies to" line in site/self-hosting/index.html, and "version" in server.json.');
+  console.error('Fix: npm pkg set version=X.Y.Z --workspaces --include-workspace-root, then update the compose default (also in deploy/docker-compose.runner.yml), the README block, the image tags and x-casaos version in deploy/casaos/docker-compose.yml, the image tags in docs/TRUENAS.md, softwareVersion (with dateModified) in site/index.html, the Status: line in site/llms.txt, the compose block, FROM tag and "Applies to" line in site/self-hosting/index.html, and "version" in deploy/mcp-registry/server.json.');
   process.exit(1);
 }
 console.log(`check-release-pins: all ${found.length} pins say ${expected}${tag ? `, tag ${tag} matches` : ''}`);

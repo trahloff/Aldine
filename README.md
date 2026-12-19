@@ -217,7 +217,7 @@ looks for.
 - **For a server with a domain**: [deploy/README.md](deploy/README.md) is the
   single-VPS runbook (reverse proxy or bundled Caddy, backups, SSO,
   Postgres, every setting); [deploy/aws](deploy/aws) has a Terraform
-  deployment. [SECURITY.md](SECURITY.md) covers the sandbox and how to report
+  deployment. [SECURITY.md](.github/SECURITY.md) covers the sandbox and how to report
   a vulnerability.
 
 ## How Aldine compares

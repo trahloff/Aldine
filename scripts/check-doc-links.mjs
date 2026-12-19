@@ -13,7 +13,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const mdIn = (dir) => readdirSync(path.join(root, dir)).filter((f) => f.endsWith('.md')).map((f) => path.join(dir, f));
 const files = [
   'README.md', 'CHANGELOG.md',
-  'SECURITY.md',
+  '.github/SECURITY.md',
   ...['.github', 'docs', 'deploy', 'plugins', 'templates'].flatMap((d) => existsSync(path.join(root, d)) ? mdIn(d) : []),
 ].filter((f) => existsSync(path.join(root, f)));
 
@@ -70,8 +70,8 @@ for (const file of files) {
     const [rawPath, frag] = target.split('#');
     const rel = decodeURIComponent(rawPath);
     const dest = rel ? (rel.startsWith('/') ? path.join(root, rel) : path.resolve(path.dirname(abs), rel)) : abs;
-    // Above the repository root is github.com itself (SECURITY.md's
-    // ../../security/advisories/new), which only the web UI resolves.
+    // Above the repository root is github.com itself (.github/SECURITY.md's
+    // ../../../security/advisories/new), which only the web UI resolves.
     if (path.relative(root, dest).startsWith('..')) continue;
     if (!existsSync(dest)) { problems.push(`${file}:${line}: ${target}: no such file`); continue; }
     if (frag && dest.endsWith('.md') && statSync(dest).isFile() && !anchorsFor(dest).has(frag.toLowerCase())) {

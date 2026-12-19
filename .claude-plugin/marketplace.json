@@ -8,7 +8,7 @@
   "plugins": [
     {
       "name": "aldine",
-      "source": "./claude-plugin/aldine",
+      "source": "./.claude-plugin/aldine",
       "description": "Claude writes, typesets and reviews LaTeX in your Aldine: repair loop, section drafting and bibliography skills over the Aldine MCP connector.",
       "version": "0.1.0",
       "author": {
