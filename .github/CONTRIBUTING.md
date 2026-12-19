@@ -119,7 +119,7 @@ Live image, so run them locally before a PR that touches a headline feature.
 
 ### Venue kits
 
-`templates/venues.json` points at publisher downloads, which are never
+`library/templates/venues.json` points at publisher downloads, which are never
 committed and are best not fetched on your own machine. The **Venue kit
 inspect** workflow downloads one on a GitHub runner and lists what it holds
 and which files its sources load:

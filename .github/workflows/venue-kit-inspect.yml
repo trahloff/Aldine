@@ -1,6 +1,6 @@
 name: Venue kit inspect
 
-# Downloads one venue kit named in templates/venues.json on the runner and
+# Downloads one venue kit named in library/templates/venues.json on the runner and
 # prints what it holds: the HTTP exchange with Aldine's own User-Agent and
 # with a browser one, the archive listing, and the lines of every .tex/.cls/
 # .sty in it that load other files. Publisher kits are only ever downloaded
@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       kit:
-        description: Venue kit id from templates/venues.json
+        description: Venue kit id from library/templates/venues.json
         required: true
         type: string
       url:
@@ -38,7 +38,7 @@ jobs:
           GREP: ${{ inputs.grep }}
         run: |
           set -uo pipefail
-          url="${URL_OVERRIDE:-$(jq -r --arg id "$KIT" '.venues[] | select(.id == $id) | (.kit.url // .kit.urls[0])' templates/venues.json)}"
+          url="${URL_OVERRIDE:-$(jq -r --arg id "$KIT" '.venues[] | select(.id == $id) | (.kit.url // .kit.urls[0])' library/templates/venues.json)}"
           [ -n "$url" ] && [ "$url" != null ] || { echo "no kit $KIT"; exit 1; }
           echo "## $KIT" >> "$GITHUB_STEP_SUMMARY"
           echo "URL: $url" | tee -a "$GITHUB_STEP_SUMMARY"

@@ -23,7 +23,7 @@ git repos (worktree per branch), sandboxed TeX Live compiler service, React 19
 - `e2e` — Playwright suites (`tests/`), screenshot/demo generators
   (`shots.mjs`, `demo.mjs`), fixtures
 - `deploy` — compose overlays, nginx sample, AWS (Terraform) + Hetzner demo stacks
-- `site` — aldine.dev landing page (GitHub Pages), `plugins`, `templates`
+- `site` — aldine.dev landing page (GitHub Pages); `library` — shipped plugins, templates and editor themes
 
 ## Commands
 

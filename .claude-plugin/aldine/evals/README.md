@@ -18,7 +18,7 @@ user turn, with `allowed_tools` in the frontmatter) plus `<case>/graders/`.
 ## fix-build
 
 Fixture: a project named `thesis-2026` on branch `main`, seeded from
-`templates/article`, split so the method section lives in
+`library/templates/article`, split so the method section lives in
 `sections/method.tex`, with one unbalanced brace in that file (an
 `\emph{` without its closing brace on a line of prose). Everything else
 must compile, so the first `type:"error"` row points at that line.

@@ -1,5 +1,5 @@
 /**
- * The shipped registry, templates/venues.json. Nothing here fetches anything:
+ * The shipped registry, library/templates/venues.json. Nothing here fetches anything:
  * this is the load-time gate the server applies at boot, run against the real
  * file so a bad entry fails CI rather than disappearing from the gallery with
  * a warning nobody reads.
@@ -22,8 +22,8 @@ delete process.env.VENUES_FILE;
 delete process.env.DATABASE_URL;
 delete process.env.REDIS_URL;
 
-const file = path.join(repoRoot, 'templates', 'venues.json');
-check(fs.existsSync(file), 'templates/venues.json is the registry the server loads');
+const file = path.join(repoRoot, 'library', 'templates', 'venues.json');
+check(fs.existsSync(file), 'library/templates/venues.json is the registry the server loads');
 const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
 check(Array.isArray(raw.venues) && raw.venues.length > 0, 'the registry carries a non-empty venues array');
 
@@ -77,9 +77,9 @@ check(tiles.every((t) => t.id.startsWith('venue:')), 'fetched tiles live in the 
 // for template repositories, or part of a folder template.
 const ALLOWED_FILES = new Set(['venues.json', 'README.md']);
 const stray = [];
-for (const name of fs.readdirSync(path.join(repoRoot, 'templates'), { withFileTypes: true })) {
+for (const name of fs.readdirSync(path.join(repoRoot, 'library', 'templates'), { withFileTypes: true })) {
   if (name.isFile()) { if (!ALLOWED_FILES.has(name.name)) stray.push(name.name); continue; }
-  if (!fs.existsSync(path.join(repoRoot, 'templates', name.name, 'template.json'))) stray.push(`${name.name}/`);
+  if (!fs.existsSync(path.join(repoRoot, 'library', 'templates', name.name, 'template.json'))) stray.push(`${name.name}/`);
 }
 eq(stray, [], 'nothing but folder templates and the registry lives under templates/');
 

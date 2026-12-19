@@ -159,7 +159,7 @@ SENTRY_ENVIRONMENT=production
 # in a file via TEMPLATE_REPOS_FILE. Each entry's templates show in the gallery
 # under its label. A private repository takes a read token from the env var
 # named by "tokenEnv" ("user": oauth2 for GitLab, x-access-token for GitHub).
-# Layout, manifest and placeholders: ../templates/README.md
+# Layout, manifest and placeholders: ../library/templates/README.md
 #TEMPLATE_REPOS='[{"id":"lab","label":"Lab templates","url":"https://gitlab.example.org/latex/templates.git","tokenEnv":"TEMPLATE_REPO_LAB_TOKEN"}]'
 #TEMPLATE_REPO_LAB_TOKEN=
 #TEMPLATE_REPOS_REFRESH_MS=600000  # re-fetch interval; floor 60000

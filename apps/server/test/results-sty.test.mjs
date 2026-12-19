@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { check } from './assert.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const template = path.resolve(here, '../../../templates/article-memory');
+const template = path.resolve(here, '../../../library/templates/article-memory');
 const sty = path.join(template, 'aldine-results.sty');
 const image = process.env.ALDINE_TEX_IMAGE;
 const hasTex = ['latexmk', 'pdflatex'].every((t) => spawnSync(t, ['--version'], { stdio: 'ignore' }).status === 0);

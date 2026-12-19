@@ -14,7 +14,7 @@ the toolbar, panels, the find bar, tooltips and menus keep the app's
 appearance.
 
 Aldine ships Solarized Light, Solarized Dark, Monokai, One Dark, Dracula and
-GitHub Light. Each is one YAML file in [`themes/`](../themes).
+GitHub Light. Each is one YAML file in [`library/themes/`](../library/themes).
 
 ## Adding a theme
 

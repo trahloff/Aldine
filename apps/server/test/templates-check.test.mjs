@@ -63,7 +63,7 @@ check(run(empty).status === 1, 'a templates directory with nothing in it fails')
 check(run(path.join(tmp, 'does-not-exist')).status === 1, 'a missing templates directory fails');
 
 // The repo's own templates must pass, or the gate is decoration.
-const repoRun = run(path.join(repoRoot, 'templates'));
+const repoRun = run(path.join(repoRoot, 'library', 'templates'));
 check(repoRun.status === 0, `the shipped templates pass the gate: ${repoRun.stderr}`);
 
 fs.rmSync(tmp, { recursive: true, force: true });

@@ -98,12 +98,12 @@ check(loaded.errors.find((e) => e.file === 'huge.yaml').error.includes('larger t
 eq(loadThemes(path.join(tmp, 'missing')), { themes: [], errors: [] }, 'a missing directory is no themes, not a crash');
 
 // ---- the shipped themes
-const shipped = loadThemes(path.join(repo, 'themes'));
+const shipped = loadThemes(path.join(repo, 'library', 'themes'));
 eq(shipped.errors, [], 'every shipped theme is valid');
 const ids = shipped.themes.map((t) => t.id);
 for (const id of ['solarized-light', 'solarized-dark', 'monokai', 'one-dark', 'dracula', 'github-light']) check(ids.includes(id), `${id} ships`);
 for (const t of shipped.themes) {
-  const text = fs.readFileSync(path.join(repo, 'themes', `${t.id}.yaml`), 'utf8');
+  const text = fs.readFileSync(path.join(repo, 'library', 'themes', `${t.id}.yaml`), 'utf8');
   check(/^# .*\n# Palette: /m.test(text) && /^# License: /m.test(text), `${t.id}.yaml names its palette's source and license`);
   check(Object.keys(t.tokens).length === 8, `${t.id} colours every token`);
 }

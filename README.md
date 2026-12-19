@@ -271,8 +271,8 @@ comparison is at
 ## Development, plugins and templates
 
 - Local setup, tests and the architecture: [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md).
-- Writing a plugin: [plugins/README.md](plugins/README.md).
-- Templates, including your group's own from a git repository: [templates/README.md](templates/README.md).
+- Writing a plugin: [library/plugins/README.md](library/plugins/README.md).
+- Templates, including your group's own from a git repository: [library/templates/README.md](library/templates/README.md).
 - How it scales past one box: [docs/SCALING.md](docs/SCALING.md).
 
 ## Citing Aldine

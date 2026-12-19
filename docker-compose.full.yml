@@ -114,7 +114,7 @@ services:
       # visitor's address instead of the proxy's. Leave it unset when clients
       # reach the app port directly: they could then pick their own address.
       TRUST_PROXY: ${TRUST_PROXY:-}
-      # Optional template repositories (templates/README.md): a JSON array, or a
+      # Optional template repositories (library/templates/README.md): a JSON array, or a
       # path to one. A private repo's read token is the env var its "tokenEnv"
       # names, so add that variable here as well.
       TEMPLATE_REPOS: ${TEMPLATE_REPOS:-}

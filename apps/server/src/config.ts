@@ -68,10 +68,10 @@ export const config = {
   cacheDir: process.env.CACHE_DIR || path.join(repoRoot, '.cache/latex'),
   compilerUrl: process.env.COMPILER_URL || 'http://localhost:4020',
   /** Built-in + user plugins */
-  pluginsDir: process.env.PLUGINS_DIR || path.join(repoRoot, 'plugins'),
-  templatesDir: process.env.TEMPLATES_DIR || path.join(repoRoot, 'templates'),
+  pluginsDir: process.env.PLUGINS_DIR || path.join(repoRoot, 'library', 'plugins'),
+  templatesDir: process.env.TEMPLATES_DIR || path.join(repoRoot, 'library', 'templates'),
   /** Editor colour themes, one YAML file each (docs/THEMES.md). */
-  themesDir: process.env.THEMES_DIR || path.join(repoRoot, 'themes'),
+  themesDir: process.env.THEMES_DIR || path.join(repoRoot, 'library', 'themes'),
   /** Page-1 previews of the shipped templates, rendered before release (`npm run templates:previews`). */
   templatePreviewsDir: process.env.TEMPLATE_PREVIEWS_DIR || path.join(repoRoot, 'apps/server/assets/template-previews'),
   /**
@@ -79,7 +79,7 @@ export const config = {
    * from templatesDir: the e2e suite and the unit tests point it at a fixture
    * registry while still serving the repo's real folder templates.
    */
-  venuesFile: process.env.VENUES_FILE || path.join(repoRoot, 'templates', 'venues.json'),
+  venuesFile: process.env.VENUES_FILE || path.join(repoRoot, 'library', 'templates', 'venues.json'),
   webDist: process.env.WEB_DIST || path.join(repoRoot, 'apps/web/dist'),
   basePath,
   publicUrl: publicAppUrl(process.env.ALDINE_PUBLIC_URL, basePath),
