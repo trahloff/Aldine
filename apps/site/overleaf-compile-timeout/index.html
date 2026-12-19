@@ -249,7 +249,7 @@
 <li><strong>Related limits.</strong> <code>MAX_CONCURRENT_COMPILES</code> (default 2) caps how many compiles run at once, and <code>ALDINE_COMPILE_QUOTA_MIN</code> can add a per-user quota if you host for a group.</li>
 <li><strong>Incremental builds.</strong> latexmk's auxiliary files are kept between compiles, so a small edit does not start from an empty build directory.</li>
 </ul>
-<p>With <code>docker-compose.full.yml</code>, which builds the images from source, put the value in <code>.env</code>:</p>
+<p>With <code>deploy/docker-compose.full.yml</code>, which builds the images from source, put the value in <code>.env</code>:</p>
 <pre><code>COMPILE_TIMEOUT_MS=300000</code></pre>
 <p>With the default <code>docker-compose.yml</code>, which runs the prebuilt images, add the variable to the compiler service, for example in a <code>docker-compose.override.yml</code> next to it:</p>
 <pre><code>services:

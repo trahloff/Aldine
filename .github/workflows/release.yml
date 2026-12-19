@@ -123,14 +123,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Start the runner with the overlay's settings
-        run: docker compose -f docker-compose.yml -f deploy/docker-compose.runner.yml -f deploy/docker-compose.runner-smoke.yml up -d --quiet-pull runner
+        run: docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.runner.yml -f deploy/docker-compose.runner-smoke.yml up -d --quiet-pull runner
       - name: Smoke test
         run: |
           docker run --rm --network none -v aldine_aldine-runner-socket:/run/aldine-runner -v "$PWD:/repo:ro" \
             node:22-trixie-slim@sha256:68c76cfad89921b927eae28ba21407475e29d0ce450afcdbe70c1532db042b64 node /repo/scripts/smoke-runner.mjs
       - name: Container logs
         if: failure()
-        run: docker compose -f docker-compose.yml -f deploy/docker-compose.runner.yml -f deploy/docker-compose.runner-smoke.yml logs --no-color runner | tail -100
+        run: docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.runner.yml -f deploy/docker-compose.runner-smoke.yml logs --no-color runner | tail -100
 
   smoke:
     needs: [preflight, build-app, build-compiler, build-compiler-full]
@@ -155,17 +155,17 @@ jobs:
       - name: Free runner disk for the compiler image
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
       - name: Start the stack from the published digests
-        run: docker compose -f docker-compose.yml -f deploy/docker-compose.smoke.yml up -d --quiet-pull
+        run: docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.smoke.yml up -d --quiet-pull
       - name: Smoke test
         run: node scripts/smoke-image.mjs
         env:
           ALDINE_URL: http://localhost:8080
           EXPECT_SCHEME: ${{ matrix.variant }}
       - name: The services run unprivileged
-        run: scripts/check-unprivileged.sh -f docker-compose.yml -f deploy/docker-compose.smoke.yml
+        run: scripts/check-unprivileged.sh -f deploy/docker-compose.yml -f deploy/docker-compose.smoke.yml
       - name: Container logs
         if: failure()
-        run: docker compose -f docker-compose.yml -f deploy/docker-compose.smoke.yml logs --no-color | tail -200
+        run: docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.smoke.yml logs --no-color | tail -200
       - name: Summary
         run: |
           {

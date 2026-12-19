@@ -159,7 +159,7 @@
 <p>All configuration is environment variables on the <code>app</code> container. How they get there depends on which compose file you run (the <a href="/self-hosting/">self-hosting guide</a> explains both):</p>
 <ul>
 <li><strong>The minimal <code>docker-compose.yml</code></strong> (release images) has no <code>environment:</code> block. Put a <code>docker-compose.override.yml</code> next to it with the variables you need, then run <code>docker compose up -d</code>.</li>
-<li><strong><code>docker-compose.full.yml</code></strong> (from a clone of the repository) passes the sign-in and mail variables on this page through from a <code>.env</code> file next to it. Two are not in it, so add them under <code>environment:</code> of the <code>app</code> service yourself when you need them: <code>ALDINE_ADMIN_EMAILS</code> and <code>NODE_EXTRA_CA_CERTS</code>.</li>
+<li><strong><code>deploy/docker-compose.full.yml</code></strong> (from a clone of the repository) passes the sign-in and mail variables on this page through from a <code>.env</code> file next to it. Two are not in it, so add them under <code>environment:</code> of the <code>app</code> service yourself when you need them: <code>ALDINE_ADMIN_EMAILS</code> and <code>NODE_EXTRA_CA_CERTS</code>.</li>
 </ul>
 <p>An override file for the minimal install, with OpenID Connect as the example:</p>
 <pre><code>services:
@@ -172,7 +172,7 @@
       OIDC_CLIENT_SECRET: &lt;client secret&gt;
       OIDC_LABEL: University login
       ALDINE_ADMIN_EMAILS: you@example.org</code></pre>
-<p>The same settings in <code>.env</code> for <code>docker-compose.full.yml</code>:</p>
+<p>The same settings in <code>.env</code> for <code>deploy/docker-compose.full.yml</code>:</p>
 <pre><code>AUTH_ENABLED=1
 ALDINE_PUBLIC_URL=https://aldine.example.com
 OIDC_ISSUER=https://auth.example.com/application/o/aldine/

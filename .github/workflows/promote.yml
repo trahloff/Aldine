@@ -79,9 +79,14 @@ jobs:
             docker buildx imagetools create -t "$image:latest$suffix" -t "$image:$minor$suffix" "$image:$VERSION$suffix"
             echo "$image:latest$suffix -> $VERSION$suffix ($(docker buildx imagetools inspect "$image:latest$suffix" --format '{{json .Manifest.Digest}}'))" >> "$GITHUB_STEP_SUMMARY"
           done
+      # The release's own compose file, so releases/latest/download/docker-compose.yml
+      # always pins the release that is latest.
+      - name: The compose file at the tag
+        run: curl -fsSL -o docker-compose.yml "https://raw.githubusercontent.com/${{ github.repository }}/v${{ inputs.version }}/deploy/docker-compose.yml"
       - name: Publish the GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ inputs.version }}
           make_latest: true
           generate_release_notes: true
+          files: docker-compose.yml

@@ -11,7 +11,7 @@
 #     language TeX Live supports compiles out of the box. Published as
 #     aldine-compiler:<version>-full (ALDINE_TEXLIVE=-full in compose), or
 #     built locally:
-#       ALDINE_TEXLIVE_SCHEME=full docker compose -f docker-compose.full.yml up -d --build
+#       ALDINE_TEXLIVE_SCHEME=full docker compose --project-directory . -f deploy/docker-compose.full.yml up -d --build
 #
 # Both bases are pinned by digest. For medium the pin keeps tlmgr revisions
 # reproducible (a floating tag makes the snapshot-repository date below drift

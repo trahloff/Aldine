@@ -45,7 +45,7 @@ per deployment mode, and neither can be left empty:
   404.
 
 `ALDINE_MCP=1` with neither `AUTH_ENABLED` nor `ALDINE_MCP_TOKEN` answers 401
-to everything and prints a setup hint at boot. In `docker-compose.full.yml`
+to everything and prints a setup hint at boot. In `deploy/docker-compose.full.yml`
 the three variables pass through from `.env`; the minimal
 `docker-compose.yml` has no `environment:` block, so add one (or switch to the
 full file) before enabling.
@@ -64,12 +64,12 @@ ALDINE_PUBLIC_URL=http://localhost:8080
 # ALDINE_PORT=8081   # only if 8080 is taken; then use 8081 in ALDINE_PUBLIC_URL and in every URL below
 ```
 
-then `docker compose -f docker-compose.full.yml up -d --build`. The first
+then `docker compose --project-directory . -f deploy/docker-compose.full.yml up -d --build`. The first
 build installs TeX Live into the compiler image and takes 20–60 minutes
 (the `tlmgr install` step is most of it; the app image takes about ten minutes);
 every later start takes seconds. The instance is ready when
 `curl localhost:8080/api/health` answers `{"ok":true,"name":"aldine"}`, and
-`docker compose -f docker-compose.full.yml logs app | grep 'MCP connector'`
+`docker compose --project-directory . -f deploy/docker-compose.full.yml logs app | grep 'MCP connector'`
 prints the connector URL and which credential it takes:
 
 ```

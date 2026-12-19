@@ -32,8 +32,8 @@ eq(untrustedProxyWarning(undefined, '198.51.100.7', '203.0.113.9', nearby), null
 
 // ---- the shipped compose files ----
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const full = fs.readFileSync(path.join(root, 'docker-compose.full.yml'), 'utf8');
-check(/^\s+TRUST_PROXY: \$\{TRUST_PROXY:-\}$/m.test(full), 'docker-compose.full.yml passes TRUST_PROXY from .env to the app');
+const full = fs.readFileSync(path.join(root, 'deploy', 'docker-compose.full.yml'), 'utf8');
+check(/^\s+TRUST_PROXY: \$\{TRUST_PROXY:-\}$/m.test(full), 'deploy/docker-compose.full.yml passes TRUST_PROXY from .env to the app');
 /** The networks one service of a compose file joins (block-list form). */
 function networksOf(text, service) {
   const block = text.split(/\n(?=  [a-z][\w-]*:\n)/).find((b) => b.startsWith(`  ${service}:\n`) || b.includes(`\n  ${service}:\n`));

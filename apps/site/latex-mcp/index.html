@@ -184,8 +184,8 @@
 ALDINE_MCP_TOKEN=&lt;openssl rand -hex 32&gt;
 # the origin you will type into the connector; the PDF links are absolute against it
 ALDINE_PUBLIC_URL=http://localhost:8080</code></pre>
-<p>The minimal <code>docker-compose.yml</code> has no <code>environment:</code> block, so there are two ways to pass these variables. To keep the prebuilt release images, add an <code>environment:</code> block with the three variables to the <code>app</code> service of the minimal file. Or, from a clone of the repository, use <code>docker-compose.full.yml</code>, which passes them through and builds from source:</p>
-<pre><code>docker compose -f docker-compose.full.yml up -d --build</code></pre>
+<p>The minimal <code>docker-compose.yml</code> has no <code>environment:</code> block, so there are two ways to pass these variables. To keep the prebuilt release images, add an <code>environment:</code> block with the three variables to the <code>app</code> service of the minimal file. Or, from a clone of the repository, use <code>deploy/docker-compose.full.yml</code>, which passes them through and builds from source:</p>
+<pre><code>docker compose --project-directory . -f deploy/docker-compose.full.yml up -d --build</code></pre>
 <p>The first build installs TeX Live into the compiler image and takes 20 to 60 minutes; later starts take seconds. <code>ALDINE_MCP=1</code> with neither <code>AUTH_ENABLED</code> nor <code>ALDINE_MCP_TOKEN</code> answers 401 to everything: there is no mode without a credential.</p>
 <h3>2. Find the connector URL</h3>
 <p>The connector URL is <code>&lt;ALDINE_PUBLIC_URL&gt;/mcp</code>, for example <code>https://aldine.example.com/mcp</code>. The boot log prints it as "MCP connector at …", and with auth on the Agent access card in your account settings shows and copies it. To check that it is reachable:</p>

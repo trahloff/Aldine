@@ -87,6 +87,15 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   far you got is kept on the account; `ALDINE_TOUR=0` turns it off.
 
 ### Changed
+- The repository root is shorter. Both compose files now live in `deploy/`.
+  If you download `docker-compose.yml`, take it from
+  `deploy/docker-compose.yml` (each release from the next one on also
+  carries it as a download). If you build from a checkout, run
+  `docker compose --project-directory . -f deploy/docker-compose.full.yml …`
+  from the repository root: without `--project-directory` compose reads
+  `deploy/.env` instead of your `.env`, and the build stops. The shipped
+  plugins, templates and editor themes moved to `library/`, the landing
+  site and the Playwright suites to `apps/`. Inside the images nothing moved.
 - The experimental runner's image carries Debian's `texlive-science`, so
   plots can use siunitx and physics in their labels (#349). The build fails
   if either, or pgf or fontspec, is missing.

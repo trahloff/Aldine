@@ -8,7 +8,7 @@ Requires=docker.service
 
 [Service]
 Type=oneshot
-# repo checkout that holds docker-compose.yml + deploy/
+# the repository checkout (deploy/ holds the compose files)
 WorkingDirectory=/opt/aldine
 # keep 14 daily snapshots under /var/backups/aldine
 ExecStart=/bin/bash -lc 'mkdir -p /var/backups/aldine && deploy/backup.sh /var/backups/aldine/aldine-$(date +%%Y%%m%%d).tar.gz && ls -1t /var/backups/aldine/aldine-*.tar.gz | tail -n +15 | xargs -r rm -f'

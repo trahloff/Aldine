@@ -9,9 +9,10 @@ platform. This guide gets you productive quickly.
 apps/server     Fastify API + embedded Hocuspocus (Yjs) collab + git + datastore
 apps/compiler   TeX Live compile service (latexmk wrapper), sandboxed
 apps/web        React + Vite + CodeMirror 6 + pdf.js frontend
-plugins/        Built-in plugins (zotero, references, aifix)
-e2e/            Playwright suites (main + auth) and helpers
-deploy/         Single-VPS deploy bundle (Caddy TLS, backups, prod compose)
+apps/e2e        Playwright suites (main + auth) and helpers
+apps/site       aldine.dev landing page and the logo drawings (brand/)
+library/        Built-in plugins (zotero, references, aifix), templates, editor themes
+deploy/         Compose files, single-VPS deploy bundle (Caddy TLS, backups, prod overlay)
 deploy/aws/     Terraform for an AWS Fargate deployment (see its README)
 docs/           Architecture & scaling notes, plus the user-story inventory
 ```

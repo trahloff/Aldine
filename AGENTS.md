@@ -20,10 +20,18 @@ git repos (worktree per branch), sandboxed TeX Live compiler service, React 19
   change source bytes; an e2e test enforces this)
 - `apps/compiler` — zero-dependency Node HTTP wrapper around latexmk
   (restricted shell-escape, no egress in compose)
-- `e2e` — Playwright suites (`tests/`), screenshot/demo generators
+- `apps/e2e` — Playwright suites (`tests/`), screenshot/demo generators
   (`shots.mjs`, `demo.mjs`), fixtures
-- `deploy` — compose overlays, nginx sample, AWS (Terraform) + Hetzner demo stacks
-- `site` — aldine.dev landing page (GitHub Pages); `library` — shipped plugins, templates and editor themes
+- `apps/site` — aldine.dev landing page (GitHub Pages); `apps/site/brand` holds
+  the logo drawings
+- `library` — the plugins, templates and editor themes the server image ships
+- `deploy` — both compose files (`docker-compose.yml` with release images,
+  `docker-compose.full.yml` building from source, run with
+  `--project-directory .`), overlays, nginx sample, AWS (Terraform) + Hetzner
+  stacks, the MCP Registry manifest
+- The root `docker-compose.yml` and `brand/icon.svg` are copies kept for outside
+  catalogs; `scripts/check-release-pins.mjs` fails if they drift. Edit the
+  `deploy/` and `apps/site/brand/` originals.
 
 ## Commands
 

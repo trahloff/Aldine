@@ -1,4 +1,8 @@
 name: aldine
+# Paths here are relative to the repository root, and so is .env: run it from
+# the checkout with
+#   docker compose --project-directory . -f deploy/docker-compose.full.yml up -d --build
+# Without --project-directory, compose reads deploy/.env and the build fails.
 
 services:
   app:

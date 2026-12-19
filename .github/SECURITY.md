@@ -19,7 +19,7 @@ you in the fix's release notes unless you prefer otherwise.
   capabilities, memory and PID limits, restricted shell-escape), but LaTeX is a
   Turing-complete language processing untrusted input. Treat the compiler
   container as semi-trusted and keep the isolation that ships in both
-  `docker-compose.yml` and `docker-compose.full.yml`: the `internal: true`
+  `docker-compose.yml` and `deploy/docker-compose.full.yml`: the `internal: true`
   backend network, `cap_drop: [ALL]`, `no-new-privileges`, and the memory/PID
   bounds (the full file adds a CPU cap). If you write your own compose file,
   carry them over. Both the compiler and the app serve as the unprivileged
@@ -38,7 +38,7 @@ you in the fix's release notes unless you prefer otherwise.
   [docs/RUNNER.md](../docs/RUNNER.md).
 - Auth is **off by default** (single-tenant). Before exposing an instance to
   the internet, set `AUTH_ENABLED=1` and serve over HTTPS (the `tls` profile in
-  `docker-compose.full.yml` ships a Caddy config that gets certificates for you).
+  `deploy/docker-compose.full.yml` ships a Caddy config that gets certificates for you).
 - A state-changing request or collab socket that a browser sends from
   another origin is refused (403): the origin must be the host of
   `ALDINE_PUBLIC_URL` (or, when that is unset, the host the request was sent

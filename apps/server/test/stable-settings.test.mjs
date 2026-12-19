@@ -4,7 +4,7 @@
  * name within 1.x. Each one must still be read: by the server or the compiler,
  * or, for the few that only the deployment uses, by the compose files, the
  * Caddyfile or the backup scripts. Passing a variable through in
- * docker-compose.full.yml does not count as reading it: the compose file
+ * deploy/docker-compose.full.yml does not count as reading it: the compose file
  * would go on passing a name the app no longer reads.
  */
 import fs from 'node:fs';
@@ -16,7 +16,7 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 
 /** Read outside the app, so the code never names them. */
 const DEPLOY_ONLY = ['ALDINE_DOMAIN', 'ALDINE_APP_BIND', 'ALDINE_PORT', 'ALDINE_PROJECT', 'ALDINE_TEXLIVE_SCHEME', 'ALDINE_VERSION', 'ALDINE_TEXLIVE', 'ALDINE_BACKUP_DB'];
-const DEPLOY_FILES = ['docker-compose.yml', 'docker-compose.full.yml', 'deploy/docker-compose.prod.yml', 'deploy/Caddyfile', 'deploy/backup.sh', 'deploy/restore.sh'];
+const DEPLOY_FILES = ['deploy/docker-compose.yml', 'deploy/docker-compose.full.yml', 'deploy/docker-compose.prod.yml', 'deploy/Caddyfile', 'deploy/backup.sh', 'deploy/restore.sh'];
 
 /** The variable names in the first column of the table under "## All configuration". */
 function stableSettings(readme) {

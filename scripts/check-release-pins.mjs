@@ -2,7 +2,7 @@
 // Every place that names the release version must agree, because none of them
 // is generated from another:
 //   - package.json "version" at the root and in both workspaces
-//   - the ${ALDINE_VERSION:-x.y.z} default in docker-compose.yml, which is what
+//   - the ${ALDINE_VERSION:-x.y.z} default in deploy/docker-compose.yml, which is what
 //     a fresh `docker compose up` pulls
 //   - the same default in the README's copy-paste block (documented as the
 //     compose file "verbatim")
@@ -22,7 +22,7 @@
 //     honest for anyone who validates or publishes it by hand)
 // With --tag vX.Y.Z (the release preflight) the tag must match too, and the
 // CHANGELOG must already carry a "## [X.Y.Z]" heading.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -41,7 +41,7 @@ found.push(['apps/web/package.json', version('apps/web/package.json')]);
 const defaultPin = /aldine-(app|compiler):\$\{ALDINE_VERSION:-([^}]+)\}/g;
 const literalPin = /ghcr\.io\/trahloff\/aldine-(app|compiler):(\d[^\s"'`]*)/g;
 const pinned = [
-  ['docker-compose.yml', defaultPin, `<no ${'${ALDINE_VERSION:-…}'} default>`],
+  ['deploy/docker-compose.yml', defaultPin, `<no ${'${ALDINE_VERSION:-…}'} default>`],
   ['README.md', defaultPin, `<no ${'${ALDINE_VERSION:-…}'} default>`],
   ['apps/site/self-hosting/index.html', defaultPin, `<no ${'${ALDINE_VERSION:-…}'} default>`],
   ['deploy/casaos/docker-compose.yml', literalPin, '<no pinned image tag>'],
@@ -78,6 +78,13 @@ found.push(['CITATION.cff (version)', citeVersion ? citeVersion[1] : '<no versio
 
 const expected = found[0][1];
 const problems = found.filter(([, v]) => v !== expected).map(([where, v]) => `${where}: ${v}`);
+
+// Copies kept at their old paths because outside catalogs still read them
+// (Portainer templates clones docker-compose.yml; Portainer and Arcane link
+// brand/icon.svg). Delete each copy once the catalogs point at the new path.
+for (const [copy, source] of [['docker-compose.yml', 'deploy/docker-compose.yml'], ['brand/icon.svg', 'apps/site/brand/icon.svg']]) {
+  if (existsSync(path.join(root, copy)) && read(copy) !== read(source)) problems.push(`${copy}: differs from ${source}; copy it over`);
+}
 
 if (tag) {
   const m = /^v(\d+\.\d+\.\d+)$/.exec(tag);

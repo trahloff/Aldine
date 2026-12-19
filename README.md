@@ -144,7 +144,7 @@ to run, nothing to babysit.
 Download the compose file and start it:
 
 ```bash
-curl -O https://raw.githubusercontent.com/trahloff/Aldine/main/docker-compose.yml
+curl -O https://raw.githubusercontent.com/trahloff/Aldine/main/deploy/docker-compose.yml
 docker compose up -d
 ```
 
