@@ -6,6 +6,7 @@ import { clockTime, dateTime, sameDay } from '../util/dates';
 import { filesSummary, historyRows, peopleSummary, type CommitView, type HistoryRow, isAgentCommit } from '../util/history';
 import { askWaitingCommit } from '../util/waitingCommit';
 import DiffView from './DiffView';
+import ChangesPdfDialog from './ChangesPdfDialog';
 import Modal from './Modal';
 import LoadError from './LoadError';
 import { IconBookmark, IconChevronRight, IconPlus } from './Icons';
@@ -44,6 +45,8 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
   const [msg, setMsg] = useState('');
   const [diff, setDiff] = useState<{ view: CommitView; patch: string } | null>(null);
   const [undoing, setUndoing] = useState(false);
+  /** The version "Typeset changes since this version" compares with. */
+  const [changesSince, setChangesSince] = useState<CommitView | null>(null);
   /** Folded autosave rows the person opened, by their oldest commit. */
   const [unfolded, setUnfolded] = useState<Set<string>>(() => new Set());
   const toast = useToast();
@@ -318,6 +321,11 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
           <DiffView patch={diff.patch} />
           <div className="modal__row">
             <button className="btn" onClick={() => setDiff(null)} data-testid="diff-close">Close</button>
+            {!readOnly && (
+              <button className="btn" onClick={() => { setChangesSince(diff.view); setDiff(null); }} data-testid="diff-changes-pdf" data-tip="A PDF of the document as it is now, with everything that changed since this version marked">
+                Typeset changes since this version
+              </button>
+            )}
             {!readOnly && diff.view.entry.parents !== 0 && !!diff.patch.trim() && (
               <button className="btn" onClick={() => void undo(diff.view)} aria-disabled={undoing} data-testid="diff-undo" data-tip="Makes a new commit that takes this change back out; History keeps both">
                 Undo this change
@@ -325,6 +333,14 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
             )}
           </div>
         </Modal>
+      )}
+      {changesSince && (
+        <ChangesPdfDialog
+          projectId={projectId}
+          branch={branch}
+          since={{ hash: changesSince.entry.hash, title: changesSince.title, date: dateTime(changesSince.entry.date) }}
+          onClose={() => setChangesSince(null)}
+        />
       )}
     </div>
     </Panel>

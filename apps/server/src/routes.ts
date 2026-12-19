@@ -42,6 +42,7 @@ import { unzip, zipEntryCount, ZipError } from './unzip.js';
 import { IMPORT_LIMIT } from './importlimit.js';
 import { archiveFolderName, branchArchive } from './archive.js';
 import { currentSubmission, jobView as submissionView, startSubmission, submissionJob, SUBMISSION_FILE_RE } from './submission.js';
+import { ADDED_STYLES, CHANGES_FILE_RE, changesJob, changesView, currentChanges, DELETED_STYLES, startChanges, type AddedStyle, type DeletedStyle } from './changes.js';
 import { guessRoot, detectRoot, adoptRootIfUnset } from './root.js';
 import { config } from './config.js';
 import { detectEngine, decodeText } from './detect.js';
@@ -279,7 +280,7 @@ async function requireMember(req: any, reply: any, action: string): Promise<stor
  *  and, with "review", review comments. Every other write answers
  *  VIEW_ONLY, so a route added later is closed to them until it is listed here. */
 const VIEWER_WRITES = new Set([
-  '/api/projects/:id/compile', '/api/projects/:id/synctex', '/api/projects/:id/submission',
+  '/api/projects/:id/compile', '/api/projects/:id/synctex', '/api/projects/:id/submission', '/api/projects/:id/changes-pdf',
   '/api/projects/:id/opened', '/api/projects/:id/listing', '/api/projects/:id/copy', '/api/projects/:id/tags',
   '/api/projects/:id/agent-activity/seen',
 ]);
@@ -2731,6 +2732,11 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         const name = (await store.readMeta(req.params.id).then((m) => m.name, () => '')).trim() || 'project';
         reply.header('content-disposition', `attachment; filename="${archiveFolderName(name)}-submission.zip"; filename*=UTF-8''${encodeURIComponent(`${name} (submission).zip`)}`);
       }
+      // A PDF of the changes since a version opens in the browser under the project's name.
+      if (CHANGES_FILE_RE.test(rel.slice(rel.lastIndexOf('/') + 1))) {
+        const name = (await store.readMeta(req.params.id).then((m) => m.name, () => '')).trim() || 'project';
+        reply.header('content-disposition', `inline; filename="${archiveFolderName(name)}-changes.pdf"; filename*=UTF-8''${encodeURIComponent(`${name} (changes).pdf`)}`);
+      }
       // Stream from disk (constant memory) instead of buffering the whole PDF per
       // fetch. No Content-Length: a concurrent recompile can change the file size
       // between stat and read, and a fixed length would then hang/truncate the
@@ -2858,6 +2864,44 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const job = submissionJob(req.params.id, req.params.job, clientKey(req, reqUser(req)?.id));
     if (!job) return reply.code(404).send({ error: 'This export is no longer known — start it again' });
     const view = submissionView(job, submissionUrl(req.params.id, job.branch));
+    return job.state === 'failed' ? reply.code(job.status ?? 500).send(view) : view;
+  });
+
+  // Typeset changes since a version (changes.ts): a comparison and a typeset
+  // of a copy, under the same budget and gates as a typeset, held until it
+  // ends; whoever may typeset may ask for it. POST starts it (or answers with
+  // the one already running for the same person, branch, version and
+  // styles), GET follows it.
+  app.post<{ Params: { id: string }; Body: { branch?: string; since?: string; added?: string; deleted?: string } }>('/api/projects/:id/changes-pdf', async (req, reply) => {
+    const branch = req.body?.branch || 'main';
+    if (!BRANCH_RE.test(branch)) return reply.code(400).send({ error: 'invalid branch name' });
+    const since = String(req.body?.since ?? '');
+    if (!/^[0-9a-f]{40}$/.test(since)) return reply.code(400).send({ error: 'since must be a full commit hash' });
+    const added = (req.body?.added ?? 'underline') as AddedStyle;
+    const deleted = (req.body?.deleted ?? 'struck') as DeletedStyle;
+    if (!ADDED_STYLES.includes(added) || !DELETED_STYLES.includes(deleted)) return reply.code(400).send({ error: 'added must be underline or bold, deleted struck or hidden' });
+    const opts = { added, deleted };
+    const user = reqUser(req);
+    const key = clientKey(req, user?.id);
+    const url = submissionUrl(req.params.id, branch);
+    const running = currentChanges(key, req.params.id, branch, since, opts);
+    if (running) return reply.code(202).send(changesView(running, url));
+    if (user && await usage.overQuota(user.id)) return reply.code(402).send({ error: 'Monthly typeset limit reached — upgrade your plan for more compile time.' });
+    if (isBranchClosed(req.params.id, branch)) return reply.code(400).send({ error: 'This branch is being deleted' });
+    if (compileLimiter && !(await compileLimiter.take(key))) return reply.code(429).send({ error: 'Typeset budget reached for this minute — try again shortly' });
+    if (!compileGate.tryAcquire(key)) return reply.code(429).send({ error: 'Too many typesets in flight — let the current ones finish' });
+    const started = Date.now();
+    const job = startChanges(req.params.id, branch, since, opts, key, reqAuthor(req), () => {
+      compileGate.release(key);
+      if (user) usage.recordCompile(user.id, Date.now() - started).catch(() => {});
+    });
+    return reply.code(202).send(changesView(job, url));
+  });
+
+  app.get<{ Params: { id: string; job: string } }>('/api/projects/:id/changes-pdf/:job', async (req, reply) => {
+    const job = changesJob(req.params.id, req.params.job, clientKey(req, reqUser(req)?.id));
+    if (!job) return reply.code(404).send({ error: 'This PDF is no longer known — typeset it again' });
+    const view = changesView(job, submissionUrl(req.params.id, job.branch));
     return job.state === 'failed' ? reply.code(job.status ?? 500).send(view) : view;
   });
 

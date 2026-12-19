@@ -557,6 +557,20 @@ export interface SubmissionJob {
   error?: string;
 }
 
+export type ChangesAdded = 'underline' | 'bold';
+export type ChangesDeleted = 'struck' | 'hidden';
+/** A PDF of the changes since a version (server changes.ts): running, then done (with its link) or failed. */
+export interface ChangesJob {
+  job: string;
+  state: 'running' | 'done' | 'failed';
+  step: string;
+  elapsedMs: number;
+  url?: string;
+  /** done: TeX's first error, when the marked-up version typeset with one. */
+  typesetError?: string | null;
+  error?: string;
+}
+
 export interface SubmissionExport extends SubmissionJob {
   state: 'done';
   url: string;
@@ -714,6 +728,11 @@ export const api = {
     req<SubmissionJob | SubmissionExport>(`/api/projects/${id}/submission`, { method: 'POST', body: JSON.stringify({ branch, shrinkImages }) }),
   submissionStatus: (id: string, job: string) =>
     req<SubmissionJob | SubmissionExport>(`/api/projects/${id}/submission/${encodeURIComponent(job)}`),
+  /** Typesets the branch with what changed since `since` marked (latexdiff); the answer links the PDF. */
+  startChangesPdf: (id: string, branch: string, since: string, added: ChangesAdded, deleted: ChangesDeleted) =>
+    req<ChangesJob>(`/api/projects/${id}/changes-pdf`, { method: 'POST', body: JSON.stringify({ branch, since, added, deleted }) }),
+  changesPdfStatus: (id: string, job: string) =>
+    req<ChangesJob>(`/api/projects/${id}/changes-pdf/${encodeURIComponent(job)}`),
   importZip: (name: string, zip: File, namespace?: string) => {
     const form = new FormData();
     form.append('name', name);
