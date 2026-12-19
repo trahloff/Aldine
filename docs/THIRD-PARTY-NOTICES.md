@@ -1,6 +1,6 @@
 # Third-party notices
 
-Aldine itself is AGPL-3.0 (see [LICENSE](LICENSE)). It ships with the
+Aldine itself is AGPL-3.0 (see [LICENSE](../LICENSE)). It ships with the
 packages listed here, each under its own license. Regenerate with
 `npm run notices`.
 

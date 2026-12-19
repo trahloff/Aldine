@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Regenerates THIRD-PARTY-NOTICES.md from the installed production dependency
+ * Regenerates docs/THIRD-PARTY-NOTICES.md from the installed production dependency
  * tree.
  *
  * Minifying the web bundle discards the copyright notices of packages that
@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 const DENY = /\b(?:A?GPL-[\d.]+|LGPL-[\d.]+|SSPL-[\d.]+|BUSL-[\d.]+|Elastic-2\.0|CC-BY-SA|UNLICENSED|UNKNOWN)\b/i;
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = join(ROOT, 'THIRD-PARTY-NOTICES.md');
+const OUT = join(ROOT, 'docs', 'THIRD-PARTY-NOTICES.md');
 const WORKSPACES = ['apps/web', 'apps/server'];
 const LICENSE_FILES = ['LICENSE', 'LICENSE.md', 'LICENSE.txt', 'LICENCE', 'LICENSE-MIT', 'license'];
 
@@ -123,7 +123,7 @@ for (const p of sorted) byLicense.set(p.license, (byLicense.get(p.license) ?? 0)
 const lines = [
   '# Third-party notices',
   '',
-  'Aldine itself is AGPL-3.0 (see [LICENSE](LICENSE)). It ships with the',
+  'Aldine itself is AGPL-3.0 (see [LICENSE](../LICENSE)). It ships with the',
   'packages listed here, each under its own license. Regenerate with',
   '`npm run notices`.',
   '',
@@ -186,11 +186,11 @@ const out = lines.join('\n');
 if (process.argv.includes('--check')) {
   const current = existsSync(OUT) ? readFileSync(OUT, 'utf8') : '';
   if (current !== out) {
-    console.error('THIRD-PARTY-NOTICES.md is out of date. Run: npm run notices');
+    console.error('docs/THIRD-PARTY-NOTICES.md is out of date. Run: npm run notices');
     process.exit(1);
   }
-  console.log(`THIRD-PARTY-NOTICES.md is current (${sorted.length} packages).`);
+  console.log(`docs/THIRD-PARTY-NOTICES.md is current (${sorted.length} packages).`);
 } else {
   writeFileSync(OUT, out);
-  console.log(`Wrote THIRD-PARTY-NOTICES.md (${sorted.length} packages).`);
+  console.log(`Wrote docs/THIRD-PARTY-NOTICES.md (${sorted.length} packages).`);
 }

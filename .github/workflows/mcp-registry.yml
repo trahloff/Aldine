@@ -1,6 +1,6 @@
 name: MCP Registry
 
-# Publishes server.json to the official MCP Registry
+# Publishes deploy/mcp-registry/server.json to the official MCP Registry
 # (registry.modelcontextprotocol.io) as io.github.trahloff/aldine.
 #
 # GitHub OIDC grants io.github.<repository owner>/*, so no secret is involved.
@@ -53,8 +53,8 @@ jobs:
           else
             version="$(jq -r .version package.json)"
           fi
-          jq --arg v "$version" '.version = $v' server.json > server.json.tmp
-          mv server.json.tmp server.json
+          jq --arg v "$version" '.version = $v' deploy/mcp-registry/server.json > server.json.tmp
+          mv server.json.tmp deploy/mcp-registry/server.json
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Skip a version the registry already holds
         id: listed
@@ -81,9 +81,9 @@ jobs:
           rm "$archive"
       - name: Validate
         if: steps.listed.outputs.listed == 'false'
-        run: ./mcp-publisher validate server.json
+        run: ./mcp-publisher validate deploy/mcp-registry/server.json
       - name: Publish
         if: steps.listed.outputs.listed == 'false'
         run: |
           ./mcp-publisher login github-oidc
-          ./mcp-publisher publish server.json
+          ./mcp-publisher publish deploy/mcp-registry/server.json

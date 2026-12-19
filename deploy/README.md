@@ -360,7 +360,7 @@ roll back, put the previous release in `.env` and run the same two
 commands. Your projects live in the `aldine-data` and `aldine-secrets`
 volumes and an image swap does not touch them. `:latest` still exists and
 points at the newest release; pinning is what lets you choose when to move.
-Per [SECURITY.md](../SECURITY.md), only the latest release gets security
+Per [SECURITY.md](../.github/SECURITY.md), only the latest release gets security
 fixes; [docs/STABILITY.md](../docs/STABILITY.md) says what every 1.x keeps
 working and how each promise is checked.
 

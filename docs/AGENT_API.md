@@ -265,8 +265,8 @@ export ALDINE_TOKEN=<credential>          # optional: ALDINE_MCP_TOKEN (auth off
 
 With `ALDINE_TOKEN` unset the server sees no credential and answers with the
 OAuth challenge, so `/mcp` → **aldine** runs the Connect flow as above. From
-a checkout, `claude --plugin-dir ./claude-plugin/aldine` loads the plugin for
-one session; `claude-plugin/aldine/README.md` has the per-skill usage and
+a checkout, `claude --plugin-dir ./.claude-plugin/aldine` loads the plugin for
+one session; `.claude-plugin/aldine/README.md` has the per-skill usage and
 troubleshooting.
 
 ### Private instances

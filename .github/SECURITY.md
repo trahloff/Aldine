@@ -8,7 +8,7 @@ Aldine is pre-1.0. Only the latest release (and `main`) receives security fixes.
 
 Please **do not open a public issue** for security problems.
 
-Use [GitHub private vulnerability reporting](../../security/advisories/new)
+Use [GitHub private vulnerability reporting](../../../security/advisories/new)
 ("Report a vulnerability" on the repo's Security tab). You'll get an initial
 response within 72 hours. Coordinated disclosure is appreciated; we'll credit
 you in the fix's release notes unless you prefer otherwise.
@@ -35,7 +35,7 @@ you in the fix's release notes unless you prefer otherwise.
   default seccomp profile, limits). The runner checks most of these at start
   and refuses jobs when one is missing. Hosts that cannot accept the risk of
   a kernel exploit from inside a container keep it off. See
-  [docs/RUNNER.md](docs/RUNNER.md).
+  [docs/RUNNER.md](../docs/RUNNER.md).
 - Auth is **off by default** (single-tenant). Before exposing an instance to
   the internet, set `AUTH_ENABLED=1` and serve over HTTPS (the `tls` profile in
   `docker-compose.full.yml` ships a Caddy config that gets certificates for you).
