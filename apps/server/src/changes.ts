@@ -12,10 +12,10 @@ import { CompilerUnavailableError } from './compile.js';
 /**
  * "Typeset changes since this version" (#544): a PDF of the branch as it is
  * now, with what changed since an earlier commit marked, the way journals
- * ask for it on resubmission. Both versions are written into a throwaway
- * directory (the current one with the files only the earlier one had, so a
- * deleted figure can still be shown), the compiler's latexdiff marks up the
- * main document, and that is typeset. The project, its files and its
+ * ask for it on resubmission. Each version's main document is flattened
+ * (flatten below), the compiler's latexdiff marks up the difference beside
+ * the current files (with those only the earlier version had, so a deleted
+ * figure can still be shown) in a throwaway directory, and that is typeset. The project, its files and its
  * history are not touched; the PDF lands in the branch's output folder.
  *
  * Comparing and typesetting can outlast a proxy's timeout, so it is a job:
@@ -64,11 +64,45 @@ async function post(route: string, body: unknown): Promise<Record<string, any>> 
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-  } catch { throw new CompilerUnavailableError(); }
+  } catch (err) {
+    if ((err as Error)?.name === 'TimeoutError') throw new ChangesError(`Comparing and typesetting took longer than ${Math.round(TIMEOUT_MS / 60_000)} minutes. Try again later, or compare with a newer version.`);
+    throw new CompilerUnavailableError();
+  }
   // a compiler older than the app has no /latexdiff
   if (res.status === 404) return { ok: false, reason: 'outdated' };
   if (res.status >= 500) throw new CompilerUnavailableError();
   return (await res.json().catch(() => ({}))) as Record<string, any>;
+}
+
+/**
+ * The main document with every \\input and \\include it reaches inlined, from
+ * the version's own files only. latexdiff then compares two single files and
+ * opens nothing else: its own --flatten would follow paths the document
+ * names to anything the compiler can read, and TeX's read restrictions do
+ * not bind it. Names resolve against the main file's folder, as TeX's do,
+ * with .tex added when the bare name is no file; one the version lacks, a
+ * commented-out one, and a file that includes itself stay as written.
+ */
+export function flatten(files: Record<string, Buffer>, root: string, maxDepth = 20): string {
+  const rootDir = path.posix.dirname(root);
+  const resolve = (name: string): string | null => {
+    const rel = path.posix.normalize(path.posix.join(rootDir, name.trim()));
+    if (rel.startsWith('..')) return null;
+    if (/\.tex$/i.test(rel) || !files[`${rel}.tex`]) return files[rel] ? rel : null;
+    return `${rel}.tex`;
+  };
+  const expand = (rel: string, seen: string[]): string => files[rel].toString('utf8').split('\n').map((line) => {
+    const pct = /(^|[^\\])(\\\\)*%/.exec(line);
+    const code = pct ? line.slice(0, pct.index + pct[0].length - 1) : line;
+    const rest = line.slice(code.length);
+    return code.replace(/\\(input|include)\s*\{([^{}]+)\}/g, (cmd, kind: string, name: string) => {
+      const target = resolve(name);
+      if (!target || seen.includes(target) || seen.length >= maxDepth) return cmd;
+      const body = expand(target, [...seen, target]);
+      return kind === 'include' ? `\\clearpage\n${body}\n\\clearpage ` : body;
+    }) + rest;
+  }).join('\n');
+  return expand(root, [root]);
 }
 
 /** A name beside the main file that the project does not use. */
@@ -85,6 +119,7 @@ async function buildChanges(projectId: string, branch: string, since: string, op
   const current = unzip(await branchArchive(meta, branch, author));
   const head = await gitops.branchHead(projectId, branch);
   if (!head || !(await gitops.isAncestor(projectId, since, head))) throw new ChangesError('That version is not in this branch’s history.');
+  if (since === head) throw new ChangesError('This is the newest version: nothing has changed since it.');
   const earlier = unzip(await gitops.archiveZip(projectId, branch, since));
 
   const root = meta.rootFile && current[meta.rootFile] ? meta.rootFile : guessRoot(current);
@@ -92,19 +127,19 @@ async function buildChanges(projectId: string, branch: string, since: string, op
   if (!earlier[root]) throw new ChangesError(`${root} did not exist in that version, so there is nothing to compare it with.`);
   const rootDir = path.posix.dirname(root);
   const base = path.posix.basename(root).replace(/\.tex$/i, '');
-  const marked = path.posix.join(rootDir, markedName(base, (n) => !!current[path.posix.join(rootDir, n)]));
+  const marked = path.posix.join(rootDir, markedName(base, (n) => !!current[path.posix.join(rootDir, n)] || !!earlier[path.posix.join(rootDir, n)]));
 
   const work = path.join(workRoot(), crypto.randomBytes(8).toString('hex'));
   try {
-    writeTree(path.join(work, 'old'), earlier);
     // The current files win; one only the earlier version has is there for a deleted figure.
     writeTree(path.join(work, 'new'), { ...earlier, ...current });
+    writeTree(path.join(work, 'flat'), { 'old.tex': Buffer.from(flatten(earlier, root)), 'new.tex': Buffer.from(flatten(current, root)) });
 
     progress('Comparing the two versions');
     const d = await post('/latexdiff', {
       projectDir: path.relative(config.dataDir, work),
-      old: path.posix.join('old', root),
-      new: path.posix.join('new', root),
+      old: 'flat/old.tex',
+      new: 'flat/new.tex',
       out: path.posix.join('new', marked),
       added: opts.added,
       deleted: opts.deleted,

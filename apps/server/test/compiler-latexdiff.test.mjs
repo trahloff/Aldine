@@ -7,8 +7,8 @@
  *   they win; an answer without latexdiff's preamble marker is refused.
  * - Paths outside projectDir, an `out` that is not .tex and unknown styles
  *   are refused before anything runs.
- * - With a stand-in latexdiff on PATH: the command line is --flatten,
- *   --encoding=utf8, --type=UNDERLINE and the two files with ./ in front;
+ * - With a stand-in latexdiff on PATH: the command line is --encoding=utf8
+ *   (no --flatten), --type=UNDERLINE and the two files with ./ in front;
  *   its complaint comes back on failure; past the time limit it is killed;
  *   without latexdiff the answer says it is unavailable.
  *
@@ -88,7 +88,7 @@ try {
 
   const ok = await diff({ ...req, added: 'bold' });
   eq(ok, { ok: true }, 'a comparison');
-  eq(fs.readFileSync(argsFile, 'utf8').trim().split('\n'), ['--flatten', '--encoding=utf8', '--type=UNDERLINE', './old/main.tex', './new/main.tex'], 'latexdiff\'s command line');
+  eq(fs.readFileSync(argsFile, 'utf8').trim().split('\n'), ['--encoding=utf8', '--type=UNDERLINE', './old/main.tex', './new/main.tex'], 'latexdiff\'s command line');
   check(fs.readFileSync(path.join(dataDir, 'w', 'new', 'main-changes.tex'), 'utf8').includes('\\textbf{#1}'), 'the marked-up file has the chosen style');
 
   const diffFail = await startCompiler({ PATH, STANDIN: 'fail' });

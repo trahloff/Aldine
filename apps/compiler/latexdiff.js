@@ -6,9 +6,11 @@
  *     { ok: true } | { ok: false, reason, error }
  *   reason: 'unavailable' | 'invalid' | 'busy' | 'timeout' | 'failed'
  *
- * `old`, `new` and `out` are paths inside projectDir. latexdiff --flatten
- * reads the two main files and everything they \input or \include, and the
- * answer is written to `out`; the app then typesets `out` like any document.
+ * `old`, `new` and `out` are paths inside projectDir. latexdiff reads the two
+ * files and nothing else: the app flattens each version itself, because
+ * --flatten would follow \input paths out of the project, and TeX's read
+ * restrictions do not bind latexdiff. The answer is written to `out`; the
+ * app then typesets `out` like any document.
  * --encoding is always given: without it latexdiff needs Encode::Locale for
  * some options, and the project's bytes are taken as UTF-8 either way. The
  * request picks only the two styles below; no option of latexdiff's own
@@ -92,12 +94,12 @@ async function diff(body, projectRoot) {
   running++;
   try {
     // ./ in front: a name starting with "-" stays a file, not an option
-    const args = ['--flatten', '--encoding=utf8', '--type=UNDERLINE', `./${path.relative(dir, oldAbs)}`, `./${path.relative(dir, newAbs)}`];
+    const args = ['--encoding=utf8', '--type=UNDERLINE', `./${path.relative(dir, oldAbs)}`, `./${path.relative(dir, newAbs)}`];
     const r = await runLatexdiff(args, dir);
     if (r.code === -2 && /ENOENT/.test(r.err)) return { ok: false, reason: 'unavailable', error: 'latexdiff is not installed in the typesetting service' };
     if (r.killed === 'timeout') return { ok: false, reason: 'timeout', error: `Comparing the two versions took longer than ${Math.round(TIMEOUT_MS / 1000)} seconds` };
     if (r.killed === 'too-large') return { ok: false, reason: 'failed', error: 'The marked-up document grew too large' };
-    if (r.code !== 0) return { ok: false, reason: 'failed', error: firstComplaint(r.err) };
+    if (r.code !== 0) return { ok: false, reason: 'failed', error: firstComplaint(r.err.split(dir + path.sep).join('')) };
     const styled = applyStyle(r.out.toString('utf8'), added, deleted);
     if (styled === null) return { ok: false, reason: 'failed', error: 'latexdiff found no \\begin{document} to mark up' };
     fs.mkdirSync(path.dirname(outAbs), { recursive: true });

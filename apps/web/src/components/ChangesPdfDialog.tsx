@@ -66,7 +66,7 @@ export default function ChangesPdfDialog({ projectId, branch, since, onClose }: 
     <Modal onClose={onClose} label="Typeset changes since this version" testId="changes-dialog">
       <h2>Typeset changes since this version</h2>
       <p className="modal__sub" data-testid="changes-since">
-        A PDF of {branch} as it is now, with everything that changed since “{since.title}” ({since.date}) marked. Journals often ask for one when you resubmit.
+        A PDF of {branch} as it is now, with everything changed after “{since.title}” ({since.date}) marked. That version’s own change counts as the starting point and is not marked. Journals often ask for one when you resubmit.
       </p>
       <fieldset className="changes__choice" disabled={busy}>
         <legend>Added text</legend>
@@ -78,7 +78,7 @@ export default function ChangesPdfDialog({ projectId, branch, since, onClose }: 
         <label><input type="radio" name="changes-deleted" checked={deleted === 'struck'} onChange={() => { setDeleted('struck'); setResult(null); }} data-testid="changes-deleted-struck" /> Red and struck out</label>
         <label><input type="radio" name="changes-deleted" checked={deleted === 'hidden'} onChange={() => { setDeleted('hidden'); setResult(null); }} data-testid="changes-deleted-hidden" /> Left out</label>
       </fieldset>
-      <p className="modal__sub">latexdiff compares the main document and the files it includes. The project and its history stay as they are.</p>
+      <p className="modal__sub">latexdiff compares the main document and the files it inputs or includes. The project and its history stay as they are.</p>
       {busy && (
         <p className="modal__sub" role="status" data-testid="changes-busy">
           {progress?.step || 'Starting'}{progress && progress.seconds > 0 ? ` (${progress.seconds} s)` : ''}.
