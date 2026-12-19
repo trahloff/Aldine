@@ -43,9 +43,9 @@ RUN npm ci --workspace apps/server --include-workspace-root=false --omit=dev
 COPY apps/server apps/server
 COPY --from=serverbuild /build/apps/server/dist apps/server/dist
 COPY --from=serverbuild /build/apps/server/assets apps/server/assets
-COPY plugins plugins
-COPY templates templates
-COPY themes themes
+COPY library/plugins plugins
+COPY library/templates templates
+COPY library/themes themes
 COPY --from=webbuild /build/apps/web/dist apps/web/dist
 
 ENV PORT=3000 \
@@ -54,6 +54,7 @@ ENV PORT=3000 \
     COMPILER_URL=http://compiler:4020 \
     PLUGINS_DIR=/srv/plugins \
     TEMPLATES_DIR=/srv/templates \
+    VENUES_FILE=/srv/templates/venues.json \
     THEMES_DIR=/srv/themes \
     WEB_DIST=/srv/apps/web/dist
 

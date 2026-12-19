@@ -4,7 +4,7 @@
 # app, which saves open documents before it exits (the init process stays
 # root and needs CAP_KILL for that). The app is started again afterwards.
 # Arguments are the compose options that select the stack, e.g.:
-#   scripts/check-unprivileged.sh -f docker-compose.yml -f deploy/docker-compose.smoke.yml
+#   scripts/check-unprivileged.sh -f deploy/docker-compose.yml -f deploy/docker-compose.smoke.yml
 # CHECK_SERVICES names the services to check (default "app compiler"); the
 # docker stop check runs only when app is one of them.
 set -euo pipefail

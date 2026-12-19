@@ -7,7 +7,7 @@ const RATIO = 2854 / 731;
  * The wordmark: "aldine" with the full stop in the accent. Drawn from
  * outlines, so it looks the same whatever fonts the reader has installed.
  * The glyphs are Geist SemiBold (SIL Open Font License 1.1), kerned and
- * tracked -0.035em. The master drawing is brand/wordmark.svg.
+ * tracked -0.035em. The master drawing is apps/site/brand/wordmark.svg.
  */
 export default function Wordmark({ height = 20, title = 'Aldine', ...rest }: SVGProps<SVGSVGElement> & { height?: number; title?: string }) {
   return (

@@ -16,7 +16,7 @@ export function dangerousFlagWarnings(env: NodeJS.ProcessEnv = process.env): str
   return out;
 }
 
-/** The Postgres password docker-compose.full.yml falls back to is public. */
+/** The Postgres password deploy/docker-compose.full.yml falls back to is public. */
 export function defaultCredentialWarnings(env: NodeJS.ProcessEnv = process.env): string[] {
   const raw = (env.DATABASE_URL || '').trim();
   if (!raw) return [];

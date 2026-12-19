@@ -61,7 +61,7 @@ interface VenueMeta {
 
 /**
  * Display metadata per venue id from the compiler's allowlist. Exported so the
- * registry test can hold these descriptions and templates/venues.json to one
+ * registry test can hold these descriptions and library/templates/venues.json to one
  * story: a venue named here that also has a fetched tile would be two tiles for
  * the same submission with nothing to choose between them.
  */

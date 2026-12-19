@@ -8,8 +8,8 @@
 .data*
 .env
 .env.*
-e2e
-site
+apps/e2e
+apps/site
 docs
 deploy
 *.log

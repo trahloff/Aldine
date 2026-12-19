@@ -3,7 +3,7 @@
 > **Status: built.** Shipped in 0.4.0 with 25 venues. This is the brief it
 > was built from, kept for its reasoning. Where the two differ, the code is
 > right: `apps/server/src/venuekits.ts` holds the load-time rules and
-> `templates/venues.json` the entries. The shipped schema also has `urls`
+> `library/templates/venues.json` the entries. The shipped schema also has `urls`
 > (bare files instead of an archive), `flatten`, `root` (read one folder of
 > an archive that carries files beside it), `manual` (the publisher only hands
 > the kit to a browser: nothing is fetched and the tile links the kit and the
@@ -31,7 +31,7 @@ many venues as can be made to work.
 
 1. **The server fetches, never the compiler.** The compiler has no egress by
    design (deploy/docker-compose): keep it that way.
-2. **A fixed registry, no user-supplied URLs.** `templates/venues.json` in the
+2. **A fixed registry, no user-supplied URLs.** `library/templates/venues.json` in the
    repo is the only source of kit URLs. Nothing in a request may influence the
    URL, so there is no SSRF surface. Reject a registry entry at load time whose
    URL is not `https:` or whose host is not in the entry's own allowlist.

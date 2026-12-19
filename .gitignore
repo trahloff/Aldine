@@ -31,9 +31,9 @@ dist/
 *.log
 .DS_Store
 test-results/
-e2e/test-results/
-e2e/playwright-report/
-e2e/.auth/
+apps/e2e/test-results/
+apps/e2e/playwright-report/
+apps/e2e/.auth/
 .data-c2/
 .secrets-c2/
 # scripts/lifecycle/data.mjs seed: test passwords and a token

@@ -14,7 +14,7 @@ const mdIn = (dir) => readdirSync(path.join(root, dir)).filter((f) => f.endsWith
 const files = [
   'README.md', 'CHANGELOG.md',
   '.github/SECURITY.md',
-  ...['.github', 'docs', 'deploy', 'plugins', 'templates'].flatMap((d) => existsSync(path.join(root, d)) ? mdIn(d) : []),
+  ...['.github', 'docs', 'deploy', 'library/plugins', 'library/templates'].flatMap((d) => existsSync(path.join(root, d)) ? mdIn(d) : []),
 ].filter((f) => existsSync(path.join(root, f)));
 
 /** GitHub's heading id: lower case, punctuation other than - and _ dropped,

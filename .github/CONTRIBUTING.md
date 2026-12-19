@@ -9,9 +9,10 @@ platform. This guide gets you productive quickly.
 apps/server     Fastify API + embedded Hocuspocus (Yjs) collab + git + datastore
 apps/compiler   TeX Live compile service (latexmk wrapper), sandboxed
 apps/web        React + Vite + CodeMirror 6 + pdf.js frontend
-plugins/        Built-in plugins (zotero, references, aifix)
-e2e/            Playwright suites (main + auth) and helpers
-deploy/         Single-VPS deploy bundle (Caddy TLS, backups, prod compose)
+apps/e2e        Playwright suites (main + auth) and helpers
+apps/site       aldine.dev landing page and the logo drawings (brand/)
+library/        Built-in plugins (zotero, references, aifix), templates, editor themes
+deploy/         Compose files, single-VPS deploy bundle (Caddy TLS, backups, prod overlay)
 deploy/aws/     Terraform for an AWS Fargate deployment (see its README)
 docs/           Architecture & scaling notes, plus the user-story inventory
 ```
@@ -103,9 +104,9 @@ found".
 ```bash
 DATA_DIR=$(pwd)/.data-e2e PORT=4020 node apps/compiler/server.js   # in its own terminal
 npx playwright test -c e2e                                   # main (no-auth)
-npx playwright test -c e2e/playwright.auth.config.ts         # auth
-npx playwright test -c e2e/playwright.base-path.config.ts    # served under /internal/aldine (:3300)
-ALDINE_REMOTE_URL=https://staging.example.com npx playwright test -c e2e/playwright.remote.config.ts  # a deployed instance
+npx playwright test -c apps/e2e/playwright.auth.config.ts         # auth
+npx playwright test -c apps/e2e/playwright.base-path.config.ts    # served under /internal/aldine (:3300)
+ALDINE_REMOTE_URL=https://staging.example.com npx playwright test -c apps/e2e/playwright.remote.config.ts  # a deployed instance
 ```
 
 Kill the dev compiler container from the previous section first, or it holds
@@ -119,7 +120,7 @@ Live image, so run them locally before a PR that touches a headline feature.
 
 ### Venue kits
 
-`templates/venues.json` points at publisher downloads, which are never
+`library/templates/venues.json` points at publisher downloads, which are never
 committed and are best not fetched on your own machine. The **Venue kit
 inspect** workflow downloads one on a GitHub runner and lists what it holds
 and which files its sources load:
@@ -198,10 +199,10 @@ npm pkg set version=0.4.0 --workspaces --include-workspace-root
 #    the JSON-LD version and date and the llms.txt status on aldine.dev,
 #    the self-hosting guide (compose block, FROM tag, "Applies to" line),
 #    and the MCP Registry entry:
-sed -i '' -E 's/("softwareVersion": )"[^"]+"/\1"0.4.0"/; s/("dateModified": )"[^"]+"/\1"'"$(date +%F)"'"/' site/index.html
-sed -i '' -E "s/^Status: [^ ]+ \\([A-Za-z]+ [0-9]{4}\\)/Status: 0.4.0 ($(LC_ALL=C date '+%B %Y'))/" site/llms.txt
+sed -i '' -E 's/("softwareVersion": )"[^"]+"/\1"0.4.0"/; s/("dateModified": )"[^"]+"/\1"'"$(date +%F)"'"/' apps/site/index.html
+sed -i '' -E "s/^Status: [^ ]+ \\([A-Za-z]+ [0-9]{4}\\)/Status: 0.4.0 ($(LC_ALL=C date '+%B %Y'))/" apps/site/llms.txt
 jq '.version = "0.4.0"' deploy/mcp-registry/server.json > server.json.tmp && mv server.json.tmp deploy/mcp-registry/server.json
-sed -i '' -E 's/(aldine-(app|compiler):(\$\{ALDINE_VERSION:-)?)[0-9]+\.[0-9]+\.[0-9]+/\10.4.0/g; s/Applies to Aldine [0-9.]+[0-9]/Applies to Aldine 0.4.0/' site/self-hosting/index.html
+sed -i '' -E 's/(aldine-(app|compiler):(\$\{ALDINE_VERSION:-)?)[0-9]+\.[0-9]+\.[0-9]+/\10.4.0/g; s/Applies to Aldine [0-9.]+[0-9]/Applies to Aldine 0.4.0/' apps/site/self-hosting/index.html
 #    (GNU sed: -i without ''; scripts/check-release-pins.mjs tells you which
 #    pin you missed)
 # 3. commit, then tag

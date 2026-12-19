@@ -1,0 +1,13 @@
+{
+  "id": "report",
+  "name": "Report / Thesis",
+  "description": "Chapters, table of contents, and a bibliography — for longer documents.",
+  "order": 4,
+  "category": "General",
+  "license": "MIT",
+  "licenseUrl": "https://opensource.org/license/mit",
+  "source": {
+    "url": "https://github.com/trahloff/Aldine/tree/main/library/templates/report",
+    "version": "0.3.0"
+  }
+}

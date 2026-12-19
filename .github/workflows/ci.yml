@@ -96,10 +96,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate base + prod + profiles
         run: |
-          docker compose config >/dev/null
-          docker compose -f docker-compose.full.yml config >/dev/null
-          ALDINE_DOMAIN=x DATABASE_URL=x docker compose -f docker-compose.full.yml --profile tls --profile postgres --profile redis config >/dev/null
-          ALDINE_APP_BIND=127.0.0.1 docker compose -f docker-compose.full.yml -f deploy/docker-compose.prod.yml config >/dev/null
+          docker compose -f deploy/docker-compose.yml config >/dev/null
+          docker compose --project-directory . -f deploy/docker-compose.full.yml config >/dev/null
+          ALDINE_DOMAIN=x DATABASE_URL=x docker compose --project-directory . -f deploy/docker-compose.full.yml --profile tls --profile postgres --profile redis config >/dev/null
+          ALDINE_APP_BIND=127.0.0.1 docker compose --project-directory . -f deploy/docker-compose.full.yml -f deploy/docker-compose.prod.yml config >/dev/null
           AppID=aldine docker compose -f deploy/casaos/docker-compose.yml config >/dev/null
 
   # The e2e suites run the published compiler image with this checkout's
@@ -124,7 +124,7 @@ jobs:
         run: |
           set -euo pipefail
           files="$(git diff --name-only --no-renames HEAD^1 HEAD)"
-          pattern='^(apps/compiler/|docker-compose\.yml$|deploy/docker-compose\.smoke\.yml$|scripts/(smoke-compiler\.mjs|smoke-documents\.mjs|check-unprivileged\.sh)$|\.github/workflows/ci\.yml$)'
+          pattern='^(apps/compiler/|(deploy/)?docker-compose\.yml$|deploy/docker-compose\.smoke\.yml$|scripts/(smoke-compiler\.mjs|smoke-documents\.mjs|check-unprivileged\.sh)$|\.github/workflows/ci\.yml$)'
           if grep -qE "$pattern" <<< "$files"; then image=true; else image=false; fi
           echo "image=$image" | tee -a "$GITHUB_OUTPUT"
 
@@ -153,8 +153,8 @@ jobs:
         run: |
           set -euo pipefail
           # shellcheck disable=SC2016 # the $ is the compose file's, not the shell's
-          version="$(sed -n 's/^ *image: [^:]*aldine-compiler:\${ALDINE_VERSION:-\([0-9][0-9.]*\)}.*/\1/p' docker-compose.yml)"
-          [ -n "$version" ] || { echo "::error::no aldine-compiler version pin in docker-compose.yml"; exit 1; }
+          version="$(sed -n 's/^ *image: [^:]*aldine-compiler:\${ALDINE_VERSION:-\([0-9][0-9.]*\)}.*/\1/p' deploy/docker-compose.yml)"
+          [ -n "$version" ] || { echo "::error::no aldine-compiler version pin in deploy/docker-compose.yml"; exit 1; }
           echo "version=$version" | tee -a "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v3
       # The medium scheme, the published default, built natively for amd64:
@@ -175,7 +175,7 @@ jobs:
           push: false
           cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aldine-compiler:buildcache-compiler-linux-amd64
       - name: Start the compiler with the user-facing compose file's sandbox
-        run: docker compose -f docker-compose.yml -f deploy/docker-compose.smoke.yml up -d compiler
+        run: docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.smoke.yml up -d compiler
       # As the app does: the project written into the shared volume as uid
       # 10001, the typeset requested over the internal network.
       - name: Typeset a biblatex and a plain document
@@ -184,12 +184,12 @@ jobs:
             -v "${COMPOSE_PROJECT_NAME}_aldine-data:/data" -v "$PWD/scripts:/scripts:ro" \
             node:22-trixie-slim@sha256:68c76cfad89921b927eae28ba21407475e29d0ce450afcdbe70c1532db042b64 node /scripts/smoke-compiler.mjs
       - name: The compiler runs unprivileged
-        run: scripts/check-unprivileged.sh -f docker-compose.yml -f deploy/docker-compose.smoke.yml
+        run: scripts/check-unprivileged.sh -f deploy/docker-compose.yml -f deploy/docker-compose.smoke.yml
         env:
           CHECK_SERVICES: compiler
       - name: Compiler logs
         if: failure()
-        run: docker compose -f docker-compose.yml -f deploy/docker-compose.smoke.yml logs --no-color compiler | tail -200
+        run: docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.smoke.yml logs --no-color compiler | tail -200
 
   # Every Playwright config, against this checkout's server, web build and
   # compiler code. Each suite gets its own runner, so the configs' default
@@ -202,18 +202,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { suite: main 1/4, id: main-1, config: e2e/playwright.config.ts, args: --shard=1/4, data: .data-e2e }
-          - { suite: main 2/4, id: main-2, config: e2e/playwright.config.ts, args: --shard=2/4, data: .data-e2e }
-          - { suite: main 3/4, id: main-3, config: e2e/playwright.config.ts, args: --shard=3/4, data: .data-e2e }
-          - { suite: main 4/4, id: main-4, config: e2e/playwright.config.ts, args: --shard=4/4, data: .data-e2e }
-          - { suite: provisioning, id: provisioning, config: e2e/playwright.provisioning.config.ts, data: .data-e2e-prov }
-          - { suite: auth, id: auth, config: e2e/playwright.auth.config.ts, data: .data-auth }
-          - { suite: base path, id: base-path, config: e2e/playwright.base-path.config.ts, data: .data-base-path }
+          - { suite: main 1/4, id: main-1, config: apps/e2e/playwright.config.ts, args: --shard=1/4, data: .data-e2e }
+          - { suite: main 2/4, id: main-2, config: apps/e2e/playwright.config.ts, args: --shard=2/4, data: .data-e2e }
+          - { suite: main 3/4, id: main-3, config: apps/e2e/playwright.config.ts, args: --shard=3/4, data: .data-e2e }
+          - { suite: main 4/4, id: main-4, config: apps/e2e/playwright.config.ts, args: --shard=4/4, data: .data-e2e }
+          - { suite: provisioning, id: provisioning, config: apps/e2e/playwright.provisioning.config.ts, data: .data-e2e-prov }
+          - { suite: auth, id: auth, config: apps/e2e/playwright.auth.config.ts, data: .data-auth }
+          - { suite: base path, id: base-path, config: apps/e2e/playwright.base-path.config.ts, data: .data-base-path }
           # The deployed-instance smoke, aimed at a server started below in
           # the shape a deployment has: sign-in on, under a path prefix.
-          - { suite: remote, id: remote, config: e2e/playwright.remote.config.ts, data: .data-remote }
+          - { suite: remote, id: remote, config: apps/e2e/playwright.remote.config.ts, data: .data-remote }
     env:
-      PLAYWRIGHT_HTML_OUTPUT_DIR: ${{ github.workspace }}/e2e/playwright-report
+      PLAYWRIGHT_HTML_OUTPUT_DIR: ${{ github.workspace }}/apps/e2e/playwright-report
       PLAYWRIGHT_HTML_OPEN: never
     steps:
       - uses: actions/checkout@v4
@@ -335,6 +335,6 @@ jobs:
         with:
           name: playwright-${{ matrix.id }}
           path: |
-            e2e/playwright-report
-            e2e/test-results
+            apps/apps/e2e/playwright-report
+            apps/e2e/test-results
           retention-days: 14

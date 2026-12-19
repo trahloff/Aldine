@@ -15,7 +15,7 @@ keeps every limit from the repository's `docker-compose.yml`.
 1. In **Apps**, install **Compose Manager Plus**.
 2. On the **Docker** tab, add a new compose stack named `aldine`.
 3. Edit the stack's compose file and paste
-   [`docker-compose.yml`](../docker-compose.yml) from the repository root.
+   [`deploy/docker-compose.yml`](../deploy/docker-compose.yml) from the repository.
 4. Optional, for backups: the file keeps its data in named volumes, which
    live in Docker's own storage, where an appdata backup does not look. To keep
    the data in appdata instead, edit the three volume lines (two on `app`, one

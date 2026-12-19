@@ -34,7 +34,7 @@ DATASTORE="${DATASTORE:-sqlite}"
 PROJECT="${ALDINE_PROJECT:-aldine-lifecycle}"
 PORT="${ALDINE_PORT:-8191}"
 REGISTRY="${ALDINE_REGISTRY:-ghcr.io/trahloff}"
-PINNED="$(sed -n 's/.*aldine-app:.{ALDINE_VERSION:-\([^}]*\)}.*/\1/p' docker-compose.yml)"
+PINNED="$(sed -n 's/.*aldine-app:.{ALDINE_VERSION:-\([^}]*\)}.*/\1/p' deploy/docker-compose.yml)"
 PREVIOUS="${PREVIOUS_VERSION:-$PINNED}"
 CANDIDATE_APP="${CANDIDATE_APP_IMAGE:-$REGISTRY/aldine-app:$PINNED}"
 CANDIDATE_COMPILER="${CANDIDATE_COMPILER_IMAGE:-$REGISTRY/aldine-compiler:$PINNED}"
@@ -66,7 +66,7 @@ APP_IMAGE="" COMPILER_IMAGE=""
 dc() {
   ALDINE_APP_IMAGE="${APP_IMAGE:-unset}" ALDINE_COMPILER_IMAGE="${COMPILER_IMAGE:-unset}" \
     docker compose -p "$PROJECT" --env-file "$WORK/drill.env" \
-      -f docker-compose.full.yml -f deploy/docker-compose.prod.yml -f scripts/lifecycle/compose.yml \
+      --project-directory . -f deploy/docker-compose.full.yml -f deploy/docker-compose.prod.yml -f scripts/lifecycle/compose.yml \
       ${PROFILE[@]+"${PROFILE[@]}"} "$@"
 }
 step() { echo; echo "== $*"; }

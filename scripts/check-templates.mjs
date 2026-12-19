@@ -14,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const dir = path.resolve(process.argv[2] || path.join(repoRoot, 'templates'));
+const dir = path.resolve(process.argv[2] || path.join(repoRoot, 'library', 'templates'));
 
 const CATEGORIES = ['Journals', 'Conferences', 'Theses', 'Slides', 'General'];
 const isUrl = (v) => typeof v === 'string' && /^https?:\/\/\S+$/.test(v);

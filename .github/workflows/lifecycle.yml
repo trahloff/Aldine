@@ -46,7 +46,7 @@ on:
       - apps/server/src/auth.ts
       - apps/server/src/config.ts
       - apps/server/Dockerfile
-      - docker-compose.full.yml
+      - deploy/docker-compose.full.yml
       - deploy/docker-compose.prod.yml
       - deploy/backup.sh
       - deploy/restore.sh
@@ -83,7 +83,7 @@ jobs:
             # reached users, and a broken one cannot seed the upgrade.
             PREVIOUS=$(git tag --merged "$GITHUB_REF_NAME^" --sort=-v:refname 'v*' | grep -vxF -f <(tr ' ' '\n' <<<"$WITHDRAWN") | head -1)
           elif [ -z "$PREVIOUS" ]; then
-            PREVIOUS=$(sed -n 's/.*aldine-app:.{ALDINE_VERSION:-\([^}]*\)}.*/\1/p' docker-compose.yml)
+            PREVIOUS=$(sed -n 's/.*aldine-app:.{ALDINE_VERSION:-\([^}]*\)}.*/\1/p' deploy/docker-compose.yml)
           fi
           oldest_stores='["sqlite","json","postgres"]'
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then oldest_stores='["sqlite"]'; fi

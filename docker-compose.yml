@@ -1,6 +1,6 @@
 # Minimal Aldine: prebuilt images, two services, done. This is all you need.
 # Everything else (building from source, auth/SSO/AI/email options, TLS,
-# Postgres/Redis) lives in docker-compose.full.yml. Both files share the same
+# Postgres/Redis) lives in deploy/docker-compose.full.yml. Both files share the same
 # project name and volumes, so you can switch between them without losing data.
 name: aldine
 
@@ -44,7 +44,7 @@ services:
     # Hardening: no external egress (internal network), drop all Linux caps, no
     # privilege escalation, bounded memory and PIDs. Packages are baked into the
     # image at build time, so the compiler never needs the network. LaTeX
-    # processes untrusted input; keep these. (docker-compose.full.yml adds a CPU
+    # processes untrusted input; keep these. (deploy/docker-compose.full.yml adds a CPU
     # cap on top; it is left out here because `cpus:` above the host's core
     # count makes the container refuse to start.)
     networks:

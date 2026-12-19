@@ -9,7 +9,7 @@
  *
  * The rules that make this safe are not tunables:
  *  - The server fetches, never the compiler: the compiler has no egress.
- *  - templates/venues.json is the only source of URLs. Nothing in a request
+ *  - library/templates/venues.json is the only source of URLs. Nothing in a request
  *    reaches the fetcher, so there is no SSRF surface; an entry whose URL is
  *    not https, or points somewhere other than the host the entry declares,
  *    is dropped at load time rather than fetched.

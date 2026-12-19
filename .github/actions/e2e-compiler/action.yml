@@ -24,7 +24,7 @@ runs:
         # The version docker-compose.yml pins moves with every release cut.
         # A cut's own pull request (and the tag's verify run) pins a version
         # whose image is not built yet; `latest` is the previous release.
-        read -r repo version < <(sed -n 's/^ *image: \([^:]*aldine-compiler\):\${ALDINE_VERSION:-\([0-9][0-9.]*\)}.*/\1 \2/p' docker-compose.yml)
+        read -r repo version < <(sed -n 's/^ *image: \([^:]*aldine-compiler\):\${ALDINE_VERSION:-\([0-9][0-9.]*\)}.*/\1 \2/p' deploy/docker-compose.yml)
         image="$repo:$version"
         if ! docker manifest inspect "$image" >/dev/null 2>&1; then
           echo "::notice::$image is not published yet; the compiler runs on $repo:latest"

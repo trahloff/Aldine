@@ -20,7 +20,7 @@ commit or a typeset run.
 `aldine-results.sty` is a plain LaTeX file: no shell escape, no other
 packages, nothing specific to Aldine. The **Article with project memory**
 template ships it next to `main.tex`; for any other project, copy
-[templates/article-memory/aldine-results.sty](../templates/article-memory/aldine-results.sty)
+[library/templates/article-memory/aldine-results.sty](../library/templates/article-memory/aldine-results.sty)
 next to your main `.tex` file. It travels with the journal upload like any
 other file of the paper.
 

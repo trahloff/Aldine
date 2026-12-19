@@ -20,4 +20,4 @@ body:
     id: alternatives
     attributes:
       label: Alternatives considered
-      description: Workarounds you use today, or why existing features don't cover this. (A plugin might: see plugins/README.md.)
+      description: Workarounds you use today, or why existing features don't cover this. (A plugin might: see library/plugins/README.md.)

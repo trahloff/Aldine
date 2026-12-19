@@ -33,7 +33,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { check, eq } from './assert.mjs';
 import { startSmtp, decoded } from './smtp-mock.mjs';
-import { createMockOidc } from '../../../e2e/auth-tests/mock-oidc.mjs';
+import { createMockOidc } from '../../e2e/auth-tests/mock-oidc.mjs';
 
 const smtp = await startSmtp();
 const mock = await createMockOidc().listen();

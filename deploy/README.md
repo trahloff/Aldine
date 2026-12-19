@@ -159,7 +159,7 @@ SENTRY_ENVIRONMENT=production
 # in a file via TEMPLATE_REPOS_FILE. Each entry's templates show in the gallery
 # under its label. A private repository takes a read token from the env var
 # named by "tokenEnv" ("user": oauth2 for GitLab, x-access-token for GitHub).
-# Layout, manifest and placeholders: ../templates/README.md
+# Layout, manifest and placeholders: ../library/templates/README.md
 #TEMPLATE_REPOS='[{"id":"lab","label":"Lab templates","url":"https://gitlab.example.org/latex/templates.git","tokenEnv":"TEMPLATE_REPO_LAB_TOKEN"}]'
 #TEMPLATE_REPO_LAB_TOKEN=
 #TEMPLATE_REPOS_REFRESH_MS=600000  # re-fetch interval; floor 60000
@@ -185,7 +185,7 @@ only your proxy can reach it, and the compiler runs on an internal-only network
 with no egress and all Linux caps dropped.
 
 ```bash
-docker compose -f docker-compose.full.yml -f deploy/docker-compose.prod.yml up -d --build
+docker compose --project-directory . -f deploy/docker-compose.full.yml -f deploy/docker-compose.prod.yml up -d --build
 ```
 
 Then pick the ingress you already run. Aldine is one upstream (`127.0.0.1:8080`)
@@ -220,7 +220,7 @@ and route by labels. Add an overlay of your own (names depend on your Traefik
 setup):
 
 ```yaml
-# traefik.yml overlay — compose -f docker-compose.full.yml -f deploy/docker-compose.prod.yml -f traefik.yml up -d
+# traefik.yml overlay — compose --project-directory . -f deploy/docker-compose.full.yml -f deploy/docker-compose.prod.yml -f traefik.yml up -d
 services:
   app:
     networks: [frontend, backend, proxy]     # `proxy` = your external Traefik network
@@ -251,7 +251,7 @@ If the box runs nothing else on 80/443, add `--profile tls` and set
 automatically:
 
 ```bash
-docker compose -f docker-compose.full.yml -f deploy/docker-compose.prod.yml --profile tls up -d --build
+docker compose --project-directory . -f deploy/docker-compose.full.yml -f deploy/docker-compose.prod.yml --profile tls up -d --build
 ```
 
 ## 4. Backups (systemd timer)
@@ -294,11 +294,11 @@ the same `.env`), with the tarball copied over:
 
 ```bash
 cd /opt/aldine
-docker compose -f docker-compose.full.yml -f deploy/docker-compose.prod.yml down
+docker compose --project-directory . -f deploy/docker-compose.full.yml -f deploy/docker-compose.prod.yml down
 # Postgres datastore only: start the database by itself, the restore loads into it
-docker compose -f docker-compose.full.yml -f deploy/docker-compose.prod.yml --profile postgres up -d db
+docker compose --project-directory . -f deploy/docker-compose.full.yml -f deploy/docker-compose.prod.yml --profile postgres up -d db
 deploy/restore.sh /var/backups/aldine/aldine-20261024.tar.gz
-docker compose -f docker-compose.full.yml -f deploy/docker-compose.prod.yml up -d
+docker compose --project-directory . -f deploy/docker-compose.full.yml -f deploy/docker-compose.prod.yml up -d
 # (append --profile postgres, --profile tls and any other profiles you run)
 ```
 
@@ -335,7 +335,7 @@ and never touches the `aldine` volumes.
 
 ```bash
 cd /opt/aldine && git pull
-docker compose -f docker-compose.full.yml -f deploy/docker-compose.prod.yml up -d --build
+docker compose --project-directory . -f deploy/docker-compose.full.yml -f deploy/docker-compose.prod.yml up -d --build
 # (append --profile tls if you use the bundled Caddy, plus any other profiles you run)
 ```
 
@@ -364,9 +364,9 @@ Per [SECURITY.md](../.github/SECURITY.md), only the latest release gets security
 fixes; [docs/STABILITY.md](../docs/STABILITY.md) says what every 1.x keeps
 working and how each promise is checked.
 
-`docker-compose.full.yml` carries the same compiler sandbox and the same
+`deploy/docker-compose.full.yml` carries the same compiler sandbox and the same
 volumes, so you can switch to it without losing data:
-`docker compose -f docker-compose.full.yml up -d --build`. Its first build
+`docker compose --project-directory . -f deploy/docker-compose.full.yml up -d --build`. Its first build
 installs TeX Live into the compiler image; expect 20–60 minutes (the
 `tlmgr install` step is most of it), then seconds per start.
 `ALDINE_TEXLIVE_SCHEME=full` builds the all-of-TeX-Live variant instead.
@@ -741,7 +741,7 @@ accepts only a JSON body.
   POSTGRES_PASSWORD=<a long random value>
   DATABASE_URL=postgres://aldine:<the same value>@db:5432/aldine
   # bring up with the bundled Postgres (or point at a managed one)
-  docker compose -f docker-compose.full.yml -f deploy/docker-compose.prod.yml \
+  docker compose --project-directory . -f deploy/docker-compose.full.yml -f deploy/docker-compose.prod.yml \
     --profile postgres up -d
   ```
   Users, sessions, tokens, project metadata, comments and usage are then
@@ -818,7 +818,7 @@ same arithmetic.
 
 Everything is env-gated; blank/unset means "off" or the listed default. The
 compose files hand a variable to a container only when they name it:
-`docker-compose.full.yml` passes most of the table through from `.env`. For
+`deploy/docker-compose.full.yml` passes most of the table through from `.env`. For
 `ALDINE_ADMIN_EMAILS`, `ALDINE_TRASH_DAYS`, `PG_POOL_MAX`, `LOG_LEVEL`,
 `CACHE_DIR`, `PLUGINS_DIR`, the `RL_*` limits and the compiler's
 `ALDINE_PREAMBLE_CACHE`, `ALDINE_THUMBNAILS` and `THUMBNAIL_TIMEOUT_MS`, add
@@ -837,7 +837,7 @@ override file.
 | `ALDINE_SIGNING_SECRET` | Signs the connector's 15-minute PDF links and the browser cookie that exempts a known browser from the per-account sign-in wait; at least 32 characters (`openssl rand -base64 32`), shorter refuses to boot. Blank = generated once into `META_DIR`; set it when app nodes do not share that volume, rotate it to expire every outstanding link (and that exemption) |
 | `ALDINE_BASE_PATH` | URL prefix to serve under (`/internal/aldine`) when Aldine shares a host with other apps. Defaults to the path of `ALDINE_PUBLIC_URL`, else the root. The proxy passes the prefix through unchanged; `/api/health` also answers at the root for healthchecks. The Claude connector URL is `<ALDINE_PUBLIC_URL>/mcp`; OAuth discovery also lives at the origin root with the prefix inserted (`/.well-known/oauth-authorization-server<prefix>`, `/.well-known/oauth-protected-resource<prefix>/mcp`), so the proxy must forward those two paths to Aldine as well as the prefix itself |
 | `ALDINE_APP_BIND` | Host interface for the app port (set `127.0.0.1` behind a proxy) |
-| `ALDINE_PORT` | Host port for the app in `docker-compose.full.yml` (default `8080`). The bundled Caddy reaches the container directly and ignores it; if you run the nginx sample, change its two `proxy_pass` upstreams to match, and use the same port in a local `ALDINE_PUBLIC_URL` |
+| `ALDINE_PORT` | Host port for the app in `deploy/docker-compose.full.yml` (default `8080`). The bundled Caddy reaches the container directly and ignores it; if you run the nginx sample, change its two `proxy_pass` upstreams to match, and use the same port in a local `ALDINE_PUBLIC_URL` |
 | `AUTH_ENABLED` | `1` (or `true`, `yes`, `on`) = multi-user login, ownership, sharing. Unset (or `0`, `false`, `no`, `off`) = single-tenant, no login. Any other value stops the server at start. With accounts off and `ALDINE_PUBLIC_URL` naming a host other than this machine (or `TRUST_PROXY` set), the server logs a warning at start |
 | `ALDINE_ADMIN_EMAILS` | Comma-separated emails that may open `/admin` (accounts, active users, projects, compile time) and disable, confirm, reset or delete accounts there (see [Managing accounts](#managing-accounts)). Never project content; needs `AUTH_ENABLED=1` to mean anything. A password account counts only once it has confirmed its address (see [Sign-up and invites](#sign-up-and-invites)) |
 | `ALDINE_SSO_ONLY` | `1` = disable password auth entirely (SSO only) |
@@ -907,20 +907,20 @@ override file.
 | `THEMES_DIR` | Folder of editor colour themes, one YAML file each (the image sets `/srv/themes`, the built-in six). To add your own, mount a folder with copies of the built-in files plus yours; the format is in [docs/THEMES.md](../docs/THEMES.md). Read at start: restart the app after a change |
 | `ALDINE_MCP_CLIENT_TOKEN` | For the stdio MCP entry point (`dist/mcp/stdio.js`): the value of `ALDINE_MCP_TOKEN`, which it must present when that is set (or pass `--token`) |
 | `RL_COMPILE_CONCURRENCY` | Typesets one client (the signed-in user, else the IP address) may have in flight on an app node (default 2) |
-| `COMPILE_TIMEOUT_MS`, `MAX_CONCURRENT_COMPILES` | Compiler-container limits: per-compile timeout (default 120000 ms) and compiles in flight (default 2). `docker-compose.full.yml` passes both through from `.env` |
+| `COMPILE_TIMEOUT_MS`, `MAX_CONCURRENT_COMPILES` | Compiler-container limits: per-compile timeout (default 120000 ms) and compiles in flight (default 2). `deploy/docker-compose.full.yml` passes both through from `.env` |
 | `ALDINE_PREAMBLE_CACHE` | Compiler container. `0` turns off the precompiled preamble (pdfLaTeX projects load their packages from a format built in the background, rebuilt when the preamble or a file it reads changes). On by default |
 | `ALDINE_THUMBNAILS`, `THUMBNAIL_TIMEOUT_MS` | Compiler container. After each successful typeset, page 1 is rendered with Ghostscript into a small image for the project list. `0` turns that off; the timeout (default 10000 ms) bounds one render, which runs after the typeset has answered. On by default |
 | `ALDINE_PROJECT` | Compose project name for `backup.sh`/`restore.sh` (default `aldine`) |
 | `ALDINE_BACKUP_DB` | `skip` = `deploy/backup.sh` writes a backup without the database when `DATABASE_URL` points outside the stack (back that database up with its own tools); unset, it refuses |
-| `ALDINE_TEXLIVE_SCHEME` | Compiler image build (`docker-compose.full.yml`): `medium` (default; scheme-medium + pictures/latexextra/bibtexextra + publisher classes + Arabic/Cyrillic/Greek scripts, no CJK, about 5 GB on disk) or `full` (all of TeX Live, ~9 GB). Prebuilt images: set `ALDINE_TEXLIVE=-full` instead |
+| `ALDINE_TEXLIVE_SCHEME` | Compiler image build (`deploy/docker-compose.full.yml`): `medium` (default; scheme-medium + pictures/latexextra/bibtexextra + publisher classes + Arabic/Cyrillic/Greek scripts, no CJK, about 5 GB on disk) or `full` (all of TeX Live, ~9 GB). Prebuilt images: set `ALDINE_TEXLIVE=-full` instead |
 | `ALDINE_VERSION`, `ALDINE_TEXLIVE` | Prebuilt images (`docker-compose.yml`): the release to run (default: the current release, pinned in the file) and the compiler variant, empty (medium TeX Live plus the common collections) or `-full` (all of TeX Live, from 0.4.0). Single extra packages: a derived image with `RUN tlmgr install <pkg>`, see the root README, "Need a package it does not have?" |
 | `ALDINE_TRASH_DAYS` | Days deleted projects stay restorable in the trash before the daily sweep purges them (default `30`) |
-| `TEMPLATE_REPOS` / `TEMPLATE_REPOS_FILE` | Git repositories whose template folders join the gallery under their label: a JSON array of `{ id, label?, url, ref?, path?, tokenEnv?, user? }`, inline or in the file `TEMPLATE_REPOS_FILE` names. Read once at boot; a bad entry is logged and skipped. Checkouts live in `CACHE_DIR/template-repos/<id>`. Field reference in `templates/README.md` |
+| `TEMPLATE_REPOS` / `TEMPLATE_REPOS_FILE` | Git repositories whose template folders join the gallery under their label: a JSON array of `{ id, label?, url, ref?, path?, tokenEnv?, user? }`, inline or in the file `TEMPLATE_REPOS_FILE` names. Read once at boot; a bad entry is logged and skipped. Checkouts live in `CACHE_DIR/template-repos/<id>`. Field reference in `library/templates/README.md` |
 | *(per repository)* the variable `tokenEnv` names | Read token for a private template repository, e.g. `TEMPLATE_REPO_LAB_TOKEN`. Any name; injected per git operation, never written to the checkout's `.git/config` |
 | `TEMPLATE_REPOS_REFRESH_MS` | How often template repositories are fetched again (default `600000` = 10 min; values below `60000` are raised to it). "Refresh templates" in the new-project dialog fetches on demand |
 | `ALDINE_TEMPLATE_PREVIEWS` | App server. Each template from a template repository is typeset by the compiler once per version, after a sync that changed it, so the New project chooser shows its page 1 (kept in `CACHE_DIR/template-previews/<repo>`; a failed render is retried on a later sync). `0` turns that off and those templates show a title-page placeholder. Shipped templates are rendered before release and ship in the image; a folder in your own `TEMPLATES_DIR` shows the placeholder. On by default |
 | `TEMPLATE_REPO_MAX_BYTES` | Size cap per template-repository checkout (default `52428800` = 50 MiB); an oversize checkout is deleted and reported as an error |
-| `ALDINE_PERSONAL_TEMPLATE_REPOS` | How many template repositories one account can add in Account settings, seen only by that account (default `5`; `0` turns personal templates off). Needs accounts. A private one is read with the account's git host connection; a host on a private address is refused unless the account connected it. See "Personal repositories" in `templates/README.md` |
+| `ALDINE_PERSONAL_TEMPLATE_REPOS` | How many template repositories one account can add in Account settings, seen only by that account (default `5`; `0` turns personal templates off). Needs accounts. A private one is read with the account's git host connection; a host on a private address is refused unless the account connected it. See "Personal repositories" in `library/templates/README.md` |
 
 ### Experimental: the runner
 

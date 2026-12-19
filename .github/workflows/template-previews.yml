@@ -21,7 +21,7 @@ on:
   push:
     branches: [main]
     paths:
-      - templates/**
+      - library/templates/**
       - apps/server/src/catalog.ts
       - apps/server/src/venuekits.ts
       - apps/server/src/templates.ts

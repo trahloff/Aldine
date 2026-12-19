@@ -1,4 +1,4 @@
-# Overlay for scripts/lifecycle/drill.sh: docker-compose.full.yml as a
+# Overlay for scripts/lifecycle/drill.sh: deploy/docker-compose.full.yml as a
 # self-hoster runs it from .env (AUTH_ENABLED, DATABASE_URL and the postgres
 # profile come from the environment the drill sets), with released or
 # candidate images in place of a local build. Nothing else changes, so the

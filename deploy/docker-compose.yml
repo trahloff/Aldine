@@ -1,0 +1,78 @@
+# Minimal Aldine: prebuilt images, two services, done. This is all you need.
+# Everything else (building from source, auth/SSO/AI/email options, TLS,
+# Postgres/Redis) lives in deploy/docker-compose.full.yml. Both files share the same
+# project name and volumes, so you can switch between them without losing data.
+name: aldine
+
+services:
+  app:
+    image: ghcr.io/trahloff/aldine-app:${ALDINE_VERSION:-1.27.3}
+    ports:
+      - "8080:3000"
+    # Read from .env beside this file. AUTH_ENABLED=1 turns on accounts;
+    # without it, anyone who reaches port 8080 can open every project.
+    environment:
+      AUTH_ENABLED: ${AUTH_ENABLED:-}
+      ALDINE_PUBLIC_URL: ${ALDINE_PUBLIC_URL:-}
+    volumes:
+      - aldine-data:/data
+      - aldine-secrets:/secrets
+    networks:
+      - frontend
+      - backend
+    # The app runs as the unprivileged user aldine; the entrypoint needs these
+    # capabilities only to hand it the volumes, then drops them. KILL lets the
+    # init process pass on `docker stop`, so open documents are saved.
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - KILL
+      - SETUID
+      - SETGID
+    security_opt:
+      - no-new-privileges
+    init: true # reap orphaned git/compile children (node runs as PID 1 otherwise)
+    restart: unless-stopped
+
+  compiler:
+    image: ghcr.io/trahloff/aldine-compiler:${ALDINE_VERSION:-1.27.3}${ALDINE_TEXLIVE:-}
+    volumes:
+      - aldine-data:/data
+    # Hardening: no external egress (internal network), drop all Linux caps, no
+    # privilege escalation, bounded memory and PIDs. Packages are baked into the
+    # image at build time, so the compiler never needs the network. LaTeX
+    # processes untrusted input; keep these. (deploy/docker-compose.full.yml adds a CPU
+    # cap on top; it is left out here because `cpus:` above the host's core
+    # count makes the container refuse to start.)
+    networks:
+      - backend
+    mem_limit: 2g
+    pids_limit: 256
+    cap_drop:
+      - ALL
+    # The entrypoint starts as root to hand the data volume to the user aldine
+    # and drops these before TeX runs; KILL lets the init process pass on
+    # `docker stop`.
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - KILL
+      - SETUID
+      - SETGID
+    security_opt:
+      - no-new-privileges
+    init: true # reap orphaned pdflatex/biber children left by killed latexmk runs
+    restart: unless-stopped
+
+networks:
+  frontend: {}
+  backend:
+    internal: true # the compiler has no route to the internet
+
+volumes:
+  aldine-data:
+  aldine-secrets:
