@@ -1,6 +1,6 @@
 // Screenshots of the onboarding tour: the offer and every stop, light and
 // dark, at 1440 and 390. Point ALDINE_URL at a running stack; OUT is where
-// the pictures go (default e2e/shots/tour/).
+// the pictures go (default apps/e2e/shots/tour/).
 //   ALDINE_URL=http://localhost:3100 OUT=/tmp/tour node e2e/tour-shots.mjs
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';

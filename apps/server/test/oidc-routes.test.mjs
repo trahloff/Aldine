@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { check, eq } from './assert.mjs';
-import { createMockOidc } from '../../../e2e/auth-tests/mock-oidc.mjs';
+import { createMockOidc } from '../../e2e/auth-tests/mock-oidc.mjs';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-oidc-routes-'));
 process.env.AUTH_ENABLED = '1';

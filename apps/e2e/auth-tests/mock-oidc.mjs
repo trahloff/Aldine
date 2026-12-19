@@ -8,7 +8,7 @@
  * independent; a persona's `tamper` makes the IdP misbehave in one specific
  * way for the validation tests.
  *
- * Run standalone: E2E_AUTH_OIDC_PORT=4930 node e2e/auth-tests/mock-oidc.mjs
+ * Run standalone: E2E_AUTH_OIDC_PORT=4930 node apps/e2e/auth-tests/mock-oidc.mjs
  */
 import http from 'node:http';
 import crypto from 'node:crypto';

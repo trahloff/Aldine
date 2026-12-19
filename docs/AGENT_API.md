@@ -53,7 +53,7 @@ full file) before enabling.
 ### The shortest local setup
 
 A fresh clone, Docker, auth off, Claude Code on the same machine. Put a
-`.env` next to the compose files (compose reads it on every call) with three
+`.env` at the root of the checkout (compose reads it on every call) with three
 lines and nothing else:
 
 ```dotenv

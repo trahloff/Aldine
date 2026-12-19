@@ -17,7 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import { check, eq } from './assert.mjs';
-import { createZoteroOAuthMock, OAUTH_CLIENT_KEY, OAUTH_CLIENT_SECRET, OAUTH_KEY } from '../../../e2e/tests/mock-zotero-oauth.mjs';
+import { createZoteroOAuthMock, OAUTH_CLIENT_KEY, OAUTH_CLIENT_SECRET, OAUTH_KEY } from '../../e2e/tests/mock-zotero-oauth.mjs';
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-zotero-oauth-')));
 process.env.DATA_DIR = path.join(tmp, 'data');

@@ -241,7 +241,7 @@ The runner ships as a separate compose overlay so nobody gets it by
 accident:
 
 ```bash
-docker compose -f docker-compose.yml -f deploy/docker-compose.runner.yml up -d
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.runner.yml up -d
 ```
 
 and in the app's environment:

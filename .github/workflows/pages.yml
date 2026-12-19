@@ -37,6 +37,7 @@ jobs:
         run: |
           mkdir -p _site/assets
           cp -r apps/site/. _site/
+          rm -f _site/brand/render.sh
           cp apps/e2e/shots/demo.mp4 _site/assets/demo.mp4
           cp apps/e2e/shots/agent-demo.mp4 _site/assets/agent-demo.mp4
           cp apps/e2e/shots/visual-dark.png _site/assets/visual-dark.png

@@ -59,7 +59,7 @@ version.
   "license": "MIT",
   "licenseUrl": "https://opensource.org/license/mit",
   "source": {
-    "url": "https://github.com/trahloff/Aldine/tree/main/templates/article",
+    "url": "https://github.com/trahloff/Aldine/tree/main/library/templates/article",
     "version": "0.3.0"
   }
 }

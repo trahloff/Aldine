@@ -7,7 +7,7 @@
   "license": "LPPL 1.3c",
   "licenseUrl": "https://www.latex-project.org/lppl/lppl-1-3c.txt",
   "source": {
-    "url": "https://github.com/trahloff/Aldine/tree/main/templates/iac-paper",
+    "url": "https://github.com/trahloff/Aldine/tree/main/library/templates/iac-paper",
     "version": "0.3.0"
   }
 }

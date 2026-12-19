@@ -54,6 +54,7 @@ ENV PORT=3000 \
     COMPILER_URL=http://compiler:4020 \
     PLUGINS_DIR=/srv/plugins \
     TEMPLATES_DIR=/srv/templates \
+    VENUES_FILE=/srv/templates/venues.json \
     THEMES_DIR=/srv/themes \
     WEB_DIST=/srv/apps/web/dist
 

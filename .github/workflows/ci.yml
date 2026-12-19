@@ -124,7 +124,7 @@ jobs:
         run: |
           set -euo pipefail
           files="$(git diff --name-only --no-renames HEAD^1 HEAD)"
-          pattern='^(apps/compiler/|docker-compose\.yml$|deploy/docker-compose\.smoke\.yml$|scripts/(smoke-compiler\.mjs|smoke-documents\.mjs|check-unprivileged\.sh)$|\.github/workflows/ci\.yml$)'
+          pattern='^(apps/compiler/|(deploy/)?docker-compose\.yml$|deploy/docker-compose\.smoke\.yml$|scripts/(smoke-compiler\.mjs|smoke-documents\.mjs|check-unprivileged\.sh)$|\.github/workflows/ci\.yml$)'
           if grep -qE "$pattern" <<< "$files"; then image=true; else image=false; fi
           echo "image=$image" | tee -a "$GITHUB_OUTPUT"
 
@@ -213,7 +213,7 @@ jobs:
           # the shape a deployment has: sign-in on, under a path prefix.
           - { suite: remote, id: remote, config: apps/e2e/playwright.remote.config.ts, data: .data-remote }
     env:
-      PLAYWRIGHT_HTML_OUTPUT_DIR: ${{ github.workspace }}/e2e/playwright-report
+      PLAYWRIGHT_HTML_OUTPUT_DIR: ${{ github.workspace }}/apps/e2e/playwright-report
       PLAYWRIGHT_HTML_OPEN: never
     steps:
       - uses: actions/checkout@v4
@@ -335,6 +335,6 @@ jobs:
         with:
           name: playwright-${{ matrix.id }}
           path: |
-            apps/e2e/playwright-report
+            apps/apps/e2e/playwright-report
             apps/e2e/test-results
           retention-days: 14

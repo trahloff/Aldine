@@ -2,7 +2,7 @@
 // paragraph over MCP (presence chip, violet tint), adds a section file with
 // its \input, typesets, the PDF viewer shows the result, History lists the
 // commits with the violet dot, and the session-review toast opens the diff.
-// Writes agent-demo.mp4 and agent-demo.gif to e2e/shots/ (OUT_DIR overrides),
+// Writes agent-demo.mp4 and agent-demo.gif to apps/e2e/shots/ (OUT_DIR overrides),
 // next to the collaboration clip: the Pages workflow copies the mp4 into the
 // site at deploy time and the README embeds the gif from there (e2e/.gitignore
 // ignores shots/, so both are committed with git add -f like the collaboration

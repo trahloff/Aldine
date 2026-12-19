@@ -1,7 +1,7 @@
 // Records the README demo clip: two collaborators on one document — live
 // CRDT sync, a fast recompile, and a SyncTeX jump. Produces demo.webm in
-// e2e/shots/; convert with e.g.
-//   ffmpeg -i e2e/shots/demo.webm -vf "fps=12,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse" e2e/shots/demo.gif
+// apps/e2e/shots/; convert with e.g.
+//   ffmpeg -i apps/e2e/shots/demo.webm -vf "fps=12,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse" apps/e2e/shots/demo.gif
 // Needs the dev stack (vite :5173 + server + compiler), like shots.mjs.
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
