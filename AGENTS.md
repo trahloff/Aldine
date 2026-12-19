@@ -29,9 +29,6 @@ git repos (worktree per branch), sandboxed TeX Live compiler service, React 19
   `docker-compose.full.yml` building from source, run with
   `--project-directory .`), overlays, nginx sample, AWS (Terraform) + Hetzner
   stacks, the MCP Registry manifest
-- The root `docker-compose.yml` and `brand/icon.svg` are copies kept for outside
-  catalogs; `scripts/check-release-pins.mjs` fails if they drift. Edit the
-  `deploy/` and `apps/site/brand/` originals.
 
 ## Commands
 

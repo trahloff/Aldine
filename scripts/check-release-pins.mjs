@@ -22,7 +22,7 @@
 //     honest for anyone who validates or publishes it by hand)
 // With --tag vX.Y.Z (the release preflight) the tag must match too, and the
 // CHANGELOG must already carry a "## [X.Y.Z]" heading.
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -78,13 +78,6 @@ found.push(['CITATION.cff (version)', citeVersion ? citeVersion[1] : '<no versio
 
 const expected = found[0][1];
 const problems = found.filter(([, v]) => v !== expected).map(([where, v]) => `${where}: ${v}`);
-
-// Copies kept at their old paths because outside catalogs still read them
-// (Portainer templates clones docker-compose.yml; Portainer and Arcane link
-// brand/icon.svg). Delete each copy once the catalogs point at the new path.
-for (const [copy, source] of [['docker-compose.yml', 'deploy/docker-compose.yml'], ['brand/icon.svg', 'apps/site/brand/icon.svg']]) {
-  if (existsSync(path.join(root, copy)) && read(copy) !== read(source)) problems.push(`${copy}: differs from ${source}; copy it over`);
-}
 
 if (tag) {
   const m = /^v(\d+\.\d+\.\d+)$/.exec(tag);
