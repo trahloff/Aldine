@@ -58,9 +58,12 @@ FROM texlive-${TEXLIVE_SCHEME} AS base
 # ARG; package installs go below it.
 ARG PACKAGES_REFRESH=
 
-# Node.js for the compile service wrapper
+# Node.js for the compile service wrapper. Encode::Locale for latexdiff: it
+# loads the module to read any file option (--preamble, --config) given
+# without --encoding, and TeX Live's Debian base does not carry it (#544).
 RUN echo "packages as of: ${PACKAGES_REFRESH:-local build}" \
-    && apt-get update && apt-get install -y --no-install-recommends nodejs && rm -rf /var/lib/apt/lists/*
+    && apt-get update && apt-get install -y --no-install-recommends nodejs libencode-locale-perl \
+    && rm -rf /var/lib/apt/lists/*
 
 # Warm biber's PAR self-extraction cache at build time. Cold extraction takes
 # ~90s, which would blow the compile timeout on a user's very first biblatex
