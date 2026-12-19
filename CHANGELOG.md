@@ -88,7 +88,7 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ### Changed
 - The repository root is shorter. Both compose files now live in `deploy/`.
-  If you download `docker-compose.yml`, take it from
+  The root `docker-compose.yml` is gone: if you download it, take it from
   `deploy/docker-compose.yml` (each release from the next one on also
   carries it as a download). If you build from a checkout, run
   `docker compose --project-directory . -f deploy/docker-compose.full.yml …`
