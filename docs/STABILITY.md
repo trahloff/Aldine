@@ -26,7 +26,7 @@ manual step after the upgrade: data it cannot read, a setting that stops
 working or changes meaning, an MCP tool call or a plugin that stops working.
 
 Releases go out once a week, with security fixes and data-loss fixes in
-between ([CONTRIBUTING.md](../CONTRIBUTING.md#releasing)). Every release
+between ([CONTRIBUTING.md](../.github/CONTRIBUTING.md#releasing)). Every release
 publishes immutable `x.y.z` images. The `x.y` tag (the newest patch of that
 minor) and `latest` move only after the maintainer approves the release.
 The quick-start compose file pins `ALDINE_VERSION`, so nothing changes under

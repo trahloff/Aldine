@@ -16,7 +16,7 @@ deploy/aws/     Terraform for an AWS Fargate deployment (see its README)
 docs/           Architecture & scaling notes, plus the user-story inventory
 ```
 
-[`docs/USER_STORIES.md`](docs/USER_STORIES.md) is the behavioral contract: what
+[`docs/USER_STORIES.md`](../docs/USER_STORIES.md) is the behavioral contract: what
 Aldine promises, by domain, with the suite that automates each one. Adding a
 headline feature means adding a story there and a Playwright test for it.
 
@@ -63,7 +63,7 @@ Two separate concerns, behind two seams:
     dependency; the same conformance suite runs against all three.
 
 For how this scales past one box (and what the remaining walls are), see
-[docs/SCALING.md](docs/SCALING.md).
+[docs/SCALING.md](../docs/SCALING.md).
 
 ## Local development
 
@@ -133,7 +133,7 @@ than proposing them.
 The first pull request you open gets a `license/cla` status check that links
 to [CLA assistant](https://cla-assistant.io/trahloff/Aldine). Sign in with
 GitHub there and click once; it takes a few seconds and covers everything you
-contribute afterwards. The text you sign is [CLA.md](CLA.md).
+contribute afterwards. The text you sign is [docs/CLA.md](../docs/CLA.md).
 
 You keep the copyright to your work. What the agreement grants Aldine is the
 right to distribute your contribution, including under licence terms that differ
@@ -150,7 +150,7 @@ disagree about.
   egress, dropped caps) and API tokens live in the secrets volume, never in the
   compiler-visible projects dir. Don't loosen these without discussion.
 - New persistence goes through the `DataStore` interface (JSON + Postgres), not
-  ad-hoc files. See [docs/SCALING.md](docs/SCALING.md).
+  ad-hoc files. See [docs/SCALING.md](../docs/SCALING.md).
 - Prefer a focused Playwright or integration test with any behavioral change.
 
 ## Releasing

@@ -47,8 +47,9 @@ apps/server/dist/
 # maintainer-local launch playbook (not for the public repo)
 LAUNCH.md
 
-# local Claude Code config
-.claude/
+# local Claude Code config; the project's CLAUDE.md is shared
+.claude/*
+!.claude/CLAUDE.md
 
 # maintainer SSH pubkey copied in by aldine-ops tooling
 deploy/demo/*.pub

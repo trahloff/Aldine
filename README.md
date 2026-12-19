@@ -270,7 +270,7 @@ comparison is at
 
 ## Development, plugins and templates
 
-- Local setup, tests and the architecture: [CONTRIBUTING.md](CONTRIBUTING.md).
+- Local setup, tests and the architecture: [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md).
 - Writing a plugin: [plugins/README.md](plugins/README.md).
 - Templates, including your group's own from a git repository: [templates/README.md](templates/README.md).
 - How it scales past one box: [docs/SCALING.md](docs/SCALING.md).
@@ -298,10 +298,10 @@ with or endorsed by any of them.
 Two things stated plainly, because finding them out later feels like a
 bait-and-switch. **A hosted Aldine service is not ruled out**: if you would
 use one, [start a discussion](https://github.com/trahloff/Aldine/discussions)
-or open an issue. Contributions are accepted under a [CLA](CLA.md) that
+or open an issue. Contributions are accepted under a [CLA](docs/CLA.md) that
 permits relicensing, so a commercially licensed edition is possible in
 future. What will not change: the self-hosted
 edition stays AGPL-3.0, and no feature that works today moves behind a paid
-tier. The name is handled separately in [TRADEMARK.md](TRADEMARK.md).
+tier. The name is handled separately in [docs/TRADEMARK.md](docs/TRADEMARK.md).
 
 If Aldine saves you time, you can [buy me a coffee](https://buymeacoffee.com/trahloff).

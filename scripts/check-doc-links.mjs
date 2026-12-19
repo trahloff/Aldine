@@ -13,7 +13,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const mdIn = (dir) => readdirSync(path.join(root, dir)).filter((f) => f.endsWith('.md')).map((f) => path.join(dir, f));
 const files = [
   'README.md', 'CHANGELOG.md',
-  ...['CONTRIBUTING.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'CLA.md', 'TRADEMARK.md'],
+  'SECURITY.md',
   ...['.github', 'docs', 'deploy', 'plugins', 'templates'].flatMap((d) => existsSync(path.join(root, d)) ? mdIn(d) : []),
 ].filter((f) => existsSync(path.join(root, f)));
 
