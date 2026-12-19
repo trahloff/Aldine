@@ -84,6 +84,10 @@ jobs:
       # the PR instead.
       - name: Release pins agree
         run: node scripts/check-release-pins.mjs
+      # A moved file or a renamed heading breaks relative links in Markdown
+      # nobody opened in the same PR, and GitHub shows those as a plain 404.
+      - name: Relative links in README and docs resolve
+        run: node scripts/check-doc-links.mjs
 
   compose:
     name: docker compose config is valid
