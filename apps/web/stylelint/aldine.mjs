@@ -132,7 +132,7 @@ function collectKnown() {
     }
   };
   walk(SRC);
-  walk(path.resolve(SRC, '../../../plugins'));
+  walk(path.resolve(SRC, '../../../library/plugins'));
   return names;
 }
 const unknownVarName = 'aldine/no-unknown-custom-properties';
