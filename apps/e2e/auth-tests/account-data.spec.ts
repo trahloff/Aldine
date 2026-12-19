@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { test, expect } from '../fixtures';
-import { unzip } from '../../apps/server/src/unzip';
+import { unzip } from '../../server/src/unzip';
 
 /**
  * #125: Export your data and Delete account, in Account settings. The export

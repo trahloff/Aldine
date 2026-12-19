@@ -22,7 +22,7 @@ import { createProject, cleanup } from './helpers';
 const MCP_TOKEN = process.env.ALDINE_MCP_TOKEN || 'aldine-e2e-mcp';
 const PORT = process.env.E2E_PORT || 3100;
 const BASE = process.env.ALDINE_URL || `http://localhost:${PORT}`;
-const VIEWER_HTML = path.resolve(__dirname, '..', '..', 'apps', 'server', 'assets', 'pdf-viewer.html');
+const VIEWER_HTML = path.resolve(__dirname, '..', '..', '..', 'apps', 'server', 'assets', 'pdf-viewer.html');
 
 const TWO_PAGES = [
   '\\documentclass{article}',
@@ -98,7 +98,7 @@ test.describe('MCP App PDF viewer', () => {
     const bundle = await build({
       stdin: {
         contents: "import { AppBridge, PostMessageTransport } from '@modelcontextprotocol/ext-apps/app-bridge'; window.__AldineHost = { AppBridge, PostMessageTransport };",
-        resolveDir: path.resolve(__dirname, '..', '..'),
+        resolveDir: path.resolve(__dirname, '..', '..', '..'),
         loader: 'js',
       },
       bundle: true, write: false, format: 'iife', platform: 'browser', logLevel: 'silent',

@@ -91,7 +91,7 @@ export async function cleanup(request: APIRequestContext, id: string): Promise<v
 
 /** ZIP fixtures built in-test (raw names, foreign methods, encryption flag,
  *  ZIP64): the server unit tests own the builder. */
-export { buildZip, unicodePathExtra } from '../../apps/server/test/zip.mjs';
+export { buildZip, unicodePathExtra } from '../../server/test/zip.mjs';
 
 /** A phone's editor toolbar: an item of its "…" sheet ("sidebar-toggle", "more-settings", …). */
 export async function phoneMore(page: Page, item: string, how: 'click' | 'tap' = 'click'): Promise<void> {

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { createProject, openProject, cleanup } from './helpers';
-import { unzip } from '../../apps/server/src/unzip';
+import { unzip } from '../../server/src/unzip';
 
 /**
  * #536: "Download for submission". A typeset of a copy decides which files

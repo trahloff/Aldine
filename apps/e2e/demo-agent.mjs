@@ -34,12 +34,12 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 
-const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
-const OUT = process.env.OUT_DIR || path.join(ROOT, 'e2e', 'shots');
+const ROOT = path.resolve(new URL('../..', import.meta.url).pathname);
+const OUT = process.env.OUT_DIR || path.join(ROOT, 'apps', 'e2e', 'shots');
 const BASE = process.env.ALDINE_URL || 'http://localhost:3141';
 const MCP_TOKEN = process.env.ALDINE_MCP_TOKEN || 'demo-rec';
 const VIEWER_HTML = path.join(ROOT, 'apps', 'server', 'assets', 'pdf-viewer.html');
-const PAPER = path.join(ROOT, 'e2e', 'fixtures', 'demo-paper');
+const PAPER = path.join(ROOT, 'apps', 'e2e', 'fixtures', 'demo-paper');
 const FFMPEG = process.env.FFMPEG || (fs.existsSync('/opt/homebrew/bin/ffmpeg') ? '/opt/homebrew/bin/ffmpeg' : 'ffmpeg');
 const GIF_WIDTH = Number(process.env.GIF_WIDTH || 800); // 960 lands over the 6 MB the README and site accept
 

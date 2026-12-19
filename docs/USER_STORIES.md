@@ -8,8 +8,8 @@ issues can cite them.
 Each domain names the suite that automates most of it. The mapping is at the
 domain level on purpose: a story with no dedicated assertion is not a bug in
 this file, it is a gap in the suite, and per-story claims would hide that.
-Suites live in `e2e/tests/` (main), `e2e/auth-tests/` (auth),
-`e2e/base-path-tests/` (served under a path prefix), `e2e/remote-tests/` (a
+Suites live in `apps/e2e/tests/` (main), `apps/e2e/auth-tests/` (auth),
+`apps/e2e/base-path-tests/` (served under a path prefix), `apps/e2e/remote-tests/` (a
 deployed instance) and `apps/server/test/` (API-level integration).
 
 Legend: **[auth]** needs `AUTH_ENABLED=1`; everything else works in the
@@ -118,8 +118,8 @@ in `21-zip-import.spec.ts`, PROJ-8 in `107-project-tags.spec.ts` and
 
 *Automated in `03-collab.spec.ts`; offline and unsaved edits in
 `66-offline.spec.ts`, an ended session in `auth-tests/auth.spec.ts`; restart
-and reconnect behaviour in the `e2e/c2-shutdown.mjs` and
-`e2e/c3-reconnect-dup.mjs` harnesses.*
+and reconnect behaviour in the `apps/e2e/c2-shutdown.mjs` and
+`apps/e2e/c3-reconnect-dup.mjs` harnesses.*
 
 - **COLLAB-1** — Two people editing the same file see each other's changes live,
   conflict-free (CRDT), with multiple cursors.
@@ -169,7 +169,7 @@ and reconnect behaviour in the `e2e/c2-shutdown.mjs` and
 ## GitLab sync (GL)
 
 *Automated at the API level in `apps/server/test/gitlab-sync.integration.mjs`
-and in `33-remotes.spec.ts` against `e2e/tests/mock-gitlab.mjs`; provisioning
+and in `33-remotes.spec.ts` against `apps/e2e/tests/mock-gitlab.mjs`; provisioning
 (GL-7 to GL-11) in `34-provisioning.spec.ts` (its own Playwright config),
 `gitlab-autoprovision.integration.mjs` and `gitlab-delete.integration.mjs`.*
 
@@ -202,7 +202,7 @@ and in `33-remotes.spec.ts` against `e2e/tests/mock-gitlab.mjs`; provisioning
 ## Gitea / Forgejo sync (GT)
 
 *Automated at the API level in `apps/server/test/gitea-sync.integration.mjs`
-and in `33-remotes.spec.ts` against `e2e/tests/mock-gitea.mjs`. Gitea and
+and in `33-remotes.spec.ts` against `apps/e2e/tests/mock-gitea.mjs`. Gitea and
 Forgejo (Codeberg) share one API, so one provider covers both.*
 
 - **GT-1** — I connect a Gitea or Forgejo account with a personal access
@@ -231,7 +231,7 @@ Forgejo (Codeberg) share one API, so one provider covers both.*
 
 ## Git access (GA)
 
-*Automated in `33-remotes.spec.ts` against `e2e/tests/mock-gitlab.mjs`
+*Automated in `33-remotes.spec.ts` against `apps/e2e/tests/mock-gitlab.mjs`
 (whose `/__revoke` makes a token expire), the connection ladder and the
 refused-token check in `apps/server/test/remotes.test.mjs`, the account list
 in `auth-tests/auth.spec.ts`. Issue #241.*
@@ -251,7 +251,7 @@ in `auth-tests/auth.spec.ts`. Issue #241.*
 
 ## References & Zotero (REF)
 
-*Automated in `05-zotero.spec.ts` against `e2e/tests/mock-zotero.mjs`.*
+*Automated in `05-zotero.spec.ts` against `apps/e2e/tests/mock-zotero.mjs`.*
 
 - **REF-1** — I cite by DOI or arXiv id; BibTeX is appended and `\cite`
   inserted, no account needed.
@@ -265,7 +265,7 @@ in `auth-tests/auth.spec.ts`. Issue #241.*
   and come back to the library picker without copying a key; Disconnect
   deletes that key at Zotero. Without the server's Zotero application I get a
   prefilled key link and the boxes to tick. *(`95-zotero-connect.spec.ts`,
-  against `e2e/tests/mock-zotero-oauth.mjs`)*
+  against `apps/e2e/tests/mock-zotero-oauth.mjs`)*
 
 ## Review mode (REV)
 
@@ -300,7 +300,7 @@ in `auth-tests/auth.spec.ts`. Issue #241.*
 
 ## Auth & sharing (AUTH) [auth]
 
-*Automated in `e2e/auth-tests/` (its own Playwright config, port 3200):
+*Automated in `apps/e2e/auth-tests/` (its own Playwright config, port 3200):
 `auth.spec.ts`, plus `oidc.spec.ts`, `oauth.spec.ts`, `tokens.spec.ts`,
 `mcp.spec.ts` and `admin.spec.ts`.*
 

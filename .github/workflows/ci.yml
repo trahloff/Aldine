@@ -202,16 +202,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { suite: main 1/4, id: main-1, config: e2e/playwright.config.ts, args: --shard=1/4, data: .data-e2e }
-          - { suite: main 2/4, id: main-2, config: e2e/playwright.config.ts, args: --shard=2/4, data: .data-e2e }
-          - { suite: main 3/4, id: main-3, config: e2e/playwright.config.ts, args: --shard=3/4, data: .data-e2e }
-          - { suite: main 4/4, id: main-4, config: e2e/playwright.config.ts, args: --shard=4/4, data: .data-e2e }
-          - { suite: provisioning, id: provisioning, config: e2e/playwright.provisioning.config.ts, data: .data-e2e-prov }
-          - { suite: auth, id: auth, config: e2e/playwright.auth.config.ts, data: .data-auth }
-          - { suite: base path, id: base-path, config: e2e/playwright.base-path.config.ts, data: .data-base-path }
+          - { suite: main 1/4, id: main-1, config: apps/e2e/playwright.config.ts, args: --shard=1/4, data: .data-e2e }
+          - { suite: main 2/4, id: main-2, config: apps/e2e/playwright.config.ts, args: --shard=2/4, data: .data-e2e }
+          - { suite: main 3/4, id: main-3, config: apps/e2e/playwright.config.ts, args: --shard=3/4, data: .data-e2e }
+          - { suite: main 4/4, id: main-4, config: apps/e2e/playwright.config.ts, args: --shard=4/4, data: .data-e2e }
+          - { suite: provisioning, id: provisioning, config: apps/e2e/playwright.provisioning.config.ts, data: .data-e2e-prov }
+          - { suite: auth, id: auth, config: apps/e2e/playwright.auth.config.ts, data: .data-auth }
+          - { suite: base path, id: base-path, config: apps/e2e/playwright.base-path.config.ts, data: .data-base-path }
           # The deployed-instance smoke, aimed at a server started below in
           # the shape a deployment has: sign-in on, under a path prefix.
-          - { suite: remote, id: remote, config: e2e/playwright.remote.config.ts, data: .data-remote }
+          - { suite: remote, id: remote, config: apps/e2e/playwright.remote.config.ts, data: .data-remote }
     env:
       PLAYWRIGHT_HTML_OUTPUT_DIR: ${{ github.workspace }}/e2e/playwright-report
       PLAYWRIGHT_HTML_OPEN: never
@@ -335,6 +335,6 @@ jobs:
         with:
           name: playwright-${{ matrix.id }}
           path: |
-            e2e/playwright-report
-            e2e/test-results
+            apps/e2e/playwright-report
+            apps/e2e/test-results
           retention-days: 14

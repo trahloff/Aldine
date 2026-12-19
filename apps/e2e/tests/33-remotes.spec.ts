@@ -18,11 +18,11 @@ import { execFileSync } from 'node:child_process';
 const GITLAB = Number(process.env.E2E_GITLAB_PORT || 4921);
 const MOCK = `http://localhost:${GITLAB}`;
 const AUTH = { authorization: 'Bearer x' };
-const GITLAB_DATA = path.resolve(__dirname, '../../.data-e2e-gitlab');
+const GITLAB_DATA = path.resolve(__dirname, '../../../.data-e2e-gitlab');
 const BARE = path.join(GITLAB_DATA, 'grp/sub/paper.git');
 const GITEA = Number(process.env.E2E_GITEA_PORT || 4923);
 const GITEA_MOCK = `http://localhost:${GITEA}`;
-const GITEA_DATA = path.resolve(__dirname, '../../.data-e2e-gitea');
+const GITEA_DATA = path.resolve(__dirname, '../../../.data-e2e-gitea');
 const GITEA_BARE = path.join(GITEA_DATA, 'e2e-user/paper.git');
 
 const git = (args: string[], cwd?: string) =>

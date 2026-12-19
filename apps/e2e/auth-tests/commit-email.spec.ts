@@ -9,7 +9,7 @@ import { test, expect } from '../fixtures';
  * playwright.auth.config.ts): no route shows an author's email.
  */
 const uniq = () => `u${Date.now()}${Math.floor(Math.random() * 1000)}@test.com`;
-const projectsDir = path.resolve(__dirname, '..', '..', '.data-auth', 'projects');
+const projectsDir = path.resolve(__dirname, '..', '..', '..', '.data-auth', 'projects');
 const headIdent = (projectId: string) =>
   execFileSync('git', ['log', '-1', '--format=%an <%ae>|%s', 'main'], { cwd: path.join(projectsDir, projectId), encoding: 'utf8' }).trim();
 

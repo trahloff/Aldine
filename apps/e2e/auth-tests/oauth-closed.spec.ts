@@ -11,7 +11,7 @@ import { test, expect } from '../fixtures';
  * step under its own name.
  */
 const ORIGIN = process.env.ALDINE_AUTH_APPROVAL_URL || `http://localhost:${Number(process.env.E2E_AUTH_APPROVAL_PORT || 3210)}`;
-const ROOT = path.resolve(__dirname, '../..');
+const ROOT = path.resolve(__dirname, '../../..');
 const CALLBACK = 'https://claude.ai/api/mcp/auth_callback';
 
 test.use({ baseURL: ORIGIN });

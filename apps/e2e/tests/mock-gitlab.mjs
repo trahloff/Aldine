@@ -19,7 +19,7 @@ import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const port = Number(process.env.E2E_GITLAB_PORT || 4921);
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.data-e2e-gitlab');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../.data-e2e-gitlab');
 fs.rmSync(root, { recursive: true, force: true });
 fs.mkdirSync(root, { recursive: true });
 

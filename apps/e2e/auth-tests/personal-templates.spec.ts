@@ -14,7 +14,7 @@ import { test, expect } from '../fixtures';
  * a file:// fixture under .data-auth, accepted only under ALDINE_TEST_HOOKS
  * (playwright.auth.config.ts sets it).
  */
-const ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = path.resolve(__dirname, '..', '..', '..');
 const uniq = () => `u${Date.now()}${Math.floor(Math.random() * 1000)}@test.com`;
 const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-C', cwd, ...args], { stdio: ['ignore', 'pipe', 'pipe'] }).toString('utf8').trim();
 

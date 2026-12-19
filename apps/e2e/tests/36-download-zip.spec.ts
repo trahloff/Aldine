@@ -1,7 +1,7 @@
 import { test, expect } from '../fixtures';
 import { createPaperProject, openProject, cleanup } from './helpers';
 import fs from 'node:fs';
-import { unzip } from '../../apps/server/src/unzip';
+import { unzip } from '../../server/src/unzip';
 
 /**
  * #58: the mirror of the ZIP import. The archive is the branch's tracked

@@ -17,7 +17,7 @@ import { execFileSync } from 'node:child_process';
 interface RepoState { id: string; label: string; ok: boolean; available: boolean; head?: string; syncedAt?: string; error?: string }
 interface Template { id: string; name: string; category?: string; source?: { kind: string; label?: string } }
 
-const ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = path.resolve(__dirname, '..', '..', '..');
 const BARE = path.join(ROOT, '.data-e2e', 'template-repo.git');
 const BARE_AWAY = `${BARE}.away`;
 // The checkout the server keeps for repository "lab" (CACHE_DIR default).

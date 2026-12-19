@@ -18,14 +18,14 @@ to run, nothing to babysit.
 [How Aldine compares](#how-aldine-compares)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="e2e/shots/editor-dark.png">
-  <img alt="Aldine editor: LaTeX source on the left, live PDF on the right" src="e2e/shots/editor-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="apps/e2e/shots/editor-dark.png">
+  <img alt="Aldine editor: LaTeX source on the left, live PDF on the right" src="apps/e2e/shots/editor-light.png">
 </picture>
 
 <details>
 <summary>Watch it: live collaboration, a two-second recompile and a SyncTeX jump (7 MB GIF)</summary>
 
-![A collaborator's edits stream in live, the PDF recompiles in about two seconds, and double-clicking the PDF jumps the editor to the source line](e2e/shots/demo.gif)
+![A collaborator's edits stream in live, the PDF recompiles in about two seconds, and double-clicking the PDF jumps the editor to the source line](apps/e2e/shots/demo.gif)
 
 </details>
 
@@ -48,7 +48,7 @@ to run, nothing to babysit.
 <details>
 <summary>Watch it: Claude edits, typesets and leaves commits to review (4 MB GIF)</summary>
 
-![Claude edits the open document, adds a section, typesets, and History lists its commits with a review prompt](e2e/shots/agent-demo.gif)
+![Claude edits the open document, adds a section, typesets, and History lists its commits with a review prompt](apps/e2e/shots/agent-demo.gif)
 
 </details>
 
@@ -261,11 +261,11 @@ comparison is at
 
 | | |
 |---|---|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="e2e/shots/home-dark.png"><img alt="Home: the project list as a shelf of first pages, each from the project's last typeset" src="e2e/shots/home-light.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="e2e/shots/visual-dark.png"><img alt="Visual editing mode: the same LaTeX paper rendered as formatted text with typeset math, next to the live PDF" src="e2e/shots/visual-light.png"></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="apps/e2e/shots/home-dark.png"><img alt="Home: the project list as a shelf of first pages, each from the project's last typeset" src="apps/e2e/shots/home-light.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="apps/e2e/shots/visual-dark.png"><img alt="Visual editing mode: the same LaTeX paper rendered as formatted text with typeset math, next to the live PDF" src="apps/e2e/shots/visual-light.png"></picture> |
 | Home: page 1 of every project's last typeset | Visual editing: byte-stable, math and tables editable in place |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="e2e/shots/review-dark.png"><img alt="Review mode: anchored comment threads with suggested edits" src="e2e/shots/review-light.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="e2e/shots/branches-dark.png"><img alt="Branch menu on a project" src="e2e/shots/branches-light.png"></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="apps/e2e/shots/review-dark.png"><img alt="Review mode: anchored comment threads with suggested edits" src="apps/e2e/shots/review-light.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="apps/e2e/shots/branches-dark.png"><img alt="Branch menu on a project" src="apps/e2e/shots/branches-light.png"></picture> |
 | Review mode: threads + one-click suggestions | Branches: create, switch, merge from the UI |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="e2e/shots/zotero-dark.png"><img alt="Zotero panel: search your library and insert citations" src="e2e/shots/zotero-light.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="e2e/shots/history-dark.png"><img alt="History view with checkpoints and diffs" src="e2e/shots/history-light.png"></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="apps/e2e/shots/zotero-dark.png"><img alt="Zotero panel: search your library and insert citations" src="apps/e2e/shots/zotero-light.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="apps/e2e/shots/history-dark.png"><img alt="History view with checkpoints and diffs" src="apps/e2e/shots/history-light.png"></picture> |
 | Zotero: cite from your library or collection | History: auto-checkpoints, named checkpoints, diffs |
 
 ## Development, plugins and templates

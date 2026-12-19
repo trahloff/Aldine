@@ -32,7 +32,7 @@ export default defineConfig({
   webServer: process.env.ALDINE_BASE_PATH_URL ? undefined : [
     {
       command: `npm run build -w apps/web && PORT=${PORT} ALDINE_BASE_PATH=/internal/aldine ALDINE_TEST_HOOKS=1 ALDINE_MCP=1 ALDINE_MCP_TOKEN=aldine-e2e-mcp DATA_DIR=$(pwd)/.data-base-path META_DIR=$(pwd)/.secrets-base-path CACHE_DIR=$(pwd)/.data-base-path/cache npx tsx apps/server/src/index.ts`,
-      cwd: '..',
+      cwd: '../..',
       port: PORT,
       reuseExistingServer: true,
       timeout: 600_000,
@@ -44,8 +44,8 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: `PORT=${AUTH_PORT} AUTH_ENABLED=1 ALDINE_BASE_PATH=/internal/aldine ALDINE_PUBLIC_URL=http://localhost:${AUTH_PORT}/internal/aldine DATA_DIR=$(pwd)/.data-base-path-auth META_DIR=$(pwd)/.secrets-base-path-auth CACHE_DIR=$(pwd)/.data-base-path-auth/cache OIDC_ISSUER=http://localhost:${OIDC_PORT}/application/o/aldine/ OIDC_CLIENT_ID=aldine-e2e OIDC_CLIENT_SECRET=aldine-e2e-secret ALDINE_INSTANCE_NAME='Example University Computing Centre' ALDINE_INSTANCE_URL=https://example.org/ ALDINE_INSTANCE_LOGO=$(pwd)/e2e/fixtures/operator/logo.svg ALDINE_INSTANCE_LOGO_DARK=$(pwd)/e2e/fixtures/operator/logo-dark.svg ALDINE_SUPPORT=latex-help@example.org ALDINE_PRIVACY_URL=https://example.org/privacy ALDINE_LEGAL_URL=https://example.org/impressum ALDINE_TERMS_URL=https://example.org/terms npx tsx apps/server/src/index.ts`,
-      cwd: '..',
+      command: `PORT=${AUTH_PORT} AUTH_ENABLED=1 ALDINE_BASE_PATH=/internal/aldine ALDINE_PUBLIC_URL=http://localhost:${AUTH_PORT}/internal/aldine DATA_DIR=$(pwd)/.data-base-path-auth META_DIR=$(pwd)/.secrets-base-path-auth CACHE_DIR=$(pwd)/.data-base-path-auth/cache OIDC_ISSUER=http://localhost:${OIDC_PORT}/application/o/aldine/ OIDC_CLIENT_ID=aldine-e2e OIDC_CLIENT_SECRET=aldine-e2e-secret ALDINE_INSTANCE_NAME='Example University Computing Centre' ALDINE_INSTANCE_URL=https://example.org/ ALDINE_INSTANCE_LOGO=$(pwd)/apps/e2e/fixtures/operator/logo.svg ALDINE_INSTANCE_LOGO_DARK=$(pwd)/apps/e2e/fixtures/operator/logo-dark.svg ALDINE_SUPPORT=latex-help@example.org ALDINE_PRIVACY_URL=https://example.org/privacy ALDINE_LEGAL_URL=https://example.org/impressum ALDINE_TERMS_URL=https://example.org/terms npx tsx apps/server/src/index.ts`,
+      cwd: '../..',
       port: AUTH_PORT,
       reuseExistingServer: true,
       timeout: 300_000,

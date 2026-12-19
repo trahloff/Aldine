@@ -1,5 +1,5 @@
 /**
- * Generic OIDC sign-in against the in-process mock IdP (e2e/auth-tests/
+ * Generic OIDC sign-in against the in-process mock IdP (apps/e2e/auth-tests/
  * mock-oidc.mjs): discovery for an issuer with a path, the PKCE + nonce
  * authorization request, every ID-token rejection the provider promises,
  * the email_verified policy, OIDC_ALLOWED_GROUPS, client authentication, and

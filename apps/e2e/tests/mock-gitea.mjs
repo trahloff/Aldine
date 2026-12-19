@@ -14,7 +14,7 @@ import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const port = Number(process.env.E2E_GITEA_PORT || 4923);
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.data-e2e-gitea');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../.data-e2e-gitea');
 fs.rmSync(root, { recursive: true, force: true });
 fs.mkdirSync(root, { recursive: true });
 

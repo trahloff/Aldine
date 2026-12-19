@@ -43,7 +43,7 @@ export default defineConfig({
       // accepts any bearer token. AUTOPUSH_DEBOUNCE_MS is short so the
       // autopush test can watch a push land instead of waiting 30 s.
       command: `npm run build -w apps/web && PORT=${PORT} DATA_DIR=$(pwd)/.data-e2e-prov META_DIR=$(pwd)/.secrets-e2e-prov ALDINE_TEST_HOOKS=1 GITLAB_API_BASE=http://localhost:${GITLAB} GITLAB_TOKEN=service-token GITLAB_DEFAULT_GROUP=research/latex AUTOPUSH_DEBOUNCE_MS=400 COMPILER_URL=${COMPILER} OPENROUTER_API_KEY= OPENAI_API_KEY= npx tsx apps/server/src/index.ts`,
-      cwd: '..',
+      cwd: '../..',
       port: PORT,
       reuseExistingServer: true,
       timeout: 600_000,

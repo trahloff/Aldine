@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildZip } from '../../apps/server/test/zip.mjs';
+import { buildZip } from '../../server/test/zip.mjs';
 import { refcheckMock } from './mock-refcheck.mjs';
 import { createZoteroOAuthMock } from './mock-zotero-oauth.mjs';
 
@@ -180,7 +180,7 @@ const venue = (id, name, file) => ({
   bibStyle: 'plain',
   main: 'e2e-sample.tex',
 });
-const registry = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.data-e2e/venues-e2e.json');
+const registry = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../.data-e2e/venues-e2e.json');
 fs.mkdirSync(path.dirname(registry), { recursive: true });
 fs.writeFileSync(registry, JSON.stringify({
   venues: [

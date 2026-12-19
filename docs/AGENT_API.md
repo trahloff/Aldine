@@ -467,7 +467,7 @@ bodies `version_conflict`, `stale_anchor`, `ambiguous_anchor` and `user_editing`
 echoes `branch` and `head` (after a write, the commit that write made), and
 a file tool's result names its `path`; a plain refusal is one sentence of text. The exact argument names live in the
 tool schema, which Claude reads; for a script author the schema is the
-contract; `e2e/tests/15-mcp.spec.ts` shows the transport (the MCP SDK's
+contract; `apps/e2e/tests/15-mcp.spec.ts` shows the transport (the MCP SDK's
 `StreamableHTTPClientTransport` with the token in `requestInit.headers`)
 and `apps/server/test/mcp.test.mjs` the `listTools()` call that reads the
 schemas. A first session that touches every

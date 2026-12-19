@@ -17,7 +17,7 @@ const GITLAB = Number(process.env.E2E_PROV_GITLAB_PORT || 4925);
 const BASE = process.env.ALDINE_PROV_URL || `http://localhost:${PORT}`;
 const MOCK = `http://localhost:${GITLAB}`;
 const AUTH = { authorization: 'Bearer x' };
-const GITLAB_DATA = path.resolve(__dirname, '../../.data-e2e-gitlab');
+const GITLAB_DATA = path.resolve(__dirname, '../../../.data-e2e-gitlab');
 const ROOT = 'research/latex';
 
 const git = (args: string[], cwd?: string) =>

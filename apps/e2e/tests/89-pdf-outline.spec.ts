@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures';
 import { createProject, openProject, expectTypesetOk, cleanup } from './helpers';
-import { BOTH_MIN_WIDTH, PHONE_MAX_WIDTH } from '../../apps/web/src/util/layout';
+import { BOTH_MIN_WIDTH, PHONE_MAX_WIDTH } from '../../web/src/util/layout';
 
 const WITH_BOOKMARKS = [
   '\\documentclass{article}',

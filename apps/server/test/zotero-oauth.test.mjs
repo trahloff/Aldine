@@ -10,7 +10,7 @@
  *  - DELETE ?revoke=1 deletes an OAuth key at Zotero; a pasted key never
  *  - /api/zotero/validate does not hand back the key Zotero's answer carries
  *
- * Against the signature-checking mock in e2e/tests/mock-zotero-oauth.mjs.
+ * Against the signature-checking mock in apps/e2e/tests/mock-zotero-oauth.mjs.
  */
 import fs from 'node:fs';
 import os from 'node:os';
