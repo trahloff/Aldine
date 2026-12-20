@@ -16,7 +16,7 @@ variable "domain_name" {
 }
 
 variable "route53_zone_name" {
-  description = "Existing Route53 hosted zone that owns the domain (no trailing dot). The domain_name must be at or below it."
+  description = "Existing Route53 hosted zone that owns the domain (no trailing dot). The domain_name must be at or below it. Empty = the DNS is hosted elsewhere: no records are written, output dns_records lists them."
   type        = string
 }
 

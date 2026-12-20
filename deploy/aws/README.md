@@ -54,6 +54,10 @@ compose stacks where users are not trusted.
    "repository does not exist".
 2. **The hosted zone `example.com` already exists in Route53** in this account.
    (Registering/delegating the domain is a one-time manual step Terraform doesn't do.)
+   If the domain's DNS is hosted elsewhere (Cloudflare, your registrar), set
+   `route53_zone_name = ""`: Terraform then writes no records, and
+   `terraform output dns_records` lists the ones to create there. The first
+   apply waits for the certificate until its validation record exists.
 3. `terraform` (or `tofu`) ≥ 1.6, `docker` with buildx, `aws` CLI.
 
 ## Deploy

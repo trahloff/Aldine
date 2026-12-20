@@ -125,7 +125,7 @@ resource "aws_acm_certificate" "staging" {
 }
 
 resource "aws_route53_record" "staging_cert_validation" {
-  for_each = local.staging_enabled ? {
+  for_each = local.staging_enabled && local.route53 ? {
     for dvo in aws_acm_certificate.staging[0].domain_validation_options : dvo.domain_name => {
       name   = dvo.resource_record_name
       record = dvo.resource_record_value
@@ -133,7 +133,7 @@ resource "aws_route53_record" "staging_cert_validation" {
     }
   } : {}
 
-  zone_id         = data.aws_route53_zone.main.zone_id
+  zone_id         = data.aws_route53_zone.main[0].zone_id
   name            = each.value.name
   type            = each.value.type
   records         = [each.value.record]
@@ -154,8 +154,8 @@ resource "aws_lb_listener_certificate" "staging" {
 }
 
 resource "aws_route53_record" "staging" {
-  count   = local.staging_enabled ? 1 : 0
-  zone_id = data.aws_route53_zone.main.zone_id
+  count   = local.staging_enabled && local.route53 ? 1 : 0
+  zone_id = data.aws_route53_zone.main[0].zone_id
   name    = var.staging_domain_name
   type    = "A"
 

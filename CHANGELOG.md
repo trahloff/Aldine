@@ -8,6 +8,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ## [Unreleased]
 
 ### Added
+- AWS stack: the domain's DNS can live outside Route53. Set
+  `route53_zone_name = ""` in `deploy/aws/terraform.tfvars` and Terraform
+  writes no records; `terraform output dns_records` lists the ones to create
+  at your DNS host (Cloudflare, your registrar).
 - Typeset changes since a version (#544): open a version in History and
   choose **Typeset changes since this version** for a PDF of the document as
   it is now, with everything that changed since then marked, the way

@@ -18,7 +18,7 @@ TF="$(command -v terraform || command -v tofu || true)"
 REGION="${AWS_REGION:-$(tfvar region)}"; REGION="${REGION:-eu-central-1}"
 ZONE="$(tfvar route53_zone_name)"
 DOMAIN="$(tfvar domain_name)"
-[ -n "$ZONE" ] && [ -n "$DOMAIN" ] || fail "set domain_name and route53_zone_name in terraform.tfvars (copy terraform.tfvars.example)."
+[ -n "$DOMAIN" ] || fail "set domain_name in terraform.tfvars (copy terraform.tfvars.example)."
 export AWS_REGION="$REGION" # so push-images.sh + aws CLI target the same region terraform used
 
 echo "── preflight ────────────────────────────────────────"
@@ -35,11 +35,16 @@ ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
 echo "  aws account   : $ACCOUNT"
 echo "  region        : $REGION"
 
-# The hosted zone must pre-exist; Terraform only looks it up.
-aws route53 list-hosted-zones-by-name --dns-name "$ZONE" \
-  --query "HostedZones[?Name=='${ZONE}.']|[0].Id" --output text 2>/dev/null | grep -q hostedzone \
-  || fail "Route53 hosted zone '$ZONE' not found in account $ACCOUNT. Create/delegate it first (Terraform does not register domains)."
-echo "  route53 zone  : $ZONE ✓"
+# The hosted zone must pre-exist; Terraform only looks it up. Without one the
+# DNS is hosted elsewhere and output dns_records lists what to create there.
+if [ -n "$ZONE" ]; then
+  aws route53 list-hosted-zones-by-name --dns-name "$ZONE" \
+    --query "HostedZones[?Name=='${ZONE}.']|[0].Id" --output text 2>/dev/null | grep -q hostedzone \
+    || fail "Route53 hosted zone '$ZONE' not found in account $ACCOUNT. Create/delegate it first (Terraform does not register domains), or set route53_zone_name = \"\" to manage DNS elsewhere."
+  echo "  route53 zone  : $ZONE ✓"
+else
+  echo "  route53 zone  : none (DNS elsewhere: see 'terraform output dns_records')"
+fi
 echo "  domain        : $DOMAIN"
 echo "  preflight ok"
 

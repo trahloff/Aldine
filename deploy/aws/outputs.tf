@@ -45,3 +45,39 @@ output "staging_url" {
   description = "The staging deployment (null when staging_domain_name is empty)."
   value       = local.staging_enabled ? "https://${var.staging_domain_name}" : null
 }
+
+output "dns_records" {
+  description = "Records to create at the DNS host when route53_zone_name is empty (null otherwise). Certificate validation records appear once the certificate exists."
+  value = local.route53 ? null : concat(
+    [{
+      name  = var.domain_name
+      type  = var.app_ipv4 != "" ? "A" : "CNAME"
+      value = var.app_ipv4 != "" ? var.app_ipv4 : try(aws_lb.main[0].dns_name, "")
+    }],
+    [for dvo in aws_acm_certificate.main.domain_validation_options : {
+      name  = dvo.resource_record_name
+      type  = dvo.resource_record_type
+      value = dvo.resource_record_value
+    }],
+    var.enable_ses ? concat(
+      [for t in aws_sesv2_email_identity.domain[0].dkim_signing_attributes[0].tokens : {
+        name  = "${t}._domainkey.${var.domain_name}"
+        type  = "CNAME"
+        value = "${t}.dkim.amazonses.com"
+      }],
+      [
+        { name = local.ses_mail_from, type = "MX", value = "10 feedback-smtp.${var.region}.amazonses.com" },
+        { name = local.ses_mail_from, type = "TXT", value = "v=spf1 include:amazonses.com ~all" },
+        { name = "_dmarc.${var.domain_name}", type = "TXT", value = "v=DMARC1; p=none;" },
+      ]
+    ) : [],
+    local.staging_enabled ? concat(
+      [{ name = var.staging_domain_name, type = "CNAME", value = aws_lb.main[0].dns_name }],
+      [for dvo in aws_acm_certificate.staging[0].domain_validation_options : {
+        name  = dvo.resource_record_name
+        type  = dvo.resource_record_type
+        value = dvo.resource_record_value
+      }]
+    ) : []
+  )
+}

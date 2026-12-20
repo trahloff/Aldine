@@ -3,7 +3,7 @@
 
 region            = "eu-central-1"
 domain_name       = "latex.example.com"
-route53_zone_name = "example.com"
+route53_zone_name = "example.com" # "" when the DNS is hosted elsewhere (see README)
 
 # SSO-only by default (no passwords). Set sso_only = false to also allow email/password.
 auth_enabled = true
