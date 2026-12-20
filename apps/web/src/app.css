@@ -3754,6 +3754,11 @@ select.input.admin-finder__sort { flex: none; width: auto; max-width: 40%; heigh
 .submission__check input { margin-top: 2px; }
 .submission__omitted { margin: 0 0 4px; font-size: var(--text-s); color: var(--text-2); }
 .submission__omitted ul { margin: 6px 0 0; padding-left: 24px; max-height: 160px; overflow: auto; }
+/* Typeset changes since a version (ChangesPdfDialog.tsx) */
+.changes__choice { border: 0; margin: 0 0 var(--space-2); padding: 0; min-width: 0; }
+.changes__choice legend { padding: 0; margin: 0 0 var(--space-1); font-size: var(--text-m); }
+.changes__choice label { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-s); line-height: var(--lh-s); }
+.changes__choice label + label { margin-top: var(--space-1); }
 .paste-image__check { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-size: var(--text-s); line-height: var(--lh-s); }
 
 /* Check before submission (PresubmissionPanel.tsx) */

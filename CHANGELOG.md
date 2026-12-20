@@ -8,6 +8,14 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ## [Unreleased]
 
 ### Added
+- Typeset changes since a version (#544): open a version in History and
+  choose **Typeset changes since this version** for a PDF of the document as
+  it is now, with everything that changed since then marked, the way
+  journals ask for it on resubmission. latexdiff compares the main document
+  and the files it includes; added text is blue with a wavy underline or
+  blue and bold, deleted text red and struck out or left out. The project
+  and its history are not touched. Needs a compiler image from this release
+  on.
 - Download for submission (#536): a cleaned ZIP for a journal or arXiv,
   next to the source ZIP in the PDF pane's download menu. Aldine typesets
   a copy of the branch to see which files the PDF reads (latexmk's record,

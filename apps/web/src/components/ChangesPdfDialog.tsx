@@ -1,0 +1,108 @@
+import { useEffect, useRef, useState } from 'react';
+import Modal from './Modal';
+import { api, type ChangesAdded, type ChangesDeleted, type ChangesJob } from '../api';
+import { startDownload } from './DownloadMenu';
+
+interface Props {
+  projectId: string;
+  branch: string;
+  /** The version to compare with: its full hash, and how History names it. */
+  since: { hash: string; title: string; date: string };
+  onClose(): void;
+}
+
+const POLL_MS = 1500;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** "Typeset changes since this version": the branch as it is now, with the changes since `since` marked by latexdiff. */
+export default function ChangesPdfDialog({ projectId, branch, since, onClose }: Props) {
+  const [added, setAdded] = useState<ChangesAdded>('underline');
+  const [deleted, setDeleted] = useState<ChangesDeleted>('struck');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<ChangesJob | null>(null);
+  const [progress, setProgress] = useState<{ step: string; seconds: number } | null>(null);
+  // closing the dialog stops following the job; the server finishes it anyway
+  const open = useRef(true);
+  useEffect(() => () => { open.current = false; }, []);
+
+  const typeset = async () => {
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    try {
+      let job = await api.startChangesPdf(projectId, branch, since.hash, added, deleted);
+      while (job.state === 'running' && open.current) {
+        setProgress({ step: job.step, seconds: Math.round(job.elapsedMs / 1000) });
+        await sleep(POLL_MS);
+        job = await api.changesPdfStatus(projectId, job.job);
+      }
+      if (!open.current) return;
+      if (job.state === 'done') setResult(job);
+      else if (job.state === 'failed') setError(job.error ?? 'Typesetting the changes failed');
+    } catch (err) {
+      if (open.current) setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      if (open.current) { setBusy(false); setProgress(null); }
+    }
+  };
+
+  // The PDF is kept as long as the server remembers its job (half an hour): check before using it.
+  const use = async (how: 'open' | 'download') => {
+    if (!result?.url) return;
+    try {
+      await api.changesPdfStatus(projectId, result.job);
+    } catch {
+      if (!open.current) return;
+      setResult(null);
+      setError('This PDF is no longer kept on the server. Typeset it again.');
+      return;
+    }
+    if (how === 'open') window.open(result.url, '_blank', 'noopener');
+    else startDownload(result.url);
+  };
+
+  return (
+    <Modal onClose={onClose} label="Typeset changes since this version" testId="changes-dialog">
+      <h2>Typeset changes since this version</h2>
+      <p className="modal__sub" data-testid="changes-since">
+        A PDF of {branch} as it is now, with everything changed after “{since.title}” ({since.date}) marked. That version’s own change counts as the starting point and is not marked. Journals often ask for one when you resubmit.
+      </p>
+      <fieldset className="changes__choice" disabled={busy}>
+        <legend>Added text</legend>
+        <label><input type="radio" name="changes-added" checked={added === 'underline'} onChange={() => { setAdded('underline'); setResult(null); }} data-testid="changes-added-underline" /> Blue, with a wavy underline</label>
+        <label><input type="radio" name="changes-added" checked={added === 'bold'} onChange={() => { setAdded('bold'); setResult(null); }} data-testid="changes-added-bold" /> Blue and bold</label>
+      </fieldset>
+      <fieldset className="changes__choice" disabled={busy}>
+        <legend>Deleted text</legend>
+        <label><input type="radio" name="changes-deleted" checked={deleted === 'struck'} onChange={() => { setDeleted('struck'); setResult(null); }} data-testid="changes-deleted-struck" /> Red and struck out</label>
+        <label><input type="radio" name="changes-deleted" checked={deleted === 'hidden'} onChange={() => { setDeleted('hidden'); setResult(null); }} data-testid="changes-deleted-hidden" /> Left out</label>
+      </fieldset>
+      <p className="modal__sub">latexdiff compares the main document and the files it inputs or includes. The project and its history stay as they are.</p>
+      {busy && (
+        <p className="modal__sub" role="status" data-testid="changes-busy">
+          {progress?.step || 'Starting'}{progress && progress.seconds > 0 ? ` (${progress.seconds} s)` : ''}.
+        </p>
+      )}
+      {result && (
+        <p className="modal__sub" role="status" data-testid="changes-result">
+          {result.typesetError
+            ? <>The PDF is ready, but TeX reported an error in the marked-up version ({result.typesetError}). Check the pages around the changes.</>
+            : 'The PDF is ready.'}
+        </p>
+      )}
+      {error && <p className="field__error" role="alert" data-testid="changes-error">{error}</p>}
+      <div className="modal__row">
+        <button type="button" className="btn" onClick={onClose} data-testid="changes-cancel">{result ? 'Close' : 'Cancel'}</button>
+        {result ? (
+          <>
+            <button type="button" className="btn" onClick={() => void use('download')} data-testid="changes-download">Download PDF</button>
+            <button type="button" className="btn btn--primary" onClick={() => void use('open')} data-testid="changes-open">Open PDF</button>
+          </>
+        ) : (
+          <button type="button" className="btn btn--primary" onClick={() => void typeset()} disabled={busy} data-testid="changes-typeset">{busy ? 'Typesetting…' : 'Typeset changes'}</button>
+        )}
+      </div>
+    </Modal>
+  );
+}

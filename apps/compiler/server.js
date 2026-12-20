@@ -45,6 +45,7 @@ const { getCatalog } = require('./catalog.js');
 const preamble = require('./preamble.js');
 const thumbnail = require('./thumbnail.js');
 const formatter = require('./format.js');
+const latexdiff = require('./latexdiff.js');
 const pdfcheck = require('./pdfcheck.js');
 const parcache = require('./parcache.js');
 
@@ -897,6 +898,21 @@ const server = http.createServer(async (req, res) => {
       if (over) return json(res, 200, { ok: false, reason: 'too-large', error: formatter.sizeLimit() });
       try {
         json(res, 200, await formatter.format(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')));
+      } catch (err) {
+        json(res, 400, { ok: false, reason: 'invalid', error: String(err && err.message || err) });
+      }
+    });
+    return;
+  }
+
+  if (req.method === 'POST' && req.url === '/latexdiff') {
+    let raw = '';
+    let over = false;
+    req.on('data', (d) => { if (over) return; raw += d; if (raw.length > 64 * 1024) { over = true; raw = ''; } });
+    req.on('end', async () => {
+      if (over) return json(res, 400, { ok: false, reason: 'invalid', error: 'request too large' });
+      try {
+        json(res, 200, await latexdiff.diff(JSON.parse(raw || '{}'), projectRoot));
       } catch (err) {
         json(res, 400, { ok: false, reason: 'invalid', error: String(err && err.message || err) });
       }
