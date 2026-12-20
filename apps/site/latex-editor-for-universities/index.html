@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Self-hosted LaTeX editor for research groups and university IT</title>
+<link rel="canonical" href="https://aldine.dev/latex-editor-for-universities/" />
+<meta name="description" content="Running a collaborative LaTeX editor for a lab, department or university: sign-in, data location, compile isolation, sizing, backups and cost, for Aldine and Overleaf, with sources." />
+<link rel="icon" href="/favicon.ico" sizes="48x48" />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<meta property="og:title" content="Self-hosted LaTeX editor for research groups and university IT" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Aldine" />
+<meta property="og:description" content="Running a collaborative LaTeX editor for a lab, department or university: sign-in, data location, compile isolation, sizing, backups and cost, for Aldine and Overleaf, with sources." />
+<meta property="og:image" content="https://aldine.dev/assets/social.png" />
+<meta property="og:image:width" content="1280" />
+<meta property="og:image:height" content="640" />
+<meta property="og:image:alt" content="Aldine: write LaTeX together. Fast, versioned, yours." />
+<meta property="og:url" content="https://aldine.dev/latex-editor-for-universities/" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Self-hosted LaTeX editor for research groups and university IT" />
+<meta name="twitter:description" content="Running a collaborative LaTeX editor for a lab, department or university: sign-in, data location, compile isolation, sizing, backups and cost, for Aldine and Overleaf, with sources." />
+<meta name="twitter:image" content="https://aldine.dev/assets/social.png" />
+<link rel="stylesheet" href="/assets/site.css" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "https://aldine.dev/latex-editor-for-universities/#article",
+      "headline": "A self-hosted LaTeX editor for a research group or university: what IT will ask",
+      "description": "Running a collaborative LaTeX editor for a lab, department or university: sign-in, data location, compile isolation, sizing, backups and cost, for Aldine and Overleaf, with sources.",
+      "url": "https://aldine.dev/latex-editor-for-universities/",
+      "mainEntityOfPage": "https://aldine.dev/latex-editor-for-universities/",
+      "inLanguage": "en",
+      "datePublished": "2026-12-20",
+      "dateModified": "2026-12-20",
+      "image": "https://aldine.dev/assets/social.png",
+      "author": {
+        "@type": "Person",
+        "name": "Tobias Rahloff",
+        "url": "https://github.com/trahloff"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "Aldine",
+        "url": "https://aldine.dev/"
+      },
+      "about": {
+        "@type": "SoftwareApplication",
+        "@id": "https://aldine.dev/#software",
+        "name": "Aldine",
+        "url": "https://aldine.dev/"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Aldine",
+          "item": "https://aldine.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "LaTeX for research groups and universities",
+          "item": "https://aldine.dev/latex-editor-for-universities/"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://aldine.dev/latex-editor-for-universities/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is Overleaf Community Edition good enough for a research group?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "For trusted colleagues who need the editor and full project history, it can be. Overleaf states that Community Edition is intended for environments where all users are trusted and is not appropriate where users must be isolated from each other. Commenting, track changes, git integration, single sign-on and sandboxed compiles are Server Pro features."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can a university run its own collaborative LaTeX editor?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Overleaf offers Community Edition and the separately licensed Server Pro for self-hosting, and open-source editors such as Aldine run on a university server in Docker containers. The main questions are sign-in, compile isolation, backups and who operates the server."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does Aldine support SAML or LDAP?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. Aldine documents OpenID Connect (for example Keycloak, Authentik, Authelia or Pocket ID), Google, GitHub and ORCID sign-in, and email with password. If your institution only offers SAML or LDAP, Overleaf Server Pro is the documented fit."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What does it cost?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Aldine is free under AGPL-3.0, with no per-seat price and no paid plan; the cost is the server and the time to run it. Overleaf Community Edition is free to use; for Server Pro and Overleaf Commons, Overleaf points institutions to its sales team."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How many users can one server handle?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "For Aldine, the runbook recommends 2 or more dedicated vCPUs, at least 8 GB of RAM and 40 GB of disk for a shared instance, and each LaTeX compile is a burst of about 2 GB, so size for the compiles that run at once. Overleaf gives 2 cores and 3 GB for around 5 concurrent users of Community Edition, plus about 1 core and 1 GB for every further 5 to 10."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<header>
+    <div class="wrap bar">
+        <a class="brand" href="/" aria-label="Aldine home"><svg class="brand-mark" viewBox="39 -719 2854 731" width="62.5" height="16" aria-hidden="true"><use href="/assets/wordmark.svg#wordmark"/></svg></a>
+        <nav aria-label="Site">
+            <a href="/overleaf-alternatives/">Compare</a>
+            <a class="nav-opt" href="/self-hosting/">Self-hosting</a>
+            <a class="nav-icon" href="https://github.com/trahloff/Aldine" aria-label="Aldine on GitHub" title="GitHub"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
+            <a class="btn btn--primary" href="https://demo.aldine.dev">Try the demo</a>
+        </nav>
+    </div>
+</header>
+
+<main class="wrap doc">
+<p class="crumbs"><a href="/">Aldine</a> / LaTeX for research groups and universities</p>
+<h1>A self-hosted LaTeX editor for a research group or university: what IT will ask</h1>
+<p class="lede">A research group that writes papers together needs a shared LaTeX editor, and sooner or later someone asks the IT department to run one. The questions that follow are mostly the same: who can sign in, where the data lives, whether a compile can touch the server, how it is backed up, what it costs and who supports it. This page answers them for Aldine, which we build, and for Overleaf's own options.</p>
+<p class="checked">Written by the Aldine project, so read it with that in mind. Statements about other products are taken from the linked pages of that product's own documentation. Checked on 20 December 2026.</p>
+
+<h2 id="options">The three usual options</h2>
+<ul>
+<li><strong>Overleaf in the cloud, paid by the institution.</strong> Overleaf Commons "allows universities and organizations to provide access to Overleaf premium features across an entire campus or company, or to specific groups." Members join with their institutional email address and reconfirm their affiliation periodically. <span class="src">(<a href="https://docs.overleaf.com/commons/intro-to-overleaf-commons">Overleaf docs: intro to Overleaf Commons</a>, as of November 2026)</span> <span class="src">(<a href="https://docs.overleaf.com/subscriptions-payments-and-billing/commons-subscription">Overleaf docs: Commons subscription</a>, as of November 2026)</span> Nothing to operate; the data is on Overleaf's servers.</li>
+<li><strong>Overleaf on your own server.</strong> Community Edition is open source (AGPL-3.0) and free to use. Server Pro is licensed separately by Overleaf and adds commenting, track changes, git integration, SAML and LDAP sign-in, sandboxed compiles and support from Overleaf. <span class="src">(<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">Server Pro vs. Community Edition</a>, as of October 2026)</span></li>
+<li><strong>Aldine on your own server.</strong> An open-source (AGPL-3.0) collaborative LaTeX editor in two Docker containers, with review comments, git, OpenID Connect sign-in and isolated compiles in the free install. It is young: the first release was in July 2026 and 1.0 came in October 2026.</li>
+</ul>
+<p>The rest of this page goes through what IT usually asks, in order.</p>
+
+<h2 id="checklist">What IT will ask, answered</h2>
+<div class="table-scroll">
+<table>
+<thead><tr><th scope="col">Question</th><th scope="col">Aldine</th><th scope="col">Overleaf Community Edition</th><th scope="col">Overleaf Server Pro</th></tr></thead>
+<tbody>
+<tr><th scope="row">Sign-in</th><td>OpenID Connect, Google, GitHub, ORCID, or email and password; passwords can be switched off and sign-in limited to named groups</td><td>No single sign-on (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td><td>SAML 2 and LDAP (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td></tr>
+<tr><th scope="row">Users isolated from each other</th><td>Compiles run in a separate container with no network egress, all Linux capabilities dropped and restricted shell-escape</td><td>No sandboxed compiles; "intended for use in environments where all users are trusted" (<a href="https://github.com/overleaf/overleaf">source</a>)</td><td>Sandboxed compiles (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td></tr>
+<tr><th scope="row">Where the data lives</th><td>Your server: projects are git repositories on a Docker volume, metadata in one SQLite file (Postgres optional)</td><td>Your server, with MongoDB and Redis</td><td>Your server, with MongoDB and Redis</td></tr>
+<tr><th scope="row">Review</th><td>Threaded comments with suggested edits; no keystroke-level track changes</td><td>No commenting or track changes (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td><td>Commenting and real-time track changes (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td></tr>
+<tr><th scope="row">Version control</th><td>Every project is a git repository with branches; push and pull to GitHub, GitLab, Gitea or Forgejo</td><td>No git integration (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td><td>Git integration without branching (<a href="https://docs.overleaf.com/integrations-and-add-ons/git-integration-and-github-synchronization/git-integration">source</a>)</td></tr>
+<tr><th scope="row">Price</th><td>Free, AGPL-3.0, no per-seat price</td><td>Free to use</td><td>Quote from Overleaf</td></tr>
+<tr><th scope="row">Support</th><td>GitHub issues and discussions; no paid support</td><td>Community, through GitHub issues (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td><td>From Overleaf (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td></tr>
+</tbody>
+</table>
+</div>
+<p class="src">The Overleaf columns are from the linked Overleaf pages, as of October 2026. The Aldine column is from its <a href="https://github.com/trahloff/Aldine#readme">README</a> and the <a href="/self-hosting/">self-hosting guide</a>.</p>
+
+<h2 id="community-edition">Is Overleaf Community Edition enough for a research group?</h2>
+<p>It depends on trust and on review. Overleaf states that Community Edition "is intended for use in environments where all users are trusted" and "is not appropriate for scenarios where isolation of users is required". Without sandboxed compiles, a LaTeX compile has read and write access to the container it runs in. <span class="src">(<a href="https://github.com/overleaf/overleaf">Overleaf repository README</a>, as of October 2026)</span></p>
+<p>For a small group of colleagues who need the editor and full project history, that can be enough. Once students, guests or another department share the server, or once the group wants comments, git or single sign-on, it is Server Pro or another editor. More detail is on <a href="/self-hosted-overleaf/">self-hosting Overleaf compared</a>.</p>
+
+<h2 id="sign-in">Sign-in with the university's identity provider</h2>
+<p>Aldine signs people in through OpenID Connect (Keycloak, Authentik, Authelia and Pocket ID are documented), and through Google, GitHub, ORCID, or email and password. Three settings matter for an institution:</p>
+<ul>
+<li><code>ALDINE_SSO_ONLY=1</code> switches passwords off, so every account comes from the identity provider.</li>
+<li><code>OIDC_ALLOWED_GROUPS</code> limits sign-in to members of named groups, for example one lab or one department.</li>
+<li><code>ALDINE_SIGNUP=approval</code> holds every new account until an administrator approves it, unless a project invitation is for that person's proven address.</li>
+</ul>
+<p>If your identity provider only speaks SAML or LDAP, Aldine does not document a route; Overleaf Server Pro does. The settings are on <a href="/sso/">single sign-on for a self-hosted LaTeX editor</a>.</p>
+
+<h2 id="data">Data, privacy and administration</h2>
+<ul>
+<li><strong>Location.</strong> Everything stays on the server you run: projects as plain git repositories, metadata in one SQLite file by default. No external service is needed.</li>
+<li><strong>Compiles.</strong> The compiler container sits on an internal Docker network with no internet egress, so a document cannot fetch or send anything while it typesets. API keys are kept on a volume the compiler cannot read.</li>
+<li><strong>Administration.</strong> <code>ALDINE_ADMIN_EMAILS</code> opens <code>/admin</code>: accounts, active users, projects and compile time, with disable, password reset and delete per account. It never shows project content.</li>
+<li><strong>Your policies.</strong> <code>ALDINE_PRIVACY_URL</code>, <code>ALDINE_LEGAL_URL</code> and <code>ALDINE_TERMS_URL</code> link the institution's own privacy policy, legal notice and terms from the sign-in page, and <code>ALDINE_INSTANCE_NAME</code> with a logo shows who runs the instance.</li>
+<li><strong>Quotas.</strong> Compile minutes per user per month and storage per project owner can be capped.</li>
+</ul>
+
+<h2 id="sizing">Sizing and running it</h2>
+<p>For a shared Aldine instance, the runbook recommends 2 or more dedicated vCPUs, at least 8 GB of RAM and at least 40 GB of disk. Each LaTeX compile is a CPU and memory burst of about 2 GB, so size for the compiles you expect at once, for example the week before a conference deadline. The first pull of the compiler image is about 2.4 GB, because TeX Live lives in it. For comparison, Overleaf gives a minimum of 2 cores and 3 GB of memory for around 5 concurrent Community Edition users, plus about 1 core and 1 GB for every further 5 to 10. <span class="src">(<a href="https://docs.overleaf.com/on-premises/getting-started/requirements/hardware-requirements">Overleaf docs: hardware requirements</a>, as of October 2026)</span></p>
+<ul>
+<li><strong>Backups.</strong> Two volumes hold everything. The repository ships backup and restore scripts and a systemd timer that keeps 14 daily snapshots.</li>
+<li><strong>Upgrades.</strong> Images are pinned to a version, so an upgrade is a deliberate change and a rollback is a version number.</li>
+<li><strong>Scale.</strong> One app node is the supported topology, scaled vertically. When one machine is not enough, the compiler moves to its own machine first.</li>
+</ul>
+<p>The commands are in <a href="/self-hosting/">self-hosting Aldine with Docker Compose</a>.</p>
+
+<h2 id="group-work">What a group gets beyond the editor</h2>
+<ul>
+<li><strong>The group's own templates.</strong> A thesis or report template kept in a git repository appears in the new-project dialog (<code>TEMPLATE_REPOS</code>), next to the built-in starters and publisher classes.</li>
+<li><strong>The university's GitLab.</strong> Projects push and pull to GitLab, GitHub, Gitea or Forgejo, and a merge request can be opened from the editor.</li>
+<li><strong>Shared references.</strong> Zotero sync works with a personal library or a group library, whole or one collection. See <a href="/zotero-latex/">Zotero with LaTeX</a>.</li>
+<li><strong>No collaborator limit.</strong> Aldine does not cap how many people work on a project.</li>
+</ul>
+
+<h2 id="limits">Where Aldine is the wrong choice</h2>
+<ul>
+<li><strong>Nobody to run it.</strong> There is no hosted service and no paid support. If no one in the group or in IT will operate a server, Overleaf in the cloud or Overleaf Commons is the simpler route.</li>
+<li><strong>SAML or LDAP only.</strong> Server Pro documents both; Aldine does not.</li>
+<li><strong>Keystroke-level track changes.</strong> Server Pro has them; Aldine has comments with suggested edits.</li>
+<li><strong>A long track record.</strong> Overleaf dates from 2011; Aldine reached 1.0 in October 2026.</li>
+<li><strong>A whole campus on one cluster.</strong> Aldine supports one app node, scaled vertically.</li>
+</ul>
+<div class="cta-row">
+<a class="btn btn--primary" href="https://demo.aldine.dev">Try the live demo</a>
+<a class="btn" href="/self-hosting/">Read the self-hosting guide</a>
+</div>
+<p class="src">No account, no install. The demo is a shared sandbox and resets every night.</p>
+
+<h2 id="faq">Common questions</h2>
+<h3>Is Overleaf Community Edition good enough for a research group?</h3>
+<p>For trusted colleagues who need the editor and full project history, it can be. Overleaf states that Community Edition is intended for environments where all users are trusted and is not appropriate where users must be isolated from each other. Commenting, track changes, git integration, single sign-on and sandboxed compiles are Server Pro features. <span class="src">(<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">Server Pro vs. Community Edition</a>, as of October 2026)</span> <span class="src">(<a href="https://github.com/overleaf/overleaf">Overleaf repository README</a>, as of October 2026)</span></p>
+<h3>Can a university run its own collaborative LaTeX editor?</h3>
+<p>Yes. Overleaf offers Community Edition and the separately licensed Server Pro for self-hosting, and open-source editors such as Aldine run on a university server in Docker containers. The main questions are sign-in, compile isolation, backups and who operates the server.</p>
+<h3>Does Aldine support SAML or LDAP?</h3>
+<p>No. Aldine documents OpenID Connect (for example Keycloak, Authentik, Authelia or Pocket ID), Google, GitHub and ORCID sign-in, and email with password. If your institution only offers SAML or LDAP, Overleaf Server Pro is the documented fit.</p>
+<h3>What does it cost?</h3>
+<p>Aldine is free under AGPL-3.0, with no per-seat price and no paid plan; the cost is the server and the time to run it. Overleaf Community Edition is free to use; for Server Pro and Overleaf Commons, Overleaf points institutions to its sales team.</p>
+<h3>How many users can one server handle?</h3>
+<p>For Aldine, the runbook recommends 2 or more dedicated vCPUs, at least 8 GB of RAM and 40 GB of disk for a shared instance, and each LaTeX compile is a burst of about 2 GB, so size for the compiles that run at once. Overleaf gives 2 cores and 3 GB for around 5 concurrent users of Community Edition, plus about 1 core and 1 GB for every further 5 to 10. <span class="src">(<a href="https://docs.overleaf.com/on-premises/getting-started/requirements/hardware-requirements">Overleaf docs: hardware requirements</a>, as of October 2026)</span></p>
+
+<h2 id="related">Related pages</h2>
+<ul class="related">
+<li><a href="/self-hosted-overleaf/">Self-hosting Overleaf: Community Edition, Server Pro and an alternative</a></li>
+<li><a href="/collaborative-latex-editor/">Collaborative LaTeX editors: how to choose one</a></li>
+<li><a href="/sso/">Single sign-on for a self-hosted LaTeX editor</a></li>
+<li><a href="/self-hosting/">Self-hosting Aldine with Docker Compose</a></li>
+<li><a href="/overleaf-alternatives/">Overleaf alternatives you can host yourself, compared</a></li>
+</ul>
+</main>
+
+<footer>
+    <div class="wrap colophon">
+        <p>
+            <span class="mark">ALDINE</span>, after the Aldine Press of Aldus
+            Manutius, Venice 1494, where scholarly publishing became portable.
+            <span class="motto">Festina lente.</span>
+        </p>
+        <p>
+            Overleaf is a trademark of its owner. Claude, Zotero, GitHub, GitLab
+            and other names are trademarks of their respective owners. Aldine
+            is an independent project, not affiliated with or endorsed by any
+            of them.
+        </p>
+        <nav aria-label="Guides">
+            <a href="/">Home</a>
+            <a href="/overleaf-alternatives/">Overleaf alternatives</a>
+            <a href="/collaborative-latex-editor/">Collaborative LaTeX editors</a>
+            <a href="/self-hosted-overleaf/">Self-hosting Overleaf compared</a>
+            <a href="/latex-editor-for-universities/" aria-current="page">LaTeX for universities</a>
+            <a href="/overleaf-toolkit/">Overleaf Toolkit install</a>
+            <a href="/overleaf-git/">Git with Overleaf</a>
+            <a href="/overleaf-github/">Overleaf and GitHub</a>
+            <a href="/overleaf-git-clone/">Clone Overleaf with git</a>
+            <a href="/latex-mcp/">LaTeX MCP server</a>
+            <a href="/overleaf-mcp/">Overleaf MCP</a>
+            <a href="/self-hosting/">Self-hosting guide</a>
+            <a href="/zotero-latex/">Zotero with LaTeX</a>
+            <a href="/overleaf-free-plan/">Overleaf free plan</a>
+            <a href="/overleaf-free-trial/">Overleaf free trial</a>
+            <a href="/overleaf-compile-timeout/">Overleaf compile timeout</a>
+            <a href="/overleaf-offline/">Overleaf offline</a>
+            <a href="/crixet-alternative/">Crixet and Prism alternatives</a>
+            <a href="/papeeria-alternative/">Papeeria alternatives</a>
+            <a href="/sso/">Single sign-on</a>
+            <a href="/docs/">Docs</a>
+        </nav>
+        <nav aria-label="Footer">
+            <a href="https://github.com/trahloff/Aldine">GitHub</a>
+            <a href="https://demo.aldine.dev">Demo</a>
+            <a href="https://github.com/trahloff/Aldine/blob/main/LICENSE">AGPL-3.0</a>
+            <a href="https://github.com/trahloff/Aldine/security/policy">Security</a>
+            <a href="https://github.com/trahloff/Aldine/discussions">Discussions</a>
+            <a href="/privacy/">Privacy policy</a>
+            <a href="/legal/">Legal notice</a>
+        </nav>
+    </div>
+</footer>
+</body>
+</html>

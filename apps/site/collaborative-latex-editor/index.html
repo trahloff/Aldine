@@ -36,7 +36,7 @@
       "mainEntityOfPage": "https://aldine.dev/collaborative-latex-editor/",
       "inLanguage": "en",
       "datePublished": "2026-11-24",
-      "dateModified": "2026-11-24",
+      "dateModified": "2026-12-20",
       "image": "https://aldine.dev/assets/social.png",
       "author": {
         "@type": "Person",
@@ -105,7 +105,7 @@
           "name": "What happened to Crixet?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "OpenAI acquired it, and its announcement of 27 January 2026 says Prism builds on Crixet. crixet.com now redirects to OpenAI's Prism page, and the same announcement carries a notice that Prism will shut down on January 1, 2027."
+            "text": "OpenAI acquired it, and its announcement of 27 January 2026 says Prism builds on Crixet. crixet.com now redirects to OpenAI's Prism page, and the same announcement carries a notice that Prism will shut down on January 1, 2027. OpenAI's help article now says Prism is offline and asks users to request their projects by 1 January 2027."
           }
         },
         {
@@ -218,7 +218,7 @@
 <p>Trains, planes, conference Wi-Fi. Overleaf's plans page lists an "Offline editing duration" of "2 minutes" on the free plan and "10 minutes" on paid plans <span class="src">(<a href="https://www.overleaf.com/user/subscription/plans">Overleaf plans</a>, as of November 2026)</span>, and its premium git integration "allows you to work offline and synchronize your files whenever you come back online." <span class="src">(<a href="https://docs.overleaf.com/getting-started/free-and-premium-plans/premium-features">Overleaf docs: premium features</a>, as of November 2026)</span> Papeeria says "You can download projects as ZIP archives at any moment and work offline with your local TeX distro." <span class="src">(<a href="https://papeeria.com/">Papeeria home page</a>, as of November 2026)</span> TeXlyre is built for this case: local-first, installable as a PWA. <span class="src">(<a href="https://github.com/TeXlyre/texlyre">TeXlyre README</a>, as of November 2026)</span> And the local route is offline by default, with sync whenever you push.</p>
 
 <h2 id="crixet-prism">Crixet and OpenAI Prism</h2>
-<p>Crixet was a cloud LaTeX editor. OpenAI's announcement of 27 January 2026 says "Prism builds on the foundation of Crixet, a cloud-based LaTeX platform that OpenAI acquired". The same page now carries a notice: "Prism will shut down on January 1, 2027." <span class="src">(<a href="https://openai.com/index/introducing-prism/">OpenAI: Introducing Prism</a>, as of November 2026)</span> When we checked, crixet.com redirected to OpenAI's Prism page. Given the announced date, we have left both out of the comparison. If you have projects there, the notice asks you to export them before the shutdown.</p>
+<p>Crixet was a cloud LaTeX editor. OpenAI's announcement of 27 January 2026 says "Prism builds on the foundation of Crixet, a cloud-based LaTeX platform that OpenAI acquired". The same page now carries a notice: "Prism will shut down on January 1, 2027." <span class="src">(<a href="https://openai.com/index/introducing-prism/">OpenAI: Introducing Prism</a>, as of November 2026)</span> When we checked, crixet.com redirected to OpenAI's Prism page. OpenAI's help article now says Prism is offline, asks you to request your projects by 1 January 2027, and says Prism data will be deleted by 1 February 2027. <span class="src">(<a href="https://help.openai.com/en/articles/20001615-prism-to-codex-migration-guide">OpenAI Help: Prism to Codex migration guide</a>, as of December 2026)</span> We have left both out of the comparison. The steps for getting your projects back are on <a href="/crixet-alternative/#export">Crixet and Prism alternatives</a>.</p>
 
 <h2 id="aldine">Where Aldine fits</h2>
 <p>Aldine is an open-source (AGPL-3.0), self-hosted collaborative LaTeX editor that runs as two Docker containers with one SQLite file by default. Against the criteria above:</p>
@@ -256,12 +256,13 @@
 <h3>Is there an open-source collaborative LaTeX editor?</h3>
 <p>Yes. Overleaf's repository, which is the Community Edition, is released under AGPL-3.0, and so are TeXlyre and Aldine. CoCalc publishes its source under the Microsoft Reference Source License, which is a different kind of licence; check its terms before you plan to run it yourself. <span class="src">(<a href="https://github.com/sagemathinc/cocalc-ai">CoCalc repository</a>, as of November 2026)</span></p>
 <h3>What happened to Crixet?</h3>
-<p>OpenAI acquired it, and its announcement of 27 January 2026 says Prism builds on Crixet. crixet.com now redirects to OpenAI's Prism page, and the same announcement carries a notice that Prism will shut down on January 1, 2027.</p>
+<p>OpenAI acquired it, and its announcement of 27 January 2026 says Prism builds on Crixet. crixet.com now redirects to OpenAI's Prism page, and the same announcement carries a notice that Prism will shut down on January 1, 2027. OpenAI's help article now says Prism is offline and asks users to request their projects by 1 January 2027. <span class="src">(<a href="https://help.openai.com/en/articles/20001615-prism-to-codex-migration-guide">OpenAI Help: Prism to Codex migration guide</a>, as of December 2026)</span></p>
 <h3>Can a group work in LaTeX without a web editor?</h3>
 <p>Yes, with a shared git repository and a local editor such as VS Code with LaTeX Workshop. Collaboration is then asynchronous: each author compiles locally and changes travel as commits.</p>
 
 <h2 id="related">Related pages</h2>
 <ul class="related">
+<li><a href="/latex-editor-for-universities/">A self-hosted LaTeX editor for a research group or university</a></li>
 <li><a href="/overleaf-github/">Overleaf GitHub sync: setup, limits and a git-native route</a></li>
 <li><a href="/overleaf-offline/">Overleaf offline: how to work on a LaTeX project locally</a></li>
 <li><a href="/crixet-alternative/">Crixet and Prism alternatives</a></li>
@@ -296,6 +297,7 @@
             <a href="/overleaf-alternatives/">Overleaf alternatives</a>
             <a href="/collaborative-latex-editor/" aria-current="page">Collaborative LaTeX editors</a>
             <a href="/self-hosted-overleaf/">Self-hosting Overleaf compared</a>
+            <a href="/latex-editor-for-universities/">LaTeX for universities</a>
             <a href="/overleaf-toolkit/">Overleaf Toolkit install</a>
             <a href="/overleaf-git/">Git with Overleaf</a>
             <a href="/overleaf-github/">Overleaf and GitHub</a>
