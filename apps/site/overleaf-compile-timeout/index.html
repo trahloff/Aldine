@@ -36,7 +36,7 @@
       "mainEntityOfPage": "https://aldine.dev/overleaf-compile-timeout/",
       "inLanguage": "en",
       "datePublished": "2026-10-12",
-      "dateModified": "2026-11-24",
+      "dateModified": "2026-12-20",
       "image": "https://aldine.dev/assets/social.png",
       "author": {
         "@type": "Person",
@@ -156,6 +156,7 @@
 <h1>Overleaf compile timeout: the limit on each plan and how to fix a timed-out compile</h1>
 <p class="lede">Overleaf's documentation gives the compile timeout as 10 seconds on the free plan and 240 seconds on premium plans. A timeout means the compile did not finish within that limit. Overleaf's own guide says timeouts "can often be fixed or prevented", and this page walks through those fixes before it gets to the other options. <span class="src">(<a href="https://docs.overleaf.com/getting-started/free-and-premium-plans/plan-limits">Overleaf docs: plan limits</a>, as of October 2026)</span> <span class="src">(<a href="https://docs.overleaf.com/troubleshooting-and-support/fixing-and-preventing-compile-timeouts">Overleaf docs: fixing and preventing compile timeouts</a>, as of October 2026)</span></p>
 <p class="checked">Written by the Aldine project, so read it with that in mind. Statements about other products are taken from the linked pages of that product's own documentation. Checked on 12 October 2026.</p>
+<div class="note"><p><strong>A compile limit you set yourself.</strong> <a href="/">Aldine</a> is a free, open-source LaTeX editor that you run on your own server. The person running the server sets the compile timeout; the default is 120 seconds. <a href="#aldine">How Aldine handles the compile timeout</a>.</p></div>
 
 <h2 id="messages">The messages you see</h2>
 <p>The wording comes from the English strings in Overleaf's open-source code. On the free plan, a slow compile can show "That took a while..." followed by "Your project is near the compile timeout limit for our free plan." Once a compile runs out of time, the message is "Your project exceeded the compile timeout limit on our free plan." Collaborators get a version that starts "This project exceeded", since the limit belongs to the project owner's plan (more on that below). <span class="src">(<a href="https://github.com/overleaf/overleaf/blob/main/services/web/locales/en.json">Overleaf source: English interface strings</a>, as of November 2026)</span> The upgrade prompt next to these messages on overleaf.com may be worded differently. The fixes below apply either way.</p>
