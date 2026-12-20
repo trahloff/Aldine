@@ -1,6 +1,13 @@
 # The hosted zone must already exist (registering/delegating a domain is a
-# one-time manual step). We look it up and add records under it.
+# one-time manual step). We look it up and add records under it. With
+# route53_zone_name empty the domain's DNS lives elsewhere: no record is
+# written, and output dns_records lists what to create there.
+locals {
+  route53 = var.route53_zone_name != ""
+}
+
 data "aws_route53_zone" "main" {
+  count        = local.route53 ? 1 : 0
   name         = var.route53_zone_name
   private_zone = false
 }
@@ -8,7 +15,8 @@ data "aws_route53_zone" "main" {
 # Point the app domain at the ALB (free alias record, no CloudFront needed),
 # or at a box outside AWS when app_ipv4 is set (deploy/hetzner).
 resource "aws_route53_record" "app" {
-  zone_id = data.aws_route53_zone.main.zone_id
+  count   = local.route53 ? 1 : 0
+  zone_id = data.aws_route53_zone.main[0].zone_id
   name    = var.domain_name
   type    = "A"
   ttl     = var.app_ipv4 != "" ? 300 : null
@@ -31,3 +39,7 @@ resource "aws_route53_record" "app" {
   }
 }
 
+moved {
+  from = aws_route53_record.app
+  to   = aws_route53_record.app[0]
+}

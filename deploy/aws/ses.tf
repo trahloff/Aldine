@@ -19,8 +19,8 @@ resource "aws_sesv2_email_identity" "domain" {
 
 # Easy DKIM: three CNAMEs let SES sign outbound mail as the domain.
 resource "aws_route53_record" "ses_dkim" {
-  count   = var.enable_ses ? 3 : 0
-  zone_id = data.aws_route53_zone.main.zone_id
+  count   = var.enable_ses && local.route53 ? 3 : 0
+  zone_id = data.aws_route53_zone.main[0].zone_id
   name    = "${aws_sesv2_email_identity.domain[0].dkim_signing_attributes[0].tokens[count.index]}._domainkey.${var.domain_name}"
   type    = "CNAME"
   ttl     = 600
@@ -36,8 +36,8 @@ resource "aws_sesv2_email_identity_mail_from_attributes" "domain" {
 }
 
 resource "aws_route53_record" "ses_mail_from_mx" {
-  count   = var.enable_ses ? 1 : 0
-  zone_id = data.aws_route53_zone.main.zone_id
+  count   = var.enable_ses && local.route53 ? 1 : 0
+  zone_id = data.aws_route53_zone.main[0].zone_id
   name    = local.ses_mail_from
   type    = "MX"
   ttl     = 600
@@ -45,8 +45,8 @@ resource "aws_route53_record" "ses_mail_from_mx" {
 }
 
 resource "aws_route53_record" "ses_mail_from_spf" {
-  count   = var.enable_ses ? 1 : 0
-  zone_id = data.aws_route53_zone.main.zone_id
+  count   = var.enable_ses && local.route53 ? 1 : 0
+  zone_id = data.aws_route53_zone.main[0].zone_id
   name    = local.ses_mail_from
   type    = "TXT"
   ttl     = 600
@@ -55,8 +55,8 @@ resource "aws_route53_record" "ses_mail_from_spf" {
 
 # Permissive DMARC — enables DKIM/SPF alignment reporting without rejecting mail.
 resource "aws_route53_record" "ses_dmarc" {
-  count   = var.enable_ses ? 1 : 0
-  zone_id = data.aws_route53_zone.main.zone_id
+  count   = var.enable_ses && local.route53 ? 1 : 0
+  zone_id = data.aws_route53_zone.main[0].zone_id
   name    = "_dmarc.${var.domain_name}"
   type    = "TXT"
   ttl     = 600
