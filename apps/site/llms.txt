@@ -125,6 +125,7 @@ Statements about Overleaf are from Overleaf's own pages, checked on 2026-10-12.
 
 - [Overleaf alternatives you can self-host, compared](https://aldine.dev/overleaf-alternatives/): Overleaf Community Edition, Server Pro, Aldine, TeXlyre, CoCalc and git with VS Code, sourced and dated
 - [Self-hosting Overleaf: what Community Edition includes, and an alternative](https://aldine.dev/self-hosted-overleaf/): Community Edition vs Server Pro vs Aldine, single sign-on, moving a project across
+- [Self-hosted LaTeX editor for research groups and university IT](https://aldine.dev/latex-editor-for-universities/): what IT asks (sign-in, data location, compile isolation, sizing, backups, cost, support) for Aldine, Overleaf Community Edition, Server Pro and Commons
 - [Using git and GitHub with Overleaf, and what a git-native LaTeX editor looks like](https://aldine.dev/overleaf-git/): Overleaf's git integration and GitHub sync, and git in Aldine
 - [Connect Claude to a LaTeX project over MCP](https://aldine.dev/latex-mcp/): Aldine's built-in MCP server, setup in three steps, how Claude fixes compile errors, the tools, the demo connector, other LaTeX MCP servers
 - [Self-hosting Aldine with Docker Compose](https://aldine.dev/self-hosting/): install, upgrade, TeX packages, logins and SSO, reverse proxy, backups, limits
@@ -139,7 +140,7 @@ Statements about Overleaf are from Overleaf's own pages, checked on 2026-10-12.
 - [Install Overleaf Community Edition with the Overleaf Toolkit](https://aldine.dev/overleaf-toolkit/): requirements, bin/init, bin/up, first admin, TeX Live, upgrades, backups
 - [Overleaf MCP server: what exists](https://aldine.dev/overleaf-mcp/): what Overleaf documents about AI, third-party MCP servers that use its git integration, and Aldine's built-in one
 - [Overleaf offline](https://aldine.dev/overleaf-offline/): what Overleaf does when the connection drops, autosave, ways to take a project local, a local LaTeX setup
-- [Crixet and Prism alternatives](https://aldine.dev/crixet-alternative/): OpenAI's Prism shutdown date, exporting projects, where to take them
+- [Crixet and Prism alternatives](https://aldine.dev/crixet-alternative/): Prism is offline; requesting your projects from OpenAI by 1 January 2027, where to take them
 - [Papeeria alternatives](https://aldine.dev/papeeria-alternative/): what Papeeria offers, taking a project out, other options
 - [Documentation](https://aldine.dev/docs/): every guide on aldine.dev and the reference documents on GitHub
 
