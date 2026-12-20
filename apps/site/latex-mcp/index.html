@@ -36,7 +36,7 @@
       "mainEntityOfPage": "https://aldine.dev/latex-mcp/",
       "inLanguage": "en",
       "datePublished": "2026-10-12",
-      "dateModified": "2026-10-31",
+      "dateModified": "2026-12-20",
       "image": "https://aldine.dev/assets/social.png",
       "author": {
         "@type": "Person",
@@ -177,6 +177,7 @@
 <p>If your papers live on Overleaf and you want its built-in AI features, that is the simpler path. The rest of this page is about Aldine.</p>
 
 <h2 id="connect">Connect in three steps</h2>
+<p>Aldine's server is listed in the <a href="https://registry.modelcontextprotocol.io/v0/servers?search=aldine">official MCP Registry</a> as <code>io.github.trahloff/aldine</code>, and on <a href="https://glama.ai/mcp/servers/trahloff/Aldine">Glama</a>, which shows its tools and a quality score.</p>
 <p>This is the short version of the <a href="https://github.com/trahloff/Aldine/blob/main/docs/AGENT_API.md">full setup guide on GitHub</a>. You need a running Aldine instance: see <a href="/self-hosting/">self-hosting Aldine with Docker Compose</a>.</p>
 <h3>1. Turn the endpoint on</h3>
 <p>The MCP endpoint is off by default. Set <code>ALDINE_MCP=1</code> and <code>ALDINE_PUBLIC_URL</code>, and choose how Claude authenticates. With multi-user mode (<code>AUTH_ENABLED=1</code>) Claude connects with a Connect button and each user picks the projects it may touch. With auth off, set a static token. The shortest local setup is a <code>.env</code> file next to the compose files:</p>

@@ -3,24 +3,24 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Overleaf compile timeout: the message, the limits, the fixes</title>
+<title>Overleaf &quot;Your project needs more compile time&quot;: the fixes</title>
 <link rel="canonical" href="https://aldine.dev/overleaf-compile-timeout/" />
-<meta name="description" content="Near the compile timeout limit on Overleaf? Free plans get 10 seconds, premium 240. The fixes from Overleaf&#x27;s own docs, step by step." />
+<meta name="description" content="Overleaf says &quot;Your project needs more compile time&quot;? The free plan stops a compile after 10 seconds, premium after 240. Fixes from Overleaf&#x27;s docs, step by step." />
 <link rel="icon" href="/favicon.ico" sizes="48x48" />
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-<meta property="og:title" content="Overleaf compile timeout: the message, the limits, the fixes" />
+<meta property="og:title" content="Overleaf &quot;Your project needs more compile time&quot;: the fixes" />
 <meta property="og:type" content="article" />
 <meta property="og:site_name" content="Aldine" />
-<meta property="og:description" content="Near the compile timeout limit on Overleaf? Free plans get 10 seconds, premium 240. The fixes from Overleaf&#x27;s own docs, step by step." />
+<meta property="og:description" content="Overleaf says &quot;Your project needs more compile time&quot;? The free plan stops a compile after 10 seconds, premium after 240. Fixes from Overleaf&#x27;s docs, step by step." />
 <meta property="og:image" content="https://aldine.dev/assets/social.png" />
 <meta property="og:image:width" content="1280" />
 <meta property="og:image:height" content="640" />
 <meta property="og:image:alt" content="Aldine: write LaTeX together. Fast, versioned, yours." />
 <meta property="og:url" content="https://aldine.dev/overleaf-compile-timeout/" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="Overleaf compile timeout: the message, the limits, the fixes" />
-<meta name="twitter:description" content="Near the compile timeout limit on Overleaf? Free plans get 10 seconds, premium 240. The fixes from Overleaf&#x27;s own docs, step by step." />
+<meta name="twitter:title" content="Overleaf &quot;Your project needs more compile time&quot;: the fixes" />
+<meta name="twitter:description" content="Overleaf says &quot;Your project needs more compile time&quot;? The free plan stops a compile after 10 seconds, premium after 240. Fixes from Overleaf&#x27;s docs, step by step." />
 <meta name="twitter:image" content="https://aldine.dev/assets/social.png" />
 <link rel="stylesheet" href="/assets/site.css" />
 <script type="application/ld+json">
@@ -31,7 +31,7 @@
       "@type": "TechArticle",
       "@id": "https://aldine.dev/overleaf-compile-timeout/#article",
       "headline": "Overleaf compile timeout: the limit on each plan and how to fix a timed-out compile",
-      "description": "Near the compile timeout limit on Overleaf? Free plans get 10 seconds, premium 240. The fixes from Overleaf's own docs, step by step.",
+      "description": "Overleaf says \"Your project needs more compile time\"? The free plan stops a compile after 10 seconds, premium after 240. Fixes from Overleaf's docs, step by step.",
       "url": "https://aldine.dev/overleaf-compile-timeout/",
       "mainEntityOfPage": "https://aldine.dev/overleaf-compile-timeout/",
       "inLanguage": "en",
@@ -76,6 +76,14 @@
       "@type": "FAQPage",
       "@id": "https://aldine.dev/overleaf-compile-timeout/#faq",
       "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What does \"Your project needs more compile time\" mean on Overleaf?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Your compile ran past the time limit of the project owner's plan: 10 seconds on the free plan. Recompile once first, since Overleaf usually keeps the intermediate files from the stopped run and continues from there. If it stops again, work through the fixes on this page."
+          }
+        },
         {
           "@type": "Question",
           "name": "What is the Overleaf compile timeout?",
@@ -159,7 +167,7 @@
 <div class="note"><p><strong>A compile limit you set yourself.</strong> <a href="/">Aldine</a> is a free, open-source LaTeX editor that you run on your own server. The person running the server sets the compile timeout; the default is 120 seconds. <a href="#aldine">How Aldine handles the compile timeout</a>.</p></div>
 
 <h2 id="messages">The messages you see</h2>
-<p>The wording comes from the English strings in Overleaf's open-source code. On the free plan, a slow compile can show "That took a while..." followed by "Your project is near the compile timeout limit for our free plan." Once a compile runs out of time, the message is "Your project exceeded the compile timeout limit on our free plan." Collaborators get a version that starts "This project exceeded", since the limit belongs to the project owner's plan (more on that below). <span class="src">(<a href="https://github.com/overleaf/overleaf/blob/main/services/web/locales/en.json">Overleaf source: English interface strings</a>, as of November 2026)</span> The upgrade prompt next to these messages on overleaf.com may be worded differently. The fixes below apply either way.</p>
+<p>The wording comes from the English strings in Overleaf's open-source code. On the free plan, a slow compile can show "That took a while..." followed by "Your project is near the compile timeout limit for our free plan." Once a compile runs out of time, the message is "Your project exceeded the compile timeout limit on our free plan." Collaborators get a version that starts "This project exceeded", since the limit belongs to the project owner's plan (more on that below). <span class="src">(<a href="https://github.com/overleaf/overleaf/blob/main/services/web/locales/en.json">Overleaf source: English interface strings</a>, as of November 2026)</span> On overleaf.com many people see a different line: "Your project needs more compile time", next to an offer to upgrade for "24x more compile time". <span class="src">(<a href="https://github.com/giovannifil-64/unipd-thesis-template">A thesis template README that quotes the message</a>, as of December 2026)</span> It means the same thing: the compile ran out of time. The fixes below apply either way.</p>
 
 <h2 id="limits">The compile timeout on each Overleaf plan</h2>
 <div class="table-scroll">
@@ -266,6 +274,8 @@
 <p class="src">No account, no install. The demo is a shared sandbox and resets every night.</p>
 
 <h2 id="faq">Common questions</h2>
+<h3>What does "Your project needs more compile time" mean on Overleaf?</h3>
+<p>Your compile ran past the time limit of the project owner's plan: 10 seconds on the free plan. Recompile once first, since Overleaf usually keeps the intermediate files from the stopped run and continues from there. If it stops again, work through the <a href="#fixes">fixes above</a>.</p>
 <h3>What is the Overleaf compile timeout?</h3>
 <p>Overleaf's plan limits page gives 10 seconds on the free plan and 240 seconds on premium plans. <span class="src">(<a href="https://docs.overleaf.com/getting-started/free-and-premium-plans/plan-limits">Overleaf docs: plan limits</a>, as of October 2026)</span></p>
 <h3>What is the compile time limit on the Overleaf free plan?</h3>
