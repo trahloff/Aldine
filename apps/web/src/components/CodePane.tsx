@@ -14,8 +14,8 @@ import { citeCompletionSource, refCompletionSource, keyCommandCompletionSource, 
 import { findKeymap, findPanel, gotoLineTop, openFind, restoreFind, selectAllMatches } from '../editor/findPanel';
 import { formatChanges } from '../editor/formatChanges';
 import { wrapIndent } from '../editor/wrapIndent';
-import { lastInputWasPointer } from '../util/modality';
-import { nextTabOut, TAB_INDENTS, type TabOutEvent } from '../editor/tabOut';
+import { inputCount, lastInputWasPointer } from '../util/modality';
+import { arrival, nextTabOut, TAB_INDENTS, tabLeaves, type TabOutEvent } from '../editor/tabOut';
 import { FORMAT_DOCUMENT_KEYS, matchesChord } from '../util/shortcuts';
 import { everydayCompletionSource, macroCompletionSource, pathCompletionSource } from '../editor/completions';
 import { spellcheckExtension } from '../editor/spellcheck';
@@ -35,7 +35,7 @@ import { pasteImageHandler } from '../editor/pasteImage';
 import { documentOutline, OutlineEntry } from '../editor/visual/outline';
 import type { PresenceUser } from './Presence';
 import { useToast } from './Toast';
-import type { Text } from '@codemirror/state';
+import type { Text, Transaction } from '@codemirror/state';
 import { safeStorage } from '../util/safeStorage';
 import { loadEditorThemes, sizeVars, themeVars, useEditorLook } from '../editorSettings';
 import { loadVim, vimIfLoaded, vimWrite } from '../editor/vim';
@@ -374,19 +374,16 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
   const undoRef = useRef<Y.UndoManager | null>(null);
   const tabOutRef = useRef(TAB_INDENTS);
   const tabOut = (view: EditorView, event: TabOutEvent) => {
-    const was = tabOutRef.current.mode;
+    const was = tabLeaves(tabOutRef.current);
     tabOutRef.current = nextTabOut(tabOutRef.current, event);
-    const { mode } = tabOutRef.current;
-    if (!was !== !mode) view.setTabFocusMode(!!mode);
+    const now = tabLeaves(tabOutRef.current);
+    if (was !== now) view.setTabFocusMode(now);
   };
   const pendingEdits = useRef<Array<() => void>>([]);
 
-  // Jumps (applyRange, applyGoto, revealPos) move the caret before they focus: one made
-  // from the keyboard arrives in the text like F6 does, with Tab moving on. What edits the
-  // text focuses first, so that the edit makes Tab indent again.
   const applyRange = (view: EditorView, from: number, to: number, opts: RangeOptions) => {
     const r = reanchor(view.state.doc, { from, to, quote: opts.quote }, opts.context);
-    view.dispatch({ selection: { anchor: r.from, head: r.to }, effects: jumpEffects(r.from) });
+    view.dispatch({ selection: { anchor: r.from, head: r.to }, effects: jumpEffects(r.from), annotations: arrival.of(true) });
     if (opts.focus) view.focus();
     opts.onPlaced?.(view.state.doc.lineAt(r.from).number);
   };
@@ -403,7 +400,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     }
     const pos = view.state.doc.line(l).from;
     const effects = [...jumpEffects(pos), ...(flash ? [flashLine.of(pos)] : [])];
-    view.dispatch({ selection: { anchor: pos }, effects });
+    view.dispatch({ selection: { anchor: pos }, effects, annotations: arrival.of(true) });
     view.focus();
     if (flash) {
       if (flashTimer.current) clearTimeout(flashTimer.current);
@@ -430,8 +427,8 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     insertAtCursor(text: string) {
       const view = viewRef.current;
       if (!view) return;
-      view.focus();
       view.dispatch(view.state.replaceSelection(text));
+      view.focus();
     },
     getText() {
       return viewRef.current?.state.doc.toString() ?? null;
@@ -449,8 +446,8 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       const sel = view.state.selection.main;
       const line = view.state.doc.lineAt(sel.from);
       const text = make(view.state.sliceDoc(line.from, sel.from), view.state.sliceDoc(sel.to, view.state.doc.lineAt(sel.to).to), view.state.doc.toString());
-      view.focus();
       view.dispatch({ changes: { from: sel.from, to: sel.to, insert: text }, selection: { anchor: sel.from + text.length }, scrollIntoView: true, userEvent: 'input.paste' });
+      view.focus();
       return true;
     },
     insertCitation(key: string) {
@@ -458,9 +455,9 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       if (!view || view.state.readOnly) return null;
       const sel = view.state.selection.main;
       const edit = citationEdit(view.state.doc.toString(), sel.from, key, sel.to);
-      view.focus();
       if (edit.kind === 'present') view.dispatch({ selection: { anchor: edit.cursor }, scrollIntoView: true });
       else view.dispatch({ changes: { from: edit.from, to: edit.to, insert: edit.insert }, selection: { anchor: edit.cursor }, scrollIntoView: true, userEvent: 'input' });
+      view.focus();
       return edit.kind === 'insert' ? 'inserted' : edit.kind === 'add' ? 'added' : 'present';
     },
     currentLine() {
@@ -485,7 +482,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       const view = viewRef.current;
       if (!view) return;
       const p = Math.min(Math.max(0, pos), view.state.doc.length);
-      view.dispatch({ selection: { anchor: p }, effects: jumpEffects(p) });
+      view.dispatch({ selection: { anchor: p }, effects: jumpEffects(p), annotations: arrival.of(true) });
       view.focus();
     },
     allowAgentWait(id) {
@@ -514,11 +511,11 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     format(action) {
       const view = viewRef.current;
       if (!view) return;
-      view.focus();
       if (action === 'bold') toggleStyle('bold')(view);
       else if (action === 'italic') toggleStyle('italic')(view);
       else if (action === 'list') toggleItemize(view);
       else setSectionLevel(action.section)(view);
+      view.focus();
     },
     getOutline() {
       const view = viewRef.current;
@@ -773,13 +770,15 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
             },
           }])),
           EditorView.domEventHandlers({
-            mousedown: (_e, view) => { tabOut(view, { type: 'used' }); return false; },
+            mousedown: (_e, view) => { tabOut(view, { type: 'used', input: inputCount() }); return false; },
             // a window that loses focus keeps its focused element, any other blur does not
             blur: (_e, view) => { tabOut(view, { type: 'blur', window: view.root.activeElement === view.contentDOM }); return false; },
-            focus: (_e, view) => { tabOut(view, { type: 'focus', pointer: lastInputWasPointer() }); return false; },
+            focus: (_e, view) => { tabOut(view, { type: 'focus', pointer: lastInputWasPointer(), input: inputCount() }); return false; },
           }),
           keymap.of([
             ...closeBracketsKeymap,
+            // CodeMirror's own binding, told to the state that also sets this mode
+            { key: 'Ctrl-m', mac: 'Shift-Alt-m', run: (view) => { tabOut(view, { type: 'toggle' }); return true; } },
             // Mod-Enter typesets (the editor page's keys), after Visual's formula and table editors
             ...defaultKeymap.filter((b) => b.key !== 'Mod-Enter'),
             ...findKeymap,
@@ -790,8 +789,9 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
           EditorView.updateListener.of((u) => {
             // any edit or caret move made here, Vim's and the Yjs undo included, ends Tab-out;
             // so does an open completion list, whose entry Tab accepts
-            if ((!yRemote && u.transactions.some((tr) => tr.docChanged || tr.selection)) || completionStatus(u.state) === 'active') {
-              tabOut(u.view, { type: 'used' });
+            const used = (tr: Transaction) => tr.docChanged || (tr.selection && (u.view.hasFocus || !tr.annotation(arrival)));
+            if ((!yRemote && u.transactions.some(used)) || completionStatus(u.state) === 'active') {
+              tabOut(u.view, { type: 'used', input: inputCount() });
             }
             if (u.docChanged || u.selectionSet) {
               const fs = formatStateAt(u.state, u.state.selection.main.head);

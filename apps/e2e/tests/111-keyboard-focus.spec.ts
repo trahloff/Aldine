@@ -208,11 +208,9 @@ test.describe('keyboard focus', () => {
       await line(page, 'More words.').click();
       await page.keyboard.press('End');
       await openPluginTab(page, 'references');
-      // the panel draws its rows anew when the files load again, and the focused one goes with them
-      await expect(async () => {
-        await page.getByTestId('cite-bib-lamport1994').press('Enter');
-        await expect(line(page, 'More words.')).toContainText('cite{lamport1994}', { timeout: 1000 });
-      }).toPass();
+      await page.getByTestId('cite-bib-lamport1994').focus();
+      await page.keyboard.press('Enter');
+      await expect(line(page, 'More words.')).toContainText('cite{lamport1994}');
       await expect(content).toBeFocused();
       await expectTabIndents(page, 'More words.');
 
@@ -237,6 +235,143 @@ test.describe('keyboard focus', () => {
       await page.keyboard.press('Tab');
       await expect(content).toBeFocused();
       await expect.poll(() => content.textContent()).not.toBe(withImage);
+    } finally { await cleanup(request, id); }
+  });
+
+  test('after a formula saved with Enter, Tab indents', async ({ page, request }) => {
+    const id = await seed(request, 'Focus Formula', MAIN.replace('More words.', 'Math $x+y$ here.'));
+    try {
+      const content = page.locator('.cm-content');
+      await openProject(page, id);
+      await page.getByTestId('mode-visual').click();
+      await expect(page.getByTestId('vis-math')).toBeVisible();
+      await line(page, 'Math').click({ position: { x: 5, y: 8 } });
+      await page.keyboard.press('Home');
+      for (let i = 0; i < 'Math '.length; i++) await page.keyboard.press('ArrowRight');
+      await page.keyboard.press(`${mod}+Enter`);
+      await expect(page.getByTestId('math-field')).toBeFocused();
+      await page.keyboard.press('End');
+      await page.keyboard.type('+z');
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('math-popover')).toHaveCount(0);
+      await expect(content).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(content).toBeFocused();
+      await expect.poll(() => onDisk(request, id), { timeout: 20_000 }).toMatch(/^[ \t]+Math \$x\+y\+z\$ here\.$/m);
+    } finally { await cleanup(request, id); }
+  });
+
+  test('after Alt+Enter in Find selects every match, Tab indents their lines', async ({ page, request }) => {
+    const id = await seed(request, 'Focus Matches');
+    try {
+      const content = page.locator('.cm-content');
+      await openProject(page, id);
+      await line(page, 'More words.').click();
+      await page.keyboard.press(`${mod}+f`);
+      await expect(page.getByTestId('find-input')).toBeFocused();
+      await page.keyboard.type('words');
+      await page.keyboard.press('Alt+Enter');
+      await expect(content).toBeFocused();
+      await expectTabIndents(page, 'More words.');
+      expect(await lineText(page, 'Some words to comment on.')).toMatch(/^\s/);
+    } finally { await cleanup(request, id); }
+  });
+
+  test('the editor\'s own Tab key toggle stays on until it is toggled again', async ({ page, request }) => {
+    const id = await seed(request, 'Focus Toggle');
+    try {
+      const toggle = process.platform === 'darwin' ? 'Shift+Alt+m' : 'Control+m';
+      await openProject(page, id);
+      await line(page, 'More words.').click();
+      await page.keyboard.press(toggle);
+      await expectTabLeaves(page);
+      await f6ToText(page);
+      await page.keyboard.press('End');
+      await page.keyboard.type(' Typed.');
+      await expectTabLeaves(page);
+      await line(page, 'More words. Typed.').click();
+      await expectTabLeaves(page);
+
+      await f6ToText(page);
+      await page.keyboard.press(toggle);
+      await expectTabIndents(page, 'More words. Typed.');
+    } finally { await cleanup(request, id); }
+  });
+
+  test('a reference keeps focus when the file list loads again', async ({ page, request }) => {
+    const id = await seed(request, 'Focus Reference');
+    try {
+      const entry = (key: string) => `@book{${key},\n  author = {Lamport, Leslie},\n  title = {${key}},\n  year = {1994}\n}\n`;
+      const put = (path: string, content: string) => request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path, content } });
+      await put('refs.bib', entry('lamport1994'));
+      await openProject(page, id);
+      await openPluginTab(page, 'references');
+      await page.getByTestId('cite-bib-lamport1994').focus();
+      await put('more.bib', entry('second1995'));
+      await expect(page.getByTestId('cite-bib-second1995')).toBeVisible();
+      await expect(page.getByTestId('cite-bib-lamport1994')).toBeFocused();
+    } finally { await cleanup(request, id); }
+  });
+
+  test('a file opened from the palette is ready to type in, unless focus has moved on', async ({ page, request }) => {
+    const id = await seed(request, 'Focus Open File');
+    try {
+      const content = page.locator('.cm-content');
+      const put = (path: string, text: string) => request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path, content: text } });
+      await put('second.tex', 'The second file.\n');
+      await put('third.tex', 'The third file.\n');
+      const pick = async (path: string) => {
+        await page.keyboard.press(`${mod}+k`);
+        await page.keyboard.type(path);
+        await expect(page.getByTestId(`palette-item-open-${path}`)).toHaveAttribute('aria-selected', 'true');
+        await page.keyboard.press('Enter');
+      };
+      await openProject(page, id);
+      await line(page, 'More words.').click();
+      await pick('second.tex');
+      await expect(content).toContainText('The second file.');
+      await expect(content).toBeFocused();
+      await expectTabLeaves(page);
+      await f6ToText(page);
+      await page.keyboard.type('Typed. ');
+      await expect(content).toContainText('Typed. The second file.');
+
+      // the third file's text is held back; focus moves meanwhile and stays where it went
+      let release = () => {};
+      const held = new Promise<void>((done) => { release = done; });
+      await page.routeWebSocket(/.*/, (ws) => {
+        const server = ws.connectToServer();
+        ws.onMessage((m) => server.send(m));
+        server.onMessage(async (m) => { await held; ws.send(m); });
+      });
+      await page.reload();
+      await expect(page.getByTestId('palette-open')).toBeVisible();
+      await pick('third.tex');
+      await page.getByTestId('typeset-button').focus();
+      release();
+      await expect(page.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true');
+      await expect(content).toContainText('The third file.');
+      await expect(page.getByTestId('typeset-button')).toBeFocused();
+    } finally { await cleanup(request, id); }
+  });
+
+  test('closing the log after another typeset has run gives focus to the status that is there now', async ({ page, request }) => {
+    const id = await seed(request, 'Focus Log Rerun', MAIN.replace('More words.', '\\undefinedmacro'));
+    try {
+      await openProject(page, id);
+      const status = page.getByTestId('pdf-status-log');
+      await expect(status).toContainText('error', { timeout: 60_000 });
+      await status.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('log-view')).toBeFocused();
+      // a typeset that starts behind the log takes the button away and draws a new one
+      const old = await status.elementHandle();
+      await page.getByTestId('typeset-button').evaluate((el: HTMLElement) => el.click());
+      await expect.poll(() => old!.evaluate((el) => el.isConnected)).toBe(false);
+      await expect(status).toBeVisible({ timeout: 60_000 });
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('log-view')).toHaveCount(0);
+      await expect(status).toBeFocused();
     } finally { await cleanup(request, id); }
   });
 

@@ -32,6 +32,8 @@ interface Props {
   /** Where focus goes on open: the first control that is not an inline link, the panel itself (a sheet opened by touch, where a ring on its
    *  first row would read as a selection), or a given element (an input's text is selected). */
   initialFocus?: 'first' | 'panel' | RefObject<HTMLElement | null>;
+  /** Where focus goes on close when what opened the dialog is no longer on the page. */
+  fallbackFocus?: () => HTMLElement | null;
   /** False while the dialog shows something it cannot show again (a token, a
    *  reset link): Escape and a click outside leave it open, only its own
    *  buttons (the header's close among them) close it. */
@@ -80,7 +82,7 @@ function foldedAway(el: HTMLElement): boolean {
   return !!from?.closest('details:not([open])');
 }
 
-export default function Modal({ onClose, children, label, size = 'm', title, closeTestId, titleId: givenTitleId, headStart, tabs, sidebar, scrollKey, testId, className, initialFocus = 'first', dismissable = true }: Props) {
+export default function Modal({ onClose, children, label, size = 'm', title, closeTestId, titleId: givenTitleId, headStart, tabs, sidebar, scrollKey, testId, className, initialFocus = 'first', fallbackFocus, dismissable = true }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -99,6 +101,8 @@ export default function Modal({ onClose, children, label, size = 'm', title, clo
   // update) and yank focus back to the first control mid-typing.
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const fallbackRef = useRef(fallbackFocus);
+  fallbackRef.current = fallbackFocus;
   const dismissRef = useRef(dismissable);
   dismissRef.current = dismissable;
   const backdrop = useBackdropDismiss(() => { if (dismissRef.current) closeRef.current(); });
@@ -195,7 +199,8 @@ export default function Modal({ onClose, children, label, size = 'm', title, clo
       // where focus was when the dialog mounted, else where it was when it rendered (a field
       // inside that autofocused is gone by now; a menu item that opened it may be too)
       const back = [returnFocus.current, opener].find((el) => el && el.isConnected && el !== document.body && !panel?.contains(el));
-      back?.focus?.();
+      if (back) back.focus();
+      else if (!document.activeElement || document.activeElement === document.body) fallbackRef.current?.()?.focus({ preventScroll: true });
     };
   }, []);
 

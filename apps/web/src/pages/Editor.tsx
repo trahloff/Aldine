@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { flushSync } from 'react-dom';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError, CompileResult, ImportedProject, ProjectDetail, TreeEntry, Comment, type Person, ReplaceResult, SearchMatch, localUser, accountIdentity, onSignedOut, setLocalName, type AuthUser } from '../api';
 import { normalizeDeepLinkPath, resolveDeepLinkFile } from '../util/deepLink';
+import { lastInputWasPointer } from '../util/modality';
 import { useToast, useToastDismiss } from '../components/Toast';
 import { useDialogs } from '../components/Dialogs';
 import { useAuth } from '../components/Auth';
@@ -403,6 +403,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // the log opens with focus on its text, for the arrow keys to scroll; the switch below it
   // changes a project setting with one Space
   const logView = useRef<HTMLPreElement>(null);
+  /** The status button goes while a typeset runs and comes back as another one: focus after
+   *  the log is on the one there now, else on the pages. */
+  const logOpener = () => document.querySelector<HTMLElement>('[data-testid="pdf-status-log"]') ?? document.querySelector<HTMLElement>('[data-testid="pdf-pane"]');
   useEffect(() => {
     if (showLog) logHit.current?.scrollIntoView({ block: 'center' });
   }, [showLog]);
@@ -802,6 +805,25 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (at && at !== document.body) return;
     codeRef.current?.focus({ tabLeaves: true });
   }, [sync]);
+  // A file opened from the palette: the text takes focus once it is there, unless focus has
+  // moved from where the palette left it.
+  const focusOnOpen = useRef<{ path: string; from: Element | null } | null>(null);
+  const openToEdit = (path: string) => {
+    openFile(path);
+    try { if (!window.matchMedia('(pointer: fine)').matches) return; } catch { return; }
+    if (path === activeFile) codeRef.current?.focus();
+    else focusOnOpen.current = { path, from: document.activeElement };
+  };
+  useEffect(() => {
+    const want = focusOnOpen.current;
+    if (!want) return;
+    if (want.path !== activeFile) { focusOnOpen.current = null; return; }
+    if (sync?.key !== paneKey || !sync.state.loaded) return;
+    focusOnOpen.current = null;
+    const at = document.activeElement;
+    if (at && at !== document.body && at !== want.from) return;
+    codeRef.current?.focus({ tabLeaves: !lastInputWasPointer() });
+  }, [sync, activeFile, paneKey]);
   // Back from a host's OAuth connect (?remote=<host>&reopen=publish|access):
   // the dialog it started from opens again once the project has loaded.
   const reopenRef = useRef((() => {
@@ -2437,7 +2459,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       cmds.push({ id: `snippet-${s.id}`, group: 'Insert', title: s.title, run: () => insertAtCursor(s.text) });
     }
     for (const f of files.filter(isUserFile)) {
-      cmds.push({ id: `open-${f.path}`, group: 'Files', title: f.path, path: true, run: () => openFile(f.path) });
+      cmds.push({ id: `open-${f.path}`, group: 'Files', title: f.path, path: true, run: () => openToEdit(f.path) });
     }
     for (const c of pluginCommands) cmds.push({ id: `plugin-${c.id}`, group: c.group || 'Plugins', title: c.title, keywords: c.keywords, run: () => c.run() });
     // A showcase refuses every write; these commands would only fail or open nothing.
@@ -2761,8 +2783,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     const root = project.rootFile ?? '';
     const graphicsPath = relativePath(root.includes('/') ? root.slice(0, root.lastIndexOf('/')) : '', path);
     const projectLabels = figure ? await api.labels(id, branch).catch(() => []) : [];
-    // the dialog hands focus back as it goes; the edit has to come after that, for Tab to indent
-    flushSync(() => setPastedImage(null));
+    setPastedImage(null);
     const inserted = codeRef.current?.insertBesideCaret((before, after, doc) => {
       const label = uniqueLabel(figureLabel(path), new Set([...projectLabels.map((l) => l.label), ...labelsIn(doc)]));
       return placeSnippet(graphicsPath, path, figure, before, after, label);
@@ -3936,7 +3957,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       )}
 
       {showLog && compile.result && (
-        <Modal onClose={() => setShowLog(false)} label="Typesetting log" size="l" initialFocus={logView} testId="log-dialog">
+        <Modal onClose={() => setShowLog(false)} label="Typesetting log" size="l" initialFocus={logView} fallbackFocus={logOpener} testId="log-dialog">
           <div>
             <h2>Typesetting log</h2>
             <pre ref={logView} className="logview" tabIndex={0} aria-label="Log text" data-testid="log-view">{(() => {
