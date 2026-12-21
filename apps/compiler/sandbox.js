@@ -21,8 +21,11 @@ const os = require('os');
 const path = require('path');
 
 const LAUNCHER = path.join(__dirname, 'sandbox.pl');
-const MODE = { off: 'off', require: 'require' }[process.env.COMPILE_SANDBOX] || 'auto';
-const DATA_DIR = path.resolve(process.env.DATA_DIR || path.resolve(__dirname, '../../.data'));
+const MODE = (process.env.COMPILE_SANDBOX || 'auto').trim().toLowerCase();
+// A misspelt "require" must not quietly mean "auto".
+if (!['auto', 'require', 'off'].includes(MODE)) throw new Error(`COMPILE_SANDBOX is ${JSON.stringify(process.env.COMPILE_SANDBOX)}; use auto, require or off`);
+/** Never readable, wherever they lie: the projects, and in a checkout the app's keys and accounts. */
+const CLOSED = [process.env.DATA_DIR || path.resolve(__dirname, '../../.data'), process.env.META_DIR || path.resolve(__dirname, '../../.secrets')].map((p) => path.resolve(p));
 /** Programs, libraries, TeX Live, fonts and their caches. Not /proc, /tmp or /dev/shm: other projects' runs show there. */
 const SYSTEM = ['/usr', '/bin', '/sbin', '/lib', '/lib64', '/etc', '/opt', '/var/lib', '/var/cache', '/dev/urandom', '/dev/random', '/dev/zero'];
 /** Folders an operator mounts elsewhere (fonts, a texmf tree), colon-separated. */
@@ -35,18 +38,20 @@ const real = (p) => { try { return fs.realpathSync(p); } catch { return null; } 
 const holds = (dir, p) => p === dir || p.startsWith(dir === '/' ? '/' : dir + path.sep);
 
 /**
- * `paths` without the data directory: a path inside it is dropped, and one
- * that holds it is replaced by its other entries, because a Landlock rule
- * covers everything below its path and nothing can be taken out again.
+ * `paths` without the `closed` directories: a path inside one is dropped, and
+ * a path that holds one is replaced by its other entries, because a Landlock
+ * rule covers everything below its path and nothing can be taken out again.
  */
-function withoutData(paths, dataDir = DATA_DIR) {
-  const data = real(dataDir) || dataDir;
+function without(paths, closed = CLOSED) {
+  const shut = closed.map((p) => real(p) || p);
   const out = new Set();
   const add = (p) => {
     const abs = real(p);
-    if (!abs || holds(data, abs)) return;
-    if (!holds(abs, data)) { out.add(abs); return; }
-    for (const name of fs.readdirSync(abs)) add(path.join(abs, name));
+    if (!abs || shut.some((d) => holds(d, abs))) return;
+    if (!shut.some((d) => holds(abs, d))) { out.add(abs); return; }
+    let names = [];
+    try { names = fs.readdirSync(abs); } catch { /* may be entered, not listed: nothing of it is readable then */ }
+    for (const name of names) add(path.join(abs, name));
   };
   for (const p of paths) add(p);
   return [...out];
@@ -68,31 +73,61 @@ const launcherArgs = (read, write) => [
   '--',
 ];
 
+/** Where the programs lie: their folders on PATH, and those they are linked from. */
+function toolDirs() {
+  const out = new Set();
+  for (const tool of ['latexmk', 'pdflatex', 'biber', 'perl', 'gs', 'synctex', 'latexindent', 'latexdiff', 'prlimit']) {
+    const at = whereis(tool);
+    if (at) for (const p of [at, real(at)]) out.add(path.dirname(p));
+  }
+  return [...out];
+}
+
 let state = null;
 /**
- * Whether programs run confined: { mode, available, error? }. Decided once,
- * by confining `cat` and having it fail on a file it may not read: a kernel
- * that accepts the policy and does not enforce it counts as without.
+ * Whether programs run confined: { mode, available, abi?, error? }. Decided
+ * by confining `cat`, which must fail on a file it may not read (a kernel
+ * that accepts the policy and does not enforce it counts as without), and by
+ * starting latexmk confined. A probe that ran out of time, on a busy host
+ * for one, says nothing about the kernel: it is tried again, and again at
+ * the next use, never remembered.
  */
 function status() {
   if (state) return state;
-  if (MODE === 'off') return (state = { mode: MODE, available: false, error: 'switched off (COMPILE_SANDBOX=off)' });
-  if (process.platform !== 'linux') return (state = { mode: MODE, available: false, error: 'needs Linux' });
+  for (let attempt = 0; ; attempt++) {
+    const s = probe();
+    if (!s.undecided) return (state = s);
+    if (attempt === 2) return { mode: MODE, available: false, error: s.error };
+  }
+}
+
+function probe() {
+  const no = (error) => ({ mode: MODE, available: false, error });
+  if (MODE === 'off') return no('switched off (COMPILE_SANDBOX=off)');
+  if (process.platform !== 'linux') return no('needs Linux');
+  const opts = { encoding: 'utf8', timeout: 20_000 };
+  const kernel = spawnSync('perl', [LAUNCHER, '--arch', 'abi'], opts);
+  if (kernel.error || kernel.signal) return { ...no(String(kernel.error || kernel.signal)), undecided: kernel.error?.code !== 'ENOENT' };
+  const abi = Number(kernel.stdout);
+  if (!abi) return no('no Landlock in this kernel or container');
   tex = { root: kpse('TEXMFROOT'), varDir: kpse('TEXMFVAR') };
-  systemReads = withoutData([...SYSTEM, ...EXTRA, ...HOME_READ, ...(tex.root ? [tex.root] : []), ...(tex.varDir ? [tex.varDir] : [])]);
+  systemReads = without([...SYSTEM, ...EXTRA, ...HOME_READ, ...toolDirs(), ...(tex.root ? [tex.root] : []), ...(tex.varDir ? [tex.varDir] : [])]);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-sandbox-'));
   try {
     for (const name of ['open', 'closed']) {
       fs.mkdirSync(path.join(dir, name));
       fs.writeFileSync(path.join(dir, name, 'f'), 'readable');
     }
-    const cat = (name) => spawnSync('perl', [...launcherArgs([...systemReads, path.join(dir, 'open')], []), 'cat', path.join(dir, name, 'f')], { encoding: 'utf8', timeout: 10_000 });
-    const allowed = cat('open');
-    if (allowed.status !== 0 || allowed.stdout !== 'readable') {
-      return (state = { mode: MODE, available: false, error: String(allowed.error || allowed.stderr || `exit ${allowed.status}`).trim().split('\n')[0].replace(/^Aldine sandbox: /, '') });
-    }
-    if (cat('closed').stdout.includes('readable')) return (state = { mode: MODE, available: false, error: 'the kernel accepts the policy and does not enforce it' });
-    return (state = { mode: MODE, available: true });
+    const confined = (...cmd) => spawnSync('perl', [...launcherArgs([...systemReads, path.join(dir, 'open')], []), ...cmd], { ...opts, cwd: '/' });
+    const why = (r) => String(r.error || r.stderr || r.signal || `exit ${r.status}`).trim().split('\n')[0].replace(/^Aldine sandbox: /, '');
+    const allowed = confined('cat', path.join(dir, 'open', 'f'));
+    const refused = confined('cat', path.join(dir, 'closed', 'f'));
+    const latexmk = whereis('latexmk') ? confined('latexmk', '--version') : { status: 0 };
+    for (const r of [allowed, refused, latexmk]) if (r.error || r.signal) return { ...no(why(r)), undecided: true };
+    if (allowed.status !== 0 || allowed.stdout !== 'readable') return no(why(allowed));
+    if (refused.status === 0 || refused.stdout.includes('readable')) return no('the kernel accepts the policy and does not enforce it');
+    if (latexmk.status !== 0) return no(`latexmk does not start confined (${why(latexmk)}): name the folders it needs in COMPILE_SANDBOX_READ`);
+    return { mode: MODE, available: true, abi };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -100,9 +135,14 @@ function status() {
 
 const REFUSED = 'This compiler cannot keep projects apart on this server, and COMPILE_SANDBOX=require forbids typesetting without that';
 
-function onPath(cmd) {
-  if (cmd.includes('/')) return true;
-  return (process.env.PATH || '').split(path.delimiter).some((d) => { try { fs.accessSync(path.join(d, cmd), fs.constants.X_OK); return true; } catch { return false; } });
+/** The file a command name runs, or null when it is not installed. */
+function whereis(cmd) {
+  if (cmd.includes('/')) return cmd;
+  for (const d of (process.env.PATH || '').split(path.delimiter)) {
+    const at = path.join(d, cmd);
+    try { fs.accessSync(at, fs.constants.X_OK); return at; } catch { /* the next folder */ }
+  }
+  return null;
 }
 
 /**
@@ -117,7 +157,7 @@ function command(cmd, args, { read = [], write = [] } = {}) {
     if (s.mode === 'require') throw new Error(`${REFUSED} (${s.error})`);
     return [cmd, args];
   }
-  if (!onPath(cmd)) return [cmd, args];
+  if (!whereis(cmd)) return [cmd, args];
   return ['perl', [...launcherArgs([...systemReads, ...read], write), cmd, ...args]];
 }
 
@@ -150,20 +190,19 @@ function runEnv(dir) {
 /**
  * TEXMFVAR for a project: LuaLaTeX's font cache and generated bitmap fonts,
  * kept in the project's output directory so that the next run finds them.
- * It starts as a copy of the image's font database, which takes LuaLaTeX
+ * LuaLaTeX's starts as a copy of the image's, whose font database takes
  * about 12 s to build.
  */
-function texmfVar(outAbs) {
+function texmfVar(outAbs, lua) {
   if (!status().available) return {};
-  const name = `.texmf-var-${path.basename(tex.root) || 'tex'}`;
-  const dir = path.join(outAbs, name);
-  if (!fs.existsSync(dir)) {
-    const tmp = fs.mkdtempSync(path.join(outAbs, `${name}.`));
-    try {
-      const seed = path.join(tex.varDir, 'luatex-cache');
-      if (tex.varDir && fs.existsSync(seed)) fs.cpSync(seed, path.join(tmp, 'luatex-cache'), { recursive: true });
-    } catch { /* an unreadable seed costs the time to build the database */ }
-    try { fs.renameSync(tmp, dir); } catch (e) { fs.rmSync(tmp, { recursive: true, force: true }); if (!fs.existsSync(dir)) throw e; }
+  const dir = path.join(outAbs, `.texmf-var-${path.basename(tex.root) || 'tex'}`);
+  fs.mkdirSync(dir, { recursive: true });
+  const seed = path.join(tex.varDir || '/nonexistent', 'luatex-cache');
+  const cache = path.join(dir, 'luatex-cache');
+  if (lua && !fs.existsSync(cache) && fs.existsSync(seed)) {
+    const tmp = fs.mkdtempSync(path.join(dir, 'seed.'));
+    // Whole or not at all; without it the only cost is the time to build one.
+    try { fs.cpSync(seed, tmp, { recursive: true }); fs.renameSync(tmp, cache); } catch { fs.rmSync(tmp, { recursive: true, force: true }); }
   }
   return { TEXMFVAR: dir };
 }
@@ -177,7 +216,7 @@ function texmfVar(outAbs) {
  * It also takes in fonts the operator mounted.
  */
 function warmFonts() {
-  if (!status().available || !onPath('xelatex')) return;
+  if (!status().available || !whereis('xelatex')) return;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-fonts-'));
   const done = () => fs.rmSync(dir, { recursive: true, force: true });
   fs.writeFileSync(path.join(dir, 'w.tex'), '\\documentclass{article}\\usepackage{fontspec}\\begin{document}x\\end{document}\n');
@@ -186,4 +225,4 @@ function warmFonts() {
   child.on('close', done);
 }
 
-module.exports = { warmFonts, command, status, openRun, closeRun, runEnv, texmfVar, withoutData };
+module.exports = { warmFonts, command, status, openRun, closeRun, runEnv, texmfVar, without };

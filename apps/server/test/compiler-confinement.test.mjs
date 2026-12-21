@@ -1,7 +1,7 @@
 /**
  * Typesets are confined to their project by the kernel (apps/compiler/sandbox.js).
  *
- * - withoutData leaves the data directory out of every path a run may read
+ * - `without` leaves the data directory out of every path a run may read
  *   (runs everywhere).
  * - On Linux with Landlock, the real compiler with a hostile stand-in for
  *   latexmk: it cannot read, list or write another project, nor make a link
@@ -27,7 +27,7 @@ const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-confin
 const dataDir = path.join(tmp, 'data');
 const children = [];
 delete process.env.COMPILE_SANDBOX;
-const { withoutData, status } = createRequire(import.meta.url)(path.join(compiler, 'sandbox.js'));
+const { without, status } = createRequire(import.meta.url)(path.join(compiler, 'sandbox.js'));
 
 const freePort = () => new Promise((resolve) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); }); });
 async function start(env) {
@@ -60,11 +60,14 @@ try {
   const tree = path.join(tmp, 'tree');
   for (const d of ['srv/data/projects', 'srv/app/lib', 'usr']) fs.mkdirSync(path.join(tree, d), { recursive: true });
   const data = path.join(tree, 'srv/data');
-  eq(withoutData([path.join(tree, 'usr')], data), [path.join(tree, 'usr')], 'a path beside the data directory stays');
-  eq(withoutData([tree], data).sort(), [path.join(tree, 'srv/app'), path.join(tree, 'usr')], 'a path that holds the data directory becomes its other entries');
-  eq(withoutData([data, path.join(data, 'projects')], data), [], 'the data directory and what is in it are dropped');
+  eq(without([path.join(tree, 'usr')], [data]), [path.join(tree, 'usr')], 'a path beside the data directory stays');
+  eq(without([tree], [data]).sort(), [path.join(tree, 'srv/app'), path.join(tree, 'usr')], 'a path that holds the data directory becomes its other entries');
+  eq(without([data, path.join(data, 'projects')], [data]), [], 'the data directory and what is in it are dropped');
   fs.symlinkSync(data, path.join(tree, 'usr/link'));
-  eq(withoutData([path.join(tree, 'usr/link'), path.join(tree, 'missing')], data), [], 'so are a link to it and a missing path');
+  eq(without([path.join(tree, 'usr/link'), path.join(tree, 'missing')], [data]), [], 'so are a link to it and a missing path');
+
+  // ---- a misspelt setting stops the service instead of meaning auto ----
+  await start({ COMPILE_SANDBOX: 'required' }).then(() => check(false, 'an unknown COMPILE_SANDBOX must not start'), (e) => check(/exited early/.test(e.message), `it does not start (got ${e.message})`));
 
   const victim = project('victim', 'VICTIM-SECRET\n');
   const mine = project('mine', 'MINE\n');
@@ -72,6 +75,7 @@ try {
   fs.mkdirSync(bin);
   // Each line of its output says what worked.
   fs.writeFileSync(path.join(bin, 'latexmk'), `#!/bin/sh
+[ "$1" = --version ] && exit 0
 cat '${victim}/main.tex' ../victim/main.tex 2>/dev/null
 ls '${dataDir}/projects' 2>/dev/null | sed 's/^/LISTED /'
 (echo x > '${victim}/planted') 2>/dev/null && echo PLANTED
@@ -103,7 +107,13 @@ exit 1
     console.log(`compiler-confinement: path rules and require PASSED; confined runs SKIPPED (${status().error})`);
   } else {
     const c = await start({ PATH, COMPILE_SANDBOX_READ: bin });
-    eq((await c.health()).sandbox, { mode: 'auto', available: true }, '/health reports the confinement');
+    const { abi, ...confined } = (await c.health()).sandbox;
+    eq(confined, { mode: 'auto', available: true }, '/health reports the confinement');
+    check(abi >= 1, `and the kernel's Landlock version (got ${abi})`);
+    for (const dir of ['projects', 'projects/', './projects', 'worktrees', 'worktrees/mine', 'submission-work', 'changes-work', 'template-previews', 'projects/mine/sub']) {
+      const { status: code, body } = await c.compile(dir);
+      eq([code, /not a project folder/.test(body.error)], [400, true], `${dir} is not one project's folder (got ${body.error})`);
+    }
     for (const run of ['first', 'second']) {
       const { status: code, body } = await c.compile('projects/mine');
       eq(code, 200, `${run} run answers (${body.error ?? ''})`);

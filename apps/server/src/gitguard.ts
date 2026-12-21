@@ -16,7 +16,7 @@ import { config } from './config.js';
  *   the repository's, and git hands it to the git processes it starts.
  * - assertGitSafe refuses a repository whose config holds a key outside
  *   CONFIG_KEYS, whose hooks folder holds an executable that is not a
- *   sample, or whose `.git` points anywhere but its own folder. Templated
+ *   sample, or whose `.git` points anywhere but its own project's. Templated
  *   keys (filter.<driver>.clean, diff.<driver>.textconv, include.path,
  *   core.worktree, ...) cannot be pinned on the command line; this is what
  *   keeps them out.
@@ -144,6 +144,13 @@ export function gitDirIssue(dir: string): string | null {
     if (path.dirname(gitDir) !== path.join(commonDir, 'worktrees') || path.basename(commonDir) !== '.git' || !within(commonDir, data)) {
       return '.git names a folder that is not a worktree of a project';
     }
+    // Only a branch folder, worktrees/<id>/<branch>, has a .git file, and only
+    // for its own project: a rewritten one would show another project's history.
+    const [kind, id, , ...deeper] = path.relative(data, top).split(path.sep);
+    if (kind !== 'worktrees' || !id || deeper.length || commonDir !== path.join(data, 'projects', id, '.git')) return '.git names another project';
+    let back = '';
+    try { back = fs.readFileSync(path.join(gitDir, 'gitdir'), 'utf8').trim(); } catch { /* refused below */ }
+    if (!back || real(path.resolve(gitDir, back)) !== dotGit) return '.git names another branch';
   }
   return configIssue(path.join(commonDir, 'config')) ?? hooksIssue(path.join(commonDir, 'hooks'));
 }

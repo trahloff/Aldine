@@ -50,6 +50,11 @@ while (@ARGV) {
   elsif ($a eq '--write') { push @rules, [$v, $WRITE, 0] }
   else { fail("unknown option $a") }
 }
+if ($arch && $arch eq 'abi') {    # --arch abi: print the kernel's Landlock version, 0 without it
+  my $v = syscall($CREATE_RULESET, 0, 0, 1);
+  print $v < 0 ? 0 : $v, "\n";
+  exit 0;
+}
 fail('no program') unless @ARGV;
 my $nr = $NR{$arch // ''} or fail('not available on this processor');
 

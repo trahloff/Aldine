@@ -12,8 +12,10 @@ A typeset can
 - read and write its own project, and a home and temporary folder of its own
   that are deleted afterwards.
 
-It cannot open, list or change another project's files, make symbolic links,
-or, on Linux 6.7 and later, open TCP connections. LuaLaTeX's font cache is
+It cannot open or list another project's files, write to them, or make
+symbolic links. Linux 6.7 and later also refuses it every TCP connection, the
+compiler's own port included; use such a kernel when people who do not trust
+each other share a server. LuaLaTeX's font cache is
 kept per project, in `.aldine-out`.
 
 ## Is it on?
@@ -57,8 +59,15 @@ give each group its own server.
 colons: fonts or a texmf tree mounted outside `/usr`, `/etc`, `/opt` and
 `/var/lib`. The data folder is never included.
 
+Running the compiler from a checkout, without the image: biber as TeX Live
+ships it unpacks itself into the temporary folder and runs from there, which
+is refused. Set `COMPILE_SANDBOX=off` if you work alone, or use the image.
+
 ## What it does not cover
 
+- The kernel does not check changes to a file's timestamps and permissions,
+  and before Linux 6.2 not truncation either. TeX offers a document no way to
+  truncate a file, and either needs the other project's id.
 - Whether a file exists, and its size and date, can still be asked for by
   its exact path. Project ids are random and cannot be listed.
 - People with access to the same project share it: a collaborator's document

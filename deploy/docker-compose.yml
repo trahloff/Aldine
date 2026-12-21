@@ -39,6 +39,10 @@ services:
 
   compiler:
     image: ghcr.io/trahloff/aldine-compiler:${ALDINE_VERSION:-1.27.3}${ALDINE_TEXLIVE:-}
+    # Keeps each typeset inside its own project where the kernel can; `require`
+    # in .env refuses to typeset where it cannot (docs/SANDBOX.md).
+    environment:
+      COMPILE_SANDBOX: ${COMPILE_SANDBOX:-auto}
     volumes:
       - aldine-data:/data
     # Hardening: no external egress (internal network), drop all Linux caps, no

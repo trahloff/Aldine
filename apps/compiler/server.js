@@ -10,7 +10,7 @@
  *     ends that directory's running or waiting typesets, which answer stopped: true
  *   GET  /health   -> { ok: true, texlive: { release: '2026' | 'unknown', scheme: 'full' | 'medium' | 'unknown' },
  *                        thumbnails: 'gs' | 'pdftoppm' | 'none',
- *                        sandbox: { mode, available, error? },
+ *                        sandbox: { mode, available, abi?, error? },
  *                        latexindent: { available: true, version } | { available: false, error } }
  *   GET  /catalog  -> { ok, generatedAt, classes: [{ id, cls, kind, license, sample }] }
  *   POST /format   { text, indent?, ext? } -> { ok, text } | { ok: false, reason, error }  (format.js)
@@ -365,12 +365,19 @@ function stopJobs(absDir) {
   return set.size;
 }
 
+/** Folders of DATA_DIR that hold projects or copies of them, and how far below each one lies. */
+const PROJECT_DEPTH = { projects: [1], worktrees: [2], 'submission-work': [1], 'changes-work': [1, 2], 'template-previews': [1] };
+
 /** DATA_DIR/<projectDir>, a directory strictly inside DATA_DIR; anything else is refused. */
 function projectRoot(projectDir) {
   if (typeof projectDir !== 'string' || !projectDir || projectDir.includes('..') || path.isAbsolute(projectDir) || projectDir.includes('\0')) throw new Error('invalid projectDir');
   const root = path.resolve(DATA_DIR);
   const absDir = path.resolve(root, projectDir);
   if (!absDir.startsWith(root + path.sep)) throw new Error('projectDir escapes DATA_DIR');
+  // A run is confined to this folder, so it must be one project's and never
+  // the folder that holds them all.
+  const [kind, ...below] = path.relative(root, absDir).split(path.sep);
+  if (Object.hasOwn(PROJECT_DEPTH, kind) && !PROJECT_DEPTH[kind].includes(below.length)) throw new Error('projectDir is not a project folder');
   return absDir;
 }
 
@@ -626,7 +633,7 @@ async function compileInner(body, job) {
   // stays unset, so \today and \time are the typeset's own). LuaTeX takes \year, \today and \time
   // from SOURCE_DATE_EPOCH whatever FORCE_SOURCE_DATE says, so it does not get it.
   const epoch = engine !== 'lualatex' && Number.isInteger(body.sourceDateEpoch) && body.sourceDateEpoch > 0 && body.sourceDateEpoch < 2 ** 33 ? { SOURCE_DATE_EPOCH: String(body.sourceDateEpoch) } : {};
-  const texmfVar = sandbox.texmfVar(outAbs);
+  const texmfVar = sandbox.texmfVar(outAbs, engine === 'lualatex');
   const latexmk = (force) => run(...sandbox.command('latexmk', mkArgs(force), { write: [absDir, ...(job.runDir ? [job.runDir] : [])] }), runOpts, TIMEOUT_MS, job);
   const optsFor = (withFormat) => {
     const env = { ...process.env, ...sandbox.runEnv(job.runDir), ...texmfVar, max_print_line: '10000', ...(withFormat ? pre.env : {}) };
