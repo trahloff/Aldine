@@ -3808,6 +3808,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           guest: asGuest,
           authEnabled,
           canComment: !noComments,
+          canEdit: !locked,
           canManageSharing,
           memoryFiles: MEMORY_FILES.filter((f) => files.some((x) => x.path === f)),
           references: pluginPanels.some((p) => p.id === 'plugin:references') && files.some((f) => /\.bib$/i.test(f.path)),
