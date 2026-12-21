@@ -1,5 +1,40 @@
+import type { APIRequestContext, Page } from '@playwright/test';
 import { test, expect } from '../fixtures';
 import { createProject, openProject, cleanup, openPluginTab } from './helpers';
+
+const doc = (body: string, preamble = '') => `\\documentclass{article}\n${preamble}\\begin{document}\n${body}\\end{document}\n`;
+const BROKEN = doc('\\thisisnotacommand\nHello world.\n');
+const putMain = async (request: APIRequestContext, id: string, content: string) => {
+  const res = await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content } });
+  expect(res.ok()).toBeTruthy();
+};
+const readMain = async (request: APIRequestContext, id: string) => (await request.get(`/api/projects/${id}/file?branch=main&path=main.tex`)).text();
+
+type Fix = { file: string; find: string; replace: string; note?: string };
+/** Answers each diagnosis from `answers`, the last one again once they run out. */
+async function stubDiagnosis(page: Page, ...answers: Array<{ explanation: string; fixes: Fix[] }>) {
+  const calls = { count: 0 };
+  await page.route('**/api/projects/*/ai/fix', (route) => route.fulfill({ json: answers[Math.min(calls.count++, answers.length - 1)] }));
+  return calls;
+}
+const stubAutoFix = (page: Page) => page.route('**/api/ai/status', async (route) => {
+  const res = await route.fetch();
+  await route.fulfill({ response: res, json: { ...(await res.json()), autoFix: true } });
+});
+/** Clicks Typeset and waits for that run's answer. */
+async function typesetAndWait(page: Page) {
+  const done = page.waitForResponse((r) => r.request().method() === 'POST' && /\/compile(\?|$)/.test(r.url()), { timeout: 120_000 });
+  await page.getByTestId('typeset-button').click();
+  await done;
+}
+async function openAndDiagnose(page: Page, id: string) {
+  await openProject(page, id);
+  await page.getByTestId('typeset-button').click();
+  await expect(page.getByTestId('pdf-status')).toContainText(/error/i, { timeout: 120_000 });
+  await openPluginTab(page, 'aifix');
+  await page.getByTestId('aifix-diagnose').click();
+  await expect(page.getByTestId('aifix-explanation')).toBeVisible({ timeout: 20_000 });
+}
 
 /** Runs against the mock Anthropic API (tests/mock-zotero.mjs serves /v1/messages). */
 test.describe('AI error fix (plugin)', () => {
@@ -186,7 +221,7 @@ test.describe('AI error fix (plugin)', () => {
       await expect(page.getByTestId('aifix-apply-2')).toBeDisabled();
 
       // the auto-typeset after Apply finds an error the diagnosis never saw
-      await expect(page.getByTestId('aifix-stale')).toContainText('The errors changed after your fix', { timeout: 120_000 });
+      await expect(page.getByTestId('aifix-stale')).toContainText('errors this diagnosis does not cover', { timeout: 120_000 });
       await expect(page.getByTestId('aifix-rediagnose')).toBeVisible();
       await expect(page.getByTestId('aifix-apply-1')).toBeEnabled();
 
@@ -218,14 +253,217 @@ test.describe('AI error fix (plugin)', () => {
       await page.getByTestId('aifix-diagnose').click();
 
       await expect(page.getByTestId('aifix-ins-0')).toHaveText(`+ ${long}`, { timeout: 20_000 });
-      await expect(page.getByTestId('aifix-long-0')).toContainText('Scroll the boxes');
+      await expect(page.getByTestId('aifix-long-0')).toContainText('Scroll the box to read all of it');
       // capped and scrollable, not cut
       expect(await page.getByTestId('aifix-ins-0').evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+      // the box that scrolls can be reached and is named; the short one is no tab stop
+      await expect(page.getByRole('group', { name: 'Fix 1: text added to main.tex' })).toHaveAttribute('tabindex', '0');
+      const removed = page.getByRole('group', { name: 'Fix 1: text removed from main.tex' });
+      await expect(removed).toBeVisible();
+      expect(await removed.getAttribute('tabindex')).toBeNull();
 
       await page.getByTestId('aifix-apply-0').click();
       await expect(page.getByTestId('aifix-apply-0')).toContainText('Applied', { timeout: 10_000 });
       const file = await request.get(`/api/projects/${id}/file?branch=main&path=main.tex`);
       expect(await file.text()).toContain(long);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('a proposal that fits its box has no scroll note and no tab stop', async ({ page, request }) => {
+    const id = await createProject(request, 'AI Fix Fits');
+    try {
+      await putMain(request, id, BROKEN);
+      const nine = Array.from({ length: 9 }, (_, i) => `l${i}`).join('\n');
+      await stubDiagnosis(page, { explanation: 'x', fixes: [{ file: 'main.tex', find: '\\thisisnotacommand', replace: nine }] });
+      await openAndDiagnose(page, id);
+      const box = page.getByTestId('aifix-ins-0');
+      await expect(box).toBeVisible();
+      expect(await box.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(false);
+      await expect(page.getByTestId('aifix-long-0')).toBeHidden();
+      expect(await box.getAttribute('tabindex')).toBeNull();
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('a proposal whose text appears more than once cannot be applied', async ({ page, request }) => {
+    const id = await createProject(request, 'AI Fix Twice');
+    try {
+      const twice = doc('Same words.\n\\thisisnotacommand\nSame words.\nOnly once.\n');
+      await putMain(request, id, twice);
+      await stubDiagnosis(page, { explanation: 'x', fixes: [
+        { file: 'main.tex', find: 'Same words.', replace: 'Other words.' },
+        { file: 'main.tex', find: 'Only once.', replace: 'Changed.' },
+      ] });
+      await openAndDiagnose(page, id);
+      await expect(page.getByTestId('aifix-many-0')).toContainText('appears more than once in main.tex');
+      await expect(page.getByTestId('aifix-apply-0')).toBeDisabled();
+      await expect(page.getByTestId('aifix-apply-1')).toBeEnabled();
+
+      // a second match that arrives after the last check is found by Apply
+      // itself; the typesets that would recheck the cards never answer
+      await page.route(/\/compile(\?|$)/, () => {});
+      const now = `${twice}Only once.\n`;
+      await putMain(request, id, now);
+      await page.getByTestId('aifix-apply-1').click();
+      await expect(page.getByTestId('aifix-many-1')).toBeVisible();
+      await expect(page.getByTestId('aifix-apply-1')).toBeDisabled();
+      expect(await readMain(request, id)).toBe(now);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('auto-fix leaves proposals that can still be applied, and Diagnose again replaces them', async ({ page, request }) => {
+    const id = await createProject(request, 'AI Fix Auto Several');
+    try {
+      await putMain(request, id, doc('\\mybadmacro\nHello world.\n', '\\usepackage{aldinenosuchpackage}\n'));
+      await stubAutoFix(page);
+      const macro = { file: 'main.tex', find: '\\mybadmacro\n', replace: '' };
+      const calls = await stubDiagnosis(page,
+        { explanation: 'First diagnosis.', fixes: [{ file: 'main.tex', find: '\\usepackage{aldinenosuchpackage}\n', replace: '' }, macro] },
+        { explanation: 'Second diagnosis.', fixes: [macro] });
+      await openProject(page, id);
+      await page.getByTestId('typeset-button').click();
+      await expect(page.getByTestId('aifix-explanation')).toHaveText('First diagnosis.', { timeout: 120_000 });
+      await page.getByTestId('aifix-apply-0').click();
+      await expect(page.getByTestId('aifix-stale')).toBeVisible({ timeout: 120_000 });
+      await page.waitForTimeout(3_500); // two of the panel's 1.5 s checks
+      expect(calls.count).toBe(1);
+      await expect(page.getByTestId('aifix-apply-1')).toBeEnabled();
+
+      await page.getByTestId('aifix-rediagnose').click();
+      await expect(page.getByTestId('aifix-explanation')).toHaveText('Second diagnosis.');
+      await expect(page.getByTestId('aifix-stale')).toHaveCount(0);
+      expect(calls.count).toBe(2);
+
+      await page.getByTestId('aifix-apply-0').click();
+      await expect(page.getByTestId('pdf-status')).toContainText('Typeset in', { timeout: 120_000 });
+      expect(calls.count).toBe(2);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('auto-fix does not diagnose the errors from before the last fix', async ({ page, request }) => {
+    const id = await createProject(request, 'AI Fix Auto Last');
+    try {
+      await putMain(request, id, doc('\\mybadmacro\nHello world.\n', '\\usepackage{aldinenosuchpackage}\n'));
+      await stubAutoFix(page);
+      const calls = await stubDiagnosis(page, { explanation: 'x', fixes: [
+        { file: 'main.tex', find: '\\usepackage{aldinenosuchpackage}\n', replace: '' },
+        { file: 'main.tex', find: '\\mybadmacro\n', replace: '' },
+      ] });
+      await openProject(page, id);
+      await page.getByTestId('typeset-button').click();
+      await page.getByTestId('aifix-apply-0').click({ timeout: 120_000 });
+      await expect(page.getByTestId('aifix-stale')).toBeVisible({ timeout: 120_000 });
+      // a typeset slower than two of the panel's checks
+      await page.route(/\/compile(\?|$)/, async (route) => { await new Promise((r) => setTimeout(r, 4_000)); await route.continue(); });
+      await page.getByTestId('aifix-apply-1').click();
+      await expect(page.getByTestId('pdf-status')).toContainText('Typeset in', { timeout: 120_000 });
+      expect(calls.count).toBe(1);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('a proposal can be applied again once its text is back, and the note follows the errors', async ({ page, request }) => {
+    const id = await createProject(request, 'AI Fix Restored');
+    try {
+      await putMain(request, id, BROKEN);
+      await stubDiagnosis(page, { explanation: 'x', fixes: [{ file: 'main.tex', find: 'Hello world.', replace: 'Hello.' }] });
+      await openAndDiagnose(page, id);
+      const apply = page.getByTestId('aifix-apply-0');
+      await expect(apply).toBeEnabled();
+
+      // same error throughout: only the proposal's text goes and comes back
+      await putMain(request, id, doc('\\thisisnotacommand\nBye.\n'));
+      await typesetAndWait(page);
+      await expect(page.getByTestId('aifix-gone-0')).toBeVisible();
+      await expect(apply).toBeDisabled();
+      await expect(page.getByTestId('aifix-stale')).toHaveCount(0);
+      await putMain(request, id, BROKEN);
+      await typesetAndWait(page);
+      await expect(page.getByTestId('aifix-gone-0')).toHaveCount(0);
+      await expect(apply).toBeEnabled();
+
+      // another error made by hand, then undone
+      await putMain(request, id, doc('Hello world.\n', '\\usepackage{aldinenosuchpackage}\n'));
+      await typesetAndWait(page);
+      await expect(page.getByTestId('aifix-stale')).toContainText('The last typeset found errors this diagnosis does not cover');
+      await putMain(request, id, BROKEN);
+      await typesetAndWait(page);
+      await expect(page.getByTestId('aifix-stale')).toHaveCount(0);
+      await expect(apply).toBeEnabled();
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('a slow older check does not overwrite a newer one', async ({ page, request }) => {
+    const id = await createProject(request, 'AI Fix Slow Check');
+    try {
+      await putMain(request, id, BROKEN);
+      await stubDiagnosis(page, { explanation: 'x', fixes: [{ file: 'main.tex', find: 'Hello world.', replace: 'Hello.' }] });
+      await openAndDiagnose(page, id);
+      await page.waitForTimeout(1_000); // the check that follows the diagnosis
+      let reads = 0;
+      let release = () => {};
+      const held = new Promise<void>((r) => { release = r; });
+      await page.route(/\/api\/projects\/[^/]+\/file\?.*path=main\.tex/, async (route) => {
+        if (++reads > 1) return route.continue();
+        await held;
+        await route.fulfill({ body: 'an old copy without the text' });
+      });
+      await typesetAndWait(page);
+      await expect.poll(() => reads).toBe(1);
+      await typesetAndWait(page);
+      await expect.poll(() => reads).toBeGreaterThan(1);
+      const late = page.waitForResponse(async (r) => r.url().includes('path=main.tex') && (await r.text()).startsWith('an old copy'));
+      release();
+      await late;
+      await page.waitForTimeout(500);
+      await expect(page.getByTestId('aifix-apply-0')).toBeEnabled();
+      await expect(page.getByTestId('aifix-gone-0')).toHaveCount(0);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('a proposal with an empty find is not offered', async ({ page, request }) => {
+    const id = await createProject(request, 'AI Fix Empty');
+    try {
+      await putMain(request, id, BROKEN);
+      await stubDiagnosis(page, { explanation: 'x', fixes: [
+        { file: 'main.tex', find: '', replace: 'Inserted at the top' },
+        { file: 'main.tex', find: '\\thisisnotacommand', replace: '' },
+      ] });
+      await openAndDiagnose(page, id);
+      await expect(page.getByTestId('aifix-del-0')).toHaveText('- \\thisisnotacommand');
+      await expect(page.getByTestId('aifix-apply-1')).toHaveCount(0);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('Apply keeps an edit someone else saves between its read and its write', async ({ page, request }) => {
+    const id = await createProject(request, 'AI Fix Conflict');
+    try {
+      await putMain(request, id, BROKEN);
+      await stubDiagnosis(page, { explanation: 'x', fixes: [{ file: 'main.tex', find: '\\thisisnotacommand\n', replace: '' }] });
+      await openAndDiagnose(page, id);
+      let writes = 0;
+      await page.route(/\/api\/projects\/[^/]+\/file$/, async (route) => {
+        if (route.request().method() === 'PUT' && ++writes === 1) await putMain(request, id, BROKEN.replace('Hello world.', 'Hello from a co-author.'));
+        await route.continue();
+      });
+      await page.getByTestId('aifix-apply-0').click();
+      await expect(page.getByTestId('aifix-apply-0')).toContainText('Applied');
+      expect(writes).toBe(2);
+      expect(await readMain(request, id)).toBe(doc('Hello from a co-author.\n'));
     } finally {
       await cleanup(request, id);
     }

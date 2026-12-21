@@ -76,8 +76,9 @@ to run, nothing to babysit.
   `OPENAI_API_KEY`, or `ANTHROPIC_API_KEY` on the server to enable (that
   precedence order if several are set; `ALDINE_AI_MODEL` overrides the model).
   With `ALDINE_AI_AUTOFIX=1` a typeset someone asks for that fails runs the
-  diagnosis without a click, once per new error (auto-typeset runs never do). The key stays server-side and never reaches the browser. Unset the key and
-  Aldine is a 100% AI-free editor.
+  diagnosis without a click, once per new error, unless fixes from the last one can still be applied
+  (auto-typeset runs never do). The key stays server-side and never reaches
+  the browser. Unset the key and Aldine is a 100% AI-free editor.
 - **Find and cite papers without leaving the editor**: search the literature
   by title or author (OpenAlex), or paste a DOI / arXiv id — one click appends
   the BibTeX and inserts the `\cite` (no account, free public APIs).
