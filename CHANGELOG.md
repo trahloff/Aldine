@@ -7,6 +7,28 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ## [Unreleased]
 
+### Fixed
+- AI fix: applying one proposal no longer clears the others when the typeset
+  after it shows different errors. Each remaining proposal is checked against
+  the file after every typeset and can be applied while the text it replaces
+  is there exactly once; otherwise it says that the text is missing or appears
+  more than once. A note says when the last typeset found errors the diagnosis
+  does not cover, with **Diagnose again**. With `ALDINE_AI_AUTOFIX=1` the
+  automatic diagnosis waits while a proposal can still be applied.
+- AI fix: a proposal shows the whole change in a scrolling box instead of its
+  first 200 characters, with a note when a box has to be scrolled; Apply never
+  writes text the panel did not show.
+- AI fix: Apply no longer changes the first of several matching places, no
+  longer overwrites an edit a collaborator makes at the same moment, and a
+  proposal with nothing to find is dropped instead of being inserted at the
+  top of the file.
+- AI fix: switching branches while a fix was being applied could write the
+  whole file of the branch you left over the same file on the branch you
+  opened. A fix is now read from and written to the branch it was made for,
+  and a diagnosis does not follow you to another branch.
+- AI fix: a proposal for a file the project does not have says so instead of
+  offering Apply, and keyboard focus stays in the panel after Apply.
+
 ## [1.28.0] — 2026-12-21
 
 ### Added
@@ -190,26 +212,6 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   A project behind an address link still stays off the list of everyone who
   never opened it. A token scoped to projects lists each of them you can
   still open; one scoped to a link-shared project used to list nothing.
-- AI fix: applying one proposal no longer clears the others when the typeset
-  after it shows different errors. Each remaining proposal is checked against
-  the file after every typeset and can be applied while the text it replaces
-  is there exactly once; otherwise it says that the text is missing or appears
-  more than once. A note says when the last typeset found errors the diagnosis
-  does not cover, with **Diagnose again**. With `ALDINE_AI_AUTOFIX=1` the
-  automatic diagnosis waits while a proposal can still be applied.
-- AI fix: a proposal shows the whole change in a scrolling box instead of its
-  first 200 characters, with a note when a box has to be scrolled; Apply never
-  writes text the panel did not show.
-- AI fix: Apply no longer changes the first of several matching places, no
-  longer overwrites an edit a collaborator makes at the same moment, and a
-  proposal with nothing to find is dropped instead of being inserted at the
-  top of the file.
-- AI fix: switching branches while a fix was being applied could write the
-  whole file of the branch you left over the same file on the branch you
-  opened. A fix is now read from and written to the branch it was made for,
-  and a diagnosis does not follow you to another branch.
-- AI fix: a proposal for a file the project does not have says so instead of
-  offering Apply, and keyboard focus stays in the panel after Apply.
 - Onboarding tour: each card now sits next to what it explains instead of
   over the PDF's header. A toolbar button's card goes right below the PDF's
   header, also where the PDF is narrower than the card; a sidebar tab's
