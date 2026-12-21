@@ -107,7 +107,9 @@ export function placeCard(t: Box, w: number, h: number, vw: number, vh: number, 
     // outweighs everything; then a bar of controls, the text, a toast
     const sum = (bs: Box[]) => bs.reduce((s, c) => s + share(c), 0);
     const straddles = roomy && meets(box, rect) && (box.left < rect.left || box.right > rect.right || box.top < rect.top || box.bottom > rect.bottom);
-    const cost = (big ? (meets(box, rect) ? 5e3 : 0) + (straddles ? 5e5 : 0) + sum(areas.inside) * 5e4 : meets(box, rect) ? 1e6 : 0) + share(about) * 1e5
+    // on a large target every spot may cover some of what it holds: that never makes a bar the better place
+    const onBar = big && areas.controls.some((c) => meets(box, c));
+    const cost = (big ? (meets(box, rect) ? 5e3 : 0) + (straddles ? 5e5 : 0) + (onBar ? 1e6 : 0) + sum(areas.inside) * 5e4 : meets(box, rect) ? 1e6 : 0) + share(about) * 1e5
       + sum(areas.controls) * 5e4 + share(areas.text) * 1e4 + share(areas.toasts) * 1e3
       // among equals, the spot nearest the target
       + gap / 10;

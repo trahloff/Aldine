@@ -97,6 +97,15 @@ describe('placeCard, where room is short', () => {
       expect(c.left >= ring.left && c.right <= ring.right, `scrolled by ${scrolled}`).toBe(true);
     }
   });
+  it('keeps off Home’s bar even where every free part of the shelf is taken', () => {
+    const bar: Box = { left: 0, top: 0, right: VW, bottom: 52 };
+    for (const scrolled of [150, 200, 300]) {
+      const shelf: Box = { left: 136, top: 194 - scrolled, right: 1304, bottom: 3000 - scrolled };
+      // sheets edge to edge from just below the bar: a spot half on the bar covers less of them
+      const inside: Box[] = [{ left: 136, top: 60, right: 1304, bottom: VH }];
+      expect(meets(card(placeCard(shelf, W, H, VW, VH, { ...NO_AREAS, controls: [bar], inside })), bar), `scrolled by ${scrolled}`).toBe(false);
+    }
+  });
 });
 
 describe('connector', () => {
