@@ -1772,6 +1772,8 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .panel__code { margin: 0; font-family: var(--font-mono); font-size: var(--text-xs); line-height: var(--lh-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
 .panel__code--del { color: var(--error); }
 .panel__code--ins { color: var(--ok-text); }
+/* a proposed change shown whole: long ones scroll inside the card */
+.panel__code--capped { max-height: 160px; overflow-y: auto; }
 /* a two-line row in a panel's list: a reference, a search hit */
 .panel__list { display: flex; flex-direction: column; gap: var(--space-0); margin: 0 calc(var(--space-2) * -1); }
 .panel__item { display: block; width: 100%; min-width: 0; padding: var(--space-1h) var(--space-2); border: 0; border-radius: var(--radius-s); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; flex: none; }

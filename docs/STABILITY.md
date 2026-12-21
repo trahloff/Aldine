@@ -212,8 +212,9 @@ ES module whose default export has `activate(aldine)`. The `aldine` object says
 `version: 1` and has:
 
 - `project`: `id`, `branch`, `activeFile()`, `lastCompile()` (`ok`,
-  `errors`, `log`, and `explicit`: someone asked for that typeset),
-  `refreshFiles()`, `refresh()`, `onFilesChanged(listener)` (called each
+  `errors`, `log`, `explicit`: someone asked for that typeset, and
+  `startedAt`: when this browser asked for it, as `Date.now()`, absent for a
+  run it did not start), `refreshFiles()`, `refresh()`, `onFilesChanged(listener)` (called each
   time the editor re-reads the file list; returns a function that stops it)
 - `editor.insertAtCursor(text)`, `editor.insertCitation(key)` (into the
   citation at the cursor, else a new `\cite{key}`; answers `'inserted'`,

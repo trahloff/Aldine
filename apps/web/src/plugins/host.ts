@@ -38,8 +38,9 @@ export interface PluginErrorsAction {
 
 /** `explicit`: someone asked for this typeset (Typeset, ⌘S, the palette, a
  *  plugin), as opposed to auto-typeset, the run a project opens with, or a
- *  co-author's or an agent's run. */
-type LastCompile = { ok: boolean; errors: Array<{ type: string; line: number | null; message: string; file?: string }>; log: string; explicit: boolean } | null;
+ *  co-author's or an agent's run. `startedAt`: when this browser asked for it
+ *  (Date.now()); absent for a run it did not start. */
+type LastCompile = { ok: boolean; errors: Array<{ type: string; line: number | null; message: string; file?: string }>; log: string; explicit: boolean; startedAt?: number } | null;
 
 /** A command a plugin adds to the editor's command palette. */
 export interface PluginCommand {
