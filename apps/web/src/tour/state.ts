@@ -17,6 +17,8 @@ export interface TourContext {
   remotes?: string[];
   /** Editor: the person may comment (not "Can view", not a showcase). */
   canComment?: boolean;
+  /** Editor: the person may change the files (not "Can view" or "Can review", not a showcase). */
+  canEdit?: boolean;
   /** Editor: Share invites people, not only shows who is in. */
   canManageSharing?: boolean;
   /** Editor: the project memory files at the project's top (docs/PROJECT_MEMORY.md). */

@@ -12,7 +12,7 @@ export interface Areas {
   about: Box | null;
   /** The PDF below its header: the place to go when nothing beside the target is free. */
   pdf: Box | null;
-  /** Bars of controls the card must not hide: the toolbar, the PDF's header. */
+  /** Bars of controls the card must not hide: the toolbar, the PDF's header, Home's bar. */
   controls: Box[];
   /** Toasts on screen. */
   toasts: Box | null;
@@ -61,19 +61,24 @@ export interface Placement { left: number; top: number; far: boolean }
 export function placeCard(t: Box, w: number, h: number, vw: number, vh: number, areas: Areas): Placement {
   const big = isBig(t, vw, vh);
   const rect = ringBox(t, vw, vh);
-  // the 5px menu padding placeMenu allows for on a side placement is added back
-  const outer = { left: rect.left - GAP - 5, right: rect.right + GAP + 5 };
+  // level with the target, but below a bar that ends there: the ring reaches into the toolbar
+  const beside = (x: number): MenuAnchor => ({
+    type: 'point', x,
+    y: areas.controls.reduce((y, c) => (c.left < x + w && x < c.right && c.top <= y && y < c.bottom + GAP ? c.bottom + GAP : y), Math.max(rect.top, GAP)),
+  });
   const anchors: MenuAnchor[] = [
     { type: 'rect', rect, placement: 'bottom-start', gap: GAP },
     { type: 'rect', rect, placement: 'bottom-end', gap: GAP },
-    { type: 'rect', rect, placement: 'right-start', outer },
-    { type: 'point', x: rect.left - GAP - w, y: rect.top },
+    beside(rect.right + GAP),
+    beside(rect.left - GAP - w),
   ];
   const about = areas.about;
-  if (about) anchors.push({ type: 'point', x: about.right + GAP, y: Math.max(rect.top, GAP) });
+  if (about) anchors.push(beside(about.right + GAP));
+  // placeMenu flips a point with no room on its right to its left: these stay put instead
+  const maxX = Math.max(GAP, vw - GAP - w);
   const pdf = areas.pdf;
   if (pdf && pdf.right - pdf.left > 2 * GAP) {
-    const lo = pdf.left + GAP, hi = Math.max(lo, pdf.right - GAP - w);
+    const lo = Math.min(pdf.left + GAP, maxX), hi = Math.min(Math.max(lo, pdf.right - GAP - w), maxX);
     const x = Math.min(hi, Math.max(lo, (rect.left + rect.right) / 2 - w / 2));
     const y = Math.min(Math.max(pdf.top + GAP, rect.top), Math.max(pdf.top + GAP, Math.min(pdf.bottom, vh) - h - GAP));
     anchors.push({ type: 'point', x, y });
@@ -82,10 +87,14 @@ export function placeCard(t: Box, w: number, h: number, vw: number, vh: number, 
   }
   // a free part of a large target: the last resort, lower spots first
   if (big) {
-    const x0 = Math.max(rect.left, 0) + GAP, x1 = Math.min(rect.right, vw) - GAP - w;
+    const x0 = Math.min(Math.max(rect.left, 0) + GAP, maxX), x1 = Math.min(rect.right, vw) - GAP - w;
     const y0 = Math.max(rect.top, 0) + GAP, y1 = Math.min(rect.bottom, vh) - GAP - h;
     for (let y = y1; y >= y0; y -= 24) for (let x = x0; x <= Math.max(x0, x1); x += 24) anchors.push({ type: 'point', x, y });
   }
+
+  // across the edge of a large target the card reads as part of neither side,
+  // so with room inside it is all in or all out
+  const roomy = big && Math.min(rect.right, vw) - Math.max(rect.left, 0) >= w + 2 * GAP;
 
   let best: Placement | null = null;
   let bestCost = Infinity;
@@ -97,7 +106,8 @@ export function placeCard(t: Box, w: number, h: number, vw: number, vh: number, 
     // over the target (a large one only as a last resort) or what it describes
     // outweighs everything; then a bar of controls, the text, a toast
     const sum = (bs: Box[]) => bs.reduce((s, c) => s + share(c), 0);
-    const cost = (big ? (meets(box, rect) ? 5e3 : 0) + sum(areas.inside) * 5e4 : meets(box, rect) ? 1e6 : 0) + share(about) * 1e5
+    const straddles = roomy && meets(box, rect) && (box.left < rect.left || box.right > rect.right || box.top < rect.top || box.bottom > rect.bottom);
+    const cost = (big ? (meets(box, rect) ? 5e3 : 0) + (straddles ? 5e5 : 0) + sum(areas.inside) * 5e4 : meets(box, rect) ? 1e6 : 0) + share(about) * 1e5
       + sum(areas.controls) * 5e4 + share(areas.text) * 1e4 + share(areas.toasts) * 1e3
       // among equals, the spot nearest the target
       + gap / 10;
@@ -108,20 +118,32 @@ export function placeCard(t: Box, w: number, h: number, vw: number, vh: number, 
 
 type Point = [number, number];
 
+/** How far in from a corner the line meets the ring or the card. */
+const IN = 12;
+
 /** The line from a far card to its target, as points from the ring to the
- *  card. Level with the target when the card spans its height; else along
- *  the ring's top or bottom edge, then straight into the card, so it runs
- *  beside the target's neighbours and a line of text rather than across them. */
+ *  card. To a card above or below, straight down where the two overlap. To a
+ *  card at the side, level along the ring's bottom or top edge, so it runs
+ *  beside the target's neighbours rather than across them; and when the card
+ *  is not level with either edge, down the gap just before it (the PDF's
+ *  edge), clear of the controls over the card. */
 export function connector(ring: Box, card: Box): Point[] {
-  const mx = (ring.left + ring.right) / 2, my = (ring.top + ring.bottom) / 2;
-  // a little way in from the card's corners, so the line meets an edge
-  const inX = (x: number) => Math.min(card.right - 24, Math.max(card.left + 24, x));
   const right = card.left >= ring.right, left = card.right <= ring.left;
-  if (!right && !left) return card.top >= ring.bottom ? [[inX(mx), ring.bottom], [inX(mx), card.top]] : [[inX(mx), ring.top], [inX(mx), card.bottom]];
-  const sx = right ? ring.right : ring.left, ex = right ? card.left : card.right;
-  if (my >= card.top + 16 && my <= card.bottom - 16) return [[sx, my], [ex, my]];
+  if (!right && !left) {
+    const lo = Math.max(ring.left, card.left), hi = Math.min(ring.right, card.right);
+    const pad = Math.min(IN, (hi - lo) / 2);
+    const x = Math.min(hi - pad, Math.max(lo + pad, (ring.left + ring.right) / 2));
+    return card.top >= ring.bottom ? [[x, ring.bottom], [x, card.top]] : [[x, ring.top], [x, card.bottom]];
+  }
+  const inset = Math.min(IN, (ring.right - ring.left) / 2);
+  const sx = right ? ring.right - inset : ring.left + inset, ex = right ? card.left : card.right;
+  const level = [ring.bottom, ring.top].find((y) => y >= card.top + IN && y <= card.bottom - IN);
+  if (level !== undefined) return [[sx, level], [ex, level]];
+  const my = (ring.top + ring.bottom) / 2;
+  if (my >= card.top + IN && my <= card.bottom - IN) return [[right ? ring.right : ring.left, my], [ex, my]];
   const below = card.top > my;
   const y = below ? ring.bottom : ring.top;
-  const turn = right ? card.left + 24 : card.right - 24;
-  return [[sx, y], [turn, y], [turn, below ? card.top : card.bottom]];
+  const turn = right ? Math.max(ring.right, card.left - GAP) : Math.min(ring.left, card.right + GAP);
+  const into = below ? card.top + 2 * IN : card.bottom - 2 * IN;
+  return [[sx, y], [turn, y], [turn, into], [ex, into]];
 }

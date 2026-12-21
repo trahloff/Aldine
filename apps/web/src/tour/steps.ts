@@ -131,12 +131,15 @@ export const STOPS: readonly TourStop[] = [
   {
     id: 'history', part: 'editor', since: 1,
     title: 'History',
-    text: 'Every saved change is listed here. Open one to see what it changed, and undo it if you need to.',
+    text: 'Every saved change is listed here. Open one to see what it changed.',
     when: (c) => !c.guest,
+    // Undo is there only for someone who can edit; a viewer opens the changes, and is asked to review an assistant's too
     desktop: (c) => one('tab-history', c.assistant ? {
       title: 'History and assistants',
-      text: 'Every saved change is listed here. Open one to see what it changed, and undo it if you need to. Connect Claude or ChatGPT from Search: type “Connect”. What an assistant changes shows here, and you are asked to review it.',
-    } : undefined),
+      text: c.canEdit
+        ? 'Every saved change is listed here. Open one to see what it changed, and undo it if you need to. Connect Claude or ChatGPT from Search: type “Connect”. What an assistant changes shows here, and you are asked to review it.'
+        : 'Every saved change is listed here. Open one to see what it changed. Connect Claude or ChatGPT from Search: type “Connect”. What an assistant changes shows here, and you are asked to review it.',
+    } : c.canEdit ? { text: 'Every saved change is listed here. Open one to see what it changed, and undo it if you need to.' } : undefined),
     sidebar: {},
   },
   {

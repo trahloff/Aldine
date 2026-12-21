@@ -3,7 +3,7 @@ import { STOPS, TEXT, fill, hiddenText, orList } from '../steps';
 import { keepTour, readTour, type TourContext } from '../state';
 
 const ALL_ON: TourContext = {
-  layout: 'desktop', guest: false, authEnabled: true, canComment: true, canManageSharing: true,
+  layout: 'desktop', guest: false, authEnabled: true, canComment: true, canEdit: true, canManageSharing: true,
   memoryFiles: ['FINDINGS.md'], references: true, runner: true, assistant: true, remotes: ['GitHub'],
 };
 const TOKENS = new Set(['palette', 'typeset', 'comment', 'jump', 'remotes']);
@@ -48,7 +48,7 @@ describe('tour stops', () => {
     expect(files.desktop!(off)[0].text).toBeUndefined();
     const history = STOPS.find((s) => s.id === 'history')!;
     expect(history.desktop!(ALL_ON)[0].text).toContain('Connect');
-    expect(history.desktop!(off)[0].text).toBeUndefined();
+    expect(history.desktop!(off)[0].text).not.toContain('Connect');
     expect(STOPS.find((s) => s.id === 'typeset')!.text).toContain('Check before submission');
   });
 
@@ -71,7 +71,12 @@ describe('tour wording', () => {
     expect(all).not.toMatch(/\bReview\b/);
     expect(STOPS.find((s) => s.id === 'comments')!.text).toContain('Comments panel');
     expect(all).not.toMatch(/compare|earlier version|go back to it/i);
-    expect(STOPS.find((s) => s.id === 'history')!.text).toMatch(/undo/);
+    const history = STOPS.find((s) => s.id === 'history')!;
+    for (const assistant of [true, false]) {
+      expect(history.desktop!({ ...ALL_ON, assistant })[0].text).toMatch(/undo/);
+      // "Can view" and "Can review": their History has no Undo
+      expect(history.desktop!({ ...ALL_ON, assistant, canEdit: false })[0].text ?? history.text).not.toMatch(/undo/i);
+    }
   });
 
   it('offers on Home the two parts the tour has, and in a project only the editor', () => {

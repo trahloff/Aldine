@@ -49,6 +49,16 @@ function useAnswer(part: TourPart): (answer: Answer) => void {
 /** What a large target holds, which its card keeps clear of: its items, headings and controls. */
 const INSIDE = 'li, h2, h3, a[href], button, input, select, textarea, [role="button"], [role="option"], [tabindex]:not([tabindex="-1"])';
 
+/** What the card weighs where it goes: a change in the size of any of them places it again. */
+const AREA = {
+  text: '.pane--editor:not(.pane--away) .cm-scroller',
+  sidebar: '[data-testid="sidebar"]',
+  pdf: '[data-testid="preview"]',
+  pdfHead: '[data-testid="preview"] > .pane__header',
+  toolbar: 'header.toolbar',
+  homeBar: '[data-testid="home-bar"]',
+};
+
 /** A target missing for this long is passed over. */
 const GONE_MS = 300;
 
@@ -146,6 +156,8 @@ function Run({ part, ctx, actions, onAnswer, onClose }: PartProps) {
   const [found, setFound] = useState<{ el: HTMLElement; target: TourTarget } | null>(null);
   const [rect, setRect] = useState<Box | null>(null);
   const [areas, setAreas] = useState<Areas>(NO_AREAS);
+  /** What the card's place depends on, with the target where it is on the page: the same however far the page is scrolled. */
+  const [layout, setLayout] = useState('');
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [paused, setPaused] = useState(false);
   const [view, setView] = useState({ w: window.innerWidth, h: window.innerHeight });
@@ -229,7 +241,9 @@ function Run({ part, ctx, actions, onAnswer, onClose }: PartProps) {
       if (!live) return;
       const hit = locate(stop, ctx);
       if (hit) {
-        hit.el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+        // at once: the card takes its place where the target ends up. One taller
+        // than the window is on screen anyway; scrolling would only put its top under Home's bar.
+        if (hit.el.offsetHeight < window.innerHeight) hit.el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
         setFound(hit);
         return;
       }
@@ -267,13 +281,13 @@ function Run({ part, ctx, actions, onAnswer, onClose }: PartProps) {
         return { left: b.left, top: b.top, right: b.right, bottom: b.bottom };
       };
       // the PDF's header holds its controls: the card may go below it, never over it
-      const pdf = box('[data-testid="preview"]');
-      const pdfHead = box('[data-testid="preview"] > .pane__header');
+      const pdf = box(AREA.pdf);
+      const pdfHead = box(AREA.pdfHead);
       const next: Areas = {
-        text: box('.pane--editor:not(.pane--away) .cm-scroller'),
-        about: stop.sidebar ? box('[data-testid="sidebar"]') : null,
+        text: box(AREA.text),
+        about: stop.sidebar ? box(AREA.sidebar) : null,
         pdf: pdf && { ...pdf, top: pdfHead ? Math.max(pdf.top, pdfHead.bottom) : pdf.top },
-        controls: [pdfHead, box('header.toolbar')].filter((b): b is Box => !!b),
+        controls: [pdfHead, box(AREA.toolbar), box(AREA.homeBar)].filter((b): b is Box => !!b),
         toasts: document.querySelector('.toasts .toast') ? box('[data-testid="toasts"]') : null,
         // what a large target holds: the card may sit on it, but not on these
         inside: isBig(r, window.innerWidth, window.innerHeight)
@@ -284,6 +298,8 @@ function Run({ part, ctx, actions, onAnswer, onClose }: PartProps) {
           : [],
       };
       setAreas((o) => (JSON.stringify(o) === JSON.stringify(next) ? o : next));
+      // not the toasts or what a large target holds: those come and go, or scroll past under the card
+      setLayout(JSON.stringify([window.innerWidth, window.innerHeight, r.left + window.scrollX, r.top + window.scrollY, r.width, r.height, next.text, next.about, next.pdf, next.controls]));
       setView((v) => (v.w === window.innerWidth && v.h === window.innerHeight ? v : { w: window.innerWidth, h: window.innerHeight }));
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
@@ -291,6 +307,7 @@ function Run({ part, ctx, actions, onAnswer, onClose }: PartProps) {
     const ro = new ResizeObserver(schedule);
     ro.observe(found.el);
     ro.observe(document.documentElement);
+    for (const q of Object.values(AREA)) { const e = document.querySelector(q); if (e) ro.observe(e); }
     window.addEventListener('resize', schedule);
     window.addEventListener('scroll', schedule, true);
     return () => {
@@ -332,12 +349,16 @@ function Run({ part, ctx, actions, onAnswer, onClose }: PartProps) {
     setSize((s) => (s && s.w === w && s.h === h ? s : { w, h }));
   });
 
+  // The card keeps its place for the whole stop, however the page scrolls
+  // under it; only a new layout, window or card size (the deps) moves it.
+  const spot = useMemo(
+    () => (rect && size && !phone ? placeCard(rect, size.w, size.h, view.w, view.h, areas) : null),
+    [i, layout, size, phone], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const at = spot && size && { left: spot.left, top: spot.top, right: spot.left + size.w, bottom: spot.top + size.h };
+
   // the card about to take focus is shown even over the text: focus then leaves the text
-  const away = !!typing && !takeFocus.current && !!rect && (phone || (() => {
-    if (!size || !areas.text) return false;
-    const p = placeCard(rect, size.w, size.h, view.w, view.h, areas);
-    return meets({ left: p.left, top: p.top, right: p.left + size.w, bottom: p.top + size.h }, areas.text);
-  })());
+  const away = !!typing && !takeFocus.current && !!rect && (phone || (!!at && !!areas.text && meets(at, areas.text)));
   const shown = !!found && !!rect && !paused && !away;
 
   // Focus goes to the title on each stop the person moved to (§2.7: the title, not a button).
@@ -363,10 +384,9 @@ function Run({ part, ctx, actions, onAnswer, onClose }: PartProps) {
   let cardStyle: React.CSSProperties | undefined;
   let sheetTop = false;
   let line: ReturnType<typeof connector> | null = null;
-  if (rect && size && !phone) {
-    const p = placeCard(rect, size.w, size.h, view.w, view.h, areas);
-    cardStyle = { transform: `translate(${p.left}px, ${p.top}px)` };
-    if (p.far) line = connector(ringBox(rect, view.w, view.h), { left: p.left, top: p.top, right: p.left + size.w, bottom: p.top + size.h });
+  if (rect && at) {
+    cardStyle = { transform: `translate(${at.left}px, ${at.top}px)` };
+    if (spot.far) line = connector(ringBox(rect, view.w, view.h), at);
   } else if (rect && phone) {
     // the sheet keeps clear of a target in the lower half (the Editor/PDF switch)
     sheetTop = rect.top > view.h / 2;

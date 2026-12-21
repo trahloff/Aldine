@@ -56,20 +56,75 @@ describe('placeCard', () => {
   });
 });
 
-describe('connector', () => {
-  it('runs from the ring along its edge and into the card', () => {
-    const ring: Box = { left: 2, top: 43, right: 40, bottom: 83 };
-    const c: Box = { left: 934, top: 92, right: 1294, bottom: 270 };
-    const pts = connector(ring, c);
-    expect(pts[0]).toEqual([40, 83]);
-    // level with the ring's lower edge, never across the row it sits in
-    expect(pts[1][1]).toBe(83);
-    expect(pts[pts.length - 1]).toEqual([958, 92]);
+describe('placeCard, where room is short', () => {
+  it('puts a toolbar button’s card below a PDF pane narrower than the card, at the window’s edge, not on the source', () => {
+    const typeset: Box = { left: 1317, top: 9, right: 1428, bottom: 37 };
+    const narrow: Areas = {
+      ...EDITOR,
+      text: { left: 232, top: 80, right: 1159, bottom: 900 },
+      pdf: { left: 1160, top: 103, right: 1440, bottom: 900 },
+      controls: [TOOLBAR, { left: 1160, top: 46, right: 1440, bottom: 103 }],
+    };
+    const p = placeCard(typeset, W, H, VW, VH, narrow);
+    expect(p).toEqual({ left: VW - GAP - W, top: 103 + GAP, far: false });
   });
 
-  it('is one level stroke when the card spans the target’s height', () => {
+  it('keeps a sidebar tab’s card below the toolbar when only the text is beside the sidebar', () => {
+    const files: Box = { left: 4, top: 49, right: 36, bottom: 77 };
+    const toolbar = { ...TOOLBAR, right: 820 };
+    const about = { ...SIDEBAR, bottom: 1180 };
+    const c = card(placeCard(files, W, H, 820, 1180, { ...NO_AREAS, text: { left: 232, top: 80, right: 820, bottom: 1180 }, about, controls: [toolbar] }));
+    expect(meets(c, toolbar)).toBe(false);
+    expect(meets(c, about)).toBe(false);
+  });
+
+  it('keeps the card beside a narrow PDF pane below the toolbar', () => {
+    const pane: Box = { left: 1160, top: 46, right: 1440, bottom: 900 };
+    const head = { ...pane, bottom: 103 };
+    const c = card(placeCard(pane, W, H, VW, VH, { ...EDITOR, text: { left: 232, top: 80, right: 1159, bottom: 900 }, pdf: { ...pane, top: 103 }, controls: [TOOLBAR, head] }));
+    for (const b of [TOOLBAR, ringBox(pane, VW, VH)]) expect(meets(c, b)).toBe(false);
+  });
+
+  it('keeps the card for a full shelf off Home’s bar and off the ring’s edge', () => {
+    const bar: Box = { left: 0, top: 0, right: VW, bottom: 52 };
+    // six sheets a row down the page, the first two rows in the window
+    const inside: Box[] = [194, 527, 860].flatMap((top) => [0, 1, 2, 3, 4, 5].map((k) => ({ left: 136 + k * 200, top, right: 304 + k * 200, bottom: top + 270 })));
+    for (const scrolled of [0, 100, 186, 300]) {
+      const shelf: Box = { left: 136, top: 194 - scrolled, right: 1304, bottom: 1400 - scrolled };
+      const c = card(placeCard(shelf, W, H, VW, VH, { ...NO_AREAS, controls: [bar], inside: inside.map((b) => ({ ...b, top: b.top - scrolled, bottom: b.bottom - scrolled })) }));
+      const ring = ringBox(shelf, VW, VH);
+      expect(meets(c, bar), `scrolled by ${scrolled}`).toBe(false);
+      expect(c.left >= ring.left && c.right <= ring.right, `scrolled by ${scrolled}`).toBe(true);
+    }
+  });
+});
+
+describe('connector', () => {
+  it('runs along the ring’s edge, then down the gap before the card, clear of the controls over it', () => {
+    const ring: Box = { left: 646, top: 3, right: 794, bottom: 43 };
+    const c: Box = { left: 934, top: 92, right: 1294, bottom: 270 };
+    // the gap is the PDF's edge: its header, with the typeset status, starts there
+    expect(connector(ring, c)).toEqual([[782, 43], [922, 43], [922, 116], [934, 116]]);
+  });
+
+  it('is one level stroke along the ring’s edge when the card spans it, not across the neighbours in its row', () => {
     const ring: Box = { left: 2, top: 200, right: 40, bottom: 240 };
     const c: Box = { left: 934, top: 120, right: 1294, bottom: 300 };
-    expect(connector(ring, c)).toEqual([[40, 220], [934, 220]]);
+    expect(connector(ring, c)).toEqual([[28, 240], [934, 240]]);
+  });
+
+  it('starts on the ring and ends on the card when they overlap only a little', () => {
+    const c: Box = { left: 934, top: 200, right: 1294, bottom: 378 };
+    const on = (x: number, b: Box) => x >= b.left && x <= b.right;
+    for (const ring of [
+      { left: 910, top: 3, right: 950, bottom: 43 }, { left: 1280, top: 3, right: 1320, bottom: 43 },
+      { left: 900, top: 3, right: 936, bottom: 43 }, { left: 1100, top: 3, right: 1140, bottom: 43 },
+      { left: 910, top: 600, right: 950, bottom: 640 },
+    ]) {
+      const [from, to] = connector(ring, c);
+      expect(on(from[0], ring), JSON.stringify(ring)).toBe(true);
+      expect(on(to[0], c), JSON.stringify(ring)).toBe(true);
+      expect(from[0]).toBe(to[0]);
+    }
   });
 });

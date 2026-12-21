@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { APIRequestContext, Page } from '@playwright/test';
 import { test, expect } from '../fixtures';
-import { createPaperProject, createProject, openProject } from './helpers';
+import { cleanup, createPaperProject, createProject, openProject } from './helpers';
 
 /**
  * The onboarding tour (onboarding-tour-ticket.md): offered on a first run,
@@ -22,7 +22,7 @@ const HIDDEN_PHONE = 'Tour hidden. Show it again from the … menu.';
 const NEAR = 72;
 
 /** What the card covers on a desktop (the ring, the open sidebar, the
- *  editor's text, the PDF's header or the toolbar, a toast), and how it
+ *  editor's text, the PDF's header, the toolbar or Home's bar, a toast), and how it
  *  reaches its target: within NEAR px, inside a large one, or by a line that
  *  starts on the ring and ends on the card. */
 async function covers(page: Page): Promise<string[]> {
@@ -31,7 +31,8 @@ async function covers(page: Page): Promise<string[]> {
     const ring = document.querySelector('[data-testid="tour-ring"]')!.getBoundingClientRect();
     const hit = (q: string) => {
       const el = document.querySelector(q);
-      if (!el) return false;
+      // a pane out of the layout keeps its width, unseen
+      if (!el || el.closest('.pane--away')) return false;
       const r = el.getBoundingClientRect();
       return r.width > 0 && card.left < r.right - 1 && r.left + 1 < card.right && card.top < r.bottom - 1 && r.top + 1 < card.bottom;
     };
@@ -47,6 +48,7 @@ async function covers(page: Page): Promise<string[]> {
       !big && hit('.pane--editor .cm-scroller') && 'text',
       hit('[data-testid="preview"] > .pane__header') && 'PDF header',
       hit('header.toolbar') && 'toolbar',
+      hit('[data-testid="home-bar"]') && 'Home bar',
       hit('.toasts .toast') && 'toast',
       !big && (line ? !joined && 'a line that misses' : gap > near && `${Math.round(gap)}px away without a line`),
     ].filter(Boolean) as string[];
@@ -375,6 +377,108 @@ test.describe('started again', () => {
       await expect(page.getByTestId('tour-line')).toHaveCount(0);
     });
   }
+
+  test('on Home with more projects than fit, the first card keeps off the bar and the edge of its ring, and stays put while the page scrolls', async ({ page, request }) => {
+    const ids: string[] = [];
+    for (let k = 0; k < 20; k++) ids.push(await createProject(request, `Tour shelf ${k + 1}`));
+    try {
+      for (const [w, h] of [[1440, 900], [1280, 720]]) {
+        await page.setViewportSize({ width: w, height: h });
+        await page.goto('/');
+        await expect(page.getByTestId('shelf')).toBeVisible();
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeGreaterThan(600);
+        await paletteRun(page, 'Show the tour');
+        const card = page.getByTestId('tour-card');
+        await expect(card).toHaveAttribute('data-stop', 'home-projects');
+        const at = () => card.evaluate((el) => { const m = new DOMMatrix(getComputedStyle(el).transform); return [m.e, m.f]; });
+        /** On the ring's edge: neither inside the ring nor clear of it. */
+        const straddles = () => page.evaluate(() => {
+          const c = document.querySelector('[data-tour-card]')!.getBoundingClientRect();
+          const r = document.querySelector('[data-testid="tour-ring"]')!.getBoundingClientRect();
+          return c.left < r.right && r.left < c.right && c.top < r.bottom && r.top < c.bottom && !(c.left >= r.left && c.right <= r.right);
+        });
+        // the ring glides to its place
+        await expect.poll(async () => [...await covers(page), await straddles() && 'ring edge'].filter(Boolean), `at ${w}`).toEqual([]);
+        const spot = await at();
+        await page.mouse.move(w - 20, h / 2);
+        for (const dy of [120, 120, 200, 400, -300, -540]) {
+          const y = await page.evaluate(() => scrollY);
+          await page.mouse.wheel(0, dy);
+          await expect.poll(() => page.evaluate(() => scrollY)).not.toBe(y);
+          // two frames: one to measure, one to draw
+          await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+          expect(await at(), `at ${w}, scrolled by ${dy}`).toEqual(spot);
+        }
+        await page.getByTestId('tour-next').click();
+        await expect(card).toHaveAttribute('data-stop', 'home-commands');
+        await expect.poll(() => covers(page), `Commands at ${w}`).toEqual([]);
+        await page.getByTestId('tour-done').click();
+      }
+    } finally {
+      for (const id of ids) await cleanup(request, id);
+    }
+  });
+
+  test('with a PDF pane narrower than the card, Typeset’s card is right under the button, not on the source', async ({ page, request }) => {
+    const id = await createPaperProject(request, 'Tour narrow PDF');
+    await page.addInitScript(() => localStorage.setItem('aldine.pdfWidth', '280'));
+    await openProject(page, id);
+    await expect.poll(async () => Math.round((await page.getByTestId('preview').boundingBox())!.width)).toBe(280);
+    await paletteRun(page, 'Show the tour');
+    const card = page.getByTestId('tour-card');
+    await page.getByTestId('tour-next').click();
+    await page.getByTestId('tour-next').click();
+    await expect(card).toHaveAttribute('data-stop', 'typeset');
+    // as far right as the window lets it, under the PDF's header
+    await expect.poll(async () => Math.round((await card.boundingBox())!.x)).toBe(1440 - 12 - 360);
+    await expect.poll(async () => (await covers(page)).filter((c) => c !== 'text')).toEqual([]);
+    // the PDF's own card is beside it: over the text, not the toolbar
+    await page.getByTestId('tour-next').click();
+    await expect(card).toHaveAttribute('data-stop', 'pdf');
+    await expect.poll(async () => (await covers(page)).filter((c) => c !== 'text')).toEqual([]);
+  });
+
+  test('dragging the divider between the text and the PDF moves the card with the PDF', async ({ page, request }) => {
+    const id = await createPaperProject(request, 'Tour divider');
+    await openProject(page, id);
+    await paletteRun(page, 'Show the tour');
+    const card = page.getByTestId('tour-card');
+    await expect(card).toHaveAttribute('data-stop', 'files');
+    const inset = async () => Math.round((await card.boundingBox())!.x - (await page.getByTestId('preview').boundingBox())!.x);
+    await expect.poll(inset).toBe(12);
+    const bar = (await page.getByTestId('pane-resizer').boundingBox())!;
+    const x = bar.x + bar.width / 2;
+    await page.mouse.move(x, 600);
+    await page.mouse.down();
+    for (const dx of [60, 110, -150]) {
+      await page.mouse.move(x + dx, 600, { steps: 4 });
+      await expect.poll(async () => Math.round((await page.getByTestId('preview').boundingBox())!.x - bar.x)).toBeGreaterThan(dx - 10);
+      await expect.poll(inset, `dragged by ${dx}`).toBe(12);
+    }
+    await page.mouse.up();
+    await expect.poll(() => covers(page)).toEqual([]);
+  });
+
+  test('at 820, where only the text shows, no card overlaps the toolbar or the sidebar it opened', async ({ page, request }) => {
+    await page.setViewportSize({ width: 820, height: 1180 });
+    const id = await createPaperProject(request, 'Tour editor alone');
+    await openProject(page, id);
+    await expect(page.getByTestId('preview')).toBeHidden();
+    await page.getByTestId('toolbar-more').click();
+    await page.getByTestId('toolbar-more-sheet').getByTestId('menu-tour').click();
+    const card = page.getByTestId('tour-card');
+    const seen: string[] = [];
+    for (let k = 0; k < 12; k++) {
+      await expect(card).toBeVisible();
+      const stop = (await card.getAttribute('data-stop'))!;
+      seen.push(stop);
+      // the text is all there is beside the bars and the sidebar: the card goes on it
+      await expect.poll(async () => `${stop}: ${(await covers(page)).filter((c) => c !== 'text').join(', ')}`).toBe(`${stop}: `);
+      if (await page.getByTestId('tour-done').isVisible()) break;
+      await page.getByTestId('tour-next').click();
+    }
+    expect(seen).toEqual(expect.arrayContaining(['files', 'history', 'settings']));
+  });
 
   test('the newer features (project memory, the reference check, assistants) show only where those are on', async ({ page, request }) => {
     const plain = await createProject(request, 'Tour plain');
