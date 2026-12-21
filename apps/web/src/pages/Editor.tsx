@@ -85,6 +85,7 @@ import Outline from '../components/Outline';
 import MemoryWarnings, { hasLintWarnings } from '../components/MemoryWarnings';
 import PresubmissionPanel from '../components/PresubmissionPanel';
 import TourHost from '../tour/TourHost';
+import { useDialogOpen } from '../util/dialogs';
 import { startTour, type TourActions } from '../tour/state';
 import type { OutlineEntry } from '../editor/visual/outline';
 import { mainDocuments, relativePath, setCompletionFiles } from '../editor/completions';
@@ -473,13 +474,16 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // the saved preference is not touched.
   const sidebarNow = useRef({ hidden: sidebarHidden, tab });
   sidebarNow.current = { hidden: sidebarHidden, tab };
+  /** The tab the tour showed last: another one is the person's own choice since, and stays. */
+  const tourTab = useRef<string | null>(null);
   const tourActions = useMemo<TourActions>(() => ({
     showSidebar: (t) => {
       const was = { ...sidebarNow.current };
       if (was.hidden) setSidebarHidden(false);
-      if (t) setTab(t);
+      setTab(t);
+      tourTab.current = t;
       return () => {
-        setTab(was.tab);
+        if (sidebarNow.current.tab === tourTab.current) setTab(was.tab);
         if (was.hidden) setSidebarHidden(true);
       };
     },
@@ -693,6 +697,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // The session ended while the project was open: the sign-in comes up over
   // the editor, which keeps the edits it holds until it can send them.
   const [sessionEnded, setSessionEnded] = useState(false);
+  useDialogOpen(sessionEnded);
   // Focus goes back to the text only once the render that drops `inert` and
   // the sign-in overlay is committed: a frame scheduled at sign-in can run
   // first, and the overlay's removal then leaves focus on <body>.

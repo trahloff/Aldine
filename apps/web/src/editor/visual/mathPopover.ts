@@ -3,6 +3,7 @@ import { trackRange, untrack } from './positions';
 import { macrosOf } from './macros';
 import { visualNotice } from './context';
 import type { MacroSet } from './preamble';
+import { dialogOpened } from '../../util/dialogs';
 
 /**
  * WYSIWYG math editing: clicking a rendered equation opens a floating
@@ -426,6 +427,7 @@ export async function openMathEditor(view: EditorView, target: MathTarget): Prom
   bar.append(done, tex);
   pop.appendChild(bar);
   document.body.appendChild(pop);
+  const gone = dialogOpened();
   // the field reads its macros once mounted; the formula is parsed again with them
   if (setMacros(mf, macrosOf(view.state))) mf.value = source;
 
@@ -436,6 +438,7 @@ export async function openMathEditor(view: EditorView, target: MathTarget): Prom
   const c0 = canonical();
   if (!roundTrips(source, c0)) {
     pop.remove();
+    gone();
     keys.release();
     return toSource(REWRITTEN);
   }
@@ -478,6 +481,7 @@ export async function openMathEditor(view: EditorView, target: MathTarget): Prom
     (mf as unknown as { blur(): void }).blur();
     pop.remove();
     if (focusView && range.live) view.focus();
+    gone();
   };
   const handle = { close };
 

@@ -29,6 +29,8 @@ async function covers(page: Page): Promise<string[]> {
   return page.evaluate((near) => {
     const card = document.querySelector('[data-tour-card]')!.getBoundingClientRect();
     const ring = document.querySelector('[data-testid="tour-ring"]')!.getBoundingClientRect();
+    const side = document.querySelector('[data-testid="sidebar"]')?.getBoundingClientRect();
+    const ringInSidebar = !!side && side.width > 0 && ring.left < side.right && ring.right <= side.right + 12 && ring.top >= side.top - 12;
     const hit = (q: string) => {
       const el = document.querySelector(q);
       // a pane out of the layout keeps its width, unseen
@@ -44,7 +46,8 @@ async function covers(page: Page): Promise<string[]> {
     const joined = pts.length >= 2 && on(pts[0][0], pts[0][1], ring) && on(pts[pts.length - 1][0], pts[pts.length - 1][1], card);
     return [
       !big && hit('[data-testid="tour-ring"]') && 'target',
-      ['files', 'history', 'references', 'runner'].includes((document.querySelector('[data-tour-card]') as HTMLElement).dataset.stop!) && hit('[data-testid="sidebar"]') && 'sidebar',
+      // a stop that rings a sidebar tab is about what the sidebar shows
+      ringInSidebar && hit('[data-testid="sidebar"]') && 'sidebar',
       !big && hit('.pane--editor .cm-scroller') && 'text',
       hit('[data-testid="preview"] > .pane__header') && 'PDF header',
       hit('header.toolbar') && 'toolbar',
@@ -55,18 +58,23 @@ async function covers(page: Page): Promise<string[]> {
   }, NEAR);
 }
 
+/** The id of stop `n`, once its card is on screen: until then the card before it stays. */
+async function stopAt(page: Page, n: number): Promise<string> {
+  await expect(page.getByTestId('tour-progress')).toHaveText(new RegExp(`^${n} of \\d+$`));
+  await expect(page.getByTestId('tour-card')).toBeVisible();
+  return (await page.getByTestId('tour-card').getAttribute('data-stop'))!;
+}
+
 /** Next until Done, collecting the stops shown from the current one (stop
  *  `from` + 1); checks the counter on each. */
 async function walk(page: Page, from = 0, placed = false): Promise<string[]> {
   const card = page.getByTestId('tour-card');
   const ids: string[] = [];
   for (let k = 0; k < 20; k++) {
-    await expect(card).toBeVisible();
-    const stop = (await card.getAttribute('data-stop'))!;
+    const stop = await stopAt(page, from + k + 1);
     ids.push(stop);
     // the ring and card settle a frame after the stop changes
     if (placed) await expect.poll(async () => `${stop}: ${(await covers(page)).join(', ')}`).toBe(`${stop}: `);
-    await expect(page.getByTestId('tour-progress')).toHaveText(new RegExp(`^${from + ids.length} of \\d+$`));
     const done = page.getByTestId('tour-done');
     if (await done.isVisible()) { await done.click(); break; }
     await page.getByTestId('tour-next').click();
@@ -161,6 +169,37 @@ test.describe('first run', () => {
     await expect(page.getByTestId('tour-progress')).toHaveText('1 of 2');
   });
 
+  test('in a project the offer shows while the caret is in the text, steps aside for typing and never takes the focus', async ({ page, request }) => {
+    const id = await createPaperProject(request, 'Tour offer');
+    await openProject(page, id);
+    const text = page.locator('.cm-content');
+    await expect(text).toBeFocused();
+    const offer = page.getByTestId('tour-offer');
+    await expect(offer).toBeVisible();
+    await expect(text).toBeFocused();
+    await page.keyboard.type('a');
+    await expect(offer).toBeHidden();
+    await expect(text).toBeFocused();
+    await page.keyboard.press('Backspace');
+    await page.getByTestId('tab-search').click();
+    await expect(offer).toBeVisible();
+  });
+
+  test('at 820 the offer in a project is clear of the toast that offers to publish it', async ({ page, request }) => {
+    await page.setViewportSize({ width: 820, height: 1180 });
+    const id = await createPaperProject(request, 'Tour offer toast');
+    await openProject(page, id);
+    await expect(page.getByTestId('tour-offer')).toBeVisible();
+    await expect(page.getByTestId('remote-nudge-publish')).toBeVisible();
+    await expect.poll(async () => {
+      const offer = (await page.getByTestId('tour-offer').boundingBox())!;
+      const toast = (await page.locator('.toasts .toast').first().boundingBox())!;
+      return offer.y + offer.height <= toast.y;
+    }).toBe(true);
+    await page.getByTestId('tour-offer-dismiss').click();
+    await expect(page.getByTestId('tour-offer')).toHaveCount(0);
+  });
+
   test('Not now dismisses the tour for good, on Home and in the editor', async ({ page, request }) => {
     const id = await createProject(request, 'Tour dismissed');
     await page.goto('/');
@@ -203,8 +242,7 @@ test.describe('first run', () => {
     await openProject(page, id);
     const ids: string[] = [];
     for (let k = 0; k < 8; k++) {
-      await expect(card).toBeVisible();
-      const stop = (await card.getAttribute('data-stop'))!;
+      const stop = await stopAt(page, k + 1);
       ids.push(stop);
       // the Editor/PDF switch is at the bottom: the sheet moves to the top
       // no keyboard shortcut on a touch screen
@@ -331,7 +369,7 @@ test.describe('started again', () => {
       }
       const card = page.getByTestId('tour-card');
       for (let k = 0; k < 12; k++) {
-        await expect(card).toBeVisible();
+        await stopAt(page, k + 1);
         const apart = await page.evaluate(() => {
           const c = document.querySelector('[data-tour-card]')!.getBoundingClientRect();
           return [...document.querySelectorAll('.toasts .toast')].every((t) => {
@@ -359,8 +397,7 @@ test.describe('started again', () => {
       const card = page.getByTestId('tour-card');
       const seen: string[] = [];
       for (let k = 0; k < 12; k++) {
-        await expect(card).toBeVisible();
-        const stop = (await card.getAttribute('data-stop'))!;
+        const stop = await stopAt(page, k + 1);
         seen.push(stop);
         await expect.poll(async () => `${stop}: ${(await covers(page)).join(', ')}`).toBe(`${stop}: `);
         // a toolbar button has room for its card right below the PDF's header: no line needed
@@ -463,21 +500,223 @@ test.describe('started again', () => {
     await page.setViewportSize({ width: 820, height: 1180 });
     const id = await createPaperProject(request, 'Tour editor alone');
     await openProject(page, id);
+    // the plugins' panels load after the text: without References there is a stop less
+    await expect(page.getByTestId('tab-plugin:references')).toBeAttached();
     await expect(page.getByTestId('preview')).toBeHidden();
     await page.getByTestId('toolbar-more').click();
     await page.getByTestId('toolbar-more-sheet').getByTestId('menu-tour').click();
     const card = page.getByTestId('tour-card');
     const seen: string[] = [];
     for (let k = 0; k < 12; k++) {
-      await expect(card).toBeVisible();
-      const stop = (await card.getAttribute('data-stop'))!;
+      const stop = await stopAt(page, k + 1);
       seen.push(stop);
       // the text is all there is beside the bars and the sidebar: the card goes on it
       await expect.poll(async () => `${stop}: ${(await covers(page)).filter((c) => c !== 'text').join(', ')}`).toBe(`${stop}: `);
       if (await page.getByTestId('tour-done').isVisible()) break;
       await page.getByTestId('tour-next').click();
     }
-    expect(seen).toEqual(expect.arrayContaining(['files', 'history', 'settings']));
+    // the PDF and Comments too: the offer promises them, and neither is on screen by itself here
+    expect(seen).toEqual(['files', 'mode', 'typeset', 'pdf', 'comments', 'references', 'history', 'settings']);
+  });
+
+  test('a double-click on Next moves one stop and never reaches the page under the card', async ({ page, request }) => {
+    const ids: string[] = [];
+    for (let k = 0; k < 20; k++) ids.push(await createProject(request, `Tour double ${k + 1}`));
+    try {
+      await page.goto('/');
+      await expect(page.getByTestId('shelf')).toBeVisible();
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeGreaterThan(600);
+      const card = page.getByTestId('tour-card');
+      const doubleClick = async (testId: string) => {
+        // the card has glided to its place
+        await page.waitForTimeout(400);
+        const b = (await page.getByTestId(testId).boundingBox())!;
+        // the presses that reach the page, wherever they land
+        await page.evaluate(() => {
+          const w = window as unknown as { pressed: string[] };
+          w.pressed = [];
+          for (const t of ['mousedown', 'click']) document.getElementById('root')!.addEventListener(t, () => w.pressed.push(t), true);
+        });
+        await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+        await page.mouse.down({ clickCount: 1 });
+        await page.mouse.up({ clickCount: 1 });
+        await page.waitForTimeout(90);
+        await page.mouse.down({ clickCount: 2 });
+        await page.mouse.up({ clickCount: 2 });
+        await page.waitForTimeout(600);
+        expect(await page.evaluate(() => (window as unknown as { pressed?: string[] }).pressed), testId).toEqual([]);
+        await expect(page).toHaveURL(/\/$/);
+      };
+      await paletteRun(page, 'Show the tour');
+      await expect(card).toHaveAttribute('data-stop', 'home-projects');
+      await doubleClick('tour-next');
+      await expect(card).toHaveAttribute('data-stop', 'home-commands');
+      await expect(card).toBeVisible();
+      await doubleClick('tour-done');
+      await expect(card).toHaveCount(0);
+      // and a click there afterwards is the page's own again
+      await page.getByTestId('palette-open').click();
+      await expect(page.getByTestId('command-palette')).toBeVisible();
+    } finally {
+      for (const id of ids) await cleanup(request, id);
+    }
+  });
+
+  test('a dialog hides the tour while it is open, and closing one and opening the next at once does not hide it for good', async ({ page, request }) => {
+    const id = await createProject(request, 'Tour dialogs');
+    await page.goto('/');
+    await expect(page.getByTestId('shelf')).toBeVisible();
+    await paletteRun(page, 'Show the tour');
+    const card = page.getByTestId('tour-card');
+    await expect(card).toBeVisible();
+    await page.getByTestId('new-project').click();
+    await expect(page.locator('.modal[role="dialog"]')).toBeVisible();
+    await expect(card).toBeHidden();
+    await expect(page.getByTestId('tour-ring')).toBeHidden();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('ControlOrMeta+k');
+    await expect(page.getByTestId('command-palette')).toBeVisible();
+    await expect(card).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('command-palette')).toHaveCount(0);
+    await expect(card).toBeVisible();
+    await expect(card).toHaveAttribute('data-stop', 'home-projects');
+
+    // the editor's dialogs are drawn inside the page too
+    await openProject(page, id);
+    await paletteRun(page, 'Show the tour');
+    await expect(card).toHaveAttribute('data-stop', 'files');
+    await page.getByTestId('share-project').click();
+    await expect(page.getByTestId('share-done')).toBeVisible();
+    await expect(card).toBeHidden();
+    await page.getByTestId('share-done').click();
+    await expect(card).toBeVisible();
+    // opened from the keyboard on the card, the palette gives focus back to it
+    await page.getByTestId('tour-title').focus();
+    await page.keyboard.press('ControlOrMeta+k');
+    await expect(card).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(card).toBeVisible();
+    await expect(page.getByTestId('tour-title')).toBeFocused();
+  });
+
+  test('a window narrowed to a phone’s width keeps the tour on its stop, on Home and in a project', async ({ page, request }) => {
+    const id = await createPaperProject(request, 'Tour narrowed');
+    await page.goto('/');
+    await expect(page.getByTestId('shelf')).toBeVisible();
+    await paletteRun(page, 'Show the tour');
+    const card = page.getByTestId('tour-card');
+    await page.getByTestId('tour-next').click();
+    await expect(card).toHaveAttribute('data-stop', 'home-commands');
+    const before = await page.evaluate(() => localStorage.getItem('aldine.tour'));
+    await page.setViewportSize({ width: 600, height: 900 });
+    await expect(page.getByTestId('tour-title')).toHaveText('The way back');
+    // longer than a missing target is waited for
+    await page.waitForTimeout(600);
+    await expect(card).toBeVisible();
+    await expect(card).toHaveClass(/tour-card--sheet/);
+    expect(await page.evaluate(() => localStorage.getItem('aldine.tour'))).toBe(before);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.getByTestId('tour-title')).toHaveText('Commands');
+    await page.waitForTimeout(600);
+    await expect(card).toHaveAttribute('data-stop', 'home-commands');
+    await page.getByTestId('tour-skip').click();
+
+    await openProject(page, id);
+    await paletteRun(page, 'Show the tour');
+    for (const stop of ['files', 'mode', 'typeset']) {
+      await expect(card).toHaveAttribute('data-stop', stop);
+      if (stop !== 'typeset') await page.getByTestId('tour-next').click();
+    }
+    await page.setViewportSize({ width: 600, height: 900 });
+    await expect(card).toHaveClass(/tour-card--sheet/);
+    await expect(card).toHaveAttribute('data-stop', 'typeset');
+    // the phone's own stops from here on
+    await expect(page.getByTestId('tour-progress')).toHaveText('2 of 4');
+    expect(await walk(page, 1)).toEqual(['typeset', 'pdf', 'more']);
+  });
+
+  test('the first card stays when the project list goes from empty to filled and back', async ({ page, request }) => {
+    const id = await createProject(request, 'Tour first project');
+    let empty = true;
+    await page.route(/\/api\/projects(\?.*)?$/, async (route) => {
+      if (route.request().method() !== 'GET') { await route.continue(); return; }
+      const res = await route.fetch();
+      const body = await res.json();
+      await route.fulfill({ response: res, json: !empty ? body : Array.isArray(body) ? [] : { ...body, projects: [] } });
+    });
+    await page.goto('/');
+    await expect(page.getByTestId('projects-empty')).toBeVisible();
+    await paletteRun(page, 'Show the tour');
+    const card = page.getByTestId('tour-card');
+    await expect(page.getByTestId('tour-title')).toHaveText('Starting points');
+    for (const [now, title] of [[false, 'Projects'], [true, 'Starting points']] as const) {
+      empty = now;
+      // coming back to the tab an hour later loads the list again
+      await page.evaluate(() => { const at = Date.now() + 3_600_000; Date.now = () => at; document.dispatchEvent(new Event('visibilitychange')); });
+      await expect(page.getByTestId('projects-empty')).toHaveCount(now ? 1 : 0);
+      await page.waitForTimeout(600);
+      await expect(card).toHaveAttribute('data-stop', 'home-projects');
+      await expect(page.getByTestId('tour-title')).toHaveText(title);
+    }
+    await cleanup(request, id);
+  });
+
+  test('Back to a stop whose target is gone keeps the card on screen', async ({ page, request }) => {
+    const id = await createProject(request, 'Tour gone');
+    await page.goto('/');
+    await expect(page.getByTestId('shelf')).toBeVisible();
+    await paletteRun(page, 'Show the tour');
+    const card = page.getByTestId('tour-card');
+    await page.getByTestId('tour-next').click();
+    await expect(card).toHaveAttribute('data-stop', 'home-commands');
+    await page.addStyleTag({ content: '[data-testid="shelf"] { display: none !important; }' });
+    await page.getByTestId('tour-back').click();
+    await page.waitForTimeout(600);
+    await expect(card).toBeVisible();
+    await expect(card).toHaveAttribute('data-stop', 'home-commands');
+    // and it still works
+    await page.getByTestId('tour-done').click();
+    await expect(card).toHaveCount(0);
+    await cleanup(request, id);
+  });
+
+  test('every press of an arrow key counts, however fast', async ({ page, request }) => {
+    const id = await createPaperProject(request, 'Tour fast keys');
+    await openProject(page, id);
+    // the plugins' panels load after the text: without References there is a stop less
+    await expect(page.getByTestId('tab-plugin:references')).toBeAttached();
+    await paletteRun(page, 'Show the tour');
+    const card = page.getByTestId('tour-card');
+    await expect(page.getByTestId('tour-title')).toBeFocused();
+    for (let k = 0; k < 5; k++) await page.keyboard.press('ArrowRight');
+    await expect(page.getByTestId('tour-progress')).toHaveText(/^6 of /);
+    await expect(card).toHaveAttribute('data-stop', 'references');
+    await expect(page.getByTestId('tour-title')).toBeFocused();
+    for (let k = 0; k < 4; k++) await page.keyboard.press('ArrowLeft');
+    await expect(page.getByTestId('tour-progress')).toHaveText(/^2 of /);
+    await expect(page.getByTestId('tour-title')).toBeFocused();
+  });
+
+  test('the History and References stops show their own panel, and the person’s tab comes back', async ({ page, request }) => {
+    const id = await createPaperProject(request, 'Tour tabs');
+    await openProject(page, id);
+    // the plugins' panels load after the text: without References there is a stop less
+    await expect(page.getByTestId('tab-plugin:references')).toBeAttached();
+    await page.getByTestId('tab-search').click();
+    const selected = page.locator('.sidebar__tabs [role="tab"][aria-selected="true"]');
+    await expect(selected).toHaveAttribute('data-testid', 'tab-search');
+    await paletteRun(page, 'Show the tour');
+    const card = page.getByTestId('tour-card');
+    const want: Record<string, string> = { files: 'tab-files', references: 'tab-plugin:references', history: 'tab-history' };
+    for (const stop of ['files', 'mode', 'typeset', 'pdf', 'comments', 'references', 'share', 'history']) {
+      await expect(card).toHaveAttribute('data-stop', stop);
+      await expect(selected, stop).toHaveAttribute('data-testid', want[stop] ?? 'tab-search');
+      if (stop !== 'history') await page.getByTestId('tour-next').click();
+    }
+    await page.keyboard.press('Escape');
+    await expect(card).toHaveCount(0);
+    await expect(selected).toHaveAttribute('data-testid', 'tab-search');
   });
 
   test('the newer features (project memory, the reference check, assistants) show only where those are on', async ({ page, request }) => {
@@ -506,7 +745,7 @@ test.describe('started again', () => {
     expect(ids.length).toBeLessThanOrEqual(10);
     // the assistant connector is on here (ALDINE_MCP=1): it is part of History
     await paletteRun(page, 'Show the tour');
-    for (let k = 0; k < ids.indexOf('history'); k++) await page.getByTestId('tour-next').click();
+    for (let k = 0; k < ids.indexOf('history'); k++) { await stopAt(page, k + 1); await page.getByTestId('tour-next').click(); }
     await expect(card).toHaveAttribute('data-stop', 'history');
     await expect(page.getByTestId('tour-title')).toHaveText('History and assistants');
     await expect(page.getByTestId('tour-text')).toContainText('undo it');

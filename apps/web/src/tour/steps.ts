@@ -14,6 +14,9 @@ export interface TourTarget {
   testId: string;
   title?: string;
   text?: string;
+  /** In the sidebar: the stop opens it on this tab, so what the text calls
+   *  "here" is on screen, and puts the person's own tab back after. */
+  tab?: string;
 }
 
 export interface TourStop {
@@ -31,29 +34,31 @@ export interface TourStop {
   when?: (c: TourContext) => boolean;
   /** Shown to a guest on a share link (the guest version is these only). */
   guest?: boolean;
-  /** The sidebar has to be open for the target, on this tab when given. */
-  sidebar?: { tab?: string };
 }
 
 const one = (testId: string, more?: Omit<TourTarget, 'testId'>): TourTarget[] => [{ testId, ...more }];
 const MEMORY = 'FINDINGS.md, DECISIONS.md, TASKS.md and RESULTS.md hold what the project established, what was decided and why, open work, and where each number came from. Connected assistants read them first.';
 
+/** Whichever is on screen: the list may fill or empty while the tour runs. */
+const projects = (c: TourContext): TourTarget[] => [
+  {
+    testId: 'projects-empty',
+    title: 'Starting points',
+    text: c.remotes?.length
+      ? 'Start from a blank page or a template, import a ZIP from Overleaf, or clone from {remotes}.'
+      : 'Start from a blank page or a template, or import a ZIP from Overleaf.',
+  },
+  { testId: 'shelf' },
+];
+
 export const STOPS: readonly TourStop[] = [
   // ---- Home ----
   {
     id: 'home-projects', part: 'home', since: 1,
-    title: 'Projects and starting points',
-    text: 'Each page here is the first page of a project. Start a new one from a template, or import a ZIP from Overleaf.',
-    desktop: (c) => (c.shelfEmpty ? one('projects-empty', {
-      text: c.remotes?.length
-        ? 'Start from a blank page or a template, import a ZIP from Overleaf, or clone from {remotes}.'
-        : 'Start from a blank page or a template, or import a ZIP from Overleaf.',
-    }) : one('shelf')),
-    phone: (c) => (c.shelfEmpty ? one('projects-empty', {
-      text: c.remotes?.length
-        ? 'Start from a blank page or a template, import a ZIP from Overleaf, or clone from {remotes}.'
-        : 'Start from a blank page or a template, or import a ZIP from Overleaf.',
-    }) : one('shelf')),
+    title: 'Projects',
+    text: 'Each page here is the first page of a project. At the top, start a new one from a template or import a ZIP from Overleaf.',
+    desktop: projects,
+    phone: projects,
   },
   {
     id: 'home-commands', part: 'home', since: 1,
@@ -70,13 +75,12 @@ export const STOPS: readonly TourStop[] = [
     id: 'files', part: 'editor', since: 1, guest: true,
     title: 'Files',
     text: 'The project’s files. The funnel at the top shows only your sources; turn it off to see every file, the PDF and images too.',
-    desktop: (c) => one('tab-files', c.memoryFiles?.length ? { title: 'Files and project memory', text: `The project’s files. ${MEMORY}` } : undefined),
+    desktop: (c) => one('tab-files', { tab: 'files', ...(c.memoryFiles?.length ? { title: 'Files and project memory', text: `The project’s files. ${MEMORY}` } : {}) }),
     phone: (c) => one('phone-files', {
       text: c.memoryFiles?.length
         ? `The files are behind the file name: tap it for the list. ${MEMORY}`
         : 'The files are behind the file name: tap it for the list, and tap a file to open it.',
     }),
-    sidebar: { tab: 'files' },
   },
   {
     id: 'mode', part: 'editor', since: 1,
@@ -97,7 +101,8 @@ export const STOPS: readonly TourStop[] = [
     id: 'pdf', part: 'editor', since: 1, guest: true,
     title: 'PDF',
     text: 'Double-click a word in the PDF to jump to its source. {jump} jumps the other way.',
-    desktop: () => one('preview'),
+    // the text alone (a window under 840px, or by choice): where the PDF is switched on
+    desktop: () => [{ testId: 'preview' }, ...['pane-layout', 'toolbar-more'].map((testId) => ({ testId, text: 'Show the PDF from here. Double-click a word in the PDF to jump to its source. {jump} jumps the other way.' }))],
     phone: () => one('phone-switch', { title: 'Text and PDF', text: 'Switch between the text and the PDF here. Double-tap a word in the PDF to jump to its source.' }),
   },
   {
@@ -105,15 +110,14 @@ export const STOPS: readonly TourStop[] = [
     title: 'Comments and suggestions',
     text: 'Select text and press {comment} to comment on it. Comments and suggested changes are listed in the Comments panel of the sidebar.',
     when: (c) => !!c.canComment,
-    desktop: () => [{ testId: 'add-comment' }, { testId: 'tab-review' }],
+    desktop: () => [{ testId: 'add-comment' }, { testId: 'tab-review', tab: 'review' }],
   },
   {
     id: 'references', part: 'editor', since: 1,
     title: 'Reference check',
     text: 'References inserts citations from your .bib file. Check references there flags entries that are missing, duplicated, or do not match a published record.',
     when: (c) => !!c.references && !c.guest,
-    desktop: () => [{ testId: 'tab-plugin:references' }, { testId: 'tab-more', text: 'References, in this menu, inserts citations from your .bib file. Check references there flags entries that are missing, duplicated, or do not match a published record.' }],
-    sidebar: {},
+    desktop: () => [{ testId: 'tab-plugin:references', tab: 'plugin:references' }, { testId: 'tab-more', tab: 'plugin:references', text: 'References, in this menu, inserts citations from your .bib file. Check references there flags entries that are missing, duplicated, or do not match a published record.' }],
   },
   {
     id: 'share', part: 'editor', since: 1,
@@ -122,10 +126,10 @@ export const STOPS: readonly TourStop[] = [
     when: (c) => !c.guest,
     desktop: (c) => one('share-project', {
       text: !c.authEnabled
-        ? 'Make a link that lets someone else open this project.'
+        ? 'Anyone who can reach this server can open this project. Copy its address here.'
         : c.canManageSharing
           ? 'Invite people by email, choose whether each can edit, review or view, and make links.'
-          : 'See who else is in this project.',
+          : undefined,
     }),
   },
   {
@@ -134,21 +138,22 @@ export const STOPS: readonly TourStop[] = [
     text: 'Every saved change is listed here. Open one to see what it changed.',
     when: (c) => !c.guest,
     // Undo is there only for someone who can edit; a viewer opens the changes, and is asked to review an assistant's too
-    desktop: (c) => one('tab-history', c.assistant ? {
-      title: 'History and assistants',
-      text: c.canEdit
-        ? 'Every saved change is listed here. Open one to see what it changed, and undo it if you need to. Connect Claude or ChatGPT from Search: type “Connect”. What an assistant changes shows here, and you are asked to review it.'
-        : 'Every saved change is listed here. Open one to see what it changed. Connect Claude or ChatGPT from Search: type “Connect”. What an assistant changes shows here, and you are asked to review it.',
-    } : c.canEdit ? { text: 'Every saved change is listed here. Open one to see what it changed, and undo it if you need to.' } : undefined),
-    sidebar: {},
+    desktop: (c) => one('tab-history', {
+      tab: 'history',
+      title: c.assistant ? 'History and assistants' : undefined,
+      text: c.assistant
+        ? c.canEdit
+          ? 'Every saved change is listed here. Open one to see what it changed, and undo it if you need to. Connect Claude or ChatGPT from Search: type “Connect”. What an assistant changes shows here, and you are asked to review it.'
+          : 'Every saved change is listed here. Open one to see what it changed. Connect Claude or ChatGPT from Search: type “Connect”. What an assistant changes shows here, and you are asked to review it.'
+        : c.canEdit ? 'Every saved change is listed here. Open one to see what it changed, and undo it if you need to.' : undefined,
+    }),
   },
   {
     id: 'runner', part: 'editor', since: 1,
     title: 'Runner',
     text: 'Run a script or command on a copy of the project, and bring its figures and numbers back.',
     when: (c) => !!c.runner && !c.guest,
-    desktop: () => one('tab-runner'),
-    sidebar: {},
+    desktop: () => one('tab-runner', { tab: 'runner' }),
   },
   {
     id: 'more', part: 'editor', since: 1,
@@ -181,10 +186,10 @@ export const TEXT = {
   offerTextPhone: 'Two short parts: this page now, and the editor when you open a project (your files, typesetting, the PDF). Skip it at any point.',
   /** Offered in a project, the tour is the editor part alone. */
   offerTextEditor: 'See where typesetting, the PDF, comments and History are. Skip it at any point.',
+  /** For someone who may not comment. */
+  offerTextView: 'See where typesetting, the PDF and History are. Skip it at any point.',
   offerStart: 'Start',
   offerDismiss: 'Not now',
-  offerRegion: 'Tour',
-  card: 'Tour',
   progress: '{n} of {total}',
   announce: 'Step {n} of {total}: {title}',
   next: 'Next',
@@ -193,8 +198,13 @@ export const TEXT = {
   done: 'Done',
   homeEnd: 'The second part starts when you open a project.',
   paused: 'Tour hidden while you type. It comes back when you leave the text.',
-  menu: 'Show the tour',
 } as const;
+
+/** What the offer promises: only what this layout and role have a stop for. */
+export function offerText(c: Pick<TourContext, 'layout' | 'canComment'>, part: TourPart): string {
+  if (part === 'editor') return c.canComment ? TEXT.offerTextEditor : TEXT.offerTextView;
+  return c.layout === 'phone' ? TEXT.offerTextPhone : TEXT.offerText;
+}
 
 /** The toast when the tour is hidden: where this layout shows it again. */
 export function hiddenText(c: Pick<TourContext, 'layout' | 'authEnabled'>, part: TourPart): string {

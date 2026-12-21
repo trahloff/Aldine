@@ -3,6 +3,7 @@ import { useExitGhost } from '../exitGhost';
 import { matchesShortcut, useShortcutLabel } from '../util/shortcuts';
 import { idleSections, matchedRanges, pushRecent, rankCommands } from '../util/paletteRank';
 import { lastInputWasKeyboard } from '../util/modality';
+import { useDialogOpen } from '../util/dialogs';
 import { safeStorage } from '../util/safeStorage';
 import { fileIcon, IconBranch, IconDoc, IconFiles, IconPlus, IconSearch, IconSidebar } from './Icons';
 import { useBackdropDismiss } from './Modal';
@@ -142,6 +143,7 @@ export default function CommandPalette({ open, commands, onClose, placeholder = 
       if (back?.isConnected && (!active || active === document.body)) back.focus({ preventScroll: true });
     };
   }, [open]);
+  useDialogOpen(open);
 
   const recentKey = idle?.storageKey;
   // read when the palette opens: what was chosen the last time is in it

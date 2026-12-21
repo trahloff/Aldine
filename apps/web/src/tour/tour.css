@@ -40,7 +40,6 @@
 }
 .tour-card[hidden], .tour-offer[hidden], .tour-ring[hidden] { display: none; }
 @keyframes tour-in { from { opacity: 0; translate: 0 4px; } }
-.tour-card--still { animation-name: fade-only; }
 @media (prefers-reduced-motion: reduce) {
   .tour-card { animation-name: fade-only; }
   .tour-ring { transition: none; }
@@ -84,6 +83,8 @@
   bottom: calc(var(--space-5) + env(safe-area-inset-bottom));
   animation: tour-in 200ms var(--ease-out);
 }
+/* no room beside a toast in the middle: above it, so it cannot cover Not now */
+@media (max-width: 1140px) { .tour-offer { bottom: calc(var(--space-5) + 80px + env(safe-area-inset-bottom)); } }
 @media (prefers-reduced-motion: reduce) { .tour-offer { animation-name: fade-only; } }
 
 /* A phone: a sheet along the bottom edge (the top one when the target is in

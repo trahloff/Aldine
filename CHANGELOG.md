@@ -256,6 +256,21 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   has two parts, this page and the editor once a project is open. The offer
   and the cards share one layout: Skip tour and Not now line up with the
   text, and Start, Next and Done are the same kind of button.
+- Onboarding tour, how it behaves. A double-click on Next no longer opens
+  the project under the card, and quick presses of the arrow keys all
+  count. The tour hides behind any dialog and comes back when it closes; it
+  could stay drawn behind one, or hidden for good. Narrowing the window to a
+  phone's width, or the first project arriving on Home, keeps the tour on its
+  stop instead of ending it or moving on, and Back to something that is no
+  longer there leaves the card where it is. In a project the offer now shows
+  while the caret is in the text; it steps aside once you type.
+- Onboarding tour, what it says. Files, History, References and the runner
+  open their own sidebar panel for their stop, and your panel comes back
+  after. In a window that shows only the text, the PDF and Comments have
+  stops too, as the offer says; someone who may not comment is not offered
+  comments. On Home the first card says where to start a project instead of
+  naming starting points that are not on screen. Without accounts, the
+  Share card says to copy the project's address, not to make a link.
 - After signing in again over an open project (the session had ended),
   typing goes straight back into the text. About one time in ten the focus
   stayed on the page instead, and what was typed went nowhere until a click.

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { STOPS, TEXT, fill, hiddenText, orList } from '../steps';
+import { STOPS, TEXT, fill, hiddenText, offerText, orList } from '../steps';
 import { keepTour, readTour, type TourContext } from '../state';
 
 const ALL_ON: TourContext = {
@@ -83,6 +83,43 @@ describe('tour wording', () => {
     for (const t of [TEXT.offerText, TEXT.offerTextPhone]) expect(t).toMatch(/^Two short parts: this page now, and the editor when you open a project/);
     expect(TEXT.offerTextEditor).not.toMatch(/two|this page/i);
     expect(TEXT.homeEnd).toMatch(/open a project/);
+  });
+});
+
+describe('tour stops and what is on screen', () => {
+  const at = (id: string, c: TourContext = ALL_ON) => STOPS.find((s) => s.id === id)!.desktop!(c);
+
+  it('open the sidebar on the tab a stop describes', () => {
+    for (const [id, tab] of [['files', 'files'], ['history', 'history'], ['runner', 'runner'], ['references', 'plugin:references']]) {
+      for (const t of at(id)) expect(t.tab, id).toBe(tab);
+    }
+    expect(at('history', { ...ALL_ON, assistant: false, canEdit: false })[0].tab).toBe('history');
+  });
+
+  it('have a place for the PDF and comments where the toolbar and the PDF are folded away', () => {
+    expect(at('pdf').map((t) => t.testId)).toEqual(['preview', 'pane-layout', 'toolbar-more']);
+    expect(at('comments').map((t) => t.testId)).toEqual(['add-comment', 'tab-review']);
+    expect(at('comments')[1].tab).toBe('review');
+  });
+
+  it('name starting points only where they are on screen', () => {
+    const stop = STOPS.find((s) => s.id === 'home-projects')!;
+    expect(stop.title).toBe('Projects');
+    for (const layout of ['desktop', 'phone'] as const) {
+      expect(stop[layout]!({ ...ALL_ON, layout }).map((t) => [t.testId, t.title])).toEqual([['projects-empty', 'Starting points'], ['shelf', undefined]]);
+    }
+  });
+
+  it('say without accounts that Share has the address, not links to make', () => {
+    const text = at('share', { ...ALL_ON, authEnabled: false })[0].text!;
+    expect(text).toMatch(/address/);
+    expect(text).not.toMatch(/link|invite/i);
+  });
+
+  it('offer comments only to someone who may comment', () => {
+    expect(offerText({ layout: 'desktop', canComment: true }, 'editor')).toContain('comments');
+    expect(offerText({ layout: 'desktop', canComment: false }, 'editor')).not.toContain('comments');
+    expect(offerText({ layout: 'phone' }, 'home')).toBe(TEXT.offerTextPhone);
   });
 });
 

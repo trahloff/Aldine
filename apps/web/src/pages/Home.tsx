@@ -1305,7 +1305,7 @@ export default function Home() {
       <TourHost
         part="home"
         ready={counted && show === 'all'}
-        ctx={{ layout: compact ? 'phone' : 'desktop', guest: false, authEnabled, shelfEmpty: empty && !imports.length, remotes: remotes.map((r) => r.label) }}
+        ctx={{ layout: compact ? 'phone' : 'desktop', guest: false, authEnabled, remotes: remotes.map((r) => r.label) }}
       />
 
       {addSheet && (

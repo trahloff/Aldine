@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, ReactNode, type MouseEvent, type PointerEvent, type RefObject } from 'react';
 import { useExitGhost } from '../exitGhost';
+import { useDialogOpen } from '../util/dialogs';
 import { IconX } from './Icons';
 
 interface Props {
@@ -203,6 +204,7 @@ export default function Modal({ onClose, children, label, size = 'm', title, clo
       else if (!document.activeElement || document.activeElement === document.body) fallbackRef.current?.()?.focus({ preventScroll: true });
     };
   }, []);
+  useDialogOpen();
 
   // With a header, the body is the scroller: the header's hairline and the
   // edge fades show only where there is content beyond the edge.
