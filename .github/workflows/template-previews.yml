@@ -78,8 +78,8 @@ jobs:
             sleep 1
           done
           echo
-          curl -fsS http://localhost:4020/health >/dev/null
-          docker exec aldine-compiler biber --version >/dev/null
+          # biber's shared cache is read-only for this user: ask the server, which gives each start its own
+          curl -fsS http://localhost:4020/health | jq -e '.biber.available' >/dev/null
       - name: Render
         env:
           DATA_DIR: ${{ runner.temp }}/previews-data
