@@ -260,16 +260,18 @@ export default {
 
         // A redraw replaces every element, so focus moves to the new copy of
         // the one that had it. A card that can no longer be applied passes it
-        // to the next that can, then to the diagnosis, then to the panel.
+        // to the next that can, then to the diagnosis, then to the panel. The
+        // card gets it, never its button: a second Enter must not apply it.
         const refocus = (testid) => {
           const find = (id) => root.querySelector(`[data-testid="${id}"]:not(:disabled)`);
           const [, n] = /^aifix-apply-(\d+)$/.exec(testid) || [];
           const count = result?.fixes.length || 0;
-          const others = n === undefined ? [] : Array.from({ length: count }, (_, k) => `aifix-apply-${(Number(n) + k) % count}`);
+          const others = n === undefined ? [] : Array.from({ length: count }, (_, k) => (Number(n) + k) % count)
+            .filter((k) => isOpen(result.fixes[k])).map((k) => `aifix-card-${k}`);
           for (const id of [testid, ...others, 'aifix-explanation', 'aifix-panel']) {
             const el = find(id);
             if (!el) continue;
-            el.focus({ preventScroll: id === 'aifix-panel' });
+            el.focus({ preventScroll: id === testid || id === 'aifix-panel' });
             if (document.activeElement === el) return;
           }
         };
@@ -340,7 +342,9 @@ export default {
               ];
               const note = h('p', { class: 'panel__note', hidden: '', dataset: { testid: `aifix-long-${i}` } });
               boxes.push({ fix, pres, note });
-              wrap.append(h('div', { class: 'panel__card' },
+              wrap.append(h('div', {
+                class: 'panel__card', tabindex: '-1', role: 'group', 'aria-label': `Fix ${i + 1}: ${fix.note || 'change'} in ${fix.file || 'an unnamed file'}`, dataset: { testid: `aifix-card-${i}` },
+              },
                 h('p', { class: 'panel__note' }, `${fix.file}${fix.note ? ' · ' + fix.note : ''}`),
                 // the whole change, never a cut: Apply writes all of it
                 pres,
@@ -353,16 +357,17 @@ export default {
                     dataset: { testid: `aifix-apply-${i}` },
                     disabled: isOpen(fix) ? null : '',
                     onclick: () => applyFix(fix),
-                    // focus moves on to the next Apply button: a held Enter must not run through them all
-                    onkeydown: (e) => { if (e.repeat && e.key === 'Enter') e.preventDefault(); },
                   }, fix._applied ? 'Applied ✓' : BUTTON[state]),
                 ),
               ));
             }
           }
 
+          // the notes measure() shows change the height, which moves the scroll
+          const top = root.scrollTop;
           root.replaceChildren(wrap);
           measure();
+          root.scrollTop = top;
           if (focused) refocus(focused);
         }
 

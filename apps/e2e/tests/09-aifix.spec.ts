@@ -637,7 +637,7 @@ test.describe('AI error fix (plugin)', () => {
       await stubDiagnosis(page, { explanation: 'x', fixes: [
         { file: 'main.tex', find: 'Hello', replace: 'Goodbye' },
         { file: 'main.tex', find: 'not in the file', replace: '' },
-        { file: 'main.tex', find: 'world', replace: 'moon' },
+        { file: 'main.tex', find: 'world', replace: 'moon', note: 'change the noun' },
       ] });
       await openAndDiagnose(page, id);
       await expect(page.getByTestId('aifix-gone-1')).toBeVisible();
@@ -645,10 +645,76 @@ test.describe('AI error fix (plugin)', () => {
       await page.getByTestId('aifix-apply-0').focus();
       await page.keyboard.press('Enter');
       await expect(page.getByTestId('aifix-apply-0')).toContainText('Applied');
+      await expect(page.getByRole('group', { name: 'Fix 3: change the noun in main.tex' })).toBeFocused();
+      // Enter again, meant for the first fix or not, applies nothing
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(1_000);
+      await expect(page.getByTestId('aifix-apply-2')).toBeEnabled();
+      expect(await readMain(request, id)).toBe(BROKEN.replace('Hello', 'Goodbye'));
+      await page.keyboard.press('Tab');
       await expect(page.getByTestId('aifix-apply-2')).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(page.getByTestId('aifix-apply-2')).toContainText('Applied');
       await expect(page.getByTestId('aifix-explanation')).toBeFocused();
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('two quick Enter presses on Apply apply one fix', async ({ page, request }) => {
+    const id = await createProject(request, 'AI Fix Quick Enter');
+    try {
+      await putMain(request, id, BROKEN);
+      await stubDiagnosis(page, { explanation: 'x', fixes: [
+        { file: 'main.tex', find: 'Hello', replace: 'Goodbye' },
+        { file: 'main.tex', find: 'world', replace: 'moon' },
+      ] });
+      await openAndDiagnose(page, id);
+      await page.waitForTimeout(1_000); // the check that follows the diagnosis
+      await page.route(/\/compile(\?|$)/, () => {});
+      await page.getByTestId('aifix-apply-0').focus();
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(300);
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(1_500);
+      expect(await readMain(request, id)).toBe(BROKEN.replace('Hello', 'Goodbye'));
+      await expect(page.getByTestId('aifix-apply-1')).toBeEnabled();
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('the redraw after a typeset keeps the panel where it was scrolled', async ({ page, request }) => {
+    const id = await createProject(request, 'AI Fix Scroll');
+    try {
+      await putMain(request, id, BROKEN);
+      const tall = Array.from({ length: 12 }, (_, i) => `line ${i}`).join('\n');
+      await stubDiagnosis(page, { explanation: 'x', fixes: [
+        { file: 'main.tex', find: 'Hello', replace: 'Goodbye' },
+        ...Array.from({ length: 8 }, () => ({ file: 'main.tex', find: 'world', replace: tall })),
+        { file: 'main.tex', find: 'world.', replace: tall },
+      ] });
+      await openAndDiagnose(page, id);
+      let release = () => {};
+      const held = new Promise<void>((r) => { release = r; });
+      await page.route(/\/compile(\?|$)/, async (route) => { await held; await route.continue(); });
+      await page.getByTestId('aifix-apply-0').click();
+      await expect(page.getByTestId('aifix-card-1')).toBeFocused();
+      const scrollTop = (to?: number) => page.getByTestId('aifix-panel').evaluate((el, top) => {
+        let box: HTMLElement | null = el as HTMLElement;
+        while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+        if (top !== undefined) box!.scrollTop = top;
+        return box!.scrollTop;
+      }, to);
+      const before = await scrollTop(900);
+      expect(before).toBeGreaterThan(600);
+      // the typeset after Apply rechecks the cards, and the last one, below
+      // what is in view, changes and redraws the panel
+      await putMain(request, id, doc('\\thisisnotacommand\nGoodbye world\n'));
+      release();
+      await expect(page.getByTestId('aifix-gone-9')).toHaveCount(1);
+      await expect(page.getByTestId('aifix-card-1')).toBeFocused();
+      expect(Math.abs((await scrollTop()) - before)).toBeLessThan(5);
     } finally {
       await cleanup(request, id);
     }
