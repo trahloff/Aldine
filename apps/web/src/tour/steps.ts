@@ -61,7 +61,7 @@ export const STOPS: readonly TourStop[] = [
     text: 'Everything is a command: press {palette}, or this button, to open a project, start one or change the theme.',
     desktop: () => one('palette-open'),
     phone: (c) => [
-      { testId: c.authEnabled ? 'account-menu' : 'home-more', title: 'The way back', text: 'Show the tour again from this menu, next to About.' },
+      { testId: c.authEnabled ? 'account-menu' : 'home-more', title: 'The way back', text: 'Show the tour again from this menu, next to About & source.' },
     ],
   },
 
@@ -88,10 +88,10 @@ export const STOPS: readonly TourStop[] = [
   {
     id: 'typeset', part: 'editor', since: 1,
     title: 'Typeset',
-    text: 'Press {typeset} to make the PDF. Errors are listed under the text and jump to their line. The arrow beside Typeset has Check before submission: it looks for hidden text, broken references and problems in the PDF.',
+    text: 'Press {typeset} to make the PDF. Errors are listed in Problems, under the text, and jump to their line. The arrow beside Typeset has Check before submission: it looks for hidden text, broken references and problems in the PDF.',
     when: (c) => !c.guest,
     desktop: () => [{ testId: 'typeset-split' }, { testId: 'typeset-button' }],
-    phone: () => one('typeset-button', { text: 'Tap Typeset to make the PDF. Errors are listed under the text and jump to their line.' }),
+    phone: () => one('typeset-button', { text: 'Tap Typeset to make the PDF. Errors are listed in Problems, under the text, and jump to their line.' }),
   },
   {
     id: 'pdf', part: 'editor', since: 1, guest: true,
@@ -103,7 +103,7 @@ export const STOPS: readonly TourStop[] = [
   {
     id: 'comments', part: 'editor', since: 1, guest: true,
     title: 'Comments and suggestions',
-    text: 'Select text and press {comment} to comment on it. Comments and suggested changes are listed under Review.',
+    text: 'Select text and press {comment} to comment on it. Comments and suggested changes are listed in the Comments panel of the sidebar.',
     when: (c) => !!c.canComment,
     desktop: () => [{ testId: 'add-comment' }, { testId: 'tab-review' }],
   },
@@ -131,12 +131,15 @@ export const STOPS: readonly TourStop[] = [
   {
     id: 'history', part: 'editor', since: 1,
     title: 'History',
-    text: 'Every change is kept. Open an earlier version, compare it with now, or go back to it.',
+    text: 'Every saved change is listed here. Open one to see what it changed.',
     when: (c) => !c.guest,
+    // Undo is there only for someone who can edit; a viewer opens the changes, and is asked to review an assistant's too
     desktop: (c) => one('tab-history', c.assistant ? {
       title: 'History and assistants',
-      text: 'Every change is kept. Open an earlier version, compare it with now, or go back to it. Connect Claude or ChatGPT from Search: type “Connect”. What an assistant changes shows here, and you are asked to review it.',
-    } : undefined),
+      text: c.canEdit
+        ? 'Every saved change is listed here. Open one to see what it changed, and undo it if you need to. Connect Claude or ChatGPT from Search: type “Connect”. What an assistant changes shows here, and you are asked to review it.'
+        : 'Every saved change is listed here. Open one to see what it changed. Connect Claude or ChatGPT from Search: type “Connect”. What an assistant changes shows here, and you are asked to review it.',
+    } : c.canEdit ? { text: 'Every saved change is listed here. Open one to see what it changed, and undo it if you need to.' } : undefined),
     sidebar: {},
   },
   {
@@ -173,8 +176,11 @@ export const STOPS: readonly TourStop[] = [
 
 export const TEXT = {
   offerTitle: 'Take a 2-minute tour',
-  offerText: 'See where typesetting, the PDF, comments and History are. You can skip it at any point.',
-  offerTextPhone: 'See where your files, typesetting and the PDF are. You can skip it at any point.',
+  /** On Home the tour has two parts: this page now, the editor once a project opens. */
+  offerText: 'Two short parts: this page now, and the editor when you open a project (typesetting, the PDF, comments, History). Skip it at any point.',
+  offerTextPhone: 'Two short parts: this page now, and the editor when you open a project (your files, typesetting, the PDF). Skip it at any point.',
+  /** Offered in a project, the tour is the editor part alone. */
+  offerTextEditor: 'See where typesetting, the PDF, comments and History are. Skip it at any point.',
   offerStart: 'Start',
   offerDismiss: 'Not now',
   offerRegion: 'Tour',
@@ -185,7 +191,7 @@ export const TEXT = {
   back: 'Back',
   skip: 'Skip tour',
   done: 'Done',
-  homeEnd: 'Open a project to see the editor part.',
+  homeEnd: 'The second part starts when you open a project.',
   paused: 'Tour hidden while you type. It comes back when you leave the text.',
   menu: 'Show the tour',
 } as const;
