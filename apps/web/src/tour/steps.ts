@@ -51,6 +51,8 @@ const projects = (c: TourContext): TourTarget[] => [
   { testId: 'shelf' },
 ];
 
+const LEAVE_IN_MENU: TourTarget = { testId: 'toolbar-more', text: 'Leave the project from this menu when you are done. Show the tour again from here too.' };
+
 export const STOPS: readonly TourStop[] = [
   // ---- Home ----
   {
@@ -102,7 +104,11 @@ export const STOPS: readonly TourStop[] = [
     title: 'PDF',
     text: 'Double-click a word in the PDF to jump to its source. {jump} jumps the other way.',
     // the text alone (a window under 840px, or by choice): where the PDF is switched on
-    desktop: () => [{ testId: 'preview' }, ...['pane-layout', 'toolbar-more'].map((testId) => ({ testId, text: 'Show the PDF from here. Double-click a word in the PDF to jump to its source. {jump} jumps the other way.' }))],
+    desktop: () => [
+      { testId: 'preview' },
+      { testId: 'pane-layout', text: 'Show the PDF from here. Double-click a word in the PDF to jump to its source. {jump} jumps the other way.' },
+      { testId: 'toolbar-more', text: 'Choose “Editor and PDF” or “PDF only” in this menu to show the PDF. Double-click a word in the PDF to jump to its source. {jump} jumps the other way.' },
+    ],
     phone: () => one('phone-switch', { title: 'Text and PDF', text: 'Switch between the text and the PDF here. Double-tap a word in the PDF to jump to its source.' }),
   },
   {
@@ -124,27 +130,28 @@ export const STOPS: readonly TourStop[] = [
     title: 'Share',
     text: 'See who else is in this project.',
     when: (c) => !c.guest,
-    desktop: (c) => one('share-project', {
+    desktop: (c) => [{
+      testId: 'share-project',
       text: !c.authEnabled
         ? 'Anyone who can reach this server can open this project. Copy its address here.'
         : c.canManageSharing
           ? 'Invite people by email, choose whether each can edit, review or view, and make links.'
           : undefined,
-    }),
+    }, { testId: 'toolbar-more', text: 'Share, in this menu, shows who can open this project and how to pass it on.' }],
   },
   {
     id: 'history', part: 'editor', since: 1,
     title: 'History',
     text: 'Every saved change is listed here. Open one to see what it changed.',
     when: (c) => !c.guest,
-    // Undo is there only for someone who can edit; a viewer opens the changes, and is asked to review an assistant's too
+    // Undo is there only for someone who can edit; a viewer is shown an assistant's changes too, but has nothing to decide on them
     desktop: (c) => one('tab-history', {
       tab: 'history',
       title: c.assistant ? 'History and assistants' : undefined,
       text: c.assistant
         ? c.canEdit
           ? 'Every saved change is listed here. Open one to see what it changed, and undo it if you need to. Connect Claude or ChatGPT from Search: type “Connect”. What an assistant changes shows here, and you are asked to review it.'
-          : 'Every saved change is listed here. Open one to see what it changed. Connect Claude or ChatGPT from Search: type “Connect”. What an assistant changes shows here, and you are asked to review it.'
+          : 'Every saved change is listed here. Open one to see what it changed. Connect Claude or ChatGPT from Search: type “Connect”. What an assistant changes shows here, and you can look through it.'
         : c.canEdit ? 'Every saved change is listed here. Open one to see what it changed, and undo it if you need to.' : undefined,
     }),
   },
@@ -174,8 +181,8 @@ export const STOPS: readonly TourStop[] = [
     title: 'Leave',
     text: 'Leave the project when you are done. Show the tour again from Search: type “tour”.',
     when: (c) => c.guest,
-    desktop: () => one('guest-leave'),
-    phone: () => one('toolbar-more', { text: 'Leave the project from this menu when you are done.' }),
+    desktop: () => [{ testId: 'guest-leave' }, LEAVE_IN_MENU],
+    phone: () => [LEAVE_IN_MENU],
   },
 ];
 

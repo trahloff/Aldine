@@ -48,7 +48,7 @@ function pdfjsCmaps(): Plugin {
 // The onboarding tour loads only when it is offered or started, so its whole
 // engine has to stay small enough not to be noticed: the build fails above
 // the budget instead of letting it grow unseen.
-const TOUR_CHUNK_BUDGET = 8 * 1024;
+const TOUR_CHUNK_BUDGET = 9 * 1024;
 function tourBudget(): Plugin {
   return {
     name: 'tour-chunk-budget',

@@ -126,7 +126,11 @@ function useTyping(typed = false): boolean {
   const inText = () => !!document.activeElement?.closest('.cm-editor');
   const [typing, setTyping] = useState(() => !typed && inText());
   useEffect(() => {
-    return listen(['focusin', 'beforeinput'], (e) => setTyping((was) => inText() && (was || !typed || e.type !== 'focusin')));
+    // Backspace, Delete, Enter, cut and paste are the editor's own: they come with no beforeinput
+    return listen<KeyboardEvent>(['focusin', 'beforeinput', 'keydown', 'cut', 'paste'], (e) => {
+      const edits = e.type === 'keydown' ? /^(Backspace|Delete|Enter)$/.test(e.key) : e.type !== 'focusin';
+      setTyping((was) => inText() && (was || !typed || edits));
+    });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return typing;
 }
@@ -186,8 +190,8 @@ function Run({ part, ctx, actions, onAnswer, onClose }: PartProps) {
   const dir = useRef<1 | -1>(1);
   const [found, setFound] = useState<Found | null>(null);
   /** Set while the tour looks for a stop the person did not ask for: `true` at
-   *  the start, or the stop on screen that lost its target. */
-  const lost = useRef<TourStop | boolean>(true);
+   *  the start, or the stop on screen with the target it lost. */
+  const lost = useRef<Found | boolean>(true);
   const [rect, setRect] = useState<Box | null>(null);
   const [areas, setAreas] = useState<Areas>(NO_AREAS);
   /** What the card's place depends on, with the target where it is on the page: the same however far the page is scrolled. */
@@ -275,14 +279,15 @@ function Run({ part, ctx, actions, onAnswer, onClose }: PartProps) {
   // the tour stays on the one it was on, or the nearest it has instead.
   const layoutNow = useRef(ctx.layout);
   useLayoutEffect(() => {
-    if (layoutNow.current === ctx.layout) return;
+    // under a dialog the page may be inert, with no target to be found
+    if (paused || layoutNow.current === ctx.layout) return;
     layoutNow.current = ctx.layout;
     const next = eligible(part, ctx);
     const order = STOPS.indexOf(stops[wanted.current]);
     dir.current = 1;
     setStops(next);
     want(Math.min(next.filter((s) => STOPS.indexOf(s) < order).length, next.length - 1));
-  }, [ctx.layout]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ctx.layout, paused]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Each stop: open what it needs, then wait for its target.
   useLayoutEffect(() => {
@@ -292,14 +297,16 @@ function Run({ part, ctx, actions, onAnswer, onClose }: PartProps) {
     const tab = targets.some((t) => !t.tab && onScreen(byTestId(t.testId))) ? undefined : targets.find((t) => t.tab && byTestId(t.testId))?.tab;
     let moved = restore.current;
     // a sidebar the person closed on its stop stays closed: the tour moves on
-    if (tab && !phone && lost.current !== next && actions?.showSidebar) {
+    const gone = lost.current;
+    const closed = typeof gone === 'object' && gone.stop === next && gone.target.tab;
+    if (tab && !phone && !closed && actions?.showSidebar) {
       const undo = actions.showSidebar(tab);
       moved = restore.current ??= undo;
     } else {
       putBack();
     }
     let frame = 0;
-    const since = performance.now();
+    let since = performance.now();
     const seek = () => {
       // the first of its targets on screen, with the title and text it has there
       const target = targetsOf(next, now.current.ctx).find((t) => onScreen(byTestId(t.testId)));
@@ -311,6 +318,7 @@ function Run({ part, ctx, actions, onAnswer, onClose }: PartProps) {
         setFound({ stop: next, el, target });
         return;
       }
+      if (dialogIsOpen()) since = performance.now();
       if (performance.now() - since > GONE_MS) { now.current.pass(); return; }
       frame = requestAnimationFrame(seek);
     };
@@ -326,12 +334,14 @@ function Run({ part, ctx, actions, onAnswer, onClose }: PartProps) {
     let frame = 0;
     const measure = () => {
       frame = 0;
+      // a session that ended leaves the page inert under its dialog: nothing is lost, look again after
+      if (dialogIsOpen()) return;
       const el = found.el;
       if (!onScreen(el)) {
         // re-rendered (a new node with the same test id), gone for a moment or
         // for good: look for it again, unless the next stop is looked for already
         if (now.current.stops[wanted.current] === found.stop) {
-          lost.current = found.stop;
+          lost.current = found;
           dir.current = 1;
           setStops((all) => [...all]);
         }
@@ -377,7 +387,7 @@ function Run({ part, ctx, actions, onAnswer, onClose }: PartProps) {
       ro.disconnect();
       off();
     };
-  }, [found]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [found, paused]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The target is described by the card while the stop is shown.
   useEffect(() => {

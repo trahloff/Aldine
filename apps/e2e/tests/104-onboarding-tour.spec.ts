@@ -180,9 +180,15 @@ test.describe('first run', () => {
     await page.keyboard.type('a');
     await expect(offer).toBeHidden();
     await expect(text).toBeFocused();
-    await page.keyboard.press('Backspace');
-    await page.getByTestId('tab-search').click();
-    await expect(offer).toBeVisible();
+    // the editor handles these keys itself: they count as typing too
+    for (const key of ['Backspace', 'Delete']) {
+      await page.getByTestId('tab-search').click();
+      await expect(offer).toBeVisible();
+      await text.focus();
+      await expect(offer).toBeVisible();
+      await page.keyboard.press(key);
+      await expect(offer, key).toBeHidden();
+    }
   });
 
   test('at 820 the offer in a project is clear of the toast that offers to publish it', async ({ page, request }) => {
@@ -510,13 +516,15 @@ test.describe('started again', () => {
     for (let k = 0; k < 12; k++) {
       const stop = await stopAt(page, k + 1);
       seen.push(stop);
+      // the menu's own words for what to choose
+      if (stop === 'pdf') await expect(page.getByTestId('tour-text')).toContainText('“Editor and PDF” or “PDF only”');
       // the text is all there is beside the bars and the sidebar: the card goes on it
       await expect.poll(async () => `${stop}: ${(await covers(page)).filter((c) => c !== 'text').join(', ')}`).toBe(`${stop}: `);
       if (await page.getByTestId('tour-done').isVisible()) break;
       await page.getByTestId('tour-next').click();
     }
     // the PDF and Comments too: the offer promises them, and neither is on screen by itself here
-    expect(seen).toEqual(['files', 'mode', 'typeset', 'pdf', 'comments', 'references', 'history', 'settings']);
+    expect(seen).toEqual(['files', 'mode', 'typeset', 'pdf', 'comments', 'references', 'share', 'history', 'settings']);
   });
 
   test('a double-click on Next moves one stop and never reaches the page under the card', async ({ page, request }) => {
@@ -634,6 +642,46 @@ test.describe('started again', () => {
     // the phone's own stops from here on
     await expect(page.getByTestId('tour-progress')).toHaveText('2 of 4');
     expect(await walk(page, 1)).toEqual(['typeset', 'pdf', 'more']);
+  });
+
+  test('a window narrowed from three panes to the text alone keeps the tour on its stop, and widened again too', async ({ page, request }) => {
+    const id = await createPaperProject(request, 'Tour narrowed to one pane');
+    await openProject(page, id);
+    await expect(page.getByTestId('tab-plugin:references')).toBeAttached();
+    await paletteRun(page, 'Show the tour');
+    const card = page.getByTestId('tour-card');
+    for (const [k, stop] of ['files', 'mode', 'typeset', 'pdf', 'comments', 'references', 'share', 'history', 'settings'].entries()) {
+      expect(await stopAt(page, k + 1)).toBe(stop);
+      for (const [width, height] of [[820, 1180], [1440, 900]]) {
+        await page.setViewportSize({ width, height });
+        // longer than a missing target is waited for
+        await page.waitForTimeout(700);
+        await expect(card).toBeVisible();
+        expect(await card.getAttribute('data-stop'), `${stop} at ${width}`).toBe(stop);
+      }
+      await page.getByTestId(stop === 'settings' ? 'tour-done' : 'tour-next').click();
+    }
+    // the sidebar is as wide a window has it
+    await expect(page.getByTestId('tab-files')).toBeVisible();
+  });
+
+  test('a sidebar tab chosen during the tour is the one that is there after it', async ({ page, request }) => {
+    await page.setViewportSize({ width: 820, height: 1180 });
+    const id = await createPaperProject(request, 'Tour own tab');
+    await openProject(page, id);
+    await expect(page.getByTestId('tab-plugin:references')).toBeAttached();
+    await page.getByTestId('toolbar-more').click();
+    await page.getByTestId('toolbar-more-sheet').getByTestId('menu-tour').click();
+    for (let k = 1; k < 5; k++) { await stopAt(page, k); await page.getByTestId('tour-next').click(); }
+    expect(await stopAt(page, 5)).toBe('comments');
+    await page.getByTestId('tab-search').click();
+    await page.getByTestId('tour-next').click();
+    expect(await stopAt(page, 6)).toBe('references');
+    await expect(page.getByTestId('tab-plugin:references')).toHaveAttribute('aria-selected', 'true');
+    await page.getByTestId('tour-title').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('tour-card')).toHaveCount(0);
+    await expect(page.getByTestId('tab-search')).toHaveAttribute('aria-selected', 'true');
   });
 
   test('the first card stays when the project list goes from empty to filled and back', async ({ page, request }) => {
