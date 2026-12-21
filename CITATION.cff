@@ -9,8 +9,8 @@ doi: 10.5281/zenodo.25073516
 repository-code: "https://github.com/trahloff/Aldine"
 url: "https://aldine.dev"
 license: AGPL-3.0-only
-version: 1.27.3
-date-released: 2026-12-10
+version: 1.28.0
+date-released: 2026-12-21
 keywords:
   - LaTeX
   - collaborative editing
