@@ -176,6 +176,8 @@ export default function Home() {
   const cacheKey = `aldine.home.list:${myId ?? 'local'}`;
   const [projects, setProjects] = useState<ProjectSummary[] | null>(() => safeSession.getJSON<ProjectSummary[] | null>(cacheKey, null, (v): v is ProjectSummary[] => Array.isArray(v)));
   const [loadError, setLoadError] = useState<LoadError | null>(null);
+  /** The server has answered: `projects` is no longer only this tab's cached list. */
+  const [answered, setAnswered] = useState(false);
   const [trash, setTrash] = useState<TrashedProject[] | null>(null);
   const [archived, setArchived] = useState<ProjectSummary[] | null>(null);
   const [remotes, setRemotes] = useState<RemoteInfo[]>([]);
@@ -283,6 +285,7 @@ export default function Home() {
         if (at !== edits.current) return load();
         setProjects(p);
         setLoadError(null);
+        setAnswered(true);
       })
       .catch((err) => {
         if (seq !== loads.current) return;
@@ -290,6 +293,7 @@ export default function Home() {
         // The session ended while the page was open: Try again cannot help, signing in can.
         if (authEnabled && err instanceof ApiError && err.status === 401) { setUser(null); return; }
         setLoadError(failureReason(err));
+        setAnswered(true);
       });
   }, [cacheKey, loadTrash, loadArchived, authEnabled]);
   useEffect(() => { load(); }, [load]);
@@ -838,15 +842,21 @@ export default function Home() {
   };
 
   // Back from a project (its own button or the browser's): focus its card, where the
-  // person left the list, instead of letting it fall to the page.
+  // person left the list, instead of letting it fall to the page. Only as the list first
+  // shows: a card that a filter, a search or a later load brings in takes no focus.
   const openedRef = useRef(safeSession.get(HOME_OPENED_KEY));
+  const openedView = useRef(homeHref(show, query, tag));
+  useEffect(() => { safeSession.remove(HOME_OPENED_KEY); }, []);
   useEffect(() => {
     const opened = openedRef.current;
-    if (!opened || !keys.includes(opened)) return;
+    if (!opened) return;
+    const sameView = openedView.current === homeHref(show, query, tag);
+    const here = sameView && keys.includes(opened);
+    const listed = show === 'trash' ? trash !== null : show === 'archived' ? archived !== null : answered;
+    if (sameView && !here && !listed) return;
     openedRef.current = null;
-    safeSession.remove(HOME_OPENED_KEY);
     const a = document.activeElement;
-    if (!a || a === document.body) focusKey(opened);
+    if (here && (!a || a === document.body)) focusKey(opened);
   });
 
   const onItemKeyDown = (key: string) => (e: ReactKeyboardEvent<HTMLElement>) => {

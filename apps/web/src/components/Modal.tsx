@@ -74,6 +74,12 @@ function uncheckedRadio(el: HTMLElement): boolean {
   return radios.some((r) => r instanceof HTMLInputElement && r.checked);
 }
 
+/** Inside a closed details, whose summary alone Tab reaches. */
+function foldedAway(el: HTMLElement): boolean {
+  const from = el.matches('details > summary:first-of-type') ? el.parentElement?.parentElement : el;
+  return !!from?.closest('details:not([open])');
+}
+
 export default function Modal({ onClose, children, label, size = 'm', title, closeTestId, titleId: givenTitleId, headStart, tabs, sidebar, scrollKey, testId, className, initialFocus = 'first', dismissable = true }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -109,9 +115,9 @@ export default function Modal({ onClose, children, label, size = 'm', title, clo
     // a roving group's other items (tabindex -1) or a radio group's unchecked radios:
     // with one of those last, the wrap at the end never fires and Tab leaves the dialog
     const focusables = () => Array.from(
-      panel?.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])') ?? [],
+      panel?.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),details > summary:first-of-type,[tabindex]:not([tabindex="-1"])') ?? [],
     ).filter((el) => el.tabIndex >= 0 && !el.closest('[hidden], [inert]') && el.getClientRects().length > 0
-      && getComputedStyle(el).visibility !== 'hidden' && !uncheckedRadio(el));
+      && getComputedStyle(el).visibility !== 'hidden' && !uncheckedRadio(el) && !foldedAway(el));
     const chosen = typeof initialFocus === 'object' ? initialFocus.current : null;
     // never an inline link: a ring around a sentence's link reads as a selection
     const inline = (el: HTMLElement) => (el instanceof HTMLAnchorElement && !el.classList.contains('btn')) || el.classList.contains('text-link');

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures';
-import { createProject, openProject, cleanup, expectTypesetOk } from './helpers';
+import { createProject, openProject, cleanup, expectTypesetOk, openPluginTab } from './helpers';
 
 /**
  * Where keyboard focus lands (access audit 2026-12b: ACC-1 to ACC-4, DES-11):
@@ -39,6 +39,50 @@ const fromTheTop = (page: Page) => page.evaluate(() => {
 const onDisk = async (request: Parameters<typeof createProject>[0], id: string) =>
   (await request.get(`/api/projects/${id}/file?branch=main&path=main.tex`)).text();
 
+/** F6 until the text has focus, however many panes come first. */
+async function f6ToText(page: Page) {
+  const content = page.locator('.cm-content');
+  await expect(async () => {
+    await page.keyboard.press('F6');
+    await expect(content).toBeFocused({ timeout: 250 });
+  }).toPass({ intervals: [0], timeout: 15_000 });
+}
+
+/** Another window comes to the front and goes again, as the browser reports it: blur and
+ *  focus on the text and the window, the text the page's focused element throughout.
+ *  (Playwright keeps every page focused, so the switch itself cannot be made here.) */
+async function switchWindowAndBack(page: Page) {
+  await page.keyboard.press(mod);
+  await page.evaluate(() => {
+    const el = document.activeElement!;
+    el.dispatchEvent(new FocusEvent('blur'));
+    window.dispatchEvent(new FocusEvent('blur'));
+    window.dispatchEvent(new FocusEvent('focus'));
+    el.dispatchEvent(new FocusEvent('focus'));
+  });
+}
+
+const line = (page: Page, text: string) => page.locator('.cm-line', { hasText: text });
+const lineText = (page: Page, text: string) => line(page, text).evaluate((el) => el.textContent);
+
+/** Tab indents the line that reads `text`, and focus stays. */
+async function expectTabIndents(page: Page, text: string) {
+  const was = await lineText(page, text);
+  await page.keyboard.press('Tab');
+  await expect.poll(() => lineText(page, text)).toMatch(/^\s/);
+  expect(await lineText(page, text)).not.toBe(was);
+  await expect(page.locator('.cm-content')).toBeFocused();
+}
+
+/** Tab moves on from the text, which stays as it is. */
+async function expectTabLeaves(page: Page) {
+  const content = page.locator('.cm-content');
+  const was = await content.textContent();
+  await page.keyboard.press('Tab');
+  await expect(content).not.toBeFocused();
+  expect(await content.textContent()).toBe(was);
+}
+
 test.describe('keyboard focus', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -70,10 +114,7 @@ test.describe('keyboard focus', () => {
 
       // F6 from the toolbar and the sidebar to the text
       await fromTheTop(page);
-      await page.keyboard.press('F6');
-      await page.keyboard.press('F6');
-      await page.keyboard.press('F6');
-      await expect(content).toBeFocused();
+      await f6ToText(page);
       await page.keyboard.press('Tab');
       await expect(content).not.toBeFocused();
       expect(await content.textContent()).toBe(before);
@@ -88,17 +129,132 @@ test.describe('keyboard focus', () => {
       await expect(content).not.toBeFocused();
       expect(await content.textContent()).toBe(before);
 
-      // nothing reached the file
-      await page.waitForTimeout(1500);
-      expect(await onDisk(request, id)).toBe(MAIN);
-
       // a click in the text: Tab indents, and Shift+Tab takes it back
       await page.locator('.cm-line', { hasText: 'More words.' }).click();
       await page.keyboard.press('Tab');
       await expect(content).toBeFocused();
       await expect.poll(() => content.textContent()).not.toBe(before);
+      const indent = (await lineText(page, 'More words.'))!.replace('More words.', '');
+      // once this edit is in the file, any earlier one would be too: it is the only one
+      await expect.poll(() => onDisk(request, id), { timeout: 20_000 }).toBe(MAIN.replace('More words.', `${indent}More words.`));
       await page.keyboard.press('Shift+Tab');
       await expect.poll(() => content.textContent()).toBe(before);
+    } finally { await cleanup(request, id); }
+  });
+
+  test('switching windows and back leaves Tab as it was', async ({ page, request }) => {
+    const id = await seed(request, 'Focus Window');
+    try {
+      await openProject(page, id);
+      await line(page, 'More words.').click();
+      await page.keyboard.press('End');
+      await page.keyboard.type(' Typed.');
+      await switchWindowAndBack(page);
+      await expectTabIndents(page, 'More words. Typed.');
+
+      // reached from the keyboard and not used yet: Tab still moves on
+      await fromTheTop(page);
+      await f6ToText(page);
+      await switchWindowAndBack(page);
+      await expectTabLeaves(page);
+    } finally { await cleanup(request, id); }
+  });
+
+  test('an outline heading clicked keeps Tab for indenting, one opened with Enter lets it move on', async ({ page, request }) => {
+    const id = await seed(request, 'Focus Outline');
+    try {
+      const content = page.locator('.cm-content');
+      await openProject(page, id);
+      const toggle = page.getByTestId('outline-toggle');
+      if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+      const heading = page.getByTestId('outline-item').filter({ hasText: 'Intro' });
+
+      await heading.focus();
+      await page.keyboard.press('Enter');
+      await expect(content).toBeFocused();
+      await expectTabLeaves(page);
+
+      await heading.click();
+      await expect(content).toBeFocused();
+      await expectTabIndents(page, '\\section{Intro}');
+    } finally { await cleanup(request, id); }
+  });
+
+  test('after a snippet, a citation or an image put in from the keyboard, Tab indents', async ({ page, request }) => {
+    const id = await seed(request, 'Focus Insert');
+    try {
+      const bib = '@book{lamport1994,\n  author = {Lamport, Leslie},\n  title = {LaTeX},\n  year = {1994}\n}\n';
+      await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'refs.bib', content: bib } });
+      const content = page.locator('.cm-content');
+      await openProject(page, id);
+      await line(page, 'More words.').click();
+      await page.keyboard.press('End');
+      await page.keyboard.press('Enter');
+
+      // a snippet, from the command palette opened off its toolbar button
+      await page.getByTestId('palette-open').focus();
+      await page.keyboard.press('Enter');
+      await page.keyboard.type('Insert equation');
+      await expect(page.getByTestId('palette-item-snippet-eq')).toHaveAttribute('aria-selected', 'true');
+      await page.keyboard.press('Enter');
+      await expect(line(page, '\\label{eq:}')).toHaveCount(1);
+      await expect(content).toBeFocused();
+      const was = await content.textContent();
+      await page.keyboard.press('Tab');
+      await expect(content).toBeFocused();
+      await expect.poll(() => content.textContent()).not.toBe(was);
+
+      // a citation, from the references panel
+      await line(page, 'More words.').click();
+      await page.keyboard.press('End');
+      await openPluginTab(page, 'references');
+      // the panel draws its rows anew when the files load again, and the focused one goes with them
+      await expect(async () => {
+        await page.getByTestId('cite-bib-lamport1994').press('Enter');
+        await expect(line(page, 'More words.')).toContainText('cite{lamport1994}', { timeout: 1000 });
+      }).toPass();
+      await expect(content).toBeFocused();
+      await expectTabIndents(page, 'More words.');
+
+      // a pasted image, whose dialog hands focus back as it closes
+      await line(page, 'Some words to comment on.').click();
+      await page.keyboard.press('End');
+      await content.evaluate(async (el) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 2; canvas.height = 2;
+        const blob = await new Promise<Blob>((done) => canvas.toBlob((b) => done(b!), 'image/png'));
+        const dt = new DataTransfer();
+        dt.items.add(new File([blob], 'image.png', { type: 'image/png' }));
+        el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+      });
+      await page.getByTestId('paste-image-path').fill('figures/plot.png');
+      await page.getByTestId('paste-image-insert').focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('paste-image-dialog')).toHaveCount(0);
+      await expect(line(page, 'figures/plot.png')).toHaveCount(1);
+      await expect(content).toBeFocused();
+      const withImage = await content.textContent();
+      await page.keyboard.press('Tab');
+      await expect(content).toBeFocused();
+      await expect.poll(() => content.textContent()).not.toBe(withImage);
+    } finally { await cleanup(request, id); }
+  });
+
+  test('Tab accepts from a completion list opened right after the keyboard reached the text', async ({ page, request }) => {
+    const id = await seed(request, 'Focus Completion', MAIN.replace('More words.', '\\textb'));
+    try {
+      await openProject(page, id);
+      await line(page, '\\textb').click();
+      await page.keyboard.press('End');
+      await fromTheTop(page);
+      await f6ToText(page);
+      await page.keyboard.press('Control+Space');
+      await expect(page.locator('.cm-tooltip-autocomplete li[aria-selected]')).toContainText('\\textbf');
+      // a list does not take a key in its first moments (CodeMirror's interactionDelay)
+      await page.waitForTimeout(150);
+      await page.keyboard.press('Tab');
+      await expect(line(page, '\\textbf{')).toHaveCount(1);
+      await expect(page.locator('.cm-content')).toBeFocused();
     } finally { await cleanup(request, id); }
   });
 
@@ -125,6 +281,20 @@ test.describe('keyboard focus', () => {
           }
         }
       }
+
+      // a dialog that ends in a closed details: its summary is a stop, the button folded away is not
+      await dialog.evaluate((el) => {
+        const d = document.createElement('details');
+        d.innerHTML = '<summary>More</summary><button>Folded away</button>';
+        el.append(d);
+      });
+      const summary = dialog.locator('summary');
+      await summary.focus();
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
+      await expect(summary).not.toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(summary).toBeFocused();
     } finally { await cleanup(request, id); }
   });
 
@@ -147,6 +317,45 @@ test.describe('keyboard focus', () => {
     } finally { await cleanup(request, id); }
   });
 
+  test('a card that was not there on the way back takes no focus later', async ({ page, request }) => {
+    const id = await seed(request, 'Focus Stale Card');
+    try {
+      const card = page.getByTestId(`open-${id}`);
+      const listLoaded = () => page.waitForResponse((res) => res.request().method() === 'GET' && new URL(res.url()).pathname === '/api/projects');
+      const focused = () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.testid ?? document.activeElement?.tagName);
+
+      // the way back is to a search that does not show the project
+      await page.goto('/?q=no-such-project');
+      await expect(page.getByTestId('search-empty')).toBeVisible();
+      await openProject(page, id);
+      await page.goto('/?q=no-such-project');
+      await expect(page.getByTestId('search-empty')).toBeVisible();
+      await page.getByTestId('search-clear').click();
+      await expect(card).toBeVisible();
+      expect(await focused()).not.toBe(`open-${id}`);
+
+      // nor on a later load of the list
+      let loaded = listLoaded();
+      await page.goto('/');
+      await loaded;
+      await expect(card).toBeVisible();
+      expect(await focused()).toBe('BODY');
+
+      // cleared before the list has come: still the person's own doing, not the way back
+      await openProject(page, id);
+      let release = () => {};
+      const held = new Promise<void>((done) => { release = done; });
+      await page.route(/\/api\/projects$/, async (route) => { await held; await route.continue(); });
+      await page.goto('/?q=no-such-project');
+      await page.getByTestId('search-clear').click();
+      await expect(card).toBeVisible();
+      loaded = listLoaded();
+      release();
+      await loaded;
+      expect(await focused()).not.toBe(`open-${id}`);
+    } finally { await cleanup(request, id); }
+  });
+
   test('after posting a comment from the keyboard, focus is back in the text', async ({ page, request }) => {
     const id = await seed(request, 'Focus Comment');
     try {
@@ -158,12 +367,13 @@ test.describe('keyboard focus', () => {
       await page.keyboard.press(`${mod}+Shift+m`);
       await expect(page.getByTestId('comment-composer')).toBeVisible();
       await page.keyboard.type('A keyboard comment');
+      const reloaded = page.waitForResponse((res) => res.request().method() === 'GET' && /\/comments\?/.test(res.url()));
       await page.keyboard.press(`${mod}+Enter`);
       await expect(page.getByTestId('comment-composer')).toHaveCount(0);
       await expect(page.getByTestId('review-panel')).toContainText('A keyboard comment');
       await expect(content).toBeFocused();
       // and stays there once the comments have loaded
-      await page.waitForTimeout(800);
+      await reloaded;
       await expect(content).toBeFocused();
       // the caret is where the comment is: typing goes on from its end
       await page.keyboard.press('ArrowRight');

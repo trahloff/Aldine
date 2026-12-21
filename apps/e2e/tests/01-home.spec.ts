@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { moreAction, projectAction, trashAction } from './helpers';
+import { moreAction, openProject, projectAction, trashAction } from './helpers';
 
 test.describe('home', () => {
   test('create a project from the home screen', async ({ page }) => {
@@ -70,7 +70,7 @@ test.describe('home', () => {
 
       await page.getByTestId('undo-trash').click();
       await expect(page.getByTestId(`project-card-${id}`)).toBeVisible();
-      await editor.goto(`/p/${id}`);
+      await openProject(editor, id);
       await editor.locator('.cm-content').click();
       await editor.keyboard.type('BACK AGAIN ');
       await expect.poll(async () => (await request.get(`/api/projects/${id}/file?branch=main&path=main.tex`)).text(), { timeout: 15_000 }).toContain('BACK AGAIN');

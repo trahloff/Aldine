@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { flushSync } from 'react-dom';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError, CompileResult, ImportedProject, ProjectDetail, TreeEntry, Comment, type Person, ReplaceResult, SearchMatch, localUser, accountIdentity, onSignedOut, setLocalName, type AuthUser } from '../api';
 import { normalizeDeepLinkPath, resolveDeepLinkFile } from '../util/deepLink';
@@ -2760,7 +2761,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     const root = project.rootFile ?? '';
     const graphicsPath = relativePath(root.includes('/') ? root.slice(0, root.lastIndexOf('/')) : '', path);
     const projectLabels = figure ? await api.labels(id, branch).catch(() => []) : [];
-    setPastedImage(null);
+    // the dialog hands focus back as it goes; the edit has to come after that, for Tab to indent
+    flushSync(() => setPastedImage(null));
     const inserted = codeRef.current?.insertBesideCaret((before, after, doc) => {
       const label = uniqueLabel(figureLabel(path), new Set([...projectLabels.map((l) => l.label), ...labelsIn(doc)]));
       return placeSnippet(graphicsPath, path, figure, before, after, label);

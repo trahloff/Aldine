@@ -4,7 +4,7 @@ import { EditorState, StateField, StateEffect, Compartment, Prec } from '@codemi
 import { indentOnInput, indentUnit, bracketMatching, foldGutter, syntaxHighlighting, defaultHighlightStyle } from '@codemirror/language';
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
 import { highlightSelectionMatches } from '@codemirror/search';
-import { acceptCompletion, autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete';
+import { acceptCompletion, autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, completionStatus } from '@codemirror/autocomplete';
 import { latexCompletionSource } from 'codemirror-lang-latex';
 import type * as Y from 'yjs';
 import { yCollab, yUndoManagerKeymap, ySyncFacet, YRange } from 'y-codemirror.next';
@@ -14,6 +14,8 @@ import { citeCompletionSource, refCompletionSource, keyCommandCompletionSource, 
 import { findKeymap, findPanel, gotoLineTop, openFind, restoreFind, selectAllMatches } from '../editor/findPanel';
 import { formatChanges } from '../editor/formatChanges';
 import { wrapIndent } from '../editor/wrapIndent';
+import { lastInputWasPointer } from '../util/modality';
+import { nextTabOut, TAB_INDENTS, type TabOutEvent } from '../editor/tabOut';
 import { FORMAT_DOCUMENT_KEYS, matchesChord } from '../util/shortcuts';
 import { everydayCompletionSource, macroCompletionSource, pathCompletionSource } from '../editor/completions';
 import { spellcheckExtension } from '../editor/spellcheck';
@@ -370,11 +372,18 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
   >(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const undoRef = useRef<Y.UndoManager | null>(null);
-  /** Why Tab leaves the text (setTabFocusMode): an Escape nothing else used, or focus that
-   *  arrived without a pointer (a page load, Tab, a skip link, F6, a closed dialog). */
-  const tabOutRef = useRef<false | 'escape' | 'focus'>(false);
+  const tabOutRef = useRef(TAB_INDENTS);
+  const tabOut = (view: EditorView, event: TabOutEvent) => {
+    const was = tabOutRef.current.mode;
+    tabOutRef.current = nextTabOut(tabOutRef.current, event);
+    const { mode } = tabOutRef.current;
+    if (!was !== !mode) view.setTabFocusMode(!!mode);
+  };
   const pendingEdits = useRef<Array<() => void>>([]);
 
+  // Jumps (applyRange, applyGoto, revealPos) move the caret before they focus: one made
+  // from the keyboard arrives in the text like F6 does, with Tab moving on. What edits the
+  // text focuses first, so that the edit makes Tab indent again.
   const applyRange = (view: EditorView, from: number, to: number, opts: RangeOptions) => {
     const r = reanchor(view.state.doc, { from, to, quote: opts.quote }, opts.context);
     view.dispatch({ selection: { anchor: r.from, head: r.to }, effects: jumpEffects(r.from) });
@@ -421,8 +430,8 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     insertAtCursor(text: string) {
       const view = viewRef.current;
       if (!view) return;
-      view.dispatch(view.state.replaceSelection(text));
       view.focus();
+      view.dispatch(view.state.replaceSelection(text));
     },
     getText() {
       return viewRef.current?.state.doc.toString() ?? null;
@@ -440,8 +449,8 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       const sel = view.state.selection.main;
       const line = view.state.doc.lineAt(sel.from);
       const text = make(view.state.sliceDoc(line.from, sel.from), view.state.sliceDoc(sel.to, view.state.doc.lineAt(sel.to).to), view.state.doc.toString());
-      view.dispatch({ changes: { from: sel.from, to: sel.to, insert: text }, selection: { anchor: sel.from + text.length }, scrollIntoView: true, userEvent: 'input.paste' });
       view.focus();
+      view.dispatch({ changes: { from: sel.from, to: sel.to, insert: text }, selection: { anchor: sel.from + text.length }, scrollIntoView: true, userEvent: 'input.paste' });
       return true;
     },
     insertCitation(key: string) {
@@ -449,9 +458,9 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       if (!view || view.state.readOnly) return null;
       const sel = view.state.selection.main;
       const edit = citationEdit(view.state.doc.toString(), sel.from, key, sel.to);
+      view.focus();
       if (edit.kind === 'present') view.dispatch({ selection: { anchor: edit.cursor }, scrollIntoView: true });
       else view.dispatch({ changes: { from: edit.from, to: edit.to, insert: edit.insert }, selection: { anchor: edit.cursor }, scrollIntoView: true, userEvent: 'input' });
-      view.focus();
       return edit.kind === 'insert' ? 'inserted' : edit.kind === 'add' ? 'added' : 'present';
     },
     currentLine() {
@@ -505,7 +514,6 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     format(action) {
       const view = viewRef.current;
       if (!view) return;
-      // focus first: the edit after it is what makes Tab indent again
       view.focus();
       if (action === 'bold') toggleStyle('bold')(view);
       else if (action === 'italic') toggleStyle('italic')(view);
@@ -520,7 +528,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       const view = viewRef.current;
       if (!view) return;
       view.focus();
-      if (opts?.tabLeaves && view.hasFocus && !tabOutRef.current) { tabOutRef.current = 'focus'; view.setTabFocusMode(true); }
+      if (opts?.tabLeaves && view.hasFocus) tabOut(view, { type: 'placed' });
     },
     editAtCursor() {
       const view = viewRef.current;
@@ -627,16 +635,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     const modeComp = new Compartment();
     const spellComp = new Compartment();
     const vimComp = new Compartment();
-    tabOutRef.current = false;
-    // Whether the last press was a pointer on this pane: focus it brings keeps Tab for
-    // indenting, any other focus (a key, a skip link, F6, a closed dialog) starts with
-    // Tab moving on. Captured on the window, ahead of CodeMirror's own mousedown.
-    let pointerHere = false;
-    const onPointer = (e: Event) => { pointerHere = !!hostRef.current?.contains(e.target as Node); };
-    const onKey = () => { pointerHere = false; };
-    window.addEventListener('pointerdown', onPointer, true);
-    window.addEventListener('mousedown', onPointer, true);
-    window.addEventListener('keydown', onKey, true);
+    tabOutRef.current = TAB_INDENTS;
     const diffComp = new Compartment();
     const readOnlyComp = new Compartment();
     // Until the first sync the editor holds an empty document: an edit made to
@@ -762,32 +761,22 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
             },
           }),
           findPanel(),
-          // An Escape nothing else used, or focus that came without a pointer, makes Tab leave
-          // the text, and it stays so until focus goes, the text is edited, the caret moves or
-          // the text is clicked: CodeMirror's own two seconds are too short to hear the hint.
+          // Tab-out (editor/tabOut) lasts until the text is used: CodeMirror's own two
+          // seconds after an Escape are too short to hear the hint.
           Prec.lowest(keymap.of([{
             key: 'Escape',
             run: (view) => {
-              if (tabOutRef.current === 'escape') return false;
-              view.setTabFocusMode(true);
-              tabOutRef.current = 'escape';
+              if (tabOutRef.current.mode === 'escape') return false;
+              tabOut(view, { type: 'escape' });
               cbRef.current.onTabLeaves?.();
               return false;
             },
           }])),
           EditorView.domEventHandlers({
-            mousedown: (_e, view) => {
-              if (tabOutRef.current) { tabOutRef.current = false; view.setTabFocusMode(false); }
-              return false;
-            },
-            blur: (_e, view) => {
-              if (tabOutRef.current) { tabOutRef.current = false; view.setTabFocusMode(false); }
-              return false;
-            },
-            focus: (_e, view) => {
-              if (!pointerHere && !tabOutRef.current) { tabOutRef.current = 'focus'; view.setTabFocusMode(true); }
-              return false;
-            },
+            mousedown: (_e, view) => { tabOut(view, { type: 'used' }); return false; },
+            // a window that loses focus keeps its focused element, any other blur does not
+            blur: (_e, view) => { tabOut(view, { type: 'blur', window: view.root.activeElement === view.contentDOM }); return false; },
+            focus: (_e, view) => { tabOut(view, { type: 'focus', pointer: lastInputWasPointer() }); return false; },
           }),
           keymap.of([
             ...closeBracketsKeymap,
@@ -799,10 +788,10 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
             indentWithTab,
           ]),
           EditorView.updateListener.of((u) => {
-            // any edit or caret move made here, Vim's and the Yjs undo included, ends Tab-out
-            if (tabOutRef.current && !yRemote && u.transactions.some((tr) => tr.docChanged || tr.selection)) {
-              tabOutRef.current = false;
-              u.view.setTabFocusMode(false);
+            // any edit or caret move made here, Vim's and the Yjs undo included, ends Tab-out;
+            // so does an open completion list, whose entry Tab accepts
+            if ((!yRemote && u.transactions.some((tr) => tr.docChanged || tr.selection)) || completionStatus(u.state) === 'active') {
+              tabOut(u.view, { type: 'used' });
             }
             if (u.docChanged || u.selectionSet) {
               const fs = formatStateAt(u.state, u.state.selection.main.head);
@@ -916,6 +905,11 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       if (s) fileSpots.set(docName, s);
     };
     document.addEventListener('visibilitychange', keepSpot);
+    // Focus can move off the text while the window is away, without a blur event.
+    const onWindowFocus = () => {
+      if (tabOutRef.current.away && view.root.activeElement !== view.contentDOM) tabOut(view, { type: 'blur', window: false });
+    };
+    window.addEventListener('focus', onWindowFocus);
     // Without accounts a refused document closes the socket as Forbidden (a
     // project in the trash): the project route then says why.
     const onClosed = ({ event }: { event: { code: number } }) => { if (event?.code === 4403) cbRef.current.onAccessDenied?.(); };
@@ -934,9 +928,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     });
 
     return () => {
-      window.removeEventListener('pointerdown', onPointer, true);
-      window.removeEventListener('mousedown', onPointer, true);
-      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('focus', onWindowFocus);
       if (statsTimer) clearTimeout(statsTimer);
       if (outlineTimer) clearTimeout(outlineTimer);
       if (flashTimer.current) { clearTimeout(flashTimer.current); flashTimer.current = null; }
