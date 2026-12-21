@@ -78,7 +78,7 @@ function render(file, pages, withoutText) {
     '-sDEVICE=ppmraw', `-sPageList=${pageRanges(pages)}`, '-sstdout=%stderr', '-sOutputFile=-', file,
   ];
   const [cmd, cmdArgs] = opts.prlimit && opts.gsMemBytes ? ['prlimit', [`--as=${opts.gsMemBytes}`, '--', opts.gs, ...args]] : [opts.gs, args];
-  const child = spawn(cmd, cmdArgs, { stdio: ['ignore', 'pipe', 'ignore'], env: { PATH: process.env.PATH, HOME: '/tmp' } });
+  const child = spawn(cmd, cmdArgs, { stdio: ['ignore', 'pipe', 'ignore'], env: { PATH: process.env.PATH, HOME: process.env.HOME || '/tmp', TMPDIR: process.env.TMPDIR || '/tmp' } });
   child.on('error', () => {});
   return { child, frames: engine.ppmFrames(child.stdout, MAX_PIXELS) };
 }
@@ -112,7 +112,7 @@ function notPlaced(tokens, have) {
 function extractText(file, dir, last) {
   const args = ['-q', '-dSAFER', '-dBATCH', '-dNOPAUSE', '-dNOPROMPT', '-sDEVICE=txtwrite', '-dTextFormat=3', `-sPageList=1-${last}`, '-sstdout=%stderr', `-sOutputFile=${path.join(dir, 'text-%d.txt')}`, file];
   const [cmd, cmdArgs] = opts.prlimit && opts.gsMemBytes ? ['prlimit', [`--as=${opts.gsMemBytes}`, '--', opts.gs, ...args]] : [opts.gs, args];
-  const child = spawn(cmd, cmdArgs, { stdio: ['ignore', 'ignore', 'ignore'], env: { PATH: process.env.PATH, HOME: '/tmp' } });
+  const child = spawn(cmd, cmdArgs, { stdio: ['ignore', 'ignore', 'ignore'], env: { PATH: process.env.PATH, HOME: process.env.HOME || '/tmp', TMPDIR: process.env.TMPDIR || '/tmp' } });
   const done = new Promise((resolve) => { child.on('error', () => resolve(false)); child.on('close', (code) => resolve(code === 0)); });
   return { child, done };
 }

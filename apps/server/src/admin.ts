@@ -12,6 +12,7 @@ import { storageByOwner, storageLimitFor, storageQuotaBytes } from './storage.js
 import { hocuspocus, onlineUserIds } from './collab.js';
 import { deleteConfirmation, endSockets, removeAccount } from './account.js';
 import { adminLimiter, clientKey } from './ratelimit.js';
+import { compilerInfo } from './compile.js';
 import { registrationMode, type RegistrationMode } from './oauth/registration.js';
 import { discardCodesForClient } from './oauth/codes.js';
 
@@ -56,6 +57,8 @@ export interface AdminStats {
   storage: { bytes: number; quotaBytes: number };
   /** The configured allow-list, so the page can show who else can see it. */
   admins: string[];
+  /** Why typesets are not kept inside their project (docs/SANDBOX.md); null when they are, or the compiler does not say. */
+  unconfined: string | null;
 }
 
 export interface AdminUserRow {
@@ -119,6 +122,7 @@ export async function adminStats(now = Date.now()): Promise<AdminStats> {
     compile: { month, seconds: Math.round(seconds), quotaSeconds, metering: meteringEnabled() },
     storage: { bytes: storage, quotaBytes: storageQuotaBytes() },
     admins: [...auth.ADMIN_EMAILS],
+    unconfined: (await compilerInfo()).unconfined,
   };
 }
 

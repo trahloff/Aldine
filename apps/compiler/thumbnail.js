@@ -25,6 +25,7 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const sandbox = require('./sandbox.js');
 
 // A sheet on the list is at most about 234 CSS px wide on a desktop and 171 on a
 // phone: 512px covers both at 2x and a phone at 3x.
@@ -89,9 +90,16 @@ function pageSize(report) {
 function run(cmd, args, cwd, deadline, job) {
   return new Promise((resolve) => {
     let child;
+    let runDir = null;
     try {
-      child = spawn(cmd, args, { cwd, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, HOME: process.env.HOME || '/tmp' } });
+      // The probes read no document and have no directory to be confined to.
+      if (cwd) {
+        runDir = sandbox.openRun();
+        [cmd, args] = sandbox.command(cmd, args, { write: [cwd, ...(runDir ? [runDir] : [])] });
+      }
+      child = spawn(cmd, args, { cwd, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...sandbox.runEnv(runDir) } });
     } catch (err) {
+      sandbox.closeRun(runDir);
       resolve({ code: -2, out: String(err) });
       return;
     }
@@ -105,6 +113,7 @@ function run(cmd, args, cwd, deadline, job) {
     }
     const done = (code) => {
       clearTimeout(timer);
+      sandbox.closeRun(runDir);
       if (job && job.kill === kill) job.kill = null;
       resolve({ code, out });
     };

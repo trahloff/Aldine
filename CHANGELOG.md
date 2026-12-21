@@ -7,6 +7,20 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ## [Unreleased]
 
+### Security
+- **Anyone who could typeset could read every other project on the server**,
+  git history included, by naming its files in a document. Every program the
+  compiler runs on a project is now confined to that project by the Linux
+  kernel (Landlock). Update the compiler image if people who may not read
+  each other's projects share your server. It needs Linux 5.13 or later with
+  Landlock on: where that is missing, typesets run as before, and the
+  compiler's log and `/admin` say so. `COMPILE_SANDBOX=require` refuses to
+  typeset without it. How to check, and what to do without it:
+  [docs/SANDBOX.md](docs/SANDBOX.md).
+- LuaLaTeX's font cache is no longer shared between projects.
+- With `ALDINE_MCP_SYNC=1`, the `push` and `pull` tools refuse people who may
+  only view or review the project, as the Sync menu does.
+
 ### Added
 - AWS stack: the domain's DNS can live outside Route53. Set
   `route53_zone_name = ""` in `deploy/aws/terraform.tfvars` and Terraform

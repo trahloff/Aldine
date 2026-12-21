@@ -1,0 +1,65 @@
+# How typesets are kept apart
+
+LaTeX is a programming language, and a document can try to read any file its
+typesetting program can. All projects of an Aldine server lie in one data
+volume, so the compiler confines every program it runs on a project's files
+to that project. The Linux kernel enforces this (Landlock); it does not
+depend on TeX's own settings.
+
+A typeset can
+
+- read the system folders: programs, TeX Live, fonts;
+- read and write its own project, and a home and temporary folder of its own
+  that are deleted afterwards.
+
+It cannot open, list or change another project's files, make symbolic links,
+or, on Linux 6.7 and later, open TCP connections. LuaLaTeX's font cache is
+kept per project, in `.aldine-out`.
+
+## Is it on?
+
+The compiler's first log line says `sandbox=landlock` or `sandbox=none`:
+
+```bash
+docker compose logs compiler | grep sandbox=
+```
+
+When it is off, the compiler logs a warning with the reason, and on a server
+with accounts the page `/admin` shows it too.
+
+It needs Linux 5.13 or later with Landlock switched on, on the machine Docker
+runs on. Current Debian, Ubuntu, Fedora and Arch have it. Some systems do not:
+AWS Fargate, several NAS systems, and kernels built without it. To check:
+
+```bash
+cat /sys/kernel/security/lsm    # the list must contain "landlock"
+```
+
+If the kernel has it and the list does not, add `landlock` to the `lsm=`
+kernel parameter and restart the machine. A Docker older than 23 may also
+block it.
+
+## Without it
+
+Aldine still typesets by default, unconfined, so that an update does not stop
+a server from working. Then **anyone who can typeset can read every project
+on that server**. That makes no difference if you use Aldine alone or everyone
+may read everything. Otherwise move the server to a machine with Landlock, or
+give each group its own server.
+
+| `COMPILE_SANDBOX` (compiler container) | |
+|---|---|
+| `auto` (default) | Confine when the kernel can; otherwise typeset unconfined and warn |
+| `require` | Typeset nothing unless it is confined. Recommended when people who do not trust each other share a server |
+| `off` | Never confine |
+
+`COMPILE_SANDBOX_READ` names more folders typesets may read, separated by
+colons: fonts or a texmf tree mounted outside `/usr`, `/etc`, `/opt` and
+`/var/lib`. The data folder is never included.
+
+## What it does not cover
+
+- Whether a file exists, and its size and date, can still be asked for by
+  its exact path. Project ids are random and cannot be listed.
+- People with access to the same project share it: a collaborator's document
+  can read all of that project, its git history included.

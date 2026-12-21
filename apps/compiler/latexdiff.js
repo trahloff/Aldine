@@ -19,6 +19,7 @@
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const sandbox = require('./sandbox.js');
 
 const TIMEOUT_MS = Number(process.env.LATEXDIFF_TIMEOUT_MS || 120_000);
 const MAX_CONCURRENT = Number(process.env.MAX_CONCURRENT_LATEXDIFFS || 2);
@@ -59,7 +60,7 @@ function runLatexdiff(args, cwd) {
   return new Promise((resolve) => {
     let child;
     try {
-      child = spawn('latexdiff', args, { cwd, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, LC_ALL: 'C.UTF-8', LANG: 'C.UTF-8' } });
+      child = spawn(...sandbox.command('latexdiff', args, { read: [cwd] }), { cwd, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, LC_ALL: 'C.UTF-8', LANG: 'C.UTF-8' } });
     } catch (err) { resolve({ code: -2, out: Buffer.alloc(0), err: String(err) }); return; }
     const chunks = [];
     let size = 0;

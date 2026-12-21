@@ -21,6 +21,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
+const sandbox = require('./sandbox.js');
 
 const CHILD = path.join(__dirname, 'pdfcheck-child.js');
 /** Hard ceilings: the app server's settings are clamped to these. */
@@ -139,7 +140,9 @@ function runChild(file, limits, gs, prlimit) {
       prlimit, gsMemBytes: gsMemMb() * 1024 * 1024,
     })];
     const [cmd, args] = prlimit ? ['prlimit', [`--data=${memMb() * 1024 * 1024}`, '--', process.execPath, ...node]] : [process.execPath, node];
-    const child = spawn(cmd, args, { cwd: path.dirname(file), detached: true, stdio: ['ignore', 'pipe', 'ignore'], env: { PATH: process.env.PATH, HOME: path.dirname(file) } });
+    const dir = path.dirname(file);
+    const confined = sandbox.command(cmd, args, { read: [__dirname, locatePdfjs(), process.execPath, '/proc/self/limits', '/proc/meminfo'], write: [dir] });
+    const child = spawn(...confined, { cwd: dir, detached: true, stdio: ['ignore', 'pipe', 'ignore'], env: { PATH: process.env.PATH, HOME: dir, TMPDIR: dir } });
     const kill = (why) => { if (!ended) ended = why; try { process.kill(-child.pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch { /* gone */ } } };
     const timer = setTimeout(() => kill('time'), limits.timeoutMs);
     child.stdout.on('data', (d) => {

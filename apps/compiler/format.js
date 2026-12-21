@@ -24,6 +24,7 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const sandbox = require('./sandbox.js');
 
 const MAX_BYTES = Number(process.env.FORMAT_MAX_BYTES || 1_000_000);
 const TIMEOUT_MS = Number(process.env.FORMAT_TIMEOUT_MS || 10_000);
@@ -40,7 +41,7 @@ let version = null;
 let probeError = null;
 
 function cleanEnv(home) {
-  const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: home, LC_ALL: 'C.UTF-8', LANG: 'C.UTF-8' };
+  const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: home, TMPDIR: home, LC_ALL: 'C.UTF-8', LANG: 'C.UTF-8' };
   delete env.LATEXINDENT_CONFIG;
   delete env.USERPROFILE;
   return env;
@@ -51,7 +52,7 @@ function runIndent(args, cwd, timeoutMs, maxOut) {
   return new Promise((resolve) => {
     let child;
     try {
-      child = spawn('latexindent', args, { cwd, env: cleanEnv(cwd), detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+      child = spawn(...sandbox.command('latexindent', args, { write: [cwd] }), { cwd, env: cleanEnv(cwd), detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (err) {
       resolve({ code: -2, out: '', err: String(err), timedOut: false, overflow: false, missing: true });
       return;

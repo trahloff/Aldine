@@ -180,6 +180,20 @@ r = await asAda('pull', { project: id });
 check(!r.isError && r.body.pulled === true && r.body.changed === true, `pull brings it (got ${JSON.stringify(r.body)})`);
 check(store.fileExists(id, 'main', 'upstream.tex'), 'the remote file is here');
 
+// a person who may only read or review moves nothing between the project and its repository, whatever the owner allows assistants
+for (const role of ['view', 'review']) {
+  const m = await store.readMeta(id);
+  await store.writeMeta({ ...m, share: { ...m.share, roles: { 'vic@example.com': role } } });
+  const heads = () => [sg('ls-remote', bare, 'main').toString(), execFileSync('git', ['rev-parse', 'main'], { cwd: store.branchDir(id, 'main') }).toString()];
+  const before = heads();
+  for (const tool of ['push', 'pull']) {
+    r = await asVic(tool, { project: id });
+    check(r.isError && /can view this project, not change it/.test(r.body), `a "${role}" collaborator cannot ${tool} (got ${JSON.stringify(r.body)})`);
+  }
+  eq(heads(), before, `neither side moved for "${role}"`);
+  eq((await asVic('sync_status', { project: id })).isError, false, `a "${role}" collaborator still reads the status`);
+}
+
 // a conflicting pull changes nothing and lists the files
 fs.writeFileSync(path.join(seed, 'main.tex'), MAIN.replace('A second sentence follows.', 'The repository rewrote this line.'));
 sg('commit', '-qam', 'Remote rewrite'); sg('push', '-q', bare, 'main');

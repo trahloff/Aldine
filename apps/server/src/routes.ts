@@ -2049,7 +2049,11 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
 
   // What the connected compiler runs. Not project-scoped, so it is not behind
   // the project auth hook; it discloses nothing beyond a TeX Live release.
-  app.get('/api/compiler', async () => compilerInfo());
+  app.get('/api/compiler', async () => {
+    // `unconfined` is for administrators (/api/admin/stats): it tells whoever reads it that other projects lie open.
+    const { ok, texlive } = await compilerInfo();
+    return { ok, texlive };
+  });
 
   // Import an Overleaf/project ZIP as a new project. Two body shapes: JSON
   // { name, zipBase64 } for API clients, and multipart/form-data with a `zip`
