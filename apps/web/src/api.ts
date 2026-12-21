@@ -687,6 +687,7 @@ export interface VenueKitStatus {
   name: string;
   host: string;
   url: string;
+  homepage: string;
   ok: boolean;
   reason?: string;
 }

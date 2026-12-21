@@ -12,7 +12,10 @@
 > text in the repo is the few lines each edit anchors on), `icon`,
 > `classOptions` and `classSetsBibStyle`; `category` is one of Journals, Conferences, Theses,
 > Slides or General; an archive's `take` list needs at least one exact file
-> name and must include `main`. Elsevier CAS, SAGE and PLOS did not make the
+> name and must include `main`. `main` and `root` may be patterns for names
+> the publisher dates (`template*.tex`): one `*` per path part after a fixed
+> start, matching exactly one entry, or the kit counts as failed and the
+> message names the candidates. Elsevier CAS, SAGE and PLOS did not make the
 > registry.
 
 Context: issue #9 asked for "as many journal and conference templates as

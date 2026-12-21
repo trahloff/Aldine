@@ -59,7 +59,8 @@ export interface VenueKitSpec {
   flatten?: boolean;
   /** The archive folder the kit lives in, when the archive also carries files
    *  beside it (Wiley's guidelines PDF): only that folder is read, and its
-   *  name is stripped the way a shared prefix is. */
+   *  name is stripped the way a shared prefix is. A name the publisher dates
+   *  is written as a pattern (see PATTERN_SEGMENT). */
   root?: string;
   /** The publisher answers automated downloads with a browser challenge, from
    *  every network a server runs on: nothing is fetched, and the tile sends the
@@ -99,7 +100,9 @@ export interface VenueKitEntry {
   bibStyle?: string;
   /** The class issues its own \bibliographystyle (sn-jnl); a second one is a BibTeX error. */
   classSetsBibStyle?: boolean;
-  /** The kit's own starting document, which becomes the project's main.tex. */
+  /** The kit's own starting document, which becomes the project's main.tex. A
+   *  name the publisher dates is written as a pattern (see PATTERN_SEGMENT)
+   *  of the document's path in the kit. */
   main?: string;
 }
 
@@ -108,6 +111,22 @@ class KitError extends Error {}
 
 const CATEGORIES: TemplateCategory[] = ['Journals', 'Conferences', 'Theses', 'Slides', 'General'];
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,30}$/;
+
+/** For a kit whose archive no longer holds what its entry names. */
+class KitChangedError extends KitError {
+  constructor(detail: string) { super(`the publisher has changed the kit, and ${detail}`); }
+}
+
+/**
+ * One path segment of a `main` or `root` pattern: a fixed start, then at most
+ * one `*`, which stands for the part the publisher changes with every edition
+ * (`template_ACS_2027.tex`). A pattern must match exactly one entry; the fixed
+ * start is what keeps it from quietly settling on an unrelated one.
+ */
+const PATTERN_SEGMENT = /^[^*?]+(?:\*[^*?]*)?$/;
+
+const isPattern = (name: string) => name.includes('*');
+const validPattern = (name: string) => name.split('/').every((seg) => PATTERN_SEGMENT.test(seg));
 
 // ---------- registry ----------
 
@@ -187,7 +206,14 @@ export function entryProblem(item: unknown, seen: Set<string> = new Set()): stri
     if (!Array.isArray(k.take) || !k.take.length) return 'an archive kit needs a take list';
     if (k.take.some((g) => typeof g !== 'string' || !g.trim())) return 'take entries must be non-empty strings';
     if (!k.take.some((g) => !/[*?]/.test(g))) return 'take needs at least one exact file name';
+    if (e.main && isPattern(e.main) && (!validPattern(e.main) || importPath(e.main) !== e.main || !e.main.endsWith('.tex'))) {
+      return `main pattern ${JSON.stringify(e.main)} must be the path of a .tex file, each part with a fixed start and at most one *`;
+    }
     if (e.main && !k.take.some((g) => matches(g, e.main!))) return `main ${JSON.stringify(e.main)} is not in the take list`;
+  }
+  if (!k.url && e.main && isPattern(e.main)) return `main pattern ${JSON.stringify(e.main)} needs an archive kit`;
+  if (typeof k.root === 'string' && isPattern(k.root) && !validPattern(k.root)) {
+    return 'kit.root as a pattern needs a fixed start and at most one * in each part';
   }
   if (k.root !== undefined && (!text(k.root) || importPath(k.root) !== k.root || isHiddenPath(k.root))) {
     return 'kit.root must be a folder path inside the archive, without a trailing slash';
@@ -296,13 +322,13 @@ async function getBytes(url: string, host: string, signal: AbortSignal): Promise
       if (hop >= KIT_MAX_REDIRECTS) throw new KitError(`more than ${KIT_MAX_REDIRECTS} redirects`);
       const loc = res.headers.get('location');
       await res.body?.cancel().catch(() => undefined);
-      if (!loc) throw new KitError(`HTTP ${res.status} without a location header`);
+      if (!loc) throw new KitError(`${host} answered HTTP ${res.status} without a location header`);
       current = new URL(loc, current).toString();
       continue;
     }
     if (!res.ok) {
       await res.body?.cancel().catch(() => undefined);
-      throw new KitError(`HTTP ${res.status}`);
+      throw new KitError(`${host} answered HTTP ${res.status}`);
     }
     const declared = Number(res.headers.get('content-length') || 0);
     if (declared > KIT_MAX_BYTES) {
@@ -376,13 +402,39 @@ function matches(glob: string, rel: string): boolean {
   return glob.includes('/') ? re.test(rel) : re.test(rel.split('/').pop()!);
 }
 
+/** Publisher names for a failure sentence: a few, and none at full length. */
+function quoteNames(names: string[]): string {
+  const shown = names.slice(0, 3).map((n) => `"${n.length > 60 ? `${n.slice(0, 57)}...` : n}"`).join(', ');
+  return names.length > 3 ? `${shown} and ${names.length - 3} more` : shown;
+}
+
+/** The one name `pattern` stands for. None, or several, is a failure that
+ *  names the candidates: picking one could seed the wrong document. */
+function onlyMatch(pattern: string, names: string[], what: 'file' | 'folder', near: string[] = names): string {
+  const re = globToRe(pattern);
+  const hits = names.filter((n) => re.test(n));
+  if (hits.length === 1) return hits[0];
+  if (hits.length) throw new KitChangedError(`the archive has ${hits.length} ${what}s matching "${pattern}": ${quoteNames(hits)}`);
+  throw new KitChangedError(`the archive has no ${what} ${isPattern(pattern) ? 'matching ' : ''}"${pattern}"${near.length ? `; it has ${quoteNames(near)}` : ''}`);
+}
+
+/** The archive's folders `depth` levels down. */
+function foldersAt(names: string[], depth: number): string[] {
+  const out = new Set<string>();
+  for (const n of names) {
+    const segs = n.split('/', depth + 1);
+    if (segs.length > depth) out.add(segs.slice(0, depth).join('/'));
+  }
+  return [...out];
+}
+
 /**
  * The files the entry names, keyed by their project path. Anything importPath
  * rejects never gets here, and a kit missing a file the entry names by exact
  * name is a failure: seeding half a kit produces a project that cannot
- * typeset and does not say why.
+ * typeset and does not say why. So is a `main` pattern without its one file.
  */
-export function selectKitFiles(archive: Record<string, Buffer>, spec: VenueKitSpec): Record<string, Buffer> {
+export function selectKitFiles(archive: Record<string, Buffer>, spec: VenueKitSpec, main?: string): Record<string, Buffer> {
   const usable: [string, Buffer][] = [];
   for (const [name, data] of Object.entries(archive)) {
     if (name.endsWith('/') || isJunk(name)) continue;
@@ -391,8 +443,11 @@ export function selectKitFiles(archive: Record<string, Buffer>, spec: VenueKitSp
     usable.push([norm, data]);
   }
   usable.sort((a, b) => a[0].localeCompare(b[0]));
-  const inRoot = spec.root ? usable.filter(([n]) => n.startsWith(`${spec.root}/`)) : usable;
-  const prefix = spec.root ? `${spec.root}/` : commonDir(usable.map(([n]) => n));
+  const names = usable.map(([n]) => n);
+  const prefix = spec.root
+    ? `${onlyMatch(spec.root, foldersAt(names, spec.root.split('/').length), 'folder')}/`
+    : commonDir(names);
+  const inRoot = spec.root ? usable.filter(([n]) => n.startsWith(prefix)) : usable;
   const take = spec.take || [];
   const out: Record<string, Buffer> = {};
   const matched = new Set<string>();
@@ -410,7 +465,10 @@ export function selectKitFiles(archive: Record<string, Buffer>, spec: VenueKitSp
     if (!Object.prototype.hasOwnProperty.call(out, target)) out[target] = data;
   }
   const missing = take.filter((g) => !/[*?]/.test(g) && !matched.has(g));
-  if (missing.length) throw new KitError(`the archive has no ${missing.join(', ')}`);
+  if (missing.length) throw new KitChangedError(`the archive has no ${missing.join(', ')}`);
+  if (main && isPattern(main)) {
+    onlyMatch(main, Object.keys(out), 'file', inRoot.map(([n]) => n.slice(prefix.length)).filter((n) => n.endsWith('.tex')));
+  }
   return out;
 }
 
@@ -448,7 +506,7 @@ async function downloadKit(entry: VenueKitEntry): Promise<Record<string, Buffer>
   } catch (err: any) {
     throw new KitError(`the archive could not be read (${err.message})`);
   }
-  return selectKitFiles(archive, spec);
+  return selectKitFiles(archive, spec, entry.main);
 }
 
 // ---------- cache ----------
@@ -520,8 +578,10 @@ export interface VenueKitStatus {
   name: string;
   host: string;
   url: string;
+  /** The publisher's page about the kit, for a person to get it from. */
+  homepage: string;
   ok: boolean;
-  /** Why the kit could not be downloaded; only when ok is false. */
+  /** Why the kit could not be used; only when ok is false. */
   reason?: string;
 }
 
@@ -542,7 +602,7 @@ const inflight = new Map<string, Promise<Record<string, Buffer>>>();
 export async function venueKitSeed(entry: VenueKitEntry): Promise<VenueKitSeed> {
   const url = entry.kit.url || entry.kit.urls![0];
   const status = (ok: boolean, reason?: string): VenueKitStatus =>
-    ({ id: entry.id, name: entry.name, host: entry.kit.host, url, ok, ...(reason ? { reason } : {}) });
+    ({ id: entry.id, name: entry.name, host: entry.kit.host, url, homepage: entry.homepage, ok, ...(reason ? { reason } : {}) });
 
   if (entry.kit.manual) {
     const reason = `${entry.kit.host} does not allow automated downloads`;
@@ -572,7 +632,7 @@ export async function venueKitSeed(entry: VenueKitEntry): Promise<VenueKitSeed> 
     }
     const network = err?.cause?.code || err?.code;
     const reason = safeReason(err?.name === 'TimeoutError' || err?.name === 'AbortError'
-      ? `it did not answer within ${KIT_TIMEOUT_MS / 1000} seconds`
+      ? `${entry.kit.host} did not answer within ${KIT_TIMEOUT_MS / 1000} seconds`
       : network === 'ENOTFOUND' || network === 'EAI_AGAIN'
         ? `${entry.kit.host} could not be resolved`
         : network === 'ECONNREFUSED' || network === 'ECONNRESET' || network === 'EHOSTUNREACH'
@@ -589,10 +649,11 @@ export async function venueKitSeed(entry: VenueKitEntry): Promise<VenueKitSeed> 
  * (a ZIP entry name reaches the ZipError message verbatim), and it is written
  * into a LaTeX comment in main.tex: a newline there would close the comment and
  * run the rest as LaTeX in a document the compiler is about to typeset.
+ * Invisible characters go too: a direction override would reorder the sentence.
  */
 function safeReason(text: string): string {
-  const clean = text.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
-  return clean.length > 200 ? `${clean.slice(0, 197)}...` : clean;
+  const clean = text.replace(/[\p{C}\u2028\u2029]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  return clean.length > 360 ? `${clean.slice(0, 357)}...` : clean;
 }
 
 /**
@@ -678,9 +739,11 @@ export function kitSeedProblem(files: Record<string, Buffer>): string | null {
 function projectFiles(entry: VenueKitEntry, kit: Record<string, Buffer>): Record<string, Buffer> {
   const out: Record<string, Buffer> = { ...kit };
   if (entry.main) {
-    const key = Object.prototype.hasOwnProperty.call(out, entry.main)
-      ? entry.main
-      : Object.keys(out).find((k) => k.split('/').pop() === entry.main);
+    const key = isPattern(entry.main)
+      ? onlyMatch(entry.main, Object.keys(out), 'file')
+      : Object.prototype.hasOwnProperty.call(out, entry.main)
+        ? entry.main
+        : Object.keys(out).find((k) => k.split('/').pop() === entry.main);
     if (key) {
       const doc = out[key];
       delete out[key];
@@ -730,7 +793,7 @@ export function skeleton(entry: VenueKitEntry, failure?: string): string {
   const url = entry.kit.url || entry.kit.urls![0];
   const notice = failure
     ? comment(`${entry.name} starting point, generated by Aldine.\n`
-      + `The official kit could not be downloaded from ${entry.kit.host} (${failure}),\n`
+      + `The official kit from ${entry.kit.host} could not be used (${failure}),\n`
       + `so this project does not carry the venue's class yet. Get it from\n`
       + `${url} and add its .cls, .sty and .bst files here; see README-venue.md.`)
     : comment(`${entry.name} starting point, generated by Aldine from the official kit.\n`
@@ -762,14 +825,15 @@ export function skeleton(entry: VenueKitEntry, failure?: string): string {
 function readme(entry: VenueKitEntry, reason: string): string {
   const url = entry.kit.url || entry.kit.urls!.join('\n  ');
   return `# ${entry.name} kit\n\n`
-    + `Aldine could not download the official ${entry.name} kit while creating this\n`
+    + `Aldine could not use the official ${entry.name} kit while creating this\n`
     + `project, so \`main.tex\` is a skeleton and the venue's class files are missing.\n\n`
     + `- Kit: ${url}\n`
-    + `- Why it failed: ${reason}\n`
+    + `- What happened: ${reason}\n`
     + `- Author guide: ${entry.homepage}\n`
     + (entry.termsUrl ? `- The venue's terms: ${entry.termsUrl}\n` : '')
     + `\n## What to do\n\n`
-    + `1. Download the kit yourself from the link above.\n`
+    + `1. Download the kit yourself: from the link above or, when that no longer\n`
+    + `   works, from the author guide's page.\n`
     + `2. Add its \`.cls\`, \`.sty\` and \`.bst\` files to this project (drag them into the\n`
     + `   file tree, or import the zip from the projects page).\n`
     + `3. Typeset. \`main.tex\` stands on \`article\` until then; the venue's own\n`

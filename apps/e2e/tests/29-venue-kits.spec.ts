@@ -79,10 +79,12 @@ test.describe('venue kits fetched from the publisher', () => {
     await page.getByTestId('new-project-name').fill('Skeleton Paper');
     await pick(page, 'E2E Missing Kit', 'venue:e2egone');
 
-    const toast = page.locator('.toast', { hasText: 'Could not download the E2E Missing Kit kit' });
+    const toast = page.locator('.toast', { hasText: 'Could not use the E2E Missing Kit kit' });
     await page.getByTestId('create-project').click();
     await expect(toast).toBeVisible();
+    await expect(toast).toContainText('answered HTTP 403');
     await expect(toast).toContainText('created from a skeleton');
+    await expect(toast.getByTestId('venue-kit-page')).toHaveText('Open kit page');
 
     await expect(page.getByTestId('editor-shell')).toBeVisible();
     await expect(page.getByTestId('file-main.tex')).toBeVisible();

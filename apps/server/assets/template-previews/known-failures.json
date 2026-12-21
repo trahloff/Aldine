@@ -45,6 +45,10 @@
       "key": "8e89b032edd66861ec4b8339224bb429",
       "reason": "the user downloads the kit by hand (www.cell.com does not allow automated downloads)"
     },
+    "mdpi": {
+      "key": "ab9269dbb44dcea852561c65dc6f422c",
+      "reason": "the publisher's December 2026 kit has not been rendered yet"
+    },
     "siamart": {
       "key": "d874f31180278b7c99d98cf7dd2a9fd3",
       "reason": "the user downloads the kit by hand (epubs.siam.org does not allow automated downloads)"
@@ -52,6 +56,10 @@
     "usenix-security": {
       "key": "05b39e5314f359c0d80cf807514bf4da",
       "reason": "the user downloads the kit by hand (www.usenix.org does not allow automated downloads)"
+    },
+    "wiley": {
+      "key": "c0cee07b536c6f7c35cf2a13b5bd650a",
+      "reason": "the publisher's December 2026 kit has not been rendered yet"
     }
   }
 }

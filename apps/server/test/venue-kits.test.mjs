@@ -24,12 +24,16 @@
  *  - a kit patch edits the file it was written for, before `main` becomes
  *    main.tex and again from the cache; a file with another hash, or an edit
  *    that does not match exactly once, leaves the file as shipped
+ *  - the shipped MDPI and Wiley entries seed a project from the publishers'
+ *    December 2026 layouts and from next year's names, and a main or root
+ *    pattern that matches no entry or several is a failure naming them
  */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { check, eq } from './assert.mjs';
 import { buildZip } from './zip.mjs';
 
@@ -108,6 +112,62 @@ const MANY_ZIP = buildZip(Object.fromEntries([
   ...Array.from({ length: 1200 }, (_, i) => [`f${i}.tex`, 'x']),
 ]));
 
+// The archives MDPI and Wiley serve, by layout only: every byte is made up.
+const mdpiZip = (main, dir = '') => buildZip({
+  [`${dir}Definitions/`]: '',
+  [`${dir}Definitions/journalnames.tex`]: 'names',
+  [`${dir}Definitions/logo-orcid.pdf`]: PDF,
+  [`${dir}Definitions/mdpi.bst`]: 'bst',
+  [`${dir}Definitions/mdpi.cls`]: '\\ProvidesClass{mdpi}\n',
+  [`${dir}${main.replace(/tex$/, 'pdf')}`]: PDF,
+  [`${dir}${main}`]: TEX,
+});
+const wileyFiles = (dir) => ({
+  [`${dir}/`]: '',
+  [`${dir}/USG.cls`]: '\\ProvidesClass{USG}\n',
+  [`${dir}/Optimal-Design-layout.tex`]: TEX,
+  [`${dir}/Optimal-Design-layout.pdf`]: PDF,
+  [`${dir}/Optimal-Design-layout.synctex.gz(busy)`]: '',
+  [`${dir}/table.tex`]: 'not taken',
+  ...Object.fromEntries(['wileyNJD-Chicago.bst', 'wileyNJD-Chicago.bib', 'NJDnatbib.sty', 'NJDapacite.sty', 'mla.sty', 'LETTERSP.STY',
+    'empty.eps', 'empty-eps-converted-to.pdf', 'Fonts/Stix/STIX-Regular.otf', 'images/Wiley_logo.eps', 'images/1p.pdf'].map((f) => [`${dir}/${f}`, f])),
+});
+const WILEY_NOW = 'OD-TwoColumn (Nov 2026)/Wiley Standard PDF Layout';
+const wileyZip = (...dirs) => buildZip({
+  'OD-TwoColumn (Nov 2026)/Author-guidelines for LaTex Template_Wiley (2026).pdf': PDF,
+  ...Object.assign({}, ...dirs.map(wileyFiles)),
+});
+const LAYOUTS = {
+  'mdpi-now.zip': mdpiZip('template_ACS_2027.tex'),
+  'mdpi-next.zip': mdpiZip('template_ACS_2028 (Jan).tex'),
+  'mdpi-old.zip': mdpiZip('template.tex', 'MDPI_template_ACS/'),
+  'mdpi-none.zip': mdpiZip('manuscript_2027.tex'),
+  'mdpi-two.zip': buildZip({ 'Definitions/mdpi.cls': 'c', 'template_ACS_2026.tex': TEX, 'template_ACS_2027.tex': TEX }),
+  'mdpi-hostile.zip': buildZip({
+    'Definitions/mdpi.cls': 'c', 'template_ACS_2027.tex': TEX,
+    '../template_up.tex': 'x', '/template_abs.tex': 'x', 'C:\\template_drive.tex': 'x', '__MACOSX/template_mac.tex': 'x',
+    'Definitions/..\\..\\template_back.tex': 'x', 'backup/template_ACS_2026.tex': 'x', 'Definitions/.git/config': 'x',
+  }),
+  // Two mains, so that the failure quotes a name with a line break (a
+  // backslash would become a slash) and one with invisible characters.
+  'mdpi-inject.zip': buildZip({
+    'Definitions/mdpi.cls': 'c', 'template\nevil $x.tex': TEX, 'template\u202e\u2028.tex': TEX,
+  }),
+  'wiley-now.zip': wileyZip(WILEY_NOW),
+  'wiley-next.zip': wileyZip('OD-TwoColumn (Mar 2027)/Wiley Standard PDF Layout'),
+  'wiley-old.zip': wileyZip('Optimal-Design-layout'),
+  'wiley-two.zip': wileyZip(WILEY_NOW, 'OD-TwoColumn (Mar 2027)/Wiley Standard PDF Layout'),
+  'wiley-hostile.zip': buildZip({
+    ...wileyFiles(WILEY_NOW),
+    ...wileyFiles('../OD-TwoColumn (up)/Wiley Standard PDF Layout'),
+    ...wileyFiles('/OD-TwoColumn (abs)/Wiley Standard PDF Layout'),
+    ...wileyFiles('__MACOSX/OD-TwoColumn (mac)/Wiley Standard PDF Layout'),
+    'OD-TwoColumn (file)': 'a file, not a folder',
+    [`${WILEY_NOW}/images/../../../../up.pdf`]: 'x',
+    [`${WILEY_NOW}/.git/config`]: 'x',
+  }),
+};
+
 // ---- fixture server ----
 
 const hits = {};
@@ -120,6 +180,8 @@ function handler(req, res) {
     res.writeHead(200, { 'content-type': type, 'content-length': String(buf.length) });
     res.end(buf);
   };
+  const layout = LAYOUTS[url.pathname.slice(1)];
+  if (layout) return zip(layout);
   switch (url.pathname) {
     case '/ok.zip': return zip(GOOD_ZIP);
     case '/ok2.zip': return zip(OK2_ZIP);
@@ -369,6 +431,7 @@ const failed = async (id, part, msg) => {
 };
 
 const gone = await failed('notfound', 'HTTP 404', 'a kit that is not there');
+check(gone.venueKit.reason.startsWith(`127.0.0.1:${port} answered`), `the reason says who answered: ${gone.venueKit.reason}`);
 await failed('slow', 'seconds', 'a server that never answers');
 await failed('bigdeclared', 'limit', 'a kit that declares more than the size cap');
 await failed('bigstream', 'limit', 'a kit that streams past the size cap without declaring a length');
@@ -474,6 +537,76 @@ check(Buffer.isBuffer(proto.files['main.tex']), 'main.tex is bytes, not somethin
 eq(Object.keys(kits.selectKitFiles({ 'kit/constructor': Buffer.from('c'), 'kit/toString': Buffer.from('t') },
   { host: 'x', take: ['constructor', 'toString'] })).sort(), ['constructor', 'toString'],
   'a kit file named after an Object.prototype key is placed, not silently dropped');
+
+// ---- the shipped MDPI and Wiley entries, on the layouts the publishers serve ----
+
+const shippedFile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../library/templates/venues.json');
+const shipped = JSON.parse(fs.readFileSync(shippedFile, 'utf8')).venues;
+/** The shipped entry with nothing changed but where its archive comes from. */
+const onLayout = (id, zip, over = {}) => {
+  const entry = shipped.find((e) => e.id === id);
+  return { ...entry, id: zip.replace('.zip', ''), ...over, kit: { ...entry.kit, url: `${origin}/${zip}`, host: `127.0.0.1:${port}`, ...over.kit } };
+};
+const seedLayout = (id, zip, over) => kits.venueKitSeed(onLayout(id, zip, over));
+
+const MDPI_FILES = ['Definitions/journalnames.tex', 'Definitions/logo-orcid.pdf', 'Definitions/mdpi.bst', 'Definitions/mdpi.cls', 'main.tex'];
+for (const zip of ['mdpi-now.zip', 'mdpi-next.zip', 'mdpi-old.zip']) {
+  const r = await seedLayout('mdpi', zip);
+  check(r.venueKit.ok, `${zip}: the shipped MDPI entry seeds a project (${r.venueKit.reason})`);
+  eq(Object.keys(r.files).sort(), MDPI_FILES, `${zip}: the class folder and one main.tex, whatever MDPI called it`);
+  eq(r.files['main.tex'].toString('utf8'), TEX, `${zip}: main.tex is the publisher\u2019s document, not the skeleton`);
+  eq(Object.keys((await seedLayout('mdpi', zip)).files).sort(), MDPI_FILES, `${zip}: and the same from the cache`);
+  eq(hits[`/${zip}`], 1, `${zip}: which needed no second download`);
+}
+const WILEY_FILES = ['Fonts/Stix/STIX-Regular.otf', 'LETTERSP.STY', 'NJDapacite.sty', 'NJDnatbib.sty', 'USG.cls', 'empty-eps-converted-to.pdf',
+  'empty.eps', 'images/1p.pdf', 'images/Wiley_logo.eps', 'main.tex', 'mla.sty', 'wileyNJD-Chicago.bib', 'wileyNJD-Chicago.bst'];
+for (const [zip, over] of [['wiley-now.zip'], ['wiley-next.zip'], ['wiley-old.zip', { kit: { root: 'Optimal-Design-layout' } }]]) {
+  const r = await seedLayout('wiley', zip, over);
+  check(r.venueKit.ok, `${zip}: the Wiley entry seeds a project (${r.venueKit.reason})`);
+  eq(Object.keys(r.files).sort(), WILEY_FILES, `${zip}: the folder\u2019s name is stripped, spaces, brackets and all`);
+  eq(r.files['main.tex'].toString('utf8'), TEX, `${zip}: main.tex is the publisher\u2019s document`);
+}
+
+const refusedLayout = async (id, zip, parts, over) => {
+  const r = await seedLayout(id, zip, over);
+  check(!r.venueKit.ok, `${zip}: expected a failure, got a success`);
+  for (const part of ['the publisher has changed the kit', ...parts]) check(r.venueKit.reason.includes(part), `${zip}: reason "${r.venueKit.reason}" should mention ${part}`);
+  eq(r.venueKit.homepage, onLayout(id, zip).homepage, `${zip}: the status carries the page to get the kit from`);
+  check(r.files['README-venue.md'].toString('utf8').includes(r.venueKit.homepage), `${zip}: so does the README`);
+  check(!fs.existsSync(path.join(process.env.CACHE_DIR, 'venue-kits', r.venueKit.id)), `${zip}: a kit that was refused is not cached`);
+  return r;
+};
+await refusedLayout('mdpi', 'mdpi-none.zip', ['no file matching "template*.tex"', '"manuscript_2027.tex"']);
+await refusedLayout('mdpi', 'mdpi-two.zip', ['2 files matching "template*.tex"', '"template_ACS_2026.tex"', '"template_ACS_2027.tex"']);
+await refusedLayout('wiley', 'wiley-old.zip', ['no folder matching', '"Optimal-Design-layout/'], { id: 'wiley-old-pattern' });
+await refusedLayout('wiley', 'wiley-two.zip', ['2 folders matching', '(Nov 2026)', '(Mar 2027)']);
+await refusedLayout('wiley', 'wiley-now.zip', ['no folder "Optimal-Design-layout"', '"OD-TwoColumn (Nov 2026)"'], { id: 'wiley-exact', kit: { root: 'Optimal-Design-layout' } });
+
+const hostileMain = await seedLayout('mdpi', 'mdpi-hostile.zip');
+check(hostileMain.venueKit.ok, `names that escape the archive, and a namesake in a subfolder, are no second candidate (${hostileMain.venueKit.reason})`);
+eq(Object.keys(hostileMain.files).sort(), ['Definitions/mdpi.cls', 'backup/template_ACS_2026.tex', 'main.tex'], 'none of them reaches the project');
+eq(hostileMain.files['main.tex'].toString('utf8'), TEX, 'nor becomes its main.tex');
+const hostileRoot = await seedLayout('wiley', 'wiley-hostile.zip');
+check(hostileRoot.venueKit.ok, `a folder outside the archive is not a candidate root (${hostileRoot.venueKit.reason})`);
+eq(Object.keys(hostileRoot.files).sort(), WILEY_FILES, 'and nothing climbs out of the one that is');
+const quoted = await refusedLayout('mdpi', 'mdpi-inject.zip', ['2 files matching']);
+check(!/[\p{C}\u2028\u2029]/u.test(quoted.venueKit.reason), 'a quoted name carries no line break or invisible character');
+check(!live(quoted.files['main.tex'].toString('utf8')).includes('evil'), 'and does not run as LaTeX');
+const crowd = Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`template_${i}_${'x'.repeat(200)}.tex`, Buffer.from('x')]));
+let many = '';
+try { kits.selectKitFiles(crowd, { host: 'x', take: ['template*.tex'] }, 'template*.tex'); } catch (err) { many = err.message; }
+check(many.includes('50 files') && many.includes('and 47 more') && many.length < 400, `a long list of candidates is cut short: ${many}`);
+
+const withMain = (main, take = [main, 'venue.sty']) => problem({ main, kit: { url: `${origin}/ok.zip`, host: `127.0.0.1:${port}`, take } });
+const withRoot = (root) => problem({ kit: { url: `${origin}/ok.zip`, host: `127.0.0.1:${port}`, take: ['sample.tex'], root } });
+eq(withMain('template*.tex'), null, 'a main pattern with a fixed start is valid');
+eq(withRoot('OD-TwoColumn*/Wiley Standard PDF Layout'), null, 'so is a root pattern');
+for (const bad of ['*.tex', '**/template.tex', 'template**.tex', 'a*b*.tex', 'template_?*.tex', '../template*.tex', 'template*']) {
+  check(/^main pattern/.test(withMain(bad, ['*', 'venue.sty', bad])), `main ${bad} is refused`);
+}
+for (const bad of ['*', '**/layout', 'a/*/b', 'a*b*', 'a?*', '../up*', 'layout*/']) check(/^kit\.root/.test(withRoot(bad)), `root ${bad} is refused`);
+check(/not in the take list/.test(withMain('template*.tex', ['venue.sty'])), 'a main pattern the take list cannot produce is refused');
+check(/^main pattern/.test(problem({ main: 'bare*.tex', kit: { urls: [`${origin}/bare.tex`], host: `127.0.0.1:${port}` } })), 'a main pattern needs an archive');
 
 // ---- a kit patch repairs the file it was written for ----
 
