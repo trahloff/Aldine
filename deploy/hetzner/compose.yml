@@ -48,6 +48,7 @@ services:
     environment:
       COMPILE_TIMEOUT_MS: ${COMPILE_TIMEOUT_MS:-120000}
       MAX_CONCURRENT_COMPILES: ${MAX_CONCURRENT_COMPILES:-2}
+      COMPILE_SANDBOX: ${COMPILE_SANDBOX:-auto}
     volumes:
       - aldine-data:/data
     healthcheck:

@@ -204,6 +204,8 @@ export interface CompilerInfo {
   /** TeX Live release year ("2026") and scheme ("full" | "medium"); "unknown"
    *  when the compiler predates the report or runs outside the image. */
   texlive: { release: string; scheme: string };
+  /** Why typesets are not confined to their project (apps/compiler/sandbox.js); null when they are, or the compiler does not say. */
+  unconfined: string | null;
 }
 
 const UNKNOWN_TEXLIVE = { release: 'unknown', scheme: 'unknown' };
@@ -223,11 +225,11 @@ export function compilerInfo(): Promise<CompilerInfo> {
     let value: CompilerInfo;
     try {
       const res = await fetch(`${config.compilerUrl}/health`, { signal: AbortSignal.timeout(5_000) });
-      const raw = (await res.json()) as { ok?: boolean; texlive?: { release?: unknown; scheme?: unknown } };
+      const raw = (await res.json()) as { ok?: boolean; texlive?: { release?: unknown; scheme?: unknown }; sandbox?: { available?: unknown; error?: unknown } };
       const str = (v: unknown) => (typeof v === 'string' && v ? v : 'unknown');
-      value = { ok: !!raw.ok, texlive: { release: str(raw.texlive?.release), scheme: str(raw.texlive?.scheme) } };
+      value = { ok: !!raw.ok, texlive: { release: str(raw.texlive?.release), scheme: str(raw.texlive?.scheme) }, unconfined: raw.sandbox?.available === false ? str(raw.sandbox.error) : null };
     } catch {
-      value = { ok: false, texlive: UNKNOWN_TEXLIVE };
+      value = { ok: false, texlive: UNKNOWN_TEXLIVE, unconfined: null };
     }
     compilerInfoCache = { until: Date.now() + (value.ok ? COMPILER_INFO_TTL_MS : COMPILER_INFO_RETRY_MS), value };
     return value;

@@ -18,10 +18,15 @@ if (files.length === 0) {
 }
 const tsx = fileURLToPath(import.meta.resolve('tsx/cli'));
 
+// Tests put recording stand-ins for latexmk, gs and the rest on PATH, which
+// write their notes outside any project; compiler-confinement.test.mjs
+// switches the confinement on for itself.
+const env = { COMPILE_SANDBOX: 'off', ...process.env };
+
 const failed = [];
 for (const file of files) {
   console.log(`\n=== ${file}`);
-  const r = spawnSync(process.execPath, [tsx, path.join(dir, file)], { stdio: 'inherit' });
+  const r = spawnSync(process.execPath, [tsx, path.join(dir, file)], { stdio: 'inherit', env });
   if (r.status !== 0) failed.push(file);
 }
 console.log(`\nrun-unit: ${files.length - failed.length}/${files.length} files passed`);

@@ -172,6 +172,8 @@ export interface AdminStats {
   /** What every owner's projects occupy; `quotaBytes` is the per-owner limit, 0 for none. Absent from older servers. */
   storage?: { bytes: number; quotaBytes: number };
   admins: string[];
+  /** Why typesets are not kept inside their project; null when they are. Absent from older servers. */
+  unconfined?: string | null;
 }
 /** One assistant client on the admin page. `registered`: stored on this
  *  server. `metadata`: named by its metadata document URL. `removed`: its

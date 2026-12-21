@@ -69,6 +69,8 @@ const trashed = (await app.inject({ method: 'POST', url: '/api/projects', header
 eq((await app.inject({ method: 'DELETE', url: `/api/projects/${trashed.id}`, headers: { cookie: root.cookie } })).statusCode, 200, 'trash a project');
 
 const stats = (await get('/api/admin/stats', root.cookie)).json();
+eq(stats.unconfined, null, 'stats: a compiler that does not answer is not reported as unconfined');
+check(!('unconfined' in (await get('/api/compiler', bob.cookie)).json()), 'whether typesets are confined is not told to people who are no administrators');
 eq(stats.users.total, 2, 'stats: two accounts');
 eq(stats.users.active7d, 2, 'stats: both made a request since signing up');
 eq(stats.users.active30d, 2, 'stats: active30d');

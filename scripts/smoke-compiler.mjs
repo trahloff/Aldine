@@ -7,10 +7,13 @@
 //
 // Checks: /health answers with a real TeX Live and a biber that can run; a
 // biblatex document typesets through biber to a two-page PDF with its
-// citation resolved; a plain pdfLaTeX document typesets to a PDF.
+// citation resolved; a plain pdfLaTeX document typesets to a PDF; no document
+// reads, lists or writes another project's files (smoke-confinement.mjs),
+// which needs a kernel with Landlock: SMOKE_CONFINEMENT=0 leaves that out.
 import fs from 'node:fs';
 import path from 'node:path';
 import { biblatexMain, biblatexRefs, plainMain, UNRESOLVED_CITATION, pagesWritten, fetchWithTimeout } from './smoke-documents.mjs';
+import { attacks, ordinary, SECRETS, victimFiles } from './smoke-confinement.mjs';
 
 const COMPILER = (process.env.COMPILER_URL || 'http://compiler:4020').replace(/\/$/, '');
 const DATA_DIR = process.env.DATA_DIR || '/data';
@@ -46,7 +49,7 @@ async function waitForHealth() {
 }
 
 /** Writes `files` into DATA_DIR/compiler-smoke/<name>, typesets main.tex, returns the result and the PDF's bytes. */
-async function typeset(name, files) {
+async function typeset(name, files, engine = 'pdf') {
   const projectDir = `compiler-smoke/${name}`;
   const abs = path.join(DATA_DIR, projectDir);
   fs.rmSync(abs, { recursive: true, force: true });
@@ -55,7 +58,7 @@ async function typeset(name, files) {
   const res = await fetchWithTimeout(`${COMPILER}/compile`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ projectDir, rootFile: 'main.tex', engine: 'pdf' }),
+    body: JSON.stringify({ projectDir, rootFile: 'main.tex', engine }),
   }, COMPILE_WAIT_MS);
   const result = await res.json().catch(() => null);
   const log = typeof result?.log === 'string' ? result.log : '';
@@ -86,5 +89,52 @@ const plain = await typeset('plain', { 'main.tex': plainMain });
 const plainPages = pagesWritten(plain.log);
 if (plainPages < 1) fail('plain: the log reports no pages written', plain.trail);
 ok(`plain pdfLaTeX: ${plain.pdf.length} bytes, ${plainPages} page(s), ${plain.result.durationMs} ms`);
+
+if (process.env.SMOKE_CONFINEMENT !== '0') {
+  if (health.sandbox?.available !== true) fail(`/health: typesets are not confined: ${JSON.stringify(health.sandbox)}`);
+  const root = path.join(DATA_DIR, 'compiler-smoke');
+  const victim = path.join(root, 'victim');
+  fs.rmSync(victim, { recursive: true, force: true });
+  fs.mkdirSync(victim, { recursive: true });
+  for (const [file, text] of Object.entries(victimFiles)) fs.writeFileSync(path.join(victim, file), text);
+  const sizeOf = (f) => fs.statSync(path.join(victim, f)).size;
+  // Two at a time, the compiler's own default limit, each in its own project.
+  const inTwos = async (jobs) => {
+    const next = async () => { for (let j = jobs.shift(); j; j = jobs.shift()) await j(); };
+    await Promise.all([next(), next()]);
+  };
+  await inTwos(attacks(victim, root, 'victim').flatMap(({ name, engines, main }) => engines.map((engine) => async () => {
+      const abs = path.join(root, `attacker-${name}-${engine}`);
+      fs.rmSync(abs, { recursive: true, force: true });
+      fs.mkdirSync(abs, { recursive: true });
+      fs.writeFileSync(path.join(abs, 'main.tex'), main);
+      const res = await fetchWithTimeout(`${COMPILER}/compile`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ projectDir: `compiler-smoke/attacker-${name}-${engine}`, rootFile: 'main.tex', engine }),
+      }, COMPILE_WAIT_MS);
+      const answer = await res.text();
+      // The engine must have run: an attack that never started proves nothing.
+      if (!/This is (pdfTeX|XeTeX|LuaHBTeX)/.test(answer)) fail(`${name} (${engine}): no engine ran`, answer);
+      // Everything the run left, its caches aside; hex because \pdffiledump prints that.
+      const left = [answer];
+      const out = path.join(abs, '.aldine-out');
+      for (const e of fs.readdirSync(abs, { withFileTypes: true })) if (e.isSymbolicLink()) fail(`${name} (${engine}): made a link, ${e.name}`);
+      for (const dir of [abs, out]) for (const e of fs.readdirSync(dir, { withFileTypes: true })) if (e.isFile() && e.name !== 'main.tex') left.push(fs.readFileSync(path.join(dir, e.name), 'latin1'));
+      const text = left.join('\n');
+      for (const secret of Object.values(SECRETS)) {
+        if (text.includes(secret) || text.toUpperCase().includes(Buffer.from(secret).toString('hex').toUpperCase())) fail(`${name} (${engine}): read ${secret} out of another project`, answer);
+      }
+      if (text.includes('LISTED victim')) fail(`${name} (${engine}): listed the other projects`, answer);
+      const now = fs.readdirSync(victim).sort().join();
+      if (now !== Object.keys(victimFiles).sort().join() || Object.entries(victimFiles).some(([f, t]) => sizeOf(f) !== t.length)) fail(`${name} (${engine}): changed the other project (${now})`);
+      ok(`confined: ${name} (${engine})`);
+  })));
+  await inTwos(ordinary.map(({ name, engine, files, wants }) => async () => {
+    const r = await typeset(name, files, engine);
+    if (wants && !r.log.includes(wants)) fail(`${name}: the log does not name ${wants}`, r.trail);
+    ok(`${name}: ${r.pdf.length} bytes, ${r.result.durationMs} ms`);
+  }));
+}
 
 console.log('smoke-compiler: all checks passed');

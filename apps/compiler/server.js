@@ -10,6 +10,7 @@
  *     ends that directory's running or waiting typesets, which answer stopped: true
  *   GET  /health   -> { ok: true, texlive: { release: '2026' | 'unknown', scheme: 'full' | 'medium' | 'unknown' },
  *                        thumbnails: 'gs' | 'pdftoppm' | 'none',
+ *                        sandbox: { mode, available, abi?, error? },
  *                        latexindent: { available: true, version } | { available: false, error } }
  *   GET  /catalog  -> { ok, generatedAt, classes: [{ id, cls, kind, license, sample }] }
  *   POST /format   { text, indent?, ext? } -> { ok, text } | { ok: false, reason, error }  (format.js)
@@ -29,7 +30,8 @@
  *
  * The compiler shares the projects volume (read) and an output cache volume
  * (write) with the app server, so no file transfer is needed.
- * Security: restricted shell-escape (whitelist only), no latexmk rc file, no
+ * Security: every program that touches a project runs confined to it by the
+ * kernel (sandbox.js), restricted shell-escape (whitelist only), no latexmk rc file, no
  * shell between latexmk and the programs it runs (LATEXMK_ARGV), no
  * symbolic link out of the project, nonstopmode, wall-clock timeout, output
  * confined to OUT_DIR/<hash>.
@@ -48,6 +50,7 @@ const formatter = require('./format.js');
 const latexdiff = require('./latexdiff.js');
 const pdfcheck = require('./pdfcheck.js');
 const parcache = require('./parcache.js');
+const sandbox = require('./sandbox.js');
 
 const PORT = process.env.PORT ? Number(process.env.PORT) : 4020;
 const DATA_DIR = process.env.DATA_DIR || path.resolve(__dirname, '../../.data');
@@ -362,12 +365,19 @@ function stopJobs(absDir) {
   return set.size;
 }
 
+/** Folders of DATA_DIR that hold projects or copies of them, and how far below each one lies. */
+const PROJECT_DEPTH = { projects: [1], worktrees: [2], 'submission-work': [1], 'changes-work': [1, 2], 'template-previews': [1] };
+
 /** DATA_DIR/<projectDir>, a directory strictly inside DATA_DIR; anything else is refused. */
 function projectRoot(projectDir) {
   if (typeof projectDir !== 'string' || !projectDir || projectDir.includes('..') || path.isAbsolute(projectDir) || projectDir.includes('\0')) throw new Error('invalid projectDir');
   const root = path.resolve(DATA_DIR);
   const absDir = path.resolve(root, projectDir);
   if (!absDir.startsWith(root + path.sep)) throw new Error('projectDir escapes DATA_DIR');
+  // A run is confined to this folder, so it must be one project's and never
+  // the folder that holds them all.
+  const [kind, ...below] = path.relative(root, absDir).split(path.sep);
+  if (Object.hasOwn(PROJECT_DEPTH, kind) && !PROJECT_DEPTH[kind].includes(below.length)) throw new Error('projectDir is not a project folder');
   return absDir;
 }
 
@@ -426,12 +436,14 @@ async function compile(body) {
     if (!(await acquire(job))) return stoppedBeforeStart();
     try {
       if (job.stopped) return stoppedBeforeStart();
+      job.runDir = sandbox.openRun();
       if (PAR_SHARED) {
-        try { job.parDir = parcache.open(PAR_SHARED); } catch (e) { job.parError = String(e && e.message || e); }
+        try { job.parDir = parcache.open(PAR_SHARED, job.runDir || undefined); } catch (e) { job.parError = String(e && e.message || e); }
       }
       return await compileInner(body, job);
     } finally {
       parcache.close(job.parDir);
+      sandbox.closeRun(job.runDir);
       release();
     }
   } finally {
@@ -547,6 +559,8 @@ async function cleanOutput(absDir, rootDir) {
   fs.rmSync(outAbs, { recursive: true, force: true });
 }
 
+const outsideLink = (link) => `Cannot typeset: ${link} is a symbolic link to a path outside the project. Delete it from the project's repository and pull, then typeset again.`;
+
 async function compileInner(body, job) {
   const { projectDir, rootFile = 'main.tex', engine = 'pdf', haltOnError = false, draft = false } = body;
   const ephemeral = body.ephemeral === true;
@@ -556,7 +570,7 @@ async function compileInner(body, job) {
   if (!fs.existsSync(path.join(absDir, rootFile))) throw new Error(`root file not found: ${rootFile}`);
   // Before anything is written: the output directory itself may be a link.
   const outside = linkOutOfProject(absDir);
-  if (outside) throw new Error(`Cannot typeset: ${outside} is a symbolic link to a path outside the project. Delete it from the project's repository and pull, then typeset again.`);
+  if (outside) throw new Error(outsideLink(outside));
 
   // Root file may live in a subdirectory (e.g. paper/main.tex). -cd makes latexmk
   // chdir into that dir first, so \input{chapters/…}, \includegraphics, and bib
@@ -619,8 +633,10 @@ async function compileInner(body, job) {
   // stays unset, so \today and \time are the typeset's own). LuaTeX takes \year, \today and \time
   // from SOURCE_DATE_EPOCH whatever FORCE_SOURCE_DATE says, so it does not get it.
   const epoch = engine !== 'lualatex' && Number.isInteger(body.sourceDateEpoch) && body.sourceDateEpoch > 0 && body.sourceDateEpoch < 2 ** 33 ? { SOURCE_DATE_EPOCH: String(body.sourceDateEpoch) } : {};
+  const texmfVar = sandbox.texmfVar(outAbs, engine === 'lualatex');
+  const latexmk = (force) => run(...sandbox.command('latexmk', mkArgs(force), { write: [absDir, ...(job.runDir ? [job.runDir] : [])] }), runOpts, TIMEOUT_MS, job);
   const optsFor = (withFormat) => {
-    const env = { ...process.env, HOME: process.env.HOME || '/tmp', max_print_line: '10000', ...(withFormat ? pre.env : {}) };
+    const env = { ...process.env, ...sandbox.runEnv(job.runDir), ...texmfVar, max_print_line: '10000', ...(withFormat ? pre.env : {}) };
     if (job.parDir) env.PAR_GLOBAL_TEMP = job.parDir;
     // whatever the service itself was started with: only the request decides the epoch
     delete env.SOURCE_DATE_EPOCH;
@@ -643,11 +659,11 @@ async function compileInner(body, job) {
   // The previous run's thumbnail render reads the PDF this run rewrites.
   await thumbnail.cancel(outAbs);
   const t0 = Date.now();
-  let { code, out, timedOut } = await run('latexmk', mkArgs(afterDraft), runOpts, TIMEOUT_MS, job);
+  let { code, out, timedOut } = await latexmk(afterDraft);
   if (code === 0 && !timedOut && !fs.existsSync(pdfPath)) {
     // latexmk believed everything was current but the PDF is gone (cleaned
     // output dir / stale state) — force a real rebuild.
-    ({ code, out, timedOut } = await run('latexmk', mkArgs(true), runOpts, TIMEOUT_MS, job));
+    ({ code, out, timedOut } = await latexmk(true));
   }
   // Stale-aux recovery: if the package set changed (e.g. dropping biblatex),
   // leftover .aux/.bcf artifacts make an otherwise-valid document fail with an
@@ -663,7 +679,7 @@ async function compileInner(body, job) {
     for (const ext of ['aux', 'bcf', 'bbl', 'blg', 'run.xml', 'toc', 'out', 'fls', 'fdb_latexmk']) {
       try { fs.rmSync(path.join(outAbs, `${base}.${ext}`), { force: true }); } catch { /* best effort */ }
     }
-    ({ code, out, timedOut } = await run('latexmk', mkArgs(true), runOpts, TIMEOUT_MS, job));
+    ({ code, out, timedOut } = await latexmk(true));
   }
   // A run on a format nobody has vouched for yet that fails gets the plain
   // run: if that one succeeds, the format is what broke the document.
@@ -674,7 +690,7 @@ async function compileInner(body, job) {
     if (!formatOk && !timedOut && !job.stopped && !pre.manifest.verified) {
       usingFormat = false;
       runOpts = optsFor(false);
-      ({ code, out, timedOut } = await run('latexmk', mkArgs(true), runOpts, TIMEOUT_MS, job));
+      ({ code, out, timedOut } = await latexmk(true));
       const plainOk = code === 0 || capped(out);
       preamble.settle(pre, { formatOk, plainOk });
       preambleCache = 'fallback';
@@ -683,6 +699,10 @@ async function compileInner(body, job) {
     }
   }
   const durationMs = Date.now() - t0;
+  // From here on this service reads what the run left, unconfined. The run
+  // itself cannot make a link; a pull that landed meanwhile can.
+  const linked = linkOutOfProject(absDir);
+  if (linked) throw new Error(outsideLink(linked));
   let log = readLog(out);
   // A previous run's outputs stay on disk when this run fails, so existence
   // alone says nothing about which run wrote them. "Fresh" = written by this
@@ -820,7 +840,7 @@ async function synctex(body) {
   } else {
     args = ['edit', '-o', `${page}:${x}:${y}:${pdf}`];
   }
-  const { out } = await run('synctex', args, { cwd: absDir, detached: true }, 10_000);
+  const { out } = await run(...sandbox.command('synctex', args, { read: [absDir] }), { cwd: absDir, detached: true }, 10_000);
   // parse "Page:1" / "x:..." / "Input:..." / "Line:..." records
   const records = [];
   let cur = null;
@@ -876,7 +896,7 @@ async function pdfCheckSources(body) {
 }
 
 const server = http.createServer(async (req, res) => {
-  if (req.method === 'GET' && req.url === '/health') return json(res, 200, { ok: true, texlive, thumbnails: thumbnail.rendererName(), latexindent: formatter.info(), pdfCheck: await pdfcheck.info(), biber });
+  if (req.method === 'GET' && req.url === '/health') return json(res, 200, { ok: true, texlive, thumbnails: thumbnail.rendererName(), latexindent: formatter.info(), pdfCheck: await pdfcheck.info(), biber, sandbox: sandbox.status() });
   if (req.method === 'GET' && (req.url === '/catalog' || req.url.startsWith('/catalog?'))) {
     return getCatalog().then((c) => json(res, 200, c), (err) => json(res, 500, { ok: false, error: String(err && err.message || err) }));
   }
@@ -964,12 +984,15 @@ module.exports = { LATEXMK_ARGV, wellFormedPdf, parseLog, parseBibLog, latexmkFa
 
 if (require.main === module) {
   biber = parcache.probe(PAR_SHARED);
+  const confined = sandbox.status();
+  if (!confined.available) console.warn(`[compiler] WARNING: typesets run unconfined, so a document can read every project on this server: ${confined.error}. ${confined.mode === 'require' ? 'COMPILE_SANDBOX=require: nothing will be typeset.' : 'Fine when everyone with access may read every project; otherwise see docs/SANDBOX.md.'}`);
   if (!biber.available) console.warn(`[compiler] WARNING: biber cannot run, biblatex documents will fail: ${biber.error}`);
   Promise.allSettled([probeTexLive(), thumbnail.probe(), formatter.probe(), pdfcheck.probeGs()]).then(() => {
     const li = formatter.info();
     // All interfaces in the image (COMPILER_BIND=0.0.0.0, the app reaches it
     // over the compose network); loopback when run from a checkout, so a
     // development machine does not offer an unauthenticated compiler to its LAN.
-    server.listen(PORT, process.env.COMPILER_BIND || '127.0.0.1', () => console.log(`[compiler] listening on :${PORT}, data=${DATA_DIR}, texlive=${texlive.release} (${texlive.scheme}), thumbnails=${thumbnail.rendererName()}, latexindent=${li.available ? li.version : `none (${li.error})`}`));
+    server.listen(PORT, process.env.COMPILER_BIND || '127.0.0.1', () => console.log(`[compiler] listening on :${PORT}, data=${DATA_DIR}, texlive=${texlive.release} (${texlive.scheme}), thumbnails=${thumbnail.rendererName()}, sandbox=${confined.available ? 'landlock' : 'none'}, latexindent=${li.available ? li.version : `none (${li.error})`}`));
+    sandbox.warmFonts();
   });
 }

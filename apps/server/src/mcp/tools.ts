@@ -1531,9 +1531,10 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
   // an injected instruction, can never move work to or from the linked
   // repository (docs/AGENT_API.md). Linking itself stays browser-only either way.
   if (process.env.ALDINE_MCP_SYNC === '1') {
-    /** The project's link and the token a sync by this identity uses; members only, like the Sync menu. */
-    const linkedFor = async (project: string | undefined): Promise<remotesync.Linked | ToolResult> => {
+    /** The project's link and the token a sync by this identity uses; members only, like the Sync menu, and for `writes` (push, pull) only those who may edit. */
+    const linkedFor = async (project: string | undefined, writes = false): Promise<remotesync.Linked | ToolResult> => {
       const meta = await resolveProject(identity, project);
+      if (writes) assertWritableProject(meta, identity);
       if (!isMember(meta, identity.user)) throw new McpDenied('Only the owner and collaborators can sync this project with its repository');
       const l = await remotesync.linkedRemote(meta, identity.user?.id || 'local');
       if (remotesync.isLinked(l)) return l;
@@ -1568,7 +1569,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       inputSchema: { project: projectParam },
     }, async ({ project }) => {
       try {
-        const l = await linkedFor(project);
+        const l = await linkedFor(project, true);
         if (!('link' in l)) return l;
         if (l.meta.agentSync !== true) return fail(NOT_ALLOWED);
         flushBranchDocs(l.meta.id, 'main');
@@ -1589,7 +1590,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       inputSchema: { project: projectParam },
     }, async ({ project }) => {
       try {
-        const l = await linkedFor(project);
+        const l = await linkedFor(project, true);
         if (!('link' in l)) return l;
         if (l.meta.agentSync !== true) return fail(NOT_ALLOWED);
         const refusal = await storageRefusal(l.meta.ownerId, identity.user?.id, 0, 'pull');

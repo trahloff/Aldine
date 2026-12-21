@@ -82,7 +82,8 @@ unaffected.
    into its own service remains the eventual path.
 3. **One shared compiler on one volume** — compiles are the cost driver. → a job
    queue + a fleet of stateless workers, autoscaled, with **per-compile
-   isolation** (ephemeral containers / gVisor / Firecracker) for true
+   isolation** (ephemeral containers / gVisor / Firecracker; today a run is
+   confined to its project by Landlock, [SANDBOX.md](SANDBOX.md)) for true
    multi-tenancy. The metering hook (`usage.ts`) and concurrency gate already
    anticipate this.
 4. **Git-repos-on-local-disk** — the deepest coupling and the one most in

@@ -123,6 +123,25 @@ try {
   fs.writeFileSync(path.join(wt, '.git'), dotGit);
   eq(gitDirIssue(wt), null, 'restored, it passes');
 
+  // A .git file naming another project's worktree is a real worktree, and still refused.
+  const other = await store.createProject('Other');
+  await gitops.createBranch(other.id, 'draft', 'main');
+  const otherWt = store.branchDir(other.id, 'draft');
+  const own = fs.readFileSync(path.join(wt, '.git'), 'utf8');
+  fs.copyFileSync(path.join(otherWt, '.git'), path.join(wt, '.git'));
+  eq(gitDirIssue(wt), '.git names another project', 'a branch pointed at another project');
+  fs.writeFileSync(path.join(wt, '.git'), own);
+  await gitops.createBranch(meta.id, 'second', 'main');
+  fs.copyFileSync(path.join(store.branchDir(meta.id, 'second'), '.git'), path.join(wt, '.git'));
+  eq(gitDirIssue(wt), '.git names another branch', 'a branch pointed at a sibling');
+  fs.writeFileSync(path.join(wt, '.git'), own);
+  fs.renameSync(path.join(dir, '.git'), path.join(dir, 'git-kept'));
+  fs.copyFileSync(path.join(otherWt, '.git'), path.join(dir, '.git'));
+  eq(gitDirIssue(dir), '.git names another project', 'main pointed at another project');
+  fs.rmSync(path.join(dir, '.git'));
+  fs.renameSync(path.join(dir, 'git-kept'), path.join(dir, '.git'));
+  eq([gitDirIssue(wt), gitDirIssue(dir), gitDirIssue(otherWt)], [null, null, null], 'all restored, they pass');
+
   // A simple-git object built while the repository was clean and reused after
   // a filter driver was planted: the check runs before each command, not once.
   const reused = store.git(dir);

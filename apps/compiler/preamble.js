@@ -19,6 +19,7 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const sandbox = require('./sandbox.js');
 
 const ENABLED = process.env.ALDINE_PREAMBLE_CACHE !== '0';
 const BUILD_TIMEOUT_MS = 60_000;
@@ -182,12 +183,14 @@ async function build(state) {
   const work = `${fmtDir}.build-${process.pid}`;
   fs.rmSync(work, { recursive: true, force: true });
   fs.mkdirSync(work, { recursive: true });
+  const runDir = sandbox.openRun();
   try {
     const before = fs.readFileSync(rootPath, 'utf8');
     const rootArg = path.relative(cwd, rootPath);
-    const { code } = await run('nice', ['-n', '10', 'pdflatex', '-ini', '-interaction=nonstopmode', '-halt-on-error', '-recorder',
+    const { code } = await run(...sandbox.command('nice', ['-n', '10', 'pdflatex', '-ini', '-interaction=nonstopmode', '-halt-on-error', '-recorder',
       `-jobname=${base}`, `-output-directory=${work}`, '&pdflatex', 'mylatexformat.ltx', rootArg],
-    { cwd, detached: true, env: { ...process.env, HOME: process.env.HOME || '/tmp' } }, BUILD_TIMEOUT_MS);
+    { write: [projectRoot, ...(runDir ? [runDir] : [])] }),
+    { cwd, detached: true, env: { ...process.env, ...sandbox.runEnv(runDir) } }, BUILD_TIMEOUT_MS);
     const fmt = path.join(work, `${base}.fmt`);
     // The root changed while the format was dumped: it belongs to neither version.
     if (code !== 0 || !fs.existsSync(fmt) || fs.readFileSync(rootPath, 'utf8') !== before) return;
@@ -208,6 +211,7 @@ async function build(state) {
     fs.renameSync(fmt, path.join(fmtDir, `${base}.fmt`));
     writeManifest(fmtDir, { hash, inputs: hashInputs(cwd, inputs, projectRoot), builtAt: new Date().toISOString(), verified: false, bad: false });
   } finally {
+    sandbox.closeRun(runDir);
     fs.rmSync(work, { recursive: true, force: true });
   }
 }

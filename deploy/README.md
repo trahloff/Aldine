@@ -908,6 +908,7 @@ override file.
 | `ALDINE_MCP_CLIENT_TOKEN` | For the stdio MCP entry point (`dist/mcp/stdio.js`): the value of `ALDINE_MCP_TOKEN`, which it must present when that is set (or pass `--token`) |
 | `RL_COMPILE_CONCURRENCY` | Typesets one client (the signed-in user, else the IP address) may have in flight on an app node (default 2) |
 | `COMPILE_TIMEOUT_MS`, `MAX_CONCURRENT_COMPILES` | Compiler-container limits: per-compile timeout (default 120000 ms) and compiles in flight (default 2). `deploy/docker-compose.full.yml` passes both through from `.env` |
+| `COMPILE_SANDBOX`, `COMPILE_SANDBOX_READ` | Compiler container. Keeps each typeset inside its own project: `auto` (default) confines when the kernel has Landlock and warns when it does not, `require` refuses to typeset without it, `off` never confines. The second names more folders typesets may read. [docs/SANDBOX.md](../docs/SANDBOX.md) |
 | `ALDINE_PREAMBLE_CACHE` | Compiler container. `0` turns off the precompiled preamble (pdfLaTeX projects load their packages from a format built in the background, rebuilt when the preamble or a file it reads changes). On by default |
 | `ALDINE_THUMBNAILS`, `THUMBNAIL_TIMEOUT_MS` | Compiler container. After each successful typeset, page 1 is rendered with Ghostscript into a small image for the project list. `0` turns that off; the timeout (default 10000 ms) bounds one render, which runs after the typeset has answered. On by default |
 | `ALDINE_PROJECT` | Compose project name for `backup.sh`/`restore.sh` (default `aldine`) |
