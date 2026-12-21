@@ -8,7 +8,12 @@ const putMain = async (request: APIRequestContext, id: string, content: string) 
   const res = await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content } });
   expect(res.ok()).toBeTruthy();
 };
-const readMain = async (request: APIRequestContext, id: string) => (await request.get(`/api/projects/${id}/file?branch=main&path=main.tex`)).text();
+const readMain = async (request: APIRequestContext, id: string, branch = 'main') => (await request.get(`/api/projects/${id}/file?branch=${branch}&path=main.tex`)).text();
+async function switchBranch(page: Page, name: string) {
+  await page.getByTestId('branch-menu').click();
+  await page.getByTestId(`branch-${name}`).click();
+  await expect(page.getByTestId('branch-menu')).toContainText(name);
+}
 
 type Fix = { file: string; find: string; replace: string; note?: string };
 /** Answers each diagnosis from `answers`, the last one again once they run out. */
@@ -464,6 +469,229 @@ test.describe('AI error fix (plugin)', () => {
       await expect(page.getByTestId('aifix-apply-0')).toContainText('Applied');
       expect(writes).toBe(2);
       expect(await readMain(request, id)).toBe(doc('Hello from a co-author.\n'));
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('a proposal for a file that cannot be read says so and does not hold back auto-fix', async ({ page, request }) => {
+    const id = await createProject(request, 'AI Fix Missing File');
+    try {
+      await putMain(request, id, BROKEN);
+      await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'extra.tex', content: 'Extra words.\n' } });
+      await stubAutoFix(page);
+      const calls = await stubDiagnosis(page,
+        { explanation: 'First.', fixes: ['chapters/nope.tex', '../../../etc/passwd', ''].map((file) => ({ file, find: 'x', replace: 'y' })) },
+        { explanation: 'Second.', fixes: [{ file: 'extra.tex', find: 'Extra', replace: 'More' }] });
+      await openProject(page, id);
+      await page.getByTestId('typeset-button').click();
+      await expect(page.getByTestId('aifix-explanation')).toHaveText('First.', { timeout: 120_000 });
+      for (const i of [0, 1, 2]) {
+        await expect(page.getByTestId(`aifix-missing-${i}`)).toBeVisible();
+        await expect(page.getByTestId(`aifix-apply-${i}`)).toBeDisabled();
+      }
+      await expect(page.getByTestId('aifix-missing-0')).toContainText('this project has no file chapters/nope.tex');
+
+      await putMain(request, id, doc('Hello world.\n', '\\usepackage{aldinenosuchpackage}\n'));
+      await typesetAndWait(page);
+      await expect(page.getByTestId('aifix-explanation')).toHaveText('Second.');
+      expect(calls.count).toBe(2);
+
+      // a file deleted after the last check is found by Apply itself
+      await page.waitForTimeout(1_000);
+      await page.route(/\/compile(\?|$)/, () => {});
+      expect((await request.delete(`/api/projects/${id}/file?branch=main&path=extra.tex`)).ok()).toBeTruthy();
+      await page.getByTestId('aifix-apply-0').click();
+      await expect(page.getByTestId('aifix-missing-0')).toBeVisible();
+      await expect(page.getByTestId('aifix-apply-0')).toBeDisabled();
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('a branch switch during Apply leaves the other branch alone', async ({ page, request }) => {
+    const id = await createProject(request, 'AI Fix Switch Apply');
+    try {
+      await putMain(request, id, BROKEN);
+      expect((await request.post(`/api/projects/${id}/branches`, { data: { name: 'feature', from: 'main' } })).ok()).toBeTruthy();
+      const feature = doc('Only on feature.\n');
+      expect((await request.put(`/api/projects/${id}/file`, { data: { branch: 'feature', path: 'main.tex', content: feature } })).ok()).toBeTruthy();
+      // Versions count per branch. These edits put main's above the last
+      // change of feature's main.tex and below feature's own version, where a
+      // base version read on main is no conflict on feature.
+      const notes = async (branch: string, times: number) => {
+        for (let i = 0; i < times; i++) await request.put(`/api/projects/${id}/file`, { data: { branch, path: 'notes.tex', content: `${i}\n` } });
+      };
+      await notes('main', 6);
+      await notes('feature', 20);
+      await stubDiagnosis(page, { explanation: 'x', fixes: [{ file: 'main.tex', find: '\\thisisnotacommand\n', replace: '' }] });
+      await openAndDiagnose(page, id);
+      await page.waitForTimeout(1_000); // the check that follows the diagnosis
+      let reached = false;
+      let release = () => {};
+      const held = new Promise<void>((r) => { release = r; });
+      await page.route(/\/api\/projects\/[^/]+\/file\?.*path=main\.tex/, async (route) => { reached = true; await held; await route.continue(); });
+      const written = page.waitForResponse((r) => r.request().method() === 'PUT' && /\/file$/.test(r.url()));
+      await page.getByTestId('aifix-apply-0').click();
+      await expect.poll(() => reached).toBe(true);
+      await switchBranch(page, 'feature');
+      release();
+      await written;
+      expect(await readMain(request, id, 'feature')).toBe(feature);
+      expect(await readMain(request, id)).toBe(doc('Hello world.\n'));
+      await expect(page.getByTestId('toasts')).toContainText('Applied fix to main.tex on main');
+      await expect(page.getByTestId('aifix-apply-0')).toHaveCount(0);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('a diagnosis that ends after a branch switch is dropped', async ({ page, request }) => {
+    const id = await createProject(request, 'AI Fix Switch Diagnose');
+    try {
+      await putMain(request, id, BROKEN);
+      expect((await request.post(`/api/projects/${id}/branches`, { data: { name: 'feature', from: 'main' } })).ok()).toBeTruthy();
+      let release = () => {};
+      const held = new Promise<void>((r) => { release = r; });
+      await page.route('**/api/projects/*/ai/fix', async (route) => {
+        await held;
+        await route.fulfill({ json: { explanation: 'For main.', fixes: [{ file: 'main.tex', find: 'Hello world.', replace: 'Hello.' }] } });
+      });
+      await openProject(page, id);
+      await page.getByTestId('typeset-button').click();
+      await expect(page.getByTestId('pdf-status')).toContainText(/error/i, { timeout: 120_000 });
+      await openPluginTab(page, 'aifix');
+      await page.getByTestId('aifix-diagnose').click();
+      await expect(page.getByTestId('aifix-diagnose')).toBeDisabled();
+      // the other branch fails too, so nothing but the switch can drop the answer
+      const typesetThere = page.waitForResponse((r) => /\/compile$/.test(r.url()) && r.request().postDataJSON()?.branch === 'feature', { timeout: 120_000 });
+      await switchBranch(page, 'feature');
+      expect((await (await typesetThere).json()).ok).toBe(false);
+      await expect(page.getByTestId('pdf-status')).toContainText(/error/i);
+      const answered = page.waitForResponse((r) => r.url().endsWith('/ai/fix'));
+      release();
+      await answered;
+      await page.waitForTimeout(500);
+      await expect(page.getByTestId('aifix-explanation')).toHaveCount(0);
+      await expect(page.getByTestId('aifix-diagnose')).toBeEnabled();
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('auto-fix ignores a typeset that began before the last fix', async ({ page, request }) => {
+    const id = await createProject(request, 'AI Fix Auto Overlap');
+    try {
+      await putMain(request, id, doc('\\mybadmacro\nHello world.\n', '\\usepackage{aldinenosuchpackage}\n'));
+      await stubAutoFix(page);
+      const calls = await stubDiagnosis(page, { explanation: 'x', fixes: [
+        { file: 'main.tex', find: '\\usepackage{aldinenosuchpackage}\n', replace: '' },
+        { file: 'main.tex', find: '\\mybadmacro\n', replace: '' },
+      ] });
+      await openProject(page, id);
+      await page.getByTestId('typeset-button').click();
+      await expect(page.getByTestId('aifix-apply-0')).toBeEnabled({ timeout: 120_000 });
+      // the run is over but its answer is late, so the second fix lands in between
+      let ended = 0;
+      await page.route(/\/compile(\?|$)/, async (route) => {
+        const res = await route.fetch();
+        ended++;
+        await new Promise((r) => setTimeout(r, 4_000));
+        await route.fulfill({ response: res });
+      });
+      await page.getByTestId('aifix-apply-0').click();
+      await expect.poll(() => ended, { timeout: 60_000 }).toBe(1);
+      await page.getByTestId('aifix-apply-1').click();
+      await expect(page.getByTestId('aifix-apply-1')).toContainText('Applied');
+      await expect(page.getByTestId('pdf-status')).toContainText('Typeset in', { timeout: 120_000 });
+      expect(ended).toBeGreaterThan(1);
+      expect(calls.count).toBe(1);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('a typeset that fails without naming an error puts a note on the diagnosis', async ({ page, request }) => {
+    const id = await createProject(request, 'AI Fix No Error');
+    try {
+      await putMain(request, id, BROKEN);
+      await stubDiagnosis(page, { explanation: 'x', fixes: [{ file: 'main.tex', find: 'Hello world.', replace: 'Hello.' }] });
+      await openAndDiagnose(page, id);
+      await expect(page.getByTestId('aifix-stale')).toHaveCount(0);
+      await page.route(/\/compile(\?|$)/, async (route) => {
+        const res = await route.fetch();
+        await route.fulfill({ response: res, json: { ...(await res.json()), ok: false, errors: [] } });
+      });
+      await typesetAndWait(page);
+      await expect(page.getByTestId('aifix-stale')).toContainText('failed without naming an error');
+      await expect(page.getByTestId('aifix-rediagnose')).toBeVisible();
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('focus after Apply goes to the next fix, then to the explanation', async ({ page, request }) => {
+    const id = await createProject(request, 'AI Fix Focus');
+    try {
+      await putMain(request, id, BROKEN);
+      await stubDiagnosis(page, { explanation: 'x', fixes: [
+        { file: 'main.tex', find: 'Hello', replace: 'Goodbye' },
+        { file: 'main.tex', find: 'not in the file', replace: '' },
+        { file: 'main.tex', find: 'world', replace: 'moon' },
+      ] });
+      await openAndDiagnose(page, id);
+      await expect(page.getByTestId('aifix-gone-1')).toBeVisible();
+      await page.route(/\/compile(\?|$)/, () => {});
+      await page.getByTestId('aifix-apply-0').focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('aifix-apply-0')).toContainText('Applied');
+      await expect(page.getByTestId('aifix-apply-2')).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('aifix-apply-2')).toContainText('Applied');
+      await expect(page.getByTestId('aifix-explanation')).toBeFocused();
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('two conflicts in a row write nothing and say so', async ({ page, request }) => {
+    const id = await createProject(request, 'AI Fix Conflicts');
+    try {
+      await putMain(request, id, BROKEN);
+      await stubDiagnosis(page, { explanation: 'x', fixes: [{ file: 'main.tex', find: '\\thisisnotacommand\n', replace: '' }] });
+      await openAndDiagnose(page, id);
+      let writes = 0;
+      await page.route(/\/api\/projects\/[^/]+\/file$/, async (route) => {
+        if (route.request().method() === 'PUT') await putMain(request, id, BROKEN.replace('Hello world.', `Co-author edit ${++writes}.`));
+        await route.continue();
+      });
+      await page.getByTestId('aifix-apply-0').click();
+      await expect(page.getByTestId('toasts')).toContainText('Could not apply: main.tex is being edited right now. Try again in a moment.');
+      expect(writes).toBe(2);
+      expect(await readMain(request, id)).toBe(BROKEN.replace('Hello world.', 'Co-author edit 2.'));
+      await expect(page.getByTestId('aifix-apply-0')).toBeEnabled();
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('a double click on Apply writes the fix once', async ({ page, request }) => {
+    const id = await createProject(request, 'AI Fix Double');
+    try {
+      await putMain(request, id, BROKEN);
+      // the replacement contains the text it replaces, so a second pass would match again
+      await stubDiagnosis(page, { explanation: 'x', fixes: [{ file: 'main.tex', find: '\\begin{document}', replace: '\\newcommand{\\thisisnotacommand}{}\n\\begin{document}' }] });
+      await openAndDiagnose(page, id);
+      let writes = 0;
+      await page.route(/\/api\/projects\/[^/]+\/file$/, async (route) => {
+        if (route.request().method() === 'PUT') { writes++; await new Promise((r) => setTimeout(r, 700)); }
+        await route.continue();
+      });
+      await page.getByTestId('aifix-apply-0').dblclick();
+      await expect(page.getByTestId('aifix-apply-0')).toContainText('Applied');
+      await page.waitForTimeout(2_000); // a second write and its retry
+      expect(writes).toBe(1);
+      expect(await readMain(request, id)).toBe(doc('\\thisisnotacommand\nHello world.\n', '\\newcommand{\\thisisnotacommand}{}\n'));
     } finally {
       await cleanup(request, id);
     }

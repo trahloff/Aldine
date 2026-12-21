@@ -220,6 +220,12 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   longer overwrites an edit a collaborator makes at the same moment, and a
   proposal with nothing to find is dropped instead of being inserted at the
   top of the file.
+- AI fix: switching branches while a fix was being applied could write the
+  whole file of the branch you left over the same file on the branch you
+  opened. A fix is now read from and written to the branch it was made for,
+  and a diagnosis does not follow you to another branch.
+- AI fix: a proposal for a file the project does not have says so instead of
+  offering Apply, and keyboard focus stays in the panel after Apply.
 - After signing in again over an open project (the session had ended),
   typing goes straight back into the text. About one time in ten the focus
   stayed on the page instead, and what was typed went nowhere until a click.

@@ -14,9 +14,14 @@ const matchState = (content, find) => {
   if (at < 0) return 'gone';
   return content.indexOf(find, at + 1) < 0 ? 'one' : 'many';
 };
+// The server's answer to a path that is not a readable project file. Anything
+// else (offline, 5xx) says nothing about the file.
+const isMissing = (res) => res.status === 400 || res.status === 403 || res.status === 404;
+const BUTTON = { one: 'Apply fix', gone: 'Text not found', many: 'Found more than once', missing: 'File not found' };
 const MISMATCH = {
   gone: (file) => `the text it replaces is not in ${file}`,
   many: (file) => `the text it replaces appears more than once in ${file}`,
+  missing: (file) => (file ? `this project has no file ${file}` : 'it does not name a file'),
 };
 
 const h = (tag, attrs = {}, ...kids) => {
@@ -53,9 +58,15 @@ export default {
         let autoFix = false;   // ALDINE_AI_AUTOFIX on the server
         let error = '';
         let diagnosed = new Set(); // the errors the result answers
-        let errorsChanged = false; // the last typeset has errors the result does not answer
+        let staleNote = '';        // why the last typeset no longer fits the result
         let seenErrors = null;     // the compile result the cards were last checked against, by its errors array
-        let outdated = null;       // the compile result a fix was applied after, by its errors array
+        let appliedAt = 0;         // when the last fix was written
+        let diagnoseSeq = 0;       // only the newest diagnosis may set the result
+        // The branch all of the above belongs to. Requests use it, never
+        // aldine.project: that follows a branch switch between two of them.
+        const here = () => ({ id: aldine.project.id, branch: aldine.project.branch });
+        let place = here();
+        const isHere = (p) => p.id === aldine.project.id && p.branch === aldine.project.branch;
         let checkSeq = 0;          // only the newest check of the cards may write their state
         let checkedSeq = 0;        // the last check that finished
 
@@ -78,36 +89,61 @@ export default {
           draw();
         };
 
+        const clearResult = () => {
+          result = null; error = ''; diagnosed = new Set(); staleNote = '';
+          checkedSeq = ++checkSeq;
+        };
+        /** After a branch switch: drop what belongs to the branch left behind,
+         *  a diagnosis still running included. */
+        const followBranch = () => {
+          if (isHere(place)) return;
+          place = here();
+          clearResult();
+          diagnoseSeq++; busy = false; appliedAt = 0;
+          draw();
+        };
+
+        const staleReason = (keys) => {
+          if (keys.some((k) => !diagnosed.has(k))) return 'The last typeset found errors this diagnosis does not cover. Diagnose again for the new errors; that replaces the fixes below.';
+          if (!keys.length && diagnosed.size) return 'The last typeset failed without naming an error, so this diagnosis may no longer fit. Diagnose again; that replaces the fixes below.';
+          return '';
+        };
+
         diagnose = async () => {
+          followBranch();
           if (busy) return;
           const compile = aldine.project.lastCompile();
           if (!compile) { aldine.toast('Typeset the document first to check for errors.', 'info'); return; }
           if (compile.ok) { aldine.toast('Your document compiles cleanly — no errors to fix.', 'ok'); return; }
-          busy = true; error = ''; result = null; errorsChanged = false;
-          checkedSeq = ++checkSeq;
+          busy = true; clearResult();
+          const seq = ++diagnoseSeq;
+          const at = place;
           diagnosed = new Set(errorKeys(compile)); seenErrors = compile.errors; draw();
           try {
-            const answer = await jfetch(`/api/projects/${aldine.project.id}/ai/fix`, {
+            const answer = await jfetch(`/api/projects/${at.id}/ai/fix`, {
               method: 'POST',
-              body: JSON.stringify({ branch: aldine.project.branch, errors: compile.errors, log: compile.log }),
+              body: JSON.stringify({ branch: at.branch, errors: compile.errors, log: compile.log }),
             });
+            if (seq !== diagnoseSeq || !isHere(at)) { followBranch(); return; }
             // an empty find matches everywhere and would insert at the top of the file
             result = { ...answer, fixes: (answer.fixes || []).filter((f) => typeof f.find === 'string' && f.find !== '') };
           } catch (err) {
+            if (seq !== diagnoseSeq || !isHere(at)) { followBranch(); return; }
             error = err.message;
           }
           busy = false; draw();
           if (result) recheckFixes();
         };
 
-        const fileUrl = (file) => `/api/projects/${aldine.project.id}/file?branch=${encodeURIComponent(aldine.project.branch)}&path=${encodeURIComponent(file)}`;
+        const fileUrl = (at, file) => `/api/projects/${at.id}/file?branch=${encodeURIComponent(at.branch)}&path=${encodeURIComponent(file)}`;
 
-        // A card stays when its text is gone or ambiguous, and says so.
+        // A card whose text is gone or ambiguous stays, and says so. `content`
+        // is null for a file that is not there.
         const markFixes = (file, content) => {
           let changed = false;
           for (const f of result?.fixes || []) {
             if (f.file !== file || f._applied) continue;
-            const state = matchState(content, f.find);
+            const state = content === null ? 'missing' : matchState(content, f.find);
             if ((f._state || 'one') !== state) changed = true;
             f._state = state;
           }
@@ -118,18 +154,19 @@ export default {
 
         const recheckFixes = async () => {
           const seq = ++checkSeq;
+          const at = place;
           const files = [...new Set((result?.fixes || []).filter((f) => !f._applied).map((f) => f.file))];
           const contents = await Promise.all(files.map(async (file) => {
             try {
-              const res = await aldine.fetch(fileUrl(file));
-              return res.ok ? await res.text() : null;
-            } catch { return null; }
+              const res = await aldine.fetch(fileUrl(at, file));
+              return res.ok ? await res.text() : isMissing(res) ? null : undefined;
+            } catch { return undefined; }
           }));
-          if (seq !== checkSeq) return;
+          if (seq !== checkSeq || !isHere(at)) return;
           checkedSeq = seq;
           let changed = false;
           // an unread file leaves its cards as they were; Apply checks again
-          files.forEach((file, i) => { if (contents[i] !== null && markFixes(file, contents[i])) changed = true; });
+          files.forEach((file, i) => { if (contents[i] !== undefined && markFixes(file, contents[i])) changed = true; });
           // a redraw loses the scroll position and focus inside the boxes
           if (changed) draw();
           autoDiagnose();
@@ -141,10 +178,11 @@ export default {
         // hold it back: a diagnosis replaces them. The tab is selected only
         // in a sidebar already showing.
         const autoDiagnose = () => {
-          if (busy || !autoFix || !configured || checkedSeq !== checkSeq) return;
+          // the app builds a new panel per branch; a request can outlive the old one
+          if (!root.isConnected || !isHere(place) || busy || !autoFix || !configured || checkedSeq !== checkSeq) return;
           const c = aldine.project.lastCompile();
-          // a fix went in after this result: its own typeset is still running
-          if (!c || c.errors === outdated) return;
+          // a typeset from before the last fix reports errors that fix may have removed
+          if (!c || (c.startedAt || 0) < appliedAt) return;
           if (!c.explicit || !errorKeys(c).some((k) => !diagnosed.has(k))) return;
           if ((result?.fixes || []).some(isOpen)) return;
           aldine.ui.showPanel('aifix', { reveal: false });
@@ -152,33 +190,41 @@ export default {
         };
 
         const applyFix = async (fix) => {
-          if (fix._applied || fix._applying) return;
+          followBranch();
+          if (fix._applied || fix._applying || !result?.fixes.includes(fix)) return;
           fix._applying = true;
+          const at = place;
           try {
             for (let attempt = 0; ; attempt++) {
-              const res = await aldine.fetch(fileUrl(fix.file));
-              if (!res.ok) throw new Error(`could not read ${fix.file}`);
+              const res = await aldine.fetch(fileUrl(at, fix.file));
+              if (!res.ok && !isMissing(res)) throw new Error(`could not read ${fix.file}`);
               const version = res.headers.get('x-aldine-content-version');
-              const content = await res.text();
-              const state = matchState(content, fix.find);
+              const content = res.ok ? await res.text() : null;
+              const state = content === null ? 'missing' : matchState(content, fix.find);
               if (state !== 'one') {
-                checkedSeq = ++checkSeq;
-                markFixes(fix.file, content);
-                draw();
+                if (isHere(at) && result?.fixes.includes(fix)) {
+                  checkedSeq = ++checkSeq;
+                  markFixes(fix.file, content);
+                  draw();
+                }
                 throw new Error(MISMATCH[state](fix.file));
               }
               const updated = content.replace(fix.find, () => fix.replace); // literal replace (LaTeX $$/$& are not patterns)
-              const put = await aldine.fetch(`/api/projects/${aldine.project.id}/file`, {
+              const put = await aldine.fetch(`/api/projects/${at.id}/file`, {
                 method: 'PUT',
                 headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ branch: aldine.project.branch, path: fix.file, content: updated, ...(version ? { baseVersion: Number(version) } : {}) }),
+                body: JSON.stringify({ branch: at.branch, path: fix.file, content: updated, ...(version ? { baseVersion: Number(version) } : {}) }),
               });
               // 409: the file changed after the read, and nothing was written
               if (put.status === 409 && attempt === 0) continue;
               if (put.status === 409) throw new Error(`${fix.file} is being edited right now. Try again in a moment.`);
               if (!put.ok) throw new Error('could not save the fix');
               fix._applied = true;
-              outdated = aldine.project.lastCompile()?.errors ?? null;
+              if (!isHere(at)) {
+                aldine.toast(`Applied fix to ${fix.file} on ${at.branch}`, 'ok');
+                return;
+              }
+              appliedAt = Date.now();
               checkedSeq = ++checkSeq;
               markFixes(fix.file, updated);
               break;
@@ -212,10 +258,27 @@ export default {
         const resized = new ResizeObserver(() => requestAnimationFrame(measure));
         resized.observe(root);
 
+        // A redraw replaces every element, so focus moves to the new copy of
+        // the one that had it. A card that can no longer be applied passes it
+        // to the next that can, then to the diagnosis, then to the panel.
+        const refocus = (testid) => {
+          const find = (id) => root.querySelector(`[data-testid="${id}"]:not(:disabled)`);
+          const [, n] = /^aifix-apply-(\d+)$/.exec(testid) || [];
+          const count = result?.fixes.length || 0;
+          const others = n === undefined ? [] : Array.from({ length: count }, (_, k) => `aifix-apply-${(Number(n) + k) % count}`);
+          for (const id of [testid, ...others, 'aifix-explanation', 'aifix-panel']) {
+            const el = find(id);
+            if (!el) continue;
+            el.focus({ preventScroll: id === 'aifix-panel' });
+            if (document.activeElement === el) return;
+          }
+        };
+
         function draw() {
+          const focused = root.contains(document.activeElement) ? document.activeElement.dataset.testid || 'aifix-panel' : null;
           // The panel's body is inset and scrolls; the panel__* classes are the app's.
           boxes = [];
-          const wrap = h('div', { class: 'panel-list panel__stack', dataset: { testid: 'aifix-panel' } });
+          const wrap = h('div', { class: 'panel-list panel__stack', tabindex: '-1', dataset: { testid: 'aifix-panel' } });
 
           // The tab is hidden on a server without a key; this is a status
           // request that failed.
@@ -250,16 +313,16 @@ export default {
 
           if (error) wrap.append(h('p', { class: 'panel__note panel__note--error' }, error));
 
-          if (result && errorsChanged) {
+          if (result && staleNote) {
             wrap.append(h('div', { class: 'panel__card panel__card--warn', dataset: { testid: 'aifix-stale' } },
-              h('p', { class: 'panel__text' }, 'The last typeset found errors this diagnosis does not cover. Diagnose again for the new errors; that replaces the fixes below.'),
+              h('p', { class: 'panel__text' }, staleNote),
               h('button', { class: 'btn btn--small btn--tinted', dataset: { testid: 'aifix-rediagnose' }, onclick: diagnose }, 'Diagnose again'),
             ));
           }
 
           if (result) {
             wrap.append(
-              h('div', { class: 'panel__card panel__text', dataset: { testid: 'aifix-explanation' } },
+              h('div', { class: 'panel__card panel__text', tabindex: '-1', dataset: { testid: 'aifix-explanation' } },
                 result.explanation || 'No explanation.'),
             );
             if (!result.fixes || !result.fixes.length) {
@@ -290,7 +353,9 @@ export default {
                     dataset: { testid: `aifix-apply-${i}` },
                     disabled: isOpen(fix) ? null : '',
                     onclick: () => applyFix(fix),
-                  }, fix._applied ? 'Applied ✓' : state === 'gone' ? 'Text not found' : state === 'many' ? 'Found more than once' : 'Apply fix'),
+                    // focus moves on to the next Apply button: a held Enter must not run through them all
+                    onkeydown: (e) => { if (e.repeat && e.key === 'Enter') e.preventDefault(); },
+                  }, fix._applied ? 'Applied ✓' : BUTTON[state]),
                 ),
               ));
             }
@@ -298,6 +363,7 @@ export default {
 
           root.replaceChildren(wrap);
           measure();
+          if (focused) refocus(focused);
         }
 
         draw();
@@ -308,6 +374,7 @@ export default {
         let lastHadErrors = null;
         const poll = setInterval(() => {
           if (!root.isConnected) { clearInterval(poll); resized.disconnect(); return; }
+          followBranch();
           const c = aldine.project.lastCompile();
           const has = !!(c && !c.ok);
           if (busy) return;
@@ -315,14 +382,14 @@ export default {
           // a clean typeset leaves nothing to fix; changed errors keep the
           // cards, each rechecked against the file, under a note that says so
           let stale = !!((result || error) && !has);
-          if (stale) { result = null; error = ''; diagnosed = new Set(); errorsChanged = false; checkedSeq = ++checkSeq; }
+          if (stale) clearResult();
           if (error && has && diagnosed.size > 0 && !keys.some((k) => diagnosed.has(k))) { error = ''; diagnosed = new Set(); stale = true; }
           // every typeset, not only one with other errors: the file can have
           // changed and changed back under the same errors
           if (result && c.errors !== seenErrors) {
             seenErrors = c.errors;
-            const changed = keys.some((k) => !diagnosed.has(k));
-            if (changed !== errorsChanged) { errorsChanged = changed; stale = true; }
+            const reason = staleReason(keys);
+            if (reason !== staleNote) { staleNote = reason; stale = true; }
             recheckFixes();
           }
           if (has !== lastHadErrors || stale) { lastHadErrors = has; draw(); }

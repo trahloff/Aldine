@@ -99,7 +99,7 @@ type CompileStatus = 'idle' | 'compiling' | 'ok' | 'error';
 /** `outdated`: the branch's last run, shown on open until a typeset brings
  *  it up to date. `requestError`: the typeset request itself failed, so
  *  there is no run to show. */
-type CompileState = { status: CompileStatus; result: CompileResult | null; wallMs?: number; trigger?: TypesetTrigger; outdated?: boolean; requestError?: string };
+type CompileState = { status: CompileStatus; result: CompileResult | null; wallMs?: number; startedAt?: number; trigger?: TypesetTrigger; outdated?: boolean; requestError?: string };
 /** A typeset this long gets a Stop button; a quicker one would only flash it. */
 const STOP_AFTER_MS = 1000;
 const [ZOOM_MIN, ZOOM_MAX] = PDF_ZOOM_RANGE;
@@ -947,7 +947,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       // to the branch it was asked for, not to whatever is on screen now.
       if (branchRef.current !== branch) return;
       shownRunIdRef.current = result.runId;
-      setCompile({ status: result.ok ? 'ok' : 'error', result, wallMs: Date.now() - t0, trigger });
+      setCompile({ status: result.ok ? 'ok' : 'error', result, wallMs: Date.now() - t0, startedAt: t0, trigger });
       dismissToast('typeset-failed');
       if (result.needsFullRun) {
         fullTimer.current = setTimeout(() => { fullTimer.current = null; doCompile(0, { trigger: 'auto' }); }, FULL_AFTER_DRAFT_MS);
@@ -2234,7 +2234,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     projectId: id,
     branch,
     getActiveFile: () => activeFile,
-    getCompileResult: () => (compile.result ? { ok: compile.result.ok, errors: compile.result.errors || [], log: compile.result.log || '', explicit: compile.trigger === 'user' } : null),
+    getCompileResult: () => (compile.result ? { ok: compile.result.ok, errors: compile.result.errors || [], log: compile.result.log || '', explicit: compile.trigger === 'user', startedAt: compile.startedAt } : null),
     insertAtCursor,
     insertCitation,
     refreshFiles: loadFiles,
@@ -2247,7 +2247,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       if (reveal && !window.matchMedia(PHONE).matches) setSidebarHidden(false);
     },
     confirm: (o: PluginConfirm) => dialogs.confirm(o),
-  }), [id, branch, activeFile, compile.result, compile.trigger, insertAtCursor, insertCitation, loadFiles, loadProject, doCompile, toast, dialogs]);
+  }), [id, branch, activeFile, compile.result, compile.trigger, compile.startedAt, insertAtCursor, insertCitation, loadFiles, loadProject, doCompile, toast, dialogs]);
   // A plugin panel coming into view: its tab chosen, or the sidebar shown again.
   useEffect(() => {
     if (sidebarHidden) return;
