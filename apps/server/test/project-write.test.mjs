@@ -18,6 +18,11 @@ process.env.META_DIR = path.join(tmp, 'meta');
 process.env.CACHE_DIR = path.join(tmp, 'cache');
 for (const k of ['AUTH_ENABLED', 'DATABASE_URL', 'REDIS_URL']) delete process.env[k];
 
+const pending = path.join(process.env.DATA_DIR, '.pending-writes');
+fs.mkdirSync(pending, { recursive: true });
+for (const n of ['stale', 'fresh']) fs.writeFileSync(path.join(pending, n), n);
+fs.utimesSync(path.join(pending, 'stale'), new Date(0), new Date(0));
+
 const { initDb } = await import('../src/db/index.ts');
 await initDb();
 const store = await import('../src/store.ts');
@@ -28,7 +33,9 @@ const { writeProjectFile } = await import('../src/projectwrite.ts');
 
 const { id } = await store.createProject('Writes', { 'main.tex': 'old text\n', 'plot.sh': 'echo old\n' });
 await gitops.createBranch(id, 'draft', 'main');
-const pending = path.join(process.env.DATA_DIR, '.pending-writes');
+
+eq(fs.readdirSync(pending), ['fresh'], 'a start removes what an old crash left, not what another server is writing');
+fs.rmSync(path.join(pending, 'fresh'));
 
 const swaps = async (label, abs, write, want) => {
   const before = fs.readFileSync(abs, 'utf8');
@@ -80,6 +87,21 @@ try {
 writeProjectFile(link, 'own\n');
 eq(fs.readFileSync(outside, 'utf8'), 'outside\n', 'a link is replaced, not followed');
 eq(fs.readdirSync(pending), [], 'no temporary file stays behind');
+
+// Someone who can write to the volume learns a name and plants a link there.
+const crypto = (await import('node:crypto')).default;
+const randomBytes = crypto.randomBytes;
+try {
+  crypto.randomBytes = () => Buffer.from('0011223344556677', 'hex');
+  fs.symlinkSync(outside, path.join(pending, '0011223344556677'));
+  await throws(async () => writeProjectFile(script, 'planted\n'), 'EEXIST', 'a planted link is refused');
+  eq(fs.readFileSync(outside, 'utf8'), 'outside\n', 'nothing is written through a planted link');
+} finally { crypto.randomBytes = randomBytes; }
+
+const main = store.repoDir(id);
+fs.writeFileSync(path.join(main, '.nfs0001'), 'old text\n');
+await gitops.commitAll(id, 'main', 'with an nfs leftover');
+check(!(await store.git(main).raw(['ls-files'])).includes('.nfs'), 'a file an NFS client keeps for a reader is not committed');
 
 console.log('project-write: ok');
 process.exit(0);
