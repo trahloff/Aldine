@@ -85,6 +85,7 @@ import Outline from '../components/Outline';
 import MemoryWarnings, { hasLintWarnings } from '../components/MemoryWarnings';
 import PresubmissionPanel from '../components/PresubmissionPanel';
 import TourHost from '../tour/TourHost';
+import { useDialogOpen } from '../util/dialogs';
 import { startTour, type TourActions } from '../tour/state';
 import type { OutlineEntry } from '../editor/visual/outline';
 import { mainDocuments, relativePath, setCompletionFiles } from '../editor/completions';
@@ -454,13 +455,38 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       return chosen ? chosen === '1' : window.innerWidth <= SIDEBAR_FOLDED_MAX;
     } catch { return false; }
   });
+  // The tour shows the sidebar on a tab for a stop and puts both back after;
+  // the saved preference is not touched.
+  const sidebarNow = useRef({ hidden: sidebarHidden, tab });
+  sidebarNow.current = { hidden: sidebarHidden, tab };
+  /** While the tour holds the sidebar open: the tab it showed last, and what
+   *  to put back. A tab the person chose since is the one to come back to. */
+  const tourSidebar = useRef<{ shows: string; tab: string; hidden: boolean } | null>(null);
+  const tourActions = useMemo<TourActions>(() => ({
+    showSidebar: (t) => {
+      const { hidden, tab: at } = sidebarNow.current;
+      const held = tourSidebar.current;
+      tourSidebar.current = { shows: t, tab: held?.shows === at ? held.tab : at, hidden: held?.hidden ?? hidden };
+      setSidebarHidden(false);
+      setTab(t);
+      return () => {
+        const back = tourSidebar.current;
+        tourSidebar.current = null;
+        if (!back) return;
+        if (sidebarNow.current.tab === back.shows) setTab(back.tab);
+        if (back.hidden) setSidebarHidden(true);
+      };
+    },
+  }), []);
   // until someone chooses, the fold follows the window across SIDEBAR_FOLDED_MAX
   useEffect(() => {
     let mq: MediaQueryList;
     try { mq = window.matchMedia(`(max-width: ${SIDEBAR_FOLDED_MAX}px)`); } catch { return; }
     const on = () => {
       if (window.matchMedia(PHONE).matches || safeStorage.get(SIDEBAR_HIDDEN)) return;
-      setSidebarHidden(mq.matches);
+      // a stop of the tour is in the sidebar: it folds once the tour lets go of it
+      if (tourSidebar.current) tourSidebar.current.hidden = mq.matches;
+      else setSidebarHidden(mq.matches);
     };
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
@@ -469,21 +495,6 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     setSidebarHidden(hidden);
     try { if (!window.matchMedia(PHONE).matches) safeStorage.set(SIDEBAR_HIDDEN, hidden ? '1' : '0'); } catch { /* no matchMedia: this visit only */ }
   }, []);
-  // The tour shows the sidebar on a tab for a stop and puts both back after;
-  // the saved preference is not touched.
-  const sidebarNow = useRef({ hidden: sidebarHidden, tab });
-  sidebarNow.current = { hidden: sidebarHidden, tab };
-  const tourActions = useMemo<TourActions>(() => ({
-    showSidebar: (t) => {
-      const was = { ...sidebarNow.current };
-      if (was.hidden) setSidebarHidden(false);
-      if (t) setTab(t);
-      return () => {
-        setTab(was.tab);
-        if (was.hidden) setSidebarHidden(true);
-      };
-    },
-  }), []);
   // The editor, the PDF or both: chosen with the toolbar's toggle and
   // remembered; until then a narrow window opens on the editor alone. A
   // phone has room for one, switched with the Editor/PDF switch for this visit.
@@ -693,6 +704,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // The session ended while the project was open: the sign-in comes up over
   // the editor, which keeps the edits it holds until it can send them.
   const [sessionEnded, setSessionEnded] = useState(false);
+  useDialogOpen(sessionEnded);
   // Focus goes back to the text only once the render that drops `inert` and
   // the sign-in overlay is committed: a frame scheduled at sign-in can run
   // first, and the overlay's removal then leaves focus on <body>.

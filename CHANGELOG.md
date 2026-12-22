@@ -54,6 +54,21 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   typeset has run puts focus on the typeset status, not on the page.
 - Check before submission: Sign off for submission is the primary button,
   Close a plain one.
+- Onboarding tour, how it behaves. A double-click on Next no longer opens
+  the project under the card, and quick presses of the arrow keys all
+  count. The tour hides behind any dialog and comes back when it closes; it
+  could stay drawn behind one, or hidden for good. Resizing the window, or
+  the first project arriving on Home, keeps the tour on its stop where the
+  new layout has it, instead of ending it or moving on, and Back to something
+  that is no longer there leaves the card where it is. In a project the offer now shows
+  while the caret is in the text; it steps aside once you type.
+- Onboarding tour, what it says. Files, History, References and the runner
+  open their own sidebar panel for their stop, and your panel comes back
+  after. In a window that shows only the text, the PDF, Comments, Share and
+  a guest's Leave have stops too; someone who may not comment is not offered
+  comments. On Home the first card says where to start a project instead of
+  naming starting points that are not on screen. Without accounts, the
+  Share card says to copy the project's address, not to make a link.
 
 ## [1.28.0] — 2026-12-21
 

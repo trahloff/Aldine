@@ -3,6 +3,7 @@ import { trackRange, untrack } from './positions';
 import { macrosOf } from './macros';
 import { visualNotice } from './context';
 import type { MacroSet } from './preamble';
+import { dialogOpened } from '../../util/dialogs';
 
 /**
  * WYSIWYG math editing: clicking a rendered equation opens a floating
@@ -463,9 +464,11 @@ export async function openMathEditor(view: EditorView, target: MathTarget): Prom
 
   let overwrite = false;
   const say = (text: string) => { notice.textContent = text; notice.hidden = false; place(); };
+  let gone = () => {};
   const close = (focusView: boolean) => {
     if (openPopover !== handle) return;
     openPopover = null;
+    gone();
     untrack(view, range);
     window.removeEventListener('mousedown', onOutside, true);
     keyboard()?.removeEventListener('geometrychange', place);
@@ -575,6 +578,8 @@ export async function openMathEditor(view: EditorView, target: MathTarget): Prom
   rect = formulaRect();
   place();
   pop.style.visibility = '';
+  // last, with nothing after it that can throw: a count left up would hide the tour for good
+  gone = dialogOpened();
   // after the click that opened it has finished: MathLive takes focus asynchronously
   requestAnimationFrame(() => {
     const typed = keys.release();

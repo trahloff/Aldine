@@ -6,13 +6,12 @@ export type TourPart = 'home' | 'editor';
 export type TourLayout = 'desktop' | 'phone';
 
 /** What the page tells the tour about who is looking and what is on: which
- *  stops are eligible is decided from this once, when the tour starts. */
+ *  stops are eligible is decided from this when the tour starts, and again
+ *  when the layout changes. */
 export interface TourContext {
   layout: TourLayout;
   guest: boolean;
   authEnabled: boolean;
-  /** Home: no projects yet, so the starter row is on screen. */
-  shelfEmpty?: boolean;
   /** Home: the git hosts this server can clone from ("GitHub", "GitLab"). */
   remotes?: string[];
   /** Editor: the person may comment (not "Can view", not a showcase). */
@@ -33,8 +32,8 @@ export interface TourContext {
 
 /** Local, reversible UI state a stop may open, and a way to put it back. */
 export interface TourActions {
-  /** Show the sidebar, on `tab` when given; returns how to undo that. */
-  showSidebar?(tab?: string): () => void;
+  /** Show the sidebar on `tab`; returns how to undo that. */
+  showSidebar?(tab: string): () => void;
 }
 
 /** The tour's content version: a record for an older one may be offered what changed (stage 2). */
