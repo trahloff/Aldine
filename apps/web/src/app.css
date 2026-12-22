@@ -1362,8 +1362,47 @@ a.settings-row__value { color: var(--accent-text); }
 }
 @media (pointer: coarse) { .settings-checklist__row { min-height: 44px; } }
 
-/* Share: the invite field, then people and links as rows of one metric */
+/* Share: the invite field, then people and links as rows of one metric.
+   The title and the field stay put and only the people and links scroll,
+   right up to the dialog's edges so the rows' focus rings are not cut. With
+   less than two rows left for them, as under two toasts on a low phone, the
+   dialog scrolls as well. */
 .modal .share h2 { margin-bottom: var(--space-4); }
+.modal.modal--share { display: flex; flex-direction: column; overflow: hidden auto; }
+/* so the list's minimum counts in the dialog's own height */
+.modal--share > .share { display: contents; }
+.modal--share .share > * { flex: none; }
+.modal--share .share > .share__scroll {
+  flex: 0 1 auto;
+  min-height: 88px;
+  margin: var(--space-2) calc(-1 * var(--modal-pad)) 0;
+  padding: 0 var(--modal-pad) var(--space-3);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.modal--share .share__section:first-child { margin-top: var(--space-4); }
+.modal--share .modal__row { margin-top: 0; }
+/* A window too low for all of it (a phone held sideways, with its keyboard
+   open at the lowest) gives its height to the list: less air, then no label
+   and no note but an invitation's result. */
+@media (max-height: 500px) and (min-width: 641px) {
+  .modal-backdrop:has(> .modal--share) { padding-top: var(--space-4); }
+  .modal.modal--share { max-height: calc(100dvh - 2 * var(--space-4)); padding-top: var(--space-4); }
+  .modal--share .modal__row { padding-bottom: var(--space-3); }
+}
+@media (max-height: 500px) {
+  .modal--share .share h2 { margin-bottom: var(--space-2); }
+  .modal--share .modal__row { padding-top: var(--space-2); }
+}
+@media (max-height: 300px) {
+  .modal-backdrop:has(> .modal--share) { padding-top: var(--space-1); }
+  .modal.modal--share { max-height: calc(100dvh - 2 * var(--space-1)); padding-top: var(--space-2); }
+  .modal--share .share h2 { margin-bottom: var(--space-1); }
+  .modal--share .share > .share__scroll { min-height: 44px; }
+  .modal--share .field__label, .modal--share .share__note:not(:has(p)) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+/* covers the gap above the first section at rest, and fades what scrolls under the field */
+.share__scroll::before { content: ''; position: sticky; top: 0; z-index: 1; display: block; height: 12px; margin-bottom: -12px; background: linear-gradient(var(--modal-surface), transparent); pointer-events: none; }
 .share__invite-field { display: flex; gap: var(--space-2); align-items: center; }
 .share__invite-field .input { flex: 1; min-width: 0; }
 @media (max-width: 640px) {
@@ -3075,6 +3114,9 @@ html:has(.modal-backdrop .action-sheet) .code-pane .cm-tooltip:is(.cm-comment-ti
 .review__assignee-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .review__assignee { color: var(--text); font-weight: 500; }
 .review__reply { font-size: var(--text-s); line-height: var(--lh-s); color: var(--text); padding-left: var(--space-2); border-left: 2px solid var(--hairline); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* on the replies' text edge, where the replies it folds would be */
+.review__fold { align-self: flex-start; margin-left: calc(var(--space-2) + 2px); font-size: var(--text-s); line-height: var(--lh-s); text-align: left; }
+.review__fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .review__reply-author { font-weight: 600; }
 .review__reply-edited { font-size: var(--text-xs); line-height: var(--lh-xs); color: var(--text-2); }
 .review__actions { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1h); margin-left: -6px; }
@@ -3088,6 +3130,7 @@ html:has(.modal-backdrop .action-sheet) .code-pane .cm-tooltip:is(.cm-comment-ti
 @media (pointer: coarse) {
   .review__reply-input, .review__send { height: 44px; min-height: 44px; }
   .review__send { width: 44px; }
+  .review__fold { min-height: 44px; }
   .review__assignee-chip { height: 44px; padding: 0 var(--space-3); }
 }
 .review__send { flex: none; }
@@ -3789,6 +3832,17 @@ select.input.admin-finder__sort { flex: none; width: auto; max-width: 40%; heigh
 /* the folder gives way first; the file's name stays whole */
 .file-tab__dir { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-3); }
 .file-tab__base { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Names alike: what other tabs have too gives way down to its ellipsis, and
+   the tab keeps the room for what differs (--tab-need) beside its padding and
+   ×, past the 260px if it has to. A second ellipsis would take the letters
+   that differ, so what runs over fades out in 8px that lie past the name's
+   own room: a name that fits never reaches them, and no tab is wider for it. */
+.file-tab:not(.file-tab--sole) { --tab-frame: 46px; min-width: max(88px, var(--tab-need, 0) * 1ch + var(--tab-frame)); }
+.file-tab--whole { flex-shrink: 0; max-width: none; }
+.file-tab__shared { flex: 0 1000 auto; min-width: 1.4em; overflow: hidden; text-overflow: ellipsis; }
+.file-tab__dir--kept { flex-shrink: 0; text-overflow: clip; }
+.file-tab__dir--rest, .file-tab__dir:has(+ .file-tab__dir--kept) { min-width: 1.4em; }
+.file-tab__base--kept { padding-right: 8px; margin-right: -8px; text-overflow: clip; mask-image: linear-gradient(to right, #000 calc(100% - 8px), transparent); }
 .file-tab__close { flex: none; border: 0; background: none; color: var(--text-3); width: var(--control-s); height: var(--control-s); margin-right: 4px; border-radius: var(--radius-s); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; opacity: 0; }
 .file-tab:hover .file-tab__close, .file-tab--active .file-tab__close, .file-tab:focus-within .file-tab__close { opacity: 1; }
 .file-tab__close:hover { background: var(--bg-hover); color: var(--text); }
@@ -3798,6 +3852,7 @@ select.input.admin-finder__sort { flex: none; width: auto; max-width: 40%; heigh
    name; the tab keeps the room its name had */
 @media (pointer: coarse) {
   .file-tab { min-width: 104px; }
+  .file-tab:not(.file-tab--sole) { --tab-frame: 62px; min-width: max(104px, var(--tab-need, 0) * 1ch + var(--tab-frame)); }
   /* stylelint-disable-next-line aldine/spacing-scale -- (44px - 24px) / 2 */
   .file-tab__close { position: relative; margin: 0 10px; }
   .file-tab__close::after { content: ''; position: absolute; inset: -10px; }

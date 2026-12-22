@@ -1,12 +1,14 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { IconX } from './Icons';
+import { tabParts, type TabParts } from '../util/tabLabels';
 
 /**
  * The files open in this branch, one tab each: choosing one shows it, the ×
  * (or a middle click, or Delete on the focused tab) closes it. The strip is
  * the editor's header, with one file as with many, so opening a second never
  * moves the code. A tab names its folder in grey before the file; the open
- * tab's whole path is the `active-file`.
+ * tab's whole path is the `active-file`. Short of room, a name that begins
+ * like another open one gives up that beginning and keeps what differs.
  *
  * The strip is one Tab stop: the arrows, Home and End move between tabs,
  * Enter or Space opens the focused one (opening a file loads it, so moving
@@ -24,6 +26,8 @@ export default function FileTabs({ tabs, active, onSelect, onClose }: {
   const [edges, setEdges] = useState({ start: false, end: false });
   /** Where the keyboard goes once a tab closed under it. */
   const refocus = useRef<string | null>(null);
+
+  const parts = tabParts(tabs);
 
   const tabEl = (path: string) => stripRef.current?.querySelector<HTMLElement>(`[data-path="${CSS.escape(path)}"]`) ?? null;
   const reveal = (path: string | null) => {
@@ -99,7 +103,7 @@ export default function FileTabs({ tabs, active, onSelect, onClose }: {
       {tabs.map((path, i) => {
         const on = path === active;
         return (
-          <div key={path} role="presentation" className={`file-tab${on ? ' file-tab--active' : ''}${tabs.length === 1 ? ' file-tab--sole' : ''}`} data-testid="file-tab" data-path={path} data-active={on ? 'true' : 'false'}
+          <div key={path} role="presentation" className={`file-tab${on ? ' file-tab--active' : ''}${tabs.length === 1 ? ' file-tab--sole' : ''}${parts.get(path)?.need === null ? ' file-tab--whole' : ''}`} style={{ '--tab-need': parts.get(path)?.need ?? 0 } as React.CSSProperties} data-testid="file-tab" data-path={path} data-active={on ? 'true' : 'false'}
             onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); onClose(path); } }}>
             <button
               type="button"
@@ -115,7 +119,7 @@ export default function FileTabs({ tabs, active, onSelect, onClose }: {
               onFocus={() => setFocused(path)}
               onKeyDown={(e) => onKey(e, path)}
             >
-              <TabLabel path={path} testId={on ? 'active-file' : undefined} />
+              <TabLabel path={path} parts={parts.get(path)} testId={on ? 'active-file' : undefined} />
             </button>
             {/* the focused tab closes with Delete; the × is for the pointer */}
             <button type="button" tabIndex={-1} className="file-tab__close" aria-label={`Close ${path}`} data-tip="Close tab" data-testid="file-tab-close" onClick={() => onClose(path)}>
@@ -129,12 +133,16 @@ export default function FileTabs({ tabs, active, onSelect, onClose }: {
 }
 
 /** The folder, cut first when the tab is short of room, then the file name. */
-export function TabLabel({ path, testId }: { path: string; testId?: string }) {
+export function TabLabel({ path, parts, testId }: { path: string; parts?: TabParts; testId?: string }) {
   const cut = path.lastIndexOf('/') + 1;
+  const { dirCut, dirKept, dirRest, baseCut, baseKept } = parts ?? { dirCut: path.slice(0, cut), dirKept: '', dirRest: '', baseCut: '', baseKept: path.slice(cut) };
   return (
     <span className="file-tab__label" data-testid={testId}>
-      {cut > 0 && <span className="file-tab__dir">{path.slice(0, cut)}</span>}
-      <span className="file-tab__base">{path.slice(cut)}</span>
+      {dirCut && <span className="file-tab__dir">{dirCut}</span>}
+      {dirKept && <span className="file-tab__dir file-tab__dir--kept">{dirKept}</span>}
+      {dirRest && <span className="file-tab__dir file-tab__dir--rest">{dirRest}</span>}
+      {baseCut && <span className="file-tab__shared">{baseCut}</span>}
+      <span className={`file-tab__base${dirKept || baseCut ? ' file-tab__base--kept' : ''}`}>{baseKept}</span>
     </span>
   );
 }

@@ -8,6 +8,7 @@ import { MenuButton, type MenuEntry } from './Menu';
 import { IconEllipsis, IconFilter, IconSend } from './Icons';
 import { COMMENT_MAX, LengthNote } from './CommentComposer';
 import { reviewOrder } from '../util/reviewOrder';
+import { foldedReplies } from '../util/replyFold';
 
 interface Props {
   comments: Comment[];
@@ -35,6 +36,9 @@ interface Props {
   /** The thread to mark: the caret is in its text, or it was asked for. A new
    *  `n` scrolls it into view again. */
   active?: { id: string; n: number } | null;
+  /** The thread a link opened (an email, Home's For you). The link names the
+   *  thread and not the reply it is about, so no reply of it is folded. */
+  linked?: string | null;
   /** Who a thread can @mention or be assigned to; empty hides both (no accounts). */
   people?: Person[];
   /** The signed-in account, for "For me". */
@@ -86,7 +90,7 @@ function ReplyBox({ c, onReply, people }: { c: Comment; onReply(c: Comment, body
   );
 }
 
-export default function ReviewPanel({ comments, load = 'ok', onRetry, activeFile, onReveal, onResolve, onDelete, onReply, onAccept, readOnly = false, readOnlyNote = 'Comments are off on this read-only showcase.', canDelete = () => true, canAccept = !readOnly, fileOrder = [], active = null, people = [], meId, onAssign }: Props) {
+export default function ReviewPanel({ comments, load = 'ok', onRetry, activeFile, onReveal, onResolve, onDelete, onReply, onAccept, readOnly = false, readOnlyNote = 'Comments are off on this read-only showcase.', canDelete = () => true, canAccept = !readOnly, fileOrder = [], active = null, linked = null, people = [], meId, onAssign }: Props) {
   const [mine, setMine] = useState(false);
   const forMe = meId ? comments.filter((c) => !c.resolved && waitsOn(c, meId)).length : 0;
   const ordered = reviewOrder(mine && meId ? comments.filter((c) => waitsOn(c, meId)) : comments, fileOrder);
@@ -97,6 +101,17 @@ export default function ReviewPanel({ comments, load = 'ok', onRetry, activeFile
     if (!active) return;
     listRef.current?.querySelector(`[data-comment-card="${CSS.escape(active.id)}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [active?.id, active?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A thread's fold never grows while the project is open: a reply that arrives
+  // must not take away the ones on screen, nor move a half-written answer.
+  const folds = useRef(new Map<string, number>());
+  const foldOf = (c: Comment) => {
+    const n = Math.min(folds.current.get(c.id) ?? Infinity, foldedReplies(c.replies, meId));
+    folds.current.set(c.id, n);
+    return n;
+  };
+  /** Threads whose fold was opened or closed by hand. */
+  const [unfolded, setUnfolded] = useState<Record<string, boolean>>({});
 
   const canAssign = (c: Comment) => people.length > 0 && !readOnly && !c.resolved && !!onAssign;
   const assignItems = (c: Comment): MenuEntry[] => [
@@ -114,6 +129,9 @@ export default function ReviewPanel({ comments, load = 'ok', onRetry, activeFile
       ...(canAssign(c) && canDelete(c) ? [{ kind: 'separator' as const }] : []),
       ...(canDelete(c) ? [{ id: 'delete', label: 'Delete thread', danger: true, testId: `delete-${c.id}`, onSelect: () => onDelete(c) }] : []),
     ];
+    const fold = foldOf(c);
+    const all = unfolded[c.id] ?? linked === c.id;
+    const from = all ? 0 : fold;
     return (
     <div key={c.id} className={`review__item${c.resolved ? ' review__item--resolved' : ''}${active?.id === c.id ? ' review__item--active' : ''}`}
       data-testid={`comment-${c.id}`} data-comment-card={c.id} aria-current={active?.id === c.id || undefined}>
@@ -145,8 +163,14 @@ export default function ReviewPanel({ comments, load = 'ok', onRetry, activeFile
           </MenuButton>
         ) : c.assignee && <span className="review__assignee" data-testid={`assignee-${c.id}`}><span aria-hidden="true">→ </span><span className="visually-hidden">Assigned to </span>{assigneeName(c)}</span>}
       </div>
-      {c.replies.map((r, i) => (
-        <div key={i} className="review__reply">
+      {fold > 0 && (
+        <button type="button" className="link-button review__fold" aria-expanded={all} data-testid={`replies-fold-${c.id}`}
+          onClick={() => setUnfolded((u) => ({ ...u, [c.id]: !all }))}>
+          {all ? 'Hide' : 'Show'} {fold} earlier {fold === 1 ? 'reply' : 'replies'}
+        </button>
+      )}
+      {c.replies.slice(from).map((r, i) => (
+        <div key={from + i} className="review__reply">
           <span className="review__reply-author">{r.author}</span> <MentionText text={r.body} mentions={r.mentions} people={people} />{r.editedAt ? <span className="review__reply-edited"> (edited)</span> : null}
         </div>
       ))}

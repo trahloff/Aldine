@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { TreeEntry } from '../../api';
-import { buildTree, entryPathError, filesIn, hiddenCount, hiddenUploadName, holdsOnlyKeep, moveTarget, normalizeEntryPath, sourceTree, treeKey, typeaheadRow, visibleRows, withTexExtension, within, type TreeNode } from '../fileTree';
+import { buildTree, entryPathError, filesIn, hiddenCount, hiddenUploadName, holdsOnlyKeep, moveTarget, normalizeEntryPath, rowIndent, sourceTree, treeKey, typeaheadRow, visibleRows, withTexExtension, within, type TreeNode } from '../fileTree';
 
 const file = (path: string): TreeEntry => ({ path, type: 'file' });
 const dir = (path: string): TreeEntry => ({ path, type: 'dir' });
@@ -263,5 +263,17 @@ describe('entryPathError', () => {
     expect(entryPathError('-rf')).toBe('Names cannot start with "-"');
     expect(entryPathError('figures/-x')).toBe('Names cannot start with "-"');
     expect(entryPathError('a\0b')).toMatch(/null character/);
+  });
+});
+
+describe('rowIndent', () => {
+  it('draws the first five levels in whole steps, whatever the width', () => {
+    expect([0, 1, 2, 3, 4].map((d) => rowIndent(d))).toEqual([8, 26, 44, 62, 80]);
+    expect(rowIndent(2, 36)).toBe(80);
+  });
+
+  it('caps a deeper row by the room it has, then takes 3px a level', () => {
+    expect(rowIndent(5)).toBe('calc(min(98px, max(80px, 100% - 176px) + min(3px, max(6px, 100% - 196px))) + 0px)');
+    expect(rowIndent(11, 40)).toBe('calc(min(206px, max(80px, 100% - 176px) + min(21px, max(6px, 100% - 196px))) + 40px)');
   });
 });

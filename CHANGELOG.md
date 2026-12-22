@@ -37,6 +37,18 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   failing with the same error in two places.
 - **Stop** next to the PDF status is no longer cut off while a long selection
   count is shown.
+- A comment thread of more than eight replies folds the ones older than 14 days
+  behind **Show 36 earlier replies**. Its four newest replies always show, and
+  so does everything from the first reply that mentions you. A thread opened
+  from an email or from Home is not folded.
+- Names in the file tree stay readable however deep the folder is: past the
+  fifth level the indent takes full steps only while the sidebar has room for
+  them, then small ones.
+- Tabs of files named alike can be told apart when the strip is full: a tab
+  gives up the beginning it shares (`c…alpha`, `c…beta`), and files of one
+  name keep the part of their folder that differs.
+- Share with many people keeps its title, the invite field and **Done** in
+  place while the list scrolls, also on a phone with the keyboard open.
 - LaTeX typed in Visual mode also stays right when you delete a typo made
   straight after the `\` and go on typing.
 - An image or a PDF opened from the command palette takes the keyboard, so +
