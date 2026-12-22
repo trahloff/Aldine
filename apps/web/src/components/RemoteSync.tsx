@@ -309,7 +309,8 @@ export default function RemoteSync({ projectId, link, autopush, autopull, remote
     const seen = `aldine.autopullPause.${projectId}`;
     if (safeStorage.get(seen) === pause.id) return;
     safeStorage.set(seen, pause.id);
-    if (pause.reason === 'failed') toast(`Autopull paused. ${pause.message}`, 'error', { label: 'Git access…', testId: `${p}-autopull-access-toast`, key: `${p}-autopull`, onClick: () => setShowAccess(true) });
+    const access = pause.code === TOKEN_REJECTED || pause.code === NO_CONNECTION || GIT_ACCESS_CODES.includes(pause.code ?? '');
+    if (pause.reason === 'failed') toast(`Autopull paused. ${pause.message}`, 'error', access ? { label: 'Git access…', testId: `${p}-autopull-access-toast`, key: `${p}-autopull`, onClick: () => setShowAccess(true) } : { key: `${p}-autopull` });
     else toast(pause.message, 'info', { label: 'Pull', testId: `${p}-autopull-conflict-toast`, key: `${p}-autopull`, onClick: () => pullRef.current() });
   }, [pause?.id, onMain]);
 

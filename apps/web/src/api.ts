@@ -159,7 +159,7 @@ export interface RemoteOwner { path: string; kind: 'user' | 'org' | 'group' }
 /** With autopull on: what it last brought in, and why nothing more comes in. `id` names the occasion, to say it once. */
 export interface AutopullState {
   pulled: { at: string; commits: number } | null;
-  paused: { id: string; since: string; reason: 'conflict' | 'uncommitted' | 'failed'; message: string } | null;
+  paused: { id: string; since: string; reason: 'conflict' | 'uncommitted' | 'failed'; message: string; code?: string } | null;
 }
 export interface RemoteStatus { connected: boolean; login?: string; baseUrl?: string; instanceUrl?: string; oauth: boolean; selfHosted: boolean; baseUrlRequired?: boolean }
 /** `createdByAldine` marks a repository Aldine provisioned (deleted with the

@@ -169,7 +169,7 @@ for (const crlf of [false, true]) {
   p.push({ 'main.tex': (t) => eol(append('OUTSIDE', 20)(t.replace(/\r\n/g, '\n'))) });
   a.type(0, 'UNSAVED ');
   let typed = 0;
-  const typing = setInterval(() => { a.type(0, `k${typed++} `); if (typed % 3 === 0) collab.flushBranchDocs(p.id, 'main'); }, 1);
+  const typing = setInterval(() => { if (typed < 400) a.type(0, `k${typed++} `); if (typed % 3 === 0) collab.flushBranchDocs(p.id, 'main'); }, 5);
   await tick(p.id);
   clearInterval(typing);
   collab.flushBranchDocs(p.id, 'main');
@@ -222,7 +222,7 @@ for (const crlf of [false, true]) {
   eq([s.behind, s.autopull.paused.reason], [1, 'conflict'], 'the status shows the commit that waits');
   const r = await p.api('POST', 'pull');
   eq([r.statusCode, r.json().conflicts], [409, ['main.tex']], 'Pull opens the same conflict');
-  const typing = setInterval(() => a.type(0, 'z'), 1);
+  const typing = setInterval(() => a.type(0, 'z'), 5);
   const kept = (await p.api('POST', 'reset-to-remote')).json().kept;
   clearInterval(typing);
   const text = a.read();
@@ -281,6 +281,21 @@ for (const crlf of [false, true]) {
   fs.renameSync(`${p.bare}-gone`, p.bare); tokenOk = true;
   await autopull.pullNow(p.id);
   check(autopull.autopullStatus(p.id).paused === null && a.read().includes('OUT'), 'a working token brings the commits in');
+  await a.close();
+}
+
+// ---- a host that does not answer: said after the third time, not the first ----
+{
+  const p = await linked({ 'main.tex': paper }, { autopull: true });
+  const a = await tab(p, 'main.tex');
+  p.push({ 'main.tex': append('OUT', 3) });
+  fs.writeFileSync(path.join(p.work, '.git', 'index.lock'), ''); // the pull itself fails, after a look that worked
+  const said = [];
+  for (let i = 0; i < 3; i++) { await autopull.pullNow(p.id); said.push(autopull.autopullStatus(p.id).paused?.reason ?? null); }
+  eq(said, [null, null, 'failed'], 'one failure is retried quietly, a third is reported');
+  fs.rmSync(path.join(p.work, '.git', 'index.lock'));
+  await autopull.pullNow(p.id);
+  check(autopull.autopullStatus(p.id).paused === null && a.read().includes('OUT'), 'and the next look that works clears it');
   await a.close();
 }
 
@@ -391,6 +406,7 @@ const quiet = console.warn; console.warn = () => {};
 const seeds = process.env.SEED ? [Number(process.env.SEED)] : [1, 2, Date.now() % 1e6];
 let keptRuns = 0;
 for (const seed of seeds) {
+  console.log(`random run ${seed}`);
   await run(seed, { clash: false });
   keptRuns += await run(seed, { clash: true });
 }

@@ -20,6 +20,8 @@ import { storageRefusal } from './storage.js';
 const IN_VIEW_MS = 3 * 60_000;
 const AWAY_MS = 5 * 60_000;
 const MAX_BACKOFF_MS = 15 * 60_000;
+/** A host that did not answer this often in a row is worth telling people; once is not. */
+const TELL_AFTER = 3;
 
 export function pollMs(): number {
   const n = Number(process.env.AUTOPULL_POLL_MS || 30_000);
@@ -27,7 +29,7 @@ export function pollMs(): number {
 }
 
 /** Why new commits are not coming in. `id` names the occasion, so a tab says it once. */
-export interface AutopullPause { id: string; since: string; reason: 'conflict' | 'uncommitted' | 'failed'; message: string }
+export interface AutopullPause { id: string; since: string; reason: 'conflict' | 'uncommitted' | 'failed'; message: string; code?: string }
 export interface AutopullState { pulled: { at: string; commits: number } | null; paused: AutopullPause | null }
 
 interface State extends AutopullState {
@@ -103,31 +105,37 @@ export function pullNow(id: string): Promise<boolean> {
 
 async function look(id: string, s: State): Promise<boolean> {
   const before = s.paused?.id;
-  const pause = (reason: AutopullPause['reason'], message: string, about: string) => {
-    s.paused = { id: `${reason}:${about}`, since: s.paused?.since ?? new Date().toISOString(), reason, message };
+  const pause: Pause = (reason, message, about) => {
+    const since = s.paused?.reason === reason ? s.paused.since : new Date().toISOString();
+    s.paused = { id: `${reason}:${reason === 'failed' ? since : about}`, since, reason, message, ...(reason === 'failed' ? { code: about } : {}) };
     return false;
   };
   let pulled = false;
-  try { pulled = await attempt(id, s, pause); }
+  const failures = s.failures;
+  try {
+    pulled = await attempt(id, s, pause);
+    if (s.failures === failures) s.failures = 0;
+  }
   catch (err: any) {
     s.failures += 1;
-    pause('failed', `The pull failed: ${firstLine(err)}`, firstLine(err));
+    if (s.failures >= TELL_AFTER) pause('failed', `The pull failed: ${firstLine(err)}`, 'unknown');
   }
-  if (pulled) { s.paused = null; s.failures = 0; s.conflict = null; }
+  if (pulled) { s.paused = null; s.conflict = null; }
   if (s.paused?.id !== before) signalRemoteChanged(id);
   return pulled;
 }
 
+type Pause = (reason: AutopullPause['reason'], message: string, about: string) => boolean;
 const firstLine = (err: any) => String(err?.message || err).split('\n').map((l) => l.trim()).find(Boolean) ?? 'no reason given';
 const named = (files: string[]) => (files.length > 2 ? `${files[0]} and ${files.length - 1} other files` : files.join(' and '));
 
-async function attempt(id: string, s: State, pause: (reason: AutopullPause['reason'], message: string, about: string) => boolean): Promise<boolean> {
+async function attempt(id: string, s: State, pause: Pause): Promise<boolean> {
   const wanted = async (): Promise<store.ProjectMeta | null> => {
     const meta = await store.readMeta(id).catch(() => null);
     return meta && meta.autopull === true && !meta.deletedAt && store.remoteLink(meta) && !protectedProjects.has(id) ? meta : null;
   };
   const meta = await wanted();
-  if (!meta) { s.paused = null; s.failures = 0; return false; }
+  if (!meta) { s.paused = null; return false; }
   // Nobody clicked, so nobody's own token: the project's, else that of the person who linked it, as autopush does.
   const l = await linkedRemote(meta, store.remoteLink(meta)!.connectedBy ?? '');
   if (!isLinked(l)) {
@@ -141,9 +149,9 @@ async function attempt(id: string, s: State, pause: (reason: AutopullPause['reas
     const why = await explainSyncFailure(l, err, 'fetch');
     if (!why) throw err;
     s.failures += 1;
-    return pause('failed', why.error, why.code ?? why.error);
+    if (why.code === 'unreachable' && s.failures < TELL_AFTER) return false;
+    return pause('failed', why.error, why.code ?? 'unknown');
   }
-  s.failures = 0;
   if (!now.behind) return true;
   const heads = `${now.head}:${now.tip}`;
   if (s.conflict === heads) return false;

@@ -78,6 +78,7 @@ services:
       GITLAB_DEFAULT_GROUP: ${GITLAB_DEFAULT_GROUP:-}
       GITLAB_DEFAULT_VISIBILITY: ${GITLAB_DEFAULT_VISIBILITY:-}
       AUTOPUSH_DEBOUNCE_MS: ${AUTOPUSH_DEBOUNCE_MS:-}
+      AUTOPULL_POLL_MS: ${AUTOPULL_POLL_MS:-}
       ALDINE_PUBLIC_URL: ${ALDINE_PUBLIC_URL:-}
       ALDINE_BASE_PATH: ${ALDINE_BASE_PATH:-}
       # Your privacy policy, legal notice and terms of use (https), linked on
