@@ -47,6 +47,11 @@ void logRunnerReadiness();
 
 // Yjs collaboration over WebSocket at <basePath>/collab
 const wss = new WebSocketServer({ noServer: true });
+let shuttingDown = false;
+// A connection stays open for the keep-alive time after its answer, and a stop
+// would wait for that. Not closeIdleConnections(): to Node a connection is idle
+// while a large answer is still being sent.
+app.server.on('request', (req, res) => { res.once('finish', () => { if (shuttingDown) req.socket.end(); }); });
 app.server.on('upgrade', (request, socket, head) => {
   // A WebSocket is not bound by the same-origin policy: any page could open
   // one with the visitor's cookie.
@@ -54,7 +59,7 @@ app.server.on('upgrade', (request, socket, head) => {
     socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
     return;
   }
-  if (isCollabUpgrade(request.url)) {
+  if (isCollabUpgrade(request.url) && !shuttingDown) {
     wss.handleUpgrade(request, socket, head, (ws) => {
       hocuspocus.handleConnection(ws, request);
     });
@@ -114,7 +119,6 @@ setInterval(() => { closeSignedOutConnections().catch((err) => console.error('[a
 // in the background; the project list asks for any this misses.
 backfillMissingLastEdits().catch((err) => console.error('[aldine] last-edit backfill failed', err));
 
-let shuttingDown = false;
 async function shutdown(signal: string) {
   if (shuttingDown) return;
   shuttingDown = true;
@@ -126,6 +130,10 @@ async function shutdown(signal: string) {
     // must land under its author before the anonymous sweep, exactly as the
     // debounce would have done.
     const dirty = shutdownFlushSet();
+    // In the same tick as the flush, so no edit is taken in after it: a tab
+    // sends what it has again once it reconnects. app.close() below would wait
+    // for these sockets until the supervisor kills the process.
+    for (const ws of wss.clients) ws.terminate();
     await Promise.allSettled(dirty.map((d) => autosave(d.projectId, d.branch, 'aldine: autosave on shutdown')));
     console.log(`[aldine] flushed ${dirty.length} project/branch(es); exiting`);
   } catch (err) {
