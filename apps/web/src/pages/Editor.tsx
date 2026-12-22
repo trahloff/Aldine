@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, ApiError, CompileResult, ImportedProject, ProjectDetail, TreeEntry, Comment, type Person, ReplaceResult, SearchMatch, localUser, accountIdentity, onSignedOut, setLocalName, type AuthUser } from '../api';
+import { api, ApiError, CompileResult, ImportedProject, ProjectDetail, TreeEntry, Comment, type DecisionChoice, type DecisionDraft, type Person, ReplaceResult, SearchMatch, localUser, accountIdentity, onSignedOut, setLocalName, type AuthUser } from '../api';
 import { normalizeDeepLinkPath, resolveDeepLinkFile } from '../util/deepLink';
 import { lastInputWasPointer } from '../util/modality';
 import { useToast, useToastDismiss } from '../components/Toast';
@@ -51,6 +51,8 @@ import RemotePublish from '../components/RemotePublish';
 import RemotePendingBanner from '../components/RemotePendingBanner';
 import { isRemoteProviderId, remoteDescriptor, type RemoteProviderId } from '../remotes';
 import CommentComposer, { type CommentDraft } from '../components/CommentComposer';
+import DecisionComposer from '../components/DecisionComposer';
+import { isOpenDecision } from '../util/decisions';
 import Modal from '../components/Modal';
 import Switch from '../components/Switch';
 import Segmented from '../components/Segmented';
@@ -190,15 +192,15 @@ function inTextField(target: EventTarget | null): boolean {
 /** Palette commands a read-only showcase would refuse (with the engine and remote ones). */
 /** Tells this browser's other windows which file a deletion here removed. */
 const DELETES_CHANNEL = 'aldine.deletes';
-const SHOWCASE_REFUSES = new Set(['format-document', 'comment', 'stop-on-error', 'manual-commits', 'commit', 'newbranch', 'rename-file', 'delete-file', 'new-file', 'new-folder', 'upload-files', 'upload-folder', 'replace-in-file']);
+const SHOWCASE_REFUSES = new Set(['format-document', 'comment', 'ask-decision', 'stop-on-error', 'manual-commits', 'commit', 'newbranch', 'rename-file', 'delete-file', 'new-file', 'new-folder', 'upload-files', 'upload-folder', 'replace-in-file']);
 /** Palette commands someone who can only view would see refused (with the engine and remote ones): what the showcase refuses, less commenting. */
-const VIEWER_REFUSES = new Set([...SHOWCASE_REFUSES].filter((c) => c !== 'comment'));
+const VIEWER_REFUSES = new Set([...SHOWCASE_REFUSES].filter((c) => c !== 'comment' && c !== 'ask-decision'));
 /** The files latexindent formats. */
 const FORMATTABLE = /\.(tex|sty|cls|bib)$/i;
 /** Palette commands that reconfigure the project, which a link visitor may not (with the engine ones). */
 const VISITOR_REFUSES = new Set(['stop-on-error', 'manual-commits']);
 /** Palette commands a guest (no account) is refused, with the engine and remote ones: no typesetting, nothing an account has. */
-const GUEST_REFUSES = new Set([...VISITOR_REFUSES, 'typeset', 'typeset-clean', 'make-copy', 'connect-claude', 'format-document', 'newbranch']);
+const GUEST_REFUSES = new Set([...VISITOR_REFUSES, 'ask-decision', 'typeset', 'typeset-clean', 'make-copy', 'connect-claude', 'format-document', 'newbranch']);
 
 /** The card over the editor when the session ends while it is open. */
 const SESSION_ENDED: ProjectLoadError = { reason: 'signed-out', message: 'Sign in required', status: 401 };
@@ -1763,7 +1765,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   useEffect(() => {
     if (!activeFile) return;
     const ranges = comments
-      .filter((c) => c.file === activeFile)
+      .filter((c) => c.file === activeFile && !c.decision?.project)
       .map((c) => ({ id: c.id, anchor: c.anchor, resolved: c.resolved, suggestion: c.suggestion, author: c.author, body: c.body, replies: c.replies.length, at: c.createdAt }));
     requestAnimationFrame(() => codeRef.current?.setCommentRanges(ranges));
   }, [comments, activeFile]);
@@ -1813,6 +1815,43 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     await loadComments();
     bumpComments();
   }, [composing, id, branch, activeFile, draftKey, identity, loadComments, bumpComments, toast]);
+
+  /** A question for the project's people being written; `on` is its passage, null for the whole project. */
+  const [asking, setAsking] = useState<{ on: { file: string; anchor: Anchor } | null } | null>(null);
+  const startDecision = useCallback(() => {
+    const sel = codeRef.current?.getSelection();
+    setAsking({ on: sel && activeFile ? { file: activeFile, anchor: sel } : null });
+  }, [activeFile]);
+  const submitDecision = useCallback(async (decision: DecisionDraft) => {
+    if (!asking) return;
+    try {
+      await api.askDecision(id, { branch, ...(asking.on ?? {}), decision, author: identity.name });
+    } catch (err: any) {
+      if (err instanceof ApiError && err.body?.reason === 'text_changed') {
+        // the passage cannot be asked about any more; the question can
+        setAsking({ on: null });
+        toast('The text you selected has changed. Your question is now about the whole project: press Ask to send it that way.', 'error');
+        throw err;
+      }
+      toast(`Could not ask for the decision: ${err.message}. It is still in the form.`, 'error');
+      throw err;
+    }
+    setAsking(null);
+    setTab('review');
+    await loadComments();
+    bumpComments();
+  }, [asking, id, branch, identity, loadComments, bumpComments, toast]);
+  const decideComment = useCallback(async (c: Comment, choice: DecisionChoice) => {
+    try {
+      await api.decide(id, c.id, choice, identity.name);
+    } catch (err: any) {
+      toast(err.code === 'decided' ? `${err.message} Yours was not saved.` : `Could not save the decision: ${err.message}`, 'error');
+      if (err instanceof ApiError && err.status >= 400 && err.status < 500) void loadComments();
+      throw err;
+    }
+    await loadComments();
+    bumpComments();
+  }, [id, identity, loadComments, bumpComments, toast]);
 
   const replyToComment = useCallback(async (c: Comment, body: string, mentions?: string[]) => {
     try {
@@ -1895,6 +1934,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   }), [pdfPages, showLineInPdf]);
 
   const revealComment = useCallback((c: Comment, awaitPages = false) => {
+    if (c.decision?.project) return; // on no passage: the card is all there is
     openFile(c.file);
     // selectComment waits for a freshly opened file's doc to sync. The delay
     // lets codeRef reach the new pane.
@@ -1919,6 +1959,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (!c) { toast('That comment is no longer on this branch: it was deleted, or its branch is gone.', 'info'); return; }
     setLinkedComment(c.id);
     openCommentInReview(c.id);
+    // On a phone the text would cover the card, which is what a link to a decision is for.
+    if (c.decision && window.matchMedia(PHONE).matches) return;
     // A link opens the project: its PDF may still be on the way.
     revealComment(c, true);
   }, [commentsLoad, comments, files.length]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -2383,6 +2425,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       { id: 'jump-source', group: 'Actions', title: 'Jump to source', detail: 'From the middle of the PDF', icon: <IconToSource />, run: jumpToSource },
       { id: 'find-in-pdf', group: 'Actions', title: 'Find in the PDF…', keywords: 'search preview text', icon: <IconSearch />, run: () => pdfRef.current?.openFind() },
       { id: 'comment', group: 'Actions', title: 'Comment on the selected text', hint: keys.comment, icon: <IconComment />, run: startComment },
+      { id: 'ask-decision', group: 'Actions', title: 'Ask for a decision…', keywords: 'question choose options judgement', icon: <IconComment />, run: startDecision },
       { id: 'search', group: 'Actions', title: 'Search the project…', hint: keys.search, icon: <IconSearch />, run: () => openSearch() },
       { id: 'replace', group: 'Actions', title: 'Replace in the project…', icon: <IconReplace />, run: () => openSearch(undefined, 'replace') },
       ...(activeFile && !previewing ? [
@@ -2554,7 +2597,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       return cmds.filter((c) => !GUEST_REFUSES.has(c.id) && !c.id.startsWith('engine-') && !c.id.startsWith('remote-')
         && !(project?.canEdit === false && VIEWER_REFUSES.has(c.id)) && !(c.id === 'comment' && project?.role === 'view'));
     }
-    if (authEnabled && project?.canEdit === false) return cmds.filter((c) => !VIEWER_REFUSES.has(c.id) && !(c.id === 'comment' && project.role === 'view') && !c.id.startsWith('engine-') && !c.id.startsWith('remote-'));
+    if (authEnabled && project?.canEdit === false) return cmds.filter((c) => !VIEWER_REFUSES.has(c.id) && !((c.id === 'comment' || c.id === 'ask-decision') && project.role === 'view') && !c.id.startsWith('engine-') && !c.id.startsWith('remote-'));
     // Someone here on a share link may not reconfigure the project: these would only be refused.
     if (authEnabled && project && !project.isMember) return cmds.filter((c) => !VISITOR_REFUSES.has(c.id) && !c.id.startsWith('engine-'));
     return cmds;
@@ -2718,6 +2761,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     />
   );
   const openThreads = comments.filter((c) => !c.resolved).length;
+  const openDecisions = comments.filter(isOpenDecision).length;
+  /** "2 decisions, 5 open threads", the decisions only when there are any. */
+  const threadsText = [
+    ...(openDecisions ? [`${openDecisions} open decision${openDecisions === 1 ? '' : 's'}`] : []),
+    ...(openThreads > openDecisions ? [`${openThreads - openDecisions} open thread${openThreads - openDecisions === 1 ? '' : 's'}`] : []),
+  ].join(', ');
   /** The pill is not drawn on a phone; its menu still hangs under the toolbar. */
   const drawerKeys = (e: React.KeyboardEvent<HTMLElement>) => {
     if (e.defaultPrevented) return;
@@ -2799,7 +2848,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const moreItems = (): MenuEntry[] => [
     { id: 'palette', label: 'Search files and commands', icon: <IconSearch />, onSelect: () => setPaletteOpen(true), testId: 'more-palette' },
     ...(phone ? [{ id: 'files', label: sidebarHidden ? 'Show files' : 'Hide files', icon: <IconSidebar />, onSelect: () => setSidebarHidden((h) => !h), testId: 'sidebar-toggle' } as MenuEntry] : []),
-    { id: 'comments', label: 'Comments', shortcut: openThreads ? `${openThreads} open` : undefined, icon: <IconComment />, onSelect: () => { setTab('review'); setSidebar(false); }, testId: 'more-comments' },
+    { id: 'comments', label: 'Comments', shortcut: openDecisions ? `${openDecisions} to decide` : openThreads ? `${openThreads} open` : undefined, icon: <IconComment />, onSelect: () => { setTab('review'); setSidebar(false); }, testId: 'more-comments' },
     ...(phone && visualFile ? [{ id: 'mode', label: 'Visual editing', role: 'checkbox', checked: mode === 'visual', icon: <IconPencil />, onSelect: () => switchMode(mode === 'visual' ? 'source' : 'visual'), testId: 'more-mode' } as MenuEntry] : []),
     // a phone has the Editor/PDF switch on screen; a compact window chooses the layout here
     ...(phone ? [] : [
@@ -3065,7 +3114,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             <button
               className="btn btn--ghost btn--icon toolbar__more"
               onClick={(e) => setMoreOpen({ keyboard: e.detail === 0 })}
-              aria-label={openThreads ? `More, ${openThreads} open comment thread${openThreads === 1 ? '' : 's'}` : 'More'}
+              aria-label={openThreads ? `More, ${openDecisions ? `${openDecisions} open decision${openDecisions === 1 ? '' : 's'}${openThreads > openDecisions ? ', ' : ''}` : ''}${openThreads > openDecisions ? `${openThreads - openDecisions} open comment thread${openThreads - openDecisions === 1 ? '' : 's'}` : ''}` : 'More'}
               aria-haspopup="dialog"
               data-tip="More"
               data-testid="toolbar-more"
@@ -3186,11 +3235,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             })}
             {(() => {
               const open = comments.filter((c) => !c.resolved).length;
-              const label = open ? `Comments, ${open} open thread${open === 1 ? '' : 's'}` : 'Comments';
+              const label = open ? `Comments, ${threadsText}` : 'Comments';
               return (
                 <button className={`sidebar__tab sidebar__tab--icon ${tab === 'review' ? 'sidebar__tab--active' : ''}`} onClick={() => setTab('review')} role="tab" aria-selected={tab === 'review'} {...tabProps('review')} aria-label={label} data-tip={label} data-testid="tab-review">
                   <IconComment />
-                  {open > 0 && <span className="sidebar__badge" aria-hidden="true" data-testid="tab-review-count">{open > 99 ? '99+' : open}</span>}
+                  {open > 0 && <span className={`sidebar__badge${openDecisions ? ' sidebar__badge--decision' : ''}`} aria-hidden="true" data-testid="tab-review-count">{open > 99 ? '99+' : open}</span>}
                 </button>
               );
             })()}
@@ -3351,6 +3400,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 people={people}
                 meId={user?.id}
                 onAssign={assignComment}
+                canDecide={!locked && !asGuest}
+                onDecide={decideComment}
                 readOnly={noComments}
                 {...(!project.readOnly ? { readOnlyNote: 'No comments yet. You can view this project, not comment on it.' } : {})}
               />
@@ -3960,8 +4011,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 
       {composing && (
         <CommentComposer quote={composing.quote} draft={commentDrafts.current.get(draftKey)} onSubmit={submitComment} onClose={() => setComposing(null)}
-          onCancel={() => { commentDrafts.current.delete(draftKey); setComposing(null); }} people={people} />
+          onCancel={() => { commentDrafts.current.delete(draftKey); setComposing(null); }} people={people}
+          {...(asGuest ? {} : { onAskDecision: () => { setAsking({ on: activeFile ? { file: activeFile, anchor: composing } : null }); setComposing(null); } })} />
       )}
+      {asking && <DecisionComposer quote={asking.on?.anchor.quote ?? null} onSubmit={submitDecision} onClose={() => setAsking(null)} />}
 
       {publishOpen && project && (
         <RemotePublish

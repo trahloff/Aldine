@@ -23,8 +23,8 @@ const cap = (s: string | undefined, n: number) => (s == null ? s : s.slice(0, n)
 const capped = (a: Anchor): Anchor => (a.quote.length > MAX_QUOTE ? { ...a, quote: a.quote.slice(0, MAX_QUOTE), quoteHash: hashText(a.quote) } : a);
 
 /**
- * The open threads of a project that wait on someone (an assignee or a
- * mention), for /api/for-me, which would otherwise read every project's
+ * The open threads of a project that wait on someone (an assignee, a mention
+ * or a decision), for /api/for-me, which would otherwise read every project's
  * comments on each Home visit. Per process: a write here drops the project's
  * entry at once; a write on another node shows within WAITING_TTL_MS.
  */
@@ -35,7 +35,7 @@ export function waitingThreads(projectId: string, now = Date.now()): Promise<Com
   const hit = waiting.get(projectId);
   if (hit && now - hit.at < WAITING_TTL_MS) return hit.list;
   const list = db().loadComments(projectId).then((all) =>
-    all.filter((c) => !c.resolved && (c.assignee || c.mentions?.length || c.replies.some((r) => r.mentions?.length))));
+    all.filter((c) => !c.resolved && (c.decision || c.assignee || c.mentions?.length || c.replies.some((r) => r.mentions?.length))));
   waiting.set(projectId, { at: now, list });
   list.catch(() => { if (waiting.get(projectId)?.list === list) waiting.delete(projectId); });
   return list;
@@ -131,7 +131,8 @@ export async function listComments(projectId: string, branch: string): Promise<C
     .map((c) => (typeof c.anchor.quote === 'string' ? c : { ...c, anchor: { ...c.anchor, quote: '' } }));
 }
 
-export async function addComment(projectId: string, c: Omit<Comment, 'id' | 'createdAt' | 'resolved' | 'replies'>): Promise<Comment> {
+/** `allow` sees the project's threads as the new one joins them, and may throw. */
+export async function addComment(projectId: string, c: Omit<Comment, 'id' | 'createdAt' | 'resolved' | 'replies'>, allow?: (list: Comment[]) => void): Promise<Comment> {
   const comment: Comment = {
     ...c,
     body: cap(c.body, MAX_COMMENT_TEXT)!,
@@ -143,6 +144,7 @@ export async function addComment(projectId: string, c: Omit<Comment, 'id' | 'cre
     replies: [],
   };
   await update(projectId, (list) => {
+    allow?.(list);
     if (list.length >= MAX_COMMENTS) throw new Error('comment limit reached for this project');
     return [...list, comment];
   });
@@ -167,10 +169,12 @@ export async function assignComment(projectId: string, id: string, to: { id: str
   return comment && { comment, previous };
 }
 
-export async function resolveComment(projectId: string, id: string, resolved: boolean): Promise<Comment | null> {
+/** `allow` may throw to leave the thread as it is. */
+export async function resolveComment(projectId: string, id: string, resolved: boolean, allow?: (c: Comment) => void): Promise<Comment | null> {
   let accept: { settled: boolean } | undefined;
   try {
     return await updateThread(projectId, id, (c) => {
+      allow?.(c);
       c.resolved = resolved;
       accept = applying.get(id);
       if (accept) accept.settled = true;
@@ -205,8 +209,14 @@ export async function movePath(projectId: string, branch: string, from: string, 
   return moved;
 }
 
-export async function deleteComment(projectId: string, id: string): Promise<void> {
-  await update(projectId, (list) => (list.some((c) => c.id === id) ? list.filter((c) => c.id !== id) : null));
+/** `allow` may throw to keep the thread. */
+export async function deleteComment(projectId: string, id: string, allow?: (c: Comment) => void): Promise<void> {
+  await update(projectId, (list) => {
+    const c = list.find((x) => x.id === id);
+    if (!c) return null;
+    allow?.(c);
+    return list.filter((x) => x.id !== id);
+  });
 }
 
 export async function getComment(projectId: string, id: string): Promise<Comment | null> {

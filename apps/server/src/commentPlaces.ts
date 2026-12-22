@@ -4,7 +4,7 @@ import { CONTEXT, type Anchor, type CharId, type Place } from './anchors.js';
 import { MAX_QUOTE } from './comments.js';
 
 /** Where a listed comment's text is now (`line` counts from 1), or why no place can be named. */
-export type Placed = Comment & ({ at: { from: number; to: number; line: number }; guess?: true } | { lost: 'gone' | 'unclear' });
+export type Placed = Comment & ({ at: { from: number; to: number; line: number }; guess?: true } | { lost: 'gone' | 'unclear' } | { at?: undefined; lost?: undefined });
 
 /** Longest stretch of placing comments before the server's other work gets a turn. */
 const SLICE_MS = 20;
@@ -37,6 +37,7 @@ export const shownAt = (c: Comment, file: CommentText | null): Place =>
 /** `list` with the place of each comment, by the one rule (anchors.ts). */
 export const withPlaces = (projectId: string, branch: string, list: Comment[]): Promise<Placed[]> =>
   eachInFile(projectId, branch, list, (c, file, line): Placed => {
+    if (c.decision?.project) return c; // on no passage, so none is lost
     const at = shownAt(c, file);
     return 'lost' in at ? { ...c, lost: at.lost } : { ...c, at: { from: at.from, to: at.to, line: line(at.from) }, ...(at.guess ? { guess: true } : {}) };
   });

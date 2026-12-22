@@ -8,6 +8,7 @@ import { isHiddenPath } from './util.js';
 import { lintWarnings } from './results-lint.js';
 import { checkView } from './refcheck-run.js';
 import { FENCE, closesFence, cells, isSeparator } from './memory-lint.js';
+import { DECISIONS_FILE, withDecisionRow } from './decisions-file.js';
 import { MARKS_FILE, parseMarks, withMarkLine, markLineText, countingItemMarks, notCountedReason, type Mark, type MarkAction, type MarkLine } from './presubmission-marks.js';
 import { attestationTrailer, parseTrailers, verifyTrailers, keyId } from './attestation.js';
 import { attestedLines, attesterName, type LineWitness } from './attestation-read.js';
@@ -23,7 +24,7 @@ import { pdfCheckView, type PdfCheckView } from './pdfcheck.js';
  */
 
 export { MARKS_FILE, isMarksPath, type Mark, type MarkAction } from './presubmission-marks.js';
-export const DECISIONS_FILE = 'DECISIONS.md';
+export { DECISIONS_FILE };
 const safe = (x: string) => x.replace(/[\t\r\n]+/g, ' ').trim();
 /** Read across all scanned files; past it the rest are listed as not scanned. */
 const MAX_TOTAL_BYTES = 32 * 1024 * 1024;
@@ -137,7 +138,8 @@ export function signOffLines(text: string): SignOffLine[] {
     const f = FENCE.exec(l);
     if (fence) { if (closesFence(l, f, fence)) fence = null; continue; }
     if (f) { fence = f[1]; col = -1; continue; }
-    if (l.length > MAX_LINE) { col = -1; continue; }
+    // a long row, a decision with its reasons, does not end the table
+    if (l.length > MAX_LINE) { if (!l.startsWith('|')) col = -1; continue; }
     const isRow = /^\s*\|/.test(l);
     if (!isRow) col = -1;
     if (isRow && i + 1 < lines.length && isSeparator(lines[i + 1])) { col = cells(l).findIndex((c) => /^decision$/i.test(c)); i++; continue; }
@@ -218,49 +220,10 @@ async function readSignOff(projectId: string, branch: string): Promise<Presubmis
   return out;
 }
 
-/**
- * DECISIONS.md with a sign-off added: a row in the decisions table (the
- * template's Date | Decision | Why | By, or whichever of those columns it
- * has), after its last row; without a table, a new one at the end. `row`
- * is the line added, as its attestation covers it.
- */
-export function withSignOff(raw: string | null, s: { date: string; venue: string; why: string; by: string }): { text: string; row: string } {
+/** DECISIONS.md with a sign-off added; `row` is the line added, as its attestation covers it. Null: see withDecisionRow. */
+export function withSignOff(raw: string | null, s: { date: string; venue: string; why: string; by: string }): { text: string; row: string } | null {
   const cell = (x: string) => safe(x).replace(/\|/g, '/');
-  const decision = `Checked for submission to ${cell(s.venue)}`;
-  const value = (name: string) => {
-    const n = name.toLowerCase();
-    if (n === 'date') return s.date;
-    if (n === 'decision') return decision;
-    if (n === 'why') return cell(s.why);
-    if (n === 'by') return cell(s.by);
-    return '';
-  };
-  const text = raw ?? '';
-  const eol = text.includes('\r\n') ? '\r\n' : '\n';
-  const lines = text.split(/\r?\n/);
-  let fence: string | null = null;
-  let table: { header: string[]; last: number } | null = null;
-  for (let i = 0; i < lines.length; i++) {
-    const l = lines[i];
-    const f = FENCE.exec(l);
-    if (fence) { if (closesFence(l, f, fence)) fence = null; continue; }
-    if (f) { fence = f[1]; continue; }
-    if (/^\s*\|/.test(l) && i + 1 < lines.length && isSeparator(lines[i + 1]) && cells(l).some((c) => /^decision$/i.test(c))) {
-      let last = i + 1;
-      while (last + 1 < lines.length && /^\s*\|/.test(lines[last + 1])) last++;
-      table = { header: cells(l), last };
-    }
-  }
-  if (table) {
-    const row = `| ${table.header.map(value).join(' | ')} |`;
-    lines.splice(table.last + 1, 0, row);
-    return { text: lines.join(eol), row };
-  }
-  const row = `| ${['Date', 'Decision', 'Why', 'By'].map(value).join(' | ')} |`;
-  const block = ['| Date | Decision | Why | By |', '|---|---|---|---|', row];
-  if (!text.trim()) return { text: ['# Decisions', '', ...block, ''].join('\n'), row };
-  const gap = text.endsWith(eol + eol) ? '' : text.endsWith(eol) ? eol : eol + eol;
-  return { text: text + gap + block.join(eol) + eol, row };
+  return withDecisionRow(raw, { date: s.date, decision: `Checked for submission to ${cell(s.venue)}`, why: cell(s.why), by: cell(s.by) });
 }
 
 // ---------------------------------------------------------------------------
@@ -526,7 +489,9 @@ export async function signOff(projectId: string, branch: string, venue: string, 
     flushBranchDocs(projectId, branch);
     let before: Buffer | null = null;
     try { before = store.readFile(projectId, branch, DECISIONS_FILE); } catch { /* no decisions yet */ }
-    const { text: after, row } = withSignOff(before ? before.toString('utf8') : null, { date: new Date().toISOString().slice(0, 10), venue: v, why, by: person });
+    const signed = withSignOff(before ? before.toString('utf8') : null, { date: new Date().toISOString().slice(0, 10), venue: v, why, by: person });
+    if (!signed) throw new PresubmissionError(409, 'DECISIONS.md ends inside a code block: close it with ``` first');
+    const { text: after, row } = signed;
     store.writeFile(projectId, branch, DECISIONS_FILE, after);
     refreshBranchDocsFromDisk(projectId, branch, [DECISIONS_FILE]);
     const r = await gitops.commitWriteHeld(projectId, branch, [{ path: DECISIONS_FILE, before, after }], `Checked for submission to ${v}`, who.author,

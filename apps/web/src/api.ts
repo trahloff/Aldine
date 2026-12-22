@@ -390,15 +390,22 @@ export interface OAuthClientInfo {
   kind: 'cimd' | 'dcr';
 }
 /** `mentions`: the accounts the text @mentions (Person ids). */
-export interface CommentReply { author: string; authorId?: string; body: string; createdAt: string; mentions?: string[]; editedAt?: string }
+export interface CommentReply { author: string; authorId?: string; body: string; createdAt: string; mentions?: string[]; editedAt?: string; /** A decision's answer in words; the card shows the answer itself. */ answer?: true }
+/** What a person decided; `at` names it when it is replaced. */
+export interface DecisionAnswer { option?: number; text: string; reason?: string; by: string; byId?: string; at: string; record?: 'pending' | 'added' | 'failed' }
+export interface DecisionDraft { question: string; why?: string; options: Array<{ label: string; consequence?: string }>; recommended?: number; waiting?: string[] }
+/** A question a comment puts to the project's people (docs/AGENT_API.md, ask_decision). */
+export interface Decision extends DecisionDraft { meanwhile?: string; project?: true; assistant?: true; answer?: DecisionAnswer; earlier?: DecisionAnswer[] }
+export interface DecisionChoice { option?: number; text?: string; reason?: string; replaces?: string }
 /** Someone a comment can @mention or be assigned to: an account that can open the project. */
 export interface Person { id: string; name: string }
 export interface Assignee { id: string; name: string; at: string; by?: string }
-/** An open thread that waits on the signed-in account (Home's For you). */
+/** An open thread that waits on the signed-in account (Home's For you); decisions come first. */
 export interface ForMeRow {
   project: { id: string; name: string };
-  reason: 'assigned' | 'mentioned';
+  reason: 'decision' | 'assigned' | 'mentioned';
   at: string;
+  decision?: { question: string; waiting: string[] };
   comment: { id: string; branch: string; file: string; quote: string; body: string; author: string; createdAt: string; assignee?: Assignee };
 }
 export interface Comment {
@@ -421,6 +428,7 @@ export interface Comment {
   replies: CommentReply[];
   mentions?: string[];
   assignee?: Assignee;
+  decision?: Decision;
   editedAt?: string;
 }
 
@@ -1033,6 +1041,11 @@ export const api = {
   comments: (id: string, branch: string) => req<Comment[]>(`/api/projects/${id}/comments?branch=${encodeURIComponent(branch)}`),
   addComment: (id: string, body: { branch: string; file: string; anchor: Anchor; body: string; suggestion?: string; author?: string; mentions?: string[] }) =>
     req<Comment>(`/api/projects/${id}/comments`, { method: 'POST', body: JSON.stringify(body) }),
+  /** Without `file`, about the project as a whole. */
+  askDecision: (id: string, body: { branch: string; file?: string; anchor?: Anchor; decision: DecisionDraft; author?: string }) =>
+    req<Comment>(`/api/projects/${id}/comments`, { method: 'POST', body: JSON.stringify(body) }),
+  decide: (id: string, cid: string, choice: DecisionChoice, author?: string) =>
+    req<Comment>(`/api/projects/${id}/comments/${cid}/decide`, { method: 'POST', body: JSON.stringify({ ...choice, author }) }),
   replyComment: (id: string, cid: string, body: string, author?: string, mentions?: string[]) =>
     req<Comment>(`/api/projects/${id}/comments/${cid}/reply`, { method: 'POST', body: JSON.stringify({ body, author, ...(mentions?.length ? { mentions } : {}) }) }),
   assignComment: (id: string, cid: string, to: string | null) =>

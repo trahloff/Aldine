@@ -69,6 +69,22 @@ existed, stay valid. A model marking its own claim checked proves nothing,
 so `checked` and `refuted` are a person's to set; an assistant may record
 `open` and `dead end`.
 
+## Decisions made in Aldine
+
+When a person answers an open decision
+([AGENT_API.md](AGENT_API.md#decisions)) and the branch has a
+`DECISIONS.md`, Aldine adds a row to its decisions table: the date (UTC),
+the question with the answer, the reason the person gave (Why stays empty
+without one) and their name under By. The row is committed under that
+person's name. Without a table Aldine starts one at the end of the file.
+When someone changes a decision, a new row says what it replaces and the
+earlier row stays.
+
+The answer is saved first and never waits for the file. When a row cannot be
+added (the file is not UTF-8, holds unresolved merge conflicts or ends inside
+a code block), the decision says so and the file stays as it is; add the row
+by hand. Aldine never creates the file.
+
 ## Warnings in the editor
 
 When a project has `FINDINGS.md` or `DECISIONS.md`, the editor shows a

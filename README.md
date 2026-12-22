@@ -70,7 +70,8 @@ to run, nothing to babysit.
   choice.
 - **Review mode**: select text and leave an anchored, threaded comment;
   optionally attach a suggested replacement the author accepts with one click.
-  Comments highlight in the editor, resolve/reopen, and track edits.
+  Comments highlight in the editor, resolve/reopen, and track edits. An
+  assistant asks for a decision with options, and a person answers in one step.
 - **AI error fix** (optional, BYO key): on a failed typeset, get a
   plain-English diagnosis and one-click fixes. Set `OPENROUTER_API_KEY`,
   `OPENAI_API_KEY`, or `ANTHROPIC_API_KEY` on the server to enable (that

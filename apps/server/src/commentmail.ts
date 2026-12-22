@@ -41,8 +41,8 @@ export function commentMail(to: string, m: { event: CommentEvent; actor: string;
   return {
     to,
     subject: what,
-    text: `${what}.\n\nOn the passage: “${quote}”\n\n${text}\n\nOpen the comment:\n${m.link}\n\n${off}`,
-    html: `<p>${escapeHtml(what)}.</p><p style="color:#555">On the passage: “${escapeHtml(quote)}”</p><blockquote style="margin:0 0 1em;padding-left:1em;border-left:3px solid #ccc;white-space:pre-wrap">${escapeHtml(text)}</blockquote><p><a href="${escapeHtml(m.link)}" style="display:inline-block;padding:10px 18px;background:#1f4fd1;color:#ffffff;border-radius:6px;text-decoration:none">Open the comment</a></p><p style="color:#555">${escapeHtml(off)}</p>`,
+    text: `${what}.\n\n${quote ? `On the passage: “${quote}”\n\n` : ''}${text}\n\nOpen the comment:\n${m.link}\n\n${off}`,
+    html: `<p>${escapeHtml(what)}.</p>${quote ? `<p style="color:#555">On the passage: “${escapeHtml(quote)}”</p>` : ''}<blockquote style="margin:0 0 1em;padding-left:1em;border-left:3px solid #ccc;white-space:pre-wrap">${escapeHtml(text)}</blockquote><p><a href="${escapeHtml(m.link)}" style="display:inline-block;padding:10px 18px;background:#1f4fd1;color:#ffffff;border-radius:6px;text-decoration:none">Open the comment</a></p><p style="color:#555">${escapeHtml(off)}</p>`,
   };
 }
 

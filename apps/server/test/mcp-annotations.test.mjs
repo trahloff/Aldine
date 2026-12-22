@@ -65,6 +65,7 @@ const WRITES = {
   create_project: { destructiveHint: false, idempotentHint: false, openWorldHint: true },
   trash_project: { destructiveHint: true, idempotentHint: true, openWorldHint: true },
   add_comment: { destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  ask_decision: { destructiveHint: false, idempotentHint: false, openWorldHint: false },
   reply_comment: { destructiveHint: false, idempotentHint: false, openWorldHint: false },
   resolve_comment: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
   assign_comment: { destructiveHint: false, idempotentHint: true, openWorldHint: false },

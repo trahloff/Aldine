@@ -109,8 +109,8 @@ export function lintDecisions(text: string): Omit<MemoryWarning, 'path'>[] {
     const f = FENCE.exec(l);
     if (fence) { if (closesFence(l, f, fence)) fence = null; continue; }
     if (f) { fence = f[1]; byCol = -1; continue; }
-    if (tooLong(l) || !/^\s*\|/.test(l)) { byCol = -1; continue; }
-    if (isSeparator(l)) continue;
+    if (!/^\s*\|/.test(l)) { byCol = -1; continue; }
+    if (tooLong(l) || isSeparator(l)) continue;
     const row = cells(l);
     if (byCol < 0 && i + 1 < lines.length && !tooLong(lines[i + 1]) && isSeparator(lines[i + 1])) { byCol = row.findIndex((c) => /^by$/i.test(c)); continue; }
     if (byCol < 0 || row.every((c) => !c)) continue;

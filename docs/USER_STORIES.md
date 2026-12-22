@@ -280,6 +280,9 @@ in `auth-tests/auth.spec.ts`. Issue #241.*
   comment, with Open in Review; Review lists threads in document order.
 - **REV-6** — A comment or reply the server refuses stays in its box for
   another try; comments and replies up to 20,000 characters save whole.
+- **REV-7** — An assistant or a person asks for a decision with options; people
+  with edit access see it on Home and on top of Comments and decide in one
+  step. An assistant cannot decide, and reads the answer later.
 
 ## AI error fix (AI)
 

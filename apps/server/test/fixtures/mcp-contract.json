@@ -1,4 +1,40 @@
 {
+  "accept_suggestion": {
+    "comment_id": { "type": "string", "required": true },
+    "force": { "type": "boolean", "required": false },
+    "message": { "type": "string", "required": false },
+    "project": { "type": "string", "required": false }
+  },
+  "add_comment": {
+    "body": { "type": "string", "required": true },
+    "branch": { "type": "string", "required": false },
+    "mentions": { "type": "string[]", "required": false },
+    "occurrence": { "type": "integer", "required": false },
+    "path": { "type": "string", "required": true },
+    "project": { "type": "string", "required": false },
+    "quote": { "type": "string", "required": true },
+    "suggestion": { "type": "string", "required": false }
+  },
+  "ask_decision": {
+    "branch": { "type": "string", "required": false },
+    "meanwhile": { "type": "string", "required": false },
+    "occurrence": { "type": "integer", "required": false },
+    "options": { "type": "object[]", "required": true },
+    "options[].consequence": { "type": "string", "required": true },
+    "options[].label": { "type": "string", "required": true },
+    "path": { "type": "string", "required": false },
+    "project": { "type": "string", "required": false },
+    "question": { "type": "string", "required": true },
+    "quote": { "type": "string", "required": false },
+    "recommended": { "type": "integer", "required": false },
+    "waiting": { "type": "string[]", "required": false },
+    "why": { "type": "string", "required": true }
+  },
+  "assign_comment": {
+    "comment_id": { "type": "string", "required": true },
+    "project": { "type": "string", "required": false },
+    "to": { "type": "null|string", "required": true }
+  },
   "batch_write": {
     "branch": { "type": "string", "required": false },
     "files": { "type": "object[]", "required": true },
@@ -9,7 +45,12 @@
     "files[].edits[].quote": { "type": "string", "required": true },
     "files[].edits[].replacement": { "type": "string", "required": true },
     "files[].path": { "type": "string", "required": true },
+    "force": { "type": "boolean", "required": false },
     "message": { "type": "string", "required": true },
+    "project": { "type": "string", "required": false }
+  },
+  "check_references": {
+    "branch": { "type": "string", "required": false },
     "project": { "type": "string", "required": false }
   },
   "commit": {
@@ -26,6 +67,17 @@
     "name": { "type": "string", "required": true },
     "template": { "type": "string", "required": false }
   },
+  "delete_comment": {
+    "comment_id": { "type": "string", "required": true },
+    "project": { "type": "string", "required": false }
+  },
+  "edit_comment": {
+    "body": { "type": "string", "required": false },
+    "comment_id": { "type": "string", "required": true },
+    "project": { "type": "string", "required": false },
+    "reply_index": { "type": "integer", "required": false },
+    "suggestion": { "type": "null|string", "required": false }
+  },
   "edit_file": {
     "base_version": { "type": "integer", "required": false },
     "branch": { "type": "string", "required": false },
@@ -33,9 +85,15 @@
     "edits[].occurrence": { "type": "integer", "required": false },
     "edits[].quote": { "type": "string", "required": true },
     "edits[].replacement": { "type": "string", "required": true },
+    "force": { "type": "boolean", "required": false },
     "message": { "type": "string", "required": false },
     "path": { "type": "string", "required": true },
     "project": { "type": "string", "required": false }
+  },
+  "export_submission": {
+    "branch": { "type": "string", "required": false },
+    "project": { "type": "string", "required": false },
+    "shrinkImages": { "type": "boolean", "required": false }
   },
   "get_pdf_url": {
     "branch": { "type": "string", "required": false },
@@ -45,8 +103,18 @@
     "branch": { "type": "string", "required": false },
     "project": { "type": "string", "required": false }
   },
+  "list_comments": {
+    "branch": { "type": "string", "required": false },
+    "decisions": { "type": "boolean", "required": false },
+    "include_resolved": { "type": "boolean", "required": false },
+    "path": { "type": "string", "required": false },
+    "project": { "type": "string", "required": false }
+  },
   "list_labels": {
     "branch": { "type": "string", "required": false },
+    "project": { "type": "string", "required": false }
+  },
+  "list_people": {
     "project": { "type": "string", "required": false }
   },
   "list_projects": {},
@@ -67,6 +135,17 @@
     "branch": { "type": "string", "required": false },
     "project": { "type": "string", "required": false },
     "query": { "type": "string", "required": true }
+  },
+  "reply_comment": {
+    "body": { "type": "string", "required": true },
+    "comment_id": { "type": "string", "required": true },
+    "mentions": { "type": "string[]", "required": false },
+    "project": { "type": "string", "required": false }
+  },
+  "resolve_comment": {
+    "comment_id": { "type": "string", "required": true },
+    "project": { "type": "string", "required": false },
+    "resolved": { "type": "boolean", "required": false }
   },
   "trash_project": {
     "project": { "type": "string", "required": true }

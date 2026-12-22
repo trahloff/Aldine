@@ -231,11 +231,11 @@ const captureLog = async (fn) => {
 const listed = (await client.listTools()).tools;
 const names = listed.map((t) => t.name).sort();
 const expected = [
-  'accept_suggestion', 'add_comment', 'assign_comment', 'batch_write', 'check_references', 'commit', 'compile', 'create_project', 'delete_comment', 'edit_comment', 'edit_file',
+  'accept_suggestion', 'add_comment', 'ask_decision', 'assign_comment', 'batch_write', 'check_references', 'commit', 'compile', 'create_project', 'delete_comment', 'edit_comment', 'edit_file',
   'export_submission', 'get_pdf_url', 'list_citations', 'list_comments', 'list_labels', 'list_people', 'list_projects', 'ping', 'project_structure', 'read_file', 'references_add',
   'reply_comment', 'resolve_comment', 'trash_project', 'wordcount', 'write_file',
 ];
-check(JSON.stringify(names) === JSON.stringify(expected), `tool surface is exactly these 27, no sync tools without ALDINE_MCP_SYNC (got ${names.join(',')})`);
+check(JSON.stringify(names) === JSON.stringify(expected), `tool surface is exactly these 28, no sync tools without ALDINE_MCP_SYNC (got ${names.join(',')})`);
 for (const t of listed) {
   const ro = ['list_projects', 'project_structure', 'read_file', 'ping', 'list_citations', 'check_references', 'list_labels', 'wordcount', 'get_pdf_url', 'list_comments', 'list_people'].includes(t.name);
   check((t.annotations?.readOnlyHint === true) === ro, `${t.name} readOnlyHint ${ro ? 'present' : 'absent'}`);

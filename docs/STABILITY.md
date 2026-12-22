@@ -110,6 +110,10 @@ two paths stay as they are within 1.x.
   `start`, `end` and others in `anchor`). Earlier releases ignore these.
   A comment without them is placed only while its text occurs once in the
   file, and its suggestion is applied only while that is where it was made.
+  A comment that asks for a decision also stores it in `decision`. An
+  earlier release ignores that field and shows the question with its options
+  as an ordinary comment, and the answer as a reply; resolving or reopening
+  such a thread there does not change the stored answer.
 - **Yjs snapshots.** Not versioned: each file is what Yjs 13 writes for a
   document's state. The `.tex` file on disk is the source of truth. A
   snapshot that does not match the file is brought in line with it, and one
@@ -173,8 +177,8 @@ one app node with them is not a supported topology
 
 ## Agent API (MCP tools)
 
-The MCP endpoint (`ALDINE_MCP=1`, [AGENT_API.md](AGENT_API.md)) serves 27
-tools, 30 with `ALDINE_MCP_SYNC=1`. The schema a client reads from `tools/list` is the contract:
+The MCP endpoint (`ALDINE_MCP=1`, [AGENT_API.md](AGENT_API.md)) serves 28
+tools, 31 with `ALDINE_MCP_SYNC=1`. The schema a client reads from `tools/list` is the contract:
 
 | Tools | Parameters |
 |---|---|
@@ -189,7 +193,8 @@ tools, 30 with `ALDINE_MCP_SYNC=1`. The schema a client reads from `tools/list` 
 | `references_add` | `project?`, `branch?`, `query`, `bibFile?` |
 | `create_project` | `name`, `template?` |
 | `trash_project` | `project` |
-| `list_comments` | `project?`, `branch?`, `path?`, `include_resolved?` |
+| `list_comments` | `project?`, `branch?`, `path?`, `include_resolved?`, `decisions?` |
+| `ask_decision` | `project?`, `branch?`, `path?`, `quote?`, `occurrence?`, `question`, `why`, `options[]` of `{label, consequence}`, `recommended?`, `waiting?`, `meanwhile?` |
 | `add_comment` | `project?`, `branch?`, `path`, `quote`, `occurrence?`, `body`, `suggestion?` |
 | `reply_comment` | `project?`, `comment_id`, `body` |
 | `resolve_comment` | `project?`, `comment_id`, `resolved?` |

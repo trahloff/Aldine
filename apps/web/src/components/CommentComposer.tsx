@@ -25,7 +25,7 @@ export interface CommentDraft { body: string; suggestion?: string }
 /** Inline composer for a new review comment (replaces the old window.prompt flow).
  *  `onSubmit` settles once the comment is saved; when it rejects, the
  *  composer stays open with the text, for another try. */
-export default function CommentComposer({ quote, draft, onSubmit, onClose, onCancel = onClose, people = [] }: {
+export default function CommentComposer({ quote, draft, onSubmit, onClose, onCancel = onClose, onAskDecision, people = [] }: {
   quote: string;
   /** Starts from what was written for a selection that changed before it was sent. */
   draft?: CommentDraft;
@@ -33,6 +33,8 @@ export default function CommentComposer({ quote, draft, onSubmit, onClose, onCan
   onClose(): void;
   /** The Cancel button, where it does more than close. */
   onCancel?(): void;
+  /** Asks for a decision on the passage instead; left out for someone who may not. */
+  onAskDecision?(): void;
   /** Who @ offers: the project's people (none without accounts). */
   people?: Person[];
 }) {
@@ -97,6 +99,12 @@ export default function CommentComposer({ quote, draft, onSubmit, onClose, onCan
         ) : (
           <button className="btn btn--text btn--small composer__suggest" onClick={() => { setSuggestion(quote); setSuggesting(true); }} data-testid="comment-suggest-toggle">
             Suggest a replacement
+          </button>
+        )}
+
+        {onAskDecision && !body.trim() && !suggesting && (
+          <button className="btn btn--text btn--small composer__suggest" onClick={onAskDecision} data-testid="comment-ask-decision">
+            Ask for a decision instead
           </button>
         )}
 
