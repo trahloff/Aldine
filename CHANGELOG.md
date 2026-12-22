@@ -59,6 +59,18 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   focus on the first branch. Before the list had arrived it landed on
   **New branch**, so Enter started one. When a co-author deletes the branch
   that has focus, focus stays in the menu.
+- A comment thread of more than eight replies folds the ones older than 14 days
+  behind **Show 36 earlier replies**. Its four newest replies always show, and
+  so does everything from the first reply that mentions you. A thread opened
+  from an email or from Home is not folded.
+- Names in the file tree stay readable however deep the folder is: past the
+  fifth level the indent takes full steps only while the sidebar has room for
+  them, then small ones.
+- Tabs of files named alike can be told apart when the strip is full: a tab
+  gives up the beginning it shares (`c…alpha`, `c…beta`), and files of one
+  name keep the part of their folder that differs.
+- Share with many people keeps its title, the invite field and **Done** in
+  place while the list scrolls, also on a phone with the keyboard open.
 
 ## [1.28.1] — 2026-12-22
 

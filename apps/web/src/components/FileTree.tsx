@@ -5,7 +5,7 @@ import Panel from './Panel';
 import { useDialogs } from './Dialogs';
 import { MenuButton, useContextMenu, type MenuEntry } from './Menu';
 import { useToast } from './Toast';
-import { buildTree, entryPathError, filesIn, hiddenCount, holdsOnlyKeep, moveTarget, normalizeEntryPath, sourceTree, treeKey, typeaheadRow, visibleRows, withTexExtension, within, type TreeNode } from '../util/fileTree';
+import { buildTree, entryPathError, filesIn, hiddenCount, holdsOnlyKeep, moveTarget, normalizeEntryPath, rowIndent, sourceTree, treeKey, typeaheadRow, visibleRows, withTexExtension, within, type TreeNode } from '../util/fileTree';
 import { dropRoots, gatherDrop, pickedFolder, runPool, toBase64, type DropRoot, type Picked } from '../util/upload';
 import { safeStorage } from '../util/safeStorage';
 
@@ -778,13 +778,13 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
   /** A row being named: the icon and indent of the row it makes or renames, the name a borderless field. */
   const editRow = (depth: number, icon: ReactNode, field: ReactNode, error: string | null, errorTestId: string, prefix?: string) => (
     <div className="tree__new">
-      <div className={`tree__item tree__item--editing${error ? ' tree__item--invalid' : ''}`} style={{ paddingLeft: 8 + depth * 18 }}>
+      <div className={`tree__item tree__item--editing${error ? ' tree__item--invalid' : ''}`} style={{ paddingLeft: rowIndent(depth) }}>
         <span className="tree__chevron" />
         <span className="tree__icon">{icon}</span>
         {prefix && <span className="tree__prefix">{prefix}</span>}
         {field}
       </div>
-      {error && <p id={errorId} className="tree__error" style={{ paddingLeft: 8 + depth * 18 + 40 }} role="alert" data-testid={errorTestId}>{error}</p>}
+      {error && <p id={errorId} className="tree__error" style={{ paddingLeft: rowIndent(depth, 40) }} role="alert" data-testid={errorTestId}>{error}</p>}
     </div>
   );
   const nameInput = (depth: number) => adding && editRow(
@@ -838,9 +838,7 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
   );
 
   const renderNode = (node: TreeNode, depth: number, pos: number, size: number): JSX.Element => {
-    // one level is the chevron plus the gap, so a child's chevron sits under
-    // its folder's icon
-    const pad = 8 + depth * 18;
+    const pad = rowIndent(depth);
     if (node.type === 'dir') {
       const open = isOpen(node.path);
       const inputHere = !!adding && open && inputDir === node.path;
@@ -866,7 +864,7 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
               {node.children.length
                 ? node.children.map((c, i) => renderNode(c, depth + 1, i + 1, node.children.length))
                 : !inputHere && (
-                  <div className="tree__empty" style={{ paddingLeft: pad + 36 }} data-testid={`dir-empty-${node.path}`} {...dropTarget(node.path)}>
+                  <div className="tree__empty" style={{ paddingLeft: rowIndent(depth, 36) }} data-testid={`dir-empty-${node.path}`} {...dropTarget(node.path)}>
                     {holdsOnlyKeep(files, node.path) ? 'Empty folder' : 'No source files'}
                   </div>
                 )}

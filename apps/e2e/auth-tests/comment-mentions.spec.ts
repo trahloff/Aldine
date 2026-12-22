@@ -1,4 +1,5 @@
 import { test, expect } from '../fixtures';
+import { openSidebarTab } from '../tests/helpers';
 
 /**
  * @mentions and assignment on review comments: a collaborator types @ in the
@@ -128,6 +129,25 @@ test('mention someone with @, assign them the thread, and they find it under For
     await reply.press('Tab');
     await reply.press('Enter');
     await expect(adaPanel.locator('.review__reply .mention')).toHaveText('@Bea Reviewer', { timeout: 10_000 });
+
+    // ---- a long, old thread folds up to the reply that mentions its reader ----
+    for (let i = 1; i <= 20; i++) expect((await bea.page.request.post(`/api/projects/${proj.id}/comments/${thread.id}/reply`, { data: { body: i === 7 ? `Old ${i} @Ada Lovelace` : `Old ${i}`, mentions: i === 7 ? [me.id] : [] } })).ok()).toBeTruthy();
+    for (const { page: reader, hidden } of [{ page: ada.page, hidden: 7 }, { page: bea.page, hidden: 0 }]) {
+      await reader.route(/\/api\/projects\/[^/]+\/comments\?/, async (route) => {
+        const response = await route.fetch();
+        const comments = await response.json();
+        for (const c of comments) for (const r of c.replies) r.createdAt = new Date(Date.now() - 15 * 86_400_000).toISOString();
+        await route.fulfill({ response, json: comments });
+      });
+      await reader.goto(`/p/${proj.id}`);
+      await openSidebarTab(reader, 'review');
+      await expect(reader.getByTestId(`comment-${thread.id}`).locator('.review__reply').last()).toContainText('Old 20');
+      // the first reply mentions Bea, so nothing folds for them
+      const fold = reader.getByTestId(`replies-fold-${thread.id}`);
+      if (hidden) await expect(fold).toHaveText(`Show ${hidden} earlier replies`);
+      else await expect(fold).toHaveCount(0);
+    }
+    await ada.page.unroute(/\/api\/projects\/[^/]+\/comments\?/);
 
     // resolved, it no longer waits on anyone
     await adaPanel.getByTestId(`resolve-${thread.id}`).click();
