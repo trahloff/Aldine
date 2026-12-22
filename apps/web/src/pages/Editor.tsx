@@ -2281,10 +2281,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     refreshProject: loadProject,
     compile: doCompile,
     toast,
-    // unfolded for this visit only; a phone's sidebar is an overlay over the code
+    // unfolded for this visit only
     showPanel: (panelId: string, reveal = true) => {
       setTab(panelId);
-      if (reveal && !window.matchMedia(PHONE).matches) setSidebarHidden(false);
+      if (reveal) setSidebarHidden(false);
     },
     confirm: (o: PluginConfirm) => dialogs.confirm(o),
   }), [id, branch, activeFile, compile.result, compile.trigger, compile.startedAt, insertAtCursor, insertCitation, loadFiles, loadProject, doCompile, toast, dialogs]);
@@ -2553,12 +2553,21 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // Errors from a run auto-typeset made while you type fold to the header.
   const [fold, setFold] = useState<ErrorsFold & { result: CompileResult | null }>({ ...NO_ERRORS, result: null });
   if (fold.result !== compile.result) setFold({ ...errorsFoldAfter(fold, compile.trigger ?? 'user', runErrorKeys(compile.result)), result: compile.result });
-  const problemsExpanded = problemsFoldable ? (layoutOnly ? layoutOpen : problemsOpen) : fold.open;
+  /** A phone on its side: the switch fits in the toolbar's middle. */
+  const phoneWide = phone && winWidth > 640;
+  // Held sideways a phone has room for the text or the list, not both: there
+  // the list starts as its header. Opened, it stays open from run to run,
+  // until the person closes it or a run leaves no problems.
+  const [wideOpen, setWideOpen] = useState(false);
+  if (wideOpen && compile.result && !compile.result.stopped && !showErrors) setWideOpen(false);
+  const problemsExpanded = phoneWide ? wideOpen : problemsFoldable ? (layoutOnly ? layoutOpen : problemsOpen) : fold.open;
+  const toggleWide = () => setWideOpen((o) => !o);
   /** The sidebar shows the open file's Outline, which Visual's Contents menu would repeat. */
   const outlineShown = !phone && !sidebarHidden && tab === 'files' && outlineOpen && !!outline?.entries.length;
   /** A problem's card in the text asked for the list: it opens, at that line's row. */
   const showProblems = (line: number) => {
-    if (problemsFoldable) { if (!layoutOnly && !problemsOpen) toggleProblems(); }
+    if (phoneWide) setWideOpen(true);
+    else if (problemsFoldable) { if (!layoutOnly && !problemsOpen) toggleProblems(); }
     else setFold((f) => ({ ...f, open: true }));
     requestAnimationFrame(() => {
       const panel = document.querySelector<HTMLElement>('[data-testid="errors-panel"]');
@@ -2629,8 +2638,6 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       ]}
     />
   );
-  /** A phone on its side: the switch fits in the toolbar's middle. */
-  const phoneWide = phone && winWidth > 640;
   const openThreads = comments.filter((c) => !c.resolved).length;
   /** The pill is not drawn on a phone; its menu still hangs under the toolbar. */
   const drawerKeys = (e: React.KeyboardEvent<HTMLElement>) => {
@@ -3515,11 +3522,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               <div ref={problemsRef} className={`errors${problemsExpanded ? '' : ' errors--folded'}${problemsHeight != null ? ' errors--sized' : ''}`} data-testid="errors-panel" data-open={problemsExpanded ? 'true' : 'false'} style={problemsHeight != null ? { '--errors-h': `${problemsClamp(problemsHeight)}px` } as CSSProperties : undefined}>
                 <div className="errors__head">
                   {problemsFoldable ? (warnCount > 0 || layoutOnly ? (
-                    <button className="errors__toggle" onClick={layoutOnly ? toggleLayout : toggleProblems} aria-expanded={problemsExpanded} data-testid="problems-toggle">
+                    <button className="errors__toggle" onClick={phoneWide ? toggleWide : layoutOnly ? toggleLayout : toggleProblems} aria-expanded={problemsExpanded} data-testid="problems-toggle">
                       {chev(problemsExpanded)}{label}
                     </button>
                   ) : <span>{label}</span>) : (
-                    <button className="errors__toggle" onClick={() => setFold((f) => ({ ...toggleErrors(f), result: f.result }))} aria-expanded={problemsExpanded} data-testid="errors-toggle">
+                    <button className="errors__toggle" onClick={phoneWide ? toggleWide : () => setFold((f) => ({ ...toggleErrors(f), result: f.result }))} aria-expanded={problemsExpanded} data-testid="errors-toggle">
                       {chev(problemsExpanded)}{label}
                     </button>
                   )}

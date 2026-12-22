@@ -438,6 +438,23 @@ test.describe('keyboard flow', () => {
     } finally { await cleanup(request, id); }
   });
 
+  test('with reduced motion a menu opened by key takes focus, and Escape closes it', async ({ page, request }) => {
+    const id = await seed(request, 'Keys Reduced Motion');
+    try {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await openProject(page, id);
+      const pill = page.getByTestId('branch-menu');
+      await pill.focus();
+      await page.keyboard.press('ArrowDown');
+      await expect(page.getByTestId('branch-main')).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menu', { name: 'Branches' })).toBeHidden();
+      await expect(pill).toBeFocused();
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
   test('the branch menu: the shared menu keys, merge and delete by Right arrow, a bad name said under its field', async ({ page, request }) => {
     const id = await seed(request, 'Keys Branches');
     try {

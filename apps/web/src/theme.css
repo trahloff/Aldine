@@ -101,6 +101,12 @@
   --space-5: 24px;
   --space-6: 32px;
   --space-7: 48px;
+  /* What a notch or a rounded corner takes at the sides (a phone held
+     sideways); 0 everywhere else. -x is the wider side, for bars and margins
+     that stay symmetrical. */
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-x: max(var(--safe-l), var(--safe-r));
   /* the inset of the toolbar, the pane headers and the panel headers */
   --bar-inset: 12px;
   --pane-head-h: 34px;
@@ -325,7 +331,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
    (a tablet, a phone on its side) controls drawn at 36px whose ::after
    (app.css) makes them 44px to a finger. */
 @media (pointer: coarse) {
-  :root { --toolbar-h: 52px; }
+  :root {
+    --toolbar-h: 52px;
+    /* a 44px target and the rule under it */
+    --pane-bar-h: 45px;
+  }
 }
 @media (pointer: coarse) and (min-width: 641px) {
   :root { --control-h: 36px; }
