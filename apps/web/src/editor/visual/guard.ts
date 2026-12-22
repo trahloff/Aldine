@@ -566,7 +566,7 @@ function beforeComposition(view: EditorView): boolean {
   if (state.field(atomicField, false) === undefined || state.readOnly) return false;
   const sel = state.selection;
   if (sel.ranges.length !== 1 || !touchesHidden(state, sel.main)) return false;
-  view.dispatch(state.update({ changes: { from: sel.main.from, to: sel.main.to }, selection: { anchor: sel.main.from }, userEvent: 'delete.selection' }));
+  view.dispatch(state.update({ changes: { from: sel.main.from, to: sel.main.to }, selection: { anchor: sel.main.from }, userEvent: 'delete.selection.inner' }));
   const st = view.state;
   const at = st.selection.main.head;
   if (!drawnAt(st, at)) {
@@ -620,7 +620,7 @@ function atCompositionStart(view: EditorView): void {
   }
   if (sel.ranges.length !== 1 || !touchesHidden(state, sel.main)) return;
   const { from, to } = sel.main;
-  const del = state.update({ changes: { from, to }, selection: { anchor: from }, userEvent: 'delete.selection' });
+  const del = state.update({ changes: { from, to }, selection: { anchor: from }, userEvent: 'delete.selection.inner' });
   const spans: Range[] = [];
   let inserts = false;
   del.changes.iterChanges((a, b, _c, _d, text) => { if (text.length) inserts = true; if (b > a) spans.push({ from: a, to: b }); });
@@ -839,13 +839,13 @@ function exempt(tr: Transaction): boolean {
  * hidden \begin's name among them) and a widget's own edit (inside its
  * construct) are left out of the invariant as well.
  */
-function fullyExempt(tr: Transaction): boolean {
+export function fullyExempt(tr: Transaction): boolean {
   if (!tr.docChanged || tr.annotation(structureAware) || remote(tr)) return true;
   if (tr.isUserEvent('undo') || tr.isUserEvent('redo')) return true;
   return tr.startState.field(atomicField, false) === undefined;
 }
 
-const composing = (tr: Transaction) => tr.isUserEvent('input.type.compose');
+export const composing = (tr: Transaction) => tr.isUserEvent('input.type.compose');
 
 /** Typing, pasting, dropping and deleting: reshaped by structGuard and filtered part by part. */
 function typingLike(tr: Transaction): boolean {
@@ -1048,14 +1048,14 @@ export const structWhole = EditorState.transactionFilter.of((tr) => {
   const c0 = changes[0];
   if (changes.length === 1 && sel.ranges.length === 1 && !sel.main.empty && c0.to === sel.main.to && c0.from < sel.main.from && c0.from >= state.doc.lineAt(sel.main.from).from && !crossedPreamble(state)) {
     // a completion: it replaces its word before the selection and the selection; the selection goes as Backspace takes it
-    const del = state.update({ changes: { from: sel.main.from, to: sel.main.to }, selection: { anchor: sel.main.from }, userEvent: 'delete.selection' });
+    const del = state.update({ changes: { from: sel.main.from, to: sel.main.to }, selection: { anchor: sel.main.from }, userEvent: 'delete.selection.inner' });
     const parts: ChangeSpec[] = [{ from: c0.from, to: sel.main.from, insert: c0.insert }];
     del.changes.iterChanges((a, b, _c, _d, text) => parts.push({ from: a, to: b, insert: text }));
     const cs = state.changes(parts);
     return { changes: cs, selection: { anchor: cs.mapPos(sel.main.from, -1) }, scrollIntoView: true, userEvent: tr.annotation(Transaction.userEvent), annotations: structureAware.of(true) };
   }
   if (changes.length === 1 && sel.ranges.length === 1 && !sel.main.empty && changes[0].from === sel.main.from && changes[0].to === sel.main.to) {
-    const typed = state.update({ changes: changes[0], selection: { anchor: sel.main.from + changes[0].insert.length }, userEvent: 'input.type', scrollIntoView: true });
+    const typed = state.update({ changes: changes[0], selection: { anchor: sel.main.from + changes[0].insert.length }, userEvent: 'input.type.inner', scrollIntoView: true });
     return { changes: typed.changes, selection: typed.selection, scrollIntoView: true, userEvent: 'input.type', annotations: structureAware.of(true) };
   }
   return [];

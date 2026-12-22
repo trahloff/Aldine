@@ -32,6 +32,7 @@ import { diagnosticBars } from '../diagnostics';
 import { resultKey } from './resultCommand';
 import { preambleInfo, titleInfo, visualJoin, joinableBreak } from './structure';
 import { commentKeepingStructure, composeRepair, edgeInput, endBeforeTag, indentKeepingStructure, insidePreamble, settleCaret, structCompose, structCut, structEdgeAt, structGuard, structInvariant, structProtect, structStop, structType, structWhole, preambleCaret } from './guard';
+import { halfGuard, halfNotice } from './halves';
 
 /** Problem bars: a problem inside a construct drawn whole is marked at the construct's first line. */
 const problemBars = diagnosticBars((state, pos) => {
@@ -447,7 +448,7 @@ export function visualExtensions(deps: VisualDeps): Extension {
     deps.undoManager ? undoBoundary.of(() => deps.undoManager!.stopCapturing()) : [],
     // after atomicField: a mark of lower precedence than a widget wraps it
     pickedConstructs, peerOutlines(deps.awareness),
-    commentRangesField, suggestField, rangeTracker, headingCloserStop, itemMarkerStop, composeRepair, structProtect, structWhole, structInvariant, preambleCaret, structStop, structGuard, structCut, structCompose, structType, edgeInput, structFocus, structClick, controlWordGap,
+    commentRangesField, suggestField, rangeTracker, headingCloserStop, itemMarkerStop, composeRepair, halfGuard, halfNotice, structProtect, structWhole, structInvariant, preambleCaret, structStop, structGuard, structCut, structCompose, structType, edgeInput, structFocus, structClick, controlWordGap,
     Prec.high(keymap.of([
       // elsewhere, and in a formula that only edits as source, Mod-Enter keeps its usual meaning
       { key: 'Mod-Enter', run: (view) => openAtCursor(view) === 'opened' || openStructure(view) },
