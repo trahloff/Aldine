@@ -8,6 +8,8 @@ export interface ConfirmOptions {
   confirmLabel: string;
   /** Names the way out, "Cancel" unless set. */
   cancelLabel?: string;
+  /** The way out was clicked, where that means more than Escape or a click outside. */
+  onCancelButton?(): void;
   /** The action destroys something or cannot be taken back: the button is
    *  red and the way out has the focus, so Enter takes that. Otherwise Enter
    *  takes the action, as the blue button promises. */
@@ -58,18 +60,21 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState<Open | null>(null);
   const [text, setText] = useState('');
   const confirmRef = useRef<HTMLButtonElement>(null);
-  const api = useRef<Dialogs>({
-    confirm: (o) => new Promise<boolean>((done) => setOpen({ kind: 'confirm', o, done })),
-    prompt: (o) => new Promise<string | null>((done) => { setText(o.value ?? ''); setOpen({ kind: 'prompt', o, done }); }),
-  });
-
-  const cancel = useCallback(() => {
+  /** Shows `next` (null: nothing). The dialog on screen, if any, is answered
+   *  as by Escape: its caller would otherwise wait for ever. */
+  const show = useCallback((next: Open | null) => {
     setOpen((cur) => {
       if (cur?.kind === 'confirm') cur.done(false);
       else cur?.done(null);
-      return null;
+      return next;
     });
   }, []);
+  const api = useRef<Dialogs>({
+    confirm: (o) => new Promise<boolean>((done) => show({ kind: 'confirm', o, done })),
+    prompt: (o) => new Promise<string | null>((done) => { setText(o.value ?? ''); show({ kind: 'prompt', o, done }); }),
+  });
+
+  const cancel = useCallback(() => show(null), [show]);
   const accept = () => {
     if (!open) return;
     if (open.kind === 'confirm') open.done(true);
@@ -103,7 +108,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
               />
             )}
             <div className="modal__row">
-              <button type="button" className="btn" onClick={cancel} data-testid="dialog-cancel">{(open.kind === 'confirm' && open.o.cancelLabel) || 'Cancel'}</button>
+              <button type="button" className="btn" onClick={() => { if (open.kind === 'confirm') open.o.onCancelButton?.(); cancel(); }} data-testid="dialog-cancel">{(open.kind === 'confirm' && open.o.cancelLabel) || 'Cancel'}</button>
               <button
                 ref={confirmRef}
                 type="submit"

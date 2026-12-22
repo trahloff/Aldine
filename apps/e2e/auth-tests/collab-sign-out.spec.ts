@@ -18,7 +18,7 @@ test('signing out closes the collab socket of that session', async ({ page, requ
   const sockets: import('@playwright/test').WebSocket[] = [];
   page.on('websocket', (ws) => { if (ws.url().includes('/collab')) sockets.push(ws); });
   await page.goto(`${baseURL}/p/${id}`);
-  await expect(page.getByTestId('editor-shell')).toBeVisible();
+  await expect(page.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true');
   await page.locator('.cm-content').click();
   await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.type(' BEFORE-SIGN-OUT');

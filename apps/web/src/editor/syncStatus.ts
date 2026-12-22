@@ -25,7 +25,7 @@ export type SyncPhase = 'connecting' | 'saved' | 'saving' | 'offline';
 export const SAVE_GRACE_MS = 1000;
 
 export function syncPhase(s: SyncState): SyncPhase {
-  if (!s.loaded) return s.online ? 'connecting' : 'offline';
+  if (!s.loaded) return s.online && !s.unsynced ? 'connecting' : 'offline';
   // A socket the network dropped can look connected for a while yet: the
   // browser saying it is offline counts as much as the socket closing.
   if (!s.connected || !s.online) return 'offline';
@@ -38,7 +38,7 @@ export function syncLabel(s: SyncState): { phase: SyncPhase; text: string; title
   if (phase === 'connecting') return { phase, text: 'Connecting…', title: 'Loading the file from the server. You can edit it once it has loaded.' };
   if (phase === 'saved') return { phase, text: 'Saved', title: 'Every edit made here is on the server.' };
   if (phase === 'saving') return { phase, text: 'Saving…', title: 'Sending your latest edits to the server.' };
-  if (!s.loaded) return { phase, text: 'Offline', title: 'The file opens for editing once the connection is back.' };
+  if (!s.loaded && !s.unsynced) return { phase, text: 'Offline', title: 'The file opens for editing once the connection is back.' };
   // An edit on its way over a socket that still works (a server on this
   // machine while the network is down) is not one waiting for the connection.
   if (s.unsynced && (s.stale || !s.connected)) {

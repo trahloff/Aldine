@@ -1,7 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import * as Y from 'yjs';
 import { Text } from '@codemirror/state';
-import { createDocCache, textChanges, type Parkable } from '../docCache';
+import { createDocCache, SENT_GRACE_MS, sameFile, textChanges, type Parkable } from '../docCache';
 import { makeSpotStore } from '../fileSpots';
 import { makeSafeStore } from '../../util/safeStorage';
 
@@ -19,11 +19,14 @@ function memory() {
 
 type Fake = Parkable & {
   destroyed: boolean;
+  unsent: boolean;
+  paused: number;
+  resumed: number;
   stops: number;
   local: unknown;
   emit(event: string, ...args: unknown[]): void;
   listening(): number;
-  provider: Parkable['provider'] & { isSynced: boolean; status: string };
+  provider: Parkable['provider'] & { isSynced: boolean; status: string; authorizedScope?: string };
 };
 
 function fakeDoc(name: string, text = ''): Fake {
@@ -35,6 +38,12 @@ function fakeDoc(name: string, text = ''): Fake {
     name,
     ytext,
     destroyed: false,
+    unsent: false,
+    paused: 0,
+    resumed: 0,
+    hasUnsent: () => doc.unsent,
+    pause() { doc.paused++; },
+    resume() { doc.resumed++; },
     stops: 0,
     local: {},
     provider: {
@@ -145,6 +154,84 @@ describe('the docs kept for files left earlier', () => {
     expect(a.destroyed).toBe(false);
   });
 
+  const cutWithEdits = (cache: ReturnType<typeof setup>['cache'], name: string) => {
+    const d = cache.open(name) as Fake;
+    d.unsent = true;
+    d.provider.isSynced = false;
+    d.provider.status = 'connecting';
+    return d;
+  };
+  const connected = (d: Fake) => {
+    d.provider.isSynced = true;
+    d.provider.status = 'connected';
+    d.emit('status', { status: 'connected' });
+  };
+
+  it('wait, however many, while they hold edits the server lacks, and close once it has them', () => {
+    vi.useFakeTimers();
+    try {
+      const { cache } = setup(1);
+      const docs = Array.from({ length: 10 }, (_, i) => {
+        const d = cutWithEdits(cache, `p::main::${i}.tex`);
+        cache.park(d);
+        return d;
+      });
+      cache.closeParked((name) => name.startsWith('p::draft::'));
+      expect(cache.waiting()).toHaveLength(10);
+      expect(docs.every((d) => d.paused === 1 && !d.resumed && !d.destroyed)).toBe(true); // none connects by itself
+      for (const d of docs) {
+        const w = cache.waiting().find((x) => x.name === d.name)!;
+        w.deliver();
+        w.deliver();
+        expect(d.resumed).toBe(1);
+        connected(d);
+        d.unsent = false;
+        d.emit('unsyncedChanges', 0);
+      }
+      expect(docs.some((d) => d.destroyed)).toBe(false);
+      vi.advanceTimersByTime(SENT_GRACE_MS);
+      expect(docs.every((d) => d.destroyed && d.listening() === 0)).toBe(true);
+      expect(cache.parkedNames()).toEqual([]);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('go back to waiting when the connection does not come up, drops again or allows no edits', () => {
+    vi.useFakeTimers();
+    try {
+      const { cache } = setup();
+      const a = cutWithEdits(cache, 'a');
+      cache.park(a);
+      cache.waiting()[0].deliver();
+      a.emit('status', { status: 'connecting' });
+      expect(cache.waiting()).toEqual([]);
+      vi.advanceTimersByTime(15_000);
+      expect(cache.waiting()).toHaveLength(1);
+      cache.waiting()[0].deliver();
+      connected(a);
+      a.emit('status', { status: 'disconnected' });
+      expect(cache.waiting()).toMatchObject([{ name: 'a', refused: false }]);
+      cache.waiting()[0].deliver();
+      a.provider.authorizedScope = 'readonly';
+      a.emit('authenticated');
+      expect(cache.waiting()[0].refused).toBe(true);
+      cache.waiting()[0].discard();
+      expect(a.destroyed).toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('go on waiting when their file is opened again, and close with the page, edits or not', () => {
+    const { cache } = setup();
+    const a = cutWithEdits(cache, 'a');
+    cache.park(a);
+    const again = cache.open('a') as Fake;
+    expect(again).not.toBe(a); // the pane would connect it without asking whether the file is the same
+    expect(a.resumed).toBe(0);
+    cache.park(again);
+    expect(cache.open('a')).toBe(again);
+    cache.closeParked(() => false, true);
+    expect(a.destroyed).toBe(true);
+  });
+
   it('close the ones a file listing no longer has', () => {
     const { cache, doc } = setup();
     visit(cache, ['p::main::a.tex', 'p::main::b.tex', 'p::draft::a.tex', 'p::main::c.tex']);
@@ -167,6 +254,37 @@ describe('the docs kept for files left earlier', () => {
     Y.applyUpdate(doc('a').ytext.doc!, Y.encodeStateAsUpdate(remote));
     expect(doc('a').ytext.toString()).toBe('zero one three four five');
     expect(spots.get('a')).toEqual({ anchor: 9, head: 14, top: 9, margin: -3 });
+  });
+});
+
+describe('sameFile', () => {
+  const doc = (text = '', from?: Y.Doc) => {
+    const d = new Y.Doc();
+    if (from) Y.applyUpdate(d, Y.encodeStateAsUpdate(from));
+    if (text) d.getText('content').insert(0, text);
+    return d;
+  };
+  it('holds for a doc loaded from the server’s, edited on either side since', () => {
+    const server = doc('one');
+    const mine = doc('mine ', server);
+    server.getText('content').delete(0, 1);
+    expect(sameFile(server, mine)).toBe(true);
+  });
+  it('does not hold for a file made again under its name, with the same text or with none', () => {
+    const mine = doc('mine ', doc('one'));
+    expect(sameFile(doc('one'), mine)).toBe(false);
+    expect(sameFile(doc(), mine)).toBe(false);
+  });
+  it('does not hold once the text these edits were made in is replaced, on the old history too', () => {
+    const server = doc('A long first paragraph.');
+    const mine = doc('mine ', server);
+    server.getText('content').delete(1, 20);
+    server.getText('content').insert(1, 'nother file');
+    expect(sameFile(server, mine)).toBe(false);
+  });
+  it('holds for edits to an empty file that is still empty, not once someone else has filled it', () => {
+    expect(sameFile(doc(), doc('mine', doc()))).toBe(true);
+    expect(sameFile(doc('theirs'), doc('mine', doc()))).toBe(false);
   });
 });
 

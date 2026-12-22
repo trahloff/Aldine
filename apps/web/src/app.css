@@ -991,6 +991,8 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 /* Whether the open file's edits are on the server (components/SyncStatus.tsx):
    quiet text while they are, a warning pill when the connection is gone. */
 .sync-status { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-weight: 500; color: var(--text-3); white-space: nowrap; }
+button.sync-status { border: 0; font-size: inherit; cursor: pointer; }
+.sync-status + .sync-status { margin-left: 8px; }
 .sync-status--saving { color: var(--text-2); }
 .sync-status--offline { padding: 1px 8px; border-radius: var(--radius-pill); color: var(--warn-text); background: var(--warn-soft); font-weight: 600; }
 
@@ -1899,6 +1901,12 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .code-pane { flex: 1; min-height: 0; overflow: hidden; position: relative; --line-pad: var(--space-3); }
 .code-pane .cm-editor { height: 100%; font-size: var(--text-code); line-height: var(--lh-code); }
 .code-pane .cm-editor.cm-focused { outline: none; }
+/* Until the file has loaded the editor is empty and takes no typing: no caret, and it says so once that takes a while. */
+.code-pane[aria-busy] .cm-content { caret-color: transparent !important; }
+.code-pane[aria-busy] :is(.cm-cursorLayer, .cm-gutters) { visibility: hidden; }
+.code-pane[aria-busy] .cm-activeLine { background: transparent; }
+.code-pane[aria-busy]::after { content: 'Loading…'; position: absolute; inset: 40% 0 auto; text-align: center; color: var(--text-2); pointer-events: none; animation: fade-only 150ms 500ms backwards; }
+.code-pane__held { position: absolute; inset: 0; z-index: 1; margin: 0; padding: var(--space-3); overflow: auto; white-space: pre-wrap; background: var(--bg-panel); color: var(--text-2); font-family: var(--font-mono); font-size: var(--text-code); line-height: var(--lh-code); }
 .code-pane .cm-scroller { font-family: var(--font-mono); line-height: var(--lh-code); }
 /* the gutter is quiet: small tabular numbers, no rule, fold chevrons only
    under the pointer or where a block is folded */

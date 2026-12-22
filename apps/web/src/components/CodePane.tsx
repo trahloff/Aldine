@@ -42,7 +42,7 @@ import { loadVim, vimIfLoaded, vimWrite } from '../editor/vim';
 import { diffGutter, setDiffBaseline, type DiffBaseline } from '../editor/diffGutter';
 import { splitLines } from '../editor/lineDiff';
 import { readOnlyDoc } from '../editor/readOnly';
-import { openDoc, parkDoc } from '../editor/docCache';
+import { offeredTexts, openDoc, parkDoc, unsentTexts, waitingDocs } from '../editor/docCache';
 import { captureSpot, clampSpot, fileSpots, spotScroll, spotSelection } from '../editor/fileSpots';
 import { jumpEffects, jumpHold } from '../editor/jumpHold';
 import { titleBlockJump } from '../editor/titleBlock';
@@ -918,14 +918,43 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     // A kept doc is synced already: it opens without the load gate.
     let gated = !provider.isSynced;
     if (!gated) view.dom.parentElement?.setAttribute('data-loaded', 'true');
-    const sync = watchSync(provider, ydoc, (s) => {
+    else view.dom.parentElement?.setAttribute('aria-busy', 'true');
+    // Back on a file whose edits still wait: their text to read, outside the
+    // editor, so that nothing of it can end up in the document that loads.
+    const held = gated && waitingDocs().find((d) => d.name === docName);
+    const heldText = held ? document.createElement('pre') : null;
+    if (held && heldText) {
+      heldText.className = 'code-pane__held';
+      heldText.tabIndex = 0;
+      heldText.dataset.testid = 'held-text';
+      heldText.setAttribute('aria-label', `Your version of ${filePath}, not saved yet`);
+      heldText.textContent = held.ytext.toString();
+      view.dom.parentElement?.append(heldText);
+    }
+    // It stays until it is in the document that loaded, or was asked about.
+    const holding = () => !!held && !offeredTexts.has(held.ytext) && unsentTexts().some((d) => d.ytext === held.ytext);
+    let last: SyncState | null = null;
+    const onSyncState = (state: SyncState) => {
+      last = state;
+      const s = gated && holding() ? { ...state, loaded: false } : state;
       if (gated && s.loaded) {
         gated = false;
         view.dispatch({ effects: loadGate.reconfigure([]) });
         view.dom.parentElement?.setAttribute('data-loaded', 'true');
+        view.dom.parentElement?.removeAttribute('aria-busy');
+        heldText?.remove();
       }
       cbRef.current.onSync?.(s);
-    });
+    };
+    const sync = watchSync(provider, ydoc, onSyncState);
+    let freeFor = 0;
+    const heldTimer = held ? setInterval(() => {
+      freeFor = holding() ? 0 : freeFor + 1;
+      // one round more: the text comes over another socket than its confirmation
+      if (freeFor < 2) return;
+      clearInterval(heldTimer);
+      if (last) onSyncState(last);
+    }, 200) : undefined;
 
     return () => {
       window.removeEventListener('focus', onWindowFocus);
@@ -943,6 +972,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       provider.off('close', onClosed);
       provider.off('authenticated', onAuthed);
       sync.dispose();
+      clearInterval(heldTimer);
       providerRef.current = null;
       awareness.off('change', reportUsers);
       awareness.off('change', reportWait);
