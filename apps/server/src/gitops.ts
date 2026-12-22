@@ -1386,47 +1386,63 @@ export async function headCommit(id: string): Promise<string> {
 // on every call, so a local commit shows at once.
 const STATUS_REF = 'refs/aldine/remote-status';
 const REMOTE_STATUS_TTL_MS = Number(process.env.REMOTE_STATUS_TTL_MS ?? 30_000);
-const statusFetches = new Map<string, { at: number; done: Promise<void> }>();
+const statusFetches = new Map<string, { at: number; done: Promise<void>; ok?: true }>();
 
 /** Drop cached fetches for a project: its remote moved under us (push, pull, reset). */
 export function forgetRemoteStatus(id: string): void {
   for (const k of statusFetches.keys()) if (k.startsWith(`${id}\0`)) statusFetches.delete(k);
 }
 
-/** How many commits local `main` is ahead/behind the remote branch (fetches at most once per TTL). */
-export async function remoteStatus(id: string, remoteBranch: string, tokenUrl: string): Promise<{ ahead: number; behind: number }> {
+/** How many commits local `main` is ahead/behind the remote branch (fetches at most once per TTL).
+ *  `sharedMs`: a fetch that worked within that time serves, whoever's token it used. */
+export async function remoteStatus(id: string, remoteBranch: string, tokenUrl: string, { sharedMs = 0 }: { sharedMs?: number } = {}): Promise<{ ahead: number; behind: number }> {
   if (!BRANCH_RE.test(remoteBranch)) throw new Error('bad branch name');
+  const shared = sharedMs > 0 && [...statusFetches].some(([k, f]) => k.startsWith(`${id}\0${remoteBranch}\0`) && f.ok && Date.now() - f.at <= sharedMs);
+  if (!shared) await fetchStatus(id, remoteBranch, tokenUrl, REMOTE_STATUS_TTL_MS);
+  return countStatus(id);
+}
+
+/** Fetch now, whatever is cached, and say where both sides stand. `tip` is
+ *  the remote branch's commit, in this repository from here on. */
+export async function pollRemote(id: string, remoteBranch: string, tokenUrl: string): Promise<{ ahead: number; behind: number; tip: string; head: string }> {
+  if (!BRANCH_RE.test(remoteBranch)) throw new Error('bad branch name');
+  await fetchStatus(id, remoteBranch, tokenUrl, 0);
   const g = git(repoDir(id));
-  const key = `${id}\0${remoteBranch}\0${tokenUrl}`;
-  let f = statusFetches.get(key);
-  if (!f || Date.now() - f.at > REMOTE_STATUS_TTL_MS) {
-    f = { at: Date.now(), done: scrubbed(async () => (await remoteGit(repoDir(id), tokenUrl)).raw(['fetch', '--no-write-fetch-head', tokenUrl, `+refs/heads/${remoteBranch}:${STATUS_REF}`])).then(() => {}) };
-    statusFetches.set(key, f);
-    f.done.catch(() => { if (statusFetches.get(key) === f) statusFetches.delete(key); });
-  }
-  await f.done;
+  const tip = (await g.revparse([STATUS_REF])).trim();
+  return { ...(await countStatus(id)), tip, head: await branchHead(id, 'main') };
+}
+
+async function countStatus(id: string): Promise<{ ahead: number; behind: number }> {
+  const g = git(repoDir(id));
   const ahead = Number((await g.raw(['rev-list', '--count', `${STATUS_REF}..refs/heads/main`])).trim()) || 0;
   const behind = Number((await g.raw(['rev-list', '--count', `refs/heads/main..${STATUS_REF}`])).trim()) || 0;
   return { ahead, behind };
 }
 
-/** Discard all local changes and hard-reset local `main` to the remote branch. */
-/** Resolves to whether the files of `main` changed: a new head, or tracked
- *  edits the hard reset threw away (untracked files survive it). */
-export async function resetToRemote(id: string, remoteBranch: string, tokenUrl: string): Promise<boolean> {
-  return (await resetMain(id, remoteBranch, tokenUrl, null)).changed;
+async function fetchStatus(id: string, remoteBranch: string, tokenUrl: string, maxAgeMs: number): Promise<void> {
+  const key = `${id}\0${remoteBranch}\0${tokenUrl}`;
+  let f = statusFetches.get(key);
+  if (!f || Date.now() - f.at > maxAgeMs) {
+    f = { at: Date.now(), done: scrubbed(async () => (await remoteGit(repoDir(id), tokenUrl)).raw(['fetch', '--no-write-fetch-head', tokenUrl, `+refs/heads/${remoteBranch}:${STATUS_REF}`])).then(() => {}) };
+    const mine = f;
+    statusFetches.set(key, mine);
+    mine.done.then(() => { mine.ok = true; }, () => { if (statusFetches.get(key) === mine) statusFetches.delete(key); });
+  }
+  await f.done;
 }
 
-/**
- * resetToRemote that first saves `main` as a local branch named `keepAs`
- * (`keepAs-2`, `keepAs-3`… when taken), when main holds commits the remote
- * branch lacks. The branch is never pushed: it stays on this server, where
- * the branch menu lists it. `kept` is null when there was nothing to keep.
- * Uncommitted edits are not kept: commit them first.
- */
-export async function keepThenResetToRemote(id: string, remoteBranch: string, tokenUrl: string, keepAs: string): Promise<{ changed: boolean; kept: string | null }> {
-  if (!BRANCH_RE.test(keepAs) || keepAs.includes('..') || keepAs === 'main') throw new Error('bad branch name');
-  return resetMain(id, remoteBranch, tokenUrl, keepAs);
+/** Discard all local changes and hard-reset local `main` to the remote branch.
+ *  Resolves to whether the files of `main` changed: a new head, or tracked
+ *  edits the hard reset threw away (untracked files survive it). `record`
+ *  runs under the same lock: a pull waiting for it must find the link already
+ *  naming the new branch, or it merges the old one into it. */
+export async function resetToRemote(id: string, remoteBranch: string, tokenUrl: string, record?: () => Promise<void>): Promise<boolean> {
+  forgetRemoteStatus(id);
+  return withRepoLock(id, async () => {
+    const { changed } = await resetMainHeld(id, await fetchTipHeld(id, remoteBranch, tokenUrl), null);
+    await record?.();
+    return changed;
+  });
 }
 
 /** `base`, else `base-2`, `base-3`…: the first name neither a branch nor a
@@ -1438,29 +1454,32 @@ export async function freeBranchName(id: string, base: string): Promise<string> 
   return name;
 }
 
-async function resetMain(id: string, remoteBranch: string, tokenUrl: string, keepAs: string | null): Promise<{ changed: boolean; kept: string | null }> {
-  if (!BRANCH_RE.test(remoteBranch)) throw new Error('bad branch name');
-  forgetRemoteStatus(id);
-  return withRepoLock(id, async () => {
-    const g = git(repoDir(id));
-    await scrubbed(async () => (await remoteGit(repoDir(id), tokenUrl)).raw(['fetch', tokenUrl, remoteBranch]));
-    const head = () => g.raw(['rev-parse', '-q', '--verify', 'HEAD']).then((h) => h.trim(), () => '');
-    const before = await head();
-    let kept: string | null = null;
-    if (keepAs && before) {
-      const own = Number((await g.raw(['rev-list', '--count', 'FETCH_HEAD..refs/heads/main'])).trim()) || 0;
-      if (own > 0) {
-        kept = await freeBranchName(id, keepAs);
-        // With its worktree, like createBranch: file routes read the worktree and never add one.
-        const dir = branchDir(id, kept);
-        fs.mkdirSync(path.dirname(dir), { recursive: true });
-        await g.raw(['worktree', 'add', '-b', kept, dir, 'refs/heads/main']);
-      }
+/**
+ * Reset main to `tip`, first saving it as a local branch named `keepAs`
+ * (`keepAs-2`, `keepAs-3`… when taken) when it holds commits `tip` lacks. The
+ * branch is never pushed: it stays on this server, where the branch menu
+ * lists it. `kept` is null when there was nothing to keep. Uncommitted edits
+ * are not kept: commit them first.
+ */
+export async function resetMainHeld(id: string, tip: string, keepAs: string | null): Promise<{ changed: boolean; kept: string | null }> {
+  if (keepAs !== null && (!BRANCH_RE.test(keepAs) || keepAs.includes('..') || keepAs === 'main')) throw new Error('bad branch name');
+  const g = git(repoDir(id));
+  const head = () => g.raw(['rev-parse', '-q', '--verify', 'HEAD']).then((h) => h.trim(), () => '');
+  const before = await head();
+  let kept: string | null = null;
+  if (keepAs && before) {
+    const own = Number((await g.raw(['rev-list', '--count', `${tip}..refs/heads/main`])).trim()) || 0;
+    if (own > 0) {
+      kept = await freeBranchName(id, keepAs);
+      // With its worktree, like createBranch: file routes read the worktree and never add one.
+      const dir = branchDir(id, kept);
+      fs.mkdirSync(path.dirname(dir), { recursive: true });
+      await g.raw(['worktree', 'add', '-b', kept, dir, 'refs/heads/main']);
     }
-    const dirty = (await g.raw(['status', '--porcelain', '--untracked-files=no'])).trim() !== '';
-    await g.raw(['reset', '--hard', 'FETCH_HEAD']);
-    return { changed: dirty || (await head()) !== before, kept };
-  });
+  }
+  const dirty = (await g.raw(['status', '--porcelain', '--untracked-files=no'])).trim() !== '';
+  await g.raw(['reset', '--hard', tip]);
+  return { changed: dirty || (await head()) !== before, kept };
 }
 
 /**
@@ -1542,26 +1561,74 @@ export function combinedAuthors(raw: string): string[] {
   return out;
 }
 
-/** Pull (fetch + merge) the remote branch into local `main`. Reports conflicts. */
-export async function pullFromRemote(id: string, remoteBranch: string, tokenUrl: string): Promise<MergeResult> {
+/** Fetch the remote branch and return its commit. Callers hold the repo lock: FETCH_HEAD is shared. */
+export async function fetchTipHeld(id: string, remoteBranch: string, tokenUrl: string): Promise<string> {
   if (!BRANCH_RE.test(remoteBranch)) throw new Error('bad branch name');
-  forgetRemoteStatus(id);
-  return withRepoLock(id, async () => {
-    const g = git(repoDir(id));
-    await scrubbed(async () => (await remoteGit(repoDir(id), tokenUrl)).raw(['fetch', tokenUrl, remoteBranch]));
-    // simple-git's raw() does NOT reject on a merge conflict, so check for unmerged
-    // paths after the merge rather than relying on the command to throw.
-    let mergeErr: unknown = null;
-    try { await g.raw(['merge', '--no-edit', 'FETCH_HEAD']); } catch (e) { mergeErr = e; }
-    const conflicts = (await g.status()).conflicted;
-    if (conflicts.length) {
-      await g.raw(['merge', '--abort']).catch(() => {});
-      return { ok: false, conflicts };
-    }
-    if (mergeErr) throw mergeErr; // a non-conflict failure
-    return { ok: true };
+  await scrubbed(async () => (await remoteGit(repoDir(id), tokenUrl)).raw(['fetch', tokenUrl, remoteBranch]));
+  return (await git(repoDir(id)).revparse(['FETCH_HEAD'])).trim();
+}
+
+/** What taking `tip` into main comes to: nothing to do, conflicts, or the
+ *  commit main would move to and the paths that differ there. */
+export type MergePlan =
+  | { kind: 'current' }
+  | { kind: 'conflict'; conflicts: string[] }
+  | { kind: 'merge'; target: string; changed: string[] };
+
+/**
+ * Merge `tip` into main in the object store only. Neither a conflict nor a
+ * process killed half-way leaves markers in a file, where the next autosave
+ * would commit them. `from` names the source in the merge commit's title.
+ */
+export async function planMergeHeld(id: string, tip: string, from: string): Promise<MergePlan> {
+  const dir = repoDir(id);
+  const g = git(dir);
+  const main = (await g.revparse(['refs/heads/main'])).trim();
+  const base = (await g.raw(['merge-base', main, tip]).catch(() => '')).trim();
+  if (base === tip) return { kind: 'current' };
+  let target = tip;
+  if (base !== main) {
+    const [tree, ...conflicts] = await mergeTree(dir, main, tip);
+    if (conflicts.length) return { kind: 'conflict', conflicts: [...new Set(conflicts)] };
+    target = (await gitPlumb(dir, ['commit-tree', tree, '-p', main, '-p', tip, '-m', `Merge ${from}`])).trim();
+  }
+  return { kind: 'merge', target, changed: await changedBetween(id, main, target) };
+}
+
+/** Paths that differ between two commits, both names of a renamed file. */
+export async function changedBetween(id: string, a: string, b: string): Promise<string[]> {
+  return (await git(repoDir(id)).raw(['diff', '--name-only', '--no-renames', '-z', a, b])).split('\0').filter(Boolean);
+}
+
+/** `git merge-tree`: the merged tree, then the paths in conflict (exit status 1), if any. */
+function mergeTree(dir: string, ours: string, theirs: string): Promise<string[]> {
+  return new Promise((resolve, reject) => {
+    try { assertGitSafe(dir); } catch (err) { reject(err); return; }
+    execFile('git', [...gitHardeningArgs(), 'merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', ours, theirs], { cwd: dir, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
+      const out = stdout.split('\0').filter(Boolean);
+      if (err && !(err.code === 1 && out.length > 1)) reject(new Error(String(stderr || err.message).trim()));
+      else resolve(out);
+    });
   });
 }
+
+/** Those of `paths` on main with a version no commit holds: edited, untracked or ignored; build output aside. */
+export async function uncommittedAmong(id: string, paths: string[]): Promise<string[]> {
+  if (!paths.length) return [];
+  const out = await git(repoDir(id)).raw(['status', '--porcelain', '-z', '--no-renames', '--untracked-files=all', '--ignored']);
+  const dirty = new Set(out.split('\0').filter(Boolean).map((l) => l.slice(3)));
+  return paths.filter((p) => dirty.has(p) && !/^\.(aldine|papyr)-out\//.test(p));
+}
+
+/** Move main and its files to `target`, a descendant of it. git refuses, and
+ *  changes nothing, when that would overwrite an uncommitted file. */
+export async function fastForwardHeld(id: string, target: string): Promise<void> {
+  await git(repoDir(id)).raw(['merge', '--ff-only', target]);
+  if ((await branchHead(id, 'main')) !== target) throw new Error('main could not be moved to the merged version');
+}
+
+/** As git words it; History recognises a merge by it. */
+export const mergeSource = (remoteBranch: string, url: string) => `branch '${remoteBranch}' of ${stripCreds(url).replace(/\.git$/, '')}`;
 
 /**
  * The branch's committed tree as a ZIP, straight from git: only tracked

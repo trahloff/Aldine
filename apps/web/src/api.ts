@@ -89,6 +89,7 @@ export interface ProjectSummary {
   remote?: RemoteLink | null;
   /** Server-side push after every autosave commit on main (owner-only toggle). */
   autopush?: boolean;
+  autopull?: boolean;
   /** Edits wait in the working tree for a commit with the person's own message. */
   manualCommits?: boolean;
   /** The owner lets Claude push and pull this project (instances with agent sync on). */
@@ -155,6 +156,11 @@ export const NAME_TAKEN = 'name-taken';
 /** Somewhere Publish can create the repository; `path` is what it sends as `namespace`. */
 export interface RemoteOwner { path: string; kind: 'user' | 'org' | 'group' }
 /** `instanceUrl`: the instance a token connect without a URL reaches (GitLab's configured one). */
+/** With autopull on: what it last brought in, and why nothing more comes in. `id` names the occasion, to say it once. */
+export interface AutopullState {
+  pulled: { at: string; commits: number } | null;
+  paused: { id: string; since: string; reason: 'conflict' | 'uncommitted' | 'failed'; message: string } | null;
+}
 export interface RemoteStatus { connected: boolean; login?: string; baseUrl?: string; instanceUrl?: string; oauth: boolean; selfHosted: boolean; baseUrlRequired?: boolean }
 /** `createdByAldine` marks a repository Aldine provisioned (deleted with the
  *  project); an imported one is never deleted by the server. */
@@ -969,7 +975,7 @@ export const api = {
   setProjectRemoteToken: (id: string, token: string) =>
     req<{ ok: boolean; login: string }>(`/api/projects/${id}/remote/access/token`, { method: 'POST', body: JSON.stringify({ token }) }),
   removeProjectRemoteToken: (id: string) => req<{ ok: boolean }>(`/api/projects/${id}/remote/access/token/remove`, { method: 'POST' }),
-  projectRemoteStatus: (id: string) => req<RemoteLink & { linked: boolean; ahead: number; behind: number; autopushPaused?: { since: string; message: string } | null }>(`/api/projects/${id}/remote/status`),
+  projectRemoteStatus: (id: string) => req<RemoteLink & { linked: boolean; ahead: number; behind: number; autopushPaused?: { since: string; message: string } | null; autopull?: AutopullState }>(`/api/projects/${id}/remote/status`),
   remoteLink: (id: string, provider: RemoteProviderId, name?: string, priv?: boolean, namespace?: string) =>
     req<{ ok: boolean; remote: RemoteLink }>(`/api/projects/${id}/remote/link`, { method: 'POST', body: JSON.stringify({ provider, name, private: priv, namespace }) }),
   remotePush: (id: string, message?: string, auto?: boolean) => req<{ ok: boolean; skipped?: boolean }>(`/api/projects/${id}/remote/push`, { method: 'POST', body: JSON.stringify({ message, auto }) }),
@@ -995,6 +1001,7 @@ export const api = {
   remoteCreateBranch: (id: string, name: string, checkpoint?: string) => req<{ ok: boolean; branch: string }>(`/api/projects/${id}/remote/create-branch`, { method: 'POST', body: JSON.stringify({ name, checkpoint }) }),
   remoteChangeRequest: (id: string, title?: string, checkpoint?: string) => req<{ url: string; number: number }>(`/api/projects/${id}/remote/change-request`, { method: 'POST', body: JSON.stringify({ title, checkpoint }) }),
   remoteAutopush: (id: string, enabled: boolean) => req<{ ok: boolean; autopush: boolean }>(`/api/projects/${id}/remote/autopush`, { method: 'POST', body: JSON.stringify({ enabled }) }),
+  remoteAutopull: (id: string, enabled: boolean) => req<{ ok: boolean; autopull: boolean }>(`/api/projects/${id}/remote/autopull`, { method: 'POST', body: JSON.stringify({ enabled }) }),
   /** Re-runs the provisioning that failed at create time (no provider in the
    *  body: the server takes the namespace from `remotePending`). */
   remoteRetryProvision: (id: string) => req<{ ok: boolean; remote: RemoteLink }>(`/api/projects/${id}/remote/link`, { method: 'POST', body: JSON.stringify({}) }),

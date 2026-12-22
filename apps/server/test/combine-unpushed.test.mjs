@@ -18,6 +18,7 @@ for (const k of ['DATABASE_URL', 'REDIS_URL']) delete process.env[k];
 
 const store = await import('../src/store.ts');
 const gitops = await import('../src/gitops.ts');
+const { pullIntoEditors } = await import('../src/pull.ts');
 
 const bare = path.join(tmp, 'host.git');
 execFileSync('git', ['init', '--bare', '-q', '-b', 'main', bare]);
@@ -101,7 +102,7 @@ check(!rg('branch', '--list', 'my-version-z'), 'without a kept branch');
 
 // assistant commits keep which assistant wrote for whom, as co-author names
 sg('pull', '-q', 'origin', 'main');
-await gitops.pullFromRemote(id, 'main', url);
+await pullIntoEditors(id, { remoteBranch: 'main', url, commit: {} });
 await gitops.pushToRemote(id, 'main', url);
 const agent = async (rel, who, client) => {
   fs.writeFileSync(path.join(repo, rel), `${rel}\n`);

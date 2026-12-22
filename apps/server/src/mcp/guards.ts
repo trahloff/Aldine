@@ -4,7 +4,7 @@ import path from 'node:path';
 import * as auth from '../auth.js';
 import { branchDir, readMeta, type ProjectMeta } from '../store.js';
 import { canAccess, canEdit } from '../authz.js';
-import { protectedProjects } from '../collab.js';
+import { branchesSettled, protectedProjects } from '../collab.js';
 import { importPath, isHiddenPath, optionLikePath } from '../util.js';
 import { addressKey } from '../ratelimit.js';
 import { isVerifiedPath, VERIFIED_FILE } from '../refcheck.js';
@@ -97,6 +97,7 @@ export async function resolveProject(identity: McpIdentity, project: string | un
   try { meta = await readMeta(id); } catch { throw new McpDenied(projectNotFound(id)); }
   if (meta.deletedAt) throw new McpDenied(projectNotFound(id));
   if (!canAccess(meta, identity.user)) throw new McpDenied('You do not have access to this project');
+  await branchesSettled(meta.id); // as the REST guard: never half a pull
   return meta;
 }
 

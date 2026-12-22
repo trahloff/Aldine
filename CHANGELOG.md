@@ -7,11 +7,26 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ## [Unreleased]
 
+### Added
+- **Autopull**: new commits on GitHub, GitLab, Gitea or Forgejo come into
+  everyone's open editor by themselves, so one of you can work on the
+  repository locally while the others write in the browser. The owner turns it
+  on in the branch menu, under Autopush; it is off in every project until then.
+  The server looks every 30 seconds while someone has the project open, and
+  less often when no tab is in view or the host does not answer. Edits on both
+  sides are merged. When both sides changed the same lines nothing changes, a
+  message says so once, and **Pull** opens the choice you know. In a project
+  that commits by hand, a file with uncommitted changes waits for your Pull.
+
 ### Fixed
 - A version in History no longer shows a file as empty when Aldine saved it at
   the moment the version was made. The next version had the text again, but
   restoring the one in between brought back an empty file. A save that fails,
   for example on a full disk, now leaves the file as it was.
+- **Pull** and **Keep both** no longer drop what someone types while they run.
+  The last words before the new version arrived could be replaced by it.
+- A pull no longer overwrites a file that git ignores in the project and that
+  the repository now has. It stops and names the file.
 - Stopping or updating the server no longer waits for open tabs. With one open
   it kept running until it was killed, and what was typed in the last seconds
   before that could be lost although it said Saved. Now it saves, disconnects

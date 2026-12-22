@@ -514,7 +514,8 @@ from this server. It is refused, with nothing written, as
 
 `reason` says which. The fix is the same for both: re-read the file and use
 the `contentVersion` that read returns. A git-level rewrite of the branch
-(revert, merge, pull, reset) counts as a change to every file. In
+(revert, merge, switching the tracked branch) counts as a change to every
+file; a pull, by hand or by autopull, only to the files it changed. In
 `batch_write` a conflict on any entry refuses the whole batch.
 
 Quote-anchored edits have two errors of their own, also with nothing applied:

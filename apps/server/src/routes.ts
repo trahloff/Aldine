@@ -17,9 +17,11 @@ import * as remotesync from './remotesync.js';
 import * as gitlab from './gitlab.js';
 import { provisioningEnabled, provisionProject, deprovisionProject, rootGroup, withinRoot, type DeprovisionResult } from './provision.js';
 import { scheduleAutopush, cancelAutopush, lastPushedHead } from './autopush.js';
+import { autopullStatus, resetAutopull, retryFailedAutopulls } from './autopull.js';
+import { pullIntoEditors, resetEditorsToRemote } from './pull.js';
 import { pruneImages, restoreImage, saveImage } from './undoImages.js';
 import { explainGitFailure, explainCreateRepoFailure, explainChangeRequestFailure, explainRepoReadFailure, noAnswer } from './sync-errors.js';
-import { flushBranchDocs, refreshBranchDocsFromDisk, signalCommitted, evictDoc, evictTree, scheduleCommit, closeProjectConnections, markPathsChanged, markTreeChanged, contentVersion, fileVersion, versionConflict, applySuggestionToDoc, protectedProjects, agentSessionActive, docView, withCrlf, locateQuote, bumpCommentsSignal } from './collab.js';
+import { branchesSettled, flushBranchDocs, refreshBranchDocsFromDisk, signalCommitted, evictDoc, evictTree, scheduleCommit, closeProjectConnections, markPathsChanged, markTreeChanged, contentVersion, fileVersion, versionConflict, applySuggestionToDoc, protectedProjects, agentSessionActive, docView, withCrlf, locateQuote, bumpCommentsSignal } from './collab.js';
 import { publishProjectEvent } from './events.js';
 import { trashProject, restorableUntil } from './trash.js';
 import { noteEdit, editorOf, forgetBranch, activitySnapshot, backfillLastEdits } from './activity.js';
@@ -1038,6 +1040,12 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     // password change) sets it after this, and the browser keeps the last.
     if (session?.cookie) reply.header('set-cookie', session.cookie);
     if (user && !user.guest) noteActivity(user.id);
+  });
+  // A pull rewrites files under open documents for a moment (collab.rewriteUnderDocs);
+  // what a request flushes, reads or typesets then would be half of each version.
+  app.addHook('preHandler', async (req) => {
+    const id = (req.params as { id?: string } | undefined)?.id;
+    if (id && req.routeOptions.url?.startsWith('/api/projects/:id')) await branchesSettled(id);
   });
   await registerAdminRoutes(app, reqUser);
   await registerAccountRoutes(app, reqUser);
@@ -3850,6 +3858,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     try {
       const me = await p.whoami({ token, login: '', baseUrl });
       await remotes.setConnection(remoteUserId(req), p.id, { token, login: me.login, name: me.name, ...(baseUrl ? { baseUrl } : {}) });
+      retryFailedAutopulls();
       return { connected: true, login: me.login, baseUrl };
     } catch (err) {
       if (err instanceof remotes.BlockedHostError) return reply.code(400).send({ error: err.message });
@@ -3940,6 +3949,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const token = await p.exchangeCode(q.code, `${publicBase(req)}${oauthCallbackPath(p)}`);
       const me = await p.whoami({ token, login: '' });
       await remotes.setConnection(remoteUserId(req), p.id, { token, login: me.login, name: me.name });
+      retryFailedAutopulls();
       reply.header('set-cookie', `aldine_remote_state=; Path=${auth.COOKIE_PATH}; Max-Age=0`);
       return reply.redirect(back ? `${config.basePath}${back}${reopen ? `?remote=${p.id}&reopen=${reopen}` : ''}` : `${config.basePath}/?remote=${p.id}`);
     } catch (err: any) {
@@ -4143,10 +4153,15 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   });
 
   // `autopushPaused`: why the last server-side pushes failed, until one lands.
+  // `autopull`: with it on, what it last brought in and why it is not bringing more.
   projectRoute('get', 'status', async (req, reply) => {
     const l = await linkedRemote(req, reply); if (!l) return;
     const autopushPaused = l.meta.autopush === true ? l.meta.autopushFailure ?? null : null;
-    try { return { linked: true, ...l.link, ...(await gitops.remoteStatus(req.params.id, l.remoteBranch, l.url)), autopushPaused }; }
+    const { sharedMs, ...autopull } = l.meta.autopull === true ? autopullStatus(req.params.id) : { sharedMs: 0, pulled: null, paused: null };
+    try {
+      const counts = await gitops.remoteStatus(req.params.id, l.remoteBranch, l.url, { sharedMs });
+      return { linked: true, ...l.link, ...counts, autopushPaused, ...(l.meta.autopull === true ? { autopull } : {}) };
+    }
     catch (err: any) { return gitFailed(reply, l, err, 'fetch', () => reply.code(502).send({ error: err.message })); }
   });
 
@@ -4175,15 +4190,21 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   projectRoute('post', 'pull', async (req, reply) => {
     const l = await linkedRemote(req, reply); if (!l) return;
     if (await storageFull(reply, l.meta.ownerId, reqUser(req), 0, 'pull')) return;
-    flushBranchDocs(req.params.id, 'main');
-    await gitops.autoCommit(req.params.id, 'main', cleanCommitMessage(String(req.body?.checkpoint ?? ''), 'Local changes before pull'), reqAuthor(req)).catch(() => {});
     try {
-      const before = await gitops.branchHead(req.params.id, 'main');
-      const result = await gitops.pullFromRemote(req.params.id, l.remoteBranch, l.url);
+      gitops.forgetRemoteStatus(req.params.id);
+      const result = await pullIntoEditors(req.params.id, {
+        remoteBranch: l.remoteBranch,
+        url: l.url,
+        commit: { message: cleanCommitMessage(String(req.body?.checkpoint ?? ''), 'Local changes before pull'), author: reqAuthor(req) },
+      });
       // `keepAs`: the branch "Keep both" would save main as, for the dialog to name.
-      if (!result.ok) return reply.code(409).send({ error: 'Merge conflict', conflicts: result.conflicts, keepAs: await gitops.freeBranchName(req.params.id, keepName()).catch(() => null) });
-      refreshBranchDocsFromDisk(req.params.id, 'main'); // push the merged content into open editors
-      if ((await gitops.branchHead(req.params.id, 'main')) !== before) noteEdit(req.params.id, 'main', editorOf(reqUser(req)));
+      if (result.kind === 'conflict') return reply.code(409).send({ error: 'Merge conflict', conflicts: result.conflicts, keepAs: await gitops.freeBranchName(req.params.id, keepName()).catch(() => null) });
+      if (result.kind === 'uncommitted') return reply.code(400).send({ error: `${l.provider.label} has ${result.files.join(', ')}, which this project has as a file git ignores. Rename or delete it here, then pull.` });
+      if (result.kind === 'pulled') {
+        noteEdit(req.params.id, 'main', editorOf(reqUser(req)));
+        if (result.merged && l.meta.autopull === true) scheduleAutopush(req.params.id);
+      }
+      resetAutopull(req.params.id);
       return { ok: true };
     } catch (err: any) { return gitFailed(reply, l, err, 'fetch', () => reply.code(400).send({ error: `Pull failed: ${err.message}` })); }
   });
@@ -4219,12 +4240,12 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   projectRoute('post', 'reset-to-remote', async (req, reply) => {
     if (!(await requireOwner(req, reply, 'discard local changes'))) return;
     const l = await linkedRemote(req, reply); if (!l) return;
-    flushBranchDocs(req.params.id, 'main');
-    await gitops.autoCommit(req.params.id, 'main', `Local changes before taking ${l.provider.label}'s version`, reqAuthor(req)).catch(() => {});
     try {
-      const { changed, kept } = await gitops.keepThenResetToRemote(req.params.id, l.remoteBranch, l.url, keepName());
+      const { changed, kept } = await resetEditorsToRemote(req.params.id, {
+        remoteBranch: l.remoteBranch, url: l.url, keepAs: keepName(), message: `Local changes before taking ${l.provider.label}'s version`, author: reqAuthor(req),
+      });
       if (kept) markTreeChanged(req.params.id, kept);
-      refreshBranchDocsFromDisk(req.params.id, 'main');
+      resetAutopull(req.params.id);
       if (changed) noteEdit(req.params.id, 'main', editorOf(reqUser(req)));
       return { ok: true, kept };
     } catch (err: any) { return gitFailed(reply, l, err, 'fetch', () => reply.code(400).send({ error: `Reset failed: ${err.message}` })); }
@@ -4268,8 +4289,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
             : { error: `Could not push to ${l.provider.label} before switching, so nothing changed: ${explainGitFailure(String(err?.message || err), gitContext(l, 'push'))?.error ?? err.message}`, code: 'push-failed' }));
         }
       }
-      const changed = await gitops.resetToRemote(req.params.id, target, l.url);
-      store.setRemoteLink(l.meta, { ...l.link, remoteBranch: target }); await store.writeMeta(l.meta);
+      const changed = await gitops.resetToRemote(req.params.id, target, l.url, async () => {
+        store.setRemoteLink(l.meta, { ...l.link, remoteBranch: target }); await store.writeMeta(l.meta);
+      });
+      resetAutopull(req.params.id);
       refreshBranchDocsFromDisk(req.params.id, 'main');
       if (changed) noteEdit(req.params.id, 'main', editorOf(reqUser(req)));
       return { ok: true, branch: target };
@@ -4347,6 +4370,17 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     return { ok: true, autopush: meta.autopush };
   });
 
+  // The owner's call as well: it decides what comes into everyone's editors.
+  app.post<{ Params: { id: string }; Body: { enabled?: unknown } }>('/api/projects/:id/remote/autopull', async (req, reply) => {
+    const meta = await requireOwner(req, reply, 'change autopull'); if (!meta) return;
+    if (!store.remoteLink(meta)) return reply.code(400).send({ error: 'This project is not linked to a remote repository' });
+    if (typeof req.body?.enabled !== 'boolean') return reply.code(400).send({ error: 'enabled must be true or false' });
+    meta.autopull = req.body.enabled;
+    await store.writeMeta(meta);
+    resetAutopull(req.params.id);
+    return { ok: true, autopull: meta.autopull };
+  });
+
   // ---------- the token a linked project syncs with ----------
   // The owner may store a token on the project itself: one scoped to this
   // repository, or one of an account other than their own. The ladder tries it
@@ -4381,12 +4415,14 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     try { await p.getRepo(conn, link.fullName); }
     catch { return reply.code(400).send({ error: `That token belongs to ${conn.login}, who cannot see ${link.fullName}. Give it access to that repository.` }); }
     await remotes.setProjectConnection(meta.id, p.id, conn);
+    resetAutopull(meta.id);
     return { ok: true, login: conn.login };
   });
 
   app.post<{ Params: { id: string } }>('/api/projects/:id/remote/access/token/remove', async (req, reply) => {
     const meta = await requireOwner(req, reply, "change the token this project syncs with"); if (!meta) return;
     await remotes.clearProjectConnections(meta.id);
+    resetAutopull(meta.id);
     return { ok: true };
   });
 
