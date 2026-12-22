@@ -7,6 +7,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ## [Unreleased]
 
+## [1.28.1] — 2026-12-22
+
 ### Changed
 - A phone held sideways keeps the text on screen when a typeset fails: the
   Problems list starts folded to its header, one tap away, instead of leaving
