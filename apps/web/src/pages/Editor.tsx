@@ -614,6 +614,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // The thread Review marks: the caret is in its text, or "Open in Review" asked for it.
   const [activeComment, setActiveComment] = useState<{ id: string; n: number } | null>(null);
   const markComment = useCallback((cid: string | null) => setActiveComment((a) => (cid ? { id: cid, n: (a?.n ?? 0) + 1 } : null)), []);
+  /** The thread a ?comment= link opened. */
+  const [linkedComment, setLinkedComment] = useState<string | null>(null);
   const [commentsLoad, setCommentsLoad] = useState<'loading' | 'ok' | 'error'>('loading');
   const [composing, setComposing] = useState<{ from: number; to: number; quote: string } | null>(null);
   const codeRef = useRef<CodePaneHandle>(null);
@@ -1889,6 +1891,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     setParams(next, { replace: true });
     const c = comments.find((x) => x.id === cid);
     if (!c) { toast('That comment is no longer on this branch: it was deleted, or its branch is gone.', 'info'); return; }
+    setLinkedComment(c.id);
     openCommentInReview(c.id);
     // A link opens the project: its PDF may still be on the way.
     revealComment(c, true);
@@ -3307,6 +3310,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 canAccept={!locked}
                 fileOrder={Object.keys(docWords?.files ?? {})}
                 active={activeComment}
+                linked={linkedComment}
                 people={people}
                 meId={user?.id}
                 onAssign={assignComment}

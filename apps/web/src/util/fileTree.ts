@@ -204,3 +204,23 @@ export function entryPathError(raw: string): string | null {
   if (segs.some((s) => s.startsWith('-'))) return 'Names cannot start with "-"';
   return null;
 }
+
+/** One level is the chevron plus the gap, so a child's chevron sits under its folder's icon. */
+const LEVEL = 18;
+/** The deepest level always drawn with whole steps. */
+const FULL_DEPTH = 4;
+/** What a deep row keeps for its small steps, chevron, icon and name. */
+const ROW_KEEPS = 176;
+
+/**
+ * The start padding of a row `depth` folders down, plus `extra`. Past
+ * FULL_DEPTH a row takes whole steps only while the sidebar has the room, then
+ * steps of 3px; near the narrowest sidebar (180px) those end after two, so the
+ * name stays readable.
+ */
+export function rowIndent(depth: number, extra = 0): number | string {
+  const full = 8 + depth * LEVEL;
+  if (depth <= FULL_DEPTH) return full + extra;
+  const small = `min(${(depth - FULL_DEPTH) * 3}px, max(6px, 100% - 196px))`;
+  return `calc(min(${full}px, max(${8 + FULL_DEPTH * LEVEL}px, 100% - ${ROW_KEEPS}px) + ${small}) + ${extra}px)`;
+}

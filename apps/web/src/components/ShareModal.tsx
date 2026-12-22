@@ -198,7 +198,7 @@ export default function ShareModal({ project, canManage = true, onClose, onSaved
 
   return (
     // a phone keeps its keyboard down until the field is chosen
-    <Modal onClose={close} label={`Share ${project.name}`} testId="share-modal" initialFocus={window.matchMedia?.('(pointer: coarse)').matches ? 'panel' : 'first'}>
+    <Modal onClose={close} label={`Share ${project.name}`} testId="share-modal" className={manage ? 'modal--share' : undefined} initialFocus={window.matchMedia?.('(pointer: coarse)').matches ? 'panel' : 'first'}>
       <div className="share">
         <h2>Share “{project.name}”</h2>
         {manage ? (
@@ -229,21 +229,23 @@ export default function ShareModal({ project, canManage = true, onClose, onSaved
                 </div>
               ) : 'They get access once they accept.'}
             </div>
-            <People
-              projectId={project.id}
-              owner={user ? { name: user.name, email: user.email, avatar: user.avatar ? `${user.id}/${user.avatar}` : undefined } : null}
-              people={base}
-              accounts={accounts}
-              nameOf={nameOf}
-              invites={invites}
-              roles={roles}
-              onRole={changeRole}
-              onRemove={remove}
-              onInvites={changeInvites}
-              onReload={reload}
-              fallbackFocus={() => inputRef.current}
-            />
-            <ShareLinks project={project} links={links} onChange={linksChanged} onReload={reload} />
+            <div className="share__scroll" data-testid="share-scroll">
+              <People
+                projectId={project.id}
+                owner={user ? { name: user.name, email: user.email, avatar: user.avatar ? `${user.id}/${user.avatar}` : undefined } : null}
+                people={base}
+                accounts={accounts}
+                nameOf={nameOf}
+                invites={invites}
+                roles={roles}
+                onRole={changeRole}
+                onRemove={remove}
+                onInvites={changeInvites}
+                onReload={reload}
+                fallbackFocus={() => inputRef.current}
+              />
+              <ShareLinks project={project} links={links} onChange={linksChanged} onReload={reload} />
+            </div>
           </>
         ) : (
           <NotOwner projectId={project.id} owner={project.ownerName} authEnabled={authEnabled} />
