@@ -201,3 +201,34 @@ describe('linkText, punctuation', () => {
     expect(linkText(box(0, 9), [{ box: box(0, 8), str: 'a site.' }])).toBe('a site');
   });
 });
+
+describe('linkText, a number in brackets', () => {
+  // Computer Modern's widths in thousandths of an em, for what these runs hold
+  const CM: Record<string, number> = { ' ': 333, '.': 278, ',': 278, '[': 278, ']': 278, '(': 389, ')': 389, i: 278, l: 278, t: 389, r: 392, s: 394, f: 306, e: 444, c: 444, m: 833, w: 722, A: 750, W: 1028, S: 556, F: 653 };
+  const of = (c: string) => CM[c] ?? 520;
+  const LINE = 90;
+  /** The name of a link over `str` from `from` to `to`, laid out in Computer Modern on one line. */
+  const name = (str: string, from: number, to: number) => {
+    const sum = (s: string) => [...s].reduce((n, c) => n + of(c), 0);
+    const per = LINE / sum(str);
+    return linkText({ left: 5 + sum(str.slice(0, from)) * per, top: 0, width: sum(str.slice(from, to)) * per, height: 2 }, [{ box: { left: 5, top: 0, width: LINE, height: 2 }, str }]);
+  };
+  const at = (str: string, what: string, after = 0) => { const i = str.indexOf(what, after); return name(str, i, i + what.length); };
+
+  it('is the number alone, wherever on the line it stands', () => {
+    const wide = 'We show how Memes and W-maps warm up [1], as [2, 3] do; A WAM more [4].';
+    const thin = 'It is still little, till it fills its tiles [1], if it [2, 3] fits its list [4].';
+    for (const line of [wide, thin]) for (const n of ['1', '2', '3', '4']) expect(at(line, n), `${n} in ${line}`).toBe(n);
+  });
+
+  it('keeps a dotted number and a range\'s ends apart', () => {
+    expect(at('as in Section 3.2 and (4.1), see [1–3]', '3.2')).toBe('3.2');
+    expect(at('as in Section 3.2 and (4.1), see [1–3]', '4.1')).toBe('4.1');
+    expect(at('as in Section 3.2 and (4.1), see [1–3]', '3', 34)).toBe('3');
+  });
+
+  it('keeps a bracket that belongs to the words', () => {
+    expect(at('the claim of Lamport (1994) holds', 'Lamport (1994)')).toBe('Lamport (1994)');
+    expect(at('the value f(x) here', 'f(x)')).toBe('f(x)');
+  });
+});

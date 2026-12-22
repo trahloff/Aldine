@@ -137,6 +137,26 @@ test.describe('server admin', () => {
     await expect(rows.filter({ hasText: otherEmail }).getByTestId('admin-sign-in')).toHaveText('Password, ORCID');
     await expect(rows.filter({ hasText: ADMIN_EMAIL }).getByTestId('admin-sign-in')).toHaveText('Password');
 
+    // the badge's text on its tint; drawn on a canvas, which blends the tint over the surfaces under it
+    for (const theme of ['light', 'dark']) {
+      const ratio = await page.locator('.admin__badge').first().evaluate((el, t) => {
+        document.documentElement.dataset.theme = t;
+        const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+        const paint = (color: string) => {
+          ctx.fillStyle = color;
+          ctx.fillRect(0, 0, 1, 1);
+          const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const under: string[] = [];
+        for (let n: Element | null = el; n; n = n.parentElement) under.unshift(getComputedStyle(n).backgroundColor);
+        const ground = under.map(paint).pop()!;
+        const [hi, lo] = [paint(getComputedStyle(el).color), ground].sort((x, y) => y - x);
+        return (hi + 0.05) / (lo + 0.05);
+      }, theme);
+      expect(ratio, theme).toBeGreaterThanOrEqual(4.5);
+    }
+
     const stats = await (await page.request.get('/api/admin/stats')).json();
     expect(stats.admins).toEqual([ADMIN_EMAIL]);
     expect(stats.users.total).toBe(total);

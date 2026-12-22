@@ -616,6 +616,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const [commentsLoad, setCommentsLoad] = useState<'loading' | 'ok' | 'error'>('loading');
   const [composing, setComposing] = useState<{ from: number; to: number; quote: string } | null>(null);
   const codeRef = useRef<CodePaneHandle>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
   const pdfRef = useRef<PdfPaneHandle>(null);
   const [pdfPages] = useState(createPdfPagesStore);
   // Whether the preview shows pages: also the last good ones after a run that
@@ -825,23 +826,24 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (at && at !== document.body) return;
     codeRef.current?.focus({ tabLeaves: true });
   }, [sync]);
-  // A file opened from the palette: the text takes focus once it is there, unless focus has
-  // moved from where the palette left it.
+  // A file opened from the palette: the text, or a preview's image or pages, takes focus once
+  // it is there, unless focus has moved from where the palette left it.
   const focusOnOpen = useRef<{ path: string; from: Element | null } | null>(null);
   const openToEdit = (path: string) => {
     openFile(path);
     try { if (!window.matchMedia('(pointer: fine)').matches) return; } catch { return; }
-    if (path === activeFile) codeRef.current?.focus();
+    if (path === activeFile) (previewing ? previewRef : codeRef).current?.focus();
     else focusOnOpen.current = { path, from: document.activeElement };
   };
   useEffect(() => {
     const want = focusOnOpen.current;
     if (!want) return;
     if (want.path !== activeFile) { focusOnOpen.current = null; return; }
-    if (sync?.key !== paneKey || !sync.state.loaded) return;
+    if (!previewing && (sync?.key !== paneKey || !sync.state.loaded)) return;
     focusOnOpen.current = null;
     const at = document.activeElement;
     if (at && at !== document.body && at !== want.from) return;
+    if (previewing) { previewRef.current?.focus({ preventScroll: true }); return; }
     codeRef.current?.focus({ tabLeaves: !lastInputWasPointer() });
   }, [sync, activeFile, paneKey]);
   // Back from a host's OAuth connect (?remote=<host>&reopen=publish|access):
@@ -2897,6 +2899,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           ) : (
             <BranchMenu
               projectId={id}
+              initial={project.branches}
               current={branch}
               onSwitch={switchBranch}
               onChanged={() => { loadProject(); loadFiles(); }}
@@ -3357,7 +3360,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             )}
           </div>
           {activeFile && previewing ? (
-            <FilePreview key={`${id}::${branch}::${activeFile}`} projectId={id} branch={branch} path={activeFile} entry={activeEntry} />
+            <FilePreview key={`${id}::${branch}::${activeFile}`} projectId={id} branch={branch} path={activeFile} entry={activeEntry} stageRef={previewRef} />
           ) : activeFile ? (
             <>
               {paneMode === 'visual' && !editorWide && <div className="pane__header pane__toolrow"><FormatToolbar target={codeRef} state={formatState} outlineShown={outlineShown} /></div>}

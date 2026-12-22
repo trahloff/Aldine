@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import { api, type TreeEntry } from '../api';
 import { formatBytes, IMAGE_ZOOM_STEPS, nextZoom, PDF_ZOOM_STEPS, previewKind, zoomKeys } from '../util/filePreview';
@@ -14,6 +14,8 @@ interface Props {
   /** The listing's entry: the size to show, and the mtime that tells a
    *  replaced file's bytes from the ones already loaded. */
   entry?: TreeEntry;
+  /** The image's or the pages' scroller (a file without a preview: its card), for focus. */
+  stageRef: RefObject<HTMLDivElement | null>;
 }
 
 /**
@@ -22,15 +24,15 @@ interface Props {
  * collab document. An SVG is only ever an <img>: inlined into the page its
  * scripts would run as the viewer.
  */
-export default function FilePreview({ projectId, branch, path, entry }: Props) {
+export default function FilePreview({ projectId, branch, path, entry, stageRef }: Props) {
   const kind = previewKind(path, entry) ?? 'file';
   const name = path.slice(path.lastIndexOf('/') + 1);
   const url = api.fileUrl(projectId, branch, path, entry?.mtime);
-  if (kind === 'image') return <ImagePreview url={url} name={name} size={entry?.size} />;
-  if (kind === 'pdf') return <PdfPreview url={url} name={name} />;
+  if (kind === 'image') return <ImagePreview url={url} name={name} size={entry?.size} stageRef={stageRef} />;
+  if (kind === 'pdf') return <PdfPreview url={url} name={name} scrollRef={stageRef} />;
   return (
     <div className="file-preview" data-testid="file-preview" data-kind="file">
-      <div className="file-preview__stage">
+      <div className="file-preview__stage" ref={stageRef} tabIndex={-1} role="region" aria-label={name}>
         <div className="file-preview__card" data-testid="preview-file-card">
           <IconFile width={28} height={28} aria-hidden="true" />
           <p className="file-preview__name">{name}</p>
@@ -66,8 +68,7 @@ function ZoomControls({ label, fitLabel, onZoom }: { label: string; fitLabel: st
   );
 }
 
-function ImagePreview({ url, name, size }: { url: string; name: string; size?: number }) {
-  const stageRef = useRef<HTMLDivElement>(null);
+function ImagePreview({ url, name, size, stageRef }: { url: string; name: string; size?: number; stageRef: Props['stageRef'] }) {
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState<number | 'fit'>('fit');
@@ -136,8 +137,7 @@ type LoadedPdf = { pdf: PDFDocumentProxy; sizes: Array<{ w: number; h: number }>
  * its laid-out size at once, pixels only near the viewport, and pages far
  * off screen give their bitmaps back.
  */
-function PdfPreview({ url, name }: { url: string; name: string }) {
-  const scrollRef = useRef<HTMLDivElement>(null);
+function PdfPreview({ url, name, scrollRef }: { url: string; name: string; scrollRef: Props['stageRef'] }) {
   const pagesRef = useRef<Array<HTMLCanvasElement | null>>([]);
   const [doc, setDoc] = useState<LoadedPdf | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');

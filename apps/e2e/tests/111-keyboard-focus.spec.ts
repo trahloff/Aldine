@@ -313,6 +313,39 @@ test.describe('keyboard focus', () => {
     } finally { await cleanup(request, id); }
   });
 
+  test('when the focused reference is deleted, focus goes to the next one, or to the list\'s nearest control', async ({ page, request }) => {
+    const id = await seed(request, 'Focus Deleted Reference');
+    try {
+      const put = (keys: string[]) => request.put(`/api/projects/${id}/file`, {
+        data: { branch: 'main', path: 'references.bib', content: keys.map((k) => `@book{${k},\n  author = {Lamport, Leslie},\n  title = {${k}},\n  year = {1994}\n}\n`).join('') },
+      });
+      const row = (key: string) => page.getByTestId(`cite-bib-${key}`);
+      await put(['one', 'two', 'three']);
+      await openProject(page, id);
+      await openPluginTab(page, 'references');
+      await row('two').focus();
+      await put(['one', 'three']);
+      await expect(row('two')).toHaveCount(0);
+      await expect(row('three')).toBeFocused();
+      // the last one: the one before it is the nearest
+      await put(['one']);
+      await expect(row('three')).toHaveCount(0);
+      await expect(row('one')).toBeFocused();
+      // a reload that fails deletes nothing
+      await page.route('**/bib?*', (route) => route.fulfill({ status: 502, body: '{}' }));
+      const failed = page.waitForResponse((r) => /\/bib\?/.test(r.url()) && r.status() === 502);
+      await put(['one', 'four']);
+      await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'new.tex', content: 'x' } });
+      await failed;
+      await page.evaluate(() => new Promise((done) => setTimeout(done, 100)));
+      await expect(row('one')).toBeFocused();
+      await page.unroute('**/bib?*');
+      await put([]);
+      await expect(page.getByTestId('cite-bib-empty')).toBeVisible();
+      await expect(page.getByTestId('cite-import-zotero')).toBeFocused();
+    } finally { await cleanup(request, id); }
+  });
+
   test('a file opened from the palette is ready to type in, unless focus has moved on', async ({ page, request }) => {
     const id = await seed(request, 'Focus Open File');
     try {
@@ -335,6 +368,19 @@ test.describe('keyboard focus', () => {
       await f6ToText(page);
       await page.keyboard.type('Typed. ');
       await expect(content).toContainText('Typed. The second file.');
+
+      // an image has no text to focus: its view takes the keys, also when it is open already
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+      await page.getByTestId('upload-input').setInputFiles({ name: 'dot.png', mimeType: 'image/png', buffer: png });
+      await expect(page.getByTestId('file-dot.png')).toBeVisible();
+      await pick('dot.png');
+      await expect(page.getByTestId('preview-stage')).toBeFocused();
+      await expect(page.getByTestId('preview-dimensions')).toBeVisible(); // zoom needs the loaded image's size
+      await page.keyboard.press('+');
+      await expect(page.getByTestId('preview-zoom-fit')).toHaveText('150%');
+      await page.getByTestId('typeset-button').focus();
+      await pick('dot.png');
+      await expect(page.getByTestId('preview-stage')).toBeFocused();
 
       // the third file's text is held back; focus moves meanwhile and stays where it went
       let release = () => {};

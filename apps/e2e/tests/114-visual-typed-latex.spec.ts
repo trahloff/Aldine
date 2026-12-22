@@ -144,6 +144,43 @@ test.describe('LaTeX typed key by key', () => {
     expect(await text()).toBe('Some prose \\footnote{\\textbf{x}}\n');
   });
 
+  test('a typo deleted right after the `\` leaves the text as typed', async ({ page }) => {
+    const cases: Array<[string[], string]> = [
+      [['\\date{\\r', 'Backspace', 'today}'], '\\date{\\today}'],
+      [['\\date{\\', 'r', 'x', 'Backspace', 'Backspace', 'today}'], '\\date{\\today}'],
+      [['\\date{\\\\', 'Backspace', 'today}'], '\\date{\\today}'],
+      [['\\date{\\r\\', 'Backspace', 'Backspace', 'today}'], '\\date{\\today}'],
+      [['\\textbf{\\emph{\\r', 'Backspace', 'LaTeX}}'], '\\textbf{\\emph{\\LaTeX}}'],
+    ];
+    for (const [keys, expected] of cases) {
+      await load(page, 'Some prose |\n', 'visual');
+      for (const key of keys) {
+        if (key === 'Backspace') await page.keyboard.press(key);
+        else await page.keyboard.type(key);
+      }
+      expect((await view(page)).doc, keys.join(' ')).toBe(`Some prose ${expected}\n`);
+      await page.keyboard.press('Escape');
+    }
+  });
+
+  test('once the caret has moved away, an escape is one character again', async ({ page }) => {
+    const open = 'Some prose \\date{'.length;
+    await load(page, 'Some prose |\n', 'visual');
+    await page.keyboard.type('\\date{\\r');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Backspace');
+    expect((await view(page)).doc).toBe('Some prose \\date{\\}\n');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowLeft');
+    // the caret steps over the whole `\}`, never between its characters
+    const seen: number[] = [];
+    for (let i = 0; i < 3; i++) { seen.push((await view(page)).head); await page.keyboard.press('ArrowRight'); }
+    expect(seen).not.toContain(open + 1);
+  });
+
   test('an escape that is already there is still one step for the arrows and Backspace', async ({ page }) => {
     const doc = 'a\\}b 50\\% c\n';
     await load(page, `|${doc}`, 'visual');

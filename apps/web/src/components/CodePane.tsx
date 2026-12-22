@@ -309,7 +309,7 @@ const aldineTheme = EditorView.theme({
     // An indented line's hanging indent (wrapIndent.ts) is a negative text-indent, which the label would
     // inherit: its name would start left of its own background.
     position: 'absolute', top: '-1.35em', left: '-1px', textIndent: '0', fontSize: 'var(--text-xs)', fontWeight: '600', lineHeight: 'var(--lh-xs)',
-    color: '#fff', padding: '0 4px', borderRadius: 'var(--radius-xs) var(--radius-xs) var(--radius-xs) 0', whiteSpace: 'nowrap', opacity: '1',
+    color: '#000', padding: '0 4px', borderRadius: 'var(--radius-xs) var(--radius-xs) var(--radius-xs) 0', whiteSpace: 'nowrap', opacity: '1',
     userSelect: 'none', pointerEvents: 'none', zIndex: '20', fontFamily: 'var(--font-ui)',
   },
   // Above the first line the label would be cut off by the editor's top edge: it hangs below the caret there.

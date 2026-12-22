@@ -1,4 +1,5 @@
 import { test, expect } from '../fixtures';
+import AxeBuilder from '@axe-core/playwright';
 import type { APIRequestContext, Page } from '@playwright/test';
 import { cleanup, createProject } from './helpers';
 
@@ -120,6 +121,8 @@ test.describe('New project chooser', () => {
     await expect(list).toHaveCount(1);
     await expect(list.getByTestId('template-article')).toHaveAttribute('aria-selected', 'true');
     await expect(list.getByRole('group').first()).toHaveAccessibleName(/.+/);
+    const axe = await new AxeBuilder({ page }).include('[data-testid="template-grid"]').withRules(['aria-required-children', 'aria-required-parent']).analyze();
+    expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.failureSummary).join(' ')}`)).toEqual([]);
     expect(await page.locator('[data-testid="template-grid"] [aria-pressed]').count()).toBe(0);
     // Arrow moves are announced by focus; the choice line itself is not live.
     await expect(page.getByTestId('template-choice')).not.toHaveAttribute('aria-live', /.*/);

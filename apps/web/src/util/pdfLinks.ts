@@ -46,27 +46,60 @@ export function rectToBox(rect: ArrayLike<number>, view: PageView): PageBox | nu
   };
 }
 
-/** The words a link covers on its page, for its accessible name: the
- *  characters of the text items under its box, an item split by where each
- *  character's centre falls (a reference "3" inside a sentence's run). Boxes
- *  are percent of the page, as rectToBox makes them. */
+/** A character's width relative to a digit's, as text faces set it. A run
+ *  reports only its whole width; shared out evenly, a line with many narrow
+ *  letters is off by a character or two before its end. */
+function charWidth(c: string): number {
+  if (/[ijl.,;:'’|![\]]/.test(c)) return 0.56;
+  if (/[\s()ftrsI-]/.test(c)) return 0.72;
+  if (/[mwMW—]/.test(c)) return 1.65;
+  if (/[A-Z]/.test(c)) return 1.4;
+  return 1;
+}
+
+/** What a link covers whole: a word, or a number between brackets, commas and range dashes. */
+const TOKEN = /[^\s()[\]{},;–]+/g;
+const PAIRS: Record<string, string> = { ')': '(', ']': '[', '}': '{' };
+
+/** `str` from `from` to `to`, with the bracket right behind it that closes one inside. */
+function closeBrackets(str: string, from: number, to: number): string {
+  let end = to;
+  const count = (c: string) => str.slice(from, end).split(c).length;
+  while (PAIRS[str[end]] && count(PAIRS[str[end]]) > count(str[end])) end++;
+  return str.slice(from, end);
+}
+
+/** The words a link covers on its page, for its accessible name: the tokens
+ *  of the text items under its box whose middle falls inside it (a reference
+ *  "3" inside a sentence's run), or the nearest one when none does. Boxes are
+ *  percent of the page, as rectToBox makes them. */
 export function linkText(link: PageBox, items: readonly { box: PageBox; str: string }[]): string {
-  const right = link.left + link.width, bottom = link.top + link.height;
+  const right = link.left + link.width, bottom = link.top + link.height, middle = link.left + link.width / 2;
   const parts: string[] = [];
+  let nearest: { text: string; off: number } | null = null;
   for (const { box: b, str } of items) {
     if (!str) continue;
     const overlap = Math.min(bottom, b.top + b.height) - Math.max(link.top, b.top);
     if (overlap < Math.min(link.height, b.height) / 2) continue;
     if (b.left > right || b.left + b.width < link.left) continue;
-    let out = '';
-    for (let k = 0; k < str.length; k++) {
-      const c = b.left + (b.width * (k + 0.5)) / str.length;
-      if (c >= link.left && c <= right) out += str[k];
+    const at = [0];
+    for (const c of str.split('')) at.push(at[at.length - 1] + charWidth(c));
+    const x = (k: number) => b.left + (b.width * at[k]) / at[str.length];
+    let from = -1, to = -1;
+    for (const m of str.matchAll(TOKEN)) {
+      const end = m.index + m[0].length;
+      const c = (x(m.index) + x(end)) / 2;
+      if (c >= link.left && c <= right) {
+        if (from < 0) from = m.index;
+        to = end;
+      } else if (b.left <= middle && middle <= b.left + b.width && (!nearest || Math.abs(c - middle) < nearest.off)) {
+        nearest = { text: m[0], off: Math.abs(c - middle) };
+      }
     }
-    if (out.trim()) parts.push(out);
+    if (from >= 0) parts.push(closeBrackets(str, from, to));
   }
-  // the run's width is shared out evenly, so a stop or comma right after the link can fall inside it
-  const text = parts.join(' ').replace(/\s+/g, ' ').trim().replace(/^[.,;:]+\s*|\s*[.,;:]+$/g, '');
+  // a stop or comma right after the link belongs to the sentence
+  const text = (parts.join(' ') || nearest?.text || '').replace(/\s+/g, ' ').trim().replace(/^[.,;:]+\s*|\s*[.,;:]+$/g, '');
   return text.length > 120 ? `${text.slice(0, 119)}…` : text;
 }
 

@@ -15,16 +15,18 @@ export const BranchIcon = () => <IconBranch size="s" />;
  *  create, merge into main, delete. `dialog` is the merge-conflict dialog,
  *  for the caller to render outside its menu. `manual`: the project commits
  *  by hand, so edits still waiting are committed under a message the person
- *  gives before a branch or a merge takes them along. */
-export function useLocalBranches({ projectId, current, onSwitch, onChanged, close, manual = false }: {
+ *  gives before a branch or a merge takes them along. `initial`: the branches
+ *  the project was loaded with, listed until the list itself is here. */
+export function useLocalBranches({ projectId, initial = [], current, onSwitch, onChanged, close, manual = false }: {
   projectId: string;
+  initial?: BranchInfo[];
   current: string;
   onSwitch(name: string): void;
   onChanged(): void;
   close(): void;
   manual?: boolean;
 }) {
-  const [branches, setBranches] = useState<BranchInfo[]>([]);
+  const [branches, setBranches] = useState<BranchInfo[]>(initial);
   /** A merge into main that stopped on conflicts: the branch and the files. */
   const [conflict, setConflict] = useState<{ from: string; files: string[] } | null>(null);
   const [bringing, setBringing] = useState(false);
@@ -274,8 +276,10 @@ export function NewBranch({ from, onCreate, blocked }: { from: string; onCreate(
  *  project gets RemoteSync instead, which folds the git host in. The menu is
  *  the shared Menu: arrows, Home/End and typeahead; Right arrow reaches a
  *  row's merge and delete. */
-export default function BranchMenu({ projectId, current, onSwitch, onChanged, onPublish, readOnly = false, manual = false }: {
+export default function BranchMenu({ projectId, initial, current, onSwitch, onChanged, onPublish, readOnly = false, manual = false }: {
   projectId: string;
+  /** The project's branches as it was loaded, so the menu has its rows, and focus its first one, however early it opens. */
+  initial?: BranchInfo[];
   current: string;
   onSwitch(name: string): void;
   onChanged(): void;
@@ -303,8 +307,7 @@ export default function BranchMenu({ projectId, current, onSwitch, onChanged, on
     setOpen(null);
     setNaming(null);
   }, []);
-  const local = useLocalBranches({ projectId, current, onSwitch, onChanged, close, manual });
-  // Loaded ahead, so the menu opens with its rows and focus lands on the first.
+  const local = useLocalBranches({ projectId, initial, current, onSwitch, onChanged, close, manual });
   useEffect(() => { local.load(); }, [projectId, current]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (open) local.load(); }, [!!open]); // eslint-disable-line react-hooks/exhaustive-deps
 

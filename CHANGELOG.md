@@ -37,6 +37,28 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   failing with the same error in two places.
 - **Stop** next to the PDF status is no longer cut off while a long selection
   count is shown.
+- LaTeX typed in Visual mode also stays right when you delete a typo made
+  straight after the `\` and go on typing.
+- An image or a PDF opened from the command palette takes the keyboard, so +
+  and - zoom it at once.
+- Screen readers: the file tabs and the New project templates are announced
+  as what they are. The row of tabs holds only tabs, with each × a button
+  beside it, and the template list holds only templates in named groups.
+- Screen readers: a citation or reference in the PDF is announced by its
+  number or words ("3: go to page 7"), no longer by a fragment such as
+  "3]" or "]".
+- Contrast: the name at a collaborator's cursor, the "– / –" where the page
+  number goes while there is no PDF, and the admin badge in the dark theme
+  are now at least 4.5:1.
+- Typing right after opening the command palette starts a new search. The
+  first letters could be added to the last one.
+- References: when the reference that has focus is deleted, focus moves to
+  the next one, or to the control nearest the list when none is left. A list
+  that fails to load again stays as it was.
+- Opening the branch menu from the keyboard right after a project loads puts
+  focus on the first branch. Before the list had arrived it landed on
+  **New branch**, so Enter started one. When a co-author deletes the branch
+  that has focus, focus stays in the menu.
 
 ## [1.28.1] — 2026-12-22
 

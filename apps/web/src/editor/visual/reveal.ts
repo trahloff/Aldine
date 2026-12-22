@@ -119,22 +119,31 @@ function headingTailAt(state: EditorState, tree: Tree, pos: number): RevealRange
 }
 
 /**
- * Where the caret stands right after a `\` or `{` the person has just typed;
- * -1 once it moved or the person changed anything else.
+ * Where a `\` or `{` the person typed ends, while the caret stands right
+ * behind it. A `\` is kept while the person only types and deletes after it,
+ * so the caret that comes back to it by deleting a typo counts again. Moving
+ * the caret or any other edit of theirs forgets all of them.
  */
-const typedOpener = StateField.define<number>({
-  create: () => -1,
+const typedOpeners = StateField.define<readonly number[]>({
+  create: () => [],
   update(value, tr) {
-    const { main } = tr.state.selection;
-    if (!main.empty) return -1;
-    if (tr.docChanged && !remote(tr)) {
-      let typed = false;
-      if (tr.isUserEvent('input.type') && /[\\{]/.test(tr.state.doc.sliceString(main.head - 1, main.head))) {
-        tr.changes.iterChanges((_fA, _tA, from, to) => { if (from < main.head && main.head <= to) typed = true; });
-      }
-      return typed ? main.head : -1;
-    }
-    return value >= 0 && tr.changes.mapPos(value, -1) === main.head ? main.head : -1;
+    const { state } = tr;
+    const { main: { empty, head } } = state.selection;
+    const before = (pos: number) => state.doc.sliceString(pos - 1, pos);
+    const stays = (pos: number) => pos === head || (pos < head && before(pos) === '\\');
+    if (!empty) return [];
+    if (!tr.docChanged) return tr.startState.selection.main.head === head ? value : [];
+    if (remote(tr)) return value.map((pos) => tr.changes.mapPos(pos, -1)).filter(stays);
+    const typing = tr.isUserEvent('input.type');
+    if (!typing && !tr.isUserEvent('delete.backward')) return [];
+    let start = Infinity;
+    let typed = false;
+    tr.changes.iterChanges((fromA, _toA, from, to) => {
+      start = Math.min(start, fromA);
+      if (from < head && head <= to) typed = true;
+    });
+    const kept = value.filter((pos) => pos <= start && stays(pos));
+    return typing && typed && /[\\{]/.test(before(head)) ? [...kept, head] : kept;
   },
 });
 
@@ -161,7 +170,7 @@ function revealAt(state: EditorState, tree: Tree, pos: number, caret: boolean, o
   for (const side of [-1, 1] as const) {
     const node = tree.resolveInner(pos, side);
     pushUnique(out, unitAt(state, tree, node, pos, caret));
-    if (caret && pos === state.field(typedOpener, false)) pushUnique(out, typedEscapeAt(state, node, pos));
+    if (caret && state.field(typedOpeners, false)?.includes(pos)) pushUnique(out, typedEscapeAt(state, node, pos));
   }
   pushUnique(out, headingTailAt(state, tree, pos));
   strictLines(state, tree, pos, out);
@@ -259,7 +268,7 @@ export const revealField = StateField.define<RevealState>({
     if (!tr.docChanged && open === value.preambleOpen && sameRanges(ranges, value.ranges)) return value;
     return { ranges, preambleOpen: open };
   },
-  provide: () => typedOpener,
+  provide: () => typedOpeners,
 });
 
 export function intersectsReveal(reveals: readonly RevealRange[], from: number, to: number): boolean {
