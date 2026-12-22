@@ -68,14 +68,15 @@ export default function RevisionDialog({ projectId, projectName, branch, rootFil
   });
   const focusBlock = (key: number | undefined) => { if (key !== undefined) focusNext.current = `[data-block="${key}"]`; };
 
+  /** Typing in a field is one step to undo, not one per letter. */
+  const typing = useRef<string | null>(null);
   const change = (next: Group[], say: string) => {
     if (next === groups) return;
+    typing.current = null;
     setPast((p) => [...p.slice(1 - UNDO_MAX), groups]);
     setGroups(next);
     setSaid(say);
   };
-  /** Typing in a field is one step to undo, not one per letter. */
-  const typing = useRef<string | null>(null);
   const type = (field: string, next: Group[]) => {
     if (typing.current !== field) setPast((p) => [...p.slice(1 - UNDO_MAX), groups]);
     typing.current = field;
@@ -244,6 +245,7 @@ export default function RevisionDialog({ projectId, projectName, branch, rootFil
               maxLength={20}
               spellCheck={false}
               onChange={(e) => type(`id:${b.key}`, setId(groups, gi, bi, cleanId(e.target.value)))}
+              onBlur={() => { if (b.id === '') setGroups(setId(groups, gi, bi, undefined)); }}
               data-testid="revision-id"
             />
           )}

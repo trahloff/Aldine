@@ -18,7 +18,7 @@ export interface Block {
   text: string;
   /** What stood between this block and the one before it, for merging them again. */
   sep: string;
-  /** The number a person gave the point; else pointIds chooses one. */
+  /** The number a person gave the point; without one, or while the field is empty, pointIds chooses. */
   id?: string;
 }
 
@@ -401,7 +401,7 @@ const editBlock = (groups: Group[], g: number, b: number, change: Partial<Block>
 
 export const renameGroup = (groups: Group[], g: number, name: string) => edit(groups, g, (x) => ({ ...x, name }));
 export const setKind = (groups: Group[], g: number, b: number, kind: BlockKind) => editBlock(groups, g, b, { kind });
-export const setId = (groups: Group[], g: number, b: number, id: string) => editBlock(groups, g, b, { id: id || undefined });
+export const setId = (groups: Group[], g: number, b: number, id: string | undefined) => editBlock(groups, g, b, { id });
 
 /** Block `b` becomes part of the one above it. */
 export function mergeUp(groups: Group[], g: number, b: number): Group[] {
