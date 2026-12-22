@@ -7,6 +7,7 @@ import { insertNewlineKeepIndent } from '@codemirror/commands';
 import type { SyntaxNode } from '@lezer/common';
 import { headingLineTail, labelsOnlyTail } from './decorations';
 import { atomicDecoAt } from './atomicField';
+import { preambleInfo } from './structure';
 
 /**
  * All formatting is expressed as ordinary CodeMirror text dispatches, so it
@@ -320,6 +321,9 @@ export function visibleLineAbove(state: EditorState, n: number): { from: number;
   return null;
 }
 
+/** Where the preamble ends: Backspace in the body takes no caret into it, or the next press would delete there. */
+const preambleEnd = (state: EditorState) => preambleInfo(state)?.to ?? -1;
+
 /** What goes between two pieces of text joined into one line: a space where a control word would run into a letter. */
 function joiner(before: string, after: string): string {
   return /\\[A-Za-z]+$/.test(before) && /^[A-Za-z]/.test(after) ? ' ' : '';
@@ -368,7 +372,7 @@ export const itemBackspace: StateCommand = ({ state, dispatch }) => {
   }
   const above = visibleLineAbove(state, line.number);
   const moveUp = () => {
-    if (above) dispatch(state.update({ selection: { anchor: above.to }, scrollIntoView: true, userEvent: 'select' }));
+    if (above && above.to > preambleEnd(state)) dispatch(state.update({ selection: { anchor: above.to }, scrollIntoView: true, userEvent: 'select' }));
     return true;
   };
   if (!empty) return moveUp();
@@ -613,6 +617,7 @@ function passHiddenLine(dir: -1 | 1): StateCommand {
     while (n >= 1 && n <= state.doc.lines && hiddenLine(deco, state.doc.line(n))) n += dir;
     if (n < 1 || n > state.doc.lines) return true;
     const target = state.doc.line(n);
+    if (dir < 0 && target.to <= preambleEnd(state)) return true;
     const anchor = dir < 0 ? target.to : markerOn(state, deco, target)?.to ?? target.from;
     dispatch(state.update({ selection: { anchor }, scrollIntoView: true, userEvent: 'select' }));
     return true;
