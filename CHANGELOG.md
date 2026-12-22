@@ -16,6 +16,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   it kept running until it was killed, and what was typed in the last seconds
   before that could be lost although it said Saved. Now it saves, disconnects
   the tabs and stops; a tab reconnects by itself and sends the rest.
+- `deploy/backup.sh` no longer fails when a typeset removes one of its own
+  files while the backup is being written. It tries again, up to three times.
+  A backup that fails also no longer replaces an earlier one of the same name.
 - Visual mode no longer deletes the preamble when it is open and you select
   from the text up past it. Backspace, a cut, a paste, Enter or typing over
   such a selection now changes only the text below `\begin{document}`, as it
