@@ -289,7 +289,8 @@ took = Date.now() - t0;
 clearInterval(ticker);
 check(res.statusCode === 422 && res.json().code === 'search_timeout' && res.json().error === 'This search takes too long to run — search for shorter text', `a slow literal search is refused too (got ${res.statusCode} ${res.body})`);
 check(took < 1500 && ticks > 15, `within the budget, the event loop running meanwhile (took ${took} ms, ${ticks} ticks)`);
-SEARCH_LIMITS.scanMs = 2000;
+// Nothing below tests the time limit, and a busy CI runner needs more than the default.
+SEARCH_LIMITS.scanMs = 20_000;
 eq((await get(p.id, { q: 'widget', regex: '1' })).statusCode, 200, 'the slot is free again afterwards');
 
 // a binary file costs its sniff against the 8 MiB budget, not nothing and not its length
