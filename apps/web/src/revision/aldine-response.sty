@@ -1,0 +1,280 @@
+% aldine-response.sty -- a response letter to the reviewers.
+%
+% Copy this file next to your main .tex file (it works in any LaTeX
+% project, with or without Aldine). The letter is a document of its own in
+% the same folder:
+%
+%   \documentclass{article}
+%   \usepackage{aldine-response}
+%   \externaldocument[paper-]{main}      % the paper is main.tex
+%   \begin{document}
+%   \reviewer{Reviewer 1}
+%   \begin{point}{R1.1}
+%   What the reviewer wrote.
+%   \end{point}
+%   \begin{answer}{R1.1}
+%   Your answer.
+%   \end{answer}
+%   \end{document}
+%
+% \reviewer{name}        starts a reviewer's part
+% \reviewheading{text}   a heading inside it, such as "Minor comments"
+% remark                 environment for words of a reviewer that need no answer
+% point, answer          environments; the argument is the point's number
+% \todo{text}            in an answer: something still to do. The point
+%                        counts as open until the \todo is gone.
+% \changedat{label}      the page of a \label in the paper. For a label
+%                        whose name starts with line: also the line; set it
+%                        in the paper with \linelabel{line:...}, which needs
+%                        \usepackage{lineno} and \linenumbers there.
+%
+% An answer without text prints "No answer yet". A label the paper does not
+% have prints [place not found: label] in bold. Both give a warning. Typeset
+% the paper first, then the letter: page and line come from the paper's last
+% run, and a file of the paper changed since then gives a warning.
+%
+% \renewcommand\changedattext[2]{page #1, line #2} and
+% \renewcommand\changedatpagetext[1]{page #1} change the wording.
+%
+% Plain LaTeX: no shell escape, only packages every TeX Live has (fontenc,
+% xcolor, xr). MIT License, Aldine contributors; see
+% https://github.com/trahloff/Aldine/blob/main/docs/REVISION.md
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{aldine-response}[2026/12/22 v1.0 Response letter to reviewers]
+\RequirePackage{xcolor}
+\RequirePackage{xr}
+\let\aldine@xr\externaldocument
+\ifdefined\Umathchardef\else
+  \RequirePackage[T1]{fontenc}
+  \IfFileExists{lmodern.sty}{\RequirePackage{lmodern}}{}
+\fi
+
+\setlength\parindent{0pt}
+\setlength\parskip{6pt plus 2pt minus 1pt}
+\setlength\emergencystretch{3em}
+
+\definecolor{aldinereview}{gray}{0.35}
+\definecolor{aldineopen}{rgb}{0.75,0.1,0.1}
+
+% ---------------------------------------------------------------------
+% The reviewers' words
+% ---------------------------------------------------------------------
+
+% Greek letters and mathematical signs people paste into a review, which
+% the text fonts lack.
+\def\aldine@symbols{%
+  \do{0391}{A}\do{0392}{B}\do{0393}{\Gamma}\do{0394}{\Delta}\do{0395}{E}%
+  \do{0396}{Z}\do{0397}{H}\do{0398}{\Theta}\do{0399}{I}\do{039A}{K}%
+  \do{039B}{\Lambda}\do{039C}{M}\do{039D}{N}\do{039E}{\Xi}\do{039F}{O}%
+  \do{03A0}{\Pi}\do{03A1}{P}\do{03A3}{\Sigma}\do{03A4}{T}\do{03A5}{\Upsilon}%
+  \do{03A6}{\Phi}\do{03A7}{X}\do{03A8}{\Psi}\do{03A9}{\Omega}%
+  \do{03B1}{\alpha}\do{03B2}{\beta}\do{03B3}{\gamma}\do{03B4}{\delta}%
+  \do{03B5}{\varepsilon}\do{03B6}{\zeta}\do{03B7}{\eta}\do{03B8}{\theta}%
+  \do{03B9}{\iota}\do{03BA}{\kappa}\do{03BB}{\lambda}\do{03BC}{\mu}%
+  \do{03BD}{\nu}\do{03BE}{\xi}\do{03BF}{o}\do{03C0}{\pi}\do{03C1}{\rho}%
+  \do{03C2}{\varsigma}\do{03C3}{\sigma}\do{03C4}{\tau}\do{03C5}{\upsilon}%
+  \do{03C6}{\varphi}\do{03C7}{\chi}\do{03C8}{\psi}\do{03C9}{\omega}%
+  \do{03D1}{\vartheta}\do{03D5}{\phi}\do{03F5}{\epsilon}\do{2126}{\Omega}%
+  \do{2032}{{}'}\do{2033}{{}''}\do{2190}{\leftarrow}\do{2192}{\rightarrow}%
+  \do{2191}{\uparrow}\do{2193}{\downarrow}\do{2194}{\leftrightarrow}%
+  \do{21D2}{\Rightarrow}\do{21D4}{\Leftrightarrow}\do{2200}{\forall}%
+  \do{2202}{\partial}\do{2203}{\exists}\do{2205}{\emptyset}\do{2206}{\Delta}%
+  \do{2207}{\nabla}\do{2208}{\in}\do{2209}{\notin}\do{220F}{\prod}%
+  \do{2211}{\sum}\do{2212}{-}\do{2213}{\mp}\do{2217}{*}\do{2218}{\circ}%
+  \do{221A}{\surd}\do{221D}{\propto}\do{221E}{\infty}\do{2227}{\wedge}%
+  \do{2228}{\vee}\do{2229}{\cap}\do{222A}{\cup}\do{222B}{\int}\do{223C}{\sim}%
+  \do{2243}{\simeq}\do{2248}{\approx}\do{2260}{\neq}\do{2261}{\equiv}%
+  \do{2264}{\leq}\do{2265}{\geq}\do{226A}{\ll}\do{226B}{\gg}\do{2282}{\subset}%
+  \do{2286}{\subseteq}\do{2297}{\otimes}\do{22C5}{\cdot}\do{2070}{^0}%
+  \do{2074}{^4}\do{2075}{^5}\do{2076}{^6}\do{2077}{^7}\do{2078}{^8}%
+  \do{2079}{^9}\do{207A}{^+}\do{207B}{^-}\do{2080}{_0}\do{2081}{_1}%
+  \do{2082}{_2}\do{2083}{_3}\do{2084}{_4}\do{2085}{_5}\do{2086}{_6}%
+  \do{2087}{_7}\do{2088}{_8}\do{2089}{_9}\do{25CF}{\bullet}\do{25CB}{\circ}%
+  \do{25AA}{\bullet}\do{25E6}{\circ}\do{2713}{\surd}\do{2003}{\quad}%
+  \do{2009}{\,}\do{202F}{\,}\do{2002}{\enspace}}
+
+\ifdefined\Umathchardef
+  \def\do#1#2{\begingroup\lccode`\~="#1\relax\lowercase{\endgroup\def\aldine@tmp{~}}%
+    \expandafter\gdef\csname aldine@sym@#1\expandafter\endcsname\expandafter{%
+      \expandafter\protected\expandafter\def\aldine@tmp{\ensuremath{#2}}}}
+  \aldine@symbols
+  \def\aldine@reviewsymbols{\def\do##1##2{\catcode"##1=\active \csname aldine@sym@##1\endcsname}\aldine@symbols}
+\else
+  \def\do#1#2{\DeclareUnicodeCharacter{#1}{\ensuremath{#2}}}
+  \aldine@symbols
+  % A character no font here has: its number in place of an error.
+  \def\aldine@nochar#1:#2\relax{[\UTFviii@hexcodepoint{\decode@UTFviii#2\relax}]%
+    \PackageWarning{aldine-response}{A reviewer's text has a character this font lacks;\MessageBreak
+      the letter shows its number. Typeset with XeLaTeX or LuaLaTeX\MessageBreak and a font that has it}}
+  \def\aldine@reviewsymbols{\def\UTFviii@undefined@err##1{\expandafter\aldine@nochar\string##1\relax}}
+\fi
+
+% babel makes some of these active in some languages, which would change
+% the reviewers' words (German "a, French guillemets).
+\def\aldine@verbatimpunctuation{%
+  \@makeother\"\@makeother\'\@makeother\`\@makeother\:\@makeother\;%
+  \@makeother\!\@makeother\?\@makeother\<\@makeother\>\@makeother\|%
+  \@makeother\=\@makeother\*\@makeother\+\@makeother\/\@makeother\-%
+  \@makeother\.\@makeother\,}
+% File names and addresses are one long word: they may break after _ and /.
+\let\aldine@underscore\_
+\begingroup\catcode`\/=\active
+\gdef\aldine@breaks{\def\_{\aldine@underscore\allowbreak}\catcode`\/=\active \def/{\string/\allowbreak}}
+\endgroup
+\def\aldine@quoted{\aldine@verbatimpunctuation\aldine@reviewsymbols\aldine@breaks\color{aldinereview}}
+
+% Read under the reviewers' rules, so the argument is not taken yet.
+\newcommand\reviewer{\par\begingroup\aldine@verbatimpunctuation\aldine@reviewsymbols\aldine@reviewer}
+\def\aldine@reviewer#1{\section*{#1}\endgroup}
+\newcommand\reviewheading{\par\begingroup\aldine@verbatimpunctuation\aldine@reviewsymbols\aldine@reviewheading}
+\def\aldine@reviewheading#1{\subsection*{#1}\endgroup}
+
+\newenvironment{aldine@block}
+  {\par\begin{list}{}{\leftmargin1.5em \rightmargin0pt \topsep0pt \partopsep0pt
+     \parsep\parskip \itemsep0pt \listparindent0pt}\item\relax}
+  {\end{list}}
+
+\newenvironment{remark}{\aldine@block\aldine@quoted\ignorespaces}{\endaldine@block}
+
+\newenvironment{point}[1]
+  {\par\addvspace{14pt plus 4pt}\textbf{#1}\par\nobreak\vskip-\parskip
+   \aldine@block\aldine@quoted\ignorespaces}
+  {\endaldine@block}
+
+% ---------------------------------------------------------------------
+% The answers
+% ---------------------------------------------------------------------
+
+\newcount\aldine@open
+
+% The kern marks where the answer starts: still the last thing on the list
+% at \end{answer} when nothing was written.
+\newenvironment{answer}[1]
+  {\par\nobreak\vskip4pt\relax\textbf{Answer}\par\nobreak\vskip-\parskip
+   \def\aldine@point{#1}\global\let\aldine@todo\@empty
+   \kern1sp\relax\ignorespaces}
+  {\par
+   \ifdim\lastkern=1sp
+     \textcolor{aldineopen}{No answer yet}\par
+     \global\let\aldine@todo\relax
+   \fi
+   \ifx\aldine@todo\@empty\else\global\advance\aldine@open\@ne\fi}
+
+% todonotes and others have a \todo of their own.
+\AtBeginDocument{%
+  \providecommand\todo[2][]{\textcolor{aldineopen}{[To do: #2]}}%
+  \let\aldine@realtodo\todo
+  \protected\def\todo{\global\let\aldine@todo\relax\aldine@realtodo}}
+
+\AtEndDocument{%
+  \ifnum\aldine@open>\z@
+    \PackageWarningNoLine{aldine-response}{Points without a finished answer: \the\aldine@open}%
+  \fi}
+
+% ---------------------------------------------------------------------
+% Page and line of a change in the paper
+% ---------------------------------------------------------------------
+
+\newcommand*\changedattext[2]{page #1, line #2}
+\newcommand*\changedatpagetext[1]{page #1}
+
+% A label's record is {number}{page} and more fields when hyperref is in the
+% paper: only the first two are read, whatever this LaTeX writes. The number
+% of a \label is a section or a figure, not a line, so it is printed only
+% for a name that says it is a line.
+\def\aldine@first#1#2#3\@nil{#1}
+\def\aldine@second#1#2#3\@nil{#2}
+\newif\ifaldine@line
+\DeclareRobustCommand\changedat[1]{%
+  \begingroup
+  \ifcsname r@paper-#1\endcsname
+    \edef\aldine@record{\expandafter\expandafter\expandafter\unexpanded\expandafter\expandafter\expandafter{\csname r@paper-#1\endcsname}}%
+    \aldine@linefalse
+    \edef\aldine@name{\detokenize{#1line:}}\expandafter\aldine@isline\aldine@name\@nil
+    \ifaldine@line
+      \changedattext{\expandafter\aldine@second\aldine@record{}{}\@nil}{\expandafter\aldine@first\aldine@record{}{}\@nil}%
+    \else
+      \changedatpagetext{\expandafter\aldine@second\aldine@record{}{}\@nil}%
+    \fi
+  \else
+    \textbf{[place not found: \detokenize{#1}]}%
+    \PackageWarning{aldine-response}{The paper has no label `\detokenize{#1}'. Add it there, or typeset\MessageBreak the paper first}%
+  \fi
+  \endgroup}
+% \detokenize gives other characters, so the "line:" to look for has them too.
+\edef\aldine@tmp{%
+  \def\noexpand\aldine@isline##1\detokenize{line:}##2\noexpand\@nil{%
+    \noexpand\ifx\relax##1\relax\noexpand\aldine@linetrue\noexpand\fi}}
+\aldine@tmp
+
+% Page and line are those of the paper's last run. TeX reads them without a
+% word when the paper changed since, so the times of its files are compared:
+% those the last run read (latexmk's .fls), or its main file.
+\def\externaldocument{\@ifnextchar[\aldine@external{\aldine@external[]}}
+\def\aldine@external[#1]{\@ifnextchar[{\aldine@@external[#1]}{\aldine@@@external{[#1]}}}
+\def\aldine@@external[#1][#2]{\aldine@@@external{[#1][#2]}}
+\def\aldine@@@external#1#2{\aldine@checkage{#2}\aldine@xr#1{#2}}
+\let\aldine@checkage\@gobble
+\ifdefined\ExplSyntaxOn
+\ExplSyntaxOn
+\ior_new:N \g__aldine_ior
+\seq_new:N \l__aldine_files_seq
+\seq_new:N \l__aldine_changed_seq
+\cs_new_protected:Npn \__aldine_read_fls:n #1
+  {
+    \str_if_eq:eeT { \str_range:nnn {#1} { 1 } { 6 } } { INPUT~ }
+      {
+        \str_set:Ne \l_tmpa_str { \str_range:nnn {#1} { 7 } { -1 } }
+        \str_if_eq:eeT { \str_range:Nnn \l_tmpa_str { 1 } { 2 } } { ./ }
+          { \str_set:Ne \l_tmpa_str { \str_range:Nnn \l_tmpa_str { 3 } { -1 } } }
+        \bool_lazy_and:nnT
+          { \str_if_eq_p:ee { \str_range:Nnn \l_tmpa_str { -4 } { -1 } } { .tex } }
+          { ! \str_if_eq_p:ee { \str_head:N \l_tmpa_str } { / } }
+          { \seq_put_right:NV \l__aldine_files_seq \l_tmpa_str }
+      }
+  }
+\cs_set_protected:Npn \aldine@checkage #1
+  {
+    \file_if_exist:nT { #1.aux }
+      {
+        \seq_clear:N \l__aldine_changed_seq
+        \seq_clear:N \l__aldine_files_seq
+        \seq_put_right:Ne \l__aldine_files_seq { \tl_to_str:n { #1.tex } }
+        \file_if_exist:nT { #1.fls }
+          {
+            \ior_open:Nn \g__aldine_ior { #1.fls }
+            \ior_str_map_inline:Nn \g__aldine_ior { \__aldine_read_fls:n {##1} }
+            \ior_close:N \g__aldine_ior
+          }
+        \seq_remove_duplicates:N \l__aldine_files_seq
+        \seq_map_inline:Nn \l__aldine_files_seq
+          {
+            \file_if_exist:nT {##1}
+              {
+                % opened, so that latexmk typesets the letter again when it changes
+                \ior_open:Nn \g__aldine_ior {##1}
+                \ior_close:N \g__aldine_ior
+                \file_compare_timestamp:nNnT {##1} > { #1.aux }
+                  { \seq_put_right:Nn \l__aldine_changed_seq {##1} }
+              }
+          }
+        \seq_if_empty:NF \l__aldine_changed_seq
+          {
+            % the log of the paper's next run is new even when its labels are
+            % not: with it latexmk typesets the letter again and this goes away
+            \file_if_exist:nT { #1.log }
+              {
+                \ior_open:Nn \g__aldine_ior { #1.log }
+                \ior_close:N \g__aldine_ior
+              }
+            \PackageWarningNoLine { aldine-response }
+              {
+                \seq_use:Nn \l__aldine_changed_seq { ,~ } ~ changed ~ after ~ #1.tex ~ was ~ last ~ typeset. ~
+                Page ~ and ~ line ~ numbers ~ may ~ be ~ old: ~ typeset ~ #1.tex, ~ then ~ this ~ letter
+              }
+          }
+      }
+  }
+\ExplSyntaxOff
+\fi
+\endinput
