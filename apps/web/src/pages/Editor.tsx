@@ -32,7 +32,7 @@ import { JOIN_FLAG } from '../editor/visual/structure';
 import Presence, { PresenceUser } from '../components/Presence';
 import FileTabs, { TabLabel } from '../components/FileTabs';
 import { PluginHost, PluginPanel, type PluginErrorsAction, type PluginCommand, type PluginConfirm } from '../plugins/host';
-import { foldSignOffs, hintFor, offersUnicodeEngine } from '../editor/errorHints';
+import { hintFor, offersUnicodeEngine, STOPPED } from '../editor/errorHints';
 import { unicodeFontPlan, type UnicodeFontPlan } from '../editor/unicodeFont';
 import { IconHelp, IconBranch, IconChevronDown, IconChevronLeft, IconChevronRight, IconComment, IconFile, IconPersonPlus, IconDownload, IconEllipsis, IconGear, IconMoon, IconFiles, IconBook, IconHistory, IconQuote, IconRun, IconSpark, IconLayoutBoth, IconLayoutEditor, IconLayoutPdf, IconSearch, IconSidebar, IconToSource, IconToPdf, IconMinus, IconPlus, IconRefresh, IconReplace, IconCopy, IconPeople, IconShield, IconInfo, IconPencil, IconBookmark, IconUpload, IconFolderPlus, IconFilePlus, IconFolderUpload, IconTrash, IconSignOut } from '../components/Icons';
 import CommandPalette, { Command, PaletteTrigger } from '../components/CommandPalette';
@@ -51,7 +51,7 @@ import CommentComposer from '../components/CommentComposer';
 import Modal from '../components/Modal';
 import Switch from '../components/Switch';
 import Segmented from '../components/Segmented';
-import { tip } from '../components/Tooltip';
+import { tip, tipIfCut } from '../components/Tooltip';
 import DiffView from '../components/DiffView';
 import { filesInPatch } from '../util/patch';
 import { readSeen, markPrompted, markAcknowledged } from '../util/agentSeen';
@@ -108,6 +108,8 @@ const [ZOOM_MIN, ZOOM_MAX] = PDF_ZOOM_RANGE;
 /** Why the jumps, the zoom (buttons, keys, the phone's menu) and Download do
  *  nothing yet: their tooltip, and the one note a press gets. */
 const NO_PDF = 'There is no PDF yet: typeset first';
+/** Why Typeset does nothing in a project without a .tex file. */
+const NO_TEX = 'Nothing to typeset: create a .tex file first';
 /** One key, so pressing several of them shows the note once. */
 const NO_PDF_TOAST = { key: 'no-pdf' };
 
@@ -427,7 +429,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const [connectOpen, setConnectOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [presubOpen, setPresubOpen] = useState(false);
-  const { authEnabled, user, setUser, guest, setGuest, mcpSync, mcpEnabled, runner, tourOn } = useAuth();
+  const { authEnabled, user, admin, setUser, guest, setGuest, mcpSync, mcpEnabled, runner, tourOn } = useAuth();
   // A guest (no account, here on a share link) never typesets: they see
   // the PDF the others typeset. A ref, for the typeset callbacks.
   const asGuest = authEnabled && !user && guest?.projectId === id;
@@ -672,6 +674,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const hasTex = texFiles.length > 0;
   const hasTexRef = useRef(hasTex);
   hasTexRef.current = hasTex;
+  /** The files are listed and none of them can be typeset. */
+  const noTex = filesLoaded && filesFor === `${id}::${branch}` && !hasTex;
+  const noTexRef = useRef(noTex);
+  noTexRef.current = noTex;
+  /** The preview is on screen and says itself that there is nothing to typeset. */
+  const noTexShown = useRef(false);
 
   // Before the project first opens, a refusal or a failed request is shown in
   // place (ProjectUnavailable); once open, a reload that fails keeps the
@@ -952,6 +960,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         shownRunIdRef.current = run.runId;
         setCompile({ status: run.ok ? 'ok' : 'error', result: run, trigger: 'adopted' });
       } catch { /* the PDF on screen stays */ }
+      return;
+    }
+    if (noTexRef.current) {
+      if (trigger === 'user' && !noTexShown.current) toast(NO_TEX, 'info', { key: 'no-tex' });
       return;
     }
     if (compilingRef.current) {
@@ -2495,12 +2507,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     skip: activeFile ? [`open-${activeFile}`] : [],
   }), [id, tabs, activeFile]);
 
-  // TeX's sign-off ("Emergency stop", "Fatal error occurred") after a real
-  // error is said in that error's hint instead of listed as one more.
-  const { problems: allProblems, stopped: stoppedAt } = useMemo(
-    () => foldSignOffs(compile.result?.errors?.filter((e) => e.type !== 'typesetting') || []),
-    [compile.result],
-  );
+  const allProblems = useMemo(() => compile.result?.errors?.filter((e) => e.type !== 'typesetting') || [], [compile.result]);
   const errors = allProblems.filter((e) => e.type !== 'warning' || !ignored.includes(warningKey(e.message)));
   /** The project file a problem's row goes to: the file it names, the only .tex, or (an error without a file) the root file. */
   const problemTarget = (e: { type: string; file?: string }) =>
@@ -2586,6 +2593,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // a PDF is already on screen when the last compile produced one (recompiles keep it visible)
   const hasPdf = compile.result?.pdfUrl != null || pagesShown;
   pdfOnHand.current = hasPdf;
+  noTexShown.current = noTex && shown !== 'editor' && !hasPdf && compile.status === 'idle';
   // Without pages there is no true size to show.
   const zoomText = hasPdf && zoomPct != null ? `${zoomPct}%` : zoom === 1 ? 'Fit' : '–';
 
@@ -2738,7 +2746,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     ...(phone && !asGuest ? [
       { kind: 'separator' } as MenuEntry,
       { id: 'auto', label: 'Typeset as you type', role: 'checkbox', checked: auto, icon: <IconRun />, onSelect: toggleAuto, testId: 'more-auto' } as MenuEntry,
-      { id: 'clean', label: 'Typeset from scratch', detail: 'Clears build files, keeps your sources.', icon: <IconRefresh />, onSelect: () => doCompile(0, { clean: true }), testId: 'more-typeset-clean' } as MenuEntry,
+      { id: 'clean', label: 'Typeset from scratch', detail: 'Clears build files, keeps your sources.', icon: <IconRefresh />, disabled: noTex, onSelect: () => doCompile(0, { clean: true }), testId: 'more-typeset-clean' } as MenuEntry,
     ] : []),
     ...(!asGuest ? [{ id: 'presubmission', label: 'Check before submission…', icon: <IconShield />, onSelect: () => setPresubOpen(true), testId: 'more-presubmission' } as MenuEntry] : []),
     { id: 'settings', label: 'Settings…', icon: <IconGear />, onSelect: () => setSettingsOpen(true), testId: 'more-settings' },
@@ -2850,6 +2858,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             role={canSync && !locked ? 'textbox' : undefined}
             aria-label={canSync && !locked ? 'Project name' : undefined}
             data-tip={viewOnly ? 'You can view this project, not rename it' : canSync ? undefined : 'Only the owner and collaborators can rename this project'}
+            {...tipIfCut(project.name)}
             // read-only, the name still takes focus, so the keyboard reaches why
             tabIndex={viewOnly || !canSync ? 0 : undefined}
             suppressContentEditableWarning
@@ -2945,11 +2954,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 className="split__main"
                 // aria-disabled, not disabled: a disabled button would drop the keyboard's focus onto the page
                 onClick={() => { if (compile.status !== 'compiling') doCompile(); }}
-                aria-disabled={compile.status === 'compiling' || undefined}
+                aria-disabled={compile.status === 'compiling' || noTex || undefined}
                 aria-busy={compile.status === 'compiling' || undefined}
                 aria-label="Typeset"
                 data-testid="typeset-button"
-                {...(sameChord(chordFor('typeset'), TYPESET_ENTER) ? tip('Typeset', TYPESET_ENTER) : tip('Typeset', chordFor('typeset'), TYPESET_ENTER))}
+                {...(noTex ? tip(NO_TEX) : sameChord(chordFor('typeset'), TYPESET_ENTER) ? tip('Typeset', TYPESET_ENTER) : tip('Typeset', chordFor('typeset'), TYPESET_ENTER))}
               >
                 {compile.status === 'compiling' ? <span className="spinner typeset-spinner" /> : null}
                 <span className="typeset-label">Typeset</span>
@@ -2966,7 +2975,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 items={() => [
                   { id: 'auto', label: 'Typeset as you type', detail: 'Shortly after you stop typing.', role: 'checkbox', checked: auto, onSelect: toggleAuto, testId: 'auto-toggle' },
                   { kind: 'separator' },
-                  { id: 'clean', label: 'Typeset from scratch', detail: 'Clears build files, keeps your sources.', onSelect: () => doCompile(0, { clean: true }), testId: 'typeset-clean' },
+                  { id: 'clean', label: 'Typeset from scratch', detail: 'Clears build files, keeps your sources.', disabled: noTex, onSelect: () => doCompile(0, { clean: true }), testId: 'typeset-clean' },
                   { kind: 'separator' },
                   { id: 'presubmission', label: 'Check before submission…', onSelect: () => setPresubOpen(true), testId: 'typeset-presubmission' },
                 ]}
@@ -3437,8 +3446,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             // here to go to.
             const unicodeOffer = [...errors].sort((a, b) => (a.type === 'error' ? 0 : 1) - (b.type === 'error' ? 0 : 1)).find((x) => offersUnicodeEngine(x.message));
             const row = (e: (typeof errors)[number], i: number, testId?: string) => {
-              const hint = hintFor(e.message);
-              const stop = stoppedAt.get(e);
+              const hint = hintFor(e.message, !authEnabled || admin);
+              const stop = e.stopped && STOPPED[e.stopped];
               const file = e.file;
               const target = file ? projectFileFor(files, file) ?? undefined : texFiles.length === 1 ? texFiles[0].path : undefined;
               const clickable = e.line != null && (target != null || (e.type === 'error' && !file));
@@ -3452,7 +3461,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   <span className={`errors__sev errors__sev--${kind}`} aria-hidden="true" />
                   <span className="errors__msgwrap">
                     <span className="errors__msg" title={e.message}><span className="visually-hidden">{severity}: </span>{e.message}</span>
-                    {hint && <span className="errors__hint">{hint}</span>}
+                    {hint && <span className={`errors__hint${hint.startsWith('Ask ') ? ' errors__hint--ask' : ''}`}>{hint}</span>}
                     {stop && <span className="errors__stopped" data-testid="problem-stopped">{stop}</span>}
                   </span>
                   <span className="errors__line">{e.line != null ? (file ? `${fileLabel(file)}:${e.line}` : `line ${e.line}`) : ''}</span>
@@ -3490,7 +3499,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             };
             const capped = (list: typeof errors, testId?: string) => {
               // the error TeX stopped at stays in view past the cap: it says there is no PDF
-              const stop = list.findIndex((e) => stoppedAt.has(e));
+              const stop = list.findIndex((e) => e.stopped);
               const shown = stop >= 50 ? [...list.slice(0, 49), list[stop]] : list.slice(0, 50);
               return (
                 <>
@@ -3646,7 +3655,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               // One slot for the run, wide enough for each of its states, so
               // nothing after it moves twice a typeset; Stop takes Auto's place.
               return (
-                <span className="pdf-status" data-testid="pdf-status">
+                <span className={`pdf-status${stop ? ' pdf-status--stop' : ''}`} data-testid="pdf-status">
                   {/* held from the start, so the first result moves nothing either */}
                   <span className="pdf-status__slot">
                     {state}
@@ -3671,7 +3680,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   data-tip={inDoc ? 'Words in the whole document (root file plus everything it includes)' : 'Words in this file (it is not included from the root file)'}
                 >
                   {stats.selWords != null
-                    ? `${stats.selWords.toLocaleString()} of ${total.toLocaleString()} words`
+                    ? <span>{`${stats.selWords.toLocaleString()} of ${total.toLocaleString()}`}<span className="pdf-words__unit"> words</span></span>
                     : `${total.toLocaleString()} words`}
                 </span>
               );

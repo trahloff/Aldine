@@ -1,15 +1,23 @@
+import { INSTANCE } from '../instance';
+
 /** Plain-English hints for the most common LaTeX errors. */
 
 /** pdfLaTeX's error for a character its input encoding cannot typeset (a Greek letter, ≤). */
 const UNICODE_CHAR = /Unicode character (\S+) \(U\+[0-9A-F]+\)/i;
 
-const HINTS: Array<{ re: RegExp; hint: string }> = [
+/** With the support contact the operator set (ALDINE_SUPPORT, or on /admin). */
+const ADMINISTRATOR = `the administrator of this server${INSTANCE?.support ? ` (${INSTANCE.support.value})` : ''}`;
+
+/** `author`: what someone who cannot change the server reads instead, whom to ask first. */
+const HINTS: Array<{ re: RegExp; hint: string; author?: string }> = [
   { re: UNICODE_CHAR, hint: 'pdfLaTeX can’t typeset “$1”. Typeset with XeLaTeX and a font that has it, or write it as a LaTeX command (pasting in Visual mode does this for you).' },
   { re: /Missing character: There is no (\S+) /, hint: 'The font has no “$1”, so the PDF leaves it out. Choose a font that has it with \\setmainfont (fontspec), or write it as a LaTeX command.' },
   { re: /Undefined control sequence/i, hint: 'A command isn’t defined — check its spelling, or add the \\usepackage that provides it.' },
   { re: /Missing \$ inserted/i, hint: 'Math content outside math mode — wrap symbols like _ ^ \\alpha in $…$.' },
-  { re: /File `?([^']+?)\.sty'? not found/i, hint: 'The package “$1” isn’t in this server’s TeX Live image (or is misspelled in \\usepackage). Self-hosting? Add “RUN tlmgr install $1” to a derived compiler image (README: “Need a package it does not have?”), or set ALDINE_TEXLIVE=-full and pull again to get all of TeX Live.' },
-  { re: /File `?([^']+?)\.cls'? not found/i, hint: 'The document class “$1” isn’t in this server’s TeX Live image — upload the .cls into the project, add “RUN tlmgr install $1” to a derived compiler image (README: “Need a package it does not have?”), or set ALDINE_TEXLIVE=-full and pull again to get all of TeX Live.' },
+  { re: /File `?([^']+?)\.sty'? not found/i, hint: 'The package “$1” isn’t in this server’s TeX Live image (or is misspelled in \\usepackage). Add “RUN tlmgr install $1” to a derived compiler image (README: “Need a package it does not have?”), or set ALDINE_TEXLIVE=-full and pull again to get all of TeX Live.',
+    author: `Ask ${ADMINISTRATOR} to install the package “$1”, or check its spelling.` },
+  { re: /File `?([^']+?)\.cls'? not found/i, hint: 'The document class “$1” isn’t in this server’s TeX Live image — upload the .cls into the project, add “RUN tlmgr install $1” to a derived compiler image (README: “Need a package it does not have?”), or set ALDINE_TEXLIVE=-full and pull again to get all of TeX Live.',
+    author: `Ask ${ADMINISTRATOR} to install the document class “$1”, or upload its .cls into the project.` },
   { re: /File `?([^']+?)'? not found/i, hint: 'The file isn’t in the project — check the path in \\input, \\include, or \\includegraphics.' },
   { re: /Environment .* undefined/i, hint: 'The \\begin{…} environment isn’t defined — load the package that provides it.' },
   { re: /\\begin\{.*\} on input line .* ended by \\end\{.*\}/i, hint: 'Mismatched \\begin/\\end pair — every \\begin{x} must close with \\end{x}.' },
@@ -24,52 +32,17 @@ const HINTS: Array<{ re: RegExp; hint: string }> = [
   { re: /Emergency stop/i, hint: 'TeX gave up here; the log says what it read last.' },
 ];
 
-export function hintFor(message: string): string | null {
-  for (const { re, hint } of HINTS) {
+/** `admin`: the reader runs this server, so a missing package says how to install it. */
+export function hintFor(message: string, admin: boolean): string | null {
+  for (const { re, hint, author } of HINTS) {
     const m = re.exec(message);
-    if (m) return hint.replace(/\$(\d)/g, (_, i) => m[Number(i)] ?? '');
+    if (m) return (admin ? hint : author ?? hint).replace(/\$(\d)/g, (_, i) => m[Number(i)] ?? '');
   }
   return null;
 }
 
-/** TeX's own sign-off after a real error ("Emergency stop", "==> Fatal error
- *  occurred, no output PDF file produced!"): nothing to fix on its own line. */
-const SIGN_OFF = /^(?:!\s*)?(?:Emergency stop|(?:==>\s*)?Fatal error occurred)/i;
-
-export function isSignOff(message: string): boolean {
-  return SIGN_OFF.test(message.trim());
-}
-
-/** A problem as the errors list holds it: what the folding needs of one. */
-interface Problem { type: string; message: string }
-
-/**
- * Drops each sign-off that follows a real error and names, for that error,
- * what the sign-off said: TeX stopped there, and with "no output PDF file
- * produced" that there is no PDF. A sign-off with no real error before it
- * stays in the list, since it is then the only word on why the run failed.
- * Relies on `problems` being in log order, as the compiler reports them
- * (apps/compiler/server.js parseLog; a .blg's errors come after the log's).
- */
-export function foldSignOffs<T extends Problem>(problems: T[]): { problems: T[]; stopped: Map<T, string> } {
-  const kept: T[] = [];
-  const stopped = new Map<T, string>();
-  let last: T | null = null;
-  for (const p of problems) {
-    if (p.type === 'error' && isSignOff(p.message)) {
-      if (last) {
-        const noPdf = /no output PDF/i.test(p.message) || stopped.get(last) === STOPPED_NO_PDF;
-        stopped.set(last, noPdf ? STOPPED_NO_PDF : STOPPED);
-        continue;
-      }
-    } else if (p.type === 'error') last = p;
-    kept.push(p);
-  }
-  return { problems: kept, stopped };
-}
-
-export const STOPPED = 'TeX stopped at this error.';
-export const STOPPED_NO_PDF = 'TeX stopped at this error and produced no PDF.';
+/** What an error says when TeX gave up at it (CompileError.stopped). */
+export const STOPPED = { here: 'TeX stopped at this error.', 'no-pdf': 'TeX stopped at this error and produced no PDF.' } as const;
 
 /** Whether the error is one another engine fixes: pdfLaTeX stopping at a Unicode character. */
 export function offersUnicodeEngine(message: string): boolean {

@@ -11,7 +11,7 @@ import { AccountButton, type AccountActions } from '../components/home/HomeToolb
 import { OperatorBadge } from '../components/Operator';
 import { SettingsGroup, SettingsRow, useRefocus, useSavedFlash } from '../components/SettingsGroup';
 import { IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconRefresh, IconSearch, IconX } from '../components/Icons';
-import { tip } from '../components/Tooltip';
+import { tip, tipIfCut } from '../components/Tooltip';
 import { useDialogs } from '../components/Dialogs';
 import { useDocumentTitle } from '../util/documentTitle';
 import { calendarDate, dateTime, monthYear, timeAgo, useMinuteTick } from '../util/dates';
@@ -213,10 +213,10 @@ function AccountsTable({ users, now, manage, labelledBy, sort, onSort }: Account
               <th scope="row" className="admin__pin">
                 <span className="admin-person">
                   <span className="admin-person__name">
-                    <span className="admin-person__text">{u.name}</span>
+                    <span className="admin-person__text" {...tipIfCut(u.name)}>{u.name}</span>
                     {u.admin && <span className="admin__badge" {...tip('On the admin list')}>admin</span>}
                   </span>
-                  <span className="admin-person__email">{u.email || 'No email address'}</span>
+                  <span className="admin-person__email" {...tipIfCut(u.email ?? '')}>{u.email || 'No email address'}</span>
                   {u.awaitingApproval && u.signupNote && <span className="admin__note" {...tip(u.signupNote)} data-testid="admin-signup-note">“{u.signupNote}”</span>}
                 </span>
               </th>
@@ -260,10 +260,10 @@ function AccountsList({ users, now, manage, labelledBy }: Omit<AccountsProps, 's
             <span className="admin-list__text">
               <span className="admin-list__name">
                 {manage && <span className="visually-hidden">Manage </span>}
-                <span className="admin-person__text">{u.name}</span>
+                <span className="admin-person__text" {...tipIfCut(u.name)}>{u.name}</span>
                 {u.admin && <span className="admin__badge">admin</span>}
               </span>
-              <span className="admin-list__email">
+              <span className="admin-list__email" {...tipIfCut(u.email ?? '')}>
                 {u.email || 'No email address'}
                 {!!u.emails?.length && <span data-testid="admin-user-more-emails">{` and ${u.emails.length} more`}</span>}
               </span>

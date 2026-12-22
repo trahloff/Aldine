@@ -2479,6 +2479,11 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (isHiddenPath(rel) || rel.includes('..')) return reply.code(403).send({ error: 'Invalid file path' });
       if (optionLikePath(rel)) return reply.code(400).send({ error: 'File name cannot start with "-"' });
       await gitops.ensureWorktree(req.params.id, branch);
+      // Who the save will name for this file: nobody when git ignores it, as no
+      // save holds it. Asked before the write, so the name is noted together
+      // with the bytes and no save falls between them.
+      const account = reqUser(req);
+      const writer = account?.name && !(await gitops.isIgnored(req.params.id, branch, importPath(rel) ?? rel).catch(() => true)) ? account : null;
       // Flush open docs BEFORE writing: the store debounce means up to ~8 s of
       // a live collaborator's typing exists only in memory, and writing over
       // the stale disk copy would refresh those keystrokes away.
@@ -2504,12 +2509,19 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         const meta = await store.readMeta(req.params.id);
         if (await storageFull(reply, meta.ownerId, reqUser(req), growth, encoding === 'base64' ? 'upload' : 'write')) return;
       }
+      let changed = true;
+      try { changed = !store.readFile(req.params.id, branch, rel).equals(Buffer.from(data as string)); } catch { /* a new file */ }
       try {
         store.writeFile(req.params.id, branch, rel, data);
       } catch {
         return reply.code(400).send({ error: 'Could not write that file path' });
       }
       refreshBranchDocsFromDisk(req.params.id, branch, [rel]);
+      // An upload, an AI fix someone applied: the autosave that takes these
+      // bytes names them, as it does for typing: with the account's name, and
+      // an address only if the person set a commit email. Nobody for a write
+      // that changed nothing.
+      if (changed && writer) gitops.noteWriters(req.params.id, branch, [importPath(rel) ?? rel], { id: writer.id, name: writer.name, ...(writer.commitEmail ? { email: writer.commitEmail } : {}) });
       scheduleCommit(req.params.id, branch); // non-collab write → still reach git history
       noteEdit(req.params.id, branch, editorOf(reqUser(req)));
       const newRoot = await adoptRootIfUnset(req.params.id, branch, rel);

@@ -209,7 +209,7 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
   const person = (c: LogEntry) => (c.author && c.author !== NO_PERSON ? authorLabel(c) : '');
   /** Everyone a commit names: its author, then the people who typed with them. */
   const people = (cs: LogEntry[]) => cs.flatMap((c) => [person(c), ...(c.coAuthors ?? [])]).filter(Boolean);
-  const SHARED_SAVE = 'Everyone who typed in this save. One save can’t say whose line is whose.';
+  const SHARED_SAVE = 'Everyone whose changes are in this save. One save can’t say whose line is whose.';
   const span = (from: string, to: string) => {
     if (!sameDay(from, to)) return `${dateTime(from)} – ${dateTime(to)}`;
     return clockTime(from) === clockTime(to) ? dateTime(from) : `${dateTime(from)} – ${clockTime(to)}`;

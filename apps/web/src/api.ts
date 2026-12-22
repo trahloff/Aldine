@@ -240,8 +240,9 @@ export interface ProjectDetail extends ProjectSummary { branches: BranchInfo[]; 
 /** `mtime` (ms) changes whenever the file's bytes are replaced. */
 export interface TreeEntry { path: string; type: 'file' | 'dir'; size?: number; mtime?: number; binary?: boolean }
 /** `file`: the project file the row is about, as the compiler named it (an
- *  installed .sty keeps its absolute path); absent when TeX did not say. */
-export interface CompileError { type: 'error' | 'warning' | 'typesetting'; line: number | null; message: string; file?: string }
+ *  installed .sty keeps its absolute path); absent when TeX did not say.
+ *  `stopped`: TeX gave up at this error, `no-pdf` when it said it made none. */
+export interface CompileError { type: 'error' | 'warning' | 'typesetting'; line: number | null; message: string; file?: string; stopped?: 'here' | 'no-pdf' }
 export interface CompileResult {
   ok: boolean;
   timedOut?: boolean;
