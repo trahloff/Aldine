@@ -172,6 +172,17 @@ describe('escapes, \\url, \\centering and a heading\'s \\label (#150)', () => {
     ]);
   });
 
+  it('shows an escape as source while the caret is inside it, where a typed \\ meets the added }', () => {
+    const at = (marked: string) => shown(state(marked.replace('|', ''), { anchor: marked.indexOf('|') }));
+    expect(at('\\date{\\|}')).toEqual([]);
+    expect(at('50\\|}')).toEqual([]);
+    expect(at('\\ldots{|} x')).toEqual([]);
+    expect(at('50\\% \\|}')).toEqual(['\\%→%']);
+    // at its edges it stays drawn, one step for the arrows
+    expect(at('50|\\% x')).toEqual(['\\%→%']);
+    expect(at('50\\%| x')).toEqual(['\\%→%']);
+  });
+
   it('leaves escapes in \\path and \\nolinkurl as written, as LaTeX typesets them', () => {
     const doc = 'a\\_b \\path{c\\_d} \\nolinkurl{e\\_f}\n';
     expect(shown(state(doc, { anchor: doc.length }))).toEqual(['\\_→_']);

@@ -117,12 +117,31 @@ function headingTailAt(state: EditorState, tree: Tree, pos: number): RevealRange
   return hit;
 }
 
+/**
+ * The command `pos` is strictly inside the name of, or between the empty
+ * braces right after it. Visual draws some of these as one character (`\}`,
+ * `\ldots{}`), an atomic range that would throw what is typed there past its
+ * end: typing `\` before the `}` closeBrackets added makes a `\}` around the caret.
+ */
+function commandAt(state: EditorState, node: SyntaxNode, pos: number): RevealRange | null {
+  let cmd: SyntaxNode | null = node;
+  while (cmd && cmd.name !== 'UnknownCommand') cmd = cmd.parent;
+  const name = cmd && (cmd.getChild('CtrlSym') ?? cmd.getChild('CtrlSeq'));
+  if (!name || pos <= name.from) return null;
+  const to = state.doc.sliceString(name.to, name.to + 2) === '{}' ? name.to + 2 : name.to;
+  return pos < to ? { from: name.from, to } : null;
+}
+
 function pushUnique(out: RevealRange[], r: RevealRange | null) {
   if (r && !out.some((o) => o.from === r.from && o.to === r.to)) out.push(r);
 }
 
 function revealAt(state: EditorState, tree: Tree, pos: number, caret: boolean, out: RevealRange[]) {
-  for (const side of [-1, 1] as const) pushUnique(out, unitAt(state, tree, tree.resolveInner(pos, side), pos, caret));
+  for (const side of [-1, 1] as const) {
+    const node = tree.resolveInner(pos, side);
+    pushUnique(out, unitAt(state, tree, node, pos, caret));
+    pushUnique(out, commandAt(state, node, pos));
+  }
   pushUnique(out, headingTailAt(state, tree, pos));
   strictLines(state, tree, pos, out);
   if (!caret) return;
