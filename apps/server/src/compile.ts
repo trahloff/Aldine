@@ -9,11 +9,14 @@ import { projectSnapshot } from './presubmission.js';
 import * as pdfcheck from './pdfcheck.js';
 import { flushBranchDocs, signalAgentTypeset, signalTypesetFinished } from './collab.js';
 import { noteCompile } from './activity.js';
+import { foldSignOffs } from './signoffs.js';
 
 /** `context`: the source line TeX was reading when it failed (the compiler's
  *  parser reconstructs it from the log's "l.<n>" line). `source`: the tool
  *  that raised the row — set by the Agent API from the message's prefix. */
-export interface CompileError { type: 'error' | 'warning' | 'typesetting'; line: number | null; message: string; file?: string; context?: string; source?: string }
+export interface CompileError { type: 'error' | 'warning' | 'typesetting'; line: number | null; message: string; file?: string; context?: string; source?: string;
+  /** TeX gave up at this error, with or without saying that there is no PDF (signoffs.ts). */
+  stopped?: 'here' | 'no-pdf' }
 
 export interface CompileResult {
   ok: boolean;
@@ -416,7 +419,7 @@ async function runCompileInner(projectId: string, branch: string, agent: boolean
     pdf: raw.pdf ?? null,
     synctex: raw.synctex ?? null,
     log: raw.log ?? (raw.error ? `Compiler error: ${raw.error}` : ''),
-    errors: Array.isArray(raw.errors) ? raw.errors : [],
+    errors: Array.isArray(raw.errors) ? foldSignOffs(raw.errors) : [],
     durationMs: raw.durationMs ?? 0,
     error: raw.error,
     ...(raw.draft ? { draft: true, needsFullRun: !!raw.needsFullRun } : {}),

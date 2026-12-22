@@ -90,7 +90,9 @@ a.btn, a.btn:hover { text-decoration: none; }
 /* The halves press by darkening, not shrinking, so the seam between them stays put. */
 .split__main:active:enabled, .split__more:active:enabled, .split__more[aria-expanded="true"] { filter: brightness(0.9); transition-duration: 0ms; }
 /* working, it stays saturated: the spinner carries the state */
-.split__main:disabled, .split__main[aria-disabled="true"] { cursor: progress; }
+.split__main:disabled, .split__main[aria-busy="true"] { cursor: progress; }
+/* nothing to typeset */
+.split__main[aria-disabled="true"]:not([aria-busy]) { cursor: default; opacity: 0.45; filter: none; }
 /* One ring around the pair, drawn by the group, so it never cuts into the
    other half; the focused half is marked inside its own fill. The
    transparent outline is what forced-colors mode draws. */
@@ -1657,6 +1659,13 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 @container (max-width: 668px) {
   .pdf-status__verb { display: none; }
   .pdf-status__slot { min-width: 76px; }
+  /* A counted selection is long: "words" makes room for it, and beside Stop
+     the spinner, which Typeset shows too, so Stop is not cut. */
+  .pdf-words__unit, .pdf-status--stop:has(+ .pdf-words .pdf-words__unit) .pdf-status__busy { display: none; }
+}
+@container (max-width: 400px) {
+  .pdf-status--stop .pdf-status__busy { display: none; }
+  .pdf-status--stop .btn { padding: 0 var(--space-1); }
 }
 @container (max-width: 500px) { .pane__header > .pdf-words { display: none; } }
 /* too narrow for one row (a phone): what wraps sits at the right, under the controls it follows */
@@ -2673,10 +2682,11 @@ button.pdf-outline__entry, a.pdf-outline__entry { cursor: pointer; }
 .editor-shell--phone .errors { padding-left: var(--safe-l); padding-right: var(--safe-r); --bar-inset: var(--space-3); }
 .editor-shell--phone .errors__count { overflow: hidden; text-overflow: ellipsis; }
 .editor-shell--phone .errors__more { width: 44px; height: 44px; }
-/* the location goes under the message, the hint keeps two lines */
+/* the location goes under the message, the hint keeps two lines unless it says whom to ask */
 .editor-shell--phone .errors__row, .editor-shell--phone .errors__jump { grid-template-columns: 16px minmax(0, 1fr); }
 .editor-shell--phone .errors__line { grid-column: 2; justify-self: start; }
-.editor-shell--phone .errors__hint { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.editor-shell--phone .errors__hint:not(.errors__hint--ask) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.errors__hint--ask { overflow-wrap: anywhere; }
 .editor-shell--phone .errors__group { min-height: 44px; }
 .editor-shell--phone .errors__row { min-height: 44px; align-items: start; padding-top: var(--space-3); padding-bottom: var(--space-3); }
 .editor-shell--phone .errors__row--warning, .editor-shell--phone .errors__row--offer { padding-top: 0; padding-bottom: 0; }
@@ -3050,7 +3060,7 @@ html:has(.modal-backdrop .action-sheet) .code-pane .cm-tooltip:is(.cm-comment-ti
 .review__sugg-label { color: var(--text-2); }
 .review__sugg-text { margin: 0; font-family: var(--font-mono); font-size: var(--text-s); line-height: var(--lh-s); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
 /* one line: who, when, and who it waits on as a chip that changes it */
-.review__meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-1h); row-gap: var(--space-0); font-size: var(--text-xs); line-height: var(--lh-xs); color: var(--text-2); }
+.review__meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-1h); row-gap: var(--space-0); font-size: var(--text-xs); line-height: var(--lh-xs); color: var(--text-2); overflow-wrap: anywhere; }
 .review__assignee-chip { display: inline-flex; align-items: center; gap: var(--space-1); height: var(--control-s); max-width: 100%; padding: 0 var(--space-1h); border: 0; border-radius: var(--radius-s); background: var(--bg-hover); color: var(--text); font: 500 var(--text-xs)/var(--lh-xs) var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .review__assignee-chip--none { background: transparent; color: var(--text-3); box-shadow: inset 0 0 0 1px var(--hairline); }
 @media (hover: hover) and (pointer: fine) { .review__assignee-chip:hover { background: var(--bg-active); color: var(--text); } }

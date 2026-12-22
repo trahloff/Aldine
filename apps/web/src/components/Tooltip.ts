@@ -11,6 +11,9 @@ import { ariaChord, formatChord, type Chord } from '../util/shortcuts';
  * Keyboard focus shows it at once. Escape (which then goes no further), a
  * press, a key, scrolling what holds the control, or a resize closes it.
  *
+ * `data-tip-cut` (tipIfCut) is the whole of a text the layout may cut off: it
+ * shows only while the element does cut it, before any other tip.
+ *
  * The tooltip is a label for sighted users: the control keeps its own name
  * (aria-label or text). A tip that says more than the name becomes its
  * description the moment the control takes focus, so a screen reader reads
@@ -37,6 +40,17 @@ export function tip(label: string | undefined | null, ...keys: (Chord | string)[
   };
 }
 
+/** The props that show `text` in full while its element cuts it off with an ellipsis. */
+export const tipIfCut = (text: string) => ({ 'data-tip-cut': text });
+
+const TIPPED = '[data-tip], [data-tip-cut]';
+
+/** What the control's tip says now; '' for nothing. */
+function textOf(el: HTMLElement): string {
+  const cut = el.scrollWidth > el.clientWidth ? el.dataset.tipCut : '';
+  return [cut, el.dataset.tip].filter(Boolean).join(' · ');
+}
+
 let box: HTMLDivElement | null = null;
 /** The control a pointer timer is waiting for. */
 let pending: HTMLElement | null = null;
@@ -50,7 +64,7 @@ let described: { el: HTMLElement; prev: string | null } | null = null;
 let watcher: MutationObserver | null = null;
 
 const tipOf = (node: EventTarget | null): HTMLElement | null =>
-  node instanceof Element ? node.closest<HTMLElement>('[data-tip]') : null;
+  node instanceof Element ? node.closest<HTMLElement>(TIPPED) : null;
 
 function nameOf(el: HTMLElement): string {
   const label = el.getAttribute('aria-label');
@@ -74,7 +88,7 @@ function ensureBox(): HTMLDivElement {
 
 /** Writes the control's tip into the box, without showing it. */
 function fill(el: HTMLElement): HTMLDivElement | null {
-  const text = el.dataset.tip;
+  const text = textOf(el);
   if (!text) return null;
   const b = ensureBox();
   const label = document.createElement('span');
@@ -181,7 +195,7 @@ export function startTooltips() {
     if (from === shown && document.activeElement !== from) hide();
   }, true);
   document.addEventListener('focusin', (e) => {
-    const el = e.target instanceof HTMLElement && e.target.matches('[data-tip]') ? e.target : null;
+    const el = e.target instanceof HTMLElement && e.target.matches(TIPPED) ? e.target : null;
     if (!el) return;
     // the description is there before a screen reader announces the focus
     describe(el);

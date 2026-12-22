@@ -22,6 +22,21 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - In Visual mode, deleting, cutting or typing over a selection that takes in
   only one end of a list or a `table` no longer leaves a `\begin` without its
   `\end`. The edit does not happen, and a message says what to do instead.
+- Home and the editor show the same number of errors for a project. Home also
+  counted TeX's closing "Emergency stop" line as an error. A project counted
+  before this version shows the right number after its next typeset.
+- History names who uploaded a file or applied an AI fix when people sign in.
+  Those saves named nobody before; saves made earlier stay as they are.
+- A missing package or document class tells an author to ask the administrator
+  of the server, with the support contact if one is set. The install commands
+  are shown to server admins, and to everyone where nobody signs in.
+- A project name cut off in the editor's toolbar, and a name or email address
+  cut off on the Server admin page, show in full in a tooltip.
+- A long author name wraps inside its comment instead of running out of it.
+- **Typeset** is off in a project without a .tex file and says why, instead of
+  failing with the same error in two places.
+- **Stop** next to the PDF status is no longer cut off while a long selection
+  count is shown.
 
 ## [1.28.1] — 2026-12-22
 
