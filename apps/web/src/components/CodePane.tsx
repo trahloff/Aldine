@@ -4,7 +4,7 @@ import { EditorState, StateField, StateEffect, Compartment, Prec } from '@codemi
 import { indentOnInput, indentUnit, bracketMatching, foldGutter, syntaxHighlighting, defaultHighlightStyle } from '@codemirror/language';
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
 import { highlightSelectionMatches } from '@codemirror/search';
-import { acceptCompletion, autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete';
+import { acceptCompletion, autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, completionStatus } from '@codemirror/autocomplete';
 import { latexCompletionSource } from 'codemirror-lang-latex';
 import type * as Y from 'yjs';
 import { yCollab, yUndoManagerKeymap, ySyncFacet, YRange } from 'y-codemirror.next';
@@ -14,6 +14,8 @@ import { citeCompletionSource, refCompletionSource, keyCommandCompletionSource, 
 import { findKeymap, findPanel, gotoLineTop, openFind, restoreFind, selectAllMatches } from '../editor/findPanel';
 import { formatChanges } from '../editor/formatChanges';
 import { wrapIndent } from '../editor/wrapIndent';
+import { inputCount, lastInputWasPointer } from '../util/modality';
+import { arrival, nextTabOut, TAB_INDENTS, tabLeaves, type TabOutEvent } from '../editor/tabOut';
 import { FORMAT_DOCUMENT_KEYS, matchesChord } from '../util/shortcuts';
 import { everydayCompletionSource, macroCompletionSource, pathCompletionSource } from '../editor/completions';
 import { spellcheckExtension } from '../editor/spellcheck';
@@ -33,7 +35,7 @@ import { pasteImageHandler } from '../editor/pasteImage';
 import { documentOutline, OutlineEntry } from '../editor/visual/outline';
 import type { PresenceUser } from './Presence';
 import { useToast } from './Toast';
-import type { Text } from '@codemirror/state';
+import type { Text, Transaction } from '@codemirror/state';
 import { safeStorage } from '../util/safeStorage';
 import { loadEditorThemes, sizeVars, themeVars, useEditorLook } from '../editorSettings';
 import { loadVim, vimIfLoaded, vimWrite } from '../editor/vim';
@@ -132,9 +134,9 @@ export interface CodePaneHandle {
   allowAgentWait(id: string): void;
   format(action: 'bold' | 'italic' | 'list' | { section: 1 | 2 | 3 | 4 }): void;
   getOutline(): OutlineEntry[];
-  /** Keyboard focus back to the text, the caret where it was. `tabLeaves`: focus the
-   *  person did not ask for (a page load), so Tab moves on, as after Escape, until
-   *  they type, move the caret or click in the text. */
+  /** Keyboard focus back to the text, the caret where it was. Focus that arrives without a
+   *  pointer already lets Tab move on until the person types, moves the caret or clicks;
+   *  `tabLeaves` does so too when the text had focus already (a page load). */
   focus(opts?: { tabLeaves?: boolean }): void;
   /** Visual mode: opens the formula editor or the table grid at the caret. 'source': a formula
    *  that edits only as source, which the caret is already in; null: neither is at the caret. */
@@ -370,13 +372,18 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
   >(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const undoRef = useRef<Y.UndoManager | null>(null);
-  /** Why Tab leaves the text (setTabFocusMode): an Escape nothing else used, or focus a page load put there. */
-  const tabOutRef = useRef<false | 'escape' | 'load'>(false);
+  const tabOutRef = useRef(TAB_INDENTS);
+  const tabOut = (view: EditorView, event: TabOutEvent) => {
+    const was = tabLeaves(tabOutRef.current);
+    tabOutRef.current = nextTabOut(tabOutRef.current, event);
+    const now = tabLeaves(tabOutRef.current);
+    if (was !== now) view.setTabFocusMode(now);
+  };
   const pendingEdits = useRef<Array<() => void>>([]);
 
   const applyRange = (view: EditorView, from: number, to: number, opts: RangeOptions) => {
     const r = reanchor(view.state.doc, { from, to, quote: opts.quote }, opts.context);
-    view.dispatch({ selection: { anchor: r.from, head: r.to }, effects: jumpEffects(r.from) });
+    view.dispatch({ selection: { anchor: r.from, head: r.to }, effects: jumpEffects(r.from), annotations: arrival.of(true) });
     if (opts.focus) view.focus();
     opts.onPlaced?.(view.state.doc.lineAt(r.from).number);
   };
@@ -393,7 +400,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     }
     const pos = view.state.doc.line(l).from;
     const effects = [...jumpEffects(pos), ...(flash ? [flashLine.of(pos)] : [])];
-    view.dispatch({ selection: { anchor: pos }, effects });
+    view.dispatch({ selection: { anchor: pos }, effects, annotations: arrival.of(true) });
     view.focus();
     if (flash) {
       if (flashTimer.current) clearTimeout(flashTimer.current);
@@ -475,7 +482,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       const view = viewRef.current;
       if (!view) return;
       const p = Math.min(Math.max(0, pos), view.state.doc.length);
-      view.dispatch({ selection: { anchor: p }, effects: jumpEffects(p) });
+      view.dispatch({ selection: { anchor: p }, effects: jumpEffects(p), annotations: arrival.of(true) });
       view.focus();
     },
     allowAgentWait(id) {
@@ -518,7 +525,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       const view = viewRef.current;
       if (!view) return;
       view.focus();
-      if (opts?.tabLeaves && view.hasFocus && !tabOutRef.current) { tabOutRef.current = 'load'; view.setTabFocusMode(true); }
+      if (opts?.tabLeaves && view.hasFocus) tabOut(view, { type: 'placed' });
     },
     editAtCursor() {
       const view = viewRef.current;
@@ -625,7 +632,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     const modeComp = new Compartment();
     const spellComp = new Compartment();
     const vimComp = new Compartment();
-    tabOutRef.current = false;
+    tabOutRef.current = TAB_INDENTS;
     const diffComp = new Compartment();
     const readOnlyComp = new Compartment();
     // Until the first sync the editor holds an empty document: an edit made to
@@ -751,31 +758,27 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
             },
           }),
           findPanel(),
-          // An Escape nothing else used makes Tab leave the text, and it stays so until focus
-          // goes, the text is edited, the caret moves or the text is clicked: CodeMirror's own
-          // two seconds are too short to hear the hint.
+          // Tab-out (editor/tabOut) lasts until the text is used: CodeMirror's own two
+          // seconds after an Escape are too short to hear the hint.
           Prec.lowest(keymap.of([{
             key: 'Escape',
             run: (view) => {
-              if (tabOutRef.current === 'escape') return false;
-              view.setTabFocusMode(true);
-              tabOutRef.current = 'escape';
+              if (tabOutRef.current.mode === 'escape') return false;
+              tabOut(view, { type: 'escape' });
               cbRef.current.onTabLeaves?.();
               return false;
             },
           }])),
           EditorView.domEventHandlers({
-            mousedown: (_e, view) => {
-              if (tabOutRef.current) { tabOutRef.current = false; view.setTabFocusMode(false); }
-              return false;
-            },
-            blur: (_e, view) => {
-              if (tabOutRef.current) { tabOutRef.current = false; view.setTabFocusMode(false); }
-              return false;
-            },
+            mousedown: (_e, view) => { tabOut(view, { type: 'used', input: inputCount() }); return false; },
+            // a window that loses focus keeps its focused element, any other blur does not
+            blur: (_e, view) => { tabOut(view, { type: 'blur', window: view.root.activeElement === view.contentDOM }); return false; },
+            focus: (_e, view) => { tabOut(view, { type: 'focus', pointer: lastInputWasPointer(), input: inputCount() }); return false; },
           }),
           keymap.of([
             ...closeBracketsKeymap,
+            // CodeMirror's own binding, told to the state that also sets this mode
+            { key: 'Ctrl-m', mac: 'Shift-Alt-m', run: (view) => { tabOut(view, { type: 'toggle' }); return true; } },
             // Mod-Enter typesets (the editor page's keys), after Visual's formula and table editors
             ...defaultKeymap.filter((b) => b.key !== 'Mod-Enter'),
             ...findKeymap,
@@ -784,10 +787,11 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
             indentWithTab,
           ]),
           EditorView.updateListener.of((u) => {
-            // any edit or caret move made here, Vim's and the Yjs undo included, ends Tab-out
-            if (tabOutRef.current && !yRemote && u.transactions.some((tr) => tr.docChanged || tr.selection)) {
-              tabOutRef.current = false;
-              u.view.setTabFocusMode(false);
+            // any edit or caret move made here, Vim's and the Yjs undo included, ends Tab-out;
+            // so does an open completion list, whose entry Tab accepts
+            const used = (tr: Transaction) => tr.docChanged || (tr.selection && (u.view.hasFocus || !tr.annotation(arrival)));
+            if ((!yRemote && u.transactions.some(used)) || completionStatus(u.state) === 'active') {
+              tabOut(u.view, { type: 'used', input: inputCount() });
             }
             if (u.docChanged || u.selectionSet) {
               const fs = formatStateAt(u.state, u.state.selection.main.head);
@@ -901,6 +905,11 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       if (s) fileSpots.set(docName, s);
     };
     document.addEventListener('visibilitychange', keepSpot);
+    // Focus can move off the text while the window is away, without a blur event.
+    const onWindowFocus = () => {
+      if (tabOutRef.current.away && view.root.activeElement !== view.contentDOM) tabOut(view, { type: 'blur', window: false });
+    };
+    window.addEventListener('focus', onWindowFocus);
     // Without accounts a refused document closes the socket as Forbidden (a
     // project in the trash): the project route then says why.
     const onClosed = ({ event }: { event: { code: number } }) => { if (event?.code === 4403) cbRef.current.onAccessDenied?.(); };
@@ -919,6 +928,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     });
 
     return () => {
+      window.removeEventListener('focus', onWindowFocus);
       if (statsTimer) clearTimeout(statsTimer);
       if (outlineTimer) clearTimeout(outlineTimer);
       if (flashTimer.current) { clearTimeout(flashTimer.current); flashTimer.current = null; }

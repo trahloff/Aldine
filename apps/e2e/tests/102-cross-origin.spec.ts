@@ -1,5 +1,6 @@
 import http from 'node:http';
 import { test, expect } from '../fixtures';
+import { openProject } from './helpers';
 
 /**
  * Requests from another site. This suite runs with accounts off, where any
@@ -48,8 +49,7 @@ test.describe('requests from another site', () => {
     // The app's own page still opens its collab socket and syncs.
     const sockets: string[] = [];
     page.on('websocket', (ws) => sockets.push(ws.url()));
-    await page.goto(`/p/${id}`);
-    await expect(page.getByTestId('editor-shell')).toBeVisible();
+    await openProject(page, id);
     await page.locator('.cm-content').click();
     await page.keyboard.press('ControlOrMeta+End');
     await page.keyboard.type(' SAME-ORIGIN-EDIT');

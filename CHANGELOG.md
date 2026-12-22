@@ -28,6 +28,32 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   and a diagnosis does not follow you to another branch.
 - AI fix: a proposal for a file the project does not have says so instead of
   offering Apply, and keyboard focus stays in the panel after Apply.
+- The text reached from the keyboard (Tab, Shift+Tab, Skip to editor, F6,
+  closing Find or a dialog) no longer keeps the first Tab: as after a page
+  load, Tab moves on until you type, move the caret, open the completion
+  list or click in the text. Before, that Tab indented the shared document.
+  Tab still indents after a click that leads into the text (an outline
+  heading), after an edit made from outside it (a formula, a citation,
+  Select all matches), and when you come back from another window while
+  typing. The editor's own toggle (Ctrl+M, Option+Shift+M on a Mac) stays
+  on until you press it again.
+- A file opened from the command palette takes the focus once it is there,
+  so you can type at once; before, typing went nowhere until a click.
+- References: the reference that has focus keeps it when the project's file
+  list loads again; before, focus fell to the page.
+- Tab and Shift+Tab stay inside a dialog whose last control Tab skips (an
+  unpicked option of a choice like Settings' Theme); before, they left it
+  for the page. Closing a dialog whose field took focus as it opened (the
+  comment box) hands focus back to where it was.
+- Back to projects, or the browser's Back, puts focus on the card of the
+  project you came from instead of the page.
+- After posting a comment (Mod+Shift+M, then Mod+Enter), focus is back in
+  the text with the caret where it was; before, it fell to the page.
+- The typesetting log opens with focus on its text, so Space scrolls it
+  instead of switching Stop on first error. Closing it after another
+  typeset has run puts focus on the typeset status, not on the page.
+- Check before submission: Sign off for submission is the primary button,
+  Close a plain one.
 
 ## [1.28.0] — 2026-12-21
 

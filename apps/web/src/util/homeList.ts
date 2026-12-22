@@ -92,6 +92,9 @@ export function tagSuggestions(known: readonly string[], current: readonly strin
 /** Where the editor's back button returns to: the last Home address of this tab. */
 export const HOME_RETURN_KEY = 'aldine.home.last';
 
+/** The project this tab last opened: back on Home, its card takes focus (else it falls to the page). */
+export const HOME_OPENED_KEY = 'aldine.home.opened';
+
 /** A remembered Home address, or "/" for anything that is not one. */
 export function homeReturn(raw: string | null | undefined): string {
   return raw && /^\/(\?[^#]*)?$/.test(raw) ? raw : '/';
