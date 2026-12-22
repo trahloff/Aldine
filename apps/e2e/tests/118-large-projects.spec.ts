@@ -22,6 +22,8 @@ async function age(page: Page, old: number) {
   await page.route(/\/api\/projects\/[^/]+\/comments\?/, async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     const response = await route.fetch();
+    // a page still open when the project goes gets an error, not a list
+    if (!response.ok()) return route.fulfill({ response });
     const comments = await response.json();
     for (const c of comments) c.replies.forEach((r: { createdAt: string }, i: number) => { if (i < old) r.createdAt = new Date(Date.now() - 15 * 86_400_000).toISOString(); });
     await route.fulfill({ response, json: comments });
