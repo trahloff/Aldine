@@ -4,6 +4,7 @@ import * as store from './store.js';
 import * as gitops from './gitops.js';
 import { openDocContent, flushBranchDocs, applyEditsToDoc, refreshBranchDocsFromDisk, bumpFilesSignal, notifyCommitted, scheduleCommit, docView, withCrlf, inFileLineEndings } from './collab.js';
 import { cleanCommitMessage, importPath, looksBinary, safeJoin } from './util.js';
+import { writeProjectFile } from './projectwrite.js';
 import { searchGate, searchSlots } from './ratelimit.js';
 import { saveImage } from './undoImages.js';
 import { buildPattern, rebaseMatches, type MatchTarget, type PickResult, type ScanInput, type ScanLimits, type ScanMatch, type ScanResult, type SearchOptions, type WorkerJob } from './search-scan.js';
@@ -289,8 +290,7 @@ function splice(text: string, edits: Array<{ from: number; to: number; insert: s
 
 /** A closed file's new text, never through a symlink. */
 function writeDisk(projectId: string, branch: string, rel: string, text: string): void {
-  const fd = fs.openSync(safeJoin(store.branchDir(projectId, branch), rel), fs.constants.O_WRONLY | fs.constants.O_TRUNC | NOFOLLOW);
-  try { fs.writeFileSync(fd, text); } finally { fs.closeSync(fd); }
+  writeProjectFile(safeJoin(store.branchDir(projectId, branch), rel), text, { existing: true });
 }
 
 /**
