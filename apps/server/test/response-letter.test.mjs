@@ -137,9 +137,11 @@ Third at \changedat{line:third}; section at \changedat{sec:one}; nothing at \cha
   fs.writeFileSync(path.join(dir, 'chapter.tex'), 'A chapter, edited.\n');
   r = latexmk(dir, 'response-1.tex');
   check(/chapter\.tex changed after main\.tex was last typeset\. Page and line numbers may be old/.test(r.log), 'an edit in an included file since the paper\'s last run warns');
+  if (canRead) check(words(r).includes('Page and line numbers may be old.'), 'and the letter itself says so');
   latexmk(dir, 'main.tex');
   r = latexmk(dir, 'response-1.tex');
   check(r.ok && !/changed after/.test(r.log), 'and the warning goes once the paper is typeset again');
+  if (canRead) check(!words(r).includes('may be old'), 'from the letter too');
 
   // a paper that has hyperref or not, a name with a space, an author's babel
   const spaced = project('spaced', {

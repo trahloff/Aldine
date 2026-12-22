@@ -215,6 +215,11 @@
 \def\aldine@@external[#1][#2]{\aldine@@@external{[#1][#2]}}
 \def\aldine@@@external#1#2{\aldine@checkage{#2}\aldine@xr#1{#2}}
 \let\aldine@checkage\@gobble
+% Nobody reads the log before sending a letter, so the page says it too.
+\newcommand*\aldine@stale{}
+\AtBeginDocument{\ifx\aldine@stale\@empty\else
+  \noindent\textcolor{aldineopen}{\textbf{Page and line numbers may be old.}
+    The paper changed after it was last typeset. Typeset \aldine@stale, then this letter, and this note is gone.}\par\fi}
 \ifdefined\ExplSyntaxOn
 \ExplSyntaxOn
 \ior_new:N \g__aldine_ior
@@ -272,6 +277,7 @@
                 \seq_use:Nn \l__aldine_changed_seq { ,~ } ~ changed ~ after ~ #1.tex ~ was ~ last ~ typeset. ~
                 Page ~ and ~ line ~ numbers ~ may ~ be ~ old: ~ typeset ~ #1.tex, ~ then ~ this ~ letter
               }
+            \tl_gset:Ne \aldine@stale { \tl_to_str:n { #1.tex } }
           }
       }
   }
