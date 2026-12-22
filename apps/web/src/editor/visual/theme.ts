@@ -111,9 +111,9 @@ export const visualTheme = EditorView.theme({
   '.cm-vis-preamble__chev': { position: 'absolute', left: '-14px', flex: 'none', color: 'var(--text-3)', transition: 'transform 120ms var(--ease-out)' },
   '.cm-vis-preamble--open .cm-vis-preamble__chev': { transform: 'rotate(90deg)' },
   '.cm-vis-preamble__sum': { color: 'var(--text-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: '0' },
-  // the open preamble is code: mono in a quiet well
+  // the open preamble is code: mono in a quiet well, a faint tint so the selection beneath still shows
   '&.cm-editor .cm-line.cm-vis-pre': {
-    font: '400 13.5px/21px var(--font-mono)', background: 'color-mix(in srgb, var(--bg-inset) 70%, transparent)', padding: '0 12px',
+    font: '400 13.5px/21px var(--font-mono)', background: 'color-mix(in srgb, var(--text) 5%, transparent)', padding: '0 12px',
   },
   '&.cm-editor .cm-line.cm-vis-pre--first': { borderTopLeftRadius: '8px', borderTopRightRadius: '8px', paddingTop: '8px' },
   '&.cm-editor .cm-line.cm-vis-pre--last': { borderBottomLeftRadius: '8px', borderBottomRightRadius: '8px', paddingBottom: '8px' },

@@ -206,6 +206,8 @@ test.describe('LaTeX typed key by key', () => {
     ];
     for (const [doc, keys, expected] of cases) {
       await load(page, doc, 'visual');
+      // Vim loads on demand: keys typed before it is there are text
+      await expect(page.locator('.cm-vim-panel')).toContainText('--NORMAL--', { timeout: 15_000 });
       await page.keyboard.type(keys, { delay: 60 });
       expect((await view(page)).doc, `${doc.trim()} ${keys}`).toBe(expected);
       await page.keyboard.press('Escape');

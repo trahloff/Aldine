@@ -1,6 +1,7 @@
 import { Annotation, EditorSelection, EditorState, Prec, StateEffect, StateField, Transaction } from '@codemirror/state';
 import type { ChangeSet, ChangeSpec, SelectionRange, StateCommand, TransactionSpec } from '@codemirror/state';
-import { EditorView, ViewPlugin } from '@codemirror/view';
+import { Decoration, EditorView, ViewPlugin } from '@codemirror/view';
+import type { DecorationSet } from '@codemirror/view';
 import type { Text } from '@codemirror/state';
 import { syntaxTree } from '@codemirror/language';
 import type { SyntaxNode } from '@lezer/common';
@@ -23,10 +24,33 @@ import { atomicRangesIn } from './decorations';
 
 type Range = { from: number; to: number };
 
+/** The open preamble as the folded one is drawn, for `keptAt`. */
+const asFolded = Decoration.replace({ block: true, struct: true, preamble: true });
+
+/**
+ * The preamble where it is open and a selection runs across its end: one with
+ * text of the body in it, or that started there. A selection of preamble lines
+ * alone, down to the start of the line below them, is not one.
+ */
+function crossedPreamble(state: EditorState): Range | null {
+  const pre = state.field(revealField, false)?.preambleOpen ? preambleInfo(state) : null;
+  return pre && state.selection.ranges.some((r) => !r.empty && r.from <= pre.to && (r.anchor > pre.to || r.head > pre.to + 1)) ? { from: 0, to: pre.to } : null;
+}
+
+/** What edits keep near [from,to]: everything drawn there, and an open preamble the selection crosses as if it were folded. */
+function keptAt(state: EditorState, from: number, to: number): DecorationSet | undefined {
+  const deco = atomicDecoAt(state, from, to);
+  const pre = deco && crossedPreamble(state);
+  return pre ? deco.update({ add: [asFolded.range(pre.from, pre.to)] }) : deco;
+}
+
+/** Whether the preamble shows as source, and no selection makes it count as folded. */
+const preambleShows = (state: EditorState) => !!state.field(revealField, false)?.preambleOpen && !crossedPreamble(state);
+
 /** A hidden block (a structure line, the folded preamble, a title block, a frame edge) that `pos` is an edge of. */
 export function structEdgeAt(state: EditorState, pos: number): (Range & { preamble: boolean }) | null {
   let hit: (Range & { preamble: boolean }) | null = null;
-  atomicDecoAt(state, Math.max(0, pos - 1), Math.min(state.doc.length, pos + 1))?.between(pos, pos, (from, to, d) => {
+  keptAt(state, Math.max(0, pos - 1), Math.min(state.doc.length, pos + 1))?.between(pos, pos, (from, to, d) => {
     if (d.spec.struct && d.spec.block && (from === pos || to === pos)) hit = { from, to, preamble: !!d.spec.preamble };
   });
   return hit;
@@ -35,7 +59,7 @@ export function structEdgeAt(state: EditorState, pos: number): (Range & { preamb
 /** A \label joined to the line above that ends at `pos`: after it is the label's own line, which does not show. */
 export function joinedTagEndingAt(state: EditorState, pos: number): Range | null {
   let hit: Range | null = null;
-  atomicDecoAt(state, Math.max(0, pos - 1), pos)?.between(pos, pos, (from, to, d) => {
+  keptAt(state, Math.max(0, pos - 1), pos)?.between(pos, pos, (from, to, d) => {
     if (d.spec.joined && to === pos) hit = { from, to };
   });
   return hit;
@@ -102,7 +126,7 @@ export function settleCaret(state: EditorState, pos: number, back: boolean): num
     const edge = structEdgeAt(state, p);
     if (!edge) {
       const line = state.doc.lineAt(p);
-      const marker = markerOn(state, atomicDecoAt(state, line.from, line.to), line);
+      const marker = markerOn(state, keptAt(state, line.from, line.to), line);
       return marker && p <= marker.from ? marker.to : p;
     }
     if (dir) {
@@ -130,7 +154,7 @@ function settleOne(state: EditorState, head: number, old: number, pointer: boole
   const back = !pointer && head < old;
   // strictly inside something hidden (a jump, a remote edit): from its nearer side
   let inside: Range | null = null;
-  atomicDecoAt(state, Math.max(0, head - 1), Math.min(state.doc.length, head + 1))?.between(head, head, (from, to, d) => {
+  keptAt(state, Math.max(0, head - 1), Math.min(state.doc.length, head + 1))?.between(head, head, (from, to, d) => {
     if ((d.spec.struct || d.spec.joined || d.spec.join) && from < head && head < to) inside = { from, to };
   });
   if (inside) {
@@ -159,6 +183,7 @@ export const structStop = EditorState.transactionFilter.of((tr) => {
   const pointer = tr.isUserEvent('select.pointer');
   // an input method's own caret never opens the folded preamble: what it composes there would replace its source
   const pre = tr.startState.field(imeOpen, false) && !tr.startState.field(revealField, false)?.preambleOpen ? preambleInfo(tr.state) : null;
+  const edited = tr.isUserEvent('delete') || tr.isUserEvent('input') ? preambleInfo(tr.state) : null;
   let changed = false;
   const ranges = tr.selection.ranges.map((r, i): SelectionRange => {
     // (a selection reaching on into the body, select-all among them, is the person's)
@@ -169,6 +194,11 @@ export const structStop = EditorState.transactionFilter.of((tr) => {
     if (!r.empty) return r;
     const old = (before.ranges[i] ?? before.main).head;
     let t = settleOne(tr.state, r.head, old, pointer);
+    // a key that found nothing to take in the body leaves the caret in the body: the next press would eat the preamble
+    if (edited && t <= edited.to) {
+      if (old > edited.to) t = old;
+      else if (crossedPreamble(tr.startState)) t = bodyStart(tr.state, edited.to);
+    }
     if (pre && t <= pre.to) t = bodyStart(tr.state, pre.to);
     if (t === r.head) return r;
     changed = true;
@@ -253,7 +283,7 @@ export function structureOf(state: EditorState, piece: Range, preamble: boolean)
  */
 export function keptIn(state: EditorState, from: number, to: number, lines?: string[], cover: Range = { from, to }): Range[] {
   const out: Range[] = [];
-  const deco = atomicDecoAt(state, Math.max(0, from - 1), Math.min(state.doc.length, to + 1));
+  const deco = keptAt(state, Math.max(0, from - 1), Math.min(state.doc.length, to + 1));
   deco?.between(Math.max(0, from - 1), Math.min(state.doc.length, to + 1), (f, t, d) => {
     if (!d.spec.struct || d.spec.tag) return;
     // a hidden piece that starts or ends a line keeps the line break beside it, so no text joins its line
@@ -295,7 +325,7 @@ function shows(state: EditorState, pos: number): boolean {
 /** The first stretch of [from,to] drawn as text (not hidden, not under a widget) that holds more than space. */
 function firstDrawnText(state: EditorState, r: Range): Range | null {
   const covered: Range[] = [];
-  atomicDecoAt(state, r.from, r.to)?.between(r.from, r.to, (f, t) => { if (t > f) covered.push({ from: Math.max(f, r.from), to: Math.min(t, r.to) }); });
+  keptAt(state, r.from, r.to)?.between(r.from, r.to, (f, t) => { if (t > f) covered.push({ from: Math.max(f, r.from), to: Math.min(t, r.to) }); });
   covered.sort((a, b) => a.from - b.from);
   let pos = r.from;
   const free: Range[] = [];
@@ -322,7 +352,7 @@ function placeFor(state: EditorState, from: number, to: number): number {
 /** A place in the folded preamble is no place for text: the first body position that shows instead. */
 function outOfPreamble(state: EditorState, pos: number): number {
   const pre = preambleInfo(state);
-  if (!pre || pos > pre.to || state.field(revealField, false)?.preambleOpen) return pos;
+  if (!pre || pos > pre.to || preambleShows(state)) return pos;
   return bodyStart(state, pre.to);
 }
 
@@ -374,7 +404,7 @@ function markComposing(view: EditorView, on: boolean): void {
 export function widenToAtomic(state: EditorState, from: number, to: number): Range {
   let a = from;
   let b = to;
-  atomicDecoAt(state, Math.max(0, from - 1), Math.min(state.doc.length, to + 1))?.between(from, to, (f, t) => {
+  keptAt(state, Math.max(0, from - 1), Math.min(state.doc.length, to + 1))?.between(from, to, (f, t) => {
     if (f < a && a < t) a = f;
     if (f < b && b < t) b = t;
   });
@@ -515,7 +545,9 @@ export const structCut = EditorView.domEventHandlers({
     e.clipboardData.clearData();
     e.clipboardData.setData('text/plain', text);
     recordOwnCopy(text);
-    view.dispatch({ changes: ranges.map((r) => ({ from: r.from, to: r.to })), userEvent: 'delete.cut', scrollIntoView: true });
+    // a caret, as after Backspace: what stays of the selection must not go with the next key
+    const selection = state.selection.ranges.length === 1 ? { anchor: ranges[0].from } : undefined;
+    view.dispatch({ changes: ranges.map((r) => ({ from: r.from, to: r.to })), selection, userEvent: 'delete.cut', scrollIntoView: true });
     return true;
   },
 });
@@ -550,7 +582,7 @@ function drawnAt(state: EditorState, pos: number): boolean {
   const line = state.doc.lineAt(pos);
   if (!firstDrawnText(state, { from: line.from, to: line.to })) return false;
   let inside = false;
-  atomicDecoAt(state, line.from, line.to)?.between(line.from, line.to, (f, t, d) => {
+  keptAt(state, line.from, line.to)?.between(line.from, line.to, (f, t, d) => {
     if (t <= f) return;
     if ((f < pos && pos < t) || ((f === pos || t === pos) && f <= line.from && t >= line.to) || (d.spec.struct && (f === pos || t === pos) && !d.spec.tag)) inside = true;
   });
@@ -653,7 +685,7 @@ function visibleLinesIn(state: EditorState): Array<{ from: number; to: number; t
       if (seen.has(line.from)) continue;
       seen.add(line.from);
       let hidden = false;
-      atomicDecoAt(state, line.from, line.to)?.between(line.from, line.to, (f, t, d) => {
+      keptAt(state, line.from, line.to)?.between(line.from, line.to, (f, t, d) => {
         if (!d.spec.struct || d.spec.tag || t < line.from || f > line.to) return;
         const parts = structureOf(state, { from: f, to: t }, !!d.spec.preamble);
         if (!parts.every((p) => p.from >= span.from && p.to <= span.to)) hidden = true;
@@ -663,7 +695,7 @@ function visibleLinesIn(state: EditorState): Array<{ from: number; to: number; t
       if (!hidden && env) {
         // a frame's head with its title, and every structure environment Visual draws, is structure
         if (env[1] === 'frame' || env[1] === 'document' || envKind(envSet(state), env[1])) hidden = true;
-        atomicDecoAt(state, line.from, line.to)?.between(line.from, line.to, (f, t) => { if (t > f && f < line.to && t > line.from) hidden = true; });
+        keptAt(state, line.from, line.to)?.between(line.from, line.to, (f, t) => { if (t > f && f < line.to && t > line.from) hidden = true; });
       }
       if (!hidden) out.push({ from: line.from, to: line.to, text: line.text });
     }
@@ -749,7 +781,7 @@ function touchesHidden(state: EditorState, r: SelectionRange): boolean {
   let hit = false;
   const a = Math.max(0, r.from - 1);
   const b = Math.min(state.doc.length, r.to + 1);
-  atomicDecoAt(state, a, b)?.between(a, b, (_f, _t, d) => { if (d.spec.struct || d.spec.block) hit = true; });
+  keptAt(state, a, b)?.between(a, b, (_f, _t, d) => { if (d.spec.struct || d.spec.block) hit = true; });
   return hit;
 }
 
@@ -842,7 +874,7 @@ export function protectedPieces(state: EditorState, lo = 0, hi = state.doc.lengt
   const out: Piece[] = [];
   const a = Math.max(0, lo - 1);
   const b = Math.min(len, hi + 1);
-  atomicDecoAt(state, a, b)?.between(a, b, (f, t, d) => {
+  keptAt(state, a, b)?.between(a, b, (f, t, d) => {
     if (!d.spec.struct || d.spec.tag || f === t) return;
     const parts = structureOf(state, { from: f, to: t }, !!d.spec.preamble);
     if (sel.some((r) => parts.every((p) => p.from >= r.from && p.to <= r.to))) return;
@@ -949,7 +981,11 @@ export function protectedRanges(tr: Transaction): number[] | null {
 export const structProtect = EditorState.changeFilter.of((tr) => {
   if (exempt(tr) || composing(tr) || !typingLike(tr)) return true;
   if (reshapedByGuard(tr)) return true;
-  return protectedRanges(tr) ?? true;
+  const kept = protectedRanges(tr);
+  // a delete key in the body stops at an open preamble as at the folded one
+  const pre = tr.isUserEvent('delete') && preambleShows(tr.startState) ? preambleInfo(tr.startState) : null;
+  if (!pre || !tr.startState.selection.ranges.every((r) => r.empty && r.head > pre.to)) return kept ?? true;
+  return [0, pre.to + 1, ...(kept ?? []).map((p) => Math.max(p, pre.to + 1))];
 });
 
 /**
@@ -1010,7 +1046,7 @@ export const structWhole = EditorState.transactionFilter.of((tr) => {
   tr.changes.iterChanges((fromA, toA, _b, _c, text) => { changes.push({ from: fromA, to: toA, insert: text.toString() }); });
   const sel = state.selection;
   const c0 = changes[0];
-  if (changes.length === 1 && sel.ranges.length === 1 && !sel.main.empty && c0.to === sel.main.to && c0.from < sel.main.from && c0.from >= state.doc.lineAt(sel.main.from).from) {
+  if (changes.length === 1 && sel.ranges.length === 1 && !sel.main.empty && c0.to === sel.main.to && c0.from < sel.main.from && c0.from >= state.doc.lineAt(sel.main.from).from && !crossedPreamble(state)) {
     // a completion: it replaces its word before the selection and the selection; the selection goes as Backspace takes it
     const del = state.update({ changes: { from: sel.main.from, to: sel.main.to }, selection: { anchor: sel.main.from }, userEvent: 'delete.selection' });
     const parts: ChangeSpec[] = [{ from: c0.from, to: sel.main.from, insert: c0.insert }];
@@ -1090,7 +1126,7 @@ export const preambleCaret = EditorState.transactionFilter.of((tr) => {
   if (!tr.docChanged || fullyExempt(tr) || composing(tr) || !(tr.isUserEvent('delete') || tr.isUserEvent('input'))) return tr;
   const state = tr.startState;
   const pre = preambleInfo(state);
-  if (!pre || state.field(revealField, false)?.preambleOpen) return tr;
+  if (!pre || preambleShows(state)) return tr;
   const sel = tr.newSelection;
   if (sel.ranges.length !== 1 || !sel.main.empty || sel.main.head > pre.to) return tr;
   const target = outOfPreamble(state, sel.main.head);

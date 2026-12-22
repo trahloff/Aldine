@@ -12,6 +12,13 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   it kept running until it was killed, and what was typed in the last seconds
   before that could be lost although it said Saved. Now it saves, disconnects
   the tabs and stops; a tab reconnects by itself and sends the rest.
+- Visual mode no longer deletes the preamble when it is open and you select
+  from the text up past it. Backspace, a cut, a paste, Enter or typing over
+  such a selection now changes only the text below `\begin{document}`, as it
+  does with the preamble folded. **Select all** still takes the whole document,
+  and lines you select in the preamble itself can be edited as before. A delete
+  key held at the top of the text stops there instead of going on into the
+  preamble, and the selection can be seen over the open preamble.
 
 ## [1.28.1] — 2026-12-22
 
