@@ -79,6 +79,13 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - A file or branch that takes a while to open says Loading… in the editor and
   shows no caret. It looked like an empty file ready for typing, and what you
   typed there went nowhere.
+- In Visual mode, a selection that starts or ends inside a heading and runs on
+  into the text around it no longer breaks the heading. Deleting, pasting or
+  typing over it takes the text you selected, and what is left of the heading
+  stays a heading on its own line, with its label. Before, a `}` was lost or
+  left behind and the document stopped typesetting. The same goes for a
+  `\title`, `\author` or frame title. A cut, Vim's delete and some input
+  methods still leave the heading's brace open, as before.
 
 ## [1.28.1] — 2026-12-22
 

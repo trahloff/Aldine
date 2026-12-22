@@ -1,11 +1,12 @@
-import { EditorState, Prec, StateEffect, Transaction } from '@codemirror/state';
-import type { EditorSelection, Text } from '@codemirror/state';
+import { EditorSelection, EditorState, Prec, StateEffect, Transaction } from '@codemirror/state';
+import type { Text } from '@codemirror/state';
 import { ViewPlugin } from '@codemirror/view';
 import { syntaxTree } from '@codemirror/language';
 import type { SyntaxNode } from '@lezer/common';
 import { atomicDecoAt } from './atomicField';
 import { visualNotice } from './context';
-import { composing, fullyExempt } from './guard';
+import { composing, fullyExempt, keptIn } from './guard';
+import { headingEdit, looseBraces, without } from './headingEnds';
 
 /**
  * A deletion, cut or replacement of a selection that would take the hidden
@@ -63,21 +64,55 @@ function unpaired(doc: Text): number {
 
 const refused = StateEffect.define<null>();
 
-/** The person's own deletion, cut or text put over one selection; not a step of a composition or a command (guard.ts's '.inner' events). */
+/** The person's own deletion, cut or text put over one selection. */
 function overSelection(tr: Transaction): boolean {
   const { ranges, main } = tr.startState.selection;
-  if (main.empty || ranges.length > 1 || fullyExempt(tr) || composing(tr)) return false;
-  if (tr.isUserEvent('delete.selection.inner') || tr.isUserEvent('input.type.inner')) return false;
+  if (main.empty || ranges.length > 1 || fullyExempt(tr)) return false;
   return tr.isUserEvent('delete') || tr.isUserEvent('input.type') || tr.isUserEvent('input.paste') || tr.annotation(Transaction.userEvent) === 'input';
 }
 
+/** A step of a composition or a command (guard.ts's '.inner' events), which must not be refused. */
+const step = (tr: Transaction) => composing(tr) || tr.isUserEvent('delete.selection.inner') || tr.isUserEvent('input.type.inner');
+
 // judged as structGuard and structWhole leave it, before structInvariant marks its repairs
 export const halfGuard = Prec.high(EditorState.transactionFilter.of((tr) => {
-  if (!overSelection(tr)) return tr;
+  if (!overSelection(tr) || step(tr)) return tr;
   let half = false;
   tr.changes.iterChangedRanges((from, to) => { if (to > from && !half) half = halvesHidden(tr.startState, { from, to }); });
   // two lists joined, or a stray \begin or \end this one pairs with: nothing more is left over than before
   return half && unpaired(tr.newDoc) > unpaired(tr.startState.doc) ? { effects: refused.of(null) } : tr;
+}));
+
+/**
+ * A selection from inside a heading across its end, or from outside into it,
+ * takes the text and leaves the heading its braces (headingEdit). Not where the
+ * exact source goes to a clipboard: a cut and Vim's delete take what they put
+ * there, so pasting it back restores the text. Nor under a composition that
+ * has begun, whose place in the text must not move.
+ */
+export const headingGuard = Prec.high(EditorState.transactionFilter.of((tr) => {
+  if (!overSelection(tr) || tr.isUserEvent('delete.cut') || (step(tr) && !tr.isUserEvent('delete.selection.inner.key'))) return tr;
+  const state = tr.startState;
+  const cut: Range[] = [];
+  const texts: Array<{ at: number; text: string }> = [];
+  tr.changes.iterChanges((from, to, _fB, _tB, text) => {
+    if (to > from) cut.push({ from, to });
+    if (text.length) texts.push({ at: from, text: text.toString() });
+  });
+  if (!cut.length || texts.length > 1) return tr;
+  const { main } = state.selection;
+  const from = Math.min(main.from, cut[0].from);
+  const to = Math.max(main.to, cut[cut.length - 1].to);
+  // all of the selection, but for the hidden lines structGuard keeps of it
+  if (without(without([main], cut), keptIn(state, from, to)).length) return tr;
+  const typed = texts[0]?.text ?? '';
+  const edit = headingEdit(state, from, to, typed);
+  if (!edit) return tr;
+  // structGuard may have put the text beside a hidden line it kept
+  const { at, insert } = texts.length && texts[0].at !== cut[0].from ? { at: texts[0].at, insert: typed } : edit;
+  const changes = state.changes([...without(edit.take ? [...cut, edit.take] : cut, edit.keep), { from: at, insert }]);
+  if (looseBraces(changes.apply(state.doc).toString()) !== looseBraces(typed)) return tr;
+  return { changes, selection: EditorSelection.cursor(changes.mapPos(at, -1) + insert.length), scrollIntoView: true, userEvent: tr.annotation(Transaction.userEvent) };
 }));
 
 const MESSAGE = 'Nothing was deleted: the selection takes only half of a list or table. Delete the text inside it and the text outside it separately.';
