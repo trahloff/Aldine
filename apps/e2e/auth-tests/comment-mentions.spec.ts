@@ -135,6 +135,8 @@ test('mention someone with @, assign them the thread, and they find it under For
     for (const { page: reader, hidden } of [{ page: ada.page, hidden: 7 }, { page: bea.page, hidden: 0 }]) {
       await reader.route(/\/api\/projects\/[^/]+\/comments\?/, async (route) => {
         const response = await route.fetch();
+        // a page still open when the project goes gets an error, not a list
+        if (!response.ok()) return route.fulfill({ response });
         const comments = await response.json();
         for (const c of comments) for (const r of c.replies) r.createdAt = new Date(Date.now() - 15 * 86_400_000).toISOString();
         await route.fulfill({ response, json: comments });
