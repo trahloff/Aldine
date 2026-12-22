@@ -1,4 +1,5 @@
 import { test, expect } from '../fixtures';
+import AxeBuilder from '@axe-core/playwright';
 import { createProject, createPaperProject, openProject, expectTypesetOk, cleanup, autoTypesetItem } from './helpers';
 
 const DOC = (body: string) => `\\documentclass{article}\n\\begin{document}\n${body}\n\\end{document}\n`;
@@ -251,6 +252,12 @@ test.describe('PDF pane header and states', () => {
       await expect(page.getByTestId('zoom-menu')).toBeDisabled();
       // the page's place is kept, so the jumps do not move when a PDF arrives
       await expect(page.getByTestId('pdf-page-none')).toBeVisible();
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+        const axe = await new AxeBuilder({ page }).include('[data-testid="pdf-page-none"]').withRules(['color-contrast']).analyze();
+        expect(axe.violations.map((v) => v.nodes.map((n) => n.failureSummary).join(' ')), theme).toEqual([]);
+        expect(axe.passes.map((r) => r.id)).toContain('color-contrast');
+      }
       const jumpX = Math.round((await page.getByTestId('jump-to-pdf').boundingBox())!.x);
       const wordsX = Math.round((await page.getByTestId('word-count').boundingBox())!.x);
       // a zoom key without a PDF says why too, once however often it is pressed

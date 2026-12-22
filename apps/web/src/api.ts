@@ -1183,7 +1183,8 @@ export const api = {
 
 // No violet: #a78bfa (and the violet family generally) is reserved for the
 // agent presence identity — a human with agent-violet breaks the semantics.
-const PRESENCE_PALETTE = ['#e8554d', '#f0a202', '#2e933c', '#2e62e9', '#d63384', '#0aa2c0'];
+// Black text, the name at a cursor, is 4.5:1 or more on each.
+const PRESENCE_PALETTE = ['#e8554d', '#f0a202', '#2e933c', '#3b6dea', '#d63384', '#0aa2c0'];
 
 /** Local identity for presence + commit attribution — the fallback without
  *  accounts; a signed-in person is `accountIdentity(user)`. */
@@ -1194,6 +1195,8 @@ export function localUser(): { name: string; color: string } {
     safeStorage.set('aldine.name', name);
   }
   let color = safeStorage.get('aldine.color');
+  // the blue as browsers stored it before it took black text
+  if (color === '#2e62e9') safeStorage.set('aldine.color', (color = '#3b6dea'));
   if (!color || !PRESENCE_PALETTE.includes(color)) {
     // re-roll colors picked before the violet reservation (e.g. legacy #8f3ec9)
     color = PRESENCE_PALETTE[Math.floor(Math.random() * PRESENCE_PALETTE.length)];

@@ -196,6 +196,10 @@ test.describe('keyboard flow', () => {
       await expect(page.locator('#sidebar-panel')).toHaveAttribute('role', 'tabpanel');
       await expect(page.locator('#sidebar-panel')).toHaveAttribute('aria-labelledby', 'sidebar-tab-files');
 
+      // the plugins' tabs join the row once their scripts are in: the last tab is the last only then
+      await expect(page.getByTestId('tab-plugin:references')).toBeVisible();
+      await expect(page.getByTestId('tab-plugin:zotero').or(page.getByTestId('tab-more')).first()).toBeVisible();
+
       await files.focus();
       await page.keyboard.press('ArrowRight');
       await expect(search).toBeFocused();
@@ -453,6 +457,31 @@ test.describe('keyboard flow', () => {
     } finally {
       await cleanup(request, id);
     }
+  });
+
+  test('the branch menu opened before its list has loaded has its rows, and focus on the first', async ({ page, request }) => {
+    const id = await seed(request, 'Keys Early Branches');
+    try {
+      expect((await request.post(`/api/projects/${id}/branches`, { data: { name: 'revision', from: 'main' } })).ok()).toBeTruthy();
+      let release = () => {};
+      const held = new Promise<void>((done) => { release = done; });
+      await page.route(`**/api/projects/${id}/branches`, async (route) => { await held; await route.continue(); });
+      await openProject(page, id);
+      await page.getByTestId('branch-menu').focus();
+      await page.keyboard.press('ArrowDown');
+      await expect(page.getByTestId('branch-main')).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await expect(page.getByTestId('branch-revision')).toBeFocused();
+      const loaded = page.waitForResponse((r) => r.url().endsWith(`/api/projects/${id}/branches`));
+      // deleted elsewhere meanwhile: the row goes, focus stays in the menu and the keys work
+      expect((await request.delete(`/api/projects/${id}/branches?name=revision`)).ok()).toBeTruthy();
+      release();
+      await loaded;
+      await expect(page.getByTestId('branch-revision')).toHaveCount(0);
+      await expect(page.getByTestId('branch-main')).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await expect(page.getByTestId('new-branch')).toBeFocused();
+    } finally { await cleanup(request, id); }
   });
 
   test('the branch menu: the shared menu keys, merge and delete by Right arrow, a bad name said under its field', async ({ page, request }) => {

@@ -125,14 +125,14 @@ export default function CommandPalette({ open, commands, onClose, placeholder = 
   const [instant, setInstant] = useState(false);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) setInstant(lastInputWasKeyboard());
+    // Cleared here, not in the effect below: a letter typed before a later
+    // render would be added to the last search.
+    if (open) { setInstant(lastInputWasKeyboard()); setQuery(''); setSel(0); }
   }
 
   useEffect(() => {
     if (!open) return;
     returnTo.current = document.activeElement as HTMLElement | null;
-    setQuery('');
-    setSel(0);
     inputRef.current?.focus();
     return () => {
       // Dismissed: back to where the palette was opened from. A command has

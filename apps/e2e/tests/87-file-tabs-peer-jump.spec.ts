@@ -1,4 +1,5 @@
 import { test, expect } from '../fixtures';
+import AxeBuilder from '@axe-core/playwright';
 import { createProject, openProject, cleanup } from './helpers';
 
 const LONG = Array.from({ length: 300 }, (_, i) => `Line ${i + 1} of the long chapter.`).join('\n') + '\n    \\item PEER-END-MARK, indented, so the line carries a hanging indent';
@@ -94,6 +95,15 @@ test.describe('file tabs, crowded', () => {
       expect(await strip.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
       await expect(strip).toHaveClass(/file-tabs--fade-start/);
 
+      // the tablist holds the tabs and nothing else; each × is a button beside it
+      const axe = await new AxeBuilder({ page }).include('[data-testid="file-tabs"]').withRules(['aria-required-children', 'aria-required-parent']).analyze();
+      expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(' ')}`)).toEqual([]);
+      expect(await strip.getByRole('tablist', { name: 'Open files' }).evaluate((el) => el.getAttribute('aria-owns')!.split(' ').map((id) => document.getElementById(id)?.title)))
+        .toEqual(await strip.getByRole('tab').evaluateAll((els) => els.map((el) => el.title)));
+      // and comes first, or a screen reader meets every × before the tabs
+      expect(await strip.evaluate((el) => el.firstElementChild?.getAttribute('role'))).toBe('tablist');
+      await expect(strip.getByRole('button', { name: /^Close / })).toHaveCount(await strip.getByRole('tab').count());
+
       // one Tab stop: the arrows move, Enter opens, Delete closes
       const tabs = strip.getByRole('tab');
       await expect(strip.locator('[role="tab"][tabindex="0"]')).toHaveCount(1);
@@ -149,6 +159,30 @@ test.describe('collaborator cursors', () => {
         return [el.getBoundingClientRect().left, r.getBoundingClientRect().left];
       });
       expect(text).toBeGreaterThanOrEqual(box);
+
+      // the name reads on every colour a person can have (PRESENCE_PALETTE), in both themes
+      for (const theme of ['light', 'dark']) {
+        const low = await label.evaluate((el, t) => {
+          document.documentElement.dataset.theme = t;
+          const caret = el.parentElement!;
+          const own = caret.getAttribute('style')!;
+          const lum = (rgb: string) => {
+            const [r, g, b] = rgb.match(/[\d.]+/g)!.map((v) => Number(v) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          };
+          const bad: string[] = [];
+          for (const color of ['#e8554d', '#f0a202', '#2e933c', '#3b6dea', '#d63384', '#0aa2c0', '#a78bfa']) {
+            caret.setAttribute('style', `background-color: ${color}; border-color: ${color}`);
+            const cs = getComputedStyle(el);
+            const [a, b] = [lum(cs.color), lum(cs.backgroundColor)].sort((m, n) => n - m);
+            const ratio = (a + 0.05) / (b + 0.05);
+            if (ratio < 4.5) bad.push(`${color}: ${ratio.toFixed(2)}`);
+          }
+          caret.setAttribute('style', own);
+          return bad;
+        }, theme);
+        expect(low, theme).toEqual([]);
+      }
 
       // back at the top, the same click (now in this file) scrolls down again
       await a.locator('.cm-content').click();

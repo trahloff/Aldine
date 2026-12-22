@@ -262,6 +262,8 @@ function MenuLevel({ tree, depth, items, anchor, initialFocus, focusNonce, label
   const actionEls = useRef(new Map<number, (HTMLElement | null)[]>());
   /** The row to focus once the next render has drawn it (an item that became a field, and back). */
   const pending = useRef<number | null>(null);
+  /** The row that has focus, by its place among the focusable ones. */
+  const focusedAt = useRef(-1);
   const shownErrors = useRef(new Map<string, string>());
   const [place, setPlace] = useState<MenuPlacement | null>(null);
   const [sub, setSub] = useState<{ index: number; rect: DOMRect; outer: { left: number; right: number }; focus: 'first' | 'none'; nonce: number } | null>(null);
@@ -308,6 +310,9 @@ function MenuLevel({ tree, depth, items, anchor, initialFocus, focusNonce, label
       pending.current = null;
       el?.focus({ preventScroll: true });
     }
+    // The focused row went with a new list: focus moves to the row before it, not to the page.
+    if (current() < 0 && focusedAt.current >= 0 && document.activeElement === document.body) focusRow(Math.min(Math.max(0, focusedAt.current - 1), focusable.length - 1));
+    focusedAt.current = current();
     // A field that gets an error keeps its text selected, to be typed over.
     items.forEach((e, i) => {
       if (e.kind !== 'field') return;
@@ -606,6 +611,7 @@ function MenuLevel({ tree, depth, items, anchor, initialFocus, focusNonce, label
         ? { left: place.left, top: place.top, maxHeight: place.maxHeight, transformOrigin: place.origin }
         : { left: 0, top: 0, visibility: 'hidden' }}
       onKeyDown={onKeyDown}
+      onFocus={() => { focusedAt.current = current(); }}
       onPointerEnter={() => { cancelTimers(); onPointerEnterLevel?.(); }}
       onPointerLeave={(e) => {
         // Leaving the menu takes the highlight along, unless it went into the open submenu.

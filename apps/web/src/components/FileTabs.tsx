@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { IconX } from './Icons';
 
 /**
@@ -19,6 +19,7 @@ export default function FileTabs({ tabs, active, onSelect, onClose }: {
   onClose(path: string): void;
 }) {
   const stripRef = useRef<HTMLDivElement>(null);
+  const ids = useId();
   const [focused, setFocused] = useState<string | null>(null);
   const [edges, setEdges] = useState({ start: false, end: false });
   /** Where the keyboard goes once a tab closed under it. */
@@ -86,15 +87,16 @@ export default function FileTabs({ tabs, active, onSelect, onClose }: {
   return (
     <div
       className={`file-tabs${edges.start ? ' file-tabs--fade-start' : ''}${edges.end ? ' file-tabs--fade-end' : ''}`}
-      role="tablist"
-      aria-label="Open files"
       data-testid="file-tabs"
       ref={stripRef}
       onScroll={measureEdges}
       // leaving the strip, the Tab stop goes back to the open file
       onBlur={(e) => { if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setFocused(null); }}
     >
-      {tabs.map((path) => {
+      {/* a tablist may hold only tabs: it takes them by id, and the × buttons stay
+          beside it. First, so a screen reader reads the tabs before them */}
+      {tabs.length > 0 && <div role="tablist" aria-label="Open files" aria-owns={tabs.map((_, i) => `${ids}-${i}`).join(' ')} />}
+      {tabs.map((path, i) => {
         const on = path === active;
         return (
           <div key={path} role="presentation" className={`file-tab${on ? ' file-tab--active' : ''}${tabs.length === 1 ? ' file-tab--sole' : ''}`} data-testid="file-tab" data-path={path} data-active={on ? 'true' : 'false'}
@@ -102,7 +104,9 @@ export default function FileTabs({ tabs, active, onSelect, onClose }: {
             <button
               type="button"
               role="tab"
+              id={`${ids}-${i}`}
               aria-selected={on}
+              aria-keyshortcuts="Delete"
               tabIndex={path === stop ? 0 : -1}
               className="file-tab__name"
               data-testid="file-tab-name"

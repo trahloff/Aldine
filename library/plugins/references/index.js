@@ -131,12 +131,15 @@ export default {
         let bibSeq = 0;
         const loadBib = async () => {
           const seq = ++bibSeq;
-          let entries;
+          let entries = null;
           try {
             const res = await aldine.fetch(`/api/projects/${aldine.project.id}/bib?branch=${encodeURIComponent(aldine.project.branch)}`);
-            entries = res.ok ? await res.json() : [];
-          } catch { entries = []; }
+            if (res.ok) entries = await res.json();
+          } catch { /* told apart from an empty bibliography below */ }
           if (seq !== bibSeq) return;
+          // a reload that failed deletes nothing: the list, and focus in it, stay
+          if (!entries && bibLoaded) return;
+          entries ??= [];
           // one row per key: LaTeX resolves a key once, whichever file holds it
           bib = [...new Map(entries.map((e) => [e.key, e])).values()];
           bibLoaded = true;
@@ -189,11 +192,19 @@ export default {
           onclick: add,
         });
 
-        // the focused row is drawn anew with the rest: focus goes on to the one that replaces it
+        // the focused row is drawn anew with the rest: focus goes on to the one that replaces it,
+        // or, when its reference is gone, to the next one, then to the field beside the list
         const redraw = (list, rows) => {
-          const at = list.contains(document.activeElement) ? document.activeElement.dataset.testid : null;
+          const buttons = () => [...list.querySelectorAll('button')];
+          const was = buttons();
+          const at = was.indexOf(document.activeElement);
           list.replaceChildren(...rows);
-          if (at) [...list.querySelectorAll('button')].find((b) => b.dataset.testid === at)?.focus({ preventScroll: true });
+          if (at < 0) return;
+          const now = buttons();
+          const again = (b) => now.find((n) => n.dataset.testid === b.dataset.testid);
+          const next = was.slice(at).map(again).find(Boolean) ?? now[now.length - 1]
+            ?? (bibFilter.style.display === 'none' ? searchInput : bibFilter);
+          next.focus({ preventScroll: true });
         };
 
         function drawBib() {

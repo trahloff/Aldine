@@ -2121,7 +2121,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 /* no PDF yet: the page's place is kept, dimmed. Room for "99 / 99" either
    way, so the controls before it stay put when the pages arrive. */
 .pdf-head .pdf-pages { min-width: 64px; justify-content: flex-end; }
-.pdf-pages--none { opacity: 0.45; }
+.pdf-pages--none { color: var(--text-3); }
 .pdf-pages--none .pdf-pages__label { cursor: default; }
 /* A control that waits (aria-disabled, still focusable for its tooltip) does
    not answer the pointer as if it would act. */
@@ -3616,6 +3616,8 @@ html:has(.modal-backdrop .action-sheet) .code-pane .cm-tooltip:is(.cm-comment-ti
 .admin-person__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .admin-person__email { overflow: hidden; color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .admin__badge { flex: none; background: var(--accent-soft); color: var(--accent-text); }
+/* as on .btn--tinted: --accent-text is 4.1:1 on the tint in the dark */
+:root[data-theme="dark"] .admin__badge { color: color-mix(in srgb, var(--accent-text) 70%, var(--text)); }
 .admin__note { max-width: 28rem; margin-top: var(--space-0); color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); font-weight: 400; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* status shows only where it is not the norm */
@@ -3771,7 +3773,7 @@ select.input.admin-finder__sort { flex: none; width: auto; max-width: 40%; heigh
 @media (hover: hover) and (pointer: fine) { .file-tab:hover { background: var(--bg-hover); color: var(--text); } }
 .file-tab--active { background: var(--bg-panel); color: var(--text); box-shadow: inset 0 2px 0 var(--accent); }
 /* the open file keeps its whole name; the others narrow around it */
-.file-tab--active:not(:only-child) { flex-shrink: 0; }
+.file-tab--active:not(.file-tab--sole) { flex-shrink: 0; }
 /* a lone tab has nothing to stand out from */
 .file-tab--sole { box-shadow: none; }
 .file-tab__name { display: flex; border: 0; background: none; color: inherit; font: inherit; padding: 0 4px 0 12px; height: 100%; cursor: pointer; white-space: nowrap; min-width: 0; }
