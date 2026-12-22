@@ -41,6 +41,17 @@ export function waitingThreads(projectId: string, now = Date.now()): Promise<Com
   return list;
 }
 
+const accepting = new Map<string, Promise<unknown>>();
+/** Runs `fn`, which accepts thread `id`, once no other accept of it runs. Read the
+ *  thread inside: the one before may have resolved it. */
+export function oneAccept<T>(id: string, fn: () => Promise<T>): Promise<T> {
+  const run = (accepting.get(id) ?? Promise.resolve()).then(fn);
+  const tail = run.then(() => undefined, () => undefined);
+  accepting.set(id, tail);
+  void tail.then(() => { if (accepting.get(id) === tail) accepting.delete(id); });
+  return run;
+}
+
 /** Every write goes through here, so the waiting cache never outlives it.
  *  Dropped again after the write: a read that started meanwhile saw the old list. */
 async function save(projectId: string, list: Comment[]): Promise<void> {

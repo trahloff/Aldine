@@ -107,7 +107,7 @@ two paths stay as they are within 1.x.
   and where the passage sits in the document's Yjs history (`before`, `after`,
   `start`, `end` and others in `anchor`). Earlier releases ignore these.
   A comment without them is placed only while its text occurs once in the
-  file.
+  file, and its suggestion is applied only while that is where it was made.
 - **Yjs snapshots.** Not versioned: each file is what Yjs 13 writes for a
   document's state. The `.tex` file on disk is the source of truth. A
   snapshot that does not match the file is brought in line with it, and one

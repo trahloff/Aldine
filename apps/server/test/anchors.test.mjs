@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import * as Y from 'yjs';
 import { check, eq } from './assert.mjs';
-import { CONTEXT, charIds, hashText, locate, makeAnchor } from '../src/anchors.ts';
+import { CONTEXT, charIds, hashText, locate, locator, makeAnchor } from '../src/anchors.ts';
 import { diffSpans } from '../src/textdiff.ts';
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -60,6 +60,21 @@ for (const [how, change] of [['typed', (y) => y.insert(0, 'A longer opening line
   pull(y, y.toString().replace('0 & 0 \\\\\n', ''));
   eq(where(y, a), { lost: 'unclear' }, 'one of the repeated rows pulled away: nobody can say which');
 }
+for (const [what, from, to] of [['with its line break', 6, 12], ['with the one before', 5, 11], ['with both', 5, 12]]) {
+  // the line break at an end of the quote is no part of another row
+  const y = doc('top\n0 & 0\n0 & 0\n0 & 0\nend\n'.replace('top\n', 'x\nyyy\n'));
+  const at = y.toString().indexOf('0 & 0') + 6 + (from - 6);
+  const a = { ...makeAnchor(y.toString(), at, at + to - from), ...charIds(y, at, at + to - from) };
+  eq([a.quote.trim(), a.repeats], ['0 & 0', [1, 1]], `the middle row ${what}: one like it on either side`);
+  pull(y, y.toString().replace('0 & 0\n', ''));
+  eq(where(y, a), { lost: 'unclear' }, `the middle row ${what}, one row pulled away: nobody can say which`);
+}
+{
+  // offsets and the file's true hash beside a quote that is not there
+  const t = 'A typo teh here.\nWe find a positive effect.\n';
+  const f = t.indexOf('positive');
+  eq(locate(t, { from: f, to: f + 3, quote: 'teh', before: 'We find a ', after: 'itive effect.', textHash: hashText(t) }), { lost: 'gone' }, 'a place that does not read as the quote is never the place');
+}
 {
   // a pulled paragraph that starts with the commented word
   const y = doc('Intro.\nThe method works.\n');
@@ -80,10 +95,11 @@ for (const [how, change] of [['typed', (y) => y.insert(0, 'A longer opening line
 }
 // comments from before 1.29: offsets and quote only
 const bare = (from, quote) => ({ from, to: from + quote.length, quote });
-eq(locate(`xx ${TEXT}`, bare(21, 'Other')), { from: 24, to: 29 }, 'one occurrence: that one');
+eq(locate(TEXT, bare(21, 'Other')), { from: 21, to: 26 }, 'one occurrence, where it was: that one');
+eq(locate(`xx ${TEXT}`, bare(21, 'Other')), { from: 24, to: 29, guess: true }, 'one occurrence, elsewhere: shown, but not certain');
 eq(locate(TEXT, bare(4, 'results')), { lost: 'unclear' }, 'several: the offset does not say which, even when one stands on it');
 eq(locate(TEXT, bare(4, 'gone')), { lost: 'gone' }, 'none');
-eq(locate(TEXT, { from: 0, to: 9000, quote: 'Other work' }), { from: 21, to: 31, partial: true }, 'a cut quote: only its start is known');
+eq(locate(TEXT, { from: 0, to: 9000, quote: 'Other work' }), { from: 21, to: 31, partial: true, guess: true }, 'a cut quote: only its start is known');
 eq(locate(TEXT, { from: 0, to: 0, quote: '' }), { lost: 'gone' }, 'no quote stored');
 {
   // a long passage: its start and a hash of the whole
@@ -107,5 +123,24 @@ check(on(doc('word '.repeat(5000)), 'word', 2500).before.length === CONTEXT, 'th
   const ms = (process.cpuUsage().user - t0) / 1000;
   eq(p.map((x) => x.from), all.map((a) => a.from + 1), 'all right');
   check(ms < 1500, `50 comments in a 600 KB file placed in ${Math.round(ms)} ms`);
+}
+{
+  // 500 comments on common words, in 5,000 lines, after what review does to them
+  const words = 'the model loss of data results method table and figure in is baseline error'.split(' ');
+  const y0 = Array.from({ length: 5000 }, (_, i) => `${Array.from({ length: 11 }, (_, k) => words[(i * 31 + k * k * 7 + (i >> 3)) % words.length]).join(' ')} ${i}.`).join('\n');
+  const at = [...y0.matchAll(/\b(results|method|data|the)\b/g)].filter((_, i, all) => i % Math.floor(all.length / 500) === 0).slice(0, 500);
+  for (const [what, put] of [['accepted', 'REPLACED'], ['open, their text deleted', '']]) {
+    const y = doc(y0);
+    const l = locator(y0, () => y);
+    const all = at.map((m) => ({ ...l.anchor(m.index, m.index + m[0].length), ...charIds(y, m.index, m.index + m[0].length) }));
+    for (const a of [...all].reverse()) { y.delete(a.from, a.to - a.from); if (put) y.insert(a.from, put); }
+    y.insert(3, 'q');
+    const t0 = process.cpuUsage().user;
+    const now = locator(y.toString(), () => y);
+    const lost = all.filter((a) => 'lost' in now.place(a)).length;
+    const ms = (process.cpuUsage().user - t0) / 1000;
+    check(lost === 500, `${what}: none of them has a place (got ${lost})`);
+    check(ms < 150, `${what}: all 500 answered after a letter typed in ${Math.round(ms)} ms (about 5 on an idle machine)`);
+  }
 }
 console.log('anchors: all assertions passed');

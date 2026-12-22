@@ -52,6 +52,9 @@ export const LOST = {
   unclear: 'The commented text now fits more than one place in the file.',
 };
 
+/** What an older comment says while its place is only the likely one. */
+const GUESS = 'From an older version of Aldine: the marked text may not be the one it was made on.';
+
 /** Does this thread wait on `me`: assigned to them, or mentioning them? */
 export const waitsOn = (c: Comment, me: string) =>
   c.assignee?.id === me || !!c.mentions?.includes(me) || c.replies.some((r) => r.mentions?.includes(me));
@@ -146,6 +149,7 @@ export default function ReviewPanel({ comments, load = 'ok', onRetry, activeFile
         <span className="review__quote">“{(c.anchor.quote ?? '').slice(0, 60)}{(c.anchor.quote ?? '').length > 60 ? '…' : ''}”</span>
       </button>
       {c.lost && !c.resolved && <div className="review__lost" data-testid={`lost-${c.id}`}>{LOST[c.lost]}</div>}
+      {c.guess && !c.resolved && <div className="review__lost" data-testid={`guess-${c.id}`}>{GUESS}</div>}
       <div className="review__body"><MentionText text={c.body} mentions={c.mentions} people={people} /></div>
       {c.suggestion !== undefined && (
         <div className="review__suggestion">

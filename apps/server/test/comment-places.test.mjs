@@ -25,7 +25,7 @@ await initDb();
 const { registerRoutes } = await import('../src/routes.ts');
 const store = await import('../src/store.ts');
 const collab = await import('../src/collab.ts');
-const { charIds, makeAnchor } = await import('../src/anchors.ts');
+const { charIds, hashText, makeAnchor } = await import('../src/anchors.ts');
 
 const app = Fastify({ logger: false });
 await registerRoutes(app);
@@ -146,9 +146,44 @@ await scene('edited, renamed, edited', {
   eq((await listed(cid)).at.line, 3, 'before the typing arrives');
   Y.applyUpdate(conn.document, Y.encodeStateAsUpdate(tab));
   eq((await listed(cid)).at.line, 4, 'and after');
-  const bad = await suggest('ahead.tex', { before: 'x'.repeat(5000), after: 7, start: { client: 'a' } });
+  const at = conn.document.getText('content').toString().indexOf('results hold');
+  const bad = await suggest('ahead.tex', { from: at, to: at + 7, before: 'x'.repeat(5000), after: 7, start: { client: 'a' }, twin: 0.9 });
   const stored = (await db().loadComments(id)).find((c) => c.id === bad);
-  check((stored.anchor.before ?? '').length <= 400 && stored.anchor.after !== 7 && stored.anchor.start?.client !== 'a', 'context over the limit is not stored');
+  eq([stored.anchor.before.slice(-4), stored.anchor.before.length <= 400, typeof stored.anchor.start.client], ['Our ', true, 'number'], 'what finds a comment again is read here, not taken from the client');
+}
+
+// ---- a thread shows the text that Accept replaces ----
+{
+  const T = 'A typo teh here.\nWe find a positive effect.\n';
+  fs.writeFileSync(abs('forged.tex'), T);
+  const from = T.indexOf('positive');
+  const forged = { from, to: from + 3, quote: 'teh', before: 'We find a ', after: 'itive effect.\n', textHash: hashText(T) };
+  const res = await post('/comments', { branch: 'main', file: 'forged.tex', anchor: forged, body: 'Typo', suggestion: 'the' });
+  eq(res.statusCode, 409, `offsets on other text than the quote are refused (got ${res.body})`);
+  const now = await db().loadComments(id);
+  await db().saveComments(id, [...now, { branch: 'main', file: 'forged.tex', author: 'R', body: 'x', resolved: false, createdAt: new Date().toISOString(), replies: [], id: 'forged', anchor: forged, suggestion: 'the' }]);
+  eq((await accept('forged')).statusCode, 409, 'and one that was stored is not applied');
+  eq(disk('forged.tex'), T, 'to any text');
+}
+
+// ---- accepted once, however often it is asked for ----
+for (const isOpen of [false, true]) {
+  const f = `twice-${isOpen}.tex`;
+  fs.writeFileSync(abs(f), TEXT);
+  if (isOpen) await open(f);
+  const from = TEXT.indexOf('results hold');
+  const add = async () => (await post('/comments', { branch: 'main', file: f, anchor: { from: disk(f).indexOf('results hold'), to: disk(f).indexOf('results hold') + 7, quote: 'results' }, body: 'x', suggestion: 'results (see X)' })).json().id;
+  const cid = await add();
+  // a datastore that takes its time, as Postgres does: both have read the thread before either resolves it
+  const slow = db();
+  slow.loadComments = async (...args) => { const list = await Object.getPrototypeOf(slow).loadComments.apply(slow, args); await new Promise((r) => setTimeout(r, 30)); return list; };
+  const both = await Promise.all([accept(cid), accept(cid)]);
+  delete slow.loadComments;
+  eq(both.map((r) => r.statusCode).sort(), [200, 409], `two people at once, file ${isOpen ? 'open' : 'closed'}: one of them applies it`);
+  const third = await accept(cid);
+  eq([third.statusCode, third.json().reason], [409, 'resolved'], 'and once more: refused');
+  check(/already applied/.test(third.json().error), `with why (got ${third.body})`);
+  eq(disk(f), TEXT.slice(0, from) + TEXT.slice(from).replace('results', 'results (see X)'), 'applied once');
 }
 
 // ---- a comment stored by an earlier version ----
@@ -163,8 +198,15 @@ await scene('edited, renamed, edited', {
   git('old.tex', ABOVE + TEXT);
   eq([(await listed('old-many')).lost, (await listed('old-one')).at.line, (await listed('old-none')).lost], ['unclear', 3, 'gone'], 'a text that occurs once is found, one of several is not guessed');
   eq((await accept('old-many')).statusCode, 409, 'and not applied');
-  eq((await accept('old-one')).statusCode, 200, 'the other is');
-  eq(disk('old.tex'), `${ABOVE}${TEXT.replace('Other', 'Earlier')}`, 'in its place');
+  eq((await listed('old-one')).guess, true, 'and marked as only the likely place');
+  const moved = await accept('old-one');
+  eq([moved.statusCode, moved.json().reason], [409, 'old'], 'which Accept does not change: its own text may be the one that went');
+  eq(disk('old.tex'), ABOVE + TEXT, 'nothing changed');
+  git('old.tex', TEXT);
+  eq((await listed('old-one')).guess, undefined, 'back where it was: certain');
+  eq((await accept('old-one')).statusCode, 200, 'and applied');
+  eq(disk('old.tex'), TEXT.replace('Other', 'Earlier'), 'in its place');
+  eq((await accept('old-many')).statusCode, 409, 'one of several stays refused, also where its offset is on one');
 }
 
 await app.close();

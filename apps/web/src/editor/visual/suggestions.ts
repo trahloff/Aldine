@@ -64,7 +64,7 @@ export const commentRangesField = StateField.define<CommentRange[]>({
 
 function build(ranges: CommentRange[], docLen: number): DecorationSet {
   const active = ranges
-    .filter((r) => !r.resolved && r.suggestion != null && r.from < r.to && r.to <= docLen)
+    .filter((r) => !r.resolved && !r.guess && r.suggestion != null && r.from < r.to && r.to <= docLen)
     .sort((a, b) => a.from - b.from);
   const decos = [];
   for (const r of active) {

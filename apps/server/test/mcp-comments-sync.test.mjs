@@ -261,7 +261,7 @@ const after = store.readFile(id, 'main', 'review.tex').toString('utf8');
 check(after.includes('A shorter sentence follows.') && !after.includes('A second sentence'), 'the file holds the suggestion');
 eq((await comments.getComment(id, sug.id)).resolved, true, 'and the thread is resolved');
 r = await asAda('accept_suggestion', { project: id, comment_id: sug.id });
-eq(r.body.error, 'stale_anchor', 'accepting twice finds the text gone and changes nothing');
+check(r.isError && /already applied/.test(r.body), `accepting twice is refused (got ${JSON.stringify(r.body)})`);
 
 // ---- where a comment is: the tools follow the same rule as Accept ----
 const MOVED = 'The results are new.\nOur results hold.\n';
@@ -275,6 +275,10 @@ const seen = async () => (await asAda('list_comments', { project: id, path: 'mov
 eq([(await seen()).line, (await seen()).place], [3, undefined], 'list_comments follows it when text is added above');
 r = await asAda('accept_suggestion', { project: id, comment_id: moved.id });
 eq([r.body.accepted, store.readFile(id, 'main', 'moved.tex').toString('utf8')], [true, 'A new first line.\nThe results are new.\nOur findings hold.\n'], 'accept_suggestion changes that occurrence');
+const again = (await asAda('add_comment', { project: id, path: 'moved.tex', quote: 'A new first line', body: 'Word', suggestion: 'A new first line (see X)' })).body.comment;
+const both = await Promise.all([asAda('accept_suggestion', { project: id, comment_id: again.id }), asAda('accept_suggestion', { project: id, comment_id: again.id })]);
+eq(both.map((x) => !!x.body.accepted).sort(), [false, true], 'two assistants at once: one of them applies it');
+check(store.readFile(id, 'main', 'moved.tex').toString('utf8').startsWith('A new first line (see X).'), 'once');
 asFile('rows.tex', '0 & 0 & 0\n'.repeat(3));
 const row = (await asAda('add_comment', { project: id, path: 'rows.tex', quote: '0 & 0 & 0', occurrence: 2, body: 'Fill in', suggestion: '1 & 0 & 0' })).body.comment;
 asFile('rows.tex', '0 & 0 & 0\n'.repeat(2));

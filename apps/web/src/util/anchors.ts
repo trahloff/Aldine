@@ -7,9 +7,12 @@ import * as Y from 'yjs';
  *    comment was made on. They still enclose the quote: that is the place,
  *    whatever was typed, pulled or copied around it.
  * 2. The history says those characters went, or knows nothing of them (a
- *    renamed file, a lost snapshot, a comment of an older version): the
+ *    renamed file, a lost snapshot): the
  *    text stored on either side decides, among all places alike, and a place
  *    counts only when it is clearly the one. Two that fit alike, neither.
+ *
+ * A comment of an older version has neither: it is shown where its text occurs
+ * once, and Accept takes it only where that is also where it was.
  *
  * The one rule for the editor's highlights, the comment list, line numbers,
  * the MCP tools and Accept. apps/web/src/util/anchors.ts is a byte-for-byte
@@ -42,8 +45,9 @@ export interface Anchor {
 export interface CharId { client: number; clock: number }
 
 /** `gone`: the text was changed or deleted. `unclear`: it cannot be told from a similar place.
- *  `partial`: only the start of a long text is known, enough to show and not to replace. */
-export type Place = { from: number; to: number; partial?: true } | { lost: 'gone' | 'unclear' };
+ *  `partial`: only the start of a long text is known. `guess`: a comment from before the context was
+ *  stored, whose text occurs once, but not where it was. Both are enough to show and not to replace. */
+export type Place = { from: number; to: number; partial?: true; guess?: true } | { lost: 'gone' | 'unclear' };
 
 export const CONTEXT = 400;
 /** What a place must keep of the difference between the commented one and its closest twin. */
@@ -74,6 +78,21 @@ let hashed = { text: '', hash: hashText('') };
 const fileHash = (text: string) => (hashed.text === text ? hashed : (hashed = { text, hash: hashText(text) })).hash;
 
 type Token = { t: string; w: number };
+/** One side of a place in the text: where in it each token stands. */
+type Side = { seen: Map<string, number[]>; length: number };
+function side(ts: Token[]): Side {
+  const seen = new Map<string, number[]>();
+  ts.forEach((y, j) => { const at = seen.get(y.t); if (at) at.push(j); else seen.set(y.t, [j]); });
+  return { seen, length: ts.length };
+}
+/** What the comments of one text have in common, read once for all of them. */
+interface Shared { found: Map<string, number[]>; before: Map<number, Side>; after: Map<number, Side> }
+const shared = (): Shared => ({ found: new Map(), before: new Map(), after: new Map() });
+function kept<K, V>(m: Map<K, V>, k: K, make: () => V): V {
+  let v = m.get(k);
+  if (v === undefined) m.set(k, v = make());
+  return v;
+}
 /** Words and single symbols from the quote outwards. Spacing is left out, so rewrapped lines still match. */
 function tokens(side: string, backwards: boolean): Token[] {
   const out: Token[] = [];
@@ -88,21 +107,26 @@ function tokens(side: string, backwards: boolean): Token[] {
 const weight = (ts: Token[]) => ts.reduce((n, x) => n + x.w, 0);
 
 /** The weight of `a`'s tokens found in `b` in the same order. */
-function common(a: Token[], b: Token[]): number {
-  const seen = new Map<string, number[]>();
-  b.forEach((y, j) => { const at = seen.get(y.t); if (at) at.push(j); else seen.set(y.t, [j]); });
+function common(a: Token[], { seen, length }: Side): number {
   // best[j]: the most weight of a's tokens so far that end at or before b[j]
-  const best = new Float64Array(b.length + 1);
+  const best = new Float64Array(length + 1);
   for (const x of a) {
     const at = seen.get(x.t);
     if (!at) continue;
     for (let n = at.length - 1; n >= 0; n--) {
       const j = at[n];
       const got = best[j] + x.w;
-      for (let k = j + 1; k <= b.length && best[k] < got; k++) best[k] = got;
+      for (let k = j + 1; k <= length && best[k] < got; k++) best[k] = got;
     }
   }
-  return best[b.length];
+  return best[length];
+}
+
+/** Where `quote` stands in `text`. */
+function occurrences(text: string, quote: string): number[] {
+  const all: number[] = [];
+  for (let i = quote ? text.indexOf(quote) : -1; i !== -1; i = text.indexOf(quote, i + 1)) all.push(i);
+  return all;
 }
 
 /** Whether the whole commented text stands at `i`. */
@@ -114,13 +138,17 @@ function isQuote(text: string, a: Anchor, i: number): boolean {
 
 interface Spot { from: number; to: number; has: boolean; score: number }
 
-/** Every place that may be the commented one: where the quote is, and where the text around it is without it. */
-function spots(text: string, a: Anchor, before: string, after: string): Spot[] {
+/** Every place that may be the commented one: where the quote is, and, unless `quoted`, where the text around it is without it. */
+function spots(text: string, a: Anchor, before: string, after: string, use: Shared, quoted = false): Spot[] {
   const len = a.to - a.from;
-  const at: number[] = [];
-  for (let i = a.quote ? text.indexOf(a.quote) : -1; i !== -1; i = text.indexOf(a.quote, i + 1)) {
-    if (isQuote(text, a, i)) at.push(i);
-  }
+  const quotes = kept(use.found, a.quote, () => occurrences(text, a.quote));
+  const at = len === a.quote.length ? quotes : quotes.filter((i) => isQuote(text, a, i));
+  /** The first of `at` that is `min` or later, as an index into it. */
+  const first = (min: number) => {
+    let lo = 0, hi = at.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (at[m] < min) lo = m + 1; else hi = m; }
+    return lo;
+  };
   const chosen = new Set<number>();
   const bare = new Set<number>();
   /** `hits` are where the quote would start (or end) judged by a piece of its context. */
@@ -128,12 +156,8 @@ function spots(text: string, a: Anchor, before: string, after: string): Spot[] {
     const own = new Map<number, number>();
     const best = new Map<number, number>();
     hits.forEach((h, n) => {
-      let near = -1;
-      for (const i of at) {
-        const d = starts ? i - h : h - (i + len);
-        if (d >= -PROBE && d <= 2 * CONTEXT && (near === -1 || d < (starts ? near - h : h - (near + len)))) near = i;
-      }
-      if (near === -1) return;
+      const near = starts ? at[first(h - PROBE)] : at[first(h - len + PROBE + 1) - 1];
+      if (near === undefined || (starts ? near - h : h - (near + len)) > 2 * CONTEXT) return;
       const d = Math.abs(starts ? near - h : h - (near + len));
       if (!best.has(near) || d < best.get(near)!) { best.set(near, d); own.set(near, n); }
     });
@@ -150,7 +174,7 @@ function spots(text: string, a: Anchor, before: string, after: string): Spot[] {
     }
     claim(hits, starts);
   };
-  for (const d of PROBE_AT) {
+  if (!quoted || at.length > MAX_SCORED) for (const d of PROBE_AT) {
     const b = before.slice(Math.max(0, before.length - d - PROBE), Math.max(0, before.length - d));
     probe(b, b.length + d, true);
     probe(after.slice(d, d + PROBE), -d, false);
@@ -168,7 +192,7 @@ function spots(text: string, a: Anchor, before: string, after: string): Spot[] {
   const b = tokens(before, true), f = tokens(after, false);
   const total = weight(b) + weight(f);
   const score = (from: number, to: number) => (total === 0 ? 1
-    : (common(b, tokens(text.slice(Math.max(0, from - 2 * CONTEXT), from), true)) + common(f, tokens(text.slice(to, to + 2 * CONTEXT), false))) / total);
+    : (common(b, kept(use.before, from, () => side(tokens(text.slice(Math.max(0, from - 2 * CONTEXT), from), true)))) + common(f, kept(use.after, to, () => side(tokens(text.slice(to, to + 2 * CONTEXT), false))))) / total);
   return [
     ...[...chosen].map((i) => ({ from: i, to: i + len, has: true, score: score(i, i + len) })),
     ...[...bare].map((i) => ({ from: i, to: i, has: false, score: score(i, i) })),
@@ -190,21 +214,37 @@ const joined = (a: Y.Item, b: Y.Item) => a.id.client === b.id.client
  *  character, and, when both went, the bounds of what may have replaced it. */
 export interface Trail { from: number; to: number; lo: number; hi: number }
 
+/** Where each item of `ytext` starts. Yjs finds one by walking there, for every comment again. */
+export function itemStarts(ytext: Y.Text): Map<Y.Item, number> {
+  const at = new Map<Y.Item, number>();
+  let n = 0;
+  for (let it = ytext._start; it; it = it.right) {
+    at.set(it, n);
+    if (!it.deleted && it.countable) n += it.length;
+  }
+  return at;
+}
+
 /** `a` in `ytext`'s history; null when that history does not hold it. */
-export function trail(ytext: Y.Text, a: Anchor): Trail | null {
+export function trail(ytext: Y.Text, a: Anchor, starts = itemStarts(ytext)): Trail | null {
   const { doc } = ytext;
   if (!doc || !a.start || !a.end) return null;
-  // Not following undone deletions: only the tab that undid knows of them, and every reader must agree.
-  const at = (id: CharId, assoc: number) => Y.createAbsolutePositionFromRelativePosition(
-    new Y.RelativePosition(null, null, Y.createID(id.client, id.clock), assoc), doc, false);
-  let first, last;
-  try { first = at(a.start, 0); last = at(a.end, -1); } catch { return null; }
-  if (!first || !last || first.type !== ytext || last.type !== ytext) return null;
-  const from = first.index, to = Math.max(from, last.index);
+  const { store } = doc;
+  // Undone deletions are not followed: only the tab that undid knows of them, and every reader must agree.
+  const at = (id: CharId, after: boolean) => {
+    if (Y.getState(store, id.client) <= id.clock) return null;
+    const it = Y.getItem(store, Y.createID(id.client, id.clock)) as Y.Item;
+    const start = starts.get(it);
+    if (start === undefined) return null;
+    return it.deleted || !it.countable ? start : start + id.clock - it.id.clock + (after ? 1 : 0);
+  };
+  const from = at(a.start, false), last = at(a.end, true);
+  if (from === null || last === null) return null;
+  const to = Math.max(from, last);
   if (to > from) return { from, to, lo: from, hi: to };
   // Text a revert, an undo or a pull put in its place is one insertion beside
   // what was deleted, however long. Text older than that is another place.
-  const gone = Y.getItem(doc.store, Y.createID(a.start.client, a.start.clock)) as Y.Item;
+  const gone = Y.getItem(store, Y.createID(a.start.client, a.start.clock)) as Y.Item;
   const reach = (side: 'left' | 'right') => {
     let n = 0;
     let old = gone;
@@ -222,14 +262,19 @@ export function trail(ytext: Y.Text, a: Anchor): Trail | null {
 }
 
 /** The anchor of text[from, to), with what finds it again. */
-export function makeAnchor(text: string, from: number, to: number): Anchor {
+export function makeAnchor(text: string, from: number, to: number, use = shared()): Anchor {
   const a: Anchor = { from, to, quote: text.slice(from, to), before: text.slice(Math.max(0, from - CONTEXT), from), after: text.slice(to, to + CONTEXT) };
-  const twin = spots(text, a, a.before!, a.after!).reduce((n, s) => (s.from === from && s.has ? n : Math.max(n, s.score)), 0);
+  const twin = spots(text, a, a.before!, a.after!, use).reduce((n, s) => (s.from === from && s.has ? n : Math.max(n, s.score)), 0);
   return { ...a, twin: Math.round(twin * 1000) / 1000, repeats: repeats(text, from, to), textHash: fileHash(text) };
 }
 
 /** How many lines right above and right below the lines of text[from, to) repeat them. */
 function repeats(text: string, from: number, to: number): [number, number] {
+  // the line breaks at the ends of what was commented on belong to no further line
+  if (text.slice(from, to).trim()) {
+    while (text[to - 1] === '\n') to--;
+    while (text[from] === '\n') from++;
+  }
   const start = text.lastIndexOf('\n', from - 1) + 1;
   const nl = text.indexOf('\n', to);
   const lines = text.slice(start, nl === -1 ? text.length : nl);
@@ -242,49 +287,87 @@ function repeats(text: string, from: number, to: number): [number, number] {
   return [above, below];
 }
 
-/** Where `a`'s text is in `text`, or why it cannot be named. `history` gives the document
- *  that holds `text`, and is asked only when the text alone does not settle it. Never a guess: when two places fit alike, neither is returned. */
-export function locate(text: string, a: Anchor, history: () => Y.Text | null = () => null): Place {
-  const len = a.to - a.from;
-  if (!a.quote || len <= 0) return { lost: 'gone' };
-  const settle = (from: number): Place => {
+/** Where the comments of one text are. Holds what it read of the text and its history, so it serves one state of both. */
+export interface Locator {
+  /** Where `a`'s text is, or why it cannot be named. Never a guess: when two places fit alike, neither is returned. */
+  place(a: Anchor): Place;
+  /** The same answer when it takes no search through the text, else null. */
+  glance(a: Anchor): Place | null;
+  /** makeAnchor for this text. */
+  anchor(from: number, to: number): Anchor;
+}
+
+/** `history` gives the document that holds `text`, and is asked only when the text alone does not settle it. */
+export function locator(text: string, history: () => Y.Text | null = () => null): Locator {
+  const use = shared();
+  let ytext: Y.Text | null | undefined;
+  let starts: Map<Y.Item, number>;
+  const settle = (a: Anchor, from: number): Place => {
+    const len = a.to - a.from;
     const now = repeats(text, from, from + len), then = a.repeats ?? now;
     return now[0] === then[0] && now[1] === then[1] ? { from, to: from + len } : { lost: 'unclear' };
   };
-  if (a.textHash && fileHash(text) === a.textHash) return { from: a.from, to: a.to };
-  const ytext = a.start ? history() : null;
-  const known = ytext && trail(ytext, a);
-  const held = known && known.to - known.from === len && isQuote(text, a, known.from) ? known.from : -1;
-  if (len !== a.quote.length && !a.quoteHash) {
-    const only = text.indexOf(a.quote);
-    if (only === -1) return { lost: 'gone' };
-    return text.indexOf(a.quote, only + 1) === -1 ? { from: only, to: only + a.quote.length, partial: true } : { lost: 'unclear' };
-  }
-  const { before, after } = a;
-  if (before === undefined || after === undefined) {
-    // stored before the context was: only a quote that occurs once has one place
-    if (held !== -1) return settle(held);
-    const only = text.indexOf(a.quote);
-    if (only === -1) return { lost: 'gone' };
-    return text.indexOf(a.quote, only + 1) === -1 ? { from: only, to: only + len } : { lost: 'unclear' };
-  }
-  if (held !== -1 && before.slice(-PROBE) === text.slice(Math.max(0, held - PROBE), held).slice(-before.length || PROBE)
-    && text.startsWith(after.slice(0, PROBE), held + len)) return settle(held);
-  const all = spots(text, a, before, after);
-  const twin = a.twin ?? 0;
-  if (held !== -1) {
-    // A pull is told to the document as a comparison of two texts, which can
-    // take new text for the old beside it: no other place may fit better, and
-    // better than any did when the comment was made.
-    const here = Math.max(all.find((s) => s.has && s.from === held)?.score ?? 0, twin + (1 - twin) * LEAD);
-    return all.some((s) => s.has && s.from !== held && s.score >= here) ? { lost: 'unclear' } : settle(held);
-  }
-  const near = (s: Spot) => !known || (s.from < known.hi && s.to > known.lo);
-  const best = all.reduce<Spot | null>((m, s) => (s.has && near(s) && (!m || s.score > m.score) ? s : m), null);
-  if (!best) return { lost: 'gone' };
-  const keep = twin > 0 ? KEEP : KEEP / (1 + len / 100);
-  const rival = all.reduce<Spot | null>((m, s) => (s !== best && (!m || s.score > m.score) ? s : m), null);
-  if (best.score < twin + (1 - twin) * keep) return { lost: all.filter((s) => s.has).length > 1 && twin > 0 ? 'unclear' : 'gone' };
-  if (rival && best.score - rival.score < (1 - twin) * LEAD) return { lost: rival.has || twin > 0 ? 'unclear' : 'gone' };
-  return settle(best.from);
+  const inHistory = (a: Anchor) => {
+    if (!a.start || !a.end) return { known: null, held: -1 };
+    if (ytext === undefined) { ytext = history(); if (ytext) starts = itemStarts(ytext); }
+    const known = ytext && trail(ytext, a, starts);
+    return { known, held: known && known.to - known.from === a.to - a.from && isQuote(text, a, known.from) ? known.from : -1 };
+  };
+  /** Whether the quote stands somewhere it could have been put back between `lo` and `hi`. */
+  const within = (a: Anchor, lo: number, hi: number) => {
+    const min = Math.max(0, lo - (a.to - a.from) + 1);
+    const part = text.slice(min, hi + a.quote.length - 1);
+    for (let i = part.indexOf(a.quote); i !== -1; i = part.indexOf(a.quote, i + 1)) if (isQuote(text, a, min + i)) return true;
+    return false;
+  };
+
+  const glance = (a: Anchor): Place | null => {
+    const len = a.to - a.from;
+    if (!a.quote || len <= 0) return { lost: 'gone' };
+    if (a.textHash && isQuote(text, a, a.from) && fileHash(text) === a.textHash) return { from: a.from, to: a.to };
+    if (a.before === undefined || a.after === undefined || (len !== a.quote.length && !a.quoteHash)) return null;
+    const { known, held } = inHistory(a);
+    if (held !== -1) {
+      return a.before.slice(-PROBE) === text.slice(Math.max(0, held - PROBE), held).slice(-a.before.length || PROBE)
+        && text.startsWith(a.after.slice(0, PROBE), held + len) ? settle(a, held) : null;
+    }
+    return known && !within(a, known.lo, known.hi) ? { lost: 'gone' } : null;
+  };
+
+  const place = (a: Anchor): Place => {
+    const seen = glance(a);
+    if (seen) return seen;
+    const len = a.to - a.from;
+    const { before, after } = a;
+    if (before === undefined || after === undefined || (len !== a.quote.length && !a.quoteHash)) {
+      // stored before the context was: only a text that occurs once has one place, and
+      // where it is not where it was, the one commented on may as well be gone
+      const found = kept(use.found, a.quote, () => occurrences(text, a.quote));
+      if (found.length !== 1) return { lost: found.length ? 'unclear' : 'gone' };
+      const from = found[0];
+      return { from, to: from + a.quote.length, ...(len !== a.quote.length ? { partial: true as const } : {}), ...(from !== a.from ? { guess: true as const } : {}) };
+    }
+    const { known, held } = inHistory(a);
+    const all = spots(text, a, before, after, use, held !== -1);
+    const twin = a.twin ?? 0;
+    if (held !== -1) {
+      // A pull is told to the document as a comparison of two texts, which can
+      // take new text for the old beside it: no other place may fit better, and
+      // better than any did when the comment was made.
+      const here = Math.max(all.find((s) => s.has && s.from === held)?.score ?? 0, twin + (1 - twin) * LEAD);
+      return all.some((s) => s.has && s.from !== held && s.score >= here) ? { lost: 'unclear' } : settle(a, held);
+    }
+    const near = (s: Spot) => !known || (s.from < known.hi && s.to > known.lo);
+    const best = all.reduce<Spot | null>((m, s) => (s.has && near(s) && (!m || s.score > m.score) ? s : m), null);
+    if (!best) return { lost: 'gone' };
+    const keep = twin > 0 ? KEEP : KEEP / (1 + len / 100);
+    const rival = all.reduce<Spot | null>((m, s) => (s !== best && (!m || s.score > m.score) ? s : m), null);
+    if (best.score < twin + (1 - twin) * keep) return { lost: all.filter((s) => s.has).length > 1 && twin > 0 ? 'unclear' : 'gone' };
+    if (rival && best.score - rival.score < (1 - twin) * LEAD) return { lost: rival.has || twin > 0 ? 'unclear' : 'gone' };
+    return settle(a, best.from);
+  };
+  return { place, glance, anchor: (from, to) => makeAnchor(text, from, to, use) };
 }
+
+/** One comment's place in `text` (Locator.place). */
+export const locate = (text: string, a: Anchor, history?: () => Y.Text | null): Place => locator(text, history).place(a);

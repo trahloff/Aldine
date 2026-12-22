@@ -18,7 +18,7 @@ import { linkAccessEnds } from './sharelinks.js';
 import { redisAvailable, createDedicatedClient } from './redis.js';
 import { noteEdit, AGENT_EDITOR, editorOf } from './activity.js';
 import { diffSpans } from './textdiff.js';
-import { charIds, locate, makeAnchor, type Anchor, type Place } from './anchors.js';
+import { charIds, locator, makeAnchor, type Anchor, type Locator } from './anchors.js';
 import { isVerifiedPath } from './refcheck.js';
 import { isMarksPath } from './presubmission-marks.js';
 
@@ -957,24 +957,24 @@ export const SIGNED_OUT_CHECK_MS = 60_000;
 
 if (AUTH_ENABLED) onCredentialsEnded((userId) => { closeSignedOutConnections(userId).catch(() => {}); });
 
-/** A file as comments are placed in it: its text, and where an anchor's text is in it. */
-export interface CommentText { text: string; place(a: Anchor): Place }
+/** A file as comments are placed in it: its text, and where an anchor's text is in it.
+ *  `live`: read from an open document, so good for this synchronous tick only. */
+export interface CommentText extends Locator { text: string; live: boolean }
 
 /** The open document of a file, else the file as its document would load:
- *  null when there is none. For use within the same synchronous tick. */
+ *  null when there is none. */
 export function commentText(projectId: string, branch: string, filePath: string): CommentText | null {
   const name = docName(projectId, branch, filePath);
   const live = loadedDoc(name)?.getText(TEXT_KEY);
   if (live) {
     const text = live.toString();
-    return { text, place: (a) => locate(text, a, () => live) };
+    return { text, live: true, ...locator(text, () => live) };
   }
   let raw: string | null = null;
   try { raw = readIfPresent(safeJoin(branchDir(projectId, branch), filePath)); } catch { /* a path outside the branch, or unreadable */ }
   if (raw === null) return null;
   const { text } = docView(raw);
-  let closed: Y.Text | null | undefined;
-  return { text, place: (a) => locate(text, a, () => (closed === undefined ? (closed = closedText(name, text)) : closed)) };
+  return { text, live: false, ...locator(text, () => closedText(name, text)) };
 }
 
 /** The document a file nobody has open would load as: its snapshot brought up to `text`. Null without a snapshot. */
@@ -998,8 +998,13 @@ function closedText(name: string, text: string): Y.Text | null {
  *  server places. A file nobody has open gets a snapshot now, so that the
  *  document it later loads as knows the characters the anchor names. */
 export function anchorAt(projectId: string, branch: string, filePath: string, from: number, to: number): Anchor | null {
+  return anchorsAt(projectId, branch, filePath, [{ from, to }])[0];
+}
+
+/** anchorAt for several places in one file, which is read once. */
+export function anchorsAt(projectId: string, branch: string, filePath: string, places: { from: number; to: number }[]): (Anchor | null)[] {
   const at = commentText(projectId, branch, filePath);
-  if (!at || to > at.text.length) return null;
+  if (!at || !places.length) return places.map(() => null);
   const name = docName(projectId, branch, filePath);
   let ytext: Y.Text | null | undefined = loadedDoc(name)?.getText(TEXT_KEY);
   if (!ytext && !hocuspocus.documents.has(name) && !tombstoned.has(name) && isProjectFile(filePath)) {
@@ -1011,7 +1016,7 @@ export function anchorAt(projectId: string, branch: string, filePath: string, fr
     writeSnapshot(name, ytext.doc!);
     lastSnapshot.delete(name); // kept for loaded documents only
   }
-  return { ...makeAnchor(at.text, from, to), ...(ytext ? charIds(ytext, from, to) : {}) };
+  return places.map(({ from, to }) => (to > at.text.length ? null : { ...at.anchor(from, to), ...(ytext ? charIds(ytext, from, to) : {}) }));
 }
 
 /**

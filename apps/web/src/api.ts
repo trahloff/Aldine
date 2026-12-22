@@ -409,6 +409,8 @@ export interface Comment {
   /** Where its text was when the list was read; `lost` when no place can be named (util/anchors). */
   at?: { from: number; to: number; line: number };
   lost?: 'gone' | 'unclear';
+  /** `at` is only the likely place: a comment from an older version whose text has moved. */
+  guess?: true;
   author: string;
   /** The account that wrote it; absent without accounts. */
   authorId?: string;

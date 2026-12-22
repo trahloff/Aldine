@@ -3018,6 +3018,7 @@ html:has(.phone-bar) .toasts { bottom: calc(64px + env(safe-area-inset-bottom));
 .cm-comment-resolved { text-decoration-line: underline; text-decoration-style: dotted; text-decoration-thickness: 1.5px; text-decoration-color: var(--text-3); }
 /* an open suggestion is drawn as the deletion it proposes (Visual adds the new
    text, suggestions.ts); the card over it has accept and dismiss */
+.cm-comment-range--guess { text-decoration-style: dashed; }
 .cm-comment-range--suggestion { text-decoration-line: line-through; text-decoration-style: solid; text-decoration-thickness: 1px; text-decoration-color: currentColor; color: var(--text-3); }
 @media (hover: hover) and (pointer: fine) { .cm-comment-range--suggestion:hover { background: transparent; } }
 

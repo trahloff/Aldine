@@ -22,7 +22,7 @@ import { spellcheckExtension } from '../editor/spellcheck';
 import { latexNewlineIndent } from '../editor/newlineIndent';
 import { aldineHighlight, aldineLatex } from '../editor/latexHighlight';
 import { setComments, type AnchoredComment, type CommentPlaces, type CommentRange } from '../editor/commentsEffect';
-import { charIds, locate, makeAnchor, type Anchor } from '../util/anchors';
+import { charIds, locate, locator, makeAnchor, type Anchor } from '../util/anchors';
 import { visualExtensions, editAtCursor, publishEditorFocus, recordOwnCopies, type VisualDeps } from '../editor/visual';
 import { JOIN_FLAG } from '../editor/visual/structure';
 import { structureAware } from '../editor/visual/guard';
@@ -51,6 +51,9 @@ import { watchSync, reconnectProvider, type SyncState } from '../editor/syncStat
 import { citationEdit } from '../editor/citeInsert';
 import { diagnostics as diagnosticsExt, diagnosticNumberHandlers, setDiagnostics, setHiddenDiagnostics, stepDiagnostic, type Diagnostic } from '../editor/diagnostics';
 import { foldMarker } from '../editor/foldMarker';
+
+/** Longest turn of searching for comments, and the pause after it. */
+const PLACING_MS = 12;
 
 export type EditorMode = 'source' | 'visual';
 
@@ -169,7 +172,7 @@ export interface CodePaneHandle {
  *  Each carries its comment's id, which editor/commentTips and the tests read. */
 const commentMark = (r: CommentRange) => Decoration.mark({
   // an open suggestion is drawn as the edit it proposes, not as a comment (suggestions.ts, app.css)
-  class: r.resolved ? 'cm-comment-range cm-comment-resolved' : r.suggestion != null ? 'cm-comment-range cm-comment-range--suggestion' : 'cm-comment-range',
+  class: r.guess && !r.resolved ? 'cm-comment-range cm-comment-range--guess' : r.resolved ? 'cm-comment-range cm-comment-resolved' : r.suggestion != null ? 'cm-comment-range cm-comment-range--suggestion' : 'cm-comment-range',
   attributes: { 'data-comment-id': r.id },
 });
 const commentField = StateField.define<DecorationSet>({
@@ -402,20 +405,46 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     jump.onPlaced(view.state.doc.lineAt(at.from).number);
   };
 
-  /** Draws the comments where their text is; one without a place is not drawn. */
+  const placing = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /**
+   * Draws the comments where their text is; one without a place is not drawn.
+   * Those that take a search through the text are asked for in short turns, so
+   * typing never waits for them: until its turn, one stays where the edits
+   * carried it. A resolved comment is not searched for.
+   */
   const placeComments = (view: EditorView, ifMoved = false) => {
-    const text = view.state.doc.toString();
-    const places: CommentPlaces = new Map();
-    const ranges = lastCommentRanges.current.flatMap(({ anchor, ...r }) => {
-      const at = locate(text, anchor, () => ytextRef.current);
-      places.set(r.id, 'lost' in at ? at : { from: at.from, to: at.to });
-      return 'lost' in at ? [] : [{ ...r, from: at.from, to: at.to }];
-    });
-    const drawn = view.state.field(commentRangesField);
-    if (!ifMoved || drawn.length !== ranges.length || ranges.some((r, i) => r.id !== drawn[i].id || r.from !== drawn[i].from || r.to !== drawn[i].to)) {
-      view.dispatch({ effects: setComments.of(ranges) });
-    }
-    cbRef.current.onCommentPlaces?.(places);
+    if (placing.current) { clearTimeout(placing.current); placing.current = null; }
+    const doc = view.state.doc;
+    const list = lastCommentRanges.current;
+    const at = locator(doc.toString(), () => ytextRef.current);
+    const found = list.map((c) => at.glance(c.anchor) ?? (c.resolved ? { lost: 'gone' as const } : null));
+    const draw = () => {
+      const drawn = view.state.field(commentRangesField);
+      const old = found.includes(null) ? new Map(drawn.map((r) => [r.id, r])) : null;
+      const places: CommentPlaces = new Map();
+      const ranges = list.flatMap(({ anchor: _, ...c }, i) => {
+        const p = found[i] ?? old?.get(c.id);
+        if (!p) return [];
+        if (found[i]) places.set(c.id, 'lost' in p ? p : { from: p.from, to: p.to, ...(p.guess ? { guess: true } : {}) });
+        return 'lost' in p ? [] : [{ ...c, from: p.from, to: p.to, ...(p.guess ? { guess: true as const } : {}) }];
+      });
+      if (!ifMoved || drawn.length !== ranges.length || ranges.some((r, i) => r.id !== drawn[i].id || r.from !== drawn[i].from || r.to !== drawn[i].to || r.guess !== drawn[i].guess)) {
+        view.dispatch({ effects: setComments.of(ranges) });
+      }
+      return places;
+    };
+    let next = found.indexOf(null);
+    if (next === -1) { cbRef.current.onCommentPlaces?.(draw()); return; }
+    draw();
+    const turn = () => {
+      placing.current = null;
+      if (viewRef.current !== view || view.state.doc !== doc) return; // edited meanwhile: asked again when the typing rests
+      const until = performance.now() + PLACING_MS;
+      for (; next < list.length && performance.now() < until; next++) found[next] ??= at.place(list[next].anchor);
+      if (next < list.length) placing.current = setTimeout(turn, PLACING_MS);
+      else { ifMoved = true; cbRef.current.onCommentPlaces?.(draw()); }
+    };
+    placing.current = setTimeout(turn, 0);
   };
 
   const applyGoto = (view: EditorView, line: number, opts: GotoOptions) => {
@@ -1000,6 +1029,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       window.removeEventListener('focus', onWindowFocus);
       if (statsTimer) clearTimeout(statsTimer);
       if (commentTimer) clearTimeout(commentTimer);
+      if (placing.current) { clearTimeout(placing.current); placing.current = null; }
       ytextRef.current = null;
       if (outlineTimer) clearTimeout(outlineTimer);
       if (flashTimer.current) { clearTimeout(flashTimer.current); flashTimer.current = null; }

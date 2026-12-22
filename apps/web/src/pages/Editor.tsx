@@ -1775,7 +1775,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const placedComments = useMemo(() => comments.map((c) => {
     const p = livePlaces && livePlaces.file === c.file && c.file === activeFile ? livePlaces.places.get(c.id) : undefined;
     if (!p) return c;
-    return 'lost' in p ? { ...c, at: undefined, lost: p.lost } : { ...c, at: { from: p.from, to: p.to, line: c.at?.line ?? 0 }, lost: undefined };
+    return 'lost' in p ? { ...c, at: undefined, lost: p.lost, guess: undefined } : { ...c, at: { from: p.from, to: p.to, line: c.at?.line ?? 0 }, lost: undefined, guess: p.guess };
   }), [comments, livePlaces, activeFile]);
   useEffect(() => { if (tab === 'review') void loadComments(); }, [tab, loadComments]);
 
@@ -2137,6 +2137,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       toast('Suggestion applied', 'ok');
     } catch (err: any) {
       toast(err.message || 'Could not accept the suggestion', 'error');
+      void loadComments(); // someone else may have accepted it first
     }
   }, [id, branch, loadComments, bumpComments, toast]);
 
