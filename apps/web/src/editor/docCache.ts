@@ -3,6 +3,7 @@ import { ChangeSet, type ChangeSpec } from '@codemirror/state';
 import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import { wsUrl } from '../basePath';
 import { fileSpots, type SpotStore } from './fileSpots';
+import { reconnectProvider } from './syncStatus';
 
 /** Files left in this tab that keep their doc, connection and undo history. */
 export const PARKED_MAX = 5;
@@ -15,7 +16,32 @@ export interface CollabDoc {
   readonly provider: HocuspocusProvider;
   /** Outlives the pane, so Undo reaches edits made before a switch. */
   readonly undoManager: Y.UndoManager;
+  /** Holds edits the server has not confirmed. */
+  hasUnsent(): boolean;
+  /** Closes the socket for now; `resume` opens a fresh one. */
+  pause(): void;
+  resume(): void;
   destroy(): void;
+}
+
+/** Docs holding edits the server has not confirmed, on screen or not. */
+const unsentDocs = new Map<Y.Doc, string>();
+export const hasUnsentDocs = () => unsentDocs.size > 0;
+export const unsentTexts = () => [...unsentDocs].map(([ydoc, name]) => ({ name, ytext: ydoc.getText('content') }));
+/** Texts the person was asked about: they have nowhere to go by themselves. */
+export const offeredTexts = new WeakSet<Y.Text>();
+let account: string | undefined;
+/** Whose edits this tab holds; the server refuses them under another account. */
+export const setDocAccount = (id: string | undefined) => { account = id; };
+/** The person has these edits, or gave them up. */
+export const forgetUnsent = (ytext: Y.Text) => { unsentDocs.delete(ytext.doc!); };
+if (typeof window !== 'undefined') {
+  // The pane asks for its own file; this covers the files left meanwhile.
+  window.addEventListener('beforeunload', (e) => {
+    if (!unsentDocs.size) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
 }
 
 export function connectDoc(name: string): CollabDoc {
@@ -28,18 +54,38 @@ export function connectDoc(name: string): CollabDoc {
     websocketProvider: socket,
     name,
     document: ydoc,
+    // Two docs of one name can live in a tab (see serverHasFileOf): they meet on the server or not at all.
+    broadcast: false,
     // When auth is enabled the server defines onAuthenticate, which makes
     // Hocuspocus require a token before it loads the doc. The real credential
     // is the HttpOnly session cookie (sent with the WS handshake and validated
     // server-side); this token is just the non-empty trigger. Harmless when
-    // auth is off (no hook → ignored).
-    token: 'aldine-session',
+    // auth is off (no hook → ignored). It names the account for setDocAccount.
+    token: () => (account ? `aldine-session:${account}` : 'aldine-session'),
   });
   const ytext = ydoc.getText('content');
   const undoManager = new Y.UndoManager(ytext);
+  // Registered after the provider's own handler, which has counted the edit by now.
+  ydoc.on('update', (_u: Uint8Array, origin: unknown) => { if (origin !== provider) unsentDocs.set(ydoc, name); });
+  // The socket queues what is typed while it is down and sends it ahead of the
+  // handshake, which carries all of it again. The confirmations of the queue
+  // would count as the handshake's, and say "saved" before that has gone out.
+  // At 'open' only such leftovers are queued: the token, the first sync step
+  // and the presence are sent after it, straight to the open socket.
+  socket.on('open', () => { (socket as unknown as { messageQueue: unknown[] }).messageQueue = []; });
+  // The count can pass zero after a reconnect (see syncStatus).
+  provider.on('unsyncedChanges', () => { if (provider.unsyncedChanges <= 0) unsentDocs.delete(ydoc); });
   return {
     name, ydoc, ytext, provider, undoManager,
+    hasUnsent: () => unsentDocs.has(ydoc),
+    pause: () => socket.disconnect(),
+    resume() {
+      // A socket still closing ignores connect().
+      if (socket.status === 'connected') reconnectProvider(provider);
+      else void socket.connect().catch(() => { /* asked again later */ });
+    },
     destroy() {
+      unsentDocs.delete(ydoc);
       undoManager.destroy();
       provider.destroy();
       socket.destroy();
@@ -75,12 +121,62 @@ export interface Parkable {
   readonly provider: {
     readonly isSynced: boolean;
     readonly status: string;
+    readonly authorizedScope?: string;
     readonly awareness: { setLocalState(state: Record<string, never>): void } | null;
     on(event: string, fn: (...args: any[]) => void): unknown;
     off(event: string, fn: (...args: any[]) => void): unknown;
   };
   readonly undoManager: { stopCapturing(): void };
+  hasUnsent(): boolean;
+  pause(): void;
+  resume(): void;
   destroy(): void;
+}
+
+/** A doc left with edits that wait for a connection. */
+export interface WaitingDoc {
+  name: string;
+  ytext: Y.Text;
+  /** The server takes no edits from this person any more. */
+  refused: boolean;
+  /** Connects it to deliver its edits. */
+  deliver(): void;
+  /** Closes it, edits and all. */
+  discard(): void;
+}
+
+/** How much of `doc`'s text the other side, at state `known`, has seen. */
+function seenLength(doc: Y.Doc, known: Map<number, number>): number {
+  let n = 0;
+  for (let item = doc.getText('content')._start; item; item = item.right) {
+    if (!item.deleted) n += Math.max(0, Math.min(item.length, (known.get(item.id.client) ?? 0) - item.id.clock));
+  }
+  return n;
+}
+
+/** Whether `mine` holds edits to the file the server has now. A file deleted
+ *  and made again under its name starts a new document, and merging would put
+ *  both texts into it; or, within a day, the old document with its text
+ *  replaced (the server's keptDocs), where the edits have lost their place. */
+export function sameFile(server: Y.Doc, mine: Y.Doc): boolean {
+  const theirs = Y.decodeStateVector(Y.encodeStateVector(server));
+  const ours = Y.decodeStateVector(Y.encodeStateVector(mine));
+  // An empty file has no history to share: then only this tab may have written.
+  if (!theirs.size) return [...ours.keys()].every((c) => c === mine.clientID);
+  if (![...ours.keys()].some((c) => theirs.has(c))) return false;
+  return seenLength(server, ours) * 2 >= seenLength(mine, theirs);
+}
+
+/** Asks the server for its document under a waiting doc's name, sending
+ *  nothing; null: no answer. */
+export function serverHasFileOf(doc: WaitingDoc, timeoutMs = 10_000): Promise<boolean | null> {
+  const probe = connectDoc(doc.name);
+  return new Promise<boolean | null>((resolve) => {
+    const timer = setTimeout(() => resolve(null), timeoutMs);
+    const end = (v: boolean | null) => { clearTimeout(timer); resolve(v); };
+    probe.provider.on('synced', () => { if (probe.provider.isSynced) end(sameFile(probe.ydoc, doc.ytext.doc!)); });
+    probe.provider.on('authenticationFailed', () => end(null));
+  }).finally(() => probe.destroy());
 }
 
 export interface DocCache<D extends Parkable> {
@@ -88,14 +184,30 @@ export interface DocCache<D extends Parkable> {
   open(name: string): D;
   /** Keeps a doc its pane let go of, or closes it. */
   park(doc: D): void;
-  /** Closes every kept doc `keep` refuses. */
-  closeParked(keep: (name: string) => boolean): void;
+  /** Closes every kept doc `keep` refuses; one holding edits only when `unsentToo`. */
+  closeParked(keep: (name: string) => boolean, unsentToo?: boolean): void;
+  /** Docs whose edits wait: none connects by itself, as its file may be gone by now. */
+  waiting(): WaitingDoc[];
   parkedNames(): string[];
 }
 
+/** From the server's confirmation to closing a doc that waited for it. A
+ *  margin: closing late costs nothing, closing early costs the edits. */
+export const SENT_GRACE_MS = 5000;
+const DELIVER_TIMEOUT_MS = 15_000;
+
 export function createDocCache<D extends Parkable>(connect: (name: string) => D, spots: SpotStore, max = PARKED_MAX): DocCache<D> {
+  interface Parked {
+    doc: D;
+    /** kept: connected as its pane left it. waiting: holds edits, offline. sending: connecting to deliver them. */
+    state: 'kept' | 'waiting' | 'sending';
+    refused: boolean;
+    /** No longer wanted but for its edits. */
+    leaving: boolean;
+    release(): void;
+  }
   /** Most recently left first. */
-  const parked: Array<{ doc: D; release(): void }> = [];
+  const parked: Parked[] = [];
 
   const drop = (doc: D) => {
     const at = parked.findIndex((p) => p.doc === doc);
@@ -105,18 +217,19 @@ export function createDocCache<D extends Parkable>(connect: (name: string) => D,
     doc.destroy();
   };
   const trim = (n: number) => {
-    while (parked.length > n) drop(parked[parked.length - 1].doc);
+    for (const { doc } of parked.slice(n).reverse()) if (!doc.hasUnsent()) drop(doc);
   };
 
   return {
     open(name) {
-      const at = parked.findIndex((p) => p.doc.name === name);
+      const at = parked.findIndex((p) => p.doc.name === name && p.state !== 'waiting');
       let doc: D;
       if (at >= 0) {
         const p = parked.splice(at, 1)[0];
         p.release();
         doc = p.doc;
       } else {
+        // Also beside one that waits: the pane would connect that one unasked.
         doc = connect(name);
       }
       // Trimmed here rather than in park: the doc a switch parks would
@@ -126,8 +239,10 @@ export function createDocCache<D extends Parkable>(connect: (name: string) => D,
     },
     park(doc) {
       const { provider } = doc;
-      // A doc still loading or cut off is opened afresh next time.
-      if (!provider.isSynced || provider.status !== 'connected') { doc.destroy(); return; }
+      // A doc still loading or cut off is opened afresh next time, unless it
+      // holds edits: those exist nowhere else until the server has them.
+      const cut = () => !provider.isSynced || provider.status !== 'connected';
+      if (cut() && !doc.hasUnsent()) { doc.destroy(); return; }
       // Collaborators see this tab only in the file its pane has open. The
       // state is emptied, not removed: the server echoes its 15 s renewals,
       // and a socket that hears nothing for 30 s closes, taking the doc along.
@@ -135,27 +250,74 @@ export function createDocCache<D extends Parkable>(connect: (name: string) => D,
       // The first edit after coming back is an undo step of its own.
       doc.undoManager.stopCapturing();
       const onText = (e: Y.YTextEvent) => spots.map(doc.name, textChanges(e.delta, doc.ytext.length));
-      // A kept doc never reconnects. The server cuts a deleted or renamed
-      // file's connections, and a reconnect once its tombstone lapses would
-      // write the file back.
-      const onStatus = ({ status }: { status: string }) => { if (status !== 'connected') drop(doc); };
-      const onDenied = () => drop(doc);
-      doc.ytext.observe(onText);
-      provider.on('status', onStatus);
-      provider.on('authenticationFailed', onDenied);
-      parked.unshift({
+      const wait = () => { p.state = 'waiting'; doc.pause(); };
+      // A kept doc never reconnects by itself. The server cuts a deleted or
+      // renamed file's connections, and a reconnect once its tombstone lapses
+      // would write the file back. One holding edits waits for deliver().
+      const onStatus = ({ status }: { status: string }) => {
+        if (status === 'connected' || p.state === 'waiting' || (p.state === 'sending' && status === 'connecting')) return;
+        if (doc.hasUnsent()) wait(); else drop(doc);
+      };
+      const onDenied = () => { if (doc.hasUnsent()) wait(); else drop(doc); };
+      const onAuthed = () => { if (provider.authorizedScope === 'readonly' && doc.hasUnsent()) { p.refused = true; wait(); } };
+      let settle: ReturnType<typeof setTimeout> | null = null;
+      const onCount = () => {
+        if (settle) { clearTimeout(settle); settle = null; }
+        if (doc.hasUnsent()) return;
+        settle = setTimeout(() => {
+          p.state = 'kept';
+          if (cut() || p.leaving) drop(doc); else trim(max);
+        }, SENT_GRACE_MS);
+      };
+      const p: Parked = {
         doc,
+        state: 'kept',
+        refused: false,
+        leaving: false,
         release() {
+          if (settle) clearTimeout(settle);
           doc.ytext.unobserve(onText);
           provider.off('status', onStatus);
           provider.off('authenticationFailed', onDenied);
+          provider.off('authenticated', onAuthed);
+          provider.off('unsyncedChanges', onCount);
         },
-      });
+      };
+      doc.ytext.observe(onText);
+      provider.on('status', onStatus);
+      provider.on('authenticationFailed', onDenied);
+      if (doc.hasUnsent()) {
+        provider.on('authenticated', onAuthed);
+        provider.on('unsyncedChanges', onCount);
+      }
+      parked.unshift(p);
+      if (cut()) wait();
       trim(max + 1);
     },
-    closeParked(keep) {
-      for (const p of [...parked]) if (!keep(p.doc.name)) drop(p.doc);
+    closeParked(keep, unsentToo = false) {
+      for (const p of [...parked]) {
+        p.leaving = !keep(p.doc.name);
+        if (p.leaving && (unsentToo || !p.doc.hasUnsent())) drop(p.doc);
+      }
     },
+    waiting: () => parked.filter((p) => p.state === 'waiting').map((p) => ({
+      name: p.doc.name,
+      ytext: p.doc.ytext,
+      refused: p.refused,
+      deliver() {
+        if (!parked.includes(p) || p.state !== 'waiting') return;
+        p.state = 'sending';
+        p.doc.resume();
+        // A connection that does not come up goes back to waiting: its own
+        // retries would not look whether the file is still there.
+        setTimeout(() => {
+          if (!parked.includes(p) || p.state !== 'sending' || p.doc.provider.status === 'connected') return;
+          p.state = 'waiting';
+          p.doc.pause();
+        }, DELIVER_TIMEOUT_MS);
+      },
+      discard: () => drop(p.doc),
+    })),
     parkedNames: () => parked.map((p) => p.doc.name),
   };
 }
@@ -164,3 +326,4 @@ const cache = createDocCache(connectDoc, fileSpots);
 export const openDoc = cache.open;
 export const parkDoc = cache.park;
 export const closeParkedDocs = cache.closeParked;
+export const waitingDocs = cache.waiting;

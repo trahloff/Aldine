@@ -482,7 +482,7 @@ export function writeDocToDisk(name: string, document: Y.Doc): void {
 // Defining onAuthenticate makes Hocuspocus require a token from every client,
 // so only include it when auth is actually enabled (default is open).
 const authHook = AUTH_ENABLED ? {
-  async onAuthenticate({ documentName, requestHeaders, connection }: { documentName: string; requestHeaders: Record<string, string | string[] | undefined>; connection: { readOnly: boolean } }) {
+  async onAuthenticate({ documentName, token, requestHeaders, connection }: { documentName: string; token?: string; requestHeaders: Record<string, string | string[] | undefined>; connection: { readOnly: boolean } }) {
     const parsed = parseDocName(documentName);
     if (!parsed || !(isSignalDoc(parsed.filePath) || isProjectFile(parsed.filePath))) throw new Error('invalid document');
     // Bearer tokens (agents) are accepted alongside session cookies, with the
@@ -507,6 +507,10 @@ const authHook = AUTH_ENABLED ? {
         const guest = await guestFromRequest(requestHeaders.cookie as string | undefined, parsed.projectId);
         if (guest && guest !== 'ended') user = guest;
       }
+      // The cookie is every tab's: a tab says whose edits it holds, and they
+      // are not taken under the account another tab signed in to since.
+      const typedBy = token?.startsWith('aldine-session:') ? token.slice('aldine-session:'.length) : null;
+      if (user && typedBy && typedBy !== user.id) throw new Error('Another account is signed in');
     }
     if (!user) throw new Error('Not authenticated');
     let meta;

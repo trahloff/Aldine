@@ -81,6 +81,7 @@ describe('syncPhase and syncLabel', () => {
 
   it('says when edits wait for the connection, and not for an edit already on its way', () => {
     expect(syncLabel({ ...base, connected: false, unsynced: true }).text).toBe('Not saved · reconnecting');
+    expect(syncLabel({ ...base, loaded: false, connected: false, unsynced: true }).text).toBe('Not saved · reconnecting');
     expect(syncLabel({ ...base, online: false, unsynced: true, stale: true }).text).toBe('Not saved · offline');
     expect(syncLabel({ ...base, online: false, unsynced: true }).text).toBe('Offline');
     expect(syncLabel({ ...base, online: false }).text).toBe('Offline');

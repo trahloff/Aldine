@@ -59,6 +59,26 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   focus on the first branch. Before the list had arrived it landed on
   **New branch**, so Enter started one. When a co-author deletes the branch
   that has focus, focus stays in the menu.
+- Edits typed while the connection is down are no longer lost when you switch
+  to another file or branch before it is back. They wait in the tab and are
+  saved once you are online again, and closing the tab or leaving the project
+  asks first. If the file was deleted or renamed meanwhile, its branch is gone
+  or you can no longer edit the project, Aldine offers your version as a
+  download instead of bringing the file back. The same goes for a file that
+  was deleted and made again under its name: the two are never mixed.
+  Opened again before then, such a file shows your text to read.
+- On a slow connection the status no longer says Saved, and closing the tab no
+  longer goes unasked, before everything typed offline has reached the server.
+- Losing access to a project while edits are unsaved offers them as a download
+  before the page goes back to Home.
+- Edits typed offline are never saved under another account. If another tab
+  signed in to a different one meanwhile, the editor keeps them and asks for
+  the account that typed them.
+- A question that comes up while another one is open no longer leaves Back or
+  a button without effect.
+- A file or branch that takes a while to open says Loading… in the editor and
+  shows no caret. It looked like an empty file ready for typing, and what you
+  typed there went nowhere.
 
 ## [1.28.1] — 2026-12-22
 

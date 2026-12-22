@@ -14,7 +14,8 @@ test.describe('git branches', () => {
       await page.keyboard.press('Enter');
       await expect(page.getByTestId('branch-menu')).toContainText('revision', { timeout: 15_000 });
 
-      // edit on the branch
+      // edit on the branch, once its file has loaded: until then the editor takes no typing
+      await expect(page.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true');
       await page.locator('.cm-content').click();
       await page.keyboard.type('BRANCH-ONLY-TEXT ');
       await page.waitForTimeout(2500); // let hocuspocus store
@@ -37,6 +38,42 @@ test.describe('git branches', () => {
       await page.getByTestId('dialog-confirm').click();
       await expect(page.getByTestId('branch-menu')).toContainText('main', { timeout: 15_000 });
       await expect(page.locator('.cm-content')).toContainText('BRANCH-ONLY-TEXT', { timeout: 15_000 });
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('a branch whose file is still loading says so and shows no caret', async ({ page, request }) => {
+    const id = await createProject(request, 'Branch Loading Test');
+    try {
+      let held = false;
+      const queue: Array<() => void> = [];
+      await page.routeWebSocket(/\/collab$/, (ws) => {
+        const server = ws.connectToServer();
+        ws.onMessage((m) => { if (held) queue.push(() => server.send(m)); else server.send(m); });
+      });
+      await request.post(`/api/projects/${id}/branches`, { data: { name: 'revision', from: 'main' } });
+      await openProject(page, id);
+      held = true;
+      await page.getByTestId('branch-menu').click();
+      await page.getByTestId('branch-revision').click();
+      const pane = page.getByTestId('code-pane');
+      await expect(pane).not.toHaveAttribute('data-loaded', 'true');
+      await page.locator('.cm-content').click();
+      const look = () => pane.evaluate((el) => ({
+        busy: el.getAttribute('aria-busy'),
+        says: getComputedStyle(el, '::after').content,
+        caret: getComputedStyle(el.querySelector('.cm-cursorLayer')!).visibility,
+      }));
+      expect(await look()).toEqual({ busy: 'true', says: '"Loading…"', caret: 'hidden' });
+      await expect(page.getByRole('status').filter({ hasText: 'Connecting…' })).toBeVisible();
+
+      held = false;
+      for (const send of queue.splice(0)) send();
+      await expect(pane).toHaveAttribute('data-loaded', 'true');
+      expect(await look()).toEqual({ busy: null, says: 'none', caret: 'visible' });
+      await page.keyboard.type('AFTER-LOADING ');
+      await expect(page.locator('.cm-content')).toContainText('AFTER-LOADING');
     } finally {
       await cleanup(request, id);
     }

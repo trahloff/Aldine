@@ -17,7 +17,8 @@ import CodePane, { CodePaneHandle, EditorMode, type AgentWaitNotice } from '../c
 import type { Diagnostic } from '../editor/diagnostics';
 import type { FormatState } from '../editor/visual/commands';
 import { setVisualEngine, setVisualFiles } from '../editor/visual/context';
-import { closeParkedDocs } from '../editor/docCache';
+import { closeParkedDocs, forgetUnsent, hasUnsentDocs, setDocAccount, unsentTexts } from '../editor/docCache';
+import { useUnsentDocs } from '../editor/unsentDocs';
 import PdfPane, { PdfPaneHandle, type PdfFit } from '../components/PdfPane';
 import FilePreview from '../components/FilePreview';
 import { nextZoom, PDF_ZOOM_RANGE, PDF_ZOOM_STEPS, previewKind, zoomKeys } from '../util/filePreview';
@@ -602,7 +603,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const [sync, setSync] = useState<{ key: string; state: SyncState } | null>(null);
   const paneKey = `${id}::${branch}::${activeFile}`;
   // Switching files or branches stays in the editor and is not asked about.
-  const leaving = useLeaveGuard(() => !!(sync?.key === paneKey && sync.state.unsynced));
+  const leaving = useLeaveGuard(() => !!(sync?.key === paneKey && sync.state.unsynced) || hasUnsentDocs());
   // The Zotero sync rewrites its .bib whole: a hand edit there would be lost.
   const zoteroBib = !!activeFile && project?.zotero?.bibFile === activeFile;
   /** The open .tex file's headings and the one the caret is under, from the pane `key`. */
@@ -712,8 +713,30 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const openedRef = useRef<string | null>(null);
   // The session ended while the project was open: the sign-in comes up over
   // the editor, which keeps the edits it holds until it can send them.
-  const [sessionEnded, setSessionEnded] = useState(false);
-  useDialogOpen(sessionEnded);
+  // 'other': another tab signed in to another account, which this tab's
+  // requests use from then on.
+  const [sessionEnded, setSessionEnded] = useState<false | 'ended' | 'other'>(false);
+  useDialogOpen(!!sessionEnded);
+  /** Who types in this tab, whatever account the browser is signed in to by now. */
+  const account = useRef(user?.id);
+  account.current ??= user?.id;
+  setDocAccount(account.current);
+  /** Bumped when someone else takes over the tab: the open file starts afresh. */
+  const [person, setPerson] = useState(0);
+  const otherAccount = useCallback(async (): Promise<boolean | null> => {
+    if (!account.current) return false;
+    const me = await api.me().catch(() => null);
+    if (!me) return null;
+    // Signed out, but perhaps here as a guest: no request says so then.
+    if (me.authEnabled && !me.user) { setSessionEnded('ended'); return true; }
+    if (!me.user || me.user.id === account.current) return false;
+    setSessionEnded('other');
+    return true;
+  }, []);
+  const unsent = useUnsentDocs(id, !!sessionEnded, otherAccount);
+  const { giveUp, retry: retryUnsent } = unsent;
+  const connected = !!sync?.state.connected;
+  useEffect(() => { if (connected) retryUnsent(); }, [connected, retryUnsent]);
   // Focus goes back to the text only once the render that drops `inert` and
   // the sign-in overlay is committed: a frame scheduled at sign-in can run
   // first, and the overlay's removal then leaves focus on <body>.
@@ -746,32 +769,38 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       } else if (status === 403 && !open) {
         showInPlace('denied');
       } else if (status === 401 && !(open && guestRef.current)) {
-        if (open) setSessionEnded(true);
+        if (open) setSessionEnded('ended');
         else showInPlace('signed-out');
       } else {
-        toast(err.code === 'guest-ended' || err.code === 'trashed' ? err.message : status === 403 || status === 401 ? 'You no longer have access to this project' : 'Project not found', 'error');
+        if (await otherAccount()) return null;
+        const why = err.code === 'guest-ended' || err.code === 'trashed' ? err.message : status === 403 || status === 401 ? 'You no longer have access to this project' : 'Project not found';
+        if (!(await giveUp(`${why}.`))) return null;
+        toast(why, 'error');
         navigate('/');
       }
       return null;
     }
-  }, [id, linkProblem]);
+  }, [id, linkProblem, giveUp, otherAccount]);
 
   // The collab server refused the open document. The project route says
   // why: access taken away, or the project gone. Anything else (a network
   // blip) leaves the editor to reconnect.
   const onAccessDenied = useCallback(async () => {
+    if (await otherAccount()) return;
     try {
       await api.getProject(id);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401 && !guestRef.current) { setSessionEnded(true); return; }
+      if (err instanceof ApiError && err.status === 401 && !guestRef.current) { setSessionEnded('ended'); return; }
       if (!(err instanceof ApiError) || (err.status !== 401 && err.status !== 403 && err.status !== 404)) return;
-      toast(err.code === 'guest-ended' || err.code === 'trashed' ? err.message : err.status === 404 ? 'Project not found' : `You no longer have access to “${project?.name ?? 'this project'}”`, 'error');
+      const why = err.code === 'guest-ended' || err.code === 'trashed' ? err.message : err.status === 404 ? 'Project not found' : `You no longer have access to “${project?.name ?? 'this project'}”`;
+      if (!(await giveUp(`${why}.`))) return;
+      toast(why, 'error');
       navigate('/');
     }
-  }, [id, project?.name]);
+  }, [id, project?.name, giveUp, otherAccount]);
 
   // A guest has no session to end: their access ending is the project's 403.
-  useEffect(() => onSignedOut(() => { if (openedRef.current === id && !guestRef.current) setSessionEnded(true); }), [id]);
+  useEffect(() => onSignedOut(() => { if (openedRef.current === id && !guestRef.current) setSessionEnded('ended'); }), [id]);
 
   // The project list's "opened" and, for a share-link visitor, its listing.
   useEffect(() => { if (!asGuest) api.markOpened(id, branch).catch(() => { /* the list is a convenience */ }); }, [id, branch, asGuest]);
@@ -1715,13 +1744,14 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // The docs kept for files left earlier (editor/docCache) are this branch's
   // files only: a kept doc of a file the branch no longer has goes to disk
   // again with the next flush, and another branch's deletions never reach
-  // this tab.
+  // this tab. One holding edits the server lacks
+  // stays until it has them (editor/unsentDocs).
   useEffect(() => {
     if (filesFor !== `${id}::${branch}`) return;
     const here = new Set(files.filter((f) => f.type === 'file').map((f) => `${id}::${branch}::${f.path}`));
     closeParkedDocs((name) => here.has(name));
   }, [id, branch, files, filesFor, activeFile]);
-  useEffect(() => () => closeParkedDocs(() => false), []);
+  useEffect(() => () => closeParkedDocs(() => false, true), []);
 
   // push this file's comment ranges into the editor as highlight decorations
   useEffect(() => {
@@ -2620,6 +2650,15 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 
   /** Signed in again over the editor: everything that was refused asks again. */
   const resumeSession = (u: AuthUser) => {
+    // One person's waiting edits are not sent under another's name.
+    if (user && account.current && account.current !== u.id) {
+      if (hasUnsentDocs()) toast(`Edits ${user.name || user.email} had not saved were discarded, because someone else signed in`, 'error');
+      for (const { ytext } of unsentTexts()) forgetUnsent(ytext);
+      closeParkedDocs(() => false, true);
+      setPerson((n) => n + 1);
+    }
+    account.current = u.id;
+    setDocAccount(u.id);
     setUser(u);
     setSessionEnded(false);
     setSession((n) => n + 1);
@@ -2830,7 +2869,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   };
 
   return (<>
-    <div className={`editor-shell${waited ? ' editor-shell--arrived' : ''}${phone ? ' editor-shell--phone' : ''}`} data-testid="editor-shell" inert={sessionEnded || undefined}>
+    <div className={`editor-shell${waited ? ' editor-shell--arrived' : ''}${phone ? ' editor-shell--phone' : ''}`} data-testid="editor-shell" inert={!!sessionEnded || undefined}>
       <PluginHost ctx={pluginCtx} onPanels={(p) => { setPluginPanels(p); setPluginsSettled(true); }} onErrorsActions={setPluginActions} onCommands={setPluginCommands} files={files} />
       {/* the first Tab stops: past the toolbar and the sidebar, straight to the text or the pages */}
       {(phone || shown !== 'pdf') && <a className="skip-link" href="#editor-pane" onClick={(e) => { e.preventDefault(); enterPane('editor'); }} data-testid="skip-to-editor">Skip to editor</a>}
@@ -3345,7 +3384,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               </button>
             ) : <FileTabs tabs={tabs} active={activeFile} onSelect={openFile} onClose={closeTab} />}
             {activeFile && !previewing && paneMode === 'visual' && editorWide && <FormatToolbar target={codeRef} state={formatState} outlineShown={outlineShown} />}
-            {activeFile && !previewing && sync?.key === paneKey && <SyncStatus state={sync.state} readOnly={locked} />}
+            {unsent.stuck && <button type="button" className="sync-status sync-status--offline" onClick={() => { unsent.ask(); void onAccessDenied(); }} data-testid="unsent-edits"><span className="dot dot--warn" aria-hidden="true" />Edits not saved…</button>}
+            {activeFile && !previewing && sync?.key === paneKey && !(unsent.stuck && sync.state.connected) && <SyncStatus state={{ ...sync.state, unsynced: sync.state.unsynced || hasUnsentDocs() }} readOnly={locked} />}
             {activeFile && !previewing && shown === 'editor' && typesetShort}
             {activeFile && !previewing && (
               <button
@@ -3378,7 +3418,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 </div>
               )}
               <CodePane
-                key={`${id}::${branch}::${activeFile}`}
+                key={`${id}::${branch}::${activeFile}::${person}`}
                 ref={codeRef}
                 onTabLeaves={() => say('Tab now leaves the editor')}
                 projectId={id}
@@ -4033,7 +4073,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           projectId={id}
           error={SESSION_ENDED}
           onRetry={() => loadProject()}
-          inPlace={{ unsynced: !!(sync?.key === paneKey && sync.state.unsynced), onSignedIn: resumeSession }}
+          inPlace={{ unsynced: !!(sync?.key === paneKey && sync.state.unsynced) || hasUnsentDocs(), otherAccount: sessionEnded === 'other', onSignedIn: resumeSession }}
         />
       </div>
     )}

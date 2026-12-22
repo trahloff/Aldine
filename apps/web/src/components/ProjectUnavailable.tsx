@@ -24,6 +24,8 @@ export interface ProjectLoadError {
 export interface SignInInPlace {
   /** Edits in this tab the server has not confirmed. */
   unsynced: boolean;
+  /** Another tab signed in to another account. */
+  otherAccount: boolean;
   onSignedIn(u: AuthUser): void;
 }
 
@@ -102,9 +104,10 @@ export default function ProjectUnavailable({ projectId, error, onRetry, inPlace 
       ) : error.reason === 'signed-out' ? (
         <div className="login__card consent" data-testid="project-signed-out">
           <h1 className="home__brand"><Wordmark height={21} /></h1>
-          <h2 className="consent__title invite__title">Your session has ended</h2>
+          <h2 className="consent__title invite__title">{inPlace?.otherAccount ? 'Another account is signed in' : 'Your session has ended'}</h2>
           <p className="consent__hint" data-testid="project-signed-out-hint">
             {!inPlace ? 'Sign in again to open this project. You come back to it afterwards.'
+              : inPlace.otherAccount ? `This browser is now signed in to another account.${who ? ` Sign in as ${who} to keep editing.` : ''}${inPlace.unsynced ? ' Your latest edits are kept in this tab, and saved only once you are back.' : ''}`
               : inPlace.unsynced ? 'Sign in again to keep editing. Your latest edits are kept in this tab and saved once you are back, so keep the tab open.'
               : 'Sign in again to keep editing. You come back to this page afterwards.'}
           </p>
