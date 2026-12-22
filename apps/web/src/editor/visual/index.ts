@@ -1,4 +1,4 @@
-import { EditorSelection, EditorState, Prec, StateField } from '@codemirror/state';
+import { EditorSelection, EditorState, Prec, type StateField } from '@codemirror/state';
 import type { Extension } from '@codemirror/state';
 import { EditorView, ViewPlugin, keymap } from '@codemirror/view';
 import { syntaxTree } from '@codemirror/language';
@@ -179,26 +179,13 @@ const itemMarkerStop = EditorState.transactionFilter.of((tr) => {
   return [tr, { selection: EditorSelection.cursor(marker.to), sequential: true }];
 });
 
-/** Where the text typed last ends, while the caret has not left it; -1 otherwise. */
-const typedEnd = StateField.define<number>({
-  create: () => -1,
-  update(value, tr) {
-    const { main } = tr.state.selection;
-    if (tr.docChanged && tr.isUserEvent('input.type')) return main.empty ? main.head : -1;
-    const end = value < 0 ? value : tr.changes.mapPos(value);
-    return main.empty && main.head === end ? end : -1;
-  },
-});
-
 /**
  * Typing a letter right after a control word Visual hides (an `\item` with
  * no space after it, `\ldots` drawn as …) would run into the command name
- * and break it: a space goes between them, which TeX drops. A word still
- * being typed goes on as typed: `\itemsep` and `\dotsb` start like one.
+ * and break it: a space goes between them, which TeX drops.
  */
 const controlWordGap = EditorView.inputHandler.of((view, from, to, text) => {
   if (from !== to || !/^[A-Za-z]/.test(text) || view.state.selection.ranges.length > 1) return false;
-  if (view.state.field(typedEnd) === from) return false;
   let word = false;
   view.state.field(atomicField).deco.between(from, from, (a, b) => {
     if (b === from && /\\[A-Za-z]+$/.test(view.state.doc.sliceString(a, b))) word = true;
@@ -460,7 +447,7 @@ export function visualExtensions(deps: VisualDeps): Extension {
     deps.undoManager ? undoBoundary.of(() => deps.undoManager!.stopCapturing()) : [],
     // after atomicField: a mark of lower precedence than a widget wraps it
     pickedConstructs, peerOutlines(deps.awareness),
-    commentRangesField, suggestField, rangeTracker, headingCloserStop, itemMarkerStop, composeRepair, structProtect, structWhole, structInvariant, preambleCaret, structStop, structGuard, structCut, structCompose, structType, edgeInput, structFocus, structClick, typedEnd, controlWordGap,
+    commentRangesField, suggestField, rangeTracker, headingCloserStop, itemMarkerStop, composeRepair, structProtect, structWhole, structInvariant, preambleCaret, structStop, structGuard, structCut, structCompose, structType, edgeInput, structFocus, structClick, controlWordGap,
     Prec.high(keymap.of([
       // elsewhere, and in a formula that only edits as source, Mod-Enter keeps its usual meaning
       { key: 'Mod-Enter', run: (view) => openAtCursor(view) === 'opened' || openStructure(view) },

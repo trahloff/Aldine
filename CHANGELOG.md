@@ -21,8 +21,7 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - LaTeX typed in Visual mode stays as you type it. A `\` typed before the `}`
   the editor had added threw the caret behind that brace, so `\date{\today}`
   became `\date{\}today}`, and the same happened in `\title`, `\footnote`
-  and other commands. `\itemsep` typed in a list and `\dotsb` no longer get a
-  space in the middle of their names.
+  and other commands.
 - A phone held sideways: Home, the editor, the PDF, dialogs, the branch menu
   and the tour keep clear of the notch on either side.
 - **Diagnose with AI** on a phone opens the AI fix panel instead of diagnosing

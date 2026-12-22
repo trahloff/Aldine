@@ -57,8 +57,6 @@ const CASES = [
   '\\textbf{\\{a\\}}',
   '\\textbf{50\\%}',
   'a\\textasciitilde{}b \\ldots{} c',
-  '$a \\dotsb b$ \\dotsb',
-  '\\itemsep0pt',
 ];
 const ROW = ['\\\\', 'c & \\textbf{\\$5} \\\\'];
 
@@ -160,9 +158,58 @@ test.describe('LaTeX typed key by key', () => {
     expect(await view(page)).toEqual({ doc: 'a b\n', head: 1 });
   });
 
-  test('a letter typed after an existing … still does not run into its \\ldots', async ({ page }) => {
-    await load(page, 'so \\ldots|\n', 'visual');
+  test('a word typed after a drawn `\\ldots` or bullet gets the space that keeps the command whole', async ({ page }) => {
+    const item = '\\begin{itemize}\n\\item One\n|\n\\end{itemize}\n';
+    const picks: Array<[string, string, string, string, string]> = [
+      ['so |\n', '\\ldot', '\\ldots', 'and', 'so \\ldots and\n'],
+      [item, '\\ite', '\\item', 'Two', item.replace('|', '\\item Two')],
+    ];
+    for (const [doc, prefix, label, word, expected] of picks) {
+      for (const key of ['Enter', 'Tab']) {
+        await load(page, doc, 'visual');
+        await page.keyboard.type(prefix);
+        await expect(list(page).locator('li[aria-selected] .cm-completionLabel')).toHaveText(label);
+        // a list this young (interactionDelay, 75 ms) does not take the key yet
+        await page.waitForTimeout(150);
+        await page.keyboard.press(key);
+        await page.keyboard.type(word);
+        expect((await view(page)).doc, `${prefix} ${key} ${word}`).toBe(expected);
+        await page.keyboard.press('Escape');
+      }
+    }
+
+    await load(page, 'so |\n', 'visual');
+    await page.keyboard.type('\\ldots');
+    await expect(page.locator('.cm-content')).toContainText('so …');
     await page.keyboard.type('and');
     expect((await view(page)).doc).toBe('so \\ldots and\n');
+
+    for (const first of [[], [',', 'Backspace']]) {
+      await load(page, 'so \\ldots|\n', 'visual');
+      for (const key of first) await page.keyboard.press(key);
+      await page.keyboard.type('and');
+      expect((await view(page)).doc).toBe('so \\ldots and\n');
+    }
+  });
+
+  test('in Vim normal mode an escape stays one unit', async ({ page }) => {
+    await page.getByTestId('project-settings-open').click();
+    await page.getByTestId('settings-tab-editor').click();
+    await page.getByTestId('settings-vim').check();
+    await page.getByTestId('settings-close').click();
+    const cases: Array<[string, string, string]> = [
+      ['50|\\% of all\n', 'az', '50\\%z of all\n'],
+      ['a |\\%b\n', 'x', 'a %b\n'],
+      ['a \\%|b\n', 'X', 'a \\b\n'],
+      ['a |\\}b\n', 'dl', 'a }b\n'],
+      ['a |\\ldots b\n', 'dw', 'a ldots b\n'],
+    ];
+    for (const [doc, keys, expected] of cases) {
+      await load(page, doc, 'visual');
+      await page.keyboard.type(keys, { delay: 60 });
+      expect((await view(page)).doc, `${doc.trim()} ${keys}`).toBe(expected);
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+    }
   });
 });

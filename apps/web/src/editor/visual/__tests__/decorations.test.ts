@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { EditorState, EditorSelection } from '@codemirror/state';
+import { Annotation, EditorState, EditorSelection } from '@codemirror/state';
+import { ensureSyntaxTree } from '@codemirror/language';
 import { latex } from 'codemirror-lang-latex';
+import { YSyncConfig, ySyncFacet } from 'y-codemirror.next';
+import * as Y from 'yjs';
 import { buildAtomic, buildMarks } from '../decorations';
 import { headingTextEnd } from '../commands';
 import { computeRevealRanges, revealField } from '../reveal';
@@ -172,15 +175,40 @@ describe('escapes, \\url, \\centering and a heading\'s \\label (#150)', () => {
     ]);
   });
 
-  it('shows an escape as source while the caret is inside it, where a typed \\ meets the added }', () => {
-    const at = (marked: string) => shown(state(marked.replace('|', ''), { anchor: marked.indexOf('|') }));
-    expect(at('\\date{\\|}')).toEqual([]);
-    expect(at('50\\|}')).toEqual([]);
-    expect(at('\\ldots{|} x')).toEqual([]);
-    expect(at('50\\% \\|}')).toEqual(['\\%→%']);
-    // at its edges it stays drawn, one step for the arrows
-    expect(at('50|\\% x')).toEqual(['\\%→%']);
-    expect(at('50\\%| x')).toEqual(['\\%→%']);
+  describe('an escape around the caret', () => {
+    const conf = new YSyncConfig(new Y.Doc().getText('t'), null);
+    const at = (marked: string) => parsedState({
+      doc: marked.replace('|', ''), selection: { anchor: marked.indexOf('|') }, extensions: [latex(), ySyncFacet.of(conf), revealField],
+    });
+    const parsed = (s: EditorState) => { ensureSyntaxTree(s, s.doc.length, 5_000); return s.update({}).state; };
+    const type = (s: EditorState, text: string, caret = text.length) => {
+      const { head } = s.selection.main;
+      return parsed(s.update({ changes: { from: head, insert: text }, selection: { anchor: head + caret }, userEvent: 'input.type' }).state);
+    };
+
+    it('shows as source right after the \\ or { that made it was typed', () => {
+      expect(shown(type(at('\\date{|}'), '\\'))).toEqual([]);
+      expect(shown(type(at('50\\% |}'), '\\'))).toEqual(['\\%→%']);
+      expect(shown(type(at('\\ldots| x'), '{}', 1))).toEqual([]);
+    });
+
+    it('is drawn when the caret got inside it any other way', () => {
+      expect(shown(at('50\\|% of'))).toEqual(['\\%→%']);
+      expect(shown(at('\\ldots{|}'))).toEqual(['\\ldots{}→…']);
+      expect(shown(at('\\ld|ots'))).toEqual(['\\ldots→…']);
+    });
+
+    it('is drawn again once the caret moves or the person edits elsewhere, not when a list opens or a collaborator types', () => {
+      const typed = type(at('ab \\date{|}'), '\\');
+      const { head } = typed.selection.main;
+      expect(shown(parsed(typed.update({}).state))).toEqual([]);
+      const back = typed.update({ selection: { anchor: 0 } }).state.update({ selection: { anchor: head } }).state;
+      expect(shown(back)).toEqual(['\\}→}']);
+      expect(shown(parsed(typed.update({ changes: { from: 0, insert: 'x' } }).state))).toEqual(['\\}→}']);
+      const remote = parsed(typed.update({ changes: { from: 0, insert: 'x' }, annotations: Annotation.define<YSyncConfig>().of(conf) }).state);
+      expect(remote.doc.toString()).toBe('xab \\date{\\}');
+      expect(shown(remote)).toEqual([]);
+    });
   });
 
   it('leaves escapes in \\path and \\nolinkurl as written, as LaTeX typesets them', () => {

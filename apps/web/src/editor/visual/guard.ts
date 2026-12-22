@@ -2,7 +2,6 @@ import { Annotation, EditorSelection, EditorState, Prec, StateEffect, StateField
 import type { ChangeSet, ChangeSpec, SelectionRange, StateCommand, TransactionSpec } from '@codemirror/state';
 import { EditorView, ViewPlugin } from '@codemirror/view';
 import type { Text } from '@codemirror/state';
-import { ySyncFacet } from 'y-codemirror.next';
 import { syntaxTree } from '@codemirror/language';
 import type { SyntaxNode } from '@lezer/common';
 import { atomicDecoAt, atomicField } from './atomicField';
@@ -10,6 +9,7 @@ import { recordOwnCopy } from './clipboard';
 import { markerOn } from './commands';
 import { envKind, envLayout, envSet, isFinalDocEnd, maketitleAt, ownLine, preambleInfo } from './structure';
 import { composeHold, composeOver, imeComposing, imeOpen } from './composeHold';
+import { remote } from './remoteChange';
 import { isClosed, revealField, setPreambleOpen } from './reveal';
 import { atomicRangesIn } from './decorations';
 
@@ -788,14 +788,6 @@ export const structType = EditorView.domEventHandlers({
  * deliberate edits of the whole source (formatting, a rename, a revert).
  */
 export const structureAware = Annotation.define<boolean>();
-
-/** An update from a collaborator, the server or the shared undo history: it arrives already made. */
-function remote(tr: Transaction): boolean {
-  const conf = tr.startState.facet(ySyncFacet) as unknown;
-  if (!conf) return false;
-  const list = (tr as unknown as { annotations?: Array<{ value: unknown }> }).annotations ?? [];
-  return list.some((a) => a.value === conf);
-}
 
 /**
  * Every change is protected by default; only these are not: remote updates,
