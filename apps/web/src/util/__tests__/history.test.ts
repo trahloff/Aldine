@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LogEntry } from '../../api';
-import { describeCommit, filesSummary, historyRows, peopleSummary } from '../history';
+import { describeCommit, filesSummary, historyRows, peopleSummary, tagsByCommit, versionsToCompare } from '../history';
 
 let n = 0;
 const entry = (message: string, minute: number, over: Partial<LogEntry> = {}): LogEntry => ({
@@ -97,5 +97,19 @@ describe('an autosave signed by a person', () => {
     ]);
     expect(rows).toHaveLength(1);
     expect(rows[0].kind).toBe('autosaves');
+  });
+});
+
+describe('tags', () => {
+  it('keep their autosave out of the fold', () => {
+    const log = [entry('aldine: autosave', 3), entry('aldine: autosave', 2), entry('aldine: autosave', 1), entry('aldine: autosave', 0)];
+    const tags = tagsByCommit([{ name: 'v1', hash: log[2].hash, date: log[2].date }, { name: 'sent', hash: log[2].hash, date: log[2].date }]);
+    expect(historyRows(log, tags).map((r) => r.kind)).toEqual(['autosaves', 'commit', 'commit']);
+    expect(tags.get(log[2].hash)).toEqual(['v1', 'sent']);
+  });
+  it('come before the named checkpoints to compare with, each version once', () => {
+    const log = [entry('Final', 3), entry('aldine: autosave', 2), entry('Submitted', 1)];
+    const tag = { name: 'v1', hash: log[2].hash, date: log[2].date };
+    expect(versionsToCompare([tag], log).map((v) => [v.title, v.tag])).toEqual([['v1', true], ['Final', false]]);
   });
 });

@@ -704,6 +704,21 @@ const LOG_FILES_MAX = 20;
  *  .mailmap committed into the project would otherwise rename authors.
  *  `skip` pages back from the newest commit; `details` adds the parent count
  *  and the changed paths. */
+export interface TagEntry { name: string; hash: string; date: string }
+
+/** The repository's tags whose commit is in `branch`'s history, newest first.
+ *  A tag elsewhere is left out: no diff of the branch can start from it. */
+export async function listTags(id: string, branch: string, limit = 200): Promise<TagEntry[]> {
+  if (!BRANCH_RE.test(branch) || branch.includes('..')) throw new Error('bad branch name');
+  // *objectname: the commit an annotated tag stands for
+  const raw = await git(repoDir(id)).raw(['for-each-ref', `--merged=refs/heads/${branch}`, '--sort=-creatordate', `--count=${limit}`,
+    '--format=%(refname:strip=2)%00%(objectname)%00%(*objectname)%00%(creatordate:iso-strict)', 'refs/tags']);
+  return raw.split('\n').filter(Boolean).map((line) => {
+    const [name, own, peeled, date] = line.split('\0');
+    return { name, hash: peeled || own, date };
+  });
+}
+
 export async function log(id: string, branch: string, limit = 50, { skip = 0, details = false }: { skip?: number; details?: boolean } = {}): Promise<LogEntry[]> {
   if (!BRANCH_RE.test(branch) || branch.includes('..')) throw new Error('bad branch name');
   const paging = [`--max-count=${limit}`, ...(skip > 0 ? [`--skip=${skip}`] : [])];

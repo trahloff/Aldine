@@ -276,6 +276,10 @@ export interface CompileStatus {
   /** That run followed agent edits. */
   agent: boolean;
 }
+/** `line`: a \linelabel, whose reference is a line number. */
+export interface LabelEntry { label: string; file: string; line?: true }
+export interface GitTag { name: string; hash: string; date: string }
+
 export interface BibEntry { key: string; type: string; author?: string; authorLabel?: string; title?: string; year?: string; journal?: string; file: string }
 /** One warning on a project memory file; `line` is 1-based. */
 export interface MemoryWarning { path: string; line: number; message: string }
@@ -875,7 +879,7 @@ export const api = {
   bib: (id: string, branch: string) => req<BibEntry[]>(`/api/projects/${id}/bib?branch=${encodeURIComponent(branch)}`),
   wordcount: (id: string, branch: string) =>
     req<{ rootFile: string; total: number; files: Record<string, number> }>(`/api/projects/${id}/wordcount?branch=${encodeURIComponent(branch)}`),
-  labels: (id: string, branch: string) => req<Array<{ label: string; file: string }>>(`/api/projects/${id}/labels?branch=${encodeURIComponent(branch)}`),
+  labels: (id: string, branch: string) => req<LabelEntry[]>(`/api/projects/${id}/labels?branch=${encodeURIComponent(branch)}`),
 
   branches: (id: string) => req<BranchInfo[]>(`/api/projects/${id}/branches`),
   /** `checkpoint`: the message for the edits still waiting on `from` (manual commits). */
@@ -889,6 +893,8 @@ export const api = {
     req<{ committed: boolean; hash?: string }>(`/api/projects/${id}/commit`, { method: 'POST', body: JSON.stringify({ branch, message, author }) }),
   log: (id: string, branch: string, page?: { skip?: number; limit?: number }) =>
     req<LogEntry[]>(`/api/projects/${id}/log?branch=${encodeURIComponent(branch)}${page?.skip ? `&skip=${page.skip}` : ''}${page?.limit ? `&limit=${page.limit}` : ''}`),
+  /** The repository's tags in this branch's history, newest first. */
+  gitTags: (id: string, branch: string) => req<GitTag[]>(`/api/projects/${id}/git-tags?branch=${encodeURIComponent(branch)}`),
   changes: (id: string, branch: string) => req<{ paths: string[] }>(`/api/projects/${id}/changes?branch=${encodeURIComponent(branch)}`),
   /** What the editor's change marks compare `path` against. `since`: the
    *  baseline commit already held, answered `unchanged` while it stands. */

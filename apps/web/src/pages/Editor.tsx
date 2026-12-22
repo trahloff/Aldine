@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError, CompileResult, ImportedProject, ProjectDetail, TreeEntry, Comment, type Person, ReplaceResult, SearchMatch, localUser, accountIdentity, onSignedOut, setLocalName, type AuthUser } from '../api';
 import { normalizeDeepLinkPath, resolveDeepLinkFile } from '../util/deepLink';
@@ -35,7 +35,7 @@ import FileTabs, { TabLabel } from '../components/FileTabs';
 import { PluginHost, PluginPanel, type PluginErrorsAction, type PluginCommand, type PluginConfirm } from '../plugins/host';
 import { hintFor, offersUnicodeEngine, STOPPED } from '../editor/errorHints';
 import { unicodeFontPlan, type UnicodeFontPlan } from '../editor/unicodeFont';
-import { IconHelp, IconBranch, IconChevronDown, IconChevronLeft, IconChevronRight, IconComment, IconFile, IconPersonPlus, IconDownload, IconEllipsis, IconGear, IconMoon, IconFiles, IconBook, IconHistory, IconQuote, IconRun, IconSpark, IconLayoutBoth, IconLayoutEditor, IconLayoutPdf, IconSearch, IconSidebar, IconToSource, IconToPdf, IconMinus, IconPlus, IconRefresh, IconReplace, IconCopy, IconPeople, IconShield, IconInfo, IconPencil, IconBookmark, IconUpload, IconFolderPlus, IconFilePlus, IconFolderUpload, IconTrash, IconSignOut } from '../components/Icons';
+import { IconHelp, IconReply, IconBranch, IconChevronDown, IconChevronLeft, IconChevronRight, IconComment, IconFile, IconPersonPlus, IconDownload, IconEllipsis, IconGear, IconMoon, IconFiles, IconBook, IconHistory, IconQuote, IconRun, IconSpark, IconLayoutBoth, IconLayoutEditor, IconLayoutPdf, IconSearch, IconSidebar, IconToSource, IconToPdf, IconMinus, IconPlus, IconRefresh, IconReplace, IconCopy, IconPeople, IconShield, IconInfo, IconPencil, IconBookmark, IconUpload, IconFolderPlus, IconFilePlus, IconFolderUpload, IconTrash, IconSignOut } from '../components/Icons';
 import CommandPalette, { Command, PaletteTrigger } from '../components/CommandPalette';
 import ConnectClaudeModal from '../components/ClaudeConnect';
 import { invalidateBibCache, invalidateLabelCache } from '../editor/latexExtras';
@@ -87,6 +87,8 @@ import ActionSheet from '../components/ActionSheet';
 import Outline from '../components/Outline';
 import MemoryWarnings, { hasLintWarnings } from '../components/MemoryWarnings';
 import PresubmissionPanel from '../components/PresubmissionPanel';
+import RevisionPanel, { hasRevision } from '../components/RevisionPanel';
+import ChangesPdfDialog from '../components/ChangesPdfDialog';
 import TourHost from '../tour/TourHost';
 import { useDialogOpen } from '../util/dialogs';
 import { startTour, type TourActions } from '../tour/state';
@@ -99,6 +101,8 @@ import { toBase64 } from '../util/upload';
 import { SPELLCHECK, SPELLCHECK_LANG, spellLangKnown } from '../editor/spellcheck';
 import { BOTH_MIN_WIDTH, LAYOUTS, readLayout, rememberLayout, revealLayout, shownLayout, type Layout } from '../util/layout';
 import { OPEN_BRANCH_MENU } from '../util/usePopover';
+
+const RevisionDialog = lazy(() => import('../components/RevisionDialog'));
 
 type CompileStatus = 'idle' | 'compiling' | 'ok' | 'error';
 /** `outdated`: the branch's last run, shown on open until a typeset brings
@@ -190,7 +194,7 @@ function inTextField(target: EventTarget | null): boolean {
 /** Palette commands a read-only showcase would refuse (with the engine and remote ones). */
 /** Tells this browser's other windows which file a deletion here removed. */
 const DELETES_CHANNEL = 'aldine.deletes';
-const SHOWCASE_REFUSES = new Set(['format-document', 'comment', 'stop-on-error', 'manual-commits', 'commit', 'newbranch', 'rename-file', 'delete-file', 'new-file', 'new-folder', 'upload-files', 'upload-folder', 'replace-in-file']);
+const SHOWCASE_REFUSES = new Set(['revision', 'changes-pdf', 'format-document', 'comment', 'stop-on-error', 'manual-commits', 'commit', 'newbranch', 'rename-file', 'delete-file', 'new-file', 'new-folder', 'upload-files', 'upload-folder', 'replace-in-file']);
 /** Palette commands someone who can only view would see refused (with the engine and remote ones): what the showcase refuses, less commenting. */
 const VIEWER_REFUSES = new Set([...SHOWCASE_REFUSES].filter((c) => c !== 'comment'));
 /** The files latexindent formats. */
@@ -432,6 +436,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const [connectOpen, setConnectOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [presubOpen, setPresubOpen] = useState(false);
+  const [revisionOpen, setRevisionOpen] = useState(false);
+  const [changesOpen, setChangesOpen] = useState(false);
+  /** The response letter just written: the Revision panel opens on it. */
+  const [newLetter, setNewLetter] = useState<string | null>(null);
   const { authEnabled, user, admin, setUser, guest, setGuest, mcpSync, mcpEnabled, runner, tourOn } = useAuth();
   // A guest (no account, here on a share link) never typesets: they see
   // the PDF the others typeset. A ref, for the typeset callbacks.
@@ -839,6 +847,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       return [];
     }
   }, [id, branch, toast, refreshDocWords]);
+
+  // The Revision tab goes with the letter's style file.
+  const revisionGone = tab === 'revision' && filesFor === `${id}::${branch}` && !hasRevision(files);
+  useEffect(() => { if (revisionGone) setTab('files'); }, [revisionGone]);
 
   // Deep link (/p/:id?file=<path>&line=<n>, the PDF viewer's click-throughs):
   // open the file at that line and flash it, then drop the two params so a
@@ -1842,6 +1854,19 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     await loadComments();
     bumpComments();
   }, [id, loadComments, bumpComments, toast]);
+  /** Who answers a reviewer's point: a comment on it, so they are told and it is on their Home. */
+  const assignPoint = useCallback(async (file: string, anchor: { from: number; to: number; quote: string }, point: string, thread: Comment | null, to: string | null) => {
+    if (thread) { await assignComment(thread, to); return; }
+    if (!to) return;
+    let made: Comment;
+    try {
+      made = await api.addComment(id, { branch, file, anchor, body: `Please answer the reviewer’s point ${point}.`, author: identity.name });
+    } catch (err: any) {
+      toast(`Could not assign ${point}: ${err.message}`, 'error');
+      return;
+    }
+    await assignComment(made, to);
+  }, [id, branch, identity, assignComment, toast]);
   const resolveComment = useCallback(async (c: Comment, resolved: boolean) => {
     try {
       await api.resolveComment(id, c.id, resolved);
@@ -2437,6 +2462,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       },
       { id: 'share', group: 'Project', title: 'Share…', keywords: 'invite collaborators people link access', icon: <IconPeople />, run: () => setShareOpen(true) },
       ...(!asGuest ? [{ id: 'presubmission', group: 'Project', title: 'Check before submission…', keywords: 'submit submission hidden text white invisible prompt injection sign off venue', icon: <IconShield />, run: () => setPresubOpen(true) }] : []),
+      ...(!asGuest ? [
+        { id: 'revision', group: 'Project', title: 'Start a revision round…', keywords: 'reviewers referee reviews response letter reply rebuttal decision major minor resubmit', icon: <IconReply />, run: () => setRevisionOpen(true) },
+        { id: 'changes-pdf', group: 'Project', title: 'Typeset changes since a version…', keywords: 'latexdiff tracked marked diff tag submitted resubmit', icon: <IconHistory />, run: () => setChangesOpen(true) },
+      ] : []),
       { id: 'about', group: 'View', title: 'About Aldine', detail: 'Version and source code', icon: <IconInfo />, run: () => setAboutOpen(true) },
       ...(tourOn ? [{ id: 'tour', group: 'Help', title: 'Show the tour', keywords: 'tour onboarding help getting started what is this', icon: <IconHelp />, run: startTour }] : []),
       { id: 'connect-claude', group: 'View', title: 'Connect Claude or ChatGPT…', detail: 'MCP connector', keywords: 'mcp connector assistant agent', icon: <IconSpark />, run: () => setConnectOpen(true) },
@@ -2770,11 +2799,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     const at = order.findIndex((p) => paneEl(p)?.contains(document.activeElement));
     enterPane(order[at < 0 ? (dir > 0 ? 0 : order.length - 1) : (at + dir + order.length) % order.length]);
   };
+  const revision = hasRevision(files);
   /** The sidebar's tabs are one Tab stop: the shown panel's tab (or More,
    *  when it holds the shown panel). Left and Right, Home and End move between
    *  tabs; Enter or Space shows one. */
   const tabStrip = [
-    'files', 'search', 'history', ...(runnerEnabled ? ['runner'] : []),
+    'files', 'search', 'history', ...(revision ? ['revision'] : []), ...(runnerEnabled ? ['runner'] : []),
     ...pluginPanels.filter((p) => PINNED_PANELS.includes(p.id)).map((p) => p.id), 'review',
     ...pluginPanels.filter((p) => !PINNED_PANELS.includes(p.id)).slice(0, extraTabs).map((p) => p.id),
   ];
@@ -2820,6 +2850,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       { id: 'clean', label: 'Typeset from scratch', detail: 'Clears build files, keeps your sources.', icon: <IconRefresh />, disabled: noTex, onSelect: () => doCompile(0, { clean: true }), testId: 'more-typeset-clean' } as MenuEntry,
     ] : []),
     ...(!asGuest ? [{ id: 'presubmission', label: 'Check before submission…', icon: <IconShield />, onSelect: () => setPresubOpen(true), testId: 'more-presubmission' } as MenuEntry] : []),
+    ...(!asGuest && !locked ? [{ id: 'revision', label: 'Start a revision round…', icon: <IconReply />, onSelect: () => setRevisionOpen(true), testId: 'more-revision' } as MenuEntry] : []),
     { id: 'settings', label: 'Settings…', icon: <IconGear />, onSelect: () => setSettingsOpen(true), testId: 'more-settings' },
     ...(tourOn ? [{ id: 'tour', label: 'Show the tour', icon: <IconHelp />, onSelect: startTour, testId: 'menu-tour' } as MenuEntry] : []),
     ...(asGuest ? [{ id: 'leave', label: 'Leave project…', icon: <IconSignOut />, onSelect: leaveAsGuest, testId: 'more-guest-leave' } as MenuEntry] : []),
@@ -3050,6 +3081,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   { id: 'clean', label: 'Typeset from scratch', detail: 'Clears build files, keeps your sources.', disabled: noTex, onSelect: () => doCompile(0, { clean: true }), testId: 'typeset-clean' },
                   { kind: 'separator' },
                   { id: 'presubmission', label: 'Check before submission…', onSelect: () => setPresubOpen(true), testId: 'typeset-presubmission' },
+                  ...(!locked ? [{ id: 'revision', label: 'Start a revision round…', detail: 'Turn the reviewers’ comments into a response letter.', onSelect: () => setRevisionOpen(true), testId: 'typeset-revision' }] : []),
                 ]}
               >
                 <IconChevronDown />
@@ -3156,6 +3188,20 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             >
               <IconHistory />
             </button>
+            {revision && (
+              <button
+                className={`sidebar__tab sidebar__tab--icon ${tab === 'revision' ? 'sidebar__tab--active' : ''}`}
+                onClick={() => setTab('revision')}
+                role="tab"
+                aria-selected={tab === 'revision'}
+                {...tabProps('revision')}
+                aria-label="Revision"
+                data-tip="Revision: the reviewers’ points and what is open"
+                data-testid="tab-revision"
+              >
+                <IconReply />
+              </button>
+            )}
             {runnerEnabled && (
               <button
                 className={`sidebar__tab sidebar__tab--icon ${tab === 'runner' ? 'sidebar__tab--active' : ''}`}
@@ -3361,6 +3407,26 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 readOnly={locked}
               />
             </div>
+            {revision && (
+              <div className="sidebar__panel" style={{ display: tab === 'revision' ? 'block' : 'none' }}>
+                <RevisionPanel
+                  projectId={id}
+                  branch={branch}
+                  files={files}
+                  version={`${historyVersion}:${treeChangesTick}`}
+                  hidden={tab !== 'revision'}
+                  comments={comments}
+                  people={people}
+                  meId={user?.id}
+                  prefer={newLetter}
+                  onJump={(file, line) => { if (phone) setSidebarHidden(true); revealRef.current('editor'); jumpToLine(line, file); }}
+                  onAssign={assignPoint}
+                  canAssign={!noComments}
+                  onNewRound={locked || asGuest ? undefined : () => setRevisionOpen(true)}
+                  onChangesPdf={locked || asGuest ? undefined : () => setChangesOpen(true)}
+                />
+              </div>
+            )}
             {runnerEnabled && (
               <div className="sidebar__panel" style={{ display: tab === 'runner' ? 'block' : 'none' }}>
                 <RunnerPanel projectId={id} branch={branch} readOnly={locked} onChanged={() => onDocChanged(true)} onOpenFile={openFile} scripts={runnerScripts} />
@@ -3971,6 +4037,29 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           onInsert={(path, figure) => insertPastedImage(pastedImage.image, path, figure)}
           onClose={() => setPastedImage(null)}
         />
+      )}
+      {changesOpen && <ChangesPdfDialog projectId={id} branch={branch} onClose={() => setChangesOpen(false)} />}
+      {revisionOpen && (
+        <Suspense fallback={null}>
+          <RevisionDialog
+            projectId={id}
+            projectName={project.name}
+            branch={branch}
+            rootFile={noTex ? null : project.rootFile}
+            files={files}
+            onClose={() => setRevisionOpen(false)}
+            onWritten={(path) => {
+              setRevisionOpen(false);
+              setNewLetter(path);
+              toast(`Wrote ${path}. Your answers go between \\begin{answer} and \\end{answer}.`, 'ok');
+              void loadFiles().then(() => {
+                openFile(path);
+                setTab('revision');
+                if (!phone) setSidebar(false);
+              });
+            }}
+          />
+        </Suspense>
       )}
       {presubOpen && (
         <PresubmissionPanel

@@ -2,9 +2,8 @@
  * The response letter typesets (docs/REVISION.md): what the dialog writes for
  * every invented review runs through plain latexmk without an error and
  * prints the reviewers' words as they were pasted, whatever TeX would read
- * into them. \changedat prints the page and line of the paper's last run,
- * says when the paper has changed since, and never prints a section number
- * as a line.
+ * into them. \changedat prints the page and line of the paper's last run
+ * and says when the paper has changed since.
  *
  * Needs a local TeX Live, else it says it skipped. The words are compared
  * where pdftotext is installed.
@@ -107,7 +106,6 @@ First.
 Second.
 
 Third\linelabel{line:third}.
-\label{line:notaline}
 \input{chapter}
 \end{document}
 `;

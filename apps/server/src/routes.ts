@@ -304,7 +304,7 @@ const roleMay = (role: ShareRole, method: string, route: string | undefined) => 
  *  until it is listed here. */
 const GUEST_ROUTES = new Set([
   ...['', '/files', '/file', '/comments', '/output', '/output/exists', '/compile-status', '/labels', '/bib', '/search', '/wordcount',
-    '/branches', '/branches/unmerged', '/log', '/changes', '/commit/:hash/diff', '/diff-baseline', '/baseline-changes', '/memory/warnings', '/thumbnail', '/archive',
+    '/branches', '/branches/unmerged', '/log', '/git-tags', '/changes', '/commit/:hash/diff', '/diff-baseline', '/baseline-changes', '/memory/warnings', '/thumbnail', '/archive',
   ].map((r) => `GET /api/projects/:id${r}`),
   ...['/synctex', '/comments', '/comments/:cid/reply', '/comments/:cid/resolve', '/comments/:cid/accept', '/file/rename', '/replace', '/commit'].map((r) => `POST /api/projects/:id${r}`),
   'DELETE /api/projects/:id/comments/:cid', 'PUT /api/projects/:id/file', 'DELETE /api/projects/:id/file',
@@ -3158,6 +3158,13 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       return Number.isInteger(n) && n >= 0 ? Math.min(n, max) : fallback;
     };
     return gitops.log(req.params.id, req.query.branch || 'main', Math.max(1, int(req.query.limit, 50, 250)), { skip: int(req.query.skip, 0, 1_000_000), details: true });
+  });
+
+  // Not /tags: those are the labels a person sorts their project list with.
+  app.get<{ Params: { id: string }; Querystring: Q }>('/api/projects/:id/git-tags', async (req, reply) => {
+    const branch = req.query.branch || 'main';
+    if (!BRANCH_RE.test(branch) || branch.includes('..')) return reply.code(400).send({ error: 'invalid branch name' });
+    return gitops.listTags(req.params.id, branch);
   });
 
   // What the next commit would take. Flushes open docs first, or a change
