@@ -391,7 +391,8 @@ select.input {
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding-top: 14vh;
+  /* clear of a notch: a dialog wider than what is left shrinks */
+  padding: 14vh var(--safe-r) 0 var(--safe-l);
   z-index: 200;
   animation: fade-in 180ms var(--ease-out);
 }
@@ -569,6 +570,8 @@ select.input {
 /* On a phone a dialog is a sheet that rises from the bottom edge, within reach
    of the thumb, full width whatever width the dialog asks for, and clear of
    the home indicator. The page behind it does not scroll while it is open. */
+/* the strip a phone's sheet leaves free above it; a toast there widens it (below) */
+:root { --sheet-top: calc(max(env(safe-area-inset-top), 12px) + 24px); }
 @media (max-width: 640px) {
   html:has(.modal-backdrop:not(.is-leaving)) { overflow: hidden; }
   .modal-backdrop:has(> .modal) { align-items: flex-end; padding-top: 0; padding-bottom: 0; }
@@ -576,7 +579,7 @@ select.input {
     min-width: 100%;
     max-width: 100%;
     max-height: 92vh;
-    max-height: calc(100dvh - max(env(safe-area-inset-top), 12px) - 24px);
+    max-height: calc(100dvh - var(--sheet-top));
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;
     padding-bottom: calc(var(--modal-pad) + env(safe-area-inset-bottom));
     animation: sheet-in 300ms var(--ease-out);
@@ -595,7 +598,7 @@ select.input {
    it; the grabber says it is a sheet. The window's sidebar becomes the
    sheet's first screen (AccountSettings). */
 @media (max-width: 640px) {
-  .modal.modal--settings { position: relative; height: calc(100dvh - max(env(safe-area-inset-top), 12px) - 24px); }
+  .modal.modal--settings { position: relative; height: calc(100dvh - var(--sheet-top)); }
   .modal.modal--window { display: flex; flex-direction: column; }
   .modal.modal--settings::before {
     content: '';
@@ -819,7 +822,7 @@ select.input {
   .modal-backdrop:has(> .modal--chooser) { align-items: flex-end; }
   .modal.modal--chooser {
     width: 100%;
-    height: calc(100dvh - max(env(safe-area-inset-top), 12px) - 24px);
+    height: calc(100dvh - var(--sheet-top));
     padding-bottom: 0;
   }
   .chooser__head { flex-wrap: wrap; gap: var(--space-3); padding: var(--space-4) var(--space-4) var(--space-3); }
@@ -852,6 +855,7 @@ select.input {
   .chooser__foot .tpl-choice { flex-basis: 100%; padding: 0; }
   .chooser__actions { flex: 1; justify-content: flex-end; }
 }
+@media (pointer: coarse) { .chooser__rail-item { min-height: 44px; } }
 @media (prefers-contrast: more) {
   .tpl__paper--placeholder .tpl__ph-line, .tpl__ph-rule { background: rgba(27, 27, 29, 0.4); }
 }
@@ -951,8 +955,9 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 .branch-menu__check { width: 14px; flex: none; text-align: center; }
 .branch-menu__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu--floating.branch-menu { max-width: calc(100vw - 16px); }
-/* a phone has no pill: the menu hangs under the whole toolbar */
-.menu--floating.branch-menu--phone { width: calc(100vw - 16px); max-height: 70dvh; }
+/* a phone has no pill: the menu hangs under the whole toolbar, 8px from the
+   edges (where BranchMenu.tsx puts it) or clear of a notch */
+.menu--floating.branch-menu--phone { width: calc(100vw - max(var(--space-2), var(--safe-l)) - max(var(--space-2), var(--safe-r))); margin-left: max(0px, var(--safe-l) - var(--space-2)); max-height: 70dvh; }
 /* RemoteSync's rows: merge and delete stay visible beside the row */
 .branch-menu__row .menu__action { opacity: 1; color: var(--text-2); }
 .branch-menu__repo { display: flex; align-items: center; gap: 8px; padding: 6px 8px; color: var(--text); font-size: var(--text-s); line-height: var(--lh-s); font-weight: 600; text-decoration: none; border-radius: var(--radius-s); }
@@ -1286,6 +1291,7 @@ a.settings-row__value { color: var(--accent-text); }
 .account-nav__item.is-selected { background: var(--bg-active); }
 .account-nav__item.is-selected > svg { color: var(--accent); }
 .account-nav__item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (pointer: coarse) { .account-nav__item { height: 44px; } }
 /* on a phone the same panes are the sheet's first screen, a list that pushes */
 .account-list .settings-group__card, .settings-links .settings-group__card { overflow: hidden; }
 .account-list__item, .settings-link {
@@ -1629,15 +1635,19 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   .pane--preview > .pane__header { gap: var(--space-2); padding: 0 var(--space-2); }
   .pane--preview .zoom__label { padding: 0 var(--space-0); }
 }
+/* The status is what gives way last, cut at its edge; the 4px it reaches past
+   its own box are for its button's focus ring. */
 @container (min-width: 348px) {
   .pane--preview > .pane__header { flex-wrap: nowrap; }
   .pane--preview > .pane__header > * { flex-shrink: 0; }
-  .pane--preview > .pane__header > .pdf-status:not(.pdf-words) { min-width: 24px; flex-shrink: 1; overflow: hidden; white-space: nowrap; }
+  .pane--preview > .pane__header > .pdf-status:not(.pdf-words) { min-width: 24px; flex-shrink: 1; overflow: hidden; white-space: nowrap; padding: var(--space-1); margin: calc(-1 * var(--space-1)); }
   .pane--preview > .pane__header > .toolbar__spacer { flex-shrink: 1; }
 }
 /* The run's slot holds its width from "Typeset in 0.4s  Auto" to
-   "Typesetting…  Stop" and back, so nothing after it moves twice a typeset. */
-.pdf-status__slot { display: inline-flex; align-items: center; gap: var(--space-1h); min-width: 144px; }
+   "Typesetting…  Stop" and back, so nothing after it moves twice a typeset.
+   Short of that room, Auto wraps out of the row whole instead of losing its
+   last letter to the clip. */
+.pdf-status__slot { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-1h); min-width: 144px; height: var(--control-s); }
 .pdf-status__busy { display: inline-flex; align-items: center; gap: var(--space-1h); }
 .pdf-status__spinner { width: 12px; height: 12px; border-width: 1.5px; flex: none; }
 .pdf-status__auto { color: var(--text-3); }
@@ -1890,7 +1900,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
    column, so the active line's band and a click right of the text still
    span the pane. wrapIndent.ts adds the left pad back on indented lines;
    Visual's lines carry their own spacing (visual/theme.ts). */
-.code-pane .cm-editor:not(.cm-visual) .cm-line { padding: 0 max(var(--space-4), calc(100% - 100ch - var(--line-pad))) 0 var(--line-pad); }
+.code-pane .cm-editor:not(.cm-visual) .cm-line { padding: 0 max(var(--space-4), var(--safe-r), calc(100% - 100ch - var(--line-pad))) 0 var(--line-pad); }
 .cm-fold-marker { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 100%; color: var(--text-3); cursor: pointer; opacity: 0; transition: opacity var(--t-hover) var(--ease-out); }
 .cm-fold-marker--folded, .cm-foldGutter:hover .cm-fold-marker, .cm-gutters:hover .cm-fold-marker { opacity: 1; }
 @media (hover: none) { .cm-fold-marker--open { opacity: 0.6; } }
@@ -2530,6 +2540,8 @@ button.pdf-outline__entry, a.pdf-outline__entry { cursor: pointer; }
 /* errors panel: rows on three fixed columns (the severity's glyph, the
    message with its hint, where), so every message starts at the same x */
 .errors {
+  /* its rows' .visually-hidden labels scroll with it, not with the page */
+  position: relative;
   box-sizing: border-box;
   border-top: 1px solid var(--hairline-strong);
   max-height: 60vh;
@@ -2584,11 +2596,16 @@ button.pdf-outline__entry, a.pdf-outline__entry { cursor: pointer; }
 .errors__actions { display: flex; flex: none; gap: var(--space-1); margin-left: auto; font-weight: 400; }
 .errors__toggle {
   display: inline-flex; align-items: baseline; gap: var(--space-1h);
-  min-width: 0; border: 0; background: transparent; padding: 0; cursor: pointer;
+  min-width: 0; border: 0; background: transparent; cursor: pointer;
+  /* the Outline row's target and fill; the label stays on the rows' left edge */
+  margin-left: calc(-1 * var(--space-2)); padding: var(--space-1) var(--space-2); border-radius: var(--radius-s);
   font: inherit; color: inherit; text-align: left;
 }
-.errors__toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-xs); }
-@media (hover: hover) and (pointer: fine) { .errors__toggle:hover .errors__count { color: var(--text); } }
+.errors__toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) {
+  .errors__toggle:hover { background: var(--bg-hover); }
+  .errors__toggle:hover .errors__count { color: var(--text); }
+}
 .errors__chev { display: inline-flex; align-items: center; justify-content: center; width: 12px; align-self: center; color: var(--text-3); transition: transform 150ms var(--ease-out); }
 .errors__chev--open { transform: rotate(90deg); }
 /* a warning carries Ignore, an offer its engines, after the row's own columns */
@@ -2640,10 +2657,17 @@ button.pdf-outline__entry, a.pdf-outline__entry { cursor: pointer; }
 .errors__hint { color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); margin-top: 1px; }
 .errors__stopped { color: var(--text); font-size: var(--text-s); line-height: var(--lh-s); font-weight: 500; margin-top: 1px; }
 @media (prefers-reduced-motion: reduce) { .errors__chev { transition: none; } }
+/* a finger's header and rows; one line of text sits in the middle of its 44px */
+@media (pointer: coarse) {
+  .errors__head, .errors__toggle, .errors__row, .errors__jump, .errors__group { min-height: 44px; }
+  .errors__toggle { align-items: center; }
+  .errors__row, .errors__jump { align-content: center; }
+}
 /* A phone: the header reads at 15px, a row is a 44px target whose message
    wraps to three lines, and the list takes up to half the screen. */
 .editor-shell--phone .errors, .editor-shell--phone .errors[data-open="true"]:not(.errors--memory), .editor-shell--phone .errors--sized[data-open="true"] { height: auto; max-height: 50dvh; }
 .editor-shell--phone .errors__head { min-height: 44px; font-size: var(--text-l); line-height: var(--lh-l); }
+.editor-shell--phone .errors { padding-left: var(--safe-l); padding-right: var(--safe-r); --bar-inset: var(--space-3); }
 .editor-shell--phone .errors__count { overflow: hidden; text-overflow: ellipsis; }
 .editor-shell--phone .errors__more { width: 44px; height: 44px; }
 /* the location goes under the message, the hint keeps two lines */
@@ -2691,10 +2715,11 @@ button.pdf-outline__entry, a.pdf-outline__entry { cursor: pointer; }
    and the cursor stays a resize cursor over both panes */
 .workspace--resizing { cursor: col-resize; user-select: none; -webkit-user-select: none; }
 .workspace--resizing .pane { pointer-events: none; }
-/* stylelint-disable aldine/spacing-scale, aldine/height-scale -- a 21px handle over the 1px rule: the margins are its geometry */
+/* stylelint-disable aldine/spacing-scale, aldine/height-scale -- a 21px handle at the 1px rule: the margins are its geometry */
 @media (pointer: coarse) {
   .resizer { width: 21px; margin: 0 -10px; } .resizer::after { inset: 0 9px; background: var(--accent); opacity: 0.25; }
-  .resizer--h { width: auto; height: 21px; margin: -10px 0; } .resizer--h::after { inset: 9px 0; }
+  /* above the rule: the Problems header under it is a target of its own */
+  .resizer--h { width: auto; height: 21px; margin: -19px 0 -1px; } .resizer--h::after { inset: 18px 0 0; }
 }
 /* stylelint-enable aldine/spacing-scale, aldine/height-scale */
 /* a phone shows one pane at a time (the preview is hidden, the sidebar an overlay): nothing to divide */
@@ -2765,11 +2790,24 @@ button.pdf-outline__entry, a.pdf-outline__entry { cursor: pointer; }
   .branch-menu .menu__item { min-height: 44px; }
   .palette-trigger { height: var(--control-h); }
   .zoom .btn--small { width: 36px; height: 36px; }
-  .pdf-pages__label { height: 36px; }
+  .pdf-pages__label { position: relative; min-width: 44px; height: 36px; justify-content: flex-end; }
   /* the row's … is 36px drawn on the 40px row and answers to the row's edges */
   .tree__more { top: 2px; right: var(--space-0); width: 36px; height: 36px; }
   :is(.tree__more, .zoom__label)::after { content: ''; position: absolute; inset: -4px 0; }
   .zoom__label { position: relative; height: 36px; }
+  /* the PDF's header: its row is 44px and so is each target in it */
+  .pdf-status__slot { height: 44px; }
+  .pdf-status__log { min-width: 44px; min-height: 44px; }
+  .pdf-pages__label::after { content: ''; position: absolute; inset: -4px 0; }
+}
+/* With room for it the icons are 36px wide and 8px apart, each reaching half
+   the gap; a preview beside the text has none to give. */
+@media (pointer: coarse) {
+  @container (min-width: 700px) {
+    .pdf-head .pdf-head__group, .pdf-head .zoom { gap: var(--space-2); }
+    .pdf-head .btn--small.btn--icon { width: 36px; }
+    .pdf-head .btn--small.btn--icon::after { inset: -5px; }
+  }
 }
 
 .palette {
@@ -2857,7 +2895,7 @@ button.pdf-outline__entry, a.pdf-outline__entry { cursor: pointer; }
    text, then the dismiss on the ones that wait. On a phone the action group
    drops under the sentence as a whole: dot + text and action + dismiss are
    each one flex item, so wrapping never strands the dot or the dismiss. */
-.toasts { position: fixed; bottom: calc(18px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 300; width: max-content; max-width: min(480px, calc(100vw - 24px)); }
+.toasts { position: fixed; bottom: calc(18px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 300; width: max-content; max-width: min(480px, calc(100vw - 24px - 2 * var(--safe-x))); }
 .toast {
   background: var(--material-pop);
   backdrop-filter: var(--material-blur);
@@ -2895,16 +2933,20 @@ button.pdf-outline__entry, a.pdf-outline__entry { cursor: pointer; }
 @media (max-width: 640px) {
   .toast { flex-wrap: wrap; row-gap: 4px; align-items: center; }
 }
-/* a phone on its side is wider than 640px: a sheet there still puts the toasts at the top */
-html:has(.editor-shell--phone):has(.modal-backdrop:not(.is-leaving) > .modal:not(.modal--chrome)) .toasts { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }
 /* the phone's Editor/PDF bar (52px) stays tappable under a toast */
 html:has(.phone-bar) .toasts { bottom: calc(64px + env(safe-area-inset-bottom)); }
-/* A phone's dialog is a sheet with its buttons at the bottom edge, where the
-   toasts are: while one is open they show at the top instead. A sheet whose
-   only button is the close in its header (settings) keeps them at the bottom. */
-@media (max-width: 640px) {
-  html:has(.modal-backdrop:not(.is-leaving) > .modal:not(.modal--chrome)) .toasts,
-  html:has(.modal-backdrop:not(.is-leaving) > .modal--chrome .modal__row) .toasts { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }
+/* On a phone, upright or on its side, a dialog fills most of the screen, with
+   its buttons at the bottom edge. While one is open the toasts are at the top,
+   and the dialog leaves them their height (--toasts-h, Toast.tsx) and 8px
+   below it, so neither covers the other. */
+@media (max-width: 640px), (max-height: 500px) and (max-width: 960px) and (pointer: coarse) {
+  html:has(.modal-backdrop:not(.is-leaving)) .toasts { top: max(env(safe-area-inset-top), 12px); bottom: auto; }
+  html:has(.toast) { --sheet-top: calc(max(env(safe-area-inset-top), 12px) + var(--toasts-h, 0px) + var(--space-2)); }
+  html:has(.toast) .modal-backdrop:has(> .palette) { padding-top: max(14vh, var(--sheet-top)); }
+}
+@media (min-width: 641px) and (max-height: 500px) and (max-width: 960px) and (pointer: coarse) {
+  html:has(.toast) .modal-backdrop:has(> .modal) { align-items: flex-start; padding-top: var(--sheet-top); }
+  html:has(.toast) .modal-backdrop > .modal { max-height: calc(100dvh - var(--sheet-top) - var(--space-3)); }
 }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
 
@@ -3312,6 +3354,20 @@ html:has(.modal-backdrop .action-sheet) .code-pane .cm-tooltip:is(.cm-comment-ti
 .toolbar__branch-line { grid-column: 2; grid-row: 2; min-width: 0; padding: 0 var(--space-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: var(--text-xs); line-height: var(--lh-xs); }
 .editor-shell--phone .split__more { display: none; }
 .editor-shell--phone .split__main { border-radius: var(--radius-sm); }
+/* Sideways, a notch takes a strip at each end. The bars fill it and keep
+   their controls out of it; the text, the page and the drawer start after it. */
+.editor-shell--phone { --bar-inset: max(var(--space-3), var(--safe-x)); }
+.editor-shell--phone .code-pane .cm-gutters { padding-left: var(--safe-l); }
+.editor-shell--phone .pane--preview { background: var(--bg-well); }
+.editor-shell--phone .pdf-pane { margin: 0 var(--safe-r) 0 var(--safe-l); }
+.editor-shell--phone .file-preview__stage { border: solid transparent; border-width: 0 var(--safe-r) 0 var(--safe-l); }
+.editor-shell--phone :is(.remote-pending, .showcase-note) { padding-left: max(var(--space-4), var(--safe-l)); padding-right: max(var(--space-4), var(--safe-r)); }
+@media (min-width: 641px) {
+  .editor-shell--phone :is(.find-pill, .pdf-find) { right: max(var(--space-3), var(--safe-r)); max-width: calc(100% - var(--space-3) - max(var(--space-3), var(--safe-r)) - var(--safe-l)); }
+}
+/* the tour's sheets reach both edges, its cards and the offer do not */
+.tour-card.tour-card--sheet, .tour-offer.tour-offer--sheet { padding-left: max(var(--space-4), var(--safe-l)); padding-right: max(var(--space-4), var(--safe-r)); }
+.tour-offer:not(.tour-offer--sheet) { margin-right: max(0px, var(--safe-r) - var(--space-3)); }
 /* sideways, the Editor/PDF switch is in the bar's middle, on its centre */
 .editor-shell--phone .toolbar:has(> .toolbar__mid > .phone-switch) { grid-template-columns: minmax(0, 1fr) auto minmax(min-content, 1fr); }
 
@@ -3319,7 +3375,7 @@ html:has(.modal-backdrop .action-sheet) .code-pane .cm-tooltip:is(.cm-comment-ti
    dimmed rest of the screen reads as "tap to close". */
 /* the drawer's top edge would cut a tab's count in half */
 .editor-shell--phone .sidebar__badge { top: 2px; }
-.editor-shell--phone .sidebar { position: absolute; z-index: 30; height: 100%; width: min(320px, calc(100vw - 56px)); box-shadow: var(--shadow-dialog); }
+.editor-shell--phone .sidebar { position: absolute; z-index: 30; height: 100%; width: min(320px + var(--safe-l), calc(100vw - 56px)); padding-left: var(--safe-l); --bar-inset: var(--space-3); box-shadow: var(--shadow-dialog); }
 
 /* Editor or PDF: one switch that neither pane owns, 160 x 36 drawn and 44px
    to a finger. Upright it has a bar of its own under the panes. */
@@ -3715,6 +3771,14 @@ select.input.admin-finder__sort { flex: none; width: auto; max-width: 40%; heigh
 .file-tab__close:hover { background: var(--bg-hover); color: var(--text); }
 .file-tab__name:focus-visible, .file-tab__close:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (hover: none) { .file-tab__close { opacity: 1; } }
+/* a finger's × is drawn at 24px in a 44px square of its own, clear of the
+   name; the tab keeps the room its name had */
+@media (pointer: coarse) {
+  .file-tab { min-width: 104px; }
+  /* stylelint-disable-next-line aldine/spacing-scale -- (44px - 24px) / 2 */
+  .file-tab__close { position: relative; margin: 0 10px; }
+  .file-tab__close::after { content: ''; position: absolute; inset: -10px; }
+}
 /* A row of the open file's own tools under the header: Visual's formatting,
    a preview's zoom and download. */
 /* Below the header, Visual's tools keep one row: short of room the row

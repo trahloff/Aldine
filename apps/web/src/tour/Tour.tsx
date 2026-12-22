@@ -450,7 +450,8 @@ function Run({ part, ctx, actions, onAnswer, onClose }: PartProps) {
   let sheetTop = false;
   let line: ReturnType<typeof connector> | null = null;
   if (rect && at) {
-    cardStyle = { transform: `translate(${at.left}px, ${at.top}px)` };
+    // clear of a notch: placeCard knows the window, not its safe area
+    cardStyle = { transform: `translate(max(var(--safe-l), min(${at.left}px, 100vw - 100% - var(--safe-r))), ${at.top}px)` };
     if (spot.far) line = connector(ringBox(rect, view.w, view.h), at);
   } else if (rect && phone) {
     // the sheet keeps clear of a target in the lower half (the Editor/PDF switch)

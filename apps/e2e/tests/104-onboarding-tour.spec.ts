@@ -183,6 +183,8 @@ test.describe('first run', () => {
     // the editor handles these keys itself: they count as typing too
     for (const key of ['Backspace', 'Delete']) {
       await page.getByTestId('tab-search').click();
+      // Search takes the focus a moment after its click: before that the key would go there
+      await expect(page.getByTestId('search-input')).toBeFocused();
       await expect(offer).toBeVisible();
       await text.focus();
       await expect(offer).toBeVisible();

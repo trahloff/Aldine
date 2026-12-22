@@ -105,6 +105,16 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     released.add(flush);
     return () => { held.delete(stash); released.delete(flush); };
   }, [push]);
+  // Their height, for the dialogs that make room for them on a phone (app.css).
+  const region = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = region.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => root.style.setProperty('--toasts-h', `${el.offsetHeight}px`));
+    observer.observe(el);
+    return () => { observer.disconnect(); root.style.removeProperty('--toasts-h'); };
+  }, []);
   const dismissKey = useCallback((key: string) => {
     shown.current.filter((x) => x.action?.key === key && !x.leaving).forEach((x) => dismiss(x.id));
   }, [dismiss]);
@@ -113,7 +123,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
      <DismissCtx.Provider value={dismissKey}>
       {children}
       {/* A named landmark: a screen reader can jump straight to the notifications and their Undo. */}
-      <section className="toasts" role="region" aria-label="Notifications" aria-live="polite" data-testid="toasts">
+      <section ref={region} className="toasts" role="region" aria-label="Notifications" aria-live="polite" data-testid="toasts">
         {toasts.map((t) => (
           <div
             key={t.id}

@@ -7,7 +7,28 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ## [Unreleased]
 
+### Changed
+- A phone held sideways keeps the text on screen when a typeset fails: the
+  Problems list starts folded to its header, one tap away, instead of leaving
+  four lines of the document. Once opened it stays open from typeset to
+  typeset, until you close it or no problems are left.
+- On a touch screen the × of a file tab, the Problems header and its rows,
+  the PDF's status and page number, the panes of Account settings and the
+  categories in New project are 44px targets. The PDF header's icons are
+  44px high, and 44px wide where the PDF has the window to itself.
+
 ### Fixed
+- A phone held sideways: Home, the editor, the PDF, dialogs, the branch menu
+  and the tour keep clear of the notch on either side.
+- **Diagnose with AI** on a phone opens the AI fix panel instead of diagnosing
+  out of sight. Other plugin buttons and commands that show a panel, such as
+  **Open Zotero**, open it on a phone too.
+- A long Problems list no longer makes the whole page scroll.
+- On a phone a notification and an open sheet or dialog no longer cover each
+  other: the notification is at the top and the dialog makes room for it.
+- The PDF status shows its whole focus ring, and short of room it drops
+  "Auto" instead of cutting it off.
+- The Problems header is as tall a target as Outline and fills on hover.
 - Creating a project from the MDPI or the Wiley journals tile gives you the
   publisher's class and sample again instead of a bare skeleton. Both
   publishers renamed files in their ZIP this month. Aldine now recognises
