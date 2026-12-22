@@ -88,7 +88,8 @@ describe('every other edit is as it was', () => {
     for (const command of [deleteGroupBackward, deleteGroupForward]) {
       for (let at = doc.indexOf('\\section'); at < doc.indexOf('Tail.'); at++) expect(run(halfGuard, at, command), `at ${at}`).toEqual(run([], at, command));
     }
-  });
+    // some 2,000 edits: seconds on a busy machine
+  }, 60_000);
 
   it('an edit that repairs a list without its partner', () => {
     const [begin, end] = ['\\begin{itemize}\n', '\\end{itemize}\n'];

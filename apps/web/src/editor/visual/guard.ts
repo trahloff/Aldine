@@ -8,6 +8,7 @@ import type { SyntaxNode } from '@lezer/common';
 import { atomicDecoAt, atomicField } from './atomicField';
 import { recordOwnCopy } from './clipboard';
 import { markerOn } from './commands';
+import { headingEdit } from './headingEnds';
 import { envKind, envLayout, envSet, isFinalDocEnd, maketitleAt, ownLine, preambleInfo } from './structure';
 import { composeHold, composeOver, imeComposing, imeOpen } from './composeHold';
 import { remote } from './remoteChange';
@@ -565,8 +566,8 @@ function beforeComposition(view: EditorView): boolean {
   const { state } = view;
   if (state.field(atomicField, false) === undefined || state.readOnly) return false;
   const sel = state.selection;
-  if (sel.ranges.length !== 1 || !touchesHidden(state, sel.main)) return false;
-  view.dispatch(state.update({ changes: { from: sel.main.from, to: sel.main.to }, selection: { anchor: sel.main.from }, userEvent: 'delete.selection.inner' }));
+  if (sel.ranges.length !== 1 || !(touchesHidden(state, sel.main) || headingEdit(state, sel.main.from, sel.main.to))) return false;
+  view.dispatch(state.update({ changes: { from: sel.main.from, to: sel.main.to }, selection: { anchor: sel.main.from }, userEvent: 'delete.selection.inner.key' }));
   const st = view.state;
   const at = st.selection.main.head;
   if (!drawnAt(st, at)) {
