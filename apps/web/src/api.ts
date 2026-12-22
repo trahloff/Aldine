@@ -246,6 +246,10 @@ export interface TreeEntry { path: string; type: 'file' | 'dir'; size?: number; 
 export interface CompileError { type: 'error' | 'warning' | 'typesetting'; line: number | null; message: string; file?: string; stopped?: 'here' | 'no-pdf' }
 export interface CompileResult {
   ok: boolean;
+  /** The document this run typeset; absent from older servers. */
+  rootFile?: string;
+  /** The documents it reads labels from, typeset just before it. */
+  reads?: string[];
   timedOut?: boolean;
   /** Someone stopped the run before it finished. */
   stopped?: boolean;
@@ -861,10 +865,11 @@ export const api = {
     req<{ ok: boolean }>(`/api/projects/${id}/file/rename`, { method: 'POST', body: JSON.stringify({ branch, from, to }) }),
 
   /** `clean`: delete the generated build files first and typeset from nothing (Typeset from scratch). */
-  compile: (id: string, branch: string, reason?: 'agent', mode?: 'draft', clean?: boolean) =>
-    req<CompileResult>(`/api/projects/${id}/compile`, { method: 'POST', body: JSON.stringify({ branch, ...(reason ? { reason } : {}), ...(mode ? { mode } : {}), ...(clean ? { clean: true } : {}) }) }),
-  compileStatus: (id: string, branch: string) =>
-    req<CompileStatus>(`/api/projects/${id}/compile-status?branch=${encodeURIComponent(branch)}`),
+  /** `rootFile`: a document to typeset instead of the main one. */
+  compile: (id: string, branch: string, reason?: 'agent', mode?: 'draft', clean?: boolean, rootFile?: string | null) =>
+    req<CompileResult>(`/api/projects/${id}/compile`, { method: 'POST', body: JSON.stringify({ branch, ...(reason ? { reason } : {}), ...(mode ? { mode } : {}), ...(clean ? { clean: true } : {}), ...(rootFile ? { rootFile } : {}) }) }),
+  compileStatus: (id: string, branch: string, rootFile?: string | null) =>
+    req<CompileStatus>(`/api/projects/${id}/compile-status?branch=${encodeURIComponent(branch)}${rootFile ? `&rootFile=${encodeURIComponent(rootFile)}` : ''}`),
   stopCompile: (id: string, branch: string) =>
     req<{ ok: true }>(`/api/projects/${id}/compile/stop`, { method: 'POST', body: JSON.stringify({ branch }) }),
   /** The text as the server's latexindent indents it; the error names the cause when it cannot. */

@@ -72,6 +72,8 @@ export function useBranchSignal(
   eligible: boolean,
   session = 0,
   self?: BranchSelf,
+  /** The document this tab typesets when that is not the main one. */
+  typesets: string | null = null,
 ): BranchSignalHandle {
   const cbRef = useRef(handlers);
   cbRef.current = handlers;
@@ -79,6 +81,8 @@ export function useBranchSignal(
   selfRef.current = self;
   const eligibleRef = useRef(eligible);
   eligibleRef.current = eligible;
+  const typesetsRef = useRef(typesets);
+  typesetsRef.current = typesets;
   const providerRef = useRef<HocuspocusProvider | null>(null);
   const bumpRef = useRef<() => void>(() => {});
   const selfPublishRef = useRef<() => void>(() => {});
@@ -92,15 +96,15 @@ export function useBranchSignal(
       if (!awareness) return true;
       const peers: TypesetPeer[] = [];
       awareness.getStates().forEach((state: unknown, clientId: number) => {
-        const t = (state as { typeset?: { eligible?: boolean; visible?: boolean } } | undefined)?.typeset;
-        peers.push({ clientId, eligible: !!t?.eligible, visible: !!t?.visible });
+        const t = (state as { typeset?: { eligible?: boolean; visible?: boolean; document?: unknown } } | undefined)?.typeset;
+        peers.push({ clientId, eligible: !!t?.eligible, visible: !!t?.visible, document: clientId === awareness.clientID ? typesetsRef.current : typeof t?.document === 'string' ? t.document : null });
       });
       // This client's own row is authoritative here and may not have reached
       // awareness yet; without it a lone tab would elect nobody and freeze.
       if (!peers.some((p) => p.clientId === awareness.clientID)) {
-        peers.push({ clientId: awareness.clientID, eligible: eligibleRef.current, visible: document.visibilityState === 'visible' });
+        peers.push({ clientId: awareness.clientID, eligible: eligibleRef.current, visible: document.visibilityState === 'visible', document: typesetsRef.current });
       }
-      return electTypesetter(peers) === awareness.clientID;
+      return electTypesetter(peers, typesetsRef.current) === awareness.clientID;
     },
   });
 
@@ -149,6 +153,7 @@ export function useBranchSignal(
         provider.setAwarenessField('typeset', {
           eligible: eligibleRef.current,
           visible: document.visibilityState === 'visible',
+          document: typesetsRef.current,
         });
       } catch { /* not connected yet; the synced handler publishes again */ }
     };
@@ -215,9 +220,9 @@ export function useBranchSignal(
     const provider = providerRef.current;
     if (!provider) return;
     try {
-      provider.setAwarenessField('typeset', { eligible, visible: document.visibilityState === 'visible' });
+      provider.setAwarenessField('typeset', { eligible, visible: document.visibilityState === 'visible', document: typesets });
     } catch { /* not connected yet */ }
-  }, [eligible]);
+  }, [eligible, typesets]);
 
   // The file this tab shows moves without the socket: a file switch is the
   // next thing the branch hears.

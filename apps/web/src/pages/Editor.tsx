@@ -78,6 +78,7 @@ import { loadIgnored, saveIgnored, warningKey } from '../util/warnings';
 import { safeSession, safeStorage } from '../util/safeStorage';
 import { HOME_OPENED_KEY, HOME_RETURN_KEY, homeReturn } from '../util/homeList';
 import { lastOpenFile, rememberOpenFile } from '../util/openFile';
+import { otherTargets, rememberPreviewDocument, storedPreviewDocument } from '../util/previewDocument';
 import SyncStatus from '../components/SyncStatus';
 import type { SyncState } from '../editor/syncStatus';
 import { documentTitle } from '../util/documentTitle';
@@ -174,6 +175,8 @@ const PHONE = '(max-width: 640px), (max-height: 500px) and (max-width: 960px) an
  *  panes would leave the editor about 380px at 1024. */
 const SIDEBAR_FOLDED_MAX = 1100;
 /** The file name a downloaded PDF gets: the project's name without the characters file systems refuse. */
+/** "letters/response.tex" → "response" */
+const docTitle = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.tex$/i, '');
 const pdfFileName = (name: string) => `${(name || 'document').replace(/[\\/:*?"<>|]/g, '-')}.pdf`;
 const LAYOUT_ICONS = { editor: IconLayoutEditor, both: IconLayoutBoth, pdf: IconLayoutPdf };
 /** The layouts as rows of the compact toolbar's … sheet. */
@@ -198,7 +201,7 @@ const FORMATTABLE = /\.(tex|sty|cls|bib)$/i;
 /** Palette commands that reconfigure the project, which a link visitor may not (with the engine ones). */
 const VISITOR_REFUSES = new Set(['stop-on-error', 'manual-commits']);
 /** Palette commands a guest (no account) is refused, with the engine and remote ones: no typesetting, nothing an account has. */
-const GUEST_REFUSES = new Set([...VISITOR_REFUSES, 'typeset', 'typeset-clean', 'make-copy', 'connect-claude', 'format-document', 'newbranch']);
+const GUEST_REFUSES = new Set([...VISITOR_REFUSES, 'typeset', 'typeset-clean', 'typeset-open-document', 'typeset-main-document', 'make-copy', 'connect-claude', 'format-document', 'newbranch']);
 
 /** The card over the editor when the session ends while it is open. */
 const SESSION_ENDED: ProjectLoadError = { reason: 'signed-out', message: 'Sign in required', status: 401 };
@@ -368,7 +371,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const [draftTypeset, setDraftTypeset] = useState(() => safeStorage.get('aldine.draftTypeset') !== '0');
   const draftRef = useRef(draftTypeset);
   draftRef.current = draftTypeset;
-  const [stats, setStats] = useState<{ words: number; selWords: number | null }>({ words: 0, selWords: null });
+  const [stats, setStats] = useState<{ words: number; selWords: number | null; file?: string; document?: boolean }>({ words: 0, selWords: null });
   const [zoom, setZoomState] = useState(() => {
     const z = Number(safeStorage.get('aldine.pdfZoom'));
     return z >= ZOOM_MIN && z <= ZOOM_MAX ? z : 1;
@@ -678,6 +681,27 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const hasFiles = files.some(isUserFile);
   const texFiles = files.filter((f) => f.type === 'file' && /\.tex$/i.test(f.path));
   const hasTex = texFiles.length > 0;
+
+  // The preview shows one document, and Typeset, auto-typeset and the jumps
+  // are about that one. It is the main document unless this person turned to
+  // another; nobody else's preview follows.
+  const docKey = `${id}::${branch}`;
+  const [docChoice, setDocChoice] = useState<{ key: string; path: string | null } | null>(null);
+  const storedDoc = useMemo(() => storedPreviewDocument(id, branch), [id, branch]);
+  const chosenDoc = docChoice?.key === docKey ? docChoice.path : storedDoc;
+  /** Its new path while a rename here is on its way into the listing. */
+  const renamedDoc = useRef<string | null>(null);
+  /** The document the preview shows when it is not the main one. */
+  const otherDoc = !asGuest && chosenDoc && chosenDoc !== project?.rootFile
+    && (filesFor !== docKey || renamedDoc.current === chosenDoc || texFiles.some((f) => f.path === chosenDoc)) ? chosenDoc : null;
+  const docRef = useRef(otherDoc);
+  docRef.current = otherDoc;
+  const chooseDocument = useCallback((path: string | null) => {
+    rememberPreviewDocument(id, branch, path);
+    setDocChoice({ key: `${id}::${branch}`, path });
+  }, [id, branch]);
+  /** The main document is being changed: its typeset waits for the server to know. */
+  const changingRoot = useRef(false);
   const hasTexRef = useRef(hasTex);
   hasTexRef.current = hasTex;
   /** The files are listed and none of them can be typeset. */
@@ -949,8 +973,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     // out of date: reading it is often why someone opens the project. The
     // listing is asked for beside the project, and used once the project
     // has opened.
-    api.compileStatus(id, branch).then(({ result: run }) => {
-      if (branchRef.current !== branch || !run?.pdfUrl || !shouldAdoptRun(shownRunIdRef.current, run.runId, false)) return;
+    const doc = docRef.current;
+    api.compileStatus(id, branch, doc).then(({ result: run }) => {
+      if (branchRef.current !== branch || docRef.current !== doc || !run?.pdfUrl || !shouldAdoptRun(shownRunIdRef.current, run.runId, false)) return;
       shownRunIdRef.current = run.runId;
       setCompile((c) => (c.result || c.requestError ? c : { ...c, result: run, trigger: 'adopted', outdated: true }));
     }).catch(() => { /* the on-open typeset, or ⌘S, brings the PDF instead */ });
@@ -990,8 +1015,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     const trigger = opts?.trigger ?? 'user';
     if (guestRef.current) {
       try {
-        const { result: run } = await api.compileStatus(id, branch);
-        if (branchRef.current !== branch || !run || !shouldAdoptRun(shownRunIdRef.current, run.runId, false)) return;
+        const { result: run } = await api.compileStatus(id, branch, docRef.current);
+        if (branchRef.current !== branch || docRef.current !== null || !run || !shouldAdoptRun(shownRunIdRef.current, run.runId, false)) return;
         shownRunIdRef.current = run.runId;
         setCompile({ status: run.ok ? 'ok' : 'error', result: run, trigger: 'adopted' });
       } catch { /* the PDF on screen stays */ }
@@ -1028,11 +1053,13 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     // before; an auto-typeset is read only when its outcome changes.
     if (trigger === 'user') setAnnounce('');
     const t0 = Date.now();
+    const doc = docRef.current;
     try {
-      const result = await api.compile(id, branch, opts?.reason, draft ? 'draft' : undefined, clean);
-      // The user may have switched branch while this ran: the result belongs
-      // to the branch it was asked for, not to whatever is on screen now.
-      if (branchRef.current !== branch) return;
+      const result = await api.compile(id, branch, opts?.reason, draft ? 'draft' : undefined, clean, doc);
+      // The user may have switched branch or document while this ran: the
+      // result belongs to the one it was asked for, not to whatever is on
+      // screen now.
+      if (branchRef.current !== branch || docRef.current !== doc) return;
       shownRunIdRef.current = result.runId;
       setCompile({ status: result.ok ? 'ok' : 'error', result, wallMs: Date.now() - t0, startedAt: t0, trigger });
       dismissToast('typeset-failed');
@@ -1040,7 +1067,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         fullTimer.current = setTimeout(() => { fullTimer.current = null; doCompile(0, { trigger: 'auto' }); }, FULL_AFTER_DRAFT_MS);
       }
     } catch (err: any) {
-      if (branchRef.current !== branch) return;
+      if (branchRef.current !== branch || docRef.current !== doc) return;
       // A capacity rejection is the server being busy, not a broken document —
       // keep the busy state and retry with backoff instead of showing "Failed".
       if (/too many typesets/i.test(err?.message || '') && attempt < 3) {
@@ -1072,6 +1099,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       }
     }
   }, [id, branch]);
+  const compileResultRef = useRef(compile.result);
+  compileResultRef.current = compile.result;
   const doCompileRef = useRef(doCompile);
   doCompileRef.current = doCompile;
 
@@ -1133,7 +1162,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       // Re-read the election here, not at arm time: a tab that closed since
       // the edit must not keep the branch's typeset to itself.
       if (src === 'agent' && signal.current && !signal.current.electedTypesetter()) return;
-      if (src === 'agent') ownAgentRun.current = true;
+      if (src === 'agent' && !docRef.current) ownAgentRun.current = true;
       doCompile(0, src === 'agent' ? { reason: 'agent', trigger: 'auto' } : { draft: draftRef.current, trigger: 'auto' });
     }, delay);
   }, [doCompile, clearAgentWatchdog]);
@@ -1451,6 +1480,28 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     ownAgentRun.current = false;
   }, [id, branch, clearAgentWatchdog]);
 
+  // The preview turned to another document: its last PDF at once, marked out of
+  // date, then a typeset. A branch switch has the reset above.
+  const previewed = useRef({ key: docKey, doc: otherDoc });
+  useEffect(() => {
+    const was = previewed.current;
+    previewed.current = { key: docKey, doc: otherDoc };
+    if (was.key !== docKey || was.doc === otherDoc) return;
+    if (fullTimer.current) { clearTimeout(fullTimer.current); fullTimer.current = null; }
+    if (retryTimer.current) { clearTimeout(retryTimer.current); retryTimer.current = null; }
+    shownRunIdRef.current = undefined;
+    setAgentTypesetting(false);
+    clearAgentWatchdog();
+    setCompile({ status: compilingRef.current ? 'compiling' : 'idle', result: null });
+    if (changingRoot.current) return;
+    api.compileStatus(id, branch, otherDoc).then(({ result: run }) => {
+      if (branchRef.current !== branch || docRef.current !== otherDoc || !run?.pdfUrl || !shouldAdoptRun(shownRunIdRef.current, run.runId, false)) return;
+      shownRunIdRef.current = run.runId;
+      setCompile((c) => (c.result || c.requestError ? c : { ...c, result: run, trigger: 'adopted', outdated: true }));
+    }).catch(() => { /* the typeset below brings the PDF */ });
+    doCompileRef.current();
+  }, [id, branch, docKey, otherDoc, clearAgentWatchdog]);
+
   const saveName = useCallback(async (name: string) => {
     try {
       const p = await api.patchProject(id, { name: name.trim() });
@@ -1473,19 +1524,24 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (!project) return;
     if (path === project.rootFile) { if (opts?.typeset) doCompile(); return; }
     const before = project.rootFile;
+    const otherShown = docRef.current !== null;
+    changingRoot.current = true;
     // The select is controlled: follow the choice now, roll back if refused.
     setProject((prev) => (prev ? { ...prev, rootFile: path } : prev));
     try {
       await api.patchProject(id, { rootFile: path });
       toast(`Main document is now ${path}`, 'ok');
       // A PDF on screen was typeset from the old main document.
-      if (opts?.typeset || compile.result) doCompile();
+      changingRoot.current = false;
+      chooseDocument(null);
+      if (opts?.typeset || compile.result || otherShown) doCompile();
       loadProject();
     } catch (err: any) {
+      changingRoot.current = false;
       setProject((prev) => (prev ? { ...prev, rootFile: before } : prev));
       toast(`Could not change the main document: ${err.message}`, 'error');
     }
-  }, [id, project, compile.result, loadProject, doCompile, toast]);
+  }, [id, project, compile.result, loadProject, doCompile, toast, chooseDocument]);
 
   const setStopOnFirstError = useCallback(async (on: boolean) => {
     if (!project || on === !!project.stopOnFirstError) return;
@@ -1555,7 +1611,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 
   const jumpToLine = (line: number | null, file?: string) => {
     if (line == null || !project) return;
-    const target = projectFileFor(files, file) || project.rootFile;
+    const target = projectFileFor(files, file) || otherDoc || project.rootFile;
     if (activeFile !== target) setActiveFile(target);
     requestAnimationFrame(() => setTimeout(() => codeRef.current?.gotoLine(line), 60));
   };
@@ -1567,7 +1623,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
    */
   const typesetWithUnicodeFont = () => {
     if (!project) return;
-    const root = project.rootFile;
+    const root = otherDoc ?? project.rootFile;
     let plan: UnicodeFontPlan | null = null;
     const edit = () => codeRef.current?.editDocument((text) => {
       plan = unicodeFontPlan(text);
@@ -1636,8 +1692,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     ownAgentRun.current = false;
     if (compilingRef.current) return; // our own newer run is coming
     let st;
-    try { st = await api.compileStatus(id, branch); } catch { return; }
-    if (branchRef.current !== branch) return;
+    try { st = await api.compileStatus(id, branch, docRef.current); } catch { return; }
+    if (branchRef.current !== branch || docRef.current) return;
     // This node remembers no run (a restart between start and finish, or a
     // sibling node served it) — take it ourselves, unless the run it forgot
     // is the one we just made.
@@ -1647,24 +1703,43 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     // No wallMs: the status line falls back to the run's own durationMs.
     setCompile({ status: st.result.ok ? 'ok' : 'error', result: st.result, trigger: 'adopted' });
   }, [id, branch, armAutoTypeset]);
+  /** The document on screen reads line numbers from one that was typeset again
+   *  since: it is typeset too, by one of the clients showing it, or marked out
+   *  of date where auto-typeset is off. */
+  const numbersAreOld = useCallback(async () => {
+    const doc = docRef.current;
+    const reads = compileResultRef.current?.reads ?? [];
+    if (!doc || !reads.length) return false;
+    const runs = await Promise.all([doc, ...reads].map((d) => api.compileStatus(id, branch, d).then((s) => s.result?.runId ?? 0, () => 0)));
+    if (branchRef.current !== branch || docRef.current !== doc || compilingRef.current) return true;
+    const [own, ...others] = runs;
+    if (!others.some((r) => r > Math.max(own, shownRunIdRef.current ?? 0))) return false;
+    if (!autoRef.current) setCompile((c) => (c.result ? { ...c, outdated: true } : c));
+    else if (!signal.current || signal.current.electedTypesetter()) doCompile(0, { trigger: 'auto' });
+    return true;
+  }, [id, branch, doCompile]);
   /** A co-author's typeset finished: with auto-typeset on, the preview follows
    *  the text this tab already shows them typing, without a run of its own. */
   const onTypesetFinished = useCallback(async () => {
-    if ((!autoRef.current && !guestRef.current) || compilingRef.current) return; // our own run is the newer one
+    if (compilingRef.current) return; // our own run is the newer one
+    if (docRef.current && await numbersAreOld()) return;
+    if (!autoRef.current && !guestRef.current) return;
     let st;
-    try { st = await api.compileStatus(id, branch); } catch { return; }
-    if (branchRef.current !== branch || !st.result) return;
+    const doc = docRef.current;
+    try { st = await api.compileStatus(id, branch, doc); } catch { return; }
+    if (branchRef.current !== branch || docRef.current !== doc || !st.result) return;
     if (!shouldAdoptRun(shownRunIdRef.current, st.result.runId, compilingRef.current)) return;
     shownRunIdRef.current = st.result.runId;
     setCompile({ status: st.result.ok ? 'ok' : 'error', result: st.result, trigger: 'adopted' });
-  }, [id, branch]);
+  }, [id, branch, numbersAreOld]);
   const onAgentWrite = useCallback(() => armAutoTypeset('agent'), [armAutoTypeset]);
   const onCommitted = useCallback(() => { bumpHistory(); refreshUnseen(); }, [bumpHistory, refreshUnseen]);
   const onAgent = useCallback((agent: BranchAgent | null) => setBranchAgent(agent ? { key: `${id}::${branch}`, agent } : null), [id, branch]);
   const onAgentTypesetStarted = useCallback(() => {
     // Auto-typeset off means the preview moves only when this person asks:
     // no status line, no adoption of Claude's run.
-    if (!autoRef.current) return;
+    // The run is one of the main document: a preview of another one keeps its own timer.
+    if (!autoRef.current || docRef.current) return;
     setAgentTypesetting(true);
     // The run flushed the branch's docs when it started, so it covers every
     // edit this client has seen; a second run would only rebuild the same PDF.
@@ -1685,15 +1760,17 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const onAgentTypesetFinished = useCallback(() => {
     setAgentTypesetting(false);
     clearAgentWatchdog();
+    if (docRef.current) { void onTypesetFinished(); return; }
     if (!autoRef.current) return;
     void adoptLatestRun();
-  }, [adoptLatestRun, clearAgentWatchdog]);
+  }, [adoptLatestRun, onTypesetFinished, clearAgentWatchdog]);
   const signalHandle = useBranchSignal(
     id, branch,
     { onFilesChanged, onAgentWrite, onAgentTypesetStarted, onAgentTypesetFinished, onTypesetFinished, onCommitted, onRoster: setPeers, onAgent },
     auto && hasTex,
     session,
     { name: identity.name, color: identity.color, avatar: 'avatar' in identity ? identity.avatar : undefined, file: activeFile },
+    otherDoc,
   );
   signal.current = signalHandle;
   useEffect(() => {
@@ -1884,12 +1961,18 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     pdfJumpWaiting.current = awaitPages && !pages ? { file, line } : null;
     if (!pages) return;
     try {
-      const res = await api.synctex(id, branch, { direction: 'forward', file, line, column: 0 });
+      const res = await api.synctex(id, branch, { direction: 'forward', file, line, column: 0, rootFile: docRef.current ?? undefined });
       const rec = res.records?.find((r) => r.page != null && (r.y != null || r.v != null));
       if (rec && seq === pdfJumpSeq.current) pdfRef.current?.showForward(Number(rec.page), Number(rec.y ?? rec.v));
     } catch { /* no SyncTeX for this run: the editor jumped, the preview stays */ }
   }, [id, branch, pdfPages]);
+  const boxWaiting = useRef<(() => void) | null>(null);
   useEffect(() => pdfPages.subscribe(() => {
+    if (boxWaiting.current && docRef.current === null && pdfPages.get() !== null) {
+      const show = boxWaiting.current;
+      boxWaiting.current = null;
+      requestAnimationFrame(show);
+    }
     const w = pdfJumpWaiting.current;
     if (w && pdfPages.get() !== null) void showLineInPdf(w.file, w.line);
   }), [pdfPages, showLineInPdf]);
@@ -2181,7 +2264,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const onPdfInverse = useCallback(async (page: number, x: number, y: number, text?: string) => {
     if (pdfStaleRef.current) toast('This preview is from the last successful typeset — fix the errors and typeset again to jump accurately');
     try {
-      const res = await api.synctex(id, branch, { direction: 'inverse', page, x, y, compileId: compileIdRef.current });
+      const res = await api.synctex(id, branch, { direction: 'inverse', page, x, y, compileId: compileIdRef.current, rootFile: docRef.current ?? undefined });
       const rec = res.records?.find((r) => r.input || r.line != null);
       if (!rec) { toast('No source location for that spot', 'error'); return; }
       const line = Number(rec.line);
@@ -2213,9 +2296,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     const line = codeRef.current?.currentLine();
     if (line == null) return;
     try {
-      const res = await api.synctex(id, branch, { direction: 'forward', file: activeFile, line, column: 0 });
+      const res = await api.synctex(id, branch, { direction: 'forward', file: activeFile, line, column: 0, rootFile: docRef.current ?? undefined });
       const rec = res.records?.find((r) => r.page != null && (r.y != null || r.v != null));
-      if (!rec) { toast('No PDF location for this line — typeset first', 'error'); return; }
+      if (!rec) { toast(docRef.current && docRef.current !== activeFile ? `This line is not in the PDF of ${docRef.current}` : 'No PDF location for this line — typeset first', 'error'); return; }
       // A hidden preview keeps its width, so its pages are where they will show.
       revealRef.current('pdf');
       pdfRef.current?.showForward(Number(rec.page), Number(rec.y ?? rec.v));
@@ -2348,7 +2431,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     projectId: id,
     branch,
     getActiveFile: () => activeFile,
-    getCompileResult: () => (compile.result ? { ok: compile.result.ok, errors: compile.result.errors || [], log: compile.result.log || '', explicit: compile.trigger === 'user', startedAt: compile.startedAt } : null),
+    getCompileResult: () => (compile.result ? { ok: compile.result.ok, errors: compile.result.errors || [], log: compile.result.log || '', explicit: compile.trigger === 'user', startedAt: compile.startedAt, rootFile: compile.result.rootFile } : null),
     insertAtCursor,
     insertCitation,
     refreshFiles: loadFiles,
@@ -2368,10 +2451,18 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     pluginPanels.find((p) => p.id === tab)?.onShow?.();
   }, [tab, sidebarHidden, pluginPanels]);
 
+  const typesetTargetsKey = asGuest || !project ? '' : otherTargets({
+    shown: otherDoc, main: project.rootFile, open: activeFile, openIsDocument: stats.file === activeFile && !!stats.document,
+  }).join('\n');
+  const typesetTargets = useMemo(() => (typesetTargetsKey ? typesetTargetsKey.split('\n') : []), [typesetTargetsKey]);
+
   const commands: Command[] = useMemo(() => {
     const cmds: Command[] = [
       { id: 'typeset', group: 'Actions', title: 'Typeset document', hint: keys.typeset, icon: <IconRun />, keywords: 'compile recompile build pdf', run: doCompile },
       { id: 'typeset-clean', group: 'Actions', title: 'Typeset from scratch', icon: <IconRefresh />, keywords: 'recompile clean clear cache aux build files stale rebuild compile', run: () => doCompile(0, { clean: true }) },
+      ...typesetTargets.map((path): Command => (path === project?.rootFile
+        ? { id: 'typeset-main-document', group: 'Actions', title: `Typeset ${path}`, icon: <IconRun />, keywords: 'compile back main document pdf preview', run: () => chooseDocument(null) }
+        : { id: 'typeset-open-document', group: 'Actions', title: `Typeset ${path}`, icon: <IconRun />, keywords: 'compile this file document response letter supplement cover pdf preview', run: () => chooseDocument(path) })),
       { id: 'auto', group: 'Actions', title: auto ? 'Turn off Typeset as you type' : 'Turn on Typeset as you type', keywords: 'auto-typeset automatic', setting: true, run: toggleAuto },
       {
         id: 'draft-typeset', group: 'Actions',
@@ -2416,7 +2507,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         : LAYOUTS.filter((l) => l.id !== shown).map((l) => ({ id: `layout-${l.id}`, group: 'View', title: l.title, keywords: 'layout preview pane split', icon: l.id === 'editor' ? <IconLayoutEditor /> : l.id === 'pdf' ? <IconLayoutPdf /> : <IconLayoutBoth />, run: () => chooseLayout(l.id) }))),
       {
         id: 'download-pdf', group: 'Project', title: 'Download PDF', keywords: 'save export', icon: <IconDownload />,
-        run: () => { const url = compile.result?.pdfUrl; if (url) startDownload(url, pdfFileName(project?.name ?? '')); else toast(NO_PDF, 'info', NO_PDF_TOAST); },
+        run: () => { const url = compile.result?.pdfUrl; if (url) startDownload(url, pdfFileName(otherDoc ? docTitle(otherDoc) : project?.name ?? '')); else toast(NO_PDF, 'info', NO_PDF_TOAST); },
       },
       { id: 'download-zip', group: 'Project', title: 'Download source', detail: `.zip, ${branch}`, keywords: 'save export archive overleaf zip', icon: <IconDownload />, run: () => startDownload(api.archiveUrl(id, branch)) },
       ...outputs.map((f) => ({
@@ -2558,7 +2649,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     // Someone here on a share link may not reconfigure the project: these would only be refused.
     if (authEnabled && project && !project.isMember) return cmds.filter((c) => !VISITOR_REFUSES.has(c.id) && !c.id.startsWith('engine-'));
     return cmds;
-  }, [pluginCommands, deleteWithUndo, files, activeFile, id, branch, auto, spellcheck, vim, toggleVim, changeMarks, toggleChangeMarks, doCompile, toggleAuto, jumpToPdf, jumpToSource, compile.result != null, compile.result?.pdfUrl, outputs, setEngine, setStopOnFirstError, project?.stopOnFirstError, setManualCommits, project?.manualCommits, project?.remote, project?.readOnly, project?.isOwner, project?.isMember, authEnabled, insertAtCursor, loadFiles, loadProject, toast, ignored, setIgnored, draftTypeset, startComment, keys.typeset, keys.jump, keys.comment, keys.search, openSearch, sidebarHidden, setSidebar, mode, paneMode, appearance, reviewClaudeEdits, onDeleted, identity, project?.rootFile, project?.canEdit, project?.role, previewing, phone, shown, formatDocument, asGuest, tourOn]);
+  }, [pluginCommands, deleteWithUndo, files, activeFile, id, branch, auto, spellcheck, vim, toggleVim, changeMarks, toggleChangeMarks, doCompile, toggleAuto, jumpToPdf, jumpToSource, compile.result != null, compile.result?.pdfUrl, outputs, setEngine, setStopOnFirstError, project?.stopOnFirstError, setManualCommits, project?.manualCommits, project?.remote, project?.readOnly, project?.isOwner, project?.isMember, authEnabled, insertAtCursor, loadFiles, loadProject, toast, ignored, setIgnored, draftTypeset, startComment, keys.typeset, keys.jump, keys.comment, keys.search, openSearch, sidebarHidden, setSidebar, mode, paneMode, appearance, reviewClaudeEdits, onDeleted, identity, project?.rootFile, project?.canEdit, project?.role, previewing, phone, shown, formatDocument, asGuest, tourOn, typesetTargets, chooseDocument, otherDoc]);
 
   // Before anything is typed: what was chosen here last, else the other open
   // files, then a few verbs. The open file is already on screen.
@@ -2573,7 +2664,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const errors = allProblems.filter((e) => e.type !== 'warning' || !ignored.includes(warningKey(e.message)));
   /** The project file a problem's row goes to: the file it names, the only .tex, or (an error without a file) the root file. */
   const problemTarget = (e: { type: string; file?: string }) =>
-    e.file ? projectFileFor(files, e.file) ?? undefined : texFiles.length === 1 ? texFiles[0].path : e.type === 'error' ? project?.rootFile : undefined;
+    e.file ? projectFileFor(files, e.file) ?? undefined : texFiles.length === 1 ? texFiles[0].path : e.type === 'error' ? otherDoc ?? project?.rootFile : undefined;
   // The open file's problems at their lines, where the Problems list's rows go;
   // ignored warnings are left out in the editor (hiddenDiagnostics), so ignoring
   // one never puts the others back where the typeset first placed them.
@@ -2585,7 +2676,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       if (problemTarget(e) === activeFile) out.push({ line: e.line, severity: e.type === 'error' ? 'error' : 'warning', message: e.message });
     }
     return out;
-  }, [allProblems, activeFile, files, project?.rootFile, compile.result?.stopped]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [allProblems, activeFile, files, project?.rootFile, otherDoc, compile.result?.stopped]); // eslint-disable-line react-hooks/exhaustive-deps
   const hiddenDiagnostics = useMemo(
     () => allProblems.filter((e) => e.type === 'warning' && ignored.includes(warningKey(e.message))).map((e) => e.message),
     [allProblems, ignored],
@@ -2796,6 +2887,15 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   /** The toolbar's … sheet: what the bar has no room for. A compact window
    *  keeps the sidebar toggle, the branch, the editing mode and the split
    *  Typeset in the bar; a phone keeps the name and Typeset only. */
+  const typesetTip = otherDoc ? `Typeset ${otherDoc}` : 'Typeset';
+  /** Typeset another document than the one the preview shows. */
+  const documentItems = (testId: string, icon?: React.ReactNode): MenuEntry[] => typesetTargets.map((path) => ({
+    id: `doc-${path}`, label: `Typeset ${path}`, icon,
+    detail: path === project.rootFile ? 'Back to the main document.' : 'Shows its PDF. The main document stays the same.',
+    onSelect: () => { chooseDocument(path === project.rootFile ? null : path); revealRef.current('pdf'); },
+    testId: path === project.rootFile ? `${testId}-main-document` : `${testId}-open-document`,
+  } as MenuEntry));
+
   const moreItems = (): MenuEntry[] => [
     { id: 'palette', label: 'Search files and commands', icon: <IconSearch />, onSelect: () => setPaletteOpen(true), testId: 'more-palette' },
     ...(phone ? [{ id: 'files', label: sidebarHidden ? 'Show files' : 'Hide files', icon: <IconSidebar />, onSelect: () => setSidebarHidden((h) => !h), testId: 'sidebar-toggle' } as MenuEntry] : []),
@@ -2817,6 +2917,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     ...(phone && !asGuest ? [
       { kind: 'separator' } as MenuEntry,
       { id: 'auto', label: 'Typeset as you type', role: 'checkbox', checked: auto, icon: <IconRun />, onSelect: toggleAuto, testId: 'more-auto' } as MenuEntry,
+      ...documentItems('more-typeset', <IconRun />),
       { id: 'clean', label: 'Typeset from scratch', detail: 'Clears build files, keeps your sources.', icon: <IconRefresh />, disabled: noTex, onSelect: () => doCompile(0, { clean: true }), testId: 'more-typeset-clean' } as MenuEntry,
     ] : []),
     ...(!asGuest ? [{ id: 'presubmission', label: 'Check before submission…', icon: <IconShield />, onSelect: () => setPresubOpen(true), testId: 'more-presubmission' } as MenuEntry] : []),
@@ -2842,7 +2943,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const canSync = !authEnabled || !!project.isMember;
   // Access exists only with sign-in, and only the owner may change it.
   const canManageSharing = authEnabled && !!project.isOwner;
-  const downloads = { projectId: id, branch, pdfUrl: compile.result?.pdfUrl || null, pdfName: pdfFileName(project.name), outputs, ...(offersSubmission(project, asGuest) ? { onSubmission: () => setSubmissionOpen(true) } : {}) };
+  const downloads = { projectId: id, branch, pdfUrl: compile.result?.pdfUrl || null, pdfName: pdfFileName(otherDoc ? docTitle(otherDoc) : project.name), outputs, ...(offersSubmission(project, asGuest) ? { onSubmission: () => setSubmissionOpen(true) } : {}) };
   // "Can view": the files are as read-only as a showcase's, comments are not.
   const viewOnly = authEnabled && project.canEdit === false && !project.readOnly;
   const locked = !!project.readOnly || viewOnly;
@@ -3030,7 +3131,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 aria-busy={compile.status === 'compiling' || undefined}
                 aria-label="Typeset"
                 data-testid="typeset-button"
-                {...(noTex ? tip(NO_TEX) : sameChord(chordFor('typeset'), TYPESET_ENTER) ? tip('Typeset', TYPESET_ENTER) : tip('Typeset', chordFor('typeset'), TYPESET_ENTER))}
+                {...(noTex ? tip(NO_TEX) : sameChord(chordFor('typeset'), TYPESET_ENTER) ? tip(typesetTip, TYPESET_ENTER) : tip(typesetTip, chordFor('typeset'), TYPESET_ENTER))}
               >
                 {compile.status === 'compiling' ? <span className="spinner typeset-spinner" /> : null}
                 <span className="typeset-label">Typeset</span>
@@ -3045,6 +3146,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 menuTestId="typeset-options-menu"
                 sheetTitle="Typeset"
                 items={() => [
+                  ...documentItems('typeset'),
+                  ...(typesetTargets.length ? [{ kind: 'separator' } as MenuEntry] : []),
                   { id: 'auto', label: 'Typeset as you type', detail: 'Shortly after you stop typing.', role: 'checkbox', checked: auto, onSelect: toggleAuto, testId: 'auto-toggle' },
                   { kind: 'separator' },
                   { id: 'clean', label: 'Typeset from scratch', detail: 'Clears build files, keeps your sources.', disabled: noTex, onSelect: () => doCompile(0, { clean: true }), testId: 'typeset-clean' },
@@ -3292,9 +3395,14 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   localRemoval.current = from;
                   try {
                     await api.renameFile(id, branch, from, to);
+                    if (otherDoc && within(otherDoc, from)) {
+                      renamedDoc.current = to + otherDoc.slice(from.length);
+                      chooseDocument(renamedDoc.current);
+                    }
                     // before the listing changes, which would drop the old paths from the strip
                     setTabState((st) => (st.key === tabsKey ? { ...st, tabs: renameTabs(st.tabs, from, to) } : st));
                     await loadFiles();
+                    renamedDoc.current = null;
                     loadProject(); // the root designation may have moved with the rename
                     // a file inside a renamed folder stays open under its new path
                     if (activeFile && within(activeFile, from)) setActiveFile(to + activeFile.slice(from.length));
@@ -3884,10 +3992,19 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               </MenuButton>
             )}
           </div>
+          {otherDoc && (
+            <div className="pdf-document" data-testid="pdf-document">
+              <span className="pdf-document__name">Showing <strong>{otherDoc}</strong></span>
+              <button type="button" className="btn btn--text btn--small" onClick={() => chooseDocument(null)} data-testid="pdf-document-main">
+                Back to {project.rootFile || 'the main document'}
+              </button>
+            </div>
+          )}
           <PdfPane
             ref={pdfRef}
             pdfUrl={compile.result?.pdfUrl || null}
             branch={branch}
+            document={otherDoc}
             status={compile.status}
             zoom={zoom}
             hasErrors={errCount > 0}
@@ -3979,7 +4096,13 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           readOnly={locked}
           onClose={() => setPresubOpen(false)}
           onJump={(file, line) => { setPresubOpen(false); revealRef.current('editor'); jumpToLine(line, file); }}
-          onShowInPdf={(page, box) => { setPresubOpen(false); revealRef.current('pdf'); requestAnimationFrame(() => pdfRef.current?.showBox(page, box)); }}
+          onShowInPdf={(page, box) => {
+            setPresubOpen(false);
+            revealRef.current('pdf');
+            // the checks read the main document's PDF
+            if (otherDoc) { boxWaiting.current = () => pdfRef.current?.showBox(page, box); chooseDocument(null); return; }
+            requestAnimationFrame(() => pdfRef.current?.showBox(page, box));
+          }}
           onRunReferenceCheck={pluginCommands.some((c) => c.id === 'check-references') ? () => pluginCommands.find((c) => c.id === 'check-references')?.run() : undefined}
         />
       )}

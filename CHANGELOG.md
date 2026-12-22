@@ -7,6 +7,23 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ## [Unreleased]
 
+### Added
+- Typeset a response letter, a cover letter or a supplement without making it
+  the main document: open the `.tex` file (it needs its own `\documentclass`)
+  and choose **Typeset response.tex** in the Typeset options or the command
+  palette. The preview says which document it shows; Typeset and auto-typeset
+  work on that one until you choose **Back to main.tex**. Your browser
+  remembers the choice, and your co-authors' previews do not change. Home,
+  the word count, the checks before submission and the download for
+  submission stay with the main document (#547).
+- Page and line numbers such a document reads from another one in its folder
+  (`\externaldocument`, with xr, xr-hyper or zref-xr) are current: the other
+  document is typeset first, and when it is typeset again the one you see
+  follows. If that one has errors or is in another folder, a
+  warning says that its numbers may be wrong or missing.
+- Agent API: `compile` and `get_pdf_url` take `root_file`, a document to use
+  instead of the main one.
+
 ### Fixed
 - Accepting a suggestion changes the text it was made on, or nothing. When the
   commented words stood in the file more than once and text above them had
@@ -30,6 +47,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   the moment the version was made. The next version had the text again, but
   restoring the one in between brought back an empty file. A save that fails,
   for example on a full disk, now leaves the file as it was.
+- A warning whose text starts on the next line of the log, such as xr's "No
+  file main.aux", shows that text instead of only "Package xr Warning:".
 - Stopping or updating the server no longer waits for open tabs. With one open
   it kept running until it was killed, and what was typed in the last seconds
   before that could be lost although it said Saved. Now it saves, disconnects

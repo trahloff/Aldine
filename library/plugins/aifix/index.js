@@ -122,7 +122,7 @@ export default {
           try {
             const answer = await jfetch(`/api/projects/${at.id}/ai/fix`, {
               method: 'POST',
-              body: JSON.stringify({ branch: at.branch, errors: compile.errors, log: compile.log }),
+              body: JSON.stringify({ branch: at.branch, errors: compile.errors, log: compile.log, rootFile: compile.rootFile }),
             });
             if (seq !== diagnoseSeq || !isHere(at)) { followBranch(); return; }
             // an empty find matches everywhere and would insert at the top of the file

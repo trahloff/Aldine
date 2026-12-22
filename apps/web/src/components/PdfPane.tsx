@@ -45,6 +45,8 @@ interface Props {
   pdfUrl: string | null;
   /** The branch whose PDF is shown; a change empties the pane (see below). */
   branch?: string;
+  /** The document whose PDF is shown when it is not the main one; a change empties the pane as well. */
+  document?: string | null;
   status: 'idle' | 'compiling' | 'ok' | 'error';
   zoom?: number; // multiplier on fit-width (1 = fit width)
   /** Whether the failed compile produced actual parsed errors — gates the "fix the errors" copy. */
@@ -477,7 +479,7 @@ function stretch(info: PageInfo[], ratio: number) {
 /** CSS pixels per PDF point of a page as it is sized now, stretched or not. */
 const shownScale = (info: PageInfo) => info.el.offsetHeight / info.view.height;
 
-const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, branch, status, zoom = 1, hasErrors = false, errorCount = 0, onTypeset, onFirstError, onShowLog, onFit, stale = false, staleNote, notice, ready = true, hasTex = true, onFirstOpen, onInverse, onShowErrors, pages, onZoom, darkPage = false, outlineOpen = false, closeOutlineOnNavigate = false, onOutlineClose, onOutlineAvailable }, ref) {
+const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, branch, document: shownDocument = null, status, zoom = 1, hasErrors = false, errorCount = 0, onTypeset, onFirstError, onShowLog, onFit, stale = false, staleNote, notice, ready = true, hasTex = true, onFirstOpen, onInverse, onShowErrors, pages, onZoom, darkPage = false, outlineOpen = false, closeOutlineOnNavigate = false, onOutlineClose, onOutlineAvailable }, ref) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const typesetKeys = useShortcutLabel('typeset');
   const innerRef = useRef<HTMLDivElement>(null);
@@ -823,13 +825,13 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
     pagesRef.current?.set(null);
   }, [collect]);
 
-  // A branch switch nulls pdfUrl, which alone never touches the canvases —
-  // the pane would keep showing the previous branch's pages, and a failed
-  // typeset on the new branch would label them as its last successful one.
+  // A switch of branch or document nulls pdfUrl, which alone never touches
+  // the canvases: the pane would keep showing the previous one's pages, and a
+  // failed typeset of the new one would label them as its last successful one.
   useEffect(() => {
     empty();
     setFailedUrl(null);
-  }, [branch, empty]);
+  }, [branch, shownDocument, empty]);
 
   useEffect(() => () => {
     renderTask.current++;

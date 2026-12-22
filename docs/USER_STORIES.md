@@ -96,7 +96,7 @@ in `21-zip-import.spec.ts`, PROJ-8 in `107-project-tags.spec.ts` and
 ## Compile & preview (COMP)
 
 *Automated in `02-compile.spec.ts` and `89-pdf-outline.spec.ts`; SyncTeX in
-`07-features.spec.ts`.*
+`07-features.spec.ts`, COMP-9 in `121-typeset-document.spec.ts`.*
 
 - **COMP-1** — I press ⌘S (or Typeset) and get a rendered PDF in the preview
   pane within a few seconds.
@@ -113,6 +113,12 @@ in `21-zip-import.spec.ts`, PROJ-8 in `107-project-tags.spec.ts` and
   `ALDINE_TEXLIVE=-full`.
 - **COMP-8** — I can open the PDF's native bookmarks in the typeset preview as
   a nested outline; selecting an entry jumps to its destination.
+- **COMP-9** — I open a response letter, a cover letter or a supplement (any
+  `.tex` file with a `\documentclass`) and pick **Typeset response.tex** in
+  the Typeset options. The preview shows it, and Typeset and auto-typeset work
+  on it until I go back; the main document stays the main document, and my
+  co-authors' previews stay where they are. Line numbers it reads from the
+  paper through `\externaldocument` are current: the paper is typeset first.
 
 ## Collaboration (COLLAB)
 
