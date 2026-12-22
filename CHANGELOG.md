@@ -19,6 +19,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   and lines you select in the preamble itself can be edited as before. A delete
   key held at the top of the text stops there instead of going on into the
   preamble, and the selection can be seen over the open preamble.
+- In Visual mode, deleting, cutting or typing over a selection that takes in
+  only one end of a list or a `table` no longer leaves a `\begin` without its
+  `\end`. The edit does not happen, and a message says what to do instead.
 
 ## [1.28.1] — 2026-12-22
 
