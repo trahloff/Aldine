@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError, CompileResult, ImportedProject, ProjectDetail, TreeEntry, Comment, type Person, ReplaceResult, SearchMatch, localUser, accountIdentity, onSignedOut, setLocalName, type AuthUser } from '../api';
 import { normalizeDeepLinkPath, resolveDeepLinkFile } from '../util/deepLink';
+import { lastInputWasPointer } from '../util/modality';
 import { useToast, useToastDismiss } from '../components/Toast';
 import { useDialogs } from '../components/Dialogs';
 import { useAuth } from '../components/Auth';
@@ -72,7 +73,7 @@ import AccountSettings from '../components/AccountSettings';
 import { ENGINES } from '../util/engines';
 import { loadIgnored, saveIgnored, warningKey } from '../util/warnings';
 import { safeSession, safeStorage } from '../util/safeStorage';
-import { HOME_RETURN_KEY, homeReturn } from '../util/homeList';
+import { HOME_OPENED_KEY, HOME_RETURN_KEY, homeReturn } from '../util/homeList';
 import { lastOpenFile, rememberOpenFile } from '../util/openFile';
 import SyncStatus from '../components/SyncStatus';
 import type { SyncState } from '../editor/syncStatus';
@@ -99,7 +100,7 @@ type CompileStatus = 'idle' | 'compiling' | 'ok' | 'error';
 /** `outdated`: the branch's last run, shown on open until a typeset brings
  *  it up to date. `requestError`: the typeset request itself failed, so
  *  there is no run to show. */
-type CompileState = { status: CompileStatus; result: CompileResult | null; wallMs?: number; trigger?: TypesetTrigger; outdated?: boolean; requestError?: string };
+type CompileState = { status: CompileStatus; result: CompileResult | null; wallMs?: number; startedAt?: number; trigger?: TypesetTrigger; outdated?: boolean; requestError?: string };
 /** A typeset this long gets a Stop button; a quicker one would only flash it. */
 const STOP_AFTER_MS = 1000;
 const [ZOOM_MIN, ZOOM_MAX] = PDF_ZOOM_RANGE;
@@ -237,6 +238,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const imported = (useLocation().state as { import?: ImportedProject['import'] } | null)?.import;
   const toast = useToast();
   const dialogs = useDialogs();
+
+  useEffect(() => { if (id) safeSession.set(HOME_OPENED_KEY, id); }, [id]);
 
   const [project, setProject] = useState<ProjectDetail | null>(null);
   useDocumentTitle(project?.name);
@@ -397,6 +400,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const setIgnored = useCallback((keys: string[]) => { saveIgnored(id, keys); setIgnoredState(keys); }, [id]);
   // Scroll the log to its first error once the dialog has rendered.
   const logHit = useRef<HTMLElement>(null);
+  // the log opens with focus on its text, for the arrow keys to scroll; the switch below it
+  // changes a project setting with one Space
+  const logView = useRef<HTMLPreElement>(null);
+  /** The status button goes while a typeset runs and comes back as another one: focus after
+   *  the log is on the one there now, else on the pages. */
+  const logOpener = () => document.querySelector<HTMLElement>('[data-testid="pdf-status-log"]') ?? document.querySelector<HTMLElement>('[data-testid="pdf-pane"]');
   useEffect(() => {
     if (showLog) logHit.current?.scrollIntoView({ block: 'center' });
   }, [showLog]);
@@ -796,6 +805,25 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (at && at !== document.body) return;
     codeRef.current?.focus({ tabLeaves: true });
   }, [sync]);
+  // A file opened from the palette: the text takes focus once it is there, unless focus has
+  // moved from where the palette left it.
+  const focusOnOpen = useRef<{ path: string; from: Element | null } | null>(null);
+  const openToEdit = (path: string) => {
+    openFile(path);
+    try { if (!window.matchMedia('(pointer: fine)').matches) return; } catch { return; }
+    if (path === activeFile) codeRef.current?.focus();
+    else focusOnOpen.current = { path, from: document.activeElement };
+  };
+  useEffect(() => {
+    const want = focusOnOpen.current;
+    if (!want) return;
+    if (want.path !== activeFile) { focusOnOpen.current = null; return; }
+    if (sync?.key !== paneKey || !sync.state.loaded) return;
+    focusOnOpen.current = null;
+    const at = document.activeElement;
+    if (at && at !== document.body && at !== want.from) return;
+    codeRef.current?.focus({ tabLeaves: !lastInputWasPointer() });
+  }, [sync, activeFile, paneKey]);
   // Back from a host's OAuth connect (?remote=<host>&reopen=publish|access):
   // the dialog it started from opens again once the project has loaded.
   const reopenRef = useRef((() => {
@@ -947,7 +975,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       // to the branch it was asked for, not to whatever is on screen now.
       if (branchRef.current !== branch) return;
       shownRunIdRef.current = result.runId;
-      setCompile({ status: result.ok ? 'ok' : 'error', result, wallMs: Date.now() - t0, trigger });
+      setCompile({ status: result.ok ? 'ok' : 'error', result, wallMs: Date.now() - t0, startedAt: t0, trigger });
       dismissToast('typeset-failed');
       if (result.needsFullRun) {
         fullTimer.current = setTimeout(() => { fullTimer.current = null; doCompile(0, { trigger: 'auto' }); }, FULL_AFTER_DRAFT_MS);
@@ -2234,7 +2262,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     projectId: id,
     branch,
     getActiveFile: () => activeFile,
-    getCompileResult: () => (compile.result ? { ok: compile.result.ok, errors: compile.result.errors || [], log: compile.result.log || '', explicit: compile.trigger === 'user' } : null),
+    getCompileResult: () => (compile.result ? { ok: compile.result.ok, errors: compile.result.errors || [], log: compile.result.log || '', explicit: compile.trigger === 'user', startedAt: compile.startedAt } : null),
     insertAtCursor,
     insertCitation,
     refreshFiles: loadFiles,
@@ -2247,7 +2275,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       if (reveal && !window.matchMedia(PHONE).matches) setSidebarHidden(false);
     },
     confirm: (o: PluginConfirm) => dialogs.confirm(o),
-  }), [id, branch, activeFile, compile.result, compile.trigger, insertAtCursor, insertCitation, loadFiles, loadProject, doCompile, toast, dialogs]);
+  }), [id, branch, activeFile, compile.result, compile.trigger, compile.startedAt, insertAtCursor, insertCitation, loadFiles, loadProject, doCompile, toast, dialogs]);
   // A plugin panel coming into view: its tab chosen, or the sidebar shown again.
   useEffect(() => {
     if (sidebarHidden) return;
@@ -2431,7 +2459,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       cmds.push({ id: `snippet-${s.id}`, group: 'Insert', title: s.title, run: () => insertAtCursor(s.text) });
     }
     for (const f of files.filter(isUserFile)) {
-      cmds.push({ id: `open-${f.path}`, group: 'Files', title: f.path, path: true, run: () => openFile(f.path) });
+      cmds.push({ id: `open-${f.path}`, group: 'Files', title: f.path, path: true, run: () => openToEdit(f.path) });
     }
     for (const c of pluginCommands) cmds.push({ id: `plugin-${c.id}`, group: c.group || 'Plugins', title: c.title, keywords: c.keywords, run: () => c.run() });
     // A showcase refuses every write; these commands would only fail or open nothing.
@@ -3929,10 +3957,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       )}
 
       {showLog && compile.result && (
-        <Modal onClose={() => setShowLog(false)} label="Typesetting log" size="l">
+        <Modal onClose={() => setShowLog(false)} label="Typesetting log" size="l" initialFocus={logView} fallbackFocus={logOpener} testId="log-dialog">
           <div>
             <h2>Typesetting log</h2>
-            <pre className="logview" data-testid="log-view">{(() => {
+            <pre ref={logView} className="logview" tabIndex={0} aria-label="Log text" data-testid="log-view">{(() => {
               const log = compile.result.log || '(no log)';
               // Open at the first error, not at the pdfTeX banner: the reason
               // for opening the log is 300 lines below the top.

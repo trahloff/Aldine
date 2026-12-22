@@ -189,6 +189,13 @@ export default {
           onclick: add,
         });
 
+        // the focused row is drawn anew with the rest: focus goes on to the one that replaces it
+        const redraw = (list, rows) => {
+          const at = list.contains(document.activeElement) ? document.activeElement.dataset.testid : null;
+          list.replaceChildren(...rows);
+          if (at) [...list.querySelectorAll('button')].find((b) => b.dataset.testid === at)?.focus({ preventScroll: true });
+        };
+
         function drawBib() {
           const q = filter.trim().toLowerCase();
           const matches = bib.filter((e) => !q || [e.key, e.author, e.title, e.year].some((v) => String(v || '').toLowerCase().includes(q)));
@@ -207,7 +214,7 @@ export default {
           else if (!matches.length) rows.push(h('p', { class: 'panel__empty' }, 'No matches.'));
           else if (matches.length > 50) rows.push(h('p', { class: 'panel__empty' }, `${matches.length - 50} more; narrow the filter.`));
           bibFilter.style.display = bib.length > 8 ? '' : 'none';
-          bibList.replaceChildren(...rows);
+          redraw(bibList, rows);
         }
 
         function draw() {

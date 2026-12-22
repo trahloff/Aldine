@@ -67,7 +67,8 @@ function extractJson(text: string): AiResult {
   return {
     explanation: typeof parsed.explanation === 'string' ? parsed.explanation : 'No explanation returned.',
     fixes: Array.isArray(parsed.fixes)
-      ? parsed.fixes.filter((f) => f && typeof f.find === 'string' && typeof f.replace === 'string').map((f) => ({
+      // an empty find matches everywhere: the replacement would land at the top of the file
+      ? parsed.fixes.filter((f) => f && typeof f.find === 'string' && f.find !== '' && typeof f.replace === 'string').map((f) => ({
           file: String(f.file || ''),
           find: String(f.find),
           replace: String(f.replace),
