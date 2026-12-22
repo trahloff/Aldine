@@ -64,6 +64,28 @@ function matchLines(a: number[], b: number[], maxD: number): Array<[number, numb
   return pairs.reverse();
 }
 
+/**
+ * A text only added, or only taken out, often fits at several offsets: a new
+ * line that starts with the words of the line below it reads as added after
+ * those words. Moved back to the start of a line when it can stand there, so
+ * the words below keep their identity, and with it the comments and cursors
+ * on them. Not before `floor`.
+ */
+function atLineStart(a: string, s: TextSpan, floor: number): TextSpan {
+  const piece = s.insert || a.slice(s.from, s.to);
+  if (s.insert && s.to > s.from) return s;
+  for (let k = 0; s.from - k >= floor; k++) {
+    const at = s.from - k;
+    if (at === 0 || a[at - 1] === '\n') {
+      if (!s.insert) return { from: at, to: s.to - k, insert: '' };
+      const cut = piece.length - (k % piece.length);
+      return { from: at, to: at, insert: piece.slice(cut) + piece.slice(0, cut) };
+    }
+    if (a[at - 1] !== piece[piece.length - 1 - (k % piece.length)]) return s;
+  }
+  return s;
+}
+
 /** `insert` replacing a[from, to), cut to where the two differ; null when they do not. */
 function trimmed(a: string, from: number, to: number, insert: string): TextSpan | null {
   let p = 0;
@@ -72,7 +94,7 @@ function trimmed(a: string, from: number, to: number, insert: string): TextSpan 
   let s = 0;
   while (s < max - p && a.charCodeAt(to - 1 - s) === insert.charCodeAt(insert.length - 1 - s)) s++;
   if (p === to - from && p === insert.length) return null;
-  return { from: from + p, to: to - s, insert: insert.slice(p, insert.length - s) };
+  return atLineStart(a, { from: from + p, to: to - s, insert: insert.slice(p, insert.length - s) }, from);
 }
 
 /** The spans turning `a` into `b`, ascending and disjoint, in `a`'s offsets. */
@@ -83,7 +105,7 @@ export function diffSpans(a: string, b: string): TextSpan[] {
   while (p < max && a.charCodeAt(p) === b.charCodeAt(p)) p++;
   let s = 0;
   while (s < max - p && a.charCodeAt(a.length - 1 - s) === b.charCodeAt(b.length - 1 - s)) s++;
-  const whole = (): TextSpan[] => [{ from: p, to: a.length - s, insert: b.slice(p, b.length - s) }];
+  const whole = (): TextSpan[] => [atLineStart(a, { from: p, to: a.length - s, insert: b.slice(p, b.length - s) }, 0)];
   if (p === a.length - s || p === b.length - s) return whole();
   // The middle widened to whole lines, which both texts share outside it.
   const start = p === 0 ? 0 : a.lastIndexOf('\n', p - 1) + 1;

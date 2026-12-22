@@ -26,4 +26,9 @@ describe('reviewOrder', () => {
     expect(reviewOrder(list, []).map((x) => x.id)).toEqual(['first', 'second']);
     expect(list.map((x) => x.id)).toEqual(['second', 'first']);
   });
+
+  it('goes by where the text is now, and by where it was when it has no place any more', () => {
+    const list = [{ ...c('moved', 'main.tex', 1, 1), at: { from: 90 } }, c('lost', 'main.tex', 40, 2), { ...c('stays', 'main.tex', 20, 3), at: { from: 20 } }];
+    expect(reviewOrder(list, ['main.tex']).map((x) => x.id)).toEqual(['stays', 'lost', 'moved']);
+  });
 });

@@ -103,6 +103,11 @@ two paths stay as they are within 1.x.
   A project without a recorded last edit gets one from its git history, the
   newest commit on any branch, without a name; a branch's typeset shows after
   its next typeset.
+- **Comments.** From 1.29 a comment also stores the text around its passage
+  and where the passage sits in the document's Yjs history (`before`, `after`,
+  `start`, `end` and others in `anchor`). Earlier releases ignore these.
+  A comment without them is placed only while its text occurs once in the
+  file.
 - **Yjs snapshots.** Not versioned: each file is what Yjs 13 writes for a
   document's state. The `.tex` file on disk is the source of truth. A
   snapshot that does not match the file is brought in line with it, and one

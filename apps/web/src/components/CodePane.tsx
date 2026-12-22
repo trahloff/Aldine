@@ -21,7 +21,8 @@ import { everydayCompletionSource, macroCompletionSource, pathCompletionSource }
 import { spellcheckExtension } from '../editor/spellcheck';
 import { latexNewlineIndent } from '../editor/newlineIndent';
 import { aldineHighlight, aldineLatex } from '../editor/latexHighlight';
-import { setComments, CommentRange } from '../editor/commentsEffect';
+import { setComments, type AnchoredComment, type CommentPlaces, type CommentRange } from '../editor/commentsEffect';
+import { charIds, locate, makeAnchor, type Anchor } from '../util/anchors';
 import { visualExtensions, editAtCursor, publishEditorFocus, recordOwnCopies, type VisualDeps } from '../editor/visual';
 import { JOIN_FLAG } from '../editor/visual/structure';
 import { structureAware } from '../editor/visual/guard';
@@ -54,13 +55,12 @@ import { foldMarker } from '../editor/foldMarker';
 export type EditorMode = 'source' | 'visual';
 
 /**
- * Re-anchor a comment by its stored quote when its saved offset has drifted
- * (edits above it made while it wasn't being live-tracked — reload, another
- * user's edits). Uses the occurrence of the quote nearest the saved offset;
- * falls back to the clamped saved offset when the quote can't be found. With
- * `context` (a search match), an occurrence whose surrounding text still
- * reads the same is preferred: an insert above moves an earlier occurrence
- * onto the saved offset, and the nearest one is then the wrong one.
+ * Find a search match again when edits moved it since the search ran: the
+ * occurrence of its text nearest the saved offset, or the clamped offset when
+ * the text is gone. An occurrence whose surrounding text still reads the same
+ * (`context`) is preferred: an insert above moves an earlier occurrence onto
+ * the saved offset, and the nearest one is then the wrong one. Comments go by
+ * the stricter rule in util/anchors.
  */
 function reanchor<R extends { from: number; to: number; quote?: string }>(doc: Text, r: R, context?: MatchContext): R {
   const len = doc.length;
@@ -102,7 +102,8 @@ export interface GotoOptions {
 /** An agent edit waiting on this person: where it would change the text, and until when it waits. */
 export interface AgentWaitNotice { id: string; agent: string; from: number; to: number; until: number }
 
-export interface RangeOptions { quote: string; focus: boolean; context?: MatchContext; onPlaced?(line: number): void }
+export interface RangeOptions { quote: string; focus: boolean; context?: MatchContext }
+export interface CommentJump { onPlaced(line: number): void; onLost(why: 'gone' | 'unclear'): void }
 
 export interface CodePaneHandle {
   /** Deferred until the collab doc has synced: a fresh pane holds an empty
@@ -110,9 +111,10 @@ export interface CodePaneHandle {
   gotoLine(line: number, opts?: GotoOptions): void;
   /** Select from..to, re-anchored by `quote` (and the text around it) when
    *  edits moved it, and scroll it into view; deferred like gotoLine.
-   *  Selection only: no document change. `onPlaced` hears the line the
-   *  selection starts on, once it is made. */
+   *  Selection only: no document change. */
   selectRange(from: number, to: number, opts: RangeOptions): void;
+  /** Select a comment's text, or say why it has no place; deferred like gotoLine. */
+  selectComment(anchor: Anchor, jump: CommentJump): void;
   insertAtCursor(text: string): void;
   /** Replaces the selection with what `make` returns for the text before and after it on its lines; false in a read-only editor. */
   insertBesideCaret(make: (lineBefore: string, lineAfter: string, doc: string) => string): boolean;
@@ -124,8 +126,9 @@ export interface CodePaneHandle {
    *  'present' already; null when the document cannot take it (no view, read-only). */
   insertCitation(key: string): 'inserted' | 'added' | 'present' | null;
   currentLine(): number | null;
-  getSelection(): { from: number; to: number; quote: string } | null;
-  setCommentRanges(ranges: CommentRange[]): void;
+  /** The selected text as a comment on it is stored. */
+  getSelection(): Anchor | null;
+  setCommentRanges(ranges: AnchoredComment[]): void;
   revealPos(pos: number): void;
   /** Scrolls to the caret of the collaborator with this name and colour, leaving this
    *  person's own caret where it is; false when their caret is not in this document. */
@@ -274,6 +277,8 @@ interface Props {
   onFormatState?(state: FormatState): void;
   /** Escape that nothing else used: Tab now leaves the text, for a screen reader to be told. */
   onTabLeaves?(): void;
+  /** Where the open file's comments are, each time that was worked out. */
+  onCommentPlaces?(places: CommentPlaces): void;
 }
 
 /** Approximate word count for LaTeX prose: strips comments, commands, math. */
@@ -337,15 +342,15 @@ function headingAt(entries: OutlineEntry[], line: number): number {
 const sameOutline = (a: OutlineEntry[], b: OutlineEntry[]) =>
   a.length === b.length && a.every((h, i) => h.line === b[i].line && h.level === b[i].level && h.title === b[i].title && h.pos === b[i].pos);
 
-const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId, branch, filePath, rootFile, onUsers, onDocChanged, onStats, spellcheck = false, spellLang = '', onOutline, vim = false, onWrite, onAccessDenied, mode = 'source', identity, readOnly = false, onSync, onScope, onOpenComment, onCommentCaret, agentSeenAt = null, changeMarks = false, baselineVersion = 0, manualCommits = false, onFormat, onAgentWait, onPasteImage, diagnostics = NO_DIAGNOSTICS, diagnosticsRun, hiddenDiagnostics = NO_HIDDEN, onShowProblems, onFormatState, onTabLeaves }, ref) {
+const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId, branch, filePath, rootFile, onUsers, onDocChanged, onStats, spellcheck = false, spellLang = '', onOutline, vim = false, onWrite, onAccessDenied, mode = 'source', identity, readOnly = false, onSync, onScope, onOpenComment, onCommentCaret, agentSeenAt = null, changeMarks = false, baselineVersion = 0, manualCommits = false, onFormat, onAgentWait, onPasteImage, diagnostics = NO_DIAGNOSTICS, diagnosticsRun, hiddenDiagnostics = NO_HIDDEN, onShowProblems, onFormatState, onTabLeaves, onCommentPlaces }, ref) {
   const hostRef = useRef<HTMLDivElement>(null);
   const look = useEditorLook();
   useEffect(() => { void loadEditorThemes(api.themes); }, []);
   /** The text a screen reader reads after the editor's name: how Tab behaves, and the way out. */
   const keysHint = `editor-keys${useId()}`;
   const viewRef = useRef<EditorView | null>(null);
-  const cbRef = useRef({ onDocChanged, onStats, onWrite, onAccessDenied, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage, onShowProblems, onFormatState, onTabLeaves });
-  cbRef.current = { onDocChanged, onStats, onWrite, onAccessDenied, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage, onShowProblems, onFormatState, onTabLeaves };
+  const cbRef = useRef({ onDocChanged, onStats, onWrite, onAccessDenied, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage, onShowProblems, onFormatState, onTabLeaves, onCommentPlaces });
+  cbRef.current = { onDocChanged, onStats, onWrite, onAccessDenied, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage, onShowProblems, onFormatState, onTabLeaves, onCommentPlaces };
   const providerRef = useRef<HocuspocusProvider | null>(null);
   const toast = useToast();
   const toastRef = useRef(toast);
@@ -355,7 +360,8 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
   /** The open file's change-mark baseline, once loaded; null: no marks. */
   const baselineRef = useRef<DiffBaseline | null>(null);
   const readOnlyRef = useRef<{ comp: Compartment; ydoc: Y.Doc; on: boolean } | null>(null);
-  const lastCommentRanges = useRef<CommentRange[]>([]);
+  const lastCommentRanges = useRef<AnchoredComment[]>([]);
+  const ytextRef = useRef<Y.Text | null>(null);
   const diagRef = useRef({ list: diagnostics, hidden: hiddenDiagnostics });
   diagRef.current = { list: diagnostics, hidden: hiddenDiagnostics };
   const diagRunRef = useRef(diagnosticsRun);
@@ -368,6 +374,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
   const pendingGoto = useRef<
     | { kind: 'line'; line: number; opts: GotoOptions }
     | { kind: 'range'; from: number; to: number; opts: RangeOptions }
+    | { kind: 'comment'; anchor: Anchor; jump: CommentJump }
     | null
   >(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -385,7 +392,30 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     const r = reanchor(view.state.doc, { from, to, quote: opts.quote }, opts.context);
     view.dispatch({ selection: { anchor: r.from, head: r.to }, effects: jumpEffects(r.from), annotations: arrival.of(true) });
     if (opts.focus) view.focus();
-    opts.onPlaced?.(view.state.doc.lineAt(r.from).number);
+  };
+
+  const applyComment = (view: EditorView, anchor: Anchor, jump: CommentJump) => {
+    const at = locate(view.state.doc.toString(), anchor, () => ytextRef.current);
+    if ('lost' in at) { jump.onLost(at.lost); return; }
+    view.dispatch({ selection: { anchor: at.from, head: at.to }, effects: jumpEffects(at.from), annotations: arrival.of(true) });
+    view.focus();
+    jump.onPlaced(view.state.doc.lineAt(at.from).number);
+  };
+
+  /** Draws the comments where their text is; one without a place is not drawn. */
+  const placeComments = (view: EditorView, ifMoved = false) => {
+    const text = view.state.doc.toString();
+    const places: CommentPlaces = new Map();
+    const ranges = lastCommentRanges.current.flatMap(({ anchor, ...r }) => {
+      const at = locate(text, anchor, () => ytextRef.current);
+      places.set(r.id, 'lost' in at ? at : { from: at.from, to: at.to });
+      return 'lost' in at ? [] : [{ ...r, from: at.from, to: at.to }];
+    });
+    const drawn = view.state.field(commentRangesField);
+    if (!ifMoved || drawn.length !== ranges.length || ranges.some((r, i) => r.id !== drawn[i].id || r.from !== drawn[i].from || r.to !== drawn[i].to)) {
+      view.dispatch({ effects: setComments.of(ranges) });
+    }
+    cbRef.current.onCommentPlaces?.(places);
   };
 
   const applyGoto = (view: EditorView, line: number, opts: GotoOptions) => {
@@ -423,6 +453,11 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       const view = viewRef.current;
       if (!view || !syncedRef.current) { pendingGoto.current = { kind: 'range', from, to, opts }; return; }
       applyRange(view, from, to, opts);
+    },
+    selectComment(anchor: Anchor, jump: CommentJump) {
+      const view = viewRef.current;
+      if (!view || !syncedRef.current) { pendingGoto.current = { kind: 'comment', anchor, jump }; return; }
+      applyComment(view, anchor, jump);
     },
     insertAtCursor(text: string) {
       const view = viewRef.current;
@@ -470,13 +505,13 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       if (!view) return null;
       const sel = view.state.selection.main;
       if (sel.empty) return null;
-      return { from: sel.from, to: sel.to, quote: view.state.sliceDoc(sel.from, sel.to) };
+      const ytext = ytextRef.current;
+      return { ...makeAnchor(view.state.doc.toString(), sel.from, sel.to), ...(ytext ? charIds(ytext, sel.from, sel.to) : {}) };
     },
     setCommentRanges(ranges) {
       lastCommentRanges.current = ranges; // remember for a re-apply once the doc syncs
       const view = viewRef.current;
-      if (!view) return;
-      view.dispatch({ effects: setComments.of(ranges.map((r) => reanchor(view.state.doc, r))) });
+      if (view && syncedRef.current) placeComments(view);
     },
     revealPos(pos) {
       const view = viewRef.current;
@@ -592,6 +627,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     let statsTimer: ReturnType<typeof setTimeout> | null = null;
     let lastFormat: FormatState | null = null;
     let outlineTimer: ReturnType<typeof setTimeout> | null = null;
+    let commentTimer: ReturnType<typeof setTimeout> | null = null;
     let outline: { entries: OutlineEntry[]; current: number } | null = null;
     // Read again only after the typing stops: the whole file is parsed for it.
     const reportOutline = (reparse: boolean) => {
@@ -609,6 +645,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     // with its undo history; any other loads empty until 'synced'.
     const doc = openDoc(docName);
     const { ydoc, ytext, provider, undoManager } = doc;
+    ytextRef.current = ytext;
     // Doc-change notifications come from the Y level, not the CM update
     // listener: tr.local distinguishes this client's edits from applied remote
     // updates, so auto-typeset can react to typing without every collaborator
@@ -810,6 +847,12 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
             if (u.docChanged) {
               if (outlineTimer) clearTimeout(outlineTimer);
               outlineTimer = setTimeout(() => { outlineTimer = null; reportOutline(true); }, 400);
+              // The marks move with the text at once; whether each still has a place is asked when the typing rests.
+              if (commentTimer) clearTimeout(commentTimer);
+              commentTimer = lastCommentRanges.current.length ? setTimeout(() => {
+                commentTimer = null;
+                if (viewRef.current && syncedRef.current) placeComments(viewRef.current, true);
+              }, 400) : null;
             } else if (u.selectionSet && !outlineTimer) {
               reportOutline(false);
             }
@@ -872,6 +915,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       restore = null;
       if (goto?.kind === 'line') applyGoto(view, goto.line, goto.opts);
       else if (goto?.kind === 'range') applyRange(view, goto.from, goto.to, goto.opts);
+      else if (goto?.kind === 'comment') applyComment(view, goto.anchor, goto.jump);
       else if (back) {
         const s = clampSpot(back, view.state.doc.length);
         view.dispatch({ selection: spotSelection(s), effects: spotScroll(s) });
@@ -882,13 +926,9 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       if (baselineRef.current) view.dispatch({ effects: setDiffBaseline.of(baselineRef.current) });
       cbRef.current.onStats?.({ words: latexWordCount(view.state.doc.toString()), selWords: null });
       reportOutline(true);
-      // Re-anchor comments against the now-populated doc: a push that arrived
-      // before the Yjs sync ran against an empty document.
       diagPlaced.current = { run: diagRunRef.current, content: JSON.stringify(diagRef.current.list) };
       view.dispatch({ effects: [setDiagnostics.of(diagRef.current.list), setHiddenDiagnostics.of(diagRef.current.hidden)] });
-      if (lastCommentRanges.current.length) {
-        view.dispatch({ effects: setComments.of(lastCommentRanges.current.map((r) => reanchor(view.state.doc, r))) });
-      }
+      if (lastCommentRanges.current.length) placeComments(view);
     };
     if (provider.isSynced) initialStats();
     provider.on('synced', initialStats);
@@ -959,6 +999,8 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     return () => {
       window.removeEventListener('focus', onWindowFocus);
       if (statsTimer) clearTimeout(statsTimer);
+      if (commentTimer) clearTimeout(commentTimer);
+      ytextRef.current = null;
       if (outlineTimer) clearTimeout(outlineTimer);
       if (flashTimer.current) { clearTimeout(flashTimer.current); flashTimer.current = null; }
       pendingGoto.current = null;

@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { db } from './db/index.js';
 import type { Comment } from './db/types.js';
 import { importPath } from './util.js';
+import { hashText, type Anchor } from './anchors.js';
 
 /**
  * Review comments — anchored to a text range in a file, threaded, resolvable,
@@ -12,12 +13,14 @@ import { importPath } from './util.js';
 export type { Reply, Comment } from './db/types.js';
 
 const MAX_COMMENTS = 2000;
-/** Characters of quoted text a comment keeps; a longer anchor cannot be found again to accept its suggestion. */
+/** Characters of quoted text a comment keeps; of a longer one, its start and a hash of the whole. */
 export const MAX_QUOTE = 2000;
 /** Characters in a comment, a reply or a suggestion. The routes refuse
  *  longer text, so the caps below never cut what a person wrote. */
 export const MAX_COMMENT_TEXT = 20000;
 const cap = (s: string | undefined, n: number) => (s == null ? s : s.slice(0, n));
+
+const capped = (a: Anchor): Anchor => (a.quote.length > MAX_QUOTE ? { ...a, quote: a.quote.slice(0, MAX_QUOTE), quoteHash: hashText(a.quote) } : a);
 
 /**
  * The open threads of a project that wait on someone (an assignee or a
@@ -58,7 +61,7 @@ export async function addComment(projectId: string, c: Omit<Comment, 'id' | 'cre
     ...c,
     body: cap(c.body, MAX_COMMENT_TEXT)!,
     suggestion: cap(c.suggestion, MAX_COMMENT_TEXT),
-    anchor: { ...c.anchor, quote: cap(c.anchor.quote ?? '', MAX_QUOTE)! },
+    anchor: capped({ ...c.anchor, quote: c.anchor.quote ?? '' }),
     id: crypto.randomBytes(8).toString('base64url'),
     createdAt: new Date().toISOString(),
     resolved: false,
@@ -102,8 +105,9 @@ export async function resolveComment(projectId: string, id: string, resolved: bo
 
 /** A file or folder on `branch` moved from `from` to `to` (both normalised
  *  tree paths): its comments, or those of every file under the folder, move
- *  with it. Returns how many moved. */
-export async function movePath(projectId: string, branch: string, from: string, to: string, wasDir: boolean): Promise<number> {
+ *  with it. `anchors` holds, by comment, its anchor in the new file, whose
+ *  document has a history of its own. Returns how many moved. */
+export async function movePath(projectId: string, branch: string, from: string, to: string, wasDir: boolean, anchors?: Map<string, Anchor | null>): Promise<number> {
   const list = await db().loadComments(projectId);
   let moved = 0;
   for (const c of list) {
@@ -113,6 +117,8 @@ export async function movePath(projectId: string, branch: string, from: string, 
     const next = !wasDir ? (file === from ? to : null)
       : file.startsWith(`${from}/`) ? to + file.slice(from.length) : null;
     if (next === null) continue;
+    const anchor = anchors?.get(c.id);
+    if (anchor) c.anchor = capped(anchor);
     c.file = next;
     moved++;
   }

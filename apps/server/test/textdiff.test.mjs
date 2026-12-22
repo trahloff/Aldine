@@ -12,6 +12,8 @@ eq(diffSpans('same\n', 'same\n'), [], 'identical texts need no span');
 eq(diffSpans('alpha beta gamma\n', 'alpha BETA gamma\n'), [{ from: 6, to: 10, insert: 'BETA' }], 'a word changed inside a line is that word only');
 eq(diffSpans('one\ntwo\nthree\nfour\n', 'one\nTWO\nthree\nfour\nfive\n'), [{ from: 4, to: 7, insert: 'TWO' }, { from: 19, to: 19, insert: 'five\n' }], 'two changes far apart are two spans, the unchanged lines between them untouched');
 eq(diffSpans('a\nb\nc\n', 'a\nc\n'), [{ from: 2, to: 4, insert: '' }], 'a removed line is a deletion');
+eq(diffSpans('a\nThe end\n', 'a\nThe start\nThe end\n'), [{ from: 2, to: 2, insert: 'The start\n' }], 'a new line that starts like the one below it is added above it, not inside it');
+eq(diffSpans('a\nThe start\nThe end\n', 'a\nThe end\n'), [{ from: 2, to: 12, insert: '' }], 'and taken out the same way');
 eq(diffSpans('', 'new file\n'), [{ from: 0, to: 0, insert: 'new file\n' }], 'from nothing');
 eq(diffSpans('\nx', 'y\nx'), [{ from: 0, to: 0, insert: 'y' }], 'a change at offset 0 before a newline');
 

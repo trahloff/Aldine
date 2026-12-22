@@ -1,4 +1,5 @@
 import { StateEffect } from '@codemirror/state';
+import type { Anchor } from '../util/anchors';
 
 /** Review-comment ranges pushed into the editor (shared by source + visual layers). */
 export interface CommentRange {
@@ -15,5 +16,11 @@ export interface CommentRange {
   /** When it was written (ISO). */
   at?: string;
 }
+
+/** A comment of the open file as the page hands it over: the editor finds its range. */
+export type AnchoredComment = Omit<CommentRange, 'from' | 'to' | 'quote'> & { anchor: Anchor };
+
+/** Where each comment of the open file is now, by id. */
+export type CommentPlaces = Map<string, { from: number; to: number } | { lost: 'gone' | 'unclear' }>;
 
 export const setComments = StateEffect.define<CommentRange[]>();

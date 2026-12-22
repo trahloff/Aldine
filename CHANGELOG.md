@@ -105,6 +105,16 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   left behind and the document stopped typesetting. The same goes for a
   `\title`, `\author` or frame title. A cut, Vim's delete and some input
   methods still leave the heading's brace open, as before.
+- Accepting a suggestion changes the text it was made on, or nothing. When the
+  commented words stood in the file more than once and text above them had
+  changed, another place could be changed and Aldine still said "Suggestion
+  applied". The highlight in the editor, the comment list and the assistants'
+  tools now find a comment by the same rule. A comment whose text was changed
+  or deleted says so instead of moving to another line. So does one that fits
+  several places alike; Accept then asks you to make the change by hand.
+  Comments from before this version know less about their place: they are
+  found while their text occurs once in the file, and not guessed at when it
+  occurs more often.
 
 ## [1.28.1] — 2026-12-22
 

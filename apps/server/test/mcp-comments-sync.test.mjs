@@ -25,6 +25,7 @@ const { initDb, db } = await import('../src/db/index.ts');
 await initDb();
 const auth = await import('../src/auth.ts');
 const store = await import('../src/store.ts');
+const collab = await import('../src/collab.ts');
 const gitops = await import('../src/gitops.ts');
 const remotes = await import('../src/remotes.ts');
 const comments = await import('../src/comments.ts');
@@ -261,6 +262,29 @@ check(after.includes('A shorter sentence follows.') && !after.includes('A second
 eq((await comments.getComment(id, sug.id)).resolved, true, 'and the thread is resolved');
 r = await asAda('accept_suggestion', { project: id, comment_id: sug.id });
 eq(r.body.error, 'stale_anchor', 'accepting twice finds the text gone and changes nothing');
+
+// ---- where a comment is: the tools follow the same rule as Accept ----
+const MOVED = 'The results are new.\nOur results hold.\n';
+const asFile = (name, text) => { store.writeFile(id, 'main', name, text); collab.refreshBranchDocsFromDisk(id, 'main', [name]); };
+asFile('moved.tex', MOVED);
+r = await asAda('add_comment', { project: id, path: 'moved.tex', quote: ' results ', occurrence: 2, body: 'Word', suggestion: ' findings ' });
+const moved = r.body.comment;
+eq(moved.line, 2, 'add_comment names the line of the occurrence asked for');
+asFile('moved.tex', `A new first line.\n${MOVED}`);
+const seen = async () => (await asAda('list_comments', { project: id, path: 'moved.tex' })).body.comments[0];
+eq([(await seen()).line, (await seen()).place], [3, undefined], 'list_comments follows it when text is added above');
+r = await asAda('accept_suggestion', { project: id, comment_id: moved.id });
+eq([r.body.accepted, store.readFile(id, 'main', 'moved.tex').toString('utf8')], [true, 'A new first line.\nThe results are new.\nOur findings hold.\n'], 'accept_suggestion changes that occurrence');
+asFile('rows.tex', '0 & 0 & 0\n'.repeat(3));
+const row = (await asAda('add_comment', { project: id, path: 'rows.tex', quote: '0 & 0 & 0', occurrence: 2, body: 'Fill in', suggestion: '1 & 0 & 0' })).body.comment;
+asFile('rows.tex', '0 & 0 & 0\n'.repeat(2));
+r = await asAda('list_comments', { project: id, path: 'rows.tex' });
+eq([r.body.comments[0].line, r.body.comments[0].place], [null, 'ambiguous'], 'one of several equal rows deleted: no line is named');
+r = await asAda('accept_suggestion', { project: id, comment_id: row.id });
+eq([r.body.error, store.readFile(id, 'main', 'rows.tex').toString('utf8')], ['ambiguous_anchor', '0 & 0 & 0\n'.repeat(2)], 'and nothing is applied');
+asFile('rows.tex', 'All new.\n');
+r = await asAda('list_comments', { project: id, path: 'rows.tex' });
+eq([r.body.comments[0].line, r.body.comments[0].place], [null, 'text_changed'], 'its text gone: said so');
 
 r = await asAda('delete_comment', { project: id, comment_id: human.id });
 eq(r.body.deleted, true, 'the owner may delete anyone\'s thread');

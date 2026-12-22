@@ -46,6 +46,12 @@ interface Props {
   onAssign?(c: Comment, to: string | null): void;
 }
 
+/** What a thread says while its text has no place in the file. */
+export const LOST = {
+  gone: 'The commented text was changed or deleted.',
+  unclear: 'The commented text now fits more than one place in the file.',
+};
+
 /** Does this thread wait on `me`: assigned to them, or mentioning them? */
 export const waitsOn = (c: Comment, me: string) =>
   c.assignee?.id === me || !!c.mentions?.includes(me) || c.replies.some((r) => r.mentions?.includes(me));
@@ -135,10 +141,11 @@ export default function ReviewPanel({ comments, load = 'ok', onRetry, activeFile
     return (
     <div key={c.id} className={`review__item${c.resolved ? ' review__item--resolved' : ''}${active?.id === c.id ? ' review__item--active' : ''}`}
       data-testid={`comment-${c.id}`} data-comment-card={c.id} aria-current={active?.id === c.id || undefined}>
-      <button className="review__anchor" onClick={() => onReveal(c)} title="Jump to the commented text">
+      <button className="review__anchor" onClick={() => onReveal(c)} title={c.lost ? LOST[c.lost] : 'Jump to the commented text'}>
         <span className="review__file">{c.file !== activeFile ? c.file + ' · ' : ''}</span>
         <span className="review__quote">“{(c.anchor.quote ?? '').slice(0, 60)}{(c.anchor.quote ?? '').length > 60 ? '…' : ''}”</span>
       </button>
+      {c.lost && !c.resolved && <div className="review__lost" data-testid={`lost-${c.id}`}>{LOST[c.lost]}</div>}
       <div className="review__body"><MentionText text={c.body} mentions={c.mentions} people={people} /></div>
       {c.suggestion !== undefined && (
         <div className="review__suggestion">

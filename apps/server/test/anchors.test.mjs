@@ -1,0 +1,111 @@
+/** The rule that says where a comment's text is now (src/anchors.ts), case by case; anchors-random.test.mjs has the rates. */
+import fs from 'node:fs';
+import * as Y from 'yjs';
+import { check, eq } from './assert.mjs';
+import { CONTEXT, charIds, hashText, locate, makeAnchor } from '../src/anchors.ts';
+import { diffSpans } from '../src/textdiff.ts';
+
+const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
+eq(read('../src/anchors.ts') === read('../../web/src/util/anchors.ts'), true, 'the editor and the server hold the same rule: copy src/anchors.ts to apps/web/src/util/anchors.ts');
+
+const doc = (t) => { const y = new Y.Doc().getText('content'); y.insert(0, t); return y; };
+const pull = (y, next) => { for (const s of diffSpans(y.toString(), next).reverse()) { if (s.to > s.from) y.delete(s.from, s.to - s.from); if (s.insert) y.insert(s.from, s.insert); } };
+/** A comment on the nth occurrence of `quote`. */
+const on = (y, quote, nth = 1) => {
+  const t = y.toString();
+  let from = -1;
+  for (let i = 0; i < nth; i++) from = t.indexOf(quote, from + 1);
+  return { ...makeAnchor(t, from, from + quote.length), ...charIds(y, from, from + quote.length) };
+};
+const where = (y, a) => locate(y.toString(), a, () => y);
+const lineAt = (y, p) => { const t = y.toString(); return t.slice(t.lastIndexOf('\n', p.from - 1) + 1).split('\n')[0]; };
+
+const TEXT = 'The results are new.\nOther work came first.\nOur results hold.\nMore results follow later.\n';
+// the case that was wrong: text above, and another occurrence nearer the old offset
+for (const [how, change] of [['typed', (y) => y.insert(0, 'A longer opening line.\n')], ['pulled', (y) => pull(y, `A longer opening line.\n${y.toString()}`)]]) {
+  const y = doc(TEXT);
+  const a = on(y, 'results', 2);
+  change(y);
+  eq(lineAt(y, where(y, a)), 'Our results hold.', `text ${how} above: the occurrence commented on`);
+}
+{
+  const y = doc(TEXT);
+  const a = on(y, 'results', 2);
+  y.delete(TEXT.indexOf('Our'), 'Our results hold.\n'.length);
+  eq(where(y, a), { lost: 'gone' }, 'its line deleted: no other occurrence is taken');
+  y.insert(TEXT.indexOf('Our'), 'Our results hold.\n');
+  eq(lineAt(y, where(y, a)), 'Our results hold.', 'and put back by an undo or a revert: found again');
+}
+{
+  const y = doc(TEXT);
+  const a = on(y, 'results', 2);
+  y.insert(TEXT.indexOf('Our results') + 7, 'xx');
+  eq(where(y, a), { lost: 'gone' }, 'typed into: changed');
+}
+{
+  // edits on both sides of it, as close as they get
+  const y = doc(TEXT);
+  const a = on(y, 'results', 2);
+  y.delete(TEXT.indexOf(' hold'), 5); y.insert(TEXT.indexOf(' hold'), 'stand');
+  y.delete(TEXT.indexOf('Our '), 4); y.insert(TEXT.indexOf('Our '), 'All of these');
+  eq(lineAt(y, where(y, a)), 'All of theseresultsstand.', 'text retyped right beside it does not lose it');
+}
+{
+  const rows = '\\begin{tabular}{cc}\n1 & 0 \\\\\n0 & 0 \\\\\n0 & 0 \\\\\n0 & 0 \\\\\n2 & 0 \\\\\n\\end{tabular}\n';
+  const y = doc(rows);
+  const a = on(y, '0 & 0', 2);
+  eq(where(y, a), { from: a.from, to: a.to }, 'a repeated row in an unchanged file: the one commented on');
+  y.insert(0, 'Text above.\n');
+  eq(where(y, a).from, a.from + 12, 'and with text typed above the table');
+  pull(y, y.toString().replace('0 & 0 \\\\\n', ''));
+  eq(where(y, a), { lost: 'unclear' }, 'one of the repeated rows pulled away: nobody can say which');
+}
+{
+  // a pulled paragraph that starts with the commented word
+  const y = doc('Intro.\nThe method works.\n');
+  const a = on(y, 'The method'), word = on(y, 'The');
+  pull(y, 'Intro.\nThe data are old.\nThe method works.\n');
+  eq(lineAt(y, where(y, a)), 'The method works.', 'the comment stays with its sentence');
+  eq(where(y, word), { lost: 'unclear' }, 'one on the shared word alone is not guessed at');
+}
+{
+  // no history (a lost snapshot): the text around it decides
+  const long = `${TEXT}\nA later part of the paper names results only once, in passing.\n`;
+  const y = doc(long);
+  const a = on(y, 'results', 2);
+  const other = doc(`New first line.\n${long.replace('Other work', 'Older work')}`);
+  eq(lineAt(other, where(other, a)), 'Our results hold.', 'found by its surroundings');
+  eq(where(doc(`${TEXT}\n${TEXT}`), on(doc(TEXT), 'results', 2)), { lost: 'unclear' }, 'two places that fit alike: neither');
+  check('lost' in where(doc('Unrelated text. Some results of another kind.\n'), on(doc(TEXT), 'results', 2)), 'the same word in unrelated text is another place');
+}
+// comments from before 1.29: offsets and quote only
+const bare = (from, quote) => ({ from, to: from + quote.length, quote });
+eq(locate(`xx ${TEXT}`, bare(21, 'Other')), { from: 24, to: 29 }, 'one occurrence: that one');
+eq(locate(TEXT, bare(4, 'results')), { lost: 'unclear' }, 'several: the offset does not say which, even when one stands on it');
+eq(locate(TEXT, bare(4, 'gone')), { lost: 'gone' }, 'none');
+eq(locate(TEXT, { from: 0, to: 9000, quote: 'Other work' }), { from: 21, to: 31, partial: true }, 'a cut quote: only its start is known');
+eq(locate(TEXT, { from: 0, to: 0, quote: '' }), { lost: 'gone' }, 'no quote stored');
+{
+  // a long passage: its start and a hash of the whole
+  const passage = Array.from({ length: 300 }, (_, i) => `Sentence ${i} of it.`).join(' ');
+  const y = doc(`${TEXT}${passage}\n`);
+  const full = on(y, passage);
+  const a = { ...full, quote: passage.slice(0, 2000), quoteHash: hashText(passage) };
+  y.insert(0, 'Above. ');
+  eq(where(y, a), { from: TEXT.length + 7, to: TEXT.length + 7 + passage.length }, 'found whole');
+  y.insert(TEXT.length + 7 + 5000, 'x');
+  eq(where(y, a), { lost: 'gone' }, 'changed past the stored start: changed');
+}
+check(on(doc('word '.repeat(5000)), 'word', 2500).before.length === CONTEXT, 'the stored context is bounded');
+{
+  // a common word in a long file, many comments on it: placing them all stays quick
+  const y = doc(Array.from({ length: 12000 }, (_, i) => `Line ${i} says that the value of the run is ${(i * 7919) % 1000}.`).join('\n'));
+  const all = Array.from({ length: 50 }, (_, i) => on(y, 'the', 100 + i * 200));
+  y.insert(0, 'x');
+  const t0 = process.cpuUsage().user;
+  const p = all.map((a) => where(y, a));
+  const ms = (process.cpuUsage().user - t0) / 1000;
+  eq(p.map((x) => x.from), all.map((a) => a.from + 1), 'all right');
+  check(ms < 1500, `50 comments in a 600 KB file placed in ${Math.round(ms)} ms`);
+}
+console.log('anchors: all assertions passed');
