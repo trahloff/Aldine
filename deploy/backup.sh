@@ -107,8 +107,15 @@ if [ -n "$SNAPSHOT" ]; then
       # owner of /secrets (uid 10001 in the unprivileged images).
       chown "$(stat -c %u:%g /secrets)" /snap/secrets/aldine.db
       umask 077
-      tar czf "/backup/$0" -C /snap data secrets
-      chown "$1" "/backup/$0"' "${OUT_FILE}" "${OWNER}"
+      # So does a typeset clearing its own files while tar reads them.
+      for try in 1 2 3; do
+        if tar czf "/backup/$0.partial" -C /snap data secrets; then break; fi
+        [ "$try" = 3 ] && { rm -f "/backup/$0.partial"; exit 1; }
+        sleep 1
+      done
+      chown "$1" "/backup/$0.partial"
+      # Named only when whole: an earlier backup of that name stays until then.
+      mv -f "/backup/$0.partial" "/backup/$0"' "${OUT_FILE}" "${OWNER}"
 else
   docker run --rm \
     -v "${DATA_VOL}":/data:ro \
@@ -116,8 +123,14 @@ else
     -v "${STAGE}":/postgres:ro \
     -v "${OUT_DIR}":/backup \
     "$ALPINE" sh -c 'set -e; umask 077; out="$1" owner="$2"; shift 2
-      tar czf "/backup/$out" -C / "$@"
-      chown "$owner" "/backup/$out"' sh "${OUT_FILE}" "${OWNER}" "${PARTS[@]}"
+      # A file a typeset removes while tar reads it fails tar: try again.
+      for try in 1 2 3; do
+        if tar czf "/backup/$out.partial" -C / "$@"; then break; fi
+        [ "$try" = 3 ] && { rm -f "/backup/$out.partial"; exit 1; }
+        sleep 1
+      done
+      chown "$owner" "/backup/$out.partial"
+      mv -f "/backup/$out.partial" "/backup/$out"' sh "${OUT_FILE}" "${OWNER}" "${PARTS[@]}"
 fi
 
 echo "Backup written: ${OUT_DIR}/${OUT_FILE}"
