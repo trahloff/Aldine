@@ -110,6 +110,11 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   found" until the main document changed or someone used **Typeset from
   scratch**. An image named without its extension was affected too. Documents
   that typeset stay as quick as before.
+- Importing a ZIP keeps the project's own `.gitignore`. It was replaced by
+  Aldine's. Files the ZIP brings are kept in history even if that `.gitignore`
+  names them, as git does for tracked files, and so are they in a duplicate.
+  Typeset output stays out of commits whatever a `.gitignore` says. The same
+  goes for templates and for projects created through the API.
 
 ## [1.28.1] — 2026-12-22
 

@@ -120,9 +120,13 @@ export async function ensureWorktree(id: string, name: string): Promise<string> 
 
 /**
  * Compile output must never enter git history (or get pushed to GitHub). New
- * projects get `.aldine-out/` in their generated .gitignore; this covers
- * pre-existing and GitHub-cloned repos via the shared .git/info/exclude
- * (worktrees read the common dir's exclude file, so one write covers all branches).
+ * projects get `.aldine-out/` in their generated .gitignore; this covers ones
+ * that brought their own, pre-existing and GitHub-cloned repos via the shared
+ * .git/info/exclude (worktrees read the common dir's exclude file, so one
+ * write covers all branches).
+ * A project's .gitignore outranks this file, so one with `!*` would let the
+ * output back in; the .gitignore the compiler puts into each output
+ * directory (keepOutOfGit in apps/compiler/server.js) outranks both.
  */
 function ensureOutputExcluded(id: string): void {
   try {

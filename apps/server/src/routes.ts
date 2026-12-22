@@ -2139,23 +2139,19 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const clash = pathConflict(Object.keys(files));
       if (clash) return fail(400, `The archive uses "${clash}" as both a file and a directory`);
       if (await storageFull(reply, reqUser(req)?.id, reqUser(req), seedBytes(files), 'import')) return;
-      // create with text files seeded; write binaries as buffers afterward
-      const textFiles: Record<string, string> = {};
-      const binFiles: string[] = [];
+      const seed: Record<string, string | Buffer> = {};
       const transcoded: string[] = [];
       for (const [p, data] of Object.entries(files)) {
         // treat as text only if the extension says so AND there's no NUL byte in the head
         const looksBinary = data.subarray(0, 8000).includes(0);
         if (isTextFile(p) && !looksBinary) {
           const decoded = decodeText(data);
-          textFiles[p] = decoded.text;
+          seed[p] = decoded.text;
           if (decoded.transcoded) transcoded.push(p);
-        } else binFiles.push(p);
+        } else seed[p] = data;
       }
-      const meta = await store.createProject(name, textFiles, reqUser(req)?.id);
+      const meta = await store.createProject(name, seed, reqUser(req)?.id);
       created = meta;
-      for (const p of binFiles) store.writeFile(meta.id, 'main', p, files[p]);
-      if (binFiles.length) await gitops.autoCommit(meta.id, 'main', 'aldine: import assets').catch(() => {});
       const root = guessRoot(files);
       // Detection reads the archive bytes, not the transcoded text: the package
       // names it looks for are ASCII either way, and the latexmkrc is never transcoded.

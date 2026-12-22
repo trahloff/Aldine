@@ -156,6 +156,10 @@ export function setRemoteLink(meta: ProjectMeta, link: RemoteLink | null): void 
   delete meta.github;
 }
 
+/** For a project that brings no .gitignore. Typeset output stays out of
+ *  history whatever a project's own says: see ensureOutputExcluded. */
+const DEFAULT_GITIGNORE = '.aldine-out/\n*.aux\n*.log\n*.out\n*.toc\n*.bbl\n*.bcf\n*.blg\n*.synctex.gz\n*.fls\n*.fdb_latexmk\n*.run.xml\n';
+
 /** `files` omitted seeds the default article; `{}` is a blank project (no
  *  files, rootFile '' until the first .tex appears). Keys are normalised like
  *  ZIP entries and may not reach `.git` or `.aldine*`: the initial commit runs
@@ -180,11 +184,20 @@ export async function createProject(name: string, files?: Record<string, string 
       if (typeof content !== 'string' && !Buffer.isBuffer(content)) throw new Error(`content of "${rel}" must be text or bytes`);
       const abs = safeJoin(dir, norm);
       fs.mkdirSync(path.dirname(abs), { recursive: true });
-      fs.writeFileSync(abs, content);
+      writeProjectFile(abs, content);
       written.push(norm);
     }
-    fs.writeFileSync(path.join(dir, '.gitignore'), '.aldine-out/\n*.aux\n*.log\n*.out\n*.toc\n*.bbl\n*.bcf\n*.blg\n*.synctex.gz\n*.fls\n*.fdb_latexmk\n*.run.xml\n');
+    const ignoreFile = path.join(dir, '.gitignore');
+    const ownIgnore = written.includes('.gitignore') ? fs.readFileSync(ignoreFile) : null;
+    writeProjectFile(ignoreFile, DEFAULT_GITIGNORE);
     await g.add(['-A']);
+    if (ownIgnore) {
+      // Second, so that every file that came along is tracked by now: a rule
+      // like `*.pdf` would else keep the figures out of history, the ZIP
+      // download and other branches. As in git, it holds for later files only.
+      writeProjectFile(ignoreFile, ownIgnore);
+      await g.add(['-A']);
+    }
     await g.commit('Initial commit');
   } catch (err) {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -251,6 +264,10 @@ export async function copyProject(source: ProjectMeta, name: string, ownerId?: s
     fs.cpSync(from, dir, { recursive: true, filter: copied });
     const g = await initRepo(dir);
     await g.add(['-A']);
+    // Files the source tracks although its .gitignore names them.
+    const kept = (await git(from).raw(['ls-files', '-z', '--cached', '--ignored', '--exclude-standard'])).split('\0')
+      .filter((f) => f && fs.existsSync(path.join(dir, f)));
+    for (let i = 0; i < kept.length; i += 500) await g.raw(['--literal-pathspecs', 'add', '-f', '--', ...kept.slice(i, i + 500)]);
     await g.raw(['commit', '--allow-empty', '-m', 'Initial commit']);
   } catch (err) {
     fs.rmSync(dir, { recursive: true, force: true });

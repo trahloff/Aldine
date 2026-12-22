@@ -1756,8 +1756,8 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       // from a skeleton; the model should say so rather than the call failing.
       return ok({
         id: meta.id, name: meta.name, rootFile: meta.rootFile, engine: meta.engine, deepLink: `${base}/p/${meta.id}`,
-        // The seed, not the tree: the .gitignore is Aldine's, not the template's.
-        files: store.listFiles(meta.id, 'main').filter((f) => f.type === 'file' && f.path !== '.gitignore').map((f) => f.path),
+        // The seed, not the tree: the .gitignore is Aldine's unless the template has one.
+        files: store.listFiles(meta.id, 'main').filter((f) => f.type === 'file' && (f.path !== '.gitignore' || seed?.['.gitignore'] !== undefined)).map((f) => f.path),
         contentVersion: contentVersion(meta.id, 'main'),
         ...(resolved?.venueKit ? { venueKit: resolved.venueKit } : {}),
         ...(await echo(meta.id, 'main')),

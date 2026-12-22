@@ -590,6 +590,23 @@ async function cleanOutput(absDir, rootDir) {
   fs.rmSync(outAbs, { recursive: true, force: true });
 }
 
+/**
+ * Git takes the .gitignore nearest to a file, so one inside the output
+ * directory keeps typeset output out of every commit, whatever the project's
+ * own say (`!*`). Not through a link: .aldine-out may be one to a source
+ * folder, whose files it would hide.
+ */
+function keepOutOfGit(outAbs) {
+  const file = path.join(outAbs, '.gitignore');
+  try {
+    if (!fs.lstatSync(outAbs).isDirectory()) return;
+    const st = fs.lstatSync(file, { throwIfNoEntry: false });
+    if (st && st.isFile() && fs.readFileSync(file, 'utf8') === '*\n') return;
+    fs.rmSync(file, { recursive: true, force: true });
+    fs.writeFileSync(file, '*\n', { flag: 'wx' });
+  } catch { /* typesetting does not depend on it */ }
+}
+
 const outsideLink = (link) => `Cannot typeset: ${link} is a symbolic link to a path outside the project. Delete it from the project's repository and pull, then typeset again.`;
 
 async function compileInner(body, job) {
@@ -610,6 +627,7 @@ async function compileInner(body, job) {
   const rootDir = path.dirname(rootFile); // '.' when the root is top-level
   if (body.clean === true) await cleanOutput(absDir, rootDir);
   fs.mkdirSync(path.join(absDir, rootDir, OUT_SUBDIR), { recursive: true });
+  keepOutOfGit(path.join(absDir, rootDir, OUT_SUBDIR));
 
   const engineFlag = engine === 'xelatex' ? '-pdfxe' : engine === 'lualatex' ? '-pdflua' : '-pdf';
   const mkArgs = (force, withFormat = usingFormat) => [
