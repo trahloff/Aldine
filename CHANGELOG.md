@@ -105,6 +105,11 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   left behind and the document stopped typesetting. The same goes for a
   `\title`, `\author` or frame title. A cut, Vim's delete and some input
   methods still leave the heading's brace open, as before.
+- **Typeset** notices a package, class, font, image, `.bst` or `.bib` that was
+  added after a typeset failed on it. It went on reporting "File `x.sty' not
+  found" until the main document changed or someone used **Typeset from
+  scratch**. An image named without its extension was affected too. Documents
+  that typeset stay as quick as before.
 
 ## [1.28.1] — 2026-12-22
 

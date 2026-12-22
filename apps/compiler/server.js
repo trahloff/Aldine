@@ -301,6 +301,37 @@ function latexmkFailure(out) {
   return items.map((message) => ({ type: 'error', line: null, message: `Typesetting failed: ${message}` }));
 }
 
+// How the engines, LaTeX, fontspec, babel, TikZ and biblatex word a file, font or style they did not find.
+const NOT_FOUND = /\bnot found\b|\bnot loadable\b|\bdid not find\b|\b(?:cannot|can't|could not|couldn't|unable to) (?:be )?(?:find|found|open|load|loaded)\b/i;
+
+/** Whether an error in the engine's log is about something it could not find.
+ *  Packages say so on the lines below the error, up to TeX's "l.<n>". */
+function missingInLog(log) {
+  const lines = log.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    if (!lines[i].startsWith('!') && !/^[^:\s][^:]*\.\w+:\d+: /.test(lines[i])) continue;
+    for (let j = i; j < Math.min(i + 12, lines.length) && !/^l\.\d/.test(lines[j]); j++) {
+      if (NOT_FOUND.test(lines[j])) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * The .bib and .bst names the bibliography waits for: the .bib files for
+ * whose sake latexmk held bibtex or biber back, and, when an earlier
+ * bibtex/biber failure still stands, those its log says it could not open.
+ */
+function missingBibFiles(out, bibLog) {
+  const names = [];
+  const held = out.match(/only to use bibtex\/biber if all \.bib files exist,\s*but the following didn't:\n((?:[ \t]+\S.*\n?)+)/);
+  if (held) names.push(...held[1].split('\n').map((l) => l.trim()));
+  if (/\b(bibtex|biber)\b[^\n]*gave an error in previous/i.test(out)) {
+    for (const m of bibLog.matchAll(/^I couldn't open (?:style|database) file (.+)$|\bERROR - Cannot find '([^'\n]+)'/gm)) names.push((m[1] || m[2]).trim());
+  }
+  return [...new Set(names)].filter((n) => /\.(bib|bst)$/i.test(n) && !n.startsWith('-')).slice(0, 50);
+}
+
 /** End a child and everything it started (it leads its own process group). */
 function killGroup(child) {
   try { process.kill(-child.pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch {} }
@@ -664,6 +695,24 @@ async function compileInner(body, job) {
     // latexmk believed everything was current but the PDF is gone (cleaned
     // output dir / stale state) — force a real rebuild.
     ({ code, out, timedOut } = await latexmk(true));
+  }
+  // latexmk repeats a failure until a file it knows of changes. A package, a
+  // font or an image that has been installed since, or that was asked for
+  // without its extension, is none: it stays missing until the engine looks
+  // again. xdvipdfmx leaves no log to tell its reason by, which is mostly a font.
+  const repeated = out.match(/^\s*(pdflatex|xelatex|lualatex|xdvipdfmx)\b[^\n]*gave an error in previous/im);
+  if (!timedOut && !job.stopped && repeated && (repeated[1] === 'xdvipdfmx' || missingInLog(readLog('')))) {
+    ({ code, out, timedOut } = await latexmk(true));
+  } else if (!draft && !timedOut && !job.stopped) {
+    // The bibliography is looked up here first: these documents mostly
+    // typeset, and must stay as quick as any while the file is still missing.
+    let bibLog = '';
+    try { bibLog = fs.readFileSync(path.join(outAbs, `${base}.blg`), 'utf8'); } catch { /* bibtex has not run */ }
+    const names = missingBibFiles(out, bibLog);
+    if (names.length) {
+      const found = await run(...sandbox.command('kpsewhich', names, { write: [absDir, ...(job.runDir ? [job.runDir] : [])] }), { ...runOpts, cwd: path.join(absDir, rootDir) }, 10_000, job);
+      if (found.out.split('\n').some((l) => /\.(bib|bst)$/i.test(l.trim())) && !job.stopped) ({ code, out, timedOut } = await latexmk(true));
+    }
   }
   // Stale-aux recovery: if the package set changed (e.g. dropping biblatex),
   // leftover .aux/.bcf artifacts make an otherwise-valid document fail with an
