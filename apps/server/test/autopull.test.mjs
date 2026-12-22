@@ -319,6 +319,38 @@ for (const crlf of [false, true]) {
   await a.close();
 }
 
+// ---- every typing pause is a commit: many of them stay cheap, and a conflict adds none ----
+{
+  const p = await linked({ 'main.tex': paper }, { autopull: true, autopush: true });
+  const a = await tab(p, 'main.tex');
+  const merges = () => Number(git(p.work, 'rev-list', '--count', '--merges', 'main'));
+  const pause = async (word) => { a.type(0, `${word} `); collab.flushBranchDocs(p.id, 'main'); await gitops.autosave(p.id, 'main'); };
+  for (let i = 0; i < 40; i++) {
+    await pause(`c${i}`);
+    if (i === 10 || i === 25) p.push({ 'main.tex': append(`OUT${i}`, 20) });
+    autopull.autopullTick();
+  }
+  autopush.scheduleAutopush(p.id);
+  check(await until(async () => { await tick(p.id); return a.read().includes('OUT10') && a.read().includes('OUT25') && p.head() === p.hostHead(); }), 'both sides end level after 40 commits');
+  check([...Array(40).keys()].every((i) => p.host('main.tex').split(`c${i} `).length === 2), 'every one of them is on the host');
+  check(merges() <= 2, `a merge per outside push at most, not per commit (${merges()})`);
+
+  await store.writeMeta({ ...(await store.readMeta(p.id)), autopush: false });
+  await pause('mine');
+  p.push({ 'main.tex': (t) => t.replace(/^.*Line 0 of/, 'THEIRS Line 0 of') });
+  await tick(p.id);
+  const told = autopull.autopullStatus(p.id).paused;
+  eq(told?.reason, 'conflict', 'the same line on both sides pauses');
+  const branches = git(p.work, 'branch', '--list'), theirs = p.hostHead();
+  const before = Number(git(p.work, 'rev-list', '--count', 'main'));
+  for (let i = 0; i < 10; i++) { await pause(`d${i}`); await autopull.pullNow(p.id); }
+  eq(Number(git(p.work, 'rev-list', '--count', 'main')) - before, 10, 'ten pauses in a conflict are ten commits, none from autopull');
+  eq([git(p.work, 'branch', '--list'), p.hostHead()], [branches, theirs], 'no branch is made and the host is as it was');
+  check(a.read().startsWith('d9 d8 ') && !a.read().includes('THEIRS'), 'the text stays where people write it');
+  eq(autopull.autopullStatus(p.id).paused.id, told.id, 'and it is still the one occasion that was told');
+  await a.close();
+}
+
 // ---- the branch is switched while a pull waits ----
 {
   const p = await linked({ 'main.tex': paper }, { autopull: true });
