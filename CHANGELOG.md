@@ -7,6 +7,12 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ## [Unreleased]
 
+### Fixed
+- Stopping or updating the server no longer waits for open tabs. With one open
+  it kept running until it was killed, and what was typed in the last seconds
+  before that could be lost although it said Saved. Now it saves, disconnects
+  the tabs and stops; a tab reconnects by itself and sends the rest.
+
 ## [1.28.1] — 2026-12-22
 
 ### Changed
