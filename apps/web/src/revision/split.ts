@@ -354,7 +354,9 @@ function prefixes(groups: Group[]): string[] {
  * The number of every point, by block key: the one a person typed, else the
  * reviewer's own (R1.3 for "3."), else counted. The reviewer's are used only
  * when all of that reviewer's points have one and no two are the same, so a
- * list that starts again under "Minor" is counted through instead.
+ * list that starts again under "Minor" is counted through instead. A typed
+ * number that is also a reviewer's own gives two the same (duplicateIds): the
+ * other point must not change its number unseen.
  */
 export function pointIds(groups: Group[]): Map<number, string> {
   const ids = new Map<number, string>();
@@ -374,7 +376,7 @@ export function pointIds(groups: Group[]): Map<number, string> {
     points.forEach((b, i) => {
       if (b.id) { ids.set(b.key, b.id); n++; return; }
       let id = theirs ? `${prefix}.${labels[i]}` : '';
-      if (!id || taken.has(id)) do { id = `${prefix}.${++n}`; } while (taken.has(id));
+      if (!id) do { id = `${prefix}.${++n}`; } while (taken.has(id));
       taken.add(id);
       ids.set(b.key, id);
     });

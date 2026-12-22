@@ -68,6 +68,8 @@ describe('point numbers', () => {
   it('keep the one a person typed and work around it', () => {
     const groups = setId(splitReviews('Reviewer 1\n\nfirst paragraph\n\nsecond paragraph'), 0, 0, 'R1.2');
     expect([...pointIds(groups).values()]).toEqual(['R1.2', 'R1.3']);
+    const own = splitReviews('Reviewer 1\n\n1. One.\n2. Two.');
+    expect([...pointIds(setId(own, 0, 1, 'R1.1')).values()]).toEqual(['R1.1', 'R1.1']);
     expect(duplicateIds(pointIds(setId(groups, 0, 1, 'R1.2')))).toEqual(new Set(['R1.2']));
   });
 });
