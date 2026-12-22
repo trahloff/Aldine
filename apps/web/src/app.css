@@ -268,6 +268,9 @@ select.input {
 }
 .menu--floating:focus { outline: none; }
 .menu--floating[data-instant] { animation: none; }
+/* theme.css's 0.01ms transition would keep a menu's visibility at "hidden" for
+   the frame in which Menu.tsx gives it focus, which then goes nowhere */
+@media (prefers-reduced-motion: reduce) { .menu--floating, .menu--floating * { transition: none !important; } }
 .menu--floating .menu__item { -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 .menu--floating .menu__item:focus { background: var(--accent-fill); color: var(--on-accent); outline: none; }
 .menu--floating .menu__item--open { background: var(--bg-active); }
@@ -1574,7 +1577,7 @@ a.settings-row__value { color: var(--accent-text); }
 /* A phone has no room for a 300px panel hanging from the pill: it spans the
    screen under the toolbar, above the sidebar overlay and its scrim. */
 .editor-shell--phone .branch { position: static; }
-.editor-shell--phone .branch-menu { top: calc(100% + 4px); left: 8px; right: 8px; width: auto; max-height: 70dvh; overflow-y: auto; }
+.editor-shell--phone .branch-menu { top: calc(100% + 4px); left: max(var(--space-2), var(--safe-l)); right: max(var(--space-2), var(--safe-r)); width: auto; max-height: 70dvh; overflow-y: auto; }
 
 .presence { display: flex; align-items: center; padding: 2px; }
 button.presence__avatar { padding: 0; cursor: pointer; font-family: inherit; position: relative; }

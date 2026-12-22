@@ -118,6 +118,26 @@ test.describe('a phone held sideways, 844 x 390', () => {
     }
   });
 
+  test("a linked project's branch menu keeps clear of the notch", async ({ page, request }) => {
+    const id = await project(request, 'Notch Linked', doc());
+    try {
+      await quiet(page, id);
+      await notch(page);
+      await page.route(`**/api/projects/${id}`, async (route) => {
+        if (route.request().method() !== 'GET') return route.continue();
+        const res = await route.fetch();
+        const remote = { provider: 'gitlab', fullName: 'grp/paper', owner: 'grp', repo: 'paper', remoteBranch: 'main', cloneUrl: 'https://gitlab.example/grp/paper.git' };
+        await route.fulfill({ response: res, json: { ...(await res.json()), remote } });
+      });
+      await openProject(page, id);
+      await phoneMore(page, 'more-branches', 'tap');
+      await expect(page.getByTestId('branch-list')).toContainText('grp/paper');
+      await clear(page, '[data-testid="branch-list"]');
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
   test('Home and its dialogs keep clear of the notch', async ({ page, request }) => {
     const id = await project(request, 'Notch Home', doc());
     try {

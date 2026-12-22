@@ -24,6 +24,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   out of sight. Other plugin buttons and commands that show a panel, such as
   **Open Zotero**, open it on a phone too.
 - A long Problems list no longer makes the whole page scroll.
+- With reduced motion switched on, the branch menu and Typeset options take
+  focus when opened from the keyboard, and Escape closes them.
 - On a phone a notification and an open sheet or dialog no longer cover each
   other: the notification is at the top and the dialog makes room for it.
 - The PDF status shows its whole focus ring, and short of room it drops
