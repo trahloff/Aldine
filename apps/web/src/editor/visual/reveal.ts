@@ -1,6 +1,7 @@
 import { EditorState, StateEffect, StateField } from '@codemirror/state';
 import { syntaxTree } from '@codemirror/language';
 import type { SyntaxNode, Tree } from '@lezer/common';
+import { remote } from './remoteChange';
 import { resultKey } from './resultCommand';
 import { carryStructure, ctrlSeq, preambleInfo, strictLineAt } from './structure';
 
@@ -117,12 +118,51 @@ function headingTailAt(state: EditorState, tree: Tree, pos: number): RevealRange
   return hit;
 }
 
+/**
+ * Where the caret stands right after a `\` or `{` the person has just typed;
+ * -1 once it moved or the person changed anything else.
+ */
+const typedOpener = StateField.define<number>({
+  create: () => -1,
+  update(value, tr) {
+    const { main } = tr.state.selection;
+    if (!main.empty) return -1;
+    if (tr.docChanged && !remote(tr)) {
+      let typed = false;
+      if (tr.isUserEvent('input.type') && /[\\{]/.test(tr.state.doc.sliceString(main.head - 1, main.head))) {
+        tr.changes.iterChanges((_fA, _tA, from, to) => { if (from < main.head && main.head <= to) typed = true; });
+      }
+      return typed ? main.head : -1;
+    }
+    return value >= 0 && tr.changes.mapPos(value, -1) === main.head ? main.head : -1;
+  },
+});
+
+/**
+ * The escape a `\` or `{` typed at `pos` made with what stands after it: the
+ * `}` closeBrackets added turns `\` into `\}`, and its pair `\ldots` into
+ * `\ldots{}`. Visual draws these as one character, an atomic range that would
+ * throw the next letter typed past its end.
+ */
+function typedEscapeAt(state: EditorState, node: SyntaxNode, pos: number): RevealRange | null {
+  let cmd: SyntaxNode | null = node;
+  while (cmd && cmd.name !== 'UnknownCommand') cmd = cmd.parent;
+  const name = cmd && (cmd.getChild('CtrlSym') ?? cmd.getChild('CtrlSeq'));
+  if (!name || pos <= name.from) return null;
+  const to = state.doc.sliceString(name.to, name.to + 2) === '{}' ? name.to + 2 : name.to;
+  return pos < to ? { from: name.from, to } : null;
+}
+
 function pushUnique(out: RevealRange[], r: RevealRange | null) {
   if (r && !out.some((o) => o.from === r.from && o.to === r.to)) out.push(r);
 }
 
 function revealAt(state: EditorState, tree: Tree, pos: number, caret: boolean, out: RevealRange[]) {
-  for (const side of [-1, 1] as const) pushUnique(out, unitAt(state, tree, tree.resolveInner(pos, side), pos, caret));
+  for (const side of [-1, 1] as const) {
+    const node = tree.resolveInner(pos, side);
+    pushUnique(out, unitAt(state, tree, node, pos, caret));
+    if (caret && pos === state.field(typedOpener, false)) pushUnique(out, typedEscapeAt(state, node, pos));
+  }
   pushUnique(out, headingTailAt(state, tree, pos));
   strictLines(state, tree, pos, out);
   if (!caret) return;
@@ -219,6 +259,7 @@ export const revealField = StateField.define<RevealState>({
     if (!tr.docChanged && open === value.preambleOpen && sameRanges(ranges, value.ranges)) return value;
     return { ranges, preambleOpen: open };
   },
+  provide: () => typedOpener,
 });
 
 export function intersectsReveal(reveals: readonly RevealRange[], from: number, to: number): boolean {
