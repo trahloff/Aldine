@@ -12,10 +12,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   publisher's class and sample again instead of a bare skeleton. Both
   publishers renamed files in their ZIP this month. Aldine now recognises
   the names they date (`template_ACS_2027.tex`, `OD-TwoColumn (Nov 2026)`),
-  so next year's edition does not break the tiles again. Wiley also changed
-  its Chicago bibliography style and sample bibliography; the repairs Aldine
-  made to the old files do not apply to the new ones, which are used as
-  Wiley ships them.
+  so next year's edition does not break the tiles again. Wiley also repaired
+  most of its Chicago bibliography style; Aldine now removes only the five
+  functions the new file still defines twice.
 - When a publisher's kit cannot be used, the message says why (the publisher
   did not answer, or has changed the kit and what the archive holds now),
   stays until you dismiss it, and has a button to the publisher's kit page.
