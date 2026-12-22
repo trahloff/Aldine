@@ -214,7 +214,13 @@ export default function NewProjectSheet({ onClose, template: preselected, provis
     try {
       const p = await api.createProject(projectName, undefined, templateToPost(all, effective), namespace);
       if (p.venueKit && !p.venueKit.ok) {
-        toast(`Could not download the ${p.venueKit.name} kit from ${p.venueKit.host}. The project was created from a skeleton; README-venue.md says where to get the kit.`, 'error');
+        const { name: venue, reason, homepage } = p.venueKit;
+        toast(
+          `Could not use the ${venue} kit: ${reason}. The project was created from a skeleton without the venue's class; README-venue.md says how to add the kit yourself.`,
+          'error',
+          // Sticky: the editor opens over it, and the kit is still to be fetched.
+          { label: 'Open kit page', onClick: () => window.open(homepage, '_blank', 'noopener'), testId: 'venue-kit-page', sticky: true },
+        );
       }
       // Provisioning never blocks the project: a failure is a warning and the
       // editor offers a retry.
