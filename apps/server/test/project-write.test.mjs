@@ -16,6 +16,7 @@ const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-projec
 process.env.DATA_DIR = path.join(tmp, 'data');
 process.env.META_DIR = path.join(tmp, 'meta');
 process.env.CACHE_DIR = path.join(tmp, 'cache');
+process.env.ALDINE_SEARCH_MS = '60000'; // the search limit is not what is tested
 for (const k of ['AUTH_ENABLED', 'DATABASE_URL', 'REDIS_URL']) delete process.env[k];
 
 const pending = path.join(process.env.DATA_DIR, '.pending-writes');
