@@ -3,12 +3,12 @@ import { test, expect } from '../fixtures';
 /**
  * Account settings has a fixed header with a close button. The close is
  * always there, even while a new token is shown (Escape and a click outside
- * are what that guards). On a phone the sheet has no action row at its
- * bottom edge, so toasts stay at the bottom, under the pane's content.
+ * are what that guards). On a phone toasts go above the sheet, which leaves
+ * them the room, so neither covers the other.
  */
 const uniq = () => `u${Date.now()}${Math.floor(Math.random() * 1000)}@test.com`;
 
-test('Account settings on a phone: a list of panes, toasts at the bottom, and the close works with a token on show', async ({ browser }) => {
+test('Account settings on a phone: a list of panes, toasts above the sheet, and the close works with a token on show', async ({ browser }) => {
   const ctx = await browser.newContext({
     viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
     extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.126' },
@@ -46,11 +46,15 @@ test('Account settings on a phone: a list of panes, toasts at the bottom, and th
   await page.getByTestId('agent-token-submit').click();
   await expect(page.getByTestId('agent-token-value')).toBeVisible();
 
-  // with no action row in the sheet, a toast keeps to the bottom edge
+  // the toast is above the sheet and covers none of it
   await page.getByTestId('agent-token-copy').click();
   const toast = page.locator('.toast').first();
   await expect(toast).toBeVisible();
-  await expect.poll(async () => (await toast.boundingBox())!.y).toBeGreaterThan(844 / 2);
+  await expect(async () => {
+    const t = (await toast.boundingBox())!;
+    expect(t.y).toBeGreaterThanOrEqual(0);
+    expect(t.y + t.height).toBeLessThanOrEqual((await settings.boundingBox())!.y);
+  }).toPass({ timeout: 10_000 });
 
   // Escape leaves a token on show up; the header close is there and closes it
   await page.keyboard.press('Escape');
