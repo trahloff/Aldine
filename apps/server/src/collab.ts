@@ -9,6 +9,7 @@ import { config } from './config.js';
 import { autosave, ensureWorktree, registerAttributedPaths, pendingAttributionKeys, commitAgentWriteHeld, AGENT_COMMIT_AUTHOR, noteWriters, type Writer } from './gitops.js';
 import { safeJoin, debouncePerKey, importPath, isHiddenPath } from './util.js';
 import { replaceFileDurable } from './durable.js';
+import { writeProjectFile } from './projectwrite.js';
 import { keepDocState, keptPaths, takeDocState } from './keptDocs.js';
 import { AUTH_ENABLED, TOKEN_PREFIX, onCredentialsEnded, userFromRequest, userFromToken } from './auth.js';
 import { canAccess, canEdit } from './authz.js';
@@ -472,7 +473,7 @@ export function writeDocToDisk(name: string, document: Y.Doc): void {
   const hash = sha1(text);
   if (lastWritten.get(name) === hash) return;
   fs.mkdirSync(path.dirname(abs), { recursive: true });
-  fs.writeFileSync(abs, text);
+  writeProjectFile(abs, text);
   lastWritten.set(name, hash);
   for (const w of typed?.values() ?? []) noteWriters(projectId, branch, [filePath], w);
   markPathsChanged(projectId, branch, [filePath]);

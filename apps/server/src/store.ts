@@ -10,6 +10,7 @@ import type { ProjectMeta, ProjectVisit, ProjectOpen, RemoteLink, Invitation } f
 import { normalizeMeta } from './sharelinks.js';
 import { forgetProjectStorage, noteStorageChanged } from './storage.js';
 import { forgetProjectKeptDocs } from './keptDocs.js';
+import { writeProjectFile } from './projectwrite.js';
 
 export type { ProjectMeta, ProjectVisit, ProjectOpen, RemoteLink, Invitation } from './db/types.js';
 
@@ -376,7 +377,7 @@ function entryPath(base: string, rel: string): string {
 export function writeFile(id: string, branch: string, rel: string, content: string | Buffer): void {
   const abs = entryPath(branchDir(id, branch), rel);
   fs.mkdirSync(path.dirname(abs), { recursive: true });
-  fs.writeFileSync(abs, content);
+  writeProjectFile(abs, content);
   noteStorageChanged(id);
 }
 

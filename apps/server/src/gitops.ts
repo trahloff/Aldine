@@ -13,6 +13,7 @@ import { forgetBranchKeptDocs } from './keptDocs.js';
 import { assertGitSafe, gitHardeningArgs } from './gitguard.js';
 import { stripAttestation } from './attestation.js';
 import { gitTransportConfig } from './remote-types.js';
+import { writeProjectFile } from './projectwrite.js';
 
 export interface BranchInfo { name: string; current?: boolean; head: string; message: string; date: string }
 
@@ -130,7 +131,9 @@ function ensureOutputExcluded(id: string): void {
     let cur = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
     // '.papyr-out/' is the pre-rename output dir — keep excluding it so
     // projects created before the Aldine rename never re-track old output.
-    const missing = ['.aldine-out/', '.papyr-out/'].filter((d) => !cur.split('\n').includes(d));
+    // '.nfs*': an NFS client keeps a replaced file under such a name for as
+    // long as another process, a typeset for example, has it open.
+    const missing = ['.aldine-out/', '.papyr-out/', '.nfs*'].filter((d) => !cur.split('\n').includes(d));
     if (missing.length) {
       fs.mkdirSync(info, { recursive: true });
       cur += (cur && !cur.endsWith('\n') ? '\n' : '') + missing.join('\n') + '\n';
@@ -440,7 +443,7 @@ export async function commitSnapshotHeld(id: string, branch: string, files: File
   const dir = await ensureWorktree(id, branch);
   const head = await gitPlumb(dir, ['rev-parse', '--verify', '--quiet', 'HEAD']).then((h) => h.trim(), () => '');
   if (!head) {
-    for (const f of files) { const abs = path.join(dir, f.path); fs.mkdirSync(path.dirname(abs), { recursive: true }); fs.writeFileSync(abs, f.content); }
+    for (const f of files) { const abs = path.join(dir, f.path); fs.mkdirSync(path.dirname(abs), { recursive: true }); writeProjectFile(abs, f.content); }
     return commitPathsHeld(id, branch, files.map((f) => f.path), message, author);
   }
   // Mode and blob per path as HEAD has them: the mode is kept (a 100755 must
