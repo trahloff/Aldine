@@ -21,8 +21,11 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   your own) are current: the other document, and any it reads from, is typeset
   first. When its numbers change later, the PDF you see says that it may be out
   of date. If the other one has errors or is in another folder, a warning says
-  that its numbers may be wrong or missing. A main document that reads from
-  another one gets a warning when that one changed after its last typeset.
+  that its numbers may be wrong or missing. Numbers that Aldine cannot show to
+  be current always come with a warning that says what to do, for example when
+  the other document was renamed or deleted, or when both `\include` the same
+  chapter. A main document that reads from another one gets a warning when
+  that one changed after its last typeset.
 - Agent API: `compile` and `get_pdf_url` take `root_file`, a document to use
   instead of the main one.
 

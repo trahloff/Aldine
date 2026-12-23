@@ -41,8 +41,9 @@ function leave(root, rootFile) {
   const wanted = (reads.get(rootFile) ?? []).map((n) => `.aldine-out/${n}.aux`);
   const found = wanted.filter((f) => fs.existsSync(path.join(dir, f)));
   fs.writeFileSync(out('aux'), `\\relax\n${typeof labels.get(rootFile) === 'function' ? labels.get(rootFile)() : labels.get(rootFile) ?? ''}\n\\gdef\\run{${Math.random()}}\n`);
-  fs.writeFileSync(out('fls'), [`PWD ${dir}`, `INPUT ${base}.tex`, ...found.map((f) => `INPUT ${f}`), `INPUT .aldine-out/${base}.aux`, ''].join('\n'));
+  fs.writeFileSync(out('fls'), [`PWD ${dir}`, `INPUT ${base}.tex`, ...(wanted.length ? ['INPUT /texlive/xr-hyper.sty'] : []), ...found.map((f) => `INPUT ${f}`), `INPUT .aldine-out/${base}.aux`, ''].join('\n'));
   fs.writeFileSync(out('fdb_latexmk'), [`${base}.tex`, ...found].map((f) => `  "${f}" 1.5 ${fs.statSync(path.join(dir, f)).size} ${crypto.createHash('md5').update(fs.readFileSync(path.join(dir, f))).digest('hex')} ""\n`).join(''));
+  fs.writeFileSync(out('log'), 'log');
   return wanted.filter((f) => !found.includes(f)).map((f) => `No file ${path.basename(f)}\n`).join('');
 }
 /** Root file → what its next run answers instead of a clean one. */
@@ -206,8 +207,8 @@ try {
   labels.set('main.tex', '\\newlabel{a}{{1}{2}}\n\\@input{chap.aux}');
   await run({ rootFile: 'cover.tex' });
   eq([old('response.tex'), old('cover.tex')], [true, false], 'new labels make the letter old that has not read them');
-  const { readsOnDisk, labelsHash, documentsRead } = await import('../src/auxfiles.ts');
-  const oldOnDisk = async (doc) => (await readsOnDisk(dir, doc)).some((d) => d.changed);
+  const { readsOldLabels, labelsHash, documentsRead } = await import('../src/auxfiles.ts');
+  const oldOnDisk = (doc) => readsOldLabels(dir, doc);
   const dir = store.branchDir(q.id, 'main');
   eq([await oldOnDisk('response.tex'), await oldOnDisk('cover.tex')], [true, false], 'which the files say as well, without this server\'s memory');
   await run({ rootFile: 'response.tex' });
@@ -265,6 +266,42 @@ try {
   edit('b');
   check(/numbers from a\.tex may be old/.test((await ask('main')).errors[0]?.message), 'the main document itself warns of what changed two documents away');
 
+  // ---- whatever .aux file is read and not known to be current has a note ----
+  setGraph({ main: [], a: ['main'], b: [], c: [], d: [] });
+  reset();
+  await ask('a');
+  store.renameFile(g.id, 'main', 'main.tex', 'paper.tex');
+  for (const clean of [false, true]) {
+    const r = (await app.inject({ method: 'POST', url: `/api/projects/${g.id}/compile`, payload: { branch: 'main', rootFile: 'a.tex', clean } })).json();
+    check(/numbers from main\.tex are old: the file is gone/.test(r.errors[0]?.message), `the paper was renamed, its .aux is still read${clean ? ', from scratch too' : ''} (${JSON.stringify(r.errors)})`);
+  }
+  store.renameFile(g.id, 'main', 'paper.tex', 'main.tex');
+  edit('main');
+  eq((await ask('a')).errors, [], 'back under its name it is typeset and current');
+
+  store.writeFile(g.id, 'main', 'pre.tex', '\\documentclass{article}');
+  const inputClass = () => { version.main = ++edits; store.writeFile(g.id, 'main', 'main.tex', `\\input{pre}\n% ${edits}\n\\begin{document}\\end{document}`); };
+  inputClass();
+  await ask('main');
+  await ask('a');
+  inputClass();
+  eq((await ask('a')).errors, [], 'a paper with its \\documentclass in another file is brought up to date');
+  eq(aux('a'), truth('a'), 'though only the run shows it');
+  edit('main');
+
+  labels.set('main.tex', () => `\\newlabel{n}{main${version.main}()}\n${Array.from({ length: 600 }, (_, i) => `\\@input{ch${i}.aux}`).join('\n')}`);
+  await ask('a');
+  edit('main');
+  check((await ask('a')).errors.some((e) => /may be old/.test(e.message)), 'a paper with more .aux files than are compared has a note');
+
+  store.writeFile(g.id, 'main', 'chap.tex', 'A chapter.');
+  setGraph({ main: [], a: ['main'], b: [], c: ['chap'], d: [] });
+  labels.set('main.tex', '\\newlabel{n}{x}\n\\@input{chap.aux}');
+  labels.set('a.tex', () => { fs.writeFileSync(path.join(gdir, '.aldine-out', 'chap.aux'), `\\newlabel{c}{${Math.random()}}`); return '\\@input{chap.aux}'; });
+  check(/may be wrong in chap\.tex: a\.tex includes it too.*use \\input/.test((await ask('a')).errors[0]?.message), 'a chapter in both says how to end that');
+  check(/numbers from chap\.tex may be old: it is not typeset on its own/.test((await ask('c')).errors[0]?.message), 'a chapter named instead of its document is said to be that');
+  store.deleteFile(g.id, 'main', 'chap.tex');
+
   // ---- any graph: a request ends, and a number that may be old has a note ----
   let seed = 7;
   const random = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; };
@@ -294,7 +331,7 @@ try {
   const out = path.join(gdir, '.aldine-out');
   fs.writeFileSync(path.join(out, 'a.aux'), Array.from({ length: 100_000 }, (_, i) => `\\@input{x${i}.aux}\n`).join(''));
   fs.writeFileSync(path.join(out, 'b.aux'), '\\@input{\n'.repeat(200_000));
-  fs.writeFileSync(path.join(out, 'c.fls'), `PWD ${gdir}\n${Array.from({ length: 100_000 }, (_, i) => `INPUT .aldine-out/y${i}.aux\n`).join('')}`);
+  fs.writeFileSync(path.join(out, 'c.fls'), `PWD ${gdir}\nINPUT xr.sty\n${Array.from({ length: 100_000 }, (_, i) => `INPUT .aldine-out/y${i}.aux\n`).join('')}`);
   let longest = 0;
   let last = performance.now();
   const beat = setInterval(() => { const t = performance.now(); longest = Math.max(longest, t - last); last = t; }, 5);
@@ -304,7 +341,7 @@ try {
   await new Promise((res) => setTimeout(res, 20));
   clearInterval(beat);
   check(took < 60_000 && longest < 1000, `an .aux with 100,000 inputs takes ${Math.round(took)} ms and holds the server up for ${Math.round(longest)} ms at most`);
-  check(await labelsHash(gdir, 'a.tex') !== await labelsHash(gdir, 'a.tex'), 'and numbers that could not be compared count as changed');
+  eq([await labelsHash(gdir, 'a.tex'), (await documentsRead(gdir, 'c.tex')).complete], [null, false], 'and says that it did not read everything');
   const slow = performance.now();
   externalDocuments('x.tex', (f) => (f === 'x.tex' ? '\\externaldocument['.repeat(50_000) : null));
   externalDocuments('x.tex', (f) => (f === 'x.tex' ? Array.from({ length: 50_000 }, (_, i) => `\\externaldocument{n${i}}`).join('') : null));

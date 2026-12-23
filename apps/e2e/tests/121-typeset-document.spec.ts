@@ -229,6 +229,40 @@ test.describe('typesetting a document that is not the main one', () => {
     }
   });
 
+  test('numbers of a renamed paper come with a warning, those of a paper whose class is in another file are current', async ({ page, request }) => {
+    const MACRO = RESPONSE.replace('\\externaldocument[ms:]{main}', '\\newcommand\\paper[1]{\\externaldocument[ms:]{#1}}\\paper{main}');
+    const LONGER = PAPER.replace('starts here.', 'starts here.\n\nOne more paragraph.');
+    const viaInput = (paper: string) => paper.replace('\\documentclass{article}', '\\input{class}');
+    const id = await project(request, 'Renamed paper', { 'main.tex': viaInput(PAPER), 'class.tex': '\\documentclass{article}\n', 'response.tex': MACRO });
+    const typeset = async (rootFile: string, clean = false) => (await request.post(`/api/projects/${id}/compile`, { data: { branch: 'main', rootFile, clean } })).json();
+    const put = async (path: string, content: string) => expect((await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path, content } })).ok()).toBeTruthy();
+    try {
+      expect((await (await request.post(`/api/projects/${id}/compile`, { data: { branch: 'main' } })).json()).ok).toBe(true);
+      expect((await typeset('response.tex')).errors).toEqual([]);
+      await openProject(page, id);
+      await expectTypesetOk(page);
+      // or this page would typeset the changed paper itself
+      await page.getByTestId('typeset-options').click();
+      await page.getByTestId('auto-toggle').click();
+      await page.keyboard.press('Escape');
+      await put('main.tex', viaInput(LONGER));
+      await open(page, 'response.tex');
+      await typesetOpenFile(page, 'response.tex');
+      await expect(pdfText(page)).toContainText('see line 3 of the paper', { timeout: 60_000 });
+
+      expect((await request.post(`/api/projects/${id}/file/rename`, { data: { branch: 'main', from: 'main.tex', to: 'paper.tex' } })).ok()).toBeTruthy();
+      for (const clean of [false, true]) {
+        const messages = (await typeset('response.tex', clean)).errors.map((e: { message: string }) => e.message).join('\n');
+        expect(messages).toContain('numbers from main.tex are old: the file is gone');
+      }
+      await put('response.tex', MACRO.replace('{main}', '{paper}'));
+      await typeset('paper.tex');
+      expect((await typeset('response.tex')).errors).toEqual([]);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
   test('a project with one document offers no other, and a deleted one gives way to the main one', async ({ page, request }) => {
     const id = await project(request, 'One document', { 'main.tex': '\\documentclass{article}\n\\begin{document}\nThe paper.\n\\input{part}\n\\end{document}\n', 'part.tex': 'A part of it.\n' });
     try {

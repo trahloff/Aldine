@@ -49,50 +49,74 @@ async function auxTree(root: string, aux: string, b: Budget): Promise<Map<string
   return out;
 }
 
-const documentAt = async (root: string, tex: string, b: Budget) => !tex.startsWith('../') && !isHiddenPath(tex) && isDocument(await textWithin(root, tex, b));
+const exists = (root: string, rel: string) => fsp.stat(path.join(root, rel)).then(() => true, () => false);
+
+export interface DocumentRead {
+  /** The .tex file the .aux file belongs to. */
+  doc: string;
+  /** Null: the run looked for it and did not find it. */
+  aux: string | null;
+  /** `gone`: there is no such .tex file any more. `part`: an \include of some document, never typeset itself. */
+  is: 'document' | 'gone' | 'part';
+  /** .aux files that belong to both documents: a chapter both \include. */
+  shared: string[];
+}
 
 /**
- * The documents `doc`'s last run read labels from, with the .aux file each
- * came from. With `log`, that run's log, also those whose .aux file it looked
- * for and did not find (`aux` is null).
+ * What `doc`'s last run read labels from: every .aux file that is not its own,
+ * whatever is known about it. With `log`, that run's log, also the documents
+ * whose .aux file it did not find. `complete` is false when there was more to
+ * read than the budget allows. A file outside .aldine-out without a .tex file
+ * is a source someone keeps in the project, and left out.
  */
-export async function documentsRead(root: string, doc: string, log = ''): Promise<Array<{ doc: string; aux: string | null }>> {
+export async function documentsRead(root: string, doc: string, log = ''): Promise<{ reads: DocumentRead[]; complete: boolean }> {
   const b = budget();
   const dir = path.posix.dirname(doc);
   const fls = await textWithin(root, outputOf(doc, 'fls'), b);
+  const external = /^INPUT (?:.*\/)?(?:xr|xr-hyper|zref-xr|xcite)\.sty$/m.test(fls);
   const cwd = fls.match(/^PWD (.+)$/m)?.[1] ?? '';
-  const known = new Set((await auxTree(root, outputOf(doc, 'aux'), b)).keys());
-  const found: Array<{ doc: string; aux: string | null }> = [];
+  const own = new Set((await auxTree(root, outputOf(doc, 'aux'), b)).keys());
+  const known = new Set(own);
+  const reads: DocumentRead[] = [];
   for (const [, name] of fls.matchAll(/^INPUT (.+\.aux)$/gm)) {
-    if (b.spent) break;
     // the compiler may see the project under another path than this server
     const aux = path.posix.join(dir, path.posix.isAbsolute(name) ? path.posix.relative(cwd, name) : name);
     if (aux.startsWith('../') || known.has(aux)) continue;
-    // a chapter with a \documentclass of its own is part of the document whose .aux names it
-    for (const f of (await auxTree(root, aux, b)).keys()) known.add(f);
+    if (b.spent) break;
+    // the .aux files it takes in are read as part of it
+    const tree = [...(await auxTree(root, aux, b)).keys()];
+    for (const f of tree) known.add(f);
     const from = path.posix.dirname(aux);
-    const tex = path.posix.join(path.posix.basename(from) === OUT ? path.posix.dirname(from) : from, `${path.posix.basename(aux, '.aux')}.tex`);
-    if (tex !== doc && await documentAt(root, tex, b)) found.push({ doc: tex, aux });
+    const kept = path.posix.basename(from) !== OUT;
+    const tex = path.posix.join(kept ? from : path.posix.dirname(from), `${path.posix.basename(aux, '.aux')}.tex`);
+    if (tex === doc) continue;
+    const there = await exists(root, tex);
+    if (kept && !there) continue;
+    // only a document typeset itself has a log
+    const is = !there ? 'gone' : await exists(root, outputOf(tex, 'log')) || isDocument(await textWithin(root, tex, b)) ? 'document' : 'part';
+    // without such a package it is a chapter's, from before an edit
+    if (is !== 'document' && !external) continue;
+    reads.push({ doc: tex, aux, is, shared: tree.filter((f) => own.has(f)) });
   }
   for (const [, name] of log.matchAll(/^No file (.{1,1000})\.aux\.?$/gm)) {
     if (b.spent) break;
     const tex = path.posix.join(dir, `${name}.tex`);
-    if (tex === doc || known.has(path.posix.join(dir, OUT, `${name}.aux`)) || found.some((f) => f.doc === tex)) continue;
-    if (await documentAt(root, tex, b)) found.push({ doc: tex, aux: null });
+    if (tex === doc || tex.startsWith('../') || isHiddenPath(tex) || known.has(path.posix.join(dir, OUT, `${name}.aux`)) || reads.some((f) => f.doc === tex)) continue;
+    if (isDocument(await textWithin(root, tex, b))) reads.push({ doc: tex, aux: null, is: 'document', shared: [] });
   }
-  return found;
+  return { reads, complete: !b.spent };
 }
 
 /** What another document can read from `doc`, as a hash: the labels its last
- *  run wrote. The rest of an .aux file may differ from run to run. Never the
- *  same twice when there is too much to read: such numbers count as changed. */
-export async function labelsHash(root: string, doc: string): Promise<string> {
+ *  run wrote. The rest of an .aux file may differ from run to run. Null when
+ *  there is too much to read. */
+export async function labelsHash(root: string, doc: string): Promise<string | null> {
   const b = budget();
   const h = crypto.createHash('sha1');
   for (const text of (await auxTree(root, outputOf(doc, 'aux'), b)).values()) {
     for (const [line] of text.matchAll(/^\\(?:newlabel|zref@newlabel|bibcite|@input|XR@).*$/gm)) h.update(`${line}\n`);
   }
-  return b.spent ? crypto.randomUUID() : h.digest('hex');
+  return b.spent ? null : h.digest('hex');
 }
 
 /** latexmk's record of the project files `doc`'s last run read, as [path, size, MD5]; null without one. */
@@ -122,15 +146,17 @@ export async function changedSinceRun(root: string, doc: string): Promise<boolea
   return false;
 }
 
-/** The documents `doc` reads labels from, each with whether its .aux file is
- *  another one since: what the files say, for a server that does not remember the run. */
-export async function readsOnDisk(root: string, doc: string): Promise<Array<{ doc: string; changed: boolean }>> {
+/** Whether an .aux file `doc` read is another one since, or belongs to no
+ *  document that could be typeset: what the files say, for a server that does
+ *  not remember the run. */
+export async function readsOldLabels(root: string, doc: string): Promise<boolean> {
+  const { reads, complete } = await documentsRead(root, doc);
+  if (!complete) return true;
   const files = await recorded(root, doc) ?? [];
   const b = budget();
-  const out: Array<{ doc: string; changed: boolean }> = [];
-  for (const d of await documentsRead(root, doc)) {
+  for (const d of reads) {
     const f = files.find(([file]) => file === d.aux);
-    out.push({ doc: d.doc, changed: !!f && await differs(root, f, b) });
+    if (d.is !== 'document' || (f && await differs(root, f, b))) return true;
   }
-  return out;
+  return false;
 }

@@ -5,7 +5,7 @@ import { branchDir, readFile, readMeta, updateMeta, type ProjectMeta } from './s
 import { detectRoot, isDocument, refusedRootCandidate } from './root.js';
 import { invalidRootFile, isHiddenPath } from './util.js';
 import { externalDocuments, MAX_EXTERNAL_DOCUMENTS } from './externaldocs.js';
-import { changedSinceRun, documentsRead, labelsHash, readsOnDisk } from './auxfiles.js';
+import { changedSinceRun, documentsRead, labelsHash, readsOldLabels } from './auxfiles.js';
 import { ensureWorktree, branchHeadTime } from './gitops.js';
 import { projectSnapshot } from './presubmission.js';
 import * as pdfcheck from './pdfcheck.js';
@@ -431,7 +431,8 @@ async function runDocument(projectId: string, branch: string, rootFile: string, 
     const own = doc === rootFile;
     const near = (d: string) => path.posix.dirname(d) === path.posix.dirname(doc);
     const named = externalDocuments(doc, text);
-    let reads = [...named.here, ...named.elsewhere, ...(await documentsRead(dir, doc)).map((d) => d.doc)];
+    const typesettable = async (log?: string) => (await documentsRead(dir, doc, log)).reads.filter((d) => d.is === 'document').map((d) => d.doc);
+    let reads = [...named.here, ...named.elsewhere, ...await typesettable()];
     let result: CompileResult | null = null;
     for (;;) {
       let ran = false;
@@ -454,7 +455,7 @@ async function runDocument(projectId: string, branch: string, rootFile: string, 
         : { agent: run.agent, draft: false, clean: false, request: run.request, root: doc === main ? null : doc, silent: true, spentMs });
       spentMs += result.durationMs;
       if (result.stopped) return result;
-      reads = (await documentsRead(dir, doc, result.log)).map((d) => d.doc);
+      reads = await typesettable(result.log);
     }
   };
   try {
@@ -484,14 +485,17 @@ function readsOldNumbers(projectId: string, branch: string, doc: string, seen = 
 /** The same for a document this server may not remember a run of. */
 export async function numbersMayBeOld(projectId: string, branch: string, doc: string): Promise<boolean> {
   if (readLabels.has(runKey(projectId, branch, doc))) return readsOldNumbers(projectId, branch, doc);
-  return (await readsOnDisk(branchDir(projectId, branch), doc)).some((d) => d.changed);
+  return readsOldLabels(branchDir(projectId, branch), doc);
 }
 
-/** Whether `doc`, or a document it reads from, has other sources or numbers than at its last run. */
+/** Whether `doc`, or a document it reads from, has other sources or numbers than at its last run; true unless the files prove otherwise. */
 async function needsTypeset(projectId: string, branch: string, doc: string, seen: Set<string>): Promise<boolean> {
   const dir = branchDir(projectId, branch);
   if (await changedSinceRun(dir, doc) || await numbersMayBeOld(projectId, branch, doc)) return true;
-  for (const { doc: d } of await documentsRead(dir, doc)) {
+  const { reads, complete } = await documentsRead(dir, doc);
+  if (!complete) return true;
+  for (const { doc: d, is } of reads) {
+    if (is !== 'document') return true;
     if (seen.has(d)) continue;
     if (seen.size > MAX_COMPARED) return true;
     seen.add(d);
@@ -500,24 +504,30 @@ async function needsTypeset(projectId: string, branch: string, doc: string, seen
   return false;
 }
 
-/** Remembers the numbers a run wrote and those it read, and warns of the ones that may be old. */
+/** Remembers the numbers a run wrote and those it read. Each .aux file of
+ *  another document that it read gets a warning unless it is known to be current. */
 async function noteNumbers(projectId: string, branch: string, result: CompileResult): Promise<void> {
   const dir = branchDir(projectId, branch);
   const doc = result.rootFile!;
-  labels.set(runKey(projectId, branch, doc), await labelsHash(dir, doc));
+  // too much to compare: never the same as another run's
+  const hash = async (d: string) => await labelsHash(dir, d) ?? `? ${result.runId}`;
+  labels.set(runKey(projectId, branch, doc), await hash(doc));
   const read: Array<[string, string]> = [];
   readLabels.set(runKey(projectId, branch, doc), read);
   const warn = (message: string) => { if (!result.stopped) result.errors.push({ type: 'warning', line: null, message }); };
-  const reads = await documentsRead(dir, doc, result.log);
-  if (reads.length > MAX_COMPARED) warn(`Page and line numbers from ${reads.length - MAX_COMPARED} of the documents named in \\externaldocument may be old: Aldine checks ${MAX_COMPARED}.`);
-  for (const { doc: d, aux } of reads.slice(0, MAX_COMPARED)) {
-    const now = await labelsHash(dir, d);
-    const its = labels.get(runKey(projectId, branch, d)) ?? now;
+  const { reads, complete } = await documentsRead(dir, doc, result.log);
+  if (!complete || reads.length > MAX_COMPARED) warn(`Page and line numbers from other documents may be old: ${doc} reads more files through \\externaldocument than Aldine checks. Typeset those documents, then ${doc} again.`);
+  for (const { doc: d, aux, is, shared } of reads.slice(0, MAX_COMPARED)) {
+    const now = await hash(d);
     // Never typeset: TeX says so itself and prints ??. Its first typeset is news.
     if (aux === null) { read.push([d, now]); continue; }
+    const its = labels.get(runKey(projectId, branch, d)) ?? now;
     read.push([d, its]);
-    if (its !== now) warn(`Page and line numbers from ${d} may be wrong: they changed after it was typeset, for example because ${doc} includes the same chapter.`);
-    else if (await needsTypeset(projectId, branch, d, new Set([doc, d]))) warn(`Page and line numbers from ${d} may be old: it, or a document it reads from, changed after it was last typeset. Typeset ${d}, then ${doc} again.`);
+    if (is === 'gone') warn(`Page and line numbers from ${d} are old: the file is gone, and ${doc} still reads the numbers of its last typeset. Name the file it is now in \\externaldocument.`);
+    else if (is === 'part') warn(`Page and line numbers from ${d} may be old: it is not typeset on its own. Name the document that includes it in \\externaldocument.`);
+    else if (now.startsWith('?')) warn(`Page and line numbers from ${d} may be old: it has more .aux files than Aldine compares. Typeset ${d}, then ${doc} again, and check them.`);
+    else if (its !== now && shared.length) warn(`Page and line numbers from ${d} may be wrong in ${shared.map((f) => `${path.posix.basename(f, '.aux')}.tex`).join(', ')}: ${doc} includes it too, and both write its numbers to one file. In ${doc}, use \\input instead of \\include for it.`);
+    else if (its !== now || await needsTypeset(projectId, branch, d, new Set([doc, d]))) warn(`Page and line numbers from ${d} may be old: it, or a document it reads from, changed after it was last typeset. Typeset ${d}, then ${doc} again.`);
   }
 }
 
