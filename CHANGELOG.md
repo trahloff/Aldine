@@ -127,6 +127,23 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   left behind and the document stopped typesetting. The same goes for a
   `\title`, `\author` or frame title. A cut, Vim's delete and some input
   methods still leave the heading's brace open, as before.
+- **Typeset** notices a package, class, font, image, `.bst` or `.bib` that was
+  added after a typeset failed on it. It went on reporting "File `x.sty' not
+  found" until the main document changed or someone used **Typeset from
+  scratch**. An image named without its extension was affected too. Documents
+  that typeset stay as quick as before.
+- Importing a ZIP keeps the project's own `.gitignore`. It was replaced by
+  Aldine's. Then every file the ZIP brings is in history, even one a
+  `.gitignore` names, and so it is in a duplicate. A ZIP without a `.gitignore`
+  gets Aldine's as before, which keeps build files such as `main.log` out.
+  Typeset output stays out of commits
+  whatever a `.gitignore` says. The same goes for templates and for projects
+  created through the API.
+- A file or folder renamed or moved in the app stays in history, new branches
+  and the ZIP download when a `.gitignore` names its new path, also in projects
+  imported from git. It dropped out without a word.
+- Uploading, creating or renaming a new file that a `.gitignore` names says that
+  it stays out of history, new branches and the ZIP download.
 
 ## [1.28.1] — 2026-12-22
 

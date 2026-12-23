@@ -5,6 +5,13 @@ export interface TreeNode { name: string; path: string; type: 'file' | 'dir'; ch
 /** Git keeps no empty directories: a new folder is this file inside it. */
 export const KEEP_FILE = '.gitkeep';
 
+/** What a person reads once after adding files a .gitignore names; null for none. */
+export function ignoredNotice(paths: string[] = []): string | null {
+  const names = [...new Set(paths.map((p) => (p.endsWith(`/${KEEP_FILE}`) ? p.slice(0, -KEEP_FILE.length - 1) : p)))];
+  if (!names.length) return null;
+  return `.gitignore keeps ${names.length === 1 ? names[0] : `${names.length} of these files`} out of history, new branches and the ZIP download`;
+}
+
 /** What the Source view lists: LaTeX sources (Sweave and Asymptote ones
  *  too), a journal kit's class options, configs and language files, the
  *  images and plot data they read, notes, and latexmk's settings. */

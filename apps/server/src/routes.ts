@@ -2140,23 +2140,19 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const clash = pathConflict(Object.keys(files));
       if (clash) return fail(400, `The archive uses "${clash}" as both a file and a directory`);
       if (await storageFull(reply, reqUser(req)?.id, reqUser(req), seedBytes(files), 'import')) return;
-      // create with text files seeded; write binaries as buffers afterward
-      const textFiles: Record<string, string> = {};
-      const binFiles: string[] = [];
+      const seed: Record<string, string | Buffer> = {};
       const transcoded: string[] = [];
       for (const [p, data] of Object.entries(files)) {
         // treat as text only if the extension says so AND there's no NUL byte in the head
         const looksBinary = data.subarray(0, 8000).includes(0);
         if (isTextFile(p) && !looksBinary) {
           const decoded = decodeText(data);
-          textFiles[p] = decoded.text;
+          seed[p] = decoded.text;
           if (decoded.transcoded) transcoded.push(p);
-        } else binFiles.push(p);
+        } else seed[p] = data;
       }
-      const meta = await store.createProject(name, textFiles, reqUser(req)?.id);
+      const meta = await store.createProject(name, seed, reqUser(req)?.id);
       created = meta;
-      for (const p of binFiles) store.writeFile(meta.id, 'main', p, files[p]);
-      if (binFiles.length) await gitops.autoCommit(meta.id, 'main', 'aldine: import assets').catch(() => {});
       const root = guessRoot(files);
       // Detection reads the archive bytes, not the transcoded text: the package
       // names it looks for are ASCII either way, and the latexmkrc is never transcoded.
@@ -2484,7 +2480,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       // save holds it. Asked before the write, so the name is noted together
       // with the bytes and no save falls between them.
       const account = reqUser(req);
-      const writer = account?.name && !(await gitops.isIgnored(req.params.id, branch, importPath(rel) ?? rel).catch(() => true)) ? account : null;
+      const ignored = await gitops.isIgnored(req.params.id, branch, importPath(rel) ?? rel).catch(() => null);
+      const writer = account?.name && ignored === false ? account : null;
       // Flush open docs BEFORE writing: the store debounce means up to ~8 s of
       // a live collaborator's typing exists only in memory, and writing over
       // the stale disk copy would refresh those keystrokes away.
@@ -2510,6 +2507,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         const meta = await store.readMeta(req.params.id);
         if (await storageFull(reply, meta.ownerId, reqUser(req), growth, encoding === 'base64' ? 'upload' : 'write')) return;
       }
+      const isNew = !store.fileExists(req.params.id, branch, rel);
       let changed = true;
       try { changed = !store.readFile(req.params.id, branch, rel).equals(Buffer.from(data as string)); } catch { /* a new file */ }
       try {
@@ -2526,7 +2524,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       scheduleCommit(req.params.id, branch); // non-collab write → still reach git history
       noteEdit(req.params.id, branch, editorOf(reqUser(req)));
       const newRoot = await adoptRootIfUnset(req.params.id, branch, rel);
-      return { ok: true, ...(newRoot ? { newRoot } : {}) };
+      // A new file a .gitignore names stays out of git, as the project asks;
+      // the client says so once, or nobody would know.
+      return { ok: true, ...(newRoot ? { newRoot } : {}), ...(isNew && ignored ? { ignored: [importPath(rel) ?? rel] } : {}) };
     });
 
   app.post<{ Params: { id: string }; Body: { branch?: string; from: string; to: string } }>(
@@ -2550,31 +2550,47 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (wasDir && normFrom && normTo?.startsWith(`${normFrom}/`)) {
         return reply.code(400).send({ error: `"${from}" cannot move into a folder inside itself` });
       }
-      // Flush pending edits BEFORE evicting: eviction tombstones the doc and a
-      // tombstoned doc is never written, so anything typed inside the autosave
-      // debounce window would be renamed away and lost.
-      flushBranchDocs(req.params.id, branch);
-      const threads = await comments.listComments(req.params.id, branch);
-      flushBranchDocs(req.params.id, branch); // typed while the comments were read
-      // The new name gets a document of its own, which does not know the old
-      // one's history: comments are placed before the rename, anchored anew after it.
-      const read = new Map<string, ReturnType<typeof commentText>>();
-      const placed = threads.flatMap((c) => {
-        const file = importPath(c.file);
-        const next = !file || !normFrom || !normTo ? null : file === normFrom ? normTo : wasDir && file.startsWith(`${normFrom}/`) ? normTo + file.slice(normFrom.length) : null;
-        if (!next) return [];
-        if (!read.has(c.file)) read.set(c.file, commentText(req.params.id, branch, c.file));
-        const at = shownAt(c, read.get(c.file)!);
-        return isCertain(at) ? [{ id: c.id, next, ...at }] : [];
+      // Under the repo lock: a save between the move and keepTrackedHeld would
+      // record the old path as deleted and the new one, if a .gitignore names
+      // it, not at all.
+      const moved = await gitops.withRepoLock(req.params.id, async () => {
+        const src = normFrom ?? from, dst = normTo ?? to;
+        const under = (list: Promise<string[]>) => list.then((ps) => new Set(ps.map((p) => dst + p.slice(src.length))), () => new Set<string>());
+        const tracked = await under(gitops.trackedPaths(req.params.id, branch, src));
+        const already = await under(gitops.ignoredPaths(req.params.id, branch, src));
+        const threads = await comments.listComments(req.params.id, branch);
+        // someone else may have moved either one while this waited
+        if (store.fileExists(req.params.id, branch, to) || !store.fileExists(req.params.id, branch, from)) return null;
+        // Flush pending edits BEFORE evicting: eviction tombstones the doc and a
+        // tombstoned doc is never written, so anything typed inside the autosave
+        // debounce window would be renamed away and lost. Nothing is awaited from
+        // here to the rename, or what is typed meanwhile would be lost the same way.
+        flushBranchDocs(req.params.id, branch);
+        // The new name gets a document of its own, which does not know the old
+        // one's history: comments are placed before the rename, anchored anew after it.
+        const read = new Map<string, ReturnType<typeof commentText>>();
+        const placed = threads.flatMap((c) => {
+          const file = importPath(c.file);
+          const next = !file || !normFrom || !normTo ? null : file === normFrom ? normTo : wasDir && file.startsWith(`${normFrom}/`) ? normTo + file.slice(normFrom.length) : null;
+          if (!next) return [];
+          if (!read.has(c.file)) read.set(c.file, commentText(req.params.id, branch, c.file));
+          const at = shownAt(c, read.get(c.file)!);
+          return isCertain(at) ? [{ id: c.id, next, ...at }] : [];
+        });
+        // evict the source doc so its final store can't recreate the old file
+        if (wasDir && normFrom) evictTree(req.params.id, branch, normFrom, store.listFiles(req.params.id, branch).map((f) => f.path));
+        else evictDoc(req.params.id, branch, from);
+        store.renameFile(req.params.id, branch, from, to);
+        const anchors = new Map([...new Set(placed.map((p) => p.next))].flatMap((next) => {
+          const here = placed.filter((p) => p.next === next);
+          return anchorsAt(req.params.id, branch, next, here).map((anchor, i) => [here[i].id, anchor] as const);
+        }));
+        const ignored = await gitops.ignoredPaths(req.params.id, branch, dst).catch(() => []);
+        const keep = ignored.filter((p) => tracked.has(p));
+        const kept = await gitops.keepTrackedHeld(req.params.id, branch, keep).then(() => true, (err) => { req.log.error({ err }, 'keeping renamed files in git failed'); return false; });
+        return { anchors, ignored: ignored.filter((p) => !already.has(p) && !(kept && tracked.has(p))) };
       });
-      // evict the source doc so its final store can't recreate the old file
-      if (wasDir && normFrom) evictTree(req.params.id, branch, normFrom, store.listFiles(req.params.id, branch).map((f) => f.path));
-      else evictDoc(req.params.id, branch, from);
-      store.renameFile(req.params.id, branch, from, to);
-      const anchors = new Map([...new Set(placed.map((p) => p.next))].flatMap((next) => {
-        const here = placed.filter((p) => p.next === next);
-        return anchorsAt(req.params.id, branch, next, here).map((anchor, i) => [here[i].id, anchor] as const);
-      }));
+      if (!moved) return reply.code(409).send({ error: 'The files changed meanwhile. Try again.' });
       // bib/label indexes carry file paths; a directory rename moves every child
       if (wasDir) markTreeChanged(req.params.id, branch);
       else markPathsChanged(req.params.id, branch, [from, to]);
@@ -2588,14 +2604,14 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       let newRoot: string | undefined;
       try {
         const meta = await store.readMeta(req.params.id);
-        const moved = meta.rootFile && normFrom && normTo
+        const movedRoot = meta.rootFile && normFrom && normTo
           ? meta.rootFile === normFrom ? normTo
             : wasDir && meta.rootFile.startsWith(`${normFrom}/`) ? normTo + meta.rootFile.slice(normFrom.length) : null
           : null;
-        if (moved) {
-          meta.rootFile = moved;
+        if (movedRoot) {
+          meta.rootFile = movedRoot;
           await store.writeMeta(meta);
-          newRoot = moved;
+          newRoot = movedRoot;
         } else if (!meta.rootFile) {
           newRoot = await adoptRootIfUnset(req.params.id, branch, to);
         }
@@ -2604,10 +2620,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       // highlights and Accept edits a file that no longer exists.
       if (normFrom && normTo) {
         try {
-          if (await comments.movePath(req.params.id, branch, normFrom, normTo, wasDir, anchors)) bumpCommentsSignal(req.params.id, branch);
+          if (await comments.movePath(req.params.id, branch, normFrom, normTo, wasDir, moved.anchors)) bumpCommentsSignal(req.params.id, branch);
         } catch (err) { req.log.warn({ err }, 'moving review comments with a rename failed'); }
       }
-      return { ok: true, ...(newRoot ? { newRoot } : {}) };
+      return { ok: true, ...(newRoot ? { newRoot } : {}), ...(moved.ignored.length ? { ignored: moved.ignored } : {}) };
     });
 
   // `undoable=1`: delete only if the deletion can be undone (its commit
@@ -4211,10 +4227,11 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const l = await linkedRemote(req, reply); if (!l) return;
     if (await storageFull(reply, l.meta.ownerId, reqUser(req), 0, 'pull')) return;
     flushBranchDocs(req.params.id, 'main');
-    await gitops.autoCommit(req.params.id, 'main', cleanCommitMessage(String(req.body?.checkpoint ?? ''), 'Local changes before pull'), reqAuthor(req)).catch(() => {});
+    const checkpoint = cleanCommitMessage(String(req.body?.checkpoint ?? ''), 'Local changes before pull');
+    await gitops.autoCommit(req.params.id, 'main', checkpoint, reqAuthor(req)).catch(() => {});
     try {
       const before = await gitops.branchHead(req.params.id, 'main');
-      const result = await gitops.pullFromRemote(req.params.id, l.remoteBranch, l.url);
+      const result = await gitops.pullFromRemote(req.params.id, l.remoteBranch, l.url, checkpoint, reqAuthor(req));
       // `keepAs`: the branch "Keep both" would save main as, for the dialog to name.
       if (!result.ok) return reply.code(409).send({ error: 'Merge conflict', conflicts: result.conflicts, keepAs: await gitops.freeBranchName(req.params.id, keepName()).catch(() => null) });
       refreshBranchDocsFromDisk(req.params.id, 'main'); // push the merged content into open editors

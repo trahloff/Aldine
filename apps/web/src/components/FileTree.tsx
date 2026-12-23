@@ -19,7 +19,8 @@ interface Props {
   onCreate(path: string): void;
   /** `path` is the folder; the parent creates the .gitkeep that holds it in git. */
   onCreateFolder(path: string): void;
-  onUploaded(paths: string[]): void;
+  /** `ignored`: those a .gitignore keeps out of git. */
+  onUploaded(paths: string[], ignored: string[]): void;
   /** One image dropped on the editor, at this window point: true when it is taken as an image to place (the paste dialog), false to upload it like any file. */
   onDropImage?(image: File, at: { x: number; y: number }): boolean;
   /** A file, or a folder with everything in it. */
@@ -171,7 +172,7 @@ function foldersIn(files: TreeEntry[]): Set<string> {
   return dirs;
 }
 
-type Sent = { kind: 'ok' } | { kind: 'exists' } | { kind: 'unreadable' } | { kind: 'failed'; message: string };
+type Sent = { kind: 'ok'; ignored: string[] } | { kind: 'exists' } | { kind: 'unreadable' } | { kind: 'failed'; message: string };
 
 /** What the progress row shows, summed over every upload under way. */
 interface Progress { done: number; total: number; fraction: number; name: string }
@@ -380,11 +381,11 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
       let content: string;
       try { content = toBase64(await p.file.arrayBuffer()); } catch { return { kind: 'unreadable' }; }
       try {
-        await api.writeFileWithProgress(projectId, branch, p.path, content, {
+        const res = await api.writeFileWithProgress(projectId, branch, p.path, content, {
           createOnly: !replace,
           onProgress: (sent, total) => count(total ? Math.round((sent / total) * p.file.size) : 0),
         });
-        return { kind: 'ok' };
+        return { kind: 'ok', ignored: res.ignored ?? [] };
       } catch (err) {
         if (!replace && err instanceof ApiError && err.status === 409) return { kind: 'exists' };
         return { kind: 'failed', message: (err as Error).message };
@@ -416,6 +417,7 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
       else todo = todo.filter((p) => !known.has(p.path));
     }
     const done: string[] = [];
+    const ignored: string[] = [];
     const unread = [...unreadable];
     const failed = new Map<string, string[]>();
     const late: Picked[] = [];
@@ -425,7 +427,7 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
       try {
         await runPool(items, UPLOAD_CONCURRENCY, async (p) => {
           const r = await send(p, replacing(p));
-          if (r.kind === 'ok') done.push(p.path);
+          if (r.kind === 'ok') { done.push(p.path); ignored.push(...r.ignored); }
           else if (r.kind === 'exists') late.push(p);
           else if (r.kind === 'unreadable') unread.push(p.path);
           else failed.set(r.message, [...(failed.get(r.message) ?? []), p.path]);
@@ -440,7 +442,7 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
     if (done.length) {
       keepShown(done);
       reveal(dir);
-      onUploaded(done);
+      onUploaded(done, ignored);
     }
   };
   const tooMany = () => toast(`Upload at most ${MAX_UPLOAD_FILES} files at a time`, 'error');

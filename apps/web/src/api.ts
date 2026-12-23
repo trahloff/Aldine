@@ -831,12 +831,13 @@ export const api = {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.text();
   },
+  /** `ignored` (here, in createFile and renameFile): new files a .gitignore keeps out of git. */
   writeFile: (id: string, branch: string, path: string, content: string, encoding: 'utf8' | 'base64' = 'utf8', opts: { createOnly?: boolean; baseVersion?: number } = {}) =>
-    req<{ ok: boolean }>(`/api/projects/${id}/file`, { method: 'PUT', body: JSON.stringify({ branch, path, content, encoding, ...(opts.createOnly ? { createOnly: true } : {}), ...(opts.baseVersion !== undefined ? { baseVersion: opts.baseVersion } : {}) }) }),
+    req<{ ok: boolean; ignored?: string[] }>(`/api/projects/${id}/file`, { method: 'PUT', body: JSON.stringify({ branch, path, content, encoding, ...(opts.createOnly ? { createOnly: true } : {}), ...(opts.baseVersion !== undefined ? { baseVersion: opts.baseVersion } : {}) }) }),
   /** writeFile of base64 content with upload progress: the bytes of the
    *  request sent so far, of how many. */
   writeFileWithProgress: (id: string, branch: string, path: string, base64: string, opts: { createOnly?: boolean; onProgress?(sent: number, total: number): void } = {}) =>
-    new Promise<{ ok: boolean }>((resolve, reject) => {
+    new Promise<{ ok: boolean; ignored?: string[] }>((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open('PUT', withBase(`/api/projects/${id}/file`));
       xhr.setRequestHeader('content-type', 'application/json');
@@ -852,13 +853,13 @@ export const api = {
       xhr.send(JSON.stringify({ branch, path, content: base64, encoding: 'base64', ...(opts.createOnly ? { createOnly: true } : {}) }));
     }),
   createFile: (id: string, branch: string, path: string) =>
-    req<{ ok: boolean }>(`/api/projects/${id}/file`, { method: 'PUT', body: JSON.stringify({ branch, path, content: '', createOnly: true }) }),
+    req<{ ok: boolean; ignored?: string[] }>(`/api/projects/${id}/file`, { method: 'PUT', body: JSON.stringify({ branch, path, content: '', createOnly: true }) }),
   /** `commit`: the deletion's own commit, whose revert undoes it; `pending`: it waits for a hand-made commit.
    *  `undoable`: refuse (ApiError code `no-undo`, nothing deleted) unless the deletion can be undone. */
   deleteFile: (id: string, branch: string, path: string, author?: string, opts: { undoable?: boolean } = {}) =>
     req<{ ok: boolean; newRoot?: string; commit?: string | null; pending?: boolean; undo?: string | null }>(`/api/projects/${id}/file?branch=${encodeURIComponent(branch)}&path=${encodeURIComponent(path)}${author ? `&author=${encodeURIComponent(author)}` : ''}${opts.undoable ? '&undoable=1' : ''}`, { method: 'DELETE' }),
   renameFile: (id: string, branch: string, from: string, to: string) =>
-    req<{ ok: boolean }>(`/api/projects/${id}/file/rename`, { method: 'POST', body: JSON.stringify({ branch, from, to }) }),
+    req<{ ok: boolean; ignored?: string[] }>(`/api/projects/${id}/file/rename`, { method: 'POST', body: JSON.stringify({ branch, from, to }) }),
 
   /** `clean`: delete the generated build files first and typeset from nothing (Typeset from scratch). */
   compile: (id: string, branch: string, reason?: 'agent', mode?: 'draft', clean?: boolean) =>

@@ -5,7 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { projectsDir } from './config.js';
-import { repoDir, branchDir, git, readMeta, removeTree } from './store.js';
+import { repoDir, branchDir, git, readMeta, removeTree, trackedThoughIgnored } from './store.js';
 import { spawn } from 'node:child_process';
 import { BRANCH_RE, isHiddenPath } from './util.js';
 import { noteStorageChanged } from './storage.js';
@@ -14,6 +14,7 @@ import { assertGitSafe, gitHardeningArgs } from './gitguard.js';
 import { stripAttestation } from './attestation.js';
 import { gitTransportConfig } from './remote-types.js';
 import { writeProjectFile } from './projectwrite.js';
+import { keepOutOfGit } from './outputdir.js';
 
 export interface BranchInfo { name: string; current?: boolean; head: string; message: string; date: string }
 
@@ -120,9 +121,11 @@ export async function ensureWorktree(id: string, name: string): Promise<string> 
 
 /**
  * Compile output must never enter git history (or get pushed to GitHub). New
- * projects get `.aldine-out/` in their generated .gitignore; this covers
- * pre-existing and GitHub-cloned repos via the shared .git/info/exclude
- * (worktrees read the common dir's exclude file, so one write covers all branches).
+ * projects get `.aldine-out/` in their generated .gitignore; this covers ones
+ * that brought their own, pre-existing and GitHub-cloned repos via the shared
+ * .git/info/exclude (worktrees read the common dir's exclude file, so one
+ * write covers all branches).
+ * A project's .gitignore outranks this file: see keepOutputOut.
  */
 function ensureOutputExcluded(id: string): void {
   try {
@@ -140,6 +143,22 @@ function ensureOutputExcluded(id: string): void {
       fs.writeFileSync(file, cur);
     }
   } catch { /* best-effort; commit path must not fail on this */ }
+}
+
+/** Typeset output anywhere in the project: beside each folder's main document. */
+const OUTPUT_PATHSPECS = [':(glob)**/.aldine-out/**', ':(glob)**/.papyr-out/**'];
+
+/**
+ * ensureOutputExcluded, plus a .gitignore inside each output directory that a
+ * rule of the project's (`!*`, `!*.zip`) lets back in. The compiler and the
+ * exports write one too, but an older compiler image does not, and the
+ * directory may be older than either. To be called before anything is staged.
+ */
+async function keepOutputOut(id: string, dir: string): Promise<void> {
+  ensureOutputExcluded(id);
+  const seen = await git(dir).raw(['ls-files', '--others', '--exclude-standard', '-z', '--', ...OUTPUT_PATHSPECS]).catch(() => '');
+  const outDirs = new Set(seen.split('\0').map((f) => /^(?:.*?\/)?\.(?:aldine|papyr)-out(?=\/)/.exec(f)?.[0]).filter((d) => d !== undefined));
+  for (const d of outDirs) keepOutOfGit(path.join(dir, d));
 }
 
 /** Attributed (agent) work awaiting the debounced auto-commit of a branch:
@@ -320,10 +339,10 @@ export function commitAll(id: string, branch: string, message: string, author?: 
 export async function commitAllHeld(id: string, branch: string, message: string, author?: CommitAuthor): Promise<{ committed: boolean; hash?: string }> {
   const dir = await ensureWorktree(id, branch);
   const g = git(dir);
-  ensureOutputExcluded(id);
   // Self-heal projects that committed compile output before it was excluded
   // (.papyr-out is the pre-rename output dir).
-  await g.raw(['rm', '-r', '--cached', '--ignore-unmatch', '--quiet', '--', '.aldine-out', '.papyr-out']).catch(() => {});
+  await g.raw(['rm', '-r', '--cached', '--ignore-unmatch', '--quiet', '--', ...OUTPUT_PATHSPECS]).catch(() => {});
+  await keepOutputOut(id, dir); // after it: output still tracked is not seen as let in
   const typed = takeWriters(id, branch, null);
   try {
     await g.add(['-A']);
@@ -358,7 +377,7 @@ export async function commitPathsHeld(id: string, branch: string, paths: string[
   if (!paths.length) return { committed: false, files: [] };
   const dir = await ensureWorktree(id, branch);
   const g = git(dir);
-  ensureOutputExcluded(id);
+  await keepOutputOut(id, dir);
   const changed = new Set((await g.status()).files.flatMap((f) => (f.from ? [f.path, f.from] : [f.path])));
   const present = paths.filter((p) => changed.has(p));
   if (!present.length) return { committed: false, files: [] };
@@ -393,6 +412,31 @@ export async function commitRemovalHeld(id: string, branch: string, rel: string,
   const dir = await ensureWorktree(id, branch);
   const gone = (await git(dir).status()).deleted.filter((p) => p === rel || p.startsWith(`${rel}/`));
   return commitPathsHeld(id, branch, gone, message, author);
+}
+
+const nul = (out: string) => out.split('\0').filter(Boolean);
+
+/** Paths git holds at or below `rel`, those keepTrackedHeld registered included. */
+export async function trackedPaths(id: string, branch: string, rel: string): Promise<string[]> {
+  const dir = await ensureWorktree(id, branch);
+  return nul(await git(dir).raw(['--literal-pathspecs', 'ls-files', '--cached', '-z', '--', rel]));
+}
+
+/** Files at or below `rel` that a .gitignore keeps git from ever picking up. Tracked files are none of them. */
+export async function ignoredPaths(id: string, branch: string, rel: string): Promise<string[]> {
+  const dir = await ensureWorktree(id, branch);
+  return nul(await git(dir).raw(['--literal-pathspecs', 'ls-files', '--others', '--ignored', '--exclude-standard', '-z', '--', rel])).filter((p) => !isHiddenPath(p));
+}
+
+/**
+ * Keep git tracking files that moved to `paths`, as `git mv` does: a sweep
+ * (`add -A`) passes over a path a .gitignore names unless the index knows it.
+ * Registered without content (--intent-to-add), so nothing is staged and the
+ * move is committed with whatever commit comes next. Callers hold the repo lock.
+ */
+export async function keepTrackedHeld(id: string, branch: string, paths: string[]): Promise<void> {
+  const dir = await ensureWorktree(id, branch);
+  for (let i = 0; i < paths.length; i += 500) await git(dir).raw(['--literal-pathspecs', 'add', '--intent-to-add', '--force', '--', ...paths.slice(i, i + 500)]);
 }
 
 /** Whether git ignores `rel` on the branch: its deletion can never be committed, so never reverted. */
@@ -589,9 +633,10 @@ export async function autosave(id: string, branch: string, message = 'aldine: au
  *  build output excluded. Read-only: no lock, no index write. */
 export async function uncommittedPaths(id: string, branch: string): Promise<string[]> {
   const dir = await ensureWorktree(id, branch);
-  ensureOutputExcluded(id);
+  await keepOutputOut(id, dir);
   const status = await git(dir).status(['--untracked-files=all']);
-  return status.files.map((f) => f.path).filter((p) => !/^\.(aldine|papyr)-out\//.test(p));
+  // both names of a renamed file
+  return [...new Set(status.files.flatMap((f) => (f.from ? [f.from, f.path] : [f.path])))].filter((p) => !/^\.(aldine|papyr)-out\//.test(p));
 }
 
 /** Takes the repo lock; callers already inside withRepoLock use the Held variant. */
@@ -968,7 +1013,7 @@ export async function changedSinceBaseline(id: string, branch: string, manual: b
   const commit = await diffBaselineCommit(id, branch, manual);
   if (!commit) return { commit: null, files: [] };
   const dir = await ensureWorktree(id, branch);
-  ensureOutputExcluded(id);
+  await keepOutputOut(id, dir);
   const g = git(dir);
   const [diff, untracked] = await Promise.all([
     g.raw(['--no-optional-locks', '-c', 'core.quotePath=false', 'diff', '--no-renames', '--no-ext-diff', '--name-status', '-z', commit, '--']),
@@ -1139,6 +1184,7 @@ export async function merge(id: string, from: string, into: string, author?: Com
     const conflicts = (await g.status()).conflicted;
     if (conflicts.length && keepConflicts) {
       try {
+        await keepOutputOut(id, dir);
         await g.raw(['add', '-A']);
         await commitArgv(g, `Merge ${from} into ${into}`, author);
         return { ok: true, changed: true, conflicts };
@@ -1542,13 +1588,17 @@ export function combinedAuthors(raw: string): string[] {
   return out;
 }
 
-/** Pull (fetch + merge) the remote branch into local `main`. Reports conflicts. */
-export async function pullFromRemote(id: string, remoteBranch: string, tokenUrl: string): Promise<MergeResult> {
+/** Pull (fetch + merge) the remote branch into local `main`. Reports conflicts.
+ *  `checkpoint` titles the commit of edits still waiting on main. */
+export async function pullFromRemote(id: string, remoteBranch: string, tokenUrl: string, checkpoint = 'Local changes before pull', author?: CommitAuthor): Promise<MergeResult> {
   if (!BRANCH_RE.test(remoteBranch)) throw new Error('bad branch name');
   forgetRemoteStatus(id);
   return withRepoLock(id, async () => {
     const g = git(repoDir(id));
     await scrubbed(async () => (await remoteGit(repoDir(id), tokenUrl)).raw(['fetch', tokenUrl, remoteBranch]));
+    // Under the merge's own lock: git refuses to merge while a renamed file
+    // waits for its commit (keepTrackedHeld), and one may land during the fetch.
+    await autoCommitHeld(id, 'main', checkpoint, author).catch(() => {});
     // simple-git's raw() does NOT reject on a merge conflict, so check for unmerged
     // paths after the merge rather than relying on the command to throw.
     let mergeErr: unknown = null;
@@ -1592,7 +1642,7 @@ export function archiveZip(id: string, branch: string, treeish: string = branch)
  */
 export async function workingTreeId(id: string, branch: string): Promise<string> {
   const dir = await ensureWorktree(id, branch);
-  ensureOutputExcluded(id);
+  await keepOutputOut(id, dir);
   const index = path.join(os.tmpdir(), `aldine-index-${crypto.randomUUID()}`);
   // core.symlinks=false as in store.git(): a link checked out as a plain file
   // keeps its link entry, as a commit records it.
@@ -1603,7 +1653,8 @@ export async function workingTreeId(id: string, branch: string): Promise<string>
   try {
     await run(['read-tree', 'HEAD']);
     await run(['add', '-A']);
-    await run(['rm', '-r', '--cached', '--ignore-unmatch', '--quiet', '--', '.aldine-out', '.papyr-out']);
+    for (const batch of await trackedThoughIgnored(dir)) await run(['--literal-pathspecs', 'add', '-f', '--', ...batch]);
+    await run(['rm', '-r', '--cached', '--ignore-unmatch', '--quiet', '--', ...OUTPUT_PATHSPECS]);
     return await run(['write-tree']);
   } finally {
     fs.rmSync(index, { force: true });
