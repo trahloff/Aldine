@@ -6,7 +6,11 @@ import { safeSession, type SafeStore } from './safeStorage';
  *  server has let the account in: through a sign-in, an SSO round trip
  *  included, in the same tab. */
 const key = (projectId: string) => `aldine.shareLink.${projectId}`;
-const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
+/** A whole token has 43 characters. One a mail program cut short is kept as
+ *  well: the server then says that the link is not complete. */
+const TOKEN_RE = /^[A-Za-z0-9_-]{1,43}$/;
+/** What such a program took into the link after it: a full stop, a bracket. */
+const TRAILING = /[^A-Za-z0-9_-].*$/;
 
 /** Keep the `link` token a page's address came with: in the fragment
  *  (`#link=…`), which the browser never sends to the server, or in the
@@ -16,8 +20,9 @@ export function keepShareLink(projectId: string, address: { search: string; hash
   const query = new URLSearchParams(address.search);
   const parts = address.hash.replace(/^#/, '').split('&').filter(Boolean);
   const inHash = parts.find((p) => p.startsWith('link='));
-  const token = inHash !== undefined ? inHash.slice('link='.length) : query.get('link');
-  if (token === null) return null;
+  const raw = inHash !== undefined ? inHash.slice('link='.length) : query.get('link');
+  if (raw === null) return null;
+  const token = raw.replace(TRAILING, '');
   if (TOKEN_RE.test(token)) store.set(key(projectId), token);
   query.delete('link');
   const search = query.toString();

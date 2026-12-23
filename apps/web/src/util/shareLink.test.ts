@@ -24,10 +24,23 @@ describe('keepShareLink', () => {
     expect(keepShareLink('p1', { search: `?link=${T}&branch=x`, hash: '#top' }, store)).toEqual({ search: '?branch=x', hash: '#top' });
     expect(pendingShareLink('p1', store)).toBe(T);
   });
+  it('keeps a token that was cut short, for the server to say so', () => {
+    const store = memory();
+    expect(keepShareLink('p1', { search: '', hash: '#link=short' }, store)).toEqual({ search: '', hash: '' });
+    expect(pendingShareLink('p1', store)).toBe('short');
+  });
+  it('leaves out what a mail program put behind the link', () => {
+    for (const tail of ['.', ')', '%3E', '>,']) {
+      const store = memory();
+      keepShareLink('p1', { search: '', hash: `#link=${T}${tail}` }, store);
+      expect(pendingShareLink('p1', store), tail).toBe(T);
+    }
+  });
   it('is null without a token, and drops a malformed one unkept', () => {
     const store = memory();
     expect(keepShareLink('p1', { search: '?branch=x', hash: '#top' }, store)).toBeNull();
-    expect(keepShareLink('p1', { search: '', hash: '#link=short' }, store)).toEqual({ search: '', hash: '' });
+    expect(keepShareLink('p1', { search: '', hash: `#link=${T}A` }, store)).toEqual({ search: '', hash: '' });
+    expect(keepShareLink('p1', { search: '', hash: '#link=' }, store)).toEqual({ search: '', hash: '' });
     expect(pendingShareLink('p1', store)).toBeNull();
   });
 });

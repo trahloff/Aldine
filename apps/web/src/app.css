@@ -908,6 +908,8 @@ select.input {
 @media (prefers-reduced-motion: reduce) { .login__error { animation: none; } }
 .login__info { color: var(--ok-text); font-size: var(--text-s); line-height: var(--lh-s); margin: 2px 0 8px; }
 .login__info--warn { color: var(--warn-text); }
+.login__info--lead:not(.login__info--warn) { color: var(--text-2); }
+.login__info--lead { margin: 0 0 12px; overflow-wrap: anywhere; }
 .login__approval { margin: 2px 0 8px; }
 .login__agreement { margin: 2px 0 8px; }
 .login__agreement a { color: var(--text-2); }
@@ -3109,6 +3111,7 @@ html:has(.toast) .modal-backdrop:has(> .palette) { padding-top: max(14vh, var(--
 /* review panel: flat threads split by hairlines, the active one marked
    by a rule in the comment colour and a fill, never by a box */
 .review__body-list { padding: 0 0 var(--space-3); }
+.review__note svg { vertical-align: -3px; }
 .review__note { margin: 0; padding: var(--space-1) var(--bar-inset) var(--space-2); color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); }
 .review__item { position: relative; display: flex; flex-direction: column; gap: var(--space-1h); padding: var(--space-3) var(--bar-inset); border-bottom: 1px solid var(--hairline); }
 .review__item--resolved { opacity: 0.62; }
@@ -3618,6 +3621,7 @@ h3.review__divider { font-size: inherit; line-height: inherit; font-weight: 600;
 .consent__project { display: flex; gap: 8px; align-items: center; padding: 4px 0; font-size: var(--text-m); cursor: pointer; }
 .consent__project input { accent-color: var(--accent-fill); }
 .consent__project-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.guest-join__name { width: 100%; margin-bottom: 14px; }
 .consent__actions { display: flex; gap: 8px; justify-content: flex-end; }
 .consent__actions .btn { min-width: 84px; justify-content: center; height: var(--control-xl); }
 .consent__who { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--text-3); font-size: var(--text-s); line-height: var(--lh-s); margin: 12px 0 0; }
