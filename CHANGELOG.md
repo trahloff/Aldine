@@ -28,6 +28,18 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   longer lose one of the two. A comment, reply, assignment, edit or deletion
   could vanish, and a resolved thread could open again, when another was saved
   at the same time.
+- Saving something about a project changes only that. A settings change, a
+  Zotero sync, a rename of the main file or a move to the trash that ran while
+  the owner changed the sharing could turn a revoked share link on again,
+  bring back a removed member or restore an earlier role.
+- The same for accounts: a name, tour or email setting saved at the moment a
+  password was changed could put the old password back. A Zotero library
+  unlinked during a sync also stays unlinked, and two personal template
+  repositories added at once are both kept.
+- With Postgres, the server no longer stops when a database connection is lost,
+  for example because Postgres restarts. The save under way fails with an error
+  and the next one uses a new connection.
+- Deleting a project for good also deletes its review comments.
 - A suggestion whose thread could not be marked resolved is no longer applied
   a second time by the next Accept.
 - A version in History no longer shows a file as empty when Aldine saved it at

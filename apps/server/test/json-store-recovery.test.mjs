@@ -68,7 +68,7 @@ const dir = await freshDir('store');
   await s.createUser(bob);
   eq(Object.keys(json(at(dir, 'users.json'))).sort(), ['ada', 'bobby'], 'users.json holds both accounts');
   eq(Object.keys(json(at(dir, 'users.json.bak'))), ['ada'], 'users.json.bak holds the version before the last write');
-  await s.updateUser({ ...ada, name: 'Ada L.' });
+  await s.updateUser(ada.id, (u) => ({ ...u, name: 'Ada L.' }));
   eq(json(at(dir, 'users.json.bak')).ada.name, 'ada', '.bak moves on with each write');
   eq(json(at(dir, 'users.json')).ada.name, 'Ada L.', 'and the file has the new version');
   eq(mode(at(dir, 'users.json')), 0o600, 'users.json is private to the server');
@@ -183,7 +183,7 @@ await db().createUser(bob);
 async function failedWrite(label) {
   fs.chmodSync(metaDir, 0o500);
   try {
-    await throws(() => db().updateUser({ ...ada, name: 'Lost' }), 'EACCES', label);
+    await throws(() => db().updateUser(ada.id, (u) => ({ ...u, name: 'Lost' })), 'EACCES', label);
   } finally {
     fs.chmodSync(metaDir, 0o700);
   }

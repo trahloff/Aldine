@@ -310,3 +310,13 @@ export function latexEscape(s: string): string {
 export function trustProxyOff(raw: string | undefined): boolean {
   return ['', '0', 'false', 'no', 'off'].includes((raw || '').trim().toLowerCase());
 }
+
+/** Runs `fn` once every earlier call with this key has settled, in the order
+ *  of the calls. A failure is that caller's alone. */
+export function queued<T>(queue: Map<string, Promise<void>>, key: string, fn: () => Promise<T>): Promise<T> {
+  const run = (queue.get(key) ?? Promise.resolve()).then(fn);
+  const tail = run.then(() => undefined, () => undefined);
+  queue.set(key, tail);
+  void tail.then(() => { if (queue.get(key) === tail) queue.delete(key); });
+  return run;
+}

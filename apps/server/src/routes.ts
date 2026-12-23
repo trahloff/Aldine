@@ -1344,16 +1344,16 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (!auth.AUTH_ENABLED || !user) {
         // Nobody signs in to accept anything: the list is the share.
         const revoke = narrows(requested);
-        meta.share = shareOf(requested, withRoles(rolesOf(meta), requested, added, role), links);
-        await store.writeMeta(meta);
+        const saved = await store.updateMeta(meta.id, (m) => ({ ...m, share: shareOf(requested, withRoles(rolesOf(m), requested, added, role), applyMode(linksOf(m), req.body?.mode, req.body?.linkRole)) }));
         if (revoke) recheckSessions(meta.id);
-        return { ...(await publicMeta(meta, user)), invited: 0, notEmailed: added.filter((c) => !isOrcidId(c)), reason: 'accounts-off' };
+        return { ...(await publicMeta(saved, user)), invited: 0, notEmailed: added.filter((c) => !isOrcidId(c)), reason: 'accounts-off' };
       }
       const own = new Set([...recipientKeys(user), ...(user.email ? [user.email.toLowerCase()] : [])]);
       // `previous` is the list the owner's dialog started from: only what they
       // took off it goes, so someone who accepted while it was open stays.
       const previous = Array.isArray(req.body?.previous) ? new Set(req.body!.previous.map((c) => normalizeEntry(String(c).trim()))) : null;
-      const kept = previous ? prev.filter((c) => requested.includes(c) || !previous.has(c)) : requested.filter((c) => prev.includes(c));
+      const keptOf = (list: string[]) => (previous ? list.filter((c) => requested.includes(c) || !previous.has(c)) : requested.filter((c) => list.includes(c)));
+      const kept = keptOf(prev);
       const invitations = await store.listProjectInvitations(meta.id);
       const open = invitations.filter((i) => stateOf(i) === 'pending');
       const fresh = added.filter((c) => !own.has(c) && !open.some((i) => i.to === c));
@@ -1368,10 +1368,13 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const revoke = narrows(kept);
       // A role stays with its entry while the entry is shared, or invited on
       // the dialog's list (Invite again keeps it).
-      const roles = withRoles(rolesOf(meta), [...kept, ...invitations.filter((i) => isListedInvitation(i)).map((i) => i.to)], fresh, role);
-      // `mode` applies to the links as they are when this writes: a revoke or
-      // a visitor coming in meanwhile stays.
-      const saved = await store.updateMeta(meta.id, (m) => ({ ...m, share: shareOf(kept, roles, applyMode(linksOf(m), req.body?.mode, req.body?.linkRole)) }));
+      const invited = invitations.filter((i) => isListedInvitation(i)).map((i) => i.to);
+      // The list, the roles and the links as they are when this writes: a
+      // removal, a new role, a revoke or a visitor coming in meanwhile stays.
+      const saved = await store.updateMeta(meta.id, (m) => {
+        const now = keptOf((m.share?.collaborators || []).map(normalizeEntry));
+        return { ...m, share: shareOf(now, withRoles(rolesOf(m), [...now, ...invited], fresh, role), applyMode(linksOf(m), req.body?.mode, req.body?.linkRole)) };
+      });
       if (revoke) recheckSessions(meta.id);
       const staged = await stageInvitations(saved, user, fresh);
       const report = await sendInvitations(staged, saved, user);
@@ -1936,11 +1939,12 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     if (claiming.has(req.params.id)) return reply.code(409).send({ error: 'Someone else is claiming this project' });
     claiming.add(req.params.id);
     try {
-      const meta = await store.readMeta(req.params.id); // re-read inside the mutex
-      if (meta.ownerId) return reply.code(409).send({ error: 'This project already has an owner' });
-      meta.ownerId = user.id;
-      meta.share = { collaborators: [], links: [] };
-      await store.writeMeta(meta);
+      let owned = false;
+      const meta = await store.updateMeta(req.params.id, (m) => {
+        owned = !!m.ownerId;
+        return owned ? null : { ...m, ownerId: user.id, share: { collaborators: [], links: [] } };
+      });
+      if (owned) return reply.code(409).send({ error: 'This project already has an owner' });
       closeProjectConnections(meta.id);
       publishProjectEvent({ type: 'access-changed', projectId: meta.id });
       return publicMeta(meta, user);
@@ -1954,10 +1958,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // Same env-gating idiom as ALDINE_RESET_ECHO.
   if (process.env.ALDINE_TEST_HOOKS === '1') {
     app.post<{ Params: { id: string } }>('/api/projects/:id/disown', async (req) => {
-      const meta = await store.readMeta(req.params.id);
-      delete meta.ownerId;
-      delete meta.share;
-      await store.writeMeta(meta);
+      await store.updateMeta(req.params.id, ({ ownerId: _o, share: _s, ...m }) => m);
       return { ok: true };
     });
   }
@@ -2151,15 +2152,13 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
           if (decoded.transcoded) transcoded.push(p);
         } else seed[p] = data;
       }
-      const meta = await store.createProject(name, seed, reqUser(req)?.id);
+      let meta = await store.createProject(name, seed, reqUser(req)?.id);
       created = meta;
       const root = guessRoot(files);
       // Detection reads the archive bytes, not the transcoded text: the package
       // names it looks for are ASCII either way, and the latexmkrc is never transcoded.
       const detected = detectEngine(files, root);
-      if (root) meta.rootFile = root;
-      meta.engine = detected.engine;
-      await store.writeMeta(meta);
+      meta = await store.updateMeta(meta.id, (m) => ({ ...m, ...(root ? { rootFile: root } : {}), engine: detected.engine }));
       noteEdit(meta.id, 'main', editorOf(reqUser(req)));
       const remoteError = await provisionNew(meta, req, body.namespace);
       return { ...(await publicMeta(meta, reqUser(req))), import: { engine: detected.engine, engineReason: detected.reason, transcoded }, ...(remoteError ? { remoteError } : {}) };
@@ -2190,6 +2189,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const meta = await requireMember(req, reply, 'rename or reconfigure this project');
       if (!meta) return;
       const { name, rootFile, engine, stopOnFirstError, manualCommits, agentSync, pdfCheck } = req.body || {};
+      const set: Partial<store.ProjectMeta> = {};
       // What reaches the owner's linked repository is the owner's call.
       if (agentSync !== undefined && !isOwner(meta, reqUser(req))) return reply.code(403).send({ error: 'Only the owner can let assistants push and pull this project' });
       // ...and made in person: a token must not grant itself push and pull.
@@ -2198,40 +2198,39 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         const trimmed = String(name).trim();
         if (!trimmed) return reply.code(400).send({ error: 'Project name cannot be empty' });
         if (trimmed.length > 200) return reply.code(400).send({ error: 'Project name is too long (max 200 characters)' });
-        meta.name = trimmed;
+        set.name = trimmed;
       }
       if (rootFile) {
         const bad = invalidRootFile(rootFile);
         if (bad) return reply.code(400).send({ error: bad });
-        meta.rootFile = rootFile;
+        set.rootFile = rootFile;
       }
       if (engine !== undefined) {
         if (!(ENGINES as readonly string[]).includes(engine as string)) {
           return reply.code(400).send({ error: `Unknown engine "${String(engine)}" — use one of ${ENGINES.join(', ')}` });
         }
-        meta.engine = engine;
+        set.engine = engine;
       }
       if (stopOnFirstError !== undefined) {
         if (typeof stopOnFirstError !== 'boolean') return reply.code(400).send({ error: 'stopOnFirstError must be true or false' });
-        meta.stopOnFirstError = stopOnFirstError;
+        set.stopOnFirstError = stopOnFirstError;
       }
       if (manualCommits !== undefined) {
         if (typeof manualCommits !== 'boolean') return reply.code(400).send({ error: 'manualCommits must be true or false' });
-        meta.manualCommits = manualCommits;
+        set.manualCommits = manualCommits;
       }
       if (agentSync !== undefined) {
         if (typeof agentSync !== 'boolean') return reply.code(400).send({ error: 'agentSync must be true or false' });
-        meta.agentSync = agentSync;
+        set.agentSync = agentSync;
       }
       if (pdfCheck !== undefined) {
         // whether the PDF is checked is the owner's call, made in person: an assistant's token could otherwise turn it off
         if ((req as any)._tokenScope) return reply.code(403).send({ error: 'An access token cannot change when the typeset PDF is checked' });
         if (!isOwner(meta, reqUser(req))) return reply.code(403).send({ error: 'Only the owner can change when the typeset PDF is checked' });
         if (pdfCheck !== null && pdfCheck !== 'auto' && pdfCheck !== 'on-demand') return reply.code(400).send({ error: 'pdfCheck must be auto, on-demand or null' });
-        if (pdfCheck === null) delete meta.pdfCheck; else meta.pdfCheck = pdfCheck;
+        set.pdfCheck = pdfCheck ?? undefined;
       }
-      await store.writeMeta(meta);
-      return publicMeta(meta, reqUser(req));
+      return publicMeta(await store.updateMeta(meta.id, (m) => ({ ...m, ...set })), reqUser(req));
     });
 
   // Delete = move to trash (restorable ~30 days). ?permanent=1 skips the trash
@@ -2603,14 +2602,15 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       // root inside a renamed folder moves with it.
       let newRoot: string | undefined;
       try {
-        const meta = await store.readMeta(req.params.id);
-        const movedRoot = meta.rootFile && normFrom && normTo
-          ? meta.rootFile === normFrom ? normTo
-            : wasDir && meta.rootFile.startsWith(`${normFrom}/`) ? normTo + meta.rootFile.slice(normFrom.length) : null
-          : null;
+        let movedRoot: string | null = null;
+        const meta = await store.updateMeta(req.params.id, (m) => {
+          movedRoot = m.rootFile && normFrom && normTo
+            ? m.rootFile === normFrom ? normTo
+              : wasDir && m.rootFile.startsWith(`${normFrom}/`) ? normTo + m.rootFile.slice(normFrom.length) : null
+            : null;
+          return movedRoot ? { ...m, rootFile: movedRoot } : null;
+        });
         if (movedRoot) {
-          meta.rootFile = movedRoot;
-          await store.writeMeta(meta);
           newRoot = movedRoot;
         } else if (!meta.rootFile) {
           newRoot = await adoptRootIfUnset(req.params.id, branch, to);
@@ -2690,12 +2690,14 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     // .tex left the root is unset, so the next .tex created becomes it.
     let newRoot: string | undefined;
     try {
-      const meta = await store.readMeta(req.params.id);
-      if (meta.rootFile && norm && (meta.rootFile === norm || (wasDir && meta.rootFile.startsWith(`${norm}/`)))) {
+      const gone = (m: store.ProjectMeta) => !!m.rootFile && !!norm && (m.rootFile === norm || (wasDir && m.rootFile.startsWith(`${norm}/`)));
+      if (gone(await store.readMeta(req.params.id))) {
         const root = detectRoot(req.params.id, branch);
-        meta.rootFile = root;
-        await store.writeMeta(meta);
-        newRoot = root || undefined;
+        await store.updateMeta(req.params.id, (m) => {
+          if (!gone(m)) return null;
+          newRoot = root || undefined;
+          return { ...m, rootFile: root };
+        });
       }
     } catch { /* meta unreadable — leave as-is */ }
     return { ok: true, ...(newRoot ? { newRoot } : {}), commit, pending: existed && manual, ...(manual ? { undo } : {}) };
@@ -3595,8 +3597,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   app.delete<{ Params: { id: string } }>('/api/projects/:id/zotero', async (req, reply) => {
     const meta = await requireOwner(req, reply, 'unlink the Zotero library');
     if (!meta) return;
-    delete meta.zotero;
-    await store.writeMeta(meta);
+    await store.updateMeta(meta.id, ({ zotero: _, ...m }) => m);
     return { ok: true };
   });
 
@@ -4182,8 +4183,13 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     flushBranchDocs(req.params.id, 'main');
     await gitops.autoCommit(req.params.id, 'main', `aldine: publish to ${p.label}`, reqAuthor(req)).catch(() => {});
     const link: store.RemoteLink = { provider: p.id, fullName: info.fullName, owner: info.owner, repo: info.name, remoteBranch: 'main', cloneUrl: info.cloneUrl, ...(conn.baseUrl ? { baseUrl: conn.baseUrl } : {}), connectedBy: remoteUserId(req) };
-    store.setRemoteLink(meta, link);
-    await store.writeMeta(meta);
+    let linked = false;
+    await store.updateMeta(meta.id, (m) => {
+      if (store.remoteLink(m)) { linked = true; return null; }
+      store.setRemoteLink(m, link);
+      return m;
+    });
+    if (linked) return reply.code(400).send({ error: `This project was linked to a remote repository meanwhile. ${info.fullName} was created but is not used.` });
     try { await gitops.pushToRemote(req.params.id, 'main', p.tokenUrl(info.cloneUrl, conn.token, conn.login)); }
     catch (err: any) {
       // repo exists and the link is stored — the user can retry the push from the sync UI
@@ -4294,6 +4300,14 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     } catch (err: any) { return syncFailed(reply, l, err, () => upstreamError(reply, err, l.provider.label)); }
   });
 
+  /** Store which remote branch the link tracks, on the link as it is now. */
+  const trackBranch = (l: Linked, remoteBranch: string) => store.updateMeta(l.meta.id, (m) => {
+    const now = store.remoteLink(m);
+    if (now?.fullName !== l.link.fullName) throw new Error('the project is not linked to this repository any more');
+    store.setRemoteLink(m, { ...now, remoteBranch });
+    return m;
+  });
+
   // Switch which remote branch this project tracks. Saves current work (commit +
   // push) first, then checks out the target branch.
   projectRoute('post', 'switch-branch', async (req, reply) => {
@@ -4321,7 +4335,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         }
       }
       const changed = await gitops.resetToRemote(req.params.id, target, l.url);
-      store.setRemoteLink(l.meta, { ...l.link, remoteBranch: target }); await store.writeMeta(l.meta);
+      await trackBranch(l, target);
       refreshBranchDocsFromDisk(req.params.id, 'main');
       if (changed) noteEdit(req.params.id, 'main', editorOf(reqUser(req)));
       return { ok: true, branch: target };
@@ -4343,7 +4357,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     try {
       await gitops.autoCommit(req.params.id, 'main', cleanCommitMessage(String(req.body?.checkpoint ?? ''), `Start branch ${name}`), reqAuthor(req)).catch(() => {});
       await gitops.pushToRemote(req.params.id, name, l.url); // push creates the remote branch
-      store.setRemoteLink(l.meta, { ...l.link, remoteBranch: name }); await store.writeMeta(l.meta);
+      await trackBranch(l, name);
       return { ok: true, branch: name };
     } catch (err: any) { return gitFailed(reply, l, err, 'push', () => reply.code(400).send({ error: `Create branch failed: ${err.message}` }), name); }
   });
@@ -4392,11 +4406,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const meta = await store.readMeta(req.params.id);
     if (!store.remoteLink(meta)) return reply.code(400).send({ error: 'This project is not linked to a remote repository' });
     if (typeof req.body?.enabled !== 'boolean') return reply.code(400).send({ error: 'enabled must be true or false' });
-    meta.autopush = req.body.enabled;
-    delete meta.autopushFailure;
-    await store.writeMeta(meta);
-    if (meta.autopush) scheduleAutopush(req.params.id); else cancelAutopush(req.params.id);
-    return { ok: true, autopush: meta.autopush };
+    const autopush: boolean = req.body.enabled;
+    await store.updateMeta(meta.id, ({ autopushFailure: _, ...m }) => ({ ...m, autopush }));
+    if (autopush) scheduleAutopush(req.params.id); else cancelAutopush(req.params.id);
+    return { ok: true, autopush };
   });
 
   // ---------- the token a linked project syncs with ----------

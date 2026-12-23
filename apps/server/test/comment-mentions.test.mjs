@@ -44,9 +44,7 @@ const { db } = await import('../src/db/index.ts');
 /** A password account with its address confirmed. */
 const account = async (email, name) => {
   const u = await auth.register(email, 'password123', name);
-  const stored = await db().getUser(u.id);
-  delete stored.emailPending;
-  await db().updateUser(stored);
+  await db().setEmailPending(u.id, null);
   return { ...u, cookie: `aldine_session=${await auth.createSession(u.id)}` };
 };
 const ada = await account('ada@example.com', 'Ada Owner');

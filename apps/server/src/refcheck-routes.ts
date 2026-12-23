@@ -70,13 +70,13 @@ export function registerReferenceCheckRoutes(app: FastifyInstance, deps: {
 
   app.post<{ Params: { id: string }; Body: { consent?: boolean; off?: boolean } }>('/api/projects/:id/references/check/consent', async (req, reply) => {
     if (!personOnly(req, reply)) return;
-    const meta = await store.readMeta(req.params.id);
-    const rc = { ...(meta.referenceCheck ?? {}) };
-    if (req.body?.consent === true) { rc.consentedAt = new Date().toISOString(); rc.consentedBy = personName(req); rc.off = false; }
-    if (typeof req.body?.off === 'boolean') rc.off = req.body.off;
     if (req.body?.consent !== true && typeof req.body?.off !== 'boolean') return reply.code(400).send({ error: 'Send consent: true or off: true/false' });
-    meta.referenceCheck = rc;
-    await store.writeMeta(meta);
+    const { referenceCheck: rc = {} } = await store.updateMeta(req.params.id, (m) => {
+      const next = { ...(m.referenceCheck ?? {}) };
+      if (req.body?.consent === true) { next.consentedAt = new Date().toISOString(); next.consentedBy = personName(req); next.off = false; }
+      if (typeof req.body?.off === 'boolean') next.off = req.body.off;
+      return { ...m, referenceCheck: next };
+    });
     return { consented: !!rc.consentedAt, off: !!rc.off };
   });
 

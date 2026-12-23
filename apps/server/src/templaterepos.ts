@@ -8,6 +8,7 @@ import { injectToken, stripCreds } from './gitops.js';
 import { isBlockedAddress } from './oauth/cimd.js';
 import * as remotes from './remotes.js';
 import { git } from './store.js';
+import { queued } from './util.js';
 import { scanTemplateDir, templateFilesIn, type TemplateInfo } from './templates.js';
 
 /**
@@ -414,6 +415,11 @@ async function readStored(owner: string): Promise<StoredRepo[]> {
   return list.map(storedOf).filter((r): r is StoredRepo => !!r);
 }
 
+const changing = new Map<string, Promise<void>>();
+/** Change the stored list as it is now, one change per account at a time. */
+const changeStored = (owner: string, change: (list: StoredRepo[]) => StoredRepo[]) =>
+  queued(changing, owner, async () => writeStored(owner, change(await readStored(owner))));
+
 async function writeStored(owner: string, list: StoredRepo[]): Promise<void> {
   if (list.length) await db().setConnection(owner, PERSONAL_KEY, { repos: list });
   else await db().deleteConnection(owner, PERSONAL_KEY);
@@ -522,7 +528,12 @@ export class PersonalRepoError extends Error {}
  * Add a repository to the account's list and clone it. A repository that
  * cannot be cloned, or lists no template, is not kept: the error says why.
  */
-export async function addPersonalRepo(owner: string, input: { label?: unknown; url?: unknown; ref?: unknown; path?: unknown }): Promise<PersonalRepoView> {
+export function addPersonalRepo(owner: string, input: { label?: unknown; url?: unknown; ref?: unknown; path?: unknown }): Promise<PersonalRepoView> {
+  return queued(adding, owner, () => addNext(owner, input));
+}
+/** One at a time per account: the id and the limit go by the list, which gets the new entry only after the clone. */
+const adding = new Map<string, Promise<void>>();
+async function addNext(owner: string, input: { label?: unknown; url?: unknown; ref?: unknown; path?: unknown }): Promise<PersonalRepoView> {
   const max = personalLimit();
   if (max === 0) throw new PersonalRepoError('Personal template repositories are turned off on this server');
   const list = await readStored(owner);
@@ -545,7 +556,7 @@ export async function addPersonalRepo(owner: string, input: { label?: unknown; u
       ? `Could not clone the repository: ${state.error}`
       : `The repository has no template${stored.path ? ` in ${stored.path}` : ''}: each template is a folder with a template.json inside`);
   }
-  await writeStored(owner, [...list, stored]);
+  await changeStored(owner, (now) => [...now, stored]);
   return view;
 }
 
@@ -565,7 +576,7 @@ export async function removePersonalRepo(owner: string, shortId: string): Promis
   const list = await readStored(owner);
   const hit = list.find((r) => r.id === shortId);
   if (!hit) return false;
-  await writeStored(owner, list.filter((r) => r !== hit));
+  await changeStored(owner, (now) => now.filter((r) => r.id !== shortId));
   await forget(personal.get(personalId(owner, shortId)) ?? register(owner, hit));
   return true;
 }

@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { db } from './db/index.js';
 import type { Comment } from './db/types.js';
-import { importPath } from './util.js';
+import { importPath, queued } from './util.js';
 import { hashText, type Anchor } from './anchors.js';
 
 /**
@@ -41,16 +41,6 @@ export function waitingThreads(projectId: string, now = Date.now()): Promise<Com
   return list;
 }
 
-/** Runs `fn` once every earlier call with this key has settled, in the order
- *  of the calls. A failure is that caller's alone. */
-function queued<T>(queue: Map<string, Promise<void>>, key: string, fn: () => Promise<T>): Promise<T> {
-  const run = (queue.get(key) ?? Promise.resolve()).then(fn);
-  const tail = run.then(() => undefined, () => undefined);
-  queue.set(key, tail);
-  void tail.then(() => { if (queue.get(key) === tail) queue.delete(key); });
-  return run;
-}
-
 /*
  * Three locks, always taken in this order: oneAccept, gitops.withRepoLock,
  * the write below. A write waits for nothing but the datastore, so it may
@@ -77,7 +67,9 @@ const writing = new Map<string, Promise<void>>();
 function update(projectId: string, change: (list: Comment[]) => Comment[] | null): Promise<void> {
   return queued(writing, projectId, async () => {
     waiting.delete(projectId);
-    try { await db().updateComments(projectId, change); } finally { waiting.delete(projectId); }
+    try {
+      if (!(await db().updateComments(projectId, change))) throw Object.assign(new Error('project not found'), { statusCode: 404 });
+    } finally { waiting.delete(projectId); }
   });
 }
 
@@ -111,20 +103,26 @@ const applying = new Map<string, { settled: boolean }>();
  * somebody resolved it meanwhile. Run it inside oneAccept.
  */
 export async function resolvedByApplying<T>(projectId: string, id: string, apply: (applied: () => void, thread: Comment) => Promise<T>): Promise<T> {
-  const thread = await updateThread(projectId, id, (c) => {
-    if (c.resolved) throw new NothingToAcceptError('resolved');
-    if (c.suggestion === undefined) throw new NothingToAcceptError('no-suggestion');
-    c.resolved = true;
-  });
-  if (!thread) throw new NothingToAcceptError('gone');
   const during = { settled: false };
-  applying.set(id, during);
   let done = false;
-  try { return await apply(() => { done = true; }, thread); }
-  finally {
-    try { if (!done) await updateThread(projectId, id, (c) => { if (!during.settled) c.resolved = false; }); }
-    finally { applying.delete(id); }
-  }
+  try {
+    const thread = await updateThread(projectId, id, (c) => {
+      if (c.resolved) throw new NothingToAcceptError('resolved');
+      if (c.suggestion === undefined) throw new NothingToAcceptError('no-suggestion');
+      c.resolved = true;
+      applying.set(id, during); // in here: the write queued behind this one may be somebody's resolve
+    });
+    if (!thread) throw new NothingToAcceptError('gone');
+    try { return await apply(() => { done = true; }, thread); }
+    finally {
+      if (!done) {
+        await updateThread(projectId, id, (c) => { if (!during.settled) c.resolved = false; }).catch((err) => {
+          console.error(`[aldine] comments: the suggestion of thread ${id} in project ${projectId} was not applied, and the thread could not be opened again: it shows as resolved although the text is unchanged. Reopen it by hand. (${(err as Error).message})`);
+          throw err;
+        });
+      }
+    }
+  } finally { if (applying.get(id) === during) applying.delete(id); }
 }
 
 export async function listComments(projectId: string, branch: string): Promise<Comment[]> {
