@@ -22,14 +22,14 @@ type Thread = Pick<ReplyDraft, 'projectId' | 'person' | 'id' | 'to' | 'branch' |
 
 const keyOf = (t: Pick<ReplyDraft, 'projectId' | 'person' | 'id'>): string => JSON.stringify([t.projectId, t.person, t.id]);
 const drafts = new Map<string, ReplyDraft>();
-/** The drafts with text or on their way, new only when one comes or goes: typing redraws a box, not the panel. */
+/** The drafts with text or on their way, new only when one comes, goes or is sent: typing redraws a box, not the panel. */
 let held: readonly ReplyDraft[] = [];
 const listeners = new Set<() => void>();
 const holds = (d: ReplyDraft | undefined): boolean => !!d && (d.busy || !!d.text.trim());
 
 function changed(): void {
   const now = [...drafts.values()].filter(holds);
-  if (now.length !== held.length || now.some((d, i) => keyOf(d) !== keyOf(held[i]))) held = now;
+  if (now.length !== held.length || now.some((d, i) => keyOf(d) !== keyOf(held[i]) || d.busy !== held[i].busy)) held = now;
   for (const fn of listeners) fn();
 }
 

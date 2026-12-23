@@ -113,18 +113,16 @@ function ReplyBox({ c, projectId, person, onReply, people, autoFocus }: { c: Com
 }
 
 /** An unsent reply whose box is gone with its thread. */
-function LeftReply({ draft, deleted }: { draft: ReplyDraft; deleted: boolean }) {
+function LeftReply({ draft, why }: { draft: ReplyDraft; why: string }) {
   const now = useReplyDraft(draft);
   const [copied, setCopied] = useState('');
-  if (!now || now.busy) return null;
+  if (!now) return null;
   const copy = async () => {
     try { await navigator.clipboard.writeText(now.text); setCopied('Copied'); } catch { setCopied('Could not copy: select the text instead'); }
   };
   return (
     <div className="review__item" role="group" aria-label="Unsent reply" data-testid={`reply-left-${draft.id}`}>
-      <div className="review__lost" role="status">{deleted
-        ? `The thread by ${draft.to} was deleted. Your reply was not sent:`
-        : `Your reply to ${draft.to} is not sent. Go back to ${draft.branch} to finish it:`}</div>
+      <div className="review__lost">{why}</div>
       <div className="review__body">{now.text}</div>
       <div className="review__actions">
         <button className="btn btn--text btn--small" onClick={() => void copy()} data-testid={`reply-left-copy-${draft.id}`}>{copied || 'Copy text'}</button>
@@ -169,7 +167,10 @@ export default function ReviewPanel({ projectId, comments, branch, shown = true,
    *  list: anywhere else the box would come up without the caret. */
   const held = new Set(replies.map((d) => d.id));
   /** Unsent replies whose thread is not in the list: it was deleted, or is on another branch. */
-  const left = load === 'ok' ? replies.filter((d) => !comments.some((c) => c.id === d.id)) : [];
+  const left = load === 'ok' ? replies.filter((d) => !d.busy && !comments.some((c) => c.id === d.id)) : [];
+  const whyLeft = (d: ReplyDraft) => (d.everywhere || d.branch === branch
+    ? `The thread by ${d.to} was deleted. Your reply was not sent:`
+    : `Your reply to ${d.to} is not sent. Go back to ${d.branch} to finish it:`);
   const inPlace = (c: Comment) => isOpenDecision(c) || kept.has(c.id) || (!!c.decision && held.has(c.id));
   /** The thread as it was while open, for one that keeps its place. */
   const asOpen = (c: Comment): Comment => (held.has(c.id) || (c.decision && kept.has(c.id))
@@ -351,9 +352,10 @@ export default function ReviewPanel({ projectId, comments, branch, shown = true,
       )}
     >
     <p className="visually-hidden" role="status" data-testid="review-announce">{said}</p>
+    <p className="visually-hidden" role="status">{left.map(whyLeft).join(' ')}</p>
     <div className={`panel-list review${mine ? ' review--mine' : ''}`} data-testid="review-panel" ref={listRef}>
       {mine && comments.length > 0 && <p className="review__note" data-testid="review-mine-note">Threads for you{forMe ? ` (${forMe} waiting)` : ''} · <button type="button" className="link-button" onClick={() => setMine(false)} data-testid="review-show-all">Show all</button></p>}
-      {left.map((d) => <LeftReply key={d.id} draft={d} deleted={d.everywhere || d.branch === branch} />)}
+      {left.map((d) => <LeftReply key={d.id} draft={d} why={whyLeft(d)} />)}
       {mine && ordered.length === 0 && comments.length > 0 && (
         <p className="review__note" data-testid="review-mine-empty">No thread is assigned to you, mentions you or needs your decision.</p>
       )}
