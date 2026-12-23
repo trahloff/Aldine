@@ -18,6 +18,7 @@ import { linkAccessEnds } from './sharelinks.js';
 import { redisAvailable, createDedicatedClient } from './redis.js';
 import { noteEdit, AGENT_EDITOR, editorOf } from './activity.js';
 import { diffSpans } from './textdiff.js';
+import { charIds, locator, makeAnchor, type Anchor, type Locator } from './anchors.js';
 import { isVerifiedPath } from './refcheck.js';
 import { isMarksPath } from './presubmission-marks.js';
 
@@ -956,27 +957,71 @@ export const SIGNED_OUT_CHECK_MS = 60_000;
 
 if (AUTH_ENABLED) onCredentialsEnded((userId) => { closeSignedOutConnections(userId).catch(() => {}); });
 
-/**
- * Where a comment's text is in `content` now: its stored offsets while they
- * still hold the quote, else the occurrence nearest them, which is the one
- * the editor highlights (reanchor in the web app's CodePane). Offsets are
- * never updated after creation, so edits above a comment move its text away
- * from them. A truncated quote (see comments.ts cap) is trusted only at its
- * offsets. Null when the text is gone.
- */
-export function locateQuote(content: string, anchor: { from: number; to: number; quote: string }): { from: number; to: number } | null {
-  const { from, to, quote } = anchor;
-  if (content.slice(from, to) === quote) return { from, to };
-  if (!quote || quote.length !== to - from) return null;
-  let best = -1;
-  for (let i = content.indexOf(quote); i !== -1; i = content.indexOf(quote, i + 1)) {
-    if (best === -1 || Math.abs(i - from) < Math.abs(best - from)) best = i;
+/** A file as comments are placed in it: its text, and where an anchor's text is in it.
+ *  `live`: read from an open document, so good for this synchronous tick only. */
+export interface CommentText extends Locator { text: string; live: boolean }
+
+/** The open document of a file, else the file as its document would load:
+ *  null when there is none. */
+export function commentText(projectId: string, branch: string, filePath: string): CommentText | null {
+  const name = docName(projectId, branch, filePath);
+  const live = loadedDoc(name)?.getText(TEXT_KEY);
+  if (live) {
+    const text = live.toString();
+    return { text, live: true, ...locator(text, () => live) };
   }
-  return best === -1 ? null : { from: best, to: best + quote.length };
+  let raw: string | null = null;
+  try { raw = readIfPresent(safeJoin(branchDir(projectId, branch), filePath)); } catch { /* a path outside the branch, or unreadable */ }
+  if (raw === null) return null;
+  const { text } = docView(raw);
+  return { text, live: false, ...locator(text, () => closedText(name, text)) };
+}
+
+/** The document a file nobody has open would load as: its snapshot brought up to `text`. Null without a snapshot. */
+function closedText(name: string, text: string): Y.Text | null {
+  const snap = readSnapshot(name);
+  if (!snap) return null;
+  const doc = new Y.Doc();
+  Y.applyUpdate(doc, snap);
+  const ytext = doc.getText(TEXT_KEY);
+  const held = ytext.toString();
+  if (held !== text) {
+    doc.transact(() => {
+      if (held.replace(/\r\n?/g, '\n') === text) dropCarriageReturns(ytext, held);
+      else applyTextDiff(ytext, held, text);
+    });
+  }
+  return ytext;
+}
+
+/** The anchor of from..to in a file's text (CommentText), for a comment the
+ *  server places. A file nobody has open gets a snapshot now, so that the
+ *  document it later loads as knows the characters the anchor names. */
+export function anchorAt(projectId: string, branch: string, filePath: string, from: number, to: number): Anchor | null {
+  return anchorsAt(projectId, branch, filePath, [{ from, to }])[0];
+}
+
+/** anchorAt for several places in one file, which is read once. */
+export function anchorsAt(projectId: string, branch: string, filePath: string, places: { from: number; to: number }[]): (Anchor | null)[] {
+  const at = commentText(projectId, branch, filePath);
+  if (!at || !places.length) return places.map(() => null);
+  const name = docName(projectId, branch, filePath);
+  let ytext: Y.Text | null | undefined = loadedDoc(name)?.getText(TEXT_KEY);
+  if (!ytext && !hocuspocus.documents.has(name) && !tombstoned.has(name) && isProjectFile(filePath)) {
+    ytext = closedText(name, at.text);
+    if (!ytext) {
+      ytext = new Y.Doc().getText(TEXT_KEY);
+      ytext.insert(0, at.text);
+    }
+    writeSnapshot(name, ytext.doc!);
+    lastSnapshot.delete(name); // kept for loaded documents only
+  }
+  return places.map(({ from, to }) => (to > at.text.length ? null : { ...at.anchor(from, to), ...(ytext ? charIds(ytext, from, to) : {}) }));
 }
 
 /**
- * Apply a suggestion replacement to the LIVE collab doc when one is open.
+ * Replace from..to, which the caller has just found to read `quote`, in the
+ * LIVE collab doc when one is open; any other text there is 'stale'.
  * A disk read-modify-write would rebuild the doc from a stale snapshot and
  * silently revert every collaborator's unflushed edits — the CRDT edit below
  * merges with concurrent typing instead. Returns 'no-doc' when the file has
@@ -994,9 +1039,8 @@ export function applySuggestionToDoc(
   const doc = loadedDoc(name);
   if (!doc) return 'no-doc';
   const ytext = doc.getText(TEXT_KEY);
-  const at = locateQuote(ytext.toString(), anchor);
-  if (!at) return 'stale';
-  const { from, to } = at;
+  const { from, to, quote } = anchor;
+  if (ytext.toString().slice(from, to) !== quote) return 'stale';
   const insert = replacement.replace(/\r\n?/g, '\n');
   doc.transact(() => {
     const spans = applyTextDiff(ytext, ytext.toString().slice(from, to), insert, from);

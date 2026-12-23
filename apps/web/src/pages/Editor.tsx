@@ -26,7 +26,7 @@ import PdfPageNav from '../components/PdfPageNav';
 import { createPdfPagesStore } from '../util/pdfPages';
 import BranchMenu from '../components/BranchMenu';
 import HistoryPanel from '../components/HistoryPanel';
-import ReviewPanel from '../components/ReviewPanel';
+import ReviewPanel, { LOST } from '../components/ReviewPanel';
 import SearchPanel, { SearchFocus } from '../components/SearchPanel';
 import RunnerPanel, { RUNNER_FLAG } from '../components/RunnerPanel';
 import { JOIN_FLAG } from '../editor/visual/structure';
@@ -40,6 +40,8 @@ import CommandPalette, { Command, PaletteTrigger } from '../components/CommandPa
 import ConnectClaudeModal from '../components/ClaudeConnect';
 import { invalidateBibCache, invalidateLabelCache } from '../editor/latexExtras';
 import { useCommentSignal } from '../editor/commentSignal';
+import type { CommentPlaces } from '../editor/commentsEffect';
+import type { Anchor } from '../util/anchors';
 import { presenceRows, type PresenceRow } from '../util/presence';
 import { loadTabs, saveTabs, withTab, closeTab as closeTabIn, renameTabs } from '../util/openTabs';
 import { useBranchSignal, type BranchPeer, type BranchSignalHandle, type BranchAgent } from '../editor/branchSignal';
@@ -48,7 +50,7 @@ import RemoteSync from '../components/RemoteSync';
 import RemotePublish from '../components/RemotePublish';
 import RemotePendingBanner from '../components/RemotePendingBanner';
 import { isRemoteProviderId, remoteDescriptor, type RemoteProviderId } from '../remotes';
-import CommentComposer from '../components/CommentComposer';
+import CommentComposer, { type CommentDraft } from '../components/CommentComposer';
 import Modal from '../components/Modal';
 import Switch from '../components/Switch';
 import Segmented from '../components/Segmented';
@@ -617,7 +619,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   /** The thread a ?comment= link opened. */
   const [linkedComment, setLinkedComment] = useState<string | null>(null);
   const [commentsLoad, setCommentsLoad] = useState<'loading' | 'ok' | 'error'>('loading');
-  const [composing, setComposing] = useState<{ from: number; to: number; quote: string } | null>(null);
+  const [composing, setComposing] = useState<Anchor | null>(null);
   const codeRef = useRef<CodePaneHandle>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const pdfRef = useRef<PdfPaneHandle>(null);
@@ -1620,10 +1622,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   useEffect(() => { setCommentsLoad('loading'); loadComments(); }, [id, branch]);
   // live-sync: re-fetch when any collaborator changes comments
   const bumpComments = useCommentSignal(id, branch, loadComments, session);
+  const hasComments = useRef(false);
+  hasComments.current = comments.length > 0;
   // The file list is a REST snapshot. The server bumps this signal whenever
   // the branch's files change on disk (another tab, a collaborator, the agent
   // API, a pull), and a tab coming back to the foreground refetches anyway.
-  const onFilesChanged = useCallback(() => { loadFiles(); bumpHistory(); }, [loadFiles, bumpHistory]);
+  const onFilesChanged = useCallback(() => { loadFiles(); bumpHistory(); if (hasComments.current) void loadComments(); }, [loadFiles, bumpHistory, loadComments]);
   // The branch reports the agent's run instead of every tab rebuilding it:
   // fetched once when the run finishes, never polled.
   const adoptLatestRun = useCallback(async () => {
@@ -1760,10 +1764,20 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (!activeFile) return;
     const ranges = comments
       .filter((c) => c.file === activeFile)
-      .map((c) => ({ id: c.id, from: c.anchor.from, to: c.anchor.to, resolved: c.resolved, suggestion: c.suggestion, quote: c.anchor.quote, author: c.author, body: c.body, replies: c.replies.length, at: c.createdAt }));
+      .map((c) => ({ id: c.id, anchor: c.anchor, resolved: c.resolved, suggestion: c.suggestion, author: c.author, body: c.body, replies: c.replies.length, at: c.createdAt }));
     requestAnimationFrame(() => codeRef.current?.setCommentRanges(ranges));
   }, [comments, activeFile]);
   useEffect(() => setActiveComment(null), [activeFile]);
+  // The open file's comments are placed by the editor as the text changes,
+  // the others' by the server when the list is read.
+  const [livePlaces, setLivePlaces] = useState<{ file: string; places: CommentPlaces } | null>(null);
+  const onCommentPlaces = useCallback((places: CommentPlaces) => { if (activeFile) setLivePlaces({ file: activeFile, places }); }, [activeFile]);
+  const placedComments = useMemo(() => comments.map((c) => {
+    const p = livePlaces && livePlaces.file === c.file && c.file === activeFile ? livePlaces.places.get(c.id) : undefined;
+    if (!p) return c;
+    return 'lost' in p ? { ...c, at: undefined, lost: p.lost, guess: undefined } : { ...c, at: { from: p.from, to: p.to, line: c.at?.line ?? 0 }, lost: undefined, guess: p.guess };
+  }), [comments, livePlaces, activeFile]);
+  useEffect(() => { if (tab === 'review') void loadComments(); }, [tab, loadComments]);
 
   const startComment = useCallback(() => {
     if (!activeFile || project?.readOnly) return;
@@ -1775,19 +1789,30 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 
   // The composer closes only once the server has the comment: a refusal
   // leaves it open with the text, and Comment tries again.
+  // One that can never succeed, as the selected text has changed, closes it and
+  // keeps what was written for the next comment in this file.
+  const commentDrafts = useRef(new Map<string, CommentDraft>());
+  const draftKey = `${id}::${branch}::${activeFile}`;
   const submitComment = useCallback(async (body: string, suggestion?: string, mentions?: string[]) => {
     if (!composing || !activeFile) return;
     try {
       await api.addComment(id, { branch, file: activeFile, anchor: composing, body, suggestion, author: identity.name, ...(mentions?.length ? { mentions } : {}) });
     } catch (err: any) {
+      if (err instanceof ApiError && err.body?.reason === 'text_changed') {
+        commentDrafts.current.set(draftKey, { body, suggestion });
+        setComposing(null);
+        toast('The text you selected has changed, so the comment was not added. What you wrote is kept: select the text again and add the comment.', 'error');
+        return;
+      }
       toast(`Could not save the comment: ${err.message}. It is still in the box: press Comment to try again.`, 'error');
       throw err;
     }
+    commentDrafts.current.delete(draftKey);
     setComposing(null);
     setTab('review');
     await loadComments();
     bumpComments();
-  }, [composing, id, branch, activeFile, identity, loadComments, bumpComments, toast]);
+  }, [composing, id, branch, activeFile, draftKey, identity, loadComments, bumpComments, toast]);
 
   const replyToComment = useCallback(async (c: Comment, body: string, mentions?: string[]) => {
     try {
@@ -1871,12 +1896,13 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 
   const revealComment = useCallback((c: Comment, awaitPages = false) => {
     openFile(c.file);
-    // The quote finds the text after edits moved it; selectRange waits for a
-    // freshly opened file's doc to sync. The delay lets codeRef reach the new pane.
-    requestAnimationFrame(() => setTimeout(() => codeRef.current?.selectRange(c.anchor.from, c.anchor.to, {
-      quote: c.anchor.quote, focus: true, onPlaced: (line) => { void showLineInPdf(c.file, line, awaitPages); },
+    // selectComment waits for a freshly opened file's doc to sync. The delay
+    // lets codeRef reach the new pane.
+    requestAnimationFrame(() => setTimeout(() => codeRef.current?.selectComment(c.anchor, {
+      onPlaced: (line) => { void showLineInPdf(c.file, line, awaitPages); },
+      onLost: (why) => toast(LOST[why], 'info'),
     }), 80));
-  }, [openFile, showLineInPdf]);
+  }, [openFile, showLineInPdf, toast]);
 
   // Deep link (/p/:id?comment=<id>, the mention and assignment emails, Home's
   // For you): the thread opens in Review once this branch's comments load,
@@ -2122,6 +2148,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       toast('Suggestion applied', 'ok');
     } catch (err: any) {
       toast(err.message || 'Could not accept the suggestion', 'error');
+      void loadComments(); // someone else may have accepted it first
     }
   }, [id, branch, loadComments, bumpComments, toast]);
 
@@ -3297,7 +3324,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             <div className="sidebar__panel" style={{ display: tab === 'history' ? 'block' : 'none' }}><HistoryPanel projectId={id} branch={branch} version={historyVersion} live={agentPresent} manual={!!project?.manualCommits} focusRequest={commitFocusRequest} onFocusHandled={() => setCommitFocusRequest(0)} readOnly={locked} onReverted={() => onDocChanged(true)} hidden={tab !== 'history'} /></div>
             <div className="sidebar__panel" style={{ display: tab === 'review' ? 'block' : 'none' }}>
               <ReviewPanel
-                comments={comments}
+                comments={placedComments}
                 load={commentsLoad}
                 onRetry={loadComments}
                 activeFile={activeFile}
@@ -3441,6 +3468,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 onScope={(ro) => { if ((ro && !locked) || (!ro && viewOnly)) loadProject(); }}
                 onOpenComment={openCommentInReview}
                 onCommentCaret={markComment}
+                onCommentPlaces={onCommentPlaces}
                 mode={paneMode}
                 identity={identity}
                 readOnly={locked || zoteroBib}
@@ -3921,7 +3949,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       />
 
       {composing && (
-        <CommentComposer quote={composing.quote} onSubmit={submitComment} onClose={() => setComposing(null)} people={people} />
+        <CommentComposer quote={composing.quote} draft={commentDrafts.current.get(draftKey)} onSubmit={submitComment} onClose={() => setComposing(null)}
+          onCancel={() => { commentDrafts.current.delete(draftKey); setComposing(null); }} people={people} />
       )}
 
       {publishOpen && project && (

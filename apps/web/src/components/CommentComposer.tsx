@@ -19,19 +19,26 @@ export function LengthNote({ length, testId }: { length: number; testId: string 
   );
 }
 
+/** What a person wrote in the composer. */
+export interface CommentDraft { body: string; suggestion?: string }
+
 /** Inline composer for a new review comment (replaces the old window.prompt flow).
  *  `onSubmit` settles once the comment is saved; when it rejects, the
  *  composer stays open with the text, for another try. */
-export default function CommentComposer({ quote, onSubmit, onClose, people = [] }: {
+export default function CommentComposer({ quote, draft, onSubmit, onClose, onCancel = onClose, people = [] }: {
   quote: string;
+  /** Starts from what was written for a selection that changed before it was sent. */
+  draft?: CommentDraft;
   onSubmit(body: string, suggestion?: string, mentions?: string[]): Promise<void>;
   onClose(): void;
+  /** The Cancel button, where it does more than close. */
+  onCancel?(): void;
   /** Who @ offers: the project's people (none without accounts). */
   people?: Person[];
 }) {
-  const [body, setBody] = useState('');
-  const [suggesting, setSuggesting] = useState(false);
-  const [suggestion, setSuggestion] = useState('');
+  const [body, setBody] = useState(draft?.body ?? '');
+  const [suggesting, setSuggesting] = useState(draft?.suggestion !== undefined);
+  const [suggestion, setSuggestion] = useState(draft?.suggestion ?? '');
   const [busy, setBusy] = useState(false);
 
   // The box starts from the selected text; left as it is, nothing is
@@ -94,7 +101,7 @@ export default function CommentComposer({ quote, onSubmit, onClose, people = [] 
         )}
 
         <div className="modal__row">
-          <button className="btn" onClick={onClose}>Cancel</button>
+          <button className="btn" onClick={onCancel}>Cancel</button>
           <button className="btn btn--primary" onClick={submit} disabled={!ready} data-testid="comment-submit">
             {busy ? '…' : suggested === '' ? 'Suggest deleting' : 'Comment'} <span className="composer__hint">{isMac ? '⌘⏎' : 'Ctrl+Enter'}</span>
           </button>

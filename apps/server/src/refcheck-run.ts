@@ -6,6 +6,7 @@ import * as store from './store.js';
 import * as gitops from './gitops.js';
 import * as comments from './comments.js';
 import { texSources, loadedBibFiles, bibFormatOf } from './bibload.js';
+import { anchorFrom } from './commentPlaces.js';
 import { flushBranchDocs, refreshBranchDocsFromDisk, signalCommitted, bumpCommentsSignal, docView } from './collab.js';
 import { isHiddenPath } from './util.js';
 import {
@@ -447,10 +448,13 @@ export async function suggestReplacement(projectId: string, branch: string, key:
   const e = g.entries.find((x) => x.key === key && x.file === flag.file);
   if (!e || entryHash(e) !== flag.hash) throw new RefCheckError(409, `${key} changed since the check; run the check again`);
   const text = g.texts.get(e.file)!;
+  const quote = text.slice(e.start, e.end);
+  let anchor;
+  try { anchor = anchorFrom(projectId, branch, e.file, { from: e.start, to: e.end, quote }); } catch { throw new RefCheckError(409, `${key} changed since the check; run the check again`); }
   const added = await comments.addComment(projectId, {
     branch,
     file: e.file,
-    anchor: { from: e.start, to: e.end, quote: text.slice(e.start, e.end) },
+    anchor,
     author: by.name,
     ...(by.id ? { authorId: by.id } : {}),
     body: `Reference check: ${flag.cls}. ${flag.reasons.join(' ')} Suggested from ${flag.match.source}: ${flag.match.url}`.trim(),

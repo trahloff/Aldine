@@ -1,4 +1,5 @@
 import { withBase } from './basePath';
+import type { Anchor } from './util/anchors';
 import { safeStorage } from './util/safeStorage';
 import type { InviteReport, InvitationView, MyInvitation, OwnerInvitation } from './util/invites';
 
@@ -404,7 +405,12 @@ export interface Comment {
   id: string;
   branch: string;
   file: string;
-  anchor: { from: number; to: number; quote: string };
+  anchor: Anchor;
+  /** Where its text was when the list was read; `lost` when no place can be named (util/anchors). */
+  at?: { from: number; to: number; line: number };
+  lost?: 'gone' | 'unclear';
+  /** `at` is only the likely place: a comment from an older version whose text has moved. */
+  guess?: true;
   author: string;
   /** The account that wrote it; absent without accounts. */
   authorId?: string;
@@ -1024,7 +1030,7 @@ export const api = {
   themes: () => req<{ themes: unknown[] }>('/api/themes'),
 
   comments: (id: string, branch: string) => req<Comment[]>(`/api/projects/${id}/comments?branch=${encodeURIComponent(branch)}`),
-  addComment: (id: string, body: { branch: string; file: string; anchor: { from: number; to: number; quote: string }; body: string; suggestion?: string; author?: string; mentions?: string[] }) =>
+  addComment: (id: string, body: { branch: string; file: string; anchor: Anchor; body: string; suggestion?: string; author?: string; mentions?: string[] }) =>
     req<Comment>(`/api/projects/${id}/comments`, { method: 'POST', body: JSON.stringify(body) }),
   replyComment: (id: string, cid: string, body: string, author?: string, mentions?: string[]) =>
     req<Comment>(`/api/projects/${id}/comments/${cid}/reply`, { method: 'POST', body: JSON.stringify({ body, author, ...(mentions?.length ? { mentions } : {}) }) }),

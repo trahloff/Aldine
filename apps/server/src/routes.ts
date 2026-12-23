@@ -19,7 +19,7 @@ import { provisioningEnabled, provisionProject, deprovisionProject, rootGroup, w
 import { scheduleAutopush, cancelAutopush, lastPushedHead } from './autopush.js';
 import { pruneImages, restoreImage, saveImage } from './undoImages.js';
 import { explainGitFailure, explainCreateRepoFailure, explainChangeRequestFailure, explainRepoReadFailure, noAnswer } from './sync-errors.js';
-import { flushBranchDocs, refreshBranchDocsFromDisk, signalCommitted, evictDoc, evictTree, scheduleCommit, closeProjectConnections, markPathsChanged, markTreeChanged, contentVersion, fileVersion, versionConflict, applySuggestionToDoc, protectedProjects, agentSessionActive, docView, withCrlf, locateQuote, bumpCommentsSignal } from './collab.js';
+import { flushBranchDocs, refreshBranchDocsFromDisk, signalCommitted, evictDoc, evictTree, scheduleCommit, closeProjectConnections, markPathsChanged, markTreeChanged, contentVersion, fileVersion, versionConflict, applySuggestionToDoc, protectedProjects, agentSessionActive, docView, withCrlf, commentText, anchorsAt, bumpCommentsSignal } from './collab.js';
 import { publishProjectEvent } from './events.js';
 import { trashProject, restorableUntil } from './trash.js';
 import { noteEdit, editorOf, forgetBranch, activitySnapshot, backfillLastEdits } from './activity.js';
@@ -49,6 +49,7 @@ import { detectEngine, decodeText } from './detect.js';
 import { multipartBoundary, parseMultipart } from './multipart.js';
 import { aiAutoFix, aiConfigured, aiModel, diagnose } from './ai.js';
 import * as comments from './comments.js';
+import { ALREADY_RESOLVED, anchorFrom, isCertain, notApplied, shownAt, whyNot, withPlaces } from './commentPlaces.js';
 import { projectPeople, mentionedIn, collaboratorAccounts } from './people.js';
 import { notifyComment } from './commentmail.js';
 import * as auth from './auth.js';
@@ -2553,10 +2554,27 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       // tombstoned doc is never written, so anything typed inside the autosave
       // debounce window would be renamed away and lost.
       flushBranchDocs(req.params.id, branch);
+      const threads = await comments.listComments(req.params.id, branch);
+      flushBranchDocs(req.params.id, branch); // typed while the comments were read
+      // The new name gets a document of its own, which does not know the old
+      // one's history: comments are placed before the rename, anchored anew after it.
+      const read = new Map<string, ReturnType<typeof commentText>>();
+      const placed = threads.flatMap((c) => {
+        const file = importPath(c.file);
+        const next = !file || !normFrom || !normTo ? null : file === normFrom ? normTo : wasDir && file.startsWith(`${normFrom}/`) ? normTo + file.slice(normFrom.length) : null;
+        if (!next) return [];
+        if (!read.has(c.file)) read.set(c.file, commentText(req.params.id, branch, c.file));
+        const at = shownAt(c, read.get(c.file)!);
+        return isCertain(at) ? [{ id: c.id, next, ...at }] : [];
+      });
       // evict the source doc so its final store can't recreate the old file
       if (wasDir && normFrom) evictTree(req.params.id, branch, normFrom, store.listFiles(req.params.id, branch).map((f) => f.path));
       else evictDoc(req.params.id, branch, from);
       store.renameFile(req.params.id, branch, from, to);
+      const anchors = new Map([...new Set(placed.map((p) => p.next))].flatMap((next) => {
+        const here = placed.filter((p) => p.next === next);
+        return anchorsAt(req.params.id, branch, next, here).map((anchor, i) => [here[i].id, anchor] as const);
+      }));
       // bib/label indexes carry file paths; a directory rename moves every child
       if (wasDir) markTreeChanged(req.params.id, branch);
       else markPathsChanged(req.params.id, branch, [from, to]);
@@ -2586,7 +2604,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       // highlights and Accept edits a file that no longer exists.
       if (normFrom && normTo) {
         try {
-          if (await comments.movePath(req.params.id, branch, normFrom, normTo, wasDir)) bumpCommentsSignal(req.params.id, branch);
+          if (await comments.movePath(req.params.id, branch, normFrom, normTo, wasDir, anchors)) bumpCommentsSignal(req.params.id, branch);
         } catch (err) { req.log.warn({ err }, 'moving review comments with a rename failed'); }
       }
       return { ok: true, ...(newRoot ? { newRoot } : {}) };
@@ -3638,8 +3656,13 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   const signalViewerComment = async (req: any, branch: string) => {
     if (!canEdit(await store.readMeta(req.params.id), reqUser(req))) bumpCommentsSignal(req.params.id, branch);
   };
-  app.get<{ Params: { id: string }; Querystring: Q }>('/api/projects/:id/comments', async (req) =>
-    comments.listComments(req.params.id, req.query.branch || 'main'));  // returns a Promise; Fastify awaits it
+  app.get<{ Params: { id: string }; Querystring: Q }>('/api/projects/:id/comments', async (req) => {
+    const branch = req.query.branch || 'main';
+    const list = await comments.listComments(req.params.id, branch);
+    // the places are read from the branch's files, which a branch not opened since a restore has yet to get
+    if (list.length) await gitops.ensureWorktree(req.params.id, branch).catch(() => {});
+    return withPlaces(req.params.id, branch, list);
+  });
 
   // Who a comment can @mention or be assigned to (people.ts): names, never addresses.
   app.get<{ Params: { id: string } }>('/api/projects/:id/people', async (req) =>
@@ -3664,15 +3687,18 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (typeof from !== 'number' || typeof to !== 'number' || from < 0 || to <= from) {
         return reply.code(400).send({ error: 'Invalid comment anchor' });
       }
-      // every reader shows the quote; a client that sends none gets the anchored text
-      const quote = typeof b.anchor.quote === 'string' ? b.anchor.quote : store.readFile(req.params.id, branch, b.file).toString('utf8').slice(from, to);
       if (typeof b.body === 'string' && b.body.length > comments.MAX_COMMENT_TEXT) return reply.code(400).send({ error: `Comment is too long (max ${comments.MAX_COMMENT_TEXT.toLocaleString('en-US')} characters)` });
       if (typeof b.suggestion === 'string' && b.suggestion.length > comments.MAX_COMMENT_TEXT) return reply.code(400).send({ error: `Suggestion is too long (max ${comments.MAX_COMMENT_TEXT.toLocaleString('en-US')} characters)` });
       const mentions = reqUser(req) && !reqUser(req)!.guest ? await mentionsOf(req.params.id, b.body || '', b.mentions) : [];
+      let anchor;
+      try { anchor = anchorFrom(req.params.id, branch, b.file, b.anchor); } catch (err: any) {
+        if (err?.statusCode !== 409) throw err;
+        return reply.code(409).send({ error: err.message, reason: 'text_changed' });
+      }
       const added = await comments.addComment(req.params.id, {
         branch,
         file: b.file,
-        anchor: { ...b.anchor, quote },
+        anchor,
         author: reqUser(req)?.name || b.author || 'Anonymous',
         ...(reqUser(req) ? { authorId: reqUser(req)!.id } : {}),
         body: b.body || '',
@@ -3722,38 +3748,42 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // stale snapshot and destroyed every collaborator's unflushed edits, and
   // failed spuriously whenever the commented text hadn't autosaved yet.
   app.post<{ Params: { id: string; cid: string }; Body: { branch?: string } }>(
-    '/api/projects/:id/comments/:cid/accept', async (req, reply) => {
+    '/api/projects/:id/comments/:cid/accept', (req, reply) => comments.oneAccept(req.params.cid, async () => {
       const branch = req.body?.branch || 'main';
       const all = await comments.listComments(req.params.id, branch);
       const c = all.find((x) => x.id === req.params.cid);
       if (!c) return reply.code(404).send({ error: 'comment not found' });
       if (c.suggestion === undefined) return reply.code(400).send({ error: 'This comment has no suggestion to apply' });
+      if (c.resolved) return reply.code(409).send({ error: ALREADY_RESOLVED, reason: 'resolved' });
       if (!namesEntry(c.file) || isHiddenPath(c.file)) return reply.code(403).send({ error: 'forbidden path' });
-      let outcome = applySuggestionToDoc(req.params.id, branch, c.file, c.anchor, c.suggestion);
-      if (outcome === 'no-doc') {
-        // nobody has the file open — the disk copy is authoritative, edit it directly
-        let raw: string;
-        try { raw = store.readFile(req.params.id, branch, c.file).toString('utf8'); } catch {
-          return reply.code(404).send({ error: 'File not found' });
-        }
-        // the anchor counts in the editor's text, which holds LF only
-        const { text: content, crlf } = docView(raw);
-        const suggestion = c.suggestion.replace(/\r\n?/g, '\n');
-        const at = locateQuote(content, c.anchor);
-        const next = at ? content.slice(0, at.from) + suggestion + content.slice(at.to) : null;
-        if (next === null) { outcome = 'stale'; } else {
+      const suggestion = c.suggestion;
+      const look = () => {
+        const now = commentText(req.params.id, branch, c.file);
+        return { now, at: now?.place(c.anchor) ?? { lost: 'gone' as const } };
+      };
+      const first = look();
+      if (!first.now) return reply.code(404).send({ error: 'File not found' });
+      const lost = !isCertain(first.at) ? first.at : await comments.resolvedByApplying(req.params.id, c.id, async (applied) => {
+        const { now, at } = look(); // the text may have changed while the thread was saved
+        if (!now || !isCertain(at)) return at;
+        if (now.live) applied(); // the open document takes the change even if its file cannot be written
+        const outcome = applySuggestionToDoc(req.params.id, branch, c.file, { ...at, quote: now.text.slice(at.from, at.to) }, suggestion);
+        if (outcome === 'no-doc') {
+          // nobody has the file open — the disk copy is authoritative, edit it directly
+          const { crlf } = docView(store.readFile(req.params.id, branch, c.file).toString('utf8'));
+          const next = now.text.slice(0, at.from) + suggestion.replace(/\r\n?/g, '\n') + now.text.slice(at.to);
           store.writeFile(req.params.id, branch, c.file, crlf ? withCrlf(next) : next);
+          applied();
           refreshBranchDocsFromDisk(req.params.id, branch, [c.file]);
-          outcome = 'applied';
         }
-      }
-      if (outcome === 'stale') return reply.code(409).send({ error: 'The commented text has changed — apply the suggestion manually.' });
+        return null;
+      });
+      if (lost) return reply.code(409).send({ error: `${notApplied(lost)} Make the change by hand, then resolve the comment.`, reason: whyNot(lost) });
       markPathsChanged(req.params.id, branch, [c.file]);
       scheduleCommit(req.params.id, branch);
       noteEdit(req.params.id, branch, editorOf(reqUser(req)));
-      await comments.resolveComment(req.params.id, req.params.cid, true);
       return { ok: true };
-    });
+    }));
 
   // Anyone in the document may comment and reply, but clearing someone else's
   // review thread is for the team's editors — a link visitor, and a person

@@ -8,6 +8,8 @@
  * repos on disk (see store.ts) — that's a separate storage concern.
  */
 
+import type { Anchor } from '../anchors.js';
+
 export interface User {
   id: string;
   /** null for accounts whose identity provider shares no verified address
@@ -101,7 +103,8 @@ export interface Comment {
   id: string;
   branch: string;
   file: string;
-  anchor: { from: number; to: number; quote: string };
+  /** What it is on (anchors.ts). Comments from before 1.29 have only the offsets and the quote. */
+  anchor: Anchor;
   author: string;
   authorId?: string;
   body: string;

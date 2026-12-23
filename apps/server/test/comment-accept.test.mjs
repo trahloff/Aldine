@@ -1,9 +1,9 @@
 /**
  * Accepting a suggestion whose stored offsets drifted (share-8): text typed
  * above the comment moves its quote, and when the quote occurs more than
- * once the occurrence nearest the stored offsets is the one edited (the one
- * the editor highlights), with the file closed (disk path) or open (live
- * doc). A quote that is gone, or truncated and off its offsets, is refused.
+ * once the occurrence it was made on is the one edited (the one the editor
+ * highlights), with the file closed (disk path) or open (live doc). A quote
+ * that is gone is refused. comment-places.test.mjs has the harder cases.
  *
  * Real routes and collab on a throwaway datastore, auth off; env is set
  * before any src import. The autosave debounce is pushed past the test's
@@ -31,14 +31,6 @@ const collab = await import('../src/collab.ts');
 const app = Fastify({ logger: false });
 await registerRoutes(app);
 await app.ready();
-
-// ---- the locator on its own ----
-const at = (content, from, quote) => collab.locateQuote(content, { from, to: from + quote.length, quote });
-eq(at('a results b results', 12, 'results'), { from: 12, to: 19 }, 'offsets that still hold the quote are used as they are');
-eq(at('xx a results b results', 12, 'results'), { from: 15, to: 22 }, 'drifted: the occurrence nearest the stored offset');
-eq(at('results moved far away', 40, 'results'), { from: 0, to: 7 }, 'a single occurrence anywhere');
-eq(at('nothing here', 0, 'results'), null, 'a quote that is gone');
-eq(collab.locateQuote('xx results', { from: 0, to: 30, quote: 'results' }), null, 'a truncated quote off its offsets');
 
 const TEXT = 'The results are new.\nOur results hold.\n';
 const p = await store.createProject('Accept drift', { 'closed.tex': TEXT, 'open.tex': TEXT });
@@ -68,7 +60,7 @@ const conn = await collab.hocuspocus.openDirectConnection(collab.docName(id, 'ma
 await conn.transact((doc) => doc.getText('content').insert(0, 'A '));
 res = await accept(onOpen);
 check(res.statusCode === 200, `the same in an open document (got ${res.statusCode} ${res.body})`);
-eq(conn.document.getText('content').toString(), 'A The results are new.\nOur findings hold.\n', 'the live doc is edited at the nearest occurrence');
+eq(conn.document.getText('content').toString(), 'A The results are new.\nOur findings hold.\n', 'the live doc is edited at the same occurrence');
 
 // ---- the text is gone: refused ----
 const gone = await suggest('closed.tex');

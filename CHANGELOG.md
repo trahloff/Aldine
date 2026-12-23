@@ -8,6 +8,24 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ## [Unreleased]
 
 ### Fixed
+- Accepting a suggestion changes the text it was made on, or nothing. When the
+  commented words stood in the file more than once and text above them had
+  changed, another place could be changed and Aldine still said "Suggestion
+  applied". The highlight in the editor, the comment list and the assistants'
+  tools now find a comment by the same rule. A comment whose text was changed
+  or deleted says so instead of moving to another line. So does one that fits
+  several places alike; Accept then asks you to make the change by hand.
+  Comments from before this version know less about their place. They are shown
+  while their text occurs once in the file, marked as uncertain once that is
+  not where it was, and Accept applies their suggestion only while the text
+  stands where the comment was made.
+- A suggestion is applied once. Accepting it a second time, or two people
+  accepting it at once, could make the change twice. A resolved thread now
+  refuses Accept until it is reopened.
+- A comment is refused when the text it quotes is not where it points, so a
+  thread cannot show one text and change another.
+- A suggestion whose thread could not be marked resolved is no longer applied
+  a second time by the next Accept.
 - A version in History no longer shows a file as empty when Aldine saved it at
   the moment the version was made. The next version had the text again, but
   restoring the one in between brought back an empty file. A save that fails,

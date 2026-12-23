@@ -33,13 +33,15 @@ try {
   eq(res.json().anchor.quote, 'document', 'and the quote is the anchored text');
 
   res = await app.inject({ method: 'POST', url: `/api/projects/${id}/comments`, payload: { file: 'main.tex', anchor: { from: 1, to: 9, quote: 'as sent' }, body: 'quote sent' } });
-  eq(res.json().anchor.quote, 'as sent', 'a quote the client sends is kept');
+  eq(res.statusCode, 409, 'a quote that is not in the file is refused: the thread would show one text and Accept replace another');
+  res = await app.inject({ method: 'POST', url: `/api/projects/${id}/comments`, payload: { file: 'main.tex', anchor: { from: 1, to: 8, quote: 'article' }, body: 'offsets off' } });
+  eq([res.json().anchor.quote, res.json().anchor.from], ['article', 15], 'one that stands elsewhere, once, is stored where it stands');
 
   const stored = await db().loadComments(id);
   delete stored[0].anchor.quote;
   await db().saveComments(id, stored);
   const listed = await comments.listComments(id, 'main');
-  eq(listed.map((c) => c.anchor.quote), ['', 'as sent'], 'a stored comment without a quote reads back with an empty one');
+  eq(listed.map((c) => c.anchor.quote), ['', 'article'], 'a stored comment without a quote reads back with an empty one');
 } finally {
   await app.close();
   fs.rmSync(tmp, { recursive: true, force: true });

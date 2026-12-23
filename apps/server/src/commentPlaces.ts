@@ -1,0 +1,110 @@
+import type { Comment } from './db/types.js';
+import { anchorAt, commentText, type CommentText } from './collab.js';
+import { CONTEXT, type Anchor, type CharId, type Place } from './anchors.js';
+import { MAX_QUOTE } from './comments.js';
+
+/** Where a listed comment's text is now (`line` counts from 1), or why no place can be named. */
+export type Placed = Comment & ({ at: { from: number; to: number; line: number }; guess?: true } | { lost: 'gone' | 'unclear' });
+
+/** Longest stretch of placing comments before the server's other work gets a turn. */
+const SLICE_MS = 20;
+
+/** `fn` for each comment of a branch, with its file and that file's line numbers read once. */
+export async function eachInFile<T>(projectId: string, branch: string, list: Comment[], fn: (c: Comment, file: CommentText | null, line: (offset: number) => number) => T): Promise<T[]> {
+  const files = new Map<string, { file: CommentText | null; line: (offset: number) => number }>();
+  const out: T[] = [];
+  let since = performance.now();
+  for (const c of list) {
+    if (performance.now() - since > SLICE_MS) {
+      await new Promise((r) => setImmediate(r));
+      for (const [path, { file }] of files) if (file?.live) files.delete(path);
+      since = performance.now();
+    }
+    let at = files.get(c.file);
+    if (!at) {
+      const file = commentText(projectId, branch, c.file);
+      files.set(c.file, at = { file, line: lineIn(file?.text ?? '') });
+    }
+    out.push(fn(c, at.file, at.line));
+  }
+  return out;
+}
+
+/** Where a comment is, for showing it. A resolved one is not searched for: nothing waits on it, and a file collects them. */
+export const shownAt = (c: Comment, file: CommentText | null): Place =>
+  (c.resolved ? file?.glance(c.anchor) : file?.place(c.anchor)) ?? { lost: 'gone' };
+
+/** `list` with the place of each comment, by the one rule (anchors.ts). */
+export const withPlaces = (projectId: string, branch: string, list: Comment[]): Promise<Placed[]> =>
+  eachInFile(projectId, branch, list, (c, file, line): Placed => {
+    const at = shownAt(c, file);
+    return 'lost' in at ? { ...c, lost: at.lost } : { ...c, at: { from: at.from, to: at.to, line: line(at.from) }, ...(at.guess ? { guess: true } : {}) };
+  });
+
+/** The line (from 1) of an offset in `text`. */
+export function lineIn(text: string): (offset: number) => number {
+  let breaks: number[] | null = null;
+  return (offset) => {
+    if (!breaks) { breaks = []; for (let i = text.indexOf('\n'); i !== -1; i = text.indexOf('\n', i + 1)) breaks.push(i); }
+    let lo = 0, hi = breaks.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (breaks[m] < offset) lo = m + 1; else hi = m; }
+    return lo + 1;
+  };
+}
+
+/** Whether Accept may change the text at `at`: it is the commented text, all of it. */
+export const isCertain = (at: Place): at is { from: number; to: number; partial?: undefined; guess?: undefined } => !('lost' in at) && !at.partial && !at.guess;
+
+export const ALREADY_RESOLVED = 'This suggestion was already applied, or its thread was resolved. Nothing was changed; reopen the thread to apply it.';
+
+/** The same in one word, for a client. */
+export const whyNot = (at: Place): 'gone' | 'unclear' | 'long' | 'old' => ('lost' in at ? at.lost : at.partial ? 'long' : 'old');
+
+/** Why a suggestion was not applied, for people and assistants. */
+export function notApplied(at: Place): string {
+  if (!('lost' in at)) {
+    return at.partial ? `The commented text is longer than ${MAX_QUOTE.toLocaleString('en-US')} characters and only its start was kept, so nothing was applied.`
+      : 'This suggestion is from an older version of Aldine, and the text has moved since. It cannot be told for certain which words it was made on, so nothing was applied.';
+  }
+  return at.lost === 'gone'
+    ? 'The commented text was changed or deleted since the suggestion was made, so nothing was applied.'
+    : 'The commented text now fits more than one place in the file, so nothing was applied.';
+}
+
+const charId = (v: unknown): CharId | undefined => {
+  const { client, clock } = (v ?? {}) as Partial<CharId>;
+  return Number.isSafeInteger(client) && Number.isSafeInteger(clock) && client! >= 0 && clock! >= 0 ? { client: client!, clock: clock! } : undefined;
+};
+const context = (v: unknown): v is string => typeof v === 'string' && v.length <= CONTEXT;
+
+/**
+ * The anchor to store for one a client sent: the place it names in the
+ * server's own text, with everything that finds it again read here. A client
+ * says where its text is, never what counts as the text: what a thread
+ * quotes is what Accept replaces. The editor sends its ids and context, as
+ * its text may be ahead of or behind the server's; a script may send offsets
+ * and a quote. Throws (409) when the quote has no one place here.
+ */
+export function anchorFrom(projectId: string, branch: string, file: string, sent: Partial<Anchor> & { from: number; to: number }): Anchor {
+  const { from, to } = sent;
+  const now = commentText(projectId, branch, file);
+  const quote = typeof sent.quote === 'string' ? sent.quote.replace(/\r\n?/g, '\n') : now?.text.slice(from, to) ?? '';
+  if (now && quote) {
+    let at: Place = { lost: 'gone' };
+    if (context(sent.before) && context(sent.after) && quote.length === to - from) {
+      const start = charId(sent.start), end = charId(sent.end);
+      const rows = sent.repeats;
+      at = now.place({
+        from, to, quote, before: sent.before, after: sent.after,
+        ...(typeof sent.twin === 'number' && sent.twin >= 0 && sent.twin <= 1 ? { twin: sent.twin } : {}),
+        ...(Array.isArray(rows) && rows.length === 2 && rows.every((n) => Number.isSafeInteger(n) && n >= 0) ? { repeats: [rows[0], rows[1]] as [number, number] } : {}),
+        ...(typeof sent.textHash === 'string' ? { textHash: sent.textHash } : {}),
+        ...(start && end ? { start, end } : {}),
+      });
+    } else if (now.text.startsWith(quote, from)) at = { from, to: from + quote.length };
+    else at = now.place({ from, to: from + quote.length, quote });
+    const anchor = 'lost' in at ? null : anchorAt(projectId, branch, file, at.from, at.to);
+    if (anchor) return anchor;
+  }
+  throw Object.assign(new Error('The selected text is not in the file as it is now. Select it again, then add the comment.'), { statusCode: 409 });
+}

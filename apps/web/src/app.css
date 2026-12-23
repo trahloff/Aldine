@@ -3018,6 +3018,7 @@ html:has(.phone-bar) .toasts { bottom: calc(64px + env(safe-area-inset-bottom));
 .cm-comment-resolved { text-decoration-line: underline; text-decoration-style: dotted; text-decoration-thickness: 1.5px; text-decoration-color: var(--text-3); }
 /* an open suggestion is drawn as the deletion it proposes (Visual adds the new
    text, suggestions.ts); the card over it has accept and dismiss */
+.cm-comment-range--guess { text-decoration-style: dashed; }
 .cm-comment-range--suggestion { text-decoration-line: line-through; text-decoration-style: solid; text-decoration-thickness: 1px; text-decoration-color: currentColor; color: var(--text-3); }
 @media (hover: hover) and (pointer: fine) { .cm-comment-range--suggestion:hover { background: transparent; } }
 
@@ -3096,6 +3097,7 @@ html:has(.modal-backdrop .action-sheet) .code-pane .cm-tooltip:is(.cm-comment-ti
 .review__anchor:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .review__file { color: var(--text-3); }
 .review__quote { color: var(--accent-text); }
+.review__lost { font-size: var(--text-xs); line-height: var(--lh-xs); color: var(--text-2); }
 .review__body { font-size: var(--text-m); line-height: var(--lh-m); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* the proposed text on a green tint, in the ink of the text around it */
 .review__suggestion { display: flex; flex-direction: column; gap: var(--space-1h); padding: var(--space-2); border-radius: var(--radius-s); background: color-mix(in srgb, var(--ok) 14%, transparent); }
