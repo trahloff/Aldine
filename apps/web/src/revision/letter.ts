@@ -257,17 +257,10 @@ export const isLineLabel = (label: string) => label.startsWith('line:');
 /** The text a point's own comment is anchored to: once in the file, whatever is written around it. */
 export const pointAnchor = (id: string) => `\\begin{point}{${id}}`;
 
-/** The point a comment is about: the one its quote names, else the one its text is in. */
-export function pointOfComment(anchor: { from: number; quote?: string }, source: string, points: LetterPoint[]): LetterPoint | null {
-  const quote = anchor.quote ?? '';
-  const named = /\\begin\{(?:point|answer)\}\{([^{}]*)\}/.exec(quote)?.[1];
-  if (named) { const p = points.find((x) => x.id === named); if (p) return p; }
-  let at = anchor.from;
-  if (quote && source.slice(at, at + quote.length) !== quote) {
-    let best = -1;
-    for (let i = source.indexOf(quote); i >= 0; i = source.indexOf(quote, i + 1)) if (best < 0 || Math.abs(i - at) < Math.abs(best - at)) best = i;
-    if (best < 0) return null;
-    at = best;
-  }
-  return points.find((p) => at >= p.from && at < p.to) ?? null;
+/** The point a comment is about: the one its quote names, else the one its text is in now. */
+export function pointOfComment(c: { anchor: { quote?: string }; at?: { from: number } }, points: LetterPoint[]): LetterPoint | null {
+  const named = /\\begin\{(?:point|answer)\}\{([^{}]*)\}/.exec(c.anchor.quote ?? '')?.[1];
+  const at = c.at?.from;
+  return points.find((p) => named && p.id === named)
+    ?? (at === undefined ? null : points.find((p) => at >= p.from && at < p.to) ?? null);
 }

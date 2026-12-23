@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type Comment, type LabelEntry, type Person, type TreeEntry } from '../api';
+import { makeAnchor, type Anchor } from '../util/anchors';
 import Panel from './Panel';
 import LoadError from './LoadError';
 import Segmented from './Segmented';
@@ -24,7 +25,7 @@ interface Props {
   prefer?: string | null;
   onJump(file: string, line: number): void;
   /** Who answers this point: a comment on it, assigned. */
-  onAssign(file: string, anchor: { from: number; to: number; quote: string }, id: string, thread: Comment | null, to: string | null): Promise<void>;
+  onAssign(file: string, anchor: Anchor, id: string, thread: Comment | null, to: string | null): Promise<void>;
   canAssign: boolean;
   /** Absent for someone who can only view. */
   onNewRound?(): void;
@@ -100,9 +101,10 @@ export default function RevisionPanel({ projectId, branch, files, version, hidde
     if (!source) return by;
     for (const c of comments) {
       if (c.resolved || c.file !== source.path) continue;
-      if (!c.assignee && c.anchor.quote !== pointAnchor(pointOfComment(c.anchor, source.text, points)?.id ?? '')) continue;
-      const p = pointOfComment(c.anchor, source.text, points);
-      if (p && (!by.get(p)?.assignee || c.anchor.quote === pointAnchor(p.id))) by.set(p, c);
+      const p = pointOfComment(c, points);
+      if (!p) continue;
+      const own = c.anchor.quote === pointAnchor(p.id);
+      if ((c.assignee || own) && (!by.get(p)?.assignee || own)) by.set(p, c);
     }
     return by;
   }, [comments, source, points]);
@@ -118,7 +120,7 @@ export default function RevisionPanel({ projectId, branch, files, version, hidde
       if (!source || (c?.assignee?.id ?? null) === who) return;
       const quote = pointAnchor(p.id);
       setAssigning(p.id);
-      void onAssign(source.path, { from: p.from, to: p.from + quote.length, quote }, p.id, c, who).finally(() => setAssigning(null));
+      void onAssign(source.path, makeAnchor(source.text, p.from, p.from + quote.length), p.id, c, who).finally(() => setAssigning(null));
     };
     return [
       { id: 'nobody', label: 'Nobody', role: 'radio', checked: !c?.assignee, onSelect: () => to(null) },

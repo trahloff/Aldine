@@ -1855,7 +1855,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     bumpComments();
   }, [id, loadComments, bumpComments, toast]);
   /** Who answers a reviewer's point: a comment on it, so they are told and it is on their Home. */
-  const assignPoint = useCallback(async (file: string, anchor: { from: number; to: number; quote: string }, point: string, thread: Comment | null, to: string | null) => {
+  const assignPoint = useCallback(async (file: string, anchor: Anchor, point: string, thread: Comment | null, to: string | null) => {
     if (thread) { await assignComment(thread, to); return; }
     if (!to) return;
     let made: Comment;
@@ -3415,7 +3415,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   files={files}
                   version={`${historyVersion}:${treeChangesTick}`}
                   hidden={tab !== 'revision'}
-                  comments={comments}
+                  comments={placedComments}
                   people={people}
                   meId={user?.id}
                   prefer={newLetter}

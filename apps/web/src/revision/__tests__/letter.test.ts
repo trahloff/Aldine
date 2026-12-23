@@ -132,12 +132,11 @@ describe('a letter edited by hand', () => {
 describe('comments on a point', () => {
   const tex = build(splitReviews('Reviewer 1\n\n1. One.\n2. Two.'));
   const points = lettersPoints(parseLetter(tex));
-  it('belong to the point their text is in, also after it moved', () => {
-    const anchor = { from: tex.indexOf(pointAnchor('R1.2')), quote: pointAnchor('R1.2') };
-    expect(pointOfComment(anchor, tex, points)?.id).toBe('R1.2');
-    expect(pointOfComment(anchor, `% more\n${tex}`, parseLetter(`% more\n${tex}`).reviewers[0].points)?.id).toBe('R1.2');
-    expect(pointOfComment({ from: 0, quote: '2. Two.' }, tex, points)?.id).toBe('R1.2');
-    expect(pointOfComment({ from: 0, quote: '\\maketitle' }, tex, points)).toBeNull();
-    expect(pointOfComment({ from: 0, quote: 'gone' }, tex, points)).toBeNull();
+  it('belong to the point they name, else the one their text is in now', () => {
+    expect(pointOfComment({ anchor: { quote: pointAnchor('R1.2') } }, points)?.id).toBe('R1.2');
+    expect(pointOfComment({ anchor: { quote: '2. Two.' }, at: { from: tex.indexOf('2. Two.') } }, points)?.id).toBe('R1.2');
+    expect(pointOfComment({ anchor: { quote: 'maketitle' }, at: { from: tex.indexOf('\\maketitle') } }, points)).toBeNull();
+    // its text is gone, so it has no place
+    expect(pointOfComment({ anchor: { quote: '2. Two.' } }, points)).toBeNull();
   });
 });
