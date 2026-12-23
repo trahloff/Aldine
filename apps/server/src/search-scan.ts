@@ -319,6 +319,7 @@ export type WorkerJob =
 if (!isMainThread && workerData?.kind === 'aldine-search') {
   const { source, flags, job } = workerData as { source: string; flags: string; job: WorkerJob };
   const pattern = new RegExp(source, flags);
+  parentPort!.postMessage('ready'); // the caller's time budget starts here
   parentPort!.postMessage(job.op === 'pick'
     ? pickMatch(job.text, pattern, job.target, job.limits, job.replace)
     : scanFiles(job.files, pattern, job.limits, job.replace));

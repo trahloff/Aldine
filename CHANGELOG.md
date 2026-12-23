@@ -79,6 +79,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   that commits by hand, a file with uncommitted changes waits for your Pull.
 
 ### Fixed
+- Search in a project no longer fails with "This search takes too long to run"
+  on a busy server: only the search itself counts against its time limit, not
+  the wait for the server to start it.
 - When a branch is deleted while someone has it open, and a new one gets its
   name, the old text no longer ends up in the new branch. The open page says
   that the branch no longer exists, offers what was not saved as a download,
