@@ -1,4 +1,5 @@
 import { clearDecisionDrafts } from './util/decisionDrafts';
+import { clearReplyDrafts } from './util/replyDrafts';
 import { clearRevisionDrafts } from './revision/draft';
 import { withBase } from './basePath';
 import type { Anchor } from './util/anchors';
@@ -1160,6 +1161,7 @@ export const api = {
   logout: async () => {
     const res = await req<{ ok: boolean; redirect?: string }>('/api/auth/logout', { method: 'POST' });
     clearDecisionDrafts();
+    clearReplyDrafts();
     clearRevisionDrafts();
     return res;
   },

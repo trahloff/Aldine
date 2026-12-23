@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Comment, type DecisionChoice, type Person } from '../api';
 import MentionTextarea, { MentionText, mentionsIn } from './MentionTextarea';
 import { friendlyDate } from '../util/dates';
@@ -12,6 +12,7 @@ import { foldedReplies } from '../util/replyFold';
 import { byBlocking, isFor, isOpenDecision, waitsOn } from '../util/decisions';
 import { safeStorage } from '../util/safeStorage';
 import { draftKey, draftOvertaken, useDecisionDrafts } from '../util/decisionDrafts';
+import { setReplyDraft, useHeldReplies, useReplyDraft, type ReplyDraft } from '../util/replyDrafts';
 import DecisionBody from './DecisionBody';
 
 interface Props {
@@ -73,27 +74,19 @@ const GUESS = 'From an older version of Aldine: the marked text may not be the o
 
 /** A reply to one thread: Enter or Reply sends it, Shift+Enter starts a new
  *  line. The text goes only once the server has it. */
-function ReplyBox({ c, onReply, people, autoFocus, onHold }: { c: Comment; autoFocus?: boolean; /** Whether the box has text or is sending. */ onHold(id: string, on: boolean): void; onReply(c: Comment, body: string, mentions?: string[]): Promise<void>; people: Person[] }) {
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
+function ReplyBox({ c, projectId, person, onReply, people, autoFocus }: { c: Comment; projectId: string; person: string; autoFocus?: boolean; onReply(c: Comment, body: string, mentions?: string[]): Promise<void>; people: Person[] }) {
+  const thread = { projectId, person, id: c.id, to: c.author, branch: c.branch, everywhere: !!c.decision };
+  const { text, busy } = useReplyDraft(thread) ?? { text: '', busy: false };
   const body = text.trim();
-  const holds = busy || !!body;
-  useEffect(() => {
-    if (!holds) return;
-    onHold(c.id, true);
-    return () => onHold(c.id, false);
-  }, [holds, c.id, onHold]);
   const ready = !busy && !!body && body.length <= COMMENT_MAX;
   const send = async () => {
     if (!ready) return;
-    setBusy(true);
+    setReplyDraft(thread, () => ({ busy: true }));
     try {
       await onReply(c, body, mentionsIn(body, people));
       // typed on while it was being sent: that is the next reply
-      setText((t) => (t.startsWith(text) ? t.slice(text.length).trimStart() : t));
-    } catch { /* the caller said why; the text stays for another try */ } finally {
-      setBusy(false);
-    }
+      setReplyDraft(thread, (d) => ({ busy: false, text: d.text.startsWith(text) ? d.text.slice(text.length).trimStart() : d.text }));
+    } catch { /* the caller said why; the text stays for another try */ setReplyDraft(thread, () => ({ busy: false })); }
   };
   return (
     <div className="review__reply-box">
@@ -107,7 +100,7 @@ function ReplyBox({ c, onReply, people, autoFocus, onHold }: { c: Comment; autoF
           people={people}
           autoFocus={autoFocus}
           data-testid={`reply-${c.id}`}
-          onValue={setText}
+          onValue={(t) => setReplyDraft(thread, () => ({ text: t }))}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); }
           }}
@@ -115,6 +108,28 @@ function ReplyBox({ c, onReply, people, autoFocus, onHold }: { c: Comment; autoF
         <button className="btn btn--tinted btn--icon review__send" disabled={!ready} onClick={() => void send()} aria-label={busy ? 'Sending…' : 'Reply'} data-tip="Reply" aria-busy={busy || undefined} data-testid={`reply-send-${c.id}`}><IconSend /></button>
       </div>
       <LengthNote length={body.length} testId={`reply-count-${c.id}`} />
+    </div>
+  );
+}
+
+/** An unsent reply whose box is gone with its thread. */
+function LeftReply({ draft, deleted }: { draft: ReplyDraft; deleted: boolean }) {
+  const now = useReplyDraft(draft);
+  const [copied, setCopied] = useState('');
+  if (!now || now.busy) return null;
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(now.text); setCopied('Copied'); } catch { setCopied('Could not copy: select the text instead'); }
+  };
+  return (
+    <div className="review__item" role="group" aria-label="Unsent reply" data-testid={`reply-left-${draft.id}`}>
+      <div className="review__lost" role="status">{deleted
+        ? `The thread by ${draft.to} was deleted. Your reply was not sent:`
+        : `Your reply to ${draft.to} is not sent. Go back to ${draft.branch} to finish it:`}</div>
+      <div className="review__body">{now.text}</div>
+      <div className="review__actions">
+        <button className="btn btn--text btn--small" onClick={() => void copy()} data-testid={`reply-left-copy-${draft.id}`}>{copied || 'Copy text'}</button>
+        <button className="btn btn--text btn--small" onClick={() => setReplyDraft(draft, () => ({ text: '' }))} data-testid={`reply-left-discard-${draft.id}`}>Discard</button>
+      </div>
     </div>
   );
 }
@@ -148,16 +163,13 @@ export default function ReviewPanel({ projectId, comments, branch, shown = true,
     }).map((c) => c.id);
     setKept((k) => (now.every((x) => k.has(x)) ? k : new Set([...k, ...now])));
   }, [comments, shown, branch, canDecide, meId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const replies = useHeldReplies().filter((d) => d.projectId === projectId && d.person === (meId ?? ''));
   /** Threads whose reply box has text or is sending. One that is resolved
    *  meanwhile, here or by someone else, keeps its box and its place in the
-   *  list: anywhere else the box would be a new, empty one. */
-  const [held, setHeld] = useState<ReadonlySet<string>>(new Set());
-  const hold = useCallback((id: string, on: boolean) => setHeld((h) => {
-    if (h.has(id) === on) return h;
-    const next = new Set(h);
-    if (on) next.add(id); else next.delete(id);
-    return next;
-  }), []);
+   *  list: anywhere else the box would come up without the caret. */
+  const held = new Set(replies.map((d) => d.id));
+  /** Unsent replies whose thread is not in the list: it was deleted, or is on another branch. */
+  const left = load === 'ok' ? replies.filter((d) => !comments.some((c) => c.id === d.id)) : [];
   const inPlace = (c: Comment) => isOpenDecision(c) || kept.has(c.id) || (!!c.decision && held.has(c.id));
   /** The thread as it was while open, for one that keeps its place. */
   const asOpen = (c: Comment): Comment => (held.has(c.id) || (c.decision && kept.has(c.id))
@@ -292,7 +304,7 @@ export default function ReviewPanel({ projectId, comments, branch, shown = true,
           <span className="review__reply-author">{r.author}</span> <MentionText text={r.body} mentions={r.mentions} people={people} />{r.editedAt ? <span className="review__reply-edited"> (edited)</span> : null}
         </div>
       ))}
-      {!readOnly && (held.has(c.id) || (!c.resolved && (!d || replying[c.id]))) && <ReplyBox c={c} onHold={hold} onReply={onReply} people={people} autoFocus={replyTo.current === c.id} />}
+      {!readOnly && (held.has(c.id) || (!c.resolved && (!d || replying[c.id]))) && <ReplyBox c={c} projectId={projectId} person={meId ?? ''} onReply={onReply} people={people} autoFocus={replyTo.current === c.id} />}
       {!readOnly && <div className="review__actions">
         {d ? (
           <>
@@ -341,6 +353,7 @@ export default function ReviewPanel({ projectId, comments, branch, shown = true,
     <p className="visually-hidden" role="status" data-testid="review-announce">{said}</p>
     <div className={`panel-list review${mine ? ' review--mine' : ''}`} data-testid="review-panel" ref={listRef}>
       {mine && comments.length > 0 && <p className="review__note" data-testid="review-mine-note">Threads for you{forMe ? ` (${forMe} waiting)` : ''} · <button type="button" className="link-button" onClick={() => setMine(false)} data-testid="review-show-all">Show all</button></p>}
+      {left.map((d) => <LeftReply key={d.id} draft={d} deleted={d.everywhere || d.branch === branch} />)}
       {mine && ordered.length === 0 && comments.length > 0 && (
         <p className="review__note" data-testid="review-mine-empty">No thread is assigned to you, mentions you or needs your decision.</p>
       )}

@@ -102,6 +102,67 @@ test.describe('review mode', () => {
   });
 });
 
+test('a half-written reply outlives a change of branch, and its thread being deleted', async ({ browser, page, request }) => {
+  const id = await createProject(request, 'Kept Reply');
+  const other = await browser.newContext();
+  try {
+    expect((await request.post(`/api/projects/${id}/branches`, { data: { name: 'draft' } })).ok()).toBeTruthy();
+    const c = await (await request.post(`/api/projects/${id}/comments`, {
+      data: { branch: 'main', file: 'main.tex', anchor: { from: 0, to: 5, quote: '\\docu' }, body: 'Check this', author: 'Bea' },
+    })).json();
+    await openProject(page, id);
+    await page.getByTestId('tab-review').click();
+    const box = page.getByTestId(`reply-${c.id}`);
+    const left = page.getByTestId(`reply-left-${c.id}`);
+    const toBranch = async (name: string) => {
+      await page.getByTestId('branch-menu').click();
+      await page.getByTestId(`branch-${name}`).click();
+      await expect(page.getByTestId('branch-menu')).toContainText(name);
+    };
+    await box.fill('Half a thought');
+    await expect(left).toHaveCount(0);
+    await toBranch('draft');
+    await expect(left).toContainText('Your reply to Bea is not sent. Go back to main to finish it:');
+    await expect(left).toContainText('Half a thought');
+    await expect(box).toHaveCount(0);
+    await toBranch('main');
+    await expect(box).toHaveValue('Half a thought');
+    await expect(left).toHaveCount(0);
+
+    // sent from here, and the branch changed while it is on its way: it is not kept as unsent, what followed it is
+    let go = () => {};
+    const held = new Promise<void>((r) => { go = r; });
+    await page.route('**/reply', async (route) => { await held; await route.continue(); });
+    await box.press('End');
+    await box.press('Enter');
+    await box.pressSequentially(' and more');
+    await toBranch('draft');
+    await expect(page.getByTestId('review-empty')).toBeVisible();
+    await expect(left).toHaveCount(0);
+    go();
+    await expect(left).toContainText('and more');
+    await expect(left).not.toContainText('Half a thought');
+    await toBranch('main');
+    await expect(box).toHaveValue('and more');
+    await expect(page.getByTestId(`comment-${c.id}`).locator('.review__reply')).toContainText(['Half a thought']);
+
+    // ---- a co-author deletes the thread ----
+    const bea = await other.newPage();
+    await openProject(bea, id);
+    await bea.getByTestId('tab-review').click();
+    await bea.getByTestId(`thread-more-${c.id}`).click();
+    await bea.getByTestId(`delete-${c.id}`).click();
+    await bea.getByTestId('dialog-confirm').click();
+    await expect(left).toContainText('The thread by Bea was deleted. Your reply was not sent:');
+    await expect(left).toContainText('and more');
+    await page.getByTestId(`reply-left-discard-${c.id}`).click();
+    await expect(left).toHaveCount(0);
+  } finally {
+    await other.close();
+    await cleanup(request, id);
+  }
+});
+
 test.describe('real-time review', () => {
   test('a comment added in one browser appears live in another', async ({ browser, request }) => {
     const id = await createProject(request, 'Live Review');
