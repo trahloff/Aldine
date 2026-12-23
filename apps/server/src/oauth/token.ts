@@ -3,7 +3,7 @@ import { db } from '../db/index.js';
 import type { RefreshTokenRecord } from '../db/types.js';
 import * as auth from '../auth.js';
 import { OAuthError } from './errors.js';
-import { clientRemovedSince, consumeCode, userRevokedSince } from './codes.js';
+import { clientRemovedSince, consumeCode, revocationsSoFar, userRevokedSince } from './codes.js';
 import { isOurResource, SCOPE } from './metadata.js';
 
 /**
@@ -85,7 +85,7 @@ export async function exchangeCode(issuer: string, p: Params): Promise<TokenResp
   if (!code || !clientId || !redirectUri) throw new OAuthError('invalid_request', 'code, client_id and redirect_uri are required');
   if (!verifier || !VERIFIER_RE.test(verifier)) throw new OAuthError('invalid_request', 'code_verifier is required (43–128 unreserved characters)');
   checkResource(issuer, param(p, 'resource'));
-  const started = Date.now();
+  const started = Date.now(), revoked = revocationsSoFar();
   const hit = consumeCode(code);
   if (hit.status === 'reused') {
     // RFC 6749 §4.1.2: a second exchange revokes everything the first produced.
@@ -106,7 +106,7 @@ export async function exchangeCode(issuer: string, p: Params): Promise<TokenResp
     await revokeFamily(family);
     throw new OAuthError('invalid_grant', 'The authorization code is invalid or has expired');
   }
-  if (clientRemovedSince(g.clientId, started) || userRevokedSince(g.userId, started)) {
+  if (clientRemovedSince(g.clientId, started) || userRevokedSince(g.userId, revoked)) {
     // An administrator removed the client, or the account got a new password,
     // while this exchange was minting: the revocation ran before the family
     // had a refresh token to find.
@@ -136,6 +136,7 @@ export async function refreshTokens(issuer: string, p: Params): Promise<TokenRes
   const secret = param(p, 'refresh_token');
   if (!secret) throw new OAuthError('invalid_request', 'refresh_token is required');
   checkResource(issuer, param(p, 'resource'));
+  const revoked = revocationsSoFar();
   const invalid = () => new OAuthError('invalid_grant', 'The refresh token is invalid, expired, or revoked');
   const rec = await lookupRefresh(secret);
   if (!rec || rec.revokedAt) throw invalid();
@@ -162,9 +163,10 @@ export async function refreshTokens(issuer: string, p: Params): Promise<TokenRes
   // A family revocation (the loser's replay, or the user's revoke) that
   // landed while this rotation was minting could not reach the rows just
   // written. The presented record is revoked with the family, so re-reading
-  // it tells: burn again — now covering the new pair — and fail closed.
+  // it tells: burn again — now covering the new pair — and fail closed. A
+  // new password's revocation may still be running, and then it does not.
   const after = await db().getRefreshByHash(rec.hash);
-  if (!after || after.revokedAt) { await revokeFamily(rec.family); throw invalid(); }
+  if (!after || after.revokedAt || userRevokedSince(rec.userId, revoked)) { await revokeFamily(rec.family); throw invalid(); }
   return res;
 }
 

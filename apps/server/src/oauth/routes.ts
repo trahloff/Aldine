@@ -7,7 +7,7 @@ import { protectedResourceMetadata, authorizationServerMetadata, SCOPE } from '.
 import { resolveClient } from './clients.js';
 import { registerClient } from './register.js';
 import { registrationMode, REGISTRATION_CLOSED_MESSAGE } from './registration.js';
-import { issueCode } from './codes.js';
+import { issueCode, revocationsSoFar, userRevokedSince } from './codes.js';
 import { exchangeCode, refreshTokens, revokeToken, checkResource, param, type Params } from './token.js';
 
 /**
@@ -144,8 +144,10 @@ export async function registerOAuth(app: FastifyInstance): Promise<void> {
       projectIds = Array.from(new Set(ids as string[]));
     }
     // Signed out since the request began, by a password change for one: its
-    // revocation is over and would miss this code. No await between the two.
-    if (!(await auth.verifyToken(auth.sidFromRequest(req.headers.cookie)))) return reply.code(401).send({ error: 'Sign in required' });
+    // revocation is over and would miss this code. No await between the last
+    // check and the code.
+    const revoked = revocationsSoFar();
+    if (!(await auth.verifyToken(auth.sidFromRequest(req.headers.cookie))) || userRevokedSince(user.id, revoked)) return reply.code(401).send({ error: 'Sign in required' });
     const code = issueCode({
       clientId: client.id, clientName: client.name, redirectUri, codeChallenge: params.codeChallenge,
       resource: params.resource, scope: SCOPE, userId: user.id, projectIds,

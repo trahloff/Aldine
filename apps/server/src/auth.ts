@@ -7,7 +7,7 @@ import { config } from './config.js';
 import * as mail from './email.js';
 import { providers, type OAuthProfile } from './oauth.js';
 import { DEFAULT_LABEL as OIDC_DEFAULT_LABEL } from './oidc.js';
-import { discardCodesForUser } from './oauth/codes.js';
+import { discardCodesForUser, whileRevoking } from './oauth/codes.js';
 import { subkey } from './output-signing.js';
 import { SESSION_DAYS, firstExpiry, renewIfDue } from './sessions.js';
 import { avatarVersion, removeAvatar } from './avatars.js';
@@ -1003,8 +1003,7 @@ export function credentialsEnded(userId?: string): void { credentialsEndedListen
  */
 export async function revokeAgentAccess(userId: string): Promise<number> {
   const listed = (await db().listTokensForUser(userId)).filter((t) => !t.revokedAt).length;
-  discardCodesForUser(userId);
-  await db().revokeCredentialsForUser(userId, new Date().toISOString());
+  await whileRevoking(userId, () => db().revokeCredentialsForUser(userId, new Date().toISOString()));
   credentialsEnded(userId);
   return listed;
 }

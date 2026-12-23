@@ -2251,13 +2251,17 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const meta = await store.readMeta(req.params.id);
     if (!isOwner(meta, reqUser(req))) return reply.code(403).send({ error: 'Only the owner can delete this project' });
     const forever = req.query.permanent === '1';
-    const restored = () => reply.code(409).send({ error: 'This project was restored meanwhile, so it was not deleted.' });
+    // Deleted by someone else, or the sweep, at the same moment: what was asked for.
+    const gone = () => store.readMeta(meta.id).then(() => false, (err) => { if (err?.message === 'project not found') return true; throw err; });
+    const notClaimed = async () => (await gone() ? { ok: true } : reply.code(409).send({ error: 'This project was restored meanwhile, so it was not deleted.' }));
     // One in the trash already is not put there again: it may have been restored since.
-    if (forever && meta.deletedAt && !(await store.claimForPurge(meta.id))) return restored();
-    const { remote } = await trashProject(meta);
+    if (forever && meta.deletedAt && !(await store.claimForPurge(meta.id))) return notClaimed();
+    const trashed = await trashProject(meta).catch(async (err) => { if (forever && await gone()) return null; throw err; });
+    if (!trashed) return { ok: true };
+    const { remote } = trashed;
     let purgeAt: string | undefined;
     if (forever) {
-      if (!(await store.claimForPurge(meta.id))) return restored();
+      if (!(await store.claimForPurge(meta.id))) return notClaimed();
       // Opening the editor starts a typeset; one still writing .aldine-out
       // makes the removal fail. The trash above already refuses new ones.
       await typesetsSettled(req.params.id);

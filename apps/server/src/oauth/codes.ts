@@ -92,20 +92,37 @@ export function consumeCode(code: string, now = Date.now()): ConsumeResult {
   return { status: 'ok', grant, markUsed: (family) => { entry.usedFamily = family; return entry.reusedWhilePending; } };
 }
 
-/** When each user's credentials were revoked, for the reason removedClients is kept. */
-const revokedUsers = new Map<string, number>();
-
 /** Drop every code issued to the user: none may be exchanged once their credentials were revoked. */
-export function discardCodesForUser(userId: string, now = Date.now()): void {
+export function discardCodesForUser(userId: string): void {
   for (const [k, v] of codes) if (v.userId === userId) codes.delete(k);
-  for (const [k, at] of revokedUsers) if (now - at > CODE_TTL_MS) revokedUsers.delete(k);
-  revokedUsers.set(userId, now);
 }
 
-/** Whether the user's credentials were revoked at or after `since` (a Date.now() value). */
+/** When each user's credentials were last revoked, for the reason
+ *  removedClients is kept; `running` counts revocations not finished, and
+ *  `nth` is the last finished one's place among all of them. */
+const revokedUsers = new Map<string, { at: number; nth: number; running: number }>();
+let revocations = 0;
+/** How many revocations have finished: what userRevokedSince counts from. */
+export const revocationsSoFar = (): number => revocations;
+
+/**
+ * Runs `revoke`, which ends every credential of the user in the store. On
+ * Postgres a row committed while its statement runs is not in what the
+ * statement sees, so whoever mints asks userRevokedSince afterwards.
+ */
+export async function whileRevoking(userId: string, revoke: () => Promise<void>): Promise<void> {
+  for (const [k, r] of revokedUsers) if (!r.running && Date.now() - r.at > CODE_TTL_MS) revokedUsers.delete(k);
+  const r = revokedUsers.get(userId) ?? { at: 0, nth: 0, running: 0 };
+  revokedUsers.set(userId, r);
+  r.running++;
+  discardCodesForUser(userId);
+  try { await revoke(); } finally { r.running--; r.at = Date.now(); r.nth = ++revocations; }
+}
+
+/** Whether the user's credentials are being revoked, or were after `since` (a revocationsSoFar() value). */
 export function userRevokedSince(userId: string, since: number): boolean {
-  const at = revokedUsers.get(userId);
-  return at !== undefined && at >= since;
+  const r = revokedUsers.get(userId);
+  return !!r && (r.running > 0 || r.nth > since);
 }
 
 /** When an administrator removed each client, kept for one code lifetime:

@@ -142,6 +142,23 @@ for (const [what, extra] of [['in the trash', { deletedAt: '2026-12-01T00:00:00.
   eq((await call('DELETE', api(id, '?permanent=1'))).statusCode, 200, `${what}: deleting it again works`);
   eq([await db().readMeta(id), fs.existsSync(store.repoDir(id))], [null, false], `${what}: and removes it`);
 }
+// ---- beside another delete the project is gone, not restored ----
+for (const [what, extra, when] of [
+  ['in the trash', { deletedAt: '2026-12-01T00:00:00.000Z' }, 'before'],
+  ['before the move to the trash', {}, 'before'],
+  ['after the move to the trash', {}, 'after'],
+]) {
+  const id = await project(extra);
+  s.updateMeta = async (...args) => {
+    delete s.updateMeta;
+    if (when === 'before') await store.deleteProject(id);
+    const v = await s.updateMeta(...args);
+    if (when === 'after') await store.deleteProject(id);
+    return v;
+  };
+  const res = await call('DELETE', api(id, '?permanent=1'));
+  eq([res.statusCode, res.json().ok], [200, true], `${what}: deleted by someone else meanwhile (${res.body})`);
+}
 {
   const id = await project({ deletedAt: '2026-12-01T00:00:00.000Z' });
   await store.claimForPurge(id);

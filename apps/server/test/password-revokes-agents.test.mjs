@@ -145,6 +145,47 @@ eq(res.json().revokedTokens, 0, 'a change with no live tokens reports none');
   changeBefore('getOAuthClient');
   res = await app.inject({ method: 'POST', url: '/api/oauth/consent', headers, payload: { client_id: clientId, redirect_uri: 'https://claude.test/cb', response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256', scope: 'projects', decision: 'allow', projectIds: null } });
   eq([res.statusCode, !!res.json().redirectTo], [401, false], `an old session gives no consent (${res.body})`);
+
+  // The session is read before the change ends it, and the answer arrives after.
+  const consent = { client_id: clientId, redirect_uri: 'https://claude.test/cb', response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256', scope: 'projects', decision: 'allow', projectIds: null };
+  headers = { cookie: await cookie() };
+  s.getOAuthClient = async (...args) => {
+    delete s.getOAuthClient;
+    s.getSession = async (sid) => {
+      delete s.getSession;
+      const row = await s.getSession(sid);
+      const user = await s.getUser(ada.id);
+      await auth.changePassword(ada.id, password, `${password}y`);
+      password = `${password}y`;
+      s.getUser = async () => { delete s.getUser; return user; };
+      return row;
+    };
+    return s.getOAuthClient(...args);
+  };
+  res = await app.inject({ method: 'POST', url: '/api/oauth/consent', headers, payload: consent });
+  eq([res.statusCode, !!res.json().redirectTo], [401, false], `nor does one read right before it ended (${res.body})`);
+
+  // A refresh while the revocation runs in the store, which does not see the
+  // rows this refresh adds (Postgres: they are newer than its statement).
+  const connection = await exchange(issueCode(grant(ada.id)));
+  let finish, changing;
+  s.createToken = async (...args) => {
+    delete s.createToken;
+    const started = new Promise((running) => {
+      s.revokeCredentialsForUser = () => { delete s.revokeCredentialsForUser; running(); return new Promise((r) => { finish = r; }); };
+    });
+    changing = auth.changePassword(ada.id, password, `${password}z`);
+    password = `${password}z`;
+    await started;
+    return s.createToken(...args);
+  };
+  let answer = {};
+  await refresh(connection.refresh_token).catch((err) => { answer = err; });
+  eq([answer.code, answer.status], ['invalid_grant', 400], 'a refresh meanwhile gets the answer that makes the assistant connect again');
+  finish();
+  await changing;
+  eq(await live(), 0, 'and leaves no token');
+  eq(await db().listOAuthConnections(new Date().toISOString()), [], 'nor a connection that could be renewed');
 }
 
 console.log('password-revokes-agents: all assertions passed');

@@ -43,7 +43,7 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - A project restored from the trash stays, also when it is restored at the
   moment the trash is emptied or someone chooses "Delete forever".
 - A password change ends everything that was signed in with the old password,
-  including a sign-in, access token, assistant connection or connected
+  including a sign-in, access token, assistant connection or sign-in
   provider that was being set up at that moment. The person who changes it
   stays signed in, as before.
 - A reset link works once, and no longer replaces a password that was changed
