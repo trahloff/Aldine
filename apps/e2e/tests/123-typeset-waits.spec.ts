@@ -14,6 +14,8 @@ test('a typeset waiting for new commits says so and can be stopped', async ({ pa
   const document = new Y.Doc();
   const signal = new HocuspocusProvider({ url: `${baseURL!.replace(/^http/, 'ws')}/collab`, name: `${id}::main::.aldine/files-signal`, document, token: 'aldine-session' });
   try {
+    const content = `\\documentclass{article}\n\\begin{document}\n${'word '.repeat(12_345)}\n\\end{document}\n`;
+    expect((await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content } })).ok()).toBeTruthy();
     await page.addInitScript(() => window.localStorage.setItem('aldine.autoTypeset', '0'));
     await openProject(page, id);
     await typeset(page);
