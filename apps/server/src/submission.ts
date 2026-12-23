@@ -7,6 +7,7 @@ import * as gitops from './gitops.js';
 import { branchDir, readMeta } from './store.js';
 import { branchArchive } from './archive.js';
 import { unzip } from './unzip.js';
+import { isHiddenPath } from './util.js';
 import { guessRoot } from './root.js';
 import { CompilerUnavailableError, pagesFromLog } from './compile.js';
 import { ZipStream } from './zipstream.js';
@@ -210,7 +211,7 @@ async function buildSubmission(projectId: string, branch: string, opts: Submissi
   for (const u of [...used]) { const m = /^(.*)-eps-converted-to\.pdf$/.exec(u); if (m) used.add(`${m[1]}.eps`); }
   used.add(root);
   const keep = Object.keys(files).filter((f) => used.has(f)).sort();
-  const omitted = Object.keys(files).filter((f) => !used.has(f)).sort();
+  const omitted = Object.keys(files).filter((f) => !used.has(f) && !isHiddenPath(f)).sort();
 
   const { cleaned, stats } = cleanFiles(files, keep, rootDir);
   const summary: SubmissionSummary = { files: [], omitted, ...stats, imagesStripped: 0, imagesShrunk: 0, imagesTooLarge: [], bbl: null, pagesBefore: first.pages, pagesAfter: null };

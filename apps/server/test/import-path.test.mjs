@@ -46,6 +46,8 @@ check(isHiddenPath('.git /config'), '.git with trailing space hidden');
 check(isHiddenPath('.git.../config'), 'several trailing dots hidden');
 check(isHiddenPath('.aldine-out/main.pdf'), '.aldine-out hidden');
 check(isHiddenPath('.ALDINE-OUT/main.pdf'), '.ALDINE-OUT hidden');
+check(isHiddenPath('paper/.papyr-out/main.pdf'), 'the output folder of versions before the rename is hidden');
+check(!isHiddenPath('.papyr-output/notes.md'), 'a name that only starts like it is not');
 check(isHiddenPath('sub\\.GIT\\config'), 'backslash path screened');
 check(isHiddenName('.GIT'), 'isHiddenName ignores case');
 check(!isHiddenPath('.gitignore'), '.gitignore is not hidden');

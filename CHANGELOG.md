@@ -79,6 +79,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   that commits by hand, a file with uncommitted changes waits for your Pull.
 
 ### Fixed
+- A `.papyr-out` folder that an old version of Aldine left in a repository is
+  no longer listed among the project's files or named in the download for
+  submission. If the repository tracks it, Aldine leaves it there: until now
+  the first save, or merely a download, committed its deletion.
 - Search in a project no longer fails with "This search takes too long to run"
   on a busy server: only the search itself counts against its time limit, not
   the wait for the server to start it.

@@ -264,6 +264,10 @@ function ensureOutputExcluded(id: string): void {
 
 /** Typeset output anywhere in the project: beside each folder's main document. */
 const OUTPUT_PATHSPECS = [':(glob)**/.aldine-out/**', ':(glob)**/.papyr-out/**'];
+/** Output a save takes out of git where it is tracked: every typeset would
+ *  change it. Nothing writes .papyr-out (the pre-rename name) any more, so one
+ *  that a repository tracks stays as its people committed it. */
+const UNTRACKED_OUTPUT = OUTPUT_PATHSPECS.slice(0, 1);
 
 /**
  * ensureOutputExcluded, plus a .gitignore inside each output directory that a
@@ -456,9 +460,8 @@ export function commitAll(id: string, branch: string, message: string, author?: 
 export async function commitAllHeld(id: string, branch: string, message: string, author?: CommitAuthor): Promise<{ committed: boolean; hash?: string }> {
   const dir = await ensureWorktree(id, branch);
   const g = git(dir);
-  // Self-heal projects that committed compile output before it was excluded
-  // (.papyr-out is the pre-rename output dir).
-  await g.raw(['rm', '-r', '--cached', '--ignore-unmatch', '--quiet', '--', ...OUTPUT_PATHSPECS]).catch(() => {});
+  // Self-heal projects that committed compile output before it was excluded.
+  await g.raw(['rm', '-r', '--cached', '--ignore-unmatch', '--quiet', '--', ...UNTRACKED_OUTPUT]).catch(() => {});
   await keepOutputOut(id, dir); // after it: output still tracked is not seen as let in
   const typed = takeWriters(id, branch, null);
   try {
@@ -1906,7 +1909,7 @@ export async function workingTreeId(id: string, branch: string): Promise<string>
     await run(['read-tree', 'HEAD']);
     await run(['add', '-A']);
     for (const batch of await trackedThoughIgnored(dir)) await run(['--literal-pathspecs', 'add', '-f', '--', ...batch]);
-    await run(['rm', '-r', '--cached', '--ignore-unmatch', '--quiet', '--', ...OUTPUT_PATHSPECS]);
+    await run(['rm', '-r', '--cached', '--ignore-unmatch', '--quiet', '--', ...UNTRACKED_OUTPUT]);
     return await run(['write-tree']);
   } finally {
     fs.rmSync(index, { force: true });

@@ -164,7 +164,8 @@ export function cleanCommitMessage(message: string | undefined | null, fallback:
 
 export function isHiddenName(seg: string): boolean {
   const s = seg.toLowerCase().replace(/[. ]+$/, '');
-  return s === '.git' || s.startsWith('.aldine');
+  // '.papyr-out': typeset output of a version from before the rename, which a repository may still track
+  return s === '.git' || s === '.papyr-out' || s.startsWith('.aldine');
 }
 
 /** git internals and compile output are never user-addressable, at any depth:
