@@ -170,6 +170,9 @@ and reconnect behaviour in the `apps/e2e/c2-shutdown.mjs` and
 - **GH-4** — I open a pull request from the editor.
 - **GH-5** — I switch the synced remote branch.
 - **GH-6** — Owner-controlled autopush pushes each autosave from the server; manual push always pushes. When autopush cannot push, the branch menu says why.
+- **GH-8** — The owner turns on Autopull, and a push from someone's own clone
+  appears in every open editor without a click, typing included. A conflict
+  changes nothing and is said once; Pull settles it. Off by default.
 - **GH-7** — Auth tokens never land in the compiler-visible project dir.
 
 ## GitLab sync (GL)

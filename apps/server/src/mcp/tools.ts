@@ -7,6 +7,10 @@ import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import { config } from '../config.js';
 import * as store from '../store.js';
 import * as gitops from '../gitops.js';
+import { pullIntoEditors } from '../pull.js';
+import { plainFailure } from '../sync-errors.js';
+import { resetAutopull } from '../autopull.js';
+import { scheduleAutopush } from '../autopush.js';
 import * as usage from '../usage.js';
 import { EDIT_ALLOWANCE_BYTES, storageRefusal } from '../storage.js';
 import { compileProject, documentPathProblem, documentProblem, numbersMayBeOld, outputOnDisk, isBranchClosed, CompilerUnavailableError, type CompileError } from '../compile.js';
@@ -18,7 +22,7 @@ import { signOutputUrl, OUTPUT_URL_TTL_S } from '../output-signing.js';
 import {
   flushBranchDocs, refreshBranchDocsFromDisk, contentVersion, fileVersion, versionConflict,
   commitAgentWrite, applySuggestionToDoc, openDocContent, markAgentPresence, signalAgentWrite, AGENT_ORIGIN,
-  inFileLineEndings, protectedProjects, bumpCommentsSignal, signalThread, commentText, anchorAt, type CommentText, docView, withCrlf, agentDisplayName, refreshBranchDocsFromDisk as refreshDocs, holdAgentSession, peopleEditingRanges, type EditBlock, announceAgentWait,
+  inFileLineEndings, protectedProjects, bumpCommentsSignal, signalThread, commentText, anchorAt, type CommentText, docView, withCrlf, agentDisplayName, holdAgentSession, peopleEditingRanges, type EditBlock, announceAgentWait,
 } from '../collab.js';
 import { compileGate, compileLimiter, agentCompileGate, refLimiter } from '../ratelimit.js';
 import { looksBinary, rootSiblingPath, cleanCommitMessage, COMMIT_MESSAGE_MAX } from '../util.js';
@@ -1666,7 +1670,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
         if (!('link' in l)) return l;
         try {
           const st = await gitops.remoteStatus(l.meta.id, l.remoteBranch, l.url);
-          return ok({ linked: true, provider: l.provider.label, repository: l.link.fullName, remoteBranch: l.remoteBranch, ahead: st.ahead, behind: st.behind, agentSyncAllowed: l.meta.agentSync === true });
+          return ok({ linked: true, provider: l.provider.label, repository: l.link.fullName, remoteBranch: l.remoteBranch, ahead: st.ahead, behind: st.behind, ...(st.stale ? { note: 'The git host has not answered yet; the counts are from the last time it did.' } : {}), agentSyncAllowed: l.meta.agentSync === true });
         } catch (err) {
           const why = await remotesync.explainSyncFailure(l, err, 'fetch');
           return fail(why ? `${why.error} Tell the user.` : `Could not reach the repository: ${(err as Error).message}`);
@@ -1689,7 +1693,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
           await gitops.pushToRemote(l.meta.id, l.remoteBranch, l.url);
         } catch (err) {
           const why = await remotesync.explainSyncFailure(l, err, 'push');
-          return fail(`Push failed: ${why ? why.error : (err as Error).message} Tell the user; do not retry.`);
+          return fail(`Push failed: ${why ? why.error : plainFailure(err, 'the git host did not take it.')} Tell the user; do not retry.`);
         }
         return ok({ pushed: true, repository: l.link.fullName, remoteBranch: l.remoteBranch, ...(await echo(l.meta.id, 'main')) });
       } catch (err) { return toolError(err, { project }); }
@@ -1706,19 +1710,19 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
         if (l.meta.agentSync !== true) return fail(NOT_ALLOWED);
         const refusal = await storageRefusal(l.meta.ownerId, identity.user?.id, 0, 'pull');
         if (refusal) return fail(`${refusal.error} Tell the user.`);
-        flushBranchDocs(l.meta.id, 'main');
-        await gitops.autoCommit(l.meta.id, 'main', 'Local changes before pull').catch(() => {});
         try {
-          const before = await gitops.branchHead(l.meta.id, 'main');
-          const result = await gitops.pullFromRemote(l.meta.id, l.remoteBranch, l.url);
-          if (!result.ok) return ok({ error: 'merge_conflict', conflicts: result.conflicts, reason: 'The repository and this project changed the same lines; nothing was pulled. The user resolves it in Aldine (Sync → Pull).', ...(await echo(l.meta.id, 'main')) });
-          refreshDocs(l.meta.id, 'main');
-          const after = await gitops.branchHead(l.meta.id, 'main');
-          if (after !== before) noteEdit(l.meta.id, 'main', AGENT_EDITOR);
-          return ok({ pulled: true, changed: after !== before, contentVersion: contentVersion(l.meta.id, 'main'), ...(await echo(l.meta.id, 'main')) });
+          gitops.forgetRemoteStatus(l.meta.id);
+          const result = await pullIntoEditors(l.meta.id, { remoteBranch: l.remoteBranch, url: l.url, commit: { message: 'Local changes before pull' } });
+          if (result.kind === 'uncommitted') return fail(`The repository has ${result.files.join(', ')}, which this project has as a file git ignores. The user renames or deletes it here first; tell them.`);
+          if (result.kind === 'conflict') return ok({ error: 'merge_conflict', conflicts: result.conflicts, reason: 'The repository and this project changed the same lines; nothing was pulled. The user resolves it in Aldine (Sync → Pull).', ...(await echo(l.meta.id, 'main')) });
+          const changed = result.kind === 'pulled';
+          if (changed) noteEdit(l.meta.id, 'main', AGENT_EDITOR);
+          resetAutopull(l.meta.id);
+          if (changed && result.merged && l.meta.autopull === true) scheduleAutopush(l.meta.id);
+          return ok({ pulled: true, changed, contentVersion: contentVersion(l.meta.id, 'main'), ...(await echo(l.meta.id, 'main')) });
         } catch (err) {
           const why = await remotesync.explainSyncFailure(l, err, 'fetch');
-          return fail(`Pull failed: ${why ? why.error : (err as Error).message} Tell the user.`);
+          return fail(`Pull failed: ${why ? why.error : plainFailure(err, 'nothing was changed.')} Tell the user.`);
         }
       } catch (err) { return toolError(err, { project }); }
     });

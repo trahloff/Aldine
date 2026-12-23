@@ -49,7 +49,8 @@ unaffected.
    `lastWritten` (collab write-skip hashes), `tombstoned` (delete guards),
    `lastPushedHead` (remote push dedup — self-healing, benign), the autopush
    debounce/backoff timers (two nodes each push after their own autosave;
-   git tolerates the duplicate push — benign), the bib/label index caches,
+   git tolerates the duplicate push — benign), autopull's rounds (a node looks
+   at the git host for the projects open on it), the bib/label index caches,
    and `compileChain` (serializes latexmk per branch; with two nodes sharing
    one volume that serialization is gone and aux-file corruption becomes
    reachable; deleting a project forever or deleting a branch waits only for

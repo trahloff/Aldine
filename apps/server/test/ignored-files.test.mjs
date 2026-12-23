@@ -27,6 +27,7 @@ const { initDb, closeDb } = await import('../src/db/index.ts');
 const { registerRoutes } = await import('../src/routes.ts');
 const store = await import('../src/store.ts');
 const gitops = await import('../src/gitops.ts');
+const { pullIntoEditors } = await import('../src/pull.ts');
 const { unzip } = await import('../src/unzip.ts');
 const { keepOutOfGit } = await import('../src/outputdir.ts');
 await initDb();
@@ -129,7 +130,7 @@ try {
   git(src, '-c', 'user.name=a', '-c', 'user.email=a@b', 'commit', '-qm', 'theirs');
   await put(pulled, 'ours.txt', 'o'); await save(pulled);
   await rename(pulled, 'figs/plot.pdf', 'figs/result.pdf');
-  eq((await gitops.pullFromRemote(pulled, 'main', `file://${src}`)).ok, true, 'a pull merges while a rename waits for its commit');
+  eq((await pullIntoEditors(pulled, { remoteBranch: 'main', url: `file://${src}`, commit: {} })).kind, 'pulled', 'a pull merges while a rename waits for its commit');
   eq(tracked(pulled), ['figs/result.pdf', 'figs/sub/two.pdf', 'main.tex', 'ours.txt', 'theirs.txt'], 'with everything in history');
 
   // ---- new files are left out, and it is said once ----

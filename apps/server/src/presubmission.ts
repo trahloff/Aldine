@@ -447,12 +447,14 @@ export async function markItem(projectId: string, branch: string, id: string, ac
   if (action !== 'reopen' && item?.section === 'pdf' && pdf.projectChanged) throw new PresubmissionError(409, 'The project changed since this typeset: typeset again, then check, before marking a PDF item');
   const out = await gitops.withRepoLock(projectId, async () => {
     flushBranchDocs(projectId, branch);
-    let before: Buffer | null = null;
-    try { before = store.readFile(projectId, branch, MARKS_FILE); } catch { /* first mark */ }
-    const raw = before ? before.toString('utf8') : null;
     const snapshot = action !== 'reopen' && (item?.section === 'hidden' || item?.section === 'pdf') ? await projectSnapshot(projectId, branch) : undefined;
     const where = item?.section === 'pdf' ? `PDF page ${item.page ?? '-'}` : item ? `${item.file}:${item.line}` : '';
     const mark = action === 'reopen' ? null : { action, person, date: new Date().toISOString().slice(0, 10), reason: why, what: item ? `${where} ${item.message}` : '', ...(snapshot ? { snapshot } : {}), ...(pdfSha ? { pdf: pdfSha } : {}) };
+    // Nothing is awaited from here to the refresh: the file may be open.
+    flushBranchDocs(projectId, branch);
+    let before: Buffer | null = null;
+    try { before = store.readFile(projectId, branch, MARKS_FILE); } catch { /* first mark */ }
+    const raw = before ? before.toString('utf8') : null;
     const after = withMarkLine(raw, id, mark);
     if (after === (raw ?? '')) return { id, commit: null };
     store.writeFile(projectId, branch, MARKS_FILE, after);

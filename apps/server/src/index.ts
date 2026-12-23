@@ -2,8 +2,9 @@ import { WebSocketServer } from 'ws';
 import { config } from './config.js';
 import { instance } from './instance.js';
 import { buildApp, isCollabUpgrade } from './app.js';
-import { hocuspocus, shutdownFlushSet, closeProjectConnections, closeUserConnections, onAutoCommit, closeExpiredLinkSessions, closeSignedOutConnections, SIGNED_OUT_CHECK_MS } from './collab.js';
-import { scheduleAutopush } from './autopush.js';
+import { hocuspocus, shutdownFlushSet, closeProjectConnections, closeUserConnections, onAutoCommit, recoverTyped, settleForShutdown, closeExpiredLinkSessions, closeSignedOutConnections, SIGNED_OUT_CHECK_MS } from './collab.js';
+import { scheduleAutopush, setPullFirstHandler } from './autopush.js';
+import { pullNow, startAutopull, stopAutopull } from './autopull.js';
 import { checkProvisioning, deprovisionProject } from './provision.js';
 import { TRASH_DAYS } from './trash.js';
 import { initProjectEvents } from './events.js';
@@ -38,6 +39,7 @@ ensureSigningSecret();
 // clients re-authenticate. No-op without Redis.
 initProjectEvents({ onAccessChanged: closeProjectConnections, onAccountEnded: closeUserConnections });
 
+recoverTyped();
 const app = await buildApp();
 
 await app.listen({ port: config.port, host: '0.0.0.0' });
@@ -101,6 +103,8 @@ if (AUTH_ENABLED) {
 // project has autopush on); provisioned GitLab projects are removed with the
 // purge in case the trash-time deletion failed.
 onAutoCommit((projectId, branch) => { if (branch === 'main') scheduleAutopush(projectId); });
+setPullFirstHandler(async (projectId) => (await store.readMeta(projectId)).autopull === true && pullNow(projectId));
+startAutopull();
 void checkProvisioning();
 const sweepTrash = () => store.purgeExpiredTrash(TRASH_DAYS, async (meta) => { await deprovisionProject(meta); })
   .then((ids) => { if (ids.length) console.log(`[aldine] trash purge: removed ${ids.length} project(s) older than ${TRASH_DAYS}d`); })
@@ -129,6 +133,8 @@ async function shutdown(signal: string) {
     // hundreds of git processes. autosave, not commitAll: pending agent work
     // must land under its author before the anonymous sweep, exactly as the
     // debounce would have done.
+    stopAutopull();
+    await settleForShutdown();
     const dirty = shutdownFlushSet();
     // In the same tick as the flush, so no edit is taken in after it: a tab
     // sends what it has again once it reconnects. app.close() below would wait

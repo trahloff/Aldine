@@ -11,6 +11,7 @@ import { normalizeMeta } from './sharelinks.js';
 import { forgetProjectStorage, noteStorageChanged } from './storage.js';
 import { forgetProjectKeptDocs } from './keptDocs.js';
 import { writeProjectFile } from './projectwrite.js';
+import { assertSettled } from './rewriting.js';
 
 export type { ProjectMeta, ProjectVisit, ProjectOpen, RemoteLink, Invitation } from './db/types.js';
 
@@ -420,18 +421,23 @@ function entryPath(base: string, rel: string): string {
 }
 
 export function writeFile(id: string, branch: string, rel: string, content: string | Buffer): void {
+  assertSettled(id, branch);
   const abs = entryPath(branchDir(id, branch), rel);
+  // The branch can be removed while a caller waits; a new folder in its place is in no branch.
+  if (!fs.existsSync(branchDir(id, branch))) throw new Error(`No branch named ${branch}`);
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   writeProjectFile(abs, content);
   noteStorageChanged(id);
 }
 
 export function deleteFile(id: string, branch: string, rel: string): void {
+  assertSettled(id, branch);
   fs.rmSync(entryPath(branchDir(id, branch), rel), { recursive: true, force: true });
   noteStorageChanged(id);
 }
 
 export function renameFile(id: string, branch: string, from: string, to: string): void {
+  assertSettled(id, branch);
   const base = branchDir(id, branch);
   const absTo = entryPath(base, to);
   fs.mkdirSync(path.dirname(absTo), { recursive: true });

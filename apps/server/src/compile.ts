@@ -4,6 +4,7 @@ import { config } from './config.js';
 import { branchDir, readFile, readMeta, updateMeta, type ProjectMeta } from './store.js';
 import { detectRoot, isDocument, refusedRootCandidate } from './root.js';
 import { invalidRootFile, isHiddenPath } from './util.js';
+import { betweenRewrites } from './rewriting.js';
 import { externalDocuments, MAX_EXTERNAL_DOCUMENTS } from './externaldocs.js';
 import { changedSinceRun, documentsRead, labelsHash, readsOldLabels } from './auxfiles.js';
 import { ensureWorktree, branchHeadTime } from './gitops.js';
@@ -395,8 +396,10 @@ export async function documentProblem(projectId: string, branch: string, rootFil
   const bad = documentPathProblem(rootFile);
   if (bad) return bad;
   await ensureWorktree(projectId, branch);
-  flushBranchDocs(projectId, branch);
-  const text = textOf(projectId, branch)(rootFile as string);
+  const text = await betweenRewrites(projectId, () => {
+    flushBranchDocs(projectId, branch);
+    return textOf(projectId, branch)(rootFile as string);
+  });
   if (text === null) return `${rootFile} is not in this project`;
   return isDocument(text) ? null : `${rootFile} has no \\documentclass, so it cannot be typeset on its own`;
 }
@@ -562,7 +565,8 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
   const key = runKey(projectId, branch, root);
   const meta: ProjectMeta = await readMeta(projectId);
   await ensureWorktree(projectId, branch);
-  flushBranchDocs(projectId, branch);
+  // A run that waited for the one before starts long after its request was let in.
+  await betweenRewrites(projectId, () => { flushBranchDocs(projectId, branch); });
   // After the flush, never before: the signal tells clients this run already
   // contains every edit they have seen, which is what makes them cancel their
   // own pending typeset.

@@ -1773,9 +1773,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (!autoRef.current) return;
     void adoptLatestRun();
   }, [adoptLatestRun, onTypesetFinished, clearAgentWatchdog]);
+  const [remoteTick, setRemoteTick] = useState(0);
+  const onRemoteChanged = useCallback(() => setRemoteTick((n) => n + 1), []);
   const signalHandle = useBranchSignal(
     id, branch,
-    { onFilesChanged, onAgentWrite, onAgentTypesetStarted, onAgentTypesetFinished, onTypesetFinished, onCommitted, onRoster: setPeers, onAgent },
+    { onFilesChanged, onAgentWrite, onAgentTypesetStarted, onAgentTypesetFinished, onTypesetFinished, onCommitted, onRemoteChanged, onRoster: setPeers, onAgent },
     auto && hasTex,
     session,
     { name: identity.name, color: identity.color, avatar: 'avatar' in identity ? identity.avatar : undefined, file: activeFile },
@@ -3151,6 +3153,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               projectId={id}
               link={project.remote}
               autopush={!!project.autopush}
+              autopull={!!project.autopull}
+              remoteTick={remoteTick}
               isOwner={isProjectOwner}
               current={branch}
               manual={!!project.manualCommits}
@@ -3158,7 +3162,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               onSwitch={switchBranch}
               onChanged={() => { loadProject(); loadFiles(); }}
               onPulled={() => { loadFiles(); loadProject(); }}
-              onAutopushChange={() => loadProject()}
+              onAutosyncChange={() => loadProject()}
               onOpenSettings={() => setSettingsOpen(true)}
               onReopened={() => setReopenAccess(false)}
             />

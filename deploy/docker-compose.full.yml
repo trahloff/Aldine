@@ -78,6 +78,7 @@ services:
       GITLAB_DEFAULT_GROUP: ${GITLAB_DEFAULT_GROUP:-}
       GITLAB_DEFAULT_VISIBILITY: ${GITLAB_DEFAULT_VISIBILITY:-}
       AUTOPUSH_DEBOUNCE_MS: ${AUTOPUSH_DEBOUNCE_MS:-}
+      AUTOPULL_POLL_MS: ${AUTOPULL_POLL_MS:-}
       ALDINE_PUBLIC_URL: ${ALDINE_PUBLIC_URL:-}
       ALDINE_BASE_PATH: ${ALDINE_BASE_PATH:-}
       # Your privacy policy, legal notice and terms of use (https), linked on
@@ -146,7 +147,8 @@ services:
       retries: 12
       start_period: 30s
     restart: unless-stopped
-    stop_grace_period: 30s
+    # A stop saves open documents first, and waits for a pull that is under way.
+    stop_grace_period: 120s
     # The app runs as the unprivileged user aldine; the entrypoint needs these
     # capabilities only to hand it the volumes, then drops them. KILL lets the
     # init process pass on `docker stop`, so open documents are saved.
