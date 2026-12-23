@@ -287,7 +287,7 @@ test.describe('toasts', () => {
         // nothing to make room for: back at the bottom edge
         await expect(async () => expect((await settled(notice)).top).toBeGreaterThan(size.height / 2)).toPass({ timeout: 3000 });
 
-        await page.keyboard.press('ControlOrMeta+,');
+        await page.getByTestId('project-settings-open').click();
         await apart(page.locator('.modal--settings'));
         // an error from the dialog is there at once, said by a screen reader, and covers nothing either
         await page.route(`**/api/projects/${id}`, (route) => (route.request().method() === 'PATCH' ? route.fulfill({ status: 500, json: { error: 'not now' } }) : route.fallback()));
