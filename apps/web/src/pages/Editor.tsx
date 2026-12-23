@@ -3786,7 +3786,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           )}
           {showErrors && (() => {
             const failed = !compile.result!.ok;
-            const errorFiles = new Set(errors.filter((e) => e.type === 'error' && e.file).map((e) => projectFileFor(files, e.file) ?? e.file));
+            const errorFiles = new Set(errors.flatMap((e) => (e.type === 'error' && e.file ? [projectFileFor(files, e.file) ?? e.file] : [])));
             const openThere = errorFiles.size > 0 ? editorIn(errorFiles, presenceRows(users, peers, activeFile, identity), authEnabled ? people : null) : undefined;
             const counts = [
               errCount > 0 ? `${errCount} error${errCount === 1 ? '' : 's'}` : '',
