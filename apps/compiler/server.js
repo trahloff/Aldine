@@ -755,16 +755,20 @@ async function compileInner(body, job) {
       if (found.out.split('\n').some((l) => /\.(bib|bst)$/i.test(l.trim())) && !job.stopped) ({ code, out, timedOut } = await latexmk(true));
     }
   }
-  // Stale-aux recovery: if the package set changed (e.g. dropping biblatex),
-  // leftover .aux/.bcf artifacts make an otherwise-valid document fail with an
-  // undefined-control-sequence in the .aux (\abx@aux@…, \bibcite, …). Wipe the
-  // regenerable aux files once and rebuild — the .aux is not source of truth.
+  // Stale-aux recovery: if the package set changed (e.g. dropping biblatex, or
+  // switching to a branch with another preamble), leftover .aux/.bcf artifacts
+  // make an otherwise-valid document fail with an undefined-control-sequence
+  // in the .aux (\abx@aux@…, \bibcite, …). TeX gives up at the 100th before it
+  // writes a new .aux, so it would fail for good. Wipe the regenerable aux
+  // files once and rebuild — the .aux is not source of truth.
   // The bare word "undefined" and a mention of the .aux are in nearly every
   // failing log; only an error located in the .aux/.bcf next to one of its own
-  // macros is the stale-artifact case. Otherwise every failing compile would
-  // pay a second full -g build (each invocation is a complete multi-pass run
-  // under -f).
-  const staleAux = (l) => /\.(aux|bcf):\d+:/i.test(l) && /(\\abx@aux@|\\bibcite|\\@writefile)/.test(l);
+  // macros, or at a command that begins its line there, is the stale-artifact
+  // case: one inside a line came from the text (a caption) and would come
+  // back. Otherwise every failing compile would pay a second full -g build
+  // (each invocation is a complete multi-pass run under -f).
+  const staleAux = (l) => /\.(aux|bcf):\d+:/i.test(l) && (/(\\abx@aux@|\\bibcite|\\@writefile)/.test(l)
+    || /\.aux:(\d+): Undefined control sequence\.\r?\nl\.\1 \\[a-zA-Z@]+ *\r?\n/.test(l));
   if (code !== 0 && !timedOut && !job.stopped && staleAux(readLog(out))) {
     for (const ext of ['aux', 'bcf', 'bbl', 'blg', 'run.xml', 'toc', 'out', 'fls', 'fdb_latexmk']) {
       try { fs.rmSync(path.join(outAbs, `${base}.${ext}`), { force: true }); } catch { /* best effort */ }

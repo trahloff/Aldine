@@ -79,6 +79,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   that commits by hand, a file with uncommitted changes waits for your Pull.
 
 ### Fixed
+- Typesetting works again after switching to a branch whose preamble loads
+  other packages, or after taking a package out. Commands the old package had
+  left in the `.aux` file made every later typeset fail until someone chose
+  Typeset from scratch.
 - A project imported from GitHub, GitLab or Forgejo starts with the engine its
   latexmkrc, `% !TEX program` line or packages ask for, as an imported ZIP
   already did. Papers that need XeLaTeX or LuaLaTeX failed to typeset until
