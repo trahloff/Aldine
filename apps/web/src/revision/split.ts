@@ -29,6 +29,8 @@ export interface Block {
   col?: number;
   /** Cut off the block above, whose number it shares: R1.3b. */
   part?: true;
+  /** Stands under "Summary" or "Strengths": tells what is in the paper, bullets and figure numbers too. */
+  about?: true;
   /** A person said what this is, so nothing asks them again. */
   seen?: true;
 }
@@ -202,7 +204,7 @@ function trimRules(body: string[]): string {
   return body.slice(first, end).join('\n').trimEnd();
 }
 
-type Push = (kind: BlockKind, body: string[], more?: Pick<Block, 'sep' | 'col'>) => void;
+type Push = (kind: BlockKind, body: string[], more?: Pick<Block, 'sep' | 'col' | 'about'>) => void;
 const pusher = (blocks: Block[]): Push => (kind, body, more) => {
   const text = trimRules(body);
   if (text) blocks.push({ key: newKey(), kind, text, sep: '\n\n', ...more });
@@ -287,7 +289,7 @@ function splitSection(lines: string[], width: number, preamble: boolean, descrip
     const numbered = numberedStarts(lines, width, before);
     if (numbered.starts.length) { cut(lines, numbered.starts, width, push); return numbered.last; }
   }
-  if (descriptive) { push('text', lines); return before; }
+  if (descriptive) { push('text', lines, { sep: '\n\n', about: true }); return before; }
   if (preamble) { pushText(lines, width, push); return before; }
   const bullets = bulletStarts(lines);
   if (bullets.length) { cut(lines, bullets, width, push); return before; }
@@ -481,7 +483,7 @@ export function mergeUp(groups: Group[], g: number, b: number): Group[] {
     const above = x.blocks[b - 1];
     const it = x.blocks[b];
     const kind = above.kind === 'point' || it.kind === 'point' ? 'point' : above.kind === 'heading' ? it.kind : above.kind;
-    const one: Block = { ...above, kind, id: above.id ?? it.id, text: above.text + it.sep + it.text };
+    const one: Block = { ...above, kind, id: above.id ?? it.id, text: above.text + it.sep + it.text, about: above.about && it.about };
     return { ...x, blocks: [...x.blocks.slice(0, b - 1), one, ...x.blocks.slice(b + 1)] };
   });
 }
@@ -494,7 +496,7 @@ export function splitAt(groups: Group[], g: number, b: number, at: number): Grou
   const tail = it.text.slice(at);
   if (!head.trim() || !tail.trim()) return groups;
   const sep = /\s*$/.exec(head)![0] + /^\s*/.exec(tail)![0];
-  const second: Block = { key: newKey(), kind: it.kind === 'heading' ? 'text' : it.kind, text: tail.trimStart(), sep, col: columnAt(it.text, at + /^\s*/.exec(tail)![0].length, it.col), part: true };
+  const second: Block = { key: newKey(), kind: it.kind === 'heading' ? 'text' : it.kind, text: tail.trimStart(), sep, col: columnAt(it.text, at + /^\s*/.exec(tail)![0].length, it.col), part: true, ...(it.about ? { about: true as const } : {}) };
   return edit(groups, g, (x) => ({ ...x, blocks: [...x.blocks.slice(0, b), { ...it, text: head.trimEnd() }, second, ...x.blocks.slice(b + 1)] }));
 }
 
@@ -524,7 +526,7 @@ export function joinUp(groups: Group[], g: number): Group[] {
 /** Names a place in the paper. */
 const POINTS_AT = /\b(?:fig(?:ure|s?\.)|tab(?:le|\.|elle|leau)|abb(?:ildung|\.)|pages?|pp?\.|seite|sections?|lines?|eq(?:uation|\.)|appendix)\s*\d/i;
 /** Whether a passage that waits for no answer reads as if it wanted something. */
-export const mayAsk = (b: Block, width = 0): boolean => (b.kind === 'text' || b.kind === 'skip') && !b.seen && (asksAtAll(b.text, width, b.col) || POINTS_AT.test(b.text) || b.text.split('\n').some((l) => markerOf(l)?.style === 'bullet'));
+export const mayAsk = (b: Block, width = 0): boolean => (b.kind === 'text' || b.kind === 'skip') && !b.seen && (asksAtAll(b.text, width, b.col) || (!b.about && (POINTS_AT.test(b.text) || b.text.split('\n').some((l) => markerOf(l)?.style === 'bullet'))));
 
 /** `asking`: the texts of mayAsk. `people`: whose points there are. A person may have several parts, an editor's letter and comments. */
 export function counts(groups: Group[], width = 0): { asking: number; points: number; texts: number; skipped: number; people: number } {
@@ -544,7 +546,7 @@ export function reviveGroups(v: unknown): Group[] | null {
     const blocks: Block[] = [];
     for (const b of g.blocks as Array<Partial<Block> | null>) {
       if (!b || !str(b.text) || !str(b.sep) || !kinds.includes(b.kind)) return null;
-      blocks.push({ key: newKey(), kind: b.kind!, text: b.text, sep: b.sep, ...(str(b.id) && b.id ? { id: b.id } : {}), ...(typeof b.col === 'number' ? { col: b.col } : {}), ...(b.part ? { part: true as const } : {}), ...(b.seen ? { seen: true as const } : {}) });
+      blocks.push({ key: newKey(), kind: b.kind!, text: b.text, sep: b.sep, ...(str(b.id) && b.id ? { id: b.id } : {}), ...(typeof b.col === 'number' ? { col: b.col } : {}), ...(b.part ? { part: true as const } : {}), ...(b.about ? { about: true as const } : {}), ...(b.seen ? { seen: true as const } : {}) });
     }
     out.push({ key: newKey(), name: g.name, raw: g.raw, blocks });
   }

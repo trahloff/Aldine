@@ -234,8 +234,8 @@ function linesOf(tex: string): string[] {
   }
   return [...out, tex.slice(from)].map((l) => l.trim()).filter(Boolean);
 }
-/** Surely an address and no name: it opens with its mark, or has a number, an e-mail or a word for a place of work. */
-const isAddress = (line: string) => line.search(MARKS) === 0 || /^\\(?:email|texttt|url|href)\b/.test(line) || NO_NAME.test(line.replace(MARKS, '')) || !/\p{L}/u.test(line.replace(MARKS, '').replace(/\\[a-zA-Z]+/g, ''));
+/** Surely an address and no name, whatever mark it opens with: it has a number, an e-mail or a word for a place of work. */
+const isAddress = (line: string) => /^\\(?:email|texttt|url|href)\b/.test(line) || NO_NAME.test(line.replace(MARKS, '')) || !/\p{L}/u.test(line.replace(MARKS, '').replace(/\\[a-zA-Z]+/g, ''));
 
 /** The authors in `blocks`, or none: a letter must not leave out one of them. */
 function authorsIn(blocks: string[], source: string): string[] {

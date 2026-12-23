@@ -184,6 +184,19 @@ describe('requests in text that needs no answer', () => {
     expect(asks('- cover letter\n- graphical abstract')).toBe(true);
     expect(asks('Both reviewers liked it.')).toBe(false);
   });
+  it('are marked under Summary and Strengths only when something is asked there', () => {
+    const under = (heading: string, t: string) => {
+      const groups = splitReviews(`Reviewer 1:\n\n${heading}\n${t}\n\nWeaknesses\n1. A.\n2. B.`);
+      const b = groups[0].blocks[1];
+      expect(b.kind).toBe('text');
+      expect(mayAsk(reviveGroups(groups)![0].blocks[1])).toBe(mayAsk(b));
+      return mayAsk(b);
+    };
+    expect(under('Summary', 'The paper maps wells. Section 2 describes the survey.')).toBe(false);
+    expect(under('Strengths:', '- Clear maps.\n- The photograph on page 4 is a delight.')).toBe(false);
+    expect(under('Summary', 'Section 2 describes the survey. Please say who did it.')).toBe(true);
+    expect(under('Strengths', '- Clear maps.\n- Is Figure 2 in colour?')).toBe(true);
+  });
   it('are marked in what was left out, too', () => {
     const groups = splitReviews('Reviewer 1:\n\nPlease add a scale.');
     expect(mayAsk({ ...groups[0].blocks[0], kind: 'skip' })).toBe(true);

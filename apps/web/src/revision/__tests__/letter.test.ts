@@ -71,9 +71,9 @@ describe('the paper’s title and authors', () => {
   });
   it('are taken only when all of it is known to print', () => {
     const names = (a: string) => head(`\\title{T}\n\\author{${a}}`).authors;
-    for (const a of ['Ann Bee\\,$^{1}$', 'Ann Bee\\,\\orcidlink{0000}', 'Ann Bee\\,\\textsuperscript{1,*}', '1\\textsuperscript{st} Ann Bee', 'Ann Bee$^{\\dagger}$ \\\\ $^{\\dagger}$Town \\\\ a@b.example']) expect(names(a), a).toEqual(['Ann Bee']);
+    for (const a of ['Ann Bee\\,$^{1}$', 'Ann Bee\\,\\orcidlink{0000}', 'Ann Bee\\,\\textsuperscript{1,*}', '1\\textsuperscript{st} Ann Bee', 'Ann Bee$^{\\dagger}$ \\\\ $^{\\dagger}$Town University \\\\ a@b.example']) expect(names(a), a).toEqual(['Ann Bee']);
     // one unknown name and none is taken
-    for (const a of ['Ann Bee \\and \\href{u}{Bo Li}', 'Ann Bee\\affmark[1] \\and Bo Li', 'Ann Bee \\and 王', 'Ann Bee 2', 'Ann Bee, Town University', 'Ann$^1$, Cy$^1$,\\\\ Eve$^2$', 'Ann Bee \\\\ Cy Dee', 'Ann Bee \\\\ Town University \\\\ Cy Dee']) expect(names(a), a).toEqual([]);
+    for (const a of ['Ann Bee \\and \\href{u}{Bo Li}', 'Ann Bee\\affmark[1] \\and Bo Li', 'Ann Bee \\and 王', 'Ann Bee 2', 'Ann Bee, Town University', 'Ann$^1$, Cy$^1$,\\\\ Eve$^2$', 'Ann Bee \\\\ Cy Dee', 'Ann$^1$\\\\$^2$Cy', 'Ann Bee \\\\ Town University \\\\ Cy Dee']) expect(names(a), a).toEqual([]);
     const title = (t: string) => head(`\\title{${t}}`).title;
     for (const t of ['CO$_2$ \\& $\\alpha^{2}_i$', '\\textbf{A} \\v{C}ech', 'Gr\\"o\\ss{}e']) expect(title(t), t).toBe(t);
     for (const t of ['CO$_\\text{2}$', '$x^2^3$', '$x', 'x^2', 'A & B', '\\alpha', '$\\mathbb{R}$', '中文', '\\q{x}', '$a_$', '\\textbf']) expect(title(t), t).toBeNull();
