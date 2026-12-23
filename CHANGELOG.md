@@ -53,7 +53,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   might ask for something is marked, and a point with several requests can be
   split in one step. Your browser keeps a draft until the letter is written. The
   letter is plain LaTeX with its own small style file, so it also works outside
-  Aldine ([docs/REVISION.md](docs/REVISION.md)).
+  Aldine. It reads well printed in black and white, and no heading is left alone
+  at the foot of a page ([docs/REVISION.md](docs/REVISION.md)).
 - Projects with such a letter have a **Revision** panel: the points by reviewer,
   which are open, who answers them, and a click to the answer. It reads the
   letter, so there is no second list to keep up to date. **Typeset letter** shows

@@ -47,6 +47,11 @@ The letter goes next to the main document, with its style file
 called `reviewer-response-1.tex`. An `aldine-response.sty` that is another
 package has to be renamed first, and the dialog says so.
 
+The reviewers' words are indented, sans serif and dark grey, your answers are not,
+so the two stay apart on a printer without colour. A point's number or "Answer"
+never stands alone at the foot of a page. Aldine does not change a style file that
+is already in the project, not for a next round either.
+
 ## The file
 
 ```latex

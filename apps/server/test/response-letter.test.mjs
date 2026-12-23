@@ -107,6 +107,22 @@ try {
     const pages = (pdfText(run.pdf) ?? '').split('\f');
     const apart = Array.from({ length: 24 }, (_x, i) => i + 1).filter((n) => !pages.some((p) => new RegExp(`R1\\.${n}\\s+${n}\\. Point ${n} starts[^]*?Answer\\s+Reply`).test(p)));
     check(run.ok && pages.length > 3 && apart.length === 0, `no short point is parted from its number or its answer (parted: ${apart}, ${pages.length} pages)`);
+    // the same for answers that start with a list, a formula, a table or nothing, with the text moved down the page bit by bit
+    const words = 'The reviewer raises a matter that we had not seen in this way before. ';
+    const starts = [words.repeat(3), `\\begin{itemize}\\item ${words}\\item Two.\\end{itemize}`, `\\[x^2=y\\]\n${words}`, `\\begin{center}\\begin{tabular}{l}a\\\\b\\end{tabular}\\end{center}\n${words}`, '', `Short.\n\n${words.repeat(4)}`];
+    const mixed = [1, 2, 3].map((r) => `\\reviewer{Reviewer ${r}}\n${r % 2 ? `\\begin{remark}\n${words.repeat(r)}\n\\end{remark}\n` : ''}${[1, 2, 3, 4, 5, 6].map((n) => `${n === 4 ? '\\reviewheading{Minor comments}\n' : ''}\\begin{point}{R${r}.${n}}\n${words.repeat((n * r * 5) % 7 + 1)}\n\\end{point}\n\\begin{answer}{R${r}.${n}}\n${starts[(n + r) % 6]}\n\\end{answer}\n`).join('')}\\begin{remark}\nGood luck.\n\\end{remark}\n`).join('');
+    const moved = project('moved', {});
+    const alone = [];
+    for (let down = 0; down < 560; down += 14) {
+      fs.writeFileSync(path.join(moved, 'x.tex'), `\\documentclass[11pt]{article}\n\\usepackage{aldine-response}\n\\begin{document}\n\\vspace*{${down}pt}\n${mixed}\\end{document}\n`);
+      const one = spawnSync('pdflatex', ['-interaction=nonstopmode', '-halt-on-error', 'x.tex'], { cwd: moved });
+      check(one.status === 0, `the mixed letter typesets, moved by ${down}pt`);
+      for (const page of (pdfText(path.join(moved, 'x.pdf')) ?? '').split('\f')) {
+        const last = page.trim().split('\n').filter((l) => !/^\d+$/.test(l)).pop() ?? '';
+        if (/^(?:R\d\.\d|Answer|Reviewer \d|Minor comments|Remark, not a point)$/.test(last.trim())) alone.push(`${last} at ${down}pt`);
+      }
+    }
+    check(alone.length === 0, `no heading stands alone at the foot of a page (${alone.slice(0, 6).join('; ')})`);
     check(/Remark, not a point\s+I look forward/.test(pages.join('')), 'a remark after an answer says that it is one');
   }
 
