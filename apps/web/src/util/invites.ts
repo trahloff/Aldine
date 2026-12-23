@@ -1,3 +1,4 @@
+import type { ShareRole } from '../api';
 import { safeSession, type SafeStore } from './safeStorage';
 import { RESUME_MAX_AGE_MS, takeResume, writeResume } from './signInResume';
 
@@ -46,6 +47,8 @@ export interface InvitationView {
   relation: 'signed-out' | 'match' | 'unconfirmed' | 'other';
   signedInAs: string | null;
   project?: { id: string; name: string };
+  /** What the invited person may do in it; a server from before this leaves it out. */
+  role?: ShareRole;
   member?: boolean;
 }
 

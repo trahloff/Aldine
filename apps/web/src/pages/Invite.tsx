@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, ApiError } from '../api';
+import { api, ApiError, type ShareRole } from '../api';
 import { LoginScreen, useAuth } from '../components/Auth';
 import EmailConfirmBanner from '../components/EmailConfirmBanner';
 import { useDialogs } from '../components/Dialogs';
@@ -19,7 +19,7 @@ type Loaded = { status: 'loading' } | { status: 'missing'; message: string } | {
  */
 export default function Invite() {
   const { id = '' } = useParams();
-  const { authEnabled, user, setUser } = useAuth();
+  const { authEnabled, user, setUser, sendsEmail } = useAuth();
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   useDocumentTitle('Invitation');
 
@@ -63,7 +63,7 @@ export default function Invite() {
   if (view.relation === 'unconfirmed') {
     return (
       <Card title="Confirm your email address first" testId="invite-unconfirmed">
-        <p className="consent__hint" data-testid="invite-unconfirmed-text">{`${owner} invited ${view.to}. That is your address, but it isn’t confirmed yet. Open the link in the confirmation email: it brings you back here to accept. The invitation also waits on your projects page.`}</p>
+        <p className="consent__hint" data-testid="invite-unconfirmed-text">{`${owner} invited ${view.to}. That is your address, but it isn’t confirmed yet.${sendsEmail ? ' Open the link in the confirmation email: it brings you back here to accept.' : ''} The invitation also waits on your projects page.`}</p>
         <EmailConfirmBanner invite={view.id} />
         <BackLink />
       </Card>
@@ -122,13 +122,19 @@ function SignInStep({ view, onAuthed }: { view: InvitationView; onAuthed: Parame
       registerHeading="Create an account to answer the invitation."
       notice={orcid
         ? `${owner} invited the ORCID iD ${view.to} to a project. Sign in with that ORCID iD to see it.`
-        : `${owner} invited ${view.to} to a project. Sign in or create an account with that address to see it. A new account with a password confirms the address first: a confirmation email follows, and its link brings you back here.`}
+        : `${owner} invited ${view.to} to a project. Sign in with that address to see it. New here? Create an account with it first${sendsEmail ? ': you get a confirmation email, and its link brings you back here' : ''}.`}
       initialEmail={orcid ? undefined : view.to}
       bothModes
       invite={view.id}
     />
   );
 }
+
+const ACCEPT_TO: Record<ShareRole, string> = {
+  edit: 'Accept to open the paper, edit it and comment on it.',
+  review: 'Accept to open the paper, comment on it and suggest changes.',
+  view: 'Accept to open the paper and read it.',
+};
 
 function AnswerStep({ view }: { view: InvitationView }) {
   const navigate = useNavigate();
@@ -168,7 +174,7 @@ function AnswerStep({ view }: { view: InvitationView }) {
   }
   return (
     <Card title={`${owner} invited you to “${name}”`} testId="invite-pending">
-      <p className="consent__what">Accept to open and edit this LaTeX project. It joins your project list, and you can take it off the list again at any time.</p>
+      <p className="consent__what">{ACCEPT_TO[view.role ?? 'edit']} It joins your project list, and you can take it off the list again at any time.</p>
       <p className="consent__hint">Invited: <strong>{view.to}</strong></p>
       {error && <p className="consent__error" role="alert" data-testid="invite-error">{error}</p>}
       <div className="consent__actions invite__actions">

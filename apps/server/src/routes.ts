@@ -1915,7 +1915,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       ownerName: (await ownerName(meta)) ?? null,
       relation: rel,
       signedInAs: user ? (user.email || user.orcid || user.name) : null,
-      ...(rel === 'match' ? { project: { id: meta.id, name: meta.name }, member: isMember(meta, user) } : {}),
+      ...(rel === 'match' ? { project: { id: meta.id, name: meta.name }, role: rolesOf(meta)[inv.to] ?? 'edit', member: isMember(meta, user) } : {}),
     };
   });
 
