@@ -69,14 +69,15 @@ test.describe('typesetting a document that is not the main one', () => {
       // closed by the person it stays closed, for the same reason
       await page.getByTestId('problems-toggle').click();
       await expect(why).toHaveCount(0);
-      await typesetOpenFile(page, 'response.tex');
-      await expect(page.getByTestId('typeset-stop')).toHaveCount(0, { timeout: 60_000 });
+      const ran = page.waitForResponse((r) => r.url().endsWith('/compile') && r.request().method() === 'POST');
+      await page.getByTestId('typeset-button').click();
+      expect(((await (await ran).json()) as { errors: unknown[] }).errors).toHaveLength(1);
       await expectTypesetOk(page);
       await expect(why).toHaveCount(0);
       // and leads to the line
       await page.getByTestId('problems-toggle').click();
       await why.getByRole('button').first().click();
-      await expect(page.getByTestId('active-file').or(page.locator('[role="tab"][aria-selected="true"]')).first()).toContainText('main.tex');
+      await expect(page.getByTestId('code-pane').locator('.cm-activeLine')).toContainText('nosuchcommand');
     } finally {
       await cleanup(request, id);
     }
