@@ -3148,10 +3148,12 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const { name } = req.query;
     if (!name) return reply.code(400).send({ error: 'name required' });
     if (name === 'main') return { count: 0, newest: null };
+    if (!BRANCH_RE.test(name) || name.includes('..')) return reply.code(400).send({ error: 'Invalid branch name' });
     try {
       return await gitops.unmergedCommits(req.params.id, name);
     } catch (err) {
-      return reply.code(404).send({ error: err instanceof store.BranchGoneError ? err.message : `No such branch: ${(err as Error).message}` });
+      if (!(err instanceof store.BranchGoneError)) throw err;
+      return reply.code(404).send({ error: err.message });
     }
   });
 

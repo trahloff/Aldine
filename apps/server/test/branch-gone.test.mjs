@@ -1,6 +1,7 @@
 /**
  * Writing to a branch that was deleted meanwhile answers that the branch no
- * longer exists, on every route that writes, never git's own text.
+ * longer exists, on every route that writes, never git's own text. A branch
+ * that is there is never called gone because git failed for another reason.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -20,6 +21,7 @@ await initDb();
 const { registerRoutes } = await import('../src/routes.ts');
 const store = await import('../src/store.ts');
 const gitops = await import('../src/gitops.ts');
+const { latePush } = await import('../src/pull.ts');
 const app = Fastify({ logger: false });
 await registerRoutes(app);
 await app.ready();
@@ -53,6 +55,38 @@ try {
   try { store.writeFile(p.id, 'draft', 'late.tex', 'x'); } catch (err) { late = err; }
   check(gone.test(late?.message ?? ''), 'a write that was already under way says the same');
   eq(fs.existsSync(store.branchDir(p.id, 'draft')), false, 'and nothing brings its folder back');
+
+  // ---- the branch is there, its worktree is not, and git fails ----
+  const gitDir = path.join(store.repoDir(p.id), '.git');
+  const broken = {
+    'a broken config': () => { const f = path.join(gitDir, 'config'), was = fs.readFileSync(f); fs.appendFileSync(f, '\n[broken'); return () => fs.writeFileSync(f, was); },
+    'no access': () => { fs.chmodSync(gitDir, 0); return () => fs.chmodSync(gitDir, 0o755); },
+    'git that cannot start': () => { const was = process.env.PATH; process.env.PATH = '/nonexistent'; return () => { process.env.PATH = was; }; },
+  };
+  if (process.getuid?.() === 0) delete broken['no access']; // root reads everything
+  await gitops.createBranch(p.id, 'side', 'main');
+  fs.rmSync(store.branchDir(p.id, 'side'), { recursive: true });
+  await store.git(store.repoDir(p.id)).raw(['worktree', 'prune']);
+  const put = () => app.inject({ method: 'PUT', url: `/api/projects/${p.id}/file`, payload: { branch: 'side', path: 'u.tex', content: 'x' } });
+  const failure = (promise) => promise.then((v) => `answered ${JSON.stringify(v)}`, (err) => err);
+  for (const [what, breakIt] of Object.entries(broken)) {
+    const repair = breakIt();
+    let res, asked;
+    try {
+      res = [await put(), await app.inject({ method: 'GET', url: `/api/projects/${p.id}/branches/unmerged?name=side` })];
+      asked = [await failure(gitops.isBranch(p.id, 'side')), await failure(latePush(p.id, 'side'))];
+    } finally { repair(); }
+    for (const r of res) {
+      eq(r.statusCode, 500, `${what} is a failure (${r.body})`);
+      check(!/no longer exists|No such branch/.test(r.body), `${what} does not make the branch gone (got ${r.body})`);
+    }
+    check(asked[0] instanceof Error, `${what}: whether there is a branch stays open (${asked[0]})`);
+    check(asked[1] instanceof Error, `${what}: a late push is not reported as done (${asked[1]})`);
+  }
+  eq(await latePush(p.id, 'side'), 'failed', 'a branch that is there was not pushed');
+  eq(await latePush(p.id, 'draft'), 'pushed', 'one that went was');
+  const again = await put();
+  eq(again.statusCode, 200, `and the branch works again once git does (${again.body})`);
   console.log('branch-gone: OK');
 } finally {
   await app.close();

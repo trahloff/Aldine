@@ -163,7 +163,8 @@ async function removeUnused(id: string, branch: string, head: string): Promise<b
   let removed = false;
   await withBranchTypesetsClosed(id, branch, () => gitops.withRepoLock(id, () => rewriteUnderDocs(id, branch, async () => {
     if (branchOpen(id, branch) || (await listComments(id, branch)).length) return [];
-    if (await gitops.branchHead(id, branch) !== head || (await gitops.uncommittedPaths(id, branch)).length) return [];
+    if (!head || await gitops.branchHead(id, branch) !== head || // '' also when git could not tell
+      (await gitops.uncommittedPaths(id, branch)).length) return [];
     await gitops.deleteBranchHeld(id, branch);
     removed = true;
     return [];

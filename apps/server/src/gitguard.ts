@@ -90,7 +90,8 @@ function configIssue(file: string): string | null {
       if (!CONFIG_KEYS.some((re) => re.test(key))) { issue = `its config sets ${JSON.stringify(key)}`; break; }
     }
   }
-  configVerdicts.set(file, { stamp, issue });
+  // git that could not start or was killed says nothing about the file: refused now, asked again next time
+  if (r.status !== null) configVerdicts.set(file, { stamp, issue });
   return issue;
 }
 

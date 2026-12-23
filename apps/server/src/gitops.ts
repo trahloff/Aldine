@@ -101,11 +101,19 @@ export async function createBranch(id: string, name: string, from = 'main'): Pro
   });
 }
 
-/** Whether `name` is a local branch (refs/heads/<name>), not a tag, a remote ref or a commit. */
+/** Whether `name` is a local branch (refs/heads/<name>), not a tag, a remote ref or a commit.
+ *  Throws when git cannot tell: callers take false as "deleted", or even as "pushed". */
 export async function isBranch(id: string, name: string): Promise<boolean> {
   if (!BRANCH_RE.test(name) || name.includes('..')) return false;
-  return gitPlumb(repoDir(id), ['show-ref', '--verify', '--quiet', `refs/heads/${name}`]).then(() => true, () => false);
+  return gitPlumb(repoDir(id), ['show-ref', '--verify', '--quiet', `refs/heads/${name}`]).then(() => true, (err) => {
+    if ((err as { exitCode?: unknown }).exitCode === 1) return false;
+    throw err;
+  });
 }
+
+/** What to throw when git refused to use the branch: that it is gone only if git says so. */
+const branchFailure = (id: string, name: string, err: unknown): Promise<unknown> =>
+  isBranch(id, name).then((there) => (there ? err : new BranchGoneError(name)), () => err);
 
 /**
  * Checkpoints on `name` that main does not have, newest first message
@@ -138,7 +146,7 @@ export async function deleteBranchHeld(id: string, name: string): Promise<void> 
   await removeTree(dir);
   await g.raw(['worktree', 'prune']);
   try { await g.raw(['branch', '-D', name]); }
-  catch (err) { throw await isBranch(id, name) ? err : new BranchGoneError(name); }
+  catch (err) { throw await branchFailure(id, name, err); }
   // A deleted branch must not keep a stale attribution: nothing can commit
   // under it, and a later branch of the same name would inherit it.
   pendingAttributed.delete(attributionKey(id, name));
@@ -152,7 +160,7 @@ export async function ensureWorktree(id: string, name: string): Promise<string> 
   const g = git(repoDir(id));
   fs.mkdirSync(path.dirname(dir), { recursive: true });
   try { await g.raw(['worktree', 'add', dir, name]); }
-  catch (err) { throw await isBranch(id, name) || !fs.existsSync(repoDir(id)) ? err : new BranchGoneError(name); }
+  catch (err) { throw await branchFailure(id, name, err); }
   noteStorageChanged(id);
   return dir;
 }
@@ -489,7 +497,8 @@ function gitPlumb(dir: string, args: string[], opts: { input?: string | Buffer; 
   return new Promise((resolve, reject) => {
     try { assertGitSafe(dir); } catch (err) { reject(err); return; }
     const child = execFile('git', [...gitHardeningArgs(), ...args], { cwd: dir, env: { ...process.env, ...opts.env }, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
-      if (err) reject(new Error(`git ${args[0]} failed: ${String(stderr || err.message).trim()}`));
+      // `exitCode` is a string (ENOENT) or null when git did not run to its end
+      if (err) reject(Object.assign(new Error(`git ${args[0]} failed: ${String(stderr || err.message).trim()}`), { exitCode: err.code }));
       else resolve(stdout);
     });
     // git may exit before it has read its input (most of the plumbing here
