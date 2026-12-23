@@ -34,3 +34,10 @@ export function presenceRows(inFile: readonly PresenceUser[], peers: readonly Br
   for (const r of elsewhere) add(r);
   return rows;
 }
+
+/** Someone who has one of `files` open and can change it. `people`: the accounts of the project, null without
+ *  accounts. Presence knows only a name, so a name that nobody or someone who can only view has is not taken. */
+export function editorIn(files: ReadonlySet<string>, rows: readonly PresenceRow[], people: ReadonlyArray<{ name: string; canEdit?: false }> | null): PresenceRow | undefined {
+  const edits = (name: string) => { const named = people?.filter((p) => p.name === name); return !named || (named.length > 0 && named.every((p) => p.canEdit !== false)); };
+  return rows.find((r) => r.file && files.has(r.file) && !r.isAgent && edits(r.name));
+}

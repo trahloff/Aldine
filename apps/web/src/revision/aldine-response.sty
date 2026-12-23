@@ -19,7 +19,8 @@
 %
 % \reviewer{name}        starts a reviewer's part
 % \reviewheading{text}   a heading inside it, such as "Minor comments"
-% remark                 environment for words of a reviewer that need no answer
+% remark                 environment for words of a reviewer that need no answer;
+%                        after an answer it is headed \remarkname
 % point, answer          environments; the argument is the point's number
 % \todo{text}            in an answer: something still to do. The point
 %                        counts as open until the \todo is gone.
@@ -41,7 +42,7 @@
 % xcolor, xr). MIT License, Aldine contributors; see
 % https://github.com/trahloff/Aldine/blob/main/docs/REVISION.md
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{aldine-response}[2026/12/22 v1.0 Response letter to reviewers]
+\ProvidesPackage{aldine-response}[2026/12/23 v1.3 Response letter to reviewers]
 \RequirePackage{xcolor}
 \RequirePackage{xr}
 \let\aldine@xr\externaldocument
@@ -54,7 +55,9 @@
 \setlength\parskip{6pt plus 2pt minus 1pt}
 \setlength\emergencystretch{3em}
 
-\definecolor{aldinereview}{gray}{0.35}
+% Dark enough for a printer without colour; the indent and the sans serif
+% tell the reviewers' words from the answers there.
+\definecolor{aldinereview}{gray}{0.2}
 \definecolor{aldineopen}{rgb}{0.75,0.1,0.1}
 
 % ---------------------------------------------------------------------
@@ -122,12 +125,15 @@
 \begingroup\catcode`\/=\active
 \gdef\aldine@breaks{\def\_{\aldine@underscore\allowbreak}\catcode`\/=\active \def/{\string/\allowbreak}}
 \endgroup
-\def\aldine@quoted{\aldine@verbatimpunctuation\aldine@reviewsymbols\aldine@breaks\color{aldinereview}}
+\def\aldine@quoted{\aldine@verbatimpunctuation\aldine@reviewsymbols\aldine@breaks}
+% A change of colour between two paragraphs allows a page break after it, so
+% it is made in the heading's line, or where none is, with a \nobreak.
+\def\aldine@voice{\sffamily\color{aldinereview}}
 
 % Read under the reviewers' rules, so the argument is not taken yet.
-\newcommand\reviewer{\par\begingroup\aldine@verbatimpunctuation\aldine@reviewsymbols\aldine@reviewer}
+\newcommand\reviewer{\par\global\aldine@answeredfalse\begingroup\aldine@verbatimpunctuation\aldine@reviewsymbols\aldine@reviewer}
 \def\aldine@reviewer#1{\section*{#1}\endgroup}
-\newcommand\reviewheading{\par\begingroup\aldine@verbatimpunctuation\aldine@reviewsymbols\aldine@reviewheading}
+\newcommand\reviewheading{\par\global\aldine@answeredfalse\begingroup\aldine@verbatimpunctuation\aldine@reviewsymbols\aldine@reviewheading}
 \def\aldine@reviewheading#1{\subsection*{#1}\endgroup}
 
 \newenvironment{aldine@block}
@@ -135,10 +141,31 @@
      \parsep\parskip \itemsep0pt \listparindent0pt}\item\relax}
   {\end{list}}
 
-\newenvironment{remark}{\aldine@block\aldine@quoted\ignorespaces}{\endaldine@block}
+% Page breaks: no single line of a paragraph on a page of its own, none
+% between a point's number and its words or between the words and the answer.
+% The words and the answer themselves run on across pages.
+\clubpenalty\@M \@clubpenalty\@M \widowpenalty\@M
+% Right under a reviewer's name all of that would be too much to hold together:
+% there the answer may start on the next page.
+\newif\ifaldine@headed
+\def\aldine@keep{\@beginparpenalty\@M \@endparpenalty\ifaldine@headed\z@\else\@M\fi\relax}
+\def\aldine@room{\par\if@nobreak\else\penalty\z@\fi}
+
+% After an answer a remark would read like part of it, so it says what it is.
+\newif\ifaldine@answered
+\newcommand*\remarkname{Remark, not a point}
+\newenvironment{remark}
+  {\par\ifaldine@answered
+     \aldine@room\addvspace{14pt plus 4pt}\textbf{\remarkname}\aldine@voice\par\nobreak\vskip-\parskip
+     \global\aldine@answeredfalse
+   \else\aldine@room\aldine@voice\nobreak\fi
+   \@beginparpenalty\@M
+   \aldine@block\aldine@quoted\ignorespaces}{\endaldine@block}
 
 \newenvironment{point}[1]
-  {\par\addvspace{14pt plus 4pt}\textbf{#1}\par\nobreak\vskip-\parskip
+  {\aldine@room\if@nobreak\global\aldine@headedtrue\else\global\aldine@headedfalse\fi
+   \global\aldine@answeredfalse
+   \addvspace{14pt plus 4pt}\textbf{#1}\aldine@voice\par\nobreak\vskip-\parskip\aldine@keep
    \aldine@block\aldine@quoted\ignorespaces}
   {\endaldine@block}
 
@@ -148,18 +175,21 @@
 
 \newcount\aldine@open
 
-% The kern marks where the answer starts: still the last thing on the list
-% at \end{answer} when nothing was written.
+% The penalty marks where the answer starts: still the last thing on the list
+% at \end{answer} when nothing was written. As after a section's heading, no
+% page break until the answer's first paragraph, list or formula has begun.
 \newenvironment{answer}[1]
-  {\par\nobreak\vskip4pt\relax\textbf{Answer}\par\nobreak\vskip-\parskip
+  {\par\ifaldine@headed\penalty\z@\else\nobreak\fi\vskip4pt\relax\textbf{Answer}\par\nobreak\vskip-\parskip
    \def\aldine@point{#1}\global\let\aldine@todo\@empty
-   \kern1sp\relax\ignorespaces}
+   \penalty10001\relax
+   \global\@nobreaktrue\everypar{\global\@nobreakfalse\everypar{}}\ignorespaces}
   {\par
-   \ifdim\lastkern=1sp
+   \ifnum\lastpenalty=10001
      \textcolor{aldineopen}{No answer yet}\par
      \global\let\aldine@todo\relax
    \fi
-   \ifx\aldine@todo\@empty\else\global\advance\aldine@open\@ne\fi}
+   \ifx\aldine@todo\@empty\else\global\advance\aldine@open\@ne\fi
+   \global\aldine@answeredtrue}
 
 % todonotes and others have a \todo of their own.
 \AtBeginDocument{%

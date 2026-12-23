@@ -71,7 +71,8 @@ try {
   eq(res.statusCode, 200, `a collaborator reads the people list: ${res.body}`);
   const people = res.json();
   eq(people.map((p) => p.name), ['Ada Owner', 'Bea Editor', 'Cy Linked'], 'owner, share entry and link member; no guest, no outsider');
-  check(people.every((p) => Object.keys(p).sort().join() === 'id,name'), 'names and ids only, never an address');
+  eq(people.map((p) => p.canEdit), [undefined, undefined, false], 'and who of them cannot change the files');
+  check(people.every((p) => Object.keys(p).every((k) => ['id', 'name', 'canEdit'].includes(k))), 'never an address');
   res = await call(dee, 'GET', `/api/projects/${id}/people`);
   check(res.statusCode === 403 || res.statusCode === 404, 'someone without access cannot read it');
 

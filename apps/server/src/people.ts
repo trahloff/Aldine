@@ -14,7 +14,7 @@ import { isGuestId, linksOf } from './sharelinks.js';
  * recorded nowhere else). Guests have no account to notify, so never.
  * Names only: the share entries are the owner's private list of addresses.
  */
-export interface Person { id: string; name: string }
+export interface Person { id: string; name: string; /** Set for someone who can open the project but not change its files. */ canEdit?: false }
 
 const MAX_PEOPLE = 500;
 
@@ -50,7 +50,7 @@ export async function projectPeople(meta: ProjectMeta, threads?: Comment[]): Pro
   const people: Person[] = [];
   for (const u of users.values()) {
     if (u.disabledAt || roleOf(meta, pub(u)) === null) continue;
-    people.push({ id: u.id, name: u.name || 'Unnamed' });
+    people.push({ id: u.id, name: u.name || 'Unnamed', ...(canEdit(meta, pub(u)) ? {} : { canEdit: false as const }) });
     if (people.length >= MAX_PEOPLE) break;
   }
   return people.sort((a, b) => a.name.localeCompare(b.name));

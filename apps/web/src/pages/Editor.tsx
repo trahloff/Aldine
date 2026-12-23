@@ -42,7 +42,7 @@ import { invalidateBibCache, invalidateLabelCache } from '../editor/latexExtras'
 import { useCommentSignal } from '../editor/commentSignal';
 import type { CommentPlaces } from '../editor/commentsEffect';
 import type { Anchor } from '../util/anchors';
-import { presenceRows, type PresenceRow } from '../util/presence';
+import { editorIn, presenceRows, type PresenceRow } from '../util/presence';
 import { loadTabs, saveTabs, withTab, closeTab as closeTabIn, renameTabs } from '../util/openTabs';
 import { useBranchSignal, type BranchPeer, type BranchSignalHandle, type BranchAgent } from '../editor/branchSignal';
 import { autoTypesetDelay, shouldAdoptRun, AGENT_RUN_WATCHDOG_MS, FULL_AFTER_DRAFT_MS, cancelsArmedTypeset, type TypesetSource } from '../editor/autoTypeset';
@@ -90,7 +90,8 @@ import ActionSheet from '../components/ActionSheet';
 import Outline from '../components/Outline';
 import MemoryWarnings, { hasLintWarnings } from '../components/MemoryWarnings';
 import PresubmissionPanel from '../components/PresubmissionPanel';
-import { lettersPoints, lineOf, parseLetter } from '../revision/letter';
+import { isLetter, isLineLabel, lettersPoints, parseLetter, placeOf } from '../revision/letter';
+import { hasLineNumbers, NOT_HERE, readAs, TWICE, referHere, type Refer } from '../revision/refer';
 import RevisionPanel, { hasRevision } from '../components/RevisionPanel';
 import ChangesPdfDialog from '../components/ChangesPdfDialog';
 import TourHost from '../tour/TourHost';
@@ -200,7 +201,7 @@ function inTextField(target: EventTarget | null): boolean {
 /** Palette commands a read-only showcase would refuse (with the engine and remote ones). */
 /** Tells this browser's other windows which file a deletion here removed. */
 const DELETES_CHANNEL = 'aldine.deletes';
-const SHOWCASE_REFUSES = new Set(['revision', 'changes-pdf', 'format-document', 'comment', 'ask-decision', 'stop-on-error', 'manual-commits', 'commit', 'newbranch', 'rename-file', 'delete-file', 'new-file', 'new-folder', 'upload-files', 'upload-folder', 'replace-in-file']);
+const SHOWCASE_REFUSES = new Set(['revision', 'refer-place', 'changes-pdf', 'format-document', 'comment', 'ask-decision', 'stop-on-error', 'manual-commits', 'commit', 'newbranch', 'rename-file', 'delete-file', 'new-file', 'new-folder', 'upload-files', 'upload-folder', 'replace-in-file']);
 /** Palette commands someone who can only view would see refused (with the engine and remote ones): what the showcase refuses, less commenting. */
 const VIEWER_REFUSES = new Set([...SHOWCASE_REFUSES].filter((c) => c !== 'comment' && c !== 'ask-decision'));
 /** The files latexindent formats. */
@@ -1666,6 +1667,32 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // A citation belongs in a TeX source: not in a .bib, a preview, or nothing.
   const insertCitation = useCallback((key: string) => (activeFile && /\.(tex|ltx)$/i.test(activeFile) && codeRef.current?.insertCitation(key)) || false, [activeFile]);
 
+  /** A label at the cursor in the paper, and the \changedat that prints its page and line on the clipboard. */
+  const referToPlace = async () => {
+    const file = activeFile;
+    if (!project || !file || !/\.(tex|ltx)$/i.test(file)) { toast('Open the paper and put the cursor where the change is.'); return; }
+    try {
+      const [labels, root] = await Promise.all([api.labels(id, branch), api.readFile(id, branch, project.rootFile)]);
+      let done: Refer | null = null;
+      const could = codeRef.current?.insertFor((doc, caret) => {
+        if (isLetter(doc)) { done = { refused: 'This is the letter. Open the paper and put the cursor where the change is.' }; return null; }
+        const taken = new Set([...labels.map((l) => l.label), ...[...doc.matchAll(/\\(?:line)?label\s*\{([^{}]*)\}/g)].map((m) => m[1])]);
+        const as = file === project.rootFile ? 'text' : readAs(root, file);
+        done = as === 'other' || as === 'twice' ? { refused: as === 'twice' ? TWICE : NOT_HERE } : referHere(doc, caret, as === 'text' && hasLineNumbers(root, doc), taken, root);
+        return 'refused' in done ? null : done;
+      });
+      const r = done as Refer | null;
+      if (!could || !r) { toast('This file cannot be changed here right now.', 'error'); return; }
+      if ('refused' in r) { toast(r.refused); return; }
+      const text = `\\changedat{${r.label}}`;
+      const what = isLineLabel(r.label) ? 'page and line' : 'the page';
+      const copied = await navigator.clipboard.writeText(text).then(() => true, () => false).catch(() => false);
+      toast(`${copied ? `Copied ${text}. Paste it` : `Write ${text}`} into your answer: it prints ${what} of this place.`, 'ok', { label: 'Show the points', testId: 'refer-show', onClick: () => { setSidebar(false); setTab('revision'); } });
+    } catch (err: any) {
+      toast(`Could not set a label here: ${err.message}`, 'error');
+    }
+  };
+
   // ---- Format document (latexindent on the compile service) ----
   const formatting = useRef(false);
   const formatDocument = useCallback(async () => {
@@ -2611,6 +2638,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       ...(!asGuest ? [{ id: 'presubmission', group: 'Project', title: 'Check before submission…', keywords: 'submit submission hidden text white invisible prompt injection sign off venue', icon: <IconShield />, run: () => setPresubOpen(true) }] : []),
       ...(!asGuest ? [
         { id: 'revision', group: 'Project', title: 'Start a revision round…', keywords: 'reviewers referee reviews response letter reply rebuttal decision major minor resubmit', icon: <IconReply />, run: () => setRevisionOpen(true) },
+        ...(hasRevision(files) && !previewing ? [{ id: 'refer-place', group: 'Project', title: 'Refer to this place in the letter', detail: 'Copies \\changedat for your answer', keywords: 'response reviewers changedat linelabel line page revision', icon: <IconReply />, run: () => { void referToPlace(); } }] : []),
         { id: 'changes-pdf', group: 'Project', title: 'Typeset changes since a version…', keywords: 'latexdiff tracked marked diff tag submitted resubmit', icon: <IconHistory />, run: () => setChangesOpen(true) },
       ] : []),
       { id: 'about', group: 'View', title: 'About Aldine', detail: 'Version and source code', icon: <IconInfo />, run: () => setAboutOpen(true) },
@@ -3617,11 +3645,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   people={people}
                   meId={user?.id}
                   prefer={newLetter}
-                  onJump={(file, target) => { if (phone) setSidebarHidden(true); revealRef.current('editor'); jumpToLine((text) => lineOf(text, target), file); }}
+                  onJump={(file, target) => { if (phone) setSidebarHidden(true); revealRef.current('editor'); jumpToLine((text) => placeOf(text, target), file); }}
                   onAssign={assignPoint}
                   canAssign={!noComments}
                   onTypeset={asGuest ? undefined : typesetLetter}
                   onNewRound={locked || asGuest ? undefined : () => setRevisionOpen(true)}
+                  onReferHere={locked || asGuest || previewing || !/\.(tex|ltx)$/i.test(activeFile ?? '') || activeFile === newLetter ? undefined : () => void referToPlace()}
                   onChangesPdf={locked || asGuest ? undefined : () => setChangesOpen(true)}
                 />
               </div>
@@ -3773,6 +3802,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           )}
           {showErrors && (() => {
             const failed = !compile.result!.ok;
+            const errorFiles = new Set(errors.flatMap((e) => (e.type === 'error' && e.file ? [projectFileFor(files, e.file) ?? e.file] : [])));
+            const openThere = errorFiles.size > 0 ? editorIn(errorFiles, presenceRows(users, peers, activeFile, identity), authEnabled ? people : null) : undefined;
             const counts = [
               errCount > 0 ? `${errCount} error${errCount === 1 ? '' : 's'}` : '',
               warnCount > 0 ? `${warnCount} warning${warnCount === 1 ? '' : 's'}` : '',
@@ -3913,6 +3944,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 </div>
                 {problemsExpanded && (layoutOnly ? capped(layout, 'problem-layout') : (
                   <>
+                    {openThere && (
+                      <div className="errors__row errors__row--plain" data-testid="errors-peer">
+                        <span className="errors__msg errors__msg--wrap">{openThere.file} has an error, and {openThere.name} has that file open too.</span>
+                      </div>
+                    )}
                     {/* Errors render before warnings: a failing biblatex run emits
                         100+ citation warnings and the one actionable error must
                         never sit past the row cap. */}
@@ -4271,7 +4307,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 // On to the first answer: what held focus went with the dialog.
                 requestAnimationFrame(() => setTimeout(() => codeRef.current?.gotoLine((text) => {
                   const first = lettersPoints(parseLetter(text))[0];
-                  return first ? (first.answerLine ?? first.line) + 1 : 1;
+                  return { line: first ? first.writeLine ?? first.line : 1 };
                 }), 60));
               });
             }}

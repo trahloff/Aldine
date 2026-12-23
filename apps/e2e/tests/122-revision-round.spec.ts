@@ -116,12 +116,16 @@ test('reviewers’ text becomes a checked response letter, and the panel follows
 
     // the panel leads to the answer; typing there is what closes the point
     await panel.getByTestId('revision-point-R1.1').getByRole('button').first().click();
-    await expect(page.locator('.cm-activeLine')).toContainText('\\begin{answer}{R1.1}');
-    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('.cm-line:has(+ .cm-activeLine)')).toHaveText('\\begin{answer}{R1.1}');
+    await expect(page.locator('.cm-content')).toBeFocused();
     await page.keyboard.type('We now say so\nat\nthis\nplace: \\changedat{line:interval}.');
     // a row leads to where its answer is now, not to where the panel last read it
     await panel.getByTestId('revision-point-R1.2').getByRole('button').first().click();
-    await expect(page.locator('.cm-activeLine')).toContainText('\\begin{answer}{R1.2}');
+    await expect(page.locator('.cm-line:has(+ .cm-activeLine)')).toHaveText('\\begin{answer}{R1.2}');
+    await expect(page.locator('.cm-content')).toBeFocused();
+    await page.keyboard.type('X');
+    await expect.poll(() => read(request, id, 'response-1.tex')).toContain('\\begin{answer}{R1.2}\nX\n\\end{answer}');
+    await page.keyboard.press('Backspace');
     await expect(panel.getByTestId('revision-point-R1.1')).toHaveAttribute('data-state', 'answered', { timeout: 15_000 });
     await expect(panel.getByTestId('revision-summary')).toHaveText('4 of 5 open');
     await expect(panel.getByTestId('revision-place-problem')).toHaveCount(0);
@@ -158,6 +162,94 @@ test('reviewers’ text becomes a checked response letter, and the panel follows
     await panel.getByTestId('revision-round').selectOption('response-1.tex');
     await expect(panel.getByTestId('revision-summary')).toHaveText('4 of 5 open');
   } finally { await cleanup(request, id); }
+});
+
+test('requests in an editor’s letter are points, and a point with several is split in one step', async ({ page, request }) => {
+  const id = await createProject(request, 'Not the title');
+  try {
+    await put(request, id, 'main.tex', PAPER.replace('\\linelabel{line:interval}', '').replace('\\begin{document}', '\\title{Tides at \\emph{night}}\n\\author{Ann Orn \\and Bo Li}\n\\begin{document}'));
+    await openProject(page, id);
+    await page.getByTestId('typeset-options').click();
+    await page.getByTestId('typeset-revision').click();
+    await pasteReviews(page, `Dear Ann Orn,
+
+Two reviewers have read the paper. I have two requests of my own. The abstract is
+longer than the 200 words we allow, so please shorten it. Our journal now requires
+a data statement; yours is missing.
+
+Please send the revised manuscript with a point-by-point response within 60 days.
+
+Kind regards,
+Jo Example
+
+Reviewer 1:
+
+It is not explained how the gauges were chosen. Nor do we learn who read them. You
+should also say why the winter was left out of the second table and of the figures.`);
+    const ids = () => page.getByTestId('revision-id').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
+    expect(await ids()).toEqual(['E.1', 'E.2', 'R1.1']);
+    await expect(page.getByTestId('revision-asking')).toContainText('1 passage probably asks for something');
+    await page.getByTestId('revision-next-text').click();
+    await expect(block(page, 'point-by-point')).toBeFocused();
+    await page.getByTestId('revision-stays-text').click();
+    await expect(page.getByTestId('revision-asking')).toHaveCount(0);
+    await expect(block(page, 'not explained').getByTestId('revision-several')).toContainText('Probably 3 requests in one.');
+    await page.getByTestId('revision-split-all').click();
+    expect(await ids()).toEqual(['E.1', 'E.2', 'R1.1', 'R1.2', 'R1.3']);
+    await page.getByTestId('revision-write').click();
+    await expect(page.getByTestId('revision-summary')).toHaveText('5 of 5 open');
+    const letter = await read(request, id, 'response-1.tex');
+    expect(letter).toContain('\\begin{point}{R1.3}\nYou should also say why the winter');
+    expect(letter).toContain('\\large Tides at \\emph{night}}\n\\author{Ann Orn, Bo Li}');
+
+    // from the place in the paper to the \\changedat for the answer
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await openSidebarTab(page, 'files');
+    await page.getByTestId('file-tree').getByText('main.tex', { exact: true }).click();
+    await page.locator('.cm-line', { hasText: 'We read the tide gauge' }).click();
+    await page.keyboard.press('Home');
+    for (let i = 0; i < 13; i++) await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.getByTestId('palette-input').fill('refer to this place');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.toast', { hasText: 'Copied \\changedat{line:read-tide}' })).toBeVisible();
+    await expect(page.locator('.cm-content')).toContainText('We read the tide\\linelabel{line:read-tide} gauge');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('\\changedat{line:read-tide}');
+    await page.getByTestId('refer-show').click();
+    await page.getByTestId('revision-point-R1.1').getByRole('button').first().click();
+    await expect(page.locator('.cm-line:has(+ .cm-activeLine)')).toHaveText('\\begin{answer}{R1.1}');
+    await expect(page.locator('.cm-content')).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+v');
+    await expect.poll(() => read(request, id, 'response-1.tex')).toContain('\\begin{answer}{R1.1}\n\\changedat{line:read-tide}\n\\end{answer}');
+    await expect(page.getByTestId('revision-place-problem')).toHaveCount(0, { timeout: 30_000 });
+    // an answer without a line of its own is written inside it all the same
+    await put(request, id, 'response-1.tex', (await read(request, id, 'response-1.tex')).replace('\\begin{answer}{R1.2}\n\n\\end', '\\begin{answer}{R1.2}\\end'));
+    await expect(page.locator('.cm-content')).toContainText('\\begin{answer}{R1.2}\\end{answer}');
+    await page.getByTestId('revision-point-R1.2').getByRole('button').first().click();
+    await expect(page.locator('.cm-activeLine')).toHaveText('\\begin{answer}{R1.2}\\end{answer}');
+    await expect(page.locator('.cm-content')).toBeFocused();
+    await page.keyboard.type('Done');
+    await expect.poll(() => read(request, id, 'response-1.tex')).toContain('\\begin{answer}{R1.2}Done\\end{answer}');
+  } finally { await cleanup(request, id); }
+});
+
+test('an error in a file someone else has open says so', async ({ browser, request }) => {
+  const id = await createProject(request, 'Half typed');
+  const [a, b] = [await browser.newContext(), await browser.newContext()];
+  try {
+    await put(request, id, 'main.tex', PAPER.replace('We read', '\\input{part} We read'));
+    await put(request, id, 'part.tex', 'half\\undefinedthing\n');
+    const [ada, bob] = [await a.newPage(), await b.newPage()];
+    await ada.addInitScript(() => localStorage.setItem('aldine.name', 'Ada'));
+    await bob.addInitScript(() => localStorage.setItem('aldine.name', 'Bob'));
+    await openProject(ada, id);
+    await openProject(bob, id);
+    await ada.getByTestId('typeset-button').click();
+    await expect(ada.getByTestId('errors-panel')).toContainText('part.tex', { timeout: 60_000 });
+    await expect(ada.getByTestId('errors-peer')).toHaveCount(0);
+    await bob.getByTestId('file-part.tex').click();
+    await expect(ada.getByTestId('errors-peer')).toHaveText('part.tex has an error, and Bob has that file open too.');
+  } finally { await a.close(); await b.close(); await cleanup(request, id); }
 });
 
 test('undo goes back step by step, wherever focus was, and a draft can be discarded', async ({ page, request }) => {

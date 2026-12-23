@@ -111,7 +111,7 @@ export interface RangeOptions { quote: string; focus: boolean; context?: MatchCo
 export interface CommentJump { /** Shows the text and leaves the keyboard where it is. */ keepFocus?: boolean; onPlaced(line: number): void; onLost(why: 'gone' | 'unclear'): void }
 
 /** A line, or what finds it in the text at the moment of the jump. */
-export type LineTarget = number | ((text: string) => number);
+export type LineTarget = number | ((text: string) => { line: number; /** Where on it the caret goes, as an offset in the text; its start without. */ at?: number });
 
 export interface CodePaneHandle {
   /** Deferred until the collab doc has synced: a fresh pane holds an empty
@@ -126,6 +126,8 @@ export interface CodePaneHandle {
   insertAtCursor(text: string): void;
   /** Replaces the selection with what `make` returns for the text before and after it on its lines; false in a read-only editor. */
   insertBesideCaret(make: (lineBefore: string, lineAfter: string, doc: string) => string): boolean;
+  /** Inserts what `make` returns for the text and the caret in it; null changes nothing. False in a read-only editor or before the text has synced. */
+  insertFor(make: (doc: string, caret: number) => { at: number; insert: string } | null): boolean;
   /** The caret to the text at this window point, as a drop there would put it; false when the point is not over the text. */
   placeCaretAt(x: number, y: number): boolean;
   /** The whole document as the editor holds it; null before the editor exists. */
@@ -454,7 +456,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
   };
 
   const applyGoto = (view: EditorView, target: LineTarget, opts: GotoOptions) => {
-    const line = typeof target === 'number' ? target : target(view.state.doc.toString());
+    const { line, at } = typeof target === 'number' ? { line: target, at: undefined } : target(view.state.doc.toString());
     const { flash = false, onClamped, clicked, onTitleBlock } = opts;
     let l = Math.min(Math.max(1, line), view.state.doc.lines);
     if (line > view.state.doc.lines) onClamped?.(view.state.doc.lines);
@@ -464,7 +466,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       if (jump.kind === 'found') l = jump.line;
       else if (jump.kind === 'maketitle') onTitleBlock?.();
     }
-    const pos = view.state.doc.line(l).from;
+    const pos = Math.min(at ?? view.state.doc.line(l).from, view.state.doc.length);
     const effects = [...jumpEffects(pos), ...(flash ? [flashLine.of(pos)] : [])];
     view.dispatch({ selection: { anchor: pos }, effects, annotations: arrival.of(true) });
     view.focus();
@@ -519,6 +521,13 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       const text = make(view.state.sliceDoc(line.from, sel.from), view.state.sliceDoc(sel.to, view.state.doc.lineAt(sel.to).to), view.state.doc.toString());
       view.dispatch({ changes: { from: sel.from, to: sel.to, insert: text }, selection: { anchor: sel.from + text.length }, scrollIntoView: true, userEvent: 'input.paste' });
       view.focus();
+      return true;
+    },
+    insertFor(make) {
+      const view = viewRef.current;
+      if (!view || !syncedRef.current || view.state.readOnly) return false;
+      const edit = make(view.state.doc.toString(), view.state.selection.main.head);
+      if (edit?.insert) view.dispatch({ changes: { from: edit.at, insert: edit.insert }, scrollIntoView: true, userEvent: 'input' });
       return true;
     },
     insertCitation(key: string) {

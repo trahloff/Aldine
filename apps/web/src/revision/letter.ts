@@ -1,5 +1,6 @@
 import { locate, type Anchor } from '../util/anchors';
-import { markerOf, normalizeNewlines, wrapWidth, type Group } from './split';
+import { pastedWidth, type Group } from './split';
+import { isSoftBreak, normalizeNewlines } from './text';
 
 /**
  * The response letter: one LaTeX file with every reviewer point and its
@@ -54,16 +55,17 @@ export function unescapeTex(tex: string): string {
 
 /** A line per line pasted, with a blank line where one of them ended a
  *  paragraph or an item: TeX runs lines together. `width` is where the mail
- *  program wrapped the whole paste, 0 when it did not. */
-export function layout(text: string, width: number): string {
-  const lines = normalizeNewlines(text).split('\n').map((l) => l.trimEnd());
+ *  program wrapped the whole paste, 0 when it did not. `col`: a block cut out
+ *  of the middle of a line starts there, and its first line is joined to the
+ *  next, so the cut leaves no stub. */
+export function layout(text: string, width: number, col = 0): string {
+  let lines = normalizeNewlines(text).split('\n').map((l) => l.trimEnd());
+  if (col > 0 && lines.length > 1 && isSoftBreak(lines[0], lines[1], width, col)) lines = [`${lines[0]} ${lines[1].trimStart()}`, ...lines.slice(2)];
   const out: string[] = [];
   lines.forEach((line, i) => {
     const prev = lines[i - 1];
     if (prev?.trim() && line.trim()) {
-      const word = line.trimStart().split(/\s/, 1)[0];
-      // The next word had room on that line, so the break was meant.
-      if (!width || markerOf(line) || prev.length + 1 + word.length <= width) out.push('');
+      if (!isSoftBreak(prev, line, width)) out.push('');
     }
     if (line.trim() || out[out.length - 1] !== '') out.push(line);
   });
@@ -73,18 +75,220 @@ export function layout(text: string, width: number): string {
 
 const oneLine = (s: string) => escapeTex(normalizeNewlines(s).replace(/\s+/g, ' ').trim());
 
+export interface PaperHead { title: string | null; authors: string[] }
+
+/** The argument in braces that starts at `at`, after white space and options. */
+function argument(text: string, at: number): { text: string; end: number } | null {
+  let i = at;
+  for (;;) {
+    while (/\s/.test(text[i] ?? '')) i++;
+    if (text[i] !== '[') break;
+    const close = text.indexOf(']', i);
+    if (close < 0) return null;
+    i = close + 1;
+  }
+  if (text[i] !== '{') return null;
+  let depth = 0;
+  for (let k = i; k < text.length; k++) {
+    if (text[k] === '\\') { k++; continue; }
+    if (text[k] === '{') depth++;
+    else if (text[k] === '}' && --depth === 0) return { text: text.slice(i + 1, k), end: k + 1 };
+  }
+  return null;
+}
+
+/**
+ * What a title or a name may have: only what is known to print in the letter,
+ * which loads none of the paper's packages. Anything else and the paper's
+ * title or authors are not taken, for a letter that gives no PDF is worse
+ * than one with the project's name on it.
+ */
+const STYLED = /^(?:emph|textit|textbf|textsc|textrm|texttt|textsf|textsl|textup|textmd|textnormal|textsuperscript|textsubscript|mbox)$/;
+const SIGNS = /^(?:ss|o|O|l|L|ae|AE|oe|OE|aa|AA|textendash|textemdash|textquoteright|textquoteleft|LaTeX|TeX|S|copyright|texttrademark|textregistered|textdegree)$/;
+const MATHS = /^(?:times|pm|mp|cdot|leq|le|geq|ge|neq|ne|sim|approx|equiv|to|rightarrow|leftarrow|infty|circ|ast|star|dagger|ddagger|prime|ell|partial|nabla|sum|prod|int|in|subset|cup|cap|alpha|beta|gamma|delta|epsilon|varepsilon|zeta|eta|theta|vartheta|iota|kappa|lambda|mu|nu|xi|pi|rho|sigma|tau|upsilon|phi|varphi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Upsilon|Phi|Psi|Omega|log|ln|exp|sin|cos|tan|min|max)$/;
+const MATHS_STYLED = /^(?:mathrm|mathit|mathbf|mathsf|mathtt|mathcal|sqrt)$/;
+/** Size and place on the title page: the words are the same without them. */
+const IGNORED = /^(?:tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge|bfseries|bf|mdseries|normalfont|rmfamily|sffamily|centering|boldmath|protect|xspace|newline|linebreak|quad|qquad)$/;
+/** Notes and marks that go with their argument. */
+const NOTES = /^(?:thanks|footnote|footnotemark|tnoteref|label|inst|orcid|orcidlink|orcidID|orcidicon|IEEEauthorrefmark|corref|fnref|authornotemark)$/;
+/** Letters and signs that every engine's font here has. */
+const PRINTS = /[A-Za-z0-9 .,:;!?()[\]'`"/+=*|<>@~\-\u00c0-\u0125\u0128-\u0130\u0132-\u0137\u0139-\u013e\u0141-\u0148\u014a-\u0165\u0168-\u017eȘșȚț–—‘’“”§°©®±×÷]/;
+
+/** `$…$` whose content is `s`: letters, digits, the signs above, each with one index and one exponent. */
+function mathsPrint(s: string): boolean {
+  let i = 0;
+  const space = () => { while (/\s/.test(s[i] ?? '')) i++; };
+  const group = (): boolean => {
+    i++;
+    if (!list()) return false;
+    if (s[i] !== '}') return false;
+    i++;
+    return true;
+  };
+  const atom = (): boolean => {
+    if (s[i] === '{') return group();
+    if (s[i] === '\\') {
+      const name = /^[a-zA-Z]+/.exec(s.slice(i + 1))?.[0];
+      if (!name) { if (!/[,;:! ]/.test(s[i + 1] ?? 'x')) return false; i += 2; return true; }
+      i += 1 + name.length;
+      if (MATHS.test(name)) return true;
+      if (!MATHS_STYLED.test(name)) return false;
+      space();
+      return s[i] === '{' && group();
+    }
+    if (!/[A-Za-z0-9+\-=<>()[\],.:;/|*!]/.test(s[i] ?? '')) return false;
+    i++;
+    return true;
+  };
+  const list = (): boolean => {
+    for (;;) {
+      space();
+      if (i >= s.length || s[i] === '}') return true;
+      if (!/[_^]/.test(s[i]) && !atom()) return false;
+      const had = new Set<string>();
+      for (space(); /[_^]/.test(s[i] ?? ''); space()) {
+        if (had.has(s[i])) return false;
+        had.add(s[i++]);
+        space();
+        if (!atom()) return false;
+      }
+    }
+  };
+  return list() && i >= s.length;
+}
+
+/** `tex` as the letter can print it, without notes and marks and with the paper's own macros written out; null
+ *  when any of it is not known to print. */
+function printable(tex: string, source: string, deep = 0): string | null {
+  let out = '';
+  let i = 0;
+  while (i < tex.length) {
+    const c = tex[i];
+    if (/\s/.test(c)) { out += ' '; i++; continue; }
+    if (c === '{') {
+      const inner = argument(tex, i);
+      const text = inner && printable(inner.text, source, deep);
+      if (typeof text !== 'string') return null;
+      out += `{${text}}`;
+      i = inner!.end;
+      continue;
+    }
+    if (c === '$') {
+      const end = tex.indexOf('$', i + 1);
+      if (end <= i + 1 || !mathsPrint(tex.slice(i + 1, end))) return null;
+      out += tex.slice(i, end + 1);
+      i = end + 1;
+      continue;
+    }
+    if (c !== '\\') { if (!PRINTS.test(c)) return null; out += c; i++; continue; }
+    const rest = tex.slice(i);
+    const accent = /^\\(?:['"`^~=.]\s*(?:\{(?:[a-zA-Z]|\\[ij])\}|[a-zA-Z]|\\[ij](?![a-zA-Z]))|[cvuHkrdb](?:\s*\{(?:[a-zA-Z]|\\[ij])\}|\s+[a-zA-Z](?![a-zA-Z])))/.exec(rest)?.[0];
+    if (accent) { out += accent; i += accent.length; continue; }
+    const name = /^\\([a-zA-Z]+)\*?/.exec(rest);
+    if (!name) {
+      const line = /^\\\\\*?(?:\s*\[[^\]]*\])?/.exec(rest)?.[0];
+      if (line) { out += ' '; i += line.length; continue; }
+      if (!/^\\[&%$#_{},/\- ]/.test(rest)) return null;
+      out += rest.slice(0, 2);
+      i += 2;
+      continue;
+    }
+    const after = i + name[0].length;
+    if (NOTES.test(name[1])) { const options = /^\s*\[[^\]]*\]/.exec(tex.slice(after))?.[0].length ?? 0; i = argument(tex, after)?.end ?? after + options; continue; }
+    if (IGNORED.test(name[1])) { out += ' '; i = after; continue; }
+    if (SIGNS.test(name[1])) { out += `${name[0]}{}`; i = after + (/^\s*\{\}/.exec(tex.slice(after))?.[0].length ?? /^\s*/.exec(tex.slice(after))![0].length); continue; }
+    if (STYLED.test(name[1])) {
+      const inner = argument(tex, after);
+      const text = inner && printable(inner.text, source, deep);
+      if (typeof text !== 'string') return null;
+      out += `\\${name[1]}{${text}}`;
+      i = inner!.end;
+      continue;
+    }
+    const all = [...source.matchAll(new RegExp(`\\\\(?:re|provide)?(?:new)?command\\*?\\s*(?:\\{\\\\${name[1]}\\}|\\\\${name[1]}(?![a-zA-Z]))\\s*`, 'g'))];
+    // defined twice, or with arguments: what it prints is not known
+    const own = all.length === 1 && source[all[0].index + all[0][0].length] === '{' && deep < 3 ? argument(source, all[0].index + all[0][0].length) : null;
+    const text = own && printable(own.text, source, deep + 1);
+    if (typeof text !== 'string') return null;
+    out += text;
+    i = after + (/^\s*\{\}/.exec(tex.slice(after))?.[0].length ?? 0);
+  }
+  return out.replace(/ +/g, ' ').trim();
+}
+
+/** Raised marks after a name: "$^{1,*}$", "\textsuperscript{a}". */
+const MARKS = /\$\s*(?:\{\})?\^\s*(?:\{(?:[\s\d,*a-z]|\\(?:ast|star|dagger|ddagger|prime|circ|,))*\}|[\d*a-z]|\\(?:ast|star|dagger|ddagger))\s*\$|\\textsuperscript\{[^{}]*\}/g;
+/** What stands in \author besides names. */
+const NO_NAME = /\d|@|\b(?:uni|universit\w*|universidad|institut\w*|department|dept|school|college|faculty|laborator\w*|centre|center|hospital|inc|ltd|gmbh|member|fellow)\b/i;
+
+/** `tex` at its line breaks, those inside braces left alone. */
+function linesOf(tex: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let from = 0;
+  for (let i = 0; i < tex.length; i++) {
+    if (tex[i] === '{') depth++;
+    else if (tex[i] === '}') depth--;
+    const end = depth > 0 ? null : /^(?:\\\\\*?(?:\s*\[[^\]]*\])?|\\newline(?![a-zA-Z])|\n\s*\n)/.exec(tex.slice(i));
+    if (end) { out.push(tex.slice(from, i)); from = i + end[0].length; i = from - 1; } else if (tex[i] === '\\') i++;
+  }
+  return [...out, tex.slice(from)].map((l) => l.trim()).filter(Boolean);
+}
+/** Surely an address and no name, whatever mark it opens with: it has a number, an e-mail or a word for a place of work. */
+const isAddress = (line: string) => /^\\(?:email|texttt|url|href)\b/.test(line) || NO_NAME.test(line.replace(MARKS, '')) || !/\p{L}/u.test(line.replace(MARKS, '').replace(/\\[a-zA-Z]+/g, ''));
+
+/** The authors in `blocks`, or none: a letter must not leave out one of them. */
+function authorsIn(blocks: string[], source: string): string[] {
+  const names: string[] = [];
+  for (const piece of blocks.flatMap((a) => a.split(/\\(?:and|And|AND)(?![a-zA-Z])/))) {
+    const [line = '', ...below] = linesOf(piece);
+    // Another author may stand there.
+    if (!below.every(isAddress)) return [];
+    // "1st" is a template's count
+    const first = line.replace(/^\s*\d+\s*\\textsuperscript\s*\{\s*(?:st|nd|rd|th)\s*\}/, '');
+    const name = printable(first, source)?.replace(MARKS, '')
+      .replace(/(?:\\[,/ ]|[\s~])+(?=,)/g, '').replace(/,(?:\s*,)+/g, ',').replace(/^(?:\\[,/ ]|[\s,~])+|(?:\\[,/ ]|[\s,~])+$/g, '');
+    if (!name || !/\p{L}{2}|\p{L}\./u.test(name) || NO_NAME.test(name) || /[$]|\\text(?:super|sub)script/.test(name)) return [];
+    names.push(name);
+  }
+  return names;
+}
+
+/** The paper's title and authors, from its main file, as LaTeX the letter can print. */
+export function paperHead(source: string): PaperHead {
+  const text = blankComments(normalizeNewlines(source));
+  // Two versions of a title page, one of them printed.
+  const either = /\\if(?!f\b|thenelse)[a-zA-Z@]*[^]*?\\(?:title|author)(?![a-zA-Z])[^]*?\\fi(?![a-zA-Z])/.test(text.split(/\\begin\s*\{document\}/)[0]);
+  const all = (command: string) => [...text.matchAll(new RegExp(`\\\\${command}(?![a-zA-Z])\\*?`, 'g'))]
+    .map((m) => argument(text, m.index + m[0].length)?.text).filter((x): x is string => !!x?.trim());
+  const placeholder = (s: string) => /^(?:your |title$|author|anonymous|paper title|name$)/i.test(s) || !/\p{L}/u.test(s);
+  const last = all('title').pop();
+  const title = last && !either ? printable(last, text) : null;
+  const blocks = all('IEEEauthorblockN');
+  const names = either ? [] : authorsIn(blocks.length ? blocks : all('author'), text);
+  return {
+    title: title && !placeholder(title) ? title : null,
+    authors: names.some(placeholder) ? [] : names.length > 30 ? [...names.slice(0, 30), 'and others'] : names,
+  };
+}
+
 export interface LetterInput {
   round: number;
   title: string;
+  /** \title and \author of the paper as LaTeX (paperHead); the title above is used without one. */
+  head?: PaperHead;
+  /** What was pasted: how its lines were wrapped. */
+  pasted: string;
   /** The paper's file, without its folder; null when the project has no main document yet. */
   paper: string | null;
   groups: Group[];
   ids: Map<number, string>;
 }
 
-export function buildLetter({ round, title, paper, groups, ids }: LetterInput): string {
+export function buildLetter({ round, title, head, pasted, paper, groups, ids }: LetterInput): string {
   const base = paper?.replace(/\.tex$/i, '') ?? null;
-  const width = wrapWidth(groups.flatMap((g) => g.blocks.map((b) => b.text)).join('\n\n'));
+  const width = pastedWidth(pasted);
+  const name = head?.title ?? oneLine(title);
   const out: string[] = [
     `% Response to the reviewers${round > 1 ? `, round ${round}` : ''}.`,
     '%',
@@ -97,8 +301,9 @@ export function buildLetter({ round, title, paper, groups, ids }: LetterInput): 
       '% (it needs \\usepackage{lineno} and \\linenumbers) and write',
       '% \\changedat{line:name} here: it prints the page and the line.',
       '% \\changedat also takes a \\label and prints its page. The numbers come from',
-      `% the last run of ${base}.tex. Aldine typesets it before this file; anywhere`,
-      '% else, do that yourself.',
+      `% the last run of ${base}.tex. In Aldine, "Refer to this place in the letter" in`,
+      '% the command palette does both for the place your cursor is at. Aldine',
+      `% typesets ${base}.tex before this file; anywhere else, do that yourself.`,
     ] : [
       '% To print pages and lines of the paper with \\changedat{label}, add',
       '% \\externaldocument[paper-]{main} below, with the name of its .tex file.',
@@ -106,8 +311,8 @@ export function buildLetter({ round, title, paper, groups, ids }: LetterInput): 
     '\\documentclass[11pt]{article}',
     '\\usepackage{aldine-response}',
     ...(base ? [`\\externaldocument[paper-]{${base}}`] : []),
-    `\\title{Response to the reviewers${title.trim() ? `\\\\[4pt]\\large ${oneLine(title)}` : ''}}`,
-    '\\author{}',
+    `\\title{Response to the reviewers${name ? `\\\\[4pt]\\large ${name}` : ''}}`,
+    `\\author{${head?.authors.join(', ') ?? ''}}`,
     '\\date{\\today}',
     '\\begin{document}',
     '\\maketitle',
@@ -118,7 +323,7 @@ export function buildLetter({ round, title, paper, groups, ids }: LetterInput): 
     if (!blocks.length) continue;
     out.push('', `\\reviewer{${oneLine(g.name) || 'Reviewer'}}`, '');
     for (const b of blocks) {
-      const words = escapeTex(layout(b.text, width));
+      const words = escapeTex(layout(b.text, width, b.col));
       if (b.kind === 'heading') out.push(`\\reviewheading{${oneLine(b.text)}}`, '');
       else if (b.kind === 'text') out.push('\\begin{remark}', words, '\\end{remark}', '');
       else {
@@ -144,9 +349,13 @@ export interface LetterPoint {
   /** The reviewer's words, shortened, as they were pasted. */
   words: string;
   state: PointState;
-  /** Line of \begin{point}, and of the answer where there is one. */
+  /** Line of \begin{point}, and of \begin{answer} where there is one. */
   line: number;
   answerLine: number | null;
+  /** The line inside the answer to write on. */
+  writeLine: number | null;
+  /** Where to write when the answer has no line of its own: right before its \end. */
+  writeAt: number | null;
   /** Offsets of the point with its answer, for the comments on it. */
   from: number;
   to: number;
@@ -201,7 +410,7 @@ export function parseLetter(source: string): Letter {
     broken ||= inConflict(at, after);
     if (env === 'point') {
       const raw: Raw = {
-        point: { id, words: shorten(unescapeTex(inner)), state: 'open', line: lineAt(at), answerLine: null, from: at, to: after, quote: firstWords(text, body, end, at), places: [] },
+        point: { id, words: shorten(unescapeTex(inner)), state: 'open', line: lineAt(at), answerLine: null, writeLine: null, writeAt: null, from: at, to: after, quote: firstWords(text, body, end, at), places: [] },
         answered: false, broken,
       };
       if (!reviewers.length) reviewers.push({ name: '', line: lineAt(at), points: [] });
@@ -220,6 +429,9 @@ export function parseLetter(source: string): Letter {
     target.broken ||= broken;
     const p = target.point;
     p.answerLine = lineAt(at);
+    const own = /^[^\S\n]*\n/.test(source.slice(body, end));
+    p.writeLine = p.answerLine + (own ? 1 : 0);
+    p.writeAt = own ? null : end;
     if (at >= p.from) p.to = Math.max(p.to, after);
     for (const m of inner.matchAll(/\\changedat\s*\{([^{}]*)\}/g)) p.places.push({ label: m[1].trim(), line: lineAt(body + m.index) });
     const written = inner.trim() !== '';
@@ -340,17 +552,19 @@ export type LetterTarget = { line: number } & (
   | { kind: 'reviewer'; name: string }
   | { kind: 'problem'; message: string });
 
-/** The line of `target` in `source`, the letter as it is now: people type above it between two readings. */
-export function lineOf(source: string, target: LetterTarget): number {
+/** The line of `target` in `source`, the letter as it is now: people type above it between two readings.
+ *  `at`: the offset of the caret when the line alone does not say it. */
+export function placeOf(source: string, target: LetterTarget): { line: number; at?: number } {
   const letter = parseLetter(source);
   const nearest = <T extends { line: number }>(all: T[]) => all.reduce<T | null>((m, x) => (!m || Math.abs(x.line - target.line) < Math.abs(m.line - target.line) ? x : m), null);
-  if (target.kind === 'reviewer') return nearest(letter.reviewers.filter((r) => r.name === target.name))?.line ?? target.line;
-  if (target.kind === 'problem') return nearest(letter.problems.filter((p) => p.message === target.message))?.line ?? target.line;
+  if (target.kind === 'reviewer') return { line: nearest(letter.reviewers.filter((r) => r.name === target.name))?.line ?? target.line };
+  if (target.kind === 'problem') return { line: nearest(letter.problems.filter((p) => p.message === target.message))?.line ?? target.line };
   const points = lettersPoints(letter);
   const words = points.filter((p) => p.words === target.words);
   const both = words.filter((p) => p.id === target.id);
   const p = nearest(both.length ? both : words.length ? words : points.filter((x) => x.id === target.id));
-  if (!p) return target.line;
+  if (!p) return { line: target.line };
   const place = target.kind === 'place' ? nearest(p.places.filter((x) => x.label === target.label)) : null;
-  return place?.line ?? p.answerLine ?? p.line;
+  if (place) return { line: place.line };
+  return { line: p.writeLine ?? p.line, ...(target.kind === 'answer' && p.writeAt !== null ? { at: p.writeAt } : {}) };
 }

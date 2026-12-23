@@ -43,20 +43,27 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   that one changed after its last typeset.
 - Agent API: `compile` and `get_pdf_url` take `root_file`, a document to use
   instead of the main one.
+- When typesetting fails in a file that someone else who can edit has open, the
+  Problems panel says so.
 - **Start a revision round…** (Typeset options, More, the command palette)
   turns the reviewers' comments into a response letter. You paste the text,
   check and correct how it was split into points, and get `response-1.tex` next
   to the main document, with every reviewer's words quoted exactly and room for
-  each answer. Your browser keeps a draft until the letter is written. The
+  each answer. Requests in the editor's letter become points too, a passage that
+  might ask for something is marked, and a point with several requests can be
+  split in one step. Your browser keeps a draft until the letter is written. The
   letter is plain LaTeX with its own small style file, so it also works outside
-  Aldine ([docs/REVISION.md](docs/REVISION.md)).
+  Aldine. It reads well printed in black and white, and no heading is left alone
+  at the foot of a page ([docs/REVISION.md](docs/REVISION.md)).
 - Projects with such a letter have a **Revision** panel: the points by reviewer,
   which are open, who answers them, and a click to the answer. It reads the
   letter, so there is no second list to keep up to date. **Typeset letter** shows
   its PDF.
 - An answer can name a place in the paper with `\changedat{label}`, and the
   letter prints its page, or page and line, from the paper as it is now. A place
-  that does not exist is marked.
+  that does not exist is marked. **Refer to this place in the letter** (command
+  palette, Revision panel) sets the label at your cursor in the paper and copies
+  the `\changedat` for your answer.
 - **Typeset changes since a version…** in the command palette starts the PDF
   with changes from a git tag or a named checkpoint. History shows tags.
 - Labels set with `\linelabel` are offered in completions and listed for

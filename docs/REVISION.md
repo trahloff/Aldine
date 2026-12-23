@@ -14,8 +14,14 @@ arrow next to Typeset), in **More** in the toolbar, or in the command palette.
 2. Check the split. Aldine looks for reviewers ("Reviewer #1:", "R2",
    "Associate Editor") and for their numbers, bullets or paragraphs. Each block
    on screen is a **Point** (needs an answer), **Text, needs no answer** (a
-   greeting, a summary, a signature), a **Heading**, or left out. You can merge blocks, split one at any sentence or
-   line, rename and renumber, or start a new reviewer. All of it works with the
+   greeting, a summary, a signature), a **Heading**, or left out. Requests in an
+   editor's letter or above a numbered list become points of their own. A passage
+   that only might ask for something says so, and **Show the next passage** goes to
+   those first. A point with several requests in it offers to split them; what is
+   cut off "3." is numbered R1.3b, so the reviewer's own numbers stay. Every paragraph of a reviewer is a point, a
+   farewell or a form's rating too: a point too many is one click, a request that
+   was missed is found by nobody. You can merge
+   blocks, split one after any sentence, rename and renumber, or start a new reviewer. All of it works with the
    mouse, the keyboard and a finger, and **Undo** takes back each step.
 3. **Write response-1.tex.** Nothing is written before this.
 
@@ -26,7 +32,7 @@ do not see it.
 
 All of the pasted text is on screen in step 2, also what Aldine did not take
 for a point. Only ruled lines (`-----`) between blocks are dropped. The letter
-quotes each block word for word. Common English forms are recognised best; headings in German,
+quotes each block word for word, however you split it. Common English forms are recognised best; headings in German,
 French, Spanish, Italian, Portuguese, Russian, Chinese and Japanese are known
 too. In any other language numbers and paragraphs still split.
 
@@ -34,11 +40,22 @@ With a block selected, `↑` and `↓` go to the next one, `M` merges it with th
 one above, `S` splits it, `R` starts a new reviewer there, and `P`, `T`, `H` and
 `X` make it a point, text, a heading or left out.
 
+The letter has the paper's title when all of it is sure to print without the
+paper's packages, and the project's name otherwise. It has the authors when every
+one of them can be read, else none, for example when a line below a name may be
+another author: fill in `\title` and `\author` there.
+
 The letter goes next to the main document, with its style file
 `aldine-response.sty`. The next round is `response-2.tex`; the first stays. A
 `response-1.tex` that is no letter of Aldine's is left alone: the letter is then
 called `reviewer-response-1.tex`. An `aldine-response.sty` that is another
 package has to be renamed first, and the dialog says so.
+
+The reviewers' words are indented, sans serif and dark grey, your answers are not,
+so the two stay apart on a printer without colour. A point's number or "Answer"
+never stands alone at the foot of a page; long comments and answers run on across
+pages. Aldine does not change a style file that
+is already in the project, not for a next round either.
 
 ## The file
 
@@ -67,21 +84,33 @@ The PDF says "No answer yet" in red where an answer is empty.
 ## The Revision panel
 
 A project with a letter has a **Revision** tab in the sidebar. It lists the
-points by reviewer with their state and takes you to the answer. It reads the
+points by reviewer with their state and takes you into the answer, ready to type. It reads the
 letter each time, so what an assistant or a coauthor writes there shows up.
 What it cannot read, such as a missing `\end{answer}`, an unfinished merge or
 one number on two points, it lists with the line. With several rounds it opens the latest.
 
-With accounts, **Assign** says who answers a point. This is an ordinary comment
+With accounts, **Assign** says who answers a point: anyone who can edit the project. This is an ordinary comment
 on the reviewer's words in the letter, assigned to that person: they are told as
 for any comment and find it on Home. It stays with the point when you renumber
 or move it. Assign the point again if
 the quoted words themselves are changed, or if two points have the same words and
-their order or numbers change. Resolve the comment to take it off.
+their order or numbers change. Resolve the comment when the point is done: an answered
+point still shows who had it, an open one can be assigned again. If the person can no
+longer edit the project, the point says so and offers **Assign**.
 
 ## Page and line of a change
 
 `\changedat{label}` in an answer prints where the paper changed:
+
+You need not type these. Put the cursor in the paper where the change is and
+choose **Refer to this place in the letter** in the command palette or the
+Revision panel's menu. It sets a label there and copies the `\changedat` for you
+to paste into the answer. The label goes after a word of the running text, where it
+cannot disturb the paper: from inside a command or a formula, after the last word
+before it. In a table, a figure, a heading, an environment of the paper's own that
+is no `\newtheorem`, or a file the paper reads twice, it says so and changes nothing;
+name a table's or figure's own `\label` instead. If the paper has no line numbers, the letter prints
+the page only.
 
 - `\changedat{sec:method}` prints the page of that `\label`.
 - `\changedat{line:interval}` prints page and line. Set the place in the paper

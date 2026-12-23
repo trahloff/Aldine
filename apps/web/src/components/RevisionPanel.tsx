@@ -32,6 +32,8 @@ interface Props {
   /** Absent for someone who can only view. */
   onNewRound?(): void;
   onChangesPdf?(): void;
+  /** Set a label at the cursor in the paper, for \changedat; absent when the paper is not what is being edited. */
+  onReferHere?(): void;
 }
 
 /** Whether the project has a response letter, and so a use for this panel. */
@@ -49,7 +51,7 @@ const roundLabel = (path: string, all: string[]) => {
 };
 
 /** The response letter as a list: read from the file each time, never kept anywhere else. */
-export default function RevisionPanel({ projectId, branch, files, version, hidden, comments, people, meId, prefer, onJump, onAssign, canAssign, onTypeset, onNewRound, onChangesPdf }: Props) {
+export default function RevisionPanel({ projectId, branch, files, version, hidden, comments, people, meId, prefer, onJump, onAssign, canAssign, onTypeset, onNewRound, onChangesPdf, onReferHere }: Props) {
   /** Null until the project was searched. */
   const [letters, setLetters] = useState<string[] | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
@@ -110,6 +112,19 @@ export default function RevisionPanel({ projectId, branch, files, version, hidde
     return by;
   }, [comments, source, points]);
 
+  /** Who had an answered point whose thread was resolved since. */
+  const answeredBy = useMemo(() => {
+    const by = new Map<LetterPoint, NonNullable<Comment['assignee']>>();
+    if (!source) return by;
+    for (const c of comments) {
+      if (!c.resolved || !c.assignee || c.file !== source.path) continue;
+      const p = pointOfComment(c, points, source.text);
+      if (p?.state === 'answered' && !threads.get(p)?.assignee && c.anchor.quote === source.text.slice(p.quote.from, p.quote.to)) by.set(p, c.assignee);
+    }
+    return by;
+  }, [comments, source, points, threads]);
+  /** Someone who can only view or comment cannot write the answer. */
+  const writers = people.filter((x) => x.canEdit !== false);
   const open = points.filter((p) => p.state !== 'answered').length;
   const mine = (p: LetterPoint) => !!meId && threads.get(p)?.assignee?.id === meId;
   const mineCount = points.filter(mine).length;
@@ -124,7 +139,7 @@ export default function RevisionPanel({ projectId, branch, files, version, hidde
     };
     return [
       { id: 'nobody', label: 'Nobody', role: 'radio', checked: !c?.assignee, onSelect: () => to(null) },
-      ...people.map((x) => ({ id: x.id, label: x.id === meId ? `${x.name} (you)` : x.name, role: 'radio' as const, checked: c?.assignee?.id === x.id, testId: `revision-assign-${p.id}-${x.id}`, onSelect: () => to(x.id) })),
+      ...people.filter((x) => x.canEdit !== false || x.id === c?.assignee?.id).map((x) => ({ id: x.id, label: x.id === meId ? `${x.name} (you)` : x.name, role: 'radio' as const, checked: c?.assignee?.id === x.id, testId: `revision-assign-${p.id}-${x.id}`, onSelect: () => to(x.id) })),
     ];
   };
 
@@ -137,30 +152,34 @@ export default function RevisionPanel({ projectId, branch, files, version, hidde
   }) : []);
 
   const row = (p: LetterPoint) => {
-    const who = threads.get(p)?.assignee;
+    const live = threads.get(p)?.assignee;
+    const who = live ?? answeredBy.get(p);
+    // Still theirs by the thread, but they cannot write the answer any more.
+    const lost = !!live && people.length > 0 && p.state !== 'answered' && !writers.some((x) => x.id === live.id);
     const { id, words } = p;
     return (
       <li key={`${p.id}:${p.line}`} className={`revpoint revpoint--${p.state}`} data-testid={`revision-point-${p.id}`} data-state={p.state}>
-        <button type="button" className="revpoint__main" onClick={() => onJump(source!.path, { kind: 'answer', id, words, line: p.answerLine ?? p.line })} title="Jump to the answer in the letter">
+        <button type="button" className="revpoint__main" onClick={() => onJump(source!.path, { kind: 'answer', id, words, line: p.writeLine ?? p.line })} title="Jump to the answer in the letter">
           <span className="revpoint__head">
             <span className="revpoint__id">{p.id || 'No number'}</span>
             <span className="revpoint__state">{STATE[p.state]}</span>
           </span>
           <span className="revpoint__words">{p.words || 'No text'}</span>
         </button>
-        {canAssign && people.length > 0 && p.id ? (
+        {canAssign && writers.length > 0 && p.id && (live || p.state !== 'answered') ? (
           <MenuButton
-            className={`review__assignee-chip revpoint__who${who ? '' : ' review__assignee-chip--none'}`}
+            className={`review__assignee-chip revpoint__who${who && !lost ? '' : ' review__assignee-chip--none'}`}
             label="Who answers this"
-            ariaLabel={who ? `${p.id} is with ${who.id === meId ? 'you' : who.name}` : `Say who answers ${p.id}`}
+            ariaLabel={lost ? `Say who answers ${p.id}: ${who!.name} can no longer edit` : who ? `${p.id} is with ${who.id === meId ? 'you' : who.name}` : `Say who answers ${p.id}`}
             tip={who ? 'Change who answers this' : 'Say who answers this. They are told, as with a comment.'}
             testId={`revision-who-${p.id}`}
             menuTestId={`revision-who-${p.id}-menu`}
             items={() => assignItems(p)}
           >
-            {assigning === p.id ? 'Assigning…' : who ? <><span aria-hidden="true">→</span>{who.id === meId ? 'you' : who.name}</> : 'Assign'}
+            {assigning === p.id ? 'Assigning…' : who && !lost ? <><span aria-hidden="true">→</span>{who.id === meId ? 'you' : who.name}</> : 'Assign'}
           </MenuButton>
-        ) : who && <span className="review__assignee revpoint__who"><span aria-hidden="true">→ </span><span className="visually-hidden">With </span>{who.id === meId ? 'you' : who.name}</span>}
+        ) : who && <span className="review__assignee revpoint__who" data-testid={`revision-had-${p.id}`}><span aria-hidden="true">→ </span><span className="visually-hidden">With </span>{who.id === meId ? 'you' : who.name}</span>}
+        {lost && <p className="revpoint__note" data-testid={`revision-lost-${p.id}`}>{who!.id === meId ? 'This was yours, but you' : `${who!.name} had this, but`} can no longer edit the project.</p>}
         {placeProblems(p).map((x) => (
           <button key={`${x.line}:${x.text}`} type="button" className="revpoint__warn" onClick={() => onJump(source!.path, { kind: 'place', id, words, label: x.label, line: x.line })} data-testid="revision-place-problem">{x.text}</button>
         ))}
@@ -169,6 +188,7 @@ export default function RevisionPanel({ projectId, branch, files, version, hidde
   };
 
   const more: MenuEntry[] = [
+    ...(onReferHere ? [{ id: 'refer', label: 'Refer to this place in the letter', detail: 'The place your cursor is at in the paper.', testId: 'revision-refer', onSelect: onReferHere }] : []),
     ...(onChangesPdf ? [{ id: 'changes', label: 'Typeset changes since a version…', detail: 'The PDF with what you changed marked, for the journal.', testId: 'revision-changes', onSelect: onChangesPdf }] : []),
     ...(onNewRound ? [{ id: 'round', label: 'Start another round…', detail: 'When the next reviews arrive. This letter stays.', testId: 'revision-another', onSelect: onNewRound }] : []),
   ];
@@ -229,7 +249,7 @@ export default function RevisionPanel({ projectId, branch, files, version, hidde
             )}
             {letter.reviewers.map((r) => {
               const list = r.points.filter(shown);
-              const left = r.points.filter((p) => p.state !== 'answered').length;
+              const left = (filter === 'mine' ? list : r.points).filter((p) => p.state !== 'answered').length;
               return list.length > 0 && (
                 <section key={`${r.name}:${r.line}`} className="revpanel__reviewer">
                   <h3 className="revpanel__name"><button type="button" onClick={() => onJump(source!.path, { kind: 'reviewer', name: r.name, line: r.line })}>{r.name || 'Before the first reviewer'}</button><span>{left ? `${left} open` : 'done'}</span></h3>
