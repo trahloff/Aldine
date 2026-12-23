@@ -1,4 +1,5 @@
 import type { TextRange } from './pdfFind';
+import type { Passage } from './pdfPassage';
 
 /**
  * The page text layers of the PDF preview (pdf.js's TextLayer): what keeps a
@@ -131,4 +132,28 @@ function listen() {
     }
     prev = range.cloneRange();
   }, { signal });
+}
+
+/** The text of `range` in the text layers under `root`, with what stands
+ *  before and after it on the pages drawn. A line's end counts as a line break:
+ *  the text layer marks it with a <br>, which a range's own text leaves out. */
+export function passageOf(root: HTMLElement, range: Range): Passage {
+  const out: Passage = { before: '', text: '', after: '' };
+  for (const layer of root.querySelectorAll('.pdf-text')) {
+    const walker = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const str = n instanceof Text ? n.data : n.nodeName === 'BR' ? '\n' : '';
+      if (!str) continue;
+      if (!range.intersectsNode(n)) { out[range.comparePoint(n, 0) < 0 ? 'before' : 'after'] += str; continue; }
+      const from = n === range.startContainer ? range.startOffset : 0;
+      const to = n === range.endContainer ? range.endOffset : str.length;
+      out.before += str.slice(0, from);
+      out.text += str.slice(from, to);
+      out.after += str.slice(to);
+    }
+    if (out.after) out.after += '\n';
+    else if (out.text) out.text += '\n';
+    else out.before += '\n';
+  }
+  return out;
 }

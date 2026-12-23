@@ -4,7 +4,8 @@ import { pagesAt, pagesOnScreen, scrollTopForPage, scrollToSpot, spotAt, type Pa
 import { cMapUrl, pdfjs } from '../util/pdfjs';
 import { linkText, pageLinks, rectToBox, resolveDest, toPage, type DestTarget, type PageBox } from '../util/pdfLinks';
 import { findCount, findMatches, findPattern, pageText, type Match, type PageText } from '../util/pdfFind';
-import { bindSelection, markHits, unbindSelection, type TextSpans } from '../util/pdfText';
+import { bindSelection, markHits, passageOf, unbindSelection, type TextSpans } from '../util/pdfText';
+import type { Passage } from '../util/pdfPassage';
 import { clampZoom, PDF_ZOOM_RANGE, PDF_ZOOM_STEPS, wheelZoom } from '../util/filePreview';
 import { outputFileName } from '../util/outputFiles';
 import PdfFindBar from './PdfFindBar';
@@ -27,7 +28,12 @@ export interface PdfPaneHandle {
   sourceAtView(): boolean;
   /** Opens Find over the pages, its field focused. */
   openFind(): void;
+  /** The text selected in the pages, and where it starts in PDF points; null
+   *  once something was selected or clicked elsewhere in the project's text. */
+  selected(): PdfSelection | null;
 }
+
+export interface PdfSelection extends Passage { page: number; x: number; y: number }
 
 /** What fitting the first page asks of the zoom: `scale` is its size at zoom 1
  *  against its printed size (1 = actual size, 96 CSS px to the inch), `page`
@@ -610,7 +616,41 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
     closeOutlineAfterNavigation();
   };
 
+  // Kept while a menu or a button is used: on a touch screen the first tap
+  // elsewhere already takes the browser's own selection away.
+  const selection = useRef<PdfSelection | null>(null);
+  useEffect(() => {
+    const read = () => {
+      const sel = document.getSelection(), inner = innerRef.current;
+      if (!sel?.rangeCount || sel.isCollapsed || !inner?.contains(sel.anchorNode) || !inner.contains(sel.focusNode)) return;
+      const range = sel.getRangeAt(0);
+      const rect = [...range.getClientRects()].find((r) => r.width > 0 && r.height > 0);
+      const info = rect && pageInfo.current.findIndex(({ el }) => {
+        const b = el.getBoundingClientRect();
+        return rect.top + rect.height / 2 >= b.top && rect.top + rect.height / 2 < b.bottom;
+      });
+      if (!rect || info === undefined || info < 0) return;
+      const box = pageInfo.current[info].el.getBoundingClientRect(), scale = box.height / pageInfo.current[info].view.height;
+      const passage = passageOf(inner, range);
+      if (!passage.text.trim()) return;
+      selection.current = { ...passage, page: info + 1, x: (rect.left + 1 - box.left) / scale, y: (rect.top + rect.height / 2 - box.top) / scale };
+    };
+    const forget = (e: Event) => {
+      if (e.target instanceof Element && e.target.closest('.pdf-pane, .cm-editor')) selection.current = null;
+    };
+    document.addEventListener('selectionchange', read);
+    document.addEventListener('pointerdown', forget, true);
+    document.addEventListener('focusin', forget);
+    return () => {
+      document.removeEventListener('selectionchange', read);
+      document.removeEventListener('pointerdown', forget, true);
+      document.removeEventListener('focusin', forget);
+    };
+  }, []);
+  useEffect(() => { selection.current = null; }, [branch, shownDocument]);
+
   useImperativeHandle(ref, () => ({
+    selected: () => selection.current,
     showForward(page, y, h = 12) {
       const info = pageInfo.current[page - 1];
       const scroller = scrollRef.current;
