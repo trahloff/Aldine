@@ -120,7 +120,7 @@ test('reviewers’ text becomes a checked response letter, and the panel follows
     expect(answered).toContain('We now say so at \\changedat{line:interval}');
 
     // a letter damaged by hand still reads, and says where
-    await put(request, id, 'response-1.tex', answered.replace('\\changedat{line:interval}', '\\changedat{line:gone}').replace('\\end{answer}', ''));
+    await put(request, id, 'response-1.tex', answered.replace('\\changedat{line:interval}', '\\changedat{line:gone}').replace('.\n\\end{answer}', '.\n'));
     await expect(panel.getByTestId('revision-problems')).toContainText('\\end{answer} is missing', { timeout: 20_000 });
     await expect(panel.getByTestId('revision-point-R1.1')).toHaveAttribute('data-state', 'open');
     await expect(panel.getByTestId('revision-place-problem')).toContainText('no label line:gone');

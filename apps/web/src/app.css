@@ -3063,7 +3063,8 @@ html:has(.phone-bar) .toasts { bottom: calc(64px + env(safe-area-inset-bottom));
 }
 
 /* revision panel: the letter's points under their reviewer */
-.revpanel { padding-bottom: var(--space-3); }
+/* its rows have the bar's inset of their own, so the list's comes off */
+.revpanel { margin: 0 calc(-1 * var(--space-1)); padding-bottom: var(--space-3); }
 .revpanel__round { display: block; width: calc(100% - 2 * var(--bar-inset)); margin: 0 var(--bar-inset) var(--space-2); }
 .revpanel__sum { margin: 0; padding: 0 var(--bar-inset) var(--space-2); font-size: var(--text-m); line-height: var(--lh-m); font-weight: 600; }
 .revpanel__filter { margin: 0 var(--bar-inset) var(--space-2); }
