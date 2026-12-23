@@ -250,6 +250,24 @@ const forVic = await comments.addComment(id, { branch: 'main', file: 'review.tex
 r = await asAda('edit_comment', { project: id, comment_id: forVic.id, body: 'changed' });
 check(r.isError && /Claude \(for Vic\) wrote that/.test(r.body), 'but not one signed for someone else');
 await comments.deleteComment(id, legacy.id); await comments.deleteComment(id, forVic.id);
+// names that begin alike: the longest one at each place, also after an edit
+const lovelace = await auth.register('lovelace@example.com', 'password123', 'Ada Lovelace');
+await db().setEmailPending(lovelace.id, null);
+const alike = await store.createProject('Alike', { 'main.tex': 'x\n', 'review.tex': REVIEW }, ada.id);
+await store.writeMeta({ ...alike, share: { collaborators: ['lovelace@example.com'], links: [] } });
+const inAlike = { project: alike.id, path: 'review.tex', quote: 'A second sentence' };
+r = await asAda('add_comment', { ...inAlike, body: '@Ada Lovelace please', mentions: ['Ada'] });
+check(r.isError && /"@Ada" to mention them, not only as part of a longer name/.test(r.body), `the longer name does not name Ada (got ${JSON.stringify(r.body)})`);
+r = await asAda('add_comment', { ...inAlike, body: '@Ada Lovelace please, and @Ada', mentions: ['Ada', 'Ada Lovelace'] });
+const pair = r.body.comment.id;
+eq((await comments.getComment(alike.id, pair)).mentions, [ada.id, lovelace.id], 'both, where the text names both');
+await asAda('edit_comment', { project: alike.id, comment_id: pair, body: '@Ada Lovelace, please look' });
+eq((await comments.getComment(alike.id, pair)).mentions, [lovelace.id], 'an edited comment no longer mentions whom it no longer names');
+r = await asAda('reply_comment', { project: alike.id, comment_id: pair, body: '@Ada Lovelace?', mentions: ['Ada Lovelace'] });
+await db().updateUser(lovelace.id, (u) => ({ ...u, name: 'Ada King' }));
+await asAda('edit_comment', { project: alike.id, comment_id: pair, reply_index: 0, body: '@Ada Lovelace, is it?' });
+eq((await comments.getComment(alike.id, pair)).replies[0].mentions, [lovelace.id], 'someone renamed since stays mentioned');
+
 r = await asVic('delete_comment', { project: id, comment_id: sug.id });
 check(r.isError, 'a "Can view" person cannot delete through the agent');
 

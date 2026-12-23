@@ -74,20 +74,40 @@ export async function collaboratorAccounts(meta: ProjectMeta): Promise<Collabora
 }
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** Does `text` carry `@name` as a whole name (not "@Al" inside "@Alice")? */
-export const carriesMention = (text: string, name: string) => new RegExp(`@${escape(name)}(?![\\p{L}\\p{N}])`, 'u').test(text);
+/** Whom `text` @mentions, as a test on one of `people`: a whole name (not "@Al"
+ *  inside "@Alice"), and at each place the longest that fits, so `people` is
+ *  everyone in the project. The web has the same rule (MentionTextarea.tsx). */
+export function namedIn(text: string, people: Person[]): (p: Person) => boolean {
+  const names = [...new Set(people.map((p) => p.name.normalize('NFC')))].filter(Boolean).sort((a, b) => b.length - a.length);
+  if (!names.length) return () => false;
+  const at = new RegExp(`@(${names.map(escape).join('|')})(?![\\p{L}\\p{N}\\p{M}])`, 'gu');
+  const found = new Set([...text.normalize('NFC').matchAll(at)].map((m) => m[1]));
+  return (p) => found.has(p.name.normalize('NFC'));
+}
 
 /** The ids in `requested` that name one of `people` and whose `@Name` the
  *  text still carries, in order, at most `max`. */
 export function mentionedIn(text: string, requested: unknown, people: Person[], max = 20): string[] {
   if (!Array.isArray(requested)) return [];
   const byId = new Map(people.map((p) => [p.id, p]));
+  const named = namedIn(text, people);
   const out: string[] = [];
   for (const id of requested) {
     const p = typeof id === 'string' ? byId.get(id) : undefined;
-    if (!p || out.includes(p.id) || !carriesMention(text, p.name)) continue;
+    if (!p || out.includes(p.id) || !named(p)) continue;
     out.push(p.id);
     if (out.length >= max) break;
   }
   return out;
+}
+
+/** The `mentions` of a text that was edited from `before` to `after`: without
+ *  those it no longer names. An account the old text does not name either (it
+ *  was renamed, or left the project) stays. */
+export function mentionsAfterEdit(mentions: string[], before: string, after: string, people: Person[]): string[] {
+  const named = namedIn(after, people);
+  return mentions.filter((id) => {
+    const p = people.find((x) => x.id === id);
+    return !p || named(p) || !namedIn(before, [p])(p);
+  });
 }

@@ -165,6 +165,38 @@ try {
     eq((await call(cy, 'GET', '/api/for-me')).json(), [], 'a write shows at once');
   } finally { store_.loadComments = real; }
 
+  // ---- names that begin alike: the longest one at each place ----
+  const team = {};
+  for (const [key, name] of [['short', 'Zoë'], ['long', 'Zoë Lovelace'], ['dot', 'Zoë L.'], ['junior', 'Zoë L. Jr.']]) team[key] = await account(`${key}@example.com`, name);
+  const { short, long, dot, junior } = team;
+  const alike = await store.createProject('Alike', { 'main.tex': doc }, short.id);
+  alike.share = { collaborators: ['long@example.com', 'dot@example.com', 'junior@example.com'], links: [] };
+  await store.writeMeta(alike);
+  const everyone = [short.id, long.id, dot.id, junior.id];
+  const url = `/api/projects/${alike.id}/comments`;
+  res = await call(short, 'POST', url, { branch: 'main', decision: { question: 'Which one?', options: [{ label: 'This' }, { label: 'That' }] } });
+  eq(res.statusCode, 200, `a decision to reply on: ${res.body}`);
+  const asked = res.json().id;
+  const note = (await call(short, 'POST', url, { file: 'main.tex', anchor: { from: 38, to: 49, quote: 'Hello world' }, body: 'Note' })).json().id;
+  for (const [body, want] of [
+    ['@Zoë Lovelace please', [long.id]],
+    ['@Zoë please', [short.id]],
+    ['@Zoë Lovelace and @Zoë: please', [short.id, long.id]],
+    ['Thanks, @Zoë.', [short.id]],
+    ['@Zoë L. please', [dot.id]],
+    ['@Zoë L. Jr. and @Zoë L.', [dot.id, junior.id]],
+    ['@Zoë Lovelaces', [short.id]],
+    ['@Zoëlle', []],
+    ['@Zoë Lovelace typed with a combining accent'.normalize('NFD'), [long.id]],
+  ]) {
+    res = await call(long, 'POST', url, { file: 'main.tex', anchor: { from: 38, to: 49, quote: 'Hello world' }, body, mentions: everyone });
+    eq(res.json().mentions ?? [], want, `a comment “${body}” mentions the longest name at each place`);
+    for (const [where, thread] of [['reply', note], ['reply on a decision', asked]]) {
+      res = await call(long, 'POST', `${url}/${thread}/reply`, { body, mentions: everyone });
+      eq(res.json().replies.at(-1).mentions ?? [], want, `a ${where} “${body}” mentions the longest name at each place`);
+    }
+  }
+
   console.log('comment mentions: ok');
 } finally {
   await app.close();

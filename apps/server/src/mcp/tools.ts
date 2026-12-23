@@ -32,7 +32,7 @@ import * as comments from '../comments.js';
 import { ALREADY_RESOLVED, eachInFile, isCertain, lineIn, notApplied, placeOf, whyNot } from '../commentPlaces.js';
 import { askDecision, assistantMay, byBlocking, DecisionError, isOpen as isOpenDecision, readDecision, LIMITS, MAX_OPEN, MAX_OPTIONS, MAX_WAITING, MIN_OPTIONS } from '../decisions.js';
 import { makeAnchor } from '../anchors.js';
-import { projectPeople, carriesMention, type Person } from '../people.js';
+import { projectPeople, mentionsAfterEdit, namedIn, type Person } from '../people.js';
 import { notifyComment } from '../commentmail.js';
 import * as remotesync from '../remotesync.js';
 import { addReference } from '../references.js';
@@ -1281,7 +1281,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
     || (!x.authorId && !x.agentFor && x.author === legacyCommentAuthor());
   const noComment = (id: string) => `No comment ${id} in this project — list_comments names the threads`;
   /** People by the name Aldine shows ("me": the user), or the reason none can be. */
-  const findPeople = async (meta: store.ProjectMeta, names: string[]): Promise<{ people: Person[] } | { error: string }> => {
+  const findPeople = async (meta: store.ProjectMeta, names: string[]): Promise<{ people: Person[]; all: Person[] } | { error: string }> => {
     const all = await projectPeople(meta);
     if (!all.length) return { error: 'Nobody can be named here: that needs accounts (an instance with sign-in) and a project owner' };
     const out: Person[] = [];
@@ -1292,15 +1292,16 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       if (!hits.length) return { error: want === 'me' ? 'You are not among the people of this project' : `Nobody called "${raw}" can open this project. Names (list_people): ${all.slice(0, 50).map((p) => p.name).join(', ')}` };
       if (!out.includes(hits[0])) out.push(hits[0]);
     }
-    return { people: out };
+    return { people: out, all };
   };
   /** The accounts `mentions` names, each of whose "@Name" the text must carry. */
   const mentionIds = async (meta: store.ProjectMeta, text: string, mentions: string[] | undefined): Promise<{ ids: string[] } | { error: string }> => {
     if (!mentions?.length) return { ids: [] };
     const r = await findPeople(meta, mentions);
     if ('error' in r) return r;
-    const missing = r.people.find((p) => !carriesMention(text, p.name));
-    if (missing) return { error: `The text must contain "@${missing.name}" to mention them` };
+    const named = namedIn(text, r.all);
+    const missing = r.people.find((p) => !named(p));
+    if (missing) return { error: `The text must contain "@${missing.name}" to mention them${text.includes(`@${missing.name}`) ? ', not only as part of a longer name' : ''}` };
     return { ids: r.people.map((p) => p.id) };
   };
   const mentionsParam = z.array(z.string().min(1).max(200)).max(20).optional()
@@ -1539,7 +1540,9 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       refuse(c, 'edit', reply_index);
       if (!writtenForMe(target)) return fail(`${target.author} wrote that, not you or an assistant for you: reply instead`);
       if (suggestion !== undefined && suggestion !== null) assertNotVerifiedMarks(c.file);
-      const next = await comments.editComment(meta.id, comment_id, { ...(body !== undefined ? { body } : {}), ...(suggestion !== undefined ? { suggestion: suggestion === null ? null : suggestion.replace(/\r\n?/g, '\n') } : {}) }, reply_index);
+      const people = body !== undefined && target.mentions?.length ? await projectPeople(meta) : [];
+      const next = await comments.editComment(meta.id, comment_id, { ...(body !== undefined ? { body } : {}), ...(suggestion !== undefined ? { suggestion: suggestion === null ? null : suggestion.replace(/\r\n?/g, '\n') } : {}) }, reply_index,
+        (mentions, before, after) => mentionsAfterEdit(mentions, before, after, people));
       if (!next) return fail(noComment(comment_id));
       signalThread(meta.id, next);
       return ok({ comment: commentView(next, commentText(meta.id, next.branch, next.file)), ...(await echo(meta.id, next.branch)) });
