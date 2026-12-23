@@ -289,6 +289,13 @@ test.describe('toasts', () => {
 
         await page.getByTestId('project-settings-open').click();
         await apart(page.locator('.modal--settings'));
+        // confirmations take each other's place, so the dialog does not move with each
+        for (const on of [true, false]) {
+          await page.getByTestId('settings-stop-on-error').click();
+          await expect(page.getByTestId('settings-stop-on-error')).toBeChecked({ checked: on });
+        }
+        await expect.poll(() => page.locator('.toast[data-kind="ok"]').count()).toBeLessThanOrEqual(1);
+        await apart(page.locator('.modal--settings'));
         // an error from the dialog is there at once, said by a screen reader, and covers nothing either
         await page.route(`**/api/projects/${id}`, (route) => (route.request().method() === 'PATCH' ? route.fulfill({ status: 500, json: { error: 'not now' } }) : route.fallback()));
         await page.getByTestId('settings-stop-on-error').click();
