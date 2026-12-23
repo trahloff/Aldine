@@ -114,6 +114,7 @@ try {
     const mixed = [1, 2, 3].map((r) => `\\reviewer{Reviewer ${r}}\n${r % 2 ? `\\begin{remark}\n${words.repeat(r)}\n\\end{remark}\n` : ''}${[1, 2, 3, 4, 5, 6].map((n) => `${n === 4 ? '\\reviewheading{Minor comments}\n' : ''}\\begin{point}{R${r}.${n}}\n${words.repeat((n * r * 5) % 7 + 1)}\n\\end{point}\n\\begin{answer}{R${r}.${n}}\n${starts[(n + r) % 6]}\n\\end{answer}\n`).join('')}\\begin{remark}\nGood luck.\n\\end{remark}\n`).join('');
     const moved = project('moved', {});
     const alone = [];
+    const holes = [];
     for (let down = 0; down < 560; down += 14) {
       fs.writeFileSync(path.join(moved, 'x.tex'), `\\documentclass[11pt]{article}\n\\usepackage{aldine-response}\n\\begin{document}\n\\vspace*{${down}pt}\n${mixed}\\end{document}\n`);
       const one = spawnSync('pdflatex', ['-interaction=nonstopmode', '-halt-on-error', 'x.tex'], { cwd: moved });
@@ -122,8 +123,15 @@ try {
         const last = page.trim().split('\n').filter((l) => !/^\d+$/.test(l)).pop() ?? '';
         if (/^(?:R\d\.\d|Answer|Reviewer \d|Minor comments|Remark, not a point)$/.test(last.trim())) alone.push(`${last} at ${down}pt`);
       }
+      const sheets = spawnSync('pdftotext', ['-bbox', path.join(moved, 'x.pdf'), '-'], { encoding: 'utf8' }).stdout.split('</page>').slice(0, -1);
+      // where the last line above the page number ends; a page is 550pt of text, down to 675pt
+      sheets.slice(0, -1).forEach((sheet, i) => {
+        const ends = [...sheet.matchAll(/yMin="([\d.]+)"[^>]*yMax="([\d.]+)"/g)].filter((m) => Number(m[1]) < 690).map((m) => Number(m[2]));
+        if (ends.length && (675 - Math.max(...ends)) / 550 > 0.25) holes.push(`page ${i + 1} at ${down}pt`);
+      });
     }
     check(alone.length === 0, `no heading stands alone at the foot of a page (${alone.slice(0, 6).join('; ')})`);
+    check(holes.length === 0, `no page is left a quarter empty (${holes.slice(0, 6).join('; ')})`);
     check(/Remark, not a point\s+I look forward/.test(pages.join('')), 'a remark after an answer says that it is one');
   }
 

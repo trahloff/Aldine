@@ -91,7 +91,7 @@ import Outline from '../components/Outline';
 import MemoryWarnings, { hasLintWarnings } from '../components/MemoryWarnings';
 import PresubmissionPanel from '../components/PresubmissionPanel';
 import { isLetter, isLineLabel, lettersPoints, parseLetter, placeOf } from '../revision/letter';
-import { hasLineNumbers, NOT_HERE, readAs, referHere, type Refer } from '../revision/refer';
+import { hasLineNumbers, NOT_HERE, readAs, TWICE, referHere, type Refer } from '../revision/refer';
 import RevisionPanel, { hasRevision } from '../components/RevisionPanel';
 import ChangesPdfDialog from '../components/ChangesPdfDialog';
 import TourHost from '../tour/TourHost';
@@ -1671,7 +1671,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         if (isLetter(doc)) { done = { refused: 'This is the letter. Open the paper and put the cursor where the change is.' }; return null; }
         const taken = new Set([...labels.map((l) => l.label), ...[...doc.matchAll(/\\(?:line)?label\s*\{([^{}]*)\}/g)].map((m) => m[1])]);
         const as = file === project.rootFile ? 'text' : readAs(root, file);
-        done = as === 'other' ? { refused: NOT_HERE } : referHere(doc, caret, as === 'text' && hasLineNumbers(root, doc), taken);
+        done = as === 'other' || as === 'twice' ? { refused: as === 'twice' ? TWICE : NOT_HERE } : referHere(doc, caret, as === 'text' && hasLineNumbers(root, doc), taken, root);
         return 'refused' in done ? null : done;
       });
       const r = done as Refer | null;

@@ -178,6 +178,12 @@ describe('requests in text that needs no answer', () => {
       for (const [from, to] of FIRST_POINTS[i]) for (let k = from; k < to; k++) if (!kept[k]) throw new Error(`lost in mail ${i}: ${letters(paste).slice(from, to)}`);
     });
   });
+  it('are marked where a passage has bullets or names a place in the paper', () => {
+    const asks = (t: string) => mayAsk(splitReviews(`${t}\n\nReviewer 1:\n1. A.`)[0].blocks[0]);
+    expect(asks('Figure 3 is a photograph.')).toBe(true);
+    expect(asks('- cover letter\n- graphical abstract')).toBe(true);
+    expect(asks('Both reviewers liked it.')).toBe(false);
+  });
   it('are marked in what was left out, too', () => {
     const groups = splitReviews('Reviewer 1:\n\nPlease add a scale.');
     expect(mayAsk({ ...groups[0].blocks[0], kind: 'skip' })).toBe(true);

@@ -42,7 +42,8 @@ one above, `S` splits it, `R` starts a new reviewer there, and `P`, `T`, `H` and
 
 The letter has the paper's title when all of it is sure to print without the
 paper's packages, and the project's name otherwise. It has the authors when every
-one of them can be read, else none: fill in `\title` and `\author` there.
+one of them can be read, else none, for example when a line below a name may be
+another author: fill in `\title` and `\author` there.
 
 The letter goes next to the main document, with its style file
 `aldine-response.sty`. The next round is `response-2.tex`; the first stays. A
@@ -52,7 +53,8 @@ package has to be renamed first, and the dialog says so.
 
 The reviewers' words are indented, sans serif and dark grey, your answers are not,
 so the two stay apart on a printer without colour. A point's number or "Answer"
-never stands alone at the foot of a page. Aldine does not change a style file that
+never stands alone at the foot of a page; long comments and answers run on across
+pages. Aldine does not change a style file that
 is already in the project, not for a next round either.
 
 ## The file
@@ -105,8 +107,9 @@ choose **Refer to this place in the letter** in the command palette or the
 Revision panel's menu. It sets a label there and copies the `\changedat` for you
 to paste into the answer. The label goes after a word of the running text, where it
 cannot disturb the paper: from inside a command or a formula, after the last word
-before it. In a table, a figure or a heading it says so and changes nothing; for
-those, name their own `\label`. If the paper has no line numbers, the letter prints
+before it. In a table, a figure, a heading, an environment of the paper's own that
+is no `\newtheorem`, or a file the paper reads twice, it says so and changes nothing;
+name a table's or figure's own `\label` instead. If the paper has no line numbers, the letter prints
 the page only.
 
 - `\changedat{sec:method}` prints the page of that `\label`.

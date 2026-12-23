@@ -42,7 +42,7 @@
 % xcolor, xr). MIT License, Aldine contributors; see
 % https://github.com/trahloff/Aldine/blob/main/docs/REVISION.md
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{aldine-response}[2026/12/23 v1.2 Response letter to reviewers]
+\ProvidesPackage{aldine-response}[2026/12/23 v1.3 Response letter to reviewers]
 \RequirePackage{xcolor}
 \RequirePackage{xr}
 \let\aldine@xr\externaldocument
@@ -143,12 +143,13 @@
 
 % Page breaks: no single line of a paragraph on a page of its own, none
 % between a point's number and its words or between the words and the answer.
+% The words and the answer themselves run on across pages.
 \clubpenalty\@M \@clubpenalty\@M \widowpenalty\@M
-\def\aldine@keep{\@beginparpenalty\@M \@endparpenalty\@M \interlinepenalty150\relax}
-% Close to the foot of a page a point starts on the next one, unless it still
-% fits; never right under a heading.
-\def\aldine@room{\par\if@nobreak\else
-  \vskip\z@\@plus.2\textheight\penalty-250\vskip\z@\@plus-.2\textheight\relax\fi}
+% Right under a reviewer's name all of that would be too much to hold together:
+% there the answer may start on the next page.
+\newif\ifaldine@headed
+\def\aldine@keep{\@beginparpenalty\@M \@endparpenalty\ifaldine@headed\z@\else\@M\fi\relax}
+\def\aldine@room{\par\if@nobreak\else\penalty\z@\fi}
 
 % After an answer a remark would read like part of it, so it says what it is.
 \newif\ifaldine@answered
@@ -162,7 +163,8 @@
    \aldine@block\aldine@quoted\ignorespaces}{\endaldine@block}
 
 \newenvironment{point}[1]
-  {\aldine@room\global\aldine@answeredfalse
+  {\aldine@room\if@nobreak\global\aldine@headedtrue\else\global\aldine@headedfalse\fi
+   \global\aldine@answeredfalse
    \addvspace{14pt plus 4pt}\textbf{#1}\aldine@voice\par\nobreak\vskip-\parskip\aldine@keep
    \aldine@block\aldine@quoted\ignorespaces}
   {\endaldine@block}
@@ -177,7 +179,7 @@
 % at \end{answer} when nothing was written. As after a section's heading, no
 % page break until the answer's first paragraph, list or formula has begun.
 \newenvironment{answer}[1]
-  {\par\nobreak\vskip4pt\relax\textbf{Answer}\par\nobreak\vskip-\parskip
+  {\par\ifaldine@headed\penalty\z@\else\nobreak\fi\vskip4pt\relax\textbf{Answer}\par\nobreak\vskip-\parskip
    \def\aldine@point{#1}\global\let\aldine@todo\@empty
    \penalty10001\relax
    \global\@nobreaktrue\everypar{\global\@nobreakfalse\everypar{}}\ignorespaces}

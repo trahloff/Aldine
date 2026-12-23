@@ -71,9 +71,9 @@ describe('the paper’s title and authors', () => {
   });
   it('are taken only when all of it is known to print', () => {
     const names = (a: string) => head(`\\title{T}\n\\author{${a}}`).authors;
-    for (const a of ['Ann Bee\\,$^{1}$', 'Ann Bee\\,\\orcidlink{0000}', 'Ann Bee\\,\\textsuperscript{1,*}', '1\\textsuperscript{st} Ann Bee', 'Ann Bee$^{\\dagger}$ \\\\ Town']) expect(names(a), a).toEqual(['Ann Bee']);
+    for (const a of ['Ann Bee\\,$^{1}$', 'Ann Bee\\,\\orcidlink{0000}', 'Ann Bee\\,\\textsuperscript{1,*}', '1\\textsuperscript{st} Ann Bee', 'Ann Bee$^{\\dagger}$ \\\\ $^{\\dagger}$Town \\\\ a@b.example']) expect(names(a), a).toEqual(['Ann Bee']);
     // one unknown name and none is taken
-    for (const a of ['Ann Bee \\and \\href{u}{Bo Li}', 'Ann Bee\\affmark[1] \\and Bo Li', 'Ann Bee \\and 王', 'Ann Bee 2', 'Ann Bee, Town University']) expect(names(a), a).toEqual([]);
+    for (const a of ['Ann Bee \\and \\href{u}{Bo Li}', 'Ann Bee\\affmark[1] \\and Bo Li', 'Ann Bee \\and 王', 'Ann Bee 2', 'Ann Bee, Town University', 'Ann$^1$, Cy$^1$,\\\\ Eve$^2$', 'Ann Bee \\\\ Cy Dee', 'Ann Bee \\\\ Town University \\\\ Cy Dee']) expect(names(a), a).toEqual([]);
     const title = (t: string) => head(`\\title{${t}}`).title;
     for (const t of ['CO$_2$ \\& $\\alpha^{2}_i$', '\\textbf{A} \\v{C}ech', 'Gr\\"o\\ss{}e']) expect(title(t), t).toBe(t);
     for (const t of ['CO$_\\text{2}$', '$x^2^3$', '$x', 'x^2', 'A & B', '\\alpha', '$\\mathbb{R}$', '中文', '\\q{x}', '$a_$', '\\textbf']) expect(title(t), t).toBeNull();
@@ -115,9 +115,22 @@ describe('a label for the letter at the cursor', () => {
     const set = paper.replace('daily', 'daily\\linelabel{line:mine}');
     expect(referHere(set, set.indexOf('daily') + 3, true, new Set(['line:mine']))).toMatchObject({ label: 'line:mine', insert: '' });
   });
+  it('is refused in an environment whose paragraphs may be in a box', () => {
+    const own = (define: string) => {
+      const t = `\\documentclass{article}\n${define}\n\\begin{document}\n\\begin{example}\nSome words here.\n\\end{example}\n\\end{document}\n`;
+      return !('refused' in referHere(t, t.indexOf('words'), true, new Set()));
+    };
+    expect(own('\\newtheorem{example}{Example}')).toBe(true);
+    expect(own('\\newtheorem{example}[thm]{Example}')).toBe(true);
+    for (const d of ['', '\\newenvironment{example}{\\begin{minipage}{5cm}}{\\end{minipage}}', '\\newtcolorbox{example}{}', '\\newtheorem{example}{Example}\\tcolorboxenvironment{example}{}', '\\newtheorem{example}{E}\n\\surroundwithmdframed{example}']) expect(own(d), d).toBe(false);
+    // what a chapter's environments are, its main file says
+    const chapter = '\\begin{claim}\nSome words.\n\\end{claim}\n';
+    expect('refused' in referHere(chapter, 16, true, new Set())).toBe(true);
+    expect('refused' in referHere(chapter, 16, true, new Set(), '\\newtheorem{claim}{Claim}')).toBe(false);
+  });
   it('depends on where the main file reads a chapter', () => {
-    const root = '\\documentclass{a}\n\\begin{document}\n\\begin{abstract}\\input{abs}\\end{abstract}\n\\input{parts/one}\n\\begin{tabular}{l}\\input{cells.tex}\\end{tabular}\n\\end{document}\n';
-    expect(['abs.tex', 'parts/one.tex', 'cells.tex', 'deep.tex'].map((f) => readAs(root, f))).toEqual(['abstract', 'text', 'other', 'text']);
+    const root = '\\documentclass{a}\n\\begin{document}\n\\begin{abstract}\\input{abs}\\end{abstract}\n\\input{parts/one}\n\\input{two}\n\\begin{quote}\\input{two}\\end{quote}\n\\begin{tabular}{l}\\input{cells.tex}\\end{tabular}\n\\end{document}\n';
+    expect(['abs.tex', 'parts/one.tex', 'cells.tex', 'deep.tex', 'two.tex'].map((f) => readAs(root, f))).toEqual(['abstract', 'text', 'other', 'text', 'twice']);
   });
 });
 

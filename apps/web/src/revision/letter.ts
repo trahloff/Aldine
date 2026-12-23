@@ -219,14 +219,33 @@ function printable(tex: string, source: string, deep = 0): string | null {
 /** Raised marks after a name: "$^{1,*}$", "\textsuperscript{a}". */
 const MARKS = /\$\s*(?:\{\})?\^\s*(?:\{(?:[\s\d,*a-z]|\\(?:ast|star|dagger|ddagger|prime|circ|,))*\}|[\d*a-z]|\\(?:ast|star|dagger|ddagger))\s*\$|\\textsuperscript\{[^{}]*\}/g;
 /** What stands in \author besides names. */
-const NO_NAME = /\d|@|\b(?:universit\w*|universidad|institut\w*|department|dept|school|college|faculty|laborator\w*|centre|center|hospital|inc|ltd|gmbh|member|fellow)\b/i;
+const NO_NAME = /\d|@|\b(?:uni|universit\w*|universidad|institut\w*|department|dept|school|college|faculty|laborator\w*|centre|center|hospital|inc|ltd|gmbh|member|fellow)\b/i;
+
+/** `tex` at its line breaks, those inside braces left alone. */
+function linesOf(tex: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let from = 0;
+  for (let i = 0; i < tex.length; i++) {
+    if (tex[i] === '{') depth++;
+    else if (tex[i] === '}') depth--;
+    const end = depth > 0 ? null : /^(?:\\\\\*?(?:\s*\[[^\]]*\])?|\\newline(?![a-zA-Z])|\n\s*\n)/.exec(tex.slice(i));
+    if (end) { out.push(tex.slice(from, i)); from = i + end[0].length; i = from - 1; } else if (tex[i] === '\\') i++;
+  }
+  return [...out, tex.slice(from)].map((l) => l.trim()).filter(Boolean);
+}
+/** Surely an address and no name: it opens with its mark, or has a number, an e-mail or a word for a place of work. */
+const isAddress = (line: string) => line.search(MARKS) === 0 || /^\\(?:email|texttt|url|href)\b/.test(line) || NO_NAME.test(line.replace(MARKS, '')) || !/\p{L}/u.test(line.replace(MARKS, '').replace(/\\[a-zA-Z]+/g, ''));
 
 /** The authors in `blocks`, or none: a letter must not leave out one of them. */
 function authorsIn(blocks: string[], source: string): string[] {
   const names: string[] = [];
   for (const piece of blocks.flatMap((a) => a.split(/\\(?:and|And|AND)(?![a-zA-Z])/))) {
-    // an address stands on the lines below the name; "1st" is a template's count
-    const first = piece.trim().split(/\\\\|\\newline(?![a-zA-Z])|\n\s*\n/)[0].replace(/^\s*\d+\s*\\textsuperscript\s*\{\s*(?:st|nd|rd|th)\s*\}/, '');
+    const [line = '', ...below] = linesOf(piece);
+    // Another author may stand there.
+    if (!below.every(isAddress)) return [];
+    // "1st" is a template's count
+    const first = line.replace(/^\s*\d+\s*\\textsuperscript\s*\{\s*(?:st|nd|rd|th)\s*\}/, '');
     const name = printable(first, source)?.replace(MARKS, '')
       .replace(/(?:\\[,/ ]|[\s~])+(?=,)/g, '').replace(/,(?:\s*,)+/g, ',').replace(/^(?:\\[,/ ]|[\s,~])+|(?:\\[,/ ]|[\s,~])+$/g, '');
     if (!name || !/\p{L}{2}|\p{L}\./u.test(name) || NO_NAME.test(name) || /[$]|\\text(?:super|sub)script/.test(name)) return [];

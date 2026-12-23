@@ -18,8 +18,8 @@ export const hasLineNumbers = (...texts: string[]): boolean => {
 export type Refer = { label: string; at: number; insert: string } | { refused: string };
 
 const LISTS = /^(?:itemize|enumerate|description)\*?$/;
-/** Environments that hold paragraphs like the page itself does. */
-const RUNNING = /^(?:document|quote|quotation|proof|theorem|thm|lemma|lem|corollary|cor|proposition|prop|definition|defn?|remark|rem|example|linenumbers)\*?$/;
+/** Environments that hold paragraphs like the page itself does. A theorem of the paper's own does too (known). */
+const RUNNING = /^(?:document|quote|quotation|proof|linenumbers)$/;
 /** Classes may set this one in a box, where a \linelabel is an error and a \label is none. */
 const BOXED = /^abstract$/;
 const RAW = /^(?:verbatim|Verbatim|lstlisting|minted|comment|filecontents|alltt)\*?$/;
@@ -29,6 +29,7 @@ const HEADING = /^(?:part|chapter|section|subsection|subsubsection|paragraph|sub
 const WORD = /\p{L}[\p{L}\p{M}\p{N}’'-]*[.,;:!?)\]”’'"]*/uy;
 
 const IN_SENTENCE = 'Put the cursor in a sentence of the running text, where the change is.';
+export const TWICE = 'The paper reads this file more than once, so a label in it would have no one page. Put the cursor in a sentence of another file.';
 export const NOT_HERE = 'A label for the letter cannot stand here. Put the cursor in a sentence of the running text; for a table, a figure or a formula, use its own \\label in \\changedat.';
 
 /** A stretch of text that is one paragraph or less. */
@@ -52,8 +53,18 @@ function closing(text: string, at: number, raw = false): number {
   return -1;
 }
 
-/** `text` in stretches from where its words begin. It ends where it can no longer be followed. */
-function stretches(text: string): Stretch[] {
+/** Whether paragraphs in the environment `name` are the page's own, by what `source` defines: a \newtheorem, or a
+ *  standard one that nothing there redefines or puts a frame around. */
+function known(name: string, source: string): boolean {
+  const it = `\\s*(?:\\[[^\\]]*\\]\\s*)?\\{${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\}`;
+  if (new RegExp(`\\\\(?!newtheorem|begin|end|item|label|ref)[a-zA-Z]*(?:env|Env|frame|theorem|tcolorbox|tcb)[a-zA-Z]*\\*?${it}`).test(source)) return false;
+  return RUNNING.test(name) || BOXED.test(name) || LISTS.test(name) || new RegExp(`\\\\newtheorem\\*?${it}`).test(source);
+}
+
+/** `text` in stretches from where its words begin. It ends where it can no longer be followed. `main`: the main
+ *  file, for what it defines. */
+function stretches(text: string, main = ''): Stretch[] {
+  const source = `${main}\n${text}`.replace(/(^|[^\\])%.*/gm, '$1');
   const out: Stretch[] = [];
   const begin = /^[^%\n]*\\begin\s*\{document\}/m.exec(text);
   if (!begin && /^[^%\n]*\\documentclass/m.test(text)) return [];
@@ -63,7 +74,7 @@ function stretches(text: string): Stretch[] {
   let command = false;
   let now: Stretch;
   const start = (at: number) => {
-    const safe = conditions === 0 && envs.every((e) => (LISTS.test(e.name) ? e.items : RUNNING.test(e.name) || BOXED.test(e.name)));
+    const safe = conditions === 0 && envs.every((e) => (!LISTS.test(e.name) || e.items) && known(e.name, source));
     now = { from: at, to: at, safe, boxed: envs.some((e) => BOXED.test(e.name)), spots: [], labels: [] };
     command = false;
   };
@@ -186,27 +197,30 @@ function stretches(text: string): Stretch[] {
   return out;
 }
 
-/** How the main file reads `file`: as running text, inside an abstract, or where no label may stand, such as a
- *  table's cell. As text when it does not read it itself. */
-export function readAs(root: string, file: string): 'text' | 'abstract' | 'other' {
+/** How the main file reads `file`: as running text, inside an abstract, more than once, or where no label may
+ *  stand, such as a table's cell. As text when it does not read it itself. */
+export function readAs(root: string, file: string): 'text' | 'abstract' | 'twice' | 'other' {
   const stem = (f: string) => f.trim().replace(/\.(?:tex|ltx)$/i, '').split('/').pop();
   let as: 'text' | 'abstract' = 'text';
+  let times = 0;
   for (const m of root.matchAll(/^[^%\n]*?\\(?:input|include|subfile)\s*\{([^{}]*)\}/gm)) {
     if (stem(m[1]) !== stem(file)) continue;
     const at = m.index + m[0].length;
     const around = stretches(root).find((s) => s.safe && at >= s.from && at <= s.to);
     if (!around) return 'other';
     if (around.boxed) as = 'abstract';
+    times++;
   }
-  return as;
+  return times > 1 ? 'twice' : as;
 }
 
-/** Where a label for `pos` goes in `text` and its name, unlike those in `taken`. `lines`: hasLineNumbers. */
-export function referHere(text: string, pos: number, lines: boolean, taken: ReadonlySet<string>): Refer {
+/** Where a label for `pos` goes in `text` and its name, unlike those in `taken`. `lines`: hasLineNumbers. `main`:
+ *  the main file, when `text` is another. */
+export function referHere(text: string, pos: number, lines: boolean, taken: ReadonlySet<string>, main = ''): Refer {
   const lineStart = text.lastIndexOf('\n', pos - 1) + 1;
   const line = text.slice(lineStart).split('\n', 1)[0];
   if (!line.trim() || /(?:^|[^\\])(?:\\\\)*%/.test(text.slice(lineStart, pos))) return { refused: IN_SENTENCE };
-  const all = stretches(text);
+  const all = stretches(text, main);
   if (!all.length || pos < all[0].from) return { refused: IN_SENTENCE };
   const here = all.filter((s) => pos >= s.from && pos <= s.to);
   const s = here.find((x) => x.safe && x.spots.length > 0 && pos < x.to) ?? here.find((x) => x.safe && x.spots.length > 0);

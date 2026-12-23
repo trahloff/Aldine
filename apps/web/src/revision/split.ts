@@ -521,8 +521,10 @@ export function joinUp(groups: Group[], g: number): Group[] {
   return groups.flatMap((x, i) => (i === g ? [] : i === g - 1 ? [{ ...x, blocks: [...x.blocks, ...head, ...it.blocks] }] : [x]));
 }
 
+/** Names a place in the paper. */
+const POINTS_AT = /\b(?:fig(?:ure|s?\.)|tab(?:le|\.|elle|leau)|abb(?:ildung|\.)|pages?|pp?\.|seite|sections?|lines?|eq(?:uation|\.)|appendix)\s*\d/i;
 /** Whether a passage that waits for no answer reads as if it wanted something. */
-export const mayAsk = (b: Block, width = 0): boolean => (b.kind === 'text' || b.kind === 'skip') && !b.seen && asksAtAll(b.text, width, b.col);
+export const mayAsk = (b: Block, width = 0): boolean => (b.kind === 'text' || b.kind === 'skip') && !b.seen && (asksAtAll(b.text, width, b.col) || POINTS_AT.test(b.text) || b.text.split('\n').some((l) => markerOf(l)?.style === 'bullet'));
 
 /** `asking`: the texts of mayAsk. `people`: whose points there are. A person may have several parts, an editor's letter and comments. */
 export function counts(groups: Group[], width = 0): { asking: number; points: number; texts: number; skipped: number; people: number } {
