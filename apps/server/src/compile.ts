@@ -4,13 +4,13 @@ import { config } from './config.js';
 import { branchDir, readFile, readMeta, updateMeta, type ProjectMeta } from './store.js';
 import { detectRoot, isDocument, refusedRootCandidate } from './root.js';
 import { invalidRootFile, isHiddenPath } from './util.js';
-import { betweenRewrites } from './rewriting.js';
+import { betweenRewrites, branchesSettled, FilesBusyError, rewriting } from './rewriting.js';
 import { externalDocuments, MAX_EXTERNAL_DOCUMENTS } from './externaldocs.js';
 import { changedSinceRun, documentsRead, labelsHash, readsOldLabels } from './auxfiles.js';
 import { ensureWorktree, branchHeadTime } from './gitops.js';
 import { projectSnapshot } from './presubmission.js';
 import * as pdfcheck from './pdfcheck.js';
-import { flushBranchDocs, signalAgentTypeset, signalTypesetFinished } from './collab.js';
+import { flushBranchDocs, signalAgentTypeset, signalTypesetFinished, signalTypesetWaiting } from './collab.js';
 import { noteCompile } from './activity.js';
 import { foldSignOffs } from './signoffs.js';
 
@@ -23,6 +23,8 @@ export interface CompileError { type: 'error' | 'warning' | 'typesetting'; line:
 
 export interface CompileResult {
   ok: boolean;
+  /** Stopped before it reached the compiler: nothing on disk changed. Not sent. */
+  neverRan?: boolean;
   /** The document this run typeset: the project's main document, or the one the request named. */
   rootFile?: string;
   timedOut?: boolean;
@@ -190,7 +192,60 @@ const running = new Map<string, number>();
 /** Typeset requests are numbered as they arrive; a stop ends every request
  *  of its branch numbered up to the one it records, queued ones included. */
 let lastRequest = 0;
+/** Numbers a request that has checks to wait for before compileProject, so that a stop during them counts. */
+export const typesetRequest = () => ++lastRequest;
 const stoppedUpTo = new Map<string, number>();
+const wasStopped = (projectId: string, branch: string, request: number) => (stoppedUpTo.get(`${projectId}::${branch}`) ?? 0) >= request;
+/** Called by a stop, per project::branch: runs that wait before they reach the compiler. */
+const stopWaits = new Map<string, Set<() => void>>();
+
+/** `work`, or null as soon as the request is stopped. Only for work that may
+ *  go on unattended: it is not cancelled. */
+async function untilStopped<T>(projectId: string, branch: string, request: number, work: Promise<T>): Promise<T | null> {
+  if (wasStopped(projectId, branch, request)) { work.catch(() => {}); return null; }
+  const key = `${projectId}::${branch}`;
+  const waits = stopWaits.get(key) ?? new Set();
+  stopWaits.set(key, waits);
+  let wake = () => {};
+  const stop = new Promise<null>((r) => { wake = () => r(null); });
+  waits.add(wake);
+  try { return await Promise.race([work, stop]); } finally {
+    waits.delete(wake);
+    if (!waits.size && stopWaits.get(key) === waits) stopWaits.delete(key);
+  }
+}
+
+/** Shorter than the minute a proxy commonly waits for an answer. Ending the
+ *  wait is safe: the typeset is refused, never started on half of a pull. */
+let pullWaitMs = 50_000;
+export function _setPullWait(ms: number): void { pullWaitMs = ms; }
+/** A pull is mostly over before anyone could read that it is waited for. */
+const SHOW_WAIT_AFTER_MS = 500;
+
+/** Runs `fn` in one tick between pulls (rewriting.betweenRewrites); false when
+ *  the request was stopped first, and `fn` never runs then. */
+async function betweenPulls(projectId: string, branch: string, request: number, fn: () => void): Promise<boolean> {
+  if (rewriting(projectId)) {
+    let shown = false;
+    let late = false;
+    const show = setTimeout(() => { shown = true; signalTypesetWaiting(projectId, branch, 1); }, SHOW_WAIT_AFTER_MS);
+    let giveUp: NodeJS.Timeout | undefined;
+    const limit = new Promise<void>((r) => { giveUp = setTimeout(() => { late = true; r(); }, pullWaitMs); });
+    try {
+      while (rewriting(projectId) && !late && !wasStopped(projectId, branch, request)) {
+        await untilStopped(projectId, branch, request, Promise.race([branchesSettled(projectId), limit]));
+      }
+    } finally {
+      clearTimeout(show);
+      clearTimeout(giveUp);
+      if (shown) signalTypesetWaiting(projectId, branch, -1);
+    }
+    if (!wasStopped(projectId, branch, request) && rewriting(projectId)) throw new FilesBusyError('New commits are still coming into this project, so it was not typeset. Try again in a moment.');
+  }
+  if (wasStopped(projectId, branch, request)) return false;
+  fn();
+  return true;
+}
 
 let lastCompileId = 0;
 /** Strictly increasing even within one millisecond, so two quick runs never share a URL. */
@@ -261,13 +316,13 @@ export function compilerInfo(): Promise<CompilerInfo> {
  * `rootFile`: typeset this document instead of the main one, which stays the
  * main one. It comes from a client: documentProblem decides whether it may be typeset.
  */
-export function compileProject(projectId: string, branch: string, opts: { agent?: boolean; draft?: boolean; clean?: boolean; rootFile?: string } = {}): Promise<CompileResult> {
+export function compileProject(projectId: string, branch: string, opts: { agent?: boolean; draft?: boolean; clean?: boolean; rootFile?: string; request?: number } = {}): Promise<CompileResult> {
   const key = `${projectId}::${branch}`;
   // A typeset recreates a missing worktree, so one started while the branch
   // is deleted would bring its directory back or block `branch -D`.
   if (closedBranches.has(key)) return Promise.reject(new Error('This branch is being deleted'));
   const prev = compileChain.get(key) || Promise.resolve();
-  const request = ++lastRequest;
+  const request = opts.request ?? typesetRequest();
   const result = prev.catch(() => undefined).then(() => {
     const run: Run = { agent: !!opts.agent, draft: !opts.clean && !!opts.draft, clean: !!opts.clean, request, root: null };
     return opts.rootFile === undefined ? runCompile(projectId, branch, run) : runDocument(projectId, branch, opts.rootFile, run);
@@ -287,7 +342,9 @@ export function compileProject(projectId: string, branch: string, opts: { agent?
  * branches and projects go on; a typeset asked for after this runs normally.
  */
 export async function stopTypeset(projectId: string, branch: string): Promise<void> {
-  stoppedUpTo.set(`${projectId}::${branch}`, lastRequest);
+  const key = `${projectId}::${branch}`;
+  stoppedUpTo.set(key, lastRequest);
+  for (const wake of [...(stopWaits.get(key) ?? [])]) wake();
   await compilerPost('/stop', { projectDir: relProjectDir(projectId, branch) });
 }
 
@@ -420,6 +477,7 @@ const TYPESET_FIRST_MS = 90_000;
 async function runDocument(projectId: string, branch: string, rootFile: string, run: Run): Promise<CompileResult> {
   const main = (await readMeta(projectId)).rootFile;
   if (rootFile === main) return runCompile(projectId, branch, run);
+  if (!(await betweenPulls(projectId, branch, run.request, () => {}))) return runCompile(projectId, branch, { ...run, root: rootFile });
   const problem = await documentProblem(projectId, branch, rootFile);
   if (problem) throw new Error(problem);
 
@@ -543,7 +601,8 @@ async function runCompile(projectId: string, branch: string, run: Run): Promise<
   let finished = false;
   try {
     const result = await runCompileInner(projectId, branch, run, agentSignals);
-    await noteNumbers(projectId, branch, result);
+    if (!result.neverRan) await noteNumbers(projectId, branch, result);
+    delete result.neverRan;
     lastRun.set(key, { result, finishedAt: Date.now(), agent: run.agent });
     // Home shows the state of the main document.
     if (run.root === null) noteCompile(projectId, branch, result);
@@ -566,15 +625,15 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
   const meta: ProjectMeta = await readMeta(projectId);
   await ensureWorktree(projectId, branch);
   // A run that waited for the one before starts long after its request was let in.
-  await betweenRewrites(projectId, () => { flushBranchDocs(projectId, branch); });
+  const free = await betweenPulls(projectId, branch, request, () => { flushBranchDocs(projectId, branch); });
   // After the flush, never before: the signal tells clients this run already
   // contains every edit they have seen, which is what makes them cancel their
   // own pending typeset.
-  if (agentSignals) signalAgentTypeset(projectId, branch, 'start');
+  if (free && agentSignals) signalAgentTypeset(projectId, branch, 'start');
   // A rootless project (blank, or its last .tex deleted) adopts a .tex here as
   // well as on file creation: files also arrive through git (pull, GitHub
   // sync) without passing the file routes.
-  if (root === null && !meta.rootFile) {
+  if (free && root === null && !meta.rootFile) {
     const found = detectRoot(projectId, branch);
     if (!found) {
       const refused = refusedRootCandidate(projectId, branch);
@@ -586,21 +645,22 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
   // A main document named before the compiler refused such names.
   const rootFile = root ?? meta.rootFile;
   const badRoot = invalidRootFile(rootFile);
-  if (badRoot) throw new Error(`Rename the main document: ${badRoot.replace(/^Main document name /, 'its name ')}`);
+  if (free && badRoot) throw new Error(`Rename the main document: ${badRoot.replace(/^Main document name /, 'its name ')}`);
 
   type Raw = Partial<Omit<CompileResult, 'pdfUrl'>> & { error?: string; pdfFresh?: boolean; synctexFresh?: boolean; pdfComplete?: boolean };
-  const stopped = () => (stoppedUpTo.get(`${projectId}::${branch}`) ?? 0) >= request;
+  const stopped = () => wasStopped(projectId, branch, request);
   // The PDF check is about the main document.
-  const checked = root === null && pdfcheck.modeOf(meta) !== 'off';
+  const checked = free && root === null && pdfcheck.modeOf(meta) !== 'off';
   // What the PDF check records as typeset: the files after the flush, hashed while TeX reads them
   // (not awaited here: a first snapshot of a large project must not hold up the typeset).
   const snapshot = checked ? projectSnapshot(projectId, branch).catch(() => null) : Promise.resolve(null);
   // The engines date the PDF by the branch head's commit, so an unchanged project typesets to the same bytes.
-  const sourceDateEpoch = await branchHeadTime(projectId, branch);
+  const sourceDateEpoch = await untilStopped(projectId, branch, request, branchHeadTime(projectId, branch));
   // The SyncTeX file goes with the rest of the output.
   if (clean && !stopped()) lastSynctexId.delete(key);
   // A stop that came while this run waited for the one before ends it here.
-  const raw: Raw = stopped()
+  const neverRan = stopped();
+  const raw: Raw = neverRan
     ? { ok: false, stopped: true, log: '', errors: [], durationMs: 0 }
     : await compilerPost<Raw>('/compile', {
       projectDir: relProjectDir(projectId, branch),
@@ -619,6 +679,7 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
     rootFile,
     timedOut: raw.timedOut,
     ...(raw.stopped ? { stopped: true } : {}),
+    ...(neverRan ? { neverRan } : {}),
     exitCode: raw.exitCode,
     pdf: raw.pdf ?? null,
     synctex: raw.synctex ?? null,

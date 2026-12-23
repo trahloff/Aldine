@@ -9,7 +9,8 @@ import { electTypesetter, type TypesetPeer } from './autoTypeset';
  * keys the server sets — `v` (the file list changed), `a` (an agent wrote),
  * `ts`/`td` (an agent-caused typeset started / finished), `r` (any other
  * typeset finished), `c` (a commit landed; it changes the history only,
- * never the file list), `g` (autopull brought commits in or paused). The same doc's
+ * never the file list), `g` (autopull brought commits in or paused) — and one
+ * state, `w` (since when typesets wait for a pull; 0: none does). The same doc's
  * awareness is the roster the auto-typeset election runs over (the server's
  * own state there is the agent's session, never eligible), which is why
  * both live in one hook: a second provider on this doc name would make a tab
@@ -26,6 +27,8 @@ export interface BranchSignalHandlers {
   onTypesetFinished(): void;
   onCommitted(): void;
   onRemoteChanged?(): void;
+  /** Typesets of the branch wait for a pull to finish, or no longer do. */
+  onTypesetWaiting?(waiting: boolean): void;
   /** Everyone else on the branch, whenever that changes; [] once it closes. */
   onRoster?(peers: BranchPeer[]): void;
   /** The agent's session on the branch began, changed files, or ended (null). */
@@ -148,6 +151,18 @@ export function useBranchSignal(
       }
     };
     map.observe(observer);
+    // This tab brings its copy of `w` to a server that restarted during the
+    // wait: what stood there when the connection went is over.
+    let oldWait = 0;
+    let waiting = false;
+    const onWait = () => {
+      const since = map.get('w') || 0;
+      const now = since > 0 && since !== oldWait;
+      if (now !== waiting) { waiting = now; cbRef.current.onTypesetWaiting?.(now); }
+    };
+    map.observe(onWait);
+    const onDisconnect = () => { oldWait = map.get('w') || 0; onWait(); };
+    provider.on('disconnect', onDisconnect);
     bumpRef.current = () => { last.v = Date.now(); map.set('v', last.v); };
 
     const publish = () => {
@@ -201,6 +216,9 @@ export function useBranchSignal(
 
     return () => {
       map.unobserve(observer);
+      map.unobserve(onWait);
+      provider.off('disconnect', onDisconnect);
+      if (waiting) cbRef.current.onTypesetWaiting?.(false);
       provider.awareness?.off('change', roster);
       cbRef.current.onRoster?.([]);
       selfPublishRef.current = () => {};

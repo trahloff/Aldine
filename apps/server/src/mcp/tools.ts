@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { FilesBusyError } from '../rewriting.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
@@ -13,7 +14,7 @@ import { resetAutopull } from '../autopull.js';
 import { scheduleAutopush } from '../autopush.js';
 import * as usage from '../usage.js';
 import { EDIT_ALLOWANCE_BYTES, storageRefusal } from '../storage.js';
-import { compileProject, documentPathProblem, documentProblem, numbersMayBeOld, outputOnDisk, isBranchClosed, CompilerUnavailableError, type CompileError } from '../compile.js';
+import { compileProject, typesetRequest, documentPathProblem, documentProblem, numbersMayBeOld, outputOnDisk, isBranchClosed, CompilerUnavailableError, type CompileError } from '../compile.js';
 import { currentSubmission, jobView, startSubmission, type SubmissionJob } from '../submission.js';
 
 /** How long export_submission waits for the export before answering that it is still running. */
@@ -450,7 +451,7 @@ async function echo(projectId: string, branch: string): Promise<{ branch: string
 }
 
 /** A git error text that means the branch does not exist (worktree add on a missing ref). */
-const BRANCH_MISSING_RE = /bad branch name|not a valid ref|invalid reference|worktree/i;
+const BRANCH_MISSING_RE = /bad branch name|^The branch .* no longer exists|not a valid ref|invalid reference|worktree/i;
 
 const projectParam = z.string().optional().describe('Project id. Optional when the access token is scoped to exactly one project.');
 const branchParam = z.string().optional().describe("Branch name (defaults to 'main'). Every result, error results included, echoes {branch, head} — head is the branch's current commit (after a write, the commit that write made). Pass the branch explicitly whenever you are not on main.");
@@ -566,6 +567,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
    *  generic so internals (paths, stack frames) never reach the model. */
   const toolError = async (err: unknown, ctx: { project?: string; branch?: string } = {}): Promise<ToolResult> => {
     if (err instanceof McpDenied) return fail(err.message);
+    if (err instanceof FilesBusyError) return fail(err.message);
     const msg = err instanceof Error ? err.message : String(err);
     if (BRANCH_MISSING_RE.test(msg)) {
       const id = ctx.project ?? (identity.tokenScope?.projectIds?.length === 1 ? identity.tokenScope.projectIds[0] : undefined);
@@ -1007,7 +1009,8 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
     let timer: NodeJS.Timeout | undefined;
     let releaseSession = () => {};
     try {
-      const meta = await resolveProject(identity, project);
+      const request = typesetRequest();
+      const meta = await resolveProject(identity, project, { settle: false });
       const user = identity.user;
       if (user && await usage.overQuota(user.id)) {
         return fail('Monthly typeset limit reached for this account — the plan quota resets next month');
@@ -1048,7 +1051,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
         }, 10_000);
         timer.unref?.();
       }
-      const result = await compileProject(meta.id, branch, { agent: true, clean: clean === true, rootFile: root_file });
+      const result = await compileProject(meta.id, branch, { agent: true, clean: clean === true, rootFile: root_file, request });
       // Re-read: a rootless project adopts its root inside compileProject, and
       // the root file is project-wide while the branch compiled may lack it.
       const current = await store.readMeta(meta.id).catch(() => meta);

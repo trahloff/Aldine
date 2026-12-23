@@ -805,6 +805,7 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
     if (!parsed) throw new Error(`invalid document name: ${documentName}`);
     const { projectId, branch, filePath } = parsed;
     if (await inTrash(projectId)) throw new Error('project not found');
+    if (filePath === FILES_SIGNAL) showWaiting(projectId, branch, document);
     if (isSignalDoc(filePath)) { seeded.add(document); return document; } // ephemeral coordination channel, nothing to load
     if (!isProjectFile(filePath)) throw new Error(`invalid document name: ${documentName}`);
     // A client whose socket was closed by evictDoc reconnects at once; while
@@ -1094,6 +1095,22 @@ export function signalAgentWrite(projectId: string, branch: string): void {
  *  finished ('done'). */
 export function signalAgentTypeset(projectId: string, branch: string, phase: 'start' | 'done'): void {
   setSignal(projectId, branch, phase === 'start' ? 'ts' : 'td');
+}
+
+/** Per branch: how many typesets wait for new commits, and since when. */
+const waitingTypesets = new Map<string, { n: number; since: number }>();
+function showWaiting(projectId: string, branch: string, doc: Y.Doc | undefined): void {
+  const waits = waitingTypesets.get(changesKey(projectId, branch))?.since ?? 0;
+  try { if (doc && (doc.getMap<number>('signal').get('w') ?? 0) !== waits) doc.getMap<number>('signal').set('w', waits); } catch { /* best effort */ }
+}
+/** A typeset of the branch began (1) or ended (-1) waiting for new commits.
+ *  A state, not a stamp: a tab that joins during the wait must see it too. */
+export function signalTypesetWaiting(projectId: string, branch: string, change: 1 | -1): void {
+  const key = changesKey(projectId, branch);
+  const was = waitingTypesets.get(key);
+  const n = (was?.n ?? 0) + change;
+  if (n > 0) waitingTypesets.set(key, { n, since: was?.since ?? signalStamp() }); else waitingTypesets.delete(key);
+  showWaiting(projectId, branch, hocuspocus.documents.get(docName(projectId, branch, FILES_SIGNAL)) as Y.Doc | undefined);
 }
 
 /** A typeset that no agent caused finished: the branch's clients with

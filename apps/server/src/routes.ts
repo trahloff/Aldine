@@ -290,6 +290,9 @@ const VIEWER_WRITES = new Set([
   '/api/projects/:id/opened', '/api/projects/:id/listing', '/api/projects/:id/copy', '/api/projects/:id/tags',
   '/api/projects/:id/agent-activity/seen',
 ]);
+/** Not held back by a pull: a typeset waits for it itself, where a stop
+ *  reaches it, and the other two read and write no file. */
+const TYPESET_ROUTES = new Set(['/api/projects/:id/compile', '/api/projects/:id/compile/stop', '/api/projects/:id/compile-status']);
 const REVIEWER_WRITES = new Set([
   ...VIEWER_WRITES,
   '/api/projects/:id/comments', '/api/projects/:id/comments/:cid/reply', '/api/projects/:id/comments/:cid/resolve', '/api/projects/:id/comments/:cid',
@@ -1050,7 +1053,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // what a request flushes, reads or typesets then would be half of each version.
   app.addHook('preHandler', async (req) => {
     const id = (req.params as { id?: string } | undefined)?.id;
-    if (id && req.routeOptions.url?.startsWith('/api/projects/:id')) await branchesSettled(id);
+    if (id && req.routeOptions.url?.startsWith('/api/projects/:id') && !TYPESET_ROUTES.has(req.routeOptions.url)) await branchesSettled(id);
   });
   await registerAdminRoutes(app, reqUser);
   await registerAccountRoutes(app, reqUser);
@@ -2571,7 +2574,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         try { changed = !store.readFile(req.params.id, branch, rel).equals(Buffer.from(data as string)); } catch { /* a new file */ }
         try {
           store.writeFile(req.params.id, branch, rel, data);
-        } catch {
+        } catch (err) {
+          if ((err as { statusCode?: number }).statusCode) throw err; // the branch is gone, or new commits are coming in
           return { code: 400, body: { error: 'Could not write that file path' } };
         }
         refreshBranchDocsFromDisk(req.params.id, branch, [rel]);
@@ -2599,6 +2603,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (isHiddenPath(from) || isHiddenPath(to)) return reply.code(403).send({ error: 'forbidden path' });
       if (optionLikePath(to)) return reply.code(400).send({ error: 'File name cannot start with "-"' });
       if (from === to) return { ok: true };
+      await gitops.ensureWorktree(req.params.id, branch);
       // never overwrite an existing file — that would destroy both it and the source
       if (store.fileExists(req.params.id, branch, to)) {
         return reply.code(409).send({ error: `A file named "${to}" already exists` });
@@ -2697,6 +2702,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     if (!rel) return reply.code(400).send({ error: 'path required' });
     if (!namesEntry(rel)) return reply.code(400).send({ error: NOT_AN_ENTRY });
     if (isHiddenPath(rel)) return reply.code(403).send({ error: 'forbidden path' });
+    await gitops.ensureWorktree(req.params.id, branch);
     const wasDir = store.isDirectory(req.params.id, branch, rel);
     const existed = store.fileExists(req.params.id, branch, rel);
     const norm = importPath(rel);
@@ -2946,7 +2952,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (user) await usage.recordCompile(user.id, result.durationMs || 0);
       return result;
     } catch (err: any) {
-      return reply.code(err instanceof CompilerUnavailableError ? 503 : 400).send({ ok: false, pdf: null, pdfUrl: null, log: '', errors: [], durationMs: 0, error: err.message });
+      return reply.code(err instanceof CompilerUnavailableError ? 503 : err.statusCode ?? 400).send({ ok: false, pdf: null, pdfUrl: null, log: '', errors: [], durationMs: 0, error: err.message });
     } finally {
       compileGate.release(key);
     }
@@ -3143,10 +3149,12 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const { name } = req.query;
     if (!name) return reply.code(400).send({ error: 'name required' });
     if (name === 'main') return { count: 0, newest: null };
+    if (!BRANCH_RE.test(name) || name.includes('..')) return reply.code(400).send({ error: 'Invalid branch name' });
     try {
       return await gitops.unmergedCommits(req.params.id, name);
     } catch (err) {
-      return reply.code(404).send({ error: `No such branch: ${(err as Error).message}` });
+      if (!(err instanceof store.BranchGoneError)) throw err;
+      return reply.code(404).send({ error: err.message });
     }
   });
 
@@ -3842,6 +3850,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       // suggestion writes that file
       if (!namesEntry(b.file)) return reply.code(400).send({ error: NOT_AN_ENTRY });
       if (isHiddenPath(b.file)) return reply.code(403).send({ error: 'forbidden path' });
+      await gitops.ensureWorktree(req.params.id, branch);
       if (!store.fileExists(req.params.id, branch, b.file)) return reply.code(404).send({ error: 'File not found' });
       const { from, to } = b.anchor;
       if (typeof from !== 'number' || typeof to !== 'number' || from < 0 || to <= from) {

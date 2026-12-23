@@ -497,7 +497,7 @@ for (const [taken, use] of [[true], [false], [true, 'typed'], [true, 'open'], [t
   if (t) { collab.flushBranchDocs(p.id, r.late); await t.close(); }
   if (use === 'typed' || use === 'written') check(fs.readFileSync(path.join(store.branchDir(p.id, r.late), 'main.tex'), 'utf8').startsWith('PRECIOUS '), 'with what was written there');
   if (!here) {
-    assert.throws(() => store.writeFile(p.id, r.late, 'main.tex', 'x'), /No branch/, 'a write that waited is refused, not put in a folder of no branch');
+    assert.throws(() => store.writeFile(p.id, r.late, 'main.tex', 'x'), /no longer exists/, 'a write that waited is refused, not put in a folder of no branch');
     check(!fs.existsSync(store.branchDir(p.id, r.late)), 'and no such folder is left');
   }
   await a.close();

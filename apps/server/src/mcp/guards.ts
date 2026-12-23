@@ -83,8 +83,9 @@ export function projectNotFound(id: string): string {
  * project scope is enforced here because the routes.ts preHandler only covers
  * /api/* — /mcp never passes through it. A token scoped to exactly one
  * project makes `project` optional (the token is the context).
+ * `settle: false`: for a typeset, which waits for a pull itself so that a stop reaches it.
  */
-export async function resolveProject(identity: McpIdentity, project: string | undefined): Promise<ProjectMeta> {
+export async function resolveProject(identity: McpIdentity, project: string | undefined, { settle = true } = {}): Promise<ProjectMeta> {
   let id = project;
   if (!id) {
     const scoped = identity.tokenScope?.projectIds;
@@ -98,7 +99,7 @@ export async function resolveProject(identity: McpIdentity, project: string | un
   try { meta = await readMeta(id); } catch { throw new McpDenied(projectNotFound(id)); }
   if (meta.deletedAt) throw new McpDenied(projectNotFound(id));
   if (!canAccess(meta, identity.user)) throw new McpDenied('You do not have access to this project');
-  await branchesSettled(meta.id); // as the REST guard: never half a pull
+  if (settle) await branchesSettled(meta.id); // as the REST guard: never half a pull
   return meta;
 }
 

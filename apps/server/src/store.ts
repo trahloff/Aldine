@@ -420,11 +420,17 @@ function entryPath(base: string, rel: string): string {
   return abs;
 }
 
+/** Says so in plain words: it reaches people through every route that opens a branch. */
+export class BranchGoneError extends Error {
+  readonly statusCode = 404;
+  constructor(name: string) { super(`The branch ${name.slice(0, 100)} no longer exists. It may have been deleted meanwhile.`); }
+}
+
 export function writeFile(id: string, branch: string, rel: string, content: string | Buffer): void {
   assertSettled(id, branch);
   const abs = entryPath(branchDir(id, branch), rel);
   // The branch can be removed while a caller waits; a new folder in its place is in no branch.
-  if (!fs.existsSync(branchDir(id, branch))) throw new Error(`No branch named ${branch}`);
+  if (!fs.existsSync(branchDir(id, branch))) throw new BranchGoneError(branch);
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   writeProjectFile(abs, content);
   noteStorageChanged(id);
