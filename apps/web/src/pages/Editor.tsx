@@ -52,7 +52,7 @@ import RemotePendingBanner from '../components/RemotePendingBanner';
 import { isRemoteProviderId, remoteDescriptor, type RemoteProviderId } from '../remotes';
 import CommentComposer, { type CommentDraft } from '../components/CommentComposer';
 import DecisionComposer from '../components/DecisionComposer';
-import { isOpenDecision } from '../util/decisions';
+import { isOpenDecision, waitsOn } from '../util/decisions';
 import Modal from '../components/Modal';
 import Switch from '../components/Switch';
 import Segmented from '../components/Segmented';
@@ -60,7 +60,7 @@ import { tip, tipIfCut } from '../components/Tooltip';
 import DiffView from '../components/DiffView';
 import { filesInPatch } from '../util/patch';
 import { readSeen, markPrompted, markAcknowledged } from '../util/agentSeen';
-import { mergeAgentBatches, revertSummary, agentName, type AgentBatch } from '../util/agentReview';
+import { mergeAgentBatches, revertSummary, agentName, type AgentBatch, peopleToo } from '../util/agentReview';
 import { askWaitingCommit } from '../util/waitingCommit';
 import { useAgentUnseen } from '../editor/agentUnseen';
 import type { AgentTreeMark, ChangeTreeMark } from '../components/FileTree';
@@ -321,8 +321,13 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const problemsRef = useCallback((el: HTMLDivElement | null) => {
     problemsObserver.current?.disconnect();
     problemsObserver.current = null;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => setProblemsDrawn(Math.round(el.getBoundingClientRect().height)));
+    const root = document.documentElement;
+    if (!el || typeof ResizeObserver === 'undefined') { root.style.removeProperty('--problems-h'); return; }
+    const ro = new ResizeObserver(() => {
+      const h = Math.round(el.getBoundingClientRect().height);
+      setProblemsDrawn(h);
+      root.style.setProperty('--problems-h', `${h}px`); // the notices stay above it (app.css)
+    });
     ro.observe(el);
     problemsObserver.current = ro;
   }, []);
@@ -1346,6 +1351,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // The same prompt for whoever was not watching: Claude commits newer than
   // this person's last acknowledged visit, asked once per project+branch open.
   const awayCheckedRef = useRef('');
+  const authorName = useRef(identity.name);
+  authorName.current = identity.name;
   useEffect(() => {
     const key = `${id}::${branch}`;
     if (awayCheckedRef.current === key) return; // StrictMode double-mount, and re-entry on re-render
@@ -1372,7 +1379,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         const scope = res.commitCount > res.commits.length ? ` in ${res.commitCount}${res.truncated ? '+' : ''} commits` : '';
         const when = res.since ? 'while you were away' : 'in this project';
         reviewShown.current = res;
-        toast(`${agentName(res.commits)} edited ${n} file${n === 1 ? '' : 's'}${scope} ${when}`, 'info', {
+        toast(`${agentName(res.commits)} edited ${n} file${n === 1 ? '' : 's'}${scope} ${when}${peopleToo(res.people, authorName.current)}`, 'info', {
           label: 'Review',
           testId: 'agent-away-review',
           // One review prompt at a time: a session ending replaces this one.
@@ -2886,8 +2893,16 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   );
   const openThreads = comments.filter((c) => !c.resolved).length;
   const openDecisions = comments.filter(isOpenDecision).length;
-  /** "2 decisions, 5 open threads", the decisions only when there are any. */
+  // "Can view": the files are as read-only as a showcase's, comments are not.
+  const viewOnly = authEnabled && project.canEdit === false && !project.readOnly;
+  const locked = !!project.readOnly || viewOnly;
+  const mayDecide = !locked && !asGuest;
+  /** Open threads that wait on this person: the badge counts these while there are any, and all open ones otherwise. */
+  const forYou = user ? comments.filter((c) => !c.resolved && waitsOn(c, user.id, mayDecide)).length : 0;
+  const threadsWait = forYou > 0 || (!user && openDecisions > 0);
+  /** "1 for you, 2 open decisions, 5 open threads", each only when there are any. */
   const threadsText = [
+    ...(forYou ? [`${forYou} for you`] : []),
     ...(openDecisions ? [`${openDecisions} open decision${openDecisions === 1 ? '' : 's'}`] : []),
     ...(openThreads > openDecisions ? [`${openThreads - openDecisions} open thread${openThreads - openDecisions === 1 ? '' : 's'}`] : []),
   ].join(', ');
@@ -2988,7 +3003,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const moreItems = (): MenuEntry[] => [
     { id: 'palette', label: 'Search files and commands', icon: <IconSearch />, onSelect: () => setPaletteOpen(true), testId: 'more-palette' },
     ...(phone ? [{ id: 'files', label: sidebarHidden ? 'Show files' : 'Hide files', icon: <IconSidebar />, onSelect: () => setSidebarHidden((h) => !h), testId: 'sidebar-toggle' } as MenuEntry] : []),
-    { id: 'comments', label: 'Comments', shortcut: openDecisions ? `${openDecisions} to decide` : openThreads ? `${openThreads} open` : undefined, icon: <IconComment />, onSelect: () => { setTab('review'); setSidebar(false); }, testId: 'more-comments' },
+    { id: 'comments', label: 'Comments', shortcut: forYou ? `${forYou} for you` : openDecisions ? `${openDecisions} to decide` : openThreads ? `${openThreads} open` : undefined, icon: <IconComment />, onSelect: () => { setTab('review'); setSidebar(false); }, testId: 'more-comments' },
     ...(phone && visualFile ? [{ id: 'mode', label: 'Visual editing', role: 'checkbox', checked: mode === 'visual', icon: <IconPencil />, onSelect: () => switchMode(mode === 'visual' ? 'source' : 'visual'), testId: 'more-mode' } as MenuEntry] : []),
     // a phone has the Editor/PDF switch on screen; a compact window chooses the layout here
     ...(phone ? [] : [
@@ -3034,9 +3049,6 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // Access exists only with sign-in, and only the owner may change it.
   const canManageSharing = authEnabled && !!project.isOwner;
   const downloads = { projectId: id, branch, pdfUrl: compile.result?.pdfUrl || null, pdfName: pdfFileName(otherDoc ? docTitle(otherDoc) : project.name), outputs, ...(offersSubmission(project, asGuest) ? { onSubmission: () => setSubmissionOpen(true) } : {}) };
-  // "Can view": the files are as read-only as a showcase's, comments are not.
-  const viewOnly = authEnabled && project.canEdit === false && !project.readOnly;
-  const locked = !!project.readOnly || viewOnly;
   // "Can view" reads and typesets; it neither comments nor replies.
   const noComments = !!project.readOnly || (viewOnly && project.role === 'view');
 
@@ -3259,7 +3271,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             <button
               className="btn btn--ghost btn--icon toolbar__more"
               onClick={(e) => setMoreOpen({ keyboard: e.detail === 0 })}
-              aria-label={openThreads ? `More, ${openDecisions ? `${openDecisions} open decision${openDecisions === 1 ? '' : 's'}${openThreads > openDecisions ? ', ' : ''}` : ''}${openThreads > openDecisions ? `${openThreads - openDecisions} open comment thread${openThreads - openDecisions === 1 ? '' : 's'}` : ''}` : 'More'}
+              aria-label={openThreads ? `More, ${forYou ? `${forYou} for you, ` : ''}${openDecisions ? `${openDecisions} open decision${openDecisions === 1 ? '' : 's'}${openThreads > openDecisions ? ', ' : ''}` : ''}${openThreads > openDecisions ? `${openThreads - openDecisions} open comment thread${openThreads - openDecisions === 1 ? '' : 's'}` : ''}` : 'More'}
               aria-haspopup="dialog"
               data-tip="More"
               data-testid="toolbar-more"
@@ -3393,12 +3405,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               );
             })}
             {(() => {
-              const open = comments.filter((c) => !c.resolved).length;
+              const open = forYou || openThreads;
               const label = open ? `Comments, ${threadsText}` : 'Comments';
               return (
                 <button className={`sidebar__tab sidebar__tab--icon ${tab === 'review' ? 'sidebar__tab--active' : ''}`} onClick={() => setTab('review')} role="tab" aria-selected={tab === 'review'} {...tabProps('review')} aria-label={label} data-tip={label} data-testid="tab-review">
                   <IconComment />
-                  {open > 0 && <span className={`sidebar__badge${openDecisions ? ' sidebar__badge--decision' : ''}`} aria-hidden="true" data-testid="tab-review-count">{open > 99 ? '99+' : open}</span>}
+                  {open > 0 && <span className={`sidebar__badge${threadsWait ? ' sidebar__badge--waiting' : ''}`} aria-hidden="true" data-testid="tab-review-count">{open > 99 ? '99+' : open}</span>}
                 </button>
               );
             })()}
@@ -3567,7 +3579,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 people={people}
                 meId={user?.id}
                 onAssign={assignComment}
-                canDecide={!locked && !asGuest}
+                canDecide={mayDecide}
                 onDecide={decideComment}
                 readOnly={noComments}
                 {...(!project.readOnly ? { readOnlyNote: 'No comments yet. You can view this project, not comment on it.' } : {})}

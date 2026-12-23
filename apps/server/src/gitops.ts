@@ -1107,6 +1107,8 @@ export interface AgentActivity {
   paths: string[];
   /** The scan hit its ceiling: the counts are a floor, not a total. */
   truncated: boolean;
+  /** Who else changed files in that range, by name, newest first; empty without a mark. */
+  people: string[];
 }
 
 /**
@@ -1118,7 +1120,7 @@ export interface AgentActivity {
 export async function agentActivitySince(id: string, branch: string, mark: { head: string; at: string } | null): Promise<AgentActivity> {
   if (!BRANCH_RE.test(branch) || branch.includes('..')) throw new Error('bad branch name');
   const head = await branchHead(id, branch);
-  if (!head) return { since: mark, head: '', commits: [], commitCount: 0, fileCount: 0, paths: [], truncated: false };
+  if (!head) return { since: mark, head: '', commits: [], commitCount: 0, fileCount: 0, paths: [], truncated: false, people: [] };
   const g = git(repoDir(id));
 
   // A mark whose commit is no longer on the branch (a reset to the remote, a
@@ -1137,7 +1139,7 @@ export async function agentActivitySince(id: string, branch: string, mark: { hea
   // committed .mailmap must not be able to rename the agent.
   const args = ['log', usable ? `${mark!.head}..${branch}` : branch,
                 `--max-count=${AGENT_SCAN_LIMIT}`,
-                `--format=%x00%H%x00%aI%x00%an%x00${REQUESTER_FORMAT}%x00${CLIENT_FORMAT}%x00%s`, '--name-only'];
+                `--format=%x00%H%x00%aI%x00%an%x00${REQUESTER_FORMAT}%x00${CLIENT_FORMAT}%x00${COAUTHOR_FORMAT}%x00%s`, '--name-only'];
   if (!usable && mark?.at) {
     const t = Date.parse(mark.at);
     if (!Number.isNaN(t)) args.push(`--since=${new Date(t - 1000).toISOString()}`);
@@ -1150,21 +1152,24 @@ export async function agentActivitySince(id: string, branch: string, mark: { hea
   const commits: AgentCommit[] = [];
   let records = 0;
   let commitCount = 0;
-  for (let i = 1; i + 5 < f.length; i += 6) {
+  const people = new Set<string>();
+  for (let i = 1; i + 6 < f.length; i += 7) {
     const hash = f[i].trim();
     if (!/^[0-9a-f]{40}$/.test(hash)) continue;
     records++;
-    const [date, author, onBehalfOf, rest] = [f[i + 1], f[i + 2], f[i + 3].trim(), f[i + 5]];
-    if (!isAgentAuthor(author)) continue;
-    const client = clientOf(f[i + 4], author);
+    const [date, author, onBehalfOf, rest] = [f[i + 1], f[i + 2], f[i + 3].trim(), f[i + 6]];
     const lines = rest.split('\n');
     const message = lines[0] ?? '';
     const touched = lines.slice(1).map((l) => l.trim()).filter(Boolean);
+    // an autosave names everyone who typed: one signs it, the others are co-authors
+    if (mark && touched.length) for (const n of [author, ...coAuthorsOf(f[i + 5], author)]) if (n !== 'Aldine' && !isAgentAuthor(n)) people.add(n);
+    if (!isAgentAuthor(author)) continue;
+    const client = clientOf(f[i + 4], author);
     for (const f of touched) files.add(f);
     if (commits.length < AGENT_REVIEW_LIMIT) commits.push({ hash, date, message, files: touched, ...(onBehalfOf ? { onBehalfOf } : {}), ...(client ? { client } : {}) });
     commitCount++;
   }
-  return { since: mark, head, commits, commitCount, fileCount: files.size, paths: [...files], truncated: records >= AGENT_SCAN_LIMIT };
+  return { since: mark, head, commits, commitCount, fileCount: files.size, paths: [...files], truncated: records >= AGENT_SCAN_LIMIT, people: [...people] };
 }
 
 export interface MergeResult { ok: boolean; conflicts?: string[]; message?: string }

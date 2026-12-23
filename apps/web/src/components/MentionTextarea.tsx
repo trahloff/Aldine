@@ -1,4 +1,5 @@
-import { forwardRef, useId, useImperativeHandle, useRef, useState, type KeyboardEvent, type TextareaHTMLAttributes } from 'react';
+import { forwardRef, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type TextareaHTMLAttributes } from 'react';
+import { flushSync } from 'react-dom';
 import type { Person } from '../api';
 
 /** The ids of the people whose `@Name` the text carries: what a comment or a
@@ -46,6 +47,25 @@ const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function MentionT
   const listId = useId();
   const options = at && people.length && dismissed !== at.start ? matchPeople(people, at.query) : [];
   const open = options.length > 0;
+  const menu = useRef<HTMLDivElement>(null);
+  /** The menu opens above the text: below it there is no room. */
+  const [up, setUp] = useState(false);
+  const place = () => {
+    const box = inner.current?.parentElement;
+    if (!box || !menu.current) return;
+    let top = 0;
+    let bottom = window.visualViewport?.height ?? window.innerHeight;
+    for (let el = box.parentElement; el && el !== document.body; el = el.parentElement) {
+      if (getComputedStyle(el).overflowY === 'visible') continue;
+      const r = el.getBoundingClientRect();
+      top = Math.max(top, r.top);
+      bottom = Math.min(bottom, r.bottom);
+    }
+    const r = box.getBoundingClientRect();
+    const below = bottom - r.bottom;
+    setUp(below < menu.current.offsetHeight + 4 && r.top - top > below);
+  };
+  useLayoutEffect(() => { if (open) place(); }, [open, options.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const track = (text: string, caret: number) => {
     const q = mentionQuery(text, caret);
@@ -59,9 +79,11 @@ const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function MentionT
     const caret = el.selectionStart;
     const next = `${value.slice(0, at.start)}@${p.name} ${value.slice(caret)}`;
     const pos = at.start + p.name.length + 2;
-    onValue(next);
-    setAt(null);
-    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(pos, pos); });
+    // Drawn before this returns: the next key may come before the next frame,
+    // and a value set by React leaves the caret at its end.
+    flushSync(() => { onValue(next); setAt(null); });
+    el.focus();
+    el.setSelectionRange(pos, pos);
   };
   const keys = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (open && !e.nativeEvent.isComposing) {
@@ -86,7 +108,8 @@ const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function MentionT
   };
 
   return (
-    <div className="mention-box">
+    // the reply box grows when it takes the caret, which takes room from below it
+    <div className="mention-box" onTransitionEnd={place}>
       <textarea
         {...rest}
         ref={inner}
@@ -103,7 +126,7 @@ const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function MentionT
         onKeyDown={keys}
       />
       {open && (
-        <div className="mention-menu" role="listbox" id={listId} aria-label="People to mention" data-testid="mention-menu">
+        <div ref={menu} className={`mention-menu${up ? ' mention-menu--up' : ''}`} role="listbox" id={listId} aria-label="People to mention" data-testid="mention-menu">
           {options.map((p, i) => (
             <div key={p.id} id={`${listId}-${i}`} role="option" aria-selected={i === sel}
               className={`mention-menu__item${i === sel ? ' mention-menu__item--sel' : ''}`}

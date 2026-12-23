@@ -118,7 +118,11 @@ try {
   eq(res.statusCode, 200, 'for-me answers');
   eq(res.json().map((r) => [r.project.id, r.reason, r.comment.id]), [[id, 'assigned', thread.id]], 'the assignee sees the thread');
   res = await call(ada, 'GET', '/api/for-me');
-  eq(res.json().map((r) => r.reason), ['mentioned'], 'the mentioned owner sees it');
+  eq(res.json(), [], 'the mentioned owner has answered since, and naming herself is no question to her');
+  res = await call(bea, 'GET', '/api/for-me');
+  eq(res.json().map((r) => [r.reason, r.mentionedBy, r.comment.author]), [['mentioned', 'Ada Owner', 'Bea Editor']], 'a mention in a reply names who wrote it, not who began the thread');
+  await call(bea, 'POST', `/api/projects/${id}/comments/${thread.id}/reply`, { body: 'Thanks' });
+  eq((await call(bea, 'GET', '/api/for-me')).json(), [], 'and is gone once she has answered');
   res = await call(dee, 'GET', '/api/for-me');
   eq(res.json(), [], 'an outsider sees nothing');
 

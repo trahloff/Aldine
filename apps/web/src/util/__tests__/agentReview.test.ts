@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentName, mergeAgentBatches, revertSummary, type AgentBatch } from '../agentReview';
+import { agentName, mergeAgentBatches, revertSummary, type AgentBatch, peopleToo } from '../agentReview';
 
 const commit = (hash: string, minute: number, files: string[]) =>
   ({ hash: hash.repeat(40).slice(0, 40), date: `2026-11-04T10:${String(minute).padStart(2, '0')}:00+01:00`, message: `commit ${hash}`, files });
@@ -91,5 +91,15 @@ describe('agentName', () => {
 
   it('lists Assistant for commits that name no client, beside the ones that do', () => {
     expect(agentName([{ onBehalfOf: 'Ada', client: 'ChatGPT' }, { onBehalfOf: 'Ada' }])).toBe('ChatGPT, Assistant (for Ada)');
+  });
+});
+
+describe('peopleToo', () => {
+  it('names the others who worked in the same time, not the reader', () => {
+    expect(peopleToo(['Maren', 'Idris', 'Judit'], 'Maren')).toBe('. Idris and Judit made changes too');
+    expect(peopleToo(['Idris'], 'Maren')).toBe('. Idris made changes too');
+    expect(peopleToo(['A', 'B', 'C', 'D'], undefined)).toBe('. A, B and 2 others made changes too');
+    expect(peopleToo(['Maren'], 'Maren')).toBe('');
+    expect(peopleToo(undefined, 'Maren')).toBe('');
   });
 });

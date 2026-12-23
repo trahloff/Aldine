@@ -9,7 +9,8 @@ import { IconEllipsis, IconFilter, IconSend } from './Icons';
 import { COMMENT_MAX, LengthNote } from './CommentComposer';
 import { reviewOrder } from '../util/reviewOrder';
 import { foldedReplies } from '../util/replyFold';
-import { byBlocking, isOpenDecision, waitsOn } from '../util/decisions';
+import { byBlocking, isFor, isOpenDecision, waitsOn } from '../util/decisions';
+import { safeStorage } from '../util/safeStorage';
 import { draftKey, draftOvertaken, useDecisionDrafts } from '../util/decisionDrafts';
 import DecisionBody from './DecisionBody';
 
@@ -58,6 +59,9 @@ interface Props {
   onDecide?(c: Comment, choice: DecisionChoice): Promise<void>;
 }
 
+/** 'mine' while the panel lists only the threads for this person; unset for all. */
+const viewKey = (projectId: string) => `aldine.commentsView.${projectId}`;
+
 /** What a thread says while its text has no place in the file. */
 export const LOST = {
   gone: 'The commented text was changed or deleted.',
@@ -69,7 +73,7 @@ const GUESS = 'From an older version of Aldine: the marked text may not be the o
 
 /** A reply to one thread: Enter or Reply sends it, Shift+Enter starts a new
  *  line. The text goes only once the server has it. */
-function ReplyBox({ c, onReply, people }: { c: Comment; onReply(c: Comment, body: string, mentions?: string[]): Promise<void>; people: Person[] }) {
+function ReplyBox({ c, onReply, people, autoFocus }: { c: Comment; autoFocus?: boolean; onReply(c: Comment, body: string, mentions?: string[]): Promise<void>; people: Person[] }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const body = text.trim();
@@ -94,6 +98,7 @@ function ReplyBox({ c, onReply, people }: { c: Comment; onReply(c: Comment, body
           rows={1}
           value={text}
           people={people}
+          autoFocus={autoFocus}
           data-testid={`reply-${c.id}`}
           onValue={setText}
           onKeyDown={(e) => {
@@ -108,7 +113,14 @@ function ReplyBox({ c, onReply, people }: { c: Comment; onReply(c: Comment, body
 }
 
 export default function ReviewPanel({ projectId, comments, branch, shown = true, load = 'ok', onRetry, activeFile, onReveal, onResolve, onDelete, onReply, onAccept, readOnly = false, readOnlyNote = 'Comments are off on this read-only showcase.', canDelete = () => true, canAccept = !readOnly, fileOrder = [], active = null, linked = null, people = [], meId, onAssign, canDecide = false, onDecide }: Props) {
-  const [mine, setMine] = useState(false);
+  // For me is kept per project by this browser, as the file tree's view is.
+  const [chosen, setChosen] = useState(() => safeStorage.get(viewKey(projectId)) === 'mine');
+  const mine = chosen && !!meId;
+  const setMine = (on: boolean) => {
+    setChosen(on);
+    if (on) safeStorage.set(viewKey(projectId), 'mine');
+    else safeStorage.remove(viewKey(projectId));
+  };
   const forMe = meId ? comments.filter((c) => !c.resolved && waitsOn(c, meId, canDecide)).length : 0;
   /** Decisions that were open while the panel is on screen: one that is taken
    *  or closed keeps its place, so nothing moves under the hand that did it.
@@ -132,7 +144,7 @@ export default function ReviewPanel({ projectId, comments, branch, shown = true,
   const inPlace = (c: Comment) => isOpenDecision(c) || kept.has(c.id);
   /** The thread as it was while open, for one that keeps its place. */
   const asOpen = (c: Comment): Comment => (c.decision && kept.has(c.id) ? { ...c, resolved: false, decision: { ...c.decision, answer: undefined } } : c);
-  const ordered = reviewOrder(mine && meId ? comments.filter((c) => waitsOn(asOpen(c), meId, canDecide)) : comments, fileOrder);
+  const ordered = reviewOrder(mine ? comments.filter((c) => c.id === linked || isFor(asOpen(c), meId!, canDecide)) : comments, fileOrder);
   const decisions = ordered.filter(inPlace).sort(byBlocking);
   const openDecisions = decisions.filter(isOpenDecision).length;
   const open = ordered.filter((c) => !c.resolved && !inPlace(c));
@@ -173,6 +185,9 @@ export default function ReviewPanel({ projectId, comments, branch, shown = true,
   const [changing, setChanging] = useState<Record<string, boolean>>({});
   /** Decisions whose reply box is out: at rest it would look like the place to answer. */
   const [replying, setReplying] = useState<Record<string, boolean>>({});
+  /** The one opened last: its box takes the focus as it comes, once. */
+  const replyTo = useRef<string | null>(null);
+  useEffect(() => { replyTo.current = null; }, [replying]);
 
   const canAssign = (c: Comment) => people.length > 0 && !readOnly && !c.resolved && !!onAssign;
   const assignItems = (c: Comment): MenuEntry[] => [
@@ -259,13 +274,13 @@ export default function ReviewPanel({ projectId, comments, branch, shown = true,
           <span className="review__reply-author">{r.author}</span> <MentionText text={r.body} mentions={r.mentions} people={people} />{r.editedAt ? <span className="review__reply-edited"> (edited)</span> : null}
         </div>
       ))}
-      {!readOnly && !c.resolved && (!d || replying[c.id]) && <ReplyBox c={c} onReply={onReply} people={people} />}
+      {!readOnly && !c.resolved && (!d || replying[c.id]) && <ReplyBox c={c} onReply={onReply} people={people} autoFocus={replyTo.current === c.id} />}
       {!readOnly && <div className="review__actions">
         {d ? (
           <>
             {d.answer && canDecide && !changing[c.id] && !draftOf(c) && <button className="btn btn--text btn--small" data-refocus data-testid={`decision-change-${c.id}`} onClick={() => { setChanging((x) => ({ ...x, [c.id]: true })); setRefocus(c.id); }}>Change decision</button>}
             {!d.answer && c.resolved && mayClose && <button className="btn btn--text btn--small" data-testid={`resolve-${c.id}`} onClick={() => onResolve(c, false)}>Reopen</button>}
-            {!c.resolved && !replying[c.id] && <button className="btn btn--text btn--small" data-testid={`decision-reply-${c.id}`} onClick={() => setReplying((x) => ({ ...x, [c.id]: true }))}>Reply</button>}
+            {!c.resolved && !replying[c.id] && <button className="btn btn--text btn--small" data-testid={`decision-reply-${c.id}`} onClick={() => { replyTo.current = c.id; setReplying((x) => ({ ...x, [c.id]: true })); }}>Reply</button>}
             <span />
           </>
         ) : <button className="btn btn--text btn--small" data-testid={`resolve-${c.id}`} onClick={() => onResolve(c, !c.resolved)}>
@@ -307,7 +322,7 @@ export default function ReviewPanel({ projectId, comments, branch, shown = true,
     >
     <p className="visually-hidden" role="status" data-testid="review-announce">{said}</p>
     <div className={`panel-list review${mine ? ' review--mine' : ''}`} data-testid="review-panel" ref={listRef}>
-      {mine && <p className="review__note" data-testid="review-mine-note">Threads for you{forMe ? ` (${forMe} open)` : ''} · <button type="button" className="link-button" onClick={() => setMine(false)} data-testid="review-show-all">Show all</button></p>}
+      {mine && comments.length > 0 && <p className="review__note" data-testid="review-mine-note">Threads for you{forMe ? ` (${forMe} waiting)` : ''} · <button type="button" className="link-button" onClick={() => setMine(false)} data-testid="review-show-all">Show all</button></p>}
       {mine && ordered.length === 0 && comments.length > 0 && (
         <p className="review__note" data-testid="review-mine-empty">No thread is assigned to you, mentions you or needs your decision.</p>
       )}

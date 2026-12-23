@@ -124,8 +124,9 @@ export default function DecisionBody({ c, projectId, me, elsewhere, canDecide, b
                 <textarea ref={reasonRef} className="input decision__field" rows={1} maxLength={OWN_MAX} placeholder="Reason (optional)" aria-label="Reason (optional)" value={reason} disabled={busy} onChange={(e) => write({ reason: e.target.value })}
                   onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') void send(); }} data-testid={`decision-reason-${c.id}`} />
               )}
+              {!d.answer && <p className="decision__by" id={`${name}-final`} data-testid={`decision-final-${c.id}`}>Not a vote: one person’s answer decides this for the project. It can be changed later.</p>}
               <div className="decision__send">
-                <button type="button" className="btn btn--tinted btn--small" disabled={!ready} aria-busy={busy || undefined} onClick={() => void send()} data-testid={`decide-${c.id}`}>{busy ? 'Saving…' : d.answer ? 'Change decision' : 'Decide'}</button>
+                <button type="button" className="btn btn--tinted btn--small" disabled={!ready} aria-busy={busy || undefined} aria-describedby={d.answer ? undefined : `${name}-final`} onClick={() => void send()} data-testid={`decide-${c.id}`}>{busy ? 'Saving…' : d.answer ? 'Change decision' : 'Decide'}</button>
                 {(d.answer || draft) && <button type="button" className="btn btn--text btn--small" disabled={busy} onClick={drop} data-testid={`decision-cancel-${c.id}`}>{overtaken ? 'Discard' : 'Cancel'}</button>}
               </div>
             </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Comment, Decision } from '../../api';
-import { byBlocking, isOpenDecision, waitsOn } from '../decisions';
+import { byBlocking, isFor, isOpenDecision, waitsOn } from '../decisions';
 import { recordNote } from '../../components/DecisionBody';
 
 const c = (over: Partial<Comment>, decision?: Partial<Decision>): Comment => ({
@@ -30,6 +30,21 @@ describe('open decisions', () => {
     expect(waitsOn(c({ assignee: { id: 'bea', name: 'Bea', at: '' } }, {}), 'ada', true)).toBe(false);
     expect(waitsOn(c({ assignee: { id: 'vic', name: 'Vic', at: '' }, assigneeCannotDecide: true }, {}), 'ada', true)).toBe(true);
     expect(waitsOn(c({ assignee: { id: 'vic', name: 'Vic', at: '' }, assigneeCannotDecide: true }, {}), 'ada', false)).toBe(false);
+  });
+});
+
+describe('a mention', () => {
+  const reply = (authorId: string | undefined, mentions: string[] = []) => ({ author: 'x', authorId, body: '', createdAt: '', mentions });
+  it('waits until the person mentioned has answered, and again after the next one', () => {
+    const asked = { authorId: 'maren', replies: [reply('idris', ['judit'])] };
+    expect(waitsOn(c(asked), 'judit', true)).toBe(true);
+    expect(waitsOn(c({ ...asked, replies: [...asked.replies, reply('maren'), reply(undefined)] }), 'judit', true)).toBe(true);
+    const answered = { ...asked, replies: [...asked.replies, reply('judit')] };
+    expect(waitsOn(c(answered), 'judit', true)).toBe(false);
+    expect(isFor(c(answered), 'judit', true)).toBe(true);
+    expect(waitsOn(c({ ...answered, replies: [...answered.replies, reply('maren', ['judit'])] }), 'judit', true)).toBe(true);
+    expect(waitsOn(c({ authorId: 'judit', mentions: ['judit'] }), 'judit', true)).toBe(false);
+    expect(waitsOn(c({ ...answered, assignee: { id: 'judit', name: 'Judit', at: '' } }), 'judit', true)).toBe(true);
   });
 });
 

@@ -63,6 +63,22 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   assistants. A `\label` in a comment no longer is.
 
 ### Fixed
+- Comments: what you type right after you pick a name from the @ list no
+  longer lands at the end of the comment, and **Reply** on a decision takes
+  what you type at once. The @ list opens upwards when there is no room below.
+- Home names the person who wrote a mention, not the one who began the thread,
+  and drops the mention once you have answered. It shows the commented text
+  without LaTeX commands, and **Show more** lists the rest in place.
+- Inside a project, the count on the Comments button shows what waits for you
+  (a mention you have not answered, a thread assigned to you, a decision you
+  can take), and all open threads when nothing does. **For me** in the Comments
+  panel is remembered per project.
+- A decision says that it is not a vote: one person's answer decides it, and it
+  can be changed later.
+- A notice no longer covers Problems, nor the line you type in the editor. A
+  comment's card in the editor no longer lies over an open menu.
+- The notice about an assistant's edits **while you were away** also names the
+  people who changed the project in that time.
 - A notice no longer lies over the buttons of an open dialog. While a dialog is
   open, notices are at the top of the window and the dialog makes room for them.
 - Accepting a suggestion changes the text it was made on, or nothing. When the
