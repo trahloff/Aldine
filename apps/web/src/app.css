@@ -1676,6 +1676,11 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
    count. Below 436px the gaps narrow: a 1024px window's pane is 420px. */
 .pane--preview { container-type: inline-size; }
 .pane__header.pdf-head { gap: var(--space-3); }
+/* Which document the preview shows, while that is not the main one. */
+.pdf-document { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-1) var(--space-3); font-size: var(--text-s); line-height: var(--lh-s); color: var(--text-2); border-bottom: 1px solid var(--hairline); }
+.pdf-document__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pdf-document__name strong { font-weight: 600; color: var(--text); }
+.pdf-document .btn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pdf-head__group { display: flex; align-items: center; gap: var(--space-0); }
 @container (max-width: 435px) {
   .pane--preview > .pane__header { gap: var(--space-2); padding: 0 var(--space-2); }

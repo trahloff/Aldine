@@ -9,7 +9,7 @@ import * as zotero from './zotero.js';
 import * as zoteroOAuth from './zotero-oauth.js';
 import { bibLoadState, addBibLoad, referenceTarget, paperBibFormat } from './bibload.js';
 import { runnerConfigured, runnerAllowed, mayRunIn, commandProblem, enqueue, queueProblem, jobView, lastJob, stopJob } from './runner.js';
-import { compileProject, compileStatus, synctexLookup, formatText, type FormatRefusal, forgetPdfUrls, compilerInfo, typesetsSettled, withBranchTypesetsClosed, isBranchClosed, stopTypeset, CompilerUnavailableError } from './compile.js';
+import { compileProject, compileStatus, documentPathProblem, synctexLookup, formatText, type FormatRefusal, forgetPdfUrls, compilerInfo, typesetsSettled, withBranchTypesetsClosed, isBranchClosed, stopTypeset, CompilerUnavailableError } from './compile.js';
 import * as usage from './usage.js';
 import { EDIT_ALLOWANCE_BYTES, storageRefusal, storageUsageFor, type StorageAction } from './storage.js';
 import * as remotes from './remotes.js';
@@ -2853,8 +2853,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // `reason` only decides whether the branch's other clients are told about
   // this run; it grants nothing and is not trusted for anything else.
   // `clean` (Typeset from scratch) deletes only generated files, so whoever
-  // may typeset may ask for it, under the same budget and gates.
-  app.post<{ Params: { id: string }; Body: { branch?: string; reason?: string; mode?: string; clean?: boolean } }>('/api/projects/:id/compile', async (req, reply) => {
+  // may typeset may ask for it, under the same budget and gates. So may they
+  // for `rootFile`, a document to typeset instead of the main one.
+  app.post<{ Params: { id: string }; Body: { branch?: string; reason?: string; mode?: string; clean?: boolean; rootFile?: unknown } }>('/api/projects/:id/compile', async (req, reply) => {
     const branch = req.body?.branch || 'main';
     const agent = req.body?.reason === 'agent';
     const user = reqUser(req);
@@ -2864,8 +2865,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       return reply.code(402).send({ ok: false, pdf: null, pdfUrl: null, log: '', errors: [], durationMs: 0, error: 'Monthly typeset limit reached — upgrade your plan for more compile time.', quotaExceeded: true });
     }
     // Refused before the budget so a typeset that cannot run spends none of it.
-    if (isBranchClosed(req.params.id, branch)) {
-      return reply.code(400).send({ ok: false, pdf: null, pdfUrl: null, log: '', errors: [], durationMs: 0, error: 'This branch is being deleted' });
+    const rootFile = req.body?.rootFile ?? undefined;
+    const refused = isBranchClosed(req.params.id, branch) ? 'This branch is being deleted' : rootFile === undefined ? null : documentPathProblem(rootFile);
+    if (refused) {
+      return reply.code(400).send({ ok: false, pdf: null, pdfUrl: null, log: '', errors: [], durationMs: 0, error: refused });
     }
     // optional per-client budget (public demo hardening) — checked before the
     // concurrency gate so a rejected request never holds a slot
@@ -2876,7 +2879,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       return reply.code(429).send({ ok: false, pdf: null, pdfUrl: null, log: '', errors: [], durationMs: 0, error: 'Too many typesets in flight — let the current ones finish' });
     }
     try {
-      const result = await compileProject(req.params.id, branch, { agent, draft: req.body?.mode === 'draft', clean: req.body?.clean === true });
+      const result = await compileProject(req.params.id, branch, { agent, draft: req.body?.mode === 'draft', clean: req.body?.clean === true, rootFile: rootFile as string | undefined });
       if (user) await usage.recordCompile(user.id, result.durationMs || 0);
       return result;
     } catch (err: any) {
@@ -2976,8 +2979,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // for every /api/projects/:id/* route, and this handler is an in-memory map
   // read — it must stay one (no disk stat, no compiler call, no git call), so
   // it cannot become a cheap amplification target.
-  app.get<{ Params: { id: string }; Querystring: Q }>('/api/projects/:id/compile-status', async (req) =>
-    compileStatus(req.params.id, req.query.branch || 'main'));
+  app.get<{ Params: { id: string }; Querystring: Q & { rootFile?: string } }>('/api/projects/:id/compile-status', async (req) =>
+    compileStatus(req.params.id, req.query.branch || 'main', typeof req.query.rootFile === 'string' ? req.query.rootFile : undefined));
 
   // per-user plan usage (compile-minutes this month) — for a billing/plan UI
   app.get('/api/usage', async (req, reply) => {
@@ -2989,6 +2992,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   app.post<{ Params: { id: string }; Body: Record<string, unknown> & { branch?: string } }>(
     '/api/projects/:id/synctex', async (req, reply) => {
       const { branch = 'main', ...payload } = req.body || {};
+      const refused = payload.rootFile === undefined ? null : documentPathProblem(payload.rootFile);
+      if (refused) return reply.code(400).send({ error: refused });
       const res = await synctexLookup(req.params.id, branch, payload);
       if (res.stale) return reply.code(409).send({ error: res.error });
       return res;
@@ -4494,7 +4499,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // ---------- AI error fix ----------
   app.get('/api/ai/status', async () => ({ configured: aiConfigured(), model: aiModel(), autoFix: aiAutoFix() }));
 
-  app.post<{ Params: { id: string }; Body: { branch?: string; errors?: Array<{ type: string; line: number | null; message: string; file?: string }>; log?: string } }>(
+  app.post<{ Params: { id: string }; Body: { branch?: string; errors?: Array<{ type: string; line: number | null; message: string; file?: string }>; log?: string; rootFile?: string } }>(
     '/api/projects/:id/ai/fix', async (req, reply) => {
       if (!aiConfigured()) return reply.code(400).send({ error: 'AI is not configured. Set an ANTHROPIC_API_KEY or OPENROUTER_API_KEY on the server to enable it.' });
       if (!(await aiLimiter.take(clientKey(req, reqUser(req)?.id)))) return reply.code(429).send({ error: 'AI rate limit reached — please slow down' });
@@ -4508,7 +4513,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         }
       }
       try {
-        const result = await diagnose({ rootFile: meta.rootFile, files, errors, log });
+        const result = await diagnose({ rootFile: files.find((f) => f.path === req.body?.rootFile)?.path ?? meta.rootFile, files, errors, log });
         return { ok: true, ...result };
       } catch (err: any) {
         return reply.code(502).send({ error: `AI request failed: ${err.message}` });

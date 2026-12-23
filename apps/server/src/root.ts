@@ -4,6 +4,8 @@ import { invalidRootFile } from './util.js';
 /** \documentclass or \begin{document} outside a `%` comment — a commented-out
  *  preamble in a snippet must not make it a root candidate. */
 const HAS_DOCUMENTCLASS = /^[^%\n]*\\documentclass\b/m;
+/** Whether a .tex file is a document of its own rather than a part of one. */
+export const isDocument = (text: string): boolean => HAS_DOCUMENTCLASS.test(text);
 const HAS_BEGIN_DOCUMENT = /^[^%\n]*\\begin\{document\}/m;
 // Journal templates open with comment banners well past 4 KB; scanning this
 // much of each .tex keeps the cost bounded on a 200 MB archive.
