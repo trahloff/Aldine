@@ -140,7 +140,8 @@ check(on(doc('word '.repeat(5000)), 'word', 2500).before.length === CONTEXT, 'th
     const lost = all.filter((a) => 'lost' in now.place(a)).length;
     const ms = (process.cpuUsage().user - t0) / 1000;
     check(lost === 500, `${what}: none of them has a place (got ${lost})`);
-    check(ms < 150, `${what}: all 500 answered after a letter typed in ${Math.round(ms)} ms (about 5 on an idle machine)`);
+    // Searching the file for each of them took 5,000 ms; a busy CI runner has needed 151 ms without it.
+    check(ms < 1000, `${what}: all 500 answered after a letter typed in ${Math.round(ms)} ms (about 5 on an idle machine)`);
   }
 }
 console.log('anchors: all assertions passed');
