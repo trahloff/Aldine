@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, ApiError, CompileResult, ImportedProject, ProjectDetail, TreeEntry, Comment, type DecisionChoice, type DecisionDraft, type Person, ReplaceResult, SearchMatch, localUser, accountIdentity, onSignedOut, setLocalName, type AuthUser } from '../api';
+import { api, type SinceVisit, type SinceComment, ApiError, CompileResult, ImportedProject, ProjectDetail, TreeEntry, Comment, type DecisionChoice, type DecisionDraft, type Person, ReplaceResult, SearchMatch, localUser, accountIdentity, onSignedOut, setLocalName, type AuthUser } from '../api';
 import { normalizeDeepLinkPath, resolveDeepLinkFile } from '../util/deepLink';
 import { lastInputWasPointer } from '../util/modality';
 import { useToast, useToastDismiss } from '../components/Toast';
@@ -48,6 +48,9 @@ import { useBranchSignal, type BranchPeer, type BranchSignalHandle, type BranchA
 import { autoTypesetDelay, shouldAdoptRun, AGENT_RUN_WATCHDOG_MS, FULL_AFTER_DRAFT_MS, cancelsArmedTypeset, type TypesetSource } from '../editor/autoTypeset';
 import RemoteSync from '../components/RemoteSync';
 import RemotePublish from '../components/RemotePublish';
+import { SinceDialog, SinceLine } from '../components/SinceVisit';
+import { useSinceVisit } from '../editor/useSinceVisit';
+import { hasNews, placeInText } from '../util/sinceVisit';
 import RemotePendingBanner from '../components/RemotePendingBanner';
 import { isRemoteProviderId, remoteDescriptor, type RemoteProviderId } from '../remotes';
 import CommentComposer, { type CommentDraft } from '../components/CommentComposer';
@@ -1367,6 +1370,28 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     setAgentReview(null);
   }, [id, branch, dismissToast]);
 
+  // ---- what others changed since this person last looked (docs/SINCE_LAST_VISIT.md) ----
+  const sinceVisit = useSinceVisit(id, branch, authEnabled && user ? (project ? !project.readOnly : null) : false);
+  const { firstLook, committed: sinceCommitted } = sinceVisit;
+  const [sinceOpen, setSinceOpen] = useState<SinceVisit | null>(null);
+  useEffect(() => () => setSinceOpen(null), [id, branch]);
+  const showSince = useCallback(async () => {
+    const s = await sinceVisit.refresh();
+    if (s && hasNews(s)) setSinceOpen(s);
+    else toast(s ? 'Nobody else has changed anything since you last looked' : 'Could not load what changed. Try again.', s ? 'info' : 'error');
+  }, [sinceVisit.refresh, toast]); // eslint-disable-line react-hooks/exhaustive-deps
+  const markSinceSeen = useCallback(async (s: SinceVisit) => {
+    setSinceOpen(null);
+    try {
+      await sinceVisit.markSeen(s);
+    } catch (err) {
+      toast(`Could not mark the changes as seen: ${err instanceof Error ? err.message : String(err)}`, 'error');
+      return;
+    }
+    // the assistant's edits in it need no second notice
+    if (s.assistants.length) void recordSeen(s.head, 'acknowledged');
+  }, [sinceVisit.markSeen, recordSeen, toast]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // The same prompt for whoever was not watching: Claude commits newer than
   // this person's last acknowledged visit, asked once per project+branch open.
   const awayCheckedRef = useRef('');
@@ -1392,6 +1417,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         // nothing is recorded, so the next open asks again. The server's
         // answer, not awareness: at mount no awareness has arrived yet.
         if (res.sessionActive || agentPresentRef.current) return;
+        // The line over the editor tells of the assistant's edits beside
+        // everyone else's: one notice, not two.
+        if (authEnabled && (await firstLook())?.assistants.length) return;
+        if (cancelled) return;
         const n = res.fileCount;
         // The dialog opens the newest commits only; a batch larger than that
         // says so here, and a scan that hit its ceiling reports a floor.
@@ -1414,7 +1443,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       } catch { /* history unavailable — no prompt */ }
     })();
     return () => { cancelled = true; };
-  }, [id, branch, authEnabled, toast, openAgentReview, recordSeen]);
+  }, [id, branch, authEnabled, toast, openAgentReview, recordSeen, firstLook]);
 
   /** A revert reached the files: the history, the tree and the preview follow. */
   const afterRevert = useCallback(async () => {
@@ -1794,7 +1823,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (typeset && !docRef.current && mainRef.current && typeset !== mainRef.current && !changingRoot.current) void loadProject();
   }, [compile.result, loadProject]);
   const onAgentWrite = useCallback(() => armAutoTypeset('agent'), [armAutoTypeset]);
-  const onCommitted = useCallback(() => { bumpHistory(); refreshUnseen(); }, [bumpHistory, refreshUnseen]);
+  const onCommitted = useCallback(() => { bumpHistory(); refreshUnseen(); sinceCommitted(); }, [bumpHistory, refreshUnseen, sinceCommitted]);
   const onAgent = useCallback((agent: BranchAgent | null) => setBranchAgent(agent ? { key: `${id}::${branch}`, agent } : null), [id, branch]);
   const onAgentTypesetStarted = useCallback(() => {
     // Auto-typeset off means the preview moves only when this person asks:
@@ -2112,6 +2141,14 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       onLost: (why) => toast(LOST[why], 'info'),
     }), 80));
   }, [branch, setParams, say, openFile, showLineInPdf, toast]);
+
+  const openSinceComment = (x: SinceComment) => {
+    setSinceOpen(null);
+    const c = comments.find((k) => k.id === x.id);
+    if (!c) { toast('That comment was deleted', 'info'); return; }
+    openCommentInReview(c.id);
+    revealComment(c, true);
+  };
 
   // Deep link (/p/:id?comment=<id>, the mention and assignment emails, Home's
   // For you): the thread opens in Review once this branch's comments load,
@@ -2690,6 +2727,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         ? [{ id: 'experimental-agent-off', group: 'View', title: 'Disable experimental agent edit highlights', setting: true, run: () => { safeStorage.set('aldine.experimental.agentPresence', '0'); location.reload(); } }]
         : [{ id: 'experimental-agent', group: 'View', title: 'Enable experimental agent edit highlights', setting: true, run: () => { safeStorage.set('aldine.experimental.agentPresence', '1'); location.reload(); } }]),
       { id: 'show-history', group: 'Git', title: 'Show history', keywords: 'versions checkpoints commits', icon: <IconHistory />, run: () => { setTab('history'); setSidebar(false); } },
+      ...(authEnabled && user ? [{ id: 'since-visit', group: 'Git', title: 'Show what others changed since you last looked', keywords: 'new changes away visit seen unread co-authors diff', icon: <IconHistory />, run: () => { void showSince(); } }] : []),
       { id: 'review-claude', group: 'Git', title: 'Review the assistant’s recent edits', keywords: 'agent ai assistant claude chatgpt session revert undo', icon: <IconSpark />, run: () => { void reviewClaudeEdits(); } },
       { id: 'commit', group: 'Git', title: 'Save a checkpoint…', keywords: 'history versions commit', icon: <IconBookmark />, run: () => { setTab('history'); setSidebar(false); setCommitFocusRequest((n) => n + 1); } },
       {
@@ -2781,7 +2819,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     // Someone here on a share link may not reconfigure the project: these would only be refused.
     if (authEnabled && project && !project.isMember) return cmds.filter((c) => !VISITOR_REFUSES.has(c.id) && !c.id.startsWith('engine-'));
     return cmds;
-  }, [pluginCommands, deleteWithUndo, files, activeFile, id, branch, auto, spellcheck, vim, toggleVim, changeMarks, toggleChangeMarks, doCompile, toggleAuto, jumpToPdf, jumpToSource, compile.result != null, compile.result?.pdfUrl, outputs, setEngine, setStopOnFirstError, project?.stopOnFirstError, setManualCommits, project?.manualCommits, project?.remote, project?.readOnly, project?.isOwner, project?.isMember, authEnabled, insertAtCursor, loadFiles, loadProject, toast, ignored, setIgnored, draftTypeset, startComment, keys.typeset, keys.jump, keys.comment, keys.search, openSearch, sidebarHidden, setSidebar, mode, paneMode, appearance, reviewClaudeEdits, onDeleted, identity, project?.rootFile, project?.canEdit, project?.role, previewing, phone, shown, formatDocument, asGuest, tourOn, typesetTargets, chooseDocument, otherDoc]);
+  }, [pluginCommands, deleteWithUndo, files, activeFile, id, branch, auto, spellcheck, vim, toggleVim, changeMarks, toggleChangeMarks, doCompile, toggleAuto, jumpToPdf, jumpToSource, compile.result != null, compile.result?.pdfUrl, outputs, setEngine, setStopOnFirstError, project?.stopOnFirstError, setManualCommits, project?.manualCommits, project?.remote, project?.readOnly, project?.isOwner, project?.isMember, authEnabled, insertAtCursor, loadFiles, loadProject, toast, ignored, setIgnored, draftTypeset, startComment, keys.typeset, keys.jump, keys.comment, keys.search, openSearch, sidebarHidden, setSidebar, mode, paneMode, appearance, reviewClaudeEdits, showSince, user, onDeleted, identity, project?.rootFile, project?.canEdit, project?.role, previewing, phone, shown, formatDocument, asGuest, tourOn, typesetTargets, chooseDocument, otherDoc]);
 
   // Before anything is typed: what was chosen here last, else the other open
   // files, then a few verbs. The open file is already on screen.
@@ -3371,6 +3409,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             : <>You can review this project: comment on it and suggest changes. To edit it, ask {project.ownerName || 'its owner'} for edit access.</>}</span>
         </div>
       )}
+      {sinceVisit.since && <SinceLine since={sinceVisit.since} branch={branch} onShow={() => { void showSince(); }} onSeen={() => { void markSinceSeen(sinceVisit.since!); }} />}
 
       <div className={`workspace${resizing ? ' workspace--resizing' : ''}`}>
         {!sidebarHidden && <div className="sidebar-scrim" onClick={() => setSidebarHidden(true)} aria-hidden="true" data-testid="sidebar-scrim" />}
@@ -4357,6 +4396,21 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       )}
       {connectOpen && <ConnectClaudeModal onClose={() => setConnectOpen(false)} />}
 
+      {sinceOpen && (
+        <SinceDialog
+          projectId={id}
+          branch={branch}
+          since={sinceOpen}
+          manual={!!project.manualCommits}
+          onClose={() => setSinceOpen(null)}
+          onSeen={() => { void markSinceSeen(sinceOpen); }}
+          onJump={(file, at) => { setSinceOpen(null); if (phone) setSidebarHidden(true); revealRef.current('editor'); jumpToLine((text) => placeInText(text, at), file); }}
+          onOpen={(file) => { setSinceOpen(null); if (phone) setSidebarHidden(true); revealRef.current('editor'); openFile(file); }}
+          onComment={openSinceComment}
+          onHistory={() => { setSinceOpen(null); setTab('history'); setSidebar(false); }}
+          onReviewAssistant={() => { setSinceOpen(null); void reviewClaudeEdits(); }}
+        />
+      )}
       {agentReview && (
         <Modal onClose={() => setAgentReview(null)} label="Review the assistant’s edits" size="l" testId="agent-review-modal">
           <div>

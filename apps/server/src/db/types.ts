@@ -354,6 +354,11 @@ export interface RefreshTokenRecord {
  * branch). `promptedHead` is the head of the last prompt raised for them:
  * a second sighting of the identical batch acknowledges it, so an ignored
  * prompt appears twice and never again.
+ *
+ * Under `since:<branch>` (no branch can be called that) the row is the
+ * person's "last looked" mark instead (since.ts): everything up to `head`,
+ * and every comment up to `at`, has been looked at. A release that does not
+ * know these rows never reads them.
  */
 export interface ProjectVisit {
   userId: string;
@@ -598,6 +603,12 @@ export interface DataStore {
   setProjectVisit(v: ProjectVisit): Promise<void>;
   /** Purge a project's marks; called when the project itself is deleted. */
   deleteProjectVisits(projectId: string): Promise<void>;
+  /** The accounts with a mark in the project. */
+  listProjectVisitors(projectId: string): Promise<string[]>;
+  /** Remove one person's marks in the project: their access ended. */
+  deleteProjectVisitsOf(userId: string, projectId: string): Promise<void>;
+  /** Remove everyone's row under exactly this `branch` key. */
+  deleteProjectVisitsAt(projectId: string, branch: string): Promise<void>;
 
   // project list: each person's opens and removals
   listProjectOpens(userId: string): Promise<ProjectOpen[]>;

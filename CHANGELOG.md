@@ -8,6 +8,17 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ## [Unreleased]
 
 ### Added
+- What changed since you last looked: when you come back to a project that
+  others changed, a line over the editor says so, for example "3 changes by
+  Ada and an assistant since Tuesday". **Show changes** lists them file by
+  file with who, when and the changed words, each with a button to its place
+  in the text, and the new comments and decisions. **Mark as seen** takes the
+  line away; until then it comes back after a reload and on your other
+  devices, and a tab you opened for a second or left in the background hides
+  nothing. Your own edits never bring it up, and nobody else can see when you
+  last looked. It needs accounts. Assistants ask the same with the new
+  read-only tool `changes_since`
+  ([docs/SINCE_LAST_VISIT.md](docs/SINCE_LAST_VISIT.md)).
 - Decisions: an assistant (or a person) can put a question to the project's
   people that needs their judgement, with why it matters, two to four options
   and what follows from each, and what waits on the answer. Open ones are at
@@ -79,6 +90,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   that commits by hand, a file with uncommitted changes waits for your Pull.
 
 ### Fixed
+- Typesetting the changes since a version that is not in the branch's history
+  now says so, as it was meant to. Aldine took every version for part of it.
 - When a branch is deleted while someone has it open, and a new one gets its
   name, the old text no longer ends up in the new branch. The open page says
   that the branch no longer exists, offers what was not saved as a download,

@@ -69,6 +69,7 @@ import { ADDRESS_LINK_ID, LINK_ID_RE, isGuestId, LINK_TOKEN_RE, MAX_ACTIVE_LINKS
 import { noteActivity, registerAdminRoutes } from './admin.js';
 import { registerAccountRoutes, endSockets } from './account.js';
 import { cleanGuestName, clearGuestCookie, guestCookie, guestCookieWithout, guestDisplayName, guestEntry, guestFromRequest, guestRenewal, newGuestId } from './guest.js';
+import { fileDiff, forgetBranchMarks, markLooked, pruneMarks, sinceVisit } from './since.js';
 import { loginLimiter, registerLimiter, signInBackoff, confirmResendLimiter, addressLimiter, aiLimiter, refLimiter, visitLimiter, guestJoinLimiter, guestLinkLimiter, compileGate, compileLimiter, formatLimiter, runnerLimiter, templateRepoLimiter, searchLimiter, replaceLimiter, copyLimiter, inviteLimiter, shareLimiter, shareBurst, clientKey } from './ratelimit.js';
 import { invitationMail, newInvitationId, inviteExpiry, stateOf, recipientKeys, isOrcidId, isEmailAddress, normalizeEntry, INVITE_ID_RE, type InviteReport } from './invites.js';
 import { searchProject, replaceInProject, SearchError, type ReplaceBody } from './search.js';
@@ -289,7 +290,7 @@ async function requireMember(req: any, reply: any, action: string): Promise<stor
 const VIEWER_WRITES = new Set([
   '/api/projects/:id/compile', '/api/projects/:id/synctex', '/api/projects/:id/submission', '/api/projects/:id/changes-pdf',
   '/api/projects/:id/opened', '/api/projects/:id/listing', '/api/projects/:id/copy', '/api/projects/:id/tags',
-  '/api/projects/:id/agent-activity/seen',
+  '/api/projects/:id/agent-activity/seen', '/api/projects/:id/since-visit/seen',
 ]);
 /** Not held back by a pull: a typeset waits for it itself, where a stop
  *  reaches it, and the other two read and write no file. */
@@ -1316,6 +1317,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   const recheckSessions = (projectId: string) => {
     closeProjectConnections(projectId);
     publishProjectEvent({ type: 'access-changed', projectId });
+    void store.readMeta(projectId).then(pruneMarks).catch((err) => console.error(`[aldine] removing the marks of people without access to ${projectId} failed`, err?.message || err));
   };
   /** `links` with every active one revoked at `at`. */
   const revokeAll = (links: ShareLink[], at: string) => links.map((l) => (l.revokedAt ? l : { ...l, revokedAt: at }));
@@ -3178,6 +3180,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     forgetPdfUrls(req.params.id, name);
     forgetBranch(req.params.id, name);
     await keepDecisions(req.params.id, name);
+    await forgetBranchMarks(req.params.id, name);
     await store.resetProjectOpenBranch(req.params.id, name);
     return { ok: true };
   });
@@ -3402,6 +3405,49 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       });
       return { ok: true, stored: true, acknowledged: acknowledge };
     });
+
+  // What others changed since this person last looked (since.ts,
+  // docs/SINCE_LAST_VISIT.md). The mark is theirs alone: no route tells anyone
+  // else about it, and an access token, which others may hold, gets nothing.
+  // A GET never moves it.
+  const NO_LOOKER = 'Aldine keeps when you last looked for signed-in people only';
+  const looker = (req: any): auth.PublicUser | null => (auth.AUTH_ENABLED && !req._tokenScope && !reqUser(req)?.guest ? reqUser(req) : null);
+  app.get<{ Params: { id: string }; Querystring: Q }>('/api/projects/:id/since-visit', async (req, reply) => {
+    const branch = req.query.branch || 'main';
+    if (!BRANCH_RE.test(branch) || branch.includes('..')) return reply.code(400).send({ error: 'invalid branch name' });
+    const user = looker(req);
+    if (!user) return reply.code(403).send({ error: NO_LOOKER });
+    if (!(await visitLimiter.take(clientKey(req, user.id)))) return reply.code(429).send({ error: 'Rate limit reached — please slow down' });
+    if (!(await gitops.branchHead(req.params.id, branch))) return reply.code(404).send({ error: 'Project or branch not found' });
+    const { changes: _, ...seen } = await sinceVisit(req.params.id, branch, user);
+    return seen;
+  });
+
+  // One file of that answer, compared between its two commits.
+  app.get<{ Params: { id: string }; Querystring: Q & { base?: string; head?: string; from?: string } }>('/api/projects/:id/since-visit/file', async (req, reply) => {
+    const { path: rel, from, base, head } = req.query;
+    if (!looker(req)) return reply.code(403).send({ error: NO_LOOKER });
+    if ([base, head].some((h) => typeof h !== 'string' || !/^[0-9a-f]{40}$/.test(h))) return reply.code(400).send({ error: 'base and head are full commit ids' });
+    if (typeof rel !== 'string' || !rel || (from !== undefined && typeof from !== 'string')) return reply.code(400).send({ error: NOT_AN_ENTRY });
+    if (isHiddenPath(rel) || (from && isHiddenPath(from))) return reply.code(403).send({ error: 'forbidden path' });
+    try { return await fileDiff(req.params.id, base!, head!, rel, from); }
+    catch { return reply.code(404).send({ error: 'That version is no longer in this project' }); }
+  });
+
+  // `head` and `asOf` as the answer gave them: what came later stays unseen.
+  // Without them the person has watched the branch until now.
+  app.post<{ Params: { id: string }; Body: { branch?: unknown; head?: unknown; asOf?: unknown } }>('/api/projects/:id/since-visit/seen', async (req, reply) => {
+    const { branch = 'main', head, asOf } = req.body || {};
+    if (typeof branch !== 'string' || !BRANCH_RE.test(branch) || branch.includes('..')) return reply.code(400).send({ error: 'invalid branch name' });
+    const user = looker(req);
+    if (!user) return reply.code(403).send({ error: NO_LOOKER });
+    if (!(await visitLimiter.take(clientKey(req, user.id)))) return reply.code(429).send({ error: 'Rate limit reached — please slow down' });
+    const given = head !== undefined || asOf !== undefined;
+    if (given && (typeof head !== 'string' || !/^[0-9a-f]{40}$/.test(head) || typeof asOf !== 'string' || Number.isNaN(Date.parse(asOf)))) {
+      return reply.code(400).send({ error: 'head and asOf come together, as since-visit returned them' });
+    }
+    return { ok: true, stored: await markLooked(req.params.id, branch, user.id, given ? { head: head as string, asOf: asOf as string } : null) };
+  });
 
   // `keepConflicts`: a conflicted merge commits with both versions marked in
   // each file instead of stopping — only into a branch other than main, where

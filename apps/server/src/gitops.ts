@@ -410,7 +410,7 @@ function byIntent(paths: Map<string, string>): Array<{ message: string; paths: s
   return [...groups].map(([message, ps]) => ({ message, paths: ps }));
 }
 
-const authorEmail = (author: string) => `${author.toLowerCase().replace(/[^a-z0-9]+/g, '.')}@aldine.local`;
+export const authorEmail = (author: string) => `${author.toLowerCase().replace(/[^a-z0-9]+/g, '.')}@aldine.local`;
 
 /** Who a commit is by: a display name, or a name with the account's own
  *  commit email (auth.cleanCommitEmail vetted it). History, session review
@@ -851,7 +851,7 @@ export interface LogEntry {
 }
 
 /** Co-authored-by values, one per unit separator (a name cannot hold one). */
-const COAUTHOR_FORMAT = '%(trailers:key=Co-authored-by,valueonly,separator=%x1F)';
+export const COAUTHOR_FORMAT = '%(trailers:key=Co-authored-by,valueonly,separator=%x1F)';
 function coAuthorsOf(raw: string, author: string): string[] {
   const names = raw.split('\x1f').map((v) => v.replace(/<[^>]*>\s*$/, '').trim()).filter((n) => n && n !== author);
   return [...new Set(names)];
@@ -1012,7 +1012,44 @@ export async function lastChanges(id: string, branch: string, paths: string[]): 
 /** Whether commit `a` is `b` or an ancestor of it; false for bad hashes. */
 export async function isAncestor(id: string, a: string, b: string): Promise<boolean> {
   if (!/^[0-9a-f]{40}$/.test(a) || !/^[0-9a-f]{40}$/.test(b)) return false;
-  return git(repoDir(id)).raw(['merge-base', '--is-ancestor', a, b]).then(() => true, () => false);
+  // Not `merge-base --is-ancestor`: its "no" is exit 1 with an empty stderr,
+  // which simple-git resolves like a "yes". Not `rev-list a ^b` either: it
+  // stops early when a commit is dated before its parents.
+  return git(repoDir(id)).raw(['merge-base', a, b]).then((s) => s.trim() === a, () => false);
+}
+
+export interface DatedCommit { hash: string; date: string }
+const dated = (raw: string): DatedCommit | null => {
+  const [hash, date] = raw.trim().split(' ');
+  return /^[0-9a-f]{40}$/.test(hash) && date ? { hash, date } : null;
+};
+
+/** The commit a full or shortened hash names; null when there is none, or several. */
+export async function findCommit(id: string, hash: string): Promise<DatedCommit | null> {
+  if (!/^[0-9a-f]{7,40}$/.test(hash)) return null;
+  return git(repoDir(id)).raw(['log', '-1', '--format=%H %cI', `${hash}^{commit}`, '--']).then(dated, () => null);
+}
+
+/** The newest commit on `branch` an assistant made through `client` ('' for a
+ *  token that names none) for `requester`, among the last LAST_CHANGE_SCAN. */
+export async function lastAgentCommit(id: string, branch: string, by: { client: string; requester: string }): Promise<DatedCommit | null> {
+  if (!BRANCH_RE.test(branch) || branch.includes('..')) return null;
+  const raw = await git(repoDir(id)).raw(['log', `refs/heads/${branch}`, `--max-count=${LAST_CHANGE_SCAN}`, `--format=%H %cI%x00%an%x00${REQUESTER_FORMAT}%x00${CLIENT_FORMAT}%x00`, '--']);
+  const f = raw.split('\0');
+  for (let i = 0; i + 3 < f.length; i += 4) {
+    if (isAgentAuthor(f[i + 1]) && f[i + 2].trim() === by.requester && clientOf(f[i + 3], f[i + 1]) === by.client) return dated(f[i]);
+  }
+  return null;
+}
+
+/** The branch as it was at `iso`: its newest commit then, or its `first` one when it is younger. */
+export async function commitBefore(id: string, branch: string, iso: string): Promise<(DatedCommit & { first?: true }) | null> {
+  if (!BRANCH_RE.test(branch) || branch.includes('..')) return null;
+  const g = git(repoDir(id));
+  const then = dated(await g.raw(['log', '-1', '--first-parent', '--format=%H %cI', `--before=${iso}`, `refs/heads/${branch}`, '--']));
+  if (then) return then;
+  const root = dated((await g.raw(['log', '--first-parent', '--max-parents=0', '--format=%H %cI', `refs/heads/${branch}`, '--'])).trim().split('\n').pop() ?? '');
+  return root && { ...root, first: true };
 }
 
 /** A commit's first parent, '' for a root commit or a bad hash. */
@@ -1047,7 +1084,7 @@ export const AGENT_COMMIT_AUTHOR = 'Assistant';
 export const LEGACY_AGENT_COMMIT_AUTHOR = 'Claude';
 export const isAgentAuthor = (author: string | undefined): boolean => author === AGENT_COMMIT_AUTHOR || author === LEGACY_AGENT_COMMIT_AUTHOR;
 
-const AUTOSAVE_SUBJECT = /^aldine: autosave( on shutdown)?$/;
+export const AUTOSAVE_SUBJECT = /^aldine: autosave( on shutdown)?$/;
 /** search.ts replaceCommitMessage: commits only the files it changed. */
 const REPLACE_SUBJECT = /^(Replace|Delete) (".*"|\/.*\/) (with ".*" )?in .+$/;
 /** Commits read per `git log` while looking for the baseline. */
@@ -1200,11 +1237,11 @@ export function agentClientName(client: string | null | undefined): string {
 }
 
 /** The %(trailers) placeholder that reads the requester back, '' when absent. */
-const REQUESTER_FORMAT = `%(trailers:key=${AGENT_REQUESTER_TRAILER},valueonly,separator=%x2C )`;
+export const REQUESTER_FORMAT = `%(trailers:key=${AGENT_REQUESTER_TRAILER},valueonly,separator=%x2C )`;
 /** The client back, '' when absent. A message can end up with two such lines
  *  only by hand; the first is the one Aldine wrote. */
-const CLIENT_FORMAT = `%(trailers:key=${AGENT_CLIENT_TRAILER},valueonly,separator=%x1F)`;
-const clientOf = (raw: string, author: string): string => (isAgentAuthor(author) ? agentClientName(raw.split('\x1f')[0]) : '');
+export const CLIENT_FORMAT = `%(trailers:key=${AGENT_CLIENT_TRAILER},valueonly,separator=%x1F)`;
+export const clientOf = (raw: string, author: string): string => (isAgentAuthor(author) ? agentClientName(raw.split('\x1f')[0]) : '');
 /** Commits walked per answer. Past this the counts are a floor
  *  (`truncated`), which is the honest reading of "Claude wrote 300 commits". */
 const AGENT_SCAN_LIMIT = 500;
