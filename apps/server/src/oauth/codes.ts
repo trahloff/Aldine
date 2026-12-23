@@ -97,6 +97,34 @@ export function discardCodesForUser(userId: string): void {
   for (const [k, v] of codes) if (v.userId === userId) codes.delete(k);
 }
 
+/** When each user's credentials were last revoked, for the reason
+ *  removedClients is kept; `running` counts revocations not finished, and
+ *  `nth` is the last finished one's place among all of them. */
+const revokedUsers = new Map<string, { at: number; nth: number; running: number }>();
+let revocations = 0;
+/** How many revocations have finished: what userRevokedSince counts from. */
+export const revocationsSoFar = (): number => revocations;
+
+/**
+ * Runs `revoke`, which ends every credential of the user in the store. On
+ * Postgres a row committed while its statement runs is not in what the
+ * statement sees, so whoever mints asks userRevokedSince afterwards.
+ */
+export async function whileRevoking(userId: string, revoke: () => Promise<void>): Promise<void> {
+  for (const [k, r] of revokedUsers) if (!r.running && Date.now() - r.at > CODE_TTL_MS) revokedUsers.delete(k);
+  const r = revokedUsers.get(userId) ?? { at: 0, nth: 0, running: 0 };
+  revokedUsers.set(userId, r);
+  r.running++;
+  discardCodesForUser(userId);
+  try { await revoke(); } finally { r.running--; r.at = Date.now(); r.nth = ++revocations; }
+}
+
+/** Whether the user's credentials are being revoked, or were after `since` (a revocationsSoFar() value). */
+export function userRevokedSince(userId: string, since: number): boolean {
+  const r = revokedUsers.get(userId);
+  return !!r && (r.running > 0 || r.nth > since);
+}
+
 /** When an administrator removed each client, kept for one code lifetime:
  *  an exchange that began before the removal and mints after it has to learn
  *  of it (clientRemovedSince). Per process, like the codes themselves. */
@@ -124,4 +152,5 @@ export function clientRemovedSince(clientId: string, since: number): boolean {
 export function resetCodesForTests(): void {
   codes.clear();
   removedClients.clear();
+  revokedUsers.clear();
 }

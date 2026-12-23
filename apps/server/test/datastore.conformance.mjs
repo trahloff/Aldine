@@ -120,6 +120,83 @@ async function runRecordWrites(label, env) {
   await Promise.all([projects.softDeleteProject(p), projects.updateMeta(p, (m) => ({ ...m, name: 'Q' }))]);
   const m = await s.readMeta(p);
   eq([m.share.collaborators, m.share.links[0].revokedAt, m.name, typeof m.deletedAt], [[], 'now', 'Q', 'string'], `${label}: a removed member, a revoked link and a new name stay when the project is restored or trashed at once`);
+  /** Runs `other` once, right before or after the store's next `method`. */
+  const at = (when, method, other) => {
+    const own = Object.hasOwn(s, method) ? s[method] : null;
+    const back = () => { if (own) s[method] = own; else delete s[method]; };
+    s[method] = async (...args) => {
+      back();
+      if (when === 'before') await other();
+      const v = await s[method](...args);
+      if (when === 'after') await other();
+      return v;
+    };
+    return back;
+  };
+  const outcome = (promise) => promise.then(() => 'ok', (err) => err.message);
+  const LINK = 'This reset link is invalid or has expired';
+
+  // A sign-in that checked the old password stores its session after the change ended them all.
+  {
+    let sid;
+    const { hash } = await auth.passwordSignIn(email, 'newer-password');
+    const create = Object.getPrototypeOf(s).createSession;
+    let changed;
+    s.createSession = async (...args) => { delete s.createSession; [sid] = args; changed = await auth.changePassword(id, 'newer-password', 'password-3'); return create.apply(s, args); };
+    eq(await outcome(auth.createSession(id, undefined, undefined, hash)), 'Incorrect email or password', `${label}: a sign-in with the old password beside a password change is refused`);
+    eq(await s.getSession(sid), null, `${label}: and leaves no session`);
+    check(await auth.verifyToken(await auth.createSession(id, undefined, undefined, changed.hash)), `${label}: whoever changed it stays signed in`);
+  }
+
+  // Reset links beside a password change, and one link used twice.
+  {
+    const link = async () => (await auth.requestReset(email)).token;
+    let token = await link();
+    at('after', 'getReset', () => auth.changePassword(id, 'password-3', 'password-4'));
+    eq(await outcome(auth.resetPassword(token, 'from-link')), LINK, `${label}: a password changed after the link was looked up stays`);
+    token = await link();
+    at('before', 'deleteReset', () => auth.changePassword(id, 'password-4', 'password-5'));
+    eq(await outcome(auth.resetPassword(token, 'from-link')), LINK, `${label}: one changed while the link's password was hashed stays`);
+    token = await link();
+    at('before', 'updateUser', () => auth.changePassword(id, 'password-5', 'password-6'));
+    eq(await outcome(auth.resetPassword(token, 'from-link')), LINK, `${label}: and one changed right before the link's is stored`);
+    await auth.login(email, 'password-6');
+    token = await link();
+    const twice = await Promise.all(['twice-one', 'twice-two'].map((pw) => outcome(auth.resetPassword(token, pw))));
+    eq(twice.sort(), [LINK, 'ok'].sort(), `${label}: a link used twice at once works once`);
+    const [a, b] = [await link(), await link()];
+    const two = await Promise.all([outcome(auth.resetPassword(a, 'link-one1')), outcome(auth.resetPassword(b, 'link-two2'))]);
+    eq(two.filter((r) => r === 'ok').length, 1, `${label}: so do two links used at once`);
+  }
+
+  // The address is confirmed while a new link for it is made.
+  {
+    const mail = `rwc-${uniq()}@example.com`;
+    const fresh = await auth.register(mail, 'password123', 'Bea');
+    const undo = ['setEmailPending', 'updateUser'].map((m) => at('before', m, async () => { undo.forEach((f) => f()); await s.setEmailPending(fresh.id, null); }));
+    eq(await auth.reissueConfirmation(fresh.id), null, `${label}: no new link for an address confirmed meanwhile`);
+    undo.forEach((f) => f());
+    eq((await s.getUser(fresh.id)).emailPending, undefined, `${label}: and it stays confirmed`);
+  }
+
+  // The trash sweep beside a restore: whichever comes first is final.
+  {
+    const old = { name: 'P', rootFile: 'main.tex', engine: 'pdf', createdAt: '2026-01-01T00:00:00.000Z', deletedAt: '2026-01-02T00:00:00.000Z' };
+    const [kept, gone] = [`rk${uniq()}`, `rg${uniq()}`];
+    await s.writeMeta({ ...old, id: kept });
+    at('after', 'listMeta', () => projects.restoreProject(kept));
+    check(!(await projects.purgeExpiredTrash(30)).includes(kept), `${label}: the sweep passes over a project restored since it looked`);
+    eq((await s.readMeta(kept))?.deletedAt, undefined, `${label}: which is still there`);
+    await s.writeMeta({ ...old, id: gone });
+    let restored;
+    check((await projects.purgeExpiredTrash(30, async (m) => { if (m.id === gone) restored = await outcome(projects.restoreProject(gone)); })).includes(gone), `${label}: an expired one is removed`);
+    eq([restored, await s.readMeta(gone)], ['project not found', null], `${label}: and a restore that comes too late is refused, not answered with ok`);
+    await s.writeMeta({ ...old, id: gone });
+    await projects.claimForPurge(gone);
+    await projects.softDeleteProject(gone);
+    check((await projects.purgeExpiredTrash(30)).includes(gone), `${label}: a removal cut short is finished by the next sweep`);
+    await s.deleteMeta(kept);
+  }
   await closeDb();
   for (const k of Object.keys(env)) delete process.env[k];
   fs.rmSync(dir, { recursive: true, force: true });
@@ -392,7 +469,7 @@ async function runSuite(store, label) {
   const token = `tok-${t}`;
   await store.createReset(token, user.id, exp);
   eq(await store.getReset(token), { userId: user.id, exp }, `${label}: getReset`);
-  await store.deleteReset(token);
+  eq(await Promise.all([store.deleteReset(token), store.deleteReset(token)]).then((r) => r.sort()), [false, true], `${label}: deleteReset is true once`);
   check((await store.getReset(token)) === null, `${label}: deleteReset`);
   await store.createReset(`tokA-${t}`, user.id, exp);
   await store.createReset(`tokB-${t}`, user.id, exp);

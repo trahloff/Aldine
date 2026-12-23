@@ -422,7 +422,7 @@ export class PgStore implements DataStore {
     const { rows } = await this.pool.query(`SELECT user_id, exp FROM resets WHERE token = ANY($1::text[]) ORDER BY token = $2 DESC LIMIT 1`, [lookupKeys(token), storedSecret(token)]);
     return rows[0] ? { userId: rows[0].user_id as string, exp: Number(rows[0].exp) } : null;
   }
-  async deleteReset(token: string) { await this.pool.query(`DELETE FROM resets WHERE token = ANY($1::text[])`, [lookupKeys(token)]); }
+  async deleteReset(token: string) { return (await this.pool.query(`DELETE FROM resets WHERE token = ANY($1::text[]) RETURNING token`, [lookupKeys(token)])).rows.length > 0; }
   async deleteResetsForUser(userId: string) { await this.pool.query(`DELETE FROM resets WHERE user_id=$1`, [userId]); }
 
   async sealLegacySecrets(): Promise<number> {

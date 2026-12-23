@@ -243,6 +243,18 @@ const ada = await signUp('ada@example.com');
   eq(res.statusCode, 403, 'an access token cannot list or connect sign-in methods');
 }
 
+// ---- the password changes while a connect is at the provider ----
+{
+  const kim = await signUp('kim@example.com');
+  mock.addPersona({ code: 'kim', sub: 'kim-1', claims: { name: 'Kim', email: 'kim.idp@example.org', email_verified: true, groups: ['aldine'] } });
+  const s = db();
+  s.createSignInLink = async (...args) => { delete s.createSignInLink; await auth.changePassword(kim.id, 'password123', 'password456'); return s.createSignInLink(...args); };
+  const res = await connect(kim.sid, 'kim');
+  eq([res.statusCode, await db().listSignInLinks(kim.id)], [409, []], 'a session the change ended connects nothing');
+  const pw = await inject('POST', '/api/auth/login', null, { email: 'kim@example.com', password: 'password456' });
+  eq((await connect(cookieValue(pw, 'aldine_session'), 'kim')).statusCode, 302, 'signed in again, it connects');
+}
+
 // ---- deleting the account removes its links ----
 {
   const jo = await signUp('jo@example.com');

@@ -497,7 +497,7 @@ export class SqliteStore implements DataStore {
     }
     return null;
   }
-  async deleteReset(token: string) { for (const key of lookupKeys(token)) this.run(`DELETE FROM resets WHERE token=?1`, key); }
+  async deleteReset(token: string) { return lookupKeys(token).filter((key) => this.run(`DELETE FROM resets WHERE token=?1`, key) > 0).length > 0; }
   async deleteResetsForUser(userId: string) { this.run(`DELETE FROM resets WHERE user_id=?1`, userId); }
 
   async sealLegacySecrets(): Promise<number> {

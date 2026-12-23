@@ -40,6 +40,18 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   for example because Postgres restarts. The save under way fails with an error
   and the next one uses a new connection.
 - Deleting a project for good also deletes its review comments.
+- A project restored from the trash stays, also when it is restored at the
+  moment the trash is emptied or someone chooses "Delete forever".
+- A password change ends everything that was signed in with the old password,
+  including a sign-in, access token, assistant connection or sign-in
+  provider that was being set up at that moment. The person who changes it
+  stays signed in, as before.
+- A reset link works once, and no longer replaces a password that was changed
+  while the link was being used.
+- Linking another Zotero library during a sync leaves the new library in the
+  file. An address confirmed while a new link was requested stays confirmed.
+  Changing the share link no longer drops someone who accepted an invitation
+  at the same moment.
 - A suggestion whose thread could not be marked resolved is no longer applied
   a second time by the next Accept.
 - A version in History no longer shows a file as empty when Aldine saved it at

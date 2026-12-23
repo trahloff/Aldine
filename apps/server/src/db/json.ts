@@ -453,6 +453,7 @@ export class JsonStore implements DataStore {
     const r = this.resets(); let changed = false;
     for (const k of lookupKeys(token)) if (Object.hasOwn(r, k)) { delete r[k]; changed = true; }
     if (changed) this.write(this.resetsPath, r);
+    return changed;
   }
   async deleteResetsForUser(userId: string) {
     const r = this.resets(); let changed = false;

@@ -320,11 +320,34 @@ export async function deleteProject(id: string): Promise<void> {
 
 /** Move a project to trash: data stays on disk, listings hide it, purge collects it later. */
 export async function softDeleteProject(id: string): Promise<void> {
-  await updateMeta(id, (m) => ({ ...m, deletedAt: new Date().toISOString() }));
+  await updateMeta(id, (m) => (beingPurged(m) ? null : { ...m, deletedAt: new Date().toISOString() }));
 }
 
+/** Throws 'project not found' once its removal has begun (claimForPurge). */
 export async function restoreProject(id: string): Promise<ProjectMeta> {
-  return updateMeta(id, ({ deletedAt: _, ...m }) => m);
+  return updateMeta(id, (m) => {
+    if (beingPurged(m)) throw new Error('project not found');
+    const { deletedAt: _, ...rest } = m;
+    return rest;
+  });
+}
+
+/** The `deletedAt` of a project whose removal has begun: files may be gone,
+ *  so it can no longer be restored. Older than any trash period, so the next
+ *  sweep, on whichever server, finishes a removal that was cut short. */
+const PURGING = new Date(0).toISOString();
+export const beingPurged = (m: Pick<ProjectMeta, 'deletedAt'>): boolean => m.deletedAt === PURGING;
+
+/** Ends the chance to restore a trashed project, in one step with the check
+ *  that it is still in the trash (and `due`): a restore came before, and the
+ *  project stays, or it is refused. Null when the project stays. */
+export async function claimForPurge(id: string, due: (deletedAt: string) => boolean = () => true): Promise<ProjectMeta | null> {
+  let claimed = false;
+  const m = await db().updateMeta(id, (raw) => {
+    claimed = !!raw.deletedAt && due(raw.deletedAt);
+    return claimed ? { ...raw, deletedAt: PURGING } : null;
+  });
+  return m && claimed ? normalizeMeta(m) : null;
 }
 
 /** Hard-delete trashed projects older than `days`. Returns the ids purged.
@@ -333,8 +356,11 @@ export async function purgeExpiredTrash(days: number, beforeDelete?: (meta: Proj
   const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
   const purged: string[] = [];
   for (const m of await listProjects()) {
-    if (m.deletedAt && Date.parse(m.deletedAt) < cutoff) {
-      if (beforeDelete) await beforeDelete(m).catch((err) => console.error(`[aldine] trash purge: remote clean-up of ${m.id} failed`, err?.message || err));
+    const due = (deletedAt: string) => Date.parse(deletedAt) < cutoff;
+    if (m.deletedAt && due(m.deletedAt)) {
+      const claimed = await claimForPurge(m.id, due);
+      if (!claimed) continue;
+      if (beforeDelete) await beforeDelete(claimed).catch((err) => console.error(`[aldine] trash purge: remote clean-up of ${m.id} failed`, err?.message || err));
       await deleteProject(m.id);
       purged.push(m.id);
     }
