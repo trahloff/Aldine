@@ -54,10 +54,12 @@ const until = async (what, fn) => {
   }
 };
 const all = [];
+/** A tab ended while it reconnects: ws reports that as an error, and by then nobody else listens. */
+class Socket extends WS { constructor(...a) { super(...a); this.on('error', () => {}); } }
 function tab(name, typed = '') {
   const document = new Y.Doc();
   if (typed) document.getText('content').insert(0, typed);
-  const socket = new HocuspocusProviderWebsocket({ url: `ws://127.0.0.1:${wsServer.address().port}/collab`, WebSocketPolyfill: WS, delay: 50, minDelay: 50, maxDelay: 100, jitter: false });
+  const socket = new HocuspocusProviderWebsocket({ url: `ws://127.0.0.1:${wsServer.address().port}/collab`, WebSocketPolyfill: Socket, delay: 50, minDelay: 50, maxDelay: 100, jitter: false });
   const provider = new HocuspocusProvider({ websocketProvider: socket, name, document });
   const t = { provider, socket, text: document.getText('content'), reasons: [], end() { provider.destroy(); socket.destroy(); } };
   provider.on('close', ({ event }) => t.reasons.push(String(event.reason)));
