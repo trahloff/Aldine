@@ -100,6 +100,13 @@ describe('when the mark moves', () => {
     expect(s.marks).toEqual([seen]);
     expect(s.shown).toBeNull();
   });
+  it('an answer that a later look replaced is told apart from none', async () => {
+    const { w } = setup(news);
+    const first = w.use();
+    const second = w.refresh();
+    expect(await first).toBeUndefined();
+    expect(await second).toBe(news);
+  });
   it('a page left before the answer came moves nothing', async () => {
     const { s, w } = setup(base);
     const p = w.use();

@@ -38,7 +38,7 @@ export function useSinceVisit(id: string, branch: string, on: boolean | null) {
     const use = () => {
       if (!present()) return;
       used = Date.now();
-      void w.use()?.then((s) => mine?.settle(hasNews(s) ? s : null));
+      void w.use()?.then((s) => { if (s !== undefined) mine?.settle(hasNews(s) ? s : null); });
     };
     // moving a pointer fires all the time
     const often = () => { if (Date.now() - used > 1000) use(); };

@@ -128,12 +128,13 @@ export function createSinceWatch({ ask, mark, show, now = Date.now }: WatchDeps)
   let stopped = false;
 
   const write = (seen: { head: string; asOf: string } | null) => { marked = now(); landed = false; return mark(seen); };
-  const look = async (mayShow: boolean): Promise<SinceVisit | null> => {
+  /** null: it could not be asked. undefined: a later look, or the end, took over. */
+  const look = async (mayShow: boolean): Promise<SinceVisit | null | undefined> => {
     const mine = ++seq;
     clear = false;
     let s: SinceVisit;
-    try { s = await ask(); } catch { return null; }
-    if (mine !== seq || stopped) return null;
+    try { s = await ask(); } catch { return mine === seq ? null : undefined; }
+    if (mine !== seq || stopped) return undefined;
     if (hasNews(s)) {
       if (mayShow || shown) { shown = s; show(s); }
       return s;
@@ -153,7 +154,7 @@ export function createSinceWatch({ ask, mark, show, now = Date.now }: WatchDeps)
 
   return {
     /** The page is visible and focused: at the start, on return, and with every use. Resolves the first look. */
-    use(): Promise<SinceVisit | null> | void {
+    use(): Promise<SinceVisit | null | undefined> | void {
       const t = now();
       if (here && t - lastUse > WATCH_IDLE_MS) leave(lastUse, false);
       lastUse = t;
