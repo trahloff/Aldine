@@ -97,6 +97,18 @@ eq((await activity()).people, ['Cy Coauthor', 'Dee Typist'], 'her own work is no
 await commitAs({ name: 'Ada', email: 'other-ada@example.org' }, 'notes.tex', 'By a namesake.\n', 'aldine: autosave');
 a = await activity();
 eq(a.people, ['Ada', 'Cy Coauthor', 'Dee Typist'], 'another person of her name is named');
+// renamed without a commit email: the commit has only the name of that time
+await auth.setCommitEmail(ada.id, '');
+await commitAs('Ada', 'notes.tex', 'By Ada under her first name.\n', 'aldine: autosave');
+await auth.setName(ada.id, 'Ada Jr.');
+await commitAs('Ada Jr.', 'notes.tex', 'By Ada, with a full stop.\n', 'aldine: autosave');
+await auth.setName(ada.id, 'Augusta');
+await commitAs('Cy Coauthor', 'notes.tex', 'Typed with Ada again.\n', 'aldine: autosave\n\nCo-authored-by: Ada <ada@aldine.local>');
+await commitAs('Augusta', 'notes.tex', 'By Ada under her new name.\n', 'aldine: autosave');
+const others = ['Ada', 'Ada Before', 'Cy Coauthor', 'Dee Typist'];
+a = await activity();
+eq(a.people.sort(), others, 'of the two people called Ada only the namesake is left');
+check(!fs.readFileSync(path.join(tmp, 'meta', 'meta', 'earlier-names', `${ada.id}.json`), 'utf8').includes('Ada'), 'an old name is not kept in words');
 
 // ---- (5) the mark is per user: someone new starts at their first open ----
 const bob = await auth.register('bob@example.com', 'password123', 'Bob');

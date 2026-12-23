@@ -56,6 +56,7 @@ import { ALREADY_RESOLVED, anchorFrom, isCertain, notApplied, shownAt, whyNot, w
 import { excerpt } from './excerpt.js';
 import { askDecision, byBlocking, decide, DecisionError, isOpen as isOpenDecision, keepDecisions, readDecision, type Choice } from './decisions.js';
 import { attesterOf } from './attestation-read.js';
+import { authorDigest, earlierNames } from './earliernames.js';
 import { canDecide, projectPeople, mentionedIn, collaboratorAccounts } from './people.js';
 import { notifyComment } from './commentmail.js';
 import * as auth from './auth.js';
@@ -3363,7 +3364,14 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     // sessionActive rides along so a page that just (re)loaded can tell a
     // session still running — the live prompt's to report when it ends — from
     // one that ended while nobody watched, before any awareness has reached it.
-    try { return { ...(await gitops.agentActivitySince(req.params.id, branch, mark, auth.AUTH_ENABLED && user ? { name: user.name || user.email || '', email: user.commitEmail } : undefined)), sessionActive: agentSessionActive(req.params.id, branch) }; }
+    let me: Parameters<typeof gitops.agentActivitySince>[3];
+    if (auth.AUTH_ENABLED && user) {
+      const had = earlierNames(user.id);
+      // someone else here has that name now: a commit under it may be theirs
+      if (had.size) for (const p of await projectPeople(await store.readMeta(req.params.id))) if (p.id !== user.id) had.delete(authorDigest(p.name));
+      me = { name: user.name || user.email || '', email: user.commitEmail, had: (name, address) => had.size > 0 && had.has(authorDigest(name, address)) };
+    }
+    try { return { ...(await gitops.agentActivitySince(req.params.id, branch, mark, me)), sessionActive: agentSessionActive(req.params.id, branch) }; }
     catch (err: any) { return reply.code(400).send({ error: err.message }); }
   });
 

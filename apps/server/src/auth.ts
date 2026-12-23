@@ -11,6 +11,7 @@ import { discardCodesForUser, whileRevoking } from './oauth/codes.js';
 import { subkey } from './output-signing.js';
 import { SESSION_DAYS, firstExpiry, renewIfDue } from './sessions.js';
 import { avatarVersion, removeAvatar } from './avatars.js';
+import { forgetNames, rememberName } from './earliernames.js';
 import { removeAllPersonalRepos } from './templaterepos.js';
 import { confirmedAddresses, recipientKeys, stateOf, isEmailAddress } from './invites.js';
 
@@ -696,7 +697,10 @@ async function changeUser(userId: string, change: (user: User) => void): Promise
 export async function setName(userId: string, name: unknown): Promise<PublicUser> {
   const clean = cleanName(name);
   if (!clean) throw new Error('Enter a name');
-  return pub(await changeUser(userId, (u) => { u.name = clean; }));
+  let was = '';
+  const user = await changeUser(userId, (u) => { was = u.name; u.name = clean; });
+  if (was !== clean) rememberName(userId, was);
+  return pub(user);
 }
 
 /** Longest address RFC 5321 lets through a mail path. */
@@ -1082,6 +1086,7 @@ export async function deleteAccount(userId: string): Promise<void> {
   discardCodesForUser(userId);
   await db().deleteUser(userId);
   removeAvatar(userId);
+  forgetNames(userId);
   await removeAllPersonalRepos(userId);
 }
 

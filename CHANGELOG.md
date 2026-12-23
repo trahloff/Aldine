@@ -116,6 +116,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   comment's card in the editor no longer lies over an open menu.
 - The notice about an assistant's edits **while you were away** also names the
   people who changed the project in that time.
+- That notice no longer names you by an earlier name after you changed yours
+  in Account settings. This works for names changed from this version on.
 - Stop also works while a typeset waits for new commits from the git host: it
   ends at once and does not start later. During the wait the preview says
   "Waiting for new commits before typesetting…". A typeset that waits

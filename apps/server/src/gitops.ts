@@ -410,7 +410,7 @@ function byIntent(paths: Map<string, string>): Array<{ message: string; paths: s
   return [...groups].map(([message, ps]) => ({ message, paths: ps }));
 }
 
-const authorEmail = (author: string) => `${author.toLowerCase().replace(/[^a-z0-9]+/g, '.')}@aldine.local`;
+export const authorEmail = (author: string) => `${author.toLowerCase().replace(/[^a-z0-9]+/g, '.')}@aldine.local`;
 
 /** Who a commit is by: a display name, or a name with the account's own
  *  commit email (auth.cleanCommitEmail vetted it). History, session review
@@ -1235,7 +1235,7 @@ export interface AgentActivity {
  * `withRepoLock` — git reads take no index lock, so this is safe to answer
  * while an autosave holds the write lock.
  */
-export async function agentActivitySince(id: string, branch: string, mark: { head: string; at: string } | null, me?: { name: string; email?: string }): Promise<AgentActivity> {
+export async function agentActivitySince(id: string, branch: string, mark: { head: string; at: string } | null, me?: { name: string; email?: string; had?(name: string, address: string): boolean }): Promise<AgentActivity> {
   if (!BRANCH_RE.test(branch) || branch.includes('..')) throw new Error('bad branch name');
   const head = await branchHead(id, branch);
   if (!head) return { since: mark, head: '', commits: [], commitCount: 0, fileCount: 0, paths: [], truncated: false, people: [] };
@@ -1284,7 +1284,7 @@ export async function agentActivitySince(id: string, branch: string, mark: { hea
     if (mark && touched.length) {
       const by = [[author, email], ...f[i + 5].split('\x1f').map((v) => { const m = /^(.*?)\s*<([^>]*)>\s*$/.exec(v.trim()); return m ? [m[1], m[2]] : [v.trim(), '']; })];
       // git drops a full stop at a name's end ("Ada Jr."), so the name need only be part of mine
-      const isMe = (name: string, address: string) => !!me && (me.email && address === me.email || me.name.includes(name) && address === authorEmail(me.name));
+      const isMe = (name: string, address: string) => !!me && (me.email && address === me.email || me.name.includes(name) && address === authorEmail(me.name) || !!me.had?.(name, address));
       for (const [name, address] of by) if (name && name !== 'Aldine' && !isAgentAuthor(name) && !isMe(name, address)) people.add(name);
     }
     if (!isAgentAuthor(author)) continue;
