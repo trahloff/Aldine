@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { isUtf8 } from 'node:buffer';
 import { config } from './config.js';
+import { NotUtf8Error } from './util.js';
 
 /**
  * Writes of files in a project's checkout. git and the TeX tools read the
@@ -37,10 +39,12 @@ let warned = false;
 /** Replace the file at `abs` in one step, or create it; its folder must
  *  exist. An existing file keeps its permissions. `existing`: refuse with
  *  ENOENT when there is no file to replace. A link at `abs` is replaced,
- *  never followed. */
+ *  never followed. Text never takes the place of bytes that are not UTF-8
+ *  (NotUtf8Error); an upload, a Buffer, does. */
 export function writeProjectFile(abs: string, data: string | Buffer, opts: { existing?: boolean } = {}): void {
   const before = fs.lstatSync(abs, { throwIfNoEntry: false });
   if (!before && opts.existing) throw Object.assign(new Error(`ENOENT: no such file: ${path.basename(abs)}`), { code: 'ENOENT' });
+  if (typeof data === 'string' && before?.isFile() && before.size && !isUtf8(fs.readFileSync(abs))) throw new NotUtf8Error(path.basename(abs));
   // The compiler can write to this volume. A new name each time, created
   // exclusively and changed through its descriptor, leaves it no link to
   // plant that would send the bytes into a file of this server.

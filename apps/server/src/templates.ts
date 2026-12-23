@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { isUtf8 } from 'node:buffer';
 import { config } from './config.js';
 import { CATALOG_WAIT_MS, VENUE_PREFIX, venueClasses, venueTemplateFiles, venueTemplates } from './catalog.js';
 import { venueKit, venueKitSeed, venueKitTemplates, type VenueKitStatus } from './venuekits.js';
@@ -171,7 +172,7 @@ export function applyPlaceholders(files: Record<string, Buffer>, ctx: SeedContex
   };
   const out: Record<string, Buffer> = {};
   for (const [rel, buf] of Object.entries(files)) {
-    if (!isTextFile(rel)) { out[rel] = buf; continue; }
+    if (!isTextFile(rel) || !isUtf8(buf)) { out[rel] = buf; continue; }
     const text = buf.toString('utf8');
     if (!PLACEHOLDER_RE.test(text)) { out[rel] = buf; continue; }
     PLACEHOLDER_RE.lastIndex = 0;

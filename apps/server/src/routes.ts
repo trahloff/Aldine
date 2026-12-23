@@ -3941,6 +3941,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         const suggestion = thread.suggestion!;
         const { now, at } = look(thread.anchor); // the text may have changed while the thread was saved
         if (!now || !isCertain(at)) return at;
+        store.assertUtf8(req.params.id, branch, c.file);
         if (now.live) applied(); // the open document takes the change even if its file cannot be written
         const outcome = applySuggestionToDoc(req.params.id, branch, c.file, { ...at, quote: now.text.slice(at.from, at.to) }, suggestion);
         if (outcome === 'no-doc') {

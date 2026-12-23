@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { isUtf8 } from 'node:buffer';
 import { IncomingMessage, MessageType, Server as HocuspocusServer } from '@hocuspocus/server';
 import type { Hocuspocus } from '@hocuspocus/server';
 import * as Y from 'yjs';
-import { BranchGoneError, branchDir, readMeta } from './store.js';
+import { BranchGoneError, assertUtf8, branchDir, isNotUtf8, readMeta } from './store.js';
 import { config } from './config.js';
 import { autosave, ensureWorktree, registerAttributedPaths, pendingAttributionKeys, commitAgentWriteHeld, AGENT_COMMIT_AUTHOR, onBranchReplaced, noteWriters, type Writer } from './gitops.js';
-import { safeJoin, debouncePerKey, importPath, isHiddenPath } from './util.js';
+import { NotUtf8Error, safeJoin, debouncePerKey, importPath, isHiddenPath } from './util.js';
 import { replaceFileDurable } from './durable.js';
 import { writeProjectFile } from './projectwrite.js';
 import { beginRewrite, branchesSettled, rewriting } from './rewriting.js';
@@ -110,8 +111,13 @@ function readSnapshot(name: string): Uint8Array | null {
  *  (EIO, EACCES, a stale network mount) throws: read as empty, it would diff
  *  a loaded doc down to nothing and the next store would write that out. */
 function readIfPresent(abs: string): string | null {
+  return readFileText(abs)?.raw ?? null;
+}
+/** The same, with whether its bytes are UTF-8: `raw` of one that is not is only to be shown. */
+function readFileText(abs: string): { raw: string; utf8: boolean } | null {
   try {
-    return fs.readFileSync(abs, 'utf8');
+    const bytes = fs.readFileSync(abs);
+    return { raw: bytes.toString('utf8'), utf8: isUtf8(bytes) };
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
     if (code === 'ENOENT' || code === 'ENOTDIR') return null;
@@ -245,6 +251,9 @@ const sha1 = (s: string) => crypto.createHash('sha1').update(s).digest('hex');
  *  every client's offsets one behind per line above the edit. The file gets
  *  its CRLF back whenever it is written. */
 const crlfDocs = new Set<string>();
+
+/** Loaded docs whose file is not UTF-8. They show it, take no edit and are never stored. */
+const notUtf8Docs = new Set<string>();
 
 /** A file's text as an open document holds it: LF only, the text editor
  *  offsets (comment anchors among them) count in. `crlf` when every line of
@@ -644,13 +653,21 @@ function mergeRewritten(projectId: string, branch: string, changed: Set<string>,
     const filePath = parseDocName(name)!.filePath;
     const registered = hocuspocus.documents.get(name) === doc;
     if (!changed.has(filePath) || (!registered && !unsaved.has(name))) continue;
-    let raw: string | null;
-    try { raw = readIfPresent(safeJoin(branchDir(projectId, branch), filePath)); }
+    let file: ReturnType<typeof readFileText>;
+    try { file = readFileText(safeJoin(branchDir(projectId, branch), filePath)); }
     catch (err) {
       console.error(`[collab] could not read ${filePath} to merge it into its doc: ${(err as Error).message}`);
       continue;
     }
+    const raw = file?.raw ?? null;
     const text = doc.getText(TEXT_KEY);
+    if (file && !file.utf8 && !notUtf8Docs.has(name)) {
+      const now = text.toString();
+      unsaved.delete(name);
+      turnedNotUtf8(name, doc, now === flushed ? null : diskText(name, now));
+      continue;
+    }
+    if (file?.utf8) nowUtf8(name);
     if (raw === null) {
       // As in refreshBranchDocsFromDisk; a text typed since the flush stays, whoever shows it.
       if (registered && text.toString() === flushed && !shownInEditor(doc)) { dropDoc(name); unsaved.delete(name); }
@@ -673,9 +690,36 @@ function mergeRewritten(projectId: string, branch: string, changed: Set<string>,
   markPathsChanged(projectId, branch, [...changed]);
 }
 
+/**
+ * The file of an open document was replaced by one that is not UTF-8. The
+ * document ends: its text cannot be merged with bytes nobody can read, and an
+ * editor connecting again gets the new file, read-only. `typed`: what the
+ * document holds that no file has, kept beside it.
+ */
+function turnedNotUtf8(name: string, doc: Y.Doc, typed: string | null): void {
+  const at = parseDocName(name)!;
+  if (hocuspocus.documents.get(name) === doc) {
+    dropDoc(name);
+    takeDocState(at.projectId, at.branch, at.filePath); // of the text, not of what the file is now
+    untombstone(name);
+  }
+  ended.add(doc);
+  if (typed === null) return;
+  const ext = path.posix.extname(at.filePath);
+  const stem = at.filePath.slice(0, at.filePath.length - ext.length);
+  const dir = branchDir(at.projectId, at.branch);
+  let rel = `${stem}-unsaved-edits${ext}`;
+  for (let i = 2; fs.existsSync(safeJoin(dir, rel)); i++) rel = `${stem}-unsaved-edits-${i}${ext}`;
+  writeProjectFile(safeJoin(dir, rel), typed);
+  console.warn(`[collab] ${name} is no longer UTF-8; what was typed in it is in ${rel}`);
+  markPathsChanged(at.projectId, at.branch, [rel]);
+  bumpFilesSignal(at.projectId, at.branch);
+  scheduleAutoCommit(`${at.projectId}::${at.branch}`);
+}
+
 export function writeDocToDisk(name: string, document: Y.Doc): void {
   if (ended.has(document)) return;
-  if (stillLoading(name, document)) return;
+  if (stillLoading(name, document) || notUtf8Docs.has(name)) return;
   const at = parseDocName(name);
   const hold = at && holds.get(changesKey(at.projectId, at.branch));
   if (hold) { hold.deferred.set(name, document); saveTyped(hold, name, document); return; }
@@ -699,7 +743,11 @@ export function writeDocToDisk(name: string, document: Y.Doc): void {
   const hash = sha1(text);
   if (lastWritten.get(name) === hash) return;
   fs.mkdirSync(path.dirname(abs), { recursive: true });
-  writeProjectFile(abs, text);
+  try { writeProjectFile(abs, text); } catch (err) {
+    if (!(err instanceof NotUtf8Error)) throw err;
+    turnedNotUtf8(name, document, text); // replaced behind the document
+    return;
+  }
   lastWritten.set(name, hash);
   for (const w of typed?.values() ?? []) noteWriters(projectId, branch, [filePath], w);
   markPathsChanged(projectId, branch, [filePath]);
@@ -833,9 +881,12 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
     // client reports; refused here, the socket would just close.
     if (parsed && !AUTH_ENABLED && await inTrash(parsed.projectId)) throw new Error('project not found');
     if (parsed && protectedProjects.has(parsed.projectId)) connection.readOnly = true;
+    if (parsed && isProjectFile(parsed.filePath) && isNotUtf8(parsed.projectId, parsed.branch, parsed.filePath)) connection.readOnly = true;
   },
   // The first thing a client says about a document is which of it it has.
   async beforeHandleMessage({ documentName, document, connection, update }) {
+    // The file may have changed, or its checkout been made, since onConnect looked.
+    if (notUtf8Docs.has(documentName)) connection.readOnly = true;
     if (known.has(connection)) return;
     if (refused.has(connection)) throw new DocEnded('doc-replaced');
     const parsed = parseDocName(documentName);
@@ -866,7 +917,10 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
     const abs = safeJoin(branchDir(projectId, branch), filePath); // no document for a path safeJoin refuses
     // Absent is a new file (or one git deleted while the doc was unloaded):
     // empty. An unreadable file refuses the load instead.
-    const raw = readIfPresent(abs) ?? '';
+    const file = readFileText(abs);
+    const raw = file?.raw ?? '';
+    if (file && !file.utf8) notUtf8Docs.add(documentName);
+    else notUtf8Docs.delete(documentName);
     // Compared and seeded as LF: against the file's own CRLF bytes every load
     // would count the doc as changed on disk and reseed it. Read before the
     // early return so a doc synced from a peer still writes the file's endings.
@@ -955,6 +1009,7 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
     lastWritten.delete(documentName);
     lastSnapshot.delete(documentName);
     crlfDocs.delete(documentName);
+    notUtf8Docs.delete(documentName);
     docWriters.delete(documentName);
   },
 });
@@ -1059,9 +1114,16 @@ function reviveDocs(projectId: string, branch: string): void {
   }
 }
 
+/** The file became UTF-8 (a new upload): its editors connect again and may write. */
+function nowUtf8(name: string): void {
+  if (!notUtf8Docs.delete(name)) return;
+  try { hocuspocus.closeConnections(name); } catch { /* no connections */ }
+}
+
 function dropDoc(name: string): void {
   tombstone(name);
   lastWritten.delete(name);
+  notUtf8Docs.delete(name);
   crlfDocs.delete(name);
   bury(name, hocuspocus.documents.get(name) as Y.Doc | undefined);
   deleteSnapshot(name); // file deleted/renamed → drop its collab snapshot so a re-create starts clean
@@ -1352,6 +1414,7 @@ export function applySuggestionToDoc(
   const name = docName(projectId, branch, filePath);
   const doc = loadedDoc(name);
   if (!doc) return 'no-doc';
+  assertUtf8(projectId, branch, filePath);
   const ytext = doc.getText(TEXT_KEY);
   const { from, to, quote } = anchor;
   if (ytext.toString().slice(from, to) !== quote) return 'stale';
@@ -1381,6 +1444,7 @@ export function applyEditsToDoc(
   const name = docName(projectId, branch, filePath);
   const doc = loadedDoc(name);
   if (!doc) return 'no-doc';
+  assertUtf8(projectId, branch, filePath);
   const ytext = doc.getText(TEXT_KEY);
   const order = [...edits].sort((a, b) => b.from - a.from);
   doc.transact(() => {
@@ -1834,14 +1898,15 @@ export function refreshBranchDocsFromDisk(projectId: string, branch: string, cha
     if (stillLoading(name, doc)) return;
     loaded.add(parsed.filePath);
     const abs = safeJoin(branchDir(projectId, branch), parsed.filePath);
-    let raw: string | null;
+    let file: ReturnType<typeof readFileText>;
     try {
-      raw = readIfPresent(abs);
+      file = readFileText(abs);
     } catch (err) {
       // Unreadable is not deleted: the doc keeps its text and its snapshot.
       console.error(`[collab] could not read ${parsed.filePath} to refresh its doc: ${(err as Error).message}`);
       return;
     }
+    const raw = file?.raw ?? null;
     if (raw === null) {
       // File deleted on disk (merge/reset). A doc no editor shows goes with
       // it: a tab keeps the files it left loaded for a quick switch back,
@@ -1859,6 +1924,11 @@ export function refreshBranchDocsFromDisk(projectId: string, branch: string, cha
     const text = doc.getText(TEXT_KEY);
     const stored = lastWritten.get(name);
     const unsaved = stored !== undefined && stored !== sha1(diskText(name, text.toString()));
+    if (!file!.utf8 && !notUtf8Docs.has(name)) {
+      turnedNotUtf8(name, doc, unsaved ? diskText(name, text.toString()) : null);
+      return;
+    }
+    if (file!.utf8) nowUtf8(name);
     const content = adoptLineEndings(name, raw);
     const now = sha1(diskText(name, content));
     // The file is as this doc last stored it: whatever the doc holds beyond

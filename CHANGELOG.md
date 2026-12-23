@@ -95,7 +95,15 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   note itself was printed in the paper.
 - A text file whose ending Aldine does not know, such as `CITATION.cff` or a
   `.csl` citation style, opens in the editor instead of being offered as a
-  download, and an assistant is told that it is text.
+  download, and an assistant is told that it is text. It has to be UTF-8 text
+  from start to end and at most 2 MB; anything else stays a download.
+- A text file that is not saved as UTF-8 (Latin-1, UTF-16) opens read-only,
+  with a sentence that says how to edit it: save it as UTF-8 on your computer
+  and upload it again. Until now, one typed letter or an assistant's edit
+  replaced every character Aldine could not read, for good. Saves, assistants,
+  replace in project and accepted suggestions are refused for such a file, also
+  when a pull turns an open file into one; what was typed in it and not yet
+  saved is then kept in a file beside it, named `…-unsaved-edits`.
 - A `.papyr-out` folder that an old version of Aldine left in a repository is
   no longer listed among the project's files or named in the download for
   submission. If the repository tracks it, Aldine leaves it there: until now

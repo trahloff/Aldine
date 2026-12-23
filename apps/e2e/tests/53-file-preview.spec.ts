@@ -226,3 +226,27 @@ test.describe('file previews', () => {
     }
   });
 });
+
+test('a text file in another encoding opens read-only and says how to edit it', async ({ page, request }) => {
+  const id = await createProject(request, 'Old encoding');
+  try {
+    const bytes = Buffer.from('\\section{Tea in Z\xfcrich}\n', 'latin1');
+    const put = await request.put(`/api/projects/${id}/file`, { data: { path: 'old.tex', encoding: 'base64', content: bytes.toString('base64') } });
+    expect(put.ok()).toBe(true);
+    await openProject(page, id);
+    await page.getByTestId('file-old.tex').click();
+    await expect(page.getByTestId('not-utf8-banner')).toContainText('save it as UTF-8');
+    await expect(page.locator('.cm-content')).toContainText('Tea in Z');
+    await page.locator('.cm-content').click();
+    await page.keyboard.type('gone');
+    await expect(page.locator('.cm-content')).not.toContainText('gone');
+    expect((await (await request.get(`/api/projects/${id}/file?branch=main&path=old.tex`)).body()).equals(bytes)).toBe(true);
+    // The converted file comes back as an upload, and the open editor takes edits.
+    await request.put(`/api/projects/${id}/file`, { data: { path: 'old.tex', encoding: 'base64', content: Buffer.from('Tea in Zürich\n').toString('base64') } });
+    await expect(page.getByTestId('not-utf8-banner')).toHaveCount(0);
+    await expect(page.locator('.cm-content')).toContainText('Tea in Zürich');
+    await page.locator('.cm-content').click();
+    await page.keyboard.type('kept');
+    await expect(page.locator('.cm-content')).toContainText('kept');
+  } finally { await cleanup(request, id); }
+});

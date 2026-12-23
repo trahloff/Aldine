@@ -628,6 +628,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const leaving = useLeaveGuard(() => !!(sync?.key === paneKey && sync.state.unsynced) || hasUnsentDocs());
   // The Zotero sync rewrites its .bib whole: a hand edit there would be lost.
   const zoteroBib = !!activeFile && project?.zotero?.bibFile === activeFile;
+  const notUtf8 = !!activeEntry?.notUtf8;
   /** The open .tex file's headings and the one the caret is under, from the pane `key`. */
   const [outline, setOutline] = useState<{ key: string; entries: OutlineEntry[]; current: number } | null>(null);
   const [outlineOpen, setOutlineOpen] = useState(() => safeStorage.get(OUTLINE_OPEN) !== '0');
@@ -3107,7 +3108,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 
   // A pasted image goes into the project; only an editor that may write a TeX source takes it.
   const onPasteImage = (image: File, dropped?: { x: number; y: number }) => {
-    if (locked || zoteroBib || !activeFile || !/\.tex$/i.test(activeFile)) return false;
+    if (locked || zoteroBib || notUtf8 || !activeFile || !/\.tex$/i.test(activeFile)) return false;
     if (dropped && !codeRef.current?.placeCaretAt(dropped.x, dropped.y)) return false;
     if (image.size > MAX_PASTED_IMAGE) { toast(`The ${dropped ? 'dropped' : 'pasted'} image is larger than 10 MB`, 'error'); return true; }
     const taken = new Set(files.map((f) => f.path));
@@ -3731,7 +3732,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             ) : <FileTabs tabs={tabs} active={activeFile} onSelect={openFile} onClose={closeTab} />}
             {activeFile && !previewing && paneMode === 'visual' && editorWide && <FormatToolbar target={codeRef} state={formatState} outlineShown={outlineShown} />}
             {unsent.stuck && <button type="button" className="sync-status sync-status--offline" onClick={() => { unsent.ask(); void onAccessDenied(); }} data-testid="unsent-edits"><span className="dot dot--warn" aria-hidden="true" />Edits not saved…</button>}
-            {activeFile && !previewing && sync?.key === paneKey && !(unsent.stuck && sync.state.connected) && <SyncStatus state={{ ...sync.state, unsynced: sync.state.unsynced || hasUnsentDocs() }} readOnly={locked} />}
+            {activeFile && !previewing && sync?.key === paneKey && !(unsent.stuck && sync.state.connected) && <SyncStatus state={{ ...sync.state, unsynced: sync.state.unsynced || hasUnsentDocs() }} readOnly={locked || notUtf8} />}
             {activeFile && !previewing && shown === 'editor' && typesetShort}
             {activeFile && !previewing && (
               <button
@@ -3763,6 +3764,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   <button className="btn btn--small" onClick={() => pluginCtx.showPanel('plugin:zotero')} data-testid="zotero-bib-banner-open">Open Zotero</button>
                 </div>
               )}
+              {notUtf8 && (
+                <div className="remote-pending" role="status" data-testid="not-utf8-banner">
+                  <span className="remote-pending__text">This file is not saved as UTF-8, so it opens read-only: saving it here would lose the characters shown as �. To edit it, save it as UTF-8 in an editor on your computer, then upload it again.</span>
+                </div>
+              )}
               <CodePane
                 key={`${id}::${branch}::${activeFile}::${person}::${reopened}`}
                 ref={codeRef}
@@ -3781,13 +3787,13 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 onWrite={doCompile}
                 onAccessDenied={onAccessDenied}
                 onDocEnded={onDocEnded}
-                onScope={(ro) => { if ((ro && !locked) || (!ro && viewOnly)) loadProject(); }}
+                onScope={(ro) => { if ((ro && !locked && !notUtf8) || (!ro && viewOnly)) { loadProject(); void loadFiles(); } }}
                 onOpenComment={openCommentInReview}
                 onCommentCaret={markComment}
                 onCommentPlaces={onCommentPlaces}
                 mode={paneMode}
                 identity={identity}
-                readOnly={locked || zoteroBib}
+                readOnly={locked || zoteroBib || notUtf8}
                 onSync={(state) => setSync({ key: paneKey, state })}
                 agentSeenAt={unseen.seenAt}
                 changeMarks={changeMarks}

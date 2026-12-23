@@ -247,7 +247,9 @@ export interface BranchInfo { name: string; head: string; message: string; date:
 /** `readOnly`: a showcase (ALDINE_PROTECTED_PROJECTS) that drops every edit; absent from older servers. */
 export interface ProjectDetail extends ProjectSummary { branches: BranchInfo[]; readOnly?: boolean }
 /** `mtime` (ms) changes whenever the file's bytes are replaced. */
-export interface TreeEntry { path: string; type: 'file' | 'dir'; size?: number; mtime?: number; binary?: boolean }
+export interface TreeEntry { path: string; type: 'file' | 'dir'; size?: number; mtime?: number; binary?: boolean;
+  /** A text file in another encoding: it opens read-only, as the server stores no text over it. */
+  notUtf8?: true }
 /** `file`: the project file the row is about, as the compiler named it (an
  *  installed .sty keeps its absolute path); absent when TeX did not say.
  *  `stopped`: TeX gave up at this error, `no-pdf` when it said it made none. */

@@ -52,6 +52,12 @@ try {
     'model.weights': Buffer.from([1, 2, 0, 3]),
     'old.enc': Buffer.from('caf\xe9 in Latin-1', 'latin1'),
     'plot.eps': '%!PS-Adobe-3.0 EPSF-3.0\n',
+    // data whose first 8 KB are plain text
+    'late.prn': Buffer.concat([Buffer.from('# header\n'.repeat(1200)), Buffer.from([0, 1])]),
+    'late.note': Buffer.concat([Buffer.from('# header\n'.repeat(1200)), Buffer.from('caf\xe9', 'latin1')]),
+    'sky.fits': 'SIMPLE  =                    T',
+    'drawing.ai': '%!PS-Adobe-3.0\n',
+    'mesh.vtk': '1.5 2.5\n'.repeat(300_000),
     'paper/.papyr-output/notes.md': 'the person\'s own folder\n',
   });
   const old = path.join(store.branchDir(odd.id, 'main'), 'paper', '.papyr-out');
@@ -60,11 +66,27 @@ try {
   const kinds = () => Object.fromEntries(store.listFiles(odd.id, 'main').filter((f) => f.type === 'file').map((f) => [f.path, f.binary]));
   const got = kinds();
   for (const p of ['CITATION.cff', 'styles/numeric.csl', 'empty.note']) eq(got[p], false, `${p} opens as text`);
-  for (const p of ['model.weights', 'old.enc', 'plot.eps']) eq(got[p], true, `${p} stays a download`);
+  for (const p of ['model.weights', 'old.enc', 'plot.eps', 'late.prn', 'late.note', 'sky.fits', 'drawing.ai', 'mesh.vtk']) eq(got[p], true, `${p} stays a download`);
   store.writeFile(odd.id, 'main', 'model.weights', 'now a line of text\n');
   eq(kinds()['model.weights'], false, 'a file replaced with text opens as text');
   check(!store.listFiles(odd.id, 'main').some((f) => f.path.includes('.papyr-out/') || f.path.endsWith('.papyr-out')), 'typeset output from before the rename is not listed');
   check('paper/.papyr-output/notes.md' in got, 'a folder that only starts like it is');
+
+  // A listing reads each file once, however many the project has.
+  const many = await store.createProject('Many files', { 'main.tex': 'x' });
+  const dir = store.branchDir(many.id, 'main');
+  for (let i = 0; i < 12_000; i++) fs.writeFileSync(path.join(dir, `run-${i}.trace`), 'step\n');
+  const { openSync } = fs;
+  let opened = 0;
+  fs.openSync = (...a) => { opened++; return openSync(...a); };
+  try {
+    store.listFiles(many.id, 'main');
+    check(opened >= 12_000, `the first listing looks into every file (${opened})`);
+    opened = 0;
+    store.listFiles(odd.id, 'main');
+    store.listFiles(many.id, 'main');
+    eq(opened, 0, 'the next ones read none again');
+  } finally { fs.openSync = openSync; }
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

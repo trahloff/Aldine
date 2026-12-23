@@ -259,7 +259,7 @@ export function isTextFile(p: string): boolean {
 
 /** Formats never offered as text, whatever the first bytes look like: an EPS
  *  or a PDF can start with 8 KB of plain ASCII. */
-export const BINARY_EXT_RE = /\.(png|jpe?g|gif|webp|bmp|tiff?|ico|pdf|eps|ps|zip|gz|tgz|xz|7z|ttf|otf|woff2?|pfb|mp4|mov|docx?|xlsx?|pptx?|odt)$/i;
+export const BINARY_EXT_RE = /\.(png|jpe?g|gif|webp|bmp|tiff?|ico|pdf|eps|ps|zip|gz|tgz|xz|7z|ttf|otf|woff2?|pfb|mp4|mov|docx?|xlsx?|pptx?|odt|ods|odp|fits?|fts|ai|psd|indd|dvi|xdv|djvu|rds|rda|rdata|npy|npz|pkl|pickle|parquet|feather|h5|hdf5|nc|mat|dta|sav|sqlite3?)$/i;
 
 const RAW_TYPES: Record<string, string> = {
   '.pdf': 'application/pdf',
@@ -293,6 +293,17 @@ export function looksBinary(data: Buffer, more = false): boolean {
   if (head.includes(0)) return true;
   // Streaming mode buffers a sequence the cut split instead of throwing; invalid bytes still throw.
   try { new TextDecoder('utf-8', { fatal: true }).decode(head, { stream: more || data.length > head.length }); return false; } catch { return true; }
+}
+
+/** A text write to a file whose bytes are not UTF-8. Such a file is read with
+ *  a decoder that puts U+FFFD where it cannot read, so writing what was read
+ *  back would destroy those bytes for good. */
+export class NotUtf8Error extends Error {
+  readonly statusCode = 409;
+  readonly code = 'not-utf8';
+  constructor(file: string) {
+    super(`"${file}" is not saved as UTF-8, so Aldine does not change it: the characters it cannot read would be lost. Save it as UTF-8 in an editor on your computer, then upload it again.`);
+  }
 }
 
 export function debouncePerKey<A extends unknown[]>(ms: number, fn: (key: string, ...args: A) => void) {
