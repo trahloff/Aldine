@@ -85,7 +85,7 @@ eq((await pullIntoEditors(id, { remoteBranch: 'main', url, commit: {} })).kind, 
 plain(repo, 'later.tex', secretFile);
 
 fs.rmSync(path.join(repo, 'later.tex'));
-await gitops.resetMainHeld(id, await gitops.fetchTipHeld(id, 'main', url), null);
+await gitops.resetMainHeld(id, await gitops.fetchTip(id, 'main', url), null);
 plain(repo, 'later.tex', secretFile);
 
 await gitops.createBranch(id, 'draft');

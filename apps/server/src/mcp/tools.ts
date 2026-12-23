@@ -1569,7 +1569,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
         if (!('link' in l)) return l;
         try {
           const st = await gitops.remoteStatus(l.meta.id, l.remoteBranch, l.url);
-          return ok({ linked: true, provider: l.provider.label, repository: l.link.fullName, remoteBranch: l.remoteBranch, ahead: st.ahead, behind: st.behind, agentSyncAllowed: l.meta.agentSync === true });
+          return ok({ linked: true, provider: l.provider.label, repository: l.link.fullName, remoteBranch: l.remoteBranch, ahead: st.ahead, behind: st.behind, ...(st.stale ? { note: 'The git host has not answered yet; the counts are from the last time it did.' } : {}), agentSyncAllowed: l.meta.agentSync === true });
         } catch (err) {
           const why = await remotesync.explainSyncFailure(l, err, 'fetch');
           return fail(why ? `${why.error} Tell the user.` : `Could not reach the repository: ${(err as Error).message}`);

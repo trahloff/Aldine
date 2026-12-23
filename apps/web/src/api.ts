@@ -982,7 +982,7 @@ export const api = {
   setProjectRemoteToken: (id: string, token: string) =>
     req<{ ok: boolean; login: string }>(`/api/projects/${id}/remote/access/token`, { method: 'POST', body: JSON.stringify({ token }) }),
   removeProjectRemoteToken: (id: string) => req<{ ok: boolean }>(`/api/projects/${id}/remote/access/token/remove`, { method: 'POST' }),
-  projectRemoteStatus: (id: string) => req<RemoteLink & { linked: boolean; ahead: number; behind: number; autopushPaused?: { since: string; message: string } | null; autopull?: AutopullState }>(`/api/projects/${id}/remote/status`),
+  projectRemoteStatus: (id: string) => req<RemoteLink & { linked: boolean; ahead: number; behind: number; stale?: boolean; autopushPaused?: { since: string; message: string } | null; autopull?: AutopullState }>(`/api/projects/${id}/remote/status`),
   remoteLink: (id: string, provider: RemoteProviderId, name?: string, priv?: boolean, namespace?: string) =>
     req<{ ok: boolean; remote: RemoteLink }>(`/api/projects/${id}/remote/link`, { method: 'POST', body: JSON.stringify({ provider, name, private: priv, namespace }) }),
   remotePush: (id: string, message?: string, auto?: boolean) => req<{ ok: boolean; skipped?: boolean }>(`/api/projects/${id}/remote/push`, { method: 'POST', body: JSON.stringify({ message, auto }) }),
@@ -1004,7 +1004,7 @@ export const api = {
   /** `kept`: the branch, only on this server, that main was saved as first (null when main had nothing the host lacks). */
   remoteResetToRemote: (id: string) => req<{ ok: boolean; kept: string | null }>(`/api/projects/${id}/remote/reset-to-remote`, { method: 'POST' }),
   remoteBranches: (id: string) => req<{ branches: string[]; current: string; default: string }>(`/api/projects/${id}/remote/branches`),
-  remoteSwitchBranch: (id: string, branch: string, checkpoint?: string) => req<{ ok: boolean; branch: string }>(`/api/projects/${id}/remote/switch-branch`, { method: 'POST', body: JSON.stringify({ branch, checkpoint }) }),
+  remoteSwitchBranch: (id: string, branch: string, checkpoint?: string) => req<{ ok: boolean; branch: string; kept?: string | null }>(`/api/projects/${id}/remote/switch-branch`, { method: 'POST', body: JSON.stringify({ branch, checkpoint }) }),
   remoteCreateBranch: (id: string, name: string, checkpoint?: string) => req<{ ok: boolean; branch: string }>(`/api/projects/${id}/remote/create-branch`, { method: 'POST', body: JSON.stringify({ name, checkpoint }) }),
   remoteChangeRequest: (id: string, title?: string, checkpoint?: string) => req<{ url: string; number: number }>(`/api/projects/${id}/remote/change-request`, { method: 'POST', body: JSON.stringify({ title, checkpoint }) }),
   remoteAutopush: (id: string, enabled: boolean) => req<{ ok: boolean; autopush: boolean }>(`/api/projects/${id}/remote/autopush`, { method: 'POST', body: JSON.stringify({ enabled }) }),

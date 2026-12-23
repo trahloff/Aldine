@@ -55,14 +55,16 @@ export function withRepoLock<T>(id: string, fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
-/** Far longer than git holds one here, except for a checkout of gigabytes. */
-const STALE_LOCK_MS = 2 * 60_000;
+let startedAt = Date.now() - process.uptime() * 1000;
+/** Tests make a lock count as one from before the start. */
+export function _setStartedAt(ms: number): void { startedAt = ms; }
 
 /**
  * A git process killed with the server leaves its lock files, and every later
- * save to history fails on them. Called with the repo lock held, so no git of
- * this process holds one; the age leaves alone what a git that outlived the
- * last server may still be doing.
+ * save to history fails on them. Only locks from before this server started
+ * go: a later one may be a person's own git at work, whatever its age (`git
+ * commit -a` holds the index while the message is being written). By ctime,
+ * which nobody can set back.
  */
 function dropStaleLocks(id: string): void {
   const gitDir = path.join(repoDir(id), '.git');
@@ -72,9 +74,9 @@ function dropStaleLocks(id: string): void {
   for (const f of files) {
     const abs = path.join(gitDir, f);
     try {
-      if (Date.now() - fs.lstatSync(abs).mtimeMs < STALE_LOCK_MS) continue;
+      if (fs.lstatSync(abs).ctimeMs >= startedAt) continue;
       fs.rmSync(abs);
-      console.warn(`[git] ${id}: removed ${f}, left by a git process that was killed`);
+      console.warn(`[git] ${id}: removed ${f}, left from before this server started`);
     } catch { /* not there */ }
   }
 }
@@ -1398,7 +1400,7 @@ async function remoteGit(dir: string, url: string, opts: Pick<Partial<SimpleGitO
 
 /** How long a git host may send nothing before a transfer counts as dead. A
  *  large repository that keeps coming takes as long as it needs. */
-function stallSeconds(): number {
+export function stallSeconds(): number {
   const n = Number(process.env.GIT_STALL_SECONDS || 30);
   return Number.isInteger(n) && n > 0 ? n : 30;
 }
@@ -1461,13 +1463,13 @@ export async function cloneRepo(id: string, tokenUrl: string, opts: { signal?: A
   return { remoteBranch };
 }
 
-/** Push local `main` to the remote branch. Assumes commits already made.
+/** Push local `main` (or `branch`) to the remote branch. Assumes commits already made.
  *  A refused push forgets the cached fetch too: the refusal is usually the
  *  host having moved on, which the next status poll must see. */
-export async function pushToRemote(id: string, remoteBranch: string, tokenUrl: string): Promise<void> {
+export async function pushToRemote(id: string, remoteBranch: string, tokenUrl: string, branch = 'main'): Promise<void> {
   if (!BRANCH_RE.test(remoteBranch)) throw new Error('bad branch name');
   // Four times as patient: the host says nothing while its hooks check the commits.
-  try { await scrubbed(async () => (await remoteGit(repoDir(id), tokenUrl, {}, stallSeconds() * 4)).raw(['push', tokenUrl, `refs/heads/main:refs/heads/${remoteBranch}`])); }
+  try { await scrubbed(async () => (await remoteGit(repoDir(id), tokenUrl, {}, stallSeconds() * 4)).raw(['push', tokenUrl, `refs/heads/${branch}:refs/heads/${remoteBranch}`])); }
   finally { forgetRemoteStatus(id); }
 }
 
@@ -1476,12 +1478,14 @@ export async function headCommit(id: string): Promise<string> {
   return (await git(repoDir(id)).revparse(['HEAD'])).trim();
 }
 
-// remoteStatus fetches into a ref of its own, never FETCH_HEAD, so a status
+// remoteStatus fetches into a ref per remote branch, never FETCH_HEAD, so a status
 // poll needs no repo lock and cannot change what a concurrent pull or reset
 // merges. Editors poll it, so one fetch per project, branch and credential
 // serves everyone for REMOTE_STATUS_TTL_MS; the counts are recomputed locally
 // on every call, so a local commit shows at once.
-const STATUS_REF = 'refs/aldine/remote-status';
+const statusRef = (remoteBranch: string) => `refs/aldine/status-${crypto.createHash('sha1').update(remoteBranch).digest('hex').slice(0, 16)}`;
+/** A status is not worth a longer wait: the last known counts serve instead. */
+const STATUS_WAIT_MS = 4000;
 const REMOTE_STATUS_TTL_MS = Number(process.env.REMOTE_STATUS_TTL_MS ?? 30_000);
 const statusFetches = new Map<string, { at: number; done: Promise<void>; ok?: true }>();
 
@@ -1491,41 +1495,60 @@ export function forgetRemoteStatus(id: string): void {
 }
 
 /** How many commits local `main` is ahead/behind the remote branch (fetches at most once per TTL).
- *  `sharedMs`: a fetch that worked within that time serves, whoever's token it used. */
-export async function remoteStatus(id: string, remoteBranch: string, tokenUrl: string, { sharedMs = 0 }: { sharedMs?: number } = {}): Promise<{ ahead: number; behind: number }> {
+ *  `sharedMs`: a fetch that worked within that time serves, whoever's token it used.
+ *  `stale`: the host has not answered yet, and the counts are from the last time it did. */
+export async function remoteStatus(id: string, remoteBranch: string, tokenUrl: string, { sharedMs = 0 }: { sharedMs?: number } = {}): Promise<{ ahead: number; behind: number; stale?: true }> {
   if (!BRANCH_RE.test(remoteBranch)) throw new Error('bad branch name');
   const shared = sharedMs > 0 && [...statusFetches].some(([k, f]) => k.startsWith(`${id}\0${remoteBranch}\0`) && f.ok && Date.now() - f.at <= sharedMs);
-  if (!shared) await fetchStatus(id, remoteBranch, tokenUrl, REMOTE_STATUS_TTL_MS);
-  return countStatus(id);
+  if (shared) return countStatus(id, remoteBranch);
+  const f = fetchStatus(id, remoteBranch, tokenUrl, REMOTE_STATUS_TTL_MS);
+  let timer: NodeJS.Timeout | undefined;
+  // Counted from the start of the fetch: who asks later while it hangs is answered at once.
+  const late = new Promise<true>((r) => { timer = setTimeout(() => r(true), Math.max(0, f.at + STATUS_WAIT_MS - Date.now())); });
+  try {
+    if (!(await Promise.race([f.done.then(() => false), late]))) return await countStatus(id, remoteBranch);
+  } finally { clearTimeout(timer); }
+  const known = await git(repoDir(id)).raw(['rev-parse', '-q', '--verify', statusRef(remoteBranch)]).then((o) => !!o.trim(), () => false);
+  if (!known) throw new Error('no answer in time');
+  return { ...(await countStatus(id, remoteBranch)), stale: true };
 }
 
 /** Fetch now, whatever is cached, and say where both sides stand. `tip` is
  *  the remote branch's commit, in this repository from here on. */
 export async function pollRemote(id: string, remoteBranch: string, tokenUrl: string): Promise<{ ahead: number; behind: number; tip: string; head: string }> {
   if (!BRANCH_RE.test(remoteBranch)) throw new Error('bad branch name');
-  await fetchStatus(id, remoteBranch, tokenUrl, 0);
-  const g = git(repoDir(id));
-  const tip = (await g.revparse([STATUS_REF])).trim();
-  return { ...(await countStatus(id)), tip, head: await branchHead(id, 'main') };
+  const tip = await fetchTip(id, remoteBranch, tokenUrl);
+  return { ...(await countStatus(id, remoteBranch)), tip, head: await branchHead(id, 'main') };
 }
 
-async function countStatus(id: string): Promise<{ ahead: number; behind: number }> {
+/** Fetch the remote branch and return its commit. Needs no repo lock, so a
+ *  host that takes its time keeps nobody else waiting. */
+export async function fetchTip(id: string, remoteBranch: string, tokenUrl: string): Promise<string> {
+  if (!BRANCH_RE.test(remoteBranch)) throw new Error('bad branch name');
+  await fetchStatus(id, remoteBranch, tokenUrl, 0).done;
+  return (await git(repoDir(id)).revparse([statusRef(remoteBranch)])).trim();
+}
+
+async function countStatus(id: string, remoteBranch: string): Promise<{ ahead: number; behind: number }> {
   const g = git(repoDir(id));
-  const ahead = Number((await g.raw(['rev-list', '--count', `${STATUS_REF}..refs/heads/main`])).trim()) || 0;
-  const behind = Number((await g.raw(['rev-list', '--count', `refs/heads/main..${STATUS_REF}`])).trim()) || 0;
+  const ref = statusRef(remoteBranch);
+  const ahead = Number((await g.raw(['rev-list', '--count', `${ref}..refs/heads/main`])).trim()) || 0;
+  const behind = Number((await g.raw(['rev-list', '--count', `refs/heads/main..${ref}`])).trim()) || 0;
   return { ahead, behind };
 }
 
-async function fetchStatus(id: string, remoteBranch: string, tokenUrl: string, maxAgeMs: number): Promise<void> {
+function fetchStatus(id: string, remoteBranch: string, tokenUrl: string, maxAgeMs: number): { at: number; done: Promise<void> } {
   const key = `${id}\0${remoteBranch}\0${tokenUrl}`;
   let f = statusFetches.get(key);
   if (!f || Date.now() - f.at > maxAgeMs) {
-    f = { at: Date.now(), done: remoteFetch(id, tokenUrl, ['--no-write-fetch-head', tokenUrl, `+refs/heads/${remoteBranch}:${STATUS_REF}`]) };
+    const fetch = () => remoteFetch(id, tokenUrl, ['--no-write-fetch-head', tokenUrl, `+refs/heads/${remoteBranch}:${statusRef(remoteBranch)}`]);
+    // Another fetch may move the ref under this one, which then refuses to.
+    f = { at: Date.now(), done: fetch().catch((err) => { if (/cannot lock ref|unable to update local ref/i.test(String(err?.message))) return fetch(); throw err; }) };
     const mine = f;
     statusFetches.set(key, mine);
     mine.done.then(() => { mine.ok = true; }, () => { if (statusFetches.get(key) === mine) statusFetches.delete(key); });
   }
-  await f.done;
+  return f;
 }
 
 /** `base`, else `base-2`, `base-3`…: the first name neither a branch nor a
@@ -1644,13 +1667,6 @@ export function combinedAuthors(raw: string): string[] {
     out.push(...coAuthors.split('\x1d').map((v) => v.trim()).filter(Boolean));
   }
   return out;
-}
-
-/** Fetch the remote branch and return its commit. Callers hold the repo lock: FETCH_HEAD is shared. */
-export async function fetchTipHeld(id: string, remoteBranch: string, tokenUrl: string): Promise<string> {
-  if (!BRANCH_RE.test(remoteBranch)) throw new Error('bad branch name');
-  await remoteFetch(id, tokenUrl, [tokenUrl, remoteBranch]);
-  return (await git(repoDir(id)).revparse(['FETCH_HEAD'])).trim();
 }
 
 /** What taking `tip` into main comes to: nothing to do, conflicts, or the

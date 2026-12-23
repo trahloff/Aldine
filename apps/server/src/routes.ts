@@ -4366,14 +4366,14 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
             : { error: `Could not push to ${l.provider.label} before switching, so nothing changed: ${explainGitFailure(String(err?.message || err), gitContext(l, 'push'))?.error ?? plainFailure(err, 'try again in a moment.')}`, code: 'push-failed' }));
         }
       }
-      const changed = await switchEditorsTo(req.params.id, {
-        from: l.remoteBranch, to: target, url: l.url, pushed,
+      const { changed, kept } = await switchEditorsTo(req.params.id, {
+        from: l.remoteBranch, to: target, url: l.url, pushed, keepAs: keepName(),
         message: cleanCommitMessage(String(req.body?.checkpoint ?? ''), 'Save before switching branch'), author: reqAuthor(req),
         record: async () => { await trackBranch(l, target); },
       });
       resetAutopull(req.params.id);
       if (changed) noteEdit(req.params.id, 'main', editorOf(reqUser(req)));
-      return { ok: true, branch: target };
+      return { ok: true, branch: target, kept };
     } catch (err: any) { return gitFailed(reply, l, err, 'fetch', () => reply.code(400).send({ error: plainFailure(err, `The branch could not be switched, so nothing changed. Try again in a moment.`) }), target); }
   });
 

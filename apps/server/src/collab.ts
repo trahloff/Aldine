@@ -120,6 +120,7 @@ function readIfPresent(abs: string): string | null {
 }
 function deleteSnapshot(name: string): void {
   lastSnapshot.delete(name);
+  forgetTyped(name);
   try { fs.rmSync(snapPath(name), { force: true }); } catch { /* best effort */ }
 }
 
@@ -461,16 +462,95 @@ function loadedDoc(name: string): Y.Doc | undefined {
 interface Hold {
   docs: Map<string, { doc: Y.Doc; state: Uint8Array; text: string }>;
   deferred: Map<string, Y.Doc>;
+  /** The text saveTyped last put aside, by document. */
+  aside: Map<string, string>;
 }
 const holds = new Map<string, Hold>();
 
-/** For shutdown: waits for running rewrites, then lets every document be
- *  stored whatever git still does, since what people typed exists nowhere else. */
-export async function settleForShutdown(ms = 5000): Promise<void> {
-  let timer: NodeJS.Timeout | undefined;
-  await Promise.race([branchesSettled(), new Promise<void>((r) => { timer = setTimeout(r, ms); })]);
-  clearTimeout(timer);
-  holds.clear();
+/** For shutdown: waits for running rewrites, however long git needs. Storing
+ *  a document before git is done would put the old version of its file back,
+ *  and the typing would be merged in twice. The supervisor may kill the
+ *  process first: what was typed is put aside for recoverTyped meanwhile. */
+export async function settleForShutdown(): Promise<void> {
+  const putAside = () => { for (const h of holds.values()) for (const [name, { doc }] of h.docs) saveTyped(h, name, doc); };
+  putAside();
+  const timer = setInterval(putAside, 1000);
+  try { await branchesSettled(); } finally { clearInterval(timer); }
+}
+
+const typedPath = (name: string) => snapPath(name).replace(/\.ybin$/, '.typed');
+function forgetTyped(name: string): void {
+  try { fs.rmSync(typedPath(name), { force: true }); } catch { /* read again at the next start, which changes nothing */ }
+}
+
+/**
+ * What people typed during a hold exists in memory only. It is put aside here,
+ * the document's name on the first line and its state after it, so that a
+ * process killed before git is done loses none of it.
+ */
+function saveTyped(hold: Hold, name: string, doc: Y.Doc): void {
+  const text = doc.getText(TEXT_KEY).toString();
+  if (text === (hold.aside.get(name) ?? hold.docs.get(name)?.text)) return;
+  try {
+    fs.mkdirSync(YJS_DIR, { recursive: true });
+    replaceFileDurable(typedPath(name), Buffer.concat([Buffer.from(`${name}\n`), Y.encodeStateAsUpdate(doc)]));
+    hold.aside.set(name, text);
+  } catch (err) { console.error('[collab] could not put typed text aside', (err as Error).message); }
+}
+
+function textIn(state: Uint8Array): string {
+  const doc = new Y.Doc();
+  try { Y.applyUpdate(doc, state); return doc.getText(TEXT_KEY).toString(); } finally { doc.destroy(); }
+}
+
+/**
+ * For the start, before any document loads: finishes what mergeRewritten
+ * could not because the process was killed during a hold. The snapshot is the
+ * document as it was flushed before git began; the file is what git made of
+ * it, or still the same; the typing is merged into that.
+ */
+export function recoverTyped(): void {
+  let files: string[] = [];
+  try { files = fs.readdirSync(YJS_DIR).filter((f) => f.endsWith('.typed')); } catch { return; }
+  for (const f of files) {
+    const doc = new Y.Doc();
+    try {
+      const bytes = fs.readFileSync(path.join(YJS_DIR, f));
+      const end = bytes.indexOf(10);
+      const name = bytes.subarray(0, end).toString();
+      const at = parseDocName(name);
+      const dir = at && branchDir(at.projectId, at.branch);
+      if (at && dir && fs.existsSync(dir)) {
+        const abs = safeJoin(dir, at.filePath);
+        const raw = readIfPresent(abs);
+        const snap = readSnapshot(name);
+        const text = doc.getText(TEXT_KEY);
+        if (raw !== null && snap) {
+          Y.applyUpdate(doc, snap);
+          const content = adoptLineEndings(name, raw);
+          const flushed = Y.encodeStateAsUpdate(doc);
+          Y.applyUpdate(doc, bytes.subarray(end + 1));
+          // Nothing new: killed after the merged document was stored, before its
+          // file was. The older file must not take the typing out again.
+          if (!Buffer.from(flushed).equals(Y.encodeStateAsUpdate(doc))) applyAsEditTo(doc, flushed, textIn(flushed), content);
+        }
+        // Without a snapshot nothing says what in the state was typed: the file stays as it is.
+        if (raw === null || snap) {
+          if (raw === null) Y.applyUpdate(doc, bytes.subarray(end + 1));
+          writeProjectFile(abs, diskText(name, text.toString()));
+          writeSnapshot(name, doc);
+          markPathsChanged(at.projectId, at.branch, [at.filePath]);
+          scheduleAutoCommit(`${at.projectId}::${at.branch}`);
+          console.log(`[collab] ${name}: brought back what was typed before the server was killed`);
+        } else console.error(`[collab] ${name}: no snapshot, so what was typed before the server was killed is lost`);
+        lastSnapshot.delete(name);
+        crlfDocs.delete(name);
+      }
+      fs.rmSync(path.join(YJS_DIR, f), { force: true });
+    } catch (err) {
+      console.error(`[collab] could not bring back typed text from ${f}`, (err as Error).message);
+    } finally { doc.destroy(); }
+  }
 }
 
 /**
@@ -487,7 +567,7 @@ export async function settleForShutdown(ms = 5000): Promise<void> {
  */
 export async function rewriteUnderDocs(projectId: string, branch: string, rewrite: (open: Map<string, string>) => Promise<string[]>): Promise<void> {
   const key = changesKey(projectId, branch);
-  const hold: Hold = { docs: new Map(), deferred: new Map() };
+  const hold: Hold = { docs: new Map(), deferred: new Map(), aside: new Map() };
   const open = new Map<string, string>();
   // One synchronous run from the flush to the hold: the files are what the documents say.
   flushBranchDocs(projectId, branch);
@@ -507,6 +587,7 @@ export async function rewriteUnderDocs(projectId: string, branch: string, rewrit
     if (holds.get(key) === hold) holds.delete(key);
     finish(); // whoever waits goes on after this tick
     mergeRewritten(projectId, branch, new Set(changed), hold);
+    for (const name of hold.aside.keys()) forgetTyped(name);
   }
 }
 
@@ -563,7 +644,7 @@ export function writeDocToDisk(name: string, document: Y.Doc): void {
   if (stillLoading(name, document)) return;
   const at = parseDocName(name);
   const hold = at && holds.get(changesKey(at.projectId, at.branch));
-  if (hold) { hold.deferred.set(name, document); return; }
+  if (hold) { hold.deferred.set(name, document); saveTyped(hold, name, document); return; }
   const typed = docWriters.get(name);
   docWriters.delete(name);
   if (tombstoned.has(name)) return;
@@ -1680,7 +1761,8 @@ export function refreshBranchDocsFromDisk(projectId: string, branch: string, cha
     const content = adoptLineEndings(name, raw);
     const now = sha1(diskText(name, content));
     // The file is as this doc last stored it: whatever the doc holds beyond
-    // that was typed since, and its next store writes it.
+    // that was typed since, and its next store writes it. Decided before the
+    // merge below, which needs a snapshot and there may be none.
     if (unsaved && stored === now) return;
     const held = text.toString();
     const agent = opts.agent?.has(parsed.filePath);

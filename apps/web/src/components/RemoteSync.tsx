@@ -46,7 +46,7 @@ export default function RemoteSync({ projectId, link, autopush, autopull, remote
 }) {
   const p = link.provider;
   const d = remoteDescriptor(p);
-  const [status, setStatus] = useState<{ ahead: number; behind: number } | null>(null);
+  const [status, setStatus] = useState<{ ahead: number; behind: number; stale?: boolean } | null>(null);
   /** Why the last status check failed (token refusals aside): shown instead of "Checking…". */
   const [statusError, setStatusError] = useState<{ message: string; code?: string } | null>(null);
   const [autopushPaused, setAutopushPaused] = useState<{ since: string; message: string } | null>(null);
@@ -90,7 +90,7 @@ export default function RemoteSync({ projectId, link, autopush, autopull, remote
   const refresh = useCallback(async () => {
     try {
       const s = await api.projectRemoteStatus(projectId);
-      setStatus({ ahead: s.ahead, behind: s.behind });
+      setStatus({ ahead: s.ahead, behind: s.behind, stale: s.stale });
       setAutopushPaused(s.autopushPaused ?? null);
       setPulls(s.autopull ?? null);
       setStatusError(null);
@@ -151,7 +151,7 @@ export default function RemoteSync({ projectId, link, autopush, autopull, remote
       api.changes(projectId, 'main').catch(() => null),
       api.projectRemoteStatus(projectId).catch(() => null),
     ]);
-    if (s) setStatus({ ahead: s.ahead, behind: s.behind });
+    if (s) setStatus({ ahead: s.ahead, behind: s.behind, stale: s.stale });
     setPushInfo({ pending: changes ? changes.paths.length : 1, ahead: s ? s.ahead : null });
     setBusy('');
     setShowPush(true);
@@ -238,8 +238,9 @@ export default function RemoteSync({ projectId, link, autopush, autopull, remote
     if (checkpoint === null) return;
     setBusy('branch');
     try {
-      await api.remoteSwitchBranch(projectId, branch, checkpoint);
-      toast(`Switched to ${branch}`, 'ok');
+      const { kept } = await api.remoteSwitchBranch(projectId, branch, checkpoint);
+      if (kept) toast(`Switched to ${branch}. ${d.label} did not take the last changes to ${tracked}; they are on ${kept}`, 'info', { label: 'Open', testId: 'switch-open-kept', onClick: () => onSwitch(kept) });
+      else toast(`Switched to ${branch}`, 'ok');
       if (!onMain) onSwitch('main');
       onPulled();
       await loadBranches();
@@ -323,7 +324,7 @@ export default function RemoteSync({ projectId, link, autopush, autopull, remote
   const localOnly = local.branches.filter((b) => b.name !== 'main');
   const noConnection = statusError?.code === NO_CONNECTION;
   const nobody = `Nobody's ${d.label} account can sync this project`;
-  const stateText = noConnection ? nobody : statusError ? statusError.message : status ? (waiting || 'No commits waiting') : `Checking ${d.label}…`;
+  const stateText = noConnection ? nobody : statusError ? statusError.message : status?.stale ? `${waiting || 'No commits waiting'} when ${d.label} last answered` : status ? (waiting || 'No commits waiting') : `Checking ${d.label}…`;
   const openAccess = () => { pop.close(); setShowAccess(true); };
   // The host's own word for what autopush cannot do: nobody's account reaches it, or the push it last tried failed.
   const pausedBecause = !autopush ? null : noConnection ? `${nobody}, so nothing is pushed.` : autopushPaused?.message ?? null;

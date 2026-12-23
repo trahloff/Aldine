@@ -67,14 +67,26 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   `data` where the project has a folder `data`, and the reverse. It stops and
   names the file.
 - A git host that takes the connection and then says nothing no longer blocks
-  the branch menu and the project's history. After 30 seconds of silence it
-  counts as not reachable; a large repository that keeps coming takes as long
-  as it needs.
+  the project. After 30 seconds of silence it counts as not reachable; a large
+  repository that keeps coming takes as long as it needs. The branch menu waits
+  4 seconds at most, then shows how things stood when the host last answered.
 - When a pull or push fails for a reason Aldine knows, such as too many requests
   or a history that was replaced on the host, the message says what happened and
   what to do. Git's own words go to the server log.
 - A project saves to its history again after the server was killed in the middle
-  of a save. A lock file git had left behind stopped every later one.
+  of a save. A lock file git had left behind stopped every later one. It is
+  removed after the next start; a lock from a git command you run yourself while
+  the server is up is left alone.
+- Stopping the server during a pull, merge or branch switch waits until git is
+  done, and what was typed meanwhile is saved. If the server is killed first,
+  the next start puts that text back. The compose files now give the app
+  2 minutes to stop; add `stop_grace_period: 120s` to a compose file of your own.
+- Switching the tracked branch no longer keeps uploads, reads and assistants
+  waiting while the git host takes the push. What was typed in between goes to
+  the branch you leave; if the host does not take it, it is kept on a branch in
+  Aldine, and the message names it.
+- Projects on a git host that answers get their new commits even when many others
+  wait for a silent one.
 - Stopping or updating the server no longer waits for open tabs. With one open
   it kept running until it was killed, and what was typed in the last seconds
   before that could be lost although it said Saved. Now it saves, disconnects

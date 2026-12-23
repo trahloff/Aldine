@@ -40,6 +40,8 @@ interface State extends AutopullState {
   running: Promise<boolean> | null;
   /** Both heads of a conflict: unchanged, it needs no second try. */
   conflict: string | null;
+  /** Of the linked repository, '' without one; undefined until it is looked up. */
+  host?: string;
 }
 const states = new Map<string, State>();
 
@@ -57,27 +59,62 @@ function waitMs(s: State, now: number): number {
 
 /** Looks at the same time: each starts several git processes. */
 const AT_ONCE = 6;
-let looking = 0;
+/** One that takes longer waits for its host, not for this machine, and makes
+ *  room for the next; so many may wait, and so many of them for one host. */
+const slowMs = () => gitops.stallSeconds() * 1000 / 6;
+const WAITING_AT_ONCE = 24;
+const PER_HOST = 16;
+let active = 0;
+let waiting = 0;
+const perHost = new Map<string, number>();
+let stopped = false;
 
-/** One round over the projects open right now, those waiting longest first. */
+/** One round over the projects open right now: those waiting longest first,
+ *  and after them those whose last look failed. */
 export function autopullTick(now = Date.now()): void {
   const open = openProjects('main');
   for (const [id, s] of states) if (!open.has(id) && !s.running) states.delete(id);
   const due = [...open].map((id) => ({ id, s: stateOf(id) }))
     .filter(({ s }) => !s.running && now - s.lastAt >= waitMs(s, now))
-    .sort((a, b) => a.s.lastAt - b.s.lastAt);
-  for (const { id } of due.slice(0, Math.max(0, AT_ONCE - looking))) {
-    looking += 1;
-    void pullNow(id).finally(() => { looking -= 1; if (timer) setImmediate(autopullTick); });
+    .sort((a, b) => Number(a.s.failures > 0) - Number(b.s.failures > 0) || a.s.lastAt - b.s.lastAt);
+  const unknown = due.filter(({ s }) => s.host === undefined);
+  if (unknown.length) {
+    void Promise.all(unknown.map(async ({ id, s }) => { s.host = await hostOf(id); })).then(() => { if (!stopped) autopullTick(); });
   }
+  for (const { id, s } of due) {
+    if (active >= AT_ONCE || waiting >= WAITING_AT_ONCE) return;
+    if (s.host === undefined || (perHost.get(s.host) ?? 0) >= PER_HOST) continue;
+    visit(id, s.host);
+  }
+}
+
+async function hostOf(id: string): Promise<string> {
+  try { return new URL(store.remoteLink(await store.readMeta(id))!.cloneUrl).host; } catch { return ''; }
+}
+
+function visit(id: string, host: string): void {
+  const next = () => { if (!stopped) setImmediate(autopullTick); };
+  let slow = false;
+  active += 1;
+  perHost.set(host, (perHost.get(host) ?? 0) + 1);
+  const t = setTimeout(() => { slow = true; active -= 1; waiting += 1; next(); }, slowMs());
+  void pullNow(id).finally(() => {
+    clearTimeout(t);
+    if (slow) waiting -= 1; else active -= 1;
+    const left = perHost.get(host)! - 1;
+    if (left) perHost.set(host, left); else perHost.delete(host);
+    next();
+  });
 }
 
 let timer: NodeJS.Timeout | null = null;
 export function startAutopull(): void {
+  stopped = false;
   timer ??= setInterval(() => autopullTick(), Math.min(5000, pollMs() / 2)).unref();
 }
 /** For shutdown: no new pulls. */
 export function stopAutopull(): void {
+  stopped = true;
   if (timer) clearInterval(timer);
   timer = null;
 }
@@ -96,7 +133,7 @@ export function autopullStatus(id: string): AutopullState & { sharedMs: number }
 export function resetAutopull(id: string): void {
   const s = states.get(id);
   if (!s) return;
-  Object.assign(s, { lastAt: 0, failures: 0, paused: null, conflict: null });
+  Object.assign(s, { lastAt: 0, failures: 0, paused: null, conflict: null, host: undefined });
 }
 /** A new account token may be the one a paused project was waiting for. */
 export function retryFailedAutopulls(): void {

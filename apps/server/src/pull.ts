@@ -34,10 +34,10 @@ export interface PullOptions {
 /** A write to a file outside the editors can land between the commit and the merge; then both are done again. */
 const ATTEMPTS = 3;
 
-export function pullIntoEditors(id: string, o: PullOptions): Promise<PullResult> {
+export async function pullIntoEditors(id: string, o: PullOptions): Promise<PullResult> {
+  const tip = o.tip ?? await gitops.fetchTip(id, o.remoteBranch, o.url);
   return gitops.withRepoLock(id, async () => {
     if (o.still && !(await o.still())) return { kind: 'current' };
-    const tip = o.tip ?? await gitops.fetchTipHeld(id, o.remoteBranch, o.url);
     for (let attempt = 1; ; attempt++) {
       const done: { result?: PullResult; committed?: boolean } = {};
       await rewriteUnderDocs(id, 'main', async (open) => {
@@ -70,10 +70,10 @@ function textOnDisk(id: string, rel: string): string {
 
 /** Main takes the host's version; what the host lacks is saved as a branch
  *  `keepAs` first. Edits that cannot be committed stop it before anything moves. */
-export function resetEditorsToRemote(id: string, o: { remoteBranch: string; url: string; keepAs: string; message: string; author?: gitops.CommitAuthor }): Promise<{ changed: boolean; kept: string | null }> {
+export async function resetEditorsToRemote(id: string, o: { remoteBranch: string; url: string; keepAs: string; message: string; author?: gitops.CommitAuthor }): Promise<{ changed: boolean; kept: string | null }> {
   gitops.forgetRemoteStatus(id);
+  const tip = await gitops.fetchTip(id, o.remoteBranch, o.url);
   return gitops.withRepoLock(id, async () => {
-    const tip = await gitops.fetchTipHeld(id, o.remoteBranch, o.url);
     let result: { changed: boolean; kept: string | null } = { changed: false, kept: null };
     await rewriteUnderDocs(id, 'main', async () => {
       await gitops.autoCommitHeld(id, 'main', o.message, o.author);
@@ -100,24 +100,39 @@ export const underDocs = (id: string, branch: string, checkpoint?: { message: st
   return out!;
 };
 
-/** Main follows another branch of the host from here on. What was typed since
- *  the caller pushed goes to the branch it leaves; what is typed while the
- *  files change stays in the open documents. `record` stores the new link
- *  under the same lock: a pull waiting for it must find it, or it merges the
- *  old branch into the new one. */
-export function switchEditorsTo(id: string, o: { from: string; to: string; url: string; pushed: string; message: string; author?: gitops.CommitAuthor; record: () => Promise<void> }): Promise<boolean> {
-  gitops.forgetRemoteStatus(id);
-  return gitops.withRepoLock(id, async () => {
-    const tip = await gitops.fetchTipHeld(id, o.to, o.url);
-    let changed = false;
+/**
+ * Main follows another branch of the host from here on. What is typed while
+ * the files change stays in the open documents. `record` stores the new link
+ * under the same lock: a pull waiting for it must find it, or it merges the
+ * old branch into the new one.
+ *
+ * `pushed` is main as the caller pushed it. What was typed or pulled since
+ * goes to the branch main leaves, but only after the switch, because the host
+ * may take its time and people wait for the lock. Until it is there it is the
+ * local branch `keepAs`; `kept` names that branch when the host did not take it.
+ */
+export async function switchEditorsTo(id: string, o: { from: string; to: string; url: string; pushed: string; keepAs: string; message: string; author?: gitops.CommitAuthor; record: () => Promise<unknown> }): Promise<{ changed: boolean; kept: string | null }> {
+  const tip = await gitops.fetchTip(id, o.to, o.url);
+  let before = '';
+  let result: { changed: boolean; kept: string | null } = { changed: false, kept: null };
+  await gitops.withRepoLock(id, async () => {
     await rewriteUnderDocs(id, 'main', async () => {
       await gitops.autoCommitHeld(id, 'main', o.message, o.author);
-      const before = await gitops.branchHead(id, 'main');
-      if (before !== o.pushed) await gitops.pushToRemote(id, o.from, o.url);
-      ({ changed } = await gitops.resetMainHeld(id, tip, null));
+      before = await gitops.branchHead(id, 'main');
+      result = await gitops.resetMainHeld(id, tip, before === o.pushed ? null : o.keepAs);
       return gitops.changedBetween(id, before, tip);
     });
     await o.record();
-    return changed;
   });
+  const { kept } = result;
+  if (!kept) return result;
+  try {
+    await gitops.pushToRemote(id, o.from, o.url, kept);
+    if (await gitops.branchHead(id, kept) !== before) return result; // someone works on it already
+    await gitops.deleteBranch(id, kept);
+    return { ...result, kept: null };
+  } catch (err) {
+    console.warn(`[sync] ${id}: ${kept} keeps what ${o.from} did not take: ${String((err as Error)?.message).slice(0, 300)}`);
+    return result;
+  }
 }

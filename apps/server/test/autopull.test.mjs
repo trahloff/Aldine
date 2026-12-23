@@ -393,6 +393,15 @@ for (const [ours, theirs] of [['data/run.csv', 'data'], ['data', 'data/run.csv']
   collab.flushBranchDocs(p.id, 'main');
   eq([p.disk('main.tex'), p.disk('b.tex')], [a.read(), b.read()], 'and both are stored');
 
+  // without a snapshot nothing can be merged, and nothing needs to be
+  a.type(0, 'more ');
+  const yjs = path.join(process.env.META_DIR, 'yjs');
+  for (const f of fs.readdirSync(yjs)) fs.rmSync(path.join(yjs, f));
+  store.writeFile(p.id, 'main', 'other.txt', 'x');
+  collab.refreshBranchDocsFromDisk(p.id, 'main');
+  check(a.read().startsWith('more unsaved stored '), 'an unchanged file leaves unsaved typing alone even when its snapshot is missing');
+  a.text.delete(0, 5);
+
   // c.tex is open nowhere; the typing in the open ones is not on disk when Accept starts
   const r = await p.accept('c.tex', 'Line 3 of', 'SUGGESTED', async () => { a.type(0, 'late '); b.type(0, 'late '); });
   eq(r.statusCode, 200, 'a suggestion in a closed file is accepted');
@@ -433,50 +442,106 @@ for (const [ours, theirs] of [['data/run.csv', 'data'], ['data', 'data/run.csv']
   eq(r.statusCode, 200, `the switch works (${r.body})`);
   collab.flushBranchDocs(p.id, 'main');
   check(a.read().includes('ON-DEV') && a.read() === p.disk('main.tex'), 'the open document is the other branch');
-  const everywhere = p.host('main.tex') + p.disk('main.tex');
+  const everywhere = p.host('main.tex') + p.disk('main.tex') + (r.json().kept ? git(p.work, 'show', `${r.json().kept}:main.tex`) : '');
   eq([...Array(k - from).keys()].filter((i) => !everywhere.includes(`w${from + i} `)), [], `every word typed around the switch is on one of the branches (${k - from} typed)`);
   await a.close();
 }
 
-// ---- a lock a killed git left behind ----
+// ---- a switch on a host that takes its time with a push: nobody else waits, nothing is lost ----
+for (const taken of [true, false]) {
+  const p = await linked({ 'main.tex': paper });
+  p.push({ 'main.tex': append('ON-DEV', 12) });
+  git(p.clone, 'push', '-q', 'origin', 'main:dev'); git(p.clone, 'push', '-qf', 'origin', 'main~1:main');
+  const a = await tab(p, 'main.tex');
+  const gate = path.join(tmp, `gate-${p.id}`), second = path.join(tmp, `second-${p.id}`), once = path.join(tmp, `once-${p.id}`);
+  // the first push goes through; the next waits for `gate`, then is taken or refused
+  fs.writeFileSync(path.join(p.bare, 'hooks', 'pre-receive'), `#!/bin/sh\nif [ ! -e '${once}' ]; then touch '${once}'; sleep 1; exit 0; fi\ntouch '${second}'\nwhile [ ! -e '${gate}' ]; do sleep 0.05; done\nexit ${taken ? 0 : 1}\n`, { mode: 0o755 });
+  a.type(0, 'first ');
+  const sw = p.api('POST', 'switch-branch', { branch: 'dev' });
+  await until(() => fs.existsSync(once));
+  a.type(0, 'late '); // typed while the first push runs, so it is not in it
+  check(await until(() => fs.existsSync(second), 20_000), 'what was typed since is pushed too');
+  const t0 = Date.now();
+  const soon = (work) => Promise.race([work, sleep(8000).then(() => null)]);
+  eq((await soon(p.call('PUT', 'file', { path: 'u.txt', content: 'U' })))?.statusCode, 200, 'an upload goes through meanwhile');
+  await soon(gitops.withRepoLock(p.id, async () => {}));
+  check(Date.now() - t0 < 5000, `neither files nor the lock wait for the host (${Date.now() - t0} ms)`);
+  check(a.read().includes('ON-DEV') && !a.read().includes('late '), 'main is the other branch already');
+  fs.writeFileSync(gate, '');
+  const r = (await sw).json();
+  eq([r.ok, r.branch], [true, 'dev'], 'the switch went through');
+  if (taken) {
+    check(p.host('main.tex').startsWith('late first '), 'the branch it left has every word');
+    eq([r.kept, git(p.work, 'branch', '--list').trim()], [null, '* main'], 'and no branch is left over');
+  } else {
+    check(!p.host('main.tex').includes('late '), 'the host refused the rest');
+    check(r.kept && git(p.work, 'show', `${r.kept}:main.tex`).startsWith('late first '), `it is on a branch that is named (${r.kept})`);
+  }
+  await a.close();
+}
+
+// ---- a lock from before the server started, and one of a git at work ----
 {
   const p = await linked({ 'main.tex': paper });
   await gitops.createBranch(p.id, 'draft');
   const locks = ['index.lock', 'HEAD.lock', path.join('worktrees', fs.readdirSync(path.join(p.work, '.git', 'worktrees'))[0], 'index.lock')].map((f) => path.join(p.work, '.git', f));
   for (const f of locks) fs.writeFileSync(f, '');
   store.writeFile(p.id, 'main', 'main.tex', `x ${paper}`); store.writeFile(p.id, 'draft', 'main.tex', `x ${paper}`);
-  await assert.rejects(gitops.autoCommit(p.id, 'main'), 'a fresh one may belong to a git that still runs');
-  check(locks.every((f) => fs.existsSync(f)), 'and is left alone');
   const old = new Date(Date.now() - 10 * 60_000);
-  for (const f of locks) fs.utimesSync(f, old, old);
-  for (const branch of ['main', 'draft']) eq((await gitops.autoCommit(p.id, branch)).committed, true, `an old one no longer keeps ${branch} from being saved`);
+  for (const f of locks) fs.utimesSync(f, old, old); // an index a person's `commit -a` has held for ten minutes
+  await assert.rejects(gitops.autoCommit(p.id, 'main'), 'one that came while the server runs may be a person\'s git');
+  check(locks.every((f) => fs.existsSync(f)), 'and is left alone, however old');
+  gitops._setStartedAt(Date.now() + 1000);
+  for (const branch of ['main', 'draft']) eq((await gitops.autoCommit(p.id, branch)).committed, true, `one from before the start does not keep ${branch} from being saved`);
   check(!locks.some((f) => fs.existsSync(f)), 'they are gone');
+  gitops._setStartedAt(Date.now() - process.uptime() * 1000);
 }
 
 // ---- a host that takes the connection and says nothing ----
 {
   const open = [];
-  for (let i = 0; i < 15; i++) {
+  const mute = async (p) => store.updateMeta(p.id, (m) => ({ ...m, remote: { ...m.remote, cloneUrl: `${process.env.GITHUB_URL}/${p.id}.git` } }));
+  for (let i = 0; i < 30; i++) {
     const p = await linked({ 'main.tex': paper }, { autopull: true });
-    await store.updateMeta(p.id, (m) => ({ ...m, remote: { ...m.remote, cloneUrl: `${process.env.GITHUB_URL}/${p.id}.git` } }));
+    if (i === 0) await p.api('GET', 'status'); // its counts are known from before
+    await mute(p);
     open.push([p, await tab(p, 'main.tex')]);
   }
+  const well = await linked({ 'main.tex': paper }, { autopull: true });
+  const w = await tab(well, 'main.tex');
+  well.push({ 'main.tex': append('HEALTHY', 20) });
   const [p] = open[0];
   const t0 = Date.now();
   const said = [];
   for (let i = 0; i < 3; i++) { await autopull.pullNow(p.id); said.push(autopull.autopullStatus(p.id).paused?.message ?? null); }
   check(Date.now() - t0 < 60_000, `three looks end by themselves (${Date.now() - t0} ms)`);
   eq(said.slice(0, 2), [null, null], 'the first two are retried quietly');
-  check(/could not be reached|cannot be reached|did not answer|not reach/i.test(said[2] ?? ''), `the third is reported (${said[2]})`);
-  const s = await p.api('GET', 'status');
-  check(s.statusCode >= 400 && s.json().error, `the status answers too (${s.statusCode} ${s.body})`);
+  check(/Could not reach/.test(said[2] ?? ''), `the third is reported (${said[2]})`);
 
+  // the status does not wait for it: what is known, or that nothing is
+  process.env.GIT_STALL_SECONDS = '25';
+  gitops.forgetRemoteStatus(p.id);
+  const ask = async (q) => { const t = Date.now(); const r = await q.api('GET', 'status'); return { ms: Date.now() - t, http: r.statusCode, ...r.json() }; };
+  const first = await ask(p), second = await ask(p), blank = await ask(open[1][0]);
+  check(first.ms < 8000 && first.http === 200 && first.stale === true && first.behind === 0, `the last known counts, marked (${JSON.stringify([first.ms, first.http, first.stale])})`);
+  check(second.ms < 1500 && second.stale === true, `at once for the next who asks (${second.ms} ms)`);
+  check(blank.ms < 8000 && blank.http === 502 && /Could not reach/.test(blank.error), `a project never seen before says so (${blank.ms} ms, ${blank.error})`);
+  silentHost.closeAllConnections();
   await until(() => silent.now === 0);
+
+  process.env.GIT_STALL_SECONDS = '6'; // a look counts as slow after a second
   silent.max = 0;
+  for (const [q] of open) autopull.resetAutopull(q.id);
   autopull.autopullTick(); autopull.autopullTick();
   await sleep(700);
-  check(silent.max > 1 && silent.max <= 6, `15 open projects are not 15 requests at once (${silent.max})`);
+  check(silent.max > 1 && silent.max <= 6, `30 open projects are not 30 requests at once (${silent.max})`);
+  check(await until(() => w.read().includes('HEALTHY'), 5500), 'a project on another host is served while they wait');
+  check(silent.now > 0, 'they do still wait');
+  check(silent.max <= 16, `one host does not get all the places (${silent.max})`);
   for (const [, t] of open) await t.close();
+  await w.close();
+  silentHost.closeAllConnections();
+  process.env.GIT_STALL_SECONDS = '1';
   await until(() => silent.now === 0);
 }
 
