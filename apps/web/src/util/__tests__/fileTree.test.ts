@@ -1,12 +1,22 @@
 import { describe, it, expect } from 'vitest';
 import type { TreeEntry } from '../../api';
-import { buildTree, entryPathError, filesIn, hiddenCount, hiddenUploadName, holdsOnlyKeep, moveTarget, normalizeEntryPath, rowIndent, sourceTree, treeKey, typeaheadRow, visibleRows, withTexExtension, within, type TreeNode } from '../fileTree';
+import { buildTree, entryPathError, filesIn, hiddenCount, hiddenUploadName, holdsOnlyKeep, ignoredNotice, moveTarget, normalizeEntryPath, rowIndent, sourceTree, treeKey, typeaheadRow, visibleRows, withTexExtension, within, type TreeNode } from '../fileTree';
 
 const file = (path: string): TreeEntry => ({ path, type: 'file' });
 const dir = (path: string): TreeEntry => ({ path, type: 'dir' });
 
 /** Every path in the tree, depth first, folders with a trailing slash. */
 const paths = (nodes: TreeNode[]): string[] => nodes.flatMap((n) => (n.type === 'dir' ? [`${n.path}/`, ...paths(n.children)] : [n.path]));
+
+describe('ignoredNotice', () => {
+  it('names one file or folder, counts several, and is silent for none', () => {
+    expect(ignoredNotice()).toBeNull();
+    expect(ignoredNotice([])).toBeNull();
+    expect(ignoredNotice(['figs/a.pdf'])).toBe('.gitignore keeps figs/a.pdf out of history, new branches and the ZIP download');
+    expect(ignoredNotice(['build/.gitkeep'])).toMatch(/^\.gitignore keeps build out of/);
+    expect(ignoredNotice(['a.pdf', 'b.pdf'])).toMatch(/^\.gitignore keeps 2 of these files out of/);
+  });
+});
 
 describe('buildTree', () => {
   it('nests files under their folders, folders first and each level by name', () => {

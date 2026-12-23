@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { keepOutOfGit } from './outputdir.js';
 import { config } from './config.js';
 import * as gitops from './gitops.js';
 import { branchDir, readMeta } from './store.js';
@@ -256,6 +257,7 @@ async function buildSubmission(projectId: string, branch: string, opts: Submissi
   // One file per export, so two exports never hand out each other's ZIP; older ones go.
   const outDir = path.join(branchDir(projectId, branch), rootDir, '.aldine-out');
   fs.mkdirSync(outDir, { recursive: true });
+  keepOutOfGit(outDir);
   const name = submissionFileName(jobId);
   const tmp = path.join(outDir, `${name}.${process.pid}.tmp`);
   fs.writeFileSync(tmp, Buffer.concat(chunks));

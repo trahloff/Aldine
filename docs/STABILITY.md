@@ -67,7 +67,9 @@ two paths stay as they are within 1.x.
 
 - **Git repositories.** Nothing rewrites them. Aldine keeps `.aldine-out/`
   (and `.papyr-out/`, the name before the rename) in the repository's
-  exclude file and takes either out of the index on the next commit.
+  exclude file and takes either out of the index on the next commit. Where a
+  project's `.gitignore` lets them back in, a `.gitignore` of their own inside
+  the folder keeps them out.
 - **JSON files.** There is no schema version. Readers treat a missing field
   as absent, and an older shape is converted where it is read: `usage.json`
   from before July 2026, and a project's `github` link, which becomes

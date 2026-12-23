@@ -12,7 +12,7 @@ import ProjectUnavailable, { type ProjectLoadError } from '../components/Project
 import { forgetProjectResume } from '../util/projectResume';
 import About from '../components/About';
 import FileTree from '../components/FileTree';
-import { KEEP_FILE, within } from '../util/fileTree';
+import { KEEP_FILE, ignoredNotice, within } from '../util/fileTree';
 import CodePane, { CodePaneHandle, EditorMode, type AgentWaitNotice } from '../components/CodePane';
 import type { Diagnostic } from '../editor/diagnostics';
 import type { FormatState } from '../editor/visual/commands';
@@ -2861,19 +2861,24 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     setPastedImage({ image, path: freePath(wanted, (p) => taken.has(p)) });
     return true;
   };
+  const noteIgnored = (paths?: string[]) => {
+    const notice = ignoredNotice(paths);
+    if (notice) toast(notice, 'info');
+  };
   const insertPastedImage = async (image: File, path: string, figure: boolean): Promise<string | null> => {
     const kept = KEPT_TYPES[image.type];
     const ext = path.slice(path.lastIndexOf('.') + 1).toLowerCase().replace('jpeg', 'jpg');
     if (kept && ext !== kept) return `This image is a ${kept === 'png' ? 'PNG' : 'JPEG'}: end the name in .${kept}.`;
     if (!kept && ext !== 'png') return 'This image is saved as a PNG: end the name in .png.';
     let content: string;
+    let ignored: string[] | undefined;
     try {
       content = toBase64(await (kept ? image : await asPng(image)).arrayBuffer());
     } catch {
       return 'The image could not be read.';
     }
     try {
-      await api.writeFile(id, branch, path, content, 'base64', { createOnly: true });
+      ({ ignored } = await api.writeFile(id, branch, path, content, 'base64', { createOnly: true }));
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) return `${path} already exists. Choose another name.`;
       return `Could not save the image: ${(err as Error).message}`;
@@ -2888,6 +2893,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     });
     if (!inserted) toast(`Saved ${path}, but this file cannot be changed here`, 'error');
     else toast(`Saved ${path}`, 'ok');
+    noteIgnored(ignored);
     void loadFiles();
     if (inserted && root) {
       const rootText = root === activeFile ? null : await api.readFile(id, branch, root).catch(() => null);
@@ -3249,8 +3255,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 changeNoun={project.manualCommits ? 'commit' : 'checkpoint'}
                 onCreate={async (path) => {
                   try {
-                    await api.createFile(id, branch, path);
+                    const { ignored } = await api.createFile(id, branch, path);
                     await loadFiles();
+                    noteIgnored(ignored);
                     loadProject(); // the first .tex of a rootless project becomes its root
                     setActiveFile(path);
                   } catch (err: any) {
@@ -3260,16 +3267,18 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 }}
                 onCreateFolder={async (path) => {
                   try {
-                    await api.createFile(id, branch, `${path}/${KEEP_FILE}`);
+                    const { ignored } = await api.createFile(id, branch, `${path}/${KEEP_FILE}`);
                     await loadFiles();
+                    noteIgnored(ignored);
                   } catch (err: any) {
                     toast(/already exists/i.test(err?.message) ? `"${path}" already exists` : `Could not create folder: ${err.message}`, 'error');
                   }
                 }}
                 onDropImage={(image, at) => onPasteImage(image, at)}
-                onUploaded={async (paths) => {
+                onUploaded={async (paths, ignored) => {
                   await loadFiles();
                   toast(paths.length === 1 ? `Uploaded ${paths[0]}` : `Uploaded ${paths.length} files`, 'ok');
+                  noteIgnored(ignored);
                 }}
                 onDelete={async (path) => {
                   localRemoval.current = path;
@@ -3291,7 +3300,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 onRename={async (from, to) => {
                   localRemoval.current = from;
                   try {
-                    await api.renameFile(id, branch, from, to);
+                    const { ignored } = await api.renameFile(id, branch, from, to);
+                    noteIgnored(ignored);
                     // before the listing changes, which would drop the old paths from the strip
                     setTabState((st) => (st.key === tabsKey ? { ...st, tabs: renameTabs(st.tabs, from, to) } : st));
                     await loadFiles();

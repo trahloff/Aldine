@@ -8,7 +8,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { buildZip, cleanup } from './helpers';
+import { execFileSync } from 'node:child_process';
+import { buildZip, cleanup, openProject } from './helpers';
 
 const IMPORT_MAX_ZIP_BYTES = 60 * 1024 * 1024;
 const doc = (body: string) => `\\documentclass{article}\n\\begin{document}\n${body}\n\\end{document}\n`;
@@ -183,6 +184,35 @@ test.describe('ZIP import hardening', () => {
       expect(await projectNamed(page, name)).toBeUndefined();
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('a figure the .gitignore names stays in the download when renamed; a new one is said to stay out', async ({ page, request }) => {
+    const zip = buildZip({ '.gitignore': '*.pdf\n', 'main.tex': doc('x'), 'plot.pdf': '%PDF-1.4 plot' });
+    const { id } = await (await request.post('/api/projects/import', { data: { name: `ignored-${Date.now()}`, zipBase64: zip.toString('base64') } })).json();
+    const notice = page.locator('.toast').filter({ hasText: '.gitignore keeps' });
+    const history = async () => {
+      const file = path.join(os.tmpdir(), `aldine-zip-${id}.zip`);
+      fs.writeFileSync(file, await (await request.get(`/api/projects/${id}/archive?branch=main`)).body());
+      try { return execFileSync('unzip', ['-Z1', file], { encoding: 'utf8' }); } finally { fs.rmSync(file, { force: true }); }
+    };
+    try {
+      await openProject(page, id);
+      await page.getByTestId('source-only').click();
+      await page.getByTestId('file-plot.pdf').click({ button: 'right' });
+      await page.getByTestId('file-menu-rename').click();
+      await page.getByTestId('tree-rename-input').fill('result.pdf');
+      await page.getByTestId('tree-rename-input').press('Enter');
+      await expect(page.getByTestId('file-result.pdf')).toBeVisible();
+      await expect(notice).toHaveCount(0);
+
+      await page.getByTestId('upload-input').setInputFiles(['one', 'two'].map((n) => ({ name: `${n}.pdf`, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') })));
+      await expect(notice).toHaveText(/\.gitignore keeps 2 of these files out of history, new branches and the ZIP download/);
+      await expect(notice).toHaveCount(1);
+      await expect.poll(history).toContain('result.pdf');
+      expect(await history()).not.toMatch(/one\.pdf|two\.pdf|plot\.pdf/);
+    } finally {
+      await cleanup(request, id);
     }
   });
 

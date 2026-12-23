@@ -156,6 +156,10 @@ export function setRemoteLink(meta: ProjectMeta, link: RemoteLink | null): void 
   delete meta.github;
 }
 
+/** For a project that brings no .gitignore. Typeset output stays out of
+ *  history whatever a project's own says: see ensureOutputExcluded. */
+const DEFAULT_GITIGNORE = '.aldine-out/\n*.aux\n*.log\n*.out\n*.toc\n*.bbl\n*.bcf\n*.blg\n*.synctex.gz\n*.fls\n*.fdb_latexmk\n*.run.xml\n';
+
 /** `files` omitted seeds the default article; `{}` is a blank project (no
  *  files, rootFile '' until the first .tex appears). Keys are normalised like
  *  ZIP entries and may not reach `.git` or `.aldine*`: the initial commit runs
@@ -180,11 +184,15 @@ export async function createProject(name: string, files?: Record<string, string 
       if (typeof content !== 'string' && !Buffer.isBuffer(content)) throw new Error(`content of "${rel}" must be text or bytes`);
       const abs = safeJoin(dir, norm);
       fs.mkdirSync(path.dirname(abs), { recursive: true });
-      fs.writeFileSync(abs, content);
+      writeProjectFile(abs, content);
       written.push(norm);
     }
-    fs.writeFileSync(path.join(dir, '.gitignore'), '.aldine-out/\n*.aux\n*.log\n*.out\n*.toc\n*.bbl\n*.bcf\n*.blg\n*.synctex.gz\n*.fls\n*.fdb_latexmk\n*.run.xml\n');
-    await g.add(['-A']);
+    if (!written.includes('.gitignore')) writeProjectFile(path.join(dir, '.gitignore'), DEFAULT_GITIGNORE);
+    // Forced: every file that came along is tracked, also one a .gitignore
+    // names (a figure under `*.pdf`, a .bbl). Left out, it would be missing
+    // from history, the ZIP download and other branches, and nothing would say
+    // so. As in git, the rules hold for later files.
+    await g.raw(['add', '-A', '-f']);
     await g.commit('Initial commit');
   } catch (err) {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -205,6 +213,16 @@ async function initRepo(dir: string): Promise<SimpleGit> {
   await g.addConfig('user.name', 'Aldine');
   await g.addConfig('user.email', 'aldine@localhost');
   return g;
+}
+
+/** Files the checkout `dir` tracks although a .gitignore names them, as far as
+ *  they exist in `present`, in batches short enough for a command line. */
+export async function trackedThoughIgnored(dir: string, present = dir): Promise<string[][]> {
+  const all = (await git(dir).raw(['ls-files', '-z', '--cached', '--ignored', '--exclude-standard'])).split('\0')
+    .filter((f) => f && !isHiddenPath(f) && fs.existsSync(path.join(present, f)));
+  const batches: string[][] = [];
+  for (let i = 0; i < all.length; i += 500) batches.push(all.slice(i, i + 500));
+  return batches;
 }
 
 /** Largest source, in bytes of copied files, that Duplicate accepts. */
@@ -251,6 +269,7 @@ export async function copyProject(source: ProjectMeta, name: string, ownerId?: s
     fs.cpSync(from, dir, { recursive: true, filter: copied });
     const g = await initRepo(dir);
     await g.add(['-A']);
+    for (const batch of await trackedThoughIgnored(from, dir)) await g.raw(['--literal-pathspecs', 'add', '-f', '--', ...batch]);
     await g.raw(['commit', '--allow-empty', '-m', 'Initial commit']);
   } catch (err) {
     fs.rmSync(dir, { recursive: true, force: true });

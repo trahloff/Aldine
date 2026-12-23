@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { keepOutOfGit } from './outputdir.js';
 import { config } from './config.js';
 import * as gitops from './gitops.js';
 import { branchDir, readMeta } from './store.js';
@@ -163,6 +164,7 @@ async function buildChanges(projectId: string, branch: string, since: string, op
 
     const outDir = path.join(branchDir(projectId, branch), rootDir, '.aldine-out');
     fs.mkdirSync(outDir, { recursive: true });
+    keepOutOfGit(outDir);
     const name = changesFileName(jobId);
     const tmp = path.join(outDir, `${name}.${process.pid}.tmp`);
     fs.copyFileSync(pdf, tmp);
