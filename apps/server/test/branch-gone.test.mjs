@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { check, eq } from './assert.mjs';
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-branch-gone-')));
@@ -29,7 +30,10 @@ await app.ready();
 try {
   const p = await store.createProject('Gone', { 'main.tex': '\\documentclass{article}\n', 'refs.bib': '@book{a, title={b}}\n' });
   await gitops.createBranch(p.id, 'draft', 'main');
+  const config = (...args) => execFileSync('git', ['config', '--local', ...args], { cwd: store.repoDir(p.id), encoding: 'utf8' });
+  for (const b of ['draft', 'draft2']) config(`branch.${b}.description`, 'Set by hand');
   await gitops.deleteBranch(p.id, 'draft');
+  eq(config('--name-only', '--get-regexp', '^branch\\.draft').trim(), 'branch.draft2.description', 'what someone set for the branch in git goes with it, and nothing else does');
   const on = { branch: 'draft' };
   const gone = /^The branch draft no longer exists\./;
   for (const [method, url, payload] of [

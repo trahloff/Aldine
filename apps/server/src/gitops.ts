@@ -209,6 +209,7 @@ export async function deleteBranchHeld(id: string, name: string): Promise<void> 
     try { await g.raw(['update-ref', '-d', `refs/heads/${name}`]); }
     catch (err) { if (moved) fs.renameSync(away, dir); throw err; }
     await g.raw(['worktree', 'remove', '--force', dir]).catch(() => {}); // the record; `add -f` replaces one that stays
+    await g.raw(['config', '--local', '--remove-section', `branch.${name}`]).catch(() => {}); // set by hand if at all; `branch -D` would remove it
     branchDocsEnd(id, name, files);
   });
   await emptyGone(away);
