@@ -194,9 +194,9 @@ for (const isOpen of [false, true]) {
   const from = TEXT.indexOf('results hold');
   const cid = (await post('/comments', { branch: 'main', file: f, anchor: { from, to: from + 7, quote: 'results' }, body: 'x', suggestion: 'results (see X)' })).json().id;
   const store2 = db();
-  store2.saveComments = async () => { throw new Error('disk full'); };
+  store2.updateComments = async () => { throw new Error('disk full'); };
   eq((await accept(cid)).statusCode, 500, `the save fails, file ${isOpen ? 'open' : 'closed'}`);
-  delete store2.saveComments;
+  delete store2.updateComments;
   collab.flushBranchDocs(id, 'main');
   eq([disk(f), (await listed(cid)).resolved], [TEXT, false], 'the text is as it was and the thread open');
   eq((await accept(cid)).statusCode, 200, 'the next Accept applies it');

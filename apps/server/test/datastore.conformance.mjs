@@ -41,6 +41,41 @@ function rawRows(store, label) {
   };
 }
 
+/** Every kind of comment write at once, through comments.ts, on the datastore `env` selects. */
+async function runCommentWrites(label, env) {
+  const { config } = await import('../src/config.ts');
+  const { initDb, closeDb } = await import('../src/db/index.ts');
+  const c = await import('../src/comments.ts');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-comment-writes-'));
+  config.metaRoot = dir;
+  for (const k of ['DATABASE_URL', 'ALDINE_DATASTORE']) delete process.env[k];
+  Object.assign(process.env, env);
+  await initDb();
+  const p = `cc${uniq()}`;
+  const make = (body, file = 'a.tex') => c.addComment(p, { branch: 'main', file, anchor: { from: 0, to: 3, quote: 'abc' }, author: 'Ada', body, suggestion: 'x' });
+  const all = await Promise.all(['reply', 'resolve', 'assign', 'edit', 'delete', 'accept', 'refused', 'move'].map((b) => make(b, b === 'move' ? 'old.tex' : 'a.tex')));
+  eq((await c.listComments(p, 'main')).length, all.length, `${label}: comments added at once all stay`);
+  const [reply, resolve, assign, edit, del, accept, refused, move] = all.map((x) => x.id);
+  await Promise.all([
+    ...Array.from({ length: 10 }, (_, n) => c.replyComment(p, reply, 'Ben', `r${n}`)),
+    c.resolveComment(p, resolve, true),
+    c.assignComment(p, assign, { id: 'u1', name: 'Ben' }),
+    c.editComment(p, edit, { body: 'edited' }),
+    c.deleteComment(p, del),
+    c.resolvedByApplying(p, accept, async (applied) => applied()),
+    c.resolvedByApplying(p, refused, async () => {}),
+    c.movePath(p, 'main', 'old.tex', 'new.tex', false),
+    ...Array.from({ length: 10 }, (_, n) => make(`more ${n}`)),
+  ]);
+  const now = await c.listComments(p, 'main');
+  const at = (id) => now.find((x) => x.id === id);
+  eq([at(reply)?.replies.length, at(resolve)?.resolved, at(assign)?.assignee?.name, at(edit)?.body, at(del), at(accept)?.resolved, at(refused)?.resolved, at(move)?.file, now.length],
+    [10, true, 'Ben', 'edited', undefined, true, false, 'new.tex', 17], `${label}: replies, resolve, assign, edit, delete, accept, move and new comments at once: none is lost or undone`);
+  await closeDb();
+  for (const k of Object.keys(env)) delete process.env[k];
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
 async function runSuite(store, label) {
   await store.init();
   const t = uniq();
@@ -611,6 +646,20 @@ async function runSuite(store, label) {
   eq(await store.loadComments(newer.id), comments, `${label}: comments roundtrip`);
   await throws(() => store.saveComments('../evil', []), 'bad project id', `${label}: saveComments bad id throws`);
 
+  // read-change-write with nothing in between, also when there was no list yet
+  const fresh = `cw${t}`;
+  const add = (n) => (list) => [...list, { ...comments[0], id: `n${n}` }];
+  await Promise.all(Array.from({ length: 20 }, (_, n) => store.updateComments(fresh, add(n))));
+  eq((await store.loadComments(fresh)).map((c) => c.id).sort(), Array.from({ length: 20 }, (_, n) => `n${n}`).sort(), `${label}: twenty updateComments at once all stay`);
+  const [threw, , behind] = await Promise.allSettled([
+    store.updateComments(fresh, () => { throw new Error('not this one'); }),
+    store.updateComments(fresh, (list) => { list.length = 0; return null; }),
+    store.updateComments(fresh, add('next')),
+  ]);
+  eq([threw.reason?.message, behind.status], ['not this one', 'fulfilled'], `${label}: a change that throws reaches its caller and holds up no other`);
+  eq((await store.loadComments(fresh)).length, 21, `${label}: and it stored nothing, nor did one that answers null`);
+  await throws(() => store.updateComments('../evil', add(0)), 'bad project id', `${label}: updateComments bad id throws`);
+
   // ---- project visits (agent-review marks) ----
   const pv1 = `v1${t}`;
   const pv2 = `v2${t}`;
@@ -974,6 +1023,8 @@ fs.rmSync(tmpSqlite, { recursive: true, force: true });
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-db-'));
 const { JsonStore } = await import('../src/db/json.ts');
 await runSuite(new JsonStore(tmp), 'JsonStore');
+await runCommentWrites('SqliteStore', { ALDINE_DATASTORE: 'sqlite' });
+await runCommentWrites('JsonStore', { ALDINE_DATASTORE: 'json' });
 fs.rmSync(tmp, { recursive: true, force: true });
 
 // ---- Postgres leg (only with TEST_DATABASE_URL) ----
@@ -994,6 +1045,13 @@ if (process.env.TEST_DATABASE_URL) {
   } catch (err) { refused = err.message; }
   eq(refused, 'An account with that email already exists', 'PgStore: an account whose further address is taken is refused');
   eq(await pg.getUser(`pgb-${t}`), null, 'PgStore: and leaves no account behind');
+  const [one, two] = [0, 1].map(() => new PgStore(process.env.TEST_DATABASE_URL));
+  await Promise.all([one.init(), two.init()]);
+  const shared = `cs${t}`;
+  await Promise.all(Array.from({ length: 30 }, (_, n) => (n % 2 ? one : two).updateComments(shared, (list) => [...list, { id: `n${n}` }])));
+  eq((await one.loadComments(shared)).length, 30, 'PgStore: two servers writing comments at once lose none');
+  await Promise.all([one.close(), two.close()]);
+  await runCommentWrites('PgStore', { DATABASE_URL: process.env.TEST_DATABASE_URL });
   await runSuite(pg, 'PgStore');
 } else {
   console.log('- PgStore: skipped (set TEST_DATABASE_URL to run the postgres leg)');

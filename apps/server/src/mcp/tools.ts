@@ -1327,7 +1327,9 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       if ('error' in m) return fail(m.error);
       const { from, to } = res.ranges[0];
       // the mentions were looked up meanwhile: the text may have moved
-      const anchor = commentText(meta.id, branch, rel)?.text === text ? anchorAt(meta.id, branch, rel, from, to) : null;
+      const now = commentText(meta.id, branch, rel)?.text;
+      if (now === undefined) return fail(`No file named "${rel}" on ${branch}`);
+      const anchor = now === text ? anchorAt(meta.id, branch, rel, from, to) : null;
       const added = await comments.addComment(meta.id, {
         branch, file: rel, anchor: anchor ?? makeAnchor(text, from, to),
         author: commentAuthor(), body, ...(suggestion !== undefined ? { suggestion: lf(suggestion) } : {}),
@@ -1478,21 +1480,24 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       await gitops.ensureWorktree(meta.id, branch);
       const rel = diskSpelling(meta.id, branch, visiblePath(c.file));
       assertNotVerifiedMarks(rel);
-      const suggestion = c.suggestion.replace(/\r\n?/g, '\n');
       // Same lock span as edit_file: the attributed commit carries only this change.
-      const inTurn = <T>(apply: (applied: () => void) => Promise<T>) => comments.oneAccept(c.id, () => gitops.withRepoLock(meta.id, async () => {
+      const inTurn = (apply: (applied: () => void, thread: comments.Comment) => Promise<ToolResult>) => comments.oneAccept(c.id, () => gitops.withRepoLock(meta.id, async () => {
         if ((await comments.getComment(meta.id, c.id))?.resolved !== false) return fail(ALREADY_RESOLVED);
         flushBranchDocs(meta.id, branch);
         await gitops.checkpointPathsHeld(meta.id, branch, [rel]);
         flushBranchDocs(meta.id, branch);
-        return comments.resolvedByApplying(meta.id, c.id, apply);
+        return comments.resolvedByApplying(meta.id, c.id, apply).catch((err) => {
+          if (!(err instanceof comments.NothingToAcceptError)) throw err;
+          return fail(err.why === 'gone' ? noComment(comment_id) : err.why === 'resolved' ? ALREADY_RESOLVED : `Thread ${comment_id} has no suggestion to accept`);
+        });
       }));
-      return await inTurn(async (applied) => {
-        const stale = async () => ok({ error: 'stale_anchor', reason: notApplied({ lost: 'gone' }), quote: c.anchor.quote, path: rel, ...(await echo(meta.id, branch)) });
+      return await inTurn(async (applied, { anchor, suggestion: offered }) => {
+        const suggestion = offered!.replace(/\r\n?/g, '\n');
+        const stale = async () => ok({ error: 'stale_anchor', reason: notApplied({ lost: 'gone' }), quote: anchor.quote, path: rel, ...(await echo(meta.id, branch)) });
         const now = commentText(meta.id, branch, rel);
         if (!now) return fail(`No file named "${rel}" on ${branch}`);
-        const at = now.place(c.anchor);
-        if (!isCertain(at)) return ok({ error: ['unclear', 'old'].includes(whyNot(at)) ? 'ambiguous_anchor' : 'stale_anchor', reason: notApplied(at), quote: c.anchor.quote, path: rel, ...(await echo(meta.id, branch)) });
+        const at = now.place(anchor);
+        if (!isCertain(at)) return ok({ error: ['unclear', 'old'].includes(whyNot(at)) ? 'ambiguous_anchor' : 'stale_anchor', reason: notApplied(at), quote: anchor.quote, path: rel, ...(await echo(meta.id, branch)) });
         const live = openDocContent(meta.id, branch, rel);
         let before: string | Buffer;
         let after: string;

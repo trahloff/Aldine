@@ -533,7 +533,15 @@ export interface DataStore {
 
   // review comments (stored per project)
   loadComments(projectId: string): Promise<Comment[]>;
+  /** Replaces the whole list. Only for a list no one else writes (the copy from
+   *  JSON files): a change to what is stored goes through updateComments. */
   saveComments(projectId: string, list: Comment[]): Promise<void>;
+  /** Read, change and write a project's comments with no other write in
+   *  between, on Postgres also none by another server. `change` gets the list
+   *  ([] when there is none) and returns the one to store, or null to store
+   *  nothing; when it throws, nothing is stored and the error is the
+   *  caller's. `change` must not await. */
+  updateComments(projectId: string, change: (list: Comment[]) => Comment[] | null): Promise<void>;
 
   // agent-review marks: how far each user has been shown Claude's commits
   getProjectVisit(userId: string, projectId: string, branch: string): Promise<ProjectVisit | null>;

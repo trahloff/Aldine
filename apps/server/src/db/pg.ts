@@ -627,6 +627,25 @@ export class PgStore implements DataStore {
       [projectId, jsonb(list)],
     );
   }
+  // The row is made first when there is none: FOR UPDATE locks only a row that exists.
+  async updateComments(projectId: string, change: (list: Comment[]) => Comment[] | null) {
+    if (!PROJECT_ID_RE.test(projectId)) throw new Error('bad project id');
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(`INSERT INTO comments(project_id,data) VALUES($1,'[]'::jsonb) ON CONFLICT(project_id) DO NOTHING`, [projectId]);
+      const { rows } = await client.query(`SELECT data FROM comments WHERE project_id=$1 FOR UPDATE`, [projectId]);
+      const next = change(rows[0].data as Comment[]);
+      if (!next) { await client.query('ROLLBACK'); return; }
+      await client.query(`UPDATE comments SET data=$2 WHERE project_id=$1`, [projectId, jsonb(next)]);
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
 
   // ---- usage ----
   async getUsageSeconds(userId: string, month: string) {

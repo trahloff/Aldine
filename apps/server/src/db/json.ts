@@ -645,6 +645,12 @@ export class JsonStore implements DataStore {
     catch (err) { if (err instanceof DamagedStoreFileError) throw err; return []; }
   }
   async saveComments(projectId: string, list: Comment[]) { this.write(this.commentPath(projectId), list); }
+  // Synchronous from load to write, so no other call runs in between.
+  async updateComments(projectId: string, change: (list: Comment[]) => Comment[] | null) {
+    const file = this.commentPath(projectId);
+    const next = change(this.load<Comment[]>(file) ?? []);
+    if (next) this.write(file, next);
+  }
 
   // ---- agent-review marks ----
   // Keyed `{ [userId]: { "<projectId>::<branch>": row } }`. PROJECT_ID_RE is
