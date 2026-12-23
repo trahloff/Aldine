@@ -1775,9 +1775,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   }, [adoptLatestRun, onTypesetFinished, clearAgentWatchdog]);
   const [remoteTick, setRemoteTick] = useState(0);
   const onRemoteChanged = useCallback(() => setRemoteTick((n) => n + 1), []);
+  const [typesetWaiting, setTypesetWaiting] = useState(false);
   const signalHandle = useBranchSignal(
     id, branch,
-    { onFilesChanged, onAgentWrite, onAgentTypesetStarted, onAgentTypesetFinished, onTypesetFinished, onCommitted, onRemoteChanged, onRoster: setPeers, onAgent },
+    { onFilesChanged, onAgentWrite, onAgentTypesetStarted, onAgentTypesetFinished, onTypesetFinished, onCommitted, onRemoteChanged, onTypesetWaiting: setTypesetWaiting, onRoster: setPeers, onAgent },
     auto && hasTex,
     session,
     { name: identity.name, color: identity.color, avatar: 'avatar' in identity ? identity.avatar : undefined, file: activeFile },
@@ -3021,7 +3022,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   /** The typeset's state where the preview is not on screen; a click shows it. */
   const busy = compile.status === 'compiling' || agentTypesetting;
   const shortKind = busy ? 'busy' : compile.status === 'ok' && compile.result ? 'ok' : compile.status === 'error' ? 'error' : null;
-  const shortText = shortKind === 'busy' ? 'Typesetting…'
+  const waitingForPull = typesetWaiting && compile.status === 'compiling';
+  const shortText = shortKind === 'busy' ? (waitingForPull ? 'Waiting for new commits…' : 'Typesetting…')
     : shortKind === 'ok' ? `Typeset in ${((compile.wallMs ?? compile.result!.durationMs) / 1000).toFixed(1)}s`
       : errCount > 0 ? `${errCount} error${errCount === 1 ? '' : 's'}` : 'Failed';
   const typesetShort = shortKind ? (
@@ -3964,9 +3966,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 <span data-testid="agent-typesetting"><span className="dot dot--busy" /> Typesetting the assistant’s edits…</span>
               ) : compile.status === 'compiling' && hasPdf ? (
                 // The spinner takes the dot's place; short of room it stands alone.
-                <span className="pdf-status__busy">
+                <span className="pdf-status__busy" data-tip={waitingForPull ? 'New commits are coming into this project. Typesetting starts when they are in.' : undefined}>
                   <span className="spinner pdf-status__spinner" aria-hidden="true" />
-                  <span className="pdf-status__verb">Typesetting…</span>
+                  <span className="pdf-status__verb">{waitingForPull ? 'Waiting for new commits…' : 'Typesetting…'}</span>
                 </span>
               ) : (compile.status === 'ok' || compile.status === 'error' || (compile.status === 'idle' && compile.outdated)) && run ? (
                 // The run's outcome opens its log: after a clean run there is no
@@ -3983,7 +3985,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               // One slot for the run, wide enough for each of its states, so
               // nothing after it moves twice a typeset; Stop takes Auto's place.
               return (
-                <span className={`pdf-status${stop ? ' pdf-status--stop' : ''}`} data-testid="pdf-status">
+                <span className={`pdf-status${stop ? ' pdf-status--stop' : ''}${waitingForPull ? ' pdf-status--waiting' : ''}`} data-testid="pdf-status">
                   {/* held from the start, so the first result moves nothing either */}
                   <span className="pdf-status__slot">
                     {state}
@@ -4151,6 +4153,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             branch={branch}
             document={otherDoc}
             status={compile.status}
+            waiting={waitingForPull}
             zoom={zoom}
             hasErrors={errCount > 0}
             errorCount={errCount}

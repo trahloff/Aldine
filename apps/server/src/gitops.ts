@@ -5,7 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { projectsDir } from './config.js';
-import { repoDir, branchDir, git, readMeta, removeTree, trackedThoughIgnored } from './store.js';
+import { repoDir, branchDir, git, readMeta, removeTree, trackedThoughIgnored, BranchGoneError } from './store.js';
 import { spawn } from 'node:child_process';
 import { BRANCH_RE, isHiddenPath } from './util.js';
 import { noteStorageChanged } from './storage.js';
@@ -115,6 +115,7 @@ export async function isBranch(id: string, name: string): Promise<boolean> {
 export async function unmergedCommits(id: string, name: string): Promise<{ count: number; newest: string | null }> {
   if (!BRANCH_RE.test(name) || name.includes('..')) throw new Error('bad branch name');
   const g = git(repoDir(id));
+  if (!(await isBranch(id, name))) throw new BranchGoneError(name);
   const count = Number((await g.raw(['rev-list', '--count', `main..${name}`])).trim()) || 0;
   if (!count) return { count: 0, newest: null };
   const newest = (await g.raw(['log', '-1', '--format=%s', name])).trim() || null;
@@ -136,7 +137,8 @@ export async function deleteBranchHeld(id: string, name: string): Promise<void> 
   // registered, which makes `branch -D` refuse a checked-out branch.
   await removeTree(dir);
   await g.raw(['worktree', 'prune']);
-  await g.raw(['branch', '-D', name]);
+  try { await g.raw(['branch', '-D', name]); }
+  catch (err) { throw await isBranch(id, name) ? err : new BranchGoneError(name); }
   // A deleted branch must not keep a stale attribution: nothing can commit
   // under it, and a later branch of the same name would inherit it.
   pendingAttributed.delete(attributionKey(id, name));
@@ -149,7 +151,8 @@ export async function ensureWorktree(id: string, name: string): Promise<string> 
   if (name === 'main' || fs.existsSync(dir)) return dir;
   const g = git(repoDir(id));
   fs.mkdirSync(path.dirname(dir), { recursive: true });
-  await g.raw(['worktree', 'add', dir, name]);
+  try { await g.raw(['worktree', 'add', dir, name]); }
+  catch (err) { throw await isBranch(id, name) || !fs.existsSync(repoDir(id)) ? err : new BranchGoneError(name); }
   noteStorageChanged(id);
   return dir;
 }

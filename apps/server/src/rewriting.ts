@@ -43,7 +43,7 @@ export async function betweenRewrites<T>(projectId: string, fn: () => T extends 
 
 export class FilesBusyError extends Error {
   readonly statusCode = 503;
-  constructor() { super('New commits are just coming into this project. Try again in a moment.'); }
+  constructor(message = 'New commits are just coming into this project. Try again in a moment.') { super(message); }
 }
 
 export function assertSettled(projectId: string, branch: string): void {
