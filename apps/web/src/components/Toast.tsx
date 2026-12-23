@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { dialogIsOpen } from '../util/dialogs';
 import { IconX } from './Icons';
 
 export interface ToastAction {
@@ -87,7 +88,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     // it, so it stays about twice as long as a confirmation.
     const ms = action?.sticky ? undefined : action ? 8000 : kind === 'error' ? 7000 : 3400;
     if (action?.key) shown.current.filter((x) => x.action?.key === action.key && !x.leaving).forEach((x) => x.action?.onExpire?.());
-    setToasts((t) => [...(action?.key ? t.filter((x) => x.action?.key !== action.key) : t), { id, text, kind, action, ms }]);
+    // A dialog makes room for the toasts, so a stack of them would move its
+    // buttons: there a confirmation takes the place of the one before it.
+    const plain = (k: Toast['kind'], a?: ToastAction) => k !== 'error' && !a;
+    const over = plain(kind, action) && dialogIsOpen() ? shown.current.filter((x) => plain(x.kind, x.action)).map((x) => x.id) : [];
+    over.forEach((x) => { clearTimeout(timers.current.get(x)); timers.current.delete(x); });
+    setToasts((t) => [...t.filter((x) => !over.includes(x.id) && !(action?.key && x.action?.key === action.key)), { id, text, kind, action, ms }]);
     if (ms) arm(id, ms);
   }, [arm]);
   useEffect(() => {
@@ -105,7 +111,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     released.add(flush);
     return () => { held.delete(stash); released.delete(flush); };
   }, [push]);
-  // Their height, for the dialogs that make room for them on a phone (app.css).
+  // Their height, for the dialogs that make room for them (app.css).
   const region = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = region.current;

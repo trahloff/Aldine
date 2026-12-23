@@ -3002,16 +3002,23 @@ button.pdf-outline__entry, a.pdf-outline__entry { cursor: pointer; }
 }
 /* the phone's Editor/PDF bar (52px) stays tappable under a toast */
 html:has(.phone-bar) .toasts { bottom: calc(64px + env(safe-area-inset-bottom)); }
-/* On a phone, upright or on its side, a dialog fills most of the screen, with
-   its buttons at the bottom edge. While one is open the toasts are at the top,
-   and the dialog leaves them their height (--toasts-h, Toast.tsx) and 8px
-   below it, so neither covers the other. */
-@media (max-width: 640px), (max-height: 500px) and (max-width: 960px) and (pointer: coarse) {
-  html:has(.modal-backdrop:not(.is-leaving)) .toasts { top: max(env(safe-area-inset-top), 12px); bottom: auto; }
-  html:has(.toast) { --sheet-top: calc(max(env(safe-area-inset-top), 12px) + var(--toasts-h, 0px) + var(--space-2)); }
-  html:has(.toast) .modal-backdrop:has(> .palette) { padding-top: max(14vh, var(--sheet-top)); }
+/* A dialog has its buttons at the bottom edge. While one is open the toasts are
+   at the top, and the dialog leaves them their height (--toasts-h, Toast.tsx)
+   and 8px below it, so neither covers the other: a toast may be the answer to
+   what was done in the dialog, so it does not wait. A dialog that is short
+   enough already stays where it is. */
+html:has(.modal-backdrop:not(.is-leaving)) .toasts { top: max(env(safe-area-inset-top), 12px); bottom: auto; }
+html:has(.toast) { --sheet-top: calc(max(env(safe-area-inset-top), 12px) + var(--toasts-h, 0px) + var(--space-2)); }
+html:has(.toast) .modal-backdrop:has(> .palette) { padding-top: max(14vh, var(--sheet-top)); }
+@media (min-width: 641px) and (min-height: 521px) {
+  html:has(.toast) .modal-backdrop:has(> .modal) { padding-top: max(14vh, var(--sheet-top)); }
+  html:has(.toast) .modal-backdrop > .modal { max-height: min(760px, calc(100dvh - max(14vh, var(--sheet-top)) - 32px)); }
+  /* the centred ones give way above and below alike, and stay centred */
+  html:has(.toast) .modal-backdrop:has(> .modal:is(.modal--settings, .modal--chooser, .modal--s:not(.modal--field))) { padding-top: 0; }
+  html:has(.toast) .modal-backdrop > .modal--s:not(.modal--field) { max-height: min(760px, calc(100dvh - 8vh - 2 * var(--sheet-top))); }
+  html:has(.toast) .modal-backdrop > .modal:is(.modal--settings, .modal--chooser) { max-height: calc(100dvh - 2 * var(--sheet-top)); }
 }
-@media (min-width: 641px) and (max-height: 500px) and (max-width: 960px) and (pointer: coarse) {
+@media (min-width: 641px) and (max-height: 520px) {
   html:has(.toast) .modal-backdrop:has(> .modal) { align-items: flex-start; padding-top: var(--sheet-top); }
   html:has(.toast) .modal-backdrop > .modal { max-height: calc(100dvh - var(--sheet-top) - var(--space-3)); }
 }

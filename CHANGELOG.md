@@ -45,6 +45,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   instead of the main one.
 
 ### Fixed
+- A notice no longer lies over the buttons of an open dialog. While a dialog is
+  open, notices are at the top of the window and the dialog makes room for them.
 - Accepting a suggestion changes the text it was made on, or nothing. When the
   commented words stood in the file more than once and text above them had
   changed, another place could be changed and Aldine still said "Suggestion
