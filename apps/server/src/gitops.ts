@@ -410,6 +410,13 @@ function byIntent(paths: Map<string, string>): Array<{ message: string; paths: s
   return [...groups].map(([message, ps]) => ({ message, paths: ps }));
 }
 
+/** Whether git would write `name` as `written`: it drops brackets and line
+ *  breaks, and at both ends spaces and marks ("Ada Jr." is "Ada Jr"). */
+export function sameGitName(name: string, written: string): boolean {
+  const clean = (s: string) => s.replace(/[<>\n]/g, '').replace(/^[\x00-\x20.,:;"\\']+|[\x00-\x20.,:;"\\']+$/g, '');
+  return !!clean(name) && clean(name) === clean(written);
+}
+
 export const authorEmail = (author: string) => `${author.toLowerCase().replace(/[^a-z0-9]+/g, '.')}@aldine.local`;
 
 /** Who a commit is by: a display name, or a name with the account's own
@@ -1320,8 +1327,7 @@ export async function agentActivitySince(id: string, branch: string, mark: { hea
     // an autosave names everyone who typed: one signs it, the others are co-authors
     if (mark && touched.length) {
       const by = [[author, email], ...f[i + 5].split('\x1f').map((v) => { const m = /^(.*?)\s*<([^>]*)>\s*$/.exec(v.trim()); return m ? [m[1], m[2]] : [v.trim(), '']; })];
-      // git drops a full stop at a name's end ("Ada Jr."), so the name need only be part of mine
-      const isMe = (name: string, address: string) => !!me && (me.email && address === me.email || me.name.includes(name) && address === authorEmail(me.name));
+      const isMe = (name: string, address: string) => !!me && (me.email && address === me.email || sameGitName(me.name, name) && address === authorEmail(me.name));
       for (const [name, address] of by) if (name && name !== 'Aldine' && !isAgentAuthor(name) && !isMe(name, address)) people.add(name);
     }
     if (!isAgentAuthor(author)) continue;

@@ -5,6 +5,7 @@ import { branchDir, resetProjectOpenBranch } from './store.js';
 import { listComments } from './comments.js';
 import { forgetPdfUrls, withBranchTypesetsClosed } from './compile.js';
 import { forgetBranch } from './activity.js';
+import { forgetBranchMarks } from './since.js';
 import { PlainError } from './sync-errors.js';
 import { safeJoin } from './util.js';
 
@@ -173,6 +174,7 @@ async function removeUnused(id: string, branch: string, head: string): Promise<b
   markTreeChanged(id, branch);
   forgetPdfUrls(id, branch);
   forgetBranch(id, branch);
+  await forgetBranchMarks(id, branch);
   await resetProjectOpenBranch(id, branch);
   return true;
 }

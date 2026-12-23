@@ -73,7 +73,7 @@ describe('when the mark moves', () => {
     w.committed(); s.t = WATCH_IDLE_MS + 1; w.tick(); w.away();
     expect(s.marks).toHaveLength(2);
   });
-  it('holds news back after a glance elsewhere, and shows it after a longer absence', async () => {
+  it('holds news back after a glance elsewhere, and shows it at the next return', async () => {
     const { s, w } = setup(base);
     await w.use();
     w.away(); s.answer = news; s.t = 30_000;
@@ -81,9 +81,33 @@ describe('when the mark moves', () => {
     expect(s.shown).toBeUndefined();
     w.committed(); w.tick(); w.away();
     expect(s.marks).toHaveLength(1);
-    s.t += AWAY_MS;
+    s.t += 5_000;
     await w.use();
     expect(s.shown).toBe(news);
+  });
+  it('shows it at once after a longer absence', async () => {
+    const { s, w } = setup(base);
+    await w.use();
+    w.away(); s.answer = news; s.t = AWAY_MS;
+    await w.use();
+    expect(s.shown).toBe(news);
+  });
+  it('still shows the news when the first look was cut short by a refocus', async () => {
+    const { s, w } = setup(news);
+    const first = w.use();
+    w.away();
+    await w.use();
+    await first;
+    expect(s.shown).toBe(news);
+  });
+  it('asks again when the first look failed', async () => {
+    const shown: unknown[] = [];
+    let tries = 0;
+    const w = createSinceWatch({ ask: async () => { if (!tries++) throw new Error('down'); return news; }, mark: async () => {}, show: (x) => { shown.push(x); }, now: () => 0 });
+    expect(await w.use()).toBeNull();
+    w.tick();
+    await new Promise((r) => setTimeout(r));
+    expect(shown).toEqual([news]);
   });
   it('takes the line away when another tab marked it', async () => {
     const { s, w } = setup(news);

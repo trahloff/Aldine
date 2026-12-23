@@ -69,7 +69,7 @@ export function useSinceVisit(id: string, branch: string, on: boolean | null) {
     since: state?.key === key ? state.since : null,
     firstLook: useCallback(() => first.current!.answer, []),
     committed: useCallback(() => watch.current?.committed(), []),
-    refresh: useCallback(async () => (await watch.current?.refresh()) ?? null, []),
+    refresh: useCallback(async () => await watch.current?.refresh(), []),
     markSeen: useCallback(async (s: SinceVisit) => { await watch.current?.markSeen(s); }, []),
   };
 }

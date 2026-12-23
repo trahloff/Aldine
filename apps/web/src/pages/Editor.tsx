@@ -1377,6 +1377,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   useEffect(() => () => setSinceOpen(null), [id, branch]);
   const showSince = useCallback(async () => {
     const s = await sinceVisit.refresh();
+    if (s === undefined) return; // the branch was switched, or the page looked again meanwhile
     if (s && hasNews(s)) setSinceOpen(s);
     else toast(s ? 'Nobody else has changed anything since you last looked' : 'Could not load what changed. Try again.', s ? 'info' : 'error');
   }, [sinceVisit.refresh, toast]); // eslint-disable-line react-hooks/exhaustive-deps

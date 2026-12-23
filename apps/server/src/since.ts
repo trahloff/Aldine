@@ -143,10 +143,12 @@ export async function changedSince(id: string, branch: string, base: string, oth
 
   // A merge names only the files that differ from both sides: what it brought
   // in is on the commits it brought. NUL between fields as in gitops.log().
-  const log = (await g.raw(['-c', 'core.quotePath=false', 'log', `${base}..${head}`, `--max-count=${SINCE_SCAN + 1}`, '--no-renames', '--name-only', '--diff-merges=combined',
+  const log = (await g.raw(['-c', 'core.quotePath=false', 'log', `${base}..${head}`, `--max-count=${SINCE_SCAN + 1}`, '-M', '--name-status', '--diff-merges=combined',
     `--format=%x00%H%x00%aI%x00%an%x00%ae%x00%P%x00${gitops.REQUESTER_FORMAT}%x00${gitops.CLIENT_FORMAT}%x00${gitops.COAUTHOR_FORMAT}%x00%s`, '--'])).split('\0');
   const touched = new Map<string, { people: Set<string>; assistants: Set<string>; date: string }>();
   const mine = new Set<string>();
+  /** A file's name at the point of the walk (newest first) to its name now. */
+  const now = new Map<string, string>();
   const changes: SinceChange[] = [];
   const people: string[] = [], assistants: string[] = [];
   let read = 0;
@@ -155,7 +157,15 @@ export async function changedSince(id: string, branch: string, base: string, oth
     if (++read > SINCE_SCAN) break;
     const [hash, date, author, email, parents, requester, client, co, rest] = log.slice(i, i + 9);
     const lines = rest.split('\n');
-    const files = lines.slice(1).filter(Boolean).map(unquoted).filter((f) => !isHiddenPath(f));
+    const files: string[] = [];
+    for (const l of lines.slice(1)) {
+      const [code, ...names] = l.split('\t');
+      if (!names.length) continue;
+      const to = unquoted(names[names.length - 1]);
+      const final = now.get(to) ?? to;
+      if (code[0] === 'R' && names.length === 2) now.set(unquoted(names[0]), final);
+      if (!isHiddenPath(final)) files.push(final);
+    }
     if (!files.length) continue;
     const all = peopleOf(author, email, requester, client, co);
     const who = others(all);
@@ -201,7 +211,7 @@ export async function changedSince(id: string, branch: string, base: string, oth
   };
 }
 
-export interface FileDiff { patch: string; /** Not compared: too large, or not text. */ large?: true; binary?: true }
+export interface FileDiff { patch: string; /** Not compared: too large, not text, or a name git's answer could not carry (not UTF-8). */ large?: true; binary?: true; unnamed?: true }
 
 /** One file's difference between two commits, as a unified patch. */
 export async function fileDiff(id: string, base: string, head: string, rel: string, from?: string): Promise<FileDiff> {
@@ -209,12 +219,18 @@ export async function fileDiff(id: string, base: string, head: string, rel: stri
   const paths = from && from !== rel ? [from, rel] : [rel];
   if (paths.some((p) => !p || isHiddenPath(p))) throw new Error('bad path');
   const g = git(repoDir(id));
+  let found = false;
   for (const [rev, p] of [[base, paths[0]], [head, rel]]) {
     // `ls-tree -l` prints the size without reading the file
     const entry = (await g.raw(['--literal-pathspecs', 'ls-tree', '-l', '-z', '--full-tree', rev, '--', p])).split('\0')[0];
+    if (!entry) continue;
+    found = true;
+    // a folder's patch would be everything in it, a submodule's is no text
+    if (entry.split(' ')[1] !== 'blob' || entry.slice(entry.indexOf('\t') + 1) !== p) return { patch: '', binary: true };
     const size = Number(entry.slice(0, Math.max(0, entry.indexOf('\t'))).trim().split(/\s+/)[3]);
     if (size > SINCE_FILE_BYTES) return { patch: '', large: true };
   }
+  if (!found) return { patch: '', unnamed: true };
   const patch = await g.raw(['--literal-pathspecs', '-c', 'core.quotePath=false', 'diff', '-M', '--no-color', '--no-ext-diff', '--no-textconv', base, head, '--', ...paths]);
   if (/^Binary files .* differ$/m.test(patch) && !/^@@ /m.test(patch)) return { patch: '', binary: true };
   return { patch };
@@ -233,8 +249,7 @@ export const sinceKey = (branch: string): string => `since:${branch}`;
 export function isSamePerson(me: Looker, p: CommitPerson): boolean {
   const own = [...confirmedAddresses(me), ...(me.commitEmail ? [me.commitEmail.toLowerCase()] : [])];
   if (p.email && own.includes(p.email)) return true;
-  // git drops a full stop at a name's end ("Ada Jr."), so the name need only be part of mine
-  return !!p.name && me.name.includes(p.name) && p.email === gitops.authorEmail(me.name);
+  return gitops.sameGitName(me.name, p.name) && p.email === gitops.authorEmail(me.name);
 }
 
 /** Unnamed commits are left out: such a save may be the person's own. */

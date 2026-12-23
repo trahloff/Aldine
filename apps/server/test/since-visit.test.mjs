@@ -147,6 +147,20 @@ r = await get(ada);
 eq([r.count, r.files.map((f) => f.path)], [1, ['draft.tex']], 'a merge counts what it brought once');
 await seen(ada);
 
+// a file someone else wrote and I renamed since is still their change
+await type(ben, 'fresh.tex', 'By Ben, long enough to be told apart from others.\n');
+g('mv', 'fresh.tex', 'moved.tex');
+g('-c', 'user.name=Ada', '-c', 'user.email=ada@example.org', 'commit', '-qm', 'Rename once');
+g('mv', 'moved.tex', 'final.tex');
+g('-c', 'user.name=Ada', '-c', 'user.email=ada@example.org', 'commit', '-qm', 'Rename twice');
+r = await get(ada);
+eq([r.count, r.files.map((f) => [f.path, f.people, f.mixed ?? false])], [1, [['final.tex', ['Ben Okafor'], true]]], 'a rename of mine does not hide their text');
+await seen(ada);
+
+// names git writes alike are one person only when they are the same name
+const same = (mine, theirs) => since.isSamePerson({ id: 'x', name: mine, email: null }, { name: theirs, email: gitops.authorEmail(theirs) });
+eq([same('Иван Петров', 'Иван'), same('李雷', '李'), same('Иван', 'Иван'), since.isSamePerson({ id: 'x', name: 'Ada Jr.', email: null }, { name: 'Ada Jr', email: gitops.authorEmail('Ada Jr.') })], [false, false, true, true], 'part of my name is not me');
+
 // unusual names, a rename, a binary and a large file
 await type(ben, 'q"uo\\te ü.tex', 'x\n');
 await type(ben, 'big.txt', 'y'.repeat(since.SINCE_FILE_BYTES + 10));
@@ -161,6 +175,11 @@ const one = (p) => json('GET', `/api/projects/${P}/since-visit/file?base=${r.bas
 eq(await one('big.txt'), { patch: '', large: true }, 'a large file is named, not compared');
 eq(await one('fig.png'), { patch: '', binary: true }, 'nor is a picture');
 check(/^\+x$/m.test((await one('q"uo\\te ü.tex')).patch), 'a quoted name is found');
+store.writeFile(P, 'main', 'chapters/one.tex', 'One.\n');
+gitops.noteWriters(P, 'main', ['chapters/one.tex'], { id: ben.id, name: ben.name });
+await gitops.autosave(P, 'main');
+r = await get(ada);
+for (const folder of ['chapters', 'chapters/', '.']) eq((await one(folder)).patch.length, 0, `a folder is no file (${folder})`);
 await json('GET', `/api/projects/${P}/since-visit/file?base=${r.base}&head=${r.head}&path=.git/config`, ada, undefined, 403);
 await seen(ada);
 
@@ -257,6 +276,15 @@ check(a.files.some((f) => f.patch_cut) && a.files.some((f) => f.patch_left_out),
 check(Buffer.byteLength(JSON.stringify(a)) < 90_000, `one answer stays small (${Buffer.byteLength(JSON.stringify(a))} bytes)`);
 a = await chat({ project: P, path: 'long3.tex' });
 check(a.files.length === 1 && !a.files[0].patch_cut && /Line 899 of 3/.test(a.files[0].patch), 'one file by path is whole');
+
+for (let i = 0; i < 25; i++) store.writeFile(P, 'main', `many${i}.tex`, `${i}\n`);
+await gitops.commitAll(P, 'main', 'x'.repeat(200_000), { name: 'Ben Okafor' });
+g('branch', 'aside', 'main~1');
+execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'aside'], { cwd: (await gitops.ensureWorktree(P, 'aside')), env: { ...process.env, GIT_AUTHOR_NAME: 'B', GIT_AUTHOR_EMAIL: 'b@h', GIT_COMMITTER_NAME: 'B', GIT_COMMITTER_EMAIL: 'b@h' } });
+a = await chat({ project: P, since: g('rev-parse', 'main~1') });
+check(a.changes[0].subject.length <= 300 && a.changes[0].files.length === 20 && a.changes[0].file_count === 25 && a.truncated && a.notes.length >= 2, 'a long subject and a long file list are cut, and it says so');
+a = await chat({ project: P, since: g('rev-parse', 'aside') });
+check(a.notes.some((n) => /is not in the history of main \(it is on another branch/.test(n)), 'a commit of another branch is not called a rewrite');
 
 // a long history: bounded and quick
 const stream = [];

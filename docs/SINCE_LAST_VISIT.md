@@ -38,7 +38,7 @@ Up to there you have seen everything. The mark moves only when
 So a tab opened for a second, or left in the background, never hides a
 change, and a reload brings the line back. If changes arrive while you look
 at another window for less than ten minutes, no line comes up in the middle
-of your work; it waits for your next return. The mark is on the server, so
+of your work; it comes up the next time you return. The mark is on the server, so
 tabs and devices agree the next time each is used. It never moves backwards.
 
 **When the commit is gone.** If the branch was deleted, its marks went with

@@ -26,7 +26,7 @@ const KINDS: Record<SinceComment['kind'], string> = { comment: 'commented', repl
 
 function FileChange({ projectId, since, f, open: initial, onJump, onOpen }: { projectId: string; since: SinceVisit; f: SinceFile; open: boolean; onJump(at: ChangePlace): void; onOpen(): void }) {
   const [open, setOpen] = useState(initial);
-  const [diff, setDiff] = useState<{ patch: string; large?: true; binary?: true } | null>(null);
+  const [diff, setDiff] = useState<{ patch: string; large?: true; binary?: true; unnamed?: true } | null>(null);
   const [failed, setFailed] = useState('');
   useEffect(() => {
     if (!open || diff || failed) return;
@@ -35,7 +35,7 @@ function FileChange({ projectId, since, f, open: initial, onJump, onOpen }: { pr
     return () => { live = false; };
   }, [open, diff, failed, projectId, since.base, since.head, f]);
   const who = peopleSummary([...f.people, ...f.assistants], 3);
-  const text = !!diff && !diff.large && !diff.binary && /^@@ /m.test(diff.patch);
+  const text = !!diff && !diff.large && !diff.binary && !diff.unnamed && /^@@ /m.test(diff.patch);
   return (
     <section className="since__file" data-testid="since-file" data-path={f.path}>
       <div className="since__head">
@@ -54,6 +54,7 @@ function FileChange({ projectId, since, f, open: initial, onJump, onOpen }: { pr
           {failed ? <p className="since__note" role="alert">Could not load this change: {failed} <button className="btn btn--small" onClick={() => setFailed('')}>Try again</button></p>
             : !diff ? <p className="since__note">Loading…</p>
               : diff.large ? <p className="since__note">This file is too large to compare here.</p>
+                : diff.unnamed ? <p className="since__note">This file’s name has characters Aldine cannot read, so its text is not compared here.</p>
                 : diff.binary ? <p className="since__note">This is not a text file, so there are no lines to compare.</p>
                   : text ? <DiffView patch={diff.patch} plain onJump={f.status === 'deleted' ? undefined : onJump} />
                     : <p className="since__note">{f.from ? 'Only the name changed.' : 'The text is the same.'}</p>}

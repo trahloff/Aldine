@@ -1988,8 +1988,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         return owned ? null : { ...m, ownerId: user.id, share: { collaborators: [], links: [] } };
       });
       if (owned) return reply.code(409).send({ error: 'This project already has an owner' });
-      closeProjectConnections(meta.id);
-      publishProjectEvent({ type: 'access-changed', projectId: meta.id });
+      recheckSessions(meta.id);
       return publicMeta(meta, user);
     } finally {
       claiming.delete(req.params.id);
@@ -3426,7 +3425,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // One file of that answer, compared between its two commits.
   app.get<{ Params: { id: string }; Querystring: Q & { base?: string; head?: string; from?: string } }>('/api/projects/:id/since-visit/file', async (req, reply) => {
     const { path: rel, from, base, head } = req.query;
-    if (!looker(req)) return reply.code(403).send({ error: NO_LOOKER });
+    const user = looker(req);
+    if (!user) return reply.code(403).send({ error: NO_LOOKER });
+    if (!(await visitLimiter.take(clientKey(req, user.id)))) return reply.code(429).send({ error: 'Rate limit reached — please slow down' });
     if ([base, head].some((h) => typeof h !== 'string' || !/^[0-9a-f]{40}$/.test(h))) return reply.code(400).send({ error: 'base and head are full commit ids' });
     if (typeof rel !== 'string' || !rel || (from !== undefined && typeof from !== 'string')) return reply.code(400).send({ error: NOT_AN_ENTRY });
     if (isHiddenPath(rel) || (from && isHiddenPath(from))) return reply.code(403).send({ error: 'forbidden path' });

@@ -93,8 +93,8 @@ export function placeInText(doc: string, at: ChangePlace): { line: number } {
 
 /** Without a key, click or scroll for this long nobody is taken to be watching. */
 export const WATCH_IDLE_MS = 2 * 60_000;
-/** Back after this long, the line may come up; before it, what is new waits
- *  for the next return, so a glance at another window brings no notice. */
+/** Back after this long, the line comes up at once; before it, what is new
+ *  waits for one more return, so a glance at another window brings no notice. */
 export const AWAY_MS = 10 * 60_000;
 /** The mark is written at least this often while someone watches. */
 const REFRESH_MS = 5 * 60_000;
@@ -120,6 +120,10 @@ export function createSinceWatch({ ask, mark, show, now = Date.now }: WatchDeps)
   /** Everything before this stretch at the page has been seen. */
   let clear = false;
   let shown: SinceVisit | null = null;
+  /** News may come up at the next look: it was held back, or that look got no answer. */
+  let owed = false;
+  /** The last look has not been answered. */
+  let unasked = false;
   let lastUse = 0;
   let leftAt = 0;
   let marked = 0;
@@ -132,13 +136,18 @@ export function createSinceWatch({ ask, mark, show, now = Date.now }: WatchDeps)
   const look = async (mayShow: boolean): Promise<SinceVisit | null | undefined> => {
     const mine = ++seq;
     clear = false;
+    if (mayShow) owed = true;
+    unasked = true;
     let s: SinceVisit;
     try { s = await ask(); } catch { return mine === seq ? null : undefined; }
     if (mine !== seq || stopped) return undefined;
+    unasked = false;
     if (hasNews(s)) {
-      if (mayShow || shown) { shown = s; show(s); }
+      if (owed || shown) { shown = s; show(s); }
+      owed = true;
       return s;
     }
+    owed = false;
     if (shown) { shown = null; show(null); }
     // left while it was asked: nothing is lost, and the time stays when they were last here
     if (here) { clear = true; void write({ head: s.head, asOf: s.asOf }).catch(() => {}); }
@@ -171,6 +180,7 @@ export function createSinceWatch({ ask, mark, show, now = Date.now }: WatchDeps)
       if (!here) return;
       const t = now();
       if (t - lastUse > WATCH_IDLE_MS) { leave(lastUse, false); return; }
+      if (unasked) { void look(false); return; }
       if (clear && (landed || t - marked >= REFRESH_MS)) void write(null).catch(() => {});
     },
     /** The answer as it is now, for the dialog. */
@@ -180,6 +190,7 @@ export function createSinceWatch({ ask, mark, show, now = Date.now }: WatchDeps)
       await write({ head: s.head, asOf: s.asOf });
       if (stopped) return;
       shown = null;
+      owed = false;
       show(null);
       await look(false);
     },

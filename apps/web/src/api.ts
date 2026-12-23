@@ -1008,7 +1008,7 @@ export const api = {
 
   sinceVisit: (id: string, branch: string) => req<SinceVisit>(`/api/projects/${id}/since-visit?branch=${encodeURIComponent(branch)}`),
   sinceVisitFile: (id: string, base: string, head: string, f: { path: string; from?: string }) =>
-    req<{ patch: string; large?: true; binary?: true }>(`/api/projects/${id}/since-visit/file?base=${base}&head=${head}&path=${encodeURIComponent(f.path)}${f.from ? `&from=${encodeURIComponent(f.from)}` : ''}`),
+    req<{ patch: string; large?: true; binary?: true; unnamed?: true }>(`/api/projects/${id}/since-visit/file?base=${base}&head=${head}&path=${encodeURIComponent(f.path)}${f.from ? `&from=${encodeURIComponent(f.from)}` : ''}`),
   /** Without `seen`: watched until now. keepalive: the last one goes as the tab is left. */
   markSinceVisit: (id: string, branch: string, seen: { head: string; asOf: string } | null) =>
     req<{ ok: boolean; stored: boolean }>(`/api/projects/${id}/since-visit/seen`, { method: 'POST', body: JSON.stringify({ branch, ...(seen ? { head: seen.head, asOf: seen.asOf } : {}) }), keepalive: true }),

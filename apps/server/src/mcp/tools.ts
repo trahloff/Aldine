@@ -533,6 +533,8 @@ export function historyRow(c: gitops.LogEntry): { commit: string; date: string; 
 const SINCE_DAYS = 7;
 const SINCE_CHANGES = 50;
 const SINCE_CHANGE_FILES = 20;
+/** Characters of a commit subject or a list of names: both come from pulled commits. */
+const SINCE_TEXT = 300;
 /** Bytes of patch text in one answer, and of one file while every file is asked for. */
 const SINCE_PATCH_TOTAL = 60_000;
 const SINCE_PATCH_FILE = 8_000;
@@ -714,11 +716,13 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
         return who.assistants.length && !assistants.length && !who.people.length ? null : { people: who.people, assistants };
       });
       const notes: string[] = [];
-      if (all.state === 'rewritten') notes.push(`The history of ${branch} was rewritten: ${start.hash.slice(0, 7)} is no longer in it, so the files are compared without saying who changed them.`);
+      if (all.state === 'rewritten') notes.push(`${start.hash.slice(0, 7)} is not in the history of ${branch} (it is on another branch, or the history was rewritten), so the files are compared without saying who changed them.`);
       if (all.capped) notes.push('More commits than one answer reads: the counts and names cover the newest 1,000.');
       const wanted = all.files.filter((f) => !only || f.path === only || f.from === only);
       if (only && all.fileCount > all.files.length && !wanted.length) notes.push('Only the first 200 changed files were searched for this path.');
-      const by = (x: { people: string[]; assistants: string[] }) => ({ ...(x.people.length ? { by: x.people.join(', ') } : {}), ...(x.assistants.length ? { assistant: x.assistants.join(', ') } : {}) });
+      let clipped = false;
+      const short = (s: string) => { if (s.length <= SINCE_TEXT) return s; clipped = true; return `${s.slice(0, SINCE_TEXT - 1)}…`; };
+      const by = (x: { people: string[]; assistants: string[] }) => ({ ...(x.people.length ? { by: short(x.people.join(', ')) } : {}), ...(x.assistants.length ? { assistant: short(x.assistants.join(', ')) } : {}) });
       let room = SINCE_PATCH_TOTAL;
       let cut = 0;
       const files = [] as Array<Record<string, unknown>>;
@@ -727,7 +731,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
         files.push(row);
         if (room <= 0) { row.patch_left_out = true; cut++; continue; }
         const d = await fileDiff(meta.id, all.base, all.head, f.path, f.from);
-        if (d.large || d.binary) { row[d.large ? 'too_large' : 'binary'] = true; continue; }
+        if (d.large || d.binary || d.unnamed) { row[d.large ? 'too_large' : d.binary ? 'binary' : 'not_readable'] = true; continue; }
         const patch = d.patch.slice(Math.max(0, d.patch.search(/^@@ /m)));
         const cap = Math.min(room, only ? SINCE_PATCH_TOTAL : SINCE_PATCH_FILE);
         const { text, whole } = cutLines(patch, cap);
@@ -740,13 +744,17 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       const changes = all.changes.filter((c) => !only || c.files.includes(only));
       if (changes.length > SINCE_CHANGES) notes.push(`${changes.length} changes; the newest ${SINCE_CHANGES} are listed.`);
       const fresh = commentsSince(await comments.threadsOn(meta.id, branch), start.date, (c) => c.author === commentAuthor()).length;
+      const listed = changes.slice(0, SINCE_CHANGES).map((c) => ({
+        commit: c.hash.slice(0, 7), date: c.date.slice(0, 10), subject: short(c.subject), ...by(c), ...(c.saves ? { saves: c.saves } : {}),
+        files: c.files.slice(0, SINCE_CHANGE_FILES), ...(c.files.length > SINCE_CHANGE_FILES ? { file_count: c.files.length } : {}),
+      }));
+      const longLists = listed.some((c) => 'file_count' in c);
+      if (longLists) notes.push(`A change lists ${SINCE_CHANGE_FILES} files at most; file_count is how many it has.`);
+      if (clipped) notes.push(`Long commit subjects and lists of names were cut at ${SINCE_TEXT} characters.`);
       return ok({
         since: { commit: start.hash.slice(0, 7), date: start.date.slice(0, 10), from: start.from },
-        changes: changes.slice(0, SINCE_CHANGES).map((c) => ({
-          commit: c.hash.slice(0, 7), date: c.date.slice(0, 10), subject: c.subject, ...by(c), ...(c.saves ? { saves: c.saves } : {}),
-          files: c.files.slice(0, SINCE_CHANGE_FILES), ...(c.files.length > SINCE_CHANGE_FILES ? { file_count: c.files.length } : {}),
-        })),
-        files, comments: fresh, truncated: cut > 0 || all.capped || all.fileCount > all.files.length || changes.length > SINCE_CHANGES, ...(notes.length ? { notes } : {}),
+        changes: listed,
+        files, comments: fresh, truncated: cut > 0 || longLists || clipped || all.capped || all.fileCount > all.files.length || changes.length > SINCE_CHANGES, ...(notes.length ? { notes } : {}),
         ...(await echo(meta.id, branch)),
       });
     } catch (err) { return toolError(err, { project, branch }); }
