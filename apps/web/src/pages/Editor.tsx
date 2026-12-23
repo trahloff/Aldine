@@ -13,7 +13,7 @@ import { forgetProjectResume } from '../util/projectResume';
 import About from '../components/About';
 import FileTree from '../components/FileTree';
 import { KEEP_FILE, ignoredNotice, within } from '../util/fileTree';
-import CodePane, { CodePaneHandle, EditorMode, type LineTarget, type AgentWaitNotice } from '../components/CodePane';
+import CodePane, { CodePaneHandle, type DocEndReason, EditorMode, type LineTarget, type AgentWaitNotice } from '../components/CodePane';
 import type { Diagnostic } from '../editor/diagnostics';
 import type { FormatState } from '../editor/visual/commands';
 import { setVisualEngine, setVisualFiles } from '../editor/visual/context';
@@ -845,6 +845,24 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       navigate('/');
     }
   }, [id, project?.name, giveUp, otherAccount]);
+
+  // The open document is over: its branch was deleted, and may have been made
+  // again since. What was typed and not saved is offered, and nothing moves
+  // until the person says so.
+  const [reopened, setReopened] = useState(0);
+  const onDocEnded = useCallback(async (reason: DocEndReason) => {
+    // whoever deleted it here is on their way to main
+    await new Promise((r) => setTimeout(r, 1000));
+    if (branchRef.current !== branch) return;
+    const gone = reason === 'branch-gone';
+    const why = gone ? `The branch ${branch} no longer exists.` : `The branch ${branch} was deleted and made again, or this file was replaced.`;
+    await giveUp(why, (name) => name.startsWith(`${id}::${branch}::`));
+    if (branchRef.current !== branch) return;
+    toast(`${why} What you see is the old text, and changes to it are not saved.`, 'error', {
+      label: gone ? 'Open main' : 'Open the new version', testId: 'doc-ended-open', key: 'doc-ended', sticky: true,
+      onClick: () => { if (gone) setParams({}); else setReopened((n) => n + 1); },
+    });
+  }, [id, branch, giveUp, toast, setParams]);
 
   // A guest has no session to end: their access ending is the project's 403.
   useEffect(() => onSignedOut(() => { if (openedRef.current === id && !guestRef.current) setSessionEnded('ended'); }), [id]);
@@ -3746,7 +3764,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 </div>
               )}
               <CodePane
-                key={`${id}::${branch}::${activeFile}::${person}`}
+                key={`${id}::${branch}::${activeFile}::${person}::${reopened}`}
                 ref={codeRef}
                 onTabLeaves={() => say('Tab now leaves the editor')}
                 projectId={id}
@@ -3762,6 +3780,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 vim={vim}
                 onWrite={doCompile}
                 onAccessDenied={onAccessDenied}
+                onDocEnded={onDocEnded}
                 onScope={(ro) => { if ((ro && !locked) || (!ro && viewOnly)) loadProject(); }}
                 onOpenComment={openCommentInReview}
                 onCommentCaret={markComment}

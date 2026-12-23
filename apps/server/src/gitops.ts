@@ -4,8 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
-import { projectsDir } from './config.js';
-import { repoDir, branchDir, git, readMeta, removeTree, trackedThoughIgnored, BranchGoneError } from './store.js';
+import { projectsDir, worktreesDir } from './config.js';
+import { repoDir, branchDir, git, listFiles, readMeta, removeTree, trackedThoughIgnored, BranchGoneError } from './store.js';
 import { spawn } from 'node:child_process';
 import { BRANCH_RE, isHiddenPath } from './util.js';
 import { noteStorageChanged } from './storage.js';
@@ -102,6 +102,43 @@ async function onFolder<T>(dir: string, fn: () => Promise<T>): Promise<T> {
   try { return await run; } finally { folderWork.delete(dir); }
 }
 
+let branchDocsEnd: (id: string, name: string, files: string[]) => void = () => {};
+/** collab.ts sits above this file: it drops the documents of `files`, and any
+ *  open one, when a branch is deleted and again when one is made under a name. */
+export function onBranchReplaced(cb: typeof branchDocsEnd): void { branchDocsEnd = cb; }
+const filesIn = (id: string, name: string) => { try { return listFiles(id, name).filter((f) => f.type === 'file').map((f) => f.path); } catch { return []; } };
+
+/** A deleted branch's folder until it is empty; no branch name starts with a dot. */
+const GONE = '.gone-';
+async function emptyGone(away: string): Promise<void> {
+  try {
+    // first: finishDeletes puts a folder back by it, and never a half-empty one
+    await fs.promises.rm(path.join(away, '.git'), { force: true });
+    await removeTree(away);
+  } catch (err) { console.error(`[aldine] could not empty the folder of a deleted branch: ${(err as Error).message}`); }
+}
+/** For the start, before anything opens a branch: a delete the server was
+ *  killed in is undone while its branch is still there, with all that was not
+ *  committed, and finished otherwise. */
+export async function finishDeletes(): Promise<void> {
+  for (const id of await fs.promises.readdir(worktreesDir).catch(() => [])) {
+    const parent = path.join(worktreesDir, id);
+    for (const e of await fs.promises.readdir(parent).catch(() => [])) {
+      if (!e.startsWith(GONE)) continue;
+      const away = path.join(parent, e);
+      let name = '';
+      try {
+        const own = fs.readFileSync(path.join(away, '.git'), 'utf8').replace('gitdir:', '').trim();
+        name = fs.readFileSync(path.join(own, 'HEAD'), 'utf8').replace('ref: refs/heads/', '').trim();
+      } catch { /* the delete had got further than the branch */ }
+      try {
+        if (name && await isBranch(id, name) && !fs.existsSync(branchDir(id, name))) fs.renameSync(away, branchDir(id, name));
+        else void emptyGone(away);
+      } catch (err) { console.error(`[aldine] ${id}: left ${e} as it is: ${(err as Error).message}`); }
+    }
+  }
+}
+
 /** Create branch from a base and materialize its worktree. */
 export async function createBranch(id: string, name: string, from = 'main'): Promise<void> {
   if (!BRANCH_RE.test(name) || name.includes('..')) throw new Error('bad branch name');
@@ -113,7 +150,10 @@ export async function createBranch(id: string, name: string, from = 'main'): Pro
     if (!(await isBranch(id, from))) throw new Error(`No branch named ${from}`);
     const dir = branchDir(id, name);
     fs.mkdirSync(path.dirname(dir), { recursive: true });
-    await onFolder(dir, () => g.raw(['worktree', 'add', '-b', name, dir, `refs/heads/${from}`]));
+    await onFolder(dir, async () => {
+      await g.raw(['worktree', 'add', '-f', '-b', name, dir, `refs/heads/${from}`]);
+      branchDocsEnd(id, name, filesIn(id, name));
+    });
   });
 }
 
@@ -155,24 +195,28 @@ export async function deleteBranchHeld(id: string, name: string): Promise<void> 
   if (name === 'main') throw new Error('cannot delete main');
   const g = git(repoDir(id));
   const dir = branchDir(id, name);
+  const files = filesIn(id, name);
+  const away = path.join(path.dirname(dir), `${GONE}${crypto.randomUUID()}`);
+  let there = false;
   // Whoever opens the branch meanwhile waits, and is then told that it is gone.
-  // The branch goes last: a folder of no branch would be served and saved. That
-  // does not cover a server and git killed while the folder is being emptied:
-  // what is left of it is served, and the next autosave records the rest as deleted.
+  // The folder leaves its place in one step and is emptied where nothing serves
+  // or saves it. Until the branch is gone git keeps its record of the folder,
+  // so that it can go back: `branch -D` would want that record removed first.
   await onFolder(dir, async () => {
-    try { await g.raw(['worktree', 'remove', '--force', dir]); } catch { /* worktree may be gone */ }
-    // `worktree remove` gives up on a directory that gains a file while it is
-    // emptied (a thumbnail landing in .aldine-out) and keeps the worktree
-    // registered, which makes `branch -D` refuse a checked-out branch.
-    await removeTree(dir);
-    await g.raw(['worktree', 'prune']);
-    try { await g.raw(['branch', '-D', name]); }
-    catch (err) { throw await branchFailure(id, name, err); }
+    there = await isBranch(id, name);
+    let moved = true;
+    try { fs.renameSync(dir, away); } catch (err) { if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err; moved = false; }
+    try { await g.raw(['update-ref', '-d', `refs/heads/${name}`]); }
+    catch (err) { if (moved) fs.renameSync(away, dir); throw err; }
+    await g.raw(['worktree', 'remove', '--force', dir]).catch(() => {}); // the record; `add -f` replaces one that stays
+    branchDocsEnd(id, name, files);
   });
+  await emptyGone(away);
   // A deleted branch must not keep a stale attribution: nothing can commit
   // under it, and a later branch of the same name would inherit it.
   pendingAttributed.delete(attributionKey(id, name));
   forgetBranchKeptDocs(id, name);
+  if (!there) throw new BranchGoneError(name);
 }
 
 /** Ensure a worktree exists for an already-existing branch (e.g. after container restart). */
@@ -184,7 +228,8 @@ export async function ensureWorktree(id: string, name: string): Promise<string> 
   await onFolder(dir, async () => {
     if (fs.existsSync(dir)) return; // another request was first
     fs.mkdirSync(path.dirname(dir), { recursive: true });
-    try { await git(repoDir(id)).raw(['worktree', 'add', dir, name]); }
+    // -f, here and wherever a branch gets its folder: a delete cut short can leave a record of it
+    try { await git(repoDir(id)).raw(['worktree', 'add', '-f', dir, name]); }
     catch (err) { throw await branchFailure(id, name, err); }
     noteStorageChanged(id);
   });
@@ -1649,7 +1694,7 @@ export async function resetMainHeld(id: string, tip: string, keepAs: string | nu
       // With its worktree, like createBranch: file routes read the worktree and never add one.
       const dir = branchDir(id, kept);
       fs.mkdirSync(path.dirname(dir), { recursive: true });
-      await g.raw(['worktree', 'add', '-b', kept, dir, 'refs/heads/main']);
+      await g.raw(['worktree', 'add', '-f', '-b', kept, dir, 'refs/heads/main']);
     }
   }
   const dirty = (await g.raw(['status', '--porcelain', '--untracked-files=no'])).trim() !== '';
@@ -1696,7 +1741,7 @@ export async function combineUnpushed(id: string, remoteBranch: string, tokenUrl
     const kept = await freeBranchName(id, keepAs);
     const dir = branchDir(id, kept);
     fs.mkdirSync(path.dirname(dir), { recursive: true });
-    await g.raw(['worktree', 'add', '-b', kept, dir, old]);
+    await g.raw(['worktree', 'add', '-f', '-b', kept, dir, old]);
     try {
       await g.raw(['reset', '--soft', remote]);
       if (same) return { combined, kept, hash: null, forked };

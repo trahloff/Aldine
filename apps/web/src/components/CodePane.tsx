@@ -223,6 +223,8 @@ const flashField = StateField.define<DecorationSet>({
   provide: (f) => EditorView.decorations.from(f),
 });
 
+export type DocEndReason = 'branch-gone' | 'doc-replaced';
+
 interface Props {
   projectId: string;
   branch: string;
@@ -246,6 +248,8 @@ interface Props {
   /** The collab server refused this session the document: the owner took
    *  this account's access away, or the session ended. */
   onAccessDenied?(): void;
+  /** The server no longer has the document this pane shows (collab.ts DocEnded). */
+  onDocEnded?(reason: DocEndReason): void;
   mode?: EditorMode;
   /** Who this client is to collaborators (awareness): the account when
    *  signed in; without one the browser's anonymous "Writer N". */
@@ -342,15 +346,15 @@ function headingAt(entries: OutlineEntry[], line: number): number {
 const sameOutline = (a: OutlineEntry[], b: OutlineEntry[]) =>
   a.length === b.length && a.every((h, i) => h.line === b[i].line && h.level === b[i].level && h.title === b[i].title && h.pos === b[i].pos);
 
-const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId, branch, filePath, rootFile, onUsers, onDocChanged, onStats, spellcheck = false, spellLang = '', onOutline, vim = false, onWrite, onAccessDenied, mode = 'source', identity, readOnly = false, onSync, onScope, onOpenComment, onCommentCaret, agentSeenAt = null, changeMarks = false, baselineVersion = 0, manualCommits = false, onFormat, onAgentWait, onPasteImage, diagnostics = NO_DIAGNOSTICS, diagnosticsRun, hiddenDiagnostics = NO_HIDDEN, onShowProblems, onFormatState, onTabLeaves, onCommentPlaces }, ref) {
+const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId, branch, filePath, rootFile, onUsers, onDocChanged, onStats, spellcheck = false, spellLang = '', onOutline, vim = false, onWrite, onAccessDenied, onDocEnded, mode = 'source', identity, readOnly = false, onSync, onScope, onOpenComment, onCommentCaret, agentSeenAt = null, changeMarks = false, baselineVersion = 0, manualCommits = false, onFormat, onAgentWait, onPasteImage, diagnostics = NO_DIAGNOSTICS, diagnosticsRun, hiddenDiagnostics = NO_HIDDEN, onShowProblems, onFormatState, onTabLeaves, onCommentPlaces }, ref) {
   const hostRef = useRef<HTMLDivElement>(null);
   const look = useEditorLook();
   useEffect(() => { void loadEditorThemes(api.themes); }, []);
   /** The text a screen reader reads after the editor's name: how Tab behaves, and the way out. */
   const keysHint = `editor-keys${useId()}`;
   const viewRef = useRef<EditorView | null>(null);
-  const cbRef = useRef({ onDocChanged, onStats, onWrite, onAccessDenied, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage, onShowProblems, onFormatState, onTabLeaves, onCommentPlaces });
-  cbRef.current = { onDocChanged, onStats, onWrite, onAccessDenied, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage, onShowProblems, onFormatState, onTabLeaves, onCommentPlaces };
+  const cbRef = useRef({ onDocChanged, onStats, onWrite, onAccessDenied, onDocEnded, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage, onShowProblems, onFormatState, onTabLeaves, onCommentPlaces });
+  cbRef.current = { onDocChanged, onStats, onWrite, onAccessDenied, onDocEnded, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage, onShowProblems, onFormatState, onTabLeaves, onCommentPlaces };
   const providerRef = useRef<HocuspocusProvider | null>(null);
   const toast = useToast();
   const toastRef = useRef(toast);
@@ -972,7 +976,14 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     };
     if (provider.isSynced) initialStats();
     provider.on('synced', initialStats);
-    const onDenied = () => cbRef.current.onAccessDenied?.();
+    /** Its connection stays closed: each new one would be refused as well. */
+    const ended = (reason?: string) => {
+      if (reason !== 'branch-gone' && reason !== 'doc-replaced') return false;
+      doc.pause();
+      cbRef.current.onDocEnded?.(reason);
+      return true;
+    };
+    const onDenied = ({ reason }: { reason?: string }) => { if (!ended(reason)) cbRef.current.onAccessDenied?.(); };
     provider.on('authenticationFailed', onDenied);
     const onAuthed = () => cbRef.current.onScope?.(provider.authorizedScope === 'readonly');
     provider.on('authenticated', onAuthed);
@@ -992,7 +1003,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     window.addEventListener('focus', onWindowFocus);
     // Without accounts a refused document closes the socket as Forbidden (a
     // project in the trash): the project route then says why.
-    const onClosed = ({ event }: { event: { code: number } }) => { if (event?.code === 4403) cbRef.current.onAccessDenied?.(); };
+    const onClosed = ({ event }: { event: { code: number; reason?: string } }) => { if (!ended(event?.reason) && event?.code === 4403) cbRef.current.onAccessDenied?.(); };
     provider.on('close', onClosed);
     providerRef.current = provider;
     // A kept doc is synced already: it opens without the load gate.

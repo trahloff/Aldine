@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { Server as HocuspocusServer } from '@hocuspocus/server';
+import { IncomingMessage, MessageType, Server as HocuspocusServer } from '@hocuspocus/server';
 import type { Hocuspocus } from '@hocuspocus/server';
 import * as Y from 'yjs';
-import { branchDir, readMeta } from './store.js';
+import { BranchGoneError, branchDir, readMeta } from './store.js';
 import { config } from './config.js';
-import { autosave, ensureWorktree, registerAttributedPaths, pendingAttributionKeys, commitAgentWriteHeld, AGENT_COMMIT_AUTHOR, noteWriters, type Writer } from './gitops.js';
+import { autosave, ensureWorktree, registerAttributedPaths, pendingAttributionKeys, commitAgentWriteHeld, AGENT_COMMIT_AUTHOR, onBranchReplaced, noteWriters, type Writer } from './gitops.js';
 import { safeJoin, debouncePerKey, importPath, isHiddenPath } from './util.js';
 import { replaceFileDurable } from './durable.js';
 import { writeProjectFile } from './projectwrite.js';
@@ -199,6 +199,39 @@ const docWriters = new Map<string, Map<string, Writer>>();
 
 /** Docs evicted because their file/branch was deleted — never write these back. */
 const tombstoned = new Set<string>();
+/** Documents of a deleted branch. By document, not by name: the name may be a new branch's already. */
+const ended = new WeakSet<Y.Doc>();
+
+/** Closes a socket whose document is no longer the one the client has. The
+ *  reason is a wire identifier (web: CodePane). */
+class DocEnded extends Error {
+  readonly code = 4410;
+  constructor(readonly reason: 'branch-gone' | 'doc-replaced') { super(reason); }
+}
+const known = new WeakSet<object>();
+const refused = new WeakSet<object>();
+
+/** The beginning given to an empty document stored before documents had one: the
+ *  same for all of these, so that a page still open from then is known by it.
+ *  Such a page began with nothing, and merging it can double nothing. */
+const LATE_BEGINNING = 1;
+function beginLate(document: Y.Doc): void {
+  const d = new Y.Doc();
+  d.clientID = LATE_BEGINNING;
+  d.getText(TEXT_KEY).insert(0, ' ');
+  d.getText(TEXT_KEY).delete(0, 1);
+  Y.applyUpdate(document, Y.encodeStateAsUpdate(d));
+}
+
+/** Whether a client at `state` has the text of another document under this
+ *  name: of a deleted branch, of a file made again. Every document begins with
+ *  characters (or, empty, an edit) only its own copies know. Merged, both texts
+ *  would be in it. */
+function otherDocument(document: Y.Doc, state: Uint8Array): boolean {
+  const mine = Y.decodeStateVector(state);
+  const theirs = Y.decodeStateVector(Y.encodeStateVector(document));
+  return mine.size > 0 && theirs.size > 0 && !theirs.has(LATE_BEGINNING) && ![...mine.keys()].some((c) => theirs.has(c));
+}
 
 /** sha1 of the on-disk content per loaded doc — lets us skip redundant disk
  *  writes when a debounced store is unchanged, without a per-store read-back.
@@ -641,6 +674,7 @@ function mergeRewritten(projectId: string, branch: string, changed: Set<string>,
 }
 
 export function writeDocToDisk(name: string, document: Y.Doc): void {
+  if (ended.has(document)) return;
   if (stillLoading(name, document)) return;
   const at = parseDocName(name);
   const hold = at && holds.get(changesKey(at.projectId, at.branch));
@@ -800,6 +834,18 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
     if (parsed && !AUTH_ENABLED && await inTrash(parsed.projectId)) throw new Error('project not found');
     if (parsed && protectedProjects.has(parsed.projectId)) connection.readOnly = true;
   },
+  // The first thing a client says about a document is which of it it has.
+  async beforeHandleMessage({ documentName, document, connection, update }) {
+    if (known.has(connection)) return;
+    if (refused.has(connection)) throw new DocEnded('doc-replaced');
+    const parsed = parseDocName(documentName);
+    if (!parsed || isSignalDoc(parsed.filePath)) { known.add(connection); return; }
+    const m = new IncomingMessage(update);
+    m.readVarString();
+    if (m.readVarUint() !== MessageType.Sync || m.readVarUint() !== 0) return;
+    if (otherDocument(document, m.readVarUint8Array())) { refused.add(connection); throw new DocEnded('doc-replaced'); }
+    known.add(connection);
+  },
   async onLoadDocument({ documentName, document }) {
     const parsed = parseDocName(documentName);
     if (!parsed) throw new Error(`invalid document name: ${documentName}`);
@@ -812,11 +858,11 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
     // the tombstone stands, the file is gone on purpose and a fresh empty doc
     // would let that client's copy write it straight back.
     if (tombstoned.has(documentName)) throw new Error('file was deleted');
-    await ensureWorktree(projectId, branch);
+    try { await ensureWorktree(projectId, branch); } catch (err) { throw err instanceof BranchGoneError ? new DocEnded('branch-gone') : err; }
     // Everything from here to `seeded` is synchronous: a document either
     // loads before a rewrite takes stock of the open ones, or after it.
     while (rewriting(projectId)) await branchesSettled(projectId);
-    if (!fs.existsSync(branchDir(projectId, branch))) throw new Error('branch not found'); // removed while this waited
+    if (!fs.existsSync(branchDir(projectId, branch))) throw new DocEnded('branch-gone'); // removed while this waited
     const abs = safeJoin(branchDir(projectId, branch), filePath); // no document for a path safeJoin refuses
     // Absent is a new file (or one git deleted while the doc was unloaded):
     // empty. An unreadable file refuses the load instead.
@@ -837,6 +883,7 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
       try {
         Y.applyUpdate(document, snap);
         loaded = true;
+        if (!document.store.clients.size) { beginLate(document); writeSnapshot(documentName, document); }
         const held = text.toString();
         if (held !== content) {
           document.transact(() => {
@@ -851,7 +898,9 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
       }
     }
     if (!loaded) {
-      if (content.length > 0) text.insert(0, content);
+      // an empty document needs a beginning of its own too (otherDocument)
+      text.insert(0, content || ' ');
+      if (!content) text.delete(0, 1);
       writeSnapshot(documentName, document); // establish a snapshot for future reconnects
     }
     // Track lastWritten against disk so the first store of an unchanged doc
@@ -959,6 +1008,27 @@ export function evictTree(projectId: string, branch: string, dir: string, files:
   for (const p of paths) dropDoc(docName(projectId, branch, p));
   bumpFilesSignal(projectId, branch);
 }
+
+/** The documents of a deleted branch end: they are not stored again, and none
+ *  of their states is there for a new branch of the name. */
+onBranchReplaced((projectId, branch, files) => {
+  const names = new Set(files.map((f) => docName(projectId, branch, f)));
+  hocuspocus.documents.forEach((_doc: Y.Doc, name: string) => {
+    const p = parseDocName(name);
+    if (p && p.projectId === projectId && p.branch === branch && !isSignalDoc(p.filePath)) names.add(name);
+  });
+  for (const name of names) {
+    lastWritten.delete(name);
+    crlfDocs.delete(name);
+    deleteSnapshot(name);
+    const doc = hocuspocus.documents.get(name);
+    if (!doc) continue;
+    ended.add(doc);
+    try { hocuspocus.closeConnections(name); } catch { /* no connections */ }
+    hocuspocus.documents.delete(name);
+    try { doc.destroy(); } catch { /* noop */ }
+  }
+});
 
 /** A dropped doc's state, kept on disk (keptDocs.ts) for when its file comes back. */
 function bury(name: string, doc: Y.Doc | undefined): void {
