@@ -112,6 +112,17 @@ export default function RevisionPanel({ projectId, branch, files, version, hidde
     return by;
   }, [comments, source, points]);
 
+  /** Who had an answered point whose thread was resolved since. */
+  const answeredBy = useMemo(() => {
+    const by = new Map<LetterPoint, NonNullable<Comment['assignee']>>();
+    if (!source) return by;
+    for (const c of comments) {
+      if (!c.resolved || !c.assignee || c.file !== source.path) continue;
+      const p = pointOfComment(c, points, source.text);
+      if (p?.state === 'answered' && !threads.get(p)?.assignee && c.anchor.quote === source.text.slice(p.quote.from, p.quote.to)) by.set(p, c.assignee);
+    }
+    return by;
+  }, [comments, source, points, threads]);
   /** Someone who can only view or comment cannot write the answer. */
   const writers = people.filter((x) => x.canEdit !== false);
   const open = points.filter((p) => p.state !== 'answered').length;
@@ -141,7 +152,8 @@ export default function RevisionPanel({ projectId, branch, files, version, hidde
   }) : []);
 
   const row = (p: LetterPoint) => {
-    const who = threads.get(p)?.assignee;
+    const live = threads.get(p)?.assignee;
+    const who = live ?? answeredBy.get(p);
     const { id, words } = p;
     return (
       <li key={`${p.id}:${p.line}`} className={`revpoint revpoint--${p.state}`} data-testid={`revision-point-${p.id}`} data-state={p.state}>
@@ -152,7 +164,7 @@ export default function RevisionPanel({ projectId, branch, files, version, hidde
           </span>
           <span className="revpoint__words">{p.words || 'No text'}</span>
         </button>
-        {canAssign && writers.length > 0 && p.id ? (
+        {canAssign && writers.length > 0 && p.id && (live || p.state !== 'answered') ? (
           <MenuButton
             className={`review__assignee-chip revpoint__who${who ? '' : ' review__assignee-chip--none'}`}
             label="Who answers this"
@@ -164,7 +176,7 @@ export default function RevisionPanel({ projectId, branch, files, version, hidde
           >
             {assigning === p.id ? 'Assigning…' : who ? <><span aria-hidden="true">→</span>{who.id === meId ? 'you' : who.name}</> : 'Assign'}
           </MenuButton>
-        ) : who && <span className="review__assignee revpoint__who"><span aria-hidden="true">→ </span><span className="visually-hidden">With </span>{who.id === meId ? 'you' : who.name}</span>}
+        ) : who && <span className="review__assignee revpoint__who" data-testid={`revision-had-${p.id}`}><span aria-hidden="true">→ </span><span className="visually-hidden">With </span>{who.id === meId ? 'you' : who.name}</span>}
         {placeProblems(p).map((x) => (
           <button key={`${x.line}:${x.text}`} type="button" className="revpoint__warn" onClick={() => onJump(source!.path, { kind: 'place', id, words, label: x.label, line: x.line })} data-testid="revision-place-problem">{x.text}</button>
         ))}

@@ -59,6 +59,7 @@ function inlineNumbers(text: string): number[] {
 }
 /** Goes on about the request before it: "Please add it there." */
 const CARRIES_ON = (s: string) => {
+  if (/^\W*(?:nor|further\w*|moreover|in addition|additionally|besides|\w+ (?:\w+ )?also|also)\b/i.test(plain(s))) return false;
   const words = plain(s).trim().split(/\s+/);
   const back = /^\W*(?:it|its|them|they|this|these|that|those|both|so)\W*$/i;
   return words.slice(0, 4).some((w) => back.test(w)) || (words.length <= 9 && words.some((w) => back.test(w))) || (words.length <= 3 && /^please\b/i.test(words[0] ?? ''));

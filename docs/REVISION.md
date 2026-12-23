@@ -84,7 +84,8 @@ on the reviewer's words in the letter, assigned to that person: they are told as
 for any comment and find it on Home. It stays with the point when you renumber
 or move it. Assign the point again if
 the quoted words themselves are changed, or if two points have the same words and
-their order or numbers change. Resolve the comment to take it off.
+their order or numbers change. Resolve the comment when the point is done: an answered
+point still shows who had it, an open one can be assigned again.
 
 ## Page and line of a change
 

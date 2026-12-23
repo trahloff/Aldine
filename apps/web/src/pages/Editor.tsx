@@ -3785,6 +3785,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           )}
           {showErrors && (() => {
             const failed = !compile.result!.ok;
+            const errorFiles = new Set(errors.filter((e) => e.type === 'error' && e.file).map((e) => projectFileFor(files, e.file) ?? e.file));
+            const writingThere = errorFiles.size > 0 ? presenceRows(users, peers, activeFile, identity).find((r) => r.file && errorFiles.has(r.file)) : undefined;
             const counts = [
               errCount > 0 ? `${errCount} error${errCount === 1 ? '' : 's'}` : '',
               warnCount > 0 ? `${warnCount} warning${warnCount === 1 ? '' : 's'}` : '',
@@ -3925,6 +3927,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 </div>
                 {problemsExpanded && (layoutOnly ? capped(layout, 'problem-layout') : (
                   <>
+                    {writingThere && (
+                      <div className="errors__row errors__row--plain" data-testid="errors-peer">
+                        <span className="errors__msg errors__msg--wrap">{writingThere.name} has {writingThere.file} open. If an error there is in text they are still writing, typeset again when they are done.</span>
+                      </div>
+                    )}
                     {/* Errors render before warnings: a failing biblatex run emits
                         100+ citation warnings and the one actionable error must
                         never sit past the row cap. */}

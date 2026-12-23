@@ -116,11 +116,11 @@ test('reviewers’ text becomes a checked response letter, and the panel follows
 
     // the panel leads to the answer; typing there is what closes the point
     await panel.getByTestId('revision-point-R1.1').getByRole('button').first().click();
-    await expect(page.locator('.cm-activeLine')).toHaveText('');
+    await expect(page.locator('.cm-line:has(+ .cm-activeLine)')).toHaveText('\\begin{answer}{R1.1}');
     await page.keyboard.type('We now say so\nat\nthis\nplace: \\changedat{line:interval}.');
     // a row leads to where its answer is now, not to where the panel last read it
     await panel.getByTestId('revision-point-R1.2').getByRole('button').first().click();
-    await expect(page.locator('.cm-activeLine')).toHaveText('');
+    await expect(page.locator('.cm-line:has(+ .cm-activeLine)')).toHaveText('\\begin{answer}{R1.2}');
     await page.keyboard.type('X');
     await expect.poll(() => read(request, id, 'response-1.tex')).toContain('\\begin{answer}{R1.2}\nX\n\\end{answer}');
     await page.keyboard.press('Backspace');
@@ -215,11 +215,30 @@ should also say why the winter was left out of the second table and of the figur
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('\\changedat{line:read-tide}');
     await page.getByTestId('refer-show').click();
     await page.getByTestId('revision-point-R1.1').getByRole('button').first().click();
-    await expect(page.locator('.cm-content')).toContainText('Response to the reviewers');
+    await expect(page.locator('.cm-line:has(+ .cm-activeLine)')).toHaveText('\\begin{answer}{R1.1}');
     await page.keyboard.press('ControlOrMeta+v');
     await expect.poll(() => read(request, id, 'response-1.tex')).toContain('\\begin{answer}{R1.1}\n\\changedat{line:read-tide}\n\\end{answer}');
     await expect(page.getByTestId('revision-place-problem')).toHaveCount(0, { timeout: 30_000 });
   } finally { await cleanup(request, id); }
+});
+
+test('an error in a file someone else has open says so', async ({ browser, request }) => {
+  const id = await createProject(request, 'Half typed');
+  const [a, b] = [await browser.newContext(), await browser.newContext()];
+  try {
+    await put(request, id, 'main.tex', PAPER.replace('We read', '\\input{part} We read'));
+    await put(request, id, 'part.tex', '\\begin{center} half\\undefinedthing\n');
+    const [ada, bob] = [await a.newPage(), await b.newPage()];
+    await ada.addInitScript(() => localStorage.setItem('aldine.name', 'Ada'));
+    await bob.addInitScript(() => localStorage.setItem('aldine.name', 'Bob'));
+    await openProject(ada, id);
+    await openProject(bob, id);
+    await ada.getByTestId('typeset-button').click();
+    await expect(ada.getByTestId('errors-panel')).toContainText('part.tex', { timeout: 60_000 });
+    await expect(ada.getByTestId('errors-peer')).toHaveCount(0);
+    await bob.getByTestId('file-part.tex').click();
+    await expect(ada.getByTestId('errors-peer')).toContainText('Bob has part.tex open.');
+  } finally { await a.close(); await b.close(); await cleanup(request, id); }
 });
 
 test('undo goes back step by step, wherever focus was, and a draft can be discarded', async ({ page, request }) => {
