@@ -61,6 +61,17 @@ eq(clean('x\n\\end{document}\nscratch notes\n\\section{old}\n'), 'x\n\\end{docum
 check(cleanTex('x\n\\end{document}\nscratch\n').stats.trailing, 'and the stats say so');
 
 // ---- counts ----
+// a \\todo of the project's own: every argument goes, or the note itself would be printed
+const own = (def, use) => { const src = `${def}\n`; const p = projectTex([src]); return cleanTex(use, { notes: true, noteArgs: p.noteArgs }).text; };
+const twoArgs = '\\newcommand{\\todo}[2]{\\ifdraft TODO (#1): #2\\fi}';
+eq(own(twoArgs, 'Tea \\todo{Ada}{is this the {right} tea?} is hot.\n'), 'Tea is hot.\n', 'a \\todo with two arguments goes with both');
+eq(own(twoArgs, '\\todo{Ada}%\n  {over two lines}\nnext\n'), 'next\n', 'also with a line end between them');
+eq(own(twoArgs, '\\todo{Ada}\n\nA paragraph.\n'), '\\todo{Ada}\n\nA paragraph.\n', 'one that is not followed by both stays whole');
+eq(own('\\newcommand{\\todo}[2][Ada]{#1: #2}', 'a \\todo[Bo]{x} b {c}\n'), 'a b {c}\n', 'an optional first argument is not a mandatory one');
+eq(own('\\newcommand\\todo{TODO}', '\\todo {\\bf bold}\n'), '\\todo {\\bf bold}\n', 'a \\todo without arguments takes no text with it');
+eq(own('\\NewDocumentCommand{\\todo}{o m m}{}', 'x \\todo[a]{b}{c} y\n'), 'x y\n', '\\NewDocumentCommand');
+eq(own('\\def\\todo#1#2{}', 'x \\todo{b}{c} y\n'), 'x y\n', '\\def');
+eq(own('% \\newcommand{\\todo}[2]{}', 'x \\todo{b} {c}\n'), 'x {c}\n', 'a commented-out definition does not count');
 const s = cleanTex('% a\nb % c\n\\iffalse\nz\n\\fi\n\\todo{t}\n', { notes: true }).stats;
 eq(s, { comments: 2, blocks: 1, notes: 1, trailing: false }, 'stats count what went');
 

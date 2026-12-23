@@ -29,6 +29,8 @@ export interface CleanOptions {
   verbatimEnvs?: ReadonlySet<string>;
   /** Conditionals the project declares with \newif, e.g. `ifdraft` (projectTex). */
   conditionals?: ReadonlySet<string>;
+  /** Mandatory arguments of the note commands the project defines itself (projectTex); others take one. */
+  noteArgs?: ReadonlyMap<string, number>;
 }
 
 export interface CleanStats {
@@ -120,6 +122,9 @@ function optionEnd(text: string, i: number): number {
 }
 
 const skipSpaces = (text: string, i: number) => { while (text[i] === ' ' || text[i] === '\t') i++; return i; };
+
+/** Past the blanks, comments and the one line end TeX skips before a further argument. */
+const skipArgumentSpace = (text: string, i: number) => i + /^[ \t]*(?:%[^\n]*)?(?:\n[ \t]*)?/.exec(text.slice(i, i + 2000))![0].length;
 
 /** Where a false conditional's text ends: `end` is just past its \fi; with an
  *  \else of the same level, what lies between `keepFrom` and `fiAt` stays. */
@@ -295,7 +300,12 @@ export function cleanTex(text: string, opts: CleanOptions = {}): { text: string;
       if (src[j] === '[') { const o = optionEnd(src, j); j = o > 0 ? skipSpaces(src, o) : -1; }
       let to = -1;
       if (name === 'listoftodos') to = j;
-      else if (j >= 0 && src[j] === '{') to = groupEnd(src, j);
+      else for (let n = opts.noteArgs?.get(name) ?? 1; n > 0 && j >= 0; n--) {
+        // all of its arguments or nothing: one left behind would be printed
+        if (to >= 0) j = skipArgumentSpace(src, to);
+        to = j >= 0 && src[j] === '{' ? groupEnd(src, j) : -1;
+        if (to < 0) j = -1;
+      }
       if (to > 0) {
         stats.notes++;
         i = afterRemoval(to);
@@ -316,6 +326,8 @@ export interface ProjectTex {
   verbatimEnvs: Set<string>;
   /** \newif conditionals, without the backslash. */
   conditionals: Set<string>;
+  /** Mandatory arguments of the note commands the project defines itself, e.g. \todo{who}{what}. */
+  noteArgs: Map<string, number>;
   /** Arguments of \lstinputlisting, \inputminted, \verbatiminput and the like:
    *  files the paper prints as they are, which must never be cleaned. */
   verbatimInputs: string[];
@@ -325,7 +337,7 @@ const OPT = String.raw`\s*(?:\[[^\]]*\])?\s*`;
 
 /** What the project's .tex files declare that changes what cleaning may touch. */
 export function projectTex(texts: string[]): ProjectTex {
-  const info: ProjectTex = { commentEnv: false, verbatimEnvs: new Set(), conditionals: new Set(), verbatimInputs: [] };
+  const info: ProjectTex = { commentEnv: false, verbatimEnvs: new Set(), conditionals: new Set(), noteArgs: new Map(), verbatimInputs: [] };
   const all = (re: RegExp, t: string) => [...t.matchAll(re)];
   for (const t of texts) {
     for (const m of all(/\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}/g, t)) {
@@ -338,6 +350,11 @@ export function projectTex(texts: string[]): ProjectTex {
     // its begin code must start with \VerbatimEnvironment, after blanks or `%` line ends: `{name}[n][default]{%⏎\VerbatimEnvironment…`
     for (const m of all(/\\(?:re)?newenvironment\*?\s*\{([^}]+)\}\s*(?:\[[^\]]*\]\s*)*\{(?:\s|%[^\n]*\n)*\\VerbatimEnvironment/g, t)) info.verbatimEnvs.add(m[1].trim());
     for (const m of all(/\\newif\s*\\(if[A-Za-z@]+)/g, t)) info.conditionals.add(m[1]);
+    const notes = [...NOTE_COMMANDS].join('|');
+    // \newcommand{\todo}[2][default]{…}: the default makes the first of the two optional
+    for (const m of all(new RegExp(String.raw`^[^%\n]*\\(?:(?:re)?newcommand|providecommand|DeclareRobustCommand|(?:re)?newrobustcmd)\*?\s*\{?\s*\\(${notes})\s*\}?\s*(?:\[(\d)\])?\s*(\[)?`, 'gm'), t)) info.noteArgs.set(m[1], Math.max(0, Number(m[2] ?? 0) - (m[3] ? 1 : 0)));
+    for (const m of all(new RegExp(String.raw`^[^%\n]*\\(?:New|Renew|Provide|Declare)DocumentCommand\s*\{?\s*\\(${notes})\s*\}?\s*\{([^}]*)\}`, 'gm'), t)) info.noteArgs.set(m[1], (m[2].match(/m/g) ?? []).length);
+    for (const m of all(new RegExp(String.raw`^[^%\n]*\\[gex]?def\s*\\(${notes})((?:#\d)*)\s*\{`, 'gm'), t)) info.noteArgs.set(m[1], m[2].length / 2);
     for (const m of all(new RegExp(String.raw`\\(?:lstinputlisting|verbatiminput|VerbatimInput|LVerbatimInput|BVerbatimInput)${OPT}\{([^}]+)\}`, 'g'), t)) info.verbatimInputs.push(m[1].trim());
     for (const m of all(new RegExp(String.raw`\\inputminted${OPT}\{[^}]*\}\s*\{([^}]+)\}`, 'g'), t)) info.verbatimInputs.push(m[1].trim());
   }

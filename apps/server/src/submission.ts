@@ -172,7 +172,7 @@ export function cleanFiles(files: Record<string, Buffer>, keep: string[], rootDi
   for (const f of keep) {
     let data = files[f];
     if (texNames.includes(f) && !printed.has(f)) {
-      const r = cleanTex(data.toString('latin1'), { commentEnv: info.commentEnv, notes: true, verbatimEnvs: info.verbatimEnvs, conditionals: info.conditionals });
+      const r = cleanTex(data.toString('latin1'), { commentEnv: info.commentEnv, notes: true, verbatimEnvs: info.verbatimEnvs, conditionals: info.conditionals, noteArgs: info.noteArgs });
       stats.comments += r.stats.comments; stats.blocks += r.stats.blocks; stats.notes += r.stats.notes;
       data = Buffer.from(r.text, 'latin1');
     } else if (!NOT_TEXT.test(f) && !isBinary(data)) stats.uncleaned.push(f);
