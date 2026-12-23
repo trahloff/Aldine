@@ -18,7 +18,9 @@ arrow next to Typeset), in **More** in the toolbar, or in the command palette.
    editor's letter or above a numbered list become points of their own. A passage
    that only might ask for something says so, and **Show the next passage** goes to
    those first. A point with several requests in it offers to split them; what is
-   cut off "3." is numbered R1.3b, so the reviewer's own numbers stay. You can merge
+   cut off "3." is numbered R1.3b, so the reviewer's own numbers stay. Every paragraph of a reviewer is a point, a
+   farewell or a form's rating too: a point too many is one click, a request that
+   was missed is found by nobody. You can merge
    blocks, split one after any sentence, rename and renumber, or start a new reviewer. All of it works with the
    mouse, the keyboard and a finger, and **Undo** takes back each step.
 3. **Write response-1.tex.** Nothing is written before this.
@@ -38,8 +40,9 @@ With a block selected, `↑` and `↓` go to the next one, `M` merges it with th
 one above, `S` splits it, `R` starts a new reviewer there, and `P`, `T`, `H` and
 `X` make it a point, text, a heading or left out.
 
-The letter has the paper's title and authors where the main document says them in
-a way the letter can print, and the project's name otherwise.
+The letter has the paper's title when all of it is sure to print without the
+paper's packages, and the project's name otherwise. It has the authors when every
+one of them can be read, else none: fill in `\title` and `\author` there.
 
 The letter goes next to the main document, with its style file
 `aldine-response.sty`. The next round is `response-2.tex`; the first stays. A
@@ -90,7 +93,8 @@ for any comment and find it on Home. It stays with the point when you renumber
 or move it. Assign the point again if
 the quoted words themselves are changed, or if two points have the same words and
 their order or numbers change. Resolve the comment when the point is done: an answered
-point still shows who had it, an open one can be assigned again.
+point still shows who had it, an open one can be assigned again. If the person can no
+longer edit the project, the point says so and offers **Assign**.
 
 ## Page and line of a change
 
@@ -99,8 +103,11 @@ point still shows who had it, an open one can be assigned again.
 You need not type these. Put the cursor in the paper where the change is and
 choose **Refer to this place in the letter** in the command palette or the
 Revision panel's menu. It sets a label there and copies the `\changedat` for you
-to paste into the answer. If the paper has no line numbers, or the place is in a
-table, a figure or a heading, the letter prints the page only.
+to paste into the answer. The label goes after a word of the running text, where it
+cannot disturb the paper: from inside a command or a formula, after the last word
+before it. In a table, a figure or a heading it says so and changes nothing; for
+those, name their own `\label`. If the paper has no line numbers, the letter prints
+the page only.
 
 - `\changedat{sec:method}` prints the page of that `\label`.
 - `\changedat{line:interval}` prints page and line. Set the place in the paper

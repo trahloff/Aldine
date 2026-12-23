@@ -17,6 +17,7 @@ import { crc32, deflateSync } from 'node:zlib';
 import { check } from './assert.mjs';
 import { splitReviews, pointIds } from '../../web/src/revision/split.ts';
 import { buildLetter, STYLE_FILE } from '../../web/src/revision/letter.ts';
+import { hasLineNumbers, referHere } from '../../web/src/revision/refer.ts';
 import { SAMPLES } from '../../web/src/revision/__tests__/reviews.ts';
 
 const has = (t, arg = '--version') => spawnSync(t, [arg], { stdio: 'ignore' }).error === undefined;
@@ -124,6 +125,31 @@ try {
     }
     check(alone.length === 0, `no heading stands alone at the foot of a page (${alone.slice(0, 6).join('; ')})`);
     check(/Remark, not a point\s+I look forward/.test(pages.join('')), 'a remark after an answer says that it is one');
+  }
+
+  // --- "Refer to this place in the letter": every place it offers, one by one, typesets and prints the same words
+  if (has('pdftotext', '-v')) {
+    const paper = fs.readFileSync(new URL('./fixtures/refer/main.tex', import.meta.url), 'utf8');
+    const chapter = fs.readFileSync(new URL('./fixtures/refer/chapter.tex', import.meta.url), 'utf8');
+    const at = project('refer', { 'main.tex': paper, 'chapter.tex': chapter });
+    const typeset = () => { const run = spawnSync('pdflatex', ['-interaction=nonstopmode', '-halt-on-error', 'main.tex'], { cwd: at }); return run.status === 0 ? pdfText(path.join(at, 'main.pdf')) : `error: ${String(run.stdout).split('\n').find((l) => l.startsWith('!'))}`; };
+    typeset();
+    const before = typeset();
+    check(!before.startsWith('error'), `the paper typesets (${before.slice(0, 90)})`);
+    let places = 0;
+    const wrong = [];
+    for (const [file, text] of [['main.tex', paper], ['chapter.tex', chapter]]) {
+      const spots = new Map();
+      for (let pos = 0; pos <= text.length; pos++) { const r = referHere(text, pos, hasLineNumbers(paper, text), new Set()); if (!('refused' in r) && r.insert) spots.set(r.at, r.insert); }
+      for (const [pos, insert] of spots) {
+        places++;
+        fs.writeFileSync(path.join(at, file), text.slice(0, pos) + insert + text.slice(pos));
+        const now = typeset();
+        if (now !== before) wrong.push(`${text.slice(Math.max(0, pos - 20), pos)}${insert} ${now.startsWith('error') ? now : 'prints other words'}`);
+      }
+      fs.writeFileSync(path.join(at, file), text);
+    }
+    check(places > 100 && wrong.length === 0, `${places} labels, none breaks the paper or shows (${wrong.length}: ${wrong.slice(0, 3).join(' | ')})`);
   }
 
   // --- page and line -------------------------------------------------------

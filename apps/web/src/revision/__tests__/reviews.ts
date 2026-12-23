@@ -304,7 +304,7 @@ Minor comments:
 This message was generated automatically. Replies to this address are not read.`,
     expect: [
       { name: "Editor", points: ["(1) an ethics", "(2) the raw", "(3) a shorter", "In addition, Figure 4", "P.S. Please also"] },
-      { name: "Reviewer 1", points: ["A nice study."] },
+      { name: "Reviewer 1", points: ["A nice study.", "I look forward"] },
       { name: "Reviewer 2", points: ["- p. 3:", "- p. 7:", "- Table 1"] },
     ],
   },
@@ -350,7 +350,7 @@ not listed, and Marsh appears twice.
 I wish the authors good luck.`,
     expect: [
       { name: "Editor", points: ["First, your paper", "Second, all recordings", "Finally, one of", "I would also"] },
-      { name: "Reviewer 1", points: ["The topic is", "First, the microphone", "The English is"] },
+      { name: "Reviewer 1", points: ["The topic is", "First, the microphone", "The English is", "I wish the"] },
     ],
   },
   {
@@ -376,8 +376,8 @@ Rating: 4`,
     expect: [
       { name: "Editor", points: [] },
       { name: "Meta-review", points: ["The reviewers agree"] },
-      { name: "Reviewer 1", points: ["Weaknesses: The baselines", "Questions for the"] },
-      { name: "Reviewer 2", points: ["Weaknesses: There is", "Limitations: The authors"] },
+      { name: "Reviewer 1", points: ["Summary: The paper", "Strengths: Fun problem.", "Weaknesses: The baselines", "Questions for the", "Rating: 5", "Confidence: 3"] },
+      { name: "Reviewer 2", points: ["Summary: Recipes are", "Weaknesses: There is", "Limitations: The authors", "Rating: 4"] },
     ],
   },
   {
@@ -401,7 +401,7 @@ Gutachten 2
 
 Diese E-Mail wurde automatisch erstellt. Bitte antworten Sie nicht darauf.`,
     expect: [
-      { name: "Editor", points: ["Die Gutachten liegen nun vor. Bitte kürzen", "Außerdem fehlt eine"] },
+      { name: "Editor", points: ["Die Gutachten liegen nun vor. Bitte kürzen", "Außerdem fehlt eine", "Wir bitten Sie,"] },
       { name: "Gutachten 1", points: ["Die Arbeit ist"] },
       { name: "Gutachten 2", points: ["1. Abbildung 2", "2. Bitte Einheiten"] },
     ],
@@ -430,7 +430,7 @@ Good luck with it!`,
     expect: [
       { name: "Editor", points: ["- the abstract", "- we don't", "- acknowledgements go"] },
       { name: "Reviewer 1", points: ["Solid work."] },
-      { name: "Reviewer 2", points: ["Not my field,"] },
+      { name: "Reviewer 2", points: ["Not my field,", "Good luck with"] },
     ],
   },
 ];

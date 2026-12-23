@@ -42,7 +42,7 @@ import { invalidateBibCache, invalidateLabelCache } from '../editor/latexExtras'
 import { useCommentSignal } from '../editor/commentSignal';
 import type { CommentPlaces } from '../editor/commentsEffect';
 import type { Anchor } from '../util/anchors';
-import { presenceRows, type PresenceRow } from '../util/presence';
+import { editorIn, presenceRows, type PresenceRow } from '../util/presence';
 import { loadTabs, saveTabs, withTab, closeTab as closeTabIn, renameTabs } from '../util/openTabs';
 import { useBranchSignal, type BranchPeer, type BranchSignalHandle, type BranchAgent } from '../editor/branchSignal';
 import { autoTypesetDelay, shouldAdoptRun, AGENT_RUN_WATCHDOG_MS, FULL_AFTER_DRAFT_MS, cancelsArmedTypeset, type TypesetSource } from '../editor/autoTypeset';
@@ -90,8 +90,8 @@ import ActionSheet from '../components/ActionSheet';
 import Outline from '../components/Outline';
 import MemoryWarnings, { hasLintWarnings } from '../components/MemoryWarnings';
 import PresubmissionPanel from '../components/PresubmissionPanel';
-import { isLetter, isLineLabel, lettersPoints, lineOf, parseLetter } from '../revision/letter';
-import { hasLineNumbers, referHere, type Refer } from '../revision/refer';
+import { isLetter, isLineLabel, lettersPoints, parseLetter, placeOf } from '../revision/letter';
+import { hasLineNumbers, NOT_HERE, readAs, referHere, type Refer } from '../revision/refer';
 import RevisionPanel, { hasRevision } from '../components/RevisionPanel';
 import ChangesPdfDialog from '../components/ChangesPdfDialog';
 import TourHost from '../tour/TourHost';
@@ -1670,7 +1670,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       const could = codeRef.current?.insertFor((doc, caret) => {
         if (isLetter(doc)) { done = { refused: 'This is the letter. Open the paper and put the cursor where the change is.' }; return null; }
         const taken = new Set([...labels.map((l) => l.label), ...[...doc.matchAll(/\\(?:line)?label\s*\{([^{}]*)\}/g)].map((m) => m[1])]);
-        done = referHere(doc, caret, hasLineNumbers(root, doc), taken);
+        const as = file === project.rootFile ? 'text' : readAs(root, file);
+        done = as === 'other' ? { refused: NOT_HERE } : referHere(doc, caret, as === 'text' && hasLineNumbers(root, doc), taken);
         return 'refused' in done ? null : done;
       });
       const r = done as Refer | null;
@@ -3628,7 +3629,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   people={people}
                   meId={user?.id}
                   prefer={newLetter}
-                  onJump={(file, target) => { if (phone) setSidebarHidden(true); revealRef.current('editor'); jumpToLine((text) => lineOf(text, target), file); }}
+                  onJump={(file, target) => { if (phone) setSidebarHidden(true); revealRef.current('editor'); jumpToLine((text) => placeOf(text, target), file); }}
                   onAssign={assignPoint}
                   canAssign={!noComments}
                   onTypeset={asGuest ? undefined : typesetLetter}
@@ -3786,7 +3787,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           {showErrors && (() => {
             const failed = !compile.result!.ok;
             const errorFiles = new Set(errors.filter((e) => e.type === 'error' && e.file).map((e) => projectFileFor(files, e.file) ?? e.file));
-            const writingThere = errorFiles.size > 0 ? presenceRows(users, peers, activeFile, identity).find((r) => r.file && errorFiles.has(r.file)) : undefined;
+            const openThere = errorFiles.size > 0 ? editorIn(errorFiles, presenceRows(users, peers, activeFile, identity), authEnabled ? people : null) : undefined;
             const counts = [
               errCount > 0 ? `${errCount} error${errCount === 1 ? '' : 's'}` : '',
               warnCount > 0 ? `${warnCount} warning${warnCount === 1 ? '' : 's'}` : '',
@@ -3927,9 +3928,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 </div>
                 {problemsExpanded && (layoutOnly ? capped(layout, 'problem-layout') : (
                   <>
-                    {writingThere && (
+                    {openThere && (
                       <div className="errors__row errors__row--plain" data-testid="errors-peer">
-                        <span className="errors__msg errors__msg--wrap">{writingThere.name} has {writingThere.file} open. If an error there is in text they are still writing, typeset again when they are done.</span>
+                        <span className="errors__msg errors__msg--wrap">{openThere.file} has an error, and {openThere.name} has that file open too.</span>
                       </div>
                     )}
                     {/* Errors render before warnings: a failing biblatex run emits
@@ -4290,7 +4291,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 // On to the first answer: what held focus went with the dialog.
                 requestAnimationFrame(() => setTimeout(() => codeRef.current?.gotoLine((text) => {
                   const first = lettersPoints(parseLetter(text))[0];
-                  return first ? first.writeLine ?? first.line : 1;
+                  return { line: first ? first.writeLine ?? first.line : 1 };
                 }), 60));
               });
             }}

@@ -222,6 +222,14 @@ should also say why the winter was left out of the second table and of the figur
     await page.keyboard.press('ControlOrMeta+v');
     await expect.poll(() => read(request, id, 'response-1.tex')).toContain('\\begin{answer}{R1.1}\n\\changedat{line:read-tide}\n\\end{answer}');
     await expect(page.getByTestId('revision-place-problem')).toHaveCount(0, { timeout: 30_000 });
+    // an answer without a line of its own is written inside it all the same
+    await put(request, id, 'response-1.tex', (await read(request, id, 'response-1.tex')).replace('\\begin{answer}{R1.2}\n\n\\end', '\\begin{answer}{R1.2}\\end'));
+    await expect(page.locator('.cm-content')).toContainText('\\begin{answer}{R1.2}\\end{answer}');
+    await page.getByTestId('revision-point-R1.2').getByRole('button').first().click();
+    await expect(page.locator('.cm-activeLine')).toHaveText('\\begin{answer}{R1.2}\\end{answer}');
+    await expect(page.locator('.cm-content')).toBeFocused();
+    await page.keyboard.type('Done');
+    await expect.poll(() => read(request, id, 'response-1.tex')).toContain('\\begin{answer}{R1.2}Done\\end{answer}');
   } finally { await cleanup(request, id); }
 });
 
@@ -240,7 +248,7 @@ test('an error in a file someone else has open says so', async ({ browser, reque
     await expect(ada.getByTestId('errors-panel')).toContainText('part.tex', { timeout: 60_000 });
     await expect(ada.getByTestId('errors-peer')).toHaveCount(0);
     await bob.getByTestId('file-part.tex').click();
-    await expect(ada.getByTestId('errors-peer')).toContainText('Bob has part.tex open.');
+    await expect(ada.getByTestId('errors-peer')).toHaveText('part.tex has an error, and Bob has that file open too.');
   } finally { await a.close(); await b.close(); await cleanup(request, id); }
 });
 

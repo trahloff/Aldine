@@ -154,22 +154,6 @@ const linesOf = (pasted: string) => unquote(normalizeNewlines(pasted).split('\n'
 /** wrapWidth of the paste as the blocks hold it. */
 export const pastedWidth = (pasted: string): number => wrapWidth(linesOf(pasted).join('\n'));
 
-/** The mail program's or the journal system's own lines at the end of a part. */
-const FOOTER = /\b(?:do not|don't|cannot|no) reply\b|\bunsubscribe\b|\bintended (?:recipient|only|solely)\b|\b(?:e-?mail|message) (?:was|is|has been) (?:sent|generated|created|confidential|automat\w+)|\bautomat(?:ed|ic|ically generated) (?:e-?mail|message|notification)|\bbefore printing\b|\bprivacy (?:policy|notice)\b|\ball rights reserved\b|\bdiese (?:e-?mail|nachricht) wurde\b/i;
-/** Where the footer starts, or the number of lines. A paragraph that also asks for something is none. */
-function footerStart(lines: string[], width: number): number {
-  let end = lines.length;
-  for (;;) {
-    while (end > 0 && (isBlank(lines[end - 1]) || isRule(lines[end - 1]))) end--;
-    let from = end;
-    while (from > 0 && !isBlank(lines[from - 1]) && !isRule(lines[from - 1])) from--;
-    const para = lines.slice(from, end);
-    if (!para.length || markerOf(para[0]) || !FOOTER.test(para.join(' ')) || requests(para.join('\n'), width).some((r) => r.asks)) break;
-    end = from;
-  }
-  return lines.slice(end).every((l) => isBlank(l) || isRule(l)) ? lines.length : end;
-}
-
 /** The pasted text as groups of blocks; an empty paste is []. */
 export function splitReviews(pasted: string): Group[] {
   const lines = linesOf(pasted);
@@ -197,12 +181,10 @@ export function splitReviews(pasted: string): Group[] {
   const named = parts.length > 1;
   const groups: Group[] = [];
   for (const p of parts) {
-    const foot = footerStart(p.lines, width);
     const blocks: Block[] = [];
     const push = pusher(blocks);
     if (p.note) push('text', [p.note]);
-    splitPart(p.lines.slice(0, foot), width, named && !p.name, push);
-    push('skip', p.lines.slice(foot));
+    splitPart(p.lines, width, named && !p.name, push);
     if (p.closing) pushText(p.closing, width, push);
     if (!blocks.length && !p.raw) continue;
     groups.push({ key: newKey(), name: p.name || (named ? 'Editor' : 'Reviewer 1'), raw: p.raw, blocks });
@@ -261,12 +243,6 @@ function pushText(lines: string[], width: number, push: Push): void {
   push('text', lines.slice(quiet));
 }
 
-/** A reviewer's last words that wish and judge, and name nothing to change. */
-const FAREWELL = /^(?:good luck\b|(?:my )?congratulations\b)|^(?:(?:overall|in (?:sum|short|conclusion)|to conclude|finally|otherwise|again)[,:]?\s+)?(?:i|we)\s+(?:(?:very much |really |sincerely )?(?:look forward to|am looking forward to|are looking forward to|congratulate|thank|wish)\b|(?:hope|trust|doubt)\b[^.]*\b(?:these comments|my comments|this review|helpful|useful|another round|next version|revised version|see (?:it|this|the paper) (?:published|in print))\b)/i;
-/** A conference form's own fields, with their answer on the line. */
-const FORM_FIELD = /^(?:(?:paper |brief )?summary|strengths?|rating|(?:overall )?score|confidence|soundness|presentation|recommendation|decision|overall (?:recommendation|evaluation|assessment))\s*:\s*\S/i;
-const FAULT = /\b(?:not|no|never|un\w+|missing|lack\w*|wrong|error|but the|however|weak|fail\w*|too)\b|\?/i;
-
 function splitPart(lines: string[], width: number, preamble: boolean, push: Push): void {
   const headings = new Set(lines.map((_l, i) => i).filter((i) => isHeading(lines, i)));
   // Where the points are numbered under headings, what stands above the first
@@ -315,16 +291,12 @@ function splitSection(lines: string[], width: number, preamble: boolean, descrip
   if (preamble) { pushText(lines, width, push); return before; }
   const bullets = bulletStarts(lines);
   if (bullets.length) { cut(lines, bullets, width, push); return before; }
-  const paras = paragraphs(lines, width);
-  const asks = (para: string[]) => requests(para.join('\n'), width).some((r) => r.asks);
-  paras.forEach((para, i) => {
-    const text = para.join(' ');
-    if (COURTESY.test(text.trim())) pushText(para, width, push);
-    else {
-      const kind = FORM_FIELD.test(text.trim()) || (i === paras.length - 1 && i > 0 && FAREWELL.test(text.trim()));
-      push(kind && !FAULT.test(text) && !asks(para) ? 'text' : 'point', para);
-    }
-  });
+  // Every other paragraph is a point, a wish or the mail's footer too: which of
+  // them asks for nothing, a person sees at once and a pattern does not.
+  for (const para of paragraphs(lines, width)) {
+    if (COURTESY.test(para.join(' ').trim())) pushText(para, width, push);
+    else push('point', para);
+  }
   return before;
 }
 
@@ -549,8 +521,8 @@ export function joinUp(groups: Group[], g: number): Group[] {
   return groups.flatMap((x, i) => (i === g ? [] : i === g - 1 ? [{ ...x, blocks: [...x.blocks, ...head, ...it.blocks] }] : [x]));
 }
 
-/** Whether a passage filed as text reads as if it wanted something. */
-export const mayAsk = (b: Block, width = 0): boolean => b.kind === 'text' && !b.seen && asksAtAll(b.text, width, b.col);
+/** Whether a passage that waits for no answer reads as if it wanted something. */
+export const mayAsk = (b: Block, width = 0): boolean => (b.kind === 'text' || b.kind === 'skip') && !b.seen && asksAtAll(b.text, width, b.col);
 
 /** `asking`: the texts of mayAsk. `people`: whose points there are. A person may have several parts, an editor's letter and comments. */
 export function counts(groups: Group[], width = 0): { asking: number; points: number; texts: number; skipped: number; people: number } {

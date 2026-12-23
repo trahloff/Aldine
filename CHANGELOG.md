@@ -43,8 +43,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   that one changed after its last typeset.
 - Agent API: `compile` and `get_pdf_url` take `root_file`, a document to use
   instead of the main one.
-- When typesetting fails in a file someone else has open, the Problems panel says
-  so: the error may be in text they are still writing.
+- When typesetting fails in a file that someone else who can edit has open, the
+  Problems panel says so.
 - **Start a revision round…** (Typeset options, More, the command palette)
   turns the reviewers' comments into a response letter. You paste the text,
   check and correct how it was split into points, and get `response-1.tex` next

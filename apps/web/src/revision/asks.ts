@@ -9,7 +9,7 @@ import { markerOf, plain, sentenceSpots } from './text';
 
 export const MAIL_HEAD = /^(?:from|to|cc|bcc|subject|date|sent|reply-to|von|an|betreff|datum|gesendet):(?:\s|$)/i;
 
-const VERBS = 'add|adjust|address|analy[sz]e|avoid|change|check|cite|clarify|compare|complete|condense|consider|correct|cut|define|delete|describe|discuss|drop|elaborate|ensure|expand|explain|extend|fix|format|give|improve|include|indicate|insert|justify|label|list|make|mention|move|name|proofread|provide|quantify|reconsider|reduce|refer|remove|rename|reorgani[sz]e|repeat|rephrase|replace|report|rerun|rewrite|rework|say|shorten|show|simplify|specify|spell|split|state|supply|tell|test|tone|translate|update|use|verify';
+const VERBS = 'add|adjust|address|analy[sz]e|avoid|change|check|cite|clarify|compare|complete|condense|consider|correct|cut|define|delete|describe|discuss|drop|elaborate|ensure|expand|explain|extend|fix|format|give|improve|include|indicate|insert|justify|label|list|make|mention|move|name|proofread|provide|quantify|reconsider|reduce|refer|remove|rename|reorgani[sz]e|repeat|rephrase|replace|report|rerun|rewrite|rework|say|shorten|show|simplify|specify|spell|split|submit|send|upload|attach|deposit|blind|contact|state|supply|tell|test|tone|translate|update|use|verify';
 const LEAD_IN = '(?:(?:and|also|then|but|or|either|so|finally|lastly|next|in addition|additionally|furthermore|moreover|first(?:ly)?|second(?:ly)?|third(?:ly)?|fourth(?:ly)?)[,:]?\\s+|(?:major|minor)[.:]\\s+)*';
 const ASKS = [
   /\b(?:please|kindly|bitte|veuillez|merci de|prière de|por favor|per favore)\b|[请請]|してください/i,
@@ -21,6 +21,9 @@ const ASKS = [
   /\bi (?:find|found|see|saw) no\b|\bi (?:do not|don't|cannot|could not|fail to) (?:see|find|understand|follow|think)\b/i,
   /\b(?:is|are) (?:\w+ly )?(?:encouraged|recommended|requested|expected|asked|advised|appreciated|invited)\b|\bnicht (?:erklärt|klar|angegeben|belegt|beschrieben)\b/i,
   /\bit would (?:be|help)\b|\bwould (?:help|benefit|be (?:good|useful|helpful|better|desirable))\b/i,
+  /\bdo not forget\b|\bi would (?:also )?(?!like to (?:invite|thank))[a-z]+\b|\b(?:could|might) be \w+er\b/i,
+  /(?:^|\bund |, )\p{L}+e?n Sie\b|\bzu (?:lang|kurz|klein|groß|viele?|wenige?)\b|\bveraltet\b|\bwäre\b[^.]*\b(?:gut|schön|hilfreich|besser)\b|\bwir (?:benötigen|erwarten|bitten)\b|\berwarten wir\b/iu,
+  /^\p{L}+ez\b|\bdépassent?\b|\billisibles?\b|\bil serait\b/iu,
   /[?？]["'”’)\]]*\s*$/,
   new RegExp(`^${LEAD_IN}(?:${VERBS})\\b(?!ing)`, 'i'),
 ];

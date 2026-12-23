@@ -267,6 +267,17 @@ Fix the caption.
     await openSidebarTab(ada.page, 'revision');
     await expect(who).toHaveAccessibleName('R1.2 is with Bea Reviewer', { timeout: 30_000 });
 
+    // no longer able to edit: said, and open to assign again
+    await roles('view');
+    await ada.page.reload();
+    await openSidebarTab(ada.page, 'revision');
+    await expect(ada.page.getByTestId('revision-lost-R1.2')).toHaveText('Bea Reviewer had this, but can no longer edit the project.', { timeout: 30_000 });
+    await expect(who).toHaveText('Assign');
+    await roles('edit');
+    await ada.page.reload();
+    await openSidebarTab(ada.page, 'revision');
+    await expect(who).toHaveAccessibleName('R1.2 is with Bea Reviewer', { timeout: 30_000 });
+
     // taken back: the same thread, not a second one
     await who.click();
     await ada.page.getByRole('menuitemradio', { name: 'Nobody' }).click();

@@ -3,6 +3,8 @@ import { makeSafeStore } from '../../util/safeStorage';
 import { loadDraft, saveDraft } from '../draft';
 import { requestSpots } from '../asks';
 import { counts, duplicateIds, joinUp, mayAsk, mergeUp, pastedWidth, pointIds, reviveGroups, setId, setKind, splitAt, splitAtAll, splitReviews, splitSpots, startReviewer, type Group } from '../split';
+import { FIRST_POINTS } from './firstPoints';
+import { LAST_WORDS } from './lastWords';
 import { SAMPLES } from './reviews';
 
 const letters = (s: string) => s.normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, '');
@@ -162,13 +164,24 @@ describe('requests in text that needs no answer', () => {
     const cut = splitAtAll(splitReviews(`Reviewer 1:\n\n${text}`), 0, 0, requestSpots(text));
     expect(cut[0].blocks.map((b) => b.text).join(' ')).toBe(text);
   });
-  it('a reviewer’s last words are no point unless they name something', () => {
-    const last = (t: string) => splitReviews(`Reviewer 1:\n\nThe scale is wrong.\n\n${t}`)[0].blocks[1].kind;
-    expect(last('I look forward to seeing this in print.')).toBe('text');
-    expect(last('I hope these comments help, but the scale is still missing.')).toBe('point');
-    expect(last('I doubt that the model converges.')).toBe('point');
-    expect(last('This message was sent by the system. Please do not reply to it.')).toBe('skip');
-    expect(last('This message was sent by the system. Please add a data statement.')).toBe('point');
+  it('make no point of a reviewer into less than one, however much it reads like a farewell or a footer', () => {
+    const pastes = [...SAMPLES.map((s) => s.text), ...LAST_WORDS];
+    expect(FIRST_POINTS).toHaveLength(pastes.length);
+    pastes.forEach((paste, i) => {
+      const width = pastedWidth(paste);
+      let at = 0;
+      const kept: string[] = [];
+      for (const g of splitReviews(paste)) {
+        at += letters(g.raw).length;
+        for (const b of g.blocks) { const n = letters(b.text).length; if (b.kind === 'point' || mayAsk(b, width)) for (let k = at; k < at + n; k++) kept[k] = 'x'; at += n; }
+      }
+      for (const [from, to] of FIRST_POINTS[i]) for (let k = from; k < to; k++) if (!kept[k]) throw new Error(`lost in mail ${i}: ${letters(paste).slice(from, to)}`);
+    });
+  });
+  it('are marked in what was left out, too', () => {
+    const groups = splitReviews('Reviewer 1:\n\nPlease add a scale.');
+    expect(mayAsk({ ...groups[0].blocks[0], kind: 'skip' })).toBe(true);
+    expect(mayAsk(setKind(groups, 0, 0, 'skip')[0].blocks[0])).toBe(false);
   });
 });
 

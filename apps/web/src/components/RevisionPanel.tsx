@@ -154,6 +154,8 @@ export default function RevisionPanel({ projectId, branch, files, version, hidde
   const row = (p: LetterPoint) => {
     const live = threads.get(p)?.assignee;
     const who = live ?? answeredBy.get(p);
+    // Still theirs by the thread, but they cannot write the answer any more.
+    const lost = !!live && people.length > 0 && p.state !== 'answered' && !writers.some((x) => x.id === live.id);
     const { id, words } = p;
     return (
       <li key={`${p.id}:${p.line}`} className={`revpoint revpoint--${p.state}`} data-testid={`revision-point-${p.id}`} data-state={p.state}>
@@ -166,17 +168,18 @@ export default function RevisionPanel({ projectId, branch, files, version, hidde
         </button>
         {canAssign && writers.length > 0 && p.id && (live || p.state !== 'answered') ? (
           <MenuButton
-            className={`review__assignee-chip revpoint__who${who ? '' : ' review__assignee-chip--none'}`}
+            className={`review__assignee-chip revpoint__who${who && !lost ? '' : ' review__assignee-chip--none'}`}
             label="Who answers this"
-            ariaLabel={who ? `${p.id} is with ${who.id === meId ? 'you' : who.name}` : `Say who answers ${p.id}`}
+            ariaLabel={lost ? `Say who answers ${p.id}: ${who!.name} can no longer edit` : who ? `${p.id} is with ${who.id === meId ? 'you' : who.name}` : `Say who answers ${p.id}`}
             tip={who ? 'Change who answers this' : 'Say who answers this. They are told, as with a comment.'}
             testId={`revision-who-${p.id}`}
             menuTestId={`revision-who-${p.id}-menu`}
             items={() => assignItems(p)}
           >
-            {assigning === p.id ? 'Assigning…' : who ? <><span aria-hidden="true">→</span>{who.id === meId ? 'you' : who.name}</> : 'Assign'}
+            {assigning === p.id ? 'Assigning…' : who && !lost ? <><span aria-hidden="true">→</span>{who.id === meId ? 'you' : who.name}</> : 'Assign'}
           </MenuButton>
         ) : who && <span className="review__assignee revpoint__who" data-testid={`revision-had-${p.id}`}><span aria-hidden="true">→ </span><span className="visually-hidden">With </span>{who.id === meId ? 'you' : who.name}</span>}
+        {lost && <p className="revpoint__note" data-testid={`revision-lost-${p.id}`}>{who!.id === meId ? 'This was yours, but you' : `${who!.name} had this, but`} can no longer edit the project.</p>}
         {placeProblems(p).map((x) => (
           <button key={`${x.line}:${x.text}`} type="button" className="revpoint__warn" onClick={() => onJump(source!.path, { kind: 'place', id, words, label: x.label, line: x.line })} data-testid="revision-place-problem">{x.text}</button>
         ))}

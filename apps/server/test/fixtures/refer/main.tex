@@ -1,0 +1,79 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman,english]{babel}
+\usepackage{amsmath,amsthm,graphicx,xcolor,url,lineno}
+\linenumbers
+\newtheorem{lemma}{Lemma}
+\newtheorem{claim}{Claim}
+\newcommand\two[2]{#1 and #2}
+\newcommand{\tool}{TideKit}
+\newcommand{\added}[1]{\textcolor{blue}{#1}}
+\title{Tides}\author{Ann Orn}
+\begin{document}
+\maketitle
+\begin{abstract}
+The abstract has words, and \emph{more} words. It is short.
+
+It has a second paragraph with \tool{} in it.
+\end{abstract}
+\section{One}
+Some text is here before \tool\ and after \tool{} too. \added{A new passage is added here.} We see
+the end of a line%
+glued to the next, and 50\% of it. A \two{first}{second} pair, and \two {odd} {spacing} too.
+Words before a formula
+\[ a^2 + b^2 = c^2 \]
+where $a$ is the side, \(b\) another; see Section~\ref{sec:two} for more.
+\vskip 3pt plus 2pt minus 1pt
+After a skip there is text.
+
+\noindent Words after noindent run on. \hspace*{1cm} Gap \hfill filled words.
+\iffalse
+This text is never printed, it is off.
+
+Neither is this.
+\fi
+This text is printed again.
+
+\begin{itemize}
+  \item First item has words.
+  \item[$\ast$] A marked item,
+    continued here.
+
+    A second paragraph of it.
+    \begin{enumerate}
+      \item Nested words are here.
+      \item \textbf{Bold lead.} Then the text.
+      \item[(x)]
+      Text on its own line.
+    \end{enumerate}
+  After the nested list it goes on.
+\end{itemize}
+Text right after a list, with a note.\footnote{The note has words. Many of them.} And more.
+\begin{tabular}{ll} cell one & cell two \\ \hline three words here & four \end{tabular} inline table.
+{\bfseries Bold group words.} Plain words. \verb|a % b \c| and \verb*+x y+ code words.
+
+\begin{lemma}[Named after someone]\label{lem:a} Let there be words. Then there are words. \end{lemma}
+\begin{proof}[Sketch of it] Words prove it. \end{proof}
+\begin{claim} This is claimed. \end{claim}
+\begin{center} Centred words. \end{center}
+\begin{description} \item[Key] Value words. \item [Spaced key] Other words. \end{description}
+\begin{figure}[t] \centering \rule{2cm}{1cm} \caption{A caption has words.} \label{fig:a} \end{figure}
+\begin{minipage}{5cm} Boxed words here. \end{minipage}
+\begin{verbatim}
+Not text at \all{
+\end{verbatim}
+\foreignlanguage{ngerman}{"`Deutsch"'} words. \selectlanguage{ngerman} Er sagt "`gut"' dazu. Das ist "a-Umlaut. \selectlanguage{english}
+\section{Two words}\label{sec:two}
+\paragraph{Run in.} The text after it. \subparagraph{Again} words.
+\def\x#1{(#1)} \x word here is an argument.
+
+A url \url{http://a.b/c%20d_e} and words. \begingroup\small Small words here. \endgroup
+Line one\\ line two\\[2pt] line three\\* line four.
+(Parenthesised words.) ``Quoted words.'' `Single.' Dash--words---here. O'Neill's word. Na\"ive caf\'e words.
+\input chapter
+Last words. \input{chapter} Trailing words.
+\begin{quote} Quoted passage words. \end{quote}
+\appendix
+\section{Extra} Appendix words here.
+\begin{thebibliography}{9} \bibitem{a} Author words. \end{thebibliography}
+\end{document}

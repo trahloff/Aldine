@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { presenceRows } from '../presence';
+import { editorIn, presenceRows } from '../presence';
 
 const me = { name: 'Ada', color: '#e8554d' };
 const bob = { name: 'Bob', color: '#2e933c' };
@@ -38,5 +38,16 @@ describe('avatar refs', () => {
   it('carry a peer\'s picture onto its row', () => {
     const rows = presenceRows([], [{ clientId: 1, ...bob, avatar: 'bob1/ab', file: 'a.tex' }], 'a.tex', me);
     expect(rows[0].avatar).toBe('bob1/ab');
+  });
+});
+
+describe('editorIn', () => {
+  it('names nobody who cannot be known to edit', () => {
+    const rows = presenceRows([], [peer(1, bob, 'a.tex'), peer(2, cy, 'b.tex')], 'main.tex', me);
+    const a = new Set(['a.tex']);
+    expect(editorIn(a, rows, null)?.name).toBe('Bob');
+    expect(editorIn(a, rows, [{ name: 'Bob' }])?.name).toBe('Bob');
+    for (const people of [[], [{ name: 'Bob', canEdit: false as const }], [{ name: 'Bob' }, { name: 'Bob', canEdit: false as const }]]) expect(editorIn(a, rows, people)).toBeUndefined();
+    expect(editorIn(new Set(['c.tex']), rows, null)).toBeUndefined();
   });
 });
