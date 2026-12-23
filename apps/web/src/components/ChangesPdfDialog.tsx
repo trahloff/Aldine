@@ -2,20 +2,45 @@ import { useEffect, useRef, useState } from 'react';
 import Modal from './Modal';
 import { api, type ChangesAdded, type ChangesDeleted, type ChangesJob } from '../api';
 import { startDownload } from './DownloadMenu';
+import { dateTime } from '../util/dates';
+import { versionsToCompare, type Version } from '../util/history';
 
 interface Props {
   projectId: string;
   branch: string;
-  /** The version to compare with: its full hash, and how History names it. */
-  since: { hash: string; title: string; date: string };
+  /** The version to compare with: its full hash, and how History names it.
+   *  Without one the person picks a tag or a named checkpoint. */
+  since?: { hash: string; title: string; date: string };
   onClose(): void;
 }
 
 const POLL_MS = 1500;
+/** How far back the picker looks for named checkpoints. */
+const CHECKPOINTS_FROM = 250;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** "Typeset changes since this version": the branch as it is now, with the changes since `since` marked by latexdiff. */
-export default function ChangesPdfDialog({ projectId, branch, since, onClose }: Props) {
+export default function ChangesPdfDialog({ projectId, branch, since: given, onClose }: Props) {
+  const [versions, setVersions] = useState<Version[] | null>(null);
+  const [picked, setPicked] = useState('');
+  useEffect(() => {
+    if (given) return;
+    let live = true;
+    Promise.all([api.gitTags(projectId, branch), api.log(projectId, branch, { limit: CHECKPOINTS_FROM })]).then(
+      ([tags, log]) => {
+        if (!live) return;
+        const all = versionsToCompare(tags, log);
+        setVersions(all);
+        // a tag is most often the submitted version; a checkpoint may be anything, so none is preset
+        setPicked(all[0]?.tag ? all[0].hash : '');
+      },
+      (err: any) => { if (live) { setVersions([]); setError(`Could not load the versions: ${err.message}`); } },
+    );
+    return () => { live = false; };
+  }, [given, projectId, branch]);
+  const chosen = versions?.find((v) => v.hash === picked);
+  const since = given ?? (chosen && { ...chosen, date: dateTime(chosen.date) });
+  const title = given ? 'Typeset changes since this version' : 'Typeset changes since a version';
   const [added, setAdded] = useState<ChangesAdded>('underline');
   const [deleted, setDeleted] = useState<ChangesDeleted>('struck');
   const [busy, setBusy] = useState(false);
@@ -27,6 +52,7 @@ export default function ChangesPdfDialog({ projectId, branch, since, onClose }: 
   useEffect(() => () => { open.current = false; }, []);
 
   const typeset = async () => {
+    if (!since) return;
     setBusy(true);
     setError(null);
     setResult(null);
@@ -63,11 +89,29 @@ export default function ChangesPdfDialog({ projectId, branch, since, onClose }: 
   };
 
   return (
-    <Modal onClose={onClose} label="Typeset changes since this version" testId="changes-dialog">
-      <h2>Typeset changes since this version</h2>
-      <p className="modal__sub" data-testid="changes-since">
-        A PDF of {branch} as it is now, with everything changed after “{since.title}” ({since.date}) marked. That version’s own change counts as the starting point and is not marked. Journals often ask for one when you resubmit.
-      </p>
+    <Modal onClose={onClose} label={title} testId="changes-dialog">
+      <h2>{title}</h2>
+      {!given && versions && versions.length > 0 && (
+        <label className="changes__version">
+          <span>Changes since</span>
+          <select className="input" value={picked} disabled={busy} onChange={(e) => { setPicked(e.target.value); setResult(null); setError(null); }} data-testid="changes-version">
+            {!picked && <option value="">Choose a version</option>}
+            {([['Tags', true], ['Checkpoints', false]] as const).map(([label, tag]) => {
+              const of = versions.filter((v) => v.tag === tag);
+              return of.length > 0 && <optgroup key={label} label={label}>{of.map((v) => <option key={`${v.title}:${v.hash}`} value={v.hash}>{v.title} ({dateTime(v.date)})</option>)}</optgroup>;
+            })}
+          </select>
+        </label>
+      )}
+      {!given && !versions && <p className="modal__sub" role="status">Loading the versions…</p>}
+      {!given && versions?.length === 0 && !error && (
+        <p className="modal__sub" data-testid="changes-no-version">{branch} has no tag and no named checkpoint yet. Open the version you submitted in History and choose “Typeset changes since this version” there.</p>
+      )}
+      {(given || !!versions?.length) && <p className="modal__sub" data-testid="changes-since">
+        {since
+          ? <>A PDF of {branch} as it is now, with everything changed after “{since.title}” ({since.date}) marked. That version’s own change counts as the starting point and is not marked. Journals often ask for one when you resubmit.</>
+          : 'Choose the version you submitted. The PDF shows the document as it is now, with everything changed after that version marked.'}
+      </p>}
       <fieldset className="changes__choice" disabled={busy}>
         <legend>Added text</legend>
         <label><input type="radio" name="changes-added" checked={added === 'underline'} onChange={() => { setAdded('underline'); setResult(null); }} data-testid="changes-added-underline" /> Blue, with a wavy underline</label>
@@ -100,7 +144,7 @@ export default function ChangesPdfDialog({ projectId, branch, since, onClose }: 
             <button type="button" className="btn btn--primary" onClick={() => void use('open')} data-testid="changes-open">Open PDF</button>
           </>
         ) : (
-          <button type="button" className="btn btn--primary" onClick={() => void typeset()} disabled={busy} data-testid="changes-typeset">{busy ? 'Typesetting…' : 'Typeset changes'}</button>
+          <button type="button" className="btn btn--primary" onClick={() => void typeset()} disabled={busy || !since} data-testid="changes-typeset">{busy ? 'Typesetting…' : 'Typeset changes'}</button>
         )}
       </div>
     </Modal>

@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api, LogEntry, localUser } from '../api';
+import { api, LogEntry, localUser, type GitTag } from '../api';
 import { useToast } from './Toast';
 import { useDialogs } from './Dialogs';
 import { clockTime, dateTime, sameDay } from '../util/dates';
-import { filesSummary, historyRows, peopleSummary, type CommitView, type HistoryRow, isAgentCommit } from '../util/history';
+import { filesSummary, historyRows, peopleSummary, tagsByCommit, type CommitView, type HistoryRow, isAgentCommit } from '../util/history';
 import { askWaitingCommit } from '../util/waitingCommit';
 import DiffView from './DiffView';
 import ChangesPdfDialog from './ChangesPdfDialog';
 import Modal from './Modal';
 import LoadError from './LoadError';
-import { IconBookmark, IconChevronRight, IconPlus } from './Icons';
+import { IconBookmark, IconChevronRight, IconPlus, IconTag } from './Icons';
 import Panel from './Panel';
 
 /** Entries per "Show older". */
@@ -61,7 +61,9 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
   const seq = useRef(0);
   /** Entries on screen: a reload asks for as many, so "Show older" survives it. */
   const shown = useRef(0);
-  const rows = useMemo<HistoryRow[]>(() => historyRows(log ?? []), [log]);
+  const [gitTags, setGitTags] = useState<GitTag[]>([]);
+  const tags = useMemo(() => tagsByCommit(gitTags), [gitTags]);
+  const rows = useMemo<HistoryRow[]>(() => historyRows(log ?? [], tags), [log, tags]);
 
   const openDiff = async (view: CommitView) => {
     try {
@@ -84,6 +86,8 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
       (l) => { if (n === seq.current) { setLog(l.slice(0, limit)); shown.current = Math.min(l.length, limit); setMore(l.length > limit); setFailed(false); } },
       () => { if (n === seq.current) setFailed(true); },
     );
+    // the list reads the same without them
+    api.gitTags(projectId, branch).then((t) => { if (n === seq.current) setGitTags(t); }, () => {});
     loadPending();
   };
   const showOlder = async () => {
@@ -109,7 +113,7 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
       setLoadingOlder(false);
     }
   };
-  useEffect(() => { setLog(null); setFailed(false); setMore(false); setUnfolded(new Set()); shown.current = 0; }, [projectId, branch]);
+  useEffect(() => { setLog(null); setFailed(false); setMore(false); setGitTags([]); setUnfolded(new Set()); shown.current = 0; }, [projectId, branch]);
   useEffect(() => { if (!hidden) load(); }, [projectId, branch, version, manual, hidden]);
   useEffect(() => {
     if (!focusRequest || hidden) return;
@@ -233,6 +237,11 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
         </span>
         <span className="history__text">
           <span className="history__msg">{v.kind === 'checkpoint' && <span className="visually-hidden">Checkpoint: </span>}{v.title}</span>
+          {tags.has(c.hash) && (
+            <span className="history__tags" data-testid="history-tags">
+              {tags.get(c.hash)!.map((t) => <span key={t} className="history__tag"><IconTag size="s" /><span className="visually-hidden">Tag </span>{t}</span>)}
+            </span>
+          )}
           <span className="history__meta">
             <span data-tip={c.coAuthors?.length ? SHARED_SAVE : undefined} data-testid="history-people">{peopleSummary(people([c]))}</span>
             {person(c) || c.coAuthors?.length ? ' · ' : ''}{dateTime(c.date)}
@@ -338,7 +347,7 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
         <ChangesPdfDialog
           projectId={projectId}
           branch={branch}
-          since={{ hash: changesSince.entry.hash, title: changesSince.title, date: dateTime(changesSince.entry.date) }}
+          since={{ hash: changesSince.entry.hash, title: tags.get(changesSince.entry.hash)?.[0] ?? changesSince.title, date: dateTime(changesSince.entry.date) }}
           onClose={() => setChangesSince(null)}
         />
       )}

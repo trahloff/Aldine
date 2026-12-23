@@ -363,6 +363,14 @@ export const IconPersonPlus = (p: IconProps) => (
   </svg>
 );
 
+/** An arrow back to who asked: the answers to a review. */
+export const IconReply = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M6.25 3.25 2.5 7l3.75 3.75" />
+    <path d="M2.75 7h6.5a4.25 4.25 0 0 1 4.25 4.25v1.5" />
+  </svg>
+);
+
 /** A luggage tag: a project's own tags. */
 export const IconTag = (p: IconProps) => (
   <svg {...base(p)}>

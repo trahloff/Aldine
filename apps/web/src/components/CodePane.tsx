@@ -109,10 +109,13 @@ export interface AgentWaitNotice { id: string; agent: string; from: number; to: 
 export interface RangeOptions { quote: string; focus: boolean; context?: MatchContext }
 export interface CommentJump { /** Shows the text and leaves the keyboard where it is. */ keepFocus?: boolean; onPlaced(line: number): void; onLost(why: 'gone' | 'unclear'): void }
 
+/** A line, or what finds it in the text at the moment of the jump. */
+export type LineTarget = number | ((text: string) => number);
+
 export interface CodePaneHandle {
   /** Deferred until the collab doc has synced: a fresh pane holds an empty
    *  document until then, and line N of nothing is line 1. */
-  gotoLine(line: number, opts?: GotoOptions): void;
+  gotoLine(line: LineTarget, opts?: GotoOptions): void;
   /** Select from..to, re-anchored by `quote` (and the text around it) when
    *  edits moved it, and scroll it into view; deferred like gotoLine.
    *  Selection only: no document change. */
@@ -377,7 +380,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
   agentSeenRef.current = agentSeenAt;
   const syncedRef = useRef(false);
   const pendingGoto = useRef<
-    | { kind: 'line'; line: number; opts: GotoOptions }
+    | { kind: 'line'; line: LineTarget; opts: GotoOptions }
     | { kind: 'range'; from: number; to: number; opts: RangeOptions }
     | { kind: 'comment'; anchor: Anchor; jump: CommentJump }
     | null
@@ -449,7 +452,8 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     placing.current = setTimeout(turn, 0);
   };
 
-  const applyGoto = (view: EditorView, line: number, opts: GotoOptions) => {
+  const applyGoto = (view: EditorView, target: LineTarget, opts: GotoOptions) => {
+    const line = typeof target === 'number' ? target : target(view.state.doc.toString());
     const { flash = false, onClamped, clicked, onTitleBlock } = opts;
     let l = Math.min(Math.max(1, line), view.state.doc.lines);
     if (line > view.state.doc.lines) onClamped?.(view.state.doc.lines);
@@ -473,7 +477,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
   };
 
   useImperativeHandle(ref, () => ({
-    gotoLine(line: number, opts: GotoOptions = {}) {
+    gotoLine(line: LineTarget, opts: GotoOptions = {}) {
       const view = viewRef.current;
       // Before the view exists (handle is live from the first commit, the
       // view from the mount effect) or before the doc has synced: queue it.
