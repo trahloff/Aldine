@@ -267,6 +267,17 @@ r = await asAda('reply_comment', { project: alike.id, comment_id: pair, body: '@
 await db().updateUser(lovelace.id, (u) => ({ ...u, name: 'Ada King' }));
 await asAda('edit_comment', { project: alike.id, comment_id: pair, reply_index: 0, body: '@Ada Lovelace, is it?' });
 eq((await comments.getComment(alike.id, pair)).replies[0].mentions, [lovelace.id], 'someone renamed since stays mentioned');
+// renamed to how a longer name begins: the longer one in the old text is not them
+const bea = await auth.register('bea@example.com', 'password123', 'Bea');
+await db().setEmailPending(bea.id, null);
+await store.writeMeta({ ...(await store.readMeta(alike.id)), share: { collaborators: ['lovelace@example.com', 'bea@example.com'], links: [] } });
+r = await asAda('reply_comment', { project: alike.id, comment_id: pair, body: '@Bea and @Ada King?', mentions: ['Bea', 'Ada King'] });
+check(!r.isError, `a reply that mentions both (got ${JSON.stringify(r.body)})`);
+await db().updateUser(ada.id, (u) => ({ ...u, name: 'Zoe' }));
+await db().updateUser(bea.id, (u) => ({ ...u, name: 'Ada' }));
+await asAda('edit_comment', { project: alike.id, comment_id: pair, reply_index: 1, body: '@Bea and @Ada King, is it?' });
+eq((await comments.getComment(alike.id, pair)).replies[1].mentions, [bea.id, lovelace.id], 'and someone renamed to how a longer name begins');
+await db().updateUser(ada.id, (u) => ({ ...u, name: 'Ada' }));
 
 r = await asVic('delete_comment', { project: id, comment_id: sug.id });
 check(r.isError, 'a "Can view" person cannot delete through the agent');
