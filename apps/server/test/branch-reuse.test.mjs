@@ -5,8 +5,11 @@
  * - The open document is closed as ended, and a tab that comes back with it is
  *   refused: none of its text reaches the new branch, nor the other way round.
  *   A tab that opens the file afresh is let in at once, also when it is empty.
- * - Killed at any step of a delete, the server has the whole branch or none of
- *   it, never a half-empty folder the next autosave would commit.
+ * - An empty file stored before documents had a beginning of their own: a page
+ *   open since then is let in, whatever the file holds by now.
+ * - Killed at any step of a delete, the server has the whole branch, what was
+ *   not committed included, or none of it, never a half-empty folder the next
+ *   autosave would commit. The same when git refuses the delete.
  *
  * Real routes, real collab sockets, real git; the kill is a git that ends its
  * parent process at a chosen command.
@@ -14,6 +17,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import http from 'node:http';
 import { execFileSync, spawnSync } from 'node:child_process';
 import * as Y from 'yjs';
@@ -50,8 +54,9 @@ const until = async (what, fn) => {
   }
 };
 const all = [];
-function tab(name) {
+function tab(name, typed = '') {
   const document = new Y.Doc();
+  if (typed) document.getText('content').insert(0, typed);
   const socket = new HocuspocusProviderWebsocket({ url: `ws://127.0.0.1:${wsServer.address().port}/collab`, WebSocketPolyfill: WS, delay: 50, minDelay: 50, maxDelay: 100, jitter: false });
   const provider = new HocuspocusProvider({ websocketProvider: socket, name, document });
   const t = { provider, socket, text: document.getText('content'), reasons: [], end() { provider.destroy(); socket.destroy(); } };
@@ -96,35 +101,76 @@ try {
     await drop();
   }
 
+  // ---- an empty file from before documents had a beginning ----
+  const asBefore = (name) => fs.writeFileSync(path.join(process.env.META_DIR, 'yjs', `${crypto.createHash('sha1').update(name).digest('hex')}.ybin`), Y.encodeStateAsUpdate(new Y.Doc()));
+  for (const [what, online, onFile] of [['nobody else typed', '', ''], ['someone typed online', 'ONLINE ', ''], ['the file has text by now', '', 'Pulled.\n']]) {
+    await make();
+    const name = collab.docName(p.id, 'draft', 'empty.tex');
+    asBefore(name);
+    fs.writeFileSync(path.join(store.branchDir(p.id, 'draft'), 'empty.tex'), onFile);
+    const a = tab(name);
+    await until(`${what}: the document`, () => a.provider.synced);
+    if (online) { a.text.insert(0, online); await until('the edit to arrive', () => collab.openDocContent(p.id, 'draft', 'empty.tex') === online); }
+    const page = tab(name, 'OFFLINE ');
+    await until(`${what}: the page to be let in (${page.reasons})`, () => page.provider.synced && a.text.toString().includes('OFFLINE'));
+    eq([...a.text.toString().matchAll(/OFFLINE |ONLINE |Pulled\.\n/g)].map((m) => m[0]).sort(), ['OFFLINE ', online, onFile].filter(Boolean).sort(), `${what}: every text once (${a.text})`);
+    a.end();
+    // that page is no more welcome in a new branch than any other
+    await drop();
+    await make();
+    await until(`${what}: the page to be refused in a new branch`, () => page.reasons.includes('doc-replaced'));
+    const now = tab(name);
+    await until('the new branch', () => now.provider.synced);
+    eq(now.text.toString(), '', `${what}: which stays empty`);
+    page.end(); now.end();
+    await drop();
+  }
+
+  // ---- git refuses the delete ----
+  await make();
+  const draft = store.branchDir(p.id, 'draft');
+  fs.appendFileSync(path.join(draft, 'main.tex'), 'not committed\n');
+  const lock = path.join(store.repoDir(p.id), '.git', 'refs', 'heads', 'draft.lock');
+  fs.writeFileSync(lock, '');
+  eq((await app.inject({ method: 'DELETE', url: `/api/projects/${p.id}/branches?name=draft` })).statusCode, 409, 'refused: said so');
+  check(onDisk('main.tex').endsWith('not committed\n'), 'refused: what was not committed is still there');
+  fs.rmSync(lock);
+  eq(await gitops.uncommittedPaths(p.id, 'draft'), ['main.tex'], 'refused: and git still knows the folder');
+  await drop();
+
   // ---- the server is killed during a delete ----
   const git = execFileSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
   const bin = path.join(tmp, 'bin');
   fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh
 case "$KILL_AT: $* " in
-  "remove:"*" worktree remove "*) for last; do :; done; rm -rf "$last/a" "$last/main.tex"; kill -9 $PPID; exit 1;;
-  "prune:"*" worktree prune "*) kill -9 $PPID; exit 1;;
-  "branch:"*" branch -D "*) "${git}" "$@"; kill -9 $PPID; exit 1;;
+  "before:"*" update-ref -d "*) kill -9 $PPID; exit 1;;
+  "after:"*" update-ref -d "*) "${git}" "$@"; kill -9 $PPID; exit 1;;
+  "record:"*" worktree remove "*) kill -9 $PPID; exit 1;;
 esac
 exec "${git}" "$@"
 `, { mode: 0o755 });
   const child = path.join(tmp, 'delete.mjs');
   fs.writeFileSync(child, `const g = await import(${JSON.stringify(new URL('../src/gitops.ts', import.meta.url).href)}); await g.deleteBranch(process.argv[2], 'draft'); process.exit(0);`);
   const whole = store.listFiles(p.id, 'main').map((f) => f.path).sort();
-  for (const at of ['remove', 'prune', 'branch']) {
+  for (const at of ['before', 'after', 'record']) {
     await make();
+    fs.appendFileSync(path.join(draft, 'main.tex'), 'not committed\n');
     const r = spawnSync(process.execPath, ['--import', 'tsx', child, p.id], { cwd: path.dirname(new URL(import.meta.url).pathname), env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, KILL_AT: at }, encoding: 'utf8' });
-    check(r.signal === 'SIGKILL' || at === 'remove', `${at}: setup: the server is killed (${r.status} ${r.stderr})`);
+    check(r.signal === 'SIGKILL', `${at}: setup: the server is killed (${r.status} ${r.stderr})`);
+    await gitops.finishDeletes(); // as the next start does, before anything is served
     const there = await gitops.isBranch(p.id, 'draft');
+    eq(there, at === 'before', `${at}: setup: the branch`);
     const list = await app.inject({ method: 'GET', url: `/api/projects/${p.id}/files?branch=draft` });
     if (there) {
       eq(list.statusCode, 200, `${at}: a branch that is still there opens (${list.body})`);
       eq(list.json().files.map((f) => f.path).sort(), whole, `${at}: whole`);
-      eq((await gitops.autosave(p.id, 'draft')).committed, false, `${at}: and an autosave finds nothing missing`);
+      check(onDisk('main.tex').endsWith('not committed\n'), `${at}: with what was not committed`);
+      eq(await gitops.uncommittedPaths(p.id, 'draft'), ['main.tex'], `${at}: and nothing else changed`);
     } else eq(list.statusCode, 404, `${at}: a branch that is gone is not served`);
-    await gitops.removeGoneFolders?.();
-    eq(fs.readdirSync(path.dirname(store.branchDir(p.id, 'draft'))), there ? ['draft'] : [], `${at}: the next start leaves nothing behind`);
-    if (there) await drop();
+    await until(`${at}: the start to leave nothing behind`, () => fs.readdirSync(path.dirname(draft)).join() === (there ? 'draft' : ''));
+    if (!there) await make(); // the name is free, whatever git kept
+    await drop();
   }
   console.log('branch-reuse: OK');
 } finally {

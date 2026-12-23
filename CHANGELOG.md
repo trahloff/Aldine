@@ -84,8 +84,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   that the branch no longer exists, offers what was not saved as a download,
   and has a button to open main or the new version.
 - When the server is stopped by force while it deletes a branch, the branch is
-  there in full afterwards, or gone. Before, some of its files could be missing
-  and the next automatic save recorded them as deleted.
+  there in full afterwards, what was not in History yet included, or gone.
+  Before, some of its files could be missing and the next automatic save
+  recorded them as deleted. The same when git refuses the delete.
 - Deleting a branch that is open in a browser no longer fails now and then with
   a message from git. Who opens it at that moment is told that it is gone.
 - Comments: what you type right after you pick a name from the @ list no

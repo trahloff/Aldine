@@ -211,6 +211,18 @@ class DocEnded extends Error {
 const known = new WeakSet<object>();
 const refused = new WeakSet<object>();
 
+/** The beginning given to an empty document stored before documents had one: the
+ *  same for all of these, so that a page still open from then is known by it.
+ *  Such a page began with nothing, and merging it can double nothing. */
+const LATE_BEGINNING = 1;
+function beginLate(document: Y.Doc): void {
+  const d = new Y.Doc();
+  d.clientID = LATE_BEGINNING;
+  d.getText(TEXT_KEY).insert(0, ' ');
+  d.getText(TEXT_KEY).delete(0, 1);
+  Y.applyUpdate(document, Y.encodeStateAsUpdate(d));
+}
+
 /** Whether a client at `state` has the text of another document under this
  *  name: of a deleted branch, of a file made again. Every document begins with
  *  characters (or, empty, an edit) only its own copies know. Merged, both texts
@@ -218,7 +230,7 @@ const refused = new WeakSet<object>();
 function otherDocument(document: Y.Doc, state: Uint8Array): boolean {
   const mine = Y.decodeStateVector(state);
   const theirs = Y.decodeStateVector(Y.encodeStateVector(document));
-  return mine.size > 0 && theirs.size > 0 && ![...mine.keys()].some((c) => theirs.has(c));
+  return mine.size > 0 && theirs.size > 0 && !theirs.has(LATE_BEGINNING) && ![...mine.keys()].some((c) => theirs.has(c));
 }
 
 /** sha1 of the on-disk content per loaded doc — lets us skip redundant disk
@@ -871,6 +883,7 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
       try {
         Y.applyUpdate(document, snap);
         loaded = true;
+        if (!document.store.clients.size) { beginLate(document); writeSnapshot(documentName, document); }
         const held = text.toString();
         if (held !== content) {
           document.transact(() => {
