@@ -191,6 +191,17 @@ Fix the caption.
     await openSidebarTab(ada.page, 'revision');
     const who = ada.page.getByTestId('revision-who-R1.2');
     await expect(who).toHaveAccessibleName('Say who answers R1.2');
+    // someone who can only view cannot answer, so is not offered
+    const roles = async (role: 'view' | 'edit') => expect((await ada.page.request.put(`/api/projects/${proj.id}/collaborators/${encodeURIComponent(bea.email)}`, { data: { role } })).ok()).toBeTruthy();
+    await roles('view');
+    await ada.page.reload();
+    await openSidebarTab(ada.page, 'revision');
+    await who.click();
+    await expect(ada.page.getByRole('menuitemradio', { name: '(you)' })).toBeVisible();
+    await expect(ada.page.getByTestId(`revision-assign-R1.2-${beaId}`)).toHaveCount(0);
+    await roles('edit');
+    await ada.page.reload();
+    await openSidebarTab(ada.page, 'revision');
     await who.click();
     await ada.page.getByTestId(`revision-assign-R1.2-${beaId}`).click();
     await expect(who).toHaveAccessibleName('R1.2 is with Bea Reviewer');
@@ -206,6 +217,7 @@ Fix the caption.
     await bea.page.getByTestId('revision-filter-mine').click();
     await expect(bea.page.getByTestId('revision-point-R1.2')).toBeVisible();
     await expect(bea.page.getByTestId('revision-point-R1.1')).toHaveCount(0);
+    await expect(bea.page.locator('.revpanel__name')).toContainText('1 open');
 
     // the point keeps its person when the numbers change
     const save = async (content: string) => expect((await ada.page.request.put(`/api/projects/${proj.id}/file`, { data: { branch: 'main', path: 'response-1.tex', content } })).ok()).toBeTruthy();

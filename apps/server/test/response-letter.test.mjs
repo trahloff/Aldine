@@ -64,7 +64,7 @@ const NASTY = `Reviewer 1:
 try {
   const letter = (text, more = {}) => {
     const groups = splitReviews(text);
-    return { groups, tex: buildLetter({ round: 1, title: 'Tides & 50% of #bridges', paper: null, groups, ids: pointIds(groups), ...more }) };
+    return { groups, tex: buildLetter({ round: 1, title: 'Tides & 50% of #bridges', pasted: text, paper: null, groups, ids: pointIds(groups), ...more }) };
   };
 
   for (const [bin, flag] of ENGINES) {
@@ -94,6 +94,20 @@ try {
     }
     check(missing.length === 0, `${bin}: every word is printed as it was pasted (missing: ${missing.slice(0, 12).join(' ')})`);
     if (bin === 'pdflatex') check(printed.includes('[U+'), 'pdflatex prints the number of a character it has no font for');
+  }
+
+  // --- page breaks: whatever stands above, a point's number, its words and "Answer" are on one page
+  if (has('pdftotext', '-v')) {
+    const points = Array.from({ length: 24 }, (_x, i) => `${i + 1}. Point ${i + 1} starts here. ${'It goes on for a while. '.repeat((i * 7) % 9)}`).join('\n');
+    let { tex: many } = letter(`Reviewer 1:\n\n${points}`);
+    let k = 0;
+    many = many.replace(/(\\begin\{answer\}\{[^}]*\}\n)\n/g, (_m, a) => `${a}Reply. ${'We changed this. '.repeat((k++ * 11) % 23)}\n`)
+      .replace('\\end{document}', () => '\\begin{remark}\nI look forward to it.\n\\end{remark}\n\\end{document}');
+    const run = latexmk(project('breaks', { 'response-1.tex': many }), 'response-1.tex');
+    const pages = (pdfText(run.pdf) ?? '').split('\f');
+    const apart = Array.from({ length: 24 }, (_x, i) => i + 1).filter((n) => !pages.some((p) => new RegExp(`R1\\.${n}\\s+${n}\\. Point ${n} starts[^]*?Answer\\s+Reply`).test(p)));
+    check(run.ok && pages.length > 3 && apart.length === 0, `no short point is parted from its number or its answer (parted: ${apart}, ${pages.length} pages)`);
+    check(/Remark, not a point\s+I look forward/.test(pages.join('')), 'a remark after an answer says that it is one');
   }
 
   // --- page and line -------------------------------------------------------

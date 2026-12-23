@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent }
 import { api, ApiError, type TreeEntry } from '../api';
 import Modal from './Modal';
 import { useDialogs } from './Dialogs';
-import { buildLetter, isLetter, isLetterStyle, roundFile, roundOf, spareRoundFile, STYLE_FILE } from '../revision/letter';
+import { buildLetter, isLetter, paperHead, isLetterStyle, roundFile, roundOf, spareRoundFile, STYLE_FILE } from '../revision/letter';
 import { draftKey, loadDraft, saveDraft } from '../revision/draft';
 import {
-  cleanId, counts, duplicateIds, joinUp, mergeUp, pointIds, renameGroup, setId, setKind, splitAt, splitReviews, splitSpots, startReviewer,
+  cleanId, counts, duplicateIds, joinUp, mergeUp, pointIds, mayAsk, pastedWidth, renameGroup, setId, setKind, splitAt, splitAtAll, splitReviews, splitSpots, startReviewer,
   type Block, type BlockKind, type Group,
 } from '../revision/split';
+import { requestSpots } from '../revision/asks';
 import { safeStorage } from '../util/safeStorage';
 import styleFile from '../revision/aldine-response.sty?raw';
 
@@ -119,7 +120,9 @@ export default function RevisionDialog({ projectId, projectName, branch, rootFil
 
   const ids = useMemo(() => pointIds(groups), [groups]);
   const twice = useMemo(() => duplicateIds(ids), [ids]);
-  const total = useMemo(() => counts(groups), [groups]);
+  const width = useMemo(() => pastedWidth(text), [text]);
+  const total = useMemo(() => counts(groups, width), [groups, width]);
+  const spotsOf = (b: Block) => splitSpots(b.text, width, b.col);
   const flat = useMemo(() => groups.flatMap((g, gi) => g.blocks.map((b, bi) => ({ b, gi, bi }))), [groups]);
 
   useEffect(() => {
@@ -217,10 +220,12 @@ export default function RevisionDialog({ projectId, projectName, branch, rootFil
           if (!isLetterStyle(await api.readFile(projectId, branch, style))) { setPlan({ ...now, style: 'foreign' }); setBusy(false); return; }
         }
       }
+      // Without it the letter has the project's name and no authors.
+      const head = rootFile ? await api.readFile(projectId, branch, rootFile).then(paperHead, () => undefined) : undefined;
       // Someone else may have written a file of that name meanwhile: theirs stays.
       for (let tries = 0; ; tries++) {
         try {
-          await api.writeFile(projectId, branch, now.path, buildLetter({ round: now.round, title: projectName, paper: rootFile?.split('/').pop() ?? null, groups, ids }), 'utf8', { createOnly: true });
+          await api.writeFile(projectId, branch, now.path, buildLetter({ round: now.round, title: projectName, head, pasted: text, paper: rootFile?.split('/').pop() ?? null, groups, ids }), 'utf8', { createOnly: true });
         } catch (err) {
           if (!taken(err) || tries >= 20) throw err;
           const spare = spareRoundFile(dir, now.round);
@@ -252,6 +257,11 @@ export default function RevisionDialog({ projectId, projectName, branch, rootFil
     setCutting(null);
     change(next, 'Split in two');
   };
+  const cutAll = (gi: number, bi: number, at: number[]) => {
+    focusBlock(groups[gi].blocks[bi].key);
+    setCutting(null);
+    change(splitAtAll(groups, gi, bi, at), `Split into ${at.length + 1}`);
+  };
   const newReviewer = (gi: number, bi: number) => {
     if (bi < 1) return;
     const next = startReviewer(groups, gi, bi);
@@ -259,7 +269,7 @@ export default function RevisionDialog({ projectId, projectName, branch, rootFil
     change(next, `${next[gi + 1].name} starts here`);
   };
   const startCut = (b: Block) => {
-    if (!splitSpots(b.text).length) { setSaid('There is no sentence or line end to split this at'); return; }
+    if (!spotsOf(b).length) { setSaid('There is no sentence or line end to split this at'); return; }
     setCutting(b.key);
     focusNext.current = `[data-block="${b.key}"] .revision__cut`;
   };
@@ -305,19 +315,21 @@ export default function RevisionDialog({ projectId, projectName, branch, rootFil
     const now = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-block]')?.dataset.block ?? lastSeen.current;
     const at = flat.findIndex((x) => String(x.b.key) === now);
     const order = [...flat.slice(at + 1), ...flat.slice(0, at + 1)];
-    const hit = order.find((x) => x.b.kind === 'text' || x.b.kind === 'skip');
+    const hit = order.find((x) => mayAsk(x.b, width)) ?? order.find((x) => x.b.kind === 'text' || x.b.kind === 'skip');
     if (!hit) return;
     lastSeen.current = String(hit.b.key);
     const el = listRef.current?.querySelector<HTMLElement>(`[data-block="${hit.b.key}"]`);
     el?.focus({ preventScroll: true });
     el?.scrollIntoView({ block: 'center' });
-  }, [flat]);
+  }, [flat, width]);
   const lastSeen = useRef<string | undefined>(undefined);
 
   const card = (b: Block, gi: number, bi: number) => {
     const id = ids.get(b.key);
     const dup = !!id && twice.has(id);
-    const spots = cutting === b.key ? splitSpots(b.text) : null;
+    const spots = cutting === b.key ? spotsOf(b) : null;
+    const asks = mayAsk(b, width);
+    const several = b.kind === 'point' && !spots ? requestSpots(b.text, width, b.col) : [];
     const name = id ? `Point ${id}` : KINDS.find((k) => k.value === b.kind)!.label;
     return (
       <div
@@ -354,13 +366,26 @@ export default function RevisionDialog({ projectId, projectName, branch, rootFil
               ? <button type="button" className="btn btn--small" onClick={() => { setCutting(null); focusBlock(b.key); }} data-testid="revision-split-cancel">Don’t split</button>
               : (
                 <>
-                  {splitSpots(b.text).length > 0 && <button type="button" className="btn btn--text btn--small" onClick={() => startCut(b)} data-testid="revision-split">Split…</button>}
+                  {spotsOf(b).length > 0 && <button type="button" className="btn btn--text btn--small" onClick={() => startCut(b)} data-testid="revision-split">Split…</button>}
                   {bi > 0 && <button type="button" className="btn btn--text btn--small" onClick={() => merge(gi, bi)} data-testid="revision-merge">Merge with above</button>}
                   {bi > 0 && <button type="button" className="btn btn--text btn--small" onClick={() => newReviewer(gi, bi)} data-testid="revision-new-reviewer">New reviewer from here</button>}
                 </>
               )}
           </span>
         </div>
+        {asks && !spots && (
+          <p className="revision__hint" data-testid="revision-asks">
+            Probably asks for something.{' '}
+            <button type="button" className="link-button" onClick={() => { focusBlock(b.key); change(setKind(groups, gi, bi, 'point'), 'Now: point'); }} data-testid="revision-make-point">Make it a point</button>{' '}
+            <button type="button" className="link-button" onClick={() => { focusBlock(b.key); change(setKind(groups, gi, bi, 'text'), 'Stays text'); }} data-testid="revision-stays-text">It needs no answer</button>
+          </p>
+        )}
+        {several.length > 0 && (
+          <p className="revision__hint" data-testid="revision-several">
+            Probably {several.length + 1} requests in one.{' '}
+            <button type="button" className="link-button" onClick={() => cutAll(gi, bi, several)} data-testid="revision-split-all">Split into {several.length + 1} points</button>
+          </p>
+        )}
         {dup && <p className="field__error revision__dup">Another point is numbered {id} too. Give one of them another number.</p>}
         {spots ? (
           <div className="revision__text" data-testid="revision-cutting">
@@ -439,6 +464,7 @@ export default function RevisionDialog({ projectId, projectName, branch, rootFil
           <p className="modal__sub" data-testid="revision-counts">
             {plural(total.points, 'point')} from {plural(total.people, 'person', 'people')}.
             {total.texts > 0 && <> {passages(total.texts)} marked as needing no answer, such as a greeting or a summary. If one does need an answer, make it a point.</>}
+            {total.asking > 0 && <strong data-testid="revision-asking"> {passages(total.asking).replace(/ (?:is|are)$/, '')} probably {total.asking === 1 ? 'asks' : 'ask'} for something.</strong>}
             {total.skipped > 0 && <> {passages(total.skipped)} left out of the letter.</>}
             {total.texts + total.skipped > 0 && <> <button type="button" className="link-button" onClick={nextUnanswered} data-testid="revision-next-text">Show the next passage</button></>}
           </p>

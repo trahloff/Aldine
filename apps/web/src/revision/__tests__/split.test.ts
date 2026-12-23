@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { makeSafeStore } from '../../util/safeStorage';
 import { loadDraft, saveDraft } from '../draft';
-import { counts, duplicateIds, joinUp, mergeUp, pointIds, reviveGroups, setId, setKind, splitAt, splitReviews, splitSpots, startReviewer, type Group } from '../split';
+import { requestSpots } from '../asks';
+import { counts, duplicateIds, joinUp, mayAsk, mergeUp, pastedWidth, pointIds, reviveGroups, setId, setKind, splitAt, splitAtAll, splitReviews, splitSpots, startReviewer, type Group } from '../split';
 import { SAMPLES } from './reviews';
 
 const letters = (s: string) => s.normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, '');
@@ -104,7 +105,7 @@ describe('correcting the split', () => {
   });
 
   it('counts what goes where', () => {
-    expect(counts(setKind(start(), 0, 0, 'skip'))).toEqual({ points: 1, texts: 0, skipped: 1, people: 1 });
+    expect(counts(setKind(start(), 0, 0, 'skip'))).toEqual({ points: 1, texts: 0, skipped: 1, people: 1, asking: 0 });
     expect(counts(splitReviews('Dear authors,\n1. Shorten it.\n\nEditor:\n1. Two columns.\n\nReviewer 1:\n1. A.')).people).toBe(2);
   });
 });
@@ -131,6 +132,57 @@ describe('who wrote what', () => {
     expect(g).toMatchObject({ name: 'Reviewer 2', raw: 'Reviewer 2' });
     expect(kinds(g)).toEqual([['text', '(my demands were ignored)'], ['point', '1. Your code:\nif x:\n***\n---\nend']]);
     expect(splitReviews('Reviewer 2 (Comments to the Author):\n1. A.')[0].blocks).toHaveLength(1);
+  });
+});
+
+describe('requests in text that needs no answer', () => {
+  const kinds = (text: string) => splitReviews(`${text}\n\nReviewer 1:\n1. A.`)[0].blocks.map((b) => [b.kind, b.text]);
+  it('are points, with the sentence that leads to them', () => {
+    expect(kinds('Dear Ann,\n\nThank you for your paper. Both reviewers liked it. The title has a typo. Please correct it. The board needs a data statement.\n\nBest regards,\nJo'))
+      .toEqual([['text', 'Dear Ann,'], ['text', 'Thank you for your paper. Both reviewers liked it.'], ['point', 'The title has a typo. Please correct it.'], ['point', 'The board needs a data statement.'], ['text', 'Best regards,\nJo']]);
+    // also above a reviewer's numbered list
+    expect(splitReviews('Reviewer 1:\n\nA good paper. The English must be checked.\n\n1. A.\n2. B.')[0].blocks.map((b) => b.kind)).toEqual(['point', 'point', 'point']);
+  });
+  it('leave the decision, thanks and footers alone', () => {
+    for (const t of ['I would like to invite a major revision.', 'Thank you for submitting to our journal.', 'The keywords are fine as they are.']) {
+      expect(kinds(t)).toEqual([['text', t]]);
+      expect(mayAsk(splitReviews(`${t}\n\nReviewer 1:\n1. A.`)[0].blocks[0])).toBe(false);
+    }
+  });
+  it('are marked where every author is asked the same, until a person has decided', () => {
+    const groups = splitReviews('Please send the revised manuscript with a point-by-point response\nwithin 60 days.\n\nReviewer 1:\n1. A.');
+    expect(groups[0].blocks[0].kind).toBe('text');
+    expect(counts(groups).asking).toBe(1);
+    expect(counts(setKind(groups, 0, 0, 'text')).asking).toBe(0);
+  });
+  it('are offered as places to split a point at', () => {
+    const text = 'The methods have gaps. It is not explained how trees were chosen. Nor do we learn who took the readings. Worse, each street has one species. This has to be admitted. Why 12 %? The number falls from the sky.';
+    expect(requestSpots(text).map((s) => text.slice(s, s + 9))).toEqual(['Nor do we', 'Worse, ea', 'Why 12 %?']);
+    expect(requestSpots('The interval is not stated. Please add it.')).toEqual([]);
+    const cut = splitAtAll(splitReviews(`Reviewer 1:\n\n${text}`), 0, 0, requestSpots(text));
+    expect(cut[0].blocks.map((b) => b.text).join(' ')).toBe(text);
+  });
+  it('a reviewer’s last words are no point unless they name something', () => {
+    const last = (t: string) => splitReviews(`Reviewer 1:\n\nThe scale is wrong.\n\n${t}`)[0].blocks[1].kind;
+    expect(last('I look forward to seeing this in print.')).toBe('text');
+    expect(last('I hope these comments help, but the scale is still missing.')).toBe('point');
+    expect(last('I doubt that the model converges.')).toBe('point');
+    expect(last('This message was sent by the system. Please do not reply to it.')).toBe('skip');
+    expect(last('This message was sent by the system. Please add a data statement.')).toBe('point');
+  });
+});
+
+describe('cutting wrapped lines', () => {
+  const text = 'Reviewer 1:\n\n3. The abstract is longer than the limit we allow, and it is hard to read. You\nwill also see that the second table has no units and that nobody knows why the\nrest is there. Please fix it.\n4. Next.';
+  it('offers no place inside a sentence', () => {
+    const b = splitReviews(text)[0].blocks[0];
+    expect(splitSpots(b.text, pastedWidth(text)).map((s) => b.text.slice(s, s + 6))).toEqual(['You\nwi', 'Please']);
+  });
+  it('keeps the reviewer’s numbers after it', () => {
+    const groups = splitReviews(text);
+    const at = splitSpots(groups[0].blocks[0].text, pastedWidth(text));
+    expect([...pointIds(splitAtAll(groups, 0, 0, at)).values()]).toEqual(['R1.3', 'R1.3b', 'R1.3c', 'R1.4']);
+    expect([...pointIds(reviveGroups(splitAtAll(groups, 0, 0, at))!).values()]).toEqual(['R1.3', 'R1.3b', 'R1.3c', 'R1.4']);
   });
 });
 

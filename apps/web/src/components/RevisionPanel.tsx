@@ -32,6 +32,8 @@ interface Props {
   /** Absent for someone who can only view. */
   onNewRound?(): void;
   onChangesPdf?(): void;
+  /** Set a label at the cursor in the paper, for \changedat; absent when the paper is not what is being edited. */
+  onReferHere?(): void;
 }
 
 /** Whether the project has a response letter, and so a use for this panel. */
@@ -49,7 +51,7 @@ const roundLabel = (path: string, all: string[]) => {
 };
 
 /** The response letter as a list: read from the file each time, never kept anywhere else. */
-export default function RevisionPanel({ projectId, branch, files, version, hidden, comments, people, meId, prefer, onJump, onAssign, canAssign, onTypeset, onNewRound, onChangesPdf }: Props) {
+export default function RevisionPanel({ projectId, branch, files, version, hidden, comments, people, meId, prefer, onJump, onAssign, canAssign, onTypeset, onNewRound, onChangesPdf, onReferHere }: Props) {
   /** Null until the project was searched. */
   const [letters, setLetters] = useState<string[] | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
@@ -110,6 +112,8 @@ export default function RevisionPanel({ projectId, branch, files, version, hidde
     return by;
   }, [comments, source, points]);
 
+  /** Someone who can only view or comment cannot write the answer. */
+  const writers = people.filter((x) => x.canEdit !== false);
   const open = points.filter((p) => p.state !== 'answered').length;
   const mine = (p: LetterPoint) => !!meId && threads.get(p)?.assignee?.id === meId;
   const mineCount = points.filter(mine).length;
@@ -124,7 +128,7 @@ export default function RevisionPanel({ projectId, branch, files, version, hidde
     };
     return [
       { id: 'nobody', label: 'Nobody', role: 'radio', checked: !c?.assignee, onSelect: () => to(null) },
-      ...people.map((x) => ({ id: x.id, label: x.id === meId ? `${x.name} (you)` : x.name, role: 'radio' as const, checked: c?.assignee?.id === x.id, testId: `revision-assign-${p.id}-${x.id}`, onSelect: () => to(x.id) })),
+      ...people.filter((x) => x.canEdit !== false || x.id === c?.assignee?.id).map((x) => ({ id: x.id, label: x.id === meId ? `${x.name} (you)` : x.name, role: 'radio' as const, checked: c?.assignee?.id === x.id, testId: `revision-assign-${p.id}-${x.id}`, onSelect: () => to(x.id) })),
     ];
   };
 
@@ -141,14 +145,14 @@ export default function RevisionPanel({ projectId, branch, files, version, hidde
     const { id, words } = p;
     return (
       <li key={`${p.id}:${p.line}`} className={`revpoint revpoint--${p.state}`} data-testid={`revision-point-${p.id}`} data-state={p.state}>
-        <button type="button" className="revpoint__main" onClick={() => onJump(source!.path, { kind: 'answer', id, words, line: p.answerLine ?? p.line })} title="Jump to the answer in the letter">
+        <button type="button" className="revpoint__main" onClick={() => onJump(source!.path, { kind: 'answer', id, words, line: p.writeLine ?? p.line })} title="Jump to the answer in the letter">
           <span className="revpoint__head">
             <span className="revpoint__id">{p.id || 'No number'}</span>
             <span className="revpoint__state">{STATE[p.state]}</span>
           </span>
           <span className="revpoint__words">{p.words || 'No text'}</span>
         </button>
-        {canAssign && people.length > 0 && p.id ? (
+        {canAssign && writers.length > 0 && p.id ? (
           <MenuButton
             className={`review__assignee-chip revpoint__who${who ? '' : ' review__assignee-chip--none'}`}
             label="Who answers this"
@@ -169,6 +173,7 @@ export default function RevisionPanel({ projectId, branch, files, version, hidde
   };
 
   const more: MenuEntry[] = [
+    ...(onReferHere ? [{ id: 'refer', label: 'Refer to this place in the letter', detail: 'The place your cursor is at in the paper.', testId: 'revision-refer', onSelect: onReferHere }] : []),
     ...(onChangesPdf ? [{ id: 'changes', label: 'Typeset changes since a version…', detail: 'The PDF with what you changed marked, for the journal.', testId: 'revision-changes', onSelect: onChangesPdf }] : []),
     ...(onNewRound ? [{ id: 'round', label: 'Start another round…', detail: 'When the next reviews arrive. This letter stays.', testId: 'revision-another', onSelect: onNewRound }] : []),
   ];
@@ -229,7 +234,7 @@ export default function RevisionPanel({ projectId, branch, files, version, hidde
             )}
             {letter.reviewers.map((r) => {
               const list = r.points.filter(shown);
-              const left = r.points.filter((p) => p.state !== 'answered').length;
+              const left = (filter === 'mine' ? list : r.points).filter((p) => p.state !== 'answered').length;
               return list.length > 0 && (
                 <section key={`${r.name}:${r.line}`} className="revpanel__reviewer">
                   <h3 className="revpanel__name"><button type="button" onClick={() => onJump(source!.path, { kind: 'reviewer', name: r.name, line: r.line })}>{r.name || 'Before the first reviewer'}</button><span>{left ? `${left} open` : 'done'}</span></h3>

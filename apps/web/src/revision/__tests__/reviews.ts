@@ -268,4 +268,169 @@ Please keep to the page limit.`,
       { name: 'Editor', points: ['Please keep to'] },
     ],
   },
+  {
+    name: "publisher system: requests numbered in a sentence, a postscript, REVIEWER REPORT 1",
+    text: `Dear Dr Quillfeather,
+
+Manuscript GLASS-88-1203: "Why old window panes sag less than people think"
+
+I have now received two reports on your manuscript. Both referees are positive, and I am pleased to say that the paper can be accepted after minor revision. Before that can happen, there are a few things we need from you: (1) an ethics statement, even if none was required; (2) the raw thickness data in a public repository, with a DOI; and (3) a shorter title, ours are limited to 90 characters.
+
+In addition, Figure 4 appears to be taken from a book. You must obtain permission from the publisher or redraw it.
+
+The keywords are fine as they are.
+
+To submit your revision, log in to https://submit.example/glass and click "Submit revised version". The deadline is 14 March.
+
+Yours sincerely,
+Prof. Odalys Brightwater
+Editor-in-Chief
+
+P.S. Please also add your ORCID iD to the title page.
+
+REVIEWER REPORT 1
+
+A nice study. The measurements are careful and I learned something. Two remarks. The calliper was calibrated at 20 degrees but used outdoors in January; the authors should estimate the error this causes. Also, the sentence on medieval glaziers is a myth and must go.
+
+I look forward to seeing this in print.
+
+REVIEWER REPORT 2
+
+Minor comments:
+- p. 3: "viscious" -> "viscous"
+- p. 7: which glass composition?
+- Table 1 lacks units
+
+This message was generated automatically. Replies to this address are not read.`,
+    expect: [
+      { name: "Editor", points: ["(1) an ethics", "(2) the raw", "(3) a shorter", "In addition, Figure 4", "P.S. Please also"] },
+      { name: "Reviewer 1", points: ["A nice study."] },
+      { name: "Reviewer 2", points: ["- p. 3:", "- p. 7:", "- Table 1"] },
+    ],
+  },
+  {
+    name: "wrapped mail with its head, requests as first, second, finally",
+    text: `From: "Journal of Invented Acoustics" <noreply@jia.example>
+Sent: Tuesday
+Subject: JIA-D-26-00031 - Revision required
+
+CC: 
+
+Dear Ms Ferrow,
+
+Your paper on the sound of closing library doors has been seen by one
+expert. In light of the report I can not accept it in its present form,
+but I am willing to look at a new version.
+
+First, your paper has 11,400 words. Our limit is 8,000. Second, all
+recordings have to be deposited before we can go on. Finally, one of the
+co-authors has not confirmed the submission.
+
+I would also like you to take the reviewer's third point very seriously,
+because it concerns the main claim.
+
+Kind regards
+Tamsin Orrery, Handling Editor
+
+Reviewer #1:
+
+The topic is original. Congratulations on a paper that made me smile. I have
+three concerns.
+
+First, the microphone stood 30 cm from the door in some libraries and two
+metres in others. Sound pressure falls with distance, so the numbers cannot be
+compared. The authors need to correct for this or leave these libraries out.
+Second, loudness was rated by the librarians themselves. Were they paid? Did
+they know the hypothesis? Third, "annoyance" is measured with one question.
+A single item is not a scale.
+
+The English is good. The reference list has errors: Tolliver 2009 is cited but
+not listed, and Marsh appears twice.
+
+I wish the authors good luck.`,
+    expect: [
+      { name: "Editor", points: ["First, your paper", "Second, all recordings", "Finally, one of", "I would also"] },
+      { name: "Reviewer 1", points: ["The topic is", "First, the microphone", "The English is"] },
+    ],
+  },
+  {
+    name: "conference form with the answer on the line, meta-review as one paragraph",
+    text: `Decision: Major revision
+
+Meta-review:
+The reviewers agree that the idea of sorting recipes by smell is new. R2 asks for a user study, and I agree with R2. R1's request for more baselines is reasonable but not essential. In the final version, the authors should tone down the claim of "solving dinner". Code release is strongly encouraged.
+
+Reviewer 1
+Summary: The paper presents a model that sorts recipes.
+Strengths: Fun problem. Clear writing.
+Weaknesses: The baselines are from 2015. No significance tests. The data set should be described in more detail.
+Questions for the authors: 1) How were smells labelled? 2) What is the inter-rater agreement?
+Rating: 5
+Confidence: 3
+
+Reviewer 2
+Summary: Recipes are embedded and ranked.
+Weaknesses: There is no user study. Without one, it is impossible to say whether anybody finds the ranking useful.
+Limitations: The authors do not discuss allergies.
+Rating: 4`,
+    expect: [
+      { name: "Editor", points: [] },
+      { name: "Meta-review", points: ["The reviewers agree"] },
+      { name: "Reviewer 1", points: ["Weaknesses: The baselines", "Questions for the"] },
+      { name: "Reviewer 2", points: ["Weaknesses: There is", "Limitations: The authors"] },
+    ],
+  },
+  {
+    name: "German editor and reviewers, an automatic footer",
+    text: `Sehr geehrte Frau Dr. Sandkorn,
+
+vielen Dank für Ihr Manuskript über die Wanderung von Kieselsteinen in Vorgärten. Die Gutachten liegen nun vor. Bitte kürzen Sie die Zusammenfassung auf 150 Wörter. Außerdem fehlt eine Erklärung zu Interessenkonflikten. Wir bitten Sie, die überarbeitete Fassung bis zum 1. Mai einzureichen.
+
+Mit freundlichen Grüßen
+Dr. Alwin Zierfisch
+Schriftleitung
+
+Gutachten 1
+
+Die Arbeit ist originell. Leider wird nicht erklärt, wie die Steine markiert wurden. Das Kapitel zum Frost sollte ganz entfallen. Warum wurden nur Nordlagen untersucht?
+
+Gutachten 2
+
+1. Abbildung 2 ist zu klein.
+2. Bitte Einheiten ergänzen.
+
+Diese E-Mail wurde automatisch erstellt. Bitte antworten Sie nicht darauf.`,
+    expect: [
+      { name: "Editor", points: ["Die Gutachten liegen nun vor. Bitte kürzen", "Außerdem fehlt eine"] },
+      { name: "Gutachten 1", points: ["Die Arbeit ist"] },
+      { name: "Gutachten 2", points: ["1. Abbildung 2", "2. Bitte Einheiten"] },
+    ],
+  },
+  {
+    name: "informal mail with bullets from the editor",
+    text: `Hi Bram,
+
+thanks for the kite paper! Reviews are in, see below. Overall positive. A couple of things from my side before I can send it on:
+
+- the abstract mentions 40 flights, the methods 38
+- we don't allow footnotes, please move them into the text
+- acknowledgements go at the end
+
+No need to rush, end of next month is fine. If anything is unclear just write to me.
+
+Cheers
+Ottoline
+
+Rev. 1
+Solid work. I'd like the string tension data in an appendix, and the wind rose in Fig. 1 is upside down. Is the kite the same in both years? The discussion rambles.
+
+Rev. 2
+Not my field, but it reads well. One question: could the tail matter more than the sail? The authors might want to mention this.
+Good luck with it!`,
+    expect: [
+      { name: "Editor", points: ["- the abstract", "- we don't", "- acknowledgements go"] },
+      { name: "Reviewer 1", points: ["Solid work."] },
+      { name: "Reviewer 2", points: ["Not my field,"] },
+    ],
+  },
 ];

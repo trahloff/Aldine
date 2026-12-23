@@ -19,7 +19,8 @@
 %
 % \reviewer{name}        starts a reviewer's part
 % \reviewheading{text}   a heading inside it, such as "Minor comments"
-% remark                 environment for words of a reviewer that need no answer
+% remark                 environment for words of a reviewer that need no answer;
+%                        after an answer it is headed \remarkname
 % point, answer          environments; the argument is the point's number
 % \todo{text}            in an answer: something still to do. The point
 %                        counts as open until the \todo is gone.
@@ -41,7 +42,7 @@
 % xcolor, xr). MIT License, Aldine contributors; see
 % https://github.com/trahloff/Aldine/blob/main/docs/REVISION.md
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{aldine-response}[2026/12/22 v1.0 Response letter to reviewers]
+\ProvidesPackage{aldine-response}[2026/12/23 v1.1 Response letter to reviewers]
 \RequirePackage{xcolor}
 \RequirePackage{xr}
 \let\aldine@xr\externaldocument
@@ -125,9 +126,9 @@
 \def\aldine@quoted{\aldine@verbatimpunctuation\aldine@reviewsymbols\aldine@breaks\color{aldinereview}}
 
 % Read under the reviewers' rules, so the argument is not taken yet.
-\newcommand\reviewer{\par\begingroup\aldine@verbatimpunctuation\aldine@reviewsymbols\aldine@reviewer}
+\newcommand\reviewer{\par\global\aldine@answeredfalse\begingroup\aldine@verbatimpunctuation\aldine@reviewsymbols\aldine@reviewer}
 \def\aldine@reviewer#1{\section*{#1}\endgroup}
-\newcommand\reviewheading{\par\begingroup\aldine@verbatimpunctuation\aldine@reviewsymbols\aldine@reviewheading}
+\newcommand\reviewheading{\par\global\aldine@answeredfalse\begingroup\aldine@verbatimpunctuation\aldine@reviewsymbols\aldine@reviewheading}
 \def\aldine@reviewheading#1{\subsection*{#1}\endgroup}
 
 \newenvironment{aldine@block}
@@ -135,10 +136,28 @@
      \parsep\parskip \itemsep0pt \listparindent0pt}\item\relax}
   {\end{list}}
 
-\newenvironment{remark}{\aldine@block\aldine@quoted\ignorespaces}{\endaldine@block}
+% Page breaks: no single line of a paragraph on a page of its own, none
+% between a point's number and its words or between the words and the answer.
+\clubpenalty\@M \@clubpenalty\@M \widowpenalty\@M
+\def\aldine@keep{\@beginparpenalty\@M \@endparpenalty\@M \interlinepenalty150\relax}
+% Close to the foot of a page a point starts on the next one, unless it still
+% fits; never right under a heading.
+\def\aldine@room{\par\if@nobreak\else
+  \vskip\z@\@plus.2\textheight\penalty-250\vskip\z@\@plus-.2\textheight\relax\fi}
+
+% After an answer a remark would read like part of it, so it says what it is.
+\newif\ifaldine@answered
+\newcommand*\remarkname{Remark, not a point}
+\newenvironment{remark}
+  {\par\ifaldine@answered
+     \aldine@room\addvspace{14pt plus 4pt}\textbf{\remarkname}\par\nobreak\vskip-\parskip
+     \@beginparpenalty\@M \global\aldine@answeredfalse
+   \fi
+   \aldine@block\aldine@quoted\ignorespaces}{\endaldine@block}
 
 \newenvironment{point}[1]
-  {\par\addvspace{14pt plus 4pt}\textbf{#1}\par\nobreak\vskip-\parskip
+  {\aldine@room\global\aldine@answeredfalse
+   \addvspace{14pt plus 4pt}\textbf{#1}\par\nobreak\vskip-\parskip\aldine@keep
    \aldine@block\aldine@quoted\ignorespaces}
   {\endaldine@block}
 
@@ -159,7 +178,8 @@
      \textcolor{aldineopen}{No answer yet}\par
      \global\let\aldine@todo\relax
    \fi
-   \ifx\aldine@todo\@empty\else\global\advance\aldine@open\@ne\fi}
+   \ifx\aldine@todo\@empty\else\global\advance\aldine@open\@ne\fi
+   \global\aldine@answeredtrue}
 
 % todonotes and others have a \todo of their own.
 \AtBeginDocument{%

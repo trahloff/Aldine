@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import { makeAnchor } from '../../util/anchors';
-import { buildLetter, escapeTex, isLetter, isLetterStyle, layout, lettersPoints, lineOf, parseLetter, pointOfComment, roundFile, roundOf, spareRoundFile, unescapeTex, type LetterTarget } from '../letter';
-import { pointIds, setKind, splitReviews, type Group } from '../split';
+import { buildLetter, escapeTex, isLetter, isLetterStyle, layout, lettersPoints, lineOf, paperHead, parseLetter, pointOfComment, roundFile, roundOf, spareRoundFile, unescapeTex, type LetterTarget } from '../letter';
+import { hasLineNumbers, referHere } from '../refer';
+import { pastedWidth, pointIds, setKind, splitAt, splitReviews, splitSpots, type Group } from '../split';
 import { SAMPLES } from './reviews';
 
 const build = (groups: Group[], more: Partial<Parameters<typeof buildLetter>[0]> = {}) =>
-  buildLetter({ round: 1, title: 'Tides & bridges', paper: 'main.tex', groups, ids: pointIds(groups), ...more });
+  buildLetter({ round: 1, title: 'Tides & bridges', pasted: groups.flatMap((g) => g.blocks.map((b) => b.text)).join('\n\n'), paper: 'main.tex', groups, ids: pointIds(groups), ...more });
 const answer = (tex: string, id: string, text: string) => tex.replace(`\\begin{answer}{${id}}\n\n`, () => `\\begin{answer}{${id}}\n${text}\n`);
 
 describe('escaping', () => {
@@ -31,6 +32,72 @@ describe('line breaks', () => {
   });
   it('keeps every break when lines are paragraphs', () => {
     expect(layout('One.\nTwo.\n\n\nThree.', 0)).toBe('One.\n\nTwo.\n\nThree.');
+  });
+});
+
+describe('a point cut out of a wrapped line', () => {
+  it('has the pasted words and no break that was not there', () => {
+    const paste = SAMPLES.find((x) => x.name.startsWith('wrapped mail'))!.text;
+    const words = (t: string) => unescapeTex(t).replace(/\s+/g, ' ').trim();
+    const width = pastedWidth(paste);
+    const groups = splitReviews(paste);
+    const pieces = (tex: string) => [...tex.matchAll(/\\begin\{(?:point\}\{[^}]*|remark)\}\n([\s\S]*?)\n\\end\{(?:point|remark)\}/g)].map((m) => m[1]);
+    groups.forEach((g, gi) => g.blocks.forEach((b, bi) => {
+      if (b.text.startsWith('From:')) return;
+      for (const at of splitSpots(b.text, width, b.col)) {
+        const cut = splitAt(groups, gi, bi, at);
+        const tex = buildLetter({ round: 1, title: '', pasted: paste, paper: null, groups: cut, ids: pointIds(cut) });
+        for (const p of pieces(tex)) for (const para of p.split('\n\n').slice(0, -1)) if (!/^(?:From|Sent|Subject|CC|Dear|Kind)\b/.test(para)) expect(para, para).toMatch(/[.:?,>]$|required$/);
+        expect(words(pieces(tex).join(' '))).toBe(words(pieces(buildLetter({ round: 1, title: '', pasted: paste, paper: null, groups, ids: pointIds(groups) })).join(' ')));
+      }
+    }));
+  });
+});
+
+describe('the paper’s title and authors', () => {
+  const head = (s: string) => paperHead(`${s}\n\\begin{document}\n\\maketitle`);
+  it('are read from the ways classes write them', () => {
+    expect(head('% \\title{Old}\n\\title[Short]{Tides \\& \\emph{bridges}\\thanks{Funded.}\\\\ of the north}\n\\author{Ann \\"{O}rn\\thanks{x} \\and Bo Li\\\\ Town University}')).toEqual({ title: 'Tides \\& \\emph{bridges} of the north', authors: ['Ann \\"{O}rn', 'Bo Li'] });
+    expect(head('\\title{T}\n\\author[1]{Ann Orn}\\author[2]{Bo Li}\\affil[1]{Here}').authors).toEqual(['Ann Orn', 'Bo Li']);
+    expect(head('\\title{T}\n\\author{Ann Orn\\inst{1} \\and Bo Li\\inst{2}}').authors).toEqual(['Ann Orn', 'Bo Li']);
+    expect(head('\\title{T}\n\\author{\\IEEEauthorblockN{Ann Orn}\\IEEEauthorblockA{Here}\\and\\IEEEauthorblockN{Bo Li}}').authors).toEqual(['Ann Orn', 'Bo Li']);
+    expect(head('\\title{T}\n\\author{Ann Orn$^{1,*}$, Bo Li$^2$}').authors).toEqual(['Ann Orn, Bo Li']);
+  });
+  it('write out the paper’s own macros, and are left out when the letter could not print them', () => {
+    expect(head('\\newcommand{\\tool}{TideKit}\n\\title{\\tool{} at sea}').title).toBe('TideKit at sea');
+    expect(head('\\usepackage{siunitx}\n\\title{\\SI{5}{m} deep}').title).toBeNull();
+    expect(head('\\title{Your title here}\\author{Your Name}')).toEqual({ title: null, authors: [] });
+    expect(head('no title {')).toEqual({ title: null, authors: [] });
+  });
+  it('are in the letter instead of the project’s name', () => {
+    const tex = build(splitReviews('Reviewer 1\n\n1. A.'), { head: { title: 'On \\emph{tides}', authors: ['Ann', 'Bo'] } });
+    expect(tex).toContain('\\large On \\emph{tides}}\n\\author{Ann, Bo}');
+    expect(tex).not.toContain('bridges');
+  });
+});
+
+describe('a label for the letter at the cursor', () => {
+  const paper = '\\documentclass{article}\n\\usepackage{lineno}\n\\linenumbers\n\\begin{document}\n\\section{Our method}\nWe read the \\emph{tide gauge} daily, see \\cite{a}. It costs $5 + x$ euros. % why\n\\begin{table}\nA cell\n\\end{table}\n\\end{document}\n';
+  const at = (what: string, more = 0) => paper.indexOf(what) + more;
+  const put = (pos: number, lines = true, taken: string[] = []) => { const r = referHere(paper, pos, lines, new Set(taken)); return 'refused' in r ? null : [paper.slice(r.at - 6, r.at), r.insert]; };
+  it('stands after the word, never inside a word, a command or an argument', () => {
+    expect(put(at('daily', 2))).toEqual([' daily', '\\linelabel{line:gauge-daily}']);
+    expect(put(at('gauge}', 2))).toEqual(['gauge}', '\\linelabel{line:tide-gauge}']);
+    expect(put(at('\\cite', 3))![0]).toBe('ite{a}');
+    expect(put(at('daily'), true, ['line:gauge-daily'])![1]).toBe('\\linelabel{line:gauge-daily-2}');
+  });
+  it('is a \\label where the paper prints no line number', () => {
+    expect(put(at('daily'), false)![1]).toBe('\\label{place:gauge-daily}');
+    expect(put(at('Our method'))).toEqual(['ethod}', expect.stringMatching(/^\\label\{place:/)]);
+    expect(put(at('A cell'))![1]).toMatch(/^\\label/);
+    expect([hasLineNumbers(paper), hasLineNumbers(paper.replace('\\linenumbers', '% \\linenumbers')), hasLineNumbers('\\documentclass[lineno]{x}')]).toEqual([true, false, true]);
+  });
+  it('is refused in the preamble, a comment, a formula and an empty line', () => {
+    for (const pos of [3, at('why', 1), at('5 + x', 1), paper.length]) expect(put(pos)).toBeNull();
+  });
+  it('is the one that is there already', () => {
+    const set = paper.replace('daily', 'daily\\linelabel{line:mine}');
+    expect(referHere(set, set.indexOf('daily') + 3, true, new Set(['line:mine']))).toMatchObject({ label: 'line:mine', insert: '' });
   });
 });
 
@@ -225,8 +292,9 @@ describe('the place a row leads to', () => {
     ];
     const now = answer(tex, 'R1.1', 'a\nb\nc\nd');
     for (const [t, what] of targets) {
-      expect(lineOf(tex, t)).toBe(line(tex, what));
-      expect(lineOf(now, t)).toBe(line(tex, what) + 3);
+      const inside = t.kind === 'answer' ? 1 : 0;
+      expect(lineOf(tex, t)).toBe(line(tex, what) + inside);
+      expect(lineOf(now, t)).toBe(line(tex, what) + 3 + inside);
     }
     const damaged = tex.replace('\\begin{answer}{R1.2}', '\\begin{answer}{R9}');
     const problem = parseLetter(damaged).problems[0];
@@ -235,7 +303,7 @@ describe('the place a row leads to', () => {
   it('is the same words after a new number, and the old line when all is gone', () => {
     const target: LetterTarget = { kind: 'answer', id: 'R1.2', words: '2. Two.', line: 7 };
     const swapped = tex.replaceAll('{R1.1}', '{X}').replaceAll('{R1.2}', '{R1.1}').replaceAll('{X}', '{R1.2}');
-    expect(lineOf(swapped, target)).toBe(line(swapped, '\\begin{answer}{R1.1}'));
+    expect(lineOf(swapped, target)).toBe(line(swapped, '\\begin{answer}{R1.1}') + 1);
     expect(lineOf('nothing', target)).toBe(7);
   });
 });

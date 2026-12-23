@@ -8,6 +8,11 @@
  * block's start or end are not kept. A guess that is wrong is therefore visible, never a loss.
  */
 
+import { asksAtAll, MAIL_HEAD, requests } from './asks';
+import { isBlank, markerOf, normalizeNewlines, plain, splitSpots, wrapWidth, type Marker, type Style } from './text';
+
+export { markerOf, normalizeNewlines, splitSpots, wrapWidth };
+
 /** point: needs an answer. text: goes into the letter without one. heading:
  *  "Minor comments". skip: stays out of the letter, but on screen. */
 export type BlockKind = 'point' | 'text' | 'heading' | 'skip';
@@ -20,6 +25,12 @@ export interface Block {
   sep: string;
   /** The number a person gave the point; without one, or while the field is empty, pointIds chooses. */
   id?: string;
+  /** Where on its pasted line the block begins, when it was cut out of one: how much of the line was full. */
+  col?: number;
+  /** Cut off the block above, whose number it shares: R1.3b. */
+  part?: true;
+  /** A person said what this is, so nothing asks them again. */
+  seen?: true;
 }
 
 export interface Group {
@@ -38,14 +49,11 @@ const newKey = () => nextKey++;
 // Reading lines
 // ---------------------------------------------------------------------------
 
-/** Fullwidth digits and brackets read like their ASCII twins, for the patterns only. */
-const plain = (line: string) => line.normalize('NFKC').replace(/、/g, '.').replace(/[\u200b-\u200d\u2060\ufeff]/g, '');
 /** Without the Markdown and ruled decoration around a heading. */
 const bare = (line: string) => plain(line).trim().replace(/^[*#=_~\-–—\s]+/, '').replace(/[*#=_~\-–—\s]+$/, '').trim();
 const isRule = (line: string) => /^\s*[-=_*~#–—]{3,}\s*$/.test(line);
-const isBlank = (line: string) => !line.trim();
 
-const REVIEWER_WORD = 'reviewers?|referees?|review|report|gutachter(?:in)?|gutachten|rapporteur|relecteur|évaluateur|réviseur|revisore?|revisor|árbitro|evaluador|recensent|recenzent|granskare|рецензент|审稿人|审阅人|審稿人|審查人|评审|査読者|評価者|심사위원';
+const REVIEWER_WORD = '(?:reviewer|referee)(?:\'s)?\\s+(?:report|comments)|reviewers?|referees?|review|report|gutachter(?:in)?|gutachten|rapporteur|relecteur|évaluateur|réviseur|revisore?|revisor|árbitro|evaluador|recensent|recenzent|granskare|рецензент|审稿人|审阅人|審稿人|審查人|评审|査読者|評価者|심사위원';
 const EDITOR_WORD = "(?:(?:associate|assistant|handling|academic|senior|guest|managing|section|area|deciding|reviewing)\\s+)?editor(?:-in-chief| in chief)?|ae|meta-?review(?:er)?|area chair|herausgeber(?:in)?|éditeur|redakteur(?:in)?";
 const COMMENTS_TO = "(?:'s)?\\s*(?:comments?|report|review|evaluation|remarks?|feedback)?(?:\\s*(?:to|for)\\s+(?:the\\s+)?authors?)?\\s*(?:\\([^()]{0,160}\\)|\\[[^\\[\\]]{0,160}\\])?";
 const NUMBER = '\\d{1,2}|[A-Z]|one|two|three|four|five|I{1,3}|IV|V';
@@ -97,7 +105,7 @@ function reviewerHeader(line: string): Header | null {
     // "review" and "report" name a reviewer only as "Review 2".
     if (/^(?:review|report)$/i.test(word) && !/^\d/.test(n)) return null;
     const latin = /^\p{Script=Latin}/u.test(word);
-    const name = latin ? `${cap(word.replace(/^(reviewer|referee)s$/i, '$1'))} ${/^(?:one|two|three|four|five)$/i.test(n) ? cap(n) : n}` : `${word} ${n}`;
+    const name = latin ? `${cap(word.replace(/^(reviewer|referee)(?:s$|(?:'s)?\s.*)/i, '$1'))} ${/^(?:one|two|three|four|five)$/i.test(n) ? cap(n) : n}` : `${word} ${n}`;
     return header(line, name, about, rest);
   }
   m = ORDINAL_REVIEWER.exec(text);
@@ -129,51 +137,8 @@ const COURTESY = /^(?:dear\b|sincerely|best regards|kind regards|with (?:best|ki
 /** A letter's closing line. What follows it is a name, a title and the mail's footer. */
 const CLOSING = /^(?:(?:yours\s+)?(?:sincerely|faithfully|truly)(?:\s+yours)?|(?:with\s+)?(?:(?:my|our)\s+)?(?:best|kind|kindest|warm)(?:\s+(?:and\s+)?(?:best|kind|warm))?\s+(?:regards|wishes)|regards|mit\s+(?:freundlichen|besten|herzlichen)\s+grüßen|(?:freundliche|beste|viele)\s+grüße|cordialement|bien\s+cordialement|atentamente|cordiali\s+saluti|distinti\s+saluti)\s*[,.!]?$/i;
 
-type Style = 'word' | 'r' | 'q' | 'hash' | 'paren' | 'dot' | 'close' | 'sub' | 'letter' | 'bullet';
-interface Marker { style: Style; n: number; label: string; indent: number }
-
-const POINT_WORD = 'comments?|points?|questions?|remarks?|issues?|concerns?|suggestions?|items?|weakness|kommentar|punkt|frage|anmerkung|commentaire|remarque|comentario|pregunta|observaci[oó]n|commento|意见|问题|コメント';
-const WORD_MARKER = new RegExp(`^(?:(?:major|minor|general|specific)\\s+)?(?:${POINT_WORD})\\s*(?:#|no\\.?\\s*|nr\\.?\\s*)?(\\d{1,3})(?:\\.(\\d{1,2}))?\\s*(?:\\*{0,2}[.):\\-–—]|\\*{0,2}$)`, 'iu');
-
-/** The number or bullet this line starts with, if any. */
-export function markerOf(line: string): Marker | null {
-  const p = plain(line);
-  const indent = p.length - p.trimStart().length;
-  const t = p.trim().replace(/^\*{1,2}(?=\S)/, '');
-  const mk = (style: Style, n: string | number, label = String(n)): Marker => ({ style, n: Number(n), label, indent });
-  let m = WORD_MARKER.exec(t);
-  if (m) return m[2] ? mk('word', m[2], `${m[1]}.${m[2]}`) : mk('word', m[1]);
-  m = /^R(?:ev)?\s?\d{1,2}\s?(?:[.\-_:]\s?[CQP]?|[CQP]|#)(\d{1,3})(?:[.):\-–—]|\s|$)/i.exec(t);
-  if (m) return mk('r', m[1]);
-  m = /^[QCWP]\.?\s?(\d{1,3})\s*[.):]/.exec(t);
-  if (m) return mk('q', m[1]);
-  m = /^#\s?(\d{1,3})(?:[.):]|\s)/.exec(t);
-  if (m) return mk('hash', m[1]);
-  m = /^\((\d{1,3})\)/.exec(t);
-  if (m) return mk('paren', m[1]);
-  m = /^(\d{1,2})\.(\d{1,2})[.):]?\s+\S/.exec(t);
-  if (m) return mk('sub', m[2], `${m[1]}.${m[2]}`);
-  m = /^(\d{1,3})\s?([.)])(?!\d)/.exec(t);
-  if (m) return mk(m[2] === '.' ? 'dot' : 'close', m[1]);
-  m = /^\(?([a-z])[.)]\s+\S/.exec(t);
-  if (m) return mk('letter', m[1].charCodeAt(0) - 96, m[1]);
-  if (/^[-–—*•·▪‣◦●○■]\s+\S/.test(t)) return mk('bullet', 0, '');
-  return null;
-}
-
 /** Ends in the middle of a phrase: the number on the next line belongs to it ("see Fig." / "3."). */
 const OPEN_ENDED = /(?:\b(?:(?:figs?|eqs?|eqn|tab|secs?|refs?|pp?|no|vol)\.?|figures?|equations?|tables?|sections?|references?|lines?|pages?|chapter|appendix|step|version|and|or|of|in|to|the|is|are|was|with|from|than|by|at|see|about)|[,(\-–—=<>])$/i;
-
-export const normalizeNewlines = (s: string) => s.replace(/\r\n?|[\u2028\u2029\u0085\f\v]/g, '\n');
-
-/** The width e-mail programs wrapped the text at, or 0 when its lines are whole paragraphs. */
-export function wrapWidth(text: string): number {
-  const lines = text.split('\n');
-  const inner = lines.filter((l, i) => l.trim() && lines[i + 1]?.trim()).map((l) => l.trimEnd().length).sort((a, b) => a - b);
-  if (!inner.length) return 0;
-  const w = inner[Math.min(inner.length - 1, Math.floor(inner.length * 0.95))];
-  return w > 110 || w < 40 ? 0 : w;
-}
 
 /** `> ` before every line is the mail program's, not the reviewer's. */
 function unquote(lines: string[]): string[] {
@@ -185,9 +150,29 @@ function unquote(lines: string[]): string[] {
 // Splitting
 // ---------------------------------------------------------------------------
 
+const linesOf = (pasted: string) => unquote(normalizeNewlines(pasted).split('\n')).map((l) => l.trimEnd());
+/** wrapWidth of the paste as the blocks hold it. */
+export const pastedWidth = (pasted: string): number => wrapWidth(linesOf(pasted).join('\n'));
+
+/** The mail program's or the journal system's own lines at the end of a part. */
+const FOOTER = /\b(?:do not|don't|cannot|no) reply\b|\bunsubscribe\b|\bintended (?:recipient|only|solely)\b|\b(?:e-?mail|message) (?:was|is|has been) (?:sent|generated|created|confidential|automat\w+)|\bautomat(?:ed|ic|ically generated) (?:e-?mail|message|notification)|\bbefore printing\b|\bprivacy (?:policy|notice)\b|\ball rights reserved\b|\bdiese (?:e-?mail|nachricht) wurde\b/i;
+/** Where the footer starts, or the number of lines. A paragraph that also asks for something is none. */
+function footerStart(lines: string[], width: number): number {
+  let end = lines.length;
+  for (;;) {
+    while (end > 0 && (isBlank(lines[end - 1]) || isRule(lines[end - 1]))) end--;
+    let from = end;
+    while (from > 0 && !isBlank(lines[from - 1]) && !isRule(lines[from - 1])) from--;
+    const para = lines.slice(from, end);
+    if (!para.length || markerOf(para[0]) || !FOOTER.test(para.join(' ')) || requests(para.join('\n'), width).some((r) => r.asks)) break;
+    end = from;
+  }
+  return lines.slice(end).every((l) => isBlank(l) || isRule(l)) ? lines.length : end;
+}
+
 /** The pasted text as groups of blocks; an empty paste is []. */
 export function splitReviews(pasted: string): Group[] {
-  const lines = unquote(normalizeNewlines(pasted).split('\n')).map((l) => l.trimEnd());
+  const lines = linesOf(pasted);
   const width = wrapWidth(lines.join('\n'));
   interface Part { name: string; raw: string; note: string; lines: string[]; closing: string[] | null }
   const part = (h: Header | null): Part => ({ name: h?.name ?? '', raw: h?.raw ?? '', note: h?.note ?? '', lines: h?.rest ? [h.rest] : [], closing: null });
@@ -212,8 +197,13 @@ export function splitReviews(pasted: string): Group[] {
   const named = parts.length > 1;
   const groups: Group[] = [];
   for (const p of parts) {
-    const text = (body: string[]): Block[] => { const t = trimRules(body); return t ? [{ key: newKey(), kind: 'text', text: t, sep: '\n\n' }] : []; };
-    const blocks = [...(p.note ? text([p.note]) : []), ...splitPart(p.lines, width, named && !p.name), ...text(p.closing ?? [])];
+    const foot = footerStart(p.lines, width);
+    const blocks: Block[] = [];
+    const push = pusher(blocks);
+    if (p.note) push('text', [p.note]);
+    splitPart(p.lines.slice(0, foot), width, named && !p.name, push);
+    push('skip', p.lines.slice(foot));
+    if (p.closing) pushText(p.closing, width, push);
     if (!blocks.length && !p.raw) continue;
     groups.push({ key: newKey(), name: p.name || (named ? 'Editor' : 'Reviewer 1'), raw: p.raw, blocks });
   }
@@ -230,14 +220,54 @@ function trimRules(body: string[]): string {
   return body.slice(first, end).join('\n').trimEnd();
 }
 
-type Push = (kind: BlockKind, body: string[]) => void;
+type Push = (kind: BlockKind, body: string[], more?: Pick<Block, 'sep' | 'col'>) => void;
+const pusher = (blocks: Block[]): Push => (kind, body, more) => {
+  const text = trimRules(body);
+  if (text) blocks.push({ key: newKey(), kind, text, sep: '\n\n', ...more });
+};
 
-function splitPart(lines: string[], width: number, preamble: boolean): Block[] {
-  const blocks: Block[] = [];
-  const push: Push = (kind, body) => {
-    const text = trimRules(body);
-    if (text) blocks.push({ key: newKey(), kind, text, sep: '\n\n' });
-  };
+/** Column of `at` on its line in `text`, whose first line begins at `col`. */
+const columnAt = (text: string, at: number, col = 0) => { const nl = text.lastIndexOf('\n', at - 1); return nl < 0 ? at + col : at - nl - 1; };
+
+/**
+ * Text that needs no answer, such as a greeting or an editor's letter, except
+ * the requests in it: each is a point, with the sentence that leads to it.
+ * One point too many is a click, one that was overlooked is a lost request.
+ */
+function pushText(lines: string[], width: number, push: Push): void {
+  const paras: Array<[number, number]> = [];
+  const whole = !width && !lines.slice(lines.findIndex((l) => !isBlank(l)), lines.length).join('\n').trimEnd().includes('\n\n');
+  for (let i = 0; i < lines.length; i++) {
+    if (isBlank(lines[i])) continue;
+    const from = i;
+    if (!whole) while (i + 1 < lines.length && !isBlank(lines[i + 1])) i++;
+    paras.push([from, i + 1]);
+  }
+  let quiet = 0;
+  for (const [from, to] of paras) {
+    const text = lines.slice(from, to).join('\n');
+    if (MAIL_HEAD.test(text)) continue;
+    const found = requests(text, width, true);
+    const first = found.findIndex((r) => r.asks);
+    if (first < 0) continue;
+    push('text', lines.slice(quiet, from));
+    found.forEach((r, k) => {
+      const piece = text.slice(r.from, found[k + 1]?.from);
+      const before = text.slice(0, r.from);
+      push(r.asks ? 'point' : 'text', piece.trimEnd().split('\n'), k ? { sep: /\s*$/.exec(before)![0], col: columnAt(text, r.from) } : undefined);
+    });
+    quiet = to;
+  }
+  push('text', lines.slice(quiet));
+}
+
+/** A reviewer's last words that wish and judge, and name nothing to change. */
+const FAREWELL = /^(?:good luck\b|(?:my )?congratulations\b)|^(?:(?:overall|in (?:sum|short|conclusion)|to conclude|finally|otherwise|again)[,:]?\s+)?(?:i|we)\s+(?:(?:very much |really |sincerely )?(?:look forward to|am looking forward to|are looking forward to|congratulate|thank|wish)\b|(?:hope|trust|doubt)\b[^.]*\b(?:these comments|my comments|this review|helpful|useful|another round|next version|revised version|see (?:it|this|the paper) (?:published|in print))\b)/i;
+/** A conference form's own fields, with their answer on the line. */
+const FORM_FIELD = /^(?:(?:paper |brief )?summary|strengths?|rating|(?:overall )?score|confidence|soundness|presentation|recommendation|decision|overall (?:recommendation|evaluation|assessment))\s*:\s*\S/i;
+const FAULT = /\b(?:not|no|never|un\w+|missing|lack\w*|wrong|error|but the|however|weak|fail\w*|too)\b|\?/i;
+
+function splitPart(lines: string[], width: number, preamble: boolean, push: Push): void {
   const headings = new Set(lines.map((_l, i) => i).filter((i) => isHeading(lines, i)));
   // Where the points are numbered under headings, what stands above the first
   // heading introduces them.
@@ -260,7 +290,6 @@ function splitPart(lines: string[], width: number, preamble: boolean): Block[] {
     descriptive = DESCRIPTIVE.test(bare(line));
   });
   flush();
-  return blocks;
 }
 
 function isHeading(lines: string[], i: number): boolean {
@@ -280,18 +309,28 @@ function splitSection(lines: string[], width: number, preamble: boolean, descrip
   if (lines.every(isBlank)) return before;
   if (!descriptive) {
     const numbered = numberedStarts(lines, width, before);
-    if (numbered.starts.length) { cut(lines, numbered.starts, push); return numbered.last; }
+    if (numbered.starts.length) { cut(lines, numbered.starts, width, push); return numbered.last; }
   }
-  if (preamble || descriptive) { push('text', lines); return before; }
+  if (descriptive) { push('text', lines); return before; }
+  if (preamble) { pushText(lines, width, push); return before; }
   const bullets = bulletStarts(lines);
-  if (bullets.length) { cut(lines, bullets, push); return before; }
-  for (const para of paragraphs(lines, width)) push(COURTESY.test(para[0].trim()) ? 'text' : 'point', para);
+  if (bullets.length) { cut(lines, bullets, width, push); return before; }
+  const paras = paragraphs(lines, width);
+  const asks = (para: string[]) => requests(para.join('\n'), width).some((r) => r.asks);
+  paras.forEach((para, i) => {
+    const text = para.join(' ');
+    if (COURTESY.test(text.trim())) pushText(para, width, push);
+    else {
+      const kind = FORM_FIELD.test(text.trim()) || (i === paras.length - 1 && i > 0 && FAREWELL.test(text.trim()));
+      push(kind && !FAULT.test(text) && !asks(para) ? 'text' : 'point', para);
+    }
+  });
   return before;
 }
 
 /** Blocks from each start to the next; what is before the first is text without a number. */
-function cut(lines: string[], starts: number[], push: Push): void {
-  push('text', lines.slice(0, starts[0]));
+function cut(lines: string[], starts: number[], width: number, push: Push): void {
+  pushText(lines.slice(0, starts[0]), width, push);
   starts.forEach((s, k) => push('point', lines.slice(s, starts[k + 1])));
 }
 
@@ -398,6 +437,9 @@ function prefixes(groups: Group[]): string[] {
   });
 }
 
+/** b, c, … for what was cut off point 3: the points after it keep the reviewer's numbers. */
+const suffix = (n: number) => (n < 26 ? String.fromCharCode(97 + n) : `-${n + 1}`);
+
 /**
  * The number of every point, by block key: the one a person typed, else the
  * reviewer's own (R1.3 for "3."), else counted. The reviewer's are used only
@@ -419,11 +461,18 @@ export function pointIds(groups: Group[]): Map<number, string> {
       const m = markerOf(b.text.split('\n')[0]);
       return m && m.style !== 'bullet' && m.style !== 'letter' ? m.label : '';
     });
-    const theirs = labels.every(Boolean) && new Set(labels).size === labels.length;
+    const whole = labels.filter((_l, i) => !points[i].part || labels[i]);
+    const theirs = whole.length > 0 && whole.every(Boolean) && new Set(whole).size === whole.length && !!labels[0];
+    let letter = 0;
     let n = 0;
     points.forEach((b, i) => {
       if (b.id) { ids.set(b.key, b.id); n++; return; }
-      let id = theirs ? `${prefix}.${labels[i]}` : '';
+      let id = '';
+      if (theirs && labels[i]) { id = `${prefix}.${labels[i]}`; letter = 0; }
+      else if (theirs) {
+        const own = labels.slice(0, i).reverse().find(Boolean)!;
+        do id = `${prefix}.${own}${suffix(++letter)}`; while (taken.has(id));
+      }
       if (!id) do { id = `${prefix}.${++n}`; } while (taken.has(id));
       taken.add(id);
       ids.set(b.key, id);
@@ -450,7 +499,7 @@ const editBlock = (groups: Group[], g: number, b: number, change: Partial<Block>
   edit(groups, g, (x) => ({ ...x, blocks: x.blocks.map((y, i) => (i === b ? { ...y, ...change } : y)) }));
 
 export const renameGroup = (groups: Group[], g: number, name: string) => edit(groups, g, (x) => ({ ...x, name }));
-export const setKind = (groups: Group[], g: number, b: number, kind: BlockKind) => editBlock(groups, g, b, { kind });
+export const setKind = (groups: Group[], g: number, b: number, kind: BlockKind) => editBlock(groups, g, b, { kind, seen: true });
 export const setId = (groups: Group[], g: number, b: number, id: string | undefined) => editBlock(groups, g, b, { id });
 
 /** Block `b` becomes part of the one above it. */
@@ -473,9 +522,12 @@ export function splitAt(groups: Group[], g: number, b: number, at: number): Grou
   const tail = it.text.slice(at);
   if (!head.trim() || !tail.trim()) return groups;
   const sep = /\s*$/.exec(head)![0] + /^\s*/.exec(tail)![0];
-  const second: Block = { key: newKey(), kind: it.kind === 'heading' ? 'text' : it.kind, text: tail.trimStart(), sep };
+  const second: Block = { key: newKey(), kind: it.kind === 'heading' ? 'text' : it.kind, text: tail.trimStart(), sep, col: columnAt(it.text, at + /^\s*/.exec(tail)![0].length, it.col), part: true };
   return edit(groups, g, (x) => ({ ...x, blocks: [...x.blocks.slice(0, b), { ...it, text: head.trimEnd() }, second, ...x.blocks.slice(b + 1)] }));
 }
+
+/** Block `b` cut at every one of `at`. */
+export const splitAtAll = (groups: Group[], g: number, b: number, at: number[]): Group[] => [...at].sort((x, y) => y - x).reduce((all, x) => splitAt(all, g, b, x), groups);
 
 /** A new reviewer's part starts with block `b`. */
 export function startReviewer(groups: Group[], g: number, b: number): Group[] {
@@ -497,25 +549,14 @@ export function joinUp(groups: Group[], g: number): Group[] {
   return groups.flatMap((x, i) => (i === g ? [] : i === g - 1 ? [{ ...x, blocks: [...x.blocks, ...head, ...it.blocks] }] : [x]));
 }
 
-const ABBREVIATION = /(?:^|[\s(])(?:figs?|eqs?|refs?|secs?|tab|et al|e\.g|i\.e|cf|vs|no|nr|approx|ca|dr|prof|mr|ms|pp?|vol|resp|\p{L}|\d+)\.$/iu;
+/** Whether a passage filed as text reads as if it wanted something. */
+export const mayAsk = (b: Block, width = 0): boolean => b.kind === 'text' && !b.seen && asksAtAll(b.text, width, b.col);
 
-/** Where a block can be cut: after a sentence and at a line's end. Offsets in the text. */
-export function splitSpots(text: string): number[] {
-  const out: number[] = [];
-  for (const m of text.matchAll(/[.!?;:]["'”’»)\]]*\s+|[。！？；]["”’」』）]*\s*|\s*\n\s*/gu)) {
-    const at = m.index + m[0].length;
-    if (at >= text.length || !text.slice(0, m.index + 1).trim()) continue;
-    if (m[0][0] === '.' && !m[0].includes('\n') && ABBREVIATION.test(text.slice(0, m.index + 1))) continue;
-    out.push(at);
-  }
-  return out;
-}
-
-/** `people`: whose points there are. A person may have several parts, an editor's letter and comments. */
-export function counts(groups: Group[]): { points: number; texts: number; skipped: number; people: number } {
+/** `asking`: the texts of mayAsk. `people`: whose points there are. A person may have several parts, an editor's letter and comments. */
+export function counts(groups: Group[], width = 0): { asking: number; points: number; texts: number; skipped: number; people: number } {
   const all = groups.flatMap((g) => g.blocks);
   const people = new Set(groups.filter((g) => g.blocks.some((b) => b.kind === 'point')).map((g) => g.name.trim().toLowerCase())).size;
-  return { people, points: all.filter((b) => b.kind === 'point').length, texts: all.filter((b) => b.kind === 'text').length, skipped: all.filter((b) => b.kind === 'skip').length };
+  return { people, asking: all.filter((b) => mayAsk(b, width)).length, points: all.filter((b) => b.kind === 'point').length, texts: all.filter((b) => b.kind === 'text').length, skipped: all.filter((b) => b.kind === 'skip').length };
 }
 
 /** Groups read back from storage, or null when they are none. New keys: the old ones may be in use again. */
@@ -529,7 +570,7 @@ export function reviveGroups(v: unknown): Group[] | null {
     const blocks: Block[] = [];
     for (const b of g.blocks as Array<Partial<Block> | null>) {
       if (!b || !str(b.text) || !str(b.sep) || !kinds.includes(b.kind)) return null;
-      blocks.push({ key: newKey(), kind: b.kind!, text: b.text, sep: b.sep, ...(str(b.id) && b.id ? { id: b.id } : {}) });
+      blocks.push({ key: newKey(), kind: b.kind!, text: b.text, sep: b.sep, ...(str(b.id) && b.id ? { id: b.id } : {}), ...(typeof b.col === 'number' ? { col: b.col } : {}), ...(b.part ? { part: true as const } : {}), ...(b.seen ? { seen: true as const } : {}) });
     }
     out.push({ key: newKey(), name: g.name, raw: g.raw, blocks });
   }

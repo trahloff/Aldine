@@ -4015,6 +4015,7 @@ select.input.admin-finder__sort { flex: none; width: auto; max-width: 40%; heigh
 .revision__acts { display: flex; flex-wrap: wrap; gap: 0 var(--space-1); margin-left: auto; }
 /* away from the buttons that go on */
 .modal__row .revision__discard { margin-right: auto; }
+.revision__hint { margin: var(--space-1) 0 0; color: var(--warn-text); font-size: var(--text-s); line-height: var(--lh-s); }
 .revision__dup { margin: var(--space-1) 0 0; }
 .revision__text { margin: var(--space-1h) 0 0; font-size: var(--text-m); line-height: var(--lh-m); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* each place it can be cut is a line of its own, wide enough for a finger */

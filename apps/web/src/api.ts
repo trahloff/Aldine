@@ -410,7 +410,7 @@ export interface DecisionDraft { question: string; why?: string; options: Array<
 export interface Decision extends DecisionDraft { project?: true; assistant?: true; answer?: DecisionAnswer; earlier?: DecisionAnswer[] }
 export interface DecisionChoice { option?: number; text?: string; reason?: string; replaces?: string }
 /** Someone a comment can @mention or be assigned to: an account that can open the project. */
-export interface Person { id: string; name: string }
+export interface Person { id: string; name: string; /** Set for someone who can open the project but not change its files. */ canEdit?: false }
 export interface Assignee { id: string; name: string; at: string; by?: string }
 /** An open thread that waits on the signed-in account (Home's For you); decisions come first. */
 export interface ForMeRow {

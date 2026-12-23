@@ -125,6 +125,8 @@ export interface CodePaneHandle {
   insertAtCursor(text: string): void;
   /** Replaces the selection with what `make` returns for the text before and after it on its lines; false in a read-only editor. */
   insertBesideCaret(make: (lineBefore: string, lineAfter: string, doc: string) => string): boolean;
+  /** Inserts what `make` returns for the text and the caret in it; null changes nothing. False in a read-only editor or before the text has synced. */
+  insertFor(make: (doc: string, caret: number) => { at: number; insert: string } | null): boolean;
   /** The caret to the text at this window point, as a drop there would put it; false when the point is not over the text. */
   placeCaretAt(x: number, y: number): boolean;
   /** The whole document as the editor holds it; null before the editor exists. */
@@ -518,6 +520,13 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       const text = make(view.state.sliceDoc(line.from, sel.from), view.state.sliceDoc(sel.to, view.state.doc.lineAt(sel.to).to), view.state.doc.toString());
       view.dispatch({ changes: { from: sel.from, to: sel.to, insert: text }, selection: { anchor: sel.from + text.length }, scrollIntoView: true, userEvent: 'input.paste' });
       view.focus();
+      return true;
+    },
+    insertFor(make) {
+      const view = viewRef.current;
+      if (!view || !syncedRef.current || view.state.readOnly) return false;
+      const edit = make(view.state.doc.toString(), view.state.selection.main.head);
+      if (edit?.insert) view.dispatch({ changes: { from: edit.at, insert: edit.insert }, scrollIntoView: true, userEvent: 'input' });
       return true;
     },
     insertCitation(key: string) {
