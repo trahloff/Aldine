@@ -654,8 +654,10 @@ function mergeRewritten(projectId: string, branch: string, changed: Set<string>,
     }
     const text = doc.getText(TEXT_KEY);
     if (raw === null) {
-      // As in refreshBranchDocsFromDisk; a text typed since the flush stays, whoever shows it.
-      if (registered && text.toString() === flushed && !shownInEditor(doc)) { dropDoc(name); unsaved.delete(name); }
+      // Deleted on the other side, and git found no edit here that it did not
+      // know: the file goes, also from an editor that shows it. What was typed
+      // since the flush git has not seen; that text stays and brings the file back.
+      if (registered && text.toString() === flushed) { dropDoc(name); unsaved.delete(name); }
       else lastWritten.delete(name);
       continue;
     }

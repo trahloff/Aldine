@@ -121,6 +121,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   no longer mixes old and new files.
 - A document that reads an .aux file it writes itself (`\jobname-x.aux`) through
   `\externaldocument` is no longer told that a file is gone.
+- A file deleted on the git host is deleted here too when someone has it open:
+  the editor moves to another file and says so. Before, the open editor wrote
+  it back. Text typed in it while the commits came in is still kept.
 - With several servers, a consent given to an assistant no longer connects it
   after the password was changed through another server. It could for up to ten
   minutes. Signing out before the assistant has connected ends the consent too.

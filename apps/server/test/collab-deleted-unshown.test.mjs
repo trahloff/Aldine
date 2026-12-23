@@ -4,7 +4,9 @@
  * file keeps its text: the next store writes it back. A doc nobody shows is
  * one a tab keeps for a switch back (web editor/docCache); it goes with the
  * file, or the next flush (a file listing, a typeset) would restore every
- * file the tab visited lately. Real hooks on a throwaway datastore;
+ * file the tab visited lately. A pull or merge that deletes a file (it goes
+ * through rewriteUnderDocs) takes it from an editor too, unless someone typed
+ * in it meanwhile. Real hooks on a throwaway datastore;
  * env is set before any src import.
  */
 import fs from 'node:fs';
@@ -24,6 +26,7 @@ const { initDb } = await import('../src/db/index.ts');
 await initDb();
 const store = await import('../src/store.ts');
 const collab = await import('../src/collab.ts');
+const gitops = await import('../src/gitops.ts');
 
 const meta = await store.createProject('Unshown', {
   'main.tex': '\\documentclass{article}\\begin{document}\\input{kept}\\end{document}\n',
@@ -57,6 +60,19 @@ check(!loaded('agent.tex') && !fs.existsSync(path.join(dir, 'agent.tex')), "the 
 check(!!loaded('shown.tex'), 'a doc an editor shows stays loaded');
 eq(fs.readFileSync(path.join(dir, 'shown.tex'), 'utf8'), 'Open in an editor.\n', 'and its text is written back');
 check(fs.existsSync(path.join(dir, 'main.tex')), 'files no git operation deleted are untouched');
+
+// ---- a pull deletes files that editors show ----
+await store.writeFile(id, 'main', 'typed.tex', 'Someone types here.\n');
+conns['typed.tex'] = await collab.hocuspocus.openDirectConnection(collab.docName(id, 'main', 'typed.tex'), {});
+showIn(loaded('typed.tex'), 'Bo');
+await gitops.withRepoLock(id, () => collab.rewriteUnderDocs(id, 'main', async () => {
+  for (const f of ['shown.tex', 'typed.tex']) fs.rmSync(path.join(dir, f));
+  loaded('typed.tex').getText('content').insert(0, 'NEW ');
+  return ['shown.tex', 'typed.tex'];
+}));
+collab.flushBranchDocs(id, 'main');
+check(!loaded('shown.tex') && !fs.existsSync(path.join(dir, 'shown.tex')), 'a file deleted on the git host goes, also while an editor shows it');
+eq(fs.readFileSync(path.join(dir, 'typed.tex'), 'utf8'), 'NEW Someone types here.\n', 'one that someone typed in during the pull stays, with what was typed');
 
 for (const c of Object.values(conns)) await c.disconnect().catch(() => {});
 console.log('collab-deleted-unshown: all assertions passed');
