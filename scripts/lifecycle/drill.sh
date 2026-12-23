@@ -62,13 +62,15 @@ PROFILE=()
 [ "$DATASTORE" = postgres ] && PROFILE=(--profile postgres)
 export ALDINE_URL="http://127.0.0.1:$PORT"
 
-APP_IMAGE="" COMPILER_IMAGE=""
+APP_IMAGE="" COMPILER_IMAGE="" RETRY=()
 dc() {
   ALDINE_APP_IMAGE="${APP_IMAGE:-unset}" ALDINE_COMPILER_IMAGE="${COMPILER_IMAGE:-unset}" \
-    docker compose -p "$PROJECT" --env-file "$WORK/drill.env" \
+    ${RETRY[@]+"${RETRY[@]}"} docker compose -p "$PROJECT" --env-file "$WORK/drill.env" \
       --project-directory . -f deploy/docker-compose.full.yml -f deploy/docker-compose.prod.yml -f scripts/lifecycle/compose.yml \
       ${PROFILE[@]+"${PROFILE[@]}"} "$@"
 }
+# Only what is missing: a candidate built on this machine is in no registry.
+pull() { local RETRY=("$ROOT/scripts/retry.sh"); dc pull --quiet --policy missing; }
 step() { echo; echo "== $*"; }
 passed() {
   step "$1"
@@ -77,6 +79,7 @@ passed() {
 start() {
   APP_IMAGE="$1" COMPILER_IMAGE="$2"
   step "start $APP_IMAGE + $COMPILER_IMAGE ($DATASTORE datastore, project $PROJECT, port $PORT)"
+  pull
   dc up -d --wait --wait-timeout 600 --quiet-pull
   # data.mjs reads confirmation links from this container's log (no mail here).
   LIFECYCLE_APP_CONTAINER="$(dc ps -q app)"

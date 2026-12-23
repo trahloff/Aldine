@@ -103,7 +103,9 @@ jobs:
       - name: Free runner disk for the compiler image
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
       - name: Start the stack from the pushed digests
-        run: docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.smoke.yml up -d --quiet-pull
+        run: |
+          scripts/retry.sh docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.smoke.yml pull --quiet --policy missing
+          docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.smoke.yml up -d --quiet-pull
       - name: Smoke test
         run: node scripts/smoke-image.mjs
         env:
@@ -128,7 +130,9 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Start the runner with the overlay's settings
-        run: docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.runner.yml -f deploy/docker-compose.runner-smoke.yml up -d --quiet-pull runner
+        run: |
+          scripts/retry.sh docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.runner.yml -f deploy/docker-compose.runner-smoke.yml pull --quiet --policy missing --include-deps runner
+          docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.runner.yml -f deploy/docker-compose.runner-smoke.yml up -d --quiet-pull runner
       - name: Smoke test
         run: |
           docker run --rm --network none -v aldine_aldine-runner-socket:/run/aldine-runner -v "$PWD:/repo:ro" \
