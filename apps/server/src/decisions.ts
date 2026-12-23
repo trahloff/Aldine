@@ -1,6 +1,6 @@
 import type { Comment, Decision, DecisionAnswer } from './db/types.js';
-import { addComment, getComment, updateThread } from './comments.js';
-import { bumpCommentsSignal, docView, flushBranchDocs, refreshBranchDocsFromDisk, scheduleCommit, signalCommitted } from './collab.js';
+import { addComment, getComment, updateThread, moveDecisions } from './comments.js';
+import { docView, signalThread, flushBranchDocs, refreshBranchDocsFromDisk, scheduleCommit, signalCommitted } from './collab.js';
 import { DECISIONS_FILE, withDecisionRow } from './decisions-file.js';
 import { noteEdit } from './activity.js';
 import * as gitops from './gitops.js';
@@ -13,9 +13,14 @@ import * as store from './store.js';
  * guests and reviewers). An assistant may withdraw what it asked while it is
  * open, nothing else: every tool that changes a thread goes through
  * assistantMay. Text from the asker is one plain line per field.
+ *
+ * A decision is the project's, whatever branch it was asked on: every branch
+ * lists it (comments.threadsOn), a question is asked once, and MAX_OPEN counts
+ * them all. `branch` is where its passage and its DECISIONS.md are; when that
+ * branch is deleted, keepDecisions makes it main.
  */
 
-export const LIMITS = { question: 200, why: 600, label: 80, consequence: 300, waiting: 80, meanwhile: 200, answer: 500, reason: 500 } as const;
+export const LIMITS = { question: 200, why: 600, label: 80, consequence: 300, waiting: 80, answer: 500, reason: 500 } as const;
 export const MIN_OPTIONS = 2;
 export const MAX_OPTIONS = 4;
 export const MAX_WAITING = 5;
@@ -59,13 +64,11 @@ export function readDecision(input: unknown): Decision {
   if (recommended !== undefined && !(Number.isInteger(recommended) && (recommended as number) >= 0 && (recommended as number) < options.length)) throw new DecisionError(400, 'The recommended option is not one of the options');
   const waiting = (Array.isArray(d.waiting) ? d.waiting : []).map((w) => field(w, 'What waits on it', LIMITS.waiting)).filter(Boolean);
   if (waiting.length > MAX_WAITING) throw new DecisionError(400, `Name at most ${MAX_WAITING} things that wait`);
-  const meanwhile = field(d.meanwhile, 'What happens meanwhile', LIMITS.meanwhile);
   return {
     question, options,
     ...(why ? { why } : {}),
     ...(recommended !== undefined ? { recommended: recommended as number } : {}),
     ...(waiting.length ? { waiting: [...new Set(waiting)] } : {}),
-    ...(meanwhile ? { meanwhile } : {}),
   };
 }
 
@@ -76,7 +79,6 @@ export function decisionBody(d: Decision): string {
     ...(d.why ? [d.why] : []),
     d.options.map((o, i) => `${i + 1}. ${o.label}${o.consequence ? `: ${o.consequence}` : ''}${d.recommended === i ? ' (recommended)' : ''}`).join('\n'),
     ...(d.waiting ? [`Waiting on this: ${d.waiting.join('; ')}`] : []),
-    ...(d.meanwhile ? [`Meanwhile: ${d.meanwhile}`] : []),
   ].join('\n\n');
 }
 
@@ -90,11 +92,11 @@ const same = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').tri
 
 type Thread = Omit<Comment, 'id' | 'createdAt' | 'resolved' | 'replies' | 'body' | 'decision' | 'suggestion'>;
 
-/** Asks. An assistant's question is refused when it was asked before on the branch, or when MAX_OPEN of its person's are open. */
+/** Asks. An assistant's question is refused when it was asked before in the project, or when MAX_OPEN of its person's are open. */
 export function askDecision(projectId: string, thread: Thread, decision: Decision): Promise<Comment> {
   return addComment(projectId, { ...thread, body: decisionBody(decision), decision }, (list) => {
     if (!decision.assistant) return;
-    const asked = list.filter((c) => c.decision && c.branch === thread.branch && same(c.decision.question) === same(decision.question) && (isOpen(c) || c.decision.answer)).pop();
+    const asked = list.filter((c) => c.decision && same(c.decision.question) === same(decision.question) && (isOpen(c) || c.decision.answer)).pop();
     if (asked) throw new DecisionError(409, 'This was asked before', 'already_asked', [asked]);
     const open = list.filter((c) => isOpen(c) && c.decision!.assistant && c.agentFor === thread.agentFor);
     if (open.length >= MAX_OPEN) throw new DecisionError(409, `${MAX_OPEN} decisions are open`, 'too_many_open', open);
@@ -165,12 +167,25 @@ export async function decide(projectId: string, id: string, choice: Choice, who:
   const late = new Promise<null>((r) => { timer = setTimeout(() => r(null), RECORD_WAIT_MS); });
   const done = await Promise.race([written, late]);
   clearTimeout(timer);
-  if (!done) void written.then((c) => { if (c) bumpCommentsSignal(projectId, c.branch); });
+  if (!done) void written.then((c) => { if (c) signalThread(projectId, c); });
   return done ?? decided;
 }
 
-/** A table cell: no bare pipe, and no Markdown link, image or HTML out of someone's words. */
-const cell = (s: string) => s.replace(/[|[<]/g, '\\$&');
+/** A table cell: no bare pipe, and no Markdown link, image or HTML out of
+ *  someone's words. A backslash of theirs before punctuation would undo the
+ *  one added here; before a letter (\beta) it is a backslash anyway. */
+const cell = (s: string) => s.replace(/\\(?=[!-/:-@[-`{-~])|[|[<]/g, '\\$&');
+const answered = (question: string, a: DecisionAnswer) => `${question} ${a.text}`;
+
+/** `branch` is gone: its decisions stay with the project, on main. An answer's row counts as added only if main has it (it was merged). */
+export async function keepDecisions(projectId: string, branch: string): Promise<void> {
+  let file = '';
+  try { file = store.readFile(projectId, 'main', DECISIONS_FILE).toString('utf8'); } catch { /* main has none */ }
+  const moved = await moveDecisions(projectId, branch, 'main', (d) => {
+    for (const a of [d.answer, ...(d.earlier ?? [])]) if (a?.record && !file.includes(cell(answered(d.question, a)))) delete a.record;
+  });
+  if (moved.length) signalThread(projectId, moved[0]);
+}
 
 const day = (at: string) => at.slice(0, 10);
 
@@ -185,7 +200,7 @@ async function record(projectId: string, c: Comment, a: DecisionAnswer, previous
     let raw: string;
     try { raw = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(before); } catch { return 'failed'; }
     if (raw.includes('\0') || /^(<{7}|>{7}) /m.test(docView(raw).text)) return 'failed';
-    const next = withDecisionRow(raw, { date: day(a.at), decision: cell(`${question} ${a.text}`), why: cell(why), by: cell(a.by) });
+    const next = withDecisionRow(raw, { date: day(a.at), decision: cell(answered(question, a)), why: cell(why), by: cell(a.by), ...(why ? { withoutWhy: cell(`${answered(question, a)} (${why})`) } : {}) });
     if (!next) return 'failed';
     store.writeFile(projectId, c.branch, DECISIONS_FILE, next.text);
     refreshBranchDocsFromDisk(projectId, c.branch, [DECISIONS_FILE]);

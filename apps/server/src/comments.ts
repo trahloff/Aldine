@@ -131,6 +131,23 @@ export async function listComments(projectId: string, branch: string): Promise<C
     .map((c) => (typeof c.anchor.quote === 'string' ? c : { ...c, anchor: { ...c.anchor, quote: '' } }));
 }
 
+/** What a branch shows: its own threads and every decision of the project (decisions.ts), each with the branch it is on. */
+export async function threadsOn(projectId: string, branch: string): Promise<Comment[]> {
+  return (await db().loadComments(projectId)).filter((c) => c.branch === branch || c.decision)
+    .map((c) => (typeof c.anchor.quote === 'string' ? c : { ...c, anchor: { ...c.anchor, quote: '' } }));
+}
+
+/** The decisions on `from`, now on `to`. */
+export async function moveDecisions(projectId: string, from: string, to: string, change: (d: NonNullable<Comment['decision']>) => void): Promise<Comment[]> {
+  let moved: Comment[] = [];
+  await update(projectId, (list) => {
+    moved = list.filter((c) => c.decision && c.branch === from);
+    for (const c of moved) { c.branch = to; change(c.decision!); }
+    return moved.length ? list : null;
+  });
+  return moved;
+}
+
 /** `allow` sees the project's threads as the new one joins them, and may throw. */
 export async function addComment(projectId: string, c: Omit<Comment, 'id' | 'createdAt' | 'resolved' | 'replies'>, allow?: (list: Comment[]) => void): Promise<Comment> {
   const comment: Comment = {

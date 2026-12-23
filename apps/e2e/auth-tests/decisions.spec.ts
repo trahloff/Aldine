@@ -50,7 +50,7 @@ test('an assistant asks, a person decides from Home, and the assistant reads the
         { label: 'Random effects', consequence: 'Allows for differences between the schools. The abstract then has to say “may reduce sleep”.' },
         { label: 'Fixed effects', consequence: 'Keeps the abstract as it is. A reviewer may object, because the schools differ a lot.' },
       ],
-      recommended: 1, waiting: ['Section 4.2', 'the abstract'], meanwhile: 'I am checking the references.',
+      recommended: 1, waiting: ['Section 4.2', 'the abstract'],
     });
     const id = asked.body.comment.id;
 
@@ -109,12 +109,29 @@ test('an assistant asks, a person decides from Home, and the assistant reads the
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/p/${project.id}?comment=${id}`);
 
+    await expect(card).toBeFocused();
     await card.getByTestId(`decision-option-${id}-0`).check();
     await card.getByTestId(`decision-reason-${id}`).fill('The schools differ too much to pool them.');
+    const before = (await card.boundingBox())!.y;
     await card.getByTestId(`decide-${id}`).click();
     await expect(card.getByTestId(`decision-answer-${id}`)).toContainText('Decided by Ada Lovelace');
     await expect(card.getByTestId(`decision-record-${id}`)).toHaveText('Added to DECISIONS.md.');
     await expect(panel.getByTestId('review-decisions')).toContainText('Decisions (1)');
+    // the card stays where it was, with the way back in hand, and the answer is said
+    expect(Math.abs((await card.boundingBox())!.y - before)).toBeLessThan(2);
+    await expect(card.getByTestId(`decision-change-${id}`)).toBeFocused();
+    await expect(page.getByTestId('review-announce')).toHaveText('Decided: Random effects.');
+    if (SHOTS) {
+      // without a reload: the card keeps its place only while the panel stays open
+      const theme = (t: string) => page.evaluate((x) => { document.documentElement.dataset.theme = x; }, t);
+      for (const t of ['light', 'dark']) for (const width of [1440, 390]) {
+        await theme(t);
+        await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+        await page.waitForTimeout(400);
+        await page.screenshot({ path: `${SHOTS}/just-decided-${width}-${t}.png` });
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
     if (SHOTS) {
       for (const theme of ['light', 'dark']) for (const width of [1440, 390]) {
         await page.evaluate((t) => localStorage.setItem('aldine.theme', t), theme);

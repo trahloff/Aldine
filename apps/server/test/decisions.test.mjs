@@ -59,9 +59,7 @@ await registerRoutes(app);
 const run = Date.now().toString(36);
 const account = async (name) => {
   const u = await auth.register(`${name.toLowerCase()}-${run}@example.com`, 'password123', name);
-  const stored = await db().getUser(u.id);
-  delete stored.emailPending;
-  await db().updateUser(stored);
+  await db().setEmailPending(u.id, null);
   return { ...u, cookie: `aldine_session=${await auth.createSession(u.id)}` };
 };
 const ada = await account('Ada');
@@ -74,7 +72,7 @@ const TABLE = '# Decisions\n\n| Date | Decision | Why | By |\n|---|---|---|---|\
 const make = async (files) => {
   const m = await store.createProject('Paper', { 'main.tex': 'We report the pooled model in Table 2.\nMore text.\n', ...files }, ada.id);
   m.share = { collaborators: [bea.email, rev.email, vic.email], roles: { [rev.email]: 'review', [vic.email]: 'view' } };
-  await store.writeMeta(m);
+  await store.updateMeta(m.id, (x) => ({ ...x, share: m.share }));
   return m.id;
 };
 const call = (who, method, url, payload) => app.inject({ method, url, headers: who.token ? { authorization: `Bearer ${who.token}` } : { cookie: who.cookie }, ...(payload ? { payload } : {}) });
@@ -109,7 +107,7 @@ try {
   const id = await make({ 'DECISIONS.md': TABLE });
 
   // ---- an assistant asks, on a passage and on the project ----
-  let r = await forAda('ask_decision', { project: id, ...ask('Which model do we report in Table 2?', { path: 'main.tex', quote: 'the pooled model', recommended: 1, waiting: ['Section 4.2', 'the abstract'], meanwhile: 'I tidy the appendix.' }) });
+  let r = await forAda('ask_decision', { project: id, ...ask('Which model do we report in Table 2?', { path: 'main.tex', quote: 'the pooled model', recommended: 1, waiting: ['Section 4.2', 'the abstract']}) });
   check(!r.isError && r.body.comment, `asked: ${JSON.stringify(r.body)}`);
   const q1 = r.body.comment;
   eq([q1.path, q1.line, q1.quote, q1.author], ['main.tex', 1, 'the pooled model', 'ChatGPT (for Ada)'], 'on its passage, under the assistant\'s name');
@@ -155,13 +153,29 @@ try {
   for (const x of burst) if (x.body.comment) await forAda('delete_comment', { project: id, comment_id: x.body.comment.id });
 
   // ---- who sees it on Home ----
-  const home = async (who) => (await call(who, 'GET', '/api/for-me')).json().filter((x) => x.project.id === id);
+  const home2 = async (who, pid) => (await call(who, 'GET', '/api/for-me')).json().filter((x) => x.project.id === pid);
+  const home = (who) => home2(who, id);
   let h = await home(ada);
   eq(h.map((x) => [x.reason, x.decision.question]).slice(0, 2), [['decision', 'Which model do we report in Table 2?'], ['decision', 'Do we name the company?']], 'most blocking first, then the older');
   check((await home(bea)).some((x) => x.comment.id === q1.id), 'a co-author with edit access too');
   eq([await home(rev), await home(vic), await home(out)], [[], [], []], 'not those who cannot decide');
   await call(ada, 'POST', `/api/projects/${id}/comments/${q2.id}/assign`, { to: bea.id });
   check(!(await home(ada)).some((x) => x.comment.id === q2.id) && (await home(bea)).some((x) => x.comment.id === q2.id), 'assigned, it waits on that person only');
+
+  const { id: q3 } = (await forBea('ask_decision', { project: id, ...ask('Given to a viewer?') })).body.comment;
+  for (const p of [vic, rev]) {
+    await call(ada, 'POST', `/api/projects/${id}/comments/${q3}/assign`, { to: p.id });
+    check((await home(ada)).some((x) => x.comment.id === q3) && (await home(bea)).some((x) => x.comment.id === q3), 'assigned to someone who cannot decide, it still waits on those who can');
+    eq((await home(p)).map((x) => [x.comment.id, x.reason]), [[q3, 'assigned']], 'and shows as assigned to them');
+    eq((await list(id)).find((c) => c.id === q3).assigneeCannotDecide, true, 'the project says so too');
+  }
+  await call(ada, 'POST', `/api/projects/${id}/comments/${q3}/assign`, { to: bea.id });
+  check(!(await home(ada)).some((x) => x.comment.id === q3), 'given to one who can, only on them');
+  const { share } = await store.readMeta(id);
+  await store.updateMeta(id, (m) => ({ ...m, share: { ...share, collaborators: share.collaborators.filter((e) => e !== bea.email) } }));
+  check((await home(ada)).some((x) => x.comment.id === q3), 'and on the others again once that person has no access');
+  await store.updateMeta(id, (m) => ({ ...m, share }));
+  await call(ada, 'DELETE', `/api/projects/${id}/comments/${q3}`);
 
   // ---- who may decide ----
   const pat = (await auth.createToken?.(ada.id, { name: 't' }))?.token ?? (await call(ada, 'POST', '/api/tokens', { name: 't' })).json().token;
@@ -266,6 +280,13 @@ try {
     if (want === undefined) check(!store.fileExists(pid, 'main', 'DECISIONS.md'), 'none is created');
     return pid;
   };
+  const hidden = await odd(`${TABLE}| 2026-01-01 | Real | y | Ada |\n\n<!-- example\n| Date | Decision | Why | By |\n|---|---|---|---|\n-->\nThe end, not \`<!--\` one.\n`, 'added', 'a second table inside an HTML comment');
+  check(/\| Real \| y \| Ada \|\n\| \d{4}-\d\d-\d\d \| Odd file\?/.test(file(hidden)), `goes into the one people see (got ${file(hidden)})`);
+  await odd('# Decisions\n<!-- never closed\n', 'failed', 'an open HTML comment');
+  const short = await make({ 'DECISIONS.md': '# Decisions\n\n| Date | Decision | By |\n|---|---|---|\n' });
+  const sq = (await forAda('ask_decision', { project: short, ...ask('Cite [it](u)?') })).body.comment;
+  await decide(ada, short, sq.id, { text: 'See \\[here](http://x.test), \\beta \\| y', reason: 'It is cheaper' });
+  check(rows(short)[0].endsWith('| Cite \\[it](u)? See \\\\\\[here](http://x.test), \\beta \\\\\\| y (It is cheaper) | Ada |'), `without a Why column the reason stays, and no backslash makes a link or a cell (got ${rows(short)[0]})`);
   await odd(null, undefined, 'no DECISIONS.md');
   await odd(Buffer.from([0x23, 0x20, 0xe9, 0x0a]), 'failed', 'not UTF-8');
   await odd('# Decisions\n```\nopen', 'failed', 'an open code block');
@@ -274,6 +295,37 @@ try {
   check(file(prose).startsWith('We decided things.\n\n| Date | Decision |') && rows(prose).length === 1, 'gets a table at its end');
   const crlf = await odd(TABLE.replace(/\n/g, '\r\n'), 'added', 'CRLF');
   check(!/[^\r]\n/.test(file(crlf)), 'keeps its line endings');
+
+  // ---- a decision is the project's, whatever branch it was asked on ----
+  const br = await make({ 'DECISIONS.md': TABLE });
+  await gitops.createBranch(br, 'draft', 'main');
+  const onDraft = (question, more) => forAda('ask_decision', { project: br, branch: 'draft', ...ask(question, more) });
+  const d1 = (await onDraft('On the draft?', { path: 'main.tex', quote: 'the pooled model' })).body.comment;
+  const d2 = (await onDraft('Decided on the draft?')).body.comment;
+  const d3 = (await onDraft('Merged from the draft?')).body.comment;
+  eq((await decide(ada, br, d3.id, { option: 0 })).json().decision.answer.record, 'added', 'the row goes to the branch it was asked on');
+  await gitops.merge(br, 'draft', 'main', 'Ada');
+  eq((await decide(ada, br, d2.id, { option: 0 })).json().decision.answer.record, 'added', 'also once that is merged');
+  r = await forAda('ask_decision', { project: br, ...ask('On the draft?') });
+  eq([r.body.error, r.body.comment?.id, r.body.comment?.decision.branch], ['already_asked', d1.id, 'draft'], 'an assistant on main is told it was asked');
+  eq((await forAda('list_comments', { project: br, decisions: true })).body.comments.map((c) => [c.id, c.line]), [[d1.id, 1], [d3.id, null], [d2.id, null]], 'and lists it, on its passage');
+  eq((await forAda('project_structure', { project: br })).body.decisions.open, 1, 'and is told of it');
+  eq((await list(br)).map((c) => c.id), [d1.id, d2.id, d3.id], 'people on main see it too');
+  const draft = (await home2(ada, br));
+  eq(draft.map((x) => [x.comment.id, x.comment.branch]), [[d1.id, 'draft']], 'Home opens it on its branch');
+  eq((await call(ada, 'DELETE', `/api/projects/${br}/branches?name=draft`)).statusCode, 200, 'the branch goes');
+  eq((await home2(ada, br)).map((x) => [x.comment.id, x.comment.branch]), [[d1.id, 'main']], 'the decision stays, on main');
+  const [k1, k2, k3] = await list(br);
+  eq([k1.at?.line, k1.lost], [1, undefined], 'on its passage, which main has');
+  eq([k2.decision.answer.record, k3.decision.answer.record], [undefined, 'added'], 'a row that was not merged is not said to be there');
+  eq((await decide(ada, br, d1.id, { option: 1 })).json().decision.answer.record, 'added', 'and it is decided there');
+
+  // ---- many decisions leave room for the rest on Home ----
+  const full = await make({});
+  await comments.addComment(full, { branch: 'main', file: 'main.tex', anchor: { from: 0, to: 2, quote: 'We' }, author: 'Bea', body: '@Ada look', mentions: [ada.id] });
+  for (let i = 0; i < 101; i++) await comments.addComment(full, { branch: 'main', file: 'main.tex', anchor: { from: 0, to: 0, quote: '' }, author: 'Bea', authorId: bea.id, body: '', decision: { question: `Q${i}?`, options: [{ label: 'A' }, { label: 'B' }], project: true } });
+  const all = (await call(ada, 'GET', '/api/for-me')).json();
+  eq([all.filter((x) => x.reason === 'decision').length, all.filter((x) => x.reason === 'mentioned').length], [100, 1], 'a mention stays on Home beside 100 decisions');
 
   // ---- long answers do not hide the rows below them ----
   const long = `${TABLE}| 2026-01-01 | ${'x'.repeat(600)} | y | Ada |\n| 2026-01-02 | Checked for submission to JMLR | ok | Ada |\n| 2026-01-03 | z | y |  |\n`;

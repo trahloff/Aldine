@@ -1765,20 +1765,20 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   useEffect(() => {
     if (!activeFile) return;
     const ranges = comments
-      .filter((c) => c.file === activeFile && !c.decision?.project)
+      .filter((c) => c.file === activeFile && c.branch === branch && !c.decision?.project)
       .map((c) => ({ id: c.id, anchor: c.anchor, resolved: c.resolved, suggestion: c.suggestion, author: c.author, body: c.body, replies: c.replies.length, at: c.createdAt }));
     requestAnimationFrame(() => codeRef.current?.setCommentRanges(ranges));
-  }, [comments, activeFile]);
+  }, [comments, activeFile, branch]);
   useEffect(() => setActiveComment(null), [activeFile]);
   // The open file's comments are placed by the editor as the text changes,
   // the others' by the server when the list is read.
   const [livePlaces, setLivePlaces] = useState<{ file: string; places: CommentPlaces } | null>(null);
   const onCommentPlaces = useCallback((places: CommentPlaces) => { if (activeFile) setLivePlaces({ file: activeFile, places }); }, [activeFile]);
   const placedComments = useMemo(() => comments.map((c) => {
-    const p = livePlaces && livePlaces.file === c.file && c.file === activeFile ? livePlaces.places.get(c.id) : undefined;
+    const p = livePlaces && livePlaces.file === c.file && c.file === activeFile && c.branch === branch ? livePlaces.places.get(c.id) : undefined;
     if (!p) return c;
     return 'lost' in p ? { ...c, at: undefined, lost: p.lost, guess: undefined } : { ...c, at: { from: p.from, to: p.to, line: c.at?.line ?? 0 }, lost: undefined, guess: p.guess };
-  }), [comments, livePlaces, activeFile]);
+  }), [comments, livePlaces, activeFile, branch]);
   useEffect(() => { if (tab === 'review') void loadComments(); }, [tab, loadComments]);
 
   const startComment = useCallback(() => {
@@ -1933,24 +1933,34 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (w && pdfPages.get() !== null) void showLineInPdf(w.file, w.line);
   }), [pdfPages, showLineInPdf]);
 
-  const revealComment = useCallback((c: Comment, awaitPages = false) => {
+  /** The thread a ?comment= link, or a decision's card on another branch, asks for. */
+  const commentLinkRef = useRef(params.get('comment'));
+  const revealComment = useCallback((c: Comment, linked = false) => {
     if (c.decision?.project) return; // on no passage: the card is all there is
+    if (c.branch !== branch) {
+      commentLinkRef.current = c.id;
+      setLinkedComment(null);
+      setParams(c.branch === 'main' ? {} : { branch: c.branch });
+      say(`Switched to ${c.branch}`);
+      return;
+    }
     openFile(c.file);
     // selectComment waits for a freshly opened file's doc to sync. The delay
     // lets codeRef reach the new pane.
     requestAnimationFrame(() => setTimeout(() => codeRef.current?.selectComment(c.anchor, {
-      onPlaced: (line) => { void showLineInPdf(c.file, line, awaitPages); },
+      keepFocus: linked && !!c.decision,
+      // a link opens the project: its PDF may still be on the way
+      onPlaced: (line) => { void showLineInPdf(c.file, line, linked); },
       onLost: (why) => toast(LOST[why], 'info'),
     }), 80));
-  }, [openFile, showLineInPdf, toast]);
+  }, [branch, setParams, say, openFile, showLineInPdf, toast]);
 
   // Deep link (/p/:id?comment=<id>, the mention and assignment emails, Home's
   // For you): the thread opens in Review once this branch's comments load,
   // then the param goes so a reload does not replay it.
-  const commentLinkRef = useRef(params.get('comment'));
   useEffect(() => {
     const cid = commentLinkRef.current;
-    if (!cid || commentsLoad !== 'ok' || !files.length) return;
+    if (!cid || commentsLoad !== 'ok' || !files.length || filesFor !== `${id}::${branch}`) return;
     commentLinkRef.current = null;
     const next = new URLSearchParams(params);
     next.delete('comment');
@@ -1961,9 +1971,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     openCommentInReview(c.id);
     // On a phone the text would cover the card, which is what a link to a decision is for.
     if (c.decision && window.matchMedia(PHONE).matches) return;
-    // A link opens the project: its PDF may still be on the way.
     revealComment(c, true);
-  }, [commentsLoad, comments, files.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [commentsLoad, comments, files.length, filesFor]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- an agent edit waiting on this person's typing ----
   const [agentWait, setAgentWait] = useState<{ key: string; notice: AgentWaitNotice } | null>(null);
@@ -3384,6 +3393,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             <div className="sidebar__panel" style={{ display: tab === 'review' ? 'block' : 'none' }}>
               <ReviewPanel
                 comments={placedComments}
+                branch={branch}
+                shown={tab === 'review'}
                 load={commentsLoad}
                 onRetry={loadComments}
                 activeFile={activeFile}

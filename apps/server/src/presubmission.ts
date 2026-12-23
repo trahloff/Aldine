@@ -490,7 +490,7 @@ export async function signOff(projectId: string, branch: string, venue: string, 
     let before: Buffer | null = null;
     try { before = store.readFile(projectId, branch, DECISIONS_FILE); } catch { /* no decisions yet */ }
     const signed = withSignOff(before ? before.toString('utf8') : null, { date: new Date().toISOString().slice(0, 10), venue: v, why, by: person });
-    if (!signed) throw new PresubmissionError(409, 'DECISIONS.md ends inside a code block: close it with ``` first');
+    if (!signed) throw new PresubmissionError(409, 'DECISIONS.md ends inside a code block or an HTML comment: close it first');
     const { text: after, row } = signed;
     store.writeFile(projectId, branch, DECISIONS_FILE, after);
     refreshBranchDocsFromDisk(projectId, branch, [DECISIONS_FILE]);

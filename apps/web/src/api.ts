@@ -395,7 +395,7 @@ export interface CommentReply { author: string; authorId?: string; body: string;
 export interface DecisionAnswer { option?: number; text: string; reason?: string; by: string; byId?: string; at: string; record?: 'pending' | 'added' | 'failed' }
 export interface DecisionDraft { question: string; why?: string; options: Array<{ label: string; consequence?: string }>; recommended?: number; waiting?: string[] }
 /** A question a comment puts to the project's people (docs/AGENT_API.md, ask_decision). */
-export interface Decision extends DecisionDraft { meanwhile?: string; project?: true; assistant?: true; answer?: DecisionAnswer; earlier?: DecisionAnswer[] }
+export interface Decision extends DecisionDraft { project?: true; assistant?: true; answer?: DecisionAnswer; earlier?: DecisionAnswer[] }
 export interface DecisionChoice { option?: number; text?: string; reason?: string; replaces?: string }
 /** Someone a comment can @mention or be assigned to: an account that can open the project. */
 export interface Person { id: string; name: string }
@@ -428,6 +428,9 @@ export interface Comment {
   replies: CommentReply[];
   mentions?: string[];
   assignee?: Assignee;
+  /** An open decision given to someone who cannot take it: it waits on everyone who can. */
+  assigneeCannotDecide?: true;
+  /** A decision is listed on every branch of the project; `branch` is the one it was asked on. */
   decision?: Decision;
   editedAt?: string;
 }

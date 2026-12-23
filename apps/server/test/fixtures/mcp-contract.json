@@ -17,7 +17,6 @@
   },
   "ask_decision": {
     "branch": { "type": "string", "required": false },
-    "meanwhile": { "type": "string", "required": false },
     "occurrence": { "type": "integer", "required": false },
     "options": { "type": "object[]", "required": true },
     "options[].consequence": { "type": "string", "required": true },

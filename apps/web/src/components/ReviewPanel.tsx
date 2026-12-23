@@ -14,6 +14,10 @@ import DecisionBody from './DecisionBody';
 
 interface Props {
   comments: Comment[];
+  /** The branch shown: a decision asked on another one says so. */
+  branch: string;
+  /** The panel is on screen. */
+  shown?: boolean;
   /** Whether `comments` is this branch's list: before it arrives, or when it
    *  failed, an empty list is not "no comments yet". */
   load?: 'loading' | 'ok' | 'error';
@@ -101,18 +105,47 @@ function ReplyBox({ c, onReply, people }: { c: Comment; onReply(c: Comment, body
   );
 }
 
-export default function ReviewPanel({ comments, load = 'ok', onRetry, activeFile, onReveal, onResolve, onDelete, onReply, onAccept, readOnly = false, readOnlyNote = 'Comments are off on this read-only showcase.', canDelete = () => true, canAccept = !readOnly, fileOrder = [], active = null, linked = null, people = [], meId, onAssign, canDecide = false, onDecide }: Props) {
+export default function ReviewPanel({ comments, branch, shown = true, load = 'ok', onRetry, activeFile, onReveal, onResolve, onDelete, onReply, onAccept, readOnly = false, readOnlyNote = 'Comments are off on this read-only showcase.', canDelete = () => true, canAccept = !readOnly, fileOrder = [], active = null, linked = null, people = [], meId, onAssign, canDecide = false, onDecide }: Props) {
   const [mine, setMine] = useState(false);
   const forMe = meId ? comments.filter((c) => !c.resolved && waitsOn(c, meId, canDecide)).length : 0;
-  const ordered = reviewOrder(mine && meId ? comments.filter((c) => waitsOn(c, meId, canDecide)) : comments, fileOrder);
-  const decisions = ordered.filter(isOpenDecision).sort(byBlocking);
-  const open = ordered.filter((c) => !c.resolved && !isOpenDecision(c));
-  const resolved = ordered.filter((c) => c.resolved);
+  /** Decisions that were open while the panel is on screen: one that is taken
+   *  or closed keeps its place, so nothing moves under the hand that did it. */
+  const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => { setKept(new Set()); }, [shown, branch]);
+  useEffect(() => {
+    if (!shown) return;
+    const now = comments.filter(isOpenDecision).map((c) => c.id);
+    setKept((k) => (now.every((x) => k.has(x)) ? k : new Set([...k, ...now])));
+  }, [comments, shown, branch]);
+  const inPlace = (c: Comment) => isOpenDecision(c) || kept.has(c.id);
+  /** The thread as it was while open, for one that keeps its place. */
+  const asOpen = (c: Comment): Comment => (c.decision && kept.has(c.id) ? { ...c, resolved: false, decision: { ...c.decision, answer: undefined } } : c);
+  const ordered = reviewOrder(mine && meId ? comments.filter((c) => waitsOn(asOpen(c), meId, canDecide)) : comments, fileOrder);
+  const decisions = ordered.filter(inPlace).sort(byBlocking);
+  const openDecisions = decisions.filter(isOpenDecision).length;
+  const open = ordered.filter((c) => !c.resolved && !inPlace(c));
+  const resolved = ordered.filter((c) => c.resolved && !inPlace(c));
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!active) return;
     listRef.current?.querySelector(`[data-comment-card="${CSS.escape(active.id)}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [active?.id, active?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A link to a decision leads to its card: with the focus in the text, its passage selected, the next key would replace the passage.
+  const linkedDecision = !!linked && comments.some((c) => c.id === linked && c.decision);
+  useEffect(() => {
+    if (linkedDecision) listRef.current?.querySelector<HTMLElement>(`[data-comment-card="${CSS.escape(linked!)}"]`)?.focus({ preventScroll: true });
+  }, [linked, linkedDecision]);
+  const [said, setSaid] = useState('');
+  /** The button pressed went with the options, or came back without them: focus goes on within the card. */
+  const [refocus, setRefocus] = useState<string | null>(null);
+  useEffect(() => {
+    if (!refocus) return;
+    setRefocus(null);
+    const el = listRef.current?.querySelector<HTMLElement>(`[data-comment-card="${CSS.escape(refocus)}"]`);
+    const at = document.activeElement;
+    if (!el || (at && at !== document.body && !el.contains(at))) return;
+    (el.querySelector<HTMLElement>('[data-refocus]') ?? el).focus({ preventScroll: true });
+  }, [refocus]);
 
   // A thread's fold never grows while the project is open: a reply that arrives
   // must not take away the ones on screen, nor move a half-written answer.
@@ -156,9 +189,10 @@ export default function ReviewPanel({ comments, load = 'ok', onRetry, activeFile
     const from = all ? 0 : fold;
     return (
     <div key={c.id} className={`review__item${c.resolved && !d?.answer ? ' review__item--resolved' : ''}${active?.id === c.id ? ' review__item--active' : ''}`}
+      {...(d ? { tabIndex: -1, role: 'group', 'aria-label': `Decision: ${d.question}` } : {})}
       data-testid={`comment-${c.id}`} data-comment-card={c.id} aria-current={active?.id === c.id || undefined}>
-      {d?.project ? <span className="review__file review__anchor--project">About the whole project</span> : <button className="review__anchor" onClick={() => onReveal(c)} title={c.lost ? LOST[c.lost] : 'Jump to the commented text'}>
-        <span className="review__file">{c.file !== activeFile ? c.file + ' · ' : ''}</span>
+      {d?.project ? <span className="review__file review__anchor--project">About the whole project{c.branch !== branch ? ` · asked on ${c.branch}` : ''}</span> : <button className="review__anchor" onClick={() => onReveal(c)} title={c.branch !== branch ? `Open ${c.branch} at the text` : c.lost ? LOST[c.lost] : 'Jump to the commented text'}>
+        <span className="review__file">{c.branch !== branch ? `${c.branch} · ` : ''}{c.file !== activeFile || c.branch !== branch ? c.file + ' · ' : ''}</span>
         <span className="review__quote">“{(c.anchor.quote ?? '').slice(0, 60)}{(c.anchor.quote ?? '').length > 60 ? '…' : ''}”</span>
       </button>}
       {c.lost && !c.resolved && <div className="review__lost" data-testid={`lost-${c.id}`}>{LOST[c.lost]}</div>}
@@ -166,11 +200,15 @@ export default function ReviewPanel({ comments, load = 'ok', onRetry, activeFile
       {d ? (
         <DecisionBody
           c={c}
+          elsewhere={c.branch !== branch ? c.branch : undefined}
           canDecide={canDecide && !readOnly && !!onDecide}
           blocked="Someone with edit access decides this."
           changing={!!changing[c.id]}
-          onChanging={(on) => setChanging((x) => ({ ...x, [c.id]: on }))}
-          onDecide={(x, choice) => onDecide!(x, choice)}
+          onChanging={(on) => { setChanging((x) => ({ ...x, [c.id]: on })); setRefocus(c.id); }}
+          onDecide={async (x, choice) => {
+            await onDecide!(x, choice);
+            setSaid(`Decided: ${choice.text ?? x.decision!.options[choice.option!].label}.`);
+          }}
         />
       ) : <div className="review__body"><MentionText text={c.body} mentions={c.mentions} people={people} /></div>}
       {c.suggestion !== undefined && (
@@ -211,7 +249,7 @@ export default function ReviewPanel({ comments, load = 'ok', onRetry, activeFile
       {!readOnly && <div className="review__actions">
         {d ? (
           <>
-            {d.answer && canDecide && !changing[c.id] && <button className="btn btn--text btn--small" data-testid={`decision-change-${c.id}`} onClick={() => setChanging((x) => ({ ...x, [c.id]: true }))}>Change decision</button>}
+            {d.answer && canDecide && !changing[c.id] && <button className="btn btn--text btn--small" data-refocus data-testid={`decision-change-${c.id}`} onClick={() => { setChanging((x) => ({ ...x, [c.id]: true })); setRefocus(c.id); }}>Change decision</button>}
             {!d.answer && c.resolved && mayClose && <button className="btn btn--text btn--small" data-testid={`resolve-${c.id}`} onClick={() => onResolve(c, false)}>Reopen</button>}
             {!c.resolved && !replying[c.id] && <button className="btn btn--text btn--small" data-testid={`decision-reply-${c.id}`} onClick={() => setReplying((x) => ({ ...x, [c.id]: true }))}>Reply</button>}
             <span />
@@ -253,6 +291,7 @@ export default function ReviewPanel({ comments, load = 'ok', onRetry, activeFile
         </MenuButton>
       )}
     >
+    <p className="visually-hidden" role="status" data-testid="review-announce">{said}</p>
     <div className={`panel-list review${mine ? ' review--mine' : ''}`} data-testid="review-panel" ref={listRef}>
       {mine && <p className="review__note" data-testid="review-mine-note">Threads for you{forMe ? ` (${forMe} open)` : ''} · <button type="button" className="link-button" onClick={() => setMine(false)} data-testid="review-show-all">Show all</button></p>}
       {mine && ordered.length === 0 && comments.length > 0 && (
@@ -269,7 +308,7 @@ export default function ReviewPanel({ comments, load = 'ok', onRetry, activeFile
       )}
       {decisions.length > 0 && (
         <section aria-labelledby="review-decisions" data-testid="review-decisions">
-          <h3 className="review__divider review__divider--decisions" id="review-decisions">Decisions ({decisions.length})</h3>
+          <h3 className="review__divider review__divider--decisions" id="review-decisions">Decisions{openDecisions > 0 ? ` (${openDecisions})` : ''}</h3>
           {decisions.map(card)}
         </section>
       )}

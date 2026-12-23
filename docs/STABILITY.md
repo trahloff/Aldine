@@ -194,7 +194,7 @@ tools, 31 with `ALDINE_MCP_SYNC=1`. The schema a client reads from `tools/list` 
 | `create_project` | `name`, `template?` |
 | `trash_project` | `project` |
 | `list_comments` | `project?`, `branch?`, `path?`, `include_resolved?`, `decisions?` |
-| `ask_decision` | `project?`, `branch?`, `path?`, `quote?`, `occurrence?`, `question`, `why`, `options[]` of `{label, consequence}`, `recommended?`, `waiting?`, `meanwhile?` |
+| `ask_decision` | `project?`, `branch?`, `path?`, `quote?`, `occurrence?`, `question`, `why`, `options[]` of `{label, consequence}`, `recommended?`, `waiting?` |
 | `add_comment` | `project?`, `branch?`, `path`, `quote`, `occurrence?`, `body`, `suggestion?` |
 | `reply_comment` | `project?`, `comment_id`, `body` |
 | `resolve_comment` | `project?`, `comment_id`, `resolved?` |

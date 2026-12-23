@@ -9,8 +9,8 @@ export type Placed = Comment & ({ at: { from: number; to: number; line: number }
 /** Longest stretch of placing comments before the server's other work gets a turn. */
 const SLICE_MS = 20;
 
-/** `fn` for each comment of a branch, with its file and that file's line numbers read once. */
-export async function eachInFile<T>(projectId: string, branch: string, list: Comment[], fn: (c: Comment, file: CommentText | null, line: (offset: number) => number) => T): Promise<T[]> {
+/** `fn` for each comment, with its file on its own branch and that file's line numbers read once. */
+export async function eachInFile<T>(projectId: string, list: Comment[], fn: (c: Comment, file: CommentText | null, line: (offset: number) => number) => T): Promise<T[]> {
   const files = new Map<string, { file: CommentText | null; line: (offset: number) => number }>();
   const out: T[] = [];
   let since = performance.now();
@@ -20,10 +20,11 @@ export async function eachInFile<T>(projectId: string, branch: string, list: Com
       for (const [path, { file }] of files) if (file?.live) files.delete(path);
       since = performance.now();
     }
-    let at = files.get(c.file);
+    const key = `${c.branch}::${c.file}`;
+    let at = files.get(key);
     if (!at) {
-      const file = commentText(projectId, branch, c.file);
-      files.set(c.file, at = { file, line: lineIn(file?.text ?? '') });
+      const file = commentText(projectId, c.branch, c.file);
+      files.set(key, at = { file, line: lineIn(file?.text ?? '') });
     }
     out.push(fn(c, at.file, at.line));
   }
@@ -35,8 +36,8 @@ export const shownAt = (c: Comment, file: CommentText | null): Place =>
   (c.resolved ? file?.glance(c.anchor) : file?.place(c.anchor)) ?? { lost: 'gone' };
 
 /** `list` with the place of each comment, by the one rule (anchors.ts). */
-export const withPlaces = (projectId: string, branch: string, list: Comment[]): Promise<Placed[]> =>
-  eachInFile(projectId, branch, list, (c, file, line): Placed => {
+export const withPlaces = (projectId: string, list: Comment[]): Promise<Placed[]> =>
+  eachInFile(projectId, list, (c, file, line): Placed => {
     if (c.decision?.project) return c; // on no passage, so none is lost
     const at = shownAt(c, file);
     return 'lost' in at ? { ...c, lost: at.lost } : { ...c, at: { from: at.from, to: at.to, line: line(at.from) }, ...(at.guess ? { guess: true } : {}) };

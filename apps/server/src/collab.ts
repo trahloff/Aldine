@@ -855,6 +855,14 @@ export function bumpCommentsSignal(projectId: string, branch: string): void {
   setSignal(projectId, branch, 'v', COMMENTS_SIGNAL);
 }
 
+/** A thread changed server-side: a decision shows on every branch, any other thread on its own. */
+export function signalThread(projectId: string, c: { branch: string; decision?: unknown }): void {
+  if (!c.decision) { bumpCommentsSignal(projectId, c.branch); return; }
+  for (const name of hocuspocus.documents.keys()) {
+    if (name.startsWith(`${projectId}::`) && name.endsWith(`::${COMMENTS_SIGNAL}`)) bumpCommentsSignal(projectId, name.slice(projectId.length + 2, -COMMENTS_SIGNAL.length - 2));
+  }
+}
+
 /** An agent changed this branch's source. Clients with auto-typeset on arm the
  *  same debounce a keystroke arms; only the elected one compiles. Callers hold
  *  the per-repo git lock, so this must stay a synchronous in-memory write. */

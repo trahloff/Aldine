@@ -8,7 +8,7 @@ export const byBlocking = (a: Comment, b: Comment): number =>
   (b.decision?.waiting?.length ?? 0) - (a.decision?.waiting?.length ?? 0) || a.createdAt.localeCompare(b.createdAt);
 
 /** Does this thread wait on `me`: assigned to them, mentioning them, or a
- *  decision they may take, did not ask for themselves and nobody else was given? */
+ *  decision they may take, did not ask for themselves and nobody else who can take it was given? */
 export const waitsOn = (c: Comment, me: string, canDecide: boolean): boolean =>
   c.assignee?.id === me || !!c.mentions?.includes(me) || c.replies.some((r) => r.mentions?.includes(me))
-  || (canDecide && isOpenDecision(c) && !c.assignee && c.authorId !== me);
+  || (canDecide && isOpenDecision(c) && (!c.assignee || !!c.assigneeCannotDecide) && c.authorId !== me);

@@ -17,7 +17,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   access can decide; an assistant reads the answer on its next visit. If the
   project has a `DECISIONS.md`, the decision is added there with date, reason
   and your name. To ask yourself, choose **Ask for a decision…** in the command
-  palette. Assistants ask with the new tool `ask_decision`, at most five open
+  palette. A decision shows on every branch of the project and outlives the one
+  it was asked on. Assistants ask with the new tool `ask_decision`, at most five open
   at a time per person and project
   ([docs/AGENT_API.md](docs/AGENT_API.md#decisions)).
 

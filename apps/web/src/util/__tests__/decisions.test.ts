@@ -28,6 +28,8 @@ describe('open decisions', () => {
     expect(waitsOn(c({}, {}), 'ada', false)).toBe(false);
     expect(waitsOn(c({ authorId: 'ada' }, {}), 'ada', true)).toBe(false);
     expect(waitsOn(c({ assignee: { id: 'bea', name: 'Bea', at: '' } }, {}), 'ada', true)).toBe(false);
+    expect(waitsOn(c({ assignee: { id: 'vic', name: 'Vic', at: '' }, assigneeCannotDecide: true }, {}), 'ada', true)).toBe(true);
+    expect(waitsOn(c({ assignee: { id: 'vic', name: 'Vic', at: '' }, assigneeCannotDecide: true }, {}), 'ada', false)).toBe(false);
   });
 });
 
@@ -36,6 +38,7 @@ describe('recordNote', () => {
     const at = Date.parse(answer.at);
     expect(recordNote(answer, at)).toBeNull();
     expect(recordNote({ ...answer, record: 'added' }, at)).toBe('Added to DECISIONS.md.');
+    expect(recordNote({ ...answer, record: 'added' }, at, 'draft')).toBe('Added to DECISIONS.md on draft.');
     expect(recordNote({ ...answer, record: 'pending' }, at + 1000)).toMatch(/^Being added/);
     expect(recordNote({ ...answer, record: 'pending' }, at + 120_000)).toMatch(/by hand/);
     expect(recordNote({ ...answer, record: 'failed' }, at)).toMatch(/by hand/);

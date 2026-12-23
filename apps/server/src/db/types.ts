@@ -127,8 +127,6 @@ export interface Decision {
   recommended?: number;
   /** What cannot go on before the answer, one thing each. */
   waiting?: string[];
-  /** What the asker does meanwhile. */
-  meanwhile?: string;
   /** On the project as a whole: `file` is then the main document and `anchor` empty. */
   project?: true;
   /** An assistant asked. */

@@ -573,10 +573,13 @@ and on Home, the ones with more waiting on them first.
   the same person while it is open (`resolve_comment` or `delete_comment`).
   It cannot answer, close, reopen or rewrite any other, and cannot touch one
   that is decided.
-- **Limits.** At most five open per person's assistants and project, over all
-  branches: a sixth answers `{error: "too_many_open", open: [...]}`. A question
-  already asked on the branch answers `{error: "already_asked", comment}`,
-  with the decision if there is one.
+- **Branches.** A decision is the project's, whatever branch it was asked on:
+  every branch lists it, with `decision.branch`, before and after a merge. When
+  that branch is deleted, it stays with the project on `main`.
+- **Limits.** At most five open per person's assistants and project: a sixth
+  answers `{error: "too_many_open", open: [...]}`. A question already asked in
+  the project answers `{error: "already_asked", comment}`, with the decision if
+  there is one.
 - **Reading the answer.** `project_structure` returns `decisions` (how many are
   open and decided) when there are any; `list_comments` with `decisions: true`
   returns them with `state` (`open`, `decided` or `closed`) and `answer`: the
@@ -585,6 +588,8 @@ and on Home, the ones with more waiting on them first.
 - **Two at once.** The first answer stands, and the second person is told whose
   it was. Anyone with edit access can change a decision later; the earlier
   answer is kept.
+- **Assigned.** One assigned to someone waits on that person alone while they
+  can decide, and otherwise on everyone who can.
 - **The record.** A project with a `DECISIONS.md` gets a row there
   ([PROJECT_MEMORY.md](PROJECT_MEMORY.md#decisions-made-in-aldine)), so the
   assistant does not add one.

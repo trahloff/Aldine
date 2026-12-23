@@ -19,7 +19,7 @@ import { provisioningEnabled, provisionProject, deprovisionProject, rootGroup, w
 import { scheduleAutopush, cancelAutopush, lastPushedHead } from './autopush.js';
 import { pruneImages, restoreImage, saveImage } from './undoImages.js';
 import { explainGitFailure, explainCreateRepoFailure, explainChangeRequestFailure, explainRepoReadFailure, noAnswer } from './sync-errors.js';
-import { flushBranchDocs, refreshBranchDocsFromDisk, signalCommitted, evictDoc, evictTree, scheduleCommit, closeProjectConnections, markPathsChanged, markTreeChanged, contentVersion, fileVersion, versionConflict, applySuggestionToDoc, protectedProjects, agentSessionActive, docView, withCrlf, commentText, anchorsAt, bumpCommentsSignal } from './collab.js';
+import { flushBranchDocs, refreshBranchDocsFromDisk, signalCommitted, evictDoc, evictTree, scheduleCommit, closeProjectConnections, markPathsChanged, markTreeChanged, contentVersion, fileVersion, versionConflict, applySuggestionToDoc, protectedProjects, agentSessionActive, docView, withCrlf, commentText, anchorsAt, bumpCommentsSignal, signalThread } from './collab.js';
 import { publishProjectEvent } from './events.js';
 import { trashProject, restorableUntil } from './trash.js';
 import { noteEdit, editorOf, forgetBranch, activitySnapshot, backfillLastEdits } from './activity.js';
@@ -50,9 +50,9 @@ import { multipartBoundary, parseMultipart } from './multipart.js';
 import { aiAutoFix, aiConfigured, aiModel, diagnose } from './ai.js';
 import * as comments from './comments.js';
 import { ALREADY_RESOLVED, anchorFrom, isCertain, notApplied, shownAt, whyNot, withPlaces } from './commentPlaces.js';
-import { askDecision, byBlocking, decide, DecisionError, isOpen as isOpenDecision, readDecision, type Choice } from './decisions.js';
+import { askDecision, byBlocking, decide, DecisionError, isOpen as isOpenDecision, keepDecisions, readDecision, type Choice } from './decisions.js';
 import { attesterOf } from './attestation-read.js';
-import { projectPeople, mentionedIn, collaboratorAccounts } from './people.js';
+import { canDecide, projectPeople, mentionedIn, collaboratorAccounts } from './people.js';
 import { notifyComment } from './commentmail.js';
 import * as auth from './auth.js';
 import * as oauth from './oauth.js';
@@ -1831,7 +1831,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
 
   // Open review threads that wait on the signed-in account, across its
   // projects: open decisions it may take, unless it asked itself or someone
-  // else was assigned, the most blocking first, then threads assigned to it or @mentioning it.
+  // else was assigned who can take it, the most blocking first, then threads assigned to it or @mentioning it.
   app.get('/api/for-me', async (req, reply) => {
     const user = reqUser(req);
     if (!auth.AUTH_ENABLED) return [];
@@ -1852,7 +1852,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const decides = canEdit(m, user) && !protectedProjects.has(m.id) && listingAccess(m, user, opens.get(m.id) ?? null) !== null;
       for (const c of threads.get(m.id) ?? []) {
         const assigned = c.assignee?.id === user.id;
-        const decision = isOpenDecision(c) && canEdit(m, user) && !protectedProjects.has(m.id) && (assigned || (decides && !c.assignee && c.authorId !== user.id));
+        const decision = isOpenDecision(c) && canEdit(m, user) && !protectedProjects.has(m.id)
+          && (assigned || (decides && c.authorId !== user.id && (!c.assignee || !(await canDecide(m, c.assignee.id)))));
         if (decision) decisions.push(c);
         const mention = [...(c.mentions?.includes(user.id) ? [c.createdAt] : []), ...c.replies.filter((r) => r.mentions?.includes(user.id)).map((r) => r.createdAt)].sort().pop();
         if (!decision && !assigned && !mention) continue;
@@ -1867,7 +1868,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     }
     const rank = new Map(decisions.sort(byBlocking).map((c, i) => [c.id, i]));
     const place = (r: { reason: string; comment: { id: string } }) => (r.reason === 'decision' ? rank.get(r.comment.id)! : Infinity);
-    return rows.sort((a, b) => (place(a) === place(b) ? b.at.localeCompare(a.at) : place(a) - place(b))).slice(0, 100);
+    rows.sort((a, b) => (place(a) === place(b) ? b.at.localeCompare(a.at) : place(a) - place(b)));
+    // each kind has its own cap: decisions come first and would push out the rest
+    return [...rows.filter((r) => r.reason === 'decision').slice(0, 100), ...rows.filter((r) => r.reason !== 'decision').slice(0, 100)];
   });
 
   // What the invitation page shows. The project's name only to the person
@@ -3112,6 +3115,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     markTreeChanged(req.params.id, name); // see the create route
     forgetPdfUrls(req.params.id, name);
     forgetBranch(req.params.id, name);
+    await keepDecisions(req.params.id, name);
     await store.resetProjectOpenBranch(req.params.id, name);
     return { ok: true };
   });
@@ -3681,16 +3685,20 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
 
   // ---------- review comments ----------
   /** Someone who can only view has a read-only socket, so their client's bump
-   *  of the comments signal never reaches the others: the server bumps it. */
-  const signalViewerComment = async (req: any, branch: string) => {
-    if (!canEdit(await store.readMeta(req.params.id), reqUser(req))) bumpCommentsSignal(req.params.id, branch);
+   *  of the comments signal never reaches the others, and no client reaches
+   *  the other branches a decision shows on: the server bumps it. */
+  const signalViewerComment = async (req: any, c: Pick<comments.Comment, 'branch' | 'decision'>) => {
+    if (c.decision || !canEdit(await store.readMeta(req.params.id), reqUser(req))) signalThread(req.params.id, c);
   };
   app.get<{ Params: { id: string }; Querystring: Q }>('/api/projects/:id/comments', async (req) => {
     const branch = req.query.branch || 'main';
-    const list = await comments.listComments(req.params.id, branch);
+    const list = await comments.threadsOn(req.params.id, branch);
     // the places are read from the branch's files, which a branch not opened since a restore has yet to get
-    if (list.length) await gitops.ensureWorktree(req.params.id, branch).catch(() => {});
-    return withPlaces(req.params.id, branch, list);
+    for (const b of new Set(list.map((c) => c.branch))) await gitops.ensureWorktree(req.params.id, b).catch(() => {});
+    const placed = await withPlaces(req.params.id, list);
+    if (!auth.AUTH_ENABLED || !placed.some((c) => isOpenDecision(c) && c.assignee)) return placed;
+    const meta = await store.readMeta(req.params.id);
+    return Promise.all(placed.map(async (c) => (isOpenDecision(c) && c.assignee && !(await canDecide(meta, c.assignee.id)) ? { ...c, assigneeCannotDecide: true } : c)));
   });
 
   // Who a comment can @mention or be assigned to (people.ts): names, never addresses.
@@ -3746,7 +3754,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       decision.project = true;
     }
     const added = await askDecision(meta.id, { branch, ...where, author: user?.name || (typeof b.author === 'string' && b.author) || 'Anonymous', ...(user ? { authorId: user.id } : {}) }, decision);
-    await signalViewerComment(req, branch);
+    await signalViewerComment(req, added);
     return added;
   };
 
@@ -3761,7 +3769,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       try {
         const c = await decide(req.params.id, req.params.cid, { option, text, reason, replaces }, { name, author: commitAuthor(req) ?? name, ...(reqUser(req) ? { id: reqUser(req)!.id } : {}) });
         if (!c) return reply.code(404).send({ error: 'This decision was deleted' });
-        bumpCommentsSignal(req.params.id, c.branch);
+        signalThread(req.params.id, c);
         return c;
       } catch (err) { return decisionRefused(reply, err); }
     });
@@ -3799,7 +3807,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         suggestion: b.suggestion,
         ...(mentions.length ? { mentions } : {}),
       });
-      await signalViewerComment(req, branch);
+      await signalViewerComment(req, added);
       if (mentions.length) notifyComment(await store.readMeta(req.params.id), added, 'mention', mentions, actorOf(req), added.body);
       return added;
     });
@@ -3812,7 +3820,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if ((req as any)._tokenScope && (await comments.getComment(req.params.id, req.params.cid))?.decision) return reply.code(403).send({ error: TOKEN_DECISION });
       const mentions = reqUser(req) && !reqUser(req)!.guest ? await mentionsOf(req.params.id, body, req.body?.mentions) : [];
       const c = await comments.replyComment(req.params.id, req.params.cid, reqUser(req)?.name || req.body?.author || 'Anonymous', body, reqUser(req)?.id, mentions);
-      if (c) await signalViewerComment(req, c.branch);
+      if (c) await signalViewerComment(req, c);
       if (c && mentions.length) notifyComment(await store.readMeta(req.params.id), c, 'mention', mentions, actorOf(req), body);
       return c || reply.code(404).send({ error: 'comment not found' });
     });
@@ -3827,7 +3835,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (to !== null && !person) return reply.code(400).send({ error: 'Only someone who can open this project can be assigned' });
       const r = await comments.assignComment(req.params.id, req.params.cid, person ?? null, reqUser(req)?.id);
       if (!r) return reply.code(404).send({ error: 'comment not found' });
-      await signalViewerComment(req, r.comment.branch);
+      await signalViewerComment(req, r.comment);
       if (person && person.id !== r.previous) notifyComment(meta, r.comment, 'assign', [person.id], actorOf(req), r.comment.body);
       return r.comment;
     });
@@ -3837,7 +3845,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const resolved = req.body?.resolved !== false;
       let c: comments.Comment | null;
       try { c = await comments.resolveComment(req.params.id, req.params.cid, resolved, await decisionGuard(req, resolved ? 'close' : 'reopen')); } catch (err) { return decisionRefused(reply, err); }
-      if (c) await signalViewerComment(req, c.branch);
+      if (c) await signalViewerComment(req, c);
       return c || reply.code(404).send({ error: 'comment not found' });
     });
 
@@ -3895,13 +3903,13 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   app.delete<{ Params: { id: string; cid: string }; Querystring: Q }>('/api/projects/:id/comments/:cid', async (req, reply) => {
     const meta = await store.readMeta(req.params.id);
     if (!isMember(meta, reqUser(req)) || !canEdit(meta, reqUser(req))) {
-      const all = await comments.listComments(req.params.id, req.query.branch || 'main');
-      const authorId = all.find((c) => c.id === req.params.cid)?.authorId;
+      const authorId = (await comments.getComment(req.params.id, req.params.cid))?.authorId;
       const mine = !!authorId && authorId === reqUser(req)?.id;
       if (!mine) return reply.code(403).send({ error: 'Only the owner and collaborators can delete this comment' });
     }
+    const thread = await comments.getComment(req.params.id, req.params.cid);
     try { await comments.deleteComment(req.params.id, req.params.cid, await decisionGuard(req, 'delete')); } catch (err) { return decisionRefused(reply, err); }
-    await signalViewerComment(req, req.query.branch || 'main');
+    await signalViewerComment(req, thread ?? { branch: req.query.branch || 'main' });
     return { ok: true };
   });
 

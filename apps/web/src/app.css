@@ -3172,6 +3172,9 @@ h3.review__divider { font-size: inherit; line-height: inherit; font-weight: 600;
 .decision__send { display: flex; gap: var(--space-1h); }
 .decision__answer { display: grid; gap: var(--space-1); padding: var(--space-2); border-radius: var(--radius-s); background: color-mix(in srgb, var(--ok) 14%, transparent); }
 .decision__answer-text { font-size: var(--text-m); line-height: var(--lh-m); font-weight: 600; }
+/* drawn only with something to say; empty it takes no row of the card */
+.decision__status:empty { position: absolute; }
+.decision__overtaken { margin: 0; padding: var(--space-2); border-radius: var(--radius-s); font-size: var(--text-s); line-height: var(--lh-s); background: color-mix(in srgb, var(--warn) 14%, transparent); }
 .decision__reason { font-size: var(--text-s); line-height: var(--lh-s); }
 .decision__by { font-size: var(--text-xs); line-height: var(--lh-xs); color: var(--text-2); }
 @media (pointer: coarse) {
