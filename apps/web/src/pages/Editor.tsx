@@ -1380,7 +1380,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         const scope = res.commitCount > res.commits.length ? ` in ${res.commitCount}${res.truncated ? '+' : ''} commits` : '';
         const when = res.since ? 'while you were away' : 'in this project';
         reviewShown.current = res;
-        toast(`${agentName(res.commits)} edited ${n} file${n === 1 ? '' : 's'}${scope} ${when}${peopleToo(res.people, authorName.current)}`, 'info', {
+        toast(`${agentName(res.commits)} edited ${n} file${n === 1 ? '' : 's'}${scope} ${when}${peopleToo(res.people, authEnabled ? undefined : authorName.current)}`, 'info', {
           label: 'Review',
           testId: 'agent-away-review',
           // One review prompt at a time: a session ending replaces this one.
@@ -2928,9 +2928,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const viewOnly = authEnabled && project.canEdit === false && !project.readOnly;
   const locked = !!project.readOnly || viewOnly;
   const mayDecide = !locked && !asGuest;
-  /** Open threads that wait on this person: the badge counts these while there are any, and all open ones otherwise. */
+  /** Open threads that wait on this person: with accounts the badge counts these alone, and a dot stands for the others. */
   const forYou = user ? comments.filter((c) => !c.resolved && waitsOn(c, user.id, mayDecide)).length : 0;
-  const threadsWait = forYou > 0 || (!user && openDecisions > 0);
+  const badge = authEnabled ? forYou : openThreads;
+  const threadsWait = forYou > 0 || (!authEnabled && openDecisions > 0);
   /** "1 for you, 2 open decisions, 5 open threads", each only when there are any. */
   const threadsText = [
     ...(forYou ? [`${forYou} for you`] : []),
@@ -3439,12 +3440,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               );
             })}
             {(() => {
-              const open = forYou || openThreads;
-              const label = open ? `Comments, ${threadsText}` : 'Comments';
+              const label = openThreads ? `Comments, ${threadsText}` : 'Comments';
               return (
                 <button className={`sidebar__tab sidebar__tab--icon ${tab === 'review' ? 'sidebar__tab--active' : ''}`} onClick={() => setTab('review')} role="tab" aria-selected={tab === 'review'} {...tabProps('review')} aria-label={label} data-tip={label} data-testid="tab-review">
                   <IconComment />
-                  {open > 0 && <span className={`sidebar__badge${threadsWait ? ' sidebar__badge--waiting' : ''}`} aria-hidden="true" data-testid="tab-review-count">{open > 99 ? '99+' : open}</span>}
+                  {badge > 0 ? <span className={`sidebar__badge${threadsWait ? ' sidebar__badge--waiting' : ''}`} aria-hidden="true" data-testid="tab-review-count">{badge > 99 ? '99+' : badge}</span>
+                    : openThreads > 0 && <span className="sidebar__badge sidebar__badge--dot" aria-hidden="true" data-testid="tab-review-dot" />}
                 </button>
               );
             })()}

@@ -1154,7 +1154,7 @@ export interface AgentActivity {
   paths: string[];
   /** The scan hit its ceiling: the counts are a floor, not a total. */
   truncated: boolean;
-  /** Who else changed files in that range, by name, newest first; empty without a mark. */
+  /** Who else changed files in that range, by name, newest first; empty without a mark. Not `me`: known by the commit email, under any name, or by the name with the address made from it. */
   people: string[];
 }
 
@@ -1164,7 +1164,7 @@ export interface AgentActivity {
  * `withRepoLock` — git reads take no index lock, so this is safe to answer
  * while an autosave holds the write lock.
  */
-export async function agentActivitySince(id: string, branch: string, mark: { head: string; at: string } | null): Promise<AgentActivity> {
+export async function agentActivitySince(id: string, branch: string, mark: { head: string; at: string } | null, me?: { name: string; email?: string }): Promise<AgentActivity> {
   if (!BRANCH_RE.test(branch) || branch.includes('..')) throw new Error('bad branch name');
   const head = await branchHead(id, branch);
   if (!head) return { since: mark, head: '', commits: [], commitCount: 0, fileCount: 0, paths: [], truncated: false, people: [] };
@@ -1186,7 +1186,7 @@ export async function agentActivitySince(id: string, branch: string, mark: { hea
   // committed .mailmap must not be able to rename the agent.
   const args = ['log', usable ? `${mark!.head}..${branch}` : branch,
                 `--max-count=${AGENT_SCAN_LIMIT}`,
-                `--format=%x00%H%x00%aI%x00%an%x00${REQUESTER_FORMAT}%x00${CLIENT_FORMAT}%x00${COAUTHOR_FORMAT}%x00%s`, '--name-only'];
+                `--format=%x00%H%x00%aI%x00%an%x1F%ae%x00${REQUESTER_FORMAT}%x00${CLIENT_FORMAT}%x00${COAUTHOR_FORMAT}%x00%s`, '--name-only'];
   if (!usable && mark?.at) {
     const t = Date.parse(mark.at);
     if (!Number.isNaN(t)) args.push(`--since=${new Date(t - 1000).toISOString()}`);
@@ -1204,12 +1204,18 @@ export async function agentActivitySince(id: string, branch: string, mark: { hea
     const hash = f[i].trim();
     if (!/^[0-9a-f]{40}$/.test(hash)) continue;
     records++;
-    const [date, author, onBehalfOf, rest] = [f[i + 1], f[i + 2], f[i + 3].trim(), f[i + 6]];
+    const [author, email] = f[i + 2].split('\x1f');
+    const [date, onBehalfOf, rest] = [f[i + 1], f[i + 3].trim(), f[i + 6]];
     const lines = rest.split('\n');
     const message = lines[0] ?? '';
     const touched = lines.slice(1).map((l) => l.trim()).filter(Boolean);
     // an autosave names everyone who typed: one signs it, the others are co-authors
-    if (mark && touched.length) for (const n of [author, ...coAuthorsOf(f[i + 5], author)]) if (n !== 'Aldine' && !isAgentAuthor(n)) people.add(n);
+    if (mark && touched.length) {
+      const by = [[author, email], ...f[i + 5].split('\x1f').map((v) => { const m = /^(.*?)\s*<([^>]*)>\s*$/.exec(v.trim()); return m ? [m[1], m[2]] : [v.trim(), '']; })];
+      // git drops a full stop at a name's end ("Ada Jr."), so the name need only be part of mine
+      const isMe = (name: string, address: string) => !!me && (me.email && address === me.email || me.name.includes(name) && address === authorEmail(me.name));
+      for (const [name, address] of by) if (name && name !== 'Aldine' && !isAgentAuthor(name) && !isMe(name, address)) people.add(name);
+    }
     if (!isAgentAuthor(author)) continue;
     const client = clientOf(f[i + 4], author);
     for (const f of touched) files.add(f);

@@ -88,6 +88,15 @@ eq(a.people, [], 'nobody else changed anything since');
 await commitAs('Cy Coauthor', 'notes.tex', 'Two people typed.\n', 'aldine: autosave\n\nCo-authored-by: Dee Typist <dee@example.com>');
 a = await activity();
 eq([a.commitCount, a.people], [1, ['Cy Coauthor', 'Dee Typist']], 'the people who worked in the same time are named, those of one autosave too');
+// the caller's own commits: by commit email under any name, else by name and the address made from it
+await commitAs('Ada', 'notes.tex', 'By Ada.\n', 'aldine: autosave');
+await commitAs({ name: 'Ada Before', email: 'ada@example.org' }, 'notes.tex', 'By Ada before her new name.\n', 'aldine: autosave');
+await commitAs('Cy Coauthor', 'notes.tex', 'Typed with Ada.\n', 'aldine: autosave\n\nCo-authored-by: Ada Before <ada@example.org>');
+await auth.setCommitEmail(ada.id, 'ada@example.org');
+eq((await activity()).people, ['Cy Coauthor', 'Dee Typist'], 'her own work is not someone else\'s, also from before a new name');
+await commitAs({ name: 'Ada', email: 'other-ada@example.org' }, 'notes.tex', 'By a namesake.\n', 'aldine: autosave');
+a = await activity();
+eq(a.people, ['Ada', 'Cy Coauthor', 'Dee Typist'], 'another person of her name is named');
 
 // ---- (5) the mark is per user: someone new starts at their first open ----
 const bob = await auth.register('bob@example.com', 'password123', 'Bob');

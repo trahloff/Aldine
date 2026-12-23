@@ -775,9 +775,15 @@ test.describe('auth', () => {
     await gwen.keyboard.type(' GUEST-EDIT');
     await expect(page.locator('.cm-content')).toContainText('GUEST-EDIT', { timeout: 15_000 });
     await expect(page.locator('[data-testid="presence-user"][data-name="Gwen Guest (guest)"]')).toHaveCount(1, { timeout: 15_000 });
+    const asked = await page.request.post(`/api/projects/${proj.id}/comments`, { data: { branch: 'main', decision: { question: 'Which title?', options: [{ label: 'This' }, { label: 'That' }] } } });
+    expect(asked.ok()).toBeTruthy();
     // a reload keeps her in, as the same guest
     await gwen.reload();
     await expect(gwen.getByTestId('guest-note')).toContainText('Gwen Guest (guest)');
+    // the open decision is not hers to take: a dot, no number and no colour of something that waits
+    await expect(gwen.getByTestId('tab-review-dot')).toBeAttached();
+    await expect(gwen.locator('.sidebar__badge--waiting')).toHaveCount(0);
+    await expect(gwen.getByTestId('tab-review-count')).toHaveCount(0);
     // nothing an account has: her guest cookie opens no project list
     expect((await gwenCtx.request.get('/api/projects')).status()).toBe(401);
 

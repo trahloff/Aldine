@@ -44,8 +44,11 @@ const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function MentionT
   const [at, setAt] = useState<{ start: number; query: string } | null>(null);
   const [sel, setSel] = useState(0);
   const [dismissed, setDismissed] = useState<number | null>(null);
+  /** The name picked last, while the text still has it there: what follows it is the sentence, not more of a name. */
+  const [picked, setPicked] = useState<{ start: number; name: string } | null>(null);
   const listId = useId();
-  const options = at && people.length && dismissed !== at.start ? matchPeople(people, at.query) : [];
+  const done = !!at && !!picked && picked.start === at.start && at.query.startsWith(`${picked.name} `);
+  const options = at && people.length && dismissed !== at.start && !done ? matchPeople(people, at.query) : [];
   const open = options.length > 0;
   const menu = useRef<HTMLDivElement>(null);
   /** The menu opens above the text: below it there is no room. */
@@ -71,6 +74,7 @@ const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function MentionT
     const q = mentionQuery(text, caret);
     setAt(q);
     if (!q || q.start !== at?.start) setDismissed(null);
+    if (picked && !text.startsWith(`@${picked.name} `, picked.start)) setPicked(null);
     setSel(0);
   };
   const insert = (p: Person) => {
@@ -81,8 +85,14 @@ const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function MentionT
     const pos = at.start + p.name.length + 2;
     // Drawn before this returns: the next key may come before the next frame,
     // and a value set by React leaves the caret at its end.
-    flushSync(() => { onValue(next); setAt(null); });
-    el.focus();
+    flushSync(() => {
+      el.focus();
+      el.setSelectionRange(at.start, caret);
+      // as typed, so that Undo takes it back; where the browser does not do it, the value is set
+      if (!document.execCommand('insertText', false, `@${p.name} `)) onValue(next);
+      setAt(null);
+      setPicked({ start: at.start, name: p.name });
+    });
     el.setSelectionRange(pos, pos);
   };
   const keys = (e: KeyboardEvent<HTMLTextAreaElement>) => {

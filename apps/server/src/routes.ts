@@ -53,6 +53,7 @@ import { multipartBoundary, parseMultipart } from './multipart.js';
 import { aiAutoFix, aiConfigured, aiModel, diagnose } from './ai.js';
 import * as comments from './comments.js';
 import { ALREADY_RESOLVED, anchorFrom, isCertain, notApplied, shownAt, whyNot, withPlaces } from './commentPlaces.js';
+import { excerpt } from './excerpt.js';
 import { askDecision, byBlocking, decide, DecisionError, isOpen as isOpenDecision, keepDecisions, readDecision, type Choice } from './decisions.js';
 import { attesterOf } from './attestation-read.js';
 import { canDecide, projectPeople, mentionedIn, collaboratorAccounts } from './people.js';
@@ -1861,7 +1862,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     if (!auth.AUTH_ENABLED) return [];
     if (!user || user.guest) return reply.code(401).send({ error: 'Sign in required' });
     const metas = await store.listProjects();
-    const rows: Array<{ project: { id: string; name: string }; reason: 'decision' | 'assigned' | 'mentioned'; at: string; mentionedBy?: string; decision?: { question: string; waiting: string[] }; comment: { id: string; branch: string; file: string; quote: string; body: string; author: string; createdAt: string; assignee?: comments.Comment['assignee'] } }> = [];
+    const rows: Array<{ project: { id: string; name: string }; reason: 'decision' | 'assigned' | 'mentioned'; at: string; mentionedBy?: string; decision?: { question: string; waiting: string[] }; comment: { id: string; branch: string; file: string; quote: string; excerpt: string; body: string; author: string; createdAt: string; assignee?: comments.Comment['assignee'] } }> = [];
     // A link member assigned a thread sees it before opening the project once.
     const mine = metas.filter((m) => !m.deletedAt && canAccess(m, user));
     const threads = new Map<string, comments.Comment[]>();
@@ -1887,7 +1888,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
           at: decision ? c.createdAt : assigned ? c.assignee!.at : mention!.at,
           ...(!decision && !assigned ? { mentionedBy: mention!.by } : {}),
           ...(c.decision ? { decision: { question: c.decision.question, waiting: c.decision.waiting ?? [] } } : {}),
-          comment: { id: c.id, branch: c.branch, file: c.file, quote: (c.anchor.quote ?? '').slice(0, 200), body: c.body.slice(0, 300), author: c.author, createdAt: c.createdAt, ...(c.assignee ? { assignee: c.assignee } : {}) },
+          comment: { id: c.id, branch: c.branch, file: c.file, quote: (c.anchor.quote ?? '').slice(0, 200), excerpt: excerpt(c.anchor.quote ?? '').slice(0, 200), body: c.body.slice(0, 300), author: c.author, createdAt: c.createdAt, ...(c.assignee ? { assignee: c.assignee } : {}) },
         });
       }
     }
@@ -3362,7 +3363,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     // sessionActive rides along so a page that just (re)loaded can tell a
     // session still running — the live prompt's to report when it ends — from
     // one that ended while nobody watched, before any awareness has reached it.
-    try { return { ...(await gitops.agentActivitySince(req.params.id, branch, mark)), sessionActive: agentSessionActive(req.params.id, branch) }; }
+    try { return { ...(await gitops.agentActivitySince(req.params.id, branch, mark, auth.AUTH_ENABLED && user ? { name: user.name || user.email || '', email: user.commitEmail } : undefined)), sessionActive: agentSessionActive(req.params.id, branch) }; }
     catch (err: any) { return reply.code(400).send({ error: err.message }); }
   });
 

@@ -428,7 +428,8 @@ export interface ForMeRow {
   /** Who wrote the mention, for the reason 'mentioned'. */
   mentionedBy?: string;
   decision?: { question: string; waiting: string[] };
-  comment: { id: string; branch: string; file: string; quote: string; body: string; author: string; createdAt: string; assignee?: Assignee };
+  /** `excerpt`: the quote as it reads outside the editor. */
+  comment: { id: string; branch: string; file: string; quote: string; excerpt: string; body: string; author: string; createdAt: string; assignee?: Assignee };
 }
 export interface Comment {
   id: string;
