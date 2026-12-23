@@ -34,6 +34,7 @@ await initDb();
 const auth = await import('../src/auth.ts');
 const store = await import('../src/store.ts');
 const gitops = await import('../src/gitops.ts');
+const { pullIntoEditors } = await import('../src/pull.ts');
 const collab = await import('../src/collab.ts');
 const { registerRoutes } = await import('../src/routes.ts');
 const { createMcpServer } = await import('../src/mcp/server.ts');
@@ -80,11 +81,11 @@ plain(repo, 'figs', outsideDir);
 
 fs.symlinkSync(secretFile, path.join(up, 'later.tex'));
 ug('add', '-A'); ug('commit', '-qm', 'another link');
-eq((await gitops.pullFromRemote(id, 'main', url)).ok, true, 'pull succeeds');
+eq((await pullIntoEditors(id, { remoteBranch: 'main', url, commit: {} })).kind, 'pulled', 'pull succeeds');
 plain(repo, 'later.tex', secretFile);
 
 fs.rmSync(path.join(repo, 'later.tex'));
-await gitops.resetToRemote(id, 'main', url);
+await gitops.resetMainHeld(id, await gitops.fetchTip(id, 'main', url), null);
 plain(repo, 'later.tex', secretFile);
 
 await gitops.createBranch(id, 'draft');

@@ -48,6 +48,8 @@ services:
       - no-new-privileges
     init: true # reap orphaned git/compile children (node runs as PID 1 otherwise)
     restart: unless-stopped
+    # A stop saves open documents first, and waits for a pull that is under way.
+    stop_grace_period: 120s
     x-casaos:
       ports:
         - container: "3000"

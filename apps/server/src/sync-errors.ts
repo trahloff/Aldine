@@ -7,7 +7,7 @@ import { RemoteApiError } from './remote-types.js';
  * else is null, and the caller keeps its own message.
  */
 export type SyncCode =
-  | 'pull-first' | 'no-access' | 'token-invalid' | 'repo-missing' | 'protected-branch' | 'remote-rejected' | 'branch-missing' | 'unreachable'
+  | 'pull-first' | 'no-access' | 'token-invalid' | 'repo-missing' | 'protected-branch' | 'remote-rejected' | 'branch-missing' | 'unreachable' | 'busy' | 'unrelated'
   | 'name-taken' | 'no-create' | 'owner-missing' | 'change-request-open' | 'nothing-to-compare';
 
 /** `detail`: everything the host printed, for a refusal whose one-line `error` may cut it short. */
@@ -23,6 +23,17 @@ export interface GitContext {
   /** A push writes; a fetch (status, pull, reset) only reads; a clone
    *  (Import) reads too, before any project has a Git access to fix it in. */
   op: 'push' | 'fetch' | 'clone';
+}
+
+/** An error whose message is already a sentence for people. */
+export class PlainError extends Error {}
+
+/** What people read when nothing here knows the failure: `otherwise`, with
+ *  git's own words in the log only. */
+export function plainFailure(err: unknown, otherwise: string): string {
+  if (err instanceof PlainError) return err.message;
+  console.warn(`[sync] ${String((err as Error)?.message || err).trim().slice(0, 500)}`);
+  return otherwise;
 }
 
 /** What the host printed through git, one line: `remote:` lines, without git's padding. */
@@ -55,7 +66,13 @@ export function explainGitFailure(message: string, ctx: GitContext): SyncRefusal
   const m = String(message || '');
   const { label, fullName, branch } = ctx;
   const fix = ctx.op === 'clone' ? 'Use a token with access to it.' : 'Replace it in Git access.';
-  if (/Could not resolve host|Failed to connect to|Couldn't connect to server|Connection refused|Connection timed out|Operation timed out|Network is unreachable|returned error: 5\d\d/i.test(m)) {
+  if (/returned error: 429|rate limit/i.test(m)) {
+    return { status: 503, code: 'busy', error: `${ctx.host ?? label} is getting too many requests from this server right now. Try again in a few minutes.` };
+  }
+  if (/refusing to merge unrelated histories/i.test(m)) {
+    return { status: 409, code: 'unrelated', error: `${fullName} and this project have no version in common any more, so they cannot be merged. The history on ${label} was probably replaced. Import ${fullName} as a new project; this one stays as it is.` };
+  }
+  if (/Operation too slow|block timeout reached|no answer in time|RPC failed|early EOF|unexpected disconnect|Empty reply from server|Recv failure|Connection reset|Could not resolve host|Failed to connect to|Couldn't connect to server|Connection refused|Connection timed out|Operation timed out|Network is unreachable|returned error: 5\d\d/i.test(m)) {
     return { status: 502, code: 'unreachable', error: `Could not reach ${ctx.host ?? label} just now. Try again in a moment.` };
   }
   if (ctx.op === 'push' && /\[rejected\][^\n]*\((?:fetch first|non-fast-forward)\)|Updates were rejected because/.test(m)) {

@@ -61,6 +61,15 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   with changes from a git tag or a named checkpoint. History shows tags.
 - Labels set with `\linelabel` are offered in completions and listed for
   assistants. A `\label` in a comment no longer is.
+- **Autopull**: new commits on GitHub, GitLab, Gitea or Forgejo come into
+  everyone's open editor by themselves, so one of you can work on the
+  repository locally while the others write in the browser. The owner turns it
+  on in the branch menu, under Autopush; it is off in every project until then.
+  The server looks every 30 seconds while someone has the project open, and
+  less often when no tab is in view or the host does not answer. Edits on both
+  sides are merged. When both sides changed the same lines nothing changes, a
+  message says so once, and **Pull** opens the choice you know. In a project
+  that commits by hand, a file with uncommitted changes waits for your Pull.
 
 ### Fixed
 - A notice no longer lies over the buttons of an open dialog. While a dialog is
@@ -121,6 +130,37 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   `\externaldocument` is in a file the preamble reads.
 - A warning whose text starts on the next line of the log, such as xr's "No
   file main.aux", shows that text instead of only "Package xr Warning:".
+- **Pull**, **Keep both**, a branch merge, a revert and switching the branch no
+  longer drop what someone types while they run. The last words before the new
+  version arrived could be replaced by it. An upload, a reference added by DOI,
+  a Zotero sync or an accepted suggestion at that moment waits until the new
+  version is in, instead of putting older text back.
+- Nothing that brings in other commits replaces a file that is only in the
+  project any more, for example one git ignores. That includes a file named
+  `data` where the project has a folder `data`, and the reverse. It stops and
+  names the file.
+- A git host that takes the connection and then says nothing no longer blocks
+  the project. After 30 seconds of silence it counts as not reachable; a large
+  repository that keeps coming takes as long as it needs. The branch menu waits
+  4 seconds at most, then shows how things stood when the host last answered.
+- When a pull or push fails for a reason Aldine knows, such as too many requests
+  or a history that was replaced on the host, the message says what happened and
+  what to do. Git's own words go to the server log.
+- A project saves to its history again after the server was killed in the middle
+  of a save. A lock file git had left behind stopped every later one. It is
+  removed after the next start; a lock from a git command you run yourself while
+  the server is up is left alone.
+- Stopping the server during a pull, merge or branch switch waits until git is
+  done, and what was typed meanwhile is saved. If the server is killed first,
+  the next start puts that text back. The compose files now give the app
+  2 minutes to stop; add `stop_grace_period: 120s` to a compose file of your own.
+- Switching the tracked branch no longer keeps uploads, reads and assistants
+  waiting while the git host takes the push. What was typed in between goes to
+  the branch you leave, and a second message says when it is there. If the host
+  does not take it, or someone already works on the branch Aldine kept it on,
+  that branch stays and the message names it.
+- Projects on a git host that answers get their new commits even when many others
+  wait for a silent one.
 - Stopping or updating the server no longer waits for open tabs. With one open
   it kept running until it was killed, and what was typed in the last seconds
   before that could be lost although it said Saved. Now it saves, disconnects

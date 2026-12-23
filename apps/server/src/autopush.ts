@@ -60,11 +60,17 @@ export function autopushStats(id: string): { pending: boolean; running: boolean;
 }
 
 let pushImpl: (id: string) => Promise<'pushed' | 'skipped' | 'off'> = pushOnce;
+/** Asked when the host has newer commits: true when they are now in main, so a new push can land. */
+let onPullFirst: (id: string) => Promise<boolean> = async () => false;
+export function setPullFirstHandler(fn: typeof onPullFirst): void { onPullFirst = fn; }
+
 /** Tests swap the push for a stub. */
 export function _setPushImpl(fn: typeof pushImpl | null): void { pushImpl = fn ?? pushOnce; }
 
 /** A failed autopush whose message is already the sentence the branch menu shows. */
-class AutopushError extends Error {}
+class AutopushError extends Error {
+  constructor(message: string, readonly code?: string) { super(message); }
+}
 
 async function pushOnce(id: string): Promise<'pushed' | 'skipped' | 'off'> {
   let meta;
@@ -80,21 +86,21 @@ async function pushOnce(id: string): Promise<'pushed' | 'skipped' | 'off'> {
   const s = stateOf(id);
   if (head && s.lastPushed === head) return 'skipped';
   try { await gitops.pushToRemote(id, link.remoteBranch, provider.tokenUrl(link.cloneUrl, conn.token, conn.login)); }
-  catch (err) { throw new AutopushError(await describeFailure(provider, link, conn, source, err)); }
+  catch (err) { throw await describeFailure(provider, link, conn, source, err); }
   if (head) s.lastPushed = head;
   return 'pushed';
 }
 
-async function describeFailure(provider: RemoteProvider, link: RemoteLink, conn: RemoteConnection, source: ConnectionSource, err: any): Promise<string> {
+async function describeFailure(provider: RemoteProvider, link: RemoteLink, conn: RemoteConnection, source: ConnectionSource, err: any): Promise<AutopushError> {
   if (await tokenRefused(provider, conn, err)) {
-    if (source === 'service') return `${provider.label} rejected the server's service token. Ask your administrator to replace it.`;
+    if (source === 'service') return new AutopushError(`${provider.label} rejected the server's service token. Ask your administrator to replace it.`);
     const whose = source === 'project' ? "this project's token" : `the token of ${conn.login || 'the account that linked this project'}`;
-    return `${provider.label} rejected ${whose}. Replace it in Git access.`;
+    return new AutopushError(`${provider.label} rejected ${whose}. Replace it in Git access.`);
   }
   let host: string | undefined;
   try { const at = provider.selfHosted ? linkInstance(link) : null; host = at ? new URL(at).host : undefined; } catch { /* the label alone */ }
   const known = explainGitFailure(String(err?.message || err), { label: provider.label, host, fullName: link.fullName, branch: link.remoteBranch, op: 'push' });
-  return known?.error ?? failedPush(err);
+  return new AutopushError(known?.error ?? failedPush(err), known?.code);
 }
 
 const failedPush = (err: any) => `The push failed: ${String(err?.message || err).split('\n').map((l) => l.trim()).find(Boolean) ?? 'no reason given'}`;
@@ -128,16 +134,22 @@ async function run(id: string): Promise<void> {
     s.attempts = 0;
     if (outcome !== 'off') failure = null;
   } catch (err: any) {
-    failure = err instanceof AutopushError ? err.message : failedPush(err);
-    s.attempts += 1;
-    if (s.attempts >= MAX_ATTEMPTS) {
-      console.warn(`[autopush] ${id}: giving up after ${s.attempts} attempts (${err?.message || err}); the next commit retries`);
+    if (err?.code === 'pull-first' && await onPullFirst(id).catch(() => false)) {
+      // A race the pull has settled, not a failure to report.
       s.attempts = 0;
-      outcome = 'off';
+      s.rearm = true;
     } else {
-      const wait = Math.min(debounceMs() * 2 ** s.attempts, MAX_BACKOFF_MS);
-      s.timer = setTimeout(() => { s.timer = null; void run(id); }, wait);
-      s.timer.unref();
+      failure = err instanceof AutopushError ? err.message : failedPush(err);
+      s.attempts += 1;
+      if (s.attempts >= MAX_ATTEMPTS) {
+        console.warn(`[autopush] ${id}: giving up after ${s.attempts} attempts (${err?.message || err}); the next commit retries`);
+        s.attempts = 0;
+        outcome = 'off';
+      } else {
+        const wait = Math.min(debounceMs() * 2 ** s.attempts, MAX_BACKOFF_MS);
+        s.timer = setTimeout(() => { s.timer = null; void run(id); }, wait);
+        s.timer.unref();
+      }
     }
   } finally {
     s.running = false;

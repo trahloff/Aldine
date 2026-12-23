@@ -365,9 +365,8 @@ export async function replaceInProject(projectId: string, branch: string, body: 
     // and written in one tick, so no keystroke lands between the check and
     // the edit. Whether a file goes through its document is decided now: one
     // opened while the scan ran is changed through it. The flush puts what
-    // was typed into any open doc during the scan on disk, so the refresh
-    // below finds every doc equal to its file except the ones rewritten here;
-    // without it, the refresh would reset those docs to their older disk copy.
+    // was typed into any open doc during the scan on disk, so the matches are
+    // checked against what people see.
     flushBranchDocs(projectId, branch);
     const files: ReplaceResponse['files'] = gone.map((path) => ({ path, replaced: 0, skipped: 1 }));
     const written: Array<{ path: string; before: string; after: string }> = [];

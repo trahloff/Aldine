@@ -79,6 +79,7 @@ await initDb();
 const { registerRoutes } = await import('../src/routes.ts');
 const store = await import('../src/store.ts');
 const collab = await import('../src/collab.ts');
+const gitops = await import('../src/gitops.ts');
 const { activitySnapshot } = await import('../src/activity.ts');
 const { compileProject, compileStatus, forgetPdfUrls } = await import('../src/compile.ts');
 const { externalDocuments } = await import('../src/externaldocs.ts');
@@ -116,6 +117,25 @@ try {
     const res = await app.inject({ method: 'POST', url: `/api/projects/${p.id}/synctex`, payload: { branch: 'main', direction: 'inverse', page: 1, x: 1, y: 1, rootFile } });
     eq(res.statusCode, 400, `SyncTeX refuses ${rootFile}`);
   }
+
+  // ---- a request let in before a pull began typesets what the pull brought ----
+  for (const rootFile of [undefined, 'cover.tex']) {
+    const file = path.join(store.branchDir(p.id, 'main'), rootFile ?? 'main.tex');
+    const text = fs.readFileSync(file);
+    let run;
+    await gitops.withRepoLock(p.id, () => collab.rewriteUnderDocs(p.id, 'main', async () => {
+      fs.rmSync(file); // git takes it away for a moment
+      run = compileProject(p.id, 'main', { rootFile });
+      run.catch(() => {});
+      await new Promise((r) => setTimeout(r, 300));
+      eq(roots(), [], `the compiler does not see ${rootFile ?? 'the main document'} half pulled`);
+      fs.writeFileSync(file, text);
+      return [path.basename(file)];
+    }));
+    eq((await run).ok, true, 'and then typesets it');
+    calls.length = 0;
+  }
+  forgetPdfUrls(p.id);
 
   // ---- the main document's state is its own ----
   const main = (await typeset({})).json();

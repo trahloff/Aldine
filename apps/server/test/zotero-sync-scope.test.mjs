@@ -106,6 +106,21 @@ const reopened = await open('main.tex');
 eq(reopened.document.getText('content').toString(), full, 'the snapshot survived the failed read');
 await reopened.disconnect();
 
+// ---- a link removed while the sync waits for a pull: the library is not written ----
+{
+  const was = disk('zotero.bib');
+  let syncing;
+  await gitops.withRepoLock(id, () => collab.rewriteUnderDocs(id, 'main', async () => {
+    syncing = syncProject(id, 'main', true);
+    await new Promise((r) => setTimeout(r, 400)); // fetched by now, and waiting
+    eq(disk('zotero.bib'), was, 'nothing is written during the pull');
+    await store.updateMeta(id, ({ zotero: _, ...m }) => m);
+    return [];
+  }));
+  eq((await syncing).synced, false, 'nor after it, when the link is gone');
+  eq(disk('zotero.bib'), was, 'and the file keeps its text');
+}
+
 zoteroMock.close();
 console.log('zotero-sync-scope: all assertions passed');
 fs.rmSync(tmp, { recursive: true, force: true });

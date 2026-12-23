@@ -585,6 +585,24 @@ test.describe('GitLab sync', () => {
     expect(git(['--git-dir', BARE, 'show', `${from}:${external}`])).toContain('from elsewhere');
   });
 
+  test('a switch is done at once; how the push of the last changes ended is said later', async ({ page, request }) => {
+    const { current, branches } = await (await request.get(`/api/projects/${projectId}/remote/branches`)).json();
+    const to = branches.find((b: string) => b !== current);
+    let state = 'pushing';
+    await page.route('**/remote/switch-branch', (r) => r.fulfill({ json: { ok: true, branch: to, late: 'my-version-x' } }));
+    await page.route('**/remote/late-push?**', (r) => r.fulfill({ json: { state } }));
+    await page.goto(`/p/${projectId}`);
+    const chip = page.getByTestId('branch-menu');
+    await chip.click();
+    await page.getByTestId(`gitlab-branch-${to}`).click();
+    await page.getByTestId('dialog-confirm').click();
+    await expect(page.locator('.toast').filter({ hasText: `Switched to ${to}. The last changes to ${current} are still being pushed` })).toBeVisible();
+    await expect(chip).not.toContainText('…');
+    state = 'stays';
+    await expect(page.locator('.toast').filter({ hasText: `The branch my-version-x stays because someone is using it` })).toBeVisible();
+    await expect(page.getByTestId('switch-open-late')).toBeVisible();
+  });
+
   test('with manual commits, a pull and a branch switch ask for a message for the waiting edits', async ({ page, request }) => {
     expect((await request.patch(`/api/projects/${projectId}`, { data: { manualCommits: true } })).ok()).toBeTruthy();
     try {

@@ -1,6 +1,7 @@
 import * as store from './store.js';
 import type { ProjectMeta } from './store.js';
 import { cancelAutopush } from './autopush.js';
+import { cancelAutopull } from './autopull.js';
 import { deprovisionProject, type DeprovisionResult } from './provision.js';
 import { forgetPdfUrls } from './compile.js';
 import { closeProjectConnections } from './collab.js';
@@ -27,6 +28,7 @@ export function restorableUntil(from = new Date()): string {
  */
 export async function trashProject(meta: ProjectMeta): Promise<{ remote: DeprovisionResult }> {
   cancelAutopush(meta.id);
+  cancelAutopull(meta.id);
   const remote: DeprovisionResult = await deprovisionProject(meta).catch((err) => ({ deleted: false, error: String(err?.message || err) }));
   await store.softDeleteProject(meta.id);
   forgetPdfUrls(meta.id);

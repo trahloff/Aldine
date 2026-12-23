@@ -1,5 +1,6 @@
 import type { Comment, Decision, DecisionAnswer } from './db/types.js';
 import { addComment, getComment, updateThread, moveDecisions } from './comments.js';
+import { betweenRewrites } from './rewriting.js';
 import { docView, signalThread, flushBranchDocs, refreshBranchDocsFromDisk, scheduleCommit, signalCommitted } from './collab.js';
 import { DECISIONS_FILE, withDecisionRow } from './decisions-file.js';
 import { noteEdit } from './activity.js';
@@ -129,6 +130,8 @@ export async function decide(projectId: string, id: string, choice: Choice, who:
   const thread = await getComment(projectId, id);
   // DECISIONS.md is looked for in the branch's files, which a branch not opened since a restore has yet to get
   if (thread) await gitops.ensureWorktree(projectId, thread.branch).catch(() => {});
+  // git takes the file away for a moment while a pull replaces it
+  const recorded = !!thread && await betweenRewrites(projectId, () => store.fileExists(projectId, thread.branch, DECISIONS_FILE));
   let previous: DecisionAnswer | undefined;
   let answer!: DecisionAnswer;
   const decided = await updateThread(projectId, id, (c) => {
@@ -147,7 +150,7 @@ export async function decide(projectId: string, id: string, choice: Choice, who:
       ...(option ? { option: choice.option as number } : {}), text, ...(reason ? { reason } : {}),
       by: who.name, ...(who.id ? { byId: who.id } : {}),
       at: new Date(previous ? Math.max(now, Date.parse(previous.at) + 1) : now).toISOString(),
-      ...(store.fileExists(projectId, c.branch, DECISIONS_FILE) ? { record: 'pending' as const } : {}),
+      ...((c.branch === thread?.branch ? recorded : store.fileExists(projectId, c.branch, DECISIONS_FILE)) ? { record: 'pending' as const } : {}),
     };
     if (previous) d.earlier = [...(d.earlier ?? []), previous].slice(-MAX_EARLIER);
     d.answer = answer;
@@ -179,8 +182,9 @@ const answered = (question: string, a: DecisionAnswer) => `${question} ${a.text}
 
 /** `branch` is gone: its decisions stay with the project, on main. An answer's row counts as added only if main has it (it was merged). */
 export async function keepDecisions(projectId: string, branch: string): Promise<void> {
-  let file = '';
-  try { file = store.readFile(projectId, 'main', DECISIONS_FILE).toString('utf8'); } catch { /* main has none */ }
+  const file = await betweenRewrites(projectId, () => {
+    try { return store.readFile(projectId, 'main', DECISIONS_FILE).toString('utf8'); } catch { return ''; /* main has none */ }
+  });
   const moved = await moveDecisions(projectId, branch, 'main', (d) => {
     for (const a of [d.answer, ...(d.earlier ?? [])]) if (a?.record && !file.includes(cell(answered(d.question, a)))) delete a.record;
   });

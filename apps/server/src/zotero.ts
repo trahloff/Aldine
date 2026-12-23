@@ -1,5 +1,6 @@
 import { readMeta, updateMeta, writeFile, fileExists, listProjects, ProjectMeta } from './store.js';
 import { flushBranchDocs, refreshBranchDocsFromDisk } from './collab.js';
+import { branchesSettled, rewriting } from './rewriting.js';
 import { commitPaths, ensureWorktree } from './gitops.js';
 import { paperBibFormat, type BibFormat } from './bibload.js';
 import { db } from './db/index.js';
@@ -181,7 +182,11 @@ export async function syncProject(projectId: string, branch = 'main', force = fa
   }
   const header = `% Auto-generated from Zotero (${z.libraryPrefix}${z.collectionKey ? ', collection ' + z.collectionKey : ''})\n% Synced ${new Date().toISOString()} — edits will be overwritten on next sync.\n\n`;
   const written = await queued(writing, projectId, async () => {
-    if (!linkNow(await readMeta(projectId))) return false;
+    // The link is checked after the wait for a pull, not before: it may go meanwhile.
+    do {
+      await branchesSettled(projectId);
+      if (!linkNow(await readMeta(projectId))) return false;
+    } while (rewriting(projectId));
     // The refresh resets every open doc that differs from its file: what was
     // typed but not yet saved must be on disk first.
     flushBranchDocs(projectId, branch);
