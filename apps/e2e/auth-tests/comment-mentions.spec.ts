@@ -256,11 +256,15 @@ Fix the caption.
     const resolve = async (resolved: boolean) => expect((await ada.page.request.post(`/api/projects/${proj.id}/comments/${open[0].id}/resolve`, { data: { resolved } })).ok()).toBeTruthy();
     await save(letter.replace('\\begin{answer}{R1.2}\n', '\\begin{answer}{R1.2}\nDone.\n').replace('\\begin{answer}{R1.1}\n', '\\begin{answer}{R1.1}\nDone.\n'));
     await resolve(true);
+    await ada.page.reload();
+    await openSidebarTab(ada.page, 'revision');
     await expect(ada.page.getByTestId('revision-had-R1.2')).toContainText('Bea Reviewer', { timeout: 30_000 });
     await expect(who).toHaveCount(0);
     await expect(first).toHaveCount(0);
     await resolve(false);
     await save(letter);
+    await ada.page.reload();
+    await openSidebarTab(ada.page, 'revision');
     await expect(who).toHaveAccessibleName('R1.2 is with Bea Reviewer', { timeout: 30_000 });
 
     // taken back: the same thread, not a second one

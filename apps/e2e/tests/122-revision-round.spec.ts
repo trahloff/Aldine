@@ -227,7 +227,7 @@ test('an error in a file someone else has open says so', async ({ browser, reque
   const [a, b] = [await browser.newContext(), await browser.newContext()];
   try {
     await put(request, id, 'main.tex', PAPER.replace('We read', '\\input{part} We read'));
-    await put(request, id, 'part.tex', '\\begin{center} half\\undefinedthing\n');
+    await put(request, id, 'part.tex', 'half\\undefinedthing\n');
     const [ada, bob] = [await a.newPage(), await b.newPage()];
     await ada.addInitScript(() => localStorage.setItem('aldine.name', 'Ada'));
     await bob.addInitScript(() => localStorage.setItem('aldine.name', 'Bob'));
