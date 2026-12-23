@@ -117,10 +117,12 @@ test('reviewers’ text becomes a checked response letter, and the panel follows
     // the panel leads to the answer; typing there is what closes the point
     await panel.getByTestId('revision-point-R1.1').getByRole('button').first().click();
     await expect(page.locator('.cm-line:has(+ .cm-activeLine)')).toHaveText('\\begin{answer}{R1.1}');
+    await expect(page.locator('.cm-content')).toBeFocused();
     await page.keyboard.type('We now say so\nat\nthis\nplace: \\changedat{line:interval}.');
     // a row leads to where its answer is now, not to where the panel last read it
     await panel.getByTestId('revision-point-R1.2').getByRole('button').first().click();
     await expect(page.locator('.cm-line:has(+ .cm-activeLine)')).toHaveText('\\begin{answer}{R1.2}');
+    await expect(page.locator('.cm-content')).toBeFocused();
     await page.keyboard.type('X');
     await expect.poll(() => read(request, id, 'response-1.tex')).toContain('\\begin{answer}{R1.2}\nX\n\\end{answer}');
     await page.keyboard.press('Backspace');
@@ -165,7 +167,7 @@ test('reviewers’ text becomes a checked response letter, and the panel follows
 test('requests in an editor’s letter are points, and a point with several is split in one step', async ({ page, request }) => {
   const id = await createProject(request, 'Not the title');
   try {
-    await put(request, id, 'main.tex', PAPER.replace('\\begin{document}', '\\title{Tides at \\emph{night}}\n\\author{Ann Orn \\and Bo Li}\n\\begin{document}'));
+    await put(request, id, 'main.tex', PAPER.replace('\\linelabel{line:interval}', '').replace('\\begin{document}', '\\title{Tides at \\emph{night}}\n\\author{Ann Orn \\and Bo Li}\n\\begin{document}'));
     await openProject(page, id);
     await page.getByTestId('typeset-options').click();
     await page.getByTestId('typeset-revision').click();
@@ -216,6 +218,7 @@ should also say why the winter was left out of the second table and of the figur
     await page.getByTestId('refer-show').click();
     await page.getByTestId('revision-point-R1.1').getByRole('button').first().click();
     await expect(page.locator('.cm-line:has(+ .cm-activeLine)')).toHaveText('\\begin{answer}{R1.1}');
+    await expect(page.locator('.cm-content')).toBeFocused();
     await page.keyboard.press('ControlOrMeta+v');
     await expect.poll(() => read(request, id, 'response-1.tex')).toContain('\\begin{answer}{R1.1}\n\\changedat{line:read-tide}\n\\end{answer}');
     await expect(page.getByTestId('revision-place-problem')).toHaveCount(0, { timeout: 30_000 });
