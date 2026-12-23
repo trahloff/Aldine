@@ -1,19 +1,8 @@
 /**
- * Whole-document word count: the include graph from the root file, counted
- * with the same approximation the editor status bar uses (client mirror in
- * CodePane.tsx latexWordCount — keep the two regex chains identical).
+ * Whole-document word count: the include graph from the root file, each file
+ * counted as the editor's status bar counts it.
  */
-
-export function latexWordCount(src: string): number {
-  const stripped = src
-    .replace(/(^|[^\\])%.*$/gm, '$1')            // comments
-    .replace(/\\begin\{[^}]*\}|\\end\{[^}]*\}/g, ' ')
-    .replace(/\$\$[\s\S]*?\$\$|\$[^$]*\$/g, ' EQN ') // math counts as one word
-    .replace(/\\[a-zA-Z@]+\*?(\[[^\]]*\])*/g, ' ')   // commands (keep brace contents)
-    .replace(/[{}~]/g, ' ');
-  const words = stripped.match(/[\p{L}\p{N}][\p{L}\p{N}'’\-]*/gu);
-  return words ? words.length : 0;
-}
+export { latexWordCount } from './latexwords.js';
 
 /** Collapse ./ and ../ segments the way TeX path resolution would. */
 function joinPath(dir: string, p: string): string {

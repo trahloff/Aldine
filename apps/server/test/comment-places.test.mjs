@@ -118,6 +118,25 @@ await scene('edited, renamed, edited', {
   },
 });
 
+// ---- a resolved thread: never called lost without a search for its text ----
+{
+  const f = 'resolved.tex';
+  fs.writeFileSync(abs(f), TEXT);
+  const [kept, goes] = [await suggest(f), await suggest(f)];
+  for (const cid of [kept, goes]) await post(`/comments/${cid}/resolve`, { resolved: true });
+  eq((await listed(kept)).at.line, 3, 'nothing changed: listed on its line');
+  git(f, ABOVE + TEXT.replace('Our results hold', 'So our results hold'));
+  git(f, ABOVE + TEXT.replace('Our results hold', 'All our results hold'));
+  const c = await listed(kept);
+  eq([c.resolved, c.at, c.lost], [true, undefined, undefined], 'the words beside it changed: no place named, and not called gone');
+  const { placeOf } = await import('../src/commentPlaces.ts');
+  const text = disk(f);
+  const at = placeOf(c, collab.commentText(id, 'main', f));
+  eq(text.slice(at.from, at.to + 5), 'results hold', 'asked for, it is found');
+  git(f, ABOVE + TEXT.replace('Our results hold.\n', ''));
+  eq(placeOf(c, collab.commentText(id, 'main', f)), { lost: 'gone' }, 'and gone once it is');
+}
+
 // ---- two places that fit alike: refused, and the same answer everywhere ----
 {
   fs.writeFileSync(abs('rows.tex'), '0 & 0 \\\\\n0 & 0 \\\\\n0 & 0 \\\\\n');

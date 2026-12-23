@@ -2636,7 +2636,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
           if (!next) return [];
           if (!read.has(c.file)) read.set(c.file, commentText(req.params.id, branch, c.file));
           const at = shownAt(c, read.get(c.file)!);
-          return isCertain(at) ? [{ id: c.id, next, ...at }] : [];
+          return at && isCertain(at) ? [{ id: c.id, next, ...at }] : [];
         });
         // evict the source doc so its final store can't recreate the old file
         if (wasDir && normFrom) evictTree(req.params.id, branch, normFrom, store.listFiles(req.params.id, branch).map((f) => f.path));

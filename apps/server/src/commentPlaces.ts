@@ -3,7 +3,7 @@ import { anchorAt, commentText, type CommentText } from './collab.js';
 import { CONTEXT, type Anchor, type CharId, type Place } from './anchors.js';
 import { MAX_QUOTE } from './comments.js';
 
-/** Where a listed comment's text is now (`line` counts from 1), or why no place can be named. */
+/** Where a listed comment's text is now (`line` counts from 1), or why no place can be named; neither for one that is on no passage or was not searched for. */
 export type Placed = Comment & ({ at: { from: number; to: number; line: number }; guess?: true } | { lost: 'gone' | 'unclear' } | { at?: undefined; lost?: undefined });
 
 /** Longest stretch of placing comments before the server's other work gets a turn. */
@@ -31,15 +31,20 @@ export async function eachInFile<T>(projectId: string, list: Comment[], fn: (c: 
   return out;
 }
 
-/** Where a comment is, for showing it. A resolved one is not searched for: nothing waits on it, and a file collects them. */
-export const shownAt = (c: Comment, file: CommentText | null): Place =>
-  (c.resolved ? file?.glance(c.anchor) : file?.place(c.anchor)) ?? { lost: 'gone' };
+/** Where a comment's text is; a file that is not there has none of it. */
+export const placeOf = (c: Comment, file: CommentText | null): Place => file?.place(c.anchor) ?? { lost: 'gone' };
+
+/** The same for a list that is read often. A resolved comment is not searched for, as nothing
+ *  waits on it and a file collects them: null when only a search would tell. */
+export const shownAt = (c: Comment, file: CommentText | null): Place | null =>
+  (c.resolved && file ? file.glance(c.anchor) : placeOf(c, file));
 
 /** `list` with the place of each comment, by the one rule (anchors.ts). */
 export const withPlaces = (projectId: string, list: Comment[]): Promise<Placed[]> =>
   eachInFile(projectId, list, (c, file, line): Placed => {
     if (c.decision?.project) return c; // on no passage, so none is lost
     const at = shownAt(c, file);
+    if (!at) return c;
     return 'lost' in at ? { ...c, lost: at.lost } : { ...c, at: { from: at.from, to: at.to, line: line(at.from) }, ...(at.guess ? { guess: true } : {}) };
   });
 

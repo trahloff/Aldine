@@ -24,6 +24,7 @@ import { latexNewlineIndent } from '../editor/newlineIndent';
 import { aldineHighlight, aldineLatex } from '../editor/latexHighlight';
 import { setComments, type AnchoredComment, type CommentPlaces, type CommentRange } from '../editor/commentsEffect';
 import { charIds, locate, locator, makeAnchor, type Anchor } from '../util/anchors';
+import { latexWordCount } from '../util/latexwords';
 import { visualExtensions, editAtCursor, publishEditorFocus, recordOwnCopies, type VisualDeps } from '../editor/visual';
 import { JOIN_FLAG } from '../editor/visual/structure';
 import { structureAware } from '../editor/visual/guard';
@@ -289,18 +290,6 @@ interface Props {
   onCommentPlaces?(places: CommentPlaces): void;
 }
 
-/** Approximate word count for LaTeX prose: strips comments, commands, math. */
-export function latexWordCount(src: string): number {
-  const stripped = src
-    .replace(/(^|[^\\])%.*$/gm, '$1')            // comments
-    .replace(/\\begin\{[^}]*\}|\\end\{[^}]*\}/g, ' ')
-    .replace(/\$\$[\s\S]*?\$\$|\$[^$]*\$/g, ' EQN ') // math counts as one word
-    .replace(/\\[a-zA-Z@]+\*?(\[[^\]]*\])*/g, ' ')   // commands (keep brace contents)
-    .replace(/[{}~]/g, ' ');
-  const words = stripped.match(/[\p{L}\p{N}][\p{L}\p{N}'’\-]*/gu);
-  return words ? words.length : 0;
-}
-
 const NO_DIAGNOSTICS: Diagnostic[] = [];
 const NO_HIDDEN: readonly string[] = [];
 
@@ -415,20 +404,21 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
    * Draws the comments where their text is; one without a place is not drawn.
    * Those that take a search through the text are asked for in short turns, so
    * typing never waits for them: until its turn, one stays where the edits
-   * carried it. A resolved comment is not searched for.
+   * carried it. A resolved comment is not searched for (undefined): then
+   * nothing is said about its place.
    */
   const placeComments = (view: EditorView, ifMoved = false) => {
     if (placing.current) { clearTimeout(placing.current); placing.current = null; }
     const doc = view.state.doc;
     const list = lastCommentRanges.current;
     const at = locator(doc.toString(), () => ytextRef.current);
-    const found = list.map((c) => at.glance(c.anchor) ?? (c.resolved ? { lost: 'gone' as const } : null));
+    const found = list.map((c) => at.glance(c.anchor) ?? (c.resolved ? undefined : null));
     const draw = () => {
       const drawn = view.state.field(commentRangesField);
       const old = found.includes(null) ? new Map(drawn.map((r) => [r.id, r])) : null;
       const places: CommentPlaces = new Map();
       const ranges = list.flatMap(({ anchor: _, ...c }, i) => {
-        const p = found[i] ?? old?.get(c.id);
+        const p = found[i] === null ? old?.get(c.id) : found[i];
         if (!p) return [];
         if (found[i]) places.set(c.id, 'lost' in p ? p : { from: p.from, to: p.to, ...(p.guess ? { guess: true } : {}) });
         return 'lost' in p ? [] : [{ ...c, from: p.from, to: p.to, ...(p.guess ? { guess: true as const } : {}) }];
@@ -445,7 +435,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       placing.current = null;
       if (viewRef.current !== view || view.state.doc !== doc) return; // edited meanwhile: asked again when the typing rests
       const until = performance.now() + PLACING_MS;
-      for (; next < list.length && performance.now() < until; next++) found[next] ??= at.place(list[next].anchor);
+      for (; next < list.length && performance.now() < until; next++) if (found[next] === null) found[next] = at.place(list[next].anchor);
       if (next < list.length) placing.current = setTimeout(turn, PLACING_MS);
       else { ifMoved = true; cbRef.current.onCommentPlaces?.(draw()); }
     };
