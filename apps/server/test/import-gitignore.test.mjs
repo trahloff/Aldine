@@ -1,6 +1,6 @@
 /**
  * A ZIP's own .gitignore survives the import byte for byte, and:
- *  - every file of the ZIP is in history, also those the .gitignore names, so
+ *  - with one, every file of the ZIP is in history, also those the .gitignore names, so
  *    other branches, the ZIP download and a duplicate have them too
  *  - it holds for files made later, as in git
  *  - no .gitignore, `!*` in the root or a subfolder included, gets typeset
@@ -110,9 +110,12 @@ try {
   // ---- no .gitignore in the ZIP ----
   const plain = await importZip({ 'main.tex': doc, 'main.aux': 'x' });
   check(store.readFile(plain, 'main', '.gitignore').toString().startsWith('.aldine-out/\n*.aux\n'), 'a ZIP without one gets Aldine\'s');
-  eq(tracked(plain), ['.gitignore', 'main.aux', 'main.tex'], 'and every file it brought is in history');
+  eq(tracked(plain), ['.gitignore', 'main.tex'], 'which keeps old build files out of history');
   const nested = await importZip({ '.gitignore': '*.bbl\n', 'main.tex': doc, 'main.bbl': 'bbl\n', 'figs/.gitignore': '*.pdf\n', 'figs/plot.pdf': figure });
   eq(tracked(nested), ['.gitignore', 'figs/.gitignore', 'figs/plot.pdf', 'main.bbl', 'main.tex'], 'also those a nested .gitignore names');
+
+  const nestedOnly = await importZip({ 'main.tex': doc, 'main.bbl': 'bbl\n', 'figs/.gitignore': '*.pdf\n', 'figs/plot.pdf': figure });
+  eq(tracked(nestedOnly), ['.gitignore', 'figs/.gitignore', 'figs/plot.pdf', 'main.bbl', 'main.tex'], 'a nested one alone counts as its own');
 
   console.log('import .gitignore: ALL PASSED');
 } finally {

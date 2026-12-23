@@ -188,11 +188,13 @@ export async function createProject(name: string, files?: Record<string, string 
       written.push(norm);
     }
     if (!written.includes('.gitignore')) writeProjectFile(path.join(dir, '.gitignore'), DEFAULT_GITIGNORE);
-    // Forced: every file that came along is tracked, also one a .gitignore
-    // names (a figure under `*.pdf`, a .bbl). Left out, it would be missing
-    // from history, the ZIP download and other branches, and nothing would say
-    // so. As in git, the rules hold for later files.
-    await g.raw(['add', '-A', '-f']);
+    // Forced when the files bring rules of their own, root or nested: whoever
+    // wrote them had these files beside them, so one they name (a figure under
+    // `*.pdf`, a .bbl) is meant to be there. Left out, it would be missing from
+    // history, the ZIP download and other branches, and nothing would say so.
+    // Under Aldine's rules alone, what they name is build output.
+    const ownRules = written.some((f) => path.basename(f) === '.gitignore');
+    await g.raw(['add', '-A', ...(ownRules ? ['-f'] : [])]);
     await g.commit('Initial commit');
   } catch (err) {
     fs.rmSync(dir, { recursive: true, force: true });

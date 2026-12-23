@@ -4222,10 +4222,11 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const l = await linkedRemote(req, reply); if (!l) return;
     if (await storageFull(reply, l.meta.ownerId, reqUser(req), 0, 'pull')) return;
     flushBranchDocs(req.params.id, 'main');
-    await gitops.autoCommit(req.params.id, 'main', cleanCommitMessage(String(req.body?.checkpoint ?? ''), 'Local changes before pull'), reqAuthor(req)).catch(() => {});
+    const checkpoint = cleanCommitMessage(String(req.body?.checkpoint ?? ''), 'Local changes before pull');
+    await gitops.autoCommit(req.params.id, 'main', checkpoint, reqAuthor(req)).catch(() => {});
     try {
       const before = await gitops.branchHead(req.params.id, 'main');
-      const result = await gitops.pullFromRemote(req.params.id, l.remoteBranch, l.url);
+      const result = await gitops.pullFromRemote(req.params.id, l.remoteBranch, l.url, checkpoint, reqAuthor(req));
       // `keepAs`: the branch "Keep both" would save main as, for the dialog to name.
       if (!result.ok) return reply.code(409).send({ error: 'Merge conflict', conflicts: result.conflicts, keepAs: await gitops.freeBranchName(req.params.id, keepName()).catch(() => null) });
       refreshBranchDocsFromDisk(req.params.id, 'main'); // push the merged content into open editors

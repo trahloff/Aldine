@@ -635,7 +635,8 @@ export async function uncommittedPaths(id: string, branch: string): Promise<stri
   const dir = await ensureWorktree(id, branch);
   await keepOutputOut(id, dir);
   const status = await git(dir).status(['--untracked-files=all']);
-  return status.files.map((f) => f.path).filter((p) => !/^\.(aldine|papyr)-out\//.test(p));
+  // both names of a renamed file
+  return [...new Set(status.files.flatMap((f) => (f.from ? [f.from, f.path] : [f.path])))].filter((p) => !/^\.(aldine|papyr)-out\//.test(p));
 }
 
 /** Takes the repo lock; callers already inside withRepoLock use the Held variant. */
@@ -1587,13 +1588,17 @@ export function combinedAuthors(raw: string): string[] {
   return out;
 }
 
-/** Pull (fetch + merge) the remote branch into local `main`. Reports conflicts. */
-export async function pullFromRemote(id: string, remoteBranch: string, tokenUrl: string): Promise<MergeResult> {
+/** Pull (fetch + merge) the remote branch into local `main`. Reports conflicts.
+ *  `checkpoint` titles the commit of edits still waiting on main. */
+export async function pullFromRemote(id: string, remoteBranch: string, tokenUrl: string, checkpoint = 'Local changes before pull', author?: CommitAuthor): Promise<MergeResult> {
   if (!BRANCH_RE.test(remoteBranch)) throw new Error('bad branch name');
   forgetRemoteStatus(id);
   return withRepoLock(id, async () => {
     const g = git(repoDir(id));
     await scrubbed(async () => (await remoteGit(repoDir(id), tokenUrl)).raw(['fetch', tokenUrl, remoteBranch]));
+    // Under the merge's own lock: git refuses to merge while a renamed file
+    // waits for its commit (keepTrackedHeld), and one may land during the fetch.
+    await autoCommitHeld(id, 'main', checkpoint, author).catch(() => {});
     // simple-git's raw() does NOT reject on a merge conflict, so check for unmerged
     // paths after the merge rather than relying on the command to throw.
     let mergeErr: unknown = null;

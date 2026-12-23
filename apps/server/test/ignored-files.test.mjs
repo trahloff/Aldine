@@ -80,7 +80,7 @@ try {
       eq(await rename(id, 'figs/plot.pdf', 'figs/result.pdf'), { ok: true }, `${at}: a tracked file renamed is no news`);
       let want = ['figs/result.pdf', 'figs/sub/two.pdf', 'main.tex'];
       if (manual) eq(await downloaded(id), want, `${at}: the download has it before a commit`);
-      check((await gitops.uncommittedPaths(id, 'main')).includes('figs/result.pdf'), `${at}: the new name waits for the commit`);
+      eq((await gitops.uncommittedPaths(id, 'main')).sort(), ['figs/plot.pdf', 'figs/result.pdf'], `${at}: both names wait for the commit`);
       eq(git(repo(id), 'diff', '--cached', '--name-only').trim(), '', `${at}: nothing is staged by a rename`);
       // Renamed on before any save, then the folder with it.
       eq(await rename(id, 'figs/result.pdf', 'figs/final.pdf'), { ok: true }, `${at}: renamed again before a save`);
@@ -121,6 +121,16 @@ try {
       check(['notes2.zip', 'other.txt'].every((f) => tracked(id).includes(f)), `${at}: with both in history`);
     }
   }
+
+  // ---- a pull while a rename waits for its commit ----
+  const pulled = await cloned(files);
+  const src = path.join(tmp, `src${clones - 1}`);
+  fs.writeFileSync(path.join(src, 'theirs.txt'), 't'); git(src, 'add', '-A');
+  git(src, '-c', 'user.name=a', '-c', 'user.email=a@b', 'commit', '-qm', 'theirs');
+  await put(pulled, 'ours.txt', 'o'); await save(pulled);
+  await rename(pulled, 'figs/plot.pdf', 'figs/result.pdf');
+  eq((await gitops.pullFromRemote(pulled, 'main', `file://${src}`)).ok, true, 'a pull merges while a rename waits for its commit');
+  eq(tracked(pulled), ['figs/result.pdf', 'figs/sub/two.pdf', 'main.tex', 'ours.txt', 'theirs.txt'], 'with everything in history');
 
   // ---- new files are left out, and it is said once ----
   const id = await imported(files);

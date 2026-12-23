@@ -129,8 +129,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   scratch**. An image named without its extension was affected too. Documents
   that typeset stay as quick as before.
 - Importing a ZIP keeps the project's own `.gitignore`. It was replaced by
-  Aldine's. Every file the ZIP brings is in history, even one a `.gitignore`
-  names, and so it is in a duplicate. Typeset output stays out of commits
+  Aldine's. Then every file the ZIP brings is in history, even one a
+  `.gitignore` names, and so it is in a duplicate. A ZIP without a `.gitignore`
+  gets Aldine's as before, which keeps build files such as `main.log` out.
+  Typeset output stays out of commits
   whatever a `.gitignore` says. The same goes for templates and for projects
   created through the API.
 - A file or folder renamed or moved in the app stays in history, new branches
