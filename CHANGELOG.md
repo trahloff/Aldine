@@ -79,6 +79,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   that commits by hand, a file with uncommitted changes waits for your Pull.
 
 ### Fixed
+- Deleting a branch that is open in a browser no longer fails now and then with
+  a message from git. Who opens it at that moment is told that it is gone.
 - Comments: what you type right after you pick a name from the @ list no
   longer lands at the end of the comment, and the list does not open again for
   a longer name that begins the same. Undo takes the name back. What you type
