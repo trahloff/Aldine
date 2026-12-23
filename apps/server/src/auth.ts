@@ -238,9 +238,9 @@ export async function register(email: string | null, password: string, name?: st
 /** Password sign-up. `confirmToken` goes into the confirmation link only,
  *  never into a response. An account `awaiting` approval gets no session.
  *  `note` is kept only on an account that waits. */
-export async function signUp(email: string, password: string, name?: string, note?: unknown): Promise<{ user: PublicUser; confirmToken: string; awaiting: boolean }> {
+export async function signUp(email: string, password: string, name?: string, note?: unknown): Promise<{ user: PublicUser; confirmToken: string; awaiting: boolean; hash: string }> {
   const r = await createAccount(email, password, name, undefined, undefined, cleanNote(note));
-  return { user: pub(r.user), confirmToken: r.confirmToken!, awaiting: awaitingApproval(r.user) };
+  return { user: pub(r.user), confirmToken: r.confirmToken!, awaiting: awaitingApproval(r.user), hash: r.user.hash };
 }
 
 async function createAccount(email: string | null, password: string, name?: string, provider?: string, subject?: string, note = ''): Promise<{ user: User; confirmToken: string | null }> {
@@ -276,11 +276,14 @@ async function createAccount(email: string | null, password: string, name?: stri
  *  unless `keepEarlier`, which keeps every unexpired one (up to
  *  EARLIER_LINKS). Null when the account has nothing to confirm. */
 export async function reissueConfirmation(userId: string, keepEarlier = false): Promise<{ token: string; user: PublicUser } | null> {
-  const user = await db().getUser(userId);
-  if (!user?.emailPending || !user.email) return null;
-  const c = nextConfirmation(user.emailPending, keepEarlier);
-  await db().setEmailPending(user.id, c.pending);
-  return { token: c.token, user: pub(user) };
+  let token = '';
+  const user = await db().updateUser(userId, (u) => {
+    if (!u.emailPending || !u.email) return null;
+    const c = nextConfirmation(u.emailPending, keepEarlier);
+    token = c.token;
+    return { ...u, emailPending: c.pending };
+  });
+  return user && token ? { token, user: pub(user) } : null;
 }
 
 /** A new link replacing `current`, which keeps working too when
@@ -584,8 +587,9 @@ export async function login(email: string, password: string): Promise<PublicUser
 /** login, for the sign-in form. `confirmToken`: the link of a password
  *  sign-up that waits for approval. Such an account has no session to
  *  confirm its address with, and the password proves the account as a
- *  session would. `emailConfirmed`: the link was used here. */
-export async function passwordSignIn(email: string, password: string, confirmToken?: string): Promise<{ user: PublicUser; emailConfirmed: boolean }> {
+ *  session would. `emailConfirmed`: the link was used here. `hash`: of the
+ *  password that signed in, for createSession. */
+export async function passwordSignIn(email: string, password: string, confirmToken?: string): Promise<{ user: PublicUser; emailConfirmed: boolean; hash: string }> {
   const user = await findAccountByAddress(email.trim().toLowerCase());
   if (!user || user.provider || !user.hash || !(await verifyPassword(password, user))) throw new Error('Incorrect email or password');
   let emailConfirmed = false;
@@ -603,7 +607,7 @@ export async function passwordSignIn(email: string, password: string, confirmTok
     }
   }
   await refuseDisabled(user);
-  return { user: await pubFull(user), emailConfirmed };
+  return { user: await pubFull(user), emailConfirmed, hash: user.hash };
 }
 
 export function getUser(id: string): Promise<User | null> {
@@ -842,12 +846,15 @@ export function linkBindingMatches(mac: string | undefined, sid: string, provide
  * Connect the identity the provider just vouched for to the account. Keyed by
  * the provider's subject, never the address, which an IdP may reassign. An
  * identity that is another account's (its own or connected) is refused, as
- * is a second identity at the same provider.
+ * is a second identity at the same provider. `sid`: the session that asked;
+ * when it has ended by now (a password change signs out everywhere), nothing
+ * is connected.
  */
-export async function linkSignIn(userId: string, provider: string, profile: OAuthProfile): Promise<void> {
+export async function linkSignIn(userId: string, provider: string, profile: OAuthProfile, sid: string): Promise<void> {
   const label = providers.find((p) => p.id === provider)?.label ?? provider;
   const user = await db().getUser(userId);
-  if (!user || user.disabledAt) throw new Error('Sign in again, then connect it from Account settings.');
+  const signInAgain = 'Sign in again, then connect it from Account settings.';
+  if (!user || user.disabledAt) throw new Error(signInAgain);
   refuseSsoLink(user);
   if (!profile.subject) throw new Error(`${label} did not say which account you signed in with, so it cannot be connected.`);
   const taken = `This ${label} account already signs in to another account on this server, so it cannot be connected to yours.`;
@@ -858,6 +865,10 @@ export async function linkSignIn(userId: string, provider: string, profile: OAut
     throw new Error(`Your account is connected to a different ${label} account already. Disconnect that one first.`);
   }
   if (!(await db().createSignInLink({ subject: profile.subject, userId, provider, createdAt: new Date().toISOString() }))) throw new Error(taken);
+  if (!(await verifyToken(sid))) {
+    await db().deleteSignInLink(userId, provider);
+    throw new Error(signInAgain);
+  }
 }
 
 /** Disconnect a provider, unless nothing else would sign the account in:
@@ -874,8 +885,9 @@ export async function unlinkSignIn(userId: string, provider: string, passwordSig
   await db().deleteSignInLink(userId, provider);
 }
 
-/** Returns how many access tokens were revoked with the old password. */
-export async function changePassword(userId: string, current: string, next: string): Promise<number> {
+/** `revokedTokens`: how many access tokens were revoked with the old
+ *  password. `hash`: of the new one, for the caller's next session. */
+export async function changePassword(userId: string, current: string, next: string): Promise<{ revokedTokens: number; hash: string }> {
   if (next.length < 8) throw new Error('New password must be at least 8 characters');
   const user = await db().getUser(userId);
   if (!user) throw new Error('User not found');
@@ -883,15 +895,18 @@ export async function changePassword(userId: string, current: string, next: stri
   if (user.hash && !(await verifyPassword(current, user))) throw new Error('Current password is incorrect');
   const salt = crypto.randomBytes(16).toString('hex');
   const hash = await hashPassword(next, salt);
+  // A link mailed for the old password must not set another: those open now
+  // go before the new password is stored, those asked for meanwhile after.
+  await db().deleteResetsForUser(userId);
   await changeUser(userId, (u) => {
     // A reset or another change landed since `current` was checked: it is not the current one any more.
     if (u.hash !== user.hash) throw new Error('Current password is incorrect');
     u.salt = salt;
     u.hash = hash;
   });
-  await db().deleteResetsForUser(userId); // a link mailed for the old password must not set another
+  await db().deleteResetsForUser(userId);
   await revokeUser(userId); // sign out everywhere; caller re-issues the current session
-  return revokeAgentAccess(userId);
+  return { revokedTokens: await revokeAgentAccess(userId), hash };
 }
 
 /** Create a reset token. Returns {token} for self-host relay; caller may also email it. */
@@ -913,8 +928,9 @@ async function newReset(userId: string): Promise<string> {
 /** Returns how many access tokens were revoked with the old password. */
 export async function resetPassword(token: string, next: string): Promise<number> {
   if (next.length < 8) throw new Error('New password must be at least 8 characters');
+  const invalid = 'This reset link is invalid or has expired';
   const r = await db().getReset(token);
-  if (!r || r.exp < Date.now()) throw new Error('This reset link is invalid or has expired');
+  if (!r || r.exp < Date.now()) throw new Error(invalid);
   const before = await db().getUser(r.userId);
   if (!before) throw new Error('User not found');
   refuseSsoAccount(before);
@@ -924,7 +940,12 @@ export async function resetPassword(token: string, next: string): Promise<number
   // operator, from the log), so following it proves the address. Not when
   // ALDINE_RESET_ECHO=1 handed the token to whoever asked.
   let confirms = false;
+  // Used up before the password is stored: of two uses at once one gets it,
+  // and a password change that began since has removed it.
+  if (!(await db().deleteReset(token))) throw new Error(invalid);
+  await db().deleteResetsForUser(before.id);
   const user = await changeUser(before.id, (u) => {
+    if (u.hash !== before.hash) throw new Error(invalid);
     u.salt = salt;
     u.hash = hash;
     confirms = !!u.emailPending && process.env.ALDINE_RESET_ECHO !== '1';
@@ -938,10 +959,18 @@ export async function resetPassword(token: string, next: string): Promise<number
 }
 
 // ---------- sessions (revocable) ----------
-/** `issuedAt` other than now is for the test hooks only; `idToken` comes from an OpenID Connect sign-in. */
-export async function createSession(userId: string, issuedAt = Date.now(), idToken?: string): Promise<string> {
+/** `issuedAt` other than now is for the test hooks only; `idToken` comes from
+ *  an OpenID Connect sign-in. `hash`: of the password the session is based on.
+ *  Refused when the account has another one by now. The check comes after the
+ *  session is stored: a password change stores the hash first and ends the
+ *  sessions second, so one of the two always sees the other. */
+export async function createSession(userId: string, issuedAt = Date.now(), idToken?: string, hash?: string): Promise<string> {
   const sid = crypto.randomBytes(24).toString('base64url');
   await db().createSession(sid, userId, firstExpiry(issuedAt), issuedAt, idToken);
+  if (hash !== undefined && (await db().getUser(userId))?.hash !== hash) {
+    await db().deleteSession(sid);
+    throw new Error('Incorrect email or password');
+  }
   return sid;
 }
 

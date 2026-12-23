@@ -92,9 +92,20 @@ export function consumeCode(code: string, now = Date.now()): ConsumeResult {
   return { status: 'ok', grant, markUsed: (family) => { entry.usedFamily = family; return entry.reusedWhilePending; } };
 }
 
+/** When each user's credentials were revoked, for the reason removedClients is kept. */
+const revokedUsers = new Map<string, number>();
+
 /** Drop every code issued to the user: none may be exchanged once their credentials were revoked. */
-export function discardCodesForUser(userId: string): void {
+export function discardCodesForUser(userId: string, now = Date.now()): void {
   for (const [k, v] of codes) if (v.userId === userId) codes.delete(k);
+  for (const [k, at] of revokedUsers) if (now - at > CODE_TTL_MS) revokedUsers.delete(k);
+  revokedUsers.set(userId, now);
+}
+
+/** Whether the user's credentials were revoked at or after `since` (a Date.now() value). */
+export function userRevokedSince(userId: string, since: number): boolean {
+  const at = revokedUsers.get(userId);
+  return at !== undefined && at >= since;
 }
 
 /** When an administrator removed each client, kept for one code lifetime:
@@ -124,4 +135,5 @@ export function clientRemovedSince(clientId: string, since: number): boolean {
 export function resetCodesForTests(): void {
   codes.clear();
   removedClients.clear();
+  revokedUsers.clear();
 }

@@ -3,6 +3,7 @@ import { flushBranchDocs, refreshBranchDocsFromDisk } from './collab.js';
 import { commitPaths, ensureWorktree } from './gitops.js';
 import { paperBibFormat, type BibFormat } from './bibload.js';
 import { db } from './db/index.js';
+import { queued } from './util.js';
 
 export type ZoteroLink = NonNullable<ProjectMeta['zotero']>;
 
@@ -132,6 +133,10 @@ export function syncedRecently(z: ZoteroLink, seconds: number, format: BibFormat
   return !Number.isNaN(at) && Date.now() - at < seconds * 1000 && (z.format ?? 'biblatex') === format;
 }
 
+/** Per project, one library is written and recorded at a time, so the file
+ *  holds the library the stored link names. */
+const writing = new Map<string, Promise<void>>();
+
 /**
  * Sync the linked Zotero library into <bibFile> on the given branch. With
  * `link`, syncs that link instead of the stored one and stores it only once
@@ -153,14 +158,17 @@ export async function syncProject(projectId: string, branch = 'main', force = fa
   // Fetching takes a while. A stored link that was removed or replaced
   // meanwhile stays that way, and a new link is the person's who made it:
   // after a change of owner it would leave their key with somebody else.
-  const save = (change: Partial<ZoteroLink>) => updateMeta(projectId, (m) => {
+  const linkNow = (m: ProjectMeta): ZoteroLink | null => {
     if (link) {
       if (m.ownerId !== meta.ownerId) throw new Error('The project has a new owner, so the library was not linked');
-      return { ...m, zotero: { ...link, ...change } };
+      return link;
     }
     const now = m.zotero;
-    const same = now && now.apiKey === z.apiKey && now.libraryPrefix === z.libraryPrefix && now.collectionKey === z.collectionKey && now.bibFile === z.bibFile;
-    return same ? { ...m, zotero: { ...now, ...change } } : null;
+    return now && now.apiKey === z.apiKey && now.libraryPrefix === z.libraryPrefix && now.collectionKey === z.collectionKey && now.bibFile === z.bibFile ? now : null;
+  };
+  const save = (change: Partial<ZoteroLink>) => updateMeta(projectId, (m) => {
+    const now = linkNow(m);
+    return now ? { ...m, zotero: { ...now, ...change } } : null;
   });
   // The version cursor is the project's, not the branch's: a branch without
   // the file needs the whole library whatever the cursor says.
@@ -172,12 +180,17 @@ export async function syncProject(projectId: string, branch = 'main', force = fa
     return { synced: false, unchanged: true, format };
   }
   const header = `% Auto-generated from Zotero (${z.libraryPrefix}${z.collectionKey ? ', collection ' + z.collectionKey : ''})\n% Synced ${new Date().toISOString()} — edits will be overwritten on next sync.\n\n`;
-  // The refresh resets every open doc that differs from its file: what was
-  // typed but not yet saved must be on disk first.
-  flushBranchDocs(projectId, branch);
-  writeFile(projectId, branch, z.bibFile, header + result.bib);
-  refreshBranchDocsFromDisk(projectId, branch, [z.bibFile]);
-  await save({ lastVersion: result.version, lastSyncedAt: new Date().toISOString(), format });
+  const written = await queued(writing, projectId, async () => {
+    if (!linkNow(await readMeta(projectId))) return false;
+    // The refresh resets every open doc that differs from its file: what was
+    // typed but not yet saved must be on disk first.
+    flushBranchDocs(projectId, branch);
+    writeFile(projectId, branch, z.bibFile, header + result.bib);
+    refreshBranchDocsFromDisk(projectId, branch, [z.bibFile]);
+    await save({ lastVersion: result.version, lastSyncedAt: new Date().toISOString(), format });
+    return true;
+  });
+  if (!written) return { synced: false, format };
   // The bib file only: every other change stays in the working tree for the
   // autosave, which commits pending agent edits under their own attribution.
   // A sweep here would sign them, and whatever else differs on disk (a file a

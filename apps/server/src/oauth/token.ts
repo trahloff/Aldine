@@ -3,7 +3,7 @@ import { db } from '../db/index.js';
 import type { RefreshTokenRecord } from '../db/types.js';
 import * as auth from '../auth.js';
 import { OAuthError } from './errors.js';
-import { clientRemovedSince, consumeCode } from './codes.js';
+import { clientRemovedSince, consumeCode, userRevokedSince } from './codes.js';
 import { isOurResource, SCOPE } from './metadata.js';
 
 /**
@@ -106,9 +106,10 @@ export async function exchangeCode(issuer: string, p: Params): Promise<TokenResp
     await revokeFamily(family);
     throw new OAuthError('invalid_grant', 'The authorization code is invalid or has expired');
   }
-  if (clientRemovedSince(g.clientId, started)) {
-    // An administrator removed the client while this exchange was minting:
-    // their revocation ran before the family had a refresh token to find.
+  if (clientRemovedSince(g.clientId, started) || userRevokedSince(g.userId, started)) {
+    // An administrator removed the client, or the account got a new password,
+    // while this exchange was minting: the revocation ran before the family
+    // had a refresh token to find.
     await revokeFamily(family);
     throw new OAuthError('invalid_grant', 'The authorization code is invalid or has expired');
   }

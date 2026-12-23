@@ -108,6 +108,45 @@ check(await works(bobToken), "another account's token survives the change");
 res = await app.inject({ method: 'POST', url: '/api/auth/password', headers: { cookie: reissued }, payload: { currentPassword: 'changed-pass-2', newPassword: 'changed-pass-3' } });
 eq(res.json().revokedTokens, 0, 'a change with no live tokens reports none');
 
+// ---- requests under way while the password changes ----
+{
+  const s = db();
+  let password = 'changed-pass-3';
+  /** Changes the password once, right before the store's next `method`. */
+  const changeBefore = (method) => {
+    s[method] = async (...args) => {
+      delete s[method];
+      const next = `${password}x`;
+      await auth.changePassword(ada.id, password, next);
+      password = next;
+      return s[method](...args);
+    };
+  };
+  const cookie = async () => `aldine_session=${await auth.createSession(ada.id)}`;
+  const live = async () => (await auth.listAccessTokens(ada.id)).length;
+
+  changeBefore('createSession');
+  res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'ada@example.com', password } });
+  eq([res.statusCode, res.headers['set-cookie']], [401, undefined], 'signing in with the old password gives no session');
+
+  let headers = { cookie: await cookie() };
+  changeBefore('createToken');
+  res = await app.inject({ method: 'POST', url: '/api/tokens', headers, payload: { name: 'Late' } });
+  eq([res.statusCode, await live()], [401, 0], 'an old session makes no access token');
+
+  changeBefore('createRefresh');
+  let refused = '';
+  await exchange(issueCode(grant(ada.id))).catch((err) => { refused = err.code; });
+  eq([refused, await live()], ['invalid_grant', 0], 'a code exchanged meanwhile connects nothing');
+
+  headers = { cookie: await cookie() };
+  const client = await app.inject({ method: 'POST', url: '/oauth/register', payload: { client_name: 'Late', redirect_uris: ['https://claude.test/cb'] } });
+  const clientId = client.json().client_id;
+  changeBefore('getOAuthClient');
+  res = await app.inject({ method: 'POST', url: '/api/oauth/consent', headers, payload: { client_id: clientId, redirect_uri: 'https://claude.test/cb', response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256', scope: 'projects', decision: 'allow', projectIds: null } });
+  eq([res.statusCode, !!res.json().redirectTo], [401, false], `an old session gives no consent (${res.body})`);
+}
+
 console.log('password-revokes-agents: all assertions passed');
 fs.rmSync(tmp, { recursive: true, force: true });
 process.exit(0);

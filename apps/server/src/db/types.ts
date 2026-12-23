@@ -460,7 +460,8 @@ export interface DataStore {
   // password-reset tokens, stored as their digest like sessions
   createReset(token: string, userId: string, exp: number): Promise<void>;
   getReset(token: string): Promise<ResetRow | null>;
-  deleteReset(token: string): Promise<void>;
+  /** True for the one call that removed it: a link works once. */
+  deleteReset(token: string): Promise<boolean>;
   /** Every reset link of the account: a new password ends them all. */
   deleteResetsForUser(userId: string): Promise<void>;
   /** Rewrite session and reset rows that a release before digests stored

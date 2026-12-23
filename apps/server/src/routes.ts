@@ -566,9 +566,9 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     const bad = badCredentials(req.body);
     if (bad) return reply.code(400).send({ error: bad });
     try {
-      const { user, confirmToken, awaiting } = await auth.signUp(req.body.email, req.body.password, req.body.name, req.body.note);
+      const { user, confirmToken, awaiting, hash } = await auth.signUp(req.body.email, req.body.password, req.body.name, req.body.note);
       // An account waiting for approval gets no session: it could not use one.
-      if (!awaiting) reply.header('set-cookie', auth.sessionCookie(await auth.createSession(user.id)));
+      if (!awaiting) reply.header('set-cookie', auth.sessionCookie(await auth.createSession(user.id, undefined, undefined, hash)));
       const returnTo = await inviteReturn(req.body.invite, user.email);
       // Told only to someone holding the invitation's link: whether an
       // invitation exists for a typed address is not the typist's to learn.
@@ -603,11 +603,12 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     if (wait > 0) return tooManyForAccount(reply, wait);
     try {
       const confirmToken = typeof req.body.confirmToken === 'string' && req.body.confirmToken.length <= 256 ? req.body.confirmToken : undefined;
-      const { user, emailConfirmed } = await auth.passwordSignIn(req.body.email, req.body.password, confirmToken);
+      const { user, emailConfirmed, hash } = await auth.passwordSignIn(req.body.email, req.body.password, confirmToken);
+      const sid = await auth.createSession(user.id, undefined, undefined, hash);
       await signInBackoff.clear(key);
       if (key !== account) await signInBackoff.clear(account);
       const trust = await auth.deviceCookie(req.headers.cookie, user.id);
-      reply.header('set-cookie', [auth.sessionCookie(await auth.createSession(user.id)), ...(trust ? [trust] : [])]);
+      reply.header('set-cookie', [auth.sessionCookie(sid), ...(trust ? [trust] : [])]);
       return emailConfirmed ? { user, emailConfirmed } : { user };
     } catch (err: any) {
       if (err instanceof auth.AwaitingApprovalError) {
@@ -639,9 +640,9 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     if (!user) return reply.code(401).send({ error: 'Sign in required' });
     if (!(await loginLimiter.take(clientKey(req, user.id)))) return reply.code(429).send({ error: 'Too many attempts — wait a moment and try again' });
     try {
-      const revokedTokens = await auth.changePassword(user.id, req.body?.currentPassword || '', req.body?.newPassword || '');
+      const { revokedTokens, hash } = await auth.changePassword(user.id, req.body?.currentPassword || '', req.body?.newPassword || '');
       const trust = await auth.deviceCookie(req.headers.cookie, user.id);
-      reply.header('set-cookie', [auth.sessionCookie(await auth.createSession(user.id)), ...(trust ? [trust] : [])]);
+      reply.header('set-cookie', [auth.sessionCookie(await auth.createSession(user.id, undefined, undefined, hash)), ...(trust ? [trust] : [])]);
       return { ok: true, revokedTokens };
     } catch (err: any) { return reply.code(400).send({ error: err.message }); }
   });
@@ -931,7 +932,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
           return connectFailed(400, `${signInName(provider.label)} failed: ${err.message}`);
         }
         try {
-          await auth.linkSignIn(linkUser.id, provider.id, profile);
+          await auth.linkSignIn(linkUser.id, provider.id, profile, sid!);
         } catch (err: any) {
           return connectFailed(409, err.message);
         }
@@ -1168,6 +1169,12 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       expiresAt = new Date(exp).toISOString();
     }
     const { token, record } = await auth.createAccessToken(user.id, name, projectIds, expiresAt);
+    // Signed out since the request began, by a password change for one: its
+    // revocation may have come before this token.
+    if (!(await auth.verifyToken(auth.sidFromRequest(req.headers.cookie)))) {
+      await auth.revokeAccessToken(user.id, record.id);
+      return reply.code(401).send({ error: 'Sign in required' });
+    }
     // Success-metric line (deploy/README.md): a connection exists from here on.
     console.log(`[metric] agent_connect user=${user.id} via=pat scope=${projectIds ? projectIds.length : 'all'}`);
     // the plaintext token appears in this response and never again
@@ -1211,7 +1218,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // purgeAt; the daily sweep removes them on its first run after it.
   app.get('/api/projects/trash', async (req) => {
     const user = reqUser(req);
-    const mine = (await store.listProjects()).filter((m) => !!m.deletedAt && (auth.AUTH_ENABLED ? isOwner(m, user) : true));
+    const mine = (await store.listProjects()).filter((m) => !!m.deletedAt && !store.beingPurged(m) && (auth.AUTH_ENABLED ? isOwner(m, user) : true));
     mine.sort((a, b) => (b.deletedAt || '').localeCompare(a.deletedAt || ''));
     return Promise.all(mine.map(async (m) => {
       const at = Date.parse(m.deletedAt!);
@@ -1333,9 +1340,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const prev = (meta.share?.collaborators || []).map(normalizeEntry);
       // An entry is an email address or an ORCID iD (the only way to invite a
       // researcher whose ORCID account shares no email).
-      const requested = Array.isArray(req.body?.collaborators)
+      const named = Array.isArray(req.body?.collaborators)
         ? [...new Set(req.body!.collaborators.map((c) => normalizeEntry(String(c).trim())).filter((c) => isOrcidId(c) || isEmailAddress(c)))].slice(0, MAX_SHARE_ENTRIES)
-        : prev;
+        : null;
+      const requested = named ?? prev;
       const added = requested.filter((c) => !prev.includes(c));
       const links = applyMode(linksOf(meta), req.body?.mode, req.body?.linkRole);
       // Gaining access needs no socket to reconnect: only a share that lets
@@ -1344,7 +1352,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (!auth.AUTH_ENABLED || !user) {
         // Nobody signs in to accept anything: the list is the share.
         const revoke = narrows(requested);
-        const saved = await store.updateMeta(meta.id, (m) => ({ ...m, share: shareOf(requested, withRoles(rolesOf(m), requested, added, role), applyMode(linksOf(m), req.body?.mode, req.body?.linkRole)) }));
+        const saved = await store.updateMeta(meta.id, (m) => {
+          const list = named ?? (m.share?.collaborators || []).map(normalizeEntry);
+          return { ...m, share: shareOf(list, withRoles(rolesOf(m), list, added, role), applyMode(linksOf(m), req.body?.mode, req.body?.linkRole)) };
+        });
         if (revoke) recheckSessions(meta.id);
         return { ...(await publicMeta(saved, user)), invited: 0, notEmailed: added.filter((c) => !isOrcidId(c)), reason: 'accounts-off' };
       }
@@ -1352,7 +1363,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       // `previous` is the list the owner's dialog started from: only what they
       // took off it goes, so someone who accepted while it was open stays.
       const previous = Array.isArray(req.body?.previous) ? new Set(req.body!.previous.map((c) => normalizeEntry(String(c).trim()))) : null;
-      const keptOf = (list: string[]) => (previous ? list.filter((c) => requested.includes(c) || !previous.has(c)) : requested.filter((c) => list.includes(c)));
+      // Without `collaborators` the save is about something else: everyone stays.
+      const keptOf = (list: string[]) => (!named ? list : previous ? list.filter((c) => requested.includes(c) || !previous.has(c)) : requested.filter((c) => list.includes(c)));
       const kept = keptOf(prev);
       const invitations = await store.listProjectInvitations(meta.id);
       const open = invitations.filter((i) => stateOf(i) === 'pending');
@@ -2238,9 +2250,14 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   app.delete<{ Params: { id: string }; Querystring: { permanent?: string } }>('/api/projects/:id', async (req, reply) => {
     const meta = await store.readMeta(req.params.id);
     if (!isOwner(meta, reqUser(req))) return reply.code(403).send({ error: 'Only the owner can delete this project' });
+    const forever = req.query.permanent === '1';
+    const restored = () => reply.code(409).send({ error: 'This project was restored meanwhile, so it was not deleted.' });
+    // One in the trash already is not put there again: it may have been restored since.
+    if (forever && meta.deletedAt && !(await store.claimForPurge(meta.id))) return restored();
     const { remote } = await trashProject(meta);
     let purgeAt: string | undefined;
-    if (req.query.permanent === '1') {
+    if (forever) {
+      if (!(await store.claimForPurge(meta.id))) return restored();
       // Opening the editor starts a typeset; one still writing .aldine-out
       // makes the removal fail. The trash above already refuses new ones.
       await typesetsSettled(req.params.id);
@@ -2256,7 +2273,13 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const meta = await store.readMeta(req.params.id);
     if (!isOwner(meta, reqUser(req))) return reply.code(403).send({ error: 'Only the owner can restore this project' });
     if (!meta.deletedAt) return reply.code(400).send({ error: 'Project is not in the trash' });
-    const restored = await store.restoreProject(req.params.id);
+    let restored: store.ProjectMeta;
+    try {
+      restored = await store.restoreProject(req.params.id);
+    } catch (err: any) {
+      if (err?.message === 'project not found') return reply.code(404).send({ error: err.message });
+      throw err;
+    }
     // A provisioned project that was deleted on GitLab with the trash comes back there too.
     const remoteError = restored.remotePending && provisioningEnabled()
       ? await provisionNew(restored, req, restored.remotePending.namespace)

@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { eq } from './assert.mjs';
+import { check, eq } from './assert.mjs';
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-meta-writes-')));
 process.env.AUTH_ENABLED = '1';
@@ -84,6 +84,8 @@ await saves('the share dialog', {
   let during = async () => {};
   globalThis.fetch = async (url, init) => {
     if (!String(url).includes('api.zotero.org')) return realFetch(url, init);
+    if (String(url).includes('/keys/')) return Response.json({ userID: 1, access: {} });
+    if (String(url).endsWith('/groups')) return Response.json([]);
     await during();
     during = async () => {};
     return new Response('@article{a, title={A}}\n', { status: 200, headers: { 'Last-Modified-Version': '7', 'Total-Results': '1' } });
@@ -98,7 +100,53 @@ await saves('the share dialog', {
   await sync(id);
   m = await store.readMeta(id);
   eq(m.zotero, undefined, 'and a library unlinked meanwhile stays unlinked');
+
+  // Linked to another library while the old one's answer was on its way.
+  const old = await project({ zotero: { ...zotero, format: 'biblatex' } });
+  const bib = () => fs.readFileSync(path.join(store.repoDir(old), 'zotero.bib'), 'utf8');
+  during = async () => {
+    during = async () => {};
+    const res = await call('POST', api(old, '/zotero/link'), { apiKey: 'key', libraryPrefix: 'groups/2' });
+    eq(res.statusCode, 200, `the new library is linked (${res.body})`);
+  };
+  eq((await sync(old)).json().synced, false, 'the old library is not written any more');
+  eq((await store.readMeta(old)).zotero.libraryPrefix, 'groups/2', 'the new link stays');
+  check(bib().includes('groups/2'), `and the file holds its library (${bib().slice(0, 80)})`);
   globalThis.fetch = realFetch;
+}
+
+// ---- a share save about the links only: whoever accepts meanwhile stays ----
+{
+  const id = await project();
+  beforeNextWrite(() => store.addShareEntry(id, 'new@example.org'));
+  eq((await call('POST', api(id, '/share'), { mode: 'private' })).statusCode, 200, 'the links are revoked');
+  const m = await store.readMeta(id);
+  eq([m.share.collaborators.includes('new@example.org'), m.share.collaborators.length, !!m.share.links[0].revokedAt], [true, 3, true], 'and nobody is dropped');
+}
+
+// ---- "Delete forever" beside a restore: a restored project stays ----
+for (const [what, extra] of [['in the trash', { deletedAt: '2026-12-01T00:00:00.000Z' }], ['not yet in the trash', {}]]) {
+  const id = await project(extra);
+  const updateMeta = async (...args) => {
+    // In the trash: before anything is written. Otherwise: right after the move there.
+    if (extra.deletedAt) { delete s.updateMeta; await store.restoreProject(id); return s.updateMeta(...args); }
+    const v = await proto.updateMeta.apply(s, args);
+    if (v?.deletedAt) { delete s.updateMeta; await store.restoreProject(id); }
+    return v;
+  };
+  s.updateMeta = updateMeta;
+  const res = await call('DELETE', api(id, '?permanent=1'));
+  eq(res.statusCode, 409, `${what}: not deleted (${res.body})`);
+  const m = await store.readMeta(id);
+  eq([m.deletedAt, fs.existsSync(path.join(store.repoDir(id), 'main.tex'))], [undefined, true], `${what}: the project and its files are still there`);
+  eq((await call('DELETE', api(id, '?permanent=1'))).statusCode, 200, `${what}: deleting it again works`);
+  eq([await db().readMeta(id), fs.existsSync(store.repoDir(id))], [null, false], `${what}: and removes it`);
+}
+{
+  const id = await project({ deletedAt: '2026-12-01T00:00:00.000Z' });
+  await store.claimForPurge(id);
+  eq((await call('POST', api(id, '/restore'), {})).statusCode, 404, 'a project being removed cannot be restored');
+  check(!(await call('GET', '/api/projects/trash')).json().some((p) => p.id === id), 'and the trash does not offer it');
 }
 
 await app.close();
