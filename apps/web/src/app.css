@@ -3529,6 +3529,7 @@ h3.review__divider { font-size: inherit; line-height: inherit; font-weight: 600;
    dimmed rest of the screen reads as "tap to close". */
 /* the drawer's top edge would cut a tab's count in half */
 .sidebar__badge--waiting { background: var(--warn-text, var(--warn)); color: var(--bg-chrome); }
+.sidebar__badge--dot { top: 3px; right: 3px; min-width: 0; width: 6px; height: 6px; padding: 0; border-radius: 50%; }
 .editor-shell--phone .sidebar__badge { top: 2px; }
 .editor-shell--phone .sidebar { position: absolute; z-index: 30; height: 100%; width: min(320px + var(--safe-l), calc(100vw - 56px)); padding-left: var(--safe-l); --bar-inset: var(--space-3); box-shadow: var(--shadow-dialog); }
 

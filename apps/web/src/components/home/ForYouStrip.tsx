@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { api, type ForMeRow } from '../../api';
 import { useAuth } from '../Auth';
 import { friendlyDate } from '../../util/dates';
-import { excerpt } from '../../util/excerpt';
 import { Initial } from './Initial';
 
 /** Open review threads that wait on the signed-in account: decisions it may take, assigned to it, or @mentioning it. */
@@ -48,7 +47,7 @@ export default function ForYouRows({ items }: { items: ForMeRow[] }) {
                   <span className="for-you__question">{r.decision.question}</span>
                   {r.decision.waiting.length > 0 && <span className="for-you__quote">Waiting on this: {r.decision.waiting.join(', ')}</span>}
                 </>
-              ) : <span className="for-you__quote">“{excerpt(r.comment.quote, 80)}”</span>}
+              ) : <span className="for-you__quote">“{r.comment.excerpt.slice(0, 80)}{r.comment.excerpt.length > 80 ? '…' : ''}”</span>}
             </Link>
             <span className="attention__when">{friendlyDate(r.at)}</span>
           </li>

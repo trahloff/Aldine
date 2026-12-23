@@ -80,15 +80,17 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ### Fixed
 - Comments: what you type right after you pick a name from the @ list no
-  longer lands at the end of the comment, and **Reply** on a decision takes
+  longer lands at the end of the comment, and the list does not open again for
+  a longer name that begins the same. Undo takes the name back. What you type
+  while a reply is being sent stays in the box. **Reply** on a decision takes
   what you type at once. The @ list opens upwards when there is no room below.
 - Home names the person who wrote a mention, not the one who began the thread,
   and drops the mention once you have answered. It shows the commented text
   without LaTeX commands, and **Show more** lists the rest in place.
 - Inside a project, the count on the Comments button shows what waits for you
   (a mention you have not answered, a thread assigned to you, a decision you
-  can take), and all open threads when nothing does. **For me** in the Comments
-  panel is remembered per project.
+  can take). A dot means that there are only other open threads. **For me** in
+  the Comments panel is remembered per project.
 - A decision says that it is not a vote: one person's answer decides it, and it
   can be changed later.
 - A notice no longer covers Problems, nor the line you type in the editor. A

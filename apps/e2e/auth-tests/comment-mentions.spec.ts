@@ -365,7 +365,8 @@ test('a mention names who wrote it, shows inside the project, and goes once it i
     await panel.getByTestId(`reply-${threads[0].id}`).fill('Yes, it is.');
     await panel.getByTestId(`reply-send-${threads[0].id}`).click();
     await expect(tab).toHaveAccessibleName('Comments, 9 open threads');
-    await expect(page.getByTestId('tab-review-count')).toHaveText('9');
+    await expect(page.getByTestId('tab-review-count')).toHaveCount(0);
+    await expect(page.getByTestId('tab-review-dot')).toBeVisible();
     await expect(panel.locator('[data-comment-card]')).toHaveCount(6);
     // a link to a thread that is not for this person still shows it
     await page.goto(`/p/${proj.id}?comment=${threads[8].id}`);
@@ -437,6 +438,19 @@ test('typing right after picking a name goes on behind it: in a new comment, a r
     await page.keyboard.type('At once');
     await expect(panel.getByTestId(`reply-${decision.id}`)).toHaveValue('At once');
     await picks(panel.getByTestId(`reply-${decision.id}`));
+    // Undo takes the picked name back, and Redo brings it again
+    const reply = panel.getByTestId(`reply-${thread.id}`);
+    await reply.click();
+    await page.keyboard.type('Ask @Bea');
+    await expect(menu).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(reply).toHaveValue('Ask @Bea Reviewer ');
+    await page.keyboard.press('ControlOrMeta+z');
+    // WebKit takes a run of typing back as one step, the pick with it
+    await expect(reply).toHaveValue(browser.browserType().name() === 'webkit' ? '' : 'Ask @Bea');
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await expect(reply).toHaveValue('Ask @Bea Reviewer ');
+    await reply.fill('');
     const line = (await page.locator('.cm-line').first().boundingBox())!;
     await page.mouse.dblclick(line.x + 30, line.y + line.height / 2);
     await page.getByTestId('add-comment').click();
@@ -445,5 +459,62 @@ test('typing right after picking a name goes on behind it: in a new comment, a r
   } finally {
     await page.request.delete(`/api/projects/${proj.id}`);
     await bea.ctx.close();
+  }
+});
+
+test('a picked name does not open the list again for a longer one: Enter sends', async ({ browser }) => {
+  const ada = await signUp(browser, 'Ada', '203.0.113.76');
+  const long = await signUp(browser, 'Ada Lovelace', '203.0.113.77');
+  const { page } = ada;
+  const proj = await (await page.request.post('/api/projects', { data: { name: 'Two Adas', files: { 'main.tex': 'Words here.\n' } } })).json();
+  const url = `/api/projects/${proj.id}/comments`;
+  try {
+    await page.request.post(`/api/projects/${proj.id}/share`, { data: { mode: 'private', collaborators: [long.email] } });
+    const invite = (await (await long.page.request.get('/api/invitations')).json()).find((i: { project: { id: string } }) => i.project.id === proj.id);
+    expect((await long.page.request.post(`/api/invitations/${invite.id}/accept`)).ok()).toBeTruthy();
+    const thread = await (await page.request.post(url, { data: { file: 'main.tex', anchor: { from: 0, to: 5, quote: 'Words' }, body: 'Note' } })).json();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`/p/${proj.id}`);
+    await openSidebarTab(page, 'review');
+    const box = page.getByTestId(`reply-${thread.id}`);
+    const menu = page.getByTestId('mention-menu');
+    const options = menu.getByTestId('mention-option');
+    const replies = async () => (await (await page.request.get(`${url}?branch=main`)).json())[0].replies.map((r: { body: string }) => r.body);
+    await box.click();
+    await page.keyboard.type('@Ada');
+    await expect(options).toHaveText(['Ada', 'Ada Lovelace']);
+    await page.keyboard.press('Enter');
+    await expect(menu).toHaveCount(0);
+    await page.keyboard.press('Enter');
+    await expect.poll(replies).toEqual(['@Ada']);
+    await expect(box).toHaveValue('');
+    // a sentence that goes on like the longer name
+    await page.keyboard.type('@Ada');
+    await expect(options).toHaveCount(2);
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('L');
+    await expect(menu).toHaveCount(0);
+    await page.keyboard.press('Enter');
+    await expect.poll(replies).toEqual(['@Ada', '@Ada L']);
+    await expect(box).toHaveValue('');
+    // typed by hand, the longer name is still offered
+    await page.keyboard.type('@Ada Lo');
+    await expect(options).toHaveText(['Ada Lovelace']);
+    await page.keyboard.press('Enter');
+    await expect(box).toHaveValue('@Ada Lovelace ');
+    // what is typed while a reply is on its way stays, for the next one
+    let go = () => {};
+    const held = new Promise<void>((r) => { go = r; });
+    await page.route('**/reply', async (route) => { await held; await route.continue(); });
+    await box.fill('First.');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type(' Second');
+    go();
+    await expect(box).toHaveValue('Second');
+    expect((await replies()).pop()).toBe('First.');
+  } finally {
+    await page.request.delete(`/api/projects/${proj.id}`);
+    await ada.ctx.close();
+    await long.ctx.close();
   }
 });

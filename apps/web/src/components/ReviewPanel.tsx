@@ -83,7 +83,8 @@ function ReplyBox({ c, onReply, people, autoFocus }: { c: Comment; autoFocus?: b
     setBusy(true);
     try {
       await onReply(c, body, mentionsIn(body, people));
-      setText('');
+      // typed on while it was being sent: that is the next reply
+      setText((t) => (t.startsWith(text) ? t.slice(text.length).trimStart() : t));
     } catch { /* the caller said why; the text stays for another try */ } finally {
       setBusy(false);
     }
