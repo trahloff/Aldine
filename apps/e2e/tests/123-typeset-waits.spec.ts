@@ -38,7 +38,7 @@ test('a typeset waiting for new commits says so and can be stopped', async ({ pa
     await expect(status).not.toContainText('Typesetting…');
     const stop = page.getByTestId('typeset-stop');
     await expect(stop).toBeVisible({ timeout: 5_000 });
-    for (const width of [1440, 1100, 1024, 900, 820]) {
+    for (const width of [1440, 1100, 1024, 900]) {
       await page.setViewportSize({ width, height: 900 });
       await page.waitForTimeout(150);
       await expect(waiting, `${width}px`).toBeVisible();
@@ -52,6 +52,10 @@ test('a typeset waiting for new commits says so and can be stopped', async ({ pa
       expect(cut.below, `${width}px`).toBeLessThanOrEqual(0);
       if (process.env.AP_SHOTS) await page.screenshot({ path: `${process.env.AP_SHOTS}/ap-wait-${width}.png`, clip: { x: width / 3, y: 0, width: (width * 2) / 3, height: 160 } });
     }
+    // one pane at a time: the button that stands for the preview says it
+    await page.setViewportSize({ width: 820, height: 900 });
+    await expect(page.getByTestId('typeset-status-short')).toContainText('Waiting for new commits…');
+    await page.setViewportSize({ width: 1440, height: 900 });
     document.getMap<number>('signal').set('w', 0);
     await expect(waiting).toHaveCount(0);
     await expect(status).toContainText('Typesetting…');
