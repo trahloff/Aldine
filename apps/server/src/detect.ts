@@ -98,13 +98,15 @@ export function engineFromSource(text: string): { engine: Engine; reason: string
 /**
  * The engine an imported archive should typeset with. `files` are the placed
  * entries (project-relative paths), `root` the detected main document.
- * A latexmkrc beside the root wins over one elsewhere.
+ * A latexmkrc counts in the root's folder and those above it, the nearest
+ * first: one in another folder is for the document there.
  */
 export function detectEngine(files: Record<string, Buffer>, root: string | undefined): EngineDetection {
-  const rootDir = root && root.includes('/') ? root.slice(0, root.lastIndexOf('/') + 1) : '';
+  const folder = (p: string) => p.slice(0, p.lastIndexOf('/') + 1);
   const rcs = Object.keys(files)
     .filter((p) => /(^|\/)\.?latexmkrc$/i.test(p))
-    .sort((a, b) => Number(!a.startsWith(rootDir)) - Number(!b.startsWith(rootDir)) || a.split('/').length - b.split('/').length || a.localeCompare(b));
+    .filter((p) => folder(root ?? '').startsWith(folder(p)))
+    .sort((a, b) => folder(b).length - folder(a).length || a.localeCompare(b));
   for (const rc of rcs) {
     const engine = engineFromLatexmkrc(files[rc].toString('utf8'));
     if (engine) return { engine, reason: engine === 'pdf' ? null : `${rc} in the archive` };
