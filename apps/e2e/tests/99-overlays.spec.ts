@@ -254,6 +254,52 @@ test.describe('menus', () => {
 });
 
 test.describe('toasts', () => {
+  for (const size of [{ width: 1280, height: 720 }, { width: 1280, height: 510 }]) {
+    test(`a notice and an open dialog never cover each other, at ${size.width} x ${size.height}`, async ({ page, request }) => {
+      const id = await createProject(request, 'Toast Beside');
+      try {
+        await page.setViewportSize(size);
+        await openProject(page, id);
+        const notice = page.locator('.toast', { hasText: 'only on this server' });
+        await expect(notice).toBeVisible();
+        await notice.dispatchEvent('pointerover'); // held, so it outlasts a slow run
+        const settled = (l: import('@playwright/test').Locator) => l.evaluate(async (el) => {
+          await Promise.all(el.getAnimations().map((a) => a.finished));
+          const { top, bottom } = el.getBoundingClientRect();
+          return { top, bottom };
+        });
+        const apart = async (dialog: import('@playwright/test').Locator) => {
+          await expect(dialog).toBeVisible();
+          await expect(async () => {
+            const t = await settled(page.getByTestId('toasts'));
+            const d = await settled(dialog);
+            expect(t.top).toBeGreaterThanOrEqual(0);
+            expect(d.top).toBeGreaterThanOrEqual(t.bottom);
+            expect(d.bottom).toBeLessThanOrEqual(size.height);
+          }).toPass({ timeout: 3000 });
+        };
+
+        await page.getByTestId('typeset-options').click();
+        await page.getByTestId('typeset-presubmission').click();
+        await apart(page.locator('.modal'));
+        await page.keyboard.press('Escape');
+        await expect(page.locator('.modal')).toHaveCount(0);
+        // nothing to make room for: back at the bottom edge
+        await expect(async () => expect((await settled(notice)).top).toBeGreaterThan(size.height / 2)).toPass({ timeout: 3000 });
+
+        await page.keyboard.press('ControlOrMeta+,');
+        await apart(page.locator('.modal--settings'));
+        // an error from the dialog is there at once, said by a screen reader, and covers nothing either
+        await page.route(`**/api/projects/${id}`, (route) => (route.request().method() === 'PATCH' ? route.fulfill({ status: 500, json: { error: 'not now' } }) : route.fallback()));
+        await page.getByTestId('settings-stop-on-error').click();
+        const error = page.getByRole('alert').filter({ hasText: 'Could not change the setting' });
+        await expect(error).toBeVisible();
+        await expect(notice).toBeVisible();
+        await apart(page.locator('.modal--settings'));
+      } finally { await cleanup(request, id); }
+    });
+  }
+
   test('a passing notice is cut at two lines and shown whole while held; an error is never cut', async ({ page, request }) => {
     const long = `Overlay Clamp ${'with a very long project name that keeps going '.repeat(4)}${Date.now()}`;
     const id = await createProject(request, long);
