@@ -31,7 +31,7 @@ export default function DiffView({ patch, plain = false, onJump }: {
           const at = hunkPlace(lines, i);
           return at && (
             <div key={i} className="diff__hunk">
-              {onJump ? <button type="button" className="diff__jump" onClick={() => onJump(at)} data-testid="diff-jump">Line {at.line}<span className="diff__jump-hint" aria-hidden="true"> Show in the text</span><span className="visually-hidden">: show in the text</span></button> : `Line ${at.line}`}
+              {onJump ? <button type="button" className="diff__jump" onClick={() => onJump(at)} data-testid="diff-jump">Line {at.line}<span className="diff__jump-hint" aria-hidden="true"> · Show in the text</span><span className="visually-hidden">: show in the text</span></button> : `Line ${at.line}`}
             </div>
           );
         }

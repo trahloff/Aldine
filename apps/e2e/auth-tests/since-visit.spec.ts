@@ -11,10 +11,10 @@ import { test, expect } from '../fixtures';
  * SINCE_SHOTS=<dir> also writes screenshots.
  */
 const SHOTS = process.env.SINCE_SHOTS;
-const shot = async (page: Page, name: string) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}.png`) }); };
+const shot = async (page: Page, name: string) => { if (!SHOTS) return; await page.waitForTimeout(600); await page.screenshot({ path: path.join(SHOTS, `${name}.png`) }); };
 
-async function signUp(browser: Browser, name: string, ip: string) {
-  const ctx = await browser.newContext({ extraHTTPHeaders: { 'x-forwarded-for': ip } });
+async function signUp(browser: Browser, name: string, ip: string, phone = false) {
+  const ctx = await browser.newContext({ ...(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : {}), extraHTTPHeaders: { 'x-forwarded-for': ip } });
   const page = await ctx.newPage();
   const email = `${name.split(' ')[0].toLowerCase()}${Date.now()}${Math.floor(Math.random() * 1000)}@test.com`;
   expect((await page.request.post('/api/auth/register', { data: { email, password: 'password123', name } })).ok()).toBeTruthy();
@@ -34,8 +34,8 @@ The harbour silts up slowly.
 \\end{document}
 `;
 
-async function setup(browser: Browser, baseURL: string, n: number) {
-  const ada = await signUp(browser, 'Ada Lovelace', `203.0.113.${n}`);
+async function setup(browser: Browser, baseURL: string, n: number, phone = false) {
+  const ada = await signUp(browser, 'Ada Lovelace', `203.0.113.${n}`, phone);
   const ben = await signUp(browser, 'Ben Okafor', `203.0.113.${n + 1}`);
   const { id } = await (await ada.api.post('/api/projects', { data: { name: 'Tides and harbours', files: { 'main.tex': MAIN, 'notes.tex': 'Notes.\n' } } })).json();
   expect((await ada.api.post(`/api/projects/${id}/share`, { data: { mode: 'private', collaborators: [ben.email] } })).ok()).toBeTruthy();
@@ -210,7 +210,7 @@ test('a background tab swallows nothing, and two tabs agree', async ({ browser, 
 
 test('on a phone the line wraps, and the dialog fits', async ({ browser, baseURL }) => {
   test.slow();
-  const { ada, ben, save, reopen, end } = await setup(browser, baseURL!, 121);
+  const { ada, ben, save, reopen, end } = await setup(browser, baseURL!, 121, true);
   const { page } = ada;
   try {
     const recorded = page.waitForResponse((r) => r.url().endsWith('/since-visit/seen'));
@@ -218,7 +218,6 @@ test('on a phone the line wraps, and the dialog fits', async ({ browser, baseURL
     await recorded;
     await page.goto('/');
     await save(ben, 'main.tex', MAIN.replace('silts up slowly', 'silts up within a decade'), 'Stronger claim');
-    await page.setViewportSize({ width: 390, height: 844 });
     await reopen(page);
     const line = page.getByTestId('since-line');
     await expect(line).toBeVisible();
