@@ -842,13 +842,13 @@ async function runSuite(store, label) {
   // marks go by person when access ends, by branch when it is deleted
   eq((await store.listProjectVisitors(pv1)).sort(), [user.id, other].sort(), `${label}: listProjectVisitors names each person once`);
   eq(await store.listProjectVisitors('../evil'), [], `${label}: listProjectVisitors bad id → none`);
-  const gone = `u8-${t}`;
-  await store.setProjectVisit({ ...visit, userId: gone });
-  await store.setProjectVisit({ ...visit, userId: gone, branch: 'since:main' });
-  await store.setProjectVisit({ ...visit, userId: gone, projectId: pv2 });
-  await store.deleteProjectVisitsOf(gone, pv1);
-  check(!(await store.getProjectVisit(gone, pv1, 'main')) && !(await store.getProjectVisit(gone, pv1, 'since:main')), `${label}: deleteProjectVisitsOf clears each branch of that person`);
-  check(!!(await store.getProjectVisit(gone, pv2, 'main')) && !!(await store.getProjectVisit(other, pv1, 'main')), `${label}: deleteProjectVisitsOf leaves other projects and people`);
+  const leaver = `u8-${t}`;
+  await store.setProjectVisit({ ...visit, userId: leaver });
+  await store.setProjectVisit({ ...visit, userId: leaver, branch: 'since:main' });
+  await store.setProjectVisit({ ...visit, userId: leaver, projectId: pv2 });
+  await store.deleteProjectVisitsOf(leaver, pv1);
+  check(!(await store.getProjectVisit(leaver, pv1, 'main')) && !(await store.getProjectVisit(leaver, pv1, 'since:main')), `${label}: deleteProjectVisitsOf clears each branch of that person`);
+  check(!!(await store.getProjectVisit(leaver, pv2, 'main')) && !!(await store.getProjectVisit(other, pv1, 'main')), `${label}: deleteProjectVisitsOf leaves other projects and people`);
   await store.setProjectVisit({ ...visit, userId: other, branch: 'since:draft' });
   await store.setProjectVisit({ ...visit, branch: 'since:draft' });
   await store.deleteProjectVisitsAt(pv1, 'since:draft');
