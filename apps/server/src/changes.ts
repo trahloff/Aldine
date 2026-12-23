@@ -9,6 +9,7 @@ import { branchArchive } from './archive.js';
 import { unzip } from './unzip.js';
 import { guessRoot } from './root.js';
 import { CompilerUnavailableError } from './compile.js';
+import { endInputLine, projectTex } from './texclean.js';
 
 /**
  * "Typeset changes since this version" (#544): a PDF of the branch as it is
@@ -83,9 +84,11 @@ async function post(route: string, body: unknown): Promise<Record<string, any>> 
  * not bind it. Names resolve against the main file's folder, as TeX's do,
  * with .tex added when the bare name is no file; one the version lacks, a
  * commented-out one, and a file that includes itself stay as written. As in
- * TeX, a file ends at an \\endinput on a line of its own, and its last line
- * ends even without a line break: a comment there must not swallow what
- * follows the \\input.
+ * TeX, an included file ends at an \\endinput on a line of its own, unless it
+ * stands in a conditional or a verbatim environment, where it may not run: it
+ * then stays as written. A comment on the file's last line must not swallow
+ * what follows the \\input, and the line end after an \\input adds no blank
+ * line to the file's own.
  */
 export function flatten(files: Record<string, Buffer>, root: string, maxDepth = 20): string {
   const rootDir = path.posix.dirname(root);
@@ -95,21 +98,28 @@ export function flatten(files: Record<string, Buffer>, root: string, maxDepth = 
     if (/\.tex$/i.test(rel) || !files[`${rel}.tex`]) return files[rel] ? rel : null;
     return `${rel}.tex`;
   };
+  const { verbatimEnvs } = projectTex(Object.keys(files).filter((f) => /\.(tex|sty|cls)$/i.test(f)).map((f) => files[f].toString('latin1')));
   const read = (rel: string): string => {
-    const lines = files[rel].toString('utf8').split('\n');
-    const stop = lines.findIndex((l) => /^\s*\\endinput(?![A-Za-z@])\s*(%.*)?$/.test(l));
-    const kept = (stop < 0 ? lines : lines.slice(0, stop)).join('\n');
-    return /(^|[^\\])(\\\\)*%[^\n]*$/.test(kept) ? `${kept}\n` : kept;
+    const text = files[rel].toString('utf8').replace(/\r\n/g, '\n');
+    if (rel === root) return text;
+    const lines = text.split('\n');
+    const stop = endInputLine(lines, verbatimEnvs);
+    return stop < 0 ? text : lines.slice(0, stop).join('\n');
   };
   const expand = (rel: string, seen: string[]): string => read(rel).split('\n').map((line) => {
     const pct = /(^|[^\\])(\\\\)*%/.exec(line);
     const code = pct ? line.slice(0, pct.index + pct[0].length - 1) : line;
     const rest = line.slice(code.length);
-    return code.replace(/\\(input|include)\s*\{([^{}]+)\}/g, (cmd, kind: string, name: string) => {
+    return code.replace(/\\(input|include)\s*\{([^{}]+)\}/g, (cmd: string, kind: string, name: string, at: number) => {
       const target = resolve(name);
       if (!target || seen.includes(target) || seen.length >= maxDepth) return cmd;
       const body = expand(target, [...seen, target]);
-      return kind === 'include' ? `\\clearpage\n${body}\n\\clearpage ` : body;
+      if (kind === 'input') {
+        const last = !(code.slice(at + cmd.length) + rest).trim();
+        if (last) return body.replace(/\n$/, '');
+        return /(^|[^\\])(\\\\)*%[^\n]*$/.test(body) ? `${body}\n` : body;
+      }
+      return `\\clearpage\n${body}\n\\clearpage `;
     }) + rest;
   }).join('\n');
   return expand(root, [root]);
