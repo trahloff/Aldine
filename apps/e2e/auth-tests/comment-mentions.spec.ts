@@ -263,3 +263,148 @@ Fix the caption.
     await bea.ctx.close();
   }
 });
+
+test('a mention names who wrote it, shows inside the project, and goes once it is answered', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const ada = await signUp(browser, 'Ada Lovelace', '203.0.113.73');
+  const bea = await signUp(browser, 'Bea Reviewer', '203.0.113.74');
+  const { page } = ada;
+  const proj = await (await page.request.post('/api/projects', { data: { name: 'Who Asked', files: { 'main.tex': 'First 12 \\% of words here.\n\nMore words here.\n' } } })).json();
+  const url = `/api/projects/${proj.id}/comments`;
+  try {
+    expect((await page.request.post(`/api/projects/${proj.id}/share`, { data: { mode: 'private', collaborators: [bea.email] } })).ok()).toBeTruthy();
+    const invite = (await (await bea.page.request.get('/api/invitations')).json()).find((i: { project: { id: string } }) => i.project.id === proj.id);
+    expect((await bea.page.request.post(`/api/invitations/${invite.id}/accept`)).ok()).toBeTruthy();
+    const me = (await (await page.request.get('/api/auth/me')).json()).user.id;
+    const threads: Array<{ id: string }> = [];
+    for (let i = 0; i < 9; i++) threads.push(await (await page.request.post(url, { data: { file: 'main.tex', anchor: { from: 0, to: 11, quote: 'First 12 \\%' }, body: `Note ${i}` } })).json());
+    // Bea asks in threads Ada began
+    const asks = async (id: string) => expect((await bea.page.request.post(`${url}/${id}/reply`, { data: { body: '@Ada Lovelace is this right?', mentions: [me] } })).ok()).toBeTruthy();
+    for (const t of threads.slice(0, 6)) await asks(t.id);
+
+    // ---- Home: who asked, as text, and all of them in place ----
+    await page.goto('/');
+    const rows = page.getByTestId('home-for-you-item').filter({ hasText: 'Who Asked' });
+    await expect(rows).toHaveCount(5);
+    await expect(rows.first()).toContainText('Bea Reviewer mentioned you in Who Asked');
+    await expect(rows.first()).toContainText('“First 12 %”');
+    await page.getByTestId('home-for-you-more').click();
+    await expect(rows).toHaveCount(6);
+    await expect(rows.last().getByRole('link')).toBeFocused();
+    for (const t of threads.slice(1, 6)) await page.request.post(`${url}/${t.id}/reply`, { data: { body: 'Yes.' } });
+
+    await page.setViewportSize({ width: 1280, height: 700 });
+    await page.goto(`/p/${proj.id}`);
+    const tab = page.getByTestId('tab-review');
+    await expect(page.getByTestId('tab-review-count')).toHaveText('1');
+    await expect(tab).toHaveAccessibleName('Comments, 1 for you, 9 open threads');
+    await openSidebarTab(page, 'review');
+
+    // ---- the list of people opens where it can be seen, also at the panel's end ----
+    const panel = page.getByTestId('review-panel');
+    const box = panel.locator('[data-comment-card]').last().locator('textarea');
+    // the panel's end just below the box, as in a short window
+    await box.evaluate((el) => { (el.closest('.panel__body') as HTMLElement).style.maxHeight = '300px'; });
+    await box.click();
+    await box.evaluate(async (el) => { await Promise.all(el.getAnimations().map((a) => a.finished)); const p = el.closest('.panel__body')!; p.scrollTop += el.getBoundingClientRect().bottom + 6 - p.getBoundingClientRect().bottom; });
+    await box.pressSequentially('@');
+    const menu = page.getByTestId('mention-menu');
+    await expect(menu).toBeVisible();
+    await expect.poll(() => menu.evaluate((m) => {
+      const r = m.getBoundingClientRect();
+      return [r.top + 5, r.bottom - 5].every((y) => m.contains(document.elementFromPoint(r.left + 5, y)));
+    })).toBe(true);
+
+    // ---- For me is kept over a reload; an answered thread stays in it, and leaves the count ----
+    await page.getByTestId('review-filter').click();
+    // also where the menu lies over the caret's comment card in the editor
+    await page.getByTestId('review-filter-mine').click({ timeout: 10_000 });
+    await expect(panel.locator('[data-comment-card]')).toHaveCount(6);
+    await page.reload();
+    await openSidebarTab(page, 'review');
+    await expect(panel.getByTestId('review-mine-note')).toContainText('Threads for you (1 waiting)');
+    await panel.getByTestId(`reply-${threads[0].id}`).fill('Yes, it is.');
+    await panel.getByTestId(`reply-send-${threads[0].id}`).click();
+    await expect(tab).toHaveAccessibleName('Comments, 9 open threads');
+    await expect(page.getByTestId('tab-review-count')).toHaveText('9');
+    await expect(panel.locator('[data-comment-card]')).toHaveCount(6);
+    // a link to a thread that is not for this person still shows it
+    await page.goto(`/p/${proj.id}?comment=${threads[8].id}`);
+    await expect(panel.getByTestId(`comment-${threads[8].id}`)).toBeVisible();
+    const listed = page.waitForResponse((r) => r.url().endsWith('/api/for-me'));
+    await page.goto('/');
+    await listed;
+    await expect(page.getByText('Who Asked').first()).toBeVisible();
+    await expect(rows).toHaveCount(0);
+  } finally {
+    await page.request.delete(`/api/projects/${proj.id}`);
+    await ada.ctx.close();
+    await bea.ctx.close();
+  }
+});
+
+/** The keys that follow a pick must land after the name however fast they come: anywhere else, the sentence reads as someone else's. */
+test('typing right after picking a name goes on behind it: in a new comment, a reply and a decision', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const bea = await signUp(browser, 'Bea Reviewer', '203.0.113.75');
+  const { page } = bea;
+  const proj = await (await page.request.post('/api/projects', { data: { name: 'Fast Hands', files: { 'main.tex': 'PLACEHOLDER words here.\n' } } })).json();
+  const url = `/api/projects/${proj.id}/comments`;
+  try {
+    const thread = await (await page.request.post(url, { data: { file: 'main.tex', anchor: { from: 0, to: 11, quote: 'PLACEHOLDER' }, body: 'Note' } })).json();
+    const decision = await (await page.request.post(url, { data: { branch: 'main', decision: { question: 'Which one?', options: [{ label: 'This' }, { label: 'That' }] } } })).json();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`/p/${proj.id}`);
+    await openSidebarTab(page, 'review');
+    // frames as slow as on a busy machine, once `late` is set
+    await page.evaluate(() => {
+      const raf = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (fn) => ((window as any).late ? window.setTimeout(() => raf(fn), 300) : raf(fn));
+    });
+    const menu = page.getByTestId('mention-menu');
+    const picks = async (box: import('@playwright/test').Locator) => {
+      // the box grows as it takes the caret, and the list may change sides with it
+      await box.focus();
+      await box.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)).then(() => {}));
+      for (const late of [false, true]) for (const how of ['mouse', 'Enter', 'Tab']) {
+        await page.evaluate((on) => { (window as any).late = on; }, late);
+        for (const [before, after] of [['', ''], ['Ask ', ' about it']]) {
+          await box.fill(before + after);
+          await box.evaluate((el: HTMLTextAreaElement, at) => el.setSelectionRange(at, at), before.length);
+          await page.keyboard.type('@Bea');
+          await expect(menu).toBeVisible();
+          if (how === 'mouse') {
+            const o = (await menu.getByTestId('mention-option').boundingBox())!;
+            await page.mouse.move(o.x + 10, o.y + o.height / 2);
+            await page.mouse.down();
+            await page.keyboard.type('I think so.'); // on its way before the button is even up
+            await page.mouse.up();
+          } else {
+            await page.keyboard.press(how);
+            await page.keyboard.type('I think so.');
+          }
+          if (late) await page.waitForTimeout(400);
+          await page.keyboard.type(' Yes');
+          await expect(box, `${how}, ${late ? 'late' : 'usual'} frames`).toHaveValue(`${before}@Bea Reviewer I think so. Yes${after}`);
+        }
+      }
+      await box.fill('');
+      await page.evaluate(() => { (window as any).late = false; });
+    };
+    const panel = page.getByTestId('review-panel');
+    await panel.getByTestId(`reply-${thread.id}`).click();
+    await picks(panel.getByTestId(`reply-${thread.id}`));
+    await panel.getByTestId(`decision-reply-${decision.id}`).click();
+    await page.keyboard.type('At once');
+    await expect(panel.getByTestId(`reply-${decision.id}`)).toHaveValue('At once');
+    await picks(panel.getByTestId(`reply-${decision.id}`));
+    const line = (await page.locator('.cm-line').first().boundingBox())!;
+    await page.mouse.dblclick(line.x + 30, line.y + line.height / 2);
+    await page.getByTestId('add-comment').click();
+    await expect(page.getByTestId('comment-body')).toBeFocused();
+    await picks(page.getByTestId('comment-body'));
+  } finally {
+    await page.request.delete(`/api/projects/${proj.id}`);
+    await bea.ctx.close();
+  }
+});

@@ -59,3 +59,12 @@ export function agentName(commits: Iterable<{ onBehalfOf?: string; client?: stri
   const agent = distinct((c) => c.client || 'Assistant').join(', ') || 'Assistant';
   return names.length ? `${agent} (for ${names.join(', ')})` : agent;
 }
+
+/** ". Ada and Ben made changes too": the people in the range besides `me`, for the end of the notice; '' when there are none. */
+export function peopleToo(people: string[] | undefined, me: string | undefined): string {
+  const others = (people ?? []).filter((n) => n !== me);
+  if (!others.length) return '';
+  const named = others.length > 3 ? [...others.slice(0, 2), `${others.length - 2} others`] : others;
+  const list = named.length > 1 ? `${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}` : named[0];
+  return `. ${list} made changes too`;
+}

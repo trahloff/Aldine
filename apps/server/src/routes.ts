@@ -1852,13 +1852,13 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
 
   // Open review threads that wait on the signed-in account, across its
   // projects: open decisions it may take, unless it asked itself or someone
-  // else was assigned who can take it, the most blocking first, then threads assigned to it or @mentioning it.
+  // else was assigned who can take it, the most blocking first, then threads assigned to it, or @mentioning it with no answer from it since.
   app.get('/api/for-me', async (req, reply) => {
     const user = reqUser(req);
     if (!auth.AUTH_ENABLED) return [];
     if (!user || user.guest) return reply.code(401).send({ error: 'Sign in required' });
     const metas = await store.listProjects();
-    const rows: Array<{ project: { id: string; name: string }; reason: 'decision' | 'assigned' | 'mentioned'; at: string; decision?: { question: string; waiting: string[] }; comment: { id: string; branch: string; file: string; quote: string; body: string; author: string; createdAt: string; assignee?: comments.Comment['assignee'] } }> = [];
+    const rows: Array<{ project: { id: string; name: string }; reason: 'decision' | 'assigned' | 'mentioned'; at: string; mentionedBy?: string; decision?: { question: string; waiting: string[] }; comment: { id: string; branch: string; file: string; quote: string; body: string; author: string; createdAt: string; assignee?: comments.Comment['assignee'] } }> = [];
     // A link member assigned a thread sees it before opening the project once.
     const mine = metas.filter((m) => !m.deletedAt && canAccess(m, user));
     const threads = new Map<string, comments.Comment[]>();
@@ -1876,12 +1876,13 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         const decision = isOpenDecision(c) && canEdit(m, user) && !protectedProjects.has(m.id)
           && (assigned || (decides && c.authorId !== user.id && (!c.assignee || !(await canDecide(m, c.assignee.id)))));
         if (decision) decisions.push(c);
-        const mention = [...(c.mentions?.includes(user.id) ? [c.createdAt] : []), ...c.replies.filter((r) => r.mentions?.includes(user.id)).map((r) => r.createdAt)].sort().pop();
+        const mention = comments.openMention(c, user.id);
         if (!decision && !assigned && !mention) continue;
         rows.push({
           project: { id: m.id, name: m.name },
           reason: decision ? 'decision' : assigned ? 'assigned' : 'mentioned',
-          at: decision ? c.createdAt : assigned ? c.assignee!.at : mention!,
+          at: decision ? c.createdAt : assigned ? c.assignee!.at : mention!.at,
+          ...(!decision && !assigned ? { mentionedBy: mention!.by } : {}),
           ...(c.decision ? { decision: { question: c.decision.question, waiting: c.decision.waiting ?? [] } } : {}),
           comment: { id: c.id, branch: c.branch, file: c.file, quote: (c.anchor.quote ?? '').slice(0, 200), body: c.body.slice(0, 300), author: c.author, createdAt: c.createdAt, ...(c.assignee ? { assignee: c.assignee } : {}) },
         });

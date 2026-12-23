@@ -236,6 +236,14 @@ export async function deleteComment(projectId: string, id: string, allow?: (c: C
   });
 }
 
+/** The latest mention of account `me` in the thread that `me` has not answered since; null when there is none. */
+export function openMention(c: Comment, me: string): { by: string; at: string } | null {
+  const said = [{ author: c.author, authorId: c.authorId, mentions: c.mentions, createdAt: c.createdAt }, ...c.replies];
+  const last = said.map((r) => r.authorId !== me && !!r.mentions?.includes(me)).lastIndexOf(true);
+  if (last < 0 || said.slice(last + 1).some((r) => r.authorId === me)) return null;
+  return { by: said[last].author, at: said[last].createdAt };
+}
+
 export async function getComment(projectId: string, id: string): Promise<Comment | null> {
   return (await db().loadComments(projectId)).find((c) => c.id === id) ?? null;
 }

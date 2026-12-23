@@ -12,6 +12,7 @@ import { yCollab, yUndoManagerKeymap, ySyncFacet, YRange } from 'y-codemirror.ne
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 import { api, localUser } from '../api';
 import { citeCompletionSource, refCompletionSource, keyCommandCompletionSource, latexPackageCompletions, latexCloseBrackets, keyBraceGuard, citeHoverTooltip, warmBib } from '../editor/latexExtras';
+import { noticeMargin } from '../editor/noticeMargin';
 import { findKeymap, findPanel, gotoLineTop, openFind, restoreFind, selectAllMatches } from '../editor/findPanel';
 import { formatChanges } from '../editor/formatChanges';
 import { wrapIndent } from '../editor/wrapIndent';
@@ -830,6 +831,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
             },
           }),
           findPanel(),
+          noticeMargin,
           // Tab-out (editor/tabOut) lasts until the text is used: CodeMirror's own two
           // seconds after an Escape are too short to hear the hint.
           Prec.lowest(keymap.of([{

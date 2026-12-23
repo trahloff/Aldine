@@ -89,7 +89,13 @@ test('an assistant asks, a person decides from Home, and the assistant reads the
     await expect(panel.locator('[data-comment-card]').first()).toHaveAttribute('data-comment-card', id);
     await expect(card.getByTestId(`decision-recommended-${id}`)).toHaveText('Recommended');
     await expect(card.getByTestId(`decide-${id}`)).toBeDisabled();
-    await expect(page.locator('[data-testid="tab-review"]')).toHaveAccessibleName('Comments, 2 open decisions');
+    await expect(card.getByTestId(`decide-${id}`)).toHaveAccessibleDescription(/^Not a vote: one person’s answer decides this for the project/);
+    // Reply opens a box that takes what is typed at once
+    await card.getByTestId(`decision-reply-${id}`).click();
+    await page.keyboard.type('Which one is safer?');
+    await expect(card.getByTestId(`reply-${id}`)).toHaveValue('Which one is safer?');
+    await card.getByTestId(`reply-${id}`).fill('');
+    await expect(page.locator('[data-testid="tab-review"]')).toHaveAccessibleName('Comments, 2 for you, 2 open decisions');
     if (SHOTS) {
       for (const theme of ['light', 'dark']) for (const width of [1440, 390]) {
         await page.evaluate((t) => localStorage.setItem('aldine.theme', t), theme);

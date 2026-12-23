@@ -254,6 +254,42 @@ test.describe('menus', () => {
 });
 
 test.describe('toasts', () => {
+  test('a notice that stays covers neither Problems nor the line being typed', async ({ page, request }) => {
+    const id = await createProject(request, 'Toast Typing');
+    try {
+      const body = Array.from({ length: 80 }, (_, i) => `Line ${i}.\n`).join('\n');
+      await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: `\\documentclass{article}\n\\begin{document}\nSee \\ref{nowhere}.\n\n${body}\n\\end{document}\n` } });
+      await page.setViewportSize({ width: 1024, height: 700 });
+      await openProject(page, id);
+      const notice = page.locator('.toast', { hasText: 'only on this server' });
+      await expect(notice).toBeVisible();
+      await notice.dispatchEvent('pointerover'); // held, so it outlasts a slow run
+      const problems = page.getByTestId('errors-panel');
+      await expect(problems).toBeVisible({ timeout: 60_000 });
+      const box = async (l: import('@playwright/test').Locator) => (await l.boundingBox())!;
+      const clear = async () => { const n = await box(notice); return n.y + n.height <= (await box(problems)).y; };
+      await expect.poll(clear).toBe(true);
+      await page.getByTestId('problems-toggle').click();
+      await expect(problems).toHaveAttribute('data-open', 'true');
+      await expect.poll(clear).toBe(true);
+      await page.getByTestId('problems-toggle').click();
+      await expect.poll(clear).toBe(true);
+
+      // the caret on the last line above Problems, under the notice
+      const scroller = page.locator('.cm-scroller').first();
+      const n = await box(notice);
+      const s = await box(scroller);
+      const at = await page.evaluate(([x, top, bottom]) => [...document.querySelectorAll('.cm-line')].map((l) => l.getBoundingClientRect()).filter((r) => r.top >= top && r.bottom <= bottom).map((r) => ({ x, y: r.top + r.height / 2 })).pop(), [s.x + 90, n.y - 4, s.y + s.height]);
+      await page.mouse.click(at!.x, at!.y);
+      await page.keyboard.type('typed');
+      await expect.poll(async () => {
+        const c = await box(page.locator('.cm-activeLine').first());
+        return c.y + c.height <= (await box(notice)).y;
+      }).toBe(true);
+      await expect(notice).toBeVisible();
+    } finally { await cleanup(request, id); }
+  });
+
   for (const size of [{ width: 1280, height: 720 }, { width: 1280, height: 510 }]) {
     test(`a notice and an open dialog never cover each other, at ${size.width} x ${size.height}`, async ({ page, request }) => {
       const id = await createProject(request, 'Toast Beside');

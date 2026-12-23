@@ -379,6 +379,8 @@ export interface AgentActivity {
   /** Every path those commits touched, over the whole scan (an older server leaves it out). */
   paths?: string[];
   truncated: boolean;
+  /** Who else changed files since the mark, by name (an older server leaves it out). */
+  people?: string[];
   /** An agent session is live on the branch right now (server-side, so a fresh page knows before awareness syncs). */
   sessionActive: boolean;
 }
@@ -423,6 +425,8 @@ export interface ForMeRow {
   project: { id: string; name: string };
   reason: 'decision' | 'assigned' | 'mentioned';
   at: string;
+  /** Who wrote the mention, for the reason 'mentioned'. */
+  mentionedBy?: string;
   decision?: { question: string; waiting: string[] };
   comment: { id: string; branch: string; file: string; quote: string; body: string; author: string; createdAt: string; assignee?: Assignee };
 }

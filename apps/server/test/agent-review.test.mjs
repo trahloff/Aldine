@@ -60,6 +60,7 @@ eq(a.fileCount, 1, 'one file touched');
 eq(a.commits[0].files, ['main.tex'], 'the commit names its file');
 eq(a.commits[0].message, 'Rewrite the opening line', 'the commit carries its message');
 check(a.since === null, 'no mark yet');
+eq(a.people, [], 'without a mark nobody is news');
 eq(a.head, await gitops.headCommit(id), 'head is the branch head');
 check(a.truncated === false, 'a single commit is not truncated');
 
@@ -83,6 +84,10 @@ const h2 = await commitAs('Claude', 'main.tex', 'Claude wrote this again.\n', 'R
 a = await activity();
 eq(a.commitCount, 1, 'the new Claude commit is reported');
 eq(a.commits.map((c) => c.hash), [h2], 'and only that one');
+eq(a.people, [], 'nobody else changed anything since');
+await commitAs('Cy Coauthor', 'notes.tex', 'Two people typed.\n', 'aldine: autosave\n\nCo-authored-by: Dee Typist <dee@example.com>');
+a = await activity();
+eq([a.commitCount, a.people], [1, ['Cy Coauthor', 'Dee Typist']], 'the people who worked in the same time are named, those of one autosave too');
 
 // ---- (5) the mark is per user: someone new starts at their first open ----
 const bob = await auth.register('bob@example.com', 'password123', 'Bob');
