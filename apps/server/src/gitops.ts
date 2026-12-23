@@ -5,7 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { projectsDir } from './config.js';
-import { repoDir, branchDir, git, readMeta, removeTree, trackedThoughIgnored } from './store.js';
+import { repoDir, branchDir, git, readMeta, removeTree, trackedThoughIgnored, BranchGoneError } from './store.js';
 import { spawn } from 'node:child_process';
 import { BRANCH_RE, isHiddenPath } from './util.js';
 import { noteStorageChanged } from './storage.js';
@@ -101,11 +101,19 @@ export async function createBranch(id: string, name: string, from = 'main'): Pro
   });
 }
 
-/** Whether `name` is a local branch (refs/heads/<name>), not a tag, a remote ref or a commit. */
+/** Whether `name` is a local branch (refs/heads/<name>), not a tag, a remote ref or a commit.
+ *  Throws when git cannot tell: callers take false as "deleted", or even as "pushed". */
 export async function isBranch(id: string, name: string): Promise<boolean> {
   if (!BRANCH_RE.test(name) || name.includes('..')) return false;
-  return gitPlumb(repoDir(id), ['show-ref', '--verify', '--quiet', `refs/heads/${name}`]).then(() => true, () => false);
+  return gitPlumb(repoDir(id), ['show-ref', '--verify', '--quiet', `refs/heads/${name}`]).then(() => true, (err) => {
+    if ((err as { exitCode?: unknown }).exitCode === 1) return false;
+    throw err;
+  });
 }
+
+/** What to throw when git refused to use the branch: that it is gone only if git says so. */
+const branchFailure = (id: string, name: string, err: unknown): Promise<unknown> =>
+  isBranch(id, name).then((there) => (there ? err : new BranchGoneError(name)), () => err);
 
 /**
  * Checkpoints on `name` that main does not have, newest first message
@@ -115,6 +123,7 @@ export async function isBranch(id: string, name: string): Promise<boolean> {
 export async function unmergedCommits(id: string, name: string): Promise<{ count: number; newest: string | null }> {
   if (!BRANCH_RE.test(name) || name.includes('..')) throw new Error('bad branch name');
   const g = git(repoDir(id));
+  if (!(await isBranch(id, name))) throw new BranchGoneError(name);
   const count = Number((await g.raw(['rev-list', '--count', `main..${name}`])).trim()) || 0;
   if (!count) return { count: 0, newest: null };
   const newest = (await g.raw(['log', '-1', '--format=%s', name])).trim() || null;
@@ -136,7 +145,8 @@ export async function deleteBranchHeld(id: string, name: string): Promise<void> 
   // registered, which makes `branch -D` refuse a checked-out branch.
   await removeTree(dir);
   await g.raw(['worktree', 'prune']);
-  await g.raw(['branch', '-D', name]);
+  try { await g.raw(['branch', '-D', name]); }
+  catch (err) { throw await branchFailure(id, name, err); }
   // A deleted branch must not keep a stale attribution: nothing can commit
   // under it, and a later branch of the same name would inherit it.
   pendingAttributed.delete(attributionKey(id, name));
@@ -149,7 +159,8 @@ export async function ensureWorktree(id: string, name: string): Promise<string> 
   if (name === 'main' || fs.existsSync(dir)) return dir;
   const g = git(repoDir(id));
   fs.mkdirSync(path.dirname(dir), { recursive: true });
-  await g.raw(['worktree', 'add', dir, name]);
+  try { await g.raw(['worktree', 'add', dir, name]); }
+  catch (err) { throw await branchFailure(id, name, err); }
   noteStorageChanged(id);
   return dir;
 }
@@ -486,7 +497,8 @@ function gitPlumb(dir: string, args: string[], opts: { input?: string | Buffer; 
   return new Promise((resolve, reject) => {
     try { assertGitSafe(dir); } catch (err) { reject(err); return; }
     const child = execFile('git', [...gitHardeningArgs(), ...args], { cwd: dir, env: { ...process.env, ...opts.env }, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
-      if (err) reject(new Error(`git ${args[0]} failed: ${String(stderr || err.message).trim()}`));
+      // `exitCode` is a string (ENOENT) or null when git did not run to its end
+      if (err) reject(Object.assign(new Error(`git ${args[0]} failed: ${String(stderr || err.message).trim()}`), { exitCode: err.code }));
       else resolve(stdout);
     });
     // git may exit before it has read its input (most of the plumbing here

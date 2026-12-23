@@ -48,6 +48,8 @@ interface Props {
   /** The document whose PDF is shown when it is not the main one; a change empties the pane as well. */
   document?: string | null;
   status: 'idle' | 'compiling' | 'ok' | 'error';
+  /** The typeset has not begun: new commits are coming into the project. */
+  waiting?: boolean;
   zoom?: number; // multiplier on fit-width (1 = fit width)
   /** Whether the failed compile produced actual parsed errors — gates the "fix the errors" copy. */
   hasErrors?: boolean;
@@ -479,7 +481,9 @@ function stretch(info: PageInfo[], ratio: number) {
 /** CSS pixels per PDF point of a page as it is sized now, stretched or not. */
 const shownScale = (info: PageInfo) => info.el.offsetHeight / info.view.height;
 
-const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, branch, document: shownDocument = null, status, zoom = 1, hasErrors = false, errorCount = 0, onTypeset, onFirstError, onShowLog, onFit, stale = false, staleNote, notice, ready = true, hasTex = true, onFirstOpen, onInverse, onShowErrors, pages, onZoom, darkPage = false, outlineOpen = false, closeOutlineOnNavigate = false, onOutlineClose, onOutlineAvailable }, ref) {
+const WAITING = 'Waiting for new commits before typesetting…';
+
+const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, branch, document: shownDocument = null, status, waiting = false, zoom = 1, hasErrors = false, errorCount = 0, onTypeset, onFirstError, onShowLog, onFit, stale = false, staleNote, notice, ready = true, hasTex = true, onFirstOpen, onInverse, onShowErrors, pages, onZoom, darkPage = false, outlineOpen = false, closeOutlineOnNavigate = false, onOutlineClose, onOutlineAvailable }, ref) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const typesetKeys = useShortcutLabel('typeset');
   const innerRef = useRef<HTMLDivElement>(null);
@@ -1201,14 +1205,16 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
         data-testid="pdf-pane"
         onKeyDown={onLinkKeys}
       >
-        {stale && rendered && (
+        {waiting && rendered ? (
+          <div className="pdf-stale" role="status" data-testid="pdf-waiting">{WAITING}</div>
+        ) : stale && rendered && (
           <div className="pdf-stale" data-testid="pdf-stale">{staleNote ?? 'Preview is from the last successful typeset'}</div>
         )}
         <div className="pdf-pane__inner" ref={innerRef} onClick={handleClick} onDoubleClick={handleDblClick} title={onInverse ? 'Double-click to jump to source' : undefined} />
         {!rendered && (() => {
           const errorsTitle = errorCount > 0 ? `Typesetting stopped on ${errorCount} error${errorCount === 1 ? '' : 's'}` : 'Typesetting stopped on errors';
           return status === 'compiling' ? (
-            <EmptyState busy title="Typesetting your document…" />
+            <EmptyState busy title={waiting ? WAITING : 'Typesetting your document…'} />
           ) : pdfUrl && failedUrl === pdfUrl ? (
             <EmptyState
               alert

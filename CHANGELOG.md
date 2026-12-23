@@ -95,6 +95,12 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   comment's card in the editor no longer lies over an open menu.
 - The notice about an assistant's edits **while you were away** also names the
   people who changed the project in that time.
+- Stop also works while a typeset waits for new commits from the git host: it
+  ends at once and does not start later. During the wait the preview says
+  "Waiting for new commits before typesetting…". A typeset that waits
+  for 50 seconds gives up and says so.
+- Uploading to, or changing, a branch that someone deleted meanwhile says that
+  the branch no longer exists, not "fatal: invalid reference".
 - A notice no longer lies over the buttons of an open dialog. While a dialog is
   open, notices are at the top of the window and the dialog makes room for them.
 - Accepting a suggestion changes the text it was made on, or nothing. When the

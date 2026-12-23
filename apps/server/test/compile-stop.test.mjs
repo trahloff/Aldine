@@ -8,6 +8,8 @@
  *   shown, the previous one stays with pdfStale.
  * - A compiler that does not answer is a 503 with a sentence, not "fetch
  *   failed".
+ * - A typeset that waits for a pull says so on the signal document (`w`), ends
+ *   at once when it is stopped or has waited too long, and never starts after.
  * - Every finished run is announced on the branch's signal document: an
  *   agent's as `td`, anyone else's as `r`.
  *
@@ -67,7 +69,8 @@ await initDb();
 const { registerRoutes } = await import('../src/routes.ts');
 const store = await import('../src/store.ts');
 const collab = await import('../src/collab.ts');
-const { compileProject, stopTypeset, CompilerUnavailableError } = await import('../src/compile.ts');
+const { compileProject, stopTypeset, typesetRequest, _setPullWait, CompilerUnavailableError } = await import('../src/compile.ts');
+const { beginRewrite } = await import('../src/rewriting.ts');
 
 const app = Fastify({ logger: false });
 await registerRoutes(app);
@@ -145,6 +148,52 @@ try {
   await compileProject(p.id, 'main', { agent: true });
   check(stamp('td') > tdBefore, 'an agent run ends with td');
   eq(stamp('r'), rBefore, 'and no r');
+
+  // ---- typesets that wait for a pull ----
+  await store.writeFile(p.id, 'main', 'letter.tex', doc);
+  const post = (url, payload) => app.inject({ method: 'POST', url: `/api/projects/${p.id}${url}`, payload });
+  const soon = (promise, what) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error(`${what} waited for the pull`)), 3_000))]);
+  for (const [name, payload] of [['the main document', {}], ['another document', { rootFile: 'letter.tex' }]]) {
+    const sent = compiles.length;
+    const pulled = beginRewrite(p.id, 'main');
+    try {
+      const waits = [post('/compile', { branch: 'main', ...payload }), post('/compile', { branch: 'main', ...payload })];
+      await until(() => stamp('w') > 0, 'the wait to be announced');
+      eq((await soon(app.inject({ method: 'GET', url: `/api/projects/${p.id}/compile-status?branch=main` }), 'the status')).statusCode, 200, 'the status answers during the wait');
+      eq((await soon(post('/compile/stop', { branch: 'main' }), 'the stop')).statusCode, 200, `a stop is taken during the wait (${name})`);
+      for (const w of waits) eq((await soon(w, 'a stopped typeset')).json().stopped, true, `the waiting typeset ends at once (${name})`);
+      eq(stamp('w'), 0, 'nothing is shown as waiting any more');
+    } finally { pulled(); }
+    await new Promise((r) => setTimeout(r, 200));
+    eq(compiles.length, sent, `and does not start once the commits are in (${name})`);
+  }
+  {
+    const pulled = beginRewrite(p.id, 'main');
+    queue.push({ ...good });
+    const waits = post('/compile', { branch: 'main' });
+    await until(() => stamp('w') > 0, 'the wait to be announced');
+    pulled();
+    eq((await waits).json().ok, true, 'one nobody stopped runs once the commits are in');
+    eq(stamp('w'), 0, 'and no longer waits');
+  }
+  {
+    const sent = compiles.length;
+    _setPullWait(100);
+    const pulled = beginRewrite(p.id, 'main');
+    let late;
+    try { late = await soon(post('/compile', { branch: 'main' }), 'the time limit'); } finally { pulled(); _setPullWait(50_000); }
+    eq(late.statusCode, 503, 'a typeset waits only so long');
+    check(/not typeset/.test(late.json().error), `and says it did not run (got ${late.json().error})`);
+    await new Promise((r) => setTimeout(r, 100));
+    eq(compiles.length, sent, 'nor does it afterwards');
+  }
+  {
+    const sent = compiles.length;
+    const request = typesetRequest();
+    await stopTypeset(p.id, 'main');
+    eq((await compileProject(p.id, 'main', { request })).stopped, true, 'a stop during a tool call\'s checks counts');
+    eq(compiles.length, sent, 'it never reaches the compiler');
+  }
 
   // ---- a compiler that does not answer ----
   answer = 'proxy-error';
