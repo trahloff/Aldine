@@ -82,7 +82,10 @@ async function post(route: string, body: unknown): Promise<Record<string, any>> 
  * names to anything the compiler can read, and TeX's read restrictions do
  * not bind it. Names resolve against the main file's folder, as TeX's do,
  * with .tex added when the bare name is no file; one the version lacks, a
- * commented-out one, and a file that includes itself stay as written.
+ * commented-out one, and a file that includes itself stay as written. As in
+ * TeX, a file ends at an \\endinput on a line of its own, and its last line
+ * ends even without a line break: a comment there must not swallow what
+ * follows the \\input.
  */
 export function flatten(files: Record<string, Buffer>, root: string, maxDepth = 20): string {
   const rootDir = path.posix.dirname(root);
@@ -92,7 +95,13 @@ export function flatten(files: Record<string, Buffer>, root: string, maxDepth = 
     if (/\.tex$/i.test(rel) || !files[`${rel}.tex`]) return files[rel] ? rel : null;
     return `${rel}.tex`;
   };
-  const expand = (rel: string, seen: string[]): string => files[rel].toString('utf8').split('\n').map((line) => {
+  const read = (rel: string): string => {
+    const lines = files[rel].toString('utf8').split('\n');
+    const stop = lines.findIndex((l) => /^\s*\\endinput(?![A-Za-z@])\s*(%.*)?$/.test(l));
+    const kept = (stop < 0 ? lines : lines.slice(0, stop)).join('\n');
+    return /(^|[^\\])(\\\\)*%[^\n]*$/.test(kept) ? `${kept}\n` : kept;
+  };
+  const expand = (rel: string, seen: string[]): string => read(rel).split('\n').map((line) => {
     const pct = /(^|[^\\])(\\\\)*%/.exec(line);
     const code = pct ? line.slice(0, pct.index + pct[0].length - 1) : line;
     const rest = line.slice(code.length);

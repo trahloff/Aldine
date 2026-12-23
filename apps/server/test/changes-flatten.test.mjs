@@ -19,4 +19,6 @@ eq(flatten(v({ 'main.tex': '\\includegraphics{a}\\inputminted{x}{a}', 'a.tex': '
 
 eq(markedName('main', () => false), 'main-changes.tex', 'the marked-up file');
 eq(markedName('main', (n) => n === 'main-changes.tex'), 'main-changes-1.tex', 'a name the project uses is skipped');
+eq(flatten(v({ 'main.tex': '\\ifextra\\input{a}\\fi\nZ', 'a.tex': 'A % the last line, without a line break' }), 'main.tex'), '\\ifextra' + 'A % the last line, without a line break\n\\fi\nZ', 'a comment that ends the file does not swallow what follows the \\input');
+eq(flatten(v({ 'main.tex': '\\input{a}\nZ', 'a.tex': 'A\n\\endinput % rest is kept for later\nold' }), 'main.tex'), 'A\nZ', 'an \\endinput ends its own file, not the document');
 console.log('changes-flatten: ok');

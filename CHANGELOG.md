@@ -79,6 +79,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   that commits by hand, a file with uncommitted changes waits for your Pull.
 
 ### Fixed
+- Typeset changes since a version reads included files as TeX does: a comment
+  on the last line of a file without a final line break no longer swallows
+  what follows, and `\endinput` ends that file instead of the document.
 - Download for submission removes a `\todo` that the paper defines itself with
   all its arguments. With `\todo{who}{what}` it took only the first, and the
   note itself was printed in the paper.
