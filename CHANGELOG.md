@@ -121,6 +121,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   no longer mixes old and new files.
 - A document that reads an .aux file it writes itself (`\jobname-x.aux`) through
   `\externaldocument` is no longer told that a file is gone.
+- With several servers, a consent given to an assistant no longer connects it
+  after the password was changed through another server. It could for up to ten
+  minutes. Signing out before the assistant has connected ends the consent too.
 - Uploading to, or changing, a branch that someone deleted meanwhile says that
   the branch no longer exists, not "fatal: invalid reference".
 - A notice no longer lies over the buttons of an open dialog. While a dialog is

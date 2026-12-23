@@ -24,6 +24,10 @@ export interface CodeGrant {
   scope: string;
   userId: string;
   projectIds: string[] | null;
+  /** The browser session that consented. A new password or a disabled account
+   *  ends it in the store every server shares, and this code with it: the
+   *  server that did so cannot drop codes another one holds. */
+  session?: string;
 }
 
 interface CodeEntry extends CodeGrant {

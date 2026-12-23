@@ -97,7 +97,8 @@ export async function exchangeCode(issuer: string, p: Params): Promise<TokenResp
   // Every binding is checked AFTER the code is burned: one wrong parameter
   // costs the client its code (it restarts the flow), never a second try.
   const bound = g.clientId === clientId && g.redirectUri === redirectUri && pkceMatches(verifier, g.codeChallenge);
-  if (!bound || !(await accountActive(g.userId))) throw new OAuthError('invalid_grant', 'The authorization code is invalid or has expired');
+  const consentStands = async () => g.session === undefined || (await auth.verifyToken(g.session)) !== null;
+  if (!bound || !(await accountActive(g.userId)) || !(await consentStands())) throw new OAuthError('invalid_grant', 'The authorization code is invalid or has expired');
   const family = crypto.randomBytes(12).toString('base64url');
   const res = await mint({ userId: g.userId, clientId: g.clientId, clientName: g.clientName, projectIds: g.projectIds, family });
   if (hit.markUsed(family)) {
@@ -106,10 +107,12 @@ export async function exchangeCode(issuer: string, p: Params): Promise<TokenResp
     await revokeFamily(family);
     throw new OAuthError('invalid_grant', 'The authorization code is invalid or has expired');
   }
-  if (clientRemovedSince(g.clientId, started) || userRevokedSince(g.userId, revoked)) {
+  if (clientRemovedSince(g.clientId, started) || userRevokedSince(g.userId, revoked) || !(await consentStands())) {
     // An administrator removed the client, or the account got a new password,
     // while this exchange was minting: the revocation ran before the family
-    // had a refresh token to find.
+    // had a refresh token to find. The session tells of a new password set
+    // through another server: sessions end before credentials are revoked, so
+    // one that is still there means that the revocation will find this family.
     await revokeFamily(family);
     throw new OAuthError('invalid_grant', 'The authorization code is invalid or has expired');
   }
