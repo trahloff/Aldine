@@ -189,6 +189,18 @@ try {
   }
   {
     const sent = compiles.length;
+    _setPullWait(1500);
+    const pulled = beginRewrite(p.id, 'main');
+    const from = Date.now();
+    let took;
+    try {
+      took = await Promise.all([1, 2, 3, 4].map(() => compileProject(p.id, 'main').then(() => { throw new Error('typeset during a pull'); }, (err) => { eq(err.statusCode, 503, 'none is typeset'); return Date.now() - from; })));
+    } finally { pulled(); _setPullWait(50_000); }
+    check(Math.max(...took) < 2 * 1500, `typesets queued behind one another wait for the same commits once, not each in turn (${took})`);
+    eq(compiles.length, sent, 'and none reached the compiler');
+  }
+  {
+    const sent = compiles.length;
     const request = typesetRequest();
     await stopTypeset(p.id, 'main');
     eq((await compileProject(p.id, 'main', { request })).stopped, true, 'a stop during a tool call\'s checks counts');

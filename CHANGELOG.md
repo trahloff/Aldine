@@ -115,6 +115,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   ends at once and does not start later. During the wait the preview says
   "Waiting for new commits before typesetting…". A typeset that waits
   for 50 seconds gives up and says so.
+- When new commits take long to come in, typesets asked for meanwhile no longer
+  wait 50 seconds one after the other: they give up together.
 - Uploading to, or changing, a branch that someone deleted meanwhile says that
   the branch no longer exists, not "fatal: invalid reference".
 - A notice no longer lies over the buttons of an open dialog. While a dialog is

@@ -4,7 +4,7 @@ import { config } from './config.js';
 import { branchDir, readFile, readMeta, updateMeta, type ProjectMeta } from './store.js';
 import { detectRoot, isDocument, refusedRootCandidate } from './root.js';
 import { invalidRootFile, isHiddenPath } from './util.js';
-import { betweenRewrites, branchesSettled, FilesBusyError, rewriting } from './rewriting.js';
+import { betweenRewrites, branchesSettled, FilesBusyError, rewriting, rewritingSince } from './rewriting.js';
 import { externalDocuments, MAX_EXTERNAL_DOCUMENTS } from './externaldocs.js';
 import { changedSinceRun, documentsRead, labelsHash, readsOldLabels } from './auxfiles.js';
 import { ensureWorktree, branchHeadTime } from './gitops.js';
@@ -216,7 +216,9 @@ async function untilStopped<T>(projectId: string, branch: string, request: numbe
 }
 
 /** Shorter than the minute a proxy commonly waits for an answer. Ending the
- *  wait is safe: the typeset is refused, never started on half of a pull. */
+ *  wait is safe: the typeset is refused, never started on half of a pull.
+ *  Counted from when the request came or the pull began, whichever was later:
+ *  typesets queued one behind the other would each wait it out in turn. */
 let pullWaitMs = 50_000;
 export function _setPullWait(ms: number): void { pullWaitMs = ms; }
 /** A pull is mostly over before anyone could read that it is waited for. */
@@ -224,13 +226,14 @@ const SHOW_WAIT_AFTER_MS = 500;
 
 /** Runs `fn` in one tick between pulls (rewriting.betweenRewrites); false when
  *  the request was stopped first, and `fn` never runs then. */
-async function betweenPulls(projectId: string, branch: string, request: number, fn: () => void): Promise<boolean> {
-  if (rewriting(projectId)) {
+async function betweenPulls(projectId: string, branch: string, { request, askedAt }: Pick<Run, 'request' | 'askedAt'>, fn: () => void): Promise<boolean> {
+  const since = rewritingSince(projectId);
+  if (since !== null) {
     let shown = false;
     let late = false;
     const show = setTimeout(() => { shown = true; signalTypesetWaiting(projectId, branch, 1); }, SHOW_WAIT_AFTER_MS);
     let giveUp: NodeJS.Timeout | undefined;
-    const limit = new Promise<void>((r) => { giveUp = setTimeout(() => { late = true; r(); }, pullWaitMs); });
+    const limit = new Promise<void>((r) => { giveUp = setTimeout(() => { late = true; r(); }, Math.max(0, Math.max(since, askedAt) + pullWaitMs - Date.now())); });
     try {
       while (rewriting(projectId) && !late && !wasStopped(projectId, branch, request)) {
         await untilStopped(projectId, branch, request, Promise.race([branchesSettled(projectId), limit]));
@@ -323,8 +326,9 @@ export function compileProject(projectId: string, branch: string, opts: { agent?
   if (closedBranches.has(key)) return Promise.reject(new Error('This branch is being deleted'));
   const prev = compileChain.get(key) || Promise.resolve();
   const request = opts.request ?? typesetRequest();
+  const askedAt = Date.now();
   const result = prev.catch(() => undefined).then(() => {
-    const run: Run = { agent: !!opts.agent, draft: !opts.clean && !!opts.draft, clean: !!opts.clean, request, root: null };
+    const run: Run = { agent: !!opts.agent, draft: !opts.clean && !!opts.draft, clean: !!opts.clean, request, askedAt, root: null };
     return opts.rootFile === undefined ? runCompile(projectId, branch, run) : runDocument(projectId, branch, opts.rootFile, run);
   });
   // The chain tail must never reject (would surface as an unhandled rejection);
@@ -429,6 +433,8 @@ export function compileStatus(projectId: string, branch: string, rootFile?: stri
 
 interface Run {
   agent: boolean; draft: boolean; clean: boolean; request: number;
+  /** When the request came. */
+  askedAt: number;
   /** The document to typeset, or null for the main one. */
   root: string | null;
   /** One of several runs of a request, which announces them together. */
@@ -477,7 +483,7 @@ const TYPESET_FIRST_MS = 90_000;
 async function runDocument(projectId: string, branch: string, rootFile: string, run: Run): Promise<CompileResult> {
   const main = (await readMeta(projectId)).rootFile;
   if (rootFile === main) return runCompile(projectId, branch, run);
-  if (!(await betweenPulls(projectId, branch, run.request, () => {}))) return runCompile(projectId, branch, { ...run, root: rootFile });
+  if (!(await betweenPulls(projectId, branch, run, () => {}))) return runCompile(projectId, branch, { ...run, root: rootFile });
   const problem = await documentProblem(projectId, branch, rootFile);
   if (problem) throw new Error(problem);
 
@@ -513,7 +519,7 @@ async function runDocument(projectId: string, branch: string, rootFile: string, 
       if (result && !ran) return result;
       result = await runCompile(projectId, branch, own
         ? { ...run, clean: run.clean && !result, root: doc, silent: true, spentMs }
-        : { agent: run.agent, draft: false, clean: false, request: run.request, root: doc === main ? null : doc, silent: true, spentMs });
+        : { agent: run.agent, draft: false, clean: false, request: run.request, askedAt: run.askedAt, root: doc === main ? null : doc, silent: true, spentMs });
       spentMs += result.durationMs;
       if (result.stopped) return result;
       reads = await typesettable(result.log);
@@ -620,12 +626,12 @@ async function runCompile(projectId: string, branch: string, run: Run): Promise<
   }
 }
 
-async function runCompileInner(projectId: string, branch: string, { draft, clean, request, root, spentMs = 0 }: Run, agentSignals: boolean): Promise<CompileResult> {
+async function runCompileInner(projectId: string, branch: string, { draft, clean, request, askedAt, root, spentMs = 0 }: Run, agentSignals: boolean): Promise<CompileResult> {
   const key = runKey(projectId, branch, root);
   const meta: ProjectMeta = await readMeta(projectId);
   await ensureWorktree(projectId, branch);
   // A run that waited for the one before starts long after its request was let in.
-  const free = await betweenPulls(projectId, branch, request, () => { flushBranchDocs(projectId, branch); });
+  const free = await betweenPulls(projectId, branch, { request, askedAt }, () => { flushBranchDocs(projectId, branch); });
   // After the flush, never before: the signal tells clients this run already
   // contains every edit they have seen, which is what makes them cancel their
   // own pending typeset.
