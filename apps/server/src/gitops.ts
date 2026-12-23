@@ -156,8 +156,9 @@ export async function deleteBranchHeld(id: string, name: string): Promise<void> 
   const g = git(repoDir(id));
   const dir = branchDir(id, name);
   // Whoever opens the branch meanwhile waits, and is then told that it is gone.
-  // The branch goes last: ended in between, the server finds a branch without a
-  // folder, never a folder of no branch, which would be served and saved.
+  // The branch goes last: a folder of no branch would be served and saved. That
+  // does not cover a server and git killed while the folder is being emptied:
+  // what is left of it is served, and the next autosave records the rest as deleted.
   await onFolder(dir, async () => {
     try { await g.raw(['worktree', 'remove', '--force', dir]); } catch { /* worktree may be gone */ }
     // `worktree remove` gives up on a directory that gains a file while it is
