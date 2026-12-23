@@ -453,7 +453,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const [changesOpen, setChangesOpen] = useState(false);
   /** The response letter just written: the Revision panel opens on it. */
   const [newLetter, setNewLetter] = useState<string | null>(null);
-  const { authEnabled, user, admin, setUser, guest, setGuest, mcpSync, mcpEnabled, runner, tourOn } = useAuth();
+  const { authEnabled, user, admin, setUser, guest, setGuest, mcpSync, mcpEnabled, runner, tourOn, sendsEmail, publicUrl } = useAuth();
   // A guest (no account, here on a share link) never typesets: they see
   // the PDF the others typeset. A ref, for the typeset callbacks.
   const asGuest = authEnabled && !user && guest?.projectId === id;
@@ -1955,6 +1955,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     commentDrafts.current.delete(draftKey);
     setComposing(null);
     setTab('review');
+    // Without the list on screen nothing else shows that the comment was taken.
+    if (sidebarNow.current.hidden) toast('Comment added. Everyone in this project can see it.', 'ok', { label: 'Show', testId: 'comment-added-show', onClick: () => setSidebar(false) });
     await loadComments();
     bumpComments();
   }, [composing, id, branch, activeFile, draftKey, identity, loadComments, bumpComments, toast]);
@@ -2131,8 +2133,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (!c) { toast('That comment is no longer on this branch: it was deleted, or its branch is gone.', 'info'); return; }
     setLinkedComment(c.id);
     openCommentInReview(c.id);
-    // On a phone the text would cover the card, which is what a link to a decision is for.
-    if (c.decision && window.matchMedia(PHONE).matches) return;
+    // On a phone the text would cover the card, which is what the link is for.
+    if (window.matchMedia(PHONE).matches) return;
     revealComment(c, true);
   }, [commentsLoad, comments, files.length, filesFor]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -3303,7 +3305,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             <button className="btn btn--ghost toolbar__wide" onClick={() => setShareOpen(true)} data-testid="share-project" data-tip={canManageSharing ? 'Invite people and share links' : 'Who can share this project'}>Share</button>
             <button className="btn btn--ghost btn--icon toolbar__wide" onClick={() => setSettingsOpen(true)} aria-label="Project settings" data-testid="project-settings-open" data-tip="Project settings: compiler, main document, TeX Live"><IconGear /></button>
             {!noComments && (
-              <button className="btn btn--ghost btn--icon toolbar__wide" onClick={startComment} aria-label="Comment" data-testid="add-comment" {...tip('Comment on the selected text', chordFor('comment'))}>
+              <button className="btn btn--ghost btn--icon toolbar__wide" onClick={startComment} aria-label="Comment" data-testid="add-comment" {...tip('Comment on the words selected in the text or the PDF', chordFor('comment'))}>
                 <IconComment />
               </button>
             )}
@@ -3406,7 +3408,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         <div className="showcase-note" role="status" data-testid="view-only-note">
           <span className="showcase-note__text">{project.role === 'view'
             ? <>You can view this project. To comment or edit, ask {project.ownerName || 'its owner'} for access.</>
-            : <>You can review this project: comment on it and suggest changes. To edit it, ask {project.ownerName || 'its owner'} for edit access.</>}</span>
+            : <>You can review this project: comment on it and suggest changes.{phone ? '' : ' Select words in the text or in the PDF, then choose Comment.'} To edit the text, ask {project.ownerName || 'its owner'} for edit access.</>}</span>
         </div>
       )}
 
@@ -4322,7 +4324,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 
       {composing && (
         <CommentComposer quote={composing.quote} draft={commentDrafts.current.get(draftKey)} onSubmit={submitComment} onClose={() => setComposing(null)}
-          onCancel={() => { commentDrafts.current.delete(draftKey); setComposing(null); }} people={people}
+          onCancel={() => { commentDrafts.current.delete(draftKey); setComposing(null); }} people={people} mails={sendsEmail && !!publicUrl}
           {...(asGuest ? {} : { onAskDecision: () => { setAsking({ on: activeFile ? { file: activeFile, anchor: composing } : null }); setComposing(null); } })} />
       )}
       {asking && <DecisionComposer quote={asking.on?.anchor.quote ?? null} onSubmit={submitDecision} onClose={() => setAsking(null)} />}

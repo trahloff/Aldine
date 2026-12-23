@@ -114,7 +114,7 @@ export const STOPS: readonly TourStop[] = [
   {
     id: 'comments', part: 'editor', since: 1, guest: true,
     title: 'Comments and suggestions',
-    text: 'Select text and press {comment} to comment on it. Comments and suggested changes are listed in the Comments panel of the sidebar.',
+    text: 'Select words in the text or the PDF and press {comment} to comment on them. Comments and suggested changes are listed in the Comments panel of the sidebar.',
     when: (c) => !!c.canComment,
     desktop: () => [{ testId: 'add-comment' }, { testId: 'tab-review', tab: 'review' }],
   },

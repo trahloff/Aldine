@@ -25,7 +25,7 @@ export interface CommentDraft { body: string; suggestion?: string }
 /** Inline composer for a new review comment (replaces the old window.prompt flow).
  *  `onSubmit` settles once the comment is saved; when it rejects, the
  *  composer stays open with the text, for another try. */
-export default function CommentComposer({ quote, draft, onSubmit, onClose, onCancel = onClose, onAskDecision, people = [] }: {
+export default function CommentComposer({ quote, draft, onSubmit, onClose, onCancel = onClose, onAskDecision, people = [], mails = false }: {
   quote: string;
   /** Starts from what was written for a selection that changed before it was sent. */
   draft?: CommentDraft;
@@ -37,6 +37,8 @@ export default function CommentComposer({ quote, draft, onSubmit, onClose, onCan
   onAskDecision?(): void;
   /** Who @ offers: the project's people (none without accounts). */
   people?: Person[];
+  /** A mention also goes out by email. */
+  mails?: boolean;
 }) {
   const [body, setBody] = useState(draft?.body ?? '');
   const [suggesting, setSuggesting] = useState(draft?.suggestion !== undefined);
@@ -79,6 +81,7 @@ export default function CommentComposer({ quote, draft, onSubmit, onClose, onCan
           onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') submit(); if (e.key === 'Escape') onClose(); }}
         />
         <LengthNote length={body.trim().length} testId="comment-count" />
+        {people.length > 0 && <p className="composer__count" data-testid="comment-reach">Everyone in this project can see it. {mails ? 'Someone you @mention also gets an email.' : 'Someone you @mention also finds it on their Home.'}</p>}
 
         {suggesting ? (
           <div className="composer__suggestion">
