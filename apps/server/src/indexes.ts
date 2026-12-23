@@ -18,7 +18,8 @@ const bibIndexCache = new Map<string, { v: number; entries: BibEntry[] }>();
 const labelIndexCache = new Map<string, { v: number; labels: LabelEntry[] }>();
 const wordCountCache = new Map<string, { v: number; body: WordCount }>();
 
-export interface LabelEntry { label: string; file: string }
+/** `line`: a \linelabel, whose reference is a line number and not a section's or figure's. */
+export interface LabelEntry { label: string; file: string; line?: true }
 export interface WordCount { rootFile: string; total: number; files: Record<string, number> }
 
 function versionKey(projectId: string, branch: string): { key: string; v: number } {
@@ -47,13 +48,14 @@ export function labelIndex(projectId: string, branch: string): LabelEntry[] {
   const hit = labelIndexCache.get(key);
   if (hit && hit.v === v) return hit.labels;
   const labels: LabelEntry[] = [];
-  const re = /\\label\{([^}]+)\}/g;
+  // A label behind a % is none.
+  const re = /\\(line)?label(?<!(?<!\\)%.*)\{([^}]+)\}/g;
   for (const f of store.listFiles(projectId, branch)) {
     if (f.type !== 'file' || !f.path.endsWith('.tex')) continue;
     try {
       const text = store.readFile(projectId, branch, f.path).toString('utf8');
       let m: RegExpExecArray | null;
-      while ((m = re.exec(text))) labels.push({ label: m[1], file: f.path });
+      while ((m = re.exec(text))) labels.push({ label: m[2], file: f.path, ...(m[1] ? { line: true as const } : {}) });
     } catch { /* skip */ }
   }
   labelIndexCache.set(key, { v, labels });

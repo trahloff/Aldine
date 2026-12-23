@@ -17,9 +17,10 @@ function applyKeyAndHopBrace(view: EditorView, completion: Completion, from: num
   });
 }
 
-/** \cite{…} and \ref{…} up to the caret; group 1 is the argument typed so far. */
+/** \cite{…} and \ref{…} up to the caret; group 1 is the argument typed so far.
+ *  \changedat is the response letter's (revision/aldine-response.sty). */
 const CITE_RE = /\\[a-zA-Z]*[cC]ite[a-zA-Z]*\*?(?:\[[^\]]*\]){0,2}\{([^}]*)$/;
-const REF_RE = /\\(?:auto|c|C|eq|page|name|v|V)?ref\*?\{([^}]*)$/;
+const REF_RE = /\\(?:(?:auto|c|C|eq|page|name|v|V)?ref\*?|changedat)\{([^}]*)$/;
 
 /** Offered with their braces, so each must match CITE_RE or REF_RE once `{` follows. */
 const KEY_COMMANDS = new Set([
@@ -305,7 +306,7 @@ export function refCompletionSource(projectId: string, branch: string, currentFi
     // current-file labels first (instant), then project-wide (cached)
     const local = new Map<string, string>();
     const text = ctx.state.doc.toString();
-    const re = /\\label\{([^}]+)\}/g;
+    const re = /\\(?:line)?label(?<!(?<!\\)%.*)\{([^}]+)\}/g;
     let mm: RegExpExecArray | null;
     const cur = currentFile();
     while ((mm = re.exec(text))) local.set(mm[1], cur);

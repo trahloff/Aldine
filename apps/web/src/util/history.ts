@@ -1,4 +1,4 @@
-import type { LogEntry } from '../api';
+import type { GitTag, LogEntry } from '../api';
 
 /**
  * - `checkpoint`: a commit a person named (Save in History, a commit message);
@@ -85,9 +85,10 @@ export const SITTING_GAP_MS = 30 * 60_000;
 /**
  * The log as the History panel shows it: two or more autosaves in a row from
  * one sitting fold into one row naming every file they changed; everything
- * else stays a row of its own. `entries` is newest first, as the log is.
+ * else stays a row of its own, as does an autosave in `tagged`. `entries` is
+ * newest first, as the log is.
  */
-export function historyRows(entries: LogEntry[]): HistoryRow[] {
+export function historyRows(entries: LogEntry[], tagged?: ReadonlyMap<string, unknown>): HistoryRow[] {
   const rows: HistoryRow[] = [];
   let run: CommitView[] = [];
   const flush = () => {
@@ -102,7 +103,7 @@ export function historyRows(entries: LogEntry[]): HistoryRow[] {
   };
   for (const e of entries) {
     const view = describeCommit(e);
-    if (view.kind !== 'autosave') { flush(); rows.push({ kind: 'commit', view }); continue; }
+    if (view.kind !== 'autosave' || tagged?.has(e.hash)) { flush(); rows.push({ kind: 'commit', view }); continue; }
     const prev = run[run.length - 1];
     if (prev && Math.abs(Date.parse(prev.entry.date) - Date.parse(e.date)) > SITTING_GAP_MS) flush();
     run.push(view);
@@ -125,4 +126,24 @@ export function peopleSummary(names: string[], shown = 2): string {
   if (list.length <= 1) return list[0] ?? '';
   if (list.length <= shown + 1) return `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
   return `${list.slice(0, shown).join(', ')} and ${list.length - shown} others`;
+}
+
+/** Tag names by the commit they are on, for the log's rows. */
+export function tagsByCommit(tags: GitTag[]): Map<string, string[]> {
+  const by = new Map<string, string[]>();
+  for (const t of tags) by.set(t.hash, [...(by.get(t.hash) ?? []), t.name]);
+  return by;
+}
+
+/** A version to compare with: a tag, or a checkpoint someone named. */
+export interface Version { hash: string; title: string; date: string; tag: boolean }
+
+/** Tags first, since people tag what they submit, then named checkpoints; each commit once. */
+export function versionsToCompare(tags: GitTag[], entries: LogEntry[]): Version[] {
+  const seen = new Set(tags.map((t) => t.hash));
+  return [
+    ...tags.map((t) => ({ hash: t.hash, title: t.name, date: t.date, tag: true })),
+    ...entries.map(describeCommit).filter((v) => v.kind === 'checkpoint' && !seen.has(v.entry.hash))
+      .map((v) => ({ hash: v.entry.hash, title: v.title, date: v.entry.date, tag: false })),
+  ];
 }

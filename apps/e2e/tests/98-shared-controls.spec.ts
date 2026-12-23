@@ -85,7 +85,7 @@ test.describe('shared controls', () => {
       await page.getByTestId('typeset-options').click();
       const menu = page.getByTestId('typeset-options-menu');
       await expect(menu).toBeVisible();
-      await expect(menu.getByRole('menuitem')).toHaveCount(2);
+      await expect(menu.getByRole('menuitem')).toHaveCount(3);
       const item = menu.getByRole('menuitem', { name: 'Typeset from scratch', exact: true });
       await expect(item).toHaveAccessibleDescription('Clears build files, keeps your sources.');
       await expect(item.locator('.menu__detail')).toBeVisible();

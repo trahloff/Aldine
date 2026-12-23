@@ -160,3 +160,72 @@ test('mention someone with @, assign them the thread, and they find it under For
     await bea.ctx.close();
   }
 });
+
+test('a reviewer’s point is given to someone, who finds it on Home and under Mine', async ({ browser }) => {
+  const ada = await signUp(browser, 'Ada Lovelace', '203.0.113.75');
+  const bea = await signUp(browser, 'Bea Reviewer', '203.0.113.76');
+  const letter = String.raw`\documentclass{article}
+\usepackage{aldine-response}
+\begin{document}
+\reviewer{Reviewer 1}
+\begin{point}{R1.1}
+Name the software.
+\end{point}
+\begin{answer}{R1.1}
+\end{answer}
+\begin{point}{R1.2}
+Fix the caption.
+\end{point}
+\begin{answer}{R1.2}
+\end{answer}
+\end{document}
+`;
+  const proj = await (await ada.page.request.post('/api/projects', { data: { name: 'Shared Letter', files: { 'main.tex': 'A paper.\n', 'aldine-response.sty': '% the style\n', 'response-1.tex': letter } } })).json();
+  try {
+    expect((await ada.page.request.post(`/api/projects/${proj.id}/share`, { data: { mode: 'private', collaborators: [bea.email] } })).ok()).toBeTruthy();
+    const invite = (await (await bea.page.request.get('/api/invitations')).json()).find((i: { project: { id: string } }) => i.project.id === proj.id);
+    expect((await bea.page.request.post(`/api/invitations/${invite.id}/accept`)).ok()).toBeTruthy();
+    const beaId = (await (await bea.page.request.get('/api/auth/me')).json()).user.id;
+
+    await ada.page.goto(`/p/${proj.id}`);
+    await openSidebarTab(ada.page, 'revision');
+    const who = ada.page.getByTestId('revision-who-R1.2');
+    await expect(who).toHaveAccessibleName('Say who answers R1.2');
+    await who.click();
+    await ada.page.getByTestId(`revision-assign-R1.2-${beaId}`).click();
+    await expect(who).toHaveAccessibleName('R1.2 is with Bea Reviewer');
+    const threads = await (await ada.page.request.get(`/api/projects/${proj.id}/comments?branch=main`)).json();
+    expect(threads).toHaveLength(1);
+    expect(threads[0]).toMatchObject({ file: 'response-1.tex', assignee: { id: beaId }, anchor: { quote: 'Fix the caption.' } });
+    expect(threads[0].body).not.toContain('R1.2');
+
+    await bea.page.goto('/');
+    await expect(bea.page.getByTestId('home-for-you-item')).toContainText(['Assigned to you in Shared Letter']);
+    await bea.page.goto(`/p/${proj.id}`);
+    await openSidebarTab(bea.page, 'revision');
+    await bea.page.getByTestId('revision-filter-mine').click();
+    await expect(bea.page.getByTestId('revision-point-R1.2')).toBeVisible();
+    await expect(bea.page.getByTestId('revision-point-R1.1')).toHaveCount(0);
+
+    // the point keeps its person when the numbers change
+    const save = async (content: string) => expect((await ada.page.request.put(`/api/projects/${proj.id}/file`, { data: { branch: 'main', path: 'response-1.tex', content } })).ok()).toBeTruthy();
+    const first = ada.page.getByTestId('revision-who-R1.1');
+    await save(letter.replaceAll('{R1.1}', '{X}').replaceAll('{R1.2}', '{R1.1}').replaceAll('{X}', '{R1.2}'));
+    await expect(first).toHaveAccessibleName('R1.1 is with Bea Reviewer', { timeout: 30_000 });
+    await expect(who).toHaveAccessibleName('Say who answers R1.2');
+    await save(letter.replaceAll('{R1.2}', '{R1.3}'));
+    await expect(ada.page.getByTestId('revision-who-R1.3')).toHaveAccessibleName('R1.3 is with Bea Reviewer', { timeout: 30_000 });
+    await save(letter);
+    await expect(who).toHaveAccessibleName('R1.2 is with Bea Reviewer', { timeout: 30_000 });
+
+    // taken back: the same thread, not a second one
+    await who.click();
+    await ada.page.getByRole('menuitemradio', { name: 'Nobody' }).click();
+    await expect(who).toHaveAccessibleName('Say who answers R1.2');
+    expect(await (await ada.page.request.get(`/api/projects/${proj.id}/comments?branch=main`)).json()).toHaveLength(1);
+  } finally {
+    await ada.page.request.delete(`/api/projects/${proj.id}?permanent=1`);
+    await ada.ctx.close();
+    await bea.ctx.close();
+  }
+});
