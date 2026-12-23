@@ -9,7 +9,8 @@ import { ariaChord, formatChord, type Chord } from '../util/shortcuts';
  * For the pointer it shows 500ms after the pointer rests on the control, at
  * once when another one was showing less than 300ms ago, and never for touch.
  * Keyboard focus shows it at once. Escape (which then goes no further), a
- * press, a key, scrolling what holds the control, or a resize closes it.
+ * press, a key, scrolling what holds the control, or a resize closes it. A
+ * scroll during the wait starts the wait again.
  *
  * `data-tip-cut` (tipIfCut) is the whole of a text the layout may cut off: it
  * shows only while the element does cut it, before any other tip.
@@ -168,8 +169,18 @@ function arm(el: HTMLElement) {
   const warm = visible() || performance.now() - hiddenAt < WARM_MS;
   hide();
   if (warm) { show(el, true); return; }
+  wait(el);
+}
+
+function wait(el: HTMLElement) {
+  clearTimeout(timer);
   pending = el;
-  timer = window.setTimeout(() => { if (pending === el) { pending = null; show(el, false); } }, DELAY_MS);
+  timer = window.setTimeout(() => {
+    if (pending !== el) return;
+    pending = null;
+    // a scroll can move it from under a pointer that rests, before any pointerout
+    if (el.matches(':hover')) show(el, false);
+  }, DELAY_MS);
 }
 
 let started = false;
@@ -229,6 +240,9 @@ export function startTooltips() {
   document.addEventListener('scroll', (e) => {
     const at = shown ?? pending;
     if (!at || !(e.target instanceof Node) || (e.target !== document && !e.target.contains(at))) return;
+    // The last scroll event can come after the pointerover of what the scroll
+    // brought under the pointer, and no other pointerover follows.
+    if (at === pending) { wait(at); return; }
     // focus scrolls its control into view: the tooltip follows it there
     if (at === shown && document.activeElement === at) show(at, true);
     else hide();
