@@ -176,3 +176,51 @@ test('an assistant asks, a person decides from Home, and the assistant reads the
     await ctx.close();
   }
 });
+
+test('an answer begun is shown to nobody else who signs in to the same tab, and goes at sign-out', async ({ browser }) => {
+  const ctx = await browser.newContext({ extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.92' } });
+  const page = await ctx.newPage();
+  const api = page.request;
+  const ada = uniq();
+  const bea = uniq();
+  const as = async (email: string) => { expect((await api.post('/api/auth/login', { data: { email, password: 'password123' } })).ok()).toBeTruthy(); };
+  for (const [email, name] of [[bea, 'Bea'], [ada, 'Ada']]) expect((await api.post('/api/auth/register', { data: { email, password: 'password123', name } })).ok()).toBeTruthy();
+  const project = await (await api.post('/api/projects', { data: { name: 'Shared browser', files: { 'main.tex': 'One line of text.\n' } } })).json();
+  try {
+    expect((await api.post(`/api/projects/${project.id}/share`, { data: { mode: 'link', collaborators: [] } })).ok()).toBeTruthy();
+    const c = await (await api.post(`/api/projects/${project.id}/comments`, { data: { decision: { question: 'Which title?', options: [{ label: 'Keep it' }, { label: 'Find another' }] } } })).json();
+    const card = page.getByTestId(`comment-${c.id}`);
+    const own = card.getByTestId(`decision-own-${c.id}`);
+    const open = async () => {
+      await page.goto(`/p/${project.id}?comment=${c.id}`);
+      await expect(card.getByTestId(`decision-option-${c.id}-0`)).toBeVisible({ timeout: 15_000 });
+    };
+    const kept = () => page.evaluate(() => sessionStorage.getItem('aldine.decisionDrafts'));
+    await open();
+    await card.getByTestId(`decision-other-${c.id}`).check();
+    await own.fill('Nobody reads this yet');
+
+    // another account takes over the tab without a sign-out
+    await as(bea);
+    await open();
+    await expect(card.getByTestId(`decision-other-${c.id}`)).not.toBeChecked();
+    await expect(own).toHaveCount(0);
+    await as(ada);
+    await open();
+    await expect(own).toHaveValue('Nobody reads this yet');
+
+    // signing out takes it away for good
+    await page.goto('/');
+    expect(await kept()).toContain('Nobody reads this yet');
+    await page.getByTestId('account-menu').click();
+    await page.getByTestId('logout').click();
+    await expect.poll(kept).toBeNull();
+    await as(ada);
+    await open();
+    await expect(own).toHaveCount(0);
+  } finally {
+    await as(ada);
+    await api.delete(`/api/projects/${project.id}`);
+    await ctx.close();
+  }
+});

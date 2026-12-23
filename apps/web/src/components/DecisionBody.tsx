@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Comment, DecisionAnswer, DecisionChoice } from '../api';
 import { useAutoGrow } from '../util/autoGrow';
 import { friendlyDate } from '../util/dates';
+import { draftKey, draftOvertaken, draftSent, setDraft, useDecisionDrafts, type DecisionDraft } from '../util/decisionDrafts';
 
 /** Characters the server takes in an own answer, and in a reason. */
 const OWN_MAX = 500;
@@ -22,8 +23,11 @@ export function recordNote(a: DecisionAnswer, now = Date.now(), on?: string): st
  * options to choose from, or the answer. Everything the asker wrote is drawn
  * as plain text; "Decided" comes from the stored answer alone.
  */
-export default function DecisionBody({ c, elsewhere, canDecide, blocked, changing, onChanging, onDecide }: {
+export default function DecisionBody({ c, projectId, me, elsewhere, canDecide, blocked, changing, onChanging, onDecide }: {
   c: Comment;
+  projectId: string;
+  /** The signed-in account; absent without accounts. */
+  me?: string;
   /** The branch it was asked on, when that is not the one shown. */
   elsewhere?: string;
   canDecide: boolean;
@@ -36,24 +40,27 @@ export default function DecisionBody({ c, elsewhere, canDecide, blocked, changin
   onDecide(c: Comment, choice: DecisionChoice): Promise<void>;
 }) {
   const d = c.decision!;
-  const [pick, setPick] = useState<number | 'own' | null>(null);
-  const [own, setOwn] = useState('');
-  const [reason, setReason] = useState('');
+  const key = draftKey(projectId, c.id, me);
+  const draft = useDecisionDrafts()[key];
+  const { pick = null, own = '', reason = '' } = draft ?? {};
   const [busy, setBusy] = useState(false);
   const ownRef = useRef<HTMLTextAreaElement>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
   useAutoGrow(ownRef, pick === 'own' ? own : '');
   useAutoGrow(reasonRef, pick !== null ? reason : '');
-  /** `at` of the answer that stood when this one was begun, '' for none. */
-  const [begun, setBegun] = useState('');
-  const standing = d.answer?.at ?? '';
-  const choose = (p: number | 'own') => { if (pick === null) setBegun(standing); setPick(p); };
-  const drop = () => { setPick(null); setOwn(''); setReason(''); onChanging(false); };
-  /** Someone else answered, or closed it, while this person was choosing: what they wrote stays, with word of it. */
-  const overtaken = canDecide && !busy && pick !== null && (begun !== standing || (!d.answer && c.resolved));
-  const open = !d.answer || changing || overtaken;
+  const write = (change: Partial<DecisionDraft>) => setDraft(key, { ...(draft ?? { pick: 'own', own: '', reason: '', begun: d.answer?.at ?? '' }), ...change });
+  /** The own-answer box takes the focus when it was asked for, not when a draft brings it back. */
+  const chose = useRef(false);
+  const choose = (p: number | 'own') => { chose.current = true; write({ pick: p }); };
+  const drop = () => { setDraft(key, null); onChanging(false); };
+  const sent = draftSent(c, draft, me);
+  useEffect(() => { if (sent && !busy) setDraft(key, null); }, [sent, busy, key]);
+  /** What they wrote stays, with word of it. */
+  const overtaken = canDecide && !busy && draftOvertaken(c, draft, me);
+  const again = changing || (!!draft && !sent);
+  const open = !d.answer || (canDecide && again);
 
-  const choosing = canDecide && (d.answer ? changing || overtaken : !c.resolved);
+  const choosing = canDecide && (d.answer ? again : !c.resolved);
   const ready = !busy && pick !== null && (pick !== 'own' || !!own.trim());
   const send = async () => {
     if (!ready) return;
@@ -92,7 +99,7 @@ export default function DecisionBody({ c, elsewhere, canDecide, blocked, changin
       <div role="status" className="decision__status">
         {overtaken && <p className="decision__overtaken" data-testid={`decision-overtaken-${c.id}`}>{d.answer
           ? `${d.answer.by} decided this while you were choosing. Your answer is not saved: it is still below, and Change decision puts it in place of theirs.`
-          : 'This was closed while you were choosing. Your answer is not saved: reopen the decision to go on with it.'}</p>}
+          : <>This was closed while you were choosing. Your answer is not saved: reopen the decision to go on with it, or <button type="button" className="link-button" onClick={drop} data-testid={`decision-discard-${c.id}`}>discard it</button>.</>}</p>}
       </div>
       {open && (
         <>
@@ -111,15 +118,15 @@ export default function DecisionBody({ c, elsewhere, canDecide, blocked, changin
                 <span className="decision__option-text"><span className="decision__label">Something else</span></span>
               </label>
               {pick === 'own' && (
-                <textarea ref={ownRef} className="input decision__field" rows={1} maxLength={OWN_MAX} autoFocus placeholder="Your decision" aria-label="Your decision" value={own} disabled={busy} onChange={(e) => setOwn(e.target.value)} data-testid={`decision-own-${c.id}`} />
+                <textarea ref={ownRef} className="input decision__field" rows={1} maxLength={OWN_MAX} autoFocus={chose.current} placeholder="Your decision" aria-label="Your decision" value={own} disabled={busy} onChange={(e) => write({ own: e.target.value })} data-testid={`decision-own-${c.id}`} />
               )}
               {pick !== null && (
-                <textarea ref={reasonRef} className="input decision__field" rows={1} maxLength={OWN_MAX} placeholder="Reason (optional)" aria-label="Reason (optional)" value={reason} disabled={busy} onChange={(e) => setReason(e.target.value)}
+                <textarea ref={reasonRef} className="input decision__field" rows={1} maxLength={OWN_MAX} placeholder="Reason (optional)" aria-label="Reason (optional)" value={reason} disabled={busy} onChange={(e) => write({ reason: e.target.value })}
                   onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') void send(); }} data-testid={`decision-reason-${c.id}`} />
               )}
               <div className="decision__send">
                 <button type="button" className="btn btn--tinted btn--small" disabled={!ready} aria-busy={busy || undefined} onClick={() => void send()} data-testid={`decide-${c.id}`}>{busy ? 'Saving…' : d.answer ? 'Change decision' : 'Decide'}</button>
-                {d.answer && <button type="button" className="btn btn--text btn--small" disabled={busy} onClick={drop} data-testid={`decision-cancel-${c.id}`}>Cancel</button>}
+                {(d.answer || draft) && <button type="button" className="btn btn--text btn--small" disabled={busy} onClick={drop} data-testid={`decision-cancel-${c.id}`}>{overtaken ? 'Discard' : 'Cancel'}</button>}
               </div>
             </div>
           ) : (

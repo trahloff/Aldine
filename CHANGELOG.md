@@ -15,8 +15,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   ones that hold up most first. Pick an option or write your own answer, add a
   reason if you like, and press **Decide**. Only a signed-in person with edit
   access can decide; an assistant reads the answer on its next visit. If the
-  project has a `DECISIONS.md`, the decision is added there with date, reason
-  and your name. To ask yourself, choose **Ask for a decision…** in the command
+  branch the question was asked on has a `DECISIONS.md`, the decision is added
+  to it with date, reason and your name. An answer you have begun stays in this
+  tab until you decide, discard it or sign out, also when someone else decides
+  first. To ask yourself, choose **Ask for a decision…** in the command
   palette. A decision shows on every branch of the project and outlives the one
   it was asked on. Assistants ask with the new tool `ask_decision`, at most five open
   at a time per person and project

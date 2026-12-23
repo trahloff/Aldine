@@ -590,7 +590,8 @@ and on Home, the ones with more waiting on them first.
   answer is kept.
 - **Assigned.** One assigned to someone waits on that person alone while they
   can decide, and otherwise on everyone who can.
-- **The record.** A project with a `DECISIONS.md` gets a row there
+- **The record.** When the branch the question was asked on has a
+  `DECISIONS.md`, Aldine adds a row to it
   ([PROJECT_MEMORY.md](PROJECT_MEMORY.md#decisions-made-in-aldine)), so the
   assistant does not add one.
 

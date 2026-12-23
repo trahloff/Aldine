@@ -131,3 +131,64 @@ test('a decision asked on a branch shows on main, opens there, and outlives the 
     await request.delete(`/api/projects/${project.id}`);
   }
 });
+
+for (const order of ['while the panel is open', 'while they are on Files', 'while they are out of the project']) {
+  test(`an answer begun is kept, with word of it, when someone else decides ${order}`, async ({ page, request }) => {
+    const project = await (await request.post('/api/projects', { data: { name: 'Decide Draft', files: { 'main.tex': 'One line of text.\n' } } })).json();
+    try {
+      const ask = async (question: string) => (await request.post(`/api/projects/${project.id}/comments`, { data: { author: 'Bea', decision: { question, ...two } } })).json();
+      const c = await ask('Which title?');
+      const other = await ask('Which journal?');
+      const bea = async () => { expect((await request.post(`/api/projects/${project.id}/comments/${c.id}/decide`, { data: { option: 0, author: 'Bea' } })).ok()).toBeTruthy(); };
+      await page.goto(`/p/${project.id}`);
+      await openSidebarTab(page, 'review');
+      const card = page.getByTestId(`comment-${c.id}`);
+      const own = card.getByTestId(`decision-own-${c.id}`);
+      const reason = card.getByTestId(`decision-reason-${c.id}`);
+      const word = card.getByTestId(`decision-overtaken-${c.id}`);
+      await card.getByTestId(`decision-other-${c.id}`).check();
+      await own.fill('A longer title of my own');
+      await reason.fill('It says more');
+      const still = async () => {
+        await expect(word).toContainText('Bea decided this while you were choosing.');
+        await expect(own).toHaveValue('A longer title of my own');
+        await expect(reason).toHaveValue('It says more');
+        // at the top with the open ones, not under Resolved
+        await expect(page.getByTestId('review-decisions').getByTestId(`comment-${c.id}`)).toBeVisible();
+      };
+      if (order.includes('panel')) {
+        await bea();
+        await still();
+        await openSidebarTab(page, 'files');
+      } else if (order.includes('Files')) {
+        await openSidebarTab(page, 'files');
+        await bea();
+      } else {
+        await page.goto('/');
+        await bea();
+        await page.goto(`/p/${project.id}`);
+      }
+      await openSidebarTab(page, 'review');
+      await still();
+      await page.reload();
+      await openSidebarTab(page, 'review');
+      await still();
+      if (order.includes('Files')) {
+        await card.getByTestId(`decision-cancel-${c.id}`).click();
+        await expect(card.getByTestId(`decision-answer-${c.id}`)).toContainText('Keep it');
+      } else {
+        await card.getByTestId(`decide-${c.id}`).click();
+        await expect(card.getByTestId(`decision-answer-${c.id}`)).toContainText('A longer title of my own');
+      }
+      await expect(word).toHaveCount(0);
+      await expect(own).toHaveCount(0);
+      await page.reload();
+      await openSidebarTab(page, 'review');
+      await expect(page.getByTestId(`comment-${other.id}`)).toBeVisible();
+      await expect(own).toHaveCount(0);
+      expect(await page.evaluate(() => sessionStorage.getItem('aldine.decisionDrafts'))).toBeNull();
+    } finally {
+      await request.delete(`/api/projects/${project.id}`);
+    }
+  });
+}

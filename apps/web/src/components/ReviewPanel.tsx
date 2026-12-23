@@ -10,9 +10,11 @@ import { COMMENT_MAX, LengthNote } from './CommentComposer';
 import { reviewOrder } from '../util/reviewOrder';
 import { foldedReplies } from '../util/replyFold';
 import { byBlocking, isOpenDecision, waitsOn } from '../util/decisions';
+import { draftKey, draftOvertaken, useDecisionDrafts } from '../util/decisionDrafts';
 import DecisionBody from './DecisionBody';
 
 interface Props {
+  projectId: string;
   comments: Comment[];
   /** The branch shown: a decision asked on another one says so. */
   branch: string;
@@ -105,18 +107,28 @@ function ReplyBox({ c, onReply, people }: { c: Comment; onReply(c: Comment, body
   );
 }
 
-export default function ReviewPanel({ comments, branch, shown = true, load = 'ok', onRetry, activeFile, onReveal, onResolve, onDelete, onReply, onAccept, readOnly = false, readOnlyNote = 'Comments are off on this read-only showcase.', canDelete = () => true, canAccept = !readOnly, fileOrder = [], active = null, linked = null, people = [], meId, onAssign, canDecide = false, onDecide }: Props) {
+export default function ReviewPanel({ projectId, comments, branch, shown = true, load = 'ok', onRetry, activeFile, onReveal, onResolve, onDelete, onReply, onAccept, readOnly = false, readOnlyNote = 'Comments are off on this read-only showcase.', canDelete = () => true, canAccept = !readOnly, fileOrder = [], active = null, linked = null, people = [], meId, onAssign, canDecide = false, onDecide }: Props) {
   const [mine, setMine] = useState(false);
   const forMe = meId ? comments.filter((c) => !c.resolved && waitsOn(c, meId, canDecide)).length : 0;
   /** Decisions that were open while the panel is on screen: one that is taken
-   *  or closed keeps its place, so nothing moves under the hand that did it. */
+   *  or closed keeps its place, so nothing moves under the hand that did it.
+   *  And those settled by someone else while this person had begun an answer,
+   *  wherever they were: that is said at the top, not under Resolved. */
   const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
-  useEffect(() => { setKept(new Set()); }, [shown, branch]);
+  /** Seen settled since the panel came on screen: they stay where they are, too. */
+  const settled = useRef(new Set<string>());
+  useEffect(() => { setKept(new Set()); settled.current = new Set(); }, [shown, branch]);
+  const drafts = useDecisionDrafts();
+  const draftOf = (c: Comment) => drafts[draftKey(projectId, c.id, meId)];
   useEffect(() => {
     if (!shown) return;
-    const now = comments.filter(isOpenDecision).map((c) => c.id);
+    const now = comments.filter((c) => c.decision).filter((c) => {
+      if (isOpenDecision(c) || (canDecide && !settled.current.has(c.id) && draftOvertaken(c, draftOf(c), meId))) return true;
+      settled.current.add(c.id);
+      return false;
+    }).map((c) => c.id);
     setKept((k) => (now.every((x) => k.has(x)) ? k : new Set([...k, ...now])));
-  }, [comments, shown, branch]);
+  }, [comments, shown, branch, canDecide, meId]); // eslint-disable-line react-hooks/exhaustive-deps
   const inPlace = (c: Comment) => isOpenDecision(c) || kept.has(c.id);
   /** The thread as it was while open, for one that keeps its place. */
   const asOpen = (c: Comment): Comment => (c.decision && kept.has(c.id) ? { ...c, resolved: false, decision: { ...c.decision, answer: undefined } } : c);
@@ -200,6 +212,8 @@ export default function ReviewPanel({ comments, branch, shown = true, load = 'ok
       {d ? (
         <DecisionBody
           c={c}
+          projectId={projectId}
+          me={meId}
           elsewhere={c.branch !== branch ? c.branch : undefined}
           canDecide={canDecide && !readOnly && !!onDecide}
           blocked="Someone with edit access decides this."
@@ -249,7 +263,7 @@ export default function ReviewPanel({ comments, branch, shown = true, load = 'ok
       {!readOnly && <div className="review__actions">
         {d ? (
           <>
-            {d.answer && canDecide && !changing[c.id] && <button className="btn btn--text btn--small" data-refocus data-testid={`decision-change-${c.id}`} onClick={() => { setChanging((x) => ({ ...x, [c.id]: true })); setRefocus(c.id); }}>Change decision</button>}
+            {d.answer && canDecide && !changing[c.id] && !draftOf(c) && <button className="btn btn--text btn--small" data-refocus data-testid={`decision-change-${c.id}`} onClick={() => { setChanging((x) => ({ ...x, [c.id]: true })); setRefocus(c.id); }}>Change decision</button>}
             {!d.answer && c.resolved && mayClose && <button className="btn btn--text btn--small" data-testid={`resolve-${c.id}`} onClick={() => onResolve(c, false)}>Reopen</button>}
             {!c.resolved && !replying[c.id] && <button className="btn btn--text btn--small" data-testid={`decision-reply-${c.id}`} onClick={() => setReplying((x) => ({ ...x, [c.id]: true }))}>Reply</button>}
             <span />

@@ -1,3 +1,4 @@
+import { clearDecisionDrafts } from './util/decisionDrafts';
 import { withBase } from './basePath';
 import type { Anchor } from './util/anchors';
 import { safeStorage } from './util/safeStorage';
@@ -1129,7 +1130,11 @@ export const api = {
   register: (email: string, password: string, name?: string, invite?: string, note?: string) =>
     req<{ user: AuthUser; awaitingApproval?: boolean; message?: string }>('/api/auth/register', { method: 'POST', body: JSON.stringify({ email, password, name, ...(invite ? { invite } : {}), ...(note ? { note } : {}) }) }),
   /** `redirect`: the identity provider's sign-out page, after a single sign-on session when OIDC_LOGOUT=idp. */
-  logout: () => req<{ ok: boolean; redirect?: string }>('/api/auth/logout', { method: 'POST' }),
+  logout: async () => {
+    const res = await req<{ ok: boolean; redirect?: string }>('/api/auth/logout', { method: 'POST' });
+    clearDecisionDrafts();
+    return res;
+  },
   /** The account's export as a download: account.json and every owned project's branches. */
   accountExportUrl: () => withBase('/api/account/export'),
   accountDeletion: () => req<AccountDeletion>('/api/account/deletion'),
