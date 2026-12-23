@@ -290,6 +290,15 @@ asFile('rows.tex', 'All new.\n');
 r = await asAda('list_comments', { project: id, path: 'rows.tex' });
 eq([r.body.comments[0].line, r.body.comments[0].place], [null, 'text_changed'], 'its text gone: said so');
 
+asFile('done.tex', MOVED);
+const done = (await asAda('add_comment', { project: id, path: 'done.tex', quote: 'results hold', body: 'Fine' })).body.comment;
+await asAda('resolve_comment', { project: id, comment_id: done.id });
+asFile('done.tex', 'A new first line.\nThe results are new.\nAll the results hold.\n');
+const resolved = async () => { const [c] = (await asAda('list_comments', { project: id, path: 'done.tex', include_resolved: true })).body.comments; return [c.resolved, c.line, c.place]; };
+eq(await resolved(), [true, 3, undefined], 'a resolved thread whose text still stands has its line, although the words beside it changed');
+asFile('done.tex', 'A new first line.\nThe results are new.\n');
+eq(await resolved(), [true, null, 'text_changed'], 'and none once that text is gone');
+
 r = await asAda('delete_comment', { project: id, comment_id: human.id });
 eq(r.body.deleted, true, 'the owner may delete anyone\'s thread');
 eq(await comments.getComment(id, human.id), null, 'and it is gone');

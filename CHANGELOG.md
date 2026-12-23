@@ -314,6 +314,14 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   the editor had added threw the caret behind that brace, so `\date{\today}`
   became `\date{\}today}`, and the same happened in `\title`, `\footnote`
   and other commands.
+- An assistant that lists resolved comments gets the line of each whose text
+  is still in the file. Before, an edit beside that text was enough to have it
+  reported as changed. The Comments panel no longer says so either on such a
+  thread.
+- The word count, in the editor and for assistants, leaves out what is not
+  text: names in `\label`, `\linelabel`, `\ref`, `\cite` and the like, names
+  of files and packages, and drawings made with TikZ or `picture`. The count
+  of most papers goes down a little.
 - A phone held sideways: Home, the editor, the PDF, dialogs, the branch menu
   and the tour keep clear of the notch on either side.
 - **Diagnose with AI** on a phone opens the AI fix panel instead of diagnosing

@@ -85,6 +85,17 @@ test.describe('review mode', () => {
       await page.getByTestId(`resolve-${c.id}`).click();
       // resolved comments move under the "Resolved" divider
       await expect(page.getByTestId('review-panel')).toContainText('Resolved (1)', { timeout: 10_000 });
+      // an edit right beside the text leaves it in place: the thread does not say it was changed
+      const jump = page.getByTestId(`comment-${c.id}`).locator('.review__anchor');
+      await expect(jump).toHaveAttribute('title', 'Jump to the commented text');
+      const text = await (await request.get(`/api/projects/${id}/file?branch=main&path=main.tex`)).text();
+      await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: text.replace('\\docu', '\\docu note ') } });
+      await expect(page.locator('.cm-content')).toContainText('\\docu note ');
+      await page.waitForTimeout(1000); // the editor places comments once the typing rests
+      await expect(jump).toHaveAttribute('title', 'Jump to the commented text');
+      await page.reload();
+      await page.getByTestId('tab-review').click();
+      await expect(jump).toHaveAttribute('title', 'Jump to the commented text', { timeout: 10_000 });
     } finally {
       await cleanup(request, id);
     }

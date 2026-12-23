@@ -28,7 +28,7 @@ import { compileGate, compileLimiter, agentCompileGate, refLimiter } from '../ra
 import { looksBinary, rootSiblingPath, cleanCommitMessage, COMMIT_MESSAGE_MAX } from '../util.js';
 import { canAccess, canEdit, canComment, isListed, isMember, isOwner } from '../authz.js';
 import * as comments from '../comments.js';
-import { ALREADY_RESOLVED, eachInFile, isCertain, lineIn, notApplied, shownAt, whyNot } from '../commentPlaces.js';
+import { ALREADY_RESOLVED, eachInFile, isCertain, lineIn, notApplied, placeOf, whyNot } from '../commentPlaces.js';
 import { askDecision, assistantMay, byBlocking, DecisionError, isOpen as isOpenDecision, readDecision, LIMITS, MAX_OPEN, MAX_OPTIONS, MAX_WAITING, MIN_OPTIONS } from '../decisions.js';
 import { makeAnchor } from '../anchors.js';
 import { projectPeople, carriesMention, type Person } from '../people.js';
@@ -1245,7 +1245,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
   /** A thread as the tools show it: the anchor as a line and its quote, never offsets the model would echo back. */
   const commentView = (c: comments.Comment, file: CommentText | null, line = lineIn(file?.text ?? '')) => {
     const project = !!c.decision?.project;
-    const at = shownAt(c, file);
+    const at = placeOf(c, file);
     return {
       id: c.id,
       path: project ? null : c.file,
@@ -1817,7 +1817,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
 
   server.registerTool('wordcount', {
     ...annotate('Count words', READ),
-    description: 'Word count of the document as it compiles — the root file plus its \\input/\\include graph, commands and comments excluded: {rootFile, total, files}. Use it for length questions instead of estimating from source. A project with no main document yet is an error, not a count of 0.',
+    description: 'Word count of the document as it compiles — the root file plus its \\input/\\include graph, commands, comments, keys (\\label, \\ref, \\cite), file names and drawings (TikZ) excluded: {rootFile, total, files}. Use it for length questions instead of estimating from source. A project with no main document yet is an error, not a count of 0.',
     inputSchema: { project: projectParam, branch: branchParam },
   }, async ({ project, branch = 'main' }) => {
     try {
