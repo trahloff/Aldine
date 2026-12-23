@@ -86,6 +86,22 @@ function dropStaleLocks(id: string): void {
 export type Around = <T>(run: () => Promise<T>) => Promise<T>;
 const plain: Around = (run) => run();
 
+/** Branch folders git is adding or removing right now. */
+const folderWork = new Map<string, Promise<unknown>>();
+
+/**
+ * Runs `fn`, which adds or removes the folder of a branch, alone. The repo lock
+ * cannot do this: ensureWorktree runs with it and without it. `fn` must neither
+ * take that lock nor call ensureWorktree, or both wait for ever. The loop is
+ * written out: awaiting a helper would let a second waiter in after the check.
+ */
+async function onFolder<T>(dir: string, fn: () => Promise<T>): Promise<T> {
+  for (let busy = folderWork.get(dir); busy; busy = folderWork.get(dir)) await busy.catch(() => {});
+  const run = fn();
+  folderWork.set(dir, run);
+  try { return await run; } finally { folderWork.delete(dir); }
+}
+
 /** Create branch from a base and materialize its worktree. */
 export async function createBranch(id: string, name: string, from = 'main'): Promise<void> {
   if (!BRANCH_RE.test(name) || name.includes('..')) throw new Error('bad branch name');
@@ -97,7 +113,7 @@ export async function createBranch(id: string, name: string, from = 'main'): Pro
     if (!(await isBranch(id, from))) throw new Error(`No branch named ${from}`);
     const dir = branchDir(id, name);
     fs.mkdirSync(path.dirname(dir), { recursive: true });
-    await g.raw(['worktree', 'add', '-b', name, dir, `refs/heads/${from}`]);
+    await onFolder(dir, () => g.raw(['worktree', 'add', '-b', name, dir, `refs/heads/${from}`]));
   });
 }
 
@@ -139,14 +155,19 @@ export async function deleteBranchHeld(id: string, name: string): Promise<void> 
   if (name === 'main') throw new Error('cannot delete main');
   const g = git(repoDir(id));
   const dir = branchDir(id, name);
-  try { await g.raw(['worktree', 'remove', '--force', dir]); } catch { /* worktree may be gone */ }
-  // `worktree remove` gives up on a directory that gains a file while it is
-  // emptied (a thumbnail landing in .aldine-out) and keeps the worktree
-  // registered, which makes `branch -D` refuse a checked-out branch.
-  await removeTree(dir);
-  await g.raw(['worktree', 'prune']);
-  try { await g.raw(['branch', '-D', name]); }
-  catch (err) { throw await branchFailure(id, name, err); }
+  // Whoever opens the branch meanwhile waits, and is then told that it is gone.
+  // The branch goes last: ended in between, the server finds a branch without a
+  // folder, never a folder of no branch, which would be served and saved.
+  await onFolder(dir, async () => {
+    try { await g.raw(['worktree', 'remove', '--force', dir]); } catch { /* worktree may be gone */ }
+    // `worktree remove` gives up on a directory that gains a file while it is
+    // emptied (a thumbnail landing in .aldine-out) and keeps the worktree
+    // registered, which makes `branch -D` refuse a checked-out branch.
+    await removeTree(dir);
+    await g.raw(['worktree', 'prune']);
+    try { await g.raw(['branch', '-D', name]); }
+    catch (err) { throw await branchFailure(id, name, err); }
+  });
   // A deleted branch must not keep a stale attribution: nothing can commit
   // under it, and a later branch of the same name would inherit it.
   pendingAttributed.delete(attributionKey(id, name));
@@ -156,12 +177,16 @@ export async function deleteBranchHeld(id: string, name: string): Promise<void> 
 /** Ensure a worktree exists for an already-existing branch (e.g. after container restart). */
 export async function ensureWorktree(id: string, name: string): Promise<string> {
   const dir = branchDir(id, name);
-  if (name === 'main' || fs.existsSync(dir)) return dir;
-  const g = git(repoDir(id));
-  fs.mkdirSync(path.dirname(dir), { recursive: true });
-  try { await g.raw(['worktree', 'add', dir, name]); }
-  catch (err) { throw await branchFailure(id, name, err); }
-  noteStorageChanged(id);
+  if (name === 'main') return dir;
+  for (let busy = folderWork.get(dir); busy; busy = folderWork.get(dir)) await busy.catch(() => {});
+  if (fs.existsSync(dir)) return dir;
+  await onFolder(dir, async () => {
+    if (fs.existsSync(dir)) return; // another request was first
+    fs.mkdirSync(path.dirname(dir), { recursive: true });
+    try { await git(repoDir(id)).raw(['worktree', 'add', dir, name]); }
+    catch (err) { throw await branchFailure(id, name, err); }
+    noteStorageChanged(id);
+  });
   return dir;
 }
 
