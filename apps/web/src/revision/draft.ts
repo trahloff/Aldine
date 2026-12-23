@@ -15,7 +15,8 @@ export interface Draft {
   at: number;
 }
 
-export const draftKey = (projectId: string, branch: string, userId?: string) => `aldine.revisionDraft.${projectId}.${branch}${userId ? `.${userId}` : ''}`;
+const PREFIX = 'aldine.revisionDraft.';
+export const draftKey = (projectId: string, branch: string, userId?: string) => `${PREFIX}${projectId}.${branch}${userId ? `.${userId}` : ''}`;
 
 export function loadDraft(key: string, store: SafeStore = safeStorage): Draft | null {
   const v = store.getJSON<Partial<Draft> | null>(key, null);
@@ -29,4 +30,11 @@ export function saveDraft(key: string, draft: Draft, store: SafeStore = safeStor
   if (draft.text.trim()) return store.setJSON(key, draft);
   store.remove(key);
   return true;
+}
+
+/** On sign-out: the next person at this browser must not find someone's reviews. */
+export function clearRevisionDrafts(): void {
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith(PREFIX)) localStorage.removeItem(k);
+  } catch { /* no storage, no drafts */ }
 }

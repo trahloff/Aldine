@@ -215,14 +215,48 @@ Fix the caption.
     await expect(who).toHaveAccessibleName('Say who answers R1.2');
     await save(letter.replaceAll('{R1.2}', '{R1.3}'));
     await expect(ada.page.getByTestId('revision-who-R1.3')).toHaveAccessibleName('R1.3 is with Bea Reviewer', { timeout: 30_000 });
+    const second = letter.slice(letter.indexOf('\\begin{point}{R1.2}'), letter.indexOf('\\end{document}'));
+    await save(letter.replace(second, '').replace('\\begin{point}{R1.1}', () => `${second}\\begin{point}{R1.1}`));
+    await expect(ada.page.getByTestId('revision-panel').locator('[data-testid^="revision-point-"]').first()).toHaveAttribute('data-testid', 'revision-point-R1.2', { timeout: 30_000 });
+    await expect(who).toHaveAccessibleName('R1.2 is with Bea Reviewer', { timeout: 30_000 });
+    await expect(first).toHaveAccessibleName('Say who answers R1.1');
     await save(letter);
     await expect(who).toHaveAccessibleName('R1.2 is with Bea Reviewer', { timeout: 30_000 });
+
+    // cut and pasted in the editor, too
+    await openSidebarTab(ada.page, 'files');
+    await ada.page.getByTestId('file-tree').getByText('response-1.tex', { exact: true }).click();
+    await expect(ada.page.locator('.cm-content')).toContainText('Fix the caption.');
+    await openSidebarTab(ada.page, 'revision');
+    await ada.page.locator('.cm-line', { hasText: '\\begin{point}{R1.2}' }).click();
+    await ada.page.keyboard.press('Home');
+    for (let i = 0; i < 5; i++) await ada.page.keyboard.press('Shift+ArrowDown');
+    await ada.page.keyboard.press('ControlOrMeta+x');
+    await expect(who).toHaveCount(0, { timeout: 30_000 });
+    await ada.page.locator('.cm-line', { hasText: '\\begin{point}{R1.1}' }).click();
+    await ada.page.keyboard.press('Home');
+    await ada.page.keyboard.press('ControlOrMeta+v');
+    await expect(who).toHaveAccessibleName('R1.2 is with Bea Reviewer', { timeout: 30_000 });
+    await expect(first).toHaveAccessibleName('Say who answers R1.1');
 
     // taken back: the same thread, not a second one
     await who.click();
     await ada.page.getByRole('menuitemradio', { name: 'Nobody' }).click();
     await expect(who).toHaveAccessibleName('Say who answers R1.2');
     expect(await (await ada.page.request.get(`/api/projects/${proj.id}/comments?branch=main`)).json()).toHaveLength(1);
+
+    // pasted reviews do not stay in the browser after signing out
+    await ada.page.getByTestId('typeset-options').click();
+    await ada.page.getByTestId('typeset-revision').click();
+    await ada.page.getByTestId('revision-paste').fill('Reviewer 1: secret');
+    await ada.page.getByTestId('revision-close').click();
+    const drafts = () => ada.page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('aldine.revisionDraft')).length);
+    expect(await drafts()).toBe(1);
+    await ada.page.request.delete(`/api/projects/${proj.id}?permanent=1`);
+    await ada.page.goto('/');
+    await ada.page.getByTestId('account-menu').click();
+    await ada.page.getByTestId('logout').click();
+    await expect.poll(drafts).toBe(0);
   } finally {
     await ada.page.request.delete(`/api/projects/${proj.id}?permanent=1`);
     await ada.ctx.close();

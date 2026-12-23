@@ -74,15 +74,18 @@ export default function RevisionDialog({ projectId, projectName, branch, rootFil
   const [kept, setKept] = useState(true);
   const over = useRef(false);
   const latest = useRef<() => void>(() => {});
+  /** What the draft holds. Only a change is stored: another tab may have written the letter and ended the draft. */
+  const saved = useRef({ text, groups, step });
   latest.current = () => {
-    if (over.current) return;
+    const was = saved.current;
+    if (over.current || (was.text === text && was.groups === groups && was.step === step)) return;
     // Unchanged paste: the split still belongs to it.
     const split = splitFrom.current === text ? groups : null;
-    setKept(saveDraft(key, { text, groups: split, step, at: Date.now() }));
+    const ok = saveDraft(key, { text, groups: split, step, at: Date.now() });
+    if (ok) saved.current = { text, groups, step };
+    setKept(ok);
   };
-  const untouched = useRef(true);
   useEffect(() => {
-    if (untouched.current) { untouched.current = false; return; }
     const t = setTimeout(() => latest.current(), SAVE_MS);
     return () => clearTimeout(t);
   }, [text, groups, step]);
@@ -437,7 +440,7 @@ export default function RevisionDialog({ projectId, projectName, branch, rootFil
             {plural(total.points, 'point')} from {plural(total.people, 'person', 'people')}.
             {total.texts > 0 && <> {passages(total.texts)} marked as needing no answer, such as a greeting or a summary. If one does need an answer, make it a point.</>}
             {total.skipped > 0 && <> {passages(total.skipped)} left out of the letter.</>}
-            {total.texts + total.skipped > 0 && <> <button type="button" className="link-button" onClick={nextUnanswered} data-testid="revision-next-text">Show the next one</button></>}
+            {total.texts + total.skipped > 0 && <> <button type="button" className="link-button" onClick={nextUnanswered} data-testid="revision-next-text">Show the next passage</button></>}
           </p>
           <p className="modal__sub">Everything you pasted is below, except ruled lines (-----) between blocks. The letter quotes each block word for word.</p>
           {notes}

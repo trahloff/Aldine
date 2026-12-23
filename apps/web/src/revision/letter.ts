@@ -297,19 +297,36 @@ export const isLineLabel = (label: string) => label.startsWith('line:');
 // Comments on a point
 // ---------------------------------------------------------------------------
 
-/** The point a comment is about: the one its text is in, in `text`. Never by the
- *  number, which people change. The comment's own place may be of an earlier
- *  or later state of the file than `text`, so it counts only while it fits. */
+/**
+ * The point a comment is about: the one its text is in, in `text`. The
+ * comment's own place may be of an earlier or later state of the file than
+ * `text`, so it counts only while it fits; without one, as after a point was
+ * cut and pasted, the words decide where they stand once. Never by the number
+ * alone, which people change. Points with the same words are told apart by
+ * place and number together: when those disagree it is none of them, for the
+ * wrong person would be worse.
+ */
 export function pointOfComment(c: { anchor: Anchor; at?: { from: number } }, points: LetterPoint[], text: string): LetterPoint | null {
-  let at = c.at?.from;
-  if (at === undefined) return null;
-  if (!text.startsWith(c.anchor.quote, at)) {
+  const { quote, before } = c.anchor;
+  if (!quote) return null;
+  let at = c.at && text.startsWith(quote, c.at.from) ? c.at.from : -1;
+  if (at < 0) {
     const now = locate(text, c.anchor);
-    if ('lost' in now) return null;
-    at = now.from;
+    if (!('lost' in now)) at = now.from;
+    else {
+      at = text.indexOf(quote);
+      if (at < 0 || text.indexOf(quote, at + 1) >= 0) {
+        // Also quoted in an answer: the one point that has them as its words.
+        const own = points.filter((p) => text.slice(p.quote.from, p.quote.to) === quote);
+        return own.length === 1 ? own[0] : null;
+      }
+    }
   }
-  const from = at;
-  return points.find((p) => from >= p.from && from < p.to) ?? null;
+  const point = points.find((p) => at >= p.from && at < p.to) ?? null;
+  if (!point || point.quote.from !== at) return point;
+  const words = text.slice(point.quote.from, point.quote.to);
+  if (points.filter((p) => text.slice(p.quote.from, p.quote.to) === words).length === 1) return point;
+  return /\\begin\s*\{point\}\s*\{([^{}]*)\}\s*$/.exec(before ?? '')?.[1].trim() === point.id ? point : null;
 }
 
 // ---------------------------------------------------------------------------

@@ -1,4 +1,5 @@
 import { clearDecisionDrafts } from './util/decisionDrafts';
+import { clearRevisionDrafts } from './revision/draft';
 import { withBase } from './basePath';
 import type { Anchor } from './util/anchors';
 import { safeStorage } from './util/safeStorage';
@@ -1146,6 +1147,7 @@ export const api = {
   logout: async () => {
     const res = await req<{ ok: boolean; redirect?: string }>('/api/auth/logout', { method: 'POST' });
     clearDecisionDrafts();
+    clearRevisionDrafts();
     return res;
   },
   /** The account's export as a download: account.json and every owned project's branches. */

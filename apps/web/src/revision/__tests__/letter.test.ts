@@ -180,10 +180,35 @@ describe('comments on a point', () => {
   it('are found when their place is of another state of the file', () => {
     const later = tex.replace('\\begin{answer}{R1.1}\n', `\\begin{answer}{R1.1}\n${'A long answer. '.repeat(9)}\n`);
     expect(pointOfComment({ anchor, at }, pointsOf(later), later)?.id).toBe('R1.2');
+    // without a place, as after a cut and paste, the words decide while they stand once
+    expect(pointOfComment({ anchor }, pointsOf(later), later)?.id).toBe('R1.2');
     const gone = tex.replace('2. Fix the caption.', 'Something else.');
     expect(pointOfComment({ anchor, at }, pointsOf(gone), gone)).toBeNull();
-    // without a place the text is changed, so it is nobody's
-    expect(pointOfComment({ anchor }, pointsOf(tex), tex)).toBeNull();
+  });
+  it('stay with a point that was moved, also when an answer quotes it', () => {
+    const block = /\\begin\{point\}\{R1\.2\}[\s\S]*?\\end\{answer\}\n/;
+    const long = tex.replace('\\end{document}', () => `\\begin{point}{R1.3}\n${'More words. '.repeat(90)}\n\\end{point}\n\\begin{answer}{R1.3}\n\\end{answer}\n\\end{document}`);
+    const a = makeAnchor(long, quote.from, quote.to);
+    const cut = block.exec(long)![0];
+    const moved = long.replace(cut, '').replace('\\end{document}', () => `${cut}\\end{document}`);
+    expect(pointOfComment({ anchor: a }, pointsOf(moved), moved)?.id).toBe('R1.2');
+    expect(pointOfComment({ anchor: a, at }, pointsOf(moved), moved)?.id).toBe('R1.2');
+    const quoted = answer(moved, 'R1.1', 'You write: 2. Fix the caption.');
+    expect(pointOfComment({ anchor: a }, pointsOf(quoted), quoted)?.id).toBe('R1.2');
+  });
+  it('are on neither of two points with the same words once those may have changed places', () => {
+    const point = (n: string) => `\\begin{point}{${n}}\nTypo.\n\\end{point}\n\\begin{answer}{${n}}\n\\end{answer}\n`;
+    const letter = (...n: string[]) => `\\reviewer{Reviewer 1}\n${n.map(point).join('')}\\end{document}\n`;
+    const twins = letter('R1.1', 'R1.2');
+    const second = pointsOf(twins)[1].quote;
+    const a = makeAnchor(twins, second.from, second.to);
+    expect(pointOfComment({ anchor: a, at: second }, pointsOf(twins), twins)?.id).toBe('R1.2');
+    const swapped = letter('R1.2', 'R1.1');
+    for (const where of [second, pointsOf(swapped)[0].quote, undefined]) {
+      const got = pointOfComment({ anchor: a, at: where }, pointsOf(swapped), swapped);
+      expect([null, 'R1.2']).toContain(got && got.id);
+    }
+    expect(pointOfComment({ anchor: a, at: second }, pointsOf(swapped), swapped)).toBeNull();
   });
 });
 

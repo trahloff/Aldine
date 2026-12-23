@@ -183,6 +183,13 @@ test('undo goes back step by step, wherever focus was, and a draft can be discar
     await expect(block(page, 'Three.')).not.toContainText('Two.');
     await expect(counts).toContainText('3 points');
 
+    // another tab has the draft open while it ends here: closing that one does not bring it back
+    const other = await page.context().newPage();
+    await openProject(other, id);
+    await other.getByTestId('typeset-options').click();
+    await other.getByTestId('typeset-revision').click();
+    await expect(other.getByTestId('revision-restored')).toBeVisible();
+
     // closing keeps it; only Discard draft ends it
     await page.getByTestId('revision-close').click();
     await expect(page.getByTestId('revision-dialog')).toHaveCount(0);
@@ -191,6 +198,9 @@ test('undo goes back step by step, wherever focus was, and a draft can be discar
     await page.getByTestId('revision-discard').click();
     await page.getByRole('button', { name: 'Discard', exact: true }).click();
     await expect(page.getByTestId('revision-dialog')).toHaveCount(0);
+    await other.getByTestId('revision-close').click();
+    await expect(other.getByTestId('revision-dialog')).toHaveCount(0);
+    await other.close();
     await start();
     await expect(page.getByTestId('revision-paste')).toHaveValue('');
   } finally { await cleanup(request, id); }

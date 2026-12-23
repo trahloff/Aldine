@@ -20,8 +20,8 @@ arrow next to Typeset), in **More** in the toolbar, or in the command palette.
 3. **Write response-1.tex.** Nothing is written before this.
 
 While you work on this, your browser keeps a draft: closing the dialog or
-reloading the page loses nothing. The draft ends when the letter is written or
-when you choose **Discard draft**. It is not in the project, so your co-authors
+reloading the page loses nothing. The draft ends when the letter is written,
+when you choose **Discard draft**, or when you sign out. It is not in the project, so your co-authors
 do not see it.
 
 All of the pasted text is on screen in step 2, also what Aldine did not take
@@ -75,7 +75,9 @@ one number on two points, it lists with the line. With several rounds it opens t
 With accounts, **Assign** says who answers a point. This is an ordinary comment
 on the reviewer's words in the letter, assigned to that person: they are told as
 for any comment and find it on Home. It stays with the point when you renumber
-or move it. If the quoted words themselves are changed, assign the point again. Resolve the comment to take it off.
+or move it. Assign the point again if
+the quoted words themselves are changed, or if two points have the same words and
+their order or numbers change. Resolve the comment to take it off.
 
 ## Page and line of a change
 
