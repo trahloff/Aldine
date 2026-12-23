@@ -257,6 +257,10 @@ export function isTextFile(p: string): boolean {
   return /\.(tex|ltx|latex|bib|bibtex|bbl|cls|sty|bst|bbx|cbx|lbx|ldf|md|rmd|rnw|rtex|asy|txt|csv|tsv|dat|log|json|yml|yaml|xml|svg|lua|py|def|clo|dtx|ins|ist|mtx|lco|tikz|pgf|gv|mf|mk|xmpdata|toml|cfg|ini|html?|css|js|mjs|cjs|r|jl|m|sh|ipynb|c|h|cpp|hpp|f90|do|sql|gitignore|latexmkrc|chktexrc)$/i.test(p) || !path.basename(p).includes('.');
 }
 
+/** Formats never offered as text, whatever the first bytes look like: an EPS
+ *  or a PDF can start with 8 KB of plain ASCII. */
+export const BINARY_EXT_RE = /\.(png|jpe?g|gif|webp|bmp|tiff?|ico|pdf|eps|ps|zip|gz|tgz|xz|7z|ttf|otf|woff2?|pfb|mp4|mov|docx?|xlsx?|pptx?|odt)$/i;
+
 const RAW_TYPES: Record<string, string> = {
   '.pdf': 'application/pdf',
   '.png': 'image/png',

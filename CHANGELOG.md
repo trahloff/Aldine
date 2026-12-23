@@ -79,6 +79,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   that commits by hand, a file with uncommitted changes waits for your Pull.
 
 ### Fixed
+- A text file whose ending Aldine does not know, such as `CITATION.cff` or a
+  `.csl` citation style, opens in the editor instead of being offered as a
+  download, and an assistant is told that it is text.
 - A `.papyr-out` folder that an old version of Aldine left in a repository is
   no longer listed among the project's files or named in the download for
   submission. If the repository tracks it, Aldine leaves it there: until now

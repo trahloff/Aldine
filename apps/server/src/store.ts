@@ -4,7 +4,7 @@ import { simpleGit, SimpleGit, type SimpleGitOptions } from 'simple-git';
 import { projectsDir, worktreesDir } from './config.js';
 import { assertGitSafe, GIT_HARDENING, GIT_HARDENING_KEYS } from './gitguard.js';
 import { gitErrors } from './gitownership.js';
-import { newId, safeJoin, BRANCH_RE, PROJECT_ID_RE, isTextFile, importPath, isHiddenPath, isHiddenName, latexEscape, invalidRootFile } from './util.js';
+import { newId, safeJoin, BRANCH_RE, PROJECT_ID_RE, BINARY_EXT_RE, isTextFile, looksBinary, importPath, isHiddenPath, isHiddenName, latexEscape, invalidRootFile } from './util.js';
 import { db } from './db/index.js';
 import type { ProjectMeta, ProjectVisit, ProjectOpen, RemoteLink, Invitation } from './db/types.js';
 import { normalizeMeta } from './sharelinks.js';
@@ -372,6 +372,31 @@ export async function purgeExpiredTrash(days: number, beforeDelete?: (meta: Proj
 /** `mtime` (ms) is what a client keys a cached copy of the bytes on: a replaced file gets a new one. */
 export interface TreeEntry { path: string; type: 'file' | 'dir'; size?: number; mtime?: number; binary?: boolean }
 
+/** What the head of a file with an unknown ending said, until the file changes: listings are frequent. */
+const sniffed = new Map<string, { mtimeMs: number; size: number; binary: boolean }>();
+const SNIFFED_MAX = 10_000;
+
+/** Whether the editor opens a file as text: a known ending decides, else
+ *  (.cff, .csl, .bst.bak) the content does. */
+function isBinaryFile(abs: string, st: fs.Stats): boolean {
+  if (isTextFile(abs)) return false;
+  if (BINARY_EXT_RE.test(abs) || !st.isFile()) return true;
+  const known = sniffed.get(abs);
+  if (known && known.mtimeMs === st.mtimeMs && known.size === st.size) return known.binary;
+  let binary = true;
+  try {
+    const fd = fs.openSync(abs, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+    try {
+      const head = Buffer.alloc(Math.min(st.size, 8000));
+      const n = fs.readSync(fd, head, 0, head.length, 0);
+      binary = looksBinary(head.subarray(0, n), st.size > n);
+    } finally { fs.closeSync(fd); }
+  } catch { return true; }
+  if (sniffed.size >= SNIFFED_MAX) sniffed.clear();
+  sniffed.set(abs, { mtimeMs: st.mtimeMs, size: st.size, binary });
+  return binary;
+}
+
 export function listFiles(id: string, branch: string): TreeEntry[] {
   const base = branchDir(id, branch);
   const out: TreeEntry[] = [];
@@ -385,8 +410,9 @@ export function listFiles(id: string, branch: string): TreeEntry[] {
         out.push({ path: relPath, type: 'dir' });
         walk(relPath);
       } else {
-        const st = fs.statSync(path.join(base, relPath));
-        out.push({ path: relPath, type: 'file', size: st.size, mtime: Math.floor(st.mtimeMs), binary: !isTextFile(relPath) });
+        const file = path.join(base, relPath);
+        const st = fs.statSync(file);
+        out.push({ path: relPath, type: 'file', size: st.size, mtime: Math.floor(st.mtimeMs), binary: isBinaryFile(file, st) });
       }
     }
   };

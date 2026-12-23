@@ -3,7 +3,7 @@ import { Worker } from 'node:worker_threads';
 import * as store from './store.js';
 import * as gitops from './gitops.js';
 import { openDocContent, flushBranchDocs, applyEditsToDoc, refreshBranchDocsFromDisk, bumpFilesSignal, notifyCommitted, scheduleCommit, docView, withCrlf, inFileLineEndings } from './collab.js';
-import { cleanCommitMessage, importPath, looksBinary, safeJoin } from './util.js';
+import { BINARY_EXT_RE, cleanCommitMessage, importPath, looksBinary, safeJoin } from './util.js';
 import { writeProjectFile } from './projectwrite.js';
 import { searchGate, searchSlots } from './ratelimit.js';
 import { saveImage } from './undoImages.js';
@@ -42,7 +42,6 @@ const tooMuchText = () => new SearchError(413, { error: 'These files hold too mu
 // Build output is regenerated on every typeset; a binary extension is never
 // read at all, so a large figure costs nothing.
 const BUILD_OUTPUT_RE = /\.(aux|log|out|toc|lof|lot|loa|bbl|bcf|blg|fls|fdb_latexmk|synctex(\.gz)?|run\.xml|nav|snm|vrb|xdv|idx|ilg|ind|glo|gls|glg|ist|acn|acr|alg|thm|brf|pdf)$/i;
-const BINARY_EXT_RE = /\.(png|jpe?g|gif|webp|bmp|tiff?|ico|eps|ps|zip|gz|tgz|xz|7z|ttf|otf|woff2?|pfb|mp4|mov|docx?|xlsx?|pptx?|odt)$/i;
 
 /** Hidden files (any segment starting with "."), build output and binary extensions are never searched. */
 export function searchablePath(rel: string): boolean {
