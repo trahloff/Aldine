@@ -31,8 +31,20 @@ export async function eachInFile<T>(projectId: string, list: Comment[], fn: (c: 
   return out;
 }
 
+/** Matches past which a resolved comment is not told apart from them: each costs a comparison, for a thread nothing waits on. */
+const MAX_MATCHES = 200;
+const repeated = (text: string, quote: string) => {
+  let i = -1;
+  for (let n = 0; n <= MAX_MATCHES; n++) if ((i = text.indexOf(quote, i + 1)) === -1) return false;
+  return true;
+};
+
 /** Where a comment's text is; a file that is not there has none of it. */
-export const placeOf = (c: Comment, file: CommentText | null): Place => file?.place(c.anchor) ?? { lost: 'gone' };
+export const placeOf = (c: Comment, file: CommentText | null): Place => {
+  if (!file) return { lost: 'gone' };
+  const seen = c.resolved ? file.glance(c.anchor) : null;
+  return seen ?? (c.resolved && repeated(file.text, c.anchor.quote) ? { lost: 'unclear' } : file.place(c.anchor));
+};
 
 /** The same for a list that is read often. A resolved comment is not searched for, as nothing
  *  waits on it and a file collects them: null when only a search would tell. */

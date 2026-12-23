@@ -26,9 +26,17 @@ for (const [text, words, why] of [
   ['Before \\begin{tikzpicture}[scale=2]\n\\draw[thick] (0,0) -- (1,1) node {Label text};\n\\end{tikzpicture} after', 2, 'a drawing'],
   ['\\begin{figure}\\begin{tikzpicture}\\node {a};\\end{tikzpicture}\\caption{Two words}\\label{fig:a}\\end{figure}', 2, 'its caption stays'],
   ['A \\tikz[baseline={(a.base)}]{\\draw (0,0) -- (1,{1+1});} b \\tikz \\fill (0,0) circle (2pt); c \\tikzset{box/.style={draw, fill=red}} d', 4, 'drawing commands'],
+  ['\\label{a}\n{\\itshape Quoted opening line} \\citet{x} {\\em very} good \\input{a}{\\bf bold}', 6, 'text in braces after a key counts'],
+  ['\\citetext{see the notes} \\citestyle{plain}', 4, 'commands that only begin like a citation'],
+  ['Use \\verb|\\begin{tikzpicture}| for this. \\begin{tikzpicture}\\draw;\\end{tikzpicture} Done', 6, 'a drawing begun in \\verb is none'],
+  ['\\begin{verbatim}\n\\begin{tikzpicture} 5% \\label{x}\n\\end{verbatim}\nText here. \\begin{tikzpicture}\\draw;\\end{tikzpicture}', 7, 'nor one in verbatim'],
+  ['Text % \\begin{tikzpicture}\nstays \\verb!%! here \\begin{tikzpicture}\\draw;\\end{tikzpicture}', 3, 'nor one in a comment'],
+  ['% \\begin{verbatim}\nOne \\label{a} \\begin{verbatim}x\\end{verbatim}', 2, 'verbatim begun in a comment is none'],
+  ['The \\tikz package draws; it is loaded', 6, 'a \\tikz that draws nothing hides nothing'],
+  ['\\begin{tikzpicture}\\node{\\begin{tikzpicture}a\\end{tikzpicture}};\\node{b};\\end{tikzpicture} one', 1, 'a drawing in a drawing'],
   ['One \\begin{tikzpicture} two \\tikz{three', 3, 'one that is not closed hides nothing after it'],
 ]) eq(latexWordCount(text), words, `not words: ${why}`);
-for (const part of ['\\begin{tikzpicture}', '\\tikz{', '\\tikz[', '\\tikz ', '\\label[', '\\label{', '\\cite']) {
+for (const part of ['\\begin{tikzpicture}', '\\tikz{', '\\tikz[', '\\tikz ', '\\label[', '\\label{', '\\cite', '\\verb|', '\\begin{verbatim}', '\\tikz \\draw ', '\\crefrange{a}']) {
   const t0 = performance.now();
   latexWordCount(part.repeat(20_000));
   const ms = performance.now() - t0;

@@ -135,6 +135,11 @@ await scene('edited, renamed, edited', {
   eq(text.slice(at.from, at.to + 5), 'results hold', 'asked for, it is found');
   git(f, ABOVE + TEXT.replace('Our results hold.\n', ''));
   eq(placeOf(c, collab.commentText(id, 'main', f)), { lost: 'gone' }, 'and gone once it is');
+  git(f, ABOVE + TEXT.replace('Our results hold', 'New results hold') + 'More results.\n'.repeat(300));
+  const many = collab.commentText(id, 'main', f);
+  let searched = 0;
+  eq(placeOf(c, { ...many, place: (x) => { searched++; return many.place(x); } }), { lost: 'unclear' }, 'its words stand there hundreds of times: not known');
+  eq(searched, 0, 'and not searched for');
 }
 
 // ---- two places that fit alike: refused, and the same answer everywhere ----
