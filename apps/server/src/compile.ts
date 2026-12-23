@@ -4,7 +4,7 @@ import { config } from './config.js';
 import { branchDir, readFile, readMeta, updateMeta, type ProjectMeta } from './store.js';
 import { detectRoot, isDocument, refusedRootCandidate } from './root.js';
 import { invalidRootFile, isHiddenPath } from './util.js';
-import { betweenRewrites, branchesSettled, FilesBusyError, rewriting, rewritingSince } from './rewriting.js';
+import { betweenRewrites, branchesSettled, FilesBusyError, isRewriting, rewriteCount, rewriting, rewritingSince } from './rewriting.js';
 import { externalDocuments, MAX_EXTERNAL_DOCUMENTS } from './externaldocs.js';
 import { changedSinceRun, documentsRead, labelsHash, readsOldLabels } from './auxfiles.js';
 import { ensureWorktree, branchHeadTime } from './gitops.js';
@@ -631,7 +631,9 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
   const meta: ProjectMeta = await readMeta(projectId);
   await ensureWorktree(projectId, branch);
   // A run that waited for the one before starts long after its request was let in.
-  const free = await betweenPulls(projectId, branch, { request, askedAt }, () => { flushBranchDocs(projectId, branch); });
+  let filesAt = 0;
+  const flush = () => { flushBranchDocs(projectId, branch); filesAt = rewriteCount(projectId, branch); };
+  const free = await betweenPulls(projectId, branch, { request, askedAt }, flush);
   // After the flush, never before: the signal tells clients this run already
   // contains every edit they have seen, which is what makes them cancel their
   // own pending typeset.
@@ -659,25 +661,53 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
   const checked = free && root === null && pdfcheck.modeOf(meta) !== 'off';
   // What the PDF check records as typeset: the files after the flush, hashed while TeX reads them
   // (not awaited here: a first snapshot of a large project must not hold up the typeset).
-  const snapshot = checked ? projectSnapshot(projectId, branch).catch(() => null) : Promise.resolve(null);
+  const takeSnapshot = () => (checked ? projectSnapshot(projectId, branch).catch(() => null) : Promise.resolve(null));
+  let snapshot = takeSnapshot();
   // The engines date the PDF by the branch head's commit, so an unchanged project typesets to the same bytes.
   const sourceDateEpoch = await untilStopped(projectId, branch, request, branchHeadTime(projectId, branch));
   // The SyncTeX file goes with the rest of the output.
   if (clean && !stopped()) lastSynctexId.delete(key);
   // A stop that came while this run waited for the one before ends it here.
   const neverRan = stopped();
-  const raw: Raw = neverRan
+  const typeset = (epoch: number | null, spent: number, fromScratch: boolean) => compilerPost<Raw>('/compile', {
+    projectDir: relProjectDir(projectId, branch),
+    rootFile,
+    engine: meta.engine,
+    haltOnError: !!meta.stopOnFirstError,
+    ...(epoch ? { sourceDateEpoch: epoch } : {}),
+    ...(draft ? { draft: true } : {}),
+    ...(spent > 0 ? { spentMs: spent } : {}),
+    ...(fromScratch ? { clean: true, ...(root !== null ? { keepOthers: true } : {}) } : {}),
+  });
+  let raw: Raw = neverRan
     ? { ok: false, stopped: true, log: '', errors: [], durationMs: 0 }
-    : await compilerPost<Raw>('/compile', {
-      projectDir: relProjectDir(projectId, branch),
-      rootFile,
-      engine: meta.engine,
-      haltOnError: !!meta.stopOnFirstError,
-      ...(sourceDateEpoch ? { sourceDateEpoch } : {}),
-      ...(draft ? { draft: true } : {}),
-      ...(spentMs > 0 ? { spentMs } : {}),
-      ...(clean ? { clean: true, ...(root !== null ? { keepOthers: true } : {}) } : {}),
-    });
+    : await typeset(sourceDateEpoch, spentMs, clean);
+  // Commits that came in since the flush: TeX may have read some files as they
+  // were and some as they are. Nothing can hold a pull back until TeX is done,
+  // so the document is typeset once more. Once: with commits coming in all the
+  // time the request must still end.
+  if (!neverRan && !raw.stopped && !raw.timedOut && !stopped() && (rewriteCount(projectId, branch) !== filesAt || isRewriting(projectId, branch))) {
+    const first = raw;
+    const settled = await betweenPulls(projectId, branch, { request, askedAt }, flush).catch((err) => { if (err instanceof FilesBusyError) return null; throw err; });
+    if (settled) {
+      snapshot = takeSnapshot();
+      const epoch = await untilStopped(projectId, branch, request, branchHeadTime(projectId, branch));
+      if (!stopped()) {
+        const again = await typeset(epoch, spentMs + (first.durationMs ?? 0), false);
+        // a second run with nothing to redo leaves the first one's files, which are new too
+        raw = {
+          ...again,
+          pdfFresh: again.pdfFresh || (!!again.ok && first.pdfFresh),
+          synctexFresh: again.synctexFresh || (!!again.ok && first.synctexFresh),
+          durationMs: (first.durationMs ?? 0) + (again.durationMs ?? 0),
+        };
+      }
+    }
+    if (stopped()) raw = { ...raw, ok: false, stopped: true };
+    else if (!settled || rewriteCount(projectId, branch) !== filesAt || isRewriting(projectId, branch)) {
+      raw = { ...raw, errors: [...(raw.errors ?? []), { type: 'warning', line: null, message: 'New commits came in while this was typeset, so the PDF may mix old and new files. Typeset again.' }] };
+    }
+  }
   // Normalize: the compiler may return a bare {ok:false,error} on a 4xx — always
   // hand the client a well-formed CompileResult so the UI never sees undefined fields.
   const body: Omit<CompileResult, 'pdfUrl' | 'pdfStale' | 'runId'> = {

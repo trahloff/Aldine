@@ -199,6 +199,39 @@ try {
     check(Math.max(...took) < 2 * 1500, `typesets queued behind one another wait for the same commits once, not each in turn (${took})`);
     eq(compiles.length, sent, 'and none reached the compiler');
   }
+
+  // ---- commits come in while TeX reads the files ----
+  {
+    const during = async (pull, second) => {
+      const sent = compiles.length;
+      holdNext = true;
+      const run = compileProject(p.id, 'main');
+      await until(() => held, 'the typeset to reach the compiler');
+      pull();
+      const { res } = held; held = null;
+      queue.length = 0;
+      if (second) queue.push(second);
+      send(res, 200, { ...good });
+      return { result: await soon(run, 'the typeset'), sent: compiles.slice(sent) };
+    };
+    const pull = (changed) => () => beginRewrite(p.id, 'main')(changed);
+    const same = await during(pull(false));
+    eq([same.sent.length, same.result.ok], [1, true], 'commits that change no file ask for nothing');
+    const mixed = await during(pull(true), { ...good, pdfFresh: false, durationMs: 7 });
+    eq(mixed.sent.length, 2, 'files that changed under TeX are typeset again');
+    eq(mixed.sent[1].spentMs, 5, 'within the time limit of the request');
+    check(mixed.result.ok && mixed.result.compileId > same.result.compileId && !mixed.result.pdfStale, 'and the PDF is a new one, also when the second run had nothing to redo');
+    eq([mixed.result.durationMs, mixed.result.errors], [12, []], 'both runs count, and there is nothing to warn of');
+    const elsewhere = await during(() => beginRewrite(p.id, 'draft')(true));
+    eq(elsewhere.sent.length, 1, 'commits on another branch are none of its business');
+    let end;
+    const waits = during(() => { end = beginRewrite(p.id, 'main'); setTimeout(() => end(true), 300); }, { ...good });
+    eq((await waits).sent.length, 2, 'commits still coming in are waited for first');
+    _setPullWait(100);
+    let hung;
+    try { hung = await during(() => { end = beginRewrite(p.id, 'main'); }); } finally { end(); _setPullWait(50_000); }
+    check(hung.sent.length === 1 && hung.result.ok && /may mix old and new files/.test(hung.result.errors[0]?.message), `ones that never end leave the first PDF with a warning (${JSON.stringify(hung.result.errors)})`);
+  }
   {
     const sent = compiles.length;
     const request = typesetRequest();

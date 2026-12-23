@@ -16,6 +16,9 @@ export function rewriting(projectId?: string): boolean {
   return false;
 }
 
+/** The same for one branch. */
+export const isRewriting = (projectId: string, branch: string): boolean => running.has(keyOf(projectId, branch));
+
 /** When the rewrite of the project that runs longest began; null when none does. */
 export function rewritingSince(projectId: string): number | null {
   let since: number | null = null;
@@ -23,13 +26,23 @@ export function rewritingSince(projectId: string): number | null {
   return since;
 }
 
-/** Marks the branch until the returned function is called. */
-export function beginRewrite(projectId: string, branch: string): () => void {
+/** How many rewrites changed files of each branch. */
+const rewrites = new Map<string, number>();
+/** Grows with every rewrite that changed files of the branch. */
+export const rewriteCount = (projectId: string, branch: string): number => rewrites.get(keyOf(projectId, branch)) ?? 0;
+
+/** Marks the branch until the returned function is called, which is told
+ *  whether files changed. */
+export function beginRewrite(projectId: string, branch: string): (changed?: boolean) => void {
   const key = keyOf(projectId, branch);
   if (running.has(key)) throw new Error(`${key} is already being rewritten`); // callers hold the repo lock
   let finish = () => {};
   running.set(key, { done: new Promise<void>((r) => { finish = r; }), since: Date.now() });
-  return () => { running.delete(key); finish(); };
+  return (changed = true) => {
+    if (changed) rewrites.set(key, (rewrites.get(key) ?? 0) + 1);
+    running.delete(key);
+    finish();
+  };
 }
 
 /** Resolves once no branch of the project is being rewritten. */
@@ -54,5 +67,5 @@ export class FilesBusyError extends Error {
 }
 
 export function assertSettled(projectId: string, branch: string): void {
-  if (running.has(keyOf(projectId, branch))) throw new FilesBusyError();
+  if (isRewriting(projectId, branch)) throw new FilesBusyError();
 }

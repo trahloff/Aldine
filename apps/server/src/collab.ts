@@ -614,11 +614,13 @@ export async function rewriteUnderDocs(projectId: string, branch: string, rewrit
   const finish = beginRewrite(projectId, branch);
   holds.set(key, hold);
   let changed: string[] = [];
+  let done = false;
   try {
     changed = await rewrite(open);
+    done = true;
   } finally {
     if (holds.get(key) === hold) holds.delete(key);
-    finish(); // whoever waits goes on after this tick
+    finish(!done || changed.length > 0); // whoever waits goes on after this tick
     mergeRewritten(projectId, branch, new Set(changed), hold);
     for (const name of hold.aside.keys()) forgetTyped(name);
   }
