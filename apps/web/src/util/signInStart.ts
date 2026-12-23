@@ -22,10 +22,10 @@ export function consentSignInStarts(search: string, store: SafeStore = safeSessi
 }
 
 /** On the app's own sign-in screen, shown in place of project `id`'s page. */
-export function projectSignInStarts(id: string, store: SafeStore = safeSession, now = Date.now()): void {
+export function projectSignInStarts(id: string, store: SafeStore = safeSession, now = Date.now(), search = ''): void {
   forgetInviteResume(store);
   forgetOAuthResume(store);
-  rememberProjectResume(id, store, now);
+  rememberProjectResume(id, store, now, search);
 }
 
 /** On the app's own sign-in screen. */
