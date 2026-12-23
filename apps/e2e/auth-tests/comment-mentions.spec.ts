@@ -446,7 +446,8 @@ test('typing right after picking a name goes on behind it: in a new comment, a r
     await page.keyboard.press('Enter');
     await expect(reply).toHaveValue('Ask @Bea Reviewer ');
     await page.keyboard.press('ControlOrMeta+z');
-    // WebKit takes a run of typing back as one step, the pick with it
+    // Playwright's WebKit takes back everything since the page opened in one step,
+    // typing in other boxes too, with or without a pick
     await expect(reply).toHaveValue(browser.browserType().name() === 'webkit' ? '' : 'Ask @Bea');
     await page.keyboard.press('ControlOrMeta+Shift+z');
     await expect(reply).toHaveValue('Ask @Bea Reviewer ');

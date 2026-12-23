@@ -54,6 +54,8 @@ test.describe('review mode', () => {
       await expect(page.getByTestId('comment-submit'), 'an unchanged suggestion with no comment is nothing to send').toBeDisabled();
       // both fields start at two lines and grow with what is typed
       const suggestion = page.getByTestId('comment-suggestion');
+      // the dialog grows to its size as it opens, and its fields with it
+      await page.getByTestId('comment-composer').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)).then(() => {}));
       const h0 = (await suggestion.boundingBox())!.height;
       expect(Math.round(h0)).toBe(56);
       await expect(suggestion).toHaveCSS('resize', 'none');

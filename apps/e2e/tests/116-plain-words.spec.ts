@@ -149,10 +149,11 @@ test.describe('plain words and counts', () => {
       await typeset(page);
       await expectTypesetOk(page);
       expect(await page.locator('.pdf-head').evaluate((el) => el.clientWidth)).toBe(518);
-      let release: () => void = () => {};
+      // Stop shows before the request is here to be held: the test lets go of it only once it is
+      const requests: Array<() => void> = [];
       await page.route('**/api/projects/*/compile', async (route) => {
         if (route.request().method() !== 'POST') return route.continue();
-        await new Promise<void>((r) => { release = r; });
+        await new Promise<void>((r) => { requests.push(r); });
         await route.continue().catch(() => {});
       });
       const words = page.getByTestId('word-count');
@@ -168,7 +169,8 @@ test.describe('plain words and counts', () => {
         await typeset(page);
         await expect(stop).toBeVisible({ timeout: 5_000 });
         expect(await at(), counted ? 'selection counted' : 'no selection').toBeCloseTo(before, 0);
-        release();
+        await expect.poll(() => requests.length).toBe(1);
+        requests.pop()!();
         await expect(stop).toHaveCount(0, { timeout: 60_000 });
         await expectTypesetOk(page);
         expect(await at()).toBeCloseTo(before, 0);
