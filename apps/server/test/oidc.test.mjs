@@ -359,9 +359,9 @@ configure();
   eq(await auth.requestReset('alice@example.org'), null, 'no reset token for an OIDC account');
   await db().createReset('sso-reset-token', first.id, Date.now() + 60_000);
   await throws(() => auth.resetPassword('sso-reset-token', 'contractor-pw'), 'signs in with', 'an outstanding reset token cannot give it one either');
-  await db().updateUser({ ...ssoUser, salt: 'aa', hash: 'bb' });
+  await db().updateUser(first.id, (u) => ({ ...u, salt: 'aa', hash: 'bb' }));
   await throws(() => auth.login('alice@example.org', 'anything'), 'Incorrect email or password', 'password login refuses an OIDC account even if a hash exists');
-  await db().updateUser(ssoUser);
+  await db().updateUser(first.id, () => ssoUser);
 }
 
 configure({ OIDC_LABEL: 'Keycloak' });

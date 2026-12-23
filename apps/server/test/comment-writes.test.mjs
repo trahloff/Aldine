@@ -90,6 +90,37 @@ eq(answers.filter((r) => r.statusCode !== 200).map((r) => r.body), [], 'every wr
   check((await comments.getComment(id, cid)).resolved, 'a thread resolved while a suggestion could not be applied is not opened again');
 }
 
+// ---- a resolve queued right behind an accept that fails ----
+{
+  const cid = (await add('x', 'd.tex', 'OLD')).json().id;
+  await Promise.all([comments.resolvedByApplying(id, cid, async () => {}), comments.resolveComment(id, cid, true)]);
+  check((await comments.getComment(id, cid)).resolved, 'stays resolved');
+}
+
+// ---- the thread cannot be opened again either: the log says so ----
+{
+  const cid = (await add('x', 'd.tex', 'OLD')).json().id;
+  const s = db();
+  const logged = [];
+  const error = console.error;
+  console.error = (...args) => logged.push(args.join(' '));
+  let failed = '';
+  await comments.resolvedByApplying(id, cid, async () => { s.updateComments = async () => { throw new Error('disk full'); }; }).catch((err) => { failed = err.message; });
+  delete s.updateComments;
+  console.error = error;
+  eq([failed, logged.length, logged[0]?.includes(cid) && logged[0].includes(id)], ['disk full', 1, true], 'the caller gets the error and the log names the thread');
+}
+
+// ---- a purged project takes its comments along, and gets no new ones ----
+{
+  await store.deleteProject(id);
+  eq(await db().loadComments(id), [], 'no comment is left');
+  let refused;
+  await comments.addComment(id, { branch: 'main', file: 'a.tex', anchor: { from: 0, to: 1, quote: 'a' }, author: 'Ada', body: 'late' }).catch((err) => { refused = err; });
+  eq([refused?.message, refused?.statusCode], ['project not found', 404], 'a late one is refused');
+  eq(await db().loadComments(id), [], 'and not stored');
+}
+
 await app.close();
 console.log('comment-writes: all assertions passed');
 fs.rmSync(tmp, { recursive: true, force: true });

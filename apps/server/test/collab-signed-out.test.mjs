@@ -124,7 +124,7 @@ try {
   // ---- removing a confirmed further address closes the account's sockets ----
   const carl = await signUp('carl@example.org', 'Carl');
   const dora = await signUp('dora@example.org', 'Dora');
-  await db().updateUser({ ...(await db().getUser(carl.id)), emailPending: undefined });
+  await db().setEmailPending(carl.id, null);
   const lab = await auth.addAddress(carl.id, 'carl@lab.example');
   eq((await auth.confirmAddress(carl.id, lab.token)).address, 'carl@lab.example', 'Carl confirms a further address');
   const doraProject = await projectOf(dora.cookie);

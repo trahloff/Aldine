@@ -370,17 +370,26 @@ export class SqliteStore implements DataStore {
       throw err;
     }
   }
-  async updateUser(u: User) {
+  async updateUser(id: string, change: (user: User) => User | null) {
     try {
-      this.run(
-        `UPDATE users SET email=?2,name=?3,salt=?4,hash=?5,created_at=?6,provider=?7,subject=?8,last_seen_at=?9,email_pending=?10,commit_email=?11,signup_note=?12,comment_mail=?13,tour=?14 WHERE id=?1`,
-        u.id, u.email ?? null, u.name, u.salt, u.hash, u.createdAt, u.provider ?? null, u.subject ?? null, u.lastSeenAt ?? null, u.emailPending ? json(u.emailPending) : null, u.commitEmail ?? null, u.signupNote ?? null, u.commentMail ?? null, u.tour ? json(u.tour) : null,
-      );
+      return this.tx(() => {
+        const r = this.get(`SELECT * FROM users WHERE id=?1`, id);
+        if (!r) return null;
+        const u = change(this.rowToUser(r));
+        if (u) this.writeUser({ ...u, id });
+        return this.rowToUser(this.get(`SELECT * FROM users WHERE id=?1`, id)!);
+      });
     } catch (err) {
       const msg = String((err as Error)?.message);
       if (msg.includes('UNIQUE constraint failed: users.email') || msg.includes('aldine: address taken')) throw new Error('An account with that email already exists');
       throw err;
     }
+  }
+  private writeUser(u: User) {
+    this.run(
+      `UPDATE users SET email=?2,name=?3,salt=?4,hash=?5,created_at=?6,provider=?7,subject=?8,last_seen_at=?9,email_pending=?10,commit_email=?11,signup_note=?12,comment_mail=?13,tour=?14 WHERE id=?1`,
+      u.id, u.email ?? null, u.name, u.salt, u.hash, u.createdAt, u.provider ?? null, u.subject ?? null, u.lastSeenAt ?? null, u.emailPending ? json(u.emailPending) : null, u.commitEmail ?? null, u.signupNote ?? null, u.commentMail ?? null, u.tour ? json(u.tour) : null,
+    );
   }
   async listUsers() {
     const emails = new Map<string, UserEmail[]>();
@@ -665,11 +674,17 @@ export class SqliteStore implements DataStore {
   }
   async updateComments(projectId: string, change: (list: Comment[]) => Comment[] | null) {
     if (!PROJECT_ID_RE.test(projectId)) throw new Error('bad project id');
-    this.tx(() => {
+    return this.tx(() => {
+      if (!this.get(`SELECT 1 FROM project_meta WHERE id=?1`, projectId)) return false;
       const r = this.get(`SELECT data FROM comments WHERE project_id=?1`, projectId);
       const next = change(r ? parse<Comment[]>(r.data) : []);
       if (next) this.run(`INSERT INTO comments(project_id,data) VALUES(?1,?2) ON CONFLICT(project_id) DO UPDATE SET data=excluded.data`, projectId, json(next));
+      return true;
     });
+  }
+  async deleteComments(projectId: string) {
+    if (!PROJECT_ID_RE.test(projectId)) throw new Error('bad project id');
+    this.run(`DELETE FROM comments WHERE project_id=?1`, projectId);
   }
 
   // ---- usage ----

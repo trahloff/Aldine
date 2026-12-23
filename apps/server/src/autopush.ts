@@ -103,16 +103,17 @@ const failedPush = (err: any) => `The push failed: ${String(err?.message || err)
  *  only when it changes: the meta is shared with every route. */
 async function noteFailure(id: string, message: string | null): Promise<void> {
   try {
-    const meta = await store.readMeta(id);
-    const cur = meta.autopushFailure;
-    if (message === null) {
-      if (!cur) return;
-      delete meta.autopushFailure;
-    } else {
-      if (cur?.message === message || meta.autopush !== true) return;
-      meta.autopushFailure = { since: cur?.since ?? new Date().toISOString(), message };
-    }
-    await store.writeMeta(meta);
+    await store.updateMeta(id, (meta) => {
+      const cur = meta.autopushFailure;
+      if (message === null) {
+        if (!cur) return null;
+        delete meta.autopushFailure;
+      } else {
+        if (cur?.message === message || meta.autopush !== true) return null;
+        meta.autopushFailure = { since: cur?.since ?? new Date().toISOString(), message };
+      }
+      return meta;
+    });
   } catch { /* the project is gone */ }
 }
 

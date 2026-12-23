@@ -400,10 +400,14 @@ export interface DataStore {
   getUser(id: string): Promise<User | null>;
   findUserByEmail(emailLower: string): Promise<User | null>;
   findUserBySubject(subject: string): Promise<User | null>;
-  /** Writes every field but disabledAt, which keeps its stored value: a copy
-   *  read before an administrator disabled the account must not enable it
-   *  again when a sign-in or password change writes it back. */
-  updateUser(u: User): Promise<void>;
+  /** Read, change and write one account with no other write in between, so
+   *  saving a name never brings back an older password. `change` returns the
+   *  account to store, or null to store nothing; when it throws, nothing is
+   *  stored and the error is the caller's. It must not await. disabledAt and
+   *  emails keep their stored values: they have methods of their own.
+   *  Resolves to what is stored afterwards, null when the account does not
+   *  exist (a deleted one is not brought back). */
+  updateUser(id: string, change: (user: User) => User | null): Promise<User | null>;
   /** Every account, oldest first. Instance administration only. */
   listUsers(): Promise<User[]>;
   /** Record activity without a read-modify-write of the whole row, so a
@@ -518,6 +522,9 @@ export interface DataStore {
 
   // project metadata
   readMeta(id: string): Promise<ProjectMeta | null>;
+  /** Writes the whole record: for a project that is being created. A change
+   *  to one that exists goes through updateMeta, or it undoes what was
+   *  written since the record was read (a revoked link, a removed member). */
   writeMeta(meta: ProjectMeta): Promise<void>;
   listMeta(): Promise<ProjectMeta[]>;
   deleteMeta(id: string): Promise<void>;
@@ -540,8 +547,11 @@ export interface DataStore {
    *  between, on Postgres also none by another server. `change` gets the list
    *  ([] when there is none) and returns the one to store, or null to store
    *  nothing; when it throws, nothing is stored and the error is the
-   *  caller's. `change` must not await. */
-  updateComments(projectId: string, change: (list: Comment[]) => Comment[] | null): Promise<void>;
+   *  caller's. `change` must not await. False, and `change` not called, when
+   *  the project does not exist. */
+  updateComments(projectId: string, change: (list: Comment[]) => Comment[] | null): Promise<boolean>;
+  /** Purge; called when the project itself is deleted, after its metadata. */
+  deleteComments(projectId: string): Promise<void>;
 
   // agent-review marks: how far each user has been shown Claude's commits
   getProjectVisit(userId: string, projectId: string, branch: string): Promise<ProjectVisit | null>;

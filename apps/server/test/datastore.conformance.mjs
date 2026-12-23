@@ -44,7 +44,7 @@ function rawRows(store, label) {
 /** Every kind of comment write at once, through comments.ts, on the datastore `env` selects. */
 async function runCommentWrites(label, env) {
   const { config } = await import('../src/config.ts');
-  const { initDb, closeDb } = await import('../src/db/index.ts');
+  const { initDb, closeDb, db } = await import('../src/db/index.ts');
   const c = await import('../src/comments.ts');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-comment-writes-'));
   config.metaRoot = dir;
@@ -52,6 +52,7 @@ async function runCommentWrites(label, env) {
   Object.assign(process.env, env);
   await initDb();
   const p = `cc${uniq()}`;
+  await db().writeMeta({ id: p, name: 'P', rootFile: 'main.tex', engine: 'pdf', createdAt: new Date().toISOString() });
   const make = (body, file = 'a.tex') => c.addComment(p, { branch: 'main', file, anchor: { from: 0, to: 3, quote: 'abc' }, author: 'Ada', body, suggestion: 'x' });
   const all = await Promise.all(['reply', 'resolve', 'assign', 'edit', 'delete', 'accept', 'refused', 'move'].map((b) => make(b, b === 'move' ? 'old.tex' : 'a.tex')));
   eq((await c.listComments(p, 'main')).length, all.length, `${label}: comments added at once all stay`);
@@ -76,8 +77,58 @@ async function runCommentWrites(label, env) {
   fs.rmSync(dir, { recursive: true, force: true });
 }
 
+/** Settings of one account, and of one project, saved at once by the functions the routes use. */
+async function runRecordWrites(label, env) {
+  const { config } = await import('../src/config.ts');
+  const { initDb, closeDb, db } = await import('../src/db/index.ts');
+  const auth = await import('../src/auth.ts');
+  const projects = await import('../src/store.ts');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-record-writes-'));
+  config.metaRoot = dir;
+  for (const k of ['DATABASE_URL', 'ALDINE_DATASTORE']) delete process.env[k];
+  Object.assign(process.env, env);
+  await initDb();
+  // Two rounds of overlap whatever the datastore: every read is answered a moment later.
+  const s = db();
+  for (const read of ['getUser', 'readMeta']) {
+    s[read] = async (...args) => { const v = await Object.getPrototypeOf(s)[read].apply(s, args); await new Promise((r) => setTimeout(r, 20)); return v; };
+  }
+  const email = `rw-${uniq()}@example.com`;
+  const { id } = await auth.register(email, 'password123', 'Ada');
+  const { token } = await auth.requestReset(email);
+  await Promise.all([
+    auth.setName(id, 'Ada L.'),
+    auth.setTour(id, { version: 1, home: 'done', editor: null }),
+    auth.setCommentMail(id, false),
+    auth.setCommitEmail(id, 'ada@example.org'),
+    // hashing takes longer than all the others: here it holds the oldest copy when it writes
+    auth.resetPassword(token, 'new-password'),
+  ]);
+  const u = await s.getUser(id);
+  eq([u.name, u.tour?.home, u.commentMail, u.commitEmail], ['Ada L.', 'done', 'off', 'ada@example.org'], `${label}: name, tour, emails and password saved at once all stay`);
+  const real = Object.getPrototypeOf(s).updateUser;
+  s.updateUser = async (...args) => { delete s.updateUser; await auth.changePassword(id, 'new-password', 'newer-password'); return real.apply(s, args); };
+  await auth.setName(id, 'Ada King');
+  await auth.login(email, 'newer-password');
+  await throws(() => auth.login(email, 'new-password'), 'Incorrect email or password', `${label}: a name saved beside a password change does not bring the old password back`);
+  eq((await s.getUser(id)).name, 'Ada King', `${label}: and the name is saved`);
+
+  const p = `rw${uniq()}`;
+  await s.writeMeta({ id: p, name: 'P', rootFile: 'main.tex', engine: 'pdf', createdAt: new Date().toISOString(), deletedAt: 'x', share: { collaborators: ['a@example.org'], links: [{ id: 'l1', role: 'edit', createdAt: 'x' }] } });
+  const revoke = () => projects.updateMeta(p, (m) => ({ ...m, share: { collaborators: [], links: m.share.links.map((l) => ({ ...l, revokedAt: 'now' })) } }));
+  await Promise.all([projects.restoreProject(p), revoke()]);
+  await Promise.all([projects.softDeleteProject(p), projects.updateMeta(p, (m) => ({ ...m, name: 'Q' }))]);
+  const m = await s.readMeta(p);
+  eq([m.share.collaborators, m.share.links[0].revokedAt, m.name, typeof m.deletedAt], [[], 'now', 'Q', 'string'], `${label}: a removed member, a revoked link and a new name stay when the project is restored or trashed at once`);
+  await closeDb();
+  for (const k of Object.keys(env)) delete process.env[k];
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
 async function runSuite(store, label) {
   await store.init();
+  /** Stores `u` whole, whatever is stored. */
+  const put = (u) => store.updateUser(u.id, () => u);
   const t = uniq();
 
   // ---- users ----
@@ -103,16 +154,25 @@ async function runSuite(store, label) {
   eq((await store.getUser(user.id)).name, 'Ada', `${label}: createUser stored a copy`);
   user.name = 'Ada';
 
-  await store.updateUser({ ...user, name: 'Ada L.' });
+  await put({ ...user, name: 'Ada L.' });
   eq((await store.getUser(user.id)).name, 'Ada L.', `${label}: updateUser`);
+
+  // read-change-write with nothing in between
+  const first = await store.getUser(user.id);
+  await Promise.all(Array.from({ length: 10 }, (_, n) => store.updateUser(user.id, (u) => ({ ...u, name: `${u.name}${n}` }))));
+  eq([...(await store.getUser(user.id)).name].sort().join(''), [...`${first.name}0123456789`].sort().join(''), `${label}: ten updateUser at once each see the one before`);
+  await throws(() => store.updateUser(user.id, () => { throw new Error('not this one'); }), 'not this one', `${label}: a change that throws is the caller's error`);
+  check((await store.updateUser(user.id, () => null)).name.endsWith((await store.getUser(user.id)).name), `${label}: updateUser writing nothing answers what is stored`);
+  check((await store.updateUser(`missing-${t}`, (u) => u)) === null, `${label}: updateUser of a missing account is null`);
+  eq((await put(first)).name, first.name, `${label}: updateUser answers what it stored`);
 
   // ---- signupNote: what a sign-up that waits for approval wrote ----
   check((await store.getUser(user.id)).signupNote === undefined, `${label}: signupNote absent by default`);
-  await store.updateUser({ ...(await store.getUser(user.id)), signupNote: 'Thesis group, Example University' });
+  await put({ ...(await store.getUser(user.id)), signupNote: 'Thesis group, Example University' });
   eq((await store.getUser(user.id)).signupNote, 'Thesis group, Example University', `${label}: updateUser writes signupNote`);
   eq((await store.listUsers()).find((u) => u.id === user.id).signupNote, 'Thesis group, Example University', `${label}: listUsers carries signupNote`);
   const { signupNote: _noNote, ...withoutNote } = await store.getUser(user.id);
-  await store.updateUser(withoutNote);
+  await put(withoutNote);
   check((await store.getUser(user.id)).signupNote === undefined, `${label}: updateUser without it clears signupNote`);
   const noted = { id: `un-${t}`, email: `n-${t}@example.com`, name: 'Noa', salt: 's', hash: 'h', createdAt: new Date().toISOString(), signupNote: 'Lab of Example' };
   await store.createUser(noted);
@@ -120,20 +180,20 @@ async function runSuite(store, label) {
 
   // ---- commentMail: mention and assignment emails turned off ----
   check((await store.getUser(user.id)).commentMail === undefined, `${label}: commentMail absent by default`);
-  await store.updateUser({ ...(await store.getUser(user.id)), commentMail: 'off' });
+  await put({ ...(await store.getUser(user.id)), commentMail: 'off' });
   eq((await store.getUser(user.id)).commentMail, 'off', `${label}: updateUser writes commentMail`);
   const { commentMail: _noMail, ...withoutMail } = await store.getUser(user.id);
-  await store.updateUser(withoutMail);
+  await put(withoutMail);
   check((await store.getUser(user.id)).commentMail === undefined, `${label}: updateUser without it clears commentMail`);
 
   // ---- tour: how far the person got through the onboarding tour ----
   check((await store.getUser(user.id)).tour === undefined, `${label}: tour absent by default`);
   const tour = { version: 1, home: 'done', editor: null, at: '2026-12-10T09:00:00.000Z' };
-  await store.updateUser({ ...(await store.getUser(user.id)), tour });
+  await put({ ...(await store.getUser(user.id)), tour });
   eq((await store.getUser(user.id)).tour, tour, `${label}: updateUser writes tour`);
   eq((await store.listUsers()).find((u) => u.id === user.id).tour, tour, `${label}: listUsers carries tour`);
   const { tour: _noTour, ...withoutTour } = await store.getUser(user.id);
-  await store.updateUser(withoutTour);
+  await put(withoutTour);
   check((await store.getUser(user.id)).tour === undefined, `${label}: updateUser without it clears tour`);
   const toured = { id: `ut-${t}`, email: `t-${t}@example.com`, name: 'Tia', salt: 's', hash: 'h', createdAt: new Date().toISOString(), tour: { version: 1, home: 'skipped', editor: 'skipped', at: '2026-12-10T09:00:00.000Z' } };
   await store.createUser(toured);
@@ -141,11 +201,11 @@ async function runSuite(store, label) {
 
   // ---- commitEmail: the account's own author address for commits ----
   check((await store.getUser(user.id)).commitEmail === undefined, `${label}: commitEmail absent by default`);
-  await store.updateUser({ ...(await store.getUser(user.id)), commitEmail: 'ada@users.noreply.github.com' });
+  await put({ ...(await store.getUser(user.id)), commitEmail: 'ada@users.noreply.github.com' });
   eq((await store.getUser(user.id)).commitEmail, 'ada@users.noreply.github.com', `${label}: updateUser writes commitEmail`);
   eq((await store.findUserByEmail(user.email)).commitEmail, 'ada@users.noreply.github.com', `${label}: findUserByEmail carries commitEmail`);
   const { commitEmail: _cleared, ...withoutCommitEmail } = await store.getUser(user.id);
-  await store.updateUser(withoutCommitEmail);
+  await put(withoutCommitEmail);
   check((await store.getUser(user.id)).commitEmail === undefined, `${label}: updateUser without it clears commitEmail`);
   const committer = { id: `uc-${t}`, email: `c-${t}@example.com`, name: 'Cy', salt: 's', hash: 'h', createdAt: new Date().toISOString(), commitEmail: 'cy@example.org' };
   await store.createUser(committer);
@@ -153,7 +213,7 @@ async function runSuite(store, label) {
 
   // touchUser writes only lastSeenAt: a concurrent password change must survive.
   check((await store.getUser(user.id)).lastSeenAt === undefined, `${label}: lastSeenAt absent by default`);
-  await store.updateUser({ ...user, name: 'Ada L.', hash: 'h2' });
+  await put({ ...user, name: 'Ada L.', hash: 'h2' });
   await store.touchUser(user.id, '2026-09-10T10:00:00.000Z');
   const touched = await store.getUser(user.id);
   eq(touched.lastSeenAt, '2026-09-10T10:00:00.000Z', `${label}: touchUser sets lastSeenAt`);
@@ -172,17 +232,17 @@ async function runSuite(store, label) {
   eq((await store.findUserByEmail(signup.email)).emailPending, pending, `${label}: findUserByEmail carries emailPending`);
   eq((await store.listUsers()).find((u) => u.id === signup.id).emailPending, pending, `${label}: listUsers carries emailPending`);
   const next = { hash: 'b'.repeat(64), expiresAt: '2026-11-08T00:00:00.000Z' };
-  await store.updateUser({ ...signup, hash: 'h2' });
+  await put({ ...signup, hash: 'h2' });
   await store.setEmailPending(signup.id, next);
   const replaced = await store.getUser(signup.id);
   eq(replaced.emailPending, next, `${label}: setEmailPending replaces the link`);
   eq(replaced.hash, 'h2', `${label}: setEmailPending leaves the rest of the row alone`);
   await store.setEmailPending(signup.id, null);
   check((await store.getUser(signup.id)).emailPending === undefined, `${label}: setEmailPending(null) clears the marker`);
-  await store.updateUser({ ...signup, emailPending: pending });
+  await put({ ...signup, emailPending: pending });
   eq((await store.getUser(signup.id)).emailPending, pending, `${label}: updateUser writes the marker`);
   const { emailPending: _drop, ...confirmed } = signup;
-  await store.updateUser(confirmed);
+  await put(confirmed);
   check((await store.getUser(signup.id)).emailPending === undefined, `${label}: updateUser without it clears the marker`);
   const withEarlier = { hash: 'c'.repeat(64), expiresAt: '2026-11-03T00:00:00.000Z', earlier: [pending, next] };
   await store.setEmailPending(signup.id, withEarlier);
@@ -200,14 +260,14 @@ async function runSuite(store, label) {
   eq((await store.findUserByEmail(member.email)).disabledAt, offAt, `${label}: findUserByEmail carries disabledAt`);
   eq((await store.listUsers()).find((u) => u.id === member.id).disabledAt, offAt, `${label}: listUsers carries disabledAt`);
   // A copy read before the account was disabled, written back by a sign-in.
-  await store.updateUser({ ...member, name: 'Mel B.', hash: 'h2' });
+  await put({ ...member, name: 'Mel B.', hash: 'h2' });
   const kept = await store.getUser(member.id);
   eq(kept.disabledAt, offAt, `${label}: updateUser of a stale copy keeps the account disabled`);
   eq([kept.name, kept.hash], ['Mel B.', 'h2'], `${label}: updateUser still writes the other fields`);
   await store.setDisabled(member.id, null);
   check((await store.getUser(member.id)).disabledAt === undefined, `${label}: setDisabled(null) enables`);
   eq((await store.getUser(member.id)).hash, 'h2', `${label}: setDisabled leaves the rest of the row alone`);
-  await store.updateUser({ ...kept, disabledAt: offAt });
+  await put({ ...kept, disabledAt: offAt });
   check((await store.getUser(member.id)).disabledAt === undefined, `${label}: updateUser cannot disable an account either`);
   await store.setDisabled(`missing-${t}`, offAt); // no throw, no row
   check((await store.getUser(`missing-${t}`)) === null, `${label}: setDisabled of a missing user creates nothing`);
@@ -223,7 +283,7 @@ async function runSuite(store, label) {
   sameString(await store.getUser(waiting.id), 'getUser');
   sameString(await store.findUserByEmail(waiting.email), 'findUserByEmail');
   sameString((await store.listUsers()).find((u) => u.id === waiting.id), 'listUsers');
-  await store.updateUser({ ...waiting, name: 'Wen L.' });
+  await put({ ...waiting, name: 'Wen L.' });
   sameString(await store.getUser(waiting.id), 'updateUser');
 
   // ---- accounts keyed by provider subject, with no email (ORCID) ----
@@ -241,7 +301,7 @@ async function runSuite(store, label) {
   );
   // Binding a subject to an existing email account (first sign-in after the
   // provider started reporting one) is an update, not a new row.
-  await store.updateUser({ ...user, name: 'Ada L.', subject: `github:${t}` });
+  await put({ ...user, name: 'Ada L.', subject: `github:${t}` });
   eq((await store.findUserBySubject(`github:${t}`)).id, user.id, `${label}: updateUser binds a subject`);
 
   // ---- sessions ----
@@ -648,6 +708,9 @@ async function runSuite(store, label) {
 
   // read-change-write with nothing in between, also when there was no list yet
   const fresh = `cw${t}`;
+  const bare = (id) => ({ id, name: 'P', rootFile: 'main.tex', engine: 'pdf', createdAt: new Date().toISOString() });
+  check(!(await store.updateComments(fresh, () => { throw new Error('not called'); })), `${label}: updateComments of a missing project is false`);
+  await store.writeMeta(bare(fresh));
   const add = (n) => (list) => [...list, { ...comments[0], id: `n${n}` }];
   await Promise.all(Array.from({ length: 20 }, (_, n) => store.updateComments(fresh, add(n))));
   eq((await store.loadComments(fresh)).map((c) => c.id).sort(), Array.from({ length: 20 }, (_, n) => `n${n}`).sort(), `${label}: twenty updateComments at once all stay`);
@@ -659,6 +722,9 @@ async function runSuite(store, label) {
   eq([threw.reason?.message, behind.status], ['not this one', 'fulfilled'], `${label}: a change that throws reaches its caller and holds up no other`);
   eq((await store.loadComments(fresh)).length, 21, `${label}: and it stored nothing, nor did one that answers null`);
   await throws(() => store.updateComments('../evil', add(0)), 'bad project id', `${label}: updateComments bad id throws`);
+  await Promise.all([store.updateComments(fresh, add('late')), store.deleteMeta(fresh).then(() => store.deleteComments(fresh)), store.updateComments(fresh, add('later'))]);
+  eq(await store.loadComments(fresh), [], `${label}: deleteComments after deleteMeta leaves none, also of a write at the same moment`);
+  await throws(() => store.deleteComments('../evil'), 'bad project id', `${label}: deleteComments bad id throws`);
 
   // ---- project visits (agent-review marks) ----
   const pv1 = `v1${t}`;
@@ -917,12 +983,12 @@ async function runSuite(store, label) {
     eq(await store.confirmUserEmail(b.id, x), 'taken', `${label}: another account's confirmed further address is taken`);
     eq(await store.confirmUserEmail(b.id, `nope-${t}@example.com`), 'missing', `${label}: confirmUserEmail of an address not on the account`);
     await throws(() => store.createUser({ ...b, id: `ec-${t}`, email: x }), 'An account with that email already exists', `${label}: createUser refuses another account's confirmed further address`);
-    await throws(async () => store.updateUser({ ...(await store.getUser(b.id)), email: x }), 'An account with that email already exists', `${label}: updateUser refuses another account's confirmed further address`);
+    await throws(async () => put({ ...(await store.getUser(b.id)), email: x }), 'An account with that email already exists', `${label}: updateUser refuses another account's confirmed further address`);
     eq((await store.getUser(b.id)).email, b.email, `${label}: the refused updateUser changed nothing`);
     check(await store.addUserEmail(b.id, a.email, link('6'), at), `${label}: another account's address may wait`);
     eq(await store.confirmUserEmail(b.id, a.email), 'taken', `${label}: another account's address is taken`);
     eq((await store.listUsers()).find((u) => u.id === a.id).emails.map((e) => e.email), [x], `${label}: listUsers carries further addresses`);
-    await store.updateUser({ ...(await store.getUser(a.id)), emails: undefined, name: 'A2' });
+    await put({ ...(await store.getUser(a.id)), emails: undefined, name: 'A2' });
     eq((await store.getUser(a.id)).emails?.length, 1, `${label}: updateUser leaves further addresses as stored`);
     check(!(await store.makePrimaryEmail(b.id, a.email)), `${label}: makePrimaryEmail refuses a pending address`);
     check(await store.makePrimaryEmail(a.id, x), `${label}: makePrimaryEmail`);
@@ -1002,7 +1068,7 @@ async function runSuite(store, label) {
   check((await store.getProjectVisit(gone.id, gp, 'main')) === null, `${label}: deleteUser removes its review marks`);
   check((await store.findSignInLink(`orcid:gone-${t}`)) === null, `${label}: deleteUser removes its sign-in links`);
   eq(await store.getUsageSeconds(gone.id, month), 7, `${label}: deleteUser keeps the usage seconds (instance totals)`);
-  await store.updateUser(gone); // a password reset that finished after the delete
+  await put(gone); // a password reset that finished after the delete
   check((await store.getUser(gone.id)) === null, `${label}: updateUser does not bring a deleted account back`);
   await store.deleteUser(`missing-${t}`); // no throw
   await store.createUser({ ...gone, id: `u11-${t}` });
@@ -1024,7 +1090,9 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-db-'));
 const { JsonStore } = await import('../src/db/json.ts');
 await runSuite(new JsonStore(tmp), 'JsonStore');
 await runCommentWrites('SqliteStore', { ALDINE_DATASTORE: 'sqlite' });
+await runRecordWrites('SqliteStore', { ALDINE_DATASTORE: 'sqlite' });
 await runCommentWrites('JsonStore', { ALDINE_DATASTORE: 'json' });
+await runRecordWrites('JsonStore', { ALDINE_DATASTORE: 'json' });
 fs.rmSync(tmp, { recursive: true, force: true });
 
 // ---- Postgres leg (only with TEST_DATABASE_URL) ----
@@ -1048,10 +1116,40 @@ if (process.env.TEST_DATABASE_URL) {
   const [one, two] = [0, 1].map(() => new PgStore(process.env.TEST_DATABASE_URL));
   await Promise.all([one.init(), two.init()]);
   const shared = `cs${t}`;
+  await one.writeMeta({ id: shared, name: 'P', rootFile: 'main.tex', engine: 'pdf', createdAt: new Date().toISOString() });
   await Promise.all(Array.from({ length: 30 }, (_, n) => (n % 2 ? one : two).updateComments(shared, (list) => [...list, { id: `n${n}` }])));
   eq((await one.loadComments(shared)).length, 30, 'PgStore: two servers writing comments at once lose none');
+  // Connections ended by the database, while a write waits for a row lock and while idle.
+  {
+    const uid = `lost-${t}`;
+    await one.createUser({ id: uid, email: `${uid}@example.com`, name: 'L', salt: 's', hash: 'h', createdAt: new Date().toISOString() });
+    const waiting = async () => (await two.pool.query(`SELECT pid FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND pid<>pg_backend_pid()`)).rows.map((r) => r.pid);
+    const writes = {
+      comments: [`SELECT 1 FROM comments WHERE project_id=$1 FOR UPDATE`, shared, () => one.updateComments(shared, (list) => list)],
+      project: [`SELECT 1 FROM project_meta WHERE id=$1 FOR UPDATE`, shared, () => one.updateMeta(shared, (m) => m)],
+      account: [`SELECT 1 FROM users WHERE id=$1 FOR UPDATE`, uid, () => one.updateUser(uid, (u) => u)],
+    };
+    for (const [what, [lock, id, write]] of Object.entries(writes)) {
+      const holder = await two.pool.connect();
+      await holder.query('BEGIN');
+      await holder.query(lock, [id]);
+      const failed = write().then(() => null, (err) => err);
+      let pids = [];
+      for (let i = 0; i < 200 && !pids.length; i++) { pids = await waiting(); if (!pids.length) await new Promise((r) => setTimeout(r, 20)); }
+      for (const pid of pids) await two.pool.query(`SELECT pg_terminate_backend($1)`, [pid]);
+      check((await failed) instanceof Error, `PgStore: a ${what} write whose connection is lost fails`);
+      await holder.query('ROLLBACK');
+      holder.release();
+      await write();
+    }
+    await one.pool.query('SELECT 1'); // leaves an idle connection to end
+    await two.pool.query(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname=current_database() AND state='idle' AND pid<>pg_backend_pid()`);
+    await new Promise((r) => setTimeout(r, 200));
+    eq((await one.loadComments(shared)).length, 30, 'PgStore: idle connections that are ended do not stop the server, and the next query works');
+  }
   await Promise.all([one.close(), two.close()]);
   await runCommentWrites('PgStore', { DATABASE_URL: process.env.TEST_DATABASE_URL });
+  await runRecordWrites('PgStore', { DATABASE_URL: process.env.TEST_DATABASE_URL });
   await runSuite(pg, 'PgStore');
 } else {
   console.log('- PgStore: skipped (set TEST_DATABASE_URL to run the postgres leg)');

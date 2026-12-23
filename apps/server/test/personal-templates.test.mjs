@@ -95,6 +95,16 @@ const second = await repos.addPersonalRepo(ada, { label: 'Letters & slides', url
 eq(second.id, 'letters-slides-2', 'a second repository with the same label gets its own id');
 check(await repos.removePersonalRepo(ada, 'letters-slides-2'), 'and can be removed again');
 
+// ---- two added at once, one removed meanwhile ----
+{
+  const cy = 'user-cy';
+  await repos.addPersonalRepo(cy, { label: 'Old', url: lettersUrl });
+  const added = await Promise.all([repos.addPersonalRepo(cy, { label: 'Same', url: lettersUrl }), repos.addPersonalRepo(cy, { label: 'Same', url: lettersUrl }), repos.removePersonalRepo(cy, 'old')]);
+  eq(added.slice(0, 2).map((r) => r.id), ['same', 'same-2'], 'each gets its own id');
+  eq((await db().getConnection(cy, 'template-repos')).repos.map((r) => r.id), ['same', 'same-2'], 'both are stored and the removed one stays removed');
+  for (const id of ['same', 'same-2']) await repos.removePersonalRepo(cy, id);
+}
+
 // ---- who sees it ----
 const letterId = `repo:${view.repoId}/letter`;
 const idsFor = async (viewer) => (await listAllTemplates(viewer)).map((t) => t.id);

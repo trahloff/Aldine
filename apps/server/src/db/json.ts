@@ -291,24 +291,25 @@ export class JsonStore implements DataStore {
     m[u.id] = this.clone(u);
     this.write(this.usersPath, m);
   }
-  async updateUser(u: User) {
+  // Synchronous from read to write, so no other call runs in between.
+  async updateUser(id: string, change: (user: User) => User | null) {
     const m = this.users();
-    // Like Postgres' UPDATE: a write that lands after the account was deleted
-    // (a password reset waiting on scrypt) must not bring it back.
-    if (!m[u.id]) return;
-    const next = this.clone(u);
-    const disabledAt = m[u.id].disabledAt;
+    if (!m[id]) return null;
+    const changed = change(this.clone(m[id]));
+    if (!changed) return this.clone(m[id]);
+    const next = this.clone(changed);
+    const { disabledAt, emails, email } = m[id];
     if (disabledAt) next.disabledAt = disabledAt;
     else delete next.disabledAt;
-    const emails = m[u.id].emails;
     if (emails?.length) next.emails = emails;
     else delete next.emails;
     // An address is changed here only when nobody else has it confirmed.
-    if (next.email && next.email !== m[u.id].email && Object.values(m).some((x) => x.id !== u.id && !!x.emails?.some((e) => !e.pending && e.email === next.email))) {
+    if (next.email && next.email !== email && Object.values(m).some((x) => x.id !== id && !!x.emails?.some((e) => !e.pending && e.email === next.email))) {
       throw new Error('An account with that email already exists');
     }
-    m[u.id] = next;
+    m[id] = next;
     this.write(this.usersPath, m);
+    return this.clone(next);
   }
   async setDisabled(id: string, disabledAt: string | null) {
     const m = this.users();
@@ -648,8 +649,15 @@ export class JsonStore implements DataStore {
   // Synchronous from load to write, so no other call runs in between.
   async updateComments(projectId: string, change: (list: Comment[]) => Comment[] | null) {
     const file = this.commentPath(projectId);
+    if (!this.load<ProjectMeta>(this.metaPath(projectId))) return false;
     const next = change(this.load<Comment[]>(file) ?? []);
     if (next) this.write(file, next);
+    return true;
+  }
+  async deleteComments(projectId: string) {
+    const p = this.commentPath(projectId);
+    fs.rmSync(p, { force: true });
+    fs.rmSync(`${p}.bak`, { force: true });
   }
 
   // ---- agent-review marks ----

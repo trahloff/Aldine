@@ -1,4 +1,4 @@
-import { listFiles, readFile, readMeta, writeMeta } from './store.js';
+import { listFiles, readFile, readMeta, updateMeta } from './store.js';
 import { invalidRootFile } from './util.js';
 
 /** \documentclass or \begin{document} outside a `%` comment — a commented-out
@@ -74,8 +74,12 @@ export async function adoptRootIfUnset(id: string, branch: string, rel: string):
     if (meta.rootFile) return undefined;
     const root = detectRoot(id, branch);
     if (!root) return undefined;
-    meta.rootFile = root;
-    await writeMeta(meta);
-    return root;
+    let adopted = false;
+    await updateMeta(id, (m) => {
+      if (m.rootFile) return null;
+      adopted = true;
+      return { ...m, rootFile: root };
+    });
+    return adopted ? root : undefined;
   } catch { return undefined; }
 }

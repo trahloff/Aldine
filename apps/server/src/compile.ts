@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.js';
-import { branchDir, readMeta, writeMeta } from './store.js';
+import { branchDir, readMeta, updateMeta } from './store.js';
 import { detectRoot, refusedRootCandidate } from './root.js';
 import { invalidRootFile } from './util.js';
 import { ensureWorktree, branchHeadTime } from './gitops.js';
@@ -381,8 +381,7 @@ async function runCompileInner(projectId: string, branch: string, agent: boolean
       if (refused) throw new Error(`Rename the main document: ${refused} cannot be typeset, a main document's name can only use letters, digits, spaces and . _ + @ = , ( ) [ ] ' -`);
       throw new Error('No .tex file to typeset. Create one to start writing.');
     }
-    meta.rootFile = root;
-    await writeMeta(meta);
+    meta.rootFile = (await updateMeta(projectId, (m) => (m.rootFile ? null : { ...m, rootFile: root }))).rootFile;
   }
   // A main document named before the compiler refused such names.
   const badRoot = invalidRootFile(meta.rootFile);

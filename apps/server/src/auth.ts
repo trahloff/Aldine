@@ -502,11 +502,13 @@ export async function addSignupNote(token: unknown, note: unknown): Promise<void
   }
   const clean = cleanNote(note);
   if (!clean) throw new Error('Write a note first, or go back without one.');
-  const user = await db().getUser(id);
-  if (!user || !awaitingApproval(user)) throw new Error('Your account no longer waits for approval. Sign in again.');
-  if (user.signupNote) throw new Error('Your account has a note already. The administrators read it before they approve you.');
-  user.signupNote = clean;
-  await db().updateUser(user);
+  const gone = 'Your account no longer waits for approval. Sign in again.';
+  const user = await db().updateUser(id, (u) => {
+    if (!awaitingApproval(u)) throw new Error(gone);
+    if (u.signupNote) throw new Error('Your account has a note already. The administrators read it before they approve you.');
+    return { ...u, signupNote: clean };
+  });
+  if (!user) throw new Error(gone);
   // An address nobody confirmed mails no administrator (see announceWaiting).
   if (!user.emailPending) announceWaiting(user, true);
 }
@@ -626,8 +628,8 @@ export async function findOrCreateOAuth(profile: OAuthProfile, provider: string)
       // person takes the first one it reports. An address already on the
       // account is kept: project invites and shares are matched by it.
       if (!bySubject.email && email && !(await findAccountByAddress(email))) {
-        bySubject.email = email;
-        await db().updateUser(bySubject).catch(() => { bySubject.email = null; });
+        const saved = await db().updateUser(bySubject.id, (u) => (u.email ? null : { ...u, email })).catch(() => null);
+        if (saved) return pub(saved);
       }
       return pub(bySubject);
     }
@@ -656,15 +658,17 @@ export async function findOrCreateOAuth(profile: OAuthProfile, provider: string)
     // An account already bound to one identity is never rebound to another
     // that merely shares the address: at a self-hosted IdP an address can be
     // reassigned, or (OIDC_EMAIL_VERIFIED=trust) typed in by the user.
-    if (profile.subject && existing.subject && existing.subject !== profile.subject) {
-      throw new Error(`An account with this email already belongs to a different ${providerLabel(provider)} identity — ask the administrator for help.`);
-    }
+    const notAnothers = (u: User) => {
+      if (profile.subject && u.subject && u.subject !== profile.subject) {
+        throw new Error(`An account with this email already belongs to a different ${providerLabel(provider)} identity — ask the administrator for help.`);
+      }
+    };
+    notAnothers(existing);
     await refuseDisabled(existing);
     if (profile.subject && existing.subject !== profile.subject) {
       // First sign-in since the provider started reporting subjects: bind it
       // so a later change of the public email cannot detach the account.
-      existing.subject = profile.subject;
-      await db().updateUser(existing);
+      await changeUser(existing.id, (u) => { notAnothers(u); u.subject = profile.subject; });
     }
     return pub(existing);
   }
@@ -677,15 +681,18 @@ export async function findOrCreateOAuth(profile: OAuthProfile, provider: string)
   return pub(user);
 }
 
+/** Change the account's own record; `change` gets it as it is stored now. */
+async function changeUser(userId: string, change: (user: User) => void): Promise<User> {
+  const user = await db().updateUser(userId, (u) => { change(u); return u; });
+  if (!user) throw new Error('User not found');
+  return user;
+}
+
 /** The name co-authors see on avatars, comments and commits. */
 export async function setName(userId: string, name: unknown): Promise<PublicUser> {
   const clean = cleanName(name);
   if (!clean) throw new Error('Enter a name');
-  const user = await db().getUser(userId);
-  if (!user) throw new Error('User not found');
-  user.name = clean;
-  await db().updateUser(user);
-  return pub(user);
+  return pub(await changeUser(userId, (u) => { u.name = clean; }));
 }
 
 /** Longest address RFC 5321 lets through a mail path. */
@@ -709,22 +716,18 @@ export function cleanCommitEmail(v: unknown): string | null {
 /** The author email on commits this account's requests make; empty clears it. */
 export async function setCommitEmail(userId: string, value: unknown): Promise<PublicUser> {
   const clean = cleanCommitEmail(value);
-  const user = await db().getUser(userId);
-  if (!user) throw new Error('User not found');
-  if (clean) user.commitEmail = clean;
-  else delete user.commitEmail;
-  await db().updateUser(user);
-  return pubFull(user);
+  return pubFull(await changeUser(userId, (u) => {
+    if (clean) u.commitEmail = clean;
+    else delete u.commitEmail;
+  }));
 }
 
 /** Whether someone mentioning or assigning this account a review comment emails it. */
 export async function setCommentMail(userId: string, on: boolean): Promise<PublicUser> {
-  const user = await db().getUser(userId);
-  if (!user) throw new Error('User not found');
-  if (on) delete user.commentMail;
-  else user.commentMail = 'off';
-  await db().updateUser(user);
-  return pubFull(user);
+  return pubFull(await changeUser(userId, (u) => {
+    if (on) delete u.commentMail;
+    else u.commentMail = 'off';
+  }));
 }
 
 const TOUR_ANSWERS = new Set([null, 'done', 'skipped']);
@@ -745,11 +748,7 @@ export function cleanTour(v: unknown): TourRecord {
 /** Record how far the person got through the onboarding tour. */
 export async function setTour(userId: string, value: unknown): Promise<PublicUser> {
   const tour = cleanTour(value);
-  const user = await db().getUser(userId);
-  if (!user) throw new Error('User not found');
-  user.tour = tour;
-  await db().updateUser(user);
-  return pubFull(user);
+  return pubFull(await changeUser(userId, (u) => { u.tour = tour; }));
 }
 
 // ---------- sign-in methods: single sign-on connected to a password account ----------
@@ -882,9 +881,14 @@ export async function changePassword(userId: string, current: string, next: stri
   if (!user) throw new Error('User not found');
   refuseSsoAccount(user);
   if (user.hash && !(await verifyPassword(current, user))) throw new Error('Current password is incorrect');
-  user.salt = crypto.randomBytes(16).toString('hex');
-  user.hash = await hashPassword(next, user.salt);
-  await db().updateUser(user);
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = await hashPassword(next, salt);
+  await changeUser(userId, (u) => {
+    // A reset or another change landed since `current` was checked: it is not the current one any more.
+    if (u.hash !== user.hash) throw new Error('Current password is incorrect');
+    u.salt = salt;
+    u.hash = hash;
+  });
   await db().deleteResetsForUser(userId); // a link mailed for the old password must not set another
   await revokeUser(userId); // sign out everywhere; caller re-issues the current session
   return revokeAgentAccess(userId);
@@ -911,17 +915,21 @@ export async function resetPassword(token: string, next: string): Promise<number
   if (next.length < 8) throw new Error('New password must be at least 8 characters');
   const r = await db().getReset(token);
   if (!r || r.exp < Date.now()) throw new Error('This reset link is invalid or has expired');
-  const user = await db().getUser(r.userId);
-  if (!user) throw new Error('User not found');
-  refuseSsoAccount(user);
-  user.salt = crypto.randomBytes(16).toString('hex');
-  user.hash = await hashPassword(next, user.salt);
+  const before = await db().getUser(r.userId);
+  if (!before) throw new Error('User not found');
+  refuseSsoAccount(before);
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = await hashPassword(next, salt);
   // The reset link reached the person through the address (or through the
   // operator, from the log), so following it proves the address. Not when
   // ALDINE_RESET_ECHO=1 handed the token to whoever asked.
-  const confirms = !!user.emailPending && process.env.ALDINE_RESET_ECHO !== '1';
-  if (confirms) delete user.emailPending;
-  await db().updateUser(user);
+  let confirms = false;
+  const user = await changeUser(before.id, (u) => {
+    u.salt = salt;
+    u.hash = hash;
+    confirms = !!u.emailPending && process.env.ALDINE_RESET_ECHO !== '1';
+    if (confirms) delete u.emailPending;
+  });
   await db().deleteResetsForUser(user.id);
   await revokeUser(user.id);
   // An account that approvesItself does so at its next sign-in instead.

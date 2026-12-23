@@ -268,7 +268,7 @@ const erinAgain = linkToken(await mailTo('erin@lab.example', againFrom));
 eq((await call('POST', '/api/auth/confirm-email', erin.cookie, { token: erinAgain })).json().address, 'erin@lab.example', 'and confirms the address for Erin');
 const ginaHub = await add({ cookie: ginaCookie }, 'gh@lab.example');
 const gh = await auth.register('gh@lab.example', '', 'Hub', 'github', 'github:77');
-await db().updateUser({ ...(await db().getUser(gh.id)), emailPending: { hash: 'x', expiresAt: new Date(Date.now() + 60_000).toISOString() } });
+await db().setEmailPending(gh.id, { hash: 'x', expiresAt: new Date(Date.now() + 60_000).toISOString() });
 const ssoTaken = await call('POST', '/api/auth/confirm-email', ginaCookie, { token: ginaHub });
 check(/Another account has gh@lab\.example/.test(ssoTaken.json().error), 'an address held by an account without a password gets no reset advice');
 

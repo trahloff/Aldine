@@ -334,7 +334,7 @@ async function readAll(s) {
   await upgraded.init();
   const kept = await upgraded.getUser('ada');
   eq([kept.email, kept.commitEmail], [ada.email, undefined], 'the account stays, without a commit email');
-  await upgraded.updateUser({ ...kept, commitEmail: 'ada@users.noreply.github.com' });
+  await upgraded.updateUser(kept.id, (u) => ({ ...u, commitEmail: 'ada@users.noreply.github.com' }));
   eq((await upgraded.getUser('ada')).commitEmail, 'ada@users.noreply.github.com', 'and can store one after the upgrade');
   await upgraded.close();
 }
@@ -373,7 +373,7 @@ async function readAll(s) {
   await upgraded.init();
   const kept = await upgraded.getUser('ada');
   eq([kept.email, kept.signupNote], [ada.email, undefined], 'the account stays, without a sign-up note');
-  await upgraded.updateUser({ ...kept, signupNote: 'Thesis group, Example University' });
+  await upgraded.updateUser(kept.id, (u) => ({ ...u, signupNote: 'Thesis group, Example University' }));
   eq((await upgraded.getUser('ada')).signupNote, 'Thesis group, Example University', 'and can store one after the upgrade');
   await upgraded.close();
 }
@@ -393,7 +393,7 @@ async function readAll(s) {
   await upgraded.init();
   const kept = await upgraded.getUser('ada');
   eq([kept.email, kept.commentMail], [ada.email, undefined], 'the account stays, with comment emails on');
-  await upgraded.updateUser({ ...kept, commentMail: 'off' });
+  await upgraded.updateUser(kept.id, (u) => ({ ...u, commentMail: 'off' }));
   eq((await upgraded.getUser('ada')).commentMail, 'off', 'and can turn them off after the upgrade');
   await upgraded.close();
 }
@@ -414,7 +414,7 @@ async function readAll(s) {
   const kept = await upgraded.getUser('ada');
   eq([kept.email, kept.tour], [ada.email, undefined], 'the account stays, with no tour answer yet');
   const tour = { version: 1, home: 'done', editor: null, at: '2026-12-10T09:00:00.000Z' };
-  await upgraded.updateUser({ ...kept, tour });
+  await upgraded.updateUser(kept.id, (u) => ({ ...u, tour }));
   eq((await upgraded.getUser('ada')).tour, tour, 'and keeps one after the upgrade');
   await upgraded.close();
 }

@@ -69,6 +69,8 @@ export async function updateMeta(id: string, change: (meta: ProjectMeta) => Proj
   return normalizeMeta(m);
 }
 
+/** Stores a new project's metadata. For one that exists use updateMeta: this
+ *  replaces the whole record, and with it whatever was saved since `meta` was read. */
 export function writeMeta(meta: ProjectMeta): Promise<void> {
   return db().writeMeta(meta);
 }
@@ -309,6 +311,7 @@ export async function deleteProject(id: string): Promise<void> {
   forgetProjectKeptDocs(id);
   forgetProjectStorage(id);
   await db().deleteMeta(id);
+  await db().deleteComments(id);
   await db().deleteProjectVisits(id);
   await db().deleteProjectOpens(id);
   await db().deleteProjectActivity(id);
@@ -317,16 +320,11 @@ export async function deleteProject(id: string): Promise<void> {
 
 /** Move a project to trash: data stays on disk, listings hide it, purge collects it later. */
 export async function softDeleteProject(id: string): Promise<void> {
-  const meta = await readMeta(id);
-  meta.deletedAt = new Date().toISOString();
-  await writeMeta(meta);
+  await updateMeta(id, (m) => ({ ...m, deletedAt: new Date().toISOString() }));
 }
 
 export async function restoreProject(id: string): Promise<ProjectMeta> {
-  const meta = await readMeta(id);
-  delete meta.deletedAt;
-  await writeMeta(meta);
-  return meta;
+  return updateMeta(id, ({ deletedAt: _, ...m }) => m);
 }
 
 /** Hard-delete trashed projects older than `days`. Returns the ids purged.

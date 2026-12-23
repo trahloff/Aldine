@@ -36,12 +36,14 @@ export type ProvisionResult = { ok: true; link: RemoteLink } | { ok: false; erro
 /**
  * Create the GitLab project for `meta` in `namespace` (default: the root
  * group), store the link (createdByAldine, autopush on) and push main.
- * Writes meta in every outcome; the caller re-reads nothing.
+ * Stores the outcome, and sets it on `meta` too; the caller re-reads nothing.
  */
 export async function provisionProject(meta: ProjectMeta, opts: { userId?: string; namespace?: string }): Promise<ProvisionResult> {
   const fail = async (error: string, namespace: string): Promise<ProvisionResult> => {
-    meta.remotePending = { provider: 'gitlab', namespace };
-    await store.writeMeta(meta).catch(() => {});
+    const pending: ProjectMeta['remotePending'] = { provider: 'gitlab', namespace };
+    meta.remotePending = pending;
+    // a link somebody made meanwhile leaves nothing to retry
+    await store.updateMeta(meta.id, (m) => (store.remoteLink(m) ? null : { ...m, remotePending: pending })).catch(() => {});
     return { ok: false, error };
   };
   if (!provisioningEnabled()) return { ok: false, error: 'GitLab provisioning is not configured' };
@@ -77,16 +79,21 @@ export async function provisionProject(meta: ProjectMeta, opts: { userId?: strin
     provider: 'gitlab', fullName: repo.fullName, owner: repo.owner, repo: repo.name, remoteBranch: 'main',
     cloneUrl: repo.cloneUrl, connectedBy: opts.userId, createdByAldine: true,
   };
-  store.setRemoteLink(meta, link);
-  meta.autopush = true;
-  delete meta.remotePending;
+  const setLink = (m: ProjectMeta) => {
+    store.setRemoteLink(m, link);
+    m.autopush = true;
+    delete m.remotePending;
+    return m;
+  };
   try {
-    await store.writeMeta(meta);
+    await store.updateMeta(meta.id, (m) => {
+      if (store.remoteLink(m)) throw new Error('the project was linked to another repository meanwhile');
+      return setLink(m);
+    });
+    setLink(meta);
   } catch (err: any) {
     // The link could not be persisted: remove the repository again so a retry
     // does not leave an orphan on GitLab, and report as a pending provisioning.
-    store.setRemoteLink(meta, null);
-    delete meta.autopush;
     await gitlab.deleteProject(conn, repo.fullName).catch(() => {});
     return fail(`Could not store the GitLab link: ${err?.message || err}`, namespace);
   }
@@ -114,9 +121,14 @@ export async function deprovisionProject(meta: ProjectMeta): Promise<Deprovision
   const conn = await connectionFor(link);
   if (!conn) return { deleted: false, error: 'no GitLab connection available' };
   const clearLink = async () => {
-    store.setRemoteLink(meta, null);
-    meta.remotePending = { provider: 'gitlab', namespace: link.owner };
-    await store.writeMeta(meta).catch(() => {});
+    const clear = (m: ProjectMeta) => {
+      if (store.remoteLink(m)?.fullName !== link.fullName) return null;
+      store.setRemoteLink(m, null);
+      m.remotePending = { provider: 'gitlab', namespace: link.owner };
+      return m;
+    };
+    clear(meta);
+    await store.updateMeta(meta.id, clear).catch(() => {});
   };
   try {
     // Delayed deletion renames the path (`<path>-deleted-<id>`), so the re-check

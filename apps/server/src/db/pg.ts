@@ -196,11 +196,22 @@ export class PgStore implements DataStore {
     const pool = new Pool({ connectionString: this.connectionString, max: Number(process.env.PG_POOL_MAX || 10) });
     // Route every query through a NUL-stripping wrapper so text columns (name,
     // email, …) can't 500 on a pasted U+0000 — jsonb() already guards jsonb columns.
+    // Postgres restarting, or an administrator ending a connection: an 'error'
+    // event nobody listens to would end the server with it.
+    const connectionLost = (err: Error) => console.error(`[aldine] datastore: a connection to Postgres was lost (${err.message}); the next query opens a new one`);
+    pool.on('error', connectionLost);
     this.pool = {
       query: (text, params) => pool.query(text, stripNulParams(params)),
       connect: async () => {
         const client = await pool.connect();
-        return { query: (text: string, params?: unknown[]) => client.query(text, stripNulParams(params)), release: () => client.release() };
+        // The query under way is rejected too, so the caller learns of it.
+        let lost: Error | undefined;
+        const onError = (err: Error) => { lost = err; connectionLost(err); };
+        client.on('error', onError);
+        return {
+          query: (text: string, params?: unknown[]) => client.query(text, stripNulParams(params)),
+          release: () => { client.removeListener('error', onError); client.release(lost); }, // a lost one leaves the pool
+        };
       },
       end: () => pool.end(),
     };
@@ -263,15 +274,31 @@ export class PgStore implements DataStore {
       client.release();
     }
   }
-  async updateUser(u: User) {
+  async updateUser(id: string, change: (user: User) => User | null) {
+    const client = await this.pool.connect();
     try {
-      await this.pool.query(
+      await client.query('BEGIN');
+      // The lock first and the read second: a statement that waited for the
+      // lock reads the account anew, but its further addresses as they were.
+      await client.query(`SELECT 1 FROM users WHERE id=$1 FOR UPDATE`, [id]);
+      const read = async () => (await client.query(`SELECT ${USER_COLUMNS} FROM users WHERE id=$1`, [id])).rows[0];
+      const row = await read();
+      if (!row) { await client.query('ROLLBACK'); return null; }
+      const u = change(this.rowToUser(row));
+      if (!u) { await client.query('ROLLBACK'); return this.rowToUser(row); }
+      await client.query(
         `UPDATE users SET email=$2,name=$3,salt=$4,hash=$5,created_at=$6,provider=$7,subject=$8,last_seen_at=$9,email_pending=$10,commit_email=$11,signup_note=$12,comment_mail=$13,tour=$14 WHERE id=$1`,
-        [u.id, u.email, u.name, u.salt, u.hash, u.createdAt, u.provider ?? null, u.subject ?? null, u.lastSeenAt ?? null, u.emailPending ? jsonb(u.emailPending) : null, u.commitEmail ?? null, u.signupNote ?? null, u.commentMail ?? null, u.tour ? jsonb(u.tour) : null],
+        [id, u.email, u.name, u.salt, u.hash, u.createdAt, u.provider ?? null, u.subject ?? null, u.lastSeenAt ?? null, u.emailPending ? jsonb(u.emailPending) : null, u.commitEmail ?? null, u.signupNote ?? null, u.commentMail ?? null, u.tour ? jsonb(u.tour) : null],
       );
+      const stored = await read();
+      await client.query('COMMIT');
+      return this.rowToUser(stored);
     } catch (err: any) {
+      await client.query('ROLLBACK').catch(() => {});
       if (err?.code === '23505' && !String(err.constraint).includes('subject')) throw new Error('An account with that email already exists');
       throw err;
+    } finally {
+      client.release();
     }
   }
   async listUsers() {
@@ -633,18 +660,26 @@ export class PgStore implements DataStore {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      // Held to the end, so a purge waits and then removes what is written here.
+      const { rows: project } = await client.query(`SELECT 1 FROM project_meta WHERE id=$1 FOR KEY SHARE`, [projectId]);
+      if (!project.length) { await client.query('ROLLBACK'); return false; }
       await client.query(`INSERT INTO comments(project_id,data) VALUES($1,'[]'::jsonb) ON CONFLICT(project_id) DO NOTHING`, [projectId]);
       const { rows } = await client.query(`SELECT data FROM comments WHERE project_id=$1 FOR UPDATE`, [projectId]);
       const next = change(rows[0].data as Comment[]);
-      if (!next) { await client.query('ROLLBACK'); return; }
+      if (!next) { await client.query('ROLLBACK'); return true; }
       await client.query(`UPDATE comments SET data=$2 WHERE project_id=$1`, [projectId, jsonb(next)]);
       await client.query('COMMIT');
+      return true;
     } catch (err) {
       await client.query('ROLLBACK').catch(() => {});
       throw err;
     } finally {
       client.release();
     }
+  }
+  async deleteComments(projectId: string) {
+    if (!PROJECT_ID_RE.test(projectId)) throw new Error('bad project id');
+    await this.pool.query(`DELETE FROM comments WHERE project_id=$1`, [projectId]);
   }
 
   // ---- usage ----
