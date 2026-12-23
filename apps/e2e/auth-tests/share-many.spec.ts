@@ -15,6 +15,8 @@ test('Share with many people keeps its title and invite field in place', async (
   try {
     const collaborators = Array.from({ length: 48 }, (_, i) => `person.${i}@university.example.edu`);
     expect((await page.request.post(`/api/projects/${proj.id}/share`, { data: { mode: 'private', collaborators } })).ok()).toBeTruthy();
+    // the sizes are the dialog's own: without the offer to publish, a toast it would make room for
+    await page.addInitScript(() => localStorage.setItem('aldine.remoteNudged', '1'));
     await page.goto(`/p/${proj.id}`);
     await page.getByTestId('share-project').click();
     const dialog = page.getByTestId('share-modal');
