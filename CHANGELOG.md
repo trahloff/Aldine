@@ -100,6 +100,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   called Ada. An edited comment no longer mentions someone it no longer names.
 - Resolving a thread, here or by a co-author, keeps a reply you are still
   writing. The box stays open until you send or empty it.
+- Editing a comment keeps a mention of someone who has since been renamed to a
+  name that a longer one begins with.
 - A reply you have begun is no longer lost when you switch the branch or when a
   co-author deletes the thread. On its own branch it is back in its box;
   otherwise Comments shows the text and says why it was not sent.
