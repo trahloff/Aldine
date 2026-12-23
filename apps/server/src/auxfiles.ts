@@ -78,9 +78,12 @@ export async function documentsRead(root: string, doc: string, log = ''): Promis
   const own = new Set((await auxTree(root, outputOf(doc, 'aux'), b)).keys());
   const known = new Set(own);
   const reads: DocumentRead[] = [];
+  // the compiler may see the project under another path than this server
+  const inProject = (name: string) => path.posix.join(dir, path.posix.isAbsolute(name) ? path.posix.relative(cwd, name) : name);
+  // one the run writes itself (\openout\jobname-x.aux) is no other document's
+  for (const [, name] of fls.matchAll(/^OUTPUT (.+\.aux)$/gm)) known.add(inProject(name));
   for (const [, name] of fls.matchAll(/^INPUT (.+\.aux)$/gm)) {
-    // the compiler may see the project under another path than this server
-    const aux = path.posix.join(dir, path.posix.isAbsolute(name) ? path.posix.relative(cwd, name) : name);
+    const aux = inProject(name);
     if (aux.startsWith('../') || known.has(aux)) continue;
     if (b.spent) break;
     // the .aux files it takes in are read as part of it

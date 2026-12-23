@@ -119,6 +119,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   wait 50 seconds one after the other: they give up together.
 - A typeset during which new commits came in runs once more by itself, so the PDF
   no longer mixes old and new files.
+- A document that reads an .aux file it writes itself (`\jobname-x.aux`) through
+  `\externaldocument` is no longer told that a file is gone.
 - Uploading to, or changing, a branch that someone deleted meanwhile says that
   the branch no longer exists, not "fatal: invalid reference".
 - A notice no longer lies over the buttons of an open dialog. While a dialog is
