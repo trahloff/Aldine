@@ -96,9 +96,45 @@ export interface Reply {
   /** The account an agent wrote this for (MCP): theirs to edit and delete. */
   agentFor?: string;
   editedAt?: string;
+  /** This reply is a decision's answer in words, for releases that know no decisions. */
+  answer?: true;
 }
 /** Who a thread is assigned to: one account, named as it was when assigned. */
 export interface Assignee { id: string; name: string; at: string; by?: string }
+/** What a person decided. `at` is unique within its decision. */
+export interface DecisionAnswer {
+  /** Index into the decision's options; absent when they answered in their own words. */
+  option?: number;
+  /** The option's label then, or their own words. */
+  text: string;
+  reason?: string;
+  by: string;
+  byId?: string;
+  at: string;
+  /** Its row in DECISIONS.md; absent when the project had no such file. */
+  record?: 'pending' | 'added' | 'failed';
+}
+/**
+ * A comment that asks for a decision (decisions.ts). `body` says the same in
+ * words, and the answer is also a reply, so a release that does not know this
+ * field shows an ordinary thread. Only a signed-in person's request writes `answer`.
+ */
+export interface Decision {
+  question: string;
+  why?: string;
+  options: Array<{ label: string; consequence?: string }>;
+  /** Index into `options`. */
+  recommended?: number;
+  /** What cannot go on before the answer, one thing each. */
+  waiting?: string[];
+  /** On the project as a whole: `file` is then the main document and `anchor` empty. */
+  project?: true;
+  /** An assistant asked. */
+  assistant?: true;
+  answer?: DecisionAnswer;
+  /** Answers it replaced, oldest first. */
+  earlier?: DecisionAnswer[];
+}
 export interface Comment {
   id: string;
   branch: string;
@@ -115,6 +151,7 @@ export interface Comment {
   /** Account ids the body @mentions (people.ts). */
   mentions?: string[];
   assignee?: Assignee;
+  decision?: Decision;
   /** The account an agent wrote this for (MCP): theirs to edit and delete. */
   agentFor?: string;
   editedAt?: string;

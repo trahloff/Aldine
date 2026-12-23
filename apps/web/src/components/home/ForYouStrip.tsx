@@ -5,7 +5,7 @@ import { useAuth } from '../Auth';
 import { friendlyDate } from '../../util/dates';
 import { Initial } from './Initial';
 
-/** Open review threads that wait on the signed-in account: assigned to it, or @mentioning it. */
+/** Open review threads that wait on the signed-in account: decisions it may take, assigned to it, or @mentioning it. */
 export function useForYou(refresh: number): ForMeRow[] {
   const { user } = useAuth();
   const [items, setItems] = useState<ForMeRow[]>([]);
@@ -20,7 +20,9 @@ export function useForYou(refresh: number): ForMeRow[] {
 
 /** Those threads' rows in Needs your attention. Each opens the project at the thread. */
 export default function ForYouRows({ items }: { items: ForMeRow[] }) {
-  const shown = items.slice(0, 5);
+  // each kind has its five rows: neither hides the other
+  const decisions = items.filter((r) => r.reason === 'decision');
+  const shown = [...decisions.slice(0, 5), ...items.filter((r) => r.reason !== 'decision').slice(0, 5)];
   const href = (r: ForMeRow) => `/p/${encodeURIComponent(r.project.id)}?${r.comment.branch !== 'main' ? `branch=${encodeURIComponent(r.comment.branch)}&` : ''}comment=${encodeURIComponent(r.comment.id)}`;
   return (
     <>
@@ -30,9 +32,14 @@ export default function ForYouRows({ items }: { items: ForMeRow[] }) {
             <Initial name={r.comment.author} />
             <Link className="attention__main for-you__link" to={href(r)}>
               <span className="for-you__what">
-                {r.reason === 'assigned' ? 'Assigned to you' : `${r.comment.author} mentioned you`} in <strong className="attention__project">{r.project.name}</strong>
+                {r.reason === 'decision' ? `${r.comment.author} needs your decision` : r.reason === 'assigned' ? 'Assigned to you' : `${r.comment.author} mentioned you`} in <strong className="attention__project">{r.project.name}</strong>
               </span>
-              <span className="for-you__quote">“{r.comment.quote.slice(0, 80)}{r.comment.quote.length > 80 ? '…' : ''}”</span>
+              {r.decision ? (
+                <>
+                  <span className="for-you__question">{r.decision.question}</span>
+                  {r.decision.waiting.length > 0 && <span className="for-you__quote">Waiting on this: {r.decision.waiting.join(', ')}</span>}
+                </>
+              ) : <span className="for-you__quote">“{r.comment.quote.slice(0, 80)}{r.comment.quote.length > 80 ? '…' : ''}”</span>}
             </Link>
             <span className="attention__when">{friendlyDate(r.at)}</span>
           </li>

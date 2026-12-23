@@ -778,7 +778,11 @@ async function runSuite(store, label) {
   // ---- comments ----
   eq(await store.loadComments(newer.id), [], `${label}: loadComments default []`);
   eq(await store.loadComments('../evil'), [], `${label}: loadComments bad id → []`);
-  const comments = [{ id: `c-${t}`, branch: 'main', file: 'main.tex', anchor: { from: 0, to: 3, quote: 'abc' }, author: 'Ada', body: 'hi', resolved: false, createdAt: new Date().toISOString(), replies: [] }];
+  const comments = [{ id: `c-${t}`, branch: 'main', file: 'main.tex', anchor: { from: 0, to: 3, quote: 'abc' }, author: 'Ada', body: 'hi', resolved: false, createdAt: new Date().toISOString(), replies: [] }, {
+    id: `d-${t}`, branch: 'main', file: 'main.tex', anchor: { from: 0, to: 0, quote: '' }, author: 'Claude (for Ada)', agentFor: 'u1', body: 'Decision needed: which?', resolved: true, createdAt: new Date().toISOString(),
+    replies: [{ author: 'Ada', body: 'Decided: A', createdAt: new Date().toISOString(), answer: true }],
+    decision: { question: 'which?', options: [{ label: 'A', consequence: 'x' }, { label: 'B' }], recommended: 1, waiting: ['§4'], project: true, assistant: true, answer: { option: 0, text: 'A', by: 'Ada', at: new Date().toISOString(), record: 'added' }, earlier: [{ text: 'B', by: 'Bea', at: new Date().toISOString() }] },
+  }];
   await store.saveComments(newer.id, comments);
   eq(await store.loadComments(newer.id), comments, `${label}: comments roundtrip`);
   await throws(() => store.saveComments('../evil', []), 'bad project id', `${label}: saveComments bad id throws`);

@@ -7,6 +7,23 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ## [Unreleased]
 
+### Added
+- Decisions: an assistant (or a person) can put a question to the project's
+  people that needs their judgement, with why it matters, two to four options
+  and what follows from each, and what waits on the answer. Open ones are at
+  the top of the Comments panel and in **Needs your attention** on Home, the
+  ones that hold up most first. Pick an option or write your own answer, add a
+  reason if you like, and press **Decide**. Only a signed-in person with edit
+  access can decide; an assistant reads the answer on its next visit. If the
+  branch the question was asked on has a `DECISIONS.md`, the decision is added
+  to it with date, reason and your name. An answer you have begun stays in this
+  tab until you decide, discard it or sign out, also when someone else decides
+  first. To ask yourself, choose **Ask for a decision…** in the command
+  palette. A decision shows on every branch of the project and outlives the one
+  it was asked on. Assistants ask with the new tool `ask_decision`, at most five open
+  at a time per person and project
+  ([docs/AGENT_API.md](docs/AGENT_API.md#decisions)).
+
 ### Fixed
 - Accepting a suggestion changes the text it was made on, or nothing. When the
   commented words stood in the file more than once and text above them had
@@ -54,6 +71,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   at the same moment.
 - A suggestion whose thread could not be marked resolved is no longer applied
   a second time by the next Accept.
+- A decision longer than 500 characters in `DECISIONS.md` no longer hides the
+  rows below it from the warnings and the submission checks.
 - A version in History no longer shows a file as empty when Aldine saved it at
   the moment the version was made. The next version had the text again, but
   restoring the one in between brought back an empty file. A save that fails,

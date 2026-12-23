@@ -19,7 +19,7 @@ import { provisioningEnabled, provisionProject, deprovisionProject, rootGroup, w
 import { scheduleAutopush, cancelAutopush, lastPushedHead } from './autopush.js';
 import { pruneImages, restoreImage, saveImage } from './undoImages.js';
 import { explainGitFailure, explainCreateRepoFailure, explainChangeRequestFailure, explainRepoReadFailure, noAnswer } from './sync-errors.js';
-import { flushBranchDocs, refreshBranchDocsFromDisk, signalCommitted, evictDoc, evictTree, scheduleCommit, closeProjectConnections, markPathsChanged, markTreeChanged, contentVersion, fileVersion, versionConflict, applySuggestionToDoc, protectedProjects, agentSessionActive, docView, withCrlf, commentText, anchorsAt, bumpCommentsSignal } from './collab.js';
+import { flushBranchDocs, refreshBranchDocsFromDisk, signalCommitted, evictDoc, evictTree, scheduleCommit, closeProjectConnections, markPathsChanged, markTreeChanged, contentVersion, fileVersion, versionConflict, applySuggestionToDoc, protectedProjects, agentSessionActive, docView, withCrlf, commentText, anchorsAt, bumpCommentsSignal, signalThread } from './collab.js';
 import { publishProjectEvent } from './events.js';
 import { trashProject, restorableUntil } from './trash.js';
 import { noteEdit, editorOf, forgetBranch, activitySnapshot, backfillLastEdits } from './activity.js';
@@ -50,7 +50,9 @@ import { multipartBoundary, parseMultipart } from './multipart.js';
 import { aiAutoFix, aiConfigured, aiModel, diagnose } from './ai.js';
 import * as comments from './comments.js';
 import { ALREADY_RESOLVED, anchorFrom, isCertain, notApplied, shownAt, whyNot, withPlaces } from './commentPlaces.js';
-import { projectPeople, mentionedIn, collaboratorAccounts } from './people.js';
+import { askDecision, byBlocking, decide, DecisionError, isOpen as isOpenDecision, keepDecisions, readDecision, type Choice } from './decisions.js';
+import { attesterOf } from './attestation-read.js';
+import { canDecide, projectPeople, mentionedIn, collaboratorAccounts } from './people.js';
 import { notifyComment } from './commentmail.js';
 import * as auth from './auth.js';
 import * as oauth from './oauth.js';
@@ -1840,13 +1842,14 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   });
 
   // Open review threads that wait on the signed-in account, across its
-  // projects: assigned to it, or @mentioning it in the comment or a reply.
+  // projects: open decisions it may take, unless it asked itself or someone
+  // else was assigned who can take it, the most blocking first, then threads assigned to it or @mentioning it.
   app.get('/api/for-me', async (req, reply) => {
     const user = reqUser(req);
     if (!auth.AUTH_ENABLED) return [];
     if (!user || user.guest) return reply.code(401).send({ error: 'Sign in required' });
     const metas = await store.listProjects();
-    const rows: Array<{ project: { id: string; name: string }; reason: 'assigned' | 'mentioned'; at: string; comment: { id: string; branch: string; file: string; quote: string; body: string; author: string; createdAt: string; assignee?: comments.Comment['assignee'] } }> = [];
+    const rows: Array<{ project: { id: string; name: string }; reason: 'decision' | 'assigned' | 'mentioned'; at: string; decision?: { question: string; waiting: string[] }; comment: { id: string; branch: string; file: string; quote: string; body: string; author: string; createdAt: string; assignee?: comments.Comment['assignee'] } }> = [];
     // A link member assigned a thread sees it before opening the project once.
     const mine = metas.filter((m) => !m.deletedAt && canAccess(m, user));
     const threads = new Map<string, comments.Comment[]>();
@@ -1854,20 +1857,32 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     for (let i = 0; i < mine.length; i += 8) {
       await Promise.all(mine.slice(i, i + 8).map(async (m) => { threads.set(m.id, await comments.waitingThreads(m.id)); }));
     }
+    const opens = new Map((await store.listProjectOpens(user.id)).map((o) => [o.projectId, o]));
+    const decisions: comments.Comment[] = [];
     for (const m of mine) {
+      // an address link lets every account in: its project's decisions wait only on those who have it on their list
+      const decides = canEdit(m, user) && !protectedProjects.has(m.id) && listingAccess(m, user, opens.get(m.id) ?? null) !== null;
       for (const c of threads.get(m.id) ?? []) {
         const assigned = c.assignee?.id === user.id;
+        const decision = isOpenDecision(c) && canEdit(m, user) && !protectedProjects.has(m.id)
+          && (assigned || (decides && c.authorId !== user.id && (!c.assignee || !(await canDecide(m, c.assignee.id)))));
+        if (decision) decisions.push(c);
         const mention = [...(c.mentions?.includes(user.id) ? [c.createdAt] : []), ...c.replies.filter((r) => r.mentions?.includes(user.id)).map((r) => r.createdAt)].sort().pop();
-        if (!assigned && !mention) continue;
+        if (!decision && !assigned && !mention) continue;
         rows.push({
           project: { id: m.id, name: m.name },
-          reason: assigned ? 'assigned' : 'mentioned',
-          at: assigned ? c.assignee!.at : mention!,
+          reason: decision ? 'decision' : assigned ? 'assigned' : 'mentioned',
+          at: decision ? c.createdAt : assigned ? c.assignee!.at : mention!,
+          ...(c.decision ? { decision: { question: c.decision.question, waiting: c.decision.waiting ?? [] } } : {}),
           comment: { id: c.id, branch: c.branch, file: c.file, quote: (c.anchor.quote ?? '').slice(0, 200), body: c.body.slice(0, 300), author: c.author, createdAt: c.createdAt, ...(c.assignee ? { assignee: c.assignee } : {}) },
         });
       }
     }
-    return rows.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 100);
+    const rank = new Map(decisions.sort(byBlocking).map((c, i) => [c.id, i]));
+    const place = (r: { reason: string; comment: { id: string } }) => (r.reason === 'decision' ? rank.get(r.comment.id)! : Infinity);
+    rows.sort((a, b) => (place(a) === place(b) ? b.at.localeCompare(a.at) : place(a) - place(b)));
+    // each kind has its own cap: decisions come first and would push out the rest
+    return [...rows.filter((r) => r.reason === 'decision').slice(0, 100), ...rows.filter((r) => r.reason !== 'decision').slice(0, 100)];
   });
 
   // What the invitation page shows. The project's name only to the person
@@ -3127,6 +3142,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     markTreeChanged(req.params.id, name); // see the create route
     forgetPdfUrls(req.params.id, name);
     forgetBranch(req.params.id, name);
+    await keepDecisions(req.params.id, name);
     await store.resetProjectOpenBranch(req.params.id, name);
     return { ok: true };
   });
@@ -3696,16 +3712,20 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
 
   // ---------- review comments ----------
   /** Someone who can only view has a read-only socket, so their client's bump
-   *  of the comments signal never reaches the others: the server bumps it. */
-  const signalViewerComment = async (req: any, branch: string) => {
-    if (!canEdit(await store.readMeta(req.params.id), reqUser(req))) bumpCommentsSignal(req.params.id, branch);
+   *  of the comments signal never reaches the others, and no client reaches
+   *  the other branches a decision shows on: the server bumps it. */
+  const signalViewerComment = async (req: any, c: Pick<comments.Comment, 'branch' | 'decision'>) => {
+    if (c.decision || !canEdit(await store.readMeta(req.params.id), reqUser(req))) signalThread(req.params.id, c);
   };
   app.get<{ Params: { id: string }; Querystring: Q }>('/api/projects/:id/comments', async (req) => {
     const branch = req.query.branch || 'main';
-    const list = await comments.listComments(req.params.id, branch);
+    const list = await comments.threadsOn(req.params.id, branch);
     // the places are read from the branch's files, which a branch not opened since a restore has yet to get
-    if (list.length) await gitops.ensureWorktree(req.params.id, branch).catch(() => {});
-    return withPlaces(req.params.id, branch, list);
+    for (const b of new Set(list.map((c) => c.branch))) await gitops.ensureWorktree(req.params.id, b).catch(() => {});
+    const placed = await withPlaces(req.params.id, list);
+    if (!auth.AUTH_ENABLED || !placed.some((c) => isOpenDecision(c) && c.assignee)) return placed;
+    const meta = await store.readMeta(req.params.id);
+    return Promise.all(placed.map(async (c) => (isOpenDecision(c) && c.assignee && !(await canDecide(meta, c.assignee.id)) ? { ...c, assigneeCannotDecide: true } : c)));
   });
 
   // Who a comment can @mention or be assigned to (people.ts): names, never addresses.
@@ -3717,9 +3737,74 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     Array.isArray(requested) && requested.length ? mentionedIn(text, requested, await projectPeople(await store.readMeta(projectId))) : [];
   const actorOf = (req: any) => ({ id: reqUser(req)?.id, name: reqUser(req)?.name || 'Someone' });
 
-  app.post<{ Params: { id: string }; Body: { branch?: string; file: string; anchor: { from: number; to: number; quote: string }; body: string; suggestion?: string; author?: string; mentions?: unknown } }>(
+  const decisionRefused = (reply: any, err: unknown) => {
+    if (err instanceof DecisionError) return reply.code(err.status).send({ error: err.message, ...(err.code ? { code: err.code } : {}) });
+    throw err;
+  };
+  const TOKEN_DECISION = 'An access token cannot do this to a decision: an assistant uses the MCP tools, a person signs in';
+  /** Closing, reopening or removing a decision without answering it is for those
+   *  who could answer it, and for who asked while it is open; never for a token. */
+  const decisionGuard = async (req: any, act: 'close' | 'reopen' | 'delete') => {
+    const user = reqUser(req);
+    const editor = !user?.guest && canEdit(await store.readMeta(req.params.id), user);
+    return (c: comments.Comment) => {
+      if (!c.decision) return;
+      if (req._tokenScope) throw new DecisionError(403, TOKEN_DECISION);
+      if (act === 'reopen' && c.decision.answer) throw new DecisionError(409, 'This is decided. Change the decision instead.', 'decided');
+      const own = !c.decision.answer && act !== 'reopen' && !!user && c.authorId === user.id;
+      if (!editor && !own) throw new DecisionError(403, 'Only someone with edit access can close, reopen or delete this decision');
+    };
+  };
+  /** A person asks for a decision, on a passage or (without `file`) on the whole project. */
+  const askedByPerson = async (req: any, reply: any, b: any) => {
+    const user = reqUser(req);
+    if (req._tokenScope) return reply.code(403).send({ error: TOKEN_DECISION });
+    if (user?.guest) return reply.code(403).send({ error: 'Guests cannot ask for a decision. Sign in, or write a comment.', code: 'guest' });
+    const meta = await store.readMeta(req.params.id);
+    const branch = typeof b.branch === 'string' && b.branch ? b.branch : 'main';
+    let decision;
+    try { decision = readDecision(b.decision); } catch (err) { return decisionRefused(reply, err); }
+    let where: { file: string; anchor: comments.Comment['anchor'] };
+    if (b.file) {
+      const { from, to } = b.anchor ?? {};
+      if (!namesEntry(b.file)) return reply.code(400).send({ error: NOT_AN_ENTRY });
+      if (isHiddenPath(b.file)) return reply.code(403).send({ error: 'forbidden path' });
+      if (!store.fileExists(meta.id, branch, b.file)) return reply.code(404).send({ error: 'File not found' });
+      if (typeof from !== 'number' || typeof to !== 'number' || from < 0 || to <= from) return reply.code(400).send({ error: 'Invalid comment anchor' });
+      try { where = { file: b.file, anchor: anchorFrom(meta.id, branch, b.file, b.anchor) }; } catch (err: any) {
+        if (err?.statusCode !== 409) throw err;
+        return reply.code(409).send({ error: err.message, reason: 'text_changed' });
+      }
+    } else {
+      if (!(await gitops.isBranch(meta.id, branch))) return reply.code(404).send({ error: 'Branch not found' });
+      where = { file: meta.rootFile, anchor: { from: 0, to: 0, quote: '' } };
+      decision.project = true;
+    }
+    const added = await askDecision(meta.id, { branch, ...where, author: user?.name || (typeof b.author === 'string' && b.author) || 'Anonymous', ...(user ? { authorId: user.id } : {}) }, decision);
+    await signalViewerComment(req, added);
+    return added;
+  };
+
+  // The one way a decision is answered. Closed to access tokens, guests and
+  // reviewers by the lists above (it is on none of them), and here again to
+  // whatever is no signed-in person.
+  app.post<{ Params: { id: string; cid: string }; Body: Choice & { author?: string } }>(
+    '/api/projects/:id/comments/:cid/decide', async (req, reply) => {
+      if (!attesterOf(req, reqUser)) return reply.code(403).send({ error: 'Only a person signed in to Aldine can decide' });
+      const { option, text, reason, replaces, author } = req.body ?? {};
+      const name = reqUser(req)?.name || reqUser(req)?.email || (!auth.AUTH_ENABLED && typeof author === 'string' && author.replace(/[\s<>]+/g, ' ').trim().slice(0, 80)) || 'Someone';
+      try {
+        const c = await decide(req.params.id, req.params.cid, { option, text, reason, replaces }, { name, author: commitAuthor(req) ?? name, ...(reqUser(req) ? { id: reqUser(req)!.id } : {}) });
+        if (!c) return reply.code(404).send({ error: 'This decision was deleted' });
+        signalThread(req.params.id, c);
+        return c;
+      } catch (err) { return decisionRefused(reply, err); }
+    });
+
+  app.post<{ Params: { id: string }; Body: { branch?: string; file: string; anchor: { from: number; to: number; quote: string }; body: string; suggestion?: string; author?: string; mentions?: unknown; decision?: unknown } }>(
     '/api/projects/:id/comments', async (req, reply) => {
       const b = req.body || ({} as any);
+      if (b.decision !== undefined) return askedByPerson(req, reply, b);
       if (!b.file || !b.anchor) return reply.code(400).send({ error: 'file and anchor required' });
       const branch = b.branch || 'main';
       // the anchor must point at a real span in a real file; accepting a
@@ -3749,7 +3834,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         suggestion: b.suggestion,
         ...(mentions.length ? { mentions } : {}),
       });
-      await signalViewerComment(req, branch);
+      await signalViewerComment(req, added);
       if (mentions.length) notifyComment(await store.readMeta(req.params.id), added, 'mention', mentions, actorOf(req), added.body);
       return added;
     });
@@ -3758,9 +3843,11 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     '/api/projects/:id/comments/:cid/reply', async (req, reply) => {
       if (typeof req.body?.body === 'string' && req.body.body.length > comments.MAX_COMMENT_TEXT) return reply.code(400).send({ error: `Reply is too long (max ${comments.MAX_COMMENT_TEXT.toLocaleString('en-US')} characters)` });
       const body = req.body?.body || '';
+      // a token's reply carries the person's own name, which here could read as their answer
+      if ((req as any)._tokenScope && (await comments.getComment(req.params.id, req.params.cid))?.decision) return reply.code(403).send({ error: TOKEN_DECISION });
       const mentions = reqUser(req) && !reqUser(req)!.guest ? await mentionsOf(req.params.id, body, req.body?.mentions) : [];
       const c = await comments.replyComment(req.params.id, req.params.cid, reqUser(req)?.name || req.body?.author || 'Anonymous', body, reqUser(req)?.id, mentions);
-      if (c) await signalViewerComment(req, c.branch);
+      if (c) await signalViewerComment(req, c);
       if (c && mentions.length) notifyComment(await store.readMeta(req.params.id), c, 'mention', mentions, actorOf(req), body);
       return c || reply.code(404).send({ error: 'comment not found' });
     });
@@ -3775,15 +3862,17 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (to !== null && !person) return reply.code(400).send({ error: 'Only someone who can open this project can be assigned' });
       const r = await comments.assignComment(req.params.id, req.params.cid, person ?? null, reqUser(req)?.id);
       if (!r) return reply.code(404).send({ error: 'comment not found' });
-      await signalViewerComment(req, r.comment.branch);
+      await signalViewerComment(req, r.comment);
       if (person && person.id !== r.previous) notifyComment(meta, r.comment, 'assign', [person.id], actorOf(req), r.comment.body);
       return r.comment;
     });
 
   app.post<{ Params: { id: string; cid: string }; Body: { resolved?: boolean } }>(
     '/api/projects/:id/comments/:cid/resolve', async (req, reply) => {
-      const c = await comments.resolveComment(req.params.id, req.params.cid, req.body?.resolved !== false);
-      if (c) await signalViewerComment(req, c.branch);
+      const resolved = req.body?.resolved !== false;
+      let c: comments.Comment | null;
+      try { c = await comments.resolveComment(req.params.id, req.params.cid, resolved, await decisionGuard(req, resolved ? 'close' : 'reopen')); } catch (err) { return decisionRefused(reply, err); }
+      if (c) await signalViewerComment(req, c);
       return c || reply.code(404).send({ error: 'comment not found' });
     });
 
@@ -3841,13 +3930,13 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   app.delete<{ Params: { id: string; cid: string }; Querystring: Q }>('/api/projects/:id/comments/:cid', async (req, reply) => {
     const meta = await store.readMeta(req.params.id);
     if (!isMember(meta, reqUser(req)) || !canEdit(meta, reqUser(req))) {
-      const all = await comments.listComments(req.params.id, req.query.branch || 'main');
-      const authorId = all.find((c) => c.id === req.params.cid)?.authorId;
+      const authorId = (await comments.getComment(req.params.id, req.params.cid))?.authorId;
       const mine = !!authorId && authorId === reqUser(req)?.id;
       if (!mine) return reply.code(403).send({ error: 'Only the owner and collaborators can delete this comment' });
     }
-    await comments.deleteComment(req.params.id, req.params.cid);
-    await signalViewerComment(req, req.query.branch || 'main');
+    const thread = await comments.getComment(req.params.id, req.params.cid);
+    try { await comments.deleteComment(req.params.id, req.params.cid, await decisionGuard(req, 'delete')); } catch (err) { return decisionRefused(reply, err); }
+    await signalViewerComment(req, thread ?? { branch: req.query.branch || 'main' });
     return { ok: true };
   });
 

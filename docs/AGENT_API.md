@@ -438,6 +438,7 @@ client and the number of connections ended.
 | `wordcount` | Words in the root file and its `\input`/`\include` graph; an error, not 0, while the project has no main document. | read-only |
 | `list_comments` | The review threads of a branch (open ones unless `include_resolved`; `path` narrows to a file): id, path, line, the quoted text, author, body, an optional `suggestion`, resolved, an `assignee` name when the thread has one, replies. `line` is `null` when the commented text has no place in the file any more; `place` then says why: `text_changed`, or `ambiguous` when several places fit alike. `place: uncertain` beside a line marks a comment from before 1.29 whose text has moved. | read-only |
 | `add_comment` | A review comment anchored by `quote`/`occurrence` (the `edit_file` rules and errors), with an optional `suggestion` people accept with one click and optional `mentions` (names; the text must carry each `@Name`); signed "Claude (for <person>)". Needs edit or review access. | additive |
+| `ask_decision` | Asks the project's people for a decision ([below](#decisions)): a question, why it matters, two to four options with their consequence, optionally a recommendation, what waits on it, and the passage (`path` and `quote`). | additive |
 | `reply_comment` | A reply on a thread (`comment_id`), under the same name. | additive |
 | `resolve_comment` | Resolves a thread, or reopens it with `resolved: false`. | additive |
 | `assign_comment` | Assigns a thread to one person who can open the project, by the name Aldine shows (`"me"` for you), or clears it with `to: null`. The new assignee gets the usual assignment email. | additive |
@@ -555,6 +556,48 @@ and `RESULTS.md`. The server's `instructions` (sent at initialize) describe
 the convention, and `project_structure` answers `memory`, the files the
 project has, in that order. The "Article with project memory" template
 seeds them. Details: [PROJECT_MEMORY.md](PROJECT_MEMORY.md).
+
+## Decisions
+
+Some questions an assistant should not answer itself: what the paper claims,
+which of two defensible analyses it reports, what to cut. `ask_decision` puts
+such a question to the project's people. It is a review comment, on a passage
+or on the project as a whole, and appears at the top of the Comments panel
+and on Home, the ones with more waiting on them first.
+
+- **Who decides.** A person signed in to Aldine with edit access, in the
+  browser. People who can comment, guests included, can read and reply; people
+  who can view read. No tool and no access token decides. On an instance
+  without accounts anyone who can open it can, under the name they typed.
+- **What an assistant may do.** Ask, reply, and withdraw a question asked for
+  the same person while it is open (`resolve_comment` or `delete_comment`).
+  It cannot answer, close, reopen or rewrite any other, and cannot touch one
+  that is decided.
+- **Branches.** A decision is the project's, whatever branch it was asked on:
+  every branch lists it, with `decision.branch`, before and after a merge. When
+  that branch is deleted, it stays with the project on `main`.
+- **Limits.** At most five open per person's assistants and project: a sixth
+  answers `{error: "too_many_open", open: [...]}`. A question already asked in
+  the project answers `{error: "already_asked", comment}`, with the decision if
+  there is one.
+- **Reading the answer.** `project_structure` returns `decisions` (how many are
+  open and decided) when there are any; `list_comments` with `decisions: true`
+  returns them with `state` (`open`, `decided` or `closed`) and `answer`: the
+  option's number or the person's own words, the reason, who and when.
+  Nothing wakes the assistant: it reads the answer on its next visit.
+- **Two at once.** The first answer stands, and the second person is told whose
+  it was. Anyone with edit access can change a decision later; the earlier
+  answer is kept.
+- **Assigned.** One assigned to someone waits on that person alone while they
+  can decide, and otherwise on everyone who can.
+- **The record.** When the branch the question was asked on has a
+  `DECISIONS.md`, Aldine adds a row to it
+  ([PROJECT_MEMORY.md](PROJECT_MEMORY.md#decisions-made-in-aldine)), so the
+  assistant does not add one.
+
+The asker's text is shown as plain text, one line per field, without links or
+formatting, under the asker's name. Whether something is decided comes from
+the stored answer, never from what a comment says.
 
 ## How attribution and review work
 
@@ -750,7 +793,8 @@ If you do not want to expose the instance:
   revertable commit under Claude's name (`accept_suggestion` included), and
   the other comment tools change only comments. A deleted thread is the one
   loss with no revert; `delete_comment` removes others' threads only with
-  the token of the owner or an edit collaborator.
+  the token of the owner or an edit collaborator, and never a decision
+  another person or assistant asked for.
 - **At rest and in transit.** Tokens are stored as SHA-256 digests. `/mcp`
   checks the credential before parsing any JSON-RPC, caps bodies at 2 MB and
   is rate limited per client IP (an IPv6 client counts by its /64) and per

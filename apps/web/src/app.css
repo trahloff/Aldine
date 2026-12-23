@@ -1509,6 +1509,8 @@ a.settings-row__value { color: var(--accent-text); }
 .for-you__link { display: grid; gap: 2px; text-decoration: none; }
 @media (hover: hover) and (pointer: fine) { .for-you__link:hover .for-you__what { text-decoration: underline; } }
 .for-you__quote { color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); }
+/* the question is what the row asks: in the text's own ink */
+.for-you__question { color: var(--text); font-weight: 500; }
 .attention__more { margin: 8px 0 0; color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); }
 /* On a phone the row is read before it is answered: the time under the quote, the answers on their own row. */
 @media (max-width: 640px) {
@@ -3144,6 +3146,46 @@ html:has(.modal-backdrop .action-sheet) .code-pane .cm-tooltip:is(.cm-comment-ti
 .mention-menu__item { padding: 4px 8px; border-radius: var(--radius-s); font-size: var(--text-s); line-height: var(--lh-s); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mention-menu__item--sel { background: var(--accent-fill); color: var(--on-accent); }
 .review__divider { color: var(--text-3); margin: 0; padding: var(--space-3) var(--bar-inset) var(--space-1h); border-bottom: 1px solid var(--hairline); }
+h3.review__divider { font-size: inherit; line-height: inherit; font-weight: 600; }
+.review__divider--decisions { color: var(--text); }
+.review__anchor--project { font-size: var(--text-s); line-height: var(--lh-s); }
+/* a decision: the question is the one heavy line, the options are rows to pick from */
+.decision { display: grid; gap: var(--space-2); overflow-wrap: anywhere; }
+.decision__question { margin: 0; font-size: var(--text-m); line-height: var(--lh-m); font-weight: 600; color: var(--text); }
+.decision p { margin: 0; }
+.decision__why { font-size: var(--text-m); line-height: var(--lh-m); }
+.decision__waiting { font-size: var(--text-s); line-height: var(--lh-s); color: var(--text-2); }
+.decision__key { font-weight: 600; }
+.decision__form { display: grid; gap: var(--space-1h); }
+.decision__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1h); }
+.decision__option { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-2); border-radius: var(--radius-s); box-shadow: inset 0 0 0 1px var(--hairline); }
+.decision__form .decision__option { cursor: pointer; }
+.decision__option input { flex: none; margin: 2px 0 0; }
+.decision__option--on { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.decision__option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (hover: hover) and (pointer: fine) { .decision__form .decision__option:not(.decision__option--on):hover { background: var(--bg-hover); } }
+.decision__option-text { display: grid; gap: 2px; min-width: 0; }
+.decision__label { font-size: var(--text-m); line-height: var(--lh-m); font-weight: 500; }
+.decision__consequence, .decision__recommended { font-size: var(--text-s); line-height: var(--lh-s); color: var(--text-2); }
+.decision__recommended { font-weight: 600; }
+.decision__field { width: 100%; min-height: var(--control-m); max-height: 160px; padding-top: 4px; padding-bottom: 4px; resize: none; font-family: inherit; line-height: var(--lh-m); }
+.decision__send { display: flex; gap: var(--space-1h); }
+.decision__answer { display: grid; gap: var(--space-1); padding: var(--space-2); border-radius: var(--radius-s); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.decision__answer-text { font-size: var(--text-m); line-height: var(--lh-m); font-weight: 600; }
+/* drawn only with something to say; empty it takes no row of the card */
+.decision__status:empty { position: absolute; }
+.decision__overtaken { margin: 0; padding: var(--space-2); border-radius: var(--radius-s); font-size: var(--text-s); line-height: var(--lh-s); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.decision__reason { font-size: var(--text-s); line-height: var(--lh-s); }
+.decision__by { font-size: var(--text-xs); line-height: var(--lh-xs); color: var(--text-2); }
+@media (pointer: coarse) {
+  .decision__form .decision__option { min-height: 44px; }
+  .decision__field, .decision__send .btn { min-height: 44px; }
+}
+.decision-form { display: grid; gap: var(--space-1h); }
+.decision-form .composer__label { margin: var(--space-1h) 0 0; }
+.decision-form .input { width: 100%; }
+.decision-form__option { display: grid; gap: var(--space-1h); min-width: 0; margin: 0; padding: 0; border: 0; }
+.decision-form__option legend { padding: 0 0 var(--space-1h); }
 /* Per-commit headings in the agent review dialog carry Claude's own message
    (file names, LaTeX tokens) — no case transform, unlike the section label above. */
 .review__commit { font-size: var(--text-s); line-height: var(--lh-s); font-weight: 600; color: var(--text); margin: 12px 0 6px; overflow-wrap: anywhere; }
@@ -3440,6 +3482,7 @@ html:has(.modal-backdrop .action-sheet) .code-pane .cm-tooltip:is(.cm-comment-ti
 /* The phone's sidebar is a drawer over the code: at most 320px, and the
    dimmed rest of the screen reads as "tap to close". */
 /* the drawer's top edge would cut a tab's count in half */
+.sidebar__badge--decision { background: var(--warn-text, var(--warn)); color: var(--bg-chrome); }
 .editor-shell--phone .sidebar__badge { top: 2px; }
 .editor-shell--phone .sidebar { position: absolute; z-index: 30; height: 100%; width: min(320px + var(--safe-l), calc(100vw - 56px)); padding-left: var(--safe-l); --bar-inset: var(--space-3); box-shadow: var(--shadow-dialog); }
 

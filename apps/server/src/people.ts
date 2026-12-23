@@ -1,6 +1,6 @@
 import { AUTH_ENABLED, findAccountByAddress, pub } from './auth.js';
 import { avatarVersion } from './avatars.js';
-import { roleOf } from './authz.js';
+import { canEdit, roleOf } from './authz.js';
 import { db } from './db/index.js';
 import type { Comment, ProjectMeta, User } from './db/types.js';
 import { isOrcidId } from './invites.js';
@@ -17,6 +17,12 @@ import { isGuestId, linksOf } from './sharelinks.js';
 export interface Person { id: string; name: string }
 
 const MAX_PEOPLE = 500;
+
+/** Whether the account can answer the project's open decisions now. */
+export async function canDecide(meta: ProjectMeta, userId: string): Promise<boolean> {
+  const u = await db().getUser(userId);
+  return !!u && !u.disabledAt && canEdit(meta, pub(u));
+}
 
 async function accountFor(entry: string): Promise<User | null> {
   if (isOrcidId(entry)) return db().findUserBySubject(`orcid:${entry.toUpperCase()}`);

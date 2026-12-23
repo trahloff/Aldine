@@ -106,7 +106,7 @@ export interface GotoOptions {
 export interface AgentWaitNotice { id: string; agent: string; from: number; to: number; until: number }
 
 export interface RangeOptions { quote: string; focus: boolean; context?: MatchContext }
-export interface CommentJump { onPlaced(line: number): void; onLost(why: 'gone' | 'unclear'): void }
+export interface CommentJump { /** Shows the text and leaves the keyboard where it is. */ keepFocus?: boolean; onPlaced(line: number): void; onLost(why: 'gone' | 'unclear'): void }
 
 export interface CodePaneHandle {
   /** Deferred until the collab doc has synced: a fresh pane holds an empty
@@ -401,7 +401,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     const at = locate(view.state.doc.toString(), anchor, () => ytextRef.current);
     if ('lost' in at) { jump.onLost(at.lost); return; }
     view.dispatch({ selection: { anchor: at.from, head: at.to }, effects: jumpEffects(at.from), annotations: arrival.of(true) });
-    view.focus();
+    if (!jump.keepFocus) view.focus();
     jump.onPlaced(view.state.doc.lineAt(at.from).number);
   };
 
