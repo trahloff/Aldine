@@ -24,6 +24,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   refuses Accept until it is reopened.
 - A comment is refused when the text it quotes is not where it points, so a
   thread cannot show one text and change another.
+- Two people, or a person and an assistant, who comment at the same moment no
+  longer lose one of the two. A comment, reply, assignment, edit or deletion
+  could vanish, and a resolved thread could open again, when another was saved
+  at the same time.
 - A suggestion whose thread could not be marked resolved is no longer applied
   a second time by the next Accept.
 - A version in History no longer shows a file as empty when Aldine saved it at

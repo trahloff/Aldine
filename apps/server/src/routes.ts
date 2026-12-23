@@ -3756,15 +3756,15 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (c.suggestion === undefined) return reply.code(400).send({ error: 'This comment has no suggestion to apply' });
       if (c.resolved) return reply.code(409).send({ error: ALREADY_RESOLVED, reason: 'resolved' });
       if (!namesEntry(c.file) || isHiddenPath(c.file)) return reply.code(403).send({ error: 'forbidden path' });
-      const suggestion = c.suggestion;
-      const look = () => {
+      const look = (anchor = c.anchor) => {
         const now = commentText(req.params.id, branch, c.file);
-        return { now, at: now?.place(c.anchor) ?? { lost: 'gone' as const } };
+        return { now, at: now?.place(anchor) ?? { lost: 'gone' as const } };
       };
       const first = look();
       if (!first.now) return reply.code(404).send({ error: 'File not found' });
-      const lost = !isCertain(first.at) ? first.at : await comments.resolvedByApplying(req.params.id, c.id, async (applied) => {
-        const { now, at } = look(); // the text may have changed while the thread was saved
+      const lost = !isCertain(first.at) ? first.at : await comments.resolvedByApplying(req.params.id, c.id, async (applied, thread) => {
+        const suggestion = thread.suggestion!;
+        const { now, at } = look(thread.anchor); // the text may have changed while the thread was saved
         if (!now || !isCertain(at)) return at;
         if (now.live) applied(); // the open document takes the change even if its file cannot be written
         const outcome = applySuggestionToDoc(req.params.id, branch, c.file, { ...at, quote: now.text.slice(at.from, at.to) }, suggestion);
@@ -3777,7 +3777,12 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
           refreshBranchDocsFromDisk(req.params.id, branch, [c.file]);
         }
         return null;
-      });
+      }).catch((err) => { if (err instanceof comments.NothingToAcceptError) return err; throw err; });
+      if (lost instanceof comments.NothingToAcceptError) {
+        if (lost.why === 'gone') return reply.code(404).send({ error: 'comment not found' });
+        if (lost.why === 'no-suggestion') return reply.code(400).send({ error: 'This comment has no suggestion to apply' });
+        return reply.code(409).send({ error: ALREADY_RESOLVED, reason: 'resolved' });
+      }
       if (lost) return reply.code(409).send({ error: `${notApplied(lost)} Make the change by hand, then resolve the comment.`, reason: whyNot(lost) });
       markPathsChanged(req.params.id, branch, [c.file]);
       scheduleCommit(req.params.id, branch);

@@ -41,35 +41,90 @@ export function waitingThreads(projectId: string, now = Date.now()): Promise<Com
   return list;
 }
 
-const accepting = new Map<string, Promise<unknown>>();
+/** Runs `fn` once every earlier call with this key has settled, in the order
+ *  of the calls. A failure is that caller's alone. */
+function queued<T>(queue: Map<string, Promise<void>>, key: string, fn: () => Promise<T>): Promise<T> {
+  const run = (queue.get(key) ?? Promise.resolve()).then(fn);
+  const tail = run.then(() => undefined, () => undefined);
+  queue.set(key, tail);
+  void tail.then(() => { if (queue.get(key) === tail) queue.delete(key); });
+  return run;
+}
+
+/*
+ * Three locks, always taken in this order: oneAccept, gitops.withRepoLock,
+ * the write below. A write waits for nothing but the datastore, so it may
+ * run inside either of the others and cannot deadlock with them.
+ */
+const accepting = new Map<string, Promise<void>>();
 /** Runs `fn`, which accepts thread `id`, once no other accept of it runs. Read the
  *  thread inside: the one before may have resolved it. */
 export function oneAccept<T>(id: string, fn: () => Promise<T>): Promise<T> {
-  const run = (accepting.get(id) ?? Promise.resolve()).then(fn);
-  const tail = run.then(() => undefined, () => undefined);
-  accepting.set(id, tail);
-  void tail.then(() => { if (accepting.get(id) === tail) accepting.delete(id); });
-  return run;
+  return queued(accepting, id, fn);
 }
+
+const writing = new Map<string, Promise<void>>();
+/**
+ * Every write of comments goes through here: `change` gets the stored list and
+ * returns the one to store, or null to store nothing. It must not await, and
+ * may throw to leave everything as it is. One write per project at a time, in
+ * the order they were asked for: the datastore alone would keep them apart
+ * too, but on Postgres each one waiting would hold a connection.
+ *
+ * The waiting cache is dropped again after the write: a read that started
+ * meanwhile saw the old list.
+ */
+function update(projectId: string, change: (list: Comment[]) => Comment[] | null): Promise<void> {
+  return queued(writing, projectId, async () => {
+    waiting.delete(projectId);
+    try { await db().updateComments(projectId, change); } finally { waiting.delete(projectId); }
+  });
+}
+
+/** Change thread `id` with `change`, which may throw to leave it as it is; null when there is none. */
+export async function updateThread(projectId: string, id: string, change: (c: Comment) => void): Promise<Comment | null> {
+  let found: Comment | null = null;
+  await update(projectId, (list) => {
+    const c = list.find((x) => x.id === id);
+    if (!c) return null;
+    change(c);
+    found = c;
+    return list;
+  });
+  return found;
+}
+
+/** The thread to accept was deleted, resolved or lost its suggestion since it was read. */
+export class NothingToAcceptError extends Error {
+  constructor(readonly why: 'gone' | 'resolved' | 'no-suggestion') { super(`nothing to accept: ${why}`); }
+}
+
+/** Threads being applied; `settled` once somebody resolves or reopens one meanwhile. */
+const applying = new Map<string, { settled: boolean }>();
 
 /**
  * Applies thread `id`'s suggestion with the thread resolved first, so that a
  * save that fails leaves the text as it was and the next accept cannot apply
- * it twice. `apply` calls `applied` once the text holds the change; without
- * that the thread is open again afterwards.
+ * it twice. `apply` gets the thread as it was resolved, which an edit may have
+ * changed since the caller read it, and calls `applied` once the text holds
+ * the change; without that the thread is open again afterwards, unless
+ * somebody resolved it meanwhile. Run it inside oneAccept.
  */
-export async function resolvedByApplying<T>(projectId: string, id: string, apply: (applied: () => void) => Promise<T>): Promise<T> {
-  await resolveComment(projectId, id, true);
+export async function resolvedByApplying<T>(projectId: string, id: string, apply: (applied: () => void, thread: Comment) => Promise<T>): Promise<T> {
+  const thread = await updateThread(projectId, id, (c) => {
+    if (c.resolved) throw new NothingToAcceptError('resolved');
+    if (c.suggestion === undefined) throw new NothingToAcceptError('no-suggestion');
+    c.resolved = true;
+  });
+  if (!thread) throw new NothingToAcceptError('gone');
+  const during = { settled: false };
+  applying.set(id, during);
   let done = false;
-  try { return await apply(() => { done = true; }); }
-  finally { if (!done) await resolveComment(projectId, id, false); }
-}
-
-/** Every write goes through here, so the waiting cache never outlives it.
- *  Dropped again after the write: a read that started meanwhile saw the old list. */
-async function save(projectId: string, list: Comment[]): Promise<void> {
-  waiting.delete(projectId);
-  try { await db().saveComments(projectId, list); } finally { waiting.delete(projectId); }
+  try { return await apply(() => { done = true; }, thread); }
+  finally {
+    try { if (!done) await updateThread(projectId, id, (c) => { if (!during.settled) c.resolved = false; }); }
+    finally { applying.delete(id); }
+  }
 }
 
 export async function listComments(projectId: string, branch: string): Promise<Comment[]> {
@@ -79,8 +134,6 @@ export async function listComments(projectId: string, branch: string): Promise<C
 }
 
 export async function addComment(projectId: string, c: Omit<Comment, 'id' | 'createdAt' | 'resolved' | 'replies'>): Promise<Comment> {
-  const list = await db().loadComments(projectId);
-  if (list.length >= MAX_COMMENTS) throw new Error('comment limit reached for this project');
   const comment: Comment = {
     ...c,
     body: cap(c.body, MAX_COMMENT_TEXT)!,
@@ -91,40 +144,43 @@ export async function addComment(projectId: string, c: Omit<Comment, 'id' | 'cre
     resolved: false,
     replies: [],
   };
-  list.push(comment);
-  await save(projectId, list);
+  await update(projectId, (list) => {
+    if (list.length >= MAX_COMMENTS) throw new Error('comment limit reached for this project');
+    return [...list, comment];
+  });
   return comment;
 }
 
 export async function replyComment(projectId: string, id: string, author: string, body: string, authorId?: string, mentions?: string[], agentFor?: string): Promise<Comment | null> {
-  const list = await db().loadComments(projectId);
-  const c = list.find((x) => x.id === id);
-  if (!c) return null;
-  if (c.replies.length >= 500) throw new Error('reply limit reached');
-  c.replies.push({ author, ...(authorId ? { authorId } : {}), body: cap(body, MAX_COMMENT_TEXT)!, createdAt: new Date().toISOString(), ...(mentions?.length ? { mentions } : {}), ...(agentFor ? { agentFor } : {}) });
-  await save(projectId, list);
-  return c;
+  return updateThread(projectId, id, (c) => {
+    if (c.replies.length >= 500) throw new Error('reply limit reached');
+    c.replies.push({ author, ...(authorId ? { authorId } : {}), body: cap(body, MAX_COMMENT_TEXT)!, createdAt: new Date().toISOString(), ...(mentions?.length ? { mentions } : {}), ...(agentFor ? { agentFor } : {}) });
+  });
 }
 
 /** Give thread `id` to one account, or to nobody (null); `previous` is who had it. */
 export async function assignComment(projectId: string, id: string, to: { id: string; name: string } | null, by?: string): Promise<{ comment: Comment; previous?: string } | null> {
-  const list = await db().loadComments(projectId);
-  const c = list.find((x) => x.id === id);
-  if (!c) return null;
-  const previous = c.assignee?.id;
-  if (to) c.assignee = { id: to.id, name: to.name, at: new Date().toISOString(), ...(by ? { by } : {}) };
-  else delete c.assignee;
-  await save(projectId, list);
-  return { comment: c, previous };
+  let previous: string | undefined;
+  const comment = await updateThread(projectId, id, (c) => {
+    previous = c.assignee?.id;
+    if (to) c.assignee = { id: to.id, name: to.name, at: new Date().toISOString(), ...(by ? { by } : {}) };
+    else delete c.assignee;
+  });
+  return comment && { comment, previous };
 }
 
 export async function resolveComment(projectId: string, id: string, resolved: boolean): Promise<Comment | null> {
-  const list = await db().loadComments(projectId);
-  const c = list.find((x) => x.id === id);
-  if (!c) return null;
-  c.resolved = resolved;
-  await save(projectId, list);
-  return c;
+  let accept: { settled: boolean } | undefined;
+  try {
+    return await updateThread(projectId, id, (c) => {
+      c.resolved = resolved;
+      accept = applying.get(id);
+      if (accept) accept.settled = true;
+    });
+  } catch (err) {
+    if (accept) accept.settled = false;
+    throw err;
+  }
 }
 
 /** A file or folder on `branch` moved from `from` to `to` (both normalised
@@ -132,27 +188,27 @@ export async function resolveComment(projectId: string, id: string, resolved: bo
  *  with it. `anchors` holds, by comment, its anchor in the new file, whose
  *  document has a history of its own. Returns how many moved. */
 export async function movePath(projectId: string, branch: string, from: string, to: string, wasDir: boolean, anchors?: Map<string, Anchor | null>): Promise<number> {
-  const list = await db().loadComments(projectId);
   let moved = 0;
-  for (const c of list) {
-    if (c.branch !== branch) continue;
-    const file = importPath(c.file);
-    if (!file) continue;
-    const next = !wasDir ? (file === from ? to : null)
-      : file.startsWith(`${from}/`) ? to + file.slice(from.length) : null;
-    if (next === null) continue;
-    const anchor = anchors?.get(c.id);
-    if (anchor) c.anchor = capped(anchor);
-    c.file = next;
-    moved++;
-  }
-  if (moved) await save(projectId, list);
+  await update(projectId, (list) => {
+    for (const c of list) {
+      if (c.branch !== branch) continue;
+      const file = importPath(c.file);
+      if (!file) continue;
+      const next = !wasDir ? (file === from ? to : null)
+        : file.startsWith(`${from}/`) ? to + file.slice(from.length) : null;
+      if (next === null) continue;
+      const anchor = anchors?.get(c.id);
+      if (anchor) c.anchor = capped(anchor);
+      c.file = next;
+      moved++;
+    }
+    return moved ? list : null;
+  });
   return moved;
 }
 
 export async function deleteComment(projectId: string, id: string): Promise<void> {
-  const list = await db().loadComments(projectId);
-  await save(projectId, list.filter((c) => c.id !== id));
+  await update(projectId, (list) => (list.some((c) => c.id === id) ? list.filter((c) => c.id !== id) : null));
 }
 
 export async function getComment(projectId: string, id: string): Promise<Comment | null> {
@@ -161,20 +217,19 @@ export async function getComment(projectId: string, id: string): Promise<Comment
 
 /** Rewrite a thread's body or suggestion (null drops it), or reply `replyIndex`'s body; null when either is missing. */
 export async function editComment(projectId: string, id: string, change: { body?: string; suggestion?: string | null }, replyIndex?: number): Promise<Comment | null> {
-  const list = await db().loadComments(projectId);
-  const c = list.find((x) => x.id === id);
-  if (!c) return null;
-  const at = new Date().toISOString();
-  if (replyIndex !== undefined) {
-    const r = c.replies[replyIndex];
-    if (!r) return null;
-    if (change.body !== undefined) { r.body = cap(change.body, MAX_COMMENT_TEXT)!; r.editedAt = at; }
-  } else {
-    if (change.body !== undefined) c.body = cap(change.body, MAX_COMMENT_TEXT)!;
-    if (change.suggestion === null) delete c.suggestion;
-    else if (change.suggestion !== undefined) c.suggestion = cap(change.suggestion, MAX_COMMENT_TEXT)!;
-    c.editedAt = at;
-  }
-  await save(projectId, list);
-  return c;
+  let missing = false;
+  const c = await updateThread(projectId, id, (c) => {
+    const at = new Date().toISOString();
+    if (replyIndex !== undefined) {
+      const r = c.replies[replyIndex];
+      if (!r) { missing = true; return; }
+      if (change.body !== undefined) { r.body = cap(change.body, MAX_COMMENT_TEXT)!; r.editedAt = at; }
+    } else {
+      if (change.body !== undefined) c.body = cap(change.body, MAX_COMMENT_TEXT)!;
+      if (change.suggestion === null) delete c.suggestion;
+      else if (change.suggestion !== undefined) c.suggestion = cap(change.suggestion, MAX_COMMENT_TEXT)!;
+      c.editedAt = at;
+    }
+  });
+  return missing ? null : c;
 }

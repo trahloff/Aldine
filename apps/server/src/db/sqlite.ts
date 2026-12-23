@@ -663,6 +663,14 @@ export class SqliteStore implements DataStore {
     if (!PROJECT_ID_RE.test(projectId)) throw new Error('bad project id');
     this.run(`INSERT INTO comments(project_id,data) VALUES(?1,?2) ON CONFLICT(project_id) DO UPDATE SET data=excluded.data`, projectId, json(list));
   }
+  async updateComments(projectId: string, change: (list: Comment[]) => Comment[] | null) {
+    if (!PROJECT_ID_RE.test(projectId)) throw new Error('bad project id');
+    this.tx(() => {
+      const r = this.get(`SELECT data FROM comments WHERE project_id=?1`, projectId);
+      const next = change(r ? parse<Comment[]>(r.data) : []);
+      if (next) this.run(`INSERT INTO comments(project_id,data) VALUES(?1,?2) ON CONFLICT(project_id) DO UPDATE SET data=excluded.data`, projectId, json(next));
+    });
+  }
 
   // ---- usage ----
   async getUsageSeconds(userId: string, month: string) {
