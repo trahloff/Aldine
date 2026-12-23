@@ -1,5 +1,6 @@
 import { listFiles, readFile, readMeta, updateMeta } from './store.js';
 import { invalidRootFile } from './util.js';
+import { detectEngine, type Engine } from './detect.js';
 
 /** \documentclass or \begin{document} outside a `%` comment — a commented-out
  *  preamble in a snippet must not make it a root candidate. */
@@ -55,6 +56,16 @@ export function detectRoot(id: string, branch: string): string {
     try { files[f.path] = readFile(id, branch, f.path); } catch { /* removed between listing and reading */ }
   }
   return guessRoot(files) ?? '';
+}
+
+/** The engine a cloned repository asks for, found as in an imported archive. */
+export function detectBranchEngine(id: string, branch: string, root: string): Engine {
+  const files: Record<string, Buffer> = {};
+  for (const f of listFiles(id, branch)) {
+    if (f.type !== 'file' || (f.path !== root && !/(^|\/)\.?latexmkrc$/i.test(f.path))) continue;
+    try { files[f.path] = readFile(id, branch, f.path); } catch { /* removed between listing and reading */ }
+  }
+  return detectEngine(files, root || undefined).engine;
 }
 
 /** The first .tex on the branch that guessRoot skips for its name, if any:

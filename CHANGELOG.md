@@ -79,6 +79,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   that commits by hand, a file with uncommitted changes waits for your Pull.
 
 ### Fixed
+- A project imported from GitHub, GitLab or Forgejo starts with the engine its
+  latexmkrc, `% !TEX program` line or packages ask for, as an imported ZIP
+  already did. Papers that need XeLaTeX or LuaLaTeX failed to typeset until
+  someone changed the setting.
 - Typeset changes since a version reads included files as TeX does: a comment
   on the last line of a file without a final line break no longer swallows
   what follows, and `\endinput` ends that file instead of the document.
