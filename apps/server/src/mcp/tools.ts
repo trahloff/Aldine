@@ -353,7 +353,7 @@ export function reportableErrors(errors: CompileError[]): CompileError[] {
 }
 function capErrors(errors: CompileError[]): CompileError[] {
   const cap = (s: string) => (s.length > MAX_ERROR_MESSAGE ? s.slice(0, MAX_ERROR_MESSAGE) + '…' : s);
-  return errors.slice(0, MAX_RESULT_ERRORS).map((e) => ({ ...e, message: cap(e.message), ...(e.context ? { context: cap(e.context) } : {}) }));
+  return errors.slice(0, MAX_RESULT_ERRORS).map(({ open: _open, ...e }) => ({ ...e, message: cap(e.message), ...(e.context ? { context: cap(e.context) } : {}) }));
 }
 
 /** Rows from the bibliography tool, which the log parser prefixes; they are

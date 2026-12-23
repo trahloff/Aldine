@@ -124,6 +124,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - A file deleted on the git host is deleted here too when someone has it open:
   the editor moves to another file and says so. Before, the open editor wrote
   it back. Text typed in it while the commits came in is still kept.
+- When a response letter is typeset and the paper has an error, Problems opens
+  and names that error, with a link to its line. Before there was a folded
+  warning that did not say what was wrong.
 - With several servers, a consent given to an assistant no longer connects it
   after the password was changed through another server. It could for up to ten
   minutes. Signing out before the assistant has connected ends the consent too.

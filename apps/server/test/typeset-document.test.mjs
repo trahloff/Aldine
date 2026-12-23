@@ -178,6 +178,11 @@ try {
   next.set('main.tex', { ok: false, errors: [{ type: 'error', line: 1, message: 'x' }] });
   const doubtful = (await typeset({ rootFile: 'response.tex' })).json();
   check(doubtful.ok && doubtful.errors.length === 1 && doubtful.errors[0].type === 'warning' && /numbers from main\.tex may be wrong or old/.test(doubtful.errors[0].message), `errors in the paper are a warning on the letter (${JSON.stringify(doubtful.errors)})`);
+  eq([doubtful.errors[0].file, doubtful.errors[0].line, doubtful.errors[0].open], ['main.tex', 1, true], 'which leads to the error and opens the list');
+  check(/reported an error: x$/.test(doubtful.errors[0].message), `and says what it is (${doubtful.errors[0].message})`);
+  next.set('main.tex', { ok: false, errors: [{ type: 'warning', line: 9, message: 'w' }, { type: 'error', line: null, message: 'y' }, { type: 'error', line: 2, message: 'z', file: 'part.tex' }] });
+  const several = (await typeset({ rootFile: 'response.tex' })).json().errors[0];
+  check(/reported 2 errors, first: y$/.test(several.message) && several.file === 'main.tex' && several.line === null, `of several the first (${JSON.stringify(several)})`);
   next.set('main.tex', { ok: false, timedOut: true });
   check(/took too long/.test((await typeset({ rootFile: 'response.tex' })).json().errors[0].message), 'and so is a paper that timed out');
 

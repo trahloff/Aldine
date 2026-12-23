@@ -19,7 +19,9 @@ import { foldSignOffs } from './signoffs.js';
  *  that raised the row — set by the Agent API from the message's prefix. */
 export interface CompileError { type: 'error' | 'warning' | 'typesetting'; line: number | null; message: string; file?: string; context?: string; source?: string;
   /** TeX gave up at this error, with or without saying that there is no PDF (signoffs.ts). */
-  stopped?: 'here' | 'no-pdf' }
+  stopped?: 'here' | 'no-pdf';
+  /** A warning the list opens for: it says why what the PDF shows may be wrong. */
+  open?: true }
 
 export interface CompileResult {
   ok: boolean;
@@ -490,7 +492,7 @@ async function runDocument(projectId: string, branch: string, rootFile: string, 
   const dir = branchDir(projectId, branch);
   const text = textOf(projectId, branch);
   const warnings: CompileError[] = [];
-  const warn = (message: string) => warnings.push({ type: 'warning', line: null, message });
+  const warn = (message: string, at: Partial<CompileError> = {}) => warnings.push({ type: 'warning', line: null, message, ...at });
   const seen = new Set([rootFile]);
   let left = MAX_EXTERNAL_DOCUMENTS;
   let spentMs = 0;
@@ -514,7 +516,15 @@ async function runDocument(projectId: string, branch: string, rootFile: string, 
         left--;
         ran = true;
         const r = await bring(d);
-        if (!r.ok && !r.stopped) warn(`Page and line numbers from ${d} may be wrong or old: typesetting it ${r.timedOut ? 'took too long' : 'reported errors'}. Typeset ${d} to see them.`);
+        if (r.ok || r.stopped) continue;
+        const errs = r.errors.filter((e) => e.type === 'error');
+        const doubt = `Page and line numbers from ${d} may be wrong or old: typesetting it`;
+        if (r.timedOut) warn(`${doubt} took too long. Typeset ${d} to see where.`, { open: true });
+        else if (!errs.length) warn(`${doubt} failed. Typeset ${d} to see why.`, { open: true });
+        else {
+          const [e] = errs;
+          warn(`${doubt} reported ${errs.length === 1 ? 'an error' : `${errs.length} errors, first`}: ${e.message}`, { open: true, file: e.file ?? d, line: e.line });
+        }
       }
       if (result && !ran) return result;
       result = await runCompile(projectId, branch, own
