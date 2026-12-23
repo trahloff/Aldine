@@ -32,7 +32,7 @@ function download(name: string, text: string) {
  * in the tab. `paused`: signed out, so nothing is asked. `otherAccount`: whether
  * someone else is signed in by now (null: unknown); they get to see none of it.
  */
-export function useUnsentDocs(id: string, paused: boolean, otherAccount: () => Promise<boolean | null>): { stuck: boolean; ask(): void; retry(): void; giveUp(why: string): Promise<boolean> } {
+export function useUnsentDocs(id: string, paused: boolean, otherAccount: () => Promise<boolean | null>): { stuck: boolean; ask(): void; retry(): void; giveUp(why: string, of?: (name: string) => boolean): Promise<boolean> } {
   const dialogs = useDialogs();
   const [stuck, setStuck] = useState(false);
   /** Asked about and left for later. */
@@ -129,11 +129,12 @@ export function useUnsentDocs(id: string, paused: boolean, otherAccount: () => P
     /** The connection is back: no need to wait out the pause. */
     retry: useCallback(() => tickRef.current(), []),
     /** Before the page is left because the project is out of reach: offers
-     *  every unsent text, the open file's included. false: some were kept. */
-    giveUp: useCallback((why: string) => {
+     *  every unsent text, the open file's included. false: some were kept.
+     *  `of`: only those documents. */
+    giveUp: useCallback((why: string, of: (name: string) => boolean = () => true) => {
       givingUp.current ??= (async () => {
         let all = true;
-        for (const { name, ytext } of unsentTexts()) {
+        for (const { name, ytext } of unsentTexts().filter((d) => of(d.name))) {
           await noDialog();
           if (!unsentTexts().some((d) => d.ytext === ytext)) continue; // answered meanwhile
           all = !later.current.has(ytext) && (await offer(name, ytext, why)) && all;

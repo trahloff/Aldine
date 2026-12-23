@@ -79,6 +79,13 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   that commits by hand, a file with uncommitted changes waits for your Pull.
 
 ### Fixed
+- When a branch is deleted while someone has it open, and a new one gets its
+  name, the old text no longer ends up in the new branch. The open page says
+  that the branch no longer exists, offers what was not saved as a download,
+  and has a button to open main or the new version.
+- When the server is stopped by force while it deletes a branch, the branch is
+  there in full afterwards, or gone. Before, some of its files could be missing
+  and the next automatic save recorded them as deleted.
 - Deleting a branch that is open in a browser no longer fails now and then with
   a message from git. Who opens it at that moment is told that it is gone.
 - Comments: what you type right after you pick a name from the @ list no

@@ -2,6 +2,7 @@ import { WebSocketServer } from 'ws';
 import { config } from './config.js';
 import { instance } from './instance.js';
 import { buildApp, isCollabUpgrade } from './app.js';
+import { removeGoneFolders } from './gitops.js';
 import { hocuspocus, shutdownFlushSet, closeProjectConnections, closeUserConnections, onAutoCommit, recoverTyped, settleForShutdown, closeExpiredLinkSessions, closeSignedOutConnections, SIGNED_OUT_CHECK_MS } from './collab.js';
 import { scheduleAutopush, setPullFirstHandler } from './autopush.js';
 import { pullNow, startAutopull, stopAutopull } from './autopull.js';
@@ -40,6 +41,7 @@ ensureSigningSecret();
 initProjectEvents({ onAccessChanged: closeProjectConnections, onAccountEnded: closeUserConnections });
 
 recoverTyped();
+void removeGoneFolders();
 const app = await buildApp();
 
 await app.listen({ port: config.port, host: '0.0.0.0' });
