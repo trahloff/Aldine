@@ -40,7 +40,7 @@ export interface PluginErrorsAction {
  *  plugin), as opposed to auto-typeset, the run a project opens with, or a
  *  co-author's or an agent's run. `startedAt`: when this browser asked for it
  *  (Date.now()); absent for a run it did not start. */
-type LastCompile = { ok: boolean; errors: Array<{ type: string; line: number | null; message: string; file?: string }>; log: string; explicit: boolean; startedAt?: number } | null;
+type LastCompile = { ok: boolean; errors: Array<{ type: string; line: number | null; message: string; file?: string }>; log: string; explicit: boolean; startedAt?: number; rootFile?: string } | null;
 
 /** A command a plugin adds to the editor's command palette. */
 export interface PluginCommand {

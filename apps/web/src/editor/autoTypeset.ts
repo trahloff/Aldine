@@ -29,6 +29,8 @@ export interface TypesetPeer {
   clientId: number;
   eligible: boolean;
   visible: boolean;
+  /** The document it typesets when that is not the main one. */
+  document?: string | null;
 }
 
 /** ms to wait before typesetting, or null to not arm at all. */
@@ -41,9 +43,10 @@ export function autoTypesetDelay(i: { source: TypesetSource; auto: boolean; hasT
  *  collaboration id among the eligible ones, preferring a visible tab (a
  *  background tab's timers are throttled to as little as once a minute).
  *  Deterministic — every client computes the same winner from the same
- *  awareness, so no round trip is needed to agree. */
-export function electTypesetter(peers: TypesetPeer[]): number | null {
-  const eligible = peers.filter((p) => p.eligible);
+ *  awareness, so no round trip is needed to agree. Clients showing another
+ *  document than `document` typeset that one, so they are no candidates. */
+export function electTypesetter(peers: TypesetPeer[], document: string | null = null): number | null {
+  const eligible = peers.filter((p) => p.eligible && (p.document ?? null) === document);
   if (!eligible.length) return null;
   const visible = eligible.filter((p) => p.visible);
   const pool = visible.length ? visible : eligible;

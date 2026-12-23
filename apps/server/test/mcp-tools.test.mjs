@@ -1045,6 +1045,30 @@ check(cBody.ok === true && cBody.pdfStale === false && typeof cBody.pdfUrl === '
 check(new URL(cBody.pdfUrl).searchParams.get('t') === cq.t, 'an up-to-date recompile keeps the first run\'s cache-buster (same file, same SyncTeX)');
 check(cBody.pages === 2 && cBody.pdfFile === 'main.pdf' && typeof cBody.typesetAt === 'string', `an up-to-date recompile carries pages and typesetAt (got ${JSON.stringify({ pages: cBody.pages, typesetAt: cBody.typesetAt })})`);
 
+// root_file: another document than the main one, which stays the main one.
+await call('write_file', { project: rootless, path: 'cover.tex', content: '\\documentclass{article}\n\\begin{document}\nA cover letter.\n\\end{document}\n' });
+await call('write_file', { project: rootless, path: 'part.tex', content: 'A part.\n' });
+compilerQueue.push({ ok: false, pdf: '.aldine-out/cover.pdf', pdfFresh: true, synctex: null, log: 'Output written on cover.pdf (1 page, 9 bytes).\n', errors: [{ type: 'error', line: 3, message: 'Undefined control sequence' }], durationMs: 5, pdfBytes: mockPdf });
+({ body } = await call('compile', { project: rootless, root_file: 'cover.tex' }));
+check(compilerRequests.at(-1)?.rootFile === 'cover.tex' && body.pdfFile === 'cover.pdf' && body.pages === 1, `compile typesets the named document (got ${JSON.stringify(body)})`);
+check(body.errors[0].file === 'cover.tex', 'and an error without a file is that document\'s');
+({ body } = await call('get_pdf_url', { project: rootless, root_file: 'cover.tex' }));
+check(body.pdfFile === 'cover.pdf', 'get_pdf_url links it');
+res = await call('get_pdf_url', { project: rootless });
+check(res.isError === true && /compile first/.test(res.body), 'the main document has no PDF of its own yet');
+({ body } = await call('project_structure', { project: rootless }));
+check(body.rootFile === 'paper.tex', 'and is still the main document');
+{
+  const asked = compilerRequests.length;
+  for (const root_file of ['../x.tex', '.git/x.tex', '.aldine-out/x.tex', 'notes.txt', 'part.tex', 'gone.tex']) {
+    res = await call('compile', { project: rootless, root_file });
+    check(res.isError === true && !/The request failed/.test(res.body), `compile refuses ${root_file} with a reason (got ${JSON.stringify(res.body)})`);
+  }
+  check(compilerRequests.length === asked, 'without asking the compiler');
+  res = await call('get_pdf_url', { project: rootless, root_file: '../x.tex' });
+  check(res.isError === true, 'get_pdf_url refuses a path outside the project');
+}
+
 // A failed run: no PDF from this run → the previous link, flagged stale, the
 // parsed errors with file/line for the viewer's deep links, pages unknown.
 const manyErrors = Array.from({ length: 60 }, (_, i) => ({ type: 'error', file: './main.tex', line: i + 1, message: `Undefined control sequence ${i}` }));

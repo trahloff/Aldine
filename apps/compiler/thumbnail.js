@@ -286,12 +286,14 @@ function schedule(outAbs, base) {
 }
 
 /**
- * Stop the renders reading PDFs in `outAbs`, before a typeset rewrites them.
+ * Stop the renders reading PDFs in `outAbs`, before a typeset rewrites them:
+ * the one of `base`, or without it all of them. Another document typeset in
+ * the same directory must not cost this one its thumbnail.
  * Waits only for a render that has started (its process dies at once); a
  * queued one is marked and skips when its turn comes.
  */
-async function cancel(outAbs) {
-  const here = [...jobs.values()].filter((j) => j.outAbs === outAbs);
+async function cancel(outAbs, base) {
+  const here = [...jobs.values()].filter((j) => j.outAbs === outAbs && (base === undefined || j.base === base));
   for (const job of here) stop(job);
   await Promise.all(here.filter((j) => j.started).map((j) => j.done));
 }

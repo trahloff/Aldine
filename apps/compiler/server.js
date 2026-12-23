@@ -3,9 +3,10 @@
  * Aldine compile service — zero-dependency Node HTTP server wrapping latexmk.
  *
  * Contract:
- *   POST /compile  { projectDir, rootFile, engine?, clean? }  ->
+ *   POST /compile  { projectDir, rootFile, engine?, clean?, keepOthers? }  ->
  *     { ok, pdf: <path in OUT_DIR>, log, errors: [{file,line,message,type}], durationMs, stopped? }
- *     clean: true removes the root's .aldine-out before the run (cleanOutput)
+ *     clean: true removes the root's .aldine-out before the run (cleanOutput);
+ *     with keepOthers: true only the root's own files in it
  *   POST /stop     { projectDir }  -> { ok: true, stopped: <typesets of that directory ended> }
  *     ends that directory's running or waiting typesets, which answer stopped: true
  *   GET  /health   -> { ok: true, texlive: { release: '2026' | 'unknown', scheme: 'full' | 'medium' | 'unknown' },
@@ -211,6 +212,8 @@ function parseLog(log) {
       continue;
     } else if (/^(LaTeX|Package|Class) .*Warning/.test(line)) {
       let message = line;
+      // xr starts its text on the line below: "Package xr Warning: " / "No file main.aux" / "LABELS NOT IMPORTED."
+      if (/Warning:\s*$/.test(line)) for (let j = i + 1; j <= i + 2 && (lines[j] || '').trim(); j++) message = `${message.trim()} ${lines[j].trim()}`;
       const m = line.match(/on input line (\d+)/) || (lines[i + 1] || '').match(/on input line (\d+)/);
       add({ type: 'warning', ...(file && m ? { file } : {}), line: m ? Number(m[1]) : null, message: message.trim() });
     } else if (/^Missing character: There is no /.test(line)) {
@@ -572,8 +575,12 @@ function linkOutOfProject(absDir) {
  * source files included. Links inside it are removed, never followed.
  * The thumbnail render and the format build that write into it are
  * waited for first, or they would recreate files after the removal.
+ *
+ * `only`: the base name of a document that shares the directory with the
+ * project's main document. Then what the other documents wrote stays: their
+ * PDFs may be on someone's screen, and this one may read their .aux files.
  */
-async function cleanOutput(absDir, rootDir) {
+async function cleanOutput(absDir, rootDir, only) {
   const root = fs.realpathSync(absDir);
   let dir;
   try { dir = fs.realpathSync(path.join(absDir, rootDir)); } catch { return; }
@@ -585,9 +592,19 @@ async function cleanOutput(absDir, rootDir) {
   if (!st.isDirectory()) {
     throw new Error(`Cannot typeset from scratch: ${path.relative(root, path.join(dir, OUT_SUBDIR))} is not the folder the compiler made. Delete it from the project's repository and pull, then try again.`);
   }
-  await thumbnail.cancel(outAbs);
+  await thumbnail.cancel(outAbs, only);
   await preamble.idleIn(outAbs);
-  fs.rmSync(outAbs, { recursive: true, force: true });
+  if (only === undefined) { fs.rmSync(outAbs, { recursive: true, force: true }); return; }
+  const names = fs.readdirSync(outAbs);
+  // "main." also starts the files of a document called main.supplement.tex.
+  const longer = names.filter((n) => n.endsWith('.log') && n.startsWith(`${only}.`) && n !== `${only}.log`).map((n) => n.slice(0, -'log'.length));
+  for (const name of names) {
+    const own = name.startsWith(`${only}.`) && !longer.some((l) => name.startsWith(l));
+    if (own || name === draftMarkOf(only)) fs.rmSync(path.join(outAbs, name), { recursive: true, force: true });
+  }
+  let fmt;
+  try { fmt = fs.lstatSync(path.join(outAbs, 'fmt')); } catch { return; }
+  if (fmt.isDirectory()) fs.rmSync(path.join(outAbs, 'fmt', only), { recursive: true, force: true });
 }
 
 /**
@@ -607,6 +624,9 @@ function keepOutOfGit(outAbs) {
   } catch { /* typesetting does not depend on it */ }
 }
 
+/** Marks that the last run of this document was a draft that owes a full one. */
+const draftMarkOf = (base) => `.${base}.draft`;
+
 const outsideLink = (link) => `Cannot typeset: ${link} is a symbolic link to a path outside the project. Delete it from the project's repository and pull, then typeset again.`;
 
 async function compileInner(body, job) {
@@ -625,7 +645,7 @@ async function compileInner(body, job) {
   // resolve relative to the main file — exactly like a local/Overleaf build. The
   // output dir is then relative to that subdir too.
   const rootDir = path.dirname(rootFile); // '.' when the root is top-level
-  if (body.clean === true) await cleanOutput(absDir, rootDir);
+  if (body.clean === true) await cleanOutput(absDir, rootDir, body.keepOthers === true ? path.basename(rootFile).replace(/\.tex$/i, '') : undefined);
   fs.mkdirSync(path.join(absDir, rootDir, OUT_SUBDIR), { recursive: true });
   keepOutOfGit(path.join(absDir, rootDir, OUT_SUBDIR));
 
@@ -683,7 +703,10 @@ async function compileInner(body, job) {
   // from SOURCE_DATE_EPOCH whatever FORCE_SOURCE_DATE says, so it does not get it.
   const epoch = engine !== 'lualatex' && Number.isInteger(body.sourceDateEpoch) && body.sourceDateEpoch > 0 && body.sourceDateEpoch < 2 ** 33 ? { SOURCE_DATE_EPOCH: String(body.sourceDateEpoch) } : {};
   const texmfVar = sandbox.texmfVar(outAbs, engine === 'lualatex');
-  const latexmk = (force) => run(...sandbox.command('latexmk', mkArgs(force), { write: [absDir, ...(job.runDir ? [job.runDir] : [])] }), runOpts, TIMEOUT_MS, job);
+  // The runs of one request share one time limit, or together they outlast the
+  // proxy in front; what is left suffices for a document that did not change.
+  const timeoutMs = body.spentMs > 0 ? Math.min(TIMEOUT_MS, Math.max(TIMEOUT_MS - body.spentMs, 15_000)) : TIMEOUT_MS;
+  const latexmk = (force) => run(...sandbox.command('latexmk', mkArgs(force), { write: [absDir, ...(job.runDir ? [job.runDir] : [])] }), runOpts, timeoutMs, job);
   const optsFor = (withFormat) => {
     const env = { ...process.env, ...sandbox.runEnv(job.runDir), ...texmfVar, max_print_line: '10000', ...(withFormat ? pre.env : {}) };
     if (job.parDir) env.PAR_GLOBAL_TEMP = job.parDir;
@@ -703,10 +726,10 @@ async function compileInner(body, job) {
   const freshSince = fs.statSync(sentinel).mtimeMs;
   // A draft's single pass leaves latexmk's fdb believing the files settled, so
   // the full run after one must force the cycle or it keeps the draft's ??.
-  const draftMark = path.join(outAbs, '.aldine-draft');
+  const draftMark = path.join(outAbs, draftMarkOf(base));
   const afterDraft = !draft && fs.existsSync(draftMark);
   // The previous run's thumbnail render reads the PDF this run rewrites.
-  await thumbnail.cancel(outAbs);
+  await thumbnail.cancel(outAbs, base);
   const t0 = Date.now();
   let { code, out, timedOut } = await latexmk(afterDraft);
   if (code === 0 && !timedOut && !fs.existsSync(pdfPath)) {

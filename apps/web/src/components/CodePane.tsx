@@ -1,3 +1,4 @@
+import { isDocument } from '../util/previewDocument';
 import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, dropCursor, rectangularSelection, highlightSpecialChars, tooltips, Decoration, DecorationSet } from '@codemirror/view';
 import { EditorState, StateField, StateEffect, Compartment, Prec } from '@codemirror/state';
@@ -224,7 +225,8 @@ interface Props {
   onUsers(users: PresenceUser[]): void;
   /** Fires on every doc change; `local` is false for applied remote updates. */
   onDocChanged?(local: boolean): void;
-  onStats?(stats: { words: number; selWords: number | null }): void;
+  /** `document`: the file `file` has a \\documentclass of its own. */
+  onStats?(stats: { words: number; selWords: number | null; file: string; document: boolean }): void;
   spellcheck?: boolean;
   /** The spellcheck dictionary's language; '' follows the browser. */
   spellLang?: string;
@@ -867,8 +869,11 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
                 const state = viewRef.current?.state;
                 if (!state || !cbRef.current.onStats) return;
                 const sel = state.selection.main;
+                const text = state.doc.toString();
                 cbRef.current.onStats({
-                  words: latexWordCount(state.doc.toString()),
+                  file: filePath,
+                  document: isDocument(text),
+                  words: latexWordCount(text),
                   selWords: sel.empty ? null : latexWordCount(state.sliceDoc(sel.from, sel.to)),
                 });
               }, 350);
@@ -953,7 +958,8 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       // Compared only against the server's text: the empty doc before it
       // would mark the whole baseline removed.
       if (baselineRef.current) view.dispatch({ effects: setDiffBaseline.of(baselineRef.current) });
-      cbRef.current.onStats?.({ words: latexWordCount(view.state.doc.toString()), selWords: null });
+      const loaded = view.state.doc.toString();
+      cbRef.current.onStats?.({ words: latexWordCount(loaded), selWords: null, file: filePath, document: isDocument(loaded) });
       reportOutline(true);
       diagPlaced.current = { run: diagRunRef.current, content: JSON.stringify(diagRef.current.list) };
       view.dispatch({ effects: [setDiagnostics.of(diagRef.current.list), setHiddenDiagnostics.of(diagRef.current.hidden)] });
