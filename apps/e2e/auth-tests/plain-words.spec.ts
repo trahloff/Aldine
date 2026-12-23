@@ -74,6 +74,8 @@ test('the admin page shows a cut-off name and address in a tooltip', async ({ br
   const long = await account(browser, email, name, '203.0.113.94');
   const admin = await account(browser, 'admin@test.com', 'Admin', '203.0.113.95');
   try {
+    // Short enough that hovering the row always scrolls to it first, however few accounts there are.
+    await admin.page.setViewportSize({ width: 1280, height: 330 });
     await admin.page.goto('/admin');
     const row = admin.page.getByTestId('admin-user-row').filter({ hasText: email });
     await row.locator('.admin-person__text').hover();

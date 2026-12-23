@@ -156,6 +156,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   imported from git. It dropped out without a word.
 - Uploading, creating or renaming a new file that a `.gitignore` names says that
   it stays out of history, new branches and the ZIP download.
+- A tooltip also appears when you scroll and stop with the pointer on a button
+  or a cut-off name. Before, you had to move the pointer away and back.
 
 ## [1.28.1] — 2026-12-22
 
