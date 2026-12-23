@@ -24,6 +24,9 @@ eq(r.rows.length, 1, 'and still yields its row');
 r = timed('Missing character: There is no é (U+00E9) in font [lmroman10-regular]:mapping=tex-text;!\n');
 eq(r.rows[0].message, 'Missing character: There is no é (U+00E9) in font lmroman10-regular', 'the font name is read as before');
 
+r = timed('Package xr Warning: \nNo file main.aux\nLABELS NOT IMPORTED.\n\nMore text\n');
+eq(r.rows.map((x) => x.message), ['Package xr Warning: No file main.aux LABELS NOT IMPORTED.'], 'a warning whose text starts on the next line keeps it');
+
 r = timed(`! Undefined control sequence.\nl.7 ${spaces}x${spaces}\\foo${spaces}\n             \n`);
 check(r.ms < 1000, `a long l.<n> line parses in linear time (${r.ms} ms)`);
 eq(r.rows[0].line, 7, 'and keeps its line number');

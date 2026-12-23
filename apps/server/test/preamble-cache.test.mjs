@@ -28,10 +28,33 @@ const doc = (pre) => `${pre}\n\\begin{document}\nx\n\\end{document}\n`;
 check(preambleOf(doc('\\documentclass{article}\n\\usepackage{amsmath}')).preamble !== null, 'a plain preamble can be precompiled');
 check(preambleOf('%&custom\n' + doc('\\documentclass{article}')).preamble === null, 'a first-line format directive keeps its own format');
 check(preambleOf('\\documentclass{article}\nno body').preamble === null, 'no \\begin{document}, no format');
-for (const bad of ['\\makeindex', '\\usepackage{glossaries}', '\\usepackage[acronym]{glossaries-extra}', '\\usepackage{imakeidx}', '\\usepackage{amsmath,minted}', '\\begin{filecontents*}{x.bib}', '\\immediate\\write18{ls}', '\\RequirePackage{fontspec}', '\\externaldocument{other}']) {
+for (const bad of ['\\makeindex', '\\usepackage{glossaries}', '\\usepackage[acronym]{glossaries-extra}', '\\usepackage{imakeidx}', '\\usepackage{amsmath,minted}', '\\begin{filecontents*}{x.bib}', '\\immediate\\write18{ls}', '\\RequirePackage{fontspec}', '\\externaldocument{other}', '\\usepackage{zref-xr}']) {
   check(preambleOf(doc(`\\documentclass{article}\n${bad}`)).preamble === null, `${bad} is never precompiled`);
 }
 check(preambleOf(doc('\\documentclass{article}\n% \\makeindex')).preamble !== null, 'a commented-out \\makeindex does not count');
+
+// ---- xr in a file the preamble reads: no format, or it keeps old labels ----
+// Stand-ins for the TeX programs, in a process of their own (the module keeps what it learnt of the installation).
+if (process.platform !== 'win32') {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-preamble-xr-'));
+  const bin = path.join(dir, 'bin');
+  const proj = path.join(dir, 'p');
+  fs.mkdirSync(bin); fs.mkdirSync(path.join(proj, '.aldine-out'), { recursive: true });
+  fs.writeFileSync(path.join(proj, 'main.tex'), doc('\\documentclass{article}\n\\input{pre}'));
+  fs.writeFileSync(path.join(proj, 'pre.tex'), '');
+  fs.writeFileSync(path.join(bin, 'kpsewhich'), `#!/bin/sh\necho "${path.join(proj, 'main.tex')}"\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'pdflatex'), '#!/bin/sh\nfor a; do case "$a" in -output-directory=*) o="${a#*=}";; esac; done\n[ -n "$o" ] || { echo pdfTeX; exit 0; }\necho x > "$o/main.fmt"\nprintf "INPUT pre.tex\\nINPUT $STY\\n" > "$o/main.fls"\n', { mode: 0o755 });
+  const script = `const p = require(${JSON.stringify(path.resolve(here, '../../compiler/preamble.js'))}); const d = process.argv[1];
+    const a = { projectRoot: d, cwd: d, outAbs: d + '/.aldine-out', base: 'main', rootPath: d + '/main.tex', engine: 'pdf' };
+    (async () => { const s = await p.prepare(a); p.scheduleBuild(s); await p.idle(); console.log((await p.prepare(a)).status); })();`;
+  const status = (sty) => {
+    fs.rmSync(path.join(proj, '.aldine-out', 'fmt'), { recursive: true, force: true });
+    return spawnSync(process.execPath, ['-e', script, proj], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, STY: sty, COMPILE_SANDBOX: 'off' } }).stdout.trim();
+  };
+  eq(status('/tl/amsmath.sty'), 'hit', 'a file the preamble reads is part of the format');
+  for (const sty of ['/tl/xr.sty', '/tl/xr-hyper.sty', '/tl/zref-xr.sty', '.aldine-out/main.aux']) eq(status(sty), 'bad', `${sty} read by it is never precompiled`);
+  fs.rmSync(dir, { recursive: true, force: true });
+}
 
 // ---- compile cycle ----
 const has = (args) => spawnSync('kpsewhich', args, { encoding: 'utf8' }).stdout?.trim();

@@ -115,6 +115,22 @@ try {
   check(exists(b, '.aldine-out', 'other.pdf'), 'the top-level output directory of another root is left alone');
   check(exists(b, 'paper', 'main.tex'), 'the root file stays');
 
+  // ---- another document from scratch: only its own files go ----
+  const out = path.join(a, '.aldine-out');
+  for (const [rel, text] of Object.entries({
+    'main.aux': 'aux', 'main.pdf': '%PDF-1.5', '.main.thumb.jpg': 'jpg', '.main.draft': '', 'fmt/main/main.fmt': 'fmt', 'fmt/reply/reply.fmt': 'fmt',
+    'reply.aux': 'stale', 'reply.bbl': 'stale', '.reply.draft': '', 'reply.two.log': 'log', 'reply.two.aux': 'aux', 'chapters/one.aux': 'aux',
+  })) {
+    fs.mkdirSync(path.dirname(path.join(out, rel)), { recursive: true });
+    fs.writeFileSync(path.join(out, rel), text);
+  }
+  fs.writeFileSync(path.join(a, 'reply.tex'), doc);
+  const reply = await post({ projectDir: 'projects/a', rootFile: 'reply.tex', clean: true, keepOthers: true });
+  eq(reply.body.ok, true, 'the other document typesets from scratch');
+  eq(lastRun(), 'fresh', 'without its previous .aux');
+  check(!exists(out, 'reply.bbl') && !exists(out, '.reply.draft') && !exists(out, 'fmt', 'reply'), 'what it wrote before is gone');
+  for (const rel of ['main.aux', 'main.pdf', '.main.thumb.jpg', '.main.draft', 'fmt/main/main.fmt', 'reply.two.aux', 'chapters/one.aux']) check(exists(out, rel), `${rel} stays`);
+
   // ---- an .aldine-out that is a link is refused, and nothing is deleted ----
   const linked = await post({ projectDir: 'projects/c', rootFile: 'main.tex', clean: true });
   eq(linked.status, 400, 'a linked output directory is refused');

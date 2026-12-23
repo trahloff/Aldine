@@ -54,6 +54,13 @@ describe('electTypesetter', () => {
     expect(electTypesetter([peer(9, true, false), peer(3, true, false)])).toBe(3);
   });
 
+  it('elects among the clients that show the same document', () => {
+    const letter = { ...peer(2), document: 'response.tex' };
+    expect(electTypesetter([letter, peer(5)])).toBe(5);
+    expect(electTypesetter([letter, peer(5)], 'response.tex')).toBe(2);
+    expect(electTypesetter([letter])).toBeNull();
+  });
+
   it('elects the same client whatever order the peers arrive in', () => {
     // Determinism is what removes the round trip: every tab computes the
     // winner locally from the same awareness and they agree without asking.

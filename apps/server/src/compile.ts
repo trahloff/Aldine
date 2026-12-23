@@ -1,9 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.js';
-import { branchDir, readMeta, updateMeta } from './store.js';
-import { detectRoot, refusedRootCandidate } from './root.js';
-import { invalidRootFile } from './util.js';
+import { branchDir, readFile, readMeta, updateMeta, type ProjectMeta } from './store.js';
+import { detectRoot, isDocument, refusedRootCandidate } from './root.js';
+import { invalidRootFile, isHiddenPath } from './util.js';
+import { externalDocuments, MAX_EXTERNAL_DOCUMENTS } from './externaldocs.js';
+import { changedSinceRun, documentsRead, labelsHash, readsOldLabels } from './auxfiles.js';
 import { ensureWorktree, branchHeadTime } from './gitops.js';
 import { projectSnapshot } from './presubmission.js';
 import * as pdfcheck from './pdfcheck.js';
@@ -20,6 +22,8 @@ export interface CompileError { type: 'error' | 'warning' | 'typesetting'; line:
 
 export interface CompileResult {
   ok: boolean;
+  /** The document this run typeset: the project's main document, or the one the request named. */
+  rootFile?: string;
   timedOut?: boolean;
   /** Someone stopped this run (POST …/compile/stop) before it finished. */
   stopped?: boolean;
@@ -146,14 +150,22 @@ async function compilerPost<T>(route: string, body: unknown): Promise<T> {
 /**
  * Serialize compiles per project::branch so two clients can't run latexmk in
  * the same .aldine-out dir concurrently (which corrupts aux files / the PDF).
- * A queued request coalesces onto the in-flight one's successor.
+ * A queued request coalesces onto the in-flight one's successor. Documents
+ * of one branch share the chain as they share the directory.
  */
 const compileChain = new Map<string, Promise<unknown>>();
 /** Branches whose typesets are refused, with how many holders closed each. */
 const closedBranches = new Map<string, number>();
 
 /**
- * Last successful pdfUrl per project::branch. A failed latexmk run leaves the
+ * What is remembered per run is kept per document: under project::branch for
+ * the main document, whichever file that is, and under
+ * project::branch::<path> for any other one a request named.
+ */
+const runKey = (projectId: string, branch: string, root: string | null) => `${projectId}::${branch}${root === null ? '' : `::${root}`}`;
+
+/**
+ * Last successful pdfUrl per runKey. A failed latexmk run leaves the
  * previous PDF on disk (the compiler reports it by existence, not by `ok`), so
  * minting a fresh cache-buster would present that old PDF as this run's result
  * and misalign SyncTeX with the source. In-memory: after a restart the first
@@ -161,13 +173,17 @@ const closedBranches = new Map<string, number>();
  */
 const lastGoodPdfUrl = new Map<string, { url: string; compileId: number; pdf: string; writtenAt?: number }>();
 
-/** compileId of the run whose SyncTeX file is on disk, per project::branch. */
+/** compileId of the run whose SyncTeX file is on disk, per runKey. */
 const lastSynctexId = new Map<string, number>();
 
-/** The last run this node finished per project::branch, and how many are in
+/** The last run this node finished per runKey, and how many are in
  *  flight — what compileStatus reports so a client can adopt a typeset it did
  *  not make instead of rebuilding the same PDF. */
 const lastRun = new Map<string, { result: CompileResult; finishedAt: number; agent: boolean }>();
+/** Per project::branch::path, the main document's too: labelsHash after its
+ *  last run, and those of the documents that run read from. */
+const labels = new Map<string, string>();
+const readLabels = new Map<string, Array<[doc: string, labels: string]>>();
 const running = new Map<string, number>();
 
 /** Typeset requests are numbered as they arrive; a stop ends every request
@@ -189,16 +205,11 @@ function nextCompileId(): number {
  * branch of the project is forgotten.
  */
 export function forgetPdfUrls(projectId: string, branch?: string): void {
-  if (branch !== undefined) {
-    const key = `${projectId}::${branch}`;
-    lastGoodPdfUrl.delete(key); lastSynctexId.delete(key); lastRun.delete(key); running.delete(key); stoppedUpTo.delete(key);
-    return;
+  const own = branch === undefined ? null : `${projectId}::${branch}`;
+  const prefix = own === null ? `${projectId}::` : `${own}::`;
+  for (const map of [lastGoodPdfUrl, lastSynctexId, lastRun, labels, readLabels, running, stoppedUpTo]) {
+    for (const key of [...map.keys()]) if (key === own || key.startsWith(prefix)) map.delete(key);
   }
-  for (const key of lastGoodPdfUrl.keys()) if (key.startsWith(`${projectId}::`)) lastGoodPdfUrl.delete(key);
-  for (const key of lastSynctexId.keys()) if (key.startsWith(`${projectId}::`)) lastSynctexId.delete(key);
-  for (const key of lastRun.keys()) if (key.startsWith(`${projectId}::`)) lastRun.delete(key);
-  for (const key of running.keys()) if (key.startsWith(`${projectId}::`)) running.delete(key);
-  for (const key of stoppedUpTo.keys()) if (key.startsWith(`${projectId}::`)) stoppedUpTo.delete(key);
 }
 
 export interface CompilerInfo {
@@ -245,15 +256,21 @@ export function compilerInfo(): Promise<CompilerInfo> {
  * from nothing — the way out of stale aux files that break every later run.
  * It runs in the branch's chain like any typeset, so it never deletes files
  * under a run in progress. A clean run is always a full one, never a draft.
+ *
+ * `rootFile`: typeset this document instead of the main one, which stays the
+ * main one. It comes from a client: documentProblem decides whether it may be typeset.
  */
-export function compileProject(projectId: string, branch: string, opts: { agent?: boolean; draft?: boolean; clean?: boolean } = {}): Promise<CompileResult> {
+export function compileProject(projectId: string, branch: string, opts: { agent?: boolean; draft?: boolean; clean?: boolean; rootFile?: string } = {}): Promise<CompileResult> {
   const key = `${projectId}::${branch}`;
   // A typeset recreates a missing worktree, so one started while the branch
   // is deleted would bring its directory back or block `branch -D`.
   if (closedBranches.has(key)) return Promise.reject(new Error('This branch is being deleted'));
   const prev = compileChain.get(key) || Promise.resolve();
   const request = ++lastRequest;
-  const result = prev.catch(() => undefined).then(() => runCompile(projectId, branch, !!opts.agent, !opts.clean && !!opts.draft, !!opts.clean, request));
+  const result = prev.catch(() => undefined).then(() => {
+    const run: Run = { agent: !!opts.agent, draft: !opts.clean && !!opts.draft, clean: !!opts.clean, request, root: null };
+    return opts.rootFile === undefined ? runCompile(projectId, branch, run) : runDocument(projectId, branch, opts.rootFile, run);
+  });
   // The chain tail must never reject (would surface as an unhandled rejection);
   // the caller gets `result` (which may reject and is awaited/handled by the route).
   const tail = result.catch(() => undefined).then(() => {
@@ -324,31 +341,209 @@ export interface CompileStatus {
   /** The last run was agent-caused (an MCP compile, or a client typeset that
    *  followed agent edits). */
   agent: boolean;
+  /** A document it reads page and line numbers from has other ones since. */
+  numbersOld?: boolean;
+  /** The main document as of its last run: a client that has another one on screen may not know it changed. */
+  mainDocument?: string;
 }
 
 /** The branch's last run as this node remembers it. A pure memory read: it is
  *  reached once per finished run per client and once each time a client
  *  opens a branch, never polled, and must never grow a disk stat, a git call
  *  or a compiler round trip. */
-export function compileStatus(projectId: string, branch: string): CompileStatus {
-  const key = `${projectId}::${branch}`;
-  const last = lastRun.get(key) ?? null;
+export function compileStatus(projectId: string, branch: string, rootFile?: string): CompileStatus {
+  const key = runKey(projectId, branch, rootFile ?? null);
+  let last = lastRun.get(key) ?? null;
+  const main = lastRun.get(runKey(projectId, branch, null));
+  if (rootFile !== undefined) {
+    // The document may have become the main one since the client asked for it by name.
+    if (main?.result.rootFile === rootFile && main.result.runId > (last?.result.runId ?? 0)) last = main;
+  }
   return {
     running: (running.get(key) ?? 0) > 0,
     result: last?.result ?? null,
     finishedAt: last?.finishedAt ?? null,
     agent: last?.agent ?? false,
+    ...(last?.result.rootFile && readsOldNumbers(projectId, branch, last.result.rootFile) ? { numbersOld: true } : {}),
+    ...(main?.result.rootFile ? { mainDocument: main.result.rootFile } : {}),
   };
 }
 
-async function runCompile(projectId: string, branch: string, agent: boolean, draft: boolean, clean: boolean, request: number): Promise<CompileResult> {
-  const key = `${projectId}::${branch}`;
+interface Run {
+  agent: boolean; draft: boolean; clean: boolean; request: number;
+  /** The document to typeset, or null for the main one. */
+  root: string | null;
+  /** One of several runs of a request, which announces them together. */
+  silent?: boolean;
+  /** What the request's runs before this one took: they share one time limit. */
+  spentMs?: number;
+}
+
+/** Why a path a client sent cannot name a document to typeset, or null. Says nothing about whether the file is there. */
+export function documentPathProblem(rootFile: unknown): string | null {
+  const bad = invalidRootFile(rootFile);
+  if (bad) return `This file cannot be typeset: ${bad.replace(/^Main document name /, 'its name ').replace(/^Main document /, 'it ')}`;
+  const p = rootFile as string;
+  if (!/\.tex$/i.test(p) || isHiddenPath(p) || path.posix.normalize(p) !== p) return 'Only a .tex file of the project can be typeset';
+  return null;
+}
+
+const textOf = (projectId: string, branch: string) => (p: string) => { try { return readFile(projectId, branch, p).toString('utf8'); } catch { return null; } };
+
+/** Why a file a client named cannot be typeset on its own, or null: judged by its text as the editor has it. */
+export async function documentProblem(projectId: string, branch: string, rootFile: unknown): Promise<string | null> {
+  const bad = documentPathProblem(rootFile);
+  if (bad) return bad;
+  await ensureWorktree(projectId, branch);
+  flushBranchDocs(projectId, branch);
+  const text = textOf(projectId, branch)(rootFile as string);
+  if (text === null) return `${rootFile} is not in this project`;
+  return isDocument(text) ? null : `${rootFile} has no \\documentclass, so it cannot be typeset on its own`;
+}
+
+/** Typesetting other documents first ends here, so that one request stays within the time a proxy waits for it. */
+const TYPESET_FIRST_MS = 90_000;
+
+/**
+ * Typeset a document other than the main one. Documents it reads labels from
+ * are typeset first, and those they read from before them: page and line
+ * numbers come from the .aux files of their last run, and TeX says nothing
+ * when those are older than the text. latexmk answers at once for one that did
+ * not change. Such a run counts as a typeset of that document like any other.
+ * A document that only a run shows (named in a macro or a package) is typeset
+ * then, and the one that reads it again. Each is brought up to date once per
+ * request; what may be old after that is a warning (noteNumbers).
+ */
+async function runDocument(projectId: string, branch: string, rootFile: string, run: Run): Promise<CompileResult> {
+  const main = (await readMeta(projectId)).rootFile;
+  if (rootFile === main) return runCompile(projectId, branch, run);
+  const problem = await documentProblem(projectId, branch, rootFile);
+  if (problem) throw new Error(problem);
+
+  const dir = branchDir(projectId, branch);
+  const text = textOf(projectId, branch);
+  const warnings: CompileError[] = [];
+  const warn = (message: string) => warnings.push({ type: 'warning', line: null, message });
+  const seen = new Set([rootFile]);
+  let left = MAX_EXTERNAL_DOCUMENTS;
+  let spentMs = 0;
+  const bring = async (doc: string): Promise<CompileResult> => {
+    const own = doc === rootFile;
+    const near = (d: string) => path.posix.dirname(d) === path.posix.dirname(doc);
+    const named = externalDocuments(doc, text);
+    const typesettable = async (log?: string) => (await documentsRead(dir, doc, log)).reads.filter((d) => d.is === 'document').map((d) => d.doc);
+    let reads = [...named.here, ...named.elsewhere, ...await typesettable()];
+    let result: CompileResult | null = null;
+    for (;;) {
+      let ran = false;
+      for (const d of reads) {
+        if (seen.has(d)) continue;
+        seen.add(d);
+        if (!near(d)) {
+          if (own) warn(`Page and line numbers from ${d} cannot be read: \\externaldocument only reaches a document in the same folder. Move ${doc} next to it.`);
+          continue;
+        }
+        if (left <= 0 || spentMs > TYPESET_FIRST_MS || documentPathProblem(d)) continue;
+        left--;
+        ran = true;
+        const r = await bring(d);
+        if (!r.ok && !r.stopped) warn(`Page and line numbers from ${d} may be wrong or old: typesetting it ${r.timedOut ? 'took too long' : 'reported errors'}. Typeset ${d} to see them.`);
+      }
+      if (result && !ran) return result;
+      result = await runCompile(projectId, branch, own
+        ? { ...run, clean: run.clean && !result, root: doc, silent: true, spentMs }
+        : { agent: run.agent, draft: false, clean: false, request: run.request, root: doc === main ? null : doc, silent: true, spentMs });
+      spentMs += result.durationMs;
+      if (result.stopped) return result;
+      reads = await typesettable(result.log);
+    }
+  };
+  try {
+    const result = await bring(rootFile);
+    result.errors.unshift(...warnings);
+    result.durationMs = spentMs;
+    return result;
+  } finally {
+    signalTypesetFinished(projectId, branch);
+  }
+}
+
+/** Documents one run is checked against. */
+const MAX_COMPARED = 20;
+
+/** Whether what `doc` reads from other documents changed since its last run, or they read something that did. */
+function readsOldNumbers(projectId: string, branch: string, doc: string, seen = new Set([doc])): boolean {
+  for (const [d, hash] of readLabels.get(runKey(projectId, branch, doc)) ?? []) {
+    if ((labels.get(runKey(projectId, branch, d)) ?? hash) !== hash) return true;
+    if (seen.has(d)) continue;
+    seen.add(d);
+    if (readsOldNumbers(projectId, branch, d, seen)) return true;
+  }
+  return false;
+}
+
+/** The same for a document this server may not remember a run of. */
+export async function numbersMayBeOld(projectId: string, branch: string, doc: string): Promise<boolean> {
+  if (readLabels.has(runKey(projectId, branch, doc))) return readsOldNumbers(projectId, branch, doc);
+  return readsOldLabels(branchDir(projectId, branch), doc);
+}
+
+/** Whether `doc`, or a document it reads from, has other sources or numbers than at its last run; true unless the files prove otherwise. */
+async function needsTypeset(projectId: string, branch: string, doc: string, seen: Set<string>): Promise<boolean> {
+  const dir = branchDir(projectId, branch);
+  if (await changedSinceRun(dir, doc) || await numbersMayBeOld(projectId, branch, doc)) return true;
+  const { reads, complete } = await documentsRead(dir, doc);
+  if (!complete) return true;
+  for (const { doc: d, is } of reads) {
+    if (is !== 'document') return true;
+    if (seen.has(d)) continue;
+    if (seen.size > MAX_COMPARED) return true;
+    seen.add(d);
+    if (await needsTypeset(projectId, branch, d, seen)) return true;
+  }
+  return false;
+}
+
+/** Remembers the numbers a run wrote and those it read. Each .aux file of
+ *  another document that it read gets a warning unless it is known to be current. */
+async function noteNumbers(projectId: string, branch: string, result: CompileResult): Promise<void> {
+  const dir = branchDir(projectId, branch);
+  const doc = result.rootFile!;
+  // too much to compare: never the same as another run's
+  const hash = async (d: string) => await labelsHash(dir, d) ?? `? ${result.runId}`;
+  labels.set(runKey(projectId, branch, doc), await hash(doc));
+  const read: Array<[string, string]> = [];
+  readLabels.set(runKey(projectId, branch, doc), read);
+  const warn = (message: string) => { if (!result.stopped) result.errors.push({ type: 'warning', line: null, message }); };
+  const { reads, complete } = await documentsRead(dir, doc, result.log);
+  if (!complete || reads.length > MAX_COMPARED) warn(`Page and line numbers from other documents may be old: ${doc} reads more files through \\externaldocument than Aldine checks. Typeset those documents, then ${doc} again.`);
+  for (const { doc: d, aux, is, shared } of reads.slice(0, MAX_COMPARED)) {
+    const now = await hash(d);
+    // Never typeset: TeX says so itself and prints ??. Its first typeset is news.
+    if (aux === null) { read.push([d, now]); continue; }
+    const its = labels.get(runKey(projectId, branch, d)) ?? now;
+    read.push([d, its]);
+    if (is === 'gone') warn(`Page and line numbers from ${d} are old: the file is gone, and ${doc} still reads the numbers of its last typeset. Name the file it is now in \\externaldocument.`);
+    else if (is === 'part') warn(`Page and line numbers from ${d} may be old: it is not typeset on its own. Name the document that includes it in \\externaldocument.`);
+    else if (now.startsWith('?')) warn(`Page and line numbers from ${d} may be old: it has more .aux files than Aldine compares. Typeset ${d}, then ${doc} again, and check them.`);
+    else if (its !== now && shared.length) warn(`Page and line numbers from ${d} may be wrong in ${shared.map((f) => `${path.posix.basename(f, '.aux')}.tex`).join(', ')}: ${doc} includes it too, and both write its numbers to one file. In ${doc}, use \\input instead of \\include for it.`);
+    else if (its !== now || await needsTypeset(projectId, branch, d, new Set([doc, d]))) warn(`Page and line numbers from ${d} may be old: it, or a document it reads from, changed after it was last typeset. Typeset ${d}, then ${doc} again.`);
+  }
+}
+
+async function runCompile(projectId: string, branch: string, run: Run): Promise<CompileResult> {
+  const key = runKey(projectId, branch, run.root);
+  // The agent signals speak of the main document: a client showing it waits
+  // for the run they announce instead of making its own.
+  const agentSignals = run.agent && run.root === null && !run.silent;
   running.set(key, (running.get(key) ?? 0) + 1);
   let finished = false;
   try {
-    const result = await runCompileInner(projectId, branch, agent, draft, clean, request);
-    lastRun.set(key, { result, finishedAt: Date.now(), agent });
-    noteCompile(projectId, branch, result);
+    const result = await runCompileInner(projectId, branch, run, agentSignals);
+    await noteNumbers(projectId, branch, result);
+    lastRun.set(key, { result, finishedAt: Date.now(), agent: run.agent });
+    // Home shows the state of the main document.
+    if (run.root === null) noteCompile(projectId, branch, result);
     finished = true;
     return result;
   } finally {
@@ -356,62 +551,68 @@ async function runCompile(projectId: string, branch: string, agent: boolean, dra
     if (n <= 0) running.delete(key); else running.set(key, n);
     // In the finally: a run that throws must still release the clients that
     // cancelled their own typeset when it started.
-    if (agent) signalAgentTypeset(projectId, branch, 'done');
+    if (agentSignals) signalAgentTypeset(projectId, branch, 'done');
     // The branch's other clients adopt the run instead of typesetting again;
     // an agent run is announced by 'done' above.
-    else if (finished) signalTypesetFinished(projectId, branch);
+    else if (finished && !run.silent) signalTypesetFinished(projectId, branch);
   }
 }
 
-async function runCompileInner(projectId: string, branch: string, agent: boolean, draft: boolean, clean: boolean, request: number): Promise<CompileResult> {
-  const meta = await readMeta(projectId);
+async function runCompileInner(projectId: string, branch: string, { draft, clean, request, root, spentMs = 0 }: Run, agentSignals: boolean): Promise<CompileResult> {
+  const key = runKey(projectId, branch, root);
+  const meta: ProjectMeta = await readMeta(projectId);
   await ensureWorktree(projectId, branch);
   flushBranchDocs(projectId, branch);
   // After the flush, never before: the signal tells clients this run already
   // contains every edit they have seen, which is what makes them cancel their
   // own pending typeset.
-  if (agent) signalAgentTypeset(projectId, branch, 'start');
+  if (agentSignals) signalAgentTypeset(projectId, branch, 'start');
   // A rootless project (blank, or its last .tex deleted) adopts a .tex here as
   // well as on file creation: files also arrive through git (pull, GitHub
   // sync) without passing the file routes.
-  if (!meta.rootFile) {
-    const root = detectRoot(projectId, branch);
-    if (!root) {
+  if (root === null && !meta.rootFile) {
+    const found = detectRoot(projectId, branch);
+    if (!found) {
       const refused = refusedRootCandidate(projectId, branch);
       if (refused) throw new Error(`Rename the main document: ${refused} cannot be typeset, a main document's name can only use letters, digits, spaces and . _ + @ = , ( ) [ ] ' -`);
       throw new Error('No .tex file to typeset. Create one to start writing.');
     }
-    meta.rootFile = (await updateMeta(projectId, (m) => (m.rootFile ? null : { ...m, rootFile: root }))).rootFile;
+    meta.rootFile = (await updateMeta(projectId, (m) => (m.rootFile ? null : { ...m, rootFile: found }))).rootFile;
   }
   // A main document named before the compiler refused such names.
-  const badRoot = invalidRootFile(meta.rootFile);
+  const rootFile = root ?? meta.rootFile;
+  const badRoot = invalidRootFile(rootFile);
   if (badRoot) throw new Error(`Rename the main document: ${badRoot.replace(/^Main document name /, 'its name ')}`);
 
   type Raw = Partial<Omit<CompileResult, 'pdfUrl'>> & { error?: string; pdfFresh?: boolean; synctexFresh?: boolean; pdfComplete?: boolean };
   const stopped = () => (stoppedUpTo.get(`${projectId}::${branch}`) ?? 0) >= request;
+  // The PDF check is about the main document.
+  const checked = root === null && pdfcheck.modeOf(meta) !== 'off';
   // What the PDF check records as typeset: the files after the flush, hashed while TeX reads them
   // (not awaited here: a first snapshot of a large project must not hold up the typeset).
-  const snapshot = pdfcheck.modeOf(meta) !== 'off' ? projectSnapshot(projectId, branch).catch(() => null) : Promise.resolve(null);
+  const snapshot = checked ? projectSnapshot(projectId, branch).catch(() => null) : Promise.resolve(null);
   // The engines date the PDF by the branch head's commit, so an unchanged project typesets to the same bytes.
   const sourceDateEpoch = await branchHeadTime(projectId, branch);
   // The SyncTeX file goes with the rest of the output.
-  if (clean && !stopped()) lastSynctexId.delete(`${projectId}::${branch}`);
+  if (clean && !stopped()) lastSynctexId.delete(key);
   // A stop that came while this run waited for the one before ends it here.
   const raw: Raw = stopped()
     ? { ok: false, stopped: true, log: '', errors: [], durationMs: 0 }
     : await compilerPost<Raw>('/compile', {
       projectDir: relProjectDir(projectId, branch),
-      rootFile: meta.rootFile,
+      rootFile,
       engine: meta.engine,
       haltOnError: !!meta.stopOnFirstError,
       ...(sourceDateEpoch ? { sourceDateEpoch } : {}),
       ...(draft ? { draft: true } : {}),
-      ...(clean ? { clean: true } : {}),
+      ...(spentMs > 0 ? { spentMs } : {}),
+      ...(clean ? { clean: true, ...(root !== null ? { keepOthers: true } : {}) } : {}),
     });
   // Normalize: the compiler may return a bare {ok:false,error} on a 4xx — always
   // hand the client a well-formed CompileResult so the UI never sees undefined fields.
   const body: Omit<CompileResult, 'pdfUrl' | 'pdfStale' | 'runId'> = {
     ok: !!raw.ok,
+    rootFile,
     timedOut: raw.timedOut,
     ...(raw.stopped ? { stopped: true } : {}),
     exitCode: raw.exitCode,
@@ -424,7 +625,6 @@ async function runCompileInner(projectId: string, branch: string, agent: boolean
     ...(raw.draft ? { draft: true, needsFullRun: !!raw.needsFullRun } : {}),
     ...(typeof raw.preambleCache === 'string' ? { preambleCache: raw.preambleCache } : {}),
   };
-  const key = `${projectId}::${branch}`;
   const compileId = nextCompileId();
   const runId = compileId;
   // Older compilers report only `ok`; treat their successful output as fresh.
@@ -443,7 +643,7 @@ async function runCompileInner(projectId: string, branch: string, agent: boolean
   // that path is the one this root produces: switching the main document and
   // back would otherwise serve the other document as a clean success.
   const remembered = lastGoodPdfUrl.get(key) ?? null;
-  const expectedPdf = body.pdf ?? outputPdfRel(meta.rootFile);
+  const expectedPdf = body.pdf ?? outputPdfRel(rootFile);
   const previous = remembered && remembered.pdf === expectedPdf ? remembered : null;
   if (!previous && remembered) lastGoodPdfUrl.delete(key);
   const pdfAbs = body.pdf ? path.join(branchDir(projectId, branch), body.pdf) : null;
@@ -461,7 +661,7 @@ async function runCompileInner(projectId: string, branch: string, agent: boolean
   const cutShort = !!meta.stopOnFirstError || !!body.timedOut || !!body.stopped;
   // A PDF that went to the end of the document; a draft that owes a full run is not one yet.
   // the compiler's word that the file is a finished PDF (older compilers do not say)
-  const checkPdf = () => { if (!(body.draft && body.needsFullRun) && raw.pdfComplete !== false) void pdfcheck.afterTypeset(projectId, branch, snapshot); };
+  const checkPdf = () => { if (checked && !(body.draft && body.needsFullRun) && raw.pdfComplete !== false) void pdfcheck.afterTypeset(projectId, branch, snapshot); };
   if (body.pdf && pdfFresh && (body.ok || !cutShort)) { checkPdf(); return shown(mintUrl(compileId), compileId); }
   // latexmk found nothing to redo: the PDF on disk is this run's result even
   // though nothing was rewritten. It keeps its URL and compileId — a fresh
@@ -499,20 +699,22 @@ async function runCompileInner(projectId: string, branch: string, agent: boolean
 /** `{ stale: true }` when the caller's preview (compileId) is not the run whose SyncTeX is on disk. */
 export async function synctexLookup(projectId: string, branch: string, payload: Record<string, unknown>): Promise<{ stale?: boolean; ok?: boolean; error?: string } & Record<string, unknown>> {
   const meta = await readMeta(projectId);
-  const { compileId, ...rest } = payload;
+  const { compileId, rootFile, ...rest } = payload;
+  // Checked by the route (documentPathProblem).
+  const root = typeof rootFile === 'string' && rootFile !== meta.rootFile ? rootFile : null;
   if (typeof compileId === 'number') {
-    const current = lastSynctexId.get(`${projectId}::${branch}`);
+    const current = lastSynctexId.get(runKey(projectId, branch, root));
     if (current !== undefined && current !== compileId) {
       return { ok: false, stale: true, error: 'The preview and the typeset output are from different runs — typeset again to jump accurately' };
     }
   }
-  // Only the lookup fields cross to the compiler: projectDir and rootFile are
-  // the server's to set, and a body that carried its own would read another
-  // project's SyncTeX records.
+  // Only the lookup fields cross to the compiler: projectDir is the server's
+  // to set, and a body that carried its own would read another project's
+  // SyncTeX records.
   const { direction, file, line, column, page, x, y } = rest;
   return compilerPost('/synctex', {
     projectDir: relProjectDir(projectId, branch),
-    rootFile: meta.rootFile,
+    rootFile: root ?? meta.rootFile,
     direction, file, line, column, page, x, y,
   });
 }

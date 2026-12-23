@@ -32,9 +32,9 @@ const BEGIN_DOC = '\\begin{document}';
 // and Lua calls would run once at dump time instead of on every typeset.
 const UNSAFE = new RegExp([
   String.raw`\\make(index|glossaries|noidxglossaries|nomenclature)\b`,
-  String.raw`\\(immediate|openout|newwrite|write18|ShellEscape|directlua|luaexec|tikzexternalize|externaldocument|nobibliography)\b`,
+  String.raw`\\(immediate|openout|newwrite|write18|ShellEscape|directlua|luaexec|tikzexternalize|z?externaldocument|nobibliography)\b`,
   String.raw`\\begin\{filecontents\*?\}`,
-  String.raw`\\(usepackage|RequirePackage)(\[[^\]]*\])?\{[^}]*\b(imakeidx|makeidx|index|multind|splitidx|glossaries|glossaries-extra|nomencl|minted|pythontex|svg|filecontents|bibunits|multibib|chapterbib|xr|xr-hyper|bibentry|currfile|datetime2?|embedfile|attachfile2?|standalone|subfiles|docmute|fontspec|luacode|epstopdf|auto-pst-pdf|pstool)\b`,
+  String.raw`\\(usepackage|RequirePackage)(\[[^\]]*\])?\{[^}]*\b(imakeidx|makeidx|index|multind|splitidx|glossaries|glossaries-extra|nomencl|minted|pythontex|svg|filecontents|bibunits|multibib|chapterbib|xr|xr-hyper|zref-xr|bibentry|currfile|datetime2?|embedfile|attachfile2?|standalone|subfiles|docmute|fontspec|luacode|epstopdf|auto-pst-pdf|pstool)\b`,
 ].join('|'));
 
 const sha1 = (s) => crypto.createHash('sha1').update(s).digest('hex');
@@ -118,7 +118,8 @@ async function prepare({ projectRoot, cwd, outAbs, base, rootPath, engine }) {
   try { text = fs.readFileSync(rootPath, 'utf8'); } catch { return { ...state, reason: 'root unreadable' }; }
   const { preamble, reason } = preambleOf(text);
   if (preamble === null) return { ...state, reason };
-  const hash = sha1(`${key}\n${preamble}`);
+  // "2": formats built before xr in a file the preamble reads was refused are built anew
+  const hash = sha1(`2\n${key}\n${preamble}`);
   const manifest = readJson(path.join(state.fmtDir, 'manifest.json'));
   const ready = manifest && manifest.hash === hash && !manifest.bad
     && fs.existsSync(path.join(state.fmtDir, `${base}.fmt`))
@@ -194,10 +195,18 @@ async function build(state) {
     const fmt = path.join(work, `${base}.fmt`);
     // The root changed while the format was dumped: it belongs to neither version.
     if (code !== 0 || !fs.existsSync(fmt) || fs.readFileSync(rootPath, 'utf8') !== before) return;
+    const fls = fs.readFileSync(path.join(work, `${base}.fls`), 'utf8');
+    // xr named in a file the preamble reads, which preambleOf does not see: the
+    // format would keep the labels of the other document as they are now.
+    if (/^INPUT .*(?:[/\\](?:xr|xr-hyper|zref-xr)\.sty|\.aux)$/m.test(fls)) {
+      fs.mkdirSync(fmtDir, { recursive: true });
+      writeManifest(fmtDir, { hash, inputs: {}, builtAt: new Date().toISOString(), verified: false, bad: true });
+      return;
+    }
     const inputs = [];
     const rootAbs = path.resolve(rootPath);
     const outRoot = path.dirname(path.dirname(fmtDir)); // .aldine-out
-    for (const line of fs.readFileSync(path.join(work, `${base}.fls`), 'utf8').split('\n')) {
+    for (const line of fls.split('\n')) {
       if (!line.startsWith('INPUT ')) continue;
       const abs = path.resolve(cwd, line.slice(6).trim());
       if (abs === rootAbs || !abs.startsWith(projectRoot + path.sep) || abs.startsWith(outRoot + path.sep)) continue;

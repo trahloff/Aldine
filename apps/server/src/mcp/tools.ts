@@ -9,7 +9,7 @@ import * as store from '../store.js';
 import * as gitops from '../gitops.js';
 import * as usage from '../usage.js';
 import { EDIT_ALLOWANCE_BYTES, storageRefusal } from '../storage.js';
-import { compileProject, outputOnDisk, isBranchClosed, CompilerUnavailableError, type CompileError } from '../compile.js';
+import { compileProject, documentPathProblem, documentProblem, numbersMayBeOld, outputOnDisk, isBranchClosed, CompilerUnavailableError, type CompileError } from '../compile.js';
 import { currentSubmission, jobView, startSubmission, type SubmissionJob } from '../submission.js';
 
 /** How long export_submission waits for the export before answering that it is still running. */
@@ -450,6 +450,7 @@ const BRANCH_MISSING_RE = /bad branch name|not a valid ref|invalid reference|wor
 
 const projectParam = z.string().optional().describe('Project id. Optional when the access token is scoped to exactly one project.');
 const branchParam = z.string().optional().describe("Branch name (defaults to 'main'). Every result, error results included, echoes {branch, head} — head is the branch's current commit (after a write, the commit that write made). Pass the branch explicitly whenever you are not on main.");
+const rootFileParam = z.string().optional().describe('Another .tex file with its own \\documentclass to typeset instead of the main document, e.g. "response.tex" for a response letter or a supplement. The project\'s main document stays the same. Omit for the main document.');
 const PATH_HELP = 'File path relative to the project root, e.g. "main.tex" or "sections/intro.tex" — no leading "/", no "..", and hidden folders (.git, .aldine-out) are off limits.';
 const INTENT_HELP = `Commit message stating the intent of this change, imperative ("Tighten the abstract"), at most ${COMMIT_MESSAGE_MAX} characters. It titles the commit in the History panel; every call is one commit.`;
 const messageParam = (what: string) => z.string()
@@ -982,14 +983,15 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
 
   server.registerTool('compile', {
     ...annotate('Typeset the project', { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }),
-    description: `Typeset the project with latexmk: parsed errors [{type,file,line,message,context?,source?,stopped?}] (type "error" rows before "warning" rows, first ${MAX_RESULT_ERRORS}; errorsTotal counts the errors and warningsTotal the warnings, whether or not the list was capped; box warnings are omitted; context is the source line the engine was reading, source the tool that raised a warning — latex, a package name, biber — and a biber row names the .bib and its line; stopped marks the error TeX gave up at, "no-pdf" when it also says there is no PDF), on failure ≤4 KB of the log around the first error, pages, and a deep link into Aldine. With errors present the PDF is complete but the bibliography and cross-references are not rebuilt — say so. pdfUrl is a signed link to this run's PDF that anyone can open for ${OUTPUT_URL_TTL_S / 60} minutes — hand it to the user as the way to see the result, and call get_pdf_url for a fresh link later instead of recompiling. pdfStale:true means this run wrote no PDF: pdfUrl shows the previous one, or is null when that no longer exists. Takes up to ~2 minutes; progress notifications arrive while it runs. Compile after a coherent set of edits, not after each one, and never just to check syntax. On errors: fix and recompile at most 3 times, narrating each attempt ("attempt 2 of 3: added natbib"), then stop and ask the user, quoting the failing file:line. A project with no .tex file cannot be typeset: write the main document first. A compiler-not-responding, compiler-cannot-see-the-project, missing-package (hint), quota, or typeset-already-running error is for the user to act on — relay it, do not retry.`,
+    description: `Typeset the project with latexmk: parsed errors [{type,file,line,message,context?,source?,stopped?}] (type "error" rows before "warning" rows, first ${MAX_RESULT_ERRORS}; errorsTotal counts the errors and warningsTotal the warnings, whether or not the list was capped; box warnings are omitted; context is the source line the engine was reading, source the tool that raised a warning — latex, a package name, biber — and a biber row names the .bib and its line; stopped marks the error TeX gave up at, "no-pdf" when it also says there is no PDF), on failure ≤4 KB of the log around the first error, pages, and a deep link into Aldine. With errors present the PDF is complete but the bibliography and cross-references are not rebuilt — say so. pdfUrl is a signed link to this run's PDF that anyone can open for ${OUTPUT_URL_TTL_S / 60} minutes — hand it to the user as the way to see the result, and call get_pdf_url for a fresh link later instead of recompiling. pdfStale:true means this run wrote no PDF: pdfUrl shows the previous one, or is null when that no longer exists. Takes up to ~2 minutes; progress notifications arrive while it runs. Compile after a coherent set of edits, not after each one, and never just to check syntax. On errors: fix and recompile at most 3 times, narrating each attempt ("attempt 2 of 3: added natbib"), then stop and ask the user, quoting the failing file:line. A project with no .tex file cannot be typeset: write the main document first. With root_file, another document of the project is typeset; the documents in its folder it names in \\externaldocument are typeset first, so page and line numbers read from them are current. A compiler-not-responding, compiler-cannot-see-the-project, missing-package (hint), quota, or typeset-already-running error is for the user to act on — relay it, do not retry.`,
     inputSchema: {
       project: projectParam,
       branch: branchParam,
       clean: z.boolean().optional().describe('Delete the generated build files (aux, bibliography, latexmk state, precompiled preamble, the previous PDF) first and typeset from nothing; source files are never touched. Only for errors located in a generated file (.aux, .bbl, .toc) that survive a fix in the source, or when the user asks to recompile from scratch: a clean run is several times slower.'),
+      root_file: rootFileParam,
     },
     ...uiMeta,
-  }, async ({ project, branch = 'main', clean }, extra) => {
+  }, async ({ project, branch = 'main', clean, root_file }, extra) => {
     let key: string | null = null;
     // Slots are released ONLY when their tryAcquire succeeded: a refusal path
     // releasing an unheld slot would decrement the gate under a compile that IS
@@ -1008,6 +1010,10 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       }
       // Refused before the budget and the gates so it spends none of them.
       if (isBranchClosed(meta.id, branch)) return fail('This branch is being deleted');
+      if (root_file !== undefined) {
+        const problem = await documentProblem(meta.id, branch, root_file);
+        if (problem) return fail(problem);
+      }
       key = compileKey(identity);
       if (compileLimiter && !(await compileLimiter.take(key))) {
         return fail('Typeset budget reached for this minute — try again shortly');
@@ -1038,10 +1044,11 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
         }, 10_000);
         timer.unref?.();
       }
-      const result = await compileProject(meta.id, branch, { agent: true, clean: clean === true });
+      const result = await compileProject(meta.id, branch, { agent: true, clean: clean === true, rootFile: root_file });
       // Re-read: a rootless project adopts its root inside compileProject, and
       // the root file is project-wide while the branch compiled may lack it.
-      const compiled = await store.readMeta(meta.id).catch(() => meta);
+      const current = await store.readMeta(meta.id).catch(() => meta);
+      const compiled = root_file === undefined ? current : { ...current, rootFile: root_file };
       const rootFile = compiled.rootFile;
       if (!result.ok && compilerSetupError(result.error)) {
         if (/root file not found/i.test(result.error!) && !store.fileExists(meta.id, branch, rootFile)) {
@@ -1105,19 +1112,22 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
 
   server.registerTool('get_pdf_url', {
     ...annotate('Get a link to the PDF', READ),
-    description: `A fresh signed link to the PDF on disk for the branch, without recompiling — use it when a compile result's pdfUrl has expired (${OUTPUT_URL_TTL_S / 60} minutes) or the user asks to see the PDF again. Returns {pdfUrl, pdfFile, pages, typesetAt, deepLink}; pdfStale is always false here because the link is to that file, whichever typeset wrote it (by you or by a person). It does not contain edits made since that typeset: if you have written on this branch since your last compile result, call compile instead. No output yet → compile first.`,
-    inputSchema: { project: projectParam, branch: branchParam },
+    description: `A fresh signed link to the PDF on disk for the branch, without recompiling — use it when a compile result's pdfUrl has expired (${OUTPUT_URL_TTL_S / 60} minutes) or the user asks to see the PDF again. Returns {pdfUrl, pdfFile, pages, typesetAt, deepLink}; the link is to that file, whichever typeset wrote it (by you or by a person); pdfStale is true when a document it reads page and line numbers from (\\externaldocument) was typeset with other numbers since, then call compile. It does not contain edits made since that typeset: if you have written on this branch since your last compile result, call compile instead. No output yet → compile first.`,
+    inputSchema: { project: projectParam, branch: branchParam, root_file: rootFileParam },
     ...uiMeta,
-  }, async ({ project, branch = 'main' }) => {
+  }, async ({ project, branch = 'main', root_file }) => {
     try {
-      const meta = await resolveProject(identity, project);
+      const problem = root_file === undefined ? null : documentPathProblem(root_file);
+      if (problem) return fail(problem);
+      const found = await resolveProject(identity, project);
+      const meta = root_file === undefined ? found : { ...found, rootFile: root_file };
       await gitops.ensureWorktree(meta.id, branch);
       const disk = outputOnDisk(meta.id, branch, meta.rootFile);
-      if (!disk) return fail(`No typeset output on ${branch} yet — call compile first`);
+      if (!disk) return fail(`No typeset output${root_file === undefined ? '' : ` of ${root_file}`} on ${branch} yet — call compile first`);
       // With stop-on-first-error the file a halted run wrote is a torso; there
       // is no previous PDF to fall back to (the run overwrote it).
       if (meta.stopOnFirstError && disk.partial) return fail(`The last typeset on ${branch} stopped on an error, so the PDF on disk is incomplete — fix the error and call compile`);
-      return okApp({ ok: true, ...(await pdfResult(meta, branch, disk.pdf, { pdfStale: false, pages: disk.pages })) });
+      return okApp({ ok: true, ...(await pdfResult(meta, branch, disk.pdf, { pdfStale: false, pages: disk.pages })), ...(await numbersMayBeOld(meta.id, branch, meta.rootFile) ? { pdfStale: true } : {}) });
     } catch (err) { return toolError(err, { project, branch }); }
   });
 
