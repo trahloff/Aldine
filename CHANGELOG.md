@@ -7,6 +7,17 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ## [Unreleased]
 
+### Added
+- **Autopull**: new commits on GitHub, GitLab, Gitea or Forgejo come into
+  everyone's open editor by themselves, so one of you can work on the
+  repository locally while the others write in the browser. The owner turns it
+  on in the branch menu, under Autopush; it is off in every project until then.
+  The server looks every 30 seconds while someone has the project open, and
+  less often when no tab is in view or the host does not answer. Edits on both
+  sides are merged. When both sides changed the same lines nothing changes, a
+  message says so once, and **Pull** opens the choice you know. In a project
+  that commits by hand, a file with uncommitted changes waits for your Pull.
+
 ### Fixed
 - Accepting a suggestion changes the text it was made on, or nothing. When the
   commented words stood in the file more than once and text above them had
@@ -46,6 +57,24 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   the moment the version was made. The next version had the text again, but
   restoring the one in between brought back an empty file. A save that fails,
   for example on a full disk, now leaves the file as it was.
+- **Pull**, **Keep both**, a branch merge, a revert and switching the branch no
+  longer drop what someone types while they run. The last words before the new
+  version arrived could be replaced by it. An upload, a reference added by DOI,
+  a Zotero sync or an accepted suggestion at that moment waits until the new
+  version is in, instead of putting older text back.
+- Nothing that brings in other commits replaces a file that is only in the
+  project any more, for example one git ignores. That includes a file named
+  `data` where the project has a folder `data`, and the reverse. It stops and
+  names the file.
+- A git host that takes the connection and then says nothing no longer blocks
+  the branch menu and the project's history. After 30 seconds of silence it
+  counts as not reachable; a large repository that keeps coming takes as long
+  as it needs.
+- When a pull or push fails for a reason Aldine knows, such as too many requests
+  or a history that was replaced on the host, the message says what happened and
+  what to do. Git's own words go to the server log.
+- A project saves to its history again after the server was killed in the middle
+  of a save. A lock file git had left behind stopped every later one.
 - Stopping or updating the server no longer waits for open tabs. With one open
   it kept running until it was killed, and what was typed in the last seconds
   before that could be lost although it said Saved. Now it saves, disconnects

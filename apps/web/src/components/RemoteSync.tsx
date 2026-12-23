@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, CHANGE_REQUEST_OPEN, GIT_ACCESS_CODES, NO_CONNECTION, PULL_FIRST, REMOTE_REJECTED, RemoteLink, TOKEN_REJECTED } from '../api';
+import { api, AutopullState, CHANGE_REQUEST_OPEN, GIT_ACCESS_CODES, NO_CONNECTION, PULL_FIRST, REMOTE_REJECTED, RemoteLink, TOKEN_REJECTED } from '../api';
 import { pushSummary, remoteDescriptor, sentence } from '../remotes';
 import { useToast } from './Toast';
 import { useDialogs } from './Dialogs';
@@ -13,20 +13,23 @@ import Modal from './Modal';
 import Switch from './Switch';
 
 /** The branch pill of a project linked to a git host. The host's branches are
- *  the project's branches: local `main` tracks one of them, and push, pull
- *  and autopush act on `main` only, so they show only while main is open.
+ *  the project's branches: local `main` tracks one of them, and push, pull,
+ *  autopush and autopull act on `main` only, so they show only while main is open.
  *  Branches that exist only on this server are listed apart. Ahead/behind
  *  ride on the pill, with Pull or Push beside it only when commits wait.
  *  Switching the tracked branch, starting a host branch (which switches to
- *  it) and autopush are the owner's calls server-side. The provider comes from the link; the server never takes it
+ *  it), autopush and autopull are the owner's calls server-side. The provider comes from the link; the server never takes it
  *  from the request for these routes. */
 // e2e shortens the interval through localStorage; nothing else sets it.
 const REMOTE_POLL_MS = Number(safeStorage.get('aldine.remotePollMs')) || 90_000;
 
-export default function RemoteSync({ projectId, link, autopush, isOwner, current, manual = false, reopenAccess = false, onSwitch, onChanged, onPulled, onAutopushChange, onOpenSettings, onReopened }: {
+export default function RemoteSync({ projectId, link, autopush, autopull, remoteTick, isOwner, current, manual = false, reopenAccess = false, onSwitch, onChanged, onPulled, onAutosyncChange, onOpenSettings, onReopened }: {
   projectId: string;
   link: RemoteLink;
   autopush: boolean;
+  autopull: boolean;
+  /** Grows when the server says autopull did something. */
+  remoteTick: number;
   isOwner: boolean;
   /** The open branch of this project (local). */
   current: string;
@@ -37,7 +40,7 @@ export default function RemoteSync({ projectId, link, autopush, isOwner, current
   onSwitch(name: string): void;
   onChanged(): void;
   onPulled(): void;
-  onAutopushChange(v: boolean): void;
+  onAutosyncChange(): void;
   onOpenSettings?(): void;
   onReopened?(): void;
 }) {
@@ -47,6 +50,7 @@ export default function RemoteSync({ projectId, link, autopush, isOwner, current
   /** Why the last status check failed (token refusals aside): shown instead of "Checking…". */
   const [statusError, setStatusError] = useState<{ message: string; code?: string } | null>(null);
   const [autopushPaused, setAutopushPaused] = useState<{ since: string; message: string } | null>(null);
+  const [pulls, setPulls] = useState<AutopullState | null>(null);
   const [busy, setBusy] = useState<'' | 'push' | 'pull' | 'reset' | 'branch' | 'combine'>('');
   /** A push the host's hooks refused: its words, and the way out. */
   const [refused, setRefused] = useState<{ error: string; detail: string | null; hook: boolean } | null>(null);
@@ -56,7 +60,7 @@ export default function RemoteSync({ projectId, link, autopush, isOwner, current
   const pushConfirm = useRef<HTMLButtonElement>(null);
   const [message, setMessage] = useState('');
   const [conflicts, setConflicts] = useState<{ files: string[]; keepAs: string | null } | null>(null);
-  const [autopushBusy, setAutopushBusy] = useState(false);
+  const [autosyncBusy, setAutosyncBusy] = useState(false);
   const [branchInfo, setBranchInfo] = useState<{ branches: string[]; current: string; default: string } | null>(null);
   const [crTitle, setCrTitle] = useState('');
   const [showCr, setShowCr] = useState(false);
@@ -88,6 +92,7 @@ export default function RemoteSync({ projectId, link, autopush, isOwner, current
       const s = await api.projectRemoteStatus(projectId);
       setStatus({ ahead: s.ahead, behind: s.behind });
       setAutopushPaused(s.autopushPaused ?? null);
+      setPulls(s.autopull ?? null);
       setStatusError(null);
     } catch (err: any) {
       if (noteRejected(err)) return;
@@ -113,6 +118,7 @@ export default function RemoteSync({ projectId, link, autopush, isOwner, current
     void refresh();
   };
   useEffect(() => { refresh(); loadBranches(); }, [refresh, loadBranches]);
+  useEffect(() => { if (remoteTick) refresh(); }, [remoteTick, refresh]);
   useEffect(() => {
     if (!reopenAccess) return;
     setShowAccess(true);
@@ -172,14 +178,25 @@ export default function RemoteSync({ projectId, link, autopush, isOwner, current
     setBusy('');
   };
   const toggleAutopush = async () => {
-    if (!isOwner || autopushBusy) return;
-    setAutopushBusy(true);
+    if (!isOwner || autosyncBusy) return;
+    setAutosyncBusy(true);
     try {
       const r = await api.remoteAutopush(projectId, !autopush);
       toast(r.autopush ? `Autopush on: every autosave is pushed to ${d.label}` : 'Autopush off', 'ok');
-      onAutopushChange(r.autopush);
+      onAutosyncChange();
     } catch (err: any) { toast(err.message, 'error'); }
-    setAutopushBusy(false);
+    setAutosyncBusy(false);
+  };
+  const toggleAutopull = async () => {
+    if (!isOwner || autosyncBusy) return;
+    setAutosyncBusy(true);
+    try {
+      const r = await api.remoteAutopull(projectId, !autopull);
+      toast(r.autopull ? `Autopull on: new commits on ${d.label} come in while the project is open` : 'Autopull off', 'ok');
+      onAutosyncChange();
+      await refresh();
+    } catch (err: any) { toast(err.message, 'error'); }
+    setAutosyncBusy(false);
   };
   /** The message for the edits waiting on main, which every sync below commits first; null: cancelled. */
   const askWaiting = (before: string, confirmLabel: string) =>
@@ -260,14 +277,42 @@ export default function RemoteSync({ projectId, link, autopush, isOwner, current
   const lastBehind = useRef<number | null>(null);
   const pullRef = useRef(pull);
   pullRef.current = pull;
+  const pulledRef = useRef(onPulled);
+  pulledRef.current = onPulled;
   useEffect(() => {
     if (!status) return;
     const before = lastBehind.current;
     lastBehind.current = status.behind;
     if (before == null || status.behind <= before) return;
+    if (pulls) return; // they come in by themselves, or the pause below says why not
     const n = status.behind - before;
     toast(`${n} new ${n === 1 ? 'commit' : 'commits'} on ${d.label}`, 'info', { label: 'Pull', testId: `${p}-pull-toast`, key: `${p}-behind`, onClick: () => pullRef.current() });
-  }, [status, d.label, p, toast]);
+  }, [status, pulls, d.label, p, toast]);
+
+  // Text that changes while nobody types is explained; what came in before
+  // this tab opened is not news to it.
+  const lastPulled = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!pulls) return;
+    const before = lastPulled.current;
+    const at = pulls.pulled?.at ?? null;
+    lastPulled.current = at;
+    if (before === undefined || !at || at === before) return;
+    const n = pulls.pulled!.commits;
+    toast(`Pulled ${n} new ${n === 1 ? 'commit' : 'commits'} from ${d.label}`, 'info', { testId: `${p}-autopulled-toast`, key: `${p}-autopull` });
+    pulledRef.current();
+  }, [pulls, d.label, p, toast]);
+  // Once per person and occasion, not in every tab and after every reload; the menu keeps saying it.
+  const pause = pulls?.paused ?? null;
+  useEffect(() => {
+    if (!pause || !onMain) return;
+    const seen = `aldine.autopullPause.${projectId}`;
+    if (safeStorage.get(seen) === pause.id) return;
+    safeStorage.set(seen, pause.id);
+    const access = pause.code === TOKEN_REJECTED || pause.code === NO_CONNECTION || GIT_ACCESS_CODES.includes(pause.code ?? '');
+    if (pause.reason === 'failed') toast(`Autopull paused. ${pause.message}`, 'error', access ? { label: 'Git access…', testId: `${p}-autopull-access-toast`, key: `${p}-autopull`, onClick: () => setShowAccess(true) } : { key: `${p}-autopull` });
+    else toast(pause.message, 'info', { label: 'Pull', testId: `${p}-autopull-conflict-toast`, key: `${p}-autopull`, onClick: () => pullRef.current() });
+  }, [pause?.id, onMain]);
 
   const ahead = status?.ahead ?? 0;
   const behind = status?.behind ?? 0;
@@ -349,7 +394,7 @@ export default function RemoteSync({ projectId, link, autopush, isOwner, current
                   size="s"
                   checked={autopush}
                   onChange={toggleAutopush}
-                  disabled={!isOwner || autopushBusy}
+                  disabled={!isOwner || autosyncBusy}
                   labelledBy={`${p}-autopush-label`}
                   describedBy={`${p}-autopush-note`}
                   testId={`${p}-autopush`}
@@ -364,6 +409,29 @@ export default function RemoteSync({ projectId, link, autopush, isOwner, current
                 <p className="branch-menu__note" style={{ color: 'var(--warn-text)' }} data-testid={`${p}-autopush-paused`}
                   data-tip={autopushPaused ? `Not pushed since ${new Date(autopushPaused.since).toLocaleString()}` : undefined}>
                   <strong>Autopush paused.</strong> {pausedBecause}
+                </p>
+              )}
+              <div className="branch-menu__setting">
+                <span id={`${p}-autopull-label`}>Autopull</span>
+                <Switch
+                  size="s"
+                  checked={autopull}
+                  onChange={toggleAutopull}
+                  disabled={!isOwner || autosyncBusy}
+                  labelledBy={`${p}-autopull-label`}
+                  describedBy={`${p}-autopull-note`}
+                  testId={`${p}-autopull`}
+                >
+                  {autopull ? 'On' : 'Off'}
+                </Switch>
+              </div>
+              <p className="branch-menu__note" id={`${p}-autopull-note`} data-testid={`${p}-autopull-note`}>
+                {isOwner ? `Brings new commits on ${d.label} into everyone's editor while the project is open` : 'Only the project owner can change autopull'}
+              </p>
+              {autopull && (pause || noConnection) && (
+                <p className="branch-menu__note" style={{ color: 'var(--warn-text)' }} data-testid={`${p}-autopull-paused`}
+                  data-tip={pause ? `Nothing pulled since ${new Date(pause.since).toLocaleString()}` : undefined}>
+                  <strong>Autopull paused.</strong> {pause?.message ?? `${nobody}, so nothing is pulled.`}
                 </p>
               )}
             </>

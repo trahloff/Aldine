@@ -198,6 +198,8 @@ export interface ProjectMeta {
   autopush?: boolean;
   /** Why autopush has not pushed since `since`: the latest failure, as a sentence. Cleared by a push that lands and by the toggle. */
   autopushFailure?: { since: string; message: string };
+  /** New commits on the remote come into main and open editors while someone has the project open (autopull.ts). Off unless set. */
+  autopull?: boolean;
   /** People commit by hand, with their own message: the edit debounce leaves their changes in the working tree (agent work still commits under its own name). */
   manualCommits?: boolean;
   /** The owner lets the agent push to and pull from the linked repository (MCP sync tools, ALDINE_MCP_SYNC=1). Off unless set. */

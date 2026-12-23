@@ -10,6 +10,7 @@ import { autosave, ensureWorktree, registerAttributedPaths, pendingAttributionKe
 import { safeJoin, debouncePerKey, importPath, isHiddenPath } from './util.js';
 import { replaceFileDurable } from './durable.js';
 import { writeProjectFile } from './projectwrite.js';
+import { beginRewrite, branchesSettled, rewriting } from './rewriting.js';
 import { keepDocState, keptPaths, takeDocState } from './keptDocs.js';
 import { AUTH_ENABLED, TOKEN_PREFIX, onCredentialsEnded, userFromRequest, userFromToken } from './auth.js';
 import { canAccess, canEdit } from './authz.js';
@@ -345,7 +346,7 @@ export function untombstone(name: string): void { tombstoned.delete(name); }
 
 // Per-branch change log behind the content version: the version at which each
 // path last changed on disk, plus a watermark for tree-wide rewrites (git
-// merge/revert/pull/reset), after which every path — listed or not — counts
+// merge/revert/reset), after which every path — listed or not — counts
 // as changed. Conflict checks compare one path's version with the caller's
 // base, so a write to one file never conflicts with a read of another.
 // Per process (like the version itself): docs/SCALING.md sticky routing.
@@ -452,8 +453,117 @@ function loadedDoc(name: string): Y.Doc | undefined {
   return doc && seeded.has(doc) ? doc : undefined;
 }
 
+/**
+ * A branch whose files git is rewriting under its open documents
+ * (rewriteUnderDocs). `docs` holds each document as it was when the files were
+ * last brought in step with it; `deferred` the ones a store came for since.
+ */
+interface Hold {
+  docs: Map<string, { doc: Y.Doc; state: Uint8Array; text: string }>;
+  deferred: Map<string, Y.Doc>;
+}
+const holds = new Map<string, Hold>();
+
+/** For shutdown: waits for running rewrites, then lets every document be
+ *  stored whatever git still does, since what people typed exists nowhere else. */
+export async function settleForShutdown(ms = 5000): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  await Promise.race([branchesSettled(), new Promise<void>((r) => { timer = setTimeout(r, ms); })]);
+  clearTimeout(timer);
+  holds.clear();
+}
+
+/**
+ * Let git rewrite the files of a branch while people type in it, without
+ * losing a character of either side. Callers hold the repo lock.
+ *
+ * The open documents are flushed and `rewrite` is called with their texts. It
+ * commits, merges or resets, and resolves to the paths it rewrote on disk.
+ * Until then no document is stored: a store in between would put the old
+ * version of a file back over the new one. Each rewritten file then reaches
+ * its document as an edit made to the text that was flushed, so Yjs merges it
+ * with whatever was typed meanwhile. A diff against the document as it is by
+ * then would delete that typing.
+ */
+export async function rewriteUnderDocs(projectId: string, branch: string, rewrite: (open: Map<string, string>) => Promise<string[]>): Promise<void> {
+  const key = changesKey(projectId, branch);
+  const hold: Hold = { docs: new Map(), deferred: new Map() };
+  const open = new Map<string, string>();
+  // One synchronous run from the flush to the hold: the files are what the documents say.
+  flushBranchDocs(projectId, branch);
+  hocuspocus.documents.forEach((doc: Y.Doc, name: string) => {
+    const p = parseDocName(name);
+    if (!p || p.projectId !== projectId || p.branch !== branch || !isProjectFile(p.filePath) || isSignalDoc(p.filePath) || stillLoading(name, doc)) return;
+    const text = doc.getText(TEXT_KEY).toString();
+    hold.docs.set(name, { doc, state: Y.encodeStateAsUpdate(doc), text });
+    open.set(p.filePath, text);
+  });
+  const finish = beginRewrite(projectId, branch);
+  holds.set(key, hold);
+  let changed: string[] = [];
+  try {
+    changed = await rewrite(open);
+  } finally {
+    if (holds.get(key) === hold) holds.delete(key);
+    finish(); // whoever waits goes on after this tick
+    mergeRewritten(projectId, branch, new Set(changed), hold);
+  }
+}
+
+/** Bring `doc` to `content` by an edit made to `state`, whose text was `text`:
+ *  Yjs merges it with what was typed since. */
+function applyAsEditTo(doc: Y.Doc, state: Uint8Array, text: string, content: string, agent = false): void {
+  const then = new Y.Doc();
+  Y.applyUpdate(then, state);
+  const before = Y.encodeStateVector(then);
+  then.transact(() => {
+    const spans = applyTextDiff(then.getText(TEXT_KEY), text, content);
+    if (agent) markAgentSpans(then, spans);
+  });
+  Y.applyUpdate(doc, Y.encodeStateAsUpdate(then, before), agent ? AGENT_ORIGIN : undefined);
+  then.destroy();
+}
+
+function mergeRewritten(projectId: string, branch: string, changed: Set<string>, hold: Hold): void {
+  const unsaved = new Map(hold.deferred);
+  for (const [name, { doc, state, text: flushed }] of hold.docs) {
+    const filePath = parseDocName(name)!.filePath;
+    const registered = hocuspocus.documents.get(name) === doc;
+    if (!changed.has(filePath) || (!registered && !unsaved.has(name))) continue;
+    let raw: string | null;
+    try { raw = readIfPresent(safeJoin(branchDir(projectId, branch), filePath)); }
+    catch (err) {
+      console.error(`[collab] could not read ${filePath} to merge it into its doc: ${(err as Error).message}`);
+      continue;
+    }
+    const text = doc.getText(TEXT_KEY);
+    if (raw === null) {
+      // As in refreshBranchDocsFromDisk; a text typed since the flush stays, whoever shows it.
+      if (registered && text.toString() === flushed && !shownInEditor(doc)) { dropDoc(name); unsaved.delete(name); }
+      else lastWritten.delete(name);
+      continue;
+    }
+    const content = adoptLineEndings(name, raw);
+    if (content !== flushed) applyAsEditTo(doc, state, flushed, content);
+    lastWritten.set(name, sha1(diskText(name, content)));
+    if (text.toString() !== content) unsaved.set(name, doc);
+    else writeSnapshot(name, doc);
+  }
+  for (const [name, doc] of unsaved) {
+    writeDocToDisk(name, doc);
+    if (!hocuspocus.documents.has(name)) { lastWritten.delete(name); lastSnapshot.delete(name); crlfDocs.delete(name); docWriters.delete(name); }
+  }
+  if (!changed.size) return;
+  reviveDocs(projectId, branch);
+  bumpFilesSignal(projectId, branch);
+  markPathsChanged(projectId, branch, [...changed]);
+}
+
 export function writeDocToDisk(name: string, document: Y.Doc): void {
   if (stillLoading(name, document)) return;
+  const at = parseDocName(name);
+  const hold = at && holds.get(changesKey(at.projectId, at.branch));
+  if (hold) { hold.deferred.set(name, document); return; }
   const typed = docWriters.get(name);
   docWriters.delete(name);
   if (tombstoned.has(name)) return;
@@ -621,6 +731,9 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
     // would let that client's copy write it straight back.
     if (tombstoned.has(documentName)) throw new Error('file was deleted');
     await ensureWorktree(projectId, branch);
+    // Everything from here to `seeded` is synchronous: a document either
+    // loads before a rewrite takes stock of the open ones, or after it.
+    while (rewriting(projectId)) await branchesSettled(projectId);
     const abs = safeJoin(branchDir(projectId, branch), filePath); // no document for a path safeJoin refuses
     // Absent is a new file (or one git deleted while the doc was unloaded):
     // empty. An unreadable file refuses the load instead.
@@ -676,6 +789,9 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
   },
   async onStoreDocument({ documentName, document }) {
     writeDocToDisk(documentName, document);
+    // Hocuspocus drops an unwatched document once this resolves.
+    const parsed = parseDocName(documentName);
+    if (parsed) await branchesSettled(parsed.projectId);
   },
   // Who sent the last update, the one thing about an edit git cannot tell
   // (autosave commits are anonymous). Only updates a client sent: a change
@@ -832,7 +948,7 @@ function signalStamp(): number {
  *  identifier like FILES_SIGNAL. */
 export const COMMENTS_SIGNAL = '.aldine/comments-signal';
 
-function setSignal(projectId: string, branch: string, key: 'v' | 'a' | 'ts' | 'td' | 'c' | 'r', signal = FILES_SIGNAL): void {
+function setSignal(projectId: string, branch: string, key: 'v' | 'a' | 'ts' | 'td' | 'c' | 'r' | 'g', signal = FILES_SIGNAL): void {
   const doc = hocuspocus.documents.get(docName(projectId, branch, signal)) as Y.Doc | undefined;
   if (!doc) return;
   try { doc.getMap<number>('signal').set(key, signalStamp()); } catch { /* best effort */ }
@@ -849,6 +965,22 @@ export function signalCommitted(projectId: string, branch: string): void {
   setSignal(projectId, branch, 'c');
 }
 onAutoCommit(signalCommitted);
+
+/** How main stands against the git host changed without anyone in a tab asking
+ *  (autopull.ts): open branch menus read the status again. */
+export function signalRemoteChanged(projectId: string): void {
+  setSignal(projectId, 'main', 'g');
+}
+
+/** Projects someone has open on `branch`. */
+export function openProjects(branch: string): Set<string> {
+  const out = new Set<string>();
+  hocuspocus.documents.forEach((doc: Y.Doc & { getConnectionsCount?: () => number }, name: string) => {
+    const p = parseDocName(name);
+    if (p?.branch === branch && (doc.getConnectionsCount?.() ?? 0) > 0) out.add(p.projectId);
+  });
+  return out;
+}
 
 /** Comments changed server-side: every open editor on the branch refetches them. */
 export function bumpCommentsSignal(projectId: string, branch: string): void {
@@ -1477,11 +1609,28 @@ function shownInEditor(doc: Y.Doc): boolean {
   return false;
 }
 
+/** The state doc `name` had when it was last stored, from its snapshot; null
+ *  when that is not the text `hash` was taken of. */
+function savedText(name: string, hash: string): { state: Uint8Array; text: string } | null {
+  const state = readSnapshot(name);
+  if (!state) return null;
+  const doc = new Y.Doc();
+  try {
+    Y.applyUpdate(doc, state);
+    const text = doc.getText(TEXT_KEY).toString();
+    return sha1(text) === hash || sha1(withCrlf(text)) === hash ? { state, text } : null;
+  } finally { doc.destroy(); }
+}
+
 /**
  * After files changed on disk behind the docs (a REST/tool write, git
- * merge/revert/pull), push new content into loaded docs so connected editors
- * update in place: only the changed spans, never the whole text, so a
- * person typing elsewhere in the file keeps their cursor and keystrokes.
+ * merge/revert; a pull goes through rewriteUnderDocs), push new content into
+ * loaded docs so connected editors update in place: only the changed spans,
+ * never the whole text, so a person typing elsewhere in the file keeps their
+ * cursor and keystrokes. Text a doc has not stored yet stays: a doc whose
+ * file did not change is left alone, and in one that did the change is merged
+ * with it. Callers flush first all the same, or what they write is built on
+ * an older text than people see.
  * `changed` = the paths the caller rewrote; omitted means git rewrote the
  * tree and every path counts as changed — the conservative default, so a
  * caller that forgets its paths gets spurious conflicts, never missed ones.
@@ -1526,11 +1675,26 @@ export function refreshBranchDocsFromDisk(projectId: string, branch: string, cha
       return;
     }
     const text = doc.getText(TEXT_KEY);
+    const stored = lastWritten.get(name);
+    const unsaved = stored !== undefined && stored !== sha1(diskText(name, text.toString()));
     const content = adoptLineEndings(name, raw);
-    lastWritten.set(name, sha1(diskText(name, content))); // disk now holds `raw`; keep tracking in sync
+    const now = sha1(diskText(name, content));
+    // The file is as this doc last stored it: whatever the doc holds beyond
+    // that was typed since, and its next store writes it.
+    if (unsaved && stored === now) return;
     const held = text.toString();
-    if (held === content) return;
     const agent = opts.agent?.has(parsed.filePath);
+    if (unsaved && held !== content) {
+      const base = savedText(name, stored);
+      if (base) {
+        applyAsEditTo(doc, base.state, base.text, content, agent);
+        lastWritten.set(name, now);
+        writeDocToDisk(name, doc);
+        return;
+      }
+    }
+    lastWritten.set(name, now); // disk now holds `raw`; keep tracking in sync
+    if (held === content) return;
     doc.transact(() => {
       const spans = applyTextDiff(text, held, content);
       if (agent) markAgentSpans(doc, spans);

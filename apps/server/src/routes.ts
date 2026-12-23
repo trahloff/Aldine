@@ -17,8 +17,11 @@ import * as remotesync from './remotesync.js';
 import * as gitlab from './gitlab.js';
 import { provisioningEnabled, provisionProject, deprovisionProject, rootGroup, withinRoot, type DeprovisionResult } from './provision.js';
 import { scheduleAutopush, cancelAutopush, lastPushedHead } from './autopush.js';
+import { autopullStatus, resetAutopull, retryFailedAutopulls } from './autopull.js';
+import { pullIntoEditors, resetEditorsToRemote, switchEditorsTo, underDocs } from './pull.js';
 import { pruneImages, restoreImage, saveImage } from './undoImages.js';
-import { explainGitFailure, explainCreateRepoFailure, explainChangeRequestFailure, explainRepoReadFailure, noAnswer } from './sync-errors.js';
+import { plainFailure, explainGitFailure, explainCreateRepoFailure, explainChangeRequestFailure, explainRepoReadFailure, noAnswer } from './sync-errors.js';
+import { betweenRewrites, branchesSettled } from './rewriting.js';
 import { flushBranchDocs, refreshBranchDocsFromDisk, signalCommitted, evictDoc, evictTree, scheduleCommit, closeProjectConnections, markPathsChanged, markTreeChanged, contentVersion, fileVersion, versionConflict, applySuggestionToDoc, protectedProjects, agentSessionActive, docView, withCrlf, commentText, anchorsAt, bumpCommentsSignal } from './collab.js';
 import { publishProjectEvent } from './events.js';
 import { trashProject, restorableUntil } from './trash.js';
@@ -1039,6 +1042,12 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     // password change) sets it after this, and the browser keeps the last.
     if (session?.cookie) reply.header('set-cookie', session.cookie);
     if (user && !user.guest) noteActivity(user.id);
+  });
+  // A pull rewrites files under open documents for a moment (collab.rewriteUnderDocs);
+  // what a request flushes, reads or typesets then would be half of each version.
+  app.addHook('preHandler', async (req) => {
+    const id = (req.params as { id?: string } | undefined)?.id;
+    if (id && req.routeOptions.url?.startsWith('/api/projects/:id')) await branchesSettled(id);
   });
   await registerAdminRoutes(app, reqUser);
   await registerAccountRoutes(app, reqUser);
@@ -2506,20 +2515,31 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         const meta = await store.readMeta(req.params.id);
         if (await storageFull(reply, meta.ownerId, reqUser(req), growth, encoding === 'base64' ? 'upload' : 'write')) return;
       }
-      const isNew = !store.fileExists(req.params.id, branch, rel);
-      let changed = true;
-      try { changed = !store.readFile(req.params.id, branch, rel).equals(Buffer.from(data as string)); } catch { /* a new file */ }
-      try {
-        store.writeFile(req.params.id, branch, rel, data);
-      } catch {
-        return reply.code(400).send({ error: 'Could not write that file path' });
-      }
-      refreshBranchDocsFromDisk(req.params.id, branch, [rel]);
-      // An upload, an AI fix someone applied: the autosave that takes these
-      // bytes names them, as it does for typing: with the account's name, and
-      // an address only if the person set a commit email. Nobody for a write
-      // that changed nothing.
-      if (changed && writer) gitops.noteWriters(req.params.id, branch, [importPath(rel) ?? rel], { id: writer.id, name: writer.name, ...(writer.commitEmail ? { email: writer.commitEmail } : {}) });
+      // Checked again in the tick that writes: the file may have changed while
+      // the storage was counted or a pull ran.
+      let isNew = false;
+      const refused = await betweenRewrites(req.params.id, () => {
+        flushBranchDocs(req.params.id, branch);
+        const conflict = baseVersion === undefined ? null : versionConflict(req.params.id, branch, rel, baseVersion);
+        if (conflict) return { code: 409, body: conflict as object };
+        if (createOnly && store.fileExists(req.params.id, branch, rel)) return { code: 409, body: { error: 'A file with that name already exists' } };
+        isNew = !store.fileExists(req.params.id, branch, rel);
+        let changed = true;
+        try { changed = !store.readFile(req.params.id, branch, rel).equals(Buffer.from(data as string)); } catch { /* a new file */ }
+        try {
+          store.writeFile(req.params.id, branch, rel, data);
+        } catch {
+          return { code: 400, body: { error: 'Could not write that file path' } };
+        }
+        refreshBranchDocsFromDisk(req.params.id, branch, [rel]);
+        // An upload, an AI fix someone applied: the autosave that takes these
+        // bytes names them, as it does for typing: with the account's name, and
+        // an address only if the person set a commit email. Nobody for a write
+        // that changed nothing.
+        if (changed && writer) gitops.noteWriters(req.params.id, branch, [importPath(rel) ?? rel], { id: writer.id, name: writer.name, ...(writer.commitEmail ? { email: writer.commitEmail } : {}) });
+        return null;
+      });
+      if (refused) return reply.code(refused.code).send(refused.body);
       scheduleCommit(req.params.id, branch); // non-collab write → still reach git history
       noteEdit(req.params.id, branch, editorOf(reqUser(req)));
       const newRoot = await adoptRootIfUnset(req.params.id, branch, rel);
@@ -2672,7 +2692,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         if (r?.committed && r.hash) commit = r.hash.slice(0, 7);
       });
     } else {
-      remove();
+      await betweenRewrites(req.params.id, remove);
     }
     // a directory delete removes every child, which a single path mark would miss
     if (wasDir) markTreeChanged(req.params.id, branch);
@@ -3131,13 +3151,13 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (hashes.length > MAX_REVERT_HASHES) return reply.code(400).send({ error: `Revert at most ${MAX_REVERT_HASHES} commits at once` });
       // capture pending edits first so the revert never collides with a dirty tree
       flushBranchDocs(req.params.id, branch);
-      await gitops.autoCommit(req.params.id, branch, cleanCommitMessage(String(checkpoint ?? ''), 'aldine: checkpoint before revert'), author).catch(() => {});
+      const pending = { message: cleanCommitMessage(String(checkpoint ?? ''), 'aldine: checkpoint before revert'), author };
+      await gitops.autoCommit(req.params.id, branch, pending.message, author).catch(() => {});
       try {
         // a token's revert may not change a marks file, whichever commits it names (the route guard reads them too)
         const refuse = (req as any)._tokenScope ? (paths: string[]) => paths.map(marksFileOf).find(Boolean) ?? null : undefined;
-        const result = await gitops.revertCommits(req.params.id, branch, hashes, message, author, refuse);
+        const result = await gitops.revertCommits(req.params.id, branch, hashes, message, author, refuse, underDocs(req.params.id, branch, pending));
         if (result.ok) {
-          refreshBranchDocsFromDisk(req.params.id, branch);
           noteEdit(req.params.id, branch, editorOf(reqUser(req)));
           // Success-metric line (docs/plans/agent-api/00-overview.md, "% of
           // agent commits reverted"): only reverts that undo Claude's work.
@@ -3336,11 +3356,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const { changed, ...result } = await gitops.merge(req.params.id, from, into, author, {
         keepConflicts: keepConflicts === true,
         checkpoint: cleanCommitMessage(String(checkpoint ?? ''), 'aldine: checkpoint before merge'),
+        around: underDocs(req.params.id, into),
       });
-      if (result.ok) {
-        refreshBranchDocsFromDisk(req.params.id, into);
-        if (changed) noteEdit(req.params.id, into, editorOf(reqUser(req)));
-      }
+      if (result.ok && changed) noteEdit(req.params.id, into, editorOf(reqUser(req)));
       return result;
     });
 
@@ -3589,7 +3607,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const branch = req.body?.branch || 'main';
     const t = await bibLoadTarget(req, reply, branch);
     if (!t) return;
-    const { added, state } = addBibLoad(req.params.id, branch, t.rootFile, t.bibFile);
+    const { added, state } = await betweenRewrites(req.params.id, () => addBibLoad(req.params.id, branch, t.rootFile, t.bibFile));
     if (added) noteEdit(req.params.id, branch, editorOf(reqUser(req)));
     return { ok: true, added, ...state };
   });
@@ -3779,7 +3797,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       };
       const first = look();
       if (!first.now) return reply.code(404).send({ error: 'File not found' });
-      const lost = !isCertain(first.at) ? first.at : await comments.resolvedByApplying(req.params.id, c.id, async (applied, thread) => {
+      const lost = !isCertain(first.at) ? first.at : await comments.resolvedByApplying(req.params.id, c.id, (applied, thread) => betweenRewrites(req.params.id, () => {
+        flushBranchDocs(req.params.id, branch);
         const suggestion = thread.suggestion!;
         const { now, at } = look(thread.anchor); // the text may have changed while the thread was saved
         if (!now || !isCertain(at)) return at;
@@ -3794,7 +3813,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
           refreshBranchDocsFromDisk(req.params.id, branch, [c.file]);
         }
         return null;
-      }).catch((err) => { if (err instanceof comments.NothingToAcceptError) return err; throw err; });
+      })).catch((err) => { if (err instanceof comments.NothingToAcceptError) return err; throw err; });
       if (lost instanceof comments.NothingToAcceptError) {
         if (lost.why === 'gone') return reply.code(404).send({ error: 'comment not found' });
         if (lost.why === 'no-suggestion') return reply.code(400).send({ error: 'This comment has no suggestion to apply' });
@@ -3902,6 +3921,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     try {
       const me = await p.whoami({ token, login: '', baseUrl });
       await remotes.setConnection(remoteUserId(req), p.id, { token, login: me.login, name: me.name, ...(baseUrl ? { baseUrl } : {}) });
+      retryFailedAutopulls();
       return { connected: true, login: me.login, baseUrl };
     } catch (err) {
       if (err instanceof remotes.BlockedHostError) return reply.code(400).send({ error: err.message });
@@ -3992,6 +4012,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const token = await p.exchangeCode(q.code, `${publicBase(req)}${oauthCallbackPath(p)}`);
       const me = await p.whoami({ token, login: '' });
       await remotes.setConnection(remoteUserId(req), p.id, { token, login: me.login, name: me.name });
+      retryFailedAutopulls();
       reply.header('set-cookie', `aldine_remote_state=; Path=${auth.COOKIE_PATH}; Max-Age=0`);
       return reply.redirect(back ? `${config.basePath}${back}${reopen ? `?remote=${p.id}&reopen=${reopen}` : ''}` : `${config.basePath}/?remote=${p.id}`);
     } catch (err: any) {
@@ -4200,11 +4221,16 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   });
 
   // `autopushPaused`: why the last server-side pushes failed, until one lands.
+  // `autopull`: with it on, what it last brought in and why it is not bringing more.
   projectRoute('get', 'status', async (req, reply) => {
     const l = await linkedRemote(req, reply); if (!l) return;
     const autopushPaused = l.meta.autopush === true ? l.meta.autopushFailure ?? null : null;
-    try { return { linked: true, ...l.link, ...(await gitops.remoteStatus(req.params.id, l.remoteBranch, l.url)), autopushPaused }; }
-    catch (err: any) { return gitFailed(reply, l, err, 'fetch', () => reply.code(502).send({ error: err.message })); }
+    const { sharedMs, ...autopull } = l.meta.autopull === true ? autopullStatus(req.params.id) : { sharedMs: 0, pulled: null, paused: null };
+    try {
+      const counts = await gitops.remoteStatus(req.params.id, l.remoteBranch, l.url, { sharedMs });
+      return { linked: true, ...l.link, ...counts, autopushPaused, ...(l.meta.autopull === true ? { autopull } : {}) };
+    }
+    catch (err: any) { return gitFailed(reply, l, err, 'fetch', () => reply.code(502).send({ error: plainFailure(err, `${l.provider.label} gave an answer this server does not understand. Try again in a moment.`) })); }
   });
 
   projectRoute('post', 'push', async (req, reply) => {
@@ -4226,24 +4252,29 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       await gitops.pushToRemote(req.params.id, l.remoteBranch, l.url);
       if (head) lastPushedHead.set(req.params.id, head);
       return { ok: true };
-    } catch (err: any) { return gitFailed(reply, l, err, 'push', () => reply.code(400).send({ error: `Push failed: ${err.message}` })); }
+    } catch (err: any) { return gitFailed(reply, l, err, 'push', () => reply.code(400).send({ error: plainFailure(err, `${l.provider.label} did not take the push. Your commits are safe here; try again in a moment.`) })); }
   });
 
   projectRoute('post', 'pull', async (req, reply) => {
     const l = await linkedRemote(req, reply); if (!l) return;
     if (await storageFull(reply, l.meta.ownerId, reqUser(req), 0, 'pull')) return;
-    flushBranchDocs(req.params.id, 'main');
-    const checkpoint = cleanCommitMessage(String(req.body?.checkpoint ?? ''), 'Local changes before pull');
-    await gitops.autoCommit(req.params.id, 'main', checkpoint, reqAuthor(req)).catch(() => {});
     try {
-      const before = await gitops.branchHead(req.params.id, 'main');
-      const result = await gitops.pullFromRemote(req.params.id, l.remoteBranch, l.url, checkpoint, reqAuthor(req));
+      gitops.forgetRemoteStatus(req.params.id);
+      const result = await pullIntoEditors(req.params.id, {
+        remoteBranch: l.remoteBranch,
+        url: l.url,
+        commit: { message: cleanCommitMessage(String(req.body?.checkpoint ?? ''), 'Local changes before pull'), author: reqAuthor(req) },
+      });
       // `keepAs`: the branch "Keep both" would save main as, for the dialog to name.
-      if (!result.ok) return reply.code(409).send({ error: 'Merge conflict', conflicts: result.conflicts, keepAs: await gitops.freeBranchName(req.params.id, keepName()).catch(() => null) });
-      refreshBranchDocsFromDisk(req.params.id, 'main'); // push the merged content into open editors
-      if ((await gitops.branchHead(req.params.id, 'main')) !== before) noteEdit(req.params.id, 'main', editorOf(reqUser(req)));
+      if (result.kind === 'conflict') return reply.code(409).send({ error: 'Merge conflict', conflicts: result.conflicts, keepAs: await gitops.freeBranchName(req.params.id, keepName()).catch(() => null) });
+      if (result.kind === 'uncommitted') return reply.code(400).send({ error: `${l.provider.label} has ${result.files.join(', ')}, which this project has as a file git ignores. Rename or delete it here, then pull.` });
+      if (result.kind === 'pulled') {
+        noteEdit(req.params.id, 'main', editorOf(reqUser(req)));
+        if (result.merged && l.meta.autopull === true) scheduleAutopush(req.params.id);
+      }
+      resetAutopull(req.params.id);
       return { ok: true };
-    } catch (err: any) { return gitFailed(reply, l, err, 'fetch', () => reply.code(400).send({ error: `Pull failed: ${err.message}` })); }
+    } catch (err: any) { return gitFailed(reply, l, err, 'fetch', () => reply.code(400).send({ error: plainFailure(err, `The new commits on ${l.provider.label} could not be brought in, so nothing changed. Try again in a moment.`) })); }
   });
 
   // A push a host hook refused stays refused while any unpushed commit holds
@@ -4259,7 +4290,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const message = cleanCommitMessage(req.body?.message, 'Update from Aldine');
     let r: Awaited<ReturnType<typeof gitops.combineUnpushed>>;
     try { r = await gitops.combineUnpushed(req.params.id, l.remoteBranch, l.url, keepName(), message, reqAuthor(req)); }
-    catch (err: any) { return gitFailed(reply, l, err, 'fetch', () => reply.code(400).send({ error: `Could not combine the commits: ${err.message}` })); }
+    catch (err: any) { return gitFailed(reply, l, err, 'fetch', () => reply.code(400).send({ error: plainFailure(err, 'The commits could not be combined, so nothing changed. Try again in a moment.') })); }
     if (r.diverged) return reply.code(409).send({ error: `${l.provider.label} has newer commits on ${l.remoteBranch}. Pull first, then combine.`, code: 'pull-first' });
     if (r.kept) markTreeChanged(req.params.id, r.kept);
     const done = { combined: r.combined, kept: r.kept, forked: r.forked };
@@ -4268,7 +4299,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       await gitops.pushToRemote(req.params.id, l.remoteBranch, l.url);
       lastPushedHead.set(req.params.id, r.hash);
       return { ok: true, ...done, pushed: true };
-    } catch (err: any) { return gitFailed(reply, l, err, 'push', () => reply.code(400).send({ error: `Push failed: ${err.message}`, ...done }), undefined, done); }
+    } catch (err: any) { return gitFailed(reply, l, err, 'push', () => reply.code(400).send({ error: plainFailure(err, `${l.provider.label} did not take the push. Your commits are safe here; try again in a moment.`), ...done }), undefined, done); }
   });
 
   // Conflict escape hatch: main takes the remote version. Everyone's work the
@@ -4277,15 +4308,15 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   projectRoute('post', 'reset-to-remote', async (req, reply) => {
     if (!(await requireOwner(req, reply, 'discard local changes'))) return;
     const l = await linkedRemote(req, reply); if (!l) return;
-    flushBranchDocs(req.params.id, 'main');
-    await gitops.autoCommit(req.params.id, 'main', `Local changes before taking ${l.provider.label}'s version`, reqAuthor(req)).catch(() => {});
     try {
-      const { changed, kept } = await gitops.keepThenResetToRemote(req.params.id, l.remoteBranch, l.url, keepName());
+      const { changed, kept } = await resetEditorsToRemote(req.params.id, {
+        remoteBranch: l.remoteBranch, url: l.url, keepAs: keepName(), message: `Local changes before taking ${l.provider.label}'s version`, author: reqAuthor(req),
+      });
       if (kept) markTreeChanged(req.params.id, kept);
-      refreshBranchDocsFromDisk(req.params.id, 'main');
+      resetAutopull(req.params.id);
       if (changed) noteEdit(req.params.id, 'main', editorOf(reqUser(req)));
       return { ok: true, kept };
-    } catch (err: any) { return gitFailed(reply, l, err, 'fetch', () => reply.code(400).send({ error: `Reset failed: ${err.message}` })); }
+    } catch (err: any) { return gitFailed(reply, l, err, 'fetch', () => reply.code(400).send({ error: plainFailure(err, `${l.provider.label}'s version could not be brought in, so nothing changed. Try again in a moment.`) })); }
   });
 
   // ---------- remote branches + change requests ----------
@@ -4324,6 +4355,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       // main has nothing the host lacks.
       try { await gitops.autoCommit(req.params.id, 'main', cleanCommitMessage(String(req.body?.checkpoint ?? ''), 'Save before switching branch'), reqAuthor(req)); }
       catch { return reply.code(409).send({ error: 'Could not save the latest edits before switching, so nothing changed. Try again in a moment.', code: 'save-failed' }); }
+      const pushed = await gitops.branchHead(req.params.id, 'main');
       try { await gitops.pushToRemote(req.params.id, l.remoteBranch, l.url); }
       catch (err: any) {
         gitops.forgetRemoteStatus(req.params.id);
@@ -4331,15 +4363,18 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         if (!s || s.ahead > 0) {
           return syncFailed(reply, l, err, () => reply.code(409).send(s?.behind
             ? { error: `${l.provider.label} has newer commits on ${l.remoteBranch}. Pull first, then switch.`, code: 'pull-first' }
-            : { error: `Could not push to ${l.provider.label} before switching, so nothing changed: ${explainGitFailure(String(err?.message || err), gitContext(l, 'push'))?.error ?? err.message}`, code: 'push-failed' }));
+            : { error: `Could not push to ${l.provider.label} before switching, so nothing changed: ${explainGitFailure(String(err?.message || err), gitContext(l, 'push'))?.error ?? plainFailure(err, 'try again in a moment.')}`, code: 'push-failed' }));
         }
       }
-      const changed = await gitops.resetToRemote(req.params.id, target, l.url);
-      await trackBranch(l, target);
-      refreshBranchDocsFromDisk(req.params.id, 'main');
+      const changed = await switchEditorsTo(req.params.id, {
+        from: l.remoteBranch, to: target, url: l.url, pushed,
+        message: cleanCommitMessage(String(req.body?.checkpoint ?? ''), 'Save before switching branch'), author: reqAuthor(req),
+        record: async () => { await trackBranch(l, target); },
+      });
+      resetAutopull(req.params.id);
       if (changed) noteEdit(req.params.id, 'main', editorOf(reqUser(req)));
       return { ok: true, branch: target };
-    } catch (err: any) { return syncFailed(reply, l, err, () => reply.code(400).send({ error: `Switch failed: ${err.message}` })); }
+    } catch (err: any) { return gitFailed(reply, l, err, 'fetch', () => reply.code(400).send({ error: plainFailure(err, `The branch could not be switched, so nothing changed. Try again in a moment.`) }), target); }
   });
 
   // Create a new remote branch from the current content and switch to it.
@@ -4359,7 +4394,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       await gitops.pushToRemote(req.params.id, name, l.url); // push creates the remote branch
       await trackBranch(l, name);
       return { ok: true, branch: name };
-    } catch (err: any) { return gitFailed(reply, l, err, 'push', () => reply.code(400).send({ error: `Create branch failed: ${err.message}` }), name); }
+    } catch (err: any) { return gitFailed(reply, l, err, 'push', () => reply.code(400).send({ error: plainFailure(err, `The branch could not be created on ${l.provider.label}. Try again in a moment.`) }), name); }
   });
 
   // Open a pull/merge request from the current branch into the repo's default branch.
@@ -4412,6 +4447,17 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     return { ok: true, autopush };
   });
 
+  // The owner's call as well: it decides what comes into everyone's editors.
+  app.post<{ Params: { id: string }; Body: { enabled?: unknown } }>('/api/projects/:id/remote/autopull', async (req, reply) => {
+    const meta = await requireOwner(req, reply, 'change autopull'); if (!meta) return;
+    if (!store.remoteLink(meta)) return reply.code(400).send({ error: 'This project is not linked to a remote repository' });
+    if (typeof req.body?.enabled !== 'boolean') return reply.code(400).send({ error: 'enabled must be true or false' });
+    const autopull: boolean = req.body.enabled;
+    await store.updateMeta(meta.id, (m) => ({ ...m, autopull }));
+    resetAutopull(req.params.id);
+    return { ok: true, autopull };
+  });
+
   // ---------- the token a linked project syncs with ----------
   // The owner may store a token on the project itself: one scoped to this
   // repository, or one of an account other than their own. The ladder tries it
@@ -4446,12 +4492,14 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     try { await p.getRepo(conn, link.fullName); }
     catch { return reply.code(400).send({ error: `That token belongs to ${conn.login}, who cannot see ${link.fullName}. Give it access to that repository.` }); }
     await remotes.setProjectConnection(meta.id, p.id, conn);
+    resetAutopull(meta.id);
     return { ok: true, login: conn.login };
   });
 
   app.post<{ Params: { id: string } }>('/api/projects/:id/remote/access/token/remove', async (req, reply) => {
     const meta = await requireOwner(req, reply, "change the token this project syncs with"); if (!meta) return;
     await remotes.clearProjectConnections(meta.id);
+    resetAutopull(meta.id);
     return { ok: true };
   });
 

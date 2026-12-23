@@ -1,6 +1,7 @@
 import * as store from './store.js';
 import { ensureWorktree, checkpointPathsHeld, withRepoLock, agentCommitMessage } from './gitops.js';
 import { flushBranchDocs, refreshBranchDocsFromDisk, scheduleCommit, commitAgentWrite } from './collab.js';
+import { betweenRewrites } from './rewriting.js';
 import { bibKeys } from './bib.js';
 import { unescapeHtml, pdflatexSafe, bibField } from './bibtext.js';
 
@@ -354,10 +355,11 @@ export async function addReference(projectId: string, branch: string, query: str
     return { key, bibFile, duplicate: false, created: existing === null, before, after };
   };
   if (!author) {
-    // The refresh resets every open doc that differs from its file: what was
-    // typed but not yet saved, the .bib included, must be on disk first.
-    flushBranchDocs(projectId, branch);
-    const { key, bibFile: file, duplicate, created } = append();
+    // The entry goes after what was typed but not yet saved.
+    const { key, bibFile: file, duplicate, created } = await betweenRewrites(projectId, () => {
+      flushBranchDocs(projectId, branch);
+      return append();
+    });
     return { key, bibFile: file, duplicate, created };
   }
   return withRepoLock(projectId, async () => {

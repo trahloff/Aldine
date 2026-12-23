@@ -130,8 +130,12 @@ export async function clearProjectConnections(projectId: string): Promise<void> 
  * git call the host is asked whose token it is: a 401 there means an expired
  * or revoked token, which the editor answers with its Reconnect action.
  */
+const WHOAMI_MS = 10_000;
 export async function tokenRefused(provider: RemoteProvider, conn: RemoteConnection, err: unknown): Promise<boolean> {
   if (err instanceof RemoteApiError) return err.status === 401;
-  try { await provider.whoami(conn); return false; }
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<false>((r) => { timer = setTimeout(() => r(false), WHOAMI_MS); }); // a host that hangs says nothing about the token
+  try { return await Promise.race([provider.whoami(conn).then(() => false), late]); }
   catch (e) { return e instanceof RemoteApiError && e.status === 401; }
+  finally { clearTimeout(timer); }
 }

@@ -862,6 +862,7 @@ override file.
 | `GITLAB_DEFAULT_GROUP` | Full path of the root group new projects are created in (`research/latex`); users may pick any subgroup of it in the new-project dialog, or create one. Deleting a project deletes the GitLab project only when Aldine created it, an imported repository is never touched; GitLab's delayed deletion is handled (a purge is requested, otherwise the scheduled date is reported), and restoring the project re-creates it in the same namespace |
 | `GITLAB_DEFAULT_VISIBILITY` | Visibility of provisioned GitLab projects: `private` (default), `internal` or `public` |
 | `AUTOPUSH_DEBOUNCE_MS` | Quiet period after an autosave commit on `main` before the server pushes a provisioned project (default `30000`). Failed pushes back off exponentially, capped at 15 minutes, and stop after 8 attempts until the next commit |
+| `AUTOPULL_POLL_MS` | How often the server looks at the git host for a project with Autopull on that someone has open (default `30000`). One look serves every open tab. With no tab in view it is every 5 minutes, and a host that fails is asked less and less often, down to every 15 minutes. The server asks, so the git host never needs to reach it |
 | `SMTP_HOST/PORT/USER/PASS/FROM`, `SMTP_SECURE` | Sign-up confirmation and password-reset email via SMTP |
 | `SES_FROM` + `AWS_REGION` | Sign-up confirmation and password-reset email via AWS SES (instead of SMTP); `AWS_DEFAULT_REGION` is read when `AWS_REGION` is unset |
 | `ANTHROPIC_API_KEY` / `OPENROUTER_API_KEY` / `OPENAI_API_KEY` | AI error-fix; precedence OpenRouter > OpenAI > Anthropic |
@@ -955,6 +956,7 @@ away in any release; none of them belongs in a production `.env`.
 | `ALDINE_AUTOCOMMIT_MS` | Quiet period after an edit before it is committed (default `20000`) |
 | `ALDINE_AGENT_PRESENCE_TTL_MS` | How long Claude's presence in a document outlives its last write (default `60000`) |
 | `REMOTE_STATUS_TTL_MS` | How long one fetch of a remote serves every editor's ahead/behind status (default `30000`) |
+| `GIT_STALL_SECONDS` | How long a git host may send nothing before a fetch or clone counts as failed (default `30`); a push gets four times as long, for hooks that check it. It limits silence, not the whole transfer, so a large repository still works. A connection the host never answers ends after twice this |
 | `VENUE_KIT_TIMEOUT_MS` | Shortens the 20-second download limit for a venue kit |
 | `TEMPLATES_DIR`, `VENUES_FILE`, `WEB_DIST`, `ALDINE_PDF_VIEWER_HTML` | Where the app finds the folder templates, the venue-kit registry, the built web app and the in-chat PDF viewer (the defaults point into the install) |
 | `TEXLIVE_SCHEME_FILE` | Compiler: the file it reads its TeX Live scheme name from (the image writes it) |

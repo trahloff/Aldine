@@ -1,5 +1,6 @@
 import { readMeta, updateMeta, writeFile, fileExists, listProjects, ProjectMeta } from './store.js';
 import { flushBranchDocs, refreshBranchDocsFromDisk } from './collab.js';
+import { betweenRewrites } from './rewriting.js';
 import { commitPaths, ensureWorktree } from './gitops.js';
 import { paperBibFormat, type BibFormat } from './bibload.js';
 import { db } from './db/index.js';
@@ -172,11 +173,11 @@ export async function syncProject(projectId: string, branch = 'main', force = fa
     return { synced: false, unchanged: true, format };
   }
   const header = `% Auto-generated from Zotero (${z.libraryPrefix}${z.collectionKey ? ', collection ' + z.collectionKey : ''})\n% Synced ${new Date().toISOString()} — edits will be overwritten on next sync.\n\n`;
-  // The refresh resets every open doc that differs from its file: what was
-  // typed but not yet saved must be on disk first.
-  flushBranchDocs(projectId, branch);
-  writeFile(projectId, branch, z.bibFile, header + result.bib);
-  refreshBranchDocsFromDisk(projectId, branch, [z.bibFile]);
+  await betweenRewrites(projectId, () => {
+    flushBranchDocs(projectId, branch);
+    writeFile(projectId, branch, z.bibFile, header + result.bib);
+    refreshBranchDocsFromDisk(projectId, branch, [z.bibFile]);
+  });
   await save({ lastVersion: result.version, lastSyncedAt: new Date().toISOString(), format });
   // The bib file only: every other change stays in the working tree for the
   // autosave, which commits pending agent edits under their own attribution.
