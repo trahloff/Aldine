@@ -50,7 +50,7 @@ import RemoteSync from '../components/RemoteSync';
 import RemotePublish from '../components/RemotePublish';
 import RemotePendingBanner from '../components/RemotePendingBanner';
 import { isRemoteProviderId, remoteDescriptor, type RemoteProviderId } from '../remotes';
-import CommentComposer from '../components/CommentComposer';
+import CommentComposer, { type CommentDraft } from '../components/CommentComposer';
 import Modal from '../components/Modal';
 import Switch from '../components/Switch';
 import Segmented from '../components/Segmented';
@@ -1789,19 +1789,30 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 
   // The composer closes only once the server has the comment: a refusal
   // leaves it open with the text, and Comment tries again.
+  // One that can never succeed, as the selected text has changed, closes it and
+  // keeps what was written for the next comment in this file.
+  const commentDrafts = useRef(new Map<string, CommentDraft>());
+  const draftKey = `${id}::${branch}::${activeFile}`;
   const submitComment = useCallback(async (body: string, suggestion?: string, mentions?: string[]) => {
     if (!composing || !activeFile) return;
     try {
       await api.addComment(id, { branch, file: activeFile, anchor: composing, body, suggestion, author: identity.name, ...(mentions?.length ? { mentions } : {}) });
     } catch (err: any) {
+      if (err instanceof ApiError && err.body?.reason === 'text_changed') {
+        commentDrafts.current.set(draftKey, { body, suggestion });
+        setComposing(null);
+        toast('The text you selected has changed, so the comment was not added. What you wrote is kept: select the text again and add the comment.', 'error');
+        return;
+      }
       toast(`Could not save the comment: ${err.message}. It is still in the box: press Comment to try again.`, 'error');
       throw err;
     }
+    commentDrafts.current.delete(draftKey);
     setComposing(null);
     setTab('review');
     await loadComments();
     bumpComments();
-  }, [composing, id, branch, activeFile, identity, loadComments, bumpComments, toast]);
+  }, [composing, id, branch, activeFile, draftKey, identity, loadComments, bumpComments, toast]);
 
   const replyToComment = useCallback(async (c: Comment, body: string, mentions?: string[]) => {
     try {
@@ -3938,7 +3949,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       />
 
       {composing && (
-        <CommentComposer quote={composing.quote} onSubmit={submitComment} onClose={() => setComposing(null)} people={people} />
+        <CommentComposer quote={composing.quote} draft={commentDrafts.current.get(draftKey)} onSubmit={submitComment} onClose={() => setComposing(null)}
+          onCancel={() => { commentDrafts.current.delete(draftKey); setComposing(null); }} people={people} />
       )}
 
       {publishOpen && project && (

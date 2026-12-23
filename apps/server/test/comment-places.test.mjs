@@ -186,6 +186,23 @@ for (const isOpen of [false, true]) {
   eq(disk(f), TEXT.slice(0, from) + TEXT.slice(from).replace('results', 'results (see X)'), 'applied once');
 }
 
+// ---- saving the thread fails: nothing is applied, and the next Accept applies it once ----
+for (const isOpen of [false, true]) {
+  const f = `unsaved-${isOpen}.tex`;
+  fs.writeFileSync(abs(f), TEXT);
+  if (isOpen) await open(f);
+  const from = TEXT.indexOf('results hold');
+  const cid = (await post('/comments', { branch: 'main', file: f, anchor: { from, to: from + 7, quote: 'results' }, body: 'x', suggestion: 'results (see X)' })).json().id;
+  const store2 = db();
+  store2.saveComments = async () => { throw new Error('disk full'); };
+  eq((await accept(cid)).statusCode, 500, `the save fails, file ${isOpen ? 'open' : 'closed'}`);
+  delete store2.saveComments;
+  collab.flushBranchDocs(id, 'main');
+  eq([disk(f), (await listed(cid)).resolved], [TEXT, false], 'the text is as it was and the thread open');
+  eq((await accept(cid)).statusCode, 200, 'the next Accept applies it');
+  eq(disk(f), TEXT.replace('results hold', 'results (see X) hold'), 'once');
+}
+
 // ---- a comment stored by an earlier version ----
 {
   fs.writeFileSync(abs('old.tex'), TEXT);

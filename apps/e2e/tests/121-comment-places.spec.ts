@@ -147,4 +147,58 @@ test.describe('where a comment is', () => {
       await cleanup(request, id);
     }
   });
+
+  test('the selected text changes while a comment is written: what was written waits for the next one in this file', async ({ page, request }) => {
+    const id = await createProject(request, 'Places draft');
+    const other = await createProject(request, 'Places other');
+    const select = async (line: string) => {
+      await page.locator('.cm-line', { hasText: line }).click();
+      await page.keyboard.press('Home');
+      await page.keyboard.press('Shift+End');
+      await page.getByTestId('add-comment').click();
+      await expect(page.getByTestId('comment-composer')).toBeVisible();
+    };
+    try {
+      await write(request, id, TEXT);
+      await write(request, other, TEXT);
+      expect((await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'b.tex', content: 'Another file.\n' } })).ok()).toBeTruthy();
+      await openProject(page, id);
+      await expect(page.locator('.cm-content')).toContainText('Our results hold.');
+      await select('Our results hold.');
+      await page.getByTestId('comment-body').fill('WORTH KEEPING');
+      await page.getByTestId('comment-suggest-toggle').click();
+      await page.getByTestId('comment-suggestion').fill('Our findings stand.');
+      await write(request, id, TEXT.replace('Our results hold.', 'Our numbers changed.'));
+      await expect(page.locator('.cm-content')).toContainText('Our numbers changed.');
+      await page.getByTestId('comment-submit').click();
+      await expect(page.locator('.toast', { hasText: 'What you wrote is kept: select the text again and add the comment.' })).toBeVisible();
+      await expect(page.getByTestId('comment-composer'), 'the text can be selected again').toHaveCount(0);
+
+      // another file starts empty
+      await page.getByTestId('file-b.tex').click();
+      await expect(page.locator('.cm-content')).toContainText('Another file.');
+      await select('Another file.');
+      await expect(page.getByTestId('comment-body')).toHaveValue('');
+      await page.keyboard.press('Escape');
+      await page.getByTestId('file-main.tex').click();
+
+      await select('Our numbers changed.');
+      await expect(page.getByTestId('comment-quote')).toContainText('Our numbers changed.');
+      await expect(page.getByTestId('comment-body')).toHaveValue('WORTH KEEPING');
+      await expect(page.getByTestId('comment-suggestion')).toHaveValue('Our findings stand.');
+      await page.getByTestId('comment-submit').click();
+      await expect(page.getByTestId('review-panel')).toContainText('WORTH KEEPING');
+
+      // posted, it is not offered again
+      await select('Other work came first.');
+      await expect(page.getByTestId('comment-body')).toHaveValue('');
+      await page.keyboard.press('Escape');
+      await openProject(page, other);
+      await select('Our results hold.');
+      await expect(page.getByTestId('comment-body'), 'nor in another project').toHaveValue('');
+    } finally {
+      await cleanup(request, id);
+      await cleanup(request, other);
+    }
+  });
 });

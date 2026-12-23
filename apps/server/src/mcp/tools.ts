@@ -1480,11 +1480,14 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       assertNotVerifiedMarks(rel);
       const suggestion = c.suggestion.replace(/\r\n?/g, '\n');
       // Same lock span as edit_file: the attributed commit carries only this change.
-      return await comments.oneAccept(c.id, () => gitops.withRepoLock(meta.id, async () => {
+      const inTurn = <T>(apply: (applied: () => void) => Promise<T>) => comments.oneAccept(c.id, () => gitops.withRepoLock(meta.id, async () => {
         if ((await comments.getComment(meta.id, c.id))?.resolved !== false) return fail(ALREADY_RESOLVED);
         flushBranchDocs(meta.id, branch);
         await gitops.checkpointPathsHeld(meta.id, branch, [rel]);
         flushBranchDocs(meta.id, branch);
+        return comments.resolvedByApplying(meta.id, c.id, apply);
+      }));
+      return await inTurn(async (applied) => {
         const stale = async () => ok({ error: 'stale_anchor', reason: notApplied({ lost: 'gone' }), quote: c.anchor.quote, path: rel, ...(await echo(meta.id, branch)) });
         const now = commentText(meta.id, branch, rel);
         if (!now) return fail(`No file named "${rel}" on ${branch}`);
@@ -1502,6 +1505,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
           }
           overrode = [...new Set(busy.flatMap((b) => b.names))];
           markAgentPresence(meta.id, branch, rel, owner, via);
+          applied(); // the open document takes the change even if its file cannot be written
           if (applySuggestionToDoc(meta.id, branch, rel, { ...at, quote: live.slice(at.from, at.to) }, suggestion, AGENT_ORIGIN) !== 'applied') return stale();
           before = inFileLineEndings(meta.id, branch, rel, live);
           after = inFileLineEndings(meta.id, branch, rel, openDocContent(meta.id, branch, rel) ?? '');
@@ -1514,16 +1518,16 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
           after = crlf ? withCrlf(next) : next;
           markAgentPresence(meta.id, branch, rel, owner, via);
           store.writeFile(meta.id, branch, rel, after);
+          applied();
           refreshBranchDocsFromDisk(meta.id, branch, [rel], { agent: new Map([[rel, raw]]) });
         }
         signalAgentWrite(meta.id, branch);
         noteEdit(meta.id, branch, AGENT_EDITOR);
         const commit = await commitAgentWrite(meta.id, branch, [{ path: rel, before, after }], intent(withOverride(cleanCommitMessage(message, `Accept suggestion in ${rel}`), overrode)));
-        await comments.resolveComment(meta.id, comment_id, true);
         bumpCommentsSignal(meta.id, branch);
         const e = await echo(meta.id, branch);
         return ok({ id: comment_id, accepted: true, resolved: true, path: rel, ...(overrode.length ? { overrode } : {}), contentVersion: contentVersion(meta.id, branch), ...commitFields(commit, e.head), ...e });
-      }));
+      });
     } catch (err) { return toolError(err, { project }); }
   });
 

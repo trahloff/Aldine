@@ -52,6 +52,19 @@ export function oneAccept<T>(id: string, fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
+/**
+ * Applies thread `id`'s suggestion with the thread resolved first, so that a
+ * save that fails leaves the text as it was and the next accept cannot apply
+ * it twice. `apply` calls `applied` once the text holds the change; without
+ * that the thread is open again afterwards.
+ */
+export async function resolvedByApplying<T>(projectId: string, id: string, apply: (applied: () => void) => Promise<T>): Promise<T> {
+  await resolveComment(projectId, id, true);
+  let done = false;
+  try { return await apply(() => { done = true; }); }
+  finally { if (!done) await resolveComment(projectId, id, false); }
+}
+
 /** Every write goes through here, so the waiting cache never outlives it.
  *  Dropped again after the write: a read that started meanwhile saw the old list. */
 async function save(projectId: string, list: Comment[]): Promise<void> {

@@ -3693,7 +3693,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       let anchor;
       try { anchor = anchorFrom(req.params.id, branch, b.file, b.anchor); } catch (err: any) {
         if (err?.statusCode !== 409) throw err;
-        return reply.code(409).send({ error: err.message });
+        return reply.code(409).send({ error: err.message, reason: 'text_changed' });
       }
       const added = await comments.addComment(req.params.id, {
         branch,
@@ -3756,23 +3756,32 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (c.suggestion === undefined) return reply.code(400).send({ error: 'This comment has no suggestion to apply' });
       if (c.resolved) return reply.code(409).send({ error: ALREADY_RESOLVED, reason: 'resolved' });
       if (!namesEntry(c.file) || isHiddenPath(c.file)) return reply.code(403).send({ error: 'forbidden path' });
-      const now = commentText(req.params.id, branch, c.file);
-      if (!now) return reply.code(404).send({ error: 'File not found' });
-      const at = now.place(c.anchor);
-      if (!isCertain(at)) return reply.code(409).send({ error: `${notApplied(at)} Make the change by hand, then resolve the comment.`, reason: whyNot(at) });
-      const outcome = applySuggestionToDoc(req.params.id, branch, c.file, { ...at, quote: now.text.slice(at.from, at.to) }, c.suggestion);
-      if (outcome === 'stale') return reply.code(409).send({ error: notApplied({ lost: 'gone' }) });
-      if (outcome === 'no-doc') {
-        // nobody has the file open — the disk copy is authoritative, edit it directly
-        const { crlf } = docView(store.readFile(req.params.id, branch, c.file).toString('utf8'));
-        const next = now.text.slice(0, at.from) + c.suggestion.replace(/\r\n?/g, '\n') + now.text.slice(at.to);
-        store.writeFile(req.params.id, branch, c.file, crlf ? withCrlf(next) : next);
-        refreshBranchDocsFromDisk(req.params.id, branch, [c.file]);
-      }
+      const suggestion = c.suggestion;
+      const look = () => {
+        const now = commentText(req.params.id, branch, c.file);
+        return { now, at: now?.place(c.anchor) ?? { lost: 'gone' as const } };
+      };
+      const first = look();
+      if (!first.now) return reply.code(404).send({ error: 'File not found' });
+      const lost = !isCertain(first.at) ? first.at : await comments.resolvedByApplying(req.params.id, c.id, async (applied) => {
+        const { now, at } = look(); // the text may have changed while the thread was saved
+        if (!now || !isCertain(at)) return at;
+        if (now.live) applied(); // the open document takes the change even if its file cannot be written
+        const outcome = applySuggestionToDoc(req.params.id, branch, c.file, { ...at, quote: now.text.slice(at.from, at.to) }, suggestion);
+        if (outcome === 'no-doc') {
+          // nobody has the file open — the disk copy is authoritative, edit it directly
+          const { crlf } = docView(store.readFile(req.params.id, branch, c.file).toString('utf8'));
+          const next = now.text.slice(0, at.from) + suggestion.replace(/\r\n?/g, '\n') + now.text.slice(at.to);
+          store.writeFile(req.params.id, branch, c.file, crlf ? withCrlf(next) : next);
+          applied();
+          refreshBranchDocsFromDisk(req.params.id, branch, [c.file]);
+        }
+        return null;
+      });
+      if (lost) return reply.code(409).send({ error: `${notApplied(lost)} Make the change by hand, then resolve the comment.`, reason: whyNot(lost) });
       markPathsChanged(req.params.id, branch, [c.file]);
       scheduleCommit(req.params.id, branch);
       noteEdit(req.params.id, branch, editorOf(reqUser(req)));
-      await comments.resolveComment(req.params.id, req.params.cid, true);
       return { ok: true };
     }));
 
