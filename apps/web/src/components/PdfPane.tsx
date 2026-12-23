@@ -481,6 +481,8 @@ function stretch(info: PageInfo[], ratio: number) {
 /** CSS pixels per PDF point of a page as it is sized now, stretched or not. */
 const shownScale = (info: PageInfo) => info.el.offsetHeight / info.view.height;
 
+const WAITING = 'Waiting for new commits before typesetting…';
+
 const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, branch, document: shownDocument = null, status, waiting = false, zoom = 1, hasErrors = false, errorCount = 0, onTypeset, onFirstError, onShowLog, onFit, stale = false, staleNote, notice, ready = true, hasTex = true, onFirstOpen, onInverse, onShowErrors, pages, onZoom, darkPage = false, outlineOpen = false, closeOutlineOnNavigate = false, onOutlineClose, onOutlineAvailable }, ref) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const typesetKeys = useShortcutLabel('typeset');
@@ -1203,14 +1205,16 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
         data-testid="pdf-pane"
         onKeyDown={onLinkKeys}
       >
-        {stale && rendered && (
+        {waiting && rendered ? (
+          <div className="pdf-stale" role="status" data-testid="pdf-waiting">{WAITING}</div>
+        ) : stale && rendered && (
           <div className="pdf-stale" data-testid="pdf-stale">{staleNote ?? 'Preview is from the last successful typeset'}</div>
         )}
         <div className="pdf-pane__inner" ref={innerRef} onClick={handleClick} onDoubleClick={handleDblClick} title={onInverse ? 'Double-click to jump to source' : undefined} />
         {!rendered && (() => {
           const errorsTitle = errorCount > 0 ? `Typesetting stopped on ${errorCount} error${errorCount === 1 ? '' : 's'}` : 'Typesetting stopped on errors';
           return status === 'compiling' ? (
-            <EmptyState busy title={waiting ? 'Waiting for new commits before typesetting…' : 'Typesetting your document…'} />
+            <EmptyState busy title={waiting ? WAITING : 'Typesetting your document…'} />
           ) : pdfUrl && failedUrl === pdfUrl ? (
             <EmptyState
               alert

@@ -3966,9 +3966,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 <span data-testid="agent-typesetting"><span className="dot dot--busy" /> Typesetting the assistant’s edits…</span>
               ) : compile.status === 'compiling' && hasPdf ? (
                 // The spinner takes the dot's place; short of room it stands alone.
-                <span className="pdf-status__busy" data-tip={waitingForPull ? 'New commits are coming into this project. Typesetting starts when they are in.' : undefined}>
+                <span className="pdf-status__busy">
                   <span className="spinner pdf-status__spinner" aria-hidden="true" />
-                  <span className="pdf-status__verb">{waitingForPull ? 'Waiting for new commits…' : 'Typesetting…'}</span>
+                  {/* the row has no room for the wait's words: the note over the pages has them */}
+                  {!waitingForPull && <span className="pdf-status__verb">Typesetting…</span>}
                 </span>
               ) : (compile.status === 'ok' || compile.status === 'error' || (compile.status === 'idle' && compile.outdated)) && run ? (
                 // The run's outcome opens its log: after a clean run there is no
@@ -3985,7 +3986,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               // One slot for the run, wide enough for each of its states, so
               // nothing after it moves twice a typeset; Stop takes Auto's place.
               return (
-                <span className={`pdf-status${stop ? ' pdf-status--stop' : ''}${waitingForPull ? ' pdf-status--waiting' : ''}`} data-testid="pdf-status">
+                <span className={`pdf-status${stop ? ' pdf-status--stop' : ''}`} data-testid="pdf-status">
                   {/* held from the start, so the first result moves nothing either */}
                   <span className="pdf-status__slot">
                     {state}

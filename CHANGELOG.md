@@ -74,7 +74,7 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ### Fixed
 - Stop also works while a typeset waits for new commits from the git host: it
   ends at once and does not start later. During the wait the preview says
-  "Waiting for new commits…" instead of "Typesetting…". A typeset that waits
+  "Waiting for new commits before typesetting…". A typeset that waits
   for 50 seconds gives up and says so.
 - Uploading to, or changing, a branch that someone deleted meanwhile says that
   the branch no longer exists, not "fatal: invalid reference".

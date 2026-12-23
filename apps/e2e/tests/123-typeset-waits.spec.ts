@@ -33,14 +33,16 @@ test('a typeset waiting for new commits says so and can be stopped', async ({ pa
     const status = page.getByTestId('pdf-status');
     await expect(status).toContainText('Typesetting…');
     document.getMap<number>('signal').set('w', Date.now());
-    await expect(status).toContainText('Waiting for new commits…');
+    const waiting = page.getByTestId('pdf-waiting');
+    await expect(waiting).toHaveText('Waiting for new commits before typesetting…');
     await expect(status).not.toContainText('Typesetting…');
     const stop = page.getByTestId('typeset-stop');
     await expect(stop).toBeVisible({ timeout: 5_000 });
     for (const width of [1440, 1100, 1024, 900, 820]) {
       await page.setViewportSize({ width, height: 900 });
       await page.waitForTimeout(150);
-      if (await page.getByTestId('pdf-pane').isVisible()) await expect(status.getByText('Waiting for new commits…'), `${width}px`).toBeVisible();
+      await expect(waiting, `${width}px`).toBeVisible();
+      expect(await waiting.evaluate((el) => el.scrollWidth - el.clientWidth), `${width}px`).toBeLessThanOrEqual(0);
       const cut = await stop.evaluate((el) => {
         const r = el.getBoundingClientRect();
         const box = el.closest('[data-testid="pdf-status"]')!.getBoundingClientRect();
@@ -51,7 +53,8 @@ test('a typeset waiting for new commits says so and can be stopped', async ({ pa
       if (process.env.AP_SHOTS) await page.screenshot({ path: `${process.env.AP_SHOTS}/ap-wait-${width}.png`, clip: { x: width / 3, y: 0, width: (width * 2) / 3, height: 160 } });
     }
     document.getMap<number>('signal').set('w', 0);
-    await expect(status).not.toContainText('Waiting');
+    await expect(waiting).toHaveCount(0);
+    await expect(status).toContainText('Typesetting…');
     document.getMap<number>('signal').set('w', Date.now());
     await stop.click();
     await expect(status).toContainText('Stopped');

@@ -1711,11 +1711,6 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
      the spinner, which Typeset shows too, so Stop is not cut. */
   .pdf-words__unit, .pdf-status--stop:has(+ .pdf-words .pdf-words__unit) .pdf-status__busy { display: none; }
 }
-@container (max-width: 668px) {
-  /* Nothing is typeset yet, which a spinner alone would not say. */
-  .pdf-status--waiting .pdf-status__verb { display: inline; }
-  .pdf-status--waiting + .pdf-words { display: none; }
-}
 @container (max-width: 400px) {
   .pdf-status--stop .pdf-status__busy { display: none; }
   .pdf-status--stop .btn { padding: 0 var(--space-1); }
