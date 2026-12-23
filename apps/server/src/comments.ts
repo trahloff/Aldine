@@ -249,16 +249,23 @@ export async function getComment(projectId: string, id: string): Promise<Comment
 }
 
 /** Rewrite a thread's body or suggestion (null drops it), or reply `replyIndex`'s body; null when either is missing. */
-export async function editComment(projectId: string, id: string, change: { body?: string; suggestion?: string | null }, replyIndex?: number): Promise<Comment | null> {
+export async function editComment(projectId: string, id: string, change: { body?: string; suggestion?: string | null }, replyIndex?: number, mentionsNow?: (mentions: string[], before: string, after: string) => string[]): Promise<Comment | null> {
   let missing = false;
+  const rewrite = (x: { body: string; mentions?: string[] }, text: string) => {
+    const before = x.body;
+    x.body = cap(text, MAX_COMMENT_TEXT)!;
+    if (!x.mentions || !mentionsNow) return;
+    x.mentions = mentionsNow(x.mentions, before, x.body);
+    if (!x.mentions.length) delete x.mentions;
+  };
   const c = await updateThread(projectId, id, (c) => {
     const at = new Date().toISOString();
     if (replyIndex !== undefined) {
       const r = c.replies[replyIndex];
       if (!r) { missing = true; return; }
-      if (change.body !== undefined) { r.body = cap(change.body, MAX_COMMENT_TEXT)!; r.editedAt = at; }
+      if (change.body !== undefined) { rewrite(r, change.body); r.editedAt = at; }
     } else {
-      if (change.body !== undefined) c.body = cap(change.body, MAX_COMMENT_TEXT)!;
+      if (change.body !== undefined) rewrite(c, change.body);
       if (change.suggestion === null) delete c.suggestion;
       else if (change.suggestion !== undefined) c.suggestion = cap(change.suggestion, MAX_COMMENT_TEXT)!;
       c.editedAt = at;

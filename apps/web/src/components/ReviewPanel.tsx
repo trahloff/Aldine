@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Comment, type DecisionChoice, type Person } from '../api';
 import MentionTextarea, { MentionText, mentionsIn } from './MentionTextarea';
 import { friendlyDate } from '../util/dates';
@@ -73,10 +73,16 @@ const GUESS = 'From an older version of Aldine: the marked text may not be the o
 
 /** A reply to one thread: Enter or Reply sends it, Shift+Enter starts a new
  *  line. The text goes only once the server has it. */
-function ReplyBox({ c, onReply, people, autoFocus }: { c: Comment; autoFocus?: boolean; onReply(c: Comment, body: string, mentions?: string[]): Promise<void>; people: Person[] }) {
+function ReplyBox({ c, onReply, people, autoFocus, onHold }: { c: Comment; autoFocus?: boolean; /** Whether the box has text or is sending. */ onHold(id: string, on: boolean): void; onReply(c: Comment, body: string, mentions?: string[]): Promise<void>; people: Person[] }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const body = text.trim();
+  const holds = busy || !!body;
+  useEffect(() => {
+    if (!holds) return;
+    onHold(c.id, true);
+    return () => onHold(c.id, false);
+  }, [holds, c.id, onHold]);
   const ready = !busy && !!body && body.length <= COMMENT_MAX;
   const send = async () => {
     if (!ready) return;
@@ -142,14 +148,25 @@ export default function ReviewPanel({ projectId, comments, branch, shown = true,
     }).map((c) => c.id);
     setKept((k) => (now.every((x) => k.has(x)) ? k : new Set([...k, ...now])));
   }, [comments, shown, branch, canDecide, meId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const inPlace = (c: Comment) => isOpenDecision(c) || kept.has(c.id);
+  /** Threads whose reply box has text or is sending. One that is resolved
+   *  meanwhile, here or by someone else, keeps its box and its place in the
+   *  list: anywhere else the box would be a new, empty one. */
+  const [held, setHeld] = useState<ReadonlySet<string>>(new Set());
+  const hold = useCallback((id: string, on: boolean) => setHeld((h) => {
+    if (h.has(id) === on) return h;
+    const next = new Set(h);
+    if (on) next.add(id); else next.delete(id);
+    return next;
+  }), []);
+  const inPlace = (c: Comment) => isOpenDecision(c) || kept.has(c.id) || (!!c.decision && held.has(c.id));
   /** The thread as it was while open, for one that keeps its place. */
-  const asOpen = (c: Comment): Comment => (c.decision && kept.has(c.id) ? { ...c, resolved: false, decision: { ...c.decision, answer: undefined } } : c);
+  const asOpen = (c: Comment): Comment => (held.has(c.id) || (c.decision && kept.has(c.id))
+    ? { ...c, resolved: false, ...(c.decision ? { decision: { ...c.decision, answer: undefined } } : {}) } : c);
   const ordered = reviewOrder(mine ? comments.filter((c) => c.id === linked || isFor(asOpen(c), meId!, canDecide)) : comments, fileOrder);
   const decisions = ordered.filter(inPlace).sort(byBlocking);
   const openDecisions = decisions.filter(isOpenDecision).length;
-  const open = ordered.filter((c) => !c.resolved && !inPlace(c));
-  const resolved = ordered.filter((c) => c.resolved && !inPlace(c));
+  const open = ordered.filter((c) => (!c.resolved || held.has(c.id)) && !inPlace(c));
+  const resolved = ordered.filter((c) => c.resolved && !held.has(c.id) && !inPlace(c));
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!active) return;
@@ -275,7 +292,7 @@ export default function ReviewPanel({ projectId, comments, branch, shown = true,
           <span className="review__reply-author">{r.author}</span> <MentionText text={r.body} mentions={r.mentions} people={people} />{r.editedAt ? <span className="review__reply-edited"> (edited)</span> : null}
         </div>
       ))}
-      {!readOnly && !c.resolved && (!d || replying[c.id]) && <ReplyBox c={c} onReply={onReply} people={people} autoFocus={replyTo.current === c.id} />}
+      {!readOnly && (held.has(c.id) || (!c.resolved && (!d || replying[c.id]))) && <ReplyBox c={c} onHold={hold} onReply={onReply} people={people} autoFocus={replyTo.current === c.id} />}
       {!readOnly && <div className="review__actions">
         {d ? (
           <>

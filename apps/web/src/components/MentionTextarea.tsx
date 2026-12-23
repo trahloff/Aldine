@@ -5,12 +5,19 @@ import type { Person } from '../api';
 /** The ids of the people whose `@Name` the text carries: what a comment or a
  *  reply mentions. The server checks the same thing again. */
 export function mentionsIn(text: string, people: Person[]): string[] {
-  return people.filter((p) => carriesMention(text, p.name)).map((p) => p.id);
+  const names = nameAt(people);
+  if (!names) return [];
+  const found = new Set(text.normalize('NFC').match(names));
+  return people.filter((p) => found.has(`@${p.name.normalize('NFC')}`)).map((p) => p.id);
 }
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** Does `text` carry `@name` as a whole name (not "@Al" inside "@Alice")? */
-const carriesMention = (text: string, name: string) => new RegExp(`@${escape(name)}(?![\\p{L}\\p{N}])`, 'u').test(text);
+/** `@Name` of one of `people` in NFC text: a whole name (not "@Al" inside
+ *  "@Alice"), and the longest that fits. The server has the same rule (people.ts). */
+const nameAt = (people: Person[]) => {
+  const names = people.map((p) => p.name.normalize('NFC')).filter(Boolean).sort((a, b) => b.length - a.length);
+  return names.length ? new RegExp(`(@(?:${names.map(escape).join('|')})(?![\\p{L}\\p{N}\\p{M}]))`, 'gu') : null;
+};
 
 /** The `@query` the caret is in, or null: an @ at the start or after a space,
  *  then at most three words without a line break. */
@@ -152,11 +159,16 @@ const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function MentionT
 });
 export default MentionTextarea;
 
+/** `text` cut at each `@Name`; `marked` where that is someone it mentions. */
+export function mentionParts(text: string, mentions: string[] | undefined, people: Person[]): Array<{ text: string; marked: boolean }> {
+  const marked = new Set(people.filter((p) => mentions?.includes(p.id)).map((p) => `@${p.name.normalize('NFC')}`));
+  const names = marked.size ? nameAt(people) : null;
+  if (!names) return [{ text, marked: false }];
+  // split puts the names at the odd places
+  return text.normalize('NFC').split(names).map((s, i) => ({ text: s, marked: i % 2 === 1 && marked.has(s) }));
+}
+
 /** Comment text with each `@Name` of the people it mentions marked. */
 export function MentionText({ text, mentions, people }: { text: string; mentions?: string[]; people: Person[] }) {
-  const names = people.filter((p) => mentions?.includes(p.id)).map((p) => `@${p.name}`).sort((a, b) => b.length - a.length);
-  if (!names.length) return <>{text}</>;
-  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const parts = text.split(new RegExp(`(${names.map(esc).join('|')})`, 'g'));
-  return <>{parts.map((s, i) => (names.includes(s) ? <span key={i} className="mention" data-testid="mention">{s}</span> : s))}</>;
+  return <>{mentionParts(text, mentions, people).map((s, i) => (s.marked ? <span key={i} className="mention" data-testid="mention">{s.text}</span> : s.text))}</>;
 }

@@ -518,3 +518,92 @@ test('a picked name does not open the list again for a longer one: Enter sends',
     await long.ctx.close();
   }
 });
+
+test('a longer name mentions one person, and a half-written reply outlives its thread being resolved', async ({ browser }) => {
+  const ada = await signUp(browser, 'Ada', '203.0.113.78');
+  const long = await signUp(browser, 'Ada Lovelace', '203.0.113.79');
+  const { page } = ada;
+  const proj = await (await page.request.post('/api/projects', { data: { name: 'Kept Words', files: { 'main.tex': 'Words here.\n' } } })).json();
+  const url = `/api/projects/${proj.id}/comments`;
+  try {
+    await page.request.post(`/api/projects/${proj.id}/share`, { data: { mode: 'private', collaborators: [long.email] } });
+    const invite = (await (await long.page.request.get('/api/invitations')).json()).find((i: { project: { id: string } }) => i.project.id === proj.id);
+    expect((await long.page.request.post(`/api/invitations/${invite.id}/accept`)).ok()).toBeTruthy();
+    const idOf = async (p: typeof page) => (await (await p.request.get('/api/auth/me')).json()).user.id;
+    const [adaId, longId] = [await idOf(page), await idOf(long.page)];
+    const make = async (data: object) => (await (await page.request.post(url, { data })).json()).id as string;
+    const note = await make({ file: 'main.tex', anchor: { from: 0, to: 5, quote: 'Words' }, body: 'Note' });
+    const given = await make({ file: 'main.tex', anchor: { from: 0, to: 5, quote: 'Words' }, body: 'For Ada' });
+    const asked = await long.page.request.post(url, { data: { branch: 'main', decision: { question: 'Which one?', options: [{ label: 'This' }, { label: 'That' }] } } });
+    const decision = (await asked.json()).id as string;
+    expect((await page.request.post(`${url}/${given}/assign`, { data: { to: adaId } })).ok()).toBeTruthy();
+    const thread = async (id: string) => (await (await page.request.get(`${url}?branch=main`)).json()).find((c: { id: string }) => c.id === id);
+    const bodies = async (id: string) => (await thread(id)).replies.map((r: { body: string }) => r.body);
+    await page.goto(`/p/${proj.id}`);
+    await openSidebarTab(page, 'review');
+    const panel = page.getByTestId('review-panel');
+    const box = panel.getByTestId(`reply-${note}`);
+
+    // ---- the longest name at each place ----
+    await box.click();
+    await page.keyboard.type('@Ada Lo');
+    await expect(page.getByTestId('mention-option')).toHaveText(['Ada Lovelace']);
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('please');
+    await page.keyboard.press('Enter');
+    const marked = panel.getByTestId(`comment-${note}`).getByTestId('mention');
+    await expect(marked).toHaveText(['@Ada Lovelace']);
+    expect((await thread(note)).replies[0].mentions).toEqual([longId]);
+
+    // ---- resolved while a reply is on its way ----
+    await expect(box).toHaveValue('');
+    let go = () => {};
+    const held = new Promise<void>((r) => { go = r; });
+    await page.route('**/reply', async (route) => { await held; await route.continue(); });
+    await box.click();
+    await page.keyboard.type('First.');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type(' Second');
+    const resolve = panel.getByTestId(`resolve-${note}`);
+    await resolve.click();
+    await expect(resolve).toHaveText('Reopen');
+    await expect(box).toHaveValue('First. Second');
+    go();
+    await expect(box).toHaveValue('Second');
+    expect(await bodies(note)).toEqual(['@Ada Lovelace please', 'First.']);
+    expect((await thread(note)).resolved).toBe(true);
+    await resolve.click();
+    await expect(resolve).toHaveText('Resolve');
+    await expect(box).toHaveValue('Second');
+    // emptied, a resolved thread takes its box away
+    await resolve.click();
+    await expect(resolve).toHaveText('Reopen');
+    await box.fill('');
+    await expect(box).toHaveCount(0);
+
+    // ---- resolved by someone else mid-sentence, also where For me would drop it, and a decision ----
+    await page.getByTestId('review-filter').click();
+    await page.getByTestId('review-filter-mine').click();
+    await panel.getByTestId(`decision-reply-${decision}`).click();
+    await long.page.goto(`/p/${proj.id}`);
+    await openSidebarTab(long.page, 'review');
+    const other = long.page.getByTestId('review-panel');
+    for (const id of [decision, given]) {
+      const reply = panel.getByTestId(`reply-${id}`);
+      await reply.click();
+      await page.keyboard.type('Half a');
+      if (id === decision) {
+        await other.getByTestId(`thread-more-${id}`).click();
+        await long.page.getByTestId(`resolve-${id}`).click();
+      } else await other.getByTestId(`resolve-${id}`).click();
+      await expect(panel.getByTestId(`resolve-${id}`)).toHaveText('Reopen');
+      await page.keyboard.type(' sentence');
+      await expect(reply).toHaveValue('Half a sentence');
+      expect(await bodies(id)).toEqual([]);
+    }
+  } finally {
+    await page.request.delete(`/api/projects/${proj.id}`);
+    await ada.ctx.close();
+    await long.ctx.close();
+  }
+});

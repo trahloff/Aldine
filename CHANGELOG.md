@@ -86,6 +86,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   a longer name that begins the same. Undo takes the name back. What you type
   while a reply is being sent stays in the box. **Reply** on a decision takes
   what you type at once. The @ list opens upwards when there is no room below.
+- Comments: "@Ada Lovelace" mentions only Ada Lovelace, not also a co-author
+  called Ada. An edited comment no longer mentions someone it no longer names.
+- Resolving a thread, here or by a co-author, keeps a reply you are still
+  writing. The box stays open until you send or empty it.
 - Home names the person who wrote a mention, not the one who began the thread,
   and drops the mention once you have answered. It shows the commented text
   without LaTeX commands, and **Show more** lists the rest in place.
