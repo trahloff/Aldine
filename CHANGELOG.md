@@ -78,7 +78,23 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   message says so once, and **Pull** opens the choice you know. In a project
   that commits by hand, a file with uncommitted changes waits for your Pull.
 
+- Comment on words you select in the PDF: choose **Comment** as you do in the
+  text. The comment sits on the source those words were typeset from, and the
+  PDF stays where it is. Before, Aldine said that nothing was selected. When it
+  cannot find the words in the source it says so and shows the nearest line.
+
 ### Fixed
+- A share link that needs an account says which project it opens and what you
+  may do there, before you sign in or create one. A link that was turned off,
+  has expired or was cut short by a mail program says so at that point, not
+  after you made an account for it. A full stop behind the link does no harm.
+- An invitation says whether you will edit, comment or only read. Someone who
+  has no account yet and presses **Sign in** is told to create one.
+- On a phone, the link in a comment email opens the comment with its reply box.
+  It used to open the source with the comment hidden. After a single sign-on
+  the link still leads to the comment.
+- When you add a comment while the Comments panel is hidden, a notice says that
+  it was added and offers to show it. The comment box says who can see it.
 - When a branch is deleted while someone has it open, and a new one gets its
   name, the old text no longer ends up in the new branch. The open page says
   that the branch no longer exists, offers what was not saved as a download,
