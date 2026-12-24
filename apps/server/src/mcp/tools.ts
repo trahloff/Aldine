@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { FilesBusyError } from '../rewriting.js';
+import { branchesSettled, FilesBusyError, outlivedRewrite } from '../rewriting.js';
 import path from 'node:path';
 import { isUtf8 } from 'node:buffer';
 import { fileURLToPath } from 'node:url';
@@ -1996,7 +1996,8 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
     inputSchema: { project: z.string().min(1).describe('Project id (from list_projects or create_project). Required: this tool never falls back to a scoped token\'s project.') },
   }, async ({ project }) => {
     try {
-      const meta = await resolveProject(identity, project);
+      const meta = await resolveProject(identity, project, { settle: false });
+      if (!outlivedRewrite(meta.id)) await branchesSettled(meta.id); // as REST: the trash itself moves no files
       assertWritableProject(meta, identity);
       if (meta.createdVia !== 'agent') return fail('Only projects created through the Agent API can be trashed by it — ask the user to delete this one from their workspace');
       if (!isOwner(meta, identity.user)) return fail('Only the owner of the project can move it to the trash');

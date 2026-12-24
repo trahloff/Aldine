@@ -22,6 +22,7 @@ const store = await import('../src/store.ts');
 const collab = await import('../src/collab.ts');
 const pull = await import('../src/pull.ts');
 const { rewriting, branchesSettled } = await import('../src/rewriting.ts');
+const { trashProject } = await import('../src/trash.ts');
 const { writeSaveRecord } = await import('../src/unfinishedSaves.ts');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -97,6 +98,19 @@ try {
     eq(conn.document.getText('content').toString(), good[0], 'with the typing');
     eq(p.files(), good, 'and whole files');
     eq([p.aside(), fs.readdirSync(notes)], [[], []], 'nothing is left to do');
+  }
+  {
+    const p = await killed();
+    const old = spawn('git', ['hash-object', '--stdin'], { cwd: p.dir, stdio: ['pipe', 'ignore', 'ignore'] });
+    await sleep(500);
+    await start(300);
+    const half = p.files();
+    await trashProject(await store.readMeta(p.id));
+    eq(p.files(), half, 'moving it to the trash touches none of its files while the old git runs');
+    old.stdin.end();
+    await branchesSettled(p.id);
+    await store.restoreProject(p.id);
+    eq(p.files(), good, 'and restored later it is whole, with the typing');
   }
   console.log('take-back-typed: all assertions passed');
 } finally { fs.rmSync(tmp, { recursive: true, force: true }); }

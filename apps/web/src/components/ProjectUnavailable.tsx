@@ -10,8 +10,9 @@ import type { MyInvitation } from '../util/invites';
 
 export interface ProjectLoadError {
   /** 'denied': the server refused this account. 'signed-out': the session
-   *  ended. 'unreachable': no answer, or a server error. */
-  reason: 'denied' | 'signed-out' | 'unreachable';
+   *  ended. 'unreachable': no answer, or a server error. 'shut': the server
+   *  is not done with it; it is asked again until it opens. */
+  reason: 'denied' | 'signed-out' | 'unreachable' | 'shut';
   message: string;
   /** HTTP status; 0 when the request never got an answer. */
   status: number;
@@ -38,7 +39,7 @@ export default function ProjectUnavailable({ projectId, error, onRetry, inPlace 
   const [invite, setInvite] = useState<MyInvitation | null>(null);
   const [busy, setBusy] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
-  useDocumentTitle(error.reason === 'denied' ? 'No access' : error.reason === 'signed-out' ? 'Sign in again' : 'Could not open the project');
+  useDocumentTitle(error.reason === 'denied' ? 'No access' : error.reason === 'signed-out' ? 'Sign in again' : error.reason === 'shut' ? 'Not open yet' : 'Could not open the project');
 
   // Each failed attempt is a new error: the buttons wake up again.
   useEffect(() => { setBusy(false); }, [error]);
@@ -113,6 +114,15 @@ export default function ProjectUnavailable({ projectId, error, onRetry, inPlace 
           </p>
           <div className="consent__actions invite__actions">
             <button className="btn btn--primary" onClick={inPlace ? () => setSigningIn(true) : switchAccount} data-testid="project-signin">Sign in again</button>
+          </div>
+        </div>
+      ) : error.reason === 'shut' ? (
+        <div className="login__card consent" data-testid="project-shut">
+          <h1 className="home__brand"><Wordmark height={21} /></h1>
+          <h2 className="consent__title invite__title">This project is not open yet</h2>
+          <p className="consent__hint" role="status">{error.message}</p>
+          <div className="consent__actions invite__actions">
+            <Link className="btn" to="/">Back to your projects</Link>
           </div>
         </div>
       ) : (

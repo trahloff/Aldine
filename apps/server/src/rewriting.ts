@@ -72,6 +72,28 @@ export class FilesBusyError extends Error {
   constructor(message = 'New commits are just coming into this project. Try again in a moment.') { super(message); }
 }
 
+/** A git of the server before this one is still at work: nobody can say for how long. */
+export class ProjectShutError extends FilesBusyError {
+  readonly code = 'project-shut';
+  constructor() { super('The server was stopped while new commits were coming into this project, and git is still at work on its files. The project opens by itself once that is done.'); }
+}
+
+let shutWaitMs = 3000;
+/** Overridable for tests. */
+export function _setShutWait(ms: number): void { shutWaitMs = ms; }
+
+/** branchesSettled for someone who waits for an answer: throws ProjectShutError
+ *  when an outlived rewrite is not over after a short wait. */
+export async function settledOrShut(projectId: string): Promise<void> {
+  if (outlivedRewrite(projectId)) {
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<void>((r) => { timer = setTimeout(r, shutWaitMs); });
+    try { await Promise.race([branchesSettled(projectId), late]); } finally { clearTimeout(timer); }
+    if (outlivedRewrite(projectId)) throw new ProjectShutError();
+  }
+  await branchesSettled(projectId);
+}
+
 export function assertSettled(projectId: string, branch: string): void {
   if (isRewriting(projectId, branch)) throw new FilesBusyError();
 }

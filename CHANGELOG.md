@@ -164,6 +164,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   of the stopped server is still moving its files. Typing could be merged into
   half-written files. It opens by itself as soon as that git has ended; other
   projects are not affected.
+- A project that is still shut after such a stop says so within a few seconds,
+  in the browser and to assistants, instead of loading without an answer, and
+  the page opens it by itself when it is ready. It can be moved to the trash
+  meanwhile.
 - A first typeset of a paper whose `\include` files are in folders, one or
   several, no longer stops with "I can't write on file"; the download for
   submission failed the same way.

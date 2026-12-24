@@ -118,6 +118,7 @@ function readIfPresent(abs: string): string | null {
 /** The same, with whether its bytes are UTF-8: `raw` of one that is not is only to be shown. */
 function readFileText(abs: string): { raw: string; utf8: boolean } | null {
   try {
+    if (!fs.statSync(abs).isFile()) throw new Error('not a regular file'); // reading a named pipe would never return
     const bytes = fs.readFileSync(abs);
     return { raw: bytes.toString('utf8'), utf8: isUtf8(bytes) };
   } catch (err) {
@@ -577,6 +578,16 @@ export function recoverTyped(project?: string): void {
       const dir = at && branchDir(at.projectId, at.branch);
       if (at && dir && fs.existsSync(dir)) {
         const abs = safeJoin(dir, at.filePath);
+        // A record that speaks for the snapshot: a save cut off here before, or
+        // one from before the pull. The file is brought up to it first, or its
+        // text would count as taken out.
+        if (saveCutOff(name)) {
+          if (addsNothing(readSnapshot(name)!, bytes.subarray(end + 1))) { // finishSaves goes on from the record
+            fs.rmSync(path.join(YJS_DIR, f), { force: true });
+            continue;
+          }
+          finishSave(name);
+        }
         const file = readFileText(abs);
         const raw = file?.raw ?? null;
         const snap = readSnapshot(name);
@@ -600,10 +611,18 @@ export function recoverTyped(project?: string): void {
         // Without a snapshot nothing says what in the state was typed: the file stays as it is.
         if (raw === null || snap) {
           if (raw === null) Y.applyUpdate(doc, bytes.subarray(end + 1));
-          // The snapshot first: killed in between, the next start finds nothing
-          // new in the typed text. The other way round it would add it again.
-          writeSnapshot(name, doc);
+          // As any save. What was put aside goes once snapshot and record both
+          // have it, and before the file: a file written while neither says so
+          // would get the typing a second time, and typed text left behind
+          // after the save would undo what changes the file later.
+          const state = Y.encodeStateAsUpdate(doc);
+          if (!noteSave(name, abs, state)) throw new Error('the save could not be noted');
+          writeSnapshot(name, doc, state);
+          lastSnapshot.delete(name);
+          if (!saveCutOff(name, state)) throw new Error('the snapshot could not be written');
+          fs.rmSync(path.join(YJS_DIR, f), { force: true });
           writeProjectFile(abs, diskText(name, text.toString()));
+          forgetSave(name);
           markPathsChanged(at.projectId, at.branch, [at.filePath]);
           scheduleAutoCommit(`${at.projectId}::${at.branch}`);
           console.log(`[collab] ${name}: brought back what was typed before the server was killed`);
@@ -625,6 +644,24 @@ const unfinished = new Map<string, string[]>();
 function forgetSave(name: string): void {
   unfinished.delete(name);
   try { fs.rmSync(savePath(name), { force: true }); } catch { /* it speaks for this snapshot only */ }
+}
+
+/** Whether a record speaks for the snapshot in place (and that is `state`). */
+function saveCutOff(name: string, state?: Uint8Array): boolean {
+  const snap = fs.existsSync(savePath(name)) && readSnapshot(name);
+  if (!snap || (state && !Buffer.from(state).equals(snap))) return false;
+  return !!readSaveRecord(savePath(name))?.states.includes(hashOf(snap));
+}
+
+/** Whether `state` has nothing that is not in `snap`. */
+function addsNothing(snap: Uint8Array, state: Uint8Array): boolean {
+  const doc = new Y.Doc();
+  try {
+    Y.applyUpdate(doc, snap);
+    const before = Buffer.from(Y.encodeStateAsUpdate(doc));
+    Y.applyUpdate(doc, state);
+    return before.equals(Y.encodeStateAsUpdate(doc));
+  } finally { doc.destroy(); }
 }
 
 /**
@@ -832,18 +869,20 @@ function keepBeside(at: NonNullable<ReturnType<typeof parseDocName>>, typed: str
   scheduleAutoCommit(`${at.projectId}::${at.branch}`);
 }
 
-/** Before a save: which snapshot is about to go ahead of which file. */
-function noteSave(name: string, abs: string, state: Uint8Array): void {
+/** Before a save: which snapshot is about to go ahead of which file. False when that could not be written down. */
+function noteSave(name: string, abs: string, state: Uint8Array): boolean {
   try {
     let base: Buffer | null = null;
-    try { base = fs.readFileSync(abs); } catch (err) { if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err; }
+    // Anything but a file is replaced as if nothing were there; reading a named pipe would never return.
+    try { if (fs.lstatSync(abs).isFile()) base = fs.readFileSync(abs); } catch (err) { if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err; }
     // A save that failed left its own snapshot ahead of the file; until the
     // new one is in place, the record speaks for that one too.
     const states = [hashOf(state), ...(unfinished.get(name) ?? [])].slice(0, 4);
     fs.mkdirSync(YJS_DIR, { recursive: true });
     writeSaveRecord(savePath(name), { name, states, base });
     unfinished.set(name, states);
-  } catch (err) { console.error('[collab] could not note a save', (err as Error).message); }
+    return true;
+  } catch (err) { console.error('[collab] could not note a save', (err as Error).message); return false; }
 }
 
 export function writeDocToDisk(name: string, document: Y.Doc): void {

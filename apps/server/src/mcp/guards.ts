@@ -5,7 +5,7 @@ import * as auth from '../auth.js';
 import { branchDir, readMeta, type ProjectMeta } from '../store.js';
 import { canAccess, canEdit } from '../authz.js';
 import { protectedProjects } from '../collab.js';
-import { branchesSettled } from '../rewriting.js';
+import { settledOrShut } from '../rewriting.js';
 import { importPath, isHiddenPath, optionLikePath } from '../util.js';
 import { addressKey } from '../ratelimit.js';
 import { isVerifiedPath, VERIFIED_FILE } from '../refcheck.js';
@@ -83,7 +83,7 @@ export function projectNotFound(id: string): string {
  * project scope is enforced here because the routes.ts preHandler only covers
  * /api/* — /mcp never passes through it. A token scoped to exactly one
  * project makes `project` optional (the token is the context).
- * `settle: false`: for a typeset, which waits for a pull itself so that a stop reaches it.
+ * `settle: false`: for a typeset, which waits for a pull itself so that a stop reaches it, and for the trash.
  */
 export async function resolveProject(identity: McpIdentity, project: string | undefined, { settle = true } = {}): Promise<ProjectMeta> {
   let id = project;
@@ -99,7 +99,7 @@ export async function resolveProject(identity: McpIdentity, project: string | un
   try { meta = await readMeta(id); } catch { throw new McpDenied(projectNotFound(id)); }
   if (meta.deletedAt) throw new McpDenied(projectNotFound(id));
   if (!canAccess(meta, identity.user)) throw new McpDenied('You do not have access to this project');
-  if (settle) await branchesSettled(meta.id); // as the REST guard: never half a pull
+  if (settle) await settledOrShut(meta.id); // as the REST guard: never half a pull
   return meta;
 }
 

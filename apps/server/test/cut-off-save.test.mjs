@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { execFileSync, spawn } from 'node:child_process';
 import * as Y from 'yjs';
 import { check, eq } from './assert.mjs';
 
@@ -28,11 +29,12 @@ const name = collab.docName(id, 'main', 'b.tex');
 const file = path.join(store.repoDir(id), 'b.tex');
 const snap = path.join(process.env.META_DIR, 'yjs', `${crypto.createHash('sha1').update(name).digest('hex')}.ybin`);
 const record = snap.replace(/ybin$/, 'saving');
+const typedFile = snap.replace(/ybin$/, 'typed');
 const read = (f) => { try { return fs.readFileSync(f); } catch { return null; } };
 const put = (f, b) => { if (b === null) fs.rmSync(f, { force: true }); else fs.writeFileSync(f, b); };
 const disk = () => read(file)?.toString() ?? null;
-const now = () => [file, snap, record].map(read);
-const set = (s) => [file, snap, record].forEach((f, i) => put(f, s[i]));
+const now = () => [file, snap, record, typedFile].map(read);
+const set = (s) => [file, snap, record, typedFile].forEach((f, i) => put(f, s[i] ?? null));
 const loaded = () => collab.hocuspocus.documents.get(name);
 const times = (text, t) => text.split(t).length - 1;
 
@@ -200,19 +202,135 @@ try {
 
   // the start itself killed while it brings back what was typed during a pull
   await gone();
-  const typedFile = snap.replace(/ybin$/, 'typed');
   const typed = Buffer.concat([Buffer.from(`${name}\n`), between[0][1][1]]);
   const pulled = OLD.replace('tail', 'pulled\ntail');
-  set([Buffer.from(pulled), kills[0][1][1], null]);
-  put(typedFile, typed);
-  const starts = killsIn(() => collab.recoverTyped());
+  const start = () => { collab.recoverTyped(); collab.finishSaves(); };
+  const both = pulled.replace('head\n', 'head\nT\n'), later = (s) => s.replace('tail', 'later\ntail');
+  const crashed = [Buffer.from(pulled), kills[0][1][1], null, typed];
+  set(crashed);
+  const starts = killsIn(start);
   for (const [step, state] of starts) {
     set(state);
-    put(typedFile, typed);
-    collab.recoverTyped();
-    collab.finishSaves();
-    eq(disk(), pulled.replace('head\n', 'head\nT\n'), `a start killed before ${step}: the next one adds the typing once`);
+    const again = killsIn(start);
+    eq([disk(), read(record), read(typedFile)], [both, null, null], `a start killed before ${step}: the next one adds the typing once`);
+    for (const [step2, state2] of again) {
+      set(state2);
+      start();
+      eq(disk(), both, `a start killed before ${step}, the next before ${step2}: once`);
+      set(state2);
+      put(file, later(state2[0].toString()));
+      start();
+      eq(disk(), later(both), `a start killed before ${step}, the next before ${step2}, then a change to the file: both`);
+    }
+    set(state);
+    put(file, later(state[0].toString()));
+    start();
+    eq(disk(), later(both), `a start killed before ${step}, then a change to the file: both`);
+    set(state);
+    collab.finishSaves(); // as an older version's typing left behind: the order must not matter to the record
+    start();
+    eq(disk(), both, `a start killed before ${step}: once whichever goes first`);
   }
+  // no room for one of its three files, then a tab, a change to the file, and a start with room
+  const noRoom = (f, fn) => {
+    const { renameSync } = fs, { error } = console;
+    fs.renameSync = (a, b) => { if (b === f) throw Object.assign(new Error('ENOSPC: full'), { code: 'ENOSPC' }); return renameSync(a, b); };
+    console.error = () => {};
+    const back = () => { fs.renameSync = renameSync; console.error = error; };
+    let r; try { r = fn(); } catch (e) { back(); throw e; }
+    if (r?.then) return r.finally(back);
+    back();
+    return r;
+  };
+  for (const [what, f] of [['the file', file], ['the snapshot', snap], ['the record', record]]) {
+    set(crashed);
+    noRoom(f, start);
+    eq(disk(), pulled, `no room for ${what}: the file is as it was`);
+    start();
+    eq(disk(), both, `no room for ${what}: a start with room adds the typing once`);
+    set(crashed);
+    noRoom(f, start);
+    if (f === file) {
+      doc = await noRoom(f, open);
+      eq(disk(), pulled, 'setup: still no room');
+      eq(doc.getText('content').toString(), both, `no room for ${what}: a tab sees the typing`);
+      collab.writeDocToDisk(name, doc);
+      eq(disk(), both, 'and saves it once there is room');
+      await gone();
+    }
+    fs.writeFileSync(file, later(disk()));
+    start();
+    eq(disk(), later(both), `no room for ${what}, then a change to the file: both`);
+  }
+  // a save was cut off as well, before that pull began: its text is not taken for deleted
+  t.insert(t.length, 'end\n');
+  set([between[0][1][0], between[0][1][1], between[0][1][2], Buffer.concat([Buffer.from(`${name}\n`), Y.encodeStateAsUpdate(tab)])]);
+  for (const [step, state] of killsIn(start)) {
+    set(state);
+    start();
+    eq(disk(), t.toString(), `a cut-off save and typing in a pull, killed before ${step}: both`);
+  }
+
+  // finishing a save is itself cut off, with a change to the file to merge
+  set([Buffer.from(`${OLD}outside\n`), ...between[0][1].slice(1)]);
+  const finishing = killsIn(() => collab.finishSaves());
+  for (const [step, state] of finishing) {
+    set(state);
+    collab.finishSaves();
+    doc = await open();
+    eq(doc.getText('content').toString(), `${saved}outside\n`, `finishing a save, killed before ${step}: both are there`);
+    await gone();
+  }
+
+  // what else touches the snapshot of a closed file finishes the save first
+  set(between[0][1]);
+  fs.writeFileSync(file, `${OLD}agent\n`);
+  collab.refreshBranchDocsFromDisk(id, 'main', ['b.tex'], { agent: new Map([['b.tex', OLD]]) });
+  eq((await open()).getText('content').toString(), `${saved}agent\n`, 'a write by the assistant keeps what a cut-off save stored');
+  await gone();
+  set(between[0][1]);
+  check(collab.anchorAt(id, 'main', 'b.tex', 0, 4), 'setup: a comment is placed');
+  eq((await open()).getText('content').toString(), saved, 'so does a comment placed in the file');
+  await gone();
+
+  // a save that failed; then the file got the same text from elsewhere, so no save writes it
+  set([Buffer.from(OLD), kills[0][1][1]]);
+  doc = await open();
+  doc.getText('content').insert(5, 'one\n');
+  noRoom(file, () => { try { collab.writeDocToDisk(name, doc); } catch { /* full */ } });
+  check(read(record), 'setup: a failed save leaves its record');
+  fs.writeFileSync(file, doc.getText('content').toString());
+  collab.refreshBranchDocsFromDisk(id, 'main', ['b.tex']);
+  collab.writeDocToDisk(name, doc);
+  await gone();
+  fs.writeFileSync(file, OLD);
+  collab.finishSaves();
+  eq((await open()).getText('content').toString(), OLD, 'the record of a failed save goes once the file has the text: a restore after it wins');
+
+  // a named pipe in the file's place: reading it would wait for a writer for good
+  const pipe = () => {
+    fs.rmSync(file, { force: true });
+    execFileSync('mkfifo', [file]);
+    const mark = path.join(tmp, `read-${crypto.randomUUID()}`);
+    // a stuck reader is let go after a while, and told of
+    const w = spawn('sh', ['-c', 'sleep 4; [ -p "$0" ] || exit 0; echo > "$0"; : > "$1"', file, mark], { stdio: 'ignore' });
+    return async () => { const ended = w.exitCode === null; w.kill(); await new Promise((r) => setTimeout(r, 50)); return ended && !fs.existsSync(mark); };
+  };
+  doc = loaded();
+  doc.getText('content').insert(0, 'T ');
+  let free = pipe();
+  collab.writeDocToDisk(name, doc);
+  check(await free(), 'a save does not wait for a named pipe');
+  eq(disk(), `T ${OLD}`, 'and puts the file back');
+  await gone();
+  free = pipe();
+  console.error = () => {};
+  let refused; try { await open(); } catch (e) { refused = e; }
+  console.error = err;
+  check(await free(), 'nor does opening the file');
+  check(/not a regular file/.test(refused?.message), 'it is refused');
+  await gone();
+  fs.rmSync(file, { force: true });
 
   // several servers on one volume: a fresh record may be another one's save under way
   await gone();

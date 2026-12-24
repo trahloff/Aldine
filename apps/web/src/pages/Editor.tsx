@@ -218,6 +218,9 @@ const VISITOR_REFUSES = new Set(['stop-on-error', 'manual-commits']);
 /** Palette commands a guest (no account) is refused, with the engine and remote ones: no typesetting, nothing an account has. */
 const GUEST_REFUSES = new Set([...VISITOR_REFUSES, 'ask-decision', 'typeset', 'typeset-clean', 'typeset-open-document', 'typeset-main-document', 'make-copy', 'connect-claude', 'format-document', 'newbranch']);
 
+/** The server's code for a project it is not done with after a hard stop, and how often it is asked again. */
+const PROJECT_SHUT = 'project-shut';
+const SHUT_RETRY_MS = 5000;
 /** The card over the editor when the session ends while it is open. */
 const SESSION_ENDED: ProjectLoadError = { reason: 'signed-out', message: 'Sign in required', status: 401 };
 
@@ -261,6 +264,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // panel can say where the compiler choice came from.
   const imported = (useLocation().state as { import?: ImportedProject['import'] } | null)?.import;
   const toast = useToast();
+  const dismissToast = useToastDismiss();
   const dialogs = useDialogs();
 
   useEffect(() => { if (id) safeSession.set(HOME_OPENED_KEY, id); }, [id]);
@@ -826,7 +830,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       // A project still on screen is one this page showed before, or this one
       // after its session ended.
       const showInPlace = (reason: ProjectLoadError['reason']) => { setProject(null); setLoadError({ reason, message: err.message, status, ...(linkProblem ? { linkProblem } : {}) }); };
-      if (status === 0 || status >= 500) {
+      if (err.code === PROJECT_SHUT && !open) {
+        showInPlace('shut');
+      } else if (status === 0 || status >= 500) {
         if (open) toast(`Could not refresh the project: ${err.message}`, 'error');
         else showInPlace('unreachable');
       } else if (status === 403 && !open) {
@@ -844,6 +850,27 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       return null;
     }
   }, [id, linkProblem, giveUp, otherAccount]);
+
+  useEffect(() => {
+    if (loadError?.reason !== 'shut') return;
+    const t = setTimeout(() => setLoadTry((n) => n + 1), SHUT_RETRY_MS);
+    return () => clearTimeout(t);
+  }, [loadError]);
+  // The same in a tab that was open when the server stopped: its document
+  // stays unconnected, and only the project route says why.
+  const waiting = !!sync && !sync.state.connected && !sessionEnded;
+  useEffect(() => {
+    if (!waiting) return;
+    let over = false;
+    const t = setInterval(() => {
+      api.getProject(id).catch((err) => {
+        if (over || !(err instanceof ApiError) || err.code !== PROJECT_SHUT) return;
+        clearInterval(t);
+        toast(err.message, 'info', { key: PROJECT_SHUT, sticky: true });
+      });
+    }, SHUT_RETRY_MS);
+    return () => { over = true; clearInterval(t); dismissToast(PROJECT_SHUT); };
+  }, [waiting, id, toast, dismissToast]);
 
   // The collab server refused the open document. The project route says
   // why: access taken away, or the project gone. Anything else (a network
@@ -1382,7 +1409,6 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   }, [agentPresent, agentStartedAt, id, branch, authEnabled, toast, bumpHistory, openAgentReview, recordSeen, tellsOfAssistant]);
   // The prompt and the dialog describe one branch's commits: neither may
   // outlive the page or the branch, or Review and Revert act on another.
-  const dismissToast = useToastDismiss();
   useEffect(() => () => {
     reviewGen.current++;
     if (agentEndTimer.current) { clearTimeout(agentEndTimer.current); agentEndTimer.current = null; }
