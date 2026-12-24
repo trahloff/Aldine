@@ -86,6 +86,16 @@ for (const [how, typesets, gone, named] of [['same', 3, [place], []], ['source',
   eq([new Set(asked.slice(1).map((a) => a.projectDir)).size, asked.every((a) => a.sourceDateEpoch > 0)], [1, true], 'copies that are compared are typeset in one folder, at one date');
 }
 
+// ---- a file too large to look at does not stop the export
+mode = 'same';
+const { CLEAN_LIMITS } = await import('../src/hiddentext.ts');
+CLEAN_LIMITS.bytes = 1000;
+const wide = await store.createProject('Wide', { 'main.tex': '\\documentclass{article}\n\\begin{document}\n\\input{table}% gone\n\\end{document}\n', 'table.tex': '1 & 2 \\\\ % kept\n'.repeat(100) });
+const w = startSubmission(wide.id, 'main', {}, 'someone');
+await w.done;
+eq([w.state, w.summary?.tooLarge, w.summary?.comments], ['done', ['table.tex'], 1], 'it stays as it is and is named');
+eq(unzip(fs.readFileSync(path.join(store.branchDir(wide.id, 'main'), w.rel)))['table.tex'].toString().includes('% kept'), true, 'and is in the ZIP');
+
 compiler.close();
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('submission export: ok');

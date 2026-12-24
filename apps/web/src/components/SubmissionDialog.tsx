@@ -119,7 +119,7 @@ export default function SubmissionDialog({ projectId, branch, onClose }: Props) 
           {!!result.maybeUnprinted?.length && (
             <details className="submission__omitted" open data-testid="submission-maybe-unprinted">
               <summary>Check this text: the PDF may not show it, but the ZIP has it</summary>
-              <p className="modal__sub">The publisher can read this text in the source. Aldine could not prove that the PDF is the same without it, so it did not remove it:</p>
+              <p className="modal__sub">The publisher can read this text in the source. Aldine could not prove that the paper stays the same without it, so it did not remove it:</p>
               <ul>{byCommand(result.maybeUnprinted).map((p) => <li key={p}>{p}</li>)}</ul>
             </details>
           )}
@@ -133,6 +133,11 @@ export default function SubmissionDialog({ projectId, branch, onClose }: Props) 
           {result.imagesTooLarge.length > 0 && (
             <p className="modal__sub" data-testid="submission-too-large">
               Too large to shrink here, kept as {result.imagesTooLarge.length === 1 ? 'it was' : 'they were'}: {result.imagesTooLarge.map((f, i) => <span key={f}>{i ? ', ' : ''}<code>{f}</code></span>)}.
+            </p>
+          )}
+          {!!result.tooLarge?.length && (
+            <p className="modal__sub" data-testid="submission-not-looked-at">
+              Not looked at because of {result.tooLarge.length === 1 ? 'its' : 'their'} size, kept as {result.tooLarge.length === 1 ? 'it was' : 'they were'}: {result.tooLarge.map((f, i) => <span key={f}>{i ? ', ' : ''}<code>{f}</code></span>)}. Check {result.tooLarge.length === 1 ? 'this file' : 'these files'} yourself.
             </p>
           )}
           {result.uncleaned.length > 0 && (

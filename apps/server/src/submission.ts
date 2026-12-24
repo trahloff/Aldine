@@ -49,6 +49,8 @@ export interface SubmissionSummary {
   /** Text files in the ZIP that were not cleaned: packages, bibliographies,
    *  code and data the paper prints or reads, where % may mean something else. */
   uncleaned: string[];
+  /** Text files in the ZIP that are too large to be looked at, as they were. */
+  tooLarge: string[];
   comments: number;
   /** \iffalse and comment-environment blocks. */
   blocks: number;
@@ -166,10 +168,10 @@ const MAX_PROOFS = 5;
  * the files and says whether the PDF is still the one with all the text,
  * byte for byte. All of it is tried at once; when the PDF changes, each half is tried, a command's uses staying together as long
  * as possible. Whatever is taken out went through such a typeset as a whole;
- * the rest stays and is named.
+ * the rest stays and is named, as is what is `fixed` from the start.
  */
 export async function takeOutUnprinted(files: Record<string, Buffer>, hidden: HiddenText[], same: (files: Record<string, Buffer>, run: number) => Promise<boolean>): Promise<{ files: Record<string, Buffer>; removed: HiddenText[]; kept: HiddenText[]; runs: number }> {
-  const sorted = [...hidden].sort((a, b) => (a.group < b.group ? -1 : a.group > b.group ? 1 : 0));
+  const sorted = hidden.filter((h) => !h.fixed).sort((a, b) => (a.group < b.group ? -1 : a.group > b.group ? 1 : 0));
   let result = files;
   let removed: HiddenText[] = [];
   let runs = 0;

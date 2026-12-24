@@ -91,7 +91,32 @@ const CASES = [
   ['skip glue',OFF,'A\\hskip 3pt\\own{SECRET}plus REAL b\\vspace{1em}\\own{SECRET}\n\nc'],
   ['begin of env',OFF,'\\begin{center}\\own{SECRET}\nREAL\\end{center}\\begin{itemize}\\own{SECRET}\\item REAL\\end{itemize}'],
   ['align','\\usepackage{amsmath}'+OFF,'\\begin{align}a&=\\own{SECRET}b\\\\\\own{SECRET}[c]&=d REAL\\end{align}'],
+  ['set off in a later file',D+'\\dntrue\\input{settings}','A \\own{SECRET note} REAL b',{'settings.tex':'\\dnfalse\n'}],
+  ['set off in a later package',D+'\\dntrue\\usepackage{fin}','A \\own{SECRET note} REAL b',{'fin.sty':'\\dnfalse\n'}],
+  ['two switches, one on','\\newif\\ifdn\\newif\\ifrev\\dntrue\\newcommand{\\own}[1]{\\ifdn\\ifrev#1\\fi\\fi}','A \\own{SECRET note} REAL b'],
+  ['own package with an option','\\usepackage{labnotes}','A \\own{SECRET note} REAL b',{'labnotes.sty':'\\ProvidesPackage{labnotes}\\newif\\ifdn\\DeclareOption{show}{\\dntrue}\\ProcessOptions\\relax\n\\newcommand{\\own}[1]{\\ifdn#1\\fi}\n'}],
+  ['switch let to iffalse',D+'\\dntrue\\let\\ifdn\\iffalse','A \\own{SECRET note} REAL b'],
+  ['switch in the preamble too',OFF+'\\ifdn\\newcommand{\\tea}{x}\\else\\newcommand{\\tea}{REAL}\\fi','\\tea{} \\own{SECRET note} b'],
   ['bib/cite optional',OFF,'x \\cite\\own{SECRET}[p. 3]{k} REAL'],
+];
+
+// Code for another engine or output: a PDF from this engine says nothing about it, so the paper must typeset to the same bytes in the other one as well.
+const XE = '\\ifdefined\\XeTeXversion';
+const TEA = '\\newcommand{\\tea}{Tee}\\else\\newcommand{\\tea}{Tea}\\fi';
+const ENGINES = [
+  ['XeTeXversion', XE + TEA, '\\tea{} is hot. ' + XE + ' Xe text\\else pdf text\\fi'],
+  ['undefined test', '\\ifx\\XeTeXversion\\undefined\\newcommand{\\tea}{Tea}\\else\\newcommand{\\tea}{Tee}\\fi', '\\tea'],
+  ['pdfoutput number', '\\newif\\ifpdf\\ifx\\pdfoutput\\undefined\\pdffalse\\else\\ifnum\\pdfoutput>0 \\pdftrue\\fi\\fi', '\\ifpdf pdf text\\else other text\\fi'],
+  ['own switch set by a test', '\\newif\\ifweb' + XE + '\\webtrue\\fi', '\\ifweb Xe text\\else pdf text\\fi'],
+  ['switch set by that switch', '\\newif\\ifweb\\newif\\ifrich' + XE + '\\webtrue\\fi\\ifweb\\richtrue\\fi', '\\ifrich Xe text\\else pdf text\\fi'],
+  ['switch set through a command', '\\newif\\ifweb\\newcommand{\\goweb}{\\webtrue}' + XE + '\\goweb\\fi', '\\ifweb Xe text\\fi b'],
+  ['switch set in a file of one engine', '\\newif\\ifweb' + XE + '\\input{xe}\\fi', '\\ifweb Xe text\\fi b', { 'xe.tex': '\\webtrue\n' }],
+  ['command defined by a test', XE + '\\newcommand{\\own}[1]{#1}\\else\\newcommand{\\own}[1]{}\\fi', '\\own{Xe text} b'],
+  ['command that holds a test', '\\newcommand{\\own}[1]{' + XE + '#1\\fi}\\newcommand{\\more}[1]{\\own{#1}}', '\\own{Xe text} \\more{Xe words} b'],
+  ['note behind a test', '\\newif\\ifdn\\dntrue\\newcommand{\\loud}[1]{\\ifdefined\\relax#1\\fi}', XE + '\\loud{Xe text}\\ifdn Xe words\\fi\\fi b'],
+  ['etoolbox ifdef', '\\usepackage{etoolbox}\\ifdef{\\XeTeXversion}{\\newcommand{\\tea}{Tee}}{\\newcommand{\\tea}{Tea}}', '\\tea \\ifdef{\\XeTeXversion}{Xe text}{pdf text}'],
+  ['toggle', '\\usepackage{etoolbox}\\newtoggle{web}' + XE + '\\toggletrue{web}\\fi', '\\iftoggle{web}{Xe text}{pdf text}'],
+  ['iftex', '\\usepackage{iftex}\\ifxetex' + TEA, '\\tea \\ifXeTeX Xe text\\else pdf text\\fi'],
 ];
 
 /** One case: what the export would hand out, and what it says about it. */
@@ -132,10 +157,34 @@ try {
       const r = await run(`e${engine}`, paper(`${OFF}`, 'REAL \\own{SECRET} \\ifdn SECRET \\else REAL\\fi'), engine);
       if (!r.failed) check(!SECRET.test(r.body), `${engine}: the PDF is the same each time, so the text goes`);
     }
+    const other = works('xelatex', '--version');
+    for (const [n, pre, body, more] of ENGINES) {
+      const files = paper(pre, body, more);
+      const { cleaned, hidden } = cleanFiles(files, Object.keys(files), '.');
+      const all = await typeset('en', cleaned);
+      check(all, `${n}: the paper typesets`);
+      const r = await takeOutUnprinted(cleaned, hidden, async (without) => !!(await typeset('en', without))?.equals(all));
+      eq(r.files['main.tex'].toString(), cleaned['main.tex'].toString(), `${n}: nothing goes`);
+      if (!other) continue;
+      const before = await typeset('en', cleaned, '-pdfxe');
+      check(before, `${n}: the paper typesets in the other engine`);
+      check((await typeset('en', r.files, '-pdfxe'))?.equals(before), `${n}: the ZIP typesets there to the same PDF`);
+    }
     // several commands, of which some print: what is silent goes, what is not is named
     const r = await run('mixed', paper(`${D}\\newcommand{\\loud}[1]{\\ifdefined\\relax#1\\fi}\\newcommand{\\quiet}[1]{}`, 'A \\own{SECRET}\\quiet{SECRET} \\loud{REAL} \\ifdn SECRET\\else REAL\\fi'));
     check(!SECRET.test(r.body) && r.kept.every((h) => ['\\loud', '\\ifdn'].includes(h.command)), 'mixed: only what prints stays');
   }
+
+  // ---- code for another engine, and code that loads or defines, is never tried
+  for (const [n, pre, body, more] of ENGINES) {
+    const files = paper(pre, body, more);
+    eq(cleanFiles(files, Object.keys(files), '.').hidden.filter((h) => !h.fixed), [], `${n}: nothing to try`);
+  }
+  const offered = (pre, body, more) => { const f = paper(pre, body, more); const r = cleanFiles(f, Object.keys(f), '.'); return r.hidden.map((h) => `${h.fixed ? 'named' : 'tried'} ${r.cleaned[h.file].subarray(h.start, h.end)}`); };
+  eq(offered(OFF + '\\ifdn\\usepackage{a}\\else\\usepackage{b}\\fi\\input{set}', 'x', { 'set.tex': '\\ifdn\\geometry{a5paper, landscape}\\fi' }), [], 'a branch before the document is code');
+  eq(offered(OFF, '\\ifdn a note \\setlength{\\parindent}{1em}\\fi \\ifdn a \\newcommand{\\x}{y}\\fi \\ifdn b c\\newline\\fi'), ['named  a note \\setlength{\\parindent}{1em}', 'named  a \\newcommand{\\x}{y}', 'tried  b c\\newline'], 'a branch that sets or defines is named, not tried');
+  eq(offered(OFF + '\\providecommand{\\SetUpList}[1]{}\\SetUpList{names=short, dates=long}\\title{Tea \\own{a b}}', 'x'), ['named names=short, dates=long', 'tried a b'], 'nor a call before the document that a definition of the paper turns off');
+  eq(offered('', '\\ifdefined\\DRAFT a b\\else c d\\fi \\ifx\\a\\b e f\\fi \\ifdraft{g h}{i j}'), [], 'nor one on a test that is not the paper’s own switch');
 
   // ---- where a place is
   const crlf = cleanFiles(paper('\\newif\\ifdn % x\r\n% gone\r\n\\newcommand{\\own}[1]{\\ifdn#1\\fi}\r', '\r\n% gone\r\né \\own{SECRET}\r\n\\ifdn SECRET\r\n\\fi\r'), ['main.tex'], '.');
@@ -149,7 +198,7 @@ try {
   const ON = '\\newif\\ifdn\\dntrue\n\\newcommand{\\own}[1]{\\ifdn#1\\fi}\n';
   eq(places(ON, '\\own{a b} \\ifdn c d\\fi'), [], 'notes that are on are in the PDF: nothing to look for, and no typeset');
   eq(places(ON, '\\ifdn a\\else b c\\fi'), ['\\ifdn 6'], 'but what the switch leaves out is');
-  eq(places(`${ON}\\dnfalse`, '\\own{a b} \\ifdn c\\else d\\fi').length, 2, 'the last word counts');
+  eq(places(`${ON}\\dnfalse`, '\\own{a b} \\ifdn c\\else d\\fi').length, 3, 'set both ways: unsure, so all of it is tried');
   for (const [how, pre] of Object.entries({ macro: '\\newcommand{\\x}{\\dnfalse}', conditional: '\\ifdefined\\D\\dnfalse\\fi', 'by name': '\\setbool{dn}{false}' })) {
     eq(places(ON + pre, '\\own{a b}').length, 1, `set in another way (${how}): not taken for on`);
   }
@@ -182,6 +231,10 @@ try {
     'nested uses': ['\\newcommand{\\own}[1]{}', `${'\\own{'.repeat(5000)}x${'}'.repeat(5000)}`],
     'nested conditionals': ['\\newif\\ifq', `${'\\ifq a '.repeat(5000)}x${'\\fi '.repeat(5000)}`],
     'many conditionals in one definition': [`\\newif\\ifq\\newcommand{\\own}[1]{${'\\ifdefined\\D a\\else b\\fi '.repeat(2000)}#1}`, '\\own{x y}'],
+    'empty begins': ['\\newcommand{\\own}[1]{}', `\\own{${'\\begin{}'.repeat(5000)}x!}`],
+    'one engine test after another': [lines(3000, (i) => `\\newif\\ifq${nm(i)}\\ifq${nm(i + 1)}\\q${nm(i)}true\\fi`) + '\\newif\\ifq' + nm(3000) + '\\ifdefined\\XeTeXversion\\q' + nm(3000) + 'true\\fi', lines(3000, (i) => `\\ifq${nm(i)} a b\\fi`)],
+    'many engine tests': ['\\newcommand{\\own}[1]{}', lines(10000, () => '\\ifdefined\\XeTeXversion a\\fi \\own{b c}')],
+    'nested engine tests': ['', `${'\\ifdefined\\XeTeXversion a '.repeat(5000)}x${'\\fi '.repeat(5000)}`],
     'open brackets': ['\\newcommand{\\own}[2][]{}', '\\own['.repeat(20000)],
   };
   for (const [n, [pre, body]] of Object.entries(SLOW)) {
@@ -192,6 +245,9 @@ try {
     if (process.env.TIMES) console.log(n, Date.now() - started, 'ms', r.hidden.length);
     withoutTexts(r.cleaned, r.hidden);
   }
+  const table = Buffer.from('\\draw (0.1,0.2) -- (0.3,0.4);\n'.repeat(1e6));
+  const large = await cleanInWorker({ ...paper(OFF, '\\own{SECRET} % x'), 'table.tex': table, 'points.csv': table }, ['main.tex', 'points.csv', 'table.tex'], '.');
+  eq([large.stats.tooLarge, large.stats.comments, large.hidden.length, large.cleaned['table.tex'].equals(table)], [['points.csv', 'table.tex'], 1, 1, true], 'very large files stay as they are and are named; the paper is cleaned');
   const ms = CLEAN_LIMITS.ms;
   CLEAN_LIMITS.ms = 1;
   const stopped = await cleanInWorker(paper(...SLOW.notes), ['main.tex'], '.').then(() => null, (err) => err);

@@ -633,6 +633,8 @@ export interface SubmissionExport extends SubmissionJob {
   /** Text taken out because the PDF is the same without it, and text still in the ZIP that the PDF may not show. */
   unprinted?: SourcePlace[];
   maybeUnprinted?: SourcePlace[];
+  /** Text files too large to be looked at, in the ZIP as they were. */
+  tooLarge?: string[];
   imagesStripped: number;
   imagesShrunk: number;
   bbl: string | null;
