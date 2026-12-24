@@ -1095,7 +1095,7 @@ test.describe('invitations', () => {
     await expect(bPage.getByTestId('auth-email')).toHaveValue(bEmail);
     await expect(bPage.getByTestId('auth-info')).toContainText(`Olive Owner invited ${bEmail} to a project.`);
     // a new account confirms its address first, and the page says so before anyone signs up
-    await expect(bPage.getByTestId('auth-info')).toContainText('a confirmation email follows, and its link brings you back here');
+    await expect(bPage.getByTestId('auth-info')).toContainText('New here? Create an account with it first.');
     await expect(bPage.locator('body')).not.toContainText(name);
     // signing in and creating an account are offered side by side, and the
     // notice of who invited them stays when they pick sign-up
@@ -1108,7 +1108,7 @@ test.describe('invitations', () => {
     await bPage.getByTestId('auth-submit').click();
     await expect(bPage.getByTestId('invite-unconfirmed')).toBeVisible();
     await expect(bPage.getByTestId('invite-unconfirmed')).not.toContainText(name);
-    await expect(bPage.getByTestId('invite-unconfirmed-text')).toContainText('Open the link in the confirmation email: it brings you back here to accept.');
+    await expect(bPage.getByTestId('invite-unconfirmed-text')).toContainText('That is your address, but it isn’t confirmed yet.');
     expect((await b.request.get(`/api/projects/${proj.id}`)).status()).toBe(403);
     // the confirmation link leads back to this invitation, which it then answers
     const confirmLink = await confirmationLink(b.request, bEmail);
@@ -2158,7 +2158,7 @@ test.describe('view-only sharing', () => {
 
     const rp = await reader.newPage();
     await rp.goto(`/p/${proj.id}`);
-    await expect(rp.getByTestId('view-only-note')).toContainText('You can review this project: comment on it and suggest changes. To edit it, ask Olive Owner for edit access.');
+    await expect(rp.getByTestId('view-only-note')).toContainText('You can review this project: comment on it and suggest changes. Select words in the text or in the PDF, then choose Comment. To edit the text, ask Olive Owner for edit access.');
     await expect(rp.locator('.cm-content')).toContainText('READER-TEXT');
     await expect(rp.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true');
     await rp.locator('.cm-content').click();

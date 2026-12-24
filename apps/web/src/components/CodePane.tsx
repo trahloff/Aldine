@@ -114,6 +114,9 @@ export interface CommentJump { /** Shows the text and leaves the keyboard where 
 /** A line, or what finds it in the text at the moment of the jump. */
 export type LineTarget = number | ((text: string) => { line: number; /** Where on it the caret goes, as an offset in the text; its start without. */ at?: number });
 
+type PassageFind = (text: string) => { from: number; to: number } | null;
+type PassageDone = (anchor: Anchor | null) => void;
+
 export interface CodePaneHandle {
   /** Deferred until the collab doc has synced: a fresh pane holds an empty
    *  document until then, and line N of nothing is line 1. */
@@ -124,6 +127,9 @@ export interface CodePaneHandle {
   selectRange(from: number, to: number, opts: RangeOptions): void;
   /** Select a comment's text, or say why it has no place; deferred like gotoLine. */
   selectComment(anchor: Anchor, jump: CommentJump): void;
+  /** Selects the range `find` names in the text and hands it over as a comment on it is
+   *  stored; null when it names none. Deferred like gotoLine; the keyboard stays where it is. */
+  selectPassage(find: PassageFind, done: PassageDone): void;
   insertAtCursor(text: string): void;
   /** Replaces the selection with what `make` returns for the text before and after it on its lines; false in a read-only editor. */
   insertBesideCaret(make: (lineBefore: string, lineAfter: string, doc: string) => string): boolean;
@@ -379,6 +385,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     | { kind: 'line'; line: LineTarget; opts: GotoOptions }
     | { kind: 'range'; from: number; to: number; opts: RangeOptions }
     | { kind: 'comment'; anchor: Anchor; jump: CommentJump }
+    | { kind: 'passage'; find: PassageFind; done: PassageDone }
     | null
   >(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -404,6 +411,26 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     view.dispatch({ selection: { anchor: at.from, head: at.to }, effects: jumpEffects(at.from), annotations: arrival.of(true) });
     if (!jump.keepFocus) view.focus();
     jump.onPlaced(view.state.doc.lineAt(at.from).number);
+  };
+
+  const anchorOf = (view: EditorView, from: number, to: number): Anchor => {
+    const ytext = ytextRef.current;
+    return { ...makeAnchor(view.state.doc.toString(), from, to), ...(ytext ? charIds(ytext, from, to) : {}) };
+  };
+
+  /** One jump waits for the text at a time; a passage that gives way is answered, as its caller waits for it. */
+  const queueGoto = (next: typeof pendingGoto.current) => {
+    const last = pendingGoto.current;
+    pendingGoto.current = next;
+    if (last?.kind === 'passage') last.done(null);
+  };
+
+  const applyPassage = (view: EditorView, find: PassageFind, done: PassageDone) => {
+    const at = find(view.state.doc.toString());
+    if (!at || at.to <= at.from) { done(null); return; }
+    // the caret alone: a passage left selected here would be what the next Comment takes, unseen beside a PDF on its own
+    view.dispatch({ selection: { anchor: at.from }, effects: jumpEffects(at.from), annotations: arrival.of(true) });
+    done(anchorOf(view, at.from, at.to));
   };
 
   const placing = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -478,18 +505,23 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       const view = viewRef.current;
       // Before the view exists (handle is live from the first commit, the
       // view from the mount effect) or before the doc has synced: queue it.
-      if (!view || !syncedRef.current) { pendingGoto.current = { kind: 'line', line, opts }; return; }
+      if (!view || !syncedRef.current) { queueGoto({ kind: 'line', line, opts }); return; }
       applyGoto(view, line, opts);
     },
     selectRange(from: number, to: number, opts: RangeOptions) {
       const view = viewRef.current;
-      if (!view || !syncedRef.current) { pendingGoto.current = { kind: 'range', from, to, opts }; return; }
+      if (!view || !syncedRef.current) { queueGoto({ kind: 'range', from, to, opts }); return; }
       applyRange(view, from, to, opts);
     },
     selectComment(anchor: Anchor, jump: CommentJump) {
       const view = viewRef.current;
-      if (!view || !syncedRef.current) { pendingGoto.current = { kind: 'comment', anchor, jump }; return; }
+      if (!view || !syncedRef.current) { queueGoto({ kind: 'comment', anchor, jump }); return; }
       applyComment(view, anchor, jump);
+    },
+    selectPassage(find: PassageFind, done: PassageDone) {
+      const view = viewRef.current;
+      if (!view || !syncedRef.current) { queueGoto({ kind: 'passage', find, done }); return; }
+      applyPassage(view, find, done);
     },
     insertAtCursor(text: string) {
       const view = viewRef.current;
@@ -544,8 +576,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       if (!view) return null;
       const sel = view.state.selection.main;
       if (sel.empty) return null;
-      const ytext = ytextRef.current;
-      return { ...makeAnchor(view.state.doc.toString(), sel.from, sel.to), ...(ytext ? charIds(ytext, sel.from, sel.to) : {}) };
+      return anchorOf(view, sel.from, sel.to);
     },
     setCommentRanges(ranges) {
       lastCommentRanges.current = ranges; // remember for a re-apply once the doc syncs
@@ -959,6 +990,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       if (goto?.kind === 'line') applyGoto(view, goto.line, goto.opts);
       else if (goto?.kind === 'range') applyRange(view, goto.from, goto.to, goto.opts);
       else if (goto?.kind === 'comment') applyComment(view, goto.anchor, goto.jump);
+      else if (goto?.kind === 'passage') applyPassage(view, goto.find, goto.done);
       else if (back) {
         const s = clampSpot(back, view.state.doc.length);
         view.dispatch({ selection: spotSelection(s), effects: spotScroll(s) });
@@ -1055,7 +1087,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       ytextRef.current = null;
       if (outlineTimer) clearTimeout(outlineTimer);
       if (flashTimer.current) { clearTimeout(flashTimer.current); flashTimer.current = null; }
-      pendingGoto.current = null;
+      queueGoto(null);
       document.removeEventListener('visibilitychange', keepSpot);
       undoManager.off('stack-item-popped', onPopped);
       pendingEdits.current = [];

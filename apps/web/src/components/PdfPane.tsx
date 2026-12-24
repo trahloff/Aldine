@@ -4,7 +4,8 @@ import { pagesAt, pagesOnScreen, scrollTopForPage, scrollToSpot, spotAt, type Pa
 import { cMapUrl, pdfjs } from '../util/pdfjs';
 import { linkText, pageLinks, rectToBox, resolveDest, toPage, type DestTarget, type PageBox } from '../util/pdfLinks';
 import { findCount, findMatches, findPattern, pageText, type Match, type PageText } from '../util/pdfFind';
-import { bindSelection, markHits, unbindSelection, type TextSpans } from '../util/pdfText';
+import { bindSelection, markHits, linesOf, passageOf, unbindSelection, type TextSpans } from '../util/pdfText';
+import type { Passage } from '../util/pdfPassage';
 import { clampZoom, PDF_ZOOM_RANGE, PDF_ZOOM_STEPS, wheelZoom } from '../util/filePreview';
 import { outputFileName } from '../util/outputFiles';
 import PdfFindBar from './PdfFindBar';
@@ -27,6 +28,19 @@ export interface PdfPaneHandle {
   sourceAtView(): boolean;
   /** Opens Find over the pages, its field focused. */
   openFind(): void;
+  /** The text selected in the pages, and where it starts in PDF points; null
+   *  once something was selected or clicked elsewhere in the project's text. */
+  selected(): PdfSelection | null;
+  /** The selection has its comment: the next one needs words selected again. */
+  clearSelected(): void;
+}
+
+export interface PdfSelection extends Passage {
+  page: number;
+  x: number;
+  y: number;
+  /** The middle of the lines it covers (the first, one between, the last), where SyncTeX knows the paragraph best. */
+  inside: { page: number; x: number; y: number }[];
 }
 
 /** What fitting the first page asks of the zoom: `scale` is its size at zoom 1
@@ -610,7 +624,53 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
     closeOutlineAfterNavigation();
   };
 
+  // Kept while a menu or a button is used: on a touch screen the first tap
+  // elsewhere already takes the browser's own selection away.
+  const selection = useRef<PdfSelection | null>(null);
+  useEffect(() => {
+    const read = () => {
+      const sel = document.getSelection(), inner = innerRef.current;
+      if (!sel?.rangeCount || sel.isCollapsed || !inner?.contains(sel.anchorNode) || !inner.contains(sel.focusNode)) return;
+      const range = sel.getRangeAt(0);
+      const spot = (x: number, y: number) => {
+        const at = pageInfo.current.findIndex(({ el }) => { const b = el.getBoundingClientRect(); return y >= b.top && y < b.bottom; });
+        if (at < 0) return null;
+        const box = pageInfo.current[at].el.getBoundingClientRect(), scale = box.height / pageInfo.current[at].view.height;
+        return { page: at + 1, x: (x - box.left) / scale, y: (y - box.top) / scale };
+      };
+      const rect = [...range.getClientRects()].find((r) => r.width > 0 && r.height > 0);
+      const start = rect && spot(rect.left + 1, rect.top + rect.height / 2);
+      if (!start) return;
+      const passage = passageOf(inner, range);
+      if (!passage.text.trim()) return;
+      const lines = linesOf(inner, range), inside = [...new Set([0, lines.length >> 1, lines.length - 1])].flatMap((i) => {
+        const l = lines[i], at = l && spot((l.left + l.right) / 2, (l.top + l.bottom) / 2);
+        return at ? [at] : [];
+      });
+      selection.current = { ...passage, ...start, inside };
+    };
+    const forget = (e: Event) => {
+      if (e.target instanceof Element && e.target.closest('.pdf-pane, .cm-editor')) selection.current = null;
+    };
+    document.addEventListener('selectionchange', read);
+    document.addEventListener('pointerdown', forget, true);
+    document.addEventListener('focusin', forget);
+    return () => {
+      document.removeEventListener('selectionchange', read);
+      document.removeEventListener('pointerdown', forget, true);
+      document.removeEventListener('focusin', forget);
+    };
+  }, []);
+  useEffect(() => { selection.current = null; }, [branch, shownDocument]);
+
   useImperativeHandle(ref, () => ({
+    selected: () => selection.current,
+    clearSelected() {
+      selection.current = null;
+      // Firefox keeps it while a text field has the focus, and would report it again
+      const sel = document.getSelection();
+      if (innerRef.current?.contains(sel?.anchorNode ?? null)) sel?.removeAllRanges();
+    },
     showForward(page, y, h = 12) {
       const info = pageInfo.current[page - 1];
       const scroller = scrollRef.current;

@@ -19,11 +19,12 @@ import type { FormatState } from '../editor/visual/commands';
 import { setVisualEngine, setVisualFiles } from '../editor/visual/context';
 import { closeParkedDocs, forgetUnsent, hasUnsentDocs, setDocAccount, unsentTexts } from '../editor/docCache';
 import { useUnsentDocs } from '../editor/unsentDocs';
-import PdfPane, { PdfPaneHandle, type PdfFit } from '../components/PdfPane';
+import PdfPane, { PdfPaneHandle, type PdfFit, type PdfSelection } from '../components/PdfPane';
 import FilePreview from '../components/FilePreview';
 import { nextZoom, PDF_ZOOM_RANGE, PDF_ZOOM_STEPS, previewKind, unsavedEditsFile, zoomKeys } from '../util/filePreview';
 import PdfPageNav from '../components/PdfPageNav';
 import { createPdfPagesStore } from '../util/pdfPages';
+import { findPassage, placePassage, type Placed, type Spot } from '../util/pdfPassage';
 import BranchMenu from '../components/BranchMenu';
 import HistoryPanel from '../components/HistoryPanel';
 import ReviewPanel, { LOST } from '../components/ReviewPanel';
@@ -452,7 +453,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const [changesOpen, setChangesOpen] = useState(false);
   /** The response letter just written: the Revision panel opens on it. */
   const [newLetter, setNewLetter] = useState<string | null>(null);
-  const { authEnabled, user, admin, setUser, guest, setGuest, mcpSync, mcpEnabled, runner, tourOn } = useAuth();
+  const { authEnabled, user, admin, setUser, guest, setGuest, mcpSync, mcpEnabled, runner, tourOn, sendsEmail, publicUrl } = useAuth();
   // A guest (no account, here on a share link) never typesets: they see
   // the PDF the others typeset. A ref, for the typeset callbacks.
   const asGuest = authEnabled && !user && guest?.projectId === id;
@@ -1923,11 +1924,14 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   }), [comments, livePlaces, activeFile, branch]);
   useEffect(() => { if (tab === 'review') void loadComments(); }, [tab, loadComments]);
 
+  const commentOnPdfRef = useRef<(sel: PdfSelection) => Promise<void>>(async () => {});
   const startComment = useCallback(() => {
     if (!activeFile || project?.readOnly) return;
     if (authEnabled && project?.role === 'view') { toast('You can view this project, not comment on it. Ask its owner for review access.', 'info'); return; }
+    const inPdf = pdfRef.current?.selected();
+    if (inPdf) { void commentOnPdfRef.current(inPdf); return; }
     const sel = codeRef.current?.getSelection();
-    if (!sel) { toast('Select some text to comment on first.', 'info'); return; }
+    if (!sel) { toast('Select the words you want to comment on, in the text or in the PDF. Then choose Comment again.', 'info'); return; }
     setComposing(sel);
   }, [activeFile, project?.readOnly, project?.role, authEnabled, toast]);
 
@@ -1954,6 +1958,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     commentDrafts.current.delete(draftKey);
     setComposing(null);
     setTab('review');
+    // Without the list on screen nothing else shows that the comment was taken.
+    if (sidebarNow.current.hidden) toast('Comment added. Everyone in this project can see it.', 'ok', { label: 'Show', testId: 'comment-added-show', onClick: () => setSidebar(false) });
     await loadComments();
     bumpComments();
   }, [composing, id, branch, activeFile, draftKey, identity, loadComments, bumpComments, toast]);
@@ -2130,8 +2136,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (!c) { toast('That comment is no longer on this branch: it was deleted, or its branch is gone.', 'info'); return; }
     setLinkedComment(c.id);
     openCommentInReview(c.id);
-    // On a phone the text would cover the card, which is what a link to a decision is for.
-    if (c.decision && window.matchMedia(PHONE).matches) return;
+    // On a phone the text would cover the card, which is what the link is for.
+    if (window.matchMedia(PHONE).matches) return;
     revealComment(c, true);
   }, [commentsLoad, comments, files.length, filesFor]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -2389,26 +2395,91 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const compileIdRef = useRef<number | undefined>(undefined);
   compileIdRef.current = compile.result?.compileId;
 
+  /** The source file and line a spot of the PDF was typeset from; null when
+   *  SyncTeX names none, `file` null when it names one outside the project
+   *  (the .bbl of a bibliography, a package). */
+  const sourceAt = useCallback(async (page: number, x: number, y: number) => {
+    const res = await api.synctex(id, branch, { direction: 'inverse', page, x, y, compileId: compileIdRef.current, rootFile: docRef.current ?? undefined });
+    const rec = res.records?.find((r) => r.input || r.line != null);
+    if (!rec?.input) return null;
+    // Older compilers return the path as TeX opened it (…/paper/./ch1.tex);
+    // collapse "/./" segments or the suffix match below never fires and the
+    // jump lands in the wrong (still-open) file.
+    const file = String(rec.input || '').replace(/\/(?:\.\/)+/g, '/');
+    // Exact project path first — a suffix match must never beat it, or the
+    // template's stub main.tex hijacks every jump meant for paper/main.tex.
+    const match = files.find((f) => f.path === file)
+      ?? files.find((f) => file.endsWith('/' + f.path))
+      ?? files.find((f) => f.path.endsWith('/' + file));
+    return { file: match?.path ?? null, line: Number(rec.line) };
+  }, [id, branch, files]);
+
+  // A comment on words selected in the PDF is one on the text they were
+  // typeset from. The panes stay as they are: whoever reads the PDF alone
+  // goes on reading it.
+  const placeNow = useRef({ file: activeFile, branch });
+  placeNow.current = { file: activeFile, branch };
+  const findingPassage = useRef(false);
+  const gone = useRef(false);
+  useEffect(() => { gone.current = false; return () => { gone.current = true; }; }, []);
+  commentOnPdfRef.current = async (sel) => {
+    if (findingPassage.current) return;
+    findingPassage.current = true;
+    let expected = activeFile;
+    const moved = () => placeNow.current.file !== expected || placeNow.current.branch !== branch;
+    const slow = setTimeout(() => toast('Looking for these words in the text…', 'info', { key: 'pdf-comment', sticky: true }), 700);
+    const over = () => { findingPassage.current = false; clearTimeout(slow); dismissToast('pdf-comment'); };
+    const left = () => { over(); if (!gone.current) toast('You opened another file before Aldine had found these words, so no comment was started. Select them again and choose Comment.', 'info'); };
+    const lost = (near: Spot | null) => {
+      over();
+      if (gone.current) return;
+      toast('Aldine could not find these words in the text, so they cannot carry a comment. Select the passage in the text instead.', 'info');
+      if (!near?.file) return;
+      openFile(near.file);
+      requestAnimationFrame(() => setTimeout(() => codeRef.current?.gotoLine(near.line, { flash: true }), 80));
+    };
+    // null: SyncTeX does not know this spot, or the PDF has no SyncTeX at all
+    const ask = (at: { page: number; x: number; y: number }) => sourceAt(at.page, at.x, at.y).catch((err: unknown) => {
+      if (err instanceof ApiError && err.status === 409) throw err;
+      return null;
+    });
+    let placed: Placed;
+    try {
+      const [start, ...inside] = await Promise.all([sel, ...sel.inside].map(ask));
+      if (moved()) { left(); return; }
+      placed = await placePassage(sel, start, inside, activeFile, async (path) => (path === activeFile ? codeRef.current?.getText() : null) ?? await api.readFile(id, branch, path).catch(() => null));
+    } catch (err: any) { over(); toast(err.message); return; }
+    if (moved()) { left(); return; }
+    if (placed.file === null) { lost(placed.near); return; }
+    const { file, lines } = placed;
+    const select = () => {
+      if (moved()) { left(); return; }
+      if (!codeRef.current) { lost(null); return; }
+      codeRef.current.selectPassage(
+        // the open text decides: it may be newer than the file that was read
+        (text) => (moved() ? null : findPassage(text, sel, lines)),
+        (anchor) => {
+          if (moved()) left();
+          else if (!anchor) lost(null);
+          else { over(); pdfRef.current?.clearSelected(); setComposing(anchor); }
+        },
+      );
+    };
+    if (file === activeFile) { select(); return; }
+    expected = file;
+    setActiveFile(file);
+    requestAnimationFrame(() => setTimeout(select, 80));
+  };
+
   // Inverse SyncTeX: double-click in the PDF → open the source file at that line.
   const onPdfInverse = useCallback(async (page: number, x: number, y: number, text?: string) => {
     if (pdfStaleRef.current) toast('This preview is from the last successful typeset — fix the errors and typeset again to jump accurately');
     try {
-      const res = await api.synctex(id, branch, { direction: 'inverse', page, x, y, compileId: compileIdRef.current, rootFile: docRef.current ?? undefined });
-      const rec = res.records?.find((r) => r.input || r.line != null);
-      if (!rec) { toast('No source location for that spot', 'error'); return; }
-      const line = Number(rec.line);
-      // Older compilers return the path as TeX opened it (…/paper/./ch1.tex);
-      // collapse "/./" segments or the suffix match below never fires and the
-      // jump lands in the wrong (still-open) file.
-      let file = String(rec.input || '').replace(/\/(?:\.\/)+/g, '/');
-      // Exact project path first — a suffix match must never beat it, or the
-      // template's stub main.tex hijacks every jump meant for paper/main.tex.
-      const match = files.find((f) => f.path === file)
-        ?? files.find((f) => file.endsWith('/' + f.path))
-        ?? files.find((f) => f.path.endsWith('/' + file));
-      if (match) file = match.path;
+      const at = await sourceAt(page, x, y);
+      if (!at) { toast('No source location for that spot', 'error'); return; }
+      const { file, line } = at;
       revealRef.current('editor');
-      if (file && files.some((f) => f.path === file)) setActiveFile(file);
+      if (file) setActiveFile(file);
       const onTitleBlock = () => toast('This part of the title block is typeset by \\maketitle, so the jump lands there');
       if (!Number.isNaN(line)) requestAnimationFrame(() => setTimeout(() => codeRef.current?.gotoLine(line, { clicked: text ?? '', onTitleBlock }), 80));
     } catch (err: any) {
@@ -2416,7 +2487,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       if (err instanceof ApiError && err.status === 409) { toast(err.message); return; }
       toast('Jump to source unavailable — typeset first', 'error');
     }
-  }, [id, branch, files, toast]);
+  }, [sourceAt, toast]);
 
   // Forward SyncTeX: from the editor, jump the PDF to the current line.
   const jumpToPdf = useCallback(async () => {
@@ -3268,7 +3339,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             <button className="btn btn--ghost toolbar__wide" onClick={() => setShareOpen(true)} data-testid="share-project" data-tip={canManageSharing ? 'Invite people and share links' : 'Who can share this project'}>Share</button>
             <button className="btn btn--ghost btn--icon toolbar__wide" onClick={() => setSettingsOpen(true)} aria-label="Project settings" data-testid="project-settings-open" data-tip="Project settings: compiler, main document, TeX Live"><IconGear /></button>
             {!noComments && (
-              <button className="btn btn--ghost btn--icon toolbar__wide" onClick={startComment} aria-label="Comment" data-testid="add-comment" {...tip('Comment on the selected text', chordFor('comment'))}>
+              <button className="btn btn--ghost btn--icon toolbar__wide" onClick={startComment} aria-label="Comment" data-testid="add-comment" {...tip('Comment on the words selected in the text or the PDF', chordFor('comment'))}>
                 <IconComment />
               </button>
             )}
@@ -3371,7 +3442,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         <div className="showcase-note" role="status" data-testid="view-only-note">
           <span className="showcase-note__text">{project.role === 'view'
             ? <>You can view this project. To comment or edit, ask {project.ownerName || 'its owner'} for access.</>
-            : <>You can review this project: comment on it and suggest changes. To edit it, ask {project.ownerName || 'its owner'} for edit access.</>}</span>
+            : <>You can review this project: comment on it and suggest changes.{phone ? '' : ' Select words in the text or in the PDF, then choose Comment.'} To edit the text, ask {project.ownerName || 'its owner'} for edit access.</>}</span>
         </div>
       )}
 
@@ -4292,7 +4363,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 
       {composing && (
         <CommentComposer quote={composing.quote} draft={commentDrafts.current.get(draftKey)} onSubmit={submitComment} onClose={() => setComposing(null)}
-          onCancel={() => { commentDrafts.current.delete(draftKey); setComposing(null); }} people={people}
+          onCancel={() => { commentDrafts.current.delete(draftKey); setComposing(null); }} people={people} mails={sendsEmail && !!publicUrl}
           {...(asGuest ? {} : { onAskDecision: () => { setAsking({ on: activeFile ? { file: activeFile, anchor: composing } : null }); setComposing(null); } })} />
       )}
       {asking && <DecisionComposer quote={asking.on?.anchor.quote ?? null} onSubmit={submitDecision} onClose={() => setAsking(null)} />}

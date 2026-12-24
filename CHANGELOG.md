@@ -78,6 +78,13 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   message says so once, and **Pull** opens the choice you know. In a project
   that commits by hand, a file with uncommitted changes waits for your Pull.
 
+- Comment on words you select in the PDF: choose **Comment** as you do in the
+  text. The comment sits on the source those words were typeset from, and the
+  PDF stays where it is. Before, Aldine said that nothing was selected. When it
+  is not sure where the words stand in the source, because the text has changed
+  since the PDF was made or a macro or the bibliography printed them, it says so
+  and adds no comment.
+
 ### Fixed
 - Typesetting works again after switching to a branch whose preamble loads
   other packages, or after taking a package out. Commands the old package had
@@ -129,6 +136,18 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   there in full afterwards, what was not in History yet included, or gone.
   Before, some of its files could be missing and the next automatic save
   recorded them as deleted. The same when git refuses the delete.
+- A share link that needs an account says which project it opens and what you
+  may do there, before you sign in or create one. A link that was turned off,
+  has expired or was cut short by a mail program says so at that point, not
+  after you made an account for it. So does one with more characters than it
+  should have, which used to open the plain sign-in form.
+- An invitation says whether you will edit, comment or only read. Someone who
+  has no account yet and presses **Sign in** is told to create one.
+- On a phone, the link in a comment email opens the comment with its reply box.
+  It used to open the source with the comment hidden. After a single sign-on
+  the link still leads to the comment.
+- When you add a comment while the Comments panel is hidden, a notice says that
+  it was added and offers to show it. The comment box says who can see it.
 - Deleting a branch that is open in a browser no longer fails now and then with
   a message from git. Who opens it at that moment is told that it is gone.
 - Comments: what you type right after you pick a name from the @ list no

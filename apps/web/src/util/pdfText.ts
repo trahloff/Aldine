@@ -1,4 +1,5 @@
 import type { TextRange } from './pdfFind';
+import { PAGE_END, type Passage } from './pdfPassage';
 
 /**
  * The page text layers of the PDF preview (pdf.js's TextLayer): what keeps a
@@ -131,4 +132,59 @@ function listen() {
     }
     prev = range.cloneRange();
   }, { signal });
+}
+
+/** The text of `range` in the text layers under `root`, with what stands
+ *  before and after it on the pages drawn. A line's end counts as a line break:
+ *  the text layer marks it with a <br>, which a range's own text leaves out. */
+export function passageOf(root: HTMLElement, range: Range): Passage {
+  const out: Passage = { before: '', text: '', after: '' };
+  for (const layer of root.querySelectorAll('.pdf-text')) {
+    const walker = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const str = n instanceof Text ? n.data : n.nodeName === 'BR' ? '\n' : '';
+      if (!str) continue;
+      if (!range.intersectsNode(n)) { out[range.comparePoint(n, 0) < 0 ? 'before' : 'after'] += str; continue; }
+      const from = n === range.startContainer ? range.startOffset : 0;
+      const to = n === range.endContainer ? range.endOffset : str.length;
+      out.before += str.slice(0, from);
+      out.text += str.slice(from, to);
+      out.after += str.slice(to);
+    }
+    if (out.after) out.after += PAGE_END;
+    else if (out.text) out.text += PAGE_END;
+    else out.before += PAGE_END;
+  }
+  return out;
+}
+
+/** The printed lines `range` covers a part of, each from its first to its last item: the text layer ends one with a <br>. */
+export function linesOf(root: HTMLElement, range: Range): { left: number; right: number; top: number; bottom: number }[] {
+  const out: { left: number; right: number; top: number; bottom: number }[] = [];
+  for (const layer of root.querySelectorAll('.pdf-text')) {
+    if (!range.intersectsNode(layer)) continue;
+    let line: Element[] = [];
+    const end = () => {
+      const covered = line.some((s) => {
+        if (!range.intersectsNode(s)) return false;
+        const part = document.createRange();
+        part.selectNodeContents(s);
+        if (range.compareBoundaryPoints(Range.START_TO_START, part) > 0) part.setStart(range.startContainer, range.startOffset);
+        if (range.compareBoundaryPoints(Range.END_TO_END, part) < 0) part.setEnd(range.endContainer, range.endOffset);
+        return !!part.toString().trim();
+      });
+      if (covered) {
+        const r = line.map((s) => s.getBoundingClientRect()).filter((b) => b.width > 0);
+        if (r.length) out.push({ left: Math.min(...r.map((b) => b.left)), right: Math.max(...r.map((b) => b.right)), top: r[0].top, bottom: r[0].bottom });
+      }
+      line = [];
+    };
+    // a tagged PDF groups its items in spans of their own
+    for (const el of layer.querySelectorAll('span, br')) {
+      if (el.nodeName === 'BR') end();
+      else if (!el.querySelector('span')) line.push(el);
+    }
+    end();
+  }
+  return out;
 }

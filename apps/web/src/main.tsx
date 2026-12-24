@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { keepShareLink, useShareLinkJoin } from './util/shareLink';
+import { escapedShareLink, keepShareLink, useShareLinkJoin } from './util/shareLink';
 import Home from './pages/Home';
 import { BASE_PATH } from './basePath';
 import { ToastProvider } from './components/Toast';
@@ -56,6 +56,9 @@ function NotFound() {
 
 startThemeSync();
 startTooltips();
+
+const meant = escapedShareLink(window.location.pathname);
+if (meant) window.history.replaceState(null, '', meant);
 
 // A share link pasted over its own project's open page changes only the
 // fragment, and the browser loads nothing: the page loads again for it.

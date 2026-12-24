@@ -9,7 +9,7 @@ import { useDocumentTitle } from '../util/documentTitle';
 import { appSignInStarts, projectSignInStarts } from '../util/signInStart';
 import { projectOfPath } from '../util/projectResume';
 import { keepShareLink, pendingShareLink } from '../util/shareLink';
-import GuestJoin from './GuestJoin';
+import GuestJoin, { type LinkOffer } from './GuestJoin';
 import { safeSession } from '../util/safeStorage';
 
 /** The outcome of following a confirmation link, for the banner to show. */
@@ -190,8 +190,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const projectId = typeof window !== 'undefined' ? pageProject() : null;
   const guestHere = !user && !!guest && guest.projectId === projectId;
   if (authEnabled && (!user || hasResetToken) && !selfGated && !(guestHere && !hasResetToken)) {
-    const signIn = (
+    const forComment = !!projectId && new URLSearchParams(window.location.search).has('comment');
+    const signIn = (link?: LinkOffer) => (
       <LoginScreen
+        {...(link ? {
+          heading: `Sign in to open “${link.project}”.`,
+          registerHeading: `Create an account to open “${link.project}”.`,
+          bothModes: true,
+        } : projectId ? { heading: forComment ? 'Sign in to open the comment.' : 'Sign in to open the project.' } : {})}
         providers={providers}
         passwordAuth={passwordAuth}
         startWithSignUp={typeof window !== 'undefined' && window.location.pathname === withBase(SIGNUP_PATH)}
@@ -203,9 +209,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const path = window.location.pathname;
           const id = path.startsWith(BASE_PATH) ? projectOfPath(path.slice(BASE_PATH.length)) : null;
           // A share link's token goes along: the provider's callback drops the query and the fragment.
-          if (id) { keepShareLink(id, window.location); projectSignInStarts(id); } else appSignInStarts();
+          if (id) { keepShareLink(id, window.location); projectSignInStarts(id, undefined, undefined, window.location.search); } else appSignInStarts();
         }}
-        notice={confirmToken && !user ? 'Sign in to confirm your email address.' : deletedNotice ?? undefined}
+        notice={confirmToken && !user ? 'Sign in to confirm your email address.' : deletedNotice ?? (link ? `You’re invited to this project. ${link.can}${passwordAuth ? ' New here? Create an account first.' : ''}` : undefined)}
         confirmToken={confirmToken && !user ? confirmToken : undefined}
         onConfirmLinkUsed={(signedIn) => {
           setConfirmToken(null);
@@ -217,7 +223,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // A share link to the project may let people in without an account.
     const token = !user && projectId ? linkTokenOnArrival(projectId) : null;
     if (token && projectId) return <GuestJoin key={projectId} projectId={projectId} token={token} signIn={signIn} onJoined={setGuest} />;
-    return signIn;
+    return signIn();
   }
 
   return <Ctx.Provider value={{ loading, authEnabled, user, admin, providers, passwordAuth, mcpEnabled, mcpSync, runner, tourOn, publicUrl, sendsEmail, signupApproval, importMaxMb, emailNotice, clearEmailNotice: () => setEmailNotice(null), setUser, refresh, guest: user ? null : guest, setGuest }}>{children}</Ctx.Provider>;
@@ -293,6 +299,7 @@ export function LoginScreen({ providers, passwordAuth, startWithSignUp, signupAp
   const [token, setToken] = useState('');
   const [error, setError] = useState('');
   const [info, setInfo] = useState(notice ?? '');
+  const infoLine = info && <p className={`login__info${info === notice && noticeTone === 'warn' ? ' login__info--warn' : ''}${bothModes ? ' login__info--lead' : ''}`} role="status" data-testid="auth-info">{info}</p>;
   /** The account waits for an administrator's approval: what happens next. */
   const [waiting, setWaiting] = useState('');
   const [busy, setBusy] = useState(false);
@@ -368,7 +375,7 @@ export function LoginScreen({ providers, passwordAuth, startWithSignUp, signupAp
         setBusy(false);
         return;
       }
-      setError(err.message);
+      setError(bothModes && mode === 'login' && err instanceof ApiError && err.status === 401 ? `${err.message}. If you have no account here yet, choose Create an account.` : err.message);
       // A wrong password is typed again: it is selected, ready to be replaced.
       if (mode === 'login' && err instanceof ApiError && err.status === 401) {
         setBadCredentials(true);
@@ -405,6 +412,8 @@ export function LoginScreen({ providers, passwordAuth, startWithSignUp, signupAp
         <h1 className="home__brand"><Wordmark height={21} /></h1>
         <p className="login__tagline">Write LaTeX together. Fast, versioned, yours.</p>
         <h2 className="login__title">{title}</h2>
+        {/* someone who may have no account yet reads why they are here before the fields */}
+        {bothModes && infoLine}
 
         {/* a reset is for a password; the providers stay on the sign-in and sign-up screens */}
         {(mode === 'login' || mode === 'register') && providers.map((p) => (
@@ -428,13 +437,13 @@ export function LoginScreen({ providers, passwordAuth, startWithSignUp, signupAp
               {mode === 'register' && (
                 <div className="login__field">
                   <label className="field__label" htmlFor="auth-name">Name <span className="login__optional">(optional)</span></label>
-                  <input id="auth-name" className="input login__input" name="name" autoComplete="name" value={name} maxLength={100} data-testid="auth-name" onChange={(e) => setName(e.target.value)} />
+                  <input id="auth-name" className="input login__input" name="name" autoComplete="name" value={name} maxLength={100} data-testid="auth-name" autoFocus={!!initialEmail} onChange={(e) => setName(e.target.value)} />
                 </div>
               )}
               {mode !== 'reset' && (
                 <div className="login__field">
                   <label className="field__label" htmlFor="auth-email">Email</label>
-                  <input id="auth-email" className="input login__input" type="email" name="email" autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} value={email} data-testid="auth-email" autoFocus onChange={(e) => setEmail(e.target.value)} />
+                  <input id="auth-email" className="input login__input" type="email" name="email" autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} value={email} data-testid="auth-email" autoFocus={!initialEmail} onChange={(e) => setEmail(e.target.value)} />
                 </div>
               )}
               {mode === 'reset' && (
@@ -457,6 +466,7 @@ export function LoginScreen({ providers, passwordAuth, startWithSignUp, signupAp
                     aria-invalid={(mode === 'login' && badCredentials) || undefined}
                     value={password}
                     data-testid="auth-password"
+                    autoFocus={!!initialEmail && mode === 'login'}
                     onChange={(e) => setPassword(e.target.value)}
                   />
                   {/* after the input in the DOM, so Tab from the email reaches the password first; the grid puts it in the label row */}
@@ -479,7 +489,7 @@ export function LoginScreen({ providers, passwordAuth, startWithSignUp, signupAp
               {mode === 'register' && <SignupAgreement />}
 
               {error && <p className="login__error" id="auth-error" role="alert" data-testid="auth-error">{error}</p>}
-              {info && <p className={`login__info${info === notice && noticeTone === 'warn' ? ' login__info--warn' : ''}`} role="status" data-testid="auth-info">{info}</p>}
+              {!bothModes && infoLine}
               {waiting && <p className="login__info login__info--warn" role="status" data-testid="auth-waiting">{waiting}</p>}
 
               {bothModes && (mode === 'login' || mode === 'register') ? (

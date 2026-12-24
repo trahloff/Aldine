@@ -33,6 +33,14 @@ describe('the project a path opens', () => {
 });
 
 describe('coming back to a project after signing in', () => {
+  it('returns to the comment a mail linked to, and to nothing else of the query', () => {
+    const store = memory();
+    const back = (search: string) => { rememberProjectResume(ID, store, T0, search); return takeProjectResume(store, T0 + 1); };
+    expect(back('?comment=sg3kChHmRq4')).toBe(`/p/${ID}?comment=sg3kChHmRq4`);
+    expect(back('?branch=r%C3%A9vision%2F2&comment=abc')).toBe(`/p/${ID}?branch=r%C3%A9vision%2F2&comment=abc`);
+    expect(back('?confirm_email=x&branch=y')).toBe(`/p/${ID}`);
+    expect(back('?comment=//evil.example')).toBe(`/p/${ID}`);
+  });
   it('returns to the project page once, while it is fresh', () => {
     const store = memory();
     rememberProjectResume(ID, store, T0);
