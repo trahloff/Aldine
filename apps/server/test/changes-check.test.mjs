@@ -42,6 +42,7 @@ for (const [what, marked, ...others] of [
   ['a deleted word that touches the new one', 'kilnoven', OLD, NEW],
   ['numbers, missing references and formulas', '12.7 [?] ?? xβ z2 (b)', 'x'],
   ['a note letter before its text', 'bhttps://example.org', 'ahttps://example.org'],
+  ['a note letter after a word', 'the kilna was', 'the kiln was'],
   ['letters set apart in the version', 'thermocouple', 'thermo couple'],
   ['the rest of a word on another line', 'thermo\ncouple grid', 'thermocouple grid'],
 ]) eq(unknown(marked, ...others), [], what);

@@ -86,8 +86,8 @@ export function unknownWords(marked: string[], others: string[][]): UnknownWords
     let ok = explained.get(key);
     if (ok === undefined) {
       ok = known.some((k) => inARow(w, k, piece))
-        // a footnote's letter right before its text
-        || (w.length > MIN && (has(w.slice(1)) || known.some((k) => k.noted.has(w.slice(1)))))
+        // a footnote's letter right before its text or after a word
+        || (w.length > MIN && (has(w.slice(1)) || has(w.slice(0, -1)) || known.some((k) => k.noted.has(w.slice(1)))))
         || splits(w, (a, b) => known.some((k) => k.heads.has(a) && k.tails.has(b)) || (a.length >= MIN && b.length >= MIN && has(a) && has(b)));
       explained.set(key, ok);
     }

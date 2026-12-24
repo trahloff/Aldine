@@ -175,7 +175,7 @@ eq(compare(paper('\\iffalse x\\fi \\ifnotes Shown.\\fi', maybe), paper('\\ifnote
   let last = Date.now();
   const clock = setInterval(() => { ticks++; longest = Math.max(longest, Date.now() - last); last = Date.now(); }, 10);
   // text the reading of which grows with its square
-  const slow = paper(`${'\\ifstrange a '.repeat(20_000)}\\fi`);
+  const slow = paper(Array.from({ length: 12_000 }, (_, n) => `\\newif\\ifq${String(n).replace(/\d/g, (d) => 'abcdefghij'[d])}`).join('\n'));
   COMPARE_LIMITS.ms = 1500;
   t0 = Date.now();
   let said = null;
