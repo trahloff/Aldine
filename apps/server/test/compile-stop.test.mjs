@@ -73,7 +73,7 @@ await initDb();
 const { registerRoutes } = await import('../src/routes.ts');
 const store = await import('../src/store.ts');
 const collab = await import('../src/collab.ts');
-const { compileProject, stopTypeset, typesetRequest, _setPullWait, CompilerUnavailableError } = await import('../src/compile.ts');
+const { compileProject, stopTypeset, synctexLookup, typesetRequest, _setPullWait, CompilerUnavailableError } = await import('../src/compile.ts');
 const { beginRewrite } = await import('../src/rewriting.ts');
 
 const app = Fastify({ logger: false });
@@ -256,13 +256,14 @@ try {
     check(!fs.existsSync(notes), 'so the next typeset must not take the files for typeset');
     const cut = async (end2, name, then = () => {}) => {
       const sent = compiles.length;
-      const before = await compileProject(p.id, 'main', (queue.push({ ...good }), {}));
+      const placed = { ...good, synctex: '.aldine-out/main.synctex.gz', synctexFresh: true };
+      const before = await compileProject(p.id, 'main', (queue.push(placed), {}));
       holdNext = true;
       const run = compileProject(p.id, 'main');
       await until(() => held, 'the first run');
       pull(true)();
       const one = held; held = null; holdNext = true;
-      send(one.res, 200, { ...good });
+      send(one.res, 200, placed);
       await until(() => held, 'the second run');
       fs.writeFileSync(pdfOnDisk, '%PDF-1.5 tor');
       const two = held;
@@ -283,6 +284,7 @@ try {
     }
     const { r: halted } = await cut(null, 'a stop during the second run', () => stopTypeset(p.id, 'main'));
     eq([halted.stopped, !!halted.pdfTruncated], [true, false], 'a stop is a stop, and leaves no torso');
+    eq((await synctexLookup(p.id, 'main', { compileId: halted.compileId, direction: 'forward', file: 'main.tex', line: 1 })).stale, true, 'the pages on screen are older than the positions on disk, so a jump is refused');
     check(hung.sent.length === 1 && hung.result.ok && /may mix old and new files/.test(hung.result.errors[0]?.message), `ones that never end leave the first PDF with a warning (${JSON.stringify(hung.result.errors)})`);
   }
   {

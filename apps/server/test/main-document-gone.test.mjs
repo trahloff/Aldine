@@ -73,6 +73,16 @@ try {
   const deleted = await pulled('Deleted', files, (c) => fs.rmSync(path.join(c, 'main.tex')));
   eq([(await compileProject(deleted, 'main')).rootFile, await mainOf(deleted)], ['article.tex', 'article.tex'], 'a deleted one gives way to the best other document');
 
+  // a paper split into chapters: git takes the longest part for the renamed paper
+  const body = Array.from({ length: 60 }, (_, i) => `Sentence ${i} of a long paper about nothing in particular.`).join('\n');
+  const split = await pulled('Split', { 'main.tex': doc(body) }, (c) => {
+    fs.rmSync(path.join(c, 'main.tex'));
+    fs.mkdirSync(path.join(c, 'text'));
+    fs.writeFileSync(path.join(c, 'text/body.tex'), `${body}\n`);
+    fs.writeFileSync(path.join(c, 'paper.tex'), doc('\\input{text/body}'));
+  });
+  eq([(await compileProject(split, 'main')).rootFile, await mainOf(split)], ['paper.tex', 'paper.tex'], 'a chapter its text went to is not taken for the main document');
+
   const draft = (await store.createProject('Draft', files)).id;
   await gitops.createBranch(draft, 'short', 'main');
   store.deleteFile(draft, 'short', 'main.tex');

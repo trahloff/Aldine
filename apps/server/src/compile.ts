@@ -718,8 +718,10 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
   const { tex, best } = without ?? {} as { tex?: Set<string>; best?: string };
   if (free && tex) {
     const gone = meta.rootFile;
-    const renamed = await renamedTo(projectId, branch, gone, (p) => tex.has(p) && !invalidRootFile(p));
-    const next = renamed ?? (best && isDocument(textOf(projectId, branch)(best) ?? '') ? best : null);
+    // git also shows a rename to the chapter most of the text went to
+    const standsAlone = (p: string) => isDocument(textOf(projectId, branch)(p) ?? '');
+    const renamed = await renamedTo(projectId, branch, gone, (p) => tex.has(p) && !invalidRootFile(p) && standsAlone(p));
+    const next = renamed ?? (best && standsAlone(best) ? best : null);
     if (!next) throw new MainDocumentGoneError(gone);
     // The main document is one for all branches: a draft that lacks it changes it for nobody.
     meta.rootFile = branch !== 'main' ? next : (await updateMeta(projectId, (m) => (m.rootFile !== gone ? null : { ...m, rootFile: next }))).rootFile;
@@ -804,7 +806,7 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
     const mixed = !finished || await newCommits();
     if (mixed) forgetSources(projectId, branch, rootFile);
     // What is on disk is the whole PDF of the first run, not a torso.
-    if (stopped()) raw = { ...raw, ok: false, stopped: true, ...(first.ok ? { pdfFresh: false, synctexFresh: false } : {}) };
+    if (stopped()) raw = { ...raw, ok: false, stopped: true, ...(first.ok ? { pdfFresh: false } : {}) };
     else if (mixed) {
       raw = { ...raw, errors: [...(raw.errors ?? []), { type: 'warning', line: null, message: 'New commits came in while this was typeset, so the PDF may mix old and new files. Typeset again.' }] };
     }
