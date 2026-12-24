@@ -4017,6 +4017,8 @@ select.input.admin-finder__sort { flex: none; width: auto; max-width: 40%; heigh
 .submission__list li + li { margin-top: 4px; }
 .submission__check { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0 0; font-size: var(--text-s); line-height: var(--lh-s); }
 .submission__check input { margin-top: 2px; }
+.submission__hint { display: block; color: var(--text-2); }
+.submission__paths, .submission__omitted code { overflow-wrap: anywhere; }
 .submission__omitted { margin: 0 0 4px; font-size: var(--text-s); color: var(--text-2); }
 .submission__omitted ul { margin: 6px 0 0; padding-left: 24px; max-height: 160px; overflow: auto; }
 /* Typeset changes since a version (ChangesPdfDialog.tsx) */

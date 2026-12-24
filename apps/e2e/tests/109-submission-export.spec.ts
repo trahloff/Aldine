@@ -162,6 +162,17 @@ Tea is hot.\ownernote{SECRET cup} \ifdraftnotes SECRET pot\fi
     } finally { await cleanup(request, id); }
   });
 
+  test('a paper that \\includes a file in a folder is exported', async ({ request }) => {
+    const id = await createProject(request, 'Submission Include');
+    try {
+      await put(request, id, 'main.tex', '\\documentclass{article}\n\\begin{document}\n\\include{chapters/one}\n\\end{document}\n');
+      await put(request, id, 'chapters/one.tex', 'Chapter one.\n');
+      const { status, body } = await exportZip(request, id, { branch: 'main', flat: true });
+      expect(status, JSON.stringify(body)).toBe(200);
+      expect(body.files).toEqual(['main.tex', 'one.tex']);
+    } finally { await cleanup(request, id); }
+  });
+
   test('a document that does not typeset is refused with the reason', async ({ request }) => {
     const id = await createProject(request, 'Submission Broken');
     try {
@@ -239,6 +250,107 @@ Tea is hot.\ownernote{SECRET cup} \ifdraftnotes SECRET pot\fi
     } finally { await cleanup(request, id); }
   });
 
+  test('without folders: every file at the top level, or the path that prevents it and the ZIP with folders', async ({ page, request }) => {
+    const id = await paper(request, 'Submission Flat');
+    try {
+      await openProject(page, id);
+      const dialog = page.getByTestId('submission-dialog');
+      const prepare = async () => {
+        await page.getByTestId('pdf-download').click();
+        await page.getByTestId('pdf-download-menu').getByTestId('download-submission').click();
+        await expect(dialog.getByTestId('submission-flat')).not.toBeChecked();
+        await dialog.getByTestId('submission-flat').check();
+        await dialog.getByTestId('submission-prepare').click();
+        await expect(dialog.getByTestId('submission-result')).toBeVisible({ timeout: 200_000 });
+      };
+      const save = async () => {
+        const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByTestId('submission-download').click()]);
+        return unzip(fs.readFileSync((await download.path())!));
+      };
+      await prepare();
+      await expect(dialog.getByTestId('submission-flat-made')).toBeVisible();
+      await expect(dialog.getByTestId('submission-flat-refused')).toHaveCount(0);
+      await expect(dialog.getByTestId('submission-renamed')).toContainText('sections/intro.tex is now intro.tex');
+      await expect(dialog.getByTestId('submission-download')).toHaveText('Download ZIP');
+      const flat = await save();
+      expect(Object.keys(flat).sort()).toEqual(['intro.tex', 'main.bbl', 'main.tex', 'plot.png', 'refs.bib']);
+      expect(flat['main.tex'].toString()).toContain('\\input{intro}');
+      expect(flat['main.tex'].toString()).toContain('\\includegraphics[width=2cm]{plot}');
+      await dialog.getByTestId('submission-cancel').click();
+      expect(await (await request.get(`/api/projects/${id}/file?branch=main&path=main.tex`)).text()).toBe(MAIN);
+
+      await put(request, id, 'main.tex', MAIN.replace('{figures/plot}', '{\\pics/plot}').replace('\\begin{document}', '\\newcommand{\\pics}{figures}\n\\begin{document}'));
+      await prepare();
+      await expect(dialog.getByTestId('submission-flat-refused')).toContainText('This ZIP still has folders.');
+      await expect(dialog.getByTestId('submission-flat-refused')).toContainText('\\pics/plot in \\includegraphics, main.tex, line 13');
+      await expect(dialog.getByTestId('submission-download')).toHaveText('Download ZIP with folders');
+      expect(Object.keys(await save())).toContain('figures/plot.png');
+    } finally { await cleanup(request, id); }
+  });
+
+  test('long paths wrap inside the dialog on a phone, and places that may be harmless are not called wrong', async ({ page, request }) => {
+    const id = await createProject(request, 'Submission Long Paths');
+    try {
+      const long = `${'averylongfoldername'.repeat(5)}/plot.png`;
+      const place = { file: `${'chapters'.repeat(9)}/one.tex`, line: 3, command: '\\logo', path: long };
+      let flat: Record<string, unknown> = { made: false, renamed: [], reason: 'Without folders the PDF is not the same.', places: [], mentions: [place] };
+      await page.route(`**/api/projects/${id}/submission`, (r) => r.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify({
+        job: '0123456789abcdef', state: 'done', step: '', elapsedMs: 1, url: '/x', files: [long], omitted: [long], uncleaned: [long], imagesTooLarge: [], comments: 0, blocks: 0, notes: 0, imagesStripped: 0, imagesShrunk: 0, bbl: null, pagesBefore: 1, pagesAfter: 1, flat }) }));
+      await openProject(page, id);
+      await page.getByTestId('pdf-download').click();
+      await page.getByTestId('pdf-download-menu').getByTestId('download-submission').click();
+      const dialog = page.getByTestId('submission-dialog');
+      const prepare = async () => {
+        await dialog.getByTestId('submission-prepare').click();
+        await expect(dialog.getByTestId('submission-result')).toBeVisible();
+        await dialog.locator('details').evaluateAll((all) => { for (const d of all) (d as HTMLDetailsElement).open = true; });
+        for (const width of [390, 320]) {
+          await page.setViewportSize({ width, height: 800 });
+          const past = await dialog.evaluate((d) => { const right = d.getBoundingClientRect().right; return [...d.querySelectorAll('code, li')].filter((e) => [...e.getClientRects()].some((r) => r.right > right)).length; });
+          expect(past, `at ${width} px`).toBe(0);
+        }
+      };
+      await prepare();
+      const refused = dialog.getByTestId('submission-flat-refused');
+      await expect(refused).toContainText('One of them may be the cause');
+      await expect(refused).not.toContainText('Write them out');
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await dialog.getByTestId('submission-cancel').click();
+      flat = { made: true, renamed: [{ from: long, to: 'plot.png' }] };
+      await page.getByTestId('pdf-download').click();
+      await page.getByTestId('pdf-download-menu').getByTestId('download-submission').click();
+      await prepare();
+      await expect(dialog.getByTestId('submission-renamed')).toContainText('is now plot.png');
+    } finally { await cleanup(request, id); }
+  });
+
+  test('without folders: \\import, \\subfile and \\addbibresource', async ({ request }) => {
+    const id = await createProject(request, 'Submission Flat Parts');
+    try {
+      await put(request, id, 'main.tex', String.raw`\documentclass{article}
+\usepackage{import,subfiles,biblatex}
+\addbibresource{refs/tea.bib}
+\begin{document}
+\import{parts/}{one}
+\subfile{subs/two}
+See \cite{leaf}.
+\printbibliography
+\end{document}
+`);
+      await put(request, id, 'parts/one.tex', 'First part. \\input{more}\\subimport{deep/}{more}\n');
+      await put(request, id, 'parts/more.tex', 'More of the first.\n');
+      await put(request, id, 'parts/deep/more.tex', 'More from below.\n');
+      await put(request, id, 'subs/two.tex', '\\documentclass[../main]{subfiles}\n\\begin{document}\nSecond part.\n\\end{document}\n');
+      await put(request, id, 'refs/tea.bib', '@book{leaf, author={Ada Leaf}, title={On Tea}, year={1999}, publisher={Kettle}}\n');
+      const { status, body } = await exportZip(request, id, { branch: 'main', flat: true });
+      test.skip(status === 422 && /(import|subfiles|biblatex)\.sty/.test(body.error), 'BasicTeX has no import, subfiles and biblatex');
+      expect(status, JSON.stringify(body)).toBe(200);
+      expect(body.flat, JSON.stringify(body.flat)).toMatchObject({ made: true });
+      expect(body.files.filter((f: string) => f.includes('/'))).toEqual([]);
+      expect(body.files).toHaveLength(7);
+    } finally { await cleanup(request, id); }
+  });
+
   test('a note command that stays in the ZIP is named before the download', async ({ page, request }) => {
     const id = await createProject(request, 'Submission Note Left');
     try {
@@ -265,9 +377,15 @@ Tea is hot.\ownernote{SECRET cup} \ifdraftnotes SECRET pot\fi
       expect(body.state).toBe('done');
       expect(body.url).toMatch(/^https?:\/\/.+[?&]sig=/);
       expect(body.files).toContain('main.bbl');
+      expect(body.flat).toBeUndefined();
       const anon = await fetch(body.url);
       expect(anon.status).toBe(200);
       expect(Object.keys(unzip(Buffer.from(await anon.arrayBuffer()))).sort()).toEqual(body.files);
+
+      const flat = await client.callTool({ name: 'export_submission', arguments: { project: id, flat: true } }, undefined, { timeout: 200_000 });
+      const without = JSON.parse((flat.content as Array<{ text: string }>)[0].text);
+      expect(without.flat).toMatchObject({ made: true });
+      expect(Object.keys(unzip(Buffer.from(await (await fetch(without.url)).arrayBuffer()))).sort()).toEqual(['intro.tex', 'main.bbl', 'main.tex', 'plot.png', 'refs.bib']);
     } finally {
       await client.close();
       await cleanup(request, id);

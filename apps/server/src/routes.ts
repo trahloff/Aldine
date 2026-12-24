@@ -2974,17 +2974,18 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     }
   });
 
-  // Download for submission (submission.ts): two typesets of a copy and at
-  // most twelve more that look for text the PDF does not show, so the same
+  // Download for submission (submission.ts): two typesets of a copy, at
+  // most twelve more that look for text the PDF does not show, and at most two
+  // for a ZIP without folders, so the same
   // budget and gates as a typeset, held until the export ends; whoever may
   // typeset may ask for it. POST starts it (or answers with the one already
   // running for the same person, branch and options), GET follows it.
   const submissionUrl = (id: string, branch: string) => (rel: string) =>
     `${config.basePath}/api/projects/${id}/output?branch=${encodeURIComponent(branch)}&path=${encodeURIComponent(rel)}&t=${Date.now()}`;
-  app.post<{ Params: { id: string }; Body: { branch?: string; shrinkImages?: boolean } }>('/api/projects/:id/submission', async (req, reply) => {
+  app.post<{ Params: { id: string }; Body: { branch?: string; shrinkImages?: boolean; flat?: boolean } }>('/api/projects/:id/submission', async (req, reply) => {
     const branch = req.body?.branch || 'main';
     if (!BRANCH_RE.test(branch)) return reply.code(400).send({ error: 'invalid branch name' });
-    const opts = { shrinkImages: req.body?.shrinkImages === true };
+    const opts = { shrinkImages: req.body?.shrinkImages === true, flat: req.body?.flat === true };
     const user = reqUser(req);
     const key = clientKey(req, user?.id);
     const running = currentSubmission(key, req.params.id, branch, opts);

@@ -27,10 +27,14 @@ export interface HiddenText {
   fixed?: boolean;
 }
 
+/** Per cleaned file, from which byte on its lines are how many lines further down in the project's file; ordered. */
+export type LineShifts = Record<string, Array<[at: number, lines: number]>>;
+
 export interface CleanedFiles {
   cleaned: Record<string, Buffer>;
   stats: { comments: number; blocks: number; notes: number; notesLeft: Array<{ file: string; line: number; command: string }>; uncleaned: string[]; tooLarge: string[] };
   hidden: HiddenText[];
+  shifts: LineShifts;
   /** The paper asks which engine typesets it: a PDF from one says nothing about another. */
   engines: boolean;
 }
@@ -283,7 +287,7 @@ export function cleanFiles(files: Record<string, Uint8Array>, keep: string[], ro
   const printed = new Set(info.verbatimInputs.flatMap(at));
   const known = new Set(names.flatMap((f) => [f, f.replace(/\.[^./]+$/, '')]));
   const isFile = (name: string) => at(name).some((f) => known.has(f));
-  const out: CleanedFiles = { cleaned: {}, stats: { comments: 0, blocks: 0, notes: 0, notesLeft: [], uncleaned: [], tooLarge: [] }, hidden: [], engines: own.some((code) => ENGINE.test(code)) };
+  const out: CleanedFiles = { cleaned: {}, stats: { comments: 0, blocks: 0, notes: 0, notesLeft: [], uncleaned: [], tooLarge: [] }, hidden: [], shifts: {}, engines: own.some((code) => ENGINE.test(code)) };
   for (const f of keep) {
     const source = text.get(f);
     out.cleaned[f] = Buffer.from(files[f]);
@@ -299,6 +303,13 @@ export function cleanFiles(files: Record<string, Uint8Array>, keep: string[], ro
     const sourceLine = lineFinder(source.replace(/\r\n?/g, '\n'));
     const cleanLine = lineFinder(lf);
     const byte = (o: number) => (lf.length === r.text.length ? o : o + cleanLine(o) - 1);
+    const shifts: LineShifts[string] = [];
+    const commands = Array.from({ length: marks.length / 3 }, (_, k) => [marks[k * 3], marks[k * 3 + 2]] as const).filter(([start]) => start >= 0).sort((a, b) => a[0] - b[0]);
+    for (const [start, from] of commands) {
+      const lines = sourceLine(from) - cleanLine(start);
+      if (lines !== (shifts.at(-1)?.[1] ?? 0)) shifts.push([byte(start), lines]);
+    }
+    out.shifts[f] = shifts;
     for (const { from, ...h } of hiddenIn(lf, marks, places, isFile, preamble.has(stem(f)) && !source.includes('\\begin{document}'))) out.hidden.push({ file: f, line: sourceLine(from), ...h, start: byte(h.start), end: byte(h.end), fixed: h.fixed || elsewhere });
   }
   // a published one counts when the text hangs on a command or switch of its own
@@ -323,6 +334,35 @@ export function withoutTexts(files: Record<string, Buffer>, hidden: HiddenText[]
   return out;
 }
 
+/** `shifts` for the files `withoutTexts` gives: `files` and `hidden` are what it was given. */
+export function shiftsWithout(shifts: LineShifts, files: Record<string, Buffer>, hidden: HiddenText[]): LineShifts {
+  const out = { ...shifts };
+  for (const file of new Set(hidden.map((h) => h.file))) {
+    const cuts: Array<[number, number]> = [];
+    for (const h of hidden.filter((x) => x.file === file).sort((a, b) => a.start - b.start)) {
+      const last = cuts.at(-1);
+      if (last && h.start <= last[1]) last[1] = Math.max(last[1], h.end); else cuts.push([h.start, h.end]);
+    }
+    const old = shifts[file] ?? [];
+    const next: LineShifts[string] = [];
+    let k = 0;
+    let lines = 0;
+    let bytes = 0;
+    let cutLines = 0;
+    const upTo = (end: number) => { for (; k < old.length && old[k][0] < end; k++) { lines = old[k][1]; next.push([old[k][0] - bytes, lines + cutLines]); } };
+    for (const [start, end] of cuts) {
+      upTo(start);
+      for (; k < old.length && old[k][0] <= end; k++) lines = old[k][1];
+      for (let nl = files[file].indexOf(10, start); nl >= 0 && nl < end; nl = files[file].indexOf(10, nl + 1)) cutLines++;
+      bytes += end - start;
+      next.push([end - bytes, lines + cutLines]);
+    }
+    upTo(Infinity);
+    out[file] = next;
+  }
+  return out;
+}
+
 export const CLEAN_LIMITS = { ms: Number(process.env.ALDINE_CLEAN_MS || '') || 20_000, startMs: 30_000, heapMb: 512, bytes: 4_000_000 };
 
 /** cleanFiles off the event loop, within a time and a memory limit; rejects when it takes more.
@@ -335,23 +375,27 @@ export function cleanInWorker(files: Record<string, Buffer>, keep: string[], roo
   let bytes = 0;
   const small = new Set([...read].sort((a, b) => later.get(a)! - later.get(b)!).filter((f) => (bytes += files[f].length) <= CLEAN_LIMITS.bytes));
   const text = read.filter((f) => small.has(f));
+  return inWorker<CleanedFiles>(import.meta.url, { kind: 'aldine-clean', files: Object.fromEntries(text.map((f) => [f, files[f]])), keep: text, rootDir, names: Object.keys(files) }).then((r) => ({
+    ...r,
+    cleaned: Object.fromEntries(keep.map((f) => [f, r.cleaned[f] ? Buffer.from(r.cleaned[f]) : files[f]])),
+    stats: { ...r.stats, uncleaned: all.filter((f) => !read.includes(f) || r.stats.uncleaned.includes(f)), tooLarge: read.filter((f) => !small.has(f)) },
+  }));
+}
+
+/** Runs the module at `url` in a worker with `data` (its workerData), within CLEAN_LIMITS; the module posts 'ready', then its answer. */
+export function inWorker<T>(url: string, data: Record<string, unknown>): Promise<T> {
   return new Promise((resolve, reject) => {
-    // run from source, a worker finds ./texclean.js only with tsx's loader, which it does not inherit
-    const start = import.meta.url.endsWith('.ts')
-      ? { code: `import(${JSON.stringify(import.meta.resolve('tsx/esm/api'))}).then((t) => { t.register(); return import(${JSON.stringify(import.meta.url)}); })`, eval: true }
-      : { code: new URL('./hiddentext.js', import.meta.url), eval: false };
-    const worker = new Worker(start.code, {
-      eval: start.eval,
-      workerData: { kind: 'aldine-clean', files: Object.fromEntries(text.map((f) => [f, files[f]])), keep: text, rootDir, names: Object.keys(files) },
-      resourceLimits: { maxOldGenerationSizeMb: CLEAN_LIMITS.heapMb },
-    });
+    // run from source, a worker finds the modules beside it only with tsx's loader, which it does not inherit
+    const start = url.endsWith('.ts')
+      ? { code: `import(${JSON.stringify(import.meta.resolve('tsx/esm/api'))}).then((t) => { t.register(); return import(${JSON.stringify(url)}); })`, eval: true }
+      : { code: new URL(url), eval: false };
+    const worker = new Worker(start.code, { eval: start.eval, workerData: data, resourceLimits: { maxOldGenerationSizeMb: CLEAN_LIMITS.heapMb } });
     const finish = (settle: () => void) => { clearTimeout(timer); void worker.terminate(); settle(); };
     const tooLong = () => finish(() => reject(new Error('cleaning took too long')));
     let timer = setTimeout(tooLong, CLEAN_LIMITS.startMs);
-    worker.on('message', (r: CleanedFiles | 'ready') => {
+    worker.on('message', (r: T | 'ready') => {
       if (r === 'ready') { clearTimeout(timer); timer = setTimeout(tooLong, CLEAN_LIMITS.ms); return; }
-      const cleaned = Object.fromEntries(keep.map((f) => [f, r.cleaned[f] ? Buffer.from(r.cleaned[f]) : files[f]]));
-      finish(() => resolve({ ...r, cleaned, stats: { ...r.stats, uncleaned: all.filter((f) => !read.includes(f) || r.stats.uncleaned.includes(f)), tooLarge: read.filter((f) => !small.has(f)) } }));
+      finish(() => resolve(r));
     });
     worker.once('error', (err) => finish(() => reject(err)));
     worker.once('exit', (code) => finish(() => reject(new Error(`cleaning ended with code ${code}`))));
