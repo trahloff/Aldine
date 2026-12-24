@@ -348,3 +348,25 @@ test('one notice for the same edits of an assistant, and reviewed ones are not t
     await expect(there.getByTestId('since-line')).toHaveCount(0);
   } finally { await Promise.all([a.end(), b.end()]); }
 });
+
+test('on a phone, a comment opened from the changes shows its thread, not the text over it', async ({ browser, baseURL }) => {
+  test.slow();
+  const { ada, ben, id, reopen, end } = await setup(browser, baseURL!, 131, true);
+  const { page } = ada;
+  try {
+    const recorded = page.waitForResponse((r) => r.url().endsWith('/since-visit/seen'));
+    await reopen(page);
+    await recorded;
+    await page.goto('/');
+    const from = MAIN.indexOf('Paragraph 3 ');
+    const c = await (await ben.api.post(`/api/projects/${id}/comments`, { data: { branch: 'main', file: 'main.tex', anchor: { quote: 'Paragraph 3 ', from, to: from + 12 }, body: 'Do we need this paragraph?' } })).json();
+    await reopen(page);
+    await page.getByTestId('since-show').click();
+    await page.getByTestId('since-dialog').getByTestId('since-comment').click();
+    const card = page.getByTestId(`comment-${c.id}`);
+    await expect(card).toBeInViewport({ timeout: 10_000 });
+    await page.waitForTimeout(800);
+    await expect(card).toBeInViewport();
+    await expect(card).toHaveAttribute('aria-current', 'true');
+  } finally { await end(); }
+});

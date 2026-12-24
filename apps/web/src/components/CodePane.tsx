@@ -269,8 +269,10 @@ interface Props {
   onScope?(readOnly: boolean): void;
   /** "Open in Review" on a commented text's card. */
   onOpenComment?(id: string): void;
-  /** The comment the caret is in, whenever that changes (null: none). */
-  onCommentCaret?(id: string | null): void;
+  /** The comment the caret is in, whenever that changes (null: none).
+   *  `byHand`: the person moved the caret, by pointer, key or typing. False when the mark
+   *  was not taken: it is offered again. */
+  onCommentCaret?(id: string | null, byHand: boolean): boolean | void;
   /** This person's agent review mark (server ms): Claude's changes after it
    *  are marked in the gutter. Null while unknown. */
   agentSeenAt?: number | null;
@@ -937,7 +939,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
           pasteImageHandler((image) => cbRef.current.onPasteImage?.(image) ?? false),
           // outside the mode compartment: Visual's inline suggestions read it when they mount
           commentRangesField,
-          commentTips((id) => cbRef.current.onOpenComment?.(id), (id) => cbRef.current.onCommentCaret?.(id)),
+          commentTips((id) => cbRef.current.onOpenComment?.(id), (id, byHand) => cbRef.current.onCommentCaret?.(id, byHand)),
           flashField,
           aldineTheme,
           // cards (comments, problems, completions) place and flip inside the editor, never over the next pane

@@ -86,14 +86,16 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     // a toast carrying an action needs time to be acted on; a sticky one waits.
     // An error carries a sentence to read and usually something to do about
     // it, so it stays about twice as long as a confirmation.
-    const ms = action?.sticky ? undefined : action ? 8000 : kind === 'error' ? 7000 : 3400;
+    const ms = action?.sticky ? undefined : action ? 8000 : Math.min(kind === 'error' ? 14000 : 8000, Math.max(kind === 'error' ? 7000 : 3400, text.length * 50));
     if (action?.key) shown.current.filter((x) => x.action?.key === action.key && !x.leaving).forEach((x) => x.action?.onExpire?.());
     // A dialog makes room for the toasts, so a stack of them would move its
     // buttons: there a confirmation takes the place of the one before it.
     const plain = (k: Toast['kind'], a?: ToastAction) => k !== 'error' && !a;
-    const over = plain(kind, action) && dialogIsOpen() ? shown.current.filter((x) => plain(x.kind, x.action)).map((x) => x.id) : [];
+    // The same sentence again says nothing new under the first.
+    const again = (x: Toast) => !action && !x.action && x.text === text && x.kind === kind;
+    const over = plain(kind, action) && dialogIsOpen() ? shown.current.filter((x) => plain(x.kind, x.action)).map((x) => x.id) : shown.current.filter(again).map((x) => x.id);
     over.forEach((x) => { clearTimeout(timers.current.get(x)); timers.current.delete(x); });
-    setToasts((t) => [...t.filter((x) => !over.includes(x.id) && !(action?.key && x.action?.key === action.key)), { id, text, kind, action, ms }]);
+    setToasts((t) => [...t.filter((x) => !over.includes(x.id) && !again(x) && !(action?.key && x.action?.key === action.key)), { id, text, kind, action, ms }]);
     if (ms) arm(id, ms);
   }, [arm]);
   useEffect(() => {
@@ -153,7 +155,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`toast${t.kind !== 'error' && !t.action?.sticky ? ' toast--clamp' : ''}${t.leaving ? ' toast--out' : ''}`}
+            className={`toast${t.leaving ? ' toast--out' : ''}`}
             // an error is said at once, over whatever is being read out
             role={t.kind === 'error' ? 'alert' : undefined}
             data-kind={t.kind}

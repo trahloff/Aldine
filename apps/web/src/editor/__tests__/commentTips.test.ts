@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { EditorSelection, EditorState } from '@codemirror/state';
-import { showTooltip } from '@codemirror/view';
+import { EditorSelection, EditorState, type TransactionSpec } from '@codemirror/state';
+import { EditorView, showTooltip } from '@codemirror/view';
 import { commentAtCaret, commentsAt, commentTips } from '../commentTips';
 import { commentRangesField } from '../visual/suggestions';
+import { arrival } from '../tabOut';
 import { setComments, type CommentRange } from '../commentsEffect';
 
 const text = 'Intro text. The method works. End.';
@@ -55,6 +56,30 @@ describe('the caret card', () => {
     expect(tips(s)).toHaveLength(0);
     expect(commentAtCaret(s)).toBe(null);
     expect(commentAtCaret(s, true)).toBe('m');
+  });
+
+  it('says who moved the caret, and offers a mark that was not taken again', () => {
+    const calls: [string | null, boolean][] = [];
+    let take = false;
+    let s = EditorState.create({ doc: text, extensions: [commentRangesField, commentTips(() => {}, (id, byHand) => { calls.push([id, byHand]); return take; })] });
+    const go = (spec: TransactionSpec) => {
+      const tr = s.update(spec);
+      s = tr.state;
+      for (const listen of s.facet(EditorView.updateListener)) listen({ state: s, transactions: [tr] } as never);
+    };
+    // the page puts the caret back where it was, then the comments arrive
+    go({ selection: EditorSelection.cursor(14) });
+    go({ effects: setComments.of([method, works]) });
+    expect(calls.splice(0)).toEqual([['m', false]]);
+    take = true;
+    go({ selection: EditorSelection.cursor(15), userEvent: 'select' });
+    expect(calls.splice(0)).toEqual([['m', true]]);
+    go({ selection: EditorSelection.cursor(16), userEvent: 'select.pointer' });
+    expect(calls.splice(0)).toEqual([]);
+    // going to a line or heading counts as well, the page showing a passage does not
+    go({ selection: EditorSelection.cursor(24), annotations: arrival.of(true) });
+    go({ selection: EditorSelection.range(12, 29), annotations: arrival.of(true) });
+    expect(calls).toEqual([['w', true], ['m', false]]);
   });
 
   it('never changes the document', () => {

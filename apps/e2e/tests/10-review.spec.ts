@@ -127,6 +127,11 @@ test('a half-written reply outlives a change of branch, and its thread being del
     await expect(left).toContainText('Your reply to Bea is not sent. Go back to main to finish it:');
     await expect(left).toContainText('Half a thought');
     await expect(box).toHaveCount(0);
+    // and a reload
+    await page.reload();
+    if (!await page.getByTestId('review-panel').isVisible()) await page.getByTestId('tab-review').click();
+    await toBranch('draft');
+    await expect(left).toContainText('Half a thought');
     await toBranch('main');
     await expect(box).toHaveValue('Half a thought');
     await expect(left).toHaveCount(0);
@@ -164,6 +169,48 @@ test('a half-written reply outlives a change of branch, and its thread being del
     await other.close();
     await cleanup(request, id);
   }
+});
+
+test('a reload while a reply is on its way neither sends it twice nor loses it', async ({ page, request }) => {
+  const id = await createProject(request, 'Reply Reload');
+  try {
+    const c = await (await request.post(`/api/projects/${id}/comments`, {
+      data: { branch: 'main', file: 'main.tex', anchor: { from: 0, to: 5, quote: '\\docu' }, body: 'Check this', author: 'Bea' },
+    })).json();
+    const replies = async () => (await (await request.get(`/api/projects/${id}/comments?branch=main`)).json())[0].replies.map((r: { body: string }) => r.body);
+    await openProject(page, id);
+    await page.getByTestId('tab-review').click();
+    const box = page.getByTestId(`reply-${c.id}`), card = page.getByTestId(`comment-${c.id}`);
+    const reload = async () => {
+      await page.reload();
+      await expect(page.locator('.cm-content')).toContainText('documentclass', { timeout: 15_000 });
+      if (!await page.getByTestId('review-panel').isVisible()) await page.getByTestId('tab-review').click();
+      await expect(card).toBeVisible();
+    };
+
+    // it arrives, the answer does not
+    await page.route('**/reply', async (route) => { await route.fetch(); await new Promise(() => {}); });
+    await box.fill('Done.');
+    await box.press('Enter');
+    await expect.poll(replies).toEqual(['Done.']);
+    await reload();
+    await expect(card.locator('.review__reply')).toContainText(['Done.']);
+    await expect(box).toHaveValue('');
+    expect(await replies()).toEqual(['Done.']);
+
+    // the same words again, and this time it never arrives
+    await page.unroute('**/reply');
+    let asked = 0;
+    await page.route('**/reply', async () => { asked++; await new Promise(() => {}); });
+    await box.fill('Done.');
+    await box.press('Enter');
+    await expect.poll(() => asked).toBe(1);
+    await reload();
+    await expect(box).toHaveValue('Done.');
+    await page.waitForTimeout(500);
+    await expect(box).toHaveValue('Done.');
+    expect(await replies()).toEqual(['Done.']);
+  } finally { await cleanup(request, id); }
 });
 
 test('what was typed around a reply on its way is kept without it, and a deleted branch is named', async ({ page, request }) => {

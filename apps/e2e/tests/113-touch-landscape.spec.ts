@@ -365,8 +365,10 @@ test.describe('several notices over a dialog on a low window', () => {
       await page.getByTestId('more-settings').tap();
       const settings = page.locator('.modal--settings');
       await expect(settings).toBeVisible();
+      // each its own words: the same notice twice shows once
+      let failed = 0;
       await page.route(`**/api/projects/${id}`, (route) => (route.request().method() === 'PATCH'
-        ? route.fulfill({ status: 500, json: { error: 'the server did not answer in time. Check your connection, then try the same thing once more' } })
+        ? route.fulfill({ status: 500, json: { error: `the server did not answer in time (try ${++failed}). Check your connection, then try the same thing once more` } })
         : route.fallback()));
       for (const n of [1, 2, 3]) {
         await page.getByTestId('settings-engine').selectOption('xelatex');

@@ -2989,8 +2989,7 @@ button.pdf-outline__entry, a.pdf-outline__entry { cursor: pointer; }
 @media (hover: none) and (max-width: 640px) { .palette__hint { display: none; } }
 .palette__empty { padding: 16px; text-align: center; color: var(--text-2); font-size: var(--text-m); }
 
-/* toast: one shape for all of them. A sentence of up to two lines (all of it
-   while the pointer or focus holds the toast), then the action as accent
+/* toast: one shape for all of them. The whole sentence, then the action as accent
    text, then the dismiss on the ones that wait. On a phone the action group
    drops under the sentence as a whole: dot + text and action + dismiss are
    each one flex item, so wrapping never strands the dot or the dismiss. */
@@ -3021,12 +3020,8 @@ button.pdf-outline__entry, a.pdf-outline__entry { cursor: pointer; }
 /* centred on the first line of the sentence, wrapped or not */
 .toast__body .dot { margin-top: calc((1lh - 7px) / 2); }
 .toast__text { min-width: 0; overflow-wrap: anywhere; }
-/* a passing notice is cut at two lines (all of it while held); an error or a
-   toast that waits for you is read whole */
-.toast--clamp .toast__text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.toast--clamp:hover .toast__text, .toast--clamp:focus-within .toast__text { -webkit-line-clamp: unset; }
-/* on the last line: the toasts hang from the bottom edge, so that line stays
-   put when a held notice shows the rest of its sentence */
+/* on the last line: the toasts hang from the bottom edge, next to
+   the end of the sentence */
 .toast__actions { display: flex; align-items: center; gap: 4px; margin: -2px 0 -2px auto; flex: none; align-self: flex-end; }
 .toast__action { height: var(--control-s); padding: 0 6px; font-size: var(--text-m); line-height: var(--lh-row); font-weight: 500; }
 .toast__dismiss { width: var(--control-s); height: var(--control-s); color: var(--text-2); margin-right: -4px; }
