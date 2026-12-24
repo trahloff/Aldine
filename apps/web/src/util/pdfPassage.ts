@@ -306,13 +306,16 @@ const apart = (kind: Kind) => kind === 'float' || kind === 'note';
  * around the selection alone tell the place. Whole words only.
  */
 export function findPassage(source: string, p: Passage, lines: readonly number[]): { from: number; to: number } | null {
+  return search(source, p, lines);
+}
+function search(source: string, p: Passage, lines: readonly number[], trusting = false): { from: number; to: number } | null {
   const src = read(source);
-  const at = find(source, src, p, lines);
+  const at = find(source, src, p, lines, trusting);
   if (at) return at;
   const ends = (x: Passage) => [x.text.search(/\S/), x.text.trimEnd().length].join();
   for (const notes of [false, true]) {
     const bare = withoutFurniture(p, src, notes);
-    const found = ends(bare) === ends(p) ? find(source, src, bare, lines) : null;
+    const found = ends(bare) === ends(p) ? find(source, src, bare, lines, trusting) : null;
     if (found) return found;
   }
   return null;
@@ -370,7 +373,8 @@ function withoutFurniture(p: Passage, src: Token[], notes: boolean): Passage {
   return { before: out.slice(0, a), text: out.slice(a, b), after: out.slice(b) };
 }
 
-function find(source: string, src: Token[], p: Passage, lines: readonly number[]): { from: number; to: number } | null {
+/** `trusting`: any command that is given words may have printed none of them. Tells why a place was refused, never a place. */
+function find(source: string, src: Token[], p: Passage, lines: readonly number[], trusting = false): { from: number; to: number } | null {
   const start = p.before.length, end = start + p.text.length;
   const page = p.before + p.text + p.after;
   const all = pdfWords(page);
@@ -395,8 +399,24 @@ function find(source: string, src: Token[], p: Passage, lines: readonly number[]
     const [l, r] = dir === 1 ? [a, b] : [b, a];
     return l.w === x.parts[0] && r.w === x.parts[1] ? 2 : 0;
   };
-  /** The ways past what stands at `s`: into it, or over it as `n` words of `words` from `k`. */
-  const over = (words: PdfWord[], k: number, s: number, dir: 1 | -1): { n: number; s: number }[] => {
+  const proofs = new Map<string, boolean>();
+  /** Whether the command from `i` to `j` printed nothing of the words it is
+   *  given (a note that is switched off), `g` being the word of the PDF behind
+   *  the place: what stands on its two sides follows each other in the PDF, and
+   *  its words are not between. Other notes there may be off as well. */
+  const silent = (i: number, j: number, g: number, held: string[]): boolean => {
+    if (trusting) return true;
+    if (held.some((w) => NEGATION.test(w))) return false;
+    const key = `${i} ${g}`, known = proofs.get(key);
+    if (known !== undefined) return known;
+    const l = around(all.slice(Math.max(0, g - AROUND), g).reverse(), i - 1, -1, g, undefined, true), r = around(all.slice(g, g + AROUND), j + 1, 1, g, undefined, true);
+    const proven = l >= 3 && r >= 3 && l + r >= 8 && !held.every((w, n) => all[g + n]?.w === w);
+    proofs.set(key, proven);
+    return proven;
+  };
+  /** The ways past what stands at `s`: into it, or over it as `n` words of `words` from `k`.
+   *  `g`: see silent; `off`: notes with words are taken to be switched off. */
+  const over = (words: PdfWord[], k: number, s: number, dir: 1 | -1, g: number, off = false): { n: number; s: number }[] => {
     const x = src[s];
     if (x.t === 'word' || x.t === 'wall') return [];
     if (x.t !== (dir === 1 ? 'open' : 'close')) return apart(x.kind) ? [] : [{ n: 0, s: s + dir }];
@@ -406,12 +426,14 @@ function find(source: string, src: Token[], p: Passage, lines: readonly number[]
       const said = words.slice(k, k + n);
       if (printed(o, dir === 1 ? said : said.reverse(), held)) ways.push({ n, s: x.at + dir });
     }
+    if (o.kind === 'macro' && held.length && (off ? !held.some((w) => NEGATION.test(w)) : silent(Math.min(s, x.at), Math.max(s, x.at), g, held))) ways.push({ n: 0, s: x.at + dir });
     return ways;
   };
 
   /** How many of `words` stand from `s` on until `enough` of them are read, or
-   *  they or the text there end; -1 when one speaks against the place before that. */
-  const around = (words: PdfWord[], s: number, dir: 1 | -1, enough?: number) => {
+   *  they or the text there end; -1 when one speaks against the place before that.
+   *  `gap`: the word of the PDF behind the place they are read from. */
+  const around = (words: PdfWord[], s: number, dir: 1 | -1, gap: number, enough?: number, off = false): number => {
     const end = Math.min(words.length, enough ?? words.length);
     const seen = new Set<string>();
     let best = -1;
@@ -431,7 +453,7 @@ function find(source: string, src: Token[], p: Passage, lines: readonly number[]
       const key = `${k} ${at} ${n}`;
       if (seen.has(key)) return;
       seen.add(key);
-      for (const w of over(words, k, at, dir)) go(k + w.n, w.s, n);
+      for (const w of over(words, k, at, dir, gap + dir * k, off)) go(k + w.n, w.s, n);
     };
     go(0, s, 0);
     return best;
@@ -456,7 +478,7 @@ function find(source: string, src: Token[], p: Passage, lines: readonly number[]
       if (dead.has(key)) return null;
       dead.add(key);
       const x = src[at] as Edge;
-      for (const w of over(want, k, at, 1)) {
+      for (const w of over(want, k, at, 1, first + k)) {
         let next = hit;
         if (w.n > 0) {
           // a heading's number may be selected with it; nothing else may stand at an end unread
@@ -489,7 +511,7 @@ function find(source: string, src: Token[], p: Passage, lines: readonly number[]
 
   /** Whether the words around say that this is the place: none of them speaks against it, and enough for it. */
   const confirmed = (h: Found, near: boolean) => {
-    const l = around(close.before, h.a - 1, -1), r = around(close.after, h.b, 1);
+    const l = around(close.before, h.a - 1, -1, first), r = around(close.after, h.b, 1, last + 1);
     return l >= 0 && r >= 0 && (l + r >= 8 || (near && (h.words > 3 || l + r >= 2 || inTitle(h))));
   };
 
@@ -509,7 +531,7 @@ function find(source: string, src: Token[], p: Passage, lines: readonly number[]
   const { from, to, a, b } = fit[0].h;
   // a copy of the sentence, or of all its neighbours too: words that differ stand further away
   const doubtful = places.size > 1 || (lines.length > 0 && !fit[0].near);
-  if (doubtful && (around(wide.before, a - 1, -1, AROUND_TWIN) < 0 || around(wide.after, b, 1, AROUND_TWIN) < 0)) return null;
+  if (doubtful && (around(wide.before, a - 1, -1, first, AROUND_TWIN) < 0 || around(wide.after, b, 1, last + 1, AROUND_TWIN) < 0)) return null;
   const stop = /[.,;:!?]$/.exec(p.text.trimEnd())?.[0];
   return { from, to: to + (stop && source[to] === stop ? 1 : 0) };
 }
@@ -518,7 +540,7 @@ function find(source: string, src: Token[], p: Passage, lines: readonly number[]
 export interface Spot { file: string | null; line: number }
 
 /** Where a passage stands; or, when that is not certain, the file and line to look at, if any. */
-export type Placed = { file: string; from: number; to: number; lines: number[] } | { file: null; near: Spot | null };
+export type Placed = { file: string; from: number; to: number; lines: number[] } | { file: null; near: Spot | null; /** Only a note or a command whose words are not in the PDF speaks against a place. */ hidden?: true };
 
 /**
  * The place of `p` in the project. `start` is what SyncTeX names for the
@@ -533,11 +555,13 @@ export async function placePassage(p: Passage, start: Spot | null, inside: reado
   const files = [...new Set(spots.map((x) => x.file))];
   const tex = (spots.length ? files : [open]).filter((f): f is string => !!f && /\.(tex|ltx)$/i.test(f));
   const found: Placed[] = [];
+  let hidden = false;
   for (const file of tex) {
     const text = await textOf(file), lines = spots.filter((x) => x.file === file && x.line > 0).map((x) => x.line);
     const at = text === null ? null : findPassage(text, p, lines);
     if (at) found.push({ file, ...at, lines });
+    else if (text !== null && search(text, p, lines, true)) hidden = true;
   }
   if (found.length === 1) return found[0];
-  return { file: null, near: files.length === 1 && files[0] && spots[0].line > 0 ? spots[0] : null };
+  return { file: null, near: files.length === 1 && files[0] && spots[0].line > 0 ? spots[0] : null, ...(hidden && !found.length ? { hidden } : {}) };
 }

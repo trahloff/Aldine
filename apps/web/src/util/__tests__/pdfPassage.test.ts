@@ -144,6 +144,25 @@ describe('findPassage: rather no comment than one on other words', () => {
     expect(f('Der Autor Müller sagt das', 'M¨\nuller', 1, 'Der Autor ', ' sagt das')).toBe('Müller');
   });
 
+  describe('beside a note that is switched off', () => {
+    const before = 'The plants were watered daily and stood in the open field. ', after = ' in every plot at noon. The stems were tied to a stake.';
+    const s = (note: string) => `The plants were watered daily and stood in the open field. We measured the angle ${note} in every plot at noon. The stems were tied to a stake.`;
+    it('finds the words, before it, behind it and across it', () => {
+      const t = s('\\ownernote{ask Bea}');
+      expect(f(t, 'We measured the angle', 1, before, after)).toBe('We measured the angle');
+      expect(f(t, 'in every plot', 1, `${before}We measured the angle `, ' at noon. The stems were tied to a stake.')).toBe('in every plot');
+      expect(f(t, 'the angle in every', 1, `${before}We measured `, ' plot at noon. The stems were tied to a stake.')).toBe('the angle \\ownernote{ask Bea} in every');
+    });
+    it('refuses with too few words beside it, and when it turns the sentence round', () => {
+      expect(f('Red walls \\ownernote{ask Bea} lean.', 'Red walls', 1, '', ' lean.')).toBeNull();
+      expect(f(s('\\new{was not}'), 'We measured the angle', 1, before, after)).toBeNull();
+    });
+    it('takes no copy that says more in a command, when the words themselves are gone', () => {
+      const copy = 'We measured the \\new{upper} angle in every plot at noon.';
+      expect(f(`The plants were watered daily.\n\nShade had no effect. ${copy} We went home.`, 'We measured the angle', 1, 'The plants were watered daily. ', ' in every plot at noon. The stems were tied to a stake.')).toBeNull();
+    });
+  });
+
   it('never lands in comments, labels, keys or file names', () => {
     const twice = '\\begin{comment}\nThe wall was warm.\n\\end{comment}\nText.\nThe wall was warm.';
     expect(findPassage(twice, { before: '', text: 'The wall was warm.', after: '' }, [2])!.from).toBe(twice.lastIndexOf('The'));
@@ -300,6 +319,13 @@ describe('placePassage', () => {
     expect(await place(null, [{ file: 'method.tex', line: 2 }, { file: 'intro.tex', line: 2 }])).toMatchObject({ file: 'intro.tex' });
     files['copy.tex'] = files['intro.tex'];
     expect(await place(null, [{ file: 'copy.tex', line: 2 }, { file: 'intro.tex', line: 2 }])).toEqual({ file: null, near: null });
+  });
+  it('says when only a command whose words are not in the PDF is in the way', async () => {
+    const at = (tex: string) => placePassage({ before: 'We measured the angle in ', text: 'every plot', after: ' at noon. The stems were tied.' }, { file: 'a.tex', line: 1 }, [], null, async () => tex);
+    expect(await at('We measured the angle in every plot \\todo{why not earlier} at noon. The stems were tied.')).toMatchObject({ file: null, hidden: true });
+    const plain = await at('We measured the angle in every plot at dusk. The stems were tied.');
+    expect(plain.file).toBeNull();
+    expect(plain).not.toHaveProperty('hidden');
   });
   it('searches the open file only when SyncTeX names nothing', async () => {
     expect(await place(null, [null], 'intro.tex')).toMatchObject({ file: 'intro.tex' });

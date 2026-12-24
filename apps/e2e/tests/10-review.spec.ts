@@ -127,6 +127,11 @@ test('a half-written reply outlives a change of branch, and its thread being del
     await expect(left).toContainText('Your reply to Bea is not sent. Go back to main to finish it:');
     await expect(left).toContainText('Half a thought');
     await expect(box).toHaveCount(0);
+    // and a reload
+    await page.reload();
+    if (!await page.getByTestId('review-panel').isVisible()) await page.getByTestId('tab-review').click();
+    await toBranch('draft');
+    await expect(left).toContainText('Half a thought');
     await toBranch('main');
     await expect(box).toHaveValue('Half a thought');
     await expect(left).toHaveCount(0);

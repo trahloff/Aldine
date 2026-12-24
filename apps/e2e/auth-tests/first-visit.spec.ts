@@ -200,8 +200,16 @@ test('words of the PDF that are not surely in the text get no comment, and nor d
     // SyncTeX names a file outside the project: the open one holds these words, yet they are not from there
     await page.route('**/synctex', (r) => r.fulfill({ json: { records: [{ input: '.aldine-out/main.bbl', line: 4 }] } }));
     await comment();
-    await expect(toast('Aldine is not sure where these words stand in the text')).toBeVisible();
+    const unsure = toast('Aldine is not sure where these words stand in the text');
+    await expect(unsure).toBeVisible();
     await expect(quote).toHaveCount(0);
+    // the same again: one notice, and all of it can be read on a phone
+    await comment();
+    await page.waitForTimeout(300);
+    await expect(unsure).toHaveCount(1);
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await unsure.locator('.toast__text').evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+    await page.setViewportSize({ width: 1280, height: 720 });
 
     // no answer from SyncTeX: the words around them tell the place
     await page.unroute('**/synctex');
@@ -223,6 +231,35 @@ test('words of the PDF that are not surely in the text get no comment, and nor d
     answer();
     await expect(toast('You opened another file before Aldine had found these words')).toBeVisible();
     await expect(toast('Looking for these words in the text…')).toHaveCount(0);
+    await expect(quote).toHaveCount(0);
+  } finally {
+    await page.request.delete(`/api/projects/${id}?permanent=1`);
+    await page.context().close();
+  }
+});
+
+test('words beside a note that is switched off are commented on, and a refusal names the note', async ({ browser, baseURL }) => {
+  const { page, id } = await paper(browser, baseURL!, 'Silent notes');
+  const quote = page.getByTestId('comment-quote');
+  const tex = String.raw`\documentclass{article}
+\newcommand{\ownernote}[1]{}
+\begin{document}
+The plants were watered daily and stood in the open field. We measured the angle \ownernote{ask Bea} in every plot at noon.
+
+Shade had little effect on the growth of the leaves \ownernote{this is not sure} in the second group of plants.
+\end{document}
+`;
+  try {
+    expect((await page.request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: tex } })).ok()).toBeTruthy();
+    await page.goto(`/p/${id}`);
+    await selectInPdf(page, 'measured the angle');
+    await page.getByTestId('add-comment').click();
+    await expect(quote).toHaveText('measured the angle');
+    await page.keyboard.press('Escape');
+    await expect(quote).toHaveCount(0);
+    await selectInPdf(page, 'growth of the leaves');
+    await page.getByTestId('add-comment').click();
+    await expect(page.locator('.toast').filter({ hasText: 'A note or command beside these words is not in the PDF' })).toBeVisible();
     await expect(quote).toHaveCount(0);
   } finally {
     await page.request.delete(`/api/projects/${id}?permanent=1`);
@@ -345,6 +382,21 @@ test('on a phone, the link in a comment email opens the thread, ready for an ans
     await card.locator('.review__anchor').tap();
     await expect(page.locator('.cm-content')).toBeInViewport();
     await expect(card).not.toBeInViewport();
+
+    // the caret was left in that passage: the link to another thread still marks the other
+    await page.locator('.cm-line', { hasText: 'Few have measured it.' }).tap();
+    await expect(page.locator('.cm-content')).toBeFocused();
+    const rest = 'One row stood', at = TEX.indexOf(rest);
+    const other = await (await owner.request.post(`/api/projects/${id}/comments`, { data: { branch: 'main', file: 'main.tex', anchor: { from: at, to: at + rest.length, quote: rest }, body: 'Only one?' } })).json();
+    await page.goto('/');
+    await page.goto(`/p/${id}?comment=${other.id}`);
+    const second = page.getByTestId(`comment-${other.id}`);
+    await expect(second).toHaveAttribute('aria-current', 'true', { timeout: 20_000 });
+    await expect(page.locator('.cm-comment, .cm-comment-range').first()).toBeAttached();
+    await page.waitForTimeout(500);
+    await expect(second).toHaveAttribute('aria-current', 'true');
+    await expect(second).toBeInViewport();
+    await expect(card).not.toHaveAttribute('aria-current', 'true');
   } finally {
     await owner.request.delete(`/api/projects/${id}?permanent=1`);
     await owner.context().close();

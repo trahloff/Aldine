@@ -610,3 +610,47 @@ test('a longer name mentions one person, and a half-written reply outlives its t
     await long.ctx.close();
   }
 });
+
+test('someone who joins while the page is open can be mentioned and assigned without a reload', async ({ browser }) => {
+  const ada = await signUp(browser, 'Ada Lovelace', '203.0.113.86');
+  const bea = await signUp(browser, 'Bea Reviewer', '203.0.113.87');
+  const { page } = ada;
+  const proj = await (await page.request.post('/api/projects', { data: { name: 'Late Joiner', files: { 'main.tex': 'PLACEHOLDER words here.\n' } } })).json();
+  try {
+    const thread = await (await page.request.post(`/api/projects/${proj.id}/comments`, { data: { file: 'main.tex', anchor: { from: 0, to: 11, quote: 'PLACEHOLDER' }, body: 'Note' } })).json();
+    let asked = 0;
+    page.on('request', (r) => { if (r.url().endsWith(`/api/projects/${proj.id}/people`)) asked++; });
+    await page.goto(`/p/${proj.id}`);
+    await openSidebarTab(page, 'review');
+    const reply = page.getByTestId(`reply-${thread.id}`);
+    await expect(reply).toBeVisible();
+    await expect.poll(() => asked).toBeGreaterThan(0);
+
+    expect((await page.request.post(`/api/projects/${proj.id}/share`, { data: { mode: 'private', collaborators: [bea.email] } })).ok()).toBeTruthy();
+    const [invite] = await (await bea.page.request.get('/api/invitations')).json();
+    expect((await bea.page.request.post(`/api/invitations/${invite.id}/accept`)).ok()).toBeTruthy();
+    await bea.page.goto(`/p/${proj.id}`);
+    await expect(bea.page.locator('.cm-content')).toContainText('PLACEHOLDER', { timeout: 15_000 });
+
+    await expect(async () => {
+      await reply.fill('');
+      await reply.pressSequentially('@Be');
+      await expect(page.getByTestId('mention-option')).toHaveText(['Bea Reviewer'], { timeout: 1000 });
+    }).toPass({ timeout: 20_000 });
+    await reply.press('Enter');
+    await reply.press('Enter');
+    const { id: beaId } = (await (await bea.page.request.get('/api/auth/me')).json()).user;
+    await expect.poll(async () => (await (await page.request.get(`/api/projects/${proj.id}/comments?branch=main`)).json())[0].replies[0]?.mentions).toEqual([beaId]);
+    await page.getByTestId(`assign-${thread.id}`).click();
+    await expect(page.getByTestId(`assign-${thread.id}-${beaId}`)).toBeVisible();
+    // read again for the one newcomer, not over and over
+    const settled = asked;
+    await page.waitForTimeout(1500);
+    expect(asked).toBe(settled);
+    expect(asked).toBeLessThanOrEqual(4);
+  } finally {
+    await page.request.delete(`/api/projects/${proj.id}`);
+    await ada.ctx.close();
+    await bea.ctx.close();
+  }
+});

@@ -203,6 +203,12 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - A reply you have begun is no longer lost when you switch the branch or when a
   co-author deletes the thread. On its own branch it is back in its box;
   otherwise Comments shows the text and says why it was not sent.
+- A reply you have begun is also there after a reload, in the same tab, until
+  you send it, discard it or sign out.
+- Someone who joins while you have the project open can be mentioned with @ and
+  assigned a thread without a reload.
+- Notices show their whole text instead of the first two lines, stay longer when
+  it is long, and the same notice twice in a row shows once.
 - Home names the person who wrote a mention, not the one who began the thread,
   and drops the mention once you have answered. It shows the commented text
   without LaTeX commands, and **Show more** lists the rest in place.

@@ -195,9 +195,10 @@ function tooltipFor(state: EditorState, list: CommentRange[], onOpen: (id: strin
 
 /**
  * `onOpen`: the person asked for a comment's thread in Review. `onCaret`: the
- * comment the caret is in changed (null: none), so Review can mark its card.
+ * comment the caret is in changed (null: none), so Review can mark its card;
+ * `byHand` when the person moved it. One it answers with false is offered again.
  */
-export function commentTips(onOpen: (id: string) => void, onCaret: (id: string | null) => void): Extension {
+export function commentTips(onOpen: (id: string) => void, onCaret: (id: string | null, byHand: boolean) => boolean | void): Extension {
   let lastCaret: string | null = null;
   // The caret's card keeps one create while it says the same: CodeMirror then keeps its
   // DOM, and the focus in it, through edits elsewhere (a collaborator typing).
@@ -244,7 +245,8 @@ export function commentTips(onOpen: (id: string) => void, onCaret: (id: string |
     }]),
     EditorView.updateListener.of((u) => {
       const at = commentAtCaret(u.state, true);
-      if (at !== lastCaret) { lastCaret = at; onCaret(at); }
+      const byHand = u.transactions.some((tr) => tr.isUserEvent('select') || typed(tr));
+      if (at !== lastCaret && onCaret(at, byHand) !== false) lastCaret = at;
     }),
   ];
 }

@@ -12,7 +12,7 @@ import { foldedReplies } from '../util/replyFold';
 import { byBlocking, isFor, isOpenDecision, waitsOn } from '../util/decisions';
 import { safeStorage } from '../util/safeStorage';
 import { draftKey, draftOvertaken, useDecisionDrafts } from '../util/decisionDrafts';
-import { restAfter, setReplyDraft, useHeldReplies, useReplyDraft, type ReplyDraft } from '../util/replyDrafts';
+import { restAfter, setReplyDraft, settleReply, useHeldReplies, useReplyDraft, type ReplyDraft } from '../util/replyDrafts';
 import DecisionBody from './DecisionBody';
 
 interface Props {
@@ -165,6 +165,13 @@ export default function ReviewPanel({ projectId, comments, branch, branches, sho
     setKept((k) => (now.every((x) => k.has(x)) ? k : new Set([...k, ...now])));
   }, [comments, shown, branch, canDecide, meId]); // eslint-disable-line react-hooks/exhaustive-deps
   const replies = useHeldReplies().filter((d) => d.projectId === projectId && d.person === (meId ?? ''));
+  useEffect(() => {
+    if (load !== 'ok') return;
+    for (const d of replies) {
+      const c = d.sending !== undefined && !d.busy && comments.find((x) => x.id === d.id);
+      if (c) settleReply(d, c.replies.filter((r) => (r.authorId ?? '') === d.person).map((r) => r.body));
+    }
+  }, [load, comments]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Threads whose reply box has text or is sending. One that is resolved
    *  meanwhile, here or by someone else, keeps its box and its place in the
    *  list: anywhere else the box would come up without the caret. */

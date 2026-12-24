@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, type SinceVisit, type SinceComment, ApiError, CompileResult, ImportedProject, ProjectDetail, TreeEntry, Comment, type DecisionChoice, type DecisionDraft, type Person, ReplaceResult, SearchMatch, localUser, accountIdentity, onSignedOut, setLocalName, type AuthUser } from '../api';
+import { api, type SinceVisit, type SinceComment, ApiError, CompileResult, ImportedProject, ProjectDetail, TreeEntry, Comment, type DecisionChoice, type DecisionDraft, ReplaceResult, SearchMatch, localUser, accountIdentity, onSignedOut, setLocalName, type AuthUser } from '../api';
 import { normalizeDeepLinkPath, resolveDeepLinkFile } from '../util/deepLink';
 import { lastInputWasPointer } from '../util/modality';
 import { useToast, useToastDismiss } from '../components/Toast';
@@ -24,6 +24,7 @@ import FilePreview from '../components/FilePreview';
 import { nextZoom, PDF_ZOOM_RANGE, PDF_ZOOM_STEPS, previewKind, unsavedEditsFile, zoomKeys } from '../util/filePreview';
 import PdfPageNav from '../components/PdfPageNav';
 import { createPdfPagesStore } from '../util/pdfPages';
+import { useProjectPeople } from '../util/projectPeople';
 import { findPassage, placePassage, type Placed, type Spot } from '../util/pdfPassage';
 import BranchMenu from '../components/BranchMenu';
 import HistoryPanel from '../components/HistoryPanel';
@@ -643,6 +644,14 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const markComment = useCallback((cid: string | null) => setActiveComment((a) => (cid ? { id: cid, n: (a?.n ?? 0) + 1 } : null)), []);
   /** The thread a ?comment= link opened. */
   const [linkedComment, setLinkedComment] = useState<string | null>(null);
+  /** A thread was opened by its link or from what changed: where the caret was left, or put by the page, does not mark another. */
+  const linkHolds = useRef<string | null>(null);
+  const markCaretComment = useCallback((cid: string | null, byHand: boolean) => {
+    if (linkHolds.current && !byHand) return cid === linkHolds.current;
+    linkHolds.current = null;
+    markComment(cid);
+    return true;
+  }, [markComment]);
   const [commentsLoad, setCommentsLoad] = useState<'loading' | 'ok' | 'error'>('loading');
   const [composing, setComposing] = useState<Anchor | null>(null);
   const codeRef = useRef<CodePaneHandle>(null);
@@ -2055,13 +2064,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     bumpComments();
   }, [id, identity, loadComments, bumpComments, toast]);
   // Who a comment can @mention or be assigned to: accounts only, never a guest's view.
-  const [people, setPeople] = useState<Person[]>([]);
-  useEffect(() => {
-    if (!authEnabled || !user) { setPeople([]); return; }
-    let live = true;
-    api.people(id).then((p) => { if (live) setPeople(p); }, () => { if (live) setPeople([]); });
-    return () => { live = false; };
-  }, [id, authEnabled, user?.id]);
+  const people = useProjectPeople(id, authEnabled ? user?.id : undefined, comments, users, peers);
   const assignComment = useCallback(async (c: Comment, to: string | null) => {
     try {
       await api.assignComment(id, c.id, to);
@@ -2108,6 +2111,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   }, [id, dialogs, loadComments, bumpComments, toast]);
 
   const openCommentInReview = useCallback((cid: string) => {
+    linkHolds.current = null;
     setTab('review');
     setSidebar(false);
     markComment(cid);
@@ -2146,6 +2150,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   /** The thread a ?comment= link, or a decision's card on another branch, asks for. */
   const commentLinkRef = useRef(params.get('comment'));
   const revealComment = useCallback((c: Comment, linked = false) => {
+    if (!linked) linkHolds.current = null;
     if (c.decision?.project) return; // on no passage: the card is all there is
     if (c.branch !== branch) {
       commentLinkRef.current = c.id;
@@ -2165,12 +2170,21 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     }), 80));
   }, [branch, setParams, say, openFile, showLineInPdf, toast]);
 
+  /** Opens a thread the person was led to: its card, and its text beside it. */
+  const showThread = (c: Comment) => {
+    setLinkedComment(c.id);
+    openCommentInReview(c.id);
+    linkHolds.current = c.id;
+    // On a phone the text would cover the card, which is what was asked for.
+    if (window.matchMedia(PHONE).matches) return;
+    revealComment(c, true);
+  };
+
   const openSinceComment = (x: SinceComment) => {
     setSinceOpen(null);
     const c = comments.find((k) => k.id === x.id);
     if (!c) { toast('That comment was deleted', 'info'); return; }
-    openCommentInReview(c.id);
-    revealComment(c, true);
+    showThread(c);
   };
 
   // Deep link (/p/:id?comment=<id>, the mention and assignment emails, Home's
@@ -2185,11 +2199,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     setParams(next, { replace: true });
     const c = comments.find((x) => x.id === cid);
     if (!c) { toast('That comment is no longer on this branch: it was deleted, or its branch is gone.', 'info'); return; }
-    setLinkedComment(c.id);
-    openCommentInReview(c.id);
-    // On a phone the text would cover the card, which is what the link is for.
-    if (window.matchMedia(PHONE).matches) return;
-    revealComment(c, true);
+    showThread(c);
   }, [commentsLoad, comments, files.length, filesFor]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- an agent edit waiting on this person's typing ----
@@ -2481,10 +2491,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     const slow = setTimeout(() => toast('Looking for these words in the text…', 'info', { key: 'pdf-comment', sticky: true }), 700);
     const over = () => { findingPassage.current = false; clearTimeout(slow); dismissToast('pdf-comment'); };
     const left = () => { over(); if (!gone.current) toast('You opened another file before Aldine had found these words, so no comment was started. Select them again and choose Comment.', 'info'); };
-    const lost = (near: Spot | null) => {
+    const lost = (near: Spot | null, hidden = false) => {
       over();
       if (gone.current) return;
-      toast('Aldine is not sure where these words stand in the text. Typeset again if the text has changed, select a few more words, or select them in the text.', 'info');
+      toast(hidden
+        ? 'A note or command beside these words is not in the PDF, so Aldine is not sure of the place. Select the words in the text.'
+        : 'Aldine is not sure where these words stand in the text. Typeset again if the text has changed, select a few more words, or select them in the text.', 'info', { key: 'pdf-passage' });
       if (!near?.file) return;
       openFile(near.file);
       requestAnimationFrame(() => setTimeout(() => codeRef.current?.gotoLine(near.line, { flash: true }), 80));
@@ -2501,7 +2513,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       placed = await placePassage(sel, start, inside, activeFile, async (path) => (path === activeFile ? codeRef.current?.getText() : null) ?? await api.readFile(id, branch, path).catch(() => null));
     } catch (err: any) { over(); toast(err.message); return; }
     if (moved()) { left(); return; }
-    if (placed.file === null) { lost(placed.near); return; }
+    if (placed.file === null) { lost(placed.near, placed.hidden); return; }
     const { file, lines } = placed;
     const select = () => {
       if (moved()) { left(); return; }
@@ -3924,7 +3936,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 onDocEnded={(reason) => void onDocEnded(reason, activeFile)}
                 onScope={(ro) => { if ((ro && !locked && !notUtf8) || (!ro && viewOnly)) { loadProject(); void loadFiles(); } }}
                 onOpenComment={openCommentInReview}
-                onCommentCaret={markComment}
+                onCommentCaret={markCaretComment}
                 onCommentPlaces={onCommentPlaces}
                 mode={paneMode}
                 identity={identity}
