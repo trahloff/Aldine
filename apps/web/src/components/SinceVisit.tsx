@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { api, type SinceComment, type SinceFile, type SinceVisit } from '../api';
 import { dateTime } from '../util/dates';
-import { peopleSummary } from '../util/history';
-import { FILE_STATUS, sinceCounts, sinceLine, sinceWhen, sinceWho, type ChangePlace } from '../util/sinceVisit';
+import { FILE_STATUS, fileWho, sinceCounts, sinceLine, sinceWhen, sinceWho, type ChangePlace } from '../util/sinceVisit';
 import DiffView from './DiffView';
 import { IconChevronRight } from './Icons';
 import Modal from './Modal';
+
+/** A key held down since the control before this one must not dismiss anything. */
+const onePress = (e: KeyboardEvent) => { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault(); };
 
 /** Over the workspace, in the page's flow: it covers nothing and takes no focus. */
 export function SinceLine({ since, branch, onShow, onSeen }: { since: SinceVisit; branch: string; onShow(): void; onSeen(): void }) {
@@ -14,7 +16,7 @@ export function SinceLine({ since, branch, onShow, onSeen }: { since: SinceVisit
       <span className="since-line__text">{sinceLine(since, branch)}</span>
       <span className="since-line__actions">
         <button className="btn btn--small" onClick={onShow} data-testid="since-show">Show changes</button>
-        <button className="btn btn--small btn--ghost" onClick={onSeen} data-testid="since-seen">Mark as seen</button>
+        <button className="btn btn--small btn--ghost" onKeyDown={onePress} onClick={onSeen} data-testid="since-seen">Mark as seen</button>
       </span>
     </div>
   );
@@ -34,7 +36,7 @@ function FileChange({ projectId, since, f, open: initial, onJump, onOpen }: { pr
     api.sinceVisitFile(projectId, since.base, since.head, f).then((d) => { if (live) setDiff(d); }, (err) => { if (live) setFailed(err.message); });
     return () => { live = false; };
   }, [open, diff, failed, projectId, since.base, since.head, f]);
-  const who = peopleSummary([...f.people, ...f.assistants], 3);
+  const who = since.state === 'ok' ? fileWho(f) : '';
   const text = !!diff && !diff.large && !diff.binary && !diff.unnamed && /^@@ /m.test(diff.patch);
   return (
     <section className="since__file" data-testid="since-file" data-path={f.path}>
@@ -64,7 +66,7 @@ function FileChange({ projectId, since, f, open: initial, onJump, onOpen }: { pr
   );
 }
 
-export function SinceDialog({ projectId, branch, since, manual, onClose, onSeen, onJump, onOpen, onComment, onHistory, onReviewAssistant }: {
+export function SinceDialog({ projectId, branch, since, manual, onClose, onSeen, onJump, onOpen, onComment, onHistory, onReviewAssistant, fallbackFocus }: {
   projectId: string;
   branch: string;
   since: SinceVisit;
@@ -77,8 +79,9 @@ export function SinceDialog({ projectId, branch, since, manual, onClose, onSeen,
   onComment(c: SinceComment): void;
   onHistory(): void;
   onReviewAssistant?(): void;
+  fallbackFocus(): HTMLElement | null;
 }) {
-  const seenRef = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const when = since.since ? sinceWhen(since.since) : '';
   const comments = since.commentCounts.comments + since.commentCounts.decisions;
   const who = sinceWho(since);
@@ -88,8 +91,8 @@ export function SinceDialog({ projectId, branch, since, manual, onClose, onSeen,
     gone: `The version of ${branch} you last saw is no longer in this project, so there is nothing to compare with. History lists what is there now.`,
   }));
   return (
-    <Modal onClose={onClose} label={`Changed since ${when}`} size="l" testId="since-dialog" initialFocus={seenRef}>
-      <h2>Changed since {when}</h2>
+    <Modal onClose={onClose} label={`Changed since ${when}`} size="l" testId="since-dialog" initialFocus={heading} fallbackFocus={fallbackFocus}>
+      <h2 ref={heading} tabIndex={-1} className="since__heading">Changed since {when}</h2>
       <p className="modal__sub" data-testid="since-summary">{copy[since.state]}</p>
       {manual && <p className="modal__sub">This project commits by hand: edits nobody committed yet are not listed.</p>}
       {since.files.map((f, i) => (
@@ -116,7 +119,7 @@ export function SinceDialog({ projectId, branch, since, manual, onClose, onSeen,
         <button className="btn" onClick={onHistory} data-testid="since-history">Open History</button>
         {onReviewAssistant && since.assistants.length > 0 && <button className="btn" onClick={onReviewAssistant} data-testid="since-review-assistant">Review the assistant’s edits</button>}
         <button className="btn" onClick={onClose} data-testid="since-close">Close</button>
-        <button ref={seenRef} className="btn btn--primary" onClick={onSeen} data-testid="since-dialog-seen">Mark as seen</button>
+        <button className="btn btn--primary" onKeyDown={onePress} onClick={onSeen} data-testid="since-dialog-seen">Mark as seen</button>
       </div>
     </Modal>
   );

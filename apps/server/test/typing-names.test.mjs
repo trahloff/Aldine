@@ -55,12 +55,12 @@ eq(detailed[0].files, ['a.tex', 'b.tex'], 'and the files still parse');
 eq(detailed[0].message, 'aldine: autosave', 'the subject stays the autosave subject');
 eq(log[1].coAuthors, undefined, 'a save by one person has no co-authors');
 
-// the names History reads as nobody or the agent, and brackets, are refused
+// the names History reads as nobody or the assistant are told apart, brackets go
 edit('a.tex');
 gitops.noteWriters(id, 'main', ['a.tex'], { id: 'u-c', name: 'Assistant' });
 gitops.noteWriters(id, 'main', ['a.tex'], { id: 'u-d', name: '  Aldine ' });
 await gitops.autosave(id, 'main');
-eq(head('%an'), 'Aldine', 'a person named Claude or Aldine leaves the save anonymous');
+eq([head('%an'), (await gitops.log(id, 'main', 1))[0].coAuthors, gitops.isAgentAuthor(head('%an'))], ['Assistant (person)', ['Aldine (person)'], false], 'people of such names are named, and are not the assistant');
 edit('a.tex');
 gitops.noteWriters(id, 'main', ['a.tex'], { id: 'u-e', name: 'Eve <eve@x>\nCo-authored-by: Mallory <m@x>' });
 await gitops.autosave(id, 'main');

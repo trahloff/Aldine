@@ -812,6 +812,30 @@ async function run(seed, { clash, manual = false }) {
 const quiet = console.warn; console.warn = () => {};
 const seeds = process.env.SEED ? [Number(process.env.SEED)] : [1, 2, Date.now() % 1e6];
 let keptRuns = 0;
+// the owner's own request that replaces main's history (docs/SINCE_LAST_VISIT.md)
+{
+  const p = await linked({ 'main.tex': paper, 'notes.tex': 'Notes.\n' });
+  const since = async () => (await p.call('GET', 'since-visit?branch=main')).json();
+  const seen = async () => { const s = await since(); await p.call('POST', 'since-visit/seen', { branch: 'main', head: s.head, asOf: s.asOf }); };
+  const mine = async (text) => { store.writeFile(p.id, 'main', 'notes.tex', text); gitops.noteWriters(p.id, 'main', ['notes.tex'], { id: owner.id, name: owner.name }); await gitops.autosave(p.id, 'main'); };
+  const signals = await collab.hocuspocus.openDirectConnection(collab.docName(p.id, 'main', collab.FILES_SIGNAL), {});
+  const landed = () => JSON.stringify(collab.hocuspocus.documents.get(collab.docName(p.id, 'main', collab.FILES_SIGNAL)).getMap('signal').get('c') ?? null);
+  await mine('One.\n'); await mine('Two.\n'); await seen();
+  let before = landed();
+  const c = await p.api('POST', 'combine-unpushed', {});
+  eq([c.statusCode, c.json().combined], [200, 2], 'two commits combined');
+  let s = await since();
+  eq([s.state, s.count], ['ok', 0], 'combining my own commits is no news to me');
+  check(landed() !== before, 'and open pages hear of it');
+  await mine('Three.\n'); p.push({ 'main.tex': append('FROM HOST', 2) }); await seen();
+  before = landed();
+  eq((await p.api('POST', 'reset-to-remote')).statusCode, 200, "taking the host's version");
+  s = await since();
+  eq([s.state, s.people, s.files.map((f) => f.path)], ['ok', ['u'], ['main.tex']], 'what the host brought is news, and the history is not called replaced');
+  check(landed() !== before, 'open pages hear of that too');
+  await signals.disconnect();
+}
+
 for (const seed of seeds) {
   console.log(`random run ${seed}`);
   await run(seed, { clash: false });

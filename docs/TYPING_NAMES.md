@@ -27,8 +27,10 @@ Co-authored-by: Ben Okafor <ben.okafor@aldine.local>
   gets a Co-authored-by line.
 - **Assistant commits** never carry a typist. The typing in a file an assistant is
   about to write is saved first, under the people who typed it.
-- **Not used as names:** "Assistant", "Claude" and "Aldine" (History reads those as the
-  agent and as nobody), and angle brackets or line breaks in a name.
+- **Names that mean something else:** "Assistant", "Claude" and "Aldine" are
+  what History reads as the assistant and as nobody. An account of that name
+  signs all its commits as "Claude (person)". Its earlier autosaves have no
+  name. Angle brackets and line breaks in a name are left out.
 - **History** shows the author and co-authors by name ("Ada Lovelace and Ben
   Okafor"); the log answer carries names only, never the addresses.
 

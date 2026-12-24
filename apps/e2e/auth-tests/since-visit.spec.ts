@@ -59,9 +59,10 @@ async function setup(browser: Browser, baseURL: string, n: number, phone = false
   };
   /** The page's own answer has come, so a missing line is missing. */
   const reopen = async (page: Page) => {
-    const asked = page.waitForResponse((r) => r.url().includes('/since-visit?'));
+    // read as it arrives: a body is gone once the page moves on
+    const asked = page.waitForResponse((r) => r.url().includes('/since-visit?')).then((r) => r.json());
     await open(page);
-    return (await asked).json();
+    return asked;
   };
   const end = async () => {
     await mcp.close();
@@ -113,12 +114,22 @@ test('coming back: the line, the changes, a jump to the text, and marked as seen
     await line.getByTestId('since-show').focus();
     await page.keyboard.press('Enter');
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByTestId('since-dialog-seen')).toBeFocused();
+    // not on a button: Enter again, or still held, dismisses nothing
+    await expect(dialog.getByRole('heading', { level: 2 })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(line.getByTestId('since-show')).toBeFocused();
 
-    await page.keyboard.press('Enter');
+    // held down on Show changes: the dialog opens and stays
+    await page.keyboard.down('Enter');
+    await expect(dialog).toBeVisible();
+    for (let i = 0; i < 5; i++) await page.keyboard.down('Enter');
+    await dialog.getByTestId('since-dialog-seen').focus();
+    for (let i = 0; i < 5; i++) await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(dialog).toBeVisible();
     const file = dialog.getByTestId('since-file');
     await expect(file).toHaveCount(1);
     await expect(file).toHaveAttribute('data-path', 'main.tex');
@@ -208,6 +219,39 @@ test('a background tab swallows nothing, and two tabs agree', async ({ browser, 
   } finally { await end(); }
 });
 
+test('at the page: another file and a comment wait for the next return, the open text does not', async ({ browser, baseURL }) => {
+  test.slow();
+  const { ada, ben, id, save, open, end } = await setup(browser, baseURL!, 131);
+  const { page } = ada;
+  const line = page.getByTestId('since-line');
+  await page.clock.install();
+  const count = async () => (await (await ada.api.get(`/api/projects/${id}/since-visit?branch=main`)).json()).count;
+  const minute = async () => { await page.mouse.move(500 + Math.random() * 50, 400); await page.clock.runFor(61_000); };
+  const glance = () => page.evaluate(() => {
+    document.hasFocus = () => false;
+    window.dispatchEvent(new Event('blur'));
+    document.hasFocus = () => true;
+    window.dispatchEvent(new Event('focus'));
+  });
+  try {
+    const recorded = page.waitForResponse((r) => r.url().endsWith('/since-visit/seen'));
+    await open(page);
+    await recorded;
+    // Ben edits the text Ada has open
+    await save(ben, 'main.tex', MAIN.replace('silts up slowly', 'silts up within a decade'), 'Stronger claim');
+    await expect.poll(async () => { await minute(); return count(); }, { timeout: 30_000 }).toBe(0);
+    await expect(line).toHaveCount(0);
+    // and then a file she does not see
+    await save(ben, 'notes.tex', 'Notes by Ben.\n', 'Notes');
+    const asked = page.waitForResponse((r) => r.url().includes('/since-visit?'));
+    await expect.poll(async () => { await minute(); return Promise.race([asked.then(() => true), page.waitForTimeout(500).then(() => false)]); }, { timeout: 30_000 }).toBe(true);
+    await expect(line).toHaveCount(0);
+    expect(await count()).toBe(1);
+    await glance();
+    await expect(line).toHaveText(/^1 change by Ben Okafor since/);
+  } finally { await end(); }
+});
+
 test('on a phone the line wraps, and the dialog fits', async ({ browser, baseURL }) => {
   test.slow();
   const { ada, ben, save, reopen, end } = await setup(browser, baseURL!, 121, true);
@@ -224,9 +268,15 @@ test('on a phone the line wraps, and the dialog fits', async ({ browser, baseURL
     for (const b of ['since-show', 'since-seen']) expect((await line.getByTestId(b).boundingBox())!.height).toBeGreaterThanOrEqual(36);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await shot(page, 'phone-line');
+    await page.setViewportSize({ width: 320, height: 640 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await shot(page, 'narrow-line');
     await line.getByTestId('since-show').click();
     const dialog = page.getByTestId('since-dialog');
     await expect(dialog.locator('.diff__add').first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await shot(page, 'narrow-dialog');
+    await page.setViewportSize({ width: 390, height: 844 });
     await shot(page, 'phone-dialog');
     await dialog.getByTestId('diff-jump').first().click();
     await expect(page.locator('.cm-line', { hasText: 'silts up within a decade' })).toBeInViewport({ timeout: 10_000 });

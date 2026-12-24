@@ -69,7 +69,7 @@ import { ADDRESS_LINK_ID, LINK_ID_RE, isGuestId, LINK_TOKEN_RE, MAX_ACTIVE_LINKS
 import { noteActivity, registerAdminRoutes } from './admin.js';
 import { registerAccountRoutes, endSockets } from './account.js';
 import { cleanGuestName, clearGuestCookie, guestCookie, guestCookieWithout, guestDisplayName, guestEntry, guestFromRequest, guestRenewal, newGuestId } from './guest.js';
-import { fileDiff, forgetBranchMarks, markLooked, pruneMarks, sinceVisit } from './since.js';
+import { fileDiff, forgetBranchMarks, keepMark, markLooked, pruneMarks, sinceVisit } from './since.js';
 import { loginLimiter, registerLimiter, signInBackoff, confirmResendLimiter, addressLimiter, aiLimiter, refLimiter, visitLimiter, guestJoinLimiter, guestLinkLimiter, compileGate, compileLimiter, formatLimiter, runnerLimiter, templateRepoLimiter, searchLimiter, replaceLimiter, copyLimiter, inviteLimiter, shareLimiter, shareBurst, clientKey } from './ratelimit.js';
 import { invitationMail, newInvitationId, inviteExpiry, stateOf, recipientKeys, isOrcidId, isEmailAddress, normalizeEntry, INVITE_ID_RE, type InviteReport } from './invites.js';
 import { searchProject, replaceInProject, SearchError, type ReplaceBody } from './search.js';
@@ -158,8 +158,12 @@ function reqUser(req: any): auth.PublicUser | null {
 /** A commit identity under `name`, with the account's own commit email when
  *  it set one. Never looked up by name: names are not unique. */
 function accountAuthor(u: auth.PublicUser, name: string): gitops.CommitAuthor {
-  return u.commitEmail ? { name, email: u.commitEmail } : name;
+  const safe = gitops.commitSafeName(name);
+  return u.commitEmail ? { name: safe, email: u.commitEmail } : safe;
 }
+
+/** Whom "since you last looked" is kept for: a signed-in person, not a token or a guest. */
+const looker = (req: any): auth.PublicUser | null => (auth.AUTH_ENABLED && !req._tokenScope && !reqUser(req)?.guest ? reqUser(req) : null);
 
 /** The signed-in person as the author of a commit their request makes. */
 function reqAuthor(req: any): gitops.CommitAuthor | undefined {
@@ -3410,7 +3414,6 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // else about it, and an access token, which others may hold, gets nothing.
   // A GET never moves it.
   const NO_LOOKER = 'Aldine keeps when you last looked for signed-in people only';
-  const looker = (req: any): auth.PublicUser | null => (auth.AUTH_ENABLED && !req._tokenScope && !reqUser(req)?.guest ? reqUser(req) : null);
   app.get<{ Params: { id: string }; Querystring: Q }>('/api/projects/:id/since-visit', async (req, reply) => {
     const branch = req.query.branch || 'main';
     if (!BRANCH_RE.test(branch) || branch.includes('..')) return reply.code(400).send({ error: 'invalid branch name' });
@@ -4474,11 +4477,12 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     flushBranchDocs(req.params.id, 'main');
     await gitops.autoCommit(req.params.id, 'main', 'Local changes before combining', reqAuthor(req)).catch(() => {});
     const message = cleanCommitMessage(req.body?.message, 'Update from Aldine');
+    const moveMark = await keepMark(req.params.id, looker(req));
     let r: Awaited<ReturnType<typeof gitops.combineUnpushed>>;
     try { r = await gitops.combineUnpushed(req.params.id, l.remoteBranch, l.url, keepName(), message, reqAuthor(req)); }
     catch (err: any) { return gitFailed(reply, l, err, 'fetch', () => reply.code(400).send({ error: plainFailure(err, 'The commits could not be combined, so nothing changed. Try again in a moment.') })); }
     if (r.diverged) return reply.code(409).send({ error: `${l.provider.label} has newer commits on ${l.remoteBranch}. Pull first, then combine.`, code: 'pull-first' });
-    if (r.kept) markTreeChanged(req.params.id, r.kept);
+    if (r.kept) { markTreeChanged(req.params.id, r.kept); await moveMark('same files'); signalCommitted(req.params.id, 'main'); }
     const done = { combined: r.combined, kept: r.kept, forked: r.forked };
     if (!r.hash) return { ok: true, ...done, pushed: false }; // nothing left that the host lacks
     try {
@@ -4495,10 +4499,13 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     if (!(await requireOwner(req, reply, 'discard local changes'))) return;
     const l = await linkedRemote(req, reply); if (!l) return;
     try {
+      const moveMark = await keepMark(req.params.id, looker(req));
       const { changed, kept } = await resetEditorsToRemote(req.params.id, {
         remoteBranch: l.remoteBranch, url: l.url, keepAs: keepName(), message: `Local changes before taking ${l.provider.label}'s version`, author: reqAuthor(req),
       });
       if (kept) markTreeChanged(req.params.id, kept);
+      await moveMark('other files');
+      signalCommitted(req.params.id, 'main');
       resetAutopull(req.params.id);
       if (changed) noteEdit(req.params.id, 'main', editorOf(reqUser(req)));
       return { ok: true, kept };
@@ -4552,11 +4559,14 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
             : { error: `Could not push to ${l.provider.label} before switching, so nothing changed: ${explainGitFailure(String(err?.message || err), gitContext(l, 'push'))?.error ?? plainFailure(err, 'try again in a moment.')}`, code: 'push-failed' }));
         }
       }
+      const moveMark = await keepMark(req.params.id, looker(req));
       const { changed, late } = await switchEditorsTo(req.params.id, {
         from: l.remoteBranch, to: target, url: l.url, pushed, keepAs: keepName(),
         message: cleanCommitMessage(String(req.body?.checkpoint ?? ''), 'Save before switching branch'), author: reqAuthor(req),
         record: async () => { await trackBranch(l, target); },
       });
+      await moveMark('other files');
+      signalCommitted(req.params.id, 'main');
       resetAutopull(req.params.id);
       if (changed) noteEdit(req.params.id, 'main', editorOf(reqUser(req)));
       return { ok: true, branch: target, late };

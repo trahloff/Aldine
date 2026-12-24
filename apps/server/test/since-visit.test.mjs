@@ -161,6 +161,92 @@ await seen(ada);
 const same = (mine, theirs) => since.isSamePerson({ id: 'x', name: mine, email: null }, { name: theirs, email: gitops.authorEmail(theirs) });
 eq([same('Иван Петров', 'Иван'), same('李雷', '李'), same('Иван', 'Иван'), since.isSamePerson({ id: 'x', name: 'Ada Jr.', email: null }, { name: 'Ada Jr', email: gitops.authorEmail('Ada Jr.') })], [false, false, true, true], 'part of my name is not me');
 
+// the answer is never "nothing new" while a file differs that others changed
+const BEN = ['-c', 'user.name=Ben Okafor', '-c', 'user.email=ben@home'], ADA = ['-c', 'user.name=Ada', '-c', 'user.email=ada@example.org'];
+const long = (t) => Array.from({ length: 20 }, (_, i) => `${t} sentence ${i}.`).join('\n') + '\n';
+const rows = (x) => x.files.map((f) => [f.path, f.status, f.people, f.mixed ?? false]);
+await type(ada, 'x.tex', long('x'));
+await type(ada, 'w.tex', long('w'));
+await seen(ada);
+g('mv', 'x.tex', 'y.tex'); g(...BEN, 'commit', '-qm', 'rename'); g('rm', '-q', 'y.tex'); g(...BEN, 'commit', '-qm', 'delete');
+g('mv', 'w.tex', 'v.tex'); g(...ADA, 'commit', '-qm', 'rename'); g('rm', '-q', 'v.tex'); g(...BEN, 'commit', '-qm', 'delete');
+eq(rows(await get(ada)), [['w.tex', 'deleted', ['Ben Okafor'], true], ['x.tex', 'deleted', ['Ben Okafor'], false]], 'a file renamed and then deleted is reported under the name I knew');
+await seen(ada);
+const oldMerge = async (who) => {
+  await type(ada, 'm.tex', long(`old ${Date.now()}`)); g('branch', '-f', 'old'); await type(ada, 'm.tex', long('new')); await seen(ada);
+  g('checkout', '-q', 'old'); g(...who, 'merge', '-q', '-s', 'ours', '-m', 'Merge main', 'main');
+  const tip = g('rev-parse', 'HEAD');
+  g('checkout', '-q', 'main'); g('merge', '-q', '--ff-only', tip);
+  return get(ada);
+};
+r = await oldMerge(BEN);
+eq([r.count, r.people, rows(r)], [1, ['Ben Okafor'], [['m.tex', 'modified', ['Ben Okafor'], false]]], 'a merge that takes an older version back is reported, by who merged');
+await seen(ada);
+eq((await oldMerge(ADA)).count, 0, 'my own merge of that kind is mine');
+await seen(ada);
+
+// accounts named like the assistant or the server are people
+const { historyRow } = await import('../src/mcp/tools.ts');
+for (const name of ['Claude', 'Assistant', 'Aldine']) {
+  const p = await person(`${name.toLowerCase()}@example.org`, name);
+  await type(p, 'notes.tex', `Typed by ${name}.\n`);
+  r = await get(ada);
+  eq([r.people, r.assistants, r.unnamed ?? false], [[`${name} (person)`], [], false], `an account named ${name} is told apart`);
+  const [entry] = await gitops.log(P, 'main', 1);
+  eq([entry.author, gitops.isAgentAuthor(entry.author), historyRow(entry).by, historyRow(entry).assistant ?? null], [`${name} (person)`, false, `${name} (person)`, null], 'in History and for assistants too');
+  check(since.isSamePerson({ id: p.id, name, email: null }, { name: entry.author, email: gitops.authorEmail(entry.author) }), 'and to themself they are themself');
+  await seen(ada);
+}
+
+// a save without names: someone's, unless it may be my own typing
+const mark0 = () => db().getProjectVisit(ada.id, P, since.sinceKey('main'));
+await type(null, 'notes.tex', 'Lost names, just now.\n');
+eq((await get(ada)).count, 0, 'around the time I was here it may be mine');
+await db().setProjectVisit({ ...(await mark0()), at: new Date(Date.now() - 2 * 3600_000).toISOString() });
+r = await get(ada);
+eq([r.count, r.unnamed, r.people, r.files.map((f) => f.path)], [1, true, [], ['notes.tex']], 'hours after I left it is not');
+await seen(ada);
+
+// time never moves back
+const at1 = (await mark0()).at;
+await seen(ada, { head: (await mark0()).head, asOf: '2020-01-01T00:00:00.000Z' });
+eq((await mark0()).at, at1, 'an old answer does not move the time back');
+
+// a flood of names stays small
+fs.writeFileSync(path.join(tmp, 'flood'), `Flood\n\n${Array.from({ length: 20_000 }, (_, i) => `Co-authored-by: Person number ${i} ${'x'.repeat(200)} <p${i}@x.example>`).join('\n')}`);
+for (let i = 0; i < 200; i++) fs.writeFileSync(path.join(store.repoDir(P), `f${i}.tex`), `${i}\n`);
+g('add', '-A'); g(...BEN, 'commit', '-q', '-F', path.join(tmp, 'flood'));
+r = await get(ada);
+check(r.files.length === 200 && r.people.length === 20 && r.more > 19_000 && r.files[0].people.length === 5 && r.files[0].more > 19_000, 'names are capped, with a count');
+check(JSON.stringify(r).length < 400_000, `the answer stays small (${JSON.stringify(r).length})`);
+await seen(ada);
+
+// my own combining or resetting of main is not "the history was replaced"
+eq((await gitops.gitHead(store.repoDir(P), ['log'], 500)).cut, true, 'a git read stops at its limit');
+{
+  const here = g('rev-parse', 'main');
+  await type(ada, 'notes.tex', 'Mine one.\n'); await type(ada, 'notes.tex', 'Mine two.\n'); await seen(ada);
+  const me = { id: ada.id, name: ada.name, email: ada.email };
+  let move = await since.keepMark(P, me);
+  g('reset', '-q', '--soft', here); g(...ADA, 'commit', '-qm', 'Combined');
+  await move('same files');
+  r = await get(ada);
+  eq([r.state, r.count], ['ok', 0], 'after combining my mark is on the new history');
+  await type(ben, 'notes.tex', 'Ben unseen.\n');
+  move = await since.keepMark(P, me);
+  const old = (await mark0()).head;
+  g('reset', '-q', '--soft', here); g(...ADA, 'commit', '-qm', 'Combined again');
+  await move('same files');
+  eq([(await mark0()).head, (await get(ada)).state], [old, 'rewritten'], 'with something unseen it stays, and says so');
+  await seen(ada);
+  move = await since.keepMark(P, me);
+  g('reset', '-q', '--hard', here); fs.writeFileSync(path.join(store.repoDir(P), 'host.tex'), 'From the host.\n'); g('add', '-A'); g(...BEN, 'commit', '-qm', 'On the host');
+  await move('other files');
+  r = await get(ada);
+  eq([r.state, r.people, r.files.map((f) => f.path)], ['ok', ['Ben Okafor'], ['host.tex']], 'taking the host\'s version: what it brings is news, by name');
+  await seen(ada);
+}
+
 // unusual names, a rename, a binary and a large file
 await type(ben, 'q"uo\\te ü.tex', 'x\n');
 await type(ben, 'big.txt', 'y'.repeat(since.SINCE_FILE_BYTES + 10));
@@ -191,6 +277,15 @@ const { token } = await auth.createAccessToken(ada.id, 'agent', null, null);
 await json('GET', url, { token, name: 'token' }, undefined, 403);
 await json('POST', `${url}/seen`, { token, name: 'token' }, { branch: 'main' }, 403);
 await json('POST', `${url}/seen`, ada, { branch: 'main', head: 'zz' }, 400);
+{
+  // a guest may open the project, but has no account to keep a mark for
+  const { link } = await json('POST', `/api/projects/${P}/links`, ada, { role: 'edit', guests: true });
+  const res = await app.inject({ method: 'POST', url: '/api/share-links/guest', payload: { project: P, token: link.token, name: 'Gus' } });
+  const guest = { name: 'Gus', cookie: String([res.headers['set-cookie']].flat()[0]).split(';')[0] };
+  await json('GET', `/api/projects/${P}/files?branch=main`, guest);
+  await json('GET', url, guest, undefined, 403);
+  await json('POST', `${url}/seen`, guest, { branch: 'main' }, 403);
+}
 await json('GET', `${url}?branch=no-such`, ada, undefined, 404);
 eq((await seen(ada, { branch: 'no-such' })).stored, false, 'a made-up branch gets no row');
 eq((await seen(ada, { head: 'a'.repeat(40), asOf: new Date().toISOString() })).stored, false, 'nor does a made-up commit move the mark');
@@ -278,7 +373,10 @@ a = await chat({ project: P, path: 'long3.tex' });
 check(a.files.length === 1 && !a.files[0].patch_cut && /Line 899 of 3/.test(a.files[0].patch), 'one file by path is whole');
 
 for (let i = 0; i < 25; i++) store.writeFile(P, 'main', `many${i}.tex`, `${i}\n`);
-await gitops.commitAll(P, 'main', 'x'.repeat(200_000), { name: 'Ben Okafor' });
+// from a file: one argument holds 128 KB at most on Linux
+fs.writeFileSync(path.join(tmp, 'message'), 'x'.repeat(200_000));
+g('add', '-A');
+g('-c', 'user.name=Ben Okafor', '-c', 'user.email=ben@home', 'commit', '-q', '-F', path.join(tmp, 'message'));
 g('branch', 'aside', 'main~1');
 execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'aside'], { cwd: (await gitops.ensureWorktree(P, 'aside')), env: { ...process.env, GIT_AUTHOR_NAME: 'B', GIT_AUTHOR_EMAIL: 'b@h', GIT_COMMITTER_NAME: 'B', GIT_COMMITTER_EMAIL: 'b@h' } });
 a = await chat({ project: P, since: g('rev-parse', 'main~1') });

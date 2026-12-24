@@ -9,9 +9,11 @@ const USES = ['keydown', 'pointerdown', 'pointermove', 'wheel', 'scroll', 'touch
  * that mark may move (util/sinceVisit.ts). Off (`on` false) without accounts,
  * for guests and on a showcase: nobody's mark could be kept.
  * `firstLook` resolves once the first answer is known: the news that is
- * shown, or null. `on` null: not known yet. A page that opens in the background asks when it is seen.
+ * shown, or null. `inView`: the file whose text is on screen. `on` null: not known yet. A page that opens in the background asks when it is seen.
  */
-export function useSinceVisit(id: string, branch: string, on: boolean | null) {
+export function useSinceVisit(id: string, branch: string, on: boolean | null, inView: string | null) {
+  const view = useRef(inView);
+  view.current = inView;
   const key = `${id}::${branch}`;
   const [state, setState] = useState<{ key: string; since: SinceVisit } | null>(null);
   const watch = useRef<SinceWatch | null>(null);
@@ -29,6 +31,7 @@ export function useSinceVisit(id: string, branch: string, on: boolean | null) {
     const w = createSinceWatch({
       ask: () => api.sinceVisit(id, branch),
       mark: (seen) => api.markSinceVisit(id, branch, seen),
+      inView: () => view.current,
       show: (since) => setState(since && { key, since }),
     });
     watch.current = w;
@@ -65,11 +68,14 @@ export function useSinceVisit(id: string, branch: string, on: boolean | null) {
     };
   }, [id, branch, key, on]);
 
+  useEffect(() => { watch.current?.viewChanged(); }, [inView]);
+
   return {
     since: state?.key === key ? state.since : null,
     firstLook: useCallback(() => first.current!.answer, []),
     committed: useCallback(() => watch.current?.committed(), []),
     refresh: useCallback(async () => await watch.current?.refresh(), []),
+    markLine: useCallback(async () => (await watch.current?.markLine()) ?? null, []),
     markSeen: useCallback(async (s: SinceVisit) => { await watch.current?.markSeen(s); }, []),
   };
 }

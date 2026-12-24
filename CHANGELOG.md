@@ -14,8 +14,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   file with who, when and the changed words, each with a button to its place
   in the text, and the new comments and decisions. **Mark as seen** takes the
   line away; until then it comes back after a reload and on your other
-  devices, and a tab you opened for a second or left in the background hides
-  nothing. Your own edits never bring it up, and nobody else can see when you
+  devices. A tab you opened for a second or left in the background hides
+  nothing, and neither does being at the page: only edits to the text you have
+  on screen count as seen by themselves. Your own edits never bring it up, and nobody else can see when you
   last looked. It needs accounts. Assistants ask the same with the new
   read-only tool `changes_since`
   ([docs/SINCE_LAST_VISIT.md](docs/SINCE_LAST_VISIT.md)).
@@ -90,6 +91,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   that commits by hand, a file with uncommitted changes waits for your Pull.
 
 ### Fixed
+- What a person called Claude, Assistant or Aldine types is no longer saved
+  without a name or as an assistant's work. Their commits say "Claude (person)".
+- Combining commits, taking the host's version and switching the host's branch
+  now update an open History panel.
 - Typesetting the changes since a version that is not in the branch's history
   now says so, as it was meant to. Aldine took every version for part of it.
 - When a branch is deleted while someone has it open, and a new one gets its

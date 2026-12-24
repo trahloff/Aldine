@@ -1371,7 +1371,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   }, [id, branch, dismissToast]);
 
   // ---- what others changed since this person last looked (docs/SINCE_LAST_VISIT.md) ----
-  const sinceVisit = useSinceVisit(id, branch, authEnabled && user ? (project ? !project.readOnly : null) : false);
+  const sinceVisit = useSinceVisit(id, branch, authEnabled && user ? (project ? !project.readOnly : null) : false, shown === 'pdf' || previewing ? null : activeFile);
   const { firstLook, committed: sinceCommitted } = sinceVisit;
   const [sinceOpen, setSinceOpen] = useState<SinceVisit | null>(null);
   useEffect(() => () => setSinceOpen(null), [id, branch]);
@@ -1381,17 +1381,20 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (s && hasNews(s)) setSinceOpen(s);
     else toast(s ? 'Nobody else has changed anything since you last looked' : 'Could not load what changed. Try again.', s ? 'info' : 'error');
   }, [sinceVisit.refresh, toast]); // eslint-disable-line react-hooks/exhaustive-deps
-  const markSinceSeen = useCallback(async (s: SinceVisit) => {
+  /** Without `of`: what the line says. */
+  const markSinceSeen = useCallback(async (of?: SinceVisit) => {
     setSinceOpen(null);
+    let s: SinceVisit | null;
     try {
-      await sinceVisit.markSeen(s);
+      s = of ?? await sinceVisit.markLine();
+      if (of) await sinceVisit.markSeen(of);
     } catch (err) {
       toast(`Could not mark the changes as seen: ${err instanceof Error ? err.message : String(err)}`, 'error');
       return;
     }
     // the assistant's edits in it need no second notice
-    if (s.assistants.length) void recordSeen(s.head, 'acknowledged');
-  }, [sinceVisit.markSeen, recordSeen, toast]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (s?.assistants.length) void recordSeen(s.head, 'acknowledged');
+  }, [sinceVisit.markSeen, sinceVisit.markLine, recordSeen, toast]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The same prompt for whoever was not watching: Claude commits newer than
   // this person's last acknowledged visit, asked once per project+branch open.
@@ -3410,7 +3413,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             : <>You can review this project: comment on it and suggest changes. To edit it, ask {project.ownerName || 'its owner'} for edit access.</>}</span>
         </div>
       )}
-      {sinceVisit.since && <SinceLine since={sinceVisit.since} branch={branch} onShow={() => { void showSince(); }} onSeen={() => { void markSinceSeen(sinceVisit.since!); }} />}
+      {sinceVisit.since && <SinceLine since={sinceVisit.since} branch={branch} onShow={() => { void showSince(); }} onSeen={() => { void markSinceSeen(); }} />}
 
       <div className={`workspace${resizing ? ' workspace--resizing' : ''}`}>
         {!sidebarHidden && <div className="sidebar-scrim" onClick={() => setSidebarHidden(true)} aria-hidden="true" data-testid="sidebar-scrim" />}
@@ -4409,6 +4412,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           onOpen={(file) => { setSinceOpen(null); if (phone) setSidebarHidden(true); revealRef.current('editor'); openFile(file); }}
           onComment={openSinceComment}
           onHistory={() => { setSinceOpen(null); setTab('history'); setSidebar(false); }}
+          fallbackFocus={() => document.querySelector<HTMLElement>('.cm-content')}
           onReviewAssistant={() => { setSinceOpen(null); void reviewClaudeEdits(); }}
         />
       )}

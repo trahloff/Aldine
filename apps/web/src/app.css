@@ -993,6 +993,7 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 .since-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 4px 16px; font-size: var(--text-s); line-height: var(--lh-s); color: var(--text-2); background: var(--bg-panel); border-bottom: 1px solid var(--hairline); }
 .since-line__text { min-width: 0; overflow-wrap: anywhere; }
 .since-line__actions { display: inline-flex; gap: 8px; }
+.since__heading { outline: none; }
 .since__file { border-top: 1px solid var(--hairline); padding: 4px 0; }
 .since__head { display: flex; align-items: center; gap: 8px; }
 .since__toggle, .since__comment { display: flex; min-width: 0; padding: 6px 4px; border: 0; border-radius: var(--radius-s); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }

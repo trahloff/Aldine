@@ -361,11 +361,12 @@ export function pendingWriters(id: string, branch: string): string[] {
 }
 
 /** A name git can carry as an author or in a trailer: angle brackets would
- *  end the name early, and the two names History reads as "nobody" and "the
- *  agent" must not be claimed by a person's save. */
-function commitSafeName(name: string): string {
+ *  end the name early, and the names everything here reads as "nobody" and
+ *  "the assistant" must not be claimed by a person's save: an account called
+ *  Claude signs as "Claude (person)". */
+export function commitSafeName(name: string): string {
   const clean = name.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();
-  return isAgentAuthor(clean) || clean === 'Aldine' ? '' : clean;
+  return isAgentAuthor(clean) || clean === 'Aldine' ? `${clean} (person)` : clean;
 }
 
 /** The commit that holds the writers' bytes: with no author of its own, the
@@ -410,11 +411,12 @@ function byIntent(paths: Map<string, string>): Array<{ message: string; paths: s
   return [...groups].map(([message, ps]) => ({ message, paths: ps }));
 }
 
-/** Whether git would write `name` as `written`: it drops brackets and line
+/** Whether the account `name` signs as `written`: commitSafeName, and git drops brackets and line
  *  breaks, and at both ends spaces and marks ("Ada Jr." is "Ada Jr"). */
 export function sameGitName(name: string, written: string): boolean {
   const clean = (s: string) => s.replace(/[<>\n]/g, '').replace(/^[\x00-\x20.,:;"\\']+|[\x00-\x20.,:;"\\']+$/g, '');
-  return !!clean(name) && clean(name) === clean(written);
+  const mine = clean(commitSafeName(name));
+  return !!mine && mine === clean(written);
 }
 
 export const authorEmail = (author: string) => `${author.toLowerCase().replace(/[^a-z0-9]+/g, '.')}@aldine.local`;
@@ -585,6 +587,30 @@ function gitPlumb(dir: string, args: string[], opts: { input?: string | Buffer; 
     // status above already reports whether the command worked.
     child.stdin?.on('error', () => {});
     child.stdin?.end(opts.input ?? '');
+  });
+}
+
+/** What a git command prints, up to `max` bytes: then it is stopped and `cut` says so. */
+export function gitHead(dir: string, args: string[], max: number): Promise<{ out: string; cut: boolean }> {
+  return new Promise((resolve, reject) => {
+    try { assertGitSafe(dir); } catch (err) { reject(err); return; }
+    const child = spawn('git', [...gitHardeningArgs(), ...args], { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] });
+    const parts: Buffer[] = [];
+    let size = 0;
+    let cut = false;
+    let problem = '';
+    child.stdout.on('data', (b: Buffer) => {
+      if (cut) return;
+      parts.push(b);
+      size += b.length;
+      if (size > max) { cut = true; child.kill(); }
+    });
+    child.stderr.on('data', (b: Buffer) => { if (problem.length < 2000) problem += b; });
+    child.on('error', reject);
+    child.on('close', (code) => {
+      if (!cut && code !== 0) reject(new Error(`git ${args[0]} failed: ${problem.trim()}`));
+      else resolve({ out: Buffer.concat(parts).subarray(0, max).toString('utf8'), cut });
+    });
   });
 }
 
@@ -1025,6 +1051,12 @@ export async function isAncestor(id: string, a: string, b: string): Promise<bool
   return git(repoDir(id)).raw(['merge-base', a, b]).then((s) => s.trim() === a, () => false);
 }
 
+/** Where two commits' histories part; '' when they share nothing. */
+export async function mergeBase(id: string, a: string, b: string): Promise<string> {
+  if (!/^[0-9a-f]{40}$/.test(a) || !/^[0-9a-f]{40}$/.test(b)) return '';
+  return git(repoDir(id)).raw(['merge-base', a, b]).then((s) => s.trim(), () => '');
+}
+
 export interface DatedCommit { hash: string; date: string }
 const dated = (raw: string): DatedCommit | null => {
   const [hash, date] = raw.trim().split(' ');
@@ -1327,7 +1359,7 @@ export async function agentActivitySince(id: string, branch: string, mark: { hea
     // an autosave names everyone who typed: one signs it, the others are co-authors
     if (mark && touched.length) {
       const by = [[author, email], ...f[i + 5].split('\x1f').map((v) => { const m = /^(.*?)\s*<([^>]*)>\s*$/.exec(v.trim()); return m ? [m[1], m[2]] : [v.trim(), '']; })];
-      const isMe = (name: string, address: string) => !!me && (me.email && address === me.email || sameGitName(me.name, name) && address === authorEmail(me.name));
+      const isMe = (name: string, address: string) => !!me && (me.email && address === me.email || sameGitName(me.name, name) && address === authorEmail(commitSafeName(me.name)));
       for (const [name, address] of by) if (name && name !== 'Aldine' && !isAgentAuthor(name) && !isMe(name, address)) people.add(name);
     }
     if (!isAgentAuthor(author)) continue;

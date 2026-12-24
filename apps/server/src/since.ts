@@ -19,6 +19,13 @@ export const SINCE_SCAN = 1000;
 /** Files one answer lists; `fileCount` is the full count. */
 export const SINCE_FILES = 200;
 const SINCE_COMMENTS = 50;
+/** Names one file, one change and the whole answer carry; the rest are a number. */
+const SINCE_NAMES = 20;
+const SINCE_NAME_LENGTH = 100;
+/** Output of the history read; a longer one counts as `capped`. */
+const SINCE_LOG_BYTES = 32 * 1024 * 1024;
+/** A save without names this close to a sign of the person may hold their own typing. */
+const OWN_SAVE_MS = 60 * 60_000;
 /** A file past this on either side is named, not compared. */
 export const SINCE_FILE_BYTES = 1024 * 1024;
 const SHA = /^[0-9a-f]{40}$/;
@@ -44,6 +51,8 @@ export interface SinceChange {
   people: string[];
   assistants: string[];
   files: string[];
+  /** People and assistants beyond the names listed, at least. */
+  more?: number;
   /** Autosaves this stands for, when it is more than one. */
   saves?: number;
 }
@@ -55,6 +64,7 @@ export interface SinceFile {
   status: SinceStatus;
   people: string[];
   assistants: string[];
+  more?: number;
   /** The newest of their changes to it; absent when no commit read tells. */
   date?: string;
   /** The caller changed it too, so its difference holds their edits as well. */
@@ -71,6 +81,9 @@ export interface Since {
   changes: SinceChange[];
   people: string[];
   assistants: string[];
+  more?: number;
+  /** Some of it names nobody: a save whose names were lost. */
+  unnamed?: true;
   files: SinceFile[];
   fileCount: number;
   capped: boolean;
@@ -106,13 +119,34 @@ const nothing = (base: string, head: string): Since => ({ state: 'ok', base, hea
 
 const uniq = (list: string[]) => [...new Set(list.filter(Boolean))];
 
+export interface Whose {
+  /** Everyone a commit names without the caller; null when it is the caller's alone. */
+  others(who: CommitPeople): CommitPeople | null;
+  /** The caller was there at this time: a save around it that names nobody may be theirs. */
+  seenAt?: string;
+}
+
+/** Names of an answer: each once, the first SINCE_NAMES of them. */
+class Names {
+  private list = new Set<string>();
+  /** Names not kept, at least. */
+  more = 0;
+  add(names: string[], more = 0): void {
+    let left = more;
+    for (const n of names) if (!this.list.has(n)) { if (this.list.size < SINCE_NAMES) this.list.add(n); else left++; }
+    this.more = Math.max(this.more, left);
+  }
+  get names(): string[] { return [...this.list]; }
+}
+const short = (name: string) => (name.length > SINCE_NAME_LENGTH ? `${name.slice(0, SINCE_NAME_LENGTH - 1)}…` : name);
+
 /**
- * What changed on `branch` between `base` and its head, without what
- * `others` leaves out: it gets everyone a commit names and returns those who
- * are not the caller, or null when the commit is the caller's alone or says
- * nothing about anyone the caller asked for.
+ * What others changed on `branch` between `base` and its head. A file that
+ * differs is left out only when the caller changed it and nobody else did,
+ * or when only saves that may be the caller's touch it: everything else is
+ * listed, without a name when no commit tells whose it is.
  */
-export async function changedSince(id: string, branch: string, base: string, others: (who: CommitPeople) => CommitPeople | null): Promise<Since> {
+export async function changedSince(id: string, branch: string, base: string, whose: Whose): Promise<Since> {
   if (!SHA.test(base)) throw new Error('bad commit hash');
   if (!BRANCH_RE.test(branch) || branch.includes('..')) throw new Error('bad branch name');
   const head = await gitops.branchHead(id, branch);
@@ -143,22 +177,45 @@ export async function changedSince(id: string, branch: string, base: string, oth
 
   // A merge names only the files that differ from both sides: what it brought
   // in is on the commits it brought. NUL between fields as in gitops.log().
-  const log = (await g.raw(['-c', 'core.quotePath=false', 'log', `${base}..${head}`, `--max-count=${SINCE_SCAN + 1}`, '-M', '--name-status', '--diff-merges=combined',
-    `--format=%x00%H%x00%aI%x00%an%x00%ae%x00%P%x00${gitops.REQUESTER_FORMAT}%x00${gitops.CLIENT_FORMAT}%x00${gitops.COAUTHOR_FORMAT}%x00%s`, '--'])).split('\0');
-  const touched = new Map<string, { people: Set<string>; assistants: Set<string>; date: string }>();
+  const read = await gitops.gitHead(repoDir(id), ['-c', 'core.quotePath=false', 'log', `${base}..${head}`, `--max-count=${SINCE_SCAN + 1}`, '-M', '--name-status', '--diff-merges=combined',
+    `--format=%x00%H%x00%aI%x00%an%x00%ae%x00%P%x00${gitops.REQUESTER_FORMAT}%x00${gitops.CLIENT_FORMAT}%x00${gitops.COAUTHOR_FORMAT}%x00%s`, '--'], SINCE_LOG_BYTES);
+  const log = read.out.split('\0');
+  let records = Math.floor((log.length - 1) / 9);
+  // cut inside a record: its file list may be short
+  if (read.cut) records = Math.max(0, records - 1);
+  const capped = read.cut || records > SINCE_SCAN;
+  const commits = Array.from({ length: Math.min(records, SINCE_SCAN) }, (_, i) => {
+    const [hash, date, author, email, parents, requester, client, co, rest] = log.slice(1 + i * 9, 10 + i * 9);
+    const all = peopleOf(author, email, requester, client, co);
+    const named = all.people.length + all.assistants.length;
+    const who = whose.others(all);
+    return {
+      hash, date, at: Date.parse(date), lines: rest.split('\n'), merge: parents.split(' ').filter(Boolean).length > 1, named, who,
+      own: named > (who ? who.people.length + who.assistants.length : 0),
+    };
+  });
+  const seen = whose.seenAt === undefined ? null : [Date.parse(whose.seenAt), ...commits.filter((c) => c.own).map((c) => c.at)];
+  const mayBeOwn = (at: number) => !!seen?.some((t) => Math.abs(at - t) <= OWN_SAVE_MS);
+
+  const touched = new Map<string, { people: Names; assistants: Names; date: string }>();
+  const touch = (f: string, names: string[], via: string[], more: number, date: string) => {
+    const t = touched.get(f) ?? { people: new Names(), assistants: new Names(), date };
+    t.people.add(names, more);
+    t.assistants.add(via);
+    touched.set(f, t);
+  };
   const mine = new Set<string>();
-  /** A file's name at the point of the walk (newest first) to its name now. */
+  const perhapsMine = new Set<string>();
+  /** A file's name at the point of the walk (newest first) to its name now, or the last one it had. */
   const now = new Map<string, string>();
   const changes: SinceChange[] = [];
-  const people: string[] = [], assistants: string[] = [];
-  let read = 0;
+  const people = new Names(), assistants = new Names();
+  const mergers = { people: new Names(), assistants: new Names(), others: 0, own: 0 };
+  let unnamed = false;
   let last = 0;
-  for (let i = 1; i + 8 < log.length && read <= SINCE_SCAN; i += 9) {
-    if (++read > SINCE_SCAN) break;
-    const [hash, date, author, email, parents, requester, client, co, rest] = log.slice(i, i + 9);
-    const lines = rest.split('\n');
+  for (const c of commits) {
     const files: string[] = [];
-    for (const l of lines.slice(1)) {
+    for (const l of c.lines.slice(1)) {
       const [code, ...names] = l.split('\t');
       if (!names.length) continue;
       const to = unquoted(names[names.length - 1]);
@@ -166,50 +223,72 @@ export async function changedSince(id: string, branch: string, base: string, oth
       if (code[0] === 'R' && names.length === 2) now.set(unquoted(names[0]), final);
       if (!isHiddenPath(final)) files.push(final);
     }
-    if (!files.length) continue;
-    const all = peopleOf(author, email, requester, client, co);
-    const who = others(all);
-    if (all.people.length + all.assistants.length > (who ? who.people.length + who.assistants.length : 0)) for (const f of files) mine.add(f);
-    if (!who) continue;
-    const names = uniq(who.people.map((p) => noEmail(p.name)));
-    const via = uniq(who.assistants.map(assistantLabel));
-    people.push(...names); assistants.push(...via);
-    for (const f of files) {
-      const t = touched.get(f) ?? { people: new Set<string>(), assistants: new Set<string>(), date };
-      for (const n of names) t.people.add(n);
-      for (const n of via) t.assistants.add(n);
-      touched.set(f, t);
+    const everyone = uniq((c.who?.people ?? []).map((p) => short(noEmail(p.name))));
+    const names = everyone.slice(0, SINCE_NAMES), more = everyone.length - names.length;
+    const via = uniq((c.who?.assistants ?? []).map((a) => short(assistantLabel(a)))).slice(0, SINCE_NAMES);
+    if (c.merge) {
+      if (c.who && c.named) { mergers.others++; mergers.people.add(names, more); mergers.assistants.add(via); } else if (c.own) mergers.own++;
     }
-    if (parents.split(' ').filter(Boolean).length > 1) continue;
-    const at = Date.parse(date);
-    const autosave = gitops.AUTOSAVE_SUBJECT.test(lines[0]);
+    if (!files.length) continue;
+    if (c.own) for (const f of files) mine.add(f);
+    if (!c.named && mayBeOwn(c.at)) { for (const f of files) perhapsMine.add(f); continue; }
+    if (!c.who && c.named) continue;
+    if (!c.named) unnamed = true;
+    people.add(names, more); assistants.add(via);
+    for (const f of files) touch(f, names, via, more, c.date);
+    if (c.merge) continue;
+    const autosave = gitops.AUTOSAVE_SUBJECT.test(c.lines[0]);
     const prev = changes[changes.length - 1];
-    if (autosave && prev && gitops.AUTOSAVE_SUBJECT.test(prev.subject) && Math.abs(last - at) <= SITTING_GAP_MS) {
-      prev.people = uniq([...prev.people, ...names]);
-      prev.assistants = uniq([...prev.assistants, ...via]);
+    if (autosave && prev && gitops.AUTOSAVE_SUBJECT.test(prev.subject) && Math.abs(last - c.at) <= SITTING_GAP_MS) {
+      const both = uniq([...prev.people, ...names]);
+      prev.people = both.slice(0, SINCE_NAMES);
+      const left = Math.max(prev.more ?? 0, more, both.length - prev.people.length);
+      if (left) prev.more = left;
+      prev.assistants = uniq([...prev.assistants, ...via]).slice(0, SINCE_NAMES);
       prev.files = uniq([...prev.files, ...files]);
       prev.saves = (prev.saves ?? 1) + 1;
-    } else changes.push({ hash, date, subject: lines[0], people: names, assistants: via, files });
-    last = at;
+    } else changes.push({ hash: c.hash, date: c.date, subject: c.lines[0], people: names, assistants: via, files, ...(more ? { more } : {}) });
+    last = c.at;
   }
-  const capped = read > SINCE_SCAN;
+
   const files: SinceFile[] = [];
   for (const f of shown) {
-    const t = touched.get(f.path) ?? (f.from ? touched.get(f.from) : undefined);
-    // past the scan nobody can tell whose a file is, so it is listed without a name
-    if (!t && !capped) continue;
-    if (!t && mine.has(f.path)) continue;
+    // A file renamed and then deleted is listed under its first name, its
+    // commits under the last one.
+    const keys = uniq([f.path, now.get(f.path) ?? '', f.from ?? '', (f.from && now.get(f.from)) || '']);
+    const own = keys.some((k) => mine.has(k));
+    const by = keys.map((k) => touched.get(k)).filter((t) => t !== undefined);
+    if (!by.length) {
+      if (own || keys.some((k) => perhapsMine.has(k))) continue;
+      // It differs, and no commit read says who did it: past the scan, or a
+      // merge that took an older version. If every merge here is the
+      // caller's, so is this.
+      if (!capped && mergers.own && !mergers.others) continue;
+      if (!capped && mergers.others) {
+        people.add(mergers.people.names, mergers.people.more); assistants.add(mergers.assistants.names);
+        by.push({ people: mergers.people, assistants: mergers.assistants, date: '' });
+      } else unnamed = true;
+    }
+    const who = new Names(), via = new Names();
+    for (const t of by) { who.add(t.people.names, t.people.more); via.add(t.assistants.names, t.assistants.more); }
+    const date = by.map((t) => t.date).filter(Boolean).sort((a, b) => Date.parse(b) - Date.parse(a))[0];
     files.push({
-      ...f, people: [...(t?.people ?? [])], assistants: [...(t?.assistants ?? [])],
-      ...(t ? { date: t.date } : {}), ...(mine.has(f.path) || (f.from && mine.has(f.from)) ? { mixed: true as const } : {}),
+      ...f, people: who.names, assistants: via.names, ...(who.more + via.more ? { more: who.more + via.more } : {}),
+      ...(date ? { date } : {}), ...(own ? { mixed: true as const } : {}),
     });
   }
   if (!files.length) return nothing(base, head);
+  // changes name a file as the list above does
+  const listedAs = new Map(shown.filter((f) => f.status === 'deleted' && now.has(f.path)).map((f) => [now.get(f.path)!, f.path]));
+  for (const c of changes) c.files = uniq(c.files.map((f) => listedAs.get(f) ?? f));
+  const more = people.more + assistants.more;
   return {
-    state: 'ok', base, head, count: Math.max(changes.length, 1), changes, people: uniq(people), assistants: uniq(assistants),
-    files: files.slice(0, SINCE_FILES), fileCount: files.length, capped,
+    state: 'ok', base, head, count: Math.max(changes.length, 1), changes, people: people.names, assistants: assistants.names, ...(more ? { more } : {}), ...(unnamed ? { unnamed: true as const } : {}),
+    files: files.slice(0, SINCE_FILES).map((f) => ({ ...f, people: f.people.slice(0, 5), assistants: f.assistants.slice(0, 5), ...(moreOf(f) ? { more: moreOf(f) } : {}) })), fileCount: files.length, capped,
   };
 }
+/** One file's names beyond the five listed of each kind. */
+const moreOf = (f: SinceFile): number => (f.more ?? 0) + Math.max(0, f.people.length - 5) + Math.max(0, f.assistants.length - 5);
 
 export interface FileDiff { patch: string; /** Not compared: too large, not text, or a name git's answer could not carry (not UTF-8). */ large?: true; binary?: true; unnamed?: true }
 
@@ -249,14 +328,16 @@ export const sinceKey = (branch: string): string => `since:${branch}`;
 export function isSamePerson(me: Looker, p: CommitPerson): boolean {
   const own = [...confirmedAddresses(me), ...(me.commitEmail ? [me.commitEmail.toLowerCase()] : [])];
   if (p.email && own.includes(p.email)) return true;
-  return gitops.sameGitName(me.name, p.name) && p.email === gitops.authorEmail(me.name);
+  return gitops.sameGitName(me.name, p.name) && p.email === gitops.authorEmail(gitops.commitSafeName(me.name));
 }
 
-/** Unnamed commits are left out: such a save may be the person's own. */
-const exceptPerson = (me: Looker) => (who: CommitPeople): CommitPeople | null => {
-  const people = who.people.filter((p) => !isSamePerson(me, p));
-  return people.length || who.assistants.length ? { people, assistants: who.assistants } : null;
-};
+const exceptPerson = (me: Looker, seenAt: string): Whose => ({
+  others: (who) => {
+    const people = who.people.filter((p) => !isSamePerson(me, p));
+    return people.length || who.assistants.length ? { people, assistants: who.assistants } : null;
+  },
+  seenAt,
+});
 
 export interface SinceComment {
   /** The thread's id. */
@@ -307,7 +388,7 @@ export async function sinceVisit(id: string, branch: string, me: Looker): Promis
     if (!head) throw new Error(`invalid reference: ${branch}`);
     return { ...nothing(head, head), first: true, since: null, asOf, comments: [], commentCounts: { comments: 0, decisions: 0 } };
   }
-  const [changed, threads] = await Promise.all([changedSince(id, branch, mark.head, exceptPerson(me)), comments.threadsOn(id, branch)]);
+  const [changed, threads] = await Promise.all([changedSince(id, branch, mark.head, exceptPerson(me, mark.at)), comments.threadsOn(id, branch)]);
   const fresh = commentsSince(threads, mark.at, (by) => by.authorId === me.id);
   const decisions = fresh.filter((c) => c.kind === 'question' || c.kind === 'decision').length;
   return { ...changed, first: false, since: mark.at, asOf, comments: fresh.slice(0, SINCE_COMMENTS), commentCounts: { comments: fresh.length - decisions, decisions } };
@@ -332,6 +413,31 @@ export async function markLooked(id: string, branch: string, userId: string, at:
   }
   await db().setProjectVisit({ userId, projectId: id, branch: sinceKey(branch), head, at: time, promptedHead: null });
   return true;
+}
+
+/**
+ * For a request that replaces main's history (combining commits, taking the
+ * host's version): called before it, it returns what to do after it. A person
+ * with nothing unseen is not told that their own request replaced the history.
+ * 'other files': the mark goes to where the two histories part, so what the
+ * host's version brings is news.
+ */
+export async function keepMark(id: string, me: Looker | null): Promise<(result: 'same files' | 'other files') => Promise<void>> {
+  const none = async () => {};
+  if (!me) return none;
+  try {
+    const before = await sinceVisit(id, 'main', me);
+    if (before.first || before.state !== 'ok' || before.count || before.comments.length) return none;
+    return async (result) => {
+      try {
+        const tip = await gitops.branchHead(id, 'main');
+        // someone's edit may have landed in between
+        if (result === 'same files' && (await gitops.changedBetween(id, before.head, tip)).length) return;
+        const head = result === 'same files' ? tip : await gitops.mergeBase(id, before.head, tip);
+        if (head && !(await gitops.isAncestor(id, before.head, tip))) await markLooked(id, 'main', me.id, { head, asOf: before.asOf });
+      } catch { /* the mark stays, and the next look says that the history was replaced */ }
+    };
+  } catch { return none; }
 }
 
 /** Everyone's marks on a branch that was deleted: another one may take its name. */
