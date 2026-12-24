@@ -161,6 +161,55 @@ eq(r.commentCounts, { comments: 1, decisions: 2, open: 1 }, 'one decided, one op
 eq(r.comments.map((c) => [c.kind, c.text]).sort(), [['decision', 'Which venue? A'], ['question', 'Which figure?'], ['question', 'Which font?']], 'and each is listed once');
 await seen(ada);
 
+// Home says the same of each paper, from one request
+{
+  const H = (await json('POST', '/api/projects', ada, { name: 'On Home', files: { 'main.tex': 'One.\n' } })).id;
+  await join(ben, H);
+  const row = async (who) => (await json('GET', '/api/projects', who)).find((p) => p.id === H);
+  const news = async (who) => (await row(who)).news;
+  const say = (who, body, more = {}) => comments.addComment(H, { branch: 'main', file: 'main.tex', anchor, author: who.name, authorId: who.id, body, ...more });
+  const agrees = async (what, branch = 'main') => {
+    const line = (await get(ada, branch, H)).commentCounts;
+    eq((await news(ada)) ?? { comments: 0, decisions: 0, open: 0 }, line, `Home agrees with the line: ${what}`);
+    return line;
+  };
+  const early = await say(ben, 'Before anyone looked');
+  eq(await news(ada), null, 'a paper never looked at does not show its whole history as new');
+  await seen(ada, {}, H);
+  await new Promise((ok) => setTimeout(ok, 5));
+  eq(await news(ada), null, 'nothing new');
+  await say(ada, 'My own');
+  eq(await news(ada), null, 'an own comment is no news');
+  const why = await say(ben, 'Why?');
+  await comments.replyComment(H, early.id, ben.name, 'Still', ben.id);
+  const q = await say(ben, 'Which title?', { decision: { question: 'Which title?', options: [{ label: 'A' }, { label: 'B' }] } });
+  eq(await agrees('a comment, a reply and an open question'), { comments: 2, decisions: 1, open: 1 }, 'each counted');
+  eq(await agrees('asked again'), { comments: 2, decisions: 1, open: 1 }, 'looking at Home marks nothing as seen');
+  eq(await news(ben), null, 'Ben, who never looked, is told nothing');
+  check(!(await json('GET', '/api/projects', eve)).some((p) => p.id === H), 'who has no access has no row');
+  const { token: all } = await auth.createAccessToken(ada.id, 'home', null, null);
+  eq(await news({ token: all, name: 'token' }), null, 'an access token learns nothing of the mark');
+  await comments.resolveComment(H, why.id, true);
+  eq((await agrees('a resolved thread')).comments, 2, 'a comment in a resolved thread is still one she has not seen');
+  await json('POST', `/api/projects/${H}/comments/${q.id}/decide`, ben, { option: 0 });
+  eq(await agrees('the question answered'), { comments: 2, decisions: 1, open: 0 }, 'a decision');
+  await comments.replyComment(H, why.id, ada.name, 'Because', ada.id);
+  eq((await agrees('a thread she answered')).comments, 1, 'an answered thread is read');
+  await comments.replyComment(H, early.id, ada.name, 'By a program', ada.id, undefined, undefined, true);
+  eq((await agrees('a reply written with her token')).comments, 1, 'which is no sign that she read it');
+
+  // the branch the paper opens on is the one Home tells of
+  await json('POST', `/api/projects/${H}/branches`, ada, { name: 'draft', from: 'main' });
+  await seen(ada, { branch: 'draft' }, H);
+  await new Promise((ok) => setTimeout(ok, 5));
+  await db().setProjectOpen({ userId: ada.id, projectId: H, at: new Date().toISOString(), branch: 'draft', hidden: false });
+  eq(await news(ada), null, 'nothing new on the draft');
+  await say(ben, 'On the draft', { branch: 'draft' });
+  eq((await agrees('on a branch', 'draft')).comments, 1, 'the draft\'s comment, not main\'s');
+  await seen(ada, { branch: 'draft' }, H);
+  eq(await news(ada), null, 'Mark as seen clears it');
+}
+
 // what Aldine writes itself comes last
 await type(ben, 'aldine-response.sty', '% style\n');
 await type(ben, 'references.verified', 'x\n');

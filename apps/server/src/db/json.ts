@@ -675,6 +675,12 @@ export class JsonStore implements DataStore {
     const row = this.visits()[userId]?.[this.visitKey(projectId, branch)];
     return row ? this.clone({ userId, projectId, branch, ...row }) : null;
   }
+  async listProjectVisitsOf(userId: string): Promise<ProjectVisit[]> {
+    return Object.entries(this.visits()[userId] ?? {}).map(([k, row]) => {
+      const cut = k.indexOf('::');
+      return { userId, projectId: k.slice(0, cut), branch: k.slice(cut + 2), ...row };
+    });
+  }
   async setProjectVisit(v: ProjectVisit): Promise<void> {
     const m = this.visits();
     (m[v.userId] ||= {})[this.visitKey(v.projectId, v.branch)] = { head: v.head, at: v.at, promptedHead: v.promptedHead };

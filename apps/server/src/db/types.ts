@@ -602,6 +602,8 @@ export interface DataStore {
 
   // agent-review marks: how far each user has been shown Claude's commits
   getProjectVisit(userId: string, projectId: string, branch: string): Promise<ProjectVisit | null>;
+  /** Every mark of one person, in all projects and under all keys. */
+  listProjectVisitsOf(userId: string): Promise<ProjectVisit[]>;
   setProjectVisit(v: ProjectVisit): Promise<void>;
   /** Purge a project's marks; called when the project itself is deleted. */
   deleteProjectVisits(projectId: string): Promise<void>;

@@ -223,6 +223,12 @@ export function projectHref(p: Pick<ProjectSummary, 'id' | 'opened'>): string {
   return b && b !== 'main' ? `/p/${p.id}?branch=${encodeURIComponent(b)}` : `/p/${p.id}`;
 }
 
+/** The editor link that opens on what is new in the comments. */
+export function newsHref(p: Pick<ProjectSummary, 'id' | 'opened'>): string {
+  const href = projectHref(p);
+  return `${href}${href.includes('?') ? '&' : '?'}since=comments`;
+}
+
 /** What the search's live region says. */
 export function matchSentence(n: number, query: string): string {
   if (n === 0) return `No projects match “${query.trim()}”`;

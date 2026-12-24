@@ -1391,12 +1391,15 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 
   // ---- what others changed since this person last looked (docs/SINCE_LAST_VISIT.md) ----
   const [sinceOpen, setSinceOpen] = useState<SinceVisit | null>(null);
+  const [sinceComments, setSinceComments] = useState(false);
   useEffect(() => () => setSinceOpen(null), [id, branch]);
   // The line came up while the assistant's notice waited: the line has its edits too.
   const lineHasAssistant = !!sinceVisit.since?.assistants.length;
   useEffect(() => { if (lineHasAssistant) dismissToast('agent-review'); }, [lineHasAssistant, dismissToast]);
-  const showSince = useCallback(async () => {
-    const s = await sinceVisit.refresh();
+  const showSince = useCallback(async (commentsFirst = false) => {
+    setSinceComments(commentsFirst);
+    // a link asks while the page has its first look, which may take over once
+    const s = await sinceVisit.refresh() ?? (commentsFirst ? await sinceVisit.refresh() : undefined);
     if (s === undefined) return; // the branch was switched, or the page looked again meanwhile
     if (s && (hasNews(s) || s.count)) setSinceOpen(s);
     else toast(s ? 'Nobody else has changed anything since you last looked' : 'Could not load what changed. Try again.', s ? 'info' : 'error');
@@ -2208,6 +2211,27 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (!c) { toast('That comment is no longer on this branch: it was deleted, or its branch is gone.', 'info'); return; }
     showThread(c);
   }, [commentsLoad, comments, files.length, filesFor]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Home's "2 new comments" (/p/:id?since=comments): what changed, comments
+  // first, once a press on one can find its thread. Then the param goes.
+  const sinceLinkRef = useRef(params.get('since') === 'comments');
+  useEffect(() => {
+    if (!sinceLinkRef.current || commentsLoad !== 'ok' || !files.length || filesFor !== `${id}::${branch}`) return;
+    sinceLinkRef.current = false;
+    const next = new URLSearchParams(params);
+    next.delete('since');
+    setParams(next, { replace: true });
+    if (authEnabled && user && !project?.readOnly) void showSince(true);
+  }, [commentsLoad, files.length, filesFor]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A thread the person opened, its card in front of them, is read. A reply
+  // that arrives in it later is not, until they turn to it again.
+  const { readThread } = sinceVisit;
+  const cardsShown = tab === 'review' && !sidebarHidden;
+  useEffect(() => {
+    const c = activeComment && cardsShown ? comments.find((x) => x.id === activeComment.id) : undefined;
+    if (c && document.visibilityState === 'visible') void readThread(c);
+  }, [activeComment, cardsShown, readThread]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- an agent edit waiting on this person's typing ----
   const [agentWait, setAgentWait] = useState<{ key: string; notice: AgentWaitNotice } | null>(null);
@@ -4523,6 +4547,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           projectId={id}
           branch={branch}
           since={sinceOpen}
+          commentsFirst={sinceComments}
           manual={!!project.manualCommits}
           onClose={() => setSinceOpen(null)}
           onSeen={() => { void markSinceSeen(sinceOpen); }}

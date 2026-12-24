@@ -707,6 +707,10 @@ export class SqliteStore implements DataStore {
     const r = this.get(`SELECT head, seen_at, prompted_head FROM project_visits WHERE user_id=?1 AND project_id=?2 AND branch=?3`, userId, projectId, branch);
     return r ? { userId, projectId, branch, head: r.head, at: r.seen_at, promptedHead: r.prompted_head ?? null } : null;
   }
+  async listProjectVisitsOf(userId: string): Promise<ProjectVisit[]> {
+    return this.all(`SELECT project_id, branch, head, seen_at, prompted_head FROM project_visits WHERE user_id=?1`, userId)
+      .map((r) => ({ userId, projectId: r.project_id, branch: r.branch, head: r.head, at: r.seen_at, promptedHead: r.prompted_head ?? null }));
+  }
   async setProjectVisit(v: ProjectVisit): Promise<void> {
     if (!PROJECT_ID_RE.test(v.projectId)) throw new Error('bad project id');
     this.run(

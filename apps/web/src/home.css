@@ -518,6 +518,11 @@
 .sheet:not([data-id]) .sheet__meta { white-space: normal; }
 .sheet__who { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sheet__when { flex: none; }
+/* above the link's cover, and a target of its own: it opens the paper on its new comments */
+.sheet__news { position: relative; z-index: 2; margin: 2px 0 0; font-size: var(--text-s); line-height: var(--lh-s); font-weight: 500; pointer-events: none; }
+.sheet__news-link { display: inline-block; max-width: 100%; padding: 3px 0; border-radius: var(--radius-xs); overflow-wrap: anywhere; pointer-events: auto; }
+.sheet__news-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .sheet__news-link:hover { text-decoration: underline; } }
 .sheet__chips { display: flex; gap: 4px; min-width: 0; margin: 6px 0 0; overflow: hidden; }
 .sheet__chips .btn { position: relative; z-index: 3; margin-left: -8px; }
 /* the person's own tags: quiet text under the chips, one line */
@@ -778,6 +783,7 @@
   .home-tags__more { width: 32px; }
   .tag-pill__remove { width: 24px; height: 24px; }
   .tag-pill { height: 28px; }
+  .sheet__news-link { padding: 8px 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

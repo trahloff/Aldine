@@ -20,6 +20,14 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   and nobody else can see when you last looked. It needs accounts. Assistants ask the same with the new
   read-only tool `changes_since`
   ([docs/SINCE_LAST_VISIT.md](docs/SINCE_LAST_VISIT.md)).
+- Home says what is new in a paper's comments since you last looked, for
+  example "2 new comments, 1 open question", so a co-author's comment that
+  mentions nobody is no longer missed. The line opens the paper on those
+  comments. It counts what the line over the editor counts, on the branch the
+  paper opens on, and goes when you press **Mark as seen**. It also goes once you have
+  opened every new comment and nothing else is new, which now takes the line
+  over the editor away too. Papers you have not opened yet show nothing. It
+  needs accounts ([docs/SINCE_LAST_VISIT.md](docs/SINCE_LAST_VISIT.md#on-home)).
 - With accounts, the saves after a rename, an accepted suggestion, an added
   reference, a Replace all or a delete in a project that commits by hand, and
   the commits of a Zotero sync and of a merge or pull someone asked for, name

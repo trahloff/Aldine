@@ -710,6 +710,10 @@ export class PgStore implements DataStore {
     );
     return rows[0] ? { userId, projectId, branch, head: rows[0].head, at: rows[0].seen_at, promptedHead: rows[0].prompted_head ?? null } : null;
   }
+  async listProjectVisitsOf(userId: string): Promise<ProjectVisit[]> {
+    const { rows } = await this.pool.query(`SELECT project_id, branch, head, seen_at, prompted_head FROM project_visits WHERE user_id=$1`, [userId]);
+    return rows.map((r) => ({ userId, projectId: r.project_id, branch: r.branch, head: r.head, at: r.seen_at, promptedHead: r.prompted_head ?? null }));
+  }
   async setProjectVisit(v: ProjectVisit): Promise<void> {
     if (!PROJECT_ID_RE.test(v.projectId)) throw new Error('bad project id');
     await this.pool.query(

@@ -66,10 +66,12 @@ function FileChange({ projectId, since, f, open: initial, onJump, onOpen }: { pr
   );
 }
 
-export function SinceDialog({ projectId, branch, since, manual, onClose, onSeen, onJump, onOpen, onComment, onHistory, onReviewAssistant, fallbackFocus }: {
+export function SinceDialog({ projectId, branch, since, commentsFirst = false, manual, onClose, onSeen, onJump, onOpen, onComment, onHistory, onReviewAssistant, fallbackFocus }: {
   projectId: string;
   branch: string;
   since: SinceVisit;
+  /** Opened for the comments (Home's line): they come before the files, which stay folded. */
+  commentsFirst?: boolean;
   /** The project commits by hand. */
   manual: boolean;
   onClose(): void;
@@ -90,31 +92,33 @@ export function SinceDialog({ projectId, branch, since, manual, onClose, onSeen,
     rewritten: `The history of ${branch} was replaced since you last looked. This is how the files differ from what you saw; who changed what is not known, and your own edits may be among it.`,
     gone: `The version of ${branch} you last saw is no longer in this project, so there is nothing to compare with. History lists what is there now.`,
   }));
+  const commentList = comments > 0 && (
+    <section data-testid="since-comments">
+      <h3 className="since__title">Comments and decisions</h3>
+      <ul className="since__comments">
+        {since.comments.map((c, i) => (
+          <li key={`${c.id}:${c.kind}:${c.at}:${i}`}>
+            <button className="since__comment" onClick={() => onComment(c)} data-testid="since-comment">
+              <span className="since__meta">{c.author} {KINDS[c.kind]} · {[c.branch !== branch && c.branch, c.file, dateTime(c.at)].filter(Boolean).join(' · ')}</span>
+              <span className="since__quote">{c.text}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {comments > since.comments.length && <p className="since__note">The newest {since.comments.length} of {comments}. The Comments panel has all of them.</p>}
+    </section>
+  );
   return (
     <Modal onClose={onClose} label={`Changed since ${when}`} size="l" testId="since-dialog" initialFocus={heading} fallbackFocus={fallbackFocus}>
       <h2 ref={heading} tabIndex={-1} className="since__heading">Changed since {when}</h2>
       <p className="modal__sub" data-testid="since-summary">{copy[since.state]}</p>
       {manual && <p className="modal__sub">This project commits by hand: edits nobody committed yet are not listed.</p>}
+      {commentsFirst && commentList}
       {since.files.map((f, i) => (
-        <FileChange key={f.path} projectId={projectId} since={since} f={f} open={i < OPEN_FILES && !f.generated} onJump={(at) => onJump(f.path, at)} onOpen={() => onOpen(f.path)} />
+        <FileChange key={f.path} projectId={projectId} since={since} f={f} open={!commentsFirst && i < OPEN_FILES && !f.generated} onJump={(at) => onJump(f.path, at)} onOpen={() => onOpen(f.path)} />
       ))}
       {since.fileCount > since.files.length && <p className="since__note">The first {since.files.length} of {since.fileCount.toLocaleString('en-US')} files. History has the rest.</p>}
-      {comments > 0 && (
-        <section data-testid="since-comments">
-          <h3 className="since__title">Comments and decisions</h3>
-          <ul className="since__comments">
-            {since.comments.map((c, i) => (
-              <li key={`${c.id}:${c.kind}:${c.at}:${i}`}>
-                <button className="since__comment" onClick={() => onComment(c)} data-testid="since-comment">
-                  <span className="since__meta">{c.author} {KINDS[c.kind]} · {[c.branch !== branch && c.branch, c.file, dateTime(c.at)].filter(Boolean).join(' · ')}</span>
-                  <span className="since__quote">{c.text}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {comments > since.comments.length && <p className="since__note">The newest {since.comments.length} of {comments}. The Comments panel has all of them.</p>}
-        </section>
-      )}
+      {!commentsFirst && commentList}
       <div className="modal__row since__actions">
         <button className="btn" onClick={onHistory} data-testid="since-history">Open History</button>
         {onReviewAssistant && since.assistants.length > 0 && <button className="btn" onClick={onReviewAssistant} data-testid="since-review-assistant">Review the assistant’s edits</button>}

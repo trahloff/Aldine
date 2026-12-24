@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, type SinceVisit } from '../api';
+import { api, type Comment, type SinceVisit } from '../api';
+import { noteMarking } from '../util/homeNews';
 import { createSinceWatch, type SinceWatch } from '../util/sinceVisit';
 
 const USES = ['keydown', 'pointerdown', 'pointermove', 'wheel', 'scroll', 'touchstart'] as const;
@@ -30,7 +31,7 @@ export function useSinceVisit(id: string, branch: string, on: boolean | null) {
     const mine = first.current;
     const w = createSinceWatch({
       ask: () => api.sinceVisit(id, branch),
-      mark: (seen) => api.markSinceVisit(id, branch, seen),
+      mark: (seen) => noteMarking(id, api.markSinceVisit(id, branch, seen)),
       show: (since) => setState(since && { key, since }),
       // not only the first look: another one may take over from it
       answered: (s) => mine?.settle(s),
@@ -75,8 +76,14 @@ export function useSinceVisit(id: string, branch: string, on: boolean | null) {
     }, []),
     /** The person read these commits of the assistant. */
     reviewed: useCallback(async (hashes: string[]) => {
-      await watch.current?.reviewed(async () => (await api.markSinceReviewed(id, branch, hashes)).stored).catch(() => { /* the line tells of them again */ });
+      await watch.current?.reviewed(async () => (await noteMarking(id, api.markSinceReviewed(id, branch, hashes))).stored).catch(() => { /* the line tells of them again */ });
     }, [id, branch]),
+    /** The person has this thread open. */
+    readThread: useCallback(async (c: Comment) => {
+      const look = first.current;
+      await look?.answer;
+      if (first.current === look) await watch.current?.readThread(c).catch(() => { /* still new the next time */ });
+    }, []),
     committed: useCallback(() => watch.current?.committed(), []),
     refresh: useCallback(async () => await watch.current?.refresh(), []),
     markLine: useCallback(async () => (await watch.current?.markLine()) ?? null, []),

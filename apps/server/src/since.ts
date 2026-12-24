@@ -435,6 +435,29 @@ export function commentsSince(threads: Comment[], at: string, mine: (by: { autho
   return out.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
 
+const freshFor = (userId: string, threads: Comment[], at: string): SinceComment[] => commentsSince(threads, at, (by) => by.authorId === userId);
+
+/**
+ * For each paper on a person's Home: the counts of new comments and decisions
+ * that sinceVisit gives on `branch`. Reads no git, and moves no mark. A paper
+ * without a mark (never looked at) or without news is left out.
+ */
+export async function commentNews(userId: string, papers: Array<{ id: string; branch: string }>): Promise<Map<string, SinceCounts>> {
+  const seenAt = new Map((await db().listProjectVisitsOf(userId)).map((v) => [`${v.projectId} ${v.branch}`, v.at]));
+  const out = new Map<string, SinceCounts>();
+  const marked = papers.flatMap((p) => { const at = seenAt.get(`${p.id} ${sinceKey(p.branch)}`); return at ? [{ ...p, at }] : []; });
+  // A few datastore reads at a time: a cold cache must not open one per paper at once.
+  for (let i = 0; i < marked.length; i += 8) {
+    await Promise.all(marked.slice(i, i + 8).map(async (p) => {
+      // comments that cannot be read must not take the list away
+      const threads = await comments.newerThreadsOn(p.id, p.branch, p.at).catch(() => []);
+      const counts = countComments(freshFor(userId, threads, p.at), threads);
+      if (counts.comments || counts.decisions) out.set(p.id, counts);
+    }));
+  }
+  return out;
+}
+
 export async function sinceVisit(id: string, branch: string, me: Looker): Promise<SinceVisit> {
   const asOf = new Date().toISOString();
   const mark = await db().getProjectVisit(me.id, id, sinceKey(branch));
@@ -444,7 +467,7 @@ export async function sinceVisit(id: string, branch: string, me: Looker): Promis
     return { ...nothing(head, head), first: true, since: null, asOf, comments: [], commentCounts: { comments: 0, decisions: 0, open: 0 } };
   }
   const [changed, threads] = await Promise.all([changedSince(id, branch, mark.head, exceptPerson(me, mark.at, await earlierNamesHere(() => readMeta(id), me.id))), comments.threadsOn(id, branch)]);
-  const fresh = commentsSince(threads, mark.at, (by) => by.authorId === me.id);
+  const fresh = freshFor(me.id, threads, mark.at);
   return { ...changed, first: false, since: mark.at, asOf, comments: fresh.slice(0, SINCE_COMMENTS), commentCounts: countComments(fresh, threads) };
 }
 

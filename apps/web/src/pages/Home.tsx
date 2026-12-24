@@ -44,6 +44,7 @@ import {
   allTags, cleanTag, hasTag, sameTag, HOME_OPENED_KEY, HOME_RETURN_KEY, homeHref, isSharedWithMe, trashLosses, matchSentence, matchesQuery, parseShow, parseSort, pdfBranch, pdfOutputPath, projectHref, sectionsOf, SORT_KEY, SORTS,
   sortProjects, type ShelfSection, type Show, type SortKey,
 } from '../util/homeList';
+import { listAsked, marksUnderWay, withoutSeen } from '../util/homeNews';
 
 declare const __ALDINE_VERSION__: string;
 
@@ -174,7 +175,10 @@ export default function Home() {
   useDocumentTitle('Projects');
 
   const cacheKey = `aldine.home.list:${myId ?? 'local'}`;
-  const [projects, setProjects] = useState<ProjectSummary[] | null>(() => safeSession.getJSON<ProjectSummary[] | null>(cacheKey, null, (v): v is ProjectSummary[] => Array.isArray(v)));
+  const [projects, setProjects] = useState<ProjectSummary[] | null>(() => {
+    const kept = safeSession.getJSON<ProjectSummary[] | null>(cacheKey, null, (v): v is ProjectSummary[] => Array.isArray(v));
+    return kept && withoutSeen(kept);
+  });
   const [loadError, setLoadError] = useState<LoadError | null>(null);
   /** The server has answered: `projects` is no longer only this tab's cached list. */
   const [answered, setAnswered] = useState(false);
@@ -296,7 +300,14 @@ export default function Home() {
         setAnswered(true);
       });
   }, [cacheKey, loadTrash, loadArchived, authEnabled]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let live = true;
+    listAsked();
+    load();
+    // "Mark as seen" pressed right before leaving the paper: the list may have been asked first
+    void marksUnderWay()?.then(() => { if (live) load(); });
+    return () => { live = false; };
+  }, [load]);
   useEffect(() => { if (projects) safeSession.setJSON(cacheKey, projects.map(forCache)); }, [projects, cacheKey]);
   /** Every local change to the list goes through here. */
   const change = (fn: (cur: ProjectSummary[] | null) => ProjectSummary[] | null) => { edits.current += 1; setProjects(fn); };

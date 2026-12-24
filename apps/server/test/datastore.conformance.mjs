@@ -830,6 +830,11 @@ async function runSuite(store, label) {
   eq((await store.getProjectVisit(user.id, pv2, 'main')).head, visit.head, `${label}: visit is per project`);
   eq((await store.getProjectVisit(user.id, pv1, 'draft')).head, visit.head, `${label}: visit is per branch`);
 
+  const byKey = (a, b) => `${a.projectId} ${a.branch}`.localeCompare(`${b.projectId} ${b.branch}`);
+  await store.setProjectVisit({ ...visit, branch: 'since:a/b' });
+  eq((await store.listProjectVisitsOf(user.id)).sort(byKey), [prompted, { ...visit, projectId: pv2 }, { ...visit, branch: 'draft' }, { ...visit, branch: 'since:a/b' }].sort(byKey), `${label}: listProjectVisitsOf gives one person's marks in all projects, whole`);
+  eq(await store.listProjectVisitsOf(`nobody-${t}`), [], `${label}: listProjectVisitsOf without marks → none`);
+
   const vAlias = await store.getProjectVisit(user.id, pv1, 'main');
   vAlias.head = 'TAMPERED';
   eq((await store.getProjectVisit(user.id, pv1, 'main')).head, prompted.head, `${label}: getProjectVisit result is a copy`);

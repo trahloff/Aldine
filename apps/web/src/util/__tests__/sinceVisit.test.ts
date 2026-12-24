@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SinceVisit } from '../../api';
 import { parsePatch } from '../patch';
-import { AWAY_MS, IDLE_MS, UNREAD_MS, createSinceWatch, fileWho, hunkPlace, placeInText, sinceLine, sinceWhen } from '../sinceVisit';
+import { AWAY_MS, IDLE_MS, UNREAD_MS, createSinceWatch, fileWho, hunkPlace, newsLine, placeInText, sinceLine, sinceWhen } from '../sinceVisit';
 
 const NOW = new Date(2026, 11, 23, 15, 0).getTime();
 const at = (d: number, h = 10) => new Date(2026, 11, d, h, 42).toISOString();
@@ -54,6 +54,14 @@ describe('who', () => {
     expect(fileWho({ path: 'a', status: 'modified', people: [], assistants: [] })).toBe('someone, perhaps you');
     expect(fileWho({ path: 'a', status: 'modified', people: ['Ada'], assistants: [], unnamed: true })).toBe('Ada and someone, perhaps you');
     expect(fileWho({ path: 'a', status: 'modified', people: ['Ada', 'Ben'], assistants: [], more: 4 })).toBe('Ada, Ben and 4 others');
+  });
+});
+
+describe('the line on Home', () => {
+  it('counts what the line over the editor counts', () => {
+    expect(newsLine({ comments: 2, decisions: 1, open: 1 })).toBe('2 new comments, 1 open question');
+    expect(newsLine({ comments: 1, decisions: 3, open: 1 })).toBe('1 new comment, 2 new decisions, 1 open question');
+    expect([newsLine(null), newsLine(undefined), newsLine({ comments: 0, decisions: 0, open: 0 })]).toEqual(['', '', '']);
   });
 });
 
@@ -112,6 +120,46 @@ describe('when the line comes up and the mark moves', () => {
     s.answer = { ...news, head: 'h2', count: 9 };
     w.committed(); await work(6); await w.use(true);
     expect(s.shown).toBe(news);
+  });
+  describe('reading the new comments', () => {
+    const said = (id: string, h: number, kind: 'comment' | 'reply' = 'comment') => ({ id, kind, author: 'Ben', at: at(h), text: 'x', branch: 'main' });
+    const thread = (id: string, h: number, ...replies: number[]) => ({ id, createdAt: at(h), replies: replies.map((r) => ({ author: 'Ben', body: 'x', createdAt: at(r) })) });
+    const two: SinceVisit = { ...base, since: at(10), comments: [said('b', 12), said('a', 11)], commentCounts: { comments: 2, decisions: 0 } };
+
+    it('all of them, with nothing else new, is having seen them', async () => {
+      const { s, w } = setup(two);
+      await w.use();
+      await w.readThread(thread('a', 11));
+      expect([s.marks, s.shown]).toEqual([[], two]);
+      await w.readThread(thread('b', 12));
+      expect([s.marks, s.shown]).toEqual([['h1'], null]);
+    });
+    it('is not with a change to the text beside them', async () => {
+      const { s, w } = setup({ ...two, count: 1 });
+      await w.use();
+      await w.readThread(thread('a', 11)); await w.readThread(thread('b', 12));
+      expect(s.marks).toEqual([]);
+    });
+    it('does not cover a reply the page did not have yet', async () => {
+      const { s, w } = setup({ ...two, comments: [said('a', 13, 'reply'), said('a', 11)] });
+      await w.use();
+      await w.readThread(thread('a', 11));
+      expect(s.marks).toEqual([]);
+      await w.readThread(thread('a', 11, 13));
+      expect(s.marks).toEqual(['h1']);
+    });
+    it('nor comments the answer left out', async () => {
+      const { s, w } = setup({ ...two, commentCounts: { comments: 60, decisions: 0 } });
+      await w.use();
+      await w.readThread(thread('a', 11)); await w.readThread(thread('b', 12));
+      expect(s.marks).toEqual([]);
+    });
+    it('asks nothing for a thread from before the mark', async () => {
+      const { s, w } = setup(two);
+      await w.use();
+      await w.readThread(thread('old', 9));
+      expect(s.asks).toBe(1);
+    });
   });
   it('asks nothing in front of nobody', async () => {
     const { s, w, tick } = setup(base);

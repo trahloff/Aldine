@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ProjectSummary } from '../../api';
 import {
   addTag, allTags, cleanTag, hasTag, tagSuggestions, TAG_MAX_LENGTH, TAGS_MAX_PER_PROJECT,
-  errorLabel, firstName, homeHref, homeReturn, initials, isUnread, matchSentence, matchesQuery, metaLine, ownerChipShown, parseShow, parseSort, pdfBranch,
+  errorLabel, firstName, homeHref, newsHref, homeReturn, initials, isUnread, matchSentence, matchesQuery, metaLine, ownerChipShown, parseShow, parseSort, pdfBranch,
   pdfOutputPath, projectHref, sectionsOf, sortProjects, trashLosses,
 } from '../homeList';
 
@@ -14,6 +14,26 @@ const iso = (msAgo: number) => new Date(NOW - msAgo).toISOString();
 function p(name: string, o: Partial<ProjectSummary> = {}): ProjectSummary {
   return { id: name, name, rootFile: 'main.tex', engine: 'pdflatex', createdAt: iso(400 * DAY), zotero: null, ...o };
 }
+
+describe('the line about new comments', () => {
+  it('opens the branch the paper opens on', () => {
+    expect(newsHref(p('x'))).toBe('/p/x?since=comments');
+    expect(newsHref(p('x', { opened: { at: iso(DAY), branch: 'a&b' } }))).toBe('/p/x?branch=a%26b&since=comments');
+  });
+  it('leaves the cached list once this tab marked it as seen, and comes back with a later answer', async () => {
+    const { listAsked, marksUnderWay, noteMarking, withoutSeen } = await import('../homeNews');
+    const list = [p('x', { news: { comments: 2, decisions: 0, open: 0 } }), p('y', { news: { comments: 1, decisions: 0, open: 0 } })];
+    let stored!: (r: { stored: boolean }) => void;
+    const mark = noteMarking('x', new Promise<{ stored: boolean }>((ok) => { stored = ok; }));
+    await noteMarking('y', Promise.resolve({ stored: false }));
+    expect(marksUnderWay()).not.toBeNull();
+    stored({ stored: true }); await mark;
+    expect(marksUnderWay()).toBeNull();
+    expect(withoutSeen(list).map((x) => x.news?.comments ?? null)).toEqual([null, 1]);
+    listAsked();
+    expect(withoutSeen(list).map((x) => x.news?.comments)).toEqual([2, 1]);
+  });
+});
 
 describe('sorting', () => {
   const list = [

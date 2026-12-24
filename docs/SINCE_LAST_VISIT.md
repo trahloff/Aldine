@@ -49,7 +49,11 @@ Up to there you have seen everything. The mark moves only when
 2. the page asks and nothing at all is new since the mark; or
 3. you review the assistant's edits, those commits are all that is new, and
    the review showed every one of them. Anything by a person, without a name
-   or in a comment keeps the mark where it is.
+   or in a comment keeps the mark where it is; or
+4. new comments and decisions are all that is new, and you opened the thread
+   of each one in the Comments panel, from the list, from Home or by pressing
+   it in the text. Scrolling past a card is not opening it. A reply that
+   arrives later is new again.
 
 There is one notice for one thing. When an assistant's session ends while the
 line is up, the line takes its last edits in, and the notice "Assistant edited
@@ -77,19 +81,33 @@ the two part, so that what the host brought is still news. If the commit is not 
 project at all, the line says that nothing can be compared. An assistant gets
 the same answers in words.
 
+## On Home
+
+Each paper on Home says what is new in its comments: "2 new comments, 1 open
+question". These are the counts of the line over the editor, on the branch the
+paper opens on; changes to the text are not among them, for which Home has the
+dot and "Ada edited yesterday". Pressing it opens the paper with the list,
+comments first. Looking at Home marks nothing as seen. A paper you have not
+opened since Aldine keeps the mark says nothing, and neither does a comment on
+another branch.
+
+The counts come with the project list. The server keeps who wrote what kind of
+comment when, without the texts, in memory; with several servers, a comment
+made through another one can take a minute to show.
+
 ## Storage and privacy
 
 The mark is a row in the existing `project_visits` table (`visits.json`),
 under the key `since:<branch>`, which no branch can be called. The schema
 does not change, and an older version ignores the row. Nobody else can see
 it: no route, tool, owner or administrator page returns it, and access tokens
-are refused. It is deleted with the account, the project or the branch, and
+are refused (in the project list they get no news). It is deleted with the account, the project or the branch, and
 when your access ends (at once when someone removes it, within a day when a
 share link expires).
 
 ## Without accounts
 
-The line stays off. Without accounts an autosave has no name, so Aldine could
+The line stays off, also on Home. Without accounts an autosave has no name, so Aldine could
 not tell your changes from anyone else's. The notice about an assistant's
 edits works as before, and so does `changes_since`, which starts from a
 commit. Guests have no account and see no line either; neither does a

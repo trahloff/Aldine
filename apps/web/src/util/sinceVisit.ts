@@ -1,4 +1,4 @@
-import type { SinceFile, SinceVisit } from '../api';
+import type { Comment, CommentCounts, SinceComment, SinceFile, SinceVisit } from '../api';
 import type { PatchLine } from './patch';
 import { clockTime, shortDate } from './dates';
 
@@ -21,16 +21,19 @@ export function sinceWhen(iso: string, now = Date.now()): string {
 const n = (count: number, one: string) => `${count.toLocaleString('en-US')} ${one}${count === 1 ? '' : 's'}`;
 const listed = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`);
 
+const commentParts = ({ comments, decisions, open = 0 }: CommentCounts, fresh = ''): string[] => [
+  ...(comments ? [n(comments, `${fresh}comment`)] : []),
+  ...(decisions > open ? [n(decisions - open, `${fresh}decision`)] : []),
+  ...(open ? [n(open, 'open question')] : []),
+];
+
 /** "3 changes, 1 comment and 1 open question" */
 export function sinceCounts(s: SinceVisit): string {
-  const { comments, decisions, open = 0 } = s.commentCounts;
-  return listed([
-    ...(s.count ? [`${s.capped ? 'More than ' : ''}${n(s.count, 'change')}`] : []),
-    ...(comments ? [n(comments, 'comment')] : []),
-    ...(decisions > open ? [n(decisions - open, 'decision')] : []),
-    ...(open ? [n(open, 'open question')] : []),
-  ]);
+  return listed([...(s.count ? [`${s.capped ? 'More than ' : ''}${n(s.count, 'change')}`] : []), ...commentParts(s.commentCounts)]);
 }
+
+/** A paper's line on Home: "2 new comments, 1 open question"; empty for nothing new. */
+export const newsLine = (c: CommentCounts | null | undefined): string => (c ? commentParts(c, 'new ').join(', ') : '');
 
 /** "Ada", "Ada and an assistant", "Ada, Ben and 2 assistants", "someone": an
  *  assistant's own name and whom it worked for are in the dialog. */
@@ -134,6 +137,11 @@ export function createSinceWatch({ ask, mark, show, answered, now = Date.now }: 
   let open: { show: boolean } | null = null;
   let seq = 0;
   let stopped = false;
+  /** Where the mark was at the last answer: nothing said before it can be news. */
+  let marked: string | null = null;
+  /** What the person has read of the news, message by message. */
+  const read = new Set<string>();
+  const message = (x: SinceComment) => `${x.id} ${x.kind} ${x.at}`;
 
   const put = (s: SinceVisit | null) => {
     before = s && shown ? { s: before && now() < before.until ? before.s : shown, until: now() + UNREAD_MS } : null;
@@ -155,6 +163,7 @@ export function createSinceWatch({ ask, mark, show, answered, now = Date.now }: 
     }
     if (mine !== seq || stopped) return undefined;
     open = null;
+    marked = s.since;
     if (hasNews(s)) { if (may) put(s); answered?.(s); return s; }
     if (shown) put(null);
     answered?.(null);
@@ -163,6 +172,7 @@ export function createSinceWatch({ ask, mark, show, answered, now = Date.now }: 
   };
   const markSeen = async (s: SinceVisit) => {
     await mark({ head: s.head, asOf: s.asOf });
+    marked = s.asOf;
     // An answer asked for before this knows the old mark. `open` stays: the next tick asks again.
     seq++;
     if (!stopped) { put(null); answered?.(null); }
@@ -188,6 +198,22 @@ export function createSinceWatch({ ask, mark, show, answered, now = Date.now }: 
     refresh: () => look(true),
     /** The person says so: what `s` showed is seen, what came after it is not. */
     markSeen,
+    /**
+     * The person opened this thread and has it in front of them as it is
+     * here. With every new comment read and nothing else new, all is seen.
+     * Not asked again for a thread that is older than the mark. Goes on after
+     * `stop`: leaving the page does not undo the reading.
+     */
+    async readThread(c: Pick<Comment, 'id' | 'createdAt' | 'replies' | 'decision'>): Promise<void> {
+      const shownAt = [c.createdAt, ...c.replies.map((r) => r.createdAt), ...(c.decision?.answer ? [c.decision.answer.at] : [])];
+      if (marked !== null && shownAt.every((at) => Date.parse(at) <= Date.parse(marked!))) return;
+      let s: SinceVisit;
+      try { s = await ask(); } catch { return; }
+      for (const x of s.comments) if (x.id === c.id && shownAt.includes(x.at)) read.add(message(x));
+      const total = s.commentCounts.comments + s.commentCounts.decisions;
+      if (s.first || s.state !== 'ok' || s.count || s.fileCount || !total || total > s.comments.length) return;
+      if (s.comments.every((x) => read.has(message(x)))) await markSeen(s);
+    },
     /** Whether the line is up. */
     up: () => !!shown,
     /** `count` marks what was read elsewhere; true when nothing is new after it. */

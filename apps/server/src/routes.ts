@@ -69,7 +69,7 @@ import { ADDRESS_LINK_ID, LINK_ID_RE, isGuestId, LINK_TOKEN_RE, MAX_ACTIVE_LINKS
 import { noteActivity, registerAdminRoutes } from './admin.js';
 import { registerAccountRoutes, endSockets } from './account.js';
 import { cleanGuestName, clearGuestCookie, guestCookie, guestCookieWithout, guestDisplayName, guestEntry, guestFromRequest, guestRenewal, newGuestId } from './guest.js';
-import { fileDiff, forgetBranchMarks, keepMark, markLooked, markReviewed, pruneMarks, sinceVisit } from './since.js';
+import { commentNews, fileDiff, forgetBranchMarks, keepMark, markLooked, markReviewed, pruneMarks, sinceVisit } from './since.js';
 import { loginLimiter, registerLimiter, signInBackoff, confirmResendLimiter, addressLimiter, aiLimiter, refLimiter, visitLimiter, guestJoinLimiter, guestLinkLimiter, compileGate, compileLimiter, formatLimiter, runnerLimiter, templateRepoLimiter, searchLimiter, replaceLimiter, copyLimiter, inviteLimiter, shareLimiter, shareBurst, clientKey } from './ratelimit.js';
 import { invitationMail, newInvitationId, inviteExpiry, stateOf, recipientKeys, isOrcidId, isEmailAddress, normalizeEntry, INVITE_ID_RE, type InviteReport } from './invites.js';
 import { searchProject, replaceInProject, SearchError, type ReplaceBody } from './search.js';
@@ -1218,7 +1218,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   });
 
   // ---------- projects ----------
-  // Most recently edited first. Three store reads for the whole list and no
+  // Most recently edited first. Four store reads for the whole list, the
+  // comments of the caller's papers from a cache (comments.ts), and no
   // git call: a project with no recorded edit is backfilled from its history
   // in the background and sorts by its creation until then.
   // ?archived=1: the rows taken off the list instead, an owner's archive and
@@ -1237,8 +1238,11 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     }));
     const unknown = rows.filter((r) => !r.lastEdit).map((r) => r.id);
     if (unknown.length) backfillLastEdits(unknown);
+    // The line over the editor, of the branch the paper opens on; it stays off on a showcase.
+    const me = looker(req);
+    const news = me ? await commentNews(me.id, rows.filter((r) => !protectedProjects.has(r.id)).map((r) => ({ id: r.id, branch: r.opened?.branch ?? 'main' }))) : null;
     const recency = (r: { lastEdit: { at: string } | null; createdAt: string }) => r.lastEdit?.at ?? r.createdAt;
-    return rows.sort((a, b) => recency(b).localeCompare(recency(a)) || b.createdAt.localeCompare(a.createdAt));
+    return rows.map((r) => ({ ...r, news: news?.get(r.id) ?? null })).sort((a, b) => recency(b).localeCompare(recency(a)) || b.createdAt.localeCompare(a.createdAt));
   });
 
   // Trash: soft-deleted projects the user owns, newest first. Restorable until
