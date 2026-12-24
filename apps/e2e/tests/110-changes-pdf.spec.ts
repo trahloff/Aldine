@@ -61,7 +61,7 @@ test.describe('typeset changes since a version', () => {
       await expect(page.getByTestId('changes-dialog')).toContainText('Submission 1');
       await page.getByTestId('changes-added-bold').check();
       await page.getByTestId('changes-typeset').click();
-      await expect(page.getByTestId('changes-result')).toHaveText('The PDF is ready.', { timeout: 200_000 });
+      await expect(page.getByTestId('changes-result')).toHaveText('The PDF is ready. Read it through before you send it.', { timeout: 200_000 });
 
       // headless Chromium has no PDF viewer for the new tab: take the link it is given
       await page.evaluate(() => { (window as any).__opened = []; window.open = ((u: string) => { (window as any).__opened.push(u); return null; }) as typeof window.open; });

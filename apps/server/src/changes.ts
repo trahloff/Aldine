@@ -8,17 +8,23 @@ import { branchDir, readMeta } from './store.js';
 import { branchArchive } from './archive.js';
 import { unzip } from './unzip.js';
 import { guessRoot } from './root.js';
-import { CompilerUnavailableError } from './compile.js';
-import { endInputLine, projectTex } from './texclean.js';
+import { CompilerUnavailableError, numbersMayBeOld, outputOnDisk } from './compile.js';
+import { changedSinceRun } from './auxfiles.js';
+import { COMPARE_LIMITS, CompareLimitError, inWorker, type UnmarkedPlace } from './changescompare.js';
+import type { UnknownWords } from './printedwords.js';
 
 /**
  * "Typeset changes since this version" (#544): a PDF of the branch as it is
  * now, with what changed since an earlier commit marked, the way journals
  * ask for it on resubmission. Each version's main document is flattened
- * (flatten below), the compiler's latexdiff marks up the difference beside
+ * (flatten in changescompare.ts), the compiler's latexdiff marks up the difference beside
  * the current files (with those only the earlier version had, so a deleted
  * figure can still be shown) in a throwaway directory, and that is typeset. The project, its files and its
  * history are not touched; the PDF lands in the branch's output folder.
+ *
+ * Reading the source cannot prove that nothing of a switched-off note was
+ * printed, so both versions are typeset too and the words of the three PDFs
+ * compared (printedwords.ts); the job says what came of it.
  *
  * Comparing and typesetting can outlast a proxy's timeout, so it is a job:
  * startChanges answers at once, changesJob tells how it is going.
@@ -76,55 +82,6 @@ async function post(route: string, body: unknown): Promise<Record<string, any>> 
   return (await res.json().catch(() => ({}))) as Record<string, any>;
 }
 
-/**
- * The main document with every \\input and \\include it reaches inlined, from
- * the version's own files only. latexdiff then compares two single files and
- * opens nothing else: its own --flatten would follow paths the document
- * names to anything the compiler can read, and TeX's read restrictions do
- * not bind it. Names resolve against the main file's folder, as TeX's do,
- * with .tex added when the bare name is no file; one the version lacks, a
- * commented-out one, and a file that includes itself stay as written. As in
- * TeX, an included file ends at an \\endinput on a line of its own, unless it
- * stands in a conditional or a verbatim environment, where it may not run: it
- * then stays as written. A comment on the file's last line must not swallow
- * what follows the \\input, and the line end after an \\input adds no blank
- * line to the file's own.
- */
-export function flatten(files: Record<string, Buffer>, root: string, maxDepth = 20): string {
-  const rootDir = path.posix.dirname(root);
-  const resolve = (name: string): string | null => {
-    const rel = path.posix.normalize(path.posix.join(rootDir, name.trim()));
-    if (rel.startsWith('..')) return null;
-    if (/\.tex$/i.test(rel) || !files[`${rel}.tex`]) return files[rel] ? rel : null;
-    return `${rel}.tex`;
-  };
-  const { verbatimEnvs } = projectTex(Object.keys(files).filter((f) => /\.(tex|sty|cls)$/i.test(f)).map((f) => files[f].toString('latin1')), { notes: false });
-  const read = (rel: string): string => {
-    const text = files[rel].toString('utf8').replace(/\r\n/g, '\n');
-    if (rel === root) return text;
-    const lines = text.split('\n');
-    const stop = endInputLine(lines, verbatimEnvs);
-    return stop < 0 ? text : lines.slice(0, stop).join('\n');
-  };
-  const expand = (rel: string, seen: string[]): string => read(rel).split('\n').map((line) => {
-    const pct = /(^|[^\\])(\\\\)*%/.exec(line);
-    const code = pct ? line.slice(0, pct.index + pct[0].length - 1) : line;
-    const rest = line.slice(code.length);
-    return code.replace(/\\(input|include)\s*\{([^{}]+)\}/g, (cmd: string, kind: string, name: string, at: number) => {
-      const target = resolve(name);
-      if (!target || seen.includes(target) || seen.length >= maxDepth) return cmd;
-      const body = expand(target, [...seen, target]);
-      if (kind === 'input') {
-        const last = !(code.slice(at + cmd.length) + rest).trim();
-        if (last) return body.replace(/\n$/, '');
-        return /(^|[^\\])(\\\\)*%[^\n]*$/.test(body) ? `${body}\n` : body;
-      }
-      return `\\clearpage\n${body}\n\\clearpage `;
-    }) + rest;
-  }).join('\n');
-  return expand(root, [root]);
-}
-
 /** A name beside the main file that the project does not use. */
 export function markedName(base: string, taken: (name: string) => boolean): string {
   for (let i = 0; ; i++) {
@@ -133,7 +90,87 @@ export function markedName(base: string, taken: (name: string) => boolean): stri
   }
 }
 
-async function buildChanges(projectId: string, branch: string, since: string, opts: ChangesOptions, jobId: string, author: gitops.CommitAuthor | undefined, progress: (s: string) => void): Promise<{ rel: string; typesetError: string | null }> {
+/** Not compared: images and archives, which can be large. */
+const NOT_TEXT = /\.(?:pdf|png|jpe?g|gif|tiff?|webp|svg|eps|ps|zip|gz|ttf|otf|woff2?|mp[34]|mov|xlsx?|docx?|pptx?)$/i;
+const textOf = (files: Record<string, Buffer>) => Object.fromEntries(Object.entries(files).filter(([f]) => !NOT_TEXT.test(f)));
+
+async function compare<T>(step: Promise<T>): Promise<T> {
+  try { return await step; } catch (err) {
+    if (!(err instanceof CompareLimitError)) throw err;
+    throw new ChangesError(`Comparing the two versions took longer than ${Math.round(COMPARE_LIMITS.ms / 1000)} seconds, so no PDF was made. This happens when a .tex file is very large or opens a great many conditionals such as \\iftrue without \\fi. Try again later, or compare with a newer version.`);
+  }
+}
+
+/** The text of a PDF in `dir`, by page; null when it could not all be read. */
+async function pdfPages(dir: string, pdf: string): Promise<string[] | null> {
+  for (let tries = 0; ; tries++) {
+    const r = await post('/pdf-check', { projectDir: path.relative(config.dataDir, dir), pdf, text: true, maxPages: 2000 });
+    if (r.reason === 'busy' && tries < 10) { await new Promise((next) => setTimeout(next, 3000)); continue; }
+    // a compiler older than the app checks the PDF instead, and answers without `text`
+    if (r.ok !== true || r.complete !== true || !Array.isArray(r.text)) return null;
+    return (r.text as Array<{ text: string }>).map((p) => p.text);
+  }
+}
+
+/**
+ * Whether every word of the marked-up PDF is in the PDF of one of the two
+ * versions. `now` finds the branch's own PDF, when it was typeset from these
+ * files. It is asked around the copy: that PDF can be replaced at any time.
+ */
+async function checkWords(work: string, marked: string, versions: { earlier: Record<string, Buffer>; current: Record<string, Buffer> }, now: () => Promise<string | null>, root: string, engine: string | undefined): Promise<ResultCheck> {
+  const pdfOf = (file: string) => path.posix.join(path.posix.dirname(file), '.aldine-out', `${path.posix.basename(file).replace(/\.tex$/i, '')}.pdf`);
+  const typeset = async (name: 'earlier' | 'current'): Promise<string[] | null> => {
+    const dir = path.join(work, name);
+    writeTree(dir, versions[name]);
+    const c = await post('/compile', { projectDir: path.relative(config.dataDir, dir), rootFile: root, ephemeral: true, ...(engine ? { engine } : {}) });
+    if (!c.pdf || c.pdfFresh === false || c.pdfComplete === false || c.timedOut || !fs.existsSync(path.join(dir, pdfOf(root)))) return null;
+    return pdfPages(dir, pdfOf(root));
+  };
+  const compareWith = async (others: string[][]) => (await inWorker('words', { marked: pages!, others })).unknown;
+  const pages = await pdfPages(path.join(work, 'new'), pdfOf(marked));
+  if (!pages) return { state: 'not-made', why: 'text' };
+  const earlier = await typeset('earlier');
+  if (!earlier) return { state: 'not-made', why: 'earlier' };
+  const atHand = await now();
+  if (atHand) {
+    const dir = path.join(work, 'at-hand');
+    fs.mkdirSync(path.join(dir, '.aldine-out'), { recursive: true });
+    fs.copyFileSync(atHand, path.join(dir, '.aldine-out', 'now.pdf'));
+    const own = await now() === atHand ? await pdfPages(dir, '.aldine-out/now.pdf') : null;
+    if (own && (await compareWith([earlier, own]))?.length === 0) return { state: 'clean' };
+  }
+  const current = await typeset('current');
+  if (!current) return { state: 'not-made', why: 'current' };
+  const unknown = await compareWith([earlier, current]);
+  if (!unknown) return { state: 'not-made', why: 'text' };
+  return unknown.length ? { state: 'unknown-words', pages: unknown.slice(0, 50).map((p) => ({ page: p.page, words: p.words.slice(0, 20), more: Math.max(0, p.words.length - 20) })) } : { state: 'clean' };
+}
+
+/**
+ * The branch's PDF of `root`, if it was typeset from the files being compared.
+ * People go on writing and typesetting while a job runs, so its files are
+ * compared, not the commit. A file put in place after the run began (the
+ * compiler's .aldine-run) may be one it looked for and did not find, or one
+ * edited and put back: a run going on has written a PDF of the edit before
+ * latexmk's record says so.
+ */
+async function currentPdf(projectId: string, branch: string, files: Record<string, Buffer>, root: string): Promise<string | null> {
+  try {
+    const dir = branchDir(projectId, branch);
+    const out = outputOnDisk(projectId, branch, root);
+    if (!out || out.partial || await changedSinceRun(dir, root) || await numbersMayBeOld(projectId, branch, root)) return null;
+    const { mtimeMs: began } = await fs.promises.stat(path.join(dir, path.posix.dirname(out.pdf), '.aldine-run'));
+    if (Date.parse(out.typesetAt) < Math.floor(began)) return null;
+    for (const [f, bytes] of Object.entries(files)) {
+      const abs = path.join(dir, f);
+      const st = await fs.promises.stat(abs);
+      if (st.size !== bytes.length || st.ctimeMs > began || !bytes.equals(await fs.promises.readFile(abs))) return null;
+    }
+    return path.join(dir, out.pdf);
+  } catch { return null; }
+}
+
+async function buildChanges(projectId: string, branch: string, since: string, opts: ChangesOptions, jobId: string, author: gitops.CommitAuthor | undefined, progress: (s: string) => void): Promise<Pick<ChangesJob, 'rel' | 'typesetError' | 'unmarked' | 'maybeNotes' | 'check'>> {
   const meta = await readMeta(projectId);
   await gitops.ensureWorktree(projectId, branch);
   const current = unzip(await branchArchive(meta, branch, author));
@@ -151,11 +188,11 @@ async function buildChanges(projectId: string, branch: string, since: string, op
 
   const work = path.join(workRoot(), crypto.randomBytes(8).toString('hex'));
   try {
-    // The current files win; one only the earlier version has is there for a deleted figure.
-    writeTree(path.join(work, 'new'), { ...earlier, ...current });
-    writeTree(path.join(work, 'flat'), { 'old.tex': Buffer.from(flatten(earlier, root)), 'new.tex': Buffer.from(flatten(current, root)) });
-
     progress('Comparing the two versions');
+    const flat = await compare(inWorker('versions', { current: textOf(current), earlier: textOf(earlier), root }));
+    // The current files win; one only the earlier version has is there for a deleted figure.
+    writeTree(path.join(work, 'new'), { ...earlier, ...current, ...flat.references });
+    writeTree(path.join(work, 'flat'), { 'old.tex': Buffer.from(flat.old), 'new.tex': Buffer.from(flat.new) });
     const d = await post('/latexdiff', {
       projectDir: path.relative(config.dataDir, work),
       old: 'flat/old.tex',
@@ -171,6 +208,10 @@ async function buildChanges(projectId: string, branch: string, since: string, op
       throw new ChangesError(`latexdiff could not compare the two versions${d.error ? ` (${d.error})` : ''}.`);
     }
 
+    const markedAbs = path.join(work, 'new', marked);
+    const { marked: markedText, maybeNotes } = await compare(inWorker('marks', { marked: fs.readFileSync(markedAbs, 'utf8'), blocks: flat.blocks, unprinted: flat.unprinted, printed: flat.old }));
+    fs.writeFileSync(markedAbs, markedText);
+
     progress('Typesetting the marked-up version');
     const c = await post('/compile', { projectDir: path.relative(config.dataDir, path.join(work, 'new')), rootFile: marked, ephemeral: true, ...(meta.engine ? { engine: meta.engine } : {}) });
     const firstError = ((c.errors ?? []) as { type?: string; message?: string }[]).find((e) => e.type === 'error')?.message ?? c.error ?? null;
@@ -180,6 +221,12 @@ async function buildChanges(projectId: string, branch: string, since: string, op
     if (!c.pdf || c.pdfFresh === false || !fs.existsSync(pdf)) {
       throw new ChangesError(`The marked-up version does not typeset${firstError ? ` (${firstError})` : ''}. latexdiff sometimes marks a change inside a command that cannot take it; choosing “Hidden” for deleted text often helps.`);
     }
+
+    progress('Typesetting both versions to check the words in the PDF');
+    const check = await checkWords(work, marked, { earlier, current }, () => currentPdf(projectId, branch, current, root), root, meta.engine).catch((err: unknown): ResultCheck => {
+      console.warn(`[aldine] changes PDF: its words were not checked: ${(err as Error)?.message ?? err}`);
+      return { state: 'not-made', why: 'text' };
+    });
 
     const outDir = path.join(branchDir(projectId, branch), rootDir, '.aldine-out');
     fs.mkdirSync(outDir, { recursive: true });
@@ -192,7 +239,7 @@ async function buildChanges(projectId: string, branch: string, since: string, op
       if (CHANGES_FILE_RE.test(f) && f !== name && !liveFiles.has(f)) fs.rmSync(path.join(outDir, f), { force: true });
     }
     const typesetError = c.ok === true && !firstError ? null : String(firstError ?? 'TeX reported an error');
-    return { rel: path.posix.join(rootDir === '.' ? '' : rootDir, '.aldine-out', name), typesetError };
+    return { rel: path.posix.join(rootDir === '.' ? '' : rootDir, '.aldine-out', name), typesetError, unmarked: flat.unmarked, maybeNotes, check };
   } finally {
     removeWork(work);
   }
@@ -201,6 +248,12 @@ async function buildChanges(projectId: string, branch: string, since: string, op
 // ---------------------------------------------------------------------------
 // Jobs
 // ---------------------------------------------------------------------------
+
+/** What comparing the words of the marked-up PDF with both versions' PDFs showed. `why`: which PDF there is none of, or that a text could not be read. */
+export type ResultCheck =
+  | { state: 'clean' }
+  | { state: 'unknown-words'; pages: Array<UnknownWords & { more: number }> }
+  | { state: 'not-made'; why: 'earlier' | 'current' | 'text' };
 
 export interface ChangesJob {
   id: string;
@@ -216,6 +269,12 @@ export interface ChangesJob {
   /** done: the PDF's output path, and TeX's first error if it typeset with one. */
   rel?: string;
   typesetError?: string | null;
+  /** done: places whose changes the PDF does not mark, because the source does not say what is printed there. */
+  unmarked?: UnmarkedPlace[];
+  /** done: text the earlier version did not print, of which words are marked as deleted. */
+  maybeNotes?: Array<{ file: string; line: number }>;
+  /** done: whether it prints words that neither version does. */
+  check?: ResultCheck;
   /** failed: the message for the person, and the HTTP status it maps to. */
   error?: string;
   status?: number;
@@ -253,7 +312,7 @@ export function startChanges(projectId: string, branch: string, since: string, o
   const job = { id, owner, projectId, branch, since, state: 'running', step: 'Starting', startedAt: Date.now() } as ChangesJob;
   liveFiles.add(changesFileName(id));
   job.done = buildChanges(projectId, branch, since, opts, id, author, (s) => { job.step = s; })
-    .then(({ rel, typesetError }) => { job.state = 'done'; job.rel = rel; job.typesetError = typesetError; })
+    .then((result) => { Object.assign(job, result); job.state = 'done'; })
     .catch((err: unknown) => {
       job.state = 'failed';
       liveFiles.delete(changesFileName(id));
@@ -282,7 +341,7 @@ export function changesView(j: ChangesJob, url: (rel: string) => string): Record
     state: j.state,
     step: j.step,
     elapsedMs: (j.finishedAt ?? Date.now()) - j.startedAt,
-    ...(j.state === 'done' && j.rel ? { url: url(j.rel), typesetError: j.typesetError ?? null } : {}),
+    ...(j.state === 'done' && j.rel ? { url: url(j.rel), typesetError: j.typesetError ?? null, unmarked: j.unmarked ?? [], maybeNotes: j.maybeNotes ?? [], check: j.check ?? { state: 'not-made', why: 'text' } } : {}),
     ...(j.state === 'failed' ? { error: j.error } : {}),
   };
 }

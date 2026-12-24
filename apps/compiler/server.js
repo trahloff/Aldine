@@ -15,7 +15,7 @@
  *                        latexindent: { available: true, version } | { available: false, error } }
  *   GET  /catalog  -> { ok, generatedAt, classes: [{ id, cls, kind, license, sample }] }
  *   POST /format   { text, indent?, ext? } -> { ok, text } | { ok: false, reason, error }  (format.js)
- *   POST /pdf-check { projectDir, pdf, maxBytes?, maxPages?, timeoutMs? } -> JSON only (pdfcheck.js)
+ *   POST /pdf-check { projectDir, pdf, maxBytes?, maxPages?, timeoutMs?, text? } -> JSON only (pdfcheck.js)
  *   POST /pdf-check/synctex { projectDir, rootFile, pdf, sha256, points: [{ page, x, y }] } ->
  *     { ok, sources: [{ file, line } | null] }: SyncTeX for each point, only while the PDF on
  *     disk is still the one with that SHA-256
@@ -252,6 +252,11 @@ function parseLog(log) {
  */
 function parseBibLog(log) {
   const errors = [];
+  // biber's copy of a .bib is named after the MD5 of the .bib's name without its folder
+  const md5 = (name) => crypto.createHash('md5').update(name.normalize('NFC')).digest('hex');
+  const bibs = [...new Set([...log.matchAll(/(?:Looking for bibtex file|Found BibTeX data source) '([^'\n]+)'/g)].map((m) => m[1]))];
+  const copies = new Map();
+  for (const f of bibs) for (const key of [md5(path.posix.basename(f)), path.posix.basename(f)]) copies.set(key, [...(copies.get(key) || []), f]);
   for (const line of log.split('\n')) {
     // bibtex: "I was expecting a `,' or a `}'---line 42 of file refs.bib".
     // A `Warning--` continuation is "--line N of file X" (two dashes) and so
@@ -270,11 +275,15 @@ function parseBibLog(log) {
     const biber = line.match(/\b(ERROR|WARN) - (.*\S)/);
     if (biber) {
       // biber reads a re-encoded copy of each .bib and names that copy:
-      // "BibTeX subsystem: /tmp/biber_tmp_X/refs.bib_123.utf8, line 16,
-      // warning: undefined macro "June"". The copy's name is the .bib's name
-      // (folder dropped) and the line is the .bib's own.
-      const at = biber[2].match(/(?:^|[\/\\\s])([^\/\\\s]+\.bib)\S*, line (\d+)/);
-      errors.push({ type: biber[1] === 'ERROR' ? 'error' : 'warning', ...(at ? { file: at[1], line: Number(at[2]) } : { line: null }), message: `Biber: ${biber[2].trim()}` });
+      // "BibTeX subsystem: /tmp/biber_tmp_X/<md5>_123.utf8, line 16,
+      // warning: undefined macro "June"" (refs.bib_123.utf8 in older
+      // versions). The line is the .bib's own; the copy is gone when anyone reads this.
+      const at = biber[2].match(/^BibTeX subsystem: (?:.*[\/\\])?([^\/\\]+?)_\d+\.utf8, line (\d+), (.*)$/);
+      const named = at ? copies.get(at[1]) || [] : [];
+      // two folders with a .bib of the same name: which one it is cannot be told
+      const file = named.length === 1 ? named[0] : at && !named.length && /\.bib$/i.test(at[1]) ? at[1] : null;
+      const text = file ? at[3] : named.length ? `${named.join(' or ')}, line ${at[2]}, ${at[3]}` : biber[2].trim();
+      errors.push({ type: biber[1] === 'ERROR' ? 'error' : 'warning', ...(file ? { file, line: Number(at[2]) } : { line: null }), message: `Biber: ${text}` });
     }
   }
   return errors;

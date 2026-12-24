@@ -18,6 +18,8 @@
  *   {t:'note', text}                       said in the panel
  *   {t:'exempt', ids}                      items dropped at the end (overlays seen beside them)
  *   {t:'fatal', reason, kind}              not checked at all
+ *   {t:'text', n, text}                    with `text: true`, instead of all of the above but
+ *                                          doc, partial and fatal: a page's text, a line per line
  *   {t:'done'}
  *
  * pdf.js runs with eval off, without font loading and with its CMaps and
@@ -169,6 +171,25 @@ async function main() {
   out({ t: 'doc', pages: doc.numPages });
   const limit = Math.min(doc.numPages, MAX_PAGES);
   if (doc.numPages > limit) out({ t: 'partial', reason: `Pages ${limit + 1} to ${doc.numPages} were not checked (the limit is ${limit} pages).` });
+
+  if (opts.text) {
+    for (let p = 1; p <= limit; p++) {
+      if (Date.now() > deadline) { out({ t: 'partial', page: p, reason: `The check reached its time limit at page ${p}.`, stopped: true }); break; }
+      const model = pre.pages && pre.pages[p - 1];
+      if (model && model.bytes > MAX_PAGE_BYTES) { out({ t: 'partial', page: p, reason: `Page ${p} draws too much to be read.` }); continue; }
+      pdfWarnings = [];
+      try {
+        const page = await doc.getPage(p);
+        const { items } = await page.getTextContent();
+        out({ t: 'text', n: p, text: items.map((i) => `${i.str || ''}${i.hasEOL ? '\n' : ''}`).join('') });
+        page.cleanup();
+      } catch (err) { pdfWarnings.push(String(err && err.message || err).slice(0, 160)); }
+      if (pdfWarnings.length) out({ t: 'partial', page: p, reason: `Page ${p}: pdf.js could not read all of it (${pdfWarnings[0]}).` });
+    }
+    out({ t: 'done' });
+    await doc.destroy();
+    return;
+  }
 
   let oc = null;
   try { oc = await doc.getOptionalContentConfig(); } catch { oc = null; }

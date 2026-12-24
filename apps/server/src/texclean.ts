@@ -79,7 +79,7 @@ const PRIMITIVE_CONDITIONALS = new Set([
 ]);
 
 /** Package macros named \if… that take their branches as arguments, no \fi: etoolbox, ifthen, xifthen, ifmtarg. */
-const ARGUMENT_IFS = new Set([
+export const ARGUMENT_IFS = new Set([
   'ifthenelse', 'ifstrequal', 'ifstrempty', 'ifblank', 'ifbool', 'iftoggle', 'ifdef', 'ifundef', 'ifcsdef', 'ifcsundef',
   'ifdefmacro', 'ifdefparam', 'ifdefprefix', 'ifdefprotected', 'ifdefltxprotect', 'ifdefempty', 'ifdefvoid', 'ifdefequal',
   'ifdefstring', 'ifdefstrequal', 'ifcsempty', 'ifcsvoid', 'ifcsequal', 'ifcsstring', 'ifcsstrequal', 'ifnumcomp', 'ifnumequal',
@@ -103,7 +103,7 @@ export const LET_TARGET = /\\let\s*\\[A-Za-z@]+\s*=?\s*$/;
 const isLetter = (c: string | undefined) => !!c && /[A-Za-z@]/.test(c);
 
 /** The control word at `i` (text[i] === '\\'): its name, and where it ends. */
-function controlWord(text: string, i: number): { name: string; end: number } {
+export function controlWord(text: string, i: number): { name: string; end: number } {
   let j = i + 1;
   if (!isLetter(text[j])) return { name: text[j] ?? '', end: Math.min(j + 1, text.length) };
   while (isLetter(text[j])) j++;

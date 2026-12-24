@@ -144,6 +144,36 @@ the first choice. History shows tags at their versions. Aldine reads tags and
 does not make them: `git tag submitted` in your own clone, push it, and it
 arrives with the next pull. Without one, name a checkpoint when you submit.
 
+Text that a version did not print does not show up as a change. That covers
+comments, `\iffalse … \fi`, and switches such as `\ifnotes` or
+`\iftoggle{notes}` as far as the source says how they are set: never turned on,
+or set in the preamble outside any group or condition. Where it does not say
+(a switch set by a class option, a condition of a package), the PDF shows the
+text as it is now without marks, and leaves out what stood there before. The
+dialog names each such place that changed, with file and line.
+
+Reading the source cannot find every switched-off note. Aldine therefore
+typesets both versions as well and compares the words: a word in the marked-up
+PDF that is in neither of their PDFs is named in the dialog, with its page. The
+dialog also says when this check was not possible, for example because the
+earlier version does not typeset. The check compares single words of three
+letters or more. A note made only of words the paper prints elsewhere, of
+shorter words, of numbers or of letter-spaced text passes it.
+
+Read the PDF before you send it. Some changes are not marked, or not well:
+
+- A changed `\title`, `\author` or `\date` in the preamble shows the new text
+  without a mark; after `\begin{document}` it is marked.
+- Text deleted inside `\IfStrEq`, `\@ifundefined` or `\IfFileExists` is gone
+  without a mark, and the dialog does not name the place.
+- A changed entry in a displayed matrix, and a changed cell inside `\multirow`,
+  show the new content without a mark.
+- A row whose cells were merged with a new `\multicolumn` can give a TeX error;
+  the PDF is still made.
+- Deleted verbatim text is printed even if you leave deleted text out.
+- The reference of a citation you removed stands unmarked in the list of
+  references. Numbered references can therefore differ from those in the paper.
+
 ## Assistants
 
 An assistant needs no special tool. It reads the letter with `read_file`, writes

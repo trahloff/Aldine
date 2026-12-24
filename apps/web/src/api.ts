@@ -646,6 +646,15 @@ export interface ChangesJob {
   url?: string;
   /** done: TeX's first error, when the marked-up version typeset with one. */
   typesetError?: string | null;
+  /** done: places whose changes the PDF does not mark, because the source does not say what is printed there. Absent from older servers. */
+  unmarked?: Array<SourcePlace & { version: 'now' | 'earlier' }>;
+  /** done: text the earlier version did not print, of which words are marked as deleted all the same. */
+  maybeNotes?: Array<{ file: string; line: number }>;
+  /** done: whether the PDF has words that neither version's own PDF has. `why`: which of the PDFs there is none of, or that a text could not be read. */
+  check?:
+    | { state: 'clean' }
+    | { state: 'unknown-words'; pages: Array<{ page: number; words: string[]; more: number }> }
+    | { state: 'not-made'; why: 'earlier' | 'current' | 'text' };
   error?: string;
 }
 

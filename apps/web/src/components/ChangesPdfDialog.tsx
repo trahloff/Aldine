@@ -19,6 +19,23 @@ const POLL_MS = 1500;
 const CHECKPOINTS_FROM = 250;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+const PLACES_SHOWN = 8;
+function Places({ lines }: { lines: string[] }) {
+  const rest = lines.length - PLACES_SHOWN;
+  return (
+    <ul className="changes__places">
+      {lines.slice(0, PLACES_SHOWN).map((l, n) => <li key={n}>{l}</li>)}
+      {rest > 0 && <li>and {rest} more</li>}
+    </ul>
+  );
+}
+
+const NOT_CHECKED = {
+  earlier: 'the earlier version does not typeset',
+  current: 'the current version does not typeset',
+  text: 'the text of the PDFs could not be read',
+};
+
 /** "Typeset changes since this version": the branch as it is now, with the changes since `since` marked by latexdiff. */
 export default function ChangesPdfDialog({ projectId, branch, since: given, onClose }: Props) {
   const [versions, setVersions] = useState<Version[] | null>(null);
@@ -109,8 +126,8 @@ export default function ChangesPdfDialog({ projectId, branch, since: given, onCl
       )}
       {(given || !!versions?.length) && <p className="modal__sub" data-testid="changes-since">
         {since
-          ? <>A PDF of {branch} as it is now, with everything changed after “{since.title}” ({since.date}) marked. That version’s own change counts as the starting point and is not marked. Journals often ask for one when you resubmit.</>
-          : 'Choose the version you submitted. The PDF shows the document as it is now, with everything changed after that version marked.'}
+          ? <>A PDF of {branch} as it is now, with the changes after “{since.title}” ({since.date}) marked. That version’s own change counts as the starting point and is not marked. Journals often ask for one when you resubmit.</>
+          : 'Choose the version you submitted. The PDF shows the document as it is now, with the changes after that version marked.'}
       </p>}
       <fieldset className="changes__choice" disabled={busy}>
         <legend>Added text</legend>
@@ -132,8 +149,33 @@ export default function ChangesPdfDialog({ projectId, branch, since: given, onCl
         <p className="modal__sub" role="status" data-testid="changes-result">
           {result.typesetError
             ? <>The PDF is ready, but TeX reported an error in the marked-up version ({result.typesetError}). Check the pages around the changes.</>
-            : 'The PDF is ready.'}
+            : result.check?.state === 'unknown-words' ? 'The PDF is made, but it has words that neither version prints. Look at them before you open or send it.'
+            : result.check?.state === 'not-made' ? 'The PDF is made, but Aldine could not check its words.'
+            : 'The PDF is ready. Read it through before you send it.'}
         </p>
+      )}
+      {result?.check?.state === 'unknown-words' && (
+        <div className="field__error" role="alert" data-testid="changes-unknown-words">
+          These words are in this PDF, but not in the PDF of the earlier or the current version. They may come from a private note that was switched off:
+          <Places lines={result.check.pages.map((p) => `Page ${p.page}: ${p.words.join(', ')}${p.more ? ` and ${p.more} more` : ''}`)} />
+        </div>
+      )}
+      {result?.check?.state === 'not-made' && (
+        <div className="field__error" role="alert" data-testid="changes-not-checked">
+          Aldine compares this PDF with those of both versions to find text that should not be in it, such as a private note. That was not possible: {NOT_CHECKED[result.check.why]}. Read every page before you send it.
+        </div>
+      )}
+      {!!result?.maybeNotes?.length && (
+        <div className="field__error" role="alert" data-testid="changes-notes">
+          The PDF may show text as deleted that the earlier version did not print, such as a private note. Check these places before you send it:
+          <Places lines={result.maybeNotes.map((n) => `${n.file}, line ${n.line} in the earlier version`)} />
+        </div>
+      )}
+      {!!result?.unmarked?.length && (
+        <div className="modal__sub" role="status" data-testid="changes-unmarked">
+          Aldine cannot tell what is printed at these places, so changes there are not marked. Mention them in your letter if they matter:
+          <Places lines={result.unmarked.map((u) => `${u.command} in ${u.file}, line ${u.line}${u.version === 'earlier' ? ' in the earlier version' : ''}`)} />
+        </div>
       )}
       {error && <p className="field__error" role="alert" data-testid="changes-error">{error}</p>}
       <div className="modal__row">
