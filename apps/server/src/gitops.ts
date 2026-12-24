@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import { projectsDir, worktreesDir } from './config.js';
 import { repoDir, branchDir, git, listFiles, readMeta, removeTree, trackedThoughIgnored, BranchGoneError } from './store.js';
 import { spawn } from 'node:child_process';
-import { BRANCH_RE, isHiddenPath } from './util.js';
+import { BRANCH_RE, isHiddenPath, safeJoin } from './util.js';
 import { noteStorageChanged } from './storage.js';
 import { forgetBranchKeptDocs } from './keptDocs.js';
 import { assertGitSafe, gitHardeningArgs } from './gitguard.js';
@@ -799,9 +799,10 @@ export async function autosave(id: string, branch: string, message = 'aldine: au
 export async function uncommittedPaths(id: string, branch: string): Promise<string[]> {
   const dir = await ensureWorktree(id, branch);
   await keepOutputOut(id, dir);
-  const status = await git(dir).status(['--untracked-files=all']);
-  // both names of a renamed file
-  return [...new Set(status.files.flatMap((f) => (f.from ? [f.from, f.path] : [f.path])))].filter((p) => !/^\.(aldine|papyr)-out\//.test(p));
+  // A plain status refreshes the index: an autosave at that moment would find it locked and fail.
+  // --no-renames lists both names of a renamed file.
+  const out = await git(dir).raw(['--no-optional-locks', 'status', '--porcelain', '-z', '--no-renames', '--untracked-files=all']);
+  return out.split('\0').filter(Boolean).map((l) => l.slice(3)).filter((p) => !/^\.(aldine|papyr)-out\//.test(p));
 }
 
 /** Takes the repo lock; callers already inside withRepoLock use the Held variant. */
@@ -1748,6 +1749,18 @@ export async function fetchTip(id: string, remoteBranch: string, tokenUrl: strin
   return (await git(repoDir(id)).revparse([statusRef(remoteBranch)])).trim();
 }
 
+/** The commit the remote branch is at, asked without fetching anything: one
+ *  request and one process. */
+export async function remoteTip(id: string, remoteBranch: string, tokenUrl: string): Promise<string> {
+  if (!BRANCH_RE.test(remoteBranch)) throw new Error('bad branch name');
+  const ref = `refs/heads/${remoteBranch}`;
+  let out = '';
+  await scrubbed(async () => { out = await (await remoteGit(repoDir(id), tokenUrl, { timeout: { block: stallSeconds() * 2000 } })).raw(['ls-remote', tokenUrl, ref]); });
+  const tip = out.split('\n').map((l) => l.split('\t')).find(([, name]) => name?.trim() === ref)?.[0] ?? '';
+  if (!/^[0-9a-f]{40}$/.test(tip)) throw new Error(`couldn't find remote ref ${ref}`); // as fetch words it
+  return tip;
+}
+
 async function countStatus(id: string, remoteBranch: string): Promise<{ ahead: number; behind: number }> {
   const g = git(repoDir(id));
   const ref = statusRef(remoteBranch);
@@ -1893,7 +1906,7 @@ export function combinedAuthors(raw: string): string[] {
 export type MergePlan =
   | { kind: 'current' }
   | { kind: 'conflict'; conflicts: string[] }
-  | { kind: 'merge'; target: string; changed: string[] };
+  | { kind: 'merge'; from: string; target: string; changed: string[] };
 
 /**
  * Merge `tip` into main in the object store only. Neither a conflict nor a
@@ -1913,7 +1926,7 @@ export async function planMergeHeld(id: string, tip: string, from: string, autho
     if (conflicts.length) return { kind: 'conflict', conflicts: [...new Set(conflicts)] };
     target = (await gitPlumb(dir, ['commit-tree', tree, '-p', main, '-p', tip, '-m', `Merge ${from}`], { env: authorEnv(author) })).trim();
   }
-  return { kind: 'merge', target, changed: await changedBetween(id, main, target) };
+  return { kind: 'merge', from: main, target, changed: await changedBetween(id, main, target) };
 }
 
 /** Paths that differ between two commits, both names of a renamed file. */
@@ -1986,6 +1999,28 @@ export async function fastForwardHeld(id: string, target: string, changed: strin
   const keep = changed.some((p) => OUTPUT_RE.test(p)) ? [] : ['--no-overwrite-ignore'];
   await git(repoDir(id)).raw(['merge', '--ff-only', ...keep, target]);
   if ((await branchHead(id, 'main')) !== target) throw new Error('main could not be moved to the merged version');
+}
+
+/**
+ * Undo a fast-forward from `from` to `target` that git was killed in: main has
+ * not moved, but some of its files are the new version, are gone or are half
+ * written, and the next save would commit that as somebody's edit. Only right
+ * while nothing else has written to the checkout since. False when main moved,
+ * which git does last: then the files are all there.
+ */
+export async function undoFastForwardHeld(id: string, from: string, target: string): Promise<boolean> {
+  if ((await branchHead(id, 'main')) !== from) return false;
+  const dir = repoDir(id);
+  const list = async (...args: string[]) => (await gitPlumb(dir, ['diff', '--name-only', '--no-renames', '-z', ...args])).split('\0').filter(Boolean);
+  const theirs = new Set((await list(from, target)).filter((p) => !OUTPUT_RE.test(p)));
+  const added = (await list('--diff-filter=A', from, target)).filter((p) => theirs.has(p));
+  // They were not here before: git refuses to start over a file it does not know.
+  for (const p of added) await fs.promises.rm(safeJoin(dir, p), { force: true }).catch((err) => { if (err.code !== 'ENOTDIR' && err.code !== 'EISDIR' && err.code !== 'ERR_FS_EISDIR') throw err; });
+  const paths = [...theirs].join('\0');
+  if (paths) await gitPlumb(dir, ['--literal-pathspecs', 'reset', '-q', from, '--pathspec-from-file=-', '--pathspec-file-nul'], { input: paths });
+  const broken = (await list(from)).filter((p) => theirs.has(p));
+  if (broken.length) await gitPlumb(dir, ['-c', 'core.symlinks=false', '--literal-pathspecs', 'checkout', '-f', from, '--pathspec-from-file=-', '--pathspec-file-nul'], { input: broken.join('\0') });
+  return true;
 }
 
 /** As git words it; History recognises a merge by it. */

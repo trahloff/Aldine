@@ -94,6 +94,21 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   sides are merged. When both sides changed the same lines nothing changes, a
   message says so once, and **Pull** opens the choice you know. In a project
   that commits by hand, a file with uncommitted changes waits for your Pull.
+- A project with Autopull on also stays current while nobody has it open: what
+  someone pushed is on Home, in **What changed since you last looked** and in
+  the files an assistant reads, without anyone opening the paper first. The
+  server asks the git host about every 15 minutes, and every hour for a project
+  untouched for a week; after 30 days without an edit, a pull or anyone opening
+  it, it stops until someone does. A conflict changes nothing and waits for the
+  next person who opens the project. When the host refuses the account that
+  linked the project, the server stops asking, and the branch menu says why;
+  assistants get the same from `sync_status`. Settings: `AUTOPULL_CLOSED_MS`
+  (`0` turns it off), `AUTOPULL_CLOSED_DAYS`, `AUTOPULL_CLOSED_AT_ONCE`.
+- A pull the server is killed in is taken back at the next start and then done
+  again. Half-written files could be saved to the history as an edit before.
+- An autosave no longer fails when someone's browser asks for the uncommitted
+  files at the same moment. The edit was on disk, but reached the history only
+  with the next one.
 
 - Comment on words you select in the PDF: choose **Comment** as you do in the
   text. The comment sits on the source those words were typeset from, and the

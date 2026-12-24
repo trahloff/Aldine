@@ -50,7 +50,13 @@ unaffected.
    `lastPushedHead` (remote push dedup — self-healing, benign), the autopush
    debounce/backoff timers (two nodes each push after their own autosave;
    git tolerates the duplicate push — benign), autopull's rounds (a node looks
-   at the git host for the projects open on it), the bib/label index caches,
+   at the git host for the projects open on it, and now and then for those it
+   believes nobody has open; on Postgres a node claims a project with a session
+   advisory lock before it looks, on one connection of its own, and keeps the
+   claim while the project is open on it, so one node at a time pulls by
+   itself. A new tab is noticed within 5 seconds, a person's own Pull does not
+   ask for the claim, and why autopull paused is known only to the node that
+   looked), the bib/label index caches,
    and `compileChain` (serializes latexmk per branch; with two nodes sharing
    one volume that serialization is gone and aux-file corruption becomes
    reachable; deleting a project forever or deleting a branch waits only for

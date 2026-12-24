@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import * as gitops from './gitops.js';
 import { branchOpen, docView, markTreeChanged, notifyCommitted, rewriteUnderDocs } from './collab.js';
 import { branchDir, resetProjectOpenBranch } from './store.js';
@@ -6,8 +7,10 @@ import { listComments } from './comments.js';
 import { forgetPdfUrls, withBranchTypesetsClosed } from './compile.js';
 import { forgetBranch } from './activity.js';
 import { forgetBranchMarks } from './since.js';
+import { config } from './config.js';
+import { replaceFileDurable } from './durable.js';
 import { PlainError } from './sync-errors.js';
-import { safeJoin } from './util.js';
+import { PROJECT_ID_RE, safeJoin } from './util.js';
 
 /**
  * Taking the git host's commits into main and every open editor: the Pull
@@ -35,6 +38,39 @@ export interface PullOptions {
   still?: () => Promise<boolean>;
 }
 
+/** Pulls git is moving files for right now, one file each, for finishPulls. In
+ *  META_DIR: the compiler can write a project's .git, and this names commits
+ *  the server checks out. */
+const runningDir = path.join(config.metaRoot, 'running-pulls');
+
+async function noted<T>(id: string, move: { from: string; target: string }, run: () => Promise<T>): Promise<T> {
+  const file = path.join(runningDir, `${id}.json`);
+  fs.mkdirSync(runningDir, { recursive: true });
+  replaceFileDurable(file, JSON.stringify(move));
+  try { return await run(); } finally { fs.rmSync(file, { force: true }); }
+}
+
+/** For the start, before anything reads or writes a checkout: a pull the server
+ *  was killed in is taken back, and the next one does it again. `alone`
+ *  runs its argument unless another server may be in the middle of it. */
+export async function finishPulls(alone: (id: string, run: () => Promise<void>) => Promise<void> = (_id, run) => run()): Promise<void> {
+  let names: string[] = [];
+  try { names = fs.readdirSync(runningDir).filter((f) => f.endsWith('.json')); } catch { return; }
+  for (const name of names) {
+    const id = name.slice(0, -5);
+    const file = path.join(runningDir, name);
+    try {
+      if (PROJECT_ID_RE.test(id) && fs.existsSync(branchDir(id, 'main'))) {
+        await alone(id, async () => {
+          const { from, target } = JSON.parse(fs.readFileSync(file, 'utf8'));
+          if (await gitops.withRepoLock(id, () => gitops.undoFastForwardHeld(id, from, target))) console.log(`[sync] ${id}: took back a pull the server was stopped in; the next one brings it in`);
+          fs.rmSync(file, { force: true });
+        });
+      } else fs.rmSync(file, { force: true });
+    } catch (err) { console.error(`[sync] ${id}: could not take back a pull the server was stopped in: ${String((err as Error)?.message).slice(0, 300)}`); }
+  }
+}
+
 /** A write to a file outside the editors can land between the commit and the merge; then both are done again. */
 const ATTEMPTS = 3;
 
@@ -52,7 +88,7 @@ export async function pullIntoEditors(id: string, o: PullOptions): Promise<PullR
         const files = await gitops.uncommittedAmong(id, plan.changed);
         if (files.length && (!c || attempt === ATTEMPTS)) { done.result = { kind: 'uncommitted', files }; return []; }
         if (files.length || plan.changed.some((p) => open.has(p) && textOnDisk(id, p) !== open.get(p))) return [];
-        try { await gitops.fastForwardHeld(id, plan.target, plan.changed); }
+        try { await noted(id, plan, () => gitops.fastForwardHeld(id, plan.target, plan.changed)); }
         catch (err) {
           if (/would be overwritten|would lose untracked files/i.test(String((err as Error)?.message))) return []; // appeared since the look above
           throw err;

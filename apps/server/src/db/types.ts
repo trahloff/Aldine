@@ -237,7 +237,7 @@ export interface ProjectMeta {
   autopush?: boolean;
   /** Why autopush has not pushed since `since`: the latest failure, as a sentence. Cleared by a push that lands and by the toggle. */
   autopushFailure?: { since: string; message: string };
-  /** New commits on the remote come into main and open editors while someone has the project open (autopull.ts). Off unless set. */
+  /** New commits on the remote come into main and open editors (autopull.ts). Off unless set. */
   autopull?: boolean;
   /** People commit by hand, with their own message: the edit debounce leaves their changes in the working tree (agent work still commits under its own name). */
   manualCommits?: boolean;
@@ -440,6 +440,11 @@ export interface DataStore {
   /** Throws when the store cannot serve reads (/api/health). Postgres has
    *  none: a lost connection fails the query that meets it and recovers. */
   check?(): Promise<void>;
+  /** Of several servers on one database, only one holds a project's claim:
+   *  true when this one has it, now or already. A claim ends with
+   *  releaseProject or with the server. Absent where one server is all there is. */
+  claimProject?(id: string): Promise<boolean>;
+  releaseProject?(id: string): Promise<void>;
 
   // users
   createUser(u: User): Promise<void>;
@@ -615,6 +620,8 @@ export interface DataStore {
   // project list: each person's opens and removals
   listProjectOpens(userId: string): Promise<ProjectOpen[]>;
   getProjectOpen(userId: string, projectId: string): Promise<ProjectOpen | null>;
+  /** When each project was last opened, by whoever opened it last. */
+  lastProjectOpens(): Promise<Map<string, string>>;
   /** Insert or update at, branch and hidden; the row's tags stay as stored. */
   setProjectOpen(o: ProjectOpen): Promise<void>;
   /** Set the row's tags alone, creating the row (never opened, not hidden)

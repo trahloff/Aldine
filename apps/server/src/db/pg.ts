@@ -185,6 +185,7 @@ function stripNulParams(params?: unknown[]): unknown[] | undefined {
 
 export class PgStore implements DataStore {
   private pool!: PgPool;
+  private Client: any;
 
   constructor(private connectionString: string) {}
 
@@ -193,6 +194,7 @@ export class PgStore implements DataStore {
     try { Pg = await import('pg'); }
     catch { throw new Error('DATABASE_URL is set but the "pg" package is not installed. Run: npm i pg'); }
     const Pool = Pg.default?.Pool || Pg.Pool;
+    this.Client = Pg.default?.Client || Pg.Client;
     const pool = new Pool({ connectionString: this.connectionString, max: Number(process.env.PG_POOL_MAX || 10) });
     // Route every query through a NUL-stripping wrapper so text columns (name,
     // email, …) can't 500 on a pasted U+0000 — jsonb() already guards jsonb columns.
@@ -238,7 +240,42 @@ export class PgStore implements DataStore {
       ddl.release();
     }
   }
-  async close(): Promise<void> { await this.pool?.end(); }
+  async close(): Promise<void> {
+    this.claims?.client.end().catch(() => {});
+    this.claims = null;
+    await this.pool?.end();
+  }
+
+  // ---- which server works on a project by itself ----
+  // Session locks on a connection of their own, outside the pool: Postgres
+  // drops them when this server dies, and a lost connection loses them all.
+  private claims: { client: any; ready: Promise<void>; held: Set<string> } | null = null;
+  private claimConnection() {
+    if (this.claims) return this.claims;
+    const client = new this.Client({ connectionString: this.connectionString });
+    const mine = { client, ready: client.connect() as Promise<void>, held: new Set<string>() };
+    const lost = () => { if (this.claims === mine) this.claims = null; };
+    client.on('error', lost);
+    client.on('end', lost);
+    mine.ready.catch(lost);
+    return (this.claims = mine);
+  }
+  async claimProject(id: string): Promise<boolean> {
+    const c = this.claimConnection();
+    if (c.held.has(id)) return true;
+    await c.ready;
+    const { rows } = await c.client.query(`SELECT pg_try_advisory_lock(hashtextextended('aldine-project:' || $1, 0)) AS got`, [id]);
+    if (!rows[0].got || this.claims !== c) return false;
+    // Asked twice at once: the lock counts, and one release has to end it.
+    if (c.held.has(id)) await c.client.query(`SELECT pg_advisory_unlock(hashtextextended('aldine-project:' || $1, 0))`, [id]);
+    c.held.add(id);
+    return true;
+  }
+  async releaseProject(id: string): Promise<void> {
+    const c = this.claims;
+    if (!c?.held.delete(id)) return;
+    await c.client.query(`SELECT pg_advisory_unlock(hashtextextended('aldine-project:' || $1, 0))`, [id]);
+  }
 
   // ---- users ----
   private rowToUser(r: any): User {
@@ -751,6 +788,10 @@ export class PgStore implements DataStore {
     if (!PROJECT_ID_RE.test(projectId)) return null;
     const { rows } = await this.pool.query(`SELECT * FROM project_opens WHERE user_id=$1 AND project_id=$2`, [userId, projectId]);
     return rows[0] ? this.rowToOpen(rows[0]) : null;
+  }
+  async lastProjectOpens(): Promise<Map<string, string>> {
+    const { rows } = await this.pool.query(`SELECT project_id, MAX(opened_at) AS at FROM project_opens WHERE opened_at IS NOT NULL GROUP BY project_id`);
+    return new Map(rows.map((r) => [r.project_id, r.at]));
   }
   async setProjectOpen(o: ProjectOpen): Promise<void> {
     if (!PROJECT_ID_RE.test(o.projectId)) throw new Error('bad project id');

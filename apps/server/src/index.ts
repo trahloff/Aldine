@@ -3,6 +3,7 @@ import { config } from './config.js';
 import { instance } from './instance.js';
 import { buildApp, isCollabUpgrade } from './app.js';
 import { finishDeletes } from './gitops.js';
+import { finishPulls } from './pull.js';
 import { hocuspocus, shutdownFlushSet, closeProjectConnections, closeUserConnections, onAutoCommit, recoverTyped, settleForShutdown, closeExpiredLinkSessions, closeSignedOutConnections, SIGNED_OUT_CHECK_MS } from './collab.js';
 import { pruneAllMarks } from './since.js';
 import { scheduleAutopush, setPullFirstHandler } from './autopush.js';
@@ -14,7 +15,7 @@ import { autosave } from './gitops.js';
 import { sweepKeptDocs } from './keptDocs.js';
 import * as store from './store.js';
 import { captureError } from './observability.js';
-import { initDb, closeDb } from './db/index.js';
+import { db, initDb, closeDb } from './db/index.js';
 import { initRateLimit } from './ratelimit.js';
 import { ensureSigningSecret } from './output-signing.js';
 import { AUTH_ENABLED, authBootLines, signupConfigWarnings } from './auth.js';
@@ -42,6 +43,10 @@ ensureSigningSecret();
 initProjectEvents({ onAccessChanged: closeProjectConnections, onAccountEnded: closeUserConnections });
 
 await finishDeletes(); // first: recoverTyped passes over a branch without a folder
+await finishPulls(async (id, run) => {
+  if ((await db().claimProject?.(id)) === false) return;
+  try { await run(); } finally { await db().releaseProject?.(id); }
+}); // before recoverTyped, which merges typing into the files
 recoverTyped();
 const app = await buildApp();
 

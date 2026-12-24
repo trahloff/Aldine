@@ -17,7 +17,7 @@ import * as remotesync from './remotesync.js';
 import * as gitlab from './gitlab.js';
 import { provisioningEnabled, provisionProject, deprovisionProject, rootGroup, withinRoot, type DeprovisionResult } from './provision.js';
 import { scheduleAutopush, cancelAutopush, lastPushedHead } from './autopush.js';
-import { autopullStatus, resetAutopull, retryFailedAutopulls } from './autopull.js';
+import { autopullStatus, closedMs, resetAutopull, retryFailedAutopulls } from './autopull.js';
 import { latePush, pullIntoEditors, resetEditorsToRemote, switchEditorsTo, underDocs } from './pull.js';
 import { pruneImages, restoreImage, saveImage } from './undoImages.js';
 import { plainFailure, explainGitFailure, explainCreateRepoFailure, explainChangeRequestFailure, explainRepoReadFailure, noAnswer } from './sync-errors.js';
@@ -4441,13 +4441,14 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
 
   // `autopushPaused`: why the last server-side pushes failed, until one lands.
   // `autopull`: with it on, what it last brought in and why it is not bringing more.
+  // `autopullClosed`: this server also looks while nobody has the project open.
   projectRoute('get', 'status', async (req, reply) => {
     const l = await linkedRemote(req, reply); if (!l) return;
     const autopushPaused = l.meta.autopush === true ? l.meta.autopushFailure ?? null : null;
     const { sharedMs, ...autopull } = l.meta.autopull === true ? autopullStatus(req.params.id) : { sharedMs: 0, pulled: null, paused: null };
     try {
       const counts = await gitops.remoteStatus(req.params.id, l.remoteBranch, l.url, { sharedMs });
-      return { linked: true, ...l.link, ...counts, autopushPaused, ...(l.meta.autopull === true ? { autopull } : {}) };
+      return { linked: true, ...l.link, ...counts, autopushPaused, autopullClosed: closedMs() > 0, ...(l.meta.autopull === true ? { autopull } : {}) };
     }
     catch (err: any) { return gitFailed(reply, l, err, 'fetch', () => reply.code(502).send({ error: plainFailure(err, `${l.provider.label} gave an answer this server does not understand. Try again in a moment.`) })); }
   });

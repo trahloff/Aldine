@@ -745,6 +745,9 @@ export class SqliteStore implements DataStore {
     const r = this.get(`SELECT * FROM project_opens WHERE user_id=?1 AND project_id=?2`, userId, projectId);
     return r ? this.rowToOpen(r) : null;
   }
+  async lastProjectOpens(): Promise<Map<string, string>> {
+    return new Map(this.all(`SELECT project_id, MAX(opened_at) AS at FROM project_opens WHERE opened_at IS NOT NULL GROUP BY project_id`).map((r) => [r.project_id, r.at]));
+  }
   async setProjectOpen(o: ProjectOpen): Promise<void> {
     if (!PROJECT_ID_RE.test(o.projectId)) throw new Error('bad project id');
     this.run(

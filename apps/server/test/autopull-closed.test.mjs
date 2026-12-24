@@ -1,0 +1,441 @@
+/**
+ * Autopull while nobody has the project open (autopull.closedTick): Home and
+ * assistants see what was pushed, whoever opens the paper later finds it once,
+ * and nothing is decided for people who are not there.
+ *
+ * Real commits against file:// bare repositories; a `git` in front of the real
+ * one counts what runs and can be told to be slow. STOP_CHILD: this file again,
+ * as the server that is killed in the middle of a pull.
+ */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import http from 'node:http';
+import { execFileSync, spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import * as Y from 'yjs';
+import { check, eq } from './assert.mjs';
+
+const child = process.env.STOP_CHILD ? JSON.parse(process.env.STOP_CHILD) : null;
+const tmp = child?.tmp ?? fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-autopull-closed-')));
+
+let tokenOk = true, asked = 0, down = 0;
+/** Requests for a repository called silent-…, which get no answer. */
+const silent = { now: 0, max: 0, all: 0 };
+/** GitHub's API, and a git host that knows no repository. */
+const stub = http.createServer((req, res) => {
+  if (req.url.includes('/down-')) { down += 1; res.writeHead(503); res.end('Down'); return; }
+  if (req.url.includes('/silent-')) {
+    silent.all += 1;
+    silent.max = Math.max(silent.max, ++silent.now);
+    res.on('close', () => { silent.now -= 1; });
+    return;
+  }
+  if (req.url.includes('.git/')) { asked += 1; res.writeHead(404); res.end('Not Found'); return; }
+  const status = !tokenOk ? 401 : req.url === '/user' ? 200 : 404;
+  res.writeHead(status, { 'content-type': 'application/json' });
+  res.end(JSON.stringify(status === 200 ? { login: 'owner', name: 'Owner' } : { message: 'no' }));
+});
+await new Promise((r) => stub.listen(0, '127.0.0.1', r));
+const EVERY = 150;
+Object.assign(process.env, {
+  AUTH_ENABLED: '1', DATA_DIR: path.join(tmp, 'data'), META_DIR: path.join(tmp, 'meta'), CACHE_DIR: path.join(tmp, 'cache'),
+  GITHUB_API_BASE: `http://127.0.0.1:${stub.address().port}`, GITHUB_URL: `http://127.0.0.1:${stub.address().port}`, GIT_STALL_SECONDS: '10', ALDINE_MCP_SYNC: '1',
+  ALDINE_AUTOCOMMIT_MS: '120', AUTOPUSH_DEBOUNCE_MS: '60', AUTOPULL_POLL_MS: '150', AUTOPULL_CLOSED_MS: String(EVERY), RL_WRITE_BURST: '100000', RL_MCP_BURST: '100000',
+});
+for (const k of ['DATABASE_URL', 'REDIS_URL', 'ALDINE_PROTECTED_PROJECTS', 'ALDINE_PUBLIC_URL', 'REMOTE_PROVIDERS', 'AUTOPULL_CLOSED_DAYS', 'AUTOPULL_CLOSED_AT_ONCE', 'ALDINE_STORAGE_QUOTA_MB']) delete process.env[k];
+
+const trace = path.join(tmp, 'trace'), slow = path.join(tmp, 'slow'), bin = path.join(tmp, 'bin');
+if (!child) {
+  const real = execFileSync('which', ['git']).toString().trim();
+  fs.mkdirSync(bin);
+  // `slow` holds seconds: a fast-forward then leaves a half-written file, as a killed git does, and waits before it goes on
+  fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh
+echo "$*" >> '${trace}'
+case "$*" in *"merge --ff-only"*) if [ -f '${slow}' ]; then
+  printf 'HALF' > main.tex; printf 'HALF' > new.tex; mv gone.tex .git/gone.away 2>/dev/null; : > .git/index.lock
+  sleep "$(cat '${slow}')"
+  kill -0 $PPID 2>/dev/null || exit 1
+  '${real}' show main:main.tex > main.tex; mv new.tex .git/new.away; mv .git/gone.away gone.tex 2>/dev/null; mv .git/index.lock .git/lock.away
+fi;; esac
+exec '${real}' "$@"
+`, { mode: 0o755 });
+  process.env.PATH = `${bin}:${process.env.PATH}`;
+}
+
+const { initDb, db } = await import('../src/db/index.ts');
+await initDb();
+const auth = await import('../src/auth.ts');
+const store = await import('../src/store.ts');
+const gitops = await import('../src/gitops.ts');
+const remotes = await import('../src/remotes.ts');
+const collab = await import('../src/collab.ts');
+const autopush = await import('../src/autopush.ts');
+const autopull = await import('../src/autopull.ts');
+const activity = await import('../src/activity.ts');
+const pull = await import('../src/pull.ts');
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (fn, ms = 60_000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await sleep(20); } return !!(await fn()); };
+
+if (child) {
+  void autopull.closedTick();
+  setInterval(() => autopull.closedTick(), 30);
+  await new Promise(() => {}); // until it is killed
+}
+
+const { registerRoutes } = await import('../src/routes.ts');
+const { createMcpServer } = await import('../src/mcp/server.ts');
+const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
+const { InMemoryTransport } = await import('@modelcontextprotocol/sdk/inMemory.js');
+const Fastify = (await import('fastify')).default;
+collab.onAutoCommit((id, branch) => { if (branch === 'main') autopush.scheduleAutopush(id); });
+
+const owner = await auth.register('owner@example.com', 'password123', 'Owner');
+const cookie = `${auth.COOKIE}=${await auth.createSession(owner.id)}`;
+await remotes.setConnection(owner.id, 'github', { token: 'owner-token', login: 'owner' });
+const app = Fastify();
+await registerRoutes(app);
+await app.ready();
+const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+await createMcpServer({ user: { id: owner.id, email: owner.email, name: owner.name }, tokenScope: { tokenId: 't', projectIds: null } }, '').connect(serverSide);
+const mcp = new Client({ name: 'closed-test', version: '0' });
+await mcp.connect(clientSide);
+const tool = async (name, args) => { const r = await mcp.callTool({ name, arguments: args }); try { return JSON.parse(r.content[0].text); } catch { return r.content[0].text; } };
+
+const git = (cwd, ...a) => execFileSync('git', ['-c', 'user.name=Kim', '-c', 'user.email=kim@example.org', ...a], { cwd, stdio: 'pipe' }).toString();
+/** What git was asked to do from here on. */
+const watch = () => { fs.writeFileSync(trace, ''); return () => fs.readFileSync(trace, 'utf8').split('\n').filter((l) => l && !l.includes('user.name=Kim')); };
+
+let n = 0;
+async function linked(files, extra = {}) {
+  const id = `closed${++n}`;
+  const bare = path.join(tmp, `${id}.git`), clone = path.join(tmp, `${id}-clone`);
+  git(tmp, 'init', '-q', '--bare', '-b', 'main', bare);
+  git(tmp, 'init', '-q', '-b', 'main', clone);
+  for (const [f, text] of Object.entries(files)) fs.writeFileSync(path.join(clone, f), text);
+  git(clone, 'remote', 'add', 'origin', bare);
+  git(clone, 'add', '-A'); git(clone, 'commit', '-qm', 'seed'); git(clone, 'push', '-q', 'origin', 'main');
+  await gitops.cloneRepo(id, `file://${bare}`);
+  const meta = { id, name: id, rootFile: 'main.tex', engine: 'pdf', createdAt: new Date().toISOString(), ownerId: owner.id, share: { mode: 'private', collaborators: [] }, autopull: true, ...extra };
+  store.setRemoteLink(meta, { provider: 'github', fullName: 'owner/paper', owner: 'owner', repo: 'paper', remoteBranch: 'main', cloneUrl: `file://${bare}`, connectedBy: owner.id });
+  await store.writeMeta(meta);
+  const work = store.repoDir(id);
+  return {
+    id, bare, clone, work,
+    disk: (f) => { try { return fs.readFileSync(path.join(work, f), 'utf8'); } catch { return null; } },
+    head: () => git(work, 'rev-parse', 'main').trim(),
+    api: async (method, tail, payload) => (await app.inject({ method, url: `/api/projects/${id}/${tail}`, headers: { cookie }, payload })),
+    push(edit, message = 'outside') {
+      git(clone, 'fetch', '-q', 'origin'); git(clone, 'reset', '-q', '--hard', 'origin/main');
+      for (const [f, fn] of Object.entries(edit)) {
+        const p = path.join(clone, f);
+        const next = typeof fn === 'string' ? fn : fn(fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '');
+        if (next === null) fs.rmSync(p); else fs.writeFileSync(p, next);
+      }
+      git(clone, 'add', '-A'); git(clone, 'commit', '-qm', message); git(clone, 'push', '-q', 'origin', 'main');
+    },
+  };
+}
+/** Every file on main is in its history. Reads objects only: a `git status` would lock the index against the autosave. */
+const saved = async (p) => check(await until(() => fs.readdirSync(p.work).filter((f) => f.endsWith('.tex')).every((f) => { try { return git(p.work, 'show', `main:${f}`) === p.disk(f); } catch { return false; } })), 'the edits are saved to the history');
+/** Looked at no more: later tests count what runs. */
+const done = async (p) => { await store.updateMeta(p.id, (m) => ({ ...m, autopull: false })); await until(() => !collab.branchOpen(p.id, 'main')); };
+
+async function tab(p, file, branch = 'main', from = null) {
+  const conn = await collab.hocuspocus.openDirectConnection(collab.docName(p.id, branch, file), {});
+  const server = collab.hocuspocus.documents.get(collab.docName(p.id, branch, file));
+  const doc = from ?? new Y.Doc();
+  Y.applyUpdate(doc, Y.encodeStateAsUpdate(server), 'server');
+  if (from) Y.applyUpdate(server, Y.encodeStateAsUpdate(doc), doc);
+  server.on('update', (u, origin) => { if (origin !== doc) Y.applyUpdate(doc, u, 'server'); });
+  doc.on('update', (u, origin) => { if (origin !== 'server') Y.applyUpdate(server, u, doc); });
+  const text = doc.getText('content');
+  return { doc, read: () => text.toString(), type: (at, s) => text.insert(at, s), close: async () => { await conn.disconnect(); await until(() => !collab.branchOpen(p.id, branch)); } };
+}
+const paper = Array.from({ length: 24 }, (_, i) => `Line ${i} of the paper.`).join('\n') + '\n';
+const append = (mark, line) => (t) => { const ls = t.split('\n'); ls[line] += ` ${mark}`; return ls.join('\n'); };
+const count = (t, mark) => t.split(mark).length - 1;
+
+const timer = setInterval(() => autopull.closedTick(), 25);
+/** Several rounds pass. */
+const rounds = () => sleep(EVERY * 8);
+
+// ---- pushed while nobody is there: Home, assistants and the next to open it have it ----
+{
+  const p = await linked({ 'main.tex': paper, 'b.tex': paper });
+  const a = await tab(p, 'main.tex'); a.type(0, 'EARLIER '); await a.close();
+  check(await until(() => git(p.work, 'show', 'main:main.tex').startsWith('EARLIER ')), 'an edit from before is committed');
+  await p.api('GET', 'since-visit?branch=main');
+  const s0 = (await p.api('GET', 'since-visit?branch=main')).json();
+  await p.api('POST', 'since-visit/seen', { branch: 'main', head: s0.head, asOf: s0.asOf });
+  const read0 = await tool('read_file', { project: p.id, path: 'b.tex' });
+  const at = Date.now();
+  p.push({ 'main.tex': append('PUSHED', 12), 'b.tex': append('PUSHED', 3) }, 'Tighten the argument');
+  check(await until(() => p.disk('main.tex').includes('PUSHED') && p.disk('b.tex').includes('PUSHED')), 'the pushed text comes in with nobody there');
+  await until(async () => Date.parse((await activity.activitySnapshot()).get(p.id).lastEdit.at) >= at);
+  const row = (await app.inject({ method: 'GET', url: '/api/projects', headers: { cookie } })).json().find((r) => r.id === p.id);
+  check(Date.parse(row.lastEdit.at) >= at && row.lastEdit.byName === null, `Home shows the change, and claims nobody typed it (${JSON.stringify(row.lastEdit)})`);
+  const read = await tool('read_file', { project: p.id, path: 'b.tex' });
+  check(JSON.stringify(read).includes('PUSHED'), 'an assistant reads the new file');
+  const refused = await tool('write_file', { project: p.id, path: 'b.tex', content: 'OLD', base_version: read0.contentVersion, message: 'Overwrite the section' });
+  eq(refused.error, 'version_conflict', `and cannot overwrite it from what it read before (${JSON.stringify(refused).slice(0, 200)})`);
+  const s = (await p.api('GET', 'since-visit?branch=main')).json();
+  eq([s.state, s.people, s.files.map((f) => f.path).sort()], ['ok', ['Kim'], ['b.tex', 'main.tex']], 'what changed since you last looked names who pushed, and what');
+  const told = await tool('changes_since', { project: p.id, since: s0.head });
+  check(JSON.stringify(told).includes('Tighten the argument'), `with the commit, for an assistant that asks (${JSON.stringify(told).slice(0, 300)})`);
+  const b = await tab(p, 'main.tex');
+  eq([count(b.read(), 'PUSHED'), count(b.read(), 'EARLIER'), b.read()], [1, 1, p.disk('main.tex')], 'opened later, the pushed text is there once');
+  // the tab from before was asleep and comes back with its old copy
+  const c = await tab(p, 'main.tex', 'main', a.doc);
+  eq(c.read(), b.read(), 'a tab from before the pull merges back without doubling anything');
+  await Promise.all([b.close(), c.close()]); await done(p);
+}
+
+// ---- only where autopull is on ----
+{
+  const p = await linked({ 'main.tex': paper }, { autopull: false });
+  const trashed = await linked({ 'main.tex': paper }, { deletedAt: new Date().toISOString() });
+  const long = new Date(Date.now() - 40 * 86_400_000).toISOString();
+  const untouched = await linked({ 'main.tex': paper }, { createdAt: long });
+  const opened = await linked({ 'main.tex': paper }, { createdAt: long });
+  await db().setProjectOpen({ userId: owner.id, projectId: opened.id, at: new Date().toISOString(), branch: 'main', hidden: false });
+  for (const q of [p, trashed, untouched, opened]) q.push({ 'main.tex': append('PUSHED', 12) });
+  check(await until(() => opened.disk('main.tex').includes('PUSHED')), 'an old project someone opened lately is kept current');
+  await rounds();
+  eq([p, trashed, untouched].map((q) => q.disk('main.tex').includes('PUSHED')), [false, false, false], 'not one without autopull, in the trash or untouched for 40 days');
+  await done(opened);
+}
+
+// ---- nothing new: one question to the host, nothing else ----
+{
+  const p = await linked({ 'main.tex': paper });
+  let ran = watch();
+  await until(() => ran().filter((l) => l.includes(' ls-remote ')).length >= 2);
+  ran = watch();
+  await until(() => ran().filter((l) => l.includes(' ls-remote ')).length >= 4);
+  eq(ran().filter((l) => !l.includes(' ls-remote ')), [], 'a look without news is one git process');
+  await done(p);
+}
+
+// ---- edits here that are not committed, or not pushed ----
+for (const manualCommits of [false, true]) {
+  const p = await linked({ 'main.tex': paper, 'b.tex': paper }, { manualCommits });
+  fs.writeFileSync(path.join(p.work, 'b.tex'), append('COMMITTED', 2)(paper));
+  await gitops.commitAll(p.id, 'main', 'not pushed');
+  // on disk only, as after a kill before the autosave
+  fs.writeFileSync(path.join(p.work, 'main.tex'), append('UNSAVED', 2)(paper));
+  p.push({ [manualCommits ? 'b.tex' : 'main.tex']: append('PUSHED', 20), 'c.tex': 'New.\n' });
+  check(await until(() => p.disk('c.tex')), 'the pull comes');
+  const all = p.disk('main.tex') + p.disk('b.tex');
+  eq(['COMMITTED', 'UNSAVED', 'PUSHED'].map((m) => count(all, m)), [1, 1, 1], 'beside the edits made here');
+  if (manualCommits) eq(await gitops.uncommittedPaths(p.id, 'main'), ['main.tex'], 'which stay uncommitted where people commit by hand');
+  await done(p);
+}
+
+// ---- the kept document holds more than the file (the machine went down before the file was on disk) ----
+{
+  const p = await linked({ 'main.tex': paper });
+  const a = await tab(p, 'main.tex'); a.type(0, 'ONLY IN THE DOCUMENT '); await a.close();
+  await saved(p);
+  git(p.work, 'reset', '-q', '--hard', 'HEAD~1');
+  p.push({ 'main.tex': append('PUSHED', 20) });
+  check(await until(() => p.disk('main.tex').includes('PUSHED')), 'the pull comes');
+  const b = await tab(p, 'main.tex');
+  eq(b.read(), append('PUSHED', 20)(paper), 'the document is the file, each line once');
+  await b.close(); await done(p);
+}
+
+// ---- a conflict: nothing moves until a person is there ----
+{
+  const p = await linked({ 'main.tex': paper, 'b.tex': paper });
+  const a = await tab(p, 'main.tex'); a.type(paper.indexOf('Line 5') + 6, ' MINE'); await a.close();
+  await until(() => git(p.work, 'show', 'main:main.tex').includes('MINE'));
+  const before = [p.head(), p.disk('main.tex'), p.disk('b.tex'), git(p.work, 'branch', '--list'), git(p.work, 'status', '--porcelain')];
+  const ran = watch();
+  p.push({ 'main.tex': (t) => t.replace('Line 5 of', 'Line 5 THEIRS of'), 'b.tex': append('PUSHED', 3) });
+  check(await until(() => autopull.autopullPause(p.id)?.reason === 'conflict'), 'the conflict is found');
+  const from = ran().length;
+  await rounds();
+  eq(ran().slice(from).filter((l) => / fetch |merge-tree/.test(l)), [], 'and not worked out again while neither side moves');
+  eq([p.head(), p.disk('main.tex'), p.disk('b.tex'), git(p.work, 'branch', '--list'), git(p.work, 'status', '--porcelain')], before, 'files, history and branches are as they were');
+  const r = await tool('sync_status', { project: p.id });
+  check(r.autopull === true && /changed the same lines in main\.tex/.test(r.autopullPaused?.reason), `an assistant is told (${JSON.stringify(r)})`);
+  const s = (await p.api('GET', 'remote/status')).json();
+  eq([s.behind, s.autopull.paused?.reason, s.autopullClosed], [1, 'conflict', true], 'and who opens the project gets the notice at once');
+  // settled on the host: it goes on by itself
+  git(p.clone, 'reset', '-q', '--hard', 'HEAD~1'); git(p.clone, 'push', '-qf', 'origin', 'main');
+  p.push({ 'b.tex': append('SETTLED', 3) });
+  check(await until(() => p.disk('b.tex').includes('SETTLED')), 'and it goes on when the host no longer disagrees');
+  check(await until(() => autopull.autopullPause(p.id) === null), 'the notice is gone');
+  await done(p);
+}
+
+// ---- someone opens the paper, and an assistant writes, while git is at it ----
+{
+  const p = await linked({ 'main.tex': paper, 'gone.tex': 'Going.\n', 'b.tex': paper });
+  const old = await tab(p, 'gone.tex'); await old.close();
+  p.push({ 'main.tex': append('PUSHED', 20), 'new.tex': 'New.\n', 'gone.tex': () => null });
+  fs.writeFileSync(slow, '1');
+  check(await until(() => p.disk('main.tex') === 'HALF'), 'git is in the middle of it');
+  const writing = tool('edit_file', { project: p.id, path: 'main.tex', edits: [{ quote: 'Line 1 of the paper.', replacement: 'Line 1 by an assistant.' }], message: 'Say who' });
+  const a = await tab(p, 'main.tex');
+  a.type(0, 'TYPED ');
+  fs.renameSync(slow, `${slow}-off`);
+  const w = await writing;
+  check(!w.error, `the write goes through (${JSON.stringify(w).slice(0, 200)})`);
+  check(await until(() => p.disk('main.tex').startsWith('TYPED')), 'typing is stored');
+  eq(['PUSHED', 'TYPED', 'by an assistant', 'HALF'].map((m) => count(a.read(), m)), [1, 1, 1, 0], 'the document has all three once');
+  eq(p.disk('main.tex'), a.read(), 'and so has the file');
+  eq([p.disk('new.tex'), p.disk('gone.tex')], ['New.\n', null], 'new and deleted files too');
+  await a.close(); await done(p);
+}
+
+// ---- renamed, deleted and made again; other branches ----
+{
+  const p = await linked({ 'main.tex': paper, 'intro.tex': paper, 'old.tex': 'Old text.\n' });
+  for (const f of ['main.tex', 'intro.tex', 'old.tex']) { const a = await tab(p, f); a.type(0, '% '); await a.close(); }
+  await saved(p);
+  await gitops.pushToRemote(p.id, 'main', `file://${p.bare}`);
+  await gitops.createBranch(p.id, 'draft');
+  const d = await tab(p, 'main.tex', 'draft'); d.type(0, 'DRAFT '); await d.close();
+  await until(() => git(p.work, 'show', 'draft:main.tex').startsWith('DRAFT'));
+  fs.writeFileSync(path.join(store.branchDir(p.id, 'draft'), 'intro.tex'), 'uncommitted on draft\n');
+  const draft = () => [git(p.work, 'rev-parse', 'draft'), fs.readFileSync(path.join(store.branchDir(p.id, 'draft'), 'main.tex'), 'utf8'), fs.readFileSync(path.join(store.branchDir(p.id, 'draft'), 'intro.tex'), 'utf8')];
+  const before = draft();
+  p.push({ 'intro.tex': () => null, 'introduction.tex': `% ${paper}`, 'old.tex': () => null });
+  check(await until(() => p.disk('introduction.tex')), `a rename comes in (${JSON.stringify(autopull.autopullPause(p.id))})`);
+  eq([p.disk('intro.tex'), p.disk('old.tex')], [null, null], 'the old names are gone');
+  p.push({ 'old.tex': 'Written anew.\n' });
+  check(await until(() => p.disk('old.tex')), 'a file made again under a deleted name');
+  for (const [f, text] of [['introduction.tex', `% ${paper}`], ['old.tex', 'Written anew.\n']]) {
+    const a = await tab(p, f); eq(a.read(), text, `${f} opens with its own text, once`); await a.close();
+  }
+  eq(draft(), before, 'another branch is not touched');
+  await done(p);
+}
+
+// ---- the server is killed while git moves the files ----
+{
+  const p = await linked({ 'main.tex': paper, 'gone.tex': 'Going.\n', 'b.tex': paper });
+  const a = await tab(p, 'main.tex'); a.type(0, 'MINE '); await a.close();
+  await until(() => git(p.work, 'show', 'main:main.tex').startsWith('MINE'));
+  clearInterval(timer);
+  await sleep(300);
+  fs.writeFileSync(path.join(p.work, 'b.tex'), append('UNSAVED', 2)(paper));
+  p.push({ 'main.tex': append('PUSHED', 20), 'new.tex': 'New.\n', 'gone.tex': () => null });
+  fs.writeFileSync(slow, '3');
+  const server = spawn(process.execPath, ['--import', 'tsx', fileURLToPath(import.meta.url)], { env: { ...process.env, STOP_CHILD: JSON.stringify({ tmp }) }, stdio: ['ignore', 'inherit', 'inherit'] });
+  const ended = new Promise((r) => server.on('exit', r));
+  check(await until(() => p.disk('main.tex') === 'HALF' && p.disk('new.tex') === 'HALF'), 'git is in the middle of it');
+  server.kill('SIGKILL'); await ended;
+  fs.renameSync(slow, `${slow}-off`);
+  await sleep(3500); // its git, an orphan, ends as well
+  check(fs.readdirSync(path.join(tmp, 'meta', 'running-pulls')).length === 1, 'the pull is noted');
+  gitops._setStartedAt(Date.now()); // the locks are from before this start
+  await pull.finishPulls();
+  eq([p.disk('main.tex'), p.disk('new.tex'), p.disk('gone.tex')], [`MINE ${paper}`, null, 'Going.\n'], 'the next start has the files as before the pull');
+  check(p.disk('b.tex').includes('UNSAVED'), 'and leaves edits elsewhere alone');
+  eq(fs.readdirSync(path.join(tmp, 'meta', 'running-pulls')), [], 'once');
+  const again = setInterval(() => autopull.closedTick(), 25);
+  check(await until(() => p.disk('main.tex').includes('PUSHED')), 'then the pull comes');
+  clearInterval(again);
+  await saved(p);
+  eq([p.disk('main.tex'), p.disk('new.tex'), p.disk('gone.tex')], [append('PUSHED', 20)(`MINE ${paper}`), 'New.\n', null], 'with everything once');
+  check(!git(p.work, 'log', '-p', '--format=%s', 'main').includes('HALF'), 'and no half file in the history');
+  await done(p);
+}
+const timer2 = setInterval(() => autopull.closedTick(), 25);
+
+// ---- the account lost its access: it stops, says why, and goes on with a new token ----
+{
+  const p = await linked({ 'main.tex': paper });
+  p.push({ 'main.tex': append('PUSHED', 3) });
+  fs.renameSync(p.bare, `${p.bare}-gone`); tokenOk = false;
+  check(await until(() => autopull.autopullPause(p.id)?.code === 'token-invalid'), 'the pause names the token');
+  const ran = watch();
+  await rounds();
+  eq(ran().filter((l) => l.includes(' ls-remote ')), [], 'a refused token is not tried again');
+  const s = await tool('sync_status', { project: p.id });
+  check(/rejected/.test(JSON.stringify(s)), `the reason is where the sync status is (${JSON.stringify(s)})`);
+  fs.renameSync(`${p.bare}-gone`, p.bare); tokenOk = true;
+  autopull.retryFailedAutopulls(); // as connecting an account does
+  check(await until(() => p.disk('main.tex').includes('PUSHED')), 'a new token brings the commits in');
+
+  // the repository is out of its reach: three refusals, then rest
+  const q = await linked({ 'main.tex': paper });
+  await store.updateMeta(q.id, (m) => ({ ...m, remote: { ...m.remote, cloneUrl: `${process.env.GITHUB_API_BASE}/owner/paper.git` } }));
+  check(await until(() => autopull.autopullPause(q.id)?.code === 'repo-missing', 20_000), `the pause says why (${JSON.stringify(autopull.autopullPause(q.id))})`);
+  await sleep(EVERY * 30);
+  const total = asked;
+  await sleep(EVERY * 30);
+  check(asked === total && total > 0, `it is left alone (${total}, then ${asked} requests)`);
+  check(!fs.readFileSync(path.join(q.work, '.git', 'config'), 'utf8').includes('owner-token'), 'no token in .git/config');
+
+  // nobody's account is connected
+  await store.updateMeta(q.id, (m) => ({ ...m, remote: { ...m.remote, connectedBy: 'someone-gone' } }));
+  autopull.resetAutopull(q.id);
+  check(await until(() => autopull.autopullPause(q.id)?.code === 'no-connection'), 'the pause says nobody can pull');
+  eq(asked, total, 'another member’s token is not borrowed');
+  await done(p); await done(q);
+}
+
+// ---- a host that is down is asked for one project, not for each ----
+for (const how of ['silent', 'down']) {
+  process.env.GIT_STALL_SECONDS = how === 'silent' ? '1' : '10';
+  const all = [];
+  for (let i = 0; i < 12; i++) {
+    const p = await linked({ 'main.tex': paper }, { autopull: false });
+    await store.updateMeta(p.id, (m) => ({ ...m, autopull: true, remote: { ...m.remote, cloneUrl: `${process.env.GITHUB_URL}/owner/${how}-${p.id}.git` } }));
+    all.push(p);
+  }
+  const well = await linked({ 'main.tex': paper });
+  well.push({ 'main.tex': append('PUSHED', 3) });
+  check(await until(() => well.disk('main.tex').includes('PUSHED')), 'a project on another host is served meanwhile');
+  if (how === 'silent') {
+    check(await until(() => silent.all >= 2), 'the host is asked');
+    check(silent.max <= 2, `two at once (${silent.max})`);
+  } else {
+    check(await until(() => down > 0), 'the host is asked');
+    const from = down;
+    await sleep(EVERY * 30);
+    check(down - from <= 24, `twelve projects in thirty rounds, on a host that is down: ${down - from} requests`);
+  }
+  for (const p of all) await done(p);
+  await done(well);
+}
+process.env.GIT_STALL_SECONDS = '10';
+
+// ---- another server has the project ----
+{
+  const p = await linked({ 'main.tex': paper });
+  let other = true;
+  const held = new Set();
+  db().claimProject = async (id) => { if (other) return false; held.add(id); return true; };
+  db().releaseProject = async (id) => { held.delete(id); };
+  p.push({ 'main.tex': append('PUSHED', 3) });
+  await rounds();
+  check(!p.disk('main.tex').includes('PUSHED'), 'what another server works on is left to it');
+  other = false;
+  check(await until(() => p.disk('main.tex').includes('PUSHED')), 'and taken once it lets go');
+  check(await until(() => held.size === 0), 'the claim ends with the look');
+  delete db().claimProject; delete db().releaseProject;
+  await done(p);
+}
+
+// ---- switched off ----
+{
+  process.env.AUTOPULL_CLOSED_MS = '0';
+  const p = await linked({ 'main.tex': paper });
+  p.push({ 'main.tex': append('PUSHED', 3) });
+  await rounds();
+  check(!p.disk('main.tex').includes('PUSHED'), 'AUTOPULL_CLOSED_MS=0: only while someone has it open');
+  eq((await p.api('GET', 'remote/status')).json().autopullClosed, false, 'and the menu can say so');
+}
+
+clearInterval(timer2);
+console.log('autopull-closed: all assertions passed');
+await app.close();
+stub.close();
+fs.rmSync(tmp, { recursive: true, force: true });
+process.exit(0);

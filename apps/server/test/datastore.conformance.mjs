@@ -880,6 +880,10 @@ async function runSuite(store, label) {
 
   await store.setProjectOpen({ ...opened, userId: other });
   eq(await store.listProjectOpens(other), [{ ...opened, userId: other }], `${label}: opens are per user`);
+  await store.setProjectOpen({ ...opened, userId: other, at: '2026-10-03T00:00:00.000Z' });
+  const lastOpens = await store.lastProjectOpens();
+  eq([lastOpens.get(po1), lastOpens.has(po2)], ['2026-10-03T00:00:00.000Z', false], `${label}: lastProjectOpens has whoever came last, and nobody for a project never opened`);
+  await store.setProjectOpen({ ...opened, userId: other });
   const oAlias = await store.getProjectOpen(user.id, po1);
   oAlias.branch = 'TAMPERED';
   eq((await store.getProjectOpen(user.id, po1)).branch, 'draft', `${label}: getProjectOpen result is a copy`);
@@ -1216,6 +1220,19 @@ if (process.env.TEST_DATABASE_URL) {
   await one.writeMeta({ id: shared, name: 'P', rootFile: 'main.tex', engine: 'pdf', createdAt: new Date().toISOString() });
   await Promise.all(Array.from({ length: 30 }, (_, n) => (n % 2 ? one : two).updateComments(shared, (list) => [...list, { id: `n${n}` }])));
   eq((await one.loadComments(shared)).length, 30, 'PgStore: two servers writing comments at once lose none');
+  // One server at a time works on a project by itself; a server that is gone holds nothing.
+  {
+    eq(await Promise.all([one.claimProject(shared), one.claimProject(shared)]), [true, true], 'PgStore: a server has its own claim, however often it asks');
+    eq([await two.claimProject(shared), await two.claimProject(`${shared}x`)], [false, true], 'PgStore: another server does not get it, and gets another project');
+    await one.releaseProject(shared);
+    eq(await two.claimProject(shared), true, 'PgStore: released once, it is free');
+    const pid = (await two.claims.client.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+    await one.pool.query(`SELECT pg_terminate_backend($1)`, [pid]);
+    await new Promise((r) => setTimeout(r, 200));
+    eq(await one.claimProject(shared), true, 'PgStore: a lost connection gives its claims up');
+    eq([await two.claimProject(shared), await two.claimProject(`${shared}x`)], [false, true], 'PgStore: and the server that lost it knows, and can claim again');
+    await one.releaseProject(shared);
+  }
   // Connections ended by the database, while a write waits for a row lock and while idle.
   {
     const uid = `lost-${t}`;
