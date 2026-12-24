@@ -2855,14 +2855,22 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // until the person closes it or a run leaves no problems.
   const [wideOpen, setWideOpen] = useState(false);
   if (wideOpen && compile.result && !compile.result.stopped && !showErrors) setWideOpen(false);
-  const problemsExpanded = phoneWide ? wideOpen : problemsFoldable ? (layoutOnly ? layoutOpen : problemsOpen) : fold.open;
+  // A warning that the PDF may be wrong opens the list, until the person closes it on that warning.
+  const opener = problemsFoldable ? errors.find((e) => e.open)?.message : undefined;
+  const [closedOn, setClosedOn] = useState<string | null>(null);
+  const warningsOpen = problemsOpen || (opener !== undefined && opener !== closedOn);
+  const toggleWarnings = () => {
+    if (warningsOpen && opener !== undefined) setClosedOn(opener);
+    if (warningsOpen === problemsOpen) toggleProblems();
+  };
+  const problemsExpanded = phoneWide ? wideOpen : problemsFoldable ? (layoutOnly ? layoutOpen : warningsOpen) : fold.open;
   const toggleWide = () => setWideOpen((o) => !o);
   /** The sidebar shows the open file's Outline, which Visual's Contents menu would repeat. */
   const outlineShown = !phone && !sidebarHidden && tab === 'files' && outlineOpen && !!outline?.entries.length;
   /** A problem's card in the text asked for the list: it opens, at that line's row. */
   const showProblems = (line: number) => {
     if (phoneWide) setWideOpen(true);
-    else if (problemsFoldable) { if (!layoutOnly && !problemsOpen) toggleProblems(); }
+    else if (problemsFoldable) { if (!layoutOnly && !warningsOpen) toggleWarnings(); }
     else setFold((f) => ({ ...f, open: true }));
     requestAnimationFrame(() => {
       const panel = document.querySelector<HTMLElement>('[data-testid="errors-panel"]');
@@ -3932,7 +3940,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               <div ref={problemsRef} className={`errors${problemsExpanded ? '' : ' errors--folded'}${problemsHeight != null ? ' errors--sized' : ''}`} data-testid="errors-panel" data-open={problemsExpanded ? 'true' : 'false'} style={problemsHeight != null ? { '--errors-h': `${problemsClamp(problemsHeight)}px` } as CSSProperties : undefined}>
                 <div className="errors__head">
                   {problemsFoldable ? (warnCount > 0 || layoutOnly ? (
-                    <button className="errors__toggle" onClick={phoneWide ? toggleWide : layoutOnly ? toggleLayout : toggleProblems} aria-expanded={problemsExpanded} data-testid="problems-toggle">
+                    <button className="errors__toggle" onClick={phoneWide ? toggleWide : layoutOnly ? toggleLayout : toggleWarnings} aria-expanded={problemsExpanded} data-testid="problems-toggle">
                       {chev(problemsExpanded)}{label}
                     </button>
                   ) : <span>{label}</span>) : (

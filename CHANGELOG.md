@@ -157,6 +157,26 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   ends at once and does not start later. During the wait the preview says
   "Waiting for new commits before typesetting…". A typeset that waits
   for 50 seconds gives up and says so.
+- When new commits take long to come in, typesets asked for meanwhile no longer
+  wait 50 seconds one after the other: they give up together.
+- A typeset during which new commits came in runs once more by itself, so the PDF
+  no longer mixes old and new files.
+  When the second run cannot finish in time, the PDF of the first one stays,
+  with a warning.
+- When the main document was renamed or deleted on the git host, the project
+  follows to its new name, or else to another document. Before, every typeset
+  failed. When there is no other document, the typeset says so.
+- A document that reads an .aux file it writes itself (`\jobname-x.aux`) through
+  `\externaldocument` is no longer told that a file is gone.
+- A file deleted on the git host is deleted here too when someone has it open:
+  the editor moves to another file and says so. Before, the open editor wrote
+  it back. Text typed in it while the commits came in is still kept.
+- When a response letter is typeset and the paper has an error, Problems opens
+  and names that error, with a link to its line. Before there was a folded
+  warning that did not say what was wrong.
+- With several servers, a consent given to an assistant no longer connects it
+  after the password was changed through another server. It could for up to ten
+  minutes. Signing out before the assistant has connected ends the consent too.
 - Uploading to, or changing, a branch that someone deleted meanwhile says that
   the branch no longer exists, not "fatal: invalid reference".
 - A notice no longer lies over the buttons of an open dialog. While a dialog is

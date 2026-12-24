@@ -186,6 +186,31 @@ eq(res.json().revokedTokens, 0, 'a change with no live tokens reports none');
   await changing;
   eq(await live(), 0, 'and leaves no token');
   eq(await db().listOAuthConnections(new Date().toISOString()), [], 'nor a connection that could be renewed');
+
+  // ---- the password changes through another server ----
+  // Only the store is shared: the code stays in this server's memory.
+  const elsewhere = async () => {
+    await s.updateUser(ada.id, (u) => ({ ...u, salt: 'other', hash: 'other' }));
+    await s.deleteSessionsForUser(ada.id);
+    await s.revokeCredentialsForUser(ada.id, new Date().toISOString());
+  };
+  const consented = async () => {
+    res = await app.inject({ method: 'POST', url: '/api/oauth/consent', headers: { cookie: await cookie() }, payload: consent });
+    return new URL(res.json().redirectTo).searchParams.get('code');
+  };
+  const redeem = (code) => exchangeCode(ISSUER, { code, client_id: clientId, redirect_uri: 'https://claude.test/cb', code_verifier: verifier }).then(() => 'connected', (err) => err.code);
+  eq(await redeem(await consented()), 'connected', 'a consent connects');
+  let code = await consented();
+  await elsewhere();
+  eq([await redeem(code), await live()], ['invalid_grant', 0], 'a code from before the change connects nothing');
+  const session = await cookie();
+  res = await app.inject({ method: 'POST', url: '/api/oauth/consent', headers: { cookie: session }, payload: consent });
+  code = new URL(res.json().redirectTo).searchParams.get('code');
+  eq((await app.inject({ method: 'POST', url: '/api/auth/logout', headers: { cookie: session } })).statusCode, 200, 'signing out');
+  eq([await redeem(code), await live()], ['invalid_grant', 0], 'ends a consent given in that session');
+  code = await consented();
+  s.createToken = async (...args) => { delete s.createToken; await elsewhere(); return s.createToken(...args); };
+  eq([await redeem(code), await live()], ['invalid_grant', 0], 'nor one whose exchange the change overtakes');
 }
 
 console.log('password-revokes-agents: all assertions passed');

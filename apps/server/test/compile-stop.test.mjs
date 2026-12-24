@@ -32,6 +32,9 @@ process.env.ALDINE_AUTOCOMMIT_MS = '600000';
 for (const k of ['AUTH_ENABLED', 'DATABASE_URL', 'REDIS_URL', 'ALDINE_PROTECTED_PROJECTS', 'ALDINE_MCP_TOKEN']) delete process.env[k];
 
 const queue = [];
+/** What latexmk noted of the files, and whether each run found it. */
+let notes = '';
+const knew = [];
 const compiles = [];
 const stops = [];
 let holdNext = false;
@@ -46,6 +49,7 @@ const mock = http.createServer((req, res) => {
   let raw = '';
   req.on('data', (d) => { raw += d; });
   req.on('end', () => {
+    if (req.url === '/compile') knew.push(fs.existsSync(notes));
     const body = JSON.parse(raw || '{}');
     if (answer === 'proxy-error') return send(res, 502, '<html>Bad gateway</html>');
     if (req.url === '/stop') {
@@ -69,7 +73,7 @@ await initDb();
 const { registerRoutes } = await import('../src/routes.ts');
 const store = await import('../src/store.ts');
 const collab = await import('../src/collab.ts');
-const { compileProject, stopTypeset, typesetRequest, _setPullWait, CompilerUnavailableError } = await import('../src/compile.ts');
+const { compileProject, stopTypeset, synctexLookup, typesetRequest, _setPullWait, CompilerUnavailableError } = await import('../src/compile.ts');
 const { beginRewrite } = await import('../src/rewriting.ts');
 
 const app = Fastify({ logger: false });
@@ -83,6 +87,7 @@ const other = await store.createProject('Other', { 'main.tex': doc });
 const pdfOnDisk = path.join(store.branchDir(p.id, 'main'), '.aldine-out', 'main.pdf');
 fs.mkdirSync(path.dirname(pdfOnDisk), { recursive: true });
 fs.writeFileSync(pdfOnDisk, '%PDF-1.5 placeholder');
+notes = path.join(path.dirname(pdfOnDisk), 'main.fdb_latexmk');
 const good = { ok: true, pdf: '.aldine-out/main.pdf', pdfFresh: true, synctex: null, synctexFresh: false, log: 'ok', errors: [], durationMs: 5 };
 const until = async (cond, what) => {
   const end = Date.now() + 5_000;
@@ -186,6 +191,101 @@ try {
     check(/not typeset/.test(late.json().error), `and says it did not run (got ${late.json().error})`);
     await new Promise((r) => setTimeout(r, 100));
     eq(compiles.length, sent, 'nor does it afterwards');
+  }
+  {
+    const sent = compiles.length;
+    _setPullWait(1500);
+    const pulled = beginRewrite(p.id, 'main');
+    const from = Date.now();
+    let took;
+    try {
+      took = await Promise.all([1, 2, 3, 4].map(() => compileProject(p.id, 'main').then(() => { throw new Error('typeset during a pull'); }, (err) => { eq(err.statusCode, 503, 'none is typeset'); return Date.now() - from; })));
+    } finally { pulled(); _setPullWait(50_000); }
+    check(Math.max(...took) < 2 * 1500, `typesets queued behind one another wait for the same commits once, not each in turn (${took})`);
+    eq(compiles.length, sent, 'and none reached the compiler');
+  }
+
+  // ---- commits come in while TeX reads the files ----
+  {
+    const during = async (pull, second, one = {}) => {
+      const sent = compiles.length;
+      fs.writeFileSync(notes, '');
+      holdNext = true;
+      const run = compileProject(p.id, 'main');
+      await until(() => held, 'the typeset to reach the compiler');
+      pull();
+      const { res } = held; held = null;
+      queue.length = 0;
+      if (second) queue.push(second);
+      send(res, 200, { ...good, ...one });
+      return { result: await soon(run, 'the typeset'), sent: compiles.slice(sent) };
+    };
+    const pull = (changed) => () => beginRewrite(p.id, 'main')(changed);
+    const same = await during(pull(false));
+    eq([same.sent.length, same.result.ok], [1, true], 'commits that change no file ask for nothing');
+    const mixed = await during(pull(true), { ...good, pdfFresh: false, durationMs: 7 });
+    eq(mixed.sent.length, 2, 'files that changed under TeX are typeset again');
+    eq(knew.slice(-2), [true, false], 'without what latexmk noted of files that TeX read before they changed');
+    eq(mixed.sent[1].spentMs, 5, 'within the time limit of the request');
+    check(mixed.result.ok && mixed.result.compileId > same.result.compileId && !mixed.result.pdfStale, 'and the PDF is a new one, also when the second run had nothing to redo');
+    eq([mixed.result.durationMs, mixed.result.errors], [12, []], 'both runs count, and there is nothing to warn of');
+    const elsewhere = await during(() => beginRewrite(p.id, 'draft')(true));
+    eq(elsewhere.sent.length, 1, 'commits on another branch are none of its business');
+    let end;
+    const waits = during(() => { end = beginRewrite(p.id, 'main'); setTimeout(() => end(true), 300); }, { ...good });
+    eq((await waits).sent.length, 2, 'commits still coming in are waited for first');
+    _setPullWait(100);
+    let hung;
+    try { hung = await during(() => { end = beginRewrite(p.id, 'main'); }); } finally { end(); _setPullWait(50_000); }
+    const warned = (r) => r.errors.filter((e) => /may mix old and new files/.test(e.message)).length;
+    const nothing = await during(() => { end = beginRewrite(p.id, 'main'); setTimeout(() => end(false), 200); });
+    eq([nothing.sent.length, nothing.result.ok, nothing.result.errors], [1, true, []], 'git at work that changes no file asks for no second run and no warning');
+
+    check(fs.existsSync(notes), 'and leaves the notes');
+
+    // the first draft left ?? in the PDF, and the second had nothing to redo
+    const draft = { draft: true, needsFullRun: true };
+    const owes = await during(pull(true), { ...good, draft: true, needsFullRun: false, pdfFresh: false }, draft);
+    eq(owes.result.needsFullRun, true, 'a second draft that wrote nothing leaves the full run the first one owes');
+    const settled = await during(pull(true), { ...good, draft: true, needsFullRun: false }, draft);
+    eq(settled.result.needsFullRun, false, 'one that wrote the PDF anew speaks for it');
+
+    // a second run that cannot finish
+    const long = await during(pull(true), { ...good }, { durationMs: 70_000, limitMs: 120_000 });
+    eq([long.sent.length, long.result.ok, long.result.pdfStale, warned(long.result)], [1, true, undefined, 1], 'no second run when less time is left than the first took');
+    check(!fs.existsSync(notes), 'so the next typeset must not take the files for typeset');
+    const cut = async (end2, name, then = () => {}) => {
+      const sent = compiles.length;
+      const placed = { ...good, synctex: '.aldine-out/main.synctex.gz', synctexFresh: true };
+      const before = await compileProject(p.id, 'main', (queue.push(placed), {}));
+      holdNext = true;
+      const run = compileProject(p.id, 'main');
+      await until(() => held, 'the first run');
+      pull(true)();
+      const one = held; held = null; holdNext = true;
+      send(one.res, 200, placed);
+      await until(() => held, 'the second run');
+      fs.writeFileSync(pdfOnDisk, '%PDF-1.5 tor');
+      const two = held;
+      if (end2) { held = null; end2(two.res); }
+      await then();
+      const r = await soon(run, name);
+      eq(compiles.length - sent, 3, `${name}: it was tried`);
+      eq(fs.readFileSync(pdfOnDisk, 'utf8'), '%PDF-1.5 placeholder', `${name}: the PDF of the first run is back`);
+      return { r, before };
+    };
+    for (const [name, end2] of [
+      ['a second run that hits the limit', (res) => send(res, 200, { ...good, ok: false, timedOut: true, exitCode: -1 })],
+      ['a compiler gone during the second run', (res) => res.destroy()],
+    ]) {
+      const { r, before } = await cut(end2, name);
+      check(r.ok && !r.timedOut && !r.pdfStale && r.compileId > before.compileId, `${name}: and is this run's result`);
+      eq(warned(r), 1, `${name}: with the warning`);
+    }
+    const { r: halted } = await cut(null, 'a stop during the second run', () => stopTypeset(p.id, 'main'));
+    eq([halted.stopped, !!halted.pdfTruncated], [true, false], 'a stop is a stop, and leaves no torso');
+    eq((await synctexLookup(p.id, 'main', { compileId: halted.compileId, direction: 'forward', file: 'main.tex', line: 1 })).stale, true, 'the pages on screen are older than the positions on disk, so a jump is refused');
+    check(hung.sent.length === 1 && hung.result.ok && /may mix old and new files/.test(hung.result.errors[0]?.message), `ones that never end leave the first PDF with a warning (${JSON.stringify(hung.result.errors)})`);
   }
   {
     const sent = compiles.length;

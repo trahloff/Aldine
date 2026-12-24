@@ -253,7 +253,9 @@ export interface TreeEntry { path: string; type: 'file' | 'dir'; size?: number; 
 /** `file`: the project file the row is about, as the compiler named it (an
  *  installed .sty keeps its absolute path); absent when TeX did not say.
  *  `stopped`: TeX gave up at this error, `no-pdf` when it said it made none. */
-export interface CompileError { type: 'error' | 'warning' | 'typesetting'; line: number | null; message: string; file?: string; stopped?: 'here' | 'no-pdf' }
+export interface CompileError { type: 'error' | 'warning' | 'typesetting'; line: number | null; message: string; file?: string; stopped?: 'here' | 'no-pdf';
+  /** A warning the Problems list opens for; absent from older servers. */
+  open?: true }
 export interface CompileResult {
   ok: boolean;
   /** The document this run typeset; absent from older servers. */

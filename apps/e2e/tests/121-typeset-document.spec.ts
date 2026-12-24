@@ -53,6 +53,36 @@ const typesetOpenFile = async (page: Page, path: string) => {
 test.describe('typesetting a document that is not the main one', () => {
   test.setTimeout(300_000); // each test waits for several typesets
 
+  test('a letter whose paper has an error says which one, without a click', async ({ page, request }) => {
+    const id = await project(request, 'Letter on a broken paper', { 'main.tex': PAPER.replace('The claim.', 'The claim.\\nosuchcommand'), 'response.tex': RESPONSE });
+    try {
+      await page.addInitScript(() => window.localStorage.setItem('aldine.autoTypeset', '0'));
+      await openProject(page, id);
+      await open(page, 'response.tex');
+      await typesetOpenFile(page, 'response.tex');
+      await expect(page.getByTestId('pdf-document')).toContainText('response.tex');
+      await expectTypesetOk(page);
+      const why = page.getByTestId('problem-warning').filter({ hasText: 'Page and line numbers from main.tex may be wrong or old' });
+      await expect(why).toBeVisible();
+      await expect(why).toContainText('Undefined control sequence');
+      await expect(why).toContainText('main.tex:7');
+      // closed by the person it stays closed, for the same reason
+      await page.getByTestId('problems-toggle').click();
+      await expect(why).toHaveCount(0);
+      const ran = page.waitForResponse((r) => r.url().endsWith('/compile') && r.request().method() === 'POST');
+      await page.getByTestId('typeset-button').click();
+      expect(((await (await ran).json()) as { errors: unknown[] }).errors).toHaveLength(1);
+      await expectTypesetOk(page);
+      await expect(why).toHaveCount(0);
+      // and leads to the line
+      await page.getByTestId('problems-toggle').click();
+      await why.getByRole('button').first().click();
+      await expect(page.getByTestId('code-pane').locator('.cm-activeLine')).toContainText('nosuchcommand');
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
   test('a response letter reads current line numbers from the paper, which stays the main document', async ({ page, request }) => {
     const id = await project(request, 'Response letter', { 'main.tex': PAPER, 'response.tex': RESPONSE });
     try {

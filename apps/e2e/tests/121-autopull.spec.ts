@@ -26,12 +26,13 @@ async function linkedProject(request: APIRequestContext, name: string): Promise<
 }
 
 /** A push from someone's own clone. */
-function pushElsewhere(bare: string, edit: (text: string) => string) {
+function pushElsewhere(bare: string, edit: (text: string) => string, remove?: string) {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-e2e-autopull-'));
   try {
     git(['clone', '-q', bare, `${work}/clone`]);
     const file = path.join(work, 'clone', 'main.tex');
     fs.writeFileSync(file, edit(fs.readFileSync(file, 'utf8')));
+    if (remove) git(['rm', '-q', remove], `${work}/clone`);
     git(['-c', 'user.email=e2e@aldine.dev', '-c', 'user.name=e2e', 'commit', '-qam', 'from a local clone'], `${work}/clone`);
     git(['push', '-q', 'origin', 'main'], `${work}/clone`);
   } finally { fs.rmSync(work, { recursive: true, force: true }); }
@@ -83,6 +84,27 @@ test.describe('autopull', () => {
     await expect.poll(() => text(request, p.id)).toBe(PAPER.replace('Written in the browser.', `Written in the browser.${typed}`).replace('Written elsewhere.', 'Written elsewhere. PUSHED'));
     // nothing waits on the host any more
     await expect(page.getByTestId('gitlab-counts').filter({ hasText: '↓' })).toHaveCount(0);
+  });
+
+  test('a file deleted on the host goes, also from the editor that shows it', async ({ page, request }) => {
+    const p = await linkedProject(request, `Autopull Delete ${Date.now()}`);
+    expect((await request.put(`/api/projects/${p.id}/file`, { data: { path: 'old.tex', content: 'An old section.\n' } })).ok()).toBeTruthy();
+    expect((await request.post(`/api/projects/${p.id}/remote/push`, { data: {} })).ok()).toBeTruthy();
+    expect((await request.post(`/api/projects/${p.id}/remote/autopull`, { data: { enabled: true } })).ok()).toBeTruthy();
+    await open(page, p.id);
+    await page.getByTestId('file-old.tex').click();
+    await expect(page.locator('.cm-content')).toContainText('An old section.');
+
+    pushElsewhere(p.bare, (t) => t, 'old.tex');
+    await expect(page.locator('.toast').filter({ hasText: 'old.tex was removed from the project' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('file-old.tex')).toHaveCount(0);
+    await expect(page.locator('.cm-content')).toContainText('Written elsewhere.');
+    // a later flush does not bring it back
+    await page.locator('.cm-line', { hasText: 'Filler one.' }).click();
+    await page.keyboard.type('LATER');
+    await expect.poll(() => text(request, p.id)).toContain('LATER');
+    await page.waitForTimeout(6000); // past the time the server refuses the old document for
+    expect((await request.get(`/api/projects/${p.id}/file?path=old.tex`)).status()).toBe(404);
   });
 
   test('a conflict changes nothing, is said once, and Pull settles it', async ({ page, request }) => {

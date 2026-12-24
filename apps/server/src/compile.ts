@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.js';
-import { branchDir, readFile, readMeta, updateMeta, type ProjectMeta } from './store.js';
+import { branchDir, fileExists, listFiles, readFile, readMeta, updateMeta, type ProjectMeta } from './store.js';
 import { detectRoot, isDocument, refusedRootCandidate } from './root.js';
-import { invalidRootFile, isHiddenPath } from './util.js';
-import { betweenRewrites, branchesSettled, FilesBusyError, rewriting } from './rewriting.js';
+import { invalidRootFile, isHiddenPath, safeJoin } from './util.js';
+import { betweenRewrites, branchesSettled, FilesBusyError, isRewriting, rewriteCount, rewriting, rewritingSince } from './rewriting.js';
 import { externalDocuments, MAX_EXTERNAL_DOCUMENTS } from './externaldocs.js';
 import { changedSinceRun, documentsRead, labelsHash, readsOldLabels } from './auxfiles.js';
-import { ensureWorktree, branchHeadTime } from './gitops.js';
+import { ensureWorktree, branchHeadTime, renamedTo } from './gitops.js';
+import { writeProjectFile } from './projectwrite.js';
 import { projectSnapshot } from './presubmission.js';
 import * as pdfcheck from './pdfcheck.js';
 import { flushBranchDocs, signalAgentTypeset, signalTypesetFinished, signalTypesetWaiting } from './collab.js';
@@ -19,7 +20,9 @@ import { foldSignOffs } from './signoffs.js';
  *  that raised the row — set by the Agent API from the message's prefix. */
 export interface CompileError { type: 'error' | 'warning' | 'typesetting'; line: number | null; message: string; file?: string; context?: string; source?: string;
   /** TeX gave up at this error, with or without saying that there is no PDF (signoffs.ts). */
-  stopped?: 'here' | 'no-pdf' }
+  stopped?: 'here' | 'no-pdf';
+  /** A warning the list opens for: it says why what the PDF shows may be wrong. */
+  open?: true }
 
 export interface CompileResult {
   ok: boolean;
@@ -136,6 +139,51 @@ export class CompilerUnavailableError extends Error {
   }
 }
 
+export class MainDocumentGoneError extends Error {
+  constructor(rootFile: string) { super(`${rootFile} is no longer in this project. Choose another main document.`); }
+}
+
+/** The compiler's own limit (COMPILE_TIMEOUT_MS), for one that does not report it, and what it gives the last run of a request at least. */
+const COMPILER_LIMIT_MS = 120_000;
+const COMPILER_LEAST_MS = 15_000;
+
+/** Larger output is not kept in memory, and then not risked either. */
+const KEEP_MAX_BYTES = 100 * 1024 * 1024;
+type KeptOutput = Array<{ abs: string; data: Buffer }>;
+
+/** What a run wrote, to put back when the next one is cut short; null when that is not possible. */
+async function keepOutput(projectId: string, branch: string, files: Array<string | null | undefined>): Promise<KeptOutput | null> {
+  const kept: KeptOutput = [];
+  for (const rel of files) {
+    if (!rel) continue;
+    try {
+      const abs = safeJoin(branchDir(projectId, branch), rel);
+      // the compiler can write to this folder: never through a link
+      const file = await fs.promises.open(abs, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+      try {
+        const st = await file.stat();
+        if (!st.isFile() || st.size > KEEP_MAX_BYTES) return null;
+        kept.push({ abs, data: await file.readFile() });
+      } finally { await file.close(); }
+    } catch (err) { if ((err as NodeJS.ErrnoException).code !== 'ENOENT') return null; }
+  }
+  return kept;
+}
+
+/** latexmk notes the files as they are after TeX, not as TeX read them: a file
+ *  that changed in between passes for typeset, in this run and every later one.
+ *  Without its notes it typesets again. */
+function forgetSources(projectId: string, branch: string, rootFile: string): void {
+  const notes = outputPdfRel(rootFile).replace(/pdf$/, 'fdb_latexmk');
+  try { fs.rmSync(safeJoin(branchDir(projectId, branch), notes), { force: true }); } catch (err) { console.error(`[compile] could not remove ${notes}: ${(err as Error).message}`); }
+}
+
+function restoreOutput(kept: KeptOutput): void {
+  for (const { abs, data } of kept) {
+    try { writeProjectFile(abs, data); } catch (err) { console.error(`[compile] could not put ${path.basename(abs)} back: ${(err as Error).message}`); }
+  }
+}
+
 /** POST to the compiler, mapping "no answer" to CompilerUnavailableError. */
 async function compilerPost<T>(route: string, body: unknown): Promise<T> {
   let res: Response;
@@ -216,7 +264,9 @@ async function untilStopped<T>(projectId: string, branch: string, request: numbe
 }
 
 /** Shorter than the minute a proxy commonly waits for an answer. Ending the
- *  wait is safe: the typeset is refused, never started on half of a pull. */
+ *  wait is safe: the typeset is refused, never started on half of a pull.
+ *  Counted from when the request came or the pull began, whichever was later:
+ *  typesets queued one behind the other would each wait it out in turn. */
 let pullWaitMs = 50_000;
 export function _setPullWait(ms: number): void { pullWaitMs = ms; }
 /** A pull is mostly over before anyone could read that it is waited for. */
@@ -224,13 +274,14 @@ const SHOW_WAIT_AFTER_MS = 500;
 
 /** Runs `fn` in one tick between pulls (rewriting.betweenRewrites); false when
  *  the request was stopped first, and `fn` never runs then. */
-async function betweenPulls(projectId: string, branch: string, request: number, fn: () => void): Promise<boolean> {
-  if (rewriting(projectId)) {
+async function betweenPulls(projectId: string, branch: string, { request, askedAt }: Pick<Run, 'request' | 'askedAt'>, fn: () => void): Promise<boolean> {
+  const since = rewritingSince(projectId);
+  if (since !== null) {
     let shown = false;
     let late = false;
     const show = setTimeout(() => { shown = true; signalTypesetWaiting(projectId, branch, 1); }, SHOW_WAIT_AFTER_MS);
     let giveUp: NodeJS.Timeout | undefined;
-    const limit = new Promise<void>((r) => { giveUp = setTimeout(() => { late = true; r(); }, pullWaitMs); });
+    const limit = new Promise<void>((r) => { giveUp = setTimeout(() => { late = true; r(); }, Math.max(0, Math.max(since, askedAt) + pullWaitMs - Date.now())); });
     try {
       while (rewriting(projectId) && !late && !wasStopped(projectId, branch, request)) {
         await untilStopped(projectId, branch, request, Promise.race([branchesSettled(projectId), limit]));
@@ -323,8 +374,9 @@ export function compileProject(projectId: string, branch: string, opts: { agent?
   if (closedBranches.has(key)) return Promise.reject(new Error('This branch is being deleted'));
   const prev = compileChain.get(key) || Promise.resolve();
   const request = opts.request ?? typesetRequest();
+  const askedAt = Date.now();
   const result = prev.catch(() => undefined).then(() => {
-    const run: Run = { agent: !!opts.agent, draft: !opts.clean && !!opts.draft, clean: !!opts.clean, request, root: null };
+    const run: Run = { agent: !!opts.agent, draft: !opts.clean && !!opts.draft, clean: !!opts.clean, request, askedAt, root: null };
     return opts.rootFile === undefined ? runCompile(projectId, branch, run) : runDocument(projectId, branch, opts.rootFile, run);
   });
   // The chain tail must never reject (would surface as an unhandled rejection);
@@ -429,6 +481,8 @@ export function compileStatus(projectId: string, branch: string, rootFile?: stri
 
 interface Run {
   agent: boolean; draft: boolean; clean: boolean; request: number;
+  /** When the request came. */
+  askedAt: number;
   /** The document to typeset, or null for the main one. */
   root: string | null;
   /** One of several runs of a request, which announces them together. */
@@ -477,14 +531,14 @@ const TYPESET_FIRST_MS = 90_000;
 async function runDocument(projectId: string, branch: string, rootFile: string, run: Run): Promise<CompileResult> {
   const main = (await readMeta(projectId)).rootFile;
   if (rootFile === main) return runCompile(projectId, branch, run);
-  if (!(await betweenPulls(projectId, branch, run.request, () => {}))) return runCompile(projectId, branch, { ...run, root: rootFile });
+  if (!(await betweenPulls(projectId, branch, run, () => {}))) return runCompile(projectId, branch, { ...run, root: rootFile });
   const problem = await documentProblem(projectId, branch, rootFile);
   if (problem) throw new Error(problem);
 
   const dir = branchDir(projectId, branch);
   const text = textOf(projectId, branch);
   const warnings: CompileError[] = [];
-  const warn = (message: string) => warnings.push({ type: 'warning', line: null, message });
+  const warn = (message: string, at: Partial<CompileError> = {}) => warnings.push({ type: 'warning', line: null, message, ...at });
   const seen = new Set([rootFile]);
   let left = MAX_EXTERNAL_DOCUMENTS;
   let spentMs = 0;
@@ -508,12 +562,20 @@ async function runDocument(projectId: string, branch: string, rootFile: string, 
         left--;
         ran = true;
         const r = await bring(d);
-        if (!r.ok && !r.stopped) warn(`Page and line numbers from ${d} may be wrong or old: typesetting it ${r.timedOut ? 'took too long' : 'reported errors'}. Typeset ${d} to see them.`);
+        if (r.ok || r.stopped) continue;
+        const errs = r.errors.filter((e) => e.type === 'error');
+        const doubt = `Page and line numbers from ${d} may be wrong or old: typesetting it`;
+        if (r.timedOut) warn(`${doubt} took too long. Typeset ${d} to see where.`, { open: true });
+        else if (!errs.length) warn(`${doubt} failed. Typeset ${d} to see why.`, { open: true });
+        else {
+          const [e] = errs;
+          warn(`${doubt} reported ${errs.length === 1 ? 'an error' : `${errs.length} errors, first`}: ${e.message}`, { open: true, file: e.file ?? d, line: e.line });
+        }
       }
       if (result && !ran) return result;
       result = await runCompile(projectId, branch, own
         ? { ...run, clean: run.clean && !result, root: doc, silent: true, spentMs }
-        : { agent: run.agent, draft: false, clean: false, request: run.request, root: doc === main ? null : doc, silent: true, spentMs });
+        : { agent: run.agent, draft: false, clean: false, request: run.request, askedAt: run.askedAt, root: doc === main ? null : doc, silent: true, spentMs });
       spentMs += result.durationMs;
       if (result.stopped) return result;
       reads = await typesettable(result.log);
@@ -620,12 +682,23 @@ async function runCompile(projectId: string, branch: string, run: Run): Promise<
   }
 }
 
-async function runCompileInner(projectId: string, branch: string, { draft, clean, request, root, spentMs = 0 }: Run, agentSignals: boolean): Promise<CompileResult> {
+async function runCompileInner(projectId: string, branch: string, { draft, clean, request, askedAt, root, spentMs = 0 }: Run, agentSignals: boolean): Promise<CompileResult> {
   const key = runKey(projectId, branch, root);
   const meta: ProjectMeta = await readMeta(projectId);
   await ensureWorktree(projectId, branch);
   // A run that waited for the one before starts long after its request was let in.
-  const free = await betweenPulls(projectId, branch, request, () => { flushBranchDocs(projectId, branch); });
+  let filesAt = 0;
+  // The .tex files when the main document is not among them. Looked at in the
+  // same tick as the flush: git takes files away for a moment while it rewrites them.
+  let without: { tex: Set<string>; best: string } | null = null;
+  const flush = () => {
+    flushBranchDocs(projectId, branch);
+    filesAt = rewriteCount(projectId, branch);
+    without = null;
+    if (root !== null || !meta.rootFile || fileExists(projectId, branch, meta.rootFile)) return;
+    without = { tex: new Set(listFiles(projectId, branch).filter((f) => f.type === 'file' && /\.tex$/i.test(f.path)).map((f) => f.path)), best: detectRoot(projectId, branch) };
+  };
+  const free = await betweenPulls(projectId, branch, { request, askedAt }, flush);
   // After the flush, never before: the signal tells clients this run already
   // contains every edit they have seen, which is what makes them cancel their
   // own pending typeset.
@@ -642,36 +715,102 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
     }
     meta.rootFile = (await updateMeta(projectId, (m) => (m.rootFile ? null : { ...m, rootFile: found }))).rootFile;
   }
+  const { tex, best } = without ?? {} as { tex?: Set<string>; best?: string };
+  if (free && tex) {
+    const gone = meta.rootFile;
+    // git also shows a rename to the chapter most of the text went to
+    const standsAlone = (p: string) => isDocument(textOf(projectId, branch)(p) ?? '');
+    const renamed = await renamedTo(projectId, branch, gone, (p) => tex.has(p) && !invalidRootFile(p) && standsAlone(p));
+    const next = renamed ?? (best && standsAlone(best) ? best : null);
+    if (!next) throw new MainDocumentGoneError(gone);
+    // The main document is one for all branches: a draft that lacks it changes it for nobody.
+    meta.rootFile = branch !== 'main' ? next : (await updateMeta(projectId, (m) => (m.rootFile !== gone ? null : { ...m, rootFile: next }))).rootFile;
+  }
   // A main document named before the compiler refused such names.
   const rootFile = root ?? meta.rootFile;
   const badRoot = invalidRootFile(rootFile);
   if (free && badRoot) throw new Error(`Rename the main document: ${badRoot.replace(/^Main document name /, 'its name ')}`);
 
-  type Raw = Partial<Omit<CompileResult, 'pdfUrl'>> & { error?: string; pdfFresh?: boolean; synctexFresh?: boolean; pdfComplete?: boolean };
+  type Raw = Partial<Omit<CompileResult, 'pdfUrl'>> & { error?: string; pdfFresh?: boolean; synctexFresh?: boolean; pdfComplete?: boolean; limitMs?: number };
   const stopped = () => wasStopped(projectId, branch, request);
   // The PDF check is about the main document.
   const checked = free && root === null && pdfcheck.modeOf(meta) !== 'off';
   // What the PDF check records as typeset: the files after the flush, hashed while TeX reads them
   // (not awaited here: a first snapshot of a large project must not hold up the typeset).
-  const snapshot = checked ? projectSnapshot(projectId, branch).catch(() => null) : Promise.resolve(null);
+  const takeSnapshot = () => (checked ? projectSnapshot(projectId, branch).catch(() => null) : Promise.resolve(null));
+  let snapshot = takeSnapshot();
   // The engines date the PDF by the branch head's commit, so an unchanged project typesets to the same bytes.
   const sourceDateEpoch = await untilStopped(projectId, branch, request, branchHeadTime(projectId, branch));
   // The SyncTeX file goes with the rest of the output.
   if (clean && !stopped()) lastSynctexId.delete(key);
   // A stop that came while this run waited for the one before ends it here.
   const neverRan = stopped();
-  const raw: Raw = neverRan
+  const typeset = (epoch: number | null, spent: number, fromScratch: boolean) => compilerPost<Raw>('/compile', {
+    projectDir: relProjectDir(projectId, branch),
+    rootFile,
+    engine: meta.engine,
+    haltOnError: !!meta.stopOnFirstError,
+    ...(epoch ? { sourceDateEpoch: epoch } : {}),
+    ...(draft ? { draft: true } : {}),
+    ...(spent > 0 ? { spentMs: spent } : {}),
+    ...(fromScratch ? { clean: true, ...(root !== null ? { keepOthers: true } : {}) } : {}),
+  });
+  let raw: Raw = neverRan
     ? { ok: false, stopped: true, log: '', errors: [], durationMs: 0 }
-    : await compilerPost<Raw>('/compile', {
-      projectDir: relProjectDir(projectId, branch),
-      rootFile,
-      engine: meta.engine,
-      haltOnError: !!meta.stopOnFirstError,
-      ...(sourceDateEpoch ? { sourceDateEpoch } : {}),
-      ...(draft ? { draft: true } : {}),
-      ...(spentMs > 0 ? { spentMs } : {}),
-      ...(clean ? { clean: true, ...(root !== null ? { keepOthers: true } : {}) } : {}),
-    });
+    : await typeset(sourceDateEpoch, spentMs, clean);
+  // Commits that came in since the flush: TeX may have read some files as they
+  // were and some as they are. Nothing can hold a pull back until TeX is done,
+  // so the document is typeset once more. Once: with commits coming in all the
+  // time the request must still end. The PDF of the first run is the better
+  // answer whenever the second cannot finish.
+  const newCommits = async (): Promise<boolean> => {
+    const were = filesAt;
+    if (isRewriting(projectId, branch)) {
+      try { await betweenPulls(projectId, branch, { request, askedAt }, () => {}); }
+      catch (err) { if (err instanceof FilesBusyError) return true; throw err; }
+    }
+    return rewriteCount(projectId, branch) !== were;
+  };
+  if (!neverRan && !raw.stopped && !raw.timedOut && !stopped() && await newCommits()) {
+    forgetSources(projectId, branch, rootFile);
+    const first = raw;
+    const took = first.durationMs ?? 0;
+    const spent = spentMs + took;
+    const limit = first.limitMs ?? COMPILER_LIMIT_MS;
+    let finished = false;
+    let kept: KeptOutput | null = null;
+    if (!stopped() && Math.min(limit, Math.max(limit - spent, COMPILER_LEAST_MS)) >= took
+      && (kept = await keepOutput(projectId, branch, [first.pdf, first.synctex]))
+      && await betweenPulls(projectId, branch, { request, askedAt }, flush).catch((err) => { if (err instanceof FilesBusyError) return false; throw err; })) {
+      const files = takeSnapshot();
+      const epoch = await untilStopped(projectId, branch, request, branchHeadTime(projectId, branch));
+      if (!stopped()) {
+        const again = await typeset(epoch, spent, false).catch((err): Raw => { if (err instanceof CompilerUnavailableError) return { error: err.message }; throw err; });
+        finished = !again.error && !again.timedOut && !again.stopped && !stopped();
+        if (finished) {
+          snapshot = files;
+          // a second run with nothing to redo leaves the first one's files, which are new too
+          raw = {
+            ...again,
+            pdfFresh: again.pdfFresh || (!!again.ok && first.pdfFresh),
+            synctexFresh: again.synctexFresh || (!!again.ok && first.synctexFresh),
+            needsFullRun: again.needsFullRun || (!again.pdfFresh && first.needsFullRun),
+            durationMs: took + (again.durationMs ?? 0),
+          };
+        } else {
+          restoreOutput(kept);
+          raw = { ...first, durationMs: took + (again.durationMs ?? 0) };
+        }
+      }
+    }
+    const mixed = !finished || await newCommits();
+    if (mixed) forgetSources(projectId, branch, rootFile);
+    // What is on disk is the whole PDF of the first run, not a torso.
+    if (stopped()) raw = { ...raw, ok: false, stopped: true, ...(first.ok ? { pdfFresh: false } : {}) };
+    else if (mixed) {
+      raw = { ...raw, errors: [...(raw.errors ?? []), { type: 'warning', line: null, message: 'New commits came in while this was typeset, so the PDF may mix old and new files. Typeset again.' }] };
+    }
+  }
   // Normalize: the compiler may return a bare {ok:false,error} on a 4xx — always
   // hand the client a well-formed CompileResult so the UI never sees undefined fields.
   const body: Omit<CompileResult, 'pdfUrl' | 'pdfStale' | 'runId'> = {
@@ -779,7 +918,7 @@ export async function synctexLookup(projectId: string, branch: string, payload: 
   const { direction, file, line, column, page, x, y } = rest;
   return compilerPost('/synctex', {
     projectDir: relProjectDir(projectId, branch),
-    rootFile: root ?? meta.rootFile,
+    rootFile: root ?? (fileExists(projectId, branch, meta.rootFile) ? null : lastRun.get(runKey(projectId, branch, null))?.result.rootFile) ?? meta.rootFile,
     direction, file, line, column, page, x, y,
   });
 }

@@ -147,10 +147,11 @@ export async function registerOAuth(app: FastifyInstance): Promise<void> {
     // revocation is over and would miss this code. No await between the last
     // check and the code.
     const revoked = revocationsSoFar();
-    if (!(await auth.verifyToken(auth.sidFromRequest(req.headers.cookie))) || userRevokedSince(user.id, revoked)) return reply.code(401).send({ error: 'Sign in required' });
+    const session = auth.sidFromRequest(req.headers.cookie);
+    if (!(await auth.verifyToken(session)) || userRevokedSince(user.id, revoked)) return reply.code(401).send({ error: 'Sign in required' });
     const code = issueCode({
       clientId: client.id, clientName: client.name, redirectUri, codeChallenge: params.codeChallenge,
-      resource: params.resource, scope: SCOPE, userId: user.id, projectIds,
+      resource: params.resource, scope: SCOPE, userId: user.id, projectIds, session,
     });
     // Success-metric line (deploy/README.md): a Connect grant is a connection.
     console.log(`[metric] agent_connect user=${user.id} via=oauth scope=${projectIds ? projectIds.length : 'all'}`);

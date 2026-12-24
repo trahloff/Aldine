@@ -631,11 +631,13 @@ export async function rewriteUnderDocs(projectId: string, branch: string, rewrit
   const finish = beginRewrite(projectId, branch);
   holds.set(key, hold);
   let changed: string[] = [];
+  let done = false;
   try {
     changed = await rewrite(open);
+    done = true;
   } finally {
     if (holds.get(key) === hold) holds.delete(key);
-    finish(); // whoever waits goes on after this tick
+    finish(!done || changed.length > 0); // whoever waits goes on after this tick
     mergeRewritten(projectId, branch, new Set(changed), hold);
     for (const name of hold.aside.keys()) forgetTyped(name);
   }
@@ -677,8 +679,10 @@ function mergeRewritten(projectId: string, branch: string, changed: Set<string>,
     }
     if (file?.utf8) nowUtf8(name);
     if (raw === null) {
-      // As in refreshBranchDocsFromDisk; a text typed since the flush stays, whoever shows it.
-      if (registered && text.toString() === flushed && !shownInEditor(doc)) { dropDoc(name); unsaved.delete(name); }
+      // Deleted on the other side, and git found no edit here that it did not
+      // know: the file goes, also from an editor that shows it. What was typed
+      // since the flush git has not seen; that text stays and brings the file back.
+      if (registered && text.toString() === flushed) { dropDoc(name); unsaved.delete(name); }
       else lastWritten.delete(name);
       continue;
     }

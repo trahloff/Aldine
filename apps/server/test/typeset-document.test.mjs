@@ -32,6 +32,8 @@ const calls = [];
 /** Root file → the labels its runs write, and the .aux files they read. */
 const labels = new Map();
 const reads = new Map();
+/** Root file → .aux files besides its own that its runs write. */
+const writes = new Map();
 /** As TeX and latexmk do: the .aux file, the files opened, their checksums. A
  *  .aux file that is not there is only named in the log. */
 function leave(root, rootFile) {
@@ -41,7 +43,8 @@ function leave(root, rootFile) {
   const wanted = (reads.get(rootFile) ?? []).map((n) => `.aldine-out/${n}.aux`);
   const found = wanted.filter((f) => fs.existsSync(path.join(dir, f)));
   fs.writeFileSync(out('aux'), `\\relax\n${typeof labels.get(rootFile) === 'function' ? labels.get(rootFile)() : labels.get(rootFile) ?? ''}\n\\gdef\\run{${Math.random()}}\n`);
-  fs.writeFileSync(out('fls'), [`PWD ${dir}`, `INPUT ${base}.tex`, ...(wanted.length ? ['INPUT /texlive/xr-hyper.sty'] : []), ...found.map((f) => `INPUT ${f}`), `INPUT .aldine-out/${base}.aux`, ''].join('\n'));
+  for (const n of writes.get(rootFile) ?? []) fs.writeFileSync(path.join(dir, '.aldine-out', `${n}.aux`), '\\newlabel{far}{{7}{3}}\n');
+  fs.writeFileSync(out('fls'), [`PWD ${dir}`, `INPUT ${base}.tex`, ...(wanted.length ? ['INPUT /texlive/xr-hyper.sty'] : []), ...found.map((f) => `INPUT ${f}`), `INPUT .aldine-out/${base}.aux`, ...(writes.get(rootFile) ?? []).map((n) => `OUTPUT .aldine-out/${n}.aux`), ''].join('\n'));
   fs.writeFileSync(out('fdb_latexmk'), [`${base}.tex`, ...found].map((f) => `  "${f}" 1.5 ${fs.statSync(path.join(dir, f)).size} ${crypto.createHash('md5').update(fs.readFileSync(path.join(dir, f))).digest('hex')} ""\n`).join(''));
   fs.writeFileSync(out('log'), 'log');
   return wanted.filter((f) => !found.includes(f)).map((f) => `No file ${path.basename(f)}\n`).join('');
@@ -175,6 +178,11 @@ try {
   next.set('main.tex', { ok: false, errors: [{ type: 'error', line: 1, message: 'x' }] });
   const doubtful = (await typeset({ rootFile: 'response.tex' })).json();
   check(doubtful.ok && doubtful.errors.length === 1 && doubtful.errors[0].type === 'warning' && /numbers from main\.tex may be wrong or old/.test(doubtful.errors[0].message), `errors in the paper are a warning on the letter (${JSON.stringify(doubtful.errors)})`);
+  eq([doubtful.errors[0].file, doubtful.errors[0].line, doubtful.errors[0].open], ['main.tex', 1, true], 'which leads to the error and opens the list');
+  check(/reported an error: x$/.test(doubtful.errors[0].message), `and says what it is (${doubtful.errors[0].message})`);
+  next.set('main.tex', { ok: false, errors: [{ type: 'warning', line: 9, message: 'w' }, { type: 'error', line: null, message: 'y' }, { type: 'error', line: 2, message: 'z', file: 'part.tex' }] });
+  const several = (await typeset({ rootFile: 'response.tex' })).json().errors[0];
+  check(/reported 2 errors, first: y$/.test(several.message) && several.file === 'main.tex' && several.line === null, `of several the first (${JSON.stringify(several)})`);
   next.set('main.tex', { ok: false, timedOut: true });
   check(/took too long/.test((await typeset({ rootFile: 'response.tex' })).json().errors[0].message), 'and so is a paper that timed out');
 
@@ -295,6 +303,12 @@ try {
     const r = (await app.inject({ method: 'POST', url: `/api/projects/${g.id}/compile`, payload: { branch: 'main', rootFile: 'a.tex', clean } })).json();
     check(/numbers from main\.tex are old: the file is gone/.test(r.errors[0]?.message), `the paper was renamed, its .aux is still read${clean ? ', from scratch too' : ''} (${JSON.stringify(r.errors)})`);
   }
+  reads.set('b.tex', ['b-x']);
+  writes.set('b.tex', ['b-x']);
+  await ask('b');
+  eq((await ask('b')).errors, [], 'an .aux file the document writes itself (\\jobname-x.aux) is no other document\'s');
+  reads.set('b.tex', []);
+  writes.clear();
   store.renameFile(g.id, 'main', 'paper.tex', 'main.tex');
   edit('main');
   eq((await ask('a')).errors, [], 'back under its name it is typeset and current');
