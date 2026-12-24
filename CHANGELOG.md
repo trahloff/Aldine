@@ -166,6 +166,13 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - When the main document was renamed or deleted on the git host, the project
   follows to its new name, or else to another document. Before, every typeset
   failed. When there is no other document, the typeset says so.
+- With typeset as you type, a change in the bibliography appears by itself, a few
+  seconds after the quick draft. Before, the PDF kept the old one until the next
+  full typeset.
+- A change in a macro, class or style file that the preamble loads is in the next
+  typeset. Before, the old PDF could stay, however often it was typeset.
+- A change saved while a typeset ran was sometimes missing from the next ones,
+  when that run was the first to read the file. It no longer is.
 - A document that reads an .aux file it writes itself (`\jobname-x.aux`) through
   `\externaldocument` is no longer told that a file is gone.
 - A file deleted on the git host is deleted here too when someone has it open:
