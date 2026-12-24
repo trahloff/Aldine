@@ -15,7 +15,7 @@
  *                        latexindent: { available: true, version } | { available: false, error } }
  *   GET  /catalog  -> { ok, generatedAt, classes: [{ id, cls, kind, license, sample }] }
  *   POST /format   { text, indent?, ext? } -> { ok, text } | { ok: false, reason, error }  (format.js)
- *   POST /pdf-check { projectDir, pdf, maxBytes?, maxPages?, timeoutMs? } -> JSON only (pdfcheck.js)
+ *   POST /pdf-check { projectDir, pdf, maxBytes?, maxPages?, timeoutMs?, text? } -> JSON only (pdfcheck.js)
  *   POST /pdf-check/synctex { projectDir, rootFile, pdf, sha256, points: [{ page, x, y }] } ->
  *     { ok, sources: [{ file, line } | null] }: SyncTeX for each point, only while the PDF on
  *     disk is still the one with that SHA-256

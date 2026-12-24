@@ -3,8 +3,9 @@
  * is flattened from that version's own files before latexdiff sees it, so
  * nothing outside the project is ever read.
  */
-import { eq } from './assert.mjs';
-import { comparable, flatten, markedName, withEarlierReferences, withPlainUrls } from '../src/changes.ts';
+import { check, eq } from './assert.mjs';
+import { markedName } from '../src/changes.ts';
+import { comparable, COMPARE_LIMITS, CompareLimitError, flatten, inWorker, withEarlierReferences, withPlainUrls } from '../src/changescompare.ts';
 import { printedAfterAll, withBlocks } from '../src/switchedoff.ts';
 
 const v = (o) => Object.fromEntries(Object.entries(o).map(([k, s]) => [k, Buffer.from(s)]));
@@ -61,6 +62,8 @@ for (const [what, body, left, preamble] of [
   ['a boolean', 'A \\ifthenelse{\\boolean{n}}{SECRET}{Shown.} B', 'A Shown. B', '\\newboolean{n}\\setboolean{n}{false}'],
   ['an excluded environment', 'A\n\\begin{private}\nSECRET\n\\end{private}\nB', 'A\nB', '\\usepackage{comment}\\excludecomment{private}'],
   ['a gap after a command', '\\LaTeX\\iffalse SECRET\\fi is', '\\LaTeX is'],
+  ['\\unless', 'A \\unless\\iftrue SECRET\\fi B', 'A B'],
+  ['a command that prints nothing of its argument', 'A \\note{SECRET {SECRET}}B', 'A B', '\\newcommand{\\note}[1]{}'],
 ]) {
   const r = compare(paper(body, preamble), paper('A B', preamble));
   eq(r.old, left, `${what}, gone since`);
@@ -71,6 +74,11 @@ for (const [what, body, preamble, line] of [
   ['a conditional nobody declared', 'A\n\\iffalse\n\\ifstrange\n\\fi\nSECRET\n\\fi\nB', '', 5],
   ['a \\fi in a verbatim environment', 'A\n\\iffalse\n\\begin{verbatim}\n\\fi\n\\end{verbatim}\nSECRET\n\\fi\nB', '', 5],
   ['no \\fi', 'A\n\\iffalse SECRET', '', 5],
+  ['a switch set in a group', 'A\n\\ifnotes SECRET\\fi\nB', `${notes}\\begingroup\\notestrue\\endgroup`, 6],
+  ['a switch that is a definition', 'A\n\\ifnotes {SECRET}\\fi\nB', '\\def\\ifnotes{\\iffalse}', 5],
+  ['a conditional built from its name', 'A\n\\csname iffalse\\endcsname SECRET\\fi\nB', '', 5],
+  ['a conditional of a package before a group', 'A\n\\ifpackage {SECRET}\\fi\nB', '', 5],
+  ['a box saved for later', 'A\n\\begin{lrbox}{\\x}SECRET\\end{lrbox}\nB', '', 5],
   ['a switch set under a condition', 'A\n\\ifnotes SECRET\\fi\nB', maybe, 6],
   ['a switch turned on in the text only', 'A\n\\ifnotes SECRET\\fi\nB \\notestrue', notes, 6],
   ['a test on something else', 'A\n\\ifx\\a\\b SECRET\\fi\nB', '', 5],
@@ -123,4 +131,61 @@ eq(refs({ 'refs.bib': '@book{okafor, title={New}}' }, { 'refs.bib': '@book{okafo
 eq(refs({ 'refs.bib': '' }, { 'refs.bib': '@book{open, title={x}\n' }), {}, 'an entry that never closes is left out');
 eq(refs({ 'refs.bib': '@article(brandt, title={A)}, year=2001)\n' }, { 'refs.bib': '@article{brandt, title={A}}\n@book(okafor, title={(B)}, year=2002)\n' }),
   { 'refs.bib': '@article(brandt, title={A)}, year=2001)\n\n@book(okafor, title={(B)}, year=2002)\n' }, 'entries in parentheses');
+
+// a file read without braces may turn a switch off
+for (const reads of ['\\input settings', '\\InputIfFileExists{settings}{}{}', '\\InputIfFileExists{./settings.tex}{}{}']) {
+  const f = (body) => ({ ...paper(body, `${notes}\\notestrue\n${reads}`), 'settings.tex': Buffer.from('\\notesfalse\n') });
+  const r = comparable(f('A'), f('A\n\\ifnotes SECRET\\fi'), 'main.tex');
+  eq([r.old.includes('SECRET'), r.unmarked.length], [false, 1], `a switch set in a file read with ${reads}`);
+}
+{
+  const f = (body, letter = '') => ({ ...paper(body, `${notes}\\notestrue`), 'letter.tex': Buffer.from(letter) });
+  eq(comparable(f('A letter'), f('A letter \\ifnotes Shown.\\fi', '\\notesfalse'), 'main.tex').unmarked, [], 'a file the paper does not read settles nothing');
+}
+// text after an \endinput that may run is not printed for certain
+for (const stop of ['\\iftrue\\endinput\\fi', '\\ifx\\a\\b\\else\\endinput\\fi', 'A \\endinput', '\\ifnotes\\else\n\\endinput\n\\fi']) {
+  const f = (a, kind = 'input') => ({ ...paper(`One.\n\\${kind}{a}\nTwo.`, notes), 'a.tex': Buffer.from(a) });
+  const [before, after] = [f(`Shown.\n${stop}\nSECRET\n`), f('Shown.\n')];
+  const gone = comparable(after, before, 'main.tex');
+  eq([gone.old.includes('SECRET'), gone.old.includes('Two.'), gone.unmarked], [false, true, [{ file: 'a.tex', line: stop.includes('\n') ? 3 : 2, command: '\\endinput', version: 'earlier' }]], `text after ${JSON.stringify(stop)}, gone since`);
+  const now = comparable(before, after, 'main.tex');
+  eq([now.new.includes('SECRET'), now.blocks, now.unmarked.map((u) => u.version)], [false, ['\\input{a}'], ['now']], 'new: the file is typeset as TeX reads it');
+  eq(comparable(before, before, 'main.tex').unmarked, [], 'the same file in both versions: nothing to say');
+  eq(comparable(before, f(`Shown.\n${stop}\nOTHER\n`), 'main.tex').unmarked.length, 2, 'a change after it is told');
+}
+eq(comparable(paper('A'), { ...paper('A\n\\input{a}'), 'a.tex': Buffer.from('Shown.\n\\iffalse\\endinput\\fi\nAlso.') }, 'main.tex').old.includes('Also.'), true, 'an \\endinput that is switched off ends nothing');
+// \include of a file \includeonly leaves out
+{
+  const f = (body) => ({ ...paper(body, '\\includeonly{a}'), 'a.tex': Buffer.from('A'), 'b.tex': Buffer.from('SECRET') });
+  const r = comparable(f('\\include{a}'), f('\\include{a}\n\\include{b}'), 'main.tex');
+  eq([r.old.includes('SECRET'), r.old.includes('A')], [false, true], 'a file \\includeonly leaves out');
+}
+// the same block, its switch set another way: what it prints may have changed
+eq(compare(paper('\\ifnotes Shown.\\fi', maybe), paper('\\ifnotes Shown.\\fi', maybe.replace('\\x', '\\y'))).unmarked.length, 1, 'the same block under another switch is named');
+eq(compare(paper('\\iffalse x\\fi \\ifnotes Shown.\\fi', maybe), paper('\\ifnotes Shown.\\fi', maybe)).unmarked, [], 'an \\iffalse that is gone is no other setting');
+
+// a hostile file is read in time that grows with its size, and never on the main thread
+{
+  const hostile = paper(`${'\\iftrue a '.repeat(8000)}\\fi`);
+  let t0 = Date.now();
+  comparable(paper('A'), hostile, 'main.tex');
+  check(Date.now() - t0 < 5000, `80 kB of open conditionals took ${Date.now() - t0} ms`);
+  let ticks = 0;
+  let longest = 0;
+  let last = Date.now();
+  const clock = setInterval(() => { ticks++; longest = Math.max(longest, Date.now() - last); last = Date.now(); }, 10);
+  // text the reading of which grows with its square
+  const slow = paper(`${'\\ifstrange a '.repeat(20_000)}\\fi`);
+  COMPARE_LIMITS.ms = 1500;
+  t0 = Date.now();
+  let said = null;
+  try { await inWorker('versions', { current: paper('A'), earlier: slow, root: 'main.tex' }); } catch (err) { said = err; }
+  clearInterval(clock);
+  check(said instanceof CompareLimitError, `it is stopped at the limit (${Date.now() - t0} ms, ${said})`);
+  check(ticks > 20 && longest < 1000, `the server goes on meanwhile (${ticks} ticks, ${longest} ms the longest)`);
+  COMPARE_LIMITS.ms = 20_000;
+  const r = await inWorker('versions', { current: paper('A new'), earlier: paper('A \\iffalse SECRET\\fi old'), root: 'main.tex' });
+  eq([bodyOf(r.old), bodyOf(r.new)], ['A old', 'A new'], 'a step in the worker answers as it does here');
+}
+
 console.log('changes-flatten: ok');

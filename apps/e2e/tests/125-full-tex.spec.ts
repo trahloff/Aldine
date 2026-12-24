@@ -81,6 +81,8 @@ async function markedChanges(request: APIRequestContext, name: string, before: F
     await putAll(request, id, after);
     const done = await job(request, id, 'changes-pdf', { since: hash, ...(opts.deleted ? { deleted: opts.deleted } : {}) });
     expect.soft(done.typesetError, name).toBeNull();
+    // a false alarm on a normal paper would teach people to skip the warning
+    expect.soft(done.check, name).toEqual({ state: 'clean' });
     return await pdfText(request, done.url);
   } finally { await cleanup(request, id); }
 }
@@ -258,7 +260,7 @@ ${forms.map((f) => f[version]).join('\n\n')}
       await page.getByTestId('history-panel').getByText('Submission 1').click();
       await page.getByTestId('diff-changes-pdf').click();
       await page.getByTestId('changes-typeset').click();
-      await expect(page.getByTestId('changes-result')).toHaveText('The PDF is ready.', { timeout: 200_000 });
+      await expect(page.getByTestId('changes-result')).toHaveText('The PDF is ready. Read it through before you send it.', { timeout: 200_000 });
       const lineOf = (version: 0 | 1, start: string) => paper(version).split('\n').findIndex((l) => l.startsWith(start)) + 1;
       const before = paper(0).split('\n');
       await expect(page.getByTestId('changes-unmarked').locator('li')).toHaveText([
@@ -273,6 +275,43 @@ ${forms.map((f) => f[version]).join('\n\n')}
       const text = await pdfText(request, await page.evaluate(() => (window as any).__opened as string));
       expectNoWords(text, ['Beatrix', 'whether', 'zzAldine']);
       expectWords(text, ['Second', 'Kept a.', 'Visible words.', 'Final words.', 'Kept b.', 'Kept c.', 'Open words.', 'The gauge was read twice']);
+    } finally { await cleanup(request, id); }
+  });
+
+  test('a note the source reading misses is named from the PDF, and a check that could not be made is told', async ({ page, request }) => {
+    const paper = (body: string, cls = 'article') => String.raw`\documentclass{${cls}}
+\usepackage[T1]{fontenc}
+\def\later#1\until{}
+\begin{document}
+The kiln was heated slowly.
+
+${body}
+
+\end{document}
+`;
+    const id = await createProject(request, 'Marked Escape');
+    const save = async (text: string, message: string) => {
+      await putAll(request, id, { 'main.tex': text });
+      expect((await request.post(`/api/projects/${id}/commit`, { data: { branch: 'main', message } })).ok()).toBeTruthy();
+    };
+    try {
+      await save(paper('Cones melt early.', 'nosuchclass'), 'Does not typeset');
+      await save(paper('Cones melt early. \\later Ask Beatrix whether the grant pays. \\until'), 'Submission 1');
+      await save(paper('Cones melt late.'), 'Revision');
+      await openProject(page, id);
+      await openSidebarTab(page, 'history');
+      await page.getByTestId('history-panel').getByText('Submission 1').click();
+      await page.getByTestId('diff-changes-pdf').click();
+      await page.getByTestId('changes-typeset').click();
+      await expect(page.getByTestId('changes-result')).toHaveText('The PDF is made, but it has words that neither version prints. Look at them before you open or send it.', { timeout: 200_000 });
+      await expect(page.getByTestId('changes-unknown-words').locator('li')).toHaveText([/^Page 1: Ask, Beatrix, whether, grant, pays$/]);
+      await page.getByTestId('changes-cancel').click();
+
+      await page.getByTestId('history-panel').getByText('Does not typeset').click();
+      await page.getByTestId('diff-changes-pdf').click();
+      await page.getByTestId('changes-typeset').click();
+      await expect(page.getByTestId('changes-result')).toHaveText('The PDF is made, but Aldine could not check its words.', { timeout: 200_000 });
+      await expect(page.getByTestId('changes-not-checked')).toContainText('the earlier version does not typeset');
     } finally { await cleanup(request, id); }
   });
 });

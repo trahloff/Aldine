@@ -136,7 +136,7 @@ function runChild(file, limits, gs, prlimit) {
     let ended = null;
     const budgetMs = Math.max(1000, limits.timeoutMs - 3000);
     const node = [`--max-old-space-size=${HEAP_MB}`, CHILD, JSON.stringify({
-      file, pdfjs: locatePdfjs(), gs: gs ? 'gs' : null, dpi: DPI, maxPages: limits.maxPages, maxPixels: MAX_PIXELS, maxStreamBytes: limits.maxStreamBytes, budgetMs,
+      file, pdfjs: locatePdfjs(), gs: gs ? 'gs' : null, dpi: DPI, maxPages: limits.maxPages, maxPixels: MAX_PIXELS, maxStreamBytes: limits.maxStreamBytes, budgetMs, text: limits.text,
       prlimit, gsMemBytes: gsMemMb() * 1024 * 1024,
     })];
     const [cmd, args] = prlimit ? ['prlimit', [`--data=${memMb() * 1024 * 1024}`, '--', process.execPath, ...node]] : [process.execPath, node];
@@ -193,6 +193,7 @@ function copyHashed(src, dest) {
  * Checks the PDF at `pdf` (project-relative) of `projectDir`, whose absolute
  * path `absDir` the caller resolved. `limits`: { maxBytes, maxPages,
  * timeoutMs, maxStreamBytes } from the app server's settings, clamped to CEILING.
+ * `text: true` only reads each page's text, without rendering or checking it.
  *
  * Only a file that starts with "%PDF-" is read: Ghostscript runs a file that
  * starts otherwise as PostScript, and TeX can write the output file itself.
@@ -207,6 +208,7 @@ async function check(absDir, body) {
     maxPages: Math.floor(clamp(body.maxPages, DEFAULTS.maxPages, CEILING.maxPages)),
     timeoutMs: clamp(body.timeoutMs, DEFAULTS.timeoutMs, CEILING.timeoutMs),
     maxStreamBytes: clamp(body.maxStreamBytes, DEFAULTS.maxStreamBytes, CEILING.maxStreamBytes),
+    text: body.text === true,
   };
   const { abs, st } = pdfInProject(absDir, body.pdf);
   if (st.size > limits.maxBytes) {
@@ -220,8 +222,9 @@ async function check(absDir, body) {
     const { sha256, bytes, head } = await copyHashed(abs, copy);
     if (bytes > limits.maxBytes) return { ok: true, sha256: null, bytes, notCheckedKind: 'limit', notChecked: `The PDF is over the ${Math.round(limits.maxBytes / 1024 / 1024)} MB limit, so it was not checked.` };
     if (head.subarray(0, 5).toString('latin1') !== '%PDF-') return { ok: true, sha256, bytes, notCheckedKind: 'not-pdf', notChecked: 'The file does not start as a PDF does, so it was not checked.' };
-    const [gs, prlimit] = await Promise.all([probeGs(), probePrlimit()]);
+    const [gs, prlimit] = await Promise.all([limits.text ? null : probeGs(), probePrlimit()]);
     const { lines, ended } = await runChild(copy, limits, gs, prlimit);
+    if (limits.text) return assembleText(lines, ended, sha256);
     return assemble(lines, ended, { sha256, bytes, limits, gs, durationMs: Date.now() - t0 });
   } finally {
     release();
@@ -300,6 +303,15 @@ function assemble(lines, ended, { sha256, bytes, limits, gs, durationMs }) {
     strings,
     durationMs,
   };
+}
+
+/** The answer to `text: true`: the text by page, and whether that is all of it. */
+function assembleText(lines, ended, sha256) {
+  const text = lines.filter((l) => l && l.t === 'text' && typeof l.text === 'string').map((l) => ({ n: l.n, text: l.text }));
+  const pages = lines.find((l) => l && l.t === 'doc')?.pages ?? null;
+  const why = lines.find((l) => l && (l.t === 'fatal' || l.t === 'partial'))?.reason;
+  const complete = !ended && !why && text.length === pages && lines.some((l) => l && l.t === 'done');
+  return { ok: true, sha256, pages, text, complete, ...(complete ? {} : { notChecked: why ?? STOP_REASON[ended]?.('its time') ?? 'The text of the PDF could not be read.' }) };
 }
 
 module.exports = { check, info, locatePdfjs, probeGs, probePrlimit, assemble, pdfInProject, copyHashed, DPI, CEILING, DEFAULTS };

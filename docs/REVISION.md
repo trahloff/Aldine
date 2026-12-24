@@ -152,8 +152,20 @@ or set in the preamble outside any group or condition. Where it does not say
 text as it is now without marks, and leaves out what stood there before. The
 dialog names each such place that changed, with file and line.
 
+Reading the source cannot find every switched-off note. Aldine therefore
+typesets both versions as well and compares the words: a word in the marked-up
+PDF that is in neither of their PDFs is named in the dialog, with its page. The
+dialog also says when this check was not possible, for example because the
+earlier version does not typeset. The check compares single words of three
+letters or more. A note made only of words the paper prints elsewhere, and
+numbers, pass it.
+
 Read the PDF before you send it. Some changes are not marked, or not well:
 
+- A changed `\title`, `\author` or `\date` in the preamble shows the new text
+  without a mark; after `\begin{document}` it is marked.
+- Text deleted inside `\IfStrEq`, `\@ifundefined` or `\IfFileExists` is gone
+  without a mark, and the dialog does not name the place.
 - A changed entry in a displayed matrix, and a changed cell inside `\multirow`,
   show the new content without a mark.
 - A row whose cells were merged with a new `\multicolumn` can give a TeX error;

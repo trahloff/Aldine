@@ -28,15 +28,17 @@ export interface Switches {
   envs: ReadonlyMap<string, false | null>;
   /** Commands of the paper that begin a conditional and do not end it. */
   openers: ReadonlySet<string>;
+  /** Commands of the paper that print nothing of what they are given, and how many arguments they take. */
+  silent: ReadonlyMap<string, number>;
 }
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const isVerbatim = (env: string, sw: { verbatimEnvs: ReadonlySet<string> }) => VERBATIM_ENVS.has(env) || sw.verbatimEnvs.has(env);
 
-/** Whether a conditional in skipped text nests; an undeclared one followed by a brace takes its branches as arguments. */
+/** Whether a conditional in skipped text nests; an undeclared one followed by two groups takes its branches as arguments. */
 function nests(text: string, name: string, end: number, conditionals: ReadonlySet<string>): 'yes' | 'no' | 'unknown' {
   const kind = conditionalKind(name, conditionals);
-  return kind === 'unknown' && text[skipArgumentSpace(text, end)] === '{' ? 'no' : kind;
+  return kind === 'unknown' && argumentGroups(text, end, false).length > 1 ? 'no' : kind;
 }
 
 /** Positions in `code` (no comments) that no group and no conditional encloses. */
@@ -50,8 +52,8 @@ function topLevel(code: string, conditionals: ReadonlySet<string>): (at: number)
     if (depth === 0 && d < 0) inside.push([from, at]);
   };
   for (const m of code.matchAll(/\\newif\s*\\[A-Za-z@]+|\\let\s*\\[A-Za-z@]+\s*=?\s*\\[A-Za-z@]+|\\([A-Za-z@]+)|\\[^]|[{}]/g)) {
-    if (m[0] === '{') step(1, m.index);
-    else if (m[0] === '}' || m[1] === 'fi') step(-1, m.index);
+    if (m[0] === '{' || m[1] === 'begingroup' || m[1] === 'bgroup') step(1, m.index);
+    else if (m[0] === '}' || m[1] === 'fi' || m[1] === 'endgroup' || m[1] === 'egroup') step(-1, m.index);
     else if (m[1] && nests(code, m[1], m.index + m[0].length, conditionals) !== 'no') step(1, m.index);
   }
   if (depth > 0) inside.push([from, code.length]);
@@ -74,6 +76,11 @@ export function readSwitches(preamble: string, body: string, packages: string[])
     for (const m of c.matchAll(/\\(?:newbool|providebool|newboolean|provideboolean)\s*\{\s*([^{}\s]+)\s*\}/g)) conditionals.add(`if${m[1]}`);
     for (const m of c.matchAll(/\\(?:newtoggle|providetoggle)\s*\{\s*([^{}\s]+)\s*\}/g)) toggles.add(m[1]);
   }
+  const defs = new Map<string, MacroDef[]>();
+  for (const c of code) macroDefs(c, defs);
+  // \def\ifnotes{\iffalse}
+  const defined = [...defs].filter(([name, all]) => name.startsWith('if') && !conditionals.has(name) && all.some((d) => netConditionals(d.body, conditionals) > 0)).map(([name]) => name);
+  for (const name of defined) conditionals.add(name);
   const top = topLevel(code[0], conditionals);
   const decide = (setters: RegExp, valueOf: (m: RegExpMatchArray) => boolean | null): boolean | null => {
     const found = code.flatMap((c, n) => [...c.matchAll(setters)].map((m) => ({ value: valueOf(m), sure: n === 0 && top(m.index) })));
@@ -89,12 +96,14 @@ export function readSwitches(preamble: string, body: string, packages: string[])
       (m) => word(m[1] ?? m[2] ?? m[3] ?? m[4]),
     ));
   }
+  for (const name of defined) values.set(name, null);
   for (const t of toggles) {
     values.set(`toggle:${t}`, decide(new RegExp(String.raw`\\toggle(true|false)\s*\{\s*${esc(t)}\s*\}|\\settoggle\s*\{\s*${esc(t)}\s*\}\s*\{\s*([^{}]*?)\s*\}`, 'g'), (m) => word(m[1] ?? m[2])));
   }
 
   const envs = new Map<string, false | null>();
   if (info.commentEnv) envs.set('comment', false);
+  envs.set('lrbox', null); // printed where its box is used
   for (const m of code.join('\n').matchAll(/\\(excludecomment|excludeversion|includecomment|includeversion|specialcomment)\s*\{\s*([^{}]+?)\s*\}/g)) {
     // asked for both ways, or as a special comment: which one holds is not looked into
     const out = m[1].startsWith('exclude');
@@ -117,13 +126,16 @@ export function readSwitches(preamble: string, body: string, packages: string[])
     }
   }
 
-  const defs = new Map<string, MacroDef[]>();
-  for (const c of code) macroDefs(c, defs);
   const openers = new Set<string>();
   for (const [name, all] of defs) {
     if (!name.startsWith('if') && all.some((d) => netConditionals(d.body, conditionals) > 0)) openers.add(name);
   }
-  return { verbatimEnvs: info.verbatimEnvs, conditionals, values, envs, openers };
+  // \newcommand{\note}[1]{}: the other version's preamble, which typesets the marked document, may print the argument
+  const silent = new Map<string, number>();
+  for (const [name, all] of defs) {
+    if (all.every((d) => d.args > 0 && d.args === all[0].args && !d.options && !d.brackets.length && /^(?:\s|\\(?:ignorespaces|unskip|relax|@bsphack|@esphack)(?![A-Za-z@]))*$/.test(d.body))) silent.set(name, all[0].args);
+  }
+  return { verbatimEnvs: info.verbatimEnvs, conditionals, values, envs, openers, silent };
 }
 
 function netConditionals(body: string, conditionals: ReadonlySet<string>): number {
@@ -157,6 +169,32 @@ function matchingFi(text: string, from: number, sw: Switches, unknownNests: bool
     j = end - 1;
   }
   return null;
+}
+
+/**
+ * matchingFi for every declared conditional of a text, in one pass; by where
+ * its text starts. One in a comment or verbatim text is not listed.
+ */
+function allFis(text: string, sw: Switches, unknownNests: boolean, overVerbatim: boolean): Map<number, End | null> {
+  const found = new Map<number, End | null>();
+  const open: Array<{ from: number; elseAt: number | null }> = [];
+  for (let j = 0; j < text.length; j++) {
+    if (text[j] === '%') { const nl = text.indexOf('\n', j); if (nl < 0) break; j = nl; continue; }
+    if (text[j] !== '\\') continue;
+    const { name, end } = controlWord(text, j);
+    if (overVerbatim && name === 'begin' && text[end] === '{') {
+      const env = text.slice(end + 1, text.indexOf('}', end));
+      const stop = isVerbatim(env, sw) ? text.indexOf(`\\end{${env}}`, end) : -1;
+      if (stop > 0) { j = stop; continue; }
+    }
+    const kind = nests(text, name, end, sw.conditionals);
+    if (kind === 'yes' || (kind === 'unknown' && unknownNests)) open.push({ from: end, elseAt: null });
+    else if (name === 'fi') { const c = open.pop(); if (c) found.set(c.from, { end, elseAt: c.elseAt, fiAt: j }); }
+    else if (name === 'else' && open.length) open[open.length - 1].elseAt ??= j;
+    j = end - 1;
+  }
+  for (const c of open) found.set(c.from, null);
+  return found;
 }
 
 /** The braces of a text that it does not close or open itself, comments aside. */
@@ -214,6 +252,11 @@ export function withoutSwitchedOff(text: string, sw: Switches, undecided: (block
   let i = 0;
   const lineAt = lineFinder(text);
   const lastFi = text.lastIndexOf('\\fi');
+  const fis: Array<Map<number, End | null>> = [];
+  const fiOf = (from: number, mode: number, u: boolean, v: boolean): End | null => {
+    const known = (fis[mode] ??= allFis(text, sw, u, v)).get(from);
+    return known !== undefined ? known : matchingFi(text, from, sw, u, v);
+  };
   /** Where a kept branch ends, and where the text goes on. */
   const cuts: Array<{ from: number; to: number; command: boolean }> = [];
   // TeX skips blanks and the line end after a command; a letter must not join the command before the gap
@@ -273,8 +316,21 @@ export function withoutSwitchedOff(text: string, sw: Switches, undecided: (block
       continue;
     }
 
+    const gone = sw.silent.get(name);
+    if (gone !== undefined) {
+      const groups = argumentGroups(text, end, false).slice(0, gone);
+      if (groups.length === gone) { const to = groups[gone - 1][1]; drop(start, to); i = to; continue; }
+    }
+    // \csname iffalse\endcsname
+    const built = name === 'csname' ? /^\s*if[A-Za-z@]*\s*\\endcsname/.exec(text.slice(end, end + 200)) : null;
+    if (built) {
+      const fi = matchingFi(text, end + built[0].length, sw, true, false);
+      leaveOpen('\\csname', start, fi?.end ?? documentEnd(end));
+      continue;
+    }
+
     // branches as arguments: \iftoggle{notes}{…}{…}
-    const undeclared = conditionalKind(name, sw.conditionals) === 'unknown' && text[skipArgumentSpace(text, end)] === '{';
+    const undeclared = conditionalKind(name, sw.conditionals) === 'unknown' && argumentGroups(text, end, false).length > 1;
     if (ARGUMENT_IFS.has(name) || name === 'nottoggle' || name === 'notbool' || undeclared) {
       const groups = argumentGroups(text, end, !undeclared);
       if (groups.length < 2) { copy(end); continue; }
@@ -296,19 +352,23 @@ export function withoutSwitchedOff(text: string, sw: Switches, undecided: (block
     const opener = sw.openers.has(name);
     if (kind === 'no' && !opener) { copy(end); continue; }
     const from = zero ? end + 1 : end;
-    const value = zero ? false : sw.values.get(name) ?? null;
-    const [first, ...rest] = from > lastFi ? [null] : [[false, false], [true, false], [false, true], [true, true]].map(([u, v]) => matchingFi(text, from, sw, u, v));
+    const known = zero ? false : sw.values.get(name) ?? null;
+    const unless = /\\unless\s*$/.exec(out.slice(-40))?.[0] ?? '';
+    const value = unless && known !== null ? !known : known;
+    if (unless) out = out.slice(0, -unless.length);
+    const begin = unless ? text.lastIndexOf('\\unless', start) : start;
+    const [first, ...rest] = from > lastFi ? [null] : [[false, false], [true, false], [false, true], [true, true]].map(([u, v], mode) => fiOf(end, mode, u, v));
     const ends = [first, ...rest].filter((e): e is End => e !== null);
     if (!ends.length) {
       // an undeclared \if… without a \fi is another package's command
-      if (kind === 'unknown' || opener || value === true) copy(end);
-      else leaveOpen(`\\${name}`, start, documentEnd(from));
+      if (kind === 'unknown' || opener || value === true) { out += unless; copy(end); }
+      else leaveOpen(`\\${name}`, begin, documentEnd(from));
       continue;
     }
     const to = Math.max(...ends.map((e) => e.end));
     const sure = first && ends.length === 4 && ends.every((e) => e.end === first.end);
     // each level looks for its own \fi: past this depth the block is taken as one
-    if (value === null || !sure || cuts.length > 20 || openBraces(text.slice(from, to))) { leaveOpen(`\\${name}`, start, to); continue; }
+    if (value === null || !sure || cuts.length > 20 || openBraces(text.slice(from, to))) { leaveOpen(`\\${name}`, begin, to); continue; }
     const { elseAt, fiAt } = first;
     if (value) {
       drop(elseAt === null ? fiAt : elseAt, fiAt);
@@ -321,6 +381,18 @@ export function withoutSwitchedOff(text: string, sw: Switches, undecided: (block
     }
   }
   return out;
+}
+
+/**
+ * Where the text (one file's) may stop being read before its end, as a
+ * position, or -1: at an \\endinput that is not certainly skipped.
+ */
+export function endsEarly(text: string, sw: Switches): number {
+  const stop = /\\endinput(?![A-Za-z@])/;
+  if (!stop.test(text)) return -1;
+  let hit = false;
+  const kept = withoutSwitchedOff(text, sw, (b) => { hit ||= stop.test(codeOnly(b.text, sw.verbatimEnvs)); return ''; });
+  return hit || stop.test(codeOnly(kept, sw.verbatimEnvs)) ? text.search(stop) : -1;
 }
 
 /** What stands for a block left out of the earlier version: the braces it does not close, so that the rest still pairs up. */

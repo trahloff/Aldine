@@ -130,9 +130,18 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   switched off in the earlier version, such as `\iffalse … \fi` within a line or
   `\ifnotes` with `\notesfalse`, came out as deleted text once it was gone or
   rewritten. Look through marked-up PDFs you made with earlier versions of
-  Aldine before you send them on. Switched-off text is now left out before the
-  versions are compared. Where the source does not say what is printed, changes
-  are not marked, and the dialog names the file and line.
+  Aldine before you send them on. Text that the source shows to be switched off
+  is now left out before the versions are compared. Where Aldine sees that the
+  source does not say what is printed, changes are not marked, and the dialog
+  names the file and line.
+- Typeset changes since a version also typesets both versions and compares the
+  words: if the marked-up PDF has words that neither of them prints, the dialog
+  names them with their page before you open or send it. If a version does not
+  typeset, it says that this check was not possible. Making the PDF takes longer
+  for it, by one or two typesets of the paper.
+- A `.tex` file with thousands of open conditionals no longer holds up the whole
+  server while its changes are typeset. If comparing takes longer than 20
+  seconds, it stops and says so.
 - Typeset changes since a version strikes out a paragraph that was switched off
   since, with `\iffalse` or a switch of the paper's own; it was missing without
   a mark. A deleted or changed `\url` is struck out too, and a `%` in one no

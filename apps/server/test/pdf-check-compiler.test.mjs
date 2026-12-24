@@ -549,6 +549,15 @@ fs.writeFileSync(big, Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(2 *
 const over = await checkPdf(big, { maxBytes: 1024 * 1024 });
 check(over.ok && /over the 1 MB limit/.test(over.notChecked ?? ''), `a PDF over the size limit is not checked, and says so (got ${JSON.stringify(over)})`);
 
+// `text: true`: each page's text and nothing else, without a render; said when it is not all of it
+for (const f of fs.readdirSync(path.join(fixtures, 'fp')).filter((n) => n.endsWith('.pdf')).slice(0, 4)) {
+  const res = await checkPdf(path.join(fixtures, 'fp', f), { text: true });
+  eq([res.ok, res.complete, res.text.length, 'words' in res], [true, true, res.pages, false], `the text of every page of fp/${f}`);
+  check(res.text.some((p) => /\p{L}{4,}/u.test(p.text)), `fp/${f} has words`);
+}
+const cut = await checkPdf(ps, { text: true });
+check(cut.ok && !cut.complete && !!cut.notChecked, 'a file that is no PDF has no text');
+
 // only a PDF in an .aldine-out folder of the project
 for (const bad of ['../x.pdf', 'main.pdf', '/etc/passwd', '.aldine-out/../../x.pdf']) {
   threw = false;

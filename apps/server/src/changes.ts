@@ -8,18 +8,23 @@ import { branchDir, readMeta } from './store.js';
 import { branchArchive } from './archive.js';
 import { unzip } from './unzip.js';
 import { guessRoot } from './root.js';
-import { CompilerUnavailableError } from './compile.js';
-import { codeOnly, endInputLine, projectTex } from './texclean.js';
-import { leftOut, placeholder, printedAfterAll, readSwitches, withBlocks, withoutSwitchedOff, type Undecided } from './switchedoff.js';
+import { CompilerUnavailableError, numbersMayBeOld, outputOnDisk } from './compile.js';
+import { changedSinceRun } from './auxfiles.js';
+import { COMPARE_LIMITS, CompareLimitError, inWorker, type UnmarkedPlace } from './changescompare.js';
+import type { UnknownWords } from './printedwords.js';
 
 /**
  * "Typeset changes since this version" (#544): a PDF of the branch as it is
  * now, with what changed since an earlier commit marked, the way journals
  * ask for it on resubmission. Each version's main document is flattened
- * (flatten below), the compiler's latexdiff marks up the difference beside
+ * (flatten in changescompare.ts), the compiler's latexdiff marks up the difference beside
  * the current files (with those only the earlier version had, so a deleted
  * figure can still be shown) in a throwaway directory, and that is typeset. The project, its files and its
  * history are not touched; the PDF lands in the branch's output folder.
+ *
+ * Reading the source cannot prove that nothing of a switched-off note was
+ * printed, so both versions are typeset too and the words of the three PDFs
+ * compared (printedwords.ts); the job says what came of it.
  *
  * Comparing and typesetting can outlast a proxy's timeout, so it is a job:
  * startChanges answers at once, changesJob tells how it is going.
@@ -77,115 +82,6 @@ async function post(route: string, body: unknown): Promise<Record<string, any>> 
   return (await res.json().catch(() => ({}))) as Record<string, any>;
 }
 
-/**
- * The main document with every \\input and \\include it reaches inlined, from
- * the version's own files only. latexdiff then compares two single files and
- * opens nothing else: its own --flatten would follow paths the document
- * names to anything the compiler can read, and TeX's read restrictions do
- * not bind it. Names resolve against the main file's folder, as TeX's do,
- * with .tex added when the bare name is no file; one the version lacks, a
- * commented-out one, and a file that includes itself stay as written. As in
- * TeX, an included file ends at an \\endinput on a line of its own, unless it
- * stands in a conditional or a verbatim environment, where it may not run: it
- * then stays as written. A comment on the file's last line must not swallow
- * what follows the \\input, and the line end after an \\input adds no blank
- * line to the file's own. `edit` changes a file's part of the document's body
- * (from line `above` + 1 of the file) before the files it inputs are read.
- */
-export function flatten(files: Record<string, Buffer>, root: string, edit?: (text: string, file: string, above: number, expand: (text: string) => string) => string, maxDepth = 20): string {
-  const rootDir = path.posix.dirname(root);
-  const resolve = (name: string): string | null => {
-    const rel = path.posix.normalize(path.posix.join(rootDir, name.trim()));
-    if (rel.startsWith('..')) return null;
-    if (/\.tex$/i.test(rel) || !files[`${rel}.tex`]) return files[rel] ? rel : null;
-    return `${rel}.tex`;
-  };
-  const { verbatimEnvs } = projectTex(Object.keys(files).filter((f) => /\.(tex|sty|cls)$/i.test(f)).map((f) => files[f].toString('latin1')), { notes: false });
-  const read = (rel: string): string => {
-    const text = files[rel].toString('utf8').replace(/\r\n/g, '\n');
-    if (rel === root) return text;
-    const lines = text.split('\n');
-    const stop = endInputLine(lines, verbatimEnvs);
-    return stop < 0 ? text : lines.slice(0, stop).join('\n');
-  };
-  const bodyAt = Math.max(0, documentStart(files[root].toString('utf8').replace(/\r\n/g, '\n')));
-  const expand = (rel: string, seen: string[], inBody: boolean): string => {
-    const text = read(rel);
-    if (!edit) return inputs(text, seen, inBody);
-    const at = rel === root ? bodyAt : inBody ? 0 : text.length;
-    const head = text.slice(0, at);
-    const body = text.slice(at);
-    return inputs(head, seen, false) + (body ? inputs(edit(body, rel, head.split('\n').length - 1, (t) => inputs(t, seen, true, false)), seen, true) : '');
-  };
-  const inputs = (text: string, seen: string[], inBody: boolean, edited = true): string => text.split('\n').map((line) => {
-    const pct = /(^|[^\\])(\\\\)*%/.exec(line);
-    const code = pct ? line.slice(0, pct.index + pct[0].length - 1) : line;
-    const rest = line.slice(code.length);
-    return code.replace(/\\(input|include)\s*\{([^{}]+)\}/g, (cmd: string, kind: string, name: string, at: number) => {
-      const target = resolve(name);
-      if (!target || seen.includes(target) || seen.length >= maxDepth) return cmd;
-      const body = edited ? expand(target, [...seen, target], inBody) : inputs(read(target), [...seen, target], inBody, false);
-      if (kind === 'input') {
-        const last = !(code.slice(at + cmd.length) + rest).trim();
-        if (last) return body.replace(/\n$/, '');
-        return /(^|[^\\])(\\\\)*%[^\n]*$/.test(body) ? `${body}\n` : body;
-      }
-      return `\\clearpage\n${body}\n\\clearpage `;
-    }) + rest;
-  }).join('\n');
-  return expand(root, [root], false);
-}
-
-/** Where the main document's body begins, or -1. */
-const documentStart = (text: string) => text.search(/^[^%\n]*\\begin\s*\{document\}/m);
-
-/** The @string definitions and entries of a .bib file, as written; one whose braces never close ends the list. */
-function bibBlocks(source: string): Array<{ kind: 'string' | 'entry'; name: string; text: string }> {
-  const out: Array<{ kind: 'string' | 'entry'; name: string; text: string }> = [];
-  const re = /@([a-zA-Z]+)\s*([{(])\s*([^\s,={}()"]*)/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(source))) {
-    // @article(…) ends at the first ) outside braces
-    const paren = m[2] === '(';
-    let depth = paren ? 1 : 0;
-    let i = source.indexOf(m[2], m.index) + (paren ? 1 : 0);
-    for (; i < source.length; i++) {
-      if (source[i] === '{') depth++;
-      else if (paren ? source[i] === ')' && depth === 1 : source[i] === '}' && depth === 1) { depth = 0; break; }
-      else if (source[i] === '}' && depth > (paren ? 1 : 0)) depth--;
-    }
-    if (depth > 0) break;
-    re.lastIndex = i + 1;
-    const type = m[1].toLowerCase();
-    if (type === 'comment' || type === 'preamble' || !m[3]) continue;
-    out.push({ kind: type === 'string' ? 'string' : 'entry', name: m[3].toLowerCase(), text: source.slice(m.index, i + 1) });
-  }
-  return out;
-}
-
-/**
- * The .bib files of the current version with the entries only the earlier
- * one had added at the end: a citation that was removed is still printed,
- * struck out, and without its entry it would read [?]. Entries both have are
- * the current ones. A .bib that is gone gives its entries to the only one
- * there is now.
- */
-export function withEarlierReferences(current: Record<string, Buffer>, earlier: Record<string, Buffer>): Record<string, Buffer> {
-  const bibs = (files: Record<string, Buffer>) => Object.keys(files).filter((f) => /\.bib$/i.test(f)).sort();
-  const now = bibs(current);
-  const have = new Set(now.flatMap((f) => bibBlocks(current[f].toString('latin1'))).map((b) => `${b.kind} ${b.name}`));
-  const out: Record<string, Buffer> = {};
-  for (const f of bibs(earlier)) {
-    const to = current[f] ? f : now.length === 1 ? now[0] : null;
-    if (!to || current[f]?.equals(earlier[f])) continue;
-    const add = bibBlocks(earlier[f].toString('latin1')).filter((b) => !have.has(`${b.kind} ${b.name}`));
-    if (!add.some((b) => b.kind === 'entry')) continue;
-    for (const b of add) have.add(`${b.kind} ${b.name}`);
-    out[to] = Buffer.concat([out[to] ?? current[to], Buffer.from(`\n${add.map((b) => b.text).join('\n')}\n`, 'latin1')]);
-  }
-  return out;
-}
-
 /** A name beside the main file that the project does not use. */
 export function markedName(base: string, taken: (name: string) => boolean): string {
   for (let i = 0; ; i++) {
@@ -194,89 +90,70 @@ export function markedName(base: string, taken: (name: string) => boolean): stri
   }
 }
 
-/** Stands for the % of a URL while latexdiff, which takes every % for a comment, compares. */
-const URL_PERCENT = 'zzAldinePercentzz';
-const hideUrlPercents = (text: string) => text.replace(/\\(?:url|href|nolinkurl|path)\s*\{[^{}\n]*\}/g, (m) => m.replace(/(?<!\\)%/g, URL_PERCENT));
+/** Not compared: images and archives, which can be large. */
+const NOT_TEXT = /\.(?:pdf|png|jpe?g|gif|tiff?|webp|svg|eps|ps|zip|gz|ttf|otf|woff2?|mp[34]|mov|xlsx?|docx?|pptx?)$/i;
+const textOf = (files: Record<string, Buffer>) => Object.fromEntries(Object.entries(files).filter(([f]) => !NOT_TEXT.test(f)));
 
-const NOCITE_ALL = /\\nocite\s*\{\s*\*\s*\}/g;
-
-/** A place of which the source does not say what is printed, and the version it is in. */
-export interface UnmarkedPlace { file: string; line: number; command: string; version: 'now' | 'earlier' }
-
-interface Unprinted { file: string; line: number; text: string }
-
-/**
- * Both versions' main document as latexdiff gets them, without what is not
- * printed (switchedoff.ts). `blocks` go back into its answer (withBlocks).
- */
-export function comparable(current: Record<string, Buffer>, earlier: Record<string, Buffer>, root: string): { old: string; new: string; blocks: string[]; unmarked: UnmarkedPlace[]; unprinted: Unprinted[] } {
-  type Block = Undecided & { file: string; key: string };
-  const version = (files: Record<string, Buffer>, stands: (b: Block) => string) => {
-    const plain = flatten(files, root);
-    const at = Math.max(0, documentStart(plain));
-    const packages = Object.keys(files).filter((f) => /\.(sty|cls)$/i.test(f)).map((f) => files[f].toString('latin1'));
-    const switches = readSwitches(plain.slice(0, at), plain.slice(at), packages);
-    const unprinted: Unprinted[] = [];
-    const text = flatten(files, root, (part, file, above, expand) => withoutSwitchedOff(
-      part,
-      switches,
-      // the same block in both versions is the same with the files it inputs
-      (b) => stands({ ...b, file, line: b.line + above, key: expand(b.text).replace(/\s+/g, ' ').trim() }),
-      (t, line) => unprinted.push({ file, line: line + above, text: t }),
-    ));
-    return { text, unprinted };
-  };
-  const place = (b: Block, v: UnmarkedPlace['version']): UnmarkedPlace => ({ file: b.file, line: b.line, command: b.command, version: v });
-
-  const before: Block[] = [];
-  version(earlier, (b) => { before.push(b); return ''; });
-  const had = new Set(before.map((b) => b.key));
-  const blocks: string[] = [];
-  const numbers = new Map<string, number>();
-  const unmarked: UnmarkedPlace[] = [];
-  const now = version(current, (b) => {
-    if (!had.has(b.key)) unmarked.push(place(b, 'now'));
-    if (leftOut(b)) return b.text; // a placeholder would leave latexdiff an open brace
-    let n = numbers.get(b.key);
-    if (n === undefined) { n = blocks.push(b.text) - 1; numbers.set(b.key, n); }
-    return placeholder(n);
-  });
-  const uncertain: Unprinted[] = [];
-  const old = version(earlier, (b) => {
-    const n = numbers.get(b.key);
-    if (n !== undefined) return placeholder(n);
-    unmarked.push(place(b, 'earlier'));
-    uncertain.push({ file: b.file, line: b.line, text: b.text });
-    return leftOut(b);
-  });
-
-  // \nocite{*} that is gone would list every entry of today's .bib as well
-  if (!now.text.match(NOCITE_ALL)) old.text = old.text.replace(NOCITE_ALL, '');
-  return {
-    old: hideUrlPercents(withPlainUrls(old.text, now.text)),
-    new: hideUrlPercents(now.text),
-    blocks,
-    unmarked,
-    unprinted: [...old.unprinted, ...uncertain],
-  };
+async function compare<T>(step: Promise<T>): Promise<T> {
+  try { return await step; } catch (err) {
+    if (!(err instanceof CompareLimitError)) throw err;
+    throw new ChangesError(`Comparing the two versions took longer than ${Math.round(COMPARE_LIMITS.ms / 1000)} seconds, so no PDF was made. This happens when a .tex file is very large or opens a great many conditionals such as \\iftrue without \\fi. Try again later, or compare with a newer version.`);
+  }
 }
 
-const URL_COMMAND = /\\(?:url|nolinkurl)\s*\{([^{}\n]*)\}/g;
-/**
- * The earlier version with the URLs the current one no longer has as plain
- * text: latexdiff takes \url{…} for a command, and leaves a deleted one out.
- */
-export function withPlainUrls(earlier: string, current: string): string {
-  const kept = new Set([...current.matchAll(URL_COMMAND)].map((m) => m[1]));
-  const at = Math.max(0, documentStart(earlier));
-  return earlier.slice(0, at) + earlier.slice(at).replace(URL_COMMAND, (all, url: string) => (kept.has(url) ? all
-    : url.replace(/\\([%#&_~])|[\\%#&_$~^]/g, (c, escaped?: string) => {
-      const ch = escaped ?? c;
-      return ch === '\\' ? '\\textbackslash{}' : ch === '~' ? '\\textasciitilde{}' : ch === '^' ? '\\textasciicircum{}' : `\\${ch}`;
-    })));
+/** The text of a PDF in `dir`, by page; null when it could not all be read. */
+async function pdfPages(dir: string, pdf: string): Promise<string[] | null> {
+  for (let tries = 0; ; tries++) {
+    const r = await post('/pdf-check', { projectDir: path.relative(config.dataDir, dir), pdf, text: true });
+    if (r.reason === 'busy' && tries < 10) { await new Promise((next) => setTimeout(next, 3000)); continue; }
+    // a compiler older than the app checks the PDF instead, and answers without `text`
+    if (r.ok !== true || r.complete !== true || !Array.isArray(r.text)) return null;
+    return (r.text as Array<{ text: string }>).map((p) => p.text);
+  }
 }
 
-async function buildChanges(projectId: string, branch: string, since: string, opts: ChangesOptions, jobId: string, author: gitops.CommitAuthor | undefined, progress: (s: string) => void): Promise<Pick<ChangesJob, 'rel' | 'typesetError' | 'unmarked' | 'maybeNotes'>> {
+/**
+ * Whether every word of the marked-up PDF is in the PDF of one of the two
+ * versions. `now`: the branch's own PDF, when it was typeset from these files.
+ */
+async function checkWords(work: string, marked: string, versions: { earlier: Record<string, Buffer>; current: Record<string, Buffer> }, now: string | null, root: string, engine: string | undefined): Promise<ResultCheck> {
+  const pdfOf = (file: string) => path.posix.join(path.posix.dirname(file), '.aldine-out', `${path.posix.basename(file).replace(/\.tex$/i, '')}.pdf`);
+  const typeset = async (name: 'earlier' | 'current'): Promise<string[] | null> => {
+    const dir = path.join(work, name);
+    writeTree(dir, versions[name]);
+    const c = await post('/compile', { projectDir: path.relative(config.dataDir, dir), rootFile: root, ephemeral: true, ...(engine ? { engine } : {}) });
+    if (!c.pdf || c.pdfFresh === false || c.pdfComplete === false || c.timedOut || !fs.existsSync(path.join(dir, pdfOf(root)))) return null;
+    return pdfPages(dir, pdfOf(root));
+  };
+  const compareWith = async (others: string[][]) => (await inWorker('words', { marked: pages!, others })).unknown;
+  const pages = await pdfPages(path.join(work, 'new'), pdfOf(marked));
+  if (!pages) return { state: 'not-made', why: 'text' };
+  const earlier = await typeset('earlier');
+  if (!earlier) return { state: 'not-made', why: 'earlier' };
+  if (now) {
+    const dir = path.join(work, 'at-hand');
+    fs.mkdirSync(path.join(dir, '.aldine-out'), { recursive: true });
+    fs.copyFileSync(now, path.join(dir, '.aldine-out', 'now.pdf'));
+    const own = await pdfPages(dir, '.aldine-out/now.pdf');
+    if (own && (await compareWith([earlier, own]))?.length === 0) return { state: 'clean' };
+  }
+  const current = await typeset('current');
+  if (!current) return { state: 'not-made', why: 'current' };
+  const unknown = await compareWith([earlier, current]);
+  if (!unknown) return { state: 'not-made', why: 'text' };
+  return unknown.length ? { state: 'unknown-words', pages: unknown.slice(0, 50).map((p) => ({ page: p.page, words: p.words.slice(0, 20), more: Math.max(0, p.words.length - 20) })) } : { state: 'clean' };
+}
+
+/** The branch's PDF of `root`, if it was typeset from the files of `head`. */
+async function currentPdf(projectId: string, branch: string, head: string, root: string): Promise<string | null> {
+  try {
+    const out = outputOnDisk(projectId, branch, root);
+    if (!out || out.partial || await changedSinceRun(branchDir(projectId, branch), root) || await numbersMayBeOld(projectId, branch, root)) return null;
+    return await gitops.branchHead(projectId, branch) === head ? path.join(branchDir(projectId, branch), out.pdf) : null;
+  } catch { return null; }
+}
+
+async function buildChanges(projectId: string, branch: string, since: string, opts: ChangesOptions, jobId: string, author: gitops.CommitAuthor | undefined, progress: (s: string) => void): Promise<Pick<ChangesJob, 'rel' | 'typesetError' | 'unmarked' | 'maybeNotes' | 'check'>> {
   const meta = await readMeta(projectId);
   await gitops.ensureWorktree(projectId, branch);
   const current = unzip(await branchArchive(meta, branch, author));
@@ -294,14 +171,11 @@ async function buildChanges(projectId: string, branch: string, since: string, op
 
   const work = path.join(workRoot(), crypto.randomBytes(8).toString('hex'));
   try {
-    // The current files win; one only the earlier version has is there for a deleted figure.
-    // \nocite{*} lists every entry of the .bib: one that is gone would come back into the list.
-    const flat = comparable(current, earlier, root);
-    const references = codeOnly(flat.new, new Set()).match(NOCITE_ALL) ? {} : withEarlierReferences(current, earlier);
-    writeTree(path.join(work, 'new'), { ...earlier, ...current, ...references });
-    writeTree(path.join(work, 'flat'), { 'old.tex': Buffer.from(flat.old), 'new.tex': Buffer.from(flat.new) });
-
     progress('Comparing the two versions');
+    const flat = await compare(inWorker('versions', { current: textOf(current), earlier: textOf(earlier), root }));
+    // The current files win; one only the earlier version has is there for a deleted figure.
+    writeTree(path.join(work, 'new'), { ...earlier, ...current, ...flat.references });
+    writeTree(path.join(work, 'flat'), { 'old.tex': Buffer.from(flat.old), 'new.tex': Buffer.from(flat.new) });
     const d = await post('/latexdiff', {
       projectDir: path.relative(config.dataDir, work),
       old: 'flat/old.tex',
@@ -318,10 +192,8 @@ async function buildChanges(projectId: string, branch: string, since: string, op
     }
 
     const markedAbs = path.join(work, 'new', marked);
-    // the % of a URL comes back last: until then it would read as a comment
-    const markedText = withBlocks(fs.readFileSync(markedAbs, 'utf8'), flat.blocks);
-    fs.writeFileSync(markedAbs, markedText.replaceAll(URL_PERCENT, '%'));
-    const maybeNotes = printedAfterAll(markedText, flat.unprinted, flat.old).map(({ file, line }) => ({ file, line }));
+    const { marked: markedText, maybeNotes } = await compare(inWorker('marks', { marked: fs.readFileSync(markedAbs, 'utf8'), blocks: flat.blocks, unprinted: flat.unprinted, printed: flat.old }));
+    fs.writeFileSync(markedAbs, markedText);
 
     progress('Typesetting the marked-up version');
     const c = await post('/compile', { projectDir: path.relative(config.dataDir, path.join(work, 'new')), rootFile: marked, ephemeral: true, ...(meta.engine ? { engine: meta.engine } : {}) });
@@ -332,6 +204,12 @@ async function buildChanges(projectId: string, branch: string, since: string, op
     if (!c.pdf || c.pdfFresh === false || !fs.existsSync(pdf)) {
       throw new ChangesError(`The marked-up version does not typeset${firstError ? ` (${firstError})` : ''}. latexdiff sometimes marks a change inside a command that cannot take it; choosing “Hidden” for deleted text often helps.`);
     }
+
+    progress('Typesetting both versions to check the words in the PDF');
+    const check = await checkWords(work, marked, { earlier, current }, await currentPdf(projectId, branch, head, root), root, meta.engine).catch((err: unknown): ResultCheck => {
+      console.warn(`[aldine] changes PDF: its words were not checked: ${(err as Error)?.message ?? err}`);
+      return { state: 'not-made', why: 'text' };
+    });
 
     const outDir = path.join(branchDir(projectId, branch), rootDir, '.aldine-out');
     fs.mkdirSync(outDir, { recursive: true });
@@ -344,7 +222,7 @@ async function buildChanges(projectId: string, branch: string, since: string, op
       if (CHANGES_FILE_RE.test(f) && f !== name && !liveFiles.has(f)) fs.rmSync(path.join(outDir, f), { force: true });
     }
     const typesetError = c.ok === true && !firstError ? null : String(firstError ?? 'TeX reported an error');
-    return { rel: path.posix.join(rootDir === '.' ? '' : rootDir, '.aldine-out', name), typesetError, unmarked: flat.unmarked, maybeNotes };
+    return { rel: path.posix.join(rootDir === '.' ? '' : rootDir, '.aldine-out', name), typesetError, unmarked: flat.unmarked, maybeNotes, check };
   } finally {
     removeWork(work);
   }
@@ -353,6 +231,12 @@ async function buildChanges(projectId: string, branch: string, since: string, op
 // ---------------------------------------------------------------------------
 // Jobs
 // ---------------------------------------------------------------------------
+
+/** What comparing the words of the marked-up PDF with both versions' PDFs showed. `why`: which PDF there is none of, or that a text could not be read. */
+export type ResultCheck =
+  | { state: 'clean' }
+  | { state: 'unknown-words'; pages: Array<UnknownWords & { more: number }> }
+  | { state: 'not-made'; why: 'earlier' | 'current' | 'text' };
 
 export interface ChangesJob {
   id: string;
@@ -372,6 +256,8 @@ export interface ChangesJob {
   unmarked?: UnmarkedPlace[];
   /** done: text the earlier version did not print, of which words are marked as deleted. */
   maybeNotes?: Array<{ file: string; line: number }>;
+  /** done: whether it prints words that neither version does. */
+  check?: ResultCheck;
   /** failed: the message for the person, and the HTTP status it maps to. */
   error?: string;
   status?: number;
@@ -438,7 +324,7 @@ export function changesView(j: ChangesJob, url: (rel: string) => string): Record
     state: j.state,
     step: j.step,
     elapsedMs: (j.finishedAt ?? Date.now()) - j.startedAt,
-    ...(j.state === 'done' && j.rel ? { url: url(j.rel), typesetError: j.typesetError ?? null, unmarked: j.unmarked ?? [], maybeNotes: j.maybeNotes ?? [] } : {}),
+    ...(j.state === 'done' && j.rel ? { url: url(j.rel), typesetError: j.typesetError ?? null, unmarked: j.unmarked ?? [], maybeNotes: j.maybeNotes ?? [], check: j.check ?? { state: 'not-made', why: 'text' } } : {}),
     ...(j.state === 'failed' ? { error: j.error } : {}),
   };
 }
