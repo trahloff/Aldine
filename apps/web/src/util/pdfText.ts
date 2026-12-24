@@ -91,6 +91,15 @@ function reset(end: HTMLElement, layer: HTMLElement) {
   if (layer.classList.contains('selecting')) layer.classList.remove('selecting');
 }
 
+const layerOf = (node: Node) => (node instanceof Element ? node : node.parentElement)?.closest('.pdf-text') ?? null;
+
+/** The place in a text layer under the pointer; null off the pages' text. */
+function caretAt(e: PointerEvent): { node: Node; offset: number } | null {
+  if (!(e.target instanceof Element) || !e.target.closest('.pdf-text > span')) return null;
+  const at = document.caretPositionFromPoint?.(e.clientX, e.clientY);
+  return at && at.offsetNode instanceof Text && layerOf(at.offsetNode) ? { node: at.offsetNode, offset: at.offset } : null;
+}
+
 function listen() {
   if (listening) return;
   listening = new AbortController();
@@ -100,13 +109,23 @@ function listen() {
   // Firefox selects across the gaps by itself.
   const gecko = typeof CSS !== 'undefined' && CSS.supports('-moz-appearance', 'none');
   const resetAll = () => layers.forEach(reset);
-  document.addEventListener('pointerdown', () => { down = true; }, { signal });
+  // Where a mouse press began in the text. Chromium loses it for some presses,
+  // most at the start of a line: the selection then stays empty however far the drag goes.
+  let pressed: { node: Node; offset: number } | null = null;
+  document.addEventListener('pointerdown', (e) => {
+    down = true;
+    pressed = e.pointerType === 'mouse' && e.button === 0 && !e.shiftKey ? caretAt(e) : null;
+  }, { signal });
   document.addEventListener('pointerup', () => { down = false; resetAll(); }, { signal });
   window.addEventListener('blur', () => { down = false; resetAll(); }, { signal });
   document.addEventListener('keyup', () => { if (!down) resetAll(); }, { signal });
   document.addEventListener('selectionchange', () => {
     const sel = document.getSelection();
     if (!sel || !sel.rangeCount) { resetAll(); return; }
+    if (down && pressed?.node.isConnected && sel.isCollapsed && sel.focusNode && layerOf(sel.focusNode)
+      && (sel.focusNode !== pressed.node || sel.focusOffset !== pressed.offset)) {
+      sel.setBaseAndExtent(pressed.node, pressed.offset, sel.focusNode, sel.focusOffset);
+    }
     const active = new Set<HTMLElement>();
     for (let i = 0; i < sel.rangeCount; i++) {
       const range = sel.getRangeAt(i);

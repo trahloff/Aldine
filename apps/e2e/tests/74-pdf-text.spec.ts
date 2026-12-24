@@ -103,6 +103,27 @@ test.describe('PDF text', () => {
     } finally { await cleanup(request, id); }
   });
 
+  test('a drag selects wherever on the first letter of a line it starts', async ({ page, request }) => {
+    const id = await createProject(request, 'PDF Text Line Start');
+    try {
+      const text = 'All procedures followed the guidelines of the university and were approved in advance. Participants were recruited online and paid five euros. They gave their consent before the study began.';
+      await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: `\\documentclass{article}\n\\begin{document}\n${text}\n\\end{document}\n` } });
+      await openProject(page, id);
+      await expectTypesetOk(page);
+      const line = page.locator('.pdf-text > span').filter({ hasText: /^\S+ \S+ \S+/ }).nth(1);
+      await expect(line).toBeVisible();
+      for (const dx of [0.2, 0.6, 1, 1.4, 1.8, 2.2, 3, 4]) {
+        await page.evaluate(() => getSelection()!.removeAllRanges());
+        const box = (await line.boundingBox())!;
+        await page.mouse.move(box.x + dx, box.y + box.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 6 });
+        await page.mouse.up();
+        expect((await page.evaluate(() => String(getSelection()))).length, `from ${dx}px`).toBeGreaterThan(10);
+      }
+    } finally { await cleanup(request, id); }
+  });
+
   test('Find in the PDF counts and steps through matches, and the editor keeps its own Find', async ({ page, request }) => {
     const id = await createProject(request, 'PDF Text Find');
     try {

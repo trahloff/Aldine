@@ -160,6 +160,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- Selecting text in the PDF preview works from the first letter of a line. A
+  drag that began on its edge often selected nothing.
 - Text typed just before the server was killed no longer disappears. When a
   hard stop (a crash, a container out of memory) fell in the middle of a save,
   the next start took the older file for the right one and deleted the newer

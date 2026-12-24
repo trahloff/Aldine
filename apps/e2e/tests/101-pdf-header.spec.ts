@@ -108,6 +108,8 @@ test.describe('PDF pane header and states', () => {
   test('a 1024 window offers only the sizes its pane can show', async ({ page, request }) => {
     const id = await createPaperProject(request, 'Header Zoom Narrow');
     try {
+      // with the margin on: pages that fill this pane are just wide enough to reach 200%
+      await page.addInitScript(() => localStorage.setItem('aldine.pdfFrame', '1'));
       await page.setViewportSize({ width: 1024, height: 768 });
       await openProject(page, id);
       await expectTypesetOk(page);
