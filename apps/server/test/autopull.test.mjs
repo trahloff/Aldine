@@ -641,7 +641,7 @@ for (const [taken, use] of [[true], [false], [true, 'typed'], [true, 'open'], [t
   fs.renameSync(p.bare, `${p.bare}-gone`); tokenOk = false;
   await tick(p.id);
   const paused = autopull.autopullStatus(p.id).paused;
-  eq(paused?.message, 'GitHub rejected your token (owner). Reconnect to keep syncing.', 'the pause names the token');
+  eq(paused?.message, 'GitHub rejected the token of owner. The project owner can add a token for this project in Git access.', 'the pause names the token, in words that are true for everyone who reads them');
   await autopull.pullNow(p.id);
   eq(autopull.autopullStatus(p.id).paused.id, paused.id, 'a second refusal is the same occasion');
   fs.renameSync(`${p.bare}-gone`, p.bare); tokenOk = true;

@@ -14,46 +14,61 @@ export type Linked = {
   source: remotes.ConnectionSource;
   url: string;
   remoteBranch: string;
+  /** No person asked for this sync. */
+  unattended?: true;
 };
 
 /** Why a project cannot sync: a sentence for the person, and a code where the UI acts on one. */
-export type NotLinked = { error: string; code?: string };
+export type NotLinked = { error: string; code?: string; linkerLeft?: true };
+
+/**
+ * The link as a token is looked up for it. The account of whoever linked the
+ * project serves others only while that person is a member of it; 'local' is
+ * the server without accounts, not a person, so a project linked then and
+ * claimed since keeps that connection.
+ */
+export async function lendingLink(meta: store.ProjectMeta, link: store.RemoteLink): Promise<store.RemoteLink> {
+  if (!link.connectedBy || link.connectedBy === 'local') return link;
+  const linker = await getUser(link.connectedBy);
+  return isMember(meta, linker && await pubFull(linker)) ? link : { ...link, connectedBy: undefined };
+}
+
+const LINKER_LEFT = 'The person who linked the repository no longer has access to this project, so their account is not used.';
 
 /**
  * The link and connection a sync of `meta` by `userId` goes through: the
- * project's own token, the person's, the linker's, then the server's service
- * token. Membership is the caller's check (REST and MCP word it differently).
+ * project's own token, the person's, the linker's (lendingLink), then the
+ * server's service token. That `userId` is a member is the caller's check
+ * (REST and MCP word it differently).
  */
-export async function linkedRemote(meta: store.ProjectMeta, userId: string, link = store.remoteLink(meta)): Promise<Linked | NotLinked> {
+export async function linkedRemote(meta: store.ProjectMeta, userId: string): Promise<Linked | NotLinked> {
+  const link = store.remoteLink(meta);
   if (!link) return { error: 'This project is not linked to a remote repository', code: 'not-linked' };
   const provider = remotes.getProvider(link.provider);
   if (!provider) return { error: `This project is linked to ${link.provider}, which is disabled on this server` };
-  const resolved = await remotes.resolveConnectionSource(link, userId, { allowService: true, projectId: meta.id });
+  const lending = await lendingLink(meta, link);
+  const resolved = await remotes.resolveConnectionSource(lending, userId, { allowService: true, projectId: meta.id });
   if (!resolved) {
     // A connection to another instance of the same host does not count, so the instance is named.
     const at = provider.selfHosted ? remotes.linkInstance(link) : null;
-    return { error: `Connect ${provider.label}${at ? ` on ${at}` : ''} to sync`, code: 'no-connection' };
+    const left = lending !== link;
+    return { ...(left ? { linkerLeft: true as const } : {}), error: `${left ? `${LINKER_LEFT} ` : ''}Connect ${provider.label}${at ? ` on ${at}` : ''} to sync`, code: 'no-connection' };
   }
   const { conn, source } = resolved;
   return { meta, link, provider, conn, source, url: provider.tokenUrl(link.cloneUrl, conn.token, conn.login), remoteBranch: link.remoteBranch };
 }
 
-/**
- * For a sync nobody asked for: the project's own token, else the account of
- * whoever linked it, but only while that person is a member of the project,
- * else the server's service token.
- */
-export async function unattendedRemote(meta: store.ProjectMeta): Promise<Linked | NotLinked> {
-  const link = store.remoteLink(meta);
-  if (!link) return linkedRemote(meta, '');
-  const linker = link.connectedBy ? await getUser(link.connectedBy) : null;
-  const member = !link.connectedBy || isMember(meta, linker && await pubFull(linker));
-  const l = await (member ? linkedRemote(meta, link.connectedBy ?? '') : linkedRemote(meta, '', { ...link, connectedBy: undefined }));
-  if (isLinked(l) || l.code !== 'no-connection') return l;
-  return { code: l.code, error: member
-    ? 'The account that linked this project can no longer pull it. Add a token for this project in Git access.'
-    : 'The person who linked the repository no longer has access to this project, so their account is not used. The project owner can add a token for this project in Git access.' };
+/** For autopull and autopush, which nobody clicks: linkedRemote without a
+ *  person, so what goes wrong is worded for everyone in the project. */
+export async function unattendedRemote(meta: store.ProjectMeta, verb: 'pull' | 'push'): Promise<Linked | NotLinked> {
+  const l = await linkedRemote(meta, '');
+  if (isLinked(l)) return { ...l, unattended: true };
+  if (l.code !== 'no-connection') return l;
+  return { code: l.code, error: l.linkerLeft
+    ? `${LINKER_LEFT} ${ADD_TOKEN}`
+    : `The account that linked this project can no longer ${verb} it. ${ADD_TOKEN}` };
 }
+const ADD_TOKEN = 'The project owner can add a token for this project in Git access.';
 
 export const isLinked = (l: Linked | NotLinked): l is Linked => 'link' in l;
 
@@ -69,6 +84,7 @@ export const tokenOwnerPhrase = (l: Pick<Linked, 'source' | 'conn'>) => ({
 export async function explainSyncFailure(l: Linked, err: unknown, op: 'push' | 'fetch', branch = l.remoteBranch): Promise<{ error: string; code?: string } | null> {
   if (await remotes.tokenRefused(l.provider, l.conn, err)) {
     const fix = l.source === 'service' ? 'Ask your administrator to replace it.'
+      : l.unattended && l.source === 'linker' ? ADD_TOKEN
       : l.source === 'project' ? 'Replace it to keep syncing.'
       : l.source === 'linker' ? `Connect your own ${l.provider.label} account to keep syncing.`
       : 'Reconnect to keep syncing.';

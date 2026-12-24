@@ -48,7 +48,7 @@ const repoLocks = new Map<string, Promise<void>>();
 export function withRepoLock<T>(id: string, fn: () => Promise<T>): Promise<T> {
   const prev = repoLocks.get(id) ?? Promise.resolve();
   // Whatever ran under the lock may have grown or shrunk the repository.
-  const run = prev.then(() => { dropStaleLocks(id); return fn(); }).finally(() => noteStorageChanged(id));
+  const run = prev.then(() => { const dropped = dropStaleLocks(id); return dropped ? dropped.then(fn) : fn(); }).finally(() => noteStorageChanged(id));
   const tail = run.then(() => undefined, () => undefined);
   repoLocks.set(id, tail);
   void tail.then(() => { if (repoLocks.get(id) === tail) repoLocks.delete(id); });
@@ -57,28 +57,71 @@ export function withRepoLock<T>(id: string, fn: () => Promise<T>): Promise<T> {
 
 let startedAt = Date.now() - process.uptime() * 1000;
 /** Tests make a lock count as one from before the start. */
-export function _setStartedAt(ms: number): void { startedAt = ms; }
+export function _setStartedAt(ms: number): void { startedAt = ms; locksDropped.clear(); }
+/** Projects whose locks were looked at since the start. */
+const locksDropped = new Set<string>();
+
+/** The git processes at work in a project's folders; null when this system does not say. */
+async function gitAtWork(id: string): Promise<boolean | null> {
+  const real = (p: string) => { try { return fs.realpathSync(p); } catch { return p; } };
+  const roots = [real(repoDir(id)), real(path.join(worktreesDir, id))];
+  const inside = (cwd: string) => roots.some((r) => cwd === r || cwd.startsWith(r + path.sep));
+  if (process.platform === 'linux') {
+    let pids: string[];
+    try { pids = fs.readdirSync('/proc').filter((p) => /^\d+$/.test(p)); } catch { return null; }
+    let hidden = false;
+    for (const pid of pids) {
+      try {
+        if (!fs.readFileSync(`/proc/${pid}/comm`, 'utf8').startsWith('git')) continue;
+        if (inside(fs.readlinkSync(`/proc/${pid}/cwd`))) return true;
+      } catch (err: any) { if (err.code === 'EACCES' || err.code === 'EPERM') hidden = true; }
+    }
+    return hidden ? null : false;
+  }
+  return new Promise((resolve) => execFile('lsof', ['-a', '-c', 'git', '-d', 'cwd', '-Fn'], { timeout: 10_000 }, (err, out) => {
+    if (out.split('\n').some((l) => l.startsWith('n') && inside(l.slice(1)))) resolve(true);
+    else resolve(err && err.code !== 1 ? null : false); // 1: it found none
+  }));
+}
+
+/** Waits for a git that outlived the server it belonged to. False when one is still at work after `ms`. */
+export async function gitSettled(id: string, ms: number): Promise<boolean> {
+  for (const end = Date.now() + ms; await gitAtWork(id); await new Promise((r) => setTimeout(r, 200))) if (Date.now() >= end) return false;
+  return true;
+}
 
 /**
  * A git process killed with the server leaves its lock files, and every later
- * save to history fails on them. Only locks from before this server started
- * go: a later one may be a person's own git at work, whatever its age (`git
- * commit -a` holds the index while the message is being written). By ctime,
- * which nobody can set back.
+ * save to history or pull fails on them. Only locks from before this server
+ * started go, by ctime, which nobody can set back: a later one is a git at
+ * work. An older one can be too (a git that outlived the server, a person's
+ * `git commit` waiting for its message), so none goes while a git runs in the
+ * project, and the next caller looks again.
  */
-function dropStaleLocks(id: string): void {
+function dropStaleLocks(id: string): Promise<void> | null {
+  if (locksDropped.has(id)) return null;
   const gitDir = path.join(repoDir(id), '.git');
-  let trees: string[] = [];
-  try { trees = fs.readdirSync(path.join(gitDir, 'worktrees')); } catch { /* only main */ }
-  const files = ['index.lock', 'HEAD.lock', 'packed-refs.lock', 'refs/heads/main.lock', ...trees.flatMap((t) => [`worktrees/${t}/index.lock`, `worktrees/${t}/HEAD.lock`])];
-  for (const f of files) {
-    const abs = path.join(gitDir, f);
-    try {
-      if (fs.lstatSync(abs).ctimeMs >= startedAt) continue;
-      fs.rmSync(abs);
-      console.warn(`[git] ${id}: removed ${f}, left from before this server started`);
-    } catch { /* not there */ }
-  }
+  // The compiler can write here: a folder that is a link leads out of the project.
+  const entries = (dir: string): fs.Dirent[] => { try { const abs = path.join(gitDir, dir); return fs.lstatSync(abs).isDirectory() ? fs.readdirSync(abs, { withFileTypes: true }) : []; } catch { return []; } };
+  // Every ref has a lock of its own, and so have ORIG_HEAD (a merge) and the
+  // ref a fetch writes.
+  const locks = (dir: string, deep: boolean): string[] => entries(dir).flatMap((e) => {
+    const rel = path.posix.join(dir, e.name);
+    return e.isDirectory() ? (deep ? locks(rel, true) : []) : e.name.endsWith('.lock') ? [rel] : [];
+  });
+  const old = (f: string) => { try { return fs.lstatSync(path.join(gitDir, f)).ctimeMs < startedAt; } catch { return false; } };
+  const stale = [...locks('.', false), ...locks('refs', true), ...entries('worktrees').flatMap((t) => locks(`worktrees/${t.name}`, false))].filter(old);
+  if (!stale.length) { locksDropped.add(id); return null; } // whatever comes later is not from before the start
+  return gitAtWork(id).then((busy) => {
+    if (busy !== false) return;
+    for (const f of stale.filter(old)) {
+      try {
+        fs.rmSync(path.join(gitDir, f));
+        console.warn(`[git] ${id}: removed ${f}, left from before this server started`);
+      } catch { /* gone meanwhile */ }
+    }
+    locksDropped.add(id);
+  });
 }
 
 /** Runs a git operation that rewrites files of a branch, with the repo lock
@@ -1773,7 +1816,7 @@ function fetchStatus(id: string, remoteBranch: string, tokenUrl: string, maxAgeM
   const key = `${id}\0${remoteBranch}\0${tokenUrl}`;
   let f = statusFetches.get(key);
   if (!f || Date.now() - f.at > maxAgeMs) {
-    const fetch = () => remoteFetch(id, tokenUrl, ['--no-write-fetch-head', tokenUrl, `+refs/heads/${remoteBranch}:${statusRef(remoteBranch)}`]);
+    const fetch = async () => { await dropStaleLocks(id); return remoteFetch(id, tokenUrl, ['--no-write-fetch-head', tokenUrl, `+refs/heads/${remoteBranch}:${statusRef(remoteBranch)}`]); };
     // Another fetch may move the ref under this one, which then refuses to.
     f = { at: Date.now(), done: fetch().catch((err) => { if (/cannot lock ref|unable to update local ref/i.test(String(err?.message))) return fetch(); throw err; }) };
     const mine = f;
@@ -2004,23 +2047,54 @@ export async function fastForwardHeld(id: string, target: string, changed: strin
 /**
  * Undo a fast-forward from `from` to `target` that git was killed in: main has
  * not moved, but some of its files are the new version, are gone or are half
- * written, and the next save would commit that as somebody's edit. Only right
- * while nothing else has written to the checkout since. False when main moved,
- * which git does last: then the files are all there.
+ * written, and the next save would commit that as somebody's edit. A file that
+ * is none of these was written since, and stays, as does whatever lies where an
+ * old file would have to go back. False when main moved, which git does last:
+ * then the files are all there.
  */
 export async function undoFastForwardHeld(id: string, from: string, target: string): Promise<boolean> {
   if ((await branchHead(id, 'main')) !== from) return false;
   const dir = repoDir(id);
-  const list = async (...args: string[]) => (await gitPlumb(dir, ['diff', '--name-only', '--no-renames', '-z', ...args])).split('\0').filter(Boolean);
-  const theirs = new Set((await list(from, target)).filter((p) => !OUTPUT_RE.test(p)));
-  const added = (await list('--diff-filter=A', from, target)).filter((p) => theirs.has(p));
-  // They were not here before: git refuses to start over a file it does not know.
-  for (const p of added) await fs.promises.rm(safeJoin(dir, p), { force: true }).catch((err) => { if (err.code !== 'ENOTDIR' && err.code !== 'EISDIR' && err.code !== 'ERR_FS_EISDIR') throw err; });
-  const paths = [...theirs].join('\0');
-  if (paths) await gitPlumb(dir, ['--literal-pathspecs', 'reset', '-q', from, '--pathspec-from-file=-', '--pathspec-file-nul'], { input: paths });
-  const broken = (await list(from)).filter((p) => theirs.has(p));
+  const theirs = (await changedBetween(id, from, target)).filter((p) => !OUTPUT_RE.test(p));
+  const blobs = async (commit: string) => new Map((await gitPlumb(dir, ['ls-tree', '-r', '-z', commit])).split('\0').filter(Boolean).map((l) => [l.slice(l.indexOf('\t') + 1), l.split(/[ \t]/, 3)[2]]));
+  const [before, after] = await Promise.all([blobs(from), blobs(target)]);
+  const isFile = (p: string) => { try { return fs.lstatSync(safeJoin(dir, p)).isFile(); } catch { return false; } };
+  const present = theirs.filter((p) => isFile(p) && !p.includes('\n')); // hash-object reads a name per line
+  const hashes = present.length ? (await gitPlumb(dir, ['hash-object', '--stdin-paths'], { input: `${present.join('\n')}\n` })).trim().split('\n') : [];
+  if (hashes.length !== present.length) throw new Error('git did not say what the files hold');
+  const onDisk = new Map(present.map((p, i) => [p, hashes[i]]));
+  const undo: string[] = [];
+  for (const p of theirs) {
+    const now = onDisk.get(p);
+    if (now === before.get(p)) continue;
+    if (now && now !== after.get(p) && !(after.has(p) && (await blobAsWritten(dir, `${target}:${p}`)).subarray(0, fs.statSync(safeJoin(dir, p)).size).equals(fs.readFileSync(safeJoin(dir, p))))) {
+      console.warn(`[sync] ${id}: ${p} was changed since the pull that was stopped, so it stays as it is`);
+      continue;
+    }
+    undo.push(p);
+  }
+  for (const p of undo) if (!before.has(p) && onDisk.has(p)) await fs.promises.rm(safeJoin(dir, p), { force: true });
+  const stat = (p: string) => { try { return fs.lstatSync(path.join(dir, p)); } catch { return null; } };
+  const holdsFiles = (p: string): boolean => fs.readdirSync(path.join(dir, p), { withFileTypes: true }).some((e) => !e.isDirectory() || holdsFiles(`${p}/${e.name}`));
+  /** `checkout -f` would remove what is in the way of `p`, folders with all they hold. */
+  const inTheWay = (p: string): boolean => {
+    for (let i = p.indexOf('/'); i > 0; i = p.indexOf('/', i + 1)) { const s = stat(p.slice(0, i)); if (s && !s.isDirectory()) return true; }
+    const s = stat(p);
+    return !!s && (s.isDirectory() ? holdsFiles(p) : !onDisk.has(p));
+  };
+  const list = theirs.join('\0');
+  if (list) await gitPlumb(dir, ['--literal-pathspecs', 'reset', '-q', from, '--pathspec-from-file=-', '--pathspec-file-nul'], { input: list });
+  const broken = undo.filter((p) => before.has(p) && !inTheWay(p));
   if (broken.length) await gitPlumb(dir, ['-c', 'core.symlinks=false', '--literal-pathspecs', 'checkout', '-f', from, '--pathspec-from-file=-', '--pathspec-file-nul'], { input: broken.join('\0') });
   return true;
+}
+
+/** A blob as a checkout writes it, line endings included. */
+function blobAsWritten(dir: string, object: string): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    try { assertGitSafe(dir); } catch (err) { reject(err); return; }
+    execFile('git', [...gitHardeningArgs(), 'cat-file', '--filters', object], { cwd: dir, encoding: 'buffer', maxBuffer: 256 * 1024 * 1024 }, (err, out) => (err ? reject(err) : resolve(out)));
+  });
 }
 
 /** As git words it; History recognises a merge by it. */

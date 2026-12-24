@@ -1,6 +1,7 @@
 import * as store from './store.js';
 import * as gitops from './gitops.js';
-import { getProvider, linkInstance, resolveConnectionSource, tokenRefused, type ConnectionSource, type RemoteConnection, type RemoteProvider } from './remotes.js';
+import { getProvider, linkInstance, tokenRefused, type ConnectionSource, type RemoteConnection, type RemoteProvider } from './remotes.js';
+import { isLinked, unattendedRemote } from './remotesync.js';
 import { explainGitFailure } from './sync-errors.js';
 import type { RemoteLink } from './db/types.js';
 
@@ -79,9 +80,9 @@ async function pushOnce(id: string): Promise<'pushed' | 'skipped' | 'off'> {
   if (!link || meta.autopush !== true || meta.deletedAt) return 'off';
   const provider = getProvider(link.provider);
   if (!provider) return 'off';
-  const resolved = await resolveConnectionSource(link, link.connectedBy, { allowService: true, projectId: id });
-  if (!resolved) throw new AutopushError(`The ${provider.label} account that linked this project can no longer push it. Add a token for this project in Git access.`);
-  const { conn, source } = resolved;
+  const l = await unattendedRemote(meta, 'push');
+  if (!isLinked(l)) throw new AutopushError(l.error);
+  const { conn, source } = l;
   const head = await gitops.headCommit(id).catch(() => null);
   const s = stateOf(id);
   if (head && s.lastPushed === head) return 'skipped';

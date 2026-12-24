@@ -56,7 +56,9 @@ unaffected.
    claim while the project is open on it, so one node at a time pulls by
    itself. A new tab is noticed within 5 seconds, a person's own Pull does not
    ask for the claim, and why autopull paused is known only to the node that
-   looked), the bib/label index caches,
+   looked), the lock files a killed git left (a node that starts removes those
+   from before its start unless a git runs in the project, and it cannot see a
+   git of another node), the bib/label index caches,
    and `compileChain` (serializes latexmk per branch; with two nodes sharing
    one volume that serialization is gone and aux-file corruption becomes
    reachable; deleting a project forever or deleting a branch waits only for

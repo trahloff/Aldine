@@ -64,6 +64,7 @@ export async function finishPulls(alone: (id: string, run: () => Promise<void>) 
     try {
       if (PROJECT_ID_RE.test(id) && fs.existsSync(branchDir(id, 'main'))) {
         await alone(id, async () => {
+          if (!(await gitops.gitSettled(id, 10_000))) throw new Error('its git is still running');
           const { from, target } = JSON.parse(fs.readFileSync(file, 'utf8'));
           if (await gitops.withRepoLock(id, () => gitops.undoFastForwardHeld(id, from, target))) console.log(`[sync] ${id}: took back a pull the server was stopped in; the next one brings it in`);
           fs.rmSync(file, { force: true });

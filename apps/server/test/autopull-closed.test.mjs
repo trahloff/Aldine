@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
+import crypto from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as Y from 'yjs';
@@ -53,7 +54,8 @@ if (!child) {
   fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh
 echo "$*" >> '${trace}'
 case "$*" in *"merge --ff-only"*) if [ -f '${slow}' ]; then
-  printf 'HALF' > main.tex; printf 'HALF' > new.tex; mv gone.tex .git/gone.away 2>/dev/null; : > .git/index.lock
+  for to; do :; done
+  '${real}' show "$to:main.tex" | head -c 4 > main.tex; '${real}' show "$to:new.tex" | head -c 2 > new.tex; mv gone.tex .git/gone.away 2>/dev/null; : > .git/index.lock
   sleep "$(cat '${slow}')"
   kill -0 $PPID 2>/dev/null || exit 1
   '${real}' show main:main.tex > main.tex; mv new.tex .git/new.away; mv .git/gone.away gone.tex 2>/dev/null; mv .git/index.lock .git/lock.away
@@ -76,7 +78,7 @@ const activity = await import('../src/activity.ts');
 const pull = await import('../src/pull.ts');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const until = async (fn, ms = 60_000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await sleep(20); } return !!(await fn()); };
+const until = async (fn, ms = 60_000) => { const end = Date.now() + ms; while (Date.now() < end) { try { if (await fn()) return true; } catch { /* git is replacing the file */ } await sleep(20); } return !!(await fn()); };
 
 if (child) {
   void autopull.closedTick();
@@ -263,6 +265,14 @@ for (const manualCommits of [false, true]) {
   check(r.autopull === true && /changed the same lines in main\.tex/.test(r.autopullPaused?.reason), `an assistant is told (${JSON.stringify(r)})`);
   const s = (await p.api('GET', 'remote/status')).json();
   eq([s.behind, s.autopull.paused?.reason, s.autopullClosed], [1, 'conflict', true], 'and who opens the project gets the notice at once');
+  // the host is away for a while, and then a person comes: the conflict is not forgotten
+  const { cloneUrl } = (await store.readMeta(p.id)).remote;
+  const at = (url) => store.updateMeta(p.id, (m) => ({ ...m, remote: { ...m.remote, cloneUrl: url } }));
+  await at(`${process.env.GITHUB_URL}/owner/down-conflict.git`);
+  check(await until(() => autopull.autopullPause(p.id)?.code === 'unreachable'), 'the outage is noted');
+  await at(cloneUrl);
+  autopull.autopullStatus(p.id);
+  check(await until(() => autopull.autopullPause(p.id)?.reason === 'conflict'), 'and the conflict is told again after it');
   // settled on the host: it goes on by itself
   git(p.clone, 'reset', '-q', '--hard', 'HEAD~1'); git(p.clone, 'push', '-qf', 'origin', 'main');
   p.push({ 'b.tex': append('SETTLED', 3) });
@@ -277,7 +287,7 @@ for (const manualCommits of [false, true]) {
   const old = await tab(p, 'gone.tex'); await old.close();
   p.push({ 'main.tex': append('PUSHED', 20), 'new.tex': 'New.\n', 'gone.tex': () => null });
   fs.writeFileSync(slow, '1');
-  check(await until(() => p.disk('main.tex') === 'HALF'), 'git is in the middle of it');
+  check(await until(() => p.disk('main.tex')?.length === 4), 'git is in the middle of it');
   const writing = tool('edit_file', { project: p.id, path: 'main.tex', edits: [{ quote: 'Line 1 of the paper.', replacement: 'Line 1 by an assistant.' }], message: 'Say who' });
   const a = await tab(p, 'main.tex');
   a.type(0, 'TYPED ');
@@ -285,7 +295,7 @@ for (const manualCommits of [false, true]) {
   const w = await writing;
   check(!w.error, `the write goes through (${JSON.stringify(w).slice(0, 200)})`);
   check(await until(() => p.disk('main.tex').startsWith('TYPED')), 'typing is stored');
-  eq(['PUSHED', 'TYPED', 'by an assistant', 'HALF'].map((m) => count(a.read(), m)), [1, 1, 1, 0], 'the document has all three once');
+  eq(['PUSHED', 'TYPED', 'by an assistant'].map((m) => count(a.read(), m)), [1, 1, 1], 'the document has all three once');
   eq(p.disk('main.tex'), a.read(), 'and so has the file');
   eq([p.disk('new.tex'), p.disk('gone.tex')], ['New.\n', null], 'new and deleted files too');
   await a.close(); await done(p);
@@ -327,23 +337,68 @@ for (const manualCommits of [false, true]) {
   fs.writeFileSync(slow, '3');
   const server = spawn(process.execPath, ['--import', 'tsx', fileURLToPath(import.meta.url)], { env: { ...process.env, STOP_CHILD: JSON.stringify({ tmp }) }, stdio: ['ignore', 'inherit', 'inherit'] });
   const ended = new Promise((r) => server.on('exit', r));
-  check(await until(() => p.disk('main.tex') === 'HALF' && p.disk('new.tex') === 'HALF'), 'git is in the middle of it');
+  check(await until(() => p.disk('main.tex')?.length === 4 && p.disk('new.tex') === 'Ne'), 'git is in the middle of it');
   server.kill('SIGKILL'); await ended;
   fs.renameSync(slow, `${slow}-off`);
   await sleep(3500); // its git, an orphan, ends as well
   check(fs.readdirSync(path.join(tmp, 'meta', 'running-pulls')).length === 1, 'the pull is noted');
+  fs.writeFileSync(path.join(p.work, '.git', 'ORIG_HEAD.lock'), '');
+  await sleep(20);
   gitops._setStartedAt(Date.now()); // the locks are from before this start
   await pull.finishPulls();
   eq([p.disk('main.tex'), p.disk('new.tex'), p.disk('gone.tex')], [`MINE ${paper}`, null, 'Going.\n'], 'the next start has the files as before the pull');
   check(p.disk('b.tex').includes('UNSAVED'), 'and leaves edits elsewhere alone');
+  check(!fs.existsSync(path.join(p.work, '.git', 'ORIG_HEAD.lock')), 'no lock of the killed git is left, whichever it held');
   eq(fs.readdirSync(path.join(tmp, 'meta', 'running-pulls')), [], 'once');
   const again = setInterval(() => autopull.closedTick(), 25);
   check(await until(() => p.disk('main.tex').includes('PUSHED')), 'then the pull comes');
   clearInterval(again);
   await saved(p);
   eq([p.disk('main.tex'), p.disk('new.tex'), p.disk('gone.tex')], [append('PUSHED', 20)(`MINE ${paper}`), 'New.\n', null], 'with everything once');
-  check(!git(p.work, 'log', '-p', '--format=%s', 'main').includes('HALF'), 'and no half file in the history');
+  check(git(p.work, 'log', '--format=%H', 'main').trim().split('\n').every((h) => git(p.work, 'show', `${h}:main.tex`).length > 100), 'and no half file in the history');
   await done(p);
+}
+
+// ---- a pull noted long ago: what was written since stays ----
+{
+  const p = await linked({ 'main.tex': paper, 'b.tex': paper }, { manualCommits: true, autopull: false });
+  p.push({ 'main.tex': append('PUSHED', 20), 'b.tex': append('PUSHED', 3), 'new.tex': 'New.\n' });
+  const { tip, head } = await gitops.pollRemote(p.id, 'main', `file://${p.bare}`);
+  fs.writeFileSync(path.join(tmp, 'meta', 'running-pulls', `${p.id}.json`), JSON.stringify({ from: head, target: tip }));
+  fs.writeFileSync(path.join(p.work, 'main.tex'), append('WRITTEN SINCE', 2)(paper));
+  fs.writeFileSync(path.join(p.work, 'new.tex'), 'Mine.\n');
+  fs.writeFileSync(path.join(p.work, 'b.tex'), append('PUSHED', 3)(paper));
+  await pull.finishPulls();
+  eq([p.disk('main.tex'), p.disk('new.tex'), p.disk('b.tex')], [append('WRITTEN SINCE', 2)(paper), 'Mine.\n', paper], 'only what the pull wrote is taken back');
+}
+{
+  const p = await linked({ 'main.tex': paper, 'part': 'A file.\n' }, { autopull: false });
+  p.push({ 'part': () => null });
+  fs.mkdirSync(path.join(p.clone, 'part')); fs.writeFileSync(path.join(p.clone, 'part', 'in.tex'), 'In.\n');
+  git(p.clone, 'add', '-A'); git(p.clone, 'commit', '-qm', 'a folder now'); git(p.clone, 'push', '-q', 'origin', 'main');
+  const { tip, head } = await gitops.pollRemote(p.id, 'main', `file://${p.bare}`);
+  fs.rmSync(path.join(p.work, 'part')); fs.mkdirSync(path.join(p.work, 'part'));
+  fs.writeFileSync(path.join(p.work, 'part', 'in.tex'), 'In.\n'); fs.writeFileSync(path.join(p.work, 'part', 'mine.tex'), 'Mine.\n');
+  await gitops.withRepoLock(p.id, () => gitops.undoFastForwardHeld(p.id, head, tip));
+  eq([p.disk('part/in.tex'), p.disk('part/mine.tex')], [null, 'Mine.\n'], 'a folder with a file of somebody in it is not replaced by the old file');
+}
+
+// ---- locks from before the start: gone, unless a git is at work ----
+{
+  const p = await linked({ 'main.tex': paper }, { autopull: false });
+  const ref = path.join('refs', 'aldine', `status-${crypto.createHash('sha1').update('main').digest('hex').slice(0, 16)}`);
+  await gitops.pollRemote(p.id, 'main', `file://${p.bare}`);
+  const locks = [`${ref}.lock`, 'ORIG_HEAD.lock'].map((f) => path.join(p.work, '.git', f));
+  for (const f of locks) fs.writeFileSync(f, '');
+  p.push({ 'main.tex': append('PUSHED', 3) });
+  await sleep(20); gitops._setStartedAt(Date.now());
+  const theirs = spawn('git', ['hash-object', '--stdin'], { cwd: p.work, stdio: ['pipe', 'ignore', 'ignore'] });
+  const ended = new Promise((r) => theirs.on('exit', r));
+  await sleep(500);
+  const look = () => gitops.pollRemote(p.id, 'main', `file://${p.bare}`).then((r) => r.behind, () => 'failed');
+  eq([await look(), locks.map((f) => fs.existsSync(f))], ['failed', [true, true]], 'while a git runs in the project, its locks stay');
+  theirs.stdin.end(); await ended;
+  eq([await look(), locks.map((f) => fs.existsSync(f))], [1, [false, false]], 'after it they go, before the first fetch');
 }
 const timer2 = setInterval(() => autopull.closedTick(), 25);
 
@@ -439,6 +494,53 @@ const timer2 = setInterval(() => autopull.closedTick(), 25);
   await done(o);
 }
 
+// ---- nor does it serve autopush, or another member's Pull ----
+{
+  const mail = 'left@example.com';
+  const left = await auth.register(mail, 'password123', 'Left'), mate = await auth.register('mate@example.com', 'password123', 'Mate');
+  for (const u of [left, mate]) await db().setEmailPending(u.id, null);
+  await remotes.setConnection(left.id, 'github', { token: 'left-token', login: 'left' });
+  const as = `${auth.COOKIE}=${await auth.createSession(mate.id)}`;
+  const share = (...collaborators) => ({ mode: 'private', collaborators: ['mate@example.com', ...collaborators], links: [] });
+  const p = await linked({ 'main.tex': paper }, { autopull: false, autopush: true, share: share(mail) });
+  const by = (id) => store.updateMeta(p.id, (m) => ({ ...m, remote: { ...m.remote, connectedBy: id } }));
+  const call = async (method, tail) => { const r = await app.inject({ method, url: `/api/projects/${p.id}/remote/${tail}`, headers: { cookie: as }, payload: method === 'POST' ? {} : undefined }); return { status: r.statusCode, ...r.json() }; };
+  const edit = async (mark) => { const a = await tab(p, 'main.tex'); a.type(0, mark); await a.close(); };
+  const host = () => git(p.bare, 'show', 'main:main.tex');
+  await by(left.id);
+  await edit('ONE ');
+  check(await until(() => host().includes('ONE')), 'a member who linked it: autopush uses their account');
+  eq([(await call('GET', 'access')).source, (await call('POST', 'pull')).status], ['linker', 200], 'and so does the Pull of a member without one');
+
+  await store.updateMeta(p.id, (m) => ({ ...m, share: share() }));
+  await edit('TWO ');
+  const failure = async () => (await store.readMeta(p.id)).autopushFailure?.message;
+  check(await until(async () => /no longer has access.*Git access/.test(await failure())), `removed: autopush says why it stopped (${await failure()})`);
+  check(!host().includes('TWO'), 'and pushes nothing');
+  for (const what of ['pull', 'push']) {
+    const r = await call('POST', what);
+    check(r.status === 400 && r.code === 'no-connection' && /no longer has access.*Connect GitHub to sync/.test(r.error), `${what} says so too (${JSON.stringify(r)})`);
+  }
+  eq((await call('GET', 'access')).source, null, 'Git access names no account');
+  await remotes.setConnection(mate.id, 'github', { token: 'mate-token', login: 'mate' });
+  eq([(await call('GET', 'access')).source, (await call('POST', 'push')).status], ['own', 200], 'with an account of their own they can sync');
+  await remotes.disconnect(mate.id, 'github');
+
+  // ---- linked before sign-in was switched on, claimed since ----
+  await remotes.setConnection('local', 'github', { token: 'server-token', login: 'server' });
+  await by('local');
+  await edit('THREE ');
+  check(await until(() => host().includes('THREE')), 'a link from before sign-in: autopush goes on');
+  eq((await call('POST', 'pull')).status, 200, 'and so does Pull');
+  await store.updateMeta(p.id, (m) => ({ ...m, autopull: true }));
+  p.push({ 'main.tex': append('PUSHED', 9) });
+  check(await until(() => p.disk('main.tex').includes('PUSHED')), 'and autopull');
+  await remotes.disconnect('local', 'github');
+  check(await until(() => autopull.autopullPause(p.id)?.code === 'no-connection'), 'without that connection it pauses');
+  check(/^The account that linked this project can no longer pull it/.test(autopull.autopullPause(p.id).message), 'and does not speak of a person who left');
+  await done(p);
+}
+
 // ---- a pull with nobody there pushes nothing; a person's own edit is still pushed ----
 {
   const p = await linked({ 'main.tex': paper, 'b.tex': paper }, { autopush: true });
@@ -468,6 +570,19 @@ const timer2 = setInterval(() => autopull.closedTick(), 25);
   clearInterval(keep);
   check(await until(() => git(p.bare, 'show', 'main:b.tex').includes('LAST')), 'so the edit is pushed');
   check(await until(() => p.disk('main.tex').includes('LATER')), 'and the pull comes');
+
+  // it comes soon after, not a whole interval later
+  const again = setInterval(() => collab.scheduleCommit(p.id, 'main'), 20);
+  collab.scheduleCommit(p.id, 'main');
+  process.env.AUTOPULL_CLOSED_MS = '12000';
+  p.push({ 'main.tex': append('SOON', 18) });
+  const ran = watch();
+  check(await until(() => ran().some((l) => l.includes(' fetch '))), 'a look finds the news while a save is to come');
+  await sleep(300);
+  const free = Date.now(); clearInterval(again);
+  check(await until(() => p.disk('main.tex').includes('SOON')), 'the pull comes');
+  check(Date.now() - free < 7000, `long before the next regular look (${Date.now() - free} ms of 9000 to 15000)`);
+  process.env.AUTOPULL_CLOSED_MS = String(EVERY);
   await done(p);
 }
 

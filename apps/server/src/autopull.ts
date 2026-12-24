@@ -79,15 +79,19 @@ interface State extends AutopullState {
   stopped: boolean;
   /** The last look failed on the host, not on the project: `down` says when to ask again. */
   outage: boolean;
+  /** The last look made way for an autosave. */
+  deferred: boolean;
 }
 const states = new Map<string, State>();
 
 function stateOf(id: string): State {
   let s = states.get(id);
-  if (!s) { s = { lastAt: 0, inViewAt: Date.now(), failures: 0, running: null, pulled: null, paused: null, conflict: null, open: false, away: false, nextAt: 0, tip: '', stuck: '', stopped: false, outage: false }; states.set(id, s); }
+  if (!s) { s = { lastAt: 0, inViewAt: Date.now(), failures: 0, running: null, pulled: null, paused: null, conflict: null, open: false, away: false, nextAt: 0, tip: '', stuck: '', stopped: false, outage: false, deferred: false }; states.set(id, s); }
   return s;
 }
 
+/** After making way for an autosave, which is done within seconds. */
+const DEFERRED_MS = 60_000;
 /** Failures only the owner or the host's administrator can end. */
 const REFUSED = new Set(['no-connection', 'token-invalid', 'no-access', 'repo-missing']);
 /** Host failures that say nothing about the project. */
@@ -272,6 +276,7 @@ export const pullNow = (id: string): Promise<boolean> => look(id, false);
 function look(id: string, unasked: boolean): Promise<boolean> {
   const s = stateOf(id);
   if (unasked && !s.running) s.away = true;
+  if (!s.running) s.deferred = false;
   s.running ??= claim(id).then((mine) => mine && examine(id, s, unasked)).catch((err) => {
     console.warn(`[autopull] ${id}: ${String((err as Error)?.message).slice(0, 300)}`);
     return false;
@@ -279,7 +284,7 @@ function look(id: string, unasked: boolean): Promise<boolean> {
     if (!s.open || states.get(id) !== s) release(id);
     s.running = null;
     s.lastAt = Date.now();
-    s.nextAt = s.lastAt + backedOff(closedMs() * (closed.get(id)?.quiet ? QUIET_TIMES : 1), s.outage ? 0 : s.failures);
+    s.nextAt = s.lastAt + (s.deferred ? jittered(Math.min(DEFERRED_MS, closedMs() / 4)) : backedOff(closedMs() * (closed.get(id)?.quiet ? QUIET_TIMES : 1), s.outage ? 0 : s.failures));
   });
   return s.running;
 }
@@ -287,6 +292,7 @@ function look(id: string, unasked: boolean): Promise<boolean> {
 async function examine(id: string, s: State, unasked: boolean): Promise<boolean> {
   const before = s.paused?.id;
   const pause: Pause = (reason, message, about) => {
+    if (reason === 'failed') { s.conflict = null; s.stuck = ''; } // this replaces their notice: they are found and told again
     const since = s.paused?.reason === reason ? s.paused.since : new Date().toISOString();
     s.paused = { id: `${reason}:${reason === 'failed' ? since : about}`, since, reason, message, ...(reason === 'failed' ? { code: about } : {}) };
     return false;
@@ -318,7 +324,7 @@ async function attempt(id: string, s: State, pause: Pause, unasked: boolean): Pr
   };
   const meta = await wanted();
   if (!meta) { s.paused = null; return false; }
-  const l = await unattendedRemote(meta);
+  const l = await unattendedRemote(meta, 'pull');
   if (!isLinked(l)) {
     s.failures += 1;
     s.stopped = true;
@@ -354,7 +360,7 @@ async function attempt(id: string, s: State, pause: Pause, unasked: boolean): Pr
   const heads = `${now.head}:${now.tip}`;
   if (s.conflict === heads) return false;
   // Committed here, those edits would miss the autopush that follows an autosave.
-  const deferred = () => unasked && autosavePending(id, 'main');
+  const deferred = () => { if (unasked && autosavePending(id, 'main')) s.deferred = true; return s.deferred; };
   if (deferred()) return false;
   // What nobody is there to see leaves the server with the next person's commit.
   const push = () => !unasked || openProjects('main').has(id);
@@ -374,6 +380,7 @@ async function attempt(id: string, s: State, pause: Pause, unasked: boolean): Pr
     },
   }); }
   catch (err) { return known(err); }
+  if (s.deferred && r.kind === 'current') return false;
   if (r.kind === 'conflict' || r.kind === 'uncommitted') s.stuck = `${await gitops.branchHead(id, 'main')}:${now.tip}`;
   if (r.kind === 'conflict') {
     s.conflict = s.stuck;

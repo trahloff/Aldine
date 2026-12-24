@@ -249,32 +249,45 @@ export class PgStore implements DataStore {
   // ---- which server works on a project by itself ----
   // Session locks on a connection of their own, outside the pool: Postgres
   // drops them when this server dies, and a lost connection loses them all.
-  private claims: { client: any; ready: Promise<void>; held: Set<string> } | null = null;
+  private claims: { client: any; ready: Promise<void>; held: Set<string>; last: Promise<unknown> } | null = null;
   private claimConnection() {
     if (this.claims) return this.claims;
-    const client = new this.Client({ connectionString: this.connectionString });
-    const mine = { client, ready: client.connect() as Promise<void>, held: new Set<string>() };
+    // It is idle for minutes at a time: one the network forgot must fail, not wait for ever.
+    const client = new this.Client({ connectionString: this.connectionString, keepAlive: true, connectionTimeoutMillis: 10_000, query_timeout: 10_000 });
+    const mine = { client, ready: client.connect() as Promise<void>, held: new Set<string>(), last: Promise.resolve() as Promise<unknown> };
     const lost = () => { if (this.claims === mine) this.claims = null; };
     client.on('error', lost);
     client.on('end', lost);
     mine.ready.catch(lost);
     return (this.claims = mine);
   }
+  /** One question at a time. After a failure nobody knows what the connection holds, so it goes, and all its claims with it. */
+  private askClaims(c: NonNullable<PgStore['claims']>, sql: string, id: string): Promise<any> {
+    const run = c.last.catch(() => {}).then(() => c.ready).then(() => {
+      if (this.claims !== c) throw new Error('the connection for claims was lost');
+      return c.client.query(sql, [id]);
+    });
+    c.last = run;
+    return run.catch((err: Error) => {
+      if (this.claims === c) this.claims = null;
+      c.client.connection?.stream?.destroy();
+      throw err;
+    });
+  }
   async claimProject(id: string): Promise<boolean> {
     const c = this.claimConnection();
     if (c.held.has(id)) return true;
-    await c.ready;
-    const { rows } = await c.client.query(`SELECT pg_try_advisory_lock(hashtextextended('aldine-project:' || $1, 0)) AS got`, [id]);
+    const { rows } = await this.askClaims(c, `SELECT pg_try_advisory_lock(hashtextextended('aldine-project:' || $1, 0)) AS got`, id);
     if (!rows[0].got || this.claims !== c) return false;
     // Asked twice at once: the lock counts, and one release has to end it.
-    if (c.held.has(id)) await c.client.query(`SELECT pg_advisory_unlock(hashtextextended('aldine-project:' || $1, 0))`, [id]);
+    if (c.held.has(id)) await this.askClaims(c, `SELECT pg_advisory_unlock(hashtextextended('aldine-project:' || $1, 0))`, id);
     c.held.add(id);
     return true;
   }
   async releaseProject(id: string): Promise<void> {
     const c = this.claims;
     if (!c?.held.delete(id)) return;
-    await c.client.query(`SELECT pg_advisory_unlock(hashtextextended('aldine-project:' || $1, 0))`, [id]);
+    await this.askClaims(c, `SELECT pg_advisory_unlock(hashtextextended('aldine-project:' || $1, 0))`, id);
   }
 
   // ---- users ----

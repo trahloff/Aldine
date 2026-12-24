@@ -4701,7 +4701,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const meta = await requireMember(req, reply, 'see how this project syncs'); if (!meta) return;
     const link = store.remoteLink(meta);
     if (!link) return reply.code(400).send({ error: 'This project is not linked to a remote repository' });
-    const resolved = await remotes.resolveConnectionSource(link, remoteUserId(req), { allowService: true, projectId: meta.id });
+    const resolved = await remotes.resolveConnectionSource(await remotesync.lendingLink(meta, link), remoteUserId(req), { allowService: true, projectId: meta.id });
     const project = await remotes.getProjectConnection(meta.id, link.provider);
     return {
       provider: link.provider,
