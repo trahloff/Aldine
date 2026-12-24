@@ -40,12 +40,15 @@ for (const [what, marked, ...others] of [
   ['an accent of its own', 'Go\u0308rlitz', 'Görlitz'],
   ['capitals', 'RESULTS', 'Results'],
   ['a deleted word that touches the new one', 'kilnoven', OLD, NEW],
+  ['a short one set again', 'the RFRF/baseband', 'the RF/baseband'],
+  ['short ones in capitals', 'an RFIF chain', 'an RF chain', 'an IF chain'],
   ['numbers, missing references and formulas', '12.7 [?] ?? xβ z2 (b)', 'x'],
   ['a note letter before its text', 'bhttps://example.org', 'ahttps://example.org'],
   ['a note letter after a word', 'the kilna was', 'the kiln was'],
   ['letters set apart in the version', 'thermocouple', 'thermo couple'],
   ['the rest of a word on another line', 'thermo\ncouple grid', 'thermocouple grid'],
 ]) eq(unknown(marked, ...others), [], what);
+eq(unknown('some onto', 'me so to on'), [[1, 'some', 'onto']], 'two short words do not make a third');
 eq(unknown('A \u4e00\u4e8c\u4e09\u4e00\u4e8c\u4e09\u4e00\u4e8c\u4e09 kiln', 'kiln'), undefined, 'a script without blanks is not judged');
 eq(unknown(Array.from({ length: 30 }, (_, n) => `zq${'abcdefghij'[n % 10]}x${'klm'[n % 3]}`).join(' '), 'Other words entirely'), undefined, 'text that means nothing is not judged');
 

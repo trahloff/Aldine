@@ -108,6 +108,8 @@ export function unknownWords(marked: string[], others: string[][]): UnknownWords
       if (w.length < MIN) continue;
       checked++;
       if (explain(w, false)) continue;
+      // two letters are enough where the spelling shows the seam: RF deleted and set again, RFRF, or a new word begins with a capital
+      if (splits(m[0], (a, b) => a.length > 1 && b.length > 1 && (plain(a) === plain(b) || /^\p{Lu}+$/u.test(a + b) || (/\p{Ll}$/u.test(a) && /^\p{Lu}/u.test(b))) && has(plain(a)) && has(plain(b)))) continue;
       // the join may be wrong (well-known), or the rest of the word be on another line, column or page
       const i = m.index;
       const text = joined(shown);
