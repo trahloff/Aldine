@@ -202,17 +202,19 @@ export function createSinceWatch({ ask, mark, show, answered, now = Date.now }: 
      * The person opened this thread and has it in front of them as it is
      * here. With every new comment read and nothing else new, all is seen.
      * Not asked again for a thread that is older than the mark. Goes on after
-     * `stop`: leaving the page does not undo the reading.
+     * `stop`: leaving the page does not undo the reading. True when it did.
      */
-    async readThread(c: Pick<Comment, 'id' | 'createdAt' | 'replies' | 'decision'>): Promise<void> {
+    async readThread(c: Pick<Comment, 'id' | 'createdAt' | 'replies' | 'decision'>): Promise<boolean> {
       const shownAt = [c.createdAt, ...c.replies.map((r) => r.createdAt), ...(c.decision?.answer ? [c.decision.answer.at] : [])];
-      if (marked !== null && shownAt.every((at) => Date.parse(at) <= Date.parse(marked!))) return;
+      if (marked !== null && shownAt.every((at) => Date.parse(at) <= Date.parse(marked!))) return false;
       let s: SinceVisit;
-      try { s = await ask(); } catch { return; }
+      try { s = await ask(); } catch { return false; }
       for (const x of s.comments) if (x.id === c.id && shownAt.includes(x.at)) read.add(message(x));
       const total = s.commentCounts.comments + s.commentCounts.decisions;
-      if (s.first || s.state !== 'ok' || s.count || s.fileCount || !total || total > s.comments.length) return;
-      if (s.comments.every((x) => read.has(message(x)))) await markSeen(s);
+      if (s.first || s.state !== 'ok' || s.count || s.fileCount || !total || total > s.comments.length) return false;
+      if (!s.comments.every((x) => read.has(message(x)))) return false;
+      await markSeen(s);
+      return true;
     },
     /** Whether the line is up. */
     up: () => !!shown,

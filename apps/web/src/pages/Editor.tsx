@@ -28,7 +28,7 @@ import { useProjectPeople } from '../util/projectPeople';
 import { findPassage, placePassage, type Placed, type Spot } from '../util/pdfPassage';
 import BranchMenu from '../components/BranchMenu';
 import HistoryPanel from '../components/HistoryPanel';
-import ReviewPanel, { LOST } from '../components/ReviewPanel';
+import ReviewPanel, { LOST, partOnScreen } from '../components/ReviewPanel';
 import SearchPanel, { SearchFocus } from '../components/SearchPanel';
 import RunnerPanel, { RUNNER_FLAG } from '../components/RunnerPanel';
 import { JOIN_FLAG } from '../editor/visual/structure';
@@ -121,6 +121,8 @@ type CompileStatus = 'idle' | 'compiling' | 'ok' | 'error';
 type CompileState = { status: CompileStatus; result: CompileResult | null; wallMs?: number; startedAt?: number; trigger?: TypesetTrigger; outdated?: boolean | 'numbers'; requestError?: string };
 /** A typeset this long gets a Stop button; a quicker one would only flash it. */
 const STOP_AFTER_MS = 1000;
+/** A thread in front of the person for this long is read. */
+const READ_MS = 1000;
 const [ZOOM_MIN, ZOOM_MAX] = PDF_ZOOM_RANGE;
 /** Why the jumps, the zoom (buttons, keys, the phone's menu) and Download do
  *  nothing yet: their tooltip, and the one note a press gets. */
@@ -2224,13 +2226,19 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (authEnabled && user && !project?.readOnly) void showSince(true);
   }, [commentsLoad, files.length, filesFor]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A thread the person opened, its card in front of them, is read. A reply
-  // that arrives in it later is not, until they turn to it again.
+  // A thread the person opened, its card in front of them for a moment, is
+  // read: a caret on its way through the text opens none. A reply that
+  // arrives in it later is not, until they turn to it again.
   const { readThread } = sinceVisit;
   const cardsShown = tab === 'review' && !sidebarHidden;
   useEffect(() => {
     const c = activeComment && cardsShown ? comments.find((x) => x.id === activeComment.id) : undefined;
-    if (c && document.visibilityState === 'visible') void readThread(c);
+    if (!c) return;
+    const t = setTimeout(() => {
+      const seen = document.visibilityState === 'visible' ? partOnScreen(c) : null;
+      if (seen) void readThread(seen);
+    }, READ_MS);
+    return () => clearTimeout(t);
   }, [activeComment, cardsShown, readThread]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- an agent edit waiting on this person's typing ----

@@ -157,3 +157,42 @@ test('opening every new comment is reading them: the line and Home let go withou
     await expect(news).toHaveText(/^1 new comment in/);
   } finally { await end(); }
 });
+
+test('news that was not in front of the person stays: a passing caret, a filtered card', async ({ browser }) => {
+  test.slow();
+  const { ada, id, say, firstLook, home, end } = await setup(browser, 31);
+  const { page } = ada;
+  const news = page.getByTestId(`news-${id}`);
+  const line = page.getByTestId('since-line');
+  const click = (text: string) => page.locator('.cm-line', { hasText: text }).click({ position: { x: 40, y: 8 } });
+  try {
+    await firstLook();
+    const c = await say('Unread');
+    await page.reload();
+    await expect(line).toBeVisible();
+    await page.getByTestId('tab-review').click();
+    await expect(page.getByTestId(`comment-${c.id}`)).toBeVisible();
+    await click('Tides shape');
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(2500);
+    await expect(line).toBeVisible();
+    await page.getByTestId('review-filter').click();
+    await page.getByTestId('review-filter-mine').click();
+    await expect(page.getByTestId(`comment-${c.id}`)).toHaveCount(0);
+    await click('The harbour');
+    await page.waitForTimeout(2500);
+    await expect(line).toBeVisible();
+
+    // read, and gone before the server has answered: Home waits for it
+    await home();
+    await news.click();
+    await expect(page.getByTestId('since-comment')).toBeVisible();
+    await page.route(/since-visit\?/, async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.continue(); });
+    const asked = page.waitForRequest(/since-visit\?/);
+    await page.getByTestId('since-dialog').getByTestId('since-comment').click();
+    await asked;
+    await page.getByTestId('back-to-projects').click();
+    await expect(page.getByTestId(`open-${id}`)).toBeVisible();
+    await expect(news).toHaveCount(0);
+  } finally { await end(); }
+});

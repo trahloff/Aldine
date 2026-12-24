@@ -82,8 +82,10 @@ export function useSinceVisit(id: string, branch: string, on: boolean | null) {
     readThread: useCallback(async (c: Comment) => {
       const look = first.current;
       await look?.answer;
-      if (first.current === look) await watch.current?.readThread(c).catch(() => { /* still new the next time */ });
-    }, []),
+      const w = watch.current;
+      // Home waits for all of it, the question before the mark too
+      if (w && first.current === look) await noteMarking(id, w.readThread(c).then((stored) => ({ stored }))).catch(() => { /* still new the next time */ });
+    }, [id]),
     committed: useCallback(() => watch.current?.committed(), []),
     refresh: useCallback(async () => await watch.current?.refresh(), []),
     markLine: useCallback(async () => (await watch.current?.markLine()) ?? null, []),

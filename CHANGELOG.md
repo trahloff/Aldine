@@ -25,7 +25,7 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   mentions nobody is no longer missed. The line opens the paper on those
   comments. It counts what the line over the editor counts, on the branch the
   paper opens on, and goes when you press **Mark as seen**. It also goes once you have
-  opened every new comment and nothing else is new, which now takes the line
+  opened every new comment in one visit and nothing else is new, which now takes the line
   over the editor away too. Papers you have not opened yet show nothing. It
   needs accounts ([docs/SINCE_LAST_VISIT.md](docs/SINCE_LAST_VISIT.md#on-home)).
 - With accounts, the saves after a rename, an accepted suggestion, an added

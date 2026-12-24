@@ -140,6 +140,16 @@ function LeftReply({ draft, why, onDiscard }: { draft: ReplyDraft; why: string; 
   );
 }
 
+/** `c` as its card shows it, without the replies folded away; null when the card is not on screen. */
+export function partOnScreen(c: Comment): Comment | null {
+  const card = document.querySelector<HTMLElement>(`[data-comment-card="${CSS.escape(c.id)}"]`);
+  const list = card?.closest('.panel-list')?.getBoundingClientRect();
+  const at = card?.getBoundingClientRect();
+  if (!card || !list || !at?.height || at.bottom <= list.top || at.top >= list.bottom) return null;
+  const folded = Number(card.querySelector<HTMLElement>('.review__fold')?.dataset.folded ?? 0);
+  return folded ? { ...c, replies: c.replies.filter((r) => !r.answer).slice(folded) } : c;
+}
+
 export default function ReviewPanel({ projectId, comments, branch, branches, shown = true, load = 'ok', onRetry, activeFile, onReveal, onResolve, onDelete, onReply, onAccept, readOnly = false, readOnlyNote = 'Comments are off on this read-only showcase.', canDelete = () => true, canAccept = !readOnly, fileOrder = [], active = null, linked = null, people = [], meId, authorId = meId, onAssign, canDecide = false, onDecide }: Props) {
   // For me is kept per project by this browser, as the file tree's view is.
   const [chosen, setChosen] = useState(() => safeStorage.get(viewKey(projectId)) === 'mine');
@@ -212,7 +222,7 @@ export default function ReviewPanel({ projectId, comments, branch, branches, sho
   useEffect(() => {
     if (!active) return;
     listRef.current?.querySelector(`[data-comment-card="${CSS.escape(active.id)}"]`)?.scrollIntoView({ block: 'nearest' });
-  }, [active?.id, active?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [active?.id, active?.n, shown]); // eslint-disable-line react-hooks/exhaustive-deps
   // A link to a decision leads to its card: with the focus in the text, its passage selected, the next key would replace the passage.
   const linkedDecision = !!linked && comments.some((c) => c.id === linked && c.decision);
   useEffect(() => {
@@ -330,7 +340,7 @@ export default function ReviewPanel({ projectId, comments, branch, branches, sho
         ) : c.assignee && <span className="review__assignee" data-testid={`assignee-${c.id}`}><span aria-hidden="true">→ </span><span className="visually-hidden">Assigned to </span>{assigneeName(c)}</span>}
       </div>
       {fold > 0 && (
-        <button type="button" className="link-button review__fold" aria-expanded={all} data-testid={`replies-fold-${c.id}`}
+        <button type="button" className="link-button review__fold" data-folded={all ? 0 : fold} aria-expanded={all} data-testid={`replies-fold-${c.id}`}
           onClick={() => setUnfolded((u) => ({ ...u, [c.id]: !all }))}>
           {all ? 'Hide' : 'Show'} {fold} earlier {fold === 1 ? 'reply' : 'replies'}
         </button>

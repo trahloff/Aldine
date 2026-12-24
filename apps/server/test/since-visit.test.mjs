@@ -208,6 +208,13 @@ await seen(ada);
   eq((await agrees('on a branch', 'draft')).comments, 1, 'the draft\'s comment, not main\'s');
   await seen(ada, { branch: 'draft' }, H);
   eq(await news(ada), null, 'Mark as seen clears it');
+
+  await say(ben, 'On a showcase', { branch: 'draft' });
+  const { protectedProjects } = await import('../src/collab.ts');
+  protectedProjects.add(H);
+  eq(await news(ada), null, 'a read-only showcase has no line, here as over the editor');
+  protectedProjects.delete(H);
+  eq((await news(ada)).comments, 1, 'and it is back when the showcase ends');
 }
 
 // what Aldine writes itself comes last

@@ -57,6 +57,8 @@ function readForHome(projectId: string, now: number): Promise<ForHome> {
     outline: all.map((c) => ({ newest: newestIn(c), thread: withoutTexts(c) })),
   }));
   forHome.delete(projectId);
+  // in the order they were read: what is too old to be used goes
+  for (const [id, e] of forHome) { if (now - e.at < WAITING_TTL_MS) break; forHome.delete(id); }
   if (forHome.size >= HOME_CACHE_MAX) forHome.delete(forHome.keys().next().value!);
   forHome.set(projectId, { at: now, read });
   read.catch(() => { if (forHome.get(projectId)?.read === read) forHome.delete(projectId); });

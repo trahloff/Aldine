@@ -50,10 +50,11 @@ Up to there you have seen everything. The mark moves only when
 3. you review the assistant's edits, those commits are all that is new, and
    the review showed every one of them. Anything by a person, without a name
    or in a comment keeps the mark where it is; or
-4. new comments and decisions are all that is new, and you opened the thread
-   of each one in the Comments panel, from the list, from Home or by pressing
-   it in the text. Scrolling past a card is not opening it. A reply that
-   arrives later is new again.
+4. new comments and decisions are all that is new, and in one visit
+   you opened the thread of each one in the Comments panel, from the list, from Home or by pressing
+   it in the text. Scrolling past a card is not opening it, nor is a caret
+   passing through its text, and replies folded away do not count. A reply
+   that arrives later is new again.
 
 There is one notice for one thing. When an assistant's session ends while the
 line is up, the line takes its last edits in, and the notice "Assistant edited
