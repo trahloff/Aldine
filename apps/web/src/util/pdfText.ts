@@ -112,17 +112,20 @@ function listen() {
   // Where a mouse press began in the text. Chromium loses it for some presses,
   // most at the start of a line: the selection then stays empty however far the drag goes.
   let pressed: { node: Node; offset: number } | null = null;
+  let dragged = false; // a plain click keeps its caret
   document.addEventListener('pointerdown', (e) => {
     down = true;
+    dragged = false;
     pressed = e.pointerType === 'mouse' && e.button === 0 && !e.shiftKey ? caretAt(e) : null;
   }, { signal });
+  document.addEventListener('pointermove', () => { dragged = true; }, { signal, passive: true });
   document.addEventListener('pointerup', () => { down = false; resetAll(); }, { signal });
   window.addEventListener('blur', () => { down = false; resetAll(); }, { signal });
   document.addEventListener('keyup', () => { if (!down) resetAll(); }, { signal });
   document.addEventListener('selectionchange', () => {
     const sel = document.getSelection();
     if (!sel || !sel.rangeCount) { resetAll(); return; }
-    if (down && pressed?.node.isConnected && sel.isCollapsed && sel.focusNode && layerOf(sel.focusNode)
+    if (down && dragged && pressed?.node.isConnected && sel.isCollapsed && sel.focusNode && layerOf(sel.focusNode)
       && (sel.focusNode !== pressed.node || sel.focusOffset !== pressed.offset)) {
       sel.setBaseAndExtent(pressed.node, pressed.offset, sel.focusNode, sel.focusOffset);
     }
