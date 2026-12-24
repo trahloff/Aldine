@@ -670,7 +670,7 @@ export interface SubmissionExport extends SubmissionJob {
   pagesBefore: number | null;
   pagesAfter: number | null;
   /** Only when asked for a ZIP without folders. Not made: the ZIP has the project's folders. */
-  flat?: { made: boolean; renamed: Array<{ from: string; to: string }>; reason?: string; places?: Array<SourcePlace & { path: string }> };
+  flat?: { made: boolean; renamed: Array<{ from: string; to: string }>; reason?: string; places?: Array<SourcePlace & { path: string }>; mentions?: Array<SourcePlace & { path: string }> };
 }
 
 async function req<T>(url: string, init?: RequestInit): Promise<T> {

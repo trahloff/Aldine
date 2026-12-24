@@ -288,6 +288,42 @@ Tea is hot.\ownernote{SECRET cup} \ifdraftnotes SECRET pot\fi
     } finally { await cleanup(request, id); }
   });
 
+  test('long paths wrap inside the dialog on a phone, and places that may be harmless are not called wrong', async ({ page, request }) => {
+    const id = await createProject(request, 'Submission Long Paths');
+    try {
+      const long = `${'averylongfoldername'.repeat(5)}/plot.png`;
+      const place = { file: `${'chapters'.repeat(9)}/one.tex`, line: 3, command: '\\logo', path: long };
+      let flat: Record<string, unknown> = { made: false, renamed: [], reason: 'Without folders the PDF is not the same.', places: [], mentions: [place] };
+      await page.route(`**/api/projects/${id}/submission`, (r) => r.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify({
+        job: '0123456789abcdef', state: 'done', step: '', elapsedMs: 1, url: '/x', files: [long], omitted: [long], uncleaned: [long], imagesTooLarge: [], comments: 0, blocks: 0, notes: 0, imagesStripped: 0, imagesShrunk: 0, bbl: null, pagesBefore: 1, pagesAfter: 1, flat }) }));
+      await openProject(page, id);
+      await page.getByTestId('pdf-download').click();
+      await page.getByTestId('pdf-download-menu').getByTestId('download-submission').click();
+      const dialog = page.getByTestId('submission-dialog');
+      const prepare = async () => {
+        await dialog.getByTestId('submission-prepare').click();
+        await expect(dialog.getByTestId('submission-result')).toBeVisible();
+        await dialog.locator('details').evaluateAll((all) => { for (const d of all) (d as HTMLDetailsElement).open = true; });
+        for (const width of [390, 320]) {
+          await page.setViewportSize({ width, height: 800 });
+          const past = await dialog.evaluate((d) => { const right = d.getBoundingClientRect().right; return [...d.querySelectorAll('code, li')].filter((e) => [...e.getClientRects()].some((r) => r.right > right)).length; });
+          expect(past, `at ${width} px`).toBe(0);
+        }
+      };
+      await prepare();
+      const refused = dialog.getByTestId('submission-flat-refused');
+      await expect(refused).toContainText('One of them may be the cause');
+      await expect(refused).not.toContainText('Write them out');
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await dialog.getByTestId('submission-cancel').click();
+      flat = { made: true, renamed: [{ from: long, to: 'plot.png' }] };
+      await page.getByTestId('pdf-download').click();
+      await page.getByTestId('pdf-download-menu').getByTestId('download-submission').click();
+      await prepare();
+      await expect(dialog.getByTestId('submission-renamed')).toContainText('is now plot.png');
+    } finally { await cleanup(request, id); }
+  });
+
   test('without folders: \\import, \\subfile and \\addbibresource', async ({ request }) => {
     const id = await createProject(request, 'Submission Flat Parts');
     try {

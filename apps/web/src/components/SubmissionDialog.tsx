@@ -23,6 +23,10 @@ function byCommand(places: SourcePlace[]): string[] {
   return [...lines].map(([at, set]) => `${at}, ${set.size === 1 ? 'line' : 'lines'} ${[...set].sort((a, b) => a - b).join(', ')}`);
 }
 
+function PathPlaces({ places }: { places: Array<SourcePlace & { path: string }> }) {
+  return <ul>{places.map((p, i) => <li key={i}><code>{p.path}</code>{p.command ? <> in <code>{p.command}</code></> : null}, {p.file}, line {p.line}</li>)}</ul>;
+}
+
 /** "Download for submission": what the export takes out, then a cleaned ZIP once a typeset of it succeeded. */
 export default function SubmissionDialog({ projectId, branch, onClose }: Props) {
   const [shrink, setShrink] = useState(false);
@@ -96,7 +100,10 @@ export default function SubmissionDialog({ projectId, branch, onClose }: Props) 
           </label>
           <label className="submission__check">
             <input type="checkbox" checked={flat} onChange={(e) => setFlat(e.target.checked)} disabled={busy} data-testid="submission-flat" />
-            Put all files at the top level, without folders (Editorial Manager needs this, which many Elsevier and Springer journals use; arXiv does not)
+            <span>
+              Put all files at the top level, without folders
+              <span className="submission__hint">Many Elsevier and Springer journals need this, because their system, Editorial Manager, cannot read folders. arXiv can.</span>
+            </span>
           </label>
         </>
       )}
@@ -109,12 +116,18 @@ export default function SubmissionDialog({ projectId, branch, onClose }: Props) 
             {result.bbl ? ` Added ${result.bbl}.` : ''}
           </p>
           {result.flat?.made === false && (
-            <div className="field__error" role="alert" data-testid="submission-flat-refused">
+            <div className="field__error submission__paths" role="alert" data-testid="submission-flat-refused">
               <p>This ZIP still has folders. {result.flat.reason}</p>
               {!!result.flat.places?.length && (
                 <>
                   <p>Aldine could not rewrite these paths. Write them out in full in the project, without a command inside, then prepare the download again:</p>
-                  <ul>{result.flat.places.map((p, i) => <li key={i}><code>{p.path}</code>{p.command ? <> in <code>{p.command}</code></> : null}, {p.file}, line {p.line}</li>)}</ul>
+                  <PathPlaces places={result.flat.places} />
+                </>
+              )}
+              {!result.flat.places?.length && !!result.flat.mentions?.length && (
+                <>
+                  <p>These places still name a file by its folder. One of them may be the cause:</p>
+                  <PathPlaces places={result.flat.mentions} />
                 </>
               )}
             </div>

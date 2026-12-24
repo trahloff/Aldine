@@ -11,7 +11,7 @@ import { isHiddenPath } from './util.js';
 import { guessRoot } from './root.js';
 import { CompilerUnavailableError, pagesFromLog } from './compile.js';
 import { ZipStream } from './zipstream.js';
-import { cleanInWorker, withoutTexts, type CleanedFiles, type HiddenText } from './hiddentext.js';
+import { cleanInWorker, shiftsWithout, withoutTexts, type LineShifts, type CleanedFiles, type HiddenText } from './hiddentext.js';
 import { flattenInWorker, pdfWithoutPaths, type FlatFiles, type FlatPlace } from './flatten.js';
 import { isPng, pngSize, shrinkPngInWorker, stripImageMetadata, SHRINK_MAX_PIXELS } from './imageclean.js';
 
@@ -54,8 +54,10 @@ export interface FlatSummary {
   /** Files whose name in the ZIP is not their path in the project; every other list but `files` and `bbl` names files as in the project. */
   renamed: Array<{ from: string; to: string }>;
   reason?: string;
-  /** Not made: the paths in the source that could not be rewritten, those a macro builds first. */
+  /** Not made: paths in the source that a macro builds, which could not be rewritten. */
   places?: FlatPlace[];
+  /** Not made, and no such path: other places that name a file by its folder, one of which may be the cause. */
+  mentions?: FlatPlace[];
 }
 
 export interface SubmissionSummary {
@@ -225,15 +227,12 @@ export async function takeOutUnprinted(files: Record<string, Buffer>, hidden: Hi
   return { files: result, removed, kept: hidden.filter((h) => !gone.has(h) && !removed.some((r) => r.file === h.file && r.start <= h.start && h.end <= r.end)), runs };
 }
 
-/** How many places a refusal names. */
-const MAX_PLACES = 20;
-
 /** The cleaned copy with every file at the top level, when that typesets to the PDF `pdf` it gives with folders; else as it was, with the reason. */
-async function withoutFolders(files: Record<string, Buffer>, root: string, sources: Record<string, Buffer>, engine: string | undefined, pdf: Buffer | null, pages: number | null, jobId: string, progress: (s: string) => void): Promise<{ files: Record<string, Buffer>; names: Record<string, string>; summary: FlatSummary }> {
+async function withoutFolders(files: Record<string, Buffer>, root: string, sources: Record<string, Buffer>, shifts: LineShifts, engine: string | undefined, pdf: Buffer | null, pages: number | null, jobId: string, progress: (s: string) => void): Promise<{ files: Record<string, Buffer>; names: Record<string, string>; summary: FlatSummary }> {
   let flat: FlatFiles | undefined;
-  const refuse = (reason: string) => ({ files, names: {}, summary: { made: false, renamed: [], reason, places: flat?.places.slice(0, MAX_PLACES) ?? [] } });
+  const refuse = (reason: string) => ({ files, names: {}, summary: { made: false, renamed: [], reason, places: flat?.places ?? [], mentions: flat?.places.length ? [] : flat?.mentions ?? [] } });
   progress('Moving every file to the top level of the copy');
-  try { flat = await flattenInWorker(files, root, sources); }
+  try { flat = await flattenInWorker(files, root, sources, shifts); }
   catch (err) {
     console.warn(`[aldine] submission: moving files to the top level failed: ${(err as Error)?.message ?? err}`);
     return refuse('The source is too large to rewrite its paths here.');
@@ -305,7 +304,7 @@ async function buildSubmission(projectId: string, branch: string, opts: Submissi
     throw new SubmissionError('The source is too large or too deeply nested to clean here, so no ZIP was made. The project was not changed.');
   }
   const { stats, hidden } = clean;
-  let { cleaned } = clean;
+  let { cleaned, shifts } = clean;
   const summary: SubmissionSummary = { files: [], omitted, ...stats, unprinted: [], maybeUnprinted: [], imagesStripped: 0, imagesShrunk: 0, imagesTooLarge: [], bbl: null, pagesBefore: first.pages, pagesAfter: null };
   for (const f of keep) {
     if (!/\.(png|jpe?g)$/i.test(f)) continue;
@@ -346,13 +345,14 @@ async function buildSubmission(projectId: string, branch: string, opts: Submissi
       progress(`Checking which text the PDF does not show (typeset ${run} of at most ${of})`);
       return typesetCopy(some, root, engine ?? meta.engine, (t) => { if (t.cut) throw new Error('the typeset was cut short'); return pdf(t); }, jobId);
     }, others);
+    shifts = shiftsWithout(shifts, cleaned, proof.removed);
     cleaned = proof.files;
     const place = ({ file, line, command }: HiddenText) => ({ file, line, command });
     summary.unprinted = proof.removed.map(place);
     summary.maybeUnprinted = proof.kept.map(place);
   }
   if (opts.flat) {
-    const flat = await withoutFolders(cleaned, root, files, meta.engine, second.bytes, second.pages, jobId, progress);
+    const flat = await withoutFolders(cleaned, root, files, shifts, meta.engine, second.bytes, second.pages, jobId, progress);
     cleaned = flat.files;
     summary.flat = flat.summary;
     if (flat.summary.made && summary.bbl) summary.bbl = flat.names[summary.bbl];

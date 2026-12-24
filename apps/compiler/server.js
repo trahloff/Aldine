@@ -627,6 +627,13 @@ function keepOutOfGit(outAbs) {
   } catch { /* typesetting does not depend on it */ }
 }
 
+/** The folders below `dir` that hold a .tex file, relative to it. */
+function texFolders(dir, rel = '') {
+  const entries = fs.readdirSync(path.join(dir, rel), { withFileTypes: true });
+  const own = rel && entries.some((e) => e.isFile() && /\.tex$/i.test(e.name)) ? [rel] : [];
+  return own.concat(...entries.filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => texFolders(dir, path.join(rel, e.name))));
+}
+
 /** Marks that the last run of this document was a draft that owes a full one. */
 const draftMarkOf = (base) => `.${base}.draft`;
 
@@ -742,12 +749,17 @@ async function compileInner(body, job) {
   let { code, out, timedOut } = await latexmk(afterDraft);
   // \include{chapters/one} writes chapters/one.aux in the output folder. latexmk
   // makes the folder it lacks only when the log says so with a leading `! `,
-  // which -file-line-error replaces with the place.
+  // which -file-line-error replaces with the place. TeX stops at the first one
+  // it lacks, so the folders of the other .tex files are made with it.
   if (code !== 0 && !timedOut && !job.stopped) {
-    const missing = new Set([...readLog(out).matchAll(/: I can't write on file `([^`'\n]+)\/[^/`'\n]*\.aux'/g)].map((m) => path.join(outAbs, m[1])));
-    const make = [...missing].filter((d) => d.startsWith(outAbs + path.sep) && !fs.existsSync(d));
+    const lacks = [...readLog(out).matchAll(/: I can't write on file `"?([^`'"\n]+)\/[^/`'"\n]*\.aux"?'/g)].map((m) => path.join(outAbs, m[1]));
+    const make = lacks.filter((d) => d.startsWith(outAbs + path.sep) && !fs.existsSync(d));
     if (make.length) {
-      for (const d of make) fs.mkdirSync(d, { recursive: true });
+      let others = [];
+      try { others = texFolders(path.join(absDir, rootDir)); } catch { /* the ones TeX named are enough to go on */ }
+      for (const d of new Set([...make, ...others.map((f) => path.join(outAbs, f))])) {
+        try { fs.mkdirSync(d, { recursive: true }); } catch { /* TeX names what it cannot write */ }
+      }
       ({ code, out, timedOut } = await latexmk(true));
     }
   }

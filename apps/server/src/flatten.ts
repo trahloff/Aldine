@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { CLEAN_LIMITS, inWorker } from './hiddentext.js';
-import { codeOnly, DEFINERS, groupEnd, INLINE_VERBATIM, macroDefs, optionEnd, projectTex, rawGroupEnd, skipArgumentSpace, URL_COMMANDS, VERBATIM_ENVS, type MacroDef } from './texclean.js';
+import { CLEAN_LIMITS, inWorker, type LineShifts } from './hiddentext.js';
+import { codeOnly, DEFINERS, groupEnd, INLINE_VERBATIM, lineFinder, macroDefs, optionEnd, projectTex, rawGroupEnd, skipArgumentSpace, URL_COMMANDS, VERBATIM_ENVS, type MacroDef } from './texclean.js';
 
 /**
  * A copy of the paper with every file at the top level, for submission
@@ -18,13 +18,18 @@ import { codeOnly, DEFINERS, groupEnd, INLINE_VERBATIM, macroDefs, optionEnd, pr
 
 export interface FlatPlace { file: string; /** In the project's file. */ line: number; command: string; path: string }
 
+/** How many places of each kind are named. */
+export const MAX_PLACES = 20;
+
 export interface FlatFiles {
   files: Record<string, Buffer>;
   root: string;
   /** Every file of the copy: its name in the project, and at the top level. */
   names: Record<string, string>;
-  /** Paths left as they are, those built by a macro first. */
+  /** Paths a macro builds, which stay as they are. */
   places: FlatPlace[];
+  /** Other places that still name a file by its folder. Most only talk about it. */
+  mentions: FlatPlace[];
 }
 
 type Kind = 'tex' | 'include' | 'image' | 'bib' | 'bst' | 'sty' | 'cls' | 'any' | 'prefix';
@@ -92,7 +97,7 @@ function argumentsAt(text: string, from: number, most: number): Array<{ open: st
   return out;
 }
 
-export function flattenFiles(files: Record<string, Uint8Array>, root: string, sources: Record<string, Uint8Array> = files): FlatFiles {
+export function flattenFiles(files: Record<string, Uint8Array>, root: string, sources: Record<string, Uint8Array> = files, shifts: LineShifts = {}): FlatFiles {
   const rootDir = parent(root);
   /** By their names as the source spells them. */
   const all = new Map(Object.keys(files).map((f) => [bytes(f), f]));
@@ -123,22 +128,29 @@ export function flattenFiles(files: Record<string, Uint8Array>, root: string, so
   }
 
   /** The paper's own commands that hand an argument to a path command. */
-  const wrappers = new Map<string, Kind>();
+  const wrappers = new Map<string, { kind: Kind; /** Which of its braced arguments, 0 for the option. */ at: Set<number> }>();
   const defs = new Map<string, MacroDef[]>();
   for (const t of text.values()) macroDefs(codeOnly(t.replace(/\r\n?/g, '\n'), info.verbatimEnvs), defs);
   for (let more = true, round = 0; more && round < 4; round++) {
     more = false;
     for (const [name, list] of defs) {
       if (wrappers.has(name) || COMMANDS.has(name)) continue;
-      for (const { body } of list) {
+      const at = new Set<number>();
+      let found: Kind | undefined;
+      for (const { body, options } of list) {
         for (const m of body.matchAll(/\\([A-Za-z@]+)/g)) {
           const known = COMMANDS.get(m[1]);
-          const kind = known?.kind ?? wrappers.get(m[1]);
+          const inner = wrappers.get(m[1]);
+          const kind = known?.kind ?? inner?.kind;
           if (!kind) continue;
           const args = argumentsAt(body, m.index + m[0].length, known?.arg ?? 9).filter((a) => a.open === '{');
-          if ((known ? args.slice(known.arg - 1) : args).some((a) => /^\s*#\d\s*$/.test(body.slice(a.start, a.end)))) { wrappers.set(name, kind); more = true; }
+          for (const a of known ? args.slice(known.arg - 1) : args.filter((_, i) => inner!.at.has(i + 1))) {
+            const n = /^\s*#(\d)\s*$/.exec(body.slice(a.start, a.end));
+            if (n) { found = kind; at.add(Number(n[1]) - (options ? 1 : 0)); }
+          }
         }
       }
+      if (found) { wrappers.set(name, { kind: found, at }); more = true; }
     }
   }
 
@@ -164,7 +176,9 @@ export function flattenFiles(files: Record<string, Uint8Array>, root: string, so
         const comma = list ? t.indexOf(',', at) : -1;
         const stop = comma < 0 || comma > end ? end : comma;
         const raw = t.slice(at, stop);
-        const [, before, p] = /^([\s"]*)([^]*?)[\s"]*$/.exec(raw)!;
+        // `\input{%` and the path on the next line
+        const before = /^(?:[\s"]|%[^\n]*\n)*/.exec(raw)![0];
+        const p = raw.slice(before.length).replace(/%[^%\n]*\n\s*$/, '').replace(/[\s"]+$/, '');
         const from = at + before.length;
         const quoted = t[from - 1] === '"' && t[from + p.length] === '"';
         const [a, b] = quoted ? [from - 1, from + p.length + 1] : [from, from + p.length];
@@ -196,8 +210,9 @@ export function flattenFiles(files: Record<string, Uint8Array>, root: string, so
     for (let m = re.exec(t); m; m = re.exec(t)) {
       const [whole, env, name, word, key, folder] = m;
       const end = m.index + whole.length;
+      if (whole[0] === '%') { covered.push([m.index, end]); continue; }
       if (env !== undefined) {
-        if (VERBATIM_ENVS.has(env) || info.verbatimEnvs.has(env)) { const stop = t.indexOf(`\\end{${env}}`, end); re.lastIndex = stop < 0 ? t.length : stop; }
+        if (VERBATIM_ENVS.has(env) || info.verbatimEnvs.has(env)) { const stop = t.indexOf(`\\end{${env}}`, end); re.lastIndex = stop < 0 ? t.length : stop; covered.push([m.index, re.lastIndex]); }
         else if (PATH_ENVS.has(env)) for (const a of argumentsAt(t, end, 1)) if (a.open === '{') paths(a.start, a.end, 'image', `begin{${env}}`);
         continue;
       }
@@ -219,13 +234,13 @@ export function flattenFiles(files: Record<string, Uint8Array>, root: string, so
         if (t[j] === '[') { const o = optionEnd(t.slice(j, j + WINDOW), 0); if (o > 0) j += o; }
         const line = t.indexOf('\n', j);
         const stop = t[j] && !/[\sA-Za-z]/.test(t[j]) ? t.indexOf(t[j] === '{' ? '}' : t[j], j + 1) : -1;
-        if (stop > 0 && (line < 0 || stop < line)) re.lastIndex = stop + 1;
+        if (stop > 0 && (line < 0 || stop < line)) { re.lastIndex = stop + 1; covered.push([m.index, stop + 1]); }
         continue;
       }
       if (URL_COMMANDS.has(name)) {
         const k = skipArgumentSpace(t.slice(end, end + 200), 0);
         const stop = t[end + k] === '{' ? rawGroupEnd(t.slice(end + k, end + k + WINDOW), 0) : -1;
-        if (stop > 0) re.lastIndex = end + k + stop;
+        if (stop > 0) { re.lastIndex = end + k + stop; covered.push([m.index, end + k + stop]); }
         continue;
       }
       const known = COMMANDS.get(name);
@@ -273,7 +288,13 @@ export function flattenFiles(files: Record<string, Uint8Array>, root: string, so
           const plain = /^[ \t]*("[^"\n]+"|[^\s{}\\%"]+)/.exec(t.slice(end, end + 500));
           if (plain) for (const f of paths(end + plain[0].length - plain[1].length, end + plain[0].length, 'tex', name)) out.children.push({ file: f, folders: [...imported] });
         }
-      } else for (const a of args) for (const f of paths(a.start, a.end, wrappers.get(name)!, name, false, true)) out.children.push({ file: f, folders: [...imported] });
+        continue;
+      }
+      // where the count of its arguments leads to no file, any argument that is one
+      const { kind, at } = wrappers.get(name)!;
+      const isPath = (a: { start: number; end: number }) => !!find(t.slice(a.start, a.end).trim(), kind, own, imported);
+      const said = [...at].flatMap((n) => (n ? braced[n - 1] : args.find((a) => a.open === '[')) ?? []).filter(isPath);
+      for (const a of said.length ? said : args) for (const f of paths(a.start, a.end, kind, name, false, true)) out.children.push({ file: f, folders: [...imported] });
     }
 
     // a path of a file that nothing above looked at, such as the text of \newcommand{\logo}{figures/logo}
@@ -317,46 +338,51 @@ export function flattenFiles(files: Record<string, Uint8Array>, root: string, so
   const targets = new Set([...results.values()].flatMap((r) => [...r.targets]));
   const names = flatNames([...all.keys()], main, targets);
 
-  const out: FlatFiles = { files: {}, root: names.get(main)!, names: {}, places: [] };
-  const built: FlatPlace[] = [];
-  const other: FlatPlace[] = [];
+  const inZip = (f: string) => Buffer.from(names.get(f)!, 'latin1').toString('utf8');
+  const out: FlatFiles = { files: {}, root: inZip(main), names: {}, places: [], mentions: [] };
+  const built: Array<() => FlatPlace> = [];
+  const other: Array<() => FlatPlace> = [];
   for (const [f, project] of all) {
-    out.names[project] = names.get(f)!;
+    out.names[project] = inZip(f);
     const r = results.get(f);
     let data: Buffer = Buffer.from(files[project]);
     if (r) {
       const t = text.get(f)!;
-      const where = (at: number, p: Omit<FlatPlace, 'file' | 'line'>): FlatPlace => ({ file: project, line: sourceLine(t, at, Buffer.from(sources[project] ?? files[project]).toString('latin1'), p.path), command: p.command, path: Buffer.from(p.path, 'latin1').toString('utf8') });
-      for (const p of r.places) (p.built ? built : other).push(where(p.at, p));
+      let lineAt: ((at: number) => number) | undefined;
+      const where = (at: number, p: Omit<FlatPlace, 'file' | 'line'>): FlatPlace => ({ file: project, line: sourceLine((lineAt ??= lineFinder(t))(at) + (shifts[project]?.filter(([from]) => from <= at).at(-1)?.[1] ?? 0), Buffer.from(sources[project] ?? files[project]).toString('latin1'), p.path), command: p.command, path: Buffer.from(p.path, 'latin1').toString('utf8') });
+      for (const p of r.places) (p.built ? built : other).push(() => where(p.at, p));
       const parts: string[] = [];
       let at = 0;
       for (const e of r.edits.sort((a, b) => a.start - b.start || a.end - b.end)) {
         if (e.start < at) continue;
         const to = e.text(names);
-        if (to === null) { built.push(where(e.start, e.place!)); continue; }
+        if (to === null) { built.push(() => where(e.start, e.place!)); continue; }
         parts.push(t.slice(at, e.start), to);
         at = e.end;
       }
       data = Buffer.from(parts.join('') + t.slice(at), 'latin1');
     }
-    out.files[names.get(f)!] = data;
+    out.files[inZip(f)] = data;
   }
-  out.places = [...built, ...other];
+  // the line of each is looked up in the whole file
+  out.places = built.slice(0, MAX_PLACES).map((place) => place());
+  out.mentions = other.slice(0, MAX_PLACES).map((place) => place());
   return out;
 }
 
-/** The line in `source` of what is at `at` in the cleaned `text`: the same words, as often after the start, outside comments. */
-function sourceLine(text: string, at: number, source: string, words: string): number {
-  let nth = 0;
-  for (let i = text.indexOf(words); i >= 0 && i < at; i = text.indexOf(words, i + 1)) nth++;
-  let line = 1;
-  let last = 0;
-  for (let i = source.indexOf(words); i >= 0; i = source.indexOf(words, i + 1)) {
-    if (/(^|[^\\])(\\\\)*%/.test(source.slice(source.lastIndexOf('\n', i) + 1, i))) continue;
-    for (let nl = source.indexOf('\n', last); nl >= 0 && nl < i; nl = source.indexOf('\n', nl + 1)) { line++; last = nl + 1; }
-    if (nth-- === 0) break;
-  }
-  return line;
+/** The line of `words` in `source`, outside comments, that is nearest to `near`: after a removed comment the count is only sure from the next command on. */
+function sourceLine(near: number, source: string, words: string): number {
+  const first = words.split('\n')[0];
+  let best = near;
+  let off = Infinity;
+  source.split('\n').forEach((l, i) => {
+    const d = Math.abs(i + 1 - near);
+    if (d >= off || !l.includes(first)) return;
+    if (/(^|[^\\])(\\\\)*%/.test(l.slice(0, l.indexOf(first)))) return;
+    best = i + 1;
+    off = d;
+  });
+  return best;
 }
 
 /** A name for each file at the top level. `targets`: files whose every known mention can be rewritten. */
@@ -391,8 +417,8 @@ export function flatNames(files: string[], root: string, targets: ReadonlySet<st
 }
 
 /** flattenFiles off the event loop, within the limits of cleaning. */
-export async function flattenInWorker(files: Record<string, Buffer>, root: string, sources: Record<string, Buffer>): Promise<FlatFiles> {
-  const r = await inWorker<FlatFiles>(import.meta.url, { kind: 'aldine-flatten', files, root, sources: Object.fromEntries(Object.keys(files).filter((f) => sources[f] && READ_AS_TEX.test(f)).map((f) => [f, sources[f]])) });
+export async function flattenInWorker(files: Record<string, Buffer>, root: string, sources: Record<string, Buffer>, shifts: LineShifts = {}): Promise<FlatFiles> {
+  const r = await inWorker<FlatFiles>(import.meta.url, { kind: 'aldine-flatten', files, root, shifts, sources: Object.fromEntries(Object.keys(files).filter((f) => sources[f] && READ_AS_TEX.test(f)).map((f) => [f, sources[f]])) });
   return { ...r, files: Object.fromEntries(Object.entries(r.files).map(([f, b]) => [f, Buffer.from(b)])) };
 }
 
@@ -403,9 +429,23 @@ export async function flattenInWorker(files: Record<string, Buffer>, root: strin
  * of them shift. Two typesets of the same paper compare equal after it.
  */
 export function pdfWithoutPaths(pdf: Buffer): string {
-  return pdf.toString('latin1')
-    .replace(/\/PTEX\.FileName ?\((?:[^\\()]|\\[^])*\)\n?/g, '')
-    .replace(/\n\d+ 0 obj\s*<<(?:(?!endobj)[^]){0,400}?\/Type ?\/XRef(?:(?!endstream)[^])*endstream\s*endobj/g, '')
+  const text = pdf.toString('latin1');
+  // the first `endstream` at or after a place, looked up once: the document can put many `/Type /XRef` before one
+  let next = -1;
+  const parts: string[] = [];
+  let at = 0;
+  for (const m of text.matchAll(/\n\d+ 0 obj\s*<<(?:(?!obj)[^]){0,400}?\/Type ?\/XRef/g)) {
+    if (m.index < at) continue;
+    const from = m.index + m[0].length;
+    if (next < from) next = text.indexOf('endstream', from);
+    if (next < 0) break;
+    const end = /^endstream\s{0,10}endobj/.exec(text.slice(next, next + 30));
+    if (!end) continue;
+    parts.push(text.slice(at, m.index));
+    at = next + end[0].length;
+  }
+  return (parts.join('') + text.slice(at))
+    .replace(/\/PTEX\.FileName ?\((?:[^\\()]|\\[^]){0,4096}\)\n?/g, '')
     .replace(/\nxref\n[\d nf\s]*(?=trailer)/g, '\n')
     .replace(/\/ID ?\[ ?<[0-9A-Fa-f]*> ?<[0-9A-Fa-f]*> ?\]/g, '')
     .replace(/startxref\s+\d+/g, '');
@@ -413,5 +453,5 @@ export function pdfWithoutPaths(pdf: Buffer): string {
 
 if (!isMainThread && workerData?.kind === 'aldine-flatten') {
   parentPort?.postMessage('ready');
-  parentPort?.postMessage(flattenFiles(workerData.files, workerData.root, workerData.sources));
+  parentPort?.postMessage(flattenFiles(workerData.files, workerData.root, workerData.sources, workerData.shifts));
 }

@@ -11,6 +11,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { check, eq } from './assert.mjs';
+import { cleanFiles, shiftsWithout, withoutTexts } from '../src/hiddentext.ts';
 import { flatNames, flattenFiles, flattenInWorker, pdfWithoutPaths } from '../src/flatten.ts';
 
 const flatten = (files, root = 'main.tex') => {
@@ -56,6 +57,10 @@ for (const [before, others, after] of [
   ['\\setmainfont{Own}[Path=fonts/, Extension=.otf]', ['fonts/Own.otf'], '\\setmainfont{Own}[Path=./, Extension=.otf]'],
   // the paper's own command that takes a path, and one that adds the folder
   ['\\newcommand{\\fig}[2]{\\includegraphics[width=#1]{#2}}\\fig{2cm}{figures/plot}', ['figures/plot.pdf'], '\\newcommand{\\fig}[2]{\\includegraphics[width=#1]{#2}}\\fig{2cm}{plot}'],
+  // only the argument that is the path, not a caption that reads like the name
+  ['\\newcommand{\\fig}[2]{\\includegraphics{#1} #2}\\fig{my figs/a plot}{a plot}', ['my figs/a plot.png'], '\\newcommand{\\fig}[2]{\\includegraphics{#1} #2}\\fig{a-plot}{a plot}'],
+  ['\\newcommand{\\fig}[2][x]{\\includegraphics{#2}}\\fig[a plot]{my figs/a plot}', ['my figs/a plot.png'], '\\newcommand{\\fig}[2][x]{\\includegraphics{#2}}\\fig[a plot]{a-plot}'],
+  ['\\input{%\nsections/intro%\n}', ['sections/intro.tex'], '\\input{%\nintro%\n}'],
   ['\\newcommand{\\fig}[1]{\\includegraphics{figures/#1}}\\fig{plot}', ['figures/plot.pdf'], '\\newcommand{\\fig}[1]{\\includegraphics{#1}}\\fig{plot}'],
   // nothing that is not a path changes
   ['% \\input{sections/intro}\n\\verb|\\input{sections/intro}| \\url{sections/intro}', ['sections/intro.tex'], '% \\input{sections/intro}\n\\verb|\\input{sections/intro}| \\url{sections/intro}'],
@@ -99,16 +104,34 @@ eq([...flatNames(['main.tex', 'styles/own.v1.sty', 'data/run 1.csv'], 'main.tex'
 const source = '% \\includegraphics{\\figs/a}\n\\newcommand{\\figs}{figures}\n\n\\includegraphics{\\figs/a}\n';
 r = flattenFiles({ 'main.tex': Buffer.from(source.split('\n').slice(1).join('\n')), 'figures/a.png': Buffer.from('x') }, 'main.tex', { 'main.tex': Buffer.from(source) });
 eq(r.places, [{ file: 'main.tex', line: 4, command: '\\includegraphics', path: '\\figs/a' }], 'the path, its command and its line');
-eq(flatten({ 'main.tex': '\\newcommand{\\logo}{figures/a.png}\n\\mine{\\logo}', 'figures/a.png': 'x' }).places, [{ file: 'main.tex', line: 1, command: '\\logo', path: 'figures/a.png' }], 'a path in a definition too');
+r = flatten({ 'main.tex': '\\newcommand{\\logo}{figures/a.png}\n\\mine{\\logo}\n% figures/a.png\n\\verb|figures/a.png|\\url{figures/a.png}\n\\begin{verbatim}\nfigures/a.png\n\\end{verbatim}\n', 'figures/a.png': 'x' });
+eq([r.places, r.mentions], [[], [{ file: 'main.tex', line: 1, command: '\\logo', path: 'figures/a.png' }]], 'other places are a list of their own, without comments and what is printed as it is');
+
+{
+  // the lines count in the project, whatever was taken out before
+  const files = { 'main.tex': Buffer.from('\\newif\\ifn\\newcommand\\own[1]{\\ifn#1\\fi}% why\n% \\input{\\d/a}\n\\begin{document}\n\\own{one\n\\input{\\d/a}\ntwo}\n\\iffalse\n\\input{\\d/a}\n\\fi\n\\todo{\\input{\\d/a}\n}\nText \\input{\\d/a} and\r\n\n\\input{\\d/a}\n\\end{document}\n') };
+  const c = cleanFiles(files, ['main.tex'], '.');
+  const notes = c.hidden.filter((h) => h.command === '\\own');
+  eq(notes.length, 1, 'the note is found');
+  const shorter = withoutTexts(c.cleaned, notes);
+  const places = (f, s) => flattenFiles({ ...f, 'd/a.tex': Buffer.from('a') }, 'main.tex', files, s).places.map((p) => p.line);
+  eq(places(c.cleaned, c.shifts), [5, 12, 14], 'after cleaning');
+  eq(places(shorter, shiftsWithout(c.shifts, c.cleaned, notes)), [12, 14], 'and after a hidden note with the same path went');
+}
+
+// ---- a file that keeps its name keeps its umlauts
+r = flatten({ 'main.tex': '\\usepackage{stile/größe}', 'stile/größe.sty': 'x', 'daten/maße.csv': 'x' });
+eq([Object.keys(r.files).sort(), r.text['main.tex']], [['größe.sty', 'main.tex', 'maße.csv'], '\\usepackage{größe}'], 'names in UTF-8');
 
 // ---- a printed file keeps its text, bytes of any encoding stay
 r = flattenFiles({ 'main.tex': Buffer.from('\\lstinputlisting{code/run.tex}Gr\xfc\xdfe \\input{s/a}\r\n', 'latin1'), 'code/run.tex': Buffer.from('\\input{s/a}'), 's/a.tex': Buffer.from('a') }, 'main.tex');
 eq([r.files['run.tex'].toString(), r.files['main.tex'].toString('latin1')], ['\\input{s/a}', '\\lstinputlisting{run.tex}Gr\xfc\xdfe \\input{a}\r\n'], 'a listing is not rewritten; Latin-1 and line ends stay');
 
 // ---- hostile text ends in time
-const started = Date.now();
+const started = process.cpuUsage();
 flatten({ 'main.tex': '\\input{'.repeat(20_000) + '\\newcommand{\\a}{'.repeat(2000), 's/a.tex': 'a' });
-check(Date.now() - started < 15_000, `unclosed braces take ${Date.now() - started} ms`);
+const spent = process.cpuUsage(started).user / 1000;
+check(spent < 15_000, `unclosed braces take ${spent} ms`);
 
 const worker = await flattenInWorker({ 'main.tex': Buffer.from('\\input{s/a}'), 's/a.tex': Buffer.from('a') }, 'main.tex', {});
 eq(worker.files['main.tex'].toString(), '\\input{a}', 'the same off the event loop');
@@ -116,6 +139,14 @@ eq(worker.files['main.tex'].toString(), '\\input{a}', 'the same off the event lo
 eq(pdfWithoutPaths(Buffer.from('1 0 obj\n<< /PTEX.FileName (./figures/a\\).pdf)\n/X 1 >>\nendobj\nxref\n0 1\n0000000000 65535 f \ntrailer\n<< /ID [<AB> <CD>] >>\nstartxref\n77\n')),
   pdfWithoutPaths(Buffer.from('1 0 obj\n<< /PTEX.FileName (./a.pdf)\n/X 1 >>\nendobj\nxref\n0 1\n0000000009 65535 f \ntrailer\n<< /ID [<EF> <01>] >>\nstartxref\n8\n')), 'file names, /ID and offsets do not count');
 check(pdfWithoutPaths(Buffer.from('1 0 obj\n(a)\nendobj\n')) !== pdfWithoutPaths(Buffer.from('1 0 obj\n(b)\nendobj\n')), 'what is on the page does');
+
+{
+  // a document can put any bytes into its PDF, and this runs on the event loop
+  const many = Buffer.from(`${'\n1 0 obj <</Type/XRef>>'.repeat(5000)}endstreamX\nendstream\nendobj\n`);
+  const before = process.cpuUsage();
+  pdfWithoutPaths(many);
+  check(process.cpuUsage(before).user < 2_000_000, `a PDF full of /Type/XRef takes ${process.cpuUsage(before).user / 1000} ms`);
+}
 
 // ---- the export itself, typeset
 const has = (cmd, ...a) => spawnSync(cmd, a).status === 0;
@@ -250,6 +281,11 @@ ${more}\bibliographystyle{bst/plainer}
   // no error, another text: \IfFileExists takes its other branch
   const quiet = await run(await project('Quiet', paper('\\newcommand{\\pics}{figures}\n\\IfFileExists{\\pics/shape.pdf}{warm}{cold}\n')), { flat: true });
   eq([quiet.summary.flat.made, quiet.summary.flat.reason, quiet.summary.flat.places[0].path], [false, 'Without folders the PDF is not the same.', '\\pics/shape.pdf'], 'a PDF that differs is refused too');
+  // ---- \include from more than one folder
+  const chapters = paper('\\include{parts/one}\n\\include{appendix/deep/two}\n');
+  Object.assign(chapters, { 'paper/parts/one.tex': 'Part one.\n', 'paper/appendix/deep/two.tex': 'Part two.\n' });
+  const several = await run(await project('Chapters', chapters), { flat: true });
+  eq([several.summary.flat.made, several.summary.files.includes('two.tex')], [true, true], '\\include from three folders');
 } finally {
   compiler.kill('SIGKILL');
   fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });

@@ -27,10 +27,14 @@ export interface HiddenText {
   fixed?: boolean;
 }
 
+/** Per cleaned file, from which byte on its lines are how many lines further down in the project's file; ordered. */
+export type LineShifts = Record<string, Array<[at: number, lines: number]>>;
+
 export interface CleanedFiles {
   cleaned: Record<string, Buffer>;
   stats: { comments: number; blocks: number; notes: number; notesLeft: Array<{ file: string; line: number; command: string }>; uncleaned: string[]; tooLarge: string[] };
   hidden: HiddenText[];
+  shifts: LineShifts;
   /** The paper asks which engine typesets it: a PDF from one says nothing about another. */
   engines: boolean;
 }
@@ -283,7 +287,7 @@ export function cleanFiles(files: Record<string, Uint8Array>, keep: string[], ro
   const printed = new Set(info.verbatimInputs.flatMap(at));
   const known = new Set(names.flatMap((f) => [f, f.replace(/\.[^./]+$/, '')]));
   const isFile = (name: string) => at(name).some((f) => known.has(f));
-  const out: CleanedFiles = { cleaned: {}, stats: { comments: 0, blocks: 0, notes: 0, notesLeft: [], uncleaned: [], tooLarge: [] }, hidden: [], engines: own.some((code) => ENGINE.test(code)) };
+  const out: CleanedFiles = { cleaned: {}, stats: { comments: 0, blocks: 0, notes: 0, notesLeft: [], uncleaned: [], tooLarge: [] }, hidden: [], shifts: {}, engines: own.some((code) => ENGINE.test(code)) };
   for (const f of keep) {
     const source = text.get(f);
     out.cleaned[f] = Buffer.from(files[f]);
@@ -299,6 +303,13 @@ export function cleanFiles(files: Record<string, Uint8Array>, keep: string[], ro
     const sourceLine = lineFinder(source.replace(/\r\n?/g, '\n'));
     const cleanLine = lineFinder(lf);
     const byte = (o: number) => (lf.length === r.text.length ? o : o + cleanLine(o) - 1);
+    const shifts: LineShifts[string] = [];
+    const commands = Array.from({ length: marks.length / 3 }, (_, k) => [marks[k * 3], marks[k * 3 + 2]] as const).filter(([start]) => start >= 0).sort((a, b) => a[0] - b[0]);
+    for (const [start, from] of commands) {
+      const lines = sourceLine(from) - cleanLine(start);
+      if (lines !== (shifts.at(-1)?.[1] ?? 0)) shifts.push([byte(start), lines]);
+    }
+    out.shifts[f] = shifts;
     for (const { from, ...h } of hiddenIn(lf, marks, places, isFile, preamble.has(stem(f)) && !source.includes('\\begin{document}'))) out.hidden.push({ file: f, line: sourceLine(from), ...h, start: byte(h.start), end: byte(h.end), fixed: h.fixed || elsewhere });
   }
   // a published one counts when the text hangs on a command or switch of its own
@@ -319,6 +330,35 @@ export function withoutTexts(files: Record<string, Buffer>, hidden: HiddenText[]
       at = Math.max(at, h.end);
     }
     out[file] = Buffer.concat([...parts, files[file].subarray(at)]);
+  }
+  return out;
+}
+
+/** `shifts` for the files `withoutTexts` gives: `files` and `hidden` are what it was given. */
+export function shiftsWithout(shifts: LineShifts, files: Record<string, Buffer>, hidden: HiddenText[]): LineShifts {
+  const out = { ...shifts };
+  for (const file of new Set(hidden.map((h) => h.file))) {
+    const cuts: Array<[number, number]> = [];
+    for (const h of hidden.filter((x) => x.file === file).sort((a, b) => a.start - b.start)) {
+      const last = cuts.at(-1);
+      if (last && h.start <= last[1]) last[1] = Math.max(last[1], h.end); else cuts.push([h.start, h.end]);
+    }
+    const old = shifts[file] ?? [];
+    const next: LineShifts[string] = [];
+    let k = 0;
+    let lines = 0;
+    let bytes = 0;
+    let cutLines = 0;
+    const upTo = (end: number) => { for (; k < old.length && old[k][0] < end; k++) { lines = old[k][1]; next.push([old[k][0] - bytes, lines + cutLines]); } };
+    for (const [start, end] of cuts) {
+      upTo(start);
+      for (; k < old.length && old[k][0] <= end; k++) lines = old[k][1];
+      for (let nl = files[file].indexOf(10, start); nl >= 0 && nl < end; nl = files[file].indexOf(10, nl + 1)) cutLines++;
+      bytes += end - start;
+      next.push([end - bytes, lines + cutLines]);
+    }
+    upTo(Infinity);
+    out[file] = next;
   }
   return out;
 }
