@@ -418,10 +418,18 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     return { ...makeAnchor(view.state.doc.toString(), from, to), ...(ytext ? charIds(ytext, from, to) : {}) };
   };
 
+  /** One jump waits for the text at a time; a passage that gives way is answered, as its caller waits for it. */
+  const queueGoto = (next: typeof pendingGoto.current) => {
+    const last = pendingGoto.current;
+    pendingGoto.current = next;
+    if (last?.kind === 'passage') last.done(null);
+  };
+
   const applyPassage = (view: EditorView, find: PassageFind, done: PassageDone) => {
     const at = find(view.state.doc.toString());
     if (!at || at.to <= at.from) { done(null); return; }
-    view.dispatch({ selection: { anchor: at.from, head: at.to }, effects: jumpEffects(at.from), annotations: arrival.of(true) });
+    // the caret alone: a passage left selected here would be what the next Comment takes, unseen beside a PDF on its own
+    view.dispatch({ selection: { anchor: at.from }, effects: jumpEffects(at.from), annotations: arrival.of(true) });
     done(anchorOf(view, at.from, at.to));
   };
 
@@ -497,22 +505,22 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       const view = viewRef.current;
       // Before the view exists (handle is live from the first commit, the
       // view from the mount effect) or before the doc has synced: queue it.
-      if (!view || !syncedRef.current) { pendingGoto.current = { kind: 'line', line, opts }; return; }
+      if (!view || !syncedRef.current) { queueGoto({ kind: 'line', line, opts }); return; }
       applyGoto(view, line, opts);
     },
     selectRange(from: number, to: number, opts: RangeOptions) {
       const view = viewRef.current;
-      if (!view || !syncedRef.current) { pendingGoto.current = { kind: 'range', from, to, opts }; return; }
+      if (!view || !syncedRef.current) { queueGoto({ kind: 'range', from, to, opts }); return; }
       applyRange(view, from, to, opts);
     },
     selectComment(anchor: Anchor, jump: CommentJump) {
       const view = viewRef.current;
-      if (!view || !syncedRef.current) { pendingGoto.current = { kind: 'comment', anchor, jump }; return; }
+      if (!view || !syncedRef.current) { queueGoto({ kind: 'comment', anchor, jump }); return; }
       applyComment(view, anchor, jump);
     },
     selectPassage(find: PassageFind, done: PassageDone) {
       const view = viewRef.current;
-      if (!view || !syncedRef.current) { pendingGoto.current = { kind: 'passage', find, done }; return; }
+      if (!view || !syncedRef.current) { queueGoto({ kind: 'passage', find, done }); return; }
       applyPassage(view, find, done);
     },
     insertAtCursor(text: string) {
@@ -1079,7 +1087,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       ytextRef.current = null;
       if (outlineTimer) clearTimeout(outlineTimer);
       if (flashTimer.current) { clearTimeout(flashTimer.current); flashTimer.current = null; }
-      pendingGoto.current = null;
+      queueGoto(null);
       document.removeEventListener('visibilitychange', keepSpot);
       undoManager.off('stack-item-popped', onPopped);
       pendingEdits.current = [];

@@ -31,6 +31,8 @@ export interface PdfPaneHandle {
   /** The text selected in the pages, and where it starts in PDF points; null
    *  once something was selected or clicked elsewhere in the project's text. */
   selected(): PdfSelection | null;
+  /** The selection has its comment: the next one needs words selected again. */
+  clearSelected(): void;
 }
 
 export interface PdfSelection extends Passage { page: number; x: number; y: number }
@@ -651,6 +653,12 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
 
   useImperativeHandle(ref, () => ({
     selected: () => selection.current,
+    clearSelected() {
+      selection.current = null;
+      // Firefox keeps it while a text field has the focus, and would report it again
+      const sel = document.getSelection();
+      if (innerRef.current?.contains(sel?.anchorNode ?? null)) sel?.removeAllRanges();
+    },
     showForward(page, y, h = 12) {
       const info = pageInfo.current[page - 1];
       const scroller = scrollRef.current;

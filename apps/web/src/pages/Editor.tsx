@@ -2392,11 +2392,13 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const compileIdRef = useRef<number | undefined>(undefined);
   compileIdRef.current = compile.result?.compileId;
 
-  /** The source file and line a spot of the PDF was typeset from; null when SyncTeX names none. */
+  /** The source file and line a spot of the PDF was typeset from; null when
+   *  SyncTeX names none, `file` null when it names one outside the project
+   *  (the .bbl of a bibliography, a package). */
   const sourceAt = useCallback(async (page: number, x: number, y: number) => {
     const res = await api.synctex(id, branch, { direction: 'inverse', page, x, y, compileId: compileIdRef.current, rootFile: docRef.current ?? undefined });
     const rec = res.records?.find((r) => r.input || r.line != null);
-    if (!rec) return null;
+    if (!rec?.input) return null;
     // Older compilers return the path as TeX opened it (…/paper/./ch1.tex);
     // collapse "/./" segments or the suffix match below never fires and the
     // jump lands in the wrong (still-open) file.
@@ -2412,8 +2414,22 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // A comment on words selected in the PDF is one on the text they were
   // typeset from. The panes stay as they are: whoever reads the PDF alone
   // goes on reading it.
+  const placeNow = useRef({ file: activeFile, branch });
+  placeNow.current = { file: activeFile, branch };
+  const findingPassage = useRef(false);
+  const gone = useRef(false);
+  useEffect(() => { gone.current = false; return () => { gone.current = true; }; }, []);
   commentOnPdfRef.current = async (sel) => {
+    if (findingPassage.current) return;
+    findingPassage.current = true;
+    let expected = activeFile;
+    const moved = () => placeNow.current.file !== expected || placeNow.current.branch !== branch;
+    const slow = setTimeout(() => toast('Looking for these words in the text…', 'info', { key: 'pdf-comment', sticky: true }), 700);
+    const over = () => { findingPassage.current = false; clearTimeout(slow); dismissToast('pdf-comment'); };
+    const left = () => { over(); if (!gone.current) toast('You opened another file before Aldine had found these words, so no comment was started. Select them again and choose Comment.', 'info'); };
     const lost = (file: string | null, line: number) => {
+      over();
+      if (gone.current) return;
       toast('Aldine could not find these words in the text, so they cannot carry a comment. Select the passage in the text instead.', 'info');
       if (!file || Number.isNaN(line)) return;
       openFile(file);
@@ -2423,18 +2439,29 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     try {
       at = await sourceAt(sel.page, sel.x, sel.y);
     } catch (err: any) {
-      if (err instanceof ApiError && err.status === 409) { toast(err.message); return; }
+      if (err instanceof ApiError && err.status === 409) { over(); toast(err.message); return; }
       // no SyncTeX for this PDF: the words may still be in the open file
     }
-    const file = at?.file ?? activeFile, line = at?.line || 1;
+    if (moved()) { left(); return; }
+    const file = at ? at.file : activeFile;
     if (!file || !/\.(tex|ltx)$/i.test(file)) { lost(null, NaN); return; }
-    const moved = file !== activeFile;
-    if (moved) setActiveFile(file);
-    const select = () => codeRef.current?.selectPassage(
-      (text) => findPassage(text, sel, line),
-      (anchor) => { if (anchor) setComposing(anchor); else lost(at?.file ?? null, at?.line ?? NaN); },
-    );
-    if (moved) requestAnimationFrame(() => setTimeout(select, 80)); else select();
+    const line = at && at.line > 0 ? at.line : null;
+    const select = () => {
+      if (moved()) { left(); return; }
+      if (!codeRef.current) { lost(null, NaN); return; }
+      codeRef.current.selectPassage(
+        (text) => (moved() ? null : findPassage(text, sel, line)),
+        (anchor) => {
+          if (moved()) left();
+          else if (!anchor) lost(at?.file ?? null, at?.line ?? NaN);
+          else { over(); pdfRef.current?.clearSelected(); setComposing(anchor); }
+        },
+      );
+    };
+    if (file === activeFile) { select(); return; }
+    expected = file;
+    setActiveFile(file);
+    requestAnimationFrame(() => setTimeout(select, 80));
   };
 
   // Inverse SyncTeX: double-click in the PDF → open the source file at that line.
