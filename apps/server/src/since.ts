@@ -24,7 +24,7 @@ const SINCE_NAMES = 20;
 const SINCE_NAME_LENGTH = 100;
 /** Output of the history read; a longer one counts as `capped`. */
 const SINCE_LOG_BYTES = 32 * 1024 * 1024;
-/** A save without names this close to a sign of the person may hold their own typing. */
+/** A save without names this close to a sign of the person may be their own. */
 const OWN_SAVE_MS = 60 * 60_000;
 /** A file past this on either side is named, not compared. */
 export const SINCE_FILE_BYTES = 1024 * 1024;
@@ -65,6 +65,8 @@ export interface SinceFile {
   people: string[];
   assistants: string[];
   more?: number;
+  /** Some of it names nobody. */
+  unnamed?: true;
   /** The newest of their changes to it; absent when no commit read tells. */
   date?: string;
   /** The caller changed it too, so its difference holds their edits as well. */
@@ -84,6 +86,8 @@ export interface Since {
   more?: number;
   /** Some of it names nobody: a save whose names were lost. */
   unnamed?: true;
+  /** All of it names nobody and was saved around a time the caller was there. */
+  maybeYours?: true;
   files: SinceFile[];
   fileCount: number;
   capped: boolean;
@@ -97,15 +101,19 @@ function unquoted(line: string): string {
   return line.slice(1, -1).replace(/\\([0-7]{3}|.)/g, (_, c: string) => (c.length === 3 ? String.fromCharCode(parseInt(c, 8)) : map[c] ?? c));
 }
 
+/** The addresses assistants' commits carry, the one from before 1.25 included. */
+const ASSISTANT_ADDRESSES = [gitops.AGENT_COMMIT_AUTHOR, gitops.LEGACY_AGENT_COMMIT_AUTHOR].map(gitops.authorEmail);
+
 function peopleOf(author: string, email: string, requester: string, client: string, coAuthors: string): CommitPeople {
   const out: CommitPeople = { people: [], assistants: [] };
   const add = (name: string, address: string) => {
     const label = ASSISTANT_LABEL.exec(name);
-    if (label && address === 'assistant@aldine.local') out.assistants.push({ client: label[1], for: label[2] });
-    else if (gitops.isAgentAuthor(name)) out.assistants.push({ client: gitops.AGENT_COMMIT_AUTHOR, for: '' });
+    if (label && ASSISTANT_ADDRESSES.includes(address)) out.assistants.push({ client: label[1], for: label[2] });
+    // the name alone is not enough: an account may be called Claude
+    else if (gitops.isAgentAuthor(name) && ASSISTANT_ADDRESSES.includes(address)) out.assistants.push({ client: gitops.AGENT_COMMIT_AUTHOR, for: '' });
     else if (name && name !== 'Aldine') out.people.push({ name, email: address.toLowerCase() });
   };
-  if (gitops.isAgentAuthor(author)) out.assistants.push({ client: gitops.clientOf(client, author) || gitops.AGENT_COMMIT_AUTHOR, for: requester.trim() });
+  if (gitops.isAgentAuthor(author) && (ASSISTANT_ADDRESSES.includes(email) || requester.trim() || client.trim())) out.assistants.push({ client: gitops.clientOf(client, author) || gitops.AGENT_COMMIT_AUTHOR, for: requester.trim() });
   else add(author, email);
   for (const v of coAuthors.split('\x1f')) {
     const m = /^(.*?)\s*<([^>]*)>\s*$/.exec(v.trim());
@@ -122,7 +130,7 @@ const uniq = (list: string[]) => [...new Set(list.filter(Boolean))];
 export interface Whose {
   /** Everyone a commit names without the caller; null when it is the caller's alone. */
   others(who: CommitPeople): CommitPeople | null;
-  /** The caller was there at this time: a save around it that names nobody may be theirs. */
+  /** The caller was there at this time: a save around it that names nobody may be theirs (`maybeYours`). */
   seenAt?: string;
 }
 
@@ -142,9 +150,8 @@ const short = (name: string) => (name.length > SINCE_NAME_LENGTH ? `${name.slice
 
 /**
  * What others changed on `branch` between `base` and its head. A file that
- * differs is left out only when the caller changed it and nobody else did,
- * or when only saves that may be the caller's touch it: everything else is
- * listed, without a name when no commit tells whose it is.
+ * differs is left out only when the caller changed it and nobody else did:
+ * everything else is listed, without a name when no commit tells whose it is.
  */
 export async function changedSince(id: string, branch: string, base: string, whose: Whose): Promise<Since> {
   if (!SHA.test(base)) throw new Error('bad commit hash');
@@ -165,7 +172,12 @@ export async function changedSince(id: string, branch: string, base: string, who
     net.push({ path: raw[i + 1], status: code === 'A' ? 'added' : code === 'D' ? 'deleted' : 'modified' });
     i += 2;
   }
-  const shown = net.filter((f) => !isHiddenPath(f.path)).map((f) => (f.status === 'added' ? { path: f.path, status: f.status } : f));
+  // Moved to or from a name Aldine hides: gone from the project, or new in it.
+  const shown = net.flatMap((f): typeof net => {
+    const from = f.from !== undefined && !isHiddenPath(f.from) ? f.from : undefined;
+    if (isHiddenPath(f.path)) return f.status === 'renamed' && from !== undefined ? [{ path: from, status: 'deleted' }] : [];
+    return [f.status === 'added' || f.status === 'renamed' && from === undefined ? { path: f.path, status: 'added' } : f];
+  });
   if (!shown.length) return nothing(base, head);
 
   if (!(await gitops.isAncestor(id, base, head))) {
@@ -178,34 +190,31 @@ export async function changedSince(id: string, branch: string, base: string, who
   // A merge names only the files that differ from both sides: what it brought
   // in is on the commits it brought. NUL between fields as in gitops.log().
   const read = await gitops.gitHead(repoDir(id), ['-c', 'core.quotePath=false', 'log', `${base}..${head}`, `--max-count=${SINCE_SCAN + 1}`, '-M', '--name-status', '--diff-merges=combined',
-    `--format=%x00%H%x00%aI%x00%an%x00%ae%x00%P%x00${gitops.REQUESTER_FORMAT}%x00${gitops.CLIENT_FORMAT}%x00${gitops.COAUTHOR_FORMAT}%x00%s`, '--'], SINCE_LOG_BYTES);
+    `--format=%x00%H%x00%aI%x00%an%x00%ae%x00%cn%x00%P%x00${gitops.REQUESTER_FORMAT}%x00${gitops.CLIENT_FORMAT}%x00${gitops.COAUTHOR_FORMAT}%x00%s`, '--'], SINCE_LOG_BYTES);
   const log = read.out.split('\0');
-  let records = Math.floor((log.length - 1) / 9);
+  let records = Math.floor((log.length - 1) / 10);
   // cut inside a record: its file list may be short
   if (read.cut) records = Math.max(0, records - 1);
   const capped = read.cut || records > SINCE_SCAN;
   const commits = Array.from({ length: Math.min(records, SINCE_SCAN) }, (_, i) => {
-    const [hash, date, author, email, parents, requester, client, co, rest] = log.slice(1 + i * 9, 10 + i * 9);
+    const [hash, date, author, email, committer, parents, requester, client, co, rest] = log.slice(1 + i * 10, 11 + i * 10);
     const all = peopleOf(author, email, requester, client, co);
     const named = all.people.length + all.assistants.length;
     const who = whose.others(all);
     return {
-      hash, date, at: Date.parse(date), lines: rest.split('\n'), merge: parents.split(' ').filter(Boolean).length > 1, named, who,
+      hash, date, at: Date.parse(date), lines: rest.split('\n'), merge: parents.split(' ').filter(Boolean).length > 1, byAldine: committer === 'Aldine', named, who,
       own: named > (who ? who.people.length + who.assistants.length : 0),
     };
   });
   const seen = whose.seenAt === undefined ? null : [Date.parse(whose.seenAt), ...commits.filter((c) => c.own).map((c) => c.at)];
   const mayBeOwn = (at: number) => !!seen?.some((t) => Math.abs(at - t) <= OWN_SAVE_MS);
 
-  const touched = new Map<string, { people: Names; assistants: Names; date: string }>();
-  const touch = (f: string, names: string[], via: string[], more: number, date: string) => {
-    const t = touched.get(f) ?? { people: new Names(), assistants: new Names(), date };
-    t.people.add(names, more);
-    t.assistants.add(via);
-    touched.set(f, t);
-  };
+  interface Touch { people: Names; assistants: Names; date: string; unnamed: boolean; theirs: boolean }
+  const newTouch = (date: string): Touch => ({ people: new Names(), assistants: new Names(), date, unnamed: false, theirs: false });
+  const touched = new Map<string, Touch>();
+  /** By a merge Aldine made or nobody signed. It holds no text of its own, so it counts where no other commit does. */
+  const merged = new Map<string, Touch>();
   const mine = new Set<string>();
-  const perhapsMine = new Set<string>();
   /** A file's name at the point of the walk (newest first) to its name now, or the last one it had. */
   const now = new Map<string, string>();
   const changes: SinceChange[] = [];
@@ -221,7 +230,8 @@ export async function changedSince(id: string, branch: string, base: string, who
       const to = unquoted(names[names.length - 1]);
       const final = now.get(to) ?? to;
       if (code[0] === 'R' && names.length === 2) now.set(unquoted(names[0]), final);
-      if (!isHiddenPath(final)) files.push(final);
+      // by its last name even when that is hidden: the list has it as deleted
+      if (names.some((n) => !isHiddenPath(unquoted(n)))) files.push(final);
     }
     const everyone = uniq((c.who?.people ?? []).map((p) => short(noEmail(p.name))));
     const names = everyone.slice(0, SINCE_NAMES), more = everyone.length - names.length;
@@ -231,11 +241,19 @@ export async function changedSince(id: string, branch: string, base: string, who
     }
     if (!files.length) continue;
     if (c.own) for (const f of files) mine.add(f);
-    if (!c.named && mayBeOwn(c.at)) { for (const f of files) perhapsMine.add(f); continue; }
     if (!c.who && c.named) continue;
+    const by = c.merge && (c.byAldine || !c.named) ? merged : touched;
+    for (const f of files) {
+      let t = by.get(f);
+      if (!t) by.set(f, t = newTouch(c.date));
+      t.people.add(names, more);
+      t.assistants.add(via);
+      if (!c.named) t.unnamed = true;
+      if (c.named || !mayBeOwn(c.at)) t.theirs = true;
+    }
+    if (by === merged) continue;
     if (!c.named) unnamed = true;
     people.add(names, more); assistants.add(via);
-    for (const f of files) touch(f, names, via, more, c.date);
     if (c.merge) continue;
     const autosave = gitops.AUTOSAVE_SUBJECT.test(c.lines[0]);
     const prev = changes[changes.length - 1];
@@ -252,38 +270,43 @@ export async function changedSince(id: string, branch: string, base: string, who
   }
 
   const files: SinceFile[] = [];
+  let theirs = false;
   for (const f of shown) {
     // A file renamed and then deleted is listed under its first name, its
     // commits under the last one.
     const keys = uniq([f.path, now.get(f.path) ?? '', f.from ?? '', (f.from && now.get(f.from)) || '']);
     const own = keys.some((k) => mine.has(k));
     const by = keys.map((k) => touched.get(k)).filter((t) => t !== undefined);
+    if (!by.length && own) continue;
+    if (!by.length) by.push(...keys.map((k) => merged.get(k)).filter((t) => t !== undefined));
     if (!by.length) {
-      if (own || keys.some((k) => perhapsMine.has(k))) continue;
       // It differs, and no commit read says who did it: past the scan, or a
       // merge that took an older version. If every merge here is the
       // caller's, so is this.
       if (!capped && mergers.own && !mergers.others) continue;
       if (!capped && mergers.others) {
         people.add(mergers.people.names, mergers.people.more); assistants.add(mergers.assistants.names);
-        by.push({ people: mergers.people, assistants: mergers.assistants, date: '' });
-      } else unnamed = true;
+        by.push({ ...newTouch(''), people: mergers.people, assistants: mergers.assistants, theirs: true });
+      } else by.push({ ...newTouch(''), unnamed: true, theirs: true });
     }
+    theirs ||= by.some((t) => t.theirs);
+    const nameless = by.some((t) => t.unnamed);
+    unnamed ||= nameless;
     const who = new Names(), via = new Names();
     for (const t of by) { who.add(t.people.names, t.people.more); via.add(t.assistants.names, t.assistants.more); }
     const date = by.map((t) => t.date).filter(Boolean).sort((a, b) => Date.parse(b) - Date.parse(a))[0];
     files.push({
-      ...f, people: who.names, assistants: via.names, ...(who.more + via.more ? { more: who.more + via.more } : {}),
+      ...f, people: who.names, assistants: via.names, ...(who.more + via.more ? { more: who.more + via.more } : {}), ...(nameless ? { unnamed: true as const } : {}),
       ...(date ? { date } : {}), ...(own ? { mixed: true as const } : {}),
     });
   }
   if (!files.length) return nothing(base, head);
   // changes name a file as the list above does
   const listedAs = new Map(shown.filter((f) => f.status === 'deleted' && now.has(f.path)).map((f) => [now.get(f.path)!, f.path]));
-  for (const c of changes) c.files = uniq(c.files.map((f) => listedAs.get(f) ?? f));
+  const listed = changes.map((c) => ({ ...c, files: uniq(c.files.map((f) => listedAs.get(f) ?? f).filter((f) => !isHiddenPath(f))) })).filter((c) => c.files.length);
   const more = people.more + assistants.more;
   return {
-    state: 'ok', base, head, count: Math.max(changes.length, 1), changes, people: people.names, assistants: assistants.names, ...(more ? { more } : {}), ...(unnamed ? { unnamed: true as const } : {}),
+    state: 'ok', base, head, count: Math.max(listed.length, 1), changes: listed, people: people.names, assistants: assistants.names, ...(more ? { more } : {}), ...(unnamed ? { unnamed: true as const } : {}), ...(theirs ? {} : { maybeYours: true as const }),
     files: files.slice(0, SINCE_FILES).map((f) => ({ ...f, people: f.people.slice(0, 5), assistants: f.assistants.slice(0, 5), ...(moreOf(f) ? { more: moreOf(f) } : {}) })), fileCount: files.length, capped,
   };
 }
@@ -360,22 +383,25 @@ export interface SinceVisit extends Since {
   commentCounts: { comments: number; decisions: number };
 }
 
-/** Comments, replies, and decisions asked or taken after `at` that are not `mine`, newest first. */
+/** Comments, replies, and decisions asked or taken after `at` that are not `mine`, newest first.
+ *  What came before the caller's own last word in a thread they have read. */
 export function commentsSince(threads: Comment[], at: string, mine: (by: { author: string; authorId?: string }) => boolean): SinceComment[] {
   const out: SinceComment[] = [];
   const t = Date.parse(at);
   if (Number.isNaN(t)) return out;
-  const fresh = (iso: string) => Date.parse(iso) > t;
   const text = (s: string) => (s.length > 300 ? `${s.slice(0, 299).trimEnd()}…` : s);
   for (const c of threads) {
+    const answer = c.decision?.answer;
+    const read = Math.max(t, ...[...c.replies.map((r) => ({ at: r.createdAt, who: r })), ...(answer ? [{ at: answer.at, who: { author: answer.by, authorId: answer.byId } }] : [])]
+      .filter((x) => mine(x.who)).map((x) => Date.parse(x.at)).filter((n) => !Number.isNaN(n)));
+    const fresh = (iso: string) => Date.parse(iso) > read;
     const where = { id: c.id, branch: c.branch, ...(c.decision?.project ? {} : { file: c.file }) };
     if (!mine(c) && fresh(c.createdAt)) {
       out.push({ ...where, kind: c.decision ? 'question' : 'comment', author: noEmail(c.author), at: c.createdAt, text: text(c.decision?.question ?? c.body) });
     }
     // an answer to a decision is kept as a reply too, for older releases
     for (const r of c.replies) if (!r.answer && !mine(r) && fresh(r.createdAt)) out.push({ ...where, kind: 'reply', author: noEmail(r.author), at: r.createdAt, text: text(r.body) });
-    const a = c.decision?.answer;
-    if (a && !mine({ author: a.by, authorId: a.byId }) && fresh(a.at)) out.push({ ...where, kind: 'decision', author: noEmail(a.by), at: a.at, text: text(`${c.decision!.question} ${a.text}`) });
+    if (answer && !mine({ author: answer.by, authorId: answer.byId }) && fresh(answer.at)) out.push({ ...where, kind: 'decision', author: noEmail(answer.by), at: answer.at, text: text(`${c.decision!.question} ${answer.text}`) });
   }
   return out.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }

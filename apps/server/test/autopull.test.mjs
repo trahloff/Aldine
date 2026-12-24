@@ -834,6 +834,11 @@ let keptRuns = 0;
   eq([s.state, s.people, s.files.map((f) => f.path)], ['ok', ['u'], ['main.tex']], 'what the host brought is news, and the history is not called replaced');
   check(landed() !== before, 'open pages hear of that too');
   await signals.disconnect();
+  // both sides moved: the merge names who pressed Pull
+  await mine('Four.\n'); p.push({ 'main.tex': append('FROM HOST', 3) });
+  eq((await p.api('POST', 'pull')).statusCode, 200, 'pulled');
+  const [merge] = await gitops.log(p.id, 'main', 1, { details: true });
+  eq([merge.parents, merge.author], [2, owner.name], "the merge a person's Pull makes has their name");
 }
 
 for (const seed of seeds) {

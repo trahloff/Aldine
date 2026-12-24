@@ -47,7 +47,7 @@ export async function pullIntoEditors(id: string, o: PullOptions): Promise<PullR
       await rewriteUnderDocs(id, 'main', async (open) => {
         const c = o.commit;
         done.committed = (await gitops.autoCommitHeld(id, 'main', c ? c.message : undefined, c ? c.author : undefined, !!c)).committed;
-        const plan = await gitops.planMergeHeld(id, tip, gitops.mergeSource(o.remoteBranch, o.url));
+        const plan = await gitops.planMergeHeld(id, tip, gitops.mergeSource(o.remoteBranch, o.url), c ? c.author : undefined);
         if (plan.kind !== 'merge') { done.result = plan; return []; }
         const files = await gitops.uncommittedAmong(id, plan.changed);
         if (files.length && (!c || attempt === ATTEMPTS)) { done.result = { kind: 'uncommitted', files }; return []; }

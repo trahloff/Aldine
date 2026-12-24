@@ -430,6 +430,12 @@ function authorIdent(a: CommitAuthor): { name: string; email: string } {
   const name = authorName(a)!;
   return { name, email: (typeof a === 'object' && a.email) || authorEmail(name) };
 }
+/** The author for a git command that takes none as an option. */
+function authorEnv(a: CommitAuthor | undefined): Record<string, string> {
+  if (!a || !authorName(a)) return {};
+  const { name, email } = authorIdent(a);
+  return { GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: email };
+}
 function authorArg(a: CommitAuthor | undefined): string[] {
   if (!a || !authorName(a)) return [];
   const { name, email } = authorIdent(a);
@@ -479,7 +485,10 @@ export async function commitAllHeld(id: string, branch: string, message: string,
       pendingAttributed.delete(attributionKey(id, branch));
       return { committed: false };
     }
-    const signed = signedBy(message, author, typed);
+    // A name noted for a path that is not in the commit (ignored by git, or
+    // put back as it was) would sign somebody else's edit.
+    const held = new Set(status.files.flatMap((f) => (f.from ? [f.path, f.from] : [f.path])));
+    const signed = signedBy(message, author, typed.filter((t) => held.has(t.path)));
     const hash = await commitArgv(g, signed.message, signed.author);
     pendingAttributed.delete(attributionKey(id, branch));
     return { committed: true, hash };
@@ -663,10 +672,8 @@ export async function commitSnapshotHeld(id: string, branch: string, files: File
     await gitPlumb(dir, ['read-tree', head], { env });
     for (const s of staged) await gitPlumb(dir, ['update-index', '--add', '--cacheinfo', `${s.mode},${s.blob},${s.path}`], { env });
     const tree = (await gitPlumb(dir, ['write-tree'], { env })).trim();
-    const who = author && authorName(author) ? authorIdent(author) : null;
-    const ident: Record<string, string> = who ? { GIT_AUTHOR_NAME: who.name, GIT_AUTHOR_EMAIL: who.email } : {};
     const body = stripAttestation(message) + (opts.attest ? `\n\n${opts.attest(tree, head)}` : '');
-    const hash = (await gitPlumb(dir, ['commit-tree', tree, '-p', head, '-m', body], { env: ident })).trim();
+    const hash = (await gitPlumb(dir, ['commit-tree', tree, '-p', head, '-m', body], { env: authorEnv(author) })).trim();
     // The worktree's HEAD is the branch ref; the old value guards against a
     // ref that moved underneath (impossible under the repo lock, fatal if not).
     await gitPlumb(dir, ['update-ref', 'HEAD', hash, head]);
@@ -1402,7 +1409,7 @@ export async function merge(id: string, from: string, into: string, author?: Com
     const inTheWay = await uncommittedAmong(id, incoming, into);
     if (inTheWay.length) return { ok: false, message: new InTheWayError(inTheWay).message };
     let mergeErr: unknown = null;
-    try { await g.raw(['merge', '--no-ff', '-m', `Merge ${from} into ${into}`, fromRef]); } catch (e) { mergeErr = e; }
+    try { await gitPlumb(dir, ['merge', '--no-ff', '-m', `Merge ${from} into ${into}`, fromRef], { env: authorEnv(author) }); } catch (e) { mergeErr = e; }
     const conflicts = (await g.status()).conflicted;
     if (conflicts.length && keepConflicts) {
       try {
@@ -1866,9 +1873,10 @@ export type MergePlan =
 /**
  * Merge `tip` into main in the object store only. Neither a conflict nor a
  * process killed half-way leaves markers in a file, where the next autosave
- * would commit them. `from` names the source in the merge commit's title.
+ * would commit them. `from` names the source in the merge commit's title,
+ * `author` the person who asked for it, if one did.
  */
-export async function planMergeHeld(id: string, tip: string, from: string): Promise<MergePlan> {
+export async function planMergeHeld(id: string, tip: string, from: string, author?: CommitAuthor): Promise<MergePlan> {
   const dir = repoDir(id);
   const g = git(dir);
   const main = (await g.revparse(['refs/heads/main'])).trim();
@@ -1878,7 +1886,7 @@ export async function planMergeHeld(id: string, tip: string, from: string): Prom
   if (base !== main) {
     const [tree, ...conflicts] = await mergeTree(dir, main, tip);
     if (conflicts.length) return { kind: 'conflict', conflicts: [...new Set(conflicts)] };
-    target = (await gitPlumb(dir, ['commit-tree', tree, '-p', main, '-p', tip, '-m', `Merge ${from}`])).trim();
+    target = (await gitPlumb(dir, ['commit-tree', tree, '-p', main, '-p', tip, '-m', `Merge ${from}`], { env: authorEnv(author) })).trim();
   }
   return { kind: 'merge', target, changed: await changedBetween(id, main, target) };
 }

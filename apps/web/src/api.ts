@@ -385,7 +385,7 @@ export interface AgentActivity {
   sessionActive: boolean;
 }
 /** What others changed since this person last looked (server since.ts). */
-export interface SinceFile { path: string; from?: string; status: 'added' | 'modified' | 'deleted' | 'renamed'; people: string[]; assistants: string[]; more?: number; date?: string; mixed?: true }
+export interface SinceFile { path: string; from?: string; status: 'added' | 'modified' | 'deleted' | 'renamed'; people: string[]; assistants: string[]; more?: number; unnamed?: true; date?: string; mixed?: true }
 export interface SinceComment { id: string; kind: 'comment' | 'reply' | 'question' | 'decision'; author: string; at: string; text: string; file?: string; branch: string }
 export interface SinceVisit {
   first: boolean;
@@ -402,6 +402,8 @@ export interface SinceVisit {
   more?: number;
   /** Some of it names nobody. */
   unnamed?: true;
+  /** All of it names nobody, and may be the person's own. */
+  maybeYours?: true;
   files: SinceFile[];
   fileCount: number;
   comments: SinceComment[];

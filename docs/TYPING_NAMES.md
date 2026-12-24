@@ -42,7 +42,10 @@ file. A commit that takes the file takes the names noted for it. So the
 names follow the bytes: typing that is undone before the next write names
 nobody, and a save of one file names only the people who typed in that
 file. The runner notes the person who started a run against the files it
-wrote back.
+wrote back, and so does every request that changes a file for a signed-in
+person: an upload, a rename, an accepted suggestion, a reference, and a
+Replace all, a delete or an undo that waits for a commit by hand. A name
+noted for a file the commit does not hold is dropped.
 
 ## Limits
 

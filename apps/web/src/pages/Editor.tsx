@@ -1371,14 +1371,14 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   }, [id, branch, dismissToast]);
 
   // ---- what others changed since this person last looked (docs/SINCE_LAST_VISIT.md) ----
-  const sinceVisit = useSinceVisit(id, branch, authEnabled && user ? (project ? !project.readOnly : null) : false, shown === 'pdf' || previewing ? null : activeFile);
+  const sinceVisit = useSinceVisit(id, branch, authEnabled && user ? (project ? !project.readOnly : null) : false);
   const { firstLook, committed: sinceCommitted } = sinceVisit;
   const [sinceOpen, setSinceOpen] = useState<SinceVisit | null>(null);
   useEffect(() => () => setSinceOpen(null), [id, branch]);
   const showSince = useCallback(async () => {
     const s = await sinceVisit.refresh();
     if (s === undefined) return; // the branch was switched, or the page looked again meanwhile
-    if (s && hasNews(s)) setSinceOpen(s);
+    if (s && (hasNews(s) || s.count)) setSinceOpen(s);
     else toast(s ? 'Nobody else has changed anything since you last looked' : 'Could not load what changed. Try again.', s ? 'info' : 'error');
   }, [sinceVisit.refresh, toast]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Without `of`: what the line says. */

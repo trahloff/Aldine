@@ -20,10 +20,14 @@ names are those of [TYPING_NAMES.md](TYPING_NAMES.md) and
 - **A change** is a commit that changed a file. Autosaves of one sitting are
   one change, as in History. A merge counts through the commits it brought;
   if it took an older version of a file back, that is its author's change.
-  An edit that was taken back is no change.
+  A merge Aldine made holds no text of its own: it counts only for a file no
+  other commit changed. An edit that was taken back is no change.
 - **A file that differs is never left out** unless you alone changed it. If
-  no commit says who did, it is listed as changed by "someone".
-- **New comments, replies and decisions** by others count beside the text.
+  no commit says who did, it is listed as by "someone, perhaps you". A save
+  without a name within an hour of a time you were here (your mark, or a
+  commit of yours) can be your own: it does not bring the line up by itself.
+- **New comments, replies and decisions** by others count beside the text,
+  except what came before your own last answer in the same thread.
 - Your own edits alone, a first visit, and nothing new show no line.
 
 ## What "looked" means
@@ -33,21 +37,19 @@ Up to there you have seen everything. The mark moves only when
 
 1. you press **Mark as seen**: to what the line or the dialog showed, not to
    what arrived after it. If the line changed less than two seconds before
-   the press, it means what the line said until then; the rest comes up;
-2. the page asks and nothing by others is new since the mark; or
-3. someone edits the file whose text you have on screen, and nothing else
-   is new: no other file, no comment, no decision. It must have been on
-   screen all the time, with the tab visible, its window in focus and a key,
-   click or scroll in the last two minutes.
+   the press, it means what the line said until then; the rest comes up; or
+2. the page asks and nothing at all is new since the mark.
 
-Being at the page is not enough: a change to another file, or a comment, is
-kept for you even while you work. No line comes up in the middle of it. It
-comes up the next time you return, as do changes that arrive while you look
-at another window for less than ten minutes; after ten minutes it comes up at
-once. A tab opened for a second, or left in the background, never hides a
-change, and a reload brings the line back. The page asks again when a commit
-lands and every five minutes, never assumes. The mark is on the server, so
-tabs and devices agree the next time each is used. It never moves backwards.
+The line comes up when you open the project, and when you return after at
+least ten minutes without a key, click or movement in it. What others do
+while you work is kept for then, and nothing says so in the meantime. A line
+that is up stays, also after a reload, until you mark it as seen. A tab
+opened for a second, or left in the background, never hides a change.
+
+While you are at the page it asks when a commit lands and every five
+minutes. The mark is on the server, so tabs and devices agree the next time
+each is used. It never moves backwards. **Show what others changed since you
+last looked** in the command palette opens the list at any time.
 
 **When the commit is gone.** If the branch was deleted, its marks went with
 it, and a new branch of that name is a first visit. If the history was
@@ -81,16 +83,16 @@ read-only showcase.
 
 - One autosave can hold several people's typing, and a file you changed too
   is shown with your edits in it. The dialog says so.
-- A save whose names were lost in a crash is listed as by "someone", except
-  within an hour of a time you were here (your mark, or a commit of yours):
-  then it may be your own typing, and it is not reported.
+- Every save made for a signed-in person names them. The name is lost with a
+  crash or a kill before the save: that one is by "someone, perhaps you".
 - Names come from git. Someone who pushes under your address reads as you, and
   so does an account with exactly your name if neither of you set a commit
   email.
 - After you change your name or commit email, your commits from before the
   change read as someone else's until you mark them as seen.
 - An account called Claude, Assistant or Aldine signs as "Claude (person)".
-  Its saves from before that had no name.
+  A commit by "Claude" counts as an assistant's only with the address or the
+  trailers Aldine gives an assistant's commit; otherwise it is a person's.
 - With "Commit by hand", edits nobody committed are not listed.
 - Resolving a comment, or editing one, leaves no time and is not listed.
 - One answer reads the newest 1,000 commits ("More than 900 changes") and 32 MB of their file lists, lists

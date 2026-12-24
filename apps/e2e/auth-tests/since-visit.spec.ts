@@ -57,12 +57,16 @@ async function setup(browser: Browser, baseURL: string, n: number, phone = false
     await page.goto(`/p/${id}`);
     await expect(page.locator('.cm-content')).toContainText('Tides', { timeout: 20_000 });
   };
-  /** The page's own answer has come, so a missing line is missing. */
+  /** What the server answers before the page asks: the page's own answer may be gone by the time it is read. */
+  const answer = async () => (await ada.api.get(`/api/projects/${id}/since-visit?branch=main`)).json();
+  /** Opens the project and waits until the page has its answer, so a missing line is missing. */
   const reopen = async (page: Page) => {
-    // read as it arrives: a body is gone once the page moves on
-    const asked = page.waitForResponse((r) => r.url().includes('/since-visit?')).then((r) => r.json());
+    const now = await answer();
+    const asked = page.waitForResponse((r) => r.url().includes('/since-visit?'));
     await open(page);
-    return asked;
+    await (await asked).finished();
+    await page.waitForTimeout(300);
+    return now;
   };
   const end = async () => {
     await mcp.close();
@@ -70,7 +74,7 @@ async function setup(browser: Browser, baseURL: string, n: number, phone = false
     await ada.ctx.close();
     await ben.ctx.close();
   };
-  return { ada, ben, id, save, call, open, reopen, end };
+  return { ada, ben, id, save, call, open, answer, reopen, end };
 }
 
 test('coming back: the line, the changes, a jump to the text, and marked as seen', async ({ browser, baseURL }) => {
@@ -219,36 +223,32 @@ test('a background tab swallows nothing, and two tabs agree', async ({ browser, 
   } finally { await end(); }
 });
 
-test('at the page: another file and a comment wait for the next return, the open text does not', async ({ browser, baseURL }) => {
+test('at work: what others do waits without a word for the next return', async ({ browser, baseURL }) => {
   test.slow();
-  const { ada, ben, id, save, open, end } = await setup(browser, baseURL!, 131);
+  const { ada, ben, save, open, answer, reopen, end } = await setup(browser, baseURL!, 131);
   const { page } = ada;
   const line = page.getByTestId('since-line');
   await page.clock.install();
-  const count = async () => (await (await ada.api.get(`/api/projects/${id}/since-visit?branch=main`)).json()).count;
   const minute = async () => { await page.mouse.move(500 + Math.random() * 50, 400); await page.clock.runFor(61_000); };
-  const glance = () => page.evaluate(() => {
-    document.hasFocus = () => false;
-    window.dispatchEvent(new Event('blur'));
-    document.hasFocus = () => true;
-    window.dispatchEvent(new Event('focus'));
-  });
   try {
     const recorded = page.waitForResponse((r) => r.url().endsWith('/since-visit/seen'));
     await open(page);
     await recorded;
-    // Ben edits the text Ada has open
     await save(ben, 'main.tex', MAIN.replace('silts up slowly', 'silts up within a decade'), 'Stronger claim');
-    await expect.poll(async () => { await minute(); return count(); }, { timeout: 30_000 }).toBe(0);
+    await expect(page.locator('.cm-content')).toContainText('Tides');
+    for (let i = 0; i < 7; i++) await minute();
+    // another window for a moment
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await page.waitForTimeout(500);
     await expect(line).toHaveCount(0);
-    // and then a file she does not see
-    await save(ben, 'notes.tex', 'Notes by Ben.\n', 'Notes');
-    const asked = page.waitForResponse((r) => r.url().includes('/since-visit?'));
-    await expect.poll(async () => { await minute(); return Promise.race([asked.then(() => true), page.waitForTimeout(500).then(() => false)]); }, { timeout: 30_000 }).toBe(true);
+    expect((await answer()).count).toBe(1);
+    // back after a coffee
+    await page.clock.runFor(11 * 60_000);
     await expect(line).toHaveCount(0);
-    expect(await count()).toBe(1);
-    await glance();
+    await page.mouse.move(450, 380);
     await expect(line).toHaveText(/^1 change by Ben Okafor since/);
+    await reopen(page);
+    await expect(line).toBeVisible();
   } finally { await end(); }
 });
 

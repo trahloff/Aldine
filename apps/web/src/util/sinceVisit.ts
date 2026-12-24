@@ -2,9 +2,9 @@ import type { SinceFile, SinceVisit } from '../api';
 import type { PatchLine } from './patch';
 import { clockTime, shortDate } from './dates';
 
-/** Something by someone else to show. */
+/** Something by someone else to show. Saves that name nobody and may be the person's own are listed with it, and are none by themselves. */
 export const hasNews = (s: SinceVisit | null): boolean =>
-  !!s && !s.first && (s.state !== 'ok' || s.count > 0 || s.commentCounts.comments + s.commentCounts.decisions > 0);
+  !!s && !s.first && (s.state !== 'ok' || (s.count > 0 && !s.maybeYours) || s.commentCounts.comments + s.commentCounts.decisions > 0);
 
 const weekday = new Intl.DateTimeFormat('en', { weekday: 'long' });
 
@@ -49,7 +49,7 @@ export function sinceWho(s: SinceVisit): string {
 /** Who changed one file. */
 export function fileWho(f: SinceFile): string {
   const names = [...f.people, ...f.assistants];
-  return listed([...names, ...(f.more ? [n(f.more, 'other')] : [])]) || 'someone';
+  return listed([...names, ...(f.more ? [n(f.more, 'other')] : []), ...(f.unnamed || !names.length ? ['someone, perhaps you'] : [])]);
 }
 
 /** The line over the editor. */
@@ -97,12 +97,11 @@ export function placeInText(doc: string, at: ChangePlace): { line: number } {
 
 // ---------- when the person has looked ----------
 
-/** Without a key, click or scroll for this long nobody is taken to be watching. */
-export const WATCH_IDLE_MS = 2 * 60_000;
-/** Back after this long, the line comes up at once; before it, what is new
- *  waits for one more return, so a glance at another window brings no notice. */
+/** The line comes up on opening the project, or on a return after this long without a key, click or movement here. */
 export const AWAY_MS = 10 * 60_000;
-/** Asked again at least this often while someone is at the page, so "since" is when they were last here. */
+/** Without a sign of the person for this long nothing is asked, so "since" stays the time they were last here. */
+export const IDLE_MS = 2 * 60_000;
+/** Asked again at least this often while someone is at the page. */
 const REFRESH_MS = 5 * 60_000;
 /** A line that changed this short a time ago may not have been read: a press on it means what it said before. */
 export const UNREAD_MS = 2_000;
@@ -112,136 +111,80 @@ interface WatchDeps {
   mark(seen: { head: string; asOf: string }): Promise<unknown>;
   /** What to show now; null takes the line away. */
   show(s: SinceVisit | null): void;
-  /** The file whose text is on screen, if any. */
-  inView?(): string | null;
   now?(): number;
 }
 
 /**
- * Decides when the person's mark may move without them saying so. It moves
- * only to an answer of the server, and only when that answer has nothing by
- * others in it, or nothing but changes to the one file whose text was on
- * screen, with the person at the page (visible, focused, used within
- * WATCH_IDLE_MS), all the time since the last such answer. Being at the page
- * alone is not having seen it. Everything else is kept for the next return,
- * and stays until the person marks it.
+ * When the line comes up, and when the person's mark moves: only when they
+ * say so, or with an answer of the server that has nothing in it. News that
+ * arrives while they work moves nothing and says nothing: it is there on the
+ * next opening or return.
  */
-export function createSinceWatch({ ask, mark, show, inView = () => null, now = Date.now }: WatchDeps) {
-  let here = false;
-  let opened = false;
-  /** Everything up to the last answer has been seen. */
-  let clear = false;
-  /** The one file on screen since then; null when it changed, or none was. */
-  let view: string | null = null;
-  /** No file was open yet at the last answer: the first to open takes the place. */
-  let waiting = false;
+export function createSinceWatch({ ask, mark, show, now = Date.now }: WatchDeps) {
   let shown: SinceVisit | null = null;
   /** What the line said before `shown`, and until when a press still means it. */
   let before: { s: SinceVisit; until: number } | null = null;
-  /** News may come up at the next look: it was held back, or that look got no answer. */
-  let owed = false;
-  /** The last look has not been answered. */
-  let unanswered = false;
-  let lastUse = 0;
-  let leftAt = 0;
+  let lastUse: number | null = null;
   let asked = 0;
   let landed = false;
+  /** The last look has no answer yet; `show`: it may bring the line up. */
+  let open: { show: boolean } | null = null;
   let seq = 0;
   let stopped = false;
 
-  const follow = () => {
-    const f = inView();
-    if (f === view) return;
-    view = waiting ? f : null;
-    waiting = false;
-  };
   const put = (s: SinceVisit | null) => {
     before = s && shown ? { s: before && now() < before.until ? before.s : shown, until: now() + UNREAD_MS } : null;
     shown = s;
     show(s);
   };
-  const watched = (s: SinceVisit) => here && view !== null && inView() === view && s.state === 'ok' && !s.capped
-    && s.commentCounts.comments + s.commentCounts.decisions === 0
-    && s.fileCount === s.files.length && s.files.every((f) => f.path === view && f.status === 'modified');
-  const seenUpTo = (s: SinceVisit) => {
-    clear = true;
-    view = inView();
-    waiting = view === null;
-    void mark({ head: s.head, asOf: s.asOf }).catch(() => {});
-  };
   /** null: it could not be asked. undefined: a later look, or the end, took over. */
-  const look = async (mayShow: boolean, following = false): Promise<SinceVisit | null | undefined> => {
+  const look = async (mayShow: boolean): Promise<SinceVisit | null | undefined> => {
     const mine = ++seq;
-    if (!following) clear = false;
-    if (mayShow) owed = true;
-    unanswered = true;
+    const may = mayShow || !!open?.show;
+    open = { show: may };
     landed = false;
     asked = now();
     let s: SinceVisit;
     try { s = await ask(); } catch { return mine === seq ? null : undefined; }
     if (mine !== seq || stopped) return undefined;
-    unanswered = false;
-    if (hasNews(s)) {
-      if (following && clear && watched(s)) { seenUpTo(s); return s; }
-      clear = false;
-      if (shown || (owed && !following)) put(s);
-      owed = true;
-      return s;
-    }
-    owed = false;
+    open = null;
+    if (hasNews(s)) { if (may) put(s); return s; }
     if (shown) put(null);
-    // left while it was asked: nothing is lost, and the time stays when they were last here
-    if (here) seenUpTo(s);
+    if (!s.count) void mark({ head: s.head, asOf: s.asOf }).catch(() => {});
     return s;
   };
-  const leave = (at: number) => {
-    if (!here) return;
-    here = false;
-    leftAt = at;
-    clear = false;
-  };
-  const markSeen = async (s: SinceVisit, rest: boolean) => {
+  const markSeen = async (s: SinceVisit) => {
     await mark({ head: s.head, asOf: s.asOf });
-    if (stopped) return;
-    put(null);
-    owed = false;
-    await look(rest);
+    if (!stopped) put(null);
   };
 
   return {
-    /** The page is visible and focused: at the start, on return, and with every use. Resolves the first look. */
-    use(): Promise<SinceVisit | null | undefined> | void {
+    /** The person is at the page: at the start, on return (`back`), and with every use. Resolves the first look. */
+    use(back = false): Promise<SinceVisit | null | undefined> | void {
       const t = now();
-      if (here && t - lastUse > WATCH_IDLE_MS) leave(lastUse);
+      const away = lastUse === null || t - lastUse >= AWAY_MS;
       lastUse = t;
-      if (here) return;
-      here = true;
-      const first = !opened;
-      opened = true;
-      return look(first || t - leftAt >= AWAY_MS);
+      // another tab or device may have marked what this line says
+      if (away || back && shown) return look(away);
     },
-    away() { leave(now()); },
     /** A commit landed on the branch. */
     committed() { landed = true; },
-    /** Another file, or none, is on screen. */
-    viewChanged: follow,
     tick() {
-      if (!here) return;
       const t = now();
-      if (t - lastUse > WATCH_IDLE_MS) { leave(lastUse); return; }
-      if (unanswered) void look(false, clear);
-      else if (clear && (landed || t - asked >= REFRESH_MS)) void look(false, true);
+      if (lastUse === null || t - lastUse > IDLE_MS) return;
+      if (open || landed || t - asked >= REFRESH_MS) void look(false);
     },
     /** The answer as it is now, for the dialog. */
     refresh: () => look(true),
     /** The person says so: what `s` showed is seen, what came after it is not. */
-    markSeen: (s: SinceVisit) => markSeen(s, false),
+    markSeen,
     /** The same from the line: what it said when it could be read. */
     async markLine(): Promise<SinceVisit | null> {
       if (!shown) return null;
       const older = before && now() < before.until ? before.s : null;
       const s = older ?? shown;
-      await markSeen(s, !!older);
+      await markSeen(s);
+      if (older) await look(true);
       return s;
     },
     stop() { stopped = true; seq++; },

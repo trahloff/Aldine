@@ -48,8 +48,8 @@ const ben = await person('ben@example.org', 'Ben Okafor');
 const eve = await person('eve@example.org', 'Eve');
 
 const P = (await json('POST', '/api/projects', ada, { name: 'Paper', files: { 'main.tex': 'One.\nTwo.\nThree.\n', 'notes.tex': 'Note.\n' } })).id;
-const join = async (who, project = P) => {
-  await json('POST', `/api/projects/${project}/share`, ada, { mode: 'private', collaborators: [who.email] });
+const join = async (who, project = P, also = []) => {
+  await json('POST', `/api/projects/${project}/share`, ada, { mode: 'private', collaborators: [...also, who.email] });
   const inv = (await json('GET', '/api/invitations', who)).find((i) => i.project.id === project);
   await json('POST', `/api/invitations/${inv.id}/accept`, who);
 };
@@ -88,15 +88,16 @@ eq((await get(ada)).count, 0, 'nor is a commit from her own address, under any n
 
 // a save whose names were lost could be her own
 await type(null, 'notes.tex', 'Unnamed.\n');
-eq((await get(ada)).count, 0, 'a save that names nobody is not blamed on others');
+r = await get(ada);
+eq([r.maybeYours, r.people, r.files.map((f) => [f.path, f.unnamed, f.mixed])], [true, [], [['notes.tex', true, true]]], 'a save that names nobody is listed, blamed on nobody, and may be hers');
 
 // others
 await type(ben, 'main.tex', 'One.\nTwo, by Ada.\nThree, by Ben.\n');
 await type(ben, 'main.tex', 'One.\nTwo, by Ada.\nThree, by Ben, longer.\n');
 await assistant('intro.tex', 'An introduction.\n', 'Add an introduction');
 r = await get(ada);
-eq([r.count, r.people, r.assistants], [2, ['Ben Okafor'], ['ChatGPT (for Ada Lovelace)']], 'two autosaves of one sitting are one change, the assistant\'s is another');
-eq(r.files.map((f) => [f.path, f.status, f.mixed ?? false]), [['intro.tex', 'added', false], ['main.tex', 'modified', true]], 'the files others changed, not the ones only she did');
+eq([r.count, r.people, r.assistants, r.maybeYours ?? false], [2, ['Ben Okafor'], ['ChatGPT (for Ada Lovelace)'], false], 'two autosaves of one sitting are one change, the assistant\'s is another');
+eq(r.files.map((f) => [f.path, f.status, f.mixed ?? false, f.unnamed ?? false]), [['intro.tex', 'added', false, false], ['main.tex', 'modified', true, false], ['notes.tex', 'modified', true, true]], 'the files others changed, and the one nobody signed');
 check(!/@/.test(JSON.stringify(r)), 'no address in the answer');
 let d = await json('GET', `/api/projects/${P}/since-visit/file?base=${r.base}&head=${r.head}&path=main.tex`, ada);
 check(/^\+Three, by Ben, longer\.$/m.test(d.patch), 'the file\'s difference');
@@ -137,6 +138,16 @@ eq(r.comments.map((c) => [c.kind, c.author]).sort(), [['question', 'ChatGPT (for
 eq([r.count, r.commentCounts], [0, { comments: 1, decisions: 1 }], 'counted apart from the text');
 await seen(ada, { head: r.head, asOf: new Date().toISOString() });
 eq((await get(ada)).comments, [], 'and seen with it');
+
+// a thread she answered since is one she has read, up to her answer
+const asked = await comments.addComment(P, { branch: 'main', file: 'main.tex', anchor, author: 'Ben Okafor', authorId: ben.id, body: 'Why?' });
+eq((await get(ada)).comments.length, 1, 'a question is news');
+await comments.replyComment(P, asked.id, 'Ada Lovelace', 'Because', ada.id);
+eq((await get(ada)).commentCounts, { comments: 0, decisions: 0 }, 'one she has answered is not');
+await new Promise((ok) => setTimeout(ok, 5));
+await comments.replyComment(P, asked.id, 'Ben Okafor', 'Not convinced', ben.id);
+eq((await get(ada)).comments.map((c) => c.text), ['Not convinced'], 'what came after her answer is');
+await seen(ada);
 
 // a merge brings the commits, and is no change of its own
 g('branch', 'draft');
@@ -201,10 +212,71 @@ for (const name of ['Claude', 'Assistant', 'Aldine']) {
 // a save without names: someone's, unless it may be my own typing
 const mark0 = () => db().getProjectVisit(ada.id, P, since.sinceKey('main'));
 await type(null, 'notes.tex', 'Lost names, just now.\n');
-eq((await get(ada)).count, 0, 'around the time I was here it may be mine');
+r = await get(ada);
+eq([r.count, r.maybeYours, r.files.map((f) => f.path)], [1, true, ['notes.tex']], 'around the time I was here it may be mine: listed, and marked so');
 await db().setProjectVisit({ ...(await mark0()), at: new Date(Date.now() - 2 * 3600_000).toISOString() });
 r = await get(ada);
-eq([r.count, r.unnamed, r.people, r.files.map((f) => f.path)], [1, true, [], ['notes.tex']], 'hours after I left it is not');
+eq([r.count, r.unnamed, r.maybeYours ?? false, r.people, r.files.map((f) => f.path)], [1, true, false, [], ['notes.tex']], 'hours after I left it is not');
+await seen(ada);
+
+// a commit under the name Claude is the assistant's by its address or its trailers only
+for (const [who, trailer, want] of [
+  [['Claude', 'claude@home.example'], '', [['Claude'], []]],
+  [['Claude', 'claude@aldine.local'], '', [[], ['Assistant']]],
+  [['Assistant', 'assistant@aldine.local'], '', [[], ['Assistant']]],
+  [['Claude', 'claude@home.example'], '\n\nOn-behalf-of: Ben Okafor', [[], ['Assistant (for Ben Okafor)']]],
+  [['Ben Okafor', 'ben@home'], '\n\nCo-authored-by: Claude <claude@home.example>', [['Ben Okafor', 'Claude'], []]],
+  [['Ben Okafor', 'ben@home'], '\n\nCo-authored-by: ChatGPT (for Ada) <assistant@aldine.local>', [['Ben Okafor'], ['ChatGPT (for Ada)']]],
+]) {
+  store.writeFile(P, 'main', 'notes.tex', `${who} ${trailer} ${want}\n`);
+  g('-c', `user.name=${who[0]}`, '-c', `user.email=${who[1]}`, 'commit', '-qam', `From elsewhere${trailer}`);
+  r = await get(ada);
+  eq([r.people, r.assistants], want, `${who.join(' ')}${trailer.trim() && `, ${trailer.trim()}`}`);
+  await seen(ada);
+}
+{
+  const cl = await person('claude2@example.org', 'Claude');
+  await join(cl, P, [ben.email]); await seen(cl);
+  fs.writeFileSync(path.join(store.repoDir(P), 'notes.tex'), 'From the laptop.\n');
+  g('-c', 'user.name=Claude', '-c', 'user.email=claude2@example.org', 'commit', '-qam', 'laptop');
+  eq((await get(cl)).count, 0, 'and a person called Claude who pushes sees no news of their own');
+  await seen(ada);
+}
+
+// a merge without a name counts only where no other commit does
+{
+  const L = long('both').split('\n');
+  const edit = (i, t) => L.map((l, n) => (n === i ? t : l)).join('\n');
+  await type(ada, 'both.tex', L.join('\n')); await seen(ada);
+  const start = g('rev-parse', 'main');
+  const sides = (...who) => {
+    g('checkout', '-q', '-b', 'side1', start); fs.writeFileSync(path.join(store.repoDir(P), 'both.tex'), edit(18, `bottom ${who}`)); g(...ADA, 'commit', '-qam', 'bottom');
+    g('checkout', '-q', 'main'); fs.writeFileSync(path.join(store.repoDir(P), 'both.tex'), edit(0, `top ${who}`)); g(...ADA, 'commit', '-qam', 'top');
+    g(...who, 'merge', '-q', '--no-ff', '-m', 'Merge side1 into main', 'side1'); g('branch', '-D', 'side1');
+  };
+  sides();
+  eq((await get(ada)).count, 0, 'both sides mine, joined by Aldine: no news');
+  g('reset', '-q', '--hard', start);
+  sides('-c', 'author.name=Ben Okafor', '-c', 'author.email=ben@home');
+  eq([g('log', '-1', '--format=%an'), (await get(ada)).count], ['Ben Okafor', 0], 'nor when Ben pressed Merge: the text is mine');
+  g('reset', '-q', '--hard', start);
+  g('checkout', '-q', '-b', 'side1'); g(...BEN, 'commit', '-q', '--allow-empty', '-m', 'aside'); g('checkout', '-q', 'main'); g(...ADA, 'commit', '-q', '--allow-empty', '-m', 'main');
+  g('merge', '-q', '--no-ff', '--no-commit', 'side1'); fs.writeFileSync(path.join(store.repoDir(P), 'both.tex'), 'By the merge alone.\n'); g('add', '-A'); g('commit', '-qm', 'Merge side1 into main'); g('branch', '-D', 'side1');
+  r = await get(ada);
+  eq(r.files.map((f) => [f.path, f.people, f.unnamed]), [['both.tex', [], true]], 'what only the merge changed is listed, by nobody');
+  await seen(ada);
+}
+
+// moved to a name Aldine hides, or from one
+await type(ada, 'h.tex', long('h')); await seen(ada);
+g('mv', 'h.tex', '.aldine-h.tex'); g(...BEN, 'commit', '-qm', 'hide');
+g('checkout', '-q', '-b', 'z'); g(...ADA, 'commit', '-q', '--allow-empty', '-m', 'z'); g('checkout', '-q', 'main'); g(...ADA, 'merge', '-q', '--no-ff', '-m', 'my merge', 'z'); g('branch', '-D', 'z');
+r = await get(ada);
+eq([r.count, r.people, rows(r)], [1, ['Ben Okafor'], [['h.tex', 'deleted', ['Ben Okafor'], false]]], 'a file moved out of sight is gone, by who moved it');
+await seen(ada);
+g('mv', '.aldine-h.tex', 'back.tex'); g(...BEN, 'commit', '-qm', 'show');
+r = await get(ada);
+eq([rows(r), JSON.stringify(r).includes('.aldine-h')], [[['back.tex', 'added', ['Ben Okafor'], false]], false], 'and new when it comes back');
 await seen(ada);
 
 // time never moves back

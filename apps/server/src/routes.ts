@@ -165,6 +165,13 @@ function accountAuthor(u: auth.PublicUser, name: string): gitops.CommitAuthor {
 /** Whom "since you last looked" is kept for: a signed-in person, not a token or a guest. */
 const looker = (req: any): auth.PublicUser | null => (auth.AUTH_ENABLED && !req._tokenScope && !reqUser(req)?.guest ? reqUser(req) : null);
 
+/** The save that takes `paths` names the signed-in person. To be called in the
+ *  tick of the write, or a save in between takes the bytes without the name. */
+function signNextSave(req: any, branch: string, paths: string[]): void {
+  const u = reqUser(req);
+  if (u?.name) gitops.noteWriters(req.params.id, branch, paths, { id: u.id, name: u.name, ...(u.commitEmail ? { email: u.commitEmail } : {}) });
+}
+
 /** The signed-in person as the author of a commit their request makes. */
 function reqAuthor(req: any): gitops.CommitAuthor | undefined {
   const u = reqUser(req);
@@ -2536,12 +2543,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (isHiddenPath(rel) || rel.includes('..')) return reply.code(403).send({ error: 'Invalid file path' });
       if (optionLikePath(rel)) return reply.code(400).send({ error: 'File name cannot start with "-"' });
       await gitops.ensureWorktree(req.params.id, branch);
-      // Who the save will name for this file: nobody when git ignores it, as no
-      // save holds it. Asked before the write, so the name is noted together
-      // with the bytes and no save falls between them.
-      const account = reqUser(req);
       const ignored = await gitops.isIgnored(req.params.id, branch, importPath(rel) ?? rel).catch(() => null);
-      const writer = account?.name && ignored === false ? account : null;
       // Flush open docs BEFORE writing: the store debounce means up to ~8 s of
       // a live collaborator's typing exists only in memory, and writing over
       // the stale disk copy would refresh those keystrokes away.
@@ -2589,7 +2591,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         // bytes names them, as it does for typing: with the account's name, and
         // an address only if the person set a commit email. Nobody for a write
         // that changed nothing.
-        if (changed && writer) gitops.noteWriters(req.params.id, branch, [importPath(rel) ?? rel], { id: writer.id, name: writer.name, ...(writer.commitEmail ? { email: writer.commitEmail } : {}) });
+        if (changed) signNextSave(req, branch, [importPath(rel) ?? rel]);
         return null;
       });
       if (refused) return reply.code(refused.code).send(refused.body);
@@ -2651,9 +2653,11 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
           return at && isCertain(at) ? [{ id: c.id, next, ...at }] : [];
         });
         // evict the source doc so its final store can't recreate the old file
-        if (wasDir && normFrom) evictTree(req.params.id, branch, normFrom, store.listFiles(req.params.id, branch).map((f) => f.path));
+        const listed = wasDir ? store.listFiles(req.params.id, branch).map((f) => f.path) : [];
+        if (wasDir && normFrom) evictTree(req.params.id, branch, normFrom, listed);
         else evictDoc(req.params.id, branch, from);
         store.renameFile(req.params.id, branch, from, to);
+        signNextSave(req, branch, (wasDir ? listed.filter((p) => p.startsWith(`${src}/`)) : [src]).flatMap((p) => [p, dst + p.slice(src.length)]));
         const anchors = new Map([...new Set(placed.map((p) => p.next))].flatMap((next) => {
           const here = placed.filter((p) => p.next === next);
           return anchorsAt(req.params.id, branch, next, here).map((anchor, i) => [here[i].id, anchor] as const);
@@ -2723,6 +2727,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       else evictDoc(req.params.id, branch, rel);
       store.deleteFile(req.params.id, branch, rel);
     };
+    const sign = () => { if (existed && norm) signNextSave(req, branch, wasDir ? listed.filter((p) => p.startsWith(`${norm}/`)) : [norm]); };
     let commit: string | null = null;
     let undo: string | null = null;
     if (existed && norm && manual) {
@@ -2745,9 +2750,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         remove();
         const r = await gitops.commitRemovalHeld(req.params.id, branch, norm!, `Delete ${wasDir ? `folder ${norm}` : norm}`, commitAuthor(req, req.query.author)).catch(() => null);
         if (r?.committed && r.hash) commit = r.hash.slice(0, 7);
+        else sign();
       });
     } else {
-      await betweenRewrites(req.params.id, remove);
+      await betweenRewrites(req.params.id, () => { remove(); sign(); });
     }
     // a directory delete removes every child, which a single path mark would miss
     if (wasDir) markTreeChanged(req.params.id, branch);
@@ -2813,7 +2819,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     if (!(await replaceLimiter.take(key))) return reply.code(429).send({ error: 'Replace rate limit reached — please slow down' });
     const author = commitAuthor(req, typeof body.author === 'string' ? body.author : undefined);
     try {
-      const result = await replaceInProject(req.params.id, branch, body, author, key);
+      const result = await replaceInProject(req.params.id, branch, body, author, key, (paths) => signNextSave(req, branch, paths));
       if (result.replaced > 0) noteEdit(req.params.id, branch, editorOf(reqUser(req)));
       return result;
     } catch (err) {
@@ -3242,7 +3248,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   app.post<{ Params: { id: string }; Body: { branch?: string; token?: string } }>('/api/projects/:id/undo', async (req, reply) => {
     const branch = typeof req.body?.branch === 'string' && req.body.branch ? req.body.branch : 'main';
     if (!BRANCH_RE.test(branch) || branch.includes('..')) return reply.code(400).send({ error: 'invalid branch name' });
-    const r = await restoreImage(req.params.id, branch, String(req.body?.token ?? ''));
+    const r = await restoreImage(req.params.id, branch, String(req.body?.token ?? ''), undefined, (paths) => signNextSave(req, branch, paths));
     if ('gone' in r) {
       return reply.code(410).send({
         error: r.gone === 'committed' ? 'This can no longer be undone: a commit landed since'
@@ -3644,6 +3650,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     }
   });
 
+  const syncedBy = (req: any, branch: string) => ({ author: reqAuthor(req), sign: (paths: string[]) => signNextSave(req, branch, paths) });
+
   // Without `apiKey`, the link runs on the owner's saved key, or on the key
   // the link already holds (a change of library or collection).
   app.post<{ Params: { id: string }; Body: { apiKey?: string; libraryPrefix: string; collectionKey?: string; bibFile?: string; branch?: string } }>(
@@ -3667,7 +3675,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         const names = await zotero.linkNames(apiKey, info.userID, libraryPrefix, collectionKey);
         const link = { apiKey, userId: info.userID, username: info.username, libraryPrefix, collectionKey, ...names, bibFile };
         // sync into the branch the user linked from (the plugin refreshes that branch), not always main
-        const sync = await zotero.syncProject(req.params.id, branch, true, link);
+        const sync = await zotero.syncProject(req.params.id, branch, true, link, undefined, syncedBy(req, branch));
         if (sync.synced) noteEdit(req.params.id, branch, editorOf(reqUser(req)));
         return { ok: true, ...sync };
       } catch (err: any) {
@@ -3686,7 +3694,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const branch = req.body?.branch || 'main';
       const olderThan = typeof req.body?.olderThan === 'number' && req.body.olderThan > 0 ? req.body.olderThan : undefined;
       try {
-        const sync = await zotero.syncProject(req.params.id, branch, !!req.body?.force, undefined, olderThan);
+        const sync = await zotero.syncProject(req.params.id, branch, !!req.body?.force, undefined, olderThan, syncedBy(req, branch));
         if (sync.synced) noteEdit(req.params.id, branch, editorOf(reqUser(req)));
         return sync;
       } catch (err: any) {
@@ -3722,7 +3730,11 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const branch = req.body?.branch || 'main';
     const t = await bibLoadTarget(req, reply, branch);
     if (!t) return;
-    const { added, state } = await betweenRewrites(req.params.id, () => addBibLoad(req.params.id, branch, t.rootFile, t.bibFile));
+    const { added, state } = await betweenRewrites(req.params.id, () => {
+      const done = addBibLoad(req.params.id, branch, t.rootFile, t.bibFile);
+      if (done.added) signNextSave(req, branch, [done.added.file]);
+      return done;
+    });
     if (added) noteEdit(req.params.id, branch, editorOf(reqUser(req)));
     return { ok: true, added, ...state };
   });
@@ -3771,7 +3783,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
           bibFile = chosen.bibFile;
         }
         if (isHiddenPath(bibFile)) return reply.code(403).send({ error: 'forbidden path' });
-        const added = await addReference(req.params.id, branch, query, bibFile, undefined, undefined, chosen?.others ?? []);
+        const added = await addReference(req.params.id, branch, query, bibFile, undefined, () => signNextSave(req, branch, [importPath(bibFile!) ?? bibFile!]), chosen?.others ?? []);
         if (!added) return reply.code(404).send({ error: 'No reference found for that DOI/arXiv id' });
         if (!added.duplicate) noteEdit(req.params.id, branch, editorOf(reqUser(req)));
         if (!chosen) return { ok: true, ...added };
@@ -3992,6 +4004,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         const { now, at } = look(thread.anchor); // the text may have changed while the thread was saved
         if (!now || !isCertain(at)) return at;
         if (now.live) applied(); // the open document takes the change even if its file cannot be written
+        signNextSave(req, branch, [importPath(c.file) ?? c.file]);
         const outcome = applySuggestionToDoc(req.params.id, branch, c.file, { ...at, quote: now.text.slice(at.from, at.to) }, suggestion);
         if (outcome === 'no-doc') {
           // nobody has the file open — the disk copy is authoritative, edit it directly

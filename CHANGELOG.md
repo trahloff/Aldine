@@ -12,14 +12,17 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   others changed, a line over the editor says so, for example "3 changes by
   Ada and an assistant since Tuesday". **Show changes** lists them file by
   file with who, when and the changed words, each with a button to its place
-  in the text, and the new comments and decisions. **Mark as seen** takes the
-  line away; until then it comes back after a reload and on your other
-  devices. A tab you opened for a second or left in the background hides
-  nothing, and neither does being at the page: only edits to the text you have
-  on screen count as seen by themselves. Your own edits never bring it up, and nobody else can see when you
-  last looked. It needs accounts. Assistants ask the same with the new
+  in the text, and the new comments and decisions. The line comes up when you
+  open the project or return after at least ten minutes; what others do while
+  you work waits until then. It stays, also after a reload and on your other
+  devices, until you press **Mark as seen**. Your own edits never bring it up,
+  and nobody else can see when you last looked. It needs accounts. Assistants ask the same with the new
   read-only tool `changes_since`
   ([docs/SINCE_LAST_VISIT.md](docs/SINCE_LAST_VISIT.md)).
+- With accounts, the saves after a rename, an accepted suggestion, an added
+  reference, a Replace all or a delete in a project that commits by hand, and
+  the commits of a Zotero sync and of a merge or pull someone asked for, name
+  the person who did it.
 - Decisions: an assistant (or a person) can put a question to the project's
   people that needs their judgement, with why it matters, two to four options
   and what follows from each, and what waits on the answer. Open ones are at
