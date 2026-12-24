@@ -209,7 +209,7 @@ export async function deleteBranchHeld(id: string, name: string): Promise<void> 
     try { await g.raw(['update-ref', '-d', `refs/heads/${name}`]); }
     catch (err) { if (moved) fs.renameSync(away, dir); throw err; }
     await g.raw(['worktree', 'remove', '--force', dir]).catch(() => {}); // the record; `add -f` replaces one that stays
-    await g.raw(['config', '--local', '--remove-section', `branch.${name}`]).catch(() => {}); // set by hand if at all; `branch -D` would remove it
+    await gitPlumb(repoDir(id), ['config', '--local', '--remove-section', `branch.${name}`]).catch(() => {}); // set by hand if at all; `branch -D` would remove it
     branchDocsEnd(id, name, files);
   });
   await emptyGone(away);
@@ -1812,6 +1812,24 @@ export async function planMergeHeld(id: string, tip: string, from: string): Prom
 /** Paths that differ between two commits, both names of a renamed file. */
 export async function changedBetween(id: string, a: string, b: string): Promise<string[]> {
   return (await git(repoDir(id)).raw(['diff', '--name-only', '--no-renames', '-z', a, b])).split('\0').filter(Boolean);
+}
+
+/** The name a file that is no longer on the branch has now, by git's own
+ *  rename detection; null when git shows none or `ok` refuses it. */
+export async function renamedTo(id: string, branch: string, rel: string, ok: (path: string) => boolean): Promise<string | null> {
+  const dir = repoDir(id);
+  try {
+    for (let name = rel, steps = 0; steps < 10; steps++) {
+      const commit = (await gitPlumb(dir, ['--literal-pathspecs', 'log', '-1', '--format=%H', '--diff-filter=D', '--no-renames', `refs/heads/${branch}`, '--', name])).trim();
+      if (!commit) return null;
+      const out = (await gitPlumb(dir, ['diff-tree', '-r', '-M', '--diff-filter=R', '--name-status', '-z', `${commit}^`, commit])).split('\0');
+      const at = out.findIndex((f, i) => i % 3 === 1 && f === name);
+      if (at < 0) return null;
+      name = out[at + 1];
+      if (ok(name)) return name;
+    }
+  } catch { /* no history to read it from */ }
+  return null;
 }
 
 /** `git merge-tree`: the merged tree, then the paths in conflict (exit status 1), if any. */

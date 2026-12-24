@@ -14,7 +14,7 @@ import { resetAutopull } from '../autopull.js';
 import { scheduleAutopush } from '../autopush.js';
 import * as usage from '../usage.js';
 import { EDIT_ALLOWANCE_BYTES, storageRefusal } from '../storage.js';
-import { compileProject, typesetRequest, documentPathProblem, documentProblem, numbersMayBeOld, outputOnDisk, isBranchClosed, CompilerUnavailableError, type CompileError } from '../compile.js';
+import { compileProject, typesetRequest, documentPathProblem, documentProblem, numbersMayBeOld, outputOnDisk, isBranchClosed, CompilerUnavailableError, MainDocumentGoneError, type CompileError } from '../compile.js';
 import { currentSubmission, jobView, startSubmission, type SubmissionJob } from '../submission.js';
 
 /** How long export_submission waits for the export before answering that it is still running. */
@@ -1055,7 +1055,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       // Re-read: a rootless project adopts its root inside compileProject, and
       // the root file is project-wide while the branch compiled may lack it.
       const current = await store.readMeta(meta.id).catch(() => meta);
-      const compiled = root_file === undefined ? current : { ...current, rootFile: root_file };
+      const compiled = { ...current, rootFile: root_file ?? result.rootFile ?? current.rootFile };
       const rootFile = compiled.rootFile;
       if (!result.ok && compilerSetupError(result.error)) {
         if (/root file not found/i.test(result.error!) && !store.fileExists(meta.id, branch, rootFile)) {
@@ -1100,6 +1100,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       if (/No \.tex file to typeset/.test(msg)) {
         return fail(`This project has no .tex file to typeset on ${branch} — create the main document with write_file (the first .tex becomes the main document), then compile.`);
       }
+      if (err instanceof MainDocumentGoneError) return fail(`${err.message} Its .tex files on ${branch} hold no other document (the main document is set per project, not per branch) — create it there, or ask the user which file is the main document.`);
       // Only a failed round trip to the compiler is "the compiler may be
       // down"; a missing branch or project keeps its own answer.
       if (err instanceof TypeError || /fetch failed|ECONN|ENOTFOUND|EAI_AGAIN|abort|timed? ?out|Unexpected token|not valid JSON/i.test(msg)) {

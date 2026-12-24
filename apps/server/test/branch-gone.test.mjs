@@ -33,6 +33,19 @@ try {
   const config = (...args) => execFileSync('git', ['config', '--local', ...args], { cwd: store.repoDir(p.id), encoding: 'utf8' });
   for (const b of ['draft', 'draft2']) config(`branch.${b}.description`, 'Set by hand');
   await gitops.deleteBranch(p.id, 'draft');
+  // simple-git warns of config keys it does not know, with their names, and refuses some
+  const said = [];
+  const hear = (w) => { if (/config/i.test(`${w.code} ${w.message}`)) said.push(w.message); };
+  process.on('warning', hear);
+  for (const b of ['plain', 'core.sshCommand']) {
+    await gitops.createBranch(p.id, b, 'main');
+    config(`branch.${b}.description`, 'Set by hand');
+    await gitops.deleteBranch(p.id, b);
+  }
+  await new Promise((r) => setImmediate(r));
+  process.off('warning', hear);
+  eq(said, [], 'no name of a branch is logged with a warning');
+  check(!/branch\.(plain|core)/.test(config('--list')), 'whatever the branch is called, its section goes');
   eq(config('--name-only', '--get-regexp', '^branch\\.draft').trim(), 'branch.draft2.description', 'what someone set for the branch in git goes with it, and nothing else does');
   const on = { branch: 'draft' };
   const gone = /^The branch draft no longer exists\./;

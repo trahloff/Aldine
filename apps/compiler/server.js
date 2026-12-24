@@ -884,6 +884,7 @@ async function compileInner(body, job) {
     latexmkOutput: out.length > 20_000 ? out.slice(-20_000) : out,
     errors,
     durationMs,
+    limitMs: TIMEOUT_MS,
     preambleCache,
     ...(draft ? { draft: true, needsFullRun } : {}),
   };

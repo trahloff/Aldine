@@ -1095,9 +1095,8 @@ check(!/main\.tex is missing/.test(cRes.content[0].text) && /root file not found
 // may act on, not a DATA_DIR fault it is told to leave alone.
 await gitops.createBranch(p1.id, 'noroot');
 store.deleteFile(p1.id, 'noroot', 'main.tex');
-compilerQueue.push({ ok: false, error: 'root file not found: main.tex' });
 cRes = await client.callTool({ name: 'compile', arguments: { project: p1.id, branch: 'noroot' } });
-check(cRes.isError === true && /"main\.tex" does not exist on noroot/.test(cRes.content[0].text) && !/cannot see this project/.test(cRes.content[0].text), `a root file absent from the compiled branch is named as such, not as a compiler setup fault (got ${JSON.stringify(cRes.content[0].text)})`);
+check(cRes.isError === true && /main\.tex is no longer in this project.*on noroot/.test(cRes.content[0].text) && !/cannot see this project/.test(cRes.content[0].text), `a root file absent from the compiled branch is named as such, not as a compiler setup fault (got ${JSON.stringify(cRes.content[0].text)})`);
 check(/create it there, or ask the user/.test(cRes.content[0].text), 'the model is told the actions that fix it');
 
 // The log parser leaves `file` empty when the engine dies before opening an

@@ -119,6 +119,11 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   wait 50 seconds one after the other: they give up together.
 - A typeset during which new commits came in runs once more by itself, so the PDF
   no longer mixes old and new files.
+  When the second run cannot finish in time, the PDF of the first one stays,
+  with a warning.
+- When the main document was renamed or deleted on the git host, the project
+  follows to its new name, or else to another document. Before, every typeset
+  failed. When there is no other document, the typeset says so.
 - A document that reads an .aux file it writes itself (`\jobname-x.aux`) through
   `\externaldocument` is no longer told that a file is gone.
 - A file deleted on the git host is deleted here too when someone has it open:
