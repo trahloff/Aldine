@@ -2989,8 +2989,7 @@ button.pdf-outline__entry, a.pdf-outline__entry { cursor: pointer; }
 @media (hover: none) and (max-width: 640px) { .palette__hint { display: none; } }
 .palette__empty { padding: 16px; text-align: center; color: var(--text-2); font-size: var(--text-m); }
 
-/* toast: one shape for all of them. A sentence of up to two lines (all of it
-   while the pointer or focus holds the toast), then the action as accent
+/* toast: one shape for all of them. The whole sentence, then the action as accent
    text, then the dismiss on the ones that wait. On a phone the action group
    drops under the sentence as a whole: dot + text and action + dismiss are
    each one flex item, so wrapping never strands the dot or the dismiss. */

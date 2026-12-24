@@ -1,4 +1,5 @@
 import { test, expect } from '../fixtures';
+import type { Locator } from '@playwright/test';
 import { createPaperProject, createProject, openProject, cleanup, projectAction } from './helpers';
 
 /**
@@ -343,31 +344,23 @@ test.describe('toasts', () => {
     });
   }
 
-  test('a passing notice is cut at two lines and shown whole while held; an error is never cut', async ({ page, request }) => {
-    const long = `Overlay Clamp ${'with a very long project name that keeps going '.repeat(4)}${Date.now()}`;
+  test('a notice shows its whole sentence without being held, passing or not', async ({ page, request }) => {
+    const long = `Overlay Whole ${'with a very long project name that keeps going '.repeat(4)}${Date.now()}`;
     const id = await createProject(request, long);
+    const whole = (text: Locator) => text.evaluate((el) => el.scrollHeight <= el.clientHeight && el.clientHeight > 40);
     try {
       await page.goto('/');
       await projectAction(page, id, 'menu-trash');
       const toast = page.locator('.toast', { hasText: 'to the trash' });
       await expect(toast).toBeVisible();
-      await toast.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
-      const text = toast.locator('.toast__text');
-      const clamped = (await text.boundingBox())!.height;
-      expect(clamped).toBeLessThanOrEqual(40);
-      const undo = toast.getByTestId('undo-trash');
-      const at = (await undo.boundingBox())!.y;
-      await text.hover();
-      await expect.poll(async () => (await text.boundingBox())!.height).toBeGreaterThan(40);
-      // the action does not move when the sentence opens up
-      expect((await undo.boundingBox())!.y).toBe(at);
-      await undo.click();
+      await page.mouse.move(0, 0);
+      expect(await whole(toast.locator('.toast__text'))).toBe(true);
+      await toast.getByTestId('undo-trash').click();
 
       await page.goto(`/p/${id}?file=${'a-folder-with-a-long-name/'.repeat(8)}missing.tex`);
       const error = page.locator('.toast', { hasText: 'is not in this project' });
       await expect(error).toBeVisible();
-      await page.mouse.move(0, 0);
-      expect((await error.locator('.toast__text').boundingBox())!.height).toBeGreaterThan(40);
+      expect(await whole(error.locator('.toast__text'))).toBe(true);
     } finally { await cleanup(request, id); }
   });
 
