@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
+import crypto from 'node:crypto';
 import { check, eq } from './assert.mjs';
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-changes-check-')));
@@ -40,6 +41,7 @@ for (const [what, marked, ...others] of [
   ['an accent of its own', 'Go\u0308rlitz', 'Görlitz'],
   ['capitals', 'RESULTS', 'Results'],
   ['a deleted word that touches the new one', 'kilnoven', OLD, NEW],
+  ['a deleted word that touches the new ones on both sides', 'heatedkilnoven', OLD, NEW],
   ['a short one set again', 'the RFRF/baseband', 'the RF/baseband'],
   ['short ones in capitals', 'an RFIF chain', 'an RF chain', 'an IF chain'],
   ['numbers, missing references and formulas', '12.7 [?] ?? xβ z2 (b)', 'x'],
@@ -51,12 +53,14 @@ for (const [what, marked, ...others] of [
 eq(unknown('some onto', 'me so to on'), [[1, 'some', 'onto']], 'two short words do not make a third');
 eq(unknown('A \u4e00\u4e8c\u4e09\u4e00\u4e8c\u4e09\u4e00\u4e8c\u4e09 kiln', 'kiln'), undefined, 'a script without blanks is not judged');
 eq(unknown(Array.from({ length: 30 }, (_, n) => `zq${'abcdefghij'[n % 10]}x${'klm'[n % 3]}`).join(' '), 'Other words entirely'), undefined, 'text that means nothing is not judged');
+eq([unknown('', OLD, NEW), unknown('\u0001\u0002 12', OLD, NEW), unknown('The kiln', OLD, '')], [undefined, undefined, undefined], 'a PDF without a readable word is not called clean');
 
 // ---- the stand-in compiler ----
 /** What the PDF of a copy ('new', 'earlier', 'current') says; null: it does not typeset. */
 let says = {};
 let reads = (pdf) => ({ ok: true, complete: true, pages: 1, text: [{ n: 1, text: pdf }] });
 const typeset = [];
+let onCompile = () => {};
 const compilerServer = http.createServer((req, res) => {
   let raw = '';
   req.on('data', (d) => { raw += d; });
@@ -68,6 +72,7 @@ const compilerServer = http.createServer((req, res) => {
     if (req.url === '/compile') {
       const copy = path.basename(dir);
       typeset.push(copy);
+      onCompile(copy);
       const text = says[copy];
       if (text === null) return send({ ok: false, pdf: null, errors: [{ type: 'error', message: 'Broken' }], log: '' });
       const pdf = `.aldine-out/${path.basename(body.rootFile, '.tex')}.pdf`;
@@ -115,8 +120,28 @@ const run = async (since = first) => {
 says = { new: 'The kiln oven was heated.', earlier: OLD, current: NEW };
 eq((await run()).check, { state: 'clean' }, 'nothing but words of the two versions');
 eq(typeset, ['new', 'earlier', 'current'], 'both versions are typeset, one after the other');
+// the branch's own PDF, typeset from a later text than the one compared
+const dir = path.join(process.env.DATA_DIR, 'projects', id);
+const own = (text, printed) => {
+  fs.mkdirSync(path.join(dir, '.aldine-out'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.aldine-out/main.fdb_latexmk'), `  "main.tex" 1.0 ${Buffer.byteLength(text)} ${crypto.createHash('md5').update(text).digest('hex')} ""\n`);
+  fs.writeFileSync(path.join(dir, '.aldine-out/main.pdf'), printed);
+};
+own(doc(NEW), NEW);
+eq([(await run()).check, typeset], [{ state: 'clean' }, ['new', 'earlier']], 'the PDF at hand is used');
 says.new = 'The kiln oven. Ask Beatrix.';
+onCompile = (copy) => { if (copy !== 'new') return; const later = doc(`${NEW} Ask Beatrix.`); fs.writeFileSync(path.join(dir, 'main.tex'), later); own(later, `${NEW} Ask Beatrix.`); };
 let job = await run();
+eq([job.check.state, typeset], ['unknown-words', ['new', 'earlier', 'current']], 'one typeset from another text meanwhile is not');
+fs.writeFileSync(path.join(dir, 'main.tex'), doc(NEW));
+own(doc(NEW), NEW);
+onCompile = (copy) => { if (copy !== 'earlier') return; const later = doc(`${NEW} Ask Beatrix.`); fs.writeFileSync(path.join(dir, 'main.tex'), later); own(later, `${NEW} Ask Beatrix.`); };
+job = await run();
+eq([job.check.state, typeset], ['unknown-words', ['new', 'earlier', 'current']], 'nor one replaced while the earlier version is typeset');
+onCompile = () => {};
+fs.writeFileSync(path.join(dir, 'main.tex'), doc(NEW));
+fs.rmSync(path.join(dir, '.aldine-out'), { recursive: true, force: true });
+job = await run();
 eq(job.check, { state: 'unknown-words', pages: [{ page: 1, words: ['Ask', 'Beatrix'], more: 0 }] }, 'words of neither are reported');
 check(job.state === 'done' && !!job.url, 'with the PDF');
 says.earlier = null;

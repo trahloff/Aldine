@@ -104,7 +104,7 @@ async function compare<T>(step: Promise<T>): Promise<T> {
 /** The text of a PDF in `dir`, by page; null when it could not all be read. */
 async function pdfPages(dir: string, pdf: string): Promise<string[] | null> {
   for (let tries = 0; ; tries++) {
-    const r = await post('/pdf-check', { projectDir: path.relative(config.dataDir, dir), pdf, text: true });
+    const r = await post('/pdf-check', { projectDir: path.relative(config.dataDir, dir), pdf, text: true, maxPages: 2000 });
     if (r.reason === 'busy' && tries < 10) { await new Promise((next) => setTimeout(next, 3000)); continue; }
     // a compiler older than the app checks the PDF instead, and answers without `text`
     if (r.ok !== true || r.complete !== true || !Array.isArray(r.text)) return null;
@@ -114,9 +114,10 @@ async function pdfPages(dir: string, pdf: string): Promise<string[] | null> {
 
 /**
  * Whether every word of the marked-up PDF is in the PDF of one of the two
- * versions. `now`: the branch's own PDF, when it was typeset from these files.
+ * versions. `now` finds the branch's own PDF, when it was typeset from these
+ * files. It is asked around the copy: that PDF can be replaced at any time.
  */
-async function checkWords(work: string, marked: string, versions: { earlier: Record<string, Buffer>; current: Record<string, Buffer> }, now: string | null, root: string, engine: string | undefined): Promise<ResultCheck> {
+async function checkWords(work: string, marked: string, versions: { earlier: Record<string, Buffer>; current: Record<string, Buffer> }, now: () => Promise<string | null>, root: string, engine: string | undefined): Promise<ResultCheck> {
   const pdfOf = (file: string) => path.posix.join(path.posix.dirname(file), '.aldine-out', `${path.posix.basename(file).replace(/\.tex$/i, '')}.pdf`);
   const typeset = async (name: 'earlier' | 'current'): Promise<string[] | null> => {
     const dir = path.join(work, name);
@@ -130,11 +131,12 @@ async function checkWords(work: string, marked: string, versions: { earlier: Rec
   if (!pages) return { state: 'not-made', why: 'text' };
   const earlier = await typeset('earlier');
   if (!earlier) return { state: 'not-made', why: 'earlier' };
-  if (now) {
+  const atHand = await now();
+  if (atHand) {
     const dir = path.join(work, 'at-hand');
     fs.mkdirSync(path.join(dir, '.aldine-out'), { recursive: true });
-    fs.copyFileSync(now, path.join(dir, '.aldine-out', 'now.pdf'));
-    const own = await pdfPages(dir, '.aldine-out/now.pdf');
+    fs.copyFileSync(atHand, path.join(dir, '.aldine-out', 'now.pdf'));
+    const own = await now() === atHand ? await pdfPages(dir, '.aldine-out/now.pdf') : null;
     if (own && (await compareWith([earlier, own]))?.length === 0) return { state: 'clean' };
   }
   const current = await typeset('current');
@@ -144,12 +146,24 @@ async function checkWords(work: string, marked: string, versions: { earlier: Rec
   return unknown.length ? { state: 'unknown-words', pages: unknown.slice(0, 50).map((p) => ({ page: p.page, words: p.words.slice(0, 20), more: Math.max(0, p.words.length - 20) })) } : { state: 'clean' };
 }
 
-/** The branch's PDF of `root`, if it was typeset from the files of `head`. */
-async function currentPdf(projectId: string, branch: string, head: string, root: string): Promise<string | null> {
+/**
+ * The branch's PDF of `root`, if it was typeset from the files being compared.
+ * People go on writing and typesetting while a job runs, so its files are
+ * compared, not the commit; a file newer than the PDF may be one the run
+ * looked for and did not find.
+ */
+async function currentPdf(projectId: string, branch: string, files: Record<string, Buffer>, root: string): Promise<string | null> {
   try {
+    const dir = branchDir(projectId, branch);
     const out = outputOnDisk(projectId, branch, root);
-    if (!out || out.partial || await changedSinceRun(branchDir(projectId, branch), root) || await numbersMayBeOld(projectId, branch, root)) return null;
-    return await gitops.branchHead(projectId, branch) === head ? path.join(branchDir(projectId, branch), out.pdf) : null;
+    if (!out || out.partial || await changedSinceRun(dir, root) || await numbersMayBeOld(projectId, branch, root)) return null;
+    const typesetAt = Date.parse(out.typesetAt);
+    for (const [f, bytes] of Object.entries(files)) {
+      const abs = path.join(dir, f);
+      const st = await fs.promises.stat(abs);
+      if (st.size !== bytes.length || st.mtimeMs > typesetAt || !bytes.equals(await fs.promises.readFile(abs))) return null;
+    }
+    return path.join(dir, out.pdf);
   } catch { return null; }
 }
 
@@ -206,7 +220,7 @@ async function buildChanges(projectId: string, branch: string, since: string, op
     }
 
     progress('Typesetting both versions to check the words in the PDF');
-    const check = await checkWords(work, marked, { earlier, current }, await currentPdf(projectId, branch, head, root), root, meta.engine).catch((err: unknown): ResultCheck => {
+    const check = await checkWords(work, marked, { earlier, current }, () => currentPdf(projectId, branch, current, root), root, meta.engine).catch((err: unknown): ResultCheck => {
       console.warn(`[aldine] changes PDF: its words were not checked: ${(err as Error)?.message ?? err}`);
       return { state: 'not-made', why: 'text' };
     });

@@ -157,8 +157,8 @@ typesets both versions as well and compares the words: a word in the marked-up
 PDF that is in neither of their PDFs is named in the dialog, with its page. The
 dialog also says when this check was not possible, for example because the
 earlier version does not typeset. The check compares single words of three
-letters or more. A note made only of words the paper prints elsewhere, and
-numbers, pass it.
+letters or more. A note made only of words the paper prints elsewhere, of
+shorter words, of numbers or of letter-spaced text passes it.
 
 Read the PDF before you send it. Some changes are not marked, or not well:
 

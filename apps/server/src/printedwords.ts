@@ -72,6 +72,16 @@ function splits(w: string, test: (a: string, b: string) => boolean): boolean {
   return false;
 }
 
+/** Whether `w` is known words set without a blank between them: deleted text can touch what replaces it on both sides. */
+function runTogether(w: string, has: (word: string) => boolean): boolean {
+  if (w.length > 100) return false;
+  const reached = [true];
+  for (let to = MIN; to <= w.length; to++) {
+    for (let from = 0; from <= to - MIN && !reached[to]; from++) reached[to] = !!reached[from] && has(w.slice(from, to));
+  }
+  return !!reached[w.length];
+}
+
 /**
  * The words of `marked` that neither other PDF has, by page. Null: the PDFs
  * are written in a way that says nothing about their words.
@@ -88,7 +98,8 @@ export function unknownWords(marked: string[], others: string[][]): UnknownWords
       ok = known.some((k) => inARow(w, k, piece))
         // a footnote's letter right before its text or after a word
         || (w.length > MIN && (has(w.slice(1)) || has(w.slice(0, -1)) || known.some((k) => k.noted.has(w.slice(1)))))
-        || splits(w, (a, b) => known.some((k) => k.heads.has(a) && k.tails.has(b)) || (a.length >= MIN && b.length >= MIN && has(a) && has(b)));
+        || splits(w, (a, b) => known.some((k) => k.heads.has(a) && k.tails.has(b)))
+        || runTogether(w, has);
       explained.set(key, ok);
     }
     return ok;
@@ -121,8 +132,8 @@ export function unknownWords(marked: string[], others: string[][]): UnknownWords
     }
     if (found.size) out.push({ page: n + 1, words: [...found.values()] });
   });
-  // glyphs without a meaning, or a script without blanks: most of the text was not compared
-  if (unread > letters / 4 || (checked >= 20 && unknown > checked / 4) || (!known.some((k) => k.words.size > 0) && checked > 0)) return null;
+  // glyphs without a meaning, or a script without blanks: most of the text was not compared; no words at all: nothing was
+  if (unread > letters / 4 || (checked >= 20 && unknown > checked / 4) || !letters || !known.every((k) => k.words.size > 0)) return null;
   return out;
 }
 

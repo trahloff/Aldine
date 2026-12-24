@@ -44,7 +44,8 @@ scripts/lifecycle/drill.sh upgrade|restore   # Docker: upgrade / backup+restore 
 e2e needs the compiler on :4020 **with the e2e data dir**:
 `DATA_DIR=$(pwd)/.data-e2e PORT=4020 node apps/compiler/server.js` — a
 compiler on the default `.data` makes every compile test fail while looking
-healthy. `ALDINE_URL=http://localhost:8080 npm run test:e2e` targets a running
+healthy. On a Mac the marked-changes tests also need `PDF_CHECK_ALLOW_UNCAPPED=1`
+for the compiler. `ALDINE_URL=http://localhost:8080 npm run test:e2e` targets a running
 compose stack instead. Two `07-features` tests need biblatex, which BasicTeX
 lacks; everything else passes locally. Two checkouts side by side
 (`reuseExistingServer` would otherwise test the other tree's server):
