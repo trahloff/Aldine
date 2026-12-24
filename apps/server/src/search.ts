@@ -3,7 +3,7 @@ import { Worker } from 'node:worker_threads';
 import * as store from './store.js';
 import * as gitops from './gitops.js';
 import { openDocContent, flushBranchDocs, applyEditsToDoc, refreshBranchDocsFromDisk, bumpFilesSignal, notifyCommitted, scheduleCommit, docView, withCrlf, inFileLineEndings } from './collab.js';
-import { cleanCommitMessage, importPath, looksBinary, safeJoin } from './util.js';
+import { BINARY_EXT_RE, cleanCommitMessage, importPath, looksBinary, safeJoin } from './util.js';
 import { writeProjectFile } from './projectwrite.js';
 import { searchGate, searchSlots } from './ratelimit.js';
 import { saveImage } from './undoImages.js';
@@ -20,6 +20,7 @@ export const SEARCH_LIMITS = {
   resultUnits: 4 * 1024 * 1024,
   largeNames: 20,
   scanMs: Number(process.env.ALDINE_SEARCH_MS || '') || 2000,
+  startMs: 30_000,
   scanHeapMb: 128,
 };
 
@@ -41,7 +42,6 @@ const tooMuchText = () => new SearchError(413, { error: 'These files hold too mu
 // Build output is regenerated on every typeset; a binary extension is never
 // read at all, so a large figure costs nothing.
 const BUILD_OUTPUT_RE = /\.(aux|log|out|toc|lof|lot|loa|bbl|bcf|blg|fls|fdb_latexmk|synctex(\.gz)?|run\.xml|nav|snm|vrb|xdv|idx|ilg|ind|glo|gls|glg|ist|acn|acr|alg|thm|brf|pdf)$/i;
-const BINARY_EXT_RE = /\.(png|jpe?g|gif|webp|bmp|tiff?|ico|eps|ps|zip|gz|tgz|xz|7z|ttf|otf|woff2?|pfb|mp4|mov|docx?|xlsx?|pptx?|odt)$/i;
 
 /** Hidden files (any segment starting with "."), build output and binary extensions are never searched. */
 export function searchablePath(rel: string): boolean {
@@ -158,8 +158,15 @@ export function scanInWorker<T extends ScanResult | PickResult>(pattern: RegExp,
       settle();
     };
     const slow = regex ? 'This regular expression takes too long to run — simplify it' : 'This search takes too long to run — search for shorter text';
-    const timer = setTimeout(() => finish(() => reject(new SearchError(422, { error: slow, code: 'search_timeout' }))), SEARCH_LIMITS.scanMs);
-    worker.once('message', (r: T) => finish(() => resolve(r)));
+    // The budget bounds the pattern, so it runs from the worker's `ready`: on a
+    // busy server starting the thread alone can take longer than the budget.
+    let timer = setTimeout(() => finish(() => reject(new SearchError(503, { error: 'The server is busy — search again in a moment', code: 'search_busy' }))), SEARCH_LIMITS.startMs);
+    worker.on('message', (r: T | 'ready') => {
+      if (r !== 'ready') return finish(() => resolve(r));
+      if (settled) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => finish(() => reject(new SearchError(422, { error: slow, code: 'search_timeout' }))), SEARCH_LIMITS.scanMs);
+    });
     worker.once('error', (err: Error & { code?: string }) => finish(() => reject(err.code === 'ERR_WORKER_OUT_OF_MEMORY'
       ? new SearchError(422, { error: 'This search needs too much memory — narrow it', code: 'search_memory' })
       : err)));

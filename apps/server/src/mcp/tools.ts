@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { FilesBusyError } from '../rewriting.js';
 import path from 'node:path';
+import { isUtf8 } from 'node:buffer';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -26,7 +27,7 @@ import {
   inFileLineEndings, protectedProjects, bumpCommentsSignal, signalThread, commentText, anchorAt, type CommentText, docView, withCrlf, agentDisplayName, holdAgentSession, peopleEditingRanges, type EditBlock, announceAgentWait,
 } from '../collab.js';
 import { compileGate, compileLimiter, agentCompileGate, refLimiter } from '../ratelimit.js';
-import { looksBinary, rootSiblingPath, cleanCommitMessage, COMMIT_MESSAGE_MAX } from '../util.js';
+import { NotUtf8Error, rootSiblingPath, cleanCommitMessage, COMMIT_MESSAGE_MAX } from '../util.js';
 import { canAccess, canEdit, canComment, isListed, isMember, isOwner } from '../authz.js';
 import * as comments from '../comments.js';
 import { ALREADY_RESOLVED, eachInFile, isCertain, lineIn, notApplied, placeOf, whyNot } from '../commentPlaces.js';
@@ -567,7 +568,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
    *  generic so internals (paths, stack frames) never reach the model. */
   const toolError = async (err: unknown, ctx: { project?: string; branch?: string } = {}): Promise<ToolResult> => {
     if (err instanceof McpDenied) return fail(err.message);
-    if (err instanceof FilesBusyError) return fail(err.message);
+    if (err instanceof FilesBusyError || err instanceof NotUtf8Error) return fail(err.message);
     const msg = err instanceof Error ? err.message : String(err);
     if (BRANCH_MISSING_RE.test(msg)) {
       const id = ctx.project ?? (identity.tokenScope?.projectIds?.length === 1 ? identity.tokenScope.projectIds[0] : undefined);
@@ -684,7 +685,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       if (isDirectoryPath(meta.id, branch, rel)) return fail(`"${rel}" is a folder on ${branch} — read_file serves files; project_structure lists what is inside it`);
       let buf: Buffer;
       try { buf = store.readFile(meta.id, branch, rel); } catch { return fail(`No file named "${rel}" on ${branch}`); }
-      if (looksBinary(buf)) return fail(`"${rel}" is a binary file (not UTF-8 text) — read_file serves text only`);
+      if (!isUtf8(buf) || buf.includes(0)) return fail(`"${rel}" is a binary file (not UTF-8 text) — read_file serves text only`);
       const text = buf.toString('utf8');
       const lines = text.split('\n');
       const totalLines = lines.length;
@@ -737,6 +738,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
         flushBranchDocs(meta.id, branch);
         await gitops.checkpointPathsHeld(meta.id, branch, [rel]);
         flushBranchDocs(meta.id, branch); // keystrokes that landed during the checkpoint
+        store.assertUtf8(meta.id, branch, rel);
         // --- synchronous to the end of the apply: resolution and application see
         // one content snapshot, atomic against human keystrokes (no await); the
         // same snapshots are what the commit below is built from.
@@ -844,6 +846,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
           const conflict = versionConflict(meta.id, branch, rel, base_version);
           if (conflict) return ok({ ...conflict, path: rel, contentVersion: conflict.currentVersion, ...(await echo(meta.id, branch)) });
         }
+        store.assertUtf8(meta.id, branch, rel);
         const open = openDocContent(meta.id, branch, rel);
         const before = open !== null ? inFileLineEndings(meta.id, branch, rel, open) : diskContent(meta.id, branch, rel);
         markAgentPresence(meta.id, branch, rel, owner, via);
@@ -927,6 +930,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
         const blocked: Blocked[] = [];
         const waits: Array<{ path: string; ranges: Array<{ from: number; to: number }>; clients: number[] }> = [];
         for (const f of files) {
+          store.assertUtf8(meta.id, branch, f.path);
           if (f.base_version !== undefined) {
             const conflict = versionConflict(meta.id, branch, f.path, f.base_version);
             if (conflict) return failed(f.path, conflict);
@@ -1140,7 +1144,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
 
   server.registerTool('export_submission', {
     ...annotate('Export the source for submission', { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }),
-    description: `Prepare the source as a journal or arXiv wants it and return a signed link to the ZIP (valid ${OUTPUT_URL_TTL_S / 60} minutes). The branch is typeset in a copy to find the files the PDF actually reads; the ZIP holds only those, plus the generated .bbl beside the main file, with comments, \\iffalse blocks, comment environments, \\todo-style notes, text after \\end{document} and picture metadata removed. The copy is typeset again and the export is refused when that fails. The project, its files and history are not changed. Waits up to ${Math.round(SUBMISSION_WAIT_MS / 1000)} seconds; if the export is still running then, the answer has state "running": call again with the same arguments to wait for that same export. When done, returns {state: "done", url, files, omitted, uncleaned, comments, blocks, notes, imagesStripped, imagesShrunk, imagesTooLarge, bbl, pagesBefore, pagesAfter}: tell the user what was left out, which files were not cleaned, and whether the page counts match. A document with typesetting errors is refused: relay the error, do not retry.`,
+    description: `Prepare the source as a journal or arXiv wants it and return a signed link to the ZIP (valid ${OUTPUT_URL_TTL_S / 60} minutes). The branch is typeset in a copy to find the files the PDF actually reads; the ZIP holds only those, plus the generated .bbl beside the main file, with comments, \\iffalse blocks, comment environments, \\todo-style notes, text after \\end{document} and picture metadata removed. The copy is typeset again and the export is refused when that fails. The project, its files and history are not changed. Waits up to ${Math.round(SUBMISSION_WAIT_MS / 1000)} seconds; if the export is still running then, the answer has state "running": call again with the same arguments to wait for that same export. When done, returns {state: "done", url, files, omitted, uncleaned, comments, blocks, notes, notesLeft, imagesStripped, imagesShrunk, imagesTooLarge, bbl, pagesBefore, pagesAfter}: tell the user what was left out, which files were not cleaned, every note command that is still in the ZIP (notesLeft: file, line, command; the person must remove it before submitting), and whether the page counts match. A document with typesetting errors is refused: relay the error, do not retry.`,
     inputSchema: {
       project: projectParam,
       branch: branchParam,
@@ -1605,6 +1609,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       return await inTurn(async (applied, { anchor, suggestion: offered }) => {
         const suggestion = offered!.replace(/\r\n?/g, '\n');
         const stale = async () => ok({ error: 'stale_anchor', reason: notApplied({ lost: 'gone' }), quote: anchor.quote, path: rel, ...(await echo(meta.id, branch)) });
+        store.assertUtf8(meta.id, branch, rel);
         const now = commentText(meta.id, branch, rel);
         if (!now) return fail(`No file named "${rel}" on ${branch}`);
         const at = now.place(anchor);

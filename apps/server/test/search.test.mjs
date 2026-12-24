@@ -272,7 +272,7 @@ res = await get(p.id, { q: '(a+)+$', regex: '1' });
 let took = Date.now() - t0;
 clearInterval(ticker);
 check(res.statusCode === 422 && res.json().code === 'search_timeout' && /regular expression/.test(res.json().error), `a catastrophic regex is refused (got ${res.statusCode} ${res.body})`);
-check(took < 1500, `within the budget (took ${took} ms)`);
+check(took < 10_000, `soon after the budget, starting the worker included (took ${took} ms)`);
 check(ticks > 20, `the event loop kept running meanwhile (${ticks} ticks)`);
 const [first, second] = await Promise.all([get(p.id, { q: '(a+)+$', regex: '1' }), get(p.id, { q: '(a+)+$', regex: '1' })]);
 const codes = [first.statusCode, second.statusCode].sort();
@@ -288,8 +288,18 @@ res = await get(lit.id, { q: `${'a'.repeat(499)}b` });
 took = Date.now() - t0;
 clearInterval(ticker);
 check(res.statusCode === 422 && res.json().code === 'search_timeout' && res.json().error === 'This search takes too long to run — search for shorter text', `a slow literal search is refused too (got ${res.statusCode} ${res.body})`);
-check(took < 1500 && ticks > 15, `within the budget, the event loop running meanwhile (took ${took} ms, ${ticks} ticks)`);
+check(took < 10_000 && ticks > 15, `soon after the budget, the event loop running meanwhile (took ${took} ms, ${ticks} ticks)`);
 // Nothing below tests the time limit, and a busy CI runner needs more than the default.
+
+// The budget is the pattern's: a worker that is slow to start, as on a busy
+// server, does not use it up. Starting one takes longer than 15 ms anywhere.
+SEARCH_LIMITS.scanMs = 15;
+let answered = 0;
+for (let i = 0; i < 5; i++) {
+  const found = await search.scanInWorker(scan.buildPattern('needle', { caseSensitive: false, wholeWord: false, regex: false }), false, { op: 'scan', files: [{ path: 'a.tex', text: 'one needle' }], limits: { maxMatches: 10, maxScanUnits: 1000, maxMatchUnits: 100, maxResultUnits: 1000 } }).catch(() => null);
+  if (found?.total === 1) answered++;
+}
+check(answered > 0, 'the time a search worker needs to start is not counted against the search');
 SEARCH_LIMITS.scanMs = 20_000;
 eq((await get(p.id, { q: 'widget', regex: '1' })).statusCode, 200, 'the slot is free again afterwards');
 

@@ -46,7 +46,7 @@ import { IMPORT_LIMIT } from './importlimit.js';
 import { archiveFolderName, branchArchive } from './archive.js';
 import { currentSubmission, jobView as submissionView, startSubmission, submissionJob, SUBMISSION_FILE_RE } from './submission.js';
 import { ADDED_STYLES, CHANGES_FILE_RE, changesJob, changesView, currentChanges, DELETED_STYLES, startChanges, type AddedStyle, type DeletedStyle } from './changes.js';
-import { guessRoot, detectRoot, adoptRootIfUnset } from './root.js';
+import { guessRoot, detectRoot, adoptRootIfUnset, detectBranchEngine } from './root.js';
 import { config } from './config.js';
 import { detectEngine, decodeText } from './detect.js';
 import { multipartBoundary, parseMultipart } from './multipart.js';
@@ -3941,6 +3941,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         const suggestion = thread.suggestion!;
         const { now, at } = look(thread.anchor); // the text may have changed while the thread was saved
         if (!now || !isCertain(at)) return at;
+        store.assertUtf8(req.params.id, branch, c.file);
         if (now.live) applied(); // the open document takes the change even if its file cannot be written
         const outcome = applySuggestionToDoc(req.params.id, branch, c.file, { ...at, quote: now.text.slice(at.from, at.to) }, suggestion);
         if (outcome === 'no-doc') {
@@ -4240,7 +4241,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       }
       const rootFile = detectRoot(id, 'main');
       const meta: store.ProjectMeta = {
-        id, name: info.name, rootFile, engine: 'pdf', createdAt: new Date().toISOString(),
+        id, name: info.name, rootFile, engine: detectBranchEngine(id, 'main', rootFile), createdAt: new Date().toISOString(),
         remote: { provider: p.id, fullName: info.fullName, owner: info.owner, repo: info.name, remoteBranch, cloneUrl: info.cloneUrl, ...(conn.baseUrl ? { baseUrl: conn.baseUrl } : {}), connectedBy: remoteUserId(req) },
       };
       const ownerId = reqUser(req)?.id;

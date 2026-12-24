@@ -66,4 +66,14 @@ check(cleaned['latin.tex'].equals(Buffer.from('Gr\xfc\xdfe\n', 'latin1')), 'a La
 for (const f of ['refs.bib', 'my.sty', 'data.csv']) check(cleaned[f].equals(files[f]), `${f} keeps its bytes`);
 eq(stats.uncleaned.sort(), ['code/run.tex', 'data.csv', 'my.sty', 'refs.bib'], 'and the text files left as they are are listed; pictures are not');
 
+// ---- a note command the paper's own package defines ----
+const own = {
+  'main.tex': Buffer.from('\\usepackage{notes}\nTea \\todo{Ada}{SECRET} is hot.\n\\input{b}\n'),
+  'b.tex': Buffer.from('One\n\\todo later\n'),
+  'notes.sty': Buffer.from('\\newcommand{\\todo}[2]{\\textbf{#1: #2}}\n'),
+};
+const o = cleanFiles(own, Object.keys(own), '.');
+eq(o.cleaned['main.tex'].toString(), '\\usepackage{notes}\nTea is hot.\n\\input{b}\n', 'the note goes with both arguments');
+eq(o.stats.notesLeft, [{ file: 'b.tex', line: 2, command: '\\todo' }], 'one that stays is named by file and line');
+
 console.log('submission records: ok');

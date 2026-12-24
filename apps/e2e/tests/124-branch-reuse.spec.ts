@@ -19,7 +19,7 @@ test('a page on a deleted branch says so, offers what was typed, and never write
     // deleted: said once, nothing moves by itself
     expect((await branch('delete')).ok()).toBeTruthy();
     const open = page.getByTestId('doc-ended-open');
-    await expect(page.getByText('The branch draft no longer exists.')).toBeVisible();
+    await expect(page.getByTestId('toasts').getByText('The branch draft no longer exists.')).toBeVisible();
     await expect(open).toHaveText('Open main');
     await expect(page).toHaveURL(/branch=draft/);
 

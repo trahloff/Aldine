@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { isUtf8 } from 'node:buffer';
 import { simpleGit, SimpleGit, type SimpleGitOptions } from 'simple-git';
 import { projectsDir, worktreesDir } from './config.js';
 import { assertGitSafe, GIT_HARDENING, GIT_HARDENING_KEYS } from './gitguard.js';
 import { gitErrors } from './gitownership.js';
-import { newId, safeJoin, BRANCH_RE, PROJECT_ID_RE, isTextFile, importPath, isHiddenPath, isHiddenName, latexEscape, invalidRootFile } from './util.js';
+import { newId, safeJoin, BRANCH_RE, PROJECT_ID_RE, BINARY_EXT_RE, isTextFile, NotUtf8Error, importPath, isHiddenPath, isHiddenName, latexEscape, invalidRootFile } from './util.js';
 import { db } from './db/index.js';
 import type { ProjectMeta, ProjectVisit, ProjectOpen, RemoteLink, Invitation } from './db/types.js';
 import { normalizeMeta } from './sharelinks.js';
@@ -370,11 +371,73 @@ export async function purgeExpiredTrash(days: number, beforeDelete?: (meta: Proj
 }
 
 /** `mtime` (ms) is what a client keys a cached copy of the bytes on: a replaced file gets a new one. */
-export interface TreeEntry { path: string; type: 'file' | 'dir'; size?: number; mtime?: number; binary?: boolean }
+export interface TreeEntry {
+  path: string; type: 'file' | 'dir'; size?: number; mtime?: number; binary?: boolean;
+  /** A text file in another encoding: it opens read-only (NotUtf8Error). */
+  notUtf8?: true;
+}
+
+/** What a file's bytes said, until it changes: listings are frequent. By
+ *  branch folder, each listing replacing its branch's: files that are gone
+ *  leave with it, and one large project never pushes out its own entries. */
+type Seen = { mtimeMs: number; size: number; utf8: boolean; nul: boolean };
+const seenFiles = new Map<string, Map<string, Seen>>();
+/** Entries kept for all other branches together. */
+const SEEN_MAX = 50_000;
+
+function rememberSeen(base: string, seen: Map<string, Seen>): void {
+  seenFiles.delete(base);
+  let n = 0;
+  for (const m of seenFiles.values()) n += m.size;
+  for (const [k, m] of seenFiles) {
+    if (n <= SEEN_MAX) break;
+    seenFiles.delete(k);
+    n -= m.size;
+  }
+  seenFiles.set(base, seen);
+}
+
+/** A file with an unknown ending past this is a download. */
+const UNKNOWN_TEXT_MAX = 2 * 1024 * 1024;
+
+/** How the editor opens a file. A known ending decides, else (.cff, .csl,
+ *  .bst.bak) all of the content: the first lines of a data file can be text. */
+function fileKind(abs: string, st: fs.Stats, before: Map<string, Seen> | undefined, seen: Map<string, Seen>): { binary: boolean; notUtf8?: true } {
+  const known = isTextFile(abs);
+  if (!st.isFile()) return { binary: !known };
+  if (!known && (BINARY_EXT_RE.test(abs) || st.size > UNKNOWN_TEXT_MAX)) return { binary: true };
+  let is = before?.get(abs);
+  if (!is || is.mtimeMs !== st.mtimeMs || is.size !== st.size) {
+    try {
+      const fd = fs.openSync(abs, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+      try {
+        const data = fs.readFileSync(fd);
+        is = { mtimeMs: st.mtimeMs, size: st.size, utf8: isUtf8(data), nul: data.includes(0) };
+      } finally { fs.closeSync(fd); }
+    } catch { return { binary: !known }; }
+  }
+  seen.set(abs, is);
+  if (known) return { binary: false, ...(is.utf8 ? {} : { notUtf8: true as const }) };
+  return { binary: !is.utf8 || is.nul };
+}
+
+/** Whether a project file is there and its bytes are not UTF-8: it is shown, and never written as text. */
+export function isNotUtf8(id: string, branch: string, rel: string): boolean {
+  try {
+    const abs = safeJoin(branchDir(id, branch), rel);
+    return fs.lstatSync(abs).isFile() && !isUtf8(fs.readFileSync(abs));
+  } catch { return false; }
+}
+/** For a change to an open document, before it is made: its file could not take it. */
+export function assertUtf8(id: string, branch: string, rel: string): void {
+  if (isNotUtf8(id, branch, rel)) throw new NotUtf8Error(rel);
+}
 
 export function listFiles(id: string, branch: string): TreeEntry[] {
   const base = branchDir(id, branch);
   const out: TreeEntry[] = [];
+  const before = seenFiles.get(base);
+  const seen = new Map<string, Seen>();
   const walk = (rel: string) => {
     const abs = path.join(base, rel);
     for (const e of fs.readdirSync(abs, { withFileTypes: true })) {
@@ -385,12 +448,14 @@ export function listFiles(id: string, branch: string): TreeEntry[] {
         out.push({ path: relPath, type: 'dir' });
         walk(relPath);
       } else {
-        const st = fs.statSync(path.join(base, relPath));
-        out.push({ path: relPath, type: 'file', size: st.size, mtime: Math.floor(st.mtimeMs), binary: !isTextFile(relPath) });
+        const file = path.join(base, relPath);
+        const st = fs.statSync(file);
+        out.push({ path: relPath, type: 'file', size: st.size, mtime: Math.floor(st.mtimeMs), ...fileKind(file, st, before, seen) });
       }
     }
   };
   walk('');
+  rememberSeen(base, seen);
   return out.sort((a, b) => a.path.localeCompare(b.path));
 }
 

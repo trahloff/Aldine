@@ -19,4 +19,18 @@ eq(flatten(v({ 'main.tex': '\\includegraphics{a}\\inputminted{x}{a}', 'a.tex': '
 
 eq(markedName('main', () => false), 'main-changes.tex', 'the marked-up file');
 eq(markedName('main', (n) => n === 'main-changes.tex'), 'main-changes-1.tex', 'a name the project uses is skipped');
+eq(flatten(v({ 'main.tex': '\\ifextra\\input{a}\\fi\nZ', 'a.tex': 'A % the last line, without a line break' }), 'main.tex'), '\\ifextra' + 'A % the last line, without a line break\n\\fi\nZ', 'a comment that ends the file does not swallow what follows the \\input');
+eq(flatten(v({ 'main.tex': '\\input{a}\nZ', 'a.tex': 'A\n\\endinput % rest is kept for later\nold' }), 'main.tex'), 'A\nZ', 'an \\endinput ends its own file, not the document');
+const rest = (a) => flatten(v({ 'main.tex': '\\input{a}\nZ', 'a.tex': a }), 'main.tex');
+for (const [what, a] of [
+  ['a conditional', 'A\n\\ifstandalone\n\\endinput\n\\fi\nthe rest'],
+  ['a verbatim environment', 'A\n\\begin{verbatim}\n\\endinput\n\\end{verbatim}\nthe rest'],
+]) eq(rest(a), `${a}\nZ`, `an \\endinput in ${what} cuts nothing`);
+eq(rest('\\newif\\ifdraft\n\\ifdraft x\\else y\\fi\n\\ifthenelse{a}{b}{c}\nA\n\\endinput\nold').endsWith('A\nZ'), true, 'closed and declared conditionals do not keep it');
+const guarded = '\\ifx\\x\\y\n\\fi\n\\endinput\nReal';
+eq(flatten(v({ 'main.tex': guarded }), 'main.tex'), guarded, 'the main document is never cut');
+eq(rest('A % why'), 'A % why\nZ', 'a comment that ends the file adds no paragraph');
+eq(rest('A\n'), 'A\nZ', 'nor does the line break that ends it');
+eq(rest('A\n\n'), 'A\n\nZ', 'one that is in the file stays');
+eq(flatten(v({ 'main.tex': '\\input{a} Z', 'a.tex': 'A % why' }), 'main.tex'), 'A % why\n Z', 'text after the \\input is not swallowed');
 console.log('changes-flatten: ok');

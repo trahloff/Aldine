@@ -54,6 +54,8 @@ eq(detectEngine(files, 'main.tex'), { engine: 'xelatex', reason: 'latexmkrc in t
 eq(detectEngine({ '.latexmkrc': B('$pdf_mode = 4;'), 'main.tex': B(doc()) }, 'main.tex').engine, 'lualatex', 'dotfile spelling');
 eq(detectEngine({ 'paper/latexmkrc': B('$pdf_mode = 5;'), 'paper/main.tex': B(doc()) }, 'paper/main.tex').engine, 'xelatex', 'latexmkrc beside a nested root');
 eq(detectEngine({ 'latexmkrc': B('$pdf_mode = 4;'), 'paper/latexmkrc': B('$pdf_mode = 5;'), 'paper/main.tex': B(doc()) }, 'paper/main.tex').engine, 'xelatex', 'the latexmkrc beside the root wins over the top-level one');
+eq(detectEngine({ 'talk/.latexmkrc': B('$pdf_mode = 4;'), 'main.tex': B(doc()) }, 'main.tex').engine, 'pdf', 'one in another folder is for the document there');
+eq(detectEngine({ 'talk/latexmkrc': B('$pdf_mode = 4;'), 'latexmkrc': B('$pdf_mode = 5;'), 'paper/main.tex': B(doc()) }, 'paper/main.tex').engine, 'xelatex', 'one above the root counts, one beside its folder does not');
 eq(detectEngine({ 'latexmkrc': B('$bibtex_use = 2;'), 'main.tex': B(doc('\\usepackage{xepersian}\n')) }, 'main.tex'), { engine: 'xelatex', reason: 'the xepersian package in the main document' }, 'silent latexmkrc falls through to the root');
 eq(detectEngine({ 'latexmkrc': B("$pdflatex = 'pdflatex -synctex=1 %O %S';"), 'main.tex': B(doc('\\usepackage{xepersian}\n')) }, 'main.tex'), { engine: 'xelatex', reason: 'the xepersian package in the main document' }, 'a flags-only $pdflatex line does not override a root that needs XeLaTeX');
 eq(detectEngine({ 'latexmkrc': B(allThree), 'main.tex': B(doc('\\usepackage{xepersian}\n')) }, 'main.tex'), { engine: 'xelatex', reason: 'the xepersian package in the main document' }, 'an rc that flags all three engines leaves the root to decide');

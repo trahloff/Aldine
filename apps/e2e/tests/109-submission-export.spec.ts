@@ -206,6 +206,19 @@ test.describe('download for submission', () => {
     } finally { await cleanup(request, id); }
   });
 
+  test('a note command that stays in the ZIP is named before the download', async ({ page, request }) => {
+    const id = await createProject(request, 'Submission Note Left');
+    try {
+      await put(request, id, 'main.tex', '\\documentclass{article}\n\\newcommand{\\todo}{TODO}\n\\begin{document}\nTea is hot.\n\\todo\n\\end{document}\n');
+      await openProject(page, id);
+      await page.getByTestId('pdf-download').click();
+      await page.getByTestId('pdf-download-menu').getByTestId('download-submission').click();
+      const dialog = page.getByTestId('submission-dialog');
+      await dialog.getByTestId('submission-prepare').click();
+      await expect(dialog.getByTestId('submission-notes-left')).toContainText('\\todo in main.tex, line 5', { timeout: 200_000 });
+    } finally { await cleanup(request, id); }
+  });
+
   test('the Agent API hands out a signed link to the same ZIP', async ({ request }) => {
     const id = await paper(request, 'Submission Agent');
     const client = new Client({ name: 'aldine-e2e', version: '0.0.0' });

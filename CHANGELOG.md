@@ -79,6 +79,48 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   that commits by hand, a file with uncommitted changes waits for your Pull.
 
 ### Fixed
+- Typesetting works again after switching to a branch whose preamble loads
+  other packages, or after taking a package out. Commands the old package had
+  left in the `.aux` file made every later typeset fail until someone chose
+  Typeset from scratch.
+- A project imported from GitHub, GitLab or Forgejo starts with the engine its
+  latexmkrc, `% !TEX program` line or packages ask for, as an imported ZIP
+  already did. Papers that need XeLaTeX or LuaLaTeX failed to typeset until
+  someone changed the setting. For both, a latexmkrc counts only in the main
+  document's folder and those above it, not one that belongs to another
+  document, such as a talk.
+- Typeset changes since a version reads included files as TeX does: a comment
+  on the last line of a file without a final line break no longer swallows
+  what follows, and `\endinput` on a line of its own, outside conditionals and
+  verbatim text, ends that file instead of the document. Text right after an
+  included file no longer starts a new paragraph.
+- Download for submission removes a `\todo` that the paper or its own style
+  file defines together with what it is given, such as `\todo{who}{what}`:
+  until now it took only the first part, and the note itself was printed in
+  the paper. A `\todo` that is still in the cleaned text is named with its
+  file and line before you get the ZIP. Notes made with other commands of the
+  paper's own are not recognised: check those yourself.
+- A text file whose ending Aldine does not know, such as `CITATION.cff` or a
+  `.csl` citation style, opens in the editor instead of being offered as a
+  download, and an assistant is told that it is text. It has to be UTF-8 text
+  from start to end and at most 2 MB; anything else stays a download.
+- A text file that is not saved as UTF-8 (Latin-1, UTF-16) opens read-only,
+  with a sentence that says how to edit it: save it as UTF-8 on your computer
+  and upload it again. Until now, one typed letter or an assistant's edit
+  replaced every character Aldine could not read, for good. Saves, assistants,
+  replace in project and accepted suggestions are refused for such a file, also
+  when a pull turns an open file into one; what was typed in it and not yet
+  saved is then kept in a file beside it, named `…-unsaved-edits`, and the open
+  page says so.
+- A `.papyr-out` folder that an old version of Aldine left in a repository is
+  no longer listed among the project's files or named in the download for
+  submission. If the repository tracks it, Aldine leaves it there: until now
+  the first save, or merely a download, committed its deletion.
+  To remove it, delete it with git: `git rm -r --cached` on the folder in a
+  clone, then push.
+- Search in a project no longer fails with "This search takes too long to run"
+  on a busy server: only the search itself counts against its time limit, not
+  the wait for the server to start it.
 - When a branch is deleted while someone has it open, and a new one gets its
   name, the old text no longer ends up in the new branch. The open page says
   that the branch no longer exists, offers what was not saved as a download,

@@ -61,8 +61,46 @@ eq(clean('x\n\\end{document}\nscratch notes\n\\section{old}\n'), 'x\n\\end{docum
 check(cleanTex('x\n\\end{document}\nscratch\n').stats.trailing, 'and the stats say so');
 
 // ---- counts ----
+// a \\todo of the project's own: every argument goes, or the note itself would be printed
+const own = (def, use) => { const src = `${def}\n`; const p = projectTex([src]); return cleanTex(use, { notes: true, noteArgs: p.noteArgs }).text; };
+const twoArgs = '\\newcommand{\\todo}[2]{\\ifdraft TODO (#1): #2\\fi}';
+eq(own(twoArgs, 'Tea \\todo{Ada}{is this the {right} tea?} is hot.\n'), 'Tea is hot.\n', 'a \\todo with two arguments goes with both');
+eq(own(twoArgs, '\\todo{Ada}%\n  {over two lines}\nnext\n'), 'next\n', 'also with a line end between them');
+eq(own(twoArgs, '\\todo{Ada}\n\nA paragraph.\n'), 'A paragraph.\n', 'one that is not followed by both goes as far as it is there');
+eq(own('\\newcommand{\\todo}[2][Ada]{#1: #2}', 'a \\todo[Bo]{x} b {c}\n'), 'a b {c}\n', 'an optional first argument is not a mandatory one');
+eq(own('\\newcommand\\todo{TODO}', '\\todo {\\bf bold}\n'), '\\todo {\\bf bold}\n', 'a \\todo without arguments takes no text with it');
+eq(own('\\NewDocumentCommand{\\todo}{o m m}{}', 'x \\todo[a]{b}{c} y\n'), 'x y\n', '\\NewDocumentCommand');
+eq(own('\\def\\todo#1#2{}', 'x \\todo{b}{c} y\n'), 'x y\n', '\\def');
+// However \\todo is defined, what it is given never stays.
+for (const [def, use] of [
+  ['\\newcommand{\\todo}{\\textcolor{red}}', '\\todo{SECRET}'],
+  ['\\newcommand{\\todo}[1]{\\textbf{#1: }\\footnote}', '\\todo{me}{SECRET}'],
+  ['\\def\\todo{\\marginpar}', '\\todo{SECRET}'],
+  ['\\let\\todo\\note\n\\newcommand{\\note}[2]{#1#2}', '\\todo{me}{SECRET}'],
+  ['\\newcommand\\todo{\\@ifnextchar[{\\todo@a}{\\todo@b}}\n\\def\\todo@a[#1]#2{}\n\\def\\todo@b#1#2{}', '\\todo{me}{SECRET}'],
+  ['\\NewDocumentCommand{\\todo}{O{} m}{}', '\\todo{SECRET}'],
+  ['\\NewDocumentCommand\\todo{s O{} m}{}', '\\todo*[x]{SECRET}'],
+  ['\\NewDocumentCommand\\todo{m O{} m}{}', '\\todo{me}[SECRET]{SECRET}'],
+  ['\\NewDocumentCommand\\todo{>{\\SplitList{,}} m D(){x} +m o}{}', '\\todo{me}(SECRET){SECRET}[SECRET]'],
+  ['\\newcommandx{\\todo}[3][1=a, 3=b]{}', '\\todo[x]{SECRET}[SECRET]'],
+  ['\\newcommand{\\todo}[1][]{}', '\\todo[SECRET]'],
+  ['\\newcommand{\\todo}%\n  [2]{}', '\\todo{me}{SECRET}'],
+  ['\\def\\todo #1#2{}', '\\todo{me}{SECRET}'],
+  ['\\def\\todo[#1](#2)#3{}', '\\todo[me](SECRET){SECRET}'],
+  [twoArgs, '\\todo A{SECRET}'],
+  [twoArgs, '\\todo{me}% x\n  % y\n {SECRET}'],
+  [twoArgs, '\\todo{me}{\\url{x%20y} SECRET}'],
+  ['\\ifdraft\\newcommand{\\todo}[2]{}\\else\\newcommand{\\todo}{}\\fi', '\\todo{me}{SECRET}'],
+  ['', '\\todo*{SECRET}'],
+  ['', '\\todo\n  {SECRET}'],
+]) eq(own(def, `a ${use} b\n`), 'a b\n', `${def} … ${use}`);
+eq(own(twoArgs, 'a \\todo{x} [1] b\n'), 'a [1] b\n', 'brackets after a note are the paper\'s');
+eq(own('\\begin{verbatim}\n\\newcommand{\\todo}[2]{}\n\\end{verbatim}', 'x \\todo{b} {c}\n'), 'x {c}\n', 'a definition shown in a listing does not count');
+const left = cleanTex('% gone\n\\todo later\n\\newcommand{\\todo}[1]{}\n\\iffalse\nx\n\\else\n\\todo me\n\\fi\n\\verb|\\todo|\n', { notes: true });
+eq(left.stats.notesLeft, [{ line: 2, command: '\\todo' }, { line: 7, command: '\\todo' }], 'a note that could not be removed is named by its line in the source');
+eq(own('% \\newcommand{\\todo}[2]{}', 'x \\todo{b} {c}\n'), 'x {c}\n', 'a commented-out definition does not count');
 const s = cleanTex('% a\nb % c\n\\iffalse\nz\n\\fi\n\\todo{t}\n', { notes: true }).stats;
-eq(s, { comments: 2, blocks: 1, notes: 1, trailing: false }, 'stats count what went');
+eq(s, { comments: 2, blocks: 1, notes: 1, notesLeft: [], trailing: false }, 'stats count what went');
 
 // ---- what the project itself declares (projectTex) ----
 const info = (src) => projectTex([src]);
