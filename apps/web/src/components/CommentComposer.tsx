@@ -81,7 +81,7 @@ export default function CommentComposer({ quote, draft, onSubmit, onClose, onCan
           onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') submit(); if (e.key === 'Escape') onClose(); }}
         />
         <LengthNote length={body.trim().length} testId="comment-count" />
-        {people.length > 0 && <p className="composer__count" data-testid="comment-reach">Everyone in this project can see it. {mails ? 'Someone you @mention also gets an email.' : 'Someone you @mention also finds it on their Home.'}</p>}
+        {people.length > 0 && <p className="composer__count" data-testid="comment-reach">Everyone in this project can see it. {mails ? 'Someone you @mention may also get an email.' : 'Someone you @mention also finds it on their Home.'}</p>}
 
         {suggesting ? (
           <div className="composer__suggestion">
