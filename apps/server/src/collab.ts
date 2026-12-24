@@ -12,7 +12,7 @@ import { NotUtf8Error, safeJoin, debouncePerKey, importPath, isHiddenPath } from
 import { replaceFileDurable } from './durable.js';
 import { writeProjectFile } from './projectwrite.js';
 import { mergeCutOffSave, readSaveRecord, writeSaveRecord } from './unfinishedSaves.js';
-import { beginRewrite, branchesSettled, rewriting } from './rewriting.js';
+import { beginRewrite, branchesSettled, isRewriting, rewriting } from './rewriting.js';
 import { keepDocState, keptPaths, takeDocState } from './keptDocs.js';
 import { AUTH_ENABLED, TOKEN_PREFIX, onCredentialsEnded, userFromRequest, userFromToken } from './auth.js';
 import { canAccess, canEdit } from './authz.js';
@@ -560,9 +560,10 @@ function textIn(state: Uint8Array): string {
  * For the start, before any document loads: finishes what mergeRewritten
  * could not because the process was killed during a hold. The snapshot is the
  * document as it was flushed before git began; the file is what git made of
- * it, or still the same; the typing is merged into that.
+ * it, or still the same; the typing is merged into that. A project git still
+ * rewrites is passed over, and named here once that is done.
  */
-export function recoverTyped(): void {
+export function recoverTyped(project?: string): void {
   let files: string[] = [];
   try { files = fs.readdirSync(YJS_DIR).filter((f) => f.endsWith('.typed')); } catch { return; }
   for (const f of files) {
@@ -572,6 +573,7 @@ export function recoverTyped(): void {
       const end = bytes.indexOf(10);
       const name = bytes.subarray(0, end).toString();
       const at = parseDocName(name);
+      if (at && passOver(at, project)) continue;
       const dir = at && branchDir(at.projectId, at.branch);
       if (at && dir && fs.existsSync(dir)) {
         const abs = safeJoin(dir, at.filePath);
@@ -679,17 +681,21 @@ function finishSave(name: string): void {
 /** A record this recent may belong to a save another server is in the middle of. */
 const SAVE_UNDER_WAY_MS = 10_000;
 
-/** For the start, after recoverTyped and before any document loads. */
-export function finishSaves(): void {
+const passOver = (at: { projectId: string; branch: string }, project?: string) => (project ? at.projectId !== project : isRewriting(at.projectId, at.branch));
+
+/** For the start, after recoverTyped and before any document loads; `project` as there. */
+export function finishSaves(project?: string): void {
   let files: string[] = [];
   try { files = fs.readdirSync(YJS_DIR); } catch { return; }
-  for (const f of files) if (f.endsWith('.saving.tmp')) fs.rmSync(path.join(YJS_DIR, f), { force: true });
+  for (const f of files) if (f.endsWith('.saving.tmp') && !project) fs.rmSync(path.join(YJS_DIR, f), { force: true });
   files = files.filter((f) => f.endsWith('.saving'));
   for (const f of files) {
     const file = path.join(YJS_DIR, f);
     try {
       const rec = readSaveRecord(file);
       if (!rec || path.basename(savePath(rec.name)) !== f) { fs.rmSync(file, { force: true }); continue; }
+      const at = parseDocName(rec.name);
+      if (at && passOver(at, project)) continue;
       if (process.env.REDIS_URL && Date.now() - fs.statSync(file).mtimeMs < SAVE_UNDER_WAY_MS) { unfinished.set(rec.name, rec.states); continue; }
       finishSave(rec.name);
     } catch (err) { console.error(`[collab] could not finish the save in ${f}: ${(err as Error).message}`); }

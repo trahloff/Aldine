@@ -150,6 +150,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   typing, also in tabs that were still open. The save is now finished at the
   next start. If the file was changed by something else in between, both
   changes are kept.
+- A project whose pull was cut off by a hard stop no longer opens while the git
+  of the stopped server is still moving its files. Typing could be merged into
+  half-written files. It opens by itself as soon as that git has ended; other
+  projects are not affected.
 - Typesetting works again after switching to a branch whose preamble loads
   other packages, or after taking a package out. Commands the old package had
   left in the `.aux` file made every later typeset fail until someone chose

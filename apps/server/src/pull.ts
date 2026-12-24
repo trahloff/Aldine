@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as gitops from './gitops.js';
-import { branchOpen, docView, markTreeChanged, notifyCommitted, rewriteUnderDocs } from './collab.js';
+import { branchOpen, docView, finishSaves, markTreeChanged, notifyCommitted, recoverTyped, rewriteUnderDocs } from './collab.js';
+import { beginRewrite } from './rewriting.js';
 import { branchDir, resetProjectOpenBranch } from './store.js';
 import { listComments } from './comments.js';
 import { forgetPdfUrls, withBranchTypesetsClosed } from './compile.js';
@@ -54,24 +55,50 @@ async function noted<T>(id: string, move: { from: string; target: string }, run:
 
 /** For the start, before anything reads or writes a checkout: a pull the server
  *  was killed in is taken back, and the next one does it again. `alone`
- *  runs its argument unless another server may be in the middle of it. */
-export async function finishPulls(alone: (id: string, run: () => Promise<void>) => Promise<void> = (_id, run) => run()): Promise<void> {
+ *  runs its argument unless another server may be in the middle of it. A
+ *  project whose git still runs after `wait` stays shut, as during any pull,
+ *  until that git ends; the server starts without it. */
+export async function finishPulls(alone: (id: string, run: () => Promise<void>) => Promise<void> = (_id, run) => run(), wait = 10_000): Promise<void> {
   let names: string[] = [];
   try { names = fs.readdirSync(runningDir).filter((f) => f.endsWith('.json')); } catch { return; }
-  const until = Date.now() + 10_000; // for all of them: the server does not listen yet
+  const until = Date.now() + wait; // for all of them: the server does not listen yet
+  const late: string[] = [];
   for (const name of names) {
     const id = name.slice(0, -5);
     const file = path.join(runningDir, name);
     try {
       if (PROJECT_ID_RE.test(id) && fs.existsSync(branchDir(id, 'main'))) {
         await alone(id, async () => {
-          if (!(await gitops.gitSettled(id, until - Date.now()))) throw new Error('its git is still running');
-          const { from, target } = JSON.parse(fs.readFileSync(file, 'utf8'));
-          if (await gitops.withRepoLock(id, () => gitops.undoFastForwardHeld(id, from, target))) console.log(`[sync] ${id}: took back a pull the server was stopped in; the next one brings it in`);
-          fs.rmSync(file, { force: true });
+          if (await gitops.gitSettled(id, until - Date.now())) await gitops.withRepoLock(id, () => takeBackHeld(id, file));
+          else late.push(id);
         });
+        if (late.includes(id)) void takeBackLater(id, file, alone);
       } else fs.rmSync(file, { force: true });
     } catch (err) { console.error(`[sync] ${id}: could not take back a pull the server was stopped in: ${String((err as Error)?.message).slice(0, 300)}`); }
+  }
+}
+
+async function takeBackHeld(id: string, file: string): Promise<void> {
+  const { from, target } = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (await gitops.undoFastForwardHeld(id, from, target)) console.log(`[sync] ${id}: took back a pull the server was stopped in; the next one brings it in`);
+  fs.rmSync(file, { force: true });
+}
+
+/** Synchronous up to the first wait: whoever comes next finds the project shut. */
+async function takeBackLater(id: string, file: string, alone: (id: string, run: () => Promise<void>) => Promise<void>): Promise<void> {
+  const finish = beginRewrite(id, 'main', true);
+  console.warn(`[sync] ${id}: the server was stopped in a pull and its git is still running. The project opens once that git ends.`);
+  try {
+    await gitops.withRepoLock(id, () => alone(id, async () => {
+      while (!(await gitops.gitSettled(id, 60_000))) { /* it moves files of this project */ }
+      await takeBackHeld(id, file);
+    }));
+  } catch (err) {
+    console.error(`[sync] ${id}: could not take back a pull the server was stopped in: ${String((err as Error)?.message).slice(0, 300)}`);
+  } finally {
+    recoverTyped(id);
+    finishSaves(id);
+    finish();
   }
 }
 
