@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Modal from './Modal';
-import { api, type SubmissionExport } from '../api';
+import { api, type SubmissionExport, type SourcePlace } from '../api';
 import { startDownload } from './DownloadMenu';
 
 interface Props {
@@ -12,6 +12,16 @@ interface Props {
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const POLL_MS = 1500;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** `\ownernote in main.tex, lines 3, 8`: one entry for a command and file. */
+function byCommand(places: SourcePlace[]): string[] {
+  const lines = new Map<string, Set<number>>();
+  for (const p of places) {
+    const at = `${p.command} in ${p.file}`;
+    lines.set(at, (lines.get(at) ?? new Set()).add(p.line));
+  }
+  return [...lines].map(([at, set]) => `${at}, ${set.size === 1 ? 'line' : 'lines'} ${[...set].sort((a, b) => a - b).join(', ')}`);
+}
 
 /** "Download for submission": what the export takes out, then a cleaned ZIP once a typeset of it succeeded. */
 export default function SubmissionDialog({ projectId, branch, onClose }: Props) {
@@ -60,6 +70,7 @@ export default function SubmissionDialog({ projectId, branch, onClose }: Props) 
     result.comments ? plural(result.comments, 'comment') : null,
     result.blocks ? plural(result.blocks, 'switched-off block') : null,
     result.notes ? plural(result.notes, 'note') : null,
+    result.unprinted?.length ? `${plural(result.unprinted.length, 'text')} the PDF does not show` : null,
     result.imagesStripped ? `metadata of ${plural(result.imagesStripped, 'picture')}` : null,
   ].filter(Boolean) : [];
   const pagesDiffer = result && result.pagesBefore !== null && result.pagesAfter !== null && result.pagesBefore !== result.pagesAfter;
@@ -73,6 +84,7 @@ export default function SubmissionDialog({ projectId, branch, onClose }: Props) 
           <ul className="submission__list" data-testid="submission-removes">
             <li>Comments, <code>\iffalse</code> blocks and comment environments</li>
             <li>Notes such as <code>\todo</code> and <code>\missingfigure</code></li>
+            <li>Text behind a switch or in a command of your own, when the PDF is the same without it</li>
             <li>Anything after <code>\end{'{document}'}</code></li>
             <li>Camera and editor metadata in pictures (location, author, software)</li>
           </ul>
@@ -104,6 +116,20 @@ export default function SubmissionDialog({ projectId, branch, onClose }: Props) 
               <ul>{result.notesLeft.map((n) => <li key={`${n.file}:${n.line}:${n.command}`}><code>{n.command}</code> in {n.file}, line {n.line}</li>)}</ul>
             </div>
           )}
+          {!!result.maybeUnprinted?.length && (
+            <details className="submission__omitted" open data-testid="submission-maybe-unprinted">
+              <summary>Check this text: the PDF may not show it, but the ZIP has it</summary>
+              <p className="modal__sub">The publisher can read this text in the source. Aldine could not prove that the PDF is the same without it, so it did not remove it:</p>
+              <ul>{byCommand(result.maybeUnprinted).map((p) => <li key={p}>{p}</li>)}</ul>
+            </details>
+          )}
+          {!!result.unprinted?.length && (
+            <details className="submission__omitted" data-testid="submission-unprinted">
+              <summary>Text removed because the PDF is the same without it</summary>
+              <ul>{byCommand(result.unprinted).map((p) => <li key={p}>{p}</li>)}</ul>
+            </details>
+          )}
+          <p className="modal__sub" data-testid="submission-no-promise">Aldine cannot promise to find every hidden text. Look through the source yourself if it holds anything the publisher must not read.</p>
           {result.imagesTooLarge.length > 0 && (
             <p className="modal__sub" data-testid="submission-too-large">
               Too large to shrink here, kept as {result.imagesTooLarge.length === 1 ? 'it was' : 'they were'}: {result.imagesTooLarge.map((f, i) => <span key={f}>{i ? ', ' : ''}<code>{f}</code></span>)}.

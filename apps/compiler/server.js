@@ -23,7 +23,8 @@
  * A /compile body may carry sourceDateEpoch (seconds): pdfTeX and XeTeX get it
  * as SOURCE_DATE_EPOCH, without FORCE_SOURCE_DATE, so an unchanged document
  * typesets to the same bytes while \today stays today. LuaTeX would date
- * \today by it too, so LuaLaTeX typesets are not reproducible.
+ * \today by it too, so LuaLaTeX typesets are not reproducible, but
+ * for a copy sent with `fixedClock: true`, which nobody reads.
  *
  * `ephemeral: true` marks a typeset of a copy the caller deletes as soon as
  * it answers: no preamble format build and no thumbnail render is started,
@@ -701,7 +702,8 @@ async function compileInner(body, job) {
   // the dates and /ID pdfTeX and XeTeX write: an unchanged project gives the same PDF (FORCE_SOURCE_DATE
   // stays unset, so \today and \time are the typeset's own). LuaTeX takes \year, \today and \time
   // from SOURCE_DATE_EPOCH whatever FORCE_SOURCE_DATE says, so it does not get it.
-  const epoch = engine !== 'lualatex' && Number.isInteger(body.sourceDateEpoch) && body.sourceDateEpoch > 0 && body.sourceDateEpoch < 2 ** 33 ? { SOURCE_DATE_EPOCH: String(body.sourceDateEpoch) } : {};
+  // fixedClock: a throwaway copy that is only compared with another one, whose dates nobody reads.
+  const epoch = (engine !== 'lualatex' || body.fixedClock === true) && Number.isInteger(body.sourceDateEpoch) && body.sourceDateEpoch > 0 && body.sourceDateEpoch < 2 ** 33 ? { SOURCE_DATE_EPOCH: String(body.sourceDateEpoch) } : {};
   const texmfVar = sandbox.texmfVar(outAbs, engine === 'lualatex');
   // The runs of one request share one time limit, or together they outlast the
   // proxy in front; what is left suffices for a document that did not change.

@@ -616,6 +616,8 @@ export interface ChangesJob {
   error?: string;
 }
 
+export interface SourcePlace { file: string; line: number; command: string }
+
 export interface SubmissionExport extends SubmissionJob {
   state: 'done';
   url: string;
@@ -627,7 +629,10 @@ export interface SubmissionExport extends SubmissionJob {
   blocks: number;
   notes: number;
   /** Absent from older servers. */
-  notesLeft?: Array<{ file: string; line: number; command: string }>;
+  notesLeft?: SourcePlace[];
+  /** Text taken out because the PDF is the same without it, and text still in the ZIP that the PDF may not show. */
+  unprinted?: SourcePlace[];
+  maybeUnprinted?: SourcePlace[];
   imagesStripped: number;
   imagesShrunk: number;
   bbl: string | null;

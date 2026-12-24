@@ -17,18 +17,23 @@ process.env.CACHE_DIR = path.join(tmp, 'cache');
 process.env.ALDINE_DATASTORE = 'json';
 delete process.env.AUTH_ENABLED;
 
+/** What the stand-in typesets: the same PDF always, one that holds the source, or none after the second run. */
+let mode = 'same';
+let asked = [];
 const compiler = http.createServer((req, res) => {
   let raw = '';
   req.on('data', (c) => { raw += c; });
   req.on('end', () => {
-    const { projectDir, rootFile } = JSON.parse(raw);
+    const { projectDir, rootFile, sourceDateEpoch } = JSON.parse(raw);
+    asked.push({ projectDir, sourceDateEpoch });
+    if (mode === 'down' && asked.length > 2) { res.statusCode = 503; res.end(); return; }
     const dir = path.join(process.env.DATA_DIR, projectDir, path.dirname(rootFile));
     const out = path.join(dir, '.aldine-out');
     fs.mkdirSync(out, { recursive: true });
     const text = fs.readFileSync(path.join(dir, path.basename(rootFile)), 'utf8');
     const read = [path.basename(rootFile), ...[...text.matchAll(/\\input\{([^}]+)\}/g)].map((m) => `${m[1]}.tex`)];
     fs.writeFileSync(path.join(out, 'main.fls'), [`PWD ${dir}`, ...read.map((f) => `INPUT ${f}`), ''].join('\n'));
-    fs.writeFileSync(path.join(out, 'main.pdf'), '%PDF-1.5\n');
+    fs.writeFileSync(path.join(out, 'main.pdf'), `%PDF-1.5\n${mode === 'source' ? text : ''}`);
     res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify({ ok: true, pdf: '.aldine-out/main.pdf', pdfFresh: true, log: 'Output written on main.pdf (1 page, 10 bytes).', errors: [] }));
   });
@@ -66,6 +71,20 @@ check(git('ls-files', 'paper/.papyr-out').includes('main.pdf') && git('log', '--
 eq(job.summary.notes, 1, 'the note is counted');
 const zip = unzip(fs.readFileSync(path.join(dir, job.rel)));
 eq(zip['paper/main.tex'].toString().includes('right tea?'), false, 'no part of a \\todo with two arguments is left in the text');
+
+// ---- text the PDF may not show: gone when the PDF is the same without it, else named
+const hush = await store.createProject('Hush', { 'main.tex': '\\documentclass{article}\n\\newif\\ifnotes\n\\newcommand{\\own}[1]{\\ifnotes#1\\fi}\n\\begin{document}\nTea.\\own{ask Ada}\n\\end{document}\n' });
+const place = { file: 'main.tex', line: 5, command: '\\own' };
+for (const [how, typesets, gone, named] of [['same', 3, [place], []], ['source', 3, [], [place]], ['down', 3, [], [place]]]) {
+  mode = how;
+  asked = [];
+  const j = startSubmission(hush.id, 'main', {}, 'someone');
+  await j.done;
+  eq(j.state, 'done', `${how}: the export finishes (${j.error ?? ''})`);
+  eq([asked.length, j.summary.unprinted, j.summary.maybeUnprinted], [typesets, gone, named], how);
+  eq(unzip(fs.readFileSync(path.join(store.branchDir(hush.id, 'main'), j.rel)))['main.tex'].toString().includes('ask Ada'), named.length > 0, `${how}: the ZIP holds what the lists say`);
+  eq([new Set(asked.slice(1).map((a) => a.projectDir)).size, asked.every((a) => a.sourceDateEpoch > 0)], [1, true], 'copies that are compared are typeset in one folder, at one date');
+}
 
 compiler.close();
 fs.rmSync(tmp, { recursive: true, force: true });
