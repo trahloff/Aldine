@@ -626,6 +626,8 @@ export interface SubmissionExport extends SubmissionJob {
   comments: number;
   blocks: number;
   notes: number;
+  /** Absent from older servers. */
+  notesLeft?: Array<{ file: string; line: number; command: string }>;
   imagesStripped: number;
   imagesShrunk: number;
   bbl: string | null;

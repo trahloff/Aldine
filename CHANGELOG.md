@@ -94,9 +94,11 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   what follows, and `\endinput` on a line of its own, outside conditionals and
   verbatim text, ends that file instead of the document. Text right after an
   included file no longer starts a new paragraph.
-- Download for submission removes a `\todo` that the paper defines itself with
-  all its arguments. With `\todo{who}{what}` it took only the first, and the
-  note itself was printed in the paper.
+- Download for submission removes a `\todo` that the paper or its own style
+  file defines together with what it is given, such as `\todo{who}{what}`:
+  until now it took only the first part, and the note itself was printed in
+  the paper. A note command it cannot remove is named with its file and line
+  before you get the ZIP.
 - A text file whose ending Aldine does not know, such as `CITATION.cff` or a
   `.csl` citation style, opens in the editor instead of being offered as a
   download, and an assistant is told that it is text. It has to be UTF-8 text
@@ -112,6 +114,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   no longer listed among the project's files or named in the download for
   submission. If the repository tracks it, Aldine leaves it there: until now
   the first save, or merely a download, committed its deletion.
+  To remove it, delete it with git: `git rm -r --cached` on the folder in a
+  clone, then push.
 - Search in a project no longer fails with "This search takes too long to run"
   on a busy server: only the search itself counts against its time limit, not
   the wait for the server to start it.

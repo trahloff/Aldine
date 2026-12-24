@@ -52,6 +52,8 @@ export interface SubmissionSummary {
   /** \iffalse and comment-environment blocks. */
   blocks: number;
   notes: number;
+  /** Note commands still in the ZIP: what belongs to them could not be told. By their line in the project's file. */
+  notesLeft: Array<{ file: string; line: number; command: string }>;
   /** Pictures whose metadata went. */
   imagesStripped: number;
   /** Pictures made smaller (PNG only). */
@@ -163,17 +165,20 @@ const isBinary = (buf: Buffer) => buf.subarray(0, 8192).includes(0);
  * bytes: % is not a comment in all of them. A file the paper prints
  * verbatim (\lstinputlisting and the like) is never cleaned.
  */
-export function cleanFiles(files: Record<string, Buffer>, keep: string[], rootDir: string): { cleaned: Record<string, Buffer>; stats: Pick<SubmissionSummary, 'comments' | 'blocks' | 'notes' | 'uncleaned'> } {
+export function cleanFiles(files: Record<string, Buffer>, keep: string[], rootDir: string): { cleaned: Record<string, Buffer>; stats: Pick<SubmissionSummary, 'comments' | 'blocks' | 'notes' | 'notesLeft' | 'uncleaned'> } {
   const texNames = keep.filter((f) => TEX_SOURCE.test(f) && !isBinary(files[f]));
-  const info = projectTex(texNames.map((f) => files[f].toString('latin1')));
+  // The paper's own packages and classes are not cleaned, but what they define counts.
+  const defining = keep.filter((f) => /\.(sty|cls|clo|def|cfg)$/i.test(f) && !isBinary(files[f]));
+  const info = projectTex([...texNames, ...defining].map((f) => files[f].toString('latin1')));
   const printed = new Set(info.verbatimInputs.flatMap((a) => [path.posix.normalize(path.posix.join(rootDir, a)), path.posix.normalize(a)]));
-  const stats = { comments: 0, blocks: 0, notes: 0, uncleaned: [] as string[] };
+  const stats = { comments: 0, blocks: 0, notes: 0, notesLeft: [] as SubmissionSummary['notesLeft'], uncleaned: [] as string[] };
   const cleaned: Record<string, Buffer> = {};
   for (const f of keep) {
     let data = files[f];
     if (texNames.includes(f) && !printed.has(f)) {
       const r = cleanTex(data.toString('latin1'), { commentEnv: info.commentEnv, notes: true, verbatimEnvs: info.verbatimEnvs, conditionals: info.conditionals, noteArgs: info.noteArgs });
       stats.comments += r.stats.comments; stats.blocks += r.stats.blocks; stats.notes += r.stats.notes;
+      stats.notesLeft.push(...r.stats.notesLeft.map((n) => ({ file: f, ...n })));
       data = Buffer.from(r.text, 'latin1');
     } else if (!NOT_TEXT.test(f) && !isBinary(data)) stats.uncleaned.push(f);
     cleaned[f] = data;

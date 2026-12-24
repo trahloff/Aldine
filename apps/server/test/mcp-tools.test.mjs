@@ -474,32 +474,25 @@ check(body.unchanged === undefined, 'a write that changed the file does not say 
   ({ body } = await call('commit', { project: p1.id, message: 'Nothing pending' }));
   check(body.committed === false, 'nothing was left pending by the no-op writes');
 }
-// the pre-write snapshot keeps the bytes of a file that is not UTF-8 (a
-// Latin-1 .tex, an image): the Claude commit's parent must hold the original,
-// or reverting the commit restores a U+FFFD-riddled copy
+// a file that is not UTF-8 (a Latin-1 .tex) keeps its bytes: nothing an
+// assistant sends takes their place, and no commit is made
 {
   const latin1 = Buffer.from('caf\xe9 au lait \xff\xfe\n', 'latin1');
-  const dir = await gitops.ensureWorktree(p1.id, 'main');
-  const seeded = async (file) => {
-    store.writeFile(p1.id, 'main', file, latin1);
-    await gitops.commitPaths(p1.id, 'main', [file], `seed ${file}`);
-    return (await gitops.log(p1.id, 'main'))[0].hash;
-  };
-  const seed = await seeded('latin.tex');
-  ({ body } = await call('write_file', { project: p1.id, path: 'latin.tex', content: 'now utf-8\n', message: 'Replace the Latin-1 file' }));
-  let parent = execFileSync('git', ['rev-parse', `${body.commit}^`], { cwd: dir }).toString().trim();
-  check(parent === seed, `write_file over a non-UTF-8 file makes no pre-snapshot commit (parent ${parent.slice(0, 7)}, seed ${seed.slice(0, 7)})`);
-  check(execFileSync('git', ['show', `${body.commit}^:latin.tex`], { cwd: dir }).equals(latin1), 'the commit before the write holds the original bytes');
-  const seed2 = await seeded('latin2.tex');
-  ({ body } = await call('edit_file', { project: p1.id, path: 'latin2.tex', edits: [{ quote: 'caf\ufffd au lait', replacement: 'cafe au lait' }] }));
-  parent = execFileSync('git', ['rev-parse', `${body.commit}^`], { cwd: dir }).toString().trim();
-  check(parent === seed2 && execFileSync('git', ['show', `${body.commit}^:latin2.tex`], { cwd: dir }).equals(latin1), `edit_file on a non-UTF-8 file keeps the original bytes in the commit before it (parent ${parent.slice(0, 7)}, seed ${seed2.slice(0, 7)})`);
-  const seed3 = await seeded('latin3.tex');
-  ({ body } = await call('batch_write', { project: p1.id, files: [{ path: 'latin3.tex', content: 'batch utf-8\n' }], message: 'Replace the third Latin-1 file' }));
-  parent = execFileSync('git', ['rev-parse', `${body.commit}^`], { cwd: dir }).toString().trim();
-  check(parent === seed3 && execFileSync('git', ['show', `${body.commit}^:latin3.tex`], { cwd: dir }).equals(latin1), `batch_write over a non-UTF-8 file keeps the original bytes in the commit before it (parent ${parent.slice(0, 7)}, seed ${seed3.slice(0, 7)})`);
-  for (const f of ['latin.tex', 'latin2.tex', 'latin3.tex']) store.deleteFile(p1.id, 'main', f);
-  await gitops.commitAll(p1.id, 'main', 'remove the Latin-1 files');
+  await gitops.ensureWorktree(p1.id, 'main');
+  store.writeFile(p1.id, 'main', 'latin.tex', latin1);
+  await gitops.commitPaths(p1.id, 'main', ['latin.tex'], 'seed latin.tex');
+  const seed = (await gitops.log(p1.id, 'main'))[0].hash;
+  for (const [tool, args] of [
+    ['write_file', { path: 'latin.tex', content: 'now utf-8\n' }],
+    ['edit_file', { path: 'latin.tex', edits: [{ quote: 'caf\ufffd au lait', replacement: 'cafe au lait' }] }],
+    ['batch_write', { files: [{ path: 'latin.tex', content: 'batch utf-8\n' }], message: 'Replace the Latin-1 file' }],
+  ]) {
+    const r = await call(tool, { project: p1.id, ...args });
+    check(r.isError && /not saved as UTF-8/.test(r.body), `${tool} on a non-UTF-8 file is refused with the reason (got ${JSON.stringify(r.body)})`);
+    check(store.readFile(p1.id, 'main', 'latin.tex').equals(latin1) && (await gitops.log(p1.id, 'main'))[0].hash === seed, `${tool} leaves its bytes and the history alone`);
+  }
+  store.deleteFile(p1.id, 'main', 'latin.tex');
+  await gitops.commitAll(p1.id, 'main', 'remove the Latin-1 file');
 }
 check((await titled('Add the intent file')).includes('intent.tex'), 'write_file commits under the stated message');
 ({ body } = await call('edit_file', { project: p1.id, path: 'intent.tex', edits: [{ quote: 'Intent test.', replacement: 'Intent test, edited.' }], message: 'Sharpen the intent line' }));

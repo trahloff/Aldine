@@ -98,6 +98,12 @@ export default function SubmissionDialog({ projectId, branch, onClose }: Props) 
                 ? `The cleaned copy has ${result.pagesAfter} pages, the project ${result.pagesBefore}. Compare the two PDFs before you submit.`
                 : `The cleaned copy typesets to the same ${plural(result.pagesAfter, 'page')} as the project.`}
           </p>
+          {!!result.notesLeft?.length && (
+            <div className="field__error" role="alert" data-testid="submission-notes-left">
+              <p>These notes are still in the ZIP. Remove them from the project, then prepare the download again:</p>
+              <ul>{result.notesLeft.map((n) => <li key={`${n.file}:${n.line}:${n.command}`}><code>{n.command}</code> in {n.file}, line {n.line}</li>)}</ul>
+            </div>
+          )}
           {result.imagesTooLarge.length > 0 && (
             <p className="modal__sub" data-testid="submission-too-large">
               Too large to shrink here, kept as {result.imagesTooLarge.length === 1 ? 'it was' : 'they were'}: {result.imagesTooLarge.map((f, i) => <span key={f}>{i ? ', ' : ''}<code>{f}</code></span>)}.

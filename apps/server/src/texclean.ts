@@ -29,14 +29,28 @@ export interface CleanOptions {
   verbatimEnvs?: ReadonlySet<string>;
   /** Conditionals the project declares with \newif, e.g. `ifdraft` (projectTex). */
   conditionals?: ReadonlySet<string>;
-  /** Mandatory arguments of the note commands the project defines itself (projectTex); others take one. */
-  noteArgs?: ReadonlyMap<string, number>;
+  /** How the note commands the project defines itself are called (projectTex); others take one argument. */
+  noteArgs?: ReadonlyMap<string, NoteShape>;
 }
+
+/** The most a note command takes, over all its definitions. A hint: what is not there is not taken. */
+export interface NoteShape {
+  /** Braced arguments. 0: it only prints a fixed text, and a group after it is the paper's. */
+  args: number;
+  /** Optional arguments in other brackets than [ ], e.g. `(` and `)`. */
+  brackets: Array<[string, string]>;
+  /** An optional argument may follow the last braced one. */
+  optionLast: boolean;
+}
+
+/** A note command that is still in the cleaned text, by its line in the text that was cleaned. */
+export interface NoteLeft { line: number; command: string }
 
 export interface CleanStats {
   comments: number;
   blocks: number;
   notes: number;
+  notesLeft: NoteLeft[];
   trailing: boolean;
 }
 
@@ -80,7 +94,7 @@ const URL_COMMANDS = new Set(['url', 'href', 'path', 'nolinkurl']);
 const NOTE_COMMANDS = new Set(['todo', 'todoi', 'missingfigure', 'listoftodos']);
 
 /** Defining commands: a note command right after one of these is being defined, not used. */
-const DEFINERS = /\\(?:(?:re)?newcommand|providecommand|DeclareRobustCommand|(?:New|Renew|Provide|Declare)DocumentCommand|[gex]?def|let|newrobustcmd|renewrobustcmd)\*?\s*\{?\s*$/;
+const DEFINERS = /\\(?:(?:re)?newcommandx?|providecommandx?|DeclareRobustCommandx?|(?:New|Renew|Provide|Declare)(?:Expandable)?DocumentCommand|[gex]?def|let|newrobustcmd|renewrobustcmd)\*?\s*\{?\s*$/;
 /** `\let\x\todo`, `\let\x=\todo`: the note command is the value being copied. */
 const LET_TARGET = /\\let\s*\\[A-Za-z@]+\s*=?\s*$/;
 
@@ -95,12 +109,18 @@ function controlWord(text: string, i: number): { name: string; end: number } {
 }
 
 /** The end (exclusive) of the balanced group opening at `i` (text[i] === '{'), or -1.
- *  Escaped braces and braces in comments do not count. */
+ *  Escaped braces and braces in comments do not count; in a \url a % is a character. */
 function groupEnd(text: string, i: number): number {
   let depth = 0;
   for (let j = i; j < text.length; j++) {
     const c = text[j];
-    if (c === '\\') { j++; continue; }
+    if (c === '\\') {
+      const w = controlWord(text, j);
+      const url = URL_COMMANDS.has(w.name) ? skipSpaces(text, w.end) : -1;
+      const to = text[url] === '{' ? rawGroupEnd(text, url) : -1;
+      j = (to > 0 ? to : w.end) - 1;
+      continue;
+    }
     if (c === '%') { const nl = text.indexOf('\n', j); if (nl < 0) return -1; j = nl; continue; }
     if (c === '{') depth++;
     else if (c === '}') { depth--; if (depth === 0) return j + 1; }
@@ -108,23 +128,79 @@ function groupEnd(text: string, i: number): number {
   return -1;
 }
 
+/** The same where the argument is read verbatim: no escapes, braces only nest. */
+function rawGroupEnd(text: string, i: number): number {
+  let depth = 0;
+  for (let k = i; k < text.length; k++) {
+    if (text[k] === '{') depth++;
+    else if (text[k] === '}' && --depth === 0) return k + 1;
+  }
+  return -1;
+}
+
 /** The end of an optional argument opening at `i` (text[i] === '['), braces respected, or -1. */
-function optionEnd(text: string, i: number): number {
+function optionEnd(text: string, i: number, close = ']'): number {
   let depth = 0;
   for (let j = i + 1; j < text.length; j++) {
     const c = text[j];
     if (c === '\\') { j++; continue; }
     if (c === '{') depth++;
     else if (c === '}') depth--;
-    else if (c === ']' && depth === 0) return j + 1;
+    else if (c === close && depth === 0) return j + 1;
   }
   return -1;
 }
 
 const skipSpaces = (text: string, i: number) => { while (text[i] === ' ' || text[i] === '\t') i++; return i; };
 
-/** Past the blanks, comments and the one line end TeX skips before a further argument. */
-const skipArgumentSpace = (text: string, i: number) => i + /^[ \t]*(?:%[^\n]*)?(?:\n[ \t]*)?/.exec(text.slice(i, i + 2000))![0].length;
+/** Past the blanks, the one line end and the comment lines TeX skips before an argument. */
+function skipArgumentSpace(text: string, i: number): number {
+  const re = /[ \t]*(?:\n[ \t]*)?(?:%[^\n]*\n[ \t]*)*/y;
+  re.lastIndex = i;
+  return i + re.exec(text)![0].length;
+}
+
+/**
+ * Where a note that begins with the command ending at `i` ends; -1 when
+ * nothing of it can be told from the text around it. Its first braced argument
+ * always belongs to it, further ones as far as its definitions take them.
+ */
+function noteEnd(text: string, i: number, shape: NoteShape = { args: 1, brackets: [], optionLast: false }): number {
+  if (!shape.args) return -1;
+  let to = -1;
+  let j = text[i] === '*' ? i + 1 : i;
+  const brackets: Array<[string, string]> = [['[', ']'], ...shape.brackets];
+  const options = () => {
+    for (;;) {
+      const k = skipArgumentSpace(text, j);
+      const pair = brackets.find(([open]) => text[k] === open);
+      const end = pair ? optionEnd(text, k, pair[1]) : -1;
+      if (end < 0) return;
+      to = j = end;
+    }
+  };
+  for (let n = 1; n <= shape.args; n++) {
+    const before = to;
+    if (n === 1) options();
+    else {
+      // brackets after an argument are the paper's unless a braced one follows them
+      const at = j;
+      options();
+      if (text[skipArgumentSpace(text, j)] !== '{') { j = at; to = before; }
+    }
+    const k = skipArgumentSpace(text, j);
+    let end = text[k] === '{' ? groupEnd(text, k) : -1;
+    // `\todo A{…}`: an argument of one character or command, when a braced one follows
+    if (end < 0 && n < shape.args && /[A-Za-z0-9\\]/.test(text[k] ?? '')) {
+      const one = text[k] === '\\' ? controlWord(text, k).end : k + 1;
+      if (text[skipArgumentSpace(text, one)] === '{') end = one;
+    }
+    if (end < 0) break;
+    to = j = end;
+  }
+  if (shape.optionLast) options();
+  return to;
+}
 
 /** Where a false conditional's text ends: `end` is just past its \fi; with an
  *  \else of the same level, what lies between `keepFrom` and `fiAt` stays. */
@@ -166,8 +242,39 @@ function falseBranch(text: string, from: number, declared?: ReadonlySet<string>)
   return null;
 }
 
+/** The first line that is only \endinput and that TeX is sure to reach: with no
+ *  conditional and no verbatim environment open there. -1: none. */
+export function endInputLine(lines: string[], verbatimEnvs: ReadonlySet<string>): number {
+  let open = 0;
+  let verbatim: string | null = null;
+  for (let n = 0; n < lines.length; n++) {
+    let line = lines[n];
+    if (verbatim === null && open <= 0 && /^\s*\\endinput(?![A-Za-z@])\s*(%.*)?$/.test(line)) return n;
+    for (;;) {
+      if (verbatim !== null) {
+        const tag = `\\end{${verbatim}}`;
+        const at = line.indexOf(tag);
+        if (at < 0) break;
+        line = line.slice(at + tag.length);
+        verbatim = null;
+      }
+      // declared or copied, a conditional does not open
+      const code = line.replace(/(^|[^\\])((?:\\\\)*)%.*$/, '$1$2').replace(/\\newif\s*\\[A-Za-z@]+|\\let\s*\\[A-Za-z@]+\s*=?\s*\\[A-Za-z@]+/g, (m) => ' '.repeat(m.length));
+      const begin = [...code.matchAll(/\\begin\s*\{([^}]*)\}/g)].find((m) => m[1] === 'comment' || VERBATIM_ENVS.has(m[1]) || verbatimEnvs.has(m[1]));
+      for (const m of (begin ? code.slice(0, begin.index) : code).matchAll(/\\(if[A-Za-z@]*|fi)(?![A-Za-z@])/g)) {
+        if (m[1] === 'fi') open--;
+        else if (!ARGUMENT_IFS.has(m[1])) open++;
+      }
+      if (!begin) break;
+      verbatim = begin[1];
+      line = line.slice(begin.index + begin[0].length);
+    }
+  }
+  return -1;
+}
+
 export function cleanTex(text: string, opts: CleanOptions = {}): { text: string; stats: CleanStats } {
-  const stats: CleanStats = { comments: 0, blocks: 0, notes: 0, trailing: false };
+  const stats: CleanStats = { comments: 0, blocks: 0, notes: 0, notesLeft: [], trailing: false };
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
   const src = text.replace(/\r\n?/g, '\n');
   let out = '';
@@ -274,10 +381,8 @@ export function cleanTex(text: string, opts: CleanOptions = {}): { text: string;
     if (URL_COMMANDS.has(name)) {
       const j = skipSpaces(src, end);
       if (src[j] === '{') {
-        // the URL argument is read verbatim: no escapes, braces only nest
-        let depth = 0, k = j;
-        for (; k < src.length; k++) { if (src[k] === '{') depth++; else if (src[k] === '}' && --depth === 0) break; }
-        if (k < src.length) { out += src.slice(i, k + 1); i = k + 1; continue; }
+        const to = rawGroupEnd(src, j);
+        if (to > 0) { out += src.slice(i, to); i = to; continue; }
       }
     }
     // \iffalse … \fi and \if0 … \fi that begin a line: a block switched off
@@ -290,27 +395,25 @@ export function cleanTex(text: string, opts: CleanOptions = {}): { text: string;
         // keep the \else branch, drop the \fi
         const kept = cleanTex(src.slice(b.keepFrom, b.fiAt), opts);
         stats.comments += kept.stats.comments; stats.blocks += kept.stats.blocks; stats.notes += kept.stats.notes;
+        const above = src.slice(0, b.keepFrom).split('\n').length - 1;
+        stats.notesLeft.push(...kept.stats.notesLeft.map((n) => ({ ...n, line: n.line + above })));
         out += kept.text.replace(/^[ \t]*\n/, '');
         i = afterRemoval(b.end);
         continue;
       }
     }
     if (opts.notes && NOTE_COMMANDS.has(name) && !DEFINERS.test(out) && !LET_TARGET.test(out)) {
-      let j = skipSpaces(src, end);
-      if (src[j] === '[') { const o = optionEnd(src, j); j = o > 0 ? skipSpaces(src, o) : -1; }
-      let to = -1;
-      if (name === 'listoftodos') to = j;
-      else for (let n = opts.noteArgs?.get(name) ?? 1; n > 0 && j >= 0; n--) {
-        // all of its arguments or nothing: one left behind would be printed
-        if (to >= 0) j = skipArgumentSpace(src, to);
-        to = j >= 0 && src[j] === '{' ? groupEnd(src, j) : -1;
-        if (to < 0) j = -1;
-      }
+      let to: number;
+      if (name === 'listoftodos') {
+        const o = src[skipSpaces(src, end)] === '[' ? optionEnd(src, skipSpaces(src, end)) : -1;
+        to = o > 0 ? o : skipSpaces(src, end);
+      } else to = noteEnd(src, end, opts.noteArgs?.get(name));
       if (to > 0) {
         stats.notes++;
         i = afterRemoval(to);
         continue;
       }
+      stats.notesLeft.push({ line: src.slice(0, i).split('\n').length, command: `\\${name}` });
     }
     // any other control sequence goes as a unit, so \% and \\ are never split
     out += src.slice(i, end);
@@ -326,16 +429,134 @@ export interface ProjectTex {
   verbatimEnvs: Set<string>;
   /** \newif conditionals, without the backslash. */
   conditionals: Set<string>;
-  /** Mandatory arguments of the note commands the project defines itself, e.g. \todo{who}{what}. */
-  noteArgs: Map<string, number>;
+  /** The note commands the project defines itself, e.g. \todo{who}{what}. */
+  noteArgs: Map<string, NoteShape>;
   /** Arguments of \lstinputlisting, \inputminted, \verbatiminput and the like:
    *  files the paper prints as they are, which must never be cleaned. */
   verbatimInputs: string[];
 }
 
+/** A macro definition in the project, as far as calling it goes. `args`: braced ones. */
+interface MacroDef { args: number; brackets: Array<[string, string]>; options: boolean; optionLast: boolean; body: string }
+
+/** The text without comments and without what verbatim environments show; a
+ *  package written out by filecontents stays, its definitions apply. */
+function codeOnly(text: string, verbatimEnvs: ReadonlySet<string>): string {
+  let out = '';
+  for (let i = 0; i < text.length;) {
+    if (text[i] === '%') { const nl = text.indexOf('\n', i); i = nl < 0 ? text.length : nl; continue; }
+    if (text[i] !== '\\') { out += text[i++]; continue; }
+    const env = text.startsWith('\\begin{', i) ? text.slice(i + 7, Math.max(i + 7, text.indexOf('}', i))) : '';
+    if (env && !env.startsWith('filecontents') && (VERBATIM_ENVS.has(env) || verbatimEnvs.has(env))) {
+      const stop = text.indexOf(`\\end{${env}}`, i);
+      i = stop < 0 ? text.length : stop;
+      out += ' ';
+      if (stop >= 0) i += `\\end{${env}}`.length;
+      continue;
+    }
+    const { end } = controlWord(text, i);
+    out += text.slice(i, end);
+    i = end;
+  }
+  return out;
+}
+
+const MACRO_DEF = /\\((?:re)?newcommandx?|providecommandx?|DeclareRobustCommandx?|(?:re)?newrobustcmd|(?:New|Renew|Provide|Declare)(?:Expandable)?DocumentCommand|[gex]?def|let)\*?\s*(?:\{\s*\\([A-Za-z@]+)\s*\}|\\([A-Za-z@]+))/g;
+
+/** Reads an xparse argument specification such as `s O{} m`. */
+function readSpec(spec: string, d: MacroDef): void {
+  const option = (open: string, close: string) => { d.options = d.optionLast = true; if (open !== '[') d.brackets.push([open, close]); };
+  for (let i = 0; i < spec.length; i++) {
+    const c = spec[i];
+    if (/[mvgG]/.test(c)) { d.args++; d.optionLast = false; }
+    else if (c === 'o' || c === 'O') option('[', ']');
+    else if (/[dDrR]/.test(c)) { const [open, close] = spec.slice(i + 1).trimStart(); if (open && close) option(open, close); i = spec.indexOf(close ?? '', i + 2); if (i < 0) return; }
+    else if (c === 't') i++;
+    if (/[>GODRE]/.test(c)) { const k = skipSpaces(spec, i + 1); const end = spec[k] === '{' ? groupEnd(spec, k) : -1; if (end > 0) i = end - 1; }
+  }
+}
+
+function macroDefs(code: string, into: Map<string, MacroDef[]>): void {
+  const space = (i: number) => { while (/\s/.test(code[i] ?? '')) i++; return i; };
+  for (const m of code.matchAll(MACRO_DEF)) {
+    const d: MacroDef = { args: 0, brackets: [], options: false, optionLast: false, body: '' };
+    let i = space(m.index + m[0].length);
+    if (m[1] === 'let') { if (code[i] === '=') i = space(i + 1); }
+    else if (m[1].endsWith('DocumentCommand')) {
+      const end = code[i] === '{' ? groupEnd(code, i) : -1;
+      if (end < 0) continue;
+      readSpec(code.slice(i + 1, end - 1), d);
+      i = space(end);
+    } else if (m[1].endsWith('def')) {
+      const open = code.indexOf('{', i);
+      if (open < 0) continue;
+      // `[#1]#2`: what stands in brackets is no braced argument
+      const plain = code.slice(i, open).replace(/([^\sA-Za-z0-9#])#\d([^\sA-Za-z0-9#])/g, (_, a: string, b: string) => { d.options = true; if (a !== '[') d.brackets.push([a, b]); return ''; });
+      d.args = (plain.match(/#\d/g) ?? []).length;
+      i = open;
+    } else {
+      const n = /^\[\s*(\d)\s*\]/.exec(code.slice(i, i + 20));
+      if (n) { d.args = Number(n[1]); i = space(i + n[0].length); }
+      const end = n && code[i] === '[' ? optionEnd(code, i) : -1;
+      if (end > 0) {
+        // xargs names the optional ones, [1=…,3=…]; else it is the first
+        const optional = m[1].endsWith('x') ? (code.slice(i, end).match(/[[,]\s*\d\s*=/g) ?? []).length : 1;
+        d.args = Math.max(0, d.args - optional);
+        d.options = true;
+        d.optionLast = m[1].endsWith('x');
+        i = space(end);
+      }
+    }
+    if (code[i] === '{') { const end = groupEnd(code, i); d.body = end < 0 ? '' : code.slice(i + 1, end - 1); }
+    else if (code[i] === '\\') d.body = code.slice(i, controlWord(code, i).end);
+    const name = m[2] ?? m[3];
+    into.set(name, [...(into.get(name) ?? []), d]);
+  }
+}
+
+/** Arguments of the commands a note is commonly made of. */
+const KNOWN_ARGS: Record<string, number> = {
+  textcolor: 2, colorbox: 2, fcolorbox: 3, parbox: 2, marginpar: 1, marginnote: 1, footnote: 1, textbf: 1, textit: 1, textsl: 1, textsf: 1,
+  texttt: 1, textsc: 1, emph: 1, underline: 1, mbox: 1, fbox: 1, hl: 1, text: 1, color: 1, '@gobble': 1, '@gobbletwo': 2, '@gobblefour': 4,
+  '@firstofone': 1, '@firstoftwo': 2, '@secondoftwo': 2,
+};
+const LOOKS_AHEAD = /\\(?:kernel@|new@)?(?:@?ifnextchar|@ifstar|@testopt|@dblarg|futurelet|@ifnextchar)(?![A-Za-z@])/;
+
+/** The braced arguments a call of the macro takes in all: its own, and those a
+ *  command its body ends in takes from the text after it (`\textcolor{red}`). */
+function argsOf(d: MacroDef, defs: ReadonlyMap<string, MacroDef[]>, seen: ReadonlySet<string>): number {
+  const total = (name: string) => (seen.has(name) ? 0 : Math.max(0, ...(defs.get(name) ?? []).map((x) => argsOf(x, defs, new Set([...seen, name])))));
+  let more = 0;
+  if (LOOKS_AHEAD.test(d.body)) {
+    more = Math.max(...[...d.body.matchAll(/\\([A-Za-z@]+)/g)].map((m) => total(m[1])));
+  } else {
+    let last = '';
+    let given = 0;
+    for (let i = 0; i < d.body.length;) {
+      const c = d.body[i];
+      if (c === '\\') { const w = controlWord(d.body, i); last = w.name; given = 0; i = w.end; continue; }
+      const end = c === '{' ? groupEnd(d.body, i) : c === '[' && last ? optionEnd(d.body, i) : -1;
+      if (end > 0) { if (c === '{') given++; i = end; continue; }
+      if (!/\s/.test(c)) last = '';
+      i++;
+    }
+    if (last) more = Math.max(0, (KNOWN_ARGS[last] ?? total(last)) - given);
+  }
+  return d.args + more;
+}
+
+function noteShape(all: MacroDef[], name: string, defs: ReadonlyMap<string, MacroDef[]>): NoteShape {
+  const fixedText = all.every((d) => !d.args && !d.options && !/[\\#]/.test(d.body));
+  return {
+    args: fixedText ? 0 : Math.max(1, ...all.map((d) => argsOf(d, defs, new Set([name])))),
+    brackets: all.flatMap((d) => d.brackets),
+    optionLast: all.some((d) => d.optionLast),
+  };
+}
+
 const OPT = String.raw`\s*(?:\[[^\]]*\])?\s*`;
 
-/** What the project's .tex files declare that changes what cleaning may touch. */
+/** What the project's TeX files, its own packages included, declare that changes what cleaning may touch. */
 export function projectTex(texts: string[]): ProjectTex {
   const info: ProjectTex = { commentEnv: false, verbatimEnvs: new Set(), conditionals: new Set(), noteArgs: new Map(), verbatimInputs: [] };
   const all = (re: RegExp, t: string) => [...t.matchAll(re)];
@@ -350,13 +571,11 @@ export function projectTex(texts: string[]): ProjectTex {
     // its begin code must start with \VerbatimEnvironment, after blanks or `%` line ends: `{name}[n][default]{%⏎\VerbatimEnvironment…`
     for (const m of all(/\\(?:re)?newenvironment\*?\s*\{([^}]+)\}\s*(?:\[[^\]]*\]\s*)*\{(?:\s|%[^\n]*\n)*\\VerbatimEnvironment/g, t)) info.verbatimEnvs.add(m[1].trim());
     for (const m of all(/\\newif\s*\\(if[A-Za-z@]+)/g, t)) info.conditionals.add(m[1]);
-    const notes = [...NOTE_COMMANDS].join('|');
-    // \newcommand{\todo}[2][default]{…}: the default makes the first of the two optional
-    for (const m of all(new RegExp(String.raw`^[^%\n]*\\(?:(?:re)?newcommand|providecommand|DeclareRobustCommand|(?:re)?newrobustcmd)\*?\s*\{?\s*\\(${notes})\s*\}?\s*(?:\[(\d)\])?\s*(\[)?`, 'gm'), t)) info.noteArgs.set(m[1], Math.max(0, Number(m[2] ?? 0) - (m[3] ? 1 : 0)));
-    for (const m of all(new RegExp(String.raw`^[^%\n]*\\(?:New|Renew|Provide|Declare)DocumentCommand\s*\{?\s*\\(${notes})\s*\}?\s*\{([^}]*)\}`, 'gm'), t)) info.noteArgs.set(m[1], (m[2].match(/m/g) ?? []).length);
-    for (const m of all(new RegExp(String.raw`^[^%\n]*\\[gex]?def\s*\\(${notes})((?:#\d)*)\s*\{`, 'gm'), t)) info.noteArgs.set(m[1], m[2].length / 2);
     for (const m of all(new RegExp(String.raw`\\(?:lstinputlisting|verbatiminput|VerbatimInput|LVerbatimInput|BVerbatimInput)${OPT}\{([^}]+)\}`, 'g'), t)) info.verbatimInputs.push(m[1].trim());
     for (const m of all(new RegExp(String.raw`\\inputminted${OPT}\{[^}]*\}\s*\{([^}]+)\}`, 'g'), t)) info.verbatimInputs.push(m[1].trim());
   }
+  const defs = new Map<string, MacroDef[]>();
+  for (const t of texts) macroDefs(codeOnly(t.replace(/\r\n?/g, '\n'), info.verbatimEnvs), defs);
+  for (const name of NOTE_COMMANDS) { const own = defs.get(name); if (own) info.noteArgs.set(name, noteShape(own, name, defs)); }
   return info;
 }
