@@ -54,7 +54,7 @@ export interface PdfFit { scale: number; page: number }
  *  pane's height. */
 const FIT_MAX = 880;
 /** The pages' inset in the pane, each side, when the margin around them is on
- *  (.pdf-pane__inner's padding under data-pdf-frame); 0 when it is off. */
+ *  (.pdf-pane__inner's padding under data-framed); 0 when it is off. */
 const FRAME_INSET = 24;
 
 interface Props {
@@ -694,11 +694,16 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
       const el = document.createElement('div');
       el.className = 'pdf-flash pdf-flash--box';
       el.dataset.testid = 'pdf-box-mark';
-      el.style.left = `${info.el.offsetLeft + x0 * scale - 3}px`;
-      el.style.top = `${info.el.offsetTop + y0 * scale - 3}px`;
-      el.style.width = `${(x1 - x0) * scale + 6}px`;
-      el.style.height = `${(y1 - y0) * scale + 6}px`;
-      innerRef.current?.appendChild(el);
+      const inner = innerRef.current;
+      if (!inner) return;
+      // 3px around the box, but inside the pages' box: past it the mark is cut off or makes the pane scroll
+      const { offsetLeft: px, offsetTop: py } = info.el;
+      const left = Math.max(0, px + x0 * scale - 3), top = Math.max(0, py + y0 * scale - 3);
+      el.style.left = `${left}px`;
+      el.style.top = `${top}px`;
+      el.style.width = `${Math.min(inner.offsetWidth, px + x1 * scale + 3) - left}px`;
+      el.style.height = `${Math.min(inner.offsetHeight, py + y1 * scale + 3) - top}px`;
+      inner.appendChild(el);
       setTimeout(() => el.remove(), 4000);
     },
     refit() {
@@ -999,7 +1004,7 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
       try {
         // A zoom asked for after this layout started shows as a stretch.
         const ratio = () => zoomRef.current / layoutZoom;
-        const gap = parseFloat(getComputedStyle(container).rowGap) || 0;
+        const gap = inset ? 16 : 8; // .pdf-pane__inner's gap once this layout shows
         // The view can move while pages draw: whatever came on screen meanwhile
         // is drawn too, a few rounds at most.
         for (let round = 0; round < 3; round++) {
@@ -1015,6 +1020,7 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
         if (!current()) return;
         const { at, spot } = spotNow();
         const prev = shown.current;
+        container.toggleAttribute('data-framed', inset > 0);
         container.replaceChildren(layout.frag);
         pageInfo.current = layout.info;
         if (ratio() !== 1) stretch(layout.info, ratio());

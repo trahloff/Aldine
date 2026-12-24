@@ -2103,17 +2103,21 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 
 /* pdf pane */
 .pdf-pane { flex: 1; overflow: auto; background: var(--pdf-surround); position: relative; }
-.pdf-pane:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* The ring lies over the pages: they reach the pane's edges and would cover its own. */
+.pdf-pane:focus-visible { outline: 2px solid transparent; outline-offset: -2px; }
+.pdf-view:has(> .pdf-pane:focus-visible)::after { content: ''; position: absolute; inset: 0; z-index: 3; border: 2px solid var(--accent); pointer-events: none; }
 /* As wide as the widest page: a page wider than the pane overflows to the
    right only, where it scrolls, and never past the pane's left edge. */
 /* The pages fill the pane, a narrow gap between them; what is left beside a
    zoomed-out or very wide one is the pane's own colour. With "Margin around
    PDF pages" on (pdfFrame.ts), they lie on the darker well: 24px at the sides,
    the same inset the fit width leaves (PdfPane's FRAME_INSET). */
-:root { --pdf-surround: var(--bg-chrome); --pdf-inset: 0px; --pdf-gap: 8px; --pdf-shadow: 0 0 0 0.5px var(--hairline-strong); }
+:root { --pdf-surround: var(--bg-chrome); --pdf-shadow: 0 0 0 0.5px var(--hairline-strong); }
 :root[data-theme="dark"] { --pdf-surround: var(--bg-panel); }
-:root[data-pdf-frame] { --pdf-surround: var(--bg-well); --pdf-inset: 24px; --pdf-gap: 16px; --pdf-shadow: var(--shadow-paper); }
-.pdf-pane__inner { display: flex; flex-direction: column; align-items: center; gap: var(--pdf-gap); padding: var(--pdf-inset); box-sizing: border-box; width: max-content; min-width: 100%; position: relative; }
+:root[data-pdf-frame] { --pdf-surround: var(--bg-well); --pdf-shadow: var(--shadow-paper); }
+.pdf-pane__inner { display: flex; flex-direction: column; align-items: center; gap: 8px; box-sizing: border-box; width: max-content; min-width: 100%; position: relative; }
+/* set by PdfPane together with the pages laid out for it, so the spot being read holds */
+.pdf-pane__inner[data-framed] { gap: 16px; padding: 24px; }
 .pdf-page { background: var(--paper-preview); border-radius: 0; box-shadow: var(--pdf-shadow); }
 /* The white sheet is the brightest thing in the dark theme: dimmed a little,
    colours kept. A layer over the page rather than a filter on its wrapper: a
@@ -4006,8 +4010,10 @@ select.input.admin-finder__sort { flex: none; width: auto; max-width: 40%; heigh
 .editor-frame__line:nth-child(4n + 2) { width: 64%; }
 .editor-frame__line:nth-child(4n + 3) { width: 86%; }
 .editor-frame__line:nth-child(6n) { width: 30%; }
-.editor-frame__well { flex: 1; display: flex; justify-content: center; padding: var(--pdf-inset); background: var(--pdf-surround); overflow: hidden; }
-.editor-frame__paper { align-self: flex-start; width: min(100%, 880px); aspect-ratio: 1 / 1.4142; background: var(--paper-preview); box-shadow: var(--shadow-paper); }
+.editor-frame__well { flex: 1; display: flex; justify-content: center; background: var(--pdf-surround); overflow: hidden; }
+:root[data-pdf-frame] .editor-frame__well { padding: 24px 16px; }
+.editor-frame__paper { align-self: flex-start; width: min(100%, 880px); aspect-ratio: 1 / 1.4142; background: var(--paper-preview); box-shadow: var(--pdf-shadow); }
+:root[data-pdf-frame] .editor-frame__paper { width: min(100%, 420px); }
 /* in dark, a sheet that is still to come: the page's own white, faint, so the typeset one replaces it without a flash */
 :root[data-theme="dark"] .editor-frame__paper { background: color-mix(in srgb, var(--paper-preview) 10%, var(--pdf-surround)); }
 /* the frame stays put; what fills it fades in */
