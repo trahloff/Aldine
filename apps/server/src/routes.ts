@@ -69,7 +69,7 @@ import { ADDRESS_LINK_ID, LINK_ID_RE, isGuestId, LINK_TOKEN_RE, MAX_ACTIVE_LINKS
 import { noteActivity, registerAdminRoutes } from './admin.js';
 import { registerAccountRoutes, endSockets } from './account.js';
 import { cleanGuestName, clearGuestCookie, guestCookie, guestCookieWithout, guestDisplayName, guestEntry, guestFromRequest, guestRenewal, newGuestId } from './guest.js';
-import { fileDiff, forgetBranchMarks, keepMark, markLooked, pruneMarks, sinceVisit } from './since.js';
+import { fileDiff, forgetBranchMarks, keepMark, markLooked, markReviewed, pruneMarks, sinceVisit } from './since.js';
 import { loginLimiter, registerLimiter, signInBackoff, confirmResendLimiter, addressLimiter, aiLimiter, refLimiter, visitLimiter, guestJoinLimiter, guestLinkLimiter, compileGate, compileLimiter, formatLimiter, runnerLimiter, templateRepoLimiter, searchLimiter, replaceLimiter, copyLimiter, inviteLimiter, shareLimiter, shareBurst, clientKey } from './ratelimit.js';
 import { invitationMail, newInvitationId, inviteExpiry, stateOf, recipientKeys, isOrcidId, isEmailAddress, normalizeEntry, INVITE_ID_RE, type InviteReport } from './invites.js';
 import { searchProject, replaceInProject, SearchError, type ReplaceBody } from './search.js';
@@ -3450,13 +3450,21 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   });
 
   // `head` and `asOf` as the answer gave them: what came later stays unseen.
-  // Without them the person has watched the branch until now.
-  app.post<{ Params: { id: string }; Body: { branch?: unknown; head?: unknown; asOf?: unknown } }>('/api/projects/:id/since-visit/seen', async (req, reply) => {
-    const { branch = 'main', head, asOf } = req.body || {};
+  // Without them the person has watched the branch until now. `reviewed`: the
+  // assistant's commits they have read, which count only when nothing else is new.
+  app.post<{ Params: { id: string }; Body: { branch?: unknown; head?: unknown; asOf?: unknown; reviewed?: unknown } }>('/api/projects/:id/since-visit/seen', async (req, reply) => {
+    const { branch = 'main', head, asOf, reviewed } = req.body || {};
     if (typeof branch !== 'string' || !BRANCH_RE.test(branch) || branch.includes('..')) return reply.code(400).send({ error: 'invalid branch name' });
     const user = looker(req);
     if (!user) return reply.code(403).send({ error: NO_LOOKER });
     if (!(await visitLimiter.take(clientKey(req, user.id)))) return reply.code(429).send({ error: 'Rate limit reached — please slow down' });
+    if (reviewed !== undefined) {
+      if (!Array.isArray(reviewed) || !reviewed.length || reviewed.length > MAX_REVERT_HASHES || reviewed.some((h) => typeof h !== 'string' || !/^[0-9a-f]{40}$/.test(h))) {
+        return reply.code(400).send({ error: `reviewed is a list of up to ${MAX_REVERT_HASHES} full commit ids` });
+      }
+      if (!(await gitops.branchHead(req.params.id, branch))) return reply.code(404).send({ error: 'Project or branch not found' });
+      return { ok: true, stored: await markReviewed(req.params.id, branch, user, reviewed) };
+    }
     const given = head !== undefined || asOf !== undefined;
     if (given && (typeof head !== 'string' || !/^[0-9a-f]{40}$/.test(head) || typeof asOf !== 'string' || Number.isNaN(Date.parse(asOf)))) {
       return reply.code(400).send({ error: 'head and asOf come together, as since-visit returned them' });

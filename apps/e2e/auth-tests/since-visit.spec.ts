@@ -259,7 +259,7 @@ test('at work: what others do waits without a word for the next return', async (
 
 test('on a phone the line wraps, and the dialog fits', async ({ browser, baseURL }) => {
   test.slow();
-  const { ada, ben, save, reopen, end } = await setup(browser, baseURL!, 121, true);
+  const { ada, ben, save, call, reopen, end } = await setup(browser, baseURL!, 121, true);
   const { page } = ada;
   try {
     const recorded = page.waitForResponse((r) => r.url().endsWith('/since-visit/seen'));
@@ -267,6 +267,8 @@ test('on a phone the line wraps, and the dialog fits', async ({ browser, baseURL
     await recorded;
     await page.goto('/');
     await save(ben, 'main.tex', MAIN.replace('silts up slowly', 'silts up within a decade'), 'Stronger claim');
+    await save(ben, 'aldine-response.sty', '% a response letter\n', 'Start a revision round');
+    await call('edit_file', { path: 'notes.tex', edits: [{ quote: 'Notes.', replacement: 'Notes on tides.' }], message: 'Name the notes' });
     await reopen(page);
     const line = page.getByTestId('since-line');
     await expect(line).toBeVisible();
@@ -279,6 +281,13 @@ test('on a phone the line wraps, and the dialog fits', async ({ browser, baseURL
     await line.getByTestId('since-show').click();
     const dialog = page.getByTestId('since-dialog');
     await expect(dialog.locator('.diff__add').first()).toBeVisible();
+    // Aldine's own style file is last, and folded
+    await expect(dialog.getByTestId('since-file').last()).toHaveAttribute('data-path', 'aldine-response.sty');
+    await expect(dialog.getByTestId('since-file').last().getByRole('button', { expanded: false })).toBeVisible();
+    await expect(dialog.getByTestId('since-file').last().locator('.diff')).toHaveCount(0);
+    const rows = async () => new Set(await dialog.locator('.since__actions button').evaluateAll((all) => all.map((b) => Math.round(b.getBoundingClientRect().top)))).size;
+    await expect(dialog.locator('.since__actions button')).toHaveCount(4);
+    expect(await rows()).toBeLessThanOrEqual(2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     for (const b of await dialog.locator('.since__actions button').all()) {
       const { x, width } = (await b.boundingBox())!;
@@ -287,9 +296,55 @@ test('on a phone the line wraps, and the dialog fits', async ({ browser, baseURL
     }
     await shot(page, 'narrow-dialog');
     await page.setViewportSize({ width: 390, height: 844 });
+    expect(await rows()).toBeLessThanOrEqual(2);
     await shot(page, 'phone-dialog');
     await dialog.getByTestId('diff-jump').first().click();
     await expect(page.locator('.cm-line', { hasText: 'silts up within a decade' })).toBeInViewport({ timeout: 10_000 });
     await shot(page, 'phone-jumped');
   } finally { await end(); }
+});
+
+test('one notice for the same edits of an assistant, and reviewed ones are not told again', async ({ browser, baseURL }) => {
+  test.slow();
+  const [a, b] = await Promise.all([setup(browser, baseURL!, 141), setup(browser, baseURL!, 151)]);
+  const [here, there] = [a.ada.page, b.ada.page];
+  const line = here.getByTestId('since-line');
+  const notice = here.getByTestId('agent-session-review');
+  const edit = (p: typeof a, quote: string, replacement: string) => p.call('edit_file', { path: 'main.tex', edits: [{ quote, replacement }], message: 'Reword' });
+  const ended = (p: typeof a) => expect.poll(async () => (await (await p.ada.api.get(`/api/projects/${p.id}/agent-activity?branch=main`)).json()).sessionActive, { timeout: 90_000 }).toBe(false);
+  try {
+    for (const p of [a, b]) {
+      const recorded = p.ada.page.waitForResponse((r) => r.url().endsWith('/since-visit/seen'));
+      await p.reopen(p.ada.page);
+      await recorded;
+    }
+    // one comes back within the minute of an edit, the other is there while it is made
+    await here.goto('/');
+    await edit(a, 'Tides shape the coast.', 'Tides shape every coast.');
+    await a.reopen(here);
+    await expect(line).toHaveText(/^1 change by an assistant since/);
+    await expect(here.getByTestId('presence-agent')).toBeVisible();
+    await edit(a, 'silts up slowly', 'silts up');
+    await edit(b, 'silts up slowly', 'silts up');
+    await expect(there.getByTestId('presence-agent')).toBeVisible();
+
+    await Promise.all([ended(a), ended(b)]);
+    // the line takes the edits made since; no second notice
+    await expect(line).toHaveText(/^2 changes by an assistant since/, { timeout: 20_000 });
+    await here.waitForTimeout(3000);
+    await expect(notice).toHaveCount(0);
+    await line.getByTestId('since-seen').click();
+    await expect(line).toHaveCount(0);
+    await a.reopen(here);
+    await expect(line).toHaveCount(0);
+    await expect(here.getByTestId('agent-away-review')).toHaveCount(0);
+
+    // no line was up there: the notice comes, and what was reviewed is seen
+    const counted = there.waitForResponse((r) => r.url().endsWith('/since-visit/seen'));
+    await there.getByTestId('agent-session-review').click({ timeout: 20_000 });
+    await expect(there.getByTestId('agent-review-modal')).toBeVisible();
+    await (await counted).finished();
+    expect((await b.reopen(there)).count).toBe(0);
+    await expect(there.getByTestId('since-line')).toHaveCount(0);
+  } finally { await Promise.all([a.end(), b.end()]); }
 });

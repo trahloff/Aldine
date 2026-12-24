@@ -63,6 +63,18 @@ export function useSinceVisit(id: string, branch: string, on: boolean | null) {
   return {
     since: state?.key === key ? state.since : null,
     firstLook: useCallback(() => first.current!.answer, []),
+    /** Whether the line tells of the assistant's edits so far; a line that is up is brought up to date for it. */
+    tellsOfAssistant: useCallback(async (): Promise<boolean> => {
+      await first.current!.answer;
+      if (!watch.current?.up()) return false;
+      // undefined: another look took over
+      const s = await watch.current.refresh() ?? await watch.current?.refresh();
+      return !!s?.assistants.length;
+    }, []),
+    /** The person read these commits of the assistant. */
+    reviewed: useCallback(async (hashes: string[]) => {
+      await watch.current?.reviewed(async () => (await api.markSinceReviewed(id, branch, hashes)).stored).catch(() => { /* the line tells of them again */ });
+    }, [id, branch]),
     committed: useCallback(() => watch.current?.committed(), []),
     refresh: useCallback(async () => await watch.current?.refresh(), []),
     markLine: useCallback(async () => (await watch.current?.markLine()) ?? null, []),

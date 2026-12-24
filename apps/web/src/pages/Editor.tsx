@@ -1285,6 +1285,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   /** The batch behind the review prompt on screen: a newer prompt replaces it
    *  (one key) and must take it along. */
   const reviewShown = useRef<AgentBatch | null>(null);
+  const sinceVisit = useSinceVisit(id, branch, authEnabled && user ? (project ? !project.readOnly : null) : false);
+  const { firstLook, committed: sinceCommitted, tellsOfAssistant, reviewed: sinceReviewed } = sinceVisit;
   /** Bumped when the page or the branch goes: a prompt still in flight for it is dropped. */
   const reviewGen = useRef(0);
 
@@ -1312,13 +1314,14 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       // Read oldest first (the log is newest first): the story of the session.
       const commits = shown.map((c, i) => ({ hash: c.hash, message: c.message, patch: diffs[i].patch })).reverse();
       const files = [...new Set(commits.flatMap((c) => filesInPatch(c.patch)))];
+      if (onBranch === branch) void sinceReviewed(shown.map((c) => c.hash));
       setAgentReview({ branch: onBranch, files, hashes: shown.map((c) => c.hash), commits, dates: shown.flatMap((c) => (c.date ? [c.date] : [])), total, truncated: total > shown.length });
       return true;
     } catch (err: any) {
       toast(`Could not load the assistant’s changes: ${err.message}`, 'error');
       return false;
     }
-  }, [id, toast]);
+  }, [id, branch, toast, sinceReviewed]);
 
   // The server's start time, when awareness carries one: after a reload
   // mid-session the toast must still cover the commits made before it.
@@ -1338,6 +1341,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       agentSessionStart.current = null;
       const gen = reviewGen.current;
       try {
+        // The line over the editor tells of these edits: one notice, not two.
+        if (await tellsOfAssistant()) { if (gen === reviewGen.current) bumpHistory(); return; }
+        if (gen !== reviewGen.current) return;
         // From the person's mark, not the session start: acknowledging this
         // prompt moves the mark past everything before it, so Claude work they
         // have not reviewed yet must be in it too.
@@ -1362,7 +1368,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         });
       } catch { /* history unavailable — nothing to review */ }
     }, 4000);
-  }, [agentPresent, agentStartedAt, id, branch, authEnabled, toast, bumpHistory, openAgentReview, recordSeen]);
+  }, [agentPresent, agentStartedAt, id, branch, authEnabled, toast, bumpHistory, openAgentReview, recordSeen, tellsOfAssistant]);
   // The prompt and the dialog describe one branch's commits: neither may
   // outlive the page or the branch, or Review and Revert act on another.
   const dismissToast = useToastDismiss();
@@ -1375,10 +1381,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   }, [id, branch, dismissToast]);
 
   // ---- what others changed since this person last looked (docs/SINCE_LAST_VISIT.md) ----
-  const sinceVisit = useSinceVisit(id, branch, authEnabled && user ? (project ? !project.readOnly : null) : false);
-  const { firstLook, committed: sinceCommitted } = sinceVisit;
   const [sinceOpen, setSinceOpen] = useState<SinceVisit | null>(null);
   useEffect(() => () => setSinceOpen(null), [id, branch]);
+  // The line came up while the assistant's notice waited: the line has its edits too.
+  const lineHasAssistant = !!sinceVisit.since?.assistants.length;
+  useEffect(() => { if (lineHasAssistant) dismissToast('agent-review'); }, [lineHasAssistant, dismissToast]);
   const showSince = useCallback(async () => {
     const s = await sinceVisit.refresh();
     if (s === undefined) return; // the branch was switched, or the page looked again meanwhile
@@ -1397,8 +1404,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       return;
     }
     // the assistant's edits in it need no second notice
-    if (s?.assistants.length) void recordSeen(s.head, 'acknowledged');
-  }, [sinceVisit.markSeen, sinceVisit.markLine, recordSeen, toast]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (s?.assistants.length) { dismissToast('agent-review'); void recordSeen(s.head, 'acknowledged'); }
+  }, [sinceVisit.markSeen, sinceVisit.markLine, recordSeen, toast, dismissToast]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The same prompt for whoever was not watching: Claude commits newer than
   // this person's last acknowledged visit, asked once per project+branch open.

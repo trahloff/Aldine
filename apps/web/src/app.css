@@ -1009,6 +1009,11 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 .since__quote { font-size: var(--text-m); overflow-wrap: anywhere; }
 .since__body { padding: 0 0 8px; }
 .since__actions { flex-wrap: wrap; }
+/* four buttons on a phone: two rows of two, a long label breaks */
+@media (max-width: 480px) {
+  .since__actions:has(> .btn:nth-child(4)) { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .since__actions:has(> .btn:nth-child(4)) > .btn { height: auto; min-height: var(--control-h); padding-inline: var(--space-2); white-space: normal; justify-content: center; }
+}
 .since__note { margin: 4px 4px 8px; font-size: var(--text-s); line-height: var(--lh-s); color: var(--text-2); }
 .since__title { margin: 16px 0 4px; font-size: var(--text-m); font-weight: 600; }
 .since__comments { list-style: none; margin: 0; padding: 0; }

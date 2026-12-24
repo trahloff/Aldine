@@ -18,6 +18,11 @@ describe('the line', () => {
     const c = { id: 'c', kind: 'comment' as const, at: at(23), text: 't', branch: 'main' };
     expect(sinceLine({ ...base, commentCounts: { comments: 2, decisions: 1 }, comments: [{ ...c, author: 'Ben' }, { ...c, author: 'Claude (for Ada)' }] }, 'main', NOW)).toBe('2 comments and 1 decision by Ben and an assistant since yesterday');
   });
+  it('tells open questions from decisions', () => {
+    const line = (commentCounts: SinceVisit['commentCounts']) => sinceLine({ ...news, commentCounts, assistants: [] }, 'main', NOW);
+    expect(line({ comments: 1, decisions: 2, open: 1 })).toBe('3 changes, 1 comment, 1 decision and 1 open question by Ada since yesterday');
+    expect(line({ comments: 0, decisions: 2, open: 2 })).toBe('3 changes and 2 open questions by Ada since yesterday');
+  });
   it('blames nobody when the history was replaced', () => {
     expect(sinceLine({ ...base, state: 'rewritten' }, 'main', NOW)).toBe('The history of main was replaced since yesterday, so Aldine can’t tell who changed what');
   });
@@ -186,5 +191,14 @@ describe('when the line comes up and the mark moves', () => {
     await w.use();
     await expect(w.markLine()).rejects.toThrow('offline');
     expect(shown).toEqual([news]);
+  });
+  it('what was reviewed elsewhere takes the line away only when the server says that nothing else is new', async () => {
+    const { s, w } = setup(news);
+    await w.use();
+    expect(w.up()).toBe(true);
+    await w.reviewed(async () => false);
+    expect(s.shown).toBe(news);
+    await w.reviewed(async () => true);
+    expect([s.shown, w.up(), s.marks]).toEqual([null, false, []]);
   });
 });

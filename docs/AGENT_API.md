@@ -617,7 +617,8 @@ the stored answer, never from what a comment says.
   private and is not used or told.
 - **What.** `changes` (commit, date, subject, `by`, `assistant`, files),
   `files` (status and a unified diff between the two commits) and how many
-  comments are new. The caller's own commits are left out; `also_yours` marks
+  comments are new, a question and its answer counted once; `open_questions`
+  is how many of them wait for a decision. The caller's own commits are left out; `also_yours` marks
   a file whose diff has the caller's edits in it too.
 - **Limits.** 50 changes, 200 files, 60 KB of patches, 8 KB for one file
   (60 KB when `path` names it), files up to 1 MB, the newest 1,000 commits.

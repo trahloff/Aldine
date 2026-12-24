@@ -390,7 +390,7 @@ export interface AgentActivity {
   sessionActive: boolean;
 }
 /** What others changed since this person last looked (server since.ts). */
-export interface SinceFile { path: string; from?: string; status: 'added' | 'modified' | 'deleted' | 'renamed'; people: string[]; assistants: string[]; more?: number; unnamed?: true; date?: string; mixed?: true }
+export interface SinceFile { path: string; from?: string; status: 'added' | 'modified' | 'deleted' | 'renamed'; people: string[]; assistants: string[]; more?: number; unnamed?: true; date?: string; mixed?: true; /** Written by Aldine itself. */ generated?: true }
 export interface SinceComment { id: string; kind: 'comment' | 'reply' | 'question' | 'decision'; author: string; at: string; text: string; file?: string; branch: string }
 export interface SinceVisit {
   first: boolean;
@@ -412,7 +412,8 @@ export interface SinceVisit {
   files: SinceFile[];
   fileCount: number;
   comments: SinceComment[];
-  commentCounts: { comments: number; decisions: number };
+  /** `decisions`: threads that ask for one; `open` of them wait for an answer (an older server leaves it out). */
+  commentCounts: { comments: number; decisions: number; open?: number };
 }
 export interface PluginManifest { id: string; name: string; description?: string; version: string; entry: string; icon?: string; enabled?: boolean }
 /** Token metadata only — the `aldn_…` value itself is returned once, on create. */
@@ -1031,6 +1032,10 @@ export const api = {
     req<{ patch: string; large?: true; binary?: true; unnamed?: true }>(`/api/projects/${id}/since-visit/file?base=${base}&head=${head}&path=${encodeURIComponent(f.path)}${f.from ? `&from=${encodeURIComponent(f.from)}` : ''}`),
   markSinceVisit: (id: string, branch: string, seen: { head: string; asOf: string }) =>
     req<{ ok: boolean; stored: boolean }>(`/api/projects/${id}/since-visit/seen`, { method: 'POST', body: JSON.stringify({ branch, head: seen.head, asOf: seen.asOf }), keepalive: true }),
+
+  /** Counts the assistant's commits as seen, unless anything else is new (`stored` false). */
+  markSinceReviewed: (id: string, branch: string, reviewed: string[]) =>
+    req<{ ok: boolean; stored: boolean }>(`/api/projects/${id}/since-visit/seen`, { method: 'POST', body: JSON.stringify({ branch, reviewed }) }),
 
   // Remote git hosts (GitHub, GitLab). Account routes name the provider; project
   // routes take it from the stored link, so the web never sends it for sync.

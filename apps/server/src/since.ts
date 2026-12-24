@@ -5,7 +5,10 @@ import { roleOf } from './authz.js';
 import { db } from './db/index.js';
 import type { Comment, ProjectMeta } from './db/types.js';
 import { confirmedAddresses } from './invites.js';
+import { isOpen } from './decisions.js';
 import { earlierNamesHere } from './people.js';
+import { MARKS_FILE } from './presubmission-marks.js';
+import { VERIFIED_FILE } from './refcheck.js';
 import { git, listProjects, readMeta, repoDir } from './store.js';
 import { BRANCH_RE, isHiddenPath } from './util.js';
 
@@ -27,6 +30,8 @@ const SINCE_NAME_LENGTH = 100;
 const SINCE_LOG_BYTES = 32 * 1024 * 1024;
 /** A save without names this close to a sign of the person may be their own. */
 const OWN_SAVE_MS = 60 * 60_000;
+/** Files Aldine writes itself, wherever they are; the project's Zotero export is one too. */
+const ALDINE_FILES = new Set(['aldine-response.sty', 'aldine-results.sty', VERIFIED_FILE, MARKS_FILE]);
 /** A file past this on either side is named, not compared. */
 export const SINCE_FILE_BYTES = 1024 * 1024;
 const SHA = /^[0-9a-f]{40}$/;
@@ -72,6 +77,8 @@ export interface SinceFile {
   date?: string;
   /** The caller changed it too, so its difference holds their edits as well. */
   mixed?: true;
+  /** Written by Aldine itself. */
+  generated?: true;
 }
 export interface Since {
   /** `rewritten`: the commit is no longer in the branch's history, so the
@@ -175,12 +182,16 @@ export async function changedSince(id: string, branch: string, base: string, who
     i += 2;
   }
   // Moved to or from a name Aldine hides: gone from the project, or new in it.
-  const shown = net.flatMap((f): typeof net => {
+  const all = net.flatMap((f): typeof net => {
     const from = f.from !== undefined && !isHiddenPath(f.from) ? f.from : undefined;
     if (isHiddenPath(f.path)) return f.status === 'renamed' && from !== undefined ? [{ path: from, status: 'deleted' }] : [];
     return [f.status === 'added' || f.status === 'renamed' && from === undefined ? { path: f.path, status: 'added' } : f];
   });
-  if (!shown.length) return nothing(base, head);
+  if (!all.length) return nothing(base, head);
+  const bib = await readMeta(id).then((m) => m.zotero?.bibFile, () => undefined);
+  const generated = (p: string) => ALDINE_FILES.has(p.slice(p.lastIndexOf('/') + 1)) || p === bib;
+  // Aldine's own files last: what people and assistants wrote is what the reader came for.
+  const shown = [...all.filter((f) => !generated(f.path)), ...all.filter((f) => generated(f.path)).map((f) => ({ ...f, generated: true as const }))];
 
   if (!(await gitops.isAncestor(id, base, head))) {
     return {
@@ -386,7 +397,18 @@ export interface SinceVisit extends Since {
   /** The server's time before anything was read: what `seen` carries back. */
   asOf: string;
   comments: SinceComment[];
-  commentCounts: { comments: number; decisions: number };
+  /** Messages in threads, and threads that ask for a decision; `open` of those still wait for an answer. */
+  commentCounts: SinceCounts;
+}
+
+export interface SinceCounts { comments: number; decisions: number; open: number }
+
+/** A decision is one entry: the question, or its answer once there is one. A question closed without an answer is a comment. */
+export function countComments(fresh: SinceComment[], threads: Comment[]): SinceCounts {
+  const waiting = new Set(threads.filter(isOpen).map((c) => c.id));
+  const decided = fresh.filter((c) => c.kind === 'decision').length;
+  const open = fresh.filter((c) => c.kind === 'question' && waiting.has(c.id)).length;
+  return { comments: fresh.length - decided - open, decisions: decided + open, open };
 }
 
 /** Comments, replies, and decisions asked or taken after `at` that are not `mine`, newest first.
@@ -402,7 +424,8 @@ export function commentsSince(threads: Comment[], at: string, mine: (by: { autho
       .filter((x) => mine(x.who)).map((x) => Date.parse(x.at)).filter((n) => !Number.isNaN(n)));
     const fresh = (iso: string) => Date.parse(iso) > read;
     const where = { id: c.id, branch: c.branch, ...(c.decision?.project ? {} : { file: c.file }) };
-    if (!mine(c) && fresh(c.createdAt)) {
+    // answered: the answer says the question again
+    if (!mine(c) && fresh(c.createdAt) && !answer) {
       out.push({ ...where, kind: c.decision ? 'question' : 'comment', author: noEmail(c.author), at: c.createdAt, text: text(c.decision?.question ?? c.body) });
     }
     // an answer to a decision is kept as a reply too, for older releases
@@ -418,12 +441,11 @@ export async function sinceVisit(id: string, branch: string, me: Looker): Promis
   if (!mark) {
     const head = await gitops.branchHead(id, branch);
     if (!head) throw new Error(`invalid reference: ${branch}`);
-    return { ...nothing(head, head), first: true, since: null, asOf, comments: [], commentCounts: { comments: 0, decisions: 0 } };
+    return { ...nothing(head, head), first: true, since: null, asOf, comments: [], commentCounts: { comments: 0, decisions: 0, open: 0 } };
   }
   const [changed, threads] = await Promise.all([changedSince(id, branch, mark.head, exceptPerson(me, mark.at, await earlierNamesHere(() => readMeta(id), me.id))), comments.threadsOn(id, branch)]);
   const fresh = commentsSince(threads, mark.at, (by) => by.authorId === me.id);
-  const decisions = fresh.filter((c) => c.kind === 'question' || c.kind === 'decision').length;
-  return { ...changed, first: false, since: mark.at, asOf, comments: fresh.slice(0, SINCE_COMMENTS), commentCounts: { comments: fresh.length - decisions, decisions } };
+  return { ...changed, first: false, since: mark.at, asOf, comments: fresh.slice(0, SINCE_COMMENTS), commentCounts: countComments(fresh, threads) };
 }
 
 /**
@@ -445,6 +467,19 @@ export async function markLooked(id: string, branch: string, userId: string, at:
   }
   await db().setProjectVisit({ userId, projectId: id, branch: sinceKey(branch), head, at: time, promptedHead: null });
   return true;
+}
+
+/**
+ * The person has read the assistant's commits `hashes`. Their mark moves only
+ * when nothing else is new: anything by a person, without a name, or in a
+ * comment keeps all of it unseen.
+ */
+export async function markReviewed(id: string, branch: string, me: Looker, hashes: string[]): Promise<boolean> {
+  const s = await sinceVisit(id, branch, me);
+  const read = new Set(hashes);
+  if (s.first || s.state !== 'ok' || s.capped || s.comments.length || !s.changes.length || s.fileCount > s.files.length) return false;
+  if ([s, ...s.files].some((x) => x.people.length || x.more || x.unnamed) || !s.changes.every((c) => read.has(c.hash))) return false;
+  return markLooked(id, branch, me.id, { head: s.head, asOf: s.asOf });
 }
 
 /**

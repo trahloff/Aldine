@@ -21,13 +21,14 @@ export function sinceWhen(iso: string, now = Date.now()): string {
 const n = (count: number, one: string) => `${count.toLocaleString('en-US')} ${one}${count === 1 ? '' : 's'}`;
 const listed = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`);
 
-/** "3 changes and 1 comment" */
+/** "3 changes, 1 comment and 1 open question" */
 export function sinceCounts(s: SinceVisit): string {
-  const { comments, decisions } = s.commentCounts;
+  const { comments, decisions, open = 0 } = s.commentCounts;
   return listed([
     ...(s.count ? [`${s.capped ? 'More than ' : ''}${n(s.count, 'change')}`] : []),
     ...(comments ? [n(comments, 'comment')] : []),
-    ...(decisions ? [n(decisions, 'decision')] : []),
+    ...(decisions > open ? [n(decisions - open, 'decision')] : []),
+    ...(open ? [n(open, 'open question')] : []),
   ]);
 }
 
@@ -180,7 +181,15 @@ export function createSinceWatch({ ask, mark, show, now = Date.now }: WatchDeps)
     refresh: () => look(true),
     /** The person says so: what `s` showed is seen, what came after it is not. */
     markSeen,
-    /** The same from the line: what it said when it could be read. */
+    /** Whether the line is up. */
+    up: () => !!shown,
+    /** `count` marks what was read elsewhere; true when nothing is new after it. */
+    async reviewed(count: () => Promise<boolean>): Promise<void> {
+      if (!(await count())) return;
+      seq++;
+      if (!stopped && shown) put(null);
+    },
+    /** markSeen from the line: what it said when it could be read. */
     async markLine(): Promise<SinceVisit | null> {
       if (!shown) return null;
       const older = before && now() < before.until ? before.s : null;

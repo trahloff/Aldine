@@ -8,7 +8,7 @@ import { ariaChord, formatChord, type Chord } from '../util/shortcuts';
  *
  * For the pointer it shows 500ms after the pointer rests on the control, at
  * once when another one was showing less than 300ms ago, and never for touch.
- * Keyboard focus shows it at once. Escape (which then goes no further), a
+ * Keyboard focus shows it at once, focus a page sets before any key does not. Escape (which then goes no further), a
  * press, a key, scrolling what holds the control, or a resize closes it. A
  * scroll during the wait starts the wait again.
  *
@@ -183,6 +183,9 @@ function wait(el: HTMLElement) {
   }, DELAY_MS);
 }
 
+/** The last thing the person used was a key. */
+let byKey = false;
+
 let started = false;
 
 /** Listens on the document once; controls opt in with data-tip. */
@@ -210,8 +213,9 @@ export function startTooltips() {
     if (!el) return;
     // the description is there before a screen reader announces the focus
     describe(el);
+    // focus a page sets by itself counts as :focus-visible too
     let keyboard = false;
-    try { keyboard = el.matches(':focus-visible'); } catch { /* old engines */ }
+    try { keyboard = byKey && el.matches(':focus-visible'); } catch { /* old engines */ }
     if (keyboard && el !== quiet) { hide(); show(el, true); }
   }, true);
   document.addEventListener('focusout', (e) => {
@@ -220,12 +224,14 @@ export function startTooltips() {
     if (e.target === shown) hide();
   }, true);
   document.addEventListener('pointerdown', (e) => {
+    byKey = false;
     const el = tipOf(e.target);
     if (el) quiet = el;
     hide();
   }, true);
   // on the window, in capture: before any dialog or menu hears the Escape
   window.addEventListener('keydown', (e) => {
+    byKey = true;
     if (e.key === 'Tab' || e.key === 'Shift') return;
     // a modal drawer marked data-escape-through closes on the same Escape, the tooltip with it
     if (e.key === 'Escape' && visible() && !(e.target instanceof Element && e.target.closest('[data-escape-through]'))) {
