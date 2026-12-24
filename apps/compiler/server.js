@@ -255,6 +255,8 @@ function parseBibLog(log) {
   // biber's copy of a .bib is named after the MD5 of the .bib's name without its folder
   const md5 = (name) => crypto.createHash('md5').update(name.normalize('NFC')).digest('hex');
   const bibs = [...new Set([...log.matchAll(/(?:Looking for bibtex file|Found BibTeX data source) '([^'\n]+)'/g)].map((m) => m[1]))];
+  const copies = new Map();
+  for (const f of bibs) for (const key of [md5(path.posix.basename(f)), path.posix.basename(f)]) copies.set(key, [...(copies.get(key) || []), f]);
   for (const line of log.split('\n')) {
     // bibtex: "I was expecting a `,' or a `}'---line 42 of file refs.bib".
     // A `Warning--` continuation is "--line N of file X" (two dashes) and so
@@ -277,7 +279,7 @@ function parseBibLog(log) {
       // warning: undefined macro "June"" (refs.bib_123.utf8 in older
       // versions). The line is the .bib's own; the copy is gone when anyone reads this.
       const at = biber[2].match(/^BibTeX subsystem: (?:.*[\/\\])?([^\/\\]+?)_\d+\.utf8, line (\d+), (.*)$/);
-      const named = at ? bibs.filter((f) => at[1] === md5(path.posix.basename(f)) || at[1] === path.posix.basename(f)) : [];
+      const named = at ? copies.get(at[1]) || [] : [];
       // two folders with a .bib of the same name: which one it is cannot be told
       const file = named.length === 1 ? named[0] : at && !named.length && /\.bib$/i.test(at[1]) ? at[1] : null;
       const text = file ? at[3] : named.length ? `${named.join(' or ')}, line ${at[2]}, ${at[3]}` : biber[2].trim();

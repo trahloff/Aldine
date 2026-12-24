@@ -9,7 +9,8 @@ import { branchArchive } from './archive.js';
 import { unzip } from './unzip.js';
 import { guessRoot } from './root.js';
 import { CompilerUnavailableError } from './compile.js';
-import { conditionalKind, endInputLine, projectTex } from './texclean.js';
+import { codeOnly, endInputLine, projectTex } from './texclean.js';
+import { leftOut, placeholder, printedAfterAll, readSwitches, withBlocks, withoutSwitchedOff, type Undecided } from './switchedoff.js';
 
 /**
  * "Typeset changes since this version" (#544): a PDF of the branch as it is
@@ -88,9 +89,10 @@ async function post(route: string, body: unknown): Promise<Record<string, any>> 
  * stands in a conditional or a verbatim environment, where it may not run: it
  * then stays as written. A comment on the file's last line must not swallow
  * what follows the \\input, and the line end after an \\input adds no blank
- * line to the file's own.
+ * line to the file's own. `edit` changes a file's part of the document's body
+ * (from line `above` + 1 of the file) before the files it inputs are read.
  */
-export function flatten(files: Record<string, Buffer>, root: string, maxDepth = 20): string {
+export function flatten(files: Record<string, Buffer>, root: string, edit?: (text: string, file: string, above: number, expand: (text: string) => string) => string, maxDepth = 20): string {
   const rootDir = path.posix.dirname(root);
   const resolve = (name: string): string | null => {
     const rel = path.posix.normalize(path.posix.join(rootDir, name.trim()));
@@ -106,14 +108,23 @@ export function flatten(files: Record<string, Buffer>, root: string, maxDepth = 
     const stop = endInputLine(lines, verbatimEnvs);
     return stop < 0 ? text : lines.slice(0, stop).join('\n');
   };
-  const expand = (rel: string, seen: string[]): string => read(rel).split('\n').map((line) => {
+  const bodyAt = Math.max(0, documentStart(files[root].toString('utf8').replace(/\r\n/g, '\n')));
+  const expand = (rel: string, seen: string[], inBody: boolean): string => {
+    const text = read(rel);
+    if (!edit) return inputs(text, seen, inBody);
+    const at = rel === root ? bodyAt : inBody ? 0 : text.length;
+    const head = text.slice(0, at);
+    const body = text.slice(at);
+    return inputs(head, seen, false) + (body ? inputs(edit(body, rel, head.split('\n').length - 1, (t) => inputs(t, seen, true, false)), seen, true) : '');
+  };
+  const inputs = (text: string, seen: string[], inBody: boolean, edited = true): string => text.split('\n').map((line) => {
     const pct = /(^|[^\\])(\\\\)*%/.exec(line);
     const code = pct ? line.slice(0, pct.index + pct[0].length - 1) : line;
     const rest = line.slice(code.length);
     return code.replace(/\\(input|include)\s*\{([^{}]+)\}/g, (cmd: string, kind: string, name: string, at: number) => {
       const target = resolve(name);
       if (!target || seen.includes(target) || seen.length >= maxDepth) return cmd;
-      const body = expand(target, [...seen, target]);
+      const body = edited ? expand(target, [...seen, target], inBody) : inputs(read(target), [...seen, target], inBody, false);
       if (kind === 'input') {
         const last = !(code.slice(at + cmd.length) + rest).trim();
         if (last) return body.replace(/\n$/, '');
@@ -122,64 +133,32 @@ export function flatten(files: Record<string, Buffer>, root: string, maxDepth = 
       return `\\clearpage\n${body}\n\\clearpage `;
     }) + rest;
   }).join('\n');
-  return expand(root, [root]);
+  return expand(root, [root], false);
 }
 
-/**
- * `text` without its \iffalse … \fi blocks that start and end on lines of
- * their own. latexdiff compares words: around a paragraph that was switched
- * off since, it marks the \iffalse as new and the paragraph as unchanged, so
- * the PDF loses the paragraph without a mark. A block with an \else, and one
- * whose end is not certain (a conditional nobody declared), stays.
- */
-export function withoutSwitchedOff(text: string, verbatimEnvs: ReadonlySet<string>, conditionals: ReadonlySet<string>): string {
-  const lines = text.split('\n');
-  const envs = new Set([...verbatimEnvs, 'verbatim', 'verbatim*', 'Verbatim', 'lstlisting', 'minted', 'alltt', 'comment', 'filecontents', 'filecontents*']);
-  const out: string[] = [];
-  let verbatim: string | null = null;
-  let from = -1; // where the open block starts in `out`
-  let depth = 0;
-  for (const line of lines) {
-    out.push(line);
-    const code = line.replace(/(^|[^\\])((?:\\\\)*)%.*$/, '$1$2');
-    if (from < 0) {
-      if (verbatim !== null) { if (line.includes(`\\end{${verbatim}}`)) verbatim = null; continue; }
-      const begin = [...code.matchAll(/\\begin\s*\{([^}]*)\}/g)].map((m) => m[1]).find((e) => envs.has(e));
-      if (begin !== undefined) { if (!code.includes(`\\end{${begin}}`)) verbatim = begin; continue; }
-      if (/^\s*\\iffalse\s*$/.test(code)) { from = out.length - 1; depth = 1; }
-      continue;
-    }
-    for (const m of code.matchAll(/\\(if[A-Za-z@]*|else|fi)(?![A-Za-z@])/g)) {
-      if (m[1] === 'fi') depth--;
-      else if (m[1] === 'else' ? depth === 1 : conditionalKind(m[1], conditionals) === 'unknown') { from = -1; break; }
-      else if (m[1] !== 'else' && conditionalKind(m[1], conditionals) === 'yes') depth++;
-      if (depth === 0) {
-        if (/^\s*\\fi\s*$/.test(code)) out.length = from;
-        from = -1;
-        break;
-      }
-    }
-  }
-  return out.join('\n');
-}
+/** Where the main document's body begins, or -1. */
+const documentStart = (text: string) => text.search(/^[^%\n]*\\begin\s*\{document\}/m);
 
 /** The @string definitions and entries of a .bib file, as written; one whose braces never close ends the list. */
 function bibBlocks(source: string): Array<{ kind: 'string' | 'entry'; name: string; text: string }> {
   const out: Array<{ kind: 'string' | 'entry'; name: string; text: string }> = [];
-  const re = /@([a-zA-Z]+)\s*\{\s*([^\s,={}"]*)/g;
+  const re = /@([a-zA-Z]+)\s*([{(])\s*([^\s,={}()"]*)/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(source))) {
-    let depth = 0;
-    let i = source.indexOf('{', m.index);
+    // @article(…) ends at the first ) outside braces
+    const paren = m[2] === '(';
+    let depth = paren ? 1 : 0;
+    let i = source.indexOf(m[2], m.index) + (paren ? 1 : 0);
     for (; i < source.length; i++) {
       if (source[i] === '{') depth++;
-      else if (source[i] === '}' && --depth === 0) break;
+      else if (paren ? source[i] === ')' && depth === 1 : source[i] === '}' && depth === 1) { depth = 0; break; }
+      else if (source[i] === '}' && depth > (paren ? 1 : 0)) depth--;
     }
     if (depth > 0) break;
     re.lastIndex = i + 1;
     const type = m[1].toLowerCase();
-    if (type === 'comment' || type === 'preamble' || !m[2]) continue;
-    out.push({ kind: type === 'string' ? 'string' : 'entry', name: m[2].toLowerCase(), text: source.slice(m.index, i + 1) });
+    if (type === 'comment' || type === 'preamble' || !m[3]) continue;
+    out.push({ kind: type === 'string' ? 'string' : 'entry', name: m[3].toLowerCase(), text: source.slice(m.index, i + 1) });
   }
   return out;
 }
@@ -219,13 +198,85 @@ export function markedName(base: string, taken: (name: string) => boolean): stri
 const URL_PERCENT = 'zzAldinePercentzz';
 const hideUrlPercents = (text: string) => text.replace(/\\(?:url|href|nolinkurl|path)\s*\{[^{}\n]*\}/g, (m) => m.replace(/(?<!\\)%/g, URL_PERCENT));
 
-/** The flattened main document without what is switched off, as latexdiff gets it. */
-function visible(files: Record<string, Buffer>, root: string): string {
-  const { verbatimEnvs, conditionals } = projectTex(Object.keys(files).filter((f) => /\.(tex|sty|cls)$/i.test(f)).map((f) => files[f].toString('latin1')), { notes: false });
-  return hideUrlPercents(withoutSwitchedOff(flatten(files, root), verbatimEnvs, conditionals));
+const NOCITE_ALL = /\\nocite\s*\{\s*\*\s*\}/g;
+
+/** A place of which the source does not say what is printed, and the version it is in. */
+export interface UnmarkedPlace { file: string; line: number; command: string; version: 'now' | 'earlier' }
+
+interface Unprinted { file: string; line: number; text: string }
+
+/**
+ * Both versions' main document as latexdiff gets them, without what is not
+ * printed (switchedoff.ts). `blocks` go back into its answer (withBlocks).
+ */
+export function comparable(current: Record<string, Buffer>, earlier: Record<string, Buffer>, root: string): { old: string; new: string; blocks: string[]; unmarked: UnmarkedPlace[]; unprinted: Unprinted[] } {
+  type Block = Undecided & { file: string; key: string };
+  const version = (files: Record<string, Buffer>, stands: (b: Block) => string) => {
+    const plain = flatten(files, root);
+    const at = Math.max(0, documentStart(plain));
+    const packages = Object.keys(files).filter((f) => /\.(sty|cls)$/i.test(f)).map((f) => files[f].toString('latin1'));
+    const switches = readSwitches(plain.slice(0, at), plain.slice(at), packages);
+    const unprinted: Unprinted[] = [];
+    const text = flatten(files, root, (part, file, above, expand) => withoutSwitchedOff(
+      part,
+      switches,
+      // the same block in both versions is the same with the files it inputs
+      (b) => stands({ ...b, file, line: b.line + above, key: expand(b.text).replace(/\s+/g, ' ').trim() }),
+      (t, line) => unprinted.push({ file, line: line + above, text: t }),
+    ));
+    return { text, unprinted };
+  };
+  const place = (b: Block, v: UnmarkedPlace['version']): UnmarkedPlace => ({ file: b.file, line: b.line, command: b.command, version: v });
+
+  const before: Block[] = [];
+  version(earlier, (b) => { before.push(b); return ''; });
+  const had = new Set(before.map((b) => b.key));
+  const blocks: string[] = [];
+  const numbers = new Map<string, number>();
+  const unmarked: UnmarkedPlace[] = [];
+  const now = version(current, (b) => {
+    if (!had.has(b.key)) unmarked.push(place(b, 'now'));
+    if (leftOut(b)) return b.text; // a placeholder would leave latexdiff an open brace
+    let n = numbers.get(b.key);
+    if (n === undefined) { n = blocks.push(b.text) - 1; numbers.set(b.key, n); }
+    return placeholder(n);
+  });
+  const uncertain: Unprinted[] = [];
+  const old = version(earlier, (b) => {
+    const n = numbers.get(b.key);
+    if (n !== undefined) return placeholder(n);
+    unmarked.push(place(b, 'earlier'));
+    uncertain.push({ file: b.file, line: b.line, text: b.text });
+    return leftOut(b);
+  });
+
+  // \nocite{*} that is gone would list every entry of today's .bib as well
+  if (!now.text.match(NOCITE_ALL)) old.text = old.text.replace(NOCITE_ALL, '');
+  return {
+    old: hideUrlPercents(withPlainUrls(old.text, now.text)),
+    new: hideUrlPercents(now.text),
+    blocks,
+    unmarked,
+    unprinted: [...old.unprinted, ...uncertain],
+  };
 }
 
-async function buildChanges(projectId: string, branch: string, since: string, opts: ChangesOptions, jobId: string, author: gitops.CommitAuthor | undefined, progress: (s: string) => void): Promise<{ rel: string; typesetError: string | null }> {
+const URL_COMMAND = /\\(?:url|nolinkurl)\s*\{([^{}\n]*)\}/g;
+/**
+ * The earlier version with the URLs the current one no longer has as plain
+ * text: latexdiff takes \url{…} for a command, and leaves a deleted one out.
+ */
+export function withPlainUrls(earlier: string, current: string): string {
+  const kept = new Set([...current.matchAll(URL_COMMAND)].map((m) => m[1]));
+  const at = Math.max(0, documentStart(earlier));
+  return earlier.slice(0, at) + earlier.slice(at).replace(URL_COMMAND, (all, url: string) => (kept.has(url) ? all
+    : url.replace(/\\([%#&_~])|[\\%#&_$~^]/g, (c, escaped?: string) => {
+      const ch = escaped ?? c;
+      return ch === '\\' ? '\\textbackslash{}' : ch === '~' ? '\\textasciitilde{}' : ch === '^' ? '\\textasciicircum{}' : `\\${ch}`;
+    })));
+}
+
+async function buildChanges(projectId: string, branch: string, since: string, opts: ChangesOptions, jobId: string, author: gitops.CommitAuthor | undefined, progress: (s: string) => void): Promise<Pick<ChangesJob, 'rel' | 'typesetError' | 'unmarked' | 'maybeNotes'>> {
   const meta = await readMeta(projectId);
   await gitops.ensureWorktree(projectId, branch);
   const current = unzip(await branchArchive(meta, branch, author));
@@ -245,8 +296,8 @@ async function buildChanges(projectId: string, branch: string, since: string, op
   try {
     // The current files win; one only the earlier version has is there for a deleted figure.
     // \nocite{*} lists every entry of the .bib: one that is gone would come back into the list.
-    const flat = { old: visible(earlier, root), new: visible(current, root) };
-    const references = /\\nocite\s*\{\s*\*\s*\}/.test(flat.new) ? {} : withEarlierReferences(current, earlier);
+    const flat = comparable(current, earlier, root);
+    const references = codeOnly(flat.new, new Set()).match(NOCITE_ALL) ? {} : withEarlierReferences(current, earlier);
     writeTree(path.join(work, 'new'), { ...earlier, ...current, ...references });
     writeTree(path.join(work, 'flat'), { 'old.tex': Buffer.from(flat.old), 'new.tex': Buffer.from(flat.new) });
 
@@ -267,8 +318,10 @@ async function buildChanges(projectId: string, branch: string, since: string, op
     }
 
     const markedAbs = path.join(work, 'new', marked);
-    const markedText = fs.readFileSync(markedAbs, 'utf8');
-    if (markedText.includes(URL_PERCENT)) fs.writeFileSync(markedAbs, markedText.replaceAll(URL_PERCENT, '%'));
+    // the % of a URL comes back last: until then it would read as a comment
+    const markedText = withBlocks(fs.readFileSync(markedAbs, 'utf8'), flat.blocks);
+    fs.writeFileSync(markedAbs, markedText.replaceAll(URL_PERCENT, '%'));
+    const maybeNotes = printedAfterAll(markedText, flat.unprinted, flat.old).map(({ file, line }) => ({ file, line }));
 
     progress('Typesetting the marked-up version');
     const c = await post('/compile', { projectDir: path.relative(config.dataDir, path.join(work, 'new')), rootFile: marked, ephemeral: true, ...(meta.engine ? { engine: meta.engine } : {}) });
@@ -291,7 +344,7 @@ async function buildChanges(projectId: string, branch: string, since: string, op
       if (CHANGES_FILE_RE.test(f) && f !== name && !liveFiles.has(f)) fs.rmSync(path.join(outDir, f), { force: true });
     }
     const typesetError = c.ok === true && !firstError ? null : String(firstError ?? 'TeX reported an error');
-    return { rel: path.posix.join(rootDir === '.' ? '' : rootDir, '.aldine-out', name), typesetError };
+    return { rel: path.posix.join(rootDir === '.' ? '' : rootDir, '.aldine-out', name), typesetError, unmarked: flat.unmarked, maybeNotes };
   } finally {
     removeWork(work);
   }
@@ -315,6 +368,10 @@ export interface ChangesJob {
   /** done: the PDF's output path, and TeX's first error if it typeset with one. */
   rel?: string;
   typesetError?: string | null;
+  /** done: places whose changes the PDF does not mark, because the source does not say what is printed there. */
+  unmarked?: UnmarkedPlace[];
+  /** done: text the earlier version did not print, of which words are marked as deleted. */
+  maybeNotes?: Array<{ file: string; line: number }>;
   /** failed: the message for the person, and the HTTP status it maps to. */
   error?: string;
   status?: number;
@@ -352,7 +409,7 @@ export function startChanges(projectId: string, branch: string, since: string, o
   const job = { id, owner, projectId, branch, since, state: 'running', step: 'Starting', startedAt: Date.now() } as ChangesJob;
   liveFiles.add(changesFileName(id));
   job.done = buildChanges(projectId, branch, since, opts, id, author, (s) => { job.step = s; })
-    .then(({ rel, typesetError }) => { job.state = 'done'; job.rel = rel; job.typesetError = typesetError; })
+    .then((result) => { Object.assign(job, result); job.state = 'done'; })
     .catch((err: unknown) => {
       job.state = 'failed';
       liveFiles.delete(changesFileName(id));
@@ -381,7 +438,7 @@ export function changesView(j: ChangesJob, url: (rel: string) => string): Record
     state: j.state,
     step: j.step,
     elapsedMs: (j.finishedAt ?? Date.now()) - j.startedAt,
-    ...(j.state === 'done' && j.rel ? { url: url(j.rel), typesetError: j.typesetError ?? null } : {}),
+    ...(j.state === 'done' && j.rel ? { url: url(j.rel), typesetError: j.typesetError ?? null, unmarked: j.unmarked ?? [], maybeNotes: j.maybeNotes ?? [] } : {}),
     ...(j.state === 'failed' ? { error: j.error } : {}),
   };
 }

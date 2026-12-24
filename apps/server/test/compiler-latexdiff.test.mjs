@@ -51,7 +51,7 @@ eq(code(body('\\DIFaddbegin \\multicolumn{3}{c}{\\DIFadd{Top}} \\\\\n\\DIFaddend
   '\\DIFnomark \\multicolumn{3}{c}{\\DIFadd{Top}} \\\\ \\DIFaddend A & 1 & 2 \\\\', 'an added \\multicolumn row, outside a float');
 const lastRow = 'Red & 1 & 2 \\\\\n\\DIFdelbeginFL %DIFDELCMD < \\midrule\n%DIFDELCMD < %%%\n\\DIFdelFL{Total }%DIFDELCMD < & %%%\n\\DIFdelFL{7 }%DIFDELCMD < & %%%\n\\DIFdelFL{9 }%DIFDELCMD < \\\\\n%DIFDELCMD < %%%\n\\DIFdelendFL \\bottomrule';
 eq(code(body(lastRow)), 'Red & 1 & 2 \\\\ \\DIFdelbeginFL \\DIFdelFL{Total }&\\DIFdelFL{7 }&\\DIFdelFL{9 }\\\\\\DIFnomark \\bottomrule', 'a deleted row has its cells and its end');
-eq(code(body(lastRow, 'hidden')), 'Red & 1 & 2 \\\\ \\DIFnomark \\DIFdelFL{Total }\\DIFdelFL{7 }\\DIFdelFL{9 }\\DIFnomark \\bottomrule', 'hidden, it expands to nothing');
+eq(code(body(lastRow, 'hidden')), 'Red & 1 & 2 \\\\ \\bottomrule', 'hidden, it is left out');
 const wide = lastRow.replace('Red & 1 & 2', 'Red & 1');
 check(!code(body(wide)).includes('&\\DIFdelFL'), 'a deleted row wider than the table now is keeps its cells out');
 eq(code(body('\\DIFdelbegin %DIFDELCMD < \\hline\n%DIFDELCMD < %%%\n\\DIFdel{Red }\\DIFdelend \\DIFaddbegin \\toprule\n\\DIFadd{Blue }\\DIFaddend & 1 & 2 \\\\')),

@@ -124,10 +124,19 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   A deleted row now keeps its cells instead of running into the next one.
 - Typeset changes since a version prints the reference of a citation you
   removed, also when its entry is gone from the `.bib`; it read `[?]`. The entry
-  stands in the marked-up PDF's reference list, not in your paper.
+  stands unmarked in the marked-up PDF's reference list, not in your paper, so
+  numbered references there can differ from the paper's own.
+- Typeset changes since a version could print private notes: text that was
+  switched off in the earlier version, such as `\iffalse … \fi` within a line or
+  `\ifnotes` with `\notesfalse`, came out as deleted text once it was gone or
+  rewritten. Look through marked-up PDFs you made with earlier versions of
+  Aldine before you send them on. Switched-off text is now left out before the
+  versions are compared. Where the source does not say what is printed, changes
+  are not marked, and the dialog names the file and line.
 - Typeset changes since a version strikes out a paragraph that was switched off
-  with `\iffalse`; it was missing without a mark. A new `\url` with a `%` in it
-  no longer stops the PDF.
+  since, with `\iffalse` or a switch of the paper's own; it was missing without
+  a mark. A deleted or changed `\url` is struck out too, and a `%` in one no
+  longer stops the PDF.
 - A mistake in a `.bib` of a biblatex paper names that file and its line in the
   Problems panel, and a click opens it. Biber reports it in a temporary copy
   with a name nobody can recognise, and that is what the message showed.

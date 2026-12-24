@@ -82,8 +82,8 @@ function deletedRows(body, hidden) {
     let last = gone.trimEnd();
     for (let m; (m = new RegExp(String.raw`(?:^|\s)\\(?:${RULE})(?![A-Za-z@])[^\n&]*$`).exec(last)) && !/\\\\/.test(m[0]);) last = last.slice(0, m.index).trimEnd();
     if (!AT_ROW_START.test(last) || !last.includes('\\\\') || Math.max(...columnEnds(gone)) > columns) return block;
+    if (hidden) return ''; // \textbf{} around hidden words would open the cell
     const picture = inner.includes('\\includegraphics');
-    if (hidden) return picture ? block : block.replace(/\\DIFdelbegin(?:FL)?/, '\\DIFnomark');
     const rows = inner.replace(/%DIFDELCMD < ([^\n]*)/g, (line, source) => cellEnds(source.replace(/%%%\s*$/, ''))
       .map((t) => (t === '&' && picture ? `&\\DIFdelbegin${fl} ` : t)).join('') + '%');
     return `\\DIFdelbegin${fl}${rows}\\DIFnomark`;

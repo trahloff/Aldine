@@ -4,7 +4,8 @@
  * nothing outside the project is ever read.
  */
 import { eq } from './assert.mjs';
-import { flatten, markedName, withEarlierReferences, withoutSwitchedOff } from '../src/changes.ts';
+import { comparable, flatten, markedName, withEarlierReferences, withPlainUrls } from '../src/changes.ts';
+import { printedAfterAll, withBlocks } from '../src/switchedoff.ts';
 
 const v = (o) => Object.fromEntries(Object.entries(o).map(([k, s]) => [k, Buffer.from(s)]));
 
@@ -34,19 +35,83 @@ eq(rest('A\n'), 'A\nZ', 'nor does the line break that ends it');
 eq(rest('A\n\n'), 'A\n\nZ', 'one that is in the file stays');
 eq(flatten(v({ 'main.tex': '\\input{a} Z', 'a.tex': 'A % why' }), 'main.tex'), 'A % why\n Z', 'text after the \\input is not swallowed');
 
-// what is switched off goes before latexdiff compares
-const off = (t, conditionals = []) => withoutSwitchedOff(t, new Set(['mycode']), new Set(conditionals));
-eq(off('A\n\\iffalse\nB\n\\fi\nC'), 'A\nC', 'a switched-off block');
-eq(off('A\n  \\iffalse % old\n\\ifnum1=1 x\\else y\\fi\n\\ifdraft z\\fi\n\\fi\nC', ['ifdraft']), 'A\nC', 'conditionals inside close themselves');
-for (const [what, t] of [
-  ['an \\else', 'A\n\\iffalse\nB\n\\else\nC\n\\fi\nD'],
-  ['a conditional nobody declared', 'A\n\\iffalse\n\\ifstrange\n\\fi\nB\n\\fi\nC'],
-  ['text on the line of the \\fi', 'A\n\\iffalse\nB\n\\fi C'],
-  ['no end', 'A\n\\iffalse\nB'],
+// Text a version did not print never reaches latexdiff's earlier version, and is not in the current one's marks.
+const paper = (body, preamble = '') => v({ 'main.tex': `\\documentclass{article}\n${preamble}\n\\begin{document}\n${body}\n\\end{document}\n` });
+const bodyOf = (t) => t.slice(t.indexOf('\\begin{document}\n') + 17, t.lastIndexOf('\n\\end{document}'));
+const compare = (before, after) => { const r = comparable(after, before, 'main.tex'); return { ...r, old: bodyOf(r.old), new: bodyOf(r.new) }; };
+const notes = '\\newif\\ifnotes\n';
+const maybe = `${notes}\\ifdefined\\x\\notestrue\\fi`;
+for (const [what, body, left, preamble] of [
+  ['a block of its own', 'A\n\\iffalse\nSECRET\n\\fi\nB', 'A\nB'],
+  ['within a line', 'A \\iffalse SECRET\\fi B', 'A B'],
+  ['text on the line of the \\iffalse', 'A\n\\iffalse SECRET\nSECRET\n\\fi\nB', 'A\nB'],
+  ['text after the \\fi', 'A\n\\iffalse\nSECRET\n\\fi B', 'A\nB'],
+  ['an \\else', 'A\n\\iffalse\nSECRET\n\\else\nShown.\n\\fi\nB', 'A\nShown.\nB'],
+  ['the \\else of an \\iftrue', 'A\n\\iftrue\nShown.\n\\else\nSECRET\n\\fi\nB', 'A\nShown.\nB'],
+  ['\\if0', 'A \\if0 SECRET\\fi B', 'A B'],
+  ['nested', '\\iffalse SECRET\\else b \\iftrue c \\else SECRET\\fi e \\fi f', 'b c e f'],
+  ['conditionals inside', 'A\n\\iffalse % old\n\\ifnum1=1 x\\else SECRET\\fi\nSECRET\n\\fi\nB', 'A\nB'],
+  ['a \\fi in a comment', 'A\n\\iffalse\nx % \\fi\nSECRET\n\\fi\nB', 'A\nB'],
+  ['a switch that is off', 'A \\ifnotes SECRET\\fi B', 'A B', `${notes}\\notesfalse`],
+  ['a switch nobody sets', 'A \\ifnotes SECRET\\else Shown. \\fi B', 'A Shown. B', notes],
+  ['a switch whose last setting is off', 'A \\ifnotes SECRET\\fi B', 'A B', `${notes}\\notestrue\n\\notesfalse % \\notestrue`],
+  ['a switch that is on', 'A \\ifnotes Shown. \\else SECRET\\fi B', 'A Shown. B', `${notes}\\notestrue`],
+  ['a switch copied from \\iffalse', 'A \\ifnotes SECRET\\fi B', 'A B', '\\let\\ifnotes\\iffalse'],
+  ['a toggle', 'A \\iftoggle{n}{SECRET}{Shown.} B', 'A Shown. B', '\\newtoggle{n}'],
+  ['a boolean', 'A \\ifthenelse{\\boolean{n}}{SECRET}{Shown.} B', 'A Shown. B', '\\newboolean{n}\\setboolean{n}{false}'],
+  ['an excluded environment', 'A\n\\begin{private}\nSECRET\n\\end{private}\nB', 'A\nB', '\\usepackage{comment}\\excludecomment{private}'],
+  ['a gap after a command', '\\LaTeX\\iffalse SECRET\\fi is', '\\LaTeX is'],
+]) {
+  const r = compare(paper(body, preamble), paper('A B', preamble));
+  eq(r.old, left, `${what}, gone since`);
+  eq(r.unmarked, [], `${what}: nothing to say`);
+  eq(compare(paper('A B', preamble), paper(body, preamble)).new, left, `${what}, new`);
+}
+for (const [what, body, preamble, line] of [
+  ['a conditional nobody declared', 'A\n\\iffalse\n\\ifstrange\n\\fi\nSECRET\n\\fi\nB', '', 5],
+  ['a \\fi in a verbatim environment', 'A\n\\iffalse\n\\begin{verbatim}\n\\fi\n\\end{verbatim}\nSECRET\n\\fi\nB', '', 5],
+  ['no \\fi', 'A\n\\iffalse SECRET', '', 5],
+  ['a switch set under a condition', 'A\n\\ifnotes SECRET\\fi\nB', maybe, 6],
+  ['a switch turned on in the text only', 'A\n\\ifnotes SECRET\\fi\nB \\notestrue', notes, 6],
+  ['a test on something else', 'A\n\\ifx\\a\\b SECRET\\fi\nB', '', 5],
+  ['a command that opens a conditional', 'A\n\\hide SECRET \\fi\nB', '\\newcommand{\\hide}{\\iffalse}', 5],
+  ['branches as arguments', 'A\n\\ifstrequal{a}{b}{SECRET}{x}\nB', '', 5],
+  ['a brace that opens in it', 'A \\emph{b\n\\iffalse } SECRET\\fi c}\nB', '', 5],
+]) {
+  const r = compare(paper(body, preamble), paper('A B', preamble));
+  eq(/SECRET/.test(r.old), false, `${what}: left out where it is not certain`);
+  eq(r.unmarked.map((u) => [u.file, u.line, u.version]), [['main.tex', line, 'earlier']], `${what}: file and line are named`);
+}
+const same = compare(paper('One.\n\\ifnotes SECRET\\fi', maybe), paper('Two.\n\\ifnotes  SECRET\\fi', maybe));
+eq([same.old, same.new, same.unmarked], ['One.\n\\zzAldineBlockA{}', 'Two.\n\\zzAldineBlockA{}', []], 'the same block in both versions stays out of the comparison');
+const changed = compare(paper('\\ifnotes SECRET\\fi', maybe), paper('\\ifnotes Else\\fi', maybe));
+eq([changed.old, changed.new, changed.blocks], ['', '\\zzAldineBlockA{}', ['\\ifnotes Else\\fi']], 'a changed one is typeset as it is now');
+const inFile = (n) => ({ ...paper('\\ifnotes\\input{n}\\fi', maybe), ...v({ 'n.tex': n }) });
+eq(compare(inFile('a'), inFile('b')).unmarked.length, 2, 'a change in a file the block inputs is told');
+const input = comparable(paper('A'), { ...paper('A\n\\input{n}'), ...v({ 'n.tex': 'x\n\\iffalse\n\\input{m}\nSECRET\n\\fi\n\\ifx\\a\\b SECRET\\fi', 'm.tex': '\\fi' }) }, 'main.tex');
+eq([bodyOf(input.old), input.unmarked], ['A\nx', [{ file: 'n.tex', line: 6, command: '\\ifx', version: 'earlier' }]], 'a file that is input is read only where TeX reads it');
+for (const [what, body, preamble] of [
   ['a commented-out start', 'A\n% \\iffalse\nB\n\\fi\nC'],
   ['a verbatim environment', '\\begin{verbatim}\n\\iffalse\nB\n\\fi\n\\end{verbatim}'],
-  ['a verbatim environment of the project', '\\begin{mycode}\n\\iffalse\nB\n\\fi\n\\end{mycode}'],
-]) eq(off(t), t, `${what}: stays as written`);
+  ['a verbatim environment of the project', '\\begin{mycode}\n\\iffalse\nB\n\\fi\n\\end{mycode}', '\\lstnewenvironment{mycode}{}{}'],
+  ['\\verb', '\\verb|\\iffalse| A'],
+  ['a definition', '\\newcommand{\\x}{\\ifnotes a\\fi}\\newif\\ifother A', notes],
+  ['a package command with branches', '\\ifstrange A'],
+]) eq(compare(paper(body, preamble), paper('A', preamble)).old, body, `${what}: stays as written`);
+
+const back = (t, b = ['\\ifa x\\fi']) => withBlocks(t, b);
+eq(back('a \\zzAldineBlockA{} b\n%DIFDELCMD < \\zzAldineBlockA{} %%%'), 'a \\ifa x\\fi b\n%DIFDELCMD < \\zzAldineBlockA{} %%%', 'blocks come back, not in comments');
+eq(back('50\\% \\zzAldineBlockA{}b'), '50\\% \\ifa x\\fi b', 'a letter after it');
+eq(back('\\DIFadd{$a \\zzAldineBlockA{}$}'), '\\DIFadd{$a {\\ifa x\\fi}$}', 'in a mark, in braces');
+const off = [{ file: 'a.tex', line: 3, text: 'ask Per about the kiln' }];
+eq(printedAfterAll('\\DIFdel{Now ask Per about}', off, 'x'), off, 'switched-off words among the deleted ones are found');
+eq(printedAfterAll('\\DIFdel{Now ask Per about}', off, 'We ask Per about it.'), [], 'not when the version printed them elsewhere');
+eq(printedAfterAll('%DIFDELCMD < \\DIFdel{ask Per about}\n\\DIFadd{ask Per about}', off, 'x'), [], 'nor in comments or added text');
+
+const doc = (b) => `\\begin{document}\n${b}`;
+eq(withPlainUrls(doc('\\url{a_b%20c} \\url{same}'), doc('\\url{same}')), doc('a\\_b\\%20c \\url{same}'), 'a URL that is gone is text, one that stays is not');
+eq(compare(paper('A \\nocite{*}'), paper('B')).old, 'A ', 'a \\nocite{*} that is gone lists nothing');
+eq(compare(paper('A \\nocite{*}'), paper('B \\nocite{*}')).old, 'A \\nocite{*}', 'one that is still there does');
 
 // a citation that was removed keeps its reference
 const refs = (now, before) => Object.fromEntries(Object.entries(withEarlierReferences(v(now), v(before))).map(([k, b]) => [k, b.toString()]));
@@ -56,4 +121,6 @@ eq(refs({ 'refs.bib': '@book{Okafor, title={New}}\n' }, { 'refs.bib': old }),
 eq(refs({ 'b.bib': '@book{x, title={X}}\n' }, { 'a.bib': '@book{y, title={Y}}\n' }), { 'b.bib': '@book{x, title={X}}\n\n@book{y, title={Y}}\n' }, 'a renamed .bib');
 eq(refs({ 'refs.bib': '@book{okafor, title={New}}' }, { 'refs.bib': '@book{okafor, title={Old}}' }), {}, 'nothing missing: nothing written');
 eq(refs({ 'refs.bib': '' }, { 'refs.bib': '@book{open, title={x}\n' }), {}, 'an entry that never closes is left out');
+eq(refs({ 'refs.bib': '@article(brandt, title={A)}, year=2001)\n' }, { 'refs.bib': '@article{brandt, title={A}}\n@book(okafor, title={(B)}, year=2002)\n' }),
+  { 'refs.bib': '@article(brandt, title={A)}, year=2001)\n\n@book(okafor, title={(B)}, year=2002)\n' }, 'entries in parentheses');
 console.log('changes-flatten: ok');

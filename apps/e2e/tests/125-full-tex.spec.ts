@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures';
 import type { APIRequestContext, Page } from '@playwright/test';
-import { createProject, openProject, cleanup, expectTypesetOk, buildZip } from './helpers';
+import { createProject, openProject, cleanup, expectTypesetOk, buildZip, openSidebarTab } from './helpers';
 import { unzip } from '../../server/src/unzip';
 
 /**
@@ -214,6 +214,66 @@ We dry tiles ${revised ? 'overnight' : 'at noon'}.
     const upper = (words: string[]) => words.filter((w) => !['Earlier', 'Prior', 'measurements', 'Shrinkage per batch'].includes(w));
     expectWords(text, [...upper(REMOVED), ...upper(ADDED), ...upper(KEPT), 'round', 'long', 'at noon', 'overnight']);
     expectNoWords(text, HIDDEN);
+  });
+
+  test('no word of a note that was switched off, whatever became of it; places it cannot judge are named', async ({ page, request }) => {
+    const NOTE = 'Ask Beatrix whether';
+    // each way to switch a note off: before, and what became of it
+    const forms: Array<[string, string]> = [
+      [`\\iffalse\n${NOTE} one.\n\\fi`, ''],
+      [`Kept a. \\iffalse ${NOTE} two.\\fi`, 'Kept a.'],
+      [`\\iffalse\n${NOTE} three.\n\\else\nVisible words.\n\\fi`, 'Visible words.'],
+      [`\\iffalse ${NOTE} four.\n\\fi`, `\\iffalse\n${NOTE} four.\n\\fi`],
+      [`\\iffalse\n${NOTE} five.\n\\fi`, `% ${NOTE} five.`],
+      [`\\ifnotes ${NOTE} six.\\fi`, `Kept b.`],
+      [`\\iftoggle{draft}{${NOTE} seven.}{Final words.}`, 'Final words.'],
+      [`\\begin{private}\n${NOTE} eight.\n\\end{private}`, ''],
+      [`\\iffalse\n\\ifstrange\n${NOTE} nine.\n\\fi\n${NOTE} ten.\n\\fi`, 'Kept c.'],
+      [`\\ifinternal ${NOTE} eleven.\\else Public words.\\fi`, `\\ifinternal ${NOTE} twelve.\\else Open words.\\fi`],
+      [`\\ifinternal ${NOTE} thirteen.\\fi`, `\\ifinternal ${NOTE} thirteen.\\fi`],
+      ['The gauge was read twice.', `\\iffalse The gauge was read twice.\\fi`],
+    ];
+    const paper = (version: 0 | 1) => String.raw`\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{etoolbox,comment}
+\excludecomment{private}
+\newtoggle{draft}
+\newif\ifnotes
+\notesfalse
+\newif\ifinternal
+\ifdefined\InHouse\internaltrue\fi
+\begin{document}
+${version ? 'Second' : 'First'} version.
+
+${forms.map((f) => f[version]).join('\n\n')}
+\end{document}
+`;
+    const id = await createProject(request, 'Marked Notes');
+    try {
+      await putAll(request, id, { 'main.tex': paper(0) });
+      expect((await request.post(`/api/projects/${id}/commit`, { data: { branch: 'main', message: 'Submission 1' } })).ok()).toBeTruthy();
+      await putAll(request, id, { 'main.tex': paper(1) });
+      await openProject(page, id);
+      await openSidebarTab(page, 'history');
+      await page.getByTestId('history-panel').getByText('Submission 1').click();
+      await page.getByTestId('diff-changes-pdf').click();
+      await page.getByTestId('changes-typeset').click();
+      await expect(page.getByTestId('changes-result')).toHaveText('The PDF is ready.', { timeout: 200_000 });
+      const lineOf = (version: 0 | 1, start: string) => paper(version).split('\n').findIndex((l) => l.startsWith(start)) + 1;
+      const before = paper(0).split('\n');
+      await expect(page.getByTestId('changes-unmarked').locator('li')).toHaveText([
+        `\\ifinternal in main.tex, line ${lineOf(1, '\\ifinternal Ask Beatrix whether twelve')}`,
+        `\\iffalse in main.tex, line ${before.indexOf('\\ifstrange')} in the earlier version`,
+        `\\ifinternal in main.tex, line ${lineOf(0, '\\ifinternal Ask Beatrix whether eleven')} in the earlier version`,
+      ]);
+      await expect(page.getByTestId('changes-notes')).toHaveCount(0);
+      await page.evaluate(() => { window.open = ((u: string) => { (window as any).__opened = u; return null; }) as typeof window.open; });
+      await page.getByTestId('changes-open').click();
+      await expect.poll(() => page.evaluate(() => (window as any).__opened)).toBeTruthy();
+      const text = await pdfText(request, await page.evaluate(() => (window as any).__opened as string));
+      expectNoWords(text, ['Beatrix', 'whether', 'zzAldine']);
+      expectWords(text, ['Second', 'Kept a.', 'Visible words.', 'Final words.', 'Kept b.', 'Kept c.', 'Open words.', 'The gauge was read twice']);
+    } finally { await cleanup(request, id); }
   });
 });
 

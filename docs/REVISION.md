@@ -144,6 +144,24 @@ the first choice. History shows tags at their versions. Aldine reads tags and
 does not make them: `git tag submitted` in your own clone, push it, and it
 arrives with the next pull. Without one, name a checkpoint when you submit.
 
+Text that a version did not print does not show up as a change. That covers
+comments, `\iffalse … \fi`, and switches such as `\ifnotes` or
+`\iftoggle{notes}` as far as the source says how they are set: never turned on,
+or set in the preamble outside any group or condition. Where it does not say
+(a switch set by a class option, a condition of a package), the PDF shows the
+text as it is now without marks, and leaves out what stood there before. The
+dialog names each such place that changed, with file and line.
+
+Read the PDF before you send it. Some changes are not marked, or not well:
+
+- A changed entry in a displayed matrix, and a changed cell inside `\multirow`,
+  show the new content without a mark.
+- A row whose cells were merged with a new `\multicolumn` can give a TeX error;
+  the PDF is still made.
+- Deleted verbatim text is printed even if you leave deleted text out.
+- The reference of a citation you removed stands unmarked in the list of
+  references. Numbered references can therefore differ from those in the paper.
+
 ## Assistants
 
 An assistant needs no special tool. It reads the letter with `read_file`, writes
