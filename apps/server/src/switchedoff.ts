@@ -213,6 +213,7 @@ export function withoutSwitchedOff(text: string, sw: Switches, undecided: (block
   let out = '';
   let i = 0;
   const lineAt = lineFinder(text);
+  const lastFi = text.lastIndexOf('\\fi');
   /** Where a kept branch ends, and where the text goes on. */
   const cuts: Array<{ from: number; to: number; command: boolean }> = [];
   // TeX skips blanks and the line end after a command; a letter must not join the command before the gap
@@ -296,7 +297,7 @@ export function withoutSwitchedOff(text: string, sw: Switches, undecided: (block
     if (kind === 'no' && !opener) { copy(end); continue; }
     const from = zero ? end + 1 : end;
     const value = zero ? false : sw.values.get(name) ?? null;
-    const [first, ...rest] = [[false, false], [true, false], [false, true], [true, true]].map(([u, v]) => matchingFi(text, from, sw, u, v));
+    const [first, ...rest] = from > lastFi ? [null] : [[false, false], [true, false], [false, true], [true, true]].map(([u, v]) => matchingFi(text, from, sw, u, v));
     const ends = [first, ...rest].filter((e): e is End => e !== null);
     if (!ends.length) {
       // an undeclared \if… without a \fi is another package's command
@@ -306,7 +307,8 @@ export function withoutSwitchedOff(text: string, sw: Switches, undecided: (block
     }
     const to = Math.max(...ends.map((e) => e.end));
     const sure = first && ends.length === 4 && ends.every((e) => e.end === first.end);
-    if (value === null || !sure || openBraces(text.slice(from, to))) { leaveOpen(`\\${name}`, start, to); continue; }
+    // each level looks for its own \fi: past this depth the block is taken as one
+    if (value === null || !sure || cuts.length > 20 || openBraces(text.slice(from, to))) { leaveOpen(`\\${name}`, start, to); continue; }
     const { elseAt, fiAt } = first;
     if (value) {
       drop(elseAt === null ? fiAt : elseAt, fiAt);
