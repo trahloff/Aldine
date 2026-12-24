@@ -206,7 +206,7 @@ test('words of the PDF that are not surely in the text get no comment, and nor d
     // the same again: one notice, and all of it can be read on a phone
     await comment();
     await page.waitForTimeout(300);
-    await expect(unsure).toHaveCount(1);
+    expect(await unsure.count()).toBe(1);
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await unsure.locator('.toast__text').evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -244,7 +244,7 @@ test('words beside a note that is switched off are commented on, and a refusal n
   const tex = String.raw`\documentclass{article}
 \newcommand{\ownernote}[1]{}
 \begin{document}
-The plants were watered daily and stood in the open field. We measured the angle \ownernote{ask Bea} in every plot at noon.
+The plants stood in the open field. We measured the angle \ownernote{ask Bea} in every plot at noon.
 
 Shade had little effect on the growth of the leaves \ownernote{this is not sure} in the second group of plants.
 \end{document}
