@@ -2433,7 +2433,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     const lost = (near: Spot | null) => {
       over();
       if (gone.current) return;
-      toast('Aldine could not find these words in the text, so they cannot carry a comment. Select the passage in the text instead.', 'info');
+      toast('Aldine is not sure where these words stand in the text. Typeset again if the text has changed, select a few more words, or select them in the text.', 'info');
       if (!near?.file) return;
       openFile(near.file);
       requestAnimationFrame(() => setTimeout(() => codeRef.current?.gotoLine(near.line, { flash: true }), 80));

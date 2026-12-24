@@ -29,23 +29,34 @@ type Token = { t: 'word'; w: string; from: number; to: number } | Open | (Edge &
 
 /** Words on each side that are compared. */
 const AROUND = 12;
-/** The same where the selected words stand more than once. */
+/** The same where the selected words stand more than once, or not where SyncTeX
+ *  says. A copy of the passage with as many equal words on both sides is still
+ *  taken for it when its own place was edited since the PDF was made. */
 const AROUND_TWIN = 40;
 /** A selection longer than this is no passage to comment on. */
 const MAX_WORDS = 2000;
 
 /** Ligatures of a font that names none of its characters: their places in TeX's T1 encoding. */
 const LIGATURES: Record<string, string> = { '\x1b': 'ff', '\x1c': 'fi', '\x1d': 'fl', '\x1e': 'ffi', '\x1f': 'ffl' };
-const plain = (s: string) => s.replace(/[\x1b-\x1f]/g, (c) => LIGATURES[c]).normalize('NFKD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+const plain = (s: string) => s.replace(/[\x1b-\x1f]/g, (c) => LIGATURES[c]).normalize('NFKD').replace(/[^\p{L}\p{N}]/gu, '').replace(/ı/g, 'i').replace(/ȷ/g, 'j').toLowerCase();
 const digits = (s: string) => [...s.normalize('NFKD').replace(/[^\p{Nd}]/gu, '')].sort();
 const isNumber = (w: string) => /^\p{N}+$/u.test(w);
 /** A word that turns a claim round: it is never explained away. */
 const NEGATION = /^(not|no|non|never|none|nor|neither|without|cannot|cant|dont|doesnt|didnt|isnt|arent|wasnt|werent|isn|aren|wasn|weren|don|doesn|didn|hardly|nicht|kein\p{L}{0,2}|nie|niemals|ohne|weder|noch|pas|ne|jamais|sans)$/u;
 
-const ACCENT = '[\\u00a8\\u00b4\\u0060\\u02c6\\u02dc\\u02da\\u00b8\\u02c7\\u02d8\\u02d9\\u00af]';
+const ACCENT = '[\\u00a8\\u00b4\\u0060\\u02c6\\u02dc\\u02da\\u00b8\\u02c7\\u02d8\\u02d9\\u02db\\u02dd\\u00af]';
 // a footnote's mark stands right before its first word
 const PDF_WORD = new RegExp(`(?:^\\p{N}{1,2}(?=\\p{Lu}))|([\\p{L}\\p{N}\\p{M}\\x1b-\\x1f]+)(?:(?:[-\\u00ad\\u2010]\\s*\\n\\s*(?=[\\p{Ll}\\x1b-\\x1f])|\\n?${ACCENT}\\s*(?=\\p{L}))([\\p{L}\\p{N}\\p{M}\\x1b-\\x1f]+))?`, 'gmu');
-const TEX_WORD = /(?:\{?\\["'`^~=.]\{?\\?\p{L}\}?\}?|\\-|[\p{L}\p{N}\p{M}])+/uy;
+/** Commands that print a letter, as `plain` reads it in the PDF. */
+const LETTERS: Record<string, string> = { ss: 'ß', ae: 'æ', AE: 'Æ', oe: 'œ', OE: 'Œ', o: 'ø', O: 'Ø', aa: 'å', AA: 'Å', l: 'ł', L: 'Ł', i: 'i', j: 'j', dh: 'ð', DH: 'Ð', dj: 'đ', DJ: 'Đ', th: 'þ', TH: 'Þ', ng: 'ŋ', NG: 'Ŋ' };
+const LETTER = `(?:${Object.keys(LETTERS).join('|')})(?![A-Za-z@])`;
+/** What TeX skips behind a command: blanks and one line's end, no empty line. */
+const SKIPPED = '[ \\t]*(?:\\n(?![ \\t]*\\n)[ \\t]*)?';
+/** An accent named by a letter over one of its own: \c{c}, \v s, \H{\i}. */
+const NAMED_ACCENT = `\\\\[cvHukdbrt](?![A-Za-z@])${SKIPPED}(?:\\{\\\\?\\p{L}\\}|\\\\[ij](?![A-Za-z@])|\\p{L})`;
+const TEX_WORD = new RegExp(`(?:\\{${NAMED_ACCENT}\\}|${NAMED_ACCENT}|\\{\\\\${LETTER}${SKIPPED}\\}|\\\\${LETTER}(?:\\{\\}|${SKIPPED})|\\{?\\\\["'\`^~=.]\\{?\\\\?\\p{L}\\}?\\}?|\\\\-|[\\p{L}\\p{N}\\p{M}])+`, 'uy');
+/** A word of the source without the commands in it. */
+const texWord = (s: string) => plain(s.replace(/\\[cvHukdbrt](?![A-Za-z@])/g, '').replace(/\\([A-Za-z]+)/g, (all, name: string) => LETTERS[name] ?? all));
 
 function pdfWords(text: string): PdfWord[] {
   const out: PdfWord[] = [];
@@ -129,7 +140,7 @@ function read(source: string): Token[] {
       }
       TEX_WORD.lastIndex = i;
       const m = TEX_WORD.exec(source);
-      const w = m && plain(m[0]);
+      const w = m && texWord(m[0]);
       if (m && w) {
         const last = out[out.length - 1];
         // \emph{word}s and {W}ord print as one word
@@ -371,7 +382,7 @@ function find(source: string, src: Token[], p: Passage, lines: readonly number[]
   const want = all.slice(first, last + 1);
   if (want.length > MAX_WORDS) return null;
   const beside = (n: number) => ({ before: all.slice(Math.max(0, first - n), first).reverse(), after: all.slice(last + 1, last + 1 + n) });
-  const close = beside(AROUND), wide = beside(AROUND_TWIN);
+  const close = beside(AROUND), wide = beside(AROUND_TWIN + MOST.display);
 
   const inner = (i: number, j: number) => src.slice(i + 1, j).flatMap((x) => (x.t === 'word' ? [x.w] : []));
   /** How many source words `x` is, read from `s` in direction `dir`: 0 when it is not there. */
@@ -398,15 +409,16 @@ function find(source: string, src: Token[], p: Passage, lines: readonly number[]
     return ways;
   };
 
-  /** How many of `words` stand from `s` on until they, or the text there,
-   *  end; -1 when one speaks against the place before that. */
-  const around = (words: PdfWord[], s: number, dir: 1 | -1) => {
+  /** How many of `words` stand from `s` on until `enough` of them are read, or
+   *  they or the text there end; -1 when one speaks against the place before that. */
+  const around = (words: PdfWord[], s: number, dir: 1 | -1, enough?: number) => {
+    const end = Math.min(words.length, enough ?? words.length);
     const seen = new Set<string>();
     let best = -1;
     const go = (k: number, at: number, n: number): void => {
       for (;;) {
         const x = src[at];
-        if (k >= words.length || !x || x.t === 'wall') { best = Math.max(best, n); return; }
+        if (k >= end || !x || x.t === 'wall') { best = Math.max(best, n); return; }
         if (x.t !== 'word') break;
         const step = same(words[k], at, dir);
         if (!step) return;
@@ -414,8 +426,8 @@ function find(source: string, src: Token[], p: Passage, lines: readonly number[]
       }
       const x = src[at] as Edge & { t: 'open' | 'close' };
       if (apart(x.kind) && x.t === (dir === 1 ? 'close' : 'open')) { best = Math.max(best, n); return; }
-      // the words compared end inside what stands here
-      if (n >= 6 && x.t === (dir === 1 ? 'open' : 'close') && k + MOST[x.kind] >= words.length) { best = Math.max(best, n); return; }
+      // the few words compared end inside what stands here; the wide check has to read on behind it
+      if (enough === undefined && n >= 6 && x.t === (dir === 1 ? 'open' : 'close') && k + MOST[x.kind] >= words.length) { best = Math.max(best, n); return; }
       const key = `${k} ${at} ${n}`;
       if (seen.has(key)) return;
       seen.add(key);
@@ -495,8 +507,9 @@ function find(source: string, src: Token[], p: Passage, lines: readonly number[]
   const fit = hits.length > 1 ? hits.filter((x) => x.near) : hits;
   if (fit.length !== 1) return null;
   const { from, to, a, b } = fit[0].h;
-  // the same sentence several times in a row: words that differ stand further away
-  if (places.size > 1 && (around(wide.before, a - 1, -1) < 0 || around(wide.after, b, 1) < 0)) return null;
+  // a copy of the sentence, or of all its neighbours too: words that differ stand further away
+  const doubtful = places.size > 1 || (lines.length > 0 && !fit[0].near);
+  if (doubtful && (around(wide.before, a - 1, -1, AROUND_TWIN) < 0 || around(wide.after, b, 1, AROUND_TWIN) < 0)) return null;
   const stop = /[.,;:!?]$/.exec(p.text.trimEnd())?.[0];
   return { from, to: to + (stop && source[to] === stop ? 1 : 0) };
 }

@@ -207,6 +207,25 @@ describe('findPassage: a sentence that stands twice', () => {
     expect(at(pdf, source, near)).toBeNull();
   });
 
+  const BETWEEN = 'All procedures followed the guidelines of the university and were approved in advance. Participants were recruited online and paid five euros. They gave their consent before the study began. Each session took twenty minutes and was supervised by one of the authors. Nobody was told the purpose of the study until the very end.';
+  it('refuses the copy of a whole paragraph when its own one was edited since', () => {
+    const picked = BETWEEN.replace('their consent before', '[[their consent before]]');
+    const source = `\\section{Experiment 1}\n${BETWEEN.replace('their consent', 'written consent')}\n\n\\section{Experiment 2}\n${BETWEEN}`;
+    expect(at(`1 Experiment 1\n${picked}\n2 Experiment 2\n${BETWEEN}`, source, 'All procedures')).toBeNull();
+    // SyncTeX a paragraph off is no reason to refuse words that stand once
+    expect(at(`1 Experiment 1\n${picked}`, `\\section{Experiment 1}\n${BETWEEN}\n\nIt rained.`, 'It rained')).toBe('their consent before');
+  });
+  it('compares on behind a formula or a citation when the words stand twice', () => {
+    const twin = 'The untied stems were measured every day at noon by two people using a wooden protractor.';
+    const pdf = `The rows ran from north to south. ${twin.replace('protractor', '[[protractor]]')}\n1${PAGE_END}Leaves were counted once a week. The plots were watered at a distance of x = 12. ${twin}\n2`;
+    const source = (first: string, what: string) => `The rows ran from north to south. ${first}\n\n\\newpage\nLeaves were counted once a week. The plots were watered at a distance ${what}.\n${twin}`;
+    for (const what of ['of $x = 12$', 'of a metre~\\cite{smith}']) {
+      expect(at(pdf, source('It rained.', what), 'The rows')).toBeNull();
+      const s = source(twin, what), r = findPassage(s, { before: pdf.slice(0, pdf.indexOf('[[')), text: 'protractor', after: pdf.slice(pdf.indexOf(']]') + 2) }, [1]);
+      expect(r?.from ?? s.indexOf('protractor')).toBe(s.indexOf('protractor'));
+    }
+  });
+
   it('takes the sentence an own command stands in', () => {
     expect(at('They found that [[the old method fails in shade]] most of the time.', 'They found that the \\sys{} fails in shade most of the time.', 'They')).toBe('the \\sys{} fails in shade');
   });
@@ -241,6 +260,17 @@ Each plot held twelve plants in two rows, and the mean $\bar{\theta}_i$ was take
   });
   it('keeps an accent over a formula apart from the word before it', () => {
     expect(at('two rows, and the\nmean ¯θi was taken', 5)).toBe(String.raw`two rows, and the mean $\bar{\theta}_i$ was taken`);
+  });
+  it.each<[string, string]>([
+    ['Fran\\c{c}ois', 'François'], ['Fran\\c cois', 'Fran¸cois'], ['Fran{\\c c}ois', 'François'], ['Dvo\\v{r}\\\'ak', 'Dvořák'], ['Erd\\H{o}s', 'Erd˝os'], ['Erd\\H os', 'Erdős'],
+    ['Stra{\\ss}e', 'Straße'], ['Stra\\ss e', 'Straße'], ['Gro\\ss{}mann', 'Großmann'], ['\\AE r{\\o}', 'Ærø'], ['{\\L}\\\'od\\\'z', 'Łódź'], ['na\\"{\\i}ve', 'na¨ıve'], ['\\c{S}ahin', 'Şahin'], ['\\AA rhus', 'Århus'],
+  ])('reads %s', (tex, pdf) => {
+    const s = `We met ${tex} there in the garden.`;
+    expect(findPassage(s, { before: 'We ', text: `met ${pdf} there`, after: ' in the garden.' }, [1])).toEqual({ from: 3, to: s.indexOf(' in') });
+    expect(findPassage(s, { before: `We met ${pdf} `, text: 'there', after: ' in the garden.' }, [1])).not.toBeNull();
+  });
+  it('keeps the word behind a letter command apart when a blank is printed', () => {
+    expect(findPassage('The Stra{\\ss}e and wall.', { before: 'The Straße ', text: 'and wall', after: '.' }, [1])).toEqual({ from: 15, to: 23 });
   });
   it('reads the ligatures of a font without names', () => {
     const r = findPassage('It is a significant effect of flat walls.', { before: 'It is a ', text: 'signi\x1ccant e\x1bect', after: ' of \x1dat walls.' }, [1]);

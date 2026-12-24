@@ -200,7 +200,7 @@ test('words of the PDF that are not surely in the text get no comment, and nor d
     // SyncTeX names a file outside the project: the open one holds these words, yet they are not from there
     await page.route('**/synctex', (r) => r.fulfill({ json: { records: [{ input: '.aldine-out/main.bbl', line: 4 }] } }));
     await comment();
-    await expect(toast('Aldine could not find these words in the text')).toBeVisible();
+    await expect(toast('Aldine is not sure where these words stand in the text')).toBeVisible();
     await expect(quote).toHaveCount(0);
 
     // no answer from SyncTeX: the words around them tell the place
@@ -263,8 +263,47 @@ test('a sentence that stands twice is commented on where it was selected, or not
     await expect(page.getByTestId('code-pane')).toContainText('daily. We then');
     await selectInPdf(page, 'The effect was significant');
     await page.getByTestId('add-comment').click();
-    await expect(page.locator('.toast').filter({ hasText: 'Aldine could not find these words in the text' })).toBeVisible();
+    await expect(page.locator('.toast').filter({ hasText: 'Aldine is not sure where these words stand in the text' })).toBeVisible();
     await expect(quote).toHaveCount(0);
+  } finally {
+    await page.request.delete(`/api/projects/${id}?permanent=1`);
+    await page.context().close();
+  }
+});
+
+test('a copy of a whole paragraph gets no comment meant for the one it was copied from', async ({ browser, baseURL }) => {
+  const { page, id } = await paper(browser, baseURL!, 'Copies');
+  const put = async (body: string) => expect((await page.request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: `\\documentclass{article}\n\\begin{document}\n${body}\n\\end{document}\n` } })).ok()).toBeTruthy();
+  const quote = page.getByTestId('comment-quote'), code = page.getByTestId('code-pane');
+  try {
+    // both paragraphs alike, the first one edited since the PDF was made
+    const same = 'All procedures followed the guidelines of the university and were approved in advance. Participants were recruited online and paid five euros. They gave their consent before the study began. Each session took twenty minutes and was supervised by one of the authors. Nobody was told the purpose of the study until the very end.';
+    const both = (first: string) => `\\section{Experiment 1}\n${first}\n\n\\section{Experiment 2}\n${same}`;
+    await put(both(same));
+    await page.goto(`/p/${id}`);
+    await expect(page.locator('.pdf-text')).toContainText(['Experiment 1'], { timeout: 60_000 });
+    await expect(code).toContainText('Experiment 1');
+    await put(both(same.replace('their consent', 'written consent')));
+    await expect(code).toContainText('written consent');
+    await selectInPdf(page, 'their consent before');
+    await page.getByTestId('add-comment').click();
+    await expect(page.locator('.toast').filter({ hasText: 'Aldine is not sure where these words stand in the text' })).toBeVisible();
+    await expect(quote).toHaveCount(0);
+
+    // the twin's neighbours begin with a formula
+    const twin = 'The untied stems were measured every day at noon by two people using a wooden protractor.', text = `The rows ran from north to south. ${twin}\n\n\\newpage\nLeaves were counted once a week. The plots were watered at a distance of $x = 12$.\n${twin}`;
+    await put(text);
+    await page.goto(`/p/${id}`);
+    await expect(page.locator('.pdf-text').first()).toContainText('The rows ran', { timeout: 60_000 });
+    await expect(code).toContainText('The rows ran');
+    await selectInPdf(page, 'day at noon');
+    await page.getByTestId('add-comment').click();
+    await expect(quote).toHaveText('day at noon');
+    await page.getByTestId('comment-body').fill('Which noon?');
+    await page.getByTestId('comment-submit').click();
+    await expect(quote).toHaveCount(0);
+    const [c] = await (await page.request.get(`/api/projects/${id}/comments?branch=main`)).json();
+    expect(c.anchor.from).toBe(`\\documentclass{article}\n\\begin{document}\n${text}`.indexOf('day at noon'));
   } finally {
     await page.request.delete(`/api/projects/${id}?permanent=1`);
     await page.context().close();
