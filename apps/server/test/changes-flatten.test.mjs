@@ -4,7 +4,7 @@
  * nothing outside the project is ever read.
  */
 import { eq } from './assert.mjs';
-import { flatten, markedName } from '../src/changes.ts';
+import { flatten, markedName, withEarlierReferences, withoutSwitchedOff } from '../src/changes.ts';
 
 const v = (o) => Object.fromEntries(Object.entries(o).map(([k, s]) => [k, Buffer.from(s)]));
 
@@ -33,4 +33,27 @@ eq(rest('A % why'), 'A % why\nZ', 'a comment that ends the file adds no paragrap
 eq(rest('A\n'), 'A\nZ', 'nor does the line break that ends it');
 eq(rest('A\n\n'), 'A\n\nZ', 'one that is in the file stays');
 eq(flatten(v({ 'main.tex': '\\input{a} Z', 'a.tex': 'A % why' }), 'main.tex'), 'A % why\n Z', 'text after the \\input is not swallowed');
+
+// what is switched off goes before latexdiff compares
+const off = (t, conditionals = []) => withoutSwitchedOff(t, new Set(['mycode']), new Set(conditionals));
+eq(off('A\n\\iffalse\nB\n\\fi\nC'), 'A\nC', 'a switched-off block');
+eq(off('A\n  \\iffalse % old\n\\ifnum1=1 x\\else y\\fi\n\\ifdraft z\\fi\n\\fi\nC', ['ifdraft']), 'A\nC', 'conditionals inside close themselves');
+for (const [what, t] of [
+  ['an \\else', 'A\n\\iffalse\nB\n\\else\nC\n\\fi\nD'],
+  ['a conditional nobody declared', 'A\n\\iffalse\n\\ifstrange\n\\fi\nB\n\\fi\nC'],
+  ['text on the line of the \\fi', 'A\n\\iffalse\nB\n\\fi C'],
+  ['no end', 'A\n\\iffalse\nB'],
+  ['a commented-out start', 'A\n% \\iffalse\nB\n\\fi\nC'],
+  ['a verbatim environment', '\\begin{verbatim}\n\\iffalse\nB\n\\fi\n\\end{verbatim}'],
+  ['a verbatim environment of the project', '\\begin{mycode}\n\\iffalse\nB\n\\fi\n\\end{mycode}'],
+]) eq(off(t), t, `${what}: stays as written`);
+
+// a citation that was removed keeps its reference
+const refs = (now, before) => Object.fromEntries(Object.entries(withEarlierReferences(v(now), v(before))).map(([k, b]) => [k, b.toString()]));
+const old = '@string{jic = {Invented Ceramics}}\n@comment{@book{no, title={x}}}\n@article{Brandt, title={{A} b}, journal=jic}\n@book{okafor, title={Old}}\n';
+eq(refs({ 'refs.bib': '@book{Okafor, title={New}}\n' }, { 'refs.bib': old }),
+  { 'refs.bib': '@book{Okafor, title={New}}\n\n@string{jic = {Invented Ceramics}}\n@article{Brandt, title={{A} b}, journal=jic}\n' }, 'the missing entry and its @string are added, the current entry stays');
+eq(refs({ 'b.bib': '@book{x, title={X}}\n' }, { 'a.bib': '@book{y, title={Y}}\n' }), { 'b.bib': '@book{x, title={X}}\n\n@book{y, title={Y}}\n' }, 'a renamed .bib');
+eq(refs({ 'refs.bib': '@book{okafor, title={New}}' }, { 'refs.bib': '@book{okafor, title={Old}}' }), {}, 'nothing missing: nothing written');
+eq(refs({ 'refs.bib': '' }, { 'refs.bib': '@book{open, title={x}\n' }), {}, 'an entry that never closes is left out');
 console.log('changes-flatten: ok');

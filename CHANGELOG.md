@@ -118,6 +118,19 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   what follows, and `\endinput` on a line of its own, outside conditionals and
   verbatim text, ends that file instead of the document. Text right after an
   included file no longer starts a new paragraph.
+- Typeset changes since a version marks revised tables: when a paper loads
+  `graphicx`, a changed rule (`\hline` to `\toprule`), a new row that starts
+  with `\multicolumn` or a deleted last row gave a TeX error and a broken table.
+  A deleted row now keeps its cells instead of running into the next one.
+- Typeset changes since a version prints the reference of a citation you
+  removed, also when its entry is gone from the `.bib`; it read `[?]`. The entry
+  stands in the marked-up PDF's reference list, not in your paper.
+- Typeset changes since a version strikes out a paragraph that was switched off
+  with `\iffalse`; it was missing without a mark. A new `\url` with a `%` in it
+  no longer stops the PDF.
+- A mistake in a `.bib` of a biblatex paper names that file and its line in the
+  Problems panel, and a click opens it. Biber reports it in a temporary copy
+  with a name nobody can recognise, and that is what the message showed.
 - Download for submission removes a `\todo` that the paper or its own style
   file defines together with what it is given, such as `\todo{who}{what}`:
   until now it took only the first part, and the note itself was printed in

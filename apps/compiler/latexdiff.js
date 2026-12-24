@@ -15,6 +15,11 @@
  * some options, and the project's bytes are taken as UTF-8 either way. The
  * request picks only the two styles below; no option of latexdiff's own
  * reaches its command line.
+ *
+ * In a table, a rule or a \multicolumn has to be the first thing after a row
+ * or column ends. latexdiff puts its begin and end markers there, and with
+ * graphicx loaded those run an assignment, which opens the cell: "Misplaced
+ * \noalign". Deleted rows run into the next one. repairTables corrects both.
  */
 const { spawn } = require('child_process');
 const fs = require('fs');
@@ -37,6 +42,88 @@ const DELETED = {
 };
 const MARKER = '%DIF PREAMBLE EXTENSION ADDED BY LATEXDIFF';
 
+const RULE = 'hline|hhline|cline|firsthline|lasthline|Xhline|Xcline|hdashline|cdashline|toprule|midrule|bottomrule|cmidrule|specialrule|addlinespace|morecmidrules';
+/** What must open a table's row or cell; what comes before it there may only expand to nothing. */
+const OPENS_CELL = new RegExp(String.raw`\\(?:${RULE}|multicolumn|noalign|omit|rowcolor|arrayrulecolor|endhead|endfirsthead|endfoot|endlastfoot)(?![A-Za-z@])`, 'y');
+const MARK = String.raw`\\DIF(?:add|del)(?:begin|end)(?:FL)?(?![A-Za-z@])`;
+const MARKERS = new RegExp(String.raw`${MARK}(?:\s+|%DIF[^\n]*\n|${MARK})*`, 'g');
+/** One rule with its arguments and the blanks after it, at the start of a text. */
+const ONE_RULE = new RegExp(String.raw`^\\(?:${RULE})(?![A-Za-z@])(?:\([^()\n]*\)|\[[^\]\n]*\]|\{[^{}\n]*\})*\s*`);
+/** Code that ends where a table's row starts: after a row's end, or after a rule. */
+const AT_ROW_START = new RegExp(String.raw`(?:\\\\\*?(?:\[[^\]\n]*\])?|\\tabularnewline|\\(?:${RULE})(?![A-Za-z@])(?:\([^()\n]*\)|\[[^\]\n]*\]|\{[^{}\n]*\})*)$`);
+const DELETED_BLOCK = /\\DIFdelbegin(FL)?(?![A-Za-z@])((?:(?!\\DIFnomark)[^])*?)\\DIFdelend(?:FL)?(?![A-Za-z@])/g;
+const TABLE = /(\\begin\{(tabular\*?|tabularx|longtable|array)\}\s*(?:\[[^\]\n]*\]\s*)?(?:\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})+)((?:(?!\\begin\{(?:tabular\*?|tabularx|longtable|array)\})[^])*?)(\\end\{\2\})/g;
+
+/** A deleted source line latexdiff kept as a comment: only its row and column ends. */
+const cellEnds = (source) => (source.match(/\\\\|\\[A-Za-z@]+|\\[^]|&/g) || []).filter((t) => t === '&' || t === '\\\\');
+const columnEnds = (code) => code.split(/\\\\|\\tabularnewline/).map((row) => cellEnds(row).length);
+const withoutComments = (code) => code.replace(/(?<!\\)((?:\\\\)*)%[^\n]*\n?/g, '$1');
+
+/** Whether a row starts right after `code`, the table's text so far. */
+function atRowStart(code) {
+  const tail = code.length > 4000 ? code.slice(code.indexOf('\n', code.length - 4000) + 1) : code;
+  const end = withoutComments(tail).replace(new RegExp(`${MARK}|\\\\DIFnomark`, 'g'), '').trimEnd();
+  return end ? AT_ROW_START.test(end) : tail.length === code.length;
+}
+
+/**
+ * Deleted rows of a table. latexdiff keeps their words and comments their &
+ * and \\ out, so all of them land in the first cell of the next row, and a
+ * rule after them is no longer at a row's start. A block that is whole rows
+ * gets its cells back, as long as the table has that many columns; with
+ * deletions hidden it may only expand to nothing. When the block is only the
+ * start of a row, a rule after it goes in front of it.
+ */
+function deletedRows(body, hidden) {
+  const columns = Math.max(...columnEnds(withoutComments(body.replace(DELETED_BLOCK, ''))));
+  return body.replace(DELETED_BLOCK, (block, fl = '', inner, at) => {
+    if (!atRowStart(body.slice(0, at))) return block;
+    const gone = [...inner.matchAll(/%DIFDELCMD < ([^\n]*)/g)].map((m) => m[1].replace(/%%%\s*$/, '')).join('\n');
+    let last = gone.trimEnd();
+    for (let m; (m = new RegExp(String.raw`(?:^|\s)\\(?:${RULE})(?![A-Za-z@])[^\n&]*$`).exec(last)) && !/\\\\/.test(m[0]);) last = last.slice(0, m.index).trimEnd();
+    if (!AT_ROW_START.test(last) || !last.includes('\\\\') || Math.max(...columnEnds(gone)) > columns) return block;
+    const picture = inner.includes('\\includegraphics');
+    if (hidden) return picture ? block : block.replace(/\\DIFdelbegin(?:FL)?/, '\\DIFnomark');
+    const rows = inner.replace(/%DIFDELCMD < ([^\n]*)/g, (line, source) => cellEnds(source.replace(/%%%\s*$/, ''))
+      .map((t) => (t === '&' && picture ? `&\\DIFdelbegin${fl} ` : t)).join('') + '%');
+    return `\\DIFdelbegin${fl}${rows}\\DIFnomark`;
+  });
+}
+
+/** Rules that follow the deleted start of a row, moved in front of it. */
+function rulesFirst(body) {
+  const after = new RegExp(String.raw`^((?:\s+|%DIF[^\n]*\n|${MARK})*)`);
+  let out = '';
+  let rest = body;
+  for (let m; (m = new RegExp(DELETED_BLOCK.source).exec(rest));) {
+    out += rest.slice(0, m.index);
+    rest = rest.slice(m.index + m[0].length);
+    const words = withoutComments(m[2]).trim();
+    const gap = after.exec(rest)[1];
+    let rules = '';
+    let tail = rest.slice(gap.length);
+    if (words && !AT_ROW_START.test(words) && atRowStart(out)) {
+      for (let r; (r = ONE_RULE.exec(tail)); tail = tail.slice(r[0].length)) rules += r[0];
+    }
+    if (rules) { out += `${rules.trimEnd()}\n`; rest = gap + tail; }
+    out += m[0];
+  }
+  return out + rest;
+}
+
+/** latexdiff's answer with its tables put right: deletedRows, rulesFirst, and no marker that runs before a rule or a \multicolumn. */
+function repairTables(text, hidden) {
+  const from = text.indexOf('\\begin{document}');
+  if (from < 0) return text;
+  const tables = text.slice(from).replace(TABLE, (all, begin, _env, body, end) => begin + rulesFirst(deletedRows(body, hidden)) + end);
+  return text.slice(0, from) + tables.replace(MARKERS, (run, at, body) => {
+    OPENS_CELL.lastIndex = at + run.length;
+    if (!OPENS_CELL.test(body)) return run;
+    // comment lines hold deleted source, markers included: only code lines change
+    return run.replace(new RegExp(String.raw`%DIF[^\n]*|${MARK}`, 'g'), (m) => (m[0] === '%' ? m : '\\DIFnomark'));
+  });
+}
+
 let running = 0;
 
 /** The style lines go right after latexdiff's own marker, before its definitions. */
@@ -44,9 +131,9 @@ function applyStyle(text, added = 'underline', deleted = 'struck') {
   const at = text.indexOf(MARKER);
   if (at < 0) return null;
   const end = text.indexOf('\n', at);
-  const lines = ['\\RequirePackage[normalem]{ulem}', '\\RequirePackage{color}', ADDED[added], DELETED[deleted]]
+  const lines = ['\\RequirePackage[normalem]{ulem}', '\\RequirePackage{color}', '\\providecommand{\\DIFnomark}{}', ADDED[added], DELETED[deleted]]
     .map((l) => l.split('\n').map((x) => `${x} %DIF PREAMBLE`).join('\n'));
-  return `${text.slice(0, end + 1)}${lines.join('\n')}\n${text.slice(end + 1)}`;
+  return repairTables(`${text.slice(0, end + 1)}${lines.join('\n')}\n${text.slice(end + 1)}`, deleted === 'hidden');
 }
 
 /** A path inside dir, or null. */
@@ -111,4 +198,4 @@ async function diff(body, projectRoot) {
   }
 }
 
-module.exports = { diff, applyStyle, inside, firstComplaint };
+module.exports = { diff, applyStyle, repairTables, inside, firstComplaint };

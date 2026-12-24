@@ -68,8 +68,25 @@ console.log('biblog tests passed');
 // biber reads a re-encoded temp copy named after the .bib; the row must point
 // at the .bib and its line, never be left for the root file to absorb.
 eq(parseBibLog('[62] Utils.pm:410> WARN - BibTeX subsystem: /tmp/biber_tmp_abcd/references.bib_1234.utf8, line 16, warning: undefined macro "June"'), [
-  { type: 'warning', file: 'references.bib', line: 16, message: 'Biber: BibTeX subsystem: /tmp/biber_tmp_abcd/references.bib_1234.utf8, line 16, warning: undefined macro "June"' },
-], 'a located biber warning carries the .bib name and line');
+  { type: 'warning', file: 'references.bib', line: 16, message: 'Biber: warning: undefined macro "June"' },
+], 'a located biber warning carries the .bib name and line, not the name of the copy');
+// biber 2.21 names the copy after the MD5 of the .bib's name without its folder
+eq(parseBibLog([
+  "[129] Biber.pm:4678> INFO - Looking for bibtex file 'bib/one.bib' for section 0",
+  "[149] Biber.pm:4678> INFO - Looking for bibtex file 'two.bib' for section 0",
+  '[156] Utils.pm:479> ERROR - BibTeX subsystem: /tmp/biber_tmp_G6Mi/eed275cc83305efaff2f36e519d46ebd_64150.utf8, line 2, syntax error: found "title", expected end of entry ("}" or ")") (skipping to next "@")',
+  '[157] Utils.pm:479> ERROR - BibTeX subsystem: /tmp/biber_tmp_G6Mi/36c356e3a61e93dbbf58df40dbdb6326_64150.utf8, line 7, syntax error: found "year", expected ","',
+].join('\n')), [
+  { type: 'error', file: 'two.bib', line: 2, message: 'Biber: syntax error: found "title", expected end of entry ("}" or ")") (skipping to next "@")' },
+  { type: 'error', file: 'bib/one.bib', line: 7, message: 'Biber: syntax error: found "year", expected ","' },
+], 'a broken entry names its .bib and line');
+eq(parseBibLog([
+  "INFO - Looking for bibtex file 'a/two.bib' for section 0",
+  "INFO - Looking for bibtex file 'b/two.bib' for section 0",
+  'ERROR - BibTeX subsystem: /tmp/biber_tmp_G6Mi/eed275cc83305efaff2f36e519d46ebd_64150.utf8, line 2, syntax error: found "title", expected ","',
+].join('\n')), [
+  { type: 'error', line: null, message: 'Biber: a/two.bib or b/two.bib, line 2, syntax error: found "title", expected ","' },
+], 'two .bib files of one name: both are named, neither is linked');
 eq(parseBibLog("[70] Biber.pm:4300> WARN - I didn't find a database entry for 'invented_key' (section 0)")[0].file, undefined, 'an unlocated biber warning names no file');
 
 // ---- the source line and the offending token ----

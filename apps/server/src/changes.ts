@@ -9,7 +9,7 @@ import { branchArchive } from './archive.js';
 import { unzip } from './unzip.js';
 import { guessRoot } from './root.js';
 import { CompilerUnavailableError } from './compile.js';
-import { endInputLine, projectTex } from './texclean.js';
+import { conditionalKind, endInputLine, projectTex } from './texclean.js';
 
 /**
  * "Typeset changes since this version" (#544): a PDF of the branch as it is
@@ -125,12 +125,104 @@ export function flatten(files: Record<string, Buffer>, root: string, maxDepth = 
   return expand(root, [root]);
 }
 
+/**
+ * `text` without its \iffalse … \fi blocks that start and end on lines of
+ * their own. latexdiff compares words: around a paragraph that was switched
+ * off since, it marks the \iffalse as new and the paragraph as unchanged, so
+ * the PDF loses the paragraph without a mark. A block with an \else, and one
+ * whose end is not certain (a conditional nobody declared), stays.
+ */
+export function withoutSwitchedOff(text: string, verbatimEnvs: ReadonlySet<string>, conditionals: ReadonlySet<string>): string {
+  const lines = text.split('\n');
+  const envs = new Set([...verbatimEnvs, 'verbatim', 'verbatim*', 'Verbatim', 'lstlisting', 'minted', 'alltt', 'comment', 'filecontents', 'filecontents*']);
+  const out: string[] = [];
+  let verbatim: string | null = null;
+  let from = -1; // where the open block starts in `out`
+  let depth = 0;
+  for (const line of lines) {
+    out.push(line);
+    const code = line.replace(/(^|[^\\])((?:\\\\)*)%.*$/, '$1$2');
+    if (from < 0) {
+      if (verbatim !== null) { if (line.includes(`\\end{${verbatim}}`)) verbatim = null; continue; }
+      const begin = [...code.matchAll(/\\begin\s*\{([^}]*)\}/g)].map((m) => m[1]).find((e) => envs.has(e));
+      if (begin !== undefined) { if (!code.includes(`\\end{${begin}}`)) verbatim = begin; continue; }
+      if (/^\s*\\iffalse\s*$/.test(code)) { from = out.length - 1; depth = 1; }
+      continue;
+    }
+    for (const m of code.matchAll(/\\(if[A-Za-z@]*|else|fi)(?![A-Za-z@])/g)) {
+      if (m[1] === 'fi') depth--;
+      else if (m[1] === 'else' ? depth === 1 : conditionalKind(m[1], conditionals) === 'unknown') { from = -1; break; }
+      else if (m[1] !== 'else' && conditionalKind(m[1], conditionals) === 'yes') depth++;
+      if (depth === 0) {
+        if (/^\s*\\fi\s*$/.test(code)) out.length = from;
+        from = -1;
+        break;
+      }
+    }
+  }
+  return out.join('\n');
+}
+
+/** The @string definitions and entries of a .bib file, as written; one whose braces never close ends the list. */
+function bibBlocks(source: string): Array<{ kind: 'string' | 'entry'; name: string; text: string }> {
+  const out: Array<{ kind: 'string' | 'entry'; name: string; text: string }> = [];
+  const re = /@([a-zA-Z]+)\s*\{\s*([^\s,={}"]*)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(source))) {
+    let depth = 0;
+    let i = source.indexOf('{', m.index);
+    for (; i < source.length; i++) {
+      if (source[i] === '{') depth++;
+      else if (source[i] === '}' && --depth === 0) break;
+    }
+    if (depth > 0) break;
+    re.lastIndex = i + 1;
+    const type = m[1].toLowerCase();
+    if (type === 'comment' || type === 'preamble' || !m[2]) continue;
+    out.push({ kind: type === 'string' ? 'string' : 'entry', name: m[2].toLowerCase(), text: source.slice(m.index, i + 1) });
+  }
+  return out;
+}
+
+/**
+ * The .bib files of the current version with the entries only the earlier
+ * one had added at the end: a citation that was removed is still printed,
+ * struck out, and without its entry it would read [?]. Entries both have are
+ * the current ones. A .bib that is gone gives its entries to the only one
+ * there is now.
+ */
+export function withEarlierReferences(current: Record<string, Buffer>, earlier: Record<string, Buffer>): Record<string, Buffer> {
+  const bibs = (files: Record<string, Buffer>) => Object.keys(files).filter((f) => /\.bib$/i.test(f)).sort();
+  const now = bibs(current);
+  const have = new Set(now.flatMap((f) => bibBlocks(current[f].toString('latin1'))).map((b) => `${b.kind} ${b.name}`));
+  const out: Record<string, Buffer> = {};
+  for (const f of bibs(earlier)) {
+    const to = current[f] ? f : now.length === 1 ? now[0] : null;
+    if (!to || current[f]?.equals(earlier[f])) continue;
+    const add = bibBlocks(earlier[f].toString('latin1')).filter((b) => !have.has(`${b.kind} ${b.name}`));
+    if (!add.some((b) => b.kind === 'entry')) continue;
+    for (const b of add) have.add(`${b.kind} ${b.name}`);
+    out[to] = Buffer.concat([out[to] ?? current[to], Buffer.from(`\n${add.map((b) => b.text).join('\n')}\n`, 'latin1')]);
+  }
+  return out;
+}
+
 /** A name beside the main file that the project does not use. */
 export function markedName(base: string, taken: (name: string) => boolean): string {
   for (let i = 0; ; i++) {
     const name = `${base}-changes${i ? `-${i}` : ''}.tex`;
     if (!taken(name)) return name;
   }
+}
+
+/** Stands for the % of a URL while latexdiff, which takes every % for a comment, compares. */
+const URL_PERCENT = 'zzAldinePercentzz';
+const hideUrlPercents = (text: string) => text.replace(/\\(?:url|href|nolinkurl|path)\s*\{[^{}\n]*\}/g, (m) => m.replace(/(?<!\\)%/g, URL_PERCENT));
+
+/** The flattened main document without what is switched off, as latexdiff gets it. */
+function visible(files: Record<string, Buffer>, root: string): string {
+  const { verbatimEnvs, conditionals } = projectTex(Object.keys(files).filter((f) => /\.(tex|sty|cls)$/i.test(f)).map((f) => files[f].toString('latin1')), { notes: false });
+  return hideUrlPercents(withoutSwitchedOff(flatten(files, root), verbatimEnvs, conditionals));
 }
 
 async function buildChanges(projectId: string, branch: string, since: string, opts: ChangesOptions, jobId: string, author: gitops.CommitAuthor | undefined, progress: (s: string) => void): Promise<{ rel: string; typesetError: string | null }> {
@@ -152,8 +244,11 @@ async function buildChanges(projectId: string, branch: string, since: string, op
   const work = path.join(workRoot(), crypto.randomBytes(8).toString('hex'));
   try {
     // The current files win; one only the earlier version has is there for a deleted figure.
-    writeTree(path.join(work, 'new'), { ...earlier, ...current });
-    writeTree(path.join(work, 'flat'), { 'old.tex': Buffer.from(flatten(earlier, root)), 'new.tex': Buffer.from(flatten(current, root)) });
+    // \nocite{*} lists every entry of the .bib: one that is gone would come back into the list.
+    const flat = { old: visible(earlier, root), new: visible(current, root) };
+    const references = /\\nocite\s*\{\s*\*\s*\}/.test(flat.new) ? {} : withEarlierReferences(current, earlier);
+    writeTree(path.join(work, 'new'), { ...earlier, ...current, ...references });
+    writeTree(path.join(work, 'flat'), { 'old.tex': Buffer.from(flat.old), 'new.tex': Buffer.from(flat.new) });
 
     progress('Comparing the two versions');
     const d = await post('/latexdiff', {
@@ -170,6 +265,10 @@ async function buildChanges(projectId: string, branch: string, since: string, op
       if (d.reason === 'busy') throw new ChangesError('The typesetting service is comparing other documents right now. Try again in a minute.');
       throw new ChangesError(`latexdiff could not compare the two versions${d.error ? ` (${d.error})` : ''}.`);
     }
+
+    const markedAbs = path.join(work, 'new', marked);
+    const markedText = fs.readFileSync(markedAbs, 'utf8');
+    if (markedText.includes(URL_PERCENT)) fs.writeFileSync(markedAbs, markedText.replaceAll(URL_PERCENT, '%'));
 
     progress('Typesetting the marked-up version');
     const c = await post('/compile', { projectDir: path.relative(config.dataDir, path.join(work, 'new')), rootFile: marked, ephemeral: true, ...(meta.engine ? { engine: meta.engine } : {}) });

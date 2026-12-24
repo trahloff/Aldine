@@ -37,6 +37,28 @@ const plain = applyStyle(doc);
 check(plain.includes('\\uwave{#1}') && plain.includes('\\sout{#1}'), 'the default is a wavy underline and strikeout');
 eq(applyStyle('\\documentclass{article}\n\\begin{document}\n'), null, 'no latexdiff preamble marker: refused');
 
+// --- tables ----------------------------------------------------------------
+// As latexdiff 1.4 writes them. What stands before a rule or a \multicolumn
+// may only expand to nothing; the marker macros do more once graphicx is loaded.
+const body = (rows, deleted) => {
+  const out = applyStyle(`\\documentclass{article}\n%DIF PREAMBLE EXTENSION ADDED BY LATEXDIFF\n\\begin{document}\n\\begin{tabular}{lrr}\n${rows}\n\\end{tabular}\n\\end{document}\n`, 'underline', deleted);
+  return out.slice(out.indexOf('\\begin{tabular}{lrr}\n') + 21, out.indexOf('\n\\end{tabular}'));
+};
+const code = (tex) => tex.replace(/%.*\n/g, '').replace(/\s+/g, ' ').trim();
+eq(code(body('\\DIFdelbeginFL %DIFDELCMD < \\hline\n%DIFDELCMD < %%%\n\\DIFdelendFL \\DIFaddbeginFL \\toprule\n\\DIFaddendFL Batch & a & b \\\\')),
+  '\\DIFnomark \\DIFnomark \\DIFnomark \\toprule \\DIFaddendFL Batch & a & b \\\\', 'a changed rule: no marker before it');
+eq(code(body('\\DIFaddbegin \\multicolumn{3}{c}{\\DIFadd{Top}} \\\\\n\\DIFaddend A & 1 & 2 \\\\')),
+  '\\DIFnomark \\multicolumn{3}{c}{\\DIFadd{Top}} \\\\ \\DIFaddend A & 1 & 2 \\\\', 'an added \\multicolumn row, outside a float');
+const lastRow = 'Red & 1 & 2 \\\\\n\\DIFdelbeginFL %DIFDELCMD < \\midrule\n%DIFDELCMD < %%%\n\\DIFdelFL{Total }%DIFDELCMD < & %%%\n\\DIFdelFL{7 }%DIFDELCMD < & %%%\n\\DIFdelFL{9 }%DIFDELCMD < \\\\\n%DIFDELCMD < %%%\n\\DIFdelendFL \\bottomrule';
+eq(code(body(lastRow)), 'Red & 1 & 2 \\\\ \\DIFdelbeginFL \\DIFdelFL{Total }&\\DIFdelFL{7 }&\\DIFdelFL{9 }\\\\\\DIFnomark \\bottomrule', 'a deleted row has its cells and its end');
+eq(code(body(lastRow, 'hidden')), 'Red & 1 & 2 \\\\ \\DIFnomark \\DIFdelFL{Total }\\DIFdelFL{7 }\\DIFdelFL{9 }\\DIFnomark \\bottomrule', 'hidden, it expands to nothing');
+const wide = lastRow.replace('Red & 1 & 2', 'Red & 1');
+check(!code(body(wide)).includes('&\\DIFdelFL'), 'a deleted row wider than the table now is keeps its cells out');
+eq(code(body('\\DIFdelbegin %DIFDELCMD < \\hline\n%DIFDELCMD < %%%\n\\DIFdel{Red }\\DIFdelend \\DIFaddbegin \\toprule\n\\DIFadd{Blue }\\DIFaddend & 1 & 2 \\\\')),
+  '\\toprule \\DIFdelbegin \\DIFdel{Red }\\DIFdelend \\DIFaddbegin \\DIFadd{Blue }\\DIFaddend & 1 & 2 \\\\', 'a rule after the deleted start of a row goes in front of it');
+const cell = 'Red & \\DIFdelbeginFL \\DIFdelFL{1 }\\DIFdelendFL \\DIFaddbeginFL \\DIFaddFL{3 }\\DIFaddendFL & 2 \\\\\n\\bottomrule';
+eq(body(cell), cell, 'a changed cell stays as latexdiff wrote it');
+
 // --- paths ----------------------------------------------------------------
 const dir = '/data/w';
 eq(inside(dir, 'old/main.tex'), '/data/w/old/main.tex', 'a path inside');
