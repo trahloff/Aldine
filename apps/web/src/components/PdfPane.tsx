@@ -7,6 +7,7 @@ import { findCount, findMatches, findPattern, pageText, type Match, type PageTex
 import { bindSelection, markHits, linesOf, passageOf, unbindSelection, type TextSpans } from '../util/pdfText';
 import type { Passage } from '../util/pdfPassage';
 import { clampZoom, PDF_ZOOM_RANGE, PDF_ZOOM_STEPS, wheelZoom } from '../util/filePreview';
+import { usePdfFrame } from '../pdfFrame';
 import { outputFileName } from '../util/outputFiles';
 import PdfFindBar from './PdfFindBar';
 import PdfOutline, { type PdfOutlineItem } from './PdfOutline';
@@ -52,8 +53,9 @@ export interface PdfFit { scale: number; page: number }
  *  document of landscape pages only (slides) may grow until a page fills the
  *  pane's height. */
 const FIT_MAX = 880;
-/** The pages' inset in the pane, each side (.pdf-pane__inner's padding). */
-const PAGE_INSET = 24;
+/** The pages' inset in the pane, each side, when the margin around them is on
+ *  (.pdf-pane__inner's padding under data-pdf-frame); 0 when it is off. */
+const FRAME_INSET = 24;
 
 interface Props {
   pdfUrl: string | null;
@@ -846,6 +848,7 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
   // emits a resize event per frame. widthTick is purely the layout trigger;
   // the layout reads the live width itself.
   const [widthTick, setWidthTick] = useState(0);
+  const inset = usePdfFrame() ? FRAME_INSET : 0;
   const [refitTick, setRefitTick] = useState(0);
   useEffect(() => {
     const el = scrollRef.current;
@@ -979,12 +982,12 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
     const first = doc.views[0];
     // only a document of landscape pages (slides): one portrait page among them keeps the measure
     const landscape = doc.views.length > 0 && doc.views.every((v) => v.width > v.height);
-    const cap = landscape ? Math.max(FIT_MAX, (scroller.clientHeight - 2 * PAGE_INSET) * first.width / first.height) : FIT_MAX;
-    const fit = Math.min(cap, Math.max(320, scroller.clientWidth - 2 * PAGE_INSET));
+    const cap = landscape ? Math.max(FIT_MAX, (scroller.clientHeight - 2 * inset) * first.width / first.height) : FIT_MAX;
+    const fit = Math.min(cap, Math.max(320, scroller.clientWidth - 2 * inset));
     const width = fit * layoutZoom;
     if (first) {
       const fitHeight = fit * first.height / first.width;
-      onFitRef.current?.({ scale: fit / (first.width * 96 / 72), page: Math.max(0.1, (scroller.clientHeight - 2 * PAGE_INSET) / fitHeight) });
+      onFitRef.current?.({ scale: fit / (first.width * 96 / 72), page: Math.max(0.1, (scroller.clientHeight - 2 * inset) / fitHeight) });
     }
     const layout = createLayout(doc, width, layoutZoom, map, markPage);
     const spotNow = () => {
@@ -1033,7 +1036,7 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
       }
     })();
     return () => { if (shown.current !== layout) layout.stop(); };
-  }, [doc, layoutZoom, widthTick, refitTick, measurePage, collect, empty, markPage]);
+  }, [doc, layoutZoom, widthTick, refitTick, inset, measurePage, collect, empty, markPage]);
 
   // Typesetting an unchanged document again keeps its PDF link: the new run
   // is the moment to retry the one that would not open, once a run, so a
