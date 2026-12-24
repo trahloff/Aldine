@@ -456,6 +456,8 @@ test('typing right after picking a name goes on behind it: in a new comment, a r
     await page.mouse.dblclick(line.x + 30, line.y + line.height / 2);
     await page.getByTestId('add-comment').click();
     await expect(page.getByTestId('comment-body')).toBeFocused();
+    // a dialog moves up when a toast above it goes, and the name with it from under the pointer
+    await expect(page.locator('.toast')).toHaveCount(0);
     await picks(page.getByTestId('comment-body'));
   } finally {
     await page.request.delete(`/api/projects/${proj.id}`);
