@@ -90,11 +90,12 @@ test('a co-author\'s comment without a mention shows on Home, leads to it, and g
       await shot(page, `home-${theme}`);
       for (const width of [390, 320]) {
         await page.setViewportSize({ width, height: 800 });
+        // the toolbar takes its phone form a moment after the resize
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
         const card = (await page.getByTestId(`project-card-${id}`).boundingBox())!;
         const line = (await news.boundingBox())!;
         expect(line.x).toBeGreaterThanOrEqual(card.x - 0.5);
         expect(line.x + line.width).toBeLessThanOrEqual(card.x + card.width + 0.5);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
         await shot(page, `home-${theme}-${width}`);
       }
       await page.setViewportSize({ width: 1440, height: 900 });
