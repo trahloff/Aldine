@@ -3,9 +3,9 @@ import * as gitops from './gitops.js';
 import { activitySnapshot, noteEdit } from './activity.js';
 import { db } from './db/index.js';
 import { scheduleAutopush } from './autopush.js';
-import { openProjects, protectedProjects, signalAgentWrite, signalCommitted, signalRemoteChanged } from './collab.js';
+import { autosavePending, openProjects, protectedProjects, signalAgentWrite, signalCommitted, signalRemoteChanged } from './collab.js';
 import { pullIntoEditors } from './pull.js';
-import { explainSyncFailure, isLinked, linkedRemote } from './remotesync.js';
+import { explainSyncFailure, isLinked, unattendedRemote } from './remotesync.js';
 import { storageRefusal } from './storage.js';
 import { plainFailure } from './sync-errors.js';
 
@@ -318,12 +318,11 @@ async function attempt(id: string, s: State, pause: Pause, unasked: boolean): Pr
   };
   const meta = await wanted();
   if (!meta) { s.paused = null; return false; }
-  // Nobody clicked, so nobody's own token: the project's, else that of the person who linked it, as autopush does.
-  const l = await linkedRemote(meta, store.remoteLink(meta)!.connectedBy ?? '');
+  const l = await unattendedRemote(meta);
   if (!isLinked(l)) {
     s.failures += 1;
     s.stopped = true;
-    return pause('failed', 'The account that linked this project can no longer pull it. Add a token for this project in Git access.', 'no-connection');
+    return pause('failed', l.error, l.code ?? 'unknown');
   }
   const { label } = l.provider;
   let now: Awaited<ReturnType<typeof gitops.pollRemote>>;
@@ -354,6 +353,11 @@ async function attempt(id: string, s: State, pause: Pause, unasked: boolean): Pr
   if (!now.behind) { s.tip = now.tip; return true; }
   const heads = `${now.head}:${now.tip}`;
   if (s.conflict === heads) return false;
+  // Committed here, those edits would miss the autopush that follows an autosave.
+  const deferred = () => unasked && autosavePending(id, 'main');
+  if (deferred()) return false;
+  // What nobody is there to see leaves the server with the next person's commit.
+  const push = () => !unasked || openProjects('main').has(id);
   const full = await storageRefusal(meta.ownerId, undefined, 0, 'pull');
   if (full) return pause('failed', full.error, 'storage');
 
@@ -363,9 +367,10 @@ async function attempt(id: string, s: State, pause: Pause, unasked: boolean): Pr
     url: l.url,
     tip: now.tip,
     commit: meta.manualCommits === true ? false : {},
+    push,
     still: async () => {
       const m = await wanted();
-      return !!m && !stopped && store.remoteLink(m)!.remoteBranch === l.remoteBranch && (m.manualCommits === true) === (meta.manualCommits === true);
+      return !!m && !stopped && !deferred() && store.remoteLink(m)!.remoteBranch === l.remoteBranch && (m.manualCommits === true) === (meta.manualCommits === true);
     },
   }); }
   catch (err) { return known(err); }
@@ -385,7 +390,7 @@ async function attempt(id: string, s: State, pause: Pause, unasked: boolean): Pr
     signalAgentWrite(id, 'main'); // nobody typed this, so nobody's tab typesets it by itself
     signalCommitted(id, 'main');
     signalRemoteChanged(id);
-    if (r.merged) scheduleAutopush(id);
+    if (r.merged && push()) scheduleAutopush(id);
   }
   return true;
 }

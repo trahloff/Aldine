@@ -104,6 +104,15 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   linked the project, the server stops asking, and the branch menu says why;
   assistants get the same from `sync_status`. Settings: `AUTOPULL_CLOSED_MS`
   (`0` turns it off), `AUTOPULL_CLOSED_DAYS`, `AUTOPULL_CLOSED_AT_ONCE`.
+- Autopull no longer uses the account of someone who has lost access to the
+  project: when the person who linked the repository was removed or their
+  account deleted, it pauses, also while people have the project open, and says
+  so in the branch menu and in `sync_status`. It goes on once the owner adds a
+  token for the project in **Git access**. A token stored on the project keeps
+  working as before.
+- A pull made while nobody has the project open never pushes. What it merged or
+  committed reaches the git host with the next commit someone makes, when
+  Autopush is on.
 - A pull the server is killed in is taken back at the next start and then done
   again. Half-written files could be saved to the history as an edit before.
 - An autosave no longer fails when someone's browser asks for the uncommitted

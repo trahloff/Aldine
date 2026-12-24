@@ -36,6 +36,8 @@ export interface PullOptions {
   commit: { message?: string; author?: gitops.CommitAuthor } | false;
   /** Asked once the repo lock is held: false when what the caller decided on no longer holds. */
   still?: () => Promise<boolean>;
+  /** Whether autopush may follow the commits made here; asked when they exist. Default: it may. */
+  push?: () => boolean;
 }
 
 /** Pulls git is moving files for right now, one file each, for finishPulls. In
@@ -96,7 +98,7 @@ export async function pullIntoEditors(id: string, o: PullOptions): Promise<PullR
         done.result = { kind: 'pulled', merged: plan.target !== tip };
         return plan.changed;
       });
-      if (done.committed) notifyCommitted(id, 'main');
+      if (done.committed) notifyCommitted(id, 'main', o.push?.() ?? true);
       if (done.result) return done.result;
       if (attempt === ATTEMPTS) throw new PlainError('Files of this project keep changing. Try again in a moment.');
     }

@@ -131,13 +131,16 @@ function deleteSnapshot(name: string): void {
 }
 
 /** Listeners told when an autosave commit actually landed (autopush hooks here). */
-const autoCommitListeners: Array<(projectId: string, branch: string) => void> = [];
-export function onAutoCommit(cb: (projectId: string, branch: string) => void): void { autoCommitListeners.push(cb); }
+const autoCommitListeners: Array<(projectId: string, branch: string, push: boolean) => void> = [];
+/** `push`: false for a commit autopush must not follow. */
+export function onAutoCommit(cb: (projectId: string, branch: string, push: boolean) => void): void { autoCommitListeners.push(cb); }
 /** An agent write committed on its own, outside the debounce: the same listeners must hear it. */
-export function notifyCommitted(projectId: string, branch: string): void { for (const cb of autoCommitListeners) cb(projectId, branch); }
+export function notifyCommitted(projectId: string, branch: string, push = true): void { for (const cb of autoCommitListeners) cb(projectId, branch, push); }
 
 /** Overridable so tests can exercise the debounced commit without 20 s waits. */
 const AUTOCOMMIT_DEBOUNCE_MS = Number(process.env.ALDINE_AUTOCOMMIT_MS || '') || 20_000;
+
+const autosaving = new Set<string>();
 
 /** Debounced auto-commit per project::branch after edits settle. One debounce
  *  window with mixed human and agent work must never co-mingle the two into
@@ -155,10 +158,14 @@ const scheduleAutoCommit = debouncePerKey<[]>(AUTOCOMMIT_DEBOUNCE_MS, (key) => {
   // A project or branch deleted inside the debounce window has nothing left
   // to commit; that is the ordinary end of a test or a trash action, not an error.
   if (!fs.existsSync(branchDir(projectId, branch))) return;
+  autosaving.add(key);
   autosave(projectId, branch)
-    .then((r) => { if (r && r.committed) for (const cb of autoCommitListeners) cb(projectId, branch); })
-    .catch((err) => console.error('[collab] autocommit failed', err.message));
+    .then((r) => { if (r && r.committed) notifyCommitted(projectId, branch); })
+    .catch((err) => console.error('[collab] autocommit failed', err.message))
+    .finally(() => autosaving.delete(key));
 });
+/** Edits of this branch wait for their own commit, which autopush follows. */
+export const autosavePending = (projectId: string, branch: string): boolean => scheduleAutoCommit.pending(`${projectId}::${branch}`) || autosaving.has(`${projectId}::${branch}`);
 
 /** Schedule the same debounced auto-commit for non-collab writes (REST file
  *  upload / rename / reference add, MCP tools) so working-tree changes reach

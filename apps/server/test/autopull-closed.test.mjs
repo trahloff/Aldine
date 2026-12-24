@@ -89,7 +89,7 @@ const { createMcpServer } = await import('../src/mcp/server.ts');
 const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
 const { InMemoryTransport } = await import('@modelcontextprotocol/sdk/inMemory.js');
 const Fastify = (await import('fastify')).default;
-collab.onAutoCommit((id, branch) => { if (branch === 'main') autopush.scheduleAutopush(id); });
+collab.onAutoCommit((id, branch, push) => { if (push && branch === 'main') autopush.scheduleAutopush(id); });
 
 const owner = await auth.register('owner@example.com', 'password123', 'Owner');
 const cookie = `${auth.COOKIE}=${await auth.createSession(owner.id)}`;
@@ -378,6 +378,97 @@ const timer2 = setInterval(() => autopull.closedTick(), 25);
   check(await until(() => autopull.autopullPause(q.id)?.code === 'no-connection'), 'the pause says nobody can pull');
   eq(asked, total, 'another member’s token is not borrowed');
   await done(p); await done(q);
+}
+
+// ---- who linked the repository no longer has access: their account is not used, nobody there or not ----
+{
+  let k = 0;
+  const member = async () => {
+    const u = await auth.register(`linker${++k}@example.com`, 'password123', 'Linker');
+    await db().setEmailPending(u.id, null);
+    await remotes.setConnection(u.id, 'github', { token: `linker-token-${k}`, login: 'linker' });
+    return { ...u, email: `linker${k}@example.com` };
+  };
+  const byMember = async (u) => {
+    const p = await linked({ 'main.tex': paper }, { share: { mode: 'private', collaborators: [u.email], links: [] } });
+    await store.updateMeta(p.id, (m) => ({ ...m, remote: { ...m.remote, connectedBy: u.id } }));
+    autopull.resetAutopull(p.id);
+    p.push({ 'main.tex': append('FIRST', 3) });
+    check(await until(() => p.disk('main.tex').includes('FIRST')), 'the account of a member who linked it is used');
+    return p;
+  };
+  const refusedFor = async (p, what) => {
+    p.push({ 'main.tex': append('SECOND', 9) });
+    check(await until(() => autopull.autopullPause(p.id)?.code === 'no-connection'), `${what}: it pauses`);
+    const ran = watch();
+    eq(await autopull.pullNow(p.id), false, `${what}: nor with someone there`);
+    await rounds();
+    eq(ran().filter((l) => / ls-remote | fetch /.test(l)), [], `${what}: the host is not asked`);
+    check(!p.disk('main.tex').includes('SECOND'), `${what}: nothing comes in`);
+  };
+
+  const gone = await member();
+  const p = await byMember(gone);
+  await store.updateMeta(p.id, (m) => ({ ...m, share: { ...m.share, collaborators: [] } }));
+  await refusedFor(p, 'removed from the project');
+  const said = /person who linked the repository no longer has access.*Git access/;
+  check(said.test((await tool('sync_status', { project: p.id })).autopullPaused?.reason), 'an assistant is told what to do');
+  const s = (await p.api('GET', 'remote/status')).json();
+  check(said.test(s.autopull.paused?.message) && s.autopull.paused.code === 'no-connection', 'and so is the branch menu');
+  await remotes.setProjectConnection(p.id, 'github', { token: 'project-token', login: 'paper-bot' });
+  autopull.resetAutopull(p.id); // as storing a token does
+  check(await until(() => p.disk('main.tex').includes('SECOND')), 'a token on the project brings the commits in');
+  eq(autopull.autopullPause(p.id), null, 'and the notice goes');
+  await done(p);
+
+  const del = await member();
+  const q = await byMember(del);
+  await auth.deleteAccount(del.id);
+  // a connection that outlived its account
+  await remotes.setConnection(del.id, 'github', { token: 'linker-token', login: 'linker' });
+  await refusedFor(q, 'account deleted');
+  await done(q);
+
+  const off = await member();
+  const o = await byMember(off);
+  await db().setDisabled(off.id, new Date().toISOString());
+  await refusedFor(o, 'account disabled');
+  await db().setDisabled(off.id, null);
+  autopull.resetAutopull(o.id);
+  check(await until(() => o.disk('main.tex').includes('SECOND')), 'enabled again, it goes on');
+  await done(o);
+}
+
+// ---- a pull with nobody there pushes nothing; a person's own edit is still pushed ----
+{
+  const p = await linked({ 'main.tex': paper, 'b.tex': paper }, { autopush: true });
+  const host = () => git(p.bare, 'rev-parse', 'main').trim();
+  fs.writeFileSync(path.join(p.work, 'b.tex'), append('WAITED', 2)(paper));
+  await gitops.commitAll(p.id, 'main', 'an earlier push failed');
+  fs.writeFileSync(path.join(p.work, 'b.tex'), append('LEFT', 6)(p.disk('b.tex'))); // as after a kill before the autosave
+  p.push({ 'main.tex': append('PUSHED', 12) });
+  const at = host();
+  check(await until(() => p.disk('main.tex').includes('PUSHED')), 'the pull comes');
+  check(git(p.work, 'log', '--format=%P', '-1', 'main').trim().split(' ').length === 2, 'as a merge');
+  await rounds();
+  eq([host(), autopush.autopushStats(p.id).pending], [at, false], 'neither its merge nor the edits it committed are pushed');
+  const a = await tab(p, 'main.tex'); a.type(0, 'TYPED '); await a.close();
+  check(await until(() => git(p.bare, 'show', 'main:main.tex').startsWith('TYPED')), 'the next edit someone makes is');
+  const all = git(p.bare, 'show', 'main:main.tex') + git(p.bare, 'show', 'main:b.tex');
+  eq(['TYPED', 'PUSHED', 'WAITED', 'LEFT'].map((m) => count(all, m)), [1, 1, 1, 1], 'with all that waited, once');
+
+  // an edit whose autosave is still to come is committed by it, not by the pull
+  collab.scheduleCommit(p.id, 'main');
+  check(collab.autosavePending(p.id, 'main'), 'an autosave is on its way');
+  p.push({ 'main.tex': append('LATER', 15) });
+  const keep = setInterval(() => collab.scheduleCommit(p.id, 'main'), 20);
+  fs.writeFileSync(path.join(p.work, 'b.tex'), append('LAST', 9)(p.disk('b.tex')));
+  await rounds();
+  check(!p.disk('main.tex').includes('LATER'), 'the pull lets it go first');
+  clearInterval(keep);
+  check(await until(() => git(p.bare, 'show', 'main:b.tex').includes('LAST')), 'so the edit is pushed');
+  check(await until(() => p.disk('main.tex').includes('LATER')), 'and the pull comes');
+  await done(p);
 }
 
 // ---- a host that is down is asked for one project, not for each ----

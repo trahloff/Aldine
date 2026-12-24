@@ -1,5 +1,7 @@
 import * as remotes from './remotes.js';
 import * as store from './store.js';
+import { getUser, pubFull } from './auth.js';
+import { isMember } from './authz.js';
 import { explainGitFailure } from './sync-errors.js';
 import type { RemoteConnection, RemoteProvider } from './remote-types.js';
 
@@ -22,8 +24,7 @@ export type NotLinked = { error: string; code?: string };
  * project's own token, the person's, the linker's, then the server's service
  * token. Membership is the caller's check (REST and MCP word it differently).
  */
-export async function linkedRemote(meta: store.ProjectMeta, userId: string): Promise<Linked | NotLinked> {
-  const link = store.remoteLink(meta);
+export async function linkedRemote(meta: store.ProjectMeta, userId: string, link = store.remoteLink(meta)): Promise<Linked | NotLinked> {
   if (!link) return { error: 'This project is not linked to a remote repository', code: 'not-linked' };
   const provider = remotes.getProvider(link.provider);
   if (!provider) return { error: `This project is linked to ${link.provider}, which is disabled on this server` };
@@ -35,6 +36,23 @@ export async function linkedRemote(meta: store.ProjectMeta, userId: string): Pro
   }
   const { conn, source } = resolved;
   return { meta, link, provider, conn, source, url: provider.tokenUrl(link.cloneUrl, conn.token, conn.login), remoteBranch: link.remoteBranch };
+}
+
+/**
+ * For a sync nobody asked for: the project's own token, else the account of
+ * whoever linked it, but only while that person is a member of the project,
+ * else the server's service token.
+ */
+export async function unattendedRemote(meta: store.ProjectMeta): Promise<Linked | NotLinked> {
+  const link = store.remoteLink(meta);
+  if (!link) return linkedRemote(meta, '');
+  const linker = link.connectedBy ? await getUser(link.connectedBy) : null;
+  const member = !link.connectedBy || isMember(meta, linker && await pubFull(linker));
+  const l = await linkedRemote(meta, '', member ? link : { ...link, connectedBy: undefined });
+  if (isLinked(l) || l.code !== 'no-connection') return l;
+  return { code: l.code, error: member
+    ? 'The account that linked this project can no longer pull it. Add a token for this project in Git access.'
+    : 'The person who linked the repository no longer has access to this project, so their account is not used. The project owner can add a token for this project in Git access.' };
 }
 
 export const isLinked = (l: Linked | NotLinked): l is Linked => 'link' in l;

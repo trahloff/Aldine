@@ -110,7 +110,7 @@ if (AUTH_ENABLED) {
 // Every autosave that landed on main is pushed to the linked remote (when the
 // project has autopush on); provisioned GitLab projects are removed with the
 // purge in case the trash-time deletion failed.
-onAutoCommit((projectId, branch) => { if (branch === 'main') scheduleAutopush(projectId); });
+onAutoCommit((projectId, branch, push) => { if (push && branch === 'main') scheduleAutopush(projectId); });
 setPullFirstHandler(async (projectId) => (await store.readMeta(projectId)).autopull === true && pullNow(projectId));
 startAutopull();
 void checkProvisioning();
