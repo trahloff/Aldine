@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type SinceVisit } from '../api';
-import { createSinceWatch, hasNews, type SinceWatch } from '../util/sinceVisit';
+import { createSinceWatch, type SinceWatch } from '../util/sinceVisit';
 
 const USES = ['keydown', 'pointerdown', 'pointermove', 'wheel', 'scroll', 'touchstart'] as const;
 
@@ -27,19 +27,21 @@ export function useSinceVisit(id: string, branch: string, on: boolean | null) {
   useEffect(() => {
     if (on === false) first.current?.settle(null);
     if (!on) return;
+    const mine = first.current;
     const w = createSinceWatch({
       ask: () => api.sinceVisit(id, branch),
       mark: (seen) => api.markSinceVisit(id, branch, seen),
       show: (since) => setState(since && { key, since }),
+      // not only the first look: another one may take over from it
+      answered: (s) => mine?.settle(s),
     });
     watch.current = w;
-    const mine = first.current;
     let used = 0;
     const present = () => document.visibilityState === 'visible' && document.hasFocus();
     const use = (back = false) => {
       if (!present()) return;
       used = Date.now();
-      void w.use(back)?.then((s) => { if (s !== undefined) mine?.settle(hasNews(s) ? s : null); });
+      void w.use(back);
     };
     // moving a pointer fires all the time
     const often = () => { if (Date.now() - used > 1000) use(); };

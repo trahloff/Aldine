@@ -192,6 +192,17 @@ describe('when the line comes up and the mark moves', () => {
     await expect(w.markLine()).rejects.toThrow('offline');
     expect(shown).toEqual([news]);
   });
+  it('a look that takes over from the first one answers for it', async () => {
+    let first!: (s: SinceVisit) => void;
+    const asks = [new Promise<SinceVisit>((ok) => { first = ok; }), Promise.resolve(news)];
+    const answers: Array<SinceVisit | null> = [];
+    const w = createSinceWatch({ ask: () => asks.shift()!, mark: async () => {}, show: () => {}, answered: (s) => { answers.push(s); } });
+    const opening = w.use();
+    await w.refresh();
+    first(base);
+    expect(await opening).toBeUndefined();
+    expect(answers).toEqual([news]);
+  });
   it('what was reviewed elsewhere takes the line away only when the server says that nothing else is new', async () => {
     const { s, w } = setup(news);
     await w.use();

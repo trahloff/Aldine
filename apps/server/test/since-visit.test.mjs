@@ -191,6 +191,15 @@ const remark = await comments.addComment(P, { branch: 'main', file: 'main.tex', 
 eq([await readIt(rev_five), (await get(ada)).commentCounts.comments], [false, 1], 'nor past a comment');
 await comments.deleteComment(P, remark.id);
 await json('POST', `/api/projects/${P}/since-visit/seen`, ada, { branch: 'main', reviewed: ['x'] }, 400);
+await type(ada, 'put-back.tex', 'Old.\n');
+g('branch', 'older');
+await type(ada, 'put-back.tex', 'New.\n');
+await seen(ada);
+const rev_six = await assistant('rev.tex', 'Six.\n', 'Six');
+const six_tree = g('rev-parse', 'older^{tree}');
+const taken = execFileSync('git', ['-c', 'user.name=Claude', '-c', 'user.email=noreply@anthropic.com', 'commit-tree', six_tree, '-p', g('rev-parse', 'older'), '-p', rev_six.hash, '-m', 'Merge main'], { cwd: store.repoDir(P), encoding: 'utf8' }).trim();
+g('reset', '-q', '--hard', taken);
+eq([await readIt(rev_six), (await get(ada)).files.some((f) => f.path === 'put-back.tex')], [false, true], 'nor past a file an assistant\'s merge put back to an old version');
 await seen(ada);
 
 // a merge brings the commits, and is no change of its own

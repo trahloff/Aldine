@@ -479,6 +479,9 @@ export async function markReviewed(id: string, branch: string, me: Looker, hashe
   const read = new Set(hashes);
   if (s.first || s.state !== 'ok' || s.capped || s.comments.length || !s.changes.length || s.fileCount > s.files.length) return false;
   if ([s, ...s.files].some((x) => x.people.length || x.more || x.unnamed) || !s.changes.every((c) => read.has(c.hash))) return false;
+  // a file no commit here accounts for (a merge that took an old version) was in no review
+  const accounted = new Set(s.changes.flatMap((c) => c.files));
+  if (!s.files.every((f) => accounted.has(f.path))) return false;
   return markLooked(id, branch, me.id, { head: s.head, asOf: s.asOf });
 }
 

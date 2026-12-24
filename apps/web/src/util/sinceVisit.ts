@@ -112,6 +112,8 @@ interface WatchDeps {
   mark(seen: { head: string; asOf: string }): Promise<unknown>;
   /** What to show now; null takes the line away. */
   show(s: SinceVisit | null): void;
+  /** What a look found, whichever look it was: the news, or null for none and for one that failed. */
+  answered?(s: SinceVisit | null): void;
   now?(): number;
 }
 
@@ -121,7 +123,7 @@ interface WatchDeps {
  * arrives while they work moves nothing and says nothing: it is there on the
  * next opening or return.
  */
-export function createSinceWatch({ ask, mark, show, now = Date.now }: WatchDeps) {
+export function createSinceWatch({ ask, mark, show, answered, now = Date.now }: WatchDeps) {
   let shown: SinceVisit | null = null;
   /** What the line said before `shown`, and until when a press still means it. */
   let before: { s: SinceVisit; until: number } | null = null;
@@ -146,11 +148,16 @@ export function createSinceWatch({ ask, mark, show, now = Date.now }: WatchDeps)
     landed = false;
     asked = now();
     let s: SinceVisit;
-    try { s = await ask(); } catch { return mine === seq ? null : undefined; }
+    try { s = await ask(); } catch {
+      if (mine !== seq) return undefined;
+      answered?.(null);
+      return null;
+    }
     if (mine !== seq || stopped) return undefined;
     open = null;
-    if (hasNews(s)) { if (may) put(s); return s; }
+    if (hasNews(s)) { if (may) put(s); answered?.(s); return s; }
     if (shown) put(null);
+    answered?.(null);
     if (!s.count) void mark({ head: s.head, asOf: s.asOf }).catch(() => {});
     return s;
   };
@@ -158,7 +165,7 @@ export function createSinceWatch({ ask, mark, show, now = Date.now }: WatchDeps)
     await mark({ head: s.head, asOf: s.asOf });
     // An answer asked for before this knows the old mark. `open` stays: the next tick asks again.
     seq++;
-    if (!stopped) put(null);
+    if (!stopped) { put(null); answered?.(null); }
   };
 
   return {
@@ -187,7 +194,9 @@ export function createSinceWatch({ ask, mark, show, now = Date.now }: WatchDeps)
     async reviewed(count: () => Promise<boolean>): Promise<void> {
       if (!(await count())) return;
       seq++;
-      if (!stopped && shown) put(null);
+      if (stopped) return;
+      if (shown) put(null);
+      answered?.(null);
     },
     /** markSeen from the line: what it said when it could be read. */
     async markLine(): Promise<SinceVisit | null> {
