@@ -5,7 +5,7 @@ import { friendlyDate } from '../util/dates';
 import LoadError from './LoadError';
 import Panel from './Panel';
 import { MenuButton, type MenuEntry } from './Menu';
-import { IconEllipsis, IconFilter, IconSend } from './Icons';
+import { IconComment, IconEllipsis, IconFilter, IconSend } from './Icons';
 import { COMMENT_MAX, LengthNote } from './CommentComposer';
 import { reviewOrder } from '../util/reviewOrder';
 import { foldedReplies } from '../util/replyFold';
@@ -350,7 +350,7 @@ export default function ReviewPanel({ projectId, comments, branch, shown = true,
         <p className="review__note" data-testid="review-empty">
           {readOnly
             ? readOnlyNote
-            : <>Select text in the editor and click <strong>Comment</strong> to start a thread.</>}
+            : <>Select words in the text or in the PDF, then choose <strong>Comment</strong> <IconComment />. Everyone in this project sees what you write.</>}
         </p>
       )}
       {decisions.length > 0 && (
