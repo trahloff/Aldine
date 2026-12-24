@@ -2112,8 +2112,6 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
    zoomed-out or very wide one is the pane's own colour. With "Margin around
    PDF pages" on (pdfFrame.ts), they lie on the darker well: 24px at the sides,
    the same inset the fit width leaves (PdfPane's FRAME_INSET). */
-:root { --pdf-surround: var(--bg-chrome); --pdf-shadow: 0 0 0 0.5px var(--hairline-strong); }
-:root[data-theme="dark"] { --pdf-surround: var(--bg-panel); }
 :root[data-pdf-frame] { --pdf-surround: var(--bg-well); --pdf-shadow: var(--shadow-paper); }
 .pdf-pane__inner { display: flex; flex-direction: column; align-items: center; gap: 8px; box-sizing: border-box; width: max-content; min-width: 100%; position: relative; }
 /* set by PdfPane together with the pages laid out for it, so the spot being read holds */
