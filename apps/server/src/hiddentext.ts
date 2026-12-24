@@ -7,7 +7,8 @@ import { cleanTex, codeOnly, conditionalKind, DEFINERS, LET_TARGET, lineFinder, 
  * to a command that drops them, or in an environment that does. What is
  * found here is a guess and decides nothing: submission.ts typesets the
  * paper without the text and takes it out only when the PDF stays the same
- * byte for byte. So the rules are rough, and each is one pass over the text.
+ * byte for byte, in each engine the paper asks for. So the rules are rough,
+ * and each is one pass over the text.
  */
 
 export interface HiddenText {
@@ -22,7 +23,7 @@ export interface HiddenText {
   /** Where it is in the cleaned file, in bytes. */
   start: number;
   end: number;
-  /** Named, never tried: it loads, defines or sets something, or hangs on a test on the engine. */
+  /** Named, never tried: it loads, defines or sets something, or no PDF made here can prove that it is not needed. */
   fixed?: boolean;
 }
 
@@ -30,6 +31,8 @@ export interface CleanedFiles {
   cleaned: Record<string, Buffer>;
   stats: { comments: number; blocks: number; notes: number; notesLeft: Array<{ file: string; line: number; command: string }>; uncleaned: string[]; tooLarge: string[] };
   hidden: HiddenText[];
+  /** The paper asks which engine typesets it: a PDF from one says nothing about another. */
+  engines: boolean;
 }
 
 /** Files TeX reads as TeX, which are cleaned: .tex and its kin, and names without an extension. */
@@ -47,11 +50,15 @@ const canHide = (body: string) => CAN_HIDE.test(body) || (/\\(?:sbox|savebox|set
 /** Commands that take a condition and two branches. */
 const BRANCHES = new Set(['ifthenelse', 'ifbool', 'iftoggle']);
 const NOTE_ENVS = ['todo', 'todos', 'TODO', 'todoenv', 'todonote', 'todonotes', 'todolist', 'draftnote', 'draftnotes'];
-/** What a test on the engine or the kind of output names. The same PDF from
- *  one engine says nothing about another, so nothing that hangs on such a
- *  test is ever tried. */
-const ENGINE = /xetex|xelatex|luatex|lualatex|directlua|luahb|pdf|\\?hcode|html|latexml|tutex|(?:^|if|[^a-z])dvi|(?:^|if|\\)(?:u?p|v|e)tex|engine|outputmode|fontspec|unicode-?math|umath|tex4ht|lwarp/i;
-/** Code that loads, defines or sets something: what it does may show only in another engine or at the publisher. */
+/** A test on the engine, by the names it goes by: iftex and its kin, the engines' own commands, expl3. */
+const ENGINE = /(?:\\|csname\s*)(?:if|Require)(?:pdf|xe|lua|luahb|e|u?p|v|aleph|tu|texpad)tex(?:ng)?(?![A-Za-z@])|\\ifpdf(?![A-Za-z@])|[{,]\s*(?:iftex|ifpdf|ifplatform)\s*[,}]|(?:XeTeX|luatex|pdftex)(?:version|revision|banner)|directlua|pdfoutput|outputmode|strcmp|sys_(?:if_)?engine|\\(?:Uchar|Umath|luafunction)|f@encoding|\\(?:fmt|format)name|(?:ifdefined|ifx|ifcsname|ifdef|ifundef|ifcsdef|ifcsundef|isundefined|@ifundefined)\s*\{?\s*\\?(?:pdf|XeTeX|lua)[A-Za-z]+|@ifpackageloaded\s*\{(?:fontspec|unicode-math)\}/i;
+/** A test on another output, HTML or DVI, which is not typeset here. */
+const OUTPUT = /\\(?:iflatexml|HCode|if(?:html|dvi|dvips|warp)|(?:begin\{)?warp(?:HTML|print|ing)[a-z]*)(?![A-Za-z@])|[{,]\s*(?:latexml|tex4ht|lwarp|ifdvi|hyperlatex|hevea)\s*[,}]|(?:ifdefined|ifcsname|ifdef|ifundef|ifcsdef|ifcsundef|isundefined|@ifundefined)\s*\{?\s*\\?(?:HCode|lx@|LWR)|sys_if_output_dvi/;
+/** A class or package with this licence is a published one: what it asks is its own business. */
+const PUBLISHED = /Project Public Licen[cs]e|\bLPPL\b|latex-project\.org/i;
+/** Conditionals of others that tell a draft from the paper. */
+const DRAFT_BRANCHES = new Set(['ifdraft', 'ifoptiondraft', 'ifoptionfinal', 'ifdef', 'ifundef', 'ifcsdef', 'ifcsundef']);
+/** Code that loads, defines or sets something: what it does may show only at the publisher. */
 const SETS = /\\(?:[A-Za-z@]*(?:[Nn]ew(?!line|page|block)|[Pp]rovide|[Dd]eclare|PassOptions|Require|usepackage|library|LoadClass|AtBegin|AtEnd|addto|patch)[A-Za-z@]*|[gex]?def|let|futurelet|csname|cs[gex]?def|csg?let|@namedef|set(?!minus)[A-Za-z@]*|[A-Za-z@]*setup|input|include|import|subfile|global|catcode|[A-Za-z@]+(?:true|false))(?![A-Za-z@])/;
 
 /** Nothing but commands and brackets: `\item \stub{}{}`. No text matches two of the alternatives. */
@@ -62,13 +69,8 @@ interface Places {
   uses: Map<string, number>;
   /** Those that plainly print nothing of them. */
   drops: Set<string>;
-  /** The paper's \newif switches; its toggles and booleans, each as `if` and its name. */
+  /** The paper's \newif switches, and its toggles and booleans as `if` and their name. */
   switches: ReadonlySet<string>;
-  toggles: ReadonlySet<string>;
-  /** Commands and switches that a test on the engine sets or uses. */
-  engine: ReadonlySet<string>;
-  /** The files such a test reads, by their stem. */
-  engineFiles: ReadonlySet<string>;
   /** The switches the source sets in one way only. What they print is in the PDF for all to see. */
   values: ReadonlyMap<string, boolean>;
   envs: Set<string>;
@@ -81,8 +83,6 @@ interface Scan {
   parameters: number[];
   /** Closed conditionals: their text, and their \else if they have one. */
   ifs: Array<{ name: string; from: number; start: number; otherwise: number; other: number; end: number }>;
-  /** What hangs on a test on the engine, in order and without overlaps. */
-  engine: Array<[number, number]>;
   /** `\xtrue` and `\xfalse`; `sure`: in no group, no conditional and not in the document itself. */
   sets: Array<{ name: string; on: boolean; sure: boolean }>;
   /** Where the commands before \begin{document} start that are in no group. */
@@ -90,12 +90,10 @@ interface Scan {
 }
 
 /** One pass over a text; `marks` are its commands as cleanTex lists them, [start, end, source]. */
-function scan(text: string, marks: number[], switches: ReadonlySet<string>, engine: ReadonlySet<string>): Scan {
-  const s: Scan = { close: new Map(), parameters: [], ifs: [], engine: [], sets: [], outside: new Set() };
-  const tests = (what: string) => ENGINE.test(what) || [...what.matchAll(/[A-Za-z@]+/g)].some(([w]) => engine.has(w) || engine.has(`if${w}`));
+function scan(text: string, marks: number[], switches: ReadonlySet<string>): Scan {
+  const s: Scan = { close: new Map(), parameters: [], ifs: [], sets: [], outside: new Set() };
   const open: number[] = [];
-  const ifs: Array<Scan['ifs'][number] & { engine: boolean }> = [];
-  const regions: Scan['engine'] = [];
+  const ifs: Scan['ifs'] = [];
   let body = false;
   let at = 0;
   let skip = 0;
@@ -118,28 +116,11 @@ function scan(text: string, marks: number[], switches: ReadonlySet<string>, engi
     else if (name === 'begin') body ||= text.startsWith('{document}', at);
     else if (set && switches.has(`if${set[1]}`)) s.sets.push({ name: `if${set[1]}`, on: set[2] === 'true', sure: !open.length && !ifs.length && !body });
     else if (name === 'else') { const top = ifs.at(-1); if (top && top.other < 0) { top.otherwise = start; top.other = at; } }
-    else if (name === 'fi') { const top = ifs.pop(); if (top) { top.end = start; s.ifs.push(top); if (top.engine) regions.push([top.start, start]); } }
-    else if (conditionalKind(name, switches) !== 'no') {
-      const one = name === 'ifdefined';
-      if (one) skip = 1;
-      const operand = switches.has(name) || conditionalKind(name, switches) === 'unknown' ? '' : one ? text.slice(at, marks[k + 4] ?? at) : text.slice(at, at + 60);
-      ifs.push({ name: name === 'if' && text[at] === '0' ? 'if0' : name, from: marks[k + 2], start: name === 'if' ? at + 1 : at, otherwise: -1, other: -1, end: -1, engine: tests(`${name} ${operand}`) });
+    else if (name === 'fi') { const top = ifs.pop(); if (top) { top.end = start; s.ifs.push(top); } }
+    else if (conditionalKind(name, switches) !== 'no' && (switches.has(name) || !DRAFT_BRANCHES.has(name))) {
+      if (name === 'ifdefined') skip = 1;
+      ifs.push({ name: name === 'if' && text[at] === '0' ? 'if0' : name, from: marks[k + 2], start: name === 'if' ? at + 1 : name === 'ifdefined' ? marks[k + 4] ?? at : at, otherwise: -1, other: -1, end: -1 });
     }
-  }
-  for (const c of ifs) if (c.engine) regions.push([c.start, text.length]);
-  // the kind that takes its branches as arguments: \ifdef{\XeTeXversion}{…}{…}, \sys_if_engine_luatex:TF {…}{…}
-  for (let k = 0; k < marks.length; k += 3) {
-    const [start, end] = [marks[k], marks[k + 1]];
-    if (!/if|^sys$/i.test(text.slice(start + 1, Math.min(end, start + 60)))) continue;
-    let p = end + /^[^{}]{0,60}/.exec(text.slice(end, end + 60))![0].length;
-    const first = s.close.get(p);
-    if (first === undefined || !tests(text.slice(start + 1, Math.min(first, p + 200)))) continue;
-    for (let to = s.close.get(p); to !== undefined; to = s.close.get(p)) p = skipArgumentSpace(text, to);
-    regions.push([start, p]);
-  }
-  for (const r of regions.sort((a, b) => a[0] - b[0])) {
-    const last = s.engine.at(-1);
-    if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]); else s.engine.push([...r]);
   }
   return s;
 }
@@ -147,52 +128,29 @@ function scan(text: string, marks: number[], switches: ReadonlySet<string>, engi
 const marksOf = (code: string) => [...code.matchAll(/\\(?:[A-Za-z@]+|[^])/g)].flatMap((m) => [m.index, m.index + m[0].length, m.index]);
 /** A file's name without folder and extension: files are matched by it alone, which finds too many rather than too few. */
 const stem = (f: string) => path.posix.basename(f.trim()).replace(/\.[^.]+$/, '');
+/** The paper's own packages and classes: not cleaned, but what they define counts. */
+const isPackage = (f: string) => /\.(sty|cls|clo|def|cfg)$/i.test(f);
 /** The files a piece of source reads. */
 const reads = (code: string) => [...code.matchAll(/\\(?:input|include|subfile|(?:sub)?import\*?\s*\{[^{}]*\}|InputIfFileExists|usepackage|RequirePackage|documentclass|LoadClass)(?![A-Za-z@])\s*(?:\[[^\]]*\])?\s*\{?\s*([^\s{}\\]+)/g)].flatMap((m) => m[1].split(',').map(stem));
 
 /** Which commands, switches and environments of the paper may hold such text. */
-function placesOf(texts: Map<string, string>, switches: ReadonlySet<string>, verbatimEnvs: ReadonlySet<string>): Places {
+function placesOf(texts: string[], conditionals: ReadonlySet<string>, verbatimEnvs: ReadonlySet<string>): Places {
   const envs = new Set(NOTE_ENVS);
   const uses: Places['uses'] = new Map();
   const dropping = new Set<string>();
   const callers = new Map<string, string[]>();
   const reached: string[] = [];
   const add = (name: string, args: number) => uses.set(name, Math.max(args, uses.get(name) ?? 1));
-  const files = [...texts].map(([f, t]) => { const code = codeOnly(t.replace(/\r\n?/g, '\n'), verbatimEnvs); const defs = new Map<string, MacroDef[]>(); macroDefs(code, defs); return { name: stem(f), code, marks: marksOf(code), defs }; });
-  const toggles = new Set(files.flatMap(({ code }) => [...code.matchAll(/\\(?:new|provide)(?:toggle|bool(?:ean)?)\s*\{([^{}]+)\}/g)].map((m) => `if${m[1].trim()}`)));
+  const files = texts.map((t) => { const code = codeOnly(t.replace(/\r\n?/g, '\n'), verbatimEnvs); const defs = new Map<string, MacroDef[]>(); macroDefs(code, defs); return { code, marks: marksOf(code), defs }; });
+  const switches = new Set([...conditionals, ...files.flatMap(({ code }) => [...code.matchAll(/\\(?:new|provide)(?:toggle|bool(?:ean)?)\s*\{([^{}]+)\}/g)].map((m) => `if${m[1].trim()}`))]);
 
   const said = new Map<string, Set<boolean | null>>();
   const say = (name: string, value: boolean | null) => { const all = said.get(name); if (all) all.add(value); else said.set(name, new Set([value])); };
   for (const { code, marks } of files) {
-    for (const { name, on, sure } of scan(code, marks, switches, new Set()).sets) say(name, sure ? on : null);
+    for (const { name, on, sure } of scan(code, marks, switches).sets) say(name, sure ? on : null);
     for (const m of code.matchAll(/[{=]([A-Za-z@]+)(?=[}=])|\\(?:let|[gex]?def)\s*\\(if[A-Za-z@]+)/g)) say(m[2] ?? `if${m[1]}`, null);
   }
   const values = new Map([...switches].filter((s) => (said.get(s)?.size ?? 0) < 2 && !said.get(s)?.has(null)).map((s) => [s, said.get(s)?.has(true) ?? false]));
-
-  // what a test on the engine sets, what that decides in turn, and the commands that ask for either
-  const engine = new Set<string>();
-  const whole = new Set<string>();
-  const own = new Set([...switches, ...toggles, ...files.flatMap(({ defs }) => [...defs.keys()])]);
-  const named = (code: string) => [...code.matchAll(/[{/]([A-Za-z@]+)(?=[}=])|\\([A-Za-z@]+)/g)].flatMap((m) => (m[1] ? [`if${m[1]}`] : [m[2], `if${m[2].replace(/(?:true|false)$/, '')}`]));
-  for (let size = -1, pass = 0; size !== engine.size + whole.size; pass++) {
-    size = engine.size + whole.size;
-    // a chain this long is no paper's: nothing is offered then
-    if (pass > 20) { for (const n of own) engine.add(n); break; }
-    for (const { name, code, marks, defs } of files) {
-      for (const [from, to] of whole.has(name) ? [[0, code.length]] : scan(code, marks, switches, engine).engine) {
-        const part = code.slice(from, to);
-        for (const n of named(part)) if (own.has(n)) engine.add(n);
-        for (const f of reads(part)) whole.add(f);
-      }
-      for (const [command, all] of defs) {
-        for (const { body } of all) {
-          const names = named(body);
-          if (engine.has(command)) { for (const n of names) if (switches.has(n) || toggles.has(n)) engine.add(n); }
-          else if (names.some((n) => engine.has(n)) || (ENGINE.test(body) && scan(body, marksOf(body), switches, engine).engine.length)) engine.add(command);
-        }
-      }
-    }
-  }
 
   for (const { code, defs } of files) {
     for (const m of code.matchAll(/\\(?:ex|in)cludecomment\s*\{([^{}]+)\}|\\(?:(?:re)?newenvironment|[A-Z][a-z]+DocumentEnvironment|(?:Re)?[nN]ewEnviron)\*?\s*\{([^{}]+)\}([^]{0,1000})/g)) {
@@ -219,14 +177,14 @@ function placesOf(texts: Map<string, string>, switches: ReadonlySet<string>, ver
     for (const caller of callers.get(name) ?? []) { add(caller, 1); reached.push(caller); dropping.add(caller); }
     callers.delete(name);
   }
-  for (const name of [...NOTE_COMMANDS, ...engine]) uses.delete(name);
-  return { uses, drops: dropping, switches, toggles, engine, engineFiles: whole, values, envs };
+  for (const name of NOTE_COMMANDS) uses.delete(name);
+  return { uses, drops: dropping, switches, values, envs };
 }
 
 /** The texts in one cleaned file; `marks` as cleanTex fills it. Offsets are in `text`. `preamble`: the file is read before \begin{document}. */
-function hiddenIn(text: string, marks: number[], places: Places, isFile: (name: string) => boolean, preamble: boolean, whole: boolean): Array<Omit<HiddenText, 'file' | 'line'> & { from: number }> {
+function hiddenIn(text: string, marks: number[], places: Places, isFile: (name: string) => boolean, preamble: boolean): Array<Omit<HiddenText, 'file' | 'line'> & { from: number }> {
   const found: ReturnType<typeof hiddenIn> = [];
-  const { close, parameters, ifs, engine, outside } = scan(text, marks, places.switches, places.engine);
+  const { close, parameters, ifs, outside } = scan(text, marks, places.switches);
   /** Text that holds a `#1` is a definition's plumbing. */
   const holdsParameter = (start: number, end: number) => {
     let lo = 0;
@@ -234,11 +192,11 @@ function hiddenIn(text: string, marks: number[], places: Places, isFile: (name: 
     while (lo < hi) { const mid = (lo + hi) >> 1; if (parameters[mid] < start) lo = mid + 1; else hi = mid; }
     return parameters[lo] < end;
   };
-  const add = (group: string, command: string, start: number, end: number, from: number, setting = false) => {
+  const add = (group: string, command: string, start: number, end: number, from: number, fixed = false) => {
     if (end <= start || holdsParameter(start, end)) return;
     const what = text.slice(start, end);
     if (NO_WORDS.test(what) || (what.length < 200 && isFile(what.trim()))) return;
-    found.push({ group, command, start, end, from, fixed: whole || setting || SETS.test(what) || engine.some(([a, b]) => a < end && start < b) });
+    found.push({ group, command, start, end, from, fixed: fixed || SETS.test(what) });
   };
 
   // before \begin{document} a branch is code, not text
@@ -246,15 +204,14 @@ function hiddenIn(text: string, marks: number[], places: Places, isFile: (name: 
   for (let k = 0; k < marks.length && !preamble; k += 3) if (text.startsWith('\\begin{document}', marks[k])) { body = marks[k]; break; }
   for (const c of ifs) {
     const constant = ['iftrue', 'iffalse', 'if0'].includes(c.name);
-    if (c.start < body || places.engine.has(c.name) || !(constant || places.switches.has(c.name))) continue;
+    if (c.start < body || !(constant || c.name === 'ifdefined' || places.switches.has(c.name))) continue;
     const value = constant ? c.name === 'iftrue' : places.values.get(c.name);
-    const side = (first: boolean, start: number, end: number) => { if (value !== first) add(`${value === undefined ? '' : '-'}\\${c.name} ${first}`, `\\${c.name}`, start, end, c.from); };
+    const side = (first: boolean, start: number, end: number) => { if (value !== first) add(`${value === undefined ? '' : '-'}\\${c.name} ${first}`, `\\${c.name}`, start, end, c.from, c.name === 'ifdefined'); };
     side(true, c.start, c.other < 0 ? c.end : c.otherwise);
     if (c.other >= 0) side(false, c.other, c.end);
   }
-  /** A condition on the paper's own toggles and booleans alone. */
-  const ownTest = (condition: string) => (condition.match(/\\[A-Za-z@]+/g) ?? []).every((c) => /^\\(?:boolean|not|NOT|and|AND|or|OR)$/.test(c))
-    && condition.replace(/\\(?:[A-Za-z@]+|[()])|[{}]/g, ' ').trim().split(/\s+/).every((n) => (places.toggles.has(`if${n}`) || places.switches.has(`if${n}`)) && !places.engine.has(`if${n}`));
+  /** A condition that asks for a toggle or boolean of the paper's own. */
+  const ownTest = (condition: string) => (condition.match(/[A-Za-z@]+/g) ?? []).some((n) => places.switches.has(`if${n}`));
 
   const envs: Array<{ name: string; from: number; start: number }> = [];
   for (let k = 0; k < marks.length; k += 3) {
@@ -269,7 +226,8 @@ function hiddenIn(text: string, marks: number[], places: Places, isFile: (name: 
       continue;
     }
     const use = places.uses.get(name);
-    if (use === undefined && (start < body || !BRANCHES.has(name))) continue;
+    const draft = DRAFT_BRANCHES.has(name) && !places.switches.has(name);
+    if (use === undefined && (start < body || !(draft || BRANCHES.has(name)))) continue;
     const ahead = text.slice(Math.max(0, start - 80), start);
     if (DEFINERS.test(ahead) || LET_TARGET.test(ahead)) continue;
     let j = text[end] === '*' ? end + 1 : end;
@@ -277,7 +235,7 @@ function hiddenIn(text: string, marks: number[], places: Places, isFile: (name: 
     const plain = places.drops.has(name) ? '-' : '';
     // before the document and in no group, it is a call that sets something up, whatever this paper's definition of it does
     const setting = start < body && outside.has(start);
-    for (let n = 0; n < (use ?? 3); n++) {
+    for (let n = draft && /^if(?:draft|option)/.test(name) ? 1 : 0; n < (use ?? 3); n++) {
       let p = skipArgumentSpace(text, j);
       if (use && text[p] === '[') {
         let to = p + 1;
@@ -290,8 +248,8 @@ function hiddenIn(text: string, marks: number[], places: Places, isFile: (name: 
       const to = close.get(p);
       if (to === undefined) break;
       if (use) add(`${plain}\\${name}`, `\\${name}`, p + 1, to - 1, from, setting);
-      else if (n) add(`\\${name}{${condition}} ${n}`, `\\${name}`, p + 1, to - 1, from);
-      else { condition = text.slice(p + 1, to - 1); if (condition.length > 200 || !ownTest(condition)) break; }
+      else if (n) add(`\\${name}{${condition}} ${n}`, `\\${name}`, p + 1, to - 1, from, draft);
+      else { condition = text.slice(p + 1, to - 1); if (condition.length > 200 || !(draft || ownTest(condition))) break; }
       j = to;
     }
   }
@@ -310,10 +268,11 @@ function hiddenIn(text: string, marks: number[], places: Places, isFile: (name: 
 export function cleanFiles(files: Record<string, Uint8Array>, keep: string[], rootDir: string, names: string[] = Object.keys(files)): CleanedFiles {
   const text = new Map(keep.filter((f) => isText(f, files[f])).map((f) => [f, Buffer.from(files[f]).toString('latin1')]));
   const tex = [...text.keys()].filter((f) => TEX_SOURCE.test(f));
-  // The paper's own packages and classes are not cleaned, but what they define counts.
-  const defining = [...text.keys()].filter((f) => /\.(sty|cls|clo|def|cfg)$/i.test(f));
+  const defining = [...text.keys()].filter(isPackage);
   const info = projectTex([...tex, ...defining].map((f) => text.get(f)!));
-  const places = placesOf(new Map([...tex, ...defining].map((f) => [f, text.get(f)!])), info.conditionals, new Set([...info.verbatimEnvs, 'comment']));
+  const places = placesOf([...tex, ...defining].map((f) => text.get(f)!), info.conditionals, new Set([...info.verbatimEnvs, 'comment']));
+  const own = [...tex, ...defining.filter((f) => !PUBLISHED.test(text.get(f)!))].map((f) => codeOnly(text.get(f)!, info.verbatimEnvs));
+  const elsewhere = own.some((code) => OUTPUT.test(code));
   // the files read before \begin{document}, and what those read
   const preamble = new Set<string>();
   const queue = tex.map((f) => text.get(f)!).filter((t) => t.includes('\\begin{document}')).map((t) => t.slice(0, t.indexOf('\\begin{document}')));
@@ -324,7 +283,7 @@ export function cleanFiles(files: Record<string, Uint8Array>, keep: string[], ro
   const printed = new Set(info.verbatimInputs.flatMap(at));
   const known = new Set(names.flatMap((f) => [f, f.replace(/\.[^./]+$/, '')]));
   const isFile = (name: string) => at(name).some((f) => known.has(f));
-  const out: CleanedFiles = { cleaned: {}, stats: { comments: 0, blocks: 0, notes: 0, notesLeft: [], uncleaned: [], tooLarge: [] }, hidden: [] };
+  const out: CleanedFiles = { cleaned: {}, stats: { comments: 0, blocks: 0, notes: 0, notesLeft: [], uncleaned: [], tooLarge: [] }, hidden: [], engines: own.some((code) => ENGINE.test(code)) };
   for (const f of keep) {
     const source = text.get(f);
     out.cleaned[f] = Buffer.from(files[f]);
@@ -340,7 +299,7 @@ export function cleanFiles(files: Record<string, Uint8Array>, keep: string[], ro
     const sourceLine = lineFinder(source.replace(/\r\n?/g, '\n'));
     const cleanLine = lineFinder(lf);
     const byte = (o: number) => (lf.length === r.text.length ? o : o + cleanLine(o) - 1);
-    for (const { from, ...h } of hiddenIn(lf, marks, places, isFile, preamble.has(stem(f)) && !source.includes('\\begin{document}'), places.engineFiles.has(stem(f)))) out.hidden.push({ file: f, line: sourceLine(from), ...h, start: byte(h.start), end: byte(h.end) });
+    for (const { from, ...h } of hiddenIn(lf, marks, places, isFile, preamble.has(stem(f)) && !source.includes('\\begin{document}'))) out.hidden.push({ file: f, line: sourceLine(from), ...h, start: byte(h.start), end: byte(h.end), fixed: h.fixed || elsewhere });
   }
   return out;
 }
@@ -363,12 +322,15 @@ export function withoutTexts(files: Record<string, Buffer>, hidden: HiddenText[]
 export const CLEAN_LIMITS = { ms: Number(process.env.ALDINE_CLEAN_MS || '') || 20_000, startMs: 30_000, heapMb: 512, bytes: 4_000_000 };
 
 /** cleanFiles off the event loop, within a time and a memory limit; rejects when it takes more.
- *  Text files past CLEAN_LIMITS.bytes, counted from the smallest, are data rather than writing: they stay as they are and are named in `tooLarge`. */
+ *  Only files that are cleaned or define commands go there, the documents first, then from the smallest; what is
+ *  past CLEAN_LIMITS.bytes is data rather than writing: it stays as it is and is named in `tooLarge`. */
 export function cleanInWorker(files: Record<string, Buffer>, keep: string[], rootDir: string): Promise<CleanedFiles> {
-  let bytes = 0;
   const all = keep.filter((f) => isText(f, files[f]));
-  const small = new Set([...all].sort((a, b) => files[a].length - files[b].length).filter((f) => (bytes += files[f].length) <= CLEAN_LIMITS.bytes));
-  const text = all.filter((f) => small.has(f));
+  const read = all.filter((f) => TEX_SOURCE.test(f) || isPackage(f));
+  const later = new Map(read.map((f) => [f, files[f].includes('\\begin{document}') ? 0 : files[f].length]));
+  let bytes = 0;
+  const small = new Set([...read].sort((a, b) => later.get(a)! - later.get(b)!).filter((f) => (bytes += files[f].length) <= CLEAN_LIMITS.bytes));
+  const text = read.filter((f) => small.has(f));
   return new Promise((resolve, reject) => {
     // run from source, a worker finds ./texclean.js only with tsx's loader, which it does not inherit
     const start = import.meta.url.endsWith('.ts')
@@ -385,7 +347,7 @@ export function cleanInWorker(files: Record<string, Buffer>, keep: string[], roo
     worker.on('message', (r: CleanedFiles | 'ready') => {
       if (r === 'ready') { clearTimeout(timer); timer = setTimeout(tooLong, CLEAN_LIMITS.ms); return; }
       const cleaned = Object.fromEntries(keep.map((f) => [f, r.cleaned[f] ? Buffer.from(r.cleaned[f]) : files[f]]));
-      finish(() => resolve({ ...r, cleaned, stats: { ...r.stats, tooLarge: all.filter((f) => !small.has(f)) } }));
+      finish(() => resolve({ ...r, cleaned, stats: { ...r.stats, uncleaned: all.filter((f) => !read.includes(f) || r.stats.uncleaned.includes(f)), tooLarge: read.filter((f) => !small.has(f)) } }));
     });
     worker.once('error', (err) => finish(() => reject(err)));
     worker.once('exit', (code) => finish(() => reject(new Error(`cleaning ended with code ${code}`))));

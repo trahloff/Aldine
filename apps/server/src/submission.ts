@@ -23,7 +23,7 @@ import { isPng, pngSize, shrinkPngInWorker, stripImageMetadata, SHRINK_MAX_PIXEL
  * stays and a draft chapter nothing \inputs goes. The copy is then cleaned
  * (texclean.ts, imageclean.ts), typeset again, and handed out only when
  * that typeset succeeds. Text the PDF may not show (hiddentext.ts) goes only
- * when the copy typesets to the same bytes without it. The project, its files and its history are not
+ * when the copy typesets to the same bytes without it, in every engine the paper asks for. The project, its files and its history are not
  * touched; the ZIP lands in the branch's output folder like a PDF.
  *
  * Two and more cold typesets can outlast a proxy's timeout, so an export is a job:
@@ -76,7 +76,7 @@ export interface SubmissionSummary {
 /** Something about the document keeps it from being exported; the message is for the person. */
 export class SubmissionError extends Error {}
 
-interface Typeset { pages: number | null; outDir: string; base: string; ok: boolean; firstError: string | null; hasPdf: boolean }
+interface Typeset { pages: number | null; outDir: string; base: string; ok: boolean; firstError: string | null; hasPdf: boolean; /** Stopped or out of time: it says nothing about the paper. */ cut: boolean }
 
 /** The date every copy is typeset at. */
 const FIXED_TIME = 1_700_000_000;
@@ -111,7 +111,7 @@ async function typesetCopy<T>(files: Record<string, Buffer>, root: string, engin
       });
     } catch { throw new CompilerUnavailableError(); }
     if (res.status >= 500) throw new CompilerUnavailableError();
-    const body = (await res.json().catch(() => ({}))) as { ok?: boolean; pdf?: string | null; pdfFresh?: boolean; log?: string; error?: string; errors?: { type?: string; message?: string }[] };
+    const body = (await res.json().catch(() => ({}))) as { ok?: boolean; pdf?: string | null; pdfFresh?: boolean; timedOut?: boolean; stopped?: boolean; log?: string; error?: string; errors?: { type?: string; message?: string }[] };
     const firstError = (body.errors ?? []).find((e) => e.type === 'error')?.message ?? body.error ?? null;
     const rootDir = path.posix.dirname(root);
     return use({
@@ -121,6 +121,7 @@ async function typesetCopy<T>(files: Record<string, Buffer>, root: string, engin
       ok: body.ok === true && !firstError,
       firstError,
       hasPdf: !!body.pdf && body.pdfFresh !== false,
+      cut: body.timedOut === true || body.stopped === true,
     });
   } finally {
     removeWork(work);
@@ -160,25 +161,39 @@ export function readRecords(fls: string, fdb: string, rootDir: string): Set<stri
   return out;
 }
 
-/** At most this many typesets look for text that is not printed, on top of the two every export takes. */
-const MAX_PROOFS = 5;
+/** At most this many typesets look for text that is not printed, on top of the two every export takes; more when other engines have to agree. */
+const proofLimit = (engines: string[]) => (engines.length ? 12 : 5);
 
 /**
- * Takes out what of `hidden` the PDF provably does not show: `same` typesets
- * the files and says whether the PDF is still the one with all the text,
- * byte for byte. All of it is tried at once; when the PDF changes, each half is tried, a command's uses staying together as long
- * as possible. Whatever is taken out went through such a typeset as a whole;
+ * Takes out what of `hidden` the PDF provably does not show. `typeset` gives
+ * the PDF of the files, null when there are errors; `pdf` is the one with all
+ * the text. Without a part of it the PDF must be the same byte for byte, in
+ * each of the other `engines` as well that typesets the paper without errors.
+ * All of it is tried at once; when a PDF changes, each half is tried, a command's uses staying together as long
+ * as possible. Whatever is taken out went through such typesets as a whole;
  * the rest stays and is named, as is what is `fixed` from the start.
  */
-export async function takeOutUnprinted(files: Record<string, Buffer>, hidden: HiddenText[], same: (files: Record<string, Buffer>, run: number) => Promise<boolean>): Promise<{ files: Record<string, Buffer>; removed: HiddenText[]; kept: HiddenText[]; runs: number }> {
+export async function takeOutUnprinted(files: Record<string, Buffer>, hidden: HiddenText[], pdf: Buffer | null, typeset: (files: Record<string, Buffer>, engine: string | undefined, run: number, of: number) => Promise<Buffer | null>, engines: string[] = []): Promise<{ files: Record<string, Buffer>; removed: HiddenText[]; kept: HiddenText[]; runs: number }> {
   const sorted = hidden.filter((h) => !h.fixed).sort((a, b) => (a.group < b.group ? -1 : a.group > b.group ? 1 : 0));
+  const limit = proofLimit(engines);
   let result = files;
   let removed: HiddenText[] = [];
   let runs = 0;
-  const queue = [sorted];
-  for (let part = queue.shift(); part?.length && runs < MAX_PROOFS; part = queue.shift()) {
+  const run = (f: Record<string, Buffer>, engine: string | undefined) => { if (runs >= limit) throw new Error('no typeset left'); return typeset(f, engine, ++runs, limit); };
+  const withAll = new Map<string | undefined, Buffer | null>([[undefined, pdf]]);
+  const same = async (without: Record<string, Buffer>) => {
+    for (const engine of [undefined, ...engines]) {
+      // asked twice before it counts as unable to: a run may also fail because the server is busy
+      if (!withAll.has(engine)) withAll.set(engine, (await run(files, engine)) ?? (await run(files, engine)));
+      const all = withAll.get(engine);
+      if (all && !(await run(without, engine))?.equals(all)) return false;
+    }
+    return true;
+  };
+  const queue = pdf ? [sorted] : [];
+  for (let part = queue.shift(); part?.length && runs < limit; part = queue.shift()) {
     const without = withoutTexts(files, [...removed, ...part]);
-    if (await same(without, ++runs)) { result = without; removed = [...removed, ...part]; continue; }
+    if (await same(without).catch(() => false)) { result = without; removed = [...removed, ...part]; continue; }
     if (part.length < 2) continue;
     // where the plainly unprinted end, else the border between two groups nearest to the middle, else the middle
     const middle = part.length / 2;
@@ -265,11 +280,12 @@ async function buildSubmission(projectId: string, branch: string, opts: Submissi
   summary.pagesAfter = second.pages;
   if (hidden.length) {
     const until = Date.now() + TYPESET_TIMEOUT_MS;
-    const proof = await takeOutUnprinted(cleaned, hidden, async (without, run) => {
-      if (!second.bytes || Date.now() > until) return false;
-      progress(`Checking which text the PDF does not show (typeset ${run} of at most ${MAX_PROOFS})`);
-      return typesetCopy(without, root, meta.engine, (t) => !!pdf(t)?.equals(second.bytes!), jobId).catch(() => false);
-    });
+    const others = clean.engines ? ['pdf', 'xelatex', 'lualatex'].filter((e) => e !== (meta.engine ?? 'pdf')) : [];
+    const proof = await takeOutUnprinted(cleaned, hidden, second.bytes, async (some, engine, run, of) => {
+      if (Date.now() > until) throw new Error('no time left');
+      progress(`Checking which text the PDF does not show (typeset ${run} of at most ${of})`);
+      return typesetCopy(some, root, engine ?? meta.engine, (t) => { if (t.cut) throw new Error('the typeset was cut short'); return pdf(t); }, jobId);
+    }, others);
     cleaned = proof.files;
     const place = ({ file, line, command }: HiddenText) => ({ file, line, command });
     summary.unprinted = proof.removed.map(place);

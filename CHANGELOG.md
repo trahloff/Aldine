@@ -104,9 +104,11 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   drops them, or in a note environment. It typesets the paper without that
   text, up to five more times, and takes it out only when the PDF is the same
   byte for byte. What it cannot prove stays in the ZIP and is named by file
-  and line. Code for another TeX engine or output, and code that loads,
-  defines or sets something, is never taken out. Aldine cannot promise to find
-  every hidden text.
+  and line. When the paper asks which TeX engine typesets it, the PDF of every
+  engine that can has to stay the same, with up to twelve more typesets. Code
+  that loads, defines or sets something is never taken out, nor is any such
+  text from a paper that is also written for HTML or DVI output. Aldine cannot
+  promise to find every hidden text.
 - Download for submission cleans the source with a time and a memory limit, so
   a very large or deeply nested file no longer holds up the server. Text files
   too large to look at, such as a data table of many megabytes, stay as they

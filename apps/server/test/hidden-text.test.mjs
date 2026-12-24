@@ -100,23 +100,71 @@ const CASES = [
   ['bib/cite optional',OFF,'x \\cite\\own{SECRET}[p. 3]{k} REAL'],
 ];
 
-// Code for another engine or output: a PDF from this engine says nothing about it, so the paper must typeset to the same bytes in the other one as well.
+// Text that another engine prints: a PDF from this one says nothing about it.
 const XE = '\\ifdefined\\XeTeXversion';
 const TEA = '\\newcommand{\\tea}{Tee}\\else\\newcommand{\\tea}{Tea}\\fi';
+const X = '\\usepackage{iftex}';
+const N = '\\newif\\ifweb';
+const B = ' \\ifweb Xe text\\else plain words\\fi';
 const ENGINES = [
-  ['XeTeXversion', XE + TEA, '\\tea{} is hot. ' + XE + ' Xe text\\else pdf text\\fi'],
+  ['XeTeXversion', XE + TEA, '\\tea{} is hot. ' + XE + ' Xe text\\else plain words\\fi'],
   ['undefined test', '\\ifx\\XeTeXversion\\undefined\\newcommand{\\tea}{Tea}\\else\\newcommand{\\tea}{Tee}\\fi', '\\tea'],
-  ['pdfoutput number', '\\newif\\ifpdf\\ifx\\pdfoutput\\undefined\\pdffalse\\else\\ifnum\\pdfoutput>0 \\pdftrue\\fi\\fi', '\\ifpdf pdf text\\else other text\\fi'],
-  ['own switch set by a test', '\\newif\\ifweb' + XE + '\\webtrue\\fi', '\\ifweb Xe text\\else pdf text\\fi'],
-  ['switch set by that switch', '\\newif\\ifweb\\newif\\ifrich' + XE + '\\webtrue\\fi\\ifweb\\richtrue\\fi', '\\ifrich Xe text\\else pdf text\\fi'],
+  ['pdfoutput number', '\\newif\\ifpdf\\ifx\\pdfoutput\\undefined\\pdffalse\\else\\ifnum\\pdfoutput>0 \\pdftrue\\fi\\fi', '\\ifpdf plain words\\else more words\\fi'],
+  ['own switch set by a test', '\\newif\\ifweb' + XE + '\\webtrue\\fi', '\\ifweb Xe text\\else plain words\\fi'],
+  ['switch set by that switch', '\\newif\\ifweb\\newif\\ifrich' + XE + '\\webtrue\\fi\\ifweb\\richtrue\\fi', '\\ifrich Xe text\\else plain words\\fi'],
   ['switch set through a command', '\\newif\\ifweb\\newcommand{\\goweb}{\\webtrue}' + XE + '\\goweb\\fi', '\\ifweb Xe text\\fi b'],
   ['switch set in a file of one engine', '\\newif\\ifweb' + XE + '\\input{xe}\\fi', '\\ifweb Xe text\\fi b', { 'xe.tex': '\\webtrue\n' }],
   ['command defined by a test', XE + '\\newcommand{\\own}[1]{#1}\\else\\newcommand{\\own}[1]{}\\fi', '\\own{Xe text} b'],
   ['command that holds a test', '\\newcommand{\\own}[1]{' + XE + '#1\\fi}\\newcommand{\\more}[1]{\\own{#1}}', '\\own{Xe text} \\more{Xe words} b'],
   ['note behind a test', '\\newif\\ifdn\\dntrue\\newcommand{\\loud}[1]{\\ifdefined\\relax#1\\fi}', XE + '\\loud{Xe text}\\ifdn Xe words\\fi\\fi b'],
-  ['etoolbox ifdef', '\\usepackage{etoolbox}\\ifdef{\\XeTeXversion}{\\newcommand{\\tea}{Tee}}{\\newcommand{\\tea}{Tea}}', '\\tea \\ifdef{\\XeTeXversion}{Xe text}{pdf text}'],
-  ['toggle', '\\usepackage{etoolbox}\\newtoggle{web}' + XE + '\\toggletrue{web}\\fi', '\\iftoggle{web}{Xe text}{pdf text}'],
-  ['iftex', '\\usepackage{iftex}\\ifxetex' + TEA, '\\tea \\ifXeTeX Xe text\\else pdf text\\fi'],
+  ['etoolbox ifdef', '\\usepackage{etoolbox}\\ifdef{\\XeTeXversion}{\\newcommand{\\tea}{Tee}}{\\newcommand{\\tea}{Tea}}', '\\tea \\ifdef{\\XeTeXversion}{Xe text}{plain words}'],
+  ['toggle', '\\usepackage{etoolbox}\\newtoggle{web}' + XE + '\\toggletrue{web}\\fi', '\\iftoggle{web}{Xe text}{plain words}'],
+  ['iftex', '\\usepackage{iftex}\\ifxetex' + TEA, '\\tea \\ifXeTeX Xe text\\else plain words\\fi'],
+  ['let to engine test',X+N+'\\let\\ifweb\\ifXeTeX','a'+B],
+  ['own wrapper takes the setting',X+N+'\\newcommand{\\whenxe}[1]{\\ifXeTeX#1\\fi}\\whenxe{\\webtrue}','a'+B],
+  ['env by engine',X+'\\usepackage{verbatim}\\ifXeTeX\\newenvironment{xeonly}{}{}\\else\\newenvironment{xeonly}{\\comment}{\\endcomment}\\fi','a\n\\begin{xeonly}\nXe text here\n\\end{xeonly}\nb'],
+  ['sty with iftex','\\usepackage{my}','a'+B,{'my.sty':'\\ProvidesPackage{my}\\RequirePackage{iftex}\\newif\\ifweb\\ifXeTeX\\webtrue\\fi\n'}],
+  ['sty, not pdftex','\\usepackage{my}','a'+B,{'my.sty':'\\ProvidesPackage{my}\\RequirePackage{iftex}\\newif\\ifweb\\webtrue\\ifPDFTeX\\webfalse\\fi\n'}],
+  ['sty command','\\usepackage{my}','a \\xe{Xe text}{plain words}',{'my.sty':'\\RequirePackage{iftex}\\newcommand{\\xe}[2]{\\ifXeTeX#1\\else#2\\fi}\n'}],
+  ['@ifundefined',N+'\\makeatletter\\@ifundefined{XeTeXversion}{}{\\webtrue}\\makeatother','a'+B],
+  ['csname relax',N+'\\expandafter\\ifx\\csname XeTeXversion\\endcsname\\relax\\else\\webtrue\\fi','a'+B],
+  ['ifcsname',N+'\\ifcsname XeTeXversion\\endcsname\\webtrue\\fi','a'+B],
+  ['ifcsdef','\\usepackage{etoolbox}\\newtoggle{web}\\ifcsdef{XeTeXversion}{\\toggletrue{web}}{}','a \\iftoggle{web}{Xe text}{plain words}'],
+  ['ifbool own','\\usepackage{etoolbox}\\newbool{web}\\ifundef{\\XeTeXversion}{}{\\setbool{web}{true}}','a \\ifbool{web}{Xe text}{plain words}'],
+  ['ifthen boolean','\\usepackage{ifthen}\\newboolean{web}\\ifthenelse{\\isundefined{\\XeTeXversion}}{}{\\setboolean{web}{true}}','a \\ifthenelse{\\boolean{web}}{Xe text}{plain words}'],
+  ['AtBeginDocument',X+N+'\\AtBeginDocument{\\ifXeTeX\\webtrue\\fi}','a'+B],
+  ['set in the body',X+N,'\\ifXeTeX\\webtrue\\fi a'+B],
+  ['feature test, Uchar',N+'\\ifdefined\\Uchar\\webtrue\\fi','a'+B],
+  ['csname in test',X+N+'\\ifXeTeX\\csname webtrue\\endcsname\\fi','a'+B],
+  ['strcmp test',N+'\\ifdefined\\strcmp\\webtrue\\fi','a'+B],
+  ['mode word',X+N+'\\def\\mode{p}\\ifXeTeX\\def\\mode{x}\\fi\\def\\x{x}\\ifx\\mode\\x\\webtrue\\fi','a'+B],
+  ['expl3',N+'\\ExplSyntaxOn\\sys_if_engine_xetex:T{\\webtrue}\\ExplSyntaxOff','a'+B],
+  ['iffontspec loaded',N+X+'\\ifXeTeX\\usepackage{fontspec}\\fi\\makeatletter\\@ifpackageloaded{fontspec}{\\webtrue}{}\\makeatother','a'+B],
+  ['font encoding',N+X+'\\ifXeTeX\\usepackage{fontspec}\\fi\\makeatletter\\def\\tu{TU}\\ifx\\f@encoding\\tu\\webtrue\\fi\\makeatother','a'+B],
+  ['note command switched by engine',X+'\\newcommand{\\own}[1]{}\\ifXeTeX\\renewcommand{\\own}[1]{#1}\\fi','a \\own{Xe text} b'],
+  ['let gobble by engine',X+'\\makeatletter\\ifXeTeX\\newcommand{\\own}[1]{#1}\\else\\let\\own\\@gobble\\fi\\makeatother','a \\own{Xe text} b'],
+];
+
+// The common case, with words such as pdf and html in and around the notes: true where a note goes, false where it is only named.
+const NOTE = '\\newif\\ifdn\\dnfalse\n\\newcommand{\\own}[1]{\\ifdn\\textcolor{red}{#1}\\fi}\\usepackage{xcolor}\n';
+const COMMON = [
+  ['switch, pdf next to it, own note',NOTE,'a \\own{SECRET one} \\ifdn see the pdf \\textbf{SECRET}\\fi b'],
+  ['switch with a pdf figure',NOTE,'a \\own{SECRET one} \\ifdn \\includegraphics{fig.pdf}\\fi b'],
+  ['note and a web address',NOTE+'\\usepackage{url}','a \\own{SECRET one}\\ifdn plain \\else see \\url{x.org/a.html}\\fi b'],
+  ['note without such a word',NOTE,'a \\own{SECRET one}\\ifdn plain \\textbf{x}\\fi b'],
+  ['body switch','\\newif\\ifdraftnotes','a \\ifdraftnotes SECRET check the pdf\\fi b'],
+  ['ownernote',NOTE.replaceAll('own}','ownernote}'),'a \\ownernote{SECRET ask Ada about \\cite{x} and the html page} b\n\n\\ownernote{SECRET two}'],
+  ['ownernote with engine code in preamble',X+'\\ifXeTeX\\usepackage{fontspec}\\else\\usepackage[T1]{fontenc}\\fi'+NOTE,'a \\own{SECRET one} \\ifdn SECRET\\else c\\fi'],
+  ['chapter file',NOTE+'\\input{set}','\\input{ch}',{'set.tex':'\\dnfalse\n','ch.tex':'a \\own{SECRET one} \\ifdn SECRET\\fi b'}],
+  ['toggle','\\usepackage{etoolbox}\\newtoggle{dn}','a \\iftoggle{dn}{SECRET pdf}{c}'],
+  ['verbatim comment env','\\usepackage{verbatim}\\newenvironment{private}{\\comment}{\\endcomment}','a\n\\begin{private}\nSECRET\n\\end{private}\nb'],
+  ['title',NOTE+'\\title{Tea\\own{SECRET}}\\author{A\\own{SECRET}}','\\maketitle a'],
+  ['settings after title',NOTE,'\\begin{abstract}a \\own{SECRET}\\end{abstract}'],
+  ['notify',NOTE.replaceAll('own}','notify}'),'a \\notify{SECRET see the html page} b'],
+  ['ifdefined DRAFT','','a \\ifdefined\\DRAFT SECRET\\fi b'],
+  ['ifdefined DRAFT sets','\\newif\\ifdn\\ifdefined\\DRAFT\\dntrue\\fi','a \\ifdn SECRET\\fi b'],
+  ['ifdraft','\\usepackage{ifdraft}','a \\ifdraft{SECRET}{} b'],
+  ['ifoptionfinal','\\usepackage{ifdraft}','a \\ifoptiondraft{SECRET}{} b'],
 ];
 
 /** One case: what the export would hand out, and what it says about it. */
@@ -130,7 +178,7 @@ async function run(n, files, engine) {
   if (!hasTex) return null;
   const all = await typeset(n, cleaned, engine);
   if (!all) return { failed: true };
-  const r = await takeOutUnprinted(cleaned, hidden, async (without) => !!(await typeset(n, without, engine))?.equals(all));
+  const r = await takeOutUnprinted(cleaned, hidden, all, (some) => typeset(n, some, engine));
   check(r.runs <= 5, `${n}: at most five more typesets, ${r.runs} were run`);
   eq((inBody(r.files).match(/REAL/g) ?? []).length, (inBody(cleaned).match(/REAL/g) ?? []).length, `${n}: what is printed stays`);
   check((await typeset(n, r.files, engine))?.equals(all), `${n}: the PDF is the same, byte for byte`);
@@ -157,34 +205,53 @@ try {
       const r = await run(`e${engine}`, paper(`${OFF}`, 'REAL \\own{SECRET} \\ifdn SECRET \\else REAL\\fi'), engine);
       if (!r.failed) check(!SECRET.test(r.body), `${engine}: the PDF is the same each time, so the text goes`);
     }
-    const other = works('xelatex', '--version');
-    for (const [n, pre, body, more] of ENGINES) {
+    // each engine that typesets the paper typesets what is left to the same bytes
+    const others = [['xelatex', '-pdfxe'], ['lualatex', '-pdflua']].filter(([e]) => works(e, '--version'));
+    const flag = Object.fromEntries(others);
+    const engineJobs = ENGINES.map(([n, pre, body, more], i) => async () => {
       const files = paper(pre, body, more);
-      const { cleaned, hidden } = cleanFiles(files, Object.keys(files), '.');
-      const all = await typeset('en', cleaned);
+      const { cleaned, hidden, engines } = cleanFiles(files, Object.keys(files), '.');
+      check(engines, `${n}: the paper asks for the engine`);
+      const all = await typeset(`en${i}`, cleaned);
       check(all, `${n}: the paper typesets`);
-      const r = await takeOutUnprinted(cleaned, hidden, async (without) => !!(await typeset('en', without))?.equals(all));
-      eq(r.files['main.tex'].toString(), cleaned['main.tex'].toString(), `${n}: nothing goes`);
-      if (!other) continue;
-      const before = await typeset('en', cleaned, '-pdfxe');
-      check(before, `${n}: the paper typesets in the other engine`);
-      check((await typeset('en', r.files, '-pdfxe'))?.equals(before), `${n}: the ZIP typesets there to the same PDF`);
-    }
+      const r = await takeOutUnprinted(cleaned, hidden, all, (some, e) => typeset(`en${i}`, some, flag[e]), others.map(([e]) => e));
+      check(r.runs <= 12, `${n}: at most twelve more typesets, ${r.runs} were run`);
+      for (const [e, f] of others) {
+        const before = await typeset(`en${i}`, cleaned, f);
+        if (before) check((await typeset(`en${i}`, r.files, f))?.equals(before), `${n}: ${e} makes the same PDF of the ZIP`);
+      }
+    });
+    const commonJobs = COMMON.map(([n, pre, body, more], i) => async () => {
+      const files = paper(pre, body, more);
+      const { cleaned, hidden, engines } = cleanFiles(files, Object.keys(files), '.');
+      const all = await typeset(`co${i}`, cleaned);
+      if (!all) { console.log(`hidden-text: "${n}" does not typeset here`); return; }
+      const r = await takeOutUnprinted(cleaned, hidden, all, (some, e) => typeset(`co${i}`, some, flag[e]), engines ? others.map(([e]) => e) : []);
+      const left = Object.values(r.files).some((f) => f.includes('SECRET'));
+      eq([n, left, left && r.kept.length === 0], [n, ['ifdefined DRAFT', 'ifdraft', 'ifoptionfinal'].includes(n), false], `${n}: gone, or named where nothing can prove it`);
+    });
+    const more = [...engineJobs, ...commonJobs];
+    await Promise.all(Array.from({ length: 5 }, async () => { for (let j = more.shift(); j; j = more.shift()) await j(); }));
     // several commands, of which some print: what is silent goes, what is not is named
     const r = await run('mixed', paper(`${D}\\newcommand{\\loud}[1]{\\ifdefined\\relax#1\\fi}\\newcommand{\\quiet}[1]{}`, 'A \\own{SECRET}\\quiet{SECRET} \\loud{REAL} \\ifdn SECRET\\else REAL\\fi'));
     check(!SECRET.test(r.body) && r.kept.every((h) => ['\\loud', '\\ifdn'].includes(h.command)), 'mixed: only what prints stays');
   }
 
-  // ---- code for another engine, and code that loads or defines, is never tried
-  for (const [n, pre, body, more] of ENGINES) {
-    const files = paper(pre, body, more);
-    eq(cleanFiles(files, Object.keys(files), '.').hidden.filter((h) => !h.fixed), [], `${n}: nothing to try`);
+  // ---- what is never tried
+  const asks = (code) => { const f = paper(code, '\\ifweb a b\\fi'); const r = cleanFiles({ ...f }, ['main.tex'], '.'); return r.engines; };
+  eq(['% \\ifXeTeX', 'see the pdf and html', '\\usepackage{hyperref}\\hypersetup{pdftitle={x}}', '\\includegraphics{a.pdf}'].map(asks), [false, false, false, false], 'words are no test on the engine');
+  const licensed = { ...paper('\\usepackage{theirs}', 'x'), 'theirs.sty': Buffer.from('% LaTeX Project Public License\n\\ProvidesPackage{theirs}\\ifXeTeX\\fi\\ifdefined\\HCode\\fi') };
+  eq(cleanFiles(licensed, Object.keys(licensed), '.').engines, false, 'what a published package asks is its own business');
+  for (const [n, pre] of Object.entries({ latexml: '\\usepackage{latexml}', HCode: '\\ifdefined\\HCode\\dntrue\\fi', lwarp: '\\usepackage{lwarp}', dvi: '\\usepackage{ifdvi}' })) {
+    const f = paper(OFF + pre, '\\own{a b} \\ifdn c d\\fi');
+    eq(cleanFiles(f, ['main.tex'], '.').hidden.map((h) => !!h.fixed), [true, true], `${n}: another output cannot be proven, so the text is only named`);
   }
   const offered = (pre, body, more) => { const f = paper(pre, body, more); const r = cleanFiles(f, Object.keys(f), '.'); return r.hidden.map((h) => `${h.fixed ? 'named' : 'tried'} ${r.cleaned[h.file].subarray(h.start, h.end)}`); };
   eq(offered(OFF + '\\ifdn\\usepackage{a}\\else\\usepackage{b}\\fi\\input{set}', 'x', { 'set.tex': '\\ifdn\\geometry{a5paper, landscape}\\fi' }), [], 'a branch before the document is code');
   eq(offered(OFF, '\\ifdn a note \\setlength{\\parindent}{1em}\\fi \\ifdn a \\newcommand{\\x}{y}\\fi \\ifdn b c\\newline\\fi'), ['named  a note \\setlength{\\parindent}{1em}', 'named  a \\newcommand{\\x}{y}', 'tried  b c\\newline'], 'a branch that sets or defines is named, not tried');
   eq(offered(OFF + '\\providecommand{\\SetUpList}[1]{}\\SetUpList{names=short, dates=long}\\title{Tea \\own{a b}}', 'x'), ['named names=short, dates=long', 'tried a b'], 'nor a call before the document that a definition of the paper turns off');
-  eq(offered('', '\\ifdefined\\DRAFT a b\\else c d\\fi \\ifx\\a\\b e f\\fi \\ifdraft{g h}{i j}'), [], 'nor one on a test that is not the paper’s own switch');
+  eq(offered('', '\\ifdefined\\DRAFT a b\\else c d\\fi \\ifx\\a\\b e f\\fi \\ifdraft{g h}{i j}\\ifoptiondraft{k l}{}').sort(), ['named  a b', 'named  c d', 'named g h', 'named i j', 'named k l'], 'a draft that is not told by the paper’s own switch is named');
+  eq(offered('\\newif\\ifdraft', '\\ifdraft {\\bf a b}\\fi'), ['tried  {\\bf a b}'], 'unless the switch is its own');
 
   // ---- where a place is
   const crlf = cleanFiles(paper('\\newif\\ifdn % x\r\n% gone\r\n\\newcommand{\\own}[1]{\\ifdn#1\\fi}\r', '\r\n% gone\r\né \\own{SECRET}\r\n\\ifdn SECRET\r\n\\fi\r'), ['main.tex'], '.');
@@ -208,11 +275,18 @@ try {
   const many = (n) => Array.from({ length: n }, (_, i) => ({ file: 'a', line: i + 1, command: `\\c${i % 4}`, group: `c${i % 4}`, start: i * 2, end: i * 2 + 1 }));
   const text = { a: Buffer.from('x '.repeat(40)) };
   let tried = 0;
-  const never = await takeOutUnprinted(text, many(40), async () => { tried++; return false; });
+  const never = await takeOutUnprinted(text, many(40), text.a, async () => { tried++; return null; });
   eq([never.removed.length, never.kept.length, never.runs, tried, never.files.a.equals(text.a)], [0, 40, 5, 5, true], 'no typeset agrees: all of it stays');
   let last = null;
-  const some = await takeOutUnprinted(text, many(40), async (f) => { const ok = !many(40).some((h) => h.group === 'c1' && f.a[h.start - (text.a.length - f.a.length)] === undefined) && f.a.length >= 60; if (ok) last = f; return ok; });
+  const some = await takeOutUnprinted(text, many(40), text.a, async (f) => { const ok = !many(40).some((h) => h.group === 'c1' && f.a[h.start - (text.a.length - f.a.length)] === undefined) && f.a.length >= 60; if (ok) last = f; return ok ? text.a : null; });
   check(some.files === (last ?? text), 'what is handed out is what the last agreeing typeset saw');
+  // every engine agrees; Xe prints c1; Lua does not typeset the paper; Xe breaks down
+  const c1 = (f) => f.a.length === text.a.length;
+  const engines = async (say) => { const asked = []; const r = await takeOutUnprinted(text, many(8), text.a, async (f, e) => { asked.push(e ?? 'own'); return e ? say(e, f) : text.a; }, ['xelatex', 'lualatex']); return [r.removed.length, asked.length, asked.slice(0, 5).join(' ')]; };
+  eq(await engines(async () => text.a), [8, 5, 'own xelatex xelatex lualatex lualatex'], 'all engines agree');
+  eq(await engines(async (e) => (e === 'xelatex' ? text.a : null)), [8, 5, 'own xelatex xelatex lualatex lualatex'], 'an engine that does not typeset the paper, asked twice, has no say');
+  eq((await engines(async (e, f) => (c1(f) ? text.a : null)))[0], 0, 'an engine that prints it keeps all of it');
+  eq((await engines(async () => { throw new Error('compiler gone'); }))[0], 0, 'an engine that could not be asked does not agree');
 
   // ---- files made to be slow
   const lines = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('\n');
@@ -232,6 +306,7 @@ try {
     'nested conditionals': ['\\newif\\ifq', `${'\\ifq a '.repeat(5000)}x${'\\fi '.repeat(5000)}`],
     'many conditionals in one definition': [`\\newif\\ifq\\newcommand{\\own}[1]{${'\\ifdefined\\D a\\else b\\fi '.repeat(2000)}#1}`, '\\own{x y}'],
     'empty begins': ['\\newcommand{\\own}[1]{}', `\\own{${'\\begin{}'.repeat(5000)}x!}`],
+    'engine names': ['', '\\ifdefined '.repeat(20000)],
     'one engine test after another': [lines(3000, (i) => `\\newif\\ifq${nm(i)}\\ifq${nm(i + 1)}\\q${nm(i)}true\\fi`) + '\\newif\\ifq' + nm(3000) + '\\ifdefined\\XeTeXversion\\q' + nm(3000) + 'true\\fi', lines(3000, (i) => `\\ifq${nm(i)} a b\\fi`)],
     'many engine tests': ['\\newcommand{\\own}[1]{}', lines(10000, () => '\\ifdefined\\XeTeXversion a\\fi \\own{b c}')],
     'nested engine tests': ['', `${'\\ifdefined\\XeTeXversion a '.repeat(5000)}x${'\\fi '.repeat(5000)}`],
@@ -247,7 +322,12 @@ try {
   }
   const table = Buffer.from('\\draw (0.1,0.2) -- (0.3,0.4);\n'.repeat(1e6));
   const large = await cleanInWorker({ ...paper(OFF, '\\own{SECRET} % x'), 'table.tex': table, 'points.csv': table }, ['main.tex', 'points.csv', 'table.tex'], '.');
-  eq([large.stats.tooLarge, large.stats.comments, large.hidden.length, large.cleaned['table.tex'].equals(table)], [['points.csv', 'table.tex'], 1, 1, true], 'very large files stay as they are and are named; the paper is cleaned');
+  eq([large.stats.tooLarge, large.stats.uncleaned, large.stats.comments, large.hidden.length, large.cleaned['table.tex'].equals(table)], [['table.tex'], ['points.csv'], 1, 1, true], 'very large files stay as they are and are named; the paper is cleaned');
+  for (const ending of ['csv', 'tex']) {
+    const files = { ...paper(OFF, `% SECRET\n\\own{SECRET a}\n${'plain words\n'.repeat(9000)}`), ...Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`data/t${i}.${ending}`, Buffer.from('1,2,3\n'.repeat(17000))])) };
+    const many = await cleanInWorker(files, Object.keys(files), '.');
+    eq([many.stats.comments, many.hidden.length, many.stats.tooLarge.includes('main.tex'), many.stats.tooLarge.length > 0], [1, 1, false, ending === 'tex'], `many .${ending} tables: the paper itself is still looked at`);
+  }
   const ms = CLEAN_LIMITS.ms;
   CLEAN_LIMITS.ms = 1;
   const stopped = await cleanInWorker(paper(...SLOW.notes), ['main.tex'], '.').then(() => null, (err) => err);
