@@ -2102,13 +2102,21 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .cm-ySelectionCaretDot { display: none; }
 
 /* pdf pane */
-.pdf-pane { flex: 1; overflow: auto; background: var(--bg-well); position: relative; }
-.pdf-pane:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pdf-pane { flex: 1; overflow: auto; background: var(--pdf-surround); position: relative; }
+/* The ring lies over the pages: they reach the pane's edges and would cover its own. */
+.pdf-pane:focus-visible { outline: 2px solid transparent; outline-offset: -2px; }
+.pdf-view:has(> .pdf-pane:focus-visible)::after { content: ''; position: absolute; inset: 0; z-index: 3; border: 2px solid var(--accent); pointer-events: none; }
 /* As wide as the widest page: a page wider than the pane overflows to the
    right only, where it scrolls, and never past the pane's left edge. */
-/* 24px at the sides, the same inset the fit width leaves (PdfPane's PAGE_INSET) */
-.pdf-pane__inner { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 24px; box-sizing: border-box; width: max-content; min-width: 100%; position: relative; }
-.pdf-page { background: var(--paper-preview); border-radius: 0; box-shadow: var(--shadow-paper); }
+/* The pages fill the pane, a narrow gap between them; what is left beside a
+   zoomed-out or very wide one is the pane's own colour. With "Margin around
+   PDF pages" on (pdfFrame.ts), they lie on the darker well: 24px at the sides,
+   the same inset the fit width leaves (PdfPane's FRAME_INSET). */
+:root[data-pdf-frame] { --pdf-surround: var(--bg-well); --pdf-shadow: var(--shadow-paper); }
+.pdf-pane__inner { display: flex; flex-direction: column; align-items: center; gap: 8px; box-sizing: border-box; width: max-content; min-width: 100%; position: relative; }
+/* set by PdfPane together with the pages laid out for it, so the spot being read holds */
+.pdf-pane__inner[data-framed] { gap: 16px; padding: 24px; }
+.pdf-page { background: var(--paper-preview); border-radius: 0; box-shadow: var(--pdf-shadow); }
 /* The white sheet is the brightest thing in the dark theme: dimmed a little,
    colours kept. A layer over the page rather than a filter on its wrapper: a
    filter makes the wrapper the pages' offsetParent, and the page navigation
@@ -2120,7 +2128,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
    blue links stay blue. The filter would invert a shadow on the canvas too,
    so the page's ring and shadow move to its wrapper. */
 .pdf-pane.pdf-pane--dark .pdf-page { filter: invert(0.88) hue-rotate(180deg); box-shadow: none; }
-.pdf-pane--dark .pdf-page-wrap { box-shadow: var(--shadow-paper); }
+.pdf-pane--dark .pdf-page-wrap { box-shadow: var(--pdf-shadow); }
 
 /* A project file the code editor cannot show (FilePreview), in its place. */
 .file-preview { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -3540,7 +3548,7 @@ h3.review__divider { font-size: inherit; line-height: inherit; font-weight: 600;
    their controls out of it; the text, the page and the drawer start after it. */
 .editor-shell--phone { --bar-inset: max(var(--space-3), var(--safe-x)); }
 .editor-shell--phone .code-pane .cm-gutters { padding-left: var(--safe-l); }
-.editor-shell--phone .pane--preview { background: var(--bg-well); }
+.editor-shell--phone .pane--preview { background: var(--pdf-surround); }
 .editor-shell--phone .pdf-pane { margin: 0 var(--safe-r) 0 var(--safe-l); }
 .editor-shell--phone .file-preview__stage { border: solid transparent; border-width: 0 var(--safe-r) 0 var(--safe-l); }
 .editor-shell--phone :is(.remote-pending, .showcase-note, .since-line) { padding-left: max(var(--space-4), var(--safe-l)); padding-right: max(var(--space-4), var(--safe-r)); }
@@ -4000,10 +4008,12 @@ select.input.admin-finder__sort { flex: none; width: auto; max-width: 40%; heigh
 .editor-frame__line:nth-child(4n + 2) { width: 64%; }
 .editor-frame__line:nth-child(4n + 3) { width: 86%; }
 .editor-frame__line:nth-child(6n) { width: 30%; }
-.editor-frame__well { flex: 1; display: flex; justify-content: center; padding: 24px 16px; background: var(--bg-well); overflow: hidden; }
-.editor-frame__paper { align-self: flex-start; width: min(100%, 420px); aspect-ratio: 1 / 1.4142; background: var(--paper-preview); box-shadow: var(--shadow-paper); }
+.editor-frame__well { flex: 1; display: flex; justify-content: center; background: var(--pdf-surround); overflow: hidden; }
+:root[data-pdf-frame] .editor-frame__well { padding: 24px 16px; }
+.editor-frame__paper { align-self: flex-start; width: min(100%, 880px); aspect-ratio: 1 / 1.4142; background: var(--paper-preview); box-shadow: var(--pdf-shadow); }
+:root[data-pdf-frame] .editor-frame__paper { width: min(100%, 420px); }
 /* in dark, a sheet that is still to come: the page's own white, faint, so the typeset one replaces it without a flash */
-:root[data-theme="dark"] .editor-frame__paper { background: color-mix(in srgb, var(--paper-preview) 10%, var(--bg-well)); }
+:root[data-theme="dark"] .editor-frame__paper { background: color-mix(in srgb, var(--paper-preview) 10%, var(--pdf-surround)); }
 /* the frame stays put; what fills it fades in */
 .editor-shell--arrived :is(.toolbar__lead, .toolbar__mid, .toolbar__trail, .sidebar__body, .pane--editor > :not(.pane__header), .pane--preview > :not(.pane__header)) { animation: editor-arrive 120ms var(--ease); }
 @keyframes editor-arrive { from { opacity: 0; } }

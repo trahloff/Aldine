@@ -153,7 +153,16 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   and its line, and offers the ZIP with folders. The box starts empty, since arXiv accepts
   folders. Assistants use `flat` in `export_submission`.
 
+### Changed
+- **Share** in the editor's toolbar has the quiet fill of the other text buttons.
+- The pages of the PDF preview fill the pane instead of lying on a darker
+  margin, so the text is larger at the same pane width. **Project settings →
+  Editor → Appearance → Margin around PDF pages** brings the margin back in
+  this browser.
+
 ### Fixed
+- Selecting text in the PDF preview works from the first letter of a line. A
+  drag that began on its edge often selected nothing.
 - Text typed just before the server was killed no longer disappears. When a
   hard stop (a crash, a container out of memory) fell in the middle of a save,
   the next start took the older file for the right one and deleted the newer

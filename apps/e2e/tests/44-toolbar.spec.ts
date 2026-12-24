@@ -76,13 +76,15 @@ test.describe('editor toolbar', () => {
       await expect(label).toHaveCount(1);
       expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
       await page.setViewportSize({ width: 1440, height: 900 });
-      // every control in the bar is 28px tall; only Typeset is filled
+      // every control in the bar is 28px tall
       for (const t of ['back-to-projects', 'sidebar-collapse', 'branch-menu', 'mode-toggle', 'palette-open', 'share-project', 'project-settings-open', 'add-comment', 'pane-layout', 'typeset-button']) {
         expect(Math.round((await page.getByTestId(t).boundingBox())!.height), t).toBe(28);
       }
-      for (const t of ['share-project', 'project-settings-open', 'add-comment']) {
-        expect(await page.getByTestId(t).evaluate((el) => getComputedStyle(el).backgroundColor), t).toBe('rgba(0, 0, 0, 0)');
-      }
+      // icons have no fill; Share, a word, has the branch control's
+      const fill = (t: string) => page.getByTestId(t).evaluate((el) => getComputedStyle(el).backgroundColor);
+      for (const t of ['back-to-projects', 'sidebar-collapse', 'project-settings-open', 'add-comment']) expect(await fill(t), t).toBe('rgba(0, 0, 0, 0)');
+      expect(await fill('share-project')).toBe(await fill('branch-menu'));
+      expect(await fill('share-project')).not.toBe('rgba(0, 0, 0, 0)');
       // a long name leaves the switch where it was
       const name = page.getByTestId('project-name');
       await name.click();

@@ -12,6 +12,9 @@
      content; the PDF sits in the darker well. --bg-app, --bg-toolbar and
      --bg-inset are names for the chrome. */
   --bg-well: #e6e6ea;
+  /* beside and between the PDF preview's pages, and their edge; app.css changes both under data-pdf-frame */
+  --pdf-surround: var(--bg-chrome);
+  --pdf-shadow: 0 0 0 0.5px var(--hairline-strong);
   --bg-chrome: #f0f0f2;
   --bg-app: var(--bg-chrome);
   --bg-toolbar: var(--bg-chrome);
@@ -208,6 +211,7 @@
 
   /* well, chrome, panel, raised: each a visible step (1.08 to 1.13:1) from the next */
   --bg-well: #141416;
+  --pdf-surround: var(--bg-panel);
   --bg-chrome: #1c1c1e;
   --bg-panel: #26262a;
   --bg-panel-raised: #2c2c30;

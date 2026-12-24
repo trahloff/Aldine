@@ -7,6 +7,7 @@ import { findCount, findMatches, findPattern, pageText, type Match, type PageTex
 import { bindSelection, markHits, linesOf, passageOf, unbindSelection, type TextSpans } from '../util/pdfText';
 import type { Passage } from '../util/pdfPassage';
 import { clampZoom, PDF_ZOOM_RANGE, PDF_ZOOM_STEPS, wheelZoom } from '../util/filePreview';
+import { usePdfFrame } from '../pdfFrame';
 import { outputFileName } from '../util/outputFiles';
 import PdfFindBar from './PdfFindBar';
 import PdfOutline, { type PdfOutlineItem } from './PdfOutline';
@@ -52,8 +53,9 @@ export interface PdfFit { scale: number; page: number }
  *  document of landscape pages only (slides) may grow until a page fills the
  *  pane's height. */
 const FIT_MAX = 880;
-/** The pages' inset in the pane, each side (.pdf-pane__inner's padding). */
-const PAGE_INSET = 24;
+/** The pages' inset in the pane, each side, when the margin around them is on
+ *  (.pdf-pane__inner's padding under data-framed); 0 when it is off. */
+const FRAME_INSET = 24;
 
 interface Props {
   pdfUrl: string | null;
@@ -692,11 +694,16 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
       const el = document.createElement('div');
       el.className = 'pdf-flash pdf-flash--box';
       el.dataset.testid = 'pdf-box-mark';
-      el.style.left = `${info.el.offsetLeft + x0 * scale - 3}px`;
-      el.style.top = `${info.el.offsetTop + y0 * scale - 3}px`;
-      el.style.width = `${(x1 - x0) * scale + 6}px`;
-      el.style.height = `${(y1 - y0) * scale + 6}px`;
-      innerRef.current?.appendChild(el);
+      const inner = innerRef.current;
+      if (!inner) return;
+      // 3px around the box, but inside the pages' box: past it the mark is cut off or makes the pane scroll
+      const { offsetLeft: px, offsetTop: py } = info.el;
+      const left = Math.max(0, px + x0 * scale - 3), top = Math.max(0, py + y0 * scale - 3);
+      el.style.left = `${left}px`;
+      el.style.top = `${top}px`;
+      el.style.width = `${Math.min(inner.offsetWidth, px + x1 * scale + 3) - left}px`;
+      el.style.height = `${Math.min(inner.offsetHeight, py + y1 * scale + 3) - top}px`;
+      inner.appendChild(el);
       setTimeout(() => el.remove(), 4000);
     },
     refit() {
@@ -846,6 +853,7 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
   // emits a resize event per frame. widthTick is purely the layout trigger;
   // the layout reads the live width itself.
   const [widthTick, setWidthTick] = useState(0);
+  const inset = usePdfFrame() ? FRAME_INSET : 0;
   const [refitTick, setRefitTick] = useState(0);
   useEffect(() => {
     const el = scrollRef.current;
@@ -979,12 +987,12 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
     const first = doc.views[0];
     // only a document of landscape pages (slides): one portrait page among them keeps the measure
     const landscape = doc.views.length > 0 && doc.views.every((v) => v.width > v.height);
-    const cap = landscape ? Math.max(FIT_MAX, (scroller.clientHeight - 2 * PAGE_INSET) * first.width / first.height) : FIT_MAX;
-    const fit = Math.min(cap, Math.max(320, scroller.clientWidth - 2 * PAGE_INSET));
+    const cap = landscape ? Math.max(FIT_MAX, (scroller.clientHeight - 2 * inset) * first.width / first.height) : FIT_MAX;
+    const fit = Math.min(cap, Math.max(320, scroller.clientWidth - 2 * inset));
     const width = fit * layoutZoom;
     if (first) {
       const fitHeight = fit * first.height / first.width;
-      onFitRef.current?.({ scale: fit / (first.width * 96 / 72), page: Math.max(0.1, (scroller.clientHeight - 2 * PAGE_INSET) / fitHeight) });
+      onFitRef.current?.({ scale: fit / (first.width * 96 / 72), page: Math.max(0.1, (scroller.clientHeight - 2 * inset) / fitHeight) });
     }
     const layout = createLayout(doc, width, layoutZoom, map, markPage);
     const spotNow = () => {
@@ -996,7 +1004,7 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
       try {
         // A zoom asked for after this layout started shows as a stretch.
         const ratio = () => zoomRef.current / layoutZoom;
-        const gap = parseFloat(getComputedStyle(container).rowGap) || 0;
+        const gap = inset ? 16 : 8; // .pdf-pane__inner's gap once this layout shows
         // The view can move while pages draw: whatever came on screen meanwhile
         // is drawn too, a few rounds at most.
         for (let round = 0; round < 3; round++) {
@@ -1012,6 +1020,7 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
         if (!current()) return;
         const { at, spot } = spotNow();
         const prev = shown.current;
+        container.toggleAttribute('data-framed', inset > 0);
         container.replaceChildren(layout.frag);
         pageInfo.current = layout.info;
         if (ratio() !== 1) stretch(layout.info, ratio());
@@ -1033,7 +1042,7 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
       }
     })();
     return () => { if (shown.current !== layout) layout.stop(); };
-  }, [doc, layoutZoom, widthTick, refitTick, measurePage, collect, empty, markPage]);
+  }, [doc, layoutZoom, widthTick, refitTick, inset, measurePage, collect, empty, markPage]);
 
   // Typesetting an unchanged document again keeps its PDF link: the new run
   // is the moment to retry the one that would not open, once a run, so a

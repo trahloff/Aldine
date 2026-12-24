@@ -11,6 +11,7 @@ import { ENGINES, texliveLabel } from '../util/engines';
 import { Appearance, APPEARANCES, setAppearance, useAppearance } from '../theme';
 import { chordConflict, chordFor, chordFromEvent, chordKeys, chordProblem, FIXED_KEYS, formatChord, isDefaultChord, sameChord, setChord, ShortcutId, SHORTCUTS, TYPESET_ENTER, useShortcutLabel } from '../util/shortcuts';
 import { SPELL_LANGS } from '../editor/spellcheck';
+import { setPdfFrame, usePdfFrame } from '../pdfFrame';
 import { DEFAULT_FONT_SIZE, DEFAULT_THEME, FONT_SIZES, loadEditorThemes, setEditorFontSize, setEditorSpacing, setEditorTheme, SPACINGS, useEditorLook, type Spacing } from '../editorSettings';
 
 interface Props {
@@ -165,6 +166,7 @@ export default function ProjectSettings({ project, files, mainDocs, autoTypeset,
   const [name, setName] = useState(project.name);
   const appearance = useAppearance();
   const look = useEditorLook();
+  const pdfFrame = usePdfFrame();
   useEffect(() => { void loadEditorThemes(api.themes); }, []);
   const [compiler, setCompiler] = useState<CompilerInfo | null>(null);
   const [pane, setPane] = useState<Pane>(focus === 'shortcuts' ? 'shortcuts' : 'project');
@@ -420,6 +422,9 @@ export default function ProjectSettings({ project, files, mainDocs, autoTypeset,
             testId="settings-editor-spacing"
             options={SPACINGS.map((sp) => ({ value: sp.id, label: sp.label, testId: `settings-editor-spacing-${sp.id}` }))}
           />
+        </SettingsRow>
+        <SettingsRow label="Margin around PDF pages" htmlFor="settings-pdf-frame" hint="The preview only, never the PDF file">
+          <Switch id="settings-pdf-frame" checked={pdfFrame} onChange={setPdfFrame} testId="settings-pdf-frame" />
         </SettingsRow>
       </SettingsGroup>
 
