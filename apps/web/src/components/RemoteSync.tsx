@@ -52,6 +52,8 @@ export default function RemoteSync({ projectId, link, autopush, autopull, remote
   const [statusError, setStatusError] = useState<{ message: string; code?: string } | null>(null);
   const [autopushPaused, setAutopushPaused] = useState<{ since: string; message: string } | null>(null);
   const [pulls, setPulls] = useState<AutopullState | null>(null);
+  /** The server pulls also while nobody has the project open. */
+  const [pullsClosed, setPullsClosed] = useState(false);
   const [busy, setBusy] = useState<'' | 'push' | 'pull' | 'reset' | 'branch' | 'combine'>('');
   /** A push the host's hooks refused: its words, and the way out. */
   const [refused, setRefused] = useState<{ error: string; detail: string | null; hook: boolean } | null>(null);
@@ -94,6 +96,7 @@ export default function RemoteSync({ projectId, link, autopush, autopull, remote
       setStatus({ ahead: s.ahead, behind: s.behind, stale: s.stale });
       setAutopushPaused(s.autopushPaused ?? null);
       setPulls(s.autopull ?? null);
+      setPullsClosed(s.autopullClosed === true);
       setStatusError(null);
     } catch (err: any) {
       if (noteRejected(err)) return;
@@ -195,7 +198,7 @@ export default function RemoteSync({ projectId, link, autopush, autopull, remote
     setAutosyncBusy(true);
     try {
       const r = await api.remoteAutopull(projectId, !autopull);
-      toast(r.autopull ? `Autopull on: new commits on ${d.label} come in while the project is open` : 'Autopull off', 'ok');
+      toast(r.autopull ? `Autopull on: new commits on ${d.label} come in by themselves${pullsClosed ? '' : ' while the project is open'}` : 'Autopull off', 'ok');
       onAutosyncChange();
       await refresh();
     } catch (err: any) { toast(err.message, 'error'); }
@@ -445,7 +448,7 @@ export default function RemoteSync({ projectId, link, autopush, autopull, remote
                 </Switch>
               </div>
               <p className="branch-menu__note" id={`${p}-autopull-note`} data-testid={`${p}-autopull-note`}>
-                {isOwner ? `Brings new commits on ${d.label} into everyone's editor while the project is open` : 'Only the project owner can change autopull'}
+                {isOwner ? `Brings new commits on ${d.label} into everyone's editor${pullsClosed ? ', and less often into the project while nobody has it open' : ' while the project is open'}` : 'Only the project owner can change autopull'}
               </p>
               {autopull && (pause || noConnection) && (
                 <p className="branch-menu__note" style={{ color: 'var(--warn-text)' }} data-testid={`${p}-autopull-paused`}

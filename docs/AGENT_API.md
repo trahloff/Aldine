@@ -447,8 +447,8 @@ client and the number of connections ended.
 | `delete_comment` | Deletes a thread with its replies. Owner and edit collaborators: any thread; anyone else: their own (or Claude's for them). | destructive |
 | `accept_suggestion` | Applies a thread's suggestion to its file as the Accept button does, commits it as Claude, and resolves the thread. Needs edit access. Changes the text the suggestion was made on or nothing: `stale_anchor` when that text has changed, `ambiguous_anchor` when its place cannot be told for certain (neither carries candidates); a resolved thread is refused; `user_editing` as on `edit_file`. | destructive |
 | `list_people` | The names of the people who can open the project: whom `mentions` and `assign_comment` can name. | read-only |
-| `sync_status` | Only with `ALDINE_MCP_SYNC=1`. The linked repository, how main stands against it (`ahead`, `behind`), and `agentSyncAllowed` (the owner's switch); fetches. | read-only |
-| `push` | Only with `ALDINE_MCP_SYNC=1`, in a project whose owner turned on **Let assistants push and pull**. Pushes main to the linked repository through the same token choice as the Sync menu (the project's, the person's, the linker's, the service token), only for people who may edit the project. People's unsaved typing is committed first as their own autosave, never as Claude. A refused push is relayed, not retried. | additive |
+| `sync_status` | Only with `ALDINE_MCP_SYNC=1`. The linked repository, how main stands against it (`ahead`, `behind`), `agentSyncAllowed` (the owner's switch), whether new commits come in by themselves (`autopull`) and why they do not right now (`autopullPaused`: `since`, `reason`); fetches. | read-only |
+| `push` | Only with `ALDINE_MCP_SYNC=1`, in a project whose owner turned on **Let assistants push and pull**. Pushes main to the linked repository through the same token choice as the Sync menu (the project's, the person's, the linker's while they are still a member, the service token), only for people who may edit the project. People's unsaved typing is committed first as their own autosave, never as Claude. A refused push is relayed, not retried. | additive |
 | `pull` | Only with `ALDINE_MCP_SYNC=1` and the owner's switch, like `push`. Merges the repository's new commits into main and every open editor; a conflict changes nothing and answers `merge_conflict` with the files, for the person to resolve in Aldine. | destructive |
 | `trash_project` | Moves a project to the workspace trash, where its owner restores it for `ALDINE_TRASH_DAYS` (30 by default); the tool never purges. A GitLab repository Aldine provisioned for the project is deleted with it (`remoteError` in the result when that failed), and a restore provisions a new one. Accepts only projects made with `create_project` (`agentCreated:true` in `list_projects`) and only for their owner — a person's project is refused and Claude is told to ask them to delete it in Aldine. Its description tells Claude to use it only when asked. | destructive |
 | `create_project` | A new project, blank or from a template — a folder template (`article`, `beamer`, `report`, `iac-paper`) or a venue (`venue:<id>`: a publisher class installed in the compiler image, or a kit downloaded from the publisher when the project is created; an unknown id is refused with the full list). Returns the id, the seeded `files` and `contentVersion` for the first write. Refused for a project-scoped credential. | additive |
@@ -517,7 +517,10 @@ from this server. It is refused, with nothing written, as
 `reason` says which. The fix is the same for both: re-read the file and use
 the `contentVersion` that read returns. A git-level rewrite of the branch
 (revert, merge, switching the tracked branch) counts as a change to every
-file; a pull, by hand or by autopull, only to the files it changed. In
+file; a pull, by hand or by autopull, only to the files it changed. With
+autopull on, a pull can come at any time, also while nobody has the project
+open: then up to about 20 minutes after the push, or longer in a project
+nobody has touched for a week (`AUTOPULL_CLOSED_MS`). In
 `batch_write` a conflict on any entry refuses the whole batch.
 
 Quote-anchored edits have two errors of their own, also with nothing applied:

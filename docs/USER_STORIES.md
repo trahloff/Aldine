@@ -173,6 +173,12 @@ and reconnect behaviour in the `apps/e2e/c2-shutdown.mjs` and
 - **GH-8** — The owner turns on Autopull, and a push from someone's own clone
   appears in every open editor without a click, typing included. A conflict
   changes nothing and is said once; Pull settles it. Off by default.
+- **GH-9** — With Autopull on, a push also arrives while nobody has the
+  project open: Home and assistants have the new text, and it is there once
+  when I open the paper. A conflict waits for me, unchanged.
+- **GH-10** — When the person who linked the repository leaves the project,
+  their account stops syncing it for the others, and the branch menu says what
+  the owner can do.
 - **GH-7** — Auth tokens never land in the compiler-visible project dir.
 
 ## GitLab sync (GL)

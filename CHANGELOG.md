@@ -102,6 +102,39 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   sides are merged. When both sides changed the same lines nothing changes, a
   message says so once, and **Pull** opens the choice you know. In a project
   that commits by hand, a file with uncommitted changes waits for your Pull.
+- A project with Autopull on also stays current while nobody has it open: what
+  someone pushed is on Home, in **What changed since you last looked** and in
+  the files an assistant reads, without anyone opening the paper first. The
+  server asks the git host about every 15 minutes, and every hour for a project
+  untouched for a week; after 30 days without an edit, a pull or anyone opening
+  it, it stops until someone does. A conflict changes nothing and waits for the
+  next person who opens the project. When the host refuses the account that
+  linked the project, the server stops asking, and the branch menu says why;
+  assistants get the same from `sync_status`. Settings: `AUTOPULL_CLOSED_MS`
+  (`0` turns it off), `AUTOPULL_CLOSED_DAYS`, `AUTOPULL_CLOSED_AT_ONCE`.
+- The GitHub, GitLab or Gitea account of someone who has lost access to a
+  project no longer syncs it for others. Until now, after the person who linked
+  the repository was removed from the project, Autopull, Autopush and the Pull
+  and Push of members without an account of their own went on with that
+  person's token. Autopull and Autopush now pause, and the branch menu says
+  why; the owner can add a token for the project in **Git access**. Members
+  can connect an account of their own to pull and push. A token stored on the
+  project keeps working, and so does a project linked before sign-in was
+  switched on.
+- When the git host rejects the token Autopull uses, the notice says whose
+  token it is. It said "your token" to everyone.
+- A pull made while nobody has the project open never pushes. What it merged or
+  committed reaches the git host with the next commit someone makes, when
+  Autopush is on.
+- A pull the server is killed in is taken back at the next start and then done
+  again. Half-written files could be saved to the history as an edit before.
+  A file someone has written since stays as it is.
+- A pull or fetch the server was killed in no longer blocks every later pull:
+  all lock files it left are removed, not only some. None is removed while a
+  git process is still at work in the project.
+- An autosave no longer fails when someone's browser asks for the uncommitted
+  files at the same moment. The edit was on disk, but reached the history only
+  with the next one.
 
 - Comment on words you select in the PDF: choose **Comment** as you do in the
   text. The comment sits on the source those words were typeset from, and the

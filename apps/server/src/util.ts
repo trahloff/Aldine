@@ -308,11 +308,12 @@ export class NotUtf8Error extends Error {
 
 export function debouncePerKey<A extends unknown[]>(ms: number, fn: (key: string, ...args: A) => void) {
   const timers = new Map<string, NodeJS.Timeout>();
-  return (key: string, ...args: A) => {
+  const call = (key: string, ...args: A) => {
     const t = timers.get(key);
     if (t) clearTimeout(t);
     timers.set(key, setTimeout(() => { timers.delete(key); fn(key, ...args); }, ms));
   };
+  return Object.assign(call, { pending: (key: string) => timers.has(key) });
 }
 
 const TEX_SPECIALS: Record<string, string> = { '\\': '\\textbackslash{}', '&': '\\&', '%': '\\%', '$': '\\$', '#': '\\#', '_': '\\_', '{': '\\{', '}': '\\}', '~': '\\textasciitilde{}', '^': '\\textasciicircum{}' };

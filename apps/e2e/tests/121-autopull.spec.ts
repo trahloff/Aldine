@@ -8,7 +8,8 @@ import { execFileSync } from 'node:child_process';
 /**
  * Autopull: a push to the git host appears in open editors by itself. The
  * host is tests/mock-gitlab.mjs, whose repositories are real bare ones; the
- * server looks once a second here (AUTOPULL_POLL_MS in playwright.config.ts).
+ * server looks once a second here, and every two seconds while nobody has the
+ * project open (AUTOPULL_POLL_MS, AUTOPULL_CLOSED_MS in playwright.config.ts).
  */
 const GITLAB_DATA = path.resolve(__dirname, '../../../.data-e2e-gitlab');
 const git = (args: string[], cwd?: string) => execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] }).toString();
@@ -61,7 +62,7 @@ test.describe('autopull', () => {
     await page.getByTestId('branch-menu').click();
     const autopull = page.getByTestId('gitlab-autopull');
     await expect(autopull).toHaveAttribute('aria-checked', 'false');
-    await expect(page.getByTestId('gitlab-autopull-note')).toHaveText("Brings new commits on GitLab into everyone's editor while the project is open");
+    await expect(page.getByTestId('gitlab-autopull-note')).toHaveText("Brings new commits on GitLab into everyone's editor, and less often into the project while nobody has it open");
     await autopull.click();
     await expect(autopull).toHaveAttribute('aria-checked', 'true');
     await page.keyboard.press('Escape');
@@ -84,6 +85,42 @@ test.describe('autopull', () => {
     await expect.poll(() => text(request, p.id)).toBe(PAPER.replace('Written in the browser.', `Written in the browser.${typed}`).replace('Written elsewhere.', 'Written elsewhere. PUSHED'));
     // nothing waits on the host any more
     await expect(page.getByTestId('gitlab-counts').filter({ hasText: '↓' })).toHaveCount(0);
+  });
+
+  test('a push arrives while nobody has the paper open, and a conflict waits for who opens it', async ({ page, request }) => {
+    const name = `Autopull Closed ${Date.now()}`;
+    const p = await linkedProject(request, name);
+    await open(page, p.id);
+    await page.locator('.cm-line', { hasText: 'Written in the browser.' }).click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' MINE');
+    await expect.poll(() => text(request, p.id)).toContain('MINE');
+    expect((await request.post(`/api/projects/${p.id}/remote/push`, { data: {} })).ok()).toBeTruthy();
+    expect((await request.post(`/api/projects/${p.id}/remote/autopull`, { data: { enabled: true } })).ok()).toBeTruthy();
+    await page.goto('/');
+    await expect(page.getByText(name).first()).toBeVisible();
+
+    pushElsewhere(p.bare, (t) => t.replace('Written elsewhere.', 'Written elsewhere. PUSHED'));
+    // read as an assistant would: nobody opens the project
+    await expect.poll(() => text(request, p.id), { timeout: 40_000 }).toContain('PUSHED');
+    await open(page, p.id);
+    await expect(page.locator('.cm-line', { hasText: 'PUSHED' })).toHaveText('Written elsewhere. PUSHED');
+    await expect(page.locator('.cm-line', { hasText: 'MINE' })).toHaveText('Written in the browser. MINE');
+    await expect(page.locator('.cm-line', { hasText: 'Written' })).toHaveCount(2);
+
+    // both sides change one line; nobody is there when the server finds out
+    await page.locator('.cm-line', { hasText: 'Filler one.' }).click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' HERE');
+    await expect.poll(() => text(request, p.id)).toContain('HERE');
+    await page.goto('/');
+    await expect(page.getByText(name).first()).toBeVisible();
+    pushElsewhere(p.bare, (t) => t.replace('Filler one.', 'Filler one. THERE'));
+    await page.waitForTimeout(8000);
+    expect(await text(request, p.id)).toContain('Filler one. HERE');
+    await open(page, p.id);
+    await expect(page.locator('.toast').filter({ hasText: 'GitLab and this project changed the same lines in main.tex. Nothing was changed here.' })).toBeVisible();
+    await expect(page.locator('.cm-content')).not.toContainText('THERE');
   });
 
   test('a file deleted on the host goes, also from the editor that shows it', async ({ page, request }) => {

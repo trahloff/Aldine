@@ -12,7 +12,7 @@ import * as gitops from '../gitops.js';
 import { pullIntoEditors } from '../pull.js';
 import { ASSISTANT_LABEL, changedSince, commentsSince, countComments, fileDiff, noEmail, type CommitPeople } from '../since.js';
 import { plainFailure } from '../sync-errors.js';
-import { resetAutopull } from '../autopull.js';
+import { autopullPause, resetAutopull } from '../autopull.js';
 import { scheduleAutopush } from '../autopush.js';
 import * as usage from '../usage.js';
 import { EDIT_ALLOWANCE_BYTES, storageRefusal } from '../storage.js';
@@ -1770,7 +1770,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
 
     server.registerTool('sync_status', {
       ...annotate('Compare with the linked repository', { readOnlyHint: true, openWorldHint: true }),
-      description: `Whether the project is linked to a git repository (GitHub, GitLab, Gitea/Forgejo) and how it stands against it: ahead (commits here not yet pushed) and behind (commits there not yet pulled). Read-only; it fetches from the repository. ${SYNC_MAIN}`,
+      description: `Whether the project is linked to a git repository (GitHub, GitLab, Gitea/Forgejo) and how it stands against it: ahead (commits here not yet pushed) and behind (commits there not yet pulled). autopull says whether new commits come in by themselves, autopullPaused why they do not right now: tell the user. Read-only; it fetches from the repository. ${SYNC_MAIN}`,
       inputSchema: { project: projectParam },
     }, async ({ project }) => {
       try {
@@ -1778,7 +1778,8 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
         if (!('link' in l)) return l;
         try {
           const st = await gitops.remoteStatus(l.meta.id, l.remoteBranch, l.url);
-          return ok({ linked: true, provider: l.provider.label, repository: l.link.fullName, remoteBranch: l.remoteBranch, ahead: st.ahead, behind: st.behind, ...(st.stale ? { note: 'The git host has not answered yet; the counts are from the last time it did.' } : {}), agentSyncAllowed: l.meta.agentSync === true });
+          const paused = l.meta.autopull === true ? autopullPause(l.meta.id) : null;
+          return ok({ linked: true, provider: l.provider.label, repository: l.link.fullName, remoteBranch: l.remoteBranch, autopull: l.meta.autopull === true, ...(paused ? { autopullPaused: { since: paused.since, reason: paused.message } } : {}), ahead: st.ahead, behind: st.behind, ...(st.stale ? { note: 'The git host has not answered yet; the counts are from the last time it did.' } : {}), agentSyncAllowed: l.meta.agentSync === true });
         } catch (err) {
           const why = await remotesync.explainSyncFailure(l, err, 'fetch');
           return fail(why ? `${why.error} Tell the user.` : `Could not reach the repository: ${(err as Error).message}`);

@@ -115,7 +115,7 @@ scheduleAutopush(kept.id, 0);
 check(await until(() => autopushStats(kept.id).attempts === 1, 2000), 'the push without a connection failed once');
 let failure;
 for (let i = 0; i < 100 && !failure; i++) { failure = (await store.readMeta(kept.id)).autopushFailure; if (!failure) await sleep(10); }
-eq(failure?.message, 'The GitLab account that linked this project can no longer push it. Add a token for this project in Git access.', 'nobody can push: said in a sentence that names the fix');
+eq(failure?.message, 'The account that linked this project can no longer push it. The project owner can add a token for this project in Git access.', 'nobody can push: said in a sentence that names the fix');
 check(!Number.isNaN(Date.parse(failure?.since)), 'with the time it started: ' + failure?.since);
 cancelAutopush(kept.id);
 

@@ -731,6 +731,13 @@ export class JsonStore implements DataStore {
     const r = this.opens()[userId]?.[projectId];
     return r ? this.openRow(userId, projectId, r) : null;
   }
+  async lastProjectOpens(): Promise<Map<string, string>> {
+    const out = new Map<string, string>();
+    for (const rows of Object.values(this.opens())) {
+      for (const [id, r] of Object.entries(rows)) if (r.at && r.at > (out.get(id) ?? '')) out.set(id, r.at);
+    }
+    return out;
+  }
   async setProjectOpen(o: ProjectOpen): Promise<void> {
     if (!PROJECT_ID_RE.test(o.projectId)) throw new Error('bad project id');
     const m = this.opens();
