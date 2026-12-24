@@ -149,19 +149,22 @@ async function checkWords(work: string, marked: string, versions: { earlier: Rec
 /**
  * The branch's PDF of `root`, if it was typeset from the files being compared.
  * People go on writing and typesetting while a job runs, so its files are
- * compared, not the commit; a file newer than the PDF may be one the run
- * looked for and did not find.
+ * compared, not the commit. A file put in place after the run began (the
+ * compiler's .aldine-run) may be one it looked for and did not find, or one
+ * edited and put back: a run going on has written a PDF of the edit before
+ * latexmk's record says so.
  */
 async function currentPdf(projectId: string, branch: string, files: Record<string, Buffer>, root: string): Promise<string | null> {
   try {
     const dir = branchDir(projectId, branch);
     const out = outputOnDisk(projectId, branch, root);
     if (!out || out.partial || await changedSinceRun(dir, root) || await numbersMayBeOld(projectId, branch, root)) return null;
-    const typesetAt = Date.parse(out.typesetAt);
+    const { mtimeMs: began } = await fs.promises.stat(path.join(dir, path.posix.dirname(out.pdf), '.aldine-run'));
+    if (Date.parse(out.typesetAt) < Math.floor(began)) return null;
     for (const [f, bytes] of Object.entries(files)) {
       const abs = path.join(dir, f);
       const st = await fs.promises.stat(abs);
-      if (st.size !== bytes.length || st.mtimeMs > typesetAt || !bytes.equals(await fs.promises.readFile(abs))) return null;
+      if (st.size !== bytes.length || st.ctimeMs > began || !bytes.equals(await fs.promises.readFile(abs))) return null;
     }
     return path.join(dir, out.pdf);
   } catch { return null; }

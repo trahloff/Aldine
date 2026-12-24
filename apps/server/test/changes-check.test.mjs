@@ -124,6 +124,7 @@ eq(typeset, ['new', 'earlier', 'current'], 'both versions are typeset, one after
 const dir = path.join(process.env.DATA_DIR, 'projects', id);
 const own = (text, printed) => {
   fs.mkdirSync(path.join(dir, '.aldine-out'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.aldine-out/.aldine-run'), '');
   fs.writeFileSync(path.join(dir, '.aldine-out/main.fdb_latexmk'), `  "main.tex" 1.0 ${Buffer.byteLength(text)} ${crypto.createHash('md5').update(text).digest('hex')} ""\n`);
   fs.writeFileSync(path.join(dir, '.aldine-out/main.pdf'), printed);
 };
@@ -138,6 +139,18 @@ own(doc(NEW), NEW);
 onCompile = (copy) => { if (copy !== 'earlier') return; const later = doc(`${NEW} Ask Beatrix.`); fs.writeFileSync(path.join(dir, 'main.tex'), later); own(later, `${NEW} Ask Beatrix.`); };
 job = await run();
 eq([job.check.state, typeset], ['unknown-words', ['new', 'earlier', 'current']], 'nor one replaced while the earlier version is typeset');
+// edited, a run begun, and put back: its first pass has written the PDF of the edit, the record is the last run's
+fs.writeFileSync(path.join(dir, 'main.tex'), doc(NEW));
+onCompile = (copy) => {
+  if (copy !== 'earlier') return;
+  fs.writeFileSync(path.join(dir, 'main.tex'), doc(NEW));
+  own(doc(NEW), `${NEW} Ask Beatrix.`);
+  const began = Date.now() / 1000 - 5;
+  fs.utimesSync(path.join(dir, 'main.tex'), began + 2, began + 2);
+  fs.utimesSync(path.join(dir, '.aldine-out/.aldine-run'), began, began);
+};
+job = await run();
+eq([job.check.state, typeset], ['unknown-words', ['new', 'earlier', 'current']], 'nor that of a run going on whose edit was put back');
 onCompile = () => {};
 fs.writeFileSync(path.join(dir, 'main.tex'), doc(NEW));
 fs.rmSync(path.join(dir, '.aldine-out'), { recursive: true, force: true });
