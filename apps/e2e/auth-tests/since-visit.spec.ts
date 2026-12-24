@@ -1,4 +1,5 @@
 import path from 'node:path';
+import AxeBuilder from '@axe-core/playwright';
 import type { Browser, Page } from '@playwright/test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -12,6 +13,8 @@ import { test, expect } from '../fixtures';
  */
 const SHOTS = process.env.SINCE_SHOTS;
 const shot = async (page: Page, name: string) => { if (!SHOTS) return; await page.waitForTimeout(600); await page.screenshot({ path: path.join(SHOTS, `${name}.png`) }); };
+
+const contrast = async (page: Page) => (await new AxeBuilder({ page }).include('[data-testid=since-dialog]').withRules(['color-contrast']).analyze()).violations.flatMap((v) => v.nodes.map((n) => n.target.join(' ')));
 
 async function signUp(browser: Browser, name: string, ip: string, phone = false) {
   const ctx = await browser.newContext({ ...(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : {}), extraHTTPHeaders: { 'x-forwarded-for': ip } });
@@ -141,8 +144,10 @@ test('coming back: the line, the changes, a jump to the text, and marked as seen
     await expect(file).toContainText(/for Ada Lovelace/);
     await expect(file.locator('.diff__add').last()).toContainText('silts up within a decade');
     await expect(file.getByText('diff --git')).toHaveCount(0);
+    expect(await contrast(page)).toEqual([]);
     await shot(page, 'dialog-dark');
     await page.evaluate(() => { localStorage.setItem('aldine.theme', 'light'); document.documentElement.dataset.theme = 'light'; });
+    expect(await contrast(page)).toEqual([]);
     await shot(page, 'dialog-light');
 
     // the jump
@@ -275,6 +280,11 @@ test('on a phone the line wraps, and the dialog fits', async ({ browser, baseURL
     const dialog = page.getByTestId('since-dialog');
     await expect(dialog.locator('.diff__add').first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    for (const b of await dialog.locator('.since__actions button').all()) {
+      const { x, width } = (await b.boundingBox())!;
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(x + width).toBeLessThanOrEqual(320);
+    }
     await shot(page, 'narrow-dialog');
     await page.setViewportSize({ width: 390, height: 844 });
     await shot(page, 'phone-dialog');

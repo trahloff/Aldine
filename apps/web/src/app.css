@@ -1006,6 +1006,7 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 .since__meta { font-size: var(--text-s); line-height: var(--lh-s); color: var(--text-2); overflow-wrap: anywhere; }
 .since__quote { font-size: var(--text-m); overflow-wrap: anywhere; }
 .since__body { padding: 0 0 8px; }
+.since__actions { flex-wrap: wrap; }
 .since__note { margin: 4px 4px 8px; font-size: var(--text-s); line-height: var(--lh-s); color: var(--text-2); }
 .since__title { margin: 16px 0 4px; font-size: var(--text-m); font-weight: 600; }
 .since__comments { list-style: none; margin: 0; padding: 0; }
@@ -2348,7 +2349,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .diff__del { color: color-mix(in srgb, var(--error) 80%, var(--text)); background: var(--error-soft); }
 /* the words that changed inside an edited line: a deeper tint of the line's own */
 .diff .diff__word { text-decoration: none; border-radius: var(--radius-mark); }
-.diff__del .diff__word { background: color-mix(in srgb, var(--error) 30%, transparent); }
+.diff__del .diff__word { color: var(--text); background: color-mix(in srgb, var(--error) 30%, transparent); }
 .diff__add .diff__word { background: color-mix(in srgb, var(--ok) 32%, transparent); }
 
 /* log viewer */
