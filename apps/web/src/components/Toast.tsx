@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { dialogIsOpen } from '../util/dialogs';
+import { dialogIsOpen, onDialogs } from '../util/dialogs';
 import { IconX } from './Icons';
 
 export interface ToastAction {
@@ -111,15 +111,35 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     released.add(flush);
     return () => { held.delete(stash); released.delete(flush); };
   }, [push]);
-  // Their height, for the dialogs that make room for them (app.css).
+  // The room an open dialog leaves them (app.css). It does not shrink with each
+  // toast that goes while a dialog is open: that would move the dialog, and a
+  // button in it from under the pointer. Only what several toasts took beyond a
+  // quarter of the window is let go with the last one: a low dialog needs it.
   const region = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = region.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const root = document.documentElement;
-    const observer = new ResizeObserver(() => root.style.setProperty('--toasts-h', `${el.offsetHeight}px`));
+    let room = 0;
+    let closing: ReturnType<typeof setTimeout> | undefined;
+    const set = (h: number) => {
+      room = h;
+      root.style.setProperty('--toasts-h', `${h}px`);
+      root.toggleAttribute('data-toast-room', h > 0);
+    };
+    const observer = new ResizeObserver(() => {
+      const h = el.offsetHeight;
+      if (!dialogIsOpen() && !closing) set(h);
+      else set(h ? Math.max(room, h) : Math.min(room, Math.round(window.innerHeight / 4)));
+    });
     observer.observe(el);
-    return () => { observer.disconnect(); root.style.removeProperty('--toasts-h'); };
+    const off = onDialogs(() => {
+      clearTimeout(closing);
+      closing = undefined;
+      // after its exit (exitGhost.ts), in which it must not move either
+      if (!dialogIsOpen()) closing = setTimeout(() => { closing = undefined; set(el.offsetHeight); }, 250);
+    });
+    return () => { observer.disconnect(); off(); clearTimeout(closing); root.style.removeProperty('--toasts-h'); root.removeAttribute('data-toast-room'); };
   }, []);
   const dismissKey = useCallback((key: string) => {
     shown.current.filter((x) => x.action?.key === key && !x.leaving).forEach((x) => dismiss(x.id));

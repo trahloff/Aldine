@@ -1775,8 +1775,18 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   }, [activeFile, id, branch, toast, project?.readOnly, project?.canEdit, authEnabled]);
 
   // ---- review comments ----
+  const commentsKey = useRef('');
+  commentsKey.current = `${id}::${branch}`;
+  /** The branch `comments` are of: until its own arrive, those of the one before stand. */
+  const [commentsFor, setCommentsFor] = useState('');
+  const branchNames = useMemo(() => project?.branches.map((b) => b.name), [project?.branches]);
   const loadComments = useCallback(async () => {
-    try { setComments(await api.comments(id, branch)); setCommentsLoad('ok'); } catch { setComments([]); setCommentsLoad('error'); }
+    const got = await api.comments(id, branch).catch(() => null);
+    // the branch may have changed meanwhile: its own list is on the way
+    if (commentsKey.current !== `${id}::${branch}`) return;
+    setComments(got ?? []);
+    setCommentsFor(`${id}::${branch}`);
+    setCommentsLoad(got ? 'ok' : 'error');
   }, [id, branch]);
   useEffect(() => { setCommentsLoad('loading'); loadComments(); }, [id, branch]);
   // live-sync: re-fetch when any collaborator changes comments
@@ -3669,8 +3679,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 projectId={id}
                 comments={placedComments}
                 branch={branch}
+                branches={branchNames}
                 shown={tab === 'review'}
-                load={commentsLoad}
+                load={commentsFor === `${id}::${branch}` ? commentsLoad : 'loading'}
                 onRetry={loadComments}
                 activeFile={activeFile}
                 onReveal={revealComment}

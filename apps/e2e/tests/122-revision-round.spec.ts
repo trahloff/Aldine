@@ -252,6 +252,43 @@ test('an error in a file someone else has open says so', async ({ browser, reque
   } finally { await a.close(); await b.close(); await cleanup(request, id); }
 });
 
+test('a key pressed just as the dialog redraws still moves the focus', async ({ page, request }) => {
+  const id = await createProject(request, 'Key at a redraw');
+  try {
+    await put(request, id, 'main.tex', PAPER);
+    await put(request, id, 'response-1.tex', 'My own notes.\n');
+    let go = () => {};
+    const held = new Promise<void>((r) => { go = r; });
+    await page.route((u) => u.pathname.endsWith('/file') && u.searchParams.get('path') === 'response-1.tex', async (route) => { await held; await route.continue(); });
+    // React calls this hook of its DevTools once a redraw is on the page and before that redraw's
+    // effects run: the key comes with the redraw that brings the note about the file
+    await page.addInitScript(() => {
+      const w = window as unknown as { armed?: boolean; __REACT_DEVTOOLS_GLOBAL_HOOK__: object };
+      w.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
+        supportsFiber: true,
+        inject: () => 1,
+        onCommitFiberUnmount: () => {},
+        onCommitFiberRoot: () => {
+          if (!w.armed || !document.querySelector('[data-testid="revision-own-file"]')) return;
+          w.armed = false;
+          document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 's', bubbles: true, cancelable: true }));
+        },
+      };
+    });
+    await openProject(page, id);
+    await page.getByTestId('typeset-options').click();
+    await page.getByTestId('typeset-revision').click();
+    await pasteReviews(page, 'Reviewer 1:\n\n1. One. And more.\n2. Two.');
+    await block(page, 'One.').focus();
+    await page.evaluate(() => { (window as unknown as { armed: boolean }).armed = true; });
+    go();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { armed: boolean }).armed)).toBe(false);
+    await expect(page.getByTestId('revision-cut')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('revision-counts')).toContainText('3 points');
+  } finally { await cleanup(request, id); }
+});
+
 test('undo goes back step by step, wherever focus was, and a draft can be discarded', async ({ page, request }) => {
   const id = await createProject(request, 'Undo a split');
   try {

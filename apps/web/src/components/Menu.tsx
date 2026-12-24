@@ -666,9 +666,11 @@ function clearOfToasts(vh: number): number {
  * it with nothing highlighted; the arrow keys then start at either end.
  */
 export function MenuButton({
-  items, label, children, className = 'btn', testId, menuTestId, placement = 'bottom-start', tip, ariaLabel, disabled, busy, focusChecked, menuClassName, tabIndex, sheetTitle, role, selected, ariaHidden, markTrigger, id,
+  items, label, children, className = 'btn', testId, menuTestId, placement = 'bottom-start', tip, ariaLabel, disabled, busy, focusChecked, menuClassName, tabIndex, sheetTitle, role, selected, ariaHidden, markTrigger, id, live,
 }: {
   items: MenuEntry[] | (() => MenuEntry[]);
+  /** An open menu takes up items that arrive later; else it keeps those it opened with. */
+  live?: boolean;
   /** The menu's name for assistive tech when the button's own text does not name it. */
   label: string;
   children: ReactNode;
@@ -706,10 +708,11 @@ export function MenuButton({
   const menuId = useId();
   const lastPointer = useRef('');
   const [open, setOpen] = useState<{ items: MenuEntry[]; rect: DOMRect; focus: 'first' | 'last' | 'menu' | 'checked'; keyboard: boolean; sheet: boolean } | null>(null);
+  const now = () => (typeof items === 'function' ? items() : items);
   const show = (focus: 'first' | 'last' | 'menu', keyboard: boolean) => {
     if (!btn.current || busy) return;
     const sheet = !keyboard && sheetTitle !== undefined && lastPointer.current === 'touch' && sheetFits();
-    setOpen({ items: typeof items === 'function' ? items() : items, rect: btn.current.getBoundingClientRect(), focus: focusChecked && focus === 'first' ? 'checked' : focus, keyboard, sheet });
+    setOpen({ items: now(), rect: btn.current.getBoundingClientRect(), focus: focusChecked && focus === 'first' ? 'checked' : focus, keyboard, sheet });
   };
   return (
     <>
@@ -742,10 +745,10 @@ export function MenuButton({
       >
         {children}
       </button>
-      {open?.sheet && <ActionSheet label={label} title={sheetTitle} items={open.items} testId={menuTestId} onClose={() => setOpen(null)} />}
+      {open?.sheet && <ActionSheet label={label} title={sheetTitle} items={live ? now() : open.items} testId={menuTestId} onClose={() => setOpen(null)} />}
       {open && !open.sheet && (
         <Menu
-          items={open.items}
+          items={live ? now() : open.items}
           anchor={{ type: 'rect', rect: open.rect, placement }}
           label={label}
           labelledBy={ariaLabel ? undefined : btnId}

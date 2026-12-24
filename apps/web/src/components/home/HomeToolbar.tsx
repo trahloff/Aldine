@@ -220,6 +220,7 @@ export default function HomeToolbar({ compact, scrolled, titleInBar, start, acco
             </button>
             <MenuButton
               items={() => startItems(start)}
+              live
               label="More ways to start a project"
               ariaLabel="More ways to start a project"
               tip="More ways to start a project"

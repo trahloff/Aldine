@@ -56,7 +56,7 @@ import { ALREADY_RESOLVED, anchorFrom, isCertain, notApplied, shownAt, whyNot, w
 import { excerpt } from './excerpt.js';
 import { askDecision, byBlocking, decide, DecisionError, isOpen as isOpenDecision, keepDecisions, readDecision, type Choice } from './decisions.js';
 import { attesterOf } from './attestation-read.js';
-import { canDecide, projectPeople, mentionedIn, collaboratorAccounts } from './people.js';
+import { canDecide, earlierNamesHere, projectPeople, mentionedIn, collaboratorAccounts } from './people.js';
 import { notifyComment } from './commentmail.js';
 import * as auth from './auth.js';
 import * as oauth from './oauth.js';
@@ -3375,7 +3375,11 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     // sessionActive rides along so a page that just (re)loaded can tell a
     // session still running — the live prompt's to report when it ends — from
     // one that ended while nobody watched, before any awareness has reached it.
-    try { return { ...(await gitops.agentActivitySince(req.params.id, branch, mark, auth.AUTH_ENABLED && user ? { name: user.name || user.email || '', email: user.commitEmail } : undefined)), sessionActive: agentSessionActive(req.params.id, branch) }; }
+    let me: Parameters<typeof gitops.agentActivitySince>[3];
+    if (auth.AUTH_ENABLED && user) {
+      me = { name: user.name || user.email || '', email: user.commitEmail, had: await earlierNamesHere(store.readMeta(req.params.id), user.id) };
+    }
+    try { return { ...(await gitops.agentActivitySince(req.params.id, branch, mark, me)), sessionActive: agentSessionActive(req.params.id, branch) }; }
     catch (err: any) { return reply.code(400).send({ error: err.message }); }
   });
 
@@ -3695,8 +3699,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const branch = req.body?.branch || 'main';
       const olderThan = typeof req.body?.olderThan === 'number' && req.body.olderThan > 0 ? req.body.olderThan : undefined;
       try {
-        const sync = await zotero.syncProject(req.params.id, branch, !!req.body?.force, undefined, olderThan, olderThan !== undefined || req.body?.auto === true ? {} : syncedBy(req, branch));
-        if (sync.synced) noteEdit(req.params.id, branch, editorOf(reqUser(req)));
+        // one the page starts by itself names nobody
+        const auto = olderThan !== undefined || req.body?.auto === true;
+        const sync = await zotero.syncProject(req.params.id, branch, !!req.body?.force, undefined, olderThan, auto ? {} : syncedBy(req, branch));
+        if (sync.synced) noteEdit(req.params.id, branch, auto ? null : editorOf(reqUser(req)));
         return sync;
       } catch (err: any) {
         if (err instanceof zotero.ZoteroAccessError) {

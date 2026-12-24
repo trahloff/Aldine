@@ -55,6 +55,20 @@ test.describe('remote providers on Home', () => {
     await expect(page.getByTestId('new-from-gitea')).toContainText('Clone from Gitea / Forgejo…');
   });
 
+  test('the menu opened before the list of git hosts has arrived still gets them', async ({ page }) => {
+    let go = () => {};
+    const held = new Promise<void>((r) => { go = r; });
+    await page.route('**/api/remotes', async (route) => { await held; await route.continue(); });
+    await page.goto('/');
+    await page.getByTestId('new-menu').click();
+    await expect(page.getByTestId('import-zip')).toBeVisible();
+    await expect(page.getByTestId('new-from-github')).toHaveCount(0);
+    go();
+    for (const host of ['github', 'gitlab', 'gitea']) await expect(page.getByTestId(`new-from-${host}`)).toBeInViewport({ ratio: 1 });
+    await page.getByTestId('new-from-gitlab').click();
+    await expect(page.getByTestId('gitlab-import')).toBeVisible();
+  });
+
   test('/api/remotes lists all three providers with their labels', async ({ request }) => {
     const res = await request.get('/api/remotes');
     expect(res.ok()).toBeTruthy();
@@ -618,6 +632,8 @@ test.describe('GitLab sync', () => {
       await page.goto(`/p/${projectId}`);
       await expect(page.getByTestId('gitlab-sync')).toBeVisible();
       await openFile(page, 'main.tex');
+      // read-only until it has loaded
+      await expect(page.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true');
       const content = page.locator('.cm-content');
       const typeNote = async (text: string) => {
         await page.locator('.cm-line').first().click();

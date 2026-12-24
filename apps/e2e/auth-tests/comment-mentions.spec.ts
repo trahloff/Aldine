@@ -446,7 +446,8 @@ test('typing right after picking a name goes on behind it: in a new comment, a r
     await page.keyboard.press('Enter');
     await expect(reply).toHaveValue('Ask @Bea Reviewer ');
     await page.keyboard.press('ControlOrMeta+z');
-    // WebKit takes a run of typing back as one step, the pick with it
+    // Playwright's WebKit takes back everything since the page opened in one step,
+    // typing in other boxes too, with or without a pick
     await expect(reply).toHaveValue(browser.browserType().name() === 'webkit' ? '' : 'Ask @Bea');
     await page.keyboard.press('ControlOrMeta+Shift+z');
     await expect(reply).toHaveValue('Ask @Bea Reviewer ');
@@ -455,6 +456,8 @@ test('typing right after picking a name goes on behind it: in a new comment, a r
     await page.mouse.dblclick(line.x + 30, line.y + line.height / 2);
     await page.getByTestId('add-comment').click();
     await expect(page.getByTestId('comment-body')).toBeFocused();
+    // a dialog moves up when a toast above it goes, and the name with it from under the pointer
+    await expect(page.locator('.toast')).toHaveCount(0);
     await picks(page.getByTestId('comment-body'));
   } finally {
     await page.request.delete(`/api/projects/${proj.id}`);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { api, ApiError, type TreeEntry } from '../api';
 import Modal from './Modal';
 import { useDialogs } from './Dialogs';
@@ -125,17 +125,24 @@ export default function RevisionDialog({ projectId, projectName, branch, rootFil
   const spotsOf = (b: Block) => splitSpots(b.text, width, b.col);
   const flat = useMemo(() => groups.flatMap((g, gi) => g.blocks.map((b, bi) => ({ b, gi, bi }))), [groups]);
 
-  useEffect(() => {
-    const lost = focusIfLost.current;
+  /** The focus asked for before this commit. An effect of an earlier commit can
+   *  still be due when a key is handled, and runs before what the key changes
+   *  is on the page: it must leave that key's request alone. */
+  const due = useRef<{ next: string | null; lost: string | null }>({ next: null, lost: null });
+  useLayoutEffect(() => {
+    due.current = { next: focusNext.current ?? due.current.next, lost: focusIfLost.current ?? due.current.lost };
+    focusNext.current = null;
     focusIfLost.current = null;
+  });
+  useEffect(() => {
+    const { next, lost } = due.current;
+    due.current = { next: null, lost: null };
     const at = document.activeElement;
     const list = listRef.current;
-    if (lost && list && !(at instanceof HTMLButtonElement && !at.disabled) && !list.contains(at)) {
-      focusNext.current = list.querySelector(lost) ? lost : '[data-block]';
-    }
-    const want = focusNext.current;
+    const want = lost && list && !(at instanceof HTMLButtonElement && !at.disabled) && !list.contains(at)
+      ? (list.querySelector(lost) ? lost : '[data-block]')
+      : next;
     if (!want) return;
-    focusNext.current = null;
     const el = listRef.current?.querySelector<HTMLElement>(want);
     el?.focus({ preventScroll: true });
     el?.scrollIntoView({ block: 'nearest' });

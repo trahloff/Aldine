@@ -1323,7 +1323,7 @@ export interface AgentActivity {
  * `withRepoLock` — git reads take no index lock, so this is safe to answer
  * while an autosave holds the write lock.
  */
-export async function agentActivitySince(id: string, branch: string, mark: { head: string; at: string } | null, me?: { name: string; email?: string }): Promise<AgentActivity> {
+export async function agentActivitySince(id: string, branch: string, mark: { head: string; at: string } | null, me?: { name: string; email?: string; had?(name: string, address: string, date: string): boolean }): Promise<AgentActivity> {
   if (!BRANCH_RE.test(branch) || branch.includes('..')) throw new Error('bad branch name');
   const head = await branchHead(id, branch);
   if (!head) return { since: mark, head: '', commits: [], commitCount: 0, fileCount: 0, paths: [], truncated: false, people: [] };
@@ -1371,7 +1371,7 @@ export async function agentActivitySince(id: string, branch: string, mark: { hea
     // an autosave names everyone who typed: one signs it, the others are co-authors
     if (mark && touched.length) {
       const by = [[author, email], ...f[i + 5].split('\x1f').map((v) => { const m = /^(.*?)\s*<([^>]*)>\s*$/.exec(v.trim()); return m ? [m[1], m[2]] : [v.trim(), '']; })];
-      const isMe = (name: string, address: string) => !!me && (me.email && address === me.email || sameGitName(me.name, name) && address === authorEmail(commitSafeName(me.name)));
+      const isMe = (name: string, address: string) => !!me && (me.email && address === me.email || sameGitName(me.name, name) && address === authorEmail(commitSafeName(me.name)) || !!me.had?.(name, address, date));
       for (const [name, address] of by) if (name && name !== 'Aldine' && !isAgentAuthor(name) && !isMe(name, address)) people.add(name);
     }
     if (!isAgentAuthor(author)) continue;
