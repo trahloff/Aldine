@@ -301,6 +301,13 @@ test.describe('shared controls on a touch screen', () => {
     const id = await createProject(request, 'Shared Tip Touch');
     try {
       await openProject(page, id);
+      // focus the page sets itself, as after a link to a comment
+      const review = page.getByTestId('tab-review');
+      await review.evaluate((el) => (el as HTMLElement).focus());
+      await expect(review).toBeFocused();
+      expect(await review.evaluate((el) => el.matches(':focus-visible'))).toBe(true);
+      await page.waitForTimeout(200);
+      await expect(page.getByTestId('tooltip').and(page.locator(':visible'))).toHaveCount(0);
       await page.getByTestId('tab-history').tap();
       await page.waitForTimeout(800);
       await expect(page.getByTestId('tooltip')).toBeHidden();

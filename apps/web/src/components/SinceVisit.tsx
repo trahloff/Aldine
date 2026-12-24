@@ -96,7 +96,7 @@ export function SinceDialog({ projectId, branch, since, manual, onClose, onSeen,
       <p className="modal__sub" data-testid="since-summary">{copy[since.state]}</p>
       {manual && <p className="modal__sub">This project commits by hand: edits nobody committed yet are not listed.</p>}
       {since.files.map((f, i) => (
-        <FileChange key={f.path} projectId={projectId} since={since} f={f} open={i < OPEN_FILES} onJump={(at) => onJump(f.path, at)} onOpen={() => onOpen(f.path)} />
+        <FileChange key={f.path} projectId={projectId} since={since} f={f} open={i < OPEN_FILES && !f.generated} onJump={(at) => onJump(f.path, at)} onOpen={() => onOpen(f.path)} />
       ))}
       {since.fileCount > since.files.length && <p className="since__note">The first {since.files.length} of {since.fileCount.toLocaleString('en-US')} files. History has the rest.</p>}
       {comments > 0 && (

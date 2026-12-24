@@ -29,6 +29,11 @@ names are those of [TYPING_NAMES.md](TYPING_NAMES.md) and
 - **New comments, replies and decisions** by others count beside the text,
   except what came before your own last answer in the same thread. An answer
   a program wrote with your access token does not count as yours there.
+- **A decision** counts once: as an open question, or with its answer. A
+  question closed without an answer counts as a comment.
+- **Files Aldine writes itself** (the style files of a response letter and of
+  the results, the Zotero export, `references.verified`,
+  `submission.checked`) are last in the list and stay folded.
 - **A Zotero sync** carries the name of who pressed it. One the page starts by
   itself names nobody.
 - Your own edits alone, a first visit, and nothing new show no line.
@@ -41,7 +46,15 @@ Up to there you have seen everything. The mark moves only when
 1. you press **Mark as seen**: to what the line or the dialog showed, not to
    what arrived after it. If the line changed less than two seconds before
    the press, it means what the line said until then; the rest comes up; or
-2. the page asks and nothing at all is new since the mark.
+2. the page asks and nothing at all is new since the mark; or
+3. you review the assistant's edits, those commits are all that is new, and
+   the review showed every one of them. Anything by a person, without a name
+   or in a comment keeps the mark where it is.
+
+There is one notice for one thing. When an assistant's session ends while the
+line is up, the line takes its last edits in, and the notice "Assistant edited
+2 files" does not come. When the line comes up over that notice, or you mark
+its edits as seen, the notice goes.
 
 The line comes up when you open the project, and when you return after at
 least ten minutes without a key, click or movement in it. What others do

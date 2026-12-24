@@ -15,7 +15,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   in the text, and the new comments and decisions. The line comes up when you
   open the project or return after at least ten minutes; what others do while
   you work waits until then. It stays, also after a reload and on your other
-  devices, until you press **Mark as seen**. Your own edits never bring it up,
+  devices, until you press **Mark as seen** or have reviewed the assistant's
+  edits and nothing else is new. Your own edits never bring it up,
   and nobody else can see when you last looked. It needs accounts. Assistants ask the same with the new
   read-only tool `changes_since`
   ([docs/SINCE_LAST_VISIT.md](docs/SINCE_LAST_VISIT.md)).

@@ -135,7 +135,7 @@ await comments.addComment(P, { branch: 'elsewhere', file: 'main.tex', anchor, au
 await comments.addComment(P, { branch: 'main', file: 'main.tex', anchor: { quote: '', from: 0, to: 0 }, author: 'ChatGPT (for Ada Lovelace)', agentFor: ada.id, body: 'Which title?', decision: { question: 'Which title?', options: [{ label: 'A' }, { label: 'B' }], project: true, assistant: true } });
 r = await get(ada);
 eq(r.comments.map((c) => [c.kind, c.author]).sort(), [['question', 'ChatGPT (for Ada Lovelace)'], ['reply', 'Ben Okafor']], 'a reply and an assistant\'s question, on this branch');
-eq([r.count, r.commentCounts], [0, { comments: 1, decisions: 1 }], 'counted apart from the text');
+eq([r.count, r.commentCounts], [0, { comments: 1, decisions: 1, open: 1 }], 'counted apart from the text');
 await seen(ada, { head: r.head, asOf: new Date().toISOString() });
 eq((await get(ada)).comments, [], 'and seen with it');
 
@@ -143,10 +143,63 @@ eq((await get(ada)).comments, [], 'and seen with it');
 const asked = await comments.addComment(P, { branch: 'main', file: 'main.tex', anchor, author: 'Ben Okafor', authorId: ben.id, body: 'Why?' });
 eq((await get(ada)).comments.length, 1, 'a question is news');
 await comments.replyComment(P, asked.id, 'Ada Lovelace', 'Because', ada.id);
-eq((await get(ada)).commentCounts, { comments: 0, decisions: 0 }, 'one she has answered is not');
+eq((await get(ada)).commentCounts, { comments: 0, decisions: 0, open: 0 }, 'one she has answered is not');
 await new Promise((ok) => setTimeout(ok, 5));
 await comments.replyComment(P, asked.id, 'Ben Okafor', 'Not convinced', ben.id);
 eq((await get(ada)).comments.map((c) => c.text), ['Not convinced'], 'what came after her answer is');
+await seen(ada);
+
+// a decision is one thing, asked and answered; an open one says so
+const ask = (question) => comments.addComment(P, { branch: 'main', file: 'main.tex', anchor: { quote: '', from: 0, to: 0 }, author: 'ChatGPT (for Ada Lovelace)', agentFor: ada.id, body: question, decision: { question, options: [{ label: 'A' }, { label: 'B' }], project: true, assistant: true } });
+const venue = await ask('Which venue?');
+await ask('Which figure?');
+const dropped = await ask('Which font?');
+await json('POST', `/api/projects/${P}/comments/${venue.id}/decide`, ben, { option: 0 });
+await comments.resolveComment(P, dropped.id, true);
+r = await get(ada);
+eq(r.commentCounts, { comments: 1, decisions: 2, open: 1 }, 'one decided, one open; one closed without an answer is a comment');
+eq(r.comments.map((c) => [c.kind, c.text]).sort(), [['decision', 'Which venue? A'], ['question', 'Which figure?'], ['question', 'Which font?']], 'and each is listed once');
+await seen(ada);
+
+// what Aldine writes itself comes last
+await type(ben, 'aldine-response.sty', '% style\n');
+await type(ben, 'references.verified', 'x\n');
+await type(ben, 'zz.tex', 'Text.\n');
+r = await get(ada);
+eq(r.files.map((f) => [f.path, f.generated ?? false]), [['zz.tex', false], ['aldine-response.sty', true], ['references.verified', true]], 'Aldine\'s own files come last and say so');
+await store.updateMeta(P, (m) => ({ ...m, zotero: { apiKey: 'k', userId: 1, libraryPrefix: 'users/1', bibFile: 'a.bib' } }));
+await type(ben, 'a.bib', '@book{a}\n');
+eq((await get(ada)).files.map((f) => f.path), ['zz.tex', 'a.bib', 'aldine-response.sty', 'references.verified'], 'the Zotero export among them');
+await store.updateMeta(P, (m) => ({ ...m, zotero: undefined }));
+await seen(ada);
+
+// having reviewed the assistant's commits counts as having seen them, if nothing else is new
+const readIt = async (...commits) => (await seen(ada, { reviewed: commits.map((c) => c.hash) })).stored;
+const rev_one = await assistant('rev.tex', 'One.\n', 'One'), rev_two = await assistant('rev.tex', 'One. Two.\n', 'Two');
+eq([await readIt(rev_one), (await get(ada)).count], [false, 2], 'not with one of two commits');
+eq([await readIt(rev_two, rev_one), (await get(ada)).count], [true, 0], 'with both');
+const rev_three = await assistant('rev.tex', 'Three.\n', 'Three');
+await type(ben, 'zz.tex', 'More.\n');
+eq([await readIt(rev_three), (await get(ada)).people], [false, ['Ben Okafor']], 'never past a person\'s change');
+await seen(ada);
+const rev_four = await assistant('rev.tex', 'Four.\n', 'Four');
+await type(null, 'notes.tex', 'Whose?\n');
+eq([await readIt(rev_four), (await get(ada)).unnamed], [false, true], 'nor past one nobody signed');
+await seen(ada);
+const rev_five = await assistant('rev.tex', 'Five.\n', 'Five');
+const remark = await comments.addComment(P, { branch: 'main', file: 'main.tex', anchor, author: 'Ben Okafor', authorId: ben.id, body: 'Look' });
+eq([await readIt(rev_five), (await get(ada)).commentCounts.comments], [false, 1], 'nor past a comment');
+await comments.deleteComment(P, remark.id);
+await json('POST', `/api/projects/${P}/since-visit/seen`, ada, { branch: 'main', reviewed: ['x'] }, 400);
+await type(ada, 'put-back.tex', 'Old.\n');
+g('branch', 'older');
+await type(ada, 'put-back.tex', 'New.\n');
+await seen(ada);
+const rev_six = await assistant('rev.tex', 'Six.\n', 'Six');
+const six_tree = g('rev-parse', 'older^{tree}');
+const taken = execFileSync('git', ['-c', 'user.name=Claude', '-c', 'user.email=noreply@anthropic.com', 'commit-tree', six_tree, '-p', g('rev-parse', 'older'), '-p', rev_six.hash, '-m', 'Merge main'], { cwd: store.repoDir(P), encoding: 'utf8' }).trim();
+g('reset', '-q', '--hard', taken);
+eq([await readIt(rev_six), (await get(ada)).files.some((f) => f.path === 'put-back.tex')], [false, true], 'nor past a file an assistant\'s merge put back to an old version');
 await seen(ada);
 
 // a merge brings the commits, and is no change of its own
@@ -445,6 +498,14 @@ check(/does not have access/.test((await (await connect(ada, 'ChatGPT', ['zzzz11
 a = await (await connect(ada, 'Never wrote'))({ project: P });
 eq(a.since.from, 'the first commit of the branch', 'without a commit of its own, and a young branch, from its start');
 
+// a decision counts once for an assistant too, and it learns how many wait
+const from = g('rev-parse', 'main'); await type(ben, 'zz.tex', 'For the tool.\n');
+const before2 = await chat({ project: P, since: from });
+const q1 = await comments.addComment(P, { branch: 'main', file: 'main.tex', anchor, author: 'Ben Okafor', authorId: ben.id, body: 'Which cover?', decision: { question: 'Which cover?', options: [{ label: 'A' }, { label: 'B' }], project: true } });
+const asked2 = await chat({ project: P, since: from });
+await json('POST', `/api/projects/${P}/comments/${q1.id}/decide`, ada, { option: 1 });
+const told = await chat({ project: P, since: from });
+eq([asked2.comments - before2.comments, (asked2.open_questions ?? 0) - (before2.open_questions ?? 0), told.comments - before2.comments, (told.open_questions ?? 0) - (before2.open_questions ?? 0)], [1, 1, 1, 0], 'one question, open and then answered');
 // bounds
 for (let i = 0; i < 12; i++) store.writeFile(P, 'main', `long${i}.tex`, Array.from({ length: 900 }, (_, n) => `Line ${n} of ${i} ü.`).join('\n'));
 gitops.noteWriters(P, 'main', ['long0.tex'], { id: ben.id, name: ben.name });

@@ -21,13 +21,14 @@ export function sinceWhen(iso: string, now = Date.now()): string {
 const n = (count: number, one: string) => `${count.toLocaleString('en-US')} ${one}${count === 1 ? '' : 's'}`;
 const listed = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`);
 
-/** "3 changes and 1 comment" */
+/** "3 changes, 1 comment and 1 open question" */
 export function sinceCounts(s: SinceVisit): string {
-  const { comments, decisions } = s.commentCounts;
+  const { comments, decisions, open = 0 } = s.commentCounts;
   return listed([
     ...(s.count ? [`${s.capped ? 'More than ' : ''}${n(s.count, 'change')}`] : []),
     ...(comments ? [n(comments, 'comment')] : []),
-    ...(decisions ? [n(decisions, 'decision')] : []),
+    ...(decisions > open ? [n(decisions - open, 'decision')] : []),
+    ...(open ? [n(open, 'open question')] : []),
   ]);
 }
 
@@ -111,6 +112,8 @@ interface WatchDeps {
   mark(seen: { head: string; asOf: string }): Promise<unknown>;
   /** What to show now; null takes the line away. */
   show(s: SinceVisit | null): void;
+  /** What a look found, whichever look it was: the news, or null for none and for one that failed. */
+  answered?(s: SinceVisit | null): void;
   now?(): number;
 }
 
@@ -120,7 +123,7 @@ interface WatchDeps {
  * arrives while they work moves nothing and says nothing: it is there on the
  * next opening or return.
  */
-export function createSinceWatch({ ask, mark, show, now = Date.now }: WatchDeps) {
+export function createSinceWatch({ ask, mark, show, answered, now = Date.now }: WatchDeps) {
   let shown: SinceVisit | null = null;
   /** What the line said before `shown`, and until when a press still means it. */
   let before: { s: SinceVisit; until: number } | null = null;
@@ -145,11 +148,16 @@ export function createSinceWatch({ ask, mark, show, now = Date.now }: WatchDeps)
     landed = false;
     asked = now();
     let s: SinceVisit;
-    try { s = await ask(); } catch { return mine === seq ? null : undefined; }
+    try { s = await ask(); } catch {
+      if (mine !== seq) return undefined;
+      answered?.(null);
+      return null;
+    }
     if (mine !== seq || stopped) return undefined;
     open = null;
-    if (hasNews(s)) { if (may) put(s); return s; }
+    if (hasNews(s)) { if (may) put(s); answered?.(s); return s; }
     if (shown) put(null);
+    answered?.(null);
     if (!s.count) void mark({ head: s.head, asOf: s.asOf }).catch(() => {});
     return s;
   };
@@ -157,7 +165,7 @@ export function createSinceWatch({ ask, mark, show, now = Date.now }: WatchDeps)
     await mark({ head: s.head, asOf: s.asOf });
     // An answer asked for before this knows the old mark. `open` stays: the next tick asks again.
     seq++;
-    if (!stopped) put(null);
+    if (!stopped) { put(null); answered?.(null); }
   };
 
   return {
@@ -180,7 +188,17 @@ export function createSinceWatch({ ask, mark, show, now = Date.now }: WatchDeps)
     refresh: () => look(true),
     /** The person says so: what `s` showed is seen, what came after it is not. */
     markSeen,
-    /** The same from the line: what it said when it could be read. */
+    /** Whether the line is up. */
+    up: () => !!shown,
+    /** `count` marks what was read elsewhere; true when nothing is new after it. */
+    async reviewed(count: () => Promise<boolean>): Promise<void> {
+      if (!(await count())) return;
+      seq++;
+      if (stopped) return;
+      if (shown) put(null);
+      answered?.(null);
+    },
+    /** markSeen from the line: what it said when it could be read. */
     async markLine(): Promise<SinceVisit | null> {
       if (!shown) return null;
       const older = before && now() < before.until ? before.s : null;
