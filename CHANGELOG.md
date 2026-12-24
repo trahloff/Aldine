@@ -144,6 +144,12 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   and adds no comment.
 
 ### Fixed
+- Text typed just before the server was killed no longer disappears. When a
+  hard stop (a crash, a container out of memory) fell in the middle of a save,
+  the next start took the older file for the right one and deleted the newer
+  typing, also in tabs that were still open. The save is now finished at the
+  next start. If the file was changed by something else in between, both
+  changes are kept.
 - Typesetting works again after switching to a branch whose preamble loads
   other packages, or after taking a package out. Commands the old package had
   left in the `.aux` file made every later typeset fail until someone chose
