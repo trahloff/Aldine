@@ -1,7 +1,7 @@
 import { readMeta, updateMeta, writeFile, fileExists, listProjects, ProjectMeta } from './store.js';
 import { flushBranchDocs, refreshBranchDocsFromDisk } from './collab.js';
 import { branchesSettled, rewriting } from './rewriting.js';
-import { commitPaths, ensureWorktree } from './gitops.js';
+import { commitPaths, ensureWorktree, type CommitAuthor } from './gitops.js';
 import { paperBibFormat, type BibFormat } from './bibload.js';
 import { db } from './db/index.js';
 import { queued } from './util.js';
@@ -142,9 +142,10 @@ const writing = new Map<string, Promise<void>>();
  * Sync the linked Zotero library into <bibFile> on the given branch. With
  * `link`, syncs that link instead of the stored one and stores it only once
  * the library has been written, so a library that cannot be exported never
- * becomes the project's link.
+ * becomes the project's link. `by`: the person whose request it is, for the
+ * commit, or for the next save when git refused this one.
  */
-export async function syncProject(projectId: string, branch = 'main', force = false, link?: ZoteroLink, olderThan?: number): Promise<SyncResult> {
+export async function syncProject(projectId: string, branch = 'main', force = false, link?: ZoteroLink, olderThan?: number, by: { author?: CommitAuthor; sign?: (paths: string[]) => void } = {}): Promise<SyncResult> {
   const meta = await readMeta(projectId);
   const z = link ?? meta.zotero;
   if (!z) throw new Error('project has no Zotero link');
@@ -200,7 +201,7 @@ export async function syncProject(projectId: string, branch = 'main', force = fa
   // autosave, which commits pending agent edits under their own attribution.
   // A sweep here would sign them, and whatever else differs on disk (a file a
   // failed read or another replica emptied), as the sync.
-  await commitPaths(projectId, branch, [z.bibFile], `aldine: sync Zotero library into ${z.bibFile}`).catch(() => {});
+  await commitPaths(projectId, branch, [z.bibFile], `aldine: sync Zotero library into ${z.bibFile}`, by.author).catch(() => { by.sign?.([z.bibFile]); });
   const itemCount = (result.bib.match(/^@/gm) || []).length;
   return { synced: true, bibFile: z.bibFile, itemCount, format };
 }

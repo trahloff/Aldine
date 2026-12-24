@@ -307,9 +307,10 @@ function writeDisk(projectId: string, branch: string, rel: string, text: string)
  * scan runs on snapshots taken inside the repo lock; the apply re-reads each
  * file in the same tick it writes it, and drops any match whose text a
  * collaborator touched meanwhile. The named commit is built from the held
- * before/after texts, so its diff is exactly the replacements.
+ * before/after texts, so its diff is exactly the replacements. `sign` names
+ * the person on a later save of the paths, when no commit is made here.
  */
-export async function replaceInProject(projectId: string, branch: string, body: ReplaceBody, author: gitops.CommitAuthor | undefined, gateKey: string): Promise<ReplaceResponse> {
+export async function replaceInProject(projectId: string, branch: string, body: ReplaceBody, author: gitops.CommitAuthor | undefined, gateKey: string, sign: (paths: string[]) => void = () => {}): Promise<ReplaceResponse> {
   const opts: SearchOptions = { caseSensitive: body.case === true, wholeWord: body.word === true, regex: body.regex === true };
   if (typeof body.replace !== 'string') throw new SearchError(400, { error: 'Send the replacement text as replace' });
   // A document holds LF only; a CRLF file gets its CRs back when it is written.
@@ -406,6 +407,7 @@ export async function replaceInProject(projectId: string, branch: string, body: 
       written.push({ path, before, after });
     }
     if (reseed.length) refreshBranchDocsFromDisk(projectId, branch, reseed);
+    if (manual) sign(written.map((w) => w.path));
 
     let commit: string | null = null;
     if (written.length && !manual) {
@@ -422,6 +424,7 @@ export async function replaceInProject(projectId: string, branch: string, body: 
         // paths in it would be committed under the agent's name, or the
         // agent's under theirs.
         console.warn(`[search] commit of ${written.map((w) => w.path).join(', ')} failed, left for the autosave: ${(err as Error).message}`);
+        sign(written.map((w) => w.path));
         scheduleCommit(projectId, branch);
       }
     }

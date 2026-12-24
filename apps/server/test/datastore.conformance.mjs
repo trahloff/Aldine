@@ -839,6 +839,22 @@ async function runSuite(store, label) {
   await throws(() => store.setProjectVisit({ ...visit, projectId: '../evil' }), 'bad project id', `${label}: setProjectVisit bad id throws`);
   await throws(() => store.deleteProjectVisits('../evil'), 'bad project id', `${label}: deleteProjectVisits bad id throws`);
 
+  // marks go by person when access ends, by branch when it is deleted
+  eq((await store.listProjectVisitors(pv1)).sort(), [user.id, other].sort(), `${label}: listProjectVisitors names each person once`);
+  eq(await store.listProjectVisitors('../evil'), [], `${label}: listProjectVisitors bad id → none`);
+  const leaver = `u8-${t}`;
+  await store.setProjectVisit({ ...visit, userId: leaver });
+  await store.setProjectVisit({ ...visit, userId: leaver, branch: 'since:main' });
+  await store.setProjectVisit({ ...visit, userId: leaver, projectId: pv2 });
+  await store.deleteProjectVisitsOf(leaver, pv1);
+  check(!(await store.getProjectVisit(leaver, pv1, 'main')) && !(await store.getProjectVisit(leaver, pv1, 'since:main')), `${label}: deleteProjectVisitsOf clears each branch of that person`);
+  check(!!(await store.getProjectVisit(leaver, pv2, 'main')) && !!(await store.getProjectVisit(other, pv1, 'main')), `${label}: deleteProjectVisitsOf leaves other projects and people`);
+  await store.setProjectVisit({ ...visit, userId: other, branch: 'since:draft' });
+  await store.setProjectVisit({ ...visit, branch: 'since:draft' });
+  await store.deleteProjectVisitsAt(pv1, 'since:draft');
+  check(!(await store.getProjectVisit(other, pv1, 'since:draft')) && !(await store.getProjectVisit(user.id, pv1, 'since:draft')), `${label}: deleteProjectVisitsAt clears everyone's row`);
+  check(!!(await store.getProjectVisit(user.id, pv1, 'draft')), `${label}: deleteProjectVisitsAt leaves the other key`);
+
   // purging a project takes every branch row of every user with it
   await store.deleteProjectVisits(pv1);
   check((await store.getProjectVisit(user.id, pv1, 'main')) === null, `${label}: deleteProjectVisits clears the owner's row`);

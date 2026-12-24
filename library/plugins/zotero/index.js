@@ -215,7 +215,7 @@ export default {
           try {
             const res = await jfetch(`/api/projects/${aldine.project.id}/zotero/sync`, {
               method: 'POST',
-              body: JSON.stringify({ branch: aldine.project.branch, force: false }),
+              body: JSON.stringify({ branch: aldine.project.branch, force: false, auto: true }),
             });
             autoSyncing = false;
             if (!res.synced) return;

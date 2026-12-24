@@ -722,6 +722,19 @@ export class PgStore implements DataStore {
     if (!PROJECT_ID_RE.test(projectId)) throw new Error('bad project id');
     await this.pool.query(`DELETE FROM project_visits WHERE project_id=$1`, [projectId]);
   }
+  async listProjectVisitors(projectId: string): Promise<string[]> {
+    if (!PROJECT_ID_RE.test(projectId)) return [];
+    const { rows } = await this.pool.query(`SELECT DISTINCT user_id FROM project_visits WHERE project_id=$1`, [projectId]);
+    return rows.map((r) => r.user_id);
+  }
+  async deleteProjectVisitsOf(userId: string, projectId: string): Promise<void> {
+    if (!PROJECT_ID_RE.test(projectId)) throw new Error('bad project id');
+    await this.pool.query(`DELETE FROM project_visits WHERE user_id=$1 AND project_id=$2`, [userId, projectId]);
+  }
+  async deleteProjectVisitsAt(projectId: string, branch: string): Promise<void> {
+    if (!PROJECT_ID_RE.test(projectId)) throw new Error('bad project id');
+    await this.pool.query(`DELETE FROM project_visits WHERE project_id=$1 AND branch=$2`, [projectId, branch]);
+  }
 
   // ---- project list: opens ----
   // Same id discipline as project meta: a read treats a malformed id as

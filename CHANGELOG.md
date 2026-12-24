@@ -8,6 +8,22 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ## [Unreleased]
 
 ### Added
+- What changed since you last looked: when you come back to a project that
+  others changed, a line over the editor says so, for example "3 changes by
+  Ada and an assistant since Tuesday". **Show changes** lists them file by
+  file with who, when and the changed words, each with a button to its place
+  in the text, and the new comments and decisions. The line comes up when you
+  open the project or return after at least ten minutes; what others do while
+  you work waits until then. It stays, also after a reload and on your other
+  devices, until you press **Mark as seen**. Your own edits never bring it up,
+  and nobody else can see when you last looked. It needs accounts. Assistants ask the same with the new
+  read-only tool `changes_since`
+  ([docs/SINCE_LAST_VISIT.md](docs/SINCE_LAST_VISIT.md)).
+- With accounts, the saves after a rename, an accepted suggestion, an added
+  reference, a Replace all or a delete in a project that commits by hand, and
+  the commits of a Zotero sync and of a merge or pull someone asked for, name
+  the person who did it. A Zotero sync that the page starts by itself names
+  nobody.
 - Decisions: an assistant (or a person) can put a question to the project's
   people that needs their judgement, with why it matters, two to four options
   and what follows from each, and what waits on the answer. Open ones are at
@@ -121,6 +137,12 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - Search in a project no longer fails with "This search takes too long to run"
   on a busy server: only the search itself counts against its time limit, not
   the wait for the server to start it.
+- What a person called Claude, Assistant or Aldine types is no longer saved
+  without a name or as an assistant's work. Their commits say "Claude (person)".
+- Combining commits, taking the host's version and switching the host's branch
+  now update an open History panel.
+- Typesetting the changes since a version that is not in the branch's history
+  now says so, as it was meant to. Aldine took every version for part of it.
 - When a branch is deleted while someone has it open, and a new one gets its
   name, the old text no longer ends up in the new branch. The open page says
   that the branch no longer exists, offers what was not saved as a download,

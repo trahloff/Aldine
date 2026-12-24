@@ -689,6 +689,27 @@ export class JsonStore implements DataStore {
     }
     if (changed) this.write(this.visitsPath, m);
   }
+  async listProjectVisitors(projectId: string): Promise<string[]> {
+    if (!PROJECT_ID_RE.test(projectId)) return [];
+    const prefix = this.visitKey(projectId, '');
+    return Object.entries(this.visits()).filter(([, rows]) => Object.keys(rows).some((k) => k.startsWith(prefix))).map(([userId]) => userId);
+  }
+  async deleteProjectVisitsOf(userId: string, projectId: string): Promise<void> {
+    const prefix = this.visitKey(projectId, '');
+    this.dropVisits((u, k) => u === userId && k.startsWith(prefix));
+  }
+  async deleteProjectVisitsAt(projectId: string, branch: string): Promise<void> {
+    const key = this.visitKey(projectId, branch);
+    this.dropVisits((_, k) => k === key);
+  }
+  private dropVisits(gone: (userId: string, key: string) => boolean): void {
+    const m = this.visits();
+    let changed = false;
+    for (const [userId, rows] of Object.entries(m)) {
+      for (const k of Object.keys(rows)) if (gone(userId, k)) { delete rows[k]; changed = true; }
+    }
+    if (changed) this.write(this.visitsPath, m);
+  }
 
   // ---- project list: opens ----
   // Keyed `{ [userId]: { [projectId]: row } }`.

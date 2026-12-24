@@ -69,6 +69,7 @@ import { ADDRESS_LINK_ID, LINK_ID_RE, isGuestId, LINK_TOKEN_RE, MAX_ACTIVE_LINKS
 import { noteActivity, registerAdminRoutes } from './admin.js';
 import { registerAccountRoutes, endSockets } from './account.js';
 import { cleanGuestName, clearGuestCookie, guestCookie, guestCookieWithout, guestDisplayName, guestEntry, guestFromRequest, guestRenewal, newGuestId } from './guest.js';
+import { fileDiff, forgetBranchMarks, keepMark, markLooked, pruneMarks, sinceVisit } from './since.js';
 import { loginLimiter, registerLimiter, signInBackoff, confirmResendLimiter, addressLimiter, aiLimiter, refLimiter, visitLimiter, guestJoinLimiter, guestLinkLimiter, compileGate, compileLimiter, formatLimiter, runnerLimiter, templateRepoLimiter, searchLimiter, replaceLimiter, copyLimiter, inviteLimiter, shareLimiter, shareBurst, clientKey } from './ratelimit.js';
 import { invitationMail, newInvitationId, inviteExpiry, stateOf, recipientKeys, isOrcidId, isEmailAddress, normalizeEntry, INVITE_ID_RE, type InviteReport } from './invites.js';
 import { searchProject, replaceInProject, SearchError, type ReplaceBody } from './search.js';
@@ -157,7 +158,18 @@ function reqUser(req: any): auth.PublicUser | null {
 /** A commit identity under `name`, with the account's own commit email when
  *  it set one. Never looked up by name: names are not unique. */
 function accountAuthor(u: auth.PublicUser, name: string): gitops.CommitAuthor {
-  return u.commitEmail ? { name, email: u.commitEmail } : name;
+  const safe = gitops.commitSafeName(name);
+  return u.commitEmail ? { name: safe, email: u.commitEmail } : safe;
+}
+
+/** Whom "since you last looked" is kept for: a signed-in person, not a token or a guest. */
+const looker = (req: any): auth.PublicUser | null => (auth.AUTH_ENABLED && !req._tokenScope && !reqUser(req)?.guest ? reqUser(req) : null);
+
+/** The save that takes `paths` names the signed-in person. To be called in the
+ *  tick of the write, or a save in between takes the bytes without the name. */
+function signNextSave(req: any, branch: string, paths: string[]): void {
+  const u = reqUser(req);
+  if (u?.name) gitops.noteWriters(req.params.id, branch, paths, { id: u.id, name: u.name, ...(u.commitEmail ? { email: u.commitEmail } : {}) });
 }
 
 /** The signed-in person as the author of a commit their request makes. */
@@ -289,7 +301,7 @@ async function requireMember(req: any, reply: any, action: string): Promise<stor
 const VIEWER_WRITES = new Set([
   '/api/projects/:id/compile', '/api/projects/:id/synctex', '/api/projects/:id/submission', '/api/projects/:id/changes-pdf',
   '/api/projects/:id/opened', '/api/projects/:id/listing', '/api/projects/:id/copy', '/api/projects/:id/tags',
-  '/api/projects/:id/agent-activity/seen',
+  '/api/projects/:id/agent-activity/seen', '/api/projects/:id/since-visit/seen',
 ]);
 /** Not held back by a pull: a typeset waits for it itself, where a stop
  *  reaches it, and the other two read and write no file. */
@@ -1316,6 +1328,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   const recheckSessions = (projectId: string) => {
     closeProjectConnections(projectId);
     publishProjectEvent({ type: 'access-changed', projectId });
+    void store.readMeta(projectId).then(pruneMarks).catch((err) => console.error(`[aldine] removing the marks of people without access to ${projectId} failed`, err?.message || err));
   };
   /** `links` with every active one revoked at `at`. */
   const revokeAll = (links: ShareLink[], at: string) => links.map((l) => (l.revokedAt ? l : { ...l, revokedAt: at }));
@@ -1986,8 +1999,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         return owned ? null : { ...m, ownerId: user.id, share: { collaborators: [], links: [] } };
       });
       if (owned) return reply.code(409).send({ error: 'This project already has an owner' });
-      closeProjectConnections(meta.id);
-      publishProjectEvent({ type: 'access-changed', projectId: meta.id });
+      recheckSessions(meta.id);
       return publicMeta(meta, user);
     } finally {
       claiming.delete(req.params.id);
@@ -2531,12 +2543,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (isHiddenPath(rel) || rel.includes('..')) return reply.code(403).send({ error: 'Invalid file path' });
       if (optionLikePath(rel)) return reply.code(400).send({ error: 'File name cannot start with "-"' });
       await gitops.ensureWorktree(req.params.id, branch);
-      // Who the save will name for this file: nobody when git ignores it, as no
-      // save holds it. Asked before the write, so the name is noted together
-      // with the bytes and no save falls between them.
-      const account = reqUser(req);
       const ignored = await gitops.isIgnored(req.params.id, branch, importPath(rel) ?? rel).catch(() => null);
-      const writer = account?.name && ignored === false ? account : null;
       // Flush open docs BEFORE writing: the store debounce means up to ~8 s of
       // a live collaborator's typing exists only in memory, and writing over
       // the stale disk copy would refresh those keystrokes away.
@@ -2584,7 +2591,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         // bytes names them, as it does for typing: with the account's name, and
         // an address only if the person set a commit email. Nobody for a write
         // that changed nothing.
-        if (changed && writer) gitops.noteWriters(req.params.id, branch, [importPath(rel) ?? rel], { id: writer.id, name: writer.name, ...(writer.commitEmail ? { email: writer.commitEmail } : {}) });
+        if (changed && !ignored) signNextSave(req, branch, [importPath(rel) ?? rel]);
         return null;
       });
       if (refused) return reply.code(refused.code).send(refused.body);
@@ -2646,9 +2653,11 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
           return at && isCertain(at) ? [{ id: c.id, next, ...at }] : [];
         });
         // evict the source doc so its final store can't recreate the old file
-        if (wasDir && normFrom) evictTree(req.params.id, branch, normFrom, store.listFiles(req.params.id, branch).map((f) => f.path));
+        const listed = wasDir ? store.listFiles(req.params.id, branch).map((f) => f.path) : [];
+        if (wasDir && normFrom) evictTree(req.params.id, branch, normFrom, listed);
         else evictDoc(req.params.id, branch, from);
         store.renameFile(req.params.id, branch, from, to);
+        signNextSave(req, branch, (wasDir ? listed.filter((p) => p.startsWith(`${src}/`)) : [src]).flatMap((p) => [p, dst + p.slice(src.length)]));
         const anchors = new Map([...new Set(placed.map((p) => p.next))].flatMap((next) => {
           const here = placed.filter((p) => p.next === next);
           return anchorsAt(req.params.id, branch, next, here).map((anchor, i) => [here[i].id, anchor] as const);
@@ -2718,6 +2727,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       else evictDoc(req.params.id, branch, rel);
       store.deleteFile(req.params.id, branch, rel);
     };
+    const sign = () => { if (existed && norm) signNextSave(req, branch, wasDir ? listed.filter((p) => p.startsWith(`${norm}/`)) : [norm]); };
     let commit: string | null = null;
     let undo: string | null = null;
     if (existed && norm && manual) {
@@ -2740,9 +2750,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         remove();
         const r = await gitops.commitRemovalHeld(req.params.id, branch, norm!, `Delete ${wasDir ? `folder ${norm}` : norm}`, commitAuthor(req, req.query.author)).catch(() => null);
         if (r?.committed && r.hash) commit = r.hash.slice(0, 7);
+        else sign();
       });
     } else {
-      await betweenRewrites(req.params.id, remove);
+      await betweenRewrites(req.params.id, () => { remove(); sign(); });
     }
     // a directory delete removes every child, which a single path mark would miss
     if (wasDir) markTreeChanged(req.params.id, branch);
@@ -2808,7 +2819,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     if (!(await replaceLimiter.take(key))) return reply.code(429).send({ error: 'Replace rate limit reached — please slow down' });
     const author = commitAuthor(req, typeof body.author === 'string' ? body.author : undefined);
     try {
-      const result = await replaceInProject(req.params.id, branch, body, author, key);
+      const result = await replaceInProject(req.params.id, branch, body, author, key, (paths) => signNextSave(req, branch, paths));
       if (result.replaced > 0) noteEdit(req.params.id, branch, editorOf(reqUser(req)));
       return result;
     } catch (err) {
@@ -3178,6 +3189,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     forgetPdfUrls(req.params.id, name);
     forgetBranch(req.params.id, name);
     await keepDecisions(req.params.id, name);
+    await forgetBranchMarks(req.params.id, name);
     await store.resetProjectOpenBranch(req.params.id, name);
     return { ok: true };
   });
@@ -3236,7 +3248,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   app.post<{ Params: { id: string }; Body: { branch?: string; token?: string } }>('/api/projects/:id/undo', async (req, reply) => {
     const branch = typeof req.body?.branch === 'string' && req.body.branch ? req.body.branch : 'main';
     if (!BRANCH_RE.test(branch) || branch.includes('..')) return reply.code(400).send({ error: 'invalid branch name' });
-    const r = await restoreImage(req.params.id, branch, String(req.body?.token ?? ''));
+    const r = await restoreImage(req.params.id, branch, String(req.body?.token ?? ''), undefined, (paths) => signNextSave(req, branch, paths));
     if ('gone' in r) {
       return reply.code(410).send({
         error: r.gone === 'committed' ? 'This can no longer be undone: a commit landed since'
@@ -3402,6 +3414,50 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       });
       return { ok: true, stored: true, acknowledged: acknowledge };
     });
+
+  // What others changed since this person last looked (since.ts,
+  // docs/SINCE_LAST_VISIT.md). The mark is theirs alone: no route tells anyone
+  // else about it, and an access token, which others may hold, gets nothing.
+  // A GET never moves it.
+  const NO_LOOKER = 'Aldine keeps when you last looked for signed-in people only';
+  app.get<{ Params: { id: string }; Querystring: Q }>('/api/projects/:id/since-visit', async (req, reply) => {
+    const branch = req.query.branch || 'main';
+    if (!BRANCH_RE.test(branch) || branch.includes('..')) return reply.code(400).send({ error: 'invalid branch name' });
+    const user = looker(req);
+    if (!user) return reply.code(403).send({ error: NO_LOOKER });
+    if (!(await visitLimiter.take(clientKey(req, user.id)))) return reply.code(429).send({ error: 'Rate limit reached — please slow down' });
+    if (!(await gitops.branchHead(req.params.id, branch))) return reply.code(404).send({ error: 'Project or branch not found' });
+    const { changes: _, ...seen } = await sinceVisit(req.params.id, branch, user);
+    return seen;
+  });
+
+  // One file of that answer, compared between its two commits.
+  app.get<{ Params: { id: string }; Querystring: Q & { base?: string; head?: string; from?: string } }>('/api/projects/:id/since-visit/file', async (req, reply) => {
+    const { path: rel, from, base, head } = req.query;
+    const user = looker(req);
+    if (!user) return reply.code(403).send({ error: NO_LOOKER });
+    if (!(await visitLimiter.take(clientKey(req, user.id)))) return reply.code(429).send({ error: 'Rate limit reached — please slow down' });
+    if ([base, head].some((h) => typeof h !== 'string' || !/^[0-9a-f]{40}$/.test(h))) return reply.code(400).send({ error: 'base and head are full commit ids' });
+    if (typeof rel !== 'string' || !rel || (from !== undefined && typeof from !== 'string')) return reply.code(400).send({ error: NOT_AN_ENTRY });
+    if (isHiddenPath(rel) || (from && isHiddenPath(from))) return reply.code(403).send({ error: 'forbidden path' });
+    try { return await fileDiff(req.params.id, base!, head!, rel, from); }
+    catch { return reply.code(404).send({ error: 'That version is no longer in this project' }); }
+  });
+
+  // `head` and `asOf` as the answer gave them: what came later stays unseen.
+  // Without them the person has watched the branch until now.
+  app.post<{ Params: { id: string }; Body: { branch?: unknown; head?: unknown; asOf?: unknown } }>('/api/projects/:id/since-visit/seen', async (req, reply) => {
+    const { branch = 'main', head, asOf } = req.body || {};
+    if (typeof branch !== 'string' || !BRANCH_RE.test(branch) || branch.includes('..')) return reply.code(400).send({ error: 'invalid branch name' });
+    const user = looker(req);
+    if (!user) return reply.code(403).send({ error: NO_LOOKER });
+    if (!(await visitLimiter.take(clientKey(req, user.id)))) return reply.code(429).send({ error: 'Rate limit reached — please slow down' });
+    const given = head !== undefined || asOf !== undefined;
+    if (given && (typeof head !== 'string' || !/^[0-9a-f]{40}$/.test(head) || typeof asOf !== 'string' || Number.isNaN(Date.parse(asOf)))) {
+      return reply.code(400).send({ error: 'head and asOf come together, as since-visit returned them' });
+    }
+    return { ok: true, stored: await markLooked(req.params.id, branch, user.id, given ? { head: head as string, asOf: asOf as string } : null) };
+  });
 
   // `keepConflicts`: a conflicted merge commits with both versions marked in
   // each file instead of stopping — only into a branch other than main, where
@@ -3594,6 +3650,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     }
   });
 
+  const syncedBy = (req: any, branch: string) => ({ author: reqAuthor(req), sign: (paths: string[]) => signNextSave(req, branch, paths) });
+
   // Without `apiKey`, the link runs on the owner's saved key, or on the key
   // the link already holds (a change of library or collection).
   app.post<{ Params: { id: string }; Body: { apiKey?: string; libraryPrefix: string; collectionKey?: string; bibFile?: string; branch?: string } }>(
@@ -3617,7 +3675,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         const names = await zotero.linkNames(apiKey, info.userID, libraryPrefix, collectionKey);
         const link = { apiKey, userId: info.userID, username: info.username, libraryPrefix, collectionKey, ...names, bibFile };
         // sync into the branch the user linked from (the plugin refreshes that branch), not always main
-        const sync = await zotero.syncProject(req.params.id, branch, true, link);
+        const sync = await zotero.syncProject(req.params.id, branch, true, link, undefined, syncedBy(req, branch));
         if (sync.synced) noteEdit(req.params.id, branch, editorOf(reqUser(req)));
         return { ok: true, ...sync };
       } catch (err: any) {
@@ -3627,8 +3685,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     });
 
   // `olderThan` (seconds): sync only when the last one is older, or its
-  // export no longer fits the paper (`fresh` when it skipped).
-  app.post<{ Params: { id: string }; Body: { branch?: string; force?: boolean; olderThan?: unknown } }>(
+  // export no longer fits the paper (`fresh` when it skipped). With it, or
+  // with `auto`, the page asked and no person did: the commit names nobody.
+  app.post<{ Params: { id: string }; Body: { branch?: string; force?: boolean; olderThan?: unknown; auto?: boolean } }>(
     '/api/projects/:id/zotero/sync', async (req, reply) => {
       const meta = await requireMember(req, reply, 'sync this Zotero library');
       if (!meta) return;
@@ -3636,7 +3695,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const branch = req.body?.branch || 'main';
       const olderThan = typeof req.body?.olderThan === 'number' && req.body.olderThan > 0 ? req.body.olderThan : undefined;
       try {
-        const sync = await zotero.syncProject(req.params.id, branch, !!req.body?.force, undefined, olderThan);
+        const sync = await zotero.syncProject(req.params.id, branch, !!req.body?.force, undefined, olderThan, olderThan !== undefined || req.body?.auto === true ? {} : syncedBy(req, branch));
         if (sync.synced) noteEdit(req.params.id, branch, editorOf(reqUser(req)));
         return sync;
       } catch (err: any) {
@@ -3672,7 +3731,11 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const branch = req.body?.branch || 'main';
     const t = await bibLoadTarget(req, reply, branch);
     if (!t) return;
-    const { added, state } = await betweenRewrites(req.params.id, () => addBibLoad(req.params.id, branch, t.rootFile, t.bibFile));
+    const { added, state } = await betweenRewrites(req.params.id, () => {
+      const done = addBibLoad(req.params.id, branch, t.rootFile, t.bibFile);
+      if (done.added) signNextSave(req, branch, [done.added.file]);
+      return done;
+    });
     if (added) noteEdit(req.params.id, branch, editorOf(reqUser(req)));
     return { ok: true, added, ...state };
   });
@@ -3721,7 +3784,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
           bibFile = chosen.bibFile;
         }
         if (isHiddenPath(bibFile)) return reply.code(403).send({ error: 'forbidden path' });
-        const added = await addReference(req.params.id, branch, query, bibFile, undefined, undefined, chosen?.others ?? []);
+        const added = await addReference(req.params.id, branch, query, bibFile, undefined, () => signNextSave(req, branch, [importPath(bibFile!) ?? bibFile!]), chosen?.others ?? []);
         if (!added) return reply.code(404).send({ error: 'No reference found for that DOI/arXiv id' });
         if (!added.duplicate) noteEdit(req.params.id, branch, editorOf(reqUser(req)));
         if (!chosen) return { ok: true, ...added };
@@ -3887,7 +3950,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       // a token's reply carries the person's own name, which here could read as their answer
       if ((req as any)._tokenScope && (await comments.getComment(req.params.id, req.params.cid))?.decision) return reply.code(403).send({ error: TOKEN_DECISION });
       const mentions = reqUser(req) && !reqUser(req)!.guest ? await mentionsOf(req.params.id, body, req.body?.mentions) : [];
-      const c = await comments.replyComment(req.params.id, req.params.cid, reqUser(req)?.name || req.body?.author || 'Anonymous', body, reqUser(req)?.id, mentions);
+      const c = await comments.replyComment(req.params.id, req.params.cid, reqUser(req)?.name || req.body?.author || 'Anonymous', body, reqUser(req)?.id, mentions, undefined, !!(req as any)._tokenScope);
       if (c) await signalViewerComment(req, c);
       if (c && mentions.length) notifyComment(await store.readMeta(req.params.id), c, 'mention', mentions, actorOf(req), body);
       return c || reply.code(404).send({ error: 'comment not found' });
@@ -3943,6 +4006,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         if (!now || !isCertain(at)) return at;
         store.assertUtf8(req.params.id, branch, c.file);
         if (now.live) applied(); // the open document takes the change even if its file cannot be written
+        signNextSave(req, branch, [importPath(c.file) ?? c.file]);
         const outcome = applySuggestionToDoc(req.params.id, branch, c.file, { ...at, quote: now.text.slice(at.from, at.to) }, suggestion);
         if (outcome === 'no-doc') {
           // nobody has the file open — the disk copy is authoritative, edit it directly
@@ -4428,11 +4492,12 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     flushBranchDocs(req.params.id, 'main');
     await gitops.autoCommit(req.params.id, 'main', 'Local changes before combining', reqAuthor(req)).catch(() => {});
     const message = cleanCommitMessage(req.body?.message, 'Update from Aldine');
+    const moveMark = await keepMark(req.params.id, looker(req));
     let r: Awaited<ReturnType<typeof gitops.combineUnpushed>>;
     try { r = await gitops.combineUnpushed(req.params.id, l.remoteBranch, l.url, keepName(), message, reqAuthor(req)); }
     catch (err: any) { return gitFailed(reply, l, err, 'fetch', () => reply.code(400).send({ error: plainFailure(err, 'The commits could not be combined, so nothing changed. Try again in a moment.') })); }
     if (r.diverged) return reply.code(409).send({ error: `${l.provider.label} has newer commits on ${l.remoteBranch}. Pull first, then combine.`, code: 'pull-first' });
-    if (r.kept) markTreeChanged(req.params.id, r.kept);
+    if (r.kept) { markTreeChanged(req.params.id, r.kept); await moveMark('same files'); signalCommitted(req.params.id, 'main'); }
     const done = { combined: r.combined, kept: r.kept, forked: r.forked };
     if (!r.hash) return { ok: true, ...done, pushed: false }; // nothing left that the host lacks
     try {
@@ -4449,10 +4514,13 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     if (!(await requireOwner(req, reply, 'discard local changes'))) return;
     const l = await linkedRemote(req, reply); if (!l) return;
     try {
+      const moveMark = await keepMark(req.params.id, looker(req));
       const { changed, kept } = await resetEditorsToRemote(req.params.id, {
         remoteBranch: l.remoteBranch, url: l.url, keepAs: keepName(), message: `Local changes before taking ${l.provider.label}'s version`, author: reqAuthor(req),
       });
       if (kept) markTreeChanged(req.params.id, kept);
+      await moveMark('other files');
+      signalCommitted(req.params.id, 'main');
       resetAutopull(req.params.id);
       if (changed) noteEdit(req.params.id, 'main', editorOf(reqUser(req)));
       return { ok: true, kept };
@@ -4506,11 +4574,14 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
             : { error: `Could not push to ${l.provider.label} before switching, so nothing changed: ${explainGitFailure(String(err?.message || err), gitContext(l, 'push'))?.error ?? plainFailure(err, 'try again in a moment.')}`, code: 'push-failed' }));
         }
       }
+      const moveMark = await keepMark(req.params.id, looker(req));
       const { changed, late } = await switchEditorsTo(req.params.id, {
         from: l.remoteBranch, to: target, url: l.url, pushed, keepAs: keepName(),
         message: cleanCommitMessage(String(req.body?.checkpoint ?? ''), 'Save before switching branch'), author: reqAuthor(req),
         record: async () => { await trackBranch(l, target); },
       });
+      await moveMark('other files');
+      signalCommitted(req.params.id, 'main');
       resetAutopull(req.params.id);
       if (changed) noteEdit(req.params.id, 'main', editorOf(reqUser(req)));
       return { ok: true, branch: target, late };

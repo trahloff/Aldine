@@ -77,8 +77,9 @@ export type RestoreResult = { restored: string[]; skipped: string[] } | { gone: 
  * Puts back each file that still holds what the action left in it; a file
  * changed again since is left alone and named in `skipped`. Open documents
  * follow through refreshBranchDocsFromDisk. The image is used up either way.
+ * `sign` names the person on the save that takes the files.
  */
-export async function restoreImage(projectId: string, branch: string, token: string, now = Date.now()): Promise<RestoreResult> {
+export async function restoreImage(projectId: string, branch: string, token: string, now = Date.now(), sign: (paths: string[]) => void = () => {}): Promise<RestoreResult> {
   if (!/^[0-9a-f]{32}$/.test(token)) return { gone: 'unknown' };
   return gitops.withRepoLock(projectId, async (): Promise<RestoreResult> => {
     const s = readStored(projectId, token);
@@ -100,7 +101,7 @@ export async function restoreImage(projectId: string, branch: string, token: str
       else store.writeFile(projectId, branch, f.path, Buffer.from(f.before, 'base64'));
       restored.push(f.path);
     }
-    if (restored.length) refreshBranchDocsFromDisk(projectId, branch, restored);
+    if (restored.length) { refreshBranchDocsFromDisk(projectId, branch, restored); sign(restored); }
     return { restored, skipped };
   });
 }

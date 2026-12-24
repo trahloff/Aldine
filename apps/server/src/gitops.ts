@@ -366,11 +366,12 @@ export function pendingWriters(id: string, branch: string): string[] {
 }
 
 /** A name git can carry as an author or in a trailer: angle brackets would
- *  end the name early, and the two names History reads as "nobody" and "the
- *  agent" must not be claimed by a person's save. */
-function commitSafeName(name: string): string {
+ *  end the name early, and the names everything here reads as "nobody" and
+ *  "the assistant" must not be claimed by a person's save: an account called
+ *  Claude signs as "Claude (person)". */
+export function commitSafeName(name: string): string {
   const clean = name.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();
-  return isAgentAuthor(clean) || clean === 'Aldine' ? '' : clean;
+  return isAgentAuthor(clean) || clean === 'Aldine' ? `${clean} (person)` : clean;
 }
 
 /** The commit that holds the writers' bytes: with no author of its own, the
@@ -415,7 +416,15 @@ function byIntent(paths: Map<string, string>): Array<{ message: string; paths: s
   return [...groups].map(([message, ps]) => ({ message, paths: ps }));
 }
 
-const authorEmail = (author: string) => `${author.toLowerCase().replace(/[^a-z0-9]+/g, '.')}@aldine.local`;
+/** Whether the account `name` signs as `written`: commitSafeName, and git drops brackets and line
+ *  breaks, and at both ends spaces and marks ("Ada Jr." is "Ada Jr"). */
+export function sameGitName(name: string, written: string): boolean {
+  const clean = (s: string) => s.replace(/[<>\n]/g, '').replace(/^[\x00-\x20.,:;"\\']+|[\x00-\x20.,:;"\\']+$/g, '');
+  const mine = clean(commitSafeName(name));
+  return !!mine && mine === clean(written);
+}
+
+export const authorEmail = (author: string) => `${author.toLowerCase().replace(/[^a-z0-9]+/g, '.')}@aldine.local`;
 
 /** Who a commit is by: a display name, or a name with the account's own
  *  commit email (auth.cleanCommitEmail vetted it). History, session review
@@ -425,6 +434,12 @@ export const authorName = (a: CommitAuthor | undefined): string | undefined => (
 function authorIdent(a: CommitAuthor): { name: string; email: string } {
   const name = authorName(a)!;
   return { name, email: (typeof a === 'object' && a.email) || authorEmail(name) };
+}
+/** The author for a git command that takes none as an option. */
+function authorEnv(a: CommitAuthor | undefined): Record<string, string> {
+  if (!a || !authorName(a)) return {};
+  const { name, email } = authorIdent(a);
+  return { GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: email };
 }
 function authorArg(a: CommitAuthor | undefined): string[] {
   if (!a || !authorName(a)) return [];
@@ -474,7 +489,11 @@ export async function commitAllHeld(id: string, branch: string, message: string,
       pendingAttributed.delete(attributionKey(id, branch));
       return { committed: false };
     }
-    const signed = signedBy(message, author, typed);
+    // A name noted for a path that is not in the commit (ignored by git, or
+    // put back as it was) would sign somebody else's edit.
+    // NFC: git on macOS may list a decomposed name composed.
+    const held = new Set(status.files.flatMap((f) => (f.from ? [f.path, f.from] : [f.path])).map((p) => p.normalize('NFC')));
+    const signed = signedBy(message, author, typed.filter((t) => held.has(t.path.normalize('NFC'))));
     const hash = await commitArgv(g, signed.message, signed.author);
     pendingAttributed.delete(attributionKey(id, branch));
     return { committed: true, hash };
@@ -585,6 +604,30 @@ function gitPlumb(dir: string, args: string[], opts: { input?: string | Buffer; 
   });
 }
 
+/** What a git command prints, up to `max` bytes: then it is stopped and `cut` says so. */
+export function gitHead(dir: string, args: string[], max: number): Promise<{ out: string; cut: boolean }> {
+  return new Promise((resolve, reject) => {
+    try { assertGitSafe(dir); } catch (err) { reject(err); return; }
+    const child = spawn('git', [...gitHardeningArgs(), ...args], { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] });
+    const parts: Buffer[] = [];
+    let size = 0;
+    let cut = false;
+    let problem = '';
+    child.stdout.on('data', (b: Buffer) => {
+      if (cut) return;
+      parts.push(b);
+      size += b.length;
+      if (size > max) { cut = true; child.kill(); }
+    });
+    child.stderr.on('data', (b: Buffer) => { if (problem.length < 2000) problem += b; });
+    child.on('error', reject);
+    child.on('close', (code) => {
+      if (!cut && code !== 0) reject(new Error(`git ${args[0]} failed: ${problem.trim()}`));
+      else resolve({ out: Buffer.concat(parts).subarray(0, max).toString('utf8'), cut });
+    });
+  });
+}
+
 /** `content` as a Buffer keeps bytes that are not UTF-8 (a Latin-1 .tex, an image) exact. */
 export interface FileSnapshot { path: string; content: string | Buffer }
 
@@ -634,10 +677,8 @@ export async function commitSnapshotHeld(id: string, branch: string, files: File
     await gitPlumb(dir, ['read-tree', head], { env });
     for (const s of staged) await gitPlumb(dir, ['update-index', '--add', '--cacheinfo', `${s.mode},${s.blob},${s.path}`], { env });
     const tree = (await gitPlumb(dir, ['write-tree'], { env })).trim();
-    const who = author && authorName(author) ? authorIdent(author) : null;
-    const ident: Record<string, string> = who ? { GIT_AUTHOR_NAME: who.name, GIT_AUTHOR_EMAIL: who.email } : {};
     const body = stripAttestation(message) + (opts.attest ? `\n\n${opts.attest(tree, head)}` : '');
-    const hash = (await gitPlumb(dir, ['commit-tree', tree, '-p', head, '-m', body], { env: ident })).trim();
+    const hash = (await gitPlumb(dir, ['commit-tree', tree, '-p', head, '-m', body], { env: authorEnv(author) })).trim();
     // The worktree's HEAD is the branch ref; the old value guards against a
     // ref that moved underneath (impossible under the repo lock, fatal if not).
     await gitPlumb(dir, ['update-ref', 'HEAD', hash, head]);
@@ -855,7 +896,7 @@ export interface LogEntry {
 }
 
 /** Co-authored-by values, one per unit separator (a name cannot hold one). */
-const COAUTHOR_FORMAT = '%(trailers:key=Co-authored-by,valueonly,separator=%x1F)';
+export const COAUTHOR_FORMAT = '%(trailers:key=Co-authored-by,valueonly,separator=%x1F)';
 function coAuthorsOf(raw: string, author: string): string[] {
   const names = raw.split('\x1f').map((v) => v.replace(/<[^>]*>\s*$/, '').trim()).filter((n) => n && n !== author);
   return [...new Set(names)];
@@ -1016,7 +1057,50 @@ export async function lastChanges(id: string, branch: string, paths: string[]): 
 /** Whether commit `a` is `b` or an ancestor of it; false for bad hashes. */
 export async function isAncestor(id: string, a: string, b: string): Promise<boolean> {
   if (!/^[0-9a-f]{40}$/.test(a) || !/^[0-9a-f]{40}$/.test(b)) return false;
-  return git(repoDir(id)).raw(['merge-base', '--is-ancestor', a, b]).then(() => true, () => false);
+  // Not `merge-base --is-ancestor`: its "no" is exit 1 with an empty stderr,
+  // which simple-git resolves like a "yes". Not `rev-list a ^b` either: it
+  // stops early when a commit is dated before its parents.
+  return git(repoDir(id)).raw(['merge-base', a, b]).then((s) => s.trim() === a, () => false);
+}
+
+/** Where two commits' histories part; '' when they share nothing. */
+export async function mergeBase(id: string, a: string, b: string): Promise<string> {
+  if (!/^[0-9a-f]{40}$/.test(a) || !/^[0-9a-f]{40}$/.test(b)) return '';
+  return git(repoDir(id)).raw(['merge-base', a, b]).then((s) => s.trim(), () => '');
+}
+
+export interface DatedCommit { hash: string; date: string }
+const dated = (raw: string): DatedCommit | null => {
+  const [hash, date] = raw.trim().split(' ');
+  return /^[0-9a-f]{40}$/.test(hash) && date ? { hash, date } : null;
+};
+
+/** The commit a full or shortened hash names; null when there is none, or several. */
+export async function findCommit(id: string, hash: string): Promise<DatedCommit | null> {
+  if (!/^[0-9a-f]{7,40}$/.test(hash)) return null;
+  return git(repoDir(id)).raw(['log', '-1', '--format=%H %cI', `${hash}^{commit}`, '--']).then(dated, () => null);
+}
+
+/** The newest commit on `branch` an assistant made through `client` ('' for a
+ *  token that names none) for `requester`, among the last LAST_CHANGE_SCAN. */
+export async function lastAgentCommit(id: string, branch: string, by: { client: string; requester: string }): Promise<DatedCommit | null> {
+  if (!BRANCH_RE.test(branch) || branch.includes('..')) return null;
+  const raw = await git(repoDir(id)).raw(['log', `refs/heads/${branch}`, `--max-count=${LAST_CHANGE_SCAN}`, `--format=%H %cI%x00%an%x00${REQUESTER_FORMAT}%x00${CLIENT_FORMAT}%x00`, '--']);
+  const f = raw.split('\0');
+  for (let i = 0; i + 3 < f.length; i += 4) {
+    if (isAgentAuthor(f[i + 1]) && f[i + 2].trim() === by.requester && clientOf(f[i + 3], f[i + 1]) === by.client) return dated(f[i]);
+  }
+  return null;
+}
+
+/** The branch as it was at `iso`: its newest commit then, or its `first` one when it is younger. */
+export async function commitBefore(id: string, branch: string, iso: string): Promise<(DatedCommit & { first?: true }) | null> {
+  if (!BRANCH_RE.test(branch) || branch.includes('..')) return null;
+  const g = git(repoDir(id));
+  const then = dated(await g.raw(['log', '-1', '--first-parent', '--format=%H %cI', `--before=${iso}`, `refs/heads/${branch}`, '--']));
+  if (then) return then;
+  const root = dated((await g.raw(['log', '--first-parent', '--max-parents=0', '--format=%H %cI', `refs/heads/${branch}`, '--'])).trim().split('\n').pop() ?? '');
+  return root && { ...root, first: true };
 }
 
 /** A commit's first parent, '' for a root commit or a bad hash. */
@@ -1051,7 +1135,7 @@ export const AGENT_COMMIT_AUTHOR = 'Assistant';
 export const LEGACY_AGENT_COMMIT_AUTHOR = 'Claude';
 export const isAgentAuthor = (author: string | undefined): boolean => author === AGENT_COMMIT_AUTHOR || author === LEGACY_AGENT_COMMIT_AUTHOR;
 
-const AUTOSAVE_SUBJECT = /^aldine: autosave( on shutdown)?$/;
+export const AUTOSAVE_SUBJECT = /^aldine: autosave( on shutdown)?$/;
 /** search.ts replaceCommitMessage: commits only the files it changed. */
 const REPLACE_SUBJECT = /^(Replace|Delete) (".*"|\/.*\/) (with ".*" )?in .+$/;
 /** Commits read per `git log` while looking for the baseline. */
@@ -1204,11 +1288,11 @@ export function agentClientName(client: string | null | undefined): string {
 }
 
 /** The %(trailers) placeholder that reads the requester back, '' when absent. */
-const REQUESTER_FORMAT = `%(trailers:key=${AGENT_REQUESTER_TRAILER},valueonly,separator=%x2C )`;
+export const REQUESTER_FORMAT = `%(trailers:key=${AGENT_REQUESTER_TRAILER},valueonly,separator=%x2C )`;
 /** The client back, '' when absent. A message can end up with two such lines
  *  only by hand; the first is the one Aldine wrote. */
-const CLIENT_FORMAT = `%(trailers:key=${AGENT_CLIENT_TRAILER},valueonly,separator=%x1F)`;
-const clientOf = (raw: string, author: string): string => (isAgentAuthor(author) ? agentClientName(raw.split('\x1f')[0]) : '');
+export const CLIENT_FORMAT = `%(trailers:key=${AGENT_CLIENT_TRAILER},valueonly,separator=%x1F)`;
+export const clientOf = (raw: string, author: string): string => (isAgentAuthor(author) ? agentClientName(raw.split('\x1f')[0]) : '');
 /** Commits walked per answer. Past this the counts are a floor
  *  (`truncated`), which is the honest reading of "Claude wrote 300 commits". */
 const AGENT_SCAN_LIMIT = 500;
@@ -1287,8 +1371,7 @@ export async function agentActivitySince(id: string, branch: string, mark: { hea
     // an autosave names everyone who typed: one signs it, the others are co-authors
     if (mark && touched.length) {
       const by = [[author, email], ...f[i + 5].split('\x1f').map((v) => { const m = /^(.*?)\s*<([^>]*)>\s*$/.exec(v.trim()); return m ? [m[1], m[2]] : [v.trim(), '']; })];
-      // git drops a full stop at a name's end ("Ada Jr."), so the name need only be part of mine
-      const isMe = (name: string, address: string) => !!me && (me.email && address === me.email || me.name.includes(name) && address === authorEmail(me.name));
+      const isMe = (name: string, address: string) => !!me && (me.email && address === me.email || sameGitName(me.name, name) && address === authorEmail(commitSafeName(me.name)));
       for (const [name, address] of by) if (name && name !== 'Aldine' && !isAgentAuthor(name) && !isMe(name, address)) people.add(name);
     }
     if (!isAgentAuthor(author)) continue;
@@ -1311,6 +1394,24 @@ export interface BranchMergeResult extends MergeResult { changed?: boolean }
  *  still waiting on either branch.
  *  `from` must be a local branch; git gets it fully qualified, so it can be
  *  neither an option nor any other revision. */
+const CONFLICT_TRAILER = 'Conflict-kept';
+/** The files a merge kept conflicts in, as a commit names them: a line each. */
+export const CONFLICT_FORMAT = `%(trailers:key=${CONFLICT_TRAILER},valueonly,separator=%x1F)`;
+/** One argument holds 128 KB at most on Linux. */
+const CONFLICT_TRAILER_BYTES = 60_000;
+function conflictTrailers(paths: string[]): string {
+  let out = '';
+  for (const p of paths) {
+    const line = `\n${CONFLICT_TRAILER}: ${JSON.stringify(p)}`;
+    if (Buffer.byteLength(out + line) > CONFLICT_TRAILER_BYTES) break;
+    out += line;
+  }
+  return out && `\n${out}`;
+}
+export function conflictsKept(field: string): string[] {
+  return field.split('\x1F').flatMap((v) => { try { const p: unknown = JSON.parse(v); return typeof p === 'string' ? [p] : []; } catch { return []; } });
+}
+
 export async function merge(id: string, from: string, into: string, author?: CommitAuthor, { keepConflicts = false, checkpoint = 'aldine: checkpoint before merge', around = plain }: { keepConflicts?: boolean; checkpoint?: string; around?: Around } = {}): Promise<BranchMergeResult> {
   if (!BRANCH_RE.test(from) || from.includes('..')) throw new Error('bad branch name');
   const fromRef = `refs/heads/${from}`;
@@ -1331,13 +1432,13 @@ export async function merge(id: string, from: string, into: string, author?: Com
     const inTheWay = await uncommittedAmong(id, incoming, into);
     if (inTheWay.length) return { ok: false, message: new InTheWayError(inTheWay).message };
     let mergeErr: unknown = null;
-    try { await g.raw(['merge', '--no-ff', '-m', `Merge ${from} into ${into}`, fromRef]); } catch (e) { mergeErr = e; }
+    try { await gitPlumb(dir, ['merge', '--no-ff', '-m', `Merge ${from} into ${into}`, fromRef], { env: authorEnv(author) }); } catch (e) { mergeErr = e; }
     const conflicts = (await g.status()).conflicted;
     if (conflicts.length && keepConflicts) {
       try {
         await keepOutputOut(id, dir);
         await g.raw(['add', '-A']);
-        await commitArgv(g, `Merge ${from} into ${into}`, author);
+        await commitArgv(g, `Merge ${from} into ${into}${conflictTrailers(conflicts)}`, author);
         return { ok: true, changed: true, conflicts };
       } catch (e) {
         await g.raw(['merge', '--abort']).catch(() => {});
@@ -1795,9 +1896,10 @@ export type MergePlan =
 /**
  * Merge `tip` into main in the object store only. Neither a conflict nor a
  * process killed half-way leaves markers in a file, where the next autosave
- * would commit them. `from` names the source in the merge commit's title.
+ * would commit them. `from` names the source in the merge commit's title,
+ * `author` the person who asked for it, if one did.
  */
-export async function planMergeHeld(id: string, tip: string, from: string): Promise<MergePlan> {
+export async function planMergeHeld(id: string, tip: string, from: string, author?: CommitAuthor): Promise<MergePlan> {
   const dir = repoDir(id);
   const g = git(dir);
   const main = (await g.revparse(['refs/heads/main'])).trim();
@@ -1807,7 +1909,7 @@ export async function planMergeHeld(id: string, tip: string, from: string): Prom
   if (base !== main) {
     const [tree, ...conflicts] = await mergeTree(dir, main, tip);
     if (conflicts.length) return { kind: 'conflict', conflicts: [...new Set(conflicts)] };
-    target = (await gitPlumb(dir, ['commit-tree', tree, '-p', main, '-p', tip, '-m', `Merge ${from}`])).trim();
+    target = (await gitPlumb(dir, ['commit-tree', tree, '-p', main, '-p', tip, '-m', `Merge ${from}`], { env: authorEnv(author) })).trim();
   }
   return { kind: 'merge', target, changed: await changedBetween(id, main, target) };
 }
