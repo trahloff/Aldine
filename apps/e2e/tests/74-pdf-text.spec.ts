@@ -229,6 +229,16 @@ test.describe('PDF text', () => {
       expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.getAttribute('data-testid'), [at.x + at.width / 2, at.y + at.height / 2])).toBe('pdf-link');
       await link.click();
       await expect(indicator).toHaveText('2 / 10');
+      // the smooth scroll runs on past the page's change and would undo the one below
+      await pane.evaluate((el) => new Promise<void>((done) => {
+        let last = -1, still = 0;
+        const look = () => {
+          still = el.scrollTop === last ? still + 1 : 0;
+          last = el.scrollTop;
+          if (still >= 20) done(); else requestAnimationFrame(look);
+        };
+        look();
+      }));
 
       // A double-click on a word goes to the line it was typeset from.
       await pane.evaluate((el) => { el.scrollTop = 0; });
