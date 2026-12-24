@@ -24,6 +24,8 @@ export interface ReplyDraft {
   readonly sent?: boolean;
   /** What was on its way when the page went: it may have arrived (settleReply). */
   readonly sending?: string;
+  /** How many replies the thread had then: an earlier one in the same words is not it. */
+  readonly after?: number;
 }
 type Thread = Pick<ReplyDraft, 'projectId' | 'person' | 'id' | 'to' | 'branch' | 'everywhere'>;
 
@@ -32,7 +34,7 @@ const KEY = 'aldine.replyDrafts';
 /** Characters kept across a reload, the draft written in now first, then the newest: the tab's storage has other uses too. */
 const KEPT_MAX = 200_000;
 const valid = (v: unknown): v is ReplyDraft[] => Array.isArray(v) && v.every((d) => !!d && typeof d === 'object'
-  && [d.projectId, d.person, d.id, d.to, d.branch, d.text].every((s) => typeof s === 'string') && (d.sending === undefined || typeof d.sending === 'string'));
+  && [d.projectId, d.person, d.id, d.to, d.branch, d.text].every((s) => typeof s === 'string') && (d.sending === undefined || typeof d.sending === 'string') && (d.after === undefined || typeof d.after === 'number'));
 let read: Map<string, ReplyDraft> | null = null;
 const all = (): Map<string, ReplyDraft> => {
   if (read) return read;
@@ -63,14 +65,14 @@ function changed(): void {
   for (const fn of listeners) fn();
 }
 
-export function setReplyDraft(thread: Thread, change: (now: Pick<ReplyDraft, 'text' | 'busy'>) => Partial<Pick<ReplyDraft, 'text' | 'busy' | 'sent' | 'sending'>>): void {
+export function setReplyDraft(thread: Thread, change: (now: Pick<ReplyDraft, 'text' | 'busy'>) => Partial<Pick<ReplyDraft, 'text' | 'busy' | 'sent' | 'sending' | 'after'>>): void {
   const key = keyOf(thread);
   const { projectId, person, id, to, branch, everywhere } = thread;
-  const drafts = all(), was: Pick<ReplyDraft, 'text' | 'busy' | 'sending'> = drafts.get(key) ?? { text: '', busy: false };
+  const drafts = all(), was: Pick<ReplyDraft, 'text' | 'busy' | 'sending' | 'after'> = drafts.get(key) ?? { text: '', busy: false };
   const patch = change(was), busy = patch.busy ?? was.busy, text = patch.text ?? was.text;
   // stays through a reload until the thread's replies tell; an answer from the server ends it here
   const sending = 'sending' in patch ? patch.sending : busy ? (was.busy ? was.sending : text.trim()) : was.busy ? undefined : was.sending;
-  if (text || busy) drafts.set(key, { projectId, person, id, to, branch, everywhere, text, busy, ...(patch.sent ? { sent: true } : {}), ...(sending ? { sending } : {}) });
+  if (text || busy) drafts.set(key, { projectId, person, id, to, branch, everywhere, text, busy, ...(patch.sent ? { sent: true } : {}), ...(sending ? { sending, after: patch.after ?? was.after ?? 0 } : {}) });
   else drafts.delete(key);
   keep(key);
   changed();
@@ -85,12 +87,12 @@ export function restAfter(sent: string, now: string): string | null {
   if (after === before) return null;
   return after ? now.slice(sent.length).trimStart() : now.slice(0, -sent.length).trimEnd();
 }
-/** Once the thread's replies are known: `bodies` are this person's. A reply that was on its way as the page went and arrived is no draft any more. */
+/** Once the thread's replies are known: `bodies` has this person's, and '' for the others. A reply that was on its way as the page went and arrived is no draft any more. */
 export function settleReply(d: ReplyDraft, bodies: readonly string[]): void {
   if (d.busy || d.sending === undefined) return;
   const { sending } = d;
   setReplyDraft(d, (now) => {
-    if (!bodies.includes(sending)) return {};
+    if (!bodies.includes(sending, d.after ?? 0)) return {};
     const rest = restAfter(sending, now.text);
     return { text: rest ?? now.text, sent: rest === null, sending: undefined };
   });

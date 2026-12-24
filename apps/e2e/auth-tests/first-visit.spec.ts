@@ -203,13 +203,10 @@ test('words of the PDF that are not surely in the text get no comment, and nor d
     const unsure = toast('Aldine is not sure where these words stand in the text');
     await expect(unsure).toBeVisible();
     await expect(quote).toHaveCount(0);
-    // the same again: one notice, and all of it can be read on a phone
+    // the same again: one notice
     await comment();
     await page.waitForTimeout(300);
     expect(await unsure.count()).toBe(1);
-    await page.setViewportSize({ width: 390, height: 844 });
-    expect(await unsure.locator('.toast__text').evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
-    await page.setViewportSize({ width: 1280, height: 720 });
 
     // no answer from SyncTeX: the words around them tell the place
     await page.unroute('**/synctex');
@@ -259,8 +256,12 @@ Shade had little effect on the growth of the leaves \ownernote{this is not sure}
     await expect(quote).toHaveCount(0);
     await selectInPdf(page, 'growth of the leaves');
     await page.getByTestId('add-comment').click();
-    await expect(page.locator('.toast').filter({ hasText: 'A note or command beside these words is not in the PDF' })).toBeVisible();
+    const notice = page.locator('.toast').filter({ hasText: 'A note or command beside these words is not in the PDF' });
+    await expect(notice).toBeVisible();
     await expect(quote).toHaveCount(0);
+    // all of it can be read on a phone
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await notice.locator('.toast__text').evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
   } finally {
     await page.request.delete(`/api/projects/${id}?permanent=1`);
     await page.context().close();

@@ -2064,7 +2064,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     bumpComments();
   }, [id, identity, loadComments, bumpComments, toast]);
   // Who a comment can @mention or be assigned to: accounts only, never a guest's view.
-  const people = useProjectPeople(id, authEnabled ? user?.id : undefined, comments, users, peers);
+  const people = useProjectPeople(id, authEnabled ? user?.id : undefined, comments, users, [...peers, { name: identity.name }]);
   const assignComment = useCallback(async (c: Comment, to: string | null) => {
     try {
       await api.assignComment(id, c.id, to);
@@ -3779,6 +3779,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 linked={linkedComment}
                 people={people}
                 meId={user?.id}
+                authorId={user?.id ?? (asGuest ? guest?.id : undefined)}
                 onAssign={assignComment}
                 canDecide={mayDecide}
                 onDecide={decideComment}

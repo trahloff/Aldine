@@ -49,6 +49,21 @@ describe('reply drafts', () => {
     expect(kept.has(KEY)).toBe(false);
   });
 
+  it('one that got no answer may have arrived; an earlier reply in the same words does not count', async () => {
+    const m = await load();
+    m.setReplyDraft(thread('x'), () => ({ text: 'Done.' }));
+    m.setReplyDraft(thread('x'), () => ({ busy: true, after: 1 }));
+    // the reload ends the request before the page goes
+    m.setReplyDraft(thread('x'), () => ({ busy: false, sending: 'Done.' }));
+    const [d] = stored() as (ReturnType<typeof stored>[number] & { after: number })[];
+    expect(d).toMatchObject({ text: 'Done.', sending: 'Done.', after: 1 });
+    const draft = { ...thread('x'), text: d.text, busy: false, sending: d.sending, after: d.after };
+    m.settleReply(draft, ['Done.', '']);
+    expect(stored()).toHaveLength(1);
+    m.settleReply(draft, ['Done.', '', 'Done.']);
+    expect(kept.has(KEY)).toBe(false);
+  });
+
   it('keep what fits, the one being written first', async () => {
     const m = await load();
     m.setReplyDraft(thread('a'), () => ({ text: 'a'.repeat(150_000) }));

@@ -3,6 +3,7 @@ import { EditorSelection, EditorState, type TransactionSpec } from '@codemirror/
 import { EditorView, showTooltip } from '@codemirror/view';
 import { commentAtCaret, commentsAt, commentTips } from '../commentTips';
 import { commentRangesField } from '../visual/suggestions';
+import { arrival } from '../tabOut';
 import { setComments, type CommentRange } from '../commentsEffect';
 
 const text = 'Intro text. The method works. End.';
@@ -74,7 +75,11 @@ describe('the caret card', () => {
     go({ selection: EditorSelection.cursor(15), userEvent: 'select' });
     expect(calls.splice(0)).toEqual([['m', true]]);
     go({ selection: EditorSelection.cursor(16), userEvent: 'select.pointer' });
-    expect(calls).toEqual([]);
+    expect(calls.splice(0)).toEqual([]);
+    // going to a line or heading counts as well, the page showing a passage does not
+    go({ selection: EditorSelection.cursor(24), annotations: arrival.of(true) });
+    go({ selection: EditorSelection.range(12, 29), annotations: arrival.of(true) });
+    expect(calls).toEqual([['w', true], ['m', false]]);
   });
 
   it('never changes the document', () => {

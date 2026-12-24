@@ -33,6 +33,8 @@ const AROUND = 12;
  *  says. A copy of the passage with as many equal words on both sides is still
  *  taken for it when its own place was edited since the PDF was made. */
 const AROUND_TWIN = 40;
+/** Steps to prove that notes beside a passage are switched off; the place is refused when they run out. */
+const PROOF_STEPS = 60_000;
 /** A selection longer than this is no passage to comment on. */
 const MAX_WORDS = 2000;
 
@@ -400,6 +402,8 @@ function find(source: string, src: Token[], p: Passage, lines: readonly number[]
     return l.w === x.parts[0] && r.w === x.parts[1] ? 2 : 0;
   };
   const proofs = new Map<string, boolean>();
+  /** Steps left for all proofs: each reads past the notes beside it, so a long run of commands would take seconds. */
+  let proving = PROOF_STEPS;
   /** Whether the command from `i` to `j` printed nothing of the words it is
    *  given (a note that is switched off), `g` being the word of the PDF behind
    *  the place: what stands on its two sides follows each other in the PDF, and
@@ -409,8 +413,9 @@ function find(source: string, src: Token[], p: Passage, lines: readonly number[]
     if (held.some((w) => NEGATION.test(w))) return false;
     const key = `${i} ${g}`, known = proofs.get(key);
     if (known !== undefined) return known;
+    if (proving <= 0) return false;
     const l = around(all.slice(Math.max(0, g - AROUND), g).reverse(), i - 1, -1, g, undefined, true), r = around(all.slice(g, g + AROUND), j + 1, 1, g, undefined, true);
-    const proven = l >= 3 && r >= 3 && l + r >= 8 && !held.every((w, n) => all[g + n]?.w === w);
+    const proven = proving > 0 && l >= 3 && r >= 3 && l + r >= 8 && !held.every((w, n) => all[g + n]?.w === w);
     proofs.set(key, proven);
     return proven;
   };
@@ -438,6 +443,7 @@ function find(source: string, src: Token[], p: Passage, lines: readonly number[]
     const seen = new Set<string>();
     let best = -1;
     const go = (k: number, at: number, n: number): void => {
+      if (off && proving-- <= 0) return;
       for (;;) {
         const x = src[at];
         if (k >= end || !x || x.t === 'wall') { best = Math.max(best, n); return; }

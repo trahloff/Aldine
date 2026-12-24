@@ -4,6 +4,7 @@ import type { CommentRange } from './commentsEffect';
 import { commentRangesField } from './visual/suggestions';
 import { initials } from '../util/homeList';
 import { timeAgo } from '../util/dates';
+import { arrival } from './tabOut';
 
 /**
  * Commented text shows its comment: on hover, and while the caret is in it
@@ -196,7 +197,7 @@ function tooltipFor(state: EditorState, list: CommentRange[], onOpen: (id: strin
 /**
  * `onOpen`: the person asked for a comment's thread in Review. `onCaret`: the
  * comment the caret is in changed (null: none), so Review can mark its card;
- * `byHand` when the person moved it. One it answers with false is offered again.
+ * `byHand` when the person moved it, or went to a line or heading. One it answers with false is offered again.
  */
 export function commentTips(onOpen: (id: string) => void, onCaret: (id: string | null, byHand: boolean) => boolean | void): Extension {
   let lastCaret: string | null = null;
@@ -245,7 +246,7 @@ export function commentTips(onOpen: (id: string) => void, onCaret: (id: string |
     }]),
     EditorView.updateListener.of((u) => {
       const at = commentAtCaret(u.state, true);
-      const byHand = u.transactions.some((tr) => tr.isUserEvent('select') || typed(tr));
+      const byHand = u.transactions.some((tr) => tr.isUserEvent('select') || typed(tr) || (!!tr.annotation(arrival) && tr.newSelection.main.empty));
       if (at !== lastCaret && onCaret(at, byHand) !== false) lastCaret = at;
     }),
   ];

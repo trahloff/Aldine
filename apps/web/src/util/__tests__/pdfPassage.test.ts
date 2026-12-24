@@ -331,4 +331,13 @@ describe('placePassage', () => {
     expect(await place(null, [null], 'intro.tex')).toMatchObject({ file: 'intro.tex' });
     expect(await place({ file: null, line: 4 }, [{ file: null, line: 4 }], 'intro.tex')).toEqual({ file: null, near: null });
   });
+
+  it('a long run of commands beside a passage does not hold the page up', () => {
+    const words = Array.from({ length: 120 }, (_, i) => `w${String.fromCharCode(97 + (i % 26), 97 + ((i * 7) % 26), 97 + Math.floor(i / 26))}`);
+    const run = words.map((w) => `\\acrodef{${w}x}{${w}y ${w}z}\n`).join('');
+    const p = { before: `${words.slice(0, 40).join(' ')} `, text: words.slice(40, 80).join(' '), after: ` ${words.slice(80).join(' ')}` };
+    const t = performance.now();
+    findPassage(`${words.slice(0, 60).join(' ')}\n${run}${words.slice(60).join(' ')}\n`, p, [1]);
+    expect(performance.now() - t).toBeLessThan(1500);
+  });
 });
