@@ -48,6 +48,18 @@ try {
   check(draft.pdf, `a draft typesets: ${JSON.stringify(draft.errors)}`);
   eq((await typeset('draft', {})).ok, true, 'and so does the run after it');
 
+  // stopped in the run after the folders were made: the next request typesets instead of repeating the first failure
+  project('stopped');
+  const main = path.join(data, 'stopped/main.tex');
+  fs.writeFileSync(main, fs.readFileSync(main, 'utf8').replace('\\begin{document}', '\\count255=0 \\loop\\ifnum\\count255<3000000 \\advance\\count255 by1 \\repeat\n\\begin{document}'));
+  const first = typeset('stopped', {});
+  const log = () => { try { return fs.readFileSync(path.join(data, 'stopped/.aldine-out/main.log'), 'latin1'); } catch { return ''; } };
+  for (let i = 0; i < 3000 && !(fs.existsSync(path.join(data, 'stopped/.aldine-out/a')) && !log().includes("I can't write")); i++) await new Promise((r) => setTimeout(r, 20));
+  await fetch(`http://127.0.0.1:${port}/stop`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectDir: 'stopped' }) });
+  eq((await first).stopped, true, 'the typeset is stopped');
+  const next = await typeset('stopped', {});
+  eq([next.ok, next.errors.map((e) => e.message)], [true, []], 'the next one succeeds');
+
   // a file where the folder has to go
   project('blocked');
   fs.mkdirSync(path.join(data, 'blocked/.aldine-out'));

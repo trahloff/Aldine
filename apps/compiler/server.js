@@ -762,7 +762,11 @@ async function compileInner(body, job) {
       for (const d of new Set([...lacks, ...others.map((f) => path.join(outAbs, f))])) {
         try { fs.mkdirSync(d, { recursive: true }); } catch { /* TeX names what it cannot write */ }
       }
-      if (lacks.some((d) => fs.existsSync(d) && fs.statSync(d).isDirectory())) ({ code, out, timedOut } = await latexmk(true));
+      if (lacks.some((d) => fs.existsSync(d) && fs.statSync(d).isDirectory())) {
+        // what the failed run recorded: stopped or out of time, the next one leaves it, and the request after it would only repeat the failure
+        fs.rmSync(fdbPath, { force: true });
+        ({ code, out, timedOut } = await latexmk(true));
+      }
     }
   }
   if (code === 0 && !timedOut && !fs.existsSync(pdfPath)) {
