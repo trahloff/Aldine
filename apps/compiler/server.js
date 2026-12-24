@@ -796,11 +796,11 @@ async function compileInner(body, job) {
     }
   }
   const durationMs = Date.now() - t0;
-  record.forgetChanged(fdbPath, { cwd: path.join(absDir, rootDir), projectRoot: absDir, outAbs, since: freshSince });
   // From here on this service reads what the run left, unconfined. The run
   // itself cannot make a link; a pull that landed meanwhile can.
   const linked = linkOutOfProject(absDir);
   if (linked) throw new Error(outsideLink(linked));
+  record.forgetChanged(fdbPath, { cwd: path.join(absDir, rootDir), projectRoot: absDir, outAbs, since: freshSince });
   let log = readLog(out);
   // A previous run's outputs stay on disk when this run fails, so existence
   // alone says nothing about which run wrote them. "Fresh" = written by this
@@ -860,7 +860,7 @@ async function compileInner(body, job) {
   // A stop that came as the run finished cost nothing; the run stands.
   const stopped = job.stopped && !ok;
   // latexmk's word for a changed .bib or citation that the draft leaves alone
-  const bibVetoed = /Veto of running of '(?:bibtex|biber)/.test(out);
+  const bibVetoed = /^Latexmk: Veto of running of '(?:bibtex|biber)/m.test(out) && record.bibsPresent(fdbPath, path.join(absDir, rootDir));
   const needsFullRun = draft && ok && (draftCapped || bibVetoed || (isFresh(logPath) && DRAFT_RERUN_HINT.test(log)));
   if (needsFullRun) fs.writeFileSync(draftMark, '');
   else if (!draft && ok) fs.rmSync(draftMark, { force: true });

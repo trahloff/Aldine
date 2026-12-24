@@ -37,4 +37,12 @@ function forgetChanged(fdb, { cwd, projectRoot, outAbs, since }) {
  *  preamble reads. Without the format it must run, whatever they say. */
 const forgetFormat = (fdb, { cwd, fmtDir }) => forget(fdb, (name) => path.resolve(cwd, name).startsWith(fmtDir + path.sep));
 
-module.exports = { forgetChanged, forgetFormat, changedAfter };
+/** Whether every .bib file noted is there. latexmk runs no BibTeX while one is
+ *  missing, in a full run neither. */
+function bibsPresent(fdb, cwd) {
+  let text;
+  try { text = fs.readFileSync(fdb, 'utf8'); } catch { return true; }
+  return [...text.matchAll(/^ {2}"([^"\n]+\.bib)" /gm)].every(([, name]) => fs.existsSync(path.resolve(cwd, name)));
+}
+
+module.exports = { bibsPresent, forgetChanged, forgetFormat, changedAfter };

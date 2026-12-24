@@ -109,6 +109,15 @@ try {
     check(pdf().includes('Refs two.'), 'which brings it');
     eq((await compile({ projectDir: p.projectDir, draft: true })).needsFullRun, false, 'after that nothing is owed');
 
+    // latexmk runs no BibTeX while a named .bib file is not there, in no typeset
+    fs.appendFileSync(p.out('main.fdb_latexmk'), '  "other.bib" 0 -1 0 ""\n');
+    p.put('refs.bib', 'Refs three. ');
+    eq((await compile({ projectDir: p.projectDir, draft: true })).needsFullRun, false, 'nothing is owed that a full run cannot bring: a .bib file is missing');
+    p.put('other.bib', 'Others. ');
+    eq((await compile({ projectDir: p.projectDir, draft: true })).needsFullRun, true, 'once the file is there, a full run is owed');
+    await compile({ projectDir: p.projectDir });
+    check(pdf().includes('Refs three.'), 'and brings the bibliography');
+
     // what a run on the precompiled preamble leaves: the format, and none of the files in it
     fs.mkdirSync(p.out('fmt/main'), { recursive: true });
     fs.writeFileSync(p.out('fmt/main/main.fmt'), 'format');
