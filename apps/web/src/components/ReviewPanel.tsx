@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, Comment, type DecisionChoice, type Person } from '../api';
+import { api, ApiError, Comment, type DecisionChoice, type Person } from '../api';
 import MentionTextarea, { MentionText, mentionsIn } from './MentionTextarea';
 import { friendlyDate } from '../util/dates';
 import LoadError from './LoadError';
@@ -12,7 +12,7 @@ import { foldedReplies } from '../util/replyFold';
 import { byBlocking, isFor, isOpenDecision, waitsOn } from '../util/decisions';
 import { safeStorage } from '../util/safeStorage';
 import { draftKey, draftOvertaken, useDecisionDrafts } from '../util/decisionDrafts';
-import { restAfter, setReplyDraft, useHeldReplies, useReplyDraft, type ReplyDraft } from '../util/replyDrafts';
+import { restAfter, setReplyDraft, settleReply, useHeldReplies, useReplyDraft, type ReplyDraft } from '../util/replyDrafts';
 import DecisionBody from './DecisionBody';
 
 interface Props {
@@ -55,6 +55,8 @@ interface Props {
   people?: Person[];
   /** The signed-in account, for "For me". */
   meId?: string;
+  /** The id this person's replies carry: a guest has one too. */
+  authorId?: string;
   onAssign?(c: Comment, to: string | null): void;
   /** Whether this person may take, close and reopen decisions (the server's rule: edit access, no guest). */
   canDecide?: boolean;
@@ -83,12 +85,15 @@ function ReplyBox({ c, projectId, person, onReply, people, autoFocus }: { c: Com
   const ready = !busy && !!body && body.length <= COMMENT_MAX;
   const send = async () => {
     if (!ready) return;
-    setReplyDraft(thread, () => ({ busy: true }));
+    setReplyDraft(thread, () => ({ busy: true, after: c.replies.length }));
     try {
       await onReply(c, body, mentionsIn(body, people));
       // typed on while it was being sent: that is the next reply
       setReplyDraft(thread, (d) => { const rest = restAfter(body, d.text); return { busy: false, text: rest ?? d.text, sent: rest === null }; });
-    } catch { /* the caller said why; the text stays for another try */ setReplyDraft(thread, () => ({ busy: false })); }
+    } catch (err) {
+      // the caller said why; the text stays for another try. No answer at all (a reload ends the request so): it may have arrived
+      setReplyDraft(thread, () => ({ busy: false, ...(err instanceof ApiError && err.status === 0 ? { sending: body } : {}) }));
+    }
   };
   return (
     <div className="review__reply-box">
@@ -135,7 +140,7 @@ function LeftReply({ draft, why, onDiscard }: { draft: ReplyDraft; why: string; 
   );
 }
 
-export default function ReviewPanel({ projectId, comments, branch, branches, shown = true, load = 'ok', onRetry, activeFile, onReveal, onResolve, onDelete, onReply, onAccept, readOnly = false, readOnlyNote = 'Comments are off on this read-only showcase.', canDelete = () => true, canAccept = !readOnly, fileOrder = [], active = null, linked = null, people = [], meId, onAssign, canDecide = false, onDecide }: Props) {
+export default function ReviewPanel({ projectId, comments, branch, branches, shown = true, load = 'ok', onRetry, activeFile, onReveal, onResolve, onDelete, onReply, onAccept, readOnly = false, readOnlyNote = 'Comments are off on this read-only showcase.', canDelete = () => true, canAccept = !readOnly, fileOrder = [], active = null, linked = null, people = [], meId, authorId = meId, onAssign, canDecide = false, onDecide }: Props) {
   // For me is kept per project by this browser, as the file tree's view is.
   const [chosen, setChosen] = useState(() => safeStorage.get(viewKey(projectId)) === 'mine');
   const mine = chosen && !!meId;
@@ -165,6 +170,13 @@ export default function ReviewPanel({ projectId, comments, branch, branches, sho
     setKept((k) => (now.every((x) => k.has(x)) ? k : new Set([...k, ...now])));
   }, [comments, shown, branch, canDecide, meId]); // eslint-disable-line react-hooks/exhaustive-deps
   const replies = useHeldReplies().filter((d) => d.projectId === projectId && d.person === (meId ?? ''));
+  useEffect(() => {
+    if (load !== 'ok') return;
+    for (const d of replies) {
+      const c = d.sending !== undefined && !d.busy && comments.find((x) => x.id === d.id);
+      if (c) settleReply(d, c.replies.map((r) => ((r.authorId ?? '') === (authorId ?? '') ? r.body : '')));
+    }
+  }, [load, comments]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Threads whose reply box has text or is sending. One that is resolved
    *  meanwhile, here or by someone else, keeps its box and its place in the
    *  list: anywhere else the box would come up without the caret. */
