@@ -211,7 +211,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // A share link's token goes along: the provider's callback drops the query and the fragment.
           if (id) { keepShareLink(id, window.location); projectSignInStarts(id, undefined, undefined, window.location.search); } else appSignInStarts();
         }}
-        notice={confirmToken && !user ? 'Sign in to confirm your email address.' : deletedNotice ?? (link ? `You’re invited to this project. ${link.can} New here? Create an account first.` : undefined)}
+        notice={confirmToken && !user ? 'Sign in to confirm your email address.' : deletedNotice ?? (link ? `You’re invited to this project. ${link.can}${passwordAuth ? ' New here? Create an account first.' : ''}` : undefined)}
         confirmToken={confirmToken && !user ? confirmToken : undefined}
         onConfirmLinkUsed={(signedIn) => {
           setConfirmToken(null);

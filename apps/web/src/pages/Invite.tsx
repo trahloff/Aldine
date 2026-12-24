@@ -122,7 +122,7 @@ function SignInStep({ view, onAuthed }: { view: InvitationView; onAuthed: Parame
       registerHeading="Create an account to answer the invitation."
       notice={orcid
         ? `${owner} invited the ORCID iD ${view.to} to a project. Sign in with that ORCID iD to see it.`
-        : `${owner} invited ${view.to} to a project. Sign in with that address to see it. New here? Create an account with it first${sendsEmail ? ': you get a confirmation email, and its link brings you back here' : ''}.`}
+        : `${owner} invited ${view.to} to a project. Sign in with that address to see it.${passwordAuth ? ` New here? Create an account with it first${sendsEmail ? ': you get a confirmation email, and its link brings you back here' : ''}.` : ''}`}
       initialEmail={orcid ? undefined : view.to}
       bothModes
       invite={view.id}
