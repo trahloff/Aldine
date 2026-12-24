@@ -20,6 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const sandbox = require('./sandbox.js');
+const { changedAfter } = require('./record.js');
 
 const ENABLED = process.env.ALDINE_PREAMBLE_CACHE !== '0';
 const BUILD_TIMEOUT_MS = 60_000;
@@ -184,6 +185,7 @@ async function build(state) {
   const work = `${fmtDir}.build-${process.pid}`;
   fs.rmSync(work, { recursive: true, force: true });
   fs.mkdirSync(work, { recursive: true });
+  const since = fs.statSync(work).ctimeMs;
   const runDir = sandbox.openRun();
   try {
     const before = fs.readFileSync(rootPath, 'utf8');
@@ -213,6 +215,8 @@ async function build(state) {
       const rel = path.relative(cwd, abs);
       if (!inputs.includes(rel)) inputs.push(rel);
     }
+    // Nor does it belong to either version of a file that the preamble reads.
+    if (inputs.some((rel) => changedAfter(path.resolve(cwd, rel), since))) return;
     fs.mkdirSync(fmtDir, { recursive: true });
     // Manifest out first: between the two renames no run may pair the old
     // manifest with the new format.

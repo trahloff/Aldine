@@ -46,6 +46,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { getCatalog } = require('./catalog.js');
 const preamble = require('./preamble.js');
+const record = require('./record.js');
 const thumbnail = require('./thumbnail.js');
 const formatter = require('./format.js');
 const latexdiff = require('./latexdiff.js');
@@ -692,6 +693,7 @@ async function compileInner(body, job) {
   const outAbs = path.join(absDir, rootDir, OUT_SUBDIR);
   const pdfPath = path.join(outAbs, `${base}.pdf`);
   const logPath = path.join(outAbs, `${base}.log`);
+  const fdbPath = path.join(outAbs, `${base}.fdb_latexmk`);
   const readLog = (fallback) => { try { return fs.readFileSync(logPath, 'utf8'); } catch { return fallback; } };
 
   // First pass without -g: latexmk skips work that is already up to date, so an
@@ -731,6 +733,7 @@ async function compileInner(body, job) {
   // The previous run's thumbnail render reads the PDF this run rewrites.
   await thumbnail.cancel(outAbs, base);
   const t0 = Date.now();
+  if (!usingFormat) record.forgetFormat(fdbPath, { cwd: path.join(absDir, rootDir), fmtDir: pre.fmtDir });
   let { code, out, timedOut } = await latexmk(afterDraft);
   if (code === 0 && !timedOut && !fs.existsSync(pdfPath)) {
     // latexmk believed everything was current but the PDF is gone (cleaned
@@ -797,6 +800,7 @@ async function compileInner(body, job) {
   // itself cannot make a link; a pull that landed meanwhile can.
   const linked = linkOutOfProject(absDir);
   if (linked) throw new Error(outsideLink(linked));
+  record.forgetChanged(fdbPath, { cwd: path.join(absDir, rootDir), projectRoot: absDir, outAbs, since: freshSince });
   let log = readLog(out);
   // A previous run's outputs stay on disk when this run fails, so existence
   // alone says nothing about which run wrote them. "Fresh" = written by this
@@ -855,7 +859,9 @@ async function compileInner(body, job) {
   const ok = (code === 0 || draftCapped) && fs.existsSync(pdfPath);
   // A stop that came as the run finished cost nothing; the run stands.
   const stopped = job.stopped && !ok;
-  const needsFullRun = draft && ok && (draftCapped || (isFresh(logPath) && DRAFT_RERUN_HINT.test(log)));
+  // latexmk's word for a changed .bib or citation that the draft leaves alone
+  const bibVetoed = /^Latexmk: Veto of running of '(?:bibtex|biber)/m.test(out) && record.bibsPresent(fdbPath, path.join(absDir, rootDir));
+  const needsFullRun = draft && ok && (draftCapped || bibVetoed || (isFresh(logPath) && DRAFT_RERUN_HINT.test(log)));
   if (needsFullRun) fs.writeFileSync(draftMark, '');
   else if (!draft && ok) fs.rmSync(draftMark, { force: true });
   // Never report a failure the user cannot read: a run that fails with nothing
