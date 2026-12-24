@@ -76,6 +76,7 @@ const autopush = await import('../src/autopush.ts');
 const autopull = await import('../src/autopull.ts');
 const activity = await import('../src/activity.ts');
 const pull = await import('../src/pull.ts');
+const { beginRewrite } = await import('../src/rewriting.ts');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms = 60_000) => { const end = Date.now() + ms; while (Date.now() < end) { try { if (await fn()) return true; } catch { /* git is replacing the file */ } await sleep(20); } return !!(await fn()); };
@@ -629,6 +630,19 @@ process.env.GIT_STALL_SECONDS = '10';
   check(await until(() => p.disk('main.tex').includes('PUSHED')), 'and taken once it lets go');
   check(await until(() => held.size === 0), 'the claim ends with the look');
   delete db().claimProject; delete db().releaseProject;
+  await done(p);
+}
+
+// ---- the git of a killed server is still at work in it ----
+{
+  const p = await linked({ 'main.tex': paper });
+  const finish = beginRewrite(p.id, 'main', true);
+  p.push({ 'main.tex': append('PUSHED', 3) });
+  const ran = watch();
+  await rounds();
+  eq(ran(), [], 'a project that is still shut is not looked at');
+  finish();
+  check(await until(() => p.disk('main.tex').includes('PUSHED')), 'and looked at once it opens');
   await done(p);
 }
 

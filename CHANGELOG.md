@@ -154,6 +154,20 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   folders. Assistants use `flat` in `export_submission`.
 
 ### Fixed
+- Text typed just before the server was killed no longer disappears. When a
+  hard stop (a crash, a container out of memory) fell in the middle of a save,
+  the next start took the older file for the right one and deleted the newer
+  typing, also in tabs that were still open. The save is now finished at the
+  next start. If the file was changed by something else in between, both
+  changes are kept.
+- A project whose pull was cut off by a hard stop no longer opens while the git
+  of the stopped server is still moving its files. Typing could be merged into
+  half-written files. It opens by itself as soon as that git has ended; other
+  projects are not affected.
+- A project that is still shut after such a stop says so within a few seconds,
+  in the browser and to assistants, instead of loading without an answer, and
+  the page opens it by itself when it is ready. It can be moved to the trash
+  meanwhile.
 - A first typeset of a paper whose `\include` files are in folders, one or
   several, no longer stops with "I can't write on file"; the download for
   submission failed the same way.

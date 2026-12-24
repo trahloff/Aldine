@@ -21,7 +21,7 @@ import { autopullStatus, closedMs, resetAutopull, retryFailedAutopulls } from '.
 import { latePush, pullIntoEditors, resetEditorsToRemote, switchEditorsTo, underDocs } from './pull.js';
 import { pruneImages, restoreImage, saveImage } from './undoImages.js';
 import { plainFailure, explainGitFailure, explainCreateRepoFailure, explainChangeRequestFailure, explainRepoReadFailure, noAnswer } from './sync-errors.js';
-import { betweenRewrites, branchesSettled } from './rewriting.js';
+import { betweenRewrites, outlivedRewrite, ProjectShutError, settledOrShut } from './rewriting.js';
 import { flushBranchDocs, refreshBranchDocsFromDisk, signalCommitted, evictDoc, evictTree, scheduleCommit, closeProjectConnections, markPathsChanged, markTreeChanged, contentVersion, fileVersion, versionConflict, applySuggestionToDoc, protectedProjects, agentSessionActive, docView, withCrlf, commentText, anchorsAt, bumpCommentsSignal, signalThread } from './collab.js';
 import { publishProjectEvent } from './events.js';
 import { trashProject, restorableUntil } from './trash.js';
@@ -1066,7 +1066,12 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // what a request flushes, reads or typesets then would be half of each version.
   app.addHook('preHandler', async (req) => {
     const id = (req.params as { id?: string } | undefined)?.id;
-    if (id && req.routeOptions.url?.startsWith('/api/projects/:id') && !TYPESET_ROUTES.has(req.routeOptions.url)) await branchesSettled(id);
+    if (id && req.routeOptions.url?.startsWith('/api/projects/:id') && !TYPESET_ROUTES.has(req.routeOptions.url)) {
+      // The trash marks the project and moves none of its files; deleting it for good does.
+      if (outlivedRewrite(id) && req.method === 'DELETE' && req.routeOptions.url === '/api/projects/:id' && (req.query as { permanent?: string }).permanent !== '1') return;
+      // Said only after the guard below: not to someone the project is not open to.
+      try { await settledOrShut(id); } catch (err) { if (!(err instanceof ProjectShutError)) throw err; (req as any)._shut = err; }
+    }
   });
   await registerAdminRoutes(app, reqUser);
   await registerAccountRoutes(app, reqUser);
@@ -1150,6 +1155,11 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         return reply.code(403).send({ error: 'Access tokens cannot use this route — sign in to do this' });
       }
     }
+  });
+
+  app.addHook('preHandler', async (req, reply) => {
+    const shut = (req as any)._shut as ProjectShutError | undefined;
+    if (shut) return reply.code(shut.statusCode).header('retry-after', '5').send({ error: shut.message, code: shut.code });
   });
 
   // OAuth 2.1 authorization server for the MCP connector (src/oauth/). Wired

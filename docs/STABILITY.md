@@ -46,6 +46,7 @@ releases, not a build of `main`.
 | The same, with `ALDINE_DATASTORE=json` (the default before 1.7) | `META_DIR`: `users.json`, `sessions.json`, `tokens.json` and the other flat files (`opens.json`, `activity.json`, `invitations.json` among them), `meta/<id>.json`, `comments/<id>.json` | JSON |
 | The same, with `DATABASE_URL` set | the Postgres database | tables Aldine creates |
 | Collaboration state | `META_DIR/yjs/`, one `.ybin` file per document | Yjs binary update |
+| Saves under way, so that one cut off by a crash is finished at the next start | `META_DIR/yjs/`, a `.saving` file beside the `.ybin`, gone when the save is done | a JSON line and the file as it was before; an older version ignores it |
 | What a deleted or renamed file's document held, for 24 hours (at most 128 MB in all), so Undo brings it back without doubling its text in open tabs | `META_DIR/kept-docs/<id>/`, a directory per branch (hashed name), one `.ybin` file per path | a JSON header and a Yjs binary update, experimental and safe to delete at any time: a missing file means the restored file loads from its text |
 | The last reference check of each branch | `META_DIR/refcheck/<id>/`, one file per branch | JSON, experimental: rebuilt by the next check |
 | Digests of the names an account had before, so that its commits from then still count as its own | `META_DIR/meta/earlier-names/<id>.json` | JSON, experimental and safe to delete: older commits then read as someone else's |

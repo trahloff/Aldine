@@ -11,7 +11,8 @@ import { autosave, ensureWorktree, registerAttributedPaths, pendingAttributionKe
 import { NotUtf8Error, safeJoin, debouncePerKey, importPath, isHiddenPath } from './util.js';
 import { replaceFileDurable } from './durable.js';
 import { writeProjectFile } from './projectwrite.js';
-import { beginRewrite, branchesSettled, rewriting } from './rewriting.js';
+import { mergeCutOffSave, readSaveRecord, writeSaveRecord } from './unfinishedSaves.js';
+import { beginRewrite, branchesSettled, outlivedRewrite, rewriting } from './rewriting.js';
 import { keepDocState, keptPaths, takeDocState } from './keptDocs.js';
 import { AUTH_ENABLED, TOKEN_PREFIX, onCredentialsEnded, userFromRequest, userFromToken } from './auth.js';
 import { canAccess, canEdit } from './authz.js';
@@ -68,10 +69,11 @@ const snapPath = (name: string) => path.join(YJS_DIR, crypto.createHash('sha1').
  *  and with the snapshot file. */
 const lastSnapshot = new Map<string, string>();
 
-function writeSnapshot(name: string, document: Y.Doc): void {
+const hashOf = (bytes: Uint8Array) => crypto.createHash('sha1').update(bytes).digest('hex');
+
+function writeSnapshot(name: string, document: Y.Doc, state = Y.encodeStateAsUpdate(document)): void {
   try {
-    const state = Y.encodeStateAsUpdate(document);
-    const hash = crypto.createHash('sha1').update(state).digest('hex');
+    const hash = hashOf(state);
     if (lastSnapshot.get(name) === hash) return;
     fs.mkdirSync(YJS_DIR, { recursive: true });
     replaceFileDurable(snapPath(name), state);
@@ -116,6 +118,7 @@ function readIfPresent(abs: string): string | null {
 /** The same, with whether its bytes are UTF-8: `raw` of one that is not is only to be shown. */
 function readFileText(abs: string): { raw: string; utf8: boolean } | null {
   try {
+    if (!fs.statSync(abs).isFile()) throw new Error('not a regular file'); // reading a named pipe would never return
     const bytes = fs.readFileSync(abs);
     return { raw: bytes.toString('utf8'), utf8: isUtf8(bytes) };
   } catch (err) {
@@ -127,6 +130,7 @@ function readFileText(abs: string): { raw: string; utf8: boolean } | null {
 function deleteSnapshot(name: string): void {
   lastSnapshot.delete(name);
   forgetTyped(name);
+  forgetSave(name);
   try { fs.rmSync(snapPath(name), { force: true }); } catch { /* best effort */ }
 }
 
@@ -368,6 +372,7 @@ function markClosedDoc(name: string, before: string | Buffer | null, afterRaw: s
   const after = docView(afterRaw).text;
   const scratch = new Y.Doc();
   try {
+    if (fs.existsSync(savePath(name))) { finishSave(name); return; } // its text and the write are merged, unmarked
     const snap = readSnapshot(name);
     if (snap) Y.applyUpdate(scratch, snap);
     const text = scratch.getText(TEXT_KEY);
@@ -556,9 +561,10 @@ function textIn(state: Uint8Array): string {
  * For the start, before any document loads: finishes what mergeRewritten
  * could not because the process was killed during a hold. The snapshot is the
  * document as it was flushed before git began; the file is what git made of
- * it, or still the same; the typing is merged into that.
+ * it, or still the same; the typing is merged into that. A project an old git still
+ * rewrites is passed over, and named here once that is done.
  */
-export function recoverTyped(): void {
+export function recoverTyped(project?: string): void {
   let files: string[] = [];
   try { files = fs.readdirSync(YJS_DIR).filter((f) => f.endsWith('.typed')); } catch { return; }
   for (const f of files) {
@@ -568,9 +574,20 @@ export function recoverTyped(): void {
       const end = bytes.indexOf(10);
       const name = bytes.subarray(0, end).toString();
       const at = parseDocName(name);
+      if (at && passOver(at, project)) continue;
       const dir = at && branchDir(at.projectId, at.branch);
       if (at && dir && fs.existsSync(dir)) {
         const abs = safeJoin(dir, at.filePath);
+        // A record that speaks for the snapshot: a save cut off here before, or
+        // one from before the pull. The file is brought up to it first, or its
+        // text would count as taken out.
+        if (saveCutOff(name)) {
+          if (addsNothing(readSnapshot(name)!, bytes.subarray(end + 1))) { // finishSaves goes on from the record
+            fs.rmSync(path.join(YJS_DIR, f), { force: true });
+            continue;
+          }
+          finishSave(name);
+        }
         const file = readFileText(abs);
         const raw = file?.raw ?? null;
         const snap = readSnapshot(name);
@@ -594,8 +611,18 @@ export function recoverTyped(): void {
         // Without a snapshot nothing says what in the state was typed: the file stays as it is.
         if (raw === null || snap) {
           if (raw === null) Y.applyUpdate(doc, bytes.subarray(end + 1));
+          // As any save. What was put aside goes once snapshot and record both
+          // have it, and before the file: a file written while neither says so
+          // would get the typing a second time, and typed text left behind
+          // after the save would undo what changes the file later.
+          const state = Y.encodeStateAsUpdate(doc);
+          if (!noteSave(name, abs, state)) throw new Error('the save could not be noted');
+          writeSnapshot(name, doc, state);
+          lastSnapshot.delete(name);
+          if (!saveCutOff(name, state)) throw new Error('the snapshot could not be written');
+          fs.rmSync(path.join(YJS_DIR, f), { force: true });
           writeProjectFile(abs, diskText(name, text.toString()));
-          writeSnapshot(name, doc);
+          forgetSave(name);
           markPathsChanged(at.projectId, at.branch, [at.filePath]);
           scheduleAutoCommit(`${at.projectId}::${at.branch}`);
           console.log(`[collab] ${name}: brought back what was typed before the server was killed`);
@@ -607,6 +634,108 @@ export function recoverTyped(): void {
     } catch (err) {
       console.error(`[collab] could not bring back typed text from ${f}`, (err as Error).message);
     } finally { doc.destroy(); }
+  }
+}
+
+const savePath = (name: string) => snapPath(name).replace(/\.ybin$/, '.saving');
+/** Documents whose save is unfinished, with the snapshots its record speaks
+ *  for: the file could not be written, or another server may still be at it. */
+const unfinished = new Map<string, string[]>();
+function forgetSave(name: string): void {
+  unfinished.delete(name);
+  try { fs.rmSync(savePath(name), { force: true }); } catch { /* it speaks for this snapshot only */ }
+}
+
+/** Whether a record speaks for the snapshot in place (and that is `state`). */
+function saveCutOff(name: string, state?: Uint8Array): boolean {
+  const snap = fs.existsSync(savePath(name)) && readSnapshot(name);
+  if (!snap || (state && !Buffer.from(state).equals(snap))) return false;
+  return !!readSaveRecord(savePath(name))?.states.includes(hashOf(snap));
+}
+
+/** Whether `state` has nothing that is not in `snap`. */
+function addsNothing(snap: Uint8Array, state: Uint8Array): boolean {
+  const doc = new Y.Doc();
+  try {
+    Y.applyUpdate(doc, snap);
+    const before = Buffer.from(Y.encodeStateAsUpdate(doc));
+    Y.applyUpdate(doc, state);
+    return before.equals(Y.encodeStateAsUpdate(doc));
+  } finally { doc.destroy(); }
+}
+
+/**
+ * Bring the file of a document that is not loaded in step with its snapshot,
+ * when the save that wrote the snapshot never got to the file. Nothing without
+ * a record of such a save: then a file that differs was changed by something
+ * else, and it wins (onLoadDocument). Throws when the file cannot be written,
+ * and the record stays.
+ */
+function finishSave(name: string): void {
+  const file = savePath(name);
+  if (!fs.existsSync(file)) { unfinished.delete(name); return; }
+  const rec = readSaveRecord(file);
+  const at = parseDocName(name);
+  const snap = rec && at && readSnapshot(name);
+  if (!snap || !rec.states.includes(hashOf(snap)) || tombstoned.has(name)) { forgetSave(name); return; }
+  const dir = branchDir(at.projectId, at.branch);
+  if (!fs.existsSync(dir)) return; // a worktree comes back when its branch is opened
+  unfinished.set(name, rec.states);
+  const abs = safeJoin(dir, at.filePath);
+  const now = readFileText(abs);
+  const doc = new Y.Doc();
+  try {
+    Y.applyUpdate(doc, snap);
+    const text = doc.getText(TEXT_KEY);
+    const typed = text.toString();
+    if (now && !now.utf8) {
+      keepBeside(at, typed);
+      deleteSnapshot(name);
+      return;
+    }
+    const base = docView(rec.base?.toString('utf8') ?? '');
+    const theirs = now && docView(now.raw);
+    if (theirs?.text === typed) { forgetSave(name); return; }
+    const crlf = (theirs ?? base).crlf;
+    if (now && now.raw !== rec.base?.toString('utf8')) {
+      const merged = mergeCutOffSave(base.text, typed, theirs!.text);
+      if (merged === null) { forgetSave(name); return; }
+      doc.transact(() => { applyTextDiff(text, typed, merged); });
+    }
+    // The file before the snapshot: killed in between, the record still
+    // speaks for the snapshot, and the file is seen to have the typing.
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    writeProjectFile(abs, crlf ? withCrlf(text.toString()) : text.toString());
+    writeSnapshot(name, doc);
+    lastSnapshot.delete(name); // kept for loaded documents only
+    forgetSave(name);
+    markPathsChanged(at.projectId, at.branch, [at.filePath]);
+    scheduleAutoCommit(`${at.projectId}::${at.branch}`);
+    console.log(`[collab] ${name}: finished a save that was cut off`);
+  } finally { doc.destroy(); }
+}
+
+/** A record this recent may belong to a save another server is in the middle of. */
+const SAVE_UNDER_WAY_MS = 10_000;
+
+const passOver = (at: { projectId: string }, project?: string) => (project ? at.projectId !== project : outlivedRewrite(at.projectId));
+
+/** For the start, after recoverTyped and before any document loads; `project` as there. */
+export function finishSaves(project?: string): void {
+  let files: string[] = [];
+  try { files = fs.readdirSync(YJS_DIR); } catch { return; }
+  for (const f of files) if (f.endsWith('.saving.tmp') && !project) fs.rmSync(path.join(YJS_DIR, f), { force: true });
+  files = files.filter((f) => f.endsWith('.saving'));
+  for (const f of files) {
+    const file = path.join(YJS_DIR, f);
+    try {
+      const rec = readSaveRecord(file);
+      if (!rec || path.basename(savePath(rec.name)) !== f) { fs.rmSync(file, { force: true }); continue; }
+      const at = parseDocName(rec.name);
+      if (at && passOver(at, project)) continue;
+      if (process.env.REDIS_URL && Date.now() - fs.statSync(file).mtimeMs < SAVE_UNDER_WAY_MS) { unfinished.set(rec.name, rec.states); continue; }
+      finishSave(rec.name);
+    } catch (err) { console.error(`[collab] could not finish the save in ${f}: ${(err as Error).message}`); }
   }
 }
 
@@ -740,6 +869,22 @@ function keepBeside(at: NonNullable<ReturnType<typeof parseDocName>>, typed: str
   scheduleAutoCommit(`${at.projectId}::${at.branch}`);
 }
 
+/** Before a save: which snapshot is about to go ahead of which file. False when that could not be written down. */
+function noteSave(name: string, abs: string, state: Uint8Array): boolean {
+  try {
+    let base: Buffer | null = null;
+    // Anything but a file is replaced as if nothing were there; reading a named pipe would never return.
+    try { if (fs.lstatSync(abs).isFile()) base = fs.readFileSync(abs); } catch (err) { if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err; }
+    // A save that failed left its own snapshot ahead of the file; until the
+    // new one is in place, the record speaks for that one too.
+    const states = [hashOf(state), ...(unfinished.get(name) ?? [])].slice(0, 4);
+    fs.mkdirSync(YJS_DIR, { recursive: true });
+    writeSaveRecord(savePath(name), { name, states, base });
+    unfinished.set(name, states);
+    return true;
+  } catch (err) { console.error('[collab] could not note a save', (err as Error).message); return false; }
+}
+
 export function writeDocToDisk(name: string, document: Y.Doc): void {
   if (ended.has(document)) return;
   if (stillLoading(name, document) || notUtf8Docs.has(name)) return;
@@ -757,20 +902,25 @@ export function writeDocToDisk(name: string, document: Y.Doc): void {
   if (!fs.existsSync(dir)) return; // branch was deleted while doc loaded
   const abs = safeJoin(dir, filePath);
   const text = diskText(name, document.getText(TEXT_KEY).toString());
-  // Keep the collab snapshot in step with the live doc on every store (small,
-  // and independent of the .tex-write skip below so reconnect identity is
-  // always current even when the rendered text didn't change).
-  writeSnapshot(name, document);
+  const state = Y.encodeStateAsUpdate(document);
   // Skip the .tex write when the content is identical to what's on disk (keeps
   // latexmk incremental builds effective) — compared in memory, no disk read.
   const hash = sha1(text);
-  if (lastWritten.get(name) === hash) return;
+  const skip = lastWritten.get(name) === hash;
+  if (!skip) noteSave(name, abs, state);
+  // Keep the collab snapshot in step with the live doc on every store (small,
+  // and independent of the .tex-write skip so reconnect identity is
+  // always current even when the rendered text didn't change).
+  writeSnapshot(name, document, state);
+  if (skip) { if (unfinished.has(name)) forgetSave(name); return; }
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   try { writeProjectFile(abs, text); } catch (err) {
     if (!(err instanceof NotUtf8Error)) throw err;
     turnedNotUtf8(name, document, text); // replaced behind the document
+    forgetSave(name);
     return;
   }
+  forgetSave(name);
   lastWritten.set(name, hash);
   for (const w of typed?.values() ?? []) noteWriters(projectId, branch, [filePath], w);
   markPathsChanged(projectId, branch, [filePath]);
@@ -939,6 +1089,15 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
     const abs = safeJoin(branchDir(projectId, branch), filePath); // no document for a path safeJoin refuses
     // Absent is a new file (or one git deleted while the doc was unloaded):
     // empty. An unreadable file refuses the load instead.
+    let ahead = false;
+    try { finishSave(documentName); } catch (err) {
+      // The file cannot be written now. The snapshot is what was typed, and
+      // the next save tries again; but not over a change it does not know.
+      const rec = readSaveRecord(savePath(documentName));
+      ahead = !!rec && (readIfPresent(abs) ?? '') === (rec.base?.toString('utf8') ?? '');
+      if (!ahead) throw err;
+      console.error(`[collab] ${documentName}: could not finish a save that was cut off: ${(err as Error).message}`);
+    }
     const file = readFileText(abs);
     const raw = file?.raw ?? '';
     if (file && !file.utf8) notUtf8Docs.add(documentName);
@@ -961,7 +1120,7 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
         loaded = true;
         if (!document.store.clients.size) { beginLate(document); writeSnapshot(documentName, document); }
         const held = text.toString();
-        if (held !== content) {
+        if (held !== content && !ahead) {
           document.transact(() => {
             if (held.replace(/\r\n?/g, '\n') === content) dropCarriageReturns(text, held);
             else applyTextDiff(text, held, content);
@@ -1401,9 +1560,10 @@ export function anchorAt(projectId: string, branch: string, filePath: string, fr
 
 /** anchorAt for several places in one file, which is read once. */
 export function anchorsAt(projectId: string, branch: string, filePath: string, places: { from: number; to: number }[]): (Anchor | null)[] {
+  const name = docName(projectId, branch, filePath);
+  if (!hocuspocus.documents.has(name)) finishSave(name);
   const at = commentText(projectId, branch, filePath);
   if (!at || !places.length) return places.map(() => null);
-  const name = docName(projectId, branch, filePath);
   let ytext: Y.Text | null | undefined = loadedDoc(name)?.getText(TEXT_KEY);
   if (!ytext && !hocuspocus.documents.has(name) && !tombstoned.has(name) && isProjectFile(filePath)) {
     ytext = closedText(name, at.text);
@@ -1861,6 +2021,11 @@ export function flushBranchDocs(projectId: string, branch: string): number {
       n++;
     }
   });
+  for (const name of [...unfinished.keys()]) {
+    const p = parseDocName(name)!;
+    if (p.projectId !== projectId || p.branch !== branch || hocuspocus.documents.has(name) || holds.has(changesKey(projectId, branch))) continue;
+    try { finishSave(name); } catch (err) { console.error(`[collab] could not finish the save of ${name}: ${(err as Error).message}`); }
+  }
   return n;
 }
 

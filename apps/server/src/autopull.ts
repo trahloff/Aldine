@@ -8,6 +8,7 @@ import { pullIntoEditors } from './pull.js';
 import { explainSyncFailure, isLinked, unattendedRemote } from './remotesync.js';
 import { storageRefusal } from './storage.js';
 import { plainFailure } from './sync-errors.js';
+import { outlivedRewrite } from './rewriting.js';
 
 /**
  * Autopull: while someone has main open, the server looks at the linked
@@ -324,6 +325,7 @@ async function attempt(id: string, s: State, pause: Pause, unasked: boolean): Pr
   };
   const meta = await wanted();
   if (!meta) { s.paused = null; return false; }
+  if (outlivedRewrite(id)) return false; // its repo lock may be held for long, and the other projects wait for this look
   const l = await unattendedRemote(meta, 'pull');
   if (!isLinked(l)) {
     s.failures += 1;

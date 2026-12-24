@@ -4,7 +4,7 @@ import { instance } from './instance.js';
 import { buildApp, isCollabUpgrade } from './app.js';
 import { finishDeletes } from './gitops.js';
 import { finishPulls } from './pull.js';
-import { hocuspocus, shutdownFlushSet, closeProjectConnections, closeUserConnections, onAutoCommit, recoverTyped, settleForShutdown, closeExpiredLinkSessions, closeSignedOutConnections, SIGNED_OUT_CHECK_MS } from './collab.js';
+import { hocuspocus, shutdownFlushSet, closeProjectConnections, closeUserConnections, onAutoCommit, recoverTyped, finishSaves, settleForShutdown, closeExpiredLinkSessions, closeSignedOutConnections, SIGNED_OUT_CHECK_MS } from './collab.js';
 import { pruneAllMarks } from './since.js';
 import { scheduleAutopush, setPullFirstHandler } from './autopush.js';
 import { pullNow, startAutopull, stopAutopull } from './autopull.js';
@@ -48,6 +48,7 @@ await finishPulls(async (id, run) => {
   try { await run(); } finally { await db().releaseProject?.(id); }
 }); // before recoverTyped, which merges typing into the files
 recoverTyped();
+finishSaves();
 const app = await buildApp();
 
 await app.listen({ port: config.port, host: '0.0.0.0' });
