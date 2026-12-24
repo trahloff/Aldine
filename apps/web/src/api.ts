@@ -117,6 +117,9 @@ export interface ProjectSummary {
   /** The caller's last-opened branch's thumbnail, falling back to main's when
    *  that branch has none. Absent from servers that predate thumbnails. */
   thumb?: ProjectThumb | null;
+  /** What is new in its comments since the caller last looked, on the branch it opens on: the counts of the line over the
+   *  editor. Null for nothing new and for a paper never looked at. Project list rows only. */
+  news?: CommentCounts | null;
   /** The caller's own tags on it, which nobody else sees. Project list rows only; absent from servers before tags. */
   tags?: string[];
 }
@@ -392,6 +395,8 @@ export interface AgentActivity {
 /** What others changed since this person last looked (server since.ts). */
 export interface SinceFile { path: string; from?: string; status: 'added' | 'modified' | 'deleted' | 'renamed'; people: string[]; assistants: string[]; more?: number; unnamed?: true; date?: string; mixed?: true; /** Written by Aldine itself. */ generated?: true }
 export interface SinceComment { id: string; kind: 'comment' | 'reply' | 'question' | 'decision'; author: string; at: string; text: string; file?: string; branch: string }
+/** `decisions`: threads that ask for one; `open` of them wait for an answer (an older server leaves it out). */
+export interface CommentCounts { comments: number; decisions: number; open?: number }
 export interface SinceVisit {
   first: boolean;
   since: string | null;
@@ -412,8 +417,7 @@ export interface SinceVisit {
   files: SinceFile[];
   fileCount: number;
   comments: SinceComment[];
-  /** `decisions`: threads that ask for one; `open` of them wait for an answer (an older server leaves it out). */
-  commentCounts: { comments: number; decisions: number; open?: number };
+  commentCounts: CommentCounts;
 }
 export interface PluginManifest { id: string; name: string; description?: string; version: string; entry: string; icon?: string; enabled?: boolean }
 /** Token metadata only — the `aldn_…` value itself is returned once, on create. */

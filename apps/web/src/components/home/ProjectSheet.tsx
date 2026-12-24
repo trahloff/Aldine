@@ -5,7 +5,8 @@ import { Menu, MenuButton, sheetFits, type MenuEntry } from '../Menu';
 import ActionSheet from '../ActionSheet';
 import { IconBranch, IconEllipsis, IconGrid, IconLink, IconPeople, IconPlus } from '../Icons';
 import { REMOTES } from '../../remotes';
-import { errorLabel, firstName, isUnread, metaLine, ownerChipShown, projectHref } from '../../util/homeList';
+import { errorLabel, firstName, isUnread, metaLine, newsHref, ownerChipShown, projectHref } from '../../util/homeList';
+import { newsLine } from '../../util/sinceVisit';
 import { dayAgo, shortDate } from '../../util/dates';
 
 /** Height to width of an A4 page: the tallest stage a section gets. */
@@ -221,11 +222,13 @@ interface SheetProps {
 
 export const ProjectSheet = memo(function ProjectSheet({ p, accounts, myId, now, compact, tabIndex, actions, leaving, stage, plainRatio = A4 }: SheetProps) {
   const metaId = useId();
+  const newsId = useId();
   const link = useRef<HTMLAnchorElement>(null);
   const [thumbFailed, setThumbFailed] = useState(false);
   const thumb = !thumbFailed ? p.thumb : null;
   const ratio = thumb ? pageRatio(thumb) : plainRatio;
   const unread = isUnread(p, myId);
+  const news = newsLine(p.news);
   const failing = p.compile?.status === 'error';
   const ownerChip = ownerChipShown(p, accounts);
   const meta = metaLine(p, myId, now, { ownerOnChip: ownerChip });
@@ -264,7 +267,7 @@ export const ProjectSheet = memo(function ProjectSheet({ p, accounts, myId, now,
         className="sheet__link"
         tabIndex={tabIndex}
         title={p.name}
-        aria-describedby={metaId}
+        aria-describedby={news ? `${newsId} ${metaId}` : metaId}
         data-testid={`open-${p.id}`}
         onKeyDown={(e: KeyboardEvent<HTMLAnchorElement>) => { ctx.onKeyDown?.(e); if (!e.defaultPrevented) actions.onKeyDown(p.id, e); }}
         onFocus={() => actions.onFocus(p.id)}
@@ -295,6 +298,13 @@ export const ProjectSheet = memo(function ProjectSheet({ p, accounts, myId, now,
         {chips.length > 0 && <span className="visually-hidden">. {chips.map((c) => c.sr).join('. ')}</span>}
         {!!p.tags?.length && <span className="visually-hidden">. Your tags: {p.tags.join(', ')}</span>}
       </p>
+      {news && (
+        <p className="sheet__news">
+          <Link to={newsHref(p)} className="sheet__news-link" tabIndex={tabIndex} onFocus={() => actions.onFocus(p.id)} draggable={false} data-testid={`news-${p.id}`}>
+            <span id={newsId}>{news}</span><span className="visually-hidden"> in {p.name}</span>
+          </Link>
+        </p>
+      )}
       {chips.length > 0 && <p className="sheet__chips" aria-hidden="true" onClick={forward}>{chips.map((c) => c.node)}</p>}
       {!!p.tags?.length && (
         <p className="sheet__tags" aria-hidden="true" title={p.tags.join(', ')} onClick={forward} data-testid={`project-tags-${p.id}`}>

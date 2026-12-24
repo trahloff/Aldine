@@ -23,22 +23,54 @@ const cap = (s: string | undefined, n: number) => (s == null ? s : s.slice(0, n)
 const capped = (a: Anchor): Anchor => (a.quote.length > MAX_QUOTE ? { ...a, quote: a.quote.slice(0, MAX_QUOTE), quoteHash: hashText(a.quote) } : a);
 
 /**
- * The open threads of a project that wait on someone (an assignee, a mention
- * or a decision), for /api/for-me, which would otherwise read every project's
- * comments on each Home visit. Per process: a write here drops the project's
- * entry at once; a write on another node shows within WAITING_TTL_MS.
+ * What Home needs of each project's comments, which it would otherwise read
+ * in full on each visit: `waiting`, the open threads that wait on someone (an
+ * assignee, a mention or a decision), for /api/for-me, and `outline`, for the
+ * project list. One read serves both. Per process: a write here drops the
+ * project's entry at once; a write on another node shows within WAITING_TTL_MS.
  */
 const WAITING_TTL_MS = Number(process.env.ALDINE_WAITING_TTL_MS || '') || 60_000;
-const waiting = new Map<string, { at: number; list: Promise<Comment[]> }>();
+/** Projects held; past it the one read longest ago goes. */
+const HOME_CACHE_MAX = 5000;
+interface ForHome { waiting: Comment[]; outline: Array<{ newest: number; thread: Comment }> }
+const forHome = new Map<string, { at: number; read: Promise<ForHome> }>();
 
-export function waitingThreads(projectId: string, now = Date.now()): Promise<Comment[]> {
-  const hit = waiting.get(projectId);
-  if (hit && now - hit.at < WAITING_TTL_MS) return hit.list;
-  const list = db().loadComments(projectId).then((all) =>
-    all.filter((c) => !c.resolved && (c.decision || c.assignee || c.mentions?.length || c.replies.some((r) => r.mentions?.length))));
-  waiting.set(projectId, { at: now, list });
-  list.catch(() => { if (waiting.get(projectId)?.list === list) waiting.delete(projectId); });
-  return list;
+/** A thread without its texts: who wrote what kind of thing when, all that countComments and commentsSince (since.ts) decide by. */
+const withoutTexts = (c: Comment): Comment => ({
+  id: c.id, branch: c.branch, file: '', anchor: { from: 0, to: 0, quote: '' }, author: '', ...(c.authorId ? { authorId: c.authorId } : {}), body: '', resolved: c.resolved, createdAt: c.createdAt,
+  replies: c.replies.map((r) => ({ author: '', ...(r.authorId ? { authorId: r.authorId } : {}), body: '', createdAt: r.createdAt, ...(r.viaToken ? { viaToken: true as const } : {}), ...(r.answer ? { answer: true as const } : {}) })),
+  ...(c.decision ? { decision: { question: '', options: [], ...(c.decision.answer ? { answer: { text: '', by: '', ...(c.decision.answer.byId ? { byId: c.decision.answer.byId } : {}), at: c.decision.answer.at } } : {}) } } : {}),
+});
+
+/** When the last thing in a thread was said. */
+const newestIn = (c: Comment): number => {
+  let t = 0;
+  for (const iso of [c.createdAt, ...c.replies.map((r) => r.createdAt), c.decision?.answer?.at]) { const n = Date.parse(iso ?? ''); if (n > t) t = n; }
+  return t;
+};
+
+function readForHome(projectId: string, now: number): Promise<ForHome> {
+  const hit = forHome.get(projectId);
+  if (hit && now - hit.at < WAITING_TTL_MS) return hit.read;
+  const read = db().loadComments(projectId).then((all) => ({
+    waiting: all.filter((c) => !c.resolved && (c.decision || c.assignee || c.mentions?.length || c.replies.some((r) => r.mentions?.length))),
+    outline: all.map((c) => ({ newest: newestIn(c), thread: withoutTexts(c) })),
+  }));
+  forHome.delete(projectId);
+  // in the order they were read: what is too old to be used goes
+  for (const [id, e] of forHome) { if (now - e.at < WAITING_TTL_MS) break; forHome.delete(id); }
+  if (forHome.size >= HOME_CACHE_MAX) forHome.delete(forHome.keys().next().value!);
+  forHome.set(projectId, { at: now, read });
+  read.catch(() => { if (forHome.get(projectId)?.read === read) forHome.delete(projectId); });
+  return read;
+}
+
+export const waitingThreads = async (projectId: string, now = Date.now()): Promise<Comment[]> => (await readForHome(projectId, now)).waiting;
+/** The threads of threadsOn in which something was said after `since`, without their texts and from the cache. */
+export async function newerThreadsOn(projectId: string, branch: string, since: string, now = Date.now()): Promise<Comment[]> {
+  const after = Date.parse(since);
+  const on = shownOn(branch);
+  return (await readForHome(projectId, now)).outline.filter((o) => o.newest > after && on(o.thread)).map((o) => o.thread);
 }
 
 /*
@@ -66,10 +98,10 @@ const writing = new Map<string, Promise<void>>();
  */
 function update(projectId: string, change: (list: Comment[]) => Comment[] | null): Promise<void> {
   return queued(writing, projectId, async () => {
-    waiting.delete(projectId);
+    forHome.delete(projectId);
     try {
       if (!(await db().updateComments(projectId, change))) throw Object.assign(new Error('project not found'), { statusCode: 404 });
-    } finally { waiting.delete(projectId); }
+    } finally { forHome.delete(projectId); }
   });
 }
 
@@ -131,9 +163,11 @@ export async function listComments(projectId: string, branch: string): Promise<C
     .map((c) => (typeof c.anchor.quote === 'string' ? c : { ...c, anchor: { ...c.anchor, quote: '' } }));
 }
 
+const shownOn = (branch: string) => (c: Comment): boolean => c.branch === branch || !!c.decision;
+
 /** What a branch shows: its own threads and every decision of the project (decisions.ts), each with the branch it is on. */
 export async function threadsOn(projectId: string, branch: string): Promise<Comment[]> {
-  return (await db().loadComments(projectId)).filter((c) => c.branch === branch || c.decision)
+  return (await db().loadComments(projectId)).filter(shownOn(branch))
     .map((c) => (typeof c.anchor.quote === 'string' ? c : { ...c, anchor: { ...c.anchor, quote: '' } }));
 }
 

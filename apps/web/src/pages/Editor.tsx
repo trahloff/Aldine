@@ -28,7 +28,7 @@ import { useProjectPeople } from '../util/projectPeople';
 import { findPassage, placePassage, type Placed, type Spot } from '../util/pdfPassage';
 import BranchMenu from '../components/BranchMenu';
 import HistoryPanel from '../components/HistoryPanel';
-import ReviewPanel, { LOST } from '../components/ReviewPanel';
+import ReviewPanel, { LOST, partOnScreen } from '../components/ReviewPanel';
 import SearchPanel, { SearchFocus } from '../components/SearchPanel';
 import RunnerPanel, { RUNNER_FLAG } from '../components/RunnerPanel';
 import { JOIN_FLAG } from '../editor/visual/structure';
@@ -121,6 +121,8 @@ type CompileStatus = 'idle' | 'compiling' | 'ok' | 'error';
 type CompileState = { status: CompileStatus; result: CompileResult | null; wallMs?: number; startedAt?: number; trigger?: TypesetTrigger; outdated?: boolean | 'numbers'; requestError?: string };
 /** A typeset this long gets a Stop button; a quicker one would only flash it. */
 const STOP_AFTER_MS = 1000;
+/** A thread in front of the person for this long is read. */
+const READ_MS = 1000;
 const [ZOOM_MIN, ZOOM_MAX] = PDF_ZOOM_RANGE;
 /** Why the jumps, the zoom (buttons, keys, the phone's menu) and Download do
  *  nothing yet: their tooltip, and the one note a press gets. */
@@ -1391,12 +1393,15 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 
   // ---- what others changed since this person last looked (docs/SINCE_LAST_VISIT.md) ----
   const [sinceOpen, setSinceOpen] = useState<SinceVisit | null>(null);
+  const [sinceComments, setSinceComments] = useState(false);
   useEffect(() => () => setSinceOpen(null), [id, branch]);
   // The line came up while the assistant's notice waited: the line has its edits too.
   const lineHasAssistant = !!sinceVisit.since?.assistants.length;
   useEffect(() => { if (lineHasAssistant) dismissToast('agent-review'); }, [lineHasAssistant, dismissToast]);
-  const showSince = useCallback(async () => {
-    const s = await sinceVisit.refresh();
+  const showSince = useCallback(async (commentsFirst = false) => {
+    setSinceComments(commentsFirst);
+    // a link asks while the page has its first look, which may take over once
+    const s = await sinceVisit.refresh() ?? (commentsFirst ? await sinceVisit.refresh() : undefined);
     if (s === undefined) return; // the branch was switched, or the page looked again meanwhile
     if (s && (hasNews(s) || s.count)) setSinceOpen(s);
     else toast(s ? 'Nobody else has changed anything since you last looked' : 'Could not load what changed. Try again.', s ? 'info' : 'error');
@@ -2208,6 +2213,33 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (!c) { toast('That comment is no longer on this branch: it was deleted, or its branch is gone.', 'info'); return; }
     showThread(c);
   }, [commentsLoad, comments, files.length, filesFor]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Home's "2 new comments" (/p/:id?since=comments): what changed, comments
+  // first, once a press on one can find its thread. Then the param goes.
+  const sinceLinkRef = useRef(params.get('since') === 'comments');
+  useEffect(() => {
+    if (!sinceLinkRef.current || commentsLoad !== 'ok' || !files.length || filesFor !== `${id}::${branch}`) return;
+    sinceLinkRef.current = false;
+    const next = new URLSearchParams(params);
+    next.delete('since');
+    setParams(next, { replace: true });
+    if (authEnabled && user && !project?.readOnly) void showSince(true);
+  }, [commentsLoad, files.length, filesFor]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A thread the person opened, its card in front of them for a moment, is
+  // read: a caret on its way through the text opens none. A reply that
+  // arrives in it later is not, until they turn to it again.
+  const { readThread } = sinceVisit;
+  const cardsShown = tab === 'review' && !sidebarHidden;
+  useEffect(() => {
+    const c = activeComment && cardsShown ? comments.find((x) => x.id === activeComment.id) : undefined;
+    if (!c) return;
+    const t = setTimeout(() => {
+      const seen = document.visibilityState === 'visible' ? partOnScreen(c) : null;
+      if (seen) void readThread(seen);
+    }, READ_MS);
+    return () => clearTimeout(t);
+  }, [activeComment, cardsShown, readThread]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- an agent edit waiting on this person's typing ----
   const [agentWait, setAgentWait] = useState<{ key: string; notice: AgentWaitNotice } | null>(null);
@@ -4523,6 +4555,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           projectId={id}
           branch={branch}
           since={sinceOpen}
+          commentsFirst={sinceComments}
           manual={!!project.manualCommits}
           onClose={() => setSinceOpen(null)}
           onSeen={() => { void markSinceSeen(sinceOpen); }}
