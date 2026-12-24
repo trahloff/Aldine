@@ -11,7 +11,7 @@ import { isHiddenPath } from './util.js';
 import { guessRoot } from './root.js';
 import { CompilerUnavailableError, pagesFromLog } from './compile.js';
 import { ZipStream } from './zipstream.js';
-import { cleanTex, projectTex } from './texclean.js';
+import { cleanInWorker, withoutTexts, type CleanedFiles, type HiddenText } from './hiddentext.js';
 import { isPng, pngSize, shrinkPngInWorker, stripImageMetadata, SHRINK_MAX_PIXELS } from './imageclean.js';
 
 /**
@@ -22,10 +22,11 @@ import { isPng, pngSize, shrinkPngInWorker, stripImageMetadata, SHRINK_MAX_PIXEL
  * read (the .fdb_latexmk) decides, so a picture included through a macro
  * stays and a draft chapter nothing \inputs goes. The copy is then cleaned
  * (texclean.ts, imageclean.ts), typeset again, and handed out only when
- * that typeset succeeds. The project, its files and its history are not
+ * that typeset succeeds. Text the PDF may not show (hiddentext.ts) goes only
+ * when the copy typesets to the same bytes without it, in every engine the paper asks for. The project, its files and its history are not
  * touched; the ZIP lands in the branch's output folder like a PDF.
  *
- * Two cold typesets can outlast a proxy's timeout, so an export is a job:
+ * Two and more cold typesets can outlast a proxy's timeout, so an export is a job:
  * startSubmission answers at once, submissionJob tells how it is going.
  */
 
@@ -48,12 +49,18 @@ export interface SubmissionSummary {
   /** Text files in the ZIP that were not cleaned: packages, bibliographies,
    *  code and data the paper prints or reads, where % may mean something else. */
   uncleaned: string[];
+  /** Text files in the ZIP that are too large to be looked at, as they were. */
+  tooLarge: string[];
   comments: number;
   /** \iffalse and comment-environment blocks. */
   blocks: number;
   notes: number;
   /** Note commands still in the ZIP: what belongs to them could not be told. By their line in the project's file. */
   notesLeft: Array<{ file: string; line: number; command: string }>;
+  /** Text that was taken out because the PDF is the same without it. */
+  unprinted: Array<{ file: string; line: number; command: string }>;
+  /** Text still in the ZIP that the PDF may not show: not proven, or no typeset left to prove it. */
+  maybeUnprinted: Array<{ file: string; line: number; command: string }>;
   /** Pictures whose metadata went. */
   imagesStripped: number;
   /** Pictures made smaller (PNG only). */
@@ -69,7 +76,10 @@ export interface SubmissionSummary {
 /** Something about the document keeps it from being exported; the message is for the person. */
 export class SubmissionError extends Error {}
 
-interface Typeset { pages: number | null; outDir: string; base: string; ok: boolean; firstError: string | null; hasPdf: boolean }
+interface Typeset { pages: number | null; outDir: string; base: string; ok: boolean; firstError: string | null; hasPdf: boolean; /** Stopped or out of time: it says nothing about the paper. */ cut: boolean }
+
+/** The date every copy is typeset at. */
+const FIXED_TIME = 1_700_000_000;
 
 const workRoot = () => path.join(config.dataDir, 'submission-work');
 
@@ -79,9 +89,10 @@ function removeWork(dir: string): void {
   catch (err) { console.warn(`[aldine] submission: could not remove ${dir}: ${(err as Error).message}`); }
 }
 
-/** Typeset `files` in a fresh directory and hand the result to `use` before the directory goes. */
-async function typesetCopy<T>(files: Record<string, Buffer>, root: string, engine: string | undefined, use: (t: Typeset) => T): Promise<T> {
-  const work = path.join(workRoot(), crypto.randomBytes(8).toString('hex'));
+/** Typeset `files` in a fresh directory and hand the result to `use` before the directory goes.
+ *  The same text in the same `dir` gives the same PDF: its path is part of the PDF's /ID, and the clock is fixed. */
+async function typesetCopy<T>(files: Record<string, Buffer>, root: string, engine: string | undefined, use: (t: Typeset) => T, dir = crypto.randomBytes(8).toString('hex')): Promise<T> {
+  const work = path.join(workRoot(), dir);
   try {
     for (const [rel, bytes] of Object.entries(files)) {
       const abs = path.join(work, rel);
@@ -95,12 +106,12 @@ async function typesetCopy<T>(files: Record<string, Buffer>, root: string, engin
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         // ephemeral: no preamble format build and no thumbnail in a folder about to go
-        body: JSON.stringify({ projectDir: path.relative(config.dataDir, work), rootFile: root, ephemeral: true, ...(engine ? { engine } : {}) }),
+        body: JSON.stringify({ projectDir: path.relative(config.dataDir, work), rootFile: root, ephemeral: true, sourceDateEpoch: FIXED_TIME, fixedClock: true, ...(engine ? { engine } : {}) }),
         signal: AbortSignal.timeout(TYPESET_TIMEOUT_MS),
       });
     } catch { throw new CompilerUnavailableError(); }
     if (res.status >= 500) throw new CompilerUnavailableError();
-    const body = (await res.json().catch(() => ({}))) as { ok?: boolean; pdf?: string | null; pdfFresh?: boolean; log?: string; error?: string; errors?: { type?: string; message?: string }[] };
+    const body = (await res.json().catch(() => ({}))) as { ok?: boolean; pdf?: string | null; pdfFresh?: boolean; timedOut?: boolean; stopped?: boolean; log?: string; error?: string; errors?: { type?: string; message?: string }[] };
     const firstError = (body.errors ?? []).find((e) => e.type === 'error')?.message ?? body.error ?? null;
     const rootDir = path.posix.dirname(root);
     return use({
@@ -110,6 +121,7 @@ async function typesetCopy<T>(files: Record<string, Buffer>, root: string, engin
       ok: body.ok === true && !firstError,
       firstError,
       hasPdf: !!body.pdf && body.pdfFresh !== false,
+      cut: body.timedOut === true || body.stopped === true,
     });
   } finally {
     removeWork(work);
@@ -149,41 +161,49 @@ export function readRecords(fls: string, fdb: string, rootDir: string): Set<stri
   return out;
 }
 
-/** Files TeX reads as TeX, which are cleaned: .tex and its kin, and names without an extension. */
-const TEX_SOURCE = /(^|\/)[^./]+$|\.(tex|ltx|latex|tikz|pgf|inc)$/i;
-/** Pictures and other formats that are not text. */
-const NOT_TEXT = /\.(png|jpe?g|pdf|eps|ps|gif|bmp|tiff?|svg|webp|zip|gz)$/i;
-/** Binary: a NUL byte in the first 8 KB. */
-const isBinary = (buf: Buffer) => buf.subarray(0, 8192).includes(0);
+/** At most this many typesets look for text that is not printed, on top of the two every export takes; more when other engines have to agree. */
+const proofLimit = (engines: string[]) => (engines.length ? 12 : 5);
 
 /**
- * Cleans the kept TeX sources (exported for tests). Bytes go through
- * latin1, which maps each byte to one character and back: what the cleaner
- * acts on is ASCII, and no byte of a UTF-8 sequence or of a Latin-1 or
- * Windows-1252 character is, so every other byte stays as it was, whatever
- * the file's encoding. Packages, bibliographies, code and data keep their
- * bytes: % is not a comment in all of them. A file the paper prints
- * verbatim (\lstinputlisting and the like) is never cleaned.
+ * Takes out what of `hidden` the PDF provably does not show. `typeset` gives
+ * the PDF of the files, null when there are errors; `pdf` is the one with all
+ * the text. Without a part of it the PDF must be the same byte for byte, in
+ * each of the other `engines` as well that typesets the paper without errors.
+ * All of it is tried at once; when a PDF changes, each half is tried, a command's uses staying together as long
+ * as possible. Whatever is taken out went through such typesets as a whole;
+ * the rest stays and is named, as is what is `fixed` from the start.
  */
-export function cleanFiles(files: Record<string, Buffer>, keep: string[], rootDir: string): { cleaned: Record<string, Buffer>; stats: Pick<SubmissionSummary, 'comments' | 'blocks' | 'notes' | 'notesLeft' | 'uncleaned'> } {
-  const texNames = keep.filter((f) => TEX_SOURCE.test(f) && !isBinary(files[f]));
-  // The paper's own packages and classes are not cleaned, but what they define counts.
-  const defining = keep.filter((f) => /\.(sty|cls|clo|def|cfg)$/i.test(f) && !isBinary(files[f]));
-  const info = projectTex([...texNames, ...defining].map((f) => files[f].toString('latin1')));
-  const printed = new Set(info.verbatimInputs.flatMap((a) => [path.posix.normalize(path.posix.join(rootDir, a)), path.posix.normalize(a)]));
-  const stats = { comments: 0, blocks: 0, notes: 0, notesLeft: [] as SubmissionSummary['notesLeft'], uncleaned: [] as string[] };
-  const cleaned: Record<string, Buffer> = {};
-  for (const f of keep) {
-    let data = files[f];
-    if (texNames.includes(f) && !printed.has(f)) {
-      const r = cleanTex(data.toString('latin1'), { commentEnv: info.commentEnv, notes: true, verbatimEnvs: info.verbatimEnvs, conditionals: info.conditionals, noteArgs: info.noteArgs });
-      stats.comments += r.stats.comments; stats.blocks += r.stats.blocks; stats.notes += r.stats.notes;
-      stats.notesLeft.push(...r.stats.notesLeft.map((n) => ({ file: f, ...n })));
-      data = Buffer.from(r.text, 'latin1');
-    } else if (!NOT_TEXT.test(f) && !isBinary(data)) stats.uncleaned.push(f);
-    cleaned[f] = data;
+export async function takeOutUnprinted(files: Record<string, Buffer>, hidden: HiddenText[], pdf: Buffer | null, typeset: (files: Record<string, Buffer>, engine: string | undefined, run: number, of: number) => Promise<Buffer | null>, engines: string[] = []): Promise<{ files: Record<string, Buffer>; removed: HiddenText[]; kept: HiddenText[]; runs: number }> {
+  const sorted = hidden.filter((h) => !h.fixed).sort((a, b) => (a.group < b.group ? -1 : a.group > b.group ? 1 : 0));
+  const limit = proofLimit(engines);
+  let result = files;
+  let removed: HiddenText[] = [];
+  let runs = 0;
+  const run = (f: Record<string, Buffer>, engine: string | undefined) => { if (runs >= limit) throw new Error('no typeset left'); return typeset(f, engine, ++runs, limit); };
+  const withAll = new Map<string | undefined, Buffer | null>([[undefined, pdf]]);
+  const same = async (without: Record<string, Buffer>) => {
+    for (const engine of [undefined, ...engines]) {
+      // asked twice before it counts as unable to: a run may also fail because the server is busy
+      if (!withAll.has(engine)) withAll.set(engine, (await run(files, engine)) ?? (await run(files, engine)));
+      const all = withAll.get(engine);
+      if (all && !(await run(without, engine))?.equals(all)) return false;
+    }
+    return true;
+  };
+  const queue = pdf ? [sorted] : [];
+  for (let part = queue.shift(); part?.length && runs < limit; part = queue.shift()) {
+    const without = withoutTexts(files, [...removed, ...part]);
+    if (await same(without).catch(() => false)) { result = without; removed = [...removed, ...part]; continue; }
+    if (part.length < 2) continue;
+    // where the plainly unprinted end, else the border between two groups nearest to the middle, else the middle
+    const middle = part.length / 2;
+    const plain = part.findIndex((h) => !h.group.startsWith('-'));
+    const borders = part.flatMap((h, i) => (i && h.group !== part![i - 1].group ? [i] : []));
+    const cut = plain > 0 ? plain : borders.length ? borders.reduce((x, y) => (Math.abs(y - middle) < Math.abs(x - middle) ? y : x)) : Math.floor(middle);
+    queue.push(part.slice(0, cut), part.slice(cut));
   }
-  return { cleaned, stats };
+  const gone = new Set(removed);
+  return { files: result, removed, kept: hidden.filter((h) => !gone.has(h) && !removed.some((r) => r.file === h.file && r.start <= h.start && h.end <= r.end)), runs };
 }
 
 export const SUBMISSION_FILE_RE = /^submission-[a-f0-9]{16}\.zip$/;
@@ -218,8 +238,15 @@ async function buildSubmission(projectId: string, branch: string, opts: Submissi
   const keep = Object.keys(files).filter((f) => used.has(f)).sort();
   const omitted = Object.keys(files).filter((f) => !used.has(f) && !isHiddenPath(f)).sort();
 
-  const { cleaned, stats } = cleanFiles(files, keep, rootDir);
-  const summary: SubmissionSummary = { files: [], omitted, ...stats, imagesStripped: 0, imagesShrunk: 0, imagesTooLarge: [], bbl: null, pagesBefore: first.pages, pagesAfter: null };
+  let clean: CleanedFiles;
+  try { clean = await cleanInWorker(files, keep, rootDir); }
+  catch (err) {
+    console.warn(`[aldine] submission: cleaning failed: ${(err as Error)?.message ?? err}`);
+    throw new SubmissionError('The source is too large or too deeply nested to clean here, so no ZIP was made. The project was not changed.');
+  }
+  const { stats, hidden } = clean;
+  let { cleaned } = clean;
+  const summary: SubmissionSummary = { files: [], omitted, ...stats, unprinted: [], maybeUnprinted: [], imagesStripped: 0, imagesShrunk: 0, imagesTooLarge: [], bbl: null, pagesBefore: first.pages, pagesAfter: null };
   for (const f of keep) {
     if (!/\.(png|jpe?g)$/i.test(f)) continue;
     let data = cleaned[f];
@@ -245,11 +272,25 @@ async function buildSubmission(projectId: string, branch: string, opts: Submissi
   }
 
   progress('Typesetting the cleaned copy');
-  const second = await typesetCopy(cleaned, root, meta.engine, (t) => t);
+  const pdf = (t: Typeset) => { try { return t.ok && t.hasPdf ? fs.readFileSync(path.join(t.outDir, `${t.base}.pdf`)) : null; } catch { return null; } };
+  const second = await typesetCopy(cleaned, root, meta.engine, (t) => ({ ...t, bytes: hidden.length ? pdf(t) : null }), jobId);
   if (!second.ok || !second.hasPdf) {
     throw new SubmissionError(`The cleaned copy does not typeset${second.firstError ? ` (${second.firstError})` : ''}, so it is not offered. The source itself is fine; please report this, with the main file if you can share it.`);
   }
   summary.pagesAfter = second.pages;
+  if (hidden.length) {
+    const until = Date.now() + TYPESET_TIMEOUT_MS;
+    const others = clean.engines ? ['pdf', 'xelatex', 'lualatex'].filter((e) => e !== (meta.engine ?? 'pdf')) : [];
+    const proof = await takeOutUnprinted(cleaned, hidden, second.bytes, async (some, engine, run, of) => {
+      if (Date.now() > until) throw new Error('no time left');
+      progress(`Checking which text the PDF does not show (typeset ${run} of at most ${of})`);
+      return typesetCopy(some, root, engine ?? meta.engine, (t) => { if (t.cut) throw new Error('the typeset was cut short'); return pdf(t); }, jobId);
+    }, others);
+    cleaned = proof.files;
+    const place = ({ file, line, command }: HiddenText) => ({ file, line, command });
+    summary.unprinted = proof.removed.map(place);
+    summary.maybeUnprinted = proof.kept.map(place);
+  }
   summary.files = Object.keys(cleaned).sort();
 
   const zip = new ZipStream();

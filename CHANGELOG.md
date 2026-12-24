@@ -121,8 +121,23 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   file defines together with what it is given, such as `\todo{who}{what}`:
   until now it took only the first part, and the note itself was printed in
   the paper. A `\todo` that is still in the cleaned text is named with its
-  file and line before you get the ZIP. Notes made with other commands of the
-  paper's own are not recognised: check those yourself.
+  file and line before you get the ZIP.
+- Download for submission looks for text the PDF does not show: notes behind a
+  switch such as `\ifdraftnotes`, given to a command of the paper's own that
+  drops them, or in a note environment. It typesets the paper without that
+  text, up to five more times, and takes it out only when the PDF is the same
+  byte for byte. What it cannot prove stays in the ZIP and is named by file
+  and line. When the paper asks which TeX engine typesets it, the PDF of every
+  engine that can has to stay the same, with up to twelve more typesets. An
+  engine that cannot typeset it on your server, for want of a font for
+  example, has no say. Code
+  that loads, defines or sets something is never taken out, nor is any such
+  text from a paper that is also written for HTML or DVI output. Aldine cannot
+  promise to find every hidden text.
+- Download for submission cleans the source with a time and a memory limit, so
+  a very large or deeply nested file no longer holds up the server. Text files
+  too large to look at, such as a data table of many megabytes, stay as they
+  are and are named.
 - A text file whose ending Aldine does not know, such as `CITATION.cff` or a
   `.csl` citation style, opens in the editor instead of being offered as a
   download, and an assistant is told that it is text. It has to be UTF-8 text

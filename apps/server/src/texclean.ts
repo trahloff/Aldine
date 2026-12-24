@@ -31,6 +31,8 @@ export interface CleanOptions {
   conditionals?: ReadonlySet<string>;
   /** How the note commands the project defines itself are called (projectTex); others take one argument. */
   noteArgs?: ReadonlyMap<string, NoteShape>;
+  /** Filled with where each command and verbatim text of the result starts, ends, and came from: `[start, end, source, …]` (hiddentext.ts). */
+  marks?: number[];
 }
 
 /** The most a note command takes, over all its definitions. A hint: what is not there is not taken. */
@@ -91,12 +93,12 @@ const ARGUMENT_IFS = new Set([
 const URL_COMMANDS = new Set(['url', 'href', 'path', 'nolinkurl']);
 
 /** Notes for the authors that the submitted paper must not carry. */
-const NOTE_COMMANDS = new Set(['todo', 'todoi', 'missingfigure', 'listoftodos']);
+export const NOTE_COMMANDS = new Set(['todo', 'todoi', 'missingfigure', 'listoftodos']);
 
 /** Defining commands: a note command right after one of these is being defined, not used. */
-const DEFINERS = /\\(?:(?:re)?newcommandx?|providecommandx?|DeclareRobustCommandx?|(?:New|Renew|Provide|Declare)(?:Expandable)?DocumentCommand|[gex]?def|let|newrobustcmd|renewrobustcmd)\*?\s*\{?\s*$/;
+export const DEFINERS = /\\(?:(?:re)?newcommandx?|providecommandx?|DeclareRobustCommandx?|(?:New|Renew|Provide|Declare)(?:Expandable)?DocumentCommand|[gex]?def|let|newrobustcmd|renewrobustcmd)\*?\s*\{?\s*$/;
 /** `\let\x\todo`, `\let\x=\todo`: the note command is the value being copied. */
-const LET_TARGET = /\\let\s*\\[A-Za-z@]+\s*=?\s*$/;
+export const LET_TARGET = /\\let\s*\\[A-Za-z@]+\s*=?\s*$/;
 
 const isLetter = (c: string | undefined) => !!c && /[A-Za-z@]/.test(c);
 
@@ -154,7 +156,7 @@ function optionEnd(text: string, i: number, close = ']'): number {
 const skipSpaces = (text: string, i: number) => { while (text[i] === ' ' || text[i] === '\t') i++; return i; };
 
 /** Past the blanks, the one line end and the comment lines TeX skips before an argument. */
-function skipArgumentSpace(text: string, i: number): number {
+export function skipArgumentSpace(text: string, i: number): number {
   const re = /[ \t]*(?:\n[ \t]*)?(?:%[^\n]*\n[ \t]*)*/y;
   re.lastIndex = i;
   return i + re.exec(text)![0].length;
@@ -209,8 +211,8 @@ interface FalseBranch { end: number; keepFrom: number | null; fiAt: number }
 /** Whether `\name` opens a conditional TeX nests on: 'yes', 'no' (not an
  *  \if…, or a package macro such as etoolbox's \ifstrequal), or 'unknown'
  *  for an \if… this cannot tell (a \newif in a file the scan did not see). */
-function conditionalKind(name: string, declared: ReadonlySet<string> | undefined): 'yes' | 'no' | 'unknown' {
-  if (!name.startsWith('if') || ARGUMENT_IFS.has(name)) return 'no';
+export function conditionalKind(name: string, declared: ReadonlySet<string> | undefined): 'yes' | 'no' | 'unknown' {
+  if (!name.startsWith('if') || name === 'iff' || ARGUMENT_IFS.has(name)) return 'no';
   if (PRIMITIVE_CONDITIONALS.has(name) || declared?.has(name) || name.includes('@')) return 'yes';
   return 'unknown';
 }
@@ -273,11 +275,34 @@ export function endInputLine(lines: string[], verbatimEnvs: ReadonlySet<string>)
   return -1;
 }
 
+/** The 1-based line of an offset in `text`. */
+export function lineFinder(text: string): (at: number) => number {
+  const ends: number[] = [];
+  for (let nl = text.indexOf('\n'); nl >= 0; nl = text.indexOf('\n', nl + 1)) ends.push(nl);
+  return (at) => {
+    let lo = 0;
+    let hi = ends.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (ends[mid] < at) lo = mid + 1; else hi = mid; }
+    return lo + 1;
+  };
+}
+
 export function cleanTex(text: string, opts: CleanOptions = {}): { text: string; stats: CleanStats } {
-  const stats: CleanStats = { comments: 0, blocks: 0, notes: 0, notesLeft: [], trailing: false };
-  const eol = text.includes('\r\n') ? '\r\n' : '\n';
   const src = text.replace(/\r\n?/g, '\n');
+  const r = cleaned(src, opts);
+  const lineOf = lineFinder(src);
+  r.left.forEach((at, k) => { r.stats.notesLeft[k].line = lineOf(at); });
+  return { text: text.includes('\r\n') ? r.text.replace(/\n/g, '\r\n') : r.text, stats: r.stats };
+}
+
+/** cleanTex on a text with \n line ends; `left`: where in it each of `notesLeft` is. */
+function cleaned(src: string, opts: CleanOptions): { text: string; stats: CleanStats; left: number[] } {
+  const stats: CleanStats = { comments: 0, blocks: 0, notes: 0, notesLeft: [], trailing: false };
+  /** What is written. Its end is looked at over and over, so all but the last lines move to `done`. */
   let out = '';
+  let done = '';
+  const mark = (from: number, to: number) => { opts.marks?.push(done.length + out.length, done.length + out.length + to - from, from); };
+  const left: number[] = [];
   let i = 0;
   /** Open braces around the scan: \end{document} inside a group is part of a definition, not the end. */
   let depth = 0;
@@ -312,6 +337,10 @@ export function cleanTex(text: string, opts: CleanOptions = {}): { text: string;
   };
 
   while (i < src.length) {
+    if (out.length > 16_384) {
+      const cut = out.lastIndexOf('\n', out.length - 2048) + 1;
+      if (cut > 0) { done += out.slice(0, cut); out = out.slice(cut); }
+    }
     const c = src[i];
     if (c === '%') {
       stats.comments++;
@@ -352,6 +381,7 @@ export function cleanTex(text: string, opts: CleanOptions = {}): { text: string;
         const endTag = `\\end{${env}}`;
         const stop = src.indexOf(endTag, close);
         const to = stop < 0 ? src.length : stop + endTag.length;
+        mark(i, to);
         out += src.slice(i, to);
         i = to;
         continue;
@@ -376,13 +406,13 @@ export function cleanTex(text: string, opts: CleanOptions = {}): { text: string;
       let to = -1;
       if (delim === '{' && name !== 'verb' && name !== 'Verb') { const close = src.indexOf('}', j + 1); to = close < 0 ? -1 : close + 1; }
       else if (delim && delim !== '\n' && !isLetter(delim)) { const close = src.indexOf(delim, j + 1); to = close < 0 ? -1 : close + 1; }
-      if (to > 0 && !src.slice(j, to).includes('\n')) { out += src.slice(i, to); i = to; continue; }
+      if (to > 0 && !src.slice(j, to).includes('\n')) { mark(i, to); out += src.slice(i, to); i = to; continue; }
     }
     if (URL_COMMANDS.has(name)) {
       const j = skipSpaces(src, end);
       if (src[j] === '{') {
         const to = rawGroupEnd(src, j);
-        if (to > 0) { out += src.slice(i, to); i = to; continue; }
+        if (to > 0) { mark(i, to); out += src.slice(i, to); i = to; continue; }
       }
     }
     // \iffalse … \fi and \if0 … \fi that begin a line: a block switched off
@@ -393,11 +423,15 @@ export function cleanTex(text: string, opts: CleanOptions = {}): { text: string;
         stats.blocks++;
         if (b.keepFrom === null) { i = afterRemoval(b.end); continue; }
         // keep the \else branch, drop the \fi
-        const kept = cleanTex(src.slice(b.keepFrom, b.fiAt), opts);
+        const marks: number[] = [];
+        const kept = cleaned(src.slice(b.keepFrom, b.fiAt), { ...opts, marks });
         stats.comments += kept.stats.comments; stats.blocks += kept.stats.blocks; stats.notes += kept.stats.notes;
-        const above = src.slice(0, b.keepFrom).split('\n').length - 1;
-        stats.notesLeft.push(...kept.stats.notesLeft.map((n) => ({ ...n, line: n.line + above })));
-        out += kept.text.replace(/^[ \t]*\n/, '');
+        const above = b.keepFrom;
+        for (const at of kept.left) left.push(above + at);
+        stats.notesLeft.push(...kept.stats.notesLeft);
+        const cut = /^[ \t]*\n/.exec(kept.text)?.[0].length ?? 0;
+        for (let k = 0; k < marks.length; k += 3) opts.marks?.push(done.length + out.length + marks[k] - cut, done.length + out.length + marks[k + 1] - cut, marks[k + 2] + b.keepFrom);
+        out += kept.text.slice(cut);
         i = afterRemoval(b.end);
         continue;
       }
@@ -413,13 +447,15 @@ export function cleanTex(text: string, opts: CleanOptions = {}): { text: string;
         i = afterRemoval(to);
         continue;
       }
-      stats.notesLeft.push({ line: src.slice(0, i).split('\n').length, command: `\\${name}` });
+      left.push(i);
+      stats.notesLeft.push({ line: 0, command: `\\${name}` });
     }
     // any other control sequence goes as a unit, so \% and \\ are never split
+    mark(i, end);
     out += src.slice(i, end);
     i = end;
   }
-  return { text: eol === '\n' ? out : out.replace(/\n/g, eol), stats };
+  return { text: done + out, stats, left };
 }
 
 export interface ProjectTex {
@@ -437,11 +473,11 @@ export interface ProjectTex {
 }
 
 /** A macro definition in the project, as far as calling it goes. `args`: braced ones. */
-interface MacroDef { args: number; brackets: Array<[string, string]>; options: boolean; optionLast: boolean; body: string }
+export interface MacroDef { args: number; brackets: Array<[string, string]>; options: boolean; optionLast: boolean; body: string }
 
 /** The text without comments and without what verbatim environments show; a
  *  package written out by filecontents stays, its definitions apply. */
-function codeOnly(text: string, verbatimEnvs: ReadonlySet<string>): string {
+export function codeOnly(text: string, verbatimEnvs: ReadonlySet<string>): string {
   let out = '';
   for (let i = 0; i < text.length;) {
     if (text[i] === '%') { const nl = text.indexOf('\n', i); i = nl < 0 ? text.length : nl; continue; }
@@ -476,7 +512,7 @@ function readSpec(spec: string, d: MacroDef): void {
   }
 }
 
-function macroDefs(code: string, into: Map<string, MacroDef[]>): void {
+export function macroDefs(code: string, into: Map<string, MacroDef[]>): void {
   const space = (i: number) => { while (/\s/.test(code[i] ?? '')) i++; return i; };
   for (const m of code.matchAll(MACRO_DEF)) {
     const d: MacroDef = { args: 0, brackets: [], options: false, optionLast: false, body: '' };
@@ -510,7 +546,8 @@ function macroDefs(code: string, into: Map<string, MacroDef[]>): void {
     if (code[i] === '{') { const end = groupEnd(code, i); d.body = end < 0 ? '' : code.slice(i + 1, end - 1); }
     else if (code[i] === '\\') d.body = code.slice(i, controlWord(code, i).end);
     const name = m[2] ?? m[3];
-    into.set(name, [...(into.get(name) ?? []), d]);
+    const all = into.get(name);
+    if (all) all.push(d); else into.set(name, [d]);
   }
 }
 
@@ -524,8 +561,16 @@ const LOOKS_AHEAD = /\\(?:kernel@|new@)?(?:@?ifnextchar|@ifstar|@testopt|@dblarg
 
 /** The braced arguments a call of the macro takes in all: its own, and those a
  *  command its body ends in takes from the text after it (`\textcolor{red}`). */
-function argsOf(d: MacroDef, defs: ReadonlyMap<string, MacroDef[]>, seen: ReadonlySet<string>): number {
-  const total = (name: string) => (seen.has(name) ? 0 : Math.max(0, ...(defs.get(name) ?? []).map((x) => argsOf(x, defs, new Set([...seen, name])))));
+function argsOf(d: MacroDef, defs: ReadonlyMap<string, MacroDef[]>, known: Map<string, number>): number {
+  // each command is worked out once; one that comes back to itself adds nothing
+  const total = (name: string) => {
+    const before = known.get(name);
+    if (before !== undefined || known.size > 500) return before ?? 0;
+    known.set(name, 0);
+    const n = Math.max(0, ...(defs.get(name) ?? []).map((x) => argsOf(x, defs, known)));
+    known.set(name, n);
+    return n;
+  };
   let more = 0;
   if (LOOKS_AHEAD.test(d.body)) {
     more = Math.max(...[...d.body.matchAll(/\\([A-Za-z@]+)/g)].map((m) => total(m[1])));
@@ -548,7 +593,7 @@ function argsOf(d: MacroDef, defs: ReadonlyMap<string, MacroDef[]>, seen: Readon
 function noteShape(all: MacroDef[], name: string, defs: ReadonlyMap<string, MacroDef[]>): NoteShape {
   const fixedText = all.every((d) => !d.args && !d.options && !/[\\#]/.test(d.body));
   return {
-    args: fixedText ? 0 : Math.max(1, ...all.map((d) => argsOf(d, defs, new Set([name])))),
+    args: fixedText ? 0 : Math.max(1, ...all.map((d) => argsOf(d, defs, new Map([[name, 0]])))),
     brackets: all.flatMap((d) => d.brackets),
     optionLast: all.some((d) => d.optionLast),
   };
@@ -556,8 +601,8 @@ function noteShape(all: MacroDef[], name: string, defs: ReadonlyMap<string, Macr
 
 const OPT = String.raw`\s*(?:\[[^\]]*\])?\s*`;
 
-/** What the project's TeX files, its own packages included, declare that changes what cleaning may touch. */
-export function projectTex(texts: string[]): ProjectTex {
+/** What the project's TeX files, its own packages included, declare that changes what cleaning may touch. `notes: false`: without `noteArgs`. */
+export function projectTex(texts: string[], opts: { notes?: boolean } = {}): ProjectTex {
   const info: ProjectTex = { commentEnv: false, verbatimEnvs: new Set(), conditionals: new Set(), noteArgs: new Map(), verbatimInputs: [] };
   const all = (re: RegExp, t: string) => [...t.matchAll(re)];
   for (const t of texts) {
@@ -574,6 +619,7 @@ export function projectTex(texts: string[]): ProjectTex {
     for (const m of all(new RegExp(String.raw`\\(?:lstinputlisting|verbatiminput|VerbatimInput|LVerbatimInput|BVerbatimInput)${OPT}\{([^}]+)\}`, 'g'), t)) info.verbatimInputs.push(m[1].trim());
     for (const m of all(new RegExp(String.raw`\\inputminted${OPT}\{[^}]*\}\s*\{([^}]+)\}`, 'g'), t)) info.verbatimInputs.push(m[1].trim());
   }
+  if (opts.notes === false) return info;
   const defs = new Map<string, MacroDef[]>();
   for (const t of texts) macroDefs(codeOnly(t.replace(/\r\n?/g, '\n'), info.verbatimEnvs), defs);
   for (const name of NOTE_COMMANDS) { const own = defs.get(name); if (own) info.noteArgs.set(name, noteShape(own, name, defs)); }

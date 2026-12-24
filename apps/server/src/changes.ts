@@ -98,7 +98,7 @@ export function flatten(files: Record<string, Buffer>, root: string, maxDepth = 
     if (/\.tex$/i.test(rel) || !files[`${rel}.tex`]) return files[rel] ? rel : null;
     return `${rel}.tex`;
   };
-  const { verbatimEnvs } = projectTex(Object.keys(files).filter((f) => /\.(tex|sty|cls)$/i.test(f)).map((f) => files[f].toString('latin1')));
+  const { verbatimEnvs } = projectTex(Object.keys(files).filter((f) => /\.(tex|sty|cls)$/i.test(f)).map((f) => files[f].toString('latin1')), { notes: false });
   const read = (rel: string): string => {
     const text = files[rel].toString('utf8').replace(/\r\n/g, '\n');
     if (rel === root) return text;

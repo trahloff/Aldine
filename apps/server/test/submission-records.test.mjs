@@ -5,7 +5,8 @@
  * the compiler's view of the volume.
  */
 import { eq, check } from './assert.mjs';
-import { readRecords, cleanFiles } from '../src/submission.ts';
+import { readRecords } from '../src/submission.ts';
+import { cleanFiles } from '../src/hiddentext.ts';
 
 const fls = `PWD /data/submission-work/ab12
 INPUT /usr/local/texlive/2025/texmf-dist/tex/latex/base/article.cls

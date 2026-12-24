@@ -2970,10 +2970,11 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     }
   });
 
-  // Download for submission (submission.ts): two typesets of a copy, so the
-  // same budget and gates as a typeset, held until the export ends; whoever
-  // may typeset may ask for it. POST starts it (or answers with the one
-  // already running for the same person, branch and options), GET follows it.
+  // Download for submission (submission.ts): two typesets of a copy and at
+  // most twelve more that look for text the PDF does not show, so the same
+  // budget and gates as a typeset, held until the export ends; whoever may
+  // typeset may ask for it. POST starts it (or answers with the one already
+  // running for the same person, branch and options), GET follows it.
   const submissionUrl = (id: string, branch: string) => (rel: string) =>
     `${config.basePath}/api/projects/${id}/output?branch=${encodeURIComponent(branch)}&path=${encodeURIComponent(rel)}&t=${Date.now()}`;
   app.post<{ Params: { id: string }; Body: { branch?: string; shrinkImages?: boolean } }>('/api/projects/:id/submission', async (req, reply) => {

@@ -129,6 +129,39 @@ test.describe('download for submission', () => {
     } finally { await cleanup(request, id); }
   });
 
+  test('text the PDF does not show goes when the PDF is the same without it, the rest is named', async ({ page, request }) => {
+    const id = await createProject(request, 'Submission Unprinted');
+    try {
+      await put(request, id, 'main.tex', String.raw`\documentclass{article}
+\newif\ifdraftnotes
+\newcommand{\ownernote}[1]{\ifdraftnotes\textbf{#1}\fi}
+\newcommand{\maybe}[1]{\ifdefined\relax #1\fi}
+\newenvironment{todo}{\bfseries}{}
+\begin{document}
+Tea is hot.\ownernote{SECRET cup} \ifdraftnotes SECRET pot\fi
+\maybe{ask the cook}
+\begin{todo}buy milk\end{todo}
+\end{document}
+`);
+      await openProject(page, id);
+      await page.getByTestId('pdf-download').click();
+      await page.getByTestId('pdf-download-menu').getByTestId('download-submission').click();
+      const dialog = page.getByTestId('submission-dialog');
+      await dialog.getByTestId('submission-prepare').click();
+      await expect(dialog.getByTestId('submission-summary')).toContainText('2 texts the PDF does not show', { timeout: 200_000 });
+      await expect(dialog.getByTestId('submission-maybe-unprinted')).toContainText('\\begin{todo} in main.tex, line 9');
+      await expect(dialog.getByTestId('submission-maybe-unprinted')).toContainText('\\maybe in main.tex, line 8');
+      await expect(dialog.getByTestId('submission-unprinted')).toContainText('\\ownernote in main.tex, line 7');
+      await expect(dialog.getByTestId('submission-no-promise')).toBeVisible();
+
+      const { body } = await exportZip(request, id);
+      const main = unzip(Buffer.from(await (await request.get(body.url)).body()))['main.tex'].toString('utf8');
+      expect(main).not.toContain('SECRET');
+      expect(main).toContain('\\maybe{ask the cook}');
+      expect(main).toContain('buy milk');
+    } finally { await cleanup(request, id); }
+  });
+
   test('a document that does not typeset is refused with the reason', async ({ request }) => {
     const id = await createProject(request, 'Submission Broken');
     try {
