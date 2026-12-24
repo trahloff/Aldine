@@ -2591,7 +2591,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         // bytes names them, as it does for typing: with the account's name, and
         // an address only if the person set a commit email. Nobody for a write
         // that changed nothing.
-        if (changed) signNextSave(req, branch, [importPath(rel) ?? rel]);
+        if (changed && !ignored) signNextSave(req, branch, [importPath(rel) ?? rel]);
         return null;
       });
       if (refused) return reply.code(refused.code).send(refused.body);
