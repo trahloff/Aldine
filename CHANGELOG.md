@@ -81,13 +81,16 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - Comment on words you select in the PDF: choose **Comment** as you do in the
   text. The comment sits on the source those words were typeset from, and the
   PDF stays where it is. Before, Aldine said that nothing was selected. When it
-  cannot find the words in the source it says so and shows the nearest line.
+  is not sure where the words stand in the source, because the text has changed
+  since the PDF was made or a macro or the bibliography printed them, it says so
+  and adds no comment.
 
 ### Fixed
 - A share link that needs an account says which project it opens and what you
   may do there, before you sign in or create one. A link that was turned off,
   has expired or was cut short by a mail program says so at that point, not
-  after you made an account for it. A full stop behind the link does no harm.
+  after you made an account for it. So does one with more characters than it
+  should have, which used to open the plain sign-in form.
 - An invitation says whether you will edit, comment or only read. Someone who
   has no account yet and presses **Sign in** is told to create one.
 - On a phone, the link in a comment email opens the comment with its reply box.

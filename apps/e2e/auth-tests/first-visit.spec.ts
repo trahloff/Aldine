@@ -41,6 +41,7 @@ async function selectInPdf(page: Page, words: string) {
   // a pane that changed its width lays its pages out again a moment later
   await expect(async () => {
     const box = await span.evaluate((el, w) => {
+      el.scrollIntoView({ block: 'center' });
       const text = el.firstChild as Text, at = text.data.indexOf(w), r = document.createRange();
       r.setStart(text, at);
       r.setEnd(text, at + w.length);
@@ -124,9 +125,14 @@ test('a share link says what it opens before anyone signs up, and one that does 
     await expect(page.getByTestId('share-link-problem-text')).toContainText('Check that you copied all of it');
     await page.getByTestId('share-link-sign-in').click();
     await expect(page.locator('.login__title')).toHaveText('Sign in to open the project.');
-    // whole, with the full stop of the sentence it stood in
+    // with more behind it than was copied, or its # escaped: it says so as well, and nothing is guessed
+    for (const odd of [`${url}.`, `${url}A`, url.replace('#', '%23')]) {
+      await page.goto('about:blank');
+      await page.goto(odd);
+      await expect(page.getByTestId('share-link-problem-text'), odd).toContainText('This share link does not work.');
+    }
     await page.goto('about:blank');
-    await page.goto(`${url}.`);
+    await page.goto(url);
     await expect(page.locator('.login__title')).toHaveText('Sign in to open “Linked sunflowers”.');
     await expect(page.getByTestId('auth-info')).toContainText('You can read it, comment on it and suggest changes.');
     await page.getByTestId('auth-switch').click();
@@ -170,8 +176,71 @@ test('words selected in the PDF alone are commented on where they are, and the P
     await expect(page.getByTestId('review-panel')).toContainText('How warm?');
     const [c] = await (await page.request.get(`/api/projects/${id}/comments?branch=main`)).json();
     expect(TEX.slice(c.anchor.from, c.anchor.to)).toBe('lean towards warm walls');
+    // those words have their comment: the next one needs words selected again
+    await page.getByTestId('add-comment').click();
+    await expect(page.locator('.toast').filter({ hasText: 'Select the words you want to comment on' })).toBeVisible();
+    await expect(page.getByTestId('comment-quote')).toHaveCount(0);
   } finally {
     await page.request.delete(`/api/projects/${id}?permanent=1`);
+    await page.context().close();
+  }
+});
+
+test('words of the PDF that are not surely in the text get no comment, and nor does another file', async ({ browser, baseURL }) => {
+  const { page, id } = await paper(browser, baseURL!, 'PDF refusals');
+  const quote = page.getByTestId('comment-quote'), toast = (text: string) => page.locator('.toast').filter({ hasText: text });
+  const comment = async () => { await selectInPdf(page, 'sunflowers lean towards'); await page.getByTestId('add-comment').click(); };
+  try {
+    expect((await page.request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'notes.tex', content: 'Gardeners have long suspected that sunflowers lean towards warm walls.' } })).ok()).toBeTruthy();
+    await page.goto(`/p/${id}`);
+    await expect(page.locator('.pdf-text > span').first()).toBeAttached({ timeout: 60_000 });
+
+    // SyncTeX names a file outside the project: the open one holds these words, yet they are not from there
+    await page.route('**/synctex', (r) => r.fulfill({ json: { records: [{ input: '.aldine-out/main.bbl', line: 4 }] } }));
+    await comment();
+    await expect(toast('Aldine could not find these words in the text')).toBeVisible();
+    await expect(quote).toHaveCount(0);
+
+    // no answer from SyncTeX: the words around them tell the place
+    await page.unroute('**/synctex');
+    await page.route('**/synctex', (r) => r.fulfill({ json: { records: [] } }));
+    await comment();
+    await expect(quote).toHaveText('sunflowers lean towards');
+    await page.keyboard.press('Escape');
+    await expect(quote).toHaveCount(0);
+
+    // a slow answer is announced, and another file opened meanwhile gets no comment
+    await page.unroute('**/synctex');
+    let answer = () => {};
+    const asked = new Promise<void>((ok) => { answer = ok; });
+    await page.route('**/synctex', async (r) => { await asked; await r.continue(); });
+    await comment();
+    await expect(toast('Looking for these words in the text…')).toBeVisible();
+    await page.getByTestId('file-notes.tex').click();
+    await expect(page.locator('.cm-content')).not.toContainText('documentclass');
+    answer();
+    await expect(toast('You opened another file before Aldine had found these words')).toBeVisible();
+    await expect(toast('Looking for these words in the text…')).toHaveCount(0);
+    await expect(quote).toHaveCount(0);
+  } finally {
+    await page.request.delete(`/api/projects/${id}?permanent=1`);
+    await page.context().close();
+  }
+});
+
+test('where people only sign in through the organisation, nobody is told to create an account', async ({ browser, baseURL }) => {
+  const owner = await paper(browser, baseURL!, 'Single sign-on');
+  const page = await newcomer(browser, baseURL!), to = `sso${Date.now()}@test.com`;
+  try {
+    await page.route('**/api/auth/me', async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, json: { ...(await res.json()), passwordAuth: false } }); });
+    await page.goto(await shareLink(owner.page, owner.id, 'review'));
+    await expect(page.getByTestId('auth-info')).toHaveText('You’re invited to this project. You can read it, comment on it and suggest changes.');
+    const { invitations: [inv] } = await (await owner.page.request.post(`/api/projects/${owner.id}/invitations`, { data: { to, role: 'review' } })).json();
+    await page.goto(`/invite/${inv.id}`);
+    await expect(page.getByTestId('auth-info')).toHaveText(`Olive Owner invited ${to} to a project. Sign in with that address to see it.`);
+  } finally {
+    await owner.page.request.delete(`/api/projects/${owner.id}?permanent=1`);
+    await owner.page.context().close();
     await page.context().close();
   }
 });
