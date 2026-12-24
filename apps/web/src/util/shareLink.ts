@@ -9,8 +9,10 @@ const key = (projectId: string) => `aldine.shareLink.${projectId}`;
 /** A whole token has 43 characters. One a mail program cut short is kept as
  *  well: the server then says that the link is not complete. */
 const TOKEN_RE = /^[A-Za-z0-9_-]{1,43}$/;
-/** What such a program took into the link after it: a full stop, a bracket. */
-const TRAILING = /[^A-Za-z0-9_-].*$/;
+/** Stands for a link that is no token at all, too long or with other
+ *  characters in it. The server knows no such link and says so: nothing is cut
+ *  off to make one that might fit. */
+const NO_TOKEN = 'no-token';
 
 /** Keep the `link` token a page's address came with: in the fragment
  *  (`#link=…`), which the browser never sends to the server, or in the
@@ -19,15 +21,21 @@ const TRAILING = /[^A-Za-z0-9_-].*$/;
 export function keepShareLink(projectId: string, address: { search: string; hash: string }, store: SafeStore = safeSession): { search: string; hash: string } | null {
   const query = new URLSearchParams(address.search);
   const parts = address.hash.replace(/^#/, '').split('&').filter(Boolean);
-  const inHash = parts.find((p) => p.startsWith('link='));
-  const raw = inHash !== undefined ? inHash.slice('link='.length) : query.get('link');
+  const inHash = parts.find((p) => /^link(?:=|%3D)/i.test(p));
+  const raw = inHash !== undefined ? inHash.replace(/^link=/, '') : query.get('link');
   if (raw === null) return null;
-  const token = raw.replace(TRAILING, '');
-  if (TOKEN_RE.test(token)) store.set(key(projectId), token);
+  store.set(key(projectId), TOKEN_RE.test(raw) ? raw : NO_TOKEN);
   query.delete('link');
   const search = query.toString();
   const hash = parts.filter((p) => p !== inHash).join('&');
   return { search: search ? `?${search}` : '', hash: hash ? `#${hash}` : '' };
+}
+
+/** The address of the project a share link was meant for, when a program has
+ *  escaped its `#` and the token ended up in the path; null for any other path. */
+export function escapedShareLink(pathname: string): string | null {
+  const at = pathname.search(/%23link(?:=|%3D)/i);
+  return at === -1 ? null : `${pathname.slice(0, at)}#link=${NO_TOKEN}`;
 }
 
 export function pendingShareLink(projectId: string, store: SafeStore = safeSession): string | null {
