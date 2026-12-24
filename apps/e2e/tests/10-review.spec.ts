@@ -54,6 +54,8 @@ test.describe('review mode', () => {
       await expect(page.getByTestId('comment-submit'), 'an unchanged suggestion with no comment is nothing to send').toBeDisabled();
       // both fields start at two lines and grow with what is typed
       const suggestion = page.getByTestId('comment-suggestion');
+      // the dialog grows to its size as it opens, and its fields with it
+      await page.getByTestId('comment-composer').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)).then(() => {}));
       const h0 = (await suggestion.boundingBox())!.height;
       expect(Math.round(h0)).toBe(56);
       await expect(suggestion).toHaveCSS('resize', 'none');
@@ -100,6 +102,124 @@ test.describe('review mode', () => {
       await cleanup(request, id);
     }
   });
+});
+
+test('a half-written reply outlives a change of branch, and its thread being deleted', async ({ browser, page, request }) => {
+  const id = await createProject(request, 'Kept Reply');
+  const other = await browser.newContext();
+  try {
+    expect((await request.post(`/api/projects/${id}/branches`, { data: { name: 'draft' } })).ok()).toBeTruthy();
+    const c = await (await request.post(`/api/projects/${id}/comments`, {
+      data: { branch: 'main', file: 'main.tex', anchor: { from: 0, to: 5, quote: '\\docu' }, body: 'Check this', author: 'Bea' },
+    })).json();
+    await openProject(page, id);
+    await page.getByTestId('tab-review').click();
+    const box = page.getByTestId(`reply-${c.id}`);
+    const left = page.getByTestId(`reply-left-${c.id}`);
+    const toBranch = async (name: string) => {
+      await page.getByTestId('branch-menu').click();
+      await page.getByTestId(`branch-${name}`).click();
+      await expect(page.getByTestId('branch-menu')).toContainText(name);
+    };
+    await box.fill('Half a thought');
+    await expect(left).toHaveCount(0);
+    await toBranch('draft');
+    await expect(left).toContainText('Your reply to Bea is not sent. Go back to main to finish it:');
+    await expect(left).toContainText('Half a thought');
+    await expect(box).toHaveCount(0);
+    await toBranch('main');
+    await expect(box).toHaveValue('Half a thought');
+    await expect(left).toHaveCount(0);
+
+    // sent from here, and the branch changed while it is on its way: it is not kept as unsent, what followed it is
+    let go = () => {};
+    const held = new Promise<void>((r) => { go = r; });
+    await page.route('**/reply', async (route) => { await held; await route.continue(); });
+    await box.press('End');
+    await box.press('Enter');
+    await box.pressSequentially(' and more');
+    await toBranch('draft');
+    await expect(page.getByTestId('review-empty')).toBeVisible();
+    await expect(left).toHaveCount(0);
+    go();
+    await expect(left).toContainText('and more');
+    await expect(left).not.toContainText('Half a thought');
+    await toBranch('main');
+    await expect(box).toHaveValue('and more');
+    await expect(page.getByTestId(`comment-${c.id}`).locator('.review__reply')).toContainText(['Half a thought']);
+
+    // ---- a co-author deletes the thread ----
+    const bea = await other.newPage();
+    await openProject(bea, id);
+    await bea.getByTestId('tab-review').click();
+    await bea.getByTestId(`thread-more-${c.id}`).click();
+    await bea.getByTestId(`delete-${c.id}`).click();
+    await bea.getByTestId('dialog-confirm').click();
+    await expect(left).toContainText('The thread by Bea was deleted. Your reply was not sent:');
+    await expect(left).toContainText('and more');
+    await page.getByTestId(`reply-left-discard-${c.id}`).click();
+    await expect(left).toHaveCount(0);
+    await expect(page.getByTestId('review-panel')).toBeFocused();
+  } finally {
+    await other.close();
+    await cleanup(request, id);
+  }
+});
+
+test('what was typed around a reply on its way is kept without it, and a deleted branch is named', async ({ page, request }) => {
+  const id = await createProject(request, 'Reply Rest');
+  try {
+    expect((await request.post(`/api/projects/${id}/branches`, { data: { name: 'draft' } })).ok()).toBeTruthy();
+    const thread = async (branch: string) => (await (await request.post(`/api/projects/${id}/comments`, {
+      data: { branch, file: 'main.tex', anchor: { from: 0, to: 5, quote: '\\docu' }, body: 'Check this', author: 'Bea' },
+    })).json()).id as string;
+    const c = await thread('draft');
+    const [first, second] = [await thread('main'), await thread('main')];
+    await openProject(page, id);
+    await page.getByTestId('tab-review').click();
+    const toBranch = async (name: string) => {
+      await page.getByTestId('branch-menu').click();
+      await page.getByTestId(`branch-${name}`).click();
+      await expect(page.getByTestId('branch-menu')).toContainText(name);
+    };
+    await toBranch('draft');
+    const box = page.getByTestId(`reply-${c}`);
+    const go: Array<() => void> = [];
+    await page.route('**/reply', async (route) => { await new Promise<void>((r) => { go.push(r); }); await route.continue(); });
+    const sending = async (text: string) => {
+      await box.fill(text);
+      await box.press('Enter');
+      await expect.poll(() => go.length).toBe(1);
+    };
+    await sending('the sent part');
+    await box.fill('Also this: the sent part');
+    go.pop()!();
+    await expect(box).toHaveValue('Also this:');
+    await sending('the second one');
+    await box.fill('the other one');
+    go.pop()!();
+    await expect(page.getByTestId(`reply-sent-${c}`)).toContainText('Your reply was sent.');
+    await expect(box).toHaveValue('the other one');
+    await box.fill('Half a thought');
+    await expect(page.getByTestId(`reply-sent-${c}`)).toHaveCount(0);
+
+    // ---- its branch is deleted by someone else ----
+    await toBranch('main');
+    const left = page.getByTestId(`reply-left-${c}`);
+    await expect(left).toContainText('Your reply to Bea is not sent. Go back to draft to finish it:');
+    expect((await request.delete(`/api/projects/${id}/branches?name=draft`)).ok()).toBeTruthy();
+    await page.getByTestId('tab-files').click();
+    await page.getByTestId('tab-review').click();
+    await expect(left).toContainText('The branch draft was deleted. Your reply to Bea was not sent:');
+    await expect(left).toContainText('Half a thought');
+
+    // ---- Discard from the keyboard: on to the next card ----
+    const discard = page.getByTestId(`reply-left-discard-${c}`);
+    await discard.focus();
+    await page.keyboard.press('Enter');
+    await expect(left).toHaveCount(0);
+    expect(await page.evaluate(() => document.activeElement?.closest('[data-comment-card]')?.getAttribute('data-comment-card'))).toMatch(new RegExp(`^(${first}|${second})$`));
+  } finally { await cleanup(request, id); }
 });
 
 test.describe('real-time review', () => {

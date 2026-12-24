@@ -2,6 +2,7 @@ import { AUTH_ENABLED, findAccountByAddress, pub } from './auth.js';
 import { avatarVersion } from './avatars.js';
 import { canEdit, roleOf } from './authz.js';
 import { db } from './db/index.js';
+import { earlierNames, hasEarlierNames } from './earliernames.js';
 import type { Comment, ProjectMeta, User } from './db/types.js';
 import { isOrcidId } from './invites.js';
 import { isGuestId, linksOf } from './sharelinks.js';
@@ -56,6 +57,12 @@ export async function projectPeople(meta: ProjectMeta, threads?: Comment[]): Pro
   return people.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** `earlierNames` of an account, without those someone else in the project has now. */
+export async function earlierNamesHere(meta: () => Promise<ProjectMeta>, userId: string): Promise<ReturnType<typeof earlierNames>> {
+  if (!hasEarlierNames(userId)) return () => false;
+  return earlierNames(userId, (await projectPeople(await meta())).filter((p) => p.id !== userId).map((p) => p.name));
+}
+
 /** An entry of the share list with an account: how the owner's Share dialog
  *  shows the person (`avatar` as /api/users/:id/avatar takes it). */
 export interface Collaborator { entry: string; name: string; avatar?: string }
@@ -103,11 +110,11 @@ export function mentionedIn(text: string, requested: unknown, people: Person[], 
 
 /** The `mentions` of a text that was edited from `before` to `after`: without
  *  those it no longer names. An account the old text does not name either (it
- *  was renamed, or left the project) stays. */
+ *  was renamed since, or left the project) stays. */
 export function mentionsAfterEdit(mentions: string[], before: string, after: string, people: Person[]): string[] {
-  const named = namedIn(after, people);
+  const [was, is] = [namedIn(before, people), namedIn(after, people)];
   return mentions.filter((id) => {
     const p = people.find((x) => x.id === id);
-    return !p || named(p) || !namedIn(before, [p])(p);
+    return !p || is(p) || !was(p);
   });
 }

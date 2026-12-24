@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Comment, type DecisionChoice, type Person } from '../api';
+import { useEffect, useRef, useState } from 'react';
+import { api, Comment, type DecisionChoice, type Person } from '../api';
 import MentionTextarea, { MentionText, mentionsIn } from './MentionTextarea';
 import { friendlyDate } from '../util/dates';
 import LoadError from './LoadError';
@@ -12,6 +12,7 @@ import { foldedReplies } from '../util/replyFold';
 import { byBlocking, isFor, isOpenDecision, waitsOn } from '../util/decisions';
 import { safeStorage } from '../util/safeStorage';
 import { draftKey, draftOvertaken, useDecisionDrafts } from '../util/decisionDrafts';
+import { restAfter, setReplyDraft, useHeldReplies, useReplyDraft, type ReplyDraft } from '../util/replyDrafts';
 import DecisionBody from './DecisionBody';
 
 interface Props {
@@ -19,6 +20,8 @@ interface Props {
   comments: Comment[];
   /** The branch shown: a decision asked on another one says so. */
   branch: string;
+  /** The project's branches, as last loaded. */
+  branches?: string[];
   /** The panel is on screen. */
   shown?: boolean;
   /** Whether `comments` is this branch's list: before it arrives, or when it
@@ -73,27 +76,19 @@ const GUESS = 'From an older version of Aldine: the marked text may not be the o
 
 /** A reply to one thread: Enter or Reply sends it, Shift+Enter starts a new
  *  line. The text goes only once the server has it. */
-function ReplyBox({ c, onReply, people, autoFocus, onHold }: { c: Comment; autoFocus?: boolean; /** Whether the box has text or is sending. */ onHold(id: string, on: boolean): void; onReply(c: Comment, body: string, mentions?: string[]): Promise<void>; people: Person[] }) {
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
+function ReplyBox({ c, projectId, person, onReply, people, autoFocus }: { c: Comment; projectId: string; person: string; autoFocus?: boolean; onReply(c: Comment, body: string, mentions?: string[]): Promise<void>; people: Person[] }) {
+  const thread = { projectId, person, id: c.id, to: c.author, branch: c.branch, everywhere: !!c.decision };
+  const { text, busy, sent } = useReplyDraft(thread) ?? { text: '', busy: false, sent: false };
   const body = text.trim();
-  const holds = busy || !!body;
-  useEffect(() => {
-    if (!holds) return;
-    onHold(c.id, true);
-    return () => onHold(c.id, false);
-  }, [holds, c.id, onHold]);
   const ready = !busy && !!body && body.length <= COMMENT_MAX;
   const send = async () => {
     if (!ready) return;
-    setBusy(true);
+    setReplyDraft(thread, () => ({ busy: true }));
     try {
       await onReply(c, body, mentionsIn(body, people));
       // typed on while it was being sent: that is the next reply
-      setText((t) => (t.startsWith(text) ? t.slice(text.length).trimStart() : t));
-    } catch { /* the caller said why; the text stays for another try */ } finally {
-      setBusy(false);
-    }
+      setReplyDraft(thread, (d) => { const rest = restAfter(body, d.text); return { busy: false, text: rest ?? d.text, sent: rest === null }; });
+    } catch { /* the caller said why; the text stays for another try */ setReplyDraft(thread, () => ({ busy: false })); }
   };
   return (
     <div className="review__reply-box">
@@ -107,19 +102,40 @@ function ReplyBox({ c, onReply, people, autoFocus, onHold }: { c: Comment; autoF
           people={people}
           autoFocus={autoFocus}
           data-testid={`reply-${c.id}`}
-          onValue={setText}
+          onValue={(t) => setReplyDraft(thread, () => ({ text: t }))}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); }
           }}
         />
         <button className="btn btn--tinted btn--icon review__send" disabled={!ready} onClick={() => void send()} aria-label={busy ? 'Sending…' : 'Reply'} data-tip="Reply" aria-busy={busy || undefined} data-testid={`reply-send-${c.id}`}><IconSend /></button>
       </div>
+      {sent && <p className="review__note" role="status" data-testid={`reply-sent-${c.id}`}>Your reply was sent. You changed it while it was on its way, so this may repeat some of it.</p>}
       <LengthNote length={body.length} testId={`reply-count-${c.id}`} />
     </div>
   );
 }
 
-export default function ReviewPanel({ projectId, comments, branch, shown = true, load = 'ok', onRetry, activeFile, onReveal, onResolve, onDelete, onReply, onAccept, readOnly = false, readOnlyNote = 'Comments are off on this read-only showcase.', canDelete = () => true, canAccept = !readOnly, fileOrder = [], active = null, linked = null, people = [], meId, onAssign, canDecide = false, onDecide }: Props) {
+/** An unsent reply whose box is gone with its thread. */
+function LeftReply({ draft, why, onDiscard }: { draft: ReplyDraft; why: string; onDiscard(card: Element): void }) {
+  const now = useReplyDraft(draft);
+  const [copied, setCopied] = useState('');
+  if (!now) return null;
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(now.text); setCopied('Copied'); } catch { setCopied('Could not copy: select the text instead'); }
+  };
+  return (
+    <div className="review__item" role="group" tabIndex={-1} aria-label="Unsent reply" data-testid={`reply-left-${draft.id}`}>
+      <div className="review__lost">{why}</div>
+      <div className="review__body">{now.text}</div>
+      <div className="review__actions">
+        <button className="btn btn--text btn--small" onClick={() => void copy()} data-testid={`reply-left-copy-${draft.id}`}>{copied || 'Copy text'}</button>
+        <button className="btn btn--text btn--small" onClick={(e) => { onDiscard(e.currentTarget.closest('.review__item')!); setReplyDraft(draft, () => ({ text: '' })); }} data-testid={`reply-left-discard-${draft.id}`}>Discard</button>
+      </div>
+    </div>
+  );
+}
+
+export default function ReviewPanel({ projectId, comments, branch, branches, shown = true, load = 'ok', onRetry, activeFile, onReveal, onResolve, onDelete, onReply, onAccept, readOnly = false, readOnlyNote = 'Comments are off on this read-only showcase.', canDelete = () => true, canAccept = !readOnly, fileOrder = [], active = null, linked = null, people = [], meId, onAssign, canDecide = false, onDecide }: Props) {
   // For me is kept per project by this browser, as the file tree's view is.
   const [chosen, setChosen] = useState(() => safeStorage.get(viewKey(projectId)) === 'mine');
   const mine = chosen && !!meId;
@@ -148,16 +164,29 @@ export default function ReviewPanel({ projectId, comments, branch, shown = true,
     }).map((c) => c.id);
     setKept((k) => (now.every((x) => k.has(x)) ? k : new Set([...k, ...now])));
   }, [comments, shown, branch, canDecide, meId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const replies = useHeldReplies().filter((d) => d.projectId === projectId && d.person === (meId ?? ''));
   /** Threads whose reply box has text or is sending. One that is resolved
    *  meanwhile, here or by someone else, keeps its box and its place in the
-   *  list: anywhere else the box would be a new, empty one. */
-  const [held, setHeld] = useState<ReadonlySet<string>>(new Set());
-  const hold = useCallback((id: string, on: boolean) => setHeld((h) => {
-    if (h.has(id) === on) return h;
-    const next = new Set(h);
-    if (on) next.add(id); else next.delete(id);
-    return next;
-  }), []);
+   *  list: anywhere else the box would come up without the caret. */
+  const held = new Set(replies.map((d) => d.id));
+  /** Unsent replies whose thread is not in the list: it was deleted, or is on another branch. */
+  const left = load === 'ok' ? replies.filter((d) => !d.busy && !comments.some((c) => c.id === d.id)) : [];
+  /** The branches there are, asked for again while a reply is left on another: a co-author can delete it. */
+  const [known, setKnown] = useState(branches);
+  useEffect(() => setKnown(branches), [branches]);
+  const away = left.filter((d) => !d.everywhere && d.branch !== branch).map((d) => d.id).join(' ');
+  useEffect(() => {
+    if (!away || !shown) return;
+    let live = true;
+    api.branches(projectId).then((b) => { if (live) setKnown(b.map((x) => x.name)); }, () => { /* as last known */ });
+    return () => { live = false; };
+  }, [away, shown, projectId, comments]);
+  const whyLeft = (d: ReplyDraft) => {
+    if (d.sent) return `Your reply to ${d.to} was sent. You changed it while it was on its way, so this may repeat some of it:`;
+    if (d.everywhere || d.branch === branch) return `The thread by ${d.to} was deleted. Your reply was not sent:`;
+    if (known && !known.includes(d.branch)) return `The branch ${d.branch} was deleted. Your reply to ${d.to} was not sent:`;
+    return `Your reply to ${d.to} is not sent. Go back to ${d.branch} to finish it:`;
+  };
   const inPlace = (c: Comment) => isOpenDecision(c) || kept.has(c.id) || (!!c.decision && held.has(c.id));
   /** The thread as it was while open, for one that keeps its place. */
   const asOpen = (c: Comment): Comment => (held.has(c.id) || (c.decision && kept.has(c.id))
@@ -177,6 +206,13 @@ export default function ReviewPanel({ projectId, comments, branch, shown = true,
   useEffect(() => {
     if (linkedDecision) listRef.current?.querySelector<HTMLElement>(`[data-comment-card="${CSS.escape(linked!)}"]`)?.focus({ preventScroll: true });
   }, [linked, linkedDecision]);
+  /** To the card after the one that goes, else to the list: focus must not drop to the page. */
+  const focusPast = (card: Element) => {
+    const cards = [...listRef.current?.querySelectorAll<HTMLElement>('.review__item') ?? []];
+    const next = cards[cards.indexOf(card as HTMLElement) + 1];
+    const to = next && (next.tabIndex === -1 && next.hasAttribute('tabindex') ? next : next.querySelector<HTMLElement>('button'));
+    (to ?? listRef.current)?.focus({ preventScroll: true });
+  };
   const [said, setSaid] = useState('');
   /** The button pressed went with the options, or came back without them: focus goes on within the card. */
   const [refocus, setRefocus] = useState<string | null>(null);
@@ -292,7 +328,7 @@ export default function ReviewPanel({ projectId, comments, branch, shown = true,
           <span className="review__reply-author">{r.author}</span> <MentionText text={r.body} mentions={r.mentions} people={people} />{r.editedAt ? <span className="review__reply-edited"> (edited)</span> : null}
         </div>
       ))}
-      {!readOnly && (held.has(c.id) || (!c.resolved && (!d || replying[c.id]))) && <ReplyBox c={c} onHold={hold} onReply={onReply} people={people} autoFocus={replyTo.current === c.id} />}
+      {!readOnly && (held.has(c.id) || (!c.resolved && (!d || replying[c.id]))) && <ReplyBox c={c} projectId={projectId} person={meId ?? ''} onReply={onReply} people={people} autoFocus={replyTo.current === c.id} />}
       {!readOnly && <div className="review__actions">
         {d ? (
           <>
@@ -339,8 +375,10 @@ export default function ReviewPanel({ projectId, comments, branch, shown = true,
       )}
     >
     <p className="visually-hidden" role="status" data-testid="review-announce">{said}</p>
-    <div className={`panel-list review${mine ? ' review--mine' : ''}`} data-testid="review-panel" ref={listRef}>
+    <p className="visually-hidden" role="status">{left.map(whyLeft).join(' ')}</p>
+    <div className={`panel-list review${mine ? ' review--mine' : ''}`} data-testid="review-panel" ref={listRef} tabIndex={-1}>
       {mine && comments.length > 0 && <p className="review__note" data-testid="review-mine-note">Threads for you{forMe ? ` (${forMe} waiting)` : ''} · <button type="button" className="link-button" onClick={() => setMine(false)} data-testid="review-show-all">Show all</button></p>}
+      {left.map((d) => <LeftReply key={d.id} draft={d} why={whyLeft(d)} onDiscard={focusPast} />)}
       {mine && ordered.length === 0 && comments.length > 0 && (
         <p className="review__note" data-testid="review-mine-empty">No thread is assigned to you, mentions you or needs your decision.</p>
       )}

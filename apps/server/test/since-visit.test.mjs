@@ -226,6 +226,7 @@ for (const [who, trailer, want] of [
   [['Assistant', 'assistant@aldine.local'], '', [[], ['Assistant']]],
   [['Claude', 'claude@home.example'], '\n\nOn-behalf-of: Ben Okafor', [[], ['Assistant (for Ben Okafor)']]],
   [['Ben Okafor', 'ben@home'], '\n\nCo-authored-by: Claude <claude@home.example>', [['Ben Okafor', 'Claude'], []]],
+  [['Ben Okafor', 'ben@home'], '\n\nCo-authored-by: Claude Opus 5.6 <noreply@anthropic.com>', [['Ben Okafor'], ['Claude']]],
   [['Ben Okafor', 'ben@home'], '\n\nCo-authored-by: ChatGPT (for Ada) <assistant@aldine.local>', [['Ben Okafor'], ['ChatGPT (for Ada)']]],
 ]) {
   store.writeFile(P, 'main', 'notes.tex', `${who} ${trailer} ${want}\n`);
@@ -241,6 +242,17 @@ for (const [who, trailer, want] of [
   g('-c', 'user.name=Claude', '-c', 'user.email=claude2@example.org', 'commit', '-qam', 'laptop');
   eq((await get(cl)).count, 0, 'and a person called Claude who pushes sees no news of their own');
   await seen(ada);
+}
+
+// renamed without a commit email: the commits have only the name of that time
+{
+  const dee = await person('dee@example.org', 'Dee Old');
+  await join(dee, P, [ben.email]); await seen(dee); await seen(ben);
+  await type(dee, 'notes.tex', 'Typed under the old name.\n');
+  await auth.setName(dee.id, 'Dee New');
+  eq((await get(dee)).count, 0, 'what I saved before I changed my name is not news');
+  eq((await get(ben)).people.includes('Dee Old'), true, 'to others it is');
+  await seen(dee); await seen(ada);
 }
 
 // a merge without a name counts only where no other commit does

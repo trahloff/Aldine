@@ -330,10 +330,19 @@ for (const size of [PHONE, SIDEWAYS]) {
         const settings = page.locator('.modal--settings');
         await apart(settings);
 
-        // the room is the toast's: without it the dialog has its height back
+        // the room stays while the dialog is open, so that nothing in it moves from under a finger
         const beside = await box(settings);
         await toast.dispatchEvent('pointerout');
         await expect(page.locator('.toast')).toHaveCount(0);
+        await page.waitForTimeout(200);
+        expect(await box(settings)).toEqual(beside);
+        await page.keyboard.press('Escape');
+        await expect(settings).toHaveCount(0);
+        await page.waitForTimeout(400);
+        await page.getByTestId('toolbar-more').tap();
+        await page.getByTestId('more-settings').tap();
+        await expect(settings).toBeVisible();
+        await settings.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)).then(() => {}));
         const alone = await box(settings);
         expect(alone.bottom - alone.top).toBeGreaterThan(beside.bottom - beside.top);
       } finally {
@@ -342,6 +351,38 @@ for (const size of [PHONE, SIDEWAYS]) {
     });
   });
 }
+
+test.describe('several notices over a dialog on a low window', () => {
+  test.use({ viewport: SIDEWAYS, hasTouch: true, isMobile: true });
+
+  test('the dialog has most of its height back once they are all gone', async ({ page, request }) => {
+    const id = await project(request, 'Toast Stack', doc());
+    try {
+      await quiet(page, id);
+      await openProject(page, id);
+      await expect(page.locator('.toast')).toHaveCount(0);
+      await page.getByTestId('toolbar-more').tap();
+      await page.getByTestId('more-settings').tap();
+      const settings = page.locator('.modal--settings');
+      await expect(settings).toBeVisible();
+      await page.route(`**/api/projects/${id}`, (route) => (route.request().method() === 'PATCH'
+        ? route.fulfill({ status: 500, json: { error: 'the server did not answer in time. Check your connection, then try the same thing once more' } })
+        : route.fallback()));
+      for (const n of [1, 2, 3]) {
+        await page.getByTestId('settings-engine').selectOption('xelatex');
+        await expect(page.locator('.toast')).toHaveCount(n);
+      }
+      const under = await page.locator('.toasts').evaluate((el) => el.offsetHeight);
+      expect(under, 'the notices take more than a quarter of the window').toBeGreaterThan(SIDEWAYS.height / 4);
+      await expect.poll(async () => (await box(settings)).top).toBeGreaterThan(under);
+      const beside = await box(settings);
+      await expect(page.locator('.toast')).toHaveCount(0);
+      await expect.poll(async () => (await box(settings)).top).toBeLessThanOrEqual(SIDEWAYS.height / 4 + 24);
+      const after = await box(settings);
+      expect(after.bottom - after.top).toBeGreaterThan(beside.bottom - beside.top);
+    } finally { await cleanup(request, id); }
+  });
+});
 
 for (const size of TABLETS) {
   test.describe(`a tablet, ${size.width} x ${size.height}`, () => {

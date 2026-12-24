@@ -23,7 +23,7 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   reference, a Replace all or a delete in a project that commits by hand, and
   the commits of a Zotero sync and of a merge or pull someone asked for, name
   the person who did it. A Zotero sync that the page starts by itself names
-  nobody.
+  nobody in the history, and Home keeps the last edit a person made.
 - Decisions: an assistant (or a person) can put a question to the project's
   people that needs their judgement, with why it matters, two to four options
   and what follows from each, and what waits on the answer. Open ones are at
@@ -150,6 +150,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   now update an open History panel.
 - Typesetting the changes since a version that is not in the branch's history
   now says so, as it was meant to. Aldine took every version for part of it.
+- Home: the menu next to **New project** shows **Clone from GitHub…** and the
+  other git hosts also when it was opened before the page had finished loading.
 - When a branch is deleted while someone has it open, and a new one gets its
   name, the old text no longer ends up in the new branch. The open page says
   that the branch no longer exists, offers what was not saved as a download,
@@ -181,6 +183,11 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   called Ada. An edited comment no longer mentions someone it no longer names.
 - Resolving a thread, here or by a co-author, keeps a reply you are still
   writing. The box stays open until you send or empty it.
+- Editing a comment keeps a mention of someone who has since been renamed to a
+  name that a longer one begins with.
+- A reply you have begun is no longer lost when you switch the branch or when a
+  co-author deletes the thread. On its own branch it is back in its box;
+  otherwise Comments shows the text and says why it was not sent.
 - Home names the person who wrote a mention, not the one who began the thread,
   and drops the mention once you have answered. It shows the commented text
   without LaTeX commands, and **Show more** lists the rest in place.
@@ -194,6 +201,11 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   comment's card in the editor no longer lies over an open menu.
 - The notice about an assistant's edits **while you were away** also names the
   people who changed the project in that time.
+- The notices about edits while you were away and since you last looked do not
+  count what you wrote under an earlier name as someone else's. This works for
+  names changed in Account settings from this version on.
+- An open dialog no longer moves up when a notice above it goes, so a button
+  stays under the pointer.
 - Stop also works while a typeset waits for new commits from the git host: it
   ends at once and does not start later. During the wait the preview says
   "Waiting for new commits before typesetting…". A typeset that waits

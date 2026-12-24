@@ -5,7 +5,8 @@ import { roleOf } from './authz.js';
 import { db } from './db/index.js';
 import type { Comment, ProjectMeta } from './db/types.js';
 import { confirmedAddresses } from './invites.js';
-import { git, listProjects, repoDir } from './store.js';
+import { earlierNamesHere } from './people.js';
+import { git, listProjects, readMeta, repoDir } from './store.js';
 import { BRANCH_RE, isHiddenPath } from './util.js';
 
 /**
@@ -111,6 +112,7 @@ function peopleOf(author: string, email: string, requester: string, client: stri
     if (label && ASSISTANT_ADDRESSES.includes(address)) out.assistants.push({ client: label[1], for: label[2] });
     // the name alone is not enough: an account may be called Claude
     else if (gitops.isAgentAuthor(name) && ASSISTANT_ADDRESSES.includes(address)) out.assistants.push({ client: gitops.AGENT_COMMIT_AUTHOR, for: '' });
+    else if (address.toLowerCase() === gitops.CLAUDE_CODE_ADDRESS) out.assistants.push({ client: 'Claude', for: '' });
     else if (name && name !== 'Aldine') out.people.push({ name, email: address.toLowerCase() });
   };
   if (gitops.isAgentAuthor(author) && (ASSISTANT_ADDRESSES.includes(email) || requester.trim() || client.trim())) out.assistants.push({ client: gitops.clientOf(client, author) || gitops.AGENT_COMMIT_AUTHOR, for: requester.trim() });
@@ -129,7 +131,7 @@ const uniq = (list: string[]) => [...new Set(list.filter(Boolean))];
 
 export interface Whose {
   /** Everyone a commit names without the caller; null when it is the caller's alone. */
-  others(who: CommitPeople): CommitPeople | null;
+  others(who: CommitPeople, date: string): CommitPeople | null;
   /** The caller was there at this time: a save around it that names nobody may be theirs (`maybeYours`). */
   seenAt?: string;
 }
@@ -200,7 +202,7 @@ export async function changedSince(id: string, branch: string, base: string, who
     const [hash, date, author, email, committer, parents, requester, client, co, conflicts, rest] = log.slice(1 + i * 11, 12 + i * 11);
     const all = peopleOf(author, email, requester, client, co);
     const named = all.people.length + all.assistants.length;
-    const who = whose.others(all);
+    const who = whose.others(all, date);
     return {
       hash, date, at: Date.parse(date), lines: rest.split('\n'), conflicts: gitops.conflictsKept(conflicts), merge: parents.split(' ').filter(Boolean).length > 1, byAldine: committer === 'Aldine', named, who,
       own: named > (who ? who.people.length + who.assistants.length : 0),
@@ -358,9 +360,9 @@ export function isSamePerson(me: Looker, p: CommitPerson): boolean {
   return gitops.sameGitName(me.name, p.name) && p.email === gitops.authorEmail(gitops.commitSafeName(me.name));
 }
 
-const exceptPerson = (me: Looker, seenAt: string): Whose => ({
-  others: (who) => {
-    const people = who.people.filter((p) => !isSamePerson(me, p));
+const exceptPerson = (me: Looker, seenAt: string, had: (name: string, address: string, date: string) => boolean): Whose => ({
+  others: (who, date) => {
+    const people = who.people.filter((p) => !isSamePerson(me, p) && !had(p.name, p.email, date));
     return people.length || who.assistants.length ? { people, assistants: who.assistants } : null;
   },
   seenAt,
@@ -418,7 +420,7 @@ export async function sinceVisit(id: string, branch: string, me: Looker): Promis
     if (!head) throw new Error(`invalid reference: ${branch}`);
     return { ...nothing(head, head), first: true, since: null, asOf, comments: [], commentCounts: { comments: 0, decisions: 0 } };
   }
-  const [changed, threads] = await Promise.all([changedSince(id, branch, mark.head, exceptPerson(me, mark.at)), comments.threadsOn(id, branch)]);
+  const [changed, threads] = await Promise.all([changedSince(id, branch, mark.head, exceptPerson(me, mark.at, await earlierNamesHere(() => readMeta(id), me.id))), comments.threadsOn(id, branch)]);
   const fresh = commentsSince(threads, mark.at, (by) => by.authorId === me.id);
   const decisions = fresh.filter((c) => c.kind === 'question' || c.kind === 'decision').length;
   return { ...changed, first: false, since: mark.at, asOf, comments: fresh.slice(0, SINCE_COMMENTS), commentCounts: { comments: fresh.length - decisions, decisions } };

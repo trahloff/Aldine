@@ -7,6 +7,7 @@
  * datastore — env must be set before any src import, since AUTH_ENABLED and
  * the data/meta roots are read at module load.
  */
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -85,7 +86,7 @@ a = await activity();
 eq(a.commitCount, 1, 'the new Claude commit is reported');
 eq(a.commits.map((c) => c.hash), [h2], 'and only that one');
 eq(a.people, [], 'nobody else changed anything since');
-await commitAs('Cy Coauthor', 'notes.tex', 'Two people typed.\n', 'aldine: autosave\n\nCo-authored-by: Dee Typist <dee@example.com>');
+await commitAs('Cy Coauthor', 'notes.tex', 'Two people typed.\n', 'aldine: autosave\n\nCo-authored-by: Dee Typist <dee@example.com>\nCo-authored-by: Claude Opus 5.6 <noreply@anthropic.com>');
 a = await activity();
 eq([a.commitCount, a.people], [1, ['Cy Coauthor', 'Dee Typist']], 'the people who worked in the same time are named, those of one autosave too');
 // the caller's own commits: by commit email under any name, else by name and the address made from it
@@ -97,6 +98,28 @@ eq((await activity()).people, ['Cy Coauthor', 'Dee Typist'], 'her own work is no
 await commitAs({ name: 'Ada', email: 'other-ada@example.org' }, 'notes.tex', 'By a namesake.\n', 'aldine: autosave');
 a = await activity();
 eq(a.people, ['Ada', 'Cy Coauthor', 'Dee Typist'], 'another person of her name is named');
+// renamed without a commit email: the commit has only the name of that time
+await auth.setCommitEmail(ada.id, '');
+await commitAs('Ada', 'notes.tex', 'By Ada under her first name.\n', 'aldine: autosave');
+await auth.setName(ada.id, 'Ada Jr.');
+await commitAs('Ada Jr.', 'notes.tex', 'By Ada, with a full stop.\n', 'aldine: autosave');
+await auth.setName(ada.id, 'Augusta');
+await commitAs('Cy Coauthor', 'notes.tex', 'Typed with Ada again.\n', 'aldine: autosave\n\nCo-authored-by: Ada <ada@aldine.local>');
+await commitAs('Augusta', 'notes.tex', 'By Ada under her new name.\n', 'aldine: autosave');
+const others = ['Ada', 'Ada Before', 'Cy Coauthor', 'Dee Typist'];
+a = await activity();
+eq(a.people.sort(), others, 'of the two people called Ada only the namesake is left');
+check(!fs.readFileSync(path.join(tmp, 'meta', 'meta', 'earlier-names', `${ada.id}.json`), 'utf8').includes('Ada'), 'an old name is not kept in words');
+// the name in use by someone else after that: renamed on, without access or a guest, so in no list of people
+const { earlierNames } = await import('../src/earliernames.ts');
+const mine = earlierNames(ada.id);
+const inMin = (n) => new Date(Date.now() + n * 60_000).toISOString();
+eq([-60, 1, 10].map((n) => mine('Ada Jr', 'ada.jr.@aldine.local', inMin(n))), [true, true, false], 'an old name is hers up to the rename and an autosave still due');
+eq(earlierNames(ada.id, ['Ada Jr.'])('Ada Jr', 'ada.jr.@aldine.local', inMin(-60)), false, 'and not once someone else here has it');
+fs.writeFileSync(path.join(store.branchDir(id, 'main'), 'notes.tex'), 'By someone else, later.\n');
+execFileSync('git', ['-c', 'user.name=x', '-c', 'user.email=x@example.org', 'commit', '-qam', 'aldine: autosave', '--author', 'Ada Jr. <ada.jr.@aldine.local>', '--date', inMin(10)], { cwd: store.branchDir(id, 'main') });
+a = await activity();
+check(a.people.some((n) => n.startsWith('Ada Jr')), 'someone who works under her old name later is named');
 
 // ---- (5) the mark is per user: someone new starts at their first open ----
 const bob = await auth.register('bob@example.com', 'password123', 'Bob');
