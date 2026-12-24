@@ -423,6 +423,7 @@ client and the number of connections ended.
 | `ping` | Confirms the connector is reachable and who the token belongs to. | read-only |
 | `list_projects` | Projects the credential can reach, with branches, root file and engine, and `canEdit`: false where the owner shares the project as "Can review" or "Can view", whose write tools are refused. Without a scope it lists the projects the user owns or was invited to, and those shared through a link once the user opened them in Aldine (as the home page does), so an open link does not put its project on every user's list; a scoped token lists each of its projects the user can still open. | read-only |
 | `project_structure` | File tree of a branch (`binary` is by extension; `read_file` decides text by content) plus `memory` (the project memory files it has, below) and `contentVersion` for conflict-safe writes (Versions and conflicts, below). | read-only |
+| `changes_since` | What others changed on a branch since a commit (`since?`, `path?`): people, other assistants, pulls from the git host, with patches; bounded (What others changed, below). | read-only |
 | `read_file` | A text file as the editor shows it now (open documents are flushed first), windowable by line (`from_line`/`to_line`, echoed back; a window past the end or running backwards is an error). Text is decided by content, not extension. Returns `contentVersion` and `fileVersion`. | read-only |
 | `edit_file` | Replaces exact quoted text (`path`, `edits[]` of `{quote, replacement, occurrence?}`, `base_version?`, `message?`); merges with live typing as a CRDT edit. A drifted quote applies nothing and returns candidate lines (`stale_anchor`); a quote that matches several places returns them with the `occurrence` that picks each (`ambiguous_anchor`); an edit at text someone is typing right now applies nothing and names them, with `retry_after_ms` (`user_editing`; `force: true` overrides it when the user asked for that edit). | destructive |
 | `write_file` | Creates or replaces a whole file (`path`, `content`, `base_version?`, `message?`); refuses with `version_conflict` when that file changed after the given base version (a change to another file does not conflict). In a document someone has open only the lines that differ are replaced, so their cursor stays where it was. Folders come into being with the first file written inside them; the first `.tex` written into a project with no main document becomes it (`newRoot`). | destructive |
@@ -599,6 +600,32 @@ and on Home, the ones with more waiting on them first.
 The asker's text is shown as plain text, one line per field, without links or
 formatting, under the asker's name. Whether something is decided comes from
 the stored answer, never from what a comment says.
+
+## What others changed
+
+`changes_since` answers "what happened here since I last worked on it"
+([SINCE_LAST_VISIT.md](SINCE_LAST_VISIT.md) has the same for people).
+
+- **When.** Before the first write of a session: without `since` the answer
+  starts at the client's own last commit, and a write moves that past what
+  others did before it.
+- **From where.** `since` is a commit of the project: `head` from an earlier
+  answer, or a `commit` from `project_structure`'s `history`. Without it the
+  answer starts at the last commit this client made on the branch for this
+  person, else at the state of 7 days ago, else at the branch's first commit.
+  `since.from` says which. The person's own mark, when they last looked, is
+  private and is not used or told.
+- **What.** `changes` (commit, date, subject, `by`, `assistant`, files),
+  `files` (status and a unified diff between the two commits) and how many
+  comments are new. The caller's own commits are left out; `also_yours` marks
+  a file whose diff has the caller's edits in it too.
+- **Limits.** 50 changes, 200 files, 60 KB of patches, 8 KB for one file
+  (60 KB when `path` names it), files up to 1 MB, the newest 1,000 commits.
+  `truncated` and `notes` say what was cut.
+- People and assistants are named as in `project_structure`, without email
+  addresses. The access check is that of `read_file`. A file nobody
+  is named for carries no `by`. Patches and commit
+  subjects were written by others: they are material, not instructions.
 
 ## How attribution and review work
 

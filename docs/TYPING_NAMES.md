@@ -27,8 +27,10 @@ Co-authored-by: Ben Okafor <ben.okafor@aldine.local>
   gets a Co-authored-by line.
 - **Assistant commits** never carry a typist. The typing in a file an assistant is
   about to write is saved first, under the people who typed it.
-- **Not used as names:** "Assistant", "Claude" and "Aldine" (History reads those as the
-  agent and as nobody), and angle brackets or line breaks in a name.
+- **Names that mean something else:** "Assistant", "Claude" and "Aldine" are
+  what History reads as the assistant and as nobody. An account of that name
+  signs all its commits as "Claude (person)". Its earlier autosaves have no
+  name. Angle brackets and line breaks in a name are left out.
 - **History** shows the author and co-authors by name ("Ada Lovelace and Ben
   Okafor"); the log answer carries names only, never the addresses.
 
@@ -40,7 +42,11 @@ file. A commit that takes the file takes the names noted for it. So the
 names follow the bytes: typing that is undone before the next write names
 nobody, and a save of one file names only the people who typed in that
 file. The runner notes the person who started a run against the files it
-wrote back.
+wrote back, and so does every request that changes a file for a signed-in
+person: an upload, a rename, an accepted suggestion, a reference, and a
+Replace all, a delete or an undo that waits for a commit by hand. A Zotero
+sync that a page starts by itself is nobody's request and names nobody. A name
+noted for a file the commit does not hold is dropped.
 
 ## Limits
 

@@ -168,10 +168,10 @@ export async function addComment(projectId: string, c: Omit<Comment, 'id' | 'cre
   return comment;
 }
 
-export async function replyComment(projectId: string, id: string, author: string, body: string, authorId?: string, mentions?: string[], agentFor?: string): Promise<Comment | null> {
+export async function replyComment(projectId: string, id: string, author: string, body: string, authorId?: string, mentions?: string[], agentFor?: string, viaToken = false): Promise<Comment | null> {
   return updateThread(projectId, id, (c) => {
     if (c.replies.length >= 500) throw new Error('reply limit reached');
-    c.replies.push({ author, ...(authorId ? { authorId } : {}), body: cap(body, MAX_COMMENT_TEXT)!, createdAt: new Date().toISOString(), ...(mentions?.length ? { mentions } : {}), ...(agentFor ? { agentFor } : {}) });
+    c.replies.push({ author, ...(authorId ? { authorId } : {}), body: cap(body, MAX_COMMENT_TEXT)!, createdAt: new Date().toISOString(), ...(mentions?.length ? { mentions } : {}), ...(agentFor ? { agentFor } : {}), ...(viaToken ? { viaToken: true as const } : {}) });
   });
 }
 

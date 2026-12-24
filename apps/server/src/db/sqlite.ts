@@ -719,6 +719,18 @@ export class SqliteStore implements DataStore {
     if (!PROJECT_ID_RE.test(projectId)) throw new Error('bad project id');
     this.run(`DELETE FROM project_visits WHERE project_id=?1`, projectId);
   }
+  async listProjectVisitors(projectId: string): Promise<string[]> {
+    if (!PROJECT_ID_RE.test(projectId)) return [];
+    return this.all(`SELECT DISTINCT user_id FROM project_visits WHERE project_id=?1`, projectId).map((r) => r.user_id);
+  }
+  async deleteProjectVisitsOf(userId: string, projectId: string): Promise<void> {
+    if (!PROJECT_ID_RE.test(projectId)) throw new Error('bad project id');
+    this.run(`DELETE FROM project_visits WHERE user_id=?1 AND project_id=?2`, userId, projectId);
+  }
+  async deleteProjectVisitsAt(projectId: string, branch: string): Promise<void> {
+    if (!PROJECT_ID_RE.test(projectId)) throw new Error('bad project id');
+    this.run(`DELETE FROM project_visits WHERE project_id=?1 AND branch=?2`, projectId, branch);
+  }
 
   // ---- project list: opens ----
   private rowToOpen(r: Row): ProjectOpen {

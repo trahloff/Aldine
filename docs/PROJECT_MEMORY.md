@@ -58,7 +58,8 @@ description.
 newest first, each with its short hash, date, subject, the person (`by`)
 and, for an assistant's commit, the client it came through (`assistant`;
 `by` is then the person it worked for). A fresh session sees what changed
-since the newest memory entry without asking.
+since the newest memory entry without asking; `changes_since` with one of
+these commits returns the differences.
 
 ## Status
 

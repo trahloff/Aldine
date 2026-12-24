@@ -48,6 +48,12 @@
     "message": { "type": "string", "required": true },
     "project": { "type": "string", "required": false }
   },
+  "changes_since": {
+    "branch": { "type": "string", "required": false },
+    "path": { "type": "string", "required": false },
+    "project": { "type": "string", "required": false },
+    "since": { "type": "string", "required": false }
+  },
   "check_references": {
     "branch": { "type": "string", "required": false },
     "project": { "type": "string", "required": false }
@@ -60,7 +66,8 @@
   "compile": {
     "branch": { "type": "string", "required": false },
     "clean": { "type": "boolean", "required": false },
-    "project": { "type": "string", "required": false }
+    "project": { "type": "string", "required": false },
+    "root_file": { "type": "string", "required": false }
   },
   "create_project": {
     "name": { "type": "string", "required": true },
@@ -96,7 +103,8 @@
   },
   "get_pdf_url": {
     "branch": { "type": "string", "required": false },
-    "project": { "type": "string", "required": false }
+    "project": { "type": "string", "required": false },
+    "root_file": { "type": "string", "required": false }
   },
   "list_citations": {
     "branch": { "type": "string", "required": false },

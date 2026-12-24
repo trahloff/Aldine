@@ -988,6 +988,30 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 .showcase-note { display: flex; align-items: center; gap: 8px; padding: 6px 16px; font-size: var(--text-s); line-height: var(--lh-s); color: var(--text); background: color-mix(in srgb, var(--accent) 8%, var(--bg-panel)); border-bottom: 1px solid var(--hairline); }
 .showcase-note__text { flex: 1; min-width: 0; }
 
+/* What others changed since the person last looked (components/SinceVisit.tsx):
+   quieter than the notices above, which ask for something. */
+.since-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 4px 16px; font-size: var(--text-s); line-height: var(--lh-s); color: var(--text-2); background: var(--bg-panel); border-bottom: 1px solid var(--hairline); }
+.since-line__text { min-width: 0; overflow-wrap: anywhere; }
+.since-line__actions { display: inline-flex; gap: 8px; }
+.since__heading { outline: none; }
+.since__file { border-top: 1px solid var(--hairline); padding: 4px 0; }
+.since__head { display: flex; align-items: center; gap: 8px; }
+.since__toggle, .since__comment { display: flex; min-width: 0; padding: 6px 4px; border: 0; border-radius: var(--radius-s); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.since__toggle { flex: 1; align-items: flex-start; gap: 6px; }
+.since__toggle > .history__chev { margin-top: 2px; }
+.since__comment { flex-direction: column; width: 100%; gap: 2px; }
+@media (hover: hover) { .since__toggle:hover, .since__comment:hover { background: var(--bg-hover); } }
+.since__name { display: flex; flex-direction: column; min-width: 0; }
+.since__path { font-size: var(--text-m); font-weight: 600; overflow-wrap: anywhere; }
+.since__meta { font-size: var(--text-s); line-height: var(--lh-s); color: var(--text-2); overflow-wrap: anywhere; }
+.since__quote { font-size: var(--text-m); overflow-wrap: anywhere; }
+.since__body { padding: 0 0 8px; }
+.since__note { margin: 4px 4px 8px; font-size: var(--text-s); line-height: var(--lh-s); color: var(--text-2); }
+.since__title { margin: 16px 0 4px; font-size: var(--text-m); font-weight: 600; }
+.since__comments { list-style: none; margin: 0; padding: 0; }
+.diff__jump { padding: 2px 0; border: 0; background: none; color: var(--accent-text); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.diff__jump-hint { white-space: pre; }
+
 /* Whether the open file's edits are on the server (components/SyncStatus.tsx):
    quiet text while they are, a warning pill when the connection is gone. */
 .sync-status { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-weight: 500; color: var(--text-3); white-space: nowrap; }
@@ -3515,7 +3539,7 @@ h3.review__divider { font-size: inherit; line-height: inherit; font-weight: 600;
 .editor-shell--phone .pane--preview { background: var(--bg-well); }
 .editor-shell--phone .pdf-pane { margin: 0 var(--safe-r) 0 var(--safe-l); }
 .editor-shell--phone .file-preview__stage { border: solid transparent; border-width: 0 var(--safe-r) 0 var(--safe-l); }
-.editor-shell--phone :is(.remote-pending, .showcase-note) { padding-left: max(var(--space-4), var(--safe-l)); padding-right: max(var(--space-4), var(--safe-r)); }
+.editor-shell--phone :is(.remote-pending, .showcase-note, .since-line) { padding-left: max(var(--space-4), var(--safe-l)); padding-right: max(var(--space-4), var(--safe-r)); }
 @media (min-width: 641px) {
   .editor-shell--phone :is(.find-pill, .pdf-find) { right: max(var(--space-3), var(--safe-r)); max-width: calc(100% - var(--space-3) - max(var(--space-3), var(--safe-r)) - var(--safe-l)); }
 }

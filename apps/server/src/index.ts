@@ -4,6 +4,7 @@ import { instance } from './instance.js';
 import { buildApp, isCollabUpgrade } from './app.js';
 import { finishDeletes } from './gitops.js';
 import { hocuspocus, shutdownFlushSet, closeProjectConnections, closeUserConnections, onAutoCommit, recoverTyped, settleForShutdown, closeExpiredLinkSessions, closeSignedOutConnections, SIGNED_OUT_CHECK_MS } from './collab.js';
+import { pruneAllMarks } from './since.js';
 import { scheduleAutopush, setPullFirstHandler } from './autopush.js';
 import { pullNow, startAutopull, stopAutopull } from './autopull.js';
 import { checkProvisioning, deprovisionProject } from './provision.js';
@@ -113,6 +114,11 @@ const sweepTrash = () => store.purgeExpiredTrash(TRASH_DAYS, async (meta) => { a
   .catch((err) => console.error('[aldine] trash purge failed', err));
 sweepTrash();
 setInterval(sweepTrash, 24 * 60 * 60 * 1000).unref();
+// A share link that expired reaches no route: the "last looked" marks of the
+// people it let in go with the next of these.
+const sweepMarks = () => pruneAllMarks().catch((err) => console.error('[aldine] mark sweep failed', err));
+void sweepMarks();
+setInterval(sweepMarks, 24 * 60 * 60 * 1000).unref();
 // Kept doc states of removed files (keptDocs.ts) expire after a day.
 const sweepKept = () => { try { sweepKeptDocs(); } catch (err) { console.error('[aldine] kept doc sweep failed', err); } };
 sweepKept();

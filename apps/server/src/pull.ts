@@ -5,6 +5,7 @@ import { branchDir, resetProjectOpenBranch } from './store.js';
 import { listComments } from './comments.js';
 import { forgetPdfUrls, withBranchTypesetsClosed } from './compile.js';
 import { forgetBranch } from './activity.js';
+import { forgetBranchMarks } from './since.js';
 import { PlainError } from './sync-errors.js';
 import { safeJoin } from './util.js';
 
@@ -46,7 +47,7 @@ export async function pullIntoEditors(id: string, o: PullOptions): Promise<PullR
       await rewriteUnderDocs(id, 'main', async (open) => {
         const c = o.commit;
         done.committed = (await gitops.autoCommitHeld(id, 'main', c ? c.message : undefined, c ? c.author : undefined, !!c)).committed;
-        const plan = await gitops.planMergeHeld(id, tip, gitops.mergeSource(o.remoteBranch, o.url));
+        const plan = await gitops.planMergeHeld(id, tip, gitops.mergeSource(o.remoteBranch, o.url), c ? c.author : undefined);
         if (plan.kind !== 'merge') { done.result = plan; return []; }
         const files = await gitops.uncommittedAmong(id, plan.changed);
         if (files.length && (!c || attempt === ATTEMPTS)) { done.result = { kind: 'uncommitted', files }; return []; }
@@ -173,6 +174,7 @@ async function removeUnused(id: string, branch: string, head: string): Promise<b
   markTreeChanged(id, branch);
   forgetPdfUrls(id, branch);
   forgetBranch(id, branch);
+  await forgetBranchMarks(id, branch);
   await resetProjectOpenBranch(id, branch);
   return true;
 }
