@@ -48,7 +48,7 @@ export async function unattendedRemote(meta: store.ProjectMeta): Promise<Linked 
   if (!link) return linkedRemote(meta, '');
   const linker = link.connectedBy ? await getUser(link.connectedBy) : null;
   const member = !link.connectedBy || isMember(meta, linker && await pubFull(linker));
-  const l = await linkedRemote(meta, '', member ? link : { ...link, connectedBy: undefined });
+  const l = await (member ? linkedRemote(meta, link.connectedBy ?? '') : linkedRemote(meta, '', { ...link, connectedBy: undefined }));
   if (isLinked(l) || l.code !== 'no-connection') return l;
   return { code: l.code, error: member
     ? 'The account that linked this project can no longer pull it. Add a token for this project in Git access.'
