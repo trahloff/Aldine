@@ -214,6 +214,20 @@ try {
     eq(disk(), pulled.replace('head\n', 'head\nT\n'), `a start killed before ${step}: the next one adds the typing once`);
   }
 
+  // several servers on one volume: a fresh record may be another one's save under way
+  await gone();
+  set(between[0][1]);
+  process.env.REDIS_URL = 'set for this check only';
+  collab.finishSaves();
+  eq(disk(), OLD, 'with several servers a start leaves a save of the last seconds alone');
+  collab.flushBranchDocs(id, 'main');
+  eq(disk(), saved, 'the next flush of the branch finishes it');
+  set(between[0][1]);
+  fs.utimesSync(record, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000));
+  collab.finishSaves();
+  eq(disk(), saved, 'and a start an older one');
+  delete process.env.REDIS_URL;
+
   // the file deleted in Aldine takes the record with it
   set(between[0][1]);
   collab.evictDoc(id, 'main', 'b.tex');
