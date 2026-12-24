@@ -21,7 +21,7 @@ const typeset = (name, files, engine = '-pdf') => new Promise((resolve) => {
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir);
   for (const [f, t] of Object.entries(files)) fs.writeFileSync(path.join(dir, f), t);
-  execFile('latexmk', ['-norc', engine, '-interaction=nonstopmode', '-synctex=1', '-outdir=out', 'main.tex'], { cwd: dir, env: { ...process.env, SOURCE_DATE_EPOCH: '1700000000' }, maxBuffer: 1e9 }, (err) => {
+  execFile('latexmk', ['-norc', engine, '-interaction=nonstopmode', '-synctex=1', '-outdir=out', 'main.tex'], { cwd: dir, env: { ...process.env, SOURCE_DATE_EPOCH: '1700000000', FORCE_SOURCE_DATE: '1' }, maxBuffer: 1e9 }, (err) => {
     try { resolve(err ? null : fs.readFileSync(path.join(dir, 'out/main.pdf'))); } catch { resolve(null); }
   });
 });
@@ -106,6 +106,7 @@ const TEA = '\\newcommand{\\tea}{Tee}\\else\\newcommand{\\tea}{Tea}\\fi';
 const X = '\\usepackage{iftex}';
 const N = '\\newif\\ifweb';
 const B = ' \\ifweb Xe text\\else plain words\\fi';
+const LICENSED = '% LaTeX Project Public License\n\\ProvidesPackage{theirs}\\RequirePackage{iftex}\\newif\\ifweb\\ifXeTeX\\webtrue\\fi\n';
 const ENGINES = [
   ['XeTeXversion', XE + TEA, '\\tea{} is hot. ' + XE + ' Xe text\\else plain words\\fi'],
   ['undefined test', '\\ifx\\XeTeXversion\\undefined\\newcommand{\\tea}{Tea}\\else\\newcommand{\\tea}{Tee}\\fi', '\\tea'],
@@ -140,6 +141,10 @@ const ENGINES = [
   ['mode word',X+N+'\\def\\mode{p}\\ifXeTeX\\def\\mode{x}\\fi\\def\\x{x}\\ifx\\mode\\x\\webtrue\\fi','a'+B],
   ['expl3',N+'\\ExplSyntaxOn\\sys_if_engine_xetex:T{\\webtrue}\\ExplSyntaxOff','a'+B],
   ['iffontspec loaded',N+X+'\\ifXeTeX\\usepackage{fontspec}\\fi\\makeatletter\\@ifpackageloaded{fontspec}{\\webtrue}{}\\makeatother','a'+B],
+  ['IfPackageLoadedTF',N+X+'\\ifXeTeX\\usepackage{fontspec}\\fi\\IfPackageLoadedTF{fontspec}{\\webtrue}{}','a'+B],
+  ['default encoding',N+'\\def\\tu{TU}\\ifx\\encodingdefault\\tu\\webtrue\\fi','a'+B],
+  ['switch of a published style','\\usepackage{theirs}','a'+B,{'theirs.sty':LICENSED}],
+  ['command of a published style','\\usepackage{theirs}','a \\onlyxe{Xe text} b',{'theirs.sty':LICENSED+'\\newcommand{\\onlyxe}[1]{\\ifweb#1\\fi}\n'}],
   ['font encoding',N+X+'\\ifXeTeX\\usepackage{fontspec}\\fi\\makeatletter\\def\\tu{TU}\\ifx\\f@encoding\\tu\\webtrue\\fi\\makeatother','a'+B],
   ['note command switched by engine',X+'\\newcommand{\\own}[1]{}\\ifXeTeX\\renewcommand{\\own}[1]{#1}\\fi','a \\own{Xe text} b'],
   ['let gobble by engine',X+'\\makeatletter\\ifXeTeX\\newcommand{\\own}[1]{#1}\\else\\let\\own\\@gobble\\fi\\makeatother','a \\own{Xe text} b'],
@@ -184,7 +189,8 @@ async function run(n, files, engine) {
   check((await typeset(n, r.files, engine))?.equals(all), `${n}: the PDF is the same, byte for byte`);
   // what stayed is still where the finder saw it, so removing the named places leaves no secret
   check(!SECRET.test(inBody(cleaned)) || secretsNamed([...r.kept, ...r.removed], cleaned), `${n}: what is left is named`);
-  eq(r.kept.length + r.removed.length, hidden.length, `${n}: each place is on one of the two lists`);
+  const inside = hidden.filter((h) => !r.removed.includes(h) && r.removed.some((x) => x.file === h.file && x.start <= h.start && h.end <= x.end));
+  eq(r.kept.length + r.removed.length + inside.length, hidden.length, `${n}: each place is on one of the two lists, or went with the text around it`);
   return { ...r, body: inBody(r.files).trim() };
 }
 
@@ -232,6 +238,8 @@ try {
     });
     const more = [...engineJobs, ...commonJobs];
     await Promise.all(Array.from({ length: 5 }, async () => { for (let j = more.shift(); j; j = more.shift()) await j(); }));
+    const inner = await run('inner', paper(D, 'A \\own{SECRET one \\ifdefined\\DRAFT some words\\fi} b'));
+    eq([SECRET.test(inner.body), inner.kept.length], [false, 0], 'a text inside one that went is not said to be still there');
     // several commands, of which some print: what is silent goes, what is not is named
     const r = await run('mixed', paper(`${D}\\newcommand{\\loud}[1]{\\ifdefined\\relax#1\\fi}\\newcommand{\\quiet}[1]{}`, 'A \\own{SECRET}\\quiet{SECRET} \\loud{REAL} \\ifdn SECRET\\else REAL\\fi'));
     check(!SECRET.test(r.body) && r.kept.every((h) => ['\\loud', '\\ifdn'].includes(h.command)), 'mixed: only what prints stays');

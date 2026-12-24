@@ -203,7 +203,7 @@ export async function takeOutUnprinted(files: Record<string, Buffer>, hidden: Hi
     queue.push(part.slice(0, cut), part.slice(cut));
   }
   const gone = new Set(removed);
-  return { files: result, removed, kept: hidden.filter((h) => !gone.has(h)), runs };
+  return { files: result, removed, kept: hidden.filter((h) => !gone.has(h) && !removed.some((r) => r.file === h.file && r.start <= h.start && h.end <= r.end)), runs };
 }
 
 export const SUBMISSION_FILE_RE = /^submission-[a-f0-9]{16}\.zip$/;

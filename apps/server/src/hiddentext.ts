@@ -51,7 +51,7 @@ const canHide = (body: string) => CAN_HIDE.test(body) || (/\\(?:sbox|savebox|set
 const BRANCHES = new Set(['ifthenelse', 'ifbool', 'iftoggle']);
 const NOTE_ENVS = ['todo', 'todos', 'TODO', 'todoenv', 'todonote', 'todonotes', 'todolist', 'draftnote', 'draftnotes'];
 /** A test on the engine, by the names it goes by: iftex and its kin, the engines' own commands, expl3. */
-const ENGINE = /(?:\\|csname\s*)(?:if|Require)(?:pdf|xe|lua|luahb|e|u?p|v|aleph|tu|texpad)tex(?:ng)?(?![A-Za-z@])|\\ifpdf(?![A-Za-z@])|[{,]\s*(?:iftex|ifpdf|ifplatform)\s*[,}]|(?:XeTeX|luatex|pdftex)(?:version|revision|banner)|directlua|pdfoutput|outputmode|strcmp|sys_(?:if_)?engine|\\(?:Uchar|Umath|luafunction)|f@encoding|\\(?:fmt|format)name|(?:ifdefined|ifx|ifcsname|ifdef|ifundef|ifcsdef|ifcsundef|isundefined|@ifundefined)\s*\{?\s*\\?(?:pdf|XeTeX|lua)[A-Za-z]+|@ifpackageloaded\s*\{(?:fontspec|unicode-math)\}/i;
+const ENGINE = /(?:\\|csname\s*)(?:if|Require)(?:pdf|xe|lua|luahb|e|u?p|v|aleph|tu|texpad)tex(?:ng)?(?![A-Za-z@])|\\ifpdf(?![A-Za-z@])|[{,]\s*(?:iftex|ifpdf|ifplatform)\s*[,}]|(?:XeTeX|luatex|pdftex)(?:version|revision|banner)|directlua|pdfoutput|outputmode|strcmp|sys_(?:if_)?engine|\\(?:Uchar|Umath|luafunction)|f@encoding|encodingdefault|\\(?:fmt|format)name|(?:ifdefined|ifx|ifcsname|ifdef|ifundef|ifcsdef|ifcsundef|isundefined|@ifundefined)\s*\{?\s*\\?(?:pdf|XeTeX|lua)[A-Za-z]+|IfPackageLoaded(?:TF|T|F)?\s*\{\s*(?:fontspec|unicode-math|polyglossia|luatexja|xeCJK)\s*\}/i;
 /** A test on another output, HTML or DVI, which is not typeset here. */
 const OUTPUT = /\\(?:iflatexml|HCode|if(?:html|dvi|dvips|warp)|(?:begin\{)?warp(?:HTML|print|ing)[a-z]*)(?![A-Za-z@])|[{,]\s*(?:latexml|tex4ht|lwarp|ifdvi|hyperlatex|hevea)\s*[,}]|(?:ifdefined|ifcsname|ifdef|ifundef|ifcsdef|ifcsundef|isundefined|@ifundefined)\s*\{?\s*\\?(?:HCode|lx@|LWR)|sys_if_output_dvi/;
 /** A class or package with this licence is a published one: what it asks is its own business. */
@@ -301,6 +301,10 @@ export function cleanFiles(files: Record<string, Uint8Array>, keep: string[], ro
     const byte = (o: number) => (lf.length === r.text.length ? o : o + cleanLine(o) - 1);
     for (const { from, ...h } of hiddenIn(lf, marks, places, isFile, preamble.has(stem(f)) && !source.includes('\\begin{document}'))) out.hidden.push({ file: f, line: sourceLine(from), ...h, start: byte(h.start), end: byte(h.end), fixed: h.fixed || elsewhere });
   }
+  // a published one counts when the text hangs on a command or switch of its own
+  const asked = new Set(out.hidden.filter((h) => !h.fixed).map((h) => h.command.slice(1)));
+  out.engines ||= defining.filter((f) => PUBLISHED.test(text.get(f)!)).map((f) => codeOnly(text.get(f)!, info.verbatimEnvs))
+    .some((code) => ENGINE.test(code) && [...code.matchAll(/\\([A-Za-z@]+)/g)].some((m) => asked.has(m[1])));
   return out;
 }
 

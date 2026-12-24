@@ -24,7 +24,8 @@
  * as SOURCE_DATE_EPOCH, without FORCE_SOURCE_DATE, so an unchanged document
  * typesets to the same bytes while \today stays today. LuaTeX would date
  * \today by it too, so LuaLaTeX typesets are not reproducible, but
- * for a copy sent with `fixedClock: true`, which nobody reads.
+ * for a copy sent with `fixedClock: true`, which nobody reads. There
+ * FORCE_SOURCE_DATE is set too: XeTeX writes the minute into its PDFs.
  *
  * `ephemeral: true` marks a typeset of a copy the caller deletes as soon as
  * it answers: no preamble format build and no thumbnail render is started,
@@ -715,6 +716,8 @@ async function compileInner(body, job) {
     // whatever the service itself was started with: only the request decides the epoch
     delete env.SOURCE_DATE_EPOCH;
     delete env.FORCE_SOURCE_DATE;
+    // XeTeX writes the minute of the typeset into the PDF, unless told to take this clock too
+    if (body.fixedClock === true) env.FORCE_SOURCE_DATE = '1';
     Object.assign(env, epoch);
     return { cwd: absDir, detached: true, env };
   };

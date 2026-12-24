@@ -105,7 +105,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   text, up to five more times, and takes it out only when the PDF is the same
   byte for byte. What it cannot prove stays in the ZIP and is named by file
   and line. When the paper asks which TeX engine typesets it, the PDF of every
-  engine that can has to stay the same, with up to twelve more typesets. Code
+  engine that can has to stay the same, with up to twelve more typesets. An
+  engine that cannot typeset it on your server, for want of a font for
+  example, has no say. Code
   that loads, defines or sets something is never taken out, nor is any such
   text from a paper that is also written for HTML or DVI output. Aldine cannot
   promise to find every hidden text.
