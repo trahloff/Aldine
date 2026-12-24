@@ -3377,7 +3377,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     // one that ended while nobody watched, before any awareness has reached it.
     let me: Parameters<typeof gitops.agentActivitySince>[3];
     if (auth.AUTH_ENABLED && user) {
-      me = { name: user.name || user.email || '', email: user.commitEmail, had: await earlierNamesHere(store.readMeta(req.params.id), user.id) };
+      me = { name: user.name || user.email || '', email: user.commitEmail, had: await earlierNamesHere(() => store.readMeta(req.params.id), user.id) };
     }
     try { return { ...(await gitops.agentActivitySince(req.params.id, branch, mark, me)), sessionActive: agentSessionActive(req.params.id, branch) }; }
     catch (err: any) { return reply.code(400).send({ error: err.message }); }
@@ -3699,10 +3699,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const branch = req.body?.branch || 'main';
       const olderThan = typeof req.body?.olderThan === 'number' && req.body.olderThan > 0 ? req.body.olderThan : undefined;
       try {
-        // one the page starts by itself names nobody
+        // one the page starts by itself is nobody's edit
         const auto = olderThan !== undefined || req.body?.auto === true;
         const sync = await zotero.syncProject(req.params.id, branch, !!req.body?.force, undefined, olderThan, auto ? {} : syncedBy(req, branch));
-        if (sync.synced) noteEdit(req.params.id, branch, auto ? null : editorOf(reqUser(req)));
+        if (sync.synced && !auto) noteEdit(req.params.id, branch, editorOf(reqUser(req)));
         return sync;
       } catch (err: any) {
         if (err instanceof zotero.ZoteroAccessError) {

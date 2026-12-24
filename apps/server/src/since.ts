@@ -103,8 +103,6 @@ function unquoted(line: string): string {
 }
 
 /** The addresses assistants' commits carry, the one from before 1.25 included. */
-/** How Claude Code signs as a co-author, whatever name of a model it gives. */
-const CLAUDE_CODE_ADDRESS = 'noreply@anthropic.com';
 const ASSISTANT_ADDRESSES = [gitops.AGENT_COMMIT_AUTHOR, gitops.LEGACY_AGENT_COMMIT_AUTHOR].map(gitops.authorEmail);
 
 function peopleOf(author: string, email: string, requester: string, client: string, coAuthors: string): CommitPeople {
@@ -114,7 +112,7 @@ function peopleOf(author: string, email: string, requester: string, client: stri
     if (label && ASSISTANT_ADDRESSES.includes(address)) out.assistants.push({ client: label[1], for: label[2] });
     // the name alone is not enough: an account may be called Claude
     else if (gitops.isAgentAuthor(name) && ASSISTANT_ADDRESSES.includes(address)) out.assistants.push({ client: gitops.AGENT_COMMIT_AUTHOR, for: '' });
-    else if (address.toLowerCase() === CLAUDE_CODE_ADDRESS) out.assistants.push({ client: 'Claude', for: '' });
+    else if (address.toLowerCase() === gitops.CLAUDE_CODE_ADDRESS) out.assistants.push({ client: 'Claude', for: '' });
     else if (name && name !== 'Aldine') out.people.push({ name, email: address.toLowerCase() });
   };
   if (gitops.isAgentAuthor(author) && (ASSISTANT_ADDRESSES.includes(email) || requester.trim() || client.trim())) out.assistants.push({ client: gitops.clientOf(client, author) || gitops.AGENT_COMMIT_AUTHOR, for: requester.trim() });
@@ -422,7 +420,7 @@ export async function sinceVisit(id: string, branch: string, me: Looker): Promis
     if (!head) throw new Error(`invalid reference: ${branch}`);
     return { ...nothing(head, head), first: true, since: null, asOf, comments: [], commentCounts: { comments: 0, decisions: 0 } };
   }
-  const [changed, threads] = await Promise.all([changedSince(id, branch, mark.head, exceptPerson(me, mark.at, await earlierNamesHere(readMeta(id), me.id))), comments.threadsOn(id, branch)]);
+  const [changed, threads] = await Promise.all([changedSince(id, branch, mark.head, exceptPerson(me, mark.at, await earlierNamesHere(() => readMeta(id), me.id))), comments.threadsOn(id, branch)]);
   const fresh = commentsSince(threads, mark.at, (by) => by.authorId === me.id);
   const decisions = fresh.filter((c) => c.kind === 'question' || c.kind === 'decision').length;
   return { ...changed, first: false, since: mark.at, asOf, comments: fresh.slice(0, SINCE_COMMENTS), commentCounts: { comments: fresh.length - decisions, decisions } };

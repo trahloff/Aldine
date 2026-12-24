@@ -23,7 +23,7 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   reference, a Replace all or a delete in a project that commits by hand, and
   the commits of a Zotero sync and of a merge or pull someone asked for, name
   the person who did it. A Zotero sync that the page starts by itself names
-  nobody, in the history or as the last to edit the project.
+  nobody in the history, and Home keeps the last edit a person made.
 - Decisions: an assistant (or a person) can put a question to the project's
   people that needs their judgement, with why it matters, two to four options
   and what follows from each, and what waits on the answer. Open ones are at

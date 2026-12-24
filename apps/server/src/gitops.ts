@@ -424,6 +424,8 @@ export function sameGitName(name: string, written: string): boolean {
   return !!mine && mine === clean(written);
 }
 
+/** How Claude Code signs as a co-author, whatever name of a model it gives. */
+export const CLAUDE_CODE_ADDRESS = 'noreply@anthropic.com';
 export const authorEmail = (author: string) => `${author.toLowerCase().replace(/[^a-z0-9]+/g, '.')}@aldine.local`;
 
 /** Who a commit is by: a display name, or a name with the account's own
@@ -1372,7 +1374,7 @@ export async function agentActivitySince(id: string, branch: string, mark: { hea
     if (mark && touched.length) {
       const by = [[author, email], ...f[i + 5].split('\x1f').map((v) => { const m = /^(.*?)\s*<([^>]*)>\s*$/.exec(v.trim()); return m ? [m[1], m[2]] : [v.trim(), '']; })];
       const isMe = (name: string, address: string) => !!me && (me.email && address === me.email || sameGitName(me.name, name) && address === authorEmail(commitSafeName(me.name)) || !!me.had?.(name, address, date));
-      for (const [name, address] of by) if (name && name !== 'Aldine' && !isAgentAuthor(name) && !isMe(name, address)) people.add(name);
+      for (const [name, address] of by) if (name && name !== 'Aldine' && !isAgentAuthor(name) && address.toLowerCase() !== CLAUDE_CODE_ADDRESS && !isMe(name, address)) people.add(name);
     }
     if (!isAgentAuthor(author)) continue;
     const client = clientOf(f[i + 4], author);

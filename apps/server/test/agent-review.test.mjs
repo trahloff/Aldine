@@ -86,7 +86,7 @@ a = await activity();
 eq(a.commitCount, 1, 'the new Claude commit is reported');
 eq(a.commits.map((c) => c.hash), [h2], 'and only that one');
 eq(a.people, [], 'nobody else changed anything since');
-await commitAs('Cy Coauthor', 'notes.tex', 'Two people typed.\n', 'aldine: autosave\n\nCo-authored-by: Dee Typist <dee@example.com>');
+await commitAs('Cy Coauthor', 'notes.tex', 'Two people typed.\n', 'aldine: autosave\n\nCo-authored-by: Dee Typist <dee@example.com>\nCo-authored-by: Claude Opus 5.6 <noreply@anthropic.com>');
 a = await activity();
 eq([a.commitCount, a.people], [1, ['Cy Coauthor', 'Dee Typist']], 'the people who worked in the same time are named, those of one autosave too');
 // the caller's own commits: by commit email under any name, else by name and the address made from it

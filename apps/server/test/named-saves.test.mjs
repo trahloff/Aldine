@@ -124,11 +124,16 @@ eq(last(H), 'Ada Lovelace <ada.lovelace@aldine.local>|', 'and one\'s own work na
 
 // a Zotero sync the page starts by itself is nobody's request
 const NOBODY = 'Aldine <aldine@localhost>|';
+const activity = await import('../src/activity.ts');
+const lastEdit = async (id) => (await activity.activitySnapshot()).get(id)?.lastEdit;
+activity.noteEdit(P, 'main', { id: ada.id, name: ada.name });
 const since = (who, branch = 'main', id = P) => call('GET', `/api/projects/${id}/since-visit?branch=${branch}`, who);
 for (const [what, body] of [['the sync on open', { olderThan: 3600 }], ['the export again for another bibliography style', { force: false, auto: true }]]) {
   await store.updateMeta(P, (m) => ({ ...m, zotero: { ...m.zotero, lastSyncedAt: '2020-01-01T00:00:00.000Z' } }));
   const head = git(P, 'rev-parse', 'main');
+  const edited = await lastEdit(P);
   eq((await call('POST', `/api/projects/${P}/zotero/sync`, ben, { branch: 'main', ...body })).synced, true, `setup: ${what} ran`);
+  eq(await lastEdit(P), edited, `${what} is not the last edit of the project`);
   await gitops.autosave(P, 'main');
   check(git(P, 'rev-parse', 'main') !== head, `setup: ${what} was committed`);
   eq(last(P), NOBODY, `${what} names nobody`);

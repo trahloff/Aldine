@@ -58,9 +58,9 @@ export async function projectPeople(meta: ProjectMeta, threads?: Comment[]): Pro
 }
 
 /** `earlierNames` of an account, without those someone else in the project has now. */
-export async function earlierNamesHere(meta: ProjectMeta | Promise<ProjectMeta>, userId: string): Promise<ReturnType<typeof earlierNames>> {
+export async function earlierNamesHere(meta: () => Promise<ProjectMeta>, userId: string): Promise<ReturnType<typeof earlierNames>> {
   if (!hasEarlierNames(userId)) return () => false;
-  return earlierNames(userId, (await projectPeople(await meta)).filter((p) => p.id !== userId).map((p) => p.name));
+  return earlierNames(userId, (await projectPeople(await meta())).filter((p) => p.id !== userId).map((p) => p.name));
 }
 
 /** An entry of the share list with an account: how the owner's Share dialog
