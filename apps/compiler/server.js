@@ -747,20 +747,21 @@ async function compileInner(body, job) {
   const t0 = Date.now();
   if (!usingFormat) record.forgetFormat(fdbPath, { cwd: path.join(absDir, rootDir), fmtDir: pre.fmtDir });
   let { code, out, timedOut } = await latexmk(afterDraft);
-  // \include{chapters/one} writes chapters/one.aux in the output folder. latexmk
-  // makes the folder it lacks only when the log says so with a leading `! `,
-  // which -file-line-error replaces with the place. TeX stops at the first one
-  // it lacks, so the folders of the other .tex files are made with it.
+  // \include{chapters/one} writes chapters/one.aux in the output folder, which
+  // needs that folder there. latexmk before 4.88 makes it only when the log says
+  // so with a leading `! `, which -file-line-error replaces with the place; a
+  // later one makes it, but a draft has no second pass left to use it, and the
+  // next run repeats the failure. TeX stops at the first folder it lacks, so
+  // those of the other .tex files are made with it.
   if (code !== 0 && !timedOut && !job.stopped) {
-    const lacks = [...readLog(out).matchAll(/: I can't write on file `"?([^`'"\n]+)\/[^/`'"\n]*\.aux"?'/g)].map((m) => path.join(outAbs, m[1]));
-    const make = lacks.filter((d) => d.startsWith(outAbs + path.sep) && !fs.existsSync(d));
-    if (make.length) {
+    const lacks = [...readLog(out).matchAll(/: I can't write on file `"?([^`'"\n]+)\/[^/`'"\n]*\.aux"?'/g)].map((m) => path.join(outAbs, m[1])).filter((d) => d.startsWith(outAbs + path.sep));
+    if (lacks.length) {
       let others = [];
       try { others = texFolders(path.join(absDir, rootDir)); } catch { /* the ones TeX named are enough to go on */ }
-      for (const d of new Set([...make, ...others.map((f) => path.join(outAbs, f))])) {
+      for (const d of new Set([...lacks, ...others.map((f) => path.join(outAbs, f))])) {
         try { fs.mkdirSync(d, { recursive: true }); } catch { /* TeX names what it cannot write */ }
       }
-      ({ code, out, timedOut } = await latexmk(true));
+      if (lacks.some((d) => fs.existsSync(d) && fs.statSync(d).isDirectory())) ({ code, out, timedOut } = await latexmk(true));
     }
   }
   if (code === 0 && !timedOut && !fs.existsSync(pdfPath)) {
