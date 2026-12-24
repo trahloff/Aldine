@@ -11,7 +11,8 @@ import { isHiddenPath } from './util.js';
 import { guessRoot } from './root.js';
 import { CompilerUnavailableError, pagesFromLog } from './compile.js';
 import { ZipStream } from './zipstream.js';
-import { cleanInWorker, withoutTexts, type CleanedFiles, type HiddenText } from './hiddentext.js';
+import { cleanInWorker, shiftsWithout, withoutTexts, type LineShifts, type CleanedFiles, type HiddenText } from './hiddentext.js';
+import { flattenInWorker, pdfWithoutPaths, type FlatFiles, type FlatPlace } from './flatten.js';
 import { isPng, pngSize, shrinkPngInWorker, stripImageMetadata, SHRINK_MAX_PIXELS } from './imageclean.js';
 
 /**
@@ -23,7 +24,9 @@ import { isPng, pngSize, shrinkPngInWorker, stripImageMetadata, SHRINK_MAX_PIXEL
  * stays and a draft chapter nothing \inputs goes. The copy is then cleaned
  * (texclean.ts, imageclean.ts), typeset again, and handed out only when
  * that typeset succeeds. Text the PDF may not show (hiddentext.ts) goes only
- * when the copy typesets to the same bytes without it, in every engine the paper asks for. The project, its files and its history are not
+ * when the copy typesets to the same bytes without it, in every engine the paper asks for. With `flat`, every file
+ * moves to the top level (flatten.ts), and the ZIP has it that way only when
+ * that copy typesets to the same PDF. The project, its files and its history are not
  * touched; the ZIP lands in the branch's output folder like a PDF.
  *
  * Two and more cold typesets can outlast a proxy's timeout, so an export is a job:
@@ -39,7 +42,23 @@ const TYPESET_TIMEOUT_MS = Number(process.env.ALDINE_SUBMISSION_TIMEOUT_MS || 30
 const PICKUP_MS = 5 * 60_000;
 const JOB_TTL_MS = Number(process.env.ALDINE_SUBMISSION_JOB_TTL_MS || 30 * 60_000);
 
-export interface SubmissionOptions { shrinkImages?: boolean }
+export interface SubmissionOptions {
+  shrinkImages?: boolean;
+  /** Every file at the top level of the ZIP, for systems that cannot read folders. */
+  flat?: boolean;
+}
+
+export interface FlatSummary {
+  /** False: the ZIP has the project's folders, and `reason` says why. */
+  made: boolean;
+  /** Files whose name in the ZIP is not their path in the project; every other list but `files` and `bbl` names files as in the project. */
+  renamed: Array<{ from: string; to: string }>;
+  reason?: string;
+  /** Not made: paths in the source that a macro builds, which could not be rewritten. */
+  places?: FlatPlace[];
+  /** Not made, and no such path: other places that name a file by its folder, one of which may be the cause. */
+  mentions?: FlatPlace[];
+}
 
 export interface SubmissionSummary {
   /** Files in the ZIP. */
@@ -71,6 +90,8 @@ export interface SubmissionSummary {
   bbl: string | null;
   pagesBefore: number | null;
   pagesAfter: number | null;
+  /** Only when asked for. */
+  flat?: FlatSummary;
 }
 
 /** Something about the document keeps it from being exported; the message is for the person. */
@@ -206,6 +227,44 @@ export async function takeOutUnprinted(files: Record<string, Buffer>, hidden: Hi
   return { files: result, removed, kept: hidden.filter((h) => !gone.has(h) && !removed.some((r) => r.file === h.file && r.start <= h.start && h.end <= r.end)), runs };
 }
 
+/** The cleaned copy with every file at the top level, when that typesets to the PDF `pdf` it gives with folders; else as it was, with the reason. */
+async function withoutFolders(files: Record<string, Buffer>, root: string, sources: Record<string, Buffer>, shifts: LineShifts, engine: string | undefined, pdf: Buffer | null, pages: number | null, jobId: string, progress: (s: string) => void): Promise<{ files: Record<string, Buffer>; names: Record<string, string>; summary: FlatSummary }> {
+  let flat: FlatFiles | undefined;
+  const refuse = (reason: string) => ({ files, names: {}, summary: { made: false, renamed: [], reason, places: flat?.places ?? [], mentions: flat?.places.length ? [] : flat?.mentions ?? [] } });
+  progress('Moving every file to the top level of the copy');
+  try { flat = await flattenInWorker(files, root, sources, shifts); }
+  catch (err) {
+    console.warn(`[aldine] submission: moving files to the top level failed: ${(err as Error)?.message ?? err}`);
+    return refuse('The source is too large to rewrite its paths here.');
+  }
+  const { names } = flat;
+  const made = { files: flat.files, names, summary: { made: true, renamed: Object.entries(names).filter(([from, to]) => from !== to).map(([from, to]) => ({ from, to })).sort((a, b) => (a.from < b.from ? -1 : 1)) } };
+  if (!made.summary.renamed.length && Object.entries(files).every(([f, b]) => b.equals(flat!.files[f]))) return made;
+  if (!pdf) return refuse('The PDF of the copy with folders could not be read, so there is nothing to compare with.');
+  const typeset = (some: Record<string, Buffer>, main: string) => typesetCopy(some, main, engine, (t) => {
+    let bytes: Buffer | null = null;
+    try { bytes = t.hasPdf ? fs.readFileSync(path.join(t.outDir, `${t.base}.pdf`)) : null; } catch { /* no PDF */ }
+    return { ...t, bytes };
+  }, jobId);
+  try {
+    progress('Typesetting the copy without folders');
+    const t = await typeset(flat.files, flat.root);
+    if (t.cut) return refuse('The typeset of the copy without folders was cut short.');
+    if (!t.ok || !t.bytes) return refuse(`Without folders the paper does not typeset${t.firstError ? ` (${t.firstError})` : ''}.`);
+    const want = pdfWithoutPaths(pdf);
+    if (pdfWithoutPaths(t.bytes) === want) return made;
+    progress('Comparing the PDFs');
+    const again = await typeset(files, root);
+    if (!again.bytes || pdfWithoutPaths(again.bytes) !== want) return refuse('This paper gives a different PDF each time it is typeset, so it cannot be shown that it stays the same without folders.');
+    return refuse(t.pages !== null && pages !== null && t.pages !== pages
+      ? `Without folders the PDF has ${t.pages} ${t.pages === 1 ? 'page' : 'pages'} instead of ${pages}.`
+      : 'Without folders the PDF is not the same.');
+  } catch (err) {
+    if (!(err instanceof CompilerUnavailableError)) console.warn(`[aldine] submission: checking the copy without folders failed: ${(err as Error)?.message ?? err}`);
+    return refuse('The copy without folders could not be typeset to check it. Try again later.');
+  }
+}
+
 export const SUBMISSION_FILE_RE = /^submission-[a-f0-9]{16}\.zip$/;
 const submissionFileName = (jobId: string) => `submission-${jobId}.zip`;
 /** Files of jobs still running or recently finished: a newer export does not delete them. */
@@ -245,7 +304,7 @@ async function buildSubmission(projectId: string, branch: string, opts: Submissi
     throw new SubmissionError('The source is too large or too deeply nested to clean here, so no ZIP was made. The project was not changed.');
   }
   const { stats, hidden } = clean;
-  let { cleaned } = clean;
+  let { cleaned, shifts } = clean;
   const summary: SubmissionSummary = { files: [], omitted, ...stats, unprinted: [], maybeUnprinted: [], imagesStripped: 0, imagesShrunk: 0, imagesTooLarge: [], bbl: null, pagesBefore: first.pages, pagesAfter: null };
   for (const f of keep) {
     if (!/\.(png|jpe?g)$/i.test(f)) continue;
@@ -273,7 +332,7 @@ async function buildSubmission(projectId: string, branch: string, opts: Submissi
 
   progress('Typesetting the cleaned copy');
   const pdf = (t: Typeset) => { try { return t.ok && t.hasPdf ? fs.readFileSync(path.join(t.outDir, `${t.base}.pdf`)) : null; } catch { return null; } };
-  const second = await typesetCopy(cleaned, root, meta.engine, (t) => ({ ...t, bytes: hidden.length ? pdf(t) : null }), jobId);
+  const second = await typesetCopy(cleaned, root, meta.engine, (t) => ({ ...t, bytes: hidden.length || opts.flat ? pdf(t) : null }), jobId);
   if (!second.ok || !second.hasPdf) {
     throw new SubmissionError(`The cleaned copy does not typeset${second.firstError ? ` (${second.firstError})` : ''}, so it is not offered. The source itself is fine; please report this, with the main file if you can share it.`);
   }
@@ -286,10 +345,17 @@ async function buildSubmission(projectId: string, branch: string, opts: Submissi
       progress(`Checking which text the PDF does not show (typeset ${run} of at most ${of})`);
       return typesetCopy(some, root, engine ?? meta.engine, (t) => { if (t.cut) throw new Error('the typeset was cut short'); return pdf(t); }, jobId);
     }, others);
+    shifts = shiftsWithout(shifts, cleaned, proof.removed);
     cleaned = proof.files;
     const place = ({ file, line, command }: HiddenText) => ({ file, line, command });
     summary.unprinted = proof.removed.map(place);
     summary.maybeUnprinted = proof.kept.map(place);
+  }
+  if (opts.flat) {
+    const flat = await withoutFolders(cleaned, root, files, shifts, meta.engine, second.bytes, second.pages, jobId, progress);
+    cleaned = flat.files;
+    summary.flat = flat.summary;
+    if (flat.summary.made && summary.bbl) summary.bbl = flat.names[summary.bbl];
   }
   summary.files = Object.keys(cleaned).sort();
 
@@ -356,7 +422,7 @@ function prune(now = Date.now()): void {
   }
 }
 
-const latestKey = (owner: string, projectId: string, branch: string, opts: SubmissionOptions) => [owner, projectId, branch, opts.shrinkImages ? 1 : 0].join('\n');
+const latestKey = (owner: string, projectId: string, branch: string, opts: SubmissionOptions) => [owner, projectId, branch, opts.shrinkImages ? 1 : 0, opts.flat ? 1 : 0].join('\n');
 
 /**
  * The export already running for the same owner, project, branch and

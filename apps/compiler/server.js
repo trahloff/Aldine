@@ -627,6 +627,13 @@ function keepOutOfGit(outAbs) {
   } catch { /* typesetting does not depend on it */ }
 }
 
+/** The folders below `dir` that hold a .tex file, relative to it. */
+function texFolders(dir, rel = '') {
+  const entries = fs.readdirSync(path.join(dir, rel), { withFileTypes: true });
+  const own = rel && entries.some((e) => e.isFile() && /\.tex$/i.test(e.name)) ? [rel] : [];
+  return own.concat(...entries.filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => texFolders(dir, path.join(rel, e.name))));
+}
+
 /** Marks that the last run of this document was a draft that owes a full one. */
 const draftMarkOf = (base) => `.${base}.draft`;
 
@@ -740,6 +747,28 @@ async function compileInner(body, job) {
   const t0 = Date.now();
   if (!usingFormat) record.forgetFormat(fdbPath, { cwd: path.join(absDir, rootDir), fmtDir: pre.fmtDir });
   let { code, out, timedOut } = await latexmk(afterDraft);
+  // \include{chapters/one} writes chapters/one.aux in the output folder, which
+  // needs that folder there. latexmk before 4.88 makes it only when the log says
+  // so with a leading `! `, which -file-line-error replaces with the place. A
+  // later one makes it, but spends a pass on each folder, as TeX stops at the
+  // first it lacks: a draft has none left, and a paper with several folders runs
+  // out of them with no error in its last log, so the output of every pass is
+  // read. The folders of the other .tex files are made with the ones it names.
+  if (code !== 0 && !timedOut && !job.stopped) {
+    const lacks = [...`${out}\n${readLog('')}`.matchAll(/: I can't write on file `"?([^`'"\n]+)\/[^/`'"\n]*\.aux"?'/g)].map((m) => path.join(outAbs, m[1])).filter((d) => d.startsWith(outAbs + path.sep));
+    if (lacks.length) {
+      let others = [];
+      try { others = texFolders(path.join(absDir, rootDir)); } catch { /* the ones TeX named are enough to go on */ }
+      for (const d of new Set([...lacks, ...others.map((f) => path.join(outAbs, f))])) {
+        try { fs.mkdirSync(d, { recursive: true }); } catch { /* TeX names what it cannot write */ }
+      }
+      if (lacks.some((d) => fs.existsSync(d) && fs.statSync(d).isDirectory())) {
+        // what the failed run recorded: stopped or out of time, the next one leaves it, and the request after it would only repeat the failure
+        fs.rmSync(fdbPath, { force: true });
+        ({ code, out, timedOut } = await latexmk(true));
+      }
+    }
+  }
   if (code === 0 && !timedOut && !fs.existsSync(pdfPath)) {
     // latexmk believed everything was current but the PDF is gone (cleaned
     // output dir / stale state) — force a real rebuild.

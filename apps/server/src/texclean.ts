@@ -57,7 +57,7 @@ export interface CleanStats {
 }
 
 /** Environments whose body TeX reads with other catcodes: nothing in them is a comment. */
-const VERBATIM_ENVS = new Set([
+export const VERBATIM_ENVS = new Set([
   'verbatim', 'verbatim*', 'Verbatim', 'Verbatim*', 'BVerbatim', 'LVerbatim', 'SaveVerbatim', 'VerbatimOut',
   'lstlisting', 'minted', 'alltt', 'filecontents', 'filecontents*', 'comment*', 'luacode', 'luacode*',
   'tcblisting', 'codebox',
@@ -67,7 +67,7 @@ const VERBATIM_ENVS = new Set([
 ]);
 
 /** Inline commands whose argument is read verbatim: \verb|…|, \Verb|…|, \lstinline|…|, \mintinline{lang}|…|, \mint{lang}|…|. */
-const INLINE_VERBATIM = new Set(['verb', 'Verb', 'lstinline', 'mintinline', 'mint', 'pyv', 'sagestr']);
+export const INLINE_VERBATIM = new Set(['verb', 'Verb', 'lstinline', 'mintinline', 'mint', 'pyv', 'sagestr']);
 
 /** TeX's own conditionals (pdfTeX, e-TeX, XeTeX, LuaTeX): what \fi and \else count against. */
 const PRIMITIVE_CONDITIONALS = new Set([
@@ -90,7 +90,7 @@ const ARGUMENT_IFS = new Set([
 ]);
 
 /** Commands whose first argument is a URL or a path, where % is a character. */
-const URL_COMMANDS = new Set(['url', 'href', 'path', 'nolinkurl']);
+export const URL_COMMANDS = new Set(['url', 'href', 'path', 'nolinkurl']);
 
 /** Notes for the authors that the submitted paper must not carry. */
 export const NOTE_COMMANDS = new Set(['todo', 'todoi', 'missingfigure', 'listoftodos']);
@@ -112,7 +112,7 @@ function controlWord(text: string, i: number): { name: string; end: number } {
 
 /** The end (exclusive) of the balanced group opening at `i` (text[i] === '{'), or -1.
  *  Escaped braces and braces in comments do not count; in a \url a % is a character. */
-function groupEnd(text: string, i: number): number {
+export function groupEnd(text: string, i: number): number {
   let depth = 0;
   for (let j = i; j < text.length; j++) {
     const c = text[j];
@@ -131,7 +131,7 @@ function groupEnd(text: string, i: number): number {
 }
 
 /** The same where the argument is read verbatim: no escapes, braces only nest. */
-function rawGroupEnd(text: string, i: number): number {
+export function rawGroupEnd(text: string, i: number): number {
   let depth = 0;
   for (let k = i; k < text.length; k++) {
     if (text[k] === '{') depth++;
@@ -141,7 +141,7 @@ function rawGroupEnd(text: string, i: number): number {
 }
 
 /** The end of an optional argument opening at `i` (text[i] === '['), braces respected, or -1. */
-function optionEnd(text: string, i: number, close = ']'): number {
+export function optionEnd(text: string, i: number, close = ']'): number {
   let depth = 0;
   for (let j = i + 1; j < text.length; j++) {
     const c = text[j];

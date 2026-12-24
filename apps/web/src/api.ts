@@ -673,6 +673,8 @@ export interface SubmissionExport extends SubmissionJob {
   bbl: string | null;
   pagesBefore: number | null;
   pagesAfter: number | null;
+  /** Only when asked for a ZIP without folders. Not made: the ZIP has the project's folders. */
+  flat?: { made: boolean; renamed: Array<{ from: string; to: string }>; reason?: string; places?: Array<SourcePlace & { path: string }>; mentions?: Array<SourcePlace & { path: string }> };
 }
 
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
@@ -812,8 +814,8 @@ export const api = {
   /** Direct link (not a fetch): the browser saves the branch's source as a ZIP. */
   archiveUrl: (id: string, branch: string) => withBase(`/api/projects/${id}/archive?branch=${encodeURIComponent(branch)}`),
   /** Typesets a cleaned copy of the branch for a journal or arXiv; the answer links its ZIP. */
-  startSubmission: (id: string, branch: string, shrinkImages: boolean) =>
-    req<SubmissionJob | SubmissionExport>(`/api/projects/${id}/submission`, { method: 'POST', body: JSON.stringify({ branch, shrinkImages }) }),
+  startSubmission: (id: string, branch: string, shrinkImages: boolean, flat: boolean) =>
+    req<SubmissionJob | SubmissionExport>(`/api/projects/${id}/submission`, { method: 'POST', body: JSON.stringify({ branch, shrinkImages, flat }) }),
   submissionStatus: (id: string, job: string) =>
     req<SubmissionJob | SubmissionExport>(`/api/projects/${id}/submission/${encodeURIComponent(job)}`),
   /** Typesets the branch with what changed since `since` marked (latexdiff); the answer links the PDF. */
