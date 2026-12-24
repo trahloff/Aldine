@@ -33,6 +33,16 @@ try {
     const r = await typeset(engine, { engine });
     eq([r.status, r.ok, /\((\d+) pages?/.exec(r.log)?.[1]], [200, true, '3'], `${engine}: files from three folders, one with a space`);
   }
+  // with a bibliography and a table of contents, which need the passes the folders would use up
+  project('book');
+  fs.writeFileSync(path.join(data, 'book/main.tex'), '\\documentclass{article}\n\\begin{document}\n\\tableofcontents\n\\include{a/x}\nSee \\cite{leaf}.\n\\include{b/c/y}\\include{d/w}\n\\bibliographystyle{plain}\n\\bibliography{tea}\n\\end{document}\n');
+  fs.writeFileSync(path.join(data, 'book/a/x.tex'), '\\section{Leaves}\nA.\n');
+  // BibTeX takes no space in the name of an .aux file, so none here
+  fs.mkdirSync(path.join(data, 'book/d'));
+  fs.writeFileSync(path.join(data, 'book/d/w.tex'), 'D.\n');
+  fs.writeFileSync(path.join(data, 'book/tea.bib'), '@book{leaf, author={Ada Leaf}, title={On Tea}, year={1999}, publisher={Kettle}}\n');
+  const book = await typeset('book', {});
+  eq([book.ok, book.errors.map((e) => e.message)], [true, []], 'a paper with a bibliography settles in one request');
   project('draft');
   const draft = await typeset('draft', { draft: true });
   check(draft.pdf, `a draft typesets: ${JSON.stringify(draft.errors)}`);

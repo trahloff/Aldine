@@ -749,12 +749,13 @@ async function compileInner(body, job) {
   let { code, out, timedOut } = await latexmk(afterDraft);
   // \include{chapters/one} writes chapters/one.aux in the output folder, which
   // needs that folder there. latexmk before 4.88 makes it only when the log says
-  // so with a leading `! `, which -file-line-error replaces with the place; a
-  // later one makes it, but a draft has no second pass left to use it, and the
-  // next run repeats the failure. TeX stops at the first folder it lacks, so
-  // those of the other .tex files are made with it.
+  // so with a leading `! `, which -file-line-error replaces with the place. A
+  // later one makes it, but spends a pass on each folder, as TeX stops at the
+  // first it lacks: a draft has none left, and a paper with several folders runs
+  // out of them with no error in its last log, so the output of every pass is
+  // read. The folders of the other .tex files are made with the ones it names.
   if (code !== 0 && !timedOut && !job.stopped) {
-    const lacks = [...readLog(out).matchAll(/: I can't write on file `"?([^`'"\n]+)\/[^/`'"\n]*\.aux"?'/g)].map((m) => path.join(outAbs, m[1])).filter((d) => d.startsWith(outAbs + path.sep));
+    const lacks = [...`${out}\n${readLog('')}`.matchAll(/: I can't write on file `"?([^`'"\n]+)\/[^/`'"\n]*\.aux"?'/g)].map((m) => path.join(outAbs, m[1])).filter((d) => d.startsWith(outAbs + path.sep));
     if (lacks.length) {
       let others = [];
       try { others = texFolders(path.join(absDir, rootDir)); } catch { /* the ones TeX named are enough to go on */ }
