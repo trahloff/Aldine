@@ -362,13 +362,16 @@ for (const manualCommits of [false, true]) {
 // ---- a pull noted long ago: what was written since stays ----
 {
   const p = await linked({ 'main.tex': paper, 'b.tex': paper }, { manualCommits: true, autopull: false });
-  p.push({ 'main.tex': append('PUSHED', 20), 'b.tex': append('PUSHED', 3), 'new.tex': 'New.\n' });
+  const odd = ['"quoted".tex', 'two\nlines.tex'];
+  p.push({ 'main.tex': append('PUSHED', 20), 'b.tex': append('PUSHED', 3), 'new.tex': 'New.\n', [odd[0]]: 'New.\n', [odd[1]]: 'New.\n' });
   const { tip, head } = await gitops.pollRemote(p.id, 'main', `file://${p.bare}`);
   fs.writeFileSync(path.join(tmp, 'meta', 'running-pulls', `${p.id}.json`), JSON.stringify({ from: head, target: tip }));
   fs.writeFileSync(path.join(p.work, 'main.tex'), append('WRITTEN SINCE', 2)(paper));
   fs.writeFileSync(path.join(p.work, 'new.tex'), 'Mine.\n');
   fs.writeFileSync(path.join(p.work, 'b.tex'), append('PUSHED', 3)(paper));
+  for (const f of odd) fs.writeFileSync(path.join(p.work, f), 'Ne');
   await pull.finishPulls();
+  eq(odd.map(p.disk), [null, null], 'also files with odd names');
   eq([p.disk('main.tex'), p.disk('new.tex'), p.disk('b.tex')], [append('WRITTEN SINCE', 2)(paper), 'Mine.\n', paper], 'only what the pull wrote is taken back');
 }
 {

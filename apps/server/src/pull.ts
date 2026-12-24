@@ -58,13 +58,14 @@ async function noted<T>(id: string, move: { from: string; target: string }, run:
 export async function finishPulls(alone: (id: string, run: () => Promise<void>) => Promise<void> = (_id, run) => run()): Promise<void> {
   let names: string[] = [];
   try { names = fs.readdirSync(runningDir).filter((f) => f.endsWith('.json')); } catch { return; }
+  const until = Date.now() + 10_000; // for all of them: the server does not listen yet
   for (const name of names) {
     const id = name.slice(0, -5);
     const file = path.join(runningDir, name);
     try {
       if (PROJECT_ID_RE.test(id) && fs.existsSync(branchDir(id, 'main'))) {
         await alone(id, async () => {
-          if (!(await gitops.gitSettled(id, 10_000))) throw new Error('its git is still running');
+          if (!(await gitops.gitSettled(id, until - Date.now()))) throw new Error('its git is still running');
           const { from, target } = JSON.parse(fs.readFileSync(file, 'utf8'));
           if (await gitops.withRepoLock(id, () => gitops.undoFastForwardHeld(id, from, target))) console.log(`[sync] ${id}: took back a pull the server was stopped in; the next one brings it in`);
           fs.rmSync(file, { force: true });

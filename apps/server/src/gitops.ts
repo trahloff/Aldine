@@ -72,7 +72,7 @@ async function gitAtWork(id: string): Promise<boolean | null> {
     let hidden = false;
     for (const pid of pids) {
       try {
-        if (!fs.readFileSync(`/proc/${pid}/comm`, 'utf8').startsWith('git')) continue;
+        if (!/^git(-(?!lab)|$)/m.test(fs.readFileSync(`/proc/${pid}/comm`, 'utf8'))) continue; // not gitea, gitlab-runner
         if (inside(fs.readlinkSync(`/proc/${pid}/cwd`))) return true;
       } catch (err: any) { if (err.code === 'EACCES' || err.code === 'EPERM') hidden = true; }
     }
@@ -2059,8 +2059,10 @@ export async function undoFastForwardHeld(id: string, from: string, target: stri
   const blobs = async (commit: string) => new Map((await gitPlumb(dir, ['ls-tree', '-r', '-z', commit])).split('\0').filter(Boolean).map((l) => [l.slice(l.indexOf('\t') + 1), l.split(/[ \t]/, 3)[2]]));
   const [before, after] = await Promise.all([blobs(from), blobs(target)]);
   const isFile = (p: string) => { try { return fs.lstatSync(safeJoin(dir, p)).isFile(); } catch { return false; } };
-  const present = theirs.filter((p) => isFile(p) && !p.includes('\n')); // hash-object reads a name per line
-  const hashes = present.length ? (await gitPlumb(dir, ['hash-object', '--stdin-paths'], { input: `${present.join('\n')}\n` })).trim().split('\n') : [];
+  const present = theirs.filter(isFile);
+  // hash-object reads a name per line, and one that starts with a quote as quoted.
+  const line = (p: string) => (/^"|\n/.test(p) ? `"${p.replace(/["\\]/g, '\\$&').replace(/\n/g, '\\n')}"` : p);
+  const hashes = present.length ? (await gitPlumb(dir, ['hash-object', '--stdin-paths'], { input: `${present.map(line).join('\n')}\n` })).trim().split('\n') : [];
   if (hashes.length !== present.length) throw new Error('git did not say what the files hold');
   const onDisk = new Map(present.map((p, i) => [p, hashes[i]]));
   const undo: string[] = [];
