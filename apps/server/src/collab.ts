@@ -12,7 +12,7 @@ import { NotUtf8Error, safeJoin, debouncePerKey, importPath, isHiddenPath } from
 import { replaceFileDurable } from './durable.js';
 import { writeProjectFile } from './projectwrite.js';
 import { mergeCutOffSave, readSaveRecord, writeSaveRecord } from './unfinishedSaves.js';
-import { beginRewrite, branchesSettled, isRewriting, rewriting } from './rewriting.js';
+import { beginRewrite, branchesSettled, outlivedRewrite, rewriting } from './rewriting.js';
 import { keepDocState, keptPaths, takeDocState } from './keptDocs.js';
 import { AUTH_ENABLED, TOKEN_PREFIX, onCredentialsEnded, userFromRequest, userFromToken } from './auth.js';
 import { canAccess, canEdit } from './authz.js';
@@ -560,7 +560,7 @@ function textIn(state: Uint8Array): string {
  * For the start, before any document loads: finishes what mergeRewritten
  * could not because the process was killed during a hold. The snapshot is the
  * document as it was flushed before git began; the file is what git made of
- * it, or still the same; the typing is merged into that. A project git still
+ * it, or still the same; the typing is merged into that. A project an old git still
  * rewrites is passed over, and named here once that is done.
  */
 export function recoverTyped(project?: string): void {
@@ -681,7 +681,7 @@ function finishSave(name: string): void {
 /** A record this recent may belong to a save another server is in the middle of. */
 const SAVE_UNDER_WAY_MS = 10_000;
 
-const passOver = (at: { projectId: string; branch: string }, project?: string) => (project ? at.projectId !== project : isRewriting(at.projectId, at.branch));
+const passOver = (at: { projectId: string }, project?: string) => (project ? at.projectId !== project : outlivedRewrite(at.projectId));
 
 /** For the start, after recoverTyped and before any document loads; `project` as there. */
 export function finishSaves(project?: string): void {
