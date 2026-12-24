@@ -97,8 +97,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - Download for submission removes a `\todo` that the paper or its own style
   file defines together with what it is given, such as `\todo{who}{what}`:
   until now it took only the first part, and the note itself was printed in
-  the paper. A note command it cannot remove is named with its file and line
-  before you get the ZIP.
+  the paper. A `\todo` that is still in the cleaned text is named with its
+  file and line before you get the ZIP. Notes made with other commands of the
+  paper's own are not recognised: check those yourself.
 - A text file whose ending Aldine does not know, such as `CITATION.cff` or a
   `.csl` citation style, opens in the editor instead of being offered as a
   download, and an assistant is told that it is text. It has to be UTF-8 text
@@ -109,7 +110,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   replaced every character Aldine could not read, for good. Saves, assistants,
   replace in project and accepted suggestions are refused for such a file, also
   when a pull turns an open file into one; what was typed in it and not yet
-  saved is then kept in a file beside it, named `…-unsaved-edits`.
+  saved is then kept in a file beside it, named `…-unsaved-edits`, and the open
+  page says so.
 - A `.papyr-out` folder that an old version of Aldine left in a repository is
   no longer listed among the project's files or named in the download for
   submission. If the repository tracks it, Aldine leaves it there: until now

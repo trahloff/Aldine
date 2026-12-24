@@ -21,7 +21,7 @@ import { closeParkedDocs, forgetUnsent, hasUnsentDocs, setDocAccount, unsentText
 import { useUnsentDocs } from '../editor/unsentDocs';
 import PdfPane, { PdfPaneHandle, type PdfFit } from '../components/PdfPane';
 import FilePreview from '../components/FilePreview';
-import { nextZoom, PDF_ZOOM_RANGE, PDF_ZOOM_STEPS, previewKind, zoomKeys } from '../util/filePreview';
+import { nextZoom, PDF_ZOOM_RANGE, PDF_ZOOM_STEPS, previewKind, unsavedEditsFile, zoomKeys } from '../util/filePreview';
 import PdfPageNav from '../components/PdfPageNav';
 import { createPdfPagesStore } from '../util/pdfPages';
 import BranchMenu from '../components/BranchMenu';
@@ -851,7 +851,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // again since. What was typed and not saved is offered, and nothing moves
   // until the person says so.
   const [reopened, setReopened] = useState(0);
-  const onDocEnded = useCallback(async (reason: DocEndReason) => {
+  const onDocEnded = useCallback(async (reason: DocEndReason, file: string) => {
     // whoever deleted it here is on their way to main
     await new Promise((r) => setTimeout(r, 1000));
     if (branchRef.current !== branch) return;
@@ -859,7 +859,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     const why = gone ? `The branch ${branch} no longer exists.` : `The branch ${branch} was deleted and made again, or this file was replaced.`;
     await giveUp(why, (name) => name.startsWith(`${id}::${branch}::`));
     if (branchRef.current !== branch) return;
-    toast(`${why} What you see is the old text, and changes to it are not saved.`, 'error', {
+    const kept = gone ? null : unsavedEditsFile(await api.listFiles(id, branch).catch(() => []), file);
+    if (branchRef.current !== branch) return;
+    toast(`${why} What you see is the old text, and changes to it are not saved.${kept ? ` What was typed but not yet saved is in ${kept}.` : ''}`, 'error', {
       label: gone ? 'Open main' : 'Open the new version', testId: 'doc-ended-open', key: 'doc-ended', sticky: true,
       onClick: () => { if (gone) setParams({}); else setReopened((n) => n + 1); },
     });
@@ -3786,7 +3788,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 vim={vim}
                 onWrite={doCompile}
                 onAccessDenied={onAccessDenied}
-                onDocEnded={onDocEnded}
+                onDocEnded={(reason) => void onDocEnded(reason, activeFile)}
                 onScope={(ro) => { if ((ro && !locked && !notUtf8) || (!ro && viewOnly)) { loadProject(); void loadFiles(); } }}
                 onOpenComment={openCommentInReview}
                 onCommentCaret={markComment}

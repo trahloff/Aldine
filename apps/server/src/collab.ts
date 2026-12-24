@@ -5,7 +5,7 @@ import { isUtf8 } from 'node:buffer';
 import { IncomingMessage, MessageType, Server as HocuspocusServer } from '@hocuspocus/server';
 import type { Hocuspocus } from '@hocuspocus/server';
 import * as Y from 'yjs';
-import { BranchGoneError, assertUtf8, branchDir, isNotUtf8, readMeta } from './store.js';
+import { BranchGoneError, assertUtf8, branchDir, readMeta } from './store.js';
 import { config } from './config.js';
 import { autosave, ensureWorktree, registerAttributedPaths, pendingAttributionKeys, commitAgentWriteHeld, AGENT_COMMIT_AUTHOR, onBranchReplaced, noteWriters, type Writer } from './gitops.js';
 import { NotUtf8Error, safeJoin, debouncePerKey, importPath, isHiddenPath } from './util.js';
@@ -564,9 +564,17 @@ export function recoverTyped(): void {
       const dir = at && branchDir(at.projectId, at.branch);
       if (at && dir && fs.existsSync(dir)) {
         const abs = safeJoin(dir, at.filePath);
-        const raw = readIfPresent(abs);
+        const file = readFileText(abs);
+        const raw = file?.raw ?? null;
         const snap = readSnapshot(name);
         const text = doc.getText(TEXT_KEY);
+        if (file && !file.utf8) {
+          Y.applyUpdate(doc, bytes.subarray(end + 1));
+          if (!snap || textIn(snap) !== text.toString()) keepBeside(at, text.toString());
+          deleteSnapshot(name);
+          fs.rmSync(path.join(YJS_DIR, f), { force: true });
+          continue;
+        }
         if (raw !== null && snap) {
           Y.applyUpdate(doc, snap);
           const content = adoptLineEndings(name, raw);
@@ -704,14 +712,18 @@ function turnedNotUtf8(name: string, doc: Y.Doc, typed: string | null): void {
     untombstone(name);
   }
   ended.add(doc);
-  if (typed === null) return;
+  if (typed !== null) keepBeside(at, typed);
+}
+
+/** Text typed in a file whose bytes it cannot join: `<name>-unsaved-edits` beside it. */
+function keepBeside(at: NonNullable<ReturnType<typeof parseDocName>>, typed: string): void {
   const ext = path.posix.extname(at.filePath);
   const stem = at.filePath.slice(0, at.filePath.length - ext.length);
   const dir = branchDir(at.projectId, at.branch);
   let rel = `${stem}-unsaved-edits${ext}`;
   for (let i = 2; fs.existsSync(safeJoin(dir, rel)); i++) rel = `${stem}-unsaved-edits-${i}${ext}`;
   writeProjectFile(safeJoin(dir, rel), typed);
-  console.warn(`[collab] ${name} is no longer UTF-8; what was typed in it is in ${rel}`);
+  console.warn(`[collab] ${at.projectId} ${at.branch} ${at.filePath} is no longer UTF-8; what was typed in it is in ${rel}`);
   markPathsChanged(at.projectId, at.branch, [rel]);
   bumpFilesSignal(at.projectId, at.branch);
   scheduleAutoCommit(`${at.projectId}::${at.branch}`);
@@ -881,11 +893,10 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
     // client reports; refused here, the socket would just close.
     if (parsed && !AUTH_ENABLED && await inTrash(parsed.projectId)) throw new Error('project not found');
     if (parsed && protectedProjects.has(parsed.projectId)) connection.readOnly = true;
-    if (parsed && isProjectFile(parsed.filePath) && isNotUtf8(parsed.projectId, parsed.branch, parsed.filePath)) connection.readOnly = true;
   },
   // The first thing a client says about a document is which of it it has.
   async beforeHandleMessage({ documentName, document, connection, update }) {
-    // The file may have changed, or its checkout been made, since onConnect looked.
+    // Known only once the document is loaded, after any pull it waited for.
     if (notUtf8Docs.has(documentName)) connection.readOnly = true;
     if (known.has(connection)) return;
     if (refused.has(connection)) throw new DocEnded('doc-replaced');

@@ -185,6 +185,40 @@ try {
   collab.flushBranchDocs(id, 'main');
   same('a pull');
   eq(fs.readFileSync(abs('old-unsaved-edits-2.tex'), 'utf8'), 'during the pull plain\n', 'typing during the pull is kept');
+
+  // ---- a tab that opens such a file while a pull makes it UTF-8 can write in it
+  let early;
+  await collab.rewriteUnderDocs(id, 'main', async () => {
+    early = tab(id, 'old.tex');
+    await new Promise((r) => setTimeout(r, 400));
+    fs.writeFileSync(abs('old.tex'), 'now readable\n');
+    return ['old.tex'];
+  });
+  await until('the pulled text', () => early.provider.isSynced && early.text.toString() === 'now readable\n');
+  early.text.insert(0, 'and typed ');
+  await until('its typing in the file', () => { collab.flushBranchDocs(id, 'main'); return fs.readFileSync(abs('old.tex'), 'utf8') === 'and typed now readable\n'; });
+  early.end();
+
+  // ---- the server killed during a pull that brings such a file: the typing is kept beside it at the next start
+  const r = await store.createProject('Killed', { 'a.tex': 'base\n' });
+  const file = path.join(store.branchDir(r.id, 'main'), 'a.tex');
+  const k = await collab.hocuspocus.openDirectConnection(collab.docName(r.id, 'main', 'a.tex'), {});
+  let done;
+  const pull = collab.rewriteUnderDocs(r.id, 'main', async () => {
+    k.document.getText('content').insert(0, 'typed ');
+    collab.writeDocToDisk(collab.docName(r.id, 'main', 'a.tex'), k.document);
+    fs.writeFileSync(file, LATIN1);
+    await new Promise((res) => { done = res; });
+    return [];
+  });
+  await until('the typing put aside', () => done);
+  collab.recoverTyped();
+  check(fs.readFileSync(file).equals(LATIN1), 'the pulled file keeps its bytes');
+  eq(fs.readFileSync(file.replace('a.tex', 'a-unsaved-edits.tex'), 'utf8'), 'typed base\n', 'the typing is in a file beside it');
+  collab.recoverTyped();
+  check(!fs.existsSync(file.replace('a.tex', 'a-unsaved-edits-2.tex')), 'once');
+  done();
+  await pull;
 } finally {
   for (const t of tabs) t.end();
   await app.close();

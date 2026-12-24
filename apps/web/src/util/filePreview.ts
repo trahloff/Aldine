@@ -17,6 +17,18 @@ export function previewKind(path: string, entry?: Pick<TreeEntry, 'binary'> | nu
   return entry?.binary ? 'file' : null;
 }
 
+/** The file the server kept unsaved typing in when `path` was replaced by one
+ *  that is not UTF-8 (collab.ts keepBeside): written after it, unlike one from an earlier time. */
+export function unsavedEditsFile(files: TreeEntry[], path: string): string | null {
+  const at = files.find((f) => f.path === path);
+  if (!at?.notUtf8) return null;
+  const dot = path.indexOf('.', path.lastIndexOf('/') + 2) < 0 ? path.length : path.lastIndexOf('.');
+  const start = `${path.slice(0, dot)}-unsaved-edits`;
+  const end = path.slice(dot);
+  const kept = files.filter((f) => f.path.startsWith(start) && f.path.endsWith(end) && /^(-\d+)?$/.test(f.path.slice(start.length, f.path.length - end.length)) && (f.mtime ?? 0) >= (at.mtime ?? 0));
+  return kept.sort((a, b) => (b.mtime ?? 0) - (a.mtime ?? 0))[0]?.path ?? null;
+}
+
 export function formatBytes(n: number): string {
   if (n < 1024) return `${n} ${n === 1 ? 'byte' : 'bytes'}`;
   const units = ['KB', 'MB', 'GB'];
