@@ -156,8 +156,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ### Changed
 - The pages of the PDF preview fill the pane instead of lying on a darker
   margin, so the text is larger at the same pane width. **Project settings →
-  Appearance → Margin around PDF pages** brings the margin back in this
-  browser.
+  Editor → Appearance → Margin around PDF pages** brings the margin back in
+  this browser.
 
 ### Fixed
 - Text typed just before the server was killed no longer disappears. When a

@@ -27,6 +27,7 @@ test('the PDF pages fill the pane, and the settings bring the margin back', asyn
     await expect.poll(() => margins(page)).toEqual(filled);
 
     await page.getByTestId('project-settings-open').click();
+    await page.getByTestId('settings-tab-editor').click();
     const toggle = page.getByTestId('settings-pdf-frame');
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
     await toggle.click();
@@ -39,6 +40,7 @@ test('the PDF pages fill the pane, and the settings bring the margin back', asyn
     await expect.poll(() => margins(page)).toEqual(framed);
 
     await page.getByTestId('project-settings-open').click();
+    await page.getByTestId('settings-tab-editor').click();
     await page.getByTestId('settings-pdf-frame').click();
     await expect.poll(() => margins(page)).toEqual(filled);
   } finally {
