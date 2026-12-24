@@ -268,7 +268,7 @@ test('on a phone the line wraps, and the dialog fits', async ({ browser, baseURL
     await page.goto('/');
     await save(ben, 'main.tex', MAIN.replace('silts up slowly', 'silts up within a decade'), 'Stronger claim');
     await save(ben, 'aldine-response.sty', '% a response letter\n', 'Start a revision round');
-    await call('edit_file', { path: 'notes.tex', edits: [{ quote: 'Notes.', replacement: 'Notes on tides.' }], message: 'Name the notes' });
+    await call('edit_file', { path: 'main.tex', edits: [{ quote: 'Paragraph 60 describes', replacement: 'Paragraph 60 covers' }], message: 'Shorter word' });
     await reopen(page);
     const line = page.getByTestId('since-line');
     await expect(line).toBeVisible();
