@@ -26,6 +26,7 @@ function byCommand(places: SourcePlace[]): string[] {
 /** "Download for submission": what the export takes out, then a cleaned ZIP once a typeset of it succeeded. */
 export default function SubmissionDialog({ projectId, branch, onClose }: Props) {
   const [shrink, setShrink] = useState(false);
+  const [flat, setFlat] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<SubmissionExport | null>(null);
@@ -38,7 +39,7 @@ export default function SubmissionDialog({ projectId, branch, onClose }: Props) 
     setBusy(true);
     setError(null);
     try {
-      let job = await api.startSubmission(projectId, branch, shrink);
+      let job = await api.startSubmission(projectId, branch, shrink, flat);
       while (job.state === 'running' && open.current) {
         setProgress({ step: job.step, seconds: Math.round(job.elapsedMs / 1000) });
         await sleep(POLL_MS);
@@ -93,6 +94,10 @@ export default function SubmissionDialog({ projectId, branch, onClose }: Props) 
             <input type="checkbox" checked={shrink} onChange={(e) => setShrink(e.target.checked)} disabled={busy} data-testid="submission-shrink" />
             Make large PNG pictures smaller (at most 2000 pixels on the longer side, same size on the page)
           </label>
+          <label className="submission__check">
+            <input type="checkbox" checked={flat} onChange={(e) => setFlat(e.target.checked)} disabled={busy} data-testid="submission-flat" />
+            Put all files at the top level, without folders (Editorial Manager needs this, which many Elsevier and Springer journals use; arXiv does not)
+          </label>
         </>
       )}
       {result && (
@@ -103,6 +108,26 @@ export default function SubmissionDialog({ projectId, branch, onClose }: Props) 
             {result.imagesShrunk ? ` ${plural(result.imagesShrunk, 'picture')} made smaller.` : ''}
             {result.bbl ? ` Added ${result.bbl}.` : ''}
           </p>
+          {result.flat?.made === false && (
+            <div className="field__error" role="alert" data-testid="submission-flat-refused">
+              <p>This ZIP still has folders. {result.flat.reason}</p>
+              {!!result.flat.places?.length && (
+                <>
+                  <p>Aldine could not rewrite these paths. Write them out in full in the project, without a command inside, then prepare the download again:</p>
+                  <ul>{result.flat.places.map((p, i) => <li key={i}><code>{p.path}</code>{p.command ? <> in <code>{p.command}</code></> : null}, {p.file}, line {p.line}</li>)}</ul>
+                </>
+              )}
+            </div>
+          )}
+          {result.flat?.made && (
+            <p className="modal__sub" data-testid="submission-flat-made">All files are at the top level, and the copy typesets to the same PDF as with folders.</p>
+          )}
+          {result.flat?.made && result.flat.renamed.length > 0 && (
+            <details className="submission__omitted">
+              <summary>New file names</summary>
+              <ul data-testid="submission-renamed">{result.flat.renamed.map((r) => <li key={r.from}><code>{r.from}</code> is now <code>{r.to}</code></li>)}</ul>
+            </details>
+          )}
           <p className={pagesDiffer ? 'field__error' : 'modal__sub'} data-testid="submission-pages">
             {result.pagesBefore === null || result.pagesAfter === null
               ? 'The cleaned copy typesets without errors.'
@@ -157,14 +182,14 @@ export default function SubmissionDialog({ projectId, branch, onClose }: Props) 
       )}
       {busy && (
         <p className="modal__sub" role="status" data-testid="submission-busy">
-          {progress?.step || 'Starting'}{progress && progress.seconds > 0 ? ` (${progress.seconds} s)` : ''}. This takes about as long as two typesets.
+          {progress?.step || 'Starting'}{progress && progress.seconds > 0 ? ` (${progress.seconds} s)` : ''}. This takes about as long as {flat ? 'three' : 'two'} typesets.
         </p>
       )}
       {error && <p className="field__error" role="alert" data-testid="submission-error">{error}</p>}
       <div className="modal__row">
         <button type="button" className="btn" onClick={onClose} data-testid="submission-cancel">{result ? 'Close' : 'Cancel'}</button>
         {result
-          ? <button type="button" className="btn btn--primary" onClick={() => void download()} data-testid="submission-download">Download ZIP</button>
+          ? <button type="button" className="btn btn--primary" onClick={() => void download()} data-testid="submission-download">{result.flat?.made === false ? 'Download ZIP with folders' : 'Download ZIP'}</button>
           : <button type="button" className="btn btn--primary" onClick={() => void prepare()} disabled={busy} data-testid="submission-prepare">{busy ? 'Preparing…' : 'Prepare ZIP'}</button>}
       </div>
     </Modal>

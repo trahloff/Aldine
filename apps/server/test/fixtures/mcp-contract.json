@@ -98,6 +98,7 @@
   },
   "export_submission": {
     "branch": { "type": "string", "required": false },
+    "flat": { "type": "boolean", "required": false },
     "project": { "type": "string", "required": false },
     "shrinkImages": { "type": "boolean", "required": false }
   },

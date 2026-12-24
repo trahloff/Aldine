@@ -101,8 +101,21 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   is not sure where the words stand in the source, because the text has changed
   since the PDF was made or a macro or the bibliography printed them, it says so
   and adds no comment.
+- Download for submission can put all files at the top level of the ZIP, for
+  submission systems that cannot read folders. Editorial Manager is one; many
+  Elsevier and Springer journals use it. Tick **Put all files at the top level**
+  and Aldine rewrites the paths in the exported copy, from `\input` and
+  `\includegraphics` to your own packages, and gives files new names where two
+  would clash; the dialog lists them. The project does not change. You get this
+  ZIP only when it typesets to the same PDF. If it does not, for example
+  because a command builds a path, the dialog names the path and its line and
+  offers the ZIP with folders. The box starts empty, since arXiv accepts
+  folders. Assistants use `flat` in `export_submission`.
 
 ### Fixed
+- A first typeset of a paper with `\include{chapters/one}`, a file in a folder,
+  no longer stops with "I can't write on file"; the download for submission
+  failed the same way.
 - Typesetting works again after switching to a branch whose preamble loads
   other packages, or after taking a package out. Commands the old package had
   left in the `.aux` file made every later typeset fail until someone chose

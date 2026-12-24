@@ -186,7 +186,7 @@ tools, 32 with `ALDINE_MCP_SYNC=1`. The schema a client reads from `tools/list` 
 | `ping`, `list_projects` | none |
 | `project_structure`, `compile`, `get_pdf_url`, `list_citations`, `list_labels`, `wordcount` | `project?`, `branch?` |
 | `changes_since` | `project?`, `branch?`, `since?`, `path?` |
-| `export_submission` | `project?`, `branch?`, `shrinkImages?` |
+| `export_submission` | `project?`, `branch?`, `shrinkImages?`, `flat?` |
 | `read_file` | `project?`, `branch?`, `path`, `from_line?`, `to_line?` |
 | `edit_file` | `project?`, `branch?`, `path`, `edits[]` of `{quote, replacement, occurrence?}`, `base_version?`, `message?` |
 | `write_file` | `project?`, `branch?`, `path`, `content`, `base_version?`, `message?` |

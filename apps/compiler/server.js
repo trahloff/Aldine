@@ -740,6 +740,17 @@ async function compileInner(body, job) {
   const t0 = Date.now();
   if (!usingFormat) record.forgetFormat(fdbPath, { cwd: path.join(absDir, rootDir), fmtDir: pre.fmtDir });
   let { code, out, timedOut } = await latexmk(afterDraft);
+  // \include{chapters/one} writes chapters/one.aux in the output folder. latexmk
+  // makes the folder it lacks only when the log says so with a leading `! `,
+  // which -file-line-error replaces with the place.
+  if (code !== 0 && !timedOut && !job.stopped) {
+    const missing = new Set([...readLog(out).matchAll(/: I can't write on file `([^`'\n]+)\/[^/`'\n]*\.aux'/g)].map((m) => path.join(outAbs, m[1])));
+    const make = [...missing].filter((d) => d.startsWith(outAbs + path.sep) && !fs.existsSync(d));
+    if (make.length) {
+      for (const d of make) fs.mkdirSync(d, { recursive: true });
+      ({ code, out, timedOut } = await latexmk(true));
+    }
+  }
   if (code === 0 && !timedOut && !fs.existsSync(pdfPath)) {
     // latexmk believed everything was current but the PDF is gone (cleaned
     // output dir / stale state) — force a real rebuild.

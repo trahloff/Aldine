@@ -335,23 +335,27 @@ export function cleanInWorker(files: Record<string, Buffer>, keep: string[], roo
   let bytes = 0;
   const small = new Set([...read].sort((a, b) => later.get(a)! - later.get(b)!).filter((f) => (bytes += files[f].length) <= CLEAN_LIMITS.bytes));
   const text = read.filter((f) => small.has(f));
+  return inWorker<CleanedFiles>(import.meta.url, { kind: 'aldine-clean', files: Object.fromEntries(text.map((f) => [f, files[f]])), keep: text, rootDir, names: Object.keys(files) }).then((r) => ({
+    ...r,
+    cleaned: Object.fromEntries(keep.map((f) => [f, r.cleaned[f] ? Buffer.from(r.cleaned[f]) : files[f]])),
+    stats: { ...r.stats, uncleaned: all.filter((f) => !read.includes(f) || r.stats.uncleaned.includes(f)), tooLarge: read.filter((f) => !small.has(f)) },
+  }));
+}
+
+/** Runs the module at `url` in a worker with `data` (its workerData), within CLEAN_LIMITS; the module posts 'ready', then its answer. */
+export function inWorker<T>(url: string, data: Record<string, unknown>): Promise<T> {
   return new Promise((resolve, reject) => {
-    // run from source, a worker finds ./texclean.js only with tsx's loader, which it does not inherit
-    const start = import.meta.url.endsWith('.ts')
-      ? { code: `import(${JSON.stringify(import.meta.resolve('tsx/esm/api'))}).then((t) => { t.register(); return import(${JSON.stringify(import.meta.url)}); })`, eval: true }
-      : { code: new URL('./hiddentext.js', import.meta.url), eval: false };
-    const worker = new Worker(start.code, {
-      eval: start.eval,
-      workerData: { kind: 'aldine-clean', files: Object.fromEntries(text.map((f) => [f, files[f]])), keep: text, rootDir, names: Object.keys(files) },
-      resourceLimits: { maxOldGenerationSizeMb: CLEAN_LIMITS.heapMb },
-    });
+    // run from source, a worker finds the modules beside it only with tsx's loader, which it does not inherit
+    const start = url.endsWith('.ts')
+      ? { code: `import(${JSON.stringify(import.meta.resolve('tsx/esm/api'))}).then((t) => { t.register(); return import(${JSON.stringify(url)}); })`, eval: true }
+      : { code: new URL(url), eval: false };
+    const worker = new Worker(start.code, { eval: start.eval, workerData: data, resourceLimits: { maxOldGenerationSizeMb: CLEAN_LIMITS.heapMb } });
     const finish = (settle: () => void) => { clearTimeout(timer); void worker.terminate(); settle(); };
     const tooLong = () => finish(() => reject(new Error('cleaning took too long')));
     let timer = setTimeout(tooLong, CLEAN_LIMITS.startMs);
-    worker.on('message', (r: CleanedFiles | 'ready') => {
+    worker.on('message', (r: T | 'ready') => {
       if (r === 'ready') { clearTimeout(timer); timer = setTimeout(tooLong, CLEAN_LIMITS.ms); return; }
-      const cleaned = Object.fromEntries(keep.map((f) => [f, r.cleaned[f] ? Buffer.from(r.cleaned[f]) : files[f]]));
-      finish(() => resolve({ ...r, cleaned, stats: { ...r.stats, uncleaned: all.filter((f) => !read.includes(f) || r.stats.uncleaned.includes(f)), tooLarge: read.filter((f) => !small.has(f)) } }));
+      finish(() => resolve(r));
     });
     worker.once('error', (err) => finish(() => reject(err)));
     worker.once('exit', (code) => finish(() => reject(new Error(`cleaning ended with code ${code}`))));
