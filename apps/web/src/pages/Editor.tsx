@@ -3473,7 +3473,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             <div className="toolbar__presence">
               <Presence rows={presenceRows(users, peers, activeFile, identity)} onJump={jumpToPeer} />
             </div>
-            <button className="btn btn--ghost toolbar__wide" onClick={() => setShareOpen(true)} data-testid="share-project" data-tip={canManageSharing ? 'Invite people and share links' : 'Who can share this project'}>Share</button>
+            <button className="btn toolbar__wide" onClick={() => setShareOpen(true)} data-testid="share-project" data-tip={canManageSharing ? 'Invite people and share links' : 'Who can share this project'}>Share</button>
             <button className="btn btn--ghost btn--icon toolbar__wide" onClick={() => setSettingsOpen(true)} aria-label="Project settings" data-testid="project-settings-open" data-tip="Project settings: compiler, main document, TeX Live"><IconGear /></button>
             {!noComments && (
               <button className="btn btn--ghost btn--icon toolbar__wide" onClick={startComment} aria-label="Comment" data-testid="add-comment" {...tip('Comment on the words selected in the text or the PDF', chordFor('comment'))}>

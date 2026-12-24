@@ -154,6 +154,7 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   folders. Assistants use `flat` in `export_submission`.
 
 ### Changed
+- **Share** in the editor's toolbar has the quiet fill of the other text buttons.
 - The pages of the PDF preview fill the pane instead of lying on a darker
   margin, so the text is larger at the same pane width. **Project settings →
   Editor → Appearance → Margin around PDF pages** brings the margin back in
