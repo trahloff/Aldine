@@ -206,6 +206,12 @@ try {
   queue.push({ ...fatal, pdfShown: { errors: false, current: false, kept: true } });
   r = await compileProject(meta.id, 'main');
   eq([r.pdfUrl, typeof r.earlierPdfUrl, r.pdfStale], [null, 'string', true], 'nor after a restart');
+  forgetPdfUrls(meta.id);
+  for (const what of ['a PDF without a record', 'the same again']) {
+    queue.push({ ...fatal, pdfShown: { errors: null, current: false, kept: true } });
+    r = await compileProject(meta.id, 'main');
+    eq([r.pdfStale, r.pdfErrors], [true, null], `${what}: old, and nothing is claimed about errors`);
+  }
 
   // The compiler's clues are for this server alone.
   {

@@ -45,8 +45,9 @@ export interface CompileResult {
   /** This run produced no PDF: pdfUrl is the last one that did, unchanged. */
   pdfStale?: boolean;
   /** The PDF behind pdfUrl is of a run that reported errors: with pdfStale of
-   *  an earlier one, without it of this one or of these same sources. */
-  pdfErrors?: boolean;
+   *  an earlier one, without it of this one or of these same sources. Null
+   *  when nobody knows. */
+  pdfErrors?: boolean | null;
   /** Page count of this run's PDF (from the engine's log); absent when unknown or stale. */
   pages?: number;
   /** mtime (ms) of the file behind pdfUrl when it was last shown. With pdfStale
@@ -239,7 +240,7 @@ const runKey = (projectId: string, branch: string, root: string | null) => `${pr
  * compile offers the PDF on disk only when the compiler says what run it is of
  * (pdfShown).
  */
-const lastGoodPdfUrl = new Map<string, { url: string; compileId: number; pdf: string; writtenAt?: number; errors: boolean }>();
+const lastGoodPdfUrl = new Map<string, { url: string; compileId: number; pdf: string; writtenAt?: number; errors: boolean | null }>();
 
 /** compileId of the run whose SyncTeX file is on disk, per runKey. */
 const lastSynctexId = new Map<string, number>();
@@ -758,7 +759,7 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
   const badRoot = invalidRootFile(rootFile);
   if (free && badRoot) throw new Error(`Rename the main document: ${badRoot.replace(/^Main document name /, 'its name ')}`);
 
-  type Raw = Partial<Omit<CompileResult, 'pdfUrl'>> & { error?: string; pdfFresh?: boolean; synctexFresh?: boolean; pdfComplete?: boolean; limitMs?: number; pdfShown?: { errors: boolean; current: boolean; kept?: boolean } };
+  type Raw = Partial<Omit<CompileResult, 'pdfUrl'>> & { error?: string; pdfFresh?: boolean; synctexFresh?: boolean; pdfComplete?: boolean; limitMs?: number; pdfShown?: { errors: boolean | null; current: boolean; kept?: boolean } };
   const stopped = () => wasStopped(projectId, branch, request);
   // The PDF check is about the main document.
   const checked = free && root === null && pdfcheck.modeOf(meta) !== 'off';
@@ -928,11 +929,12 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
   const last = previous ?? (onDisk ? { url: mintUrl(compileId), compileId, pdf: body.pdf!, writtenAt: mtime(), errors: onDisk.errors } : null);
   const kept = last && fs.existsSync(path.join(branchDir(projectId, branch), last.pdf)) ? last : null;
   if (kept) lastGoodPdfUrl.set(key, kept); else lastGoodPdfUrl.delete(key);
+  const hadErrors = onDisk?.errors ?? last?.errors;
   return {
     ...body,
     ...(onDisk?.kept && kept ? { pdfUrl: null, earlierPdfUrl: kept.url } : { pdfUrl: kept?.url ?? null }),
     pdfStale: last !== null,
-    ...((onDisk?.errors ?? last?.errors) ? { pdfErrors: true } : {}),
+    ...(hadErrors || hadErrors === null ? { pdfErrors: hadErrors } : {}),
     compileId: kept?.compileId,
     runId,
     ...(kept?.writtenAt !== undefined ? { pdfWrittenAt: kept.writtenAt } : {}),

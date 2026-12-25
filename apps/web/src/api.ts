@@ -277,8 +277,8 @@ export interface CompileResult {
   earlierPdfUrl?: string;
   /** The run made no PDF and pdfUrl is that of an earlier one, unchanged. */
   pdfStale?: boolean;
-  /** The run pdfUrl is of reported errors; absent from older servers. */
-  pdfErrors?: boolean;
+  /** The run pdfUrl is of reported errors; null when that is not known, absent from older servers. */
+  pdfErrors?: boolean | null;
   /** The run whose PDF pdfUrl serves; sent back with SyncTeX lookups. */
   compileId?: number;
   /** This run; never reused, so it orders runs. */

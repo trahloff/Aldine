@@ -39,6 +39,10 @@ case "$1" in
   hundred) write "$2"; printf './main.tex:3: Undefined control sequence.\\n(That makes 100 errors; please try again.)\\n' >> "$log"; exit 12;;
   waits) exec sleep 20;;
   repeats) echo "pdflatex: Command for 'pdflatex' gave an error in previous invocation of latexmk."; exit 12;;
+  # done but for its own end: the PDF is there and latexmk's notes say so
+  noted) write "$2"; echo "$2" > $out/main.fdb_latexmk; exec sleep 20;;
+  # as latexmk does: nothing to do where the notes say that the text is typeset
+  needed) [ -e $out/main.fdb_latexmk ] || { write "$2"; echo "$2" > $out/main.fdb_latexmk; };;
   hangs) printf '%%PDF-1.5\\nhalf' > "$pdf"; exec sleep 20;;
 esac
 `, { mode: 0o755 });
@@ -52,10 +56,10 @@ const shows = () => { try { return fs.readFileSync(pdf, 'utf8').split('\n')[1]; 
 
 const freePort = () => new Promise((resolve) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); }); });
 let port, child;
-const start = async () => {
+const start = async (env = {}) => {
   port = await freePort();
   child = spawn(process.execPath, [compilerJs], {
-    env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, PORT: String(port), DATA_DIR: dataDir, ALDINE_PREAMBLE_CACHE: '0', ALDINE_THUMBNAILS: '0', ALDINE_TEST_HOW: how },
+    env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, PORT: String(port), DATA_DIR: dataDir, ALDINE_PREAMBLE_CACHE: '0', ALDINE_THUMBNAILS: '0', ALDINE_TEST_HOW: how, ...env },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   await new Promise((resolve, reject) => {
@@ -72,6 +76,14 @@ const run = async (what, body) => {
   const { ok, pdf: path_, pdfFresh, pdfShown } = await post('/compile', body);
   return { ok, there: path_ !== null, fresh: pdfFresh, shown: pdfShown ?? null };
 };
+const until = async (is) => { while (!is()) await new Promise((r) => setTimeout(r, 20)); };
+const crash = async () => {
+  child.removeAllListeners('exit');
+  const gone = new Promise((r) => child.once('exit', r));
+  child.kill('SIGKILL');
+  await gone;
+};
+const notes = path.join(out, 'main.fdb_latexmk');
 const syn = () => fs.readFileSync(path.join(out, 'main.synctex.gz'), 'utf8').trim();
 const leftovers = () => fs.readdirSync(out).filter((f) => /kept|part$/.test(f));
 
@@ -129,16 +141,55 @@ try {
   fs.writeFileSync(how, 'hangs');
   const lost = post('/compile', {}).catch(() => {});
   while (shows() !== 'half') await new Promise((r) => setTimeout(r, 30));
-  child.removeAllListeners('exit');
-  const gone = new Promise((r) => child.once('exit', r));
-  child.kill('SIGKILL');
-  await gone;
+  await crash();
   await lost;
   await start();
   const after = await run('deletes');
   eq([after.there, shows(), syn()], [true, 'three', 'three'], 'after a crash the next run finds it again');
   eq(after.shown, { errors: false, current: false, kept: true }, 'and still knows of which run it is');
   eq(leftovers(), [], 'no copy stays behind');
+
+  // Ended after latexmk noted the new text as typeset: with the old PDF back, the notes would
+  // make every later run an empty one that is said to have gone well.
+  const again = { ok: true, there: true, fresh: true, shown: { errors: false, current: true } };
+  for (const end of ['stopped', 'out of time']) {
+    if (end === 'out of time') { await crash(); await start({ COMPILE_TIMEOUT_MS: '1500' }); }
+    fs.rmSync(notes, { force: true });
+    await run('needed old');
+    fs.writeFileSync(how, 'noted new');
+    fs.rmSync(notes);
+    const ending = post('/compile', {});
+    await until(() => fs.existsSync(notes));
+    if (end === 'stopped') await post('/stop', {});
+    const ended = await ending;
+    eq([!!ended.stopped, ended.timedOut, ended.pdfFresh, shows()], [end === 'stopped', end !== 'stopped', false, 'old'], `${end} with the notes written: the old PDF is back`);
+    eq(fs.existsSync(notes), false, 'without the notes');
+    eq([await run('needed new'), shows()], [again, 'new'], 'so the next run typesets the new text');
+  }
+  {
+    // the service died between the two: the PDF cut short, the notes in place
+    await crash();
+    await start();
+    fs.rmSync(notes, { force: true });
+    await run('needed old');
+    fs.writeFileSync(how, 'noted new');
+    fs.rmSync(notes);
+    const dying = post('/compile', {}).catch(() => {});
+    await until(() => fs.existsSync(notes));
+    await crash();
+    await dying;
+    fs.writeFileSync(pdf, '%PDF-1.5\nhalf');
+    await start();
+    eq([await run('needed new'), shows()], [again, 'new'], 'the same after a crash');
+  }
+
+  // a PDF of a service that kept no record
+  for (const [what, kept] of [['deletes', { kept: true }], ['leaves', {}]]) {
+    await run('good five');
+    fs.rmSync(path.join(out, '.main.shown'));
+    eq((await run(what)).shown, { errors: null, current: false, ...kept }, `no record (${what}): an earlier run, and nobody knows whether it had errors`);
+    eq((await run(what)).shown.errors, null, 'nor after the next run');
+  }
 
   // the document can make a folder where the copy goes
   for (const body of [{}, { clean: true }]) {

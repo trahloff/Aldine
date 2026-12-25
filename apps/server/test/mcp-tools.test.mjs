@@ -1010,6 +1010,7 @@ check(unsignedPdf.status === 401, `the same link without its signature needs a s
   };
   await says({}, ['string', false, 3], 'get_pdf_url: the PDF of the last run');
   await says({ current: false }, ['string', true, null], 'after a failed run the PDF is said to be of an earlier one');
+  await says({ errors: null, current: false, kept: true }, ['string', true, null], 'and when nobody knows of which run it is');
   await says({ stopped: true }, ['string', true, null], 'and after a stopped one');
   await says({ current: false, mtimeMs: 1 }, ['string', false, 3], 'a record of another file says nothing');
   fs.rmSync(path.join(outDir, '.main.shown'));

@@ -7,7 +7,8 @@
  *     { ok, pdf: <path in OUT_DIR>, log, errors: [{file,line,message,type}], durationMs, stopped? }
  *     clean: true removes the root's .aldine-out before the run (cleanOutput);
  *     with keepOthers: true only the root's own files in it
- *     pdfShown: { errors, current, kept? } says of which run the PDF on disk is (setAside)
+ *     pdfShown: { errors, current, kept? } says of which run the PDF on disk is (setAside);
+ *     errors is null when that is not known
  *   POST /stop     { projectDir }  -> { ok: true, stopped: <typesets of that directory ended> }
  *     ends that directory's running or waiting typesets, which answer stopped: true
  *   GET  /health   -> { ok: true, texlive: { release: '2026' | 'unknown', scheme: 'full' | 'medium' | 'unknown' },
@@ -682,8 +683,10 @@ function texFolders(dir, rel = '') {
  * TeX truncates or deletes the last PDF when a run fails, so what a reader has
  * on screen, and everyone who opens the project next, would lose it. A copy
  * is set aside before each run and put back, with its date, when the run left
- * no finished PDF of its own. `.NAME.shown` beside it says of which kind of
- * run the PDF is: `errors`, and `current` until a later run fails to make one.
+ * no finished PDF of its own. latexmk's notes go then: they may say that the
+ * new text is typeset, and every later run would answer with the old pages.
+ * `.NAME.shown` beside the PDF says of which kind of run it is: `errors` (null
+ * when no record was there), and `current` until a later run fails to make one.
  * A run that was stopped leaves `current`, since latexmk typesets a changed
  * document again anyway, and sets `stopped` until the next run. `kept` says that
  * TeX had taken the file away and it was put back. The record
@@ -719,6 +722,8 @@ async function setAside(outAbs, base) {
 function putBack(outAbs, base) {
   const [pdf, synctex] = keptOf(outAbs, base);
   if (!isFile(pdf.kept)) return false;
+  // first, so that a service that dies in between leaves none beside the old PDF
+  try { fs.rmSync(path.join(outAbs, `${base}.fdb_latexmk`), { recursive: true, force: true }); } catch (err) { console.error(`[compile] could not remove latexmk's notes: ${err.message}`); }
   putOne(synctex);
   return putOne(pdf);
 }
@@ -744,7 +749,7 @@ function readShown(outAbs, base) {
   try {
     const mark = JSON.parse(fs.readFileSync(path.join(outAbs, shownMarkOf(base)), 'utf8'));
     // A file that was put back has its date to the millisecond, not finer.
-    return Math.abs(mark.mtimeMs - fs.statSync(path.join(outAbs, `${base}.pdf`)).mtimeMs) < 2 ? { errors: !!mark.errors, current: !!mark.current, ...(mark.kept ? { kept: true } : {}) } : null;
+    return Math.abs(mark.mtimeMs - fs.statSync(path.join(outAbs, `${base}.pdf`)).mtimeMs) < 2 ? { errors: mark.errors === null ? null : !!mark.errors, current: !!mark.current, ...(mark.kept ? { kept: true } : {}) } : null;
   } catch { return null; }
 }
 
@@ -1044,13 +1049,14 @@ async function compileInner(body, job) {
   if (!ephemeral) {
     // latexmk repeated a known failure without running TeX: the PDF belongs to the same sources as before
     const repeats = !ok && !isFresh(logPath) && !stopped && !timedOut && !!wasShown?.current;
-    const before = wasShown && { errors: wasShown.errors, current: (stopped || repeats) && wasShown.current, ...(stopped ? { stopped: true } : {}), ...(wasShown.kept && !repeats ? { kept: true } : {}) };
+    // no record: the PDF is of a service from before there was one, or TeX wrote it on a run that did not finish
+    const before = { errors: wasShown ? wasShown.errors : null, current: (stopped || repeats) && !!wasShown?.current, ...(stopped ? { stopped: true } : {}), ...(wasShown?.kept && !repeats ? { kept: true } : {}) };
     if (complete && (ok || pdfFresh)) writeShown(outAbs, base, { errors: !ok, current: true });
-    else if (!ok && (pdfFresh || !finished) && putBack(outAbs, base)) { if (before) writeShown(outAbs, base, { ...before, kept: true }); }
+    else if (!ok && (pdfFresh || !finished) && putBack(outAbs, base)) writeShown(outAbs, base, { ...before, kept: true });
     else if (!ok && !pdfFresh) {
       // TeX left the PDF alone but not the SyncTeX file, which belongs to it.
       putOne(keptOf(outAbs, base)[1]);
-      if (before) writeShown(outAbs, base, before);
+      writeShown(outAbs, base, before);
     } else if (finished && !stopped && !timedOut && !haltOnError) writeShown(outAbs, base, { errors: true, current: true }); // a first PDF that ends early
     dropKept(outAbs, base);
   }

@@ -2533,8 +2533,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const pdfStaleRef = useRef(pdfStale);
   pdfStaleRef.current = pdfStale;
   // A run without a result leaves the pages, and what is known of them.
-  const pdfErrorsRef = useRef(false);
-  if (compile.result) pdfErrorsRef.current = !!compile.result.pdfErrors;
+  const pdfErrorsRef = useRef<boolean | null>(false);
+  if (compile.result) pdfErrorsRef.current = compile.result.pdfErrors === undefined ? false : compile.result.pdfErrors;
   const compileIdRef = useRef<number | undefined>(undefined);
   compileIdRef.current = compile.result?.compileId;
 
@@ -2618,7 +2618,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 
   // Inverse SyncTeX: double-click in the PDF → open the source file at that line.
   const onPdfInverse = useCallback(async (page: number, x: number, y: number, text?: string) => {
-    if (pdfStaleRef.current) toast(`This preview is from ${pdfErrorsRef.current ? 'an earlier' : 'the last successful'} typeset — fix the errors and typeset again to jump accurately`);
+    if (pdfStaleRef.current) toast(`This preview is from ${pdfErrorsRef.current === false ? 'the last successful' : 'an earlier'} typeset — fix the errors and typeset again to jump accurately`);
     try {
       const at = await sourceAt(page, x, y);
       if (!at) { toast('No source location for that spot', 'error'); return; }
