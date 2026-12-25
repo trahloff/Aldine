@@ -117,4 +117,19 @@ describe('the pre-paint script in index.html, and theme.ts after it', () => {
   it('paints dark when the system cannot be asked', async () => {
     expect(await visit(fakeStorage({}), 'no-matchMedia')).toMatchObject({ painted: 'dark', theme: 'dark', appearance: 'system' });
   });
+
+  it('keeps an open page as it is when another tab removes the choice, and follows one it makes', async () => {
+    const { window, document } = fakePage(fakeStorage({ 'aldine.theme': 'light' }), true);
+    const heard: Record<string, (e: { key: string; newValue: string | null }) => void> = {};
+    const media = { matches: true, addEventListener: () => {} };
+    vi.stubGlobal('window', Object.assign(window, { matchMedia: () => media, addEventListener: (type: string, f: (typeof heard)[string]) => { heard[type] = f; } }));
+    vi.stubGlobal('document', document);
+    vi.resetModules();
+    const app = await import('../theme');
+    app.startThemeSync();
+    heard.storage({ key: 'aldine.theme', newValue: null });
+    expect([app.getAppearance(), document.documentElement.dataset.theme]).toEqual(['light', 'light']);
+    heard.storage({ key: 'aldine.theme', newValue: 'dark' });
+    expect([app.getAppearance(), document.documentElement.dataset.theme]).toEqual(['dark', 'dark']);
+  });
 });

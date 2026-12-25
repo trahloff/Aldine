@@ -155,9 +155,13 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ### Changed
 - People new to Aldine get the theme their operating system asks for (**Match
-  system**) instead of dark. If you already use Aldine in this browser, nothing
-  changes: a theme you chose stays, and without a choice it stays dark. After
-  clearing the browser's data for Aldine it counts as new.
+  system**) instead of dark. A theme you chose stays. Without a choice it stays
+  dark if you have opened a project in this browser before; a browser that only
+  ever showed the sign-in page or the project list counts as new, and so does
+  one whose data for Aldine was cleared. If your instance shows its own logo and
+  the file is light on transparent, new visitors can now see it on a light page:
+  set a dark one as `ALDINE_INSTANCE_LOGO` and the light one as
+  `ALDINE_INSTANCE_LOGO_DARK`.
 - **Share** in the editor's toolbar has the quiet fill of the other text buttons.
 - The pages of the PDF preview fill the pane instead of lying on a darker
   margin, so the text is larger at the same pane width. **Project settings →
