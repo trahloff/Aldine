@@ -180,6 +180,13 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - Accepting a suggestion typesets the PDF again when auto-typeset is on, as your
   own typing does. The preview used to keep the old wording under a green dot.
   Several accepts in a row start one typeset.
+- "Preview is from the last successful typeset" no longer stands over the pages
+  of a typeset that had errors. The preview now says when its pages come from
+  one and that text or figures may be missing, also to someone who only opens
+  the project.
+- A typeset that ends without a PDF, for example because of a misspelt `\input`
+  file, no longer takes the last PDF away from people who open or reload the
+  project. They see it, marked as an earlier one, with the error beside it.
 - "Missing $ inserted" comes with advice that fits its cause: a name such as
   `stop_day` needs `\_`, a formula lacks its `$`, or a formula contains an empty
   line. When the text does not settle it, the hint names the possibilities. The

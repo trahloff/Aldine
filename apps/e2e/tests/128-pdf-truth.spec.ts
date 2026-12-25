@@ -114,6 +114,76 @@ test.describe('the PDF after a change that was not typed', () => {
   });
 });
 
+test.describe('which run the pages are of', () => {
+  test('pages of a run with errors say so, also after a second typeset and for someone who opens the project', async ({ page, browser, request }) => {
+    test.setTimeout(180_000);
+    const id = await createProject(request, 'PDF With Errors');
+    const other = await browser.newContext();
+    try {
+      await put(request, id, 'main.tex', doc('The files are named stop_day here.'));
+      await withoutAutoTypeset(page);
+      await openProject(page, id);
+      const note = page.getByTestId('pdf-with-errors');
+      for (let i = 0; i < 2; i++) {
+        const done = page.waitForResponse((r) => /\/compile$/.test(new URL(r.url()).pathname));
+        await typeset(page);
+        await done;
+        await expect(page.getByTestId('pdf-status')).toContainText('error', { timeout: 60_000 });
+        await expect(note).toHaveText('This typeset had errors: text or figures may be missing or wrong');
+        await expect(page.getByTestId('pdf-stale')).toHaveCount(0);
+      }
+      await expect(page.getByTestId('errors-panel')).toContainText('write stop\\_day');
+
+      const visitor = await other.newPage();
+      await withoutAutoTypeset(visitor);
+      await openProject(visitor, id);
+      await expect(visitor.locator('canvas.pdf-page').first()).toBeVisible({ timeout: 30_000 });
+      await expect(visitor.getByTestId('pdf-stale')).toContainText('that typeset had errors');
+      await expect(visitor.getByTestId('preview')).not.toContainText('successful');
+    } finally { await other.close(); await cleanup(request, id); }
+  });
+
+  test('a run that makes no PDF leaves the last good one to whoever opens the project', async ({ page, browser, request }) => {
+    test.setTimeout(180_000);
+    const id = await createProject(request, 'PDF Kept');
+    const other = await browser.newContext();
+    try {
+      await put(request, id, 'part.tex', 'The last part.\n');
+      // TeX deletes the PDF when it stops after the first page is done
+      const good = doc('First page.', '\\newpage', '\\input{part}');
+      await put(request, id, 'main.tex', good);
+      await withoutAutoTypeset(page);
+      await openProject(page, id);
+      await typeset(page);
+      await expectTypesetOk(page);
+      await put(request, id, 'main.tex', good.replace('{part}', '{prat}'));
+      for (let i = 0; i < 2; i++) {
+        const done = page.waitForResponse((r) => /\/compile$/.test(new URL(r.url()).pathname));
+        await typeset(page);
+        await done;
+        await expect(page.getByTestId('pdf-status')).toContainText('1 error', { timeout: 60_000 });
+        await expect(page.getByTestId('pdf-stale')).toHaveText('Preview is from the last successful typeset');
+      }
+
+      const visitor = await other.newPage();
+      await withoutAutoTypeset(visitor);
+      for (let i = 0; i < 2; i++) {
+        await openProject(visitor, id);
+        await expect(visitor.locator('canvas.pdf-page')).toHaveCount(2, { timeout: 30_000 });
+        await expect(visitor.getByTestId('pdf-stale')).toContainText('the newest typeset made no PDF. This is an earlier one without errors.');
+        await expect(visitor.getByTestId('errors-toggle')).toHaveText('Problems, 1 error');
+        await visitor.getByTestId('errors-toggle').click();
+        await expect(visitor.getByTestId('errors-panel')).toContainText('prat.tex');
+      }
+
+      await put(request, id, 'main.tex', good);
+      await typeset(page);
+      await expectTypesetOk(page);
+      await expect(page.getByTestId('pdf-stale')).toHaveCount(0);
+    } finally { await other.close(); await cleanup(request, id); }
+  });
+});
+
 test('text a bare % hides is one folded warning, gone once ignored', async ({ page, request }) => {
   const id = await createProject(request, 'Bare Percent');
   try {

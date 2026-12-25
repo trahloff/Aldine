@@ -273,8 +273,10 @@ export interface CompileResult {
   stopped?: boolean;
   pdf: string | null;
   pdfUrl: string | null;
-  /** The run failed and pdfUrl is the last successful one, unchanged. */
+  /** The run made no PDF and pdfUrl is that of an earlier one, unchanged. */
   pdfStale?: boolean;
+  /** The run pdfUrl is of reported errors; absent from older servers. */
+  pdfErrors?: boolean;
   /** The run whose PDF pdfUrl serves; sent back with SyncTeX lookups. */
   compileId?: number;
   /** This run; never reused, so it orders runs. */

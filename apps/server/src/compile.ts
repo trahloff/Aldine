@@ -41,6 +41,9 @@ export interface CompileResult {
   pdfUrl: string | null;   // URL the client can fetch
   /** This run produced no PDF: pdfUrl is the last one that did, unchanged. */
   pdfStale?: boolean;
+  /** The PDF behind pdfUrl is of a run that reported errors: with pdfStale of
+   *  an earlier one, without it of this one or of these same sources. */
+  pdfErrors?: boolean;
   /** Page count of this run's PDF (from the engine's log); absent when unknown or stale. */
   pages?: number;
   /** mtime (ms) of the file behind pdfUrl when it was last shown. With pdfStale
@@ -222,10 +225,11 @@ const runKey = (projectId: string, branch: string, root: string | null) => `${pr
  * Last successful pdfUrl per runKey. A failed latexmk run leaves the
  * previous PDF on disk (the compiler reports it by existence, not by `ok`), so
  * minting a fresh cache-buster would present that old PDF as this run's result
- * and misalign SyncTeX with the source. In-memory: after a restart the first
- * failed compile reports no PDF rather than an unknown one.
+ * and misalign SyncTeX with the source. In-memory: after a restart a failed
+ * compile offers the PDF on disk only when the compiler says what run it is of
+ * (pdfShown).
  */
-const lastGoodPdfUrl = new Map<string, { url: string; compileId: number; pdf: string; writtenAt?: number }>();
+const lastGoodPdfUrl = new Map<string, { url: string; compileId: number; pdf: string; writtenAt?: number; errors: boolean }>();
 
 /** compileId of the run whose SyncTeX file is on disk, per runKey. */
 const lastSynctexId = new Map<string, number>();
@@ -744,7 +748,7 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
   const badRoot = invalidRootFile(rootFile);
   if (free && badRoot) throw new Error(`Rename the main document: ${badRoot.replace(/^Main document name /, 'its name ')}`);
 
-  type Raw = Partial<Omit<CompileResult, 'pdfUrl'>> & { error?: string; pdfFresh?: boolean; synctexFresh?: boolean; pdfComplete?: boolean; limitMs?: number };
+  type Raw = Partial<Omit<CompileResult, 'pdfUrl'>> & { error?: string; pdfFresh?: boolean; synctexFresh?: boolean; pdfComplete?: boolean; limitMs?: number; pdfShown?: { errors: boolean; current: boolean } };
   const stopped = () => wasStopped(projectId, branch, request);
   // The PDF check is about the main document.
   const checked = free && root === null && pdfcheck.modeOf(meta) !== 'off';
@@ -871,9 +875,10 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
   // out no link to a file another node's halted run has replaced).
   const shown = (url: string, id: number) => {
     const writtenAt = mtime();
-    lastGoodPdfUrl.set(key, { url, compileId: id, pdf: body.pdf!, writtenAt });
+    const errors = !body.ok;
+    lastGoodPdfUrl.set(key, { url, compileId: id, pdf: body.pdf!, writtenAt, errors });
     const pages = pagesFromLog(body.log);
-    return { ...body, pdfUrl: url, compileId: id, runId, ...(pages !== null ? { pages } : {}), ...(writtenAt !== undefined ? { pdfWrittenAt: writtenAt } : {}) };
+    return { ...body, pdfUrl: url, compileId: id, runId, ...(errors ? { pdfErrors: true } : {}), ...(pages !== null ? { pages } : {}), ...(writtenAt !== undefined ? { pdfWrittenAt: writtenAt } : {}) };
   };
   const cutShort = !!meta.stopOnFirstError || !!body.timedOut || !!body.stopped;
   // A PDF that went to the end of the document; a draft that owes a full run is not one yet.
@@ -890,22 +895,34 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
     if (!lastSynctexId.has(key) && body.synctex) lastSynctexId.set(key, id);
     return shown(previous?.url ?? mintUrl(id), id);
   }
-  // No PDF from this run: whatever a client shows is the last successful
-  // typeset, so pdfStale says so whenever one was shown. Its link is offered
-  // only while the file is still there — a halted run under stopOnFirstError
-  // deletes the output once a page has shipped out, and a URL to a deleted
+  // The compiler knows which run the PDF on disk is of, also after a restart
+  // of this server and when it put the file back after TeX had deleted it.
+  const onDisk = body.pdf && !pdfFresh ? raw.pdfShown : undefined;
+  // latexmk repeated an error it knows without running TeX: the pages are
+  // those of these sources, errors and all, so they are not old.
+  if (onDisk?.current && onDisk.errors && !cutShort) {
+    const id = previous?.compileId ?? compileId;
+    if (!lastSynctexId.has(key) && body.synctex) lastSynctexId.set(key, id);
+    return shown(previous?.url ?? mintUrl(id), id);
+  }
+  // No PDF from this run: whatever a client shows is of an earlier typeset, so
+  // pdfStale says so whenever one was shown, and pdfErrors whether that one had
+  // errors. Its link is offered only while the file is still there: a compiler
+  // that keeps no copy leaves none after a halted run, and a URL to a deleted
   // file is worse than no URL (the preview keeps its pages on screen without
   // one). A halted run that got as far as writing the file left a torso
   // behind the previous link: clients that already loaded the previous PDF
   // keep showing it, and pdfTruncated tells everyone else (the MCP tool) not
   // to hand the link out.
   const truncated = !!body.pdf && pdfFresh;
-  const kept = previous && fs.existsSync(path.join(branchDir(projectId, branch), previous.pdf)) ? previous : null;
-  if (!kept) lastGoodPdfUrl.delete(key);
+  const last = previous ?? (onDisk ? { url: mintUrl(compileId), compileId, pdf: body.pdf!, writtenAt: mtime(), errors: onDisk.errors } : null);
+  const kept = last && fs.existsSync(path.join(branchDir(projectId, branch), last.pdf)) ? last : null;
+  if (kept) lastGoodPdfUrl.set(key, kept); else lastGoodPdfUrl.delete(key);
   return {
     ...body,
     pdfUrl: kept?.url ?? null,
-    pdfStale: previous !== null,
+    pdfStale: last !== null,
+    ...((onDisk?.errors ?? last?.errors) ? { pdfErrors: true } : {}),
     compileId: kept?.compileId,
     runId,
     ...(kept?.writtenAt !== undefined ? { pdfWrittenAt: kept.writtenAt } : {}),

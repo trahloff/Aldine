@@ -7,6 +7,7 @@
  *     { ok, pdf: <path in OUT_DIR>, log, errors: [{file,line,message,type}], durationMs, stopped? }
  *     clean: true removes the root's .aldine-out before the run (cleanOutput);
  *     with keepOthers: true only the root's own files in it
+ *     pdfShown: { errors, current } says of which run the PDF on disk is (setAside)
  *   POST /stop     { projectDir }  -> { ok: true, stopped: <typesets of that directory ended> }
  *     ends that directory's running or waiting typesets, which answer stopped: true
  *   GET  /health   -> { ok: true, texlive: { release: '2026' | 'unknown', scheme: 'full' | 'medium' | 'unknown' },
@@ -621,8 +622,10 @@ function linkOutOfProject(absDir) {
  * `only`: the base name of a document that shares the directory with the
  * project's main document. Then what the other documents wrote stays: their
  * PDFs may be on someone's screen, and this one may read their .aux files.
+ *
+ * `keep`: files of the directory that stay (the copy of the last PDF).
  */
-async function cleanOutput(absDir, rootDir, only) {
+async function cleanOutput(absDir, rootDir, only, keep = []) {
   const root = fs.realpathSync(absDir);
   let dir;
   try { dir = fs.realpathSync(path.join(absDir, rootDir)); } catch { return; }
@@ -636,8 +639,10 @@ async function cleanOutput(absDir, rootDir, only) {
   }
   await thumbnail.cancel(outAbs, only);
   await preamble.idleIn(outAbs);
-  if (only === undefined) { fs.rmSync(outAbs, { recursive: true, force: true }); return; }
-  const names = fs.readdirSync(outAbs);
+  const kept = keep.filter((name) => fs.lstatSync(path.join(outAbs, name), { throwIfNoEntry: false })?.isFile());
+  if (only === undefined && !kept.length) { fs.rmSync(outAbs, { recursive: true, force: true }); return; }
+  const names = fs.readdirSync(outAbs).filter((name) => !kept.includes(name));
+  if (only === undefined) { for (const name of names) fs.rmSync(path.join(outAbs, name), { recursive: true, force: true }); return; }
   // "main." also starts the files of a document called main.supplement.tex.
   const longer = names.filter((n) => n.endsWith('.log') && n.startsWith(`${only}.`) && n !== `${only}.log`).map((n) => n.slice(0, -'log'.length));
   for (const name of names) {
@@ -673,6 +678,66 @@ function texFolders(dir, rel = '') {
   return own.concat(...entries.filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => texFolders(dir, path.join(rel, e.name))));
 }
 
+/**
+ * TeX truncates or deletes the last PDF when a run fails, so what a reader has
+ * on screen, and everyone who opens the project next, would lose it. A copy
+ * is set aside before each run and put back, with its date, when the run left
+ * no finished PDF of its own. `.NAME.shown` beside it says of which kind of
+ * run the PDF is: `errors`, and `current` until a later run fails to make one.
+ * It names the PDF's date, so it never speaks for another file.
+ */
+const keptOf = (outAbs, base) => [`${base}.pdf`, `${base}.synctex.gz`].map((name) => ({ file: path.join(outAbs, name), kept: path.join(outAbs, `.${name}.kept`) }));
+const shownMarkOf = (base) => `.${base}.shown`;
+
+async function setAside(outAbs, base) {
+  const [pdf, synctex] = keptOf(outAbs, base);
+  // A copy still there is from a run this service did not live to finish.
+  if (fs.existsSync(pdf.kept) && !wellFormedPdf(pdf.file)) putBack(outAbs, base);
+  dropKept(outAbs, base);
+  if (!wellFormedPdf(pdf.file)) return;
+  for (const { file, kept } of [synctex, pdf]) {
+    const part = `${kept}.part`;
+    try {
+      const { atime, mtime } = fs.statSync(file);
+      fs.rmSync(part, { recursive: true, force: true });
+      await fs.promises.copyFile(file, part, fs.constants.COPYFILE_FICLONE | fs.constants.COPYFILE_EXCL);
+      fs.utimesSync(part, atime, mtime);
+      fs.renameSync(part, kept);
+    } catch (err) {
+      fs.rmSync(part, { force: true });
+      if (err.code !== 'ENOENT') console.error(`[compile] could not keep ${path.basename(file)}: ${err.message}`);
+    }
+  }
+}
+
+/** Whether there was a PDF to put back. */
+function putBack(outAbs, base) {
+  const [pdf, ...rest] = keptOf(outAbs, base);
+  if (!fs.existsSync(pdf.kept)) return false;
+  for (const { file, kept } of [...rest, pdf]) {
+    try { fs.renameSync(kept, file); } catch (err) { if (err.code !== 'ENOENT') { console.error(`[compile] could not put ${path.basename(file)} back: ${err.message}`); if (file === pdf.file) return false; } }
+  }
+  return true;
+}
+
+function dropKept(outAbs, base) {
+  for (const { kept } of keptOf(outAbs, base)) fs.rmSync(kept, { force: true });
+}
+
+function readShown(outAbs, base) {
+  try {
+    const mark = JSON.parse(fs.readFileSync(path.join(outAbs, shownMarkOf(base)), 'utf8'));
+    return mark.mtimeMs === fs.statSync(path.join(outAbs, `${base}.pdf`)).mtimeMs ? { errors: !!mark.errors, current: !!mark.current } : null;
+  } catch { return null; }
+}
+
+function writeShown(outAbs, base, shown) {
+  try {
+    const { mtimeMs } = fs.statSync(path.join(outAbs, `${base}.pdf`));
+    fs.writeFileSync(path.join(outAbs, shownMarkOf(base)), JSON.stringify({ ...shown, mtimeMs }));
+  } catch { /* then nothing is said about the PDF */ }
+}
+
 /** Marks that the last run of this document was a draft that owes a full one. */
 const draftMarkOf = (base) => `.${base}.draft`;
 
@@ -694,7 +759,13 @@ async function compileInner(body, job) {
   // resolve relative to the main file — exactly like a local/Overleaf build. The
   // output dir is then relative to that subdir too.
   const rootDir = path.dirname(rootFile); // '.' when the root is top-level
-  if (body.clean === true) await cleanOutput(absDir, rootDir, body.keepOthers === true ? path.basename(rootFile).replace(/\.tex$/i, '') : undefined);
+  // Case-insensitive: the root picker accepts MAIN.TEX, and latexmk writes
+  // MAIN.pdf for it; stripping only ".tex" would look for MAIN.TEX.pdf.
+  const base = path.basename(rootFile).replace(/\.tex$/i, '');
+  const outAbs = path.join(absDir, rootDir, OUT_SUBDIR);
+  const wasShown = readShown(outAbs, base);
+  if (!ephemeral) await setAside(outAbs, base);
+  if (body.clean === true) await cleanOutput(absDir, rootDir, body.keepOthers === true ? base : undefined, keptOf(outAbs, base).map(({ kept }) => path.basename(kept)));
   fs.mkdirSync(path.join(absDir, rootDir, OUT_SUBDIR), { recursive: true });
   keepOutOfGit(path.join(absDir, rootDir, OUT_SUBDIR));
 
@@ -734,11 +805,7 @@ async function compileInner(body, job) {
     ...(withFormat ? pre.args : []),
     `./${rootFile}`, // never bare: a name starting with "-" must stay a file, not an option
   ];
-  // Case-insensitive: the root picker accepts MAIN.TEX, and latexmk writes
-  // MAIN.pdf for it; stripping only ".tex" would look for MAIN.TEX.pdf.
-  const base = path.basename(rootFile).replace(/\.tex$/i, '');
   const rel = (f) => path.join(rootDir, OUT_SUBDIR, f); // path relative to the project dir
-  const outAbs = path.join(absDir, rootDir, OUT_SUBDIR);
   const pdfPath = path.join(outAbs, `${base}.pdf`);
   const logPath = path.join(outAbs, `${base}.log`);
   const fdbPath = path.join(outAbs, `${base}.fdb_latexmk`);
@@ -956,6 +1023,16 @@ async function compileInner(body, job) {
   const finished = wellFormedPdf(pdfPath);
   const complete = finished && (ok || (!haltOnError && !timedOut && !stopped && isFresh(pdfPath) && !/no output PDF file produced|No pages of output/i.test(log)));
   if (complete && !ephemeral) thumbnail.schedule(outAbs, base);
+  const pdfFresh = isFresh(pdfPath);
+  if (!ephemeral) {
+    // latexmk repeated a known failure without running TeX: the PDF belongs to the same sources as before
+    const repeats = !ok && !isFresh(logPath) && !stopped && !timedOut && !!wasShown?.current;
+    if (complete && (ok || pdfFresh)) writeShown(outAbs, base, { errors: !ok, current: true });
+    else if (!ok && (pdfFresh || !finished) && putBack(outAbs, base)) { if (wasShown) writeShown(outAbs, base, { errors: wasShown.errors, current: false }); }
+    else if (wasShown && !pdfFresh && !repeats) writeShown(outAbs, base, { errors: wasShown.errors, current: false });
+    dropKept(outAbs, base);
+  }
+  const shown = ephemeral ? null : readShown(outAbs, base);
   const synctexPath = path.join(absDir, rootDir, OUT_SUBDIR, `${base}.synctex.gz`);
   return {
     ok,
@@ -965,6 +1042,8 @@ async function compileInner(body, job) {
     // paths relative to the project dir; the app server serves them
     pdf: fs.existsSync(pdfPath) ? rel(`${base}.pdf`) : null,
     pdfFresh: isFresh(pdfPath),
+    // of which run the PDF on disk is, when that is known: one with errors, and whether it is of these sources
+    ...(shown ? { pdfShown: shown } : {}),
     // the typeset went to the end and wrote a finished PDF: what the PDF check reads
     pdfComplete: complete,
     synctex: fs.existsSync(synctexPath) ? rel(`${base}.synctex.gz`) : null,

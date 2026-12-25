@@ -36,6 +36,7 @@ import Presence, { PresenceUser } from '../components/Presence';
 import FileTabs, { TabLabel } from '../components/FileTabs';
 import { PluginHost, PluginPanel, type PluginErrorsAction, type PluginCommand, type PluginConfirm } from '../plugins/host';
 import { adviceFor, dropsCharacters, offersUnicodeEngine, STOPPED } from '../editor/errorHints';
+import { pdfNote } from '../util/pdfNote';
 import { unicodeFontPlan, type UnicodeFontPlan } from '../editor/unicodeFont';
 import { IconHelp, IconReply, IconBranch, IconChevronDown, IconChevronLeft, IconChevronRight, IconComment, IconFile, IconPersonPlus, IconDownload, IconEllipsis, IconGear, IconMoon, IconFiles, IconBook, IconHistory, IconQuote, IconRun, IconSpark, IconLayoutBoth, IconLayoutEditor, IconLayoutPdf, IconSearch, IconSidebar, IconToSource, IconToPdf, IconMinus, IconPlus, IconRefresh, IconReplace, IconCopy, IconPeople, IconShield, IconInfo, IconPencil, IconBookmark, IconUpload, IconFolderPlus, IconFilePlus, IconFolderUpload, IconTrash, IconSignOut } from '../components/Icons';
 import CommandPalette, { Command, PaletteTrigger } from '../components/CommandPalette';
@@ -2531,6 +2532,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const pdfStale = (compile.status === 'error' && !compile.result) || !!compile.result?.pdfStale;
   const pdfStaleRef = useRef(pdfStale);
   pdfStaleRef.current = pdfStale;
+  // A run without a result leaves the pages, and what is known of them.
+  const pdfErrorsRef = useRef(false);
+  if (compile.result) pdfErrorsRef.current = !!compile.result.pdfErrors;
   const compileIdRef = useRef<number | undefined>(undefined);
   compileIdRef.current = compile.result?.compileId;
 
@@ -2614,7 +2618,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 
   // Inverse SyncTeX: double-click in the PDF → open the source file at that line.
   const onPdfInverse = useCallback(async (page: number, x: number, y: number, text?: string) => {
-    if (pdfStaleRef.current) toast('This preview is from the last successful typeset — fix the errors and typeset again to jump accurately');
+    if (pdfStaleRef.current) toast(`This preview is from ${pdfErrorsRef.current ? 'an earlier' : 'the last successful'} typeset — fix the errors and typeset again to jump accurately`);
     try {
       const at = await sourceAt(page, x, y);
       if (!at) { toast('No source location for that spot', 'error'); return; }
@@ -4469,9 +4473,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             onShowLog={() => setShowLog(true)}
             onFit={onPdfFit}
             stale={pdfStale || !!compile.outdated}
-            staleNote={compile.outdated
-              ? compile.outdated === 'numbers' && compile.status !== 'compiling' ? `Page and line numbers from another document may be old. Press ${keys.typeset} to typeset again.` : (compile.status === 'compiling' || auto ? 'Out of date: this is the last typeset PDF. Typesetting it again…' : `Out of date: this is the last typeset PDF. Press ${keys.typeset} to typeset it again.`)
-              : undefined}
+            staleNote={pdfNote({ stale: pdfStale, errors: pdfErrorsRef.current, outdated: compile.outdated, compiling: compile.status === 'compiling', auto, keys: keys.typeset })}
             notice={compile.requestError
               ? { title: 'Could not typeset', text: compile.requestError, action: { label: 'Try again', onClick: () => doCompile(), testId: 'pdf-retry' } }
               : compile.result?.stopped

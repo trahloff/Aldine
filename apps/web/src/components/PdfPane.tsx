@@ -81,9 +81,9 @@ interface Props {
   onShowLog?(): void;
   /** What fitting the pages asks of the zoom, after each layout. */
   onFit?(fit: PdfFit): void;
-  /** The last run failed: whatever is on screen is from the last successful typeset. */
+  /** The pages on screen are not of the newest text. */
   stale?: boolean;
-  /** What the banner over stale pages says instead of the default. */
+  /** What the banner over the pages says (util/pdfNote.ts). */
   staleNote?: string;
   /** What the pane says, and offers, when a run left no page to show and
    *  there are no errors to point at: a failed request, a stopped run. */
@@ -1276,8 +1276,8 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
       >
         {waiting && rendered ? (
           <div className="pdf-stale" role="status" data-testid="pdf-waiting">{WAITING}</div>
-        ) : stale && rendered && (
-          <div className="pdf-stale" data-testid="pdf-stale">{staleNote ?? 'Preview is from the last successful typeset'}</div>
+        ) : staleNote && rendered && (
+          <div className="pdf-stale" data-testid={stale ? 'pdf-stale' : 'pdf-with-errors'}>{staleNote}</div>
         )}
         <div className="pdf-pane__inner" ref={innerRef} onClick={handleClick} onDoubleClick={handleDblClick} title={onInverse ? 'Double-click to jump to source' : undefined} />
         {!rendered && (() => {

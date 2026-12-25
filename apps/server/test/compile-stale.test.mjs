@@ -37,7 +37,7 @@ process.env.COMPILER_URL = `http://127.0.0.1:${mock.address().port}`;
 
 const { initDb, closeDb } = await import('../src/db/index.ts');
 const store = await import('../src/store.ts');
-const { compileProject, forgetPdfUrls, synctexLookup, pagesFromLog } = await import('../src/compile.ts');
+const { compileProject, forgetPdfUrls, synctexLookup, pagesFromLog, compileStatus } = await import('../src/compile.ts');
 
 // pdfTeX wraps log lines at max_print_line; the page count must survive one wrap.
 eq(pagesFromLog('Output written on .aldine-out/main.pdf (12 pages, 100 bytes).\n'), 12, 'pages on one line');
@@ -88,6 +88,7 @@ try {
   eq(r.pdfStale, undefined, 'not stale: the PDF on screen is this run\'s');
   eq(r.errors.length, 1, 'errors pass through');
   check(r.compileId > freshId, 'compileId increases');
+  eq(r.pdfErrors, true, 'and said to have errors');
   const withErrors = r.pdfUrl;
   const withErrorsId = r.compileId;
 
@@ -116,6 +117,7 @@ try {
   eq(r.ok, false, 'fatal after output');
   eq(r.pdfUrl, withErrors, 'pdfUrl is the last shown one, byte-identical');
   eq(r.pdfStale, true, 'flagged stale');
+  eq(r.pdfErrors, undefined, 'an unchanged document that typeset without errors since: the last good one');
 
   queue.push({ ...legacyBad });
   r = await compileProject(meta.id, 'main');
@@ -171,6 +173,27 @@ try {
   eq(r.pdfTruncated, undefined, 'halted before writing: nothing truncated');
   meta.stopOnFirstError = false;
   await store.writeMeta(meta);
+
+  // Which run the PDF is of, as the compiler that keeps it says (pdfShown).
+  queue.push({ ...errorsFull, pdfShown: { errors: true, current: true } });
+  r = await compileProject(meta.id, 'main');
+  const damaged = { url: r.pdfUrl, id: r.compileId };
+  eq([r.pdfStale, r.pdfErrors], [undefined, true], 'a run with errors: its own pages');
+  queue.push({ ...fatal, pdfShown: { errors: true, current: true } });
+  r = await compileProject(meta.id, 'main');
+  eq([r.pdfUrl, r.compileId, r.pdfStale, r.pdfErrors], [damaged.url, damaged.id, undefined, true], 'typeset again unchanged: the same pages, never "the last successful typeset"');
+  queue.push({ ...fatal, pdfShown: { errors: true, current: false } });
+  r = await compileProject(meta.id, 'main');
+  eq([r.pdfUrl, r.pdfStale, r.pdfErrors], [damaged.url, true, true], 'a run without a PDF: older pages, and of a run with errors');
+  forgetPdfUrls(meta.id);
+  queue.push({ ...fatal, pdfShown: { errors: true, current: true } });
+  r = await compileProject(meta.id, 'main');
+  eq([typeof r.pdfUrl, r.pdfStale, r.pdfErrors], ['string', undefined, true], 'after a restart: the pages with errors are offered as such');
+  forgetPdfUrls(meta.id);
+  queue.push({ ...fatal, pdfShown: { errors: false, current: false } });
+  r = await compileProject(meta.id, 'main');
+  eq([typeof r.pdfUrl, r.pdfStale, r.pdfErrors], ['string', true, undefined], 'after a restart: the last good PDF is offered, as an old one');
+  eq(compileStatus(meta.id, 'main').result.pdfUrl, r.pdfUrl, 'and to whoever opens the project');
 
   // Switching the main document: the remembered URL names main.pdf and must
   // not stand in for other.tex, nor, when switching back, the other way round
