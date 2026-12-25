@@ -1693,6 +1693,17 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       toast(`Could not change it: ${err.message}`, 'error');
     }
   }, [id, project, toast]);
+  const setAgentAccept = useCallback(async (on: boolean) => {
+    if (!project || on === !!project.agentAccept) return;
+    setProject((prev) => (prev ? { ...prev, agentAccept: on } : prev));
+    try {
+      await api.patchProject(id, { agentAccept: on });
+      toast(on ? 'Assistants can now accept suggestions in this project when asked' : 'Only people can now accept suggestions in this project', 'ok');
+    } catch (err: any) {
+      setProject((prev) => (prev ? { ...prev, agentAccept: !on } : prev));
+      toast(`Could not change it: ${err.message}`, 'error');
+    }
+  }, [id, project, toast]);
   const setPdfCheck = useCallback(async (mode: 'auto' | 'on-demand' | null) => {
     if (!project || mode === (project.pdfCheck ?? null)) return;
     const before = project.pdfCheck;
@@ -4647,6 +4658,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           onSetPdfCheck={setPdfCheck}
           onSetAgentSync={setAgentSync}
           agentSyncOffered={mcpSync}
+          onSetAgentAccept={mcpEnabled ? setAgentAccept : undefined}
           onToggleAutoTypeset={toggleAuto}
           onToggleVim={toggleVim}
           onOpenAccount={authEnabled && user ? () => setAccountOpen(true) : undefined}

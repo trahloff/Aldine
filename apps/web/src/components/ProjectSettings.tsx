@@ -15,7 +15,7 @@ import { setPdfFrame, usePdfFrame } from '../pdfFrame';
 import { DEFAULT_FONT_SIZE, DEFAULT_THEME, FONT_SIZES, loadEditorThemes, setEditorFontSize, setEditorSpacing, setEditorTheme, SPACINGS, useEditorLook, type Spacing } from '../editorSettings';
 
 interface Props {
-  project: Pick<ProjectSummary, 'id' | 'name' | 'rootFile' | 'engine' | 'stopOnFirstError' | 'manualCommits' | 'agentSync' | 'isOwner' | 'remote' | 'pdfCheck' | 'pdfCheckDefault'>;
+  project: Pick<ProjectSummary, 'id' | 'name' | 'rootFile' | 'engine' | 'stopOnFirstError' | 'manualCommits' | 'agentSync' | 'agentAccept' | 'isOwner' | 'remote' | 'pdfCheck' | 'pdfCheckDefault'>;
   /** The instance offers the agent push and pull (ALDINE_MCP_SYNC): the owner's switch shows. */
   agentSyncOffered?: boolean;
   files: TreeEntry[];
@@ -43,6 +43,8 @@ interface Props {
   onSetStopOnFirstError(on: boolean): Promise<void>;
   onSetManualCommits(on: boolean): Promise<void>;
   onSetAgentSync?(on: boolean): Promise<void>;
+  /** Absent where the instance has no connector for assistants. */
+  onSetAgentAccept?(on: boolean): Promise<void>;
   /** null: follow the server's default. */
   onSetPdfCheck?(mode: 'auto' | 'on-demand' | null): Promise<void>;
   onToggleAutoTypeset(): void;
@@ -162,7 +164,7 @@ const PANES: { value: Pane; label: string; scope: string }[] = [
  * remembers on its own is kept apart. Every change saves on its own; there is
  * no Save button.
  */
-export default function ProjectSettings({ project, files, mainDocs, autoTypeset, vim, spellcheck, spellLang, onToggleSpellcheck, onSetSpellLang, importNote, canConfigure = true, onClose, onShowTour, onRename, onSetRoot, onSetEngine, onSetStopOnFirstError, onSetManualCommits, onSetAgentSync, onSetPdfCheck, agentSyncOffered, onToggleAutoTypeset, onToggleVim, onOpenAccount, focus, readOnly = false, yourName, onSetYourName, viewOnly = false }: Props) {
+export default function ProjectSettings({ project, files, mainDocs, autoTypeset, vim, spellcheck, spellLang, onToggleSpellcheck, onSetSpellLang, importNote, canConfigure = true, onClose, onShowTour, onRename, onSetRoot, onSetEngine, onSetStopOnFirstError, onSetManualCommits, onSetAgentSync, onSetAgentAccept, onSetPdfCheck, agentSyncOffered, onToggleAutoTypeset, onToggleVim, onOpenAccount, focus, readOnly = false, yourName, onSetYourName, viewOnly = false }: Props) {
   const [name, setName] = useState(project.name);
   const appearance = useAppearance();
   const look = useEditorLook();
@@ -312,25 +314,46 @@ export default function ProjectSettings({ project, files, mainDocs, autoTypeset,
             ]}
           />
         </SettingsRow>
-        {agentSyncOffered && onSetAgentSync && (
-          <SettingsRow
-            label="Let assistants push and pull"
-            htmlFor="settings-agent-sync"
-            hint={(!project.remote
-              ? 'Link a git repository first; then assistants can sync with it when you ask.'
-              : `Assistants may push to and pull from ${project.remote.fullName} when asked.`) + ownerOnly}
-            disabled={readOnly || !project.isOwner}
-          >
-            <Switch
-              id="settings-agent-sync"
-              checked={!!project.agentSync}
-              onChange={onSetAgentSync}
-              disabled={readOnly || !project.isOwner}
-              testId="settings-agent-sync"
-            />
-          </SettingsRow>
-        )}
       </SettingsGroup>
+
+      {(onSetAgentAccept || (agentSyncOffered && onSetAgentSync)) && (
+        <SettingsGroup title="Assistants">
+          {onSetAgentAccept && (
+            <SettingsRow
+              label="Let assistants accept suggestions"
+              htmlFor="settings-agent-accept"
+              hint={`When off, a person accepts each one. Assistants that can edit can still change the text directly.${ownerOnly}`}
+              disabled={readOnly || !project.isOwner}
+            >
+              <Switch
+                id="settings-agent-accept"
+                checked={!!project.agentAccept}
+                onChange={onSetAgentAccept}
+                disabled={readOnly || !project.isOwner}
+                testId="settings-agent-accept"
+              />
+            </SettingsRow>
+          )}
+          {agentSyncOffered && onSetAgentSync && (
+            <SettingsRow
+              label="Let assistants push and pull"
+              htmlFor="settings-agent-sync"
+              hint={(!project.remote
+                ? 'Link a git repository first; then assistants can sync with it when you ask.'
+                : `Assistants may push to and pull from ${project.remote.fullName} when asked.`) + ownerOnly}
+              disabled={readOnly || !project.isOwner}
+            >
+              <Switch
+                id="settings-agent-sync"
+                checked={!!project.agentSync}
+                onChange={onSetAgentSync}
+                disabled={readOnly || !project.isOwner}
+                testId="settings-agent-sync"
+              />
+            </SettingsRow>
+          )}
+        </SettingsGroup>
+      )}
     </>
   );
 

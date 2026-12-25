@@ -64,7 +64,7 @@ import { issuerIsLoopback, oidcLogoutRedirect } from './oidc.js';
 import { readAvatar, syncAvatar } from './avatars.js';
 import { instance } from './instance.js';
 import * as email from './email.js';
-import { canAccess, canEdit, isAdmin, isMember, isOwner, listingAccess, ownerName, roleOf, type ListAccess } from './authz.js';
+import { assistantsMayAccept, canAccess, canEdit, isAdmin, isMember, isOwner, listingAccess, ownerName, PERSON_ACCEPTS, roleOf, type ListAccess } from './authz.js';
 import { ADDRESS_LINK_ID, LINK_ID_RE, isGuestId, LINK_TOKEN_RE, MAX_ACTIVE_LINKS, MAX_LINK_LABEL, MAX_LINK_MEMBERS, anyActiveLink, isShareRole, linkActive, linkByToken, linkExpired, linksOf, newLinkId, newLinkToken, ownerLinkView, pruneLinks, rolesOf, type ShareLink, type ShareRole } from './sharelinks.js';
 import { noteActivity, registerAdminRoutes } from './admin.js';
 import { registerAccountRoutes, endSockets } from './account.js';
@@ -218,6 +218,7 @@ async function publicMeta(meta: store.ProjectMeta, user?: auth.PublicUser | null
   const owner = user !== undefined && isOwner(meta, user);
   return {
     ...rest,
+    agentAccept: assistantsMayAccept(meta),
     share: share && shareView(meta, owner),
     ownerId,
     ownerName: await ownerName(meta),
@@ -2251,16 +2252,18 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     }
   });
 
-  app.patch<{ Params: { id: string }; Body: Partial<Pick<store.ProjectMeta, 'name' | 'rootFile' | 'engine' | 'stopOnFirstError' | 'manualCommits' | 'agentSync'>> & { pdfCheck?: 'auto' | 'on-demand' | null } }>(
+  app.patch<{ Params: { id: string }; Body: Partial<Pick<store.ProjectMeta, 'name' | 'rootFile' | 'engine' | 'stopOnFirstError' | 'manualCommits' | 'agentSync' | 'agentAccept'>> & { pdfCheck?: 'auto' | 'on-demand' | null } }>(
     '/api/projects/:id', async (req, reply) => {
       const meta = await requireMember(req, reply, 'rename or reconfigure this project');
       if (!meta) return;
-      const { name, rootFile, engine, stopOnFirstError, manualCommits, agentSync, pdfCheck } = req.body || {};
+      const { name, rootFile, engine, stopOnFirstError, manualCommits, agentSync, agentAccept, pdfCheck } = req.body || {};
       const set: Partial<store.ProjectMeta> = {};
       // What reaches the owner's linked repository is the owner's call.
       if (agentSync !== undefined && !isOwner(meta, reqUser(req))) return reply.code(403).send({ error: 'Only the owner can let assistants push and pull this project' });
       // ...and made in person: a token must not grant itself push and pull.
       if (agentSync !== undefined && (req as any)._tokenScope) return reply.code(403).send({ error: 'An access token cannot change whether assistants push and pull this project. Sign in to change it in Project settings.' });
+      if (agentAccept !== undefined && !isOwner(meta, reqUser(req))) return reply.code(403).send({ error: 'Only the owner can let assistants accept suggestions in this project' });
+      if (agentAccept !== undefined && (req as any)._tokenScope) return reply.code(403).send({ error: 'An access token cannot change whether assistants accept suggestions in this project. Sign in to change it in Project settings.' });
       if (name !== undefined) {
         const trimmed = String(name).trim();
         if (!trimmed) return reply.code(400).send({ error: 'Project name cannot be empty' });
@@ -2289,6 +2292,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (agentSync !== undefined) {
         if (typeof agentSync !== 'boolean') return reply.code(400).send({ error: 'agentSync must be true or false' });
         set.agentSync = agentSync;
+      }
+      if (agentAccept !== undefined) {
+        if (typeof agentAccept !== 'boolean') return reply.code(400).send({ error: 'agentAccept must be true or false' });
+        set.agentAccept = agentAccept;
       }
       if (pdfCheck !== undefined) {
         // whether the PDF is checked is the owner's call, made in person: an assistant's token could otherwise turn it off
@@ -4016,6 +4023,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // failed spuriously whenever the commented text hadn't autosaved yet.
   app.post<{ Params: { id: string; cid: string }; Body: { branch?: string } }>(
     '/api/projects/:id/comments/:cid/accept', (req, reply) => comments.oneAccept(req.params.cid, async () => {
+      // An access token is an assistant's credential here as on /mcp.
+      if ((req as any)._tokenScope && !assistantsMayAccept(await store.readMeta(req.params.id))) return reply.code(403).send({ error: PERSON_ACCEPTS, code: 'person_accepts' });
       const branch = req.body?.branch || 'main';
       const all = await comments.listComments(req.params.id, branch);
       const c = all.find((x) => x.id === req.params.cid);
@@ -4335,11 +4344,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       }
       const rootFile = detectRoot(id, 'main');
       const meta: store.ProjectMeta = {
-        id, name: info.name, rootFile, engine: detectBranchEngine(id, 'main', rootFile), createdAt: new Date().toISOString(),
+        ...store.newProjectMeta({ id, name: info.name, rootFile, engine: detectBranchEngine(id, 'main', rootFile) }, reqUser(req)?.id),
         remote: { provider: p.id, fullName: info.fullName, owner: info.owner, repo: info.name, remoteBranch, cloneUrl: info.cloneUrl, ...(conn.baseUrl ? { baseUrl: conn.baseUrl } : {}), connectedBy: remoteUserId(req) },
       };
-      const ownerId = reqUser(req)?.id;
-      if (ownerId) { meta.ownerId = ownerId; meta.share = { collaborators: [], links: [] }; }
       await store.writeMeta(meta);
       if (ownToken) await remotes.setProjectConnection(id, p.id, conn);
       noteEdit(meta.id, 'main', editorOf(reqUser(req)));

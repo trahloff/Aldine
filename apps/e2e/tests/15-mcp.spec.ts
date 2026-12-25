@@ -767,6 +767,46 @@ test.describe('MCP connector (static-token mode)', () => {
     }
   });
 
+  test('a person accepts: an assistant cannot accept a suggestion in a new project until the owner allows it', async ({ page, request }) => {
+    const id = await createProject(request, 'MCP Person Accepts');
+    const client = await connect();
+    try {
+      await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: MAIN } });
+      await openProject(page, id);
+      await page.getByTestId('tab-review').click();
+      const added = await call(client, 'add_comment', { project: id, path: 'main.tex', quote: 'improve steadily', body: 'By how much?', suggestion: 'improve by 12%' });
+      const cid = added.body.comment.id as string;
+
+      const refused = await call(client, 'accept_suggestion', { project: id, comment_id: cid });
+      expect(refused.isError).toBe(true);
+      expect(JSON.parse(refused.text)).toMatchObject({ error: 'person_accepts', reason: expect.stringContaining('Nothing was changed') });
+      await expect(page.getByTestId(`accept-${cid}`), 'the suggestion still waits for a person').toBeVisible();
+      await expect(page.locator('.cm-content')).toContainText('improve steadily');
+
+      await page.getByTestId('project-settings-open').click();
+      const box = page.getByTestId('settings-agent-accept');
+      await expect(box).not.toBeChecked();
+      await box.check();
+      await expect(page.getByText('Assistants can now accept suggestions in this project when asked')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(box).toBeHidden();
+
+      const accepted = await call(client, 'accept_suggestion', { project: id, comment_id: cid });
+      expect(accepted.isError, accepted.text).toBe(false);
+      expect(accepted.body).toMatchObject({ accepted: true, resolved: true });
+      await expect(page.locator('.cm-content')).toContainText('Results improve by 12% across trials.');
+
+      await page.reload();
+      await page.getByTestId('project-settings-open').click();
+      await expect(box, 'the choice is stored with the project').toBeChecked();
+      await box.uncheck();
+      await expect.poll(async () => (await (await request.get(`/api/projects/${id}`)).json()).agentAccept).toBe(false);
+    } finally {
+      await client.close().catch(() => {});
+      await cleanup(request, id);
+    }
+  });
+
   test('agent sync: off per project until the owner allows it in Project settings', async ({ page, request }) => {
     const id = await createProject(request, 'MCP Sync Switch');
     const client = await connect();

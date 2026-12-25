@@ -154,6 +154,14 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   folders. Assistants use `flat` in `export_submission`.
 
 ### Changed
+- A person accepts suggestions: in new projects, an assistant connected
+  through MCP can suggest a change but no longer accept one. Its
+  `accept_suggestion` answers `person_accepts` and changes nothing. The owner
+  can allow it with **Project settings → Let assistants accept suggestions**;
+  an assistant or an access token cannot. In projects you already have nothing
+  changes until the owner switches it off there. A copy of a project starts
+  with it off. An assistant with edit access can still change the text itself
+  ([docs/AGENT_API.md](docs/AGENT_API.md#who-accepts-suggestions)).
 - **Share** in the editor's toolbar has the quiet fill of the other text buttons.
 - The pages of the PDF preview fill the pane instead of lying on a darker
   margin, so the text is larger at the same pane width. **Project settings →

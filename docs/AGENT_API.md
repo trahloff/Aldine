@@ -445,7 +445,7 @@ client and the number of connections ended.
 | `assign_comment` | Assigns a thread to one person who can open the project, by the name Aldine shows (`"me"` for you), or clears it with `to: null`. The new assignee gets the usual assignment email. | additive |
 | `edit_comment` | Rewrites a thread's body or suggestion (`suggestion: null` drops it), or with `reply_index` one reply, when you or Claude for you wrote it. Shows as edited. | destructive |
 | `delete_comment` | Deletes a thread with its replies. Owner and edit collaborators: any thread; anyone else: their own (or Claude's for them). | destructive |
-| `accept_suggestion` | Applies a thread's suggestion to its file as the Accept button does, commits it as Claude, and resolves the thread. Needs edit access. Changes the text the suggestion was made on or nothing: `stale_anchor` when that text has changed, `ambiguous_anchor` when its place cannot be told for certain (neither carries candidates); a resolved thread is refused; `user_editing` as on `edit_file`. | destructive |
+| `accept_suggestion` | Applies a thread's suggestion to its file as the Accept button does, commits it as Claude, and resolves the thread. Needs edit access. Changes the text the suggestion was made on or nothing: `stale_anchor` when that text has changed, `ambiguous_anchor` when its place cannot be told for certain (neither carries candidates); a resolved thread is refused; `user_editing` as on `edit_file`. Answers `person_accepts` and changes nothing where the owner leaves accepting to people, as every new project starts ([below](#who-accepts-suggestions)). | destructive |
 | `list_people` | The names of the people who can open the project: whom `mentions` and `assign_comment` can name. | read-only |
 | `sync_status` | Only with `ALDINE_MCP_SYNC=1`. The linked repository, how main stands against it (`ahead`, `behind`), `agentSyncAllowed` (the owner's switch), whether new commits come in by themselves (`autopull`) and why they do not right now (`autopullPaused`: `since`, `reason`); fetches. | read-only |
 | `push` | Only with `ALDINE_MCP_SYNC=1`, in a project whose owner turned on **Let assistants push and pull**. Pushes main to the linked repository through the same token choice as the Sync menu (the project's, the person's, the linker's while they are still a member, the service token), only for people who may edit the project. People's unsaved typing is committed first as their own autosave, never as Claude. A refused push is relayed, not retried. | additive |
@@ -484,6 +484,38 @@ the REST API; a project-scoped token is refused outside its scope and
 remote or manages tokens, and none pushes to or pulls from one unless the
 instance sets `ALDINE_MCP_SYNC=1`; the one trash tool reaches only what the
 agent created, and only as far as the workspace trash.
+
+### Who accepts suggestions
+
+An assistant proposes and a person accepts: that is how every new project
+starts, whether blank, from a template, a ZIP or a git repository, a copy, or
+made with `create_project`. `accept_suggestion` stays in the tool list and
+answers there with a tool error, `{"error":"person_accepts","reason":…}`:
+nothing was changed, the suggestion waits in the Comments panel, and the
+assistant is told not to make the same change another way. The same access
+token gets a 403 with `code: "person_accepts"` from the REST accept route.
+
+The owner changes it in Project settings → **Let assistants accept
+suggestions**, signed in; no tool, no `create_project` parameter and no access
+token can. Without accounts (`AUTH_ENABLED` off) the REST API asks nobody who
+they are, so there anything that reaches it can change the setting, as it can
+everything else.
+
+- **Projects from before the setting** have no stored value, and assistants
+  accept there as they always did until the owner switches it off. The same
+  goes for a project created while you ran an older release again.
+- **A copy** starts with it off, whatever the original says: whoever copies a
+  project owns the copy, and the permission was the other owner's to give.
+- **An older release** ignores the stored value, so after a downgrade
+  assistants can accept everywhere; the value is kept and counts again after
+  the next upgrade. A restored backup brings back the setting it was made with.
+
+This is not a security boundary. An assistant with edit access can still
+write the same words into the file with `edit_file`, `write_file` or
+`batch_write`; the tool descriptions tell it not to, and nothing on the server
+stops it. What the setting does is keep the decision on a suggestion, and the
+closing of its thread by accepting it, with a person. To keep an assistant
+from changing the text at all, connect it as someone who "Can review".
 
 ### Versions and conflicts
 

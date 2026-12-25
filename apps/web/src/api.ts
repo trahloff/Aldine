@@ -98,6 +98,8 @@ export interface ProjectSummary {
   manualCommits?: boolean;
   /** The owner lets Claude push and pull this project (instances with agent sync on). */
   agentSync?: boolean;
+  /** Assistants may accept suggestions here. Absent from servers before the setting, where they always may. */
+  agentAccept?: boolean;
   /** The typeset-PDF check: after every typeset or only when asked; absent: the server's default. */
   pdfCheck?: 'auto' | 'on-demand';
   /** The server's default for `pdfCheck`; 'off' hides the setting. Absent from servers before the check. */
@@ -868,7 +870,7 @@ export const api = {
     withBase(`/api/projects/${id}/output?branch=${encodeURIComponent(branch)}&path=${encodeURIComponent(outputPath)}`),
   compilerInfo: () => req<CompilerInfo>('/api/compiler'),
   getProject: (id: string) => req<ProjectDetail>(`/api/projects/${id}`),
-  patchProject: (id: string, patch: Partial<Pick<ProjectSummary, 'name' | 'rootFile' | 'engine' | 'stopOnFirstError' | 'manualCommits' | 'agentSync'>> & { pdfCheck?: 'auto' | 'on-demand' | null }) =>
+  patchProject: (id: string, patch: Partial<Pick<ProjectSummary, 'name' | 'rootFile' | 'engine' | 'stopOnFirstError' | 'manualCommits' | 'agentSync' | 'agentAccept'>> & { pdfCheck?: 'auto' | 'on-demand' | null }) =>
     req<ProjectSummary>(`/api/projects/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
   /** `purgeAt`: when a project moved to the trash stops being restorable (not sent for a permanent delete).
    *  `remoteError`: the GitLab repository Aldine created could not be deleted; `remoteScheduledFor`: GitLab
