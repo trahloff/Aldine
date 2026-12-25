@@ -124,6 +124,9 @@ try {
   eq(shows(), 'three', 'leaves the last PDF');
 
   // the service dies in the middle of a run
+  // (a file TeX has just written: its date is finer than that of one that was put back)
+  await run('good three');
+  fs.writeFileSync(how, 'hangs');
   const lost = post('/compile', {}).catch(() => {});
   while (shows() !== 'half') await new Promise((r) => setTimeout(r, 30));
   child.removeAllListeners('exit');
