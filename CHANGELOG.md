@@ -177,6 +177,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- Accepting a suggestion typesets the PDF again when auto-typeset is on, as your
+  own typing does. The preview used to keep the old wording under a green dot.
+  Several accepts in a row start one typeset.
 - Selecting text in the PDF preview works from the first letter of a line. A
   drag that began on its edge often selected nothing.
 - Text typed just before the server was killed no longer disappears. When a

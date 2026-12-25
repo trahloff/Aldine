@@ -2498,6 +2498,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (c.suggestion === undefined) return;
     try {
       await api.acceptSuggestion(id, c.id, branch);
+      // The change comes back from the server like someone else's edit, but it is this person's.
+      if (branchRef.current === branch) onDocChanged(true);
       await loadComments();
       bumpComments();
       toast('Suggestion applied', 'ok');
@@ -2505,7 +2507,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       toast(err.message || 'Could not accept the suggestion', 'error');
       void loadComments(); // someone else may have accepted it first
     }
-  }, [id, branch, loadComments, bumpComments, toast]);
+  }, [id, branch, loadComments, bumpComments, onDocChanged, toast]);
 
   // visual-mode suggestion widgets dispatch accept/dismiss as window events
   useEffect(() => {
