@@ -30,7 +30,7 @@ export default defineConfig({
   retries: 1,
   workers: 1,
   reporter: [['list']],
-  use: { baseURL: BASE, storageState: tourSeen(BASE, `http://localhost:${APPROVAL}`, `http://localhost:${LOGOUT}`), trace: 'retain-on-failure', viewport: { width: 1440, height: 900 } },
+  use: { baseURL: BASE, storageState: tourSeen(BASE, `http://localhost:${APPROVAL}`, `http://localhost:${LOGOUT}`), colorScheme: 'dark', trace: 'retain-on-failure', viewport: { width: 1440, height: 900 } },
   webServer: process.env.ALDINE_AUTH_URL ? undefined : [
     {
       command: `E2E_AUTH_MOCK_PORT=${MOCK} node auth-tests/mock-orcid.mjs`,

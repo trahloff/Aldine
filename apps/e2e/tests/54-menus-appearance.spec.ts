@@ -14,7 +14,7 @@ test.describe('appearance', () => {
   test('Match system follows the operating system, before and after first paint', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' });
     await page.goto('/');
-    // nothing stored: dark, whatever the system says
+    // the suite's stored tour makes this a returning browser: it stays dark
     expect(await themeOf(page)).toBe('dark');
 
     // no accounts here: Appearance lives in the "…" menu

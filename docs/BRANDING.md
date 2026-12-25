@@ -13,7 +13,7 @@ They are read once at start; restart Aldine after changing one.
 |---|---|---|
 | `ALDINE_INSTANCE_NAME` | `Kiel University Computing Centre` | Shown after Aldine's wordmark in the project list, under "Provided by" on the sign-in page, in About, and in the browser tab (`Projects – Aldine · Kiel University Computing Centre`). Up to 80 characters. |
 | `ALDINE_INSTANCE_LOGO` | `/branding/logo.svg` | Path inside the container to a PNG, JPEG, WebP or SVG file, up to 256 KB. Shown at 20 px height next to the name. |
-| `ALDINE_INSTANCE_LOGO_DARK` | `/branding/logo-dark.svg` | The logo for the dark theme, which is Aldine's default. Set it when your logo is dark on transparent: it would disappear on the dark background. Without it, `ALDINE_INSTANCE_LOGO` is used in both themes. |
+| `ALDINE_INSTANCE_LOGO_DARK` | `/branding/logo-dark.svg` | The logo for the dark theme. New visitors get the theme their system asks for, so expect both. Set it when your logo is dark on transparent: it would disappear on the dark background. If your logo is light on transparent, put it here and a dark version in `ALDINE_INSTANCE_LOGO`. Without this setting, `ALDINE_INSTANCE_LOGO` is used in both themes. |
 | `ALDINE_INSTANCE_URL` | `https://www.rz.uni-kiel.de/` | Makes the name and logo a link to your website. Must be `https`. |
 | `ALDINE_SUPPORT` | `latex-help@uni-kiel.de` or `https://servicedesk.uni-kiel.de/` | An email address or an `https` page. Shown as "Need help?" on the sign-in page, as **Get help…** in the account menu, and in About. An administrator can also set it on `/admin` (below). |
 

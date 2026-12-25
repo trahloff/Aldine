@@ -205,7 +205,7 @@
   --ease-in: cubic-bezier(0.64, 0, 0.78, 0);
 }
 
-/* Dark is Aldine's default theme; index.html stamps data-theme before paint. */
+/* index.html stamps data-theme before paint. */
 :root[data-theme="dark"] {
   color-scheme: dark;
 
