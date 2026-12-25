@@ -999,6 +999,21 @@ check(fetched.status === 200 && fetched.headers.get('content-type').startsWith('
 check(Buffer.compare(Buffer.from(await fetched.arrayBuffer()), fakePdf) === 0, 'the served bytes are the PDF on disk');
 const unsignedPdf = await fetch(pdfBody.pdfUrl.replace(/&exp=.*$/, ''));
 check(unsignedPdf.status === 401, `the same link without its signature needs a session (got ${unsignedPdf.status})`);
+{
+  // the compiler's record beside the PDF: a later run left none
+  const record = (over) => fs.writeFileSync(path.join(outDir, '.main.shown'), JSON.stringify({ errors: false, current: true, mtimeMs: fs.statSync(path.join(outDir, 'main.pdf')).mtimeMs, ...over }));
+  const says = async (over, want, what) => {
+    record(over);
+    const { body: b } = await call('get_pdf_url', { project: p1.id });
+    const got = JSON.stringify([typeof b.pdfUrl, b.pdfStale, b.pages]);
+    check(got === JSON.stringify(want), `${what} (got ${got})`);
+  };
+  await says({}, ['string', false, 3], 'get_pdf_url: the PDF of the last run');
+  await says({ current: false }, ['string', true, null], 'after a failed run the PDF is said to be of an earlier one');
+  await says({ stopped: true }, ['string', true, null], 'and after a stopped one');
+  await says({ current: false, mtimeMs: 1 }, ['string', false, 3], 'a record of another file says nothing');
+  fs.rmSync(path.join(outDir, '.main.shown'));
+}
 res = await call('get_pdf_url', { project: p1.id, branch: 'no-such-branch' });
 check(res.isError === true, 'get_pdf_url on a missing branch is an error, not a crash');
 

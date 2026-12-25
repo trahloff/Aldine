@@ -14,7 +14,7 @@ import * as pdfcheck from './pdfcheck.js';
 import { flushBranchDocs, signalAgentTypeset, signalTypesetFinished, signalTypesetWaiting } from './collab.js';
 import { noteCompile } from './activity.js';
 import { foldSignOffs } from './signoffs.js';
-import { explain, type RawError } from './texcause.js';
+import { explain, unexplained, type RawError } from './texcause.js';
 
 /** `context`: the source line TeX was reading when it failed (the compiler's
  *  parser reconstructs it from the log's "l.<n>" line). `source`: the tool
@@ -39,6 +39,9 @@ export interface CompileResult {
   exitCode?: number;
   pdf: string | null;      // path relative to branch dir (.aldine-out/main.pdf)
   pdfUrl: string | null;   // URL the client can fetch
+  /** This run took the PDF away and the compiler put the last one back: pdfUrl
+   *  is null, since the run has none, and the editor shows this one as old. */
+  earlierPdfUrl?: string;
   /** This run produced no PDF: pdfUrl is the last one that did, unchanged. */
   pdfStale?: boolean;
   /** The PDF behind pdfUrl is of a run that reported errors: with pdfStale of
@@ -104,10 +107,11 @@ export function outputPdfRel(rootFile: string): string {
  * stopped on an error AND wrote this very file (mtimes within a second):
  * a halt-on-error run's truncated output, which is nobody's to hand out.
  * A run that halted before touching the PDF leaves an older PDF beside a
- * newer log, so the previous typeset stays available. The worktree must
- * exist already.
+ * newer log, so the previous typeset stays available. `earlier` is set when
+ * the compiler recorded that a later run left no PDF: the file is whole then,
+ * and the log is not its own. The worktree must exist already.
  */
-export function outputOnDisk(projectId: string, branch: string, rootFile: string): { pdf: string; typesetAt: string; pages: number | null; partial: boolean } | null {
+export function outputOnDisk(projectId: string, branch: string, rootFile: string): { pdf: string; typesetAt: string; pages: number | null; partial: boolean; earlier: boolean } | null {
   const rel = outputPdfRel(rootFile);
   const abs = path.join(branchDir(projectId, branch), rel);
   let st: fs.Stats;
@@ -129,7 +133,13 @@ export function outputOnDisk(projectId: string, branch: string, rootFile: string
       partial = st.mtimeMs >= logSt.mtimeMs - 1000 && /^(?:! |==> Fatal error occurred)/m.test(tail);
     } finally { fs.closeSync(fd); }
   } catch { /* no log — page count unknown */ }
-  return { pdf: rel, typesetAt: st.mtime.toISOString(), pages, partial };
+  // The compiler's record of the PDF (writeShown in apps/compiler/server.js), named by the PDF's date.
+  let earlier = false;
+  try {
+    const mark = JSON.parse(fs.readFileSync(path.join(path.dirname(abs), `.${path.basename(abs, '.pdf')}.shown`), 'utf8')) as { mtimeMs: number; current?: boolean; stopped?: boolean };
+    earlier = Math.abs(mark.mtimeMs - st.mtimeMs) < 2 && (!mark.current || !!mark.stopped);
+  } catch { /* an older compiler, or no run since */ }
+  return { pdf: rel, typesetAt: st.mtime.toISOString(), pages: earlier ? null : pages, partial: partial && !earlier, earlier };
 }
 
 /** projectDir sent to the compiler is relative to the shared data volume root. */
@@ -695,7 +705,7 @@ function explained(projectId: string, branch: string, rootFile: string, errors: 
     return explain(errors, rootFile, textOf(projectId, branch), () => listFiles(projectId, branch).filter((f) => f.type === 'file' && /\.(?:tex|bib)$/i.test(f.path)).map((f) => f.path));
   } catch (err) {
     console.error(`[compile] could not explain the errors: ${(err as Error).message}`);
-    return errors;
+    return unexplained(errors);
   }
 }
 
@@ -748,7 +758,7 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
   const badRoot = invalidRootFile(rootFile);
   if (free && badRoot) throw new Error(`Rename the main document: ${badRoot.replace(/^Main document name /, 'its name ')}`);
 
-  type Raw = Partial<Omit<CompileResult, 'pdfUrl'>> & { error?: string; pdfFresh?: boolean; synctexFresh?: boolean; pdfComplete?: boolean; limitMs?: number; pdfShown?: { errors: boolean; current: boolean } };
+  type Raw = Partial<Omit<CompileResult, 'pdfUrl'>> & { error?: string; pdfFresh?: boolean; synctexFresh?: boolean; pdfComplete?: boolean; limitMs?: number; pdfShown?: { errors: boolean; current: boolean; kept?: boolean } };
   const stopped = () => wasStopped(projectId, branch, request);
   // The PDF check is about the main document.
   const checked = free && root === null && pdfcheck.modeOf(meta) !== 'off';
@@ -840,7 +850,7 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
     pdf: raw.pdf ?? null,
     synctex: raw.synctex ?? null,
     log: raw.log ?? (raw.error ? `Compiler error: ${raw.error}` : ''),
-    errors: Array.isArray(raw.errors) ? foldSignOffs(neverRan || raw.stopped ? raw.errors : explained(projectId, branch, rootFile, raw.errors)) : [],
+    errors: Array.isArray(raw.errors) ? foldSignOffs(neverRan || raw.stopped ? unexplained(raw.errors) : explained(projectId, branch, rootFile, raw.errors)) : [],
     durationMs: raw.durationMs ?? 0,
     error: raw.error,
     ...(raw.draft ? { draft: true, needsFullRun: !!raw.needsFullRun } : {}),
@@ -920,7 +930,7 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
   if (kept) lastGoodPdfUrl.set(key, kept); else lastGoodPdfUrl.delete(key);
   return {
     ...body,
-    pdfUrl: kept?.url ?? null,
+    ...(onDisk?.kept && kept ? { pdfUrl: null, earlierPdfUrl: kept.url } : { pdfUrl: kept?.url ?? null }),
     pdfStale: last !== null,
     ...((onDisk?.errors ?? last?.errors) ? { pdfErrors: true } : {}),
     compileId: kept?.compileId,

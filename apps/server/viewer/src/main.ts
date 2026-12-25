@@ -254,6 +254,10 @@ function renderStatus(p: Payload, pages: number | null): void {
     const s = span('stale', 'previous PDF');
     s.title = 'This run wrote no PDF; the one shown is from an earlier typeset.';
     parts.push(sep(), s);
+  } else if (p.pdfStale && p.pdfUrl) {
+    const s = span('stale', 'may be out of date');
+    s.title = 'The last typeset made no PDF, so this one is from an earlier typeset, or page numbers it reads from another document have changed.';
+    parts.push(sep(), s);
   }
   if (p.head) {
     const h = span('head', `commit ${p.head}`);

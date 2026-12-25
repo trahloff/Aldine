@@ -195,6 +195,30 @@ try {
   eq([typeof r.pdfUrl, r.pdfStale, r.pdfErrors], ['string', true, undefined], 'after a restart: the last good PDF is offered, as an old one');
   eq(compileStatus(meta.id, 'main').result.pdfUrl, r.pdfUrl, 'and to whoever opens the project');
 
+  // TeX took the PDF away and the compiler put it back: the run has none, and
+  // the last one is offered apart from its result.
+  queue.push({ ...good });
+  const lastGood = (await compileProject(meta.id, 'main')).pdfUrl;
+  queue.push({ ...fatal, pdfShown: { errors: false, current: false, kept: true } });
+  r = await compileProject(meta.id, 'main');
+  eq([r.pdfUrl, r.earlierPdfUrl, r.pdfStale], [null, lastGood, true], 'a run that lost the PDF hands none out as its own');
+  forgetPdfUrls(meta.id);
+  queue.push({ ...fatal, pdfShown: { errors: false, current: false, kept: true } });
+  r = await compileProject(meta.id, 'main');
+  eq([r.pdfUrl, typeof r.earlierPdfUrl, r.pdfStale], [null, 'string', true], 'nor after a restart');
+
+  // The compiler's clues are for this server alone.
+  {
+    const clues = { near: { before: 'stop_', after: 'day' }, runaway: '{x', ended: 'main.tex', read: 'main.tex' };
+    const row = { type: 'error', file: 'main.tex', line: 1, message: 'Missing $ inserted.' };
+    const left = (res) => res.errors.flatMap((e) => Object.keys(e).filter((k) => k in clues));
+    queue.push({ ...fatal, stopped: true, errors: [{ ...row, ...clues }] });
+    eq(left(await compileProject(meta.id, 'main')), [], 'a stopped run passes none on');
+    queue.push({ ...fatal, errors: [{ ...row, ...clues, near: {} }] });
+    r = await compileProject(meta.id, 'main');
+    eq([r.errors.length, left(r)], [1, []], 'nor one whose errors could not be explained');
+  }
+
   // Switching the main document: the remembered URL names main.pdf and must
   // not stand in for other.tex, nor, when switching back, the other way round
   // (the "nothing to redo" branch used to hand back whatever URL was remembered).

@@ -33,6 +33,11 @@ case "$1" in
   errors) write "$2"; printf './main.tex:3: Undefined control sequence.\\nl.3 \\\\\\\\x\\n' >> "$log"; exit 12;;
   deletes) rm -f "$pdf"; echo torn > "$syn"; ${fatal};;
   cuts) printf '%%PDF-1.5\\nhalf' > "$pdf"; ${fatal};;
+  leaves) echo torn > "$syn"; ${fatal};;
+  # XeTeX closes its .xdv when it breaks off, and latexmk makes a PDF of it
+  ends) write "$2"; printf './main.tex:3: Emergency stop.\\n<*> main.tex\\n' >> "$log"; exit 12;;
+  hundred) write "$2"; printf './main.tex:3: Undefined control sequence.\\n(That makes 100 errors; please try again.)\\n' >> "$log"; exit 12;;
+  waits) exec sleep 20;;
   repeats) echo "pdflatex: Command for 'pdflatex' gave an error in previous invocation of latexmk."; exit 12;;
   hangs) printf '%%PDF-1.5\\nhalf' > "$pdf"; exec sleep 20;;
 esac
@@ -67,6 +72,7 @@ const run = async (what, body) => {
   const { ok, pdf: path_, pdfFresh, pdfShown } = await post('/compile', body);
   return { ok, there: path_ !== null, fresh: pdfFresh, shown: pdfShown ?? null };
 };
+const syn = () => fs.readFileSync(path.join(out, 'main.synctex.gz'), 'utf8').trim();
 const leftovers = () => fs.readdirSync(out).filter((f) => /kept|part$/.test(f));
 
 try {
@@ -75,12 +81,19 @@ try {
   eq(await run('good one'), { ok: true, there: true, fresh: true, shown: { errors: false, current: true } }, 'a good run');
   const { mtimeMs } = fs.statSync(pdf);
 
-  const old = { ok: false, there: true, fresh: false, shown: { errors: false, current: false } };
+  eq(await run('leaves'), { ok: false, there: true, fresh: false, shown: { errors: false, current: false } }, 'TeX stopped before its first page: the PDF was not touched');
+  eq([shows(), syn()], ['one', 'one'], 'and its SyncTeX file is back');
+
+  const old = { ok: false, there: true, fresh: false, shown: { errors: false, current: false, kept: true } };
   eq(await run('deletes'), old, 'TeX deleted the PDF: the last one is back, as an old one');
   eq(shows(), 'one', 'with its pages');
   check(Math.abs(fs.statSync(pdf).mtimeMs - mtimeMs) < 1, 'and its date');
   eq(fs.readFileSync(path.join(out, 'main.synctex.gz'), 'utf8'), 'one\n', 'and its SyncTeX file');
   eq(await run('repeats'), old, 'still old when latexmk only repeats the error');
+  for (const early of ['ends torso', 'hundred torso']) {
+    eq(await run(early, { engine: 'xelatex' }), old, `a PDF that looks finished but ends where TeX broke off (${early})`);
+    eq([shows(), syn()], ['one', 'one'], 'does not replace the good one');
+  }
   eq(await run('cuts'), old, 'TeX left half a PDF');
   eq(shows(), 'one', 'the whole one is back');
   eq(await run('deletes', { haltOnError: true }), old, 'the same when the run stops at the first error');
@@ -89,7 +102,17 @@ try {
 
   eq(await run('errors two'), { ok: false, there: true, fresh: true, shown: { errors: true, current: true } }, 'a run with errors that went to the end is shown as such');
   eq(await run('repeats'), { ok: false, there: true, fresh: false, shown: { errors: true, current: true } }, 'the same sources again: the same pages, not old');
-  eq(await run('errors half', { haltOnError: true }), { ok: false, there: true, fresh: false, shown: { errors: true, current: false } }, 'one that stopped at its first error is not');
+  {
+    // stopped before TeX wrote anything, then typeset again: nothing has changed since
+    fs.writeFileSync(how, 'waits');
+    const waiting = post('/compile', {});
+    await new Promise((r) => setTimeout(r, 700));
+    await post('/stop', {});
+    eq((await waiting).stopped, true, 'stopped');
+    eq(JSON.parse(fs.readFileSync(path.join(out, '.main.shown'), 'utf8')).stopped, true, 'the record knows that the last run made no PDF');
+    eq(await run('repeats'), { ok: false, there: true, fresh: false, shown: { errors: true, current: true } }, 'after a stop the pages of an unchanged document are still its own');
+  }
+  eq(await run('errors half', { haltOnError: true }), { ok: false, there: true, fresh: false, shown: { errors: true, current: false, kept: true } }, 'one that stopped at its first error is not');
   eq(shows(), 'two', 'the last one that was shown stays');
   eq(await run('good three'), { ok: true, there: true, fresh: true, shown: { errors: false, current: true } }, 'repaired');
 
@@ -97,7 +120,7 @@ try {
   const hung = post('/compile', {});
   while (shows() !== 'half') await new Promise((r) => setTimeout(r, 30));
   await post('/stop', {});
-  eq((await hung).pdfShown, { errors: false, current: false }, 'a stopped run');
+  eq((await hung).pdfShown, { errors: false, current: true, kept: true }, 'a stopped run');
   eq(shows(), 'three', 'leaves the last PDF');
 
   // the service dies in the middle of a run
@@ -110,8 +133,17 @@ try {
   await lost;
   await start();
   const after = await run('deletes');
-  eq([after.there, shows()], [true, 'three'], 'after a crash the next run finds it again');
+  eq([after.there, shows(), syn()], [true, 'three', 'three'], 'after a crash the next run finds it again');
+  eq(after.shown, { errors: false, current: false, kept: true }, 'and still knows of which run it is');
   eq(leftovers(), [], 'no copy stays behind');
+
+  // the document can make a folder where the copy goes
+  for (const body of [{}, { clean: true }]) {
+    fs.mkdirSync(path.join(out, '.main.pdf.kept', 'x'), { recursive: true });
+    fs.mkdirSync(path.join(out, '.main.synctex.gz.kept'), { recursive: true });
+    eq((await run('good four', body)).ok, true, 'a folder of that name does not stop a typeset');
+    eq((await run('deletes')).there, true, 'nor the keeping');
+  }
   console.log('compiler keeps the PDF: ALL PASSED');
 } finally {
   child.removeAllListeners('exit');

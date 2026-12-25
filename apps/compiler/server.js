@@ -7,7 +7,7 @@
  *     { ok, pdf: <path in OUT_DIR>, log, errors: [{file,line,message,type}], durationMs, stopped? }
  *     clean: true removes the root's .aldine-out before the run (cleanOutput);
  *     with keepOthers: true only the root's own files in it
- *     pdfShown: { errors, current } says of which run the PDF on disk is (setAside)
+ *     pdfShown: { errors, current, kept? } says of which run the PDF on disk is (setAside)
  *   POST /stop     { projectDir }  -> { ok: true, stopped: <typesets of that directory ended> }
  *     ends that directory's running or waiting typesets, which answer stopped: true
  *   GET  /health   -> { ok: true, texlive: { release: '2026' | 'unknown', scheme: 'full' | 'medium' | 'unknown' },
@@ -684,15 +684,20 @@ function texFolders(dir, rel = '') {
  * is set aside before each run and put back, with its date, when the run left
  * no finished PDF of its own. `.NAME.shown` beside it says of which kind of
  * run the PDF is: `errors`, and `current` until a later run fails to make one.
- * It names the PDF's date, so it never speaks for another file.
+ * A run that was stopped leaves `current`, since latexmk typesets a changed
+ * document again anyway, and sets `stopped` until the next run. `kept` says that
+ * TeX had taken the file away and it was put back. The record
+ * names the PDF's date, so it never speaks for another file.
  */
 const keptOf = (outAbs, base) => [`${base}.pdf`, `${base}.synctex.gz`].map((name) => ({ file: path.join(outAbs, name), kept: path.join(outAbs, `.${name}.kept`) }));
 const shownMarkOf = (base) => `.${base}.shown`;
+// The document can make a folder of any name in there.
+const isFile = (file) => !!fs.lstatSync(file, { throwIfNoEntry: false })?.isFile();
 
 async function setAside(outAbs, base) {
   const [pdf, synctex] = keptOf(outAbs, base);
   // A copy still there is from a run this service did not live to finish.
-  if (fs.existsSync(pdf.kept) && !wellFormedPdf(pdf.file)) putBack(outAbs, base);
+  if (isFile(pdf.kept) && !wellFormedPdf(pdf.file)) putBack(outAbs, base);
   dropKept(outAbs, base);
   if (!wellFormedPdf(pdf.file)) return;
   for (const { file, kept } of [synctex, pdf]) {
@@ -712,22 +717,34 @@ async function setAside(outAbs, base) {
 
 /** Whether there was a PDF to put back. */
 function putBack(outAbs, base) {
-  const [pdf, ...rest] = keptOf(outAbs, base);
-  if (!fs.existsSync(pdf.kept)) return false;
-  for (const { file, kept } of [...rest, pdf]) {
-    try { fs.renameSync(kept, file); } catch (err) { if (err.code !== 'ENOENT') { console.error(`[compile] could not put ${path.basename(file)} back: ${err.message}`); if (file === pdf.file) return false; } }
+  const [pdf, synctex] = keptOf(outAbs, base);
+  if (!isFile(pdf.kept)) return false;
+  putOne(synctex);
+  return putOne(pdf);
+}
+
+function putOne({ file, kept }) {
+  if (!isFile(kept)) return false;
+  try {
+    fs.renameSync(kept, file);
+    return true;
+  } catch (err) {
+    console.error(`[compile] could not put ${path.basename(file)} back: ${err.message}`);
+    return false;
   }
-  return true;
 }
 
 function dropKept(outAbs, base) {
-  for (const { kept } of keptOf(outAbs, base)) fs.rmSync(kept, { force: true });
+  for (const { kept } of keptOf(outAbs, base)) {
+    try { fs.rmSync(kept, { recursive: true, force: true }); } catch (err) { console.error(`[compile] could not remove ${path.basename(kept)}: ${err.message}`); }
+  }
 }
 
 function readShown(outAbs, base) {
   try {
     const mark = JSON.parse(fs.readFileSync(path.join(outAbs, shownMarkOf(base)), 'utf8'));
-    return mark.mtimeMs === fs.statSync(path.join(outAbs, `${base}.pdf`)).mtimeMs ? { errors: !!mark.errors, current: !!mark.current } : null;
+    // A file that was put back has its date to the millisecond, not finer.
+    return Math.abs(mark.mtimeMs - fs.statSync(path.join(outAbs, `${base}.pdf`)).mtimeMs) < 2 ? { errors: !!mark.errors, current: !!mark.current, ...(mark.kept ? { kept: true } : {}) } : null;
   } catch { return null; }
 }
 
@@ -763,9 +780,9 @@ async function compileInner(body, job) {
   // MAIN.pdf for it; stripping only ".tex" would look for MAIN.TEX.pdf.
   const base = path.basename(rootFile).replace(/\.tex$/i, '');
   const outAbs = path.join(absDir, rootDir, OUT_SUBDIR);
-  const wasShown = readShown(outAbs, base);
   if (!ephemeral) await setAside(outAbs, base);
-  if (body.clean === true) await cleanOutput(absDir, rootDir, body.keepOthers === true ? base : undefined, keptOf(outAbs, base).map(({ kept }) => path.basename(kept)));
+  const wasShown = readShown(outAbs, base);
+  if (body.clean === true) await cleanOutput(absDir, rootDir, body.keepOthers === true ? base : undefined, [...keptOf(outAbs, base).map(({ kept }) => path.basename(kept)), ...(ephemeral ? [] : [shownMarkOf(base)])]);
   fs.mkdirSync(path.join(absDir, rootDir, OUT_SUBDIR), { recursive: true });
   keepOutOfGit(path.join(absDir, rootDir, OUT_SUBDIR));
 
@@ -1021,15 +1038,20 @@ async function compileInner(body, job) {
   // a PDF the engine finished: its header and an %%EOF at its end (a crashed engine, or TeX writing the file
   // itself through \openout, leaves something else)
   const finished = wellFormedPdf(pdfPath);
-  const complete = finished && (ok || (!haltOnError && !timedOut && !stopped && isFresh(pdfPath) && !/no output PDF file produced|No pages of output/i.test(log)));
+  const complete = finished && (ok || (!haltOnError && !timedOut && !stopped && isFresh(pdfPath) && !gaveUp(log)));
   if (complete && !ephemeral) thumbnail.schedule(outAbs, base);
   const pdfFresh = isFresh(pdfPath);
   if (!ephemeral) {
     // latexmk repeated a known failure without running TeX: the PDF belongs to the same sources as before
     const repeats = !ok && !isFresh(logPath) && !stopped && !timedOut && !!wasShown?.current;
+    const before = wasShown && { errors: wasShown.errors, current: (stopped || repeats) && wasShown.current, ...(stopped ? { stopped: true } : {}), ...(wasShown.kept && !repeats ? { kept: true } : {}) };
     if (complete && (ok || pdfFresh)) writeShown(outAbs, base, { errors: !ok, current: true });
-    else if (!ok && (pdfFresh || !finished) && putBack(outAbs, base)) { if (wasShown) writeShown(outAbs, base, { errors: wasShown.errors, current: false }); }
-    else if (wasShown && !pdfFresh && !repeats) writeShown(outAbs, base, { errors: wasShown.errors, current: false });
+    else if (!ok && (pdfFresh || !finished) && putBack(outAbs, base)) { if (before) writeShown(outAbs, base, { ...before, kept: true }); }
+    else if (!ok && !pdfFresh) {
+      // TeX left the PDF alone but not the SyncTeX file, which belongs to it.
+      putOne(keptOf(outAbs, base)[1]);
+      if (before) writeShown(outAbs, base, before);
+    } else if (finished && !stopped && !timedOut && !haltOnError) writeShown(outAbs, base, { errors: true, current: true }); // a first PDF that ends early
     dropKept(outAbs, base);
   }
   const shown = ephemeral ? null : readShown(outAbs, base);
@@ -1056,6 +1078,17 @@ async function compileInner(body, job) {
     preambleCache,
     ...(draft ? { draft: true, needsFullRun } : {}),
   };
+}
+
+/**
+ * Whether TeX broke off, so that the document ends early. pdfTeX and LuaTeX
+ * then leave no PDF and say so; XeTeX closes its .xdv, which latexmk turns
+ * into a PDF that looks finished.
+ */
+function gaveUp(log) {
+  return /no output PDF file produced|No pages of output/i.test(log)
+    || /^(?:! |[^\n:]*\.\w+:\d+: )\s*(?:Emergency stop|TeX capacity exceeded|==> Fatal error)/m.test(log)
+    || /^\(That makes 100 errors/m.test(log);
 }
 
 /** Whether `file` starts with a PDF header and ends with an end-of-file marker in its last 1 KB. */
