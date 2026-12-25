@@ -17,6 +17,9 @@ export interface CommentRange {
   replies?: number;
   /** When it was written (ISO). */
   at?: string;
+  /** Whether this person may accept an open suggestion, and dismiss it. */
+  canAccept?: boolean;
+  canDismiss?: boolean;
 }
 
 /** A comment of the open file as the page hands it over: the editor finds its range. */

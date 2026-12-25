@@ -177,6 +177,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- The card of a suggestion in the text shows Accept only to people who can
+  change the project, as the Comments panel does. A reviewer saw it and was
+  refused. The × stays for reviewers; someone who can only view the project
+  sees neither.
 - On a phone, **Close** in a change opened from History is on the screen. The
   three buttons were wider than the phone and Close, with the focus on it, was
   cut off.

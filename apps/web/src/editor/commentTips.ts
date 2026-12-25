@@ -109,11 +109,11 @@ function card(r: CommentRange, text: string, onOpen: (id: string) => void): HTML
     meta.textContent = extra;
     head.append(meta);
   }
-  const live = r.suggestion != null && !r.resolved;
-  if (live) {
+  if (r.suggestion != null && !r.resolved && (r.canAccept || r.canDismiss)) {
     const acts = document.createElement('span');
     acts.className = 'cm-comment-tip__acts';
-    acts.append(suggestionButton(r, 'accept'), suggestionButton(r, 'resolve'));
+    if (r.canAccept) acts.append(suggestionButton(r, 'accept'));
+    if (r.canDismiss) acts.append(suggestionButton(r, 'resolve'));
     head.append(acts);
   }
   box.append(head);
@@ -165,7 +165,7 @@ type CardCache = { key: string; create: Tooltip['create'] } | null;
 
 function tooltipFor(state: EditorState, list: CommentRange[], onOpen: (id: string) => void, testId: string, cache?: { current: CardCache }): Tooltip {
   const first = list[0];
-  const key = JSON.stringify(list.map((r) => [r.id, r.author, r.body, r.suggestion, r.resolved, r.replies, r.at, state.sliceDoc(r.from, r.to)]));
+  const key = JSON.stringify(list.map((r) => [r.id, r.author, r.body, r.suggestion, r.resolved, r.replies, r.at, r.canAccept, r.canDismiss, state.sliceDoc(r.from, r.to)]));
   if (cache?.current?.key === key) return { pos: first.from, end: first.to, above: true, create: cache.current.create };
   const tip: Tooltip = {
     pos: first.from,
@@ -228,7 +228,7 @@ export function commentTips(onOpen: (id: string) => void, onCaret: (id: string |
         return true;
       },
     }, {
-      // into the caret's card: its first button (Accept on a suggestion)
+      // into the caret's card: Accept on a suggestion, else Open in Review. Never Dismiss, which Enter would press.
       key: 'Alt-Enter',
       run: (view) => {
         if (!commentAtCaret(view.state)) return false;
@@ -236,7 +236,7 @@ export function commentTips(onOpen: (id: string) => void, onCaret: (id: string |
         // the card mounts in the view's next measure: wait a few frames for it
         let frames = 10;
         const focus = () => {
-          const button = view.dom.querySelector<HTMLElement>('[data-testid="comment-tip"] button');
+          const button = view.dom.querySelector<HTMLElement>('[data-testid="comment-tip"] button:not(.cm-comment-tip__act--resolve)');
           if (button) button.focus();
           else if (frames-- > 0) requestAnimationFrame(focus);
         };

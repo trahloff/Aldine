@@ -2005,14 +2005,23 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   }, [id, branch, files, filesFor, activeFile]);
   useEffect(() => () => closeParkedDocs(() => false, true), []);
 
+  // "Can view": the files are as read-only as a showcase's, comments are not.
+  const viewOnly = authEnabled && project?.canEdit === false && !project.readOnly;
+  const locked = !!project?.readOnly || viewOnly;
+  // "Can view" reads and typesets; it neither comments nor replies.
+  const noComments = !!project?.readOnly || (viewOnly && project?.role === 'view');
+  /** What a suggestion's card in the text offers: what its card in the Comments panel does. */
+  const canAccept = !!project && !locked;
+  const canDismiss = !!project && !noComments;
+
   // push this file's comment ranges into the editor as highlight decorations
   useEffect(() => {
     if (!activeFile) return;
     const ranges = comments
       .filter((c) => c.file === activeFile && c.branch === branch && !c.decision?.project)
-      .map((c) => ({ id: c.id, anchor: c.anchor, resolved: c.resolved, suggestion: c.suggestion, author: c.author, body: c.body, replies: c.replies.length, at: c.createdAt }));
+      .map((c) => ({ id: c.id, anchor: c.anchor, resolved: c.resolved, suggestion: c.suggestion, author: c.author, body: c.body, replies: c.replies.length, at: c.createdAt, canAccept, canDismiss }));
     requestAnimationFrame(() => codeRef.current?.setCommentRanges(ranges));
-  }, [comments, activeFile, branch]);
+  }, [comments, activeFile, branch, canAccept, canDismiss]);
   useEffect(() => setActiveComment(null), [activeFile]);
   // The open file's comments are placed by the editor as the text changes,
   // the others' by the server when the list is read.
@@ -2512,13 +2521,13 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     const onAction = (e: Event) => {
       const { id: cid, action } = (e as CustomEvent<{ id: string; action: 'accept' | 'resolve' }>).detail;
       const c = comments.find((x) => x.id === cid);
-      if (!c || project?.readOnly) return;
+      if (!c || !(action === 'accept' ? canAccept : canDismiss)) return;
       if (action === 'accept') acceptSuggestion(c);
       else void resolveComment(c, true);
     };
     window.addEventListener('aldine:suggestion', onAction);
     return () => window.removeEventListener('aldine:suggestion', onAction);
-  }, [comments, acceptSuggestion, resolveComment, project?.readOnly]);
+  }, [comments, acceptSuggestion, resolveComment, canAccept, canDismiss]);
 
 
   // The preview is stale when the last run produced no PDF: the server keeps
@@ -3164,9 +3173,6 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   );
   const openThreads = comments.filter((c) => !c.resolved).length;
   const openDecisions = comments.filter(isOpenDecision).length;
-  // "Can view": the files are as read-only as a showcase's, comments are not.
-  const viewOnly = authEnabled && project.canEdit === false && !project.readOnly;
-  const locked = !!project.readOnly || viewOnly;
   const mayDecide = !locked && !asGuest;
   /** Open threads that wait on this person: with accounts the badge counts these alone, and a dot stands for the others. */
   const forYou = user ? comments.filter((c) => !c.resolved && waitsOn(c, user.id, mayDecide)).length : 0;
@@ -3322,8 +3328,6 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // Access exists only with sign-in, and only the owner may change it.
   const canManageSharing = authEnabled && !!project.isOwner;
   const downloads = { projectId: id, branch, pdfUrl: compile.result?.pdfUrl || null, pdfName: pdfFileName(otherDoc ? docTitle(otherDoc) : project.name), outputs, ...(offersSubmission(project, asGuest) ? { onSubmission: () => setSubmissionOpen(true) } : {}) };
-  // "Can view" reads and typesets; it neither comments nor replies.
-  const noComments = !!project.readOnly || (viewOnly && project.role === 'view');
 
   // The documents a typeset can start from: the ones with \documentclass, and the main one.
 
