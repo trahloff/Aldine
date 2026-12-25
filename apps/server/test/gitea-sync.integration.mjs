@@ -130,6 +130,7 @@ check(J(r).remote?.baseUrl === 'https://forge.example.org/git', 'the link record
 check(!('github' in J(r)) || J(r).github == null, 'no legacy github field for a gitea link: ' + r.body);
 check(fs.readFileSync(path.join(projectDir(pid), 'main.tex'), 'utf8').includes('From Forgejo'), 'imported the repository content');
 check((await store.readMeta(pid)).remote?.provider === 'gitea', 'stored meta names the provider');
+check(J(r).agentAccept === false && (await store.readMeta(pid)).agentAccept === false, 'an imported repository is a new project: a person accepts suggestions');
 
 // ---------- push / pull / conflict ----------
 fs.writeFileSync(path.join(projectDir(pid), 'main.tex'), '\\documentclass{article}\\begin{document}EDITED IN ALDINE\\end{document}\n');

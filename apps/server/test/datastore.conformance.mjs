@@ -735,6 +735,12 @@ async function runSuite(store, label) {
   const iOld = list.findIndex((m) => m.id === older.id);
   check(iNew !== -1 && iOld !== -1 && iNew < iOld, `${label}: listMeta newest-first`);
 
+  // false and absent stay apart, also through a change of something else: absent is a project from before the setting
+  await store.writeMeta({ ...newer, agentAccept: false });
+  await store.updateMeta(newer.id, (m) => ({ ...m, name: 'Newer' }));
+  await store.updateMeta(older.id, (m) => ({ ...m, name: 'Older' }));
+  eq([(await store.readMeta(newer.id)).agentAccept, 'agentAccept' in (await store.readMeta(older.id))], [false, false], `${label}: agentAccept false is kept, absent stays absent`);
+
   // upsert
   await store.writeMeta({ ...older, name: 'Renamed' });
   eq((await store.readMeta(older.id)).name, 'Renamed', `${label}: writeMeta upserts`);

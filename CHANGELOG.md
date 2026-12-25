@@ -154,6 +154,14 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   folders. Assistants use `flat` in `export_submission`.
 
 ### Changed
+- A person accepts suggestions: in new projects, an assistant connected
+  through MCP can suggest a change but no longer accept one. Its
+  `accept_suggestion` answers `person_accepts` and changes nothing. The owner
+  can allow it with **Project settings → Let assistants accept suggestions**;
+  an assistant or an access token cannot. In projects you already have nothing
+  changes until the owner switches it off there. A copy of a project starts
+  with it off. An assistant with edit access can still change the text itself
+  ([docs/AGENT_API.md](docs/AGENT_API.md#who-accepts-suggestions)).
 - People new to Aldine get the theme their operating system asks for (**Match
   system**) instead of dark. A theme you chose stays. Without a choice it stays
   dark if you have opened a project in this browser before; a browser that only

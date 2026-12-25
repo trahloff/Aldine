@@ -116,6 +116,10 @@ two paths stay as they are within 1.x.
   earlier release ignores that field and shows the question with its options
   as an ordinary comment, and the answer as a reply; resolving or reopening
   such a thread there does not change the stored answer.
+- **Assistants accepting suggestions.** From 1.29 every new project stores
+  `agentAccept: false`. A project without the field was created by an earlier
+  release and allows it; nothing writes the field into it until its owner
+  uses the switch. Earlier releases ignore the field and keep it.
 - **Yjs snapshots.** Not versioned: each file is what Yjs 13 writes for a
   document's state. The `.tex` file on disk is the source of truth. A
   snapshot that does not match the file is brought in line with it, and one
@@ -214,6 +218,15 @@ renamed or made required; no result field is removed; the error names
 `version_conflict`, `stale_anchor` and `ambiguous_anchor` stay. A minor
 release may add tools, optional parameters and result fields. Tool
 descriptions are wording for Claude and may change.
+
+From 1.29 `accept_suggestion` answers the error `person_accepts` in projects
+created from then on, until their owner turns on **Let assistants accept
+suggestions**. In a project created by an earlier release it works as before.
+A script that creates a project and then accepts suggestions in it needs that
+switch turned on once per project, by the signed-in owner. This is a
+deliberate exception to the rule under [Versions](#versions) that a minor
+release stops no tool call that worked: it was made so that a person decides
+on suggestions by default, and it touches no project that existed before.
 
 **Experimental:** `check_references` and the shape of its result (the
 reference check, [REFERENCE_CHECK.md](REFERENCE_CHECK.md)) may change or go

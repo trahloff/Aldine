@@ -72,6 +72,7 @@ try {
   const LATIN1 = Buffer.concat([Buffer.from('% a plain line of text\n'.repeat(450)), Buffer.from('\\section{Tea in Z\xfcrich}\nThe kettle boils slowly.\n', 'latin1')]);
   const p = await store.createProject('Old encoding', { 'main.tex': '\\documentclass{article}\nThe kettle boils slowly.\n', 'old.tex': LATIN1, 'wide.txt': Buffer.from('\ufeffwide', 'utf16le') });
   const { id } = p;
+  await store.updateMeta(id, (m) => ({ ...m, agentAccept: true })); // or the assistant's accept stops before the file
   const abs = (rel) => path.join(store.branchDir(id, 'main'), rel);
   const same = (what) => check(fs.readFileSync(abs('old.tex')).equals(LATIN1), `${what}: every byte is as it was`);
   const api = (method, url, payload) => app.inject({ method, url: `/api/projects/${id}${url}`, payload });

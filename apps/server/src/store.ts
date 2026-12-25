@@ -164,6 +164,15 @@ export function setRemoteLink(meta: ProjectMeta, link: RemoteLink | null): void 
  *  history whatever a project's own says: see ensureOutputExcluded. */
 const DEFAULT_GITIGNORE = '.aldine-out/\n*.aux\n*.log\n*.out\n*.toc\n*.bbl\n*.bcf\n*.blg\n*.synctex.gz\n*.fls\n*.fdb_latexmk\n*.run.xml\n';
 
+/** The metadata every new project starts from, however it is made. A project
+ *  made elsewhere would lack `agentAccept` and pass for one from before the
+ *  setting, in which assistants may accept suggestions. */
+export function newProjectMeta(base: Pick<ProjectMeta, 'id' | 'name' | 'rootFile' | 'engine'>, ownerId?: string): ProjectMeta {
+  const meta: ProjectMeta = { ...base, createdAt: new Date().toISOString(), agentAccept: false };
+  if (ownerId) { meta.ownerId = ownerId; meta.share = { collaborators: [], links: [] }; }
+  return meta;
+}
+
 /** `files` omitted seeds the default article; `{}` is a blank project (no
  *  files, rootFile '' until the first .tex appears). Keys are normalised like
  *  ZIP entries and may not reach `.git` or `.aldine*`: the initial commit runs
@@ -206,8 +215,7 @@ export async function createProject(name: string, files?: Record<string, string 
   }
 
   const rootFile = written.includes('main.tex') ? 'main.tex' : written.find((f) => f.endsWith('.tex') && !invalidRootFile(f)) || '';
-  const meta: ProjectMeta = { id, name, rootFile, engine: 'pdf', createdAt: new Date().toISOString() };
-  if (ownerId) { meta.ownerId = ownerId; meta.share = { collaborators: [], links: [] }; }
+  const meta = newProjectMeta({ id, name, rootFile, engine: 'pdf' }, ownerId);
   if (opts.createdVia) meta.createdVia = opts.createdVia;
   await writeMeta(meta);
   return meta;
@@ -257,7 +265,8 @@ function copySize(dir: string, keep: (abs: string) => boolean, limit: number): n
  * A new project with the files of `source`'s main working tree, uncommitted
  * edits included, in one first commit: no history, remote, share settings,
  * Zotero link or build output. The typesetting settings come along, so the
- * copy builds the way the original does. The tree is copied before the first
+ * copy builds the way the original does. What the source's owner lets
+ * assistants do stays behind: the copy can have another owner. The tree is copied before the first
  * await: callers flush open documents and hold the source's repo lock, and
  * then the copy is one consistent state of it. Links are not copied.
  */
@@ -281,10 +290,9 @@ export async function copyProject(source: ProjectMeta, name: string, ownerId?: s
     fs.rmSync(dir, { recursive: true, force: true });
     throw err;
   }
-  const meta: ProjectMeta = { id, name, rootFile: source.rootFile, engine: source.engine, createdAt: new Date().toISOString() };
+  const meta = newProjectMeta({ id, name, rootFile: source.rootFile, engine: source.engine }, ownerId);
   if (source.stopOnFirstError !== undefined) meta.stopOnFirstError = source.stopOnFirstError;
   if (source.manualCommits !== undefined) meta.manualCommits = source.manualCommits;
-  if (ownerId) { meta.ownerId = ownerId; meta.share = { collaborators: [], links: [] }; }
   await writeMeta(meta);
   return meta;
 }

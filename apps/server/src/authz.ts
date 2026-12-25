@@ -87,6 +87,12 @@ export function listingAccess(meta: ProjectMeta, user: PublicUser | null, open: 
   return open && canAccess(meta, user) ? 'link' : null;
 }
 
+/** May an assistant accept suggestions here? A project without a stored value
+ *  is from before the setting, and its assistants keep what worked
+ *  (docs/STABILITY.md). */
+export const assistantsMayAccept = (meta: ProjectMeta): boolean => meta.agentAccept !== false;
+export const PERSON_ACCEPTS = 'In this project a person accepts suggestions, in Aldine\'s Comments panel. Nothing was changed.';
+
 /** Only the owner may change sharing / delete. Ownerless legacy projects
  *  (created before the operator enabled auth) have NO owner: they stay
  *  readable/editable for everyone (isMember), but manage-actions require

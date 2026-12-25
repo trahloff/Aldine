@@ -3,6 +3,7 @@ import { api, CompilerInfo, ProjectSummary, TreeEntry } from '../api';
 import Modal from './Modal';
 import Switch from './Switch';
 import Segmented from './Segmented';
+import AssistantSettings from './AssistantSettings';
 import { SettingsGroup, SettingsRow } from './SettingsGroup';
 import { IconChevronRight, IconRefresh } from './Icons';
 import { tip } from './Tooltip';
@@ -15,9 +16,13 @@ import { setPdfFrame, usePdfFrame } from '../pdfFrame';
 import { DEFAULT_FONT_SIZE, DEFAULT_THEME, FONT_SIZES, loadEditorThemes, setEditorFontSize, setEditorSpacing, setEditorTheme, SPACINGS, useEditorLook, type Spacing } from '../editorSettings';
 
 interface Props {
-  project: Pick<ProjectSummary, 'id' | 'name' | 'rootFile' | 'engine' | 'stopOnFirstError' | 'manualCommits' | 'agentSync' | 'isOwner' | 'remote' | 'pdfCheck' | 'pdfCheckDefault'>;
+  project: Pick<ProjectSummary, 'id' | 'name' | 'rootFile' | 'engine' | 'stopOnFirstError' | 'manualCommits' | 'agentSync' | 'agentAccept' | 'isOwner' | 'remote' | 'pdfCheck' | 'pdfCheckDefault'>;
   /** The instance offers the agent push and pull (ALDINE_MCP_SYNC): the owner's switch shows. */
   agentSyncOffered?: boolean;
+  /** People sign in here, so they can hold access tokens (AUTH_ENABLED). */
+  accounts: boolean;
+  /** Assistants connect at /mcp (ALDINE_MCP). */
+  connector: boolean;
   files: TreeEntry[];
   /** The auto-typeset switch lives in localStorage, not in the project. */
   autoTypeset: boolean;
@@ -42,7 +47,9 @@ interface Props {
   onSetEngine(engine: string): Promise<void>;
   onSetStopOnFirstError(on: boolean): Promise<void>;
   onSetManualCommits(on: boolean): Promise<void>;
-  onSetAgentSync?(on: boolean): Promise<void>;
+  onSetAgentSync(on: boolean): Promise<void>;
+  /** AssistantSettings decides whether its switch shows, from `accounts` and `connector`. */
+  onSetAgentAccept(on: boolean): Promise<void>;
   /** null: follow the server's default. */
   onSetPdfCheck?(mode: 'auto' | 'on-demand' | null): Promise<void>;
   onToggleAutoTypeset(): void;
@@ -162,7 +169,7 @@ const PANES: { value: Pane; label: string; scope: string }[] = [
  * remembers on its own is kept apart. Every change saves on its own; there is
  * no Save button.
  */
-export default function ProjectSettings({ project, files, mainDocs, autoTypeset, vim, spellcheck, spellLang, onToggleSpellcheck, onSetSpellLang, importNote, canConfigure = true, onClose, onShowTour, onRename, onSetRoot, onSetEngine, onSetStopOnFirstError, onSetManualCommits, onSetAgentSync, onSetPdfCheck, agentSyncOffered, onToggleAutoTypeset, onToggleVim, onOpenAccount, focus, readOnly = false, yourName, onSetYourName, viewOnly = false }: Props) {
+export default function ProjectSettings({ project, files, mainDocs, autoTypeset, vim, spellcheck, spellLang, onToggleSpellcheck, onSetSpellLang, importNote, canConfigure = true, onClose, onShowTour, onRename, onSetRoot, onSetEngine, onSetStopOnFirstError, onSetManualCommits, onSetAgentSync, onSetAgentAccept, onSetPdfCheck, agentSyncOffered, accounts, connector, onToggleAutoTypeset, onToggleVim, onOpenAccount, focus, readOnly = false, yourName, onSetYourName, viewOnly = false }: Props) {
   const [name, setName] = useState(project.name);
   const appearance = useAppearance();
   const look = useEditorLook();
@@ -312,25 +319,17 @@ export default function ProjectSettings({ project, files, mainDocs, autoTypeset,
             ]}
           />
         </SettingsRow>
-        {agentSyncOffered && onSetAgentSync && (
-          <SettingsRow
-            label="Let assistants push and pull"
-            htmlFor="settings-agent-sync"
-            hint={(!project.remote
-              ? 'Link a git repository first; then assistants can sync with it when you ask.'
-              : `Assistants may push to and pull from ${project.remote.fullName} when asked.`) + ownerOnly}
-            disabled={readOnly || !project.isOwner}
-          >
-            <Switch
-              id="settings-agent-sync"
-              checked={!!project.agentSync}
-              onChange={onSetAgentSync}
-              disabled={readOnly || !project.isOwner}
-              testId="settings-agent-sync"
-            />
-          </SettingsRow>
-        )}
       </SettingsGroup>
+
+      <AssistantSettings
+        project={project}
+        accounts={accounts}
+        connector={connector}
+        syncOffered={agentSyncOffered}
+        readOnly={readOnly}
+        onSetAgentAccept={onSetAgentAccept}
+        onSetAgentSync={onSetAgentSync}
+      />
     </>
   );
 
