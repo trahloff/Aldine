@@ -99,9 +99,13 @@ traces as the `playwright-<suite>` artifact.
   files must toggle to "All" first. The open file and files the tab just
   created or uploaded show in it anyway, so an absence check needs a file
   added through the API.
-- Dark theme is the app default (stamped pre-paint in `index.html`);
-  Playwright `colorScheme` emulation does *not* switch the app theme —
-  drive `localStorage['aldine.theme']` instead.
+- A new browser follows the operating system's theme; one that already holds
+  an `aldine.*` localStorage key but no `aldine.theme` keeps dark. The
+  pre-paint script in `index.html` decides and stores the answer, so it must
+  run before anything writes a key. The Playwright configs store the answered
+  tour, so their pages count as returning: `colorScheme` emulation does *not*
+  switch the app theme there. Drive `localStorage['aldine.theme']` instead,
+  or start from empty `storageState` (the configs' `colorScheme` is dark).
 - git tokens are passed inline per operation, never written to `.git/config`
   (the compiler can read project dirs).
 - The compiler can also write every project's `.git`. Run git only through

@@ -13,7 +13,10 @@ export const LINUX_FONTS = `:root, :root[data-theme] {
 
 /** The onboarding tour, answered. Every config starts its contexts with it
  *  (storageState), so no spec but the tour's own meets the first-run offer;
- *  the tour's spec starts from empty storage instead. */
+ *  the tour's spec starts from empty storage instead.
+ *  An aldine.* key also marks a browser that has used Aldine, which keeps the
+ *  dark theme; empty storage follows the system, so every config sets
+ *  colorScheme 'dark' as well: Playwright's own default is light. */
 export const TOUR_SEEN = JSON.stringify({ version: 1, home: 'skipped', editor: 'skipped', at: '2026-01-01T00:00:00.000Z' });
 export const tourSeen = (...urls: string[]) => ({
   cookies: [],
