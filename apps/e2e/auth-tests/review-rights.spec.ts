@@ -1,5 +1,6 @@
 import type { Browser } from '@playwright/test';
 import { test, expect } from '../fixtures';
+import { openSidebarTab } from '../tests/helpers';
 
 /**
  * What the Comments panel and a suggestion's card in the text offer to an
@@ -76,5 +77,123 @@ test('a suggestion’s card in the text offers what the Comments panel offers', 
   } finally {
     await ada.api.delete(`/api/projects/${id}?permanent=1`);
     for (const p of [ada, bea, cy]) await p.page.context().close();
+  }
+});
+
+test('Resolve sends the reply in the box first, for a reviewer and from the keyboard too', async ({ browser }) => {
+  const [ada, bea] = [await signUp(browser, 'Ada'), await signUp(browser, 'Bea')];
+  const id = await shared(ada, 'Reply and resolve', [[bea, 'review']]);
+  const [first, second, proposal, raced] = [await comment(ada, id, 'method', { body: 'Which?' }), await comment(ada, id, 'everyone', { body: 'Who?' }), await comment(bea, id, 'unpopular', { body: 'Softer', suggestion: 'contested' }), await comment(ada, id, 'was', { body: 'Tense?' })];
+  const thread = async (of: string) => { const c = (await threads(ada, id)).find((t) => t.id === of)!; return { resolved: c.resolved, replies: c.replies.map((r) => `${r.author}: ${r.body}`) }; };
+  try {
+    const { page } = bea;
+    await open(bea, id);
+    await openSidebarTab(page, 'review');
+    const box = (of: string) => page.getByTestId(`reply-${of}`);
+    const resolve = (of: string) => page.getByTestId(`resolve-${of}`);
+
+    // ---- the button says what it does, and does it ----
+    await expect(resolve(first)).toHaveText('Resolve');
+    await box(first).fill('  ');
+    await expect(resolve(first)).toHaveText('Resolve');
+    await box(first).fill('The second one.');
+    await expect(resolve(first)).toHaveText('Reply and resolve');
+    await resolve(first).click();
+    await expect(resolve(first)).toHaveText('Reopen');
+    expect(await thread(first)).toEqual({ resolved: true, replies: ['Bea: The second one.'] });
+    await expect(box(first)).toHaveCount(0);
+
+    // ---- a reply that is refused: nothing is resolved, the text stays ----
+    let asked = 0;
+    page.on('request', (r) => { if (r.url().endsWith(`${second}/resolve`)) asked++; });
+    await page.route('**/reply', (route) => route.fulfill({ status: 500, json: { error: 'disk full' } }));
+    await box(second).fill('All of them.');
+    // Tab: past Reply, to the button
+    await box(second).press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(resolve(second)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Could not save the reply: disk full')).toBeVisible();
+    await expect(resolve(second)).toHaveText('Reply and resolve');
+    await expect(resolve(second)).toBeFocused();
+    await expect(box(second)).toHaveValue('All of them.');
+    expect(asked).toBe(0);
+    expect(await thread(second)).toEqual({ resolved: false, replies: [] });
+
+    // ---- again, from the keyboard: the focus stays with the thread, not on Reopen ----
+    await page.unroute('**/reply');
+    await page.keyboard.press('Enter');
+    await expect(resolve(second)).toHaveText('Reopen');
+    expect(await thread(second)).toEqual({ resolved: true, replies: ['Bea: All of them.'] });
+    await expect(page.getByTestId(`comment-${second}`)).toBeFocused();
+
+    // ---- someone else resolves it between the last look and the press: the reply still arrives ----
+    await box(raced).fill('Past.');
+    await expect(resolve(raced)).toHaveText('Reply and resolve');
+    await page.route('**/reply', async (route) => {
+      await ada.api.post(`/api/projects/${id}/comments/${raced}/resolve`, { data: { resolved: true } });
+      await route.continue();
+    });
+    await resolve(raced).click();
+    await expect(resolve(raced)).toHaveText('Reopen');
+    expect(await thread(raced)).toEqual({ resolved: true, replies: ['Bea: Past.'] });
+    await page.unroute('**/reply');
+
+    // ---- × on the card in the text does not leave it behind either ----
+    await box(proposal).fill('Never mind.');
+    await page.locator(`.cm-content [data-comment-id="${proposal}"]`).first().click();
+    await page.getByTestId('comment-tip').getByTestId('vis-suggest-resolve').click();
+    await expect(page.getByText('Your reply to this suggestion is not sent.')).toBeVisible();
+    expect(await thread(proposal)).toEqual({ resolved: false, replies: [] });
+    await expect(box(proposal)).toHaveValue('Never mind.');
+  } finally {
+    await ada.api.delete(`/api/projects/${id}?permanent=1`);
+    for (const p of [ada, bea]) await p.page.context().close();
+  }
+});
+
+test('a reply begun on a thread someone else resolves is kept, and can be sent', async ({ browser }) => {
+  const [ada, bea] = [await signUp(browser, 'Ada'), await signUp(browser, 'Bea')];
+  const id = await shared(ada, 'Resolved meanwhile', [[bea, 'review']]);
+  const c = await comment(ada, id, 'method', { body: 'Which?' });
+  try {
+    for (const p of [ada, bea]) { await open(p, id); await openSidebarTab(p.page, 'review'); }
+    const box = bea.page.getByTestId(`reply-${c}`);
+    await box.click();
+    await bea.page.keyboard.type('The second');
+    await ada.page.getByTestId(`resolve-${c}`).click();
+    await expect(bea.page.getByTestId(`resolve-${c}`)).toHaveText('Reopen');
+    await bea.page.keyboard.type(' one.');
+    await expect(box).toHaveValue('The second one.');
+    await bea.page.keyboard.press('Enter');
+    await expect(box).toHaveCount(0);
+    const [t] = await threads(ada, id);
+    expect(t.replies.map((r) => r.body)).toEqual(['The second one.']);
+    expect(t.resolved).toBe(true);
+  } finally {
+    await ada.api.delete(`/api/projects/${id}?permanent=1`);
+    for (const p of [ada, bea]) await p.page.context().close();
+  }
+});
+
+test('closing a decision without deciding sends the reply in its box first', async ({ browser }) => {
+  const ada = await signUp(browser, 'Ada');
+  const id = await shared(ada, 'Reply and close', []);
+  try {
+    const asked = await ada.api.post(`/api/projects/${id}/comments`, { data: { branch: 'main', decision: { question: 'Which one?', options: [{ label: 'This' }, { label: 'That' }] } } });
+    const decision = (await asked.json()).id as string;
+    const { page } = ada;
+    await open(ada, id);
+    await openSidebarTab(page, 'review');
+    await page.getByTestId(`decision-reply-${decision}`).click();
+    await page.keyboard.type('Neither fits.');
+    await page.getByTestId(`thread-more-${decision}`).click();
+    await expect(page.getByTestId(`resolve-${decision}`)).toHaveText('Reply and close without deciding');
+    await page.getByTestId(`resolve-${decision}`).click();
+    await expect.poll(async () => { const [t] = await threads(ada, id); return [t.resolved, ...t.replies.map((r) => r.body)]; }).toEqual([true, 'Neither fits.']);
+    await expect(page.getByTestId(`reply-${decision}`)).toHaveCount(0);
+  } finally {
+    await ada.api.delete(`/api/projects/${id}?permanent=1`);
+    await ada.page.context().close();
   }
 });

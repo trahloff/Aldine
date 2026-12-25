@@ -64,6 +64,7 @@ import Segmented from '../components/Segmented';
 import { tip, tipIfCut } from '../components/Tooltip';
 import DiffView from '../components/DiffView';
 import { filesInPatch } from '../util/patch';
+import { replyDraft } from '../util/replyDrafts';
 import { readSeen, markPrompted, markAcknowledged } from '../util/agentSeen';
 import { mergeAgentBatches, revertSummary, agentName, type AgentBatch, peopleToo } from '../util/agentReview';
 import { askWaitingCommit } from '../util/waitingCommit';
@@ -2523,11 +2524,14 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       const c = comments.find((x) => x.id === cid);
       if (!c || !(action === 'accept' ? canAccept : canDismiss)) return;
       if (action === 'accept') acceptSuggestion(c);
-      else void resolveComment(c, true);
+      else if (replyDraft({ projectId: id, person: user?.id ?? '', id: c.id })?.text.trim()) {
+        openCommentInReview(c.id);
+        toast('Your reply to this suggestion is not sent. Send it or clear the box, then dismiss the suggestion.', 'info');
+      } else void resolveComment(c, true);
     };
     window.addEventListener('aldine:suggestion', onAction);
     return () => window.removeEventListener('aldine:suggestion', onAction);
-  }, [comments, acceptSuggestion, resolveComment, canAccept, canDismiss]);
+  }, [comments, acceptSuggestion, resolveComment, canAccept, canDismiss, id, user?.id, openCommentInReview, toast]);
 
 
   // The preview is stale when the last run produced no PDF: the server keeps

@@ -177,6 +177,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- Resolve no longer leaves a reply behind. With text in the reply box the
+  button says **Reply and resolve**: the reply goes first, and if it cannot be
+  saved the comment stays open and the text stays in the box. The × on a
+  suggestion's card in the text says so when a reply to it is not sent.
 - The card of a suggestion in the text shows Accept only to people who can
   change the project, as the Comments panel does. A reviewer saw it and was
   refused. The × stays for reviewers; someone who can only view the project

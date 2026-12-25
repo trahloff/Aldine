@@ -568,19 +568,27 @@ test('a longer name mentions one person, and a half-written reply outlives its t
     await page.keyboard.press('Enter');
     await page.keyboard.type(' Second');
     const resolve = panel.getByTestId(`resolve-${note}`);
-    await resolve.click();
-    await expect(resolve).toHaveText('Reopen');
+    // it waits: what is typed behind the reply on its way would be left unsent
+    await expect(resolve).toHaveAttribute('aria-disabled', 'true');
+    await resolve.click({ force: true });
     await expect(box).toHaveValue('First. Second');
     go();
     await expect(box).toHaveValue('Second');
     expect(await bodies(note)).toEqual(['@Ada Lovelace please', 'First.']);
-    expect((await thread(note)).resolved).toBe(true);
-    await resolve.click();
-    await expect(resolve).toHaveText('Resolve');
-    await expect(box).toHaveValue('Second');
-    // emptied, a resolved thread takes its box away
+    expect((await thread(note)).resolved).toBe(false);
+    await expect(resolve).toHaveText('Reply and resolve');
     await resolve.click();
     await expect(resolve).toHaveText('Reopen');
+    expect(await bodies(note)).toEqual(['@Ada Lovelace please', 'First.', 'Second']);
+    await resolve.click();
+    await expect(resolve).toHaveText('Resolve');
+    // emptied, a thread someone else resolved takes its box away
+    await box.fill('Third');
+    expect((await long.page.request.post(`${url}/${note}/resolve`, { data: { resolved: true } })).ok()).toBeTruthy();
+    await page.getByTestId('tab-files').click();
+    await openSidebarTab(page, 'review');
+    await expect(resolve).toHaveText('Reopen');
+    await expect(box).toHaveValue('Third');
     await box.fill('');
     await expect(box).toHaveCount(0);
 

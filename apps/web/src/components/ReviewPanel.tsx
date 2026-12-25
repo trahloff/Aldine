@@ -12,7 +12,7 @@ import { foldedReplies } from '../util/replyFold';
 import { byBlocking, isFor, isOpenDecision, waitsOn } from '../util/decisions';
 import { safeStorage } from '../util/safeStorage';
 import { draftKey, draftOvertaken, useDecisionDrafts } from '../util/decisionDrafts';
-import { restAfter, setReplyDraft, settleReply, useHeldReplies, useReplyDraft, type ReplyDraft } from '../util/replyDrafts';
+import { replyDraft, restAfter, setReplyDraft, settleReply, useHeldReplies, useReplyDraft, type ReplyDraft } from '../util/replyDrafts';
 import DecisionBody from './DecisionBody';
 
 interface Props {
@@ -30,7 +30,7 @@ interface Props {
   onRetry?(): void;
   activeFile: string | null;
   onReveal(c: Comment): void;
-  onResolve(c: Comment, resolved: boolean): void;
+  onResolve(c: Comment, resolved: boolean): Promise<void> | void;
   onDelete(c: Comment): void;
   /** Settles once the reply is saved; on a rejection the box keeps the text. */
   onReply(c: Comment, body: string, mentions?: string[]): Promise<void>;
@@ -76,25 +76,45 @@ export const LOST = {
 /** What an older comment says while its place is only the likely one. */
 const GUESS = 'From an older version of Aldine: the marked text may not be the one it was made on.';
 
+interface ReplyProps {
+  c: Comment;
+  projectId: string;
+  person: string;
+  onReply(c: Comment, body: string, mentions?: string[]): Promise<void>;
+  people: Person[];
+}
+const threadOf = ({ c, projectId, person }: Pick<ReplyProps, 'c' | 'projectId' | 'person'>) => ({ projectId, person, id: c.id, to: c.author, branch: c.branch, everywhere: !!c.decision });
+
+/** Sends what is in a thread's reply box. True once nothing in it is unsent:
+ *  false when it was refused, cannot go, or more was typed meanwhile. */
+async function sendReply({ c, projectId, person, onReply, people }: ReplyProps): Promise<boolean> {
+  const thread = threadOf({ c, projectId, person });
+  const now = replyDraft(thread);
+  const body = now?.text.trim() ?? '';
+  if (!now?.busy && !body) return true;
+  if (now?.busy || body.length > COMMENT_MAX) return false;
+  setReplyDraft(thread, () => ({ busy: true, after: c.replies.length }));
+  try {
+    await onReply(c, body, mentionsIn(body, people));
+    // typed on while it was being sent: that is the next reply
+    setReplyDraft(thread, (d) => { const rest = restAfter(body, d.text); return { busy: false, text: rest ?? d.text, sent: rest === null }; });
+  } catch (err) {
+    // the caller said why; the text stays for another try. No answer at all (a reload ends the request so): it may have arrived
+    setReplyDraft(thread, () => ({ busy: false, ...(err instanceof ApiError && err.status === 0 ? { sending: body } : {}) }));
+    return false;
+  }
+  return !replyDraft(thread)?.text.trim();
+}
+
 /** A reply to one thread: Enter or Reply sends it, Shift+Enter starts a new
  *  line. The text goes only once the server has it. */
-function ReplyBox({ c, projectId, person, onReply, people, autoFocus }: { c: Comment; projectId: string; person: string; autoFocus?: boolean; onReply(c: Comment, body: string, mentions?: string[]): Promise<void>; people: Person[] }) {
-  const thread = { projectId, person, id: c.id, to: c.author, branch: c.branch, everywhere: !!c.decision };
+function ReplyBox({ autoFocus, ...reply }: ReplyProps & { autoFocus?: boolean }) {
+  const { c, people } = reply;
+  const thread = threadOf(reply);
   const { text, busy, sent } = useReplyDraft(thread) ?? { text: '', busy: false, sent: false };
   const body = text.trim();
   const ready = !busy && !!body && body.length <= COMMENT_MAX;
-  const send = async () => {
-    if (!ready) return;
-    setReplyDraft(thread, () => ({ busy: true, after: c.replies.length }));
-    try {
-      await onReply(c, body, mentionsIn(body, people));
-      // typed on while it was being sent: that is the next reply
-      setReplyDraft(thread, (d) => { const rest = restAfter(body, d.text); return { busy: false, text: rest ?? d.text, sent: rest === null }; });
-    } catch (err) {
-      // the caller said why; the text stays for another try. No answer at all (a reload ends the request so): it may have arrived
-      setReplyDraft(thread, () => ({ busy: false, ...(err instanceof ApiError && err.status === 0 ? { sending: body } : {}) }));
-    }
-  };
+  const send = () => sendReply(reply);
   return (
     <div className="review__reply-box">
       <div className="review__reply-row">
@@ -117,6 +137,30 @@ function ReplyBox({ c, projectId, person, onReply, people, autoFocus }: { c: Com
       {sent && <p className="review__note" role="status" data-testid={`reply-sent-${c.id}`}>Your reply was sent. You changed it while it was on its way, so this may repeat some of it.</p>}
       <LengthNote length={body.length} testId={`reply-count-${c.id}`} />
     </div>
+  );
+}
+
+/** Resolve, or Reopen. With text in the reply box Resolve sends it first and
+ *  says so; the thread stays open unless all of it went. */
+function ResolveButton({ onResolve, onDone, ...reply }: ReplyProps & { onResolve(c: Comment, resolved: boolean): Promise<void> | void; onDone(): void }) {
+  const { c } = reply;
+  const draft = useReplyDraft(threadOf(reply));
+  const [going, setGoing] = useState<'reply' | 'plain' | null>(null);
+  const body = draft?.text.trim() ?? '';
+  const waits = !!going || (!c.resolved && (!!draft?.busy || body.length > COMMENT_MAX));
+  const press = async () => {
+    if (waits) return;
+    setGoing(!c.resolved && body ? 'reply' : 'plain');
+    try {
+      if (!c.resolved && !(await sendReply(reply))) return;
+      await onResolve(c, !c.resolved);
+      onDone();
+    } finally { setGoing(null); }
+  };
+  return (
+    <button className="btn btn--text btn--small" data-testid={`resolve-${c.id}`} aria-disabled={waits || undefined} onClick={() => void press()}>
+      {c.resolved ? 'Reopen' : going === 'reply' || (body && going !== 'plain') ? 'Reply and resolve' : 'Resolve'}
+    </button>
   );
 }
 
@@ -281,9 +325,10 @@ export default function ReviewPanel({ projectId, comments, branch, branches, sho
     const mayClose = !d || canDecide || (!c.resolved && !!meId && c.authorId === meId);
     const mayDelete = canDelete(c) && (!d || canDecide || (!d.answer && c.authorId === meId));
     const replies = d ? c.replies.filter((r) => !r.answer) : c.replies;
+    const reply: ReplyProps = { c, projectId, person: meId ?? '', onReply, people };
     const more: MenuEntry[] = [
       ...(canAssign(c) ? [{ kind: 'submenu' as const, id: 'assign', label: 'Assign to', items: assignItems(c), testId: `assign-menu-${c.id}` }] : []),
-      ...(d && !c.resolved && mayClose ? [{ id: 'close', label: 'Close without deciding', testId: `resolve-${c.id}`, onSelect: () => onResolve(c, true) }] : []),
+      ...(d && !c.resolved && mayClose ? [{ id: 'close', label: held.has(c.id) ? 'Reply and close without deciding' : 'Close without deciding', testId: `resolve-${c.id}`, disabled: !!replyDraft(threadOf(reply))?.busy, onSelect: () => { void sendReply(reply).then((all) => { if (all) return onResolve(c, true); }); } }] : []),
       ...(canAssign(c) && mayDelete ? [{ kind: 'separator' as const }] : []),
       ...(mayDelete ? [{ id: 'delete', label: d ? 'Delete decision' : 'Delete thread', danger: true, testId: `delete-${c.id}`, onSelect: () => onDelete(c) }] : []),
     ];
@@ -292,7 +337,7 @@ export default function ReviewPanel({ projectId, comments, branch, branches, sho
     const from = all ? 0 : fold;
     return (
     <div key={c.id} className={`review__item${c.resolved && !d?.answer ? ' review__item--resolved' : ''}${active?.id === c.id ? ' review__item--active' : ''}`}
-      {...(d ? { tabIndex: -1, role: 'group', 'aria-label': `Decision: ${d.question}` } : {})}
+      tabIndex={-1} role="group" aria-label={d ? `Decision: ${d.question}` : `${c.suggestion !== undefined ? 'Suggestion' : 'Comment'} by ${c.author}`}
       data-testid={`comment-${c.id}`} data-comment-card={c.id} aria-current={active?.id === c.id || undefined}>
       {d?.project ? <span className="review__file review__anchor--project">About the whole project{c.branch !== branch ? ` · asked on ${c.branch}` : ''}</span> : <button className="review__anchor" onClick={() => onReveal(c)} title={c.branch !== branch ? `Open ${c.branch} at the text` : c.lost ? LOST[c.lost] : 'Jump to the commented text'}>
         <span className="review__file">{c.branch !== branch ? `${c.branch} · ` : ''}{c.file !== activeFile || c.branch !== branch ? c.file + ' · ' : ''}</span>
@@ -350,7 +395,7 @@ export default function ReviewPanel({ projectId, comments, branch, branches, sho
           <span className="review__reply-author">{r.author}</span> <MentionText text={r.body} mentions={r.mentions} people={people} />{r.editedAt ? <span className="review__reply-edited"> (edited)</span> : null}
         </div>
       ))}
-      {!readOnly && (held.has(c.id) || (!c.resolved && (!d || replying[c.id]))) && <ReplyBox c={c} projectId={projectId} person={meId ?? ''} onReply={onReply} people={people} autoFocus={replyTo.current === c.id} />}
+      {!readOnly && (held.has(c.id) || (!c.resolved && (!d || replying[c.id]))) && <ReplyBox {...reply} autoFocus={replyTo.current === c.id} />}
       {!readOnly && <div className="review__actions">
         {d ? (
           <>
@@ -359,9 +404,7 @@ export default function ReviewPanel({ projectId, comments, branch, branches, sho
             {!c.resolved && !replying[c.id] && <button className="btn btn--text btn--small" data-testid={`decision-reply-${c.id}`} onClick={() => { replyTo.current = c.id; setReplying((x) => ({ ...x, [c.id]: true })); }}>Reply</button>}
             <span />
           </>
-        ) : <button className="btn btn--text btn--small" data-testid={`resolve-${c.id}`} onClick={() => onResolve(c, !c.resolved)}>
-          {c.resolved ? 'Reopen' : 'Resolve'}
-        </button>}
+        ) : <ResolveButton {...reply} onResolve={onResolve} onDone={() => setRefocus(c.id)} />}
         {more.length > 0 && (
           <MenuButton className="btn btn--ghost btn--small btn--icon" label="Thread actions" ariaLabel="More actions for this thread" tip="More" placement="bottom-end" testId={`thread-more-${c.id}`} menuTestId={`thread-more-${c.id}-menu`} items={more}>
             <IconEllipsis />

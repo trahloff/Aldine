@@ -99,6 +99,9 @@ export function settleReply(d: ReplyDraft, bodies: readonly string[]): void {
 }
 export function clearReplyDrafts(): void { all().clear(); keep(); changed(); }
 
+/** The draft as it is now, for a handler; what is drawn reads it with useReplyDraft. */
+export const replyDraft = (thread: Pick<ReplyDraft, 'projectId' | 'person' | 'id'>): ReplyDraft | undefined => all().get(keyOf(thread));
+
 const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
 export const useReplyDraft = (thread: Pick<ReplyDraft, 'projectId' | 'person' | 'id'>): ReplyDraft | undefined =>
   useSyncExternalStore(subscribe, () => all().get(keyOf(thread)));
