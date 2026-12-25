@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { flushSync } from 'react-dom';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, type SinceVisit, type SinceComment, ApiError, CompileResult, ImportedProject, ProjectDetail, TreeEntry, Comment, type DecisionChoice, type DecisionDraft, ReplaceResult, SearchMatch, localUser, accountIdentity, onSignedOut, setLocalName, type AuthUser } from '../api';
 import { normalizeDeepLinkPath, resolveDeepLinkFile } from '../util/deepLink';
@@ -2349,11 +2350,15 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 
   // ---- project search ----
   /** The Search tab, with its query (or replace) field focused and selected;
-   *  a one-line selection in the editor becomes the query. */
+   *  a one-line selection in the editor becomes the query. The field has the
+   *  focus when this returns: on a slow computer the next key would otherwise
+   *  still go into the document. */
   const openSearch = useCallback((seed?: string, field: SearchFocus['field'] = 'query') => {
-    setTab('search');
-    setSidebar(false);
-    setSearchFocus((f) => ({ n: (f?.n ?? 0) + 1, seed, field }));
+    flushSync(() => {
+      setTab('search');
+      setSidebar(false);
+      setSearchFocus((f) => ({ n: (f?.n ?? 0) + 1, seed, field }));
+    });
   }, [setSidebar]);
 
   const openMatch = useCallback((path: string, m: SearchMatch, focusEditor: boolean) => {

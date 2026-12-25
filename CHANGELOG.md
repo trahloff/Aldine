@@ -177,6 +177,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- Typing right after the shortcut for searching the project goes into the
+  search field, also on a slow or busy computer. The first letters could land
+  in the document and replace the selected word.
 - Resolve no longer leaves a reply behind. With text in the reply box the
   button says **Reply and resolve**: the reply goes first, and if it cannot be
   saved the comment stays open and the text stays in the box. The × on a

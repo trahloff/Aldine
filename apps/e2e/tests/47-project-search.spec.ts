@@ -34,6 +34,64 @@ async function asWriter(ctx: BrowserContext, name: string, color: string): Promi
 }
 
 test.describe('project search', () => {
+  test('keys typed right after a shortcut go to the field it opens, never into the document', async ({ page, request }) => {
+    test.setTimeout(180_000);
+    const text = '\\documentclass{article}\n\\begin{document}\nWe should plan shading early.\n\\end{document}\n';
+    const id = await createProject(request, 'Slow Panel');
+    try {
+      await put(request, id, 'main.tex', text);
+      // A slow computer: whatever React leaves for later, after the key at hand, comes 600 ms late.
+      await page.addInitScript(() => {
+        const post = MessagePort.prototype.postMessage;
+        MessagePort.prototype.postMessage = function (this: MessagePort, ...args: unknown[]) {
+          if ((window as unknown as { slow?: boolean }).slow) setTimeout(() => post.apply(this, args as [unknown]), 600);
+          else post.apply(this, args as [unknown]);
+        } as typeof post;
+        const frame = window.requestAnimationFrame.bind(window);
+        window.requestAnimationFrame = (fn) => ((window as unknown as { slow?: boolean }).slow ? window.setTimeout(() => frame(fn), 600) : frame(fn));
+      });
+      const slow = (on: boolean) => page.evaluate((v) => { (window as unknown as { slow?: boolean }).slow = v; }, on);
+      const line = page.locator('.cm-line', { hasText: 'shading' });
+      const word = async () => {
+        await page.locator('.cm-content').focus();
+        const box = (await line.boundingBox())!;
+        await page.mouse.dblclick(box.x + 95, box.y + box.height / 2); // a word: a key that lands here replaces it
+        await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toMatch(/^\w+$/);
+        return page.evaluate(() => window.getSelection()!.toString());
+      };
+      for (const { keys, field, seeded, close } of [
+        { keys: 'ControlOrMeta+Shift+F', field: '[data-testid="search-input"]' },
+        { keys: 'ControlOrMeta+Shift+F', field: '[data-testid="search-input"]', close: 'tab-files' }, // its tab is on screen already the time before
+        { keys: 'ControlOrMeta+K', field: '[data-testid="palette-input"]', close: 'Escape' },
+        { keys: 'ControlOrMeta+Shift+M', field: '[data-testid="comment-body"]', close: 'Escape' },
+        { keys: 'ControlOrMeta+F', field: '[data-testid="find-input"]', close: 'Escape' },
+        { keys: 'ControlOrMeta+Alt+F', field: '[data-testid="find-replace-input"]', close: 'Escape' },
+        { keys: 'ControlOrMeta+Alt+G', field: '.cm-panel input[name="line"], .cm-dialog input', seeded: true, close: 'Escape' },
+      ] as { keys: string; field: string; seeded?: boolean; close?: string }[]) {
+        await openProject(page, id);
+        await expect(line).toBeVisible();
+        await word();
+        await slow(true);
+        await page.keyboard.press(keys);
+        await page.keyboard.type(seeded ? '3' : 'zq');
+        await slow(false);
+        await expect(page.locator(field).first(), keys).toHaveValue(seeded ? '3' : 'zq');
+        await expect(page.locator('.cm-content'), keys).toContainText('We should plan shading early.');
+        if (close?.startsWith('tab-')) await page.getByTestId(close).click(); else if (close) await page.keyboard.press(close);
+      }
+      // the word selected in the text is still the query until something is typed
+      await openProject(page, id);
+      await page.getByTestId('tab-files').click();
+      const selected = await word();
+      await slow(true);
+      await page.keyboard.press('ControlOrMeta+Shift+F');
+      expect(await page.evaluate(() => { const el = document.activeElement as HTMLInputElement; return [el.dataset.testid, el.value, el.value.slice(el.selectionStart!, el.selectionEnd!)]; })).toEqual(['search-input', selected, selected]);
+      expect(await fileText(request, id, 'main.tex')).toBe(text);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
   test('searches open and never-opened files, with case, word and regex', async ({ page, request }) => {
     const id = await createProject(request, 'Project Search');
     try {
