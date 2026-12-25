@@ -225,6 +225,10 @@ const SHUT_RETRY_MS = 5000;
 /** How often a file list that could not be loaded is asked for again. */
 const LIST_RETRY_MS = 5000;
 const NO_FILES: TreeEntry[] = [];
+/** Files left meanwhile are not on the server's disk, and no editor is on screen to say so. */
+const UNSTORED: SyncState = { loaded: true, connected: true, unsynced: false, stale: false, unstored: true, online: true };
+/** What an error says beyond that the server had one. */
+const reasonOf = (err: unknown) => (err instanceof ApiError && (err.status === 0 || typeof err.body?.error === 'string') && err.message !== 'Internal server error' ? err.message : '');
 /** The card over the editor when the session ends while it is open. */
 const SESSION_ENDED: ProjectLoadError = { reason: 'signed-out', message: 'Sign in required', status: 401 };
 
@@ -288,13 +292,21 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   /** The listing the project or branch opens with failed: an empty list in its
    *  place would read as a project without files. */
   const [listError, setListError] = useState<{ key: string; reason: string; retry: boolean } | null>(null);
+  const listErrorRef = useRef(listError);
+  listErrorRef.current = listError;
   const [listing, setListing] = useState(false);
+  /** The project and branch the opening listing was last asked for, and the
+   *  file that was on screen then: it belongs to the branch before. */
+  const opening = useRef<{ key: string; left: string | null }>({ key: '', left: null });
+  const listRetryRef = useRef<HTMLButtonElement>(null);
   const [newFileRequest, setNewFileRequest] = useState(0);
   /** The palette's Rename: the tree renames that file in its row. */
   const [renameRequest, setRenameRequest] = useState<{ path: string; n: number } | null>(null);
   const [newEntryKind, setNewEntryKind] = useState<'file' | 'folder' | 'upload' | 'upload-folder'>('file');
   const [commitFocusRequest, setCommitFocusRequest] = useState(0);
   const [activeFile, setActiveFile] = useState<string | null>(null);
+  const activeFileRef = useRef(activeFile);
+  activeFileRef.current = activeFile;
   const [tab, setTab] = useState<'files' | 'history' | string>('files');
   const [compile, setCompile] = useState<CompileState>({ status: 'idle', result: null });
   const outputs = useOutputFiles(compile.result?.pdfUrl || null);
@@ -648,6 +660,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // Switching files or branches stays in the editor and is not asked about.
   const leaving = useLeaveGuard(() => !!(sync?.key === paneKey && sync.state.unsynced) || hasUnsentDocs() || hasUnstoredDocs());
   const unstored = useUnstoredDocs();
+  const explainUnstored = useCallback((text: string) => toast(text, 'info', { key: 'unstored', sticky: true }), [toast]);
+  useEffect(() => {
+    if (unstored) return () => dismissToast('unstored');
+  }, [unstored, dismissToast]);
   // The Zotero sync rewrites its .bib whole: a hand edit there would be lost.
   const zoteroBib = !!activeFile && project?.zotero?.bibFile === activeFile;
   const notUtf8 = !!activeEntry?.notUtf8;
@@ -826,7 +842,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   }, [sessionEnded]);
   /** Bumped by a sign-in over the editor: the branch's sockets open again. */
   const [session, setSession] = useState(0);
-  const loadProject = useCallback(async () => {
+  /** `onRefreshFailed`: told instead of the person, when the project on screen could not be refreshed. */
+  const loadProject = useCallback(async (onRefreshFailed?: (err: unknown) => void) => {
     // A sign-in that started here has come back: Home must not bring it here again.
     forgetProjectResume();
     try {
@@ -844,7 +861,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       if (err.code === PROJECT_SHUT && !open) {
         showInPlace('shut');
       } else if (status === 0 || status >= 500) {
-        if (open) toast(`Could not refresh the project: ${err.message}`, 'error', { key: 'project-refresh' });
+        if (open && onRefreshFailed) onRefreshFailed(err);
+        else if (open) toast(`Could not refresh the project: ${err.message}`, 'error');
         else showInPlace('unreachable');
       } else if (status === 403 && !open) {
         showInPlace('denied');
@@ -1077,30 +1095,42 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       setCompile((c) => (c.result || c.requestError ? c : { ...c, result: run, trigger: 'adopted', outdated: true }));
     }).catch(() => { /* the on-open typeset, or ⌘S, brings the PDF instead */ });
     let over = false;
-    const listing = api.listFiles(id, branch);
-    listing.catch(() => { /* told below */ });
+    const key = `${id}::${branch}`;
+    if (opening.current.key !== key) opening.current = { key, left: activeFileRef.current };
+    const again = listErrorRef.current?.key === key;
+    const listed = api.listFiles(id, branch);
+    listed.catch(() => { /* told below */ });
     (async () => {
-      const p = await loadProject();
+      let refreshError: unknown;
+      const p = await loadProject(again ? (err) => { refreshError = err; } : undefined);
       if (!p) {
-        if (!over) { setListing(false); setListError((e) => e && { ...e }); }
+        if (!over) { setListing(false); setListError((e) => e && { ...e, ...(refreshError ? { reason: reasonOf(refreshError) } : {}) }); }
         return;
       }
-      try { await listing; } catch (err) {
+      try { await listed; } catch (err) {
         if (over) return;
-        const said = err instanceof ApiError && typeof err.body?.error === 'string' && err.message !== 'Internal server error' ? err.message : '';
-        if (filesForRef.current !== `${id}::${branch}`) setActiveFile(null);
+        const { left } = opening.current;
+        opening.current.left = null;
+        // Not one opened since, from a comment or the PDF: someone may be typing in it.
+        if (left && filesForRef.current !== key) setActiveFile((cur) => (cur === left ? null : cur));
         setListing(false);
-        setListError({ key: `${id}::${branch}`, reason: said, retry: !(err instanceof ApiError && err.status === 404) });
+        setListError({ key, reason: reasonOf(err), retry: !(err instanceof ApiError && err.status === 404) });
         return;
       }
       if (over) return;
+      const heldFocus = !!listRetryRef.current && document.activeElement === listRetryRef.current;
       setListing(false);
       setListError(null);
-      const f = await loadFiles(listing);
+      const f = await loadFiles(listed);
       const last = lastOpenFile(id, branch);
       const first = (last && f.find((e) => e.type === 'file' && e.path === last)) || f.find((e) => e.path === p.rootFile) || f.find((e) => e.type === 'file' && e.path.endsWith('.tex')) || f.find((e) => isUserFile(e) && !e.binary);
       setActiveFile((cur) => (cur && f.some((e) => e.path === cur) ? cur : first?.path || null));
       setOpenFor(`${id}::${branch}`);
+      // "Try again" is gone, and the focus with it; on a phone it would open the keyboard.
+      if (heldFocus && !window.matchMedia(PHONE).matches) {
+        const focus = (tries: number) => { if (codeRef.current) codeRef.current.focus(); else if (tries) setTimeout(() => focus(tries - 1), 50); };
+        requestAnimationFrame(() => focus(40));
+      }
       if (!first && window.matchMedia(PHONE).matches) setSidebarHidden(false);
       applyDeepLink(p, f);
       applyReopen(p);
@@ -3766,6 +3796,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 the tree's view, a half-typed reply or commit message and each
                 panel's scroll survive a trip to another tab. */}
             <div className="sidebar__panel" style={{ display: tab === 'files' ? 'block' : 'none' }}>
+              {listFailed && activeFile && <p className="files-failed" data-testid="files-failed">The file list could not be loaded.{listFailed.retry && ' It is tried again every few seconds.'}</p>}
               <FileTree
                 files={listFailed && filesFor !== `${id}::${branch}` ? NO_FILES : files}
                 active={activeFile}
@@ -3989,7 +4020,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             ) : <FileTabs tabs={tabs} active={activeFile} onSelect={openFile} onClose={closeTab} />}
             {activeFile && !previewing && paneMode === 'visual' && editorWide && <FormatToolbar target={codeRef} state={formatState} outlineShown={outlineShown} />}
             {unsent.stuck && <button type="button" className="sync-status sync-status--offline" onClick={() => { unsent.ask(); void onAccessDenied(); }} data-testid="unsent-edits"><span className="dot dot--warn" aria-hidden="true" />Edits not saved…</button>}
-            {activeFile && !previewing && sync?.key === paneKey && !(unsent.stuck && sync.state.connected) && <SyncStatus state={{ ...sync.state, unsynced: sync.state.unsynced || hasUnsentDocs(), unstored }} readOnly={locked || notUtf8} />}
+            {activeFile && !previewing && sync?.key === paneKey && (unstored || !(unsent.stuck && sync.state.connected))
+              ? <SyncStatus state={{ ...sync.state, unsynced: sync.state.unsynced || hasUnsentDocs(), unstored }} readOnly={locked || notUtf8} onExplain={explainUnstored} />
+              : unstored && <SyncStatus state={UNSTORED} onExplain={explainUnstored} />}
             {activeFile && !previewing && shown === 'editor' && typesetShort}
             {activeFile && !previewing && (
               <button
@@ -4069,7 +4102,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           ) : listFailed ? (
             <div className="pdf-empty" data-testid="files-error">
               <p role="alert">The file list could not be loaded.{listFailed.reason && ` ${listFailed.reason}`}</p>
-              <button className="btn btn--primary" disabled={listing} data-testid="files-error-retry" onClick={() => { setListing(true); setLoadTry((n) => n + 1); }}>{listing ? 'Trying…' : 'Try again'}</button>
+              <button className="btn btn--primary" ref={listRetryRef} aria-disabled={listing || undefined} data-testid="files-error-retry" onClick={() => { if (listing) return; setListing(true); setLoadTry((n) => n + 1); }}>{listing ? 'Trying…' : 'Try again'}</button>
             </div>
           ) : filesLoaded && !hasFiles ? (
             <div className="pdf-empty" data-testid="empty-project">
@@ -4352,6 +4385,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 </span>
               );
             })()}
+            {unstored && shown === 'pdf' && <SyncStatus state={UNSTORED} onExplain={explainUnstored} testId="sync-status-pdf" />}
             <span className="toolbar__spacer" />
             {/* the two directions of SyncTeX, one pair */}
             <div className="pdf-head__group pdf-head__sync">

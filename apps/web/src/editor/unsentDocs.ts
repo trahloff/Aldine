@@ -45,10 +45,12 @@ export function useUnsentDocs(id: string, paused: boolean, otherAccount: () => P
     const path = name.split('::').slice(2).join('::');
     let discard = false;
     offeredTexts.add(ytext);
+    // Otherwise the server had it all and could not put it on its disk: the edits can be anyone's.
+    const mine = unsentTexts().some((d) => d.ytext === ytext);
     const keep = await dialogs.confirm({
-      title: `Your last edits to ${path} could not be saved`,
-      body: `${why} Your version is only in this tab. Download it to keep your edits.`,
-      confirmLabel: 'Download my version',
+      title: mine ? `Your last edits to ${path} could not be saved` : `The latest edits to ${path} could not be saved`,
+      body: mine ? `${why} Your version is only in this tab. Download it to keep your edits.` : `${why} This tab may have the only copy. Download it to keep the edits.`,
+      confirmLabel: mine ? 'Download my version' : 'Download this version',
       cancelLabel: 'Discard',
       onCancelButton: () => { discard = true; },
     });
@@ -66,7 +68,7 @@ export function useUnsentDocs(id: string, paused: boolean, otherAccount: () => P
     let timer: ReturnType<typeof setTimeout> | undefined;
     /** Rounds in a row that got no answer. */
     let fails = 0;
-    const someLater = () => unsentTexts().some((d) => later.current.has(d.ytext));
+    const someLater = () => [...unsentTexts(), ...waitingDocs()].some((d) => later.current.has(d.ytext));
     /** Why the edits have nowhere to go, null when they may be sent; undefined: no file list, false: no answer about this file. */
     const problem = async (d: WaitingDoc, lists: Map<string, ReturnType<typeof api.listFiles>>): Promise<string | null | undefined | false> => {
       const [, branch, ...rest] = d.name.split('::');

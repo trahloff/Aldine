@@ -183,8 +183,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   again. The server now keeps such a document in memory, also when nobody has
   it open, and tries again every few seconds until it is stored. After a
   second failed try every tab that has the file open says **Not saved**, tells
-  you to keep the tab open and to tell whoever runs the server, and asks
-  before it closes. If something else changed the file meanwhile, both changes
+  you to keep the tab open and to tell whoever runs the server (choose it to
+  read that on a phone or with the keyboard), and asks before it closes. If something else changed the file meanwhile, both changes
   are kept. Stopping the server while the disk is still full loses what only
   the server had ([deploy/README.md](deploy/README.md#when-the-disk-is-full)).
 - A project opened during such a failure no longer looks empty, with an

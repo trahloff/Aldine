@@ -3,7 +3,7 @@ import * as Y from 'yjs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import SyncStatus from '../../components/SyncStatus';
-import { hasUnstoredDocs, readStored, watchStored } from '../stored';
+import { hasUnstoredDocs, readStored, watchStored, UNSTORED_HOLD_MS } from '../stored';
 import { syncPhase, syncLabel, watchSync, reconnectProvider, SAVE_GRACE_MS, type SyncState, type ProviderLike, type SocketLike } from '../syncStatus';
 
 type Fn = (...a: any[]) => void;
@@ -114,9 +114,14 @@ describe('a server that cannot write to its disk', () => {
       expect(syncLabel(s).title).not.toMatch(/is saved/);
     }
   });
-  it('tells a reader nothing', () => {
-    expect(renderToStaticMarkup(createElement(SyncStatus, { state: unstored, readOnly: true }))).toBe('');
-    expect(renderToStaticMarkup(createElement(SyncStatus, { state: unstored }))).toContain('Not saved');
+  it('is a button that says what to do, for a phone and a keyboard, also over a file that is read-only', () => {
+    const html = (state: SyncState, readOnly = false) => renderToStaticMarkup(createElement(SyncStatus, { state, readOnly, onExplain: () => {} }));
+    for (const s of [unstored, { ...unstored, connected: false }]) {
+      expect(html(s)).toMatch(/<button.*Not saved/);
+      expect(html(s, true)).toMatch(/<button.*Not saved/);
+    }
+    expect(html(base)).not.toContain('<button');
+    expect(html(base, true)).toBe('');
   });
 
   const setup = (scope = 'read-write') => {
@@ -156,7 +161,8 @@ describe('a server that cannot write to its disk', () => {
     expect(win.wouldAsk()).toBe(false);
     w.dispose(); stored.dispose();
   });
-  it('stays through a lost connection, and goes when the next server says nothing (stored, or an older one)', () => {
+  it('stays through a lost connection, and goes a while after the next server said nothing (stored, or an older one)', () => {
+    vi.useFakeTimers();
     const { w, auth, provider, says, stored } = setup();
     says(false);
     provider.drop();
@@ -164,8 +170,29 @@ describe('a server that cannot write to its disk', () => {
     auth(); says(false); provider.link(); provider.ack();
     expect(w.current().unstored).toBe(true);
     provider.drop(); auth(); provider.link(); provider.ack();
+    // a server that restarted has not tried its disk yet
+    expect(syncLabel(w.current()).text).toBe('Not saved');
+    vi.advanceTimersByTime(UNSTORED_HOLD_MS - 1);
+    expect(w.current().unstored).toBe(true);
+    vi.advanceTimersByTime(1);
     expect(w.current().unstored).toBe(false);
     w.dispose(); stored.dispose();
+    vi.useRealTimers();
+  });
+  it('after a reconnect goes at once when the server says it is stored, and does not go when it says it is not, or is lost again', () => {
+    vi.useFakeTimers();
+    const { w, auth, provider, says, stored } = setup();
+    const back = () => { provider.drop(); auth(); provider.link(); provider.ack(); };
+    says(false); back(); says(true);
+    expect(w.current().unstored).toBe(false);
+    says(false); back(); says(false);
+    vi.advanceTimersByTime(UNSTORED_HOLD_MS * 2);
+    expect(w.current().unstored).toBe(true);
+    back(); provider.drop();
+    vi.advanceTimersByTime(UNSTORED_HOLD_MS * 2);
+    expect(w.current().unstored).toBe(true);
+    w.dispose(); stored.dispose();
+    vi.useRealTimers();
   });
   it('is nothing to someone who can only read, and to messages of another kind', () => {
     const r = setup('readonly');

@@ -20,6 +20,12 @@ export interface Stored {
   dispose(): void;
 }
 
+/** After a reconnect, how long a document stays unstored on a server that says
+ *  nothing about it. A server that restarted waits up to 8 s for a pause in
+ *  the typing before it saves, and speaks up after a second failed try, 2 s
+ *  later. One that stored it, or an older one, never speaks. */
+export const UNSTORED_HOLD_MS = 11_000;
+
 const all = new Set<Stored>();
 const anyListeners = new Set<() => void>();
 
@@ -34,9 +40,9 @@ export function readStored(payload: unknown): boolean | null {
 
 export function watchStored(provider: StoredProvider): Stored {
   let unstored = false;
-  /** This connection has said something. A server that restarted, or an older
-   *  one, says nothing about a document it has no trouble with. */
+  /** This connection has said something. */
   let heard = false;
+  let hold: ReturnType<typeof setTimeout> | undefined;
   const listeners = new Set<() => void>();
   const set = (v: boolean) => {
     if (v === unstored) return;
@@ -50,10 +56,14 @@ export function watchStored(provider: StoredProvider): Stored {
     const stored = readStored(payload);
     if (stored === null) return;
     heard = true;
+    clearTimeout(hold);
     set(!stored && !reader());
   };
-  const onAuthed = () => { heard = false; if (reader()) set(false); };
-  const onSynced = () => { if (provider.isSynced && !heard) set(false); };
+  const onAuthed = () => { heard = false; clearTimeout(hold); if (reader()) set(false); };
+  const onSynced = () => {
+    clearTimeout(hold);
+    if (provider.isSynced && !heard && unstored) hold = setTimeout(() => { if (provider.isSynced) set(false); }, UNSTORED_HOLD_MS);
+  };
   provider.on('stateless', onStateless);
   provider.on('authenticated', onAuthed);
   provider.on('synced', onSynced);
@@ -61,6 +71,7 @@ export function watchStored(provider: StoredProvider): Stored {
     unstored: () => unstored,
     subscribe(fn) { listeners.add(fn); return () => { listeners.delete(fn); }; },
     dispose() {
+      clearTimeout(hold);
       provider.off('stateless', onStateless);
       provider.off('authenticated', onAuthed);
       provider.off('synced', onSynced);

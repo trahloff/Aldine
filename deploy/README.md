@@ -737,6 +737,9 @@ start. As long as one of the two places can be written, the text is safe there
 and nobody sees **Not saved**; without the project files, typesetting and the
 file list still fail until they can be written.
 
+With several app nodes (`REDIS_URL`), only people connected to the node that
+could not store the text see **Not saved**, and only that node tries again.
+
 ## Scaling notes
 
 - **Scale vertically first** — a bigger box absorbs a lot of users before you
