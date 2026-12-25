@@ -196,6 +196,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   line from the PDF. The list of problems now has a warning with the hidden
   words and the repair, `40\%`. It looks for English sentences that go on
   behind the `%`, and **Ignore** removes it.
+- The list of problems stays readable when a co-author has the file with the
+  error open. The line that says so was squeezed into a column a few letters
+  wide.
 - Selecting text in the PDF preview works from the first letter of a line. A
   drag that began on its edge often selected nothing.
 - Text typed just before the server was killed no longer disappears. When a

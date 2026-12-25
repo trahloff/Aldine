@@ -4204,6 +4204,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   <>
                     {openThere && (
                       <div className="errors__row errors__row--plain" data-testid="errors-peer">
+                        <span className="errors__sev" aria-hidden="true" />
                         <span className="errors__msg errors__msg--wrap">{openThere.file} has an error, and {openThere.name} has that file open too.</span>
                       </div>
                     )}

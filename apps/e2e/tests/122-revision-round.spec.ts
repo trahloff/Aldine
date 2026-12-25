@@ -249,6 +249,10 @@ test('an error in a file someone else has open says so', async ({ browser, reque
     await expect(ada.getByTestId('errors-peer')).toHaveCount(0);
     await bob.getByTestId('file-part.tex').click();
     await expect(ada.getByTestId('errors-peer')).toHaveText('part.tex has an error, and Bob has that file open too.');
+    // the sentence has the width of the list, not of the marks' column
+    const [note, list] = [await ada.getByTestId('errors-peer').locator('.errors__msg').boundingBox(), await ada.getByTestId('errors-panel').boundingBox()];
+    expect(note!.width).toBeGreaterThan(200);
+    expect(note!.height).toBeLessThan(list!.height / 2);
   } finally { await a.close(); await b.close(); await cleanup(request, id); }
 });
 
