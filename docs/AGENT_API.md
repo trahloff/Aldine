@@ -300,7 +300,10 @@ node dist/mcp/stdio.js`). Notes on the stdio transport:
   `ALDINE_MCP_CLIENT_TOKEN` in the environment), so a wrapper cannot bypass a
   configured secret. On an `AUTH_ENABLED` instance the operator has no
   account, and only projects without an owner are visible to it; use the HTTP
-  transport with a token there.
+  transport with a token there. A project it creates there has no owner
+  either, so nobody can turn on **Let assistants accept suggestions** for it
+  until someone claims it, and a claimed project is no longer visible to
+  stdio: in such a project, a person accepts.
 - Without `ALDINE_PUBLIC_URL` the PDF and deep links are root-relative and the
   inline viewer is not offered; the text result still carries the links.
 
@@ -492,7 +495,8 @@ starts, whether blank, from a template, a ZIP or a git repository, a copy, or
 made with `create_project`. `accept_suggestion` stays in the tool list and
 answers there with a tool error, `{"error":"person_accepts","reason":…}`:
 nothing was changed, the suggestion waits in the Comments panel, and the
-assistant is told not to make the same change another way. The same access
+assistant is told to leave the thread open and not to make the same change
+another way. The same access
 token gets a 403 with `code: "person_accepts"` from the REST accept route.
 
 The owner changes it in Project settings → **Let assistants accept
@@ -500,6 +504,15 @@ suggestions**, signed in; no tool, no `create_project` parameter and no access
 token can. Without accounts (`AUTH_ENABLED` off) the REST API asks nobody who
 they are, so there anything that reaches it can change the setting, as it can
 everything else.
+
+The switch shows on an instance with accounts or with the connector
+(`ALDINE_MCP=1`). With neither, only the stdio transport can meet the rule,
+and its operator changes the setting with a call to the server:
+
+```bash
+curl -X PATCH http://localhost:3000/api/projects/<id> \
+  -H 'content-type: application/json' -d '{"agentAccept": true}'
+```
 
 - **Projects from before the setting** have no stored value, and assistants
   accept there as they always did until the owner switches it off. The same
@@ -512,9 +525,10 @@ everything else.
 
 This is not a security boundary. An assistant with edit access can still
 write the same words into the file with `edit_file`, `write_file` or
-`batch_write`; the tool descriptions tell it not to, and nothing on the server
-stops it. What the setting does is keep the decision on a suggestion, and the
-closing of its thread by accepting it, with a person. To keep an assistant
+`batch_write` and close the thread with `resolve_comment`, which together do
+what accepting does. The refusal tells it not to, and nothing on the server
+stops it. What the setting does is take away the one-step accept and say
+plainly that the decision is a person's. To keep an assistant
 from changing the text at all, connect it as someone who "Can review".
 
 ### Versions and conflicts

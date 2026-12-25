@@ -223,7 +223,10 @@ From 1.29 `accept_suggestion` answers the error `person_accepts` in projects
 created from then on, until their owner turns on **Let assistants accept
 suggestions**. In a project created by an earlier release it works as before.
 A script that creates a project and then accepts suggestions in it needs that
-switch turned on once per project, by the signed-in owner.
+switch turned on once per project, by the signed-in owner. This is a
+deliberate exception to the rule under [Versions](#versions) that a minor
+release stops no tool call that worked: it was made so that a person decides
+on suggestions by default, and it touches no project that existed before.
 
 **Experimental:** `check_references` and the shape of its result (the
 reference check, [REFERENCE_CHECK.md](REFERENCE_CHECK.md)) may change or go

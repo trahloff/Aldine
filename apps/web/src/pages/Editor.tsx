@@ -4658,7 +4658,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           onSetPdfCheck={setPdfCheck}
           onSetAgentSync={setAgentSync}
           agentSyncOffered={mcpSync}
-          onSetAgentAccept={mcpEnabled ? setAgentAccept : undefined}
+          onSetAgentAccept={setAgentAccept}
+          accounts={authEnabled}
+          connector={mcpEnabled}
           onToggleAutoTypeset={toggleAuto}
           onToggleVim={toggleVim}
           onOpenAccount={authEnabled && user ? () => setAccountOpen(true) : undefined}

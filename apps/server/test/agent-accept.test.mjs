@@ -104,7 +104,7 @@ try {
   for (const args of [{}, { force: true }]) {
     r = await mcp('accept_suggestion', { project: copy, comment_id: cid, ...args });
     eq([r.isError, r.body.error], [true, 'person_accepts'], `refused by name (${JSON.stringify(r.body)})`);
-    check(/a person accepts/.test(r.body.reason) && /Nothing was changed/.test(r.body.reason) && /do not make the same change with edit_file/.test(r.body.reason), `it says who accepts, that nothing changed, and not to go around it (${r.body.reason})`);
+    check(/a person accepts/.test(r.body.reason) && /Nothing was changed/.test(r.body.reason) && /leave the thread open/.test(r.body.reason) && /edit_file, write_file or batch_write and closing the thread with resolve_comment/.test(r.body.reason), `it says who accepts, that nothing changed, and not to go around it (${r.body.reason})`);
     await untouched(copy, cid, 'refused');
   }
   let res = await call('POST', `/${copy}/comments/${cid}/accept`, 'token', { branch: 'main' });
