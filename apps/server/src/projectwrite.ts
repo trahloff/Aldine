@@ -65,6 +65,11 @@ export function writeProjectFile(abs: string, data: string | Buffer, opts: { exi
       warned = true;
       console.warn(`[aldine] project files are written in place, because swapping them in failed (${code(err)}). A version made during a save can record a file as empty. Check that ${pendingDir} is writable and on the same volume as the projects.`);
     }
-    fs.writeFileSync(abs, data);
+    const old = before?.isFile() ? fs.readFileSync(abs) : null;
+    try { fs.writeFileSync(abs, data); } catch (again) {
+      // Emptied first, then no room: the old bytes fit where they were.
+      try { if (old) fs.writeFileSync(abs, old); } catch { /* the caller has the text and tries again */ }
+      throw again;
+    }
   }
 }

@@ -2501,6 +2501,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // ---------- files ----------
   app.get<{ Params: { id: string }; Querystring: Q }>('/api/projects/:id/files', async (req, reply) => {
     const branch = req.query.branch || 'main';
+    if (!BRANCH_RE.test(branch) || branch.includes('..') || !fs.existsSync(store.repoDir(req.params.id))) return reply.code(404).send({ error: 'Project or branch not found' });
     try {
       await gitops.ensureWorktree(req.params.id, branch);
       // Flush before reading the version so it matches what a subsequent
@@ -2508,8 +2509,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       // would bump the version between the two calls and fake a conflict.
       flushBranchDocs(req.params.id, branch);
       return { files: store.listFiles(req.params.id, branch), contentVersion: contentVersion(req.params.id, branch) };
-    } catch {
-      return reply.code(404).send({ error: 'Project or branch not found' });
+    } catch (err) {
+      if (err instanceof store.BranchGoneError || !fs.existsSync(store.repoDir(req.params.id))) return reply.code(404).send({ error: 'Project or branch not found' });
+      throw err;
     }
   });
 

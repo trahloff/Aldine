@@ -116,6 +116,24 @@ describe('the docs kept for files left earlier', () => {
     expect(a.stops).toBe(1);
   });
 
+  it('are kept, however many files are opened after, while the server cannot put them on its disk', () => {
+    vi.useFakeTimers();
+    try {
+      const { cache, doc } = setup();
+      const a = cache.open('a') as Fake;
+      let told = () => {};
+      Object.assign(a, { stored: { subscribe: (fn: () => void) => { told = fn; return () => { told = () => {}; }; } } });
+      const b = visit(cache, ['b'], a);
+      a.unsent = true; told(); // the save failed after the switch
+      const last = visit(cache, ['c', 'd', 'e', 'f', 'g', 'h'], b);
+      expect(doc('a').destroyed).toBe(false);
+      a.unsent = false; told();
+      vi.advanceTimersByTime(SENT_GRACE_MS + 1);
+      expect(doc('a').destroyed).toBe(true);
+      expect(last.destroyed).toBe(false);
+    } finally { vi.useRealTimers(); }
+  });
+
   it('are not kept while still loading or cut off', () => {
     const { cache } = setup();
     const a = cache.open('a') as Fake;

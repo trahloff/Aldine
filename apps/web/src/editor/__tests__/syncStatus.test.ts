@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as Y from 'yjs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import SyncStatus from '../../components/SyncStatus';
+import { hasUnstoredDocs, readStored, watchStored } from '../stored';
 import { syncPhase, syncLabel, watchSync, reconnectProvider, SAVE_GRACE_MS, type SyncState, type ProviderLike, type SocketLike } from '../syncStatus';
 
 type Fn = (...a: any[]) => void;
@@ -65,7 +69,7 @@ class FakeWindow extends Emitter {
   }
 }
 
-const base: SyncState = { loaded: true, connected: true, unsynced: false, stale: false, online: true };
+const base: SyncState = { loaded: true, connected: true, unsynced: false, stale: false, unstored: false, online: true };
 
 describe('syncPhase and syncLabel', () => {
   it('names each state for the status line', () => {
@@ -89,6 +93,94 @@ describe('syncPhase and syncLabel', () => {
     expect(syncLabel(base).text).toBe('Saved');
     expect(syncLabel({ ...base, loaded: false, connected: false }).text).toBe('Connecting…');
     expect(syncLabel({ ...base, loaded: false, connected: false, online: false }).title).toMatch(/opens for editing once the connection is back/);
+  });
+});
+
+describe('a server that cannot write to its disk', () => {
+  const unstored = { ...base, unstored: true };
+  it('says the edits are not saved, why, and what to do', () => {
+    const l = syncLabel(unstored);
+    expect(l.phase).toBe('unstored');
+    expect(l.text).toBe('Not saved');
+    expect(l.title).toMatch(/cannot write to its disk/);
+    expect(l.title).toMatch(/Keep this tab open/);
+    expect(l.title).toMatch(/tell whoever runs the server/);
+    // also while the next edit is on its way
+    expect(syncLabel({ ...unstored, unsynced: true, stale: true }).text).toBe('Not saved');
+  });
+  it('never says that everything is saved once the connection is lost as well', () => {
+    for (const s of [{ ...unstored, connected: false }, { ...unstored, online: false }]) {
+      expect(syncLabel(s).text).toMatch(/^Not saved · /);
+      expect(syncLabel(s).title).not.toMatch(/is saved/);
+    }
+  });
+  it('tells a reader nothing', () => {
+    expect(renderToStaticMarkup(createElement(SyncStatus, { state: unstored, readOnly: true }))).toBe('');
+    expect(renderToStaticMarkup(createElement(SyncStatus, { state: unstored }))).toContain('Not saved');
+  });
+
+  const setup = (scope = 'read-write') => {
+    const doc = new Y.Doc();
+    const provider = Object.assign(new FakeProvider(doc), { authorizedScope: scope });
+    const win = new FakeWindow();
+    const stored = watchStored(provider);
+    const w = watchSync(provider, doc, () => {}, win as never, stored);
+    const auth = () => provider.emit('authenticated');
+    const says = (v: boolean) => provider.emit('stateless', { payload: JSON.stringify({ type: 'aldine-stored', stored: v }) });
+    auth(); provider.link(); provider.ack();
+    return { doc, provider, win, stored, w, auth, says };
+  };
+  it('follows the server, and asks before the tab closes until the text is stored', () => {
+    const { w, win, says, stored } = setup();
+    expect(w.current().unstored).toBe(false);
+    says(false);
+    expect(syncPhase(w.current())).toBe('unstored');
+    expect(win.wouldAsk()).toBe(true);
+    expect(hasUnstoredDocs()).toBe(true);
+    says(true);
+    expect(syncPhase(w.current())).toBe('saved');
+    expect(win.wouldAsk()).toBe(false);
+    expect(hasUnstoredDocs()).toBe(false);
+    w.dispose(); stored.dispose();
+  });
+  it('keeps asking when only one of the two reasons is over', () => {
+    const { w, win, says, doc, provider, stored } = setup();
+    says(false);
+    doc.getText('content').insert(0, 'x');
+    provider.ack();
+    expect(win.wouldAsk()).toBe(true);
+    doc.getText('content').insert(0, 'y');
+    says(true);
+    expect(win.wouldAsk()).toBe(true);
+    provider.ack();
+    expect(win.wouldAsk()).toBe(false);
+    w.dispose(); stored.dispose();
+  });
+  it('stays through a lost connection, and goes when the next server says nothing (stored, or an older one)', () => {
+    const { w, auth, provider, says, stored } = setup();
+    says(false);
+    provider.drop();
+    expect(syncLabel(w.current()).text).toBe('Not saved · reconnecting');
+    auth(); says(false); provider.link(); provider.ack();
+    expect(w.current().unstored).toBe(true);
+    provider.drop(); auth(); provider.link(); provider.ack();
+    expect(w.current().unstored).toBe(false);
+    w.dispose(); stored.dispose();
+  });
+  it('is nothing to someone who can only read, and to messages of another kind', () => {
+    const r = setup('readonly');
+    r.says(false);
+    expect(r.w.current().unstored).toBe(false);
+    r.w.dispose(); r.stored.dispose();
+    for (const p of ['', 'null', '{}', '{"type":"x","stored":false}', '{"type":"aldine-stored"}']) expect(readStored(p)).toBe(null);
+  });
+  it('lets go when disposed', () => {
+    const { w, win, says, stored, provider } = setup();
+    says(false);
+    w.dispose(); stored.dispose();
+    expect(win.count('beforeunload')).toBe(0);
+    expect(provider.count('stateless') + provider.count('authenticated')).toBe(0);
+    expect(hasUnstoredDocs()).toBe(false);
   });
 });
 

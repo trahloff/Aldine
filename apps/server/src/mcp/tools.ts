@@ -7,6 +7,7 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import { config } from '../config.js';
+import { diskTrouble } from '../diskerror.js';
 import * as store from '../store.js';
 import * as gitops from '../gitops.js';
 import { pullIntoEditors } from '../pull.js';
@@ -596,6 +597,9 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
   const toolError = async (err: unknown, ctx: { project?: string; branch?: string } = {}): Promise<ToolResult> => {
     if (err instanceof McpDenied) return fail(err.message);
     if (err instanceof FilesBusyError || err instanceof NotUtf8Error) return fail(err.message);
+    // Before the branch check: the path in the message can hold "worktrees".
+    const disk = diskTrouble(err);
+    if (disk) return fail(`${disk} The project is not missing, but this call did not finish. If it was an edit to an open file, the editor may already show it although it is not saved. Once the disk works again, read the file before you repeat the change.`);
     const msg = err instanceof Error ? err.message : String(err);
     if (BRANCH_MISSING_RE.test(msg)) {
       const id = ctx.project ?? (identity.tokenScope?.projectIds?.length === 1 ? identity.tokenScope.projectIds[0] : undefined);

@@ -1071,7 +1071,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       }
       cbRef.current.onSync?.(s);
     };
-    const sync = watchSync(provider, ydoc, onSyncState);
+    const sync = watchSync(provider, ydoc, onSyncState, window, doc.stored);
     let freeFor = 0;
     const heldTimer = held ? setInterval(() => {
       freeFor = holding() ? 0 : freeFor + 1;

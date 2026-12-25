@@ -123,7 +123,8 @@ in `21-zip-import.spec.ts`, PROJ-8 in `107-project-tags.spec.ts` and
 ## Collaboration (COLLAB)
 
 *Automated in `03-collab.spec.ts`; offline and unsaved edits in
-`66-offline.spec.ts`, an ended session in `auth-tests/auth.spec.ts`; restart
+`66-offline.spec.ts`, a server that cannot write to its disk in
+`128-disk-refuses.spec.ts`, an ended session in `auth-tests/auth.spec.ts`; restart
 and reconnect behaviour in the `apps/e2e/c2-shutdown.mjs` and
 `apps/e2e/c3-reconnect-dup.mjs` harnesses.*
 
@@ -141,6 +142,9 @@ and reconnect behaviour in the `apps/e2e/c2-shutdown.mjs` and
 - **COLLAB-6** — Closing the tab while edits are not saved yet asks first.
 - **COLLAB-7** — When my session ends while I edit, I sign in again over the
   editor and keep the edits it holds.
+- **COLLAB-8** — When the server cannot write to its disk, every tab with the
+  file open says that it is not saved and what to do. My text is stored once
+  the disk works again, also if I have closed the tab by then.
 
 ## Versioning & branches (GIT)
 

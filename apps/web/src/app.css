@@ -1026,7 +1026,7 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 button.sync-status { border: 0; font-size: inherit; cursor: pointer; }
 .sync-status + .sync-status { margin-left: 8px; }
 .sync-status--saving { color: var(--text-2); }
-.sync-status--offline { padding: 1px 8px; border-radius: var(--radius-pill); color: var(--warn-text); background: var(--warn-soft); font-weight: 600; }
+:is(.sync-status--offline, .sync-status--unstored) { padding: 1px 8px; border-radius: var(--radius-pill); color: var(--warn-text); background: var(--warn-soft); font-weight: 600; }
 
 /* The sign-in over an editor whose session ended: the editor stays mounted
    underneath with the edits it holds. On the dialogs' layer: the editor's own

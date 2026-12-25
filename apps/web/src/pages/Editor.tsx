@@ -88,6 +88,7 @@ import { lastOpenFile, rememberOpenFile } from '../util/openFile';
 import { otherTargets, rememberPreviewDocument, storedPreviewDocument } from '../util/previewDocument';
 import SyncStatus from '../components/SyncStatus';
 import type { SyncState } from '../editor/syncStatus';
+import { hasUnstoredDocs, useUnstoredDocs } from '../editor/stored';
 import { documentTitle } from '../util/documentTitle';
 import { useLeaveGuard } from '../editor/leaveGuard';
 import { errorsFoldAfter, fileLabel, NO_ERRORS, projectFileFor, runErrorKeys, strongerTrigger, toggleErrors, type ErrorsFold, type TypesetTrigger } from '../util/problems';
@@ -221,6 +222,9 @@ const GUEST_REFUSES = new Set([...VISITOR_REFUSES, 'ask-decision', 'typeset', 't
 /** The server's code for a project it is not done with after a hard stop, and how often it is asked again. */
 const PROJECT_SHUT = 'project-shut';
 const SHUT_RETRY_MS = 5000;
+/** How often a file list that could not be loaded is asked for again. */
+const LIST_RETRY_MS = 5000;
+const NO_FILES: TreeEntry[] = [];
 /** The card over the editor when the session ends while it is open. */
 const SESSION_ENDED: ProjectLoadError = { reason: 'signed-out', message: 'Sign in required', status: 401 };
 
@@ -279,6 +283,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   /** Whose listing `files` is (`id::branch`): the preview opens a branch on
    *  that branch's files, not on the ones of the branch it came from. */
   const [filesFor, setFilesFor] = useState('');
+  const filesForRef = useRef(filesFor);
+  filesForRef.current = filesFor;
+  /** The listing the project or branch opens with failed: an empty list in its
+   *  place would read as a project without files. */
+  const [listError, setListError] = useState<{ key: string; reason: string; retry: boolean } | null>(null);
+  const [listing, setListing] = useState(false);
   const [newFileRequest, setNewFileRequest] = useState(0);
   /** The palette's Rename: the tree renames that file in its row. */
   const [renameRequest, setRenameRequest] = useState<{ path: string; n: number } | null>(null);
@@ -636,7 +646,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const [sync, setSync] = useState<{ key: string; state: SyncState } | null>(null);
   const paneKey = `${id}::${branch}::${activeFile}`;
   // Switching files or branches stays in the editor and is not asked about.
-  const leaving = useLeaveGuard(() => !!(sync?.key === paneKey && sync.state.unsynced) || hasUnsentDocs());
+  const leaving = useLeaveGuard(() => !!(sync?.key === paneKey && sync.state.unsynced) || hasUnsentDocs() || hasUnstoredDocs());
+  const unstored = useUnstoredDocs();
   // The Zotero sync rewrites its .bib whole: a hand edit there would be lost.
   const zoteroBib = !!activeFile && project?.zotero?.bibFile === activeFile;
   const notUtf8 = !!activeEntry?.notUtf8;
@@ -833,7 +844,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       if (err.code === PROJECT_SHUT && !open) {
         showInPlace('shut');
       } else if (status === 0 || status >= 500) {
-        if (open) toast(`Could not refresh the project: ${err.message}`, 'error');
+        if (open) toast(`Could not refresh the project: ${err.message}`, 'error', { key: 'project-refresh' });
         else showInPlace('unreachable');
       } else if (status === 403 && !open) {
         showInPlace('denied');
@@ -1065,11 +1076,26 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       shownRunIdRef.current = run.runId;
       setCompile((c) => (c.result || c.requestError ? c : { ...c, result: run, trigger: 'adopted', outdated: true }));
     }).catch(() => { /* the on-open typeset, or ⌘S, brings the PDF instead */ });
+    let over = false;
     const listing = api.listFiles(id, branch);
-    listing.catch(() => { /* loadFiles reports it */ });
+    listing.catch(() => { /* told below */ });
     (async () => {
       const p = await loadProject();
-      if (!p) return;
+      if (!p) {
+        if (!over) { setListing(false); setListError((e) => e && { ...e }); }
+        return;
+      }
+      try { await listing; } catch (err) {
+        if (over) return;
+        const said = err instanceof ApiError && typeof err.body?.error === 'string' && err.message !== 'Internal server error' ? err.message : '';
+        if (filesForRef.current !== `${id}::${branch}`) setActiveFile(null);
+        setListing(false);
+        setListError({ key: `${id}::${branch}`, reason: said, retry: !(err instanceof ApiError && err.status === 404) });
+        return;
+      }
+      if (over) return;
+      setListing(false);
+      setListError(null);
       const f = await loadFiles(listing);
       const last = lastOpenFile(id, branch);
       const first = (last && f.find((e) => e.type === 'file' && e.path === last)) || f.find((e) => e.path === p.rootFile) || f.find((e) => e.type === 'file' && e.path.endsWith('.tex')) || f.find((e) => isUserFile(e) && !e.binary);
@@ -1090,7 +1116,14 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         toast('This project is only on this server. Publish it to keep a synced copy.', 'info', { label: 'Publish…', testId: 'remote-nudge-publish', onClick: () => setPublishOpen(true) });
       }
     })();
+    return () => { over = true; };
   }, [id, branch, loadTry]);
+  const listFailed = listError?.key === `${id}::${branch}` ? listError : null;
+  useEffect(() => {
+    if (!listFailed?.retry) return;
+    const t = setTimeout(() => setLoadTry((n) => n + 1), LIST_RETRY_MS);
+    return () => clearTimeout(t);
+  }, [listFailed]);
   useEffect(() => {
     if (activeFile && openFor === `${id}::${branch}`) rememberOpenFile(id, branch, activeFile);
   }, [id, branch, activeFile, openFor]);
@@ -3734,7 +3767,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 panel's scroll survive a trip to another tab. */}
             <div className="sidebar__panel" style={{ display: tab === 'files' ? 'block' : 'none' }}>
               <FileTree
-                files={files}
+                files={listFailed && filesFor !== `${id}::${branch}` ? NO_FILES : files}
                 active={activeFile}
                 rootFile={project.rootFile}
                 projectId={id}
@@ -3956,7 +3989,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             ) : <FileTabs tabs={tabs} active={activeFile} onSelect={openFile} onClose={closeTab} />}
             {activeFile && !previewing && paneMode === 'visual' && editorWide && <FormatToolbar target={codeRef} state={formatState} outlineShown={outlineShown} />}
             {unsent.stuck && <button type="button" className="sync-status sync-status--offline" onClick={() => { unsent.ask(); void onAccessDenied(); }} data-testid="unsent-edits"><span className="dot dot--warn" aria-hidden="true" />Edits not saved…</button>}
-            {activeFile && !previewing && sync?.key === paneKey && !(unsent.stuck && sync.state.connected) && <SyncStatus state={{ ...sync.state, unsynced: sync.state.unsynced || hasUnsentDocs() }} readOnly={locked || notUtf8} />}
+            {activeFile && !previewing && sync?.key === paneKey && !(unsent.stuck && sync.state.connected) && <SyncStatus state={{ ...sync.state, unsynced: sync.state.unsynced || hasUnsentDocs(), unstored }} readOnly={locked || notUtf8} />}
             {activeFile && !previewing && shown === 'editor' && typesetShort}
             {activeFile && !previewing && (
               <button
@@ -4033,6 +4066,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 onShowProblems={showProblems}
               />
             </>
+          ) : listFailed ? (
+            <div className="pdf-empty" data-testid="files-error">
+              <p role="alert">The file list could not be loaded.{listFailed.reason && ` ${listFailed.reason}`}</p>
+              <button className="btn btn--primary" disabled={listing} data-testid="files-error-retry" onClick={() => { setListing(true); setLoadTry((n) => n + 1); }}>{listing ? 'Trying…' : 'Try again'}</button>
+            </div>
           ) : filesLoaded && !hasFiles ? (
             <div className="pdf-empty" data-testid="empty-project">
               {project.readOnly ? (

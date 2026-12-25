@@ -4,6 +4,7 @@ import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/pro
 import { wsUrl } from '../basePath';
 import { fileSpots, type SpotStore } from './fileSpots';
 import { reconnectProvider } from './syncStatus';
+import { hasUnstoredDocs, watchStored, type Stored } from './stored';
 
 /** Files left in this tab that keep their doc, connection and undo history. */
 export const PARKED_MAX = 5;
@@ -16,7 +17,9 @@ export interface CollabDoc {
   readonly provider: HocuspocusProvider;
   /** Outlives the pane, so Undo reaches edits made before a switch. */
   readonly undoManager: Y.UndoManager;
-  /** Holds edits the server has not confirmed. */
+  /** Whether the server could put it on its disk. */
+  readonly stored: Stored;
+  /** Holds edits the server has not confirmed, or could not put on its disk. */
   hasUnsent(): boolean;
   /** Closes the socket for now; `resume` opens a fresh one. */
   pause(): void;
@@ -38,7 +41,7 @@ export const forgetUnsent = (ytext: Y.Text) => { unsentDocs.delete(ytext.doc!); 
 if (typeof window !== 'undefined') {
   // The pane asks for its own file; this covers the files left meanwhile.
   window.addEventListener('beforeunload', (e) => {
-    if (!unsentDocs.size) return;
+    if (!unsentDocs.size && !hasUnstoredDocs()) return;
     e.preventDefault();
     e.returnValue = '';
   });
@@ -75,9 +78,10 @@ export function connectDoc(name: string): CollabDoc {
   socket.on('open', () => { (socket as unknown as { messageQueue: unknown[] }).messageQueue = []; });
   // The count can pass zero after a reconnect (see syncStatus).
   provider.on('unsyncedChanges', () => { if (provider.unsyncedChanges <= 0) unsentDocs.delete(ydoc); });
+  const stored = watchStored(provider);
   return {
-    name, ydoc, ytext, provider, undoManager,
-    hasUnsent: () => unsentDocs.has(ydoc),
+    name, ydoc, ytext, provider, undoManager, stored,
+    hasUnsent: () => unsentDocs.has(ydoc) || stored.unstored(),
     pause: () => socket.disconnect(),
     resume() {
       // A socket still closing ignores connect().
@@ -86,6 +90,7 @@ export function connectDoc(name: string): CollabDoc {
     },
     destroy() {
       unsentDocs.delete(ydoc);
+      stored.dispose();
       undoManager.destroy();
       provider.destroy();
       socket.destroy();
@@ -127,6 +132,7 @@ export interface Parkable {
     off(event: string, fn: (...args: any[]) => void): unknown;
   };
   readonly undoManager: { stopCapturing(): void };
+  readonly stored?: Pick<Stored, 'subscribe'>;
   hasUnsent(): boolean;
   pause(): void;
   resume(): void;
@@ -281,8 +287,11 @@ export function createDocCache<D extends Parkable>(connect: (name: string) => D,
           provider.off('authenticationFailed', onDenied);
           provider.off('authenticated', onAuthed);
           provider.off('unsyncedChanges', onCount);
+          offStored?.();
         },
       };
+      // The first failed save can come after the switch to another file.
+      const offStored = doc.stored?.subscribe(onCount);
       doc.ytext.observe(onText);
       provider.on('status', onStatus);
       provider.on('authenticationFailed', onDenied);

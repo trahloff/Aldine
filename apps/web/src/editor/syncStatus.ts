@@ -13,11 +13,13 @@ export interface SyncState {
   unsynced: boolean;
   /** `unsynced` for longer than a round trip takes (SAVE_GRACE_MS). */
   stale: boolean;
+  /** The server has the edits, but could not put them on its disk. */
+  unstored: boolean;
   /** What the browser says about the network. */
   online: boolean;
 }
 
-export type SyncPhase = 'connecting' | 'saved' | 'saving' | 'offline';
+export type SyncPhase = 'connecting' | 'saved' | 'saving' | 'unstored' | 'offline';
 
 /** How long an edit may wait for the server's confirmation before the status
  *  line says so: a confirmation takes milliseconds, and typing must not make
@@ -29,6 +31,7 @@ export function syncPhase(s: SyncState): SyncPhase {
   // A socket the network dropped can look connected for a while yet: the
   // browser saying it is offline counts as much as the socket closing.
   if (!s.connected || !s.online) return 'offline';
+  if (s.unstored) return 'unstored';
   if (s.unsynced && s.stale) return 'saving';
   return 'saved';
 }
@@ -37,8 +40,12 @@ export function syncLabel(s: SyncState): { phase: SyncPhase; text: string; title
   const phase = syncPhase(s);
   if (phase === 'connecting') return { phase, text: 'Connecting…', title: 'Loading the file from the server. You can edit it once it has loaded.' };
   if (phase === 'saved') return { phase, text: 'Saved', title: 'Every edit made here is on the server.' };
+  if (phase === 'unstored') return { phase, text: 'Not saved', title: 'The server cannot write to its disk, so the latest edits are not saved. Keep this tab open and tell whoever runs the server. Saving is tried again until it works.' };
   if (phase === 'saving') return { phase, text: 'Saving…', title: 'Sending your latest edits to the server.' };
   if (!s.loaded && !s.unsynced) return { phase, text: 'Offline', title: 'The file opens for editing once the connection is back.' };
+  if (s.unstored) {
+    return { phase, text: `Not saved · ${s.online ? 'reconnecting' : 'offline'}`, title: 'The server could not write to its disk before the connection was lost, so the latest edits may be only in this tab. Keep the tab open and tell whoever runs the server.' };
+  }
   // An edit on its way over a socket that still works (a server on this
   // machine while the network is down) is not one waiting for the connection.
   if (s.unsynced && (s.stale || !s.connected)) {
@@ -80,22 +87,23 @@ const settle = (p: Promise<unknown> | void) => { if (p) p.catch(() => { /* the s
 
 /**
  * Follows `provider` and `doc` from now on, reporting every change of the
- * state to `onChange` (once right away). While edits are unconfirmed,
- * closing or reloading the tab asks first.
+ * state to `onChange` (once right away). While edits are unconfirmed, or
+ * `stored` says the server could not put them on its disk, closing or reloading the tab asks first.
  *
  * Create it after the provider, so the provider has counted an edit by the
  * time this sees it.
  */
-export function watchSync(provider: ProviderLike, doc: DocLike, onChange: (s: SyncState) => void, win: WindowLike = window): { current(): SyncState; dispose(): void } {
+export function watchSync(provider: ProviderLike, doc: DocLike, onChange: (s: SyncState) => void, win: WindowLike = window, stored?: { unstored(): boolean; subscribe(fn: () => void): () => void }): { current(): SyncState; dispose(): void } {
   // A doc kept from an earlier visit to the file (editor/docCache) is synced already.
   let loaded = provider.isSynced;
   let connected = provider.status === 'connected' && provider.isSynced;
   let unsynced = false;
   let stale = false;
+  let unstored = !!stored?.unstored();
   let online = win.navigator.onLine;
   let staleTimer: ReturnType<typeof setTimeout> | null = null;
 
-  const current = (): SyncState => ({ loaded, connected, unsynced, stale, online });
+  const current = (): SyncState => ({ loaded, connected, unsynced, stale, unstored, online });
   let last = '';
   const emit = () => {
     const s = current();
@@ -110,17 +118,22 @@ export function watchSync(provider: ProviderLike, doc: DocLike, onChange: (s: Sy
     // older engines ask only when returnValue is set
     e.returnValue = '';
   };
+  let guarding = false;
+  const setGuard = () => {
+    const v = unsynced || unstored;
+    if (v === guarding) return;
+    guarding = v;
+    if (v) win.addEventListener('beforeunload', guard);
+    else win.removeEventListener('beforeunload', guard);
+  };
+  const onStored = () => { unstored = !!stored?.unstored(); setGuard(); emit(); };
   const setUnsynced = (v: boolean) => {
     if (v === unsynced) return;
     unsynced = v;
     stale = false;
     if (staleTimer) { clearTimeout(staleTimer); staleTimer = null; }
-    if (v) {
-      win.addEventListener('beforeunload', guard);
-      staleTimer = setTimeout(() => { staleTimer = null; stale = true; emit(); }, SAVE_GRACE_MS);
-    } else {
-      win.removeEventListener('beforeunload', guard);
-    }
+    if (v) staleTimer = setTimeout(() => { staleTimer = null; stale = true; emit(); }, SAVE_GRACE_MS);
+    setGuard();
     emit();
   };
 
@@ -161,6 +174,8 @@ export function watchSync(provider: ProviderLike, doc: DocLike, onChange: (s: Sy
   doc.on('update', onUpdate);
   win.addEventListener('online', onNetwork);
   win.addEventListener('offline', onNetwork);
+  const offStored = stored?.subscribe(onStored);
+  setGuard();
   // A kept doc may still wait for the server to confirm edits made before the switch.
   if (loaded && provider.unsyncedChanges > 0) setUnsynced(true);
   emit();
@@ -172,6 +187,7 @@ export function watchSync(provider: ProviderLike, doc: DocLike, onChange: (s: Sy
       provider.off('status', onLink);
       provider.off('synced', onLink);
       doc.off('update', onUpdate);
+      offStored?.();
       win.removeEventListener('online', onNetwork);
       win.removeEventListener('offline', onNetwork);
       win.removeEventListener('beforeunload', guard);

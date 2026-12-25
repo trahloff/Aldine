@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import type { FastifyInstance } from 'fastify';
+import { NotStoredError, diskTrouble } from './diskerror.js';
 
 /**
  * Optional error tracking. Structured error logging is always on; Sentry is
@@ -151,13 +152,17 @@ export async function initObservability(app: FastifyInstance, transport?: Sentry
 
   app.setErrorHandler((err: Error & { statusCode?: number }, req, reply) => {
     const status = err.statusCode;
-    req.log.error({ err, url: req.url, method: req.method }, 'request error');
+    // A document that cannot be stored was logged and reported when it first
+    // failed; every request meanwhile fails alike, and the log may be on the full disk.
+    const known = err instanceof NotStoredError;
+    if (known) req.log.warn({ url: req.url, method: req.method }, err.message);
+    else req.log.error({ err, url: req.url, method: req.method }, 'request error');
     // The route as registered (`/api/projects/:id/file`), never the URL: the
     // pattern says where it failed without naming a project or a file.
-    if (!status || status >= 500) captureError(err, { route: req.routeOptions?.url ?? 'unmatched', method: req.method });
+    if ((!status || status >= 500) && !known) captureError(err, { route: req.routeOptions?.url ?? 'unmatched', method: req.method });
     if (!reply.sent) {
       reply.code(status && status < 500 ? status : 500)
-        .send({ error: status && status < 500 ? err.message : 'Internal server error' });
+        .send({ error: status && status < 500 ? err.message : diskTrouble(err) ?? 'Internal server error' });
     }
   });
 }

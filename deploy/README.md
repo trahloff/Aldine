@@ -719,6 +719,24 @@ so a request to export or delete an account never has to go through you:
 Both take a browser session (access tokens are refused) and the delete
 accepts only a JSON body.
 
+## When the disk is full
+
+If neither the project files (`DATA_DIR`) nor the collab snapshots
+(`META_DIR/yjs`) can be written, because the volume is full or read-only, the
+app keeps the text people type in memory and tries to store it again: after 2,
+4 and 8 seconds, then every 16. The log says `could not store …` once per
+document and `… is stored again` when it worked. Everyone who has the file
+open sees **Not saved**; opening a project with such a file says that the file
+list could not be loaded.
+
+Make room, or make the folders writable again, **while the app keeps running**.
+Nothing else is needed: the text is stored within 16 seconds. Do not restart
+the app first. A stop makes one last try, and what still cannot be written is
+then only in the browser tabs that are open; they send it again after the
+start. As long as one of the two places can be written, the text is safe there
+and nobody sees **Not saved**; without the project files, typesetting and the
+file list still fail until they can be written.
+
 ## Scaling notes
 
 - **Scale vertically first** — a bigger box absorbs a lot of users before you
@@ -962,6 +980,7 @@ away in any release; none of them belongs in a production `.env`.
 | `GITEA_API_BASE` | Tests only: replaces `<instance>/api/v1` for every Gitea/Forgejo call and lets a pasted instance URL be http. Never set in production |
 | `GITHUB_API_BASE` (for an Enterprise Server use `GITHUB_URL` instead), `ZOTERO_API_BASE`, `OPENALEX_API_BASE`, `DOI_API_BASE`, `ARXIV_API_BASE`, `CROSSREF_API_BASE`, `DBLP_API_BASE`, `ORCID_API_BASE`, `ORCID_PUB_API_BASE` | Tests only: point that client at a mock server |
 | `ALDINE_AUTOCOMMIT_MS` | Quiet period after an edit before it is committed (default `20000`) |
+| `ALDINE_SAVE_RETRY_MS` | Pause before a document that could not be stored is tried again (default `2000`); it doubles with each failure, up to eight times this |
 | `ALDINE_AGENT_PRESENCE_TTL_MS` | How long Claude's presence in a document outlives its last write (default `60000`) |
 | `REMOTE_STATUS_TTL_MS` | How long one fetch of a remote serves every editor's ahead/behind status (default `30000`) |
 | `GIT_STALL_SECONDS` | How long a git host may send nothing before a fetch or clone counts as failed (default `30`); a push gets four times as long, for hooks that check it. It limits silence, not the whole transfer, so a large repository still works. A connection the host never answers ends after twice this |

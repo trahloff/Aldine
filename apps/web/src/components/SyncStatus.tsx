@@ -6,7 +6,8 @@ import { syncLabel, type SyncState } from '../editor/syncStatus';
 const CONNECTING_SHOWN_AFTER_MS = 400;
 
 /** Whether the open file's edits are on the server: quiet while they are,
- *  plain about it when the connection is gone. A read-only showcase has no
+ *  plain about it when the connection is gone or
+ *  the server's disk takes nothing. A read-only showcase has no
  *  edits to report on, only whether it has loaded. */
 export default function SyncStatus({ state, readOnly }: { state: SyncState; readOnly?: boolean }) {
   const { phase, text, title } = syncLabel(state);
@@ -17,7 +18,7 @@ export default function SyncStatus({ state, readOnly }: { state: SyncState; read
     return () => { clearTimeout(t); setSlowLoad(false); };
   }, [phase]);
   if (phase === 'connecting' && !slowLoad) return null;
-  if (readOnly && (phase === 'saved' || phase === 'saving')) return null;
+  if (readOnly && (phase === 'saved' || phase === 'saving' || phase === 'unstored')) return null;
   return (
     <span
       className={`sync-status sync-status--${phase}`}
@@ -27,7 +28,7 @@ export default function SyncStatus({ state, readOnly }: { state: SyncState; read
       data-state={phase}
       data-unsynced={state.unsynced ? 'true' : 'false'}
     >
-      {phase === 'offline' && <span className="dot dot--warn" aria-hidden="true" />}
+      {(phase === 'offline' || phase === 'unstored') && <span className="dot dot--warn" aria-hidden="true" />}
       {text}
     </span>
   );
