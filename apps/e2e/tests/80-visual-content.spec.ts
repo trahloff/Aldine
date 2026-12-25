@@ -410,7 +410,7 @@ test.describe('visual editor: tables, formulas and pastes (d-visual-content)', (
       await expect(page.getByTestId('pdf-status')).toContainText('Characters missing', { timeout: 120_000 });
       await expect(page.getByTestId('errors-panel')).toHaveAttribute('data-open', 'true');
       await expect(page.getByTestId('problem-warning').filter({ hasText: 'Missing character: There is no α' })).toBeVisible({ timeout: 120_000 });
-      await expect(page.getByTestId('problem-warning').filter({ hasText: 'Missing character' })).toContainText('The font has no “α”, so the PDF leaves it out (main.tex, line 3)');
+      await expect(page.getByTestId('problem-warning').filter({ hasText: 'Missing character' })).toContainText('The font has no “α”, so the PDF leaves it out. It stands in main.tex, line 3.');
     } finally {
       await cleanup(request, id);
     }

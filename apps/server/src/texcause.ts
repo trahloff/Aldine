@@ -5,8 +5,12 @@ import { documentFiles } from './wordcount.js';
  * What TeX's own words leave out, read from the sources: which of three
  * mistakes "Missing $ inserted" is about, where an argument that never ended
  * began, where a character stands that the font lacks, and text a bare % hides.
- * A hint is only as sure as the source makes it: where it does not decide, the
- * hint names the possibilities.
+ * A hint gives one instruction only where the source rules out the others;
+ * everywhere else it names the possibilities. Followed to the letter, a hint
+ * must never lead to a run without errors that prints something else than meant.
+ *
+ * This runs in the process that carries live editing, without a pause: each
+ * file is split once, and only the first rows of a kind are looked into.
  */
 
 /** A row as the compiler sends it, with clues that are not passed on. */
@@ -23,158 +27,335 @@ export type RawError = CompileError & {
 
 type Read = (path: string) => string | null;
 
-/** The line without its comment. */
-const code = (line: string) => line.replace(/^((?:[^\\%]|\\.)*)%.*$/, '$1');
+/** How many rows of a kind are looked up in the sources; the rest get the general hint. */
+const MAX_LOOKED_UP = 20;
+/** How much of a project is read for one run, in characters. */
+const MAX_READ = 6_000_000;
+/** A longer paragraph is none that a hint could point into. */
+const MAX_PARAGRAPH = 400;
+
 const blank = (line: string | undefined) => line === undefined || line.trim() === '';
 const places = (lines: number[]) => (lines.length === 1 ? `line ${lines[0]}` : `lines ${lines.length > 3 ? `${lines.slice(0, 3).join(', ')} and more` : `${lines.slice(0, -1).join(', ')} and ${lines.at(-1)}`}`);
 
+// ---- the sources ----
+
+/** What a document defines to print code: environments, and characters that work as \verb does. */
+interface Own { envs: Set<string>; short: string }
+
+interface Source {
+  lines: string[];
+  /** The lines without comments and text that is left out. */
+  code: string[];
+  /** The same, with blanks for code and addresses, whose signs mean nothing to TeX. */
+  markup: string[];
+  /** Whether the line is, in part at least, inside an environment for code. */
+  asIs: boolean[];
+}
+
+const AS_IS = ['verbatim', 'Verbatim', 'BVerbatim', 'LVerbatim', 'lstlisting', 'minted', 'alltt', 'tcblisting'];
+const LEFT_OUT = ['comment', 'filecontents'];
+const starred = (names: Iterable<string>) => [...names].flatMap((n) => [n, `${n}*`]);
+const NONE: Own = { envs: new Set(), short: '' };
+/** The most text one \verb or \url takes, so that a line full of open ones stays cheap. */
+const MAX_INLINE = 2000;
+
+export function ownCode(texts: string[]): Own {
+  const envs = new Set<string>();
+  let short = '';
+  for (const text of texts) {
+    for (const m of text.matchAll(/\\(?:lstnewenvironment|(?:Define|Custom|Recustom)VerbatimEnvironment|(?:re)?newtcblisting|(?:New|Declare|Renew)TCBListing)\s*(?:\[[^\]\n]*\]\s*)?\{([A-Za-z@]+)\*?\}/g)) envs.add(m[1]);
+    for (const m of text.matchAll(/\\newminted\s*(?:\[([^\]\n]+)\]\s*)?\{([^{}\n]+)\}/g)) envs.add(m[1] ?? `${m[2]}code`);
+    for (const m of text.matchAll(/\\(?:re)?newenvironment\s*\{([A-Za-z@]+)\*?\}[\s\S]{0,200}?\\(?:verbatim|Verbatim|VerbatimEnvironment|lstlisting|minted)\b/g)) envs.add(m[1]);
+    for (const m of text.matchAll(/\\(?:MakeShortVerb|DefineShortVerb|lstMakeShortInline)\*?\s*(?:\[[^\]\n]*\]\s*)?(?:\{\\?(.)\}|\\(.))/g)) short += m[1] ?? m[2];
+  }
+  return { envs, short };
+}
+
+const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const inClass = (s: string) => s.replace(/[\]\\^-]/g, '\\$&');
+
+/** Where the text ends that an inline command for code or an address takes, or -1. */
+function inlineEnd(line: string, name: string, from: number): number {
+  let p = from;
+  const near = line.slice(from, from + MAX_INLINE);
+  const option = /^\[[^\]]*\]/.exec(near);
+  if (option && name !== 'verb') p += option[0].length;
+  if (name === 'mintinline') { const lang = /^\{[^{}]*\}/.exec(line.slice(p, p + 100)); if (lang) p += lang[0].length; }
+  const by = line[p];
+  if (by === undefined || /[\sA-Za-z*]/.test(by)) return -1;
+  const rest = line.slice(p + 1, p + 1 + MAX_INLINE);
+  if (by !== '{' || name === 'verb') {
+    const end = name === 'href' ? -1 : rest.indexOf(by);
+    return end < 0 ? -1 : p + 1 + end + 1;
+  }
+  let depth = 1;
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === '\\') i++;
+    else if (rest[i] === '{') depth++;
+    else if (rest[i] === '}' && --depth === 0) return p + 1 + i + 1;
+  }
+  return -1;
+}
+
+function split(text: string, own: Own): Source {
+  const lines = text.split(/\r?\n/);
+  const code: string[] = [], markup: string[] = [], asIs: boolean[] = [];
+  const envs = new Set(starred([...AS_IS, ...LEFT_OUT, ...own.envs]));
+  const sign = new RegExp(`\\\\([A-Za-z]+)\\*?(?:\\{([A-Za-z@]+\\*?)\\})?|\\\\.|%${own.short ? `|[${inClass(own.short)}]` : ''}`, 'g');
+  let end: string | null = null, printed = true;
+  for (const line of lines) {
+    let at = 0, c = '', m = '', inside = false;
+    /** Takes the line up to `to`: as it is, or without its signs, or not at all. */
+    const take = (to: number, how: 'markup' | 'code' | 'nothing') => {
+      const part = line.slice(at, to), gap = how === 'markup' ? part : ' '.repeat(part.length);
+      c += how === 'nothing' ? gap : part;
+      m += gap;
+      at = to;
+    };
+    while (at < line.length || end) {
+      if (end) {
+        inside = true;
+        const stop = line.indexOf(end, at);
+        take(stop < 0 ? line.length : stop, printed ? 'code' : 'nothing');
+        if (stop < 0) break;
+        take(stop + end.length, 'markup');
+        end = null;
+        continue;
+      }
+      sign.lastIndex = at;
+      let comment = false;
+      for (let t = sign.exec(line); t; t = sign.exec(line)) {
+        if (t[0] === '%') { take(t.index, 'markup'); comment = true; break; }
+        if (t[1] === 'begin' && t[2] && envs.has(t[2])) {
+          take(t.index + t[0].length, 'markup');
+          end = `\\end{${t[2]}}`;
+          printed = !LEFT_OUT.includes(t[2].replace('*', ''));
+          break;
+        }
+        if (t[1] === 'iffalse' && blank(line.slice(0, t.index))) { take(t.index + t[0].length, 'markup'); end = '\\fi'; printed = false; break; }
+        const isShort = t[1] === undefined && t[0].length === 1;
+        const name = isShort ? 'verb' : t[1];
+        if (!name || !/^(?:verb|Verb|lstinline|mintinline|url|path|nolinkurl|href)$/.test(name)) continue;
+        const from = isShort ? t.index : t.index + 1 + name.length + (line[t.index + 1 + name.length] === '*' ? 1 : 0);
+        const to = inlineEnd(line, name, from);
+        if (to < 0) { sign.lastIndex = Math.max(from, t.index + 1); continue; }
+        take(from, 'markup');
+        take(to, 'code');
+        sign.lastIndex = to;
+      }
+      if (comment) break;
+      if (!end) take(line.length, 'markup');
+    }
+    code.push(c); markup.push(m); asIs.push(inside);
+  }
+  return { lines, code, markup, asIs };
+}
+
 // ---- Missing $ inserted ----
 
-export const MISSING_DOLLAR = 'A formula starts or ends where TeX did not expect it. Check three things here and just above: an _ in a name needs a backslash (\\_), a formula needs a $ at both ends, and a formula must not contain an empty line.';
+export const MISSING_DOLLAR = 'A formula starts or ends where TeX did not expect it. Check four things here and just above: an _ in a name needs a backslash (\\_), a dollar sign in an amount of money needs one too (\\$), a formula needs a $ at both ends, and a formula must not contain an empty line.';
 
 const DISPLAY = 'equation|displaymath|math|eqnarray|align|alignat|flalign|gather|multline';
+/** Environments that belong inside a formula. */
+const IN_FORMULA = 'array|[pbBvV]?matrix|smallmatrix|[dr]?cases|split|aligned|alignedat|gathered|multlined|subarray';
+/** What does not stand in a formula, so the one before it must have ended. */
+const NOT_IN_FORMULA = new RegExp(`\\\\begin\\{(?!(?:${IN_FORMULA})\\*?\\})|\\\\end\\{(?!(?:${IN_FORMULA})\\*?\\})|\\\\[[(]|\\$|\\\\(?:part|chapter|(?:sub)*section|(?:sub)?paragraph|item|caption|footnote|input|include|bibliography)\\b`);
+/** Two words in a row, or as much of a script without spaces: prose, which a formula prints as one word. */
+const PROSE = /\p{L}{2,}[ ,;]+\p{L}{2,}|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]{3,}/u;
+const wordsOnly = (line: string) => line.replace(/\\(?:inter)?(?:text\w*|mbox|label|tag|ref|eqref|operatorname|mathrm|cite)\*?\{[^{}]*\}/g, '=').replace(/\\[A-Za-z]+/g, '=');
 /** Commands that only work in a formula. */
 const MATH_ONLY = /^\\(?:alpha|beta|gamma|delta|(?:var)?epsilon|zeta|eta|(?:var)?theta|iota|kappa|lambda|mu|nu|xi|(?:var)?pi|(?:var)?rho|(?:var)?sigma|tau|upsilon|(?:var)?phi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Upsilon|Phi|Psi|Omega|leq?|geq?|neq?|approx|equiv|sim|simeq|propto|times|cdot|pm|mp|div|ast|circ|infty|partial|nabla|sum|prod|int|in|notin|subseteq?|cup|cap|forall|exists|(?:left|right|Left|Right|leftright)arrow|to|mapsto|ll|gg|langle|rangle|ell|hbar)$/;
 
-/** An unfinished formula in some lines: what opened it and where (0-based), or null. */
-function openFormula(lines: string[], from: number, to: number): { by: string; close: RegExp; at: number } | null {
-  let open: { by: string; close: RegExp; at: number } | null = null;
-  const token = new RegExp(`\\\\begin\\{(${DISPLAY})(\\*?)\\}|\\\\end\\{(?:${DISPLAY})\\*?\\}|\\\\[[\\]]|\\\\.`, 'g');
+/** An unfinished formula in some lines: what closes it and where it began (0-based), or null. */
+function openFormula(markup: string[], from: number, to: number): { by: string; at: number } | null {
+  let open: { by: string; at: number } | null = null;
+  const token = new RegExp(`\\\\begin\\{((?:${DISPLAY})\\*?)\\}|\\\\end\\{(?:${DISPLAY})\\*?\\}|\\\\.`, 'g');
   for (let i = from; i < to; i++) {
-    for (const m of code(lines[i]).matchAll(token)) {
-      if (m[1]) open = { by: `\\end{${m[1]}${m[2]}}`, close: new RegExp(`\\\\end\\{${m[1]}${m[2] ? '\\*' : ''}\\}`), at: i };
-      else if (m[0] === '\\[') open = { by: '\\]', close: /(?:^|[^\\])\\\]/, at: i };
-      else if (m[0] === '\\]' || m[0].startsWith('\\end')) open = null;
+    for (const m of markup[i].matchAll(token)) {
+      if (m[1]) open = { by: `\\end{${m[1]}}`, at: i };
+      else if (m[0] === '\\[' || m[0] === '\\(') open = { by: m[0] === '\\[' ? '\\]' : '\\)', at: i };
+      else if (m[0] === '\\]' || m[0] === '\\)' || m[0].startsWith('\\end')) open = null;
     }
   }
   return open;
 }
 
+/** The line (0-based) that ends the open formula, where all between can be part of it; else null. */
+function formulaGoesOn(markup: string[], open: { by: string; at: number }, gap: number): number | null {
+  for (let i = open.at; i < Math.min(markup.length, gap + 60); i++) {
+    const own = i > gap ? markup[i].indexOf(open.by) : -1;
+    let part = own < 0 ? markup[i] : markup[i].slice(0, own);
+    if (i === open.at) part = part.slice(part.search(/\\begin\{|\\[[(]/)).replace(/^\\(?:begin\{[^{}]*\}|.)/, '');
+    if ((i > gap && NOT_IN_FORMULA.test(part)) || PROSE.test(wordsOnly(part))) return null;
+    if (own >= 0) return i;
+  }
+  return null;
+}
+
 /** The $ and $$ signs in some lines, as 0-based line numbers. */
-function dollars(lines: string[], from: number, to: number): { single: number[]; double: number[] } {
+function dollars(markup: string[], from: number, to: number): { single: number[]; double: number[] } {
   const single: number[] = [], double: number[] = [];
   for (let i = from; i < to; i++) {
-    for (const m of code(lines[i]).matchAll(/\\.|\$\$?/g)) if (m[0] === '$') single.push(i); else if (m[0] === '$$') double.push(i);
+    for (const m of markup[i].matchAll(/\\.|\$\$?/g)) if (m[0] === '$') single.push(i); else if (m[0] === '$$') double.push(i);
   }
   return { single, double };
 }
 
+/** A $ before a number with words behind it: an amount of money rather than a formula. */
+function amount(markup: string[], from: number, to: number): string | null {
+  for (let i = from; i < to; i++) {
+    const m = /(?:^|[^\\$])(\$\d[\d.,]*)(?=\s+\p{L}{2}|\s*$|[;:)])/u.exec(markup[i]);
+    if (m) return m[1].replace(/[.,]$/, '');
+  }
+  return null;
+}
+
+/** Endings of file names. */
+const FILE_END = /^\.(?:csv|tsv|txt|tex|bib|sty|cls|dat|data|json|xml|ya?ml|xlsx?|ods|docx?|pdf|png|jpe?g|svg|eps|tiff?|py|ipynb|[rR]|m|jl|sh|c|cpp|h|js|ts|md|log|zip|gz|nc|h5|shp|geojson)\b/;
+
 interface Trouble { file: string; from: number; to: number; line: number }
 
-function missingDollar(e: RawError, text: string | null, earlier: Trouble[]): { hint: string; trouble?: Trouble } {
-  const lines = text?.split(/\r?\n/);
-  if (!lines || e.line == null || !e.near || !e.file || e.line > lines.length + 1) return { hint: MISSING_DOLLAR };
+function missingDollar(e: RawError, src: Source | null, earlier: Trouble[]): { hint: string; trouble?: Trouble } {
+  if (!src || e.line == null || !e.near || !e.file || e.line > src.lines.length + 1) return { hint: MISSING_DOLLAR };
+  const { lines, markup } = src;
   const at = e.line - 1;
-  const { before, after } = e.near;
+  const line = lines[at] ?? '';
+  const before = e.near.before.replace(/^\.\.\./, '').trim();
   // The file may have changed since TeX read it.
-  const tail = before.replace(/^\.\.\./, '').trim().slice(-20);
-  if (tail && !(lines[at] ?? '').includes(tail)) return { hint: MISSING_DOLLAR };
+  let stop = 0;
+  if (before) {
+    const read = [before, before.slice(-20)].find((t) => line.includes(t));
+    if (read === undefined) return { hint: MISSING_DOLLAR };
+    stop = line.indexOf(read) + read.length;
+  }
 
-  const atEnd = !tail && blank(lines[at]);
+  const atEnd = !before && blank(lines[at]);
   let from = at;
-  while (from > 0 && !blank(lines[from - 1]) && !/\\begin\{document\}/.test(code(lines[from - 1]))) from--;
+  while (from > 0 && at - from < MAX_PARAGRAPH && !blank(lines[from - 1]) && !/\\begin\{document\}/.test(markup[from - 1])) from--;
   let to = at;
-  while (to < lines.length && !blank(lines[to]) && !/\\end\{document\}/.test(code(lines[to]))) to++;
+  while (to < lines.length && to - at < MAX_PARAGRAPH && !blank(lines[to]) && !/\\end\{document\}/.test(markup[to])) to++;
   const trouble: Trouble = { file: e.file, from, to, line: e.line };
-  const after$ = (line: number) => ({ hint: `This follows from “Missing $ inserted” at line ${line}. Repair that one first.` });
+  if (at - from >= MAX_PARAGRAPH || to - at >= MAX_PARAGRAPH) return { hint: MISSING_DOLLAR, trouble };
   const before$ = earlier.find((t) => t.file === e.file && t.from <= at && t.to >= from);
 
-  const script = /([_^])$/.exec(tail)?.[1];
+  const script = /[_^]$/.exec(before)?.[0];
   const inBroken = before$ && before$.to > before$.line; // inside a formula that an empty line broke
-  if (before$ && (!script || (inBroken && at > before$.line - 1))) return after$(before$.line);
+  if (before$ && (!script || (inBroken && at > before$.line - 1))) {
+    return { hint: `This follows from “Missing $ inserted” at line ${before$.line}. Repair that one first.` };
+  }
 
-  const { single, double } = dollars(lines, from, to);
+  const { single, double } = dollars(markup, from, to);
+  const here = to <= from + 1 ? `line ${from + 1}` : `lines ${from + 1}–${to}`;
+  const money = amount(markup, from, to);
   if (atEnd) {
-    const open = openFormula(lines, from, at);
+    const open = openFormula(markup, from, at);
     if (open) {
-      let end = at;
-      while (end < lines.length && end < at + 60 && !open.close.test(code(lines[end]))) end++;
-      if (end < lines.length && end < at + 60) {
-        return { hint: `There is an empty line inside the formula that starts in line ${open.at + 1}. Delete the empty line.`, trouble: { ...trouble, to: end } };
+      const end = formulaGoesOn(markup, open, at);
+      if (end !== null) {
+        const gaps = lines.slice(at, end).filter(blank).length;
+        return { hint: `There is an empty line inside the formula that starts in line ${open.at + 1}. Delete ${gaps > 1 ? 'every empty line in it' : 'the empty line'}.`, trouble: { ...trouble, to: end } };
       }
-      return { hint: `The formula that starts in line ${open.at + 1} is still open at this empty line. Add ${open.by} where it ends, or delete the empty line if the formula goes on below.`, trouble };
+      return { hint: `The formula that starts in line ${open.at + 1} is still open at this empty line. If it ends above, add ${open.by} there. If it goes on below, delete the empty line.`, trouble };
     }
-    let next = at;
-    while (next < lines.length && blank(lines[next])) next++;
-    let nextEnd = next;
-    while (nextEnd < lines.length && !blank(lines[nextEnd])) nextEnd++;
-    const below = dollars(lines, next, nextEnd);
     const odd = double.length % 2 ? '$$' : single.length % 2 ? '$' : null;
     if (odd) {
+      let next = at;
+      while (next < lines.length && blank(lines[next])) next++;
+      let nextEnd = next;
+      while (nextEnd < lines.length && nextEnd - next < MAX_PARAGRAPH && !blank(lines[nextEnd])) nextEnd++;
+      const below = dollars(markup, next, nextEnd);
+      const goesOn = (odd === '$' ? below.single : below.double).length % 2 === 1;
       const signs = odd === '$' ? single : double;
-      const start = signs.length === 1 ? `The formula that starts in line ${signs[0] + 1}` : `One of the formulas in ${from + 1 === at ? `line ${at}` : `lines ${from + 1}–${at}`}`;
-      if ((odd === '$' ? below.single : below.double).length % 2) {
-        return { hint: `${start} has no closing ${odd} before this empty line. If it goes on below, delete the empty line. If it ends above, add the missing ${odd} there.`, trouble: { ...trouble, to: nextEnd } };
-      }
-      return { hint: `${start} lacks a ${odd}. Add the ${odd} where the formula ${signs.length === 1 ? 'ends' : 'starts or ends'}.`, trouble };
+      const what = signs.length === 1 ? `The ${odd} in line ${signs[0] + 1} has no partner before this empty line.` : `There is an odd number of ${odd} signs in ${here}.`;
+      const ways = [
+        signs.length === 1 ? `If a formula starts or ends there, add ${odd} at its other end.` : `If a formula lacks its ${odd}, add it.`,
+        ...(goesOn ? ['If the formula goes on below, delete the empty line.'] : []),
+        ...(odd === '$' ? [`If ${money ? `the $ in ${money}` : signs.length === 1 ? 'it' : 'one of them'} is a dollar sign, as in an amount of money, write \\$.`] : []),
+      ];
+      return { hint: `${what} ${ways.join(' ')}`, trouble: goesOn ? { ...trouble, to: nextEnd } : trouble };
     }
     return { hint: MISSING_DOLLAR, trouble };
   }
 
-  if (single.length % 2) {
-    return { hint: `A formula in this paragraph (${from + 1 === to ? `line ${to}` : `lines ${from + 1}–${to}`}) lacks its $: the paragraph has an odd number of $ signs. Add the missing one.`, trouble };
-  }
+  const also = [
+    ...(single.length % 2 ? [`There is an odd number of $ signs in ${here}: if the formula has a $ at one end already, add only the other.`] : []),
+    ...(money ? [`If the $ in ${money} is a dollar sign, write \\$ there.`] : []),
+  ].map((t) => ` ${t}`).join('');
   if (script) {
-    // \alpha_ is a formula; a_{…} may be either
-    const left = /(\\?)([A-Za-z0-9]+(?:\\?[_-][A-Za-z0-9]+)*)[_^]$/.exec(tail);
-    const right = /^(?:\{([^{}\s$]+)\}|(\\[A-Za-z]+)|([A-Za-z0-9]+(?:_[A-Za-z0-9]+)*))/.exec(after);
+    const left = /(\\?)([\p{L}\d]+(?:(?:\\_|[_-])[\p{L}\d]+)*)[_^]$/u.exec(line.slice(0, stop));
+    const right = /^(?:\{([^{}\s$]+)\}|(\\[A-Za-z]+)|([\p{L}\d]+(?:_[\p{L}\d]+)*))/u.exec(line.slice(stop));
     const char = script === '_' ? '\\_' : '\\^{}';
-    if (left && !left[1] && right?.[3] && /[A-Za-z]{2}[0-9]*$/.test(left[2]) && /^[A-Za-z]{2}/.test(right[3])) {
-      const fixed = `${left[2]}${char}${right[3].replace(/_/g, '\\_')}`;
-      return { hint: `“${left[2]}${script}${right[3]}” reads like a name. In text, a name needs a backslash before the ${script}: write ${fixed}.`, trouble };
-    }
     const low = right && (right[1] ?? right[2] ?? right[3]);
-    const formula = left && low && !/[_-]/.test(left[2]) ? `$${left[1]}${left[2]}${script}${low.length > 1 && !low.startsWith('\\') ? `{${low}}` : low}$` : null;
-    return { hint: `This ${script} stands outside a formula. If it belongs to a formula, put the whole formula in $…$${formula ? `, for example ${formula}` : ''}. If it belongs to a name, write ${char} instead of ${script}.`, trouble };
+    const formula = left && low && !/[_-]/.test(left[2]) ? `$${left[1]}${left[2]}${script}${[...low].length > 1 && !low.startsWith('\\') ? `{${low}}` : low}$` : null;
+    if (left && !left[1] && right?.[3] && /\p{L}{2}\d*$/u.test(left[2]) && /^\p{L}{2}/u.test(right[3])) {
+      const ending = FILE_END.exec(line.slice(stop + right[3].length))?.[0] ?? '';
+      const fixed = `${left[2].replace(/(\\?)_/g, '\\_')}${char}${right[3].replace(/_/g, '\\_')}${ending}`;
+      const name = `“${left[2].replace(/\\_/g, '_')}${script}${right[3]}${ending}”`;
+      // TeX takes no second _ in a formula either
+      if (ending || left[2].includes('_') || right[3].includes('_')) return { hint: `${name} is a name. In text, a name needs a backslash before the ${script}: write ${fixed}.${also}`, trouble };
+      return { hint: `${name} reads like a name. In text, a name needs a backslash before the ${script}: write ${fixed}. If it is a formula, write ${formula ?? 'it between two $ signs'} instead.${also}`, trouble };
+    }
+    return { hint: `This ${script} stands outside a formula. If it belongs to a formula, put the whole formula in $…$${formula ? `, for example ${formula}` : ''}. If it belongs to a name, write ${char} instead of ${script}.${also}`, trouble };
   }
-  const command = /\\[A-Za-z]+$/.exec(tail)?.[0];
-  if (command && MATH_ONLY.test(command)) return { hint: `${command} only works in a formula. Put the whole formula in $…$.`, trouble };
+  const command = /\\[A-Za-z]+$/.exec(before)?.[0];
+  if (command && MATH_ONLY.test(command)) return { hint: `${command} only works in a formula. Put the whole formula in $…$.${also}`, trouble };
+  if (single.length % 2) {
+    return { hint: `There is an odd number of $ signs in ${here}. If a formula lacks its $, add it. If ${money ? `the $ in ${money}` : 'one of them'} is a dollar sign, as in an amount of money, write \\$. If the text here has an _ in a name, write \\_.`, trouble };
+  }
   return { hint: MISSING_DOLLAR, trouble };
 }
 
 // ---- an argument that never ended ----
 
-const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+interface Opening { line: number; command: string | null; words: string; inner: boolean }
 
-/** The lines (1-based) where the text TeX prints for an open argument begins, brace included. */
-function openings(text: string, runaway: string): number[] {
+/** Where the text TeX prints for an open argument begins in a file, brace included. */
+function openings(src: Source, runaway: string): Opening[] {
   // Words up to the first command: TeX prints those with other spaces, and an empty line as \par.
   const words = runaway.replace(/^\{/, '').replace(/\\ETC\.$/, '').split('\\')[0].trim().split(/\s+/).filter(Boolean);
   // the last word may be cut
   if (words.length > 2) words.pop();
   if (words.join(' ').length < 6) return [];
-  const re = new RegExp(`\\{\\s*${words.map(escaped).join('(?:\\s|%[^\\n]*\\n)+')}`, 'g');
-  return [...text.matchAll(re)].map((m) => text.slice(0, m.index).split('\n').length);
+  const text = src.markup.join('\n');
+  const re = new RegExp(`\\{\\s*${words.map(escaped).join('\\s+')}`, 'g');
+  return [...text.matchAll(re)].map((m) => {
+    const behind = text.slice(m.index + 1, m.index + 1 + 5000).split(/\n[ \t]*\n/)[0];
+    return {
+      line: text.slice(0, m.index).split('\n').length,
+      command: /(\\[A-Za-z]+\*?)(?:\[[^\]\n]*\])?$/.exec(text.slice(Math.max(0, m.index - 200), m.index))?.[1] ?? null,
+      words: words.slice(0, 3).join(' '),
+      inner: /(?:^|[^\\])\{/.test(behind),
+    };
+  });
 }
 
 /** The lines (1-based) of the { that no } closes. */
-function unclosed(text: string): number[] {
+function unclosed(src: Source): number[] {
   const open: number[] = [];
-  text.split('\n').forEach((line, i) => {
-    for (const m of code(line).matchAll(/\\.|[{}]/g)) if (m[0] === '{') open.push(i + 1); else if (m[0] === '}') open.pop();
+  src.markup.forEach((line, i) => {
+    for (const m of line.matchAll(/\\.|[{}]/g)) if (m[0] === '{') open.push(i + 1); else if (m[0] === '}') open.pop();
   });
   return open;
 }
 
-function openArgument(e: RawError, read: Read, files: () => string[]): RawError {
+/** `sources` of the files the argument can have begun in. */
+function openArgument(e: RawError, source: (file: string) => Source | null, files: () => string[]): RawError {
   const noticed = e.file && e.line != null ? `${e.file}, line ${e.line}` : 'the end of the file';
-  const at = (file: string, line: number, sure: boolean): RawError => {
-    const source = (read(file) ?? '').split(/\r?\n/)[line - 1] ?? '';
-    const words = e.runaway?.replace(/^\{/, '').trim().split(/\s+/)[0] ?? '';
-    const command = [...source.matchAll(/(\\[A-Za-z]+\*?)(?:\[[^\]]*\])?\{\s*(\S*)/g)].filter((m) => !words || m[2].startsWith(words)).pop()?.[1];
+  const moved = (file: string, line: number) => ({ ...e, file, line, context: source(file)?.lines[line - 1]?.trim() || undefined });
+  const candidates = e.ended && source(e.ended) ? [e.ended] : files();
+  const found = e.runaway ? candidates.flatMap((file) => { const src = source(file); return src ? openings(src, e.runaway!).map((o) => ({ file, ...o })) : []; }) : [];
+  if (found.length === 1) {
+    const [o] = found;
     return {
-      ...e, file, line, context: source.trim() || undefined,
-      hint: sure
-        ? `The { ${command ? `after ${command} ` : ''}in this line is never closed. Add the missing } where its text ends. TeX only noticed at ${noticed}.`
-        : `Probably a { in this line is never closed: add the missing }. TeX only noticed at ${noticed}.`,
+      ...moved(o.file, o.line),
+      hint: `The { ${o.command ? `after ${o.command}` : `before “${o.words}”`} in this line is never closed. Add the missing } where its text ends.${o.inner ? ' If a } stands there already, another { inside the text lacks its own.' : ''} TeX only noticed at ${noticed}.`,
     };
-  };
-  const candidates = e.ended && read(e.ended) !== null ? [e.ended] : files();
-  const found = e.runaway ? candidates.flatMap((file) => openings(read(file) ?? '', e.runaway!).map((line) => ({ file, line }))) : [];
-  if (found.length === 1) return at(found[0].file, found[0].line, true);
+  }
+  // The row's place is only likely, which every reader of the message must see.
+  const guess = `${e.message} (probably opened here; TeX noticed at ${noticed})`;
   if (candidates.length === 1) {
-    const open = unclosed(read(candidates[0])!);
-    if (open.length === 1) return at(candidates[0], open[0], false);
+    const open = unclosed(source(candidates[0])!);
+    if (open.length === 1) return { ...moved(candidates[0], open[0]), message: guess, hint: `Probably a { in this line is never closed: add the missing } where its text ends. TeX only noticed at ${noticed}.` };
     return { ...e, hint: `A { is never closed, probably in ${candidates[0]}. Look for a missing } there.` };
   }
   return { ...e, hint: 'A { is never closed, probably in a file that is read just before this line. Look for a missing } there.' };
@@ -185,21 +366,45 @@ function openArgument(e: RawError, read: Read, files: () => string[]): RawError 
 /** Characters with nothing to see: a PDF without them has lost nothing. */
 const INVISIBLE = /^[\p{Cc}\p{Cf}\p{Zs}\p{Zl}\p{Zp}\u{FE00}-\u{FE0F}]*$/u;
 
-function missingCharacter(e: RawError, read: Read, document: () => string[], files: () => string[]): RawError {
-  const char = /There is no (\S+) \(U\+/.exec(e.message)?.[1];
+const lost = (message: string) => /There is no (\S+) \(U\+/.exec(message)?.[1];
+type Places = Map<string, Array<{ file: string; lines: number[] }>>;
+
+/** Where characters stand: in the files of the document, and those not found there in the others. */
+function placesOf(chars: Set<string>, source: (file: string) => Source | null, document: string[], files: () => string[]): Places {
+  const found: Places = new Map();
+  const look = (list: Iterable<string>, wanted: string[]) => {
+    if (!wanted.length) return;
+    const re = new RegExp(wanted.map(escaped).join('|'), 'gu');
+    for (const file of list) {
+      source(file)?.code.forEach((line, i) => {
+        for (const [char] of line.matchAll(re)) {
+          let at = found.get(char);
+          if (!at) found.set(char, at = []);
+          if (at.at(-1)?.file !== file) at.push({ file, lines: [] });
+          const { lines } = at.at(-1)!;
+          if (lines.length < 4 && lines.at(-1) !== i + 1) lines.push(i + 1);
+        }
+      });
+    }
+  };
+  look(document, [...chars]);
+  const rest = [...chars].filter((c) => !found.has(c));
+  if (rest.length) look(files().filter((f) => !document.includes(f)), rest);
+  return found;
+}
+
+function missingCharacter(e: RawError, where: Places): RawError {
+  const char = lost(e.message);
   if (!char) return { ...e, open: true, hint: 'The PDF leaves this character out. TeX does not say where it stands: look for a sign that is missing in the PDF.' };
   if (INVISIBLE.test(char)) return e;
-  const where = (list: string[]) => list.flatMap((file) => {
-    const lines = (read(file) ?? '').split('\n').flatMap((line, i) => (code(line).includes(char) ? [i + 1] : []));
-    return lines.length ? [{ file, lines }] : [];
-  });
-  const first = where([...new Set([...(e.read ? [e.read] : []), ...document()])]);
-  const found = first.length ? first : where(files());
+  const found = where.get(char) ?? [];
   const text = found.slice(0, 3).map((f) => `${f.file}, ${places(f.lines)}`).join('; ') + (found.length > 3 ? '; and other files' : '');
+  const one = found.length === 1 && found[0].lines.length === 1;
   return {
     ...e, open: true,
-    ...(found.length ? { file: found[0].file, line: found[0].lines[0] } : {}),
-    hint: `The font has no “${char}”, so the PDF leaves it out${text ? ` (${text})` : ''}. Write it as a LaTeX command, or choose a font that has it with \\setmainfont (fontspec).`,
+    // another font may have the character, so not each of its places is one where it is lost
+    ...(found.length ? { file: found[0].file, line: found[0].lines[0], ...(one ? {} : { message: `${e.message} (TeX names no line; this is the first of the places where it stands)` }) } : {}),
+    hint: `The font has no “${char}”, so the PDF leaves it out.${text ? ` It stands in ${text}.${one ? '' : ' Where another font is in use, it may be printed.'}` : ''} Write it as a LaTeX command, or choose a font that has it with \\setmainfont (fontspec).`,
   };
 }
 
@@ -209,31 +414,26 @@ function missingCharacter(e: RawError, read: Read, document: () => string[], fil
 const GOES_ON = /^ (?:of|in|to|and|or|from|for|with|at|by|on|than|more|less|higher|lower|larger|smaller|fewer|increase|decrease|reduction|were|was|are|had|have|did|confidence|CI)\b[ ,]/;
 /** What a number names rather than counts; a comment may follow it. */
 const NAMED = /(?:section|sections|table|tables|figure|figures|fig|figs|chapter|equation|eq|page|pages|line|lines|step|version|part|appendix|no|item|line)\.?[\s~]+$/i;
-const AS_IS = /\\begin\{(verbatim|Verbatim|lstlisting|minted|comment|alltt|filecontents)(\*?)\}/;
 const MAX_NOTES = 20;
 
 /** Text a bare % after a number hides, only where the sentence plainly goes on behind it. */
-export function hiddenByPercent(file: string, text: string): CompileError[] {
+export function hiddenByPercent(file: string, text: string, src: Source = split(text, ownCode([text]))): CompileError[] {
   const out: CompileError[] = [];
-  const lines = text.split(/\r?\n/);
-  let body = !lines.some((l) => /\\documentclass\b/.test(code(l)));
-  let skipTo: string | null = null;
+  const { lines, code, asIs } = src;
+  let body = !code.some((l) => /\\documentclass\b/.test(l));
   for (let i = 0; i < lines.length && out.length < MAX_NOTES; i++) {
     const line = lines[i];
-    if (skipTo) { if (line.includes(skipTo)) skipTo = null; continue; }
-    if (!body) { body = /\\begin\{document\}/.test(code(line)); continue; }
-    const seen = code(line);
-    const env = AS_IS.exec(seen);
-    if (env) { skipTo = `\\end{${env[1]}${env[2]}}`; continue; }
-    if (/^\s*\\iffalse\b/.test(seen)) { skipTo = '\\fi'; continue; }
-    if (/\\end\{document\}/.test(seen)) break;
-    if (seen.length === line.length || /\\(?:verb|url|href|path|nolinkurl|lstinline|mintinline)\b/.test(seen)) continue;
+    if (!body) { body = /\\begin\{document\}/.test(code[i]); continue; }
+    if (/\\end\{document\}/.test(code[i]) && !asIs[i]) break;
+    if (code[i].length === line.length || asIs[i]) continue;
+    const seen = code[i].slice(-400);
+    if (/\\(?:verb|url|href|path|nolinkurl|lstinline|mintinline)\b/.test(seen)) continue;
     const m = /(^|[\s~(\-–—])(\d{1,3}(?:[.,]\d+)?)$/.exec(seen);
-    const hidden = line.slice(seen.length + 1);
+    const hidden = line.slice(code[i].length + 1);
     if (!m || !GOES_ON.test(hidden)) continue;
     const lead = seen.slice(0, m.index + m[1].length);
     // running text: words before the number, on this line or the one above
-    const words = `${blank(lines[i - 1]) ? '' : code(lines[i - 1])} ${lead}`.replace(/\\[A-Za-z]+/g, ' ').match(/[A-Za-z]{2,}/g) ?? [];
+    const words = `${blank(lines[i - 1]) ? '' : code[i - 1].slice(-400)} ${lead}`.replace(/\\[A-Za-z]+/g, ' ').match(/[A-Za-z]{2,}/g) ?? [];
     if (words.length < 2 || NAMED.test(lead) || /[&=]/.test(lead)) continue;
     const rest = hidden.trim();
     out.push({
@@ -247,24 +447,56 @@ export function hiddenByPercent(file: string, text: string): CompileError[] {
 
 // ---- a run's rows ----
 
+/** A row without the clues, which are for this server alone. */
+const forClients = ({ near: _near, runaway: _runaway, ended: _ended, read: _read, ...rest }: RawError): CompileError => rest;
+/** The rows of a run whose sources are not looked at. */
+export const unexplained = (raw: RawError[]): CompileError[] => raw.map(forClients);
+
+/** The document's own packages and classes, which may define environments for code. */
+function ownPackages(rootFile: string, texts: string[]): string[] {
+  const dir = rootFile.includes('/') ? rootFile.slice(0, rootFile.lastIndexOf('/') + 1) : '';
+  return texts.flatMap((t) => [...t.matchAll(/\\(usepackage|RequirePackage|documentclass)\s*(?:\[[^\]]*\]\s*)?\{([^{}]+)\}/g)])
+    .flatMap((m) => m[2].split(',').map((n) => `${dir}${n.trim()}.${m[1] === 'documentclass' ? 'cls' : 'sty'}`)).filter((p) => !/\\|\.\./.test(p)).slice(0, 100);
+}
+
 /** The rows of a run with what the sources say about them; `files` lists the project's .tex and .bib files. */
 export function explain(raw: RawError[], rootFile: string, reader: Read, files: () => string[]): CompileError[] {
-  const cache = new Map<string, string | null>();
-  const read: Read = (p) => { if (!cache.has(p)) cache.set(p, reader(p)); return cache.get(p)!; };
-  let document: string[] | null = null;
-  const inDocument = () => (document ??= documentFiles(rootFile, read));
+  const texts = new Map<string, string | null>();
+  let left = MAX_READ;
+  const read: Read = (p) => {
+    if (!texts.has(p)) {
+      const text = left > 0 ? reader(p) : null;
+      texts.set(p, text !== null && text.length <= left ? text : null);
+      left -= text?.length ?? 0;
+    }
+    return texts.get(p)!;
+  };
+  const document = documentFiles(rootFile, read);
+  const docTexts = document.map((f) => read(f)!);
+  const own = ownCode([...docTexts, ...ownPackages(rootFile, docTexts).map((p) => read(p) ?? '')]);
+  const sources = new Map<string, Source | null>();
+  const source = (p: string) => {
+    if (!sources.has(p)) { const text = read(p); sources.set(p, text === null ? null : split(text, own)); }
+    return sources.get(p)!;
+  };
+
+  const isLost = (e: RawError) => e.type === 'warning' && e.message.startsWith('Missing character: ');
+  const lostOnes = raw.filter(isLost).slice(0, MAX_LOOKED_UP);
+  const chars = new Set(lostOnes.flatMap((e) => { const c = lost(e.message); return c && !INVISIBLE.test(c) ? [c] : []; }));
+  const where = chars.size ? placesOf(chars, source, [...new Set([...lostOnes.flatMap((e) => e.read ?? []), ...document])], files) : new Map();
+
   const troubles: Trouble[] = [];
-  const rows = raw.map((row): CompileError => {
-    let e = row;
+  let braces = 0, signs = 0;
+  const rows = raw.map((e): CompileError => {
     if (e.type === 'error' && /^Missing \$ inserted/.test(e.message)) {
-      const { hint, trouble } = missingDollar(e, e.file ? read(e.file) : null, troubles);
+      const { hint, trouble } = missingDollar(e, e.file && signs++ < MAX_LOOKED_UP ? source(e.file) : null, troubles);
       if (trouble) troubles.push(trouble);
-      e = { ...e, hint };
-    } else if (e.type === 'error' && /^File ended while scanning (?:use|text)/.test(e.message)) e = openArgument(e, read, files);
-    else if (e.type === 'warning' && e.message.startsWith('Missing character: ')) e = missingCharacter(e, read, inDocument, files);
-    const { near: _near, runaway: _runaway, ended: _ended, read: _read, ...rest } = e;
-    return rest;
+      return forClients({ ...e, hint });
+    }
+    // One is all there is as a rule: TeX reads to the end of the file for it.
+    if (e.type === 'error' && /^File ended while scanning (?:use|text)/.test(e.message) && braces++ < 3) return forClients(openArgument(e, source, files));
+    return forClients(isLost(e) ? missingCharacter(e, where) : e);
   });
-  for (const file of inDocument()) rows.push(...hiddenByPercent(file, read(file) ?? ''));
+  for (const file of document) if (/\d%/.test(read(file)!)) rows.push(...hiddenByPercent(file, read(file)!, source(file)!));
   return rows;
 }
