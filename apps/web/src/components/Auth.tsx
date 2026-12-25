@@ -98,16 +98,21 @@ export function GuestScope({ children }: { children: React.ReactNode }) {
   return away ? null : <>{children}</>;
 }
 
+type Me = Awaited<ReturnType<typeof api.me>>;
+/** The account with the addresses it holds: the server's rights can change with either. */
+const accountKey = (u: AuthUser) => JSON.stringify([u.id, u.email, !!u.emailPending, u.emails ?? []]);
+const rightsIn = (me: Me) => (me.user ? { id: me.user.id, of: accountKey(me.user), admin: !!me.admin, runner: me.runner === true } : null);
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [authEnabled, setAuthEnabled] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [admin, setAdmin] = useState(false);
+  /** What the server lets this account do, and the account it was asked for. */
+  const [rights, setRights] = useState<{ id: string; of: string; admin: boolean; runner: boolean } | null>(null);
   const [providers, setProviders] = useState<OAuthProviderInfo[]>([]);
   const [passwordAuth, setPasswordAuth] = useState(true);
   const [mcpEnabled, setMcpEnabled] = useState(false);
   const [mcpSync, setMcpSync] = useState(false);
-  const [runner, setRunner] = useState(false);
   const [tourOn, setTourOn] = useState(false);
   const [publicUrl, setPublicUrl] = useState<string | null>(null);
   const [sendsEmail, setSendsEmail] = useState(false);
@@ -132,12 +137,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAuthEnabled(me.authEnabled);
       setUser(me.user);
       setGuest(asGuest);
-      setAdmin(!!me.admin);
+      setRights(rightsIn(me));
       setProviders(me.providers || []);
       setPasswordAuth(me.passwordAuth !== false);
       setMcpEnabled(me.mcpEnabled === true);
       setMcpSync(me.mcpSync === true);
-      setRunner(me.runner === true);
       // a server from before the switch has the tour's offer on
       setTourOn(me.tour !== false);
       setPublicUrl(me.publicUrl || null);
@@ -147,12 +151,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       setAuthEnabled(false);
       setUser(null);
-      setAdmin(false);
+      setRights(null);
     }
     setLoading(false);
   };
 
   useEffect(() => { refresh(); }, []);
+
+  // Signing in and confirming an address answer with the account alone, not
+  // with what it may do here. The administrators' list goes by confirmed address.
+  const account = user && accountKey(user);
+  useEffect(() => {
+    if (!account) { setRights(null); return; }
+    if (rights?.of === account) return;
+    let live = true;
+    api.me().then((me) => { if (live && me.user?.id === user.id) setRights({ ...rightsIn(me)!, of: account }); }, () => { /* as for an account without extra rights, until the page is loaded again */ });
+    return () => { live = false; };
+  }, [account]); // eslint-disable-line react-hooks/exhaustive-deps
+  // never the rights of the account before, not even for one render
+  const mine = user && rights && rights.id === user.id ? rights : null;
 
   // The server confirms only for the account the link was sent for, so this
   // waits until someone is signed in. The link may be for the account's own
@@ -226,7 +243,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return signIn();
   }
 
-  return <Ctx.Provider value={{ loading, authEnabled, user, admin, providers, passwordAuth, mcpEnabled, mcpSync, runner, tourOn, publicUrl, sendsEmail, signupApproval, importMaxMb, emailNotice, clearEmailNotice: () => setEmailNotice(null), setUser, refresh, guest: user ? null : guest, setGuest }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ loading, authEnabled, user, admin: !!mine?.admin, providers, passwordAuth, mcpEnabled, mcpSync, runner: !!mine?.runner, tourOn, publicUrl, sendsEmail, signupApproval, importMaxMb, emailNotice, clearEmailNotice: () => setEmailNotice(null), setUser, refresh, guest: user ? null : guest, setGuest }}>{children}</Ctx.Provider>;
 }
 
 /** The share link token project `projectId`'s page came with, kept for
