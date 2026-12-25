@@ -5,13 +5,13 @@ import { isUtf8 } from 'node:buffer';
 import { IncomingMessage, MessageType, Server as HocuspocusServer } from '@hocuspocus/server';
 import type { Hocuspocus } from '@hocuspocus/server';
 import * as Y from 'yjs';
-import { BranchGoneError, assertUtf8, branchDir, readMeta } from './store.js';
+import { BranchGoneError, assertUtf8, branchDir, projectDeleted, readMeta } from './store.js';
 import { config } from './config.js';
 import { autosave, ensureWorktree, registerAttributedPaths, pendingAttributionKeys, commitAgentWriteHeld, AGENT_COMMIT_AUTHOR, onBranchReplaced, noteWriters, type Writer } from './gitops.js';
 import { NotUtf8Error, safeJoin, debouncePerKey, importPath, isHiddenPath } from './util.js';
 import { replaceFileDurable } from './durable.js';
 import { writeProjectFile } from './projectwrite.js';
-import { mergeCutOffSave, readSaveRecord, writeSaveRecord } from './unfinishedSaves.js';
+import { mergeBoth, mergeCutOffSave, readSaveRecord, writeSaveRecord } from './unfinishedSaves.js';
 import { beginRewrite, branchesSettled, outlivedRewrite, rewriting } from './rewriting.js';
 import { keepDocState, keptPaths, takeDocState } from './keptDocs.js';
 import { AUTH_ENABLED, TOKEN_PREFIX, onCredentialsEnded, userFromRequest, userFromToken } from './auth.js';
@@ -24,7 +24,7 @@ import { diffSpans } from './textdiff.js';
 import { charIds, locator, makeAnchor, type Anchor, type Locator } from './anchors.js';
 import { isVerifiedPath } from './refcheck.js';
 import { isMarksPath } from './presubmission-marks.js';
-import { NotStoredError } from './diskerror.js';
+import { NotStoredError, isDiskError, isVolumeFull } from './diskerror.js';
 import { captureError } from './observability.js';
 
 /**
@@ -490,7 +490,24 @@ function isSignalDoc(filePath: string): boolean {
  *  on the server at the next git command; one over '.' names the branch
  *  directory itself. */
 function isProjectFile(filePath: string): boolean {
-  return importPath(filePath) !== null && !isHiddenPath(filePath);
+  const norm = importPath(filePath);
+  return norm !== null && !isHiddenPath(filePath) && norm.split('/').every((s) => Buffer.byteLength(s) <= NAME_MAX);
+}
+/** Bytes a file system takes for one name. */
+const NAME_MAX = 255;
+
+/** Whether no file can be stored at `filePath` as the folder is now: it is a
+ *  folder itself, or a file is where one of its folders would be. */
+function noPlaceFor(dir: string, filePath: string): boolean {
+  let cur = dir;
+  const segs = importPath(filePath)!.split('/');
+  for (const [i, seg] of segs.entries()) {
+    cur = path.join(cur, seg);
+    const st = fs.statSync(cur, { throwIfNoEntry: false });
+    if (!st) return false;
+    if (st.isDirectory() === (i === segs.length - 1)) return true;
+  }
+  return false;
 }
 
 /**
@@ -601,7 +618,7 @@ export function recoverTyped(project?: string): void {
         const text = doc.getText(TEXT_KEY);
         if (file && !file.utf8) {
           Y.applyUpdate(doc, bytes.subarray(end + 1));
-          if (!snap || textIn(snap) !== text.toString()) keepBeside(at, text.toString());
+          if (!snap || textIn(snap) !== text.toString()) keepBeside(at, text.toString(), NOT_UTF8);
           deleteSnapshot(name);
           fs.rmSync(path.join(YJS_DIR, f), { force: true });
           continue;
@@ -688,21 +705,21 @@ function finishSave(name: string): void {
   const dir = branchDir(at.projectId, at.branch);
   if (!fs.existsSync(dir)) return; // a worktree comes back when its branch is opened
   unfinished.set(name, rec.states);
-  const abs = safeJoin(dir, at.filePath);
-  const now = readFileText(abs);
   const doc = new Y.Doc();
   try {
     Y.applyUpdate(doc, snap);
     const text = doc.getText(TEXT_KEY);
     const typed = text.toString();
-    if (now && !now.utf8) {
-      keepBeside(at, typed);
-      deleteSnapshot(name);
-      return;
-    }
+    const aside = (why: string) => { keepBeside(at, typed, why); deleteSnapshot(name); };
+    let abs: string;
+    try { abs = safeJoin(dir, at.filePath); } catch (err) { aside((err as Error).message); return; }
+    if (noPlaceFor(dir, at.filePath)) { aside('a file is where its folder was, or a folder where it was'); return; }
+    const torn = !!rec.torn && tornAt(abs) === rec.torn;
+    const now = torn ? rec.base && { raw: rec.base.toString('utf8'), utf8: true } : readFileText(abs);
+    if (now && !now.utf8) { aside(NOT_UTF8); return; }
     const base = docView(rec.base?.toString('utf8') ?? '');
     const theirs = now && docView(now.raw);
-    if (theirs?.text === typed) { forgetSave(name); return; }
+    if (theirs?.text === typed && !torn) { forgetSave(name); return; }
     const crlf = (theirs ?? base).crlf;
     if (now && now.raw !== rec.base?.toString('utf8')) {
       const merged = mergeCutOffSave(base.text, typed, theirs!.text);
@@ -712,7 +729,8 @@ function finishSave(name: string): void {
     // The file before the snapshot: killed in between, the record still
     // speaks for the snapshot, and the file is seen to have the typing.
     fs.mkdirSync(path.dirname(abs), { recursive: true });
-    writeProjectFile(abs, crlf ? withCrlf(text.toString()) : text.toString());
+    const out = crlf ? withCrlf(text.toString()) : text.toString();
+    writeProjectFile(abs, torn ? Buffer.from(out) : out);
     writeSnapshot(name, doc);
     lastSnapshot.delete(name); // kept for loaded documents only
     forgetSave(name);
@@ -809,7 +827,11 @@ function mergeRewritten(projectId: string, branch: string, changed: Set<string>,
     const registered = hocuspocus.documents.get(name) === doc;
     if (!changed.has(filePath) || (!registered && !unsaved.has(name))) continue;
     let file: ReturnType<typeof readFileText>;
-    try { file = readFileText(safeJoin(branchDir(projectId, branch), filePath)); }
+    try {
+      const abs = safeJoin(branchDir(projectId, branch), filePath);
+      if (isTorn(name, abs)) continue;
+      file = readFileText(abs);
+    }
     catch (err) {
       console.error(`[collab] could not read ${filePath} to merge it into its doc: ${(err as Error).message}`);
       continue;
@@ -819,7 +841,7 @@ function mergeRewritten(projectId: string, branch: string, changed: Set<string>,
     if (file && !file.utf8 && !notUtf8Docs.has(name)) {
       const now = text.toString();
       unsaved.delete(name);
-      turnedNotUtf8(name, doc, now === flushed ? null : diskText(name, now));
+      endNotUtf8(name, doc, now === flushed ? null : diskText(name, now));
       continue;
     }
     if (file?.utf8) nowUtf8(name);
@@ -835,11 +857,10 @@ function mergeRewritten(projectId: string, branch: string, changed: Set<string>,
     if (content !== flushed) applyAsEditTo(doc, state, flushed, content);
     lastWritten.set(name, sha1(diskText(name, content)));
     if (text.toString() !== content) unsaved.set(name, doc);
-    else writeSnapshot(name, doc);
+    else keepSnapshot(name, doc);
   }
   for (const [name, doc] of unsaved) {
-    // One that fails is kept and tried again; the others must not wait for it.
-    try { writeDocToDisk(name, doc); } catch (err) { if (!failing.has(name)) console.error(`[collab] could not store ${name}: ${(err as Error).message}`); }
+    storeOrRetry(name, doc);
     if (!hocuspocus.documents.has(name)) { lastWritten.delete(name); lastSnapshot.delete(name); crlfDocs.delete(name); docWriters.delete(name); }
   }
   if (!changed.size) return;
@@ -848,15 +869,23 @@ function mergeRewritten(projectId: string, branch: string, changed: Set<string>,
   markPathsChanged(projectId, branch, [...changed]);
 }
 
+/** Stores one of several documents. One that fails is kept and tried again;
+ *  the others must not wait for it. */
+function storeOrRetry(name: string, doc: Y.Doc): void {
+  try { writeDocToDisk(name, doc); } catch (err) { if (!failing.has(name)) console.error(`[collab] could not store ${name}: ${(err as Error).message}`); }
+}
+
+const NOT_UTF8 = 'it is no longer UTF-8';
+
 /**
- * The file of an open document was replaced by one that is not UTF-8. The
- * document ends: its text cannot be merged with bytes nobody can read, and an
- * editor connecting again gets the new file, read-only. `typed`: what the
- * document holds that no file has, kept beside it.
+ * An open document whose text cannot go into its file any more: the file was
+ * replaced by one that is not UTF-8, or a folder or a link is in its place.
+ * The document ends, and an editor connecting again gets what is there now.
+ * `typed`: what the document holds that no file has, kept beside it.
  */
-function turnedNotUtf8(name: string, doc: Y.Doc, typed: string | null): void {
+function endBeside(name: string, doc: Y.Doc, typed: string | null, why: string): void {
   const at = parseDocName(name)!;
-  if (typed !== null) keepBeside(at, typed); // first: when it cannot be written, the document has to stay
+  if (typed !== null) keepBeside(at, typed, why); // first: when it cannot be written, the document has to stay
   if (hocuspocus.documents.get(name) === doc) {
     dropDoc(name);
     takeDocState(at.projectId, at.branch, at.filePath); // of the text, not of what the file is now
@@ -865,15 +894,24 @@ function turnedNotUtf8(name: string, doc: Y.Doc, typed: string | null): void {
   ended.add(doc);
 }
 
-/** Text typed in a file whose bytes it cannot join: `<name>-unsaved-edits` beside it. */
-function keepBeside(at: NonNullable<ReturnType<typeof parseDocName>>, typed: string): void {
-  const ext = path.posix.extname(at.filePath);
-  const stem = at.filePath.slice(0, at.filePath.length - ext.length);
+/** endBeside for one of several documents: when it fails, the document is tried again like a failed save. */
+function endNotUtf8(name: string, doc: Y.Doc, typed: string | null): void {
+  try { endBeside(name, doc, typed, NOT_UTF8); } catch (err) { saveFailed(name, doc, err, { onDisk: false }); }
+}
+
+/** Text that cannot go into its file: `<name>-unsaved-edits` beside it, or in the nearest folder there is. */
+function keepBeside(at: NonNullable<ReturnType<typeof parseDocName>>, typed: string, why: string): void {
   const dir = branchDir(at.projectId, at.branch);
-  let rel = `${stem}-unsaved-edits${ext}`;
-  for (let i = 2; fs.existsSync(safeJoin(dir, rel)); i++) rel = `${stem}-unsaved-edits-${i}${ext}`;
+  let folder = path.posix.dirname(importPath(at.filePath)!);
+  while (folder !== '.' && !fs.lstatSync(path.join(dir, folder), { throwIfNoEntry: false })?.isDirectory()) folder = path.posix.dirname(folder);
+  const ext = path.posix.extname(at.filePath);
+  let stem = path.posix.basename(at.filePath, ext);
+  while (Buffer.byteLength(stem) > 200) stem = stem.slice(0, -1);
+  const named = (n: string) => path.posix.join(folder, `${stem}-unsaved-edits${n}${ext}`);
+  let rel = named('');
+  for (let i = 2; fs.existsSync(safeJoin(dir, rel)); i++) rel = named(`-${i}`);
   writeProjectFile(safeJoin(dir, rel), typed);
-  console.warn(`[collab] ${at.projectId} ${at.branch} ${at.filePath} is no longer UTF-8; what was typed in it is in ${rel}`);
+  console.warn(`[collab] ${at.projectId} ${at.branch} ${at.filePath}: ${why}; what was typed in it is in ${rel}`);
   markPathsChanged(at.projectId, at.branch, [rel]);
   bumpFilesSignal(at.projectId, at.branch);
   scheduleAutoCommit(`${at.projectId}::${at.branch}`);
@@ -887,11 +925,13 @@ function noteSave(name: string, abs: string, state: Uint8Array): { noted: boolea
   try {
     // Anything but a file is replaced as if nothing were there; reading a named pipe would never return.
     base = fileBytes(abs);
+    const t = torn.get(name);
+    const wasTorn = !!t && !!base && hashOf(base) === t.hash;
     // A save that failed left its own snapshot ahead of the file; until the
     // new one is in place, the record speaks for that one too.
     const states = [hashOf(state), ...(unfinished.get(name) ?? [])].slice(0, 4);
     fs.mkdirSync(YJS_DIR, { recursive: true });
-    writeSaveRecord(savePath(name), { name, states, base });
+    writeSaveRecord(savePath(name), { name, states, base: wasTorn ? t.was : base, ...(wasTorn ? { torn: t.hash } : {}) });
     unfinished.set(name, states);
     return { noted: true, base };
   } catch (err) {
@@ -900,35 +940,66 @@ function noteSave(name: string, abs: string, state: Uint8Array): { noted: boolea
   }
 }
 
+/** Files a failed write in place left in pieces: the bytes' sha1, and what the file held before. */
+const torn = new Map<string, { hash: string; was: Buffer | null }>();
+const tornAt = (abs: string): string | null => { const b = fileBytes(abs); return b && hashOf(b); };
+/** Whether the file is as our own failed write left it. */
+const isTorn = (name: string, abs: string): boolean => { const t = torn.get(name); return !!t && tornAt(abs) === t.hash; };
+
+/** After a failed write: whether the file is still what it was, and if not,
+ *  that this is no change anyone made. True also when a record says so. */
+function noteTorn(name: string, abs: string, before: Buffer | null | undefined): boolean {
+  if (before === undefined) return true; // the write was not reached
+  let left: Buffer | null;
+  try { left = fileBytes(abs); } catch { return false; }
+  const t = torn.get(name);
+  const known = !!t && !!before && hashOf(before) === t.hash;
+  if (!left || (before && left.equals(before))) {
+    if (!known) torn.delete(name);
+    else if (left) return true; // noteSave has recorded it
+    return !!left || !before;
+  }
+  torn.set(name, { hash: hashOf(left), was: known ? t.was : before });
+  try {
+    const rec = readSaveRecord(savePath(name));
+    if (!rec) return false;
+    writeSaveRecord(savePath(name), { ...rec, torn: hashOf(left) });
+    return true;
+  } catch { return false; }
+}
+
 /** The bytes of the file at `abs`; null when nothing, or anything but a file, is there. */
 function fileBytes(abs: string): Buffer | null {
   try { return fs.lstatSync(abs).isFile() ? fs.readFileSync(abs) : null; } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    const { code } = err as NodeJS.ErrnoException;
+    if (code === 'ENOENT' || code === 'ENOTDIR') return null;
     throw err;
   }
 }
 
 /**
- * Loaded documents whose last save failed. Hocuspocus does not try a failed
- * save again, and drops a document with its last connection when no save is
- * scheduled. So each is tried again here until it is stored, and one whose
- * text is nowhere on the disk counts as in use until then (`held`: a direct
- * connection is Hocuspocus's own way to say so).
+ * Loaded documents whose last save failed, in whole or in part. Hocuspocus
+ * does not try a failed save again, and drops a document with its last
+ * connection when no save is scheduled. So each is tried again here until all
+ * of it is stored. One that the disk could not give back as it is counts as in
+ * use until then (`held`: a direct connection is Hocuspocus's own way to say
+ * so): the text is nowhere, the file is in pieces, or the snapshot is behind,
+ * and then a tab that connects again would bring the text in a second time.
  */
 interface FailedSave {
   doc: LiveDoc;
   tries: number;
-  timer: NodeJS.Timeout;
+  timer: NodeJS.Timeout | undefined;
   held: boolean;
-  /** Since when the text is nowhere on the disk; null while snapshot and record have it. */
+  /** Since when the text is nowhere on the disk; null while the file, or snapshot and record, have it. */
   lostSince: number | null;
+  /** Since when no tab has had it open. */
+  aloneSince: number | null;
   /** The open tabs know. */
   warned: boolean;
   /** What the file held when it was last in step with the document, for the
    *  merge with a change made to it meanwhile. Without `state`, only the text is known. */
   base: { text: string; state?: Uint8Array } | null;
-  /** The file as our own failed write left it, where it had to be written in place. */
-  damaged?: string;
 }
 type LiveDoc = Y.Doc & { name: string; addDirectConnection(): unknown; removeDirectConnection(): unknown; getConnectionsCount(): number; broadcastStateless(payload: string): void };
 const failing = new Map<string, FailedSave>();
@@ -937,6 +1008,9 @@ const failing = new Map<string, FailedSave>();
  *  before, up to SAVE_RETRY_MAX_MS. Overridable for tests. */
 const SAVE_RETRY_MS = Number(process.env.ALDINE_SAVE_RETRY_MS || '') || 2000;
 const SAVE_RETRY_MAX_MS = SAVE_RETRY_MS * 8;
+/** How long a document nobody has open may hold up its branch because its own
+ *  file refuses it, on a disk that takes others: two minutes. */
+const ALONE_MAX_MS = SAVE_RETRY_MS * 60;
 
 /** Once per outage and document is enough: the log may be on the disk that is full. */
 const alreadyLogged = (name: string): boolean => (failing.get(name)?.tries ?? 0) > 1;
@@ -948,8 +1022,13 @@ const storedMessage = (stored: boolean) => JSON.stringify({ type: 'aldine-stored
 /** Documents in Hocuspocus's own save, which unloads them after it. */
 const storing = new Set<string>();
 
+/** Connections to a document, tabs and the server's own alike, without the one that only holds it. */
+const usersOf = (name: string, doc: { getConnectionsCount(): number }): number => doc.getConnectionsCount() - (failing.get(name)?.held ? 1 : 0);
+
 /** Documents kept in memory only because they could not be stored. */
 export const heldDocs = (): number => [...failing.values()].filter((f) => f.held).length;
+/** Documents whose text is nowhere on the disk. */
+export const unstoredDocs = (): number => [...failing.values()].filter((f) => f.lostSince !== null).length;
 
 /** A file's text as `lastWritten` counts it. */
 function fileHash(bytes: Buffer): string {
@@ -957,54 +1036,109 @@ function fileHash(bytes: Buffer): string {
   return sha1(view.crlf ? withCrlf(view.text) : view.text);
 }
 
-function saveFailed(name: string, doc: Y.Doc, abs: string | null, err: unknown, kept: boolean, before: Buffer | null | undefined): void {
-  if (hocuspocus.documents.get(name) !== doc) return;
-  const stored = lastWritten.get(name);
+function tryAgain(name: string, f: FailedSave, ms: number): void {
+  clearTimeout(f.timer);
+  f.timer = setTimeout(() => retrySave(name, f), ms);
+  f.timer.unref?.();
+}
+
+function failedSave(name: string, doc: Y.Doc, err: unknown, base: () => FailedSave['base']): FailedSave {
   let f = failing.get(name);
   if (!f) {
-    let base: FailedSave['base'] = stored === undefined ? null : savedText(name, stored);
-    if (!base && before !== undefined && (before === null || fileHash(before) === stored)) base = { text: before ? docView(before.toString('utf8')).text : '' };
-    f = { doc: doc as LiveDoc, tries: 0, timer: undefined as never, held: false, lostSince: null, warned: false, base };
+    f = { doc: doc as LiveDoc, tries: 0, timer: undefined, held: false, lostSince: null, aloneSince: null, warned: false, base: base() };
     failing.set(name, f);
-    console.error(`[collab] could not store ${name}, trying again until it works: ${(err as Error).message}`);
-    captureError(err);
+    if (err) captureError(err);
   }
-  const had = before && fileHash(before);
-  if (abs && had && (had === stored || had === f.damaged)) {
-    try {
-      const left = fileBytes(abs);
-      const hash = left && fileHash(left);
-      if (hash && hash !== stored) f.damaged = hash;
-    } catch { /* unreadable: looked at again before the next write */ }
-  }
-  if (kept) stopHolding(f);
-  else {
-    f.lostSince ??= Date.now();
-    if (!f.held) { f.held = true; f.doc.addDirectConnection(); }
-    // Not for a hiccup: only when a later try has failed too.
-    if (!f.warned && Date.now() - f.lostSince >= SAVE_RETRY_MS / 2) {
-      f.warned = true;
-      f.doc.broadcastStateless(storedMessage(false));
-    }
-  }
-  clearTimeout(f.timer);
-  f.timer = setTimeout(() => retrySave(name, f), Math.min(SAVE_RETRY_MAX_MS, SAVE_RETRY_MS * 2 ** f.tries));
-  f.timer.unref?.();
+  tryAgain(name, f, Math.min(SAVE_RETRY_MAX_MS, SAVE_RETRY_MS * 2 ** f.tries));
   f.tries++;
+  return f;
+}
+
+function holdDoc(f: FailedSave): void {
+  if (!f.held) { f.held = true; f.doc.addDirectConnection(); }
+}
+
+/** `onDisk`: snapshot and record have the text, so the next start would finish
+ *  the save. `whole`: the file is not in pieces. `before`: its bytes ahead of the save. */
+function saveFailed(name: string, doc: Y.Doc, err: unknown, o: { onDisk: boolean; whole?: boolean; before?: Buffer | null }): void {
+  if (hocuspocus.documents.get(name) !== doc) return;
+  if (!failing.has(name)) console.error(`[collab] could not store ${name}, trying again until it works: ${(err as Error).message}`);
+  const f = failedSave(name, doc, err, () => {
+    const stored = lastWritten.get(name);
+    const { before } = o;
+    return (stored === undefined ? null : savedText(name, stored))
+      ?? (before !== undefined && (before === null || fileHash(before) === stored) ? { text: before ? docView(before.toString('utf8')).text : '' } : null);
+  });
+  if (o.onDisk) {
+    textSafe(f);
+    if (o.whole === false) holdDoc(f); else letGo(f);
+    return;
+  }
+  f.lostSince ??= Date.now();
+  holdDoc(f);
+  // Not for a hiccup: only when a later try has failed too.
+  if (!f.warned && Date.now() - f.lostSince >= SAVE_RETRY_MS / 2) {
+    f.warned = true;
+    f.doc.broadcastStateless(storedMessage(false));
+  }
+}
+
+/** The file has the text, the snapshot could not follow. No tab is told: nothing is unsaved. */
+function snapshotBehind(name: string, doc: Y.Doc): void {
+  if (hocuspocus.documents.get(name) !== doc) return;
+  const f = failedSave(name, doc, null, () => null);
+  f.base = { state: Y.encodeStateAsUpdate(doc), text: doc.getText(TEXT_KEY).toString() };
+  // Without one, the next start gives the document a new beginning, and a tab
+  // from before is told so. With the old one it would be let in, and what the
+  // snapshot lacks would be in the text twice.
+  lastSnapshot.delete(name);
+  try { fs.rmSync(snapPath(name), { force: true }); } catch { /* read-only: deploy/README.md says what that means */ }
+  textSafe(f);
+  holdDoc(f);
+}
+
+/** The snapshot of a loaded document whose file has its text already. */
+function keepSnapshot(name: string, doc: Y.Doc): void {
+  if (!writeSnapshot(name, doc)) snapshotBehind(name, doc);
 }
 
 function retrySave(name: string, f: FailedSave): void {
   if (failing.get(name) !== f) return;
-  if (hocuspocus.documents.get(name) !== f.doc) { forgetFailure(name); return; }
-  try { writeDocToDisk(name, f.doc); } catch { return; /* saveFailed set the next try */ }
+  const { doc } = f;
+  if (hocuspocus.documents.get(name) !== doc) { forgetFailure(name); return; }
+  const at = parseDocName(name)!;
+  if (projectDeleted(at.projectId)) { endDoc(name, doc); return; }
+  f.timer = undefined;
+  try { writeDocToDisk(name, doc); } catch (err) {
+    if (failing.get(name) !== f) return;
+    if (usersOf(name, doc)) f.aloneSince = null; else f.aloneSince ??= Date.now();
+    if (!fs.existsSync(branchDir(at.projectId, at.branch))) {
+      void deletedElsewhere(at).then((gone) => { if (gone && failing.get(name) === f) endDoc(name, doc); });
+    } else if (f.held && f.aloneSince !== null && Date.now() - f.aloneSince >= ALONE_MAX_MS && !isVolumeFull(err)) {
+      try { endBeside(name, doc, diskText(name, doc.getText(TEXT_KEY).toString()), `it could not be written (${(err as Error).message})`); } catch { /* the disk takes no other file either */ }
+    }
+    return;
+  }
   // Not tried: git is rewriting the branch.
-  if (failing.get(name) === f) { f.timer = setTimeout(() => retrySave(name, f), SAVE_RETRY_MS); f.timer.unref?.(); }
+  if (failing.get(name) === f && !f.timer) tryAgain(name, f, SAVE_RETRY_MS);
 }
 
-/** The text is on the disk: its tabs hear so, and it is unloaded as usual. */
-function stopHolding(f: FailedSave): void {
+/** Whether a project or branch whose folder is missing was deleted, by another
+ *  server or behind this one. Only the store and git can say so. */
+async function deletedElsewhere(at: { projectId: string; branch: string }): Promise<boolean> {
+  try { await readMeta(at.projectId); } catch (err) { return (err as Error).message === 'project not found'; }
+  if (at.branch === 'main' || !fs.existsSync(branchDir(at.projectId, 'main'))) return false; // the volume is away
+  try { await ensureWorktree(at.projectId, at.branch); return false; } catch (err) { return err instanceof BranchGoneError; }
+}
+
+/** The text is on the disk: its tabs hear so. */
+function textSafe(f: FailedSave): void {
   f.lostSince = null;
   if (f.warned) { f.warned = false; f.doc.broadcastStateless(storedMessage(true)); }
+}
+
+/** The disk can give the document back as it is: it is unloaded as usual. */
+function letGo(f: FailedSave): void {
   if (!f.held) return;
   f.held = false;
   f.doc.removeDirectConnection();
@@ -1023,7 +1157,8 @@ function saveDone(name: string): void {
   const f = failing.get(name);
   if (!f) return;
   forgetFailure(name);
-  stopHolding(f);
+  textSafe(f);
+  letGo(f);
   console.log(`[collab] ${name} is stored again`);
 }
 
@@ -1041,27 +1176,42 @@ function forgetFailure(name: string): void {
  * refreshBranchDocsFromDisk, instead of being overwritten. Throws when the
  * file cannot be read.
  */
-function takeOutsideChange(name: string, at: NonNullable<ReturnType<typeof parseDocName>>, doc: Y.Doc, abs: string, f: FailedSave): void {
-  const bytes = fileBytes(abs);
+function takeOutsideChange(name: string, at: NonNullable<ReturnType<typeof parseDocName>>, doc: Y.Doc, abs: string): void {
+  const t = torn.get(name);
+  let bytes = fileBytes(abs);
+  if (t && bytes && hashOf(bytes) === t.hash) bytes = t.was;
   if (!bytes || !isUtf8(bytes)) return; // gone: the typing brings it back. Not text: writeProjectFile refuses.
   const now = fileHash(bytes);
-  if (now === lastWritten.get(name) || now === f.damaged) return;
-  const { text: theirs } = docView(bytes.toString('utf8'));
-  const text = doc.getText(TEXT_KEY);
-  const typed = text.toString();
-  if (theirs !== typed) {
-    if (f.base?.state) f.base = { state: applyAsEditTo(doc, f.base.state, f.base.text, theirs), text: theirs };
-    else {
-      if (!f.base) keepBeside(at, diskText(name, typed));
-      const merged = f.base ? mergeCutOffSave(f.base.text, typed, theirs) ?? theirs : theirs;
-      doc.transact(() => { applyTextDiff(text, typed, merged); });
-      f.base = { text: theirs };
-    }
-  }
+  if (now === lastWritten.get(name)) return;
+  mergeOutside(name, at, doc, docView(bytes.toString('utf8')).text, false);
   adoptLineEndings(name, bytes.toString('utf8'));
   lastWritten.set(name, now);
-  f.damaged = undefined;
   markPathsChanged(at.projectId, at.branch, [at.filePath]);
+}
+
+/** Brings `theirs`, what something else made of the file, into a document that
+ *  holds text the file never had. Where nobody knows any more what the two
+ *  have in common, the document takes the file's text and the typed one is
+ *  kept beside it; throws, with nothing changed, when that cannot be done. */
+function mergeOutside(name: string, at: NonNullable<ReturnType<typeof parseDocName>>, doc: Y.Doc, theirs: string, agent: boolean): void {
+  const text = doc.getText(TEXT_KEY);
+  const typed = text.toString();
+  if (theirs === typed) return;
+  const f = failing.get(name);
+  const stored = lastWritten.get(name);
+  const base = (stored === undefined ? null : savedText(name, stored)) ?? f?.base ?? null;
+  if (base?.state) {
+    const state = applyAsEditTo(doc, base.state, base.text, theirs, agent);
+    if (f) f.base = { state, text: theirs };
+    return;
+  }
+  if (!base) keepBeside(at, diskText(name, typed), 'something else changed it while it held text that was not saved');
+  const merged = base ? mergeBoth(base.text, typed, theirs) : theirs;
+  doc.transact(() => {
+    const spans = applyTextDiff(text, typed, merged);
+    if (agent) markAgentSpans(doc, spans);
+  }, agent ? AGENT_ORIGIN : undefined);
+  if (f) f.base = { text: theirs };
 }
 
 /** Stores a document: its snapshot and its file. Throws when the file could
@@ -1075,50 +1225,66 @@ export function writeDocToDisk(name: string, document: Y.Doc): void {
   if (!at || tombstoned.has(name) || isSignalDoc(at.filePath) || !isProjectFile(at.filePath)) { docWriters.delete(name); return; }
   const { projectId, branch, filePath } = at;
   const dir = branchDir(projectId, branch);
-  if (!fs.existsSync(dir)) { docWriters.delete(name); saveDone(name); return; } // branch was deleted while doc loaded
-  let abs: string | null = null;
-  let kept = false;
+  if (projectDeleted(projectId)) { docWriters.delete(name); return; } // retrySave ends a held one
+  let onDisk = false;
   let before: Buffer | null | undefined;
+  let abs: string | null = null;
+  let snapped = false;
   try {
+    // A folder that is not there was not deleted: a deleted branch ends its
+    // documents (onBranchReplaced). Its volume may be away.
+    fs.statSync(dir);
     abs = safeJoin(dir, filePath);
-    const failed = failing.get(name);
-    if (failed) takeOutsideChange(name, at, document, abs, failed);
+    const wasTorn = isTorn(name, abs);
+    if (failing.has(name) || wasTorn) takeOutsideChange(name, at, document, abs);
     const text = diskText(name, document.getText(TEXT_KEY).toString());
     const state = Y.encodeStateAsUpdate(document);
     // Skip the .tex write when the content is identical to what's on disk (keeps
     // latexmk incremental builds effective) — compared in memory, no disk read.
     const hash = sha1(text);
-    const skip = lastWritten.get(name) === hash && failed?.damaged === undefined;
+    const skip = lastWritten.get(name) === hash && !wasTorn;
     let noted = false;
     if (!skip) ({ noted, base: before } = noteSave(name, abs, state));
     // Keep the collab snapshot in step with the live doc on every store (small,
     // and independent of the .tex-write skip so reconnect identity is
     // always current even when the rendered text didn't change).
-    const snapped = writeSnapshot(name, document, state);
+    snapped = writeSnapshot(name, document, state);
     if (skip) {
       docWriters.delete(name);
       if (unfinished.has(name)) forgetSave(name);
-      saveDone(name);
+      if (snapped) saveDone(name); else snapshotBehind(name, document);
       return;
     }
     // With both in place the next start finishes the save, whatever becomes of the file.
-    kept = noted && snapped;
+    onDisk = noted && snapped;
     fs.mkdirSync(path.dirname(abs), { recursive: true });
-    try { writeProjectFile(abs, text); } catch (err) {
+    try { writeProjectFile(abs, wasTorn ? Buffer.from(text) : text); } catch (err) {
       if (!(err instanceof NotUtf8Error)) throw err;
-      turnedNotUtf8(name, document, text); // replaced behind the document
+      onDisk = false;
+      endBeside(name, document, text, NOT_UTF8); // replaced behind the document
       forgetSave(name);
       return;
     }
+    torn.delete(name);
     forgetSave(name);
     lastWritten.set(name, hash);
   } catch (err) {
-    saveFailed(name, document, abs, err, kept, before);
-    throw err;
+    let why = err;
+    // Trying again would never help, and would hold up the whole branch.
+    if (!isDiskError(err)) {
+      try {
+        endBeside(name, document, diskText(name, document.getText(TEXT_KEY).toString()), (err as Error).message);
+        docWriters.delete(name);
+        return;
+      } catch (e) { why = e; }
+    }
+    const whole = !abs || noteTorn(name, abs, before);
+    saveFailed(name, document, why, { onDisk: onDisk && whole, whole: !torn.has(name), before });
+    throw why;
   }
   const typed = docWriters.get(name);
   docWriters.delete(name);
-  saveDone(name);
+  if (snapped) saveDone(name); else snapshotBehind(name, document);
   for (const w of typed?.values() ?? []) noteWriters(projectId, branch, [filePath], w);
   markPathsChanged(projectId, branch, [filePath]);
   scheduleAutoCommit(`${projectId}::${branch}`);
@@ -1284,6 +1450,7 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
     while (rewriting(projectId)) await branchesSettled(projectId);
     if (!fs.existsSync(branchDir(projectId, branch))) throw new DocEnded('branch-gone'); // removed while this waited
     const abs = safeJoin(branchDir(projectId, branch), filePath); // no document for a path safeJoin refuses
+    if (noPlaceFor(branchDir(projectId, branch), filePath)) throw new Error(`invalid document name: ${documentName}`);
     // Absent is a new file (or one git deleted while the doc was unloaded):
     // empty. An unreadable file refuses the load instead.
     let ahead = false;
@@ -1291,11 +1458,13 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
       // The file cannot be written now. The snapshot is what was typed, and
       // the next save tries again; but not over a change it does not know.
       const rec = readSaveRecord(savePath(documentName));
-      ahead = !!rec && (readIfPresent(abs) ?? '') === (rec.base?.toString('utf8') ?? '');
+      if (rec?.torn && tornAt(abs) === rec.torn) torn.set(documentName, { hash: rec.torn, was: rec.base });
+      ahead = !!rec && (torn.has(documentName) || (readIfPresent(abs) ?? '') === (rec.base?.toString('utf8') ?? ''));
       if (!ahead) throw err;
       console.error(`[collab] ${documentName}: could not finish a save that was cut off: ${(err as Error).message}`);
     }
-    const file = readFileText(abs);
+    const was = torn.get(documentName);
+    const file = was ? { raw: was.was?.toString('utf8') ?? '', utf8: true } : readFileText(abs);
     const raw = file?.raw ?? '';
     if (file && !file.utf8) notUtf8Docs.add(documentName);
     else notUtf8Docs.delete(documentName);
@@ -1310,19 +1479,20 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
     // Fall back to a plain-text seed only when there's no snapshot or the file
     // changed out-of-band on disk (git pull/merge/revert), where disk wins.
     const snap = readSnapshot(documentName);
+    let behind = false;
     let loaded = false;
     if (snap) {
       try {
         Y.applyUpdate(document, snap);
         loaded = true;
-        if (!document.store.clients.size) { beginLate(document); writeSnapshot(documentName, document); }
+        if (!document.store.clients.size) { beginLate(document); behind = !writeSnapshot(documentName, document); }
         const held = text.toString();
         if (held !== content && !ahead) {
           document.transact(() => {
             if (held.replace(/\r\n?/g, '\n') === content) dropCarriageReturns(text, held);
             else applyTextDiff(text, held, content);
           });
-          writeSnapshot(documentName, document);
+          behind = !writeSnapshot(documentName, document);
         }
       } catch {
         try { document.transact(() => text.delete(0, text.length)); } catch { /* start clean */ }
@@ -1333,13 +1503,15 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
       // an empty document needs a beginning of its own too (otherDocument)
       text.insert(0, content || ' ');
       if (!content) text.delete(0, 1);
-      writeSnapshot(documentName, document); // establish a snapshot for future reconnects
+      behind = !writeSnapshot(documentName, document); // establish a snapshot for future reconnects
     }
     // Track lastWritten against disk so the first store of an unchanged doc
     // skips the .tex rewrite (no latexmk churn) — a file with mixed line
     // endings included, which is left as it is until someone edits it.
     lastWritten.set(documentName, sha1(diskText(documentName, content)));
     seeded.add(document);
+    if (ahead) failedSave(documentName, document, null, () => ({ text: content }));
+    if (behind) snapshotBehind(documentName, document);
     return document;
   },
   // A sole viewer's reload unloads the doc (unloadImmediately) and with it the
@@ -1394,6 +1566,7 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
     agentAllows.delete(documentName);
     lastWritten.delete(documentName);
     lastSnapshot.delete(documentName);
+    torn.delete(documentName);
     crlfDocs.delete(documentName);
     notUtf8Docs.delete(documentName);
     docWriters.delete(documentName);
@@ -1464,14 +1637,22 @@ onBranchReplaced((projectId, branch, files) => {
     crlfDocs.delete(name);
     deleteSnapshot(name);
     const doc = hocuspocus.documents.get(name);
-    if (!doc) continue;
-    ended.add(doc);
-    forgetFailure(name);
-    try { hocuspocus.closeConnections(name); } catch { /* no connections */ }
-    hocuspocus.documents.delete(name);
-    try { doc.destroy(); } catch { /* noop */ }
+    if (doc) endDoc(name, doc);
   }
 });
+
+/** The document of a deleted branch or project ends without being stored. */
+function endDoc(name: string, doc: Y.Doc): void {
+  ended.add(doc);
+  forgetFailure(name);
+  torn.delete(name);
+  lastWritten.delete(name);
+  crlfDocs.delete(name);
+  deleteSnapshot(name);
+  try { hocuspocus.closeConnections(name); } catch { /* no connections */ }
+  hocuspocus.documents.delete(name);
+  try { doc.destroy(); } catch { /* noop */ }
+}
 
 /** A dropped doc's state, kept on disk (keptDocs.ts) for when its file comes back. */
 function bury(name: string, doc: Y.Doc | undefined): void {
@@ -1511,6 +1692,7 @@ function nowUtf8(name: string): void {
 function dropDoc(name: string): void {
   tombstone(name);
   forgetFailure(name);
+  torn.delete(name);
   lastWritten.delete(name);
   notUtf8Docs.delete(name);
   crlfDocs.delete(name);
@@ -1581,7 +1763,7 @@ export function openProjects(branch: string): Set<string> {
   const out = new Set<string>();
   hocuspocus.documents.forEach((doc, name: string) => {
     const p = parseDocName(name);
-    if (p?.branch === branch && doc.getConnections().length > 0) out.add(p.projectId);
+    if (p?.branch === branch && usersOf(name, doc) > 0) out.add(p.projectId);
   });
   return out;
 }
@@ -2225,10 +2407,11 @@ export function peopleEditingRanges(projectId: string, branch: string, filePath:
 export function flushBranchDocs(projectId: string, branch: string): number {
   let n = 0;
   let failed: unknown = null;
+  const files: string[] = [];
   hocuspocus.documents.forEach((doc: Y.Doc & { name: string }, name: string) => {
     const parsed = parseDocName(name);
     if (parsed && parsed.projectId === projectId && parsed.branch === branch) {
-      try { writeDocToDisk(name, doc); n++; } catch (err) { failed ??= err; }
+      try { writeDocToDisk(name, doc); n++; } catch (err) { failed ??= err; files.push(parsed.filePath); }
     }
   });
   for (const name of [...unfinished.keys()]) {
@@ -2236,7 +2419,7 @@ export function flushBranchDocs(projectId: string, branch: string): number {
     if (p.projectId !== projectId || p.branch !== branch || hocuspocus.documents.has(name) || holds.has(changesKey(projectId, branch))) continue;
     try { finishSave(name); } catch (err) { console.error(`[collab] could not finish the save of ${name}: ${(err as Error).message}`); }
   }
-  if (failed) throw new NotStoredError(failed);
+  if (failed) throw new NotStoredError(failed, files);
   return n;
 }
 
@@ -2297,9 +2480,10 @@ export function refreshBranchDocsFromDisk(projectId: string, branch: string, cha
     // it go into its snapshot, as for a closed file.
     if (stillLoading(name, doc)) return;
     loaded.add(parsed.filePath);
-    const abs = safeJoin(branchDir(projectId, branch), parsed.filePath);
     let file: ReturnType<typeof readFileText>;
     try {
+      const abs = safeJoin(branchDir(projectId, branch), parsed.filePath);
+      if (isTorn(name, abs)) return; // in pieces from our own failed write: the next try mends it
       file = readFileText(abs);
     } catch (err) {
       // Unreadable is not deleted: the doc keeps its text and its snapshot.
@@ -2311,7 +2495,7 @@ export function refreshBranchDocsFromDisk(projectId: string, branch: string, cha
       // File deleted on disk (merge/reset). A doc no editor shows goes with
       // it: a tab keeps the files it left loaded for a quick switch back,
       // and the next flush would write each of them back.
-      if (!isSignalDoc(parsed.filePath) && !shownInEditor(doc) && !failing.get(name)?.held) {
+      if (!isSignalDoc(parsed.filePath) && !shownInEditor(doc) && !failing.get(name)?.lostSince) {
         dropDoc(name);
         return;
       }
@@ -2325,7 +2509,7 @@ export function refreshBranchDocsFromDisk(projectId: string, branch: string, cha
     const stored = lastWritten.get(name);
     const unsaved = stored !== undefined && stored !== sha1(diskText(name, text.toString()));
     if (!file!.utf8 && !notUtf8Docs.has(name)) {
-      turnedNotUtf8(name, doc, unsaved ? diskText(name, text.toString()) : null);
+      endNotUtf8(name, doc, unsaved ? diskText(name, text.toString()) : null);
       return;
     }
     if (file!.utf8) nowUtf8(name);
@@ -2338,15 +2522,13 @@ export function refreshBranchDocsFromDisk(projectId: string, branch: string, cha
     const held = text.toString();
     const agent = opts.agent?.has(parsed.filePath);
     if (unsaved && held !== content) {
-      const base = savedText(name, stored);
-      if (base) {
-        const state = applyAsEditTo(doc, base.state, base.text, content, agent);
-        const f = failing.get(name);
-        if (f) f.base = { state, text: content };
-        lastWritten.set(name, now);
-        writeDocToDisk(name, doc);
+      try { mergeOutside(name, parsed, doc, content, !!agent); } catch (err) {
+        saveFailed(name, doc, err, { onDisk: false }); // its next try begins with the same merge
         return;
       }
+      lastWritten.set(name, now);
+      storeOrRetry(name, doc);
+      return;
     }
     lastWritten.set(name, now); // disk now holds `raw`; keep tracking in sync
     if (held === content) return;
@@ -2354,7 +2536,7 @@ export function refreshBranchDocsFromDisk(projectId: string, branch: string, cha
       const spans = applyTextDiff(text, held, content);
       if (agent) markAgentSpans(doc, spans);
     }, agent ? AGENT_ORIGIN : undefined);
-    writeSnapshot(name, doc); // the doc's ops changed → keep the reconnect snapshot current
+    keepSnapshot(name, doc); // the doc's ops changed → keep the reconnect snapshot current
   });
   for (const [filePath, before] of opts.agent ?? []) {
     if (loaded.has(filePath) || !isProjectFile(filePath)) continue;

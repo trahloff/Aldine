@@ -68,7 +68,7 @@ export function writeProjectFile(abs: string, data: string | Buffer, opts: { exi
     const old = before?.isFile() ? fs.readFileSync(abs) : null;
     try { fs.writeFileSync(abs, data); } catch (again) {
       // Emptied first, then no room: the old bytes fit where they were.
-      try { if (old) fs.writeFileSync(abs, old); } catch { /* the caller has the text and tries again */ }
+      try { if (old) fs.writeFileSync(abs, old); else if (!before) fs.rmSync(abs, { force: true }); } catch { /* the caller has the text and tries again */ }
       throw again;
     }
   }

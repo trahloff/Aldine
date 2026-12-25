@@ -4,6 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import * as store from './store.js';
 import * as gitops from './gitops.js';
+import { NotStoredError } from './diskerror.js';
 import { cloneWithinLimits, ImportTooLargeError, ImportTimeoutError } from './repoimport.js';
 import * as zotero from './zotero.js';
 import * as zoteroOAuth from './zotero-oauth.js';
@@ -2750,22 +2751,35 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       else evictDoc(req.params.id, branch, rel);
       store.deleteFile(req.params.id, branch, rel);
     };
+    // Files are deleted to make room, so unsaved text on a full disk must not
+    // stop it. What the undo would bring back is not on the disk then: only
+    // someone who was told that it cannot be undone goes on.
+    const flush = (): boolean => {
+      try { flushBranchDocs(req.params.id, branch); return true; } catch (err) {
+        if (!(err instanceof NotStoredError)) throw err;
+        return false;
+      }
+    };
+    const noUndo = () => reply.code(409).send({ error: `Deleting ${norm} cannot be undone`, code: 'no-undo' });
+    const undoable = req.query.undoable === '1';
     const sign = () => { if (existed && norm) signNextSave(req, branch, wasDir ? listed.filter((p) => p.startsWith(`${norm}/`)) : [norm]); };
     let commit: string | null = null;
     let undo: string | null = null;
     if (existed && norm && manual) {
       // No commit to revert: what the files held is kept for the undo instead.
-      flushBranchDocs(req.params.id, branch);
+      const flushed = flush();
+      if (!flushed && undoable) return noUndo();
       const files = wasDir ? listed.filter((p) => p.startsWith(`${norm}/`) && !store.isDirectory(req.params.id, branch, p)) : [norm];
       undo = await saveImage(req.params.id, branch, files.map((p) => ({ path: p, before: store.readFile(req.params.id, branch, p), after: null }))).catch(() => null);
     }
-    if (req.query.undoable === '1' && existed && norm) {
+    if (undoable && existed && norm) {
       const canUndo = manual ? undo !== null : !(await gitops.isIgnored(req.params.id, branch, norm).catch(() => true));
-      if (!canUndo) return reply.code(409).send({ error: `Deleting ${norm} cannot be undone`, code: 'no-undo' });
+      if (!canUndo) return noUndo();
     }
     if (own) {
       // the last typing in these files must be on disk for the checkpoint below
-      flushBranchDocs(req.params.id, branch);
+      const flushed = flush();
+      if (!flushed && undoable) return noUndo();
       await gitops.withRepoLock(req.params.id, async () => {
         // What the files held a moment ago is committed first, so the undo
         // brings back their latest text, not the last autosave's.

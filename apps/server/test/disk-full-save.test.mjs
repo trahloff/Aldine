@@ -6,87 +6,14 @@
  * alarmed. File lists and agent tools say what is wrong, and hand out no version.
  */
 import fs from 'node:fs';
-import http from 'node:http';
-import os from 'node:os';
 import path from 'node:path';
-import crypto from 'node:crypto';
-import * as Y from 'yjs';
-import WS, { WebSocketServer } from 'ws';
-import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { check, eq } from './assert.mjs';
-import { breakDisk, faults } from './disk-faults.mjs';
-
-const RETRY = 200;
-const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-disk-full-')));
-Object.assign(process.env, { DATA_DIR: `${tmp}/data`, META_DIR: `${tmp}/meta`, CACHE_DIR: `${tmp}/cache`, ALDINE_AUTOCOMMIT_MS: '600000', ALDINE_SAVE_RETRY_MS: String(RETRY) });
-for (const k of ['AUTH_ENABLED', 'DATABASE_URL', 'REDIS_URL', 'ALDINE_PROTECTED_PROJECTS', 'ALDINE_MCP_TOKEN']) delete process.env[k];
-const say = console.log;
-const logged = [];
-console.log = () => {};
-console.error = console.warn = (...a) => { logged.push(a.join(' ')); };
-await (await import('../src/db/index.ts')).initDb();
-const store = await import('../src/store.ts');
-const collab = await import('../src/collab.ts');
+import { faults } from './disk-faults.mjs';
+import { RETRY, START, app, collab, failures, finish, gone, heal, logged, part, project, refuse, sleep, store, tab, type, until } from './disk-full-tabs.mjs';
 const { registerTools } = await import('../src/mcp/tools.ts');
-const { buildApp } = await import('../src/app.ts');
-const app = await buildApp();
-breakDisk(process.env.DATA_DIR, process.env.META_DIR);
-
-const web = http.createServer();
-const wss = new WebSocketServer({ server: web });
-wss.on('connection', (ws, req) => collab.hocuspocus.handleConnection(ws, req));
-await new Promise((r) => web.listen(0, '127.0.0.1', r));
-const url = `ws://127.0.0.1:${web.address().port}`;
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(what, fn, ms = 15_000) {
-  for (const end = Date.now() + ms; !(await fn());) {
-    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
-    await sleep(10);
-  }
-}
-const times = (s, t) => s.split(t).length - 1;
-const START = 'head\nmiddle\ntail\n';
-let n = 0;
-async function project() {
-  const { id } = await store.createProject(`Full ${++n}`, { 'main.tex': START });
-  const name = collab.docName(id, 'main', 'main.tex');
-  const file = path.join(store.repoDir(id), 'main.tex');
-  const snap = path.join(process.env.META_DIR, 'yjs', `${crypto.createHash('sha1').update(name).digest('hex')}.ybin`);
-  return {
-    id, name, file,
-    disk: () => fs.readFileSync(file, 'utf8'),
-    snapshot: () => { const d = new Y.Doc(); Y.applyUpdate(d, fs.readFileSync(snap)); return d.getText('content').toString(); },
-    loaded: () => collab.hocuspocus.documents.get(name),
-  };
-}
-let failures = 0;
-async function part(what, fn) {
-  try { await fn(); } catch (err) {
-    failures++;
-    say(`FAILED ${what}: ${err.message}`);
-  }
-  heal();
-  for (const t of tabs) t.close();
-}
-process.on('unhandledRejection', (err) => { say(`unhandled: ${err?.stack ?? err}`); process.exit(1); });
-const tabs = new Set();
-async function tab(p, document = new Y.Doc()) {
-  const heard = [];
-  const socket = new HocuspocusProviderWebsocket({ url, WebSocketPolyfill: WS, delay: 100, minDelay: 50, maxDelay: 200 });
-  const provider = new HocuspocusProvider({ websocketProvider: socket, name: p.name, document, token: 'x', onStateless: ({ payload }) => heard.push(JSON.parse(payload)) });
-  const t = { document, text: document.getText('content'), heard, provider, close() { tabs.delete(t); provider.destroy(); socket.destroy(); }, last: () => heard.at(-1)?.stored };
-  tabs.add(t);
-  await until('a tab to sync', () => provider.synced);
-  return t;
-}
-const type = async (t, s, at = 0) => { t.text.insert(at, s); await until('the server to have it', () => !t.provider.hasUnsyncedChanges); };
-const refuse = (files, snapshots) => { faults.files = files; faults.snapshots = snapshots; };
-const heal = () => { refuse(null, null); faults.tear = false; };
-const gone = (p) => until('the document to be unloaded', () => !p.loaded());
 
 try {
   for (const code of ['ENOSPC', 'EACCES']) {
@@ -179,7 +106,7 @@ try {
     await gone(p);
   });
 
-  // only one of the two places fails: safe, no alarm, unloaded as ever
+  // only one of the two places fails: safe, no alarm
   for (const [what, files, snapshots] of [['project files', 'ENOSPC', null], ['snapshots', null, 'ENOSPC']]) await part(`only the ${what} fail`, async () => {
     const p = await project();
     const a = await tab(p);
@@ -189,10 +116,13 @@ try {
     eq(a.heard, [], `only the ${what} fail: nobody is told it is not saved`);
     eq(files ? p.snapshot() : p.disk(), `SAFE ${START}`, `only the ${what} fail: the text is on the disk`);
     a.close();
-    await gone(p);
+    await sleep(RETRY * 3);
+    // with a snapshot older than the file, a tab that comes back would double the text
+    eq(!!p.loaded(), !files, `only the ${what} fail: unloaded only when the snapshot has it`);
+    const b = await tab(p, a.document);
     heal();
-    const b = await tab(p);
-    eq(b.text.toString(), `SAFE ${START}`, `only the ${what} fail: it is there again, once`);
+    eq(b.text.toString(), `SAFE ${START}`, `only the ${what} fail: a tab that kept its copy has it once`);
+    await until('the file and the snapshot', () => { try { return p.snapshot() === p.disk() && p.disk().startsWith('SAFE'); } catch { return false; } });
     eq(p.disk(), `SAFE ${START}`, `only the ${what} fail: and in the file`);
     b.close();
     await gone(p);
@@ -327,10 +257,6 @@ try {
   });
 } finally {
   heal();
-  for (const t of tabs) t.close();
 }
-if (failures) process.exit(1);
-eq(collab.heldDocs(), 0, 'nothing is held at the end');
-say('disk-full-save: all assertions passed');
-fs.rmSync(tmp, { recursive: true, force: true });
-process.exit(0);
+if (!failures) eq(collab.heldDocs(), 0, 'nothing is held at the end');
+finish('disk-full-save');

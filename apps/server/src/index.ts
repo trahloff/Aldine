@@ -4,7 +4,7 @@ import { instance } from './instance.js';
 import { buildApp, isCollabUpgrade } from './app.js';
 import { finishDeletes } from './gitops.js';
 import { finishPulls } from './pull.js';
-import { hocuspocus, shutdownFlushSet, closeProjectConnections, closeUserConnections, onAutoCommit, recoverTyped, finishSaves, settleForShutdown, heldDocs, closeExpiredLinkSessions, closeSignedOutConnections, SIGNED_OUT_CHECK_MS } from './collab.js';
+import { hocuspocus, shutdownFlushSet, closeProjectConnections, closeUserConnections, onAutoCommit, recoverTyped, finishSaves, settleForShutdown, unstoredDocs, closeExpiredLinkSessions, closeSignedOutConnections, SIGNED_OUT_CHECK_MS } from './collab.js';
 import { pruneAllMarks } from './since.js';
 import { scheduleAutopush, setPullFirstHandler } from './autopush.js';
 import { pullNow, startAutopull, stopAutopull } from './autopull.js';
@@ -155,7 +155,7 @@ async function shutdown(signal: string) {
     // for these sockets until the supervisor kills the process.
     for (const ws of wss.clients) ws.terminate();
     await Promise.allSettled(dirty.map((d) => autosave(d.projectId, d.branch, 'aldine: autosave on shutdown')));
-    if (heldDocs()) console.error(`[aldine] ${heldDocs()} document(s) could not be stored; their text is only in the tabs that have them open`);
+    if (unstoredDocs()) console.error(`[aldine] ${unstoredDocs()} document(s) could not be stored; their text is only in the tabs that have them open`);
     console.log(`[aldine] flushed ${dirty.length} project/branch(es); exiting`);
   } catch (err) {
     console.error('[aldine] shutdown flush error', err);

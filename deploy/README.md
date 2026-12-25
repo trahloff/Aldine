@@ -734,8 +734,25 @@ Nothing else is needed: the text is stored within 16 seconds. Do not restart
 the app first. A stop makes one last try, and what still cannot be written is
 then only in the browser tabs that are open; they send it again after the
 start. As long as one of the two places can be written, the text is safe there
-and nobody sees **Not saved**; without the project files, typesetting and the
-file list still fail until they can be written.
+and nobody sees **Not saved**. Without the project files, typesetting and the
+file list still fail until they can be written. Without the snapshots, the app
+keeps the open documents in memory until their snapshots are written as well.
+If it is stopped before that, a browser tab that was open is told that its text
+is no longer the current one and has to be reloaded. On a read-only `META_DIR`
+the outdated snapshot cannot be removed either: ask people to close their tabs
+before a stop, because one that reconnects afterwards can bring the latest text
+in a second time.
+
+To make room from inside the app, delete another project and empty the trash.
+Files of the affected project can be deleted too, from a page that still shows
+them; the app then asks first, because that deletion cannot be undone. A
+deleted file frees its own size, but what the history has of it stays.
+
+If only one file cannot be written, for example because of its permissions, it
+holds up its project for as long as someone has it open, and for two minutes
+after that. Then its text is put beside it as `<name>-unsaved-edits`. The same
+happens at once when a folder is where the file was, or a file where its folder
+was. The log says which file and why.
 
 With several app nodes (`REDIS_URL`), only people connected to the node that
 could not store the text see **Not saved**, and only that node tries again.
