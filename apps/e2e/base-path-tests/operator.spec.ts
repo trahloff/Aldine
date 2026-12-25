@@ -26,7 +26,7 @@ test('the operator shows beside Aldine on the sign-in page, the project list, th
   await expect(credit.getByTestId('operator-support')).toHaveAttribute('href', 'mailto:latex-help@example.org');
   await expect(credit.getByTestId('operator-support')).toHaveText('Email latex-help@example.org');
 
-  // Dark is the default theme: the dark logo shows, the light one is hidden.
+  // The suite runs dark: the dark logo shows, the light one is hidden.
   await expect(credit.getByTestId('operator-logo-dark')).toBeVisible();
   await expect(credit.getByTestId('operator-logo')).toBeHidden();
   expect(await credit.getByTestId('operator-logo-dark').getAttribute('src')).toMatch(new RegExp(`^${BASE}/api/instance/logo/dark\\?v=[0-9a-f]+$`));

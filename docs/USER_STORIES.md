@@ -396,7 +396,8 @@ that guards VIS-9.*
 checked by hand before a release.*
 
 - **X-1** — Appearance: Match system, Light or Dark, from the toolbar menu or
-  the command palette. Dark is the default when nothing is chosen; a choice
+  the command palette. A new browser starts on Match system; one that used
+  Aldine before without choosing keeps Dark. A choice
   applies instantly and persists, and Match system follows the OS as it
   changes.
 - **X-2** — The UI is responsive and has no horizontal overflow at common

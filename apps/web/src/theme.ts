@@ -10,7 +10,7 @@ export const THEME_KEY = 'aldine.theme';
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
 /** Each theme's --bg-app, for the browser's own chrome. The pre-paint script
- *  in index.html repeats these two values and the rules below. */
+ *  in index.html repeats these two values and resolveTheme's rules. */
 export const THEME_COLOR: Record<Theme, string> = { dark: '#1c1c1e', light: '#f0f0f2' };
 
 export const APPEARANCES: readonly { id: Appearance; label: string }[] = [
@@ -19,7 +19,8 @@ export const APPEARANCES: readonly { id: Appearance; label: string }[] = [
   { id: 'dark', label: 'Dark' },
 ];
 
-/** Dark is Aldine's default: nothing stored, or anything unknown, is dark. */
+/** Anything unknown is dark. What a browser without a choice gets is settled
+ *  by the pre-paint script in index.html, before the app writes any key. */
 export function parseAppearance(raw: string | null | undefined): Appearance {
   return raw === 'light' || raw === 'system' || raw === 'dark' ? raw : 'dark';
 }
@@ -38,12 +39,15 @@ function darkMedia(): MediaQueryList | null {
   try { return typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(DARK_QUERY) : null; } catch { return null; }
 }
 
-/** Without a media query to ask, "system" falls back to the default. */
+/** Without a media query to ask, "system" is dark. */
 function systemIsDark(): boolean {
   return darkMedia()?.matches ?? true;
 }
 
-let appearance: Appearance = parseAppearance(safeStorage.get(THEME_KEY));
+/** The pre-paint script's answer, for a browser that cannot store it. */
+const stamped = () => (typeof document === 'undefined' ? null : document.documentElement.dataset.appearance);
+
+let appearance: Appearance = parseAppearance(safeStorage.get(THEME_KEY) ?? stamped());
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
 
@@ -102,7 +106,8 @@ export function startThemeSync(): void {
     if (appearance === 'system') { paint(getTheme(), true); notify(); }
   });
   window.addEventListener('storage', (e) => {
-    if (e.key !== THEME_KEY) return;
+    // Removed, not chosen: the page stays as it is, the next load decides.
+    if (e.key !== THEME_KEY || e.newValue === null) return;
     appearance = parseAppearance(e.newValue);
     paint(getTheme(), false);
     notify();

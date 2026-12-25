@@ -8,17 +8,32 @@
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#1c1c1e" />
     <title>Aldine</title>
-    <!-- Apply the appearance before first paint. Dark is the default; a stored
-         choice wins, and "system" asks the operating system. Mirrors theme.ts. -->
+    <!-- Apply the appearance before first paint. A stored choice wins. With none,
+         this decides once and stores the answer: a browser that already holds
+         any aldine.* key has used Aldine while dark was the default and keeps
+         dark; any other follows the operating system. It must stay ahead of
+         every other script, because the app writes aldine.* keys itself.
+         theme.ts takes the answer from storage, or from data-appearance where
+         nothing can be stored. -->
     <script data-prepaint>
       (function () {
         var a = null;
-        try { a = window.localStorage.getItem('aldine.theme'); } catch (e) {}
+        try {
+          var s = window.localStorage;
+          a = s.getItem('aldine.theme');
+          if (a === null) {
+            a = 'system';
+            for (var i = 0; i < s.length; i++) if (s.key(i).indexOf('aldine.') === 0) { a = 'dark'; break; }
+            s.setItem('aldine.theme', a);
+          }
+        } catch (e) {}
+        if (a === null) a = 'system';
         var t = 'dark';
         if (a === 'light') t = 'light';
         else if (a === 'system') {
           try { t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; } catch (e) {}
         }
+        document.documentElement.dataset.appearance = a;
         document.documentElement.dataset.theme = t;
         var m = document.querySelector('meta[name="theme-color"]');
         if (m) m.setAttribute('content', t === 'light' ? '#f0f0f2' : '#1c1c1e');

@@ -154,6 +154,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   folders. Assistants use `flat` in `export_submission`.
 
 ### Changed
+- People new to Aldine get the theme their operating system asks for (**Match
+  system**) instead of dark. If you already use Aldine in this browser, nothing
+  changes: a theme you chose stays, and without a choice it stays dark. After
+  clearing the browser's data for Aldine it counts as new.
 - **Share** in the editor's toolbar has the quiet fill of the other text buttons.
 - The pages of the PDF preview fill the pane instead of lying on a darker
   margin, so the text is larger at the same pane width. **Project settings →
