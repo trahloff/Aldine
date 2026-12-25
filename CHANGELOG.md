@@ -177,6 +177,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- On a phone, **Close** in a change opened from History is on the screen. The
+  three buttons were wider than the phone and Close, with the focus on it, was
+  cut off.
 - “Server admin” is in the account menu and the command search right after an
   administrator signs in. It was missing until the page was loaded again.
 - LaTeX comments are easier to read in the light and the dark theme, also on
