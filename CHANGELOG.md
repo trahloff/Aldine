@@ -177,6 +177,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- LaTeX comments are easier to read in the light and the dark theme, also on
+  the line with the cursor. While you search in a file, a match shows its text
+  in the normal text colour, because commands, labels and comments were hard
+  to read on the yellow.
 - Selecting text in the PDF preview works from the first letter of a line. A
   drag that began on its edge often selected nothing.
 - Text typed just before the server was killed no longer disappears. When a

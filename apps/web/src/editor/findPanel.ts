@@ -55,6 +55,17 @@ const findPhrases = EditorState.phrases.of({
 });
 
 /**
+ * The find colours of theme.css, shared with the PDF: every match a yellow
+ * wash, the current one solid with dark ink in both themes. The syntax colours
+ * are too pale on the wash, so a match is in the text colour.
+ */
+export const matchTheme = {
+  '.cm-searchMatch': { backgroundColor: 'var(--find)', borderRadius: 'var(--radius-mark)', color: 'var(--text)' },
+  '.cm-searchMatch *': { color: 'inherit' },
+  '.cm-searchMatch.cm-searchMatch-selected': { backgroundColor: 'var(--find-current)', color: 'var(--find-current-ink)' },
+};
+
+/**
  * Go to line is still CodeMirror's dialog: its field and button styles are
  * for a light page (a white field under the panel's near-white text in the
  * dark theme) and 70% of the editor's size, which iOS zooms in on. Find is
@@ -77,11 +88,7 @@ const findTheme = EditorView.theme({
   },
   '.cm-button:active': { backgroundImage: 'none', backgroundColor: 'var(--bg-active)' },
   '.cm-button:focus-visible': { outline: '2px solid var(--accent)', outlineOffset: '2px' },
-  // the find colours of theme.css, shared with the PDF: every match a yellow
-  // wash, the current one solid with dark ink in both themes
-  '.cm-searchMatch': { backgroundColor: 'var(--find)', borderRadius: 'var(--radius-mark)' },
-  '.cm-searchMatch.cm-searchMatch-selected': { backgroundColor: 'var(--find-current)', color: 'var(--find-current-ink)' },
-  '.cm-searchMatch.cm-searchMatch-selected *': { color: 'inherit' },
+  ...matchTheme,
   '.cm-selectionMatch': { backgroundColor: 'var(--accent-soft)' },
   '@media (hover: hover) and (pointer: fine)': {
     '.cm-button:hover': { backgroundColor: 'var(--bg-hover)' },
