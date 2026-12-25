@@ -49,8 +49,14 @@ describe.each(Object.entries(themes))('source text in the %s theme', (_, tokens)
     expect(ratio(color('#000000', tokens), color('#ffffff', tokens))).toBeCloseTo(21);
   });
 
-  it.each(Object.entries(lines))('comments reach 4.5:1 on %s', (_line, under) => {
+  const again = over(color('var(--accent-soft)', tokens), page);
+  it.each(Object.entries({ ...lines, 'the selected word elsewhere': again }))('comments reach 4.5:1 on %s', (_line, under) => {
     expect(ratio(color('var(--syn-comment)', tokens), under)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('comments stay quieter than the text and the commands', () => {
+    const comment = ratio(color('var(--syn-comment)', tokens), page);
+    for (const louder of ['var(--text)', 'var(--text-2)', 'var(--syn-command)']) expect(ratio(color(louder, tokens), page), louder).toBeGreaterThan(comment * 1.2);
   });
 
   it.each(Object.entries(lines))('every token reaches 4.5:1 on a search match and on the current one, on %s', (_line, under) => {

@@ -184,6 +184,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   button says **Reply and resolve**: the reply goes first, and if it cannot be
   saved the comment stays open and the text stays in the box. The × on a
   suggestion's card in the text says so when a reply to it is not sent.
+  Afterwards the focus is on the next open comment, so you can work through
+  them with the keyboard.
 - The card of a suggestion in the text shows Accept only to people who can
   change the project, as the Comments panel does. A reviewer saw it and was
   refused. The × stays for reviewers; someone who can only view the project
@@ -192,7 +194,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   three buttons were wider than the phone and Close, with the focus on it, was
   cut off.
 - “Server admin” is in the account menu and the command search right after an
-  administrator signs in. It was missing until the page was loaded again.
+  administrator signs in. It was missing until the page was loaded again. If
+  the server does not say what an account may do, a message says so and offers
+  **Try again**.
 - LaTeX comments are easier to read in the light and the dark theme, also on
   the line with the cursor. While you search in a file, a match shows its text
   in the normal text colour, because commands, labels and comments were hard

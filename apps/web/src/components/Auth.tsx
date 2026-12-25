@@ -11,6 +11,7 @@ import { projectOfPath } from '../util/projectResume';
 import { keepShareLink, pendingShareLink } from '../util/shareLink';
 import GuestJoin, { type LinkOffer } from './GuestJoin';
 import { safeSession } from '../util/safeStorage';
+import { useToast, useToastDismiss } from './Toast';
 
 /** The outcome of following a confirmation link, for the banner to show. */
 export interface EmailNotice { tone: 'ok' | 'error'; text: string }
@@ -22,6 +23,10 @@ interface AuthState {
   /** Instance administrator (server allow-list); gates the /admin link only,
    *  the server enforces the routes. */
   admin: boolean;
+  /** Whether the server has said what this account may do: until then
+   *  `admin` is only not known to be true. `askRights` asks again. */
+  rights: 'known' | 'asking' | 'failed';
+  askRights(): void;
   providers: OAuthProviderInfo[];
   passwordAuth: boolean;
   /** ALDINE_MCP=1 on this server — the Agent access card must not advertise a connector URL that answers 404. */
@@ -53,7 +58,7 @@ interface AuthState {
 /** What a server that does not report its limit accepts (every release before ALDINE_IMPORT_MAX_MB). */
 const DEFAULT_IMPORT_MAX_MB = 60;
 
-const Ctx = createContext<AuthState>({ loading: true, authEnabled: false, user: null, admin: false, providers: [], passwordAuth: true, mcpEnabled: false, mcpSync: false, runner: false, tourOn: false, publicUrl: null, sendsEmail: false, signupApproval: false, importMaxMb: DEFAULT_IMPORT_MAX_MB, emailNotice: null, clearEmailNotice: () => {}, setUser: () => {}, refresh: async () => {}, guest: null, setGuest: () => {} });
+const Ctx = createContext<AuthState>({ loading: true, authEnabled: false, user: null, admin: false, rights: 'asking', askRights: () => {}, providers: [], passwordAuth: true, mcpEnabled: false, mcpSync: false, runner: false, tourOn: false, publicUrl: null, sendsEmail: false, signupApproval: false, importMaxMb: DEFAULT_IMPORT_MAX_MB, emailNotice: null, clearEmailNotice: () => {}, setUser: () => {}, refresh: async () => {}, guest: null, setGuest: () => {} });
 
 const CONFIRM_PARAM = 'confirm_email';
 const CONFIRMED = 'Your email address is confirmed. Projects shared with it are in your list now, and invitations to it are on this page.';
@@ -98,6 +103,7 @@ export function GuestScope({ children }: { children: React.ReactNode }) {
   return away ? null : <>{children}</>;
 }
 
+const RIGHTS_TOAST = 'account-rights';
 type Me = Awaited<ReturnType<typeof api.me>>;
 /** The account with the addresses it holds: the server's rights can change with either. */
 const accountKey = (u: AuthUser) => JSON.stringify([u.id, u.email, !!u.emailPending, u.emails ?? []]);
@@ -109,6 +115,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   /** What the server lets this account do, and the account it was asked for. */
   const [rights, setRights] = useState<{ id: string; of: string; admin: boolean; runner: boolean } | null>(null);
+  /** The account the question failed for, and how often it was asked by hand. */
+  const [unanswered, setUnanswered] = useState<string | null>(null);
+  const [asks, setAsks] = useState(0);
+  const askRights = () => { setUnanswered(null); setAsks((n) => n + 1); };
+  const toast = useToast();
+  const dismissToast = useToastDismiss();
   const [providers, setProviders] = useState<OAuthProviderInfo[]>([]);
   const [passwordAuth, setPasswordAuth] = useState(true);
   const [mcpEnabled, setMcpEnabled] = useState(false);
@@ -162,12 +174,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // with what it may do here. The administrators' list goes by confirmed address.
   const account = user && accountKey(user);
   useEffect(() => {
+    setUnanswered(null);
     if (!account) { setRights(null); return; }
     if (rights?.of === account) return;
     let live = true;
-    api.me().then((me) => { if (live && me.user?.id === user.id) setRights({ ...rightsIn(me)!, of: account }); }, () => { /* as for an account without extra rights, until the page is loaded again */ });
-    return () => { live = false; };
-  }, [account]); // eslint-disable-line react-hooks/exhaustive-deps
+    api.me().then((me) => {
+      if (me.user?.id !== user.id) throw new Error('another account answered');
+      if (live) setRights({ ...rightsIn(me)!, of: account });
+    }).catch(() => {
+      if (!live) return;
+      setUnanswered(account);
+      // the admin page says it in its own place
+      if (window.location.pathname !== withBase('/admin')) toast('Could not check what your account may do on this server, so “Server admin” may be missing from the menu.', 'error', { label: 'Try again', testId: 'rights-retry', key: RIGHTS_TOAST, sticky: true, onClick: askRights });
+    });
+    return () => { live = false; dismissToast(RIGHTS_TOAST); };
+  }, [account, asks]); // eslint-disable-line react-hooks/exhaustive-deps
   // never the rights of the account before, not even for one render
   const mine = user && rights && rights.id === user.id ? rights : null;
 
@@ -243,7 +264,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return signIn();
   }
 
-  return <Ctx.Provider value={{ loading, authEnabled, user, admin: !!mine?.admin, providers, passwordAuth, mcpEnabled, mcpSync, runner: !!mine?.runner, tourOn, publicUrl, sendsEmail, signupApproval, importMaxMb, emailNotice, clearEmailNotice: () => setEmailNotice(null), setUser, refresh, guest: user ? null : guest, setGuest }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ loading, authEnabled, user, admin: !!mine?.admin, rights: mine ? 'known' : unanswered && unanswered === account ? 'failed' : 'asking', askRights, providers, passwordAuth, mcpEnabled, mcpSync, runner: !!mine?.runner, tourOn, publicUrl, sendsEmail, signupApproval, importMaxMb, emailNotice, clearEmailNotice: () => setEmailNotice(null), setUser, refresh, guest: user ? null : guest, setGuest }}>{children}</Ctx.Provider>;
 }
 
 /** The share link token project `projectId`'s page came with, kept for

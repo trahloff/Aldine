@@ -52,10 +52,11 @@
 
   /* syntax palette: calm, one family. Comments are core content in LaTeX
      (preambles, TODOs): keep them readable, not decorative, at 4.5:1 or more
-     on the active line too (syntaxContrast.test.ts). Blue is for interaction
+     on the active line and where the selected word stands again
+     (syntaxContrast.test.ts). Blue is for interaction
      and violet for the agent; syntax uses neither. */
   --syn-command: #3b4a8c;
-  --syn-comment: #6e6e74;
+  --syn-comment: #6c6c72;
   --syn-string: #7d5b34;
   --syn-value: #2f7d4f;
 
@@ -245,7 +246,7 @@
   --on-accent: #ffffff;
 
   --syn-command: #9fb2e8;
-  --syn-comment: #9c9ca6;
+  --syn-comment: #a0a0aa;
   --syn-string: #c9a35e;
   --syn-value: #7fc99a;
 

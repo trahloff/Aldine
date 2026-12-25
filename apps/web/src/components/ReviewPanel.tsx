@@ -30,7 +30,8 @@ interface Props {
   onRetry?(): void;
   activeFile: string | null;
   onReveal(c: Comment): void;
-  onResolve(c: Comment, resolved: boolean): Promise<void> | void;
+  /** False when it was not saved; the caller said why. */
+  onResolve(c: Comment, resolved: boolean): Promise<boolean>;
   onDelete(c: Comment): void;
   /** Settles once the reply is saved; on a rejection the box keeps the text. */
   onReply(c: Comment, body: string, mentions?: string[]): Promise<void>;
@@ -84,6 +85,9 @@ interface ReplyProps {
   people: Person[];
 }
 const threadOf = ({ c, projectId, person }: Pick<ReplyProps, 'c' | 'projectId' | 'person'>) => ({ projectId, person, id: c.id, to: c.author, branch: c.branch, everywhere: !!c.decision });
+
+/** Closing the thread has to wait: a reply is on its way, or too long to be sent. */
+const cannotGo = (d: ReplyDraft | undefined): boolean => !!d && (d.busy || d.text.trim().length > COMMENT_MAX);
 
 /** Sends what is in a thread's reply box. True once nothing in it is unsent:
  *  false when it was refused, cannot go, or more was typed meanwhile. */
@@ -142,19 +146,18 @@ function ReplyBox({ autoFocus, ...reply }: ReplyProps & { autoFocus?: boolean })
 
 /** Resolve, or Reopen. With text in the reply box Resolve sends it first and
  *  says so; the thread stays open unless all of it went. */
-function ResolveButton({ onResolve, onDone, ...reply }: ReplyProps & { onResolve(c: Comment, resolved: boolean): Promise<void> | void; onDone(): void }) {
+function ResolveButton({ onResolve, onDone, ...reply }: ReplyProps & { onResolve(c: Comment, resolved: boolean): Promise<boolean>; onDone(resolved: boolean): void }) {
   const { c } = reply;
   const draft = useReplyDraft(threadOf(reply));
   const [going, setGoing] = useState<'reply' | 'plain' | null>(null);
   const body = draft?.text.trim() ?? '';
-  const waits = !!going || (!c.resolved && (!!draft?.busy || body.length > COMMENT_MAX));
+  const waits = !!going || (!c.resolved && cannotGo(draft));
   const press = async () => {
     if (waits) return;
     setGoing(!c.resolved && body ? 'reply' : 'plain');
     try {
       if (!c.resolved && !(await sendReply(reply))) return;
-      await onResolve(c, !c.resolved);
-      onDone();
+      if (await onResolve(c, !c.resolved)) onDone(!c.resolved);
     } finally { setGoing(null); }
   };
   return (
@@ -279,6 +282,28 @@ export default function ReviewPanel({ projectId, comments, branch, branches, sho
     const to = next && (next.tabIndex === -1 && next.hasAttribute('tabindex') ? next : next.querySelector<HTMLElement>('button'));
     (to ?? listRef.current)?.focus({ preventScroll: true });
   };
+  /** After a thread is resolved: to the open one now in its place, or before
+   *  it, on the screen. False when none is left, or the person went elsewhere. */
+  const focusNextOpen = (id: string, order: string[]): boolean => {
+    const cardOf = (x: string) => listRef.current?.querySelector<HTMLElement>(`[data-comment-card="${CSS.escape(x)}"]`);
+    const focused = document.activeElement;
+    if (focused && focused !== document.body && focused.getAttribute('data-testid') !== `resolve-${id}`) return false;
+    const at = order.indexOf(id);
+    const next = [...order.slice(at + 1), ...order.slice(0, at).reverse()]
+      .find((x) => comments.some((c) => c.id === x && !c.resolved) && cardOf(x));
+    const card = next && cardOf(next);
+    if (!card) return false;
+    card.focus({ preventScroll: true });
+    card.scrollIntoView({ block: 'nearest' });
+    return true;
+  };
+  /** The cards from top to bottom before a thread was resolved. */
+  const [resolvedFrom, setResolvedFrom] = useState<{ id: string; order: string[] } | null>(null);
+  useEffect(() => {
+    if (!resolvedFrom) return;
+    setResolvedFrom(null);
+    if (!focusNextOpen(resolvedFrom.id, resolvedFrom.order)) setRefocus(resolvedFrom.id);
+  }, [resolvedFrom]); // eslint-disable-line react-hooks/exhaustive-deps
   const [said, setSaid] = useState('');
   /** The button pressed went with the options, or came back without them: focus goes on within the card. */
   const [refocus, setRefocus] = useState<string | null>(null);
@@ -326,9 +351,10 @@ export default function ReviewPanel({ projectId, comments, branch, branches, sho
     const mayDelete = canDelete(c) && (!d || canDecide || (!d.answer && c.authorId === meId));
     const replies = d ? c.replies.filter((r) => !r.answer) : c.replies;
     const reply: ReplyProps = { c, projectId, person: meId ?? '', onReply, people };
-    const more: MenuEntry[] = [
+    // read as the menu opens: typing in the reply box does not draw the card again
+    const more = (): MenuEntry[] => [
       ...(canAssign(c) ? [{ kind: 'submenu' as const, id: 'assign', label: 'Assign to', items: assignItems(c), testId: `assign-menu-${c.id}` }] : []),
-      ...(d && !c.resolved && mayClose ? [{ id: 'close', label: held.has(c.id) ? 'Reply and close without deciding' : 'Close without deciding', testId: `resolve-${c.id}`, disabled: !!replyDraft(threadOf(reply))?.busy, onSelect: () => { void sendReply(reply).then((all) => { if (all) return onResolve(c, true); }); } }] : []),
+      ...(d && !c.resolved && mayClose ? [{ id: 'close', label: held.has(c.id) ? 'Reply and close without deciding' : 'Close without deciding', testId: `resolve-${c.id}`, disabled: cannotGo(replyDraft(threadOf(reply))), onSelect: () => { void sendReply(reply).then((all) => { if (all) void onResolve(c, true); }); } }] : []),
       ...(canAssign(c) && mayDelete ? [{ kind: 'separator' as const }] : []),
       ...(mayDelete ? [{ id: 'delete', label: d ? 'Delete decision' : 'Delete thread', danger: true, testId: `delete-${c.id}`, onSelect: () => onDelete(c) }] : []),
     ];
@@ -404,8 +430,8 @@ export default function ReviewPanel({ projectId, comments, branch, branches, sho
             {!c.resolved && !replying[c.id] && <button className="btn btn--text btn--small" data-testid={`decision-reply-${c.id}`} onClick={() => { replyTo.current = c.id; setReplying((x) => ({ ...x, [c.id]: true })); }}>Reply</button>}
             <span />
           </>
-        ) : <ResolveButton {...reply} onResolve={onResolve} onDone={() => setRefocus(c.id)} />}
-        {more.length > 0 && (
+        ) : <ResolveButton {...reply} onResolve={onResolve} onDone={(done) => { if (done) setResolvedFrom({ id: c.id, order: [...decisions, ...open].map((x) => x.id) }); else setRefocus(c.id); }} />}
+        {more().length > 0 && (
           <MenuButton className="btn btn--ghost btn--small btn--icon" label="Thread actions" ariaLabel="More actions for this thread" tip="More" placement="bottom-end" testId={`thread-more-${c.id}`} menuTestId={`thread-more-${c.id}-menu`} items={more}>
             <IconEllipsis />
           </MenuButton>

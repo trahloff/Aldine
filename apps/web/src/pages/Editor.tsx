@@ -2153,10 +2153,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       await api.resolveComment(id, c.id, resolved);
     } catch (err: any) {
       toast(`Could not ${resolved ? 'resolve' : 'reopen'} the comment: ${err.message}`, 'error');
-      return;
+      return false;
     }
     await loadComments();
     bumpComments();
+    return true;
   }, [id, loadComments, bumpComments, toast]);
   const deleteComment = useCallback(async (c: Comment) => {
     if (!(await dialogs.confirm({ title: 'Delete this comment thread?', confirmLabel: 'Delete thread', danger: true }))) return;

@@ -224,6 +224,48 @@ test('Server admin is in the menu and the command search right after signing in,
   await page.context().close();
 });
 
+test('signing in at /admin says nothing about access before the server has, and offers another try when it does not answer', async ({ browser }) => {
+  const setup = await ownBrowser(browser);
+  await signIn(setup, ADMIN_EMAIL, 'Admin');
+  await setup.context().close();
+  const page = await ownBrowser(browser);
+  const enter = async () => {
+    await page.getByTestId('auth-email').fill(ADMIN_EMAIL);
+    await page.getByTestId('auth-password').fill('password123');
+    await page.getByTestId('auth-submit').click();
+  };
+  await page.goto('/admin');
+  let answer = () => {};
+  const held = new Promise<void>((r) => { answer = r; });
+  await page.route('**/api/auth/me', async (route) => { await held; await route.fulfill({ status: 503, json: { error: 'busy' } }); });
+  const asked = page.waitForRequest('**/api/auth/me');
+  await enter();
+  await asked;
+  await expect(page.getByTestId('auth-email')).toHaveCount(0);
+  await expect(page.getByTestId('admin-checking').or(page.getByTestId('admin-denied'))).toHaveAttribute('data-testid', 'admin-checking');
+  answer();
+  await expect(page.getByTestId('admin-unchecked')).toBeVisible();
+  await expect(page.getByTestId('admin-denied')).toHaveCount(0);
+  await page.unroute('**/api/auth/me');
+  await page.getByTestId('admin-unchecked-retry').click();
+  await expect(page.getByTestId('admin-page')).toBeVisible();
+
+  // elsewhere a message says it, and its button brings the entry into the menu
+  await page.goto('/');
+  await page.getByTestId('account-menu').click();
+  await page.getByTestId('logout').click();
+  await expect(page.getByTestId('auth-email')).toBeVisible();
+  await page.route('**/api/auth/me', (route) => route.fulfill({ status: 503, json: { error: 'busy' } }));
+  await enter();
+  await expect(page.getByTestId('rights-retry')).toBeVisible();
+  await page.unroute('**/api/auth/me');
+  await page.getByTestId('rights-retry').click();
+  await expect(page.getByTestId('rights-retry')).toHaveCount(0);
+  await page.getByTestId('account-menu').click();
+  await expect(page.getByTestId('admin-link')).toBeVisible();
+  await page.context().close();
+});
+
 test.describe('account actions on the admin page', () => {
   test('disable signs the account out and keeps it out; enable lets it back in', async ({ browser }) => {
     const victimEmail = uniq('victim');

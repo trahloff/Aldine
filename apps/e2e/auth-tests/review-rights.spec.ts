@@ -120,12 +120,12 @@ test('Resolve sends the reply in the box first, for a reviewer and from the keyb
     expect(asked).toBe(0);
     expect(await thread(second)).toEqual({ resolved: false, replies: [] });
 
-    // ---- again, from the keyboard: the focus stays with the thread, not on Reopen ----
+    // ---- again, from the keyboard ----
     await page.unroute('**/reply');
     await page.keyboard.press('Enter');
     await expect(resolve(second)).toHaveText('Reopen');
     expect(await thread(second)).toEqual({ resolved: true, replies: ['Bea: All of them.'] });
-    await expect(page.getByTestId(`comment-${second}`)).toBeFocused();
+    await expect(page.locator('.review__item:not(.review__item--resolved):focus')).toHaveCount(1);
 
     // ---- someone else resolves it between the last look and the press: the reply still arrives ----
     await box(raced).fill('Past.');
@@ -149,6 +149,88 @@ test('Resolve sends the reply in the box first, for a reviewer and from the keyb
   } finally {
     await ada.api.delete(`/api/projects/${id}?permanent=1`);
     for (const p of [ada, bea]) await p.page.context().close();
+  }
+});
+
+test('after Resolve the focus is on the next open comment, on the screen', async ({ browser }) => {
+  const ada = await signUp(browser, 'Ada');
+  const id = await shared(ada, 'Working through comments', []);
+  const ids: string[] = [];
+  for (const quote of ['documentclass', 'article', 'begin', 'The', 'method', 'was', 'unpopular', 'with', 'everyone']) ids.push(await comment(ada, id, quote, { body: `About ${quote}` }));
+  try {
+    const { page } = ada;
+    await open(ada, id);
+    await openSidebarTab(page, 'review');
+    const card = (n: number) => page.getByTestId(`comment-${ids[n]}`);
+    const resolve = (n: number) => page.getByTestId(`resolve-${ids[n]}`);
+    const open_ = async () => { const all = await threads(ada, id); return ids.map((x, n) => (all.find((t) => t.id === x)!.resolved ? -1 : n)).filter((n) => n >= 0); };
+    const at = async (n: number) => { await expect(card(n)).toBeFocused(); await expect(card(n)).toBeInViewport({ ratio: 0.9 }); };
+
+    // ---- from the keyboard: Enter again does nothing, Tab goes on in that card ----
+    await resolve(1).focus();
+    await page.keyboard.press('Enter');
+    await at(2);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    expect(await card(2).evaluate((el) => el !== document.activeElement && el.contains(document.activeElement))).toBe(true);
+    expect(await open_()).toEqual([0, 2, 3, 4, 5, 6, 7, 8]);
+
+    // ---- with the mouse ----
+    await resolve(4).click();
+    await at(5);
+
+    // ---- the last one: to the one before it ----
+    await resolve(8).focus();
+    await page.keyboard.press('Enter');
+    await at(7);
+
+    // ---- Reopen, and the last open one: the focus stays with the thread ----
+    await resolve(1).focus();
+    await page.keyboard.press('Enter');
+    await expect(resolve(1)).toHaveText('Resolve');
+    await expect(card(1)).toBeFocused();
+    expect(await open_()).toEqual([0, 1, 2, 3, 5, 6, 7]);
+    for (const n of [0, 1, 2, 3, 5, 6]) expect((await ada.api.post(`/api/projects/${id}/comments/${ids[n]}/resolve`, { data: { resolved: true } })).ok()).toBeTruthy();
+    await page.reload();
+    await openSidebarTab(page, 'review');
+    await expect(page.locator('.review__item:not(.review__item--resolved)')).toHaveCount(1);
+    await resolve(7).focus();
+    await page.keyboard.press('Enter');
+    await expect(resolve(7)).toHaveText('Reopen');
+    await expect(card(7)).toBeFocused();
+    await page.keyboard.press('Enter');
+    expect(await open_()).toEqual([]);
+  } finally {
+    await ada.api.delete(`/api/projects/${id}?permanent=1`);
+    await ada.page.context().close();
+  }
+});
+
+test('when the reply is saved and resolving fails, Enter tries again without a second reply', async ({ browser }) => {
+  const ada = await signUp(browser, 'Ada');
+  const id = await shared(ada, 'Resolve refused', []);
+  const [c, next] = [await comment(ada, id, 'method', { body: 'Which?' }), await comment(ada, id, 'everyone', { body: 'Who?' })];
+  try {
+    const { page } = ada;
+    await open(ada, id);
+    await openSidebarTab(page, 'review');
+    const resolve = page.getByTestId(`resolve-${c}`);
+    await page.route('**/resolve', (route) => route.fulfill({ status: 500, json: { error: 'disk full' } }));
+    await page.getByTestId(`reply-${c}`).fill('Agreed.');
+    await resolve.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Could not resolve the comment: disk full')).toBeVisible();
+    await expect(resolve).toHaveText('Resolve');
+    await expect(resolve).toBeFocused();
+    await page.unroute('**/resolve');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId(`comment-${next}`)).toBeFocused();
+    const t = (await threads(ada, id)).find((x) => x.id === c)!;
+    expect([t.resolved, ...t.replies.map((r) => r.body)]).toEqual([true, 'Agreed.']);
+  } finally {
+    await ada.api.delete(`/api/projects/${id}?permanent=1`);
+    await ada.page.context().close();
   }
 });
 
@@ -186,7 +268,12 @@ test('closing a decision without deciding sends the reply in its box first', asy
     await open(ada, id);
     await openSidebarTab(page, 'review');
     await page.getByTestId(`decision-reply-${decision}`).click();
-    await page.keyboard.type('Neither fits.');
+    // too long to be sent: closing waits, as Resolve does
+    await page.getByTestId(`reply-${decision}`).fill('x'.repeat(20001));
+    await page.getByTestId(`thread-more-${decision}`).click();
+    await expect(page.getByTestId(`resolve-${decision}`)).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await page.getByTestId(`reply-${decision}`).fill('Neither fits.');
     await page.getByTestId(`thread-more-${decision}`).click();
     await expect(page.getByTestId(`resolve-${decision}`)).toHaveText('Reply and close without deciding');
     await page.getByTestId(`resolve-${decision}`).click();
