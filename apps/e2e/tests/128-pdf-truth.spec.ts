@@ -113,3 +113,24 @@ test.describe('the PDF after a change that was not typed', () => {
     } finally { await cleanup(request, id); }
   });
 });
+
+test('text a bare % hides is one folded warning, gone once ignored', async ({ page, request }) => {
+  const id = await createProject(request, 'Bare Percent');
+  try {
+    await put(request, id, 'main.tex', doc('We found the stop warm', 'when 40% of the platform is dark at noon.', '% 40% of this is a remark'));
+    await withoutAutoTypeset(page);
+    await openProject(page, id);
+    await typeset(page);
+    await expectTypesetOk(page);
+    await expect(page.getByTestId('errors-panel')).toHaveAttribute('data-open', 'false');
+    await page.getByTestId('problems-toggle').click();
+    const row = page.getByTestId('problem-warning');
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText('“of the platform is dark at noon.”');
+    await expect(row).toContainText('write 40\\%');
+    await expect(row).toContainText('main.tex:4');
+    await row.hover();
+    await row.getByTestId('problem-ignore').click();
+    await expect(row).toHaveCount(0);
+  } finally { await cleanup(request, id); }
+});

@@ -125,6 +125,16 @@ function errorContext(lines, i) {
   return { line: null, context: null, token: null };
 }
 
+/** The source text on both sides of the point TeX stopped at, for an error whose
+ *  words do not name its cause: TeX cuts long lines, so each side is its near end. */
+function nearError(lines, i) {
+  for (let j = i + 1; j < Math.min(i + 12, lines.length); j++) {
+    const m = lines[j].match(/^l\.(\d+)(?:\s(.*))?$/);
+    if (m) return { before: (m[2] || '').trimEnd().slice(-60), after: (lines[j + 1] || '').trim().replace(/\^\^M$/, '').slice(0, 60) };
+  }
+  return null;
+}
+
 /** A name TeX printed after "(" when it opened a file: a path, or a name with
  *  an extension that starts with a letter ("(12.3pt too wide)" is no file). */
 const looksLikeFile = (name) => /^(?:\.{0,2}\/|[A-Za-z]:[\\/])/.test(name) || /\.[A-Za-z][A-Za-z0-9]*$/.test(name);
@@ -137,7 +147,10 @@ const looksLikeFile = (name) => /^(?:\.{0,2}\/|[A-Za-z]:[\\/])/.test(name) || /\
  */
 function fileStack() {
   const stack = [];
+  let closed = null;
   return {
+    /** The file closed last, or null. */
+    closed: () => closed,
     /** The innermost open file, or null. */
     current() {
       for (let k = stack.length - 1; k >= 0; k--) if (stack[k]) return stack[k];
@@ -146,7 +159,7 @@ function fileStack() {
     scan(line) {
       for (let c = 0; c < line.length; c++) {
         const ch = line[c];
-        if (ch === ')') { stack.pop(); continue; }
+        if (ch === ')') { const name = stack.pop(); if (name) closed = name; continue; }
         if (ch !== '(') continue;
         let name;
         // TeX quotes a name with spaces in it: ("./my file.tex"
@@ -176,6 +189,14 @@ function parseLog(log) {
   // an error's context up to its "l.<n>" pair, and a bad box's contents.
   let quoted = 0;
   let boxDump = false;
+  // The text of an argument that never ended, which TeX prints above the error about it.
+  let runaway = null;
+  /** What a row needs besides TeX's words for its cause to be found in the sources (the app server's texcause.ts). */
+  const clues = (message, i) => {
+    if (/^Missing \$ inserted/.test(message)) { const near = nearError(lines, i); return near ? { near } : {}; }
+    if (runaway === null || !/^(?:File ended|Paragraph ended) /.test(message)) return {};
+    return { runaway, ...(message.startsWith('File ended') && files.closed() ? { ended: files.closed() } : {}) };
+  };
   const fileLineError = (line) => {
     const m = line.match(/^(?:\.\/)?([^:\s][^:]*\.\w+):(\d+):\s*(.*)$/);
     return m && !/^\d+$/.test(m[1]) && !m[3].startsWith('==>') ? m : null;
@@ -192,6 +213,10 @@ function parseLog(log) {
     if (quoted > 0) { quoted--; if (!errorLine(line)) continue; quoted = 0; }
     if (boxDump) { if (line.trim() === '') boxDump = false; continue; }
     const file = files.current();
+    if (/^Runaway (?:argument|definition|text|preamble)\?$/.test(line) && lines[i + 1] !== undefined && !errorLine(lines[i + 1])) {
+      runaway = lines[++i].slice(0, 300);
+      continue;
+    }
     // -file-line-error format: ./main.tex:31: Undefined control sequence.
     const fle = fileLineError(line);
     if (fle) {
@@ -201,7 +226,8 @@ function parseLog(log) {
       if (message && next.startsWith('\\') && !next.startsWith('\\l.')) message += ` — ${next}`;
       const ctx = errorContext(lines, i);
       if (ctx.token && /^Undefined control sequence/.test(message) && !message.includes(' — ')) message += ` — ${ctx.token}`;
-      add({ type: 'error', file: fle[1], line: Number(fle[2]), message, ...(ctx.context ? { context: ctx.context } : {}) });
+      add({ type: 'error', file: fle[1], line: Number(fle[2]), message, ...(ctx.context ? { context: ctx.context } : {}), ...clues(message, i) });
+      runaway = null;
       quoteContext(i);
       continue;
     }
@@ -210,7 +236,8 @@ function parseLog(log) {
       let message = line.replace(/^!\s*/, '');
       const ctx = errorContext(lines, i);
       if (ctx.token && /^Undefined control sequence/.test(message)) message += ` — ${ctx.token}`;
-      add({ type: 'error', ...(file && ctx.line != null ? { file } : {}), line: ctx.line, message, ...(ctx.context ? { context: ctx.context } : {}) });
+      add({ type: 'error', ...(file && ctx.line != null ? { file } : {}), line: ctx.line, message, ...(ctx.context ? { context: ctx.context } : {}), ...clues(message, i) });
+      runaway = null;
       quoteContext(i);
       continue;
     } else if (/^(LaTeX|Package|Class) .*Warning/.test(line)) {
@@ -220,16 +247,19 @@ function parseLog(log) {
       const m = line.match(/on input line (\d+)/) || (lines[i + 1] || '').match(/on input line (\d+)/);
       add({ type: 'warning', ...(file && m ? { file } : {}), line: m ? Number(m[1]) : null, message: message.trim() });
     } else if (/^Missing character: There is no /.test(line)) {
-      // XeLaTeX and LuaLaTeX leave out a character the font lacks and only log it, once per occurrence
-      const m = line.match(/^Missing character: There is no (\S+) \((?:U\+|")([0-9A-Fa-f]+)\) in font /);
+      // Every engine leaves out a character the font lacks and only logs it, once per occurrence. pdfTeX
+      // names it by its byte alone, which is no character once the log is read as UTF-8.
+      const m = line.match(/^Missing character: There is no (\S+)(?: \((?:U\+|")([0-9A-Fa-f]+)\))? in font (.+)$/);
       if (!m) continue;
-      const rest = line.slice(m[0].length).trimEnd().replace(/!$/, '');
-      if (!rest) continue;
-      const font = rest.replace(/^\[([^\]]+)\].*$/, '$1');
-      const message = `Missing character: There is no ${m[1]} (U+${m[2].toUpperCase().padStart(4, '0')}) in font ${font}`;
+      const font = m[3].trimEnd().replace(/!$/, '').replace(/^\[([^\]]+)\].*$/, '$1');
+      // TikZ typesets in nullfont on purpose: nothing is lost there
+      if (!font || font === 'nullfont') continue;
+      const message = m[2]
+        ? `Missing character: There is no ${m[1]} (U+${m[2].toUpperCase().padStart(4, '0')}) in font ${font}`
+        : /^[!-~]+$/.test(m[1]) ? `Missing character: There is no ${m[1]} in font ${font}` : `Missing character: The font ${font} lacks a character of the text`;
       if (missing.has(message)) continue;
       missing.add(message);
-      add({ type: 'warning', line: null, message });
+      add({ type: 'warning', line: null, message, ...(file ? { read: file } : {}) });
     } else if (/^Underfull|^Overfull/.test(line)) {
       // "in paragraph at lines 57--58", "in alignment at lines …", "detected at line 4"
       const m = line.match(/at lines? (\d+)/);
@@ -872,6 +902,12 @@ async function compileInner(body, job) {
   // the editor's error links and the AI-fix prompt name files the way the rest
   // of the app does. Installed .sty/.cls files stay as reported.
   for (const e of errors) {
+    for (const key of ['ended', 'read']) {
+      if (e[key] === undefined) continue;
+      const abs = path.resolve(absDir, rootDir, e[key]);
+      if (abs.startsWith(absDir + path.sep) && !abs.split(path.sep).includes(OUT_SUBDIR)) e[key] = path.relative(absDir, abs);
+      else delete e[key];
+    }
     if (typeof e.file !== 'string' || !e.file) continue;
     const abs = path.resolve(absDir, rootDir, e.file);
     if (abs === absDir || abs.startsWith(absDir + path.sep)) e.file = path.relative(absDir, abs);

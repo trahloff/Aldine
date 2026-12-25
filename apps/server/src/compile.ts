@@ -14,6 +14,7 @@ import * as pdfcheck from './pdfcheck.js';
 import { flushBranchDocs, signalAgentTypeset, signalTypesetFinished, signalTypesetWaiting } from './collab.js';
 import { noteCompile } from './activity.js';
 import { foldSignOffs } from './signoffs.js';
+import { explain, type RawError } from './texcause.js';
 
 /** `context`: the source line TeX was reading when it failed (the compiler's
  *  parser reconstructs it from the log's "l.<n>" line). `source`: the tool
@@ -22,7 +23,9 @@ export interface CompileError { type: 'error' | 'warning' | 'typesetting'; line:
   /** TeX gave up at this error, with or without saying that there is no PDF (signoffs.ts). */
   stopped?: 'here' | 'no-pdf';
   /** A warning the list opens for: it says why what the PDF shows may be wrong. */
-  open?: true }
+  open?: true;
+  /** What to do, where the sources say more than TeX's message (texcause.ts). */
+  hint?: string }
 
 export interface CompileResult {
   ok: boolean;
@@ -682,6 +685,16 @@ async function runCompile(projectId: string, branch: string, run: Run): Promise<
   }
 }
 
+/** The compiler's rows with what the sources say about them. Never the reason a typeset fails. */
+function explained(projectId: string, branch: string, rootFile: string, errors: RawError[]): CompileError[] {
+  try {
+    return explain(errors, rootFile, textOf(projectId, branch), () => listFiles(projectId, branch).filter((f) => f.type === 'file' && /\.(?:tex|bib)$/i.test(f.path)).map((f) => f.path));
+  } catch (err) {
+    console.error(`[compile] could not explain the errors: ${(err as Error).message}`);
+    return errors;
+  }
+}
+
 async function runCompileInner(projectId: string, branch: string, { draft, clean, request, askedAt, root, spentMs = 0 }: Run, agentSignals: boolean): Promise<CompileResult> {
   const key = runKey(projectId, branch, root);
   const meta: ProjectMeta = await readMeta(projectId);
@@ -823,7 +836,7 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
     pdf: raw.pdf ?? null,
     synctex: raw.synctex ?? null,
     log: raw.log ?? (raw.error ? `Compiler error: ${raw.error}` : ''),
-    errors: Array.isArray(raw.errors) ? foldSignOffs(raw.errors) : [],
+    errors: Array.isArray(raw.errors) ? foldSignOffs(neverRan || raw.stopped ? raw.errors : explained(projectId, branch, rootFile, raw.errors)) : [],
     durationMs: raw.durationMs ?? 0,
     error: raw.error,
     ...(raw.draft ? { draft: true, needsFullRun: !!raw.needsFullRun } : {}),

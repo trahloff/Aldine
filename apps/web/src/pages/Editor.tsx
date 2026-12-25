@@ -35,7 +35,7 @@ import { JOIN_FLAG } from '../editor/visual/structure';
 import Presence, { PresenceUser } from '../components/Presence';
 import FileTabs, { TabLabel } from '../components/FileTabs';
 import { PluginHost, PluginPanel, type PluginErrorsAction, type PluginCommand, type PluginConfirm } from '../plugins/host';
-import { hintFor, offersUnicodeEngine, STOPPED } from '../editor/errorHints';
+import { adviceFor, dropsCharacters, offersUnicodeEngine, STOPPED } from '../editor/errorHints';
 import { unicodeFontPlan, type UnicodeFontPlan } from '../editor/unicodeFont';
 import { IconHelp, IconReply, IconBranch, IconChevronDown, IconChevronLeft, IconChevronRight, IconComment, IconFile, IconPersonPlus, IconDownload, IconEllipsis, IconGear, IconMoon, IconFiles, IconBook, IconHistory, IconQuote, IconRun, IconSpark, IconLayoutBoth, IconLayoutEditor, IconLayoutPdf, IconSearch, IconSidebar, IconToSource, IconToPdf, IconMinus, IconPlus, IconRefresh, IconReplace, IconCopy, IconPeople, IconShield, IconInfo, IconPencil, IconBookmark, IconUpload, IconFolderPlus, IconFilePlus, IconFolderUpload, IconTrash, IconSignOut } from '../components/Icons';
 import CommandPalette, { Command, PaletteTrigger } from '../components/CommandPalette';
@@ -3031,16 +3031,17 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   );
   const ignoredHere = allProblems.length - errors.length;
   const errCount = errors.filter((e) => e.type === 'error').length;
+  const lostCharacters = dropsCharacters(errors);
   // The run's outcome for the status region; an adopted, out-of-date PDF on
   // opening is not news.
   useEffect(() => {
     const r = compile.result;
     if (!r || compile.outdated || (compile.status !== 'ok' && compile.status !== 'error')) return;
     setAnnounce(r.stopped ? 'Typesetting stopped'
-      : r.ok ? 'Typeset: the PDF is up to date'
+      : r.ok ? (lostCharacters ? 'Typeset, but characters are missing in the PDF: the problems list names them' : 'Typeset: the PDF is up to date')
       : errCount > 0 ? `Typesetting stopped on ${errCount} error${errCount === 1 ? '' : 's'}`
       : 'Typesetting failed: the log has the details');
-  }, [compile.result, compile.outdated, compile.status, errCount]);
+  }, [compile.result, compile.outdated, compile.status, errCount, lostCharacters]);
   /** The first error with a line to go to, where the Problems list's row would go. */
   const firstError = (() => {
     for (const e of errors) {
@@ -3310,11 +3311,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const shortKind = busy ? 'busy' : compile.status === 'ok' && compile.result ? 'ok' : compile.status === 'error' ? 'error' : null;
   const waitingForPull = typesetWaiting && compile.status === 'compiling';
   const shortText = shortKind === 'busy' ? (waitingForPull ? 'Waiting for new commits…' : 'Typesetting…')
+    : shortKind === 'ok' && lostCharacters ? 'Characters missing'
     : shortKind === 'ok' ? `Typeset in ${((compile.wallMs ?? compile.result!.durationMs) / 1000).toFixed(1)}s`
       : errCount > 0 ? `${errCount} error${errCount === 1 ? '' : 's'}` : 'Failed';
   const typesetShort = shortKind ? (
     <button className={`typeset-short typeset-short--${shortKind}`} onClick={() => revealRef.current('pdf')} data-tip="Show the PDF" aria-label={`${shortText}. Show the PDF`} data-testid="typeset-status-short">
-      <span className={`dot dot--${shortKind}`} /> <span className="typeset-short__text">{shortText}</span>
+      <span className={`dot dot--${shortKind === 'ok' && lostCharacters ? 'warn' : shortKind}`} /> <span className="typeset-short__text">{shortText}</span>
     </button>
   ) : null;
 
@@ -4070,8 +4072,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             // A file that is not the project's (an installed .sty) has no line
             // here to go to.
             const unicodeOffer = [...errors].sort((a, b) => (a.type === 'error' ? 0 : 1) - (b.type === 'error' ? 0 : 1)).find((x) => offersUnicodeEngine(x.message));
+            // the warning the list opens for stands above the others
+            const weight = (e: (typeof errors)[number]) => (e.type === 'error' ? 0 : e.open ? 1 : 2);
             const row = (e: (typeof errors)[number], i: number, testId?: string) => {
-              const hint = hintFor(e.message, !authEnabled || admin);
+              const hint = adviceFor(e, !authEnabled || admin);
               const stop = e.stopped && STOPPED[e.stopped];
               const file = e.file;
               const target = file ? projectFileFor(files, file) ?? undefined : texFiles.length === 1 ? texFiles[0].path : undefined;
@@ -4206,7 +4210,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                     {/* Errors render before warnings: a failing biblatex run emits
                         100+ citation warnings and the one actionable error must
                         never sit past the row cap. */}
-                    {capped([...errors].sort((a, b) => (a.type === 'error' ? 0 : 1) - (b.type === 'error' ? 0 : 1)))}
+                    {capped([...errors].sort((a, b) => weight(a) - weight(b)))}
                     {layout.length > 0 && (
                       <>
                         <button className="errors__group" onClick={toggleLayout} aria-expanded={layoutOpen} data-testid="layout-toggle">
@@ -4276,7 +4280,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 // problems panel to hold the button.
                 <button className="pdf-status__log" onClick={() => setShowLog(true)} data-tip="View the typesetting log" data-testid="pdf-status-log">
                   {compile.status === 'idle' && <><span className="dot dot--warn" /> Out of date</>}
-                  {compile.status === 'ok' && <><span className="dot dot--ok" /> <span className="pdf-status__verb">Typeset in </span>{secs}{run.needsFullRun && (
+                  {compile.status === 'ok' && lostCharacters && <><span className="dot dot--warn" /> <span data-testid="pdf-characters-missing">Characters missing</span></>}
+                  {compile.status === 'ok' && !lostCharacters && <><span className="dot dot--ok" /> <span className="pdf-status__verb">Typeset in </span>{secs}{run.needsFullRun && (
                     <span className="pdf-status__draft" data-testid="draft-pending"> · draft, references next</span>
                   )}</>}
                   {compile.status === 'error' && (run.stopped ? <><span className="dot dot--warn" /> Stopped</> : failedLabel)}

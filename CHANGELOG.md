@@ -180,6 +180,22 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - Accepting a suggestion typesets the PDF again when auto-typeset is on, as your
   own typing does. The preview used to keep the old wording under a green dot.
   Several accepts in a row start one typeset.
+- "Missing $ inserted" comes with advice that fits its cause: a name such as
+  `stop_day` needs `\_`, a formula lacks its `$`, or a formula contains an empty
+  line. When the text does not settle it, the hint names the possibilities. The
+  old hint could turn a visible error into a misprint.
+- A brace that is never closed in an `\input` file leads to the line where it
+  was opened, not to the `\input` line in the main document. When that line is
+  only likely, the hint says "Probably".
+- A PDF that lacks characters because the font does not have them no longer
+  counts as a plain success. The status says "Characters missing", and the list
+  of problems opens and names each character and the lines it stands in. This
+  holds for XeLaTeX, LuaLaTeX and pdfLaTeX; pdfLaTeX does not say which
+  character it was.
+- A bare `%` after a number, as in "40% of the platform", hides the rest of the
+  line from the PDF. The list of problems now has a warning with the hidden
+  words and the repair, `40\%`. It looks for English sentences that go on
+  behind the `%`, and **Ignore** removes it.
 - Selecting text in the PDF preview works from the first letter of a line. A
   drag that began on its edge often selected nothing.
 - Text typed just before the server was killed no longer disappears. When a

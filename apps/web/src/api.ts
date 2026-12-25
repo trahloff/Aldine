@@ -261,7 +261,9 @@ export interface TreeEntry { path: string; type: 'file' | 'dir'; size?: number; 
  *  `stopped`: TeX gave up at this error, `no-pdf` when it said it made none. */
 export interface CompileError { type: 'error' | 'warning' | 'typesetting'; line: number | null; message: string; file?: string; stopped?: 'here' | 'no-pdf';
   /** A warning the Problems list opens for; absent from older servers. */
-  open?: true }
+  open?: true;
+  /** What to do, read from the sources; it takes the place of the hint for the message (errorHints.ts). */
+  hint?: string }
 export interface CompileResult {
   ok: boolean;
   /** The document this run typeset; absent from older servers. */
