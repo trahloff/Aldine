@@ -23,11 +23,12 @@ import { latePush, pullIntoEditors, resetEditorsToRemote, switchEditorsTo, under
 import { pruneImages, restoreImage, saveImage } from './undoImages.js';
 import { plainFailure, explainGitFailure, explainCreateRepoFailure, explainChangeRequestFailure, explainRepoReadFailure, noAnswer } from './sync-errors.js';
 import { betweenRewrites, outlivedRewrite, ProjectShutError, settledOrShut } from './rewriting.js';
-import { flushBranchDocs, refreshBranchDocsFromDisk, signalCommitted, evictDoc, evictTree, scheduleCommit, closeProjectConnections, markPathsChanged, markTreeChanged, contentVersion, fileVersion, versionConflict, applySuggestionToDoc, protectedProjects, agentSessionActive, docView, withCrlf, commentText, anchorsAt, bumpCommentsSignal, signalThread } from './collab.js';
+import { flushBranchDocs, refreshBranchDocsFromDisk, signalCommitted, bumpFilesSignal, evictDoc, evictTree, placeDocs, docHasClient, scheduleCommit, closeProjectConnections, markPathsChanged, markTreeChanged, contentVersion, fileVersion, versionConflict, applySuggestionToDoc, protectedProjects, agentSessionActive, docView, withCrlf, commentText, anchorsAt, bumpCommentsSignal, signalThread } from './collab.js';
 import { publishProjectEvent } from './events.js';
 import { trashProject, restorableUntil } from './trash.js';
 import { noteEdit, editorOf, forgetBranch, activitySnapshot, backfillLastEdits } from './activity.js';
 import type { ProjectActivity } from './db/types.js';
+import { noteMoved, trailsOf, type MovedBy } from './movedFiles.js';
 import { db } from './db/index.js';
 import { listPlugins, pluginAssetPath } from './plugins.js';
 import { listThemes } from './themes.js';
@@ -171,6 +172,14 @@ const looker = (req: any): auth.PublicUser | null => (auth.AUTH_ENABLED && !req.
 function signNextSave(req: any, branch: string, paths: string[]): void {
   const u = reqUser(req);
   if (u?.name) gitops.noteWriters(req.params.id, branch, paths, { id: u.id, name: u.name, ...(u.commitEmail ? { email: u.commitEmail } : {}) });
+}
+
+/** Who renames or deletes, for the tabs that have the file open. Without accounts, the name the browser goes by. */
+function movedBy(req: any, author: unknown): { by?: MovedBy } {
+  const u = reqUser(req);
+  if (u) return { by: { id: u.id, ...(u.guest ? { name: u.name } : {}), ...(req._tokenScope ? { token: true as const } : {}) } };
+  const name = !auth.AUTH_ENABLED && typeof author === 'string' ? gitops.commitSafeName(author).slice(0, 100) : '';
+  return name ? { by: { name } } : {};
 }
 
 /** The signed-in person as the author of a commit their request makes. */
@@ -2545,6 +2554,29 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     }
   });
 
+  // What became of a file that a tab has open and that is no longer listed.
+  // `doc`: some of the Yjs clients in the tab's copy of its document, by which
+  // it is told from another file that had the path before or has it now.
+  // `now` is null when it was deleted (known: true), or when nothing is known,
+  // as after a rename made outside Aldine.
+  app.get<{ Params: { id: string }; Querystring: Q & { doc?: string } }>('/api/projects/:id/file/moved', async (req, reply) => {
+    const { branch = 'main', path: rel } = req.query;
+    const norm = typeof rel === 'string' ? importPath(rel) : null;
+    if (!norm) return reply.code(400).send({ error: 'path required' });
+    if (typeof branch !== 'string' || !BRANCH_RE.test(branch) || branch.includes('..')) return reply.code(400).send({ error: 'invalid branch name' });
+    if (isHiddenPath(norm)) return reply.code(403).send({ error: 'forbidden path' });
+    const clients = String(req.query.doc ?? '').split(',').slice(0, 100).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
+    const isThere = (p: string) => store.fileExists(req.params.id, branch, p) && (!clients.length || docHasClient(req.params.id, branch, p, clients));
+    const trails = trailsOf(req.params.id, branch, norm);
+    if (isThere(norm)) return { known: true, now: norm };
+    const found = trails.find((t) => t.path !== null && isThere(t.path)) ?? trails.find((t) => t.path === null);
+    if (!found) return { known: false, now: null };
+    const { by } = found;
+    const account = by?.id && !by.name ? await db().getUser(by.id).catch(() => null) : null;
+    const name = by?.name ?? account?.name;
+    return { known: true, now: found.path, ...(name ? { by: name } : {}), ...(by?.id && by.id === reqUser(req)?.id ? { mine: true } : {}), ...(by?.token ? { token: true } : {}) };
+  });
+
   // The project's source as a ZIP a person can keep, send to a journal or
   // import again (archive.ts).
   app.get<{ Params: { id: string }; Querystring: Q }>('/api/projects/:id/archive', async (req, reply) => {
@@ -2630,9 +2662,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       return { ok: true, ...(newRoot ? { newRoot } : {}), ...(isNew && ignored ? { ignored: [importPath(rel) ?? rel] } : {}) };
     });
 
-  app.post<{ Params: { id: string }; Body: { branch?: string; from: string; to: string } }>(
+  app.post<{ Params: { id: string }; Body: { branch?: string; from: string; to: string; author?: string } }>(
     '/api/projects/:id/file/rename', async (req, reply) => {
-      const { branch = 'main', from, to } = req.body || {};
+      const { branch = 'main', from, to, author } = req.body || {};
       if (!from || !to) return reply.code(400).send({ error: 'from/to required' });
       if (!namesEntry(from) || !namesEntry(to)) return reply.code(400).send({ error: NOT_AN_ENTRY });
       if (isHiddenPath(from) || isHiddenPath(to)) return reply.code(403).send({ error: 'forbidden path' });
@@ -2668,8 +2700,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         // debounce window would be renamed away and lost. Nothing is awaited from
         // here to the rename, or what is typed meanwhile would be lost the same way.
         flushBranchDocs(req.params.id, branch);
-        // The new name gets a document of its own, which does not know the old
-        // one's history: comments are placed before the rename, anchored anew after it.
+        // The document can fail to move along (placeDocs), and one never opened
+        // has none: comments are placed before the rename, anchored anew after it.
         const read = new Map<string, ReturnType<typeof commentText>>();
         const placed = threads.flatMap((c) => {
           const file = importPath(c.file);
@@ -2681,9 +2713,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         });
         // evict the source doc so its final store can't recreate the old file
         const listed = wasDir ? store.listFiles(req.params.id, branch).map((f) => f.path) : [];
-        if (wasDir && normFrom) evictTree(req.params.id, branch, normFrom, listed);
-        else evictDoc(req.params.id, branch, from);
-        store.renameFile(req.params.id, branch, from, to);
+        const docs = wasDir && normFrom ? evictTree(req.params.id, branch, normFrom, listed) : evictDoc(req.params.id, branch, src);
+        try { store.renameFile(req.params.id, branch, from, to); } catch (err) { placeDocs(req.params.id, branch, docs); throw err; }
+        placeDocs(req.params.id, branch, new Map([...docs].map(([p, state]) => [dst + p.slice(src.length), state])));
+        noteMoved(req.params.id, { branch, from: src, to: dst, ...(wasDir ? { dir: true } : {}), ...movedBy(req, author) });
         signNextSave(req, branch, (wasDir ? listed.filter((p) => p.startsWith(`${src}/`)) : [src]).flatMap((p) => [p, dst + p.slice(src.length)]));
         const anchors = new Map([...new Set(placed.map((p) => p.next))].flatMap((next) => {
           const here = placed.filter((p) => p.next === next);
@@ -2720,6 +2753,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         } else if (!meta.rootFile) {
           newRoot = await adoptRootIfUnset(req.params.id, branch, to);
         }
+        // Whoever read the project between the rename and here has the old one.
+        if (newRoot) bumpFilesSignal(req.params.id, branch);
       } catch { /* meta unreadable — leave as-is */ }
       // Review threads name their file; left on the old path they lose their
       // highlights and Accept edits a file that no longer exists.
@@ -2755,6 +2790,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (wasDir && norm) evictTree(req.params.id, branch, norm, listed);
       else evictDoc(req.params.id, branch, rel);
       store.deleteFile(req.params.id, branch, rel);
+      if (existed && norm) noteMoved(req.params.id, { branch, from: norm, to: null, ...(wasDir ? { dir: true } : {}), ...movedBy(req, req.query.author) });
     };
     // Files are deleted to make room, so unsaved text on a full disk must not
     // stop it. What the undo would bring back is not on the disk then: only
@@ -2822,6 +2858,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
           newRoot = root || undefined;
           return { ...m, rootFile: root };
         });
+        bumpFilesSignal(req.params.id, branch);
       }
     } catch { /* meta unreadable — leave as-is */ }
     return { ok: true, ...(newRoot ? { newRoot } : {}), commit, pending: existed && manual, ...(manual ? { undo } : {}) };

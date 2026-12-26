@@ -30,8 +30,8 @@ describe('open tabs', () => {
   });
 
   it('follows a renamed file or folder in place', () => {
-    expect(renameTabs(['main.tex', 'ch/a.tex', 'ch/b.tex', 'chx.tex'], 'ch', 'chapters')).toEqual(['main.tex', 'chapters/a.tex', 'chapters/b.tex', 'chx.tex']);
-    expect(renameTabs(['a.tex', 'b.tex'], 'a.tex', 'c.tex')).toEqual(['c.tex', 'b.tex']);
+    expect(renameTabs(['main.tex', 'ch/a.tex', 'ch/b.tex', 'chx.tex'], (p) => p.replace(/^ch\//, 'chapters/'))).toEqual(['main.tex', 'chapters/a.tex', 'chapters/b.tex', 'chx.tex']);
+    expect(renameTabs(['a.tex', 'b.tex', 'c.tex'], (p) => (p === 'a.tex' ? 'c.tex' : p))).toEqual(['c.tex', 'b.tex']); // one tab a file
   });
 
   it('keeps the strip per project and branch, and survives junk', () => {

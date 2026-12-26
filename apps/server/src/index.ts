@@ -13,6 +13,7 @@ import { TRASH_DAYS } from './trash.js';
 import { initProjectEvents } from './events.js';
 import { autosave } from './gitops.js';
 import { sweepKeptDocs } from './keptDocs.js';
+import { sweepMoved } from './movedFiles.js';
 import * as store from './store.js';
 import { captureError } from './observability.js';
 import { db, initDb, closeDb } from './db/index.js';
@@ -126,7 +127,7 @@ const sweepMarks = () => pruneAllMarks().catch((err) => console.error('[aldine] 
 void sweepMarks();
 setInterval(sweepMarks, 24 * 60 * 60 * 1000).unref();
 // Kept doc states of removed files (keptDocs.ts) expire after a day.
-const sweepKept = () => { try { sweepKeptDocs(); } catch (err) { console.error('[aldine] kept doc sweep failed', err); } };
+const sweepKept = () => { try { sweepKeptDocs(); sweepMoved(); } catch (err) { console.error('[aldine] kept doc sweep failed', err); } };
 sweepKept();
 setInterval(sweepKept, 60 * 60 * 1000).unref();
 // A share link's expiry reaches the sockets it let in within this interval;

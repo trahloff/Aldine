@@ -10,6 +10,7 @@ import { spawn } from 'node:child_process';
 import { BRANCH_RE, isHiddenPath, safeJoin } from './util.js';
 import { noteStorageChanged } from './storage.js';
 import { forgetBranchKeptDocs } from './keptDocs.js';
+import { forgetBranchMoved } from './movedFiles.js';
 import { assertGitSafe, gitHardeningArgs } from './gitguard.js';
 import { stripAttestation } from './attestation.js';
 import { gitTransportConfig } from './remote-types.js';
@@ -260,6 +261,7 @@ export async function deleteBranchHeld(id: string, name: string): Promise<void> 
   // under it, and a later branch of the same name would inherit it.
   pendingAttributed.delete(attributionKey(id, name));
   forgetBranchKeptDocs(id, name);
+  forgetBranchMoved(id, name);
   if (!there) throw new BranchGoneError(name);
 }
 

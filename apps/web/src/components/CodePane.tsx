@@ -236,6 +236,8 @@ export type DocEndReason = 'branch-gone' | 'doc-replaced';
 interface Props {
   projectId: string;
   branch: string;
+  /** May change while the pane stays: the file was renamed, and the document
+   *  goes on under the new name (docCache, follow). Another file needs a new pane. */
   filePath: string;
   /** Project root file — figure previews resolve image paths against its dir. */
   rootFile?: string;
@@ -366,6 +368,10 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
   const cbRef = useRef({ onDocChanged, onStats, onWrite, onAccessDenied, onDocEnded, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage, onShowProblems, onFormatState, onTabLeaves, onCommentPlaces });
   cbRef.current = { onDocChanged, onStats, onWrite, onAccessDenied, onDocEnded, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage, onShowProblems, onFormatState, onTabLeaves, onCommentPlaces };
   const providerRef = useRef<HocuspocusProvider | null>(null);
+  const fileRef = useRef(filePath);
+  fileRef.current = filePath;
+  /** Tells the page again what it keeps by file name. */
+  const renamedRef = useRef<() => void>(() => {});
   const toast = useToast();
   const toastRef = useRef(toast);
   toastRef.current = toast;
@@ -710,7 +716,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     // Read again only after the typing stops: the whole file is parsed for it.
     const reportOutline = (reparse: boolean) => {
       const view = viewRef.current;
-      if (!view || !cbRef.current.onOutline || !/\.tex$/i.test(filePath)) return;
+      if (!view || !cbRef.current.onOutline || !/\.tex$/i.test(fileRef.current)) return;
       const entries = reparse || !outline ? documentOutline(view.state) : outline.entries;
       const current = headingAt(entries, view.state.doc.lineAt(view.state.selection.main.head).number);
       if (outline && outline.current === current && sameOutline(outline.entries, entries)) return;
@@ -718,7 +724,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       cbRef.current.onOutline(outline);
     };
     warmBib(projectId, branch); // so \cite hover tooltips have data immediately
-    const docName = `${projectId}::${branch}::${filePath}`;
+    const docName = `${projectId}::${branch}::${fileRef.current}`;
     // A file left recently comes back from editor/docCache already synced,
     // with its undo history; any other loads empty until 'synced'.
     const doc = openDoc(docName);
@@ -749,6 +755,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     const vimComp = new Compartment();
     tabOutRef.current = TAB_INDENTS;
     const diffComp = new Compartment();
+    const bracketComp = new Compartment();
     const readOnlyComp = new Compartment();
     // Until the first sync the editor holds an empty document: an edit made to
     // it would land at the top of the file once the server's text arrives.
@@ -827,7 +834,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
           syntaxHighlighting(aldineHighlight),
           syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
           closeBrackets(),
-          latexCloseBrackets(filePath),
+          bracketComp.of(latexCloseBrackets(fileRef.current)),
           rectangularSelection(),
           highlightActiveLine(),
           jumpHold,
@@ -840,10 +847,10 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
               latexPackageCompletions(latexCompletionSource(true)),
               keyCommandCompletionSource,
               everydayCompletionSource,
-              macroCompletionSource(projectId, branch, () => filePath),
-              pathCompletionSource(projectId, branch, () => filePath),
+              macroCompletionSource(projectId, branch, () => fileRef.current),
+              pathCompletionSource(projectId, branch, () => fileRef.current),
               citeCompletionSource(projectId, branch),
-              refCompletionSource(projectId, branch, () => filePath),
+              refCompletionSource(projectId, branch, () => fileRef.current),
             ],
           }),
           // enableAutocomplete:false keeps the package from adding an autocompletion with its own override;
@@ -919,7 +926,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
                 const sel = state.selection.main;
                 const text = state.doc.toString();
                 cbRef.current.onStats({
-                  file: filePath,
+                  file: fileRef.current,
                   document: isDocument(text),
                   words: latexWordCount(text),
                   selWords: sel.empty ? null : latexWordCount(state.sliceDoc(sel.from, sel.to)),
@@ -952,8 +959,8 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
           tooltips({ tooltipSpace: (view) => view.dom.getBoundingClientRect() }),
           EditorView.lineWrapping,
           // browser-native spellcheck on prose (only meaningful for .tex/.md)
-          spellComp.of(spellcheckExtension(spellcheck, spellLang, filePath)),
-          EditorView.contentAttributes.of({ 'aria-label': `Text of ${filePath}`, 'aria-describedby': keysHint }),
+          spellComp.of(spellcheckExtension(spellcheck, spellLang, fileRef.current)),
+          EditorView.contentAttributes.of(() => ({ 'aria-label': `Text of ${fileRef.current}`, 'aria-describedby': keysHint })),
           readOnlyComp.of(readOnly ? readOnlyDoc(ydoc) : []),
           loadGate.of(provider.isSynced ? [] : readOnlyDoc(ydoc)),
           modeComp.of(mode === 'visual' ? visualExtensions(deps) : sourceExtensions),
@@ -1008,7 +1015,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       // would mark the whole baseline removed.
       if (baselineRef.current) view.dispatch({ effects: setDiffBaseline.of(baselineRef.current) });
       const loaded = view.state.doc.toString();
-      cbRef.current.onStats?.({ words: latexWordCount(loaded), selWords: null, file: filePath, document: isDocument(loaded) });
+      cbRef.current.onStats?.({ words: latexWordCount(loaded), selWords: null, file: fileRef.current, document: isDocument(loaded) });
       reportOutline(true);
       diagPlaced.current = { run: diagRunRef.current, content: JSON.stringify(diagRef.current.list) };
       view.dispatch({ effects: [setDiagnostics.of(diagRef.current.list), setHiddenDiagnostics.of(diagRef.current.hidden)] });
@@ -1033,7 +1040,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     const keepSpot = () => {
       if (document.visibilityState !== 'hidden' || !provider.isSynced) return;
       const s = captureSpot(view);
-      if (s) fileSpots.set(docName, s);
+      if (s) fileSpots.set(doc.name, s);
     };
     document.addEventListener('visibilitychange', keepSpot);
     // Focus can move off the text while the window is away, without a blur event.
@@ -1058,7 +1065,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       heldText.className = 'code-pane__held';
       heldText.tabIndex = 0;
       heldText.dataset.testid = 'held-text';
-      heldText.setAttribute('aria-label', `Your version of ${filePath}, not saved yet`);
+      heldText.setAttribute('aria-label', `Your version of ${fileRef.current}, not saved yet`);
       heldText.textContent = held.ytext.toString();
       view.dom.parentElement?.append(heldText);
     }
@@ -1087,7 +1094,18 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       if (last) onSyncState(last);
     }, 200) : undefined;
 
+    renamedRef.current = () => {
+      view.dispatch({ effects: bracketComp.reconfigure(latexCloseBrackets(fileRef.current)) });
+      if (last) onSyncState(last);
+      if (!syncedRef.current) return;
+      const text = view.state.doc.toString();
+      cbRef.current.onStats?.({ words: latexWordCount(text), selWords: null, file: fileRef.current, document: isDocument(text) });
+      outline = null;
+      reportOutline(true);
+    };
+
     return () => {
+      renamedRef.current = () => {};
       window.removeEventListener('focus', onWindowFocus);
       if (statsTimer) clearTimeout(statsTimer);
       if (commentTimer) clearTimeout(commentTimer);
@@ -1115,7 +1133,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       onUsers([]);
       if (provider.isSynced) {
         const s = captureSpot(view);
-        if (s) fileSpots.set(docName, s);
+        if (s) fileSpots.set(doc.name, s);
       }
       // yCollab gives each binding an UndoManager of its own that nothing
       // uses; on a doc that outlives the pane it would stay subscribed.
@@ -1126,7 +1144,13 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       reconfRef.current = null;
       readOnlyRef.current = null;
     };
-  }, [projectId, branch, filePath]);
+  }, [projectId, branch]);
+  const shownFile = useRef(filePath);
+  useLayoutEffect(() => {
+    if (shownFile.current === filePath) return;
+    shownFile.current = filePath;
+    renamedRef.current();
+  }, [filePath]);
 
   useEffect(() => {
     viewRef.current?.dispatch({ effects: setAgentSeen.of(agentSeenAt) });

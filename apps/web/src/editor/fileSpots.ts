@@ -48,6 +48,8 @@ export interface SpotStore {
   set(name: string, spot: Spot): void;
   /** Follows edits to a file nobody is looking at; kept by the next set or flush. */
   map(name: string, changes: ChangeDesc): void;
+  /** The file has another name now. */
+  rename(from: string, to: string): void;
   flush(): void;
 }
 
@@ -86,6 +88,14 @@ export function makeSpotStore(store: SafeStore = safeStorage, max = MAX): SpotSt
       const m = load();
       const s = m.get(name);
       if (s) m.set(name, mapSpot(s, changes));
+    },
+    rename(from, to) {
+      const m = load();
+      const s = m.get(from);
+      if (!s) return;
+      m.delete(from);
+      m.set(to, s);
+      flush();
     },
     flush,
   };

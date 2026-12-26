@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, type SinceVisit, type SinceComment, ApiError, CompileResult, ImportedProject, ProjectDetail, TreeEntry, Comment, type DecisionChoice, type DecisionDraft, ReplaceResult, SearchMatch, localUser, accountIdentity, onSignedOut, setLocalName, type AuthUser } from '../api';
+import { api, type SinceVisit, type SinceComment, ApiError, CompileResult, ImportedProject, ProjectDetail, TreeEntry, Comment, type DecisionChoice, type DecisionDraft, ReplaceResult, SearchMatch, localUser, accountIdentity, onSignedOut, setLocalName, type AuthUser, type Whereabouts } from '../api';
 import { normalizeDeepLinkPath, resolveDeepLinkFile } from '../util/deepLink';
 import { lastInputWasPointer } from '../util/modality';
 import { useToast, useToastDismiss } from '../components/Toast';
@@ -18,8 +18,9 @@ import CodePane, { CodePaneHandle, type DocEndReason, EditorMode, type LineTarge
 import type { Diagnostic } from '../editor/diagnostics';
 import type { FormatState } from '../editor/visual/commands';
 import { setVisualEngine, setVisualFiles } from '../editor/visual/context';
-import { abandonDoc, closeParkedDocs, forgetUnsent, hasUnsentDocs, setDocAccount, unsentTexts } from '../editor/docCache';
-import { useUnsentDocs } from '../editor/unsentDocs';
+import { abandonDoc, closeParkedDocs, followDoc, forgetUnsent, hasUnsentDocs, setDocAccount, shownDoc, unsentTexts } from '../editor/docCache';
+import { goneSentence, movedSentence, whereIs } from '../editor/movedFiles';
+import { download, useUnsentDocs } from '../editor/unsentDocs';
 import PdfPane, { PdfPaneHandle, type PdfFit, type PdfSelection } from '../components/PdfPane';
 import FilePreview from '../components/FilePreview';
 import { nextZoom, PDF_ZOOM_RANGE, PDF_ZOOM_STEPS, previewKind, unsavedEditsFile, zoomKeys } from '../util/filePreview';
@@ -268,6 +269,9 @@ const MAX_PASTED_IMAGE = 10 * 1024 * 1024;
 
 /** `linkProblem`: why the share link the page was opened with let nobody in. */
 
+/** An open file that is no longer listed. `own`: renamed in this tab. */
+type Went = Whereabouts & { path: string; own?: true };
+
 export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const { id = '' } = useParams();
   const [params, setParams] = useSearchParams();
@@ -312,6 +316,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const [activeFile, setActiveFile] = useState<string | null>(null);
   const activeFileRef = useRef(activeFile);
   activeFileRef.current = activeFile;
+  const openTabsRef = useRef<string[]>([]);
   const [tab, setTab] = useState<'files' | 'history' | string>('files');
   const [compile, setCompile] = useState<CompileState>({ status: 'idle', result: null });
   const outputs = useOutputFiles(compile.result?.pdfUrl || null);
@@ -662,8 +667,21 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   /** The open file's sync state, under the pane it came from (`paneKey`). */
   const [sync, setSync] = useState<{ key: string; state: SyncState } | null>(null);
   const paneKey = `${id}::${branch}::${activeFile}`;
+  /** The open file was deleted elsewhere: its text stays on screen, read-only, until the person leaves it. */
+  const [deletedFile, setDeletedFile] = useState<{ key: string; path: string; text: string } | null>(null);
+  const deletedOpen = deletedFile?.key === paneKey ? deletedFile : null;
+  const goneRef = useRef(deletedOpen);
+  goneRef.current = deletedOpen;
+  // A renamed file keeps its pane, and with it the caret, the scroll position
+  // and the keyboard: the pane goes by a number, not by the file's name.
+  const pane = useRef<{ path: string | null; n: number }>({ path: null, n: 0 });
+  const paneGoesOnAs = useRef<string | null>(null);
+  if (pane.current.path !== activeFile) {
+    pane.current = { path: activeFile, n: pane.current.n + (activeFile && paneGoesOnAs.current === activeFile ? 0 : 1) };
+    paneGoesOnAs.current = null;
+  }
   // Switching files or branches stays in the editor and is not asked about.
-  const leaving = useLeaveGuard(() => !!(sync?.key === paneKey && sync.state.unsynced) || hasUnsentDocs() || hasUnstoredDocs());
+  const leaving = useLeaveGuard(() => !!(sync?.key === paneKey && sync.state.unsynced && !deletedOpen) || hasUnsentDocs() || hasUnstoredDocs());
   const unstored = useUnstoredDocs();
   const explainUnstored = useCallback((text: string) => toast(text, 'info', { key: 'unstored', sticky: true }), [toast]);
   useEffect(() => {
@@ -927,7 +945,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // again since. What was typed and not saved is offered, and nothing moves
   // until the person says so.
   const [reopened, setReopened] = useState(0);
+  const goneElsewhere = useRef<(file: string) => Promise<boolean>>(async () => false);
   const onDocEnded = useCallback(async (reason: DocEndReason, file: string) => {
+    if (reason === 'doc-replaced' && await goneElsewhere.current(file)) return;
     // whoever deleted it here is on their way to main
     await new Promise((r) => setTimeout(r, 1000));
     if (branchRef.current !== branch) return;
@@ -961,12 +981,42 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   }, [id, branch]);
   useEffect(() => { refreshDocWords(); }, [refreshDocWords]);
 
+  /** What this tab is deleting: it says so itself, and moves off it. */
+  const localRemoval = useRef<string | null>(null);
+  const listings = useRef({ asked: 0, shown: 0 });
+  /** A rename made here, until the listing has it. */
+  const renamingHere = useRef<{ from: string; to: string } | null>(null);
+  /** The open files a new listing lacks, and what became of them. */
+  const whereOpenFilesWent = useCallback(async (f: TreeEntry[]): Promise<Went[]> => {
+    if (filesForRef.current !== `${id}::${branch}`) return [];
+    const there = new Set(f.map((e) => e.path));
+    const open = new Set([activeFileRef.current, ...openTabsRef.current, docRef.current]);
+    const lost = [...open].filter((p): p is string => !!p && !there.has(p) && p !== goneRef.current?.path && !(localRemoval.current && within(p, localRemoval.current)));
+    return Promise.all(lost.map(async (path) => {
+      const own = renamingHere.current;
+      if (own && within(path, own.from)) return { path, known: true, now: own.to + path.slice(own.from.length), own: true };
+      return { path, ...(await whereIs(id, branch, path, shownDoc(`${id}::${branch}::${path}`)?.ydoc)) };
+    }));
+  }, [id, branch]);
+  /** Set below, with the open tabs. */
+  const applyWent = useRef<(went: Went[], f: TreeEntry[]) => void>(() => {});
+
   /** `pending`: a listing already asked for (the open asks for it beside the project). */
   const loadFiles = useCallback(async (pending?: Promise<TreeEntry[]>) => {
     // Several call sites invoke this fire-and-forget (onChanged, tree callbacks);
     // swallow transient failures with a toast instead of an unhandled rejection.
+    const n = ++listings.current.asked;
     try {
-      const f = await (pending ?? api.listFiles(id, branch));
+      let f = await (pending ?? api.listFiles(id, branch));
+      let went = await whereOpenFilesWent(f);
+      // renamed once more after the list was read
+      for (let i = 0; i < 3 && went.some((w) => w.now !== null && !f.some((e) => e.path === w.now)); i++) {
+        f = await api.listFiles(id, branch);
+        went = await whereOpenFilesWent(f);
+      }
+      if (n < listings.current.shown) return f; // a later one is on screen
+      listings.current.shown = n;
+      applyWent.current(went, f);
       setFiles(f);
       setFilesFor(`${id}::${branch}`);
       // files changed (rename/delete/upload/Zotero import) → bib & label indexes are stale
@@ -978,7 +1028,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       toast('Could not refresh the file list', 'error');
       return [];
     }
-  }, [id, branch, toast, refreshDocWords]);
+  }, [id, branch, toast, refreshDocWords, whereOpenFilesWent]);
 
   // The Revision tab goes with the letter's style file.
   const revisionGone = tab === 'revision' && filesFor === `${id}::${branch}` && !hasRevision(files);
@@ -2015,11 +2065,6 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [loadFiles]);
-  // A file this tab has open can be deleted or renamed elsewhere. Keeping the
-  // editor on it would write it back on the next keystroke; move off it and
-  // say so. This tab's own delete/rename names the path first, so it stays
-  // silent for those.
-  const localRemoval = useRef<string | null>(null);
   /** Paths this browser's other windows deleted a moment ago: their removal is no one else's. */
   const removedNearby = useRef(new Map<string, number>());
   useEffect(() => {
@@ -2030,16 +2075,6 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     };
     return () => ch.close();
   }, [id, branch]);
-  useEffect(() => {
-    if (!filesLoaded || !activeFile || (localRemoval.current && within(activeFile, localRemoval.current))) return;
-    if (files.some((f) => f.path === activeFile)) return;
-    const next = files.find((e) => e.path === project?.rootFile)
-      || files.find((e) => e.type === 'file' && /\.tex$/i.test(e.path))
-      || files.find((e) => isUserFile(e) && !e.binary);
-    setActiveFile(next?.path || null);
-    const mine = [...removedNearby.current].some(([p, at]) => Date.now() - at < 30_000 && within(activeFile, p));
-    toast(mine ? `${activeFile} was deleted in another window` : `${activeFile} was removed from the project by someone else`);
-  }, [files]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // figure previews in Visual mode ask only for files that exist
   useEffect(() => {
@@ -2087,13 +2122,13 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // this tab's copy would write a deleted one back.
   const unopened = !!activeFile && sync?.key === paneKey && !sync.state.connected && sync.state.online;
   useEffect(() => {
-    if (!unopened || !activeFile) return;
+    if (!unopened || !activeFile || deletedOpen) return;
     let live = true;
     const t = setInterval(() => {
-      api.listFiles(id, branch).then((fs) => { if (live && fs.some((f) => f.path === activeFile)) codeRef.current?.reconnectRefused(); }, () => { /* no answer: next time */ });
+      api.listFiles(id, branch).then((fs) => { if (!live) return; if (fs.some((f) => f.path === activeFile)) codeRef.current?.reconnectRefused(); else void loadFiles(); }, () => { /* no answer: next time */ });
     }, REFUSED_RETRY_MS);
     return () => { live = false; clearInterval(t); };
-  }, [unopened, id, branch, activeFile]);
+  }, [unopened, id, branch, activeFile, deletedOpen, loadFiles]);
 
   // push this file's comment ranges into the editor as highlight decorations
   useEffect(() => {
@@ -2396,6 +2431,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const [tabState, setTabState] = useState<{ key: string; tabs: string[] }>({ key: '', tabs: [] });
   const tabsKey = `${id}::${branch}`;
   const tabs = tabState.key === tabsKey ? tabState.tabs : [];
+  openTabsRef.current = tabs;
   const prevActive = useRef<{ key: string; path: string | null }>({ key: '', path: null });
   useEffect(() => {
     // Until the loader has chosen the branch's file, the one on screen is the branch before's.
@@ -2415,10 +2451,95 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (!filesLoaded || openFor !== tabsKey) return;
     setTabState((st) => {
       if (st.key !== tabsKey) return st;
-      const kept = st.tabs.filter((p) => files.some((f) => f.type === 'file' && f.path === p));
+      const kept = st.tabs.filter((p) => p === goneRef.current?.path || files.some((f) => f.type === 'file' && f.path === p));
       return kept.length === st.tabs.length ? st : { ...st, tabs: kept };
     });
   }, [files, filesLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Open files go on under their new paths: the pane with its document, the tabs, the preview, a comment not sent yet. */
+  const followRenames = (moves: Array<{ from: string; to: string }>) => {
+    if (!moves.length) return;
+    const to = (p: string) => moves.find((m) => m.from === p)?.to ?? p;
+    for (const m of moves) {
+      const [was, is] = [`${id}::${branch}::${m.from}`, `${id}::${branch}::${m.to}`];
+      followDoc(was, is);
+      const draft = commentDrafts.current.get(was);
+      if (draft) { commentDrafts.current.delete(was); commentDrafts.current.set(is, draft); }
+    }
+    setTabState((st) => (st.key === tabsKey ? { ...st, tabs: renameTabs(st.tabs, to) } : st));
+    if (prevActive.current.key === tabsKey && prevActive.current.path) prevActive.current.path = to(prevActive.current.path);
+    if (docRef.current && to(docRef.current) !== docRef.current) {
+      renamedDoc.current = to(docRef.current);
+      chooseDocument(renamedDoc.current);
+    }
+    const open = activeFileRef.current;
+    if (open && to(open) !== open) {
+      paneGoesOnAs.current = to(open);
+      setActiveFile((cur) => cur && to(cur));
+    }
+  };
+  applyWent.current = (went, f) => {
+    if (branchRef.current !== branch) return;
+    const open = activeFileRef.current;
+    const back = goneRef.current;
+    if (back && f.some((e) => e.path === back.path)) {
+      setDeletedFile(null);
+      shownDoc(`${id}::${branch}::${back.path}`)?.resume();
+    }
+    const moves = went.flatMap((w) => (w.now !== null && w.now !== w.path ? [{ from: w.path, to: w.now, w }] : []));
+    followRenames(moves);
+    const told = moves.filter((m) => !m.w.own);
+    const first = told.find((m) => m.from === open) ?? told[0];
+    if (first) toast(`${movedSentence(first.from, first.to, first.w, isMine(first.w))}${told.length > 1 ? `, and ${told.length - 1} more open ${told.length === 2 ? 'file' : 'files'}` : ''}`, 'info', { key: 'file-moved' });
+    // The main document moves with its file or folder, and is another one after a deletion.
+    if (went.length && mainRef.current && !f.some((e) => e.path === mainRef.current)) void loadProject();
+    const lost = went.find((w) => w.path === open && w.now === null);
+    if (!lost || !open) return;
+    const nearby = [...removedNearby.current].some(([p, at]) => Date.now() - at < 30_000 && within(open, p));
+    const text = goneSentence(open, branch, lost, nearby || isMine(lost));
+    const doc = shownDoc(`${id}::${branch}::${open}`);
+    if (doc) {
+      doc.pause();
+      setDeletedFile({ key: `${id}::${branch}::${open}`, path: open, text });
+      return;
+    }
+    // A preview has nothing left to show.
+    const next = f.find((e) => e.path === project?.rootFile)
+      || f.find((e) => e.type === 'file' && /\.tex$/i.test(e.path))
+      || f.find((e) => isUserFile(e) && !e.binary);
+    setActiveFile(next?.path || null);
+    toast(text.replace(/\.$/, ''));
+  };
+  /** Whether the person at this browser did it; without accounts, by the name it goes by. */
+  const isMine = (w: Whereabouts) => !!w.mine || (!authEnabled && !!w.by && w.by === identity.name);
+  // The server has another document at the path: the file was renamed or
+  // deleted while this tab was offline, and perhaps its name used again.
+  goneElsewhere.current = async (file) => {
+    const here = () => branchRef.current === branch && activeFileRef.current === file;
+    if (goneRef.current?.path === file) return true;
+    const went = await whereIs(id, branch, file, shownDoc(`${id}::${branch}::${file}`)?.ydoc).catch(() => null);
+    if (!here()) return true;
+    if (went?.now && went.now !== file) {
+      applyWent.current([{ path: file, ...went }], files);
+      await loadFiles();
+      return true;
+    }
+    await loadFiles();
+    return !here() || goneRef.current?.path === file;
+  };
+  const downloadDeleted = () => {
+    const doc = deletedOpen && shownDoc(deletedOpen.key);
+    if (!doc) return;
+    download(deletedOpen.path.slice(deletedOpen.path.lastIndexOf('/') + 1), doc.ytext.toString());
+    forgetUnsent(doc.ytext);
+    setDeletedFile({ ...deletedOpen }); // drawn again without the word on unsaved edits
+  };
+  // Left by the person: nothing brings it back but its edits, which are offered (editor/unsentDocs).
+  useEffect(() => {
+    if (!deletedFile || deletedFile.key === paneKey) return;
+    setDeletedFile(null);
+    if (deletedFile.key !== `${tabsKey}::${deletedFile.path}`) return;
+    setTabState((st) => (st.key === tabsKey ? { ...st, tabs: st.tabs.filter((p) => p !== deletedFile.path || files.some((f) => f.path === p)) } : st));
+  }, [deletedFile, paneKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const closeTab = useCallback((path: string) => {
     const next = closeTabIn(tabs, path, activeFile);
     setTabState({ key: tabsKey, tabs: next.tabs });
@@ -3904,26 +4025,21 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   }
                 }}
                 onRename={async (from, to) => {
-                  localRemoval.current = from;
+                  renamingHere.current = { from, to };
                   try {
-                    const { ignored } = await api.renameFile(id, branch, from, to);
+                    const { ignored } = await api.renameFile(id, branch, from, to, identity.name);
                     noteIgnored(ignored);
-                    if (otherDoc && within(otherDoc, from)) {
-                      renamedDoc.current = to + otherDoc.slice(from.length);
-                      chooseDocument(renamedDoc.current);
-                    }
                     // before the listing changes, which would drop the old paths from the strip
-                    setTabState((st) => (st.key === tabsKey ? { ...st, tabs: renameTabs(st.tabs, from, to) } : st));
+                    followRenames([...new Set([activeFileRef.current, ...openTabsRef.current, docRef.current])]
+                      .flatMap((p) => (p && within(p, from) ? [{ from: p, to: to + p.slice(from.length) }] : [])));
                     await loadFiles();
                     renamedDoc.current = null;
                     loadProject(); // the root designation may have moved with the rename
-                    // a file inside a renamed folder stays open under its new path
-                    if (activeFile && within(activeFile, from)) setActiveFile(to + activeFile.slice(from.length));
                     return true;
                   } catch (err: any) {
                     return /already exists/i.test(err?.message) ? `"${to}" already exists` : `Could not rename: ${err.message}`;
                   } finally {
-                    setTimeout(() => { if (localRemoval.current === from) localRemoval.current = null; }, 0);
+                    renamingHere.current = null;
                   }
                 }}
                 onSetRoot={canSync && !locked ? setRootFile : undefined}
@@ -4066,7 +4182,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             ) : <FileTabs tabs={tabs} active={activeFile} onSelect={openFile} onClose={closeTab} />}
             {activeFile && !previewing && paneMode === 'visual' && editorWide && <FormatToolbar target={codeRef} state={formatState} outlineShown={outlineShown} />}
             {unsent.stuck && <button type="button" className="sync-status sync-status--offline sync-status--ask" onClick={() => { unsent.ask(); void onAccessDenied(); }} data-testid="unsent-edits"><span className="dot dot--warn" aria-hidden="true" />Edits not saved…</button>}
-            {activeFile && !previewing && sync?.key === paneKey && (unstored || !(unsent.stuck && sync.state.connected))
+            {activeFile && !previewing && !deletedOpen && sync?.key === paneKey && (unstored || !(unsent.stuck && sync.state.connected))
               ? <SyncStatus state={{ ...sync.state, unsynced: sync.state.unsynced || hasUnsentDocs(), unstored }} readOnly={locked || notUtf8} onExplain={explainUnstored} />
               : unstored && <SyncStatus state={UNSTORED} onExplain={explainUnstored} />}
             {activeFile && !previewing && shown === 'editor' && typesetShort}
@@ -4094,6 +4210,14 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   <button className="btn btn--small" data-testid="agent-wait-dismiss" onClick={() => { setAgentWaitDismissed(agentWait.notice.id); codeRef.current?.focus(); }}>Not now</button>
                 </div>
               )}
+              {deletedOpen && (
+                <div className="remote-pending" role="status" data-testid="deleted-file-banner">
+                  <span className="remote-pending__text">{deletedOpen.text} This is its text as this tab had it, read-only.{shownDoc(paneKey)?.hasUnsent() ? ' It has edits of yours that are saved nowhere else.' : ''}</span>
+                  <button className="btn btn--small btn--primary" data-testid="deleted-file-download" onClick={downloadDeleted}>Download</button>
+                  {!locked && !project.manualCommits && <button className="btn btn--small" data-testid="deleted-file-history" onClick={() => { setTab('history'); setSidebar(false); }}>Open History</button>}
+                  <button className="btn btn--small" data-testid="deleted-file-close" onClick={() => closeTab(deletedOpen.path)}>Close</button>
+                </div>
+              )}
               {zoteroBib && (
                 <div className="remote-pending" role="status" data-testid="zotero-bib-banner">
                   <span className="remote-pending__text">Synced from Zotero, so it opens read-only: each sync replaces this file. Change entries in Zotero, then sync.</span>
@@ -4106,7 +4230,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 </div>
               )}
               <CodePane
-                key={`${id}::${branch}::${activeFile}::${person}::${reopened}`}
+                key={`${id}::${branch}::${pane.current.n}::${person}::${reopened}`}
                 ref={codeRef}
                 onTabLeaves={() => say('Tab now leaves the editor')}
                 projectId={id}
@@ -4129,7 +4253,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 onCommentPlaces={onCommentPlaces}
                 mode={paneMode}
                 identity={identity}
-                readOnly={locked || zoteroBib || notUtf8}
+                readOnly={locked || zoteroBib || notUtf8 || !!deletedOpen}
                 onSync={(state) => setSync({ key: paneKey, state })}
                 agentSeenAt={unseen.seenAt}
                 changeMarks={changeMarks}

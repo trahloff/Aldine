@@ -11,6 +11,7 @@ import type { ProjectMeta, ProjectVisit, ProjectOpen, RemoteLink, Invitation } f
 import { normalizeMeta } from './sharelinks.js';
 import { forgetProjectStorage, noteStorageChanged } from './storage.js';
 import { forgetProjectKeptDocs } from './keptDocs.js';
+import { forgetProjectMoved } from './movedFiles.js';
 import { writeProjectFile } from './projectwrite.js';
 import { assertSettled } from './rewriting.js';
 
@@ -329,6 +330,7 @@ async function removeProject(id: string): Promise<void> {
   await removeTree(repoDir(id));
   await removeTree(path.join(worktreesDir, id));
   forgetProjectKeptDocs(id);
+  forgetProjectMoved(id);
   forgetProjectStorage(id);
   await db().deleteMeta(id);
   await db().deleteComments(id);

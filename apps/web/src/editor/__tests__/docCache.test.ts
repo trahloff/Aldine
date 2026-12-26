@@ -34,8 +34,10 @@ function fakeDoc(name: string, text = ''): Fake {
   const ytext = ydoc.getText('content');
   if (text) ytext.insert(0, text);
   const listeners = new Map<string, Set<(...args: any[]) => void>>();
+  let called = name;
   const doc: Fake = {
-    name,
+    get name() { return called; },
+    rename(to) { called = to; },
     ytext,
     destroyed: false,
     unsent: false,

@@ -14,6 +14,9 @@ export interface ConfirmOptions {
    *  red and the way out has the focus, so Enter takes that. Otherwise Enter
    *  takes the action, as the blue button promises. */
   danger?: boolean;
+  /** It opens by itself, perhaps while someone types: no button has the focus,
+   *  so that a space or Enter meant for the text answers nothing. */
+  unasked?: boolean;
 }
 
 export interface PromptOptions {
@@ -86,7 +89,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
     <Ctx.Provider value={api.current}>
       {children}
       {open && (
-        <Modal onClose={cancel} label={open.o.title} size="s" className={open.kind === 'prompt' ? 'modal--field' : undefined} testId="app-dialog" initialFocus={open.kind === 'confirm' && !open.o.danger ? confirmRef : 'first'}>
+        <Modal onClose={cancel} label={open.o.title} size="s" className={open.kind === 'prompt' ? 'modal--field' : undefined} testId="app-dialog" initialFocus={open.kind !== 'confirm' ? 'first' : open.o.unasked ? 'panel' : open.o.danger ? 'first' : confirmRef}>
           <form onSubmit={(e) => { e.preventDefault(); accept(); }}>
             <h2 data-testid="dialog-title">{open.o.title}</h2>
             {open.o.body && <p className="modal__sub" data-testid="dialog-message">{open.o.body}</p>}
