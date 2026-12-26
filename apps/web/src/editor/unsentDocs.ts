@@ -46,11 +46,12 @@ export function useUnsentDocs(id: string, paused: boolean, otherAccount: () => P
   const tickRef = useRef(() => {});
   const givingUp = useRef<Promise<boolean> | null>(null);
 
-  /** Offers one file's text; whether the person took or discarded it. */
-  const offer = useCallback(async (name: string, ytext: Y.Text, why: string): Promise<boolean> => {
+  /** Offers one file's text; whether the person took or discarded it. `tried`:
+   *  the server may still take it, so a download is a copy and gives nothing up. */
+  const offer = useCallback(async (name: string, ytext: Y.Text, why: string, tried = false): Promise<boolean> => {
     const path = name.split('::').slice(2).join('::');
     let discard = false;
-    offeredTexts.add(ytext);
+    if (!tried) offeredTexts.add(ytext);
     // Otherwise the server had it all and could not put it on its disk: the edits can be anyone's.
     const mine = unsentTexts().some((d) => d.ytext === ytext);
     const keep = await dialogs.confirm({
@@ -62,8 +63,11 @@ export function useUnsentDocs(id: string, paused: boolean, otherAccount: () => P
     });
     if (keep) download(path.slice(path.lastIndexOf('/') + 1), ytext.toString());
     if (!keep && !discard) { later.current.add(ytext); return false; }
+    if (keep && tried) return true;
+    // Looked up first: a forgotten text is not among the undelivered ones.
+    const doc = undeliveredDocs().find((d) => d.ytext === ytext);
     forgetUnsent(ytext);
-    undeliveredDocs().find((d) => d.ytext === ytext)?.discard();
+    doc?.discard();
     return true;
   }, [dialogs]);
 
@@ -139,7 +143,7 @@ export function useUnsentDocs(id: string, paused: boolean, otherAccount: () => P
       void (async () => {
         for (const d of undeliveredDocs().filter(isSilent)) {
           if (dialogIsOpen()) return;
-          await offer(d.name, d.ytext, 'The server does not open this file at the moment.');
+          await offer(d.name, d.ytext, 'The server does not open this file at the moment.', true);
           later.current.delete(d.ytext); // tried on, whatever the answer
         }
         tickRef.current();

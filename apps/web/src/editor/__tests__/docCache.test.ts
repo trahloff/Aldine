@@ -275,6 +275,17 @@ describe('the docs kept for files left earlier', () => {
     expect(anew.destroyed).toBe(false);
   });
 
+  it('close with a folder that was deleted knowing it, and only those in it', () => {
+    const { cache } = setup();
+    const open = cutWithEdits(cache, 'p::main::dir/open');
+    const [inside, beside] = ['p::main::dir/sub/a', 'p::main::dir2/a'].map((n) => cutWithEdits(cache, n));
+    cache.park(inside);
+    cache.park(beside);
+    cache.abandon('p::main::dir');
+    cache.park(open);
+    expect([inside.destroyed, open.destroyed, beside.destroyed]).toEqual([true, true, false]);
+  });
+
   it('go on waiting when their file is opened again, and close with the page, edits or not', () => {
     const { cache } = setup();
     const a = cutWithEdits(cache, 'a');

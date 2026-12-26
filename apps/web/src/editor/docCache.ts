@@ -205,8 +205,8 @@ export interface DocCache<D extends Parkable> {
   waiting(): WaitingDoc[];
   /** Those, and the ones being delivered. */
   undelivered(): WaitingDoc[];
-  /** The person deleted this file knowing that its latest edits go with it:
-   *  its docs close, edits and all, one on screen as soon as its pane lets go. */
+  /** The person deleted this file or folder knowing that the latest edits go
+   *  with it: its docs close, edits and all, one on screen as soon as its pane lets go. */
   abandon(name: string): void;
   parkedNames(): string[];
 }
@@ -357,9 +357,9 @@ export function createDocCache<D extends Parkable>(connect: (name: string) => D,
     waiting: () => parked.filter((p) => p.state === 'waiting').map(deliverable),
     undelivered: () => parked.filter((p) => p.state !== 'kept' && p.doc.hasUnsent()).map(deliverable),
     abandon(name) {
-      const open = onScreen.get(name);
-      if (open) abandoned.add(open);
-      for (const p of parked.filter((x) => x.doc.name === name)) drop(p.doc);
+      const within = (n: string) => n === name || n.startsWith(`${name}/`);
+      for (const [n, open] of onScreen) if (within(n)) abandoned.add(open);
+      for (const p of parked.filter((x) => within(x.doc.name))) drop(p.doc);
     },
     parkedNames: () => parked.map((p) => p.doc.name),
   };

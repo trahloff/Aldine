@@ -183,6 +183,8 @@ test.describe('a file with edits the server cannot save', () => {
       await expect(author.getByTestId('app-dialog')).toHaveCount(0);
       await expect(author.getByTestId('unsent-edits')).toHaveCount(0);
       await coauthor.getByRole('button', { name: 'Discard' }).click();
+      await coauthor.waitForTimeout(8000);
+      await expect(coauthor.getByTestId('app-dialog')).toHaveCount(0); // asked once
       await expect(coauthor.getByTestId('sync-status')).toHaveText('Saved');
 
       await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'part.tex', content: 'Made again.\n' } });

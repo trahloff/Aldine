@@ -2542,7 +2542,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     });
     if (!ok) return null;
     const res = announce(await api.deleteFile(id, branch, path, identity.name));
-    if (!isDir) abandonDoc(`${id}::${branch}::${path}`);
+    abandonDoc(`${id}::${branch}::${path}`);
     // its commit has the text from before the edits that are lost: no Undo that looks complete
     return reason === undefined ? res : { ...res, commit: null, undo: null };
   }, [id, branch, identity, dialogs, project?.rootFile]);
