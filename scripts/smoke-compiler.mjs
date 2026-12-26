@@ -76,6 +76,8 @@ const health = await waitForHealth();
 if (!health.texlive || health.texlive.release === 'unknown') fail(`/health: TeX Live release unknown: ${JSON.stringify(health)}`);
 // An image older than /health's biber field reports none; the typeset below still tells.
 if (health.biber && health.biber.available !== true) fail(`/health: biber cannot run: ${JSON.stringify(health.biber)}`);
+// The same for live pages, which the image builds a layer for (docs/LIVE_PAGES.md).
+if (health.live && health.live.available !== true) fail(`/health: live pages are not available: ${JSON.stringify(health.live)}`);
 ok(`/health TeX Live ${health.texlive.release} (${health.texlive.scheme}), biber ${JSON.stringify(health.biber ?? 'not reported')}`);
 
 const bib = await typeset('biblatex', { 'main.tex': biblatexMain, 'refs.bib': biblatexRefs });

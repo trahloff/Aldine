@@ -1219,7 +1219,7 @@ function liveRequest(url, body, res) {
   }
   const session = live.find(absDir, rootFile);
   if (!session) throw new Error('This document is not live.');
-  if (body.file !== undefined && (typeof body.file !== 'string' || path.isAbsolute(body.file) || path.normalize(body.file).split(path.sep).includes('..'))) throw new Error('Invalid file.');
+  if (body.file !== undefined && (typeof body.file !== 'string' || body.file.includes('\0') || ['', '.'].includes(path.normalize(body.file || '.').replace(/\/+$/, '')) || path.isAbsolute(body.file) || path.normalize(body.file).split(path.sep).includes('..'))) throw new Error('Invalid file.');
   const file = body.file === undefined ? undefined : path.normalize(body.file);
   if (url === '/live/edit') {
     if (file === undefined || typeof body.text !== 'string' || !Number.isInteger(body.rev)) throw new Error('Invalid edit.');
@@ -1314,7 +1314,7 @@ const server = http.createServer(async (req, res) => {
       if (over) return json(res, 400, { ok: false, error: 'request too large' });
       try {
         const body = JSON.parse(raw || '{}');
-        const result = req.url === '/compile' ? await compile(body).finally(() => { if (body.ephemeral !== true) live.find(projectRoot(body.projectDir), body.rootFile ?? 'main.tex')?.compiled(); })
+        const result = req.url === '/compile' ? await compile(body).then((r) => { if (body.ephemeral !== true) live.find(projectRoot(body.projectDir), body.rootFile ?? 'main.tex')?.compiled(); return r; })
           : req.url === '/stop' ? { ok: true, stopped: stopJobs(projectRoot(body.projectDir)) }
           : await synctex(body);
         json(res, 200, result);

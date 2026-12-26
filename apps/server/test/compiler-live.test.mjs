@@ -30,7 +30,7 @@ eq(built.status, 0, 'live.c compiles without warnings');
 const freePort = () => new Promise((resolve) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); }); });
 const port = await freePort();
 const child = spawn(process.execPath, [path.join(compilerDir, 'server.js')], {
-  env: { ...process.env, PORT: String(port), DATA_DIR: dataDir, LIVE_PAGES_LIB: lib, ALDINE_PREAMBLE_CACHE: '0', ALDINE_THUMBNAILS: '0' }, stdio: ['ignore', 'pipe', 'inherit'],
+  env: { ...process.env, PORT: String(port), DATA_DIR: dataDir, LIVE_PAGES_LIB: lib, TMPDIR: tmp, ALDINE_PREAMBLE_CACHE: '0', ALDINE_THUMBNAILS: '0' }, stdio: ['ignore', 'pipe', 'inherit'],
 });
 await new Promise((resolve, reject) => {
   child.stdout.on('data', (d) => { if (String(d).includes('listening')) resolve(); });
@@ -56,7 +56,7 @@ const until = (what, test, ms = 60_000) => new Promise((resolve, reject) => {
   waiting.push((f) => { if (!test(f)) return false; clearTimeout(timer); resolve(f); return true; });
 });
 const textOf = (pdf) => spawnSync('pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' }).stdout.replace(/\f/g, '').trimEnd();
-const gone = (pid) => { try { process.kill(-pid, 0); return false; } catch { return true; } };
+const engines = () => Number(spawnSync('sh', ['-c', `pgrep -fc '[p]dflatex.*${tmp}/aldine-live-'`], { encoding: 'utf8' }).stdout);
 
 /** What an ordinary pass over the current texts puts on each page. */
 function ordinary() {
@@ -151,11 +151,23 @@ try {
 
   check(before.equals(fs.readFileSync(path.join(dir, '.aldine-out', 'main.pdf'))), 'the full typeset\'s PDF is untouched');
 
-  const pid = Number(spawnSync('sh', ['-c', `pgrep -P ${child.pid} | head -1`], { encoding: 'utf8' }).stdout);
+  check(engines() > 0, 'the engine runs in the session\'s folder');
   stop.abort();
-  for (let i = 0; i < 50 && !gone(pid); i++) await new Promise((r) => setTimeout(r, 100));
-  check(gone(pid), 'closing the stream ends every process');
+  for (let i = 0; i < 50 && engines(); i++) await new Promise((r) => setTimeout(r, 100));
+  eq(engines(), 0, 'closing the stream ends every process');
+  check(!fs.readdirSync(tmp).some((f) => f.startsWith('aldine-live-')), 'and its folder is gone');
   eq((await post('/live/edit', { rev: rev + 1, file: 'main.tex', text: 'x' })).status, 400, 'an edit of a closed session is refused');
+
+  // A document whose PDF is made to hurt whoever reads it ends its own live pages and nothing else.
+  fs.writeFileSync(path.join(dir, 'heavy.bin'), `<< /X (${'1'.repeat(8_000_000)}) >>`);
+  fs.writeFileSync(path.join(dir, 'heavy.tex'), '\\documentclass{article}\\begin{document}\\immediate\\pdfobj file{heavy.bin}x\\end{document}\n');
+  const heavy = await post('/live/open', { rootFile: 'heavy.tex', engine: 'pdf', rev: 0, look: { pages: [1, 1] } });
+  let slowest = 0, told = '';
+  const asking = setInterval(async () => { const t = performance.now(); await fetch(`http://127.0.0.1:${port}/health`); slowest = Math.max(slowest, performance.now() - t); }, 50);
+  for await (const c of heavy.body) told += Buffer.from(c).toString('latin1');
+  clearInterval(asking);
+  check(told.includes('"state":"off"'), 'the reader is told that live pages are off');
+  check(slowest < 1500, `the service answers meanwhile (${Math.round(slowest)} ms)`);
 } finally {
   stop.abort();
   child.kill();

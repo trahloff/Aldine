@@ -52,8 +52,10 @@ static int nfiles, over;
 static struct file *last;
 
 static char run[32] = "0", lineage[MAXO][32];
-static int nlin = 1, ships, snaps, holdat, finish, finishat, finishing, asked, lastc;
+static int nlin = 1, nfonts, ships, snaps, holdat, finish, finishat, finishing, asked, lastc;
 static double lastsnap, every = 40, spent0;
+/* The first copies lie closer: a short document is over before the usual distance is reached once. */
+#define EARLY 8
 static char atpath[PATH_MAX]; static long atpos = -1; /* the line that changed; pages count from there */
 static int nap;
 
@@ -105,14 +107,17 @@ static void absolute(const char *p, char *b) {
   b[n] = 0;
 }
 
+static unsigned long long fnv(const char *s, size_t n) {
+  unsigned long long h = 14695981039346656037ULL;
+  for (size_t i = 0; i < n; i++) h = (h ^ (unsigned char)s[i]) * 1099511628211ULL;
+  return h;
+}
+
 /* One file name for a relative path; live.js makes the same one. */
 static void flat(char *s) {
   size_t n = strlen(s);
-  if (n > 200) {
-    unsigned long long h = 14695981039346656037ULL;
-    for (size_t i = 0; i < n; i++) h = (h ^ (unsigned char)s[i]) * 1099511628211ULL;
-    snprintf(s, 40, "\\%016llx", h);
-  } else for (; *s; s++) if (*s == '/') *s = '\\';
+  if (n > 200) snprintf(s, 40, "\\%016llx", fnv(s, n));
+  else for (; *s; s++) if (*s == '/') *s = '\\';
 }
 
 /* Where the bytes of `path` are for this run: an output is in the folder of
@@ -123,6 +128,10 @@ static const char *resolve(const char *path, char *b, int writing) {
   if ((r = below(a, out, outlen))) {
     snprintf(q, sizeof q, "%s", r); flat(q);
     if (writing) { snprintf(b, PATH_MAX, "%s/r.%s/%s", dir, run, q); return b; }
+    /* Only what this process wrote before the runs parted: a run that got further may have written more. */
+    int mine = 0;
+    for (int i = 0; i < nfiles && !mine; i++) mine = files[i].wr && !strcmp(files[i].path, a);
+    if (!mine) return path;
     for (int i = nlin - 1; i >= 0; i--) {
       snprintf(b, PATH_MAX, "%s/r.%s/%s", dir, lineage[i], q);
       if (!stat(b, &st)) return b;
@@ -147,6 +156,8 @@ FILE *fopen(const char *path, const char *mode) {
   struct file *x = &files[nfiles++];
   memset(x, 0, sizeof *x);
   x->path = strdup(a); x->f = f; x->wr = wr;
+  size_t n = strlen(a);
+  if (!wr && n > 4 && !strcmp(a + n - 4, ".tfm")) { nfonts++; event("font %s %016llx", run, fnv(a, n)); }
   return f;
 }
 
@@ -250,7 +261,7 @@ static void snapshot(void) {
   hold();
   pid_t p = copy();
   if (p) { unhold(); lastsnap = cpu(); return; }
-  event("snap %s %d %d %.1f", id, getpid(), ships, c); /* said by the copy: its run may be killed at any moment */
+  event("snap %s %d %d %.1f %d", id, getpid(), ships, c, nfonts); /* said by the copy: its run may be killed at any moment */
   for (;;) {
     command(id, line, sizeof line);
     if (line[0] == 'x') _exit(0);
@@ -295,7 +306,7 @@ int getc(FILE *f) {
   x->pos++;
   if (c == '\n' && !finishing) {
     if (atpos >= 0 && x->pos >= atpos && !strcmp(x->path, atpath)) reached();
-    else if (every > 0 && cpu() - lastsnap >= every) snapshot();
+    else if (every > 0 && (!snaps || cpu() - lastsnap >= (snaps < EARLY ? every / 4 : every)) && below(x->path, project, projectlen)) snapshot();
   }
   return c;
 }

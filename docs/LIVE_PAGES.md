@@ -33,13 +33,21 @@ the unfinished PDF and sent to the browser as a PDF of one page.
 A session works in a temporary folder of its own. It reads the project and
 the files of the last full typeset, and writes to neither. It runs under the
 same confinement as every typeset ([SANDBOX.md](SANDBOX.md)), and may write
-even less: not the project.
+even less: not the project. What it wrote is read by a helper process for
+that document alone (`apps/compiler/livedoc.js`), so a document whose PDF is
+too large or made to do harm ends its own live pages and no typeset waits.
+
+A document goes back to normal typesetting, with the reason shown, when a
+pass takes longer than three minutes, when it needs more than twice its share
+of memory, or when it writes more than 64 MB of reference files. A page of
+more than 16 MB appears with the full typeset.
 
 ## On your server
 
-Each live document takes a sleeping process per copy, about 45 in all, and up
-to about 350 MB. That fits the limits in `docker-compose.yml` next to the
-normal typesets. When memory runs out, the kernel ends live pages first.
+Each live document takes a sleeping process per copy, up to about 55 in all,
+and up to about 350 MB plus 80 MB for the helper. That fits the limits in
+`docker-compose.yml` next to the normal typesets. When memory runs out, the
+kernel ends live pages first.
 
 | Compiler container | Default | |
 |---|---|---|

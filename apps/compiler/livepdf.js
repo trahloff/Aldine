@@ -10,11 +10,14 @@ const crypto = require('crypto');
 const fs = require('fs');
 const zlib = require('zlib');
 
-const REF = /(\d+) 0 R\b/g;
+const REF = /(\d{1,10}) 0 R\b/g;
 const OBJ = /^\s*(\d+) 0 obj/;
 const STREAM = Buffer.from('\nstream\n');
 const ENDOBJ = Buffer.from('endobj');
 const ENDSTREAM = Buffer.from('\nendstream');
+
+/** A document that would keep its reader busy for too long. */
+class TooLarge extends Error {}
 
 /** One run's part of the PDF: the objects it wrote, found in file order. */
 class Part {
@@ -64,6 +67,15 @@ class Part {
     return b.subarray(0, fs.readSync(this.open(), b, 0, n, at));
   }
 
+  /** Where the stream starting at `start` ends, or -1 while the file does not have it whole. */
+  endOf(start, size) {
+    for (let at = start, n = 65536; at < size && at - start < STREAM_MAX; at += n - ENDSTREAM.length, n = Math.min(4 * n, 1 << 24)) {
+      const k = this.read(at, Math.min(n, size - at)).indexOf(ENDSTREAM);
+      if (k >= 0) return at + k - start;
+    }
+    return -1;
+  }
+
   /** Take in what the engine has written since. An object that is not whole yet waits for the next call. */
   scan() {
     if (this.open() === null) return;
@@ -86,19 +98,19 @@ class Part {
         if (s >= 0 && (e < 0 || s < e)) { head = seen.toString('latin1', 0, s + 1); start = this.at + s + STREAM.length; break; }
         if (e >= 0) { head = seen.toString('latin1', 0, e); end = this.at + e + ENDOBJ.length; break; }
         if (this.at + n >= size) return;
-        if (n > CONTENT_MAX) throw new Error('an object of the PDF is too large');
+        if (n > HEAD_MAX) throw new TooLarge('an object of the PDF is too large');
       }
+      if (head.length > HEAD_MAX) throw new TooLarge('an object of the PDF is too large');
       const m = OBJ.exec(head);
       if (!m) { this.at = size; return; } // the cross-reference table: nothing follows
       if (start) {
         const direct = /\/Length\s+(\d+)(?!\s+\d+\s+R)\b/.exec(head);
         if (direct) length = Number(direct[1]);
         else if (/\/Length\s+\d+\s+\d+\s+R/.test(head)) {
-          const rest = this.read(start, Math.min(size - start, STREAM_MAX));
-          length = rest.indexOf(ENDSTREAM);
+          length = this.endOf(start, size);
           if (length < 0) return;
         } else return; // pdfTeX fills the length in when the stream is complete
-        if (length > STREAM_MAX) throw new Error('a stream of the PDF is too large');
+        if (length > STREAM_MAX) throw new TooLarge('a stream of the PDF is too large');
         const tail = this.read(start + length, 64);
         const e = tail.indexOf(ENDOBJ);
         if (e < 0) return;
@@ -107,6 +119,7 @@ class Part {
       const num = Number(m[1]);
       const obj = { n: num, at: this.at, end, head: head.slice(m[0].length), start, length };
       this.objects.set(num, obj);
+      if (this.objects.size > OBJECTS_MAX) throw new TooLarge('the PDF has too many objects');
       if (num > this.top) this.top = num;
       if (/\/Type\s*\/Page\b/.test(obj.head)) this.pages.push(obj);
       this.at = end;
@@ -125,6 +138,19 @@ class Part {
     const o = this.objects.get(n);
     if (o && o.end <= before) return { obj: o, part: this };
     return this.parent ? this.parent.find(n, Math.min(before, this.from)) : null;
+  }
+
+  /**
+   * Up to which number this run's objects are those of `other`: pdfTeX hands
+   * the numbers out in order, so from where the two parted they differ.
+   */
+  sharedWith(other) {
+    const limits = new Map();
+    let b = Infinity;
+    for (let p = other; p; b = Math.min(b, p.from), p = p.parent) limits.set(p, b);
+    b = Infinity;
+    for (let p = this; p; b = Math.min(b, p.from), p = p.parent) if (limits.has(p)) return p.topBefore(Math.min(b, limits.get(p)));
+    return 0;
   }
 
   pageList(before = Infinity) {
@@ -183,6 +209,10 @@ function usedCodes(content) {
 /** A document can put any bytes into its PDF: nothing here may take its word for a size. */
 const STREAM_MAX = 256 * 1024 * 1024;
 const CONTENT_MAX = 64 * 1024 * 1024;
+const HEAD_MAX = 4 * 1024 * 1024;
+const OBJECTS_MAX = 400_000;
+/** A larger page is left to the full typeset. */
+const PAGE_MAX = 16 * 1024 * 1024;
 const inflate = (o, raw) => (/\/FlateDecode/.test(o.head) ? zlib.inflateSync(raw, { maxOutputLength: CONTENT_MAX }) : raw);
 
 /** Objects reachable from `n`, in an order that starts with it. */
@@ -228,18 +258,40 @@ function codesOf(objects, n) {
   return codes;
 }
 
-/** Fonts by the name pdfTeX gives them in a page's resources, as the last finished PDF had them. */
+/**
+ * Fonts by the name pdfTeX gives them in a page's resources, as the last
+ * finished PDF had them. The name is the font's place in the order of
+ * loading, so it holds only for a run that loaded the same ones (`loaded`,
+ * their metric files in order) as far as both got.
+ */
 class Fonts {
-  constructor() { this.byName = new Map(); }
+  constructor() { this.byName = new Map(); this.checked = new Map(); this.of = null; }
+
+  /** The font `name` for a run that loaded `loaded`; `k`, its object there, is the same one up to `shared`. */
+  get(name, k, loaded, shared) {
+    const f = this.byName.get(name);
+    if (!f || (k === f.n && k <= shared)) return f;
+    const key = `${loaded.length} ${loaded.at(-1)}`;
+    if (this.of !== loaded || this.key !== key) { this.of = loaded; this.key = key; this.checked.clear(); }
+    let same = this.checked.get(f.loaded);
+    if (same === undefined) {
+      const n = Math.min(loaded.length, f.loaded.length);
+      same = true;
+      for (let i = 0; i < n && same; i++) same = loaded[i] === f.loaded[i];
+      this.checked.set(f.loaded, same);
+    }
+    return same ? f : undefined;
+  }
 
   /** Learn every font the page or form `n` names, from a document that was finished. */
-  learn(find, heads) {
+  learn(find, heads, loaded) {
     const seen = new Map();
+    const then = loaded.slice();
     for (const head of heads) {
       for (const [name, n] of fontEntries(head)) {
         if (seen.has(name) || !find(n)) continue;
         const objects = closure(find, n);
-        seen.set(name, { n, objects, codes: codesOf(objects, n) });
+        seen.set(name, { n, objects, codes: codesOf(objects, n), loaded: then });
       }
     }
     for (const [name, f] of seen) this.byName.set(name, f);
@@ -248,17 +300,18 @@ class Fonts {
 
 function fontEntries(head) {
   const out = [];
-  for (const d of head.matchAll(/\/Font\s*<<([^>]*)>>/g)) for (const m of d[1].matchAll(/\/(\S+)\s+(\d+) 0 R/g)) out.push([m[1], Number(m[2])]);
+  for (const d of head.matchAll(/\/Font\s*<<([^<>]*)>>/g)) for (const m of d[1].matchAll(/\/(\S+)\s+(\d+) 0 R/g)) out.push([m[1], Number(m[2])]);
   return out;
 }
 
 /**
  * One page as a PDF of its own: { pdf, hash }, or { missing: [font name] }
  * when a font is not known or has no shape for one of its letters yet.
+ * `{ large: true }` when it is too much to send.
  * `tail`: the last finished run, for what is only written at the end of a
  * document (graphics states).
  */
-function single(part, page, fonts, tail, exact) {
+function single(part, page, fonts, tail, loaded, exact) {
   const objects = new Map(); // old number -> { head, stream }
   const wanted = new Map(); // font name -> { n, codes }
   // The same page must hash alike whether its fonts are in this file or come
@@ -269,17 +322,25 @@ function single(part, page, fonts, tail, exact) {
   const todo = [page.n];
   const quiet = [];
   const hash = crypto.createHash('sha1');
+  const shared = tail ? part.sharedWith(tail) : 0;
+  let sum = 0;
   while (todo.length || quiet.length) {
     const loud = todo.length > 0;
     const n = loud ? todo.pop() : quiet.pop();
     if (objects.has(n)) continue;
     let at = part.find(n);
-    if (!at && tail && n <= part.top) { at = tail.find(n); if (at && isFont(at.obj.head)) at = null; } // fonts: below
+    if (!at && tail && n <= part.top) {
+      at = tail.find(n);
+      // Fonts: below. Of numbers that may mean something else by now only pgf's lists of graphics states,
+      // which it reserves at the start and writes at the end.
+      if (at && (isFont(at.obj.head) || (n > shared && !/^\s*<<\s*\/pgf/.test(at.obj.head)))) at = null;
+    }
     if (!at) continue;
     let { head } = at.obj;
     if (n === page.n) head = head.replace(/\/Parent \d+ 0 R/, '/Parent @').replace(/\/Annots\s*\[[^\]]*\]/, '');
     const stream = at.part.stream(at.obj);
     objects.set(n, { head, stream });
+    if ((sum += head.length + (stream?.length ?? 0)) > PAGE_MAX) return { large: true };
     const font = isFont(head);
     if (font) named(head);
     else if (loud) { hash.update(head.replace(REF, 'R')); if (stream) hash.update(stream); }
@@ -298,7 +359,7 @@ function single(part, page, fonts, tail, exact) {
     if (!content?.stream) continue;
     const used = usedCodes(inflate(content, content.stream));
     for (const [name, k] of entries) {
-      const f = fonts.byName.get(name);
+      const f = fonts.get(name, k, loaded, shared);
       if (f) named(f.objects.get(f.n).head);
       const codes = used.get(name);
       if (!codes) continue;
@@ -345,4 +406,4 @@ function single(part, page, fonts, tail, exact) {
   return { pdf: Buffer.concat(chunks), hash: hash.digest('hex') };
 }
 
-module.exports = { Part, Fonts, single, usedCodes };
+module.exports = { TooLarge, Part, Fonts, single, usedCodes };
