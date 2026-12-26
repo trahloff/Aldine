@@ -198,6 +198,30 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   loaded", has a **Try again** button, and opens the project by itself once it
   can. Assistants are told that the disk is the problem, not that the project
   or the branch is missing.
+- Typing right after the shortcut for searching the project goes into the
+  search field, also on a slow or busy computer. The first letters could land
+  in the document and replace the selected word.
+- Resolve no longer leaves a reply behind. With text in the reply box the
+  button says **Reply and resolve**: the reply goes first, and if it cannot be
+  saved the comment stays open and the text stays in the box. The × on a
+  suggestion's card in the text says so when a reply to it is not sent.
+  Afterwards the focus is on the next open comment, so you can work through
+  them with the keyboard.
+- The card of a suggestion in the text shows Accept only to people who can
+  change the project, as the Comments panel does. A reviewer saw it and was
+  refused. The × stays for reviewers; someone who can only view the project
+  sees neither.
+- On a phone, **Close** in a change opened from History is on the screen. The
+  three buttons were wider than the phone and Close, with the focus on it, was
+  cut off.
+- “Server admin” is in the account menu and the command search right after an
+  administrator signs in. It was missing until the page was loaded again. If
+  the server does not say what an account may do, a message says so and offers
+  **Try again**.
+- LaTeX comments are easier to read in the light and the dark theme, also on
+  the line with the cursor. While you search in a file, a match shows its text
+  in the normal text colour, because commands, labels and comments were hard
+  to read on the yellow.
 - Selecting text in the PDF preview works from the first letter of a line. A
   drag that began on its edge often selected nothing.
 - Text typed just before the server was killed no longer disappears. When a

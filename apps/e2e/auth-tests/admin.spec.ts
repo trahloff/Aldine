@@ -171,6 +171,101 @@ async function ownBrowser(browser: import('@playwright/test').Browser) {
   return (await browser.newContext({ extraHTTPHeaders: { 'x-forwarded-for': addr } })).newPage();
 }
 
+test('Server admin is in the menu and the command search right after signing in, and goes with the account', async ({ browser }) => {
+  const setup = await ownBrowser(browser);
+  await signIn(setup, ADMIN_EMAIL, 'Admin');
+  await setup.context().close();
+  const page = await ownBrowser(browser);
+  const plain = uniq('no-admin');
+  expect((await page.request.post('/api/auth/register', { data: { email: plain, password: 'password123', name: 'Plain' } })).ok()).toBeTruthy();
+  expect((await page.request.post('/api/auth/logout')).ok()).toBeTruthy();
+  let loads = 0;
+  page.on('load', () => { loads++; });
+  await page.goto('/');
+  const enter = async (email: string) => {
+    await page.getByTestId('auth-email').fill(email);
+    await page.getByTestId('auth-password').fill('password123');
+    await page.getByTestId('auth-submit').click();
+    await expect(page.getByTestId('new-project')).toBeVisible();
+  };
+  const offered = async (there: boolean) => {
+    await page.getByTestId('account-menu').click();
+    await expect(page.getByTestId('logout')).toBeVisible();
+    await expect(page.getByTestId('admin-link')).toHaveCount(there ? 1 : 0);
+    await page.keyboard.press('Escape');
+    await page.getByTestId('palette-open').click();
+    await page.getByTestId('palette-input').fill('server admin');
+    await expect(page.getByTestId('palette-item-admin')).toHaveCount(there ? 1 : 0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('palette-input')).toHaveCount(0);
+  };
+  const leave = async () => {
+    await page.getByTestId('account-menu').click();
+    await page.getByTestId('logout').click();
+    await expect(page.getByTestId('auth-email')).toBeVisible();
+  };
+  await enter(ADMIN_EMAIL);
+  await offered(true);
+  await leave();
+  // the next account, before the server has said what it may do, and after
+  let answer = () => {};
+  const held = new Promise<void>((r) => { answer = r; });
+  await page.route('**/api/auth/me', async (route) => { await held; await route.continue(); });
+  await enter(plain);
+  await offered(false);
+  const said = page.waitForResponse('**/api/auth/me');
+  answer();
+  await said;
+  await offered(false);
+  await leave();
+  await enter(ADMIN_EMAIL);
+  await offered(true);
+  expect(loads, 'all without a reload').toBe(1);
+  await page.context().close();
+});
+
+test('signing in at /admin says nothing about access before the server has, and offers another try when it does not answer', async ({ browser }) => {
+  const setup = await ownBrowser(browser);
+  await signIn(setup, ADMIN_EMAIL, 'Admin');
+  await setup.context().close();
+  const page = await ownBrowser(browser);
+  const enter = async () => {
+    await page.getByTestId('auth-email').fill(ADMIN_EMAIL);
+    await page.getByTestId('auth-password').fill('password123');
+    await page.getByTestId('auth-submit').click();
+  };
+  await page.goto('/admin');
+  let answer = () => {};
+  const held = new Promise<void>((r) => { answer = r; });
+  await page.route('**/api/auth/me', async (route) => { await held; await route.fulfill({ status: 503, json: { error: 'busy' } }); });
+  const asked = page.waitForRequest('**/api/auth/me');
+  await enter();
+  await asked;
+  await expect(page.getByTestId('auth-email')).toHaveCount(0);
+  await expect(page.getByTestId('admin-checking').or(page.getByTestId('admin-denied'))).toHaveAttribute('data-testid', 'admin-checking');
+  answer();
+  await expect(page.getByTestId('admin-unchecked')).toBeVisible();
+  await expect(page.getByTestId('admin-denied')).toHaveCount(0);
+  await page.unroute('**/api/auth/me');
+  await page.getByTestId('admin-unchecked-retry').click();
+  await expect(page.getByTestId('admin-page')).toBeVisible();
+
+  // elsewhere a message says it, and its button brings the entry into the menu
+  await page.goto('/');
+  await page.getByTestId('account-menu').click();
+  await page.getByTestId('logout').click();
+  await expect(page.getByTestId('auth-email')).toBeVisible();
+  await page.route('**/api/auth/me', (route) => route.fulfill({ status: 503, json: { error: 'busy' } }));
+  await enter();
+  await expect(page.getByTestId('rights-retry')).toBeVisible();
+  await page.unroute('**/api/auth/me');
+  await page.getByTestId('rights-retry').click();
+  await expect(page.getByTestId('rights-retry')).toHaveCount(0);
+  await page.getByTestId('account-menu').click();
+  await expect(page.getByTestId('admin-link')).toBeVisible();
+  await page.context().close();
+});
+
 test.describe('account actions on the admin page', () => {
   test('disable signs the account out and keeps it out; enable lets it back in', async ({ browser }) => {
     const victimEmail = uniq('victim');

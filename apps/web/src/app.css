@@ -3413,6 +3413,8 @@ h3.review__divider { font-size: inherit; line-height: inherit; font-weight: 600;
 .history__files { display: block; font-size: var(--text-xs); line-height: var(--lh-xs); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* each autosave of a folded row, under it, its rule under the glyph column */
 .history__sub { margin: 0 0 var(--space-1) var(--space-4); padding-left: var(--space-1); border-left: 1px solid var(--hairline); }
+/* three long buttons: on a phone they take a second row, or Close and the focus on it are off the screen */
+.history__diff-actions { flex-wrap: wrap; }
 .history__older { display: block; margin: var(--space-1h) auto var(--space-1); }
 @media (prefers-reduced-motion: reduce) { .history__chev { transition: none; } }
 

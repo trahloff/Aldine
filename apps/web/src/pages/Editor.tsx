@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { flushSync } from 'react-dom';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, type SinceVisit, type SinceComment, ApiError, CompileResult, ImportedProject, ProjectDetail, TreeEntry, Comment, type DecisionChoice, type DecisionDraft, ReplaceResult, SearchMatch, localUser, accountIdentity, onSignedOut, setLocalName, type AuthUser } from '../api';
 import { normalizeDeepLinkPath, resolveDeepLinkFile } from '../util/deepLink';
@@ -64,6 +65,7 @@ import Segmented from '../components/Segmented';
 import { tip, tipIfCut } from '../components/Tooltip';
 import DiffView from '../components/DiffView';
 import { filesInPatch } from '../util/patch';
+import { replyDraft } from '../util/replyDrafts';
 import { readSeen, markPrompted, markAcknowledged } from '../util/agentSeen';
 import { mergeAgentBatches, revertSummary, agentName, type AgentBatch, peopleToo } from '../util/agentReview';
 import { askWaitingCommit } from '../util/waitingCommit';
@@ -2068,14 +2070,23 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   }, [id, branch, files, filesFor, activeFile]);
   useEffect(() => () => closeParkedDocs(() => false, true), []);
 
+  // "Can view": the files are as read-only as a showcase's, comments are not.
+  const viewOnly = authEnabled && project?.canEdit === false && !project.readOnly;
+  const locked = !!project?.readOnly || viewOnly;
+  // "Can view" reads and typesets; it neither comments nor replies.
+  const noComments = !!project?.readOnly || (viewOnly && project?.role === 'view');
+  /** What a suggestion's card in the text offers: what its card in the Comments panel does. */
+  const canAccept = !!project && !locked;
+  const canDismiss = !!project && !noComments;
+
   // push this file's comment ranges into the editor as highlight decorations
   useEffect(() => {
     if (!activeFile) return;
     const ranges = comments
       .filter((c) => c.file === activeFile && c.branch === branch && !c.decision?.project)
-      .map((c) => ({ id: c.id, anchor: c.anchor, resolved: c.resolved, suggestion: c.suggestion, author: c.author, body: c.body, replies: c.replies.length, at: c.createdAt }));
+      .map((c) => ({ id: c.id, anchor: c.anchor, resolved: c.resolved, suggestion: c.suggestion, author: c.author, body: c.body, replies: c.replies.length, at: c.createdAt, canAccept, canDismiss }));
     requestAnimationFrame(() => codeRef.current?.setCommentRanges(ranges));
-  }, [comments, activeFile, branch]);
+  }, [comments, activeFile, branch, canAccept, canDismiss]);
   useEffect(() => setActiveComment(null), [activeFile]);
   // The open file's comments are placed by the editor as the text changes,
   // the others' by the server when the list is read.
@@ -2205,10 +2216,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       await api.resolveComment(id, c.id, resolved);
     } catch (err: any) {
       toast(`Could not ${resolved ? 'resolve' : 'reopen'} the comment: ${err.message}`, 'error');
-      return;
+      return false;
     }
     await loadComments();
     bumpComments();
+    return true;
   }, [id, loadComments, bumpComments, toast]);
   const deleteComment = useCallback(async (c: Comment) => {
     if (!(await dialogs.confirm({ title: 'Delete this comment thread?', confirmLabel: 'Delete thread', danger: true }))) return;
@@ -2402,11 +2414,15 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 
   // ---- project search ----
   /** The Search tab, with its query (or replace) field focused and selected;
-   *  a one-line selection in the editor becomes the query. */
+   *  a one-line selection in the editor becomes the query. The field has the
+   *  focus when this returns: on a slow computer the next key would otherwise
+   *  still go into the document. */
   const openSearch = useCallback((seed?: string, field: SearchFocus['field'] = 'query') => {
-    setTab('search');
-    setSidebar(false);
-    setSearchFocus((f) => ({ n: (f?.n ?? 0) + 1, seed, field }));
+    flushSync(() => {
+      setTab('search');
+      setSidebar(false);
+      setSearchFocus((f) => ({ n: (f?.n ?? 0) + 1, seed, field }));
+    });
   }, [setSidebar]);
 
   const openMatch = useCallback((path: string, m: SearchMatch, focusEditor: boolean) => {
@@ -2575,13 +2591,16 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     const onAction = (e: Event) => {
       const { id: cid, action } = (e as CustomEvent<{ id: string; action: 'accept' | 'resolve' }>).detail;
       const c = comments.find((x) => x.id === cid);
-      if (!c || project?.readOnly) return;
+      if (!c || !(action === 'accept' ? canAccept : canDismiss)) return;
       if (action === 'accept') acceptSuggestion(c);
-      else void resolveComment(c, true);
+      else if (replyDraft({ projectId: id, person: user?.id ?? '', id: c.id })?.text.trim()) {
+        openCommentInReview(c.id);
+        toast('Your reply to this suggestion is not sent. Send it or clear the box, then dismiss the suggestion.', 'info');
+      } else void resolveComment(c, true);
     };
     window.addEventListener('aldine:suggestion', onAction);
     return () => window.removeEventListener('aldine:suggestion', onAction);
-  }, [comments, acceptSuggestion, resolveComment, project?.readOnly]);
+  }, [comments, acceptSuggestion, resolveComment, canAccept, canDismiss, id, user?.id, openCommentInReview, toast]);
 
 
   // The preview is stale when the last run produced no PDF: the server keeps
@@ -3227,9 +3246,6 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   );
   const openThreads = comments.filter((c) => !c.resolved).length;
   const openDecisions = comments.filter(isOpenDecision).length;
-  // "Can view": the files are as read-only as a showcase's, comments are not.
-  const viewOnly = authEnabled && project.canEdit === false && !project.readOnly;
-  const locked = !!project.readOnly || viewOnly;
   const mayDecide = !locked && !asGuest;
   /** Open threads that wait on this person: with accounts the badge counts these alone, and a dot stands for the others. */
   const forYou = user ? comments.filter((c) => !c.resolved && waitsOn(c, user.id, mayDecide)).length : 0;
@@ -3385,8 +3401,6 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // Access exists only with sign-in, and only the owner may change it.
   const canManageSharing = authEnabled && !!project.isOwner;
   const downloads = { projectId: id, branch, pdfUrl: compile.result?.pdfUrl || null, pdfName: pdfFileName(otherDoc ? docTitle(otherDoc) : project.name), outputs, ...(offersSubmission(project, asGuest) ? { onSubmission: () => setSubmissionOpen(true) } : {}) };
-  // "Can view" reads and typesets; it neither comments nor replies.
-  const noComments = !!project.readOnly || (viewOnly && project.role === 'view');
 
   // The documents a typeset can start from: the ones with \documentclass, and the main one.
 

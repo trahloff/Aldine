@@ -328,7 +328,7 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
           <h2 style={{ marginBottom: 2 }}>{diff.view.title}</h2>
           <p className="modal__sub" data-testid="diff-people">{[peopleSummary(people([diff.view.entry]), 8), dateTime(diff.view.entry.date), diff.view.entry.hash.slice(0, 10)].filter(Boolean).join(' · ')}</p>
           <DiffView patch={diff.patch} />
-          <div className="modal__row">
+          <div className="modal__row history__diff-actions">
             <button className="btn" onClick={() => setDiff(null)} data-testid="diff-close">Close</button>
             {!readOnly && (
               <button className="btn" onClick={() => { setChangesSince(diff.view); setDiff(null); }} data-testid="diff-changes-pdf" data-tip="A PDF of the document as it is now, with everything that changed since this version marked">
