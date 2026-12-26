@@ -4,6 +4,7 @@ import type { IncomingMessage as Request } from 'node:http';
 import type { WebSocket } from 'ws';
 import { config } from './config.js';
 import { branchDir, fileExists, readMeta } from './store.js';
+import { textChange } from './live-change.js';
 import { flushBranchDocs, mayWatch, onAccessMayEnd, onTextChange, openDocContent, textForDisk, textRev } from './collab.js';
 import { compilerInfo, documentProblem, isBranchClosed, relProjectDir } from './compile.js';
 import { ensureWorktree } from './gitops.js';
@@ -70,6 +71,8 @@ interface Stream {
   silence: NodeJS.Timeout | null;
   /** Files with text the compiler has not been sent, and the revision that text is of. */
   due: Map<string, number>;
+  /** The text of each file as the compiler last took it. */
+  given: Map<string, Buffer>;
   sending: boolean;
   /** When each of the latest revisions was sent, for the time a page took. */
   sentAt: Map<number, number>;
@@ -244,6 +247,7 @@ async function start(s: Stream): Promise<void> {
       flushBranchDocs(s.projectId, s.branch);
       rev = textRev(s.projectId, s.branch);
       s.due.clear();
+      s.given.clear();
       forgetPages(s);
     });
   } catch { tryAgain(s); return; }
@@ -309,8 +313,11 @@ async function pump(s: Stream): Promise<void> {
       const req = s.request;
       s.sentAt.set(rev, performance.now());
       if (s.sentAt.size > 64) s.sentAt.delete(s.sentAt.keys().next().value!);
-      const took = await tell('/live/edit', { ...where(s), rev, file, text });
-      if (!took && s.request === req) { tryAgain(s); return; }
+      const now = Buffer.from(text);
+      const took = await tell('/live/edit', { ...where(s), rev, file, ...textChange(s.given.get(file), now) });
+      if (s.request !== req) continue;
+      if (!took) { tryAgain(s); return; }
+      s.given.set(file, now);
     }
   } finally { s.sending = false; }
 }
@@ -436,7 +443,7 @@ export async function watchLive(ws: WebSocket, request: Request): Promise<void> 
       const before = s;
       s = {
         key, projectId, branch, rootFile, engine: meta.engine, watchers: new Set(), state: { state: 'starting' }, settled: null, pages: new Map(), keptBytes: 0, request: null, open: false,
-        tries: 0, retry: null, closing: null, reopen: null, silence: null, due: new Map(), sending: false, sentAt: new Map(), look: {}, lookTimer: null, lookedAt: 0, offAt: 0,
+        tries: 0, retry: null, closing: null, reopen: null, silence: null, due: new Map(), given: new Map(), sending: false, sentAt: new Map(), look: {}, lookTimer: null, lookedAt: 0, offAt: 0,
       };
       // The compiler has one session per document: another engine's readers come along.
       if (before) { end(before); for (const o of before.watchers) o.ws.close(4205, 'Reset Connection'); }

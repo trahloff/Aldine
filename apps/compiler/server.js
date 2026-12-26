@@ -1222,8 +1222,11 @@ function liveRequest(url, body, res) {
   if (body.file !== undefined && (typeof body.file !== 'string' || body.file.includes('\0') || ['', '.'].includes(path.normalize(body.file || '.').replace(/\/+$/, '')) || path.isAbsolute(body.file) || path.normalize(body.file).split(path.sep).includes('..'))) throw new Error('Invalid file.');
   const file = body.file === undefined ? undefined : path.normalize(body.file);
   if (url === '/live/edit') {
-    if (file === undefined || typeof body.text !== 'string' || !Number.isInteger(body.rev)) throw new Error('Invalid edit.');
-    session.edit(body.rev, file, Buffer.from(body.text, 'utf8'));
+    if (file === undefined || !Number.isInteger(body.rev)) throw new Error('Invalid edit.');
+    const { rev, text, was, from, to, put } = body;
+    if (typeof text !== 'string' && !(typeof put === 'string' && [was, from, to].every(Number.isInteger) && from >= 0 && from <= to && to <= was)) throw new Error('Invalid edit.');
+    session.edit(typeof text === 'string' ? { rev, file, text } : { rev, file, was, from, to, put }).then((ok) => json(res, ok ? 200 : 409, { ok }));
+    return;
   } else session.looks({ pages: pagePair(body.pages), file, at: Number.isInteger(body.at) ? body.at : 0 });
   json(res, 200, { ok: true });
 }

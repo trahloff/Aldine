@@ -20,8 +20,6 @@ const MAX_SESSIONS = Math.max(1, Number(process.env.LIVE_SESSIONS) || 2);
 /** A helper that has not answered for this long is ended. */
 const ANSWER_MS = 10_000;
 const HELPER_HEAP_MB = 192;
-/** Text waiting for a helper, in bytes. */
-const DUE_MAX = 64 * 1024 * 1024;
 
 let checked = null;
 /** Whether documents can go live here: { available, error? }. */
@@ -62,8 +60,7 @@ class Session {
     this.ended = false;
     this.engines = new Set(); // process groups of the engines
     this.last = null;
-    this.due = new Map(); // edits the helper has not been sent, the newest of each file
-    this.sending = false;
+    this.taken = null; // called when the helper has the edit it was sent
     this.said = false;
     this.dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-live-'));
     const child = fork(path.join(__dirname, 'livedoc.js'), [], {
@@ -85,7 +82,7 @@ class Session {
       if (m.group) {
         this.engines.add(m.group);
         if (this.ended) this.kill();
-      } else if (m.took) { this.sending = false; this.pass(); }
+      } else if (m.took !== undefined) { this.taken?.(m.took); this.taken = null; }
       else if (m.said) this.said = true;
       else if (m.gone) this.engines.delete(m.gone);
       else if (m.alive) this.asked = 0;
@@ -111,22 +108,17 @@ class Session {
 
   tell(m) { if (this.child.connected) this.child.send(m, () => {}); }
 
-  edit(rev, file, text) {
+  /**
+   * `edit`: { rev, file, text }, or { rev, file, was, from, to, put }: bytes `from` to `to` of the `was` bytes the helper has give way to `put`.
+   * One is under way at a time: a helper that hangs must not fill this service. True once the helper has it.
+   */
+  edit(edit) {
     this.used = Date.now();
-    this.due.set(file, { rev, file, text });
-    let sum = 0;
-    for (const e of this.due.values()) sum += e.text.length;
-    if (sum > DUE_MAX) { this.end('This document is too heavy for live pages.'); return; }
-    this.pass();
-  }
-
-  /** One edit is under way at a time: a helper that hangs must not fill this service. */
-  pass() {
-    const [first] = this.due.values();
-    if (!first || this.sending) return;
-    this.due.delete(first.file);
-    this.sending = true;
-    this.tell({ edit: first });
+    return new Promise((resolve) => {
+      if (this.taken || this.ended) { resolve(false); return; }
+      this.taken = resolve;
+      this.tell({ edit });
+    });
   }
 
   looks(look) { this.tell({ look }); }
@@ -149,6 +141,8 @@ class Session {
   close() {
     if (this.ended) return;
     this.ended = true;
+    this.taken?.(false);
+    this.taken = null;
     clearInterval(this.watch);
     if (sessions.get(this.key) === this) sessions.delete(this.key);
     this.child.kill('SIGKILL');

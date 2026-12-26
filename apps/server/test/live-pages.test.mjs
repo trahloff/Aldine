@@ -11,6 +11,7 @@ import http from 'node:http';
 import WS, { WebSocketServer } from 'ws';
 import { check, eq } from './assert.mjs';
 import { frame, liveCompiler } from './live-compiler.mjs';
+import { textChange } from '../src/live-change.ts';
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-live-')));
 process.env.DATA_DIR = path.join(tmp, 'data');
@@ -33,6 +34,26 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(what, fn, ms = 5000) {
   const end = Date.now() + ms;
   while (!(await fn())) { if (Date.now() > end) throw new Error(`timed out waiting for ${what}`); await sleep(5); }
+}
+
+// ---- the change sent of a long text ----
+{
+  let seed = 7;
+  const r = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+  const some = (n) => Array.from({ length: n }, () => ['a', 'ä', 'ã', '€', '𝒳', '𝒴', '\n'][r(7)]).join('');
+  let had = Buffer.from(some(9000));
+  for (let i = 0; i < 400; i++) {
+    const chars = [...had.toString()];
+    chars.splice(r(chars.length), r(3) ? r(3) : r(5000), ...some(r(3) ? r(4) : r(6000)));
+    const now = Buffer.from(chars.join(''));
+    const c = textChange(had, now);
+    if ('put' in c) eq(c.was, had.length, 'the size of the text it changes');
+    const made = 'put' in c ? Buffer.concat([had.subarray(0, c.from), Buffer.from(c.put), had.subarray(c.to)]) : Buffer.from(c.text);
+    check(made.equals(now), `change ${i} makes the new text`);
+    had = now;
+  }
+  const c = textChange(Buffer.from('x'.repeat(100_000)), Buffer.from(`${'x'.repeat(60_000)}y${'x'.repeat(40_000)}`));
+  eq(c, { was: 100_000, from: 60_000, to: 60_000, put: 'y' }, 'one letter goes alone');
 }
 
 // ---- frames, however the network cuts them ----

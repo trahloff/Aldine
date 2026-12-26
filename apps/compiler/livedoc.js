@@ -600,12 +600,16 @@ class Session {
     if (engine === this.engine) this.end(reason);
   }
 
-  edit(rev, file, text) {
-    this.rev = Math.max(this.rev, rev);
+  /** False when the edit is of a text this does not have. */
+  edit({ rev, file, text: whole, was, from, to, put }) {
     let before = this.texts.get(file);
+    if (whole === undefined && before?.length !== was) return false;
+    const text = whole === undefined ? Buffer.concat([before.subarray(0, from), Buffer.from(put), before.subarray(to)]) : Buffer.from(whole);
+    this.rev = Math.max(this.rev, rev);
     if (!before) { try { before = fs.readFileSync(path.join(this.absDir, file)); } catch { before = Buffer.alloc(0); } }
     this.texts.set(file, text);
     for (const e of [this.engine, this.coming]) e?.guard(() => e.change(file, before, text));
+    return true;
   }
 
   looks({ pages, file, at }) {
@@ -684,7 +688,7 @@ if (process.send) {
         if (!m.open.sandbox) throw new Refusal('The server is too busy for live pages.');
         sandbox.adopt(m.open.sandbox);
         session = new Session(m.open, out, tell);
-      } else if (m.edit) { try { if (session && !session.ended) session.edit(m.edit.rev, m.edit.file, Buffer.from(m.edit.text)); } finally { tell({ took: 1 }); } }
+      } else if (m.edit) { let took = false; try { took = !!session && !session.ended && session.edit(m.edit); } finally { tell({ took }); } }
       else if (!session || session.ended) return;
       else if (m.look) session.looks(m.look);
       else if (m.compiled) session.compiled();

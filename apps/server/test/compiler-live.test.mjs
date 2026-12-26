@@ -11,6 +11,7 @@ import net from 'node:net';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { check, eq } from './assert.mjs';
+import { textChange } from '../src/live-change.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const compilerDir = path.resolve(here, '../../compiler');
@@ -69,13 +70,16 @@ function ordinary() {
 }
 
 let rev = 0;
+const given = {};
 /** Send a text; the frames up to the end of its run. */
 async function edit(file, change) {
   texts[file] = change(texts[file]);
   rev++;
   const from = frames.length;
   const done = until(`edit ${rev}`, (f) => f.type === 'settled' && f.rev === rev);
-  const res = await post('/live/edit', { rev, file, text: texts[file] });
+  const now = Buffer.from(texts[file]);
+  const res = await post('/live/edit', { rev, file, ...textChange(given[file], now) });
+  given[file] = now;
   eq(res.status, 200, `edit ${rev} is accepted`);
   await done;
   return frames.slice(from).filter((f) => f.type === 'page');
@@ -144,11 +148,12 @@ try {
   eq(frames.findLast((f) => f.type === 'settled').pages, pages, 'and one less again, read to the end of the shorter file');
 
   // Faster than pages can come: only the newest text counts.
-  for (const w of ['F', 'Fi', 'Fin', 'Fine', 'Finer']) { rev++; texts['main.tex'] = texts['main.tex'].replace(/Paragraph 40 of Alpha\S*/, `Paragraph 40 of Alpha${w}.`); await post('/live/edit', { rev, file: 'main.tex', text: texts['main.tex'] }); }
+  for (const w of ['F', 'Fi', 'Fin', 'Fine', 'Finer']) { rev++; texts['main.tex'] = texts['main.tex'].replace(/Paragraph 40 of Alpha\S*/, `Paragraph 40 of Alpha${w}.`); await post('/live/edit', { rev, file: 'main.tex', text: texts['main.tex'] }); given['main.tex'] = Buffer.from(texts['main.tex']); }
   await until('the last of a burst', (f) => f.type === 'settled' && f.rev === rev);
   const last = frames.findLast((f) => f.type === 'page' && textOf(f.pdf).includes('Paragraph 40 of Alpha'));
   check(textOf(last.pdf).includes('AlphaFiner.'), 'a burst ends on its last text');
 
+  eq((await post('/live/edit', { rev: rev + 1, file: 'main.tex', was: given['main.tex'].length + 1, from: 0, to: 1, put: '' })).status, 409, 'a change of a text the compiler does not have is refused');
   check(before.equals(fs.readFileSync(path.join(dir, '.aldine-out', 'main.pdf'))), 'the full typeset\'s PDF is untouched');
 
   check(engines() > 0, 'the engine runs in the session\'s folder');
