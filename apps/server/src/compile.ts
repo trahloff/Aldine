@@ -14,7 +14,8 @@ import * as pdfcheck from './pdfcheck.js';
 import { flushBranchDocs, signalAgentTypeset, signalTypesetFinished, signalTypesetWaiting } from './collab.js';
 import { noteCompile } from './activity.js';
 import { foldSignOffs } from './signoffs.js';
-import { explain, unexplained, type RawError } from './texcause.js';
+import { explained } from './explainrun.js';
+import { unexplained, type RawError } from './texcause.js';
 
 /** `context`: the source line TeX was reading when it failed (the compiler's
  *  parser reconstructs it from the log's "l.<n>" line). `source`: the tool
@@ -700,16 +701,6 @@ async function runCompile(projectId: string, branch: string, run: Run): Promise<
   }
 }
 
-/** The compiler's rows with what the sources say about them. Never the reason a typeset fails. */
-function explained(projectId: string, branch: string, rootFile: string, errors: RawError[]): CompileError[] {
-  try {
-    return explain(errors, rootFile, textOf(projectId, branch), () => listFiles(projectId, branch).filter((f) => f.type === 'file' && /\.(?:tex|bib)$/i.test(f.path)).map((f) => f.path));
-  } catch (err) {
-    console.error(`[compile] could not explain the errors: ${(err as Error).message}`);
-    return unexplained(errors);
-  }
-}
-
 async function runCompileInner(projectId: string, branch: string, { draft, clean, request, askedAt, root, spentMs = 0 }: Run, agentSignals: boolean): Promise<CompileResult> {
   const key = runKey(projectId, branch, root);
   const meta: ProjectMeta = await readMeta(projectId);
@@ -839,6 +830,7 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
       raw = { ...raw, errors: [...(raw.errors ?? []), { type: 'warning', line: null, message: 'New commits came in while this was typeset, so the PDF may mix old and new files. Typeset again.' }] };
     }
   }
+  const rows = !Array.isArray(raw.errors) ? [] : neverRan || raw.stopped ? unexplained(raw.errors) : await explained(branchDir(projectId, branch), rootFile, raw.errors);
   // Normalize: the compiler may return a bare {ok:false,error} on a 4xx — always
   // hand the client a well-formed CompileResult so the UI never sees undefined fields.
   const body: Omit<CompileResult, 'pdfUrl' | 'pdfStale' | 'runId'> = {
@@ -851,7 +843,7 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
     pdf: raw.pdf ?? null,
     synctex: raw.synctex ?? null,
     log: raw.log ?? (raw.error ? `Compiler error: ${raw.error}` : ''),
-    errors: Array.isArray(raw.errors) ? foldSignOffs(neverRan || raw.stopped ? unexplained(raw.errors) : explained(projectId, branch, rootFile, raw.errors)) : [],
+    errors: foldSignOffs(rows),
     durationMs: raw.durationMs ?? 0,
     error: raw.error,
     ...(raw.draft ? { draft: true, needsFullRun: !!raw.needsFullRun } : {}),

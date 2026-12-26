@@ -194,6 +194,62 @@
   },
   "log": "This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.3.8)  25 DEC 2026 23:58\n(./main.tex\n\n\\openout1 = `main.aux'.\n\n(Font)              <7> on input line 4.\n(Font)              <5> on input line 4.\n)\nRunaway argument?\n{Both of them are in the shade. \\par More. \\end {document} \n! File ended while scanning use of \\@footnotetext.\n<inserted text> \n                \\par \n<*> main.tex\n            \nI suspect you have forgotten a `}', causing me\nto read past where you wanted me to stop.\nI'll try to recover; but if the error is serious,\nyou'd better type `E' or `X' now and fix your file.\n\n! Emergency stop.\n<*> main.tex\n            \n*** (job aborted, no legal \\end found)\n\n \n!  ==> Fatal error occurred, no output PDF file produced!\n"
  },
+ "percent": {
+  "engine": "pdf",
+  "files": {
+   "main.tex": "\\documentclass{article}\n\\usepackage[T1]{fontenc}\n\\begin{document}\nText \\emph{grows by 40% in summer} and more.\n\nNext.\n\\end{document}\n"
+  },
+  "log": "This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.3.8)  26 DEC 2026 00:57\n(./main.tex\n\n\\openout1 = `main.aux'.\n\n)\nRunaway argument?\n{grows by 40\\par Next. \\end {document} \n! File ended while scanning use of \\emph .\n<inserted text> \n                \\par \n<*> main.tex\n            \nI suspect you have forgotten a `}', causing me\nto read past where you wanted me to stop.\nI'll try to recover; but if the error is serious,\nyou'd better type `E' or `X' now and fix your file.\n\n! Emergency stop.\n<*> main.tex\n            \n*** (job aborted, no legal \\end found)\n\n \n!  ==> Fatal error occurred, no output PDF file produced!\n"
+ },
+ "percent-short": {
+  "engine": "pdf",
+  "files": {
+   "main.tex": "\\documentclass{article}\n\\usepackage[T1]{fontenc}\n\\begin{document}\nWe are \\emph{100% sure} of the result.\n\nNext.\n\\end{document}\n"
+  },
+  "log": "This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.3.8)  26 DEC 2026 00:57\n(./main.tex\n\n\\openout1 = `main.aux'.\n\n)\nRunaway argument?\n{100\\par Next. \\end {document} \n! File ended while scanning use of \\emph .\n<inserted text> \n                \\par \n<*> main.tex\n            \nI suspect you have forgotten a `}', causing me\nto read past where you wanted me to stop.\nI'll try to recover; but if the error is serious,\nyou'd better type `E' or `X' now and fix your file.\n\n! Emergency stop.\n<*> main.tex\n            \n*** (job aborted, no legal \\end found)\n\n \n!  ==> Fatal error occurred, no output PDF file produced!\n"
+ },
+ "percent-address": {
+  "engine": "pdf",
+  "files": {
+   "main.tex": "\\documentclass{article}\n\\usepackage[T1]{fontenc}\n\\usepackage{url}\n\\begin{document}\nSee this\\footnote{Data from \\url{https://x.org/a%20b/c}.} for all.\n\nNext.\n\\end{document}\n"
+  },
+  "log": "This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.3.8)  26 DEC 2026 00:57\n(./main.tex\n\n\\openout1 = `main.aux'.\n\n(Font)              <7> on input line 5.\n(Font)              <5> on input line 5.\n)\nRunaway argument?\n{Data from \\url {https://x.org/a\\par Next. \\end {document} \n! File ended while scanning use of \\@footnotetext.\n<inserted text> \n                \\par \n<*> main.tex\n            \nI suspect you have forgotten a `}', causing me\nto read past where you wanted me to stop.\nI'll try to recover; but if the error is serious,\nyou'd better type `E' or `X' now and fix your file.\n\n! Emergency stop.\n<*> main.tex\n            \n*** (job aborted, no legal \\end found)\n\n \n!  ==> Fatal error occurred, no output PDF file produced!\n"
+ },
+ "percent-below": {
+  "engine": "pdf",
+  "files": {
+   "main.tex": "\\documentclass{article}\n\\usepackage[T1]{fontenc}\n\\begin{document}\nTrees\\footnote{They do grow % slowly\nby 40% in summer} give shade.\n\nNext.\n\\end{document}\n"
+  },
+  "log": "This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.3.8)  26 DEC 2026 00:57\n(./main.tex\n\n\\openout1 = `main.aux'.\n\n(Font)              <7> on input line 4.\n(Font)              <5> on input line 4.\n)\nRunaway argument?\n{They do grow by 40\\par Next. \\end {document} \n! File ended while scanning use of \\@footnotetext.\n<inserted text> \n                \\par \n<*> main.tex\n            \nI suspect you have forgotten a `}', causing me\nto read past where you wanted me to stop.\nI'll try to recover; but if the error is serious,\nyou'd better type `E' or `X' now and fix your file.\n\n! Emergency stop.\n<*> main.tex\n            \n*** (job aborted, no legal \\end found)\n\n \n!  ==> Fatal error occurred, no output PDF file produced!\n"
+ },
+ "escaped-end": {
+  "engine": "pdf",
+  "files": {
+   "main.tex": "\\documentclass{article}\n\\usepackage[T1]{fontenc}\n\\begin{document}\nThe \\emph{important value\\} is here.\n\nNext.\n\\end{document}\n"
+  },
+  "log": "This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.3.8)  26 DEC 2026 00:57\n(./main.tex\n\n\\openout1 = `main.aux'.\n\n)\nRunaway argument?\n{important value\\} is here. \\par Next. \\end {document} \n! File ended while scanning use of \\emph .\n<inserted text> \n                \\par \n<*> main.tex\n            \nI suspect you have forgotten a `}', causing me\nto read past where you wanted me to stop.\nI'll try to recover; but if the error is serious,\nyou'd better type `E' or `X' now and fix your file.\n\n! Emergency stop.\n<*> main.tex\n            \n*** (job aborted, no legal \\end found)\n\n \n!  ==> Fatal error occurred, no output PDF file produced!\n"
+ },
+ "maybe-name": {
+  "engine": "pdf",
+  "files": {
+   "main.tex": "\\documentclass{article}\n\\usepackage[T1]{fontenc}\n\\begin{document}\nThe rate Rate_max.m is here.\n\\end{document}\n"
+  },
+  "log": "This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.3.8)  26 DEC 2026 00:57\n(./main.tex\n\n\\openout1 = `main.aux'.\n\n\n./main.tex:4: Missing $ inserted.\n<inserted text> \n                $\nl.4 The rate Rate_\n                  max.m is here.\nI've inserted a begin-math/end-math symbol since I think\nyou left one out. Proceed, with fingers crossed.\n\n(Font)              <7> on input line 4.\n(Font)              <5> on input line 4.\n./main.tex:5: Missing $ inserted.\n<inserted text> \n                $\nl.5 \\end{document}\n                  \nI've inserted a begin-math/end-math symbol since I think\nyou left one out. Proceed, with fingers crossed.\n\n[1\n\n{/usr/local/texlive/2026/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (.aldine-out/main.aux)\n ***********\nLaTeX2e <2025-11-01>\nL3 programming layer <2026-01-19>\n ***********\n ) \nOutput written on .aldine-out/main.pdf (1 page, 21369 bytes).\n"
+ },
+ "only-end": {
+  "engine": "pdf",
+  "files": {
+   "main.tex": "\\documentclass{article}\n\\usepackage[T1]{fontenc}\n\\begin{document}\nHere x = \\alpha\\) is big.\n\\end{document}\n"
+  },
+  "log": "This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.3.8)  26 DEC 2026 00:57\n(./main.tex\n\n\\openout1 = `main.aux'.\n\n\n./main.tex:4: Missing $ inserted.\n<inserted text> \n                $\nl.4 Here x = \\alpha\n                   \\) is big.\nI've inserted a begin-math/end-math symbol since I think\nyou left one out. Proceed, with fingers crossed.\n\n(Font)              <7> on input line 4.\n(Font)              <5> on input line 4.\n[1\n\n{/usr/local/texlive/2026/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (.aldine-out/main.aux)\n ***********\nLaTeX2e <2025-11-01>\nL3 programming layer <2026-01-19>\n ***********\n ) \nOutput written on .aldine-out/main.pdf (1 page, 12114 bytes).\n"
+ },
+ "only-end-script": {
+  "engine": "pdf",
+  "files": {
+   "main.tex": "\\documentclass{article}\n\\usepackage[T1]{fontenc}\n\\begin{document}\nHere x_1\\) is big.\n\\end{document}\n"
+  },
+  "log": "This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.3.8)  26 DEC 2026 00:57\n(./main.tex\n\n\\openout1 = `main.aux'.\n\n\n./main.tex:4: Missing $ inserted.\n<inserted text> \n                $\nl.4 Here x_\n           1\\) is big.\nI've inserted a begin-math/end-math symbol since I think\nyou left one out. Proceed, with fingers crossed.\n\n(Font)              <7> on input line 4.\n(Font)              <5> on input line 4.\n[1\n\n{/usr/local/texlive/2026/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (.aldine-out/main.aux)\n ***********\nLaTeX2e <2025-11-01>\nL3 programming layer <2026-01-19>\n ***********\n ) \nOutput written on .aldine-out/main.pdf (1 page, 11857 bytes).\n"
+ },
  "missing-char-xelatex": {
   "engine": "xelatex",
   "files": {

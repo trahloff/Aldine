@@ -196,7 +196,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   old hint could turn a visible error into a misprint.
 - A brace that is never closed in an `\input` file leads to the line where it
   was opened, not to the `\input` line in the main document. When that line is
-  only likely, the hint says "Probably".
+  only likely, the hint says "Probably". When a bare `%` hides the closing brace,
+  as in `\emph{grows by 40% in summer}`, the hint says so and names `\%`.
 - A PDF that lacks characters because the font does not have them no longer
   counts as a plain success. The status says "Characters missing", and the list
   of problems opens and names the characters and the lines they stand in. This

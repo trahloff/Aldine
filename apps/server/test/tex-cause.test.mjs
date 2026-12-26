@@ -52,6 +52,11 @@ eq(dollar('no-closing-bracket')[0], '5: The formula that starts in line 4 is sti
 check(/If it ends above, add \\end\{equation\} there\. If it goes on below/.test(dollar('no-end-equation')[0]), 'a section comes first');
 check(/If it ends above, add \\end\{equation\} there\. If it goes on below/.test(dollar('late-end-equation')[0]), 'prose stands before the end');
 
+// one letter behind a dot may begin the next sentence
+eq(dollar('maybe-name')[0], '4: “Rate_max.m” reads like a name. In text, a name needs a backslash before the _: write Rate\\_max.m. If it is a formula, write $Rate_{max}$.m instead.', 'a name or a formula');
+eq(dollar('only-end')[0], '4: \\alpha only works in a formula. If the \\) behind it ends this formula, add the missing \\( where the formula begins. If not, put the whole formula in $…$.', 'the end of a formula that has no beginning');
+eq(dollar('only-end-script')[0], '4: This _ stands outside a formula. If the \\) behind it ends this formula, add the missing \\( where the formula begins. If not, put the whole formula in $…$. If it belongs to a name, write \\_ instead of _.', 'the same behind x_1');
+
 // nothing to go by
 eq(dollar('name', {})[0], `3: ${MISSING_DOLLAR}`, 'without the source: the three possibilities');
 eq(dollar('name', { ...cases.name.files, 'sections/methods.tex': 'Something\n\nelse entirely.\n' })[0], `3: ${MISSING_DOLLAR}`, 'a source that changed since: the three possibilities');
@@ -63,6 +68,16 @@ eq(ended('open-brace'), [{ at: 'sections/introduction.tex:3', hint: 'The { after
 eq(ended('open-footnote'), [{ at: 'sections/methods.tex:3', hint: 'The { after \\footnote in this line is never closed. Add the missing } where its text ends. TeX only noticed at main.tex, line 4.' }], 'the command as the author wrote it');
 eq(ended('open-twice'), [{ at: 'sections/twice.tex:3', hint: 'Probably a { in this line is never closed: add the missing } where its text ends. TeX only noticed at main.tex, line 4.' }], 'the text stands there twice: probably');
 eq(ended('open-outer')[0], { at: 'sections/a.tex:1', hint: 'The { after \\emph in this line is never closed. Add the missing } where its text ends. If a } stands there already, another { inside the text lacks its own. TeX only noticed at main.tex, line 4.' }, 'the command whose text is open, not another in its line that begins alike');
+
+// a % inside an argument begins a comment, wherever it stands, and may hide the }
+const comment = 'If it begins a comment, add the missing } where the text ends, outside the comment. TeX only noticed at the end of the file.';
+const sign = 'If it is a percent sign, write \\% instead.';
+eq(ended('percent'), [{ at: 'main.tex:4', hint: `The { after \\emph in this line is never closed. The % behind it hides the rest of its line, and any } there. ${sign} ${comment}` }], 'a percent sign in an argument');
+eq(ended('percent-short')[0].hint, `Probably a { in this line is never closed. The % behind it hides the rest of its line, and any } there. ${sign} ${comment}`, 'also where the place is only likely');
+eq(ended('percent-address')[0].hint, `The { after \\footnote in this line is never closed. The % behind it hides the rest of its line, and any } there. If it belongs to the address, write \\% there and load the package hyperref: without it the \\ is printed too. ${comment}`, 'in an address');
+eq(ended('percent-below')[0].hint, `The { after \\footnote in this line is never closed. The % in line 5 hides the rest of its line, and any } there. ${sign} ${comment}`, 'the % that hides a }, before one that hides none');
+eq(ended('escaped-end')[0].hint, 'The { after \\emph in this line is never closed. If the \\} in this line is meant to close it, delete its backslash. If not, add the missing } where its text ends. TeX only noticed at the end of the file.', 'a } with a backslash closes nothing');
+check(!ended('open-main')[0].hint.includes('%'), 'no % is mentioned where there is none');
 eq(ended('open-code')[0].at, 'sections/a.tex:4', 'a { in code is none');
 check(rows('open-twice').some((e) => e.message.includes('(probably opened here; TeX noticed at main.tex, line 4)')), 'a guessed place is one in the message too');
 eq(ended('open-main')[0].at, 'main.tex:4', 'in the main document itself, which TeX names no line for');
@@ -89,8 +104,8 @@ for (const engine of ['xelatex', 'lualatex']) {
   for (const message of ['Missing $ inserted.', 'File ended while scanning use of \\x.', 'Other']) eq(Object.keys(explain([{ ...row, message, ...clues }], 'a.tex', () => 'a_b\n', () => ['a.tex'])[0]).filter((k) => k in clues), [], `no clue left on: ${message}`);
 }
 
-// This runs in the process that carries live editing. The limits are far above what it
-// takes (some 40 ms) and far below what a search per row took (seconds).
+// Texts written to take long. The limits are far above what they take now (some 40 ms)
+// and far below what they took with a search from every place (seconds).
 {
   const quick = (what, raw, files) => {
     const from = performance.now();
@@ -106,6 +121,18 @@ for (const engine of ['xelatex', 'lualatex']) {
   const long = `\\begin{document}\nThe file a_b\n${`${'word '.repeat(20)}\n`.repeat(10_000)}`;
   quick('2000 rows in one paragraph of 1 MB', Array.from({ length: 2000 }, () => ({ type: 'error', file: 'main.tex', line: 2, message: 'Missing $ inserted.', near: { before: 'The file a_', after: 'b' } })), { 'main.tex': long });
   quick('200 files and 2000 open arguments', Array.from({ length: 2000 }, () => ({ type: 'error', file: 'main.tex', line: 2, message: 'File ended while scanning use of \\x.', runaway: '{ten years to grow' })), Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`${i || 'main'}.tex`, 'Some text \\emph{here} and there.\n'.repeat(150)])));
+  const begin = '\\begin{document}\n';
+  const formula = (before) => [{ type: 'error', message: 'Missing $ inserted.', line: 2, file: 'main.tex', near: { before, after: '' } }];
+  for (const part of ['\\usepackage[', '\\newminted[', '\\lstnewenvironment[', '\\MakeShortVerb[', '\\input{']) {
+    quick(`200 KB of ${part}`, [], { 'main.tex': begin + part.repeat(2e5 / part.length) });
+  }
+  for (const part of ['\\url{', '\\url[', '\\lstinline[']) quick(`1 MB of ${part}`, formula('x'), { 'main.tex': begin + part.repeat(1e6 / part.length) });
+  quick('60 KB of \\url{ in a line', formula('x'), { 'main.tex': begin + '\\url{'.repeat(12_000) });
+  quick('\\iffalse behind 100 KB of blanks and a letter', formula('x'), { 'main.tex': `${begin}${' '.repeat(1e5)}x${'\\iffalse'.repeat(40_000)}` });
+  quick('a name behind a word of 100 KB', formula('a_'), { 'main.tex': `${begin}${'a'.repeat(1e5)} a_b` });
+  quick('a formula with a word of 100 KB', [{ ...formula('')[0], line: 3 }], { 'main.tex': `${begin}\\[ ${'a'.repeat(1e5)}\n\n\\]\n` });
+  const cell = [{ type: 'error', message: 'File ended while scanning use of \\textbf .', line: 9, file: 'main.tex', runaway: '{not available', ended: 'main.tex' }];
+  quick('20,000 equal cells and an open one', cell, { 'main.tex': `${begin}${'Oak & \\textbf{not available} & 3 \\\\\n'.repeat(20_000)}\\textbf{not available\n` });
 }
 
 // a bare % after a number

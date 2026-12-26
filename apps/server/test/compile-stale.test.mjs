@@ -46,6 +46,8 @@ eq(pagesFromLog('Output written on .aldine-out/thesis-final-version-2026-for-sub
 eq(pagesFromLog('Output written on .aldine-out/main.pdf (12\npages, 100 bytes).\n'), 12, 'a wrap between the count and "pages"');
 eq(pagesFromLog('No pages of output.\n'), null, 'no output → null');
 const gitops = await import('../src/gitops.ts');
+const { EXPLAIN_LIMITS } = await import('../src/explainrun.ts');
+const { MISSING_DOLLAR } = await import('../src/texcause.ts');
 
 await initDb();
 const meta = await store.createProject('Stale test');
@@ -223,6 +225,40 @@ try {
     queue.push({ ...fatal, errors: [{ ...row, ...clues, near: {} }] });
     r = await compileProject(meta.id, 'main');
     eq([r.errors.length, left(r)], [1, []], 'nor one whose errors could not be explained');
+    eq(r.errors[0].hint, MISSING_DOLLAR, 'which gets the general hint');
+  }
+
+  // The sources are read beside this process, which carries everybody's live editing, and not for longer than a second.
+  {
+    const doc = path.join(store.branchDir(meta.id, 'main'), 'main.tex');
+    const was = fs.readFileSync(doc);
+    fs.writeFileSync(doc, `\\begin{document}\nThe stop_day.\n\n${'x\n'.repeat(800_000)}`);
+    check(EXPLAIN_LIMITS.ms <= 1000, 'a second at most');
+    EXPLAIN_LIMITS.ms = 200; // so that the test needs no text that also takes all the memory
+    const site = http.createServer((_, res) => res.end('ok'));
+    await new Promise((res) => site.listen(0, '127.0.0.1', res));
+    let running = true, slowest = 0, answered = 0;
+    const others = (async () => {
+      while (running) {
+        const from = performance.now();
+        await (await fetch(`http://127.0.0.1:${site.address().port}`)).text();
+        answered++;
+        await new Promise((res) => setTimeout(res, 5));
+        slowest = Math.max(slowest, performance.now() - from); // with the pause: this process answers and asks
+      }
+    })();
+    const missing = { type: 'warning', line: null, message: 'Missing character: There is no ≥ (U+2265) in font x' };
+    queue.push({ ...fatal, errors: [{ type: 'error', file: 'main.tex', line: 2, message: 'Missing $ inserted.', near: { before: 'The stop_', after: 'day' } }, missing] });
+    const from = performance.now();
+    r = await compileProject(meta.id, 'main');
+    const took = performance.now() - from;
+    running = false;
+    await others;
+    site.close();
+    fs.writeFileSync(doc, was);
+    check(slowest < 300 && answered > 20, `other requests go on: ${answered} answered, the slowest in ${Math.round(slowest)} ms`);
+    check(took < EXPLAIN_LIMITS.startMs + EXPLAIN_LIMITS.ms + 1500, `nor does the typeset wait for it: ${Math.round(took)} ms`);
+    eq([r.errors[0].hint, r.errors[1].open], [MISSING_DOLLAR, true], 'a document that takes too long to read: the general hints, and lost characters still count');
   }
 
   // Switching the main document: the remembered URL names main.pdf and must
