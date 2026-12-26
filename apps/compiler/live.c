@@ -204,7 +204,14 @@ static void unveil(FILE *f) { struct file *x = xetex && on ? find(f) : NULL; if 
 
 int fclose(FILE *f) { init(); if (on) { struct file *x = find(f); if (x) { x->pos = where(x); x->end = NULL; x->f = NULL; } last = NULL; } return r_fclose(f); }
 int access(const char *p, int m) { init(); char b[PATH_MAX]; return r_access(on ? resolve(p, b, 0) : p, m); }
-int remove(const char *p) { init(); char b[PATH_MAX]; return r_remove(on ? resolve(p, b, 1) : p); }
+/* After a fatal error the engine deletes its PDF. Copies from before the error go on from the pages in it. */
+int remove(const char *p) {
+  init();
+  if (!on) return r_remove(p);
+  char b[PATH_MAX];
+  size_t n = strlen(p);
+  return n > 4 && !strcmp(p + n - 4, ".pdf") ? 0 : r_remove(resolve(p, b, 1));
+}
 int rename(const char *p, const char *q) { init(); char b[PATH_MAX], c[PATH_MAX]; return on ? r_rename(resolve(p, b, 1), resolve(q, c, 1)) : r_rename(p, q); }
 int __xstat(int v, const char *p, struct stat *s) { init(); char b[PATH_MAX]; return stat(on ? resolve(p, b, 0) : p, s); }
 

@@ -37,8 +37,13 @@ const PAGE_WAIT_MAX_MS = 1500;
 /** How far after an edit the pages on screen are still made at once. */
 const AHEAD_PAGES = 60;
 const PASS_LIMIT_MS = 180_000;
+/** An edit waits this long for the copy on its way to the cursor. */
+const COMING_MAX_MS = 5000;
 /** Typesetting past the edited page, in all, without one run that came to the document's end. */
 const UNENDED_LIMIT_MS = 600_000;
+/** A larger font cache is not copied: the engine then uses the installed one. */
+const VAR_FILES = 20_000;
+const VAR_MAX = 512 * 1024 * 1024;
 /** PDF pages kept for XeLaTeX, whose pages a program of their own makes: so many, and so much. */
 const MADE_KEPT = 64;
 const MADE_MAX = 48 * 1024 * 1024;
@@ -134,6 +139,7 @@ class Engine {
     this.seq = 0;
     this.busy = false;
     this.next = null;
+    this.after = null; // the edit that waits for the copy on its way to the cursor
     this.dir = fs.mkdtempSync(path.join(session.dir, 'e'));
     this.out = path.join(this.dir, 'out');
     sandbox.fillHome(this.dir);
@@ -214,9 +220,16 @@ class Engine {
   texmfVar() {
     if (this.s.engineName === 'pdflatex') return {};
     const to = path.join(this.dir, 'var');
-    const from = fs.readdirSync(this.s.outAbs, { withFileTypes: true }).find((e) => e.isDirectory() && e.name.startsWith('.texmf-var-'));
-    if (from && !fs.existsSync(to)) fs.cpSync(path.join(this.s.outAbs, from.name), to, { recursive: true });
-    return from ? { TEXMFVAR: to } : {};
+    if (fs.existsSync(to)) return { TEXMFVAR: to };
+    let names = [];
+    try { names = fs.readdirSync(this.s.outAbs, { withFileTypes: true }); } catch { /* never typeset yet */ }
+    const from = names.find((e) => e.isDirectory() && e.name.startsWith('.texmf-var-'));
+    if (!from) return {};
+    let files = 0, sum = 0;
+    for (const e of fs.readdirSync(path.join(this.s.outAbs, from.name), { recursive: true, withFileTypes: true })) if (e.isFile()) { files++; sum += fs.statSync(path.join(e.parentPath, e.name)).size; }
+    if (files > VAR_FILES || sum > VAR_MAX) return {};
+    fs.cpSync(path.join(this.s.outAbs, from.name), to, { recursive: true });
+    return { TEXMFVAR: to };
   }
 
   guard(fn) {
@@ -242,7 +255,7 @@ class Engine {
   stop() {
     if (this.ended) return;
     this.ended = true;
-    clearTimeout(this.timer); clearTimeout(this.restTimer); clearTimeout(this.busyTimer); clearInterval(this.gauge);
+    clearTimeout(this.timer); clearTimeout(this.restTimer); clearTimeout(this.busyTimer); clearTimeout(this.afterTimer); clearInterval(this.gauge);
     const { child, dir } = this;
     this.child = null;
     if (child) { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* gone */ } this.s.tell({ gone: child.pid }); }
@@ -341,7 +354,11 @@ class Engine {
     let i = this.chain.length;
     while (i > 0 && this.chain[i - 1].progress > copy.progress) i--;
     this.chain.splice(i, 0, copy);
-    if (run.warm) { this.end(run); return; }
+    if (run.warm) {
+      this.end(run);
+      if (this.after) this.goAfter();
+      return;
+    }
     this.thin();
   }
 
@@ -398,15 +415,33 @@ class Engine {
     this.limit(true);
     if (this.cur) this.end(this.cur);
     clearTimeout(this.restTimer);
-    const from = this.chain.at(-1);
-    if (!from) { this.again(); return; }
-    this.wake(from, { hold: 2, finish: 1, pos: lineStart, abs });
+    clearTimeout(this.afterTimer);
+    this.after = null;
+    // A copy on its way to the cursor: of use when this edit lies behind it, and otherwise of a text that is no more.
+    let coming = false;
+    for (const r of this.runs.values()) {
+      if (!r.warm || r.dead) continue;
+      if (r.abs === abs && r.pos <= at) coming = true;
+      else this.end(r);
+    }
+    this.after = { hold: 2, finish: 1, pos: lineStart, abs, asked: performance.now() };
+    if (!coming) this.goAfter();
+    else this.afterTimer = setTimeout(() => this.guard(() => this.goAfter()), COMING_MAX_MS);
     this.sweep();
   }
 
-  wake(from, { hold, finish, pos, abs, warm }) {
+  goAfter() {
+    const { after } = this;
+    clearTimeout(this.afterTimer);
+    this.after = null;
+    const from = this.chain.at(-1);
+    if (from) this.wake(from, after);
+    else this.again();
+  }
+
+  wake(from, { hold, finish, pos, abs, warm, asked = performance.now() }) {
     const id = String(this.seq++);
-    const run = this.newRun(id, 0, from.run.part, { warm, ships: from.ships, start: from.ships, loaded: from.fonts.slice() });
+    const run = this.newRun(id, 0, from.run.part, { warm, pos, abs, asked, ships: from.ships, start: from.ships, loaded: from.fonts.slice() });
     if (!this.tell(from.id, from.pid, `r ${id} ${hold} ${finish} 1 ${pos} ${abs}`)) this.fail('The typesetter stopped.');
     return run;
   }

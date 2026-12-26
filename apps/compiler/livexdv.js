@@ -251,7 +251,7 @@ class Maker {
   make(xdv, done, first) {
     const id = String(this.seq++);
     fs.writeFileSync(path.join(this.dir, `j.${id}.xdv`), xdv);
-    this.jobs.set(id, { done, timer: setTimeout(() => this.made(id), JOB_LIMIT_MS) });
+    this.jobs.set(id, { done, timer: setTimeout(() => this.kill(), JOB_LIMIT_MS) });
     if (first) this.queue.unshift(id);
     else this.queue.push(id);
     this.next();
@@ -264,7 +264,7 @@ class Maker {
     const to = path.join(this.dir, 'c.serve');
     fs.writeFileSync(`${to}.new`, `${this.now}\n`);
     fs.renameSync(`${to}.new`, to);
-    try { process.kill(this.pid, 'SIGUSR1'); } catch { /* gone: the timer says so */ }
+    try { process.kill(this.pid, 'SIGUSR1'); } catch { /* gone */ }
   }
 
   made(id) {
@@ -286,8 +286,11 @@ class Maker {
   stop() {
     for (const j of this.jobs.values()) clearTimeout(j.timer);
     this.jobs.clear();
-    try { process.kill(-this.child.pid, 'SIGKILL'); } catch { /* gone */ }
+    this.kill();
   }
+
+  /** Whoever started it hears that it is gone. */
+  kill() { try { process.kill(-this.child.pid, 'SIGKILL'); } catch { /* gone */ } }
 }
 
 module.exports = { Xdv, Maker, cut };

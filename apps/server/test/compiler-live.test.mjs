@@ -151,6 +151,12 @@ try {
   await edit('main.tex', (t) => t.replace('\n\\newpage One more page.', ''));
   eq(frames.findLast((f) => f.type === 'settled').pages, pages, 'and one less again, read to the end of the shorter file');
 
+  // A brace left open: the ordinary pass ends without a PDF. Closed again, no page is missing.
+  await edit('main.tex', (t) => t.replace('The opening line', 'The very opening line'));
+  await edit('main.tex', (t) => t.replace('Paragraph 5 of Gamma', '\\textbf{Paragraph 5 of Gamma'));
+  await edit('main.tex', (t) => t.replace('\\textbf{Paragraph 5 of Gamma', 'Paragraph 5 of Gamma'));
+  eq(frames.findLast((f) => f.type === 'settled').pages, pages, 'every page is there after a brace was open for a moment');
+
   // Faster than pages can come: only the newest text counts.
   for (const w of ['F', 'Fi', 'Fin', 'Fine', 'Finer']) { rev++; texts['main.tex'] = texts['main.tex'].replace(/Paragraph 40 of Alpha\S*/, `Paragraph 40 of Alpha${w}.`); await post('/live/edit', { rev, file: 'main.tex', text: texts['main.tex'] }); given['main.tex'] = Buffer.from(texts['main.tex']); }
   await until('the last of a burst', (f) => f.type === 'settled' && f.rev === rev);
