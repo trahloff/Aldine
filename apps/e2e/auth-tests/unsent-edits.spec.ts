@@ -203,10 +203,10 @@ for (const [role, ip] of [['view', 123], ['review', 125]] as const) test(`undo d
   const s = await benWaiting(browser, ip, false);
   const p = s.ben.page;
   const setRole = async (r: string) => expect((await s.ada.page.request.put(`/api/projects/${s.id}/collaborators/${encodeURIComponent(s.ben.email)}`, { data: { role: r } })).ok()).toBeTruthy();
-  const shown = () => p.locator('.cm-content .cm-line').first().textContent();
+  const shown = () => p.locator('.cm-content .cm-line').allTextContents();
   try {
     await s.online();
-    await expect.poll(s.main, { timeout: 40_000 }).toBe('BEN-OFFLINE First line.\n');
+    await expect.poll(s.main, { timeout: 40_000 }).toBe('First line.\nBEN-OFFLINE ');
     await expect(p.getByTestId('sync-status')).toHaveAttribute('data-state', 'saved');
     await setRole(role);
     await expect(p.locator('.cm-content')).toHaveAttribute('aria-readonly', 'true', { timeout: 40_000 });
@@ -214,13 +214,13 @@ for (const [role, ip] of [['view', 123], ['review', 125]] as const) test(`undo d
     await p.keyboard.press('ControlOrMeta+z');
     await p.keyboard.press('ControlOrMeta+Shift+z');
     await p.keyboard.press('ControlOrMeta+z');
-    expect(await shown()).toBe('BEN-OFFLINE First line.');
+    expect(await shown()).toEqual(['First line.', 'BEN-OFFLINE ']);
     await setRole('edit');
     await expect(p.locator('.cm-content')).not.toHaveAttribute('aria-readonly', 'true', { timeout: 40_000 });
     await p.locator('.cm-content').click();
     await p.keyboard.press('ControlOrMeta+Home');
     await p.keyboard.type('BACK ');
-    await expect.poll(s.main, { timeout: 40_000 }).toBe('BACK BEN-OFFLINE First line.\n');
-    expect(await shown()).toBe('BACK BEN-OFFLINE First line.');
+    await expect.poll(s.main, { timeout: 40_000 }).toBe('BACK First line.\nBEN-OFFLINE ');
+    expect(await shown()).toEqual(['BACK First line.', 'BEN-OFFLINE ']);
   } finally { await s.done(); }
 });
