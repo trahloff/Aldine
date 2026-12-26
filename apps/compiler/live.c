@@ -1,0 +1,354 @@
+/* Live pages: an LD_PRELOAD layer around an unmodified TeX engine.
+ *
+ * While the engine typesets, the layer forks sleeping copies of it at line
+ * ends of the sources ("snapshots"). To typeset an edit, a snapshot that has
+ * not read the edited line yet is woken: it forks once more, that child takes
+ * its own copies of the output files and runs on with the new text. After
+ * each shipped page a run can fork a "finisher", which makes the engine end
+ * the document there, so the page exists as an ordinary PDF with its fonts.
+ *
+ * Environment: ALDINE_LIVE_DIR (work folder), ALDINE_LIVE_OUT (the engine's
+ * -output-directory), ALDINE_LIVE_SRC (the document's folder),
+ * ALDINE_LIVE_PROJECT (the project's), all absolute. Events go to fd 3, one line each. A command is a file
+ * <dir>/c.<id> followed by SIGUSR1: the sandbox lets nothing make a FIFO.
+ */
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <poll.h>
+#include <sched.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdio_ext.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/syscall.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+
+#define EV 3
+#define MAXF 4096
+#define MAXO 512
+
+static FILE *(*r_fopen)(const char *, const char *);
+static int (*r_fclose)(FILE *), (*r_getc)(FILE *), (*r_ungetc)(int, FILE *), (*r_fflush)(FILE *), (*r_putc)(int, FILE *);
+static size_t (*r_fread)(void *, size_t, size_t, FILE *);
+static size_t (*r_fwrite)(const void *, size_t, size_t, FILE *);
+static int (*r_access)(const char *, int);
+static int (*r_remove)(const char *), (*r_rename)(const char *, const char *);
+
+static char dir[PATH_MAX], out[PATH_MAX], srcdir[PATH_MAX], project[PATH_MAX];
+static size_t outlen, projectlen;
+static int on;
+
+/* Every file opened so far, in order; those the document reads as text have a position. */
+static struct file { char *path; FILE *f; long pos; char eof, text, wr, whole; } files[MAXF];
+static int nfiles, over;
+static struct file *last;
+
+static char run[32] = "0", lineage[MAXO][32];
+static int nlin = 1, ships, snaps, holdat, finish, finishat, finishing, asked, lastc;
+static double lastsnap, every = 40, spent0;
+static char atpath[PATH_MAX]; static long atpos = -1; /* the line that changed; pages count from there */
+static int nap;
+
+static double now(clockid_t c) { struct timespec t; clock_gettime(c, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
+static double cpu(void) { return spent0 + now(CLOCK_PROCESS_CPUTIME_ID); }
+
+static void event(const char *fmt, ...) {
+  char b[2048]; va_list a; va_start(a, fmt); int n = vsnprintf(b, sizeof b - 1, fmt, a); va_end(a);
+  if (n > (int)sizeof b - 2) n = sizeof b - 2;
+  b[n++] = '\n';
+  if (write(EV, b, n) < 0) _exit(0);
+}
+
+__attribute__((constructor)) static void init(void) {
+  if (r_getc) return;
+  r_fopen = dlsym(RTLD_NEXT, "fopen"); r_fclose = dlsym(RTLD_NEXT, "fclose"); r_getc = dlsym(RTLD_NEXT, "getc");
+  r_ungetc = dlsym(RTLD_NEXT, "ungetc"); r_fflush = dlsym(RTLD_NEXT, "fflush"); r_putc = dlsym(RTLD_NEXT, "putc");
+  r_access = dlsym(RTLD_NEXT, "access"); r_fwrite = dlsym(RTLD_NEXT, "fwrite"); r_fread = dlsym(RTLD_NEXT, "fread"); r_remove = dlsym(RTLD_NEXT, "remove"); r_rename = dlsym(RTLD_NEXT, "rename");
+  const char *d = getenv("ALDINE_LIVE_DIR"), *o = getenv("ALDINE_LIVE_OUT"), *s = getenv("ALDINE_LIVE_SRC");
+  if (!d || !o || !s) return;
+  snprintf(dir, sizeof dir, "%s", d); snprintf(out, sizeof out, "%s", o); snprintf(srcdir, sizeof srcdir, "%s", s);
+  snprintf(project, sizeof project, "%s", getenv("ALDINE_LIVE_PROJECT") ? getenv("ALDINE_LIVE_PROJECT") : srcdir);
+  outlen = strlen(out); projectlen = strlen(project); on = 1;
+  if (getenv("ALDINE_LIVE_RUN")) snprintf(run, sizeof run, "%s", getenv("ALDINE_LIVE_RUN"));
+  strcpy(lineage[0], run);
+  if (getenv("ALDINE_LIVE_EVERY")) every = atof(getenv("ALDINE_LIVE_EVERY"));
+  if (getenv("ALDINE_LIVE_HOLD")) holdat = atoi(getenv("ALDINE_LIVE_HOLD"));
+  /* programs the engine starts (epstopdf, kpsewhich) are none of ours */
+  unsetenv("LD_PRELOAD");
+  fcntl(EV, F_SETFD, FD_CLOEXEC);
+  if (fork()) { close(EV); while (wait(NULL) > 0 || errno == EINTR); _exit(0); }
+  event("run %s %d 0 0 0", run, getpid());
+}
+
+/* The path below `base`, or NULL. */
+static const char *below(const char *p, const char *base, size_t n) { return !strncmp(p, base, n) && p[n] == '/' ? p + n + 1 : NULL; }
+
+/* `p` as an absolute path without "." and ".." steps. */
+static void absolute(const char *p, char *b) {
+  char t[PATH_MAX]; size_t n = 0;
+  if (p[0] == '/') snprintf(t, sizeof t, "%s", p); else snprintf(t, sizeof t, "%s/%s", srcdir, p);
+  for (char *q = t; *q;) {
+    while (*q == '/') q++;
+    size_t k = strcspn(q, "/");
+    if (k == 2 && q[0] == '.' && q[1] == '.') { while (n && b[--n] != '/'); }
+    else if (k && !(k == 1 && q[0] == '.')) { b[n++] = '/'; memcpy(b + n, q, k); n += k; }
+    q += k;
+  }
+  b[n] = 0;
+}
+
+/* One file name for a relative path; live.js makes the same one. */
+static void flat(char *s) {
+  size_t n = strlen(s);
+  if (n > 200) {
+    unsigned long long h = 14695981039346656037ULL;
+    for (size_t i = 0; i < n; i++) h = (h ^ (unsigned char)s[i]) * 1099511628211ULL;
+    snprintf(s, 40, "\\%016llx", h);
+  } else for (; *s; s++) if (*s == '/') *s = '\\';
+}
+
+/* Where the bytes of `path` are for this run: an output is in the folder of
+ * the newest run of its lineage that wrote it, a source may have unsaved text. */
+static const char *resolve(const char *path, char *b, int writing) {
+  char a[PATH_MAX], q[PATH_MAX]; const char *r; struct stat st;
+  absolute(path, a);
+  if ((r = below(a, out, outlen))) {
+    snprintf(q, sizeof q, "%s", r); flat(q);
+    if (writing) { snprintf(b, PATH_MAX, "%s/r.%s/%s", dir, run, q); return b; }
+    for (int i = nlin - 1; i >= 0; i--) {
+      snprintf(b, PATH_MAX, "%s/r.%s/%s", dir, lineage[i], q);
+      if (!stat(b, &st)) return b;
+    }
+    return path;
+  }
+  if (!writing && (r = below(a, project, projectlen))) {
+    snprintf(q, sizeof q, "%s", r); flat(q);
+    snprintf(b, PATH_MAX, "%s/text/%s", dir, q);
+    if (!stat(b, &st)) return b;
+  }
+  return path;
+}
+
+FILE *fopen(const char *path, const char *mode) {
+  init();
+  if (!on || nfiles >= MAXF) { if (nfiles >= MAXF && !over++) event("over"); return r_fopen(path, mode); }
+  char b[PATH_MAX], a[PATH_MAX]; int wr = mode[0] != 'r';
+  FILE *f = r_fopen(resolve(path, b, wr), mode);
+  if (!f) return f;
+  absolute(path, a);
+  struct file *x = &files[nfiles++];
+  memset(x, 0, sizeof *x);
+  x->path = strdup(a); x->f = f; x->wr = wr;
+  return f;
+}
+
+static struct file *find(FILE *f) {
+  if (last && last->f == f) return last;
+  for (int i = nfiles - 1; i >= 0; i--) if (files[i].f == f) return last = &files[i];
+  return NULL;
+}
+
+int fclose(FILE *f) { init(); if (on) { struct file *x = find(f); if (x) x->f = NULL; last = NULL; } return r_fclose(f); }
+int access(const char *p, int m) { init(); char b[PATH_MAX]; return r_access(on ? resolve(p, b, 0) : p, m); }
+int remove(const char *p) { init(); char b[PATH_MAX]; return r_remove(on ? resolve(p, b, 1) : p); }
+int rename(const char *p, const char *q) { init(); char b[PATH_MAX], c[PATH_MAX]; return on ? r_rename(resolve(p, b, 1), resolve(q, c, 1)) : r_rename(p, q); }
+int __xstat(int v, const char *p, struct stat *s) { init(); char b[PATH_MAX]; return stat(on ? resolve(p, b, 0) : p, s); }
+
+/* Files the process has open, with the offset its kernel handle had when the
+ * snapshot was taken: parent and child share that offset afterwards. */
+static off_t off[MAXF], pdfoff, logoff;
+static int islog(const char *p) { size_t n = strlen(p); return n > 4 && !strcmp(p + n - 4, ".log"); }
+static int ispdf(const char *p) { size_t n = strlen(p); return n > 4 && (!strcmp(p + n - 4, ".pdf") || !strcmp(p + n - 4, ".xdv")); }
+static void remember(void) { for (int i = 0; i < nfiles; i++) if (files[i].f) { off[i] = lseek(fileno(files[i].f), 0, SEEK_CUR); if (files[i].wr && ispdf(files[i].path)) pdfoff = off[i]; if (files[i].wr && islog(files[i].path)) logoff = off[i]; } }
+
+/* Own handles for everything: `keep` takes copies of what was written so far,
+ * without it they go nowhere. The PDF and the log get a hole instead: nothing
+ * reads them back, and they may be large. */
+static void reopen(int keep) {
+  char b[PATH_MAX], w[PATH_MAX];
+  for (int i = 0; i < nfiles; i++) {
+    struct file *x = &files[i]; int fd, nf;
+    if (!x->f) continue;
+    fd = fileno(x->f);
+    if (!x->wr) {
+      nf = open(resolve(x->path, b, 0), O_RDONLY | O_CLOEXEC);
+      if (nf < 0) continue;
+      if (x->text) {
+        /* The buffer holds the old text, and stdio its idea of where that ended. */
+        __fpurge(x->f); clearerr(x->f); x->f->_offset = -1; x->eof = 0;
+        dup2(nf, fd); close(nf); lseek(fd, x->pos, SEEK_SET);
+        continue;
+      }
+    } else {
+      int pdf = ispdf(x->path);
+      int lg = islog(x->path);
+      if (!keep && !pdf && !lg) nf = open("/dev/null", O_WRONLY | O_CLOEXEC);
+      else {
+        if (finishing) snprintf(w, sizeof w, "%s/r.%s/%c.%d", dir, run, lg ? 'l' : 'p', ships); else resolve(x->path, w, 1);
+        nf = open(w, O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+        if (nf >= 0 && !pdf && !lg) {
+          int in = open(resolve(x->path, b, 0), O_RDONLY | O_CLOEXEC); /* still the parent's: ours is new and empty */
+          for (int k = nlin - 2; in >= 0 && k >= 0; k--) { /* skip our own empty file */
+            const char *r = below(x->path, out, outlen); char q[PATH_MAX]; snprintf(q, sizeof q, "%s", r ? r : x->path); flat(q);
+            snprintf(b, sizeof b, "%s/r.%s/%s", dir, lineage[k], q);
+            int p = open(b, O_RDONLY | O_CLOEXEC); if (p >= 0) { close(in); in = p; break; }
+          }
+          char buf[65536]; off_t left = off[i]; ssize_t k;
+          while (left > 0 && (k = read(in, buf, left < (off_t)sizeof buf ? left : (off_t)sizeof buf)) > 0) { if (write(nf, buf, k) != k) break; left -= k; }
+          if (in >= 0) close(in);
+        }
+      }
+      if (nf < 0) continue;
+    }
+    lseek(nf, off[i], SEEK_SET); dup2(nf, fd); close(nf);
+  }
+}
+
+/* What was read of the project's files up to here, -1 for one not read as text (a figure); an edit behind it leaves the snapshot valid. */
+static void positions(const char *id) {
+  char b[PATH_MAX]; snprintf(b, sizeof b, "%s/s.%s", dir, id);
+  FILE *g = r_fopen(b, "w"); if (!g) return;
+  for (int i = 0; i < nfiles; i++) if (!files[i].wr && below(files[i].path, project, projectlen)) fprintf(g, "%ld\t%d\t%s\n", files[i].whole ? -1 : files[i].pos, files[i].eof, files[i].path);
+  r_fclose(g);
+}
+
+static void nothing(int s) { (void)s; }
+
+/* A copy of this process as its sibling: the reaper (init) collects it, and
+ * the engine's own system() and pclose() see no child they did not start. */
+static pid_t copy(void) { return syscall(SYS_clone, CLONE_PARENT | SIGCHLD, 0, 0, 0, 0); }
+
+static sigset_t held;
+static void hold(void) { sigset_t s; signal(SIGUSR1, nothing); sigemptyset(&s); sigaddset(&s, SIGUSR1); sigprocmask(SIG_BLOCK, &s, &held); }
+static void unhold(void) { sigprocmask(SIG_SETMASK, &held, NULL); }
+
+/* Wait for one command line; the engine ends when nobody listens any more. Between hold() and unhold(). */
+static void command(const char *id, char *line, size_t n) {
+  char p[PATH_MAX]; snprintf(p, sizeof p, "%s/c.%s", dir, id);
+  for (;;) {
+    int fd = open(p, O_RDONLY | O_CLOEXEC);
+    if (fd >= 0) { ssize_t k = read(fd, line, n - 1); close(fd); if (k > 0 && line[k - 1] == '\n') { line[k] = 0; r_remove(p); return; } }
+    struct pollfd q = {EV, 0, 0};
+    if (ppoll(&q, 1, NULL, &held) > 0) _exit(0);
+  }
+}
+
+static void reached(void);
+static void snapshot(void) {
+  char id[64], line[PATH_MAX + 256], made[PATH_MAX];
+  double c = cpu();
+  snprintf(id, sizeof id, "%s-%d", run, ++snaps);
+  remember(); positions(id);
+  hold();
+  pid_t p = copy();
+  if (p) { unhold(); lastsnap = cpu(); return; }
+  event("snap %s %d %d %.1f", id, getpid(), ships, c); /* said by the copy: its run may be killed at any moment */
+  for (;;) {
+    command(id, line, sizeof line);
+    if (line[0] == 'x') _exit(0);
+    /* r <run> <hold after n pages> <finish> <nap> <position> <path>: the pages count from the position on, where
+     * nap leaves a snapshot; with finish -1 the run ends once that is there */
+    double t = now(CLOCK_MONOTONIC);
+    if (copy()) continue;
+    unhold();
+    int used = 0; atpos = -1; atpath[0] = 0; holdat = 0; finish = 0; finishat = 0;
+    char nr[32];
+    if (sscanf(line, "r %31s %d %d %d %ld %n", nr, &holdat, &finish, &nap, &atpos, &used) < 5) _exit(0);
+    snprintf(atpath, sizeof atpath, "%s", line + used); atpath[strcspn(atpath, "\n")] = 0;
+    snprintf(run, sizeof run, "%s", nr);
+    if (nlin < MAXO) strcpy(lineage[nlin++], run);
+    snaps = 0; spent0 = c;
+    snprintf(made, sizeof made, "%s/r.%s", dir, run); mkdir(made, 0755);
+    reopen(1);
+    lastsnap = cpu();
+    event("run %s %d %ld %ld %.2f", run, getpid(), (long)pdfoff, (long)logoff, now(CLOCK_MONOTONIC) - t);
+    for (int i = 0; i < nfiles; i++) if (files[i].f && files[i].pos == atpos && !strcmp(files[i].path, atpath)) { nap = 0; reached(); break; }
+    return;
+  }
+}
+
+static void reached(void) {
+  int only = finish < 0;
+  atpos = -1;
+  if (holdat) holdat += ships;
+  if (nap) snapshot();
+  if (only && finish < 0) _exit(0);
+}
+
+int getc(FILE *f) {
+  init();
+  if (finishing && f == stdin) return "\nx"[asked = !asked];
+  int c = r_getc(f);
+  if (!on) return c;
+  struct file *x = find(f);
+  if (!x || x->wr) return c;
+  x->text = 1;
+  if (c == EOF) { x->eof = 1; return c; }
+  x->pos++;
+  if (c == '\n' && !finishing) {
+    if (atpos >= 0 && x->pos >= atpos && !strcmp(x->path, atpath)) reached();
+    else if (every > 0 && cpu() - lastsnap >= every) snapshot();
+  }
+  return c;
+}
+int ungetc(int c, FILE *f) { init(); if (on) { struct file *x = find(f); if (x) x->pos--; } return r_ungetc(c, f); }
+int fgetc(FILE *f) { return getc(f); }
+size_t fread(void *p, size_t n, size_t k, FILE *f) { init(); if (on) { struct file *x = find(f); if (x) x->whole = 1; } return r_fread(p, n, k, f); }
+
+int putc(int c, FILE *f) { init(); lastc = c; return r_putc(c, f); }
+
+/* A finisher's PDF buffer reaches the file for the first time: everything of
+ * the page is in it. The rest, the fonts, is written only when asked for. */
+size_t fwrite(const void *p, size_t n, size_t k, FILE *f) {
+  init();
+  size_t r = r_fwrite(p, n, k, f);
+  struct file *x;
+  if (finishing == 1 && (x = find(f)) && x->wr && ispdf(x->path)) {
+    char id[64], line[256];
+    finishing = 2;
+    r_fflush(f);
+    for (int i = 0; i < nfiles; i++) if (files[i].f && files[i].wr && islog(files[i].path)) r_fflush(files[i].f);
+    snprintf(id, sizeof id, "%s.p%d", run, ships);
+    hold();
+    event("part %s %d %d %ld %ld", run, ships, getpid(), (long)pdfoff, (long)logoff);
+    command(id, line, sizeof line);
+    if (line[0] == 'x') _exit(0);
+    unhold();
+  }
+  return r;
+}
+
+static void shipped(void) {
+  char line[64];
+  ships++;
+  event("ship %s %d %.1f", run, ships, cpu());
+  if (atpos >= 0) return; /* nothing of the edit is on this page */
+  if (finish > 0 && holdat && ships >= finishat) {
+    remember();
+    if (!copy()) { finishing = 1; reopen(0); raise(SIGINT); return; }
+  }
+  if (holdat && ships >= holdat) {
+    hold();
+    event("hold %s %d", run, ships);
+    command(run, line, sizeof line);
+    unhold();
+    if (line[0] == 'x') _exit(0);
+    /* n <first> <last>: on to the pages the reader looks at, and hold again. */
+    if (sscanf(line, "n %d %d", &finishat, &holdat) == 2 && holdat > ships) return;
+    holdat = 0;
+    if (nice(5) < 0) errno = 0; /* the rest of the document gives way to pages people wait for */
+  }
+}
+
+/* The engine ends each page with "]" and then flushes the terminal. */
+int fflush(FILE *f) { init(); int r = r_fflush(f); if (on && f == stdout && lastc == ']' && !finishing) { lastc = 0; shipped(); } return r; }
+
+__attribute__((destructor)) static void fini(void) { if (on) { if (!finishing) { char id[64]; snprintf(id, sizeof id, "%s.end", run); positions(id); } event("%s %s %d", finishing ? "page" : "end", run, ships); } }

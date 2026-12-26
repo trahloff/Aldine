@@ -45,6 +45,7 @@ services:
     # in .env refuses to typeset where it cannot (docs/SANDBOX.md).
     environment:
       COMPILE_SANDBOX: ${COMPILE_SANDBOX:-auto}
+      LIVE_PAGES: ${LIVE_PAGES:-on}
     volumes:
       - aldine-data:/data
     # Hardening: no external egress (internal network), drop all Linux caps, no

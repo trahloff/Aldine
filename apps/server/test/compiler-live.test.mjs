@@ -1,0 +1,163 @@
+/**
+ * Live pages (apps/compiler/live.js, live.c) against a real pdfTeX: after an
+ * edit the compiler streams the changed page alone, and it is the page an
+ * ordinary pass over the edited text makes. Skipped without TeX Live, a C
+ * compiler for live.c, or pdftotext.
+ */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import net from 'node:net';
+import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { check, eq } from './assert.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const compilerDir = path.resolve(here, '../../compiler');
+const has = (cmd) => spawnSync('sh', ['-c', `command -v ${cmd}`]).status === 0;
+const lacks = ['pdflatex', 'latexmk', 'gcc', 'pdftotext'].filter((c) => !has(c));
+if (process.platform !== 'linux' || lacks.length) {
+  console.log(`skipped: needs Linux and ${lacks.join(', ') || 'nothing else'}`);
+  process.exit(0);
+}
+
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-live-test-')));
+const dataDir = path.join(tmp, 'data');
+const lib = path.join(tmp, 'live.so');
+const built = spawnSync('gcc', ['-O2', '-Wall', '-Werror', '-Wno-format-truncation', '-shared', '-fPIC', '-o', lib, path.join(compilerDir, 'live.c'), '-ldl'], { encoding: 'utf8' });
+eq(built.status, 0, 'live.c compiles without warnings');
+
+const freePort = () => new Promise((resolve) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); }); });
+const port = await freePort();
+const child = spawn(process.execPath, [path.join(compilerDir, 'server.js')], {
+  env: { ...process.env, PORT: String(port), DATA_DIR: dataDir, LIVE_PAGES_LIB: lib, ALDINE_PREAMBLE_CACHE: '0', ALDINE_THUMBNAILS: '0' }, stdio: ['ignore', 'pipe', 'inherit'],
+});
+await new Promise((resolve, reject) => {
+  child.stdout.on('data', (d) => { if (String(d).includes('listening')) resolve(); });
+  child.on('exit', (code) => reject(new Error(`compiler exited early: ${code}`)));
+  setTimeout(() => reject(new Error('compiler did not start')), 30_000);
+});
+const post = (route, body, signal) => fetch(`http://127.0.0.1:${port}${route}`, { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectDir: 'projects/p', rootFile: 'main.tex', ...body }) });
+
+const dir = path.join(dataDir, 'projects', 'p');
+fs.mkdirSync(path.join(dir, 'parts'), { recursive: true });
+const words = 'some plain words that fill the line and go on for a while until it is long enough. ';
+const chapter = (name, n) => `\\section{${name}}\n${Array.from({ length: n }, (_, i) => `Paragraph ${i} of ${name}. ${words.repeat(5)}\n\n`).join('')}`;
+const texts = {
+  'main.tex': `\\documentclass{article}\n\\usepackage{hyperref}\n\\begin{document}\nThe opening line.\n\n${chapter('Alpha', 60)}\\input{parts/two}\n${chapter('Gamma', 60)}\nThe end.\n\n\\end{document}\n`,
+  'parts/two.tex': chapter('Beta', 60),
+};
+for (const [f, t] of Object.entries(texts)) fs.writeFileSync(path.join(dir, f), t);
+
+const frames = [];
+let waiting = [];
+const until = (what, test, ms = 60_000) => new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(new Error(`timed out waiting for ${what}`)), ms);
+  waiting.push((f) => { if (!test(f)) return false; clearTimeout(timer); resolve(f); return true; });
+});
+const textOf = (pdf) => spawnSync('pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' }).stdout.replace(/\f/g, '').trimEnd();
+const gone = (pid) => { try { process.kill(-pid, 0); return false; } catch { return true; } };
+
+/** What an ordinary pass over the current texts puts on each page. */
+function ordinary() {
+  const at = fs.mkdtempSync(path.join(tmp, 'plain-'));
+  fs.cpSync(dir, at, { recursive: true });
+  for (const [f, t] of Object.entries(texts)) fs.writeFileSync(path.join(at, f), t);
+  for (const f of fs.readdirSync(path.join(at, '.aldine-out'))) if (/\.(aux|toc|out)$/.test(f)) fs.copyFileSync(path.join(at, '.aldine-out', f), path.join(at, f));
+  spawnSync('pdflatex', ['-interaction=nonstopmode', 'main.tex'], { cwd: at });
+  return spawnSync('pdftotext', ['-layout', 'main.pdf', '-'], { cwd: at, encoding: 'utf8' }).stdout.split('\f').map((p) => p.trimEnd());
+}
+
+let rev = 0;
+/** Send a text; the frames up to the end of its run. */
+async function edit(file, change) {
+  texts[file] = change(texts[file]);
+  rev++;
+  const from = frames.length;
+  const done = until(`edit ${rev}`, (f) => f.type === 'settled' && f.rev === rev);
+  const res = await post('/live/edit', { rev, file, text: texts[file] });
+  eq(res.status, 200, `edit ${rev} is accepted`);
+  await done;
+  return frames.slice(from).filter((f) => f.type === 'page');
+}
+
+const stop = new AbortController();
+try {
+  const health = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
+  eq(health.live, { available: true }, 'the health report says live pages are there');
+  const full = await (await post('/compile', { sourceDateEpoch: 1_700_000_000 })).json();
+  check(full.ok, 'the document typesets');
+  const before = fs.readFileSync(path.join(dir, '.aldine-out', 'main.pdf'));
+
+  const res = await post('/live/open', { engine: 'pdf', rev: 0, look: { pages: [1, 2] } }, stop.signal);
+  (async () => {
+    let b = Buffer.alloc(0);
+    try {
+      for await (const c of res.body) {
+        b = Buffer.concat([b, c]);
+        for (;;) {
+          if (b.length < 4) break;
+          const h = b.readUInt32BE(0);
+          if (b.length < 8 + h) break;
+          const n = b.readUInt32BE(4 + h);
+          if (b.length < 8 + h + n) break;
+          const f = { ...JSON.parse(b.subarray(4, 4 + h)), pdf: Buffer.from(b.subarray(8 + h, 8 + h + n)) };
+          b = b.subarray(8 + h + n);
+          frames.push(f);
+          waiting = waiting.filter((w) => !w(f));
+        }
+      }
+    } catch { /* closed below */ }
+  })();
+  await until('the first pass', (f) => f.type === 'settled' || f.state === 'off');
+  eq(frames.filter((f) => f.type === 'page').map((f) => f.page), [1, 2], 'the visible pages are sent once');
+
+  const same = (name, pages) => {
+    const want = ordinary();
+    check(pages.length > 0, `${name}: a page came`);
+    for (const p of pages) eq(textOf(p.pdf), want[p.page - 1], `${name}: page ${p.page} is the ordinary one`);
+  };
+  const shows = (pages, w) => pages.some((p) => textOf(p.pdf).includes(w));
+
+  let got = await edit('main.tex', (t) => t.replace('Paragraph 30 of Gamma.', 'Paragraph 30 of Gamma, Zanzibar.'));
+  check(shows(got, 'Zanzibar'), 'an edit far into the document shows');
+  same('far edit', got);
+
+  got = await edit('parts/two.tex', (t) => t.replace('Paragraph 9 of Beta.', 'Paragraph 9 of Beta, \\textbf{Quixotic} \\textsc{Jackdaws}.'));
+  check(shows(got, 'Quixotic'), 'new fonts and letters show');
+  same('new fonts in an input file', got);
+
+  got = await edit('main.tex', (t) => t.replace('The opening line.', 'The opening line, kept.'));
+  check(shows(got, 'kept'), 'an edit before the first page shows');
+  same('first page', got);
+
+  got = await edit('main.tex', (t) => t.replace('Paragraph 5 of Alpha.', 'Paragraph 5 of Alpha \\nosuchcommand word.'));
+  check(got.some((p) => p.errors === 1 && p.message === 'Undefined control sequence.'), 'an error is told with its page');
+  got = await edit('main.tex', (t) => t.replace(' \\nosuchcommand word', ''));
+  check(got.length > 0 && got.every((p) => p.errors === 0), 'and gone once it is fixed');
+
+  const pages = frames.findLast((f) => f.type === 'settled').pages;
+  got = await edit('main.tex', (t) => t.replace('The end.', 'The end.\n\\newpage One more page.'));
+  eq(frames.findLast((f) => f.type === 'settled').pages, pages + 1, 'a page more');
+  same('new last page', got);
+  await edit('main.tex', (t) => t.replace('\n\\newpage One more page.', ''));
+  eq(frames.findLast((f) => f.type === 'settled').pages, pages, 'and one less again, read to the end of the shorter file');
+
+  // Faster than pages can come: only the newest text counts.
+  for (const w of ['F', 'Fi', 'Fin', 'Fine', 'Finer']) { rev++; texts['main.tex'] = texts['main.tex'].replace(/Paragraph 40 of Alpha\S*/, `Paragraph 40 of Alpha${w}.`); await post('/live/edit', { rev, file: 'main.tex', text: texts['main.tex'] }); }
+  await until('the last of a burst', (f) => f.type === 'settled' && f.rev === rev);
+  const last = frames.findLast((f) => f.type === 'page' && textOf(f.pdf).includes('Paragraph 40 of Alpha'));
+  check(textOf(last.pdf).includes('AlphaFiner.'), 'a burst ends on its last text');
+
+  check(before.equals(fs.readFileSync(path.join(dir, '.aldine-out', 'main.pdf'))), 'the full typeset\'s PDF is untouched');
+
+  const pid = Number(spawnSync('sh', ['-c', `pgrep -P ${child.pid} | head -1`], { encoding: 'utf8' }).stdout);
+  stop.abort();
+  for (let i = 0; i < 50 && !gone(pid); i++) await new Promise((r) => setTimeout(r, 100));
+  check(gone(pid), 'closing the stream ends every process');
+  eq((await post('/live/edit', { rev: rev + 1, file: 'main.tex', text: 'x' })).status, 400, 'an edit of a closed session is refused');
+} finally {
+  stop.abort();
+  child.kill();
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
