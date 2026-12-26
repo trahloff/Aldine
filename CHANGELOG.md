@@ -217,6 +217,25 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   Files and folders can still be deleted then, to make room. The app says
   before you confirm that the latest edits to them go too, and offers no Undo
   that would bring back only the older text.
+- Text you type offline is no longer lost without a word when you can only review
+  or view the project by the time you are back, or when a guest link became
+  view-only. The text stayed on your screen, reached nobody, and was gone after
+  a reload. Aldine now asks, once the server has answered that it does not take
+  the edits, whether to download your version or discard it, also for the file
+  you are in, and then shows the text the project has. If you put the question
+  off, **Edits not saved…** brings it back. If you can edit again before you
+  answer, the edits arrive by themselves, once. The same holds for keys you
+  press while someone takes your edit access away.
+- When the server stops without warning within seconds of your last edit, the
+  editor no longer keeps quiet about it. "Saved" was shown although the server
+  had the text in memory only, and closing the tab then lost it. While the
+  connection is gone and the last edits may not be stored, the line now says
+  **Maybe not saved · reconnecting** and closing the tab asks first. Keep the
+  tab open, and the edits are stored once the server is back. The tip on
+  "Saved" says whether your latest edits are still being saved. An ordinary
+  restart of the server saves everything, as before.
+- Text typed without a pause is saved every 8 seconds at the latest. It could
+  take more than 9.
 - A file that is deleted and restored within seconds while its edits are not
   saved connects again. Its tab stayed at "Not saved" for good. If the server
   does not open a file for longer, **Edits not saved…** offers your version as

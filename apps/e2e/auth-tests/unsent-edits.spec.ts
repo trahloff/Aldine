@@ -139,6 +139,180 @@ test('someone whose access became view-only is offered them as a download', asyn
   } finally { await s.done(); }
 });
 
+/** Whether closing the tab asks; it stays open. */
+async function closeAsks(page: Page) {
+  let asked = false;
+  page.once('dialog', (d) => { asked = d.type() === 'beforeunload'; void d.dismiss(); });
+  await page.close({ runBeforeUnload: true });
+  await expect.poll(() => asked || page.isClosed()).toBe(true);
+  return asked;
+}
+const role = (s: Awaited<ReturnType<typeof benWaiting>>, to: string) => s.ada.page.request.put(`/api/projects/${s.id}/collaborators/${encodeURIComponent(s.ben.email)}`, { data: { role: to } });
+const TITLE = 'Your last edits to main.tex could not be saved';
+
+for (const [to, ip] of [['review', 127], ['view', 129]] as const) {
+  test(`someone who types offline and can only ${to} once back is offered the edits on screen, then sees the server's text`, async ({ browser }) => {
+    const s = await benWaiting(browser, ip, false);
+    const p = s.ben.page;
+    try {
+      expect((await role(s, to)).ok()).toBeTruthy();
+      await s.online();
+      await expect(p.getByTestId('dialog-title')).toHaveText(TITLE, { timeout: 40_000 });
+      await expect(p.getByTestId('dialog-message')).toHaveText('You can no longer edit this project. Your version is only in this tab. Download it to keep your edits.');
+      // put off: the text stays, the page says so, and closing asks
+      await p.keyboard.press('Escape');
+      await expect(p.getByTestId('dialog-title')).toHaveCount(0);
+      await expect(p.getByTestId('unsent-edits')).toHaveText('Edits not saved…');
+      await expect(p.locator('.cm-content')).toContainText('BEN-OFFLINE');
+      expect(await closeAsks(p)).toBe(true);
+      // also after a look at another file
+      await p.getByTestId('file-tree').getByText('second.tex', { exact: true }).click();
+      await expect(p.locator('.cm-content')).toContainText('Second file.');
+      await p.getByTestId('file-tree').getByText('main.tex', { exact: true }).click();
+      await expect(p.locator('.cm-content')).toContainText('First line.');
+      await expect(p.locator('.cm-content')).not.toContainText('BEN-OFFLINE');
+      await p.getByTestId('unsent-edits').click();
+      await expect(p.getByTestId('dialog-title')).toHaveText(TITLE);
+      const download = p.waitForEvent('download');
+      await p.getByTestId('dialog-confirm').click();
+      expect(fs.readFileSync(await (await download).path(), 'utf8')).toBe('First line.\nBEN-OFFLINE ');
+      await expect(p.getByTestId('unsent-edits')).toHaveCount(0);
+      expect(await s.main()).toBe('First line.\n');
+      expect(await closeAsks(p)).toBe(false);
+    } finally { await s.done(); }
+  });
+}
+
+test('edits on screen that are discarded leave it, and never reach the server when the rights come back', async ({ browser }) => {
+  const s = await benWaiting(browser, 131, false);
+  const p = s.ben.page;
+  try {
+    expect((await role(s, 'review')).ok()).toBeTruthy();
+    await s.online();
+    await expect(p.getByTestId('dialog-title')).toHaveText(TITLE, { timeout: 40_000 });
+    await p.getByRole('button', { name: 'Discard' }).click();
+    await expect(p.locator('.cm-content')).not.toContainText('BEN-OFFLINE');
+    await expect(p.locator('.cm-content')).toContainText('First line.');
+    await expect(p.getByTestId('sync-status')).toHaveCount(0);
+    await expect(p.locator('.cm-content')).toBeFocused();
+    expect((await role(s, 'edit')).ok()).toBeTruthy();
+    await expect(p.locator('.cm-content')).not.toHaveAttribute('aria-readonly', 'true', { timeout: 40_000 });
+    await p.locator('.cm-content').click();
+    await p.keyboard.press('ControlOrMeta+Home');
+    await p.keyboard.type('BACK ');
+    await expect.poll(s.main, { timeout: 40_000 }).toBe('BACK First line.\n');
+  } finally { await s.done(); }
+});
+
+test('while the project does not answer, refused edits stay on screen as "Not saved", and are offered once it does', async ({ browser }) => {
+  const s = await benWaiting(browser, 145, false);
+  const p = s.ben.page;
+  try {
+    let shut = true;
+    await p.route(new RegExp(`/api/projects/${s.id}$`), (r) => (shut && r.request().method() === 'GET'
+      ? r.fulfill({ status: 503, json: { error: 'The project opens by itself once that is done.', code: 'project-shut' } }) : r.fallback()));
+    const asked = p.waitForResponse((r) => r.status() === 503);
+    expect((await role(s, 'view')).ok()).toBeTruthy();
+    await s.online();
+    await expect(p.getByTestId('sync-status')).toHaveText('Not saved', { timeout: 40_000 });
+    await expect(p.getByTestId('sync-status')).toHaveAttribute('data-tip', /the server did not take your latest edits/);
+    await asked;
+    await expect(p.getByTestId('dialog-title')).toHaveCount(0);
+    await expect(p.locator('.cm-content')).toContainText('BEN-OFFLINE');
+    expect(await closeAsks(p)).toBe(true);
+    shut = false;
+    await expect(p.getByTestId('dialog-title')).toHaveText(TITLE, { timeout: 60_000 });
+    await p.getByRole('button', { name: 'Discard' }).click();
+    await expect(p.locator('.cm-content')).not.toContainText('BEN-OFFLINE');
+  } finally { await s.done(); }
+});
+
+for (const [when, answer, ip] of [['before the question', null, 133], ['while the question is open', 'none', 135], ['after it was put off', 'Escape', 137]] as const) {
+  test(`edits arrive once when the rights are given back ${when}`, async ({ browser }) => {
+    const s = await benWaiting(browser, ip, false);
+    const p = s.ben.page;
+    try {
+      expect((await role(s, 'review')).ok()).toBeTruthy();
+      if (answer) {
+        await s.online();
+        await expect(p.getByTestId('dialog-title')).toHaveText(TITLE, { timeout: 40_000 });
+        if (answer === 'Escape') await p.keyboard.press(answer);
+      }
+      expect((await role(s, 'edit')).ok()).toBeTruthy();
+      if (!answer) await s.online();
+      await expect.poll(s.main, { timeout: 40_000 }).toBe('First line.\nBEN-OFFLINE ');
+      await expect(p.getByTestId('dialog-title')).toHaveCount(0);
+      await expect(p.getByTestId('unsent-edits')).toHaveCount(0);
+      await expect(p.getByTestId('sync-status')).toHaveText('Saved');
+      expect((await p.locator('.cm-content').innerText()).split('BEN-OFFLINE')).toHaveLength(2);
+    } finally { await s.done(); }
+  });
+}
+
+test('rights taken away while someone types: what the server did not take is offered', async ({ browser }) => {
+  const s = await benWaiting(browser, 139, false);
+  const p = s.ben.page;
+  try {
+    await s.online();
+    await expect.poll(s.main, { timeout: 40_000 }).toContain('BEN-OFFLINE');
+    await expect(p.getByTestId('sync-status')).toHaveText('Saved');
+    await p.locator('.cm-content').click();
+    await p.keyboard.press('ControlOrMeta+End');
+    let on = true;
+    const typing = (async () => { for (let i = 0; on && i < 400; i++) await p.keyboard.type(`k${i} `, { delay: 5 }); })();
+    await expect(p.locator('.cm-content')).toContainText('k20 ');
+    expect((await role(s, 'view')).ok()).toBeTruthy();
+    await expect(p.locator('.cm-content')).toHaveAttribute('aria-readonly', 'true', { timeout: 40_000 });
+    on = false;
+    await typing;
+    const shown = (await p.locator('.cm-content .cm-line').allTextContents()).join('\n');
+    const kept = await s.main();
+    // every key is on the server, or in what is offered
+    if (shown === kept) await expect(p.getByTestId('dialog-title')).toHaveCount(0);
+    else {
+      expect(shown.startsWith(kept)).toBe(true);
+      await expect(p.getByTestId('dialog-title')).toHaveText(TITLE, { timeout: 20_000 });
+      await p.getByRole('button', { name: 'Discard' }).click();
+      await expect.poll(async () => (await p.locator('.cm-content .cm-line').allTextContents()).join('\n')).toBe(kept);
+    }
+  } finally { await s.done(); }
+});
+
+test('a guest whose link became view-only while they were offline is offered the edits', async ({ browser }) => {
+  const s = await benWaiting(browser, 141, false);
+  const guest = await browser.newContext({ extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.143' } });
+  try {
+    const made = await (await s.ada.page.request.post(`/api/projects/${s.id}/links`, { data: { role: 'edit', guests: true } })).json();
+    const link = made.link ?? made;
+    const p = await guest.newPage();
+    const joined = await p.request.post('/api/share-links/guest', { data: { project: s.id, token: made.token ?? link.token, name: 'Gus' } });
+    expect(joined.ok(), await joined.text()).toBeTruthy();
+    const cuts: Array<() => void> = [];
+    let down = false;
+    await p.routeWebSocket(/\/collab$/, (ws) => {
+      if (down) { void ws.close(); return; }
+      const server = ws.connectToServer();
+      cuts.push(() => { void ws.close(); void server.close(); });
+    });
+    await p.goto(`/p/${s.id}`);
+    await expect(p.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true');
+    await expect(p.locator('.cm-content')).not.toHaveAttribute('aria-readonly', 'true');
+    down = true;
+    for (const cut of cuts.splice(0)) cut();
+    await expect(p.getByTestId('sync-status')).toHaveAttribute('data-state', 'offline');
+    await p.locator('.cm-content').click();
+    await p.keyboard.type('GUS-OFFLINE ');
+    const patched = await s.ada.page.request.patch(`/api/projects/${s.id}/links/${link.id}`, { data: { role: 'view' } });
+    expect(patched.ok(), await patched.text()).toBeTruthy();
+    down = false;
+    await expect(p.getByTestId('dialog-title')).toHaveText(TITLE, { timeout: 40_000 });
+    await expect(p.getByTestId('dialog-message')).toContainText('You can no longer edit this project.');
+    await p.getByRole('button', { name: 'Discard' }).click();
+    await expect(p.locator('.cm-content')).not.toContainText('GUS-OFFLINE');
+    await expect(p.locator('.cm-content')).toContainText('First line.');
+  } finally { await guest.close(); await s.done(); }
+});
+
 for (const [where, leave, ip] of [['left for another file', true, 107], ['on screen', false, 109]] as const) {
   test(`someone who lost access is offered the edits ${where} before the page goes, and no connection is left open`, async ({ browser }) => {
     const s = await benWaiting(browser, ip, leave);

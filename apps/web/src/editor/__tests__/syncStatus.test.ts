@@ -3,7 +3,7 @@ import * as Y from 'yjs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import SyncStatus from '../../components/SyncStatus';
-import { hasUnstoredDocs, readStored, STORED_QUESTION, watchStored, UNSTORED_HOLD_MS } from '../stored';
+import { hasAtRiskDocs, hasUnstoredDocs, readStored, STORED_QUESTION, watchStored, UNSTORED_HOLD_MS } from '../stored';
 import { syncPhase, syncLabel, watchSync, reconnectProvider, SAVE_GRACE_MS, type SyncState, type ProviderLike, type SocketLike } from '../syncStatus';
 
 type Fn = (...a: any[]) => void;
@@ -50,9 +50,11 @@ class FakeProvider extends Emitter implements ProviderLike {
     this.unsyncedChanges = 1; this.emit('unsyncedChanges', 1); // startSync
     this.isSynced = true; this.emit('synced', { state: true });
   }
-  drop() {
-    this.isSynced = false; this.emit('synced', { state: false });
+  /** The socket closed: with the server's code, 1006 when it just went away. */
+  drop(code = 1006) {
     this.status = 'disconnected'; this.emit('status', { status: 'disconnected' });
+    this.isSynced = false; this.emit('synced', { state: false });
+    this.emit('close', { event: { code } });
   }
   remote(text: string) { Y.applyUpdate(this.doc, (() => { const d = new Y.Doc(); d.getText('content').insert(0, text); return Y.encodeStateAsUpdate(d); })(), this); }
 }
@@ -69,7 +71,7 @@ class FakeWindow extends Emitter {
   }
 }
 
-const base: SyncState = { loaded: true, connected: true, unsynced: false, stale: false, unstored: false, online: true };
+const base: SyncState = { loaded: true, connected: true, unsynced: false, stale: false, unstored: false, pending: false, atRisk: false, refused: false, online: true };
 
 describe('syncPhase and syncLabel', () => {
   it('names each state for the status line', () => {
@@ -128,7 +130,7 @@ describe('a server that cannot write to its disk', () => {
     const doc = new Y.Doc();
     const provider = Object.assign(new FakeProvider(doc), { authorizedScope: scope, sent: [] as string[], sendStateless(p: string) { this.sent.push(p); } });
     const win = new FakeWindow();
-    const stored = watchStored(provider);
+    const stored = watchStored(provider, doc);
     const w = watchSync(provider, doc, () => {}, win as never, stored);
     const auth = () => provider.emit('authenticated');
     const says = (v: boolean) => provider.emit('stateless', { payload: JSON.stringify({ type: 'aldine-stored', stored: v }) });
@@ -224,6 +226,134 @@ describe('a server that cannot write to its disk', () => {
     expect(win.count('beforeunload')).toBe(0);
     expect(provider.count('stateless') + provider.count('authenticated')).toBe(0);
     expect(hasUnstoredDocs()).toBe(false);
+  });
+});
+
+describe('edits the server has in its memory only', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+  const setup = () => {
+    const doc = new Y.Doc();
+    const provider = Object.assign(new FakeProvider(doc), { authorizedScope: 'read-write' as string, sent: [] as string[], sendStateless(p: string) { this.sent.push(p); } });
+    const win = new FakeWindow();
+    const stored = watchStored(provider, doc);
+    const lines = new Set<string>();
+    const w = watchSync(provider, doc, (s) => lines.add(syncLabel(s).text), win as never, stored);
+    const says = (v: boolean) => provider.emit('stateless', { payload: JSON.stringify({ type: 'aldine-stored', stored: v }) });
+    const back = () => { provider.emit('authenticated'); provider.link(); provider.ack(); };
+    const type = (t: string) => { doc.getText('content').insert(0, t); };
+    back();
+    lines.clear();
+    return { provider, win, stored, w, says, back, type, lines, label: () => syncLabel(w.current()) };
+  };
+
+  it('are asked after once per burst, and the line stays at Saved with a tip that is true', () => {
+    const { provider, w, win, says, type, label, lines } = setup();
+    type('a');
+    expect(provider.sent).toEqual([]);
+    expect(label().title).toBe('Your latest edits are being saved. This takes a few seconds.');
+    provider.ack();
+    expect(provider.sent).toEqual([STORED_QUESTION]);
+    type('b'); provider.ack(); type('c'); provider.ack();
+    expect(provider.sent).toHaveLength(1);
+    expect(w.current()).toMatchObject({ pending: true, atRisk: false });
+    says(true); // about the first edit only
+    expect(w.current().pending).toBe(true);
+    expect(provider.sent).toHaveLength(2);
+    says(true);
+    expect(label().title).toBe('Every edit made here is saved on the server.');
+    expect([...lines]).toEqual(['Saved']);
+    expect(win.wouldAsk()).toBe(false);
+  });
+
+  it('may be lost when the connection breaks: the line says so and closing asks, until they are stored', () => {
+    const { provider, w, win, says, back, type, label } = setup();
+    type('a'); provider.ack();
+    provider.drop();
+    expect(label().text).toBe('Maybe not saved · reconnecting');
+    expect(label().title).toMatch(/Keep the tab open/);
+    expect(win.wouldAsk()).toBe(true);
+    expect(hasAtRiskDocs()).toBe(true);
+    back();
+    expect(label().text).toBe('Saving…');
+    expect(win.wouldAsk()).toBe(true);
+    // typing goes on: the answer counts for what the break put at risk
+    type('b'); provider.ack();
+    says(true);
+    expect(label().text).toBe('Saved');
+    expect(w.current()).toMatchObject({ pending: true, atRisk: false });
+    expect(win.wouldAsk()).toBe(false);
+    expect(hasAtRiskDocs()).toBe(false);
+  });
+
+  it('are not in doubt once stored, nor when the server itself dropped the connection to check access again', () => {
+    const { provider, win, says, back, type, label } = setup();
+    type('a'); provider.ack(); says(true);
+    provider.drop();
+    expect(label()).toMatchObject({ text: 'Reconnecting…', title: expect.stringMatching(/^Every edit so far is saved/) });
+    back();
+    type('b'); provider.ack();
+    provider.drop(4205);
+    expect(label()).toMatchObject({ text: 'Reconnecting…', title: expect.stringMatching(/^The server has your latest edits/) });
+    expect(win.wouldAsk()).toBe(false);
+    back();
+    expect(provider.sent).toHaveLength(3);
+    expect(label().text).toBe('Saved');
+  });
+
+  it('count as stored after a while on a server that does not know the question', () => {
+    const { provider, w, type } = setup();
+    type('a'); provider.ack();
+    vi.advanceTimersByTime(UNSTORED_HOLD_MS - 1);
+    expect(w.current().pending).toBe(true);
+    vi.advanceTimersByTime(1);
+    expect(w.current().pending).toBe(false);
+    provider.drop();
+    expect(w.current().atRisk).toBe(false);
+  });
+
+  it('do not count as stored by time alone on a server that answers', () => {
+    const { provider, w, says, type } = setup();
+    type('a'); provider.ack(); says(true);
+    type('b'); provider.ack();
+    vi.advanceTimersByTime(UNSTORED_HOLD_MS * 5);
+    expect(w.current().pending).toBe(true);
+  });
+
+  it('end the alarm with the person who has them, or gave them up', () => {
+    const { provider, w, win, stored, type } = setup();
+    type('a'); provider.ack(); provider.drop();
+    stored.forget();
+    expect(w.current()).toMatchObject({ pending: false, atRisk: false });
+    expect(win.wouldAsk()).toBe(false);
+  });
+});
+
+describe('edits the server refuses', () => {
+  const html = (state: SyncState) => renderToStaticMarkup(createElement(SyncStatus, { state, readOnly: true }));
+  it('are named over a file that is read-only by now, and nothing is said about one that never had any', () => {
+    expect(html({ ...base, unsynced: true, stale: true })).toContain('Saving…');
+    expect(html({ ...base, unsynced: true, refused: true })).toContain('Not saved');
+    expect(syncLabel({ ...base, unsynced: true, refused: true }).title).toMatch(/You can no longer edit this file.*Keep it open until you have downloaded them/);
+    expect(syncLabel({ ...base, connected: false, unsynced: true, refused: true }).title).not.toMatch(/saved once the connection is back/);
+    expect(html(base)).toBe('');
+  });
+  it('are unsent again although the server had confirmed them, and no longer refused once the rights are back', () => {
+    const doc = new Y.Doc();
+    const provider = Object.assign(new FakeProvider(doc), { authorizedScope: 'readonly' });
+    const win = new FakeWindow();
+    const w = watchSync(provider, doc, () => {}, win as never);
+    provider.link();
+    provider.emit('refused');
+    expect(syncPhase(w.current())).toBe('refused');
+    expect(win.wouldAsk()).toBe(true);
+    provider.drop();
+    provider.authorizedScope = 'read-write';
+    provider.emit('authenticated');
+    expect(w.current()).toMatchObject({ unsynced: true, refused: false });
+    provider.link(); provider.ack();
+    expect(syncPhase(w.current())).toBe('saved');
+    w.dispose();
   });
 });
 

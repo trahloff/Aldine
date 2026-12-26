@@ -47,7 +47,7 @@ import { diffGutter, setDiffBaseline, type DiffBaseline } from '../editor/diffGu
 import { splitLines } from '../editor/lineDiff';
 import { readOnlyDoc, toShared } from '../editor/readOnly';
 import { undoKeymap } from '../editor/undo';
-import { offeredTexts, openDoc, parkDoc, unsentTexts, waitingDocs } from '../editor/docCache';
+import { notDelivered, offeredTexts, openDoc, parkDoc, waitingDocs } from '../editor/docCache';
 import { captureSpot, clampSpot, fileSpots, spotScroll, spotSelection } from '../editor/fileSpots';
 import { jumpEffects, jumpHold } from '../editor/jumpHold';
 import { titleBlockJump } from '../editor/titleBlock';
@@ -1086,7 +1086,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       view.dom.parentElement?.append(heldText);
     }
     // It stays until it is in the document that loaded, or was asked about.
-    const holding = () => !!held && !offeredTexts.has(held.ytext) && unsentTexts().some((d) => d.ytext === held.ytext);
+    const holding = () => !!held && !offeredTexts.has(held.ytext) && notDelivered(held.ytext);
     let last: SyncState | null = null;
     const onSyncState = (state: SyncState) => {
       last = state;

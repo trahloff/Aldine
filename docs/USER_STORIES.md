@@ -124,7 +124,9 @@ in `21-zip-import.spec.ts`, PROJ-8 in `107-project-tags.spec.ts` and
 
 *Automated in `03-collab.spec.ts`; offline and unsaved edits in
 `66-offline.spec.ts`, a server that cannot write to its disk in
-`128-disk-refuses.spec.ts`, an ended session in `auth-tests/auth.spec.ts`; restart
+`128-disk-refuses.spec.ts`, one that dies before it has stored the last edits in
+`129-server-dies.spec.ts`, edits that someone may no longer make in
+`auth-tests/unsent-edits.spec.ts`, an ended session in `auth-tests/auth.spec.ts`; restart
 and reconnect behaviour in the `apps/e2e/c2-shutdown.mjs` and
 `apps/e2e/c3-reconnect-dup.mjs` harnesses.*
 
@@ -139,7 +141,9 @@ and reconnect behaviour in the `apps/e2e/c2-shutdown.mjs` and
   document state.
 - **COLLAB-5** — The editor tells me whether my edits are on the server and
   when the connection is gone. Edits I make offline are saved once it is back.
+  When the server stops before it has stored my last edits, it says so.
 - **COLLAB-6** — Closing the tab while edits are not saved yet asks first.
+  Edits the server no longer takes from me are offered as a download.
 - **COLLAB-7** — When my session ends while I edit, I sign in again over the
   editor and keep the edits it holds.
 - **COLLAB-8** — When the server cannot write to its disk, every tab with the

@@ -295,7 +295,8 @@ test('no answer about where the file went: the new list shows, the text stays, a
     await expect(page.getByTestId('deleted-file-banner')).toContainText('a.tex is no longer on main');
     await expect(page.locator('.toast', { hasText: 'Could not refresh' })).toHaveCount(0);
     down = false;
-    await opened(page, 'b.tex');
+    // the editor asks again every 15 s
+    await expect(editor(page)).toHaveAttribute('aria-label', 'Text of b.tex', { timeout: 40_000 });
     await expect(page.getByTestId('deleted-file-banner')).toHaveCount(0);
     await editor(page).focus();
     await page.keyboard.type('AFTER ');
