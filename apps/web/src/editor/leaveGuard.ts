@@ -5,6 +5,9 @@ import { useDialogs } from '../components/Dialogs';
 /** The question before leaving a page whose edits are not all on the server. */
 export const LEAVE_UNSAVED = { title: 'Some edits aren’t saved yet. Leave anyway?', confirmLabel: 'Leave', cancelLabel: 'Stay', danger: true };
 
+/** The same when the server perhaps has them. */
+export const LEAVE_PERHAPS_UNSAVED = { ...LEAVE_UNSAVED, title: 'Your last edits may not be saved. Leave anyway?' };
+
 /** How far to move through the history to get back from the entry with index
  *  `to` to the one with index `from` (the router keeps `idx` in each entry's
  *  state); null when either is unknown. */
@@ -53,22 +56,25 @@ if (typeof window !== 'undefined') window.addEventListener('popstate', onPop, tr
 /**
  * While `pending()` holds, leaving this page for another one in the app asks
  * first (LEAVE_UNSAVED): the browser's Back and Forward, and the page's own
- * navigations, which go through the returned function.
+ * navigations, which go through the returned function. `perhaps`: it may ask
+ * for nothing (LEAVE_PERHAPS_UNSAVED).
  */
-export function useLeaveGuard(pending: () => boolean): (go: () => void) => Promise<void> {
+export function useLeaveGuard(pending: () => boolean, perhaps: () => boolean = () => false): (go: () => void) => Promise<void> {
   const dialogs = useDialogs();
   const pendingRef = useRef(pending);
-  pendingRef.current = pending;
+  const perhapsRef = useRef(perhaps);
+  pendingRef.current = () => pending() || perhaps();
+  perhapsRef.current = () => !pending() && perhaps();
   const location = useLocation();
 
   useEffect(() => {
-    const mine: Watch = { path: window.location.pathname, idx: historyIdx(), pending: () => pendingRef.current(), ask: () => dialogs.confirm(LEAVE_UNSAVED) };
+    const mine: Watch = { path: window.location.pathname, idx: historyIdx(), pending: () => pendingRef.current(), ask: () => dialogs.confirm(perhapsRef.current() ? LEAVE_PERHAPS_UNSAVED : LEAVE_UNSAVED) };
     watch = mine;
     return () => { if (watch === mine) watch = null; };
   }, [location, dialogs]);
 
   return useCallback(async (go: () => void) => {
-    if (pendingRef.current() && !(await dialogs.confirm(LEAVE_UNSAVED))) return;
+    if (pendingRef.current() && !(await dialogs.confirm(perhapsRef.current() ? LEAVE_PERHAPS_UNSAVED : LEAVE_UNSAVED))) return;
     go();
   }, [dialogs]);
 }

@@ -1485,11 +1485,15 @@ function inTrash(projectId: string): Promise<boolean> {
   return readMeta(projectId).then((m) => !!m.deletedAt, () => false);
 }
 
+/** An edit is stored at the latest this long after it came. The web app counts
+ *  on it (web: editor/stored.ts, UNSTORED_HOLD_MS). */
+const STORE_WITHIN_MS = 8000;
+
 export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
   // We handle upgrades ourselves from the Fastify HTTP server.
   quiet: true,
   debounce: 1500,
-  maxDebounce: 8000,
+  maxDebounce: STORE_WITHIN_MS,
   extensions: collabExtensions as never,
   ...authHook,
   // Protected projects connect read-only: without this, collab edits over the
@@ -1666,6 +1670,19 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
     docWriters.delete(documentName);
   },
 });
+
+// Hocuspocus looks at maxDebounce only when an edit comes, and then waits the
+// whole debounce again: the last wait is cut to what is left of the limit.
+{
+  const { debouncer } = hocuspocus as unknown as { debouncer: { debounce(id: string, fn: () => unknown, ms: number, max: number): unknown; isDebounced(id: string): boolean } };
+  const debounce = debouncer.debounce;
+  const since = new Map<string, number>();
+  debouncer.debounce = (id, fn, ms, max) => {
+    if (!debouncer.isDebounced(id)) since.set(id, Date.now());
+    const left = since.get(id)! + max - Date.now();
+    return debounce(id, () => { since.delete(id); return fn(); }, Math.max(0, Math.min(ms, left)), max);
+  };
+}
 
 /** Flush ALL loaded docs to disk (graceful shutdown); returns the distinct
  *  project/branch pairs that had open docs, so the caller commits only those.

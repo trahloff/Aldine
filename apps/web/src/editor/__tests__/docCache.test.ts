@@ -20,6 +20,7 @@ function memory() {
 type Fake = Parkable & {
   destroyed: boolean;
   unsent: boolean;
+  no: boolean;
   paused: number;
   resumed: number;
   stops: number;
@@ -41,6 +42,8 @@ function fakeDoc(name: string, text = ''): Fake {
     ytext,
     destroyed: false,
     unsent: false,
+    no: false,
+    refused: () => doc.no,
     paused: 0,
     resumed: 0,
     hasUnsent: () => doc.unsent,
@@ -166,7 +169,7 @@ describe('the docs kept for files left earlier', () => {
     const { cache } = setup();
     const a = cache.open('a') as Fake;
     visit(cache, ['b'], a);
-    expect(a.listening()).toBe(2);
+    expect(a.listening()).toBe(3);
     const again = cache.open('a') as Fake;
     expect(again).toBe(a);
     expect(a.listening()).toBe(0);
@@ -231,12 +234,42 @@ describe('the docs kept for files left earlier', () => {
       a.emit('status', { status: 'disconnected' });
       expect(cache.waiting()).toMatchObject([{ name: 'a', refused: false }]);
       cache.waiting()[0].deliver();
+      // read-only alone is no answer: the server may have the edits from before
       a.provider.authorizedScope = 'readonly';
       a.emit('authenticated');
+      expect(cache.waiting()).toEqual([]);
+      a.emit('refused');
       expect(cache.waiting()[0].refused).toBe(true);
       cache.waiting()[0].discard();
       expect(a.destroyed).toBe(true);
     } finally { vi.useRealTimers(); }
+  });
+
+  it('are listed while on screen once the server has refused their edits, and close for good when those are given up', () => {
+    const { cache } = setup();
+    const a = cache.open('a') as Fake;
+    a.unsent = true;
+    expect(cache.refusedShown()).toEqual([]);
+    a.no = true;
+    expect(cache.refusedShown()).toMatchObject([{ name: 'a', refused: true }]);
+    a.provider.isSynced = false; // the next connection may bring another answer
+    expect(cache.refusedShown()).toEqual([]);
+    a.provider.isSynced = true;
+    cache.refusedShown()[0].discard();
+    expect(a.paused).toBe(1);
+    cache.park(a);
+    expect(a.destroyed).toBe(true);
+    expect(cache.waiting()).toEqual([]);
+  });
+
+  it('wait as refused when left after the server refused their edits', () => {
+    const { cache } = setup();
+    const a = cache.open('a') as Fake;
+    a.unsent = a.no = true;
+    cache.park(a);
+    expect(cache.waiting()).toMatchObject([{ name: 'a', refused: true }]);
+    cache.waiting()[0].deliver(); // the rights are back
+    expect(cache.undelivered()).toMatchObject([{ name: 'a', refused: false }]);
   });
 
   it('go back to waiting when the server does not open them on a socket that stays up', () => {
