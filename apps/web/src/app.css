@@ -3558,6 +3558,8 @@ h3.review__divider { font-size: inherit; line-height: inherit; font-weight: 600;
 .editor-shell--phone .pane--preview { background: var(--pdf-surround); }
 .editor-shell--phone .pdf-pane { margin: 0 var(--safe-r) 0 var(--safe-l); }
 .editor-shell--phone .file-preview__stage { border: solid transparent; border-width: 0 var(--safe-r) 0 var(--safe-l); }
+.editor-shell--phone .remote-pending--wrap { flex-wrap: wrap; }
+.editor-shell--phone .remote-pending--wrap .remote-pending__text { flex-basis: 100%; overflow-wrap: anywhere; }
 .editor-shell--phone :is(.remote-pending, .showcase-note, .since-line) { padding-left: max(var(--space-4), var(--safe-l)); padding-right: max(var(--space-4), var(--safe-r)); }
 @media (min-width: 641px) {
   .editor-shell--phone :is(.find-pill, .pdf-find) { right: max(var(--space-3), var(--safe-r)); max-width: calc(100% - var(--space-3) - max(var(--space-3), var(--safe-r)) - var(--safe-l)); }
