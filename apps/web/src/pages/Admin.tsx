@@ -495,6 +495,18 @@ function ClientsSection({ data, failed, now, narrow, reload }: { data: AdminClie
   );
 }
 
+/** The server did not say whether this account is an administrator's. */
+function Unchecked({ onRetry }: { onRetry(): void }) {
+  return (
+    <div className="notfound" role="alert" data-testid="admin-unchecked">
+      <Wordmark className="notfound__brand" height={21} />
+      <h1>Could not check your access</h1>
+      <p>The server did not answer whether your account is an administrator’s.</p>
+      <button type="button" className="btn btn--primary" onClick={onRetry} data-testid="admin-unchecked-retry">Try again</button>
+    </div>
+  );
+}
+
 function Denied() {
   return (
     <div className="notfound admin-denied" data-testid="admin-denied">
@@ -510,7 +522,7 @@ function Denied() {
 const SPIN_MS = 600;
 
 export default function Admin() {
-  const { authEnabled, admin, user: me, setUser, sendsEmail, passwordAuth } = useAuth();
+  const { authEnabled, admin, rights, askRights, user: me, setUser, sendsEmail, passwordAuth } = useAuth();
   const navigate = useNavigate();
   const compact = useMediaQuery(PHONE);
   const narrow = useMediaQuery(NARROW);
@@ -535,7 +547,8 @@ export default function Admin() {
   const [aboutOpen, setAboutOpen] = useState(false);
   const sentinel = useRef<HTMLDivElement>(null);
   useDocumentTitle('Server admin');
-  const denied = authEnabled && !admin;
+  /** Not, or not yet, known to be an administrator. */
+  const blocked = authEnabled && !admin;
 
   const loadClients = () => api.adminClients().then((d) => { setClients(d); setClientsFailed(false); }, () => setClientsFailed(true));
   const load = async () => {
@@ -558,7 +571,7 @@ export default function Admin() {
   };
 
   useEffect(() => {
-    if (denied) return;
+    if (blocked) return;
     load();
     // The online count changes with every socket; keep the numbers live while the page is open.
     const t = setInterval(load, 30_000);
@@ -573,9 +586,9 @@ export default function Admin() {
     const io = new IntersectionObserver(([e]) => setScrolled(!e.isIntersecting));
     io.observe(el);
     return () => io.disconnect();
-  }, [denied]);
+  }, [blocked]);
 
-  if (denied) return <Denied />;
+  if (blocked) return rights === 'known' ? <Denied /> : rights === 'failed' ? <Unchecked onRetry={askRights} /> : <div className="page-loading" data-testid="admin-checking" />;
 
   // Accounts waiting for approval first, the rest as sorted, or oldest first as the server lists them.
   const listed = sortAccounts(filterAccounts(users || [], query), sort);
