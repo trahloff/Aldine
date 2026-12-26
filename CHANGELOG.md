@@ -204,6 +204,39 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   loaded", has a **Try again** button, and opens the project by itself once it
   can. Assistants are told that the disk is the problem, not that the project
   or the branch is missing.
+- Accepting a suggestion typesets the PDF again when auto-typeset is on, as your
+  own typing does. The preview used to keep the old wording under a green dot.
+  Several accepts in a row start one typeset.
+- "Preview is from the last successful typeset" no longer stands over the pages
+  of a typeset that had errors. The preview now says when its pages come from
+  one and that text or figures may be missing, also to someone who only opens
+  the project.
+- A typeset that ends without a PDF, for example because of a misspelt `\input`
+  file, no longer takes the last PDF away from people who open or reload the
+  project. They see it, marked as an earlier one, with the error beside it. With
+  XeLaTeX such a typeset used to replace the PDF by one that ended at the error.
+  For assistants the result of that typeset still has no PDF; `get_pdf_url`
+  links the kept one and says with `pdfStale` that it is an earlier one.
+- "Missing $ inserted" comes with advice that fits its cause: a name such as
+  `stop_day` needs `\_`, an amount such as `$5` needs `\$`, a formula lacks its
+  `$`, or a formula contains an empty line. When the text does not settle it, the hint names the possibilities. The
+  old hint could turn a visible error into a misprint.
+- A brace that is never closed in an `\input` file leads to the line where it
+  was opened, not to the `\input` line in the main document. When that line is
+  only likely, the hint says "Probably". When a bare `%` hides the closing brace,
+  as in `\emph{grows by 40% in summer}`, the hint says so and names `\%`.
+- A PDF that lacks characters because the font does not have them no longer
+  counts as a plain success. The status says "Characters missing", and the list
+  of problems opens and names the characters and the lines they stand in. This
+  holds for XeLaTeX, LuaLaTeX and pdfLaTeX; pdfLaTeX does not say which
+  character it was.
+- A bare `%` after a number, as in "40% of the platform", hides the rest of the
+  line from the PDF. The list of problems now has a warning with the hidden
+  words and the repair, `40\%`. It looks for English sentences that go on
+  behind the `%`, and **Ignore** removes it.
+- The list of problems stays readable when a co-author has the file with the
+  error open. The line that says so was squeezed into a column a few letters
+  wide.
 - Typing right after the shortcut for searching the project goes into the
   search field, also on a slow or busy computer. The first letters could land
   in the document and replace the selected word.

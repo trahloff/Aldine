@@ -261,7 +261,9 @@ export interface TreeEntry { path: string; type: 'file' | 'dir'; size?: number; 
  *  `stopped`: TeX gave up at this error, `no-pdf` when it said it made none. */
 export interface CompileError { type: 'error' | 'warning' | 'typesetting'; line: number | null; message: string; file?: string; stopped?: 'here' | 'no-pdf';
   /** A warning the Problems list opens for; absent from older servers. */
-  open?: true }
+  open?: true;
+  /** What to do, read from the sources; it takes the place of the hint for the message (errorHints.ts). */
+  hint?: string }
 export interface CompileResult {
   ok: boolean;
   /** The document this run typeset; absent from older servers. */
@@ -271,8 +273,12 @@ export interface CompileResult {
   stopped?: boolean;
   pdf: string | null;
   pdfUrl: string | null;
-  /** The run failed and pdfUrl is the last successful one, unchanged. */
+  /** The last PDF, where the run has none (pdfUrl is null): what the editor shows then, marked as old. */
+  earlierPdfUrl?: string;
+  /** The run made no PDF and pdfUrl is that of an earlier one, unchanged. */
   pdfStale?: boolean;
+  /** The run pdfUrl is of reported errors; null when that is not known, absent from older servers. */
+  pdfErrors?: boolean | null;
   /** The run whose PDF pdfUrl serves; sent back with SyncTeX lookups. */
   compileId?: number;
   /** This run; never reused, so it orders runs. */
@@ -287,6 +293,8 @@ export interface CompileResult {
   /** That draft left references or the bibliography behind the source. */
   needsFullRun?: boolean;
 }
+/** The editor shows the last PDF, marked as old, where a run has none of its own. */
+export const withShownPdf = (r: CompileResult): CompileResult => (r.pdfUrl || !r.earlierPdfUrl ? r : { ...r, pdfUrl: r.earlierPdfUrl });
 export interface CompileStatus {
   /** A typeset for this branch is in flight on the server. */
   running: boolean;
@@ -958,9 +966,10 @@ export const api = {
   /** `clean`: delete the generated build files first and typeset from nothing (Typeset from scratch). */
   /** `rootFile`: a document to typeset instead of the main one. */
   compile: (id: string, branch: string, reason?: 'agent', mode?: 'draft', clean?: boolean, rootFile?: string | null) =>
-    req<CompileResult>(`/api/projects/${id}/compile`, { method: 'POST', body: JSON.stringify({ branch, ...(reason ? { reason } : {}), ...(mode ? { mode } : {}), ...(clean ? { clean: true } : {}), ...(rootFile ? { rootFile } : {}) }) }),
+    req<CompileResult>(`/api/projects/${id}/compile`, { method: 'POST', body: JSON.stringify({ branch, ...(reason ? { reason } : {}), ...(mode ? { mode } : {}), ...(clean ? { clean: true } : {}), ...(rootFile ? { rootFile } : {}) }) }).then(withShownPdf),
   compileStatus: (id: string, branch: string, rootFile?: string | null) =>
-    req<CompileStatus>(`/api/projects/${id}/compile-status?branch=${encodeURIComponent(branch)}${rootFile ? `&rootFile=${encodeURIComponent(rootFile)}` : ''}`),
+    req<CompileStatus>(`/api/projects/${id}/compile-status?branch=${encodeURIComponent(branch)}${rootFile ? `&rootFile=${encodeURIComponent(rootFile)}` : ''}`)
+      .then((s) => (s.result ? { ...s, result: withShownPdf(s.result) } : s)),
   stopCompile: (id: string, branch: string) =>
     req<{ ok: true }>(`/api/projects/${id}/compile/stop`, { method: 'POST', body: JSON.stringify({ branch }) }),
   /** The text as the server's latexindent indents it; the error names the cause when it cannot. */

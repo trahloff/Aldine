@@ -7,6 +7,8 @@
  *     { ok, pdf: <path in OUT_DIR>, log, errors: [{file,line,message,type}], durationMs, stopped? }
  *     clean: true removes the root's .aldine-out before the run (cleanOutput);
  *     with keepOthers: true only the root's own files in it
+ *     pdfShown: { errors, current, kept? } says of which run the PDF on disk is (setAside);
+ *     errors is null when that is not known
  *   POST /stop     { projectDir }  -> { ok: true, stopped: <typesets of that directory ended> }
  *     ends that directory's running or waiting typesets, which answer stopped: true
  *   GET  /health   -> { ok: true, texlive: { release: '2026' | 'unknown', scheme: 'full' | 'medium' | 'unknown' },
@@ -125,6 +127,16 @@ function errorContext(lines, i) {
   return { line: null, context: null, token: null };
 }
 
+/** The source text on both sides of the point TeX stopped at, for an error whose
+ *  words do not name its cause: TeX cuts long lines, so each side is its near end. */
+function nearError(lines, i) {
+  for (let j = i + 1; j < Math.min(i + 12, lines.length); j++) {
+    const m = lines[j].match(/^l\.(\d+)(?:\s(.*))?$/);
+    if (m) return { before: (m[2] || '').trimEnd().slice(-60), after: (lines[j + 1] || '').trim().replace(/\^\^M$/, '').slice(0, 60) };
+  }
+  return null;
+}
+
 /** A name TeX printed after "(" when it opened a file: a path, or a name with
  *  an extension that starts with a letter ("(12.3pt too wide)" is no file). */
 const looksLikeFile = (name) => /^(?:\.{0,2}\/|[A-Za-z]:[\\/])/.test(name) || /\.[A-Za-z][A-Za-z0-9]*$/.test(name);
@@ -137,7 +149,10 @@ const looksLikeFile = (name) => /^(?:\.{0,2}\/|[A-Za-z]:[\\/])/.test(name) || /\
  */
 function fileStack() {
   const stack = [];
+  let closed = null;
   return {
+    /** The file closed last, or null. */
+    closed: () => closed,
     /** The innermost open file, or null. */
     current() {
       for (let k = stack.length - 1; k >= 0; k--) if (stack[k]) return stack[k];
@@ -146,7 +161,7 @@ function fileStack() {
     scan(line) {
       for (let c = 0; c < line.length; c++) {
         const ch = line[c];
-        if (ch === ')') { stack.pop(); continue; }
+        if (ch === ')') { const name = stack.pop(); if (name) closed = name; continue; }
         if (ch !== '(') continue;
         let name;
         // TeX quotes a name with spaces in it: ("./my file.tex"
@@ -176,6 +191,14 @@ function parseLog(log) {
   // an error's context up to its "l.<n>" pair, and a bad box's contents.
   let quoted = 0;
   let boxDump = false;
+  // The text of an argument that never ended, which TeX prints above the error about it.
+  let runaway = null;
+  /** What a row needs besides TeX's words for its cause to be found in the sources (the app server's texcause.ts). */
+  const clues = (message, i) => {
+    if (/^Missing \$ inserted/.test(message)) { const near = nearError(lines, i); return near ? { near } : {}; }
+    if (runaway === null || !/^(?:File ended|Paragraph ended) /.test(message)) return {};
+    return { runaway, ...(message.startsWith('File ended') && files.closed() ? { ended: files.closed() } : {}) };
+  };
   const fileLineError = (line) => {
     const m = line.match(/^(?:\.\/)?([^:\s][^:]*\.\w+):(\d+):\s*(.*)$/);
     return m && !/^\d+$/.test(m[1]) && !m[3].startsWith('==>') ? m : null;
@@ -192,6 +215,10 @@ function parseLog(log) {
     if (quoted > 0) { quoted--; if (!errorLine(line)) continue; quoted = 0; }
     if (boxDump) { if (line.trim() === '') boxDump = false; continue; }
     const file = files.current();
+    if (/^Runaway (?:argument|definition|text|preamble)\?$/.test(line) && lines[i + 1] !== undefined && !errorLine(lines[i + 1])) {
+      runaway = lines[++i].slice(0, 300);
+      continue;
+    }
     // -file-line-error format: ./main.tex:31: Undefined control sequence.
     const fle = fileLineError(line);
     if (fle) {
@@ -201,7 +228,8 @@ function parseLog(log) {
       if (message && next.startsWith('\\') && !next.startsWith('\\l.')) message += ` — ${next}`;
       const ctx = errorContext(lines, i);
       if (ctx.token && /^Undefined control sequence/.test(message) && !message.includes(' — ')) message += ` — ${ctx.token}`;
-      add({ type: 'error', file: fle[1], line: Number(fle[2]), message, ...(ctx.context ? { context: ctx.context } : {}) });
+      add({ type: 'error', file: fle[1], line: Number(fle[2]), message, ...(ctx.context ? { context: ctx.context } : {}), ...clues(message, i) });
+      runaway = null;
       quoteContext(i);
       continue;
     }
@@ -210,7 +238,8 @@ function parseLog(log) {
       let message = line.replace(/^!\s*/, '');
       const ctx = errorContext(lines, i);
       if (ctx.token && /^Undefined control sequence/.test(message)) message += ` — ${ctx.token}`;
-      add({ type: 'error', ...(file && ctx.line != null ? { file } : {}), line: ctx.line, message, ...(ctx.context ? { context: ctx.context } : {}) });
+      add({ type: 'error', ...(file && ctx.line != null ? { file } : {}), line: ctx.line, message, ...(ctx.context ? { context: ctx.context } : {}), ...clues(message, i) });
+      runaway = null;
       quoteContext(i);
       continue;
     } else if (/^(LaTeX|Package|Class) .*Warning/.test(line)) {
@@ -220,16 +249,19 @@ function parseLog(log) {
       const m = line.match(/on input line (\d+)/) || (lines[i + 1] || '').match(/on input line (\d+)/);
       add({ type: 'warning', ...(file && m ? { file } : {}), line: m ? Number(m[1]) : null, message: message.trim() });
     } else if (/^Missing character: There is no /.test(line)) {
-      // XeLaTeX and LuaLaTeX leave out a character the font lacks and only log it, once per occurrence
-      const m = line.match(/^Missing character: There is no (\S+) \((?:U\+|")([0-9A-Fa-f]+)\) in font /);
+      // Every engine leaves out a character the font lacks and only logs it, once per occurrence. pdfTeX
+      // names it by its byte alone, which is no character once the log is read as UTF-8.
+      const m = line.match(/^Missing character: There is no (\S+)(?: \((?:U\+|")([0-9A-Fa-f]+)\))? in font (.+)$/);
       if (!m) continue;
-      const rest = line.slice(m[0].length).trimEnd().replace(/!$/, '');
-      if (!rest) continue;
-      const font = rest.replace(/^\[([^\]]+)\].*$/, '$1');
-      const message = `Missing character: There is no ${m[1]} (U+${m[2].toUpperCase().padStart(4, '0')}) in font ${font}`;
+      const font = m[3].trimEnd().replace(/!$/, '').replace(/^\[([^\]]+)\].*$/, '$1');
+      // TikZ typesets in nullfont on purpose: nothing is lost there
+      if (!font || font === 'nullfont') continue;
+      const message = m[2]
+        ? `Missing character: There is no ${m[1]} (U+${m[2].toUpperCase().padStart(4, '0')}) in font ${font}`
+        : /^[!-~]+$/.test(m[1]) ? `Missing character: There is no ${m[1]} in font ${font}` : `Missing character: The font ${font} lacks a character of the text`;
       if (missing.has(message)) continue;
       missing.add(message);
-      add({ type: 'warning', line: null, message });
+      add({ type: 'warning', line: null, message, ...(file ? { read: file } : {}) });
     } else if (/^Underfull|^Overfull/.test(line)) {
       // "in paragraph at lines 57--58", "in alignment at lines …", "detected at line 4"
       const m = line.match(/at lines? (\d+)/);
@@ -591,8 +623,10 @@ function linkOutOfProject(absDir) {
  * `only`: the base name of a document that shares the directory with the
  * project's main document. Then what the other documents wrote stays: their
  * PDFs may be on someone's screen, and this one may read their .aux files.
+ *
+ * `keep`: files of the directory that stay (the copy of the last PDF).
  */
-async function cleanOutput(absDir, rootDir, only) {
+async function cleanOutput(absDir, rootDir, only, keep = []) {
   const root = fs.realpathSync(absDir);
   let dir;
   try { dir = fs.realpathSync(path.join(absDir, rootDir)); } catch { return; }
@@ -606,8 +640,10 @@ async function cleanOutput(absDir, rootDir, only) {
   }
   await thumbnail.cancel(outAbs, only);
   await preamble.idleIn(outAbs);
-  if (only === undefined) { fs.rmSync(outAbs, { recursive: true, force: true }); return; }
-  const names = fs.readdirSync(outAbs);
+  const kept = keep.filter((name) => fs.lstatSync(path.join(outAbs, name), { throwIfNoEntry: false })?.isFile());
+  if (only === undefined && !kept.length) { fs.rmSync(outAbs, { recursive: true, force: true }); return; }
+  const names = fs.readdirSync(outAbs).filter((name) => !kept.includes(name));
+  if (only === undefined) { for (const name of names) fs.rmSync(path.join(outAbs, name), { recursive: true, force: true }); return; }
   // "main." also starts the files of a document called main.supplement.tex.
   const longer = names.filter((n) => n.endsWith('.log') && n.startsWith(`${only}.`) && n !== `${only}.log`).map((n) => n.slice(0, -'log'.length));
   for (const name of names) {
@@ -643,6 +679,87 @@ function texFolders(dir, rel = '') {
   return own.concat(...entries.filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => texFolders(dir, path.join(rel, e.name))));
 }
 
+/**
+ * TeX truncates or deletes the last PDF when a run fails, so what a reader has
+ * on screen, and everyone who opens the project next, would lose it. A copy
+ * is set aside before each run and put back, with its date, when the run left
+ * no finished PDF of its own. latexmk's notes go then: they may say that the
+ * new text is typeset, and every later run would answer with the old pages.
+ * `.NAME.shown` beside the PDF says of which kind of run it is: `errors` (null
+ * when no record was there), and `current` until a later run fails to make one.
+ * A run that was stopped leaves `current`, since latexmk typesets a changed
+ * document again anyway, and sets `stopped` until the next run. `kept` says that
+ * TeX had taken the file away and it was put back. The record
+ * names the PDF's date, so it never speaks for another file.
+ */
+const keptOf = (outAbs, base) => [`${base}.pdf`, `${base}.synctex.gz`].map((name) => ({ file: path.join(outAbs, name), kept: path.join(outAbs, `.${name}.kept`) }));
+const shownMarkOf = (base) => `.${base}.shown`;
+// The document can make a folder of any name in there.
+const isFile = (file) => !!fs.lstatSync(file, { throwIfNoEntry: false })?.isFile();
+
+async function setAside(outAbs, base) {
+  const [pdf, synctex] = keptOf(outAbs, base);
+  // A copy still there is from a run this service did not live to finish.
+  if (isFile(pdf.kept) && !wellFormedPdf(pdf.file)) putBack(outAbs, base);
+  dropKept(outAbs, base);
+  if (!wellFormedPdf(pdf.file)) return;
+  for (const { file, kept } of [synctex, pdf]) {
+    const part = `${kept}.part`;
+    try {
+      const { atime, mtime } = fs.statSync(file);
+      fs.rmSync(part, { recursive: true, force: true });
+      await fs.promises.copyFile(file, part, fs.constants.COPYFILE_FICLONE | fs.constants.COPYFILE_EXCL);
+      fs.utimesSync(part, atime, mtime);
+      fs.renameSync(part, kept);
+    } catch (err) {
+      fs.rmSync(part, { force: true });
+      if (err.code !== 'ENOENT') console.error(`[compile] could not keep ${path.basename(file)}: ${err.message}`);
+    }
+  }
+}
+
+/** Whether there was a PDF to put back. */
+function putBack(outAbs, base) {
+  const [pdf, synctex] = keptOf(outAbs, base);
+  if (!isFile(pdf.kept)) return false;
+  // first, so that a service that dies in between leaves none beside the old PDF
+  try { fs.rmSync(path.join(outAbs, `${base}.fdb_latexmk`), { recursive: true, force: true }); } catch (err) { console.error(`[compile] could not remove latexmk's notes: ${err.message}`); }
+  putOne(synctex);
+  return putOne(pdf);
+}
+
+function putOne({ file, kept }) {
+  if (!isFile(kept)) return false;
+  try {
+    fs.renameSync(kept, file);
+    return true;
+  } catch (err) {
+    console.error(`[compile] could not put ${path.basename(file)} back: ${err.message}`);
+    return false;
+  }
+}
+
+function dropKept(outAbs, base) {
+  for (const { kept } of keptOf(outAbs, base)) {
+    try { fs.rmSync(kept, { recursive: true, force: true }); } catch (err) { console.error(`[compile] could not remove ${path.basename(kept)}: ${err.message}`); }
+  }
+}
+
+function readShown(outAbs, base) {
+  try {
+    const mark = JSON.parse(fs.readFileSync(path.join(outAbs, shownMarkOf(base)), 'utf8'));
+    // A file that was put back has its date to the millisecond, not finer.
+    return Math.abs(mark.mtimeMs - fs.statSync(path.join(outAbs, `${base}.pdf`)).mtimeMs) < 2 ? { errors: mark.errors === null ? null : !!mark.errors, current: !!mark.current, ...(mark.kept ? { kept: true } : {}) } : null;
+  } catch { return null; }
+}
+
+function writeShown(outAbs, base, shown) {
+  try {
+    const { mtimeMs } = fs.statSync(path.join(outAbs, `${base}.pdf`));
+    fs.writeFileSync(path.join(outAbs, shownMarkOf(base)), JSON.stringify({ ...shown, mtimeMs }));
+  } catch { /* then nothing is said about the PDF */ }
+}
+
 /** Marks that the last run of this document was a draft that owes a full one. */
 const draftMarkOf = (base) => `.${base}.draft`;
 
@@ -664,7 +781,13 @@ async function compileInner(body, job) {
   // resolve relative to the main file — exactly like a local/Overleaf build. The
   // output dir is then relative to that subdir too.
   const rootDir = path.dirname(rootFile); // '.' when the root is top-level
-  if (body.clean === true) await cleanOutput(absDir, rootDir, body.keepOthers === true ? path.basename(rootFile).replace(/\.tex$/i, '') : undefined);
+  // Case-insensitive: the root picker accepts MAIN.TEX, and latexmk writes
+  // MAIN.pdf for it; stripping only ".tex" would look for MAIN.TEX.pdf.
+  const base = path.basename(rootFile).replace(/\.tex$/i, '');
+  const outAbs = path.join(absDir, rootDir, OUT_SUBDIR);
+  if (!ephemeral) await setAside(outAbs, base);
+  const wasShown = readShown(outAbs, base);
+  if (body.clean === true) await cleanOutput(absDir, rootDir, body.keepOthers === true ? base : undefined, [...keptOf(outAbs, base).map(({ kept }) => path.basename(kept)), ...(ephemeral ? [] : [shownMarkOf(base)])]);
   fs.mkdirSync(path.join(absDir, rootDir, OUT_SUBDIR), { recursive: true });
   keepOutOfGit(path.join(absDir, rootDir, OUT_SUBDIR));
 
@@ -704,11 +827,7 @@ async function compileInner(body, job) {
     ...(withFormat ? pre.args : []),
     `./${rootFile}`, // never bare: a name starting with "-" must stay a file, not an option
   ];
-  // Case-insensitive: the root picker accepts MAIN.TEX, and latexmk writes
-  // MAIN.pdf for it; stripping only ".tex" would look for MAIN.TEX.pdf.
-  const base = path.basename(rootFile).replace(/\.tex$/i, '');
   const rel = (f) => path.join(rootDir, OUT_SUBDIR, f); // path relative to the project dir
-  const outAbs = path.join(absDir, rootDir, OUT_SUBDIR);
   const pdfPath = path.join(outAbs, `${base}.pdf`);
   const logPath = path.join(outAbs, `${base}.log`);
   const fdbPath = path.join(outAbs, `${base}.fdb_latexmk`);
@@ -872,6 +991,12 @@ async function compileInner(body, job) {
   // the editor's error links and the AI-fix prompt name files the way the rest
   // of the app does. Installed .sty/.cls files stay as reported.
   for (const e of errors) {
+    for (const key of ['ended', 'read']) {
+      if (e[key] === undefined) continue;
+      const abs = path.resolve(absDir, rootDir, e[key]);
+      if (abs.startsWith(absDir + path.sep) && !abs.split(path.sep).includes(OUT_SUBDIR)) e[key] = path.relative(absDir, abs);
+      else delete e[key];
+    }
     if (typeof e.file !== 'string' || !e.file) continue;
     const abs = path.resolve(absDir, rootDir, e.file);
     if (abs === absDir || abs.startsWith(absDir + path.sep)) e.file = path.relative(absDir, abs);
@@ -918,8 +1043,24 @@ async function compileInner(body, job) {
   // a PDF the engine finished: its header and an %%EOF at its end (a crashed engine, or TeX writing the file
   // itself through \openout, leaves something else)
   const finished = wellFormedPdf(pdfPath);
-  const complete = finished && (ok || (!haltOnError && !timedOut && !stopped && isFresh(pdfPath) && !/no output PDF file produced|No pages of output/i.test(log)));
+  const complete = finished && (ok || (!haltOnError && !timedOut && !stopped && isFresh(pdfPath) && !gaveUp(log)));
   if (complete && !ephemeral) thumbnail.schedule(outAbs, base);
+  const pdfFresh = isFresh(pdfPath);
+  if (!ephemeral) {
+    // latexmk repeated a known failure without running TeX: the PDF belongs to the same sources as before
+    const repeats = !ok && !isFresh(logPath) && !stopped && !timedOut && !!wasShown?.current;
+    // no record: the PDF is of a service from before there was one, or TeX wrote it on a run that did not finish
+    const before = { errors: wasShown ? wasShown.errors : null, current: (stopped || repeats) && !!wasShown?.current, ...(stopped ? { stopped: true } : {}), ...(wasShown?.kept && !repeats ? { kept: true } : {}) };
+    if (complete && (ok || pdfFresh)) writeShown(outAbs, base, { errors: !ok, current: true });
+    else if (!ok && (pdfFresh || !finished) && putBack(outAbs, base)) writeShown(outAbs, base, { ...before, kept: true });
+    else if (!ok && !pdfFresh) {
+      // TeX left the PDF alone but not the SyncTeX file, which belongs to it.
+      putOne(keptOf(outAbs, base)[1]);
+      writeShown(outAbs, base, before);
+    } else if (finished && !stopped && !timedOut && !haltOnError) writeShown(outAbs, base, { errors: true, current: true }); // a first PDF that ends early
+    dropKept(outAbs, base);
+  }
+  const shown = ephemeral ? null : readShown(outAbs, base);
   const synctexPath = path.join(absDir, rootDir, OUT_SUBDIR, `${base}.synctex.gz`);
   return {
     ok,
@@ -929,6 +1070,8 @@ async function compileInner(body, job) {
     // paths relative to the project dir; the app server serves them
     pdf: fs.existsSync(pdfPath) ? rel(`${base}.pdf`) : null,
     pdfFresh: isFresh(pdfPath),
+    // of which run the PDF on disk is, when that is known: one with errors, and whether it is of these sources
+    ...(shown ? { pdfShown: shown } : {}),
     // the typeset went to the end and wrote a finished PDF: what the PDF check reads
     pdfComplete: complete,
     synctex: fs.existsSync(synctexPath) ? rel(`${base}.synctex.gz`) : null,
@@ -941,6 +1084,17 @@ async function compileInner(body, job) {
     preambleCache,
     ...(draft ? { draft: true, needsFullRun } : {}),
   };
+}
+
+/**
+ * Whether TeX broke off, so that the document ends early. pdfTeX and LuaTeX
+ * then leave no PDF and say so; XeTeX closes its .xdv, which latexmk turns
+ * into a PDF that looks finished.
+ */
+function gaveUp(log) {
+  return /no output PDF file produced|No pages of output/i.test(log)
+    || /^(?:! |[^\n:]*\.\w+:\d+: )\s*(?:Emergency stop|TeX capacity exceeded|==> Fatal error)/m.test(log)
+    || /^\(That makes 100 errors/m.test(log);
 }
 
 /** Whether `file` starts with a PDF header and ends with an end-of-file marker in its last 1 KB. */

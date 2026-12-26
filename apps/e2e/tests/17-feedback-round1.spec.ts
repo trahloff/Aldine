@@ -158,6 +158,7 @@ test.describe('compile to completion', () => {
 
       await expect(page.getByTestId('errors-panel')).toBeVisible();
       await expect(page.getByTestId('pdf-stale')).toHaveCount(0);
+      await expect(page.getByTestId('pdf-with-errors')).toBeVisible();
       await expect.poll(() => page.locator('canvas.pdf-page').count()).toBe(pagesBefore);
 
       // a jump from the current PDF resolves against this run's SyncTeX

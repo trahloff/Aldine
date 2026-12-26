@@ -28,7 +28,7 @@ export function documentFiles(rootFile: string, read: (path: string) => string |
   const seen = new Set<string>([rootFile]);
   const out: string[] = [];
   const queue = [rootFile];
-  const INCLUDE_RE = /\\(?:input|include)\{([^}]+)\}/g;
+  const INCLUDE_RE = /\\(?:input|include)\{([^{}]+)\}/g;
   while (queue.length) {
     const file = queue.shift()!;
     const src = read(file);

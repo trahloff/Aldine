@@ -37,7 +37,7 @@ process.env.COMPILER_URL = `http://127.0.0.1:${mock.address().port}`;
 
 const { initDb, closeDb } = await import('../src/db/index.ts');
 const store = await import('../src/store.ts');
-const { compileProject, forgetPdfUrls, synctexLookup, pagesFromLog } = await import('../src/compile.ts');
+const { compileProject, forgetPdfUrls, synctexLookup, pagesFromLog, compileStatus } = await import('../src/compile.ts');
 
 // pdfTeX wraps log lines at max_print_line; the page count must survive one wrap.
 eq(pagesFromLog('Output written on .aldine-out/main.pdf (12 pages, 100 bytes).\n'), 12, 'pages on one line');
@@ -46,6 +46,8 @@ eq(pagesFromLog('Output written on .aldine-out/thesis-final-version-2026-for-sub
 eq(pagesFromLog('Output written on .aldine-out/main.pdf (12\npages, 100 bytes).\n'), 12, 'a wrap between the count and "pages"');
 eq(pagesFromLog('No pages of output.\n'), null, 'no output → null');
 const gitops = await import('../src/gitops.ts');
+const { EXPLAIN_LIMITS } = await import('../src/explainrun.ts');
+const { MISSING_DOLLAR } = await import('../src/texcause.ts');
 
 await initDb();
 const meta = await store.createProject('Stale test');
@@ -88,6 +90,7 @@ try {
   eq(r.pdfStale, undefined, 'not stale: the PDF on screen is this run\'s');
   eq(r.errors.length, 1, 'errors pass through');
   check(r.compileId > freshId, 'compileId increases');
+  eq(r.pdfErrors, true, 'and said to have errors');
   const withErrors = r.pdfUrl;
   const withErrorsId = r.compileId;
 
@@ -116,6 +119,7 @@ try {
   eq(r.ok, false, 'fatal after output');
   eq(r.pdfUrl, withErrors, 'pdfUrl is the last shown one, byte-identical');
   eq(r.pdfStale, true, 'flagged stale');
+  eq(r.pdfErrors, undefined, 'an unchanged document that typeset without errors since: the last good one');
 
   queue.push({ ...legacyBad });
   r = await compileProject(meta.id, 'main');
@@ -171,6 +175,91 @@ try {
   eq(r.pdfTruncated, undefined, 'halted before writing: nothing truncated');
   meta.stopOnFirstError = false;
   await store.writeMeta(meta);
+
+  // Which run the PDF is of, as the compiler that keeps it says (pdfShown).
+  queue.push({ ...errorsFull, pdfShown: { errors: true, current: true } });
+  r = await compileProject(meta.id, 'main');
+  const damaged = { url: r.pdfUrl, id: r.compileId };
+  eq([r.pdfStale, r.pdfErrors], [undefined, true], 'a run with errors: its own pages');
+  queue.push({ ...fatal, pdfShown: { errors: true, current: true } });
+  r = await compileProject(meta.id, 'main');
+  eq([r.pdfUrl, r.compileId, r.pdfStale, r.pdfErrors], [damaged.url, damaged.id, undefined, true], 'typeset again unchanged: the same pages, never "the last successful typeset"');
+  queue.push({ ...fatal, pdfShown: { errors: true, current: false } });
+  r = await compileProject(meta.id, 'main');
+  eq([r.pdfUrl, r.pdfStale, r.pdfErrors], [damaged.url, true, true], 'a run without a PDF: older pages, and of a run with errors');
+  forgetPdfUrls(meta.id);
+  queue.push({ ...fatal, pdfShown: { errors: true, current: true } });
+  r = await compileProject(meta.id, 'main');
+  eq([typeof r.pdfUrl, r.pdfStale, r.pdfErrors], ['string', undefined, true], 'after a restart: the pages with errors are offered as such');
+  forgetPdfUrls(meta.id);
+  queue.push({ ...fatal, pdfShown: { errors: false, current: false } });
+  r = await compileProject(meta.id, 'main');
+  eq([typeof r.pdfUrl, r.pdfStale, r.pdfErrors], ['string', true, undefined], 'after a restart: the last good PDF is offered, as an old one');
+  eq(compileStatus(meta.id, 'main').result.pdfUrl, r.pdfUrl, 'and to whoever opens the project');
+
+  // TeX took the PDF away and the compiler put it back: the run has none, and
+  // the last one is offered apart from its result.
+  queue.push({ ...good });
+  const lastGood = (await compileProject(meta.id, 'main')).pdfUrl;
+  queue.push({ ...fatal, pdfShown: { errors: false, current: false, kept: true } });
+  r = await compileProject(meta.id, 'main');
+  eq([r.pdfUrl, r.earlierPdfUrl, r.pdfStale], [null, lastGood, true], 'a run that lost the PDF hands none out as its own');
+  forgetPdfUrls(meta.id);
+  queue.push({ ...fatal, pdfShown: { errors: false, current: false, kept: true } });
+  r = await compileProject(meta.id, 'main');
+  eq([r.pdfUrl, typeof r.earlierPdfUrl, r.pdfStale], [null, 'string', true], 'nor after a restart');
+  forgetPdfUrls(meta.id);
+  for (const what of ['a PDF without a record', 'the same again']) {
+    queue.push({ ...fatal, pdfShown: { errors: null, current: false, kept: true } });
+    r = await compileProject(meta.id, 'main');
+    eq([r.pdfStale, r.pdfErrors], [true, null], `${what}: old, and nothing is claimed about errors`);
+  }
+
+  // The compiler's clues are for this server alone.
+  {
+    const clues = { near: { before: 'stop_', after: 'day' }, runaway: '{x', ended: 'main.tex', read: 'main.tex' };
+    const row = { type: 'error', file: 'main.tex', line: 1, message: 'Missing $ inserted.' };
+    const left = (res) => res.errors.flatMap((e) => Object.keys(e).filter((k) => k in clues));
+    queue.push({ ...fatal, stopped: true, errors: [{ ...row, ...clues }] });
+    eq(left(await compileProject(meta.id, 'main')), [], 'a stopped run passes none on');
+    queue.push({ ...fatal, errors: [{ ...row, ...clues, near: {} }] });
+    r = await compileProject(meta.id, 'main');
+    eq([r.errors.length, left(r)], [1, []], 'nor one whose errors could not be explained');
+    eq(r.errors[0].hint, MISSING_DOLLAR, 'which gets the general hint');
+  }
+
+  // The sources are read beside this process, which carries everybody's live editing, and not for longer than a second.
+  {
+    const doc = path.join(store.branchDir(meta.id, 'main'), 'main.tex');
+    const was = fs.readFileSync(doc);
+    fs.writeFileSync(doc, `\\begin{document}\nThe stop_day.\n\n${'x\n'.repeat(800_000)}`);
+    check(EXPLAIN_LIMITS.ms <= 1000, 'a second at most');
+    EXPLAIN_LIMITS.ms = 200; // so that the test needs no text that also takes all the memory
+    const site = http.createServer((_, res) => res.end('ok'));
+    await new Promise((res) => site.listen(0, '127.0.0.1', res));
+    let running = true, slowest = 0, answered = 0;
+    const others = (async () => {
+      while (running) {
+        const from = performance.now();
+        await (await fetch(`http://127.0.0.1:${site.address().port}`)).text();
+        answered++;
+        await new Promise((res) => setTimeout(res, 5));
+        slowest = Math.max(slowest, performance.now() - from); // with the pause: this process answers and asks
+      }
+    })();
+    const missing = { type: 'warning', line: null, message: 'Missing character: There is no ≥ (U+2265) in font x' };
+    queue.push({ ...fatal, errors: [{ type: 'error', file: 'main.tex', line: 2, message: 'Missing $ inserted.', near: { before: 'The stop_', after: 'day' } }, missing] });
+    const from = performance.now();
+    r = await compileProject(meta.id, 'main');
+    const took = performance.now() - from;
+    running = false;
+    await others;
+    site.close();
+    fs.writeFileSync(doc, was);
+    check(slowest < 300 && answered > 20, `other requests go on: ${answered} answered, the slowest in ${Math.round(slowest)} ms`);
+    check(took < EXPLAIN_LIMITS.startMs + EXPLAIN_LIMITS.ms + 1500, `nor does the typeset wait for it: ${Math.round(took)} ms`);
+    eq([r.errors[0].hint, r.errors[1].open], [MISSING_DOLLAR, true], 'a document that takes too long to read: the general hints, and lost characters still count');
+  }
 
   // Switching the main document: the remembered URL names main.pdf and must
   // not stand in for other.tex, nor, when switching back, the other way round
