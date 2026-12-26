@@ -164,9 +164,10 @@ class Engine {
     }
   }
 
-  /** An edit starts the clock again only when something has come of the one before. */
+  /** An edit starts the clock again only when a run has come to rest since: one that never does must not go on for ever. */
   limit(edited = false) {
-    if (edited && !this.cur?.got && !this.cur?.done && !this.cur?.held) return;
+    if (edited && !this.calm) return;
+    this.calm = false;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => { if (this.cur && !this.cur.done && !this.cur.held) this.fail('This document takes too long to typeset for live pages.'); }, PASS_LIMIT_MS);
     this.timer.unref();
@@ -259,6 +260,7 @@ class Engine {
       const seen = this.ahead(run, Number(a[2]));
       if (seen) { this.tell(run.id, run.pid, `n ${seen[0]} ${seen[1]}`); return undefined; }
       run.held = true;
+      this.calm = true;
       this.rest();
     } else if (a[0] === 'end') return this.onEnd(run);
     return undefined;
@@ -491,6 +493,7 @@ class Engine {
 
   onEnd(run) {
     run.done = true;
+    if (!run.dead) this.calm = true;
     if (run.dead || run.warm) return;
     run.part.scan();
     const heads = [];
@@ -527,7 +530,8 @@ class Engine {
     if (!run || run.dead || !this.tail) return null;
     if (!run.done) { if (!run.pid && run.part.parent) return null; run.part.scan(); }
     const obj = run.part.pageList()[n - 1];
-    return obj ? single(run.part, obj, this.fonts, this.tail, run.loaded, false) : null;
+    const made = obj ? single(run.part, obj, this.fonts, this.tail, run.loaded, false) : null;
+    return made?.partial && !run.done ? null : made; // its resources follow the page
   }
 
   /** Whether something other than the texts this session was told of has changed since the start. */
@@ -583,7 +587,7 @@ class Session {
 
   end(reason) {
     if (this.ended) return;
-    if (reason) this.send({ type: 'state', state: 'off', reason });
+    if (reason) { this.send({ type: 'state', state: 'off', reason }); this.tell({ said: 1 }); }
     this.ended = true;
     clearInterval(this.beat);
     this.engine.stop();
@@ -669,15 +673,19 @@ if (process.send) {
     const b = Buffer.alloc(8 + h.length);
     b.writeUInt32BE(h.length, 0);
     h.copy(b, 4);
+    tell({ said: 1 });
     out.end(b, () => process.exit(0));
   };
   process.on('disconnect', () => { session?.end(); process.exit(0); });
   process.on('message', (m) => {
     try {
       if (m.ask) tell({ alive: 1 });
-      else if (m.open) session = new Session(m.open, out, tell);
+      else if (m.open) {
+        if (!m.open.sandbox) throw new Refusal('The server is too busy for live pages.');
+        sandbox.adopt(m.open.sandbox);
+        session = new Session(m.open, out, tell);
+      } else if (m.edit) { try { if (session && !session.ended) session.edit(m.edit.rev, m.edit.file, Buffer.from(m.edit.text)); } finally { tell({ took: 1 }); } }
       else if (!session || session.ended) return;
-      else if (m.edit) session.edit(m.edit.rev, m.edit.file, Buffer.from(m.edit.text));
       else if (m.look) session.looks(m.look);
       else if (m.compiled) session.compiled();
     } catch (err) { last(err); }

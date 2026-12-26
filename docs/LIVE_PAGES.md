@@ -44,7 +44,7 @@ more than 16 MB appears with the full typeset.
 
 ## On your server
 
-Each live document takes a sleeping process per copy, up to about 55 in all,
+Each live document takes a sleeping process per copy, up to about 55 with its helper,
 and up to about 350 MB plus 80 MB for the helper. That fits the limits in
 `docker-compose.yml` next to the normal typesets. When memory runs out, the
 kernel ends live pages first.

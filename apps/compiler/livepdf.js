@@ -215,15 +215,17 @@ const OBJECTS_MAX = 400_000;
 const PAGE_MAX = 16 * 1024 * 1024;
 const inflate = (o, raw) => (/\/FlateDecode/.test(o.head) ? zlib.inflateSync(raw, { maxOutputLength: CONTENT_MAX }) : raw);
 
-/** Objects reachable from `n`, in an order that starts with it. */
+/** Objects reachable from `n`, in an order that starts with it; null when they are too much to send with a page. */
 function closure(find, n) {
   const out = new Map();
   const todo = [n];
+  let sum = 0;
   while (todo.length) {
     const k = todo.pop();
     if (out.has(k)) continue;
     const at = find(k);
     if (!at) continue;
+    if ((sum += at.obj.head.length + (at.obj.start ? at.obj.length : 0)) > PAGE_MAX) return null;
     out.set(k, { head: at.obj.head, stream: at.part.stream(at.obj) });
     for (const m of at.obj.head.matchAll(REF)) todo.push(Number(m[1]));
   }
@@ -291,6 +293,7 @@ class Fonts {
       for (const [name, n] of fontEntries(head)) {
         if (seen.has(name) || !find(n)) continue;
         const objects = closure(find, n);
+        if (!objects) continue;
         seen.set(name, { n, objects, codes: codesOf(objects, n), loaded: then });
       }
     }
@@ -307,6 +310,7 @@ function fontEntries(head) {
 /**
  * One page as a PDF of its own: { pdf, hash }, or { missing: [font name] }
  * when a font is not known or has no shape for one of its letters yet.
+ * `partial`: something it names is not written yet, fonts aside.
  * `{ large: true }` when it is too much to send.
  * `tail`: the last finished run, for what is only written at the end of a
  * document (graphics states).
@@ -321,6 +325,8 @@ function single(part, page, fonts, tail, loaded, exact) {
   const isFont = (head) => /\/Type\s*\/Font\b/.test(head);
   const todo = [page.n];
   const quiet = [];
+  const absent = [];
+  const fontRefs = new Set();
   const hash = crypto.createHash('sha1');
   const shared = tail ? part.sharedWith(tail) : 0;
   let sum = 0;
@@ -335,13 +341,14 @@ function single(part, page, fonts, tail, loaded, exact) {
       // which it reserves at the start and writes at the end.
       if (at && (isFont(at.obj.head) || (n > shared && !/^\s*<<\s*\/pgf/.test(at.obj.head)))) at = null;
     }
-    if (!at) continue;
+    if (!at) { absent.push(n); continue; }
     let { head } = at.obj;
     if (n === page.n) head = head.replace(/\/Parent \d+ 0 R/, '/Parent @').replace(/\/Annots\s*\[[^\]]*\]/, '');
     const stream = at.part.stream(at.obj);
     objects.set(n, { head, stream });
     if ((sum += head.length + (stream?.length ?? 0)) > PAGE_MAX) return { large: true };
     const font = isFont(head);
+    for (const [, k] of fontEntries(head)) fontRefs.add(k);
     if (font) named(head);
     else if (loud) { hash.update(head.replace(REF, 'R')); if (stream) hash.update(stream); }
     for (const m of head.matchAll(REF)) (font || !loud ? quiet : todo).push(Number(m[1]));
@@ -369,6 +376,8 @@ function single(part, page, fonts, tail, loaded, exact) {
   }
   if (missing.length) return { missing, hash: hash.digest('hex') };
 
+  for (const f of new Set(wanted.values())) for (const o of f.objects.values()) sum += o.head.length + (o.stream?.length ?? 0);
+  if (sum > PAGE_MAX) return { large: true };
   hash.update([...names].sort().join(' '));
   // New numbers throughout: a font may come from another run, whose numbers mean something else here.
   let next = 1;
@@ -403,7 +412,7 @@ function single(part, page, fonts, tail, loaded, exact) {
   let table = `xref\n0 ${next}\n0000000000 65535 f \n`;
   for (let n = 1; n < next; n++) table += `${String(offsets[n]).padStart(10, '0')} 00000 n \n`;
   chunks.push(Buffer.from(`${table}trailer\n<< /Size ${next} /Root ${root} 0 R >>\nstartxref\n${pos}\n%%EOF\n`));
-  return { pdf: Buffer.concat(chunks), hash: hash.digest('hex') };
+  return { pdf: Buffer.concat(chunks), hash: hash.digest('hex'), partial: absent.some((n) => !fontRefs.has(n)) };
 }
 
 module.exports = { TooLarge, Part, Fonts, single, usedCodes };

@@ -101,6 +101,10 @@ function status() {
   }
 }
 
+/** What status() decided, for another process of this service (live.js); null while undecided. */
+const decided = () => (status() && state ? { state, tex, systemReads } : null);
+function adopt(d) { ({ state, tex, systemReads } = d); }
+
 function probe() {
   const no = (error) => ({ mode: MODE, available: false, error });
   if (MODE === 'off') return no('switched off (COMPILE_SANDBOX=off)');
@@ -225,4 +229,4 @@ function warmFonts() {
   child.on('close', done);
 }
 
-module.exports = { warmFonts, command, status, openRun, closeRun, runEnv, texmfVar, without };
+module.exports = { decided, adopt, warmFonts, command, status, openRun, closeRun, runEnv, texmfVar, without };

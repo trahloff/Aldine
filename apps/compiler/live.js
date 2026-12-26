@@ -20,6 +20,8 @@ const MAX_SESSIONS = Math.max(1, Number(process.env.LIVE_SESSIONS) || 2);
 /** A helper that has not answered for this long is ended. */
 const ANSWER_MS = 10_000;
 const HELPER_HEAP_MB = 192;
+/** Text waiting for a helper, in bytes. */
+const DUE_MAX = 64 * 1024 * 1024;
 
 let checked = null;
 /** Whether documents can go live here: { available, error? }. */
@@ -60,7 +62,9 @@ class Session {
     this.ended = false;
     this.engines = new Set(); // process groups of the engines
     this.last = null;
-    this.waiting = new Map();
+    this.due = new Map(); // edits the helper has not been sent, the newest of each file
+    this.sending = false;
+    this.said = false;
     this.dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-live-'));
     const child = fork(path.join(__dirname, 'livedoc.js'), [], {
       execArgv: [`--max-old-space-size=${HELPER_HEAP_MB}`, '--v8-pool-size=1'],
@@ -78,14 +82,17 @@ class Session {
     });
     out.on('error', () => {});
     child.on('message', (m) => {
-      if (m.group) this.engines.add(m.group);
+      if (m.group) {
+        this.engines.add(m.group);
+        if (this.ended) this.kill();
+      } else if (m.took) { this.sending = false; this.pass(); }
+      else if (m.said) this.said = true;
       else if (m.gone) this.engines.delete(m.gone);
       else if (m.alive) this.asked = 0;
-      else if (m.report) { this.waiting.get(m.id)?.(m.report); this.waiting.delete(m.id); }
     });
     child.on('error', () => this.close());
     child.on('close', () => {
-      if (!this.ended && !this.res.destroyed && frames.whole && !this.res.writableEnded) {
+      if (!this.ended && !this.said && !this.res.destroyed && frames.whole && !this.res.writableEnded) {
         const h = Buffer.from(JSON.stringify({ type: 'state', state: 'off', reason: this.last ?? 'Live pages stopped for this document.' }));
         const b = Buffer.alloc(8 + h.length);
         b.writeUInt32BE(h.length, 0);
@@ -99,19 +106,32 @@ class Session {
       if (this.asked && Date.now() - this.asked > ANSWER_MS) { this.last = 'This document is too heavy for live pages.'; child.kill('SIGKILL'); return; }
       if (!this.asked) { this.asked = Date.now(); this.tell({ ask: 1 }); }
     }, 1000);
-    this.tell({ open: { absDir, rootFile, rev, look, dir: this.dir } });
+    this.tell({ open: { absDir, rootFile, rev, look, dir: this.dir, sandbox: sandbox.decided() } });
   }
 
   tell(m) { if (this.child.connected) this.child.send(m, () => {}); }
 
-  edit(rev, file, text) { this.used = Date.now(); this.tell({ edit: { rev, file, text } }); }
+  edit(rev, file, text) {
+    this.used = Date.now();
+    this.due.set(file, { rev, file, text });
+    let sum = 0;
+    for (const e of this.due.values()) sum += e.text.length;
+    if (sum > DUE_MAX) { this.end('This document is too heavy for live pages.'); return; }
+    this.pass();
+  }
+
+  /** One edit is under way at a time: a helper that hangs must not fill this service. */
+  pass() {
+    const [first] = this.due.values();
+    if (!first || this.sending) return;
+    this.due.delete(first.file);
+    this.sending = true;
+    this.tell({ edit: first });
+  }
+
   looks(look) { this.tell({ look }); }
   /** A full typeset has finished. */
   compiled() { this.tell({ compiled: 1 }); }
-
-  report() {
-    return new Promise((resolve) => { const id = this.waiting.size + 1; this.waiting.set(id, resolve); this.tell({ report: 1, id }); setTimeout(resolve, 2000, null).unref(); });
-  }
 
   /** `reason`: told to the reader first. */
   end(reason) {
@@ -120,14 +140,19 @@ class Session {
     this.close();
   }
 
+  /** Its engines would end by themselves only at the next page they finish. */
+  kill() {
+    for (const g of this.engines) { try { process.kill(-g, 'SIGKILL'); } catch { /* gone */ } }
+    this.engines.clear();
+  }
+
   close() {
     if (this.ended) return;
     this.ended = true;
     clearInterval(this.watch);
     if (sessions.get(this.key) === this) sessions.delete(this.key);
     this.child.kill('SIGKILL');
-    // Its engines would end by themselves at the next page they finish.
-    for (const g of this.engines) { try { process.kill(-g, 'SIGKILL'); } catch { /* gone */ } }
+    this.kill();
     fs.rm(this.dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }, () => {});
     this.res.end();
   }
