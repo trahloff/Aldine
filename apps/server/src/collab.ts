@@ -1091,6 +1091,10 @@ const storedMessage = (stored: boolean) => JSON.stringify({ type: 'aldine-stored
 
 /** What a tab sends to hear that all it has sent is stored. A wire format too. */
 const STORED_QUESTION = 'aldine-stored?';
+/** Tells a tab that its question gets an answer, however long that takes: it
+ *  must not take silence for "stored". A wire format too. Not said with several
+ *  nodes: another one can store the document, and this one never answers then. */
+const STORED_ANSWERED = process.env.REDIS_URL ? null : JSON.stringify({ type: 'aldine-stored-answered' });
 type Asker = { sendStateless(payload: string): void };
 const askers = new WeakMap<Y.Doc, Set<Asker>>();
 /** The document as it is now is on the disk. */
@@ -1623,6 +1627,7 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
   },
   // A tab that opens or reconnects during an outage missed the message to all.
   async connected({ documentName, connectionInstance }: { documentName: string; connectionInstance: { sendStateless(payload: string): void } }) {
+    if (STORED_ANSWERED && !isSignalDoc(parseDocName(documentName)?.filePath ?? '')) connectionInstance.sendStateless(STORED_ANSWERED);
     if (failing.get(documentName)?.warned) connectionInstance.sendStateless(storedMessage(false));
   },
   async onStateless({ documentName, document, connection, payload }: { documentName: string; document: Y.Doc; connection: Asker; payload: string }) {

@@ -25,6 +25,7 @@ async function ownServer() {
     child = spawn(process.execPath, ['--import', 'tsx', 'src/index.ts'], { cwd: SERVER, env: { ...env, ...more }, stdio: 'ignore' });
     await expect.poll(() => fetch(`${base}/api/health`).then((r) => r.ok, () => false), { timeout: 60_000 }).toBe(true);
   };
+  const freeze = () => { child.kill('SIGSTOP'); };
   const stop = (signal: 'SIGKILL' | 'SIGTERM') => new Promise<void>((r) => {
     if (child.exitCode !== null || child.signalCode !== null) { r(); return; }
     child.once('exit', () => r());
@@ -33,18 +34,19 @@ async function ownServer() {
   await start();
   const { id } = await (await fetch(`${base}/api/projects`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Dies', files: { 'main.tex': DOC, 'other.tex': 'Other file.\n' } }) })).json() as { id: string };
   return {
-    base, id, start, stop,
+    base, id, start, stop, freeze,
     file: () => fs.readFileSync(path.join(dir, 'data', 'projects', id, 'main.tex'), 'utf8'),
     end: async () => { await stop('SIGKILL'); fs.rmSync(dir, { recursive: true, force: true }); },
   };
 }
 type Server = Awaited<ReturnType<typeof ownServer>>;
 
-async function open(browser: Browser, s: Server) {
+async function open(browser: Browser, s: Server, before: (page: Page) => Promise<void> = async () => {}) {
   const context = await browser.newContext({ storageState: tourSeen(s.base) });
   const page = await context.newPage();
+  await before(page);
   await page.goto(`${s.base}/p/${s.id}`);
-  await expect(page.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true');
+  await expect(page.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true', { timeout: 60_000 }); // a server that has just started
   return page;
 }
 
@@ -54,17 +56,20 @@ async function type(page: Page, text: string) {
   await page.keyboard.type(text);
 }
 
-/** Types, and kills the server once it has the text and before it has stored it. */
-async function typeAndKill(page: Page, s: Server) {
+/** Types, and kills the server once it has the text and before it has stored it.
+ *  `then`: what the person does in between. */
+async function typeAndKill(page: Page, s: Server, then = async () => {}, back = async () => {}) {
   for (let i = 1; ; i++) {
     const word = ` Word${i}.`;
     await type(page, word);
     await expect(page.getByTestId('sync-status')).toHaveAttribute('data-unsynced', 'false');
+    await then();
     await s.stop('SIGKILL');
     if (!s.file().includes(word)) return word;
     expect(i, 'the server stored the text each time before it was killed').toBeLessThan(5);
     await s.start();
     await expect(page.getByTestId('sync-status')).toHaveText('Saved', { timeout: 40_000 });
+    await back();
   }
 }
 
@@ -81,6 +86,7 @@ const times = (text: string, word: string) => text.split(word).length - 1;
 
 test.describe('the server dies before it has stored the last edits', () => {
   test.skip(!!process.env.ALDINE_URL, 'starts and kills servers of its own');
+  test.describe.configure({ timeout: 300_000 }); // several cold starts each
 
   test('the status line says that they may not be saved, closing asks, and they are stored once it is back', async ({ browser }) => {
     const s = await ownServer();
@@ -115,6 +121,85 @@ test.describe('the server dies before it has stored the last edits', () => {
       await expect(page.getByTestId('sync-status')).toHaveText('Saved', { timeout: 40_000 });
       await expect(page.getByTestId('app-dialog')).toHaveCount(0);
       expect(await closeAsks(page)).toBe(false);
+    } finally { await s.end(); }
+  });
+
+  test('a file on a branch left right after typing keeps them too', async ({ browser }) => {
+    const s = await ownServer();
+    try {
+      const send = async (method: string, url: string, body: object) => expect((await fetch(`${s.base}/api/projects/${s.id}/${url}`, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).ok).toBe(true);
+      await send('POST', 'branches', { name: 'draft', from: 'main' });
+      await send('PUT', 'file', { branch: 'draft', path: 'draft-only.tex', content: 'Draft.\n' });
+      const page = await open(browser, s);
+      const to = async (branch: string) => {
+        await page.getByTestId('branch-menu').first().click();
+        await page.getByTestId(`branch-${branch}`).click();
+        // the new branch's files are there: from then on the page closes the documents of the other
+        await expect(page.getByTestId('file-tree').getByText('draft-only.tex', { exact: true })).toHaveCount(branch === 'draft' ? 1 : 0);
+        await expect(page.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true');
+        await expect(page.getByTestId('sync-status')).toHaveText('Saved');
+      };
+      // A co-author who types on: the server stores at 8 s only, where it
+      // stores at once when the last tab leaves a file.
+      const other = await open(browser, s);
+      await other.locator('.cm-line', { hasText: 'First paragraph.' }).click();
+      const word = await typeAndKill(page, s, async () => {
+        let on = true;
+        const typing = (async () => { while (on) await other.keyboard.type('.', { delay: 100 }); })();
+        await to('draft').finally(() => { on = false; });
+        await typing;
+      }, async () => {
+        await expect(other.getByTestId('sync-status')).toHaveText('Saved', { timeout: 40_000 });
+        await to('main');
+      });
+      await other.close();
+      await expect(page.getByTestId('sync-status')).toHaveText('Maybe not saved · reconnecting');
+      expect(await closeAsks(page)).toBe(true);
+      await s.start();
+      await expect.poll(() => times(s.file(), word), { timeout: 60_000 }).toBe(1);
+      await expect(page.getByTestId('sync-status')).toHaveText('Saved', { timeout: 40_000 });
+      await expect(page.getByTestId('app-dialog')).toHaveCount(0);
+      await expect(page.locator('.cm-content')).not.toContainText(word.trim());
+      expect(await closeAsks(page)).toBe(false);
+    } finally { await s.end(); }
+  });
+
+  test('a server that hangs before it dies has not stored them, however long it says nothing', async ({ browser }) => {
+    const s = await ownServer();
+    try {
+      const page = await open(browser, s, (p) => p.clock.install());
+      const status = page.getByTestId('sync-status');
+      const word = await typeAndKill(page, s, async () => {
+        s.freeze();
+        await page.clock.runFor(13_000);
+        if (!s.file().includes('Word')) await expect(status).toHaveAttribute('data-tip', 'Your latest edits are being saved. This takes a few seconds.');
+      });
+      await expect(status).toHaveText('Maybe not saved · reconnecting');
+      expect(await closeAsks(page)).toBe(true);
+      await s.start();
+      await expect(status).toHaveText('Saved', { timeout: 40_000 });
+      expect(times(s.file(), word)).toBe(1);
+    } finally { await s.end(); }
+  });
+
+  test('someone who can only read, and typed none of it, is not asked about what the server lost', async ({ browser }) => {
+    const s = await ownServer();
+    try {
+      const author = await open(browser, s);
+      let refused = 0;
+      const reader = await open(browser, s, async (p) => {
+        p.on('websocket', (ws) => ws.on('framereceived', ({ payload }) => {
+          // the document's name, then message type 8 ("taken?") and 0
+          if (typeof payload !== 'string' && payload[1 + payload[0]] === 8 && payload[2 + payload[0]] === 0) refused++;
+        }));
+      });
+      const word = await typeAndKill(author, s, () => expect(reader.locator('.cm-content')).toContainText('Word'));
+      await expect(reader.locator('.cm-content')).toContainText(word.trim());
+      await author.close();
+      await s.start({ ALDINE_PROTECTED_PROJECTS: s.id });
+      await expect.poll(() => refused, { timeout: 40_000 }).toBeGreaterThan(0);
+      await expect(reader.getByTestId('sync-status')).toHaveAttribute('data-state', 'saved');
+      expect(await closeAsks(reader)).toBe(false);
     } finally { await s.end(); }
   });
 

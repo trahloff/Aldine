@@ -320,6 +320,28 @@ describe('edits the server has in its memory only', () => {
     expect(w.current().pending).toBe(true);
   });
 
+  it('do not count as stored by time alone on a server that says it will answer, until the next connection is to an older one', () => {
+    const { provider, w, win, back, type, label } = setup();
+    const announce = () => provider.emit('stateless', { payload: JSON.stringify({ type: 'aldine-stored-answered' }) });
+    // it can come before the question or after it
+    announce();
+    type('a'); provider.ack();
+    vi.advanceTimersByTime(UNSTORED_HOLD_MS * 5);
+    expect(label().title).toBe('Your latest edits are being saved. This takes a few seconds.');
+    provider.drop();
+    expect(label().text).toBe('Maybe not saved · reconnecting');
+    expect(win.wouldAsk()).toBe(true);
+    back(); announce();
+    vi.advanceTimersByTime(UNSTORED_HOLD_MS * 5);
+    expect(label().text).toBe('Saving…');
+    provider.drop();
+    back(); // rolled back meanwhile
+    vi.advanceTimersByTime(UNSTORED_HOLD_MS);
+    expect(label().text).toBe('Saved');
+    expect(w.current()).toMatchObject({ pending: false, atRisk: false });
+    expect(win.wouldAsk()).toBe(false);
+  });
+
   it('end the alarm with the person who has them, or gave them up', () => {
     const { provider, w, win, stored, type } = setup();
     type('a'); provider.ack(); provider.drop();

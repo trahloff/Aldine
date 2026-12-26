@@ -57,7 +57,7 @@ const made = [];
 const connect = (id, document) => {
   let told;
   const socket = new HocuspocusProviderWebsocket({ url: `${base.replace('http', 'ws')}/collab`, WebSocketPolyfill: WS, delay: 200, minDelay: 100, maxDelay: 500 });
-  const provider = new HocuspocusProvider({ websocketProvider: socket, name: `${id}::main::main.tex`, document, token: 'x', onStateless: ({ payload }) => { told = JSON.parse(payload).stored; } });
+  const provider = new HocuspocusProvider({ websocketProvider: socket, name: `${id}::main::main.tex`, document, token: 'x', onStateless: ({ payload }) => { const m = JSON.parse(payload); if (m.type === 'aldine-stored') told = m.stored; } });
   const t = { provider, told: () => told, close() { provider.destroy(); socket.destroy(); } };
   made.push(t);
   return t;

@@ -224,16 +224,18 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   the edits, whether to download your version or discard it, also for the file
   you are in, and then shows the text the project has. If you put the question
   off, **Edits not saved…** brings it back. If you can edit again before you
-  answer, the edits arrive by themselves, once. The same holds for keys you
-  press while someone takes your edit access away.
+  answer, the edits arrive by themselves, once, also those in a file you have
+  left. The same holds for keys you press while someone takes your edit access
+  away.
 - When the server stops without warning within seconds of your last edit, the
   editor no longer keeps quiet about it. "Saved" was shown although the server
   had the text in memory only, and closing the tab then lost it. While the
   connection is gone and the last edits may not be stored, the line now says
   **Maybe not saved · reconnecting** and closing the tab asks first. Keep the
-  tab open, and the edits are stored once the server is back. The tip on
-  "Saved" says whether your latest edits are still being saved. An ordinary
-  restart of the server saves everything, as before.
+  tab open, and the edits are stored once the server is back, also those in a
+  file or on a branch you have left. The tip on "Saved" says whether your latest
+  edits are still being saved. An ordinary restart of the server saves
+  everything, as before.
 - Text typed without a pause is saved every 8 seconds at the latest. It could
   take more than 9.
 - A file that is deleted and restored within seconds while its edits are not

@@ -59,6 +59,9 @@ export function useUnsentDocs(id: string, paused: boolean, editable: boolean, ot
   const reopenRef = useRef(reopen);
   reopenRef.current = reopen;
   const refusedTries = useRef(new WeakMap<Y.Text, number>());
+  /** How often the rights came back, and what takes back a question about refused edits then. */
+  const granted = useRef(0);
+  const withdraw = useRef<(() => void) | null>(null);
 
   /** Offers one file's text; whether the person took or discarded it. `tried`:
    *  the server may still take it, so a download is a copy and gives nothing up. */
@@ -70,9 +73,12 @@ export function useUnsentDocs(id: string, paused: boolean, editable: boolean, ot
     const mine = unsentTexts().some((d) => d.ytext === ytext);
     const perhaps = perhapsSaved(ytext);
     const unsaved = () => unsavedTexts().some((d) => d.ytext === ytext);
-    // Someone gave the rights back: the edits arrive by themselves.
+    // Someone gave the rights back: the edits arrive by themselves, or may now be sent.
     const arrived = new AbortController();
     const look = setInterval(() => { if (!unsaved()) arrived.abort(); }, GONE_CHECK_MS);
+    // Looked up now: the connection may be gone by the time of the answer.
+    const shown = refusedShownDocs(true).find((d) => d.ytext === ytext);
+    if (shown || waitingDocs().some((d) => d.refused && d.ytext === ytext)) withdraw.current = () => arrived.abort();
     const keep = await dialogs.confirm({
       signal: arrived.signal,
       title: perhaps ? `Your last edits to ${path} may not be saved` : mine ? `Your last edits to ${path} could not be saved` : `The latest edits to ${path} could not be saved`,
@@ -83,22 +89,24 @@ export function useUnsentDocs(id: string, paused: boolean, editable: boolean, ot
       unasked: true,
     });
     clearInterval(look);
-    if (arrived.signal.aborted) { offeredTexts.delete(ytext); return true; }
+    withdraw.current = null;
+    if (arrived.signal.aborted) { offeredTexts.delete(ytext); return !unsaved(); }
     if (keep) download(path.slice(path.lastIndexOf('/') + 1), ytext.toString());
     if (!keep && !discard) { later.current.add(ytext); return false; }
     if (keep && tried) return true;
     // Looked up first: a forgotten text is not among the undelivered ones.
     const doc = undeliveredDocs().find((d) => d.ytext === ytext);
-    const shown = refusedShownDocs().find((d) => d.ytext === ytext);
     forgetUnsent(ytext);
-    doc?.discard();
-    if (shown) { shown.discard(); reopenRef.current(); }
+    if (doc) doc.discard();
+    else if (shown) { shown.discard(); reopenRef.current(); }
     return true;
   }, [dialogs]);
 
-  // The rights are back: what was refused and left for later goes out now.
+  // The rights are back: what was refused goes out now, asked about or left for later.
   useEffect(() => {
     if (!editable) return;
+    granted.current++;
+    withdraw.current?.();
     for (const d of waitingDocs()) if (d.refused) { later.current.delete(d.ytext); offeredTexts.delete(d.ytext); }
     tickRef.current();
   }, [editable]);
@@ -159,6 +167,7 @@ export function useUnsentDocs(id: string, paused: boolean, editable: boolean, ot
       let answered = true;
       for (const d of [...waitingDocs(), ...refusedShownDocs()]) {
         if (later.current.has(d.ytext)) continue;
+        const before = granted.current;
         const why = await problem(d, lists);
         if (!live || givingUp.current) return true;
         if (later.current.has(d.ytext)) continue; // answered to giveUp meanwhile
@@ -168,6 +177,7 @@ export function useUnsentDocs(id: string, paused: boolean, editable: boolean, ot
         if (why === null) { d.deliver(); continue; }
         setStuck(true);
         if (dialogIsOpen()) return true;
+        if (d.refused && granted.current !== before) continue; // the answer is from before
         // Taken after all while the project was asked for.
         if (d.refused && !unsavedTexts().some((x) => x.ytext === d.ytext)) continue;
         await offer(d.name, d.ytext, why);

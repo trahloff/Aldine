@@ -39,11 +39,10 @@ async function benWaiting(browser: Browser, ip: number, leave = true) {
     cuts.push(() => { void ws.close(); void server.close(); });
   });
   const online = async () => { down = false; await ben.ctx.setOffline(false); };
+  const cut = async () => { down = true; await ben.ctx.setOffline(true); for (const c of cuts.splice(0)) c(); };
   await p.goto(`/p/${id}`);
   await expect(p.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true');
-  await ben.ctx.setOffline(true);
-  down = true;
-  for (const cut of cuts.splice(0)) cut();
+  await cut();
   await expect(p.getByTestId('sync-status')).toHaveAttribute('data-state', 'offline');
   await p.locator('.cm-content').click();
   await p.keyboard.type('BEN-OFFLINE ');
@@ -54,7 +53,7 @@ async function benWaiting(browser: Browser, ip: number, leave = true) {
     await ada.ctx.close();
     await ben.ctx.close();
   };
-  return { ada, ben, id, share, main, online, done };
+  return { ada, ben, id, share, main, online, cut, done };
 }
 
 async function signInOver(page: Page, email: string) {
@@ -147,6 +146,8 @@ async function closeAsks(page: Page) {
   await expect.poll(() => asked || page.isClosed()).toBe(true);
   return asked;
 }
+/** Whether closing would ask, for a page that has to stay open. */
+const wouldAsk = (page: Page) => page.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
 const role = (s: Awaited<ReturnType<typeof benWaiting>>, to: string) => s.ada.page.request.put(`/api/projects/${s.id}/collaborators/${encodeURIComponent(s.ben.email)}`, { data: { role: to } });
 const TITLE = 'Your last edits to main.tex could not be saved';
 
@@ -203,6 +204,55 @@ test('edits on screen that are discarded leave it, and never reach the server wh
     await expect.poll(s.main, { timeout: 40_000 }).toBe('BACK First line.\n');
   } finally { await s.done(); }
 });
+
+for (const [answer, ip] of [['Discard', 147], ['Download my version', 149]] as const) {
+  test(`"${answer}" while the connection is down again gives the edits up all the same`, async ({ browser }) => {
+    const s = await benWaiting(browser, ip, false);
+    const p = s.ben.page;
+    try {
+      expect((await role(s, 'review')).ok()).toBeTruthy();
+      await s.online();
+      await expect(p.getByTestId('dialog-title')).toHaveText(TITLE, { timeout: 40_000 });
+      await s.cut();
+      await expect(p.getByTestId('sync-status')).toHaveAttribute('data-state', 'offline');
+      await p.getByRole('button', { name: answer }).click();
+      await expect(p.locator('.cm-content')).not.toContainText('BEN-OFFLINE');
+      await s.online();
+      await expect(p.locator('.cm-content')).toContainText('First line.', { timeout: 40_000 });
+      await expect(p.locator('.cm-content')).not.toContainText('BEN-OFFLINE');
+      await expect(p.getByTestId('sync-status')).toHaveCount(0);
+      expect(await wouldAsk(p)).toBe(false);
+      expect((await role(s, 'edit')).ok()).toBeTruthy();
+      await expect(p.locator('.cm-content')).not.toHaveAttribute('aria-readonly', 'true', { timeout: 40_000 });
+      await p.locator('.cm-content').click();
+      await p.keyboard.press('ControlOrMeta+Home');
+      await p.keyboard.type('BACK ');
+      await expect.poll(s.main, { timeout: 40_000 }).toBe('BACK First line.\n');
+    } finally { await s.done(); }
+  });
+}
+
+for (const [when, ip] of [['while the question is open', 151], ['after it was put off', 153]] as const) {
+  test(`edits in a file left meanwhile arrive once when the rights are given back ${when}`, async ({ browser }) => {
+    const s = await benWaiting(browser, ip);
+    const p = s.ben.page;
+    try {
+      expect((await role(s, 'review')).ok()).toBeTruthy();
+      await s.online();
+      await expect(p.getByTestId('dialog-title')).toHaveText(TITLE, { timeout: 40_000 });
+      // the page knows by then as well
+      await expect(p.locator('.cm-content')).toHaveAttribute('aria-readonly', 'true', { timeout: 40_000 });
+      if (when.startsWith('after')) {
+        await p.keyboard.press('Escape');
+        await expect(p.getByTestId('unsent-edits')).toBeVisible();
+      }
+      expect((await role(s, 'edit')).ok()).toBeTruthy();
+      await expect.poll(s.main, { timeout: 40_000 }).toBe('First line.\nBEN-OFFLINE ');
+      await expect(p.getByTestId('dialog-title')).toHaveCount(0);
+      await expect(p.getByTestId('unsent-edits')).toHaveCount(0);
+    } finally { await s.done(); }
+  });
+}
 
 test('while the project does not answer, refused edits stay on screen as "Not saved", and are offered once it does', async ({ browser }) => {
   const s = await benWaiting(browser, 145, false);

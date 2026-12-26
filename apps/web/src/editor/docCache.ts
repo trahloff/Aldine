@@ -180,7 +180,7 @@ export interface Parkable {
     off(event: string, fn: (...args: any[]) => void): unknown;
   };
   readonly undoManager: { stopCapturing(): void };
-  readonly stored?: Pick<Stored, 'subscribe'>;
+  readonly stored?: Pick<Stored, 'subscribe' | 'pending'>;
   hasUnsent(): boolean;
   refused?(): boolean;
   pause(): void;
@@ -244,14 +244,16 @@ export interface DocCache<D extends Parkable> {
   open(name: string): D;
   /** Keeps a doc its pane let go of, or closes it. */
   park(doc: D): void;
-  /** Closes every kept doc `keep` refuses; one holding edits only when `unsentToo`. */
+  /** Closes every kept doc `keep` refuses; one holding edits, or some the
+   *  server has yet to store, only when `unsentToo`. */
   closeParked(keep: (name: string) => boolean, unsentToo?: boolean): void;
   /** Docs whose edits wait: none connects by itself, as its file may be gone by now. */
   waiting(): WaitingDoc[];
   /** Those, and the ones being delivered. */
   undelivered(): WaitingDoc[];
-  /** Docs on screen whose edits the server refused, by its answer on the connection that is up. */
-  refusedShown(): WaitingDoc[];
+  /** Docs on screen whose edits the server refused, by its answer on the
+   *  connection that is up; `cutOffToo`: or on the last one. */
+  refusedShown(cutOffToo?: boolean): WaitingDoc[];
   /** The person deleted this file or folder knowing that the latest edits go
    *  with it: its docs close, edits and all, one on screen as soon as its pane lets go. */
   abandon(name: string): void;
@@ -292,8 +294,12 @@ export function createDocCache<D extends Parkable>(connect: (name: string) => D,
     spots.flush();
     doc.destroy();
   };
+  const cut = ({ provider }: D) => !provider.isSynced || provider.status !== 'connected';
+  /** Closing it would forget edits, or that the server has yet to store them.
+   *  One the server cut off is not waited for: it stores what it has. */
+  const needed = (doc: D) => doc.hasUnsent() || (!!doc.stored?.pending() && !cut(doc));
   const trim = (n: number) => {
-    for (const { doc } of parked.slice(n).reverse()) if (!doc.hasUnsent()) drop(doc);
+    for (const { doc } of parked.slice(n).reverse()) if (!needed(doc)) drop(doc);
   };
 
   const deliverable = (p: Parked): WaitingDoc => ({
@@ -345,8 +351,7 @@ export function createDocCache<D extends Parkable>(connect: (name: string) => D,
       if (abandoned.has(doc)) { doc.destroy(); return; }
       // A doc still loading or cut off is opened afresh next time, unless it
       // holds edits: those exist nowhere else until the server has them.
-      const cut = () => !provider.isSynced || provider.status !== 'connected';
-      if (cut() && !doc.hasUnsent()) { doc.destroy(); return; }
+      if (cut(doc) && !doc.hasUnsent()) { doc.destroy(); return; }
       // Collaborators see this tab only in the file its pane has open. The
       // state is emptied, not removed: the server echoes its 15 s renewals,
       // and a socket that hears nothing for 30 s closes, taking the doc along.
@@ -367,10 +372,10 @@ export function createDocCache<D extends Parkable>(connect: (name: string) => D,
       let settle: ReturnType<typeof setTimeout> | null = null;
       const onCount = () => {
         if (settle) { clearTimeout(settle); settle = null; }
-        if (doc.hasUnsent()) return;
+        if (needed(doc)) return;
         settle = setTimeout(() => {
           p.state = 'kept';
-          if (cut() || p.leaving) drop(doc); else trim(max);
+          if (cut(doc) || p.leaving) drop(doc); else trim(max);
         }, SENT_GRACE_MS);
       };
       const p: Parked = {
@@ -397,18 +402,18 @@ export function createDocCache<D extends Parkable>(connect: (name: string) => D,
       provider.on('refused', onRefused);
       if (doc.hasUnsent()) provider.on('unsyncedChanges', onCount);
       parked.unshift(p);
-      if (doc.refused?.()) onRefused(); else if (cut()) wait();
+      if (doc.refused?.()) onRefused(); else if (cut(doc)) wait();
       trim(max + 1);
     },
     closeParked(keep, unsentToo = false) {
       for (const p of [...parked]) {
         p.leaving = !keep(p.doc.name);
-        if (p.leaving && (unsentToo || !p.doc.hasUnsent())) drop(p.doc);
+        if (p.leaving && (unsentToo || !needed(p.doc))) drop(p.doc);
       }
     },
     waiting: () => parked.filter((p) => p.state === 'waiting' && p.doc.hasUnsent()).map(deliverable),
     undelivered: () => parked.filter((p) => p.state !== 'kept' && p.doc.hasUnsent()).map(deliverable),
-    refusedShown: () => [...onScreen.values()].filter((doc) => doc.refused?.() && doc.provider.isSynced).map((doc) => ({
+    refusedShown: (cutOffToo = false) => [...onScreen.values()].filter((doc) => doc.refused?.() && (cutOffToo || doc.provider.isSynced)).map((doc) => ({
       get name() { return doc.name; },
       ytext: doc.ytext,
       refused: true,

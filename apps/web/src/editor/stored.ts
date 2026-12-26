@@ -39,7 +39,8 @@ export const STORED_QUESTION = JSON.stringify({ type: 'aldine-stored?' });
 
 /** How long a server that has said nothing on this connection may leave the
  *  question open before the document counts as stored: an older one never
- *  answers. The others store within 8 s, and speak up after a second failed
+ *  answers. One that says it will (readAnswers) is waited for: silent, it
+ *  hangs. The others store within 8 s, and speak up after a second failed
  *  try, 2 s later. */
 export const UNSTORED_HOLD_MS = 11_000;
 
@@ -60,6 +61,12 @@ export function readStored(payload: unknown): boolean | null {
   } catch { return null; }
 }
 
+/** Whether a stateless message says that the question gets an answer. A wire
+ *  format (server: collab.ts, STORED_ANSWERED). */
+export function readAnswers(payload: unknown): boolean {
+  try { return (JSON.parse(String(payload)) as { type?: unknown } | null)?.type === 'aldine-stored-answered'; } catch { return false; }
+}
+
 const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
 /** Create it after the provider, so the provider has counted an edit by the time this sees it. */
@@ -73,6 +80,8 @@ export function watchStored(provider: StoredProvider, ydoc: DocLike): Stored {
   let before: number | null = null;
   /** This connection has said something. */
   let heard = false;
+  /** The server of this connection answers the question for certain. */
+  let answers = false;
   /** The last edit the open question is about; null: none is open. */
   let asked: number | null = null;
   let hold: ReturnType<typeof setTimeout> | undefined;
@@ -91,14 +100,12 @@ export function watchStored(provider: StoredProvider, ydoc: DocLike): Stored {
   // Nothing of someone who can only read waits to be saved.
   const reader = () => provider.authorizedScope === 'readonly';
   const answered = () => { storedTo = Math.max(storedTo, asked ?? 0); asked = null; };
+  const wait = () => { clearTimeout(hold); if (!answers) hold = setTimeout(silent, UNSTORED_HOLD_MS); };
   // Only once the server has confirmed what this tab sent it: the answer is about that text.
   const ask = () => {
     if (asked !== null || !(pending() || (unstored && !heard)) || !provider.isSynced || provider.unsyncedChanges > 0) return;
     asked = edits;
-    if (!heard) {
-      clearTimeout(hold);
-      hold = setTimeout(silent, UNSTORED_HOLD_MS);
-    }
+    if (!heard) wait();
     provider.sendStateless(STORED_QUESTION);
   };
   const silent = () => {
@@ -109,6 +116,7 @@ export function watchStored(provider: StoredProvider, ydoc: DocLike): Stored {
     ask();
   };
   const onStateless = ({ payload }: { payload: unknown }) => {
+    if (readAnswers(payload)) { answers = true; clearTimeout(hold); return; }
     const stored = readStored(payload);
     if (stored === null) return;
     heard = true;
@@ -119,10 +127,10 @@ export function watchStored(provider: StoredProvider, ydoc: DocLike): Stored {
     ask();
   };
   const anew = () => { heard = false; asked = null; clearTimeout(hold); };
-  const onAuthed = () => { anew(); if (reader()) { unstored = false; changed(); } };
+  const onAuthed = () => { answers = false; anew(); if (reader()) { unstored = false; changed(); } };
   const onSynced = () => {
     if (!provider.isSynced) { anew(); return; }
-    if (!heard && unstored) { clearTimeout(hold); hold = setTimeout(silent, UNSTORED_HOLD_MS); }
+    if (!heard && unstored) wait();
     ask();
   };
   const onStatus = ({ status }: { status: string }) => {
@@ -132,6 +140,7 @@ export function watchStored(provider: StoredProvider, ydoc: DocLike): Stored {
     changed();
   };
   const onClose = ({ event }: { event?: { code?: number } }) => {
+    answers = false;
     anew();
     if (before !== null && SERVER_LIVES.has(event?.code ?? 0)) riskTo = before;
     before = null;

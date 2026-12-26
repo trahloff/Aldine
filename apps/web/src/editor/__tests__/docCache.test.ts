@@ -127,7 +127,7 @@ describe('the docs kept for files left earlier', () => {
       const { cache, doc } = setup();
       const a = cache.open('a') as Fake;
       let told = () => {};
-      Object.assign(a, { stored: { subscribe: (fn: () => void) => { told = fn; return () => { told = () => {}; }; } } });
+      Object.assign(a, { stored: { pending: () => false, subscribe: (fn: () => void) => { told = fn; return () => { told = () => {}; }; } } });
       const b = visit(cache, ['b'], a);
       a.unsent = true; told(); // the save failed after the switch
       const last = visit(cache, ['c', 'd', 'e', 'f', 'g', 'h'], b);
@@ -136,6 +136,58 @@ describe('the docs kept for files left earlier', () => {
       vi.advanceTimersByTime(SENT_GRACE_MS + 1);
       expect(doc('a').destroyed).toBe(true);
       expect(last.destroyed).toBe(false);
+    } finally { vi.useRealTimers(); }
+  });
+
+  const storing = (d: Fake) => {
+    const s = { pending: true, told: () => {} };
+    Object.assign(d, { stored: { pending: () => s.pending, subscribe: (fn: () => void) => { s.told = fn; return () => { s.told = () => {}; }; } } });
+    return s;
+  };
+
+  it('are kept until the server has stored their last edits, past five files and on another branch, then closed', () => {
+    vi.useFakeTimers();
+    try {
+      const { cache } = setup(1);
+      const [a, b] = ['p::main::a', 'p::main::b'].map((n) => cache.open(n) as Fake);
+      const [sa, sb] = [a, b].map(storing);
+      cache.park(a);
+      cache.park(b);
+      cache.park(cache.open('p::main::c') as Fake);
+      expect([a.destroyed, b.destroyed]).toEqual([false, false]);
+      cache.closeParked((name) => name.startsWith('p::draft::'));
+      expect([a.destroyed, b.destroyed]).toEqual([false, false]);
+      expect(cache.parkedNames()).toEqual(['p::main::b', 'p::main::a']);
+      for (const s of [sa, sb]) { s.pending = false; s.told(); }
+      vi.advanceTimersByTime(SENT_GRACE_MS);
+      expect([a.destroyed, b.destroyed]).toEqual([true, true]);
+      expect(a.listening() + b.listening()).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('are not kept for that once a running server cut them off, and close with the page', () => {
+    vi.useFakeTimers();
+    try {
+      const { cache } = setup();
+      const [a, b] = ['p::gone::a', 'p::main::b'].map((n) => cache.open(n) as Fake);
+      const s = storing(a);
+      storing(b);
+      cache.park(a);
+      cache.park(b);
+      cache.closeParked((name) => name.startsWith('p::main::'));
+      expect(a.destroyed).toBe(false);
+      // its branch is deleted: at risk at first, then the close code says that the server lives
+      a.provider.isSynced = false;
+      a.provider.status = 'disconnected';
+      a.unsent = true;
+      a.emit('status', { status: 'disconnected' });
+      a.unsent = false;
+      s.told();
+      expect(cache.waiting()).toEqual([]); // nothing to ask about
+      vi.advanceTimersByTime(SENT_GRACE_MS);
+      expect(a.destroyed).toBe(true);
+      cache.closeParked(() => false, true);
+      expect(b.destroyed).toBe(true);
     } finally { vi.useRealTimers(); }
   });
 
@@ -254,6 +306,7 @@ describe('the docs kept for files left earlier', () => {
     expect(cache.refusedShown()).toMatchObject([{ name: 'a', refused: true }]);
     a.provider.isSynced = false; // the next connection may bring another answer
     expect(cache.refusedShown()).toEqual([]);
+    expect(cache.refusedShown(true)).toMatchObject([{ name: 'a' }]); // but it can be given up
     a.provider.isSynced = true;
     cache.refusedShown()[0].discard();
     expect(a.paused).toBe(1);
