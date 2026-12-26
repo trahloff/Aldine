@@ -254,6 +254,37 @@ for (const [when, ip] of [['while the question is open', 151], ['after it was pu
   });
 }
 
+test('rights taken and given back again and again: the edits in a file left meanwhile arrive every time', async ({ browser }) => {
+  const s = await benWaiting(browser, 155);
+  const p = s.ben.page;
+  const file = (name: string) => p.getByTestId('file-tree').getByText(name, { exact: true });
+  try {
+    let text = 'First line.\nBEN-OFFLINE ';
+    for (let round = 1; round <= 4; round++) {
+      if (round > 1) {
+        await file('main.tex').click();
+        await expect(p.locator('.cm-content')).toContainText('BEN-OFFLINE');
+        await expect(p.locator('.cm-content')).not.toHaveAttribute('aria-readonly', 'true');
+        await s.cut();
+        await expect(p.getByTestId('sync-status')).toHaveAttribute('data-state', 'offline');
+        await p.locator('.cm-content').click();
+        await p.keyboard.press('ControlOrMeta+End');
+        await p.keyboard.type(`R${round} `);
+        text += `R${round} `;
+        await file('second.tex').click();
+      }
+      expect((await role(s, 'review')).ok()).toBeTruthy();
+      await s.online();
+      await expect(p.getByTestId('dialog-title')).toHaveText(TITLE, { timeout: 40_000 });
+      await expect(p.locator('.cm-content')).toHaveAttribute('aria-readonly', 'true', { timeout: 40_000 });
+      expect((await role(s, 'edit')).ok()).toBeTruthy();
+      await expect.poll(s.main, { timeout: 40_000 }).toBe(text);
+      await expect(p.getByTestId('dialog-title')).toHaveCount(0);
+      await expect(p.getByTestId('unsent-edits')).toHaveCount(0);
+    }
+  } finally { await s.done(); }
+});
+
 test('while the project does not answer, refused edits stay on screen as "Not saved", and are offered once it does', async ({ browser }) => {
   const s = await benWaiting(browser, 145, false);
   const p = s.ben.page;

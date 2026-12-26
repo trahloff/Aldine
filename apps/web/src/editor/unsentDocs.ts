@@ -106,6 +106,7 @@ export function useUnsentDocs(id: string, paused: boolean, editable: boolean, ot
   useEffect(() => {
     if (!editable) return;
     granted.current++;
+    refusedTries.current = new WeakMap(); // counted under the old rights
     withdraw.current?.();
     for (const d of waitingDocs()) if (d.refused) { later.current.delete(d.ytext); offeredTexts.delete(d.ytext); }
     tickRef.current();
