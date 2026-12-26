@@ -263,7 +263,7 @@ function codesOf(objects, n) {
   let builtIn = null;
   for (const { head, stream } of objects.values()) {
     const set = /\/CharSet\s*\(([^)]*)\)/.exec(head);
-    if (set) for (const g of set[1].split('/')) if (g) names.add(g);
+    if (set) for (const g of set[1].split(/[\s/]+/)) if (g) names.add(g);
     if (stream && /\/Length1\b/.test(head)) {
       const program = inflate({ head }, stream);
       const e = program.indexOf('eexec');

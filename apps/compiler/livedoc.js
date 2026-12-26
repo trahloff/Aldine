@@ -32,7 +32,7 @@ const MAX_MB = Math.max(64, Number(process.env.LIVE_MEMORY_MB) || 350);
 /** The rest of the document is typeset once nobody has typed for this long. */
 const REST_AFTER_MS = 350;
 /** A newer edit waits this long at most for the page of the one before, or on a page that is slow to make a little longer than its last time. */
-const PAGE_WAIT_MS = 200;
+const PAGE_WAIT_MS = 400;
 const PAGE_WAIT_MAX_MS = 1500;
 /** How far after an edit the pages on screen are still made at once. */
 const AHEAD_PAGES = 60;
@@ -269,7 +269,7 @@ class Engine {
 
   newRun(id, from, parent, extra = {}) {
     const file = path.join(this.dir, `r.${id}`, flat(`${this.s.base}.${ENGINES[this.s.engineName].out}`));
-    const run = { id, pid: 0, ships: 0, start: 0, done: false, held: false, dead: false, loaded: [], part: this.part(file, from, parent), log: path.join(this.dir, `r.${id}`, flat(`${this.s.base}.log`)), logFrom: 0, rev: this.s.rev, asked: performance.now(), first: true, got: 0, ...extra };
+    const run = { id, pid: 0, ships: 0, start: 0, done: false, held: false, dead: false, loaded: [], part: this.part(file, from, parent), log: path.join(this.dir, `r.${id}`, flat(`${this.s.base}.log`)), logFrom: 0, rev: this.s.rev, asked: performance.now(), first: true, got: 0, owed: new Set(), ...extra };
     this.runs.set(id, run);
     if (!extra.warm) this.cur = run;
     return run;
@@ -329,6 +329,7 @@ class Engine {
       run.woke = performance.now();
     } else if (a[0] === 'ship') {
       run.ships = Number(a[2]);
+      if (a[4] === '1') run.owed.add(run.ships);
       if (!run.pid) run.shipped = true;
       run.lastShip = performance.now();
     } else if (a[0] === 'part') {
@@ -343,6 +344,7 @@ class Engine {
       run.held = true;
       this.calm = true;
       this.rest();
+      if (!run.owed.size) this.ready();
     } else if (a[0] === 'end') return this.onEnd(run);
     return undefined;
   }
@@ -357,8 +359,8 @@ class Engine {
     while (i > 0 && this.chain[i - 1].progress > copy.progress) i--;
     this.chain.splice(i, 0, copy);
     if (run.warm) {
-      this.end(run);
-      if (this.after) this.goAfter();
+      this.thin(undefined, copy);
+      this.arrived(run);
       return;
     }
     this.thin();
@@ -374,10 +376,11 @@ class Engine {
   }
 
   /** Too many copies: end the ones that lie closest together, never the first or the two latest. */
-  thin(max = this.copies ?? MAX_COPIES) {
+  thin(max = this.copies ?? MAX_COPIES, keep = null) {
     while (this.chain.length > max) {
       let best = -1, least = Infinity;
       for (let i = 1; i < this.chain.length - 2; i++) {
+        if (this.chain[i] === keep) continue;
         const gap = this.chain[i + 1].cpu - this.chain[i - 1].cpu;
         if (gap < least) { least = gap; best = i; }
       }
@@ -428,8 +431,17 @@ class Engine {
     }
     this.after = { hold: 2, finish: 1, pos: lineStart, abs, asked: performance.now() };
     if (!coming) this.goAfter();
-    else this.afterTimer = setTimeout(() => this.guard(() => this.goAfter()), COMING_MAX_MS);
+    else this.afterTimer = setTimeout(() => this.guard(() => {
+      for (const r of this.runs.values()) if (r.warm && !r.dead) this.end(r);
+      this.goAfter();
+    }), COMING_MAX_MS);
     this.sweep();
+  }
+
+  /** `run` was to leave a copy at the cursor: it did, or it never will. */
+  arrived(run) {
+    this.end(run);
+    if (this.after) this.goAfter();
   }
 
   goAfter() {
@@ -506,7 +518,7 @@ class Engine {
       part.close();
       fs.rm(path.join(folder, `p.${page}`), () => {}); fs.rm(path.join(folder, `l.${page}`), () => {});
       if (made.pdf) this.deliver(run, meta, made.pdf);
-      else this.ready();
+      this.paid(run, page);
       return;
     }
     // A letter or a font the finished document did not have: the engine writes its fonts now.
@@ -543,19 +555,30 @@ class Engine {
       }
     }
     w.part.close();
+    if (!run.dead) this.paid(run, page);
     for (const k of ['p', 'l']) fs.rm(path.join(this.dir, `r.${run.id}`, `${k}.${page}`), () => {});
   }
 
   deliver(run, meta, pdf) {
     this.broken.set(meta.page, { run: run.id, errors: meta.errors, message: meta.message });
     const now = performance.now();
-    this.s.page(this, run, { ...meta, ms: { wake: round((run.woke ?? now) - run.asked), ship: round((run.lastShip ?? now) - run.asked), page: round(now - run.asked) } }, pdf);
-    if (this.s.look?.[0] > meta.page && this.ahead(run, meta.page)) return; // the page on screen comes yet
-    if (!run.got++) this.took = now - run.asked;
+    const news = this.s.page(this, run, { ...meta, ms: { wake: round((run.woke ?? now) - run.asked), ship: round((run.lastShip ?? now) - run.asked), page: round(now - run.asked) } }, pdf);
+    if (news) run.news = true;
+  }
+
+  /**
+   * `page` is out, or will not be. The next edit has its turn once this one shows: not while a page before
+   * waits for its fonts, nor after the page that ended right before the edited line and is as it was.
+   */
+  paid(run, page) {
+    run.owed.delete(page);
+    if (run.owed.size || !(run.news || run.held)) return;
+    if (this.s.look?.[0] > page && this.ahead(run, page)) return; // the page on screen comes yet
+    if (!run.got++) this.took = performance.now() - run.asked;
     this.ready();
   }
 
-  /** The page of the edit in hand is out: take the next edit. */
+  /** Take the next edit. */
   ready() {
     if (!this.busy) return;
     this.busy = false;
@@ -578,7 +601,16 @@ class Engine {
     this.apply(file, before, text);
     if (!this.cur || this.cur.dead || this.cur.done) return;
     this.busy = true;
-    this.busyTimer = setTimeout(() => this.guard(() => this.ready()), Math.min(PAGE_WAIT_MAX_MS, Math.max(PAGE_WAIT_MS, 1.5 * (this.took ?? 0))));
+    const wait = Math.min(PAGE_WAIT_MAX_MS, Math.max(PAGE_WAIT_MS, 1.5 * (this.took ?? 0)));
+    const since = performance.now();
+    const look = () => this.guard(() => {
+      const waited = performance.now() - since;
+      // A page that is typeset is on its way: ended now, it would never come while someone types.
+      if (waited < PAGE_WAIT_MAX_MS && this.cur && !this.cur.dead && this.cur.ships > this.cur.start) { this.busyTimer = setTimeout(look, 20); return; }
+      if (this.next) this.took = waited;
+      this.ready();
+    });
+    this.busyTimer = setTimeout(look, wait);
   }
 
   apply(file, before, text) {
@@ -602,7 +634,6 @@ class Engine {
       if (this.ended) return;
       this.tell(run.id, run.pid, 'g');
     }), REST_AFTER_MS);
-    this.ready();
   }
 
   /** Take the fonts out of a finished document. */
@@ -617,7 +648,8 @@ class Engine {
     if (!run.dead && !run.warm) this.unended = 0;
     run.done = true;
     if (!run.dead) this.calm = true;
-    if (run.dead || run.warm) return;
+    if (run.warm && !run.dead) this.arrived(run);
+    if (run.dead) return;
     run.part.scan();
     this.learn(run);
     this.tail = run.part;
@@ -712,8 +744,9 @@ class XeEngine extends Engine {
       if (at) this.make(cut(at), (hash, pdf) => {
         if (run.dead) return;
         if (pdf) this.deliver(run, { ...meta, hash }, pdf);
-        else this.ready();
+        this.paid(run, page);
       }, true);
+      else this.paid(run, page);
     }
     for (const k of ['p', 'l']) fs.rm(path.join(this.dir, `r.${run.id}`, `${k}.${page}`), () => {});
   }
@@ -825,8 +858,9 @@ class Session {
   }
 
   page(engine, run, meta, pdf) {
-    if (engine !== this.engine || !this.unsent(meta.page, meta)) return;
+    if (engine !== this.engine || !this.unsent(meta.page, meta)) return false;
     this.send({ type: 'page', rev: run.rev, ...meta }, pdf);
+    return true;
   }
 
   /** Whether the reader has another page `n`, or other errors for it; notes it as sent. */

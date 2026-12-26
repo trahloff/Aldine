@@ -157,6 +157,18 @@ try {
   await edit('main.tex', (t) => t.replace('\\textbf{Paragraph 5 of Gamma', 'Paragraph 5 of Gamma'));
   eq(frames.findLast((f) => f.type === 'settled').pages, pages, 'every page is there after a brace was open for a moment');
 
+  // The caret goes from place to place before the first key: each place starts from the copy the one before left.
+  const at = (w) => Buffer.from(texts['main.tex']).indexOf(w);
+  for (const w of ['Paragraph 12 of Alpha', 'Paragraph 30 of Alpha', 'Paragraph 8 of Gamma', 'Paragraph 20 of Gamma', 'Paragraph 33 of Gamma']) {
+    await post('/live/look', { file: 'main.tex', at: at(w) });
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  const pressed = Date.now();
+  got = await edit('main.tex', (t) => t.replace('Paragraph 33 of Gamma', 'Paragraph 33 of Gamma, Xylophon'));
+  check(shows(got, 'Xylophon'), 'a key after the caret has moved about shows');
+  check(Date.now() - pressed < 4000, `and waits for no copy that never comes: ${Date.now() - pressed} ms`);
+  await edit('main.tex', (t) => t.replace(', Xylophon', ''));
+
   // Faster than pages can come: only the newest text counts.
   for (const w of ['F', 'Fi', 'Fin', 'Fine', 'Finer']) { rev++; texts['main.tex'] = texts['main.tex'].replace(/Paragraph 40 of Alpha\S*/, `Paragraph 40 of Alpha${w}.`); await post('/live/edit', { rev, file: 'main.tex', text: texts['main.tex'] }); given['main.tex'] = Buffer.from(texts['main.tex']); }
   await until('the last of a burst', (f) => f.type === 'settled' && f.rev === rev);

@@ -307,14 +307,15 @@ static void serving(void) {
 }
 
 static void reached(void);
-static void snapshot(void) {
+/* 1 for the process that goes on, 0 for a copy of it that was woken and has its own orders. */
+static int snapshot(void) {
   char id[64], line[PATH_MAX + 256], made[PATH_MAX];
   double c = cpu();
   snprintf(id, sizeof id, "%s-%d", run, ++snaps);
   remember(); positions(id);
   hold();
   pid_t p = copy();
-  if (p) { unhold(); lastsnap = cpu(); return; }
+  if (p) { unhold(); lastsnap = cpu(); return 1; }
   event("snap %s %d %d %.1f %d", id, getpid(), ships, c, nfonts); /* said by the copy: its run may be killed at any moment */
   for (;;) {
     command(id, line, sizeof line);
@@ -336,16 +337,15 @@ static void snapshot(void) {
     lastsnap = cpu();
     event("run %s %d %ld %ld %.2f", run, getpid(), (long)pdfoff, (long)logoff, now(CLOCK_MONOTONIC) - t);
     for (int i = 0; i < nfiles; i++) if (files[i].f && files[i].pos == atpos && !strcmp(files[i].path, atpath)) { nap = 0; reached(); break; }
-    return;
+    return 0;
   }
 }
 
 static void reached(void) {
-  int only = finish < 0;
   atpos = -1;
   if (holdat) holdat += ships;
-  if (nap) snapshot();
-  if (only && finish < 0) _exit(0);
+  if (nap && !snapshot()) return;
+  if (finish < 0) { event("end %s", run); _exit(0); }
 }
 
 static void line(struct file *x) {
@@ -426,9 +426,10 @@ size_t fwrite(const void *p, size_t n, size_t k, FILE *f) {
 static void shipped(void) {
   char line[64];
   ships++;
-  event("ship %s %d %.1f", run, ships, cpu());
-  if (atpos >= 0) return; /* nothing of the edit is on this page */
-  if (finish > 0 && holdat && ships >= finishat) {
+  int show = atpos < 0 && finish > 0 && holdat && ships >= finishat; /* else nothing of the edit is on this page, or nobody looks at it */
+  event("ship %s %d %.1f %d", run, ships, cpu(), show);
+  if (atpos >= 0) return;
+  if (show) {
     remember();
     if (!copy()) { finishing = 1; reopen(0); raise(SIGINT); return; }
   }
