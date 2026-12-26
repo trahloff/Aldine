@@ -2786,10 +2786,13 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     // manual commits it waits for the person's commit like any other edit.
     const manual = await store.readMeta(req.params.id).then((m) => m.manualCommits === true, () => false);
     const own = existed && !!norm && !manual;
-    const remove = () => {
-      // prevent resurrection via pending store
+    // prevent resurrection via pending store
+    const evict = () => {
       if (wasDir && norm) evictTree(req.params.id, branch, norm, listed);
       else evictDoc(req.params.id, branch, rel);
+    };
+    const remove = () => {
+      evict();
       store.deleteFile(req.params.id, branch, rel);
       if (existed && norm) noteMoved(req.params.id, { branch, from: norm, to: null, ...(wasDir ? { dir: true } : {}), ...movedBy(req, req.query.author) });
     };
@@ -2808,12 +2811,16 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const sign = () => { if (existed && norm) signNextSave(req, branch, wasDir ? listed.filter((p) => p.startsWith(`${norm}/`)) : [norm]); };
     let commit: string | null = null;
     let undo: string | null = null;
+    const contents = () => (wasDir ? listed.filter((p) => p.startsWith(`${norm}/`) && !store.isDirectory(req.params.id, branch, p)) : [norm!])
+      .filter((p) => store.fileExists(req.params.id, branch, p))
+      .map((p) => ({ path: p, before: store.readFile(req.params.id, branch, p), after: null }));
+    let image: ReturnType<typeof contents> = [];
     if (existed && norm && manual) {
       // No commit to revert: what the files held is kept for the undo instead.
       const lacking = flush();
       if (lacking && asksFirst) return noUndo(lacking);
-      const files = wasDir ? listed.filter((p) => p.startsWith(`${norm}/`) && !store.isDirectory(req.params.id, branch, p)) : [norm];
-      undo = await saveImage(req.params.id, branch, files.map((p) => ({ path: p, before: store.readFile(req.params.id, branch, p), after: null }))).catch(() => null);
+      image = contents();
+      undo = await saveImage(req.params.id, branch, image).catch(() => null);
     }
     if (undoable && existed && norm) {
       const canUndo = manual ? undo !== null : !(await gitops.isIgnored(req.params.id, branch, norm).catch(() => true));
@@ -2824,8 +2831,12 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const lacking = flush();
       if (lacking && asksFirst) return noUndo(lacking);
       await gitops.withRepoLock(req.params.id, async () => {
-        // What the files held a moment ago is committed first, so the undo
-        // brings back their latest text, not the last autosave's.
+        // What the files hold is committed first, so the undo brings back their
+        // latest text, not the last autosave's. Their documents close before
+        // that: a word typed during the commit would be in the document only,
+        // and the undo would take it out of every tab that has it.
+        flush();
+        evict();
         await gitops.checkpointPathsHeld(req.params.id, branch, wasDir ? listed.filter((p) => p.startsWith(`${norm}/`)) : [norm!]).catch(() => {});
         remove();
         const r = await gitops.commitRemovalHeld(req.params.id, branch, norm!, `Delete ${wasDir ? `folder ${norm}` : norm}`, commitAuthor(req, req.query.author)).catch(() => null);
@@ -2833,7 +2844,14 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         else sign();
       });
     } else {
-      await betweenRewrites(req.params.id, () => { remove(); sign(); });
+      let latest = image;
+      await betweenRewrites(req.params.id, () => {
+        if (undo) { flush(); latest = contents(); }
+        remove();
+        sign();
+      });
+      // typed since the image was made
+      if (latest.some((f, i) => f.path !== image[i]?.path || !f.before.equals(image[i].before))) undo = await saveImage(req.params.id, branch, latest).catch(() => undo);
     }
     // a directory delete removes every child, which a single path mark would miss
     if (wasDir) markTreeChanged(req.params.id, branch);

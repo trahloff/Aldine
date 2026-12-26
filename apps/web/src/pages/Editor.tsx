@@ -2482,6 +2482,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     const open = activeFileRef.current;
     const back = goneRef.current;
     if (back && f.some((e) => e.path === back.path)) {
+      goneRef.current = null; // the next listing can come before this is drawn
       setDeletedFile(null);
       shownDoc(`${id}::${branch}::${back.path}`)?.resume();
     }
