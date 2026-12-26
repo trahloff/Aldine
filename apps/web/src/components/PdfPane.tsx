@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, forwardRef, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { matchesChord, useShortcutLabel, type Chord } from '../util/shortcuts';
-import { pagesAt, pagesOnScreen, scrollTopForPage, scrollToSpot, spotAt, type PageSpot, type PdfPagesStore } from '../util/pdfPages';
+import { pagesAt, pagesInView, pagesOnScreen, scrollTopForPage, scrollToSpot, spotAt, type PageSpot, type PdfPagesStore } from '../util/pdfPages';
 import { cMapUrl, pdfjs } from '../util/pdfjs';
 import { linkText, pageLinks, rectToBox, resolveDest, toPage, type DestTarget, type PageBox } from '../util/pdfLinks';
 import { findCount, findMatches, findPattern, pageText, type Match, type PageText } from '../util/pdfFind';
@@ -8,11 +8,14 @@ import { bindSelection, markHits, linesOf, passageOf, unbindSelection, type Text
 import type { Passage } from '../util/pdfPassage';
 import { clampZoom, PDF_ZOOM_RANGE, PDF_ZOOM_STEPS, wheelZoom } from '../util/filePreview';
 import { usePdfFrame } from '../pdfFrame';
+import { LiveBook, type LiveFrame } from '../live/pages';
+import { livePage, liveWorker, type LivePage } from '../live/pdfPage';
+import type { DrawParts, LiveClient } from '../live/client';
 import { outputFileName } from '../util/outputFiles';
 import PdfFindBar from './PdfFindBar';
 import PdfOutline, { type PdfOutlineItem } from './PdfOutline';
 import { IconFile, IconFileAlert } from './Icons';
-import type { PageViewport, PDFDocumentProxy, RenderTask, TextLayer } from 'pdfjs-dist';
+import type { PageViewport, PDFDocumentProxy, PDFPageProxy, RenderTask, TextLayer } from 'pdfjs-dist';
 import type { TextContent, TextItem } from 'pdfjs-dist/types/src/display/api';
 
 export interface PdfPaneHandle {
@@ -111,6 +114,10 @@ interface Props {
   closeOutlineOnNavigate?: boolean;
   onOutlineClose?(): void;
   onOutlineAvailable?(available: boolean): void;
+  /** Draws the page being edited ahead of the typeset (live/). */
+  live?: LiveClient | null;
+  /** The revision of the text pdfUrl was typeset from: live pages past it stay over the new PDF. */
+  liveRev?: number;
 }
 
 /** A laid-out page: its canvas, CSS pixels per PDF point, and its viewport
@@ -177,6 +184,8 @@ type LoadedPdf = {
   views: PageViewport[];
   texts: Map<number, Promise<TextContent>>;
   find?: Promise<FindPage[]>;
+  /** The revision of the text it holds; -1 when nobody knows. */
+  rev: number;
 };
 
 /** A page as Find reads it: its folded text, and its text items for where a
@@ -233,11 +242,17 @@ const PREV_KEYS: Chord = { mod: true, shift: true, alt: false, key: 'g' };
  *  the padding and banner the prediction leaves out. */
 const DRAW_MARGIN = 40;
 
+/** How long nothing may arrive before live pages out of view and the text under live pages are drawn. */
+const LIVE_REST_MS = 400;
+/** A replaced live page may still be drawn from by a layout that is just being built. */
+const LIVE_KEEP_MS = 2000;
+
 /** One layout of a document's pages at one size, built off screen: it draws
  *  the pages that will be on screen first, replaces the shown layout, and then
  *  draws pages as they come near the view. */
 interface Layout {
   pdf: PDFDocumentProxy;
+  doc: LoadedPdf;
   /** The zoom it was laid out at. */
   zoom: number;
   info: PageInfo[];
@@ -250,6 +265,15 @@ interface Layout {
   spans: ReadonlyMap<number, TextSpans>;
   /** Resolves once every page and text layer asked for so far is drawn or has failed. */
   settled(): Promise<void>;
+  /** Redraws a drawn page off screen from what stands for it now and swaps it
+   *  in at once; null when there was nothing to do. */
+  refresh(i: number): Promise<DrawParts | null>;
+  /** The same for every drawn page. */
+  refreshAll(): Promise<void>;
+  /** Lays the text of pages again whose live page changed since. */
+  retext(): void;
+  /** Shows the first `n` pages: fewer than the PDF has, or live ones past its end. */
+  setCount(n: number): void;
   /** Draws, links and lays text over pages near the view of `scroller`, and frees far ones. */
   watch(scroller: HTMLElement): void;
   /** Stops drawing and frees the canvases; the layout must be off screen. */
@@ -263,6 +287,8 @@ const textScale = (page: PageInfo) => page.scale * ((parseFloat(page.el.style.he
 function createLayout(
   doc: LoadedPdf, width: number, zoom: number, dests: Map<string, Promise<DestTarget | null>>,
   onText: (page: number, spans: TextSpans, pdf: PDFDocumentProxy) => void,
+  liveOf: (page: number, rev: number) => LivePage | null,
+  liveOn: () => boolean,
 ): Layout {
   const { pdf } = doc;
   // Virtualized rendering: every page gets a correctly-sized canvas
@@ -279,8 +305,12 @@ function createLayout(
   let live = true;
   let observer: IntersectionObserver | null = null;
 
+  const inPlace = (i: number) => liveOf(i, doc.rev);
+  /** What each drawn page was drawn from; null: the typeset PDF. */
+  const drawnFrom = new Map<number, LivePage | null>();
+
   const frag = document.createDocumentFragment();
-  const info: PageInfo[] = doc.views.map((view, k) => {
+  const makePage = (view: PageViewport, k: number): PageInfo => {
     const scale = width / view.width;
     const canvas = document.createElement('canvas');
     canvas.className = 'pdf-page';
@@ -295,43 +325,125 @@ function createLayout(
     const wrap = document.createElement('div');
     wrap.className = 'pdf-page-wrap';
     wrap.appendChild(canvas);
-    frag.appendChild(wrap);
     states.set(k + 1, 'blank');
     return { el: canvas, scale, view };
+  };
+  const info: PageInfo[] = doc.views.map((view, k) => {
+    const page = makePage(view, k);
+    frag.appendChild(page.el.parentElement!);
+    return page;
   });
+  /** Sizes a page for a live page of another format, and back. */
+  const fitPage = (page: PageInfo, view: PageViewport) => {
+    if (Math.abs(page.view.width - view.width) < 0.01 && Math.abs(page.view.height - view.height) < 0.01) return;
+    const { el } = page;
+    const stretched = parseFloat(el.style.width) / Number(el.dataset.w) || 1;
+    page.view = view;
+    page.scale = width / view.width;
+    el.dataset.w = String(Math.floor(width));
+    el.dataset.h = String(Math.floor(view.height * page.scale));
+    el.style.width = `${Math.floor(Number(el.dataset.w) * stretched)}px`;
+    el.style.height = `${Math.floor(Number(el.dataset.h) * stretched)}px`;
+  };
+  // pdf.js waits for an animation frame before each stretch of drawing on
+  // screen, which would put a live page a frame or two later. It draws for
+  // print without waiting.
+  const renderLive = (proxy: PDFPageProxy, canvasContext: CanvasRenderingContext2D, viewport: PageViewport) => proxy.render({ canvasContext, viewport, intent: 'print' });
 
+  /** A page past the PDF's end whose live page has not come yet. */
+  const awaited = (i: number) => i > doc.views.length && !inPlace(i);
   const draw = (i: number) => {
     const state = states.get(i);
-    if (!state || state === 'rendering' || state === 'done') return;
+    if (!state || state === 'rendering' || state === 'done' || awaited(i)) return;
     states.set(i, 'rendering');
     chain = chain.then(async () => {
       const page = info[i - 1];
       try {
+        // The page being typed on goes first, and one scrolled past meanwhile would only hold it up.
+        await Promise.allSettled(refreshing.values());
+        if (observer && liveOn() && !near.has(i)) return;
+        if (!live || !page || awaited(i) || states.get(i) === 'done') return;
+        inHand = i;
+        const used = inPlace(i);
+        const proxy = await (used ? used.open() : pdf.getPage(i));
         if (!live) return;
-        const proxy = await pdf.getPage(i);
-        if (!live) return;
+        fitPage(page, used ? proxy.getViewport({ scale: 1 }) : doc.views[i - 1]);
         const viewport = proxy.getViewport({ scale: page.scale });
         const canvas = page.el;
         canvas.width = Math.floor(viewport.width * dpr);
         canvas.height = Math.floor(viewport.height * dpr);
         const cctx = canvas.getContext('2d')!;
         cctx.scale(dpr, dpr);
-        const task = proxy.render({ canvasContext: cctx, viewport });
+        const task = used ? renderLive(proxy, cctx, viewport) : proxy.render({ canvasContext: cctx, viewport });
         tasks.add(task);
         try { await task.promise; } finally { tasks.delete(task); }
-        if (live) states.set(i, 'done');
+        if (!live) return;
+        states.set(i, 'done');
+        drawnFrom.set(i, used);
+        if (inPlace(i) !== used) void refresh(i).catch(() => { /* logged by whoever brought the page */ });
       } catch (err) {
         if (live && (err as { name?: string })?.name !== 'RenderingCancelledException') console.error('[pdf] page render failed', err);
       } finally {
+        inHand = 0;
         if (states.get(i) === 'rendering') states.set(i, 'blank');
       }
     });
   };
 
+  /** The pages close enough to the view to be drawn. */
+  const near = new Set<number>();
+  /** The page `draw` is drawing. */
+  let inHand = 0;
+  const refreshing = new Map<number, Promise<unknown>>();
+  const spare: HTMLCanvasElement[] = [];
+  // A live page does not wait in line behind the pages scrolled past.
+  const swappable = (i: number) => states.get(i) === 'done' || (near.has(i) && inHand !== i && !!inPlace(i));
+  const refresh = (i: number): Promise<DrawParts | null> => {
+    const page = info[i - 1];
+    if (!live || !page || !swappable(i) || refreshing.has(i) || drawnFrom.get(i) === inPlace(i)) return Promise.resolve(null);
+    const job = redraw(i, page).finally(() => refreshing.delete(i));
+    refreshing.set(i, job);
+    return job;
+  };
+  const redraw = async (i: number, page: PageInfo): Promise<DrawParts | null> => {
+    const off = spare.pop() ?? document.createElement('canvas');
+    try {
+      const next = inPlace(i);
+      const t0 = performance.now();
+      const proxy = await (next ? next.open() : pdf.getPage(i));
+      if (!live) return null;
+      const view = proxy.getViewport({ scale: 1 });
+      const viewport = proxy.getViewport({ scale: width / view.width });
+      const t1 = performance.now();
+      off.width = Math.floor(viewport.width * dpr);
+      off.height = Math.floor(viewport.height * dpr);
+      const octx = off.getContext('2d')!;
+      octx.scale(dpr, dpr);
+      const task = renderLive(proxy, octx, viewport);
+      tasks.add(task);
+      try { await task.promise; } finally { tasks.delete(task); }
+      const t2 = performance.now();
+      // scrolled away or taken off the end meanwhile
+      if (!live || !swappable(i) || info[i - 1] !== page) return null;
+      fitPage(page, view);
+      const { el } = page;
+      if (el.width !== off.width || el.height !== off.height) { el.width = off.width; el.height = off.height; }
+      const cctx = el.getContext('2d')!;
+      cctx.setTransform(1, 0, 0, 1, 0, 0);
+      cctx.drawImage(off, 0, 0);
+      states.set(i, 'done');
+      drawnFrom.set(i, next);
+      const at = performance.now();
+      return { open: t1 - t0, draw: t2 - t1, swap: at - t2, at };
+    } finally {
+      if (live) spare.push(off); else off.width = off.height = 0;
+    }
+  };
+
   // A page's links, laid over it the first time it comes near the viewport;
   // percent boxes keep them on their spots however the page is sized.
   const linkify = (i: number) => {
-    if (linked.has(i)) return;
+    if (linked.has(i) || i > doc.views.length) return;
     linked.add(i);
     (async () => {
       try {
@@ -379,18 +491,19 @@ function createLayout(
     el.width = 0;
     el.height = 0;
     states.set(i, 'blank');
+    drawnFrom.delete(i);
   };
 
   // A page's text layer: pdf.js's transparent spans over its glyphs, for
   // selecting, copying and Find. It sits between the page and its links, so
   // the links stay on top, in a box of the page's size: the layer's own box
   // is the unrotated page, which would otherwise widen the page's cell.
-  const texts = new Map<number, { box: HTMLElement; div: HTMLElement; layer: TextLayer | null }>();
+  const texts = new Map<number, { box: HTMLElement; div: HTMLElement; layer: TextLayer | null; used: LivePage | null }>();
   const spans = new Map<number, TextSpans>();
   const textJobs = new Set<Promise<void>>();
   const text = (i: number) => {
     const page = info[i - 1];
-    if (!page || texts.has(i) || !live) return;
+    if (!page || texts.has(i) || !live || awaited(i)) return;
     const box = document.createElement('div');
     box.className = 'pdf-text-box';
     const div = document.createElement('div');
@@ -398,11 +511,12 @@ function createLayout(
     div.dataset.testid = 'pdf-text';
     box.appendChild(div);
     page.el.after(box);
-    const entry = { box, div, layer: null as TextLayer | null };
+    const used = inPlace(i);
+    const entry = { box, div, layer: null as TextLayer | null, used };
     texts.set(i, entry);
     const job = (async () => {
       try {
-        const content = await textOf(doc, i);
+        const content = await (used ? used.text() : textOf(doc, i));
         if (!live || texts.get(i) !== entry) return;
         div.style.setProperty('--scale-factor', String(textScale(page)));
         const layer = new pdfjs.TextLayer({ textContentSource: content, container: div, viewport: page.view.clone({ scale: page.scale }) });
@@ -410,6 +524,8 @@ function createLayout(
         await layer.render();
         if (!live || texts.get(i) !== entry) return;
         bindSelection(div);
+        // Find knows the typeset PDF's text only.
+        if (used) return;
         const s: TextSpans = { divs: layer.textDivs, strs: layer.textContentItemsStr, marked: new Set() };
         spans.set(i, s);
         onText(i, s, pdf);
@@ -421,12 +537,12 @@ function createLayout(
     void job.then(() => textJobs.delete(job));
   };
 
-  const untext = (i: number) => {
+  const untext = (i: number, always = false) => {
     const entry = texts.get(i);
     if (!entry) return;
     // Freeing the text under a selection would drop the selection.
     const sel = document.getSelection();
-    if (sel && !sel.isCollapsed && sel.containsNode(entry.box, true)) return;
+    if (!always && sel && !sel.isCollapsed && sel.containsNode(entry.box, true)) return;
     entry.layer?.cancel();
     unbindSelection(entry.div);
     entry.box.remove();
@@ -434,8 +550,12 @@ function createLayout(
     spans.delete(i);
   };
 
+  /** Pages taken off the end; the text can grow back over them. */
+  const parked = new Map<number, PageInfo>();
+
   return {
     pdf,
+    doc,
     zoom,
     info,
     frag,
@@ -444,14 +564,51 @@ function createLayout(
     text,
     spans,
     settled: () => Promise.all([chain, ...textJobs]).then(() => undefined),
+    refresh,
+    async refreshAll() {
+      for (let i = 1; i <= info.length; i++) await refresh(i);
+    },
+    retext() {
+      for (const [i, { used }] of [...texts]) {
+        if (used === inPlace(i)) continue;
+        untext(i);
+        text(i);
+      }
+      for (const i of near) text(i);
+    },
+    setCount(n) {
+      while (info.length > Math.max(1, n)) {
+        const i = info.length;
+        const page = info.pop()!;
+        observer?.unobserve(page.el);
+        near.delete(i);
+        untext(i, true);
+        release(i);
+        page.el.parentElement!.remove();
+        parked.set(i, page);
+      }
+      while (info.length < n) {
+        const i = info.length + 1;
+        const page = parked.get(i) ?? makePage(doc.views[i - 1] ?? inPlace(i)?.view ?? info[info.length - 1].view, i - 1);
+        parked.delete(i);
+        info[info.length - 1].el.parentElement!.after(page.el.parentElement!);
+        info.push(page);
+        observer?.observe(page.el);
+      }
+    },
     watch(scroller) {
       if (!live) return;
       observer = new IntersectionObserver((entries) => {
         for (const entry of entries) {
           const i = Number((entry.target as HTMLElement).dataset.page);
           if (!i) continue;
-          if (entry.isIntersecting) { draw(i); linkify(i); text(i); }
-          else { release(i); untext(i); }
+          if (entry.isIntersecting) { near.add(i); draw(i); linkify(i); text(i); }
+          else {
+            near.delete(i);
+            release(i);
+            untext(i);
+            if (states.get(i) === 'blank' && !texts.has(i)) inPlace(i)?.close();
+          }
         }
       }, { root: scroller, rootMargin: '150% 0px' });
       for (const { el } of info) observer.observe(el);
@@ -499,7 +656,7 @@ const shownScale = (info: PageInfo) => info.el.offsetHeight / info.view.height;
 
 const WAITING = 'Waiting for new commits before typesetting…';
 
-const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, branch, document: shownDocument = null, status, waiting = false, zoom = 1, hasErrors = false, errorCount = 0, onTypeset, onFirstError, onShowLog, onFit, stale = false, staleNote, notice, ready = true, hasTex = true, onFirstOpen, onInverse, onShowErrors, pages, onZoom, darkPage = false, outlineOpen = false, closeOutlineOnNavigate = false, onOutlineClose, onOutlineAvailable }, ref) {
+const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, branch, document: shownDocument = null, status, waiting = false, zoom = 1, hasErrors = false, errorCount = 0, onTypeset, onFirstError, onShowLog, onFit, stale = false, staleNote, notice, ready = true, hasTex = true, onFirstOpen, onInverse, onShowErrors, pages, onZoom, darkPage = false, outlineOpen = false, closeOutlineOnNavigate = false, onOutlineClose, onOutlineAvailable, live = null, liveRev }, ref) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const typesetKeys = useShortcutLabel('typeset');
   const innerRef = useRef<HTMLDivElement>(null);
@@ -745,6 +902,20 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
     },
   }), []);
 
+  const liveRef = useRef(live);
+  liveRef.current = live;
+  const liveRevRef = useRef(liveRev);
+  liveRevRef.current = liveRev;
+  const book = useRef(new LiveBook<LivePage>());
+  const liveOf = useCallback((page: number, rev: number) => book.current.at(page, rev), []);
+  /** The first and last page on screen, 1-based. */
+  const inView = useRef<[number, number] | null>(null);
+  const fitCount = useCallback((layout: Layout | null) => {
+    if (!layout) return;
+    const n = book.current.count(layout.doc.views.length, layout.doc.rev);
+    if (n !== layout.info.length) layout.setCount(n);
+  }, []);
+
   // The page on screen, for the page field in the preview's header. Measured
   // at most once a frame while scrolling, and only around the viewport.
   const pagesRef = useRef(pages);
@@ -758,6 +929,9 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
       if (!store || !scroller) return;
       const info = pageInfo.current;
       store.set(pagesOnScreen(scroller, info.length, (i) => info[i].el));
+      if (!liveRef.current) return;
+      inView.current = pagesInView(info.length, (i) => ({ top: info[i].el.offsetTop, height: info[i].el.offsetHeight }), scroller.scrollTop, scroller.clientHeight);
+      if (inView.current) liveRef.current.look(inView.current);
     });
   }, []);
   useEffect(() => {
@@ -890,6 +1064,7 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
     shown.current?.stop();
     shown.current = null;
     docRef.current = null;
+    for (const p of book.current.clear()) p.close();
     setDoc(null);
     setVisiblePdf(null);
     collect();
@@ -919,6 +1094,7 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
   useEffect(() => {
     if (!pdfUrl || docRef.current?.url === pdfUrl) return;
     const gen = loads.current;
+    const rev = liveRevRef.current ?? -1;
     let live = true, kept = false;
     // CJK PDFs embed Identity-H CID fonts; pdf.js needs the packed CMaps to
     // map their glyphs or every CJK character renders as blank space (Latin
@@ -935,7 +1111,7 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
         if (!live || gen !== loads.current) return;
         kept = true;
         docs.current.add(pdf);
-        docRef.current = { url: pdfUrl, pdf, views, texts: new Map() };
+        docRef.current = { url: pdfUrl, pdf, views, texts: new Map(), rev };
         setDoc(docRef.current);
         collect();
       } catch (err) {
@@ -994,7 +1170,8 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
       const fitHeight = fit * first.height / first.width;
       onFitRef.current?.({ scale: fit / (first.width * 96 / 72), page: Math.max(0.1, (scroller.clientHeight - 2 * inset) / fitHeight) });
     }
-    const layout = createLayout(doc, width, layoutZoom, map, markPage);
+    const layout = createLayout(doc, width, layoutZoom, map, markPage, liveOf, () => !!liveRef.current);
+    fitCount(layout);
     const spotNow = () => {
       const on = shown.current;
       const at = viewMiddle(scroller);
@@ -1032,6 +1209,11 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
         // Find's matches can have arrived while the layout drew its text.
         for (const [i, s] of layout.spans) markPage(i, s, layout.pdf);
         setRendered(true);
+        // Live pages can have arrived while it was drawn; those it holds have served.
+        for (const p of book.current.drop(doc.rev)) p.close();
+        liveRef.current?.typeset(doc.rev);
+        fitCount(layout);
+        void layout.refreshAll().then(() => layout.retext()).catch(() => { /* logged where the page came in */ });
         measurePage();
         layout.watch(scroller);
       } catch (err) {
@@ -1042,7 +1224,83 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
       }
     })();
     return () => { if (shown.current !== layout) layout.stop(); };
-  }, [doc, layoutZoom, widthTick, refitTick, inset, measurePage, collect, empty, markPage]);
+  }, [doc, layoutZoom, widthTick, refitTick, inset, measurePage, collect, empty, markPage, liveOf, fitCount]);
+
+  // A typeset that kept its PDF link holds the newer text all the same.
+  useEffect(() => {
+    const held = docRef.current;
+    if (liveRev === undefined || !held || held.url !== pdfUrl || liveRev <= held.rev) return;
+    held.rev = liveRev;
+    const layout = shown.current;
+    if (layout?.doc !== held) return;
+    fitCount(layout);
+    void layout.refreshAll().then(() => {
+      layout.retext();
+      for (const p of book.current.drop(held.rev)) p.close();
+    }).catch(() => { /* logged where the page came in */ });
+    liveRef.current?.typeset(liveRev);
+  }, [liveRev, pdfUrl, fitCount]);
+
+  useEffect(() => {
+    if (!live) return;
+    void liveWorker();
+    const pages = book.current;
+    const waiting = new Map<number, LiveFrame>();
+    const busy = new Set<number>();
+    let on = true;
+    let rest: ReturnType<typeof setTimeout> | undefined;
+    const failed = (err: unknown) => { if (on && (err as { name?: string })?.name !== 'RenderingCancelledException') console.error('[pdf] live page failed', err); };
+    const catchUp = () => {
+      const layout = shown.current;
+      void layout?.refreshAll().then(() => layout.retext()).catch(failed);
+    };
+    // One drawing of a page at a time, always to its end, then the newest one that came meanwhile:
+    // giving one up for the next would show nothing while someone types fast.
+    const show = async (n: number) => {
+      if (busy.has(n)) return;
+      busy.add(n);
+      for (let frame = waiting.get(n); on && frame; frame = waiting.get(n)) {
+        waiting.delete(n);
+        const next = livePage(frame);
+        try {
+          const past = n > (shown.current?.doc.views.length ?? Infinity);
+          if (past) await next.open();
+          if (!on) { next.close(); break; }
+          const old = pages.put(next);
+          if (old) setTimeout(() => old.close(), LIVE_KEEP_MS);
+          if (past) { fitCount(shown.current); measurePage(); }
+          const [first, last] = inView.current ?? [1, 0];
+          const drawn = n >= first && n <= last ? await shown.current?.refresh(n) : null;
+          if (drawn && on) live.swapped(frame, drawn);
+        } catch (err) {
+          failed(err);
+          pages.remove(next);
+        }
+      }
+      busy.delete(n);
+      clearTimeout(rest);
+      if (on) rest = setTimeout(catchUp, LIVE_REST_MS);
+    };
+    const stop = live.listen({
+      page(frame) { waiting.set(frame.page, frame); void show(frame.page); },
+      settled(s) { pages.settle(s); fitCount(shown.current); measurePage(); },
+      connected(rev) {
+        // Counting starts again when the server does, and what is on screen is older than whatever comes.
+        pages.clamp(rev);
+        if (docRef.current && docRef.current.rev > rev) docRef.current.rev = rev - 1;
+      },
+    });
+    measurePage();
+    return () => {
+      on = false;
+      clearTimeout(rest);
+      stop();
+      const old = pages.clear();
+      fitCount(shown.current);
+      catchUp();
+      setTimeout(() => { for (const p of old) p.close(); }, LIVE_KEEP_MS);
+    };
+  }, [live, fitCount, measurePage]);
 
   // Typesetting an unchanged document again keeps its PDF link: the new run
   // is the moment to retry the one that would not open, once a run, so a

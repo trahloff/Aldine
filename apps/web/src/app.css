@@ -1752,6 +1752,10 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   .pdf-status--stop .btn { padding: 0 var(--space-1); }
 }
 @container (max-width: 500px) { .pane__header > .pdf-words { display: none; } }
+@container (max-width: 668px) { .pane__header > .pdf-words:has(+ .pdf-live) { display: none; } }
+/* The number is worth nothing cut off: the run's status gives way before it, and below its width it goes whole. */
+.pane--preview > .pane__header > .pdf-live.pdf-live:not(.pdf-live--error) { flex-shrink: 0; }
+@container (max-width: 440px) { .pane__header > .pdf-live:not(.pdf-live--error) { display: none; } }
 /* too narrow for one row (a phone): what wraps sits at the right, under the controls it follows */
 @container (max-width: 347px) { .pane--preview > .pane__header { justify-content: flex-end; } }
 .pdf-dark-toggle--on { color: var(--accent-text); }
@@ -2432,6 +2436,10 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .pdf-status__log { min-height: var(--control-s); display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 0; border: 0; border-radius: var(--radius-s); background: none; color: inherit; font: inherit; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .pdf-status__log:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; } }
 .pdf-status__log:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Live pages: beside the run's status and quieter than it. A first error is cut to the row; its tip has all of it. */
+.pdf-live { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.pdf-live--error { color: var(--text-2); }
+.pdf-live__text { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* pinned over the pages while the last typeset failed */
 .pdf-stale {
   position: sticky;

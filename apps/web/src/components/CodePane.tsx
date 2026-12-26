@@ -55,6 +55,9 @@ import { watchSync, reconnectProvider, type SyncState } from '../editor/syncStat
 import { citationEdit } from '../editor/citeInsert';
 import { diagnostics as diagnosticsExt, diagnosticNumberHandlers, setDiagnostics, setHiddenDiagnostics, stepDiagnostic, type Diagnostic } from '../editor/diagnostics';
 import { foldMarker } from '../editor/foldMarker';
+import { liveTyping } from '../live/typing';
+import { livePagesOn } from '../live/useLivePages';
+import type { LiveClient } from '../live/client';
 
 /** Longest turn of searching for comments, and the pause after it. */
 const PLACING_MS = 12;
@@ -285,6 +288,8 @@ interface Props {
   changeMarks?: boolean;
   /** Bumped when the branch's history may have moved: the baseline is asked again. */
   baselineVersion?: number;
+  /** The live pages that follow the typing here (live/). */
+  live?: LiveClient | null;
   /** Format document's keys (Shift+Alt+F) in the text. */
   onFormat?(): void;
   /** An agent edit held off by this person's typing, announced so they can let it in; null once it lapses or lands. */
@@ -361,7 +366,7 @@ function headingAt(entries: OutlineEntry[], line: number): number {
 const sameOutline = (a: OutlineEntry[], b: OutlineEntry[]) =>
   a.length === b.length && a.every((h, i) => h.line === b[i].line && h.level === b[i].level && h.title === b[i].title && h.pos === b[i].pos);
 
-const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId, branch, filePath, rootFile, onUsers, onDocChanged, onStats, spellcheck = false, spellLang = '', onOutline, vim = false, onWrite, onAccessDenied, onDocEnded, mode = 'source', identity, readOnly = false, onSync, onScope, onOpenComment, onCommentCaret, agentSeenAt = null, changeMarks = false, baselineVersion = 0, manualCommits = false, onFormat, onAgentWait, onPasteImage, diagnostics = NO_DIAGNOSTICS, diagnosticsRun, hiddenDiagnostics = NO_HIDDEN, onShowProblems, onFormatState, onTabLeaves, onCommentPlaces, onRefusedInput }, ref) {
+const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId, branch, filePath, rootFile, onUsers, onDocChanged, onStats, spellcheck = false, spellLang = '', onOutline, vim = false, onWrite, onAccessDenied, onDocEnded, mode = 'source', identity, readOnly = false, onSync, onScope, onOpenComment, onCommentCaret, agentSeenAt = null, changeMarks = false, baselineVersion = 0, manualCommits = false, onFormat, onAgentWait, onPasteImage, diagnostics = NO_DIAGNOSTICS, diagnosticsRun, hiddenDiagnostics = NO_HIDDEN, onShowProblems, onFormatState, onTabLeaves, onCommentPlaces, onRefusedInput, live = null }, ref) {
   const hostRef = useRef<HTMLDivElement>(null);
   const look = useEditorLook();
   useEffect(() => { void loadEditorThemes(api.themes); }, []);
@@ -373,6 +378,8 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
   const providerRef = useRef<HocuspocusProvider | null>(null);
   const fileRef = useRef(filePath);
   fileRef.current = filePath;
+  const liveRef = useRef(live);
+  liveRef.current = live;
   /** Tells the page again what it keeps by file name. */
   const renamedRef = useRef<() => void>(() => {});
   const toast = useToast();
@@ -512,6 +519,11 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       }, FLASH_MS);
     }
   };
+
+  // The caret can stand where the next key goes since before the live pages started.
+  useEffect(() => {
+    if (live && viewRef.current) live.cursor(fileRef.current, viewRef.current.state.selection.main.head);
+  }, [live]);
 
   useImperativeHandle(ref, () => ({
     gotoLine(line: LineTarget, opts: GotoOptions = {}) {
@@ -975,6 +987,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
           modeComp.of(mode === 'visual' ? visualExtensions(deps) : sourceExtensions),
           collabComp.of(collab),
           publishEditorFocus(awareness),
+          ...(livePagesOn() ? [liveTyping(() => liveRef.current, provider, () => fileRef.current)] : []),
           agentMarks(ydoc, ytext, agentSeenRef.current),
           ...(safeStorage.get('aldine.experimental.agentPresence') === '1'
             ? [agentHighlight(ydoc, ytext, () => provider.isSynced)]
