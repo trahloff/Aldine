@@ -912,8 +912,9 @@ export const api = {
   thumbnailUrl: (id: string, thumb: ProjectThumb) =>
     withBase(`/api/projects/${id}/thumbnail?branch=${encodeURIComponent(thumb.branch)}&v=${encodeURIComponent(thumb.v)}`),
 
-  listFiles: (id: string, branch: string) =>
-    req<{ files: TreeEntry[]; contentVersion: number }>(`/api/projects/${id}/files?branch=${encodeURIComponent(branch)}`).then((r) => r.files),
+  /** `names`: also while the server cannot save; the open files' latest text may be missing on its disk. */
+  listFiles: (id: string, branch: string, opts: { names?: boolean } = {}) =>
+    req<{ files: TreeEntry[] }>(`/api/projects/${id}/files?branch=${encodeURIComponent(branch)}${opts.names ? '&names=1' : ''}`).then((r) => r.files),
   // GET /file answers with `x-aldine-content-version` (the branch version —
   // pass it back as `baseVersion`) and `x-aldine-file-version` (when this
   // file last changed). PUT with `baseVersion` is refused with
@@ -954,9 +955,11 @@ export const api = {
   createFile: (id: string, branch: string, path: string) =>
     req<{ ok: boolean; ignored?: string[] }>(`/api/projects/${id}/file`, { method: 'PUT', body: JSON.stringify({ branch, path, content: '', createOnly: true }) }),
   /** `commit`: the deletion's own commit, whose revert undoes it; `pending`: it waits for a hand-made commit.
-   *  `undoable`: refuse (ApiError code `no-undo`, nothing deleted) unless the deletion can be undone. */
-  deleteFile: (id: string, branch: string, path: string, author?: string, opts: { undoable?: boolean } = {}) =>
-    req<{ ok: boolean; newRoot?: string; commit?: string | null; pending?: boolean; undo?: string | null }>(`/api/projects/${id}/file?branch=${encodeURIComponent(branch)}&path=${encodeURIComponent(path)}${author ? `&author=${encodeURIComponent(author)}` : ''}${opts.undoable ? '&undoable=1' : ''}`, { method: 'DELETE' }),
+   *  `undoable`: refuse (ApiError code `no-undo`, nothing deleted) unless the deletion can be undone;
+   *  'saved': only while the server cannot save. The error's `reason` is then `unsaved` when
+   *  edits to what is deleted are not saved, `disk` when only other files' are. */
+  deleteFile: (id: string, branch: string, path: string, author?: string, opts: { undoable?: boolean | 'saved' } = {}) =>
+    req<{ ok: boolean; newRoot?: string; commit?: string | null; pending?: boolean; undo?: string | null }>(`/api/projects/${id}/file?branch=${encodeURIComponent(branch)}&path=${encodeURIComponent(path)}${author ? `&author=${encodeURIComponent(author)}` : ''}${opts.undoable ? `&undoable=${opts.undoable === 'saved' ? 'saved' : '1'}` : ''}`, { method: 'DELETE' }),
   renameFile: (id: string, branch: string, from: string, to: string) =>
     req<{ ok: boolean; ignored?: string[] }>(`/api/projects/${id}/file/rename`, { method: 'POST', body: JSON.stringify({ branch, from, to }) }),
 

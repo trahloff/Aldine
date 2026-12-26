@@ -641,7 +641,7 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
     // The server removes a folder with everything in it: look again, so a file
     // a collaborator added since the dialog opened is never deleted unseen.
     let now: TreeEntry[];
-    try { now = await api.listFiles(projectId, branch); } catch { toast(`Could not delete ${dir}: the file list did not load`, 'error'); return; }
+    try { now = await api.listFiles(projectId, branch, { names: true }); } catch { toast(`Could not delete ${dir}: the file list did not load`, 'error'); return; }
     if (filesIn(now, dir).some((p) => !inside.includes(p))) {
       toast(inside.length ? `Files were added to ${dir} since, so it was not deleted` : `${dir} is no longer empty, so it was not deleted`, 'error');
       return;

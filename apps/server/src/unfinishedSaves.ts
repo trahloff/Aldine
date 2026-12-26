@@ -20,10 +20,12 @@ export interface UnfinishedSave {
   states: string[];
   /** The file the save replaces; null when there was none. */
   base: Buffer | null;
+  /** sha1 of what a failed write in place left at the file: `base` in pieces, not a change anyone made. */
+  torn?: string;
 }
 
 export function writeSaveRecord(file: string, r: UnfinishedSave): void {
-  const head = JSON.stringify({ v: 1, name: r.name, states: r.states, base: r.base?.length ?? null });
+  const head = JSON.stringify({ v: 1, name: r.name, states: r.states, base: r.base?.length ?? null, ...(r.torn ? { torn: r.torn } : {}) });
   const tmp = `${file}.tmp`;
   const fd = fs.openSync(tmp, 'w');
   try {
@@ -42,10 +44,10 @@ export function readSaveRecord(file: string): UnfinishedSave | null {
   }
   const end = bytes.indexOf(10);
   try {
-    const h = JSON.parse(bytes.subarray(0, end).toString()) as { v: number; name: string; states: string[]; base: number | null };
+    const h = JSON.parse(bytes.subarray(0, end).toString()) as { v: number; name: string; states: string[]; base: number | null; torn?: unknown };
     const base = bytes.subarray(end + 1);
     if (h.v !== 1 || typeof h.name !== 'string' || !Array.isArray(h.states) || base.length !== (h.base ?? 0)) return null;
-    return { name: h.name, states: h.states, base: h.base === null ? null : base };
+    return { name: h.name, states: h.states, base: h.base === null ? null : base, ...(typeof h.torn === 'string' ? { torn: h.torn } : {}) };
   } catch { return null; }
 }
 
@@ -60,6 +62,12 @@ const size = (spans: TextSpan[]) => spans.reduce((n, s) => n + s.to - s.from + s
 export function mergeCutOffSave(base: string, mine: string, file: string): string | null {
   const theirs = diffSpans(base, file);
   if (size(diffSpans(mine, file)) < size(theirs)) return null;
+  return mergeBoth(base, mine, file);
+}
+
+/** The same where the save is known not to have reached the file. */
+export function mergeBoth(base: string, mine: string, file: string): string {
+  const theirs = diffSpans(base, file);
   const ours = diffSpans(base, mine);
   /** Where offset `p` of `base` is in `mine`; behind our text when we replaced what was there. */
   const at = (p: number) => {

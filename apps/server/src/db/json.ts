@@ -591,11 +591,19 @@ export class JsonStore implements DataStore {
   // ---- project meta ----
   private metaPath(id: string) { if (!PROJECT_ID_RE.test(id)) throw new Error('bad project id'); return path.join(this.metaDir, `${id}.json`); }
   // A damaged file without a usable .bak throws (it reads as "not found" to
-  // callers that catch); any other failure, a malformed id among them, reads
-  // as absent.
+  // callers that catch), and so does one that cannot be read, or a missing one
+  // while the folder is away: a held document is dropped when its project is
+  // gone (collab.ts, deletedElsewhere). A malformed id reads as absent.
   async readMeta(id: string) {
-    try { return this.load<ProjectMeta>(this.metaPath(id)); }
-    catch (err) { if (err instanceof DamagedStoreFileError) throw err; return null; }
+    if (!PROJECT_ID_RE.test(id)) return null;
+    try {
+      const meta = this.load<ProjectMeta>(this.metaPath(id));
+      if (!meta) fs.accessSync(this.metaDir, fs.constants.R_OK | fs.constants.X_OK);
+      return meta;
+    } catch (err) {
+      if (err instanceof DamagedStoreFileError) throw err;
+      throw new Error('the project data cannot be read', { cause: err });
+    }
   }
   async writeMeta(meta: ProjectMeta) { this.write(this.metaPath(meta.id), meta); }
   async deleteMeta(id: string) {

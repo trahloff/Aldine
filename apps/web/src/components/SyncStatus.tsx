@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { syncLabel, type SyncState } from '../editor/syncStatus';
 
 /** A file loads in a few milliseconds: "Connecting…" only for one that takes
@@ -6,10 +6,13 @@ import { syncLabel, type SyncState } from '../editor/syncStatus';
 const CONNECTING_SHOWN_AFTER_MS = 400;
 
 /** Whether the open file's edits are on the server: quiet while they are,
- *  plain about it when the connection is gone. A read-only showcase has no
+ *  plain about it when the connection is gone or
+ *  the server's disk takes nothing; that one is a button, as a phone and a
+ *  keyboard get no tip to read what to do from. A read-only showcase has no
  *  edits to report on, only whether it has loaded. */
-export default function SyncStatus({ state, readOnly }: { state: SyncState; readOnly?: boolean }) {
+export default function SyncStatus({ state, readOnly, onExplain, testId = 'sync-status' }: { state: SyncState; readOnly?: boolean; onExplain?: (text: string) => void; testId?: string }) {
   const { phase, text, title } = syncLabel(state);
+  const why = useId();
   const [slowLoad, setSlowLoad] = useState(false);
   useEffect(() => {
     if (phase !== 'connecting') return;
@@ -18,17 +21,21 @@ export default function SyncStatus({ state, readOnly }: { state: SyncState; read
   }, [phase]);
   if (phase === 'connecting' && !slowLoad) return null;
   if (readOnly && (phase === 'saved' || phase === 'saving')) return null;
+  const label = <>{(phase === 'offline' || phase === 'unstored') && <span className="dot dot--warn" aria-hidden="true" />}{text}</>;
+  const button = !!(state.unstored && onExplain);
   return (
+    <>
     <span
-      className={`sync-status sync-status--${phase}`}
+      className={`sync-status sync-status--${phase}${state.unstored ? ' sync-status--why' : ''}`}
       role="status"
-      data-tip={title}
-      data-testid="sync-status"
+      data-tip={button ? undefined : title}
+      data-testid={testId}
       data-state={phase}
       data-unsynced={state.unsynced ? 'true' : 'false'}
     >
-      {phase === 'offline' && <span className="dot dot--warn" aria-hidden="true" />}
-      {text}
+      {button ? <button type="button" data-tip={title} aria-describedby={why} onClick={() => onExplain?.(title)}>{label}</button> : label}
     </span>
+    {button && <span id={why} hidden>{title}</span>}
+    </>
   );
 }

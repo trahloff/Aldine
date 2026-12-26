@@ -4,6 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import * as store from './store.js';
 import * as gitops from './gitops.js';
+import { NotStoredError } from './diskerror.js';
 import { cloneWithinLimits, ImportTooLargeError, ImportTimeoutError } from './repoimport.js';
 import * as zotero from './zotero.js';
 import * as zoteroOAuth from './zotero-oauth.js';
@@ -2499,17 +2500,22 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   });
 
   // ---------- files ----------
-  app.get<{ Params: { id: string }; Querystring: Q }>('/api/projects/:id/files', async (req, reply) => {
+  app.get<{ Params: { id: string }; Querystring: Q & { names?: string } }>('/api/projects/:id/files', async (req, reply) => {
     const branch = req.query.branch || 'main';
+    if (!BRANCH_RE.test(branch) || branch.includes('..') || !fs.existsSync(store.repoDir(req.params.id))) return reply.code(404).send({ error: 'Project or branch not found' });
     try {
       await gitops.ensureWorktree(req.params.id, branch);
+      // Which files there are is known also while an open one cannot be stored;
+      // without a content version nobody writes on the strength of it.
+      if (req.query.names === '1') return { files: store.listFiles(req.params.id, branch) };
       // Flush before reading the version so it matches what a subsequent
       // GET /file (which also flushes) will serve — otherwise a pending edit
       // would bump the version between the two calls and fake a conflict.
       flushBranchDocs(req.params.id, branch);
       return { files: store.listFiles(req.params.id, branch), contentVersion: contentVersion(req.params.id, branch) };
-    } catch {
-      return reply.code(404).send({ error: 'Project or branch not found' });
+    } catch (err) {
+      if (err instanceof store.BranchGoneError || !fs.existsSync(store.repoDir(req.params.id))) return reply.code(404).send({ error: 'Project or branch not found' });
+      throw err;
     }
   });
 
@@ -2727,7 +2733,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
 
   // `undoable=1`: delete only if the deletion can be undone (its commit
   // reverted, or with manual commits its contents kept); else 409 no-undo and
-  // nothing changes, so the client can ask first.
+  // nothing changes, so the client can ask first. `undoable=saved`: refuse
+  // only while open files cannot be stored. `reason` then says whether the
+  // latest edits to what is deleted are among them (unsaved) or not (disk).
   app.delete<{ Params: { id: string }; Querystring: Q & { author?: string; undoable?: string } }>('/api/projects/:id/file', async (req, reply) => {
     const { branch = 'main', path: rel } = req.query;
     if (!rel) return reply.code(400).send({ error: 'path required' });
@@ -2748,22 +2756,36 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       else evictDoc(req.params.id, branch, rel);
       store.deleteFile(req.params.id, branch, rel);
     };
+    // Files are deleted to make room, so unsaved text on a full disk must not
+    // stop it. What the undo would bring back is not on the disk then: only
+    // someone who was told that it cannot be undone goes on.
+    const flush = (): 'unsaved' | 'disk' | null => {
+      try { flushBranchDocs(req.params.id, branch); return null; } catch (err) {
+        if (!(err instanceof NotStoredError)) throw err;
+        return err.files.some((f) => f === norm || (wasDir && f.startsWith(`${norm}/`))) ? 'unsaved' : 'disk';
+      }
+    };
+    const noUndo = (reason?: string | null) => reply.code(409).send({ error: `Deleting ${norm} cannot be undone`, code: 'no-undo', ...(reason ? { reason } : {}) });
+    const undoable = req.query.undoable === '1';
+    const asksFirst = undoable || req.query.undoable === 'saved';
     const sign = () => { if (existed && norm) signNextSave(req, branch, wasDir ? listed.filter((p) => p.startsWith(`${norm}/`)) : [norm]); };
     let commit: string | null = null;
     let undo: string | null = null;
     if (existed && norm && manual) {
       // No commit to revert: what the files held is kept for the undo instead.
-      flushBranchDocs(req.params.id, branch);
+      const lacking = flush();
+      if (lacking && asksFirst) return noUndo(lacking);
       const files = wasDir ? listed.filter((p) => p.startsWith(`${norm}/`) && !store.isDirectory(req.params.id, branch, p)) : [norm];
       undo = await saveImage(req.params.id, branch, files.map((p) => ({ path: p, before: store.readFile(req.params.id, branch, p), after: null }))).catch(() => null);
     }
-    if (req.query.undoable === '1' && existed && norm) {
+    if (undoable && existed && norm) {
       const canUndo = manual ? undo !== null : !(await gitops.isIgnored(req.params.id, branch, norm).catch(() => true));
-      if (!canUndo) return reply.code(409).send({ error: `Deleting ${norm} cannot be undone`, code: 'no-undo' });
+      if (!canUndo) return noUndo();
     }
     if (own) {
       // the last typing in these files must be on disk for the checkpoint below
-      flushBranchDocs(req.params.id, branch);
+      const lacking = flush();
+      if (lacking && asksFirst) return noUndo(lacking);
       await gitops.withRepoLock(req.params.id, async () => {
         // What the files held a moment ago is committed first, so the undo
         // brings back their latest text, not the last autosave's.

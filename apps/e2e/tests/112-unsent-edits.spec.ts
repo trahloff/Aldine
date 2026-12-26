@@ -120,7 +120,8 @@ for (const [what, { wait, change }] of Object.entries(GONE)) for (const to of ['
       const file = await download;
       expect(file.suggestedFilename()).toBe('a.tex');
       expect(fs.readFileSync(await file.path(), 'utf8')).toContain('MINE');
-      await page.waitForTimeout(7000);
+      await page.waitForTimeout(8000);
+      await expect(page.getByTestId('app-dialog')).toHaveCount(0); // asked once
       expect((await get(request, id, 'a.tex')).status()).toBe(404);
       if (what.startsWith('renamed')) expect(await read(request, id, 'b.tex')).toBe('Alpha.\n');
       expect(await asksOnClose(page)).toBe(false);
@@ -261,6 +262,37 @@ test('a file the server says nothing about holds up no other', async ({ page, re
     expect(await read(request, id, 'b.tex')).not.toContain('EDIT-b.tex');
     net.state.mute = '';
     await expect.poll(() => read(request, id, 'b.tex'), { timeout: 40_000 }).toContain('EDIT-b.tex');
+  } finally { await cleanup(request, id); }
+});
+
+test('a download of a file the server does not open gives nothing up: the edits go in once it does', async ({ page, request }) => {
+  const id = await createProject(request, 'Unsent Unopened');
+  try {
+    await put(request, id, 'a.tex', ALPHA);
+    const net = await link(page);
+    await openProject(page, id);
+    await openFile(page, 'a.tex');
+    await expect(page.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true');
+    await net.cut();
+    await typeHere(page, 'MINE ');
+    await openFile(page, 'main.tex');
+    net.state.mute = 'a.tex';
+    net.restore();
+    await page.getByTestId('unsent-edits').click({ timeout: 90_000 });
+    await expect(page.getByTestId('dialog-message')).toContainText('The server does not open this file at the moment.');
+    const download = page.waitForEvent('download');
+    await page.getByTestId('dialog-confirm').click();
+    expect(fs.readFileSync(await (await download).path(), 'utf8')).toContain('MINE');
+    await page.waitForTimeout(8000);
+    await expect(page.getByTestId('app-dialog')).toHaveCount(0);
+    await expect(page.getByTestId('unsent-edits')).toBeVisible();
+    expect(await asksOnClose(page)).toBe(true);
+    net.state.mute = '';
+    await expect.poll(() => read(request, id, 'a.tex'), { timeout: 60_000 }).toContain('MINE');
+    await expect(page.getByTestId('sync-status')).toHaveText('Saved', { timeout: 30_000 });
+    await expect(page.getByTestId('unsent-edits')).toHaveCount(0);
+    expect(count(await read(request, id, 'a.tex'), 'MINE')).toBe(1);
+    expect(await asksOnClose(page)).toBe(false);
   } finally { await cleanup(request, id); }
 });
 

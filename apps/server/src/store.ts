@@ -309,7 +309,17 @@ export async function removeTree(dir: string): Promise<void> {
 }
 
 /** Permanently remove a project — repo, worktrees, and metadata. */
+const deleted = new Set<string>();
+/** Whether this server has begun to remove the project for good. A folder that
+ *  is not there says no such thing: its volume can be away for a moment. */
+export const projectDeleted = (id: string): boolean => deleted.has(id);
+
 export async function deleteProject(id: string): Promise<void> {
+  deleted.add(id);
+  try { await removeProject(id); } catch (err) { deleted.delete(id); throw err; }
+}
+
+async function removeProject(id: string): Promise<void> {
   // remotes.ts sits above store.ts in the import graph. The token goes first:
   // a later step that fails must not leave a secret behind for a gone project.
   const { clearProjectConnections } = await import('./remotes.js');

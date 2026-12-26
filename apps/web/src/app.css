@@ -1025,8 +1025,12 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 .sync-status { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-weight: 500; color: var(--text-3); white-space: nowrap; }
 button.sync-status { border: 0; font-size: inherit; cursor: pointer; }
 .sync-status + .sync-status { margin-left: 8px; }
+.sync-status--why > button { display: inline-flex; align-items: center; gap: 6px; position: relative; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.sync-status--why > button::after { content: ''; position: absolute; inset: -4px -8px; }
+.sync-status--why > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-s); }
+@media (pointer: coarse) { .sync-status--why > button::after { inset: -12px -8px; } }
 .sync-status--saving { color: var(--text-2); }
-.sync-status--offline { padding: 1px 8px; border-radius: var(--radius-pill); color: var(--warn-text); background: var(--warn-soft); font-weight: 600; }
+:is(.sync-status--offline, .sync-status--unstored) { padding: 1px 8px; border-radius: var(--radius-pill); color: var(--warn-text); background: var(--warn-soft); font-weight: 600; }
 
 /* The sign-in over an editor whose session ended: the editor stays mounted
    underneath with the edits it holds. On the dialogs' layer: the editor's own
@@ -2402,6 +2406,7 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
   pointer-events: none;
 }
 .panel:has(.filetree--drag[data-drop="move"])::after { content: 'Drop to move to the top level'; }
+.files-failed { margin: var(--space-2) var(--space-3); color: var(--warn-text); font-size: var(--text-s); line-height: var(--lh-s); }
 .filetree__hint { margin: var(--space-3) var(--space-2) var(--space-1); color: var(--text-3); font-size: var(--text-s); line-height: var(--lh-s); }
 /* nothing to drag files from on a touch screen */
 @media (hover: none) { .filetree__hint { display: none; } }
@@ -3593,6 +3598,13 @@ h3.review__divider { font-size: inherit; line-height: inherit; font-weight: 600;
 .editor-shell--phone .pane--editor > .editor-head > :is(.sync-status, .typeset-short) {
   display: inline-block; flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+/* these two say that text can be lost: the file's name gives way */
+.editor-shell--phone .pane--editor > .editor-head > :is(.sync-status--unstored, .sync-status--ask) { flex-shrink: 0; overflow: visible; }
+/* both at once leave no room for the typeset's state, and little for the name */
+.editor-shell--phone .editor-head:has(> .sync-status--ask + .sync-status--unstored) > .typeset-short { display: none; }
+.editor-shell--phone .editor-head:has(> .sync-status--ask) > .phone-file { flex: 1 1 0; min-width: 0; }
+.editor-shell--phone .editor-head:has(> .sync-status--ask) > .phone-file .file-tab__dir { display: none; }
+.editor-shell--phone .editor-head > .sync-status--ask + .sync-status { margin-left: 0; }
 .editor-shell--phone .editor-head .dot { display: inline-block; vertical-align: 1px; }
 /* a clean typeset is its dot; the label says the rest */
 .editor-shell--phone .typeset-short--ok .typeset-short__text { display: none; }

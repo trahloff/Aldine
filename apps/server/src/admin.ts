@@ -9,7 +9,7 @@ import { isAdmin } from './authz.js';
 import { providers } from './oauth.js';
 import { meteringEnabled, usageFor } from './usage.js';
 import { storageByOwner, storageLimitFor, storageQuotaBytes } from './storage.js';
-import { hocuspocus, onlineUserIds } from './collab.js';
+import { hocuspocus, onlineUserIds, heldDocs } from './collab.js';
 import { deleteConfirmation, endSockets, removeAccount } from './account.js';
 import { adminLimiter, clientKey } from './ratelimit.js';
 import { compilerInfo } from './compile.js';
@@ -118,7 +118,7 @@ export async function adminStats(now = Date.now()): Promise<AdminStats> {
       awaitingApproval: users.filter(auth.awaitingApproval).length,
     },
     projects: { total: metas.filter((m) => !m.deletedAt).length, trashed: metas.filter((m) => !!m.deletedAt).length },
-    collab: { documents: hocuspocus.getDocumentsCount(), connections: hocuspocus.getConnectionsCount() },
+    collab: { documents: hocuspocus.getDocumentsCount(), connections: hocuspocus.getConnectionsCount() - heldDocs() },
     compile: { month, seconds: Math.round(seconds), quotaSeconds, metering: meteringEnabled() },
     storage: { bytes: storage, quotaBytes: storageQuotaBytes() },
     admins: [...auth.ADMIN_EMAILS],
