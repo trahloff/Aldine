@@ -77,9 +77,10 @@ process.on('uncaughtException', (err) => {
 export const tabs = new Set();
 export async function tab(p, document = new Y.Doc()) {
   const heard = [];
+  const other = [];
   const socket = new HocuspocusProviderWebsocket({ url, WebSocketPolyfill: WS, delay: 100, minDelay: 50, maxDelay: 200 });
-  const provider = new HocuspocusProvider({ websocketProvider: socket, name: p.name, document, token: 'x', onStateless: ({ payload }) => heard.push(JSON.parse(payload)) });
-  const t = { document, text: document.getText('content'), heard, provider, close() { tabs.delete(t); provider.destroy(); socket.destroy(); }, last: () => heard.at(-1)?.stored };
+  const provider = new HocuspocusProvider({ websocketProvider: socket, name: p.name, document, token: 'x', onStateless: ({ payload }) => { const m = JSON.parse(payload); (m.type === 'aldine-stored' ? heard : other).push(m); } });
+  const t = { document, other, text: document.getText('content'), heard, provider, close() { tabs.delete(t); provider.destroy(); socket.destroy(); }, last: () => heard.at(-1)?.stored };
   tabs.add(t);
   await until('a tab to sync', () => provider.synced);
   return t;

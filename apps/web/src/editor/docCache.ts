@@ -4,7 +4,7 @@ import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/pro
 import { wsUrl } from '../basePath';
 import { fileSpots, type SpotStore } from './fileSpots';
 import { reconnectProvider } from './syncStatus';
-import { hasUnstoredDocs, watchStored, type Stored } from './stored';
+import { hasAtRiskDocs, hasUnstoredDocs, watchStored, type Stored } from './stored';
 
 /** Files left in this tab that keep their doc, connection and undo history. */
 export const PARKED_MAX = 5;
@@ -19,8 +19,10 @@ export interface CollabDoc {
   readonly undoManager: Y.UndoManager;
   /** Whether the server could put it on its disk. */
   readonly stored: Stored;
-  /** Holds edits the server has not confirmed, or could not put on its disk. */
+  /** Holds edits the server has not confirmed, could not put on its disk, or may have lost. */
   hasUnsent(): boolean;
+  /** The server answered that it does not take the edits this doc holds. */
+  refused(): boolean;
   /** Closes the socket for now; `resume` opens a fresh one. */
   pause(): void;
   resume(): void;
@@ -38,6 +40,13 @@ export const unsentTexts = () => [...unsentDocs].map(([ydoc, name]) => ({ name, 
 const live = new Map<Y.Doc, CollabDoc>();
 /** Those texts, and the ones the server could not put on its disk. */
 export const unsavedTexts = () => [...live.values()].filter((d) => d.hasUnsent()).map(({ name, ytext }) => ({ name, ytext }));
+/** Whether the server may have a text's latest edits after all: it had them when the connection broke. */
+export const perhapsSaved = (ytext: Y.Text) => !unsentDocs.has(ytext.doc!) && !live.get(ytext.doc!)?.stored.unstored();
+/** Whether the edits of a doc that waited have yet to reach the server. */
+export const notDelivered = (ytext: Y.Text) => {
+  const doc = live.get(ytext.doc!);
+  return !!doc && (unsentDocs.has(ytext.doc!) || (doc.stored.atRisk() && !(doc.provider.isSynced && doc.provider.unsyncedChanges <= 0)));
+};
 /** Texts the person was asked about: they have nowhere to go by themselves. */
 export const offeredTexts = new WeakSet<Y.Text>();
 let account: string | undefined;
@@ -48,11 +57,14 @@ export const forgetUnsent = (ytext: Y.Text) => { unsentDocs.delete(ytext.doc!); 
 if (typeof window !== 'undefined') {
   // The pane asks for its own file; this covers the files left meanwhile.
   window.addEventListener('beforeunload', (e) => {
-    if (!unsentDocs.size && !hasUnstoredDocs()) return;
+    if (!unsentDocs.size && !hasUnstoredDocs() && !hasAtRiskDocs()) return;
     e.preventDefault();
     e.returnValue = '';
   });
 }
+
+/** Hocuspocus's message type for "your update was taken", or was not. */
+const SYNC_STATUS = 8;
 
 export function connectDoc(openedAs: string): CollabDoc {
   let name = openedAs;
@@ -84,13 +96,28 @@ export function connectDoc(openedAs: string): CollabDoc {
   // At 'open' only such leftovers are queued: the token, the first sync step
   // and the presence are sent after it, straight to the open socket.
   socket.on('open', () => { (socket as unknown as { messageQueue: unknown[] }).messageQueue = []; });
+  let refused = false;
   // The count can pass zero after a reconnect (see syncStatus).
-  provider.on('unsyncedChanges', () => { if (provider.unsyncedChanges <= 0) unsentDocs.delete(ydoc); });
-  const stored = watchStored(provider);
+  provider.on('unsyncedChanges', () => { if (provider.unsyncedChanges <= 0) { refused = false; unsentDocs.delete(ydoc); } });
+  const stored = watchStored(provider, ydoc);
+  provider.on('authenticated', () => { if (provider.authorizedScope !== 'readonly') refused = false; });
+  // The provider passes over the server's "not taken". It is an answer about
+  // this doc's own state, where the scope alone says nothing about edits the
+  // server had taken in before.
+  provider.on('message', ({ message }: { message: { readVarString(): string; readVarUint(): number } }) => {
+    message.readVarString();
+    if (message.readVarUint() !== SYNC_STATUS || message.readVarUint() === 1) return;
+    if (stored.pending()) unsentDocs.set(ydoc, name);
+    // What it lacks can be the text of others: then nothing of this person's waits.
+    if (!unsentDocs.has(ydoc)) { provider.unsyncedChanges = 0; return; }
+    refused = true;
+    (provider as unknown as { emit(event: string): void }).emit('refused');
+  });
   const doc: CollabDoc = {
     get name() { return name; },
     ydoc, ytext, provider, undoManager, stored,
-    hasUnsent: () => unsentDocs.has(ydoc) || stored.unstored(),
+    hasUnsent: () => unsentDocs.has(ydoc) || stored.unstored() || stored.atRisk(),
+    refused: () => refused && unsentDocs.has(ydoc),
     pause: () => socket.disconnect(),
     resume() {
       // A refusal took the provider off its socket.
@@ -153,8 +180,9 @@ export interface Parkable {
     off(event: string, fn: (...args: any[]) => void): unknown;
   };
   readonly undoManager: { stopCapturing(): void };
-  readonly stored?: Pick<Stored, 'subscribe'>;
+  readonly stored?: Pick<Stored, 'subscribe' | 'pending'>;
   hasUnsent(): boolean;
+  refused?(): boolean;
   pause(): void;
   resume(): void;
   rename(name: string): void;
@@ -216,12 +244,16 @@ export interface DocCache<D extends Parkable> {
   open(name: string): D;
   /** Keeps a doc its pane let go of, or closes it. */
   park(doc: D): void;
-  /** Closes every kept doc `keep` refuses; one holding edits only when `unsentToo`. */
+  /** Closes every kept doc `keep` refuses; one holding edits, or some the
+   *  server has yet to store, only when `unsentToo`. */
   closeParked(keep: (name: string) => boolean, unsentToo?: boolean): void;
   /** Docs whose edits wait: none connects by itself, as its file may be gone by now. */
   waiting(): WaitingDoc[];
   /** Those, and the ones being delivered. */
   undelivered(): WaitingDoc[];
+  /** Docs on screen whose edits the server refused, by its answer on the
+   *  connection that is up; `cutOffToo`: or on the last one. */
+  refusedShown(cutOffToo?: boolean): WaitingDoc[];
   /** The person deleted this file or folder knowing that the latest edits go
    *  with it: its docs close, edits and all, one on screen as soon as its pane lets go. */
   abandon(name: string): void;
@@ -262,8 +294,12 @@ export function createDocCache<D extends Parkable>(connect: (name: string) => D,
     spots.flush();
     doc.destroy();
   };
+  const cut = ({ provider }: D) => !provider.isSynced || provider.status !== 'connected';
+  /** Closing it would forget edits, or that the server has yet to store them.
+   *  One the server cut off is not waited for: it stores what it has. */
+  const needed = (doc: D) => doc.hasUnsent() || (!!doc.stored?.pending() && !cut(doc));
   const trim = (n: number) => {
-    for (const { doc } of parked.slice(n).reverse()) if (!doc.hasUnsent()) drop(doc);
+    for (const { doc } of parked.slice(n).reverse()) if (!needed(doc)) drop(doc);
   };
 
   const deliverable = (p: Parked): WaitingDoc => ({
@@ -275,6 +311,7 @@ export function createDocCache<D extends Parkable>(connect: (name: string) => D,
     deliver() {
       if (!parked.includes(p) || p.state !== 'waiting') return;
       p.state = 'sending';
+      p.refused = false;
       p.doc.resume();
       // One the server did not open goes back to waiting: a refused document
       // is never asked for again on a socket that stays up, and a socket's own
@@ -314,8 +351,7 @@ export function createDocCache<D extends Parkable>(connect: (name: string) => D,
       if (abandoned.has(doc)) { doc.destroy(); return; }
       // A doc still loading or cut off is opened afresh next time, unless it
       // holds edits: those exist nowhere else until the server has them.
-      const cut = () => !provider.isSynced || provider.status !== 'connected';
-      if (cut() && !doc.hasUnsent()) { doc.destroy(); return; }
+      if (cut(doc) && !doc.hasUnsent()) { doc.destroy(); return; }
       // Collaborators see this tab only in the file its pane has open. The
       // state is emptied, not removed: the server echoes its 15 s renewals,
       // and a socket that hears nothing for 30 s closes, taking the doc along.
@@ -332,14 +368,14 @@ export function createDocCache<D extends Parkable>(connect: (name: string) => D,
         if (doc.hasUnsent()) wait(); else drop(doc);
       };
       const onDenied = () => { if (doc.hasUnsent()) wait(); else drop(doc); };
-      const onAuthed = () => { if (provider.authorizedScope === 'readonly' && doc.hasUnsent()) { p.refused = true; wait(); } };
+      const onRefused = () => { p.refused = true; wait(); };
       let settle: ReturnType<typeof setTimeout> | null = null;
       const onCount = () => {
         if (settle) { clearTimeout(settle); settle = null; }
-        if (doc.hasUnsent()) return;
+        if (needed(doc)) return;
         settle = setTimeout(() => {
           p.state = 'kept';
-          if (cut() || p.leaving) drop(doc); else trim(max);
+          if (cut(doc) || p.leaving) drop(doc); else trim(max);
         }, SENT_GRACE_MS);
       };
       const p: Parked = {
@@ -353,7 +389,7 @@ export function createDocCache<D extends Parkable>(connect: (name: string) => D,
           doc.ytext.unobserve(onText);
           provider.off('status', onStatus);
           provider.off('authenticationFailed', onDenied);
-          provider.off('authenticated', onAuthed);
+          provider.off('refused', onRefused);
           provider.off('unsyncedChanges', onCount);
           offStored?.();
         },
@@ -363,22 +399,30 @@ export function createDocCache<D extends Parkable>(connect: (name: string) => D,
       doc.ytext.observe(onText);
       provider.on('status', onStatus);
       provider.on('authenticationFailed', onDenied);
-      if (doc.hasUnsent()) {
-        provider.on('authenticated', onAuthed);
-        provider.on('unsyncedChanges', onCount);
-      }
+      provider.on('refused', onRefused);
+      if (doc.hasUnsent()) provider.on('unsyncedChanges', onCount);
       parked.unshift(p);
-      if (cut()) wait();
+      if (doc.refused?.()) onRefused(); else if (cut(doc)) wait();
       trim(max + 1);
     },
     closeParked(keep, unsentToo = false) {
       for (const p of [...parked]) {
         p.leaving = !keep(p.doc.name);
-        if (p.leaving && (unsentToo || !p.doc.hasUnsent())) drop(p.doc);
+        if (p.leaving && (unsentToo || !needed(p.doc))) drop(p.doc);
       }
     },
-    waiting: () => parked.filter((p) => p.state === 'waiting').map(deliverable),
+    waiting: () => parked.filter((p) => p.state === 'waiting' && p.doc.hasUnsent()).map(deliverable),
     undelivered: () => parked.filter((p) => p.state !== 'kept' && p.doc.hasUnsent()).map(deliverable),
+    refusedShown: (cutOffToo = false) => [...onScreen.values()].filter((doc) => doc.refused?.() && (cutOffToo || doc.provider.isSynced)).map((doc) => ({
+      get name() { return doc.name; },
+      ytext: doc.ytext,
+      refused: true,
+      failed: 0,
+      rename: (to) => doc.rename(to),
+      deliver() { /* it is connected: the server's next answer decides */ },
+      // Cut off at once: the server could take the edits after all, once given up.
+      discard() { abandoned.add(doc); doc.pause(); },
+    })),
     abandon(name) {
       const within = (n: string) => n === name || n.startsWith(`${name}/`);
       for (const [n, open] of onScreen) if (within(n)) abandoned.add(open);
@@ -411,6 +455,7 @@ export const parkDoc = cache.park;
 export const closeParkedDocs = cache.closeParked;
 export const waitingDocs = cache.waiting;
 export const undeliveredDocs = cache.undelivered;
+export const refusedShownDocs = cache.refusedShown;
 export const abandonDoc = cache.abandon;
 export const shownDoc = cache.shown;
 export const followDoc = cache.follow;

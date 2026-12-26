@@ -18,7 +18,7 @@ import CodePane, { CodePaneHandle, type DocEndReason, EditorMode, type LineTarge
 import type { Diagnostic } from '../editor/diagnostics';
 import type { FormatState } from '../editor/visual/commands';
 import { setVisualEngine, setVisualFiles } from '../editor/visual/context';
-import { abandonDoc, closeParkedDocs, followDoc, forgetUnsent, hasUnsentDocs, serverHasFileOf, setDocAccount, shownDoc, unsentTexts } from '../editor/docCache';
+import { abandonDoc, closeParkedDocs, followDoc, forgetUnsent, hasUnsentDocs, perhapsSaved, serverHasFileOf, setDocAccount, shownDoc, unsavedTexts } from '../editor/docCache';
 import { goneSentence, movedSentence, whereIs } from '../editor/movedFiles';
 import { dialogIsOpen } from '../util/dialogs';
 import { download, useUnsentDocs } from '../editor/unsentDocs';
@@ -93,7 +93,7 @@ import { lastOpenFile, rememberOpenFile } from '../util/openFile';
 import { otherTargets, rememberPreviewDocument, storedPreviewDocument } from '../util/previewDocument';
 import SyncStatus from '../components/SyncStatus';
 import type { SyncState } from '../editor/syncStatus';
-import { hasUnstoredDocs, useUnstoredDocs } from '../editor/stored';
+import { hasAtRiskDocs, hasUnstoredDocs, useAtRiskDocs, useUnstoredDocs } from '../editor/stored';
 import { documentTitle } from '../util/documentTitle';
 import { useLeaveGuard } from '../editor/leaveGuard';
 import { errorsFoldAfter, fileLabel, NO_ERRORS, projectFileFor, runErrorKeys, strongerTrigger, toggleErrors, type ErrorsFold, type TypesetTrigger } from '../util/problems';
@@ -233,7 +233,7 @@ const NO_FILES: TreeEntry[] = [];
 /** How long the open file may take to load before the server is asked whether it is there, and for it again. */
 const REFUSED_RETRY_MS = 15_000;
 /** Files left meanwhile are not on the server's disk, and no editor is on screen to say so. */
-const UNSTORED: SyncState = { loaded: true, connected: true, unsynced: false, stale: false, unstored: true, online: true };
+const UNSTORED: SyncState = { loaded: true, connected: true, unsynced: false, stale: false, unstored: true, pending: true, atRisk: false, refused: false, online: true };
 /** What an error says beyond that the server had one. */
 const reasonOf = (err: unknown) => (err instanceof ApiError && (err.status === 0 || typeof err.body?.error === 'string') && err.message !== 'Internal server error' ? err.message : '');
 /** The card over the editor when the session ends while it is open. */
@@ -686,8 +686,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     paneGoesOnAs.current = null;
   }
   // Switching files or branches stays in the editor and is not asked about.
-  const leaving = useLeaveGuard(() => !!(sync?.key === paneKey && sync.state.unsynced && !deletedOpen) || hasUnsentDocs() || hasUnstoredDocs());
+  const leaving = useLeaveGuard(() => !!(sync?.key === paneKey && sync.state.unsynced && !deletedOpen) || hasUnsentDocs() || hasUnstoredDocs(), hasAtRiskDocs);
   const unstored = useUnstoredDocs();
+  const atRisk = useAtRiskDocs();
   const explainUnstored = useCallback((text: string) => toast(text, 'info', { key: 'unstored', sticky: true }), [toast]);
   useEffect(() => {
     if (unstored) return () => dismissToast('unstored');
@@ -855,17 +856,20 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     setSessionEnded('other');
     return true;
   }, []);
-  const unsent = useUnsentDocs(id, !!sessionEnded, otherAccount, () => {
+  /** Bumped to put a new document in the place of the one on screen. */
+  const [reopened, setReopened] = useState(0);
+  const unsent = useUnsentDocs(id, !!sessionEnded, !!project && !project.readOnly && !(authEnabled && project.canEdit === false), otherAccount, () => {
     // the dialog came up by itself: a field it interrupted has the focus again, and what is typed next is meant for it
     try { if (!window.matchMedia('(pointer: fine)').matches) return; } catch { return; }
     requestAnimationFrame(() => {
       const at = document.activeElement;
       if (!dialogIsOpen() && (!at || at === document.body)) codeRef.current?.focus();
     });
-  });
+  }, () => setReopened((n) => n + 1));
   const { giveUp, retry: retryUnsent } = unsent;
   const connected = !!sync?.state.connected;
-  useEffect(() => { if (connected) retryUnsent(); }, [connected, retryUnsent]);
+  const refused = !!sync?.state.refused;
+  useEffect(() => { if (connected) retryUnsent(); }, [connected, refused, retryUnsent]);
   // Focus goes back to the text only once the render that drops `inert` and
   // the sign-in overlay is committed: a frame scheduled at sign-in can run
   // first, and the overlay's removal then leaves focus on <body>.
@@ -956,7 +960,6 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // The open document is over: its branch was deleted, and may have been made
   // again since. What was typed and not saved is offered, and nothing moves
   // until the person says so.
-  const [reopened, setReopened] = useState(0);
   const goneElsewhere = useRef<(file: string) => Promise<boolean>>(async () => false);
   const onDocEnded = useCallback(async (reason: DocEndReason, file: string) => {
     if (reason === 'doc-replaced' && await goneElsewhere.current(file)) return;
@@ -2125,6 +2128,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // "Can view": the files are as read-only as a showcase's, comments are not.
   const viewOnly = authEnabled && project?.canEdit === false && !project.readOnly;
   const locked = !!project?.readOnly || viewOnly;
+  // Without accounts no sign-in answer says that the project became read-only.
+  useEffect(() => { if (refused && !locked) void loadProject(); }, [refused, locked, loadProject]);
   // "Can view" reads and typesets; it neither comments nor replies.
   const noComments = !!project?.readOnly || (viewOnly && project?.role === 'view');
   /** What a suggestion's card in the text offers: what its card in the Comments panel does. */
@@ -3426,7 +3431,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     // One person's waiting edits are not sent under another's name.
     if (user && account.current && account.current !== u.id) {
       if (hasUnsentDocs()) toast(`Edits ${user.name || user.email} had not saved were discarded, because someone else signed in`, 'error');
-      for (const { ytext } of unsentTexts()) forgetUnsent(ytext);
+      else if (hasAtRiskDocs()) toast(`The last edits of ${user.name || user.email} may not be saved, because someone else signed in`, 'error');
+      for (const { ytext } of unsavedTexts()) forgetUnsent(ytext);
       closeParkedDocs(() => false, true);
       setPerson((n) => n + 1);
     }
@@ -4247,8 +4253,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             {activeFile && !previewing && paneMode === 'visual' && editorWide && <FormatToolbar target={codeRef} state={formatState} outlineShown={outlineShown} />}
             {unsent.stuck && <button type="button" className="sync-status sync-status--offline sync-status--ask" onClick={() => { unsent.ask(); void onAccessDenied(); }} data-testid="unsent-edits"><span className="dot dot--warn" aria-hidden="true" />Edits not saved…</button>}
             {activeFile && !previewing && !deletedOpen && sync?.key === paneKey && (unstored || !(unsent.stuck && sync.state.connected))
-              ? <SyncStatus state={{ ...sync.state, unsynced: sync.state.unsynced || hasUnsentDocs(), unstored }} readOnly={locked || notUtf8} onExplain={explainUnstored} />
-              : unstored && <SyncStatus state={UNSTORED} onExplain={explainUnstored} />}
+              ? <SyncStatus state={{ ...sync.state, unsynced: sync.state.unsynced || hasUnsentDocs(), unstored, atRisk: atRisk || sync.state.atRisk }} readOnly={locked || notUtf8} onExplain={explainUnstored} />
+              : unstored ? <SyncStatus state={UNSTORED} onExplain={explainUnstored} />
+                : atRisk && !unsent.stuck && !deletedOpen && <SyncStatus state={{ ...UNSTORED, unstored: false, atRisk, online: navigator.onLine }} />}
             {activeFile && !previewing && shown === 'editor' && typesetShort}
             {activeFile && !previewing && (
               <button
@@ -4276,7 +4283,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               )}
               {deletedOpen && (
                 <div className="remote-pending remote-pending--wrap" role="status" data-testid="deleted-file-banner">
-                  <span className="remote-pending__text">{deletedOpen.text}{deletedOpen.replaced ? ' There is a new file with this name now. This is the deleted text' : ' This is its text'} as this tab had it, read-only.{shownDoc(paneKey)?.hasUnsent() ? ' It has edits that are saved nowhere else.' : ''}</span>
+                  <span className="remote-pending__text">{deletedOpen.text}{deletedOpen.replaced ? ' There is a new file with this name now. This is the deleted text' : ' This is its text'} as this tab had it, read-only.{shownDoc(paneKey)?.hasUnsent() ? ` ${perhapsSaved(shownDoc(paneKey)!.ytext) ? 'Its last edits may be' : 'It has edits that are'} saved nowhere else.` : ''}</span>
                   <button className="btn btn--small btn--primary" data-testid="deleted-file-download" onClick={downloadDeleted}>Download</button>
                   {deletedOpen.replaced && <button className="btn btn--small" data-testid="deleted-file-open-new" onClick={() => openReplacement.current()}>Open the new file</button>}
                   {!locked && !project.manualCommits && <button className="btn btn--small" data-testid="deleted-file-history" onClick={() => { setTab('history'); setSidebar(false); }}>Open History</button>}
@@ -5038,7 +5045,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           projectId={id}
           error={SESSION_ENDED}
           onRetry={() => loadProject()}
-          inPlace={{ unsynced: !!(sync?.key === paneKey && sync.state.unsynced) || hasUnsentDocs(), otherAccount: sessionEnded === 'other', onSignedIn: resumeSession }}
+          inPlace={{ unsynced: !!(sync?.key === paneKey && sync.state.unsynced) || hasUnsentDocs() || atRisk, otherAccount: sessionEnded === 'other', onSignedIn: resumeSession }}
         />
       </div>
     )}
