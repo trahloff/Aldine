@@ -385,3 +385,28 @@ test('a server from before the update cannot say where the file went: the text a
     expect((await get(request, id, 'a.tex')).status()).toBe(404);
   } finally { await cleanup(request, id); }
 });
+
+test('a double-click in a PDF from before a rename opens the renamed file, and from before a deletion says so', async ({ page, request }) => {
+  const id = await createProject(request, 'Preview From Before');
+  try {
+    await page.addInitScript(() => localStorage.setItem('aldine.autoTypeset', '0'));
+    // the trap: another file whose path ends the same
+    await put(request, id, 'a.tex', 'Wrong file.\n');
+    await put(request, id, 'sections/a.tex', 'Findings about wetlands.\n');
+    await put(request, id, 'main.tex', '\\documentclass{article}\n\\begin{document}\n\\input{sections/a}\n\\end{document}\n');
+    await openProject(page, id);
+    await page.getByTestId('typeset-button').click();
+    const word = page.getByTestId('pdf-text').first().locator('span', { hasText: 'Findings' }).first();
+    await expect(word).toBeAttached({ timeout: 120_000 });
+    await rename(request, id, 'sections/a.tex', 'parts/b.tex');
+    await word.dblclick();
+    await opened(page, 'parts/b.tex');
+    await page.getByTestId('file-main.tex').click();
+    await opened(page, 'main.tex');
+    await remove(request, id, 'parts/b.tex');
+    await expect(page.getByTestId('file-b.tex')).toHaveCount(0);
+    await word.dblclick();
+    await expect(page.locator('.toast', { hasText: 'which is not among the project’s files now' })).toBeVisible();
+    await opened(page, 'main.tex');
+  } finally { await cleanup(request, id); }
+});
