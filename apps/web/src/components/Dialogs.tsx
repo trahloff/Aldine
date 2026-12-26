@@ -17,6 +17,8 @@ export interface ConfirmOptions {
   /** It opens by itself, perhaps while someone types: no button has the focus,
    *  so that a space or Enter meant for the text answers nothing. */
   unasked?: boolean;
+  /** Aborted when the question no longer stands: it goes, answered as by Escape. */
+  signal?: AbortSignal;
 }
 
 export interface PromptOptions {
@@ -74,7 +76,10 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
   const api = useRef<Dialogs>({
-    confirm: (o) => new Promise<boolean>((done) => show({ kind: 'confirm', o, done })),
+    confirm: (o) => new Promise<boolean>((done) => {
+      o.signal?.addEventListener('abort', () => { done(false); setOpen((cur) => (cur?.o === o ? null : cur)); }, { once: true });
+      show({ kind: 'confirm', o, done });
+    }),
     prompt: (o) => new Promise<string | null>((done) => { setText(o.value ?? ''); show({ kind: 'prompt', o, done }); }),
   });
 

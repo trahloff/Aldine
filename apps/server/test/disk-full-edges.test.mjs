@@ -380,6 +380,8 @@ await part('a tab asks whether its text is stored', async () => {
   const a = await tab(p);
   const ask = () => a.provider.sendStateless(JSON.stringify({ type: 'aldine-stored?' }));
   const heard = () => a.heard.map((h) => h.stored);
+  await until('the word that a question gets an answer', () => a.other.length === 1);
+  eq(a.other, [{ type: 'aldine-stored-answered' }], 'said once, on connecting');
   a.provider.sendStateless('no json');
   ask();
   await until('the answer', () => a.heard.length === 1);

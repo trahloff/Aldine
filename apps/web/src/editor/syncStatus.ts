@@ -15,11 +15,17 @@ export interface SyncState {
   stale: boolean;
   /** The server has the edits, but could not put them on its disk. */
   unstored: boolean;
+  /** Edits made in this tab that are not known to be on the server's disk. */
+  pending: boolean;
+  /** The connection broke while there were such edits. */
+  atRisk: boolean;
+  /** The server does not take the unsynced edits: the person can only read the document now. */
+  refused: boolean;
   /** What the browser says about the network. */
   online: boolean;
 }
 
-export type SyncPhase = 'connecting' | 'saved' | 'saving' | 'unstored' | 'offline';
+export type SyncPhase = 'connecting' | 'saved' | 'saving' | 'unstored' | 'refused' | 'offline';
 
 /** How long an edit may wait for the server's confirmation before the status
  *  line says so: a confirmation takes milliseconds, and typing must not make
@@ -27,34 +33,40 @@ export type SyncPhase = 'connecting' | 'saved' | 'saving' | 'unstored' | 'offlin
 export const SAVE_GRACE_MS = 1000;
 
 export function syncPhase(s: SyncState): SyncPhase {
-  if (!s.loaded) return s.online && !s.unsynced ? 'connecting' : 'offline';
+  if (!s.loaded) return s.online && !s.unsynced && !s.atRisk ? 'connecting' : 'offline';
   // A socket the network dropped can look connected for a while yet: the
   // browser saying it is offline counts as much as the socket closing.
   if (!s.connected || !s.online) return 'offline';
   if (s.unstored) return 'unstored';
-  if (s.unsynced && s.stale) return 'saving';
+  if (s.unsynced && s.refused) return 'refused';
+  if ((s.unsynced && s.stale) || s.atRisk) return 'saving';
   return 'saved';
 }
 
 export function syncLabel(s: SyncState): { phase: SyncPhase; text: string; title: string } {
   const phase = syncPhase(s);
   if (phase === 'connecting') return { phase, text: 'Connecting…', title: 'Loading the file from the server. You can edit it once it has loaded.' };
-  if (phase === 'saved') return { phase, text: 'Saved', title: 'Every edit made here is on the server.' };
+  if (phase === 'saved') return { phase, text: 'Saved', title: s.unsynced || s.pending ? 'Your latest edits are being saved. This takes a few seconds.' : 'Every edit made here is saved on the server.' };
   if (phase === 'unstored') return { phase, text: 'Not saved', title: 'The server cannot write to its disk, so the latest edits are not saved. Keep this tab open and tell whoever runs the server. Saving is tried again until it works.' };
-  if (phase === 'saving') return { phase, text: 'Saving…', title: 'Sending your latest edits to the server.' };
-  if (!s.loaded && !s.unsynced) return { phase, text: 'Offline', title: 'The file opens for editing once the connection is back.' };
+  const refused = 'You can no longer edit this file, so the server did not take your latest edits. They are only in this tab. Keep it open until you have downloaded them.';
+  if (phase === 'refused') return { phase, text: 'Not saved', title: refused };
+  if (phase === 'saving') return { phase, text: 'Saving…', title: s.unsynced ? 'Sending your latest edits to the server.' : 'The connection was lost while your latest edits were being saved. The server is saving them now. Keep the tab open until this says “Saved”.' };
+  if (!s.loaded && !s.unsynced && !s.atRisk) return { phase, text: 'Offline', title: 'The file opens for editing once the connection is back.' };
   if (s.unstored) {
     return { phase, text: `Not saved · ${s.online ? 'reconnecting' : 'offline'}`, title: 'The server could not write to its disk before the connection was lost, so the latest edits may be only in this tab. Keep the tab open and tell whoever runs the server.' };
   }
   // An edit on its way over a socket that still works (a server on this
   // machine while the network is down) is not one waiting for the connection.
   if (s.unsynced && (s.stale || !s.connected)) {
-    return { phase, text: `Not saved · ${s.online ? 'reconnecting' : 'offline'}`, title: 'Your latest edits are kept in this tab and saved once the connection is back. Keep the tab open until then.' };
+    return { phase, text: `Not saved · ${s.online ? 'reconnecting' : 'offline'}`, title: s.refused ? refused : 'Your latest edits are kept in this tab and saved once the connection is back. Keep the tab open until then.' };
+  }
+  if (s.atRisk) {
+    return { phase, text: `Maybe not saved · ${s.online ? 'reconnecting' : 'offline'}`, title: 'The connection was lost before the server had saved your last few seconds of typing. They are kept in this tab. Keep the tab open until this says “Saved”.' };
   }
   return {
     phase,
     text: s.online ? 'Reconnecting…' : 'Offline',
-    title: 'Every edit so far is saved. Edits you make now are saved once the connection is back.',
+    title: s.pending ? 'The server has your latest edits and is saving them. Edits you make now are saved once the connection is back.' : 'Every edit so far is saved. Edits you make now are saved once the connection is back.',
   };
 }
 
@@ -66,6 +78,7 @@ export interface ProviderLike extends Emitter {
   status: string;
   isSynced: boolean;
   unsyncedChanges: number;
+  readonly authorizedScope?: string;
   connect(): Promise<unknown> | void;
   configuration: { websocketProvider: SocketLike };
 }
@@ -88,22 +101,23 @@ const settle = (p: Promise<unknown> | void) => { if (p) p.catch(() => { /* the s
 /**
  * Follows `provider` and `doc` from now on, reporting every change of the
  * state to `onChange` (once right away). While edits are unconfirmed, or
- * `stored` says the server could not put them on its disk, closing or reloading the tab asks first.
+ * `stored` says the server could not put them on its disk or may have lost
+ * them, closing or reloading the tab asks first.
  *
  * Create it after the provider, so the provider has counted an edit by the
  * time this sees it.
  */
-export function watchSync(provider: ProviderLike, doc: DocLike, onChange: (s: SyncState) => void, win: WindowLike = window, stored?: { unstored(): boolean; subscribe(fn: () => void): () => void }): { current(): SyncState; dispose(): void } {
+export function watchSync(provider: ProviderLike, doc: DocLike, onChange: (s: SyncState) => void, win: WindowLike = window, stored?: { unstored(): boolean; pending(): boolean; atRisk(): boolean; subscribe(fn: () => void): () => void }): { current(): SyncState; dispose(): void } {
   // A doc kept from an earlier visit to the file (editor/docCache) is synced already.
   let loaded = provider.isSynced;
   let connected = provider.status === 'connected' && provider.isSynced;
   let unsynced = false;
   let stale = false;
-  let unstored = !!stored?.unstored();
+  let refused = false;
   let online = win.navigator.onLine;
   let staleTimer: ReturnType<typeof setTimeout> | null = null;
 
-  const current = (): SyncState => ({ loaded, connected, unsynced, stale, unstored, online });
+  const current = (): SyncState => ({ loaded, connected, unsynced, stale, unstored: !!stored?.unstored(), pending: !!stored?.pending(), atRisk: !!stored?.atRisk(), refused, online });
   let last = '';
   const emit = () => {
     const s = current();
@@ -120,17 +134,18 @@ export function watchSync(provider: ProviderLike, doc: DocLike, onChange: (s: Sy
   };
   let guarding = false;
   const setGuard = () => {
-    const v = unsynced || unstored;
+    const v = unsynced || !!stored?.unstored() || !!stored?.atRisk();
     if (v === guarding) return;
     guarding = v;
     if (v) win.addEventListener('beforeunload', guard);
     else win.removeEventListener('beforeunload', guard);
   };
-  const onStored = () => { unstored = !!stored?.unstored(); setGuard(); emit(); };
+  const onStored = () => { setGuard(); emit(); };
   const setUnsynced = (v: boolean) => {
     if (v === unsynced) return;
     unsynced = v;
     stale = false;
+    if (!v) refused = false;
     if (staleTimer) { clearTimeout(staleTimer); staleTimer = null; }
     if (v) staleTimer = setTimeout(() => { staleTimer = null; stale = true; emit(); }, SAVE_GRACE_MS);
     setGuard();
@@ -152,6 +167,9 @@ export function watchSync(provider: ProviderLike, doc: DocLike, onChange: (s: Sy
     connected = provider.status === 'connected' && provider.isSynced;
     emit();
   };
+  // Also for edits the server had confirmed, and lost when it died.
+  const onRefused = () => { setUnsynced(true); refused = true; emit(); };
+  const onAuthed = () => { if (provider.authorizedScope !== 'readonly') { refused = false; emit(); } };
   const onNetwork = () => {
     const was = online;
     online = win.navigator.onLine;
@@ -171,6 +189,8 @@ export function watchSync(provider: ProviderLike, doc: DocLike, onChange: (s: Sy
   provider.on('unsyncedChanges', onCount);
   provider.on('status', onLink);
   provider.on('synced', onLink);
+  provider.on('refused', onRefused);
+  provider.on('authenticated', onAuthed);
   doc.on('update', onUpdate);
   win.addEventListener('online', onNetwork);
   win.addEventListener('offline', onNetwork);
@@ -186,6 +206,8 @@ export function watchSync(provider: ProviderLike, doc: DocLike, onChange: (s: Sy
       provider.off('unsyncedChanges', onCount);
       provider.off('status', onLink);
       provider.off('synced', onLink);
+      provider.off('refused', onRefused);
+      provider.off('authenticated', onAuthed);
       doc.off('update', onUpdate);
       offStored?.();
       win.removeEventListener('online', onNetwork);

@@ -2,6 +2,7 @@
  * SIGTERM while the disk takes nothing: the server still ends by itself, and
  * what it could not store comes back from the tab that stayed open, once.
  * With room again by then, the stop itself stores it, also when no tab is left.
+ * An ordinary stop answers the tab that asks after its last edit.
  *
  * The real server process (src/index.ts) and a real collab socket.
  */
@@ -56,7 +57,7 @@ const made = [];
 const connect = (id, document) => {
   let told;
   const socket = new HocuspocusProviderWebsocket({ url: `${base.replace('http', 'ws')}/collab`, WebSocketPolyfill: WS, delay: 200, minDelay: 100, maxDelay: 500 });
-  const provider = new HocuspocusProvider({ websocketProvider: socket, name: `${id}::main::main.tex`, document, token: 'x', onStateless: ({ payload }) => { told = JSON.parse(payload).stored; } });
+  const provider = new HocuspocusProvider({ websocketProvider: socket, name: `${id}::main::main.tex`, document, token: 'x', onStateless: ({ payload }) => { const m = JSON.parse(payload); if (m.type === 'aldine-stored') told = m.stored; } });
   const t = { provider, told: () => told, close() { provider.destroy(); socket.destroy(); } };
   made.push(t);
   return t;
@@ -69,6 +70,18 @@ try {
   const document = new Y.Doc();
   const tab = connect(id, document);
   await until('the tab to sync', () => tab.provider.synced);
+
+  document.getText('content').insert(0, 'typed right before the stop ');
+  await until('the server to have it', () => !tab.provider.hasUnsyncedChanges);
+  eq(times('typed right before the stop'), 0, 'setup: only the server has it');
+  tab.provider.sendStateless(JSON.stringify({ type: 'aldine-stored?' }));
+  document.getText('content').insert(0, '.');
+  await until('the server to have read the question before it', () => !tab.provider.hasUnsyncedChanges);
+  eq(await stop(), 0, 'an ordinary stop');
+  await until('the tab to hear from it that its last edit is stored', () => tab.told() === true, 5000);
+  eq(times('typed right before the stop'), 1, 'and it is');
+  await start();
+  await until('the tab to be back', () => tab.provider.synced);
 
   flagged(true);
   document.getText('content').insert(0, 'typed on a full disk ');
