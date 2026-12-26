@@ -9,7 +9,7 @@ import type { Passage } from '../util/pdfPassage';
 import { clampZoom, PDF_ZOOM_RANGE, PDF_ZOOM_STEPS, wheelZoom } from '../util/filePreview';
 import { usePdfFrame } from '../pdfFrame';
 import { LiveBook, type LiveFrame } from '../live/pages';
-import { livePage, liveWorker, type LivePage } from '../live/pdfPage';
+import { livePage, liveStage, liveWorker, type LivePage } from '../live/pdfPage';
 import type { DrawParts, LiveClient } from '../live/client';
 import { outputFileName } from '../util/outputFiles';
 import PdfFindBar from './PdfFindBar';
@@ -348,6 +348,7 @@ function createLayout(
   // pdf.js waits for an animation frame before each stretch of drawing on
   // screen, which would put a live page a frame or two later. It draws for
   // print without waiting.
+  // A live page's canvas belongs to the document its fonts are in.
   const renderLive = (proxy: PDFPageProxy, canvasContext: CanvasRenderingContext2D, viewport: PageViewport) => proxy.render({ canvasContext, viewport, intent: 'print' });
 
   /** A page past the PDF's end whose live page has not come yet. */
@@ -373,10 +374,13 @@ function createLayout(
         canvas.width = Math.floor(viewport.width * dpr);
         canvas.height = Math.floor(viewport.height * dpr);
         const cctx = canvas.getContext('2d')!;
-        cctx.scale(dpr, dpr);
-        const task = used ? renderLive(proxy, cctx, viewport) : proxy.render({ canvasContext: cctx, viewport });
+        const off = used ? sheet(true) : canvas;
+        if (used) { off.width = canvas.width; off.height = canvas.height; }
+        const octx = off.getContext('2d')!;
+        octx.scale(dpr, dpr);
+        const task = used ? renderLive(proxy, octx, viewport) : proxy.render({ canvasContext: octx, viewport });
         tasks.add(task);
-        try { await task.promise; } finally { tasks.delete(task); }
+        try { await task.promise; if (used) cctx.drawImage(off, 0, 0); } finally { tasks.delete(task); if (used) putBack(off); }
         if (!live) return;
         states.set(i, 'done');
         drawnFrom.set(i, used);
@@ -396,6 +400,12 @@ function createLayout(
   let inHand = 0;
   const refreshing = new Map<number, Promise<unknown>>();
   const spare: HTMLCanvasElement[] = [];
+  const sheet = (forLive: boolean): HTMLCanvasElement => {
+    const owner = forLive ? liveStage() : document;
+    const k = spare.findIndex((c) => c.ownerDocument === owner);
+    return k >= 0 ? spare.splice(k, 1)[0] : owner.createElement('canvas');
+  };
+  const putBack = (off: HTMLCanvasElement) => { if (live) spare.push(off); else off.width = off.height = 0; };
   // A live page does not wait in line behind the pages scrolled past.
   const swappable = (i: number) => states.get(i) === 'done' || (near.has(i) && inHand !== i && !!inPlace(i));
   const refresh = (i: number): Promise<DrawParts | null> => {
@@ -406,9 +416,9 @@ function createLayout(
     return job;
   };
   const redraw = async (i: number, page: PageInfo): Promise<DrawParts | null> => {
-    const off = spare.pop() ?? document.createElement('canvas');
+    const next = inPlace(i);
+    const off = sheet(!!next);
     try {
-      const next = inPlace(i);
       const t0 = performance.now();
       const proxy = await (next ? next.open() : pdf.getPage(i));
       if (!live) return null;
@@ -436,7 +446,7 @@ function createLayout(
       const at = performance.now();
       return { open: t1 - t0, draw: t2 - t1, swap: at - t2, at };
     } finally {
-      if (live) spare.push(off); else off.width = off.height = 0;
+      putBack(off);
     }
   };
 

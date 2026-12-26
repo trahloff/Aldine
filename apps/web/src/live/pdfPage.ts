@@ -19,6 +19,19 @@ let worker: PDFWorker | null = null;
 /** One worker for all live pages, apart from the typeset PDF's own, whose drawing would hold them up. Starting it takes longer than drawing a page. */
 export const liveWorker = (): PDFWorker => (worker && !worker.destroyed ? worker : (worker = new pdfjs.PDFWorker()));
 
+let stage: Document | null = null;
+/** An empty document for the fonts of live pages. Registered with the app's own, each page's fonts would have the whole app laid out anew. */
+export function liveStage(): Document {
+  if (stage?.defaultView) return stage;
+  const frame = document.createElement('iframe');
+  // display: none would leave its canvases without fonts.
+  frame.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden';
+  frame.tabIndex = -1;
+  frame.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(frame);
+  return (stage = frame.contentDocument!);
+}
+
 export function livePage(frame: LiveFrame): LivePage {
   let task: PDFDocumentLoadingTask | null = null;
   let opened: Promise<PDFPageProxy> | null = null;
@@ -29,7 +42,7 @@ export function livePage(frame: LiveFrame): LivePage {
     open() {
       if (!opened) {
         // pdf.js takes the buffer away
-        const mine = task = pdfjs.getDocument({ data: frame.pdf.slice(), worker: liveWorker(), cMapUrl, cMapPacked: true, isEvalSupported: false, disableFontFace: true });
+        const mine = task = pdfjs.getDocument({ data: frame.pdf.slice(), worker: liveWorker(), cMapUrl, cMapPacked: true, isEvalSupported: false, ownerDocument: liveStage() });
         opened = mine.promise.then((pdf) => pdf.getPage(1)).then((page) => { self.view = page.getViewport({ scale: 1 }); return page; });
       }
       return opened;
