@@ -240,3 +240,16 @@ test('the previewed document renamed by someone else stays the previewed one', a
     await expect(page.getByTestId('deleted-file-banner')).toHaveCount(0);
   } finally { await cleanup(request, id); }
 });
+
+test('a server from before the update cannot say where the file went: the text and the unsent edits stay', async ({ page, request }) => {
+  const id = await createProject(request, 'Older Server');
+  try {
+    await page.route(/\/file\/moved\?/, (route) => route.fulfill({ status: 404, contentType: 'application/json', body: '{"message":"Route GET not found","error":"Not Found","statusCode":404}' }));
+    await open(page, request, id, 'a.tex');
+    await typeThrough(page, words(1, 12), () => rename(request, id, 'a.tex', 'b.tex'));
+    await expect(page.getByTestId('deleted-file-banner')).toContainText('a.tex is no longer on main: it was deleted or renamed.');
+    await expect(editor(page)).toContainText('HERE zq1 zq2 zq3');
+    expect(await read(request, id, 'b.tex')).toContain('HERE zq1');
+    expect((await get(request, id, 'a.tex')).status()).toBe(404);
+  } finally { await cleanup(request, id); }
+});
