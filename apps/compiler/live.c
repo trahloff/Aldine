@@ -25,6 +25,7 @@
 #include <stdio_ext.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
@@ -302,7 +303,12 @@ static void serving(void) {
   event("serve %d", getpid());
   for (;;) {
     command("serve", line, sizeof line);
-    if (!copy()) { unhold(); sscanf(line, "%31s", job); return; }
+    if (!copy()) {
+      struct rlimit most = {15 + cpu() / 1000, 16 + cpu() / 1000}; /* also for the Ghostscript it may start, which outlives it when it is given up */
+      setrlimit(RLIMIT_CPU, &most);
+      unhold(); sscanf(line, "%31s", job); event("work %s %d", job, getpid());
+      return;
+    }
   }
 }
 
@@ -376,8 +382,10 @@ int __uflow(FILE *f) {
   if (n) f->_IO_read_end = c == '\n' ? n : n + 1;
   return c;
 }
-int fseek(FILE *f, long o, int w) { init(); unveil(f); int r = r_fseek(f, o, w); veil(f); return r; }
-int fseeko64(FILE *f, off_t o, int w) { init(); unveil(f); int r = r_fseeko(f, o, w); veil(f); return r; }
+/* Read from place to place: a picture, though its header may have been read by letters. */
+static void jumped(FILE *f) { if (on) { struct file *x = find(f); if (x && !x->wr) { x->whole = 1; x->text = 0; } } }
+int fseek(FILE *f, long o, int w) { init(); jumped(f); unveil(f); int r = r_fseek(f, o, w); veil(f); return r; }
+int fseeko64(FILE *f, off_t o, int w) { init(); jumped(f); unveil(f); int r = r_fseeko(f, o, w); veil(f); return r; }
 void rewind(FILE *f) { init(); unveil(f); r_rewind(f); veil(f); }
 long ftell(FILE *f) { init(); unveil(f); long r = r_ftell(f); veil(f); return r; }
 
@@ -387,7 +395,7 @@ int getc(FILE *f) {
   struct file *x = on ? find(f) : NULL;
   if (x && x->end) return f->_IO_read_ptr < f->_IO_read_end ? (unsigned char)*f->_IO_read_ptr++ : __uflow(f);
   int c = r_getc(f);
-  if (!x || x->wr) return c;
+  if (!x || x->wr || x->whole) return c;
   x->text = 1;
   if (c == EOF) { x->eof = 1; return c; }
   x->pos++;

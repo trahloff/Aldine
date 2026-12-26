@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const { PAGE_MAX, TooLarge } = require('./livepdf');
 
-const JOB_LIMIT_MS = 10_000;
+const JOB_LIMIT_MS = 10_000; // from when it is begun
 /** Its pages stay in memory; one of 170 pages has 4 MB. */
 const XDV_MAX = 128 * 1024 * 1024;
 const BOP = 139, EOP = 140, POST = 248;
@@ -239,19 +239,21 @@ class Maker {
       rest += d;
       let i;
       while ((i = rest.indexOf('\n')) >= 0) {
-        const [what, id] = rest.slice(0, i).split(' ');
+        const [what, id, pid] = rest.slice(0, i).split(' ');
         rest = rest.slice(i + 1);
         if (what === 'serve') { this.pid = Number(id); this.next(); } else if (what === 'made') this.made(id);
+        else if (what === 'work') this.begun(id, Number(pid));
       }
     });
     child.stdio[3].on('error', () => {});
     child.on('error', () => {});
   }
 
-  make(xdv, done, first) {
+  /** `wanted` is asked before the page is begun; `done` gets undefined for one that is not wanted any more. */
+  make(xdv, done, wanted, first) {
     const id = String(this.seq++);
     fs.writeFileSync(path.join(this.dir, `j.${id}.xdv`), xdv);
-    this.jobs.set(id, { done, timer: setTimeout(() => this.kill(), JOB_LIMIT_MS) });
+    this.jobs.set(id, { done, wanted });
     if (first) this.queue.unshift(id);
     else this.queue.push(id);
     this.next();
@@ -259,12 +261,33 @@ class Maker {
 
   /** One command at a time: the file that holds it is gone once it is taken. */
   next() {
-    if (!this.pid || this.now || !this.queue.length) return;
+    if (!this.pid || this.now) return;
+    while (this.queue.length && !this.jobs.get(this.queue[0]).wanted()) {
+      const id = this.queue.shift(), { done } = this.jobs.get(id);
+      this.jobs.delete(id);
+      fs.rm(path.join(this.dir, `j.${id}.xdv`), { force: true }, () => {});
+      done(undefined);
+      if (this.now) return;
+    }
+    if (!this.queue.length) return;
     this.now = this.queue.shift();
     const to = path.join(this.dir, 'c.serve');
     fs.writeFileSync(`${to}.new`, `${this.now}\n`);
     fs.renameSync(`${to}.new`, to);
     try { process.kill(this.pid, 'SIGUSR1'); } catch { /* gone */ }
+  }
+
+  /** One page that takes too long is given up, and what it converted so far with it. */
+  begun(id, pid) {
+    const job = this.jobs.get(id);
+    if (!job) return;
+    job.timer = setTimeout(() => {
+      try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ }
+      // A picture half converted would pass for a whole one.
+      const tmp = path.join(this.dir, 'tmp');
+      for (const f of fs.readdirSync(tmp)) if (f.startsWith('dvipdfm')) fs.rmSync(path.join(tmp, f), { force: true });
+      this.made(id);
+    }, JOB_LIMIT_MS);
   }
 
   made(id) {

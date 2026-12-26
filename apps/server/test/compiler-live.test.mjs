@@ -47,10 +47,14 @@ fs.mkdirSync(path.join(dir, 'parts'), { recursive: true });
 const words = 'some plain words that fill the line and go on for a while until it is long enough. ';
 const chapter = (name, n) => `\\section{${name}}\n${Array.from({ length: n }, (_, i) => `Paragraph ${i} of ${name}. ${words.repeat(5)}\n\n`).join('')}`;
 let texts = {
-  'main.tex': `\\documentclass{article}\n\\usepackage{hyperref}\n\\begin{document}\nThe opening line.\n\n${chapter('Alpha', 60)}\\input{parts/two}\n${chapter('Gamma', 60)}\nThe end.\n\n\\end{document}\n`,
+  'main.tex': `\\documentclass{article}\n\\usepackage{graphicx,hyperref}\n\\begin{document}\nThe opening line.\n\n${chapter('Alpha', 60)}\\input{parts/two}\n${chapter('Gamma', 60)}\nThe end.\n\n\\end{document}\n`,
   'parts/two.tex': chapter('Beta', 60),
 };
 for (const [f, t] of Object.entries(texts)) fs.writeFileSync(path.join(dir, f), t);
+
+/** A grey square. */
+const JPEG = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABQODxIPDRQSEBIXFRQYHjIhHhwcHj0sLiQySUBMS0dARkVQWnNiUFVtVkVGZIhlbXd7gYKBTmCNl4x9lnN+gXz/wAALCAAQABABAREA/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/9oACAEBAAA/AKFFFFf/2Q==', 'base64');
+fs.writeFileSync(path.join(dir, 'dot.jpg'), JPEG);
 
 const frames = [];
 let waiting = [];
@@ -168,6 +172,13 @@ try {
   check(shows(got, 'Xylophon'), 'a key after the caret has moved about shows');
   check(Date.now() - pressed < 4000, `and waits for no copy that never comes: ${Date.now() - pressed} ms`);
   await edit('main.tex', (t) => t.replace(', Xylophon', ''));
+
+  // A copy taken after a picture's header was read and before its page was out: the picture is on the page whole.
+  await edit('main.tex', (t) => t.replace('Paragraph 25 of Gamma', '\\begin{figure}[t]\\includegraphics{dot.jpg}\\end{figure}\n\nParagraph 25 of Gamma'));
+  for (const w of ['Pelikan', 'Quokka']) {
+    got = await edit('main.tex', (t) => t.replace('Paragraph 25 of Gamma', `Paragraph 25 of Gamma ${w}`));
+    check(got.some((p) => p.pdf.includes(JPEG)), `the page has its picture (${w})`);
+  }
 
   // Faster than pages can come: only the newest text counts.
   for (const w of ['F', 'Fi', 'Fin', 'Fine', 'Finer']) { rev++; texts['main.tex'] = texts['main.tex'].replace(/Paragraph 40 of Alpha\S*/, `Paragraph 40 of Alpha${w}.`); await post('/live/edit', { rev, file: 'main.tex', text: texts['main.tex'] }); given['main.tex'] = Buffer.from(texts['main.tex']); }

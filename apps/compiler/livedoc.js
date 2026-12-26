@@ -33,7 +33,7 @@ const MAX_MB = Math.max(64, Number(process.env.LIVE_MEMORY_MB) || 350);
 const REST_AFTER_MS = 350;
 /** A newer edit waits this long at most for the page of the one before, or on a page that is slow to make a little longer than its last time. */
 const PAGE_WAIT_MS = 400;
-const PAGE_WAIT_MAX_MS = 1500;
+const PAGE_WAIT_MAX_MS = 3000;
 /** How far after an edit the pages on screen are still made at once. */
 const AHEAD_PAGES = 60;
 const PASS_LIMIT_MS = 180_000;
@@ -711,10 +711,10 @@ class XeEngine extends Engine {
   start() {
     this.pdfs ??= new Map(); // hash -> PDF, or null for a page that failed or is too large
     this.pdfBytes ??= 0;
-    this.making ??= new Map(); // hash -> who waits for it, each once
+    this.making ??= new Map(); // hash -> who waits for it, each once, and for which run
     this.redraw ??= () => { if (this.s.engine === this) this.s.refresh(); };
     if (!this.maker) {
-      const args = [`LD_PRELOAD=${LIB}`, 'xdvipdfmx', '-q', '-z', '1', '-o', path.join(this.dir, 'page.pdf'), path.join(this.dir, 'page.xdv')];
+      const args = [`LD_PRELOAD=${LIB}`, 'xdvipdfmx', '-q', '-z', '1', '-I', '24', '-o', path.join(this.dir, 'page.pdf'), path.join(this.dir, 'page.xdv')];
       const env = { ...process.env, ...sandbox.runEnv(this.dir), ALDINE_LIVE_DIR: this.dir, ALDINE_LIVE_SERVE: 'page.xdv' };
       const child = spawn(...sandbox.command('env', args, { read: [this.s.absDir, LIB], write: [this.dir] }), { cwd: path.join(this.s.absDir, this.s.rootDir), detached: true, stdio: ['ignore', 'ignore', 'ignore', 'pipe'], env });
       this.s.tell({ group: child.pid });
@@ -741,7 +741,7 @@ class XeEngine extends Engine {
       const at = part.pageList()[page - 1];
       const meta = this.meta(run, page, logFrom);
       part.close();
-      if (at) this.make(cut(at), (hash, pdf) => {
+      if (at) this.make(cut(at), run, (hash, pdf) => {
         if (run.dead) return;
         if (pdf) this.deliver(run, { ...meta, hash }, pdf);
         this.paid(run, page);
@@ -752,14 +752,15 @@ class XeEngine extends Engine {
   }
 
   /** `done` with the PDF of a page: at once when it was made before. The page of an edit goes `first`. */
-  make({ xdv, hash }, done, first = false) {
+  make({ xdv, hash }, run, done, first = false) {
     if (this.pdfs.has(hash)) { done(hash, this.pdfs.get(hash)); return; }
     const wait = this.making.get(hash);
-    if (wait) { wait.add(done); return; }
-    this.making.set(hash, new Set([done]));
+    if (wait) { wait.set(done, run); return; }
+    const all = new Map([[done, run]]);
+    this.making.set(hash, all);
     this.maker.make(xdv, (pdf) => this.guard(() => {
-      const all = this.making.get(hash);
       this.making.delete(hash);
+      if (pdf === undefined) return;
       this.pdfs.set(hash, pdf);
       this.pdfBytes += pdf?.length ?? 0;
       for (const [k, p] of this.pdfs) {
@@ -767,8 +768,8 @@ class XeEngine extends Engine {
         this.pdfs.delete(k);
         this.pdfBytes -= p?.length ?? 0;
       }
-      for (const f of all) f(hash, pdf);
-    }), first);
+      for (const f of all.keys()) f(hash, pdf);
+    }), () => [...all.values()].some((r) => !r.dead), first);
   }
 
   page(n) {
@@ -779,7 +780,7 @@ class XeEngine extends Engine {
     if (!at) return null;
     const one = cut(at);
     if (this.pdfs.has(one.hash)) return { hash: one.hash, pdf: this.pdfs.get(one.hash) };
-    this.make(one, this.redraw);
+    this.make(one, run, this.redraw);
     return null;
   }
 }
