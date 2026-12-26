@@ -191,7 +191,7 @@ function onFrame(s: Stream, head: Record<string, unknown>, body: Buffer): void {
   if (head.type === 'state') {
     const state = head.state as 'starting' | 'ready' | 'off';
     if (state === 'ready') s.tries = 0;
-    if (state === 'off') s.offAt = textRev(s.projectId, s.branch);
+    if (state === 'off') { s.offAt = textRev(s.projectId, s.branch); forgetPages(s); }
     setState(s, { state, ...(typeof head.reason === 'string' ? { reason: head.reason } : {}), ...(typeof head.pages === 'number' ? { pages: head.pages } : {}) });
   } else if (head.type === 'page') {
     const h = head as unknown as PageHeader;

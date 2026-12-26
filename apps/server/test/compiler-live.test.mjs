@@ -163,6 +163,21 @@ try {
   check(!fs.readdirSync(tmp).some((f) => f.startsWith('aldine-live-')), 'and its folder is gone');
   eq((await post('/live/edit', { rev: rev + 1, file: 'main.tex', text: 'x' })).status, 400, 'an edit of a closed session is refused');
 
+  // One line, no line end: nothing to typeset on from, so an edit starts anew.
+  const line = (t) => `\\documentclass{article}\\begin{document}${t}\\end{document}`;
+  fs.writeFileSync(path.join(dir, 'line.tex'), line('one'));
+  const closing = new AbortController();
+  const oneLine = await post('/live/open', { rootFile: 'line.tex', engine: 'pdf', rev: 0, look: { pages: [1, 1] } }, closing.signal);
+  let said = '';
+  (async () => { for await (const c of oneLine.body) said += Buffer.from(c).toString('latin1'); })().catch(() => {});
+  const hears = async (what, re) => { for (let i = 0; i < 300 && !re.test(said); i++) await new Promise((r) => setTimeout(r, 100)); check(re.test(said), what); };
+  await hears('a document of one line settles', /"settled","rev":0/);
+  await new Promise((r) => setTimeout(r, 300));
+  eq((await post('/live/edit', { rootFile: 'line.tex', rev: 1, file: 'line.tex', text: line('two') })).status, 200, 'and takes an edit');
+  await hears('which is typeset', /"settled","rev":1/);
+  check(!said.includes('"off"'), 'and live pages stay on');
+  closing.abort();
+
   // A document whose PDF is made to hurt whoever reads it ends its own live pages and nothing else.
   fs.writeFileSync(path.join(dir, 'heavy.bin'), `<< /X (${'1'.repeat(8_000_000)}) >>`);
   fs.writeFileSync(path.join(dir, 'heavy.tex'), '\\documentclass{article}\\begin{document}\\immediate\\pdfobj file{heavy.bin}x\\end{document}\n');

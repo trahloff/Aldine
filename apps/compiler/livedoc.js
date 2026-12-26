@@ -36,6 +36,8 @@ const PAGE_WAIT_MAX_MS = 1500;
 /** How far after an edit the pages on screen are still made at once. */
 const AHEAD_PAGES = 60;
 const PASS_LIMIT_MS = 180_000;
+/** Typesetting past the edited page, in all, without one run that came to the document's end. */
+const UNENDED_LIMIT_MS = 600_000;
 const OUT_SUBDIR = '.aldine-out';
 /** What the engine reads back from its last run; anything larger is no reference file. */
 const AUX_MAX = 32 * 1024 * 1024;
@@ -108,6 +110,7 @@ class Engine {
     }
     for (const [file, text] of session.texts) this.write(file, text);
     this.started = Date.now();
+    this.unended = 0; // milliseconds: UNENDED_LIMIT_MS
     this.start();
     this.gauge = setInterval(() => this.guard(() => { if (!this.cur?.done) this.measure(); }), 3000);
   }
@@ -151,8 +154,25 @@ class Engine {
     });
     child.stdio[3].on('error', () => {});
     child.on('error', (err) => this.fail(`The typesetter did not start: ${err.message}`));
-    child.on('close', () => { if (child === this.child) this.fail(this.stderr.trim().split('\n')[0] || 'The typesetter stopped.'); });
+    child.on('close', () => {
+      if (child !== this.child) return;
+      // A document of one line leaves no copy behind: the next edit starts it anew.
+      if (this.cur?.done && !this.chain.length) { this.child = null; this.s.tell({ gone: child.pid }); return; }
+      this.fail(this.stderr.trim().split('\n')[0] || 'The typesetter stopped.');
+    });
     this.limit();
+    this.goOn(this.cur);
+  }
+
+  /** `run` goes on to the end of the document from here. */
+  goOn(run) {
+    if (this.unended > UNENDED_LIMIT_MS) { this.fail('This document takes too long to typeset for live pages.'); return; }
+    run.since = Date.now();
+  }
+
+  stopped(run) {
+    if (run?.since) this.unended += Date.now() - run.since;
+    if (run) run.since = 0;
   }
 
   guard(fn) {
@@ -303,6 +323,7 @@ class Engine {
 
   /** End a run and forget it once no other run builds on its pages. */
   end(run) {
+    this.stopped(run);
     run.dead = true;
     if (run.pid && !run.done) this.signal(run.pid, 'SIGKILL');
     for (const p of run.waiting ?? []) this.signal(p, 'SIGKILL');
@@ -348,8 +369,11 @@ class Engine {
   again() {
     const old = this.child;
     this.child = null;
-    try { process.kill(-old.pid, 'SIGKILL'); } catch { /* gone */ }
-    this.s.tell({ gone: old.pid });
+    this.stopped(this.cur);
+    if (old) {
+      try { process.kill(-old.pid, 'SIGKILL'); } catch { /* gone */ }
+      this.s.tell({ gone: old.pid });
+    }
     for (const r of this.runs.values()) r.dead = true;
     this.chain = [];
     this.start();
@@ -486,12 +510,16 @@ class Engine {
       if (!run || run.dead || !run.held) return;
       run.held = false;
       this.limit();
+      this.goOn(run);
+      if (this.ended) return;
       this.tell(run.id, run.pid, 'g');
     }), REST_AFTER_MS);
     this.ready();
   }
 
   onEnd(run) {
+    this.stopped(run);
+    if (!run.dead && !run.warm) this.unended = 0;
     run.done = true;
     if (!run.dead) this.calm = true;
     if (run.dead || run.warm) return;

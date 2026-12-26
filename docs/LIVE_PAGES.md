@@ -40,7 +40,7 @@ too large or made to do harm ends its own live pages and no typeset waits.
 A document goes back to normal typesetting, with the reason shown, when a
 pass takes longer than three minutes, when it needs more than twice its share
 of memory, or when it writes more than 64 MB of reference files. A page of
-more than 16 MB appears with the full typeset.
+more than 15 MB appears with the full typeset.
 
 ## On your server
 

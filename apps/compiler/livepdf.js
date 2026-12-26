@@ -211,12 +211,14 @@ const STREAM_MAX = 256 * 1024 * 1024;
 const CONTENT_MAX = 64 * 1024 * 1024;
 const HEAD_MAX = 4 * 1024 * 1024;
 const OBJECTS_MAX = 400_000;
-/** A larger page is left to the full typeset. */
-const PAGE_MAX = 16 * 1024 * 1024;
+/** A larger page is left to the full typeset; the app takes 16 MB with what holds the page together. */
+const PAGE_MAX = 15 * 1024 * 1024;
+/** Fonts kept of the last finished run; a page with others waits until the engine has written them. */
+const FONTS_MAX = 48 * 1024 * 1024;
 const inflate = (o, raw) => (/\/FlateDecode/.test(o.head) ? zlib.inflateSync(raw, { maxOutputLength: CONTENT_MAX }) : raw);
 
-/** Objects reachable from `n`, in an order that starts with it; null when they are too much to send with a page. */
-function closure(find, n) {
+/** Objects reachable from `n`, in an order that starts with it; null when they are too much to send with a page. `read`: those read already. */
+function closure(find, n, read) {
   const out = new Map();
   const todo = [n];
   let sum = 0;
@@ -226,7 +228,8 @@ function closure(find, n) {
     const at = find(k);
     if (!at) continue;
     if ((sum += at.obj.head.length + (at.obj.start ? at.obj.length : 0)) > PAGE_MAX) return null;
-    out.set(k, { head: at.obj.head, stream: at.part.stream(at.obj) });
+    if (!read.has(k)) read.set(k, { head: at.obj.head, stream: at.part.stream(at.obj) });
+    out.set(k, read.get(k));
     for (const m of at.obj.head.matchAll(REF)) todo.push(Number(m[1]));
   }
   return out;
@@ -288,16 +291,35 @@ class Fonts {
   /** Learn every font the page or form `n` names, from a document that was finished. */
   learn(find, heads, loaded) {
     const seen = new Map();
+    const read = new Map();
+    let bytes = 0;
+    const get = (k) => {
+      const at = find(k);
+      if (at && !read.has(k)) bytes += at.obj.head.length + (at.obj.start ? at.obj.length : 0);
+      return at;
+    };
     const then = loaded.slice();
     for (const head of heads) {
       for (const [name, n] of fontEntries(head)) {
         if (seen.has(name) || !find(n)) continue;
-        const objects = closure(find, n);
+        if (bytes > FONTS_MAX) break;
+        const objects = closure(get, n, read);
         if (!objects) continue;
         seen.set(name, { n, objects, codes: codesOf(objects, n), loaded: then });
       }
     }
-    for (const [name, f] of seen) this.byName.set(name, f);
+    for (const [name, f] of seen) { this.byName.delete(name); this.byName.set(name, f); }
+    this.trim();
+  }
+
+  /** Forget the oldest that do not fit in FONTS_MAX. */
+  trim() {
+    const counted = new Set();
+    let sum = 0;
+    for (const [name, f] of [...this.byName].reverse()) {
+      for (const o of f.objects.values()) if (!counted.has(o)) { counted.add(o); sum += o.head.length + (o.stream?.length ?? 0); }
+      if (sum > FONTS_MAX) this.byName.delete(name);
+    }
   }
 }
 
