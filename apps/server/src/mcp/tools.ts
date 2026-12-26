@@ -355,7 +355,7 @@ export function reportableErrors(errors: CompileError[]): CompileError[] {
 }
 function capErrors(errors: CompileError[]): CompileError[] {
   const cap = (s: string) => (s.length > MAX_ERROR_MESSAGE ? s.slice(0, MAX_ERROR_MESSAGE) + '…' : s);
-  return errors.slice(0, MAX_RESULT_ERRORS).map(({ open: _open, ...e }) => ({ ...e, message: cap(e.message), ...(e.context ? { context: cap(e.context) } : {}) }));
+  return errors.slice(0, MAX_RESULT_ERRORS).map(({ open: _open, hint: _hint, ...e }) => ({ ...e, message: cap(e.message), ...(e.context ? { context: cap(e.context) } : {}) }));
 }
 
 /** Rows from the bibliography tool, which the log parser prefixes; they are
@@ -617,12 +617,13 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
   };
 
   /** Result keys the viewer hydrates from — shared by compile and get_pdf_url. */
-  const pdfResult = async (meta: store.ProjectMeta, branch: string, pdfRel: string | null, opts: { pdfStale: boolean; pages: number | null; t?: number; writtenAt?: number; truncated?: boolean }) => {
+  const pdfResult = async (meta: store.ProjectMeta, branch: string, pdfRel: string | null, opts: { pdfStale: boolean; pages: number | null; t?: number; writtenAt?: number; truncated?: boolean; kept?: boolean }) => {
     const disk = outputOnDisk(meta.id, branch, meta.rootFile);
     // No PDF known for this run but one on disk (a failed run after a restart
     // emptied compile.ts's memory): it is some earlier run's, so it is stale —
-    // unless this run halted while writing it, then it is nobody's to see.
-    let rel = pdfRel ?? (disk && !opts.truncated ? disk.pdf : null);
+    // unless this run halted while writing it, then it is nobody's to see, or
+    // took it away and it was put back: get_pdf_url hands that one out.
+    let rel = pdfRel ?? (disk && !opts.truncated && !opts.kept ? disk.pdf : null);
     // A stale link points at nothing the user should see when its file is
     // gone (pdfTeX deletes the output of a halted run), was replaced by this
     // run's partial output, or was rewritten since it was last shown (another
@@ -1089,7 +1090,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
 
   server.registerTool('compile', {
     ...annotate('Typeset the project', { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }),
-    description: `Typeset the project with latexmk: parsed errors [{type,file,line,message,context?,source?,stopped?}] (type "error" rows before "warning" rows, first ${MAX_RESULT_ERRORS}; errorsTotal counts the errors and warningsTotal the warnings, whether or not the list was capped; box warnings are omitted; context is the source line the engine was reading, source the tool that raised a warning — latex, a package name, biber — and a biber row names the .bib and its line; stopped marks the error TeX gave up at, "no-pdf" when it also says there is no PDF), on failure ≤4 KB of the log around the first error, pages, and a deep link into Aldine. With errors present the PDF is complete but the bibliography and cross-references are not rebuilt — say so. pdfUrl is a signed link to this run's PDF that anyone can open for ${OUTPUT_URL_TTL_S / 60} minutes — hand it to the user as the way to see the result, and call get_pdf_url for a fresh link later instead of recompiling. pdfStale:true means this run wrote no PDF: pdfUrl shows the previous one, or is null when that no longer exists. Takes up to ~2 minutes; progress notifications arrive while it runs. Compile after a coherent set of edits, not after each one, and never just to check syntax. On errors: fix and recompile at most 3 times, narrating each attempt ("attempt 2 of 3: added natbib"), then stop and ask the user, quoting the failing file:line. A project with no .tex file cannot be typeset: write the main document first. With root_file, another document of the project is typeset; the documents in its folder it names in \\externaldocument are typeset first, so page and line numbers read from them are current. A compiler-not-responding, compiler-cannot-see-the-project, missing-package (hint), quota, or typeset-already-running error is for the user to act on — relay it, do not retry.`,
+    description: `Typeset the project with latexmk: parsed errors [{type,file,line,message,context?,source?,stopped?}] (type "error" rows before "warning" rows, first ${MAX_RESULT_ERRORS}; errorsTotal counts the errors and warningsTotal the warnings, whether or not the list was capped; box warnings are omitted; context is the source line the engine was reading, source the tool that raised a warning — latex, a package name, biber — and a biber row names the .bib and its line; stopped marks the error TeX gave up at, "no-pdf" when it also says there is no PDF), on failure ≤4 KB of the log around the first error, pages, and a deep link into Aldine. With errors present the PDF is complete but the bibliography and cross-references are not rebuilt — say so. pdfUrl is a signed link to this run's PDF that anyone can open for ${OUTPUT_URL_TTL_S / 60} minutes — hand it to the user as the way to see the result, and call get_pdf_url for a fresh link later instead of recompiling. pdfStale:true means this run wrote no PDF: pdfUrl shows the previous one, or is null; get_pdf_url then links the previous one if it still exists. Takes up to ~2 minutes; progress notifications arrive while it runs. Compile after a coherent set of edits, not after each one, and never just to check syntax. On errors: fix and recompile at most 3 times, narrating each attempt ("attempt 2 of 3: added natbib"), then stop and ask the user, quoting the failing file:line. A project with no .tex file cannot be typeset: write the main document first. With root_file, another document of the project is typeset; the documents in its folder it names in \\externaldocument are typeset first, so page and line numbers read from them are current. A compiler-not-responding, compiler-cannot-see-the-project, missing-package (hint), quota, or typeset-already-running error is for the user to act on — relay it, do not retry.`,
     inputSchema: {
       project: projectParam,
       branch: branchParam,
@@ -1191,7 +1192,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
         durationMs: result.durationMs,
         timedOut: !!result.timedOut,
         contentVersion: contentVersion(meta.id, branch),
-        ...(await pdfResult(compiled, branch, pdfRel, { pdfStale: !!result.pdfStale, pages: result.pages ?? null, t: result.compileId, writtenAt: result.pdfWrittenAt, truncated: !!result.pdfTruncated })),
+        ...(await pdfResult(compiled, branch, pdfRel, { pdfStale: !!result.pdfStale, pages: result.pages ?? null, t: result.compileId, writtenAt: result.pdfWrittenAt, truncated: !!result.pdfTruncated, kept: !!result.earlierPdfUrl })),
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -1220,7 +1221,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
 
   server.registerTool('get_pdf_url', {
     ...annotate('Get a link to the PDF', READ),
-    description: `A fresh signed link to the PDF on disk for the branch, without recompiling — use it when a compile result's pdfUrl has expired (${OUTPUT_URL_TTL_S / 60} minutes) or the user asks to see the PDF again. Returns {pdfUrl, pdfFile, pages, typesetAt, deepLink}; the link is to that file, whichever typeset wrote it (by you or by a person); pdfStale is true when a document it reads page and line numbers from (\\externaldocument) was typeset with other numbers since, then call compile. It does not contain edits made since that typeset: if you have written on this branch since your last compile result, call compile instead. No output yet → compile first.`,
+    description: `A fresh signed link to the PDF on disk for the branch, without recompiling — use it when a compile result's pdfUrl has expired (${OUTPUT_URL_TTL_S / 60} minutes) or the user asks to see the PDF again. Returns {pdfUrl, pdfFile, pages, typesetAt, deepLink}; the link is to that file, whichever typeset wrote it (by you or by a person); pdfStale is true when the last typeset made no PDF, so this one is of an earlier run, or when a document it reads page and line numbers from (\\externaldocument) was typeset with other numbers since, then call compile. It does not contain edits made since that typeset: if you have written on this branch since your last compile result, call compile instead. No output yet → compile first.`,
     inputSchema: { project: projectParam, branch: branchParam, root_file: rootFileParam },
     ...uiMeta,
   }, async ({ project, branch = 'main', root_file }) => {
@@ -1235,7 +1236,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       // With stop-on-first-error the file a halted run wrote is a torso; there
       // is no previous PDF to fall back to (the run overwrote it).
       if (meta.stopOnFirstError && disk.partial) return fail(`The last typeset on ${branch} stopped on an error, so the PDF on disk is incomplete — fix the error and call compile`);
-      return okApp({ ok: true, ...(await pdfResult(meta, branch, disk.pdf, { pdfStale: false, pages: disk.pages })), ...(await numbersMayBeOld(meta.id, branch, meta.rootFile) ? { pdfStale: true } : {}) });
+      return okApp({ ok: true, ...(await pdfResult(meta, branch, disk.pdf, { pdfStale: disk.earlier, pages: disk.pages })), ...(await numbersMayBeOld(meta.id, branch, meta.rootFile) ? { pdfStale: true } : {}) });
     } catch (err) { return toolError(err, { project, branch }); }
   });
 

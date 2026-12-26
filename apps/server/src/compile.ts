@@ -14,6 +14,8 @@ import * as pdfcheck from './pdfcheck.js';
 import { flushBranchDocs, signalAgentTypeset, signalTypesetFinished, signalTypesetWaiting } from './collab.js';
 import { noteCompile } from './activity.js';
 import { foldSignOffs } from './signoffs.js';
+import { explained } from './explainrun.js';
+import { unexplained, type RawError } from './texcause.js';
 
 /** `context`: the source line TeX was reading when it failed (the compiler's
  *  parser reconstructs it from the log's "l.<n>" line). `source`: the tool
@@ -22,7 +24,9 @@ export interface CompileError { type: 'error' | 'warning' | 'typesetting'; line:
   /** TeX gave up at this error, with or without saying that there is no PDF (signoffs.ts). */
   stopped?: 'here' | 'no-pdf';
   /** A warning the list opens for: it says why what the PDF shows may be wrong. */
-  open?: true }
+  open?: true;
+  /** What to do, where the sources say more than TeX's message (texcause.ts). */
+  hint?: string }
 
 export interface CompileResult {
   ok: boolean;
@@ -36,8 +40,15 @@ export interface CompileResult {
   exitCode?: number;
   pdf: string | null;      // path relative to branch dir (.aldine-out/main.pdf)
   pdfUrl: string | null;   // URL the client can fetch
+  /** This run took the PDF away and the compiler put the last one back: pdfUrl
+   *  is null, since the run has none, and the editor shows this one as old. */
+  earlierPdfUrl?: string;
   /** This run produced no PDF: pdfUrl is the last one that did, unchanged. */
   pdfStale?: boolean;
+  /** The PDF behind pdfUrl is of a run that reported errors: with pdfStale of
+   *  an earlier one, without it of this one or of these same sources. Null
+   *  when nobody knows. */
+  pdfErrors?: boolean | null;
   /** Page count of this run's PDF (from the engine's log); absent when unknown or stale. */
   pages?: number;
   /** mtime (ms) of the file behind pdfUrl when it was last shown. With pdfStale
@@ -98,10 +109,11 @@ export function outputPdfRel(rootFile: string): string {
  * stopped on an error AND wrote this very file (mtimes within a second):
  * a halt-on-error run's truncated output, which is nobody's to hand out.
  * A run that halted before touching the PDF leaves an older PDF beside a
- * newer log, so the previous typeset stays available. The worktree must
- * exist already.
+ * newer log, so the previous typeset stays available. `earlier` is set when
+ * the compiler recorded that a later run left no PDF: the file is whole then,
+ * and the log is not its own. The worktree must exist already.
  */
-export function outputOnDisk(projectId: string, branch: string, rootFile: string): { pdf: string; typesetAt: string; pages: number | null; partial: boolean } | null {
+export function outputOnDisk(projectId: string, branch: string, rootFile: string): { pdf: string; typesetAt: string; pages: number | null; partial: boolean; earlier: boolean } | null {
   const rel = outputPdfRel(rootFile);
   const abs = path.join(branchDir(projectId, branch), rel);
   let st: fs.Stats;
@@ -123,7 +135,13 @@ export function outputOnDisk(projectId: string, branch: string, rootFile: string
       partial = st.mtimeMs >= logSt.mtimeMs - 1000 && /^(?:! |==> Fatal error occurred)/m.test(tail);
     } finally { fs.closeSync(fd); }
   } catch { /* no log — page count unknown */ }
-  return { pdf: rel, typesetAt: st.mtime.toISOString(), pages, partial };
+  // The compiler's record of the PDF (writeShown in apps/compiler/server.js), named by the PDF's date.
+  let earlier = false;
+  try {
+    const mark = JSON.parse(fs.readFileSync(path.join(path.dirname(abs), `.${path.basename(abs, '.pdf')}.shown`), 'utf8')) as { mtimeMs: number; current?: boolean; stopped?: boolean };
+    earlier = Math.abs(mark.mtimeMs - st.mtimeMs) < 2 && (!mark.current || !!mark.stopped);
+  } catch { /* an older compiler, or no run since */ }
+  return { pdf: rel, typesetAt: st.mtime.toISOString(), pages: earlier ? null : pages, partial: partial && !earlier, earlier };
 }
 
 /** projectDir sent to the compiler is relative to the shared data volume root. */
@@ -219,10 +237,11 @@ const runKey = (projectId: string, branch: string, root: string | null) => `${pr
  * Last successful pdfUrl per runKey. A failed latexmk run leaves the
  * previous PDF on disk (the compiler reports it by existence, not by `ok`), so
  * minting a fresh cache-buster would present that old PDF as this run's result
- * and misalign SyncTeX with the source. In-memory: after a restart the first
- * failed compile reports no PDF rather than an unknown one.
+ * and misalign SyncTeX with the source. In-memory: after a restart a failed
+ * compile offers the PDF on disk only when the compiler says what run it is of
+ * (pdfShown).
  */
-const lastGoodPdfUrl = new Map<string, { url: string; compileId: number; pdf: string; writtenAt?: number }>();
+const lastGoodPdfUrl = new Map<string, { url: string; compileId: number; pdf: string; writtenAt?: number; errors: boolean | null }>();
 
 /** compileId of the run whose SyncTeX file is on disk, per runKey. */
 const lastSynctexId = new Map<string, number>();
@@ -731,7 +750,7 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
   const badRoot = invalidRootFile(rootFile);
   if (free && badRoot) throw new Error(`Rename the main document: ${badRoot.replace(/^Main document name /, 'its name ')}`);
 
-  type Raw = Partial<Omit<CompileResult, 'pdfUrl'>> & { error?: string; pdfFresh?: boolean; synctexFresh?: boolean; pdfComplete?: boolean; limitMs?: number };
+  type Raw = Partial<Omit<CompileResult, 'pdfUrl'>> & { error?: string; pdfFresh?: boolean; synctexFresh?: boolean; pdfComplete?: boolean; limitMs?: number; pdfShown?: { errors: boolean | null; current: boolean; kept?: boolean } };
   const stopped = () => wasStopped(projectId, branch, request);
   // The PDF check is about the main document.
   const checked = free && root === null && pdfcheck.modeOf(meta) !== 'off';
@@ -811,6 +830,7 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
       raw = { ...raw, errors: [...(raw.errors ?? []), { type: 'warning', line: null, message: 'New commits came in while this was typeset, so the PDF may mix old and new files. Typeset again.' }] };
     }
   }
+  const rows = !Array.isArray(raw.errors) ? [] : neverRan || raw.stopped ? unexplained(raw.errors) : await explained(branchDir(projectId, branch), rootFile, raw.errors);
   // Normalize: the compiler may return a bare {ok:false,error} on a 4xx — always
   // hand the client a well-formed CompileResult so the UI never sees undefined fields.
   const body: Omit<CompileResult, 'pdfUrl' | 'pdfStale' | 'runId'> = {
@@ -823,7 +843,7 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
     pdf: raw.pdf ?? null,
     synctex: raw.synctex ?? null,
     log: raw.log ?? (raw.error ? `Compiler error: ${raw.error}` : ''),
-    errors: Array.isArray(raw.errors) ? foldSignOffs(raw.errors) : [],
+    errors: foldSignOffs(rows),
     durationMs: raw.durationMs ?? 0,
     error: raw.error,
     ...(raw.draft ? { draft: true, needsFullRun: !!raw.needsFullRun } : {}),
@@ -858,9 +878,10 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
   // out no link to a file another node's halted run has replaced).
   const shown = (url: string, id: number) => {
     const writtenAt = mtime();
-    lastGoodPdfUrl.set(key, { url, compileId: id, pdf: body.pdf!, writtenAt });
+    const errors = !body.ok;
+    lastGoodPdfUrl.set(key, { url, compileId: id, pdf: body.pdf!, writtenAt, errors });
     const pages = pagesFromLog(body.log);
-    return { ...body, pdfUrl: url, compileId: id, runId, ...(pages !== null ? { pages } : {}), ...(writtenAt !== undefined ? { pdfWrittenAt: writtenAt } : {}) };
+    return { ...body, pdfUrl: url, compileId: id, runId, ...(errors ? { pdfErrors: true } : {}), ...(pages !== null ? { pages } : {}), ...(writtenAt !== undefined ? { pdfWrittenAt: writtenAt } : {}) };
   };
   const cutShort = !!meta.stopOnFirstError || !!body.timedOut || !!body.stopped;
   // A PDF that went to the end of the document; a draft that owes a full run is not one yet.
@@ -877,22 +898,35 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
     if (!lastSynctexId.has(key) && body.synctex) lastSynctexId.set(key, id);
     return shown(previous?.url ?? mintUrl(id), id);
   }
-  // No PDF from this run: whatever a client shows is the last successful
-  // typeset, so pdfStale says so whenever one was shown. Its link is offered
-  // only while the file is still there — a halted run under stopOnFirstError
-  // deletes the output once a page has shipped out, and a URL to a deleted
+  // The compiler knows which run the PDF on disk is of, also after a restart
+  // of this server and when it put the file back after TeX had deleted it.
+  const onDisk = body.pdf && !pdfFresh ? raw.pdfShown : undefined;
+  // latexmk repeated an error it knows without running TeX: the pages are
+  // those of these sources, errors and all, so they are not old.
+  if (onDisk?.current && onDisk.errors && !cutShort) {
+    const id = previous?.compileId ?? compileId;
+    if (!lastSynctexId.has(key) && body.synctex) lastSynctexId.set(key, id);
+    return shown(previous?.url ?? mintUrl(id), id);
+  }
+  // No PDF from this run: whatever a client shows is of an earlier typeset, so
+  // pdfStale says so whenever one was shown, and pdfErrors whether that one had
+  // errors. Its link is offered only while the file is still there: a compiler
+  // that keeps no copy leaves none after a halted run, and a URL to a deleted
   // file is worse than no URL (the preview keeps its pages on screen without
   // one). A halted run that got as far as writing the file left a torso
   // behind the previous link: clients that already loaded the previous PDF
   // keep showing it, and pdfTruncated tells everyone else (the MCP tool) not
   // to hand the link out.
   const truncated = !!body.pdf && pdfFresh;
-  const kept = previous && fs.existsSync(path.join(branchDir(projectId, branch), previous.pdf)) ? previous : null;
-  if (!kept) lastGoodPdfUrl.delete(key);
+  const last = previous ?? (onDisk ? { url: mintUrl(compileId), compileId, pdf: body.pdf!, writtenAt: mtime(), errors: onDisk.errors } : null);
+  const kept = last && fs.existsSync(path.join(branchDir(projectId, branch), last.pdf)) ? last : null;
+  if (kept) lastGoodPdfUrl.set(key, kept); else lastGoodPdfUrl.delete(key);
+  const hadErrors = onDisk?.errors ?? last?.errors;
   return {
     ...body,
-    pdfUrl: kept?.url ?? null,
-    pdfStale: previous !== null,
+    ...(onDisk?.kept && kept ? { pdfUrl: null, earlierPdfUrl: kept.url } : { pdfUrl: kept?.url ?? null }),
+    pdfStale: last !== null,
+    ...(hadErrors || hadErrors === null ? { pdfErrors: hadErrors } : {}),
     compileId: kept?.compileId,
     runId,
     ...(kept?.writtenAt !== undefined ? { pdfWrittenAt: kept.writtenAt } : {}),

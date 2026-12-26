@@ -343,7 +343,7 @@ test.describe('MCP App PDF viewer', () => {
       await expect(strip).toBeVisible();
 
       // an error AFTER the first shipout: the engine removes the PDF it had
-      // begun, so there is no previous PDF to offer — no link, no dead click
+      // begun. The run has none, and its result links none
       await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: BROKEN_LATE } });
       const late = await call(client, 'compile', { project: id });
       expect(late.isError).toBeFalsy();
@@ -356,9 +356,14 @@ test.describe('MCP App PDF viewer', () => {
       await expect(notice.getByText('Show the previous PDF')).toHaveCount(0);
       await expect(page.getByTestId('viewer-page')).toHaveCount(0);
       await expect(status).not.toContainText('previous PDF');
-      const gone = await call(client, 'get_pdf_url', { project: id });
-      expect(gone.isError).toBe(true);
-      expect((gone.raw.content as Array<{ text: string }>)[0].text).toMatch(/compile/);
+      // the compiler put the last good PDF back; asked for, it is said to be an earlier one
+      const kept = await call(client, 'get_pdf_url', { project: id });
+      expect(kept.isError).toBeFalsy();
+      expect(kept.body.pdfStale).toBe(true);
+      expect((await fetch(kept.body.pdfUrl)).status).toBe(200);
+      await openViewer(page, kept.structuredContent);
+      await expect(page.getByTestId('viewer-page-count')).toHaveText('1 / 2');
+      await expect(status).toContainText('may be out of date');
     } finally {
       await client.close().catch(() => {});
       await cleanup(request, id);
