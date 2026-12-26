@@ -1,6 +1,6 @@
 import { Facet, Prec, type Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { yUndoManagerKeymap } from 'y-codemirror.next';
+import { undoKeymap } from './undo';
 
 /**
  * Vim keybindings, loaded on first use: the package is a chunk of its own,
@@ -28,7 +28,7 @@ export function loadVim(): Promise<Extension> {
     // Undo is Yjs's here (y-codemirror's UndoManager, per user, never
     // undoing a collaborator's typing); the package's u and Ctrl-R would
     // call CodeMirror's history, which this editor does not have.
-    const command = (key: string) => yUndoManagerKeymap.find((b) => b.key === key)!.run!;
+    const command = (key: string) => undoKeymap.find((b) => b.key === key)!.run!;
     const undo = command('Mod-z'), redo = command('Mod-Shift-z');
     CodeMirror.commands.undo = (cm) => { undo(cm.cm6); };
     CodeMirror.commands.redo = (cm) => { redo(cm.cm6); };

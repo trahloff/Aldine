@@ -1,7 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import * as Y from 'yjs';
-import { readOnlyDoc } from '../readOnly';
+import { yCollab } from 'y-codemirror.next';
+import { readOnlyDoc, toShared } from '../readOnly';
+import { undoKeymap } from '../undo';
 
 describe('readOnlyDoc', () => {
   it('refuses every change made here, typed or programmatic', () => {
@@ -53,5 +55,41 @@ describe('readOnlyDoc', () => {
     server.getText('content').insert(0, 'Shared');
     Y.applyUpdate(ydoc, Y.encodeStateAsUpdate(server));
     expect(state.doc.toString()).toBe('Shared');
+  });
+});
+
+describe('undo and redo', () => {
+  const doc = () => {
+    const ytext = new Y.Doc().getText('content');
+    const undoManager = new Y.UndoManager(ytext);
+    ytext.insert(0, 'Typed');
+    const press = (key: string, readOnly: boolean) => {
+      const state = EditorState.create({ doc: ytext.toString(), extensions: [readOnly ? readOnlyDoc(ytext.doc!) : [], yCollab(ytext, null, { undoManager })] });
+      return undoKeymap.find((b) => b.key === key)!.run!({ state } as never);
+    };
+    return { ytext, press };
+  };
+  it('leave the shared text alone while the editor is read-only, and take the key', () => {
+    const { ytext, press } = doc();
+    expect(press('Mod-z', true)).toBe(true);
+    expect(ytext.toString()).toBe('Typed');
+    press('Mod-z', false);
+    expect(ytext.toString()).toBe('');
+    for (const key of ['Mod-y', 'Mod-Shift-z']) expect(press(key, true)).toBe(true);
+    expect(ytext.toString()).toBe('');
+    press('Mod-y', false);
+    expect(ytext.toString()).toBe('Typed');
+  });
+});
+
+describe('toShared', () => {
+  const run = (shown: string, shared: string) => {
+    const c = toShared(shown, shared);
+    return c && EditorState.create({ doc: shown }).update({ changes: c }).state.doc.toString();
+  };
+  it('turns the shown text into the shared one, and nothing when they are the same', () => {
+    for (const [a, b] of [['abc', 'aXc'], ['aa', 'aaa'], ['aaa', 'aa'], ['', 'x'], ['x', ''], ['one two', 'one zq two']]) expect(run(a, b)).toBe(b);
+    expect(toShared('a\nb', 'a\r\nb')).toBeNull();
+    expect(toShared('aba', 'abXa')).toEqual({ from: 2, to: 2, insert: 'X' });
   });
 });

@@ -24,6 +24,9 @@ export interface CollabDoc {
   /** Closes the socket for now; `resume` opens a fresh one. */
   pause(): void;
   resume(): void;
+  /** The server has this document under another name now; from the next
+   *  connection on (`resume`), it is this one's too. */
+  rename(name: string): void;
   destroy(): void;
 }
 
@@ -51,7 +54,8 @@ if (typeof window !== 'undefined') {
   });
 }
 
-export function connectDoc(name: string): CollabDoc {
+export function connectDoc(openedAs: string): CollabDoc {
+  let name = openedAs;
   const ydoc = new Y.Doc();
   // The socket is created here so it closes with the doc: a provider built
   // from a url leaves its socket open on destroy, the server then closes the
@@ -84,13 +88,23 @@ export function connectDoc(name: string): CollabDoc {
   provider.on('unsyncedChanges', () => { if (provider.unsyncedChanges <= 0) unsentDocs.delete(ydoc); });
   const stored = watchStored(provider);
   const doc: CollabDoc = {
-    name, ydoc, ytext, provider, undoManager, stored,
+    get name() { return name; },
+    ydoc, ytext, provider, undoManager, stored,
     hasUnsent: () => unsentDocs.has(ydoc) || stored.unstored(),
     pause: () => socket.disconnect(),
     resume() {
+      // A refusal took the provider off its socket.
+      socket.configuration.providerMap.set(name, provider);
       // A socket still closing ignores connect().
       if (socket.status === 'connected') reconnectProvider(provider);
       else void socket.connect().catch(() => { /* asked again later */ });
+    },
+    rename(to) {
+      socket.configuration.providerMap.delete(name);
+      name = to;
+      provider.configuration.name = to;
+      socket.configuration.providerMap.set(to, provider);
+      if (unsentDocs.has(ydoc)) unsentDocs.set(ydoc, to);
     },
     destroy() {
       live.delete(ydoc);
@@ -143,6 +157,7 @@ export interface Parkable {
   hasUnsent(): boolean;
   pause(): void;
   resume(): void;
+  rename(name: string): void;
   destroy(): void;
 }
 
@@ -154,6 +169,8 @@ export interface WaitingDoc {
   refused: boolean;
   /** How often it was connected in vain. */
   failed: number;
+  /** Its file has another name now, and the server the document with it. */
+  rename(name: string): void;
   /** Connects it to deliver its edits. */
   deliver(): void;
   /** Closes it, edits and all. */
@@ -184,7 +201,7 @@ export function sameFile(server: Y.Doc, mine: Y.Doc): boolean {
 
 /** Asks the server for its document under a waiting doc's name, sending
  *  nothing; null: no answer. */
-export function serverHasFileOf(doc: WaitingDoc, timeoutMs = 10_000): Promise<boolean | null> {
+export function serverHasFileOf(doc: Pick<WaitingDoc, 'name' | 'ytext'>, timeoutMs = 10_000): Promise<boolean | null> {
   const probe = connectDoc(doc.name);
   return new Promise<boolean | null>((resolve) => {
     const timer = setTimeout(() => resolve(null), timeoutMs);
@@ -209,6 +226,11 @@ export interface DocCache<D extends Parkable> {
    *  with it: its docs close, edits and all, one on screen as soon as its pane lets go. */
   abandon(name: string): void;
   parkedNames(): string[];
+  /** The doc a pane shows. */
+  shown(name: string): D | undefined;
+  /** The file was renamed, and the server's document with it: the doc on
+   *  screen connects under the new name, a kept one waits under it. */
+  follow(from: string, to: string): void;
 }
 
 /** From the server's confirmation to closing a doc that waited for it. A
@@ -245,10 +267,11 @@ export function createDocCache<D extends Parkable>(connect: (name: string) => D,
   };
 
   const deliverable = (p: Parked): WaitingDoc => ({
-    name: p.doc.name,
+    get name() { return p.doc.name; },
     ytext: p.doc.ytext,
     refused: p.refused,
     failed: p.failed,
+    rename(to) { spots.rename(p.doc.name, to); p.doc.rename(to); },
     deliver() {
       if (!parked.includes(p) || p.state !== 'waiting') return;
       p.state = 'sending';
@@ -362,6 +385,23 @@ export function createDocCache<D extends Parkable>(connect: (name: string) => D,
       for (const p of parked.filter((x) => within(x.doc.name))) drop(p.doc);
     },
     parkedNames: () => parked.map((p) => p.doc.name),
+    shown: (name) => onScreen.get(name),
+    follow(from, to) {
+      spots.rename(from, to);
+      for (const p of parked.filter((x) => x.doc.name === from)) {
+        if (!p.doc.hasUnsent()) { drop(p.doc); continue; }
+        // Delivered once it is known to be the same document (editor/unsentDocs).
+        p.state = 'waiting';
+        p.doc.pause();
+        p.doc.rename(to);
+      }
+      const doc = onScreen.get(from);
+      if (!doc) return;
+      onScreen.delete(from);
+      onScreen.set(to, doc);
+      doc.rename(to);
+      doc.resume();
+    },
   };
 }
 
@@ -372,3 +412,5 @@ export const closeParkedDocs = cache.closeParked;
 export const waitingDocs = cache.waiting;
 export const undeliveredDocs = cache.undelivered;
 export const abandonDoc = cache.abandon;
+export const shownDoc = cache.shown;
+export const followDoc = cache.follow;

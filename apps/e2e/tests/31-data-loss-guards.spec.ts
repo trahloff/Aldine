@@ -71,7 +71,8 @@ test.describe('guards against losing work', () => {
       await expect(b.getByTestId('active-file')).toHaveText('chapter2.tex');
       await request.delete(`/api/projects/${id}/file?branch=main&path=chapter2.tex`);
       await expect(b.getByTestId('file-chapter2.tex')).toHaveCount(0, { timeout: 10_000 });
-      await expect(b.getByTestId('active-file'), 'the editor moved off the deleted file').not.toHaveText('chapter2.tex');
+      await expect(b.getByTestId('deleted-file-banner'), 'the editor says so and takes no more text').toContainText('chapter2.tex');
+      await expect(b.locator('.cm-content')).toHaveAttribute('aria-readonly', 'true');
       await b.waitForTimeout(3000);
       const { files: listing } = (await (await request.get(`/api/projects/${id}/files?branch=main`)).json()) as { files: { path: string }[] };
       expect(listing.some((f) => f.path === 'chapter2.tex'), 'the deleted file did not come back').toBe(false);

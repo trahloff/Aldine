@@ -3,6 +3,7 @@ import { api, ApiError } from '../api';
 import { useDialogs } from '../components/Dialogs';
 import type * as Y from 'yjs';
 import { dialogIsOpen, onDialogs } from '../util/dialogs';
+import { goneSentence, whereIs } from './movedFiles';
 import { forgetUnsent, offeredTexts, serverHasFileOf, undeliveredDocs, unsavedTexts, unsentTexts, waitingDocs, type WaitingDoc } from './docCache';
 
 const RETRY_MS = 3000;
@@ -17,7 +18,7 @@ const noDialog = () => new Promise<void>((resolve) => {
   setTimeout(look);
 });
 
-function download(name: string, text: string) {
+export function download(name: string, text: string) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
   a.download = name;
@@ -34,8 +35,9 @@ function download(name: string, text: string) {
  * in the tab. A file the server lists but does not open is tried on and on;
  * `stuck` holds then too, and `ask()` offers its text. `paused`: signed out, so nothing is asked. `otherAccount`: whether
  * someone else is signed in by now (null: unknown); they get to see none of it.
+ * `answered`: after the person answered an offer that came up by itself.
  */
-export function useUnsentDocs(id: string, paused: boolean, otherAccount: () => Promise<boolean | null>): { stuck: boolean; ask(): void; retry(): void; giveUp(why: string, of?: (name: string) => boolean): Promise<boolean> } {
+export function useUnsentDocs(id: string, paused: boolean, otherAccount: () => Promise<boolean | null>, answered: () => void): { stuck: boolean; ask(): void; retry(): void; giveUp(why: string, of?: (name: string) => boolean): Promise<boolean> } {
   const dialogs = useDialogs();
   const [stuck, setStuck] = useState(false);
   /** Asked about and left for later. */
@@ -45,6 +47,8 @@ export function useUnsentDocs(id: string, paused: boolean, otherAccount: () => P
   const isSilent = (d: WaitingDoc) => (unanswered.current.get(d.ytext) ?? 0) + d.failed >= SILENT_AFTER;
   const tickRef = useRef(() => {});
   const givingUp = useRef<Promise<boolean> | null>(null);
+  const answeredRef = useRef(answered);
+  answeredRef.current = answered;
 
   /** Offers one file's text; whether the person took or discarded it. `tried`:
    *  the server may still take it, so a download is a copy and gives nothing up. */
@@ -60,6 +64,7 @@ export function useUnsentDocs(id: string, paused: boolean, otherAccount: () => P
       confirmLabel: mine ? 'Download my version' : 'Download this version',
       cancelLabel: 'Discard',
       onCancelButton: () => { discard = true; },
+      unasked: true,
     });
     if (keep) download(path.slice(path.lastIndexOf('/') + 1), ytext.toString());
     if (!keep && !discard) { later.current.add(ytext); return false; }
@@ -86,14 +91,28 @@ export function useUnsentDocs(id: string, paused: boolean, otherAccount: () => P
       try {
         if (!lists.has(branch)) lists.set(branch, api.listFiles(id, branch));
         const files = await lists.get(branch)!;
-        if (!files.some((f) => f.type === 'file' && f.path === rest.join('::'))) return `The file is no longer on ${branch}: it was deleted or renamed.`;
+        if (!files.some((f) => f.type === 'file' && f.path === rest.join('::'))) {
+          const went = await whereIs(id, branch, rest.join('::'), d.ytext.doc);
+          if (!went.now) return goneSentence(rest.join('::'), branch, went);
+          d.rename(`${id}::${branch}::${went.now}`);
+        }
       } catch (err) {
         // Only the server's own answer counts, not a proxy's page while it restarts.
         if (!(err instanceof ApiError) || typeof err.body?.error !== 'string') return undefined;
         if (err.status === 403) return 'You no longer have access to this project.';
         return err.status === 404 ? `The branch ${branch} is gone.` : undefined;
       }
-      const same = await serverHasFileOf(d);
+      let same = await serverHasFileOf(d);
+      if (same === false) {
+        // Renamed, and its old name given to another file.
+        const path = d.name.split('::').slice(2).join('::');
+        const went = await whereIs(id, branch, path, d.ytext.doc).catch(() => null);
+        if (went === null) return false;
+        if (went.now && went.now !== path) {
+          d.rename(`${id}::${branch}::${went.now}`);
+          same = await serverHasFileOf(d);
+        }
+      }
       if (same === null) return false;
       return same ? null : `${branch} now has another file with the same name, or its text was replaced.`;
     };
@@ -115,6 +134,7 @@ export function useUnsentDocs(id: string, paused: boolean, otherAccount: () => P
         if (dialogIsOpen()) return true;
         await offer(d.name, d.ytext, why);
         if (!live || givingUp.current) return true;
+        answeredRef.current();
         lists.clear(); // the answer may have taken minutes
       }
       setStuck(someLater());

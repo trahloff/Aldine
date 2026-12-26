@@ -181,3 +181,46 @@ test('edits put off with Escape leave no button behind for the next person who s
     await expect(p.getByTestId('unsent-edits')).toHaveCount(0, { timeout: 10_000 });
   } finally { await s.done(); }
 });
+
+test('a rename and a deletion say who did it, and the edits go with the file', async ({ browser }) => {
+  const s = await benWaiting(browser, 121, false);
+  const p = s.ben.page;
+  const file = (path: string) => s.ada.page.request.get(`/api/projects/${s.id}/file`, { params: { branch: 'main', path } });
+  try {
+    const renamed = await s.ada.page.request.post(`/api/projects/${s.id}/file/rename`, { data: { branch: 'main', from: 'main.tex', to: 'paper.tex', author: 'Somebody Else' } });
+    expect(renamed.ok(), await renamed.text()).toBeTruthy();
+    await s.online();
+    await expect(p.locator('.toast')).toContainText('Ada renamed main.tex to paper.tex', { timeout: 40_000 });
+    await expect.poll(async () => (await file('paper.tex')).text(), { timeout: 40_000 }).toContain('BEN-OFFLINE');
+    expect((await (await file('paper.tex')).text()).replace('BEN-OFFLINE ', '')).toBe('First line.\n');
+    expect((await s.ada.page.request.delete(`/api/projects/${s.id}/file?branch=main&path=paper.tex`)).ok()).toBeTruthy();
+    await expect(p.getByTestId('deleted-file-banner')).toContainText('Ada deleted paper.tex.');
+    await expect(p.locator('.cm-content')).toContainText('BEN-OFFLINE');
+  } finally { await s.done(); }
+});
+
+for (const [role, ip] of [['view', 123], ['review', 125]] as const) test(`undo does nothing once someone's role became ${role} while the file is open`, async ({ browser }) => {
+  const s = await benWaiting(browser, ip, false);
+  const p = s.ben.page;
+  const setRole = async (r: string) => expect((await s.ada.page.request.put(`/api/projects/${s.id}/collaborators/${encodeURIComponent(s.ben.email)}`, { data: { role: r } })).ok()).toBeTruthy();
+  const shown = () => p.locator('.cm-content .cm-line').allTextContents();
+  try {
+    await s.online();
+    await expect.poll(s.main, { timeout: 40_000 }).toBe('First line.\nBEN-OFFLINE ');
+    await expect(p.getByTestId('sync-status')).toHaveAttribute('data-state', 'saved');
+    await setRole(role);
+    await expect(p.locator('.cm-content')).toHaveAttribute('aria-readonly', 'true', { timeout: 40_000 });
+    await p.locator('.cm-content').click();
+    await p.keyboard.press('ControlOrMeta+z');
+    await p.keyboard.press('ControlOrMeta+Shift+z');
+    await p.keyboard.press('ControlOrMeta+z');
+    expect(await shown()).toEqual(['First line.', 'BEN-OFFLINE ']);
+    await setRole('edit');
+    await expect(p.locator('.cm-content')).not.toHaveAttribute('aria-readonly', 'true', { timeout: 40_000 });
+    await p.locator('.cm-content').click();
+    await p.keyboard.press('ControlOrMeta+Home');
+    await p.keyboard.type('BACK ');
+    await expect.poll(s.main, { timeout: 40_000 }).toBe('BACK First line.\nBEN-OFFLINE ');
+    expect(await shown()).toEqual(['BACK First line.', 'BEN-OFFLINE ']);
+  } finally { await s.done(); }
+});

@@ -48,6 +48,7 @@ releases, not a build of `main`.
 | Collaboration state | `META_DIR/yjs/`, one `.ybin` file per document | Yjs binary update |
 | Saves under way, so that one cut off by a crash is finished at the next start | `META_DIR/yjs/`, a `.saving` file beside the `.ybin`, gone when the save is done | a JSON line and the file as it was before; an older version ignores it |
 | What a deleted or renamed file's document held, for 24 hours (at most 128 MB in all), so Undo brings it back without doubling its text in open tabs | `META_DIR/kept-docs/<id>/`, a directory per branch (hashed name), one `.ybin` file per path | a JSON header and a Yjs binary update, experimental and safe to delete at any time: a missing file means the restored file loads from its text |
+| Which files were renamed, moved or deleted in the last 7 days (at most 500 per project) and by whom, so an open tab can follow its file | `META_DIR/moved-files/<id>.json` | JSON, experimental and safe to delete at any time: a tab then says that its file is gone and offers its edits |
 | The last reference check of each branch | `META_DIR/refcheck/<id>/`, one file per branch | JSON, experimental: rebuilt by the next check |
 | Digests of the names an account had before, so that its commits from then still count as its own | `META_DIR/meta/earlier-names/<id>.json` | JSON, experimental and safe to delete: older commits then read as someone else's |
 | Signing secret for PDF links and sign-in device cookies | `META_DIR/output-signing-secret`, unless `ALDINE_SIGNING_SECRET` is set | text |

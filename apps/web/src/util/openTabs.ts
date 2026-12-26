@@ -39,8 +39,7 @@ export function closeTab(tabs: readonly string[], path: string, active: string |
   return { tabs: rest, active: rest[i] ?? rest[i - 1] ?? null };
 }
 
-/** Tabs at or under `from` (a file or a folder) under `to` instead, in place. */
-export function renameTabs(tabs: readonly string[], from: string, to: string): string[] {
-  const moved = tabs.map((p) => (p === from ? to : p.startsWith(`${from}/`) ? to + p.slice(from.length) : p));
-  return [...new Set(moved)];
+/** The tabs under the paths their files have now, in place. */
+export function renameTabs(tabs: readonly string[], now: (path: string) => string): string[] {
+  return [...new Set(tabs.map(now))];
 }

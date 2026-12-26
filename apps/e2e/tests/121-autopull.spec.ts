@@ -133,8 +133,10 @@ test.describe('autopull', () => {
     await expect(page.locator('.cm-content')).toContainText('An old section.');
 
     pushElsewhere(p.bare, (t) => t, 'old.tex');
-    await expect(page.locator('.toast').filter({ hasText: 'old.tex was removed from the project' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('deleted-file-banner')).toContainText('old.tex is no longer on main: it was deleted or renamed.', { timeout: 30_000 });
+    await expect(page.locator('.cm-content')).toContainText('An old section.');
     await expect(page.getByTestId('file-old.tex')).toHaveCount(0);
+    await page.getByTestId('deleted-file-close').click();
     await expect(page.locator('.cm-content')).toContainText('Written elsewhere.');
     // a later flush does not bring it back
     await page.locator('.cm-line', { hasText: 'Filler one.' }).click();

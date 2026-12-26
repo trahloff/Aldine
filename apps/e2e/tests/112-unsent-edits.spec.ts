@@ -96,7 +96,6 @@ const GONE = {
   'deleted, back at once': { wait: 0, change: (r: APIRequestContext, id: string) => r.delete(`/api/projects/${id}/file`, { params: { branch: 'main', path: 'a.tex' } }) },
   // past the 5 s the server refuses a deleted file's documents
   'deleted, back later': { wait: 6000, change: (r: APIRequestContext, id: string) => r.delete(`/api/projects/${id}/file`, { params: { branch: 'main', path: 'a.tex' } }) },
-  'renamed, back later': { wait: 6000, change: (r: APIRequestContext, id: string) => r.post(`/api/projects/${id}/file/rename`, { data: { branch: 'main', from: 'a.tex', to: 'b.tex' } }) },
 } as const;
 for (const [what, { wait, change }] of Object.entries(GONE)) for (const to of ['branch', 'file'] as const) {
   test(`a file someone else ${what}, stays gone, and the edits are offered as a download (${to} switch)`, async ({ page, request }) => {
@@ -123,7 +122,6 @@ for (const [what, { wait, change }] of Object.entries(GONE)) for (const to of ['
       await page.waitForTimeout(8000);
       await expect(page.getByTestId('app-dialog')).toHaveCount(0); // asked once
       expect((await get(request, id, 'a.tex')).status()).toBe(404);
-      if (what.startsWith('renamed')) expect(await read(request, id, 'b.tex')).toBe('Alpha.\n');
       expect(await asksOnClose(page)).toBe(false);
     } finally { await cleanup(request, id); }
   });
@@ -146,6 +144,20 @@ async function leaveWaiting(page: Page, request: APIRequestContext, id: string, 
   await change();
   net.restore();
 }
+for (const wait of [0, 6000]) test(`edits left in a file that someone else renames go into it under its new name, once (back after ${wait} ms)`, async ({ page, request }) => {
+  const id = await createProject(request, 'Unsent Renamed');
+  try {
+    await leaveWaiting(page, request, id, async () => {
+      expect((await request.post(`/api/projects/${id}/file/rename`, { data: { branch: 'main', from: 'a.tex', to: 'b.tex' } })).ok()).toBeTruthy();
+      await page.waitForTimeout(wait);
+    });
+    await expect.poll(() => read(request, id, 'b.tex'), { timeout: 40_000 }).toContain('MINE ');
+    expect((await read(request, id, 'b.tex')).replace('MINE ', '')).toBe(ALPHA);
+    expect((await get(request, id, 'a.tex')).status()).toBe(404);
+    await expect(page.getByTestId('app-dialog')).toHaveCount(0);
+    await expect.poll(() => asksOnClose(page)).toBe(false);
+  } finally { await cleanup(request, id); }
+});
 const removeA = (request: APIRequestContext, id: string) => request.delete(`/api/projects/${id}/file`, { params: { branch: 'main', path: 'a.tex' } });
 
 for (const where of ['on screen', 'left for another file'] as const) {
@@ -394,7 +406,7 @@ test('Escape and a click outside keep the edits, which the status offers again; 
     await leaveWaiting(page, request, id, () => removeA(request, id));
     const dialog = page.getByTestId('dialog-title');
     await expect(dialog).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByTestId('dialog-confirm')).toBeFocused();
+    await expect(page.getByTestId('app-dialog')).toBeFocused(); // no button: a key meant for the text answers nothing
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     const status = page.getByTestId('unsent-edits');

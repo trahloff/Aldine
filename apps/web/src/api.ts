@@ -568,6 +568,19 @@ export interface AccountDeletion {
   projects: Array<{ id: string; name: string; trashed: boolean; others: number }>;
 }
 
+/** Where a file is now: its new path, or null when it was deleted (`known`)
+ *  or when the server cannot tell, as after a rename in a git pull. */
+export interface Whereabouts {
+  known: boolean;
+  now: string | null;
+  /** Who renamed or deleted it. */
+  by?: string;
+  /** That was this account. */
+  mine?: true;
+  /** Through an access token. */
+  token?: true;
+}
+
 export class ApiError extends Error {
   constructor(message: string, public readonly status: number, public readonly retryAfter?: number, public readonly code?: string, public readonly body?: Record<string, unknown>) { super(message); }
 }
@@ -960,8 +973,11 @@ export const api = {
    *  edits to what is deleted are not saved, `disk` when only other files' are. */
   deleteFile: (id: string, branch: string, path: string, author?: string, opts: { undoable?: boolean | 'saved' } = {}) =>
     req<{ ok: boolean; newRoot?: string; commit?: string | null; pending?: boolean; undo?: string | null }>(`/api/projects/${id}/file?branch=${encodeURIComponent(branch)}&path=${encodeURIComponent(path)}${author ? `&author=${encodeURIComponent(author)}` : ''}${opts.undoable ? `&undoable=${opts.undoable === 'saved' ? 'saved' : '1'}` : ''}`, { method: 'DELETE' }),
-  renameFile: (id: string, branch: string, from: string, to: string) =>
-    req<{ ok: boolean; ignored?: string[] }>(`/api/projects/${id}/file/rename`, { method: 'POST', body: JSON.stringify({ branch, from, to }) }),
+  renameFile: (id: string, branch: string, from: string, to: string, author?: string) =>
+    req<{ ok: boolean; ignored?: string[] }>(`/api/projects/${id}/file/rename`, { method: 'POST', body: JSON.stringify({ branch, from, to, ...(author ? { author } : {}) }) }),
+  /** What became of a file that is no longer listed; see editor/movedFiles. */
+  fileMoved: (id: string, branch: string, path: string, clients: number[]) =>
+    req<Whereabouts>(`/api/projects/${id}/file/moved?branch=${encodeURIComponent(branch)}&path=${encodeURIComponent(path)}${clients.length ? `&doc=${clients.join(',')}` : ''}`),
 
   /** `clean`: delete the generated build files first and typeset from nothing (Typeset from scratch). */
   /** `rootFile`: a document to typeset instead of the main one. */

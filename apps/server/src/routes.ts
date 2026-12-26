@@ -23,11 +23,12 @@ import { latePush, pullIntoEditors, resetEditorsToRemote, switchEditorsTo, under
 import { pruneImages, restoreImage, saveImage } from './undoImages.js';
 import { plainFailure, explainGitFailure, explainCreateRepoFailure, explainChangeRequestFailure, explainRepoReadFailure, noAnswer } from './sync-errors.js';
 import { betweenRewrites, outlivedRewrite, ProjectShutError, settledOrShut } from './rewriting.js';
-import { flushBranchDocs, refreshBranchDocsFromDisk, signalCommitted, evictDoc, evictTree, scheduleCommit, closeProjectConnections, markPathsChanged, markTreeChanged, contentVersion, fileVersion, versionConflict, applySuggestionToDoc, protectedProjects, agentSessionActive, docView, withCrlf, commentText, anchorsAt, bumpCommentsSignal, signalThread } from './collab.js';
+import { flushBranchDocs, refreshBranchDocsFromDisk, signalCommitted, bumpFilesSignal, evictDoc, evictTree, holdForDeletion, placeDocs, docHasClient, scheduleCommit, closeProjectConnections, markPathsChanged, markTreeChanged, contentVersion, fileVersion, versionConflict, applySuggestionToDoc, protectedProjects, agentSessionActive, docView, withCrlf, commentText, anchorsAt, bumpCommentsSignal, signalThread } from './collab.js';
 import { publishProjectEvent } from './events.js';
 import { trashProject, restorableUntil } from './trash.js';
 import { noteEdit, editorOf, forgetBranch, activitySnapshot, backfillLastEdits } from './activity.js';
 import type { ProjectActivity } from './db/types.js';
+import { noteMoved, trailsOf, type MovedBy } from './movedFiles.js';
 import { db } from './db/index.js';
 import { listPlugins, pluginAssetPath } from './plugins.js';
 import { listThemes } from './themes.js';
@@ -171,6 +172,16 @@ const looker = (req: any): auth.PublicUser | null => (auth.AUTH_ENABLED && !req.
 function signNextSave(req: any, branch: string, paths: string[]): void {
   const u = reqUser(req);
   if (u?.name) gitops.noteWriters(req.params.id, branch, paths, { id: u.id, name: u.name, ...(u.commitEmail ? { email: u.commitEmail } : {}) });
+}
+
+/** Files one question about a moved file reads the document of, latest first. */
+const MOVED_LOOKS = 20;
+/** Who renames or deletes, for the tabs that have the file open. Without accounts, the name the browser goes by. */
+function movedBy(req: any, author: unknown): { by?: MovedBy } {
+  const u = reqUser(req);
+  if (u) return { by: { id: u.id, ...(u.guest ? { name: u.name } : {}), ...(req._tokenScope ? { token: true as const } : {}) } };
+  const name = !auth.AUTH_ENABLED && typeof author === 'string' ? gitops.commitSafeName(author).slice(0, 100) : '';
+  return name ? { by: { name } } : {};
 }
 
 /** The signed-in person as the author of a commit their request makes. */
@@ -326,7 +337,7 @@ const roleMay = (role: ShareRole, method: string, route: string | undefined) => 
  *  linked accounts, sharing), so a route added later is closed to guests
  *  until it is listed here. */
 const GUEST_ROUTES = new Set([
-  ...['', '/files', '/file', '/comments', '/output', '/output/exists', '/compile-status', '/labels', '/bib', '/search', '/wordcount',
+  ...['', '/files', '/file', '/file/moved', '/comments', '/output', '/output/exists', '/compile-status', '/labels', '/bib', '/search', '/wordcount',
     '/branches', '/branches/unmerged', '/log', '/git-tags', '/changes', '/commit/:hash/diff', '/diff-baseline', '/baseline-changes', '/memory/warnings', '/thumbnail', '/archive',
   ].map((r) => `GET /api/projects/:id${r}`),
   ...['/synctex', '/comments', '/comments/:cid/reply', '/comments/:cid/resolve', '/comments/:cid/accept', '/file/rename', '/replace', '/commit'].map((r) => `POST /api/projects/:id${r}`),
@@ -2545,6 +2556,39 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     }
   });
 
+  // What became of a file that a tab has open and that is no longer listed.
+  // `doc`: some of the Yjs clients in the tab's copy of its document, by which
+  // it is told from another file that had the path before or has it now.
+  // `now` is null when it was deleted (known: true), or when nothing is known,
+  // as after a rename made outside Aldine.
+  app.get<{ Params: { id: string }; Querystring: Q & { doc?: string } }>('/api/projects/:id/file/moved', async (req, reply) => {
+    const { branch = 'main', path: rel } = req.query;
+    const norm = typeof rel === 'string' ? importPath(rel) : null;
+    if (!norm) return reply.code(400).send({ error: 'path required' });
+    if (typeof branch !== 'string' || !BRANCH_RE.test(branch) || branch.includes('..')) return reply.code(400).send({ error: 'invalid branch name' });
+    if (isHiddenPath(norm)) return reply.code(403).send({ error: 'forbidden path' });
+    const clients = String(req.query.doc ?? '').split(',').slice(0, 100).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
+    // A file renamed back and forth has a trail for each time, all to one path.
+    const looked = new Map<string, boolean>();
+    const isThere = (p: string) => {
+      let there = looked.get(p);
+      if (there === undefined) {
+        there = looked.size < MOVED_LOOKS && importPath(p) === p && !isHiddenPath(p) && store.fileExists(req.params.id, branch, p)
+          && (!clients.length || docHasClient(req.params.id, branch, p, clients));
+        looked.set(p, there);
+      }
+      return there;
+    };
+    const trails = trailsOf(req.params.id, branch, norm);
+    if (isThere(norm)) return { known: true, now: norm };
+    const found = trails.find((t) => t.path !== null && isThere(t.path)) ?? trails.find((t) => t.path === null);
+    if (!found) return { known: false, now: null };
+    const { by } = found;
+    const account = by?.id && !by.name ? await db().getUser(by.id).catch(() => null) : null;
+    const name = by?.name ?? account?.name;
+    return { known: true, now: found.path, ...(name ? { by: name } : {}), ...(by?.id && by.id === reqUser(req)?.id ? { mine: true } : {}), ...(by?.token ? { token: true } : {}) };
+  });
+
   // The project's source as a ZIP a person can keep, send to a journal or
   // import again (archive.ts).
   app.get<{ Params: { id: string }; Querystring: Q }>('/api/projects/:id/archive', async (req, reply) => {
@@ -2630,9 +2674,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       return { ok: true, ...(newRoot ? { newRoot } : {}), ...(isNew && ignored ? { ignored: [importPath(rel) ?? rel] } : {}) };
     });
 
-  app.post<{ Params: { id: string }; Body: { branch?: string; from: string; to: string } }>(
+  app.post<{ Params: { id: string }; Body: { branch?: string; from: string; to: string; author?: string } }>(
     '/api/projects/:id/file/rename', async (req, reply) => {
-      const { branch = 'main', from, to } = req.body || {};
+      const { branch = 'main', from, to, author } = req.body || {};
       if (!from || !to) return reply.code(400).send({ error: 'from/to required' });
       if (!namesEntry(from) || !namesEntry(to)) return reply.code(400).send({ error: NOT_AN_ENTRY });
       if (isHiddenPath(from) || isHiddenPath(to)) return reply.code(403).send({ error: 'forbidden path' });
@@ -2667,9 +2711,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         // tombstoned doc is never written, so anything typed inside the autosave
         // debounce window would be renamed away and lost. Nothing is awaited from
         // here to the rename, or what is typed meanwhile would be lost the same way.
-        flushBranchDocs(req.params.id, branch);
-        // The new name gets a document of its own, which does not know the old
-        // one's history: comments are placed before the rename, anchored anew after it.
+        const sources = wasDir ? store.listFiles(req.params.id, branch).map((f) => f.path).filter((p) => p.startsWith(`${src}/`)) : [src];
+        flushBranchDocs(req.params.id, branch, sources);
+        // The document can fail to move along (placeDocs), and one never opened
+        // has none: comments are placed before the rename, anchored anew after it.
         const read = new Map<string, ReturnType<typeof commentText>>();
         const placed = threads.flatMap((c) => {
           const file = importPath(c.file);
@@ -2681,9 +2726,11 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         });
         // evict the source doc so its final store can't recreate the old file
         const listed = wasDir ? store.listFiles(req.params.id, branch).map((f) => f.path) : [];
-        if (wasDir && normFrom) evictTree(req.params.id, branch, normFrom, listed);
-        else evictDoc(req.params.id, branch, from);
-        store.renameFile(req.params.id, branch, from, to);
+        const docs = wasDir && normFrom ? evictTree(req.params.id, branch, normFrom, listed) : evictDoc(req.params.id, branch, src);
+        try { store.renameFile(req.params.id, branch, from, to); } catch (err) { placeDocs(req.params.id, branch, docs); throw err; }
+        const now = (p: string) => dst + p.slice(src.length);
+        placeDocs(req.params.id, branch, new Map([...docs].map(([p, state]) => [now(p), state])), (wasDir ? listed.filter((p) => p.startsWith(`${src}/`)) : [src]).map(now));
+        noteMoved(req.params.id, { branch, from: src, to: dst, ...(wasDir ? { dir: true } : {}), ...movedBy(req, author) });
         signNextSave(req, branch, (wasDir ? listed.filter((p) => p.startsWith(`${src}/`)) : [src]).flatMap((p) => [p, dst + p.slice(src.length)]));
         const anchors = new Map([...new Set(placed.map((p) => p.next))].flatMap((next) => {
           const here = placed.filter((p) => p.next === next);
@@ -2720,6 +2767,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         } else if (!meta.rootFile) {
           newRoot = await adoptRootIfUnset(req.params.id, branch, to);
         }
+        // Whoever read the project between the rename and here has the old one.
+        if (newRoot) bumpFilesSignal(req.params.id, branch);
       } catch { /* meta unreadable — leave as-is */ }
       // Review threads name their file; left on the old path they lose their
       // highlights and Accept edits a file that no longer exists.
@@ -2750,17 +2799,22 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     // manual commits it waits for the person's commit like any other edit.
     const manual = await store.readMeta(req.params.id).then((m) => m.manualCommits === true, () => false);
     const own = existed && !!norm && !manual;
-    const remove = () => {
-      // prevent resurrection via pending store
+    // prevent resurrection via pending store
+    const evict = () => {
       if (wasDir && norm) evictTree(req.params.id, branch, norm, listed);
       else evictDoc(req.params.id, branch, rel);
+    };
+    const remove = () => {
+      evict();
       store.deleteFile(req.params.id, branch, rel);
+      if (existed && norm) noteMoved(req.params.id, { branch, from: norm, to: null, ...(wasDir ? { dir: true } : {}), ...movedBy(req, req.query.author) });
     };
     // Files are deleted to make room, so unsaved text on a full disk must not
     // stop it. What the undo would bring back is not on the disk then: only
     // someone who was told that it cannot be undone goes on.
+    const inside = !norm ? [] : wasDir ? listed.filter((p) => p.startsWith(`${norm}/`)) : [norm];
     const flush = (): 'unsaved' | 'disk' | null => {
-      try { flushBranchDocs(req.params.id, branch); return null; } catch (err) {
+      try { flushBranchDocs(req.params.id, branch, inside); return null; } catch (err) {
         if (!(err instanceof NotStoredError)) throw err;
         return err.files.some((f) => f === norm || (wasDir && f.startsWith(`${norm}/`))) ? 'unsaved' : 'disk';
       }
@@ -2771,12 +2825,16 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const sign = () => { if (existed && norm) signNextSave(req, branch, wasDir ? listed.filter((p) => p.startsWith(`${norm}/`)) : [norm]); };
     let commit: string | null = null;
     let undo: string | null = null;
+    const contents = () => (wasDir ? listed.filter((p) => p.startsWith(`${norm}/`) && !store.isDirectory(req.params.id, branch, p)) : [norm!])
+      .filter((p) => store.fileExists(req.params.id, branch, p))
+      .map((p) => ({ path: p, before: store.readFile(req.params.id, branch, p), after: null }));
+    let image: ReturnType<typeof contents> = [];
     if (existed && norm && manual) {
       // No commit to revert: what the files held is kept for the undo instead.
       const lacking = flush();
       if (lacking && asksFirst) return noUndo(lacking);
-      const files = wasDir ? listed.filter((p) => p.startsWith(`${norm}/`) && !store.isDirectory(req.params.id, branch, p)) : [norm];
-      undo = await saveImage(req.params.id, branch, files.map((p) => ({ path: p, before: store.readFile(req.params.id, branch, p), after: null }))).catch(() => null);
+      image = contents();
+      undo = await saveImage(req.params.id, branch, image).catch(() => null);
     }
     if (undoable && existed && norm) {
       const canUndo = manual ? undo !== null : !(await gitops.isIgnored(req.params.id, branch, norm).catch(() => true));
@@ -2786,17 +2844,41 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       // the last typing in these files must be on disk for the checkpoint below
       const lacking = flush();
       if (lacking && asksFirst) return noUndo(lacking);
-      await gitops.withRepoLock(req.params.id, async () => {
-        // What the files held a moment ago is committed first, so the undo
-        // brings back their latest text, not the last autosave's.
-        await gitops.checkpointPathsHeld(req.params.id, branch, wasDir ? listed.filter((p) => p.startsWith(`${norm}/`)) : [norm!]).catch(() => {});
-        remove();
-        const r = await gitops.commitRemovalHeld(req.params.id, branch, norm!, `Delete ${wasDir ? `folder ${norm}` : norm}`, commitAuthor(req, req.query.author)).catch(() => null);
-        if (r?.committed && r.hash) commit = r.hash.slice(0, 7);
-        else sign();
+      const full = await gitops.withRepoLock(req.params.id, async () => {
+        // The disk can have filled up while this waited.
+        const lacks = flush();
+        if (lacks && asksFirst) return lacks;
+        // What the files hold is committed first, so the undo brings back their
+        // latest text, not the last autosave's. Their documents close before
+        // that: a word typed during the commit would be in the document only,
+        // and the undo would take it out of every tab that has it.
+        evict();
+        const release = holdForDeletion(req.params.id, branch, norm!, inside);
+        try {
+          await gitops.checkpointPathsHeld(req.params.id, branch, inside).catch(() => {});
+          remove();
+          const r = await gitops.commitRemovalHeld(req.params.id, branch, norm!, `Delete ${wasDir ? `folder ${norm}` : norm}`, commitAuthor(req, req.query.author)).catch(() => null);
+          if (r?.committed && r.hash) commit = r.hash.slice(0, 7);
+          else sign();
+        } finally { release(); }
+        return null;
       });
+      if (full) return noUndo(full);
     } else {
-      await betweenRewrites(req.params.id, () => { remove(); sign(); });
+      let latest = image;
+      const full = await betweenRewrites(req.params.id, () => {
+        if (undo) {
+          const lacks = flush();
+          if (lacks && asksFirst) return lacks;
+          latest = contents();
+        }
+        remove();
+        sign();
+        return null;
+      });
+      if (full) return noUndo(full);
+      // typed since the image was made
+      if (latest.some((f, i) => f.path !== image[i]?.path || !f.before.equals(image[i].before))) undo = await saveImage(req.params.id, branch, latest).catch(() => undo);
     }
     // a directory delete removes every child, which a single path mark would miss
     if (wasDir) markTreeChanged(req.params.id, branch);
@@ -2822,6 +2904,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
           newRoot = root || undefined;
           return { ...m, rootFile: root };
         });
+        bumpFilesSignal(req.params.id, branch);
       }
     } catch { /* meta unreadable — leave as-is */ }
     return { ok: true, ...(newRoot ? { newRoot } : {}), commit, pending: existed && manual, ...(manual ? { undo } : {}) };
