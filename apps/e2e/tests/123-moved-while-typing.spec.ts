@@ -184,7 +184,7 @@ test('deleted while offline: leaving the text offers the edits, and a space or E
     await remove(request, id, 'a.tex');
     net.restore();
     const banner = page.getByTestId('deleted-file-banner');
-    await expect(banner).toContainText('It has edits of yours that are saved nowhere else.', { timeout: 40_000 });
+    await expect(banner).toContainText('It has edits that are saved nowhere else.', { timeout: 40_000 });
     await page.getByTestId('deleted-file-close').click();
     await opened(page, 'main.tex');
     const dialog = page.getByTestId('app-dialog');

@@ -4213,7 +4213,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               )}
               {deletedOpen && (
                 <div className="remote-pending" role="status" data-testid="deleted-file-banner">
-                  <span className="remote-pending__text">{deletedOpen.text} This is its text as this tab had it, read-only.{shownDoc(paneKey)?.hasUnsent() ? ' It has edits of yours that are saved nowhere else.' : ''}</span>
+                  <span className="remote-pending__text">{deletedOpen.text} This is its text as this tab had it, read-only.{shownDoc(paneKey)?.hasUnsent() ? ' It has edits that are saved nowhere else.' : ''}</span>
                   <button className="btn btn--small btn--primary" data-testid="deleted-file-download" onClick={downloadDeleted}>Download</button>
                   {!locked && !project.manualCommits && <button className="btn btn--small" data-testid="deleted-file-history" onClick={() => { setTab('history'); setSidebar(false); }}>Open History</button>}
                   <button className="btn btn--small" data-testid="deleted-file-close" onClick={() => closeTab(deletedOpen.path)}>Close</button>

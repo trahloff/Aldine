@@ -180,6 +180,9 @@ test.describe('a file with edits the server cannot save', () => {
       writable(id, true);
 
       await expect(author.getByTestId('sync-status')).toHaveText('Saved', { timeout: 30_000 });
+      await expect(coauthor.getByTestId('deleted-file-banner')).toContainText('It has edits that are saved nowhere else.', { timeout: 40_000 });
+      await expect(coauthor.locator('.cm-content')).toContainText('Unsaved.');
+      await coauthor.getByTestId('deleted-file-close').click();
       await expect(coauthor.getByTestId('app-dialog')).toContainText('edits to part.tex could not be saved', { timeout: 40_000 });
       // by now this person would have been asked as well
       await expect(author.getByTestId('app-dialog')).toHaveCount(0);
