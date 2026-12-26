@@ -856,9 +856,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     return true;
   }, []);
   const unsent = useUnsentDocs(id, !!sessionEnded, otherAccount, () => {
-    // the dialog came up by itself, over whatever the person was in
+    // the dialog came up by itself: a field it interrupted has the focus again, and what is typed next is meant for it
     try { if (!window.matchMedia('(pointer: fine)').matches) return; } catch { return; }
-    requestAnimationFrame(() => { if (!dialogIsOpen()) codeRef.current?.focus(); });
+    requestAnimationFrame(() => {
+      const at = document.activeElement;
+      if (!dialogIsOpen() && (!at || at === document.body)) codeRef.current?.focus();
+    });
   });
   const { giveUp, retry: retryUnsent } = unsent;
   const connected = !!sync?.state.connected;

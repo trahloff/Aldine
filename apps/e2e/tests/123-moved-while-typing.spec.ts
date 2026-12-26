@@ -337,6 +337,40 @@ test('deleted while offline: leaving the text offers the edits, and a space or E
   } finally { await cleanup(request, id); }
 });
 
+test('the offer comes up while the person types in a field: the next keys go on there, not into the paper', async ({ page, request }) => {
+  const id = await createProject(request, 'Offer Over A Field');
+  try {
+    const net = await link(page);
+    await open(page, request, id, 'a.tex');
+    await page.getByTestId('file-main.tex').click();
+    await opened(page, 'main.tex');
+    await expect(page.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true');
+    const main = await read(request, id, 'main.tex');
+    await page.getByTestId('file-a.tex').click();
+    await opened(page, 'a.tex');
+    await net.cut();
+    await editor(page).click();
+    await page.keyboard.type('OFFLINE ');
+    await page.getByTestId('file-main.tex').click();
+    await opened(page, 'main.tex');
+    await editor(page).click();
+    await page.keyboard.press('ControlOrMeta+f');
+    const find = page.getByTestId('find').locator('input').first();
+    await expect(find).toBeFocused();
+    await page.keyboard.type('first');
+    await remove(request, id, 'a.tex');
+    net.restore();
+    const dialog = page.getByTestId('app-dialog');
+    await expect(dialog).toContainText('Dovran deleted a.tex.', { timeout: 40_000 });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await page.keyboard.type(' second');
+    await expect(find).toHaveValue('first second');
+    expect(await screenText(page)).toBe(main);
+  } finally { await cleanup(request, id); }
+});
+
 test('a rename undone in History is a deletion for whoever has the new name open, and says no more than is known', async ({ page, request }) => {
   const id = await createProject(request, 'Rename Undone');
   try {
