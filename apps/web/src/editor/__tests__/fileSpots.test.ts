@@ -64,6 +64,16 @@ describe('the spot a file was left at', () => {
     expect(clampSpot({ anchor: 50, head: 80, top: 70, margin: 3 }, 40)).toEqual({ anchor: 40, head: 40, top: 40, margin: 3 });
   });
 
+  it('goes with a renamed file', () => {
+    const { storage } = backing();
+    const store = makeSpotStore(makeSafeStore(() => storage));
+    store.set('a', { anchor: 4, head: 4, top: 0, margin: 0 });
+    store.rename('a', 'b');
+    store.rename('none', 'b');
+    const reloaded = makeSpotStore(makeSafeStore(() => storage));
+    expect([reloaded.get('a'), reloaded.get('b')?.anchor]).toEqual([null, 4]);
+  });
+
   it('follows memory-only mapping into storage on the next flush', () => {
     const { storage } = backing();
     const store = makeSpotStore(makeSafeStore(() => storage));

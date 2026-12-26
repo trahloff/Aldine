@@ -357,6 +357,31 @@ describe('sameFile', () => {
   });
 });
 
+describe('a renamed file', () => {
+  it('keeps its doc on screen, which connects under the new name and is parked under it', () => {
+    const { cache, made, spots } = setup();
+    const a = visit(cache, ['a']);
+    spots.set('a', { anchor: 3, head: 3, top: 0, margin: 0 });
+    cache.follow('a', 'b');
+    expect([a.name, a.resumed, made.length]).toEqual(['b', 1, 1]);
+    expect([cache.shown('a'), cache.shown('b')]).toEqual([undefined, a]);
+    expect(spots.get('b')?.anchor).toBe(3);
+    cache.park(a);
+    expect([cache.shown('b'), cache.parkedNames()]).toEqual([undefined, ['b']]);
+  });
+
+  it('left with edits waits under the new name and is not connected unasked; without, it is closed', () => {
+    const { cache, doc } = setup();
+    visit(cache, ['a', 'c', 'open']);
+    const [a, c] = [doc('a'), doc('c')];
+    a.unsent = true;
+    cache.follow('a', 'b');
+    cache.follow('c', 'd');
+    expect(cache.waiting().map((d) => d.name)).toEqual(['b']);
+    expect([a.resumed, a.destroyed, c.destroyed]).toEqual([0, false, true]);
+  });
+});
+
 describe('textChanges', () => {
   it('replays a Y.Text change on the text before it', () => {
     const ydoc = new Y.Doc();

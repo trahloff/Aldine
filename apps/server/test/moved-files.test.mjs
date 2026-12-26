@@ -145,6 +145,33 @@ eq((await where('d.tex', gone)).now, 'd.tex', 'the file is where it was');
 await connect(gone, 'd.tex');
 eq(disk('d.tex'), 'UNSENT another file\n', 'and the edit the tab still had is in it once');
 
+// ---- typed while the deletion is on its way: the undo has it too ----
+for (const manual of [false, true]) {
+  const rel = `typed-${manual}.tex`;
+  await store.writeFile(id, 'main', rel, 'start\n');
+  await store.updateMeta(id, (m) => ({ ...m, manualCommits: manual }));
+  const c = await open(rel);
+  const name = collab.docName(id, 'main', rel);
+  let answered = false;
+  const deleting = del(rel).then((x) => { answered = true; return x.json(); });
+  let last = '';
+  for (let i = 0; !answered; i++) {
+    if (collab.hocuspocus.documents.get(name) === c.document) {
+      await c.transact((d) => d.getText('content').insert(0, `w${i} `));
+      last = c.document.getText('content').toString();
+    }
+    await new Promise((r) => setTimeout(r, 1));
+  }
+  const removed = await deleting;
+  check(last.includes('w0 '), 'words arrived while the deletion ran');
+  const undo = manual
+    ? await app.inject({ method: 'POST', url: `/api/projects/${id}/undo`, payload: { branch: 'main', token: removed.undo } })
+    : await app.inject({ method: 'POST', url: `/api/projects/${id}/revert`, payload: { branch: 'main', hashes: [removed.commit] } });
+  eq(undo.statusCode, 200, `undone: ${undo.body}`);
+  eq(disk(rel), last, `the last word before the deletion is back (${manual ? 'manual commits' : 'autosave'})`);
+}
+await store.updateMeta(id, (m) => ({ ...m, manualCommits: false }));
+
 // ---- what the server cannot know ----
 fs.renameSync(path.join(store.branchDir(id, 'main'), 'd.tex'), path.join(store.branchDir(id, 'main'), 'e.tex'));
 eq(await where('d.tex', gone), { known: false, now: null }, 'a rename outside Aldine is not put down to the deletion that was undone');
