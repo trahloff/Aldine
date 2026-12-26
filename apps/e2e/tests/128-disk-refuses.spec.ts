@@ -107,6 +107,8 @@ test('while the file list cannot be loaded, a file opened from a comment stays o
     await late.getByTestId('tab-review').click();
     await late.getByTestId(`comment-${c.id}`).getByRole('button', { name: /First/ }).click();
     await expect(late.locator('.cm-content')).toContainText('First paragraph. Author.');
+    // the comment's words are selected a moment after the file is there; typing before that would replace them
+    await expect.poll(() => late.evaluate(() => getSelection()?.toString())).toBe('First');
     await late.locator('.cm-line', { hasText: 'First paragraph.' }).click();
     await late.keyboard.press('End');
     await late.keyboard.type(' Late');
