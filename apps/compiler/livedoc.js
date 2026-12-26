@@ -224,6 +224,8 @@ class Engine {
     let names = [];
     try { names = fs.readdirSync(this.s.outAbs, { withFileTypes: true }); } catch { /* never typeset yet */ }
     const from = names.find((e) => e.isDirectory() && e.name.startsWith('.texmf-var-'));
+    // The first typeset lists every font of the system, which opens too many files for the copies.
+    if (!from && this.s.engineName === 'lualatex' && sandbox.status().available) throw new Refusal('Typeset this document once, then live pages can start.');
     if (!from) return {};
     let files = 0, sum = 0;
     for (const e of fs.readdirSync(path.join(this.s.outAbs, from.name), { recursive: true, withFileTypes: true })) if (e.isFile()) { files++; sum += fs.statSync(path.join(e.parentPath, e.name)).size; }
