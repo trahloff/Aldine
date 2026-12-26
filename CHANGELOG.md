@@ -178,18 +178,19 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ### Fixed
 - When someone renames or moves the file you are typing in, or its folder, your
-  tab goes on in the renamed file. The cursor, the scroll position and Undo stay,
-  every word arrives once, and a short notice says who renamed it to what. The
-  same goes for a tab that was offline meanwhile. Files open in the tabs behind
-  it follow as well; their Undo starts afresh. Before, `main.tex` opened instead, what you typed next went
-  nowhere, and the message said that the file had been removed.
+  tab goes on in the renamed file. The cursor, the scroll position and Undo
+  stay, every word arrives once, and a short notice says who renamed it to what.
+  The same goes for a tab that was offline meanwhile. Files open in the tabs
+  behind it follow as well; their Undo starts afresh. Before, `main.tex` opened
+  instead, what you typed next went nowhere, and the message said that the file
+  had been removed.
 - When someone deletes the file you are in, its text stays on screen, read-only,
   with a line that says who deleted it, and buttons to download it, to open
-  History, where the deletion can be undone, and to close it. If the file comes back, you
-  go on typing in it; what you typed meanwhile was not added, and a notice says
-  so. If its name is given to a new file, the deleted text stays, with a button
-  that opens the new file. After a pull, a file that is gone is shown the same way,
-  as "deleted or renamed": the server cannot tell which.
+  History, where the deletion can be undone, and to close it. If the file comes
+  back, you go on typing in it; what you typed meanwhile was not added, and a
+  notice says so. If its name is given to a new file, the deleted text stays,
+  with a button that opens the new file. After a pull, a file that is gone is
+  shown the same way, as "deleted or renamed": the server cannot tell which.
 - Undoing a deletion brings back the words a co-author typed while the file was
   being deleted. They were taken out of every open tab.
 - A file that is renamed or deleted while the server's disk is full, right after
