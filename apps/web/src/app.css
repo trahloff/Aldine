@@ -3598,7 +3598,13 @@ h3.review__divider { font-size: inherit; line-height: inherit; font-weight: 600;
 .editor-shell--phone .pane--editor > .editor-head > :is(.sync-status, .typeset-short) {
   display: inline-block; flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.editor-shell--phone .pane--editor > .editor-head > .sync-status--unstored { flex-shrink: 0; overflow: visible; }
+/* these two say that text can be lost: the file's name gives way */
+.editor-shell--phone .pane--editor > .editor-head > :is(.sync-status--unstored, .sync-status--ask) { flex-shrink: 0; overflow: visible; }
+/* both at once leave no room for the typeset's state, and little for the name */
+.editor-shell--phone .editor-head:has(> .sync-status--ask + .sync-status--unstored) > .typeset-short { display: none; }
+.editor-shell--phone .editor-head:has(> .sync-status--ask) > .phone-file { flex: 1 1 0; min-width: 0; }
+.editor-shell--phone .editor-head:has(> .sync-status--ask) > .phone-file .file-tab__dir { display: none; }
+.editor-shell--phone .editor-head > .sync-status--ask + .sync-status { margin-left: 0; }
 .editor-shell--phone .editor-head .dot { display: inline-block; vertical-align: 1px; }
 /* a clean typeset is its dot; the label says the rest */
 .editor-shell--phone .typeset-short--ok .typeset-short__text { display: none; }

@@ -184,10 +184,16 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   it open, and tries again every few seconds until it is stored. After a
   second failed try every tab that has the file open says **Not saved**, tells
   you to keep the tab open and to tell whoever runs the server (choose it to
-  read that on a phone or with the keyboard), and asks before it closes. If something else changed the file meanwhile, both changes
-  are kept. Stopping the server while the disk is still full loses what only
+  read that on a phone or with the keyboard), and asks before it closes. If
+  something else changed the file meanwhile, both changes are kept. Stopping the server while the disk is still full loses what only
   the server had ([deploy/README.md](deploy/README.md#when-the-disk-is-full)).
-  Files can still be deleted then, to make room.
+  Files and folders can still be deleted then, to make room. The app says
+  before you confirm that the latest edits to them go too, and offers no Undo
+  that would bring back only the older text.
+- A file that is deleted and restored within seconds while its edits are not
+  saved connects again. Its tab stayed at "Not saved" for good. If the server
+  does not open a file for longer, **Edits not saved…** offers your version as
+  a download.
 - When git changed several open files at once and one of them could not be
   stored, the others no longer put their old text back over the change.
 - A file whose folder was replaced by a file, or that became a folder itself,

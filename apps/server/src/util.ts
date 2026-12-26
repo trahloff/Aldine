@@ -64,7 +64,7 @@ export function safeJoin(base: string, rel: string): string {
     cur = path.join(cur, seg);
     let st: fs.Stats;
     try { st = fs.lstatSync(cur); } catch { break; }
-    if (st.isSymbolicLink()) throw new Error(`path is a symbolic link: ${rel}`);
+    if (st.isSymbolicLink()) throw Object.assign(new Error(`path is a symbolic link: ${rel}`), { code: 'ELOOP' });
   }
   return abs;
 }

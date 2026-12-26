@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const faults = { files: null, snapshots: null, tear: false, tries: 0 };
+export const faults = { files: null, snapshots: null, tear: false, tries: 0, errno: undefined };
 
 export function breakDisk(dataDir, metaDir) {
   const yjs = path.join(metaDir, 'yjs') + path.sep;
@@ -20,7 +20,7 @@ export function breakDisk(dataDir, metaDir) {
     const code = file.startsWith(yjs) ? faults.snapshots : file.startsWith(data) && !file.includes(`${path.sep}.git${path.sep}`) ? faults.files : null;
     if (!code) return;
     if (file.startsWith(data)) faults.tries++;
-    throw Object.assign(new Error(`${code}: refused by the test, '${file}'`), { code });
+    throw Object.assign(new Error(`${code}: refused by the test, '${file}'`), { code, errno: faults.errno });
   };
   const { openSync, writeFileSync } = fs;
   fs.openSync = (file, flags = 'r', ...rest) => { if (flags !== 'r') check(file); return openSync(file, flags, ...rest); };

@@ -3,7 +3,7 @@ import * as Y from 'yjs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import SyncStatus from '../../components/SyncStatus';
-import { hasUnstoredDocs, readStored, watchStored, UNSTORED_HOLD_MS } from '../stored';
+import { hasUnstoredDocs, readStored, STORED_QUESTION, watchStored, UNSTORED_HOLD_MS } from '../stored';
 import { syncPhase, syncLabel, watchSync, reconnectProvider, SAVE_GRACE_MS, type SyncState, type ProviderLike, type SocketLike } from '../syncStatus';
 
 type Fn = (...a: any[]) => void;
@@ -126,7 +126,7 @@ describe('a server that cannot write to its disk', () => {
 
   const setup = (scope = 'read-write') => {
     const doc = new Y.Doc();
-    const provider = Object.assign(new FakeProvider(doc), { authorizedScope: scope });
+    const provider = Object.assign(new FakeProvider(doc), { authorizedScope: scope, sent: [] as string[], sendStateless(p: string) { this.sent.push(p); } });
     const win = new FakeWindow();
     const stored = watchStored(provider);
     const w = watchSync(provider, doc, () => {}, win as never, stored);
@@ -193,6 +193,22 @@ describe('a server that cannot write to its disk', () => {
     expect(w.current().unstored).toBe(true);
     w.dispose(); stored.dispose();
     vi.useRealTimers();
+  });
+  it('asks after a reconnect once the server has all of the text, once, and only while something is not saved', () => {
+    const { w, auth, provider, says, stored } = setup();
+    provider.drop(); auth(); provider.link(); provider.ack();
+    expect(provider.sent).toEqual([]);
+    says(false);
+    provider.drop(); auth();
+    provider.unsyncedChanges = 1;
+    provider.link();
+    expect(provider.sent).toEqual([]); // it would answer for the text before this tab's
+    provider.ack();
+    provider.emit('unsyncedChanges');
+    expect(provider.sent).toEqual([STORED_QUESTION]);
+    says(true);
+    expect(w.current().unstored).toBe(false);
+    w.dispose(); stored.dispose();
   });
   it('is nothing to someone who can only read, and to messages of another kind', () => {
     const r = setup('readonly');

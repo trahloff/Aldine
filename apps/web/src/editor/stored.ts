@@ -3,12 +3,15 @@ import { useSyncExternalStore } from 'react';
 /**
  * Whether the server could put a document on its disk. A confirmed edit is in
  * the server's memory; when its disk takes nothing, the server says so to
- * every tab that has the document open, and again once it is stored.
+ * every tab that has the document open, and again once it is stored. After a
+ * reconnect a tab asks, as it cannot know what happened meanwhile.
  */
 
 interface StoredProvider {
   readonly isSynced: boolean;
   readonly authorizedScope?: string;
+  readonly unsyncedChanges: number;
+  sendStateless(payload: string): void;
   on(event: string, fn: (...args: any[]) => void): unknown;
   off(event: string, fn: (...args: any[]) => void): unknown;
 }
@@ -17,13 +20,18 @@ export interface Stored {
   /** The server has the edits in its memory only. */
   unstored(): boolean;
   subscribe(fn: () => void): () => void;
+  /** The person has the edits, or gave them up. */
+  forget(): void;
   dispose(): void;
 }
 
-/** After a reconnect, how long a document stays unstored on a server that says
- *  nothing about it. A server that restarted waits up to 8 s for a pause in
- *  the typing before it saves, and speaks up after a second failed try, 2 s
- *  later. One that stored it, or an older one, never speaks. */
+/** "Tell me once this document, with all I have sent, is stored." A wire
+ *  format (server: collab.ts, onStateless); an older server ignores it. */
+export const STORED_QUESTION = JSON.stringify({ type: 'aldine-stored?' });
+
+/** After a reconnect, how long a document stays unstored on a server that does
+ *  not answer. A server that restarted waits up to 8 s for a pause in the
+ *  typing before it saves, and speaks up after a second failed try, 2 s later. */
 export const UNSTORED_HOLD_MS = 11_000;
 
 const all = new Set<Stored>();
@@ -42,6 +50,8 @@ export function watchStored(provider: StoredProvider): Stored {
   let unstored = false;
   /** This connection has said something. */
   let heard = false;
+  /** This connection was asked. */
+  let asked = false;
   let hold: ReturnType<typeof setTimeout> | undefined;
   const listeners = new Set<() => void>();
   const set = (v: boolean) => {
@@ -59,22 +69,32 @@ export function watchStored(provider: StoredProvider): Stored {
     clearTimeout(hold);
     set(!stored && !reader());
   };
-  const onAuthed = () => { heard = false; clearTimeout(hold); if (reader()) set(false); };
+  // Only once the server has confirmed what this tab sent it: the answer is about that text.
+  const ask = () => {
+    if (!unstored || heard || asked || !provider.isSynced || provider.unsyncedChanges > 0) return;
+    asked = true;
+    provider.sendStateless(STORED_QUESTION);
+  };
+  const onAuthed = () => { heard = asked = false; clearTimeout(hold); if (reader()) set(false); };
   const onSynced = () => {
     clearTimeout(hold);
     if (provider.isSynced && !heard && unstored) hold = setTimeout(() => { if (provider.isSynced) set(false); }, UNSTORED_HOLD_MS);
+    ask();
   };
   provider.on('stateless', onStateless);
   provider.on('authenticated', onAuthed);
   provider.on('synced', onSynced);
+  provider.on('unsyncedChanges', ask);
   const me: Stored = {
     unstored: () => unstored,
     subscribe(fn) { listeners.add(fn); return () => { listeners.delete(fn); }; },
+    forget: () => set(false),
     dispose() {
       clearTimeout(hold);
       provider.off('stateless', onStateless);
       provider.off('authenticated', onAuthed);
       provider.off('synced', onSynced);
+      provider.off('unsyncedChanges', ask);
       set(false);
       listeners.clear();
     },

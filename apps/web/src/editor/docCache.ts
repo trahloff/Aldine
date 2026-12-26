@@ -31,13 +31,17 @@ export interface CollabDoc {
 const unsentDocs = new Map<Y.Doc, string>();
 export const hasUnsentDocs = () => unsentDocs.size > 0;
 export const unsentTexts = () => [...unsentDocs].map(([ydoc, name]) => ({ name, ytext: ydoc.getText('content') }));
+/** Every doc of this tab. */
+const live = new Map<Y.Doc, CollabDoc>();
+/** Those texts, and the ones the server could not put on its disk. */
+export const unsavedTexts = () => [...live.values()].filter((d) => d.hasUnsent()).map(({ name, ytext }) => ({ name, ytext }));
 /** Texts the person was asked about: they have nowhere to go by themselves. */
 export const offeredTexts = new WeakSet<Y.Text>();
 let account: string | undefined;
 /** Whose edits this tab holds; the server refuses them under another account. */
 export const setDocAccount = (id: string | undefined) => { account = id; };
 /** The person has these edits, or gave them up. */
-export const forgetUnsent = (ytext: Y.Text) => { unsentDocs.delete(ytext.doc!); };
+export const forgetUnsent = (ytext: Y.Text) => { unsentDocs.delete(ytext.doc!); live.get(ytext.doc!)?.stored.forget(); };
 if (typeof window !== 'undefined') {
   // The pane asks for its own file; this covers the files left meanwhile.
   window.addEventListener('beforeunload', (e) => {
@@ -79,7 +83,7 @@ export function connectDoc(name: string): CollabDoc {
   // The count can pass zero after a reconnect (see syncStatus).
   provider.on('unsyncedChanges', () => { if (provider.unsyncedChanges <= 0) unsentDocs.delete(ydoc); });
   const stored = watchStored(provider);
-  return {
+  const doc: CollabDoc = {
     name, ydoc, ytext, provider, undoManager, stored,
     hasUnsent: () => unsentDocs.has(ydoc) || stored.unstored(),
     pause: () => socket.disconnect(),
@@ -89,6 +93,7 @@ export function connectDoc(name: string): CollabDoc {
       else void socket.connect().catch(() => { /* asked again later */ });
     },
     destroy() {
+      live.delete(ydoc);
       unsentDocs.delete(ydoc);
       stored.dispose();
       undoManager.destroy();
@@ -97,6 +102,8 @@ export function connectDoc(name: string): CollabDoc {
       ydoc.destroy();
     },
   };
+  live.set(ydoc, doc);
+  return doc;
 }
 
 /** A Y.Text change as the CodeMirror changes it makes, against the text before it. */
@@ -145,6 +152,8 @@ export interface WaitingDoc {
   ytext: Y.Text;
   /** The server takes no edits from this person any more. */
   refused: boolean;
+  /** How often it was connected in vain. */
+  failed: number;
   /** Connects it to deliver its edits. */
   deliver(): void;
   /** Closes it, edits and all. */
@@ -194,6 +203,11 @@ export interface DocCache<D extends Parkable> {
   closeParked(keep: (name: string) => boolean, unsentToo?: boolean): void;
   /** Docs whose edits wait: none connects by itself, as its file may be gone by now. */
   waiting(): WaitingDoc[];
+  /** Those, and the ones being delivered. */
+  undelivered(): WaitingDoc[];
+  /** The person deleted this file knowing that its latest edits go with it:
+   *  its docs close, edits and all, one on screen as soon as its pane lets go. */
+  abandon(name: string): void;
   parkedNames(): string[];
 }
 
@@ -208,12 +222,16 @@ export function createDocCache<D extends Parkable>(connect: (name: string) => D,
     /** kept: connected as its pane left it. waiting: holds edits, offline. sending: connecting to deliver them. */
     state: 'kept' | 'waiting' | 'sending';
     refused: boolean;
+    failed: number;
     /** No longer wanted but for its edits. */
     leaving: boolean;
     release(): void;
   }
   /** Most recently left first. */
   const parked: Parked[] = [];
+  /** The doc last given to a pane, by name. */
+  const onScreen = new Map<string, D>();
+  const abandoned = new WeakSet<D>();
 
   const drop = (doc: D) => {
     const at = parked.findIndex((p) => p.doc === doc);
@@ -226,9 +244,32 @@ export function createDocCache<D extends Parkable>(connect: (name: string) => D,
     for (const { doc } of parked.slice(n).reverse()) if (!doc.hasUnsent()) drop(doc);
   };
 
+  const deliverable = (p: Parked): WaitingDoc => ({
+    name: p.doc.name,
+    ytext: p.doc.ytext,
+    refused: p.refused,
+    failed: p.failed,
+    deliver() {
+      if (!parked.includes(p) || p.state !== 'waiting') return;
+      p.state = 'sending';
+      p.doc.resume();
+      // One the server did not open goes back to waiting: a refused document
+      // is never asked for again on a socket that stays up, and a socket's own
+      // retries would not look whether the file is still there.
+      setTimeout(() => {
+        const { provider } = p.doc;
+        if (!parked.includes(p) || p.state !== 'sending' || (provider.status === 'connected' && provider.isSynced)) return;
+        p.failed++;
+        p.state = 'waiting';
+        p.doc.pause();
+      }, DELIVER_TIMEOUT_MS);
+    },
+    discard: () => drop(p.doc),
+  });
+
   return {
     open(name) {
-      const at = parked.findIndex((p) => p.doc.name === name && p.state !== 'waiting');
+      const at = parked.findIndex((p) => p.doc.name === name && (p.state === 'kept' || (p.state === 'sending' && p.doc.provider.isSynced)));
       let doc: D;
       if (at >= 0) {
         const p = parked.splice(at, 1)[0];
@@ -241,10 +282,13 @@ export function createDocCache<D extends Parkable>(connect: (name: string) => D,
       // Trimmed here rather than in park: the doc a switch parks would
       // otherwise push out the one it is switching to.
       trim(max);
+      onScreen.set(name, doc);
       return doc;
     },
     park(doc) {
       const { provider } = doc;
+      if (onScreen.get(doc.name) === doc) onScreen.delete(doc.name);
+      if (abandoned.has(doc)) { doc.destroy(); return; }
       // A doc still loading or cut off is opened afresh next time, unless it
       // holds edits: those exist nowhere else until the server has them.
       const cut = () => !provider.isSynced || provider.status !== 'connected';
@@ -279,6 +323,7 @@ export function createDocCache<D extends Parkable>(connect: (name: string) => D,
         doc,
         state: 'kept',
         refused: false,
+        failed: 0,
         leaving: false,
         release() {
           if (settle) clearTimeout(settle);
@@ -309,24 +354,13 @@ export function createDocCache<D extends Parkable>(connect: (name: string) => D,
         if (p.leaving && (unsentToo || !p.doc.hasUnsent())) drop(p.doc);
       }
     },
-    waiting: () => parked.filter((p) => p.state === 'waiting').map((p) => ({
-      name: p.doc.name,
-      ytext: p.doc.ytext,
-      refused: p.refused,
-      deliver() {
-        if (!parked.includes(p) || p.state !== 'waiting') return;
-        p.state = 'sending';
-        p.doc.resume();
-        // A connection that does not come up goes back to waiting: its own
-        // retries would not look whether the file is still there.
-        setTimeout(() => {
-          if (!parked.includes(p) || p.state !== 'sending' || p.doc.provider.status === 'connected') return;
-          p.state = 'waiting';
-          p.doc.pause();
-        }, DELIVER_TIMEOUT_MS);
-      },
-      discard: () => drop(p.doc),
-    })),
+    waiting: () => parked.filter((p) => p.state === 'waiting').map(deliverable),
+    undelivered: () => parked.filter((p) => p.state !== 'kept' && p.doc.hasUnsent()).map(deliverable),
+    abandon(name) {
+      const open = onScreen.get(name);
+      if (open) abandoned.add(open);
+      for (const p of parked.filter((x) => x.doc.name === name)) drop(p.doc);
+    },
     parkedNames: () => parked.map((p) => p.doc.name),
   };
 }
@@ -336,3 +370,5 @@ export const openDoc = cache.open;
 export const parkDoc = cache.park;
 export const closeParkedDocs = cache.closeParked;
 export const waitingDocs = cache.waiting;
+export const undeliveredDocs = cache.undelivered;
+export const abandonDoc = cache.abandon;

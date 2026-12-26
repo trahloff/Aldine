@@ -24,7 +24,7 @@ import { diffSpans } from './textdiff.js';
 import { charIds, locator, makeAnchor, type Anchor, type Locator } from './anchors.js';
 import { isVerifiedPath } from './refcheck.js';
 import { isMarksPath } from './presubmission-marks.js';
-import { NotStoredError, isDiskError, isVolumeFull } from './diskerror.js';
+import { NotStoredError, isPermanent, isVolumeFull } from './diskerror.js';
 import { captureError } from './observability.js';
 
 /**
@@ -710,18 +710,22 @@ function finishSave(name: string): void {
     Y.applyUpdate(doc, snap);
     const text = doc.getText(TEXT_KEY);
     const typed = text.toString();
-    const aside = (why: string) => { keepBeside(at, typed, why); deleteSnapshot(name); };
+    const aside = (why: string) => { if (rec.torn || typed !== docView(rec.base?.toString('utf8') ?? '').text) keepBeside(at, typed, why); deleteSnapshot(name); };
     let abs: string;
     try { abs = safeJoin(dir, at.filePath); } catch (err) { aside((err as Error).message); return; }
     if (noPlaceFor(dir, at.filePath)) { aside('a file is where its folder was, or a folder where it was'); return; }
-    const torn = !!rec.torn && tornAt(abs) === rec.torn;
-    const now = torn ? rec.base && { raw: rec.base.toString('utf8'), utf8: true } : readFileText(abs);
+    const bytes = fileBytes(abs);
+    // In pieces from a try of this process, or from one before the start.
+    const pieces = isTorn(name, abs) ? torn.get(name)! : bytes && rec.torn === hashOf(bytes) ? { hash: rec.torn, was: rec.base } : null;
+    if (pieces) torn.set(name, pieces);
+    const now = pieces ? pieces.was && { raw: pieces.was.toString('utf8'), utf8: true } : readFileText(abs);
     if (now && !now.utf8) { aside(NOT_UTF8); return; }
     const base = docView(rec.base?.toString('utf8') ?? '');
     const theirs = now && docView(now.raw);
-    if (theirs?.text === typed && !torn) { forgetSave(name); return; }
+    if (theirs?.text === typed && !pieces) { forgetSave(name); return; }
     const crlf = (theirs ?? base).crlf;
-    if (now && now.raw !== rec.base?.toString('utf8')) {
+    const changed = pieces ? !!pieces.unseen : !!now && now.raw !== rec.base?.toString('utf8');
+    if (changed) {
       const merged = mergeCutOffSave(base.text, typed, theirs!.text);
       if (merged === null) { forgetSave(name); return; }
       doc.transact(() => { applyTextDiff(text, typed, merged); });
@@ -730,7 +734,24 @@ function finishSave(name: string): void {
     // speaks for the snapshot, and the file is seen to have the typing.
     fs.mkdirSync(path.dirname(abs), { recursive: true });
     const out = crlf ? withCrlf(text.toString()) : text.toString();
-    writeProjectFile(abs, torn ? Buffer.from(out) : out);
+    try { writeProjectFile(abs, pieces ? Buffer.from(out) : out); } catch (err) {
+      noteTorn(name, abs, bytes);
+      const t = torn.get(name);
+      if (t && changed) {
+        // The change made elsewhere is no longer in the file: the snapshot takes it.
+        t.unseen = true;
+        const state = Y.encodeStateAsUpdate(doc);
+        const states = [hashOf(state), ...rec.states].slice(0, 4);
+        try {
+          writeSaveRecord(file, { ...rec, states, torn: t.hash });
+          unfinished.set(name, states);
+          if (writeSnapshot(name, doc, state)) t.unseen = false;
+        } catch { /* as above */ }
+        lastSnapshot.delete(name);
+      }
+      throw err;
+    }
+    torn.delete(name);
     writeSnapshot(name, doc);
     lastSnapshot.delete(name); // kept for loaded documents only
     forgetSave(name);
@@ -894,6 +915,12 @@ function endBeside(name: string, doc: Y.Doc, typed: string | null, why: string):
   ended.add(doc);
 }
 
+/** The document's text for its file, null when that is what was last stored. */
+function unstoredText(name: string, doc: Y.Doc): string | null {
+  const text = diskText(name, doc.getText(TEXT_KEY).toString());
+  return lastWritten.get(name) === sha1(text) && !torn.has(name) ? null : text;
+}
+
 /** endBeside for one of several documents: when it fails, the document is tried again like a failed save. */
 function endNotUtf8(name: string, doc: Y.Doc, typed: string | null): void {
   try { endBeside(name, doc, typed, NOT_UTF8); } catch (err) { saveFailed(name, doc, err, { onDisk: false }); }
@@ -940,11 +967,19 @@ function noteSave(name: string, abs: string, state: Uint8Array): { noted: boolea
   }
 }
 
-/** Files a failed write in place left in pieces: the bytes' sha1, and what the file held before. */
-const torn = new Map<string, { hash: string; was: Buffer | null }>();
+/** Files a failed write in place left in pieces: the bytes' sha1, and what the
+ *  file held before. `unseen`: that has a change the snapshot lacks. */
+const torn = new Map<string, { hash: string; was: Buffer | null; unseen?: boolean }>();
 const tornAt = (abs: string): string | null => { const b = fileBytes(abs); return b && hashOf(b); };
-/** Whether the file is as our own failed write left it. */
-const isTorn = (name: string, abs: string): boolean => { const t = torn.get(name); return !!t && tornAt(abs) === t.hash; };
+/** Whether the file is as our own failed write left it. Once it is not, the
+ *  mark goes: the same bytes later, an emptied file say, are someone's edit. */
+function isTorn(name: string, abs: string): boolean {
+  const t = torn.get(name);
+  if (!t) return false;
+  if (tornAt(abs) === t.hash) return true;
+  torn.delete(name);
+  return false;
+}
 
 /** After a failed write: whether the file is still what it was, and if not,
  *  that this is no change anyone made. True also when a record says so. */
@@ -1019,6 +1054,16 @@ const alreadyLogged = (name: string): boolean => (failing.get(name)?.tries ?? 0)
  *  message, which an older tab ignores. A wire format (web: editor/stored.ts). */
 const storedMessage = (stored: boolean) => JSON.stringify({ type: 'aldine-stored', stored });
 
+/** What a tab sends to hear that all it has sent is stored. A wire format too. */
+const STORED_QUESTION = 'aldine-stored?';
+type Asker = { sendStateless(payload: string): void };
+const askers = new WeakMap<Y.Doc, Set<Asker>>();
+/** The document as it is now is on the disk. */
+function answerAskers(doc: Y.Doc): void {
+  for (const c of askers.get(doc) ?? []) c.sendStateless(storedMessage(true));
+  askers.delete(doc);
+}
+
 /** Documents in Hocuspocus's own save, which unloads them after it. */
 const storing = new Set<string>();
 
@@ -1071,6 +1116,7 @@ function saveFailed(name: string, doc: Y.Doc, err: unknown, o: { onDisk: boolean
   });
   if (o.onDisk) {
     textSafe(f);
+    answerAskers(doc);
     if (o.whole === false) holdDoc(f); else letGo(f);
     return;
   }
@@ -1115,7 +1161,7 @@ function retrySave(name: string, f: FailedSave): void {
     if (!fs.existsSync(branchDir(at.projectId, at.branch))) {
       void deletedElsewhere(at).then((gone) => { if (gone && failing.get(name) === f) endDoc(name, doc); });
     } else if (f.held && f.aloneSince !== null && Date.now() - f.aloneSince >= ALONE_MAX_MS && !isVolumeFull(err)) {
-      try { endBeside(name, doc, diskText(name, doc.getText(TEXT_KEY).toString()), `it could not be written (${(err as Error).message})`); } catch { /* the disk takes no other file either */ }
+      try { endBeside(name, doc, unstoredText(name, doc), `it could not be written (${(err as Error).message})`); } catch { /* the disk takes no other file either */ }
     }
     return;
   }
@@ -1253,6 +1299,7 @@ export function writeDocToDisk(name: string, document: Y.Doc): void {
       docWriters.delete(name);
       if (unfinished.has(name)) forgetSave(name);
       if (snapped) saveDone(name); else snapshotBehind(name, document);
+      answerAskers(document);
       return;
     }
     // With both in place the next start finishes the save, whatever becomes of the file.
@@ -1271,9 +1318,9 @@ export function writeDocToDisk(name: string, document: Y.Doc): void {
   } catch (err) {
     let why = err;
     // Trying again would never help, and would hold up the whole branch.
-    if (!isDiskError(err)) {
+    if (isPermanent(err)) {
       try {
-        endBeside(name, document, diskText(name, document.getText(TEXT_KEY).toString()), (err as Error).message);
+        endBeside(name, document, unstoredText(name, document), (err as Error).message);
         docWriters.delete(name);
         return;
       } catch (e) { why = e; }
@@ -1285,6 +1332,7 @@ export function writeDocToDisk(name: string, document: Y.Doc): void {
   const typed = docWriters.get(name);
   docWriters.delete(name);
   if (snapped) saveDone(name); else snapshotBehind(name, document);
+  answerAskers(document);
   for (const w of typed?.values() ?? []) noteWriters(projectId, branch, [filePath], w);
   markPathsChanged(projectId, branch, [filePath]);
   scheduleAutoCommit(`${projectId}::${branch}`);
@@ -1458,12 +1506,11 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
       // The file cannot be written now. The snapshot is what was typed, and
       // the next save tries again; but not over a change it does not know.
       const rec = readSaveRecord(savePath(documentName));
-      if (rec?.torn && tornAt(abs) === rec.torn) torn.set(documentName, { hash: rec.torn, was: rec.base });
-      ahead = !!rec && (torn.has(documentName) || (readIfPresent(abs) ?? '') === (rec.base?.toString('utf8') ?? ''));
+      ahead = !!rec && (isTorn(documentName, abs) ? !torn.get(documentName)!.unseen : (readIfPresent(abs) ?? '') === (rec.base?.toString('utf8') ?? ''));
       if (!ahead) throw err;
       console.error(`[collab] ${documentName}: could not finish a save that was cut off: ${(err as Error).message}`);
     }
-    const was = torn.get(documentName);
+    const was = isTorn(documentName, abs) ? torn.get(documentName) : undefined;
     const file = was ? { raw: was.was?.toString('utf8') ?? '', utf8: true } : readFileText(abs);
     const raw = file?.raw ?? '';
     if (file && !file.utf8) notUtf8Docs.add(documentName);
@@ -1535,6 +1582,15 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
   // A tab that opens or reconnects during an outage missed the message to all.
   async connected({ documentName, connectionInstance }: { documentName: string; connectionInstance: { sendStateless(payload: string): void } }) {
     if (failing.get(documentName)?.warned) connectionInstance.sendStateless(storedMessage(false));
+  },
+  async onStateless({ documentName, document, connection, payload }: { documentName: string; document: Y.Doc; connection: Asker; payload: string }) {
+    try { if ((JSON.parse(payload) as { type?: unknown } | null)?.type !== STORED_QUESTION) return; } catch { return; }
+    if (!failing.get(documentName)?.lostSince && lastWritten.get(documentName) === sha1(diskText(documentName, document.getText(TEXT_KEY).toString()))) {
+      connection.sendStateless(storedMessage(true));
+      return;
+    }
+    if (!askers.has(document)) askers.set(document, new Set());
+    askers.get(document)!.add(connection);
   },
   // Who sent the last update, the one thing about an edit git cannot tell
   // (autosave commits are anonymous). Only updates a client sent: a change

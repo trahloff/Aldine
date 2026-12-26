@@ -5,11 +5,14 @@
  * files can still be deleted to make room.
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 process.env.ALDINE_SAVE_RETRY_MS = '60';
 const { check, eq } = await import('./assert.mjs');
 const { faults } = await import('./disk-faults.mjs');
-const { RETRY, START, app, collab, finish, gone, heal, logged, part, project, refuse, sleep, store, tab, times, type, until } = await import('./disk-full-tabs.mjs');
+const { RETRY, START, app, collab, finish, gone, heal, kill, logged, part, project, refuse, sleep, store, tab, times, type, until } = await import('./disk-full-tabs.mjs');
+
+const { db } = await import('../src/db/index.ts');
 
 const list = (p) => app.inject({ url: `/api/projects/${p.id}/files?branch=main` });
 const names = (p) => fs.readdirSync(p.dir).filter((f) => !f.startsWith('.git')).sort();
@@ -65,6 +68,22 @@ await part('one file refuses, nobody has it open', async () => {
   } finally { undo(); }
 });
 
+await part('a full disk that still takes small files', async () => {
+  const p = await project();
+  const a = await tab(p);
+  const undo = refuseOnly((f) => f === p.file || f.includes('/yjs/'), 'ENOSPC');
+  try {
+    await type(a, 'SMALL ');
+    await failing(a);
+    a.close();
+    await sleep(RETRY * 90);
+    check(p.loaded(), 'the text stays in memory');
+    eq(names(p), ['main.tex'], 'and is not put beside its file');
+  } finally { undo(); }
+  await until('it to be stored', () => p.disk() === `SMALL ${START}`);
+  await gone(p);
+});
+
 await part('a full disk keeps the text, however long', async () => {
   const p = await project();
   const a = await tab(p);
@@ -103,6 +122,80 @@ for (const open of [true, false]) await part(`the volume is away for a moment, t
   await gone(p);
 });
 
+await part('the volume is away and the datastore gives no answer', async () => {
+  const p = await project();
+  const a = await tab(p);
+  refuse('EIO', 'EIO');
+  await type(a, 'ASKED ');
+  await failing(a);
+  const s = db(), { readMeta } = s;
+  s.readMeta = async () => { throw new Error('connection refused'); };
+  fs.renameSync(p.dir, `${p.dir}-away`);
+  heal();
+  try {
+    await sleep(RETRY * 20);
+    check(p.loaded(), 'no answer is no deletion');
+  } finally {
+    s.readMeta = readMeta;
+    fs.renameSync(`${p.dir}-away`, p.dir);
+  }
+  await until('it to be stored', () => p.disk() === `ASKED ${START}`);
+  a.close();
+  await gone(p);
+});
+
+await part('the project is deleted by another server while its text is held', async () => {
+  const p = await project();
+  const a = await tab(p);
+  refuse('ENOSPC', 'ENOSPC');
+  await type(a, 'GONE ');
+  await failing(a);
+  await db().deleteMeta(p.id);
+  fs.rmSync(p.dir, { recursive: true });
+  await gone(p);
+});
+
+await part('the JSON datastore: a folder that is away is no deletion', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-json-'));
+  const { JsonStore } = await import('../src/db/json.ts');
+  const s = new JsonStore(root);
+  await s.init?.();
+  eq(await s.readMeta('nosuchproj'), null, 'a project that is not there');
+  fs.renameSync(root, `${root}-away`);
+  check(await threw(() => s.readMeta('nosuchproj')), 'cannot be told while the folder is away');
+  fs.rmSync(`${root}-away`, { recursive: true });
+});
+
+for (const [name, n] of [['ESTALE', os.constants.errno.ESTALE], ['EDQUOT', os.constants.errno.EDQUOT], ['one nobody knows', 9999]]) await part(`an error without a name: ${name}`, async () => {
+  const p = await project();
+  const a = await tab(p);
+  const code = `Unknown system error -${n}`;
+  refuse(code, code);
+  faults.errno = -n;
+  await type(a, 'NAME ');
+  await failing(a);
+  check(p.loaded(), 'does not end the document');
+  eq((await list(p)).json().error?.includes('disk is full'), name === 'EDQUOT', 'only a used-up quota is a full disk');
+  heal();
+  await until('it to be stored', () => p.disk() === `NAME ${START}`);
+  eq(names(p), ['main.tex'], 'nothing was put aside');
+  a.close();
+  await gone(p);
+});
+
+await part('a link takes the place of a file nobody edited', async () => {
+  const p = await project({ 'main.tex': START, 'b.tex': 'b\n' }, 'b.tex');
+  const a = await tab(p);
+  fs.rmSync(p.file);
+  fs.symlinkSync('main.tex', p.file);
+  await list(p);
+  await type(a, 'x').catch(() => {});
+  await gone(p);
+  const aside = names(p).filter((f) => /unsaved/.test(f));
+  check(aside.every((f) => read(p, f).includes('x')), 'text that was stored is not put aside');
+  a.close();
+});
+
 await part('the project is deleted while its text is held', async () => {
   const p = await project();
   const a = await tab(p);
@@ -134,6 +227,22 @@ await part('the files recover before the snapshots', async () => {
   eq(p.snapshot(), p.disk(), 'unloaded with a snapshot of the whole text');
 });
 
+await part('only the snapshots fail, from the start', async () => {
+  const p = await project();
+  const a = await tab(p);
+  refuse(null, 'ENOSPC');
+  await type(a, 'LAG ');
+  await until('the file to have it', () => p.disk() === `LAG ${START}`);
+  a.close();
+  await sleep(RETRY * 10);
+  check(p.loaded(), 'the document stays until its snapshot is written');
+  const b = await tab(p, a.document);
+  eq(b.text.toString(), `LAG ${START}`, 'a tab that comes back is taken, and doubles nothing');
+  b.close();
+  heal();
+  await gone(p);
+});
+
 await part('killed while the snapshot lags behind the file', async () => {
   const p = await project();
   const a = await tab(p);
@@ -141,8 +250,7 @@ await part('killed while the snapshot lags behind the file', async () => {
   await type(a, 'KILL ');
   await until('the file to have it', () => p.disk() === `KILL ${START}`);
   a.provider.disconnect();
-  collab.hocuspocus.documents.delete(p.name);
-  await collab.hocuspocus.configuration.afterUnloadDocument?.({ documentName: p.name });
+  await kill(p);
   heal();
   const b = await tab(p);
   await Promise.race([tab(p, a.document).catch(() => {}), sleep(1000)]); // turned away: its beginning is gone
@@ -162,7 +270,7 @@ await part('a change made elsewhere resembles the typing', async () => {
   fs.writeFileSync(p.file, '\\section{Introduction}\nTheirs\n\n');
   await until('both to be stored', () => p.disk().includes('MINE') && p.disk().includes('Theirs'));
   check(times(p.disk(), 'MINE') === 1 && times(p.disk(), 'Theirs') === 1, `both are in the file (${JSON.stringify(p.disk())})`);
-  eq(a.text.toString(), p.disk(), 'and in the tab');
+  await until('the tab to have both', () => a.text.toString() === p.disk());
   a.close();
   await gone(p);
 });
@@ -179,8 +287,7 @@ for (const restart of [false, true]) await part(`torn, and the old bytes cannot 
   await sleep(RETRY * 5);
   check(p.loaded(), 'a file in pieces is not left alone');
   if (restart) {
-    collab.hocuspocus.documents.delete(p.name);
-    await collab.hocuspocus.configuration.afterUnloadDocument?.({ documentName: p.name });
+    await kill(p);
   }
   heal();
   const b = await tab(p, a.document);
@@ -189,6 +296,42 @@ for (const restart of [false, true]) await part(`torn, and the old bytes cannot 
   await until('it to be stored', () => p.disk() === `MORE TORN ${START}`);
   b.close();
   await gone(p);
+});
+
+await part('killed right after a write tore the file', async () => {
+  const p = await project();
+  await collab.hocuspocus.openDirectConnection(p.name, {});
+  const doc = p.loaded();
+  doc.getText('content').insert(0, 'NOW ');
+  refuse('EACCES', null);
+  faults.tear = true;
+  check(await threw(() => collab.writeDocToDisk(p.name, doc)), 'the save fails');
+  eq(p.disk(), '', 'and leaves the file in pieces');
+  await kill(p);
+  heal();
+  const b = await tab(p);
+  eq(b.text.toString(), `NOW ${START}`, 'nobody emptied it');
+  b.close();
+  await gone(p);
+});
+
+await part('a torn file is mended by hand, and emptied later', async () => {
+  const p = await project();
+  const a = await tab(p);
+  refuse('EACCES', null);
+  faults.tear = true;
+  faults.tries = 0;
+  await type(a, 'HAND ');
+  await until('the first failure', () => faults.tries > 0 && p.disk() === '');
+  heal();
+  fs.writeFileSync(p.file, `HAND ${START}`);
+  await sleep(RETRY * 30);
+  fs.writeFileSync(p.file, '');
+  collab.refreshBranchDocsFromDisk(p.id, 'main', ['main.tex']);
+  await until('the tab to be empty', () => a.text.toString() === '');
+  a.close();
+  await gone(p);
+  eq(p.disk(), '', 'it stays empty');
 });
 
 await part('beside a file that is no longer UTF-8, on a disk that refuses', async () => {
@@ -232,6 +375,31 @@ await part('git changes two open files and the first cannot be stored', async ()
   await gone(p);
 });
 
+await part('a tab asks whether its text is stored', async () => {
+  const p = await project();
+  const a = await tab(p);
+  const ask = () => a.provider.sendStateless(JSON.stringify({ type: 'aldine-stored?' }));
+  const heard = () => a.heard.map((h) => h.stored);
+  a.provider.sendStateless('no json');
+  ask();
+  await until('the answer', () => a.heard.length === 1);
+  await type(a, 'ASK ');
+  ask();
+  await sleep(200);
+  eq(heard(), [true], 'no answer before the text is on the disk');
+  await until('the answer', () => a.heard.length === 2);
+  eq([heard()[1], p.disk()], [true, `ASK ${START}`], 'then it is');
+  refuse('ENOSPC', 'ENOSPC');
+  await type(a, 'LATER ');
+  ask();
+  await failing(a);
+  heal();
+  await until('the text to be stored', () => a.last() === true);
+  check(p.disk().startsWith('LATER '), 'nor before a failed save has worked');
+  a.close();
+  await gone(p);
+});
+
 await part('making room on a full disk', async () => {
   const p = await project({ 'main.tex': START, 'big.txt': 'x'.repeat(5000), 'dir/c.txt': 'c\n' });
   const a = await tab(p);
@@ -240,7 +408,11 @@ await part('making room on a full disk', async () => {
   await failing(a);
   const del = (f, q = '') => app.inject({ method: 'DELETE', url: `/api/projects/${p.id}/file?branch=main&path=${f}${q}` });
   const asked = await del('big.txt', '&undoable=1');
-  eq([asked.statusCode, asked.json().code], [409, 'no-undo'], 'the person is asked first');
+  eq([asked.statusCode, asked.json().code, asked.json().reason], [409, 'no-undo', 'disk'], 'the person is asked first');
+  eq((await del('main.tex', '&undoable=1')).json().reason, 'unsaved', 'and told when the latest edits go with it');
+  eq((await del('dir', '&undoable=saved')).json().reason, 'disk', 'for a folder as well');
+  const seen = await app.inject({ url: `/api/projects/${p.id}/files?branch=main&names=1` });
+  check(seen.statusCode === 200 && seen.json().files.some((f) => f.path === 'dir/c.txt') && !('contentVersion' in seen.json()), 'the names are listed, without a version');
   check(names(p).includes('big.txt'), 'and nothing is deleted yet');
   eq((await del('big.txt')).statusCode, 200, 'then the file goes');
   eq((await del('dir')).statusCode, 200, 'a folder too');

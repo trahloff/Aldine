@@ -9,11 +9,12 @@ const DATA = path.join(ROOT, '.data-e2e');
 const DOC = '\\documentclass{article}\n\\begin{document}\nFirst paragraph.\n\\end{document}\n';
 
 /** Takes the server its right to write this project's file and the collab snapshots, or gives it back. */
-function writable(id: string, yes: boolean) {
+function writable(id: string, yes: boolean, file = 'main.tex') {
   const pending = path.join(DATA, '.pending-writes');
   fs.mkdirSync(pending, { recursive: true });
   for (const dir of [pending, path.join(ROOT, '.secrets-e2e', 'yjs')]) fs.chmodSync(dir, yes ? 0o755 : 0o555);
-  fs.chmodSync(path.join(DATA, 'projects', id, 'main.tex'), yes ? 0o644 : 0o444);
+  const abs = path.join(DATA, 'projects', id, file);
+  if (fs.existsSync(abs)) fs.chmodSync(abs, yes ? 0o644 : 0o444);
 }
 
 /** Closes the tab as a person does; whether it asked first. The question is answered with "leave". */
@@ -136,4 +137,95 @@ test('while the file list cannot be loaded, a file opened from a comment stays o
     writable(id, true);
     await cleanup(request, id);
   }
+});
+
+test.describe('a file with edits the server cannot save', () => {
+  test.skip(!!process.env.ALDINE_URL, 'needs the folders of the server this suite starts');
+  test.skip(process.getuid?.() === 0, 'root may write everywhere');
+  const PART = 'Second file.\n';
+
+  async function openPart(page: Page, id: string) {
+    await openProject(page, id);
+    await page.getByTestId('file-part.tex').click();
+    await expect(page.locator('.cm-content')).toContainText('Second file.');
+  }
+  async function typeUnsaved(page: Page, id: string) {
+    writable(id, false, 'part.tex');
+    await page.locator('.cm-line', { hasText: 'Second file.' }).click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Unsaved.');
+    await expect(page.getByTestId('sync-status')).toHaveText('Not saved');
+  }
+
+  test('deleting it says what is lost, and only the co-author is asked about the edits afterwards', async ({ context, request }) => {
+    const id = await createProject(request, 'Disk Refuses Delete');
+    const part = path.join(DATA, 'projects', id, 'part.tex');
+    try {
+      await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'part.tex', content: PART } });
+      const author = await context.newPage(), coauthor = await context.newPage();
+      await openPart(author, id);
+      await openPart(coauthor, id);
+      await typeUnsaved(author, id);
+      await expect(coauthor.getByTestId('sync-status')).toHaveText('Not saved');
+
+      await author.getByTestId('file-part.tex').click({ button: 'right' });
+      await author.getByTestId('file-menu-delete').click();
+      await expect(author.getByTestId('app-dialog')).toContainText('the latest edits to this file will be lost. The project history may still have an earlier version.');
+      await author.getByTestId('dialog-confirm').click();
+      await expect(author.getByTestId('toasts')).toContainText('Deleted part.tex');
+      await expect(author.getByTestId('delete-undo')).toHaveCount(0);
+      expect(fs.existsSync(part)).toBe(false);
+      writable(id, true);
+
+      await expect(author.getByTestId('sync-status')).toHaveText('Saved', { timeout: 30_000 });
+      await expect(coauthor.getByTestId('app-dialog')).toContainText('edits to part.tex could not be saved', { timeout: 40_000 });
+      // by now this person would have been asked as well
+      await expect(author.getByTestId('app-dialog')).toHaveCount(0);
+      await expect(author.getByTestId('unsent-edits')).toHaveCount(0);
+      await coauthor.getByRole('button', { name: 'Discard' }).click();
+      await expect(coauthor.getByTestId('sync-status')).toHaveText('Saved');
+
+      await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'part.tex', content: 'Made again.\n' } });
+      await author.getByTestId('file-part.tex').click();
+      await expect(author.locator('.cm-content')).toContainText('Made again.');
+      await author.locator('.cm-line', { hasText: 'Made again.' }).click();
+      await author.keyboard.press('End');
+      await author.keyboard.type(' And edited.');
+      await expect.poll(() => fs.readFileSync(part, 'utf8'), { timeout: 20_000 }).toBe('Made again. And edited.\n');
+      expect(await closeTab(author)).toBe(false);
+    } finally {
+      writable(id, true, 'part.tex');
+      await cleanup(request, id);
+    }
+  });
+
+  test('deleted and brought back by someone else at once, it connects again', async ({ context, request }) => {
+    const id = await createProject(request, 'Disk Refuses Undo');
+    const part = path.join(DATA, 'projects', id, 'part.tex');
+    try {
+      await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'part.tex', content: PART } });
+      const author = await context.newPage();
+      await openPart(author, id);
+      await typeUnsaved(author, id);
+      const { commit } = await (await request.delete(`/api/projects/${id}/file?branch=main&path=part.tex`)).json();
+      expect(commit).toBeTruthy();
+      await author.waitForTimeout(500); // its connection is refused by now
+      expect((await request.post(`/api/projects/${id}/revert`, { data: { branch: 'main', hashes: [commit] } })).ok()).toBe(true);
+      writable(id, true, 'part.tex');
+      // the text goes back into the file, or the person is asked to take it
+      const asks = author.getByTestId('app-dialog');
+      await expect.poll(async () => (await asks.count()) > 0 || fs.readFileSync(part, 'utf8').includes('Unsaved.'), { timeout: 60_000 }).toBe(true);
+      if (await asks.count()) {
+        await expect(asks).toContainText('edits to part.tex could not be saved');
+        await asks.getByRole('button', { name: 'Discard' }).click();
+      }
+      await expect(author.getByTestId('sync-status')).toHaveText('Saved', { timeout: 30_000 });
+      await author.getByTestId('file-part.tex').click();
+      await expect(author.locator('.cm-content')).toContainText('Second file.');
+      await expect(author.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true');
+    } finally {
+      writable(id, true, 'part.tex');
+      await cleanup(request, id);
+    }
+  });
 });

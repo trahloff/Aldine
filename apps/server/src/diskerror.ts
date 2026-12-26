@@ -1,13 +1,23 @@
+import { constants } from 'node:os';
+
 /** Errors of a volume that takes no more bytes, whatever the path. */
 const FULL = new Set(['ENOSPC', 'EDQUOT']);
-/** Errors that can end without anyone touching the file: a full, read-only,
- *  failing or absent volume, a refused permission, a server short of handles.
- *  Any other (a folder where the file belongs, a name too long) stays. */
-const DISK = new Set([...FULL, 'EROFS', 'EIO', 'EACCES', 'EPERM', 'EBUSY', 'ETXTBSY', 'ENOENT', 'ENODEV', 'ENXIO', 'ESTALE', 'ETIMEDOUT', 'EAGAIN', 'EINTR', 'EMFILE', 'ENFILE', 'ENOMEM', 'ENOTCONN', 'EHOSTDOWN', 'EHOSTUNREACH', 'EXDEV', 'EFBIG']);
-const code = (err: unknown) => (err as NodeJS.ErrnoException | undefined)?.code ?? '';
+/** Errors that stay until someone changes what is at the path: something else
+ *  where the file or its folder belongs, a link (safeJoin), a name too long. */
+const PERMANENT = new Set(['ENOTDIR', 'EISDIR', 'EEXIST', 'ENOTEMPTY', 'ENAMETOOLONG', 'ELOOP']);
+/** Node has no name for some errors (EDQUOT, ESTALE): their code is
+ *  "Unknown system error -122", and the number differs between systems. */
+const NAMES = new Map(Object.entries(constants.errno).map(([name, n]) => [n, name]));
+const code = (err: unknown): string => {
+  const { code: c, errno } = (err ?? {}) as NodeJS.ErrnoException;
+  if (typeof c === 'string' && !c.startsWith('Unknown system error')) return c;
+  return (typeof errno === 'number' && NAMES.get(Math.abs(errno))) || c || '';
+};
 
-/** Whether a write that failed with `err` can work later at the same place. */
-export const isDiskError = (err: unknown): boolean => DISK.has(code(err));
+/** Whether a write that failed with `err` fails at the same place for good. */
+export const isPermanent = (err: unknown): boolean => PERMANENT.has(code(err));
+/** Whether the system refused the write, for a reason that can pass. */
+const isDiskError = (err: unknown): boolean => /^(E(?!RR_)|Unknown system error)/.test(code(err)) && !isPermanent(err);
 /** Whether `err` is about the space on the volume, not about one file. */
 export const isVolumeFull = (err: unknown): boolean => FULL.has(code(err)) || code(err) === 'EROFS';
 

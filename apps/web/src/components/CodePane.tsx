@@ -164,6 +164,8 @@ export interface CodePaneHandle {
   /** Open the collab connection again, on a fresh socket: after a sign-in
    *  in place, so edits this tab holds reach the server. */
   reconnect(): void;
+  /** The same where the socket is up and the server has not opened the document on it. */
+  reconnectRefused(): void;
   /** Changes the open document as `edit` says once it has synced, in one undo step of its own; `done` says whether anything changed. */
   editDocument(edit: (text: string) => Array<{ from: number; to: number; insert: string }> | null, done?: (changed: boolean) => void): void;
   /** In-file Find, its search (or replace) field focused; false without an editor to find in. */
@@ -640,6 +642,10 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     },
     reconnect() {
       if (providerRef.current) reconnectProvider(providerRef.current);
+    },
+    reconnectRefused() {
+      const p = providerRef.current;
+      if (p && p.status === 'connected' && !p.isSynced) reconnectProvider(p);
     },
     editDocument(edit, done) {
       const run = () => {

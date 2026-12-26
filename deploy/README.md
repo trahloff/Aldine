@@ -732,20 +732,23 @@ list could not be loaded.
 Make room, or make the folders writable again, **while the app keeps running**.
 Nothing else is needed: the text is stored within 16 seconds. Do not restart
 the app first. A stop makes one last try, and what still cannot be written is
-then only in the browser tabs that are open; they send it again after the
-start. As long as one of the two places can be written, the text is safe there
+then only in the browser tabs that are open. They send it again after the
+start, or offer it as a download (below). As long as one of the two places can be written, the text is safe there
 and nobody sees **Not saved**. Without the project files, typesetting and the
 file list still fail until they can be written. Without the snapshots, the app
 keeps the open documents in memory until their snapshots are written as well.
-If it is stopped before that, a browser tab that was open is told that its text
-is no longer the current one and has to be reloaded. On a read-only `META_DIR`
+If it is stopped before that, the document starts afresh from its file, and a
+browser tab that was open is turned away. The person is told so, and is offered
+a download of what the server had not saved; nothing is merged by itself, or
+the text would be in the file twice. On a read-only `META_DIR`
 the outdated snapshot cannot be removed either: ask people to close their tabs
 before a stop, because one that reconnects afterwards can bring the latest text
 in a second time.
 
 To make room from inside the app, delete another project and empty the trash.
-Files of the affected project can be deleted too, from a page that still shows
-them; the app then asks first, because that deletion cannot be undone. A
+Files and folders of the affected project can be deleted too, from a page that
+still shows them. The app then asks first, because that deletion cannot be
+undone there and takes the latest edits to those files with it. A
 deleted file frees its own size, but what the history has of it stays.
 
 If only one file cannot be written, for example because of its permissions, it

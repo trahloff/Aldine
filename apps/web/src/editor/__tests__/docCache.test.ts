@@ -237,6 +237,44 @@ describe('the docs kept for files left earlier', () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it('go back to waiting when the server does not open them on a socket that stays up', () => {
+    vi.useFakeTimers();
+    try {
+      const { cache } = setup();
+      const a = cutWithEdits(cache, 'a');
+      cache.park(a);
+      for (const n of [1, 2]) {
+        cache.waiting()[0].deliver();
+        a.provider.status = 'connected';
+        a.emit('status', { status: 'connected' });
+        expect(cache.undelivered()).toHaveLength(1);
+        const again = cache.open('a') as Fake;
+        expect(again).not.toBe(a); // a pane on it would load for ever
+        cache.park(again);
+        vi.advanceTimersByTime(15_000);
+        expect(cache.waiting()).toMatchObject([{ name: 'a', failed: n }]);
+      }
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('close, edits and all, when the person deleted their file knowing it: the one on screen once its pane lets go', () => {
+    const { cache } = setup();
+    const waiting = cutWithEdits(cache, 'a');
+    cache.park(waiting);
+    const open = cutWithEdits(cache, 'a');
+    const other = cutWithEdits(cache, 'b');
+    cache.abandon('a');
+    expect(waiting.destroyed).toBe(true);
+    expect(open.destroyed).toBe(false);
+    cache.park(open);
+    cache.park(other);
+    expect(open.destroyed).toBe(true);
+    expect(cache.waiting().map((d) => d.name)).toEqual(['b']);
+    const anew = cutWithEdits(cache, 'a'); // a file made again under the name
+    cache.park(anew);
+    expect(anew.destroyed).toBe(false);
+  });
+
   it('go on waiting when their file is opened again, and close with the page, edits or not', () => {
     const { cache } = setup();
     const a = cutWithEdits(cache, 'a');

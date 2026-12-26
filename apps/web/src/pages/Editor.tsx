@@ -18,7 +18,7 @@ import CodePane, { CodePaneHandle, type DocEndReason, EditorMode, type LineTarge
 import type { Diagnostic } from '../editor/diagnostics';
 import type { FormatState } from '../editor/visual/commands';
 import { setVisualEngine, setVisualFiles } from '../editor/visual/context';
-import { closeParkedDocs, forgetUnsent, hasUnsentDocs, setDocAccount, unsentTexts } from '../editor/docCache';
+import { abandonDoc, closeParkedDocs, forgetUnsent, hasUnsentDocs, setDocAccount, unsentTexts } from '../editor/docCache';
 import { useUnsentDocs } from '../editor/unsentDocs';
 import PdfPane, { PdfPaneHandle, type PdfFit, type PdfSelection } from '../components/PdfPane';
 import FilePreview from '../components/FilePreview';
@@ -227,6 +227,8 @@ const SHUT_RETRY_MS = 5000;
 /** How often a file list that could not be loaded is asked for again. */
 const LIST_RETRY_MS = 5000;
 const NO_FILES: TreeEntry[] = [];
+/** How long the open file may take to load before the server is asked whether it is there, and for it again. */
+const REFUSED_RETRY_MS = 15_000;
 /** Files left meanwhile are not on the server's disk, and no editor is on screen to say so. */
 const UNSTORED: SyncState = { loaded: true, connected: true, unsynced: false, stale: false, unstored: true, online: true };
 /** What an error says beyond that the server had one. */
@@ -929,7 +931,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     await new Promise((r) => setTimeout(r, 1000));
     if (branchRef.current !== branch) return;
     const gone = reason === 'branch-gone';
-    const why = gone ? `The branch ${branch} no longer exists.` : `The branch ${branch} was deleted and made again, or this file was replaced.`;
+    const why = gone ? `The branch ${branch} no longer exists.` : `The server now has another copy of this file: ${branch} was deleted and made again, the file was replaced, or the server restarted before it had saved everything.`;
     await giveUp(why, (name) => name.startsWith(`${id}::${branch}::`));
     if (branchRef.current !== branch) return;
     const kept = gone ? null : unsavedEditsFile(await api.listFiles(id, branch).catch(() => []), file);
@@ -2079,6 +2081,19 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const canAccept = !!project && !locked;
   const canDismiss = !!project && !noComments;
 
+  // The server refuses a document while its file is deleted, and nothing asks
+  // again on a socket that stays up. Asked for only when the file is there:
+  // this tab's copy would write a deleted one back.
+  const unopened = !!activeFile && sync?.key === paneKey && !sync.state.connected && sync.state.online;
+  useEffect(() => {
+    if (!unopened || !activeFile) return;
+    let live = true;
+    const t = setInterval(() => {
+      api.listFiles(id, branch).then((fs) => { if (live && fs.some((f) => f.path === activeFile)) codeRef.current?.reconnectRefused(); }, () => { /* no answer: next time */ });
+    }, REFUSED_RETRY_MS);
+    return () => { live = false; clearInterval(t); };
+  }, [unopened, id, branch, activeFile]);
+
   // push this file's comment ranges into the editor as highlight decorations
   useEffect(() => {
     if (!activeFile) return;
@@ -2488,8 +2503,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   }, [id, branch, identity, bumpHistory, onDocChanged, toast]);
 
   /** Deletes a file at once when the server can undo it, else only after
-   *  asking: a gitignored file, or one too large to keep with manual commits.
-   *  Null when the person kept it. A folder has been asked about already. */
+   *  asking: a gitignored file, one too large to keep with manual commits, or
+   *  anything while the server cannot save. Null when the person kept it. A
+   *  folder has been asked about already, but not that its latest edits go. */
   const deleteWithUndo = useCallback(async (path: string, isDir: boolean) => {
     const announce = <T,>(res: T) => {
       if (typeof BroadcastChannel !== 'undefined') {
@@ -2507,19 +2523,27 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       confirmLabel: 'Delete',
       danger: true,
     }))) return null;
+    let reason: unknown;
     try {
-      return announce(await api.deleteFile(id, branch, path, identity.name, { undoable: !isDir }));
+      return announce(await api.deleteFile(id, branch, path, identity.name, { undoable: isDir ? 'saved' : true }));
     } catch (err) {
       if (!(err instanceof ApiError && err.code === 'no-undo')) throw err;
+      reason = err.body?.reason;
     }
     // asked already as the main document, but not that there is no way back
     const ok = await dialogs.confirm({
       title: `Delete ${path}?`,
-      body: 'This deletion cannot be undone: the file is not kept in the project history.',
+      body: reason === 'unsaved' ? `The server cannot save at the moment, so the latest edits to ${isDir ? 'the files in it' : 'this file'} will be lost. The project history may still have ${isDir ? 'earlier versions' : 'an earlier version'}.`
+        : reason === 'disk' ? `The server cannot save at the moment, so this deletion cannot be undone here. The project history may still have ${isDir ? 'earlier versions' : 'an earlier version'}.`
+        : 'This deletion cannot be undone: the file is not kept in the project history.',
       confirmLabel: 'Delete',
       danger: true,
     });
-    return ok ? announce(await api.deleteFile(id, branch, path, identity.name)) : null;
+    if (!ok) return null;
+    const res = announce(await api.deleteFile(id, branch, path, identity.name));
+    if (!isDir) abandonDoc(`${id}::${branch}::${path}`);
+    // its commit has the text from before the edits that are lost: no Undo that looks complete
+    return reason === undefined ? res : { ...res, commit: null, undo: null };
   }, [id, branch, identity, dialogs, project?.rootFile]);
 
   // With automatic commits a deletion is one commit; reverting it is the
@@ -4033,7 +4057,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               </button>
             ) : <FileTabs tabs={tabs} active={activeFile} onSelect={openFile} onClose={closeTab} />}
             {activeFile && !previewing && paneMode === 'visual' && editorWide && <FormatToolbar target={codeRef} state={formatState} outlineShown={outlineShown} />}
-            {unsent.stuck && <button type="button" className="sync-status sync-status--offline" onClick={() => { unsent.ask(); void onAccessDenied(); }} data-testid="unsent-edits"><span className="dot dot--warn" aria-hidden="true" />Edits not saved…</button>}
+            {unsent.stuck && <button type="button" className="sync-status sync-status--offline sync-status--ask" onClick={() => { unsent.ask(); void onAccessDenied(); }} data-testid="unsent-edits"><span className="dot dot--warn" aria-hidden="true" />Edits not saved…</button>}
             {activeFile && !previewing && sync?.key === paneKey && (unstored || !(unsent.stuck && sync.state.connected))
               ? <SyncStatus state={{ ...sync.state, unsynced: sync.state.unsynced || hasUnsentDocs(), unstored }} readOnly={locked || notUtf8} onExplain={explainUnstored} />
               : unstored && <SyncStatus state={UNSTORED} onExplain={explainUnstored} />}

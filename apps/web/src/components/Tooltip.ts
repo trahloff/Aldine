@@ -120,6 +120,7 @@ function describe(el: HTMLElement) {
   const text = el.dataset.tip;
   if (!text || text === nameOf(el) || !fill(el)) return;
   const prev = el.getAttribute('aria-describedby');
+  if (prev && document.getElementById(prev)?.textContent === text) return; // it describes itself with the same words
   described = { el, prev };
   el.setAttribute('aria-describedby', prev ? `${prev} ${ID}` : ID);
 }

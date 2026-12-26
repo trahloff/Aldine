@@ -86,5 +86,11 @@ export async function tab(p, document = new Y.Doc()) {
 }
 export const type = async (t, s, at = 0) => { t.text.insert(at, s); await until('the server to have it', () => !t.provider.hasUnsyncedChanges); };
 export const refuse = (files, snapshots) => { faults.files = files; faults.snapshots = snapshots; };
-export const heal = () => { refuse(null, null); faults.tear = false; };
+export const heal = () => { refuse(null, null); faults.tear = false; faults.errno = undefined; };
+/** The server is killed: what it had in memory of the document is gone. */
+export async function kill(p) {
+  const h = collab.hocuspocus;
+  h.documents.delete(p.name);
+  for (const x of [h.configuration, ...h.configuration.extensions]) await x.afterUnloadDocument?.({ documentName: p.name });
+}
 export const gone = (p) => until('the document to be unloaded', () => !p.loaded());
