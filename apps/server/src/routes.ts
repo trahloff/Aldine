@@ -2715,7 +2715,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         const listed = wasDir ? store.listFiles(req.params.id, branch).map((f) => f.path) : [];
         const docs = wasDir && normFrom ? evictTree(req.params.id, branch, normFrom, listed) : evictDoc(req.params.id, branch, src);
         try { store.renameFile(req.params.id, branch, from, to); } catch (err) { placeDocs(req.params.id, branch, docs); throw err; }
-        placeDocs(req.params.id, branch, new Map([...docs].map(([p, state]) => [dst + p.slice(src.length), state])));
+        const now = (p: string) => dst + p.slice(src.length);
+        placeDocs(req.params.id, branch, new Map([...docs].map(([p, state]) => [now(p), state])), (wasDir ? listed.filter((p) => p.startsWith(`${src}/`)) : [src]).map(now));
         noteMoved(req.params.id, { branch, from: src, to: dst, ...(wasDir ? { dir: true } : {}), ...movedBy(req, author) });
         signNextSave(req, branch, (wasDir ? listed.filter((p) => p.startsWith(`${src}/`)) : [src]).flatMap((p) => [p, dst + p.slice(src.length)]));
         const anchors = new Map([...new Set(placed.map((p) => p.next))].flatMap((next) => {

@@ -104,6 +104,25 @@ await rename('sections/new.tex', 'd.tex');
 eq((await where('sections/new.tex', other)).now, 'd.tex', 'and follows its own file');
 eq((await where('sections/new.tex', tab)).now, 'parts/newer.tex', 'as the first does');
 
+// ---- a former name used again: its old document stays with the file that moved ----
+const refusedAt = async (doc, rel) => {
+  const conn = await open(rel);
+  const theirs = conn.document.store.clients;
+  await conn.disconnect();
+  return ![...doc.store.clients.keys()].some((c) => theirs.has(c));
+};
+await store.writeFile(id, 'main', 'never-opened.tex', 'fresh\n');
+const b = await tabOn('parts/b.tex');
+await rename('parts/b.tex', 'parts/b2.tex');
+await rename('never-opened.tex', 'parts/b.tex');
+await collab.refreshBranchDocsFromDisk(id, 'main');
+check(await refusedAt(b, 'parts/b.tex'), 'a file nobody had open, renamed to it, has a document of its own');
+eq((await where('parts/b.tex', b)).now, 'parts/b2.tex', 'and the tab is sent to its file');
+await rename('parts/b2.tex', 'parts/b3.tex');
+await store.writeFile(id, 'main', 'parts/b2.tex', 'made new\n');
+await collab.refreshBranchDocsFromDisk(id, 'main');
+check(await refusedAt(b, 'parts/b2.tex'), 'so has one made new there');
+
 // ---- only the case ----
 const cased = await tabOn('case.tex');
 const r = await app.inject({ method: 'POST', url: `/api/projects/${id}/file/rename`, payload: { branch: 'main', from: 'case.tex', to: 'Case.tex' } });

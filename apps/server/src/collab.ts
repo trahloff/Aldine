@@ -14,7 +14,7 @@ import { writeProjectFile } from './projectwrite.js';
 import { mergeBoth, mergeCutOffSave, readSaveRecord, writeSaveRecord } from './unfinishedSaves.js';
 import { beginRewrite, branchesSettled, outlivedRewrite, rewriting } from './rewriting.js';
 import { keepDocState, keptPaths, takeDocState } from './keptDocs.js';
-import { forgetUndoneDeletions } from './movedFiles.js';
+import { forgetUndoneDeletions, trailsOf } from './movedFiles.js';
 import { AUTH_ENABLED, TOKEN_PREFIX, onCredentialsEnded, userFromRequest, userFromToken } from './auth.js';
 import { canAccess, canEdit } from './authz.js';
 import { guestFromRequest } from './guest.js';
@@ -1699,17 +1699,21 @@ export function evictTree(projectId: string, branch: string, dir: string, files:
  * Written without waiting for the disk, as a folder has one per file: after a
  * power cut the text loads from its file, and such a tab is told that its
  * copy is another one.
+ *
+ * `paths`: every file renamed, by its new path. One that has no document yet
+ * must not get the one a former file of that name left behind.
  */
-export function placeDocs(projectId: string, branch: string, states: DocStates): void {
+export function placeDocs(projectId: string, branch: string, states: DocStates, paths: Iterable<string> = states.keys()): void {
   forgetUndoneDeletions(projectId, branch, (p) => fileExists(projectId, branch, p));
-  for (const [filePath, state] of states) {
+  for (const filePath of new Set([...paths, ...states.keys()])) {
+    const state = states.get(filePath);
     const name = docName(projectId, branch, filePath);
     // Someone may still ask for a file that was here before.
     if (hocuspocus.documents.has(name)) dropDoc(name);
     takeDocState(projectId, branch, filePath);
     deleteSnapshot(name);
     const tmp = `${snapPath(name)}.moved`;
-    try {
+    if (state) try {
       fs.mkdirSync(YJS_DIR, { recursive: true });
       fs.writeFileSync(tmp, state);
       fs.renameSync(tmp, snapPath(name));
@@ -1786,14 +1790,21 @@ function reviveDocs(projectId: string, branch: string): void {
     try { abs = safeJoin(branchDir(projectId, branch), filePath); } catch { takeDocState(projectId, branch, filePath); continue; }
     if (!fs.existsSync(abs)) continue;
     const state = takeDocState(projectId, branch, filePath);
-    if (state && !hocuspocus.documents.has(name) && !fs.existsSync(snapPath(name))) {
+    // Renamed, and the document with it: this is another file under the old name.
+    const wentTo = trailsOf(projectId, branch, filePath)[0]?.path;
+    const movedOn = !!wentTo && wentTo !== filePath && fileExists(projectId, branch, wentTo);
+    if (state && !movedOn && !hocuspocus.documents.has(name) && !fs.existsSync(snapPath(name))) {
       try {
         fs.mkdirSync(YJS_DIR, { recursive: true });
         replaceFileDurable(snapPath(name), state);
         lastSnapshot.delete(name);
       } catch (err) { console.error('[collab] snapshot restore failed', (err as Error).message); }
     }
-    untombstone(name);
+  }
+  // Also one that had no document to keep.
+  for (const name of [...tombstoned]) {
+    const at = parseDocName(name);
+    if (at && at.projectId === projectId && at.branch === branch && fileExists(projectId, branch, at.filePath)) untombstone(name);
   }
 }
 
