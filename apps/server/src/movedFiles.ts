@@ -19,7 +19,7 @@ export const MOVED_MAX = 500;
 
 /** An account by its id only; `name` for someone without one. */
 export interface MovedBy { id?: string; name?: string; /** Through an access token. */ token?: true }
-export interface Moved { branch: string; from: string; /** null: deleted. */ to: string | null; dir?: true; at: number; by?: MovedBy }
+export interface Moved { branch: string; from: string; /** null: deleted. */ to: string | null; dir?: true; at: number; by?: MovedBy; /** Of a deletion: another file has the name since. */ reused?: true }
 
 const root = () => path.join(config.metaRoot, 'moved-files');
 const fileOf = (projectId: string) => (PROJECT_ID_RE.test(projectId) ? path.join(root(), `${projectId}.json`) : null);
@@ -56,13 +56,21 @@ export function noteMoved(projectId: string, entry: Omit<Moved, 'at'>, now = Dat
   }
 }
 
-/** A deletion whose path is there again was undone or overtaken: what happens
- *  to the file next is not that person's doing. */
-export function forgetUndoneDeletions(projectId: string, branch: string, exists: (path: string) => boolean): void {
+/** A deletion whose path is there again was undone: what happens to the file
+ *  next is not that person's doing. Not one of `reused`, where another file
+ *  took the name: whoever has the deleted one open can still ask about it. */
+export function forgetUndoneDeletions(projectId: string, branch: string, exists: (path: string) => boolean, reused: readonly string[] = []): void {
   try {
     const all = read(projectId, Date.now());
-    const rest = all.filter((e) => e.to !== null || e.branch !== branch || !exists(e.from));
-    if (rest.length < all.length) write(projectId, rest);
+    let changed = false;
+    const rest = all.flatMap((e) => {
+      if (e.to !== null || e.branch !== branch || e.reused) return [e];
+      const other = reused.some((p) => inside(p, e) !== null);
+      if (!other && !exists(e.from)) return [e];
+      changed = true;
+      return other ? [{ ...e, reused: true as const }] : [];
+    });
+    if (changed) write(projectId, rest);
   } catch (err) { console.error('[aldine] could not forget an undone deletion', (err as Error).message); }
 }
 

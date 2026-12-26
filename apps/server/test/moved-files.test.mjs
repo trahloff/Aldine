@@ -27,6 +27,7 @@ const { registerRoutes } = await import('../src/routes.ts');
 const store = await import('../src/store.ts');
 const collab = await import('../src/collab.ts');
 const moved = await import('../src/movedFiles.ts');
+const gitops = await import('../src/gitops.ts');
 
 const app = Fastify({ logger: false });
 await registerRoutes(app);
@@ -178,6 +179,21 @@ eq(await where('d.tex', gone), { known: false, now: null }, 'a rename outside Al
 eq(await where('never.tex'), { known: false, now: null }, 'nothing is known of a path nobody renamed here');
 eq((await app.inject({ url: `/api/projects/${id}/file/moved?branch=main&path=../x` })).statusCode, 400, 'a path outside the project is refused');
 
+// ---- one question about a file renamed over and over ----
+const long = await open('main.tex');
+await long.transact((d) => { const t = d.getText('content'); for (let i = 0; i < 12_000; i++) t.insert((i * 7919) % (t.length + 1), 'a long history '); });
+await long.disconnect();
+for (let i = 0; i < 500 && collab.hocuspocus.documents.has(collab.docName(id, 'main', 'main.tex')); i++) await new Promise((r) => setTimeout(r, 10));
+for (let i = 0; i < 240; i++) { moved.noteMoved(id, { branch: 'main', from: 'main.tex', to: 'x.tex' }); moved.noteMoved(id, { branch: 'main', from: 'x.tex', to: 'main.tex' }); }
+const began = Date.now();
+eq(await where('main.tex', { clientID: 0, store: { clients: new Map([[424242, []]]) } }), { known: false, now: null }, 'another copy is not taken for it');
+check(Date.now() - began < 1500, `its document is read once, not per rename (${Date.now() - began} ms)`);
+
+// ---- a path in the list that no request could name ----
+moved.noteMoved(id, { branch: 'main', from: 'odd.tex', to: '.git' });
+moved.noteMoved(id, { branch: 'main', from: 'odd2.tex', to: '../main/main.tex' });
+eq([(await where('odd.tex')).now, (await where('odd2.tex')).now], [null, null], 'is not answered');
+
 // ---- the list ----
 eq(moved.trailsOf(id, 'other', 'sections/a.tex').length, 0, 'another branch has its own');
 eq(moved.trailsOf(id, 'main', 'sections/a.tex', Date.now() + moved.MOVED_TTL_MS + 1000).length, 0, 'it is forgotten after a week');
@@ -186,6 +202,19 @@ eq(moved.trailsOf(id, 'x', '4').length, 0, 'the oldest go first');
 eq(moved.trailsOf(id, 'x', '5').length, 1, 'past the limit only');
 moved.forgetBranchMoved(id, 'x');
 eq(moved.trailsOf(id, 'x', '9').length, 0, 'and with their branch');
+
+// through the routes that delete a branch and a project
+await gitops.createBranch(id, 'draft', 'main');
+const post = (url, payload) => app.inject({ method: 'POST', url, payload });
+eq((await post(`/api/projects/${id}/file/rename`, { branch: 'draft', from: 'main.tex', to: 'paper.tex' })).statusCode, 200, 'renamed on a branch');
+eq(moved.trailsOf(id, 'draft', 'main.tex').length, 1, 'noted there');
+eq((await app.inject({ method: 'DELETE', url: `/api/projects/${id}/branches?name=draft&force=1` })).statusCode, 200, 'the branch is deleted');
+eq(moved.trailsOf(id, 'draft', 'main.tex').length, 0, 'the list forgets it');
+moved.noteMoved(id, { branch: 'main', from: 'p.tex', to: 'q.tex' });
+const list = path.join(process.env.META_DIR, 'moved-files', `${id}.json`);
+check(fs.existsSync(list), 'the project has a list');
+await store.deleteProject(id);
+check(!fs.existsSync(list), 'which goes with the project');
 
 await app.close();
 console.log('moved-files: all assertions passed');

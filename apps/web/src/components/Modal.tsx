@@ -7,6 +7,8 @@ interface Props {
   onClose: () => void;
   children: ReactNode;
   label: string;
+  /** The id of the text that explains it. */
+  describedBy?: string;
   /** s: alerts, prompts and About (centred, they never grow). m: the everyday
    *  dialog. l: logs, diffs, long lists. */
   size?: 's' | 'm' | 'l';
@@ -83,7 +85,7 @@ function foldedAway(el: HTMLElement): boolean {
   return !!from?.closest('details:not([open])');
 }
 
-export default function Modal({ onClose, children, label, size = 'm', title, closeTestId, titleId: givenTitleId, headStart, tabs, sidebar, scrollKey, testId, className, initialFocus = 'first', fallbackFocus, dismissable = true }: Props) {
+export default function Modal({ onClose, children, label, describedBy, size = 'm', title, closeTestId, titleId: givenTitleId, headStart, tabs, sidebar, scrollKey, testId, className, initialFocus = 'first', fallbackFocus, dismissable = true }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -244,6 +246,7 @@ export default function Modal({ onClose, children, label, size = 'm', title, clo
         aria-modal="true"
         aria-label={chrome && label === title ? undefined : label}
         aria-labelledby={chrome && label === title ? titleId : undefined}
+        aria-describedby={describedBy}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         data-testid={testId}

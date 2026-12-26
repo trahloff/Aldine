@@ -223,7 +223,33 @@ export async function commitAgentWrite(projectId: string, branch: string, files:
 const docWriters = new Map<string, Map<string, Writer>>();
 
 /** Docs evicted because their file/branch was deleted — never write these back. */
-const tombstoned = new Set<string>();
+const tombstoned = new Map<string, ReturnType<typeof setTimeout> | null>();
+/** How long a deleted file's documents stay refused. */
+const GONE_MS = 5000;
+/** Paths whose deletion is under way: their documents are closed, while the
+ *  files are there until what they hold is committed. Nothing else says so:
+ *  the tombstone goes after GONE_MS, and at once when a refresh finds the file. */
+const deleting = new Set<{ projectId: string; branch: string; path: string }>();
+function beingDeleted(name: string): boolean {
+  if (!deleting.size) return false;
+  const at = parseDocName(name);
+  return !!at && [...deleting].some((d) => d.projectId === at.projectId && d.branch === at.branch && (at.filePath === d.path || at.filePath.startsWith(`${d.path}/`)));
+}
+/** No document under this name may load, be written or take an edit. */
+const isGone = (name: string): boolean => tombstoned.has(name) || beingDeleted(name);
+/** Keeps the documents at and under `path` closed until the returned function
+ *  is called, and for a while after it: a tab that asks for one before the
+ *  deletion can be undone would begin a new, empty document. A file still
+ *  there then, as its deletion failed, opens again. */
+export function holdForDeletion(projectId: string, branch: string, filePath: string, files: readonly string[]): () => void {
+  const held = { projectId, branch, path: filePath };
+  deleting.add(held);
+  return () => {
+    if (!deleting.delete(held)) return;
+    for (const f of files) if (!fileExists(projectId, branch, f)) tombstone(docName(projectId, branch, f), GONE_MS);
+    if (fileExists(projectId, branch, filePath)) reviveDocs(projectId, branch);
+  };
+}
 /** Documents of a deleted branch. By document, not by name: the name may be a new branch's already. */
 const ended = new WeakSet<Y.Doc>();
 
@@ -375,7 +401,7 @@ function markAgentSpans(doc: Y.Doc, spans: Array<{ from: number; to: number }>):
  * brought up to it first, unmarked: that change is not Claude's.
  */
 function markClosedDoc(name: string, before: string | Buffer | null, afterRaw: string): void {
-  if (tombstoned.has(name)) return;
+  if (isGone(name)) return;
   const base = before === null ? '' : docView(typeof before === 'string' ? before : before.toString('utf8')).text;
   const after = docView(afterRaw).text;
   const scratch = new Y.Doc();
@@ -404,8 +430,16 @@ export function inFileLineEndings(projectId: string, branch: string, filePath: s
   return diskText(docName(projectId, branch, filePath), text);
 }
 
-export function tombstone(name: string): void { tombstoned.add(name); }
-export function untombstone(name: string): void { tombstoned.delete(name); }
+/** Takes no edits for `ms`, by default until untombstone. */
+export function tombstone(name: string, ms?: number): void {
+  untombstone(name);
+  tombstoned.set(name, ms === undefined ? null : setTimeout(() => tombstoned.delete(name), ms));
+}
+export function untombstone(name: string): void {
+  const timer = tombstoned.get(name);
+  if (timer) clearTimeout(timer);
+  tombstoned.delete(name);
+}
 
 // Per-branch change log behind the content version: the version at which each
 // path last changed on disk, plus a watermark for tree-wide rewrites (git
@@ -702,7 +736,7 @@ function finishSave(name: string): void {
   const rec = readSaveRecord(file);
   const at = parseDocName(name);
   const snap = rec && at && readSnapshot(name);
-  if (!snap || !rec.states.includes(hashOf(snap)) || tombstoned.has(name)) { forgetSave(name); return; }
+  if (!snap || !rec.states.includes(hashOf(snap)) || isGone(name)) { forgetSave(name); return; }
   const dir = branchDir(at.projectId, at.branch);
   if (!fs.existsSync(dir)) return; // a worktree comes back when its branch is opened
   unfinished.set(name, rec.states);
@@ -1269,7 +1303,7 @@ export function writeDocToDisk(name: string, document: Y.Doc): void {
   const at = parseDocName(name);
   const hold = at && holds.get(changesKey(at.projectId, at.branch));
   if (hold) { hold.deferred.set(name, document); saveTyped(hold, name, document); return; }
-  if (!at || tombstoned.has(name) || isSignalDoc(at.filePath) || !isProjectFile(at.filePath)) { docWriters.delete(name); return; }
+  if (!at || isGone(name) || isSignalDoc(at.filePath) || !isProjectFile(at.filePath)) { docWriters.delete(name); return; }
   const { projectId, branch, filePath } = at;
   const dir = branchDir(projectId, branch);
   if (projectDeleted(projectId)) { docWriters.delete(name); return; } // retrySave ends a held one
@@ -1471,6 +1505,8 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
   async beforeHandleMessage({ documentName, document, connection, update }) {
     // Known only once the document is loaded, after any pull it waited for.
     if (notUtf8Docs.has(documentName)) connection.readOnly = true;
+    // One that was just loading when the file went.
+    if (isGone(documentName)) throw new Error('file was deleted');
     if (known.has(connection)) return;
     if (refused.has(connection)) throw new DocEnded('doc-replaced');
     const parsed = parseDocName(documentName);
@@ -1492,12 +1528,13 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
     // A client whose socket was closed by evictDoc reconnects at once; while
     // the tombstone stands, the file is gone on purpose and a fresh empty doc
     // would let that client's copy write it straight back.
-    if (tombstoned.has(documentName)) throw new Error('file was deleted');
+    if (isGone(documentName)) throw new Error('file was deleted');
     try { await ensureWorktree(projectId, branch); } catch (err) { throw err instanceof BranchGoneError ? new DocEnded('branch-gone') : err; }
     // Everything from here to `seeded` is synchronous: a document either
     // loads before a rewrite takes stock of the open ones, or after it.
     while (rewriting(projectId)) await branchesSettled(projectId);
     if (!fs.existsSync(branchDir(projectId, branch))) throw new DocEnded('branch-gone'); // removed while this waited
+    if (isGone(documentName)) throw new Error('file was deleted'); // renamed or deleted while this waited
     const abs = safeJoin(branchDir(projectId, branch), filePath); // no document for a path safeJoin refuses
     if (noPlaceFor(branchDir(projectId, branch), filePath)) throw new Error(`invalid document name: ${documentName}`);
     // Absent is a new file (or one git deleted while the doc was unloaded):
@@ -1704,8 +1741,9 @@ export function evictTree(projectId: string, branch: string, dir: string, files:
  * must not get the one a former file of that name left behind.
  */
 export function placeDocs(projectId: string, branch: string, states: DocStates, paths: Iterable<string> = states.keys()): void {
-  forgetUndoneDeletions(projectId, branch, (p) => fileExists(projectId, branch, p));
-  for (const filePath of new Set([...paths, ...states.keys()])) {
+  const moved = new Set([...paths, ...states.keys()]);
+  forgetUndoneDeletions(projectId, branch, (p) => fileExists(projectId, branch, p), [...moved]);
+  for (const filePath of moved) {
     const state = states.get(filePath);
     const name = docName(projectId, branch, filePath);
     // Someone may still ask for a file that was here before.
@@ -1731,13 +1769,11 @@ export function docHasClient(projectId: string, branch: string, filePath: string
   const name = docName(projectId, branch, filePath);
   const live = loadedDoc(name);
   if (live) return clients.some((c) => live.store.clients.has(c));
-  const snap = readSnapshot(name);
-  if (!snap) return false;
-  const doc = new Y.Doc();
+  // Not decoded into a document: that takes 50 ms and more for a long history.
   try {
-    Y.applyUpdate(doc, snap);
-    return clients.some((c) => doc.store.clients.has(c));
-  } finally { doc.destroy(); }
+    const { from } = Y.parseUpdateMeta(fs.readFileSync(snapPath(name)));
+    return clients.some((c) => from.has(c));
+  } catch { return false; }
 }
 
 /** The documents of a deleted branch end: they are not stored again, and none
@@ -1779,21 +1815,34 @@ function bury(name: string, doc: Y.Doc | undefined): Uint8Array | null {
   return state;
 }
 
+/** Whether a kept state is the document of the text in this file. */
+function hasTextOf(state: Uint8Array, abs: string): boolean {
+  const doc = new Y.Doc();
+  try {
+    Y.applyUpdate(doc, state);
+    return doc.getText(TEXT_KEY).toString().replace(/\r\n?/g, '\n') === docView(readFileText(abs)?.raw ?? '').text;
+  } catch { return false; } finally { doc.destroy(); }
+}
+
 /** Files of the branch back on disk since their doc was dropped: their doc
  *  state is put back and the tombstone lifted, so the editor reconnects to
- *  them at once. A path whose doc has started afresh since keeps that one. */
+ *  them at once. A path whose doc has started afresh since keeps that one, and
+ *  one with another text is another file: fitted to that text, the old document
+ *  would let a tab that still has it write what it had typed into it. */
 function reviveDocs(projectId: string, branch: string): void {
-  forgetUndoneDeletions(projectId, branch, (p) => fileExists(projectId, branch, p));
+  const reused: string[] = [];
   for (const filePath of keptPaths(projectId, branch)) {
     const name = docName(projectId, branch, filePath);
     let abs: string;
     try { abs = safeJoin(branchDir(projectId, branch), filePath); } catch { takeDocState(projectId, branch, filePath); continue; }
-    if (!fs.existsSync(abs)) continue;
+    if (!fs.existsSync(abs) || beingDeleted(name)) continue;
     const state = takeDocState(projectId, branch, filePath);
     // Renamed, and the document with it: this is another file under the old name.
     const wentTo = trailsOf(projectId, branch, filePath)[0]?.path;
     const movedOn = !!wentTo && wentTo !== filePath && fileExists(projectId, branch, wentTo);
-    if (state && !movedOn && !hocuspocus.documents.has(name) && !fs.existsSync(snapPath(name))) {
+    if (!state || movedOn) continue;
+    if (hocuspocus.documents.has(name) || fs.existsSync(snapPath(name)) || !hasTextOf(state, abs)) reused.push(filePath);
+    else {
       try {
         fs.mkdirSync(YJS_DIR, { recursive: true });
         replaceFileDurable(snapPath(name), state);
@@ -1801,8 +1850,9 @@ function reviveDocs(projectId: string, branch: string): void {
       } catch (err) { console.error('[collab] snapshot restore failed', (err as Error).message); }
     }
   }
+  forgetUndoneDeletions(projectId, branch, (p) => fileExists(projectId, branch, p), reused);
   // Also one that had no document to keep.
-  for (const name of [...tombstoned]) {
+  for (const name of [...tombstoned.keys()]) {
     const at = parseDocName(name);
     if (at && at.projectId === projectId && at.branch === branch && fileExists(projectId, branch, at.filePath)) untombstone(name);
   }
@@ -1816,7 +1866,8 @@ function nowUtf8(name: string): void {
 
 /** Returns what the document held. */
 function dropDoc(name: string): Uint8Array | null {
-  tombstone(name);
+  // allow a later re-create of the same path to persist again
+  tombstone(name, GONE_MS);
   forgetFailure(name);
   torn.delete(name);
   lastWritten.delete(name);
@@ -1834,8 +1885,6 @@ function dropDoc(name: string): Uint8Array | null {
     ended.add(doc);
     try { doc.destroy?.(); } catch { /* noop */ }
   }
-  // allow a later re-create of the same path to persist again
-  setTimeout(() => untombstone(name), 5000);
   return state;
 }
 
@@ -2084,7 +2133,7 @@ export function anchorsAt(projectId: string, branch: string, filePath: string, p
   const at = commentText(projectId, branch, filePath);
   if (!at || !places.length) return places.map(() => null);
   let ytext: Y.Text | null | undefined = loadedDoc(name)?.getText(TEXT_KEY);
-  if (!ytext && !hocuspocus.documents.has(name) && !tombstoned.has(name) && isProjectFile(filePath)) {
+  if (!ytext && !hocuspocus.documents.has(name) && !isGone(name) && isProjectFile(filePath)) {
     ytext = closedText(name, at.text);
     if (!ytext) {
       ytext = new Y.Doc().getText(TEXT_KEY);
@@ -2532,8 +2581,10 @@ export function peopleEditingRanges(projectId: string, branch: string, filePath:
 
 /** Synchronously flush every loaded doc of a project+branch to disk (before
  *  compile/commit/merge). Tries them all, then throws NotStoredError if one
- *  could not be written. */
-export function flushBranchDocs(projectId: string, branch: string): number {
+ *  could not be written. `paths`: files about to go or change their name, for
+ *  which that holds when they are closed as well: the record of an unfinished
+ *  save, and with it what was typed, ends with the name. */
+export function flushBranchDocs(projectId: string, branch: string, paths: Iterable<string> = []): number {
   let n = 0;
   let failed: unknown = null;
   const files: string[] = [];
@@ -2547,6 +2598,11 @@ export function flushBranchDocs(projectId: string, branch: string): number {
     const p = parseDocName(name)!;
     if (p.projectId !== projectId || p.branch !== branch || hocuspocus.documents.has(name) || holds.has(changesKey(projectId, branch))) continue;
     try { finishSave(name); } catch (err) { console.error(`[collab] could not finish the save of ${name}: ${(err as Error).message}`); }
+  }
+  for (const filePath of paths) {
+    const name = docName(projectId, branch, filePath);
+    if (hocuspocus.documents.has(name)) continue;
+    try { finishSave(name); } catch (err) { failed ??= err; files.push(filePath); }
   }
   if (failed) throw new NotStoredError(failed, files);
   return n;

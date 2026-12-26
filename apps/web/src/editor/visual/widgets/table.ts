@@ -1,5 +1,5 @@
 import { WidgetType } from '@codemirror/view';
-import { yUndoManagerKeymap } from 'y-codemirror.next';
+import { undoKeymap } from '../../undo';
 import type { EditorView } from '@codemirror/view';
 import type { Text } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
@@ -716,7 +716,7 @@ export class TableWidget extends WidgetType {
           else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); this.menu(view, wrap, { r, c }, null, true, td); }
           else if ((e.metaKey || e.ctrlKey) && !e.altKey && /^[zy]$/i.test(e.key)) {
             // the grid's events never reach the editor's keymap: undo and redo from a cell here
-            const binding = yUndoManagerKeymap.find((b) => b.key === (e.key.toLowerCase() === 'y' ? 'Mod-y' : e.shiftKey ? 'Mod-Shift-z' : 'Mod-z'));
+            const binding = undoKeymap.find((b) => b.key === (e.key.toLowerCase() === 'y' ? 'Mod-y' : e.shiftKey ? 'Mod-Shift-z' : 'Mod-z'));
             const at = widgetPos(view, wrap);
             if (!binding?.run || at == null) return;
             e.preventDefault();

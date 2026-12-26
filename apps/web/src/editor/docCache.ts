@@ -201,7 +201,7 @@ export function sameFile(server: Y.Doc, mine: Y.Doc): boolean {
 
 /** Asks the server for its document under a waiting doc's name, sending
  *  nothing; null: no answer. */
-export function serverHasFileOf(doc: WaitingDoc, timeoutMs = 10_000): Promise<boolean | null> {
+export function serverHasFileOf(doc: Pick<WaitingDoc, 'name' | 'ytext'>, timeoutMs = 10_000): Promise<boolean | null> {
   const probe = connectDoc(doc.name);
   return new Promise<boolean | null>((resolve) => {
     const timer = setTimeout(() => resolve(null), timeoutMs);

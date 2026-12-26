@@ -23,7 +23,7 @@ import { latePush, pullIntoEditors, resetEditorsToRemote, switchEditorsTo, under
 import { pruneImages, restoreImage, saveImage } from './undoImages.js';
 import { plainFailure, explainGitFailure, explainCreateRepoFailure, explainChangeRequestFailure, explainRepoReadFailure, noAnswer } from './sync-errors.js';
 import { betweenRewrites, outlivedRewrite, ProjectShutError, settledOrShut } from './rewriting.js';
-import { flushBranchDocs, refreshBranchDocsFromDisk, signalCommitted, bumpFilesSignal, evictDoc, evictTree, placeDocs, docHasClient, scheduleCommit, closeProjectConnections, markPathsChanged, markTreeChanged, contentVersion, fileVersion, versionConflict, applySuggestionToDoc, protectedProjects, agentSessionActive, docView, withCrlf, commentText, anchorsAt, bumpCommentsSignal, signalThread } from './collab.js';
+import { flushBranchDocs, refreshBranchDocsFromDisk, signalCommitted, bumpFilesSignal, evictDoc, evictTree, holdForDeletion, placeDocs, docHasClient, scheduleCommit, closeProjectConnections, markPathsChanged, markTreeChanged, contentVersion, fileVersion, versionConflict, applySuggestionToDoc, protectedProjects, agentSessionActive, docView, withCrlf, commentText, anchorsAt, bumpCommentsSignal, signalThread } from './collab.js';
 import { publishProjectEvent } from './events.js';
 import { trashProject, restorableUntil } from './trash.js';
 import { noteEdit, editorOf, forgetBranch, activitySnapshot, backfillLastEdits } from './activity.js';
@@ -174,6 +174,8 @@ function signNextSave(req: any, branch: string, paths: string[]): void {
   if (u?.name) gitops.noteWriters(req.params.id, branch, paths, { id: u.id, name: u.name, ...(u.commitEmail ? { email: u.commitEmail } : {}) });
 }
 
+/** Files one question about a moved file reads the document of, latest first. */
+const MOVED_LOOKS = 20;
 /** Who renames or deletes, for the tabs that have the file open. Without accounts, the name the browser goes by. */
 function movedBy(req: any, author: unknown): { by?: MovedBy } {
   const u = reqUser(req);
@@ -335,7 +337,7 @@ const roleMay = (role: ShareRole, method: string, route: string | undefined) => 
  *  linked accounts, sharing), so a route added later is closed to guests
  *  until it is listed here. */
 const GUEST_ROUTES = new Set([
-  ...['', '/files', '/file', '/comments', '/output', '/output/exists', '/compile-status', '/labels', '/bib', '/search', '/wordcount',
+  ...['', '/files', '/file', '/file/moved', '/comments', '/output', '/output/exists', '/compile-status', '/labels', '/bib', '/search', '/wordcount',
     '/branches', '/branches/unmerged', '/log', '/git-tags', '/changes', '/commit/:hash/diff', '/diff-baseline', '/baseline-changes', '/memory/warnings', '/thumbnail', '/archive',
   ].map((r) => `GET /api/projects/:id${r}`),
   ...['/synctex', '/comments', '/comments/:cid/reply', '/comments/:cid/resolve', '/comments/:cid/accept', '/file/rename', '/replace', '/commit'].map((r) => `POST /api/projects/:id${r}`),
@@ -2566,7 +2568,17 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     if (typeof branch !== 'string' || !BRANCH_RE.test(branch) || branch.includes('..')) return reply.code(400).send({ error: 'invalid branch name' });
     if (isHiddenPath(norm)) return reply.code(403).send({ error: 'forbidden path' });
     const clients = String(req.query.doc ?? '').split(',').slice(0, 100).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
-    const isThere = (p: string) => store.fileExists(req.params.id, branch, p) && (!clients.length || docHasClient(req.params.id, branch, p, clients));
+    // A file renamed back and forth has a trail for each time, all to one path.
+    const looked = new Map<string, boolean>();
+    const isThere = (p: string) => {
+      let there = looked.get(p);
+      if (there === undefined) {
+        there = looked.size < MOVED_LOOKS && importPath(p) === p && !isHiddenPath(p) && store.fileExists(req.params.id, branch, p)
+          && (!clients.length || docHasClient(req.params.id, branch, p, clients));
+        looked.set(p, there);
+      }
+      return there;
+    };
     const trails = trailsOf(req.params.id, branch, norm);
     if (isThere(norm)) return { known: true, now: norm };
     const found = trails.find((t) => t.path !== null && isThere(t.path)) ?? trails.find((t) => t.path === null);
@@ -2699,7 +2711,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         // tombstoned doc is never written, so anything typed inside the autosave
         // debounce window would be renamed away and lost. Nothing is awaited from
         // here to the rename, or what is typed meanwhile would be lost the same way.
-        flushBranchDocs(req.params.id, branch);
+        const sources = wasDir ? store.listFiles(req.params.id, branch).map((f) => f.path).filter((p) => p.startsWith(`${src}/`)) : [src];
+        flushBranchDocs(req.params.id, branch, sources);
         // The document can fail to move along (placeDocs), and one never opened
         // has none: comments are placed before the rename, anchored anew after it.
         const read = new Map<string, ReturnType<typeof commentText>>();
@@ -2799,8 +2812,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     // Files are deleted to make room, so unsaved text on a full disk must not
     // stop it. What the undo would bring back is not on the disk then: only
     // someone who was told that it cannot be undone goes on.
+    const inside = !norm ? [] : wasDir ? listed.filter((p) => p.startsWith(`${norm}/`)) : [norm];
     const flush = (): 'unsaved' | 'disk' | null => {
-      try { flushBranchDocs(req.params.id, branch); return null; } catch (err) {
+      try { flushBranchDocs(req.params.id, branch, inside); return null; } catch (err) {
         if (!(err instanceof NotStoredError)) throw err;
         return err.files.some((f) => f === norm || (wasDir && f.startsWith(`${norm}/`))) ? 'unsaved' : 'disk';
       }
@@ -2830,26 +2844,39 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       // the last typing in these files must be on disk for the checkpoint below
       const lacking = flush();
       if (lacking && asksFirst) return noUndo(lacking);
-      await gitops.withRepoLock(req.params.id, async () => {
+      const full = await gitops.withRepoLock(req.params.id, async () => {
+        // The disk can have filled up while this waited.
+        const lacks = flush();
+        if (lacks && asksFirst) return lacks;
         // What the files hold is committed first, so the undo brings back their
         // latest text, not the last autosave's. Their documents close before
         // that: a word typed during the commit would be in the document only,
         // and the undo would take it out of every tab that has it.
-        flush();
         evict();
-        await gitops.checkpointPathsHeld(req.params.id, branch, wasDir ? listed.filter((p) => p.startsWith(`${norm}/`)) : [norm!]).catch(() => {});
-        remove();
-        const r = await gitops.commitRemovalHeld(req.params.id, branch, norm!, `Delete ${wasDir ? `folder ${norm}` : norm}`, commitAuthor(req, req.query.author)).catch(() => null);
-        if (r?.committed && r.hash) commit = r.hash.slice(0, 7);
-        else sign();
+        const release = holdForDeletion(req.params.id, branch, norm!, inside);
+        try {
+          await gitops.checkpointPathsHeld(req.params.id, branch, inside).catch(() => {});
+          remove();
+          const r = await gitops.commitRemovalHeld(req.params.id, branch, norm!, `Delete ${wasDir ? `folder ${norm}` : norm}`, commitAuthor(req, req.query.author)).catch(() => null);
+          if (r?.committed && r.hash) commit = r.hash.slice(0, 7);
+          else sign();
+        } finally { release(); }
+        return null;
       });
+      if (full) return noUndo(full);
     } else {
       let latest = image;
-      await betweenRewrites(req.params.id, () => {
-        if (undo) { flush(); latest = contents(); }
+      const full = await betweenRewrites(req.params.id, () => {
+        if (undo) {
+          const lacks = flush();
+          if (lacks && asksFirst) return lacks;
+          latest = contents();
+        }
         remove();
         sign();
+        return null;
       });
+      if (full) return noUndo(full);
       // typed since the image was made
       if (latest.some((f, i) => f.path !== image[i]?.path || !f.before.equals(image[i].before))) undo = await saveImage(req.params.id, branch, latest).catch(() => undo);
     }

@@ -8,7 +8,7 @@ import { highlightSelectionMatches } from '@codemirror/search';
 import { acceptCompletion, autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, completionStatus } from '@codemirror/autocomplete';
 import { latexCompletionSource } from 'codemirror-lang-latex';
 import type * as Y from 'yjs';
-import { yCollab, yUndoManagerKeymap, ySyncFacet, YRange } from 'y-codemirror.next';
+import { yCollab, ySyncFacet, YRange } from 'y-codemirror.next';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 import { api, localUser } from '../api';
 import { citeCompletionSource, refCompletionSource, keyCommandCompletionSource, latexPackageCompletions, latexCloseBrackets, keyBraceGuard, citeHoverTooltip, warmBib } from '../editor/latexExtras';
@@ -45,7 +45,8 @@ import { loadEditorThemes, sizeVars, themeVars, useEditorLook } from '../editorS
 import { loadVim, vimIfLoaded, vimWrite } from '../editor/vim';
 import { diffGutter, setDiffBaseline, type DiffBaseline } from '../editor/diffGutter';
 import { splitLines } from '../editor/lineDiff';
-import { readOnlyDoc } from '../editor/readOnly';
+import { readOnlyDoc, toShared } from '../editor/readOnly';
+import { undoKeymap } from '../editor/undo';
 import { offeredTexts, openDoc, parkDoc, unsentTexts, waitingDocs } from '../editor/docCache';
 import { captureSpot, clampSpot, fileSpots, spotScroll, spotSelection } from '../editor/fileSpots';
 import { jumpEffects, jumpHold } from '../editor/jumpHold';
@@ -305,6 +306,8 @@ interface Props {
   onFormatState?(state: FormatState): void;
   /** Escape that nothing else used: Tab now leaves the text, for a screen reader to be told. */
   onTabLeaves?(): void;
+  /** Text was typed or pasted while it is read-only. */
+  onRefusedInput?(): void;
   /** Where the open file's comments are, each time that was worked out. */
   onCommentPlaces?(places: CommentPlaces): void;
 }
@@ -358,15 +361,15 @@ function headingAt(entries: OutlineEntry[], line: number): number {
 const sameOutline = (a: OutlineEntry[], b: OutlineEntry[]) =>
   a.length === b.length && a.every((h, i) => h.line === b[i].line && h.level === b[i].level && h.title === b[i].title && h.pos === b[i].pos);
 
-const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId, branch, filePath, rootFile, onUsers, onDocChanged, onStats, spellcheck = false, spellLang = '', onOutline, vim = false, onWrite, onAccessDenied, onDocEnded, mode = 'source', identity, readOnly = false, onSync, onScope, onOpenComment, onCommentCaret, agentSeenAt = null, changeMarks = false, baselineVersion = 0, manualCommits = false, onFormat, onAgentWait, onPasteImage, diagnostics = NO_DIAGNOSTICS, diagnosticsRun, hiddenDiagnostics = NO_HIDDEN, onShowProblems, onFormatState, onTabLeaves, onCommentPlaces }, ref) {
+const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId, branch, filePath, rootFile, onUsers, onDocChanged, onStats, spellcheck = false, spellLang = '', onOutline, vim = false, onWrite, onAccessDenied, onDocEnded, mode = 'source', identity, readOnly = false, onSync, onScope, onOpenComment, onCommentCaret, agentSeenAt = null, changeMarks = false, baselineVersion = 0, manualCommits = false, onFormat, onAgentWait, onPasteImage, diagnostics = NO_DIAGNOSTICS, diagnosticsRun, hiddenDiagnostics = NO_HIDDEN, onShowProblems, onFormatState, onTabLeaves, onCommentPlaces, onRefusedInput }, ref) {
   const hostRef = useRef<HTMLDivElement>(null);
   const look = useEditorLook();
   useEffect(() => { void loadEditorThemes(api.themes); }, []);
   /** The text a screen reader reads after the editor's name: how Tab behaves, and the way out. */
   const keysHint = `editor-keys${useId()}`;
   const viewRef = useRef<EditorView | null>(null);
-  const cbRef = useRef({ onDocChanged, onStats, onWrite, onAccessDenied, onDocEnded, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage, onShowProblems, onFormatState, onTabLeaves, onCommentPlaces });
-  cbRef.current = { onDocChanged, onStats, onWrite, onAccessDenied, onDocEnded, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage, onShowProblems, onFormatState, onTabLeaves, onCommentPlaces };
+  const cbRef = useRef({ onDocChanged, onStats, onWrite, onAccessDenied, onDocEnded, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage, onShowProblems, onFormatState, onTabLeaves, onCommentPlaces, onRefusedInput });
+  cbRef.current = { onDocChanged, onStats, onWrite, onAccessDenied, onDocEnded, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage, onShowProblems, onFormatState, onTabLeaves, onCommentPlaces, onRefusedInput };
   const providerRef = useRef<HocuspocusProvider | null>(null);
   const fileRef = useRef(filePath);
   fileRef.current = filePath;
@@ -379,7 +382,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
   const reconfRef = useRef<{ modeComp: Compartment; spellComp: Compartment; vimComp: Compartment; diffComp: Compartment; deps: VisualDeps } | null>(null);
   /** The open file's change-mark baseline, once loaded; null: no marks. */
   const baselineRef = useRef<DiffBaseline | null>(null);
-  const readOnlyRef = useRef<{ comp: Compartment; ydoc: Y.Doc; on: boolean } | null>(null);
+  const readOnlyRef = useRef<{ comp: Compartment; ydoc: Y.Doc; on: boolean; /** Shows the shared text where the screen has another. */ resync(): void } | null>(null);
   const lastCommentRanges = useRef<AnchoredComment[]>([]);
   const ytextRef = useRef<Y.Text | null>(null);
   const diagRef = useRef({ list: diagnostics, hidden: hiddenDiagnostics });
@@ -809,6 +812,8 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     const spot = fileSpots.get(docName);
     const start = provider.isSynced && spot ? clampSpot(spot, ytext.length) : null;
     let restore = provider.isSynced ? null : spot;
+    const collabComp = new Compartment();
+    const collab = yCollab(ytext, awareness, { undoManager });
     const view = new EditorView({
       parent: hostRef.current,
       scrollTo: start ? spotScroll(start) : undefined,
@@ -893,6 +898,10 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
             },
           }])),
           EditorView.domEventHandlers({
+            beforeinput: (e, view) => { if (view.state.readOnly && e.inputType.startsWith('insert')) cbRef.current.onRefusedInput?.(); return false; },
+            paste: (_e, view) => { if (view.state.readOnly) cbRef.current.onRefusedInput?.(); return false; },
+          }),
+          EditorView.domEventHandlers({
             mousedown: (_e, view) => { tabOut(view, { type: 'used', input: inputCount() }); return false; },
             // a window that loses focus keeps its focused element, any other blur does not
             blur: (_e, view) => { tabOut(view, { type: 'blur', window: view.root.activeElement === view.contentDOM }); return false; },
@@ -905,7 +914,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
             // Mod-Enter typesets (the editor page's keys), after Visual's formula and table editors
             ...defaultKeymap.filter((b) => b.key !== 'Mod-Enter'),
             ...findKeymap,
-            ...yUndoManagerKeymap,
+            ...undoKeymap,
             ...completionKeymap,
             indentWithTab,
           ]),
@@ -964,7 +973,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
           readOnlyComp.of(readOnly ? readOnlyDoc(ydoc) : []),
           loadGate.of(provider.isSynced ? [] : readOnlyDoc(ydoc)),
           modeComp.of(mode === 'visual' ? visualExtensions(deps) : sourceExtensions),
-          yCollab(ytext, awareness, { undoManager }),
+          collabComp.of(collab),
           publishEditorFocus(awareness),
           agentMarks(ydoc, ytext, agentSeenRef.current),
           ...(safeStorage.get('aldine.experimental.agentPresence') === '1'
@@ -976,7 +985,14 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     viewRef.current = view;
     reconfRef.current = { modeComp, spellComp, vimComp, diffComp, deps };
     restoreFind(view);
-    readOnlyRef.current = { comp: readOnlyComp, ydoc, on: readOnly };
+    readOnlyRef.current = { comp: readOnlyComp, ydoc, on: readOnly, resync() {
+      const change = toShared(view.state.doc.toString(), ytext.toString());
+      if (!change) return;
+      // The binding is off meanwhile: it would take this for typing.
+      view.dispatch({ effects: collabComp.reconfigure([]) });
+      view.dispatch({ changes: change, filter: false });
+      view.dispatch({ effects: collabComp.reconfigure(collab) });
+    } };
 
     // Undo steps from an earlier pane on this doc keep their selection under
     // that pane's binding, which this one cannot read: the caret is put
@@ -1229,6 +1245,8 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     const view = viewRef.current, ro = readOnlyRef.current;
     if (!view || !ro || ro.on === readOnly) return;
     ro.on = readOnly;
+    // Typed at another place than the screen shows, everything after would be too.
+    if (!readOnly) ro.resync();
     view.dispatch({ effects: ro.comp.reconfigure(readOnly ? readOnlyDoc(ro.ydoc) : []) });
   }, [readOnly]);
 

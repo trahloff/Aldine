@@ -115,6 +115,9 @@ eq((await json('GET', `/api/auth/guest?project=${P}`, sam)).guest, null, 'and no
 eq((await json('GET', `/api/projects/${P}`, owner)).share.links.find((l) => l.id === edit.id).joinedGuests, 1, 'the owner sees one guest came in');
 
 eq((await call('PUT', `/api/projects/${P}/file`, gus, { path: 'guest.tex', content: 'Hello from a guest' })).statusCode, 200, 'an edit guest changes files');
+eq((await call('POST', `/api/projects/${P}/file/rename`, gus, { from: 'guest.tex', to: 'visitor.tex' })).statusCode, 200, 'and renames them');
+eq(await json('GET', `/api/projects/${P}/file/moved?path=guest.tex`, gus), { known: true, now: 'visitor.tex', by: 'Gus Tester (guest)', mine: true }, 'a guest\'s tab can follow its file');
+eq((await call('GET', `/api/projects/${Q}/file/moved?path=guest.tex`, gus)).statusCode, (await call('GET', `/api/projects/${Q}/files`, gus)).statusCode, 'in their project only');
 const c = await json('POST', `/api/projects/${P}/comments`, gus, { file: 'main.tex', anchor: { from: 0, to: 4, quote: '\\doc' }, body: 'Nice', author: 'Olive' });
 eq(c.author, 'Gus Tester (guest)', 'a comment carries the guest\'s name, whatever the client claims');
 const committed = await json('POST', `/api/projects/${P}/commit`, gus, { branch: 'main', message: 'Guest work', author: 'Olive' });

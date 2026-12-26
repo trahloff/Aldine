@@ -26,6 +26,12 @@ const remove = async (r: APIRequestContext, id: string, path: string) => {
 const words = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `zq${from + i}`);
 const editor = (page: Page) => page.locator('.cm-content');
 const opened = (page: Page, path: string) => expect(editor(page)).toHaveAttribute('aria-label', `Text of ${path}`);
+/** The whole text the editor holds, also what is scrolled out of view. */
+const screenText = (page: Page) => page.evaluate(() => (document.querySelector('.cm-content') as unknown as { cmTile: { root: { view: { state: { doc: { toString(): string } } } } } }).cmTile.root.view.state.doc.toString());
+const revert = async (r: APIRequestContext, id: string, commit: string) => {
+  const res = await r.post(`/api/projects/${id}/revert`, { data: { branch: 'main', hashes: [commit] } });
+  expect(res.ok(), await res.text()).toBeTruthy();
+};
 const caretLine = (page: Page) => page.evaluate(() => document.getSelection()?.anchorNode?.parentElement?.closest('.cm-line')?.textContent ?? null);
 const top = (page: Page) => page.locator('.cm-scroller').evaluate((el) => el.scrollTop);
 
@@ -176,6 +182,127 @@ test('deleted while typing: the text stays, read-only, no key lands elsewhere, a
   } finally { await cleanup(request, id); }
 });
 
+for (const mode of ['source', 'visual'] as const) {
+  test(`undo and redo in a deleted file's text change nothing (${mode}): the screen is the file when it comes back`, async ({ page, request }) => {
+    const id = await createProject(request, 'Undo While Deleted');
+    try {
+      await page.addInitScript((m) => localStorage.setItem('aldine.editorMode', m), mode);
+      await open(page, request, id, 'a.tex');
+      await page.keyboard.type('one two three ');
+      const text = SECTION.replace('HERE', 'HERE one two three ');
+      await expectText(request, id, 'a.tex', text);
+      const commit = await remove(request, id, 'a.tex');
+      const banner = page.getByTestId('deleted-file-banner');
+      await expect(banner).toBeVisible();
+      for (const key of ['ControlOrMeta+z', 'ControlOrMeta+z', 'ControlOrMeta+Shift+z', 'ControlOrMeta+z']) await page.keyboard.press(key);
+      expect(await screenText(page)).toBe(text);
+      await expect(banner).not.toContainText('saved nowhere else');
+      const download = page.waitForEvent('download');
+      await page.getByTestId('deleted-file-download').click();
+      expect(fs.readFileSync(await (await download).path(), 'utf8')).toBe(text);
+
+      await revert(request, id, commit);
+      await expect(banner).toHaveCount(0);
+      // no text was typed, so nothing is said about it
+      await expect(page.locator('.toast', { hasText: 'is back' })).toHaveCount(0);
+      await editor(page).focus();
+      await page.keyboard.type('AGAIN ');
+      await expectText(request, id, 'a.tex', SECTION.replace('HERE', 'HERE one two three AGAIN '));
+      expect(await screenText(page)).toBe(await read(request, id, 'a.tex'));
+      await page.keyboard.press('ControlOrMeta+z');
+      await expect.poll(() => read(request, id, 'a.tex')).not.toContain('AGAIN');
+      expect(await screenText(page)).toBe(await read(request, id, 'a.tex'));
+    } finally { await cleanup(request, id); }
+  });
+}
+
+test('what was typed while the file was deleted is not added, and that is said once', async ({ page, request }) => {
+  const id = await createProject(request, 'Typed While Deleted');
+  try {
+    await open(page, request, id, 'a.tex');
+    await expectText(request, id, 'a.tex', SECTION.replace('HERE', 'HERE '));
+    const commit = await remove(request, id, 'a.tex');
+    await expect(page.getByTestId('deleted-file-banner')).toBeVisible();
+    await page.keyboard.type('nowhere ');
+    await revert(request, id, commit);
+    await expect(page.locator('.toast')).toContainText('a.tex is back. What you typed while it was deleted was not added.');
+    await expect(page.getByTestId('deleted-file-banner')).toHaveCount(0);
+    await expectText(request, id, 'a.tex', SECTION.replace('HERE', 'HERE '));
+  } finally { await cleanup(request, id); }
+});
+
+test('the name of a deleted file given to a new one: the deleted text stays until the new file is opened, and nothing is mixed', async ({ page, request }) => {
+  const id = await createProject(request, 'Name Used Again');
+  try {
+    await open(page, request, id, 'a.tex');
+    await page.keyboard.type('mine ');
+    const text = SECTION.replace('HERE', 'HERE mine ');
+    await expectText(request, id, 'a.tex', text);
+    await remove(request, id, 'a.tex');
+    const banner = page.getByTestId('deleted-file-banner');
+    await expect(banner).toBeVisible();
+    await put(request, id, 'a.tex', 'A new file.\n');
+    await expect(banner).toContainText('Dovran deleted a.tex. There is a new file with this name now.');
+    await page.keyboard.type('nowhere ');
+    expect(await screenText(page)).toBe(text);
+    expect(await read(request, id, 'a.tex')).toBe('A new file.\n');
+    await page.getByTestId('deleted-file-open-new').click();
+    await expect(banner).toHaveCount(0);
+    await expect(editor(page)).toHaveText(/^A new file\./);
+    await expect(editor(page)).toBeFocused();
+    await page.keyboard.type('NEW ');
+    await expectText(request, id, 'a.tex', 'NEW A new file.\n');
+    await expect(page.getByTestId('app-dialog')).toHaveCount(0);
+  } finally { await cleanup(request, id); }
+});
+
+test('deleted while offline and its name used again: the unsent edits stay with the old text and are offered', async ({ page, request }) => {
+  const id = await createProject(request, 'Name Used Again Offline');
+  try {
+    const net = await link(page);
+    await open(page, request, id, 'a.tex');
+    await net.cut();
+    await page.keyboard.type('OFFLINE ');
+    await remove(request, id, 'a.tex');
+    await put(request, id, 'a.tex', 'A new file.\n');
+    net.restore();
+    const banner = page.getByTestId('deleted-file-banner');
+    await expect(banner).toContainText('There is a new file with this name now.', { timeout: 40_000 });
+    await expect(banner).toContainText('It has edits that are saved nowhere else.');
+    await page.getByTestId('deleted-file-open-new').click();
+    const dialog = page.getByTestId('app-dialog');
+    await expect(dialog).toBeVisible({ timeout: 40_000 });
+    const about = await dialog.getAttribute('aria-describedby');
+    await expect(page.locator(`[id="${about}"]`)).toContainText('Your version is only in this tab.');
+    const download = page.waitForEvent('download');
+    await page.getByTestId('dialog-confirm').click();
+    expect(fs.readFileSync(await (await download).path(), 'utf8')).toContain('HERE OFFLINE ');
+    await expect(page.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true');
+    await expect(editor(page)).toBeFocused();
+    await page.keyboard.type('NEW ');
+    await expectText(request, id, 'a.tex', 'NEW A new file.\n');
+  } finally { await cleanup(request, id); }
+});
+
+test('no answer about where the file went: the new list shows, the text stays, and it is followed once there is one', async ({ page, request }) => {
+  const id = await createProject(request, 'No Answer');
+  try {
+    let down = true;
+    await page.route(/\/file\/moved\?/, (route) => (down ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"no"}' }) : route.continue()));
+    await open(page, request, id, 'a.tex');
+    await rename(request, id, 'a.tex', 'b.tex');
+    await expect(page.getByTestId('file-b.tex')).toBeVisible();
+    await expect(page.getByTestId('deleted-file-banner')).toContainText('a.tex is no longer on main');
+    await expect(page.locator('.toast', { hasText: 'Could not refresh' })).toHaveCount(0);
+    down = false;
+    await opened(page, 'b.tex');
+    await expect(page.getByTestId('deleted-file-banner')).toHaveCount(0);
+    await editor(page).focus();
+    await page.keyboard.type('AFTER ');
+    await expectText(request, id, 'b.tex', SECTION.replace('HERE', 'HERE AFTER '));
+  } finally { await cleanup(request, id); }
+});
+
 test('deleted while offline: leaving the text offers the edits, and a space or Enter answers nothing', async ({ page, request }) => {
   const id = await createProject(request, 'Deleted Offline');
   try {
@@ -206,6 +333,7 @@ test('deleted while offline: leaving the text offers the edits, and a space or E
     expect(fs.readFileSync(await (await download).path(), 'utf8')).toContain('HERE OFFLINE ');
     await expect(dialog).toHaveCount(0);
     await expect(page.getByRole('tab', { name: /a\.tex/ })).toHaveCount(0);
+    await expect(editor(page)).toBeFocused();
   } finally { await cleanup(request, id); }
 });
 
@@ -224,6 +352,8 @@ test('a rename undone in History is a deletion for whoever has the new name open
     await expect(page.getByTestId('deleted-file-banner')).toContainText('b.tex is no longer on main: it was deleted or renamed.');
     await expectText(request, id, 'a.tex', SECTION);
     await page.getByTestId('deleted-file-close').click();
+    await opened(page, 'main.tex');
+    await expect(editor(page)).toBeFocused();
     await page.getByTestId('file-a.tex').click();
     await expect(page.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true');
     await expectText(request, id, 'a.tex', SECTION);

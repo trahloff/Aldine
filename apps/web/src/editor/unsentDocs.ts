@@ -35,8 +35,9 @@ export function download(name: string, text: string) {
  * in the tab. A file the server lists but does not open is tried on and on;
  * `stuck` holds then too, and `ask()` offers its text. `paused`: signed out, so nothing is asked. `otherAccount`: whether
  * someone else is signed in by now (null: unknown); they get to see none of it.
+ * `answered`: after the person answered an offer that came up by itself.
  */
-export function useUnsentDocs(id: string, paused: boolean, otherAccount: () => Promise<boolean | null>): { stuck: boolean; ask(): void; retry(): void; giveUp(why: string, of?: (name: string) => boolean): Promise<boolean> } {
+export function useUnsentDocs(id: string, paused: boolean, otherAccount: () => Promise<boolean | null>, answered: () => void): { stuck: boolean; ask(): void; retry(): void; giveUp(why: string, of?: (name: string) => boolean): Promise<boolean> } {
   const dialogs = useDialogs();
   const [stuck, setStuck] = useState(false);
   /** Asked about and left for later. */
@@ -46,6 +47,8 @@ export function useUnsentDocs(id: string, paused: boolean, otherAccount: () => P
   const isSilent = (d: WaitingDoc) => (unanswered.current.get(d.ytext) ?? 0) + d.failed >= SILENT_AFTER;
   const tickRef = useRef(() => {});
   const givingUp = useRef<Promise<boolean> | null>(null);
+  const answeredRef = useRef(answered);
+  answeredRef.current = answered;
 
   /** Offers one file's text; whether the person took or discarded it. `tried`:
    *  the server may still take it, so a download is a copy and gives nothing up. */
@@ -131,6 +134,7 @@ export function useUnsentDocs(id: string, paused: boolean, otherAccount: () => P
         if (dialogIsOpen()) return true;
         await offer(d.name, d.ytext, why);
         if (!live || givingUp.current) return true;
+        answeredRef.current();
         lists.clear(); // the answer may have taken minutes
       }
       setStuck(someLater());

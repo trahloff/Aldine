@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useId, useRef, useState } from 'react';
 import Modal from './Modal';
 
 export interface ConfirmOptions {
@@ -63,6 +63,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState<Open | null>(null);
   const [text, setText] = useState('');
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const bodyId = useId();
   /** Shows `next` (null: nothing). The dialog on screen, if any, is answered
    *  as by Escape: its caller would otherwise wait for ever. */
   const show = useCallback((next: Open | null) => {
@@ -89,10 +90,10 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
     <Ctx.Provider value={api.current}>
       {children}
       {open && (
-        <Modal onClose={cancel} label={open.o.title} size="s" className={open.kind === 'prompt' ? 'modal--field' : undefined} testId="app-dialog" initialFocus={open.kind !== 'confirm' ? 'first' : open.o.unasked ? 'panel' : open.o.danger ? 'first' : confirmRef}>
+        <Modal onClose={cancel} label={open.o.title} describedBy={open.o.body ? bodyId : undefined} size="s" className={open.kind === 'prompt' ? 'modal--field' : undefined} testId="app-dialog" initialFocus={open.kind !== 'confirm' ? 'first' : open.o.unasked ? 'panel' : open.o.danger ? 'first' : confirmRef}>
           <form onSubmit={(e) => { e.preventDefault(); accept(); }}>
             <h2 data-testid="dialog-title">{open.o.title}</h2>
-            {open.o.body && <p className="modal__sub" data-testid="dialog-message">{open.o.body}</p>}
+            {open.o.body && <p className="modal__sub" id={bodyId} data-testid="dialog-message">{open.o.body}</p>}
             {open.kind === 'prompt' && (
               <input
                 className="input"

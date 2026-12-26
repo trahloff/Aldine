@@ -9,8 +9,9 @@ export async function whereIs(id: string, branch: string, path: string, ydoc?: Y
     const r = await api.fileMoved(id, branch, path, ydoc ? someClients(ydoc) : []);
     return { ...r, now: typeof r.now === 'string' ? r.now : null };
   } catch (err) {
-    // An older server does not know the question.
-    if (err instanceof ApiError && err.status === 404) return { known: false, now: null };
+    // An older server does not know the question, and refuses a guest what it
+    // does not know. Whether the project is still open to them, the file list says.
+    if (err instanceof ApiError && (err.status === 404 || err.status === 403)) return { known: false, now: null };
     throw err;
   }
 }

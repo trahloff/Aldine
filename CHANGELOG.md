@@ -180,16 +180,26 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - When someone renames or moves the file you are typing in, or its folder, your
   tab goes on in the renamed file. The cursor, the scroll position and Undo stay,
   every word arrives once, and a short notice says who renamed it to what. The
-  same goes for files open in other tabs and for a tab that was offline
-  meanwhile. Before, `main.tex` opened instead, what you typed next went
+  same goes for a tab that was offline meanwhile. Files open in the tabs behind
+  it follow as well; their Undo starts afresh. Before, `main.tex` opened instead, what you typed next went
   nowhere, and the message said that the file had been removed.
 - When someone deletes the file you are in, its text stays on screen, read-only,
   with a line that says who deleted it, and buttons to download it, to open
   History, where the deletion can be undone, and to close it. If the file comes back, you
-  go on typing in it. After a pull, a file that is gone is shown the same way,
+  go on typing in it; what you typed meanwhile was not added, and a notice says
+  so. If its name is given to a new file, the deleted text stays, with a button
+  that opens the new file. After a pull, a file that is gone is shown the same way,
   as "deleted or renamed": the server cannot tell which.
 - Undoing a deletion brings back the words a co-author typed while the file was
   being deleted. They were taken out of every open tab.
+- A file that is renamed or deleted while the server's disk is full, right after
+  its last tab closed, no longer loses the latest edits to it: the rename is
+  refused until there is room, and a deletion says that it cannot be undone.
+- Undo and Redo do nothing in a file you cannot edit. They changed the text
+  behind the screen, so that later edits landed in the wrong place.
+- A double-click in the PDF on text from a file that was renamed since opens it
+  under its new name. For text from a file that is gone, or from outside the
+  project, it says so; it jumped to that line of the file that was open.
 - The question whether to download edits that could not be saved no longer has
   a button in focus when it opens: a space or Enter meant for the text answered
   it. Press Tab to reach its buttons.

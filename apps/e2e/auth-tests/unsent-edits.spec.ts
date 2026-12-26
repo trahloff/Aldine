@@ -198,3 +198,29 @@ test('a rename and a deletion say who did it, and the edits go with the file', a
     await expect(p.locator('.cm-content')).toContainText('BEN-OFFLINE');
   } finally { await s.done(); }
 });
+
+for (const [role, ip] of [['view', 123], ['review', 125]] as const) test(`undo does nothing once someone's role became ${role} while the file is open`, async ({ browser }) => {
+  const s = await benWaiting(browser, ip, false);
+  const p = s.ben.page;
+  const setRole = async (r: string) => expect((await s.ada.page.request.put(`/api/projects/${s.id}/collaborators/${encodeURIComponent(s.ben.email)}`, { data: { role: r } })).ok()).toBeTruthy();
+  const shown = () => p.locator('.cm-content .cm-line').first().textContent();
+  try {
+    await s.online();
+    await expect.poll(s.main, { timeout: 40_000 }).toBe('BEN-OFFLINE First line.\n');
+    await expect(p.getByTestId('sync-status')).toHaveAttribute('data-state', 'saved');
+    await setRole(role);
+    await expect(p.locator('.cm-content')).toHaveAttribute('aria-readonly', 'true', { timeout: 40_000 });
+    await p.locator('.cm-content').click();
+    await p.keyboard.press('ControlOrMeta+z');
+    await p.keyboard.press('ControlOrMeta+Shift+z');
+    await p.keyboard.press('ControlOrMeta+z');
+    expect(await shown()).toBe('BEN-OFFLINE First line.');
+    await setRole('edit');
+    await expect(p.locator('.cm-content')).not.toHaveAttribute('aria-readonly', 'true', { timeout: 40_000 });
+    await p.locator('.cm-content').click();
+    await p.keyboard.press('ControlOrMeta+Home');
+    await p.keyboard.type('BACK ');
+    await expect.poll(s.main, { timeout: 40_000 }).toBe('BACK BEN-OFFLINE First line.\n');
+    expect(await shown()).toBe('BACK BEN-OFFLINE First line.');
+  } finally { await s.done(); }
+});

@@ -1,4 +1,5 @@
 import { EditorState, type Extension } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
 import type * as Y from 'yjs';
 
 /** One gate per doc: a doc kept across file switches gets a new editor, and
@@ -31,5 +32,24 @@ export function readOnlyDoc(ydoc: Y.Doc): Extension {
   return [
     EditorState.readOnly.of(true),
     EditorState.changeFilter.of(() => gate.remote),
+    // the browser's own Undo, from its menu or a phone's keyboard
+    EditorView.domEventHandlers({
+      beforeinput(e) {
+        if (e.inputType !== 'historyUndo' && e.inputType !== 'historyRedo') return false;
+        e.preventDefault();
+        return true;
+      },
+    }),
   ];
+}
+
+/** The change that makes `shown` the shared text; null when it is. Line ends as the editor has them. */
+export function toShared(shown: string, shared: string): { from: number; to: number; insert: string } | null {
+  const text = shared.replace(/\r\n?/g, '\n');
+  if (shown === text) return null;
+  let from = 0;
+  while (from < shown.length && from < text.length && shown[from] === text[from]) from++;
+  let end = 0;
+  while (end < shown.length - from && end < text.length - from && shown[shown.length - 1 - end] === text[text.length - 1 - end]) end++;
+  return { from, to: shown.length - end, insert: text.slice(from, text.length - end) };
 }
