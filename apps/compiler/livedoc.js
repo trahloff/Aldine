@@ -2,7 +2,7 @@
  * The helper process of one live document (live.js starts it): drives the
  * engine and takes the changed pages out of what it writes.
  *
- * The engine is the ordinary pdfTeX with live.c loaded into it, which leaves
+ * The engine is the ordinary pdfTeX, LuaTeX or XeTeX with live.c loaded into it, which leaves
  * sleeping copies of itself behind while it typesets. An edit wakes the last
  * copy that has not read the changed line yet, so only the text from there to
  * the end of the page is typeset again. Everything after that page follows
@@ -20,6 +20,7 @@ const crypto = require('crypto');
 const { spawn } = require('child_process');
 const sandbox = require('./sandbox');
 const { TooLarge, Part, Fonts, single } = require('./livepdf');
+const { Xdv, Maker, cut } = require('./livexdv');
 
 const LIB = process.env.LIVE_PAGES_LIB;
 /** Sleeping copies per document. Each is a process: the container has 256 for everything (docker-compose.yml). */
@@ -38,6 +39,41 @@ const AHEAD_PAGES = 60;
 const PASS_LIMIT_MS = 180_000;
 /** Typesetting past the edited page, in all, without one run that came to the document's end. */
 const UNENDED_LIMIT_MS = 600_000;
+/** PDF pages kept for XeLaTeX, whose pages a program of their own makes: so many, and so much. */
+const MADE_KEPT = 64;
+const MADE_MAX = 48 * 1024 * 1024;
+/**
+ * What is particular to an engine. `first` goes before the document: one page
+ * per object, readable while the run goes on, and pictures kept compressed.
+ */
+const ENGINES = {
+  pdflatex: {
+    out: 'pdf',
+    // The fonts of included PDF files with them instead of at the end. Asking for a font's object reads
+    // the font map (0.2 s) before the first copy instead of at the first page.
+    first: `\\pdfcompresslevel=1\\pdfobjcompresslevel=0\\pdfinclusioncopyfonts=1\\begingroup\\font\\a=cmr10 \\edef\\a{\\pdffontobjnum\\a}\\endgroup `,
+  },
+  lualatex: {
+    out: 'pdf',
+    // Two copies share the memory neither has touched, and collecting garbage touches all of Lua's: it is
+    // done once here and then when there is six times as much. The fonts tell live.c what they are (FONT there).
+    first: String.raw`\pdfvariable compresslevel=1 \pdfvariable objcompresslevel=0 \directlua{
+      collectgarbage("collect") collectgarbage("setpause", 600)
+      local name = luatexbase.callback_descriptions("define_font")[1]
+      if name then
+        local define = luatexbase.remove_from_callback("define_font", name)
+        luatexbase.add_to_callback("define_font", function(font, size, ...)
+          io.open("/aldine-live-font/" .. font .. "@" .. size)
+          return define(font, size, ...)
+        end, name)
+      end
+    }`,
+    env: { GLIBC_TUNABLES: 'glibc.malloc.hugetlb=1' }, // the kernel copies a process of 600 MB page table by page table: 0.4 ms with huge pages, 10 without
+    // What several copies share is counted in part for each, or a third of the memory would not show.
+    memory: 'Pss_Anon', share: 3,
+  },
+  xelatex: { out: 'xdv', args: ['-no-pdf'], first: '' },
+};
 const OUT_SUBDIR = '.aldine-out';
 /** What the engine reads back from its last run; anything larger is no reference file. */
 const AUX_MAX = 32 * 1024 * 1024;
@@ -71,7 +107,7 @@ function auxFiles(outAbs, base) {
       const at = path.join(rel, e.name);
       if (e.name.startsWith('.') || (rel === '' && e.name === 'fmt')) continue;
       if (e.isDirectory()) { walk(at); continue; }
-      if (!e.isFile() || at === `${base}.pdf` || /\.(log|fls|fdb_latexmk|synctex\.gz|synctex\(busy\)|blg|ilg|glg)$/.test(e.name)) continue;
+      if (!e.isFile() || at === `${base}.pdf` || at === `${base}.xdv` || /\.(log|fls|fdb_latexmk|synctex\.gz|synctex\(busy\)|blg|ilg|glg)$/.test(e.name)) continue;
       const { size } = fs.statSync(path.join(outAbs, at));
       if (size > AUX_MAX) continue;
       out.push(at);
@@ -100,7 +136,8 @@ class Engine {
     this.next = null;
     this.dir = fs.mkdtempSync(path.join(session.dir, 'e'));
     this.out = path.join(this.dir, 'out');
-    for (const d of ['out', 'text', 'r.0', 'tmp', 'home']) fs.mkdirSync(path.join(this.dir, d));
+    sandbox.fillHome(this.dir);
+    for (const d of ['out', 'text', 'r.0']) fs.mkdirSync(path.join(this.dir, d));
     this.aux = new Map();
     for (const f of auxFiles(session.outAbs, session.base)) {
       const b = fs.readFileSync(path.join(session.outAbs, f));
@@ -126,13 +163,11 @@ class Engine {
     const id = String(this.seq++);
     fs.mkdirSync(path.join(this.dir, `r.${id}`), { recursive: true });
     this.newRun(id, 0, null);
-    // One page per object, readable while the run goes on, pictures kept compressed, and the fonts of
-    // included PDF files with them instead of at the end.
-    // Asking for a font's object reads the font map (0.2 s) before the first copy instead of at the first page.
-    const first = `\\pdfcompresslevel=1\\pdfobjcompresslevel=0\\pdfinclusioncopyfonts=1\\begingroup\\font\\a=cmr10 \\edef\\a{\\pdffontobjnum\\a}\\endgroup \\input ${JSON.stringify(path.basename(s.rootFile))}`;
-    const args = [`LD_PRELOAD=${LIB}`, 'pdflatex', '-interaction=nonstopmode', '-file-line-error', '-synctex=0', `-output-directory=${this.out}`, `-jobname=${s.base}`, first];
+    const engine = ENGINES[s.engineName];
+    const first = `${engine.first}\\input ${JSON.stringify(path.basename(s.rootFile))}`;
+    const args = [`LD_PRELOAD=${LIB}`, s.engineName, '-interaction=nonstopmode', '-file-line-error', '-synctex=0', ...(engine.args ?? []), `-output-directory=${this.out}`, `-jobname=${s.base}`, first];
     const env = {
-      ...process.env, ...sandbox.runEnv(this.dir), max_print_line: '10000',
+      ...process.env, ...sandbox.runEnv(this.dir), ...engine.env, ...this.texmfVar(), max_print_line: '10000',
       ALDINE_LIVE_DIR: this.dir, ALDINE_LIVE_OUT: this.out, ALDINE_LIVE_SRC: path.join(s.absDir, s.rootDir), ALDINE_LIVE_PROJECT: s.absDir, ALDINE_LIVE_RUN: id, ALDINE_LIVE_EVERY: String(EVERY_MS),
     };
     delete env.SOURCE_DATE_EPOCH;
@@ -175,6 +210,15 @@ class Engine {
     if (run) run.since = 0;
   }
 
+  /** LuaLaTeX's font cache: a copy of the one the full typesets keep with the project. */
+  texmfVar() {
+    if (this.s.engineName === 'pdflatex') return {};
+    const to = path.join(this.dir, 'var');
+    const from = fs.readdirSync(this.s.outAbs, { withFileTypes: true }).find((e) => e.isDirectory() && e.name.startsWith('.texmf-var-'));
+    if (from && !fs.existsSync(to)) fs.cpSync(path.join(this.s.outAbs, from.name), to, { recursive: true });
+    return from ? { TEXMFVAR: to } : {};
+  }
+
   guard(fn) {
     if (this.ended) return;
     try { fn(); } catch (err) {
@@ -206,9 +250,11 @@ class Engine {
     fs.rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }, () => {});
   }
 
+  part(file, from, parent) { return new Part(file, from, parent); }
+
   newRun(id, from, parent, extra = {}) {
-    const file = path.join(this.dir, `r.${id}`, flat(`${this.s.base}.pdf`));
-    const run = { id, pid: 0, ships: 0, start: 0, done: false, held: false, dead: false, loaded: [], part: new Part(file, from, parent), log: path.join(this.dir, `r.${id}`, flat(`${this.s.base}.log`)), logFrom: 0, rev: this.s.rev, asked: performance.now(), first: true, got: 0, ...extra };
+    const file = path.join(this.dir, `r.${id}`, flat(`${this.s.base}.${ENGINES[this.s.engineName].out}`));
+    const run = { id, pid: 0, ships: 0, start: 0, done: false, held: false, dead: false, loaded: [], part: this.part(file, from, parent), log: path.join(this.dir, `r.${id}`, flat(`${this.s.base}.log`)), logFrom: 0, rev: this.s.rev, asked: performance.now(), first: true, got: 0, ...extra };
     this.runs.set(id, run);
     if (!extra.warm) this.cur = run;
     return run;
@@ -274,7 +320,7 @@ class Engine {
       const pid = Number(a[3]);
       if (run.dead) { this.signal(pid, 'SIGKILL'); return undefined; }
       return this.onPart(run, Number(a[2]), pid, Number(a[4]), Number(a[5]));
-    } else if (a[0] === 'page') return this.onPage(run, Number(a[2]));
+    } else if (a[0] === 'page') return this.onPage(run, Number(a[2]), Number(a[3]), Number(a[4]));
     else if (a[0] === 'hold') {
       if (run.dead) return undefined;
       const seen = this.ahead(run, Number(a[2]));
@@ -416,13 +462,8 @@ class Engine {
     part.begin(from);
     part.scan();
     const obj = part.pageList()[page - 1];
-    const fresh = this.errorsIn(run, [path.join(folder, `l.${page}`), logFrom]).filter((m) => !this.known.has(m));
-    // An error belongs to the page that was being made when it came.
-    const counts = (run.counts ??= new Map());
-    counts.set(page, fresh.length);
-    for (const [p, n] of counts) if (p < page) fresh.splice(0, Math.min(fresh.length, n - (counts.get(p - 1) ?? 0)));
     const made = obj ? single(part, obj, this.fonts, this.tail, run.loaded, false) : { missing: ['page'] };
-    const meta = { page, errors: fresh.length, ...(fresh.length ? { message: fresh[0] } : {}), hash: made.hash };
+    const meta = { ...this.meta(run, page, logFrom), hash: made.hash };
     if (made.pdf || made.large) {
       this.signal(pid, 'SIGKILL');
       part.close();
@@ -435,6 +476,16 @@ class Engine {
     (run.waiting ??= []).push(pid);
     (run.parts ??= new Map()).set(page, { part, meta });
     this.tell(`${run.id}.p${page}`, pid, 'g');
+  }
+
+  /** What to say with a page: its number and its errors. */
+  meta(run, page, logFrom) {
+    const fresh = this.errorsIn(run, [path.join(this.dir, `r.${run.id}`, `l.${page}`), logFrom]).filter((m) => !this.known.has(m));
+    // An error belongs to the page that was being made when it came.
+    const counts = (run.counts ??= new Map());
+    counts.set(page, fresh.length);
+    for (const [p, n] of counts) if (p < page) fresh.splice(0, Math.min(fresh.length, n - (counts.get(p - 1) ?? 0)));
+    return { page, errors: fresh.length, ...(fresh.length ? { message: fresh[0] } : {}) };
   }
 
   onPage(run, page) {
@@ -517,6 +568,13 @@ class Engine {
     this.ready();
   }
 
+  /** Take the fonts out of a finished document. */
+  learn(run) {
+    const heads = [];
+    for (let p = run.part, before = Infinity; p; before = Math.min(before, p.from), p = p.parent) for (const o of p.objects.values()) if (o.end <= before && /\/Font\s*<</.test(o.head)) heads.push(o.head);
+    this.fonts.learn((n) => run.part.find(n), heads, run.loaded);
+  }
+
   onEnd(run) {
     this.stopped(run);
     if (!run.dead && !run.warm) this.unended = 0;
@@ -524,9 +582,7 @@ class Engine {
     if (!run.dead) this.calm = true;
     if (run.dead || run.warm) return;
     run.part.scan();
-    const heads = [];
-    for (let p = run.part, before = Infinity; p; before = Math.min(before, p.from), p = p.parent) for (const o of p.objects.values()) if (o.end <= before && /\/Font\s*<</.test(o.head)) heads.push(o.head);
-    this.fonts.learn((n) => run.part.find(n), heads, run.loaded);
+    this.learn(run);
     this.tail = run.part;
     this.known = new Set(this.errorsIn(run, ['', 0]).concat(run.part.parent ? [...this.known] : []));
     for (const [n, b] of this.broken) if (n > run.start && b.run !== run.id) this.broken.delete(n); // typeset anew since
@@ -540,13 +596,16 @@ class Engine {
 
   /** Halve the copies when they hold more than their share of memory. */
   measure() {
+    const { memory = 'Private_Dirty', share = 1 } = ENGINES[this.s.engineName];
+    const mb = share * MAX_MB;
+    const field = new RegExp(`^${memory}:\\s+(\\d+)`, 'm');
     let kb = 0;
     for (const c of [...this.chain, ...(this.cur?.pid ? [this.cur] : [])]) {
-      try { kb += Number(/^Private_Dirty:\s+(\d+)/m.exec(fs.readFileSync(`/proc/${c.pid}/smaps_rollup`, 'utf8'))?.[1] ?? 0); } catch { /* ended */ }
+      try { kb += Number(field.exec(fs.readFileSync(`/proc/${c.pid}/smaps_rollup`, 'utf8'))?.[1] ?? 0); } catch { /* ended */ }
     }
     this.mb = Math.round(kb / 1024);
-    if (this.mb > MAX_MB && this.chain.length > 8) { this.copies = Math.max(8, Math.floor((this.chain.length * MAX_MB) / this.mb)); this.thin(); }
-    else if (this.mb > 2 * MAX_MB) this.fail('This document needs too much memory for live pages.');
+    if (this.mb > mb && this.chain.length > 8) { this.copies = Math.max(8, Math.floor((this.chain.length * mb) / this.mb)); this.thin(); }
+    else if (this.mb > 2 * mb) this.fail('This document needs too much memory for live pages.');
   }
 
   /** Another engine starts beside this one: make room. */
@@ -576,10 +635,90 @@ class Engine {
   }
 }
 
+/** XeTeX writes no PDF: a copy of xdvipdfmx makes one of each page that is asked for. */
+class XeEngine extends Engine {
+  part(file, from, parent) { return new Xdv(file, from, parent); }
+
+  start() {
+    this.pdfs ??= new Map(); // hash -> PDF, or null for a page that failed or is too large
+    this.pdfBytes ??= 0;
+    this.making ??= new Map(); // hash -> who waits for it, each once
+    this.redraw ??= () => { if (this.s.engine === this) this.s.refresh(); };
+    if (!this.maker) {
+      const args = [`LD_PRELOAD=${LIB}`, 'xdvipdfmx', '-q', '-z', '1', '-o', path.join(this.dir, 'page.pdf'), path.join(this.dir, 'page.xdv')];
+      const env = { ...process.env, ...sandbox.runEnv(this.dir), ALDINE_LIVE_DIR: this.dir, ALDINE_LIVE_SERVE: 'page.xdv' };
+      const child = spawn(...sandbox.command('env', args, { read: [this.s.absDir, LIB], write: [this.dir] }), { cwd: path.join(this.s.absDir, this.s.rootDir), detached: true, stdio: ['ignore', 'ignore', 'ignore', 'pipe'], env });
+      this.s.tell({ group: child.pid });
+      child.on('close', () => this.fail('The pages could not be turned into PDF.'));
+      this.maker = new Maker(this.dir, child);
+    }
+    super.start();
+  }
+
+  stop() {
+    if (this.maker && !this.ended) { this.maker.stop(); this.s.tell({ gone: this.maker.child.pid }); }
+    super.stop();
+  }
+
+  learn() {} // the fonts are found where the XDV says they are
+
+  /** A finisher has ended the document after `page`; no fonts to wait for. */
+  onPage(run, page, from, logFrom) {
+    if (!run.dead) {
+      const part = this.part(path.join(this.dir, `r.${run.id}`, `p.${page}`), from, run.part);
+      run.part.scan();
+      part.begin(from);
+      part.scan();
+      const at = part.pageList()[page - 1];
+      const meta = this.meta(run, page, logFrom);
+      part.close();
+      if (at) this.make(cut(at), (hash, pdf) => {
+        if (run.dead) return;
+        if (pdf) this.deliver(run, { ...meta, hash }, pdf);
+        else this.ready();
+      }, true);
+    }
+    for (const k of ['p', 'l']) fs.rm(path.join(this.dir, `r.${run.id}`, `${k}.${page}`), () => {});
+  }
+
+  /** `done` with the PDF of a page: at once when it was made before. The page of an edit goes `first`. */
+  make({ xdv, hash }, done, first = false) {
+    if (this.pdfs.has(hash)) { done(hash, this.pdfs.get(hash)); return; }
+    const wait = this.making.get(hash);
+    if (wait) { wait.add(done); return; }
+    this.making.set(hash, new Set([done]));
+    this.maker.make(xdv, (pdf) => this.guard(() => {
+      const all = this.making.get(hash);
+      this.making.delete(hash);
+      this.pdfs.set(hash, pdf);
+      this.pdfBytes += pdf?.length ?? 0;
+      for (const [k, p] of this.pdfs) {
+        if (k === hash || (this.pdfs.size <= MADE_KEPT && this.pdfBytes <= MADE_MAX)) break;
+        this.pdfs.delete(k);
+        this.pdfBytes -= p?.length ?? 0;
+      }
+      for (const f of all) f(hash, pdf);
+    }), first);
+  }
+
+  page(n) {
+    const run = this.cur;
+    if (!run || run.dead || !this.tail) return null;
+    if (!run.done) { if (!run.pid && run.part.parent) return null; run.part.scan(); }
+    const at = run.part.pageList()[n - 1];
+    if (!at) return null;
+    const one = cut(at);
+    if (this.pdfs.has(one.hash)) return { hash: one.hash, pdf: this.pdfs.get(one.hash) };
+    this.make(one, this.redraw);
+    return null;
+  }
+}
+
 const round = (x) => Math.round(x * 10) / 10;
 
 class Session {
-  constructor({ absDir, rootFile, rev, look, dir }, res, tell) {
+  constructor({ absDir, rootFile, engine = 'pdflatex', rev, look, dir }, res, tell) {
+    this.engineName = engine;
     this.dir = dir;
     this.tell = tell;
     this.absDir = absDir;
@@ -595,7 +734,7 @@ class Session {
     this.ended = false;
     this.beat = setInterval(() => this.send({ type: 'idle' }), 20_000);
     this.send({ type: 'state', state: 'starting' });
-    this.engine = new Engine(this);
+    this.engine = new (ENGINES[this.engineName].out === 'xdv' ? XeEngine : Engine)(this);
     this.coming = null;
   }
 
@@ -688,7 +827,7 @@ class Session {
     if (this.ended || !this.engine.files || !this.engine.stale()) return;
     this.coming?.stop();
     this.engine.shrink();
-    this.coming = new Engine(this);
+    this.coming = new (ENGINES[this.engineName].out === 'xdv' ? XeEngine : Engine)(this);
   }
 }
 

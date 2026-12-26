@@ -1,8 +1,9 @@
 /**
- * Live pages (apps/compiler/live.js, live.c) against a real pdfTeX: after an
+ * Live pages (apps/compiler/live.js, live.c) against real engines: after an
  * edit the compiler streams the changed page alone, and it is the page an
  * ordinary pass over the edited text makes. Skipped without TeX Live, a C
- * compiler for live.c, or pdftotext.
+ * compiler for live.c, or pdftotext; LuaLaTeX and XeLaTeX each run where they
+ * are installed.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -38,13 +39,14 @@ await new Promise((resolve, reject) => {
   child.on('exit', (code) => reject(new Error(`compiler exited early: ${code}`)));
   setTimeout(() => reject(new Error('compiler did not start')), 30_000);
 });
-const post = (route, body, signal) => fetch(`http://127.0.0.1:${port}${route}`, { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectDir: 'projects/p', rootFile: 'main.tex', ...body }) });
+const post = (route, body, signal) => fetch(`http://127.0.0.1:${port}${route}`, { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectDir: `projects/${project}`, rootFile: 'main.tex', ...body }) });
 
-const dir = path.join(dataDir, 'projects', 'p');
+let project = 'p', engine = 'pdflatex';
+let dir = path.join(dataDir, 'projects', project);
 fs.mkdirSync(path.join(dir, 'parts'), { recursive: true });
 const words = 'some plain words that fill the line and go on for a while until it is long enough. ';
 const chapter = (name, n) => `\\section{${name}}\n${Array.from({ length: n }, (_, i) => `Paragraph ${i} of ${name}. ${words.repeat(5)}\n\n`).join('')}`;
-const texts = {
+let texts = {
   'main.tex': `\\documentclass{article}\n\\usepackage{hyperref}\n\\begin{document}\nThe opening line.\n\n${chapter('Alpha', 60)}\\input{parts/two}\n${chapter('Gamma', 60)}\nThe end.\n\n\\end{document}\n`,
   'parts/two.tex': chapter('Beta', 60),
 };
@@ -65,12 +67,12 @@ function ordinary() {
   fs.cpSync(dir, at, { recursive: true });
   for (const [f, t] of Object.entries(texts)) fs.writeFileSync(path.join(at, f), t);
   for (const f of fs.readdirSync(path.join(at, '.aldine-out'))) if (/\.(aux|toc|out)$/.test(f)) fs.copyFileSync(path.join(at, '.aldine-out', f), path.join(at, f));
-  spawnSync('pdflatex', ['-interaction=nonstopmode', 'main.tex'], { cwd: at });
+  spawnSync(engine, ['-interaction=nonstopmode', 'main.tex'], { cwd: at });
   return spawnSync('pdftotext', ['-layout', 'main.pdf', '-'], { cwd: at, encoding: 'utf8' }).stdout.split('\f').map((p) => p.trimEnd());
 }
 
 let rev = 0;
-const given = {};
+let given = {};
 /** Send a text; the frames up to the end of its run. */
 async function edit(file, change) {
   texts[file] = change(texts[file]);
@@ -85,6 +87,26 @@ async function edit(file, change) {
   return frames.slice(from).filter((f) => f.type === 'page');
 }
 
+async function listen(res) {
+  let b = Buffer.alloc(0);
+  try {
+    for await (const c of res.body) {
+      b = Buffer.concat([b, c]);
+      for (;;) {
+        if (b.length < 4) break;
+        const h = b.readUInt32BE(0);
+        if (b.length < 8 + h) break;
+        const n = b.readUInt32BE(4 + h);
+        if (b.length < 8 + h + n) break;
+        const f = { ...JSON.parse(b.subarray(4, 4 + h)), pdf: Buffer.from(b.subarray(8 + h, 8 + h + n)) };
+        b = b.subarray(8 + h + n);
+        frames.push(f);
+        waiting = waiting.filter((w) => !w(f));
+      }
+    }
+  } catch { /* closed below */ }
+}
+
 const stop = new AbortController();
 try {
   const health = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
@@ -94,25 +116,7 @@ try {
   const before = fs.readFileSync(path.join(dir, '.aldine-out', 'main.pdf'));
 
   const res = await post('/live/open', { engine: 'pdf', rev: 0, look: { pages: [1, 2] } }, stop.signal);
-  (async () => {
-    let b = Buffer.alloc(0);
-    try {
-      for await (const c of res.body) {
-        b = Buffer.concat([b, c]);
-        for (;;) {
-          if (b.length < 4) break;
-          const h = b.readUInt32BE(0);
-          if (b.length < 8 + h) break;
-          const n = b.readUInt32BE(4 + h);
-          if (b.length < 8 + h + n) break;
-          const f = { ...JSON.parse(b.subarray(4, 4 + h)), pdf: Buffer.from(b.subarray(8 + h, 8 + h + n)) };
-          b = b.subarray(8 + h + n);
-          frames.push(f);
-          waiting = waiting.filter((w) => !w(f));
-        }
-      }
-    } catch { /* closed below */ }
-  })();
+  listen(res);
   await until('the first pass', (f) => f.type === 'settled' || f.state === 'off');
   eq(frames.filter((f) => f.type === 'page').map((f) => f.page), [1, 2], 'the visible pages are sent once');
 
@@ -158,9 +162,10 @@ try {
 
   check(engines() > 0, 'the engine runs in the session\'s folder');
   stop.abort();
-  for (let i = 0; i < 50 && engines(); i++) await new Promise((r) => setTimeout(r, 100));
+  const folder = () => fs.readdirSync(tmp).some((f) => f.startsWith('aldine-live-'));
+  for (let i = 0; i < 50 && (engines() || folder()); i++) await new Promise((r) => setTimeout(r, 100));
   eq(engines(), 0, 'closing the stream ends every process');
-  check(!fs.readdirSync(tmp).some((f) => f.startsWith('aldine-live-')), 'and its folder is gone');
+  check(!folder(), 'and its folder is gone');
   eq((await post('/live/edit', { rev: rev + 1, file: 'main.tex', text: 'x' })).status, 400, 'an edit of a closed session is refused');
 
   // One line, no line end: nothing to typeset on from, so an edit starts anew.
@@ -177,6 +182,38 @@ try {
   await hears('which is typeset', /"settled","rev":1/);
   check(!said.includes('"off"'), 'and live pages stay on');
   closing.abort();
+
+  for (const other of ['lualatex', 'xelatex']) {
+    if (!has(other)) { console.log(`skipped: no ${other}`); continue; }
+    engine = project = other;
+    dir = path.join(dataDir, 'projects', project);
+    given = {};
+    rev = 0;
+    frames.length = 0;
+    fs.mkdirSync(dir, { recursive: true });
+    texts = { 'main.tex': `\\documentclass{article}\n\\usepackage{hyperref}\n\\begin{document}\nThe opening line.\n\n${chapter('Alpha', 40)}\\input{two}\nThe end.\n\n\\end{document}\n`, 'two.tex': chapter('Beta', 40) };
+    for (const [f, t] of Object.entries(texts)) fs.writeFileSync(path.join(dir, f), t);
+    const typeset = await (await post('/compile', { engine: other })).json();
+    check(typeset.ok, `${other}: the document typesets`);
+    const live = new AbortController();
+    listen(await post('/live/open', { engine: other, rev: 0, look: { pages: [1, 2] } }, live.signal));
+    const first = await until(`${other}: the first pass`, (f) => f.type === 'settled' || f.state === 'off');
+    eq(first.type, 'settled', `${other}: live pages start`);
+    got = await edit('two.tex', (t) => t.replace('Paragraph 9 of Beta.', 'Paragraph 9 of Beta, \\textbf{Quixotic} \\textsc{Jackdaws} $\\sqrt{\\xi}$.'));
+    check(shows(got, 'Quixotic'), `${other}: new fonts and letters show`);
+    same(`${other}: new fonts`, got);
+    got = await edit('main.tex', (t) => t.replace('The opening line.', 'The opening line, kept.'));
+    check(shows(got, 'kept'), `${other}: an edit before the first page shows`);
+    same(`${other}: first page`, got);
+    got = await edit('two.tex', (t) => t.replace(' \\textbf{Quixotic}', ' \\nosuchcommand'));
+    check(got.some((p) => p.errors === 1 && p.message === 'Undefined control sequence.'), `${other}: an error is told with its page`);
+    live.abort();
+    const left = () => spawnSync('pgrep', ['-f', `${tmp}/aldine-live-`]).status === 0;
+    for (let i = 0; i < 50 && left(); i++) await new Promise((r) => setTimeout(r, 100));
+    check(!left(), `${other}: closing the stream ends every process`);
+  }
+  project = 'p';
+  dir = path.join(dataDir, 'projects', project);
 
   // A document whose PDF is made to hurt whoever reads it ends its own live pages and nothing else.
   fs.writeFileSync(path.join(dir, 'heavy.bin'), `<< /X (${'1'.repeat(8_000_000)}) >>`);

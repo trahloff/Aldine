@@ -15,8 +15,12 @@ const sandbox = require('./sandbox');
 
 const LIB = process.env.LIVE_PAGES_LIB || path.join(__dirname, 'live.so');
 const SWITCH = (process.env.LIVE_PAGES || 'on').trim().toLowerCase();
+/** What a document may be typeset with to be live; livedoc.js knows how. */
+const ENGINES = ['pdflatex', 'lualatex', 'xelatex'];
 /** Documents that may be live at once; the least recently edited one ends first. */
 const MAX_SESSIONS = Math.max(1, Number(process.env.LIVE_SESSIONS) || 2);
+/** A LuaLaTeX document holds three times the memory of another (livedoc.js), so it takes two places. */
+const weight = (engine) => (engine === 'lualatex' ? 2 : 1);
 /** A helper that has not answered for this long is ended. */
 const ANSWER_MS = 10_000;
 const HELPER_HEAP_MB = 192;
@@ -53,9 +57,10 @@ class Frames {
 const sessions = new Map();
 
 class Session {
-  constructor({ absDir, rootFile, rev, look }, res) {
+  constructor({ absDir, rootFile, engine, rev, look }, res) {
     this.key = `${absDir}\0${rootFile}`;
     this.res = res;
+    this.weight = weight(engine);
     this.used = Date.now();
     this.ended = false;
     this.engines = new Set(); // process groups of the engines
@@ -103,7 +108,7 @@ class Session {
       if (this.asked && Date.now() - this.asked > ANSWER_MS) { this.last = 'This document is too heavy for live pages.'; child.kill('SIGKILL'); return; }
       if (!this.asked) { this.asked = Date.now(); this.tell({ ask: 1 }); }
     }, 1000);
-    this.tell({ open: { absDir, rootFile, rev, look, dir: this.dir, sandbox: sandbox.decided() } });
+    this.tell({ open: { absDir, rootFile, engine, rev, look, dir: this.dir, sandbox: sandbox.decided() } });
   }
 
   tell(m) { if (this.child.connected) this.child.send(m, () => {}); }
@@ -156,7 +161,8 @@ function open(opts, res) {
   const s = status();
   if (!s.available) throw new Error(`Live pages are not available: ${s.error}`);
   sessions.get(`${opts.absDir}\0${opts.rootFile}`)?.end('Opened again elsewhere.');
-  while (sessions.size >= MAX_SESSIONS) [...sessions.values()].reduce((a, b) => (b.used < a.used ? b : a)).end('Other documents are being edited live on this server.');
+  const taken = () => [...sessions.values()].reduce((n, s) => n + s.weight, 0);
+  while (sessions.size && taken() + weight(opts.engine) > MAX_SESSIONS) [...sessions.values()].reduce((a, b) => (b.used < a.used ? b : a)).end('Other documents are being edited live on this server.');
   const session = new Session(opts, res);
   sessions.set(session.key, session);
   res.on('close', () => session.end());
@@ -166,4 +172,4 @@ function open(opts, res) {
 const find = (absDir, rootFile) => sessions.get(`${absDir}\0${rootFile}`) ?? null;
 function endAll() { for (const s of [...sessions.values()]) s.close(); }
 
-module.exports = { status, open, find, endAll };
+module.exports = { ENGINES, status, open, find, endAll };

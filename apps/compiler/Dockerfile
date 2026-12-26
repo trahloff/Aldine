@@ -46,7 +46,7 @@ RUN tlmgr option repository https://texlive.info/tlnet-archive/2026/07/18/tlnet/
 FROM texlive/texlive:latest-full@sha256:4984977ccf5afe883cb382d0163f267de0d029d140bb7a9e8f4c19f0b781d57b AS texlive-full
 # scheme-full already contains every CTAN package — nothing to install.
 
-# Live pages (live.js): the layer loaded into pdfTeX. Built on an older Debian
+# Live pages (live.js): the layer loaded into the engines and xdvipdfmx. Built on an older Debian
 # than TeX Live's, so that it needs no newer C library than the image has;
 # no compiler goes into the image.
 FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS live
@@ -128,7 +128,7 @@ RUN mkdir /tmp/fontwarm && chown 10001:0 /tmp/fontwarm && cd /tmp/fontwarm \
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/aldine-entrypoint
 
 WORKDIR /srv
-COPY server.js catalog.js preamble.js record.js thumbnail.js format.js latexdiff.js sandbox.js sandbox.pl pdfcheck.js pdfcheck-child.js pdfcheck-engine.js parcache.js live.js livedoc.js livepdf.js ./
+COPY server.js catalog.js preamble.js record.js thumbnail.js format.js latexdiff.js sandbox.js sandbox.pl pdfcheck.js pdfcheck-child.js pdfcheck-engine.js parcache.js live.js livedoc.js livepdf.js livexdv.js ./
 COPY --from=live /src/live.so ./
 # server.js reports the scheme at GET /health; the ARG must be re-declared
 # after FROM to be visible in this stage.

@@ -1206,7 +1206,8 @@ function liveRequest(url, body, res) {
   const bad = rootFileProblem(rootFile);
   if (bad) throw new Error(bad);
   if (url === '/live/open') {
-    if (body.engine !== undefined && body.engine !== 'pdf' && body.engine !== 'pdflatex') throw new Error('Live pages need pdfLaTeX.');
+    const engine = body.engine === undefined || body.engine === 'pdf' ? 'pdflatex' : body.engine;
+    if (!live.ENGINES.includes(engine)) throw new Error('Live pages need pdfLaTeX, LuaLaTeX or XeLaTeX.');
     if (!fs.existsSync(path.join(absDir, rootFile))) throw new Error(`root file not found: ${rootFile}`);
     const outside = linkOutOfProject(absDir);
     if (outside) throw new Error(outsideLink(outside));
@@ -1214,7 +1215,7 @@ function liveRequest(url, body, res) {
     res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' });
     res.flushHeaders();
     res.socket?.setNoDelay(true);
-    live.open({ absDir, rootFile, rev: Number.isInteger(body.rev) ? body.rev : 0, look: pagePair(body.look?.pages) }, res);
+    live.open({ absDir, rootFile, engine, rev: Number.isInteger(body.rev) ? body.rev : 0, look: pagePair(body.look?.pages) }, res);
     return;
   }
   const session = live.find(absDir, rootFile);

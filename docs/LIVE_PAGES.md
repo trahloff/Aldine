@@ -9,26 +9,30 @@ palette: **Enable experimental live pages**.
 
 ## What you see
 
-- The changed page, typically within a tenth of a second.
+- The changed page, typically within a tenth of a second, with LuaLaTeX
+  within a fifth. The first keystroke at a new place takes longer, with
+  LuaLaTeX about half a second.
 - The rest of the document as soon as you stop typing for a moment.
 - While a command is half typed, the last good page stays for 0.7 seconds
   before the broken one is shown.
 
-A live page is one pass of pdfLaTeX over your text with the references of the
+A live page is one pass of LaTeX over your text with the references of the
 last full typeset. A new `\label`, citation or heading therefore gets its
 number, and its line in the contents, with the next full typeset. Links on a
 live page work again after that typeset too.
 
-It needs pdfLaTeX. Documents set to another engine typeset as usual.
+It works with pdfLaTeX, LuaLaTeX and XeLaTeX.
 
 ## How it works
 
-The compiler runs the ordinary pdfTeX with a small layer
-(`apps/compiler/live.c`) loaded into it. While pdfTeX works through the
+The compiler runs the ordinary engine with a small layer
+(`apps/compiler/live.c`) loaded into it. While the engine works through the
 document the layer leaves sleeping copies of it behind. An edit wakes the
 last copy that has not read the changed line yet; that copy typesets on from
 there with the new text. When the page is done, its bytes are taken out of
-the unfinished PDF and sent to the browser as a PDF of one page.
+the unfinished PDF and sent to the browser as a PDF of one page. XeTeX writes
+no PDF itself: there a sleeping copy of xdvipdfmx makes one of each page
+(`apps/compiler/livexdv.js`).
 
 A session works in a temporary folder of its own. It reads the project and
 the files of the last full typeset, and writes to neither. It runs under the
@@ -46,15 +50,16 @@ more than 15 MB appears with the full typeset.
 
 Each live document takes a sleeping process per copy, up to about 55 with its helper,
 and up to about 350 MB plus 80 MB for the helper. That fits the limits in
-`docker-compose.yml` next to the normal typesets. When memory runs out, the
-kernel ends live pages first.
+`docker-compose.yml` next to the normal typesets. LuaLaTeX needs three times
+that, about 1.1 GB for a document of 160 pages, so such a document counts as
+two of `LIVE_SESSIONS`. When memory runs out, the kernel ends live pages first.
 
 | Compiler container | Default | |
 |---|---|---|
 | `LIVE_PAGES` | `on` | `off`: nobody can switch live pages on |
 | `LIVE_SESSIONS` | `2` | Documents live at the same time. With one more, the one that has gone longest without an edit goes back to normal typesetting |
 | `LIVE_COPIES` | `40` | Sleeping copies per document. More makes the first keystroke at a new place faster |
-| `LIVE_MEMORY_MB` | `350` | Memory the copies of one document may hold; above it there are fewer copies |
+| `LIVE_MEMORY_MB` | `350` | Memory the copies of one document may hold; above it there are fewer copies. LuaLaTeX gets three times as much |
 
 Give the container more memory and processes (`mem_limit`, `pids_limit`)
 before you raise them: 1 GB and 64 processes for every two further documents.

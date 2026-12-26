@@ -161,7 +161,10 @@ class Part {
   stream(o) { return o.start ? this.read(o.start, o.length) : null; }
 }
 
-/** The character codes a content stream shows, per font name. */
+/** A code of a font with two bytes per character, as usedCodes and codesOf count it. */
+const WIDE = 0x10000;
+
+/** The character codes a content stream shows, per font name; a <hex> string counts both as single bytes and as pairs. */
 function usedCodes(content) {
   const used = new Map();
   let font = null, name = '';
@@ -186,7 +189,9 @@ function usedCodes(content) {
     } else if (c === 0x3c && content[i + 1] !== 0x3c) { // <hex>
       const e = content.indexOf(0x3e, i);
       if (e < 0) break;
-      for (const h of content.toString('latin1', i + 1, e).replace(/\s/g, '').match(/../g) ?? []) add(parseInt(h, 16));
+      const hex = content.toString('latin1', i + 1, e).replace(/\s/g, '');
+      for (const h of hex.match(/../g) ?? []) add(parseInt(h, 16));
+      for (const h of hex.match(/..../g) ?? []) add(WIDE + parseInt(h, 16));
       i = e + 1;
     } else if (c === 0x2f) { // /Name
       let e = i + 1;
@@ -235,8 +240,24 @@ function closure(find, n, read) {
   return out;
 }
 
+/** The glyphs of a font with two-byte codes (LuaTeX): it has a width for each one it holds. */
+function wideCodes(objects, dict) {
+  const cid = [...objects.values()].find((o) => /\/Subtype\s*\/CIDFontType/.test(o.head))?.head ?? '';
+  const at = /\/W (\d+) 0 R/.exec(cid);
+  if (!at || !/\/Encoding\s*\/Identity-H\b/.test(dict)) return null;
+  const codes = new Set();
+  for (const m of (objects.get(Number(at[1]))?.head ?? '').matchAll(/(\d+)\s*\[([^\]]*)\]/g)) {
+    const n = m[2].trim().split(/\s+/).length;
+    for (let i = 0; i < n; i++) codes.add(WIDE + Number(m[1]) + i);
+  }
+  return codes;
+}
+
+const isWide = (objects, n) => /\/Subtype\s*\/Type0\b/.test(objects.get(n).head);
+
 /** The codes a finished font has shapes for, or null when that cannot be told. */
 function codesOf(objects, n) {
+  if (isWide(objects, n)) return wideCodes(objects, objects.get(n).head);
   const dict = objects.get(n).head;
   const names = new Set();
   let builtIn = null;
@@ -305,7 +326,7 @@ class Fonts {
         if (bytes > FONTS_MAX) break;
         const objects = closure(get, n, read);
         if (!objects) continue;
-        seen.set(name, { n, objects, codes: codesOf(objects, n), loaded: then });
+        seen.set(name, { n, objects, codes: codesOf(objects, n), wide: isWide(objects, n), loaded: then });
       }
     }
     for (const [name, f] of seen) { this.byName.delete(name); this.byName.set(name, f); }
@@ -392,7 +413,7 @@ function single(part, page, fonts, tail, loaded, exact) {
       if (f) named(f.objects.get(f.n).head);
       const codes = used.get(name);
       if (!codes) continue;
-      if (!f || (!exact && (!f.codes || [...codes].some((c) => !f.codes.has(c))))) missing.push(name);
+      if (!f || (!exact && (!f.codes || [...codes].some((c) => (c >= WIDE) === f.wide && !f.codes.has(c))))) missing.push(name);
       else wanted.set(k, f);
     }
   }
@@ -437,4 +458,4 @@ function single(part, page, fonts, tail, loaded, exact) {
   return { pdf: Buffer.concat(chunks), hash: hash.digest('hex'), partial: absent.some((n) => !fontRefs.has(n)) };
 }
 
-module.exports = { TooLarge, Part, Fonts, single, usedCodes };
+module.exports = { PAGE_MAX, TooLarge, Part, Fonts, single, usedCodes };

@@ -172,13 +172,16 @@ function command(cmd, args, { read = [], write = [] } = {}) {
 function openRun(base = os.tmpdir()) {
   if (!status().available) return null;
   const dir = fs.mkdtempSync(path.join(base, 'aldine-run-'));
+  fillHome(dir);
+  return dir;
+}
+/** The two folders runEnv names. What the image or the operator put into HOME is still found, read-only. */
+function fillHome(dir) {
   fs.mkdirSync(path.join(dir, 'home', '.cache'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'tmp'));
-  // What the image or the operator put into HOME is still found, read-only.
   for (const p of ['.fonts', '.local', '.cache/fontconfig']) {
     if (fs.existsSync(path.join(HOME, p))) fs.symlinkSync(path.join(HOME, p), path.join(dir, 'home', p));
   }
-  return dir;
 }
 function closeRun(dir) {
   if (dir) fs.rmSync(dir, { recursive: true, force: true });
@@ -229,4 +232,4 @@ function warmFonts() {
   child.on('close', done);
 }
 
-module.exports = { decided, adopt, warmFonts, command, status, openRun, closeRun, runEnv, texmfVar, without };
+module.exports = { decided, adopt, warmFonts, command, status, openRun, closeRun, fillHome, runEnv, texmfVar, without };
