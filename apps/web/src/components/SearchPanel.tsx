@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Panel from './Panel';
 import { api, ApiError, ReplaceResult, SearchMatch, SearchQuery, SearchResult } from '../api';
 import { useDialogs } from './Dialogs';
@@ -144,13 +144,15 @@ export default function SearchPanel({ projectId, branch, rootFile, manual, autho
 
   useEffect(() => () => { abort.current?.abort(); }, []);
 
-  useEffect(() => {
+  // Layout effects, both: the editor flushes the request while it handles the
+  // shortcut, and the next key belongs to this field.
+  useLayoutEffect(() => {
     if (!focus) return;
     if (focus.seed && !/[\r\n]/.test(focus.seed) && focus.seed.length <= SEED_MAX) setQuery(toggles.regex ? escapeRegex(focus.seed) : focus.seed);
     setSelectReq({ n: focus.n, field: focus.field });
   }, [focus?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   // Its own effect so it runs after the render that put a seed into the field.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!selectReq) return;
     const el = selectReq.field === 'replace' ? replaceRef.current : queryRef.current;
     el?.focus();

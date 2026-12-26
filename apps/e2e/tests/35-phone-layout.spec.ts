@@ -71,6 +71,32 @@ test.describe('phone layout', () => {
     }
   });
 
+  test('every button of a change in History is on the screen, and so is the focus', async ({ page, request }) => {
+    const id = await createProject(request, 'Phone Diff');
+    try {
+      await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: MAIN } });
+      expect((await request.post(`/api/projects/${id}/commit`, { data: { branch: 'main', message: 'First draft' } })).ok()).toBeTruthy();
+      await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: MAIN.replace('steadily', 'slowly') } });
+      expect((await request.post(`/api/projects/${id}/commit`, { data: { branch: 'main', message: 'Soften the claim' } })).ok()).toBeTruthy();
+      for (const width of [320, 360, 390, 430]) {
+        await page.setViewportSize({ width, height: 740 });
+        await openProject(page, id);
+        await phoneMore(page, 'sidebar-toggle');
+        await openSidebarTab(page, 'history');
+        await page.locator('[data-testid^="commit-"]').filter({ hasText: 'Soften the claim' }).first().click();
+        await expect(page.getByTestId('diff-undo')).toBeVisible();
+        for (const button of ['diff-close', 'diff-changes-pdf', 'diff-undo']) {
+          await expect(page.getByTestId(button), `${button} at ${width}`).toBeInViewport({ ratio: 1 });
+        }
+        await expect(page.getByTestId('diff-close')).toBeFocused();
+        await page.getByTestId('diff-close').tap();
+        await expect(page.getByTestId('diff-dialog')).toHaveCount(0);
+      }
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
   test('the review prompt keeps its buttons together and the dialog wraps long source lines', async ({ page, request }) => {
     test.setTimeout(240_000);
     await page.addInitScript(() => window.localStorage.setItem('aldine.experimental.agentPresence', '1'));
