@@ -80,12 +80,14 @@ for (const mode of ['source', 'visual'] as const) {
       const at = await top(page);
       expect(at).toBeGreaterThan(200);
       const list = words(1, 40);
-      await typeThrough(page, list, () => rename(request, id, 'sections/methods.tex', 'sections/approach.tex'));
+      await typeThrough(page, list, async () => {
+        await rename(request, id, 'sections/methods.tex', 'sections/approach.tex');
+        await expect(page.locator('.toast')).toContainText('Dovran renamed sections/methods.tex to sections/approach.tex');
+      });
       await opened(page, 'sections/approach.tex');
       await expect(editor(page)).toBeFocused();
       expect(await caretLine(page)).toBe(`HERE ${list.join(' ')} `);
       expect(Math.abs(await top(page) - at)).toBeLessThan(60); // the line itself wraps
-      await expect(page.locator('.toast')).toContainText('Dovran renamed sections/methods.tex to sections/approach.tex');
       await expectText(request, id, 'sections/approach.tex', SECTION.replace('HERE', `HERE ${list.join(' ')} `));
       expect((await get(request, id, 'sections/methods.tex')).status()).toBe(404);
       expect(await read(request, id, 'main.tex')).toBe(main);
