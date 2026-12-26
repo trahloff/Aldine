@@ -38,6 +38,8 @@ try {
   eq(await plain('an error in it', [{ ...missing('sections/a.tex'), near: {} }]), [MISSING_DOLLAR], 'an error in it');
   const [brace] = await plain('no project', [ended], path.join(tmp, 'nowhere'));
   check(/^A \{ is never closed.* a percent sign is written \\%\.$/.test(brace), `no project: ${brace}`);
+  // what cannot be handed to a thread makes its constructor throw, as a system without a free thread does
+  eq(await plain('no thread', [{ ...missing('sections/a.tex'), near: () => {} }]), [MISSING_DOLLAR], 'no thread');
   EXPLAIN_LIMITS.startMs = 1;
   eq(await plain('no time to start', [missing('sections/a.tex')]), [MISSING_DOLLAR], 'no time to start');
   EXPLAIN_LIMITS.startMs = 3000;

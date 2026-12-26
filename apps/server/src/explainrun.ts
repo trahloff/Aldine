@@ -20,7 +20,16 @@ export function explained(dir: string, rootFile: string, errors: RawError[]): Pr
     const start = import.meta.url.endsWith('.ts')
       ? { code: `import(${JSON.stringify(import.meta.resolve('tsx/esm/api'))}).then((t) => { t.register(); return import(${JSON.stringify(import.meta.url)}); })`, eval: true }
       : { code: new URL(import.meta.url), eval: false };
-    const worker = new Worker(start.code, { eval: start.eval, workerData: { kind: 'aldine-explain', dir, rootFile, errors }, resourceLimits: { maxOldGenerationSizeMb: EXPLAIN_LIMITS.heapMb } });
+    const failed = (why: string) => console.error(`[compile] could not explain the errors: ${why}`);
+    let worker: Worker;
+    try {
+      worker = new Worker(start.code, { eval: start.eval, workerData: { kind: 'aldine-explain', dir, rootFile, errors }, resourceLimits: { maxOldGenerationSizeMb: EXPLAIN_LIMITS.heapMb } });
+    } catch (err) {
+      // no thread to be had (a container's process limit) throws here and sends no 'error'
+      failed((err as Error).message);
+      resolve(generalHints(errors));
+      return;
+    }
     let settled = false;
     const finish = (rows: CompileError[]) => {
       if (settled) return;
@@ -30,7 +39,7 @@ export function explained(dir: string, rootFile: string, errors: RawError[]): Pr
       resolve(rows);
     };
     const without = (why: string) => {
-      if (!settled) console.error(`[compile] could not explain the errors: ${why}`);
+      if (!settled) failed(why);
       finish(generalHints(errors));
     };
     let timer = setTimeout(() => without('the thread did not start in time'), EXPLAIN_LIMITS.startMs);
