@@ -1,0 +1,242 @@
+import fs from 'node:fs';
+import { test, expect } from '../fixtures';
+import type { APIRequestContext, Page } from '@playwright/test';
+import { createProject, openProject, cleanup } from './helpers';
+
+/**
+ * A co-author renames, moves or deletes the file someone is typing in. The
+ * tab follows a rename without losing a key, the caret or the view; a deleted
+ * file's text stays on screen, read-only.
+ */
+const FILLER = Array.from({ length: 80 }, (_, i) => `Paragraph number ${i + 1} of the section.\n`).join('\n');
+const SECTION = `\\section{Methods}\n\n${FILLER}\nHERE\n\n${FILLER}`;
+
+const put = (r: APIRequestContext, id: string, path: string, content: string) => r.put(`/api/projects/${id}/file`, { data: { branch: 'main', path, content } });
+const get = (r: APIRequestContext, id: string, path: string) => r.get(`/api/projects/${id}/file`, { params: { branch: 'main', path } });
+const read = async (r: APIRequestContext, id: string, path: string) => (await get(r, id, path)).text();
+const rename = async (r: APIRequestContext, id: string, from: string, to: string, author = 'Dovran') => {
+  const res = await r.post(`/api/projects/${id}/file/rename`, { data: { branch: 'main', from, to, author } });
+  expect(res.ok(), await res.text()).toBeTruthy();
+};
+const remove = async (r: APIRequestContext, id: string, path: string) => {
+  const res = await r.delete(`/api/projects/${id}/file`, { params: { branch: 'main', path, author: 'Dovran' } });
+  expect(res.ok()).toBeTruthy();
+  return (await res.json()).commit as string;
+};
+const words = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `zq${from + i}`);
+const editor = (page: Page) => page.locator('.cm-content');
+const opened = (page: Page, path: string) => expect(editor(page)).toHaveAttribute('aria-label', `Text of ${path}`);
+const caretLine = (page: Page) => page.evaluate(() => document.getSelection()?.anchorNode?.parentElement?.closest('.cm-line')?.textContent ?? null);
+const top = (page: Page) => page.locator('.cm-scroller').evaluate((el) => el.scrollTop);
+
+/** The section open with the caret after HERE, in the middle of the file. */
+async function open(page: Page, r: APIRequestContext, id: string, path: string) {
+  await put(r, id, path, SECTION);
+  await openProject(page, id);
+  await page.goto(`/p/${id}?file=${encodeURIComponent(path)}&line=${SECTION.split('\n').indexOf('HERE') + 1}`);
+  await opened(page, path);
+  await expect(page.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true');
+  await expect(page.locator('.cm-line', { hasText: /^HERE$/ })).toBeVisible();
+  await expect(editor(page)).toBeFocused();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' ');
+}
+/** Types the words without a pause; `during` runs once some are on their way. */
+async function typeThrough(page: Page, list: string[], during: () => Promise<unknown>) {
+  const typing = page.keyboard.type(`${list.join(' ')} `, { delay: 40 });
+  await expect(editor(page)).toContainText(list[3]);
+  await Promise.all([typing, during()]);
+}
+const expectText = (r: APIRequestContext, id: string, path: string, text: string) => expect.poll(() => read(r, id, path)).toBe(text);
+
+/** The page's connection to the server, cut and restored at will. */
+async function link(page: Page) {
+  let down = false;
+  const cuts = new Set<() => void>();
+  await page.routeWebSocket(/\/collab$/, (ws) => {
+    if (down) { void ws.close(); return; }
+    const server = ws.connectToServer();
+    const cut = () => { cuts.delete(cut); void ws.close(); void server.close(); };
+    cuts.add(cut);
+  });
+  await page.route(/\/api\//, (route) => (down ? route.abort() : route.continue()));
+  return {
+    async cut() {
+      down = true;
+      for (const c of [...cuts]) c();
+      await expect(page.getByTestId('sync-status')).toHaveAttribute('data-state', 'offline');
+    },
+    restore() { down = false; },
+  };
+}
+
+for (const mode of ['source', 'visual'] as const) {
+  test(`a rename while typing (${mode}): every word lands in the renamed file, caret and view stay`, async ({ page, request }) => {
+    const id = await createProject(request, 'Renamed While Typing');
+    try {
+      await page.addInitScript((m) => localStorage.setItem('aldine.editorMode', m), mode);
+      await open(page, request, id, 'sections/methods.tex');
+      const main = await read(request, id, 'main.tex');
+      const at = await top(page);
+      expect(at).toBeGreaterThan(200);
+      const list = words(1, 40);
+      await typeThrough(page, list, () => rename(request, id, 'sections/methods.tex', 'sections/approach.tex'));
+      await opened(page, 'sections/approach.tex');
+      await expect(editor(page)).toBeFocused();
+      expect(await caretLine(page)).toBe(`HERE ${list.join(' ')} `);
+      expect(Math.abs(await top(page) - at)).toBeLessThan(60); // the line itself wraps
+      await expect(page.locator('.toast')).toContainText('Dovran renamed sections/methods.tex to sections/approach.tex');
+      await expectText(request, id, 'sections/approach.tex', SECTION.replace('HERE', `HERE ${list.join(' ')} `));
+      expect((await get(request, id, 'sections/methods.tex')).status()).toBe(404);
+      expect(await read(request, id, 'main.tex')).toBe(main);
+      await expect(page.getByTestId('app-dialog')).toHaveCount(0);
+      await expect(page.getByTestId('sync-status')).toHaveAttribute('data-state', 'saved');
+      // undo still reaches what was typed before the rename
+      await page.keyboard.press('ControlOrMeta+z');
+      await expect(editor(page)).not.toContainText('zq40');
+    } finally { await cleanup(request, id); }
+  });
+}
+
+test('a folder moved twice and moved back while typing: the tabs follow, and nothing is lost or doubled', async ({ page, request }) => {
+  const id = await createProject(request, 'Folder Moved');
+  try {
+    await put(request, id, 'sections/other.tex', 'Other.\n');
+    await open(page, request, id, 'sections/other.tex');
+    await open(page, request, id, 'sections/methods.tex');
+    await expect(page.getByRole('tab', { name: /other\.tex/ })).toBeVisible();
+    const list = words(1, 60);
+    await typeThrough(page, list, async () => {
+      await rename(request, id, 'sections', 'parts');
+      await rename(request, id, 'parts', 'book/parts');
+      await rename(request, id, 'book/parts', 'sections');
+      await rename(request, id, 'sections', 'chapters');
+    });
+    await opened(page, 'chapters/methods.tex');
+    await expect(editor(page)).toBeFocused();
+    await expectText(request, id, 'chapters/methods.tex', SECTION.replace('HERE', `HERE ${list.join(' ')} `));
+    await page.getByRole('tab', { name: /other\.tex/ }).click();
+    await opened(page, 'chapters/other.tex');
+  } finally { await cleanup(request, id); }
+});
+
+test('renamed while the tab was offline, and the old name given to another file: the edits go with the file, once', async ({ page, request }) => {
+  const id = await createProject(request, 'Renamed Offline');
+  try {
+    const net = await link(page);
+    await open(page, request, id, 'a.tex');
+    await net.cut();
+    await page.keyboard.type('OFFLINE ');
+    await rename(request, id, 'a.tex', 'b.tex');
+    await put(request, id, 'c.tex', 'Another file.\n');
+    await rename(request, id, 'c.tex', 'a.tex');
+    await rename(request, id, 'b.tex', 'd.tex');
+    net.restore();
+    await opened(page, 'd.tex');
+    await expect(editor(page)).toBeFocused();
+    await page.keyboard.type('AFTER ');
+    await expectText(request, id, 'd.tex', SECTION.replace('HERE', 'HERE OFFLINE AFTER '));
+    expect(await read(request, id, 'a.tex')).toBe('Another file.\n');
+    await expect(page.getByTestId('app-dialog')).toHaveCount(0);
+  } finally { await cleanup(request, id); }
+});
+
+test('deleted while typing: the text stays, read-only, no key lands elsewhere, and the edits come back with the file', async ({ page, request }) => {
+  const id = await createProject(request, 'Deleted While Typing');
+  try {
+    await open(page, request, id, 'a.tex');
+    const main = await read(request, id, 'main.tex');
+    let commit = '';
+    const banner = page.getByTestId('deleted-file-banner');
+    const list = words(1, 30);
+    await typeThrough(page, list, async () => { commit = await remove(request, id, 'a.tex'); });
+    await expect(banner).toContainText('Dovran deleted a.tex.');
+    await opened(page, 'a.tex');
+    await expect(editor(page)).toBeFocused();
+    const shown = await caretLine(page);
+    expect(shown).toContain('HERE zq1 zq2 zq3');
+    await page.keyboard.type('more ');
+    expect(await caretLine(page)).toBe(shown);
+    expect((await get(request, id, 'a.tex')).status()).toBe(404);
+    const download = page.waitForEvent('download');
+    await page.getByTestId('deleted-file-download').click();
+    expect(fs.readFileSync(await (await download).path(), 'utf8')).toBe(SECTION.replace('HERE', shown!));
+    await expect(page.getByTestId('app-dialog')).toHaveCount(0);
+
+    // the co-author's undo
+    expect((await request.post(`/api/projects/${id}/revert`, { data: { branch: 'main', hashes: [commit] } })).ok()).toBeTruthy();
+    await expect(banner).toHaveCount(0);
+    await expectText(request, id, 'a.tex', SECTION.replace('HERE', shown!));
+    await editor(page).focus();
+    await page.keyboard.type('AGAIN ');
+    await expectText(request, id, 'a.tex', SECTION.replace('HERE', `${shown}AGAIN `));
+    expect(await read(request, id, 'main.tex')).toBe(main);
+  } finally { await cleanup(request, id); }
+});
+
+test('deleted while offline: leaving the text offers the edits, and a space or Enter answers nothing', async ({ page, request }) => {
+  const id = await createProject(request, 'Deleted Offline');
+  try {
+    const net = await link(page);
+    await open(page, request, id, 'a.tex');
+    await net.cut();
+    await page.keyboard.type('OFFLINE ');
+    await remove(request, id, 'a.tex');
+    net.restore();
+    const banner = page.getByTestId('deleted-file-banner');
+    await expect(banner).toContainText('It has edits of yours that are saved nowhere else.', { timeout: 40_000 });
+    await page.getByTestId('deleted-file-close').click();
+    await opened(page, 'main.tex');
+    const dialog = page.getByTestId('app-dialog');
+    await expect(dialog).toContainText('Dovran deleted a.tex.');
+    await expect(dialog).toBeFocused();
+    let downloads = 0;
+    page.on('download', () => { downloads++; });
+    await page.keyboard.type('word and ');
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeVisible();
+    expect(downloads).toBe(0);
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('dialog-confirm')).toBeFocused();
+    const download = page.waitForEvent('download');
+    await page.keyboard.press('Enter');
+    expect(fs.readFileSync(await (await download).path(), 'utf8')).toContain('HERE OFFLINE ');
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: /a\.tex/ })).toHaveCount(0);
+  } finally { await cleanup(request, id); }
+});
+
+test('a rename undone in History is a deletion for whoever has the new name open, and says no more than is known', async ({ page, request }) => {
+  const id = await createProject(request, 'Rename Undone');
+  try {
+    await put(request, id, 'a.tex', SECTION);
+    expect((await request.post(`/api/projects/${id}/commit`, { data: { branch: 'main', message: 'before' } })).ok()).toBeTruthy();
+    await rename(request, id, 'a.tex', 'b.tex');
+    const { hash } = await (await request.post(`/api/projects/${id}/commit`, { data: { branch: 'main', message: 'rename' } })).json();
+    await page.goto(`/p/${id}?file=b.tex`);
+    await opened(page, 'b.tex');
+    await expect(page.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true');
+    const back = await request.post(`/api/projects/${id}/revert`, { data: { branch: 'main', hashes: [hash] } });
+    expect(back.ok(), await back.text()).toBeTruthy();
+    await expect(page.getByTestId('deleted-file-banner')).toContainText('b.tex is no longer on main: it was deleted or renamed.');
+    await expectText(request, id, 'a.tex', SECTION);
+    await page.getByTestId('deleted-file-close').click();
+    await page.getByTestId('file-a.tex').click();
+    await expect(page.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true');
+    await expectText(request, id, 'a.tex', SECTION);
+  } finally { await cleanup(request, id); }
+});
+
+test('the previewed document renamed by someone else stays the previewed one', async ({ page, request }) => {
+  const id = await createProject(request, 'Main Renamed');
+  try {
+    await openProject(page, id);
+    await rename(request, id, 'main.tex', 'paper.tex');
+    await opened(page, 'paper.tex');
+    await editor(page).click();
+    await page.keyboard.type('zq');
+    await expect.poll(() => read(request, id, 'paper.tex')).toContain('zq');
+    await expect(page.getByTestId('deleted-file-banner')).toHaveCount(0);
+  } finally { await cleanup(request, id); }
+});
