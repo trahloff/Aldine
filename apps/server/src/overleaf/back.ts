@@ -150,6 +150,8 @@ async function zipOf(m: ProjectMeta, s: ProjectState | undefined, to: string, le
   zip.stream.pipe(out);
   const packed: Array<{ path: string; size: number; head: string }> = [];
   const lists = { skipped: [] as string[], renamed: [] as string[], closed: [] as string[], converted: [] as string[] };
+  let main = m.rootFile;
+  let shut = false;
   let unpacked = 0;
   let same = before ? before.size === files.length : false;
   for (const f of files) {
@@ -158,8 +160,9 @@ async function zipOf(m: ProjectMeta, s: ProjectState | undefined, to: string, le
     if (skipped(f)) { if (path.basename(f) !== '.gitignore') lists.skipped.push(f); continue; } // Overleaf has no use for one
     const name = accepted(f, names);
     if (name !== f) { names.add(name); lists.renamed.push(`${f} → ${name}`); }
+    if (f === m.rootFile) main = name;
     const kind = asText(name, data);
-    if (kind === 'file') lists.closed.push(f);
+    if (kind === 'file') { lists.closed.push(f); shut ||= f === m.rootFile; }
     if (kind === 'converted') lists.converted.push(f);
     packed.push({ path: name, size: data.length, head: data.subarray(0, 120_000).toString('utf8').slice(0, 30_000) });
     unpacked += data.length;
@@ -179,7 +182,8 @@ async function zipOf(m: ProjectMeta, s: ProjectState | undefined, to: string, le
   if (unpacked > MAX.unpacked) check.push('Its files are larger than the 300 MB that Overleaf takes.');
   if (packed.length > MAX.files) check.push(`It has more than ${MAX.files} files, which Overleaf refuses unless MAX_ENTITIES_PER_PROJECT allows it.`);
   const root = guessedRoot(packed);
-  if (packed.length && m.rootFile && root !== m.rootFile) check.push(`Set the main document to ${m.rootFile}; Overleaf takes ${root ?? 'none'}.`);
+  if (shut) check.push(`Overleaf cannot take ${main} as the main document: it holds a character such as an emoji, or more than 2 MB. Change that here and export again.`);
+  else if (packed.length && main && root !== main) check.push(`Set the main document to ${main}; Overleaf takes ${root ?? 'none'}.`);
   if (m.engine && m.engine !== 'pdf') check.push(`Set the compiler to ${COMPILER[m.engine] ?? m.engine}.`);
   return { files: packed.length, bytes, changed: !same, check };
 }

@@ -69,6 +69,10 @@ for (const s of ['1 file that Overleaf leaves out of an upload: refs.bbl', '2 fi
 check(/"thesis\.tex","3","Hello","Ben Bitdiddle","2023-05-01T10:00:00\.000Z","comment","open","Is this right\?"/.test(csv('comments.csv')) && csv('comments.csv').includes('"reply","open","Yes."'), `the comments to read: ${csv('comments.csv')}`);
 
 eq(run('overleaf-export', '--to', out, '--owner', 'Ben@example.org').out.split(' ')[0], '1', 'one person\'s projects only');
+put('thesis.tex', '\\documentclass{article}\\title{Done 🎓}');
+run('overleaf-export', '--to', out, '--owner', 'ada@example.org');
+const last = fs.readdirSync(out).map((d) => path.join(out, d)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+check(fs.readFileSync(path.join(last, 'projects.csv'), 'utf8').includes('Overleaf cannot take thesis.tex as the main document'), 'a main document that Overleaf stores as a file is named');
 eq([run('overleaf-export').code, run('overleaf-export', '--nonsense').code], [2, 2], 'without a folder it says how');
 void same;
 fs.rmSync(tmp, { recursive: true, force: true });

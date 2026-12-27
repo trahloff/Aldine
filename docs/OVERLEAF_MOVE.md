@@ -52,7 +52,8 @@ What does not go back:
 - the history made in Aldine, version labels, and branches other than main
 - comments, replies, suggestions, tracked changes and decisions
 - who may open a project, its links, tags, and whether it is archived
-- the compiler and, if Overleaf guesses another one, the main document
+- the compiler and, if Overleaf guesses another one, the main document. One with
+  an emoji in it cannot be the main document in Overleaf; the list says so
 - the project's name, if the main document has a `\title`: Overleaf takes that
 - files that Overleaf leaves out of every upload, such as `.bbl`, `.log`,
   `.docx` and most names that start with a dot
