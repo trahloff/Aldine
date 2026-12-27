@@ -30,6 +30,8 @@ export interface Anchor {
   after?: string;
   /** How well the most similar other place matched then, 0 to 1. */
   twin?: number;
+  /** No other place would have the text of `before` and `after` around it if this one were deleted. */
+  alone?: true;
   /** Hash of the whole file's text then: unchanged, the offsets hold. */
   textHash?: string;
   /** Lines right above and below that repeated the commented ones. After a pull
@@ -207,6 +209,9 @@ function isQuote(text: string, a: Anchor, i: number): boolean {
   return len === a.quote.length || (!!a.quoteHash && hashText(text.slice(i, i + len)) === a.quoteHash);
 }
 
+/** Whether the shorter of two texts is the end (or the start) of the other. */
+const alike = (a: string, b: string, ends: boolean): boolean => (a.length > b.length ? alike(b, a, ends) : ends ? b.endsWith(a) : b.startsWith(a));
+
 interface Spot { from: number; to: number; has: boolean; score: number }
 
 /** Every place that may be the commented one: where the quote is, and, unless `quoted`, where the text around it is without it. */
@@ -249,6 +254,12 @@ function spots(text: string, a: Anchor, before: string, after: string, use: Shar
     const b = before.slice(Math.max(0, before.length - d - PROBE), Math.max(0, before.length - d));
     probe(b, b.length + d, true);
     probe(after.slice(d, d + PROBE), -d, false);
+  }
+  // Nothing was taken out of the middle of the quote where it stands, however
+  // well the text around it fits: only where what comes before and after the
+  // comment would read as the quote there can another one have stood.
+  for (const h of bare) for (let n = first(h - len); n < at.length && at[n] <= h; n++) {
+    if (!alike(before, text.slice(at[n], h), true) || !alike(after, text.slice(h, at[n] + len), false)) { bare.delete(h); break; }
   }
   if (at.length <= MAX_SCORED) at.forEach((i) => chosen.add(i));
   else {
@@ -337,7 +348,10 @@ export function trail(ytext: Y.Text, a: Anchor, starts = itemStarts(ytext)): Tra
 export function makeAnchor(text: string, from: number, to: number, use = shared(text)): Anchor {
   const a: Anchor = { from, to, quote: text.slice(from, to), before: text.slice(Math.max(0, from - CONTEXT), from), after: text.slice(to, to + CONTEXT) };
   const twin = spots(text, a, a.before!, a.after!, use).reduce((n, s) => (s.from === from && s.has ? n : Math.max(n, s.score)), 0);
-  return { ...a, twin: Math.round(twin * 1000) / 1000, repeats: repeats(text, from, to), textHash: fileHash(text) };
+  const others = kept(use.found, a.quote, () => occurrences(text, a.quote)).filter((i) => i !== from);
+  // One further up would have this one's surroundings once this one is deleted, had it the same text before it; one further down, after it.
+  const alone = !others.some((i) => (i < from ? text.endsWith(a.before!, i) : text.startsWith(a.after!, i + to - from)));
+  return { ...a, twin: Math.round(twin * 1000) / 1000, ...(alone ? { alone } : {}), repeats: repeats(text, from, to), textHash: fileHash(text) };
 }
 
 /** How many lines right above and right below the lines of text[from, to) repeat them. */
@@ -430,6 +444,13 @@ export function locator(text: string, history: () => Y.Text | null = () => null)
       // better than any did when the comment was made.
       const here = Math.max(all.find((s) => s.has && s.from === held)?.score ?? 0, twin + (1 - twin) * LEAD);
       return all.some((s) => s.has && s.from !== held && s.score >= here) ? { lost: 'unclear' } : settle(a, held);
+    }
+    if (!known && a.alone) {
+      // Its neighbours may be as good as alike. The text on either side is there to the letter
+      // in one place, was in no other then, and no other place fits better than any did.
+      const most = twin + (1 - twin) * LEAD;
+      const same = all.filter((s) => s.has && text.endsWith(before, s.from) && text.startsWith(after, s.to));
+      if (same.length === 1 && !all.some((s) => s !== same[0] && s.score > most)) return settle(a, same[0].from);
     }
     const near = (s: Spot) => !known || (s.from < known.hi && s.to > known.lo);
     const best = all.reduce<Spot | null>((m, s) => (s.has && near(s) && (!m || s.score > m.score) ? s : m), null);

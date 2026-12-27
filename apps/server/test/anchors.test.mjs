@@ -93,6 +93,28 @@ for (const [what, from, to] of [['with its line break', 6, 12], ['with the one b
   eq(where(doc(`${TEXT}\n${TEXT}`), on(doc(TEXT), 'results', 2)), { lost: 'unclear' }, 'two places that fit alike: neither');
   check('lost' in where(doc('Unrelated text. Some results of another kind.\n'), on(doc(TEXT), 'results', 2)), 'the same word in unrelated text is another place');
 }
+{
+  // passages that read alike, on one of them a comment, and the history lost
+  const entry = (n) => `\n@article{ref${n},\n  author = {Lovelace, Ada},\n  title = {Notes on the engine},\n  journal = {Memoirs},\n  volume = {3},\n  year = {1843},\n}\n`;
+  const bib = Array.from({ length: 12 }, (_, n) => entry(n)).join('');
+  const cell = 'Year & 1 & 0 & 0 & 7 \\\\\n';
+  const rows = `\\begin{tabular}{ccccc}\n${'Head & a & b & c & d \\\\\n'.repeat(3)}${cell}\\end{tabular}\n`;
+  for (const [what, t, quote, from] of [
+    ['a list entry', bib, entry(4), bib.indexOf(entry(4))],
+    ['its first line, with the break before it', bib, '\n@article{ref4,', bib.indexOf('\n@article{ref4,')],
+    ['one of two equal digits', rows, '0', rows.indexOf(cell) + cell.indexOf('0')],
+    ['the other', rows, '0', rows.indexOf(cell) + cell.lastIndexOf('0')],
+  ]) {
+    const a = makeAnchor(t, from, from + quote.length);
+    check(a.twin < 1, `${what}: no other place is as good as its own (${a.twin})`);
+    for (const [how, next, by] of [['above', `A line above.\n${t}`, 14], ['at the end', `${t}\nA last line.`, 0]]) {
+      eq(locate(next, a), { from: from + by, to: from + by + quote.length }, `${what}, a line ${how}: in its place`);
+    }
+    eq('lost' in locate(t.slice(0, from) + t.slice(from + quote.length), a), true, `${what}, deleted: not on one that reads like it`);
+    const copied = `${t}\nIn between.\n${t}`;
+    eq('lost' in locate(copied, a), true, `${what}, and all of it copied: neither`);
+  }
+}
 // comments from before 1.29: offsets and quote only
 const bare = (from, quote) => ({ from, to: from + quote.length, quote });
 eq(locate(TEXT, bare(21, 'Other')), { from: 21, to: 26 }, 'one occurrence, where it was: that one');
