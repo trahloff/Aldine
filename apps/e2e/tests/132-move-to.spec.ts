@@ -110,11 +110,17 @@ test.describe('on a phone', () => {
       await page.getByTestId('phone-files').tap();
       await expect(page.getByTestId('dir-chapters')).toBeVisible();
       await page.getByTestId('dir-chapters').tap();
-      await page.getByTestId('row-menu-chapters/intro.tex').tap();
+      // a long press opens the row's menu
+      const box = (await page.getByTestId('file-chapters/intro.tex').boundingBox())!;
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + 60, y: box.y + box.height / 2 }] });
+      await expect(page.getByTestId('file-menu-move')).toBeVisible();
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await page.getByTestId('file-menu-move').tap();
       const row = page.locator('.move__row', { hasText: 'figures' });
       expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await row.tap();
+      await page.screenshot({ path: test.info().outputPath('move-phone.png') });
       await page.getByTestId('move-confirm').tap();
       await expect(page.getByTestId('move-dialog')).toHaveCount(0);
       await expect.poll(() => listing(request, id)).toContain('figures/intro.tex');

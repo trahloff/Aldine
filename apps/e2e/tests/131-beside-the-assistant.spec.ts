@@ -22,7 +22,7 @@ async function edit(client: Client, project: string, path: string, edits: Array<
   expect(res.isError, JSON.stringify(res.content)).toBeFalsy();
 }
 const put = (request: APIRequestContext, id: string, path: string, content: string) => request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path, content } });
-const read = async (request: APIRequestContext, id: string, path: string) => ((await (await request.get(`/api/projects/${id}/file?branch=main&path=${path}`)).json()) as { content: string }).content;
+const read = async (request: APIRequestContext, id: string, path: string) => (await request.get(`/api/projects/${id}/file?branch=main&path=${path}`)).text();
 const content = (page: Page) => page.locator('.cm-content');
 
 const PAPER = [
@@ -92,6 +92,7 @@ test.describe('taking an assistant’s edits back from around one’s own', () =
       await expect(place).toContainText('Before the change: “low”');
       await expect(content(page)).toContainText('Heat rises in summer.');
       expect(await read(request, id, 'other.tex')).toBe('Old text.\n');
+      await page.screenshot({ path: test.info().outputPath('left.png') });
       await place.click();
       await expect(page.getByTestId('revert-left')).toHaveCount(0);
       // the caret is on the passage: what is typed now lands there
