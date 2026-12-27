@@ -74,6 +74,8 @@ const branchName = (taken: Set<string>) => {
   return name;
 };
 
+/** The id of a tracked change's newer form, where the older one has to stay. */
+export const laterId = (c: Comment) => crypto.createHash('sha256').update(`${c.id} ${c.createdAt}`).digest('base64url').slice(0, c.id.length);
 const linkKey = (l: Link) => `${l.role} ${l.old}`;
 
 export interface Built { history: HistoryCounts; head: string; files: number; bytes: number }
@@ -538,7 +540,17 @@ export class Mover {
       if (!mine || !was) continue;
       mine.replies.push(...c.replies.slice(was.messages - 1).filter((r) => !mine.replies.some((x) => x.createdAt === r.createdAt && x.author === r.author)));
       if (mine.resolved === was.resolved) mine.resolved = c.resolved;
-      if (moved) { mine.anchor = c.anchor; mine.file = c.file; if (c.suggestion !== undefined && mine.suggestion !== undefined) mine.suggestion = c.suggestion; }
+      const change = c.suggestion !== undefined && mine.suggestion !== undefined;
+      if (moved) {
+        mine.anchor = c.anchor;
+        mine.file = c.file;
+        // Overleaf joins a change to its neighbour under the old id, with the newer person and time.
+        if (change) { Object.assign(mine, { suggestion: c.suggestion, body: c.body, author: c.author, createdAt: c.createdAt }); if (c.authorId) mine.authorId = c.authorId; else delete mine.authorId; }
+      } else if (change && mine.createdAt !== c.createdAt) {
+        // The older form stands on main; the branch gets the newer one.
+        const id = laterId(c);
+        if (!here.has(id)) out.push({ ...c, id });
+      }
     }
     if (moved) {
       // Accepted or refused in Overleaf meanwhile, and the text says so now.

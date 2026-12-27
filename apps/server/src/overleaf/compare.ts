@@ -5,7 +5,7 @@ import { db } from '../db/index.js';
 import { linksOf, rolesOf } from '../sharelinks.js';
 import { safeJoin } from '../util.js';
 import { filesAt, git } from './gitwrite.js';
-import { LINK_LABEL, type ProjectState } from './move.js';
+import { laterId, LINK_LABEL, type ProjectState } from './move.js';
 import type { People } from './people.js';
 import { readProject } from './project.js';
 import { blobHash, type OverleafSource } from './source.js';
@@ -97,7 +97,7 @@ export async function compareProject(source: OverleafSource, people: People, s: 
     const mine = stored.get(c.id);
     if (c.suggestion !== undefined) {
       const n = c.suggestion && c.body.includes(': replaced “') ? 2 : 1;
-      if (mine) changes.aldine += n; else changes.differ.push(`${c.file}: ${c.body.slice(0, 100)}`);
+      if ([mine, stored.get(laterId(c))].some((x) => x?.author === c.author && x.createdAt === c.createdAt)) changes.aldine += n; else changes.differ.push(`${c.file}: ${c.body.slice(0, 100)}`);
       continue;
     }
     if (!mine) { comments.differ.push(`${c.file}: ${c.body.slice(0, 100)}`); continue; }

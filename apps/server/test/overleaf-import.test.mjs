@@ -249,6 +249,9 @@ for (const kind of ['sqlite', 'json', ...(pgUrl ? ['postgres'] : [])]) {
   doc.lines = later.split('\n');
   w.o.db.messages.push({ _id: newOid(), room_id: w.open.room, user_id: oid(w.ada), content: 'One more thing', timestamp: Date.parse('2023-07-01T11:00:00Z') });
   w.paper.project.readOnly_refs = [];
+  const grown = doc.ranges.changes.find((c) => c.op.d);
+  grown.op.d = 'very old stuff ';
+  grown.metadata = { user_id: w.ben, ts: new Date('2023-07-01T10:05:00Z') };
   w.o.db.projects[2].owner_ref = oid(w.ada);
   w.o.dump();
   const head = git(dir, 'rev-parse', 'main').trim();
@@ -257,6 +260,7 @@ for (const kind of ['sqlite', 'json', ...(pgUrl ? ['postgres'] : [])]) {
   eq([git(dir, 'rev-parse', 'main~1').trim(), fs.readFileSync(path.join(dir, 'main.tex'), 'utf8'), git(dir, 'log', '-1', '--format=%an')], [head, later, 'Ada Lovelace\n'], `${kind}: untouched here, main goes on`);
   now = all();
   eq(now.comments.find((c) => c.id === open.id).replies.map((x) => x.body), ['Yes.', 'Fine.', 'One more thing'], `${kind}: the new reply once`);
+  eq(now.comments.filter((c) => c.id === del.id).map((c) => [c.author, c.createdAt, c.body.includes('very old stuff'), c.suggestion.includes('very old stuff')]), [['Benjamin B.', '2023-07-01T10:05:00.000Z', true, true]], `${kind}: a tracked change that grew has its new author, time and text`);
   eq(now.meta.share.collaborators.includes('cyd@example.org'), false, `${kind}: who was taken off in Overleaf is off here`);
 
   // ---- work on both sides ----
