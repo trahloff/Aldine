@@ -17,6 +17,8 @@ import { gitTransportConfig } from './remote-types.js';
 import { PlainError } from './sync-errors.js';
 import { writeProjectFile } from './projectwrite.js';
 import { keepOutOfGit } from './outputdir.js';
+import { planRevert, type Blob, type Draft, type FileChange, type LeftPlace, type RevertPlan } from './revertPlan.js';
+export type { LeftPlace } from './revertPlan.js';
 
 export interface BranchInfo { name: string; current?: boolean; head: string; message: string; date: string }
 
@@ -1506,17 +1508,34 @@ export async function merge(id: string, from: string, into: string, author?: Com
  *  not in the branch's history. The message is a sentence for the person. */
 export class RevertRefusedError extends Error {}
 
-/**
- * Revert the given commits as ONE new commit — session "undo" is additive
- * history, never a rewrite. Hashes must arrive newest-first so each revert
- * applies against the state it expects. On conflict the revert is aborted and
- * nothing is committed. A merge is undone against its first parent: what it
- * brought into this branch goes, the branch's own line stays.
- */
 /** A revert that would change a file `refuse` named: nothing was changed. */
 export class RevertTouchesError extends Error {}
 
-export async function revertCommits(id: string, branch: string, hashes: string[], message: string, author?: CommitAuthor, refuse?: (paths: string[]) => string | null, around: Around = plain): Promise<{ ok: boolean; hash?: string }> {
+/** Later edits are on the words the revert would change. `left`: where. Nothing was changed. */
+export class RevertOverlapError extends Error {
+  constructor(message: string, readonly left: LeftPlace[]) { super(message); }
+}
+
+export interface RevertOptions {
+  /** The one of these paths this caller may not change, if any. */
+  refuse?: (paths: string[]) => string | null;
+  around?: Around;
+  /** Takes back what it can and names the rest; without it a revert that would leave anything changes nothing. */
+  partial?: boolean;
+  /** Files whose lines mean something only as a whole: never merged word by word. */
+  whole?: (path: string) => boolean;
+}
+
+/**
+ * Revert the given commits as ONE new commit — session "undo" is additive
+ * history, never a rewrite. Hashes must arrive newest-first so each revert
+ * applies against the state it expects. Where git finds a later edit on the
+ * same or the next line, running text is compared word by word and all else
+ * by whole units instead
+ * (takeback.ts). A merge is undone against its first parent: what it brought
+ * into this branch goes, the branch's own line stays.
+ */
+export async function revertCommits(id: string, branch: string, hashes: string[], message: string, author?: CommitAuthor, { refuse, around = plain, partial = false, whole }: RevertOptions = {}): Promise<{ ok: boolean; hash?: string; left?: LeftPlace[] }> {
   if (!hashes.length || hashes.some((h) => !/^[0-9a-f]{4,40}$/.test(h))) throw new Error('bad commit hash');
   return withRepoLock(id, () => around(async () => {
     const dir = await ensureWorktree(id, branch);
@@ -1550,9 +1569,20 @@ export async function revertCommits(id: string, branch: string, hashes: string[]
       const at = await g.raw(['rev-parse', '-q', '--verify', 'REVERT_HEAD']).then((s) => s.trim(), () => '');
       const title = at ? await g.raw(['show', '-s', '--format=%s', at]).then((s) => s.trim(), () => '') : '';
       await g.raw(['revert', '--abort']).catch(() => {});
-      throw new Error(at
+      const finer = await revertByWords(dir, hashes, whole).catch((err) => { console.error(`[git] ${id}: could not compare a revert word by word: ${String((err as Error)?.message).slice(0, 300)}`); return null; });
+      if (finer && (!finer.left.length || (partial && finer.files.size))) {
+        const paths = [...finer.files.keys()];
+        if (!paths.length) return { ok: false };
+        const hit = refuse?.(paths);
+        if (hit) throw new RevertTouchesError(hit);
+        const inTheWay = await uncommittedAmong(id, paths, branch);
+        if (inTheWay.length) throw new InTheWayError(inTheWay);
+        const hash = await commitFilesHeld(dir, finer.files, message, author);
+        return { ok: true, hash, ...(finer.left.length ? { left: finer.left } : {}) };
+      }
+      throw new RevertOverlapError(at
         ? `Could not revert "${title}" (${at.slice(0, 7)}) — later edits overlap it. Undo them by hand (History shows both diffs), then revert again`
-        : 'Could not revert cleanly — later edits overlap these changes. Undo them by hand (History shows both diffs), then revert again');
+        : 'Could not revert cleanly — later edits overlap these changes. Undo them by hand (History shows both diffs), then revert again', finer?.left ?? []);
     }
     if (refuse) {
       // what the revert would change, however the hashes were listed
@@ -1569,6 +1599,95 @@ export async function revertCommits(id: string, branch: string, hashes: string[]
     if (status.staged.length === 0 && status.files.length === 0) return { ok: false };
     return { ok: true, hash: await commitArgv(g, message, author) };
   }));
+}
+
+/** Past this a file is taken back whole or not at all. */
+const BY_WORDS_MAX = 2 * 1024 * 1024;
+
+/** The files of a commit; none when there is no such commit (the parent of the first one). */
+async function filesAt(dir: string, rev: string): Promise<Map<string, Blob>> {
+  const files = new Map<string, Blob>();
+  const hash = await gitPlumb(dir, ['rev-parse', '-q', '--verify', rev]).then((s) => s.trim(), () => '');
+  if (hash) for (const rec of (await gitPlumb(dir, ['ls-tree', '-r', '-z', hash])).split('\0')) {
+    const m = /^(\d{6}) \S+ ([0-9a-f]+)\t(.*)$/s.exec(rec);
+    if (m) files.set(m[3], { mode: m[1], oid: m[2] });
+  }
+  return files;
+}
+
+/** What each commit changed against its first parent, renames found. */
+async function fileChanges(dir: string, hash: string): Promise<FileChange[]> {
+  const parent = await gitPlumb(dir, ['rev-parse', '-q', '--verify', `${hash}^1`]).then((s) => s.trim(), () => '');
+  const base = parent || (await gitPlumb(dir, ['hash-object', '-t', 'tree', '--stdin'])).trim();
+  const f = (await gitPlumb(dir, ['diff-tree', '-r', '-M', '-z', '--raw', '--no-abbrev', base, hash])).split('\0');
+  const out: FileChange[] = [];
+  for (let i = 0; i + 1 < f.length;) {
+    const [m1, m2, o1, o2, status] = f[i].replace(/^:/, '').split(' ');
+    const renamed = status[0] === 'R';
+    const from = f[i + 1], to = renamed ? f[i + 2] : from;
+    i += renamed ? 3 : 2;
+    const before = /^0+$/.test(o1) ? null : { mode: m1, oid: o1 }, after = /^0+$/.test(o2) ? null : { mode: m2, oid: o2 };
+    out.push({ key: `${hash}\0${to}`, from: before && from, to: after && to, before, after });
+  }
+  return out;
+}
+
+/** What taking `hashes` back, newest first, would do to the files of HEAD. Writes nothing. */
+async function revertByWords(dir: string, hashes: string[], whole: (path: string) => boolean = () => false): Promise<RevertPlan> {
+  const head = await filesAt(dir, 'HEAD');
+  const texts = new Map<string, Promise<string | null>>();
+  /** null: not text, or too much of it. */
+  const textOf = (b: Draft): Promise<string | null> => {
+    if (b.text !== undefined) return Promise.resolve(b.text);
+    if (!b.oid || !b.mode.startsWith('100')) return Promise.resolve(null);
+    let t = texts.get(b.oid);
+    if (!t) {
+      const oid = b.oid;
+      t = gitPlumb(dir, ['cat-file', '-s', oid]).then((n) => (Number(n) > BY_WORDS_MAX ? null : gitPlumb(dir, ['cat-file', 'blob', oid])))
+        .then((s) => (s === null || /[\0\ufffd]/.test(s) ? null : s));
+      texts.set(oid, t);
+    }
+    return t;
+  };
+
+  const commits: Array<{ hash: string; changes: FileChange[] }> = [];
+  for (const hash of hashes) commits.push({ hash, changes: await fileChanges(dir, hash) });
+  const renames = new Map<string, Promise<Map<string, string>>>();
+  const renamedSince = (hash: string) => {
+    let r = renames.get(hash);
+    if (!r) {
+      r = gitPlumb(dir, ['diff-tree', '-r', '-M', '--diff-filter=R', '--name-status', '-z', hash, 'HEAD'])
+        .then((out) => { const f = out.split('\0'), m = new Map<string, string>(); for (let i = 0; i + 2 < f.length; i += 3) m.set(f[i + 1], f[i + 2]); return m; });
+      renames.set(hash, r);
+    }
+    return r;
+  };
+  const found = await filesAt(dir, `${hashes[hashes.length - 1]}^1`);
+  return planRevert({ head, found, commits, textOf, renamedSince, whole });
+}
+
+/** Commits `files` (null: removed) on top of HEAD and brings the checkout there. */
+async function commitFilesHeld(dir: string, files: Map<string, Draft | null>, message: string, author?: CommitAuthor): Promise<string> {
+  const head = (await gitPlumb(dir, ['rev-parse', 'HEAD'])).trim();
+  const removed: string[] = [], put: string[] = [];
+  for (const [p, d] of files) {
+    if (!d) { removed.push(`0 ${'0'.repeat(head.length)}\t${p}\0`); continue; }
+    const oid = d.oid ?? (await gitPlumb(dir, ['hash-object', '-w', '--stdin'], { input: d.text! })).trim();
+    put.push(`${d.mode} ${oid}\t${p}\0`);
+  }
+  const index = path.join(os.tmpdir(), `aldine-index-${crypto.randomBytes(8).toString('hex')}`);
+  const env = { GIT_INDEX_FILE: index };
+  try {
+    await gitPlumb(dir, ['read-tree', head], { env });
+    await gitPlumb(dir, ['update-index', '-z', '--index-info'], { env, input: [...removed, ...put].join('') });
+    const tree = (await gitPlumb(dir, ['write-tree'], { env })).trim();
+    const hash = (await gitPlumb(dir, ['commit-tree', tree, '-p', head, '-m', stripAttestation(message)], { env: authorEnv(author) })).trim();
+    await gitPlumb(dir, ['merge', '--ff-only', '--no-overwrite-ignore', hash]);
+    if ((await gitPlumb(dir, ['rev-parse', 'HEAD'])).trim() !== hash) throw new Error('the branch could not be moved to the reverted version');
+    return hash;
+  } finally {
+    fs.rmSync(index, { force: true });
+  }
 }
 
 /** Author name of each commit, in the order given (a hash that does not

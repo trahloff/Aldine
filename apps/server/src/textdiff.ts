@@ -16,7 +16,7 @@ export interface TextSpan { from: number; to: number; insert: string }
 const MAX_LINE_EDITS = 500;
 
 /** Lines with their newline, so joining them gives the text back. */
-function splitLines(s: string): string[] {
+export function splitLines(s: string): string[] {
   const out: string[] = [];
   let at = 0;
   while (at < s.length) {
@@ -29,7 +29,7 @@ function splitLines(s: string): string[] {
 }
 
 /** a[i] matched with b[j] for every pair Myers keeps, in order; null past the cap. */
-function matchLines(a: number[], b: number[], maxD: number): Array<[number, number]> | null {
+export function matchLines(a: number[], b: number[], maxD: number): Array<[number, number]> | null {
   const n = a.length, m = b.length, max = n + m;
   const off = max + 1;
   const v = new Int32Array(2 * max + 3);
