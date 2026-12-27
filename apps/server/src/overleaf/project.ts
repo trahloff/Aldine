@@ -8,7 +8,7 @@ import { tagName, type HistoryWriter, type Ident } from './gitwrite.js';
 import { replay, type Contents, type ReplayResult, type Step } from './history.js';
 import { Paths } from './names.js';
 import type { People } from './people.js';
-import { review, type Kept, type Review } from './review.js';
+import { lines, review, type Kept, type Review } from './review.js';
 import { blobHash, ids, iso, str, time, type Label, type OverleafSource } from './source.js';
 
 /** One project of Overleaf in Aldine's terms. Reads only. */
@@ -41,6 +41,8 @@ export interface Project {
   historyId: string | null;
   /** Without `places`, for counting: the anchors hold no text. */
   review(branch: string, places?: boolean): Review;
+  /** A document's text as the editor holds it. */
+  text(file: string): string | undefined;
   notes: Note[];
   kept: Kept[];
 }
@@ -179,6 +181,7 @@ export function readProject(source: OverleafSource, id: string, people: People):
     owner, rootFile, engine, members, links, invites, archivedBy, trashedBy, tags, files, folders, paths,
     labels: source.labels(id), historyId, notes, kept,
     review: (branch, places) => review(source.id, id, branch, placed, source.rooms(id), (u) => people.person(u), places),
+    text: (file) => { const at = placed.find((x) => x.path === file); return at && lines((at.doc.lines ?? []).join('\n')).text; },
   };
 }
 

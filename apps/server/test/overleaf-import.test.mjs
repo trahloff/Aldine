@@ -297,6 +297,61 @@ for (const kind of ['sqlite', 'json', ...(pgUrl ? ['postgres'] : [])]) {
   eq(reset, { id: ada.id, pending: false, hash: true }, `${kind}: the reset link opens the account that owns the projects`);
   console.log(`overleaf-import, ${kind}: ok`);
 }
+// ---- passages that read alike: each thread keeps its own through later work ----
+{
+  const base = path.join(tmp, 'alike');
+  const exp = path.join(base, 'export');
+  const env = { AUTH_ENABLED: '1', DATA_DIR: path.join(base, 'data'), META_DIR: path.join(base, 'meta'), CACHE_DIR: path.join(base, 'cache'), OIDC_ISSUER: '', DATABASE_URL: '', ALDINE_DATASTORE: '' };
+  const o = new FakeOverleaf(exp);
+  const ada = o.user('ada@example.org', 'Ada', 'Lovelace');
+  const entry = (n) => `\n@article{ref${n},\n  author = {Lovelace, Ada},\n  title = {Notes on the engine},\n  journal = {Memoirs},\n  volume = {3},\n  pages = {666--731},\n  publisher = {Taylor},\n  note = {Translated with notes},\n  year = {1843},\n}\n`;
+  const bib = Array.from({ length: 12 }, (_, n) => entry(n)).join('');
+  const p = o.project(ada, 'Alike', { docs: { 'main.tex': 'x', 'refs.bib': bib } });
+  const marked = [3, 4, 7, 10];
+  const mark = () => { p.doc('refs.bib').ranges = { changes: marked.map((n) => ({ id: `c${n}`, op: { i: entry(n), p: p.doc('refs.bib').lines.join('\n').indexOf(entry(n)) }, metadata: { user_id: oid(ada), ts: new Date(at('10:00:00')) } })) }; };
+  mark();
+  o.chunk(p.id, 0, {}, [{ operations: [{ pathname: 'main.tex', file: { hash: o.blob(p.id, 'x') } }, { pathname: 'refs.bib', file: { hash: o.blob(p.id, bib) } }], timestamp: at('06:00:00'), authors: [], v2Authors: [ada] }]);
+  o.dump();
+  const first = run(env, 'move', '--from', exp);
+  eq(first.code, 0, `alike: moved: ${first.out}${first.err}`);
+  const root = path.join(env.META_DIR, 'overleaf-import', fs.readdirSync(path.join(env.META_DIR, 'overleaf-import'))[0]);
+  const { id } = JSON.parse(fs.readFileSync(path.join(root, 'projects', `${p.id}.json`), 'utf8'));
+  const file = path.join(env.DATA_DIR, 'projects', id, 'refs.bib');
+  /** The entries the threads stand on after a line above: pulled into the file, and typed by somebody who opened it. Leaves all as it was. */
+  const stand = () => {
+    const yjs = path.join(env.META_DIR, 'yjs');
+    fs.cpSync(yjs, `${yjs}-was`, { recursive: true });
+    const was = fs.readFileSync(file, 'utf8');
+    const out = ask(env, `
+      const { withPlaces } = await import(${JSON.stringify(new URL('../src/commentPlaces.ts', import.meta.url).href)});
+      const { hocuspocus } = await import(${JSON.stringify(new URL('../src/collab.ts', import.meta.url).href)});
+      const fs = await import('node:fs');
+      const file = ${JSON.stringify(file)}, was = fs.readFileSync(file, 'utf8'), line = '% a line above\\n';
+      const on = async () => (await withPlaces('${id}', await db().loadComments('${id}'))).map((c) => (c.at ? Number(/ref(\\d+)/.exec((line + was).slice(c.at.from))[1]) : c.lost)).sort((a, b) => a - b);
+      fs.writeFileSync(file, line + was);
+      const pulled = await on();
+      fs.writeFileSync(file, was);
+      const c = await hocuspocus.openDirectConnection('${id}::main::refs.bib', {});
+      await c.transact((d) => { d.getText('content').insert(0, line); });
+      return { pulled, typed: await on() };
+    `);
+    fs.writeFileSync(file, was);
+    fs.rmSync(yjs, { recursive: true });
+    fs.renameSync(`${yjs}-was`, yjs);
+    return out;
+  };
+  eq(stand(), { pulled: marked, typed: marked }, 'alike: after an edit elsewhere');
+  const next = `% from Overleaf\n${bib}`;
+  o.chunk(p.id, 1, { 'main.tex': { hash: o.blob(p.id, 'x') }, 'refs.bib': { hash: o.blob(p.id, bib) } }, [{ operations: [{ pathname: 'refs.bib', textOperation: ['% from Overleaf\n', bib.length] }], timestamp: '2023-07-01T10:00:00.000Z', authors: [], v2Authors: [ada] }]);
+  p.doc('refs.bib').lines = next.split('\n');
+  mark();
+  o.dump();
+  const again = run(env, 'move', '--from', exp);
+  eq([again.code, fs.readFileSync(file, 'utf8')], [0, next], `alike: a later run: ${again.out}${again.err}`);
+  eq(stand(), { pulled: marked, typed: marked }, 'alike: and after a later run');
+  console.log('overleaf-import, passages that read alike: ok');
+}
+
 // ---- a later run that is killed after each of its steps ----
 {
   const steps = ['git', 'updateMeta', 'updateComments', 'setInvitation', 'setLastEdit'];

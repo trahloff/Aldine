@@ -39,7 +39,7 @@ const anchorOf = (file: Locator | null, from: number, to: number): Anchor => {
 const clip = (s: string) => { const line = s.replace(/\s+/g, ' ').trim(); return line.length > 200 ? `${line.slice(0, 199)}…` : line; };
 
 /** Positions count in a text with LF only, as the editor holds it. */
-function lines(raw: string): { text: string; at(p: number): number } {
+export function lines(raw: string): { text: string; at(p: number): number } {
   if (!raw.includes('\r')) return { text: raw, at: (p) => p };
   const lf = (s: string) => s.replace(/\r\n?/g, '\n');
   return { text: lf(raw), at: (p) => lf(raw.slice(0, p)).length };

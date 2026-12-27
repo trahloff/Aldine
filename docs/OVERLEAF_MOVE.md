@@ -106,6 +106,12 @@ temporary folder to measure time and disk, and removes them again. `--report`
 is optional and writes the full report. The importer runs as uid 10001, so that
 user has to be able to write there.
 
+In a test, 10,044 projects with 382,602 versions took two hours on a busy server
+and at most 0.9 GB of memory. A project that did not change since an earlier run
+is only compared, in about a third of the time. With many projects, do the move
+once some days before, tell nobody the address yet, and do it again when
+Overleaf is closed.
+
 If the importer cannot read the files, let uid 10001 read them, or mount a copy.
 
 ## 3. The move

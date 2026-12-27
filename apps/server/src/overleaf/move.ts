@@ -15,6 +15,7 @@ import { blobHash } from './source.js';
 import { filesAt, git, HistoryWriter, initRepo } from './gitwrite.js';
 import type { People } from './people.js';
 import { readProject, writeHistory, type HistoryCounts, type Link, type Note, type Project } from './project.js';
+import { nameCharacters } from './characters.js';
 import type { Kept, Review } from './review.js';
 import type { OverleafSource } from './source.js';
 
@@ -256,6 +257,7 @@ export class Mover {
       await db().writeMeta(meta);
     }
     const review = p.review('main');
+    nameCharacters(s.id, 'main', review.threads, p.text, false);
     await this.records(p, people, s, review);
     for (const n of s.notes) if (!p.notes.some((x) => x.text === n.text)) p.notes.push(n);
     this.finish(s, p, review, started);
@@ -442,6 +444,7 @@ export class Mover {
     s.notes = p.notes;
     this.save(s);
     const review = p.review(on);
+    nameCharacters(s.id, on, review.threads, p.text, forward);
     await db().updateComments(s.id, (list) => this.mergeThreads(list, review, s, forward ? p : null));
     for (const [email, i] of Object.entries(s.invites)) {
       if (p.invites.some((x) => x.email === email)) continue;
