@@ -1644,7 +1644,7 @@ async function fileChanges(dir: string, hash: string): Promise<FileChange[]> {
  * The files as they would be with `hashes` taken back, newest first, and the
  * places that stay because their words were edited since. A change that
  * belongs to one that stays (the other half of a pair of braces, the other end
- * of a moved paragraph, the file an \\input names) stays as well. Writes nothing.
+ * of a moved paragraph, the file an \input names) stays as well. Writes nothing.
  */
 async function revertByWords(dir: string, hashes: string[], whole: (path: string) => boolean = () => false): Promise<{ files: Map<string, Draft | null>; left: LeftPlace[] }> {
   const head = new Map<string, Blob>();

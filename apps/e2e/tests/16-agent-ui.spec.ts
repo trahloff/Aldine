@@ -294,7 +294,7 @@ test.describe('agent presence and audit UI', () => {
       });
       expect(edit.isError).toBeFalsy();
       expect(edit.body.commit).toMatch(/^[0-9a-f]{7,}$/);
-      await expect(page.locator('.cm-content')).toContainText('CONFLICTING-SENTENCE');
+      await expect(page.locator('.cm-content')).toContainText('The CONFLICTING sentence');
       // The person types inside the sentence the assistant added.
       await page.locator('.cm-line', { hasText: 'CONFLICTING' }).click();
       await page.keyboard.press('End');
