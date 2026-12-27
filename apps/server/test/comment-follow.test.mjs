@@ -149,13 +149,14 @@ for (const isOpen of [true, false]) {
   // accepted, opened again and attached elsewhere: the way back named the first place
   const f = 'away.tex';
   fs.writeFileSync(abs(f), TEXT);
-  fs.writeFileSync(abs('away-to.tex'), 'To the east.\n');
+  const other = TEXT.replace('north', 'east'); // reads as the first file does with the suggestion applied
+  fs.writeFileSync(abs('away-to.tex'), other);
   const cid = await add(f, 'north', 'east');
   const { undo: token } = (await accept(cid)).json();
   await post(`/comments/${cid}/resolve`, { resolved: false });
   git(f, 'Gone.\n');
-  eq((await post(`/comments/${cid}/attach`, { file: 'away-to.tex', anchor: { from: 7, to: 11, quote: 'east' } })).statusCode, 200, 'attached in another file');
-  eq([(await undo(cid, token)).json().reason, disk('away-to.tex')], ['over', 'To the east.\n'], 'undo leaves that file alone');
+  eq((await post(`/comments/${cid}/attach`, { file: 'away-to.tex', anchor: { from: other.indexOf('later'), to: other.indexOf('later') + 5, quote: 'later' } })).statusCode, 200, 'attached in another file');
+  eq([(await undo(cid, token)).json().reason, disk('away-to.tex')], ['over', other], 'undo leaves that file alone');
 }
 
 // ---- an accepted suggestion taken back ----
