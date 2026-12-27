@@ -488,6 +488,10 @@ export interface Comment {
   lost?: 'gone' | 'unclear';
   /** `at` is only the likely place: a comment from an older version whose text has moved. */
   guess?: true;
+  /** Words of its text were changed since; `at` is where that text is now. */
+  changed?: true;
+  /** The text it was made on, once somebody attached it to other words. */
+  madeOn?: string;
   author: string;
   /** The account that wrote it; absent without accounts. */
   authorId?: string;
@@ -1183,7 +1187,12 @@ export const api = {
   resolveComment: (id: string, cid: string, resolved: boolean) =>
     req<Comment>(`/api/projects/${id}/comments/${cid}/resolve`, { method: 'POST', body: JSON.stringify({ resolved }) }),
   acceptSuggestion: (id: string, cid: string, branch: string) =>
-    req<{ ok: boolean }>(`/api/projects/${id}/comments/${cid}/accept`, { method: 'POST', body: JSON.stringify({ branch }) }),
+    req<{ ok: boolean; /** Takes it back (undoAccept); null when nothing can. */ undo?: string | null }>(`/api/projects/${id}/comments/${cid}/accept`, { method: 'POST', body: JSON.stringify({ branch }) }),
+  undoAccept: (id: string, cid: string, token: string) =>
+    req<{ ok: boolean }>(`/api/projects/${id}/comments/${cid}/accept/undo`, { method: 'POST', body: JSON.stringify({ token }) }),
+  /** Puts a comment that lost its text on other words. */
+  attachComment: (id: string, cid: string, to: { file: string; anchor: Anchor }) =>
+    req<Comment>(`/api/projects/${id}/comments/${cid}/attach`, { method: 'POST', body: JSON.stringify(to) }),
   deleteComment: (id: string, cid: string) =>
     req<{ ok: boolean }>(`/api/projects/${id}/comments/${cid}`, { method: 'DELETE' }),
 
