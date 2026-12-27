@@ -266,10 +266,12 @@ export default function ReviewPanel({ projectId, comments, branch, branches, sho
   const open = ordered.filter((c) => (!c.resolved || held.has(c.id)) && !inPlace(c));
   const resolved = ordered.filter((c) => c.resolved && !held.has(c.id) && !inPlace(c));
   const listRef = useRef<HTMLDivElement>(null);
+  // asked for before the list with it was read: shown once it is there
+  const activeListed = !!active && comments.some((c) => c.id === active.id);
   useEffect(() => {
     if (!active) return;
     listRef.current?.querySelector(`[data-comment-card="${CSS.escape(active.id)}"]`)?.scrollIntoView({ block: 'nearest' });
-  }, [active?.id, active?.n, shown]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [active?.id, active?.n, activeListed, shown]); // eslint-disable-line react-hooks/exhaustive-deps
   // A link to a decision leads to its card: with the focus in the text, its passage selected, the next key would replace the passage.
   const linkedDecision = !!linked && comments.some((c) => c.id === linked && c.decision);
   useEffect(() => {

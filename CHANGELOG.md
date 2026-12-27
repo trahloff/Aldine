@@ -161,6 +161,15 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   folders. Assistants use `flat` in `export_submission`.
 
 ### Changed
+- Someone who can view or review a project, and not edit it, starts on the PDF
+  instead of the LaTeX source, on a computer and on a phone. Without a PDF they
+  start on the text as **Visual** shows it. **Show the text**, the layout
+  buttons and the Editor/PDF switch bring up the text, and the browser remembers
+  what they choose. Links to a line or a comment still open that place.
+- On a phone, the pane you choose with the Editor/PDF switch is still there
+  after a reload.
+- For reviewers the toolbar's comment button says **Comment**, and on a phone
+  the notice says where to find it: **Comment on the selection** in the … menu.
 - Aldine sends its own scripts and styles compressed, also without a reverse
   proxy that compresses, and browsers keep them until an update changes them.
   The first visit loads faster on a slow connection, and later visits no longer
@@ -188,6 +197,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- A right click in the PDF no longer makes **Comment** forget the words you
+  selected there.
+- **Show**, after you add a comment or a suggestion with the sidebar closed,
+  goes to the new thread and marks it, instead of opening the top of the list.
 - When someone renames or moves the file you are typing in, or its folder, your
   tab goes on in the renamed file. The cursor, the scroll position and Undo
   stay, every word arrives once, and a short notice says who renamed it to what.

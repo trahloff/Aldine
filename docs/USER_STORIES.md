@@ -353,6 +353,8 @@ in `auth-tests/auth.spec.ts`. Issue #241.*
   comments and suggests changes; someone who can view reads and typesets.
   The REST routes, the collab socket and the Agent API refuse their changes,
   and a role changed while they have the project open applies at once.
+  Who cannot edit starts on the PDF, or on the text in Visual when there is
+  none, until they choose a pane themselves (`reader-start.spec.ts`).
 - **AUTH-10** — A project has several share links, each with its own token,
   role, optional name and optional expiry. Someone signed in comes in only
   through a link's token, not the project's address. Revoking a link, or its
