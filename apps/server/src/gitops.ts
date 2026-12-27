@@ -17,6 +17,7 @@ import { gitTransportConfig } from './remote-types.js';
 import { PlainError } from './sync-errors.js';
 import { writeProjectFile } from './projectwrite.js';
 import { keepOutOfGit } from './outputdir.js';
+import { isHalf, loads, movedBy, partsBetween, sameWords, takeBack, type Part } from './takeback.js';
 
 export interface BranchInfo { name: string; current?: boolean; head: string; message: string; date: string }
 
@@ -1506,17 +1507,45 @@ export async function merge(id: string, from: string, into: string, author?: Com
  *  not in the branch's history. The message is a sentence for the person. */
 export class RevertRefusedError extends Error {}
 
-/**
- * Revert the given commits as ONE new commit — session "undo" is additive
- * history, never a rewrite. Hashes must arrive newest-first so each revert
- * applies against the state it expects. On conflict the revert is aborted and
- * nothing is committed. A merge is undone against its first parent: what it
- * brought into this branch goes, the branch's own line stays.
- */
 /** A revert that would change a file `refuse` named: nothing was changed. */
 export class RevertTouchesError extends Error {}
 
-export async function revertCommits(id: string, branch: string, hashes: string[], message: string, author?: CommitAuthor, refuse?: (paths: string[]) => string | null, around: Around = plain): Promise<{ ok: boolean; hash?: string }> {
+/** A place a revert left as it is. `why`: `edited` its words were changed since;
+ *  `together` it is part of a change that stays; `moved` its words are somewhere
+ *  else now; `file-changed`, `file-gone`, `file-taken` and `file-moved` say it of the whole file. */
+export interface LeftPlace {
+  file: string;
+  line: number;
+  /** What stands there now, cut short; '' where the revert did not put `back` back. */
+  text: string;
+  back: string;
+  why: 'edited' | 'together' | 'moved' | 'file-changed' | 'file-gone' | 'file-taken' | 'file-moved';
+}
+
+/** Later edits are on the words the revert would change. `left`: where. Nothing was changed. */
+export class RevertOverlapError extends Error {
+  constructor(message: string, readonly left: LeftPlace[]) { super(message); }
+}
+
+export interface RevertOptions {
+  /** The one of these paths this caller may not change, if any. */
+  refuse?: (paths: string[]) => string | null;
+  around?: Around;
+  /** Takes back what it can and names the rest; without it a revert that would leave anything changes nothing. */
+  partial?: boolean;
+  /** Files whose lines mean something only as a whole: never merged word by word. */
+  whole?: (path: string) => boolean;
+}
+
+/**
+ * Revert the given commits as ONE new commit — session "undo" is additive
+ * history, never a rewrite. Hashes must arrive newest-first so each revert
+ * applies against the state it expects. Where git finds a later edit on the
+ * same or the next line, the texts are compared word by word instead
+ * (takeback.ts). A merge is undone against its first parent: what it brought
+ * into this branch goes, the branch's own line stays.
+ */
+export async function revertCommits(id: string, branch: string, hashes: string[], message: string, author?: CommitAuthor, { refuse, around = plain, partial = false, whole }: RevertOptions = {}): Promise<{ ok: boolean; hash?: string; left?: LeftPlace[] }> {
   if (!hashes.length || hashes.some((h) => !/^[0-9a-f]{4,40}$/.test(h))) throw new Error('bad commit hash');
   return withRepoLock(id, () => around(async () => {
     const dir = await ensureWorktree(id, branch);
@@ -1550,9 +1579,20 @@ export async function revertCommits(id: string, branch: string, hashes: string[]
       const at = await g.raw(['rev-parse', '-q', '--verify', 'REVERT_HEAD']).then((s) => s.trim(), () => '');
       const title = at ? await g.raw(['show', '-s', '--format=%s', at]).then((s) => s.trim(), () => '') : '';
       await g.raw(['revert', '--abort']).catch(() => {});
-      throw new Error(at
+      const finer = await revertByWords(dir, hashes, whole).catch((err) => { console.error(`[git] ${id}: could not compare a revert word by word: ${String((err as Error)?.message).slice(0, 300)}`); return null; });
+      if (finer && (!finer.left.length || (partial && finer.files.size))) {
+        const paths = [...finer.files.keys()];
+        if (!paths.length) return { ok: false };
+        const hit = refuse?.(paths);
+        if (hit) throw new RevertTouchesError(hit);
+        const inTheWay = await uncommittedAmong(id, paths, branch);
+        if (inTheWay.length) throw new InTheWayError(inTheWay);
+        const hash = await commitFilesHeld(dir, finer.files, message, author);
+        return { ok: true, hash, ...(finer.left.length ? { left: finer.left } : {}) };
+      }
+      throw new RevertOverlapError(at
         ? `Could not revert "${title}" (${at.slice(0, 7)}) — later edits overlap it. Undo them by hand (History shows both diffs), then revert again`
-        : 'Could not revert cleanly — later edits overlap these changes. Undo them by hand (History shows both diffs), then revert again');
+        : 'Could not revert cleanly — later edits overlap these changes. Undo them by hand (History shows both diffs), then revert again', finer?.left ?? []);
     }
     if (refuse) {
       // what the revert would change, however the hashes were listed
@@ -1569,6 +1609,223 @@ export async function revertCommits(id: string, branch: string, hashes: string[]
     if (status.staged.length === 0 && status.files.length === 0) return { ok: false };
     return { ok: true, hash: await commitArgv(g, message, author) };
   }));
+}
+
+interface Blob { mode: string; oid: string }
+/** A file while a revert is worked out: a blob, or text no blob holds yet. */
+interface Draft { mode: string; oid: string | null; text?: string | null }
+interface FileChange { key: string; from: string | null; to: string | null; before: Blob | null; after: Blob | null }
+
+/** Past this a file is taken back whole or not at all. */
+const BY_WORDS_MAX = 2 * 1024 * 1024;
+/** What a left place shows of its text. */
+const LEFT_TEXT_MAX = 160;
+/** Rounds of finding what must stay with what stays. */
+const TOGETHER_ROUNDS = 50;
+
+/** What each commit changed against its first parent, renames found. */
+async function fileChanges(dir: string, hash: string): Promise<FileChange[]> {
+  const parent = await gitPlumb(dir, ['rev-parse', '-q', '--verify', `${hash}^1`]).then((s) => s.trim(), () => '');
+  const base = parent || (await gitPlumb(dir, ['hash-object', '-t', 'tree', '--stdin'])).trim();
+  const f = (await gitPlumb(dir, ['diff-tree', '-r', '-M', '-z', '--raw', '--no-abbrev', base, hash])).split('\0');
+  const out: FileChange[] = [];
+  for (let i = 0; i + 1 < f.length;) {
+    const [m1, m2, o1, o2, status] = f[i].replace(/^:/, '').split(' ');
+    const renamed = status[0] === 'R';
+    const from = f[i + 1], to = renamed ? f[i + 2] : from;
+    i += renamed ? 3 : 2;
+    const before = /^0+$/.test(o1) ? null : { mode: m1, oid: o1 }, after = /^0+$/.test(o2) ? null : { mode: m2, oid: o2 };
+    out.push({ key: `${hash}\0${to}`, from: before && from, to: after && to, before, after });
+  }
+  return out;
+}
+
+/**
+ * The files as they would be with `hashes` taken back, newest first, and the
+ * places that stay because their words were edited since. A change that
+ * belongs to one that stays (the other half of a pair of braces, the other end
+ * of a moved paragraph, the file an \input names) stays as well. Writes nothing.
+ */
+async function revertByWords(dir: string, hashes: string[], whole: (path: string) => boolean = () => false): Promise<{ files: Map<string, Draft | null>; left: LeftPlace[] }> {
+  const head = new Map<string, Blob>();
+  for (const rec of (await gitPlumb(dir, ['ls-tree', '-r', '-z', 'HEAD'])).split('\0')) {
+    const m = /^(\d{6}) \S+ ([0-9a-f]+)\t(.*)$/s.exec(rec);
+    if (m) head.set(m[3], { mode: m[1], oid: m[2] });
+  }
+  const texts = new Map<string, Promise<string | null>>();
+  /** null: not text, or too much of it. */
+  const textOf = (b: { mode: string; oid: string | null; text?: string | null }): Promise<string | null> => {
+    if (b.text !== undefined) return Promise.resolve(b.text);
+    if (!b.oid || !b.mode.startsWith('100')) return Promise.resolve(null);
+    let t = texts.get(b.oid);
+    if (!t) {
+      const oid = b.oid;
+      t = gitPlumb(dir, ['cat-file', '-s', oid]).then((n) => (Number(n) > BY_WORDS_MAX ? null : gitPlumb(dir, ['cat-file', 'blob', oid])))
+        .then((s) => (s === null || /[\0\ufffd]/.test(s) ? null : s));
+      texts.set(oid, t);
+    }
+    return t;
+  };
+  const same = async (d: Draft, b: Blob) => (d.oid ? d.oid === b.oid : d.text === await textOf(b));
+
+  const commits: Array<{ hash: string; changes: FileChange[] }> = [];
+  for (const hash of hashes) commits.push({ hash, changes: await fileChanges(dir, hash) });
+  const partsOf = new Map<string, Part[]>();
+  for (const { changes } of commits) for (const c of changes) {
+    if (!c.before || !c.after || c.before.oid === c.after.oid || whole(c.to!)) continue;
+    const [was, is] = await Promise.all([textOf(c.before), textOf(c.after)]);
+    if (was !== null && is !== null) partsOf.set(c.key, partsBetween(is, was));
+  }
+  const renames = new Map<string, Promise<Map<string, string>>>();
+  const renamedSince = (hash: string) => {
+    let r = renames.get(hash);
+    if (!r) {
+      r = gitPlumb(dir, ['diff-tree', '-r', '-M', '--diff-filter=R', '--name-status', '-z', hash, 'HEAD'])
+        .then((out) => { const f = out.split('\0'), m = new Map<string, string>(); for (let i = 0; i + 2 < f.length; i += 3) m.set(f[i + 1], f[i + 2]); return m; });
+      renames.set(hash, r);
+    }
+    return r;
+  };
+
+  /** One thing the revert does or leaves: `gone` is what it takes out, `back` what it puts back. */
+  interface Step { key: string; change: string; file: string; whole: boolean; gone: string; back: string }
+  interface Left extends Step { why: LeftPlace['why']; from: number; to: number }
+
+  const run = async (stays: Set<string>) => {
+    const files = new Map<string, Draft>(head);
+    let left: Left[] = [];
+    const done: Step[] = [];
+    const inTheWay = (p: string) => [...files.keys()].some((q) => q === p || q.startsWith(`${p}/`) || p.startsWith(`${q}/`));
+    for (const { hash, changes } of commits) for (const c of changes) {
+      const step = async (file: string): Promise<Step> => ({
+        key: c.key, change: c.key, file, whole: true,
+        gone: c.after && !c.before ? await textOf(c.after) ?? '' : '', back: c.before && !c.after ? await textOf(c.before) ?? '' : '',
+      });
+      const leave = async (file: string, why: LeftPlace['why']) => { left.push({ ...await step(file), why, from: 0, to: 0 }); };
+      if (!c.after) {
+        const at = files.get(c.from!);
+        if (at && await same(at, c.before!)) continue;
+        if (stays.has(c.key)) await leave(c.from!, 'together');
+        else if (inTheWay(c.from!)) await leave(c.from!, 'file-taken');
+        else { files.set(c.from!, { ...c.before! }); done.push(await step(c.from!)); }
+        continue;
+      }
+      let path = c.to!;
+      if (!files.has(path)) path = (await renamedSince(hash)).get(path) ?? path;
+      const file = files.get(path);
+      if (!c.before) {
+        // gone already, with what a newer commit changed in it
+        if (!file) { left = left.filter((l) => l.file !== path || l.why !== 'file-gone'); continue; }
+        if (stays.has(c.key)) await leave(path, 'together');
+        else if (!(await same(file, c.after))) await leave(path, 'file-changed');
+        else { files.delete(path); done.push(await step(path)); }
+        continue;
+      }
+      if (!file) { await leave(path, 'file-gone'); continue; }
+      const parts = partsOf.get(c.key);
+      const now = parts && await textOf(file);
+      let next: Draft = file;
+      if (parts && typeof now === 'string') {
+        const is = (await textOf(c.after))!;
+        const r = takeBack(is, parts, now, (i) => stays.has(`${c.key}\0${i}`));
+        for (const l of left) if (l.file === path && !l.whole) { l.from = movedBy(r.edits, l.from); l.to = movedBy(r.edits, l.to); }
+        const part = (i: number): Step => ({ key: `${c.key}\0${i}`, change: c.key, file: path, whole: false, gone: is.slice(parts[i].from, parts[i].to), back: parts[i].insert });
+        for (const i of r.done) done.push(part(i));
+        for (const l of r.left) left.push({ ...part(l.part), from: l.from, to: l.to, why: l.moved ? 'moved' : stays.has(`${c.key}\0${l.part}`) ? 'together' : 'edited' });
+        if (r.edits.length) next = { mode: file.mode, oid: null, text: r.text };
+      } else if (c.before.oid !== c.after.oid && !(await same(file, c.before))) {
+        if (await same(file, c.after)) next = { ...file, oid: c.before.oid, text: undefined };
+        else { await leave(path, 'file-changed'); continue; }
+      }
+      if (file.mode === c.after.mode) next = { ...next, mode: c.before.mode };
+      files.set(path, next);
+      if (c.from === c.to || path === c.from) continue;
+      if (path !== c.to) await leave(path, 'file-moved');
+      else if (stays.has(c.key)) await leave(path, 'together');
+      else if (inTheWay(c.from!)) await leave(path, 'file-taken');
+      else {
+        files.delete(path);
+        files.set(c.from!, next);
+        for (const s of [...left, ...done]) if (s.file === path) s.file = c.from!;
+        done.push(await step(c.from!));
+      }
+    }
+    return { files, left, done };
+  };
+
+  const byKey = new Map(commits.flatMap(({ changes }) => changes.map((c) => [c.key, c] as const)));
+  const names = (s: Step) => { const c = byKey.get(s.change)!; return [c.from, c.to].filter((p): p is string => !!p); };
+  /** A file one of the commits added, which stays: with everything in it. */
+  const ownFile = (l: Left) => l.whole && !byKey.get(l.change)!.before;
+  /** Whether `s` must stay because `l` does. */
+  const together = (l: Left, s: Step): boolean => {
+    if (ownFile(l) && s.file === l.file) return true;
+    if (!l.whole && !s.whole && l.change === s.change && isHalf(l.gone, l.back) && isHalf(s.gone, s.back)) return true;
+    if (l.back && s.gone && sameWords(l.back, s.gone)) return true;
+    if (l.gone && s.back && sameWords(l.gone, s.back)) return true;
+    if (s.whole && !l.whole) return names(s).some((p) => loads(l.gone, p) !== loads(l.back, p));
+    if (l.whole && !s.whole) return names(l).some((p) => loads(s.gone, p) !== loads(s.back, p));
+    return false;
+  };
+
+  const stays = new Set<string>();
+  let r = await run(stays);
+  for (let round = 0; ; round++) {
+    const more = r.done.filter((s) => r.left.some((l) => together(l, s)));
+    if (!more.length) break;
+    if (round === TOGETHER_ROUNDS) throw new Error('too many changes hang together');
+    for (const s of more) stays.add(s.key);
+    r = await run(stays);
+  }
+
+  const files = new Map<string, Draft | null>();
+  for (const p of head.keys()) if (!r.files.has(p)) files.set(p, null);
+  for (const [p, d] of r.files) {
+    const h = head.get(p);
+    if (!h || h.mode !== d.mode || !(await same(d, h))) files.set(p, d);
+  }
+  const short = (s: string) => { const line = s.trim().split('\n')[0].trim(); return line.length > LEFT_TEXT_MAX ? line.slice(0, LEFT_TEXT_MAX) : line; };
+  const left: LeftPlace[] = [];
+  let last: Left | null = null;
+  const own = new Set(r.left.filter(ownFile).map((l) => l.file));
+  for (const l of r.left.filter((x) => x.whole || !own.has(x.file)).sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.from - b.from || b.to - a.to))) {
+    if (last && last.file === l.file && last.whole === l.whole && l.from <= last.to) { // two commits on one passage
+      if (l.why === 'edited') left[left.length - 1].why = 'edited';
+      last.to = Math.max(last.to, l.to);
+      continue;
+    }
+    const d = r.files.get(l.file);
+    const text = !l.whole && d ? await textOf(d) ?? '' : '';
+    const passage = text.slice(l.from, l.to);
+    const from = l.from + (passage.trim() ? passage.length - passage.trimStart().length : 0);
+    left.push({ file: l.file, line: text.slice(0, from).split('\n').length, text: short(passage), back: l.whole ? '' : short(l.back), why: l.why });
+    last = { ...l };
+  }
+  return { files, left };
+}
+
+/** Commits `files` (null: removed) on top of HEAD and brings the checkout there. */
+async function commitFilesHeld(dir: string, files: Map<string, Draft | null>, message: string, author?: CommitAuthor): Promise<string> {
+  const head = (await gitPlumb(dir, ['rev-parse', 'HEAD'])).trim();
+  const removed: string[] = [], put: string[] = [];
+  for (const [p, d] of files) {
+    if (!d) { removed.push(`0 ${'0'.repeat(head.length)}\t${p}\0`); continue; }
+    const oid = d.oid ?? (await gitPlumb(dir, ['hash-object', '-w', '--stdin'], { input: d.text! })).trim();
+    put.push(`${d.mode} ${oid}\t${p}\0`);
+  }
+  const index = path.join(os.tmpdir(), `aldine-index-${crypto.randomBytes(8).toString('hex')}`);
+  const env = { GIT_INDEX_FILE: index };
+  try {
+    await gitPlumb(dir, ['read-tree', head], { env });
+    await gitPlumb(dir, ['update-index', '-z', '--index-info'], { env, input: [...removed, ...put].join('') });
+    const tree = (await gitPlumb(dir, ['write-tree'], { env })).trim();
+    const hash = (await gitPlumb(dir, ['commit-tree', tree, '-p', head, '-m', stripAttestation(message)], { env: authorEnv(author) })).trim();
+    await gitPlumb(dir, ['merge', '--ff-only', '--no-overwrite-ignore', hash]);
+    if ((await gitPlumb(dir, ['rev-parse', 'HEAD'])).trim() !== hash) throw new Error('the branch could not be moved to the reverted version');
+    return hash;
+  } finally {
+    fs.rmSync(index, { force: true });
+  }
 }
 
 /** Author name of each commit, in the order given (a hash that does not

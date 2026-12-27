@@ -17,6 +17,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   press **Attach to the selected words** on its card. The card keeps the words
   it was first made on. A suggestion moved this way is not applied to the new
   words.
+- **Move to…** in the menu of a file or folder moves it without dragging, also
+  by keyboard and on a phone. It lists the project's folders and the top
+  level, and offers Undo.
 - Live pages (experimental, off): the page you are writing on changes while
   you type, also in a thesis or book of several hundred pages. The usual
   typeset still runs behind it and makes the PDF you download. New labels,
@@ -216,6 +219,16 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   selected there.
 - **Show**, after you add a comment or a suggestion with the sidebar closed,
   goes to the new thread and marks it, instead of opening the top of the list.
+- **Revert these changes** and **Undo this change** in History no longer refuse
+  everything because someone typed a word in the same paragraph or on the
+  next line. The change goes and the typed words stay. Where someone edited
+  the changed words themselves, that passage stays as it is, and a list says
+  which places those are and why, and opens them.
+- An assistant's edit above the part you are reading no longer moves the text
+  under your eyes, in source and in Visual.
+- In **Rename**, `/name` moves a file to the top level and a name with a slash
+  at the end moves it into that folder. Before, `/name` closed the field and
+  did nothing.
 - When someone renames or moves the file you are typing in, or its folder, your
   tab goes on in the renamed file. The cursor, the scroll position and Undo
   stay, every word arrives once, and a short notice says who renamed it to what.

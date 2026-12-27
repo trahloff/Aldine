@@ -23,6 +23,7 @@ import { everydayCompletionSource, macroCompletionSource, pathCompletionSource }
 import { spellcheckExtension } from '../editor/spellcheck';
 import { latexNewlineIndent } from '../editor/newlineIndent';
 import { aldineHighlight, aldineLatex } from '../editor/latexHighlight';
+import { steadyDispatch } from '../editor/steadyScroll';
 import { setComments, type AnchoredComment, type CommentPlaces, type CommentRange } from '../editor/commentsEffect';
 import { charIds, locate, locator, makeAnchor, type Anchor } from '../util/anchors';
 import { latexWordCount } from '../util/latexwords';
@@ -839,6 +840,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     const collab = yCollab(ytext, awareness, { undoManager });
     const view = new EditorView({
       parent: hostRef.current,
+      dispatchTransactions: steadyDispatch(),
       scrollTo: start ? spotScroll(start) : undefined,
       state: EditorState.create({
         doc: ytext.toString(),
