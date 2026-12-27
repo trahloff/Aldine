@@ -1,10 +1,10 @@
-import type { Comment } from './db/types.js';
+import type { Applied, Comment } from './db/types.js';
 import { anchorAt, commentText, type CommentText } from './collab.js';
 import { CONTEXT, type Anchor, type CharId, type Place } from './anchors.js';
-import { MAX_QUOTE } from './comments.js';
+import { MAX_COMMENT_TEXT, MAX_QUOTE, capped } from './comments.js';
 
 /** Where a listed comment's text is now (`line` counts from 1), or why no place can be named; neither for one that is on no passage or was not searched for. */
-export type Placed = Comment & ({ at: { from: number; to: number; line: number }; guess?: true } | { lost: 'gone' | 'unclear' } | { at?: undefined; lost?: undefined });
+export type Placed = Comment & ({ at: { from: number; to: number; line: number }; guess?: true; changed?: true } | { lost: 'gone' | 'unclear' } | { at?: undefined; lost?: undefined });
 
 /** Longest stretch of placing comments before the server's other work gets a turn. */
 const SLICE_MS = 20;
@@ -57,7 +57,7 @@ export const withPlaces = (projectId: string, list: Comment[]): Promise<Placed[]
     if (c.decision?.project) return c; // on no passage, so none is lost
     const at = shownAt(c, file);
     if (!at) return c;
-    return 'lost' in at ? { ...c, lost: at.lost } : { ...c, at: { from: at.from, to: at.to, line: line(at.from) }, ...(at.guess ? { guess: true } : {}) };
+    return 'lost' in at ? { ...c, lost: at.lost } : { ...c, at: { from: at.from, to: at.to, line: line(at.from) }, ...(at.guess ? { guess: true } : {}), ...(at.changed ? { changed: true } : {}) };
   });
 
 /** The line (from 1) of an offset in `text`. */
@@ -72,16 +72,19 @@ export function lineIn(text: string): (offset: number) => number {
 }
 
 /** Whether Accept may change the text at `at`: it is the commented text, all of it. */
-export const isCertain = (at: Place): at is { from: number; to: number; partial?: undefined; guess?: undefined } => !('lost' in at) && !at.partial && !at.guess;
+export const isCertain = (at: Place): at is { from: number; to: number; partial?: undefined; guess?: undefined; changed?: undefined } => !('lost' in at) && !at.partial && !at.guess && !at.changed;
 
 export const ALREADY_RESOLVED = 'This suggestion was already applied, or its thread was resolved. Nothing was changed; reopen the thread to apply it.';
 
+export const MADE_FOR_OTHER_WORDS = 'This suggestion was written for other words than the ones its comment is attached to now, so nothing was applied.';
+
 /** The same in one word, for a client. */
-export const whyNot = (at: Place): 'gone' | 'unclear' | 'long' | 'old' => ('lost' in at ? at.lost : at.partial ? 'long' : 'old');
+export const whyNot = (at: Place): 'gone' | 'unclear' | 'long' | 'old' => ('lost' in at ? at.lost : at.changed ? 'gone' : at.partial ? 'long' : 'old');
 
 /** Why a suggestion was not applied, for people and assistants. */
 export function notApplied(at: Place): string {
   if (!('lost' in at)) {
+    if (at.changed) return 'The commented text was changed since the suggestion was made, so nothing was applied.';
     return at.partial ? `The commented text is longer than ${MAX_QUOTE.toLocaleString('en-US')} characters and only its start was kept, so nothing was applied.`
       : 'This suggestion is from an older version of Aldine, and the text has moved since. It cannot be told for certain which words it was made on, so nothing was applied.';
   }
@@ -122,8 +125,20 @@ export function anchorFrom(projectId: string, branch: string, file: string, sent
       });
     } else if (now.text.startsWith(quote, from)) at = { from, to: from + quote.length };
     else at = now.place({ from, to: from + quote.length, quote });
-    const anchor = 'lost' in at ? null : anchorAt(projectId, branch, file, at.from, at.to);
+    const anchor = 'lost' in at || at.changed ? null : anchorAt(projectId, branch, file, at.from, at.to);
     if (anchor) return anchor;
   }
   throw Object.assign(new Error('The selected text is not in the file as it is now. Select it again, then add the comment.'), { statusCode: 409 });
+}
+
+/** What finds `text`, just put in at `from` in place of `was`, for taking it back out; null when nothing would. */
+export function appliedAt(projectId: string, branch: string, file: string, from: number, text: string, was: string): Omit<Applied, 'token'> | null {
+  if (was.length > MAX_COMMENT_TEXT) return null;
+  if (text) {
+    const anchor = anchorAt(projectId, branch, file, from, from + text.length);
+    return anchor && { anchor: capped(anchor), was };
+  }
+  const left = Math.min(from, 1), right = Math.min((commentText(projectId, branch, file)?.text.length ?? 0) - from, 1);
+  const anchor = left + right > 0 ? anchorAt(projectId, branch, file, from - left, from + right) : null;
+  return anchor && { anchor, gap: left, was };
 }

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { db } from './db/index.js';
-import type { Comment } from './db/types.js';
+import type { Applied, Comment } from './db/types.js';
 import { importPath, queued } from './util.js';
 import { hashText, type Anchor } from './anchors.js';
 
@@ -20,7 +20,7 @@ export const MAX_QUOTE = 2000;
 export const MAX_COMMENT_TEXT = 20000;
 const cap = (s: string | undefined, n: number) => (s == null ? s : s.slice(0, n));
 
-const capped = (a: Anchor): Anchor => (a.quote.length > MAX_QUOTE ? { ...a, quote: a.quote.slice(0, MAX_QUOTE), quoteHash: hashText(a.quote) } : a);
+export const capped = (a: Anchor): Anchor => (a.quote.length > MAX_QUOTE ? { ...a, quote: a.quote.slice(0, MAX_QUOTE), quoteHash: hashText(a.quote) } : a);
 
 /**
  * What Home needs of each project's comments, which it would otherwise read
@@ -118,9 +118,9 @@ export async function updateThread(projectId: string, id: string, change: (c: Co
   return found;
 }
 
-/** The thread to accept was deleted, resolved or lost its suggestion since it was read. */
+/** The thread to accept was deleted, resolved or lost its suggestion since it was read, or is attached to other words than the suggestion was written for. */
 export class NothingToAcceptError extends Error {
-  constructor(readonly why: 'gone' | 'resolved' | 'no-suggestion') { super(`nothing to accept: ${why}`); }
+  constructor(readonly why: 'gone' | 'resolved' | 'no-suggestion' | 'other-words') { super(`nothing to accept: ${why}`); }
 }
 
 /** Threads being applied; `settled` once somebody resolves or reopens one meanwhile. */
@@ -141,6 +141,8 @@ export async function resolvedByApplying<T>(projectId: string, id: string, apply
     const thread = await updateThread(projectId, id, (c) => {
       if (c.resolved) throw new NothingToAcceptError('resolved');
       if (c.suggestion === undefined) throw new NothingToAcceptError('no-suggestion');
+      if (c.madeOn !== undefined) throw new NothingToAcceptError('other-words');
+      delete c.applied;
       c.resolved = true;
       applying.set(id, during); // in here: the write queued behind this one may be somebody's resolve
     });
@@ -155,6 +157,53 @@ export async function resolvedByApplying<T>(projectId: string, id: string, apply
       }
     }
   } finally { if (applying.get(id) === during) applying.delete(id); }
+}
+
+/** Keeps what takes the suggestion of thread `id` back; the token for it. */
+export async function keepApplied(projectId: string, id: string, applied: Omit<Applied, 'token'>): Promise<string | null> {
+  const token = crypto.randomBytes(16).toString('base64url');
+  return (await updateThread(projectId, id, (c) => { c.applied = { token, ...applied }; })) && token;
+}
+
+/** The suggestion was taken back already, or accepted again since. */
+export class NothingToTakeBackError extends Error {}
+
+/**
+ * Takes the accepted suggestion of thread `id` back with the thread opened
+ * first, the way resolvedByApplying resolves it first. `restore` gets what was
+ * applied and calls `restored` once the text holds what was there before, with
+ * its anchor (null: the thread keeps its own); without that the thread stays as it was. Null when
+ * there is no such thread. Run it inside oneAccept.
+ */
+export async function reopenedByTakingBack<T>(projectId: string, id: string, token: string, restore: (applied: Applied, thread: Comment, restored: (anchor: Anchor | null) => void) => Promise<T>): Promise<T | null> {
+  let was = true;
+  let anchor: Anchor | null | undefined;
+  const thread = await updateThread(projectId, id, (c) => {
+    if (!c.applied || c.applied.token !== token) throw new NothingToTakeBackError();
+    was = c.resolved;
+    c.resolved = false;
+  });
+  if (!thread) return null;
+  try { return await restore(thread.applied!, thread, (a) => { anchor = a; }); }
+  finally {
+    await updateThread(projectId, id, (c) => {
+      if (anchor === undefined) { c.resolved = was; return; }
+      delete c.applied;
+      if (anchor) c.anchor = capped(anchor);
+    });
+  }
+}
+
+/** Puts thread `id` on other words. `allow` sees it as it is stored then, and may throw. */
+export async function attachComment(projectId: string, id: string, file: string, anchor: Anchor, allow: (c: Comment) => void): Promise<Comment | null> {
+  return updateThread(projectId, id, (c) => {
+    allow(c);
+    const first = c.madeOn ?? c.anchor.quote ?? '';
+    c.file = file;
+    c.anchor = capped(anchor);
+    if (first && first !== c.anchor.quote) c.madeOn = first;
+    else delete c.madeOn;
+  });
 }
 
 export async function listComments(projectId: string, branch: string): Promise<Comment[]> {
@@ -301,7 +350,10 @@ export async function editComment(projectId: string, id: string, change: { body?
     } else {
       if (change.body !== undefined) rewrite(c, change.body);
       if (change.suggestion === null) delete c.suggestion;
-      else if (change.suggestion !== undefined) c.suggestion = cap(change.suggestion, MAX_COMMENT_TEXT)!;
+      else if (change.suggestion !== undefined) {
+        c.suggestion = cap(change.suggestion, MAX_COMMENT_TEXT)!;
+        delete c.madeOn; // written for the words it is on now
+      }
       c.editedAt = at;
     }
   });
