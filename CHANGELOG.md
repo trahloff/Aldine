@@ -169,7 +169,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - On a phone, the pane you choose with the Editor/PDF switch is still there
   after a reload.
 - For reviewers the toolbar's comment button says **Comment**, and on a phone
-  the notice says where to find it: **Comment on the selection** in the … menu.
+  the notice says where to find it: **Comment on the selection** in the … menu,
+  which the PDF's own … menu has now too.
 - Aldine sends its own scripts and styles compressed, also without a reverse
   proxy that compresses, and browsers keep them until an update changes them.
   The first visit loads faster on a slow connection, and later visits no longer

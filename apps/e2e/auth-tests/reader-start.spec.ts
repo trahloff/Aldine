@@ -306,7 +306,9 @@ for (const [where, options] of [['a phone', PHONE], ['a desktop', {}]] as const)
           const text = span.firstChild as Text, i = text.data.indexOf(w);
           getSelection()!.setBaseAndExtent(text, i, text, i + w.length);
         }, words);
-        if (phone) { await page.getByTestId('toolbar-more').click(); await page.getByTestId('more-comment').click(); } else await page.getByTestId('add-comment').click();
+        // a phone has two … menus over the PDF: either will do
+        const menu = suggestion ? 'pdf-more' : 'toolbar-more', row = suggestion ? 'pdf-more-comment' : 'more-comment';
+        if (phone) { await page.getByTestId(menu).click(); await page.getByTestId(row).click(); } else await page.getByTestId('add-comment').click();
         await expect(page.getByTestId('comment-quote')).toHaveText(words);
         await page.getByTestId('comment-body').fill(`About ${words}`);
         if (suggestion) {

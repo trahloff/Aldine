@@ -4804,6 +4804,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                     ...(activeFile && !previewing ? [{ id: 'jump', label: 'Show this line in the PDF', onSelect: () => jumpToPdf(), testId: 'pdf-more-jump' } as MenuEntry] : []),
                   ];
                   return [
+                    // the notice names the … menu, and here a phone shows two
+                    ...(!noComments ? [{ id: 'comment', label: COMMENT_ROW, onSelect: startComment, testId: 'pdf-more-comment' } as MenuEntry, { kind: 'separator' } as MenuEntry] : []),
                     ...(jumps.length ? [...jumps, { kind: 'separator' } as MenuEntry] : []),
                     { id: 'zoom-in', label: 'Zoom in', onSelect: () => zoomPdf(1), testId: 'pdf-more-zoom-in' },
                     { id: 'zoom-out', label: 'Zoom out', onSelect: () => zoomPdf(-1), testId: 'pdf-more-zoom-out' },
