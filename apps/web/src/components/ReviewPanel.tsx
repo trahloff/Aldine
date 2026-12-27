@@ -402,7 +402,7 @@ export default function ReviewPanel({ projectId, comments, branch, branches, sho
         <div className="review__suggestion">
           <div className="review__sugg-label">Suggested change</div>
           <pre className="review__sugg-text">{c.suggestion || '(delete)'}</pre>
-          {!c.resolved && !readOnly && canAccept && <button className="btn btn--small review__accept" data-testid={`accept-${c.id}`} onClick={() => onAccept(c)}>Accept</button>}
+          {!c.resolved && !readOnly && canAccept && c.madeOn === undefined && <button className="btn btn--small review__accept" data-testid={`accept-${c.id}`} onClick={() => onAccept(c)}>Accept</button>}
         </div>
       )}
       <div className="review__meta">

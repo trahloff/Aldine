@@ -17,10 +17,10 @@ function tab(...files: string[]) {
   const begin = (thread: string, file: string, pane: string | null) =>
     steps.begin({ scope: 'p::main', thread, suggestion: 's', file: () => file, pane: pane ? texts[pane].history : null });
   const accept = (thread: string, file: string, pane: string | null) => { const s = begin(thread, file, pane); steps.accepted(s, 't'); return s; };
-  const press = (dir: 'undo' | 'redo', f: string | null, answer: (s: AcceptStep) => void = (s) => (dir === 'undo' ? steps.takenBack(s) : steps.accepted(s, 't2', true))) => {
-    const s = steps.turn('p::main', dir, f ? texts[f].history : null, () => press(dir, f, answer));
-    if (s === 'wait') return;
-    if (s) { log.push(`${dir} ${s.thread}`); steps.busy(s); answer(s); } else if (f) texts[f].history[dir]();
+  const press = (dir: 'undo' | 'redo', f: string | null, answer: (s: AcceptStep) => void = (s) => { if (dir === 'undo') steps.takenBack(s); else steps.accepted(s, 't2', true); }) => {
+    const s = steps.turn('p::main', dir, f ? texts[f].history : null);
+    if (s === 'waits' || s === 'busy') { log.push(s); return; }
+    if (s) { log.push(`${dir} ${s.thread}`); steps.ask(s, dir === 'undo' ? 'undoing' : 'accepting'); answer(s); } else if (f) texts[f].history[dir]();
   };
   const read = (f: string) => texts[f].text.toString().slice(f.length + 1);
   return { steps, type, begin, accept, press, read, log };
@@ -93,43 +93,84 @@ describe('accepted suggestions among the steps of undo', () => {
     expect(t.log).toEqual(['undo X']);
   });
 
-  it('waits for an Accept that is on its way', () => {
+  it('a press while an Accept is on its way is for that Accept, and a second one for nothing', () => {
     const t = tab('a');
     t.type('a', 'one');
     const s = t.begin('X', 'a', 'a');
     t.press('undo', 'a');
     t.press('undo', 'a');
-    expect([t.log, t.read('a')]).toEqual([[], 'one']);
-    t.steps.accepted(s, 't');
-    expect([t.log, t.read('a')]).toEqual([['undo X'], '']);
+    expect([t.log, t.read('a')]).toEqual([['waits', 'busy'], 'one']);
+    expect([t.steps.accepted(s, 't'), t.read('a')]).toEqual(['turn', 'one']);
+    t.steps.ask(s, 'undoing');
+    t.press('undo', 'a');
+    expect([t.steps.takenBack(s), t.log.at(-1), t.read('a')]).toEqual([null, 'busy', 'one']);
   });
 
-  it('undoes nothing in place of an Accept that failed or cannot be undone', () => {
+  it('a waiting press comes to nothing once something is typed after it, also right after other typing', () => {
+    for (const first of ['', 'two']) {
+      const t = tab('a');
+      t.type('a', 'one');
+      const s = t.begin('X', 'a', 'a');
+      t.press('undo', 'a');
+      if (first) t.type('a', first);
+      t.type('a', 'three');
+      expect([t.steps.accepted(s, 't'), t.read('a')]).toEqual(['typed', `one${first}three`]);
+    }
+  });
+
+  it('typing that joins the step before a waiting press counts too', () => {
+    const t = tab('a', 'b');
+    t.type('b', 'one');
+    const s = t.begin('X', 'a', 'a');
+    t.press('undo', 'a');
+    t.type('b', ' more');
+    expect(t.steps.accepted(s, 't')).toBe('typed');
+  });
+
+  it('what is typed while an Accept is on its way is undone first, without waiting', () => {
+    const t = tab('a');
+    t.type('a', 'one');
+    const s = t.begin('X', 'a', 'a');
+    t.type('a', ' two');
+    t.press('undo', 'a');
+    expect([t.log, t.read('a')]).toEqual([[], 'one']);
+    t.steps.accepted(s, 't');
+    t.press('undo', 'a');
+    expect(t.log).toEqual(['undo X']);
+  });
+
+  it('typed while it is taken back: nothing is left to do again, and undo goes to the typing', () => {
+    const t = tab('a');
+    t.accept('X', 'a', 'a');
+    t.press('undo', 'a', (s) => { t.type('a', 'new'); t.press('redo', 'a'); expect(t.steps.takenBack(s)).toBe('typed'); });
+    t.press('redo', 'a');
+    expect([t.log, t.read('a')]).toEqual([['undo X', 'waits'], 'new']);
+    t.press('undo', 'a');
+    expect(t.read('a')).toBe('');
+  });
+
+  it('the other key takes a waiting press back', () => {
+    const t = tab('a');
+    const s = t.begin('X', 'a', 'a');
+    t.press('undo', 'a');
+    t.press('redo', 'a');
+    expect([t.log, t.steps.accepted(s, 't')]).toEqual([['waits', 'waits'], null]);
+  });
+
+  it('an Accept that failed or was never answered holds up nothing', () => {
     const t = tab('a');
     t.type('a', 'one');
     const s = t.begin('X', 'a', 'a');
     t.press('undo', 'a');
     t.steps.failed(s);
     expect(t.read('a')).toBe('one');
-    t.accept('Y', 'a', 'a');
-    t.press('undo', 'a', (y) => { t.press('undo', 'a'); t.steps.failed(y); });
-    expect([t.log, t.read('a')]).toEqual([['undo Y'], 'one']);
     t.press('undo', 'a');
-    expect(t.read('a')).toBe('');
-  });
-
-  it('asks again after no answer', () => {
-    const t = tab('a');
-    t.type('a', 'one');
-    t.accept('X', 'a', 'a');
-    t.press('undo', 'a', (s) => t.steps.failed(s, 'done'));
-    t.press('undo', 'a');
-    expect([t.log, t.read('a')]).toEqual([['undo X', 'undo X'], 'one']);
+    expect([t.log, t.read('a')]).toEqual([['waits'], '']);
   });
 
   it('is of one branch only', () => {
     const t = tab('a');
     t.accept('X', 'a', 'a');
-    expect(t.steps.turn('p::other', 'undo', null, () => {})).toBe(null);
+    expect(t.steps.turn('p::other', 'undo', null)).toBe(null);
   });
 });

@@ -11,12 +11,14 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - Undo an accepted suggestion: the undo key right after **Accept** takes the
   suggestion back out of the text and opens its thread again, also in a file
   you do not have open. It used to undo what you had typed before. The notice
-  has an **Undo** too. If the text was changed since, nothing happens and
-  Aldine says so.
+  has an **Undo** too. If the accepted text was changed since, or letters were
+  typed right against it, it stays and Aldine says so. With accounts, only the
+  person who accepted a suggestion can undo it, until they close or reload the
+  page.
 - A comment whose text was deleted can be put on other words: select them and
   press **Attach to the selected words** on its card. The card keeps the words
-  it was first made on. A suggestion moved this way is not applied to the new
-  words.
+  it was first made on. A suggestion moved this way is neither shown as an edit
+  nor applied there.
 - **Move to…** in the menu of a file or folder moves it without dragging, also
   by keyboard and on a phone. It lists the project's folders and the top
   level, and offers Undo.

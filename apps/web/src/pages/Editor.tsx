@@ -144,6 +144,7 @@ const NO_TEX = 'Nothing to typeset: create a .tex file first';
 const NO_PDF_TOAST = { key: 'no-pdf' };
 /** The notice whose Undo takes an accepted suggestion back; one at a time. */
 const ACCEPT_UNDO = 'accept-undo';
+const ACCEPT_BUSY = 'accept-busy';
 
 /** Commits the review dialog will render: one diff request each, so a branch
  *  Claude wrote hundreds of commits into shows a count, not a wall. */
@@ -2226,7 +2227,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (!activeFile) return;
     const ranges = comments
       .filter((c) => c.file === activeFile && c.branch === branch && !c.decision?.project)
-      .map((c) => ({ id: c.id, anchor: c.anchor, resolved: c.resolved, suggestion: c.suggestion, author: c.author, body: c.body, replies: c.replies.length, at: c.createdAt, canAccept, canDismiss }));
+      .map((c) => ({ id: c.id, anchor: c.anchor, resolved: c.resolved, suggestion: c.madeOn === undefined ? c.suggestion : undefined, author: c.author, body: c.body, replies: c.replies.length, at: c.createdAt, canAccept, canDismiss }));
     requestAnimationFrame(() => codeRef.current?.setCommentRanges(ranges));
   }, [comments, activeFile, branch, canAccept, canDismiss]);
   useEffect(() => setActiveComment(null), [activeFile]);
@@ -2868,6 +2869,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const commentsRef = useRef(comments);
   commentsRef.current = comments;
   const inFile = (s: AcceptStep) => (s.file() === activeFileRef.current ? '' : ` in ${s.file()}`);
+  const takeBackRef = useRef<(s: AcceptStep) => Promise<void>>(async () => {});
+  const acceptAgainRef = useRef<(s: AcceptStep) => void>(() => {});
   const takeBack = useCallback(async (s: AcceptStep) => {
     dismissToast(ACCEPT_UNDO);
     if (!s.token) {
@@ -2875,20 +2878,20 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       toast('This suggestion cannot be undone here. Nothing was changed: edit the text by hand.', 'error');
       return;
     }
-    accepts.busy(s);
+    accepts.ask(s, 'undoing');
     try {
       await api.undoAccept(id, s.thread, s.token);
     } catch (err: any) {
-      // refused for good; signed out, too many requests or no answer: the next press asks again
-      const refused = err instanceof ApiError && err.status >= 400 && err.status < 500 && err.status !== 401 && err.status !== 429;
-      accepts.failed(s, refused ? undefined : 'done');
-      toast(refused && err.body?.reason ? err.message : `Could not undo the suggestion: ${err.message}`, 'error');
+      accepts.failed(s);
+      if (err instanceof ApiError && err.body?.reason) toast(err.message, 'error');
+      else toast(`Could not undo the suggestion: ${err.message} The undo key now undoes your own last edit.`, 'error', { label: 'Try again', testId: 'accept-undo-again', key: ACCEPT_UNDO, onClick: () => void takeBackRef.current(s) });
       void loadComments();
       return;
     }
-    accepts.takenBack(s);
+    const pressed = accepts.takenBack(s);
     if (branchRef.current === branch) onDocChanged(true);
-    toast(`Suggestion${inFile(s)} undone. It is open again.`, 'ok');
+    toast(pressed === 'typed' ? `Suggestion${inFile(s)} undone. It was not applied again, because you typed after that.` : `Suggestion${inFile(s)} undone. It is open again.`, 'ok');
+    if (pressed === 'turn') acceptAgainRef.current(s);
     await loadComments();
     bumpComments();
   }, [id, branch, loadComments, bumpComments, onDocChanged, toast, dismissToast]);
@@ -2901,35 +2904,39 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       scope, thread: c.id, suggestion: c.suggestion, pane: codeRef.current?.undoHistory() ?? null,
       file: () => commentsRef.current.find((x) => x.id === c.id)?.file ?? c.file,
     });
-    if (again) accepts.busy(again);
+    if (again) accepts.ask(again, 'accepting');
     try {
       const { undo } = await api.acceptSuggestion(id, c.id, branch);
-      accepts.accepted(step, undo ?? null, !!again);
+      const pressed = accepts.accepted(step, undo ?? null, !!again);
+      if (pressed === 'turn') void takeBack(step);
       // The change comes back from the server like someone else's edit, but it is this person's.
       if (branchRef.current === branch) onDocChanged(true);
       await loadComments();
       bumpComments();
       if (step.state !== 'done') return; // undone by a press that waited for it, which has its own notice
-      toast('Suggestion applied', 'ok', undo ? { label: 'Undo', testId: 'accept-undo', key: ACCEPT_UNDO, onClick: () => { if (step.state === 'done') void takeBack(step); } } : undefined);
+      toast(pressed === 'typed' ? 'Suggestion applied. It was not undone, because you typed after that.' : 'Suggestion applied', 'ok', undo ? { label: 'Undo', testId: 'accept-undo', key: ACCEPT_UNDO, onClick: () => { if (step.state === 'done') void takeBack(step); } } : undefined);
     } catch (err: any) {
-      if (step.state === 'busy') accepts.failed(step);
+      if (step.state === 'accepting') accepts.failed(step);
       toast(err.message || 'Could not accept the suggestion', 'error');
       void loadComments(); // someone else may have accepted it first
     }
   }, [id, branch, scope, loadComments, bumpComments, onDocChanged, toast, takeBack]);
-  const undoStep = useCallback((dir: Direction, history: ReturnType<CodePaneHandle['undoHistory']>, again: () => void): boolean => {
-    const s = accepts.turn(scope, dir, history, again);
-    if (!s) return false;
-    if (s === 'wait') return true;
-    if (dir === 'undo') { void takeBack(s); return true; }
+  takeBackRef.current = takeBack;
+  acceptAgainRef.current = (s) => {
     const c = commentsRef.current.find((x) => x.id === s.thread);
-    if (c && c.suggestion === s.suggestion) void acceptSuggestion(c, s);
-    else {
-      accepts.failed(s);
-      toast('The suggestion was changed or deleted since, so it was not applied again.', 'info');
-    }
+    if (c && c.suggestion === s.suggestion) { void acceptSuggestion(c, s); return; }
+    accepts.failed(s);
+    toast('The suggestion was changed or deleted since, so it was not applied again.', 'info');
+  };
+  const undoStep = useCallback((dir: Direction, history: AcceptStep['pane']): boolean => {
+    const s = accepts.turn(scope, dir, history);
+    if (!s) return false;
+    if (s === 'busy') toast('Aldine is still busy with the suggestion. Press the key again when it is done.', 'info', { key: ACCEPT_BUSY });
+    if (s === 'waits' || s === 'busy') return true;
+    if (dir === 'undo') void takeBack(s);
+    else acceptAgainRef.current(s);
     return true;
-  }, [scope, takeBack, acceptSuggestion, toast]);
+  }, [scope, takeBack, toast]);
   // Accept takes the focus out of the text: undo pressed right after it is meant for it all the same.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -2938,8 +2945,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       const at = document.activeElement;
       if (at instanceof HTMLElement && (at.isContentEditable || at.closest('input, textarea, select, .cm-editor'))) return;
       const dir = key === 'y' || e.shiftKey ? 'redo' : 'undo';
-      const press = () => undoStep(dir, null, press);
-      if (press()) e.preventDefault();
+      if (undoStep(dir, null)) e.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

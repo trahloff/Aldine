@@ -20,12 +20,18 @@ export interface AcceptStep {
   file(): string;
   /** The server's word for taking it back; null when it has none. */
   token: string | null;
-  state: 'busy' | 'done' | 'undone';
-  /** When it was accepted or taken back last, in the order of all steps. */
+  /** `accepting`, `undoing`: the server was asked and has not answered. */
+  state: 'accepting' | 'done' | 'undoing' | 'undone' | 'failed';
+  /** When it was asked for last, in the order of all steps. */
   at: number;
+  /** The key that turns it round again was pressed before the server answered, at this time. */
+  pressed: number | null;
   /** The history of the text that was open then. */
   readonly pane: Manager | null;
 }
+
+/** What becomes of a key pressed while the server was asked: `turn` the step round now, or `typed`: dropped, as something was typed after it. */
+export type Pressed = 'turn' | 'typed' | null;
 
 export function acceptSteps() {
   let clock = 0;
@@ -34,72 +40,81 @@ export function acceptSteps() {
   const when = new WeakMap<object, number>();
   const names = new WeakMap<Manager, () => string>();
   let steps: AcceptStep[] = [];
-  let waiting: Array<() => void> = [];
 
   const inText = (s: AcceptStep, m: Manager) => s.pane === m || names.get(m)?.() === `${s.scope}::${s.file()}`;
   const top = (stack: readonly object[]) => (stack.length ? when.get(stack[stack.length - 1]) ?? 0 : 0);
   const drop = (gone: (s: AcceptStep) => boolean) => { steps = steps.filter((s) => !gone(s)); };
-  const settled = (go: boolean) => {
-    const presses = waiting;
-    waiting = [];
-    // one that waits again puts itself back; after a refusal the person reads why first
-    if (go) for (const press of presses) press();
+  const answered = (s: AcceptStep): Pressed => {
+    const { pressed } = s;
+    s.pressed = null;
+    return pressed === null ? null : edited > pressed ? 'typed' : 'turn';
   };
 
   return {
     /** Follows a text's undo history, from its start. */
     track(m: Manager, name: () => string): void {
       names.set(m, name);
-      m.on('stack-item-added', ({ stackItem, type }: { stackItem: object; type: Direction }) => {
+      const onEdit = ({ stackItem, type }: { stackItem: object; type: Direction }) => {
         when.set(stackItem, ++clock);
         if (type !== 'undo' || m.redoing) return;
         edited = clock;
         // a new edit ends what could be done again, as in the history itself
         drop((s) => s.state === 'undone' && inText(s, m));
-      });
+      };
+      m.on('stack-item-added', onEdit);
+      m.on('stack-item-updated', onEdit); // typing soon after typing joins the step before
     },
     /** An Accept was asked for. What is typed from here on is a step of its own, after it. */
     begin(s: Pick<AcceptStep, 'scope' | 'thread' | 'suggestion' | 'file' | 'pane'>): AcceptStep {
       s.pane?.stopCapturing();
-      const step: AcceptStep = { ...s, token: null, state: 'busy', at: ++clock };
+      const step: AcceptStep = { ...s, token: null, state: 'accepting', at: ++clock, pressed: null };
       drop((x) => x.scope === s.scope && x.thread === s.thread);
       steps.push(step);
       return step;
     },
     /** The server is asked to take a step back, or to accept it again. */
-    busy(s: AcceptStep): void { s.state = 'busy'; },
-    accepted(s: AcceptStep, token: string | null, again = false): void {
+    ask(s: AcceptStep, state: 'accepting' | 'undoing'): void {
+      s.pane?.stopCapturing();
+      s.state = state;
+      s.at = ++clock;
+    },
+    accepted(s: AcceptStep, token: string | null, again = false): Pressed {
       s.token = token;
       s.state = 'done';
-      if (again) s.at = ++clock;
-      else {
+      if (!again) {
         drop((x) => x.state === 'undone' && x.scope === s.scope);
         s.pane?.clear(false, true);
       }
-      settled(true);
+      return answered(s);
     },
-    takenBack(s: AcceptStep): void {
+    takenBack(s: AcceptStep): Pressed {
       s.state = 'undone';
-      s.at = ++clock;
-      settled(true);
+      const pressed = answered(s);
+      if (edited < s.at) return pressed;
+      drop((x) => x === s); // as a new edit does after it
+      return pressed && 'typed';
     },
-    /** Nothing was changed. `retry`: the step stays as it was, for another try. */
-    failed(s: AcceptStep, retry?: 'done' | 'undone'): void {
-      if (retry) s.state = retry;
-      else drop((x) => x === s);
-      settled(false);
+    /** Refused or not answered: it is no step any more, and holds up no other. */
+    failed(s: AcceptStep): void {
+      s.state = 'failed';
+      drop((x) => x === s);
     },
     /**
      * Whose turn it is on `dir` in the text of `m` (null: outside any text): an
-     * Accept's, or null for the history itself. 'wait': the server is still at
-     * an earlier one, and `press` comes again after it.
+     * Accept's, or null for the history itself. While the server is asked about
+     * that Accept, a press waits for this answer only and is told by it
+     * (`waits`), or it has nothing to do yet (`busy`).
      */
-    turn(scope: string, dir: Direction, m: Manager | null, press: () => void): AcceptStep | 'wait' | null {
-      const mine = steps.filter((s) => s.scope === scope && (s.at > edited || (m && inText(s, m))));
-      if (mine.some((s) => s.state === 'busy')) { waiting.push(press); return 'wait'; }
+    turn(scope: string, dir: Direction, m: Manager | null): AcceptStep | 'waits' | 'busy' | null {
       const last = m ? top(dir === 'undo' ? m.undoStack : m.redoStack) : 0;
-      return mine.filter((s) => s.state === (dir === 'undo' ? 'done' : 'undone') && s.at > last)
+      const s = steps.filter((x) => x.scope === scope && (x.at > edited || (m && inText(x, m))) && x.at > last && x.state !== (dir === 'undo' ? 'undone' : 'done'))
         .reduce<AcceptStep | null>((a, b) => (a && a.at > b.at ? a : b), null);
+      if (s?.state !== 'accepting' && s?.state !== 'undoing') return s;
+      const turns = s.state === (dir === 'undo' ? 'accepting' : 'undoing');
+      if (turns === (s.pressed !== null)) return 'busy';
+      s.pressed = turns ? ++clock : null; // the other key takes a waiting press back
+      m?.stopCapturing();
+      return 'waits';
     },
   };
 }
