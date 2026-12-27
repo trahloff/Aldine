@@ -1,5 +1,5 @@
 import type { Browser } from '@playwright/test';
-import { test, expect } from '../fixtures';
+import { choseSource, test, expect } from '../fixtures';
 import { openSidebarTab } from '../tests/helpers';
 
 /**
@@ -42,6 +42,7 @@ const comment = async (by: Person, id: string, quote: string, more: Record<strin
 const threads = async (by: Person, id: string) => (await by.api.get(`/api/projects/${id}/comments?branch=main`)).json() as Promise<{ id: string; resolved: boolean; replies: { body: string; author: string }[] }[]>;
 
 async function open(who: Person, id: string) {
+  await choseSource(who.page);
   await who.page.goto(`/p/${id}`);
   await expect(who.page.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true');
 }
