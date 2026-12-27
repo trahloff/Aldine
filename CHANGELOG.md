@@ -154,6 +154,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   folders. Assistants use `flat` in `export_submission`.
 
 ### Changed
+- Aldine sends its own scripts and styles compressed, also without a reverse
+  proxy that compresses, and browsers keep them until an update changes them.
+  The first visit loads faster on a slow connection, and later visits no longer
+  ask the server about each file.
 - A person accepts suggestions: in new projects, an assistant connected
   through MCP can suggest a change but no longer accept one. Its
   `accept_suggestion` answers `person_accepts` and changes nothing. The owner

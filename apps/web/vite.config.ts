@@ -3,7 +3,9 @@ import react from '@vitejs/plugin-react';
 import { execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { readFileSync, readdirSync } from 'node:fs';
-import { gzipSync } from 'node:zlib';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { promisify } from 'node:util';
+import { brotliCompress, constants, gzip, gzipSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
 
 const pkg = createRequire(import.meta.url)('./package.json') as { version: string };
@@ -65,6 +67,36 @@ function tourBudget(): Plugin {
   };
 }
 
+// The server sends these copies to browsers that accept them (preCompressed in
+// apps/server/src/app.ts), so an instance without a compressing proxy is fast
+// too and nothing is compressed per request. It reads the written files,
+// because later plugins may still change a chunk while the bundle is generated.
+// index.html gets no copy: the server rewrites it before sending.
+const COMPRESSIBLE = /\.(js|mjs|css|ttf|svg|json|wasm)$/;
+const COMPRESS_FROM_BYTES = 1024;
+function precompress(): Plugin {
+  return {
+    name: 'precompress-build',
+    apply: 'build',
+    async writeBundle({ dir }) {
+      const assets = join(dir!, 'assets');
+      const names = (await readdir(assets)).filter((name) => COMPRESSIBLE.test(name));
+      await Promise.all(names.map(async (name) => {
+        const file = join(assets, name);
+        const source = await readFile(file);
+        if (source.length < COMPRESS_FROM_BYTES) return;
+        const copies = {
+          br: await promisify(brotliCompress)(source, { params: { [constants.BROTLI_PARAM_SIZE_HINT]: source.length } }),
+          gz: await promisify(gzip)(source, { level: 9 }),
+        };
+        for (const [ext, data] of Object.entries(copies)) {
+          if (data.length < source.length) await writeFile(`${file}.${ext}`, data);
+        }
+      }));
+    },
+  };
+}
+
 export default defineConfig({
   // Relative base: chunk and asset URLs resolve from the loading script's own
   // URL, so one build serves at the root or under ALDINE_BASE_PATH. The server
@@ -74,7 +106,7 @@ export default defineConfig({
     __ALDINE_VERSION__: JSON.stringify(pkg.version),
     __ALDINE_REV__: JSON.stringify(gitRev()),
   },
-  plugins: [react(), pdfjsCmaps(), tourBudget()],
+  plugins: [react(), pdfjsCmaps(), tourBudget(), precompress()],
   server: {
     port: 5173,
     proxy: {

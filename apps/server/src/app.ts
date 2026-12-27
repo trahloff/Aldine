@@ -162,7 +162,9 @@ export async function buildApp(): Promise<FastifyInstance> {
     // No page of the app renders inside another page's frame: the OAuth
     // consent page grants account access on a single click. A share link's
     // token arrives in the page's query and must not leave in a Referer.
+    // It names the current build's files, so it is never reused unchecked.
     const sendIndex = (_req: unknown, reply: FastifyReply) => reply
+      .header('cache-control', 'no-cache')
       .header('content-security-policy', "frame-ancestors 'none'")
       .header('x-frame-options', 'DENY')
       .header('referrer-policy', 'same-origin')
@@ -171,10 +173,18 @@ export async function buildApp(): Promise<FastifyInstance> {
     // static plugin is told not to serve directory indexes or the file itself,
     // and every other app route lands in the not-found fallback below.
     app.get('/', sendIndex);
+    const hashedAssets = path.join(config.webDist, 'assets') + path.sep;
     await app.register(fastifyStatic, {
       root: config.webDist,
       prefix: '/',
       index: false,
+      // The build writes .br and .gz copies beside the files (precompress in
+      // apps/web/vite.config.ts); a file without a copy goes out as it is.
+      preCompressed: true,
+      // Vite puts a content hash in every name under assets/ and nowhere else.
+      setHeaders: (reply, file) => {
+        if (file.startsWith(hashedAssets)) reply.header('cache-control', 'public, max-age=31536000, immutable');
+      },
       // Compared after decoding and dot-segment collapse, the same view
       // send() takes: "/assets/..%2findex.html" is the raw file too.
       allowedPath: (pathname) => {
