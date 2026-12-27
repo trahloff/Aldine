@@ -2818,8 +2818,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     try {
       await api.undoAccept(id, s.thread, s.token);
     } catch (err: any) {
-      // refused for good, or not answered: then the next press asks again
-      const refused = err instanceof ApiError && err.status >= 400 && err.status < 500;
+      // refused for good; signed out, too many requests or no answer: the next press asks again
+      const refused = err instanceof ApiError && err.status >= 400 && err.status < 500 && err.status !== 401 && err.status !== 429;
       accepts.failed(s, refused ? undefined : 'done');
       toast(refused && err.body?.reason ? err.message : `Could not undo the suggestion: ${err.message}`, 'error');
       void loadComments();
@@ -2848,6 +2848,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       if (branchRef.current === branch) onDocChanged(true);
       await loadComments();
       bumpComments();
+      if (step.state !== 'done') return; // undone by a press that waited for it, which has its own notice
       toast('Suggestion applied', 'ok', undo ? { label: 'Undo', testId: 'accept-undo', key: ACCEPT_UNDO, onClick: () => { if (step.state === 'done') void takeBack(step); } } : undefined);
     } catch (err: any) {
       if (step.state === 'busy') accepts.failed(step);
