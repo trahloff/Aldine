@@ -71,8 +71,9 @@ function tourBudget(): Plugin {
 // apps/server/src/app.ts), so an instance without a compressing proxy is fast
 // too and nothing is compressed per request. It reads the written files,
 // because later plugins may still change a chunk while the bundle is generated.
-// index.html gets no copy: the server rewrites it before sending.
-const COMPRESSIBLE = /\.(js|mjs|css|ttf|svg|json|wasm)$/;
+// index.html gets no copy: the server rewrites it before sending. Nor do the
+// .ttf fonts: browsers take the .woff2 ones, which are compressed already.
+const COMPRESSIBLE = /\.(js|mjs|css|svg|json|wasm)$/;
 const COMPRESS_FROM_BYTES = 1024;
 function precompress(): Plugin {
   return {
