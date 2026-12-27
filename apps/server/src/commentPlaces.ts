@@ -117,6 +117,7 @@ export function anchorFrom(projectId: string, branch: string, file: string, sent
         from, to, quote, before: sent.before, after: sent.after,
         ...(typeof sent.twin === 'number' && sent.twin >= 0 && sent.twin <= 1 ? { twin: sent.twin } : {}),
         ...(Array.isArray(rows) && rows.length === 2 && rows.every((n) => Number.isSafeInteger(n) && n >= 0) ? { repeats: [rows[0], rows[1]] as [number, number] } : {}),
+        ...(sent.alone === true ? { alone: true as const } : {}),
         ...(typeof sent.textHash === 'string' ? { textHash: sent.textHash } : {}),
         ...(start && end ? { start, end } : {}),
       });

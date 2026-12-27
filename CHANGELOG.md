@@ -188,6 +188,11 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- A comment or suggestion on one of several passages that read alike, such as
+  entries of a bibliography, keeps its place when only its text can say where
+  it is, for example after a backup was restored without the editing history.
+  Any edit elsewhere in the file made it say that its text was changed or
+  deleted.
 - A project uploaded with old generated bibliography files, such as
   `main-blx.bib` from biblatex or `mainNotes.bib` from REVTeX, gets its
   citations and footnotes again. BibTeX read the old file instead of the one
