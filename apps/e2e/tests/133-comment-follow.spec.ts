@@ -40,7 +40,7 @@ const mark = (page: Page, id: string) => page.locator(`.cm-content [data-comment
 const marked = (page: Page, id: string) => expect.poll(async () => (await mark(page, id).allTextContents()).join(''));
 const toast = (page: Page, hasText: string | RegExp) => page.locator('.toast').filter({ hasText });
 const lines = (page: Page) => expect.poll(async () => (await page.locator('.cm-line').allTextContents()).join('\n'));
-const UNDO = 'ControlOrMeta+z', REDO = 'ControlOrMeta+Shift+z';
+const UNDO = 'ControlOrMeta+z', REDO = 'ControlOrMeta+Shift+Z';
 /** The caret to the end of the first line, and `word` typed there. */
 async function typeFirst(page: Page, word: string) {
   await page.locator('.cm-line').first().click();
@@ -259,6 +259,14 @@ test.describe('undo after Accept', () => {
       await lines(page).toBe(accepted);
       await page.keyboard.press(UNDO);
       await lines(page).toBe(TEXT.replace('line.', 'line. Mine'));
+      // the other key for redo; outside the text also what Caps Lock makes of the keys
+      const more = [...(process.platform === 'darwin' ? [] : [['Control+y', UNDO]]), ...(click ? [] : [['ControlOrMeta+Shift+z', 'ControlOrMeta+Z']])];
+      for (const [redo, undo] of more) {
+        await page.keyboard.press(redo);
+        await lines(page).toBe(accepted);
+        await page.keyboard.press(undo);
+        await lines(page).toBe(TEXT.replace('line.', 'line. Mine'));
+      }
       if (!click) await page.locator('.cm-line').last().click();
       await page.keyboard.press(UNDO);
       await lines(page).toBe(TEXT);
