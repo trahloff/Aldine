@@ -222,7 +222,7 @@ test.describe('undo pressed while the server has not answered', () => {
       await page.getByTestId(`accept-${cid}`).click();
       await page.locator('.cm-line').first().click();
       await page.keyboard.press(UNDO);
-      await expect(toast(page, 'Could not reach the server')).toBeVisible({ timeout: 30_000 });
+      await expect(toast(page, 'No answer from the server')).toBeVisible({ timeout: 30_000 });
       await lines(page).toBe(TEXT.replace('line.', 'line. Mine'));
       await page.keyboard.press(UNDO);
       await lines(page).toBe(TEXT);
