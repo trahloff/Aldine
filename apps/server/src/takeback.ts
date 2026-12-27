@@ -442,7 +442,6 @@ export function takeBack(after: string, parts: Part[], now: string, keep: (part:
   const left: TakenBack['left'] = [];
   const done: number[] = [], cut: number[] = [];
   parts.forEach((u, part) => {
-    const gone = after.slice(u.from, u.to);
     const all = { from: place(u.from, false), to: place(u.to, true) };
     const undone = u.from < u.to && since.some((o) => o.from <= u.to && o.to >= u.from) && since.every((o) => o.to < u.from || o.from > u.to || (o.from >= u.from && o.to <= u.to)) && now.slice(all.from, all.to) === u.insert;
     const undoneHere = u.from === u.to && since.some((o) => o.from === u.from && o.to === u.to && o.insert === u.insert);
