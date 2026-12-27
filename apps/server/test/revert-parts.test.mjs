@@ -20,6 +20,8 @@ await initDb();
 const store = await import('../src/store.ts');
 const gitops = await import('../src/gitops.ts');
 const { REVERT_LIMITS } = await import('../src/revertWorker.ts');
+const { revertTurns } = await import('../src/ratelimit.ts');
+const { underDocs } = await import('../src/pull.ts');
 const collab = await import('../src/collab.ts');
 const { registerRoutes } = await import('../src/routes.ts');
 const app = (await import('fastify')).default();
@@ -165,14 +167,14 @@ try {
   {
     const [A, B, C, D] = ['The first survey ran for two weeks.', 'Wind kept the crew ashore on three days.', 'A second survey is planned for spring.', 'It reached nine stations.'];
     const B2 = B.replace('three', 'four');
-    await stays('a sentence both moved', tex(`${B} ${A} ${D}\n\n${C}`), tex(`${A} ${D} ${B}\n\n${C}`), tex(`${A} ${D}\n\n${C} ${B2}`), { places: 1 });
+    await stays('a sentence both moved', tex(`${B} ${A} ${D}\n\n${C}`), tex(`${A} ${D} ${B}\n\n${C}`), tex(`${A} ${D}\n\n${C} ${B2}`), { places: 2, why: ['not-back', 'moved'] });
     await stays('a moved sentence someone took out', tex(`${B} ${A} ${D}\n\n${C}`), tex(`${A} ${D} ${B}\n\n${C}`), tex(`${A} ${D}\n\n${C}`), { why: ['not-back'] });
-    await stays('a deleted sentence someone wrote again', tex(`${A} ${B} ${D}\n${C}`), tex(`${A} ${D}\n${C}`), tex(`${A} ${D}\n${C} ${B2}`), { why: ['moved'] });
+    await stays('a deleted sentence someone wrote again', tex(`${A} ${B} ${D}\n${C}`), tex(`${A} ${D}\n${C}`), tex(`${A} ${D}\n${C} ${B2}`), { why: ['not-back'] });
     const section = (title) => `\\section{${title}}\\label{sec:t}`;
     const [x, y, z] = ['First text here.', 'Middle text here.', 'Last text here.'];
     const more = 'More text here.\n\nStill more here.\n\nAnd a bit more.';
-    await stays('a labelled heading both moved', tex(`${section('Tides')}\n${x}\n\n${more}\n\n${y}\n\n${more}\n\n${z}`), tex(`${x}\n\n${more}\n\n${section('Tides')}\n\n${y}\n\n${more}\n\n${z}`), tex(`${x} Mine.\n\n${more}\n\n${y}\n\n${more}\n\n${section('Spring tides')}\n\n${z}`));
-    await stays('a deleted heading someone wrote again', tex(`${section('Tides')}\n${x}\n\n${y}\n\n${z}`), tex(`${x}\n\n${y}\n\n${z}`), tex(`${x} Mine.\n\n${y}\n\n${section('Spring tides')}\n\n${z}`), { why: ['moved'] });
+    await stays('a labelled heading both moved', tex(`${section('Tides')}\n${x}\n\n${more}\n\n${y}\n\n${more}\n\n${z}`), tex(`${x}\n\n${more}\n\n${section('Tides')}\n\n${y}\n\n${more}\n\n${z}`), tex(`${x} Mine.\n\n${more}\n\n${y}\n\n${more}\n\n${section('Spring tides')}\n\n${z}`), { places: 2 });
+    await stays('a deleted heading someone wrote again', tex(`${section('Tides')}\n${x}\n\n${y}\n\n${z}`), tex(`${x}\n\n${y}\n\n${z}`), tex(`${x} Mine.\n\n${y}\n\n${section('Spring tides')}\n\n${z}`), { why: ['not-back'] });
     const t = (n) => `\\begin{tabular}{ll}\nDepth & ${n} \\\\\nWidth & 22 \\\\\n\\end{tabular}`;
     await stays('an added table someone moved', tex(`${x}\n\n${y}\n\n${more}\n\n${z}`), tex(`${x}\n${t(11)}\n\n${y}\n\n${more}\n\n${z}`), tex(`${x} Mine.\n\n${y}\n\n${more}\n\n${t(12)}\n\n${z}`), { why: ['moved'] });
     const p = await project({ 'main.tex': `${x}\n\n${y}\n`, 'other.tex': `${z}\n` }, { 'main.tex': `${x}\n${t(11)}\n\n${y}\n` });
@@ -198,6 +200,98 @@ try {
     const r = await p.revert({ partial: true }, [second, ...p.hashes]);
     const text = p.read('main.tex'), [, used] = /\\ref\{(.*?)\}/.exec(text);
     check(text.includes(`\\label{${used}}`), `a label someone refers to stays, whatever it was called: ${JSON.stringify(r)} ${text}`);
+  }
+
+  // ---- what people wrote between two of the commits ----
+  {
+    const [one, two, three] = ['The mast was raised in autumn by a team of nine.', 'Each blade weighs more than a loaded truck.', 'Local farmers were asked about the noise at night.'];
+    const note = 'Our own field notes show heavy icing on two blades.', text = (...paras) => tex(paras.join('\n\n'));
+    const steps = async (then, last) => {
+      const p = await project({ 'main.tex': text(one, two, three) }, { 'main.tex': text(one.replace('raised', 'put up'), two, three) });
+      await p.person({ 'main.tex': text(one.replace('raised', 'put up'), `${two} ${note}`, three) });
+      p.write({ 'main.tex': text(one.replace('raised', 'put up'), then, three) });
+      const second = (await gitops.commitAll(p.id, 'main', 'Second', 'Assistant')).hash;
+      await p.person({ 'main.tex': text(one.replace('raised', 'quickly put up').replace('autumn', 'late autumn'), last ?? then, three) });
+      return { p, r: await p.revert({ partial: true }, [second, ...p.hashes]) };
+    };
+    const whole = text(one.replace('raised', 'quickly raised').replace('autumn', 'late autumn'), `${two} ${note}`, three);
+    const cut = await steps(two);
+    eq([cut.r.status, cut.r.left, cut.p.read('main.tex')], [200, undefined, whole], 'a sentence someone wrote and the assistant deleted comes back');
+    const changed = await steps(`${two} ${note.replace('heavy icing', 'much ice')}`);
+    eq([changed.r.status, changed.r.left, changed.p.read('main.tex')], [200, undefined, whole], 'and so does one the assistant rewrote');
+    const again = await steps(two, `${two} ${note.replace('two', 'three')}`);
+    eq([again.r.left?.map((l) => l.why), again.p.read('main.tex').split('Our own field notes').length], [['edited'], 2], 'unless they wrote it again: then theirs stays, and the list says so');
+  }
+
+  // ---- terms a paper repeats ----
+  {
+    const seen = 'Crews had walked the site before.';
+    for (const [was, is, typed] of [
+      ['The blades are made of glass fibre and wood.', 'The blades are made of composite material and wood.', 'They had seen glass fibre dust.'],
+      ['The tower is 90 m high.', 'The tower is 95 metres tall.', 'A chimney 90 m high stands near.'],
+    ]) {
+      const p = await project({ 'main.tex': tex(`${was}\n${seen}`) }, { 'main.tex': tex(`${is}\n${seen}`) });
+      await p.person({ 'main.tex': tex(`${is}\n${seen} ${typed}`) });
+      const r = await p.revert();
+      eq([r.status, r.left, p.read('main.tex')], [200, undefined, tex(`${was}\n${seen} ${typed}`)], `that someone uses it elsewhere keeps nothing back: ${typed}`);
+    }
+  }
+
+  // ---- a short paragraph moved twice ----
+  {
+    const long = ['The first survey ran for two weeks.', 'Wind kept the crew ashore.', 'A second survey is planned.', 'Ships will not be needed.', 'It reached nine stations.'];
+    for (const [to, why] of [[1, 'near'], [2, 'moved']]) {
+      const at = (i, text, last = long[4]) => tex([...long.slice(0, i), text, ...long.slice(i, 4), last].join('\n\n'));
+      const p = await project({ 'main.tex': at(0, 'It works.') }, { 'main.tex': at(to, 'It works.', long[4].replace('nine', 'ten')) });
+      await p.person({ 'main.tex': at(3, 'It works well.', long[4].replace('nine', 'ten').replace('.', ' in May.')) });
+      const r = await p.revert({ partial: true });
+      eq([r.status, p.read('main.tex')], [200, at(3, 'It works well.', long[4].replace('.', ' in May.'))], 'it stays where they put it');
+      check(r.left?.some((l) => l.why === why), `and the list says so: ${JSON.stringify(r.left)}`);
+    }
+  }
+
+  // ---- typed while a revert of many lines runs ----
+  {
+    const lines = Array.from({ length: 900 }, (_, i) => `Line ${i} of the log.`), body = (l) => `${l.join('\n')}\n`;
+    const after = lines.map((l, i) => (i % 3 === 0 ? l.replace('log', 'record') : l));
+    const p = await project({ 'main.tex': body(lines) }, { 'main.tex': body(after) });
+    const name = collab.docName(p.id, 'main', 'main.tex'), conn = await collab.hocuspocus.openDirectConnection(name, {});
+    const text = collab.hocuspocus.documents.get(name).getText('content');
+    const refuse = () => { text.insert(text.toString().indexOf('Line 451 of') + 'Line 451 of'.length, ' MINE'); return null; };
+    await gitops.revertCommits(p.id, 'main', p.hashes, 'Back', 'Ada', { refuse, around: underDocs(p.id, 'main') });
+    eq(text.toString(), body(lines).replace('Line 451 of', 'Line 451 of MINE'), 'the words are on the line they were typed on');
+    await conn.disconnect();
+  }
+
+  // ---- one comparison at a time ----
+  {
+    const make = async () => { const p = await project({ 'main.tex': PARA }, { 'main.tex': EDITED }); await p.person({ 'main.tex': EDITED.replace('round.', 'round. Mine.') }); return p; };
+    const clean = await project({ 'main.tex': PARA }, { 'main.tex': EDITED });
+    let done;
+    const held = revertTurns.run('someone', () => new Promise((r) => { done = r; }));
+    eq((await clean.revert()).status, 200, 'what git can take back alone waits for nobody');
+    const [a, b] = [await make(), await make()];
+    const first = a.revert();
+    await new Promise((r) => setTimeout(r, 500));
+    const second = await b.revert();
+    eq([second.status, await b.head()], [429, 'By hand'], 'a second one of the same person is refused');
+    check(second.error.startsWith('Could not revert yet — another revert of yours'), `that says why: ${second.error}`);
+    b.write({ 'main.tex': EDITED.replace('round.', 'round. Mine, too.') });
+    eq((await Promise.race([gitops.commitAll(b.id, 'main', 'Go on', 'Ada'), new Promise((r) => setTimeout(r, 5000))]))?.hash?.length > 0, true, 'the project is not locked meanwhile');
+    done();
+    await held;
+    eq((await first).status, 200, 'the first had its turn');
+    // another two wait, a third is told
+    const ran = [];
+    const hold = revertTurns.run('a', () => new Promise((r) => { done = r; }));
+    const waits = ['b', 'c'].map((k) => revertTurns.run(k, async () => { ran.push(k); }));
+    const full = await b.revert();
+    eq(full.status, 429, 'with the queue full nobody else gets in');
+    check(full.error.startsWith('Could not revert yet — the server is busy'), `that says why: ${full.error}`);
+    done();
+    await Promise.all([hold, ...waits]);
+    eq(ran, ['b', 'c'], 'those who wait go in turn');
+    eq((await b.revert()).status, 200, 'and then it is free again');
   }
 
   // ---- too much to compare ----

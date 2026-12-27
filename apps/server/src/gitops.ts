@@ -18,6 +18,7 @@ import { PlainError } from './sync-errors.js';
 import { writeProjectFile } from './projectwrite.js';
 import { keepOutOfGit } from './outputdir.js';
 import type { Blob, Draft, FileChange, LeftPlace, RevertPlan } from './revertPlan.js';
+import { NoTurnError, revertTurns } from './ratelimit.js';
 import { planRevertInWorker, RevertLimitError } from './revertWorker.js';
 export type { LeftPlace } from './revertPlan.js';
 
@@ -1517,7 +1518,12 @@ export class RevertOverlapError extends Error {
   constructor(message: string, readonly left: LeftPlace[]) { super(message); }
 }
 
+/** A revert that must be compared with later edits while the server is busy with others. Nothing was changed. */
+export class RevertBusyError extends Error {}
+
 export interface RevertOptions {
+  /** Whose turn a comparison takes, of which each has one at a time. */
+  client?: string;
   /** The one of these paths this caller may not change, if any. */
   refuse?: (paths: string[]) => string | null;
   around?: Around;
@@ -1536,8 +1542,23 @@ export interface RevertOptions {
  * (takeback.ts). A merge is undone against its first parent: what it brought
  * into this branch goes, the branch's own line stays.
  */
-export async function revertCommits(id: string, branch: string, hashes: string[], message: string, author?: CommitAuthor, { refuse, around = plain, partial = false, whole }: RevertOptions = {}): Promise<{ ok: boolean; hash?: string; left?: LeftPlace[] }> {
+export async function revertCommits(id: string, branch: string, hashes: string[], message: string, author?: CommitAuthor, options: RevertOptions = {}): Promise<RevertResult> {
   if (!hashes.length || hashes.some((h) => !/^[0-9a-f]{4,40}$/.test(h))) throw new Error('bad commit hash');
+  const clean = await revertHeld(id, branch, hashes, message, author, options, false);
+  if (clean) return clean;
+  // waiting for a turn must not hold the project's lock, so git is asked again once it comes
+  return revertTurns.run(options.client ?? id, async () => (await revertHeld(id, branch, hashes, message, author, options, true))!).catch((err) => {
+    if (!(err instanceof NoTurnError)) throw err;
+    throw new RevertBusyError(err.own
+      ? 'Could not revert yet — another revert of yours is still being compared with later edits. Try again when it is done'
+      : 'Could not revert yet — the server is busy comparing other reverts with later edits. Try again in a moment');
+  });
+}
+
+type RevertResult = { ok: boolean; hash?: string; left?: LeftPlace[] };
+
+/** null: later edits are in git's way and `compare` is not set. Nothing was changed. */
+async function revertHeld(id: string, branch: string, hashes: string[], message: string, author: CommitAuthor | undefined, { refuse, around = plain, partial = false, whole }: RevertOptions, compare: boolean): Promise<RevertResult | null> {
   return withRepoLock(id, () => around(async () => {
     const dir = await ensureWorktree(id, branch);
     const g = git(dir);
@@ -1570,6 +1591,7 @@ export async function revertCommits(id: string, branch: string, hashes: string[]
       const at = await g.raw(['rev-parse', '-q', '--verify', 'REVERT_HEAD']).then((s) => s.trim(), () => '');
       const title = at ? await g.raw(['show', '-s', '--format=%s', at]).then((s) => s.trim(), () => '') : '';
       await g.raw(['revert', '--abort']).catch(() => {});
+      if (!compare) return null;
       let limit = '';
       const finer = await revertByWords(dir, hashes, whole).catch((err) => { if (err instanceof RevertLimitError) limit = `, and comparing them ${err.message}`; console.error(`[git] ${id}: could not compare a revert word by word: ${String((err as Error)?.message).slice(0, 300)}`); return null; });
       if (finer && (!finer.left.length || (partial && finer.files.size))) {

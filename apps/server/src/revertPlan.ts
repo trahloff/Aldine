@@ -1,4 +1,5 @@
-import { contentBeyond, isAgain, loads, meaningOf, movedBy, namesIn, passagesOf, scan, setsUp, takeBack, undoParts, type Names, type Part, type TakenBack } from './takeback.js';
+import { createHash } from 'node:crypto';
+import { applied, contentBeyond, isSame, loads, meaningOf, movedBy, namesIn, scan, sentencesOf, setsUp, takeBack, undoParts, type Names, type Part, type Sentence, type TakenBack } from './takeback.js';
 
 /** A place a revert left as it is. `why`: `edited` its words were changed since, `near` its paragraph was;
  *  `together` it is part of a change that stays; `needed` what stays uses what it defines; `moved` its words are somewhere
@@ -64,14 +65,17 @@ export async function planRevert({ head, found, commits, textOf, renamedSince, w
     return parts;
   };
   /** What each change came to in the last round: most of them come to the same in the next. */
-  const taken = new Map<string, { now: string; stays: string; r: TakenBack }>();
+  const taken = new Map<string, { now: string; stays: string; r: Omit<TakenBack, 'text'> }>();
+  /** Stands for a text, so that one per change is not kept. */
+  const mark = (text: string) => createHash('sha1').update(text).digest('base64');
 
   /** One thing the revert does or leaves: `gone` is what it takes out, `back` what it puts back. */
-  interface Step { key: string; change: string; file: string; whole: boolean; gone: string; back: string }
+  interface Step { key: string; change: string; file: string; whole: boolean; gone: string; back: string; /** Where `gone` stood in the change's own text. */ at?: { from: number; to: number } }
   interface Left extends Step { why: LeftPlace['why']; from: number; to: number }
 
   type Stays = Map<string, 'together' | 'needed' | 'not-back'>;
-  const run = async (stays: Stays) => {
+  interface Run { files: Map<string, Draft>; left: Left[]; done: Step[]; /** Taken out since by somebody. */ cut: Step[] }
+  const run = async (stays: Stays): Promise<Run> => {
     const files = new Map<string, Draft>(head);
     let left: Left[] = [];
     const done: Step[] = [], cut: Step[] = [];
@@ -112,13 +116,15 @@ export async function planRevert({ head, found, commits, textOf, renamedSince, w
         if (now !== is && !scan(now)) { await leave(path, 'file-changed'); continue; }
         const keep = parts.flatMap((_, i) => (stays.has(`${c.key}\0${i}`) ? [i] : [])).join();
         const last = taken.get(c.key);
-        const r = last && last.stays === keep && last.now === now ? last.r : takeBack(is, parts, now, (i) => stays.has(`${c.key}\0${i}`));
-        taken.set(c.key, { now, stays: keep, r });
+        const id = mark(now);
+        const r = last && last.stays === keep && last.now === id ? { ...last.r, text: applied(now, last.r.edits) } : takeBack(is, parts, now, (i) => stays.has(`${c.key}\0${i}`));
+        const { text: _, ...rest } = r;
+        taken.set(c.key, { now: id, stays: keep, r: rest });
         for (const l of left) if (l.file === path && !l.whole) { l.from = movedBy(r.edits, l.from); l.to = movedBy(r.edits, l.to); }
-        const part = (i: number): Step => ({ key: `${c.key}\0${i}`, change: c.key, file: path, whole: false, gone: is.slice(parts[i].from, parts[i].to), back: parts[i].insert });
+        const part = (i: number): Step => ({ key: `${c.key}\0${i}`, change: c.key, file: path, whole: false, gone: is.slice(parts[i].from, parts[i].to), back: parts[i].insert, at: { from: parts[i].from, to: parts[i].to } });
         for (const i of r.done) done.push(part(i));
         for (const i of r.cut) cut.push(part(i));
-        for (const l of r.left) left.push({ ...part(l.part), from: l.from, to: l.to, why: l.moved ? 'moved' : stays.get(`${c.key}\0${l.part}`) ?? (l.near ? 'near' : 'edited') });
+        for (const l of r.left) left.push({ ...part(l.part), from: l.from, to: l.to, why: stays.get(`${c.key}\0${l.part}`) ?? (l.near ? 'near' : 'edited') });
         if (r.edits.length) next = { mode: file.mode, oid: null, text: r.text };
       } else if (c.before.oid !== c.after.oid && !(await same(file, c.before))) {
         if (stays.has(c.key)) { await leave(path, stays.get(c.key)!); continue; }
@@ -147,11 +153,11 @@ export async function planRevert({ head, found, commits, textOf, renamedSince, w
   const names = (s: Step) => { const c = byKey.get(s.change)!; return [c.from, c.to].filter((p): p is string => !!p); };
   /** A file one of the commits added, which stays: with everything in it. */
   const ownFile = (l: Left) => l.whole && !byKey.get(l.change)!.before;
-  interface Facts { added: Set<string>; removed: Set<string>; meant: string[][]; gone: Names; back: Names }
+  interface Facts { added: Set<string>; removed: Set<string>; gone: Names; back: Names }
   const facts = new Map<string, Facts>();
   const factsOf = (s: Step): Facts => {
     let f = facts.get(s.key);
-    if (!f) facts.set(s.key, f = { added: contentBeyond(s.gone, s.back), removed: contentBeyond(s.back, s.gone), meant: passagesOf(s.back), gone: namesIn(s.gone), back: namesIn(s.back) });
+    if (!f) facts.set(s.key, f = { added: contentBeyond(s.gone, s.back), removed: contentBeyond(s.back, s.gone), gone: namesIn(s.gone), back: namesIn(s.back) });
     return f;
   };
   /** Whether one of two steps is about the file and the other loads it or no longer does. */
@@ -163,32 +169,127 @@ export async function planRevert({ head, found, commits, textOf, renamedSince, w
 
   type Counts = Map<string, number>;
   const add = (to: Counts, from: Counts, sign = 1) => { for (const [x, n] of from) to.set(x, (to.get(x) ?? 0) + sign * n); };
-  const read = new Map<string, { names: Names | null; words: Counts }>();
-  /** The names and words of a project. */
+  const read = new Map<string, Names>();
+  /** The names of a project. */
   const readAll = async (files: Map<string, Draft>) => {
-    const all = { defines: new Map() as Counts, uses: new Map() as Counts, words: new Map() as Counts, loaded: '' };
+    const all = { defines: new Map() as Counts, uses: new Map() as Counts, loaded: '' };
     for (const [p, d] of files) {
-      const named = WITH_NAMES.test(p);
-      if (!named && !BY_WORDS.test(p)) continue;
-      const text = await textOf(d);
+      const text = WITH_NAMES.test(p) ? await textOf(d) : null;
       if (!text) continue;
-      const key = `${named} ${text}`;
-      let n = read.get(key);
-      if (!n) read.set(key, n = { names: named ? namesIn(text) : null, words: meaningOf(text) });
-      add(all.words, n.words);
-      if (!n.names) continue;
-      add(all.defines, n.names.defines);
-      add(all.uses, n.names.uses);
-      all.loaded += n.names.loads;
+      let n = read.get(text);
+      if (!n) read.set(text, n = namesIn(text));
+      add(all.defines, n.defines);
+      add(all.uses, n.uses);
+      all.loaded += n.loads;
     }
     return all;
   };
-  const today = await readAll(head), before = await readAll(found);
+  const wordsIn = async (files: Map<string, Draft>): Promise<Counts> => {
+    const all: Counts = new Map();
+    for (const [p, d] of files) { const text = BY_WORDS.test(p) ? await textOf(d) : null; if (text) add(all, meaningOf(text)); }
+    return all;
+  };
+  const today = { ...await readAll(head), words: await wordsIn(head) }, before = { ...await readAll(found), words: await wordsIn(found) };
   const has = (c: Counts, x: string) => (c.get(x) ?? 0) > 0;
   const more = (c: Counts, x: string, ...than: Counts[]) => than.every((t) => (c.get(x) ?? 0) > (t.get(x) ?? 0));
 
+  const read4 = new Map<string, string[]>();
+  /** The sentences of each paragraph, read once: from commit to commit nearly all of them stay. */
+  const paragraphs = (text: string): string[][] => text.split(/\n(?:[^\S\n]{0,99}\n)+/).map((x) => {
+    let s = read4.get(x);
+    if (!s) read4.set(x, s = sentencesOf(x).map((q) => q.words.join(' ')));
+    return s;
+  });
+  /** How often each whole sentence stands in some files. Shorter ones repeat by nature. */
+  const WHOLE = 4;
+  const isWhole = (w: string) => w.split(' ', WHOLE).length === WHOLE;
+  const whole4 = (s: Sentence) => { const w = s.words.join(' '); return isWhole(w) ? w : ''; };
+  const tally = async (files: Map<string, Draft>, only?: Set<string>): Promise<Counts> => {
+    const n: Counts = new Map();
+    for (const [p, d] of files) {
+      const text = BY_WORDS.test(p) ? await textOf(d) : null;
+      if (text) for (const s of paragraphs(text)) for (const w of s) if (only ? only.has(w) : isWhole(w)) n.set(w, (n.get(w) ?? 0) + 1);
+    }
+    return n;
+  };
+  const standing = await tally(head);
+  /** The sentences that stand more often in `files` than today and than at any time before one of the commits, and by how much. */
+  const doubled = async (files: Map<string, Draft>): Promise<Counts> => {
+    const then = await tally(files);
+    const extra: Counts = new Map();
+    for (const [w, n] of then) if (n > 1 && n > (standing.get(w) ?? 0)) extra.set(w, n);
+    if (!extra.size) return extra;
+    const most: Counts = new Map(standing), only = new Set(extra.keys());
+    const state = new Map<string, Draft>(found);
+    for (const { changes } of [...commits].reverse()) {
+      for (const c of changes) if (c.before) state.set(c.from!, c.before);
+      for (const [w, n] of await tally(state, only)) most.set(w, Math.max(n, most.get(w) ?? 0));
+      for (const c of changes) { if (c.from) state.delete(c.from); if (c.after) state.set(c.to!, c.after); }
+    }
+    for (const [w, n] of extra) { const more = n - (most.get(w) ?? 0); if (more > 0) extra.set(w, more); else extra.delete(w); }
+    return extra;
+  };
+  let first: Set<string> | null = null;
+  /** The sentences that stood somewhere before the oldest of the commits. */
+  const sentencesFirst = async (): Promise<Set<string>> => {
+    if (first) return first;
+    first = new Set();
+    for (const [p, d] of found) { const text = BY_WORDS.test(p) ? await textOf(d) : null; if (text) for (const s of paragraphs(text)) for (const w of s) first.add(w); }
+    return first;
+  };
+  const wasIn = new Map<string, Set<string>>();
+  /** The sentences of a file before a change. */
+  const sentencesBefore = async (key: string): Promise<Set<string>> => {
+    let s = wasIn.get(key);
+    if (!s) { const b = byKey.get(key)!.before; wasIn.set(key, s = new Set(b ? paragraphs(await textOf(b) ?? '').flat() : [])); }
+    return s;
+  };
+  /** The sentences that did not stand before the oldest of the commits, by the words in them. */
+  const freshIn = async (now: Counts): Promise<Map<string, string[][]>> => {
+    const old = await sentencesFirst();
+    const by = new Map<string, string[][]>();
+    for (const w of now.keys()) {
+      if (old.has(w)) continue;
+      const words = w.split(' ');
+      for (const x of meaningOf(w).keys()) { const l = by.get(x); if (l) l.push(words); else by.set(x, [words]); }
+    }
+    return by;
+  };
+  /** Words of a text that are among `some`, sentence by sentence. */
+  const among = (text: string, some: Set<string>) => sentencesOf(text).map((s) => s.words.filter((w) => some.has(w))).filter((w) => w.length);
+
+  const split = new Map<string, Sentence[]>();
+  const sentences = (text: string): Sentence[] => { let s = split.get(text); if (!s) split.set(text, s = sentencesOf(text)); return s; };
+  /** Finds added words that were cut out or written over and stand somewhere else now, in their own sentence. */
+  const locate = async (r: Run) => {
+    const written = r.left.filter((l) => !l.whole && l.why === 'edited' && l.gone.trim());
+    const cut: Step[] = [];
+    for (const c of [...r.cut, ...written]) {
+      const { added } = factsOf(c), change = byKey.get(c.change)!;
+      const after = added.size && change.after ? await textOf(change.after) ?? '' : '';
+      const own = sentences(after).filter((s) => (!c.at || (s.from < c.at.to && s.to > c.at.from)) && s.words.some((w) => added.has(w)));
+      const pieces = sentencesOf(c.gone).map(whole4).filter(Boolean);
+      let place: { file: string; from: number; to: number } | null = null;
+      // edited where it stood
+      const l = 'why' in c ? c as Left : null;
+      const stands = l && sentences(await textOf(r.files.get(l.file)!) ?? '').some((s) => s.from < l.to && s.to > l.from && own.some((o) => isSame(o.words, s.words)));
+      if (own.length && !stands) {
+        const old = await sentencesFirst(), was = await sentencesBefore(c.change);
+        for (const [file, d] of r.files) {
+          const text = BY_WORDS.test(file) ? await textOf(d) : null;
+          const s = text ? sentences(text).find((q) => q.words.some((w) => added.has(w)) && !old.has(q.words.join(' ')) && !was.has(q.words.join(' ')) && (own.some((o) => isSame(o.words, q.words)) || pieces.some((x) => ` ${q.words.join(' ')} `.includes(` ${x} `)))) : null;
+          if (s) { place = { file, from: s.from, to: s.to }; break; }
+        }
+      }
+      if (place && 'why' in c) Object.assign(c, place, { why: 'moved' });
+      else if (place) r.left.push({ ...c, whole: false, back: '', ...place, why: 'moved' });
+      else if (!('why' in c)) cut.push(c);
+    }
+    r.cut = cut;
+  };
+
   /** Adds to `stays` what must stay because of what `r` left, and because of what that adds. */
-  const settle = async (r: { files: Map<string, Draft>; left: Left[]; done: Step[]; cut: Step[] }, stays: Stays): Promise<boolean> => {
+  const settle = async (r: Run, stays: Stays): Promise<boolean> => {
     const then = await readAll(r.files);
     const open = new Set(r.done);
     const index = (of: (f: Facts) => Iterable<string>) => {
@@ -208,13 +309,55 @@ export async function planRevert({ head, found, commits, textOf, renamedSince, w
       const { gone, back } = factsOf(s);
       add(then.defines, gone.defines); add(then.defines, back.defines, -1);
       add(then.uses, gone.uses); add(then.uses, back.uses, -1);
-      add(then.words, meaningOf(s.gone)); add(then.words, meaningOf(s.back), -1);
     };
     // words somebody took out do not come back where the change had them from
-    for (const c of r.cut) for (const w of factsOf(c).added) for (const s of removing.get(w) ?? []) stay(s, 'not-back');
+    for (const c of r.cut) {
+      const { added } = factsOf(c);
+      const cut = among(c.gone, added);
+      for (const s of new Set([...added].flatMap((w) => removing.get(w) ?? []))) {
+        const { removed } = factsOf(s);
+        if (open.has(s) && ([...added].some((w) => removed.has(w) && !today.words.has(w) && (before.words.get(w) ?? 0) < 2) || among(s.back, removed).some((b) => cut.some((g) => isSame(b, g))))) stay(s, 'not-back');
+      }
+    }
+    // a sentence somebody wrote again; of two that would come back the later text wins
+    const extra = await doubled(r.files);
+    if (extra.size) for (const s of [...r.done].reverse()) {
+      const back = sentencesOf(s.back).map((x) => x.words.join(' '));
+      for (const [w, n] of extra) {
+        if (n <= 0 || !back.some((b) => b === w || (` ${w} `.includes(` ${b} `) && meaningOf(b).size > 0))) continue;
+        extra.set(w, n - 1);
+        stay(s, 'not-back');
+      }
+    }
+    const now = await tally(r.files), fresh = await freshIn(now);
+    const holding = new Map<string, string[]>();
+    if (fresh.size) for (const t of now.keys()) if (!standing.has(t)) for (const x of meaningOf(t).keys()) { const l = holding.get(x); if (l) l.push(t); else holding.set(x, [t]); }
+    if (fresh.size) for (const s of r.done) {
+      if (!open.has(s)) continue;
+      const had = new Set(sentencesOf(s.gone).map(whole4)), was = await sentencesBefore(s.change);
+      const again = (b: Sentence) => {
+        const w = b.words.join(' ');
+        if (had.has(w)) return false;
+        const near = (words: string[], own: string) => [...new Set([...meaningOf(words.join(' ')).keys()].flatMap((x) => fresh.get(x) ?? []))]
+          .filter((q) => isSame(words, q)).map((q) => q.join(' ')).filter((t) => t !== own && !was.has(t));
+        // the sentence it is a part of
+        const [key] = meaningOf(w).keys();
+        if (key && holding.get(key)?.some((t) => ` ${t} `.includes(` ${w} `) && near(t.split(' '), t).some((q) => standing.has(q)))) return true;
+        if (!isWhole(w)) return false;
+        const like = near(b.words, w);
+        // one that is not there today may be this very sentence, with what else changes in it
+        const own = like.filter((t) => !standing.has(t));
+        return like.length > own.length || own.some((t) => near(t.split(' '), t).some((q) => standing.has(q)))
+          || own.filter((t) => !` ${t} `.includes(` ${w} `)).length > (now.has(w) ? 0 : 1);
+      };
+      if (sentencesOf(s.back).some(again)) stay(s, 'not-back');
+    }
+    /** What the changes that stay define. */
+    const kept = new Set<string>();
     for (;;) {
       for (let l = queue.pop(); l; l = queue.pop()) {
         const f = factsOf(l);
+        for (const x of f.gone.defines.keys()) kept.add(x);
         // words that would then stand twice, or nowhere
         for (const w of f.added) for (const s of removing.get(w) ?? []) stay(s, 'together');
         for (const w of f.removed) for (const s of adding.get(w) ?? []) stay(s, 'together');
@@ -222,16 +365,19 @@ export async function planRevert({ head, found, commits, textOf, renamedSince, w
         if (l.whole || files) for (const s of [...open]) if ((own && s.file === l.file) || loadsOther(l, s)) stay(s, 'together');
       }
       const lost = new Set([...then.uses.keys()].filter((x) => has(then.uses, x) && !has(then.defines, x) && known(x)));
-      const twice = new Set([...then.defines.keys()].filter((x) => then.defines.get(x)! > 1 && more(then.defines, x, today.defines, before.defines)));
+      const isTwice = (x: string) => then.defines.get(x)! > 1 && more(then.defines, x, today.defines, before.defines);
       // a command nobody used before may come from a package the change loads
       const unknown = [...then.uses.keys()].some((x) => has(then.uses, x) && !has(before.uses, x) && !has(then.defines, x));
       const was = open.size;
-      for (const s of [...open]) {
-        const { gone, back, meant } = factsOf(s);
+      for (const s of [...open].reverse()) {
+        const { gone, back } = factsOf(s);
         const some = (of: Counts, not: Counts, among: Set<string>) => among.size > 0 && [...of.keys()].some((x) => among.has(x) && more(of, x, not));
         if (some(gone.defines, back.defines, lost) || some(back.uses, gone.uses, lost) || (unknown && setsUp(s.gone))
           || (s.whole && !byKey.get(s.change)!.before && loads(then.loaded, s.file) && !loads(before.loaded, s.file))) stay(s, 'needed');
-        else if (some(back.defines, gone.defines, twice) || isAgain(meant, (w) => factsOf(s).removed.has(w) && more(then.words, w, today.words, before.words))) stay(s, 'not-back');
+        else {
+          const twice = [...back.defines.keys()].filter((x) => more(back.defines, x, gone.defines) && isTwice(x));
+          if (twice.length) stay(s, twice.some((x) => kept.has(x)) ? 'together' : 'not-back');
+        }
       }
       if (open.size === was) return open.size < r.done.length;
     }
@@ -239,39 +385,19 @@ export async function planRevert({ head, found, commits, textOf, renamedSince, w
 
   const stays: Stays = new Map();
   let r = await run(stays);
+  await locate(r);
   for (let round = 0; await settle(r, stays); round++) {
     if (round === TOGETHER_ROUNDS) throw new Error('too many changes hang together');
     r = await run(stays);
+    await locate(r);
   }
-  // added words that were cut out or written over here and stand in another file now
-  const written: Left[] = [];
+  // what a change stayed with may have turned out to be gone
   for (const l of r.left) {
-    if (l.whole || l.why !== 'edited' || !l.gone.trim()) continue;
-    const here = meaningOf((await textOf(r.files.get(l.file)!) ?? '').slice(l.from, l.to));
-    if (!passagesOf(l.gone).flat().some((w) => here.has(w))) written.push(l);
+    if (l.why !== 'together' || l.whole) continue;
+    const { added, removed } = factsOf(l);
+    const shares = (s: Step) => s.key !== l.key && (s.whole || [...factsOf(s).added].some((w) => removed.has(w)) || [...factsOf(s).removed].some((w) => added.has(w)));
+    if (!r.left.some(shares) && r.cut.some(shares)) l.why = 'not-back';
   }
-  for (const c of [...r.cut, ...written]) {
-    const added = factsOf(c).added, passages = passagesOf(c.gone);
-    const stands = (among: (w: string) => boolean) => {
-      const there = (w: string) => added.has(w) && more(today.words, w, before.words) && among(w);
-      // a word that was nowhere before is not there by chance
-      return passages.flat().find((w) => there(w) && (!has(before.words, w) || isAgain(passages, there)));
-    };
-    if (!stands(() => true)) continue;
-    for (const [file, d] of r.files) {
-      const text = BY_WORDS.test(file) ? await textOf(d) : null;
-      const found = text ? meaningOf(text) : null;
-      const word = found && stands((w) => found.has(w));
-      if (!text || !word) continue;
-      const at = Math.max(0, text.toLowerCase().indexOf(word));
-      const end = text.indexOf('\n', at);
-      const place = { file, why: 'moved' as const, from: at, to: end < 0 ? text.length : end };
-      if ('why' in c) Object.assign(c, place);
-      else r.left.push({ ...c, whole: false, back: '', ...place });
-      break;
-    }
-  }
-
   const files = new Map<string, Draft | null>();
   for (const p of head.keys()) if (!r.files.has(p)) files.set(p, null);
   for (const [p, d] of r.files) {
@@ -284,7 +410,10 @@ export async function planRevert({ head, found, commits, textOf, renamedSince, w
   const own = new Set(r.left.filter(ownFile).map((l) => l.file));
   for (const l of r.left.filter((x) => x.whole || !own.has(x.file)).sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.from - b.from || b.to - a.to))) {
     if (last && last.file === l.file && last.whole === l.whole && l.from <= last.to) { // two commits on one passage
-      if (l.why === 'edited' || (l.why === 'near' && last.why !== 'edited')) left[left.length - 1].why = l.why;
+      if (l.why === 'edited' || (l.why === 'near' && last.why !== 'edited') || (last.why === 'together' && l.why !== 'moved')) last.why = l.why;
+      if (last.why !== left[left.length - 1].why) left[left.length - 1].why = last.why;
+      const back = short(l.back), had = left[left.length - 1];
+      if (!l.whole && back && !had.back.includes(back)) had.back = short(back.includes(had.back) ? back : `${had.back} … ${back}`);
       last.to = Math.max(last.to, l.to);
       continue;
     }

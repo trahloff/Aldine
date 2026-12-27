@@ -8,8 +8,8 @@ const places = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'place' 
 /** `did`: what happened to the rest ("The assistant’s edits are reverted"); without it nothing was changed and `failed` says what could not be done. */
 export function revertLeft(list: LeftPlace[], say: { did?: string; failed: string }): RevertLeft {
   return say.did
-    ? { title: `${say.did}, except in ${places(list.length)}`, body: 'Someone edited these passages since, or what stays depends on them, so they stay as they are. Everything else was taken back. Choose a place to open it.', places: list }
-    : { title: say.failed, body: 'Someone edited these passages since, or what stays depends on them, so nothing was changed. Choose a place to edit it by hand.', places: list };
+    ? { title: `${say.did}, except in ${places(list.length)}`, body: 'These passages were edited or moved since, or what stays depends on them, so they stay as they are. Everything else was taken back. Choose a place to open it.', places: list }
+    : { title: say.failed, body: 'These passages were edited or moved since, or what stays depends on them, so nothing was changed. Choose a place to edit it by hand.', places: list };
 }
 
 /** The places a refused revert named, if it did. */
@@ -23,12 +23,12 @@ export function whyLeft(p: LeftPlace): string {
   switch (p.why) {
     case 'edited':
     case 'near': {
-      const what = p.why === 'near' ? 'paragraph' : 'passage';
-      return p.back ? `This ${what} was edited since. Before the change: “${p.back}”` : `This ${what} was edited since. The change had added this text`;
+      const what = p.why === 'edited' && p.text ? 'This passage was edited since' : 'Text in or beside this paragraph was edited, moved or taken out since';
+      return p.back ? `${what}. Before the change: “${p.back}”` : `${what}. The change had added this text`;
     }
     case 'not-back': return `Moved, taken out or written again since, so not put back${p.back ? `: “${p.back}”` : ''}`;
-    case 'together': return p.back && !p.text ? `Part of a change that stays. Removed text not put back: “${p.back}”` : 'Part of a change that stays';
-    case 'needed': return 'Still in use: text that stays refers to it';
+    case 'together': return `It shares words or a file with a change that stays${p.back && !p.text ? `. Removed text not put back: “${p.back}”` : ''}`;
+    case 'needed': return 'Text that stays uses it, or may need it';
     case 'moved': return 'Moved or written here since the change';
     case 'file-changed': return 'This file was edited since, so all of it stays';
     case 'file-gone': return 'This file is no longer in the project';

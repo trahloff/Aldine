@@ -146,6 +146,39 @@ export class ConcurrencyGate {
   }
 }
 
+/** A turn refused: `own` when the same client has one already, else the queue is full or the wait was too long. */
+export class NoTurnError extends Error {
+  constructor(readonly own: boolean) { super(own ? 'one is running already' : 'the queue is full'); }
+}
+
+/** Work this process does one at a time: at most `length` others wait, each for at most `waitMs`, and a client has one turn, running or waiting. */
+export class TurnQueue {
+  private busy = false;
+  private waiting: Array<() => void> = [];
+  private clients = new Set<string>();
+  constructor(private length: number, private waitMs: number) {}
+  async run<T>(client: string, fn: () => Promise<T>): Promise<T> {
+    if (this.clients.has(client)) throw new NoTurnError(true);
+    if (this.busy && this.waiting.length >= this.length) throw new NoTurnError(false);
+    this.clients.add(client);
+    try {
+      if (this.busy) {
+        await new Promise<void>((resolve, reject) => {
+          const go = () => { clearTimeout(timer); resolve(); };
+          const timer = setTimeout(() => { this.waiting = this.waiting.filter((w) => w !== go); reject(new NoTurnError(false)); }, this.waitMs);
+          this.waiting.push(go);
+        });
+      }
+      this.busy = true;
+      try { return await fn(); } finally {
+        const next = this.waiting.shift();
+        // stays busy for the next one, or a newcomer could step in before it
+        if (next) next(); else this.busy = false;
+      }
+    } finally { this.clients.delete(client); }
+  }
+}
+
 // Shared limiters (tuned for a small self-hosted deployment; override via env).
 const n = (v: string | undefined, d: number) => (v && !Number.isNaN(Number(v)) ? Number(v) : d);
 
@@ -238,6 +271,9 @@ export const exportGate = new ConcurrencyGate(1);
  *  take every core. */
 export const searchGate = new ConcurrencyGate(1);
 export const searchSlots = new ConcurrencyGate(4);
+
+/** Comparing a revert with later edits takes a thread with a heap of its own (revertWorker.ts). */
+export const revertTurns = new TurnQueue(2, 20_000);
 
 /** Agent-originated compiles: 1 in flight per user, acquired BEFORE the shared
  *  2-slot compileGate — an agent can hold at most one of the user's two slots,

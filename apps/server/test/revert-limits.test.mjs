@@ -6,7 +6,7 @@
 import { check, eq } from './assert.mjs';
 
 const { planRevertInWorker, REVERT_LIMITS, RevertLimitError } = await import('../src/revertWorker.ts');
-const { namesIn, scan, undoParts } = await import('../src/takeback.ts');
+const { namesIn, scan, sentencesOf, undoParts } = await import('../src/takeback.ts');
 
 const blob = (text) => ({ mode: '100644', oid: text });
 /** `versions`: the file before the first commit and after each; `now`: what a person made of the last. */
@@ -49,7 +49,7 @@ const doc = (lines) => `\\documentclass{article}\n\\begin{document}\n${lines.joi
 {
   for (const piece of ['a \\label [ ', '\\cite [', '\\ref [', '\\input[', '\\bibitem[', '\\newtheorem[', '\\label', '\\begin {', '@a{', '\\ref{a}{', '{', '[', '$', ' ', '\n', '\\', '%', 'ref', 'label=', '\\def ', 'a. ', '\\\\', '\\verb|', '\\url{']) {
     const text = piece.repeat(80_000), start = performance.now();
-    namesIn(text); scan(text); namesIn(`\\${text}`); namesIn(`\\label${text}x`); undoParts(`${text}a b`, `${text}c`);
+    namesIn(text); scan(text); sentencesOf(text); namesIn(`\\${text}`); namesIn(`\\label${text}x`); undoParts(`${text}a b`, `${text}c`);
     const ms = Math.round(performance.now() - start);
     check(ms < 5000, `${JSON.stringify(piece)} 80,000 times is read in time: ${ms} ms`);
     if (ms > 500) console.log(`revert-limits: ${JSON.stringify(piece)}: ${ms} ms`);

@@ -772,11 +772,15 @@ the stored answer, never from what a comment says.
   command with its arguments, a comment) goes as a whole, or stays as a whole
   if someone edited it since. What belongs to a passage that stays stays too:
   the other end of moved words, a label, macro, reference or file still in
-  use. Words someone moved, took out or wrote again since are not put back a
-  second time. In doubt a passage stays. A list names each such place, why it stays
+  use. A sentence, heading or row that was moved, taken out or written again
+  since is not put back a second time; a term used elsewhere holds nothing
+  back. What someone wrote between two of the commits comes back when a later
+  one had changed or deleted it. In doubt a passage stays. A list names each such place, why it stays
   and opens it. If nothing else is left to take back, nothing is committed. The comparison
   runs beside the server's other work and ends after 15 seconds; then nothing
-  is changed and the answer says so. The same prompt reaches you when you were
+  is changed and the answer says so. The server makes one such comparison at a
+  time, two more wait, and each person has one: past that the revert is
+  refused with a request to try again. The same prompt reaches you when you were
   not watching at all: open a project whose branch carries Claude commits
   newer than your last visit and the toast says "Claude edited N files while
   you were away" — "in this project" if you had never opened it. The mark is
@@ -794,7 +798,8 @@ the stored answer, never from what a comment says.
   reverts that one commit the same way. Over the REST API,
   `POST /api/projects/:id/revert` answers 409 with the places in `left` and
   changes nothing when a passage would stay; `partial: true` takes back the
-  rest and returns `left` beside the commit.
+  rest and returns `left` beside the commit. It answers 429 while the server is
+  busy comparing other reverts.
 
 ## The PDF in the chat
 

@@ -24,8 +24,6 @@ const added = 'Intro.\n\nAn added paragraph.\n\nEnd.\n';
 eq(back('Intro.\n\nEnd.\n', added, added.replace('paragraph.', 'paragraph. My note.')).text, added.replace('paragraph.', 'paragraph. My note.'), 'an added paragraph someone typed in stays whole');
 eq(back('Intro.\n\nEnd.\n', added, added.replace('An added', 'My note. An added')).text, added.replace('An added', 'My note. An added'), 'also when they typed at its start');
 eq(back('Intro.\n\nEnd.\n', added, 'Intro.\n\nEnd.\nMine.\n'), { text: 'Intro.\n\nEnd.\nMine.\n', left: [] }, 'an addition the person took out is already gone');
-const long = 'Middle one.\n\nMiddle two.\n\nMiddle three.\n\nEnd.\n';
-eq(back(`Intro.\n\n${long}`, `Intro.\n\nAn added paragraph here.\n\n${long}`, `Intro.\n\n${long}\nAn added paragraph here.\n`).left, ['An added paragraph here.'], 'one the person moved is named where it is now');
 
 const cut = back('One. Two. Three.\n', 'One. Three.\n', 'One. Mine. Three.\n');
 eq(cut, { text: 'One. Mine. Three.\n', left: ['Mine. '] }, 'words typed where a sentence was cut keep their place: which comes first is not known');

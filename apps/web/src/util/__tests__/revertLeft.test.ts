@@ -31,9 +31,10 @@ describe('what a revert left', () => {
   });
   it('quotes what stood there before', () => {
     expect(whyLeft(place({ text: 'higher', back: 'low' }))).toBe('This passage was edited since. Before the change: “low”');
-    expect(whyLeft(place({ why: 'near', text: 'higher', back: 'low' }))).toBe('This paragraph was edited since. Before the change: “low”');
+    expect(whyLeft(place({ why: 'near', text: 'higher', back: 'low' }))).toBe('Text in or beside this paragraph was edited, moved or taken out since. Before the change: “low”');
+    expect(whyLeft(place({ why: 'edited', text: '', back: 'low' }))).toBe('Text in or beside this paragraph was edited, moved or taken out since. Before the change: “low”');
     expect(whyLeft(place({ why: 'not-back', back: 'low' }))).toBe('Moved, taken out or written again since, so not put back: “low”');
-    expect(whyLeft(place({ why: 'needed' }))).toBe('Still in use: text that stays refers to it');
+    expect(whyLeft(place({ why: 'needed' }))).toBe('Text that stays uses it, or may need it');
     expect(isWholeFile(place({ why: 'file-changed' }))).toBe(true);
     expect(isWholeFile(place({ text: 'higher' }))).toBe(false);
   });

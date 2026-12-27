@@ -355,8 +355,8 @@ export interface TakenBack {
   text: string;
   /** What was replaced, in `now`'s offsets. */
   edits: Part[];
-  /** Parts that stay, by index, with their place in `text`. `moved`: the words are elsewhere now. */
-  left: Array<{ part: number; from: number; to: number; moved?: true; /** The edit is elsewhere in its paragraph. */ near?: true }>;
+  /** Parts that stay, by index, with their place in `text`. */
+  left: Array<{ part: number; from: number; to: number; /** The edit is not on it but in its paragraph or beside it. */ near?: true }>;
   /** Parts taken back here; one that was undone already is in `cut`. */
   done: number[];
   /** Parts somebody undid already. The words they had added may stand somewhere else now, or be meant to be gone. */
@@ -394,7 +394,9 @@ export function takeBack(after: string, parts: Part[], now: string, keep: (part:
   const spans = since.map((o) => {
     const typed = o.insert.trim() ? { from: o.at + o.insert.length - o.insert.trimStart().length, to: o.at + o.insert.trimEnd().length } : { from: o.at, to: o.at };
     const inText = !!n && !!a && !!n.prose[o.at] && !!n.prose[o.end] && !!a.prose[o.from] && !!a.prose[o.to];
-    return { ...typed, structure: !inText || STRUCTURE.test(after.slice(o.from, o.to)) };
+    // paragraphs taken out whole were in none of those beside them
+    const paragraphs = !o.insert && /(?:^|\n[^\S\n]{0,99}\n)$/.test(after.slice(Math.max(0, o.from - 102), o.from)) && /\n[^\S\n]{0,99}\n$/.test(after.slice(Math.max(o.from, o.to - 102), o.to));
+    return { ...typed, paragraphs, structure: !inText || STRUCTURE.test(after.slice(o.from, o.to)) };
   });
 
   /** Whether an edit made since is on the part, or too near to tell them apart. */
@@ -416,6 +418,7 @@ export function takeBack(after: string, parts: Part[], now: string, keep: (part:
         if (kept !== undefined && old.at(end) !== kept && old.includes(kept)) return true;
       }
       const s = spans[k];
+      if (s.paragraphs) continue;
       if (n && (n.para[s.to] < n.para[start] || n.para[s.from] > n.para[end])) continue;
       // of what was typed, only what stands in the same paragraph
       let l = s.from, r = s.to;
@@ -444,31 +447,27 @@ export function takeBack(after: string, parts: Part[], now: string, keep: (part:
     const undone = u.from < u.to && since.some((o) => o.from <= u.to && o.to >= u.from) && since.every((o) => o.to < u.from || o.from > u.to || (o.from >= u.from && o.to <= u.to)) && now.slice(all.from, all.to) === u.insert;
     const undoneHere = u.from === u.to && since.some((o) => o.from === u.from && o.to === u.to && o.insert === u.insert);
     const cutOut = !u.insert && since.some((o) => !o.insert && o.from <= u.from && o.to >= u.to);
-    // the person put these words somewhere else
-    const words = gone.trim() || u.insert.trim();
-    const looked = gone.trim() ? cutOut || undone : !undoneHere;
-    const elsewhere = looked && meaningOf(words).size ? since.find((o) => o.insert.includes(words)) ?? since.find((o) => mostlyIn(words, o.insert)) : undefined;
-    if (elsewhere) {
-      const exact = elsewhere.insert.indexOf(words);
-      const at = elsewhere.at + Math.max(0, exact);
-      left.push({ part, from: at, to: exact < 0 ? elsewhere.end : at + words.length, moved: true });
-      return;
-    }
     if (undone || undoneHere || cutOut) { cut.push(part); return; }
     const start = place(u.from, true), end = start + (u.to - u.from);
     const touched = keep(part) || isTouched(u, start, end);
     if (!touched) { edits.push({ from: start, to: end, insert: u.insert }); done.push(part); return; }
     const on = since.filter((o) => (o.from === o.to || u.from === u.to ? o.from <= u.to && o.to >= u.from : Math.max(u.from, o.from) < Math.min(u.to, o.to)));
-    // it was written over where it stood, and stands somewhere else
-    const other = touched === true && on.length && gone.trim() && !mostlyIn(gone, now.slice(all.from, all.to)) ? since.find((o) => !on.includes(o) && mostlyIn(gone, o.insert)) : undefined;
-    if (other) { left.push({ part, from: other.at, to: other.end, moved: true }); return; }
     const at = place(Math.min(u.from, ...on.map((o) => o.from)), !on.length);
-    left.push({ part, from: at, to: Math.max(at, place(Math.max(u.to, ...on.map((o) => o.to)), !!on.length || u.from === u.to)), ...(touched === 'near' ? { near: true as const } : {}) });
+    left.push({ part, from: at, to: Math.max(at, place(Math.max(u.to, ...on.map((o) => o.to)), !!on.length || u.from === u.to)), ...(touched === 'near' || !on.length ? { near: true as const } : {}) });
   });
+  // the two ends of a move with nothing but space between them now: what it went past has moved as well
+  for (let i = edits.length - 1; i > 0; i--) {
+    const [x, y] = [edits[i - 1], edits[i]], [goneX, goneY] = [x, y].map((e) => now.slice(e.from, e.to).trim());
+    if (now.slice(x.to, y.from).trim() || !after.slice(parts[done[i - 1]].to, parts[done[i]].from).trim() || !(goneX ? !x.insert.trim() && !goneY && y.insert.trim() === goneX : goneY && !y.insert.trim() && x.insert.trim() === goneY)) continue;
+    for (const [e, part] of [[x, done[i - 1]], [y, done[i]]] as const) left.push({ part, from: e.from, to: e.to, near: true });
+    edits.splice(i - 1, 2);
+    done.splice(i - 1, 2);
+    i--;
+  }
   return { text: applied(now, edits), edits, left: left.map((l) => ({ ...l, from: movedBy(edits, l.from), to: movedBy(edits, l.to) })), done, cut };
 }
 
-function applied(text: string, edits: Part[]): string {
+export function applied(text: string, edits: Part[]): string {
   let out = '', at = 0;
   for (const e of edits) { out += text.slice(at, e.from) + e.insert; at = e.to; }
   return out + text.slice(at);
@@ -511,11 +510,30 @@ const beyond = (a: Map<string, number>, b: Map<string, number>) => new Set([...a
 /** The content words `a` has more often than `b`. */
 export const contentBeyond = (a: string, b: string): Set<string> => beyond(contentOf(a), contentOf(b));
 
-/** The sentences, paragraphs and rows of a text, as the words that tell them apart. */
-export const passagesOf = (s: string): string[][] => s.split(/(?<=[.!?])\s|\n[^\S\n]*\n|\\\\/).map((x) => [...meaningOf(x).keys()]).filter((x) => x.length);
-/** Whether one of `passages` is there again, a few words changed: a single word may be there by chance. */
-export const isAgain = (passages: string[][], there: (word: string) => boolean): boolean => passages.some((words) => { const n = words.filter(there).length; return n >= 2 && n * 2 >= words.length; });
-const mostlyIn = (text: string, other: string): boolean => { const there = meaningOf(other); return isAgain(passagesOf(text), (w) => there.has(w)); };
+/** A sentence, heading, list item or table row, and its words in order. */
+export interface Sentence { from: number; to: number; words: string[] }
+
+/** The sentences of a text; a comment and the text around it are split apart. */
+export function sentencesOf(s: string): Sentence[] {
+  const out: Sentence[] = [];
+  let from = 0;
+  const push = (to: number) => {
+    const words = wordsOf(s.slice(from, to)).filter((w) => w[0] !== '\\').map((w) => w.toLowerCase());
+    if (words.length) out.push({ from: from + (to - from - s.slice(from, to).trimStart().length), to, words });
+    from = to;
+  };
+  for (const m of s.matchAll(/[.!?](?=\s)|\n(?=[^\S\n]{0,99}\n)|\\\\|\}(?=[^\S\n]{0,99}\n)|(?=\\(?:item|begin|end|section)\b)|(?<!\\)(?=%)/g)) push(m.index + m[0].length);
+  push(s.length);
+  return out;
+}
+
+/** Whether two sentences are one with a few words changed. */
+export function isSame(a: Iterable<string>, b: Iterable<string>): boolean {
+  const x = new Set(a), y = new Set(b);
+  let both = 0;
+  for (const w of x) if (y.has(w)) both++;
+  return both > 0 && both * 2 >= 0.7 * (x.size + y.size);
+}
 
 export interface Names { defines: Map<string, number>; uses: Map<string, number>; /** The arguments that name files. */ loads: string }
 

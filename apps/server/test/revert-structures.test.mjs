@@ -12,16 +12,18 @@ let seed = 0;
 const rnd = (n) => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * n); };
 const pick = (list) => list[rnd(list.length)];
 
-export async function revertText(before, after, now) {
+/** `changes`: what each assistant commit found and left, oldest first; what people did stands between them. */
+export async function revertSteps(changes, now) {
   const blob = (text) => ({ mode: '100644', oid: text });
   const plan = await planRevert({
-    head: new Map([['main.tex', blob(now)]]), found: new Map([['main.tex', blob(before)]]),
-    commits: [{ hash: 'c', changes: [{ key: 'c', from: 'main.tex', to: 'main.tex', before: blob(before), after: blob(after) }] }],
+    head: new Map([['main.tex', blob(now)]]), found: new Map([['main.tex', blob(changes[0][0])]]),
+    commits: changes.map(([before, after], i) => ({ hash: `c${i}`, changes: [{ key: `c${i}`, from: 'main.tex', to: 'main.tex', before: blob(before), after: blob(after) }] })).reverse(),
     textOf: async (b) => b.text ?? b.oid, renamedSince: async () => new Map(), whole: () => false,
   });
   const d = plan.files.get('main.tex');
   return { text: d ? d.text ?? d.oid : now, left: plan.left };
 }
+export const revertText = (before, after, now) => revertSteps([[before, after]], now);
 
 // ---- the model: blocks of tokens, each token with an identity that edits keep ----
 let ids = 0;
@@ -148,6 +150,12 @@ function problems(text) {
   for (const m of shown.matchAll(/\\((?:mac|new)[a-f])\{\}/g)) if (!shown.includes(`\\newcommand{\\${m[1]}}`)) out.push(`\\${m[1]} is not defined`);
   return out;
 }
+const bag = (s) => new Set((s.match(/\w+/g) ?? []).map((w) => w.toLowerCase()));
+const parted = (text) => text.split(/(?<=[.])\s|\n/).map(bag);
+/** Whether a sentence with the word in it was written again so differently that it is a new one. */
+const anew = (word, before, now) => { const w = word.toLowerCase(), of = (t) => parted(t).filter((x) => x.has(w)); return of(before).every((b) => of(now).every((n) => { const both = [...b].filter((x) => n.has(x)).length; return both * 2 < 0.7 * (b.size + n.size); })); };
+/** Whether no two sentences with the word are alike: it is the whole sentence that must not stand twice. */
+const apart = (word, text) => { const w = word.toLowerCase(), of = parted(text).filter((x) => x.has(w)); return of.every((a, i) => of.slice(i + 1).every((b) => [...a].filter((x) => b.has(x)).length * 2 < 0.75 * (a.size + b.size))); };
 /** Line by line: the words in order, then what was typed there. The same small word twice in a row, or moved words beside typed ones, leave more than one right order. */
 const flat = (s) => s.split('\n').filter((l) => l.trim()).map((l) => [l.replace(/\bMINE\w+[.]?|\b(?:the|of|and|in|with)\b/g, '').replace(/\s+/g, ' ').trim(), (l.match(/\bMINE\w+/g) ?? []).sort().join(' ')].join(' | ')).join('\n');
 /** The exact text, where only one order is right. */
@@ -183,13 +191,13 @@ for (let t = first; t < first + CASES; t++) {
   for (const [w, n] of cn) if (w.startsWith('MINE') && cg.get(w) !== n) bad.push(`${w} was typed ${n} times and is there ${cg.get(w) ?? 0} times`);
   for (const w of cb.keys()) {
     const n = cg.get(w) ?? 0;
-    if (n > Math.max(1, cn.get(w) ?? 0)) bad.push(`${w} stands twice`);
+    if (n > Math.max(1, cn.get(w) ?? 0) && !(did.includes('writeAgain') && (anew(w, B, N) || apart(w, got.text)))) bad.push(`${w} stands twice`);
     if (!n && cn.has(w)) bad.push(`${w} is lost`);
     if (n && ca.has(w) && !cn.has(w)) bad.push(`${w} was taken out and is back`);
     if (!n && !got.left.length && !ca.has(w)) bad.push(`${w} did not come back`);
   }
   for (const s of ['not', 'only', 'every', 'must']) if (cb.has(s) && !cg.has(s) && cn.has(s)) bad.push(`"${s}" is gone`);
-  if (!got.left.length) for (const w of cg.keys()) if (!cb.has(w) && !w.startsWith('MINE')) bad.push(`${w} is still there and not named`);
+  if (!got.left.length) for (const w of cg.keys()) if (!cb.has(w) && !w.startsWith('MINE') && !anew(w, A, got.text)) bad.push(`${w} is still there and not named`);
   // a paragraph typed between two that change places may stand beside either
   const between = did.includes('paragraph') && did.some((x) => /^move(?:Block|BelowNew)$/.test(x));
   if (!got.left.length && placed && !between && (flat(got.text) !== flat(W) || (!did.some((x) => /^move(?:Words|Sentence|Negation)$/.test(x)) && !/\b(the|of|and|in|with)\b/.test(W) && exact(got.text) !== exact(W)))) bad.push('not the text before with what was typed since');
@@ -200,6 +208,118 @@ for (let t = first; t < first + CASES; t++) {
   tally[!got.left.length ? 'full' : got.text === N ? 'none' : 'partial']++;
   if (prose) { plain.all++; if (!got.left.length) plain.full++; }
 }
+
+// ---- several assistant commits with people's edits between them ----
+/** Whether what is said about a place is so, from the texts alone. `out`: words people took out. */
+function untrue(l, others, { B, N, afters, states, got, out }) {
+  const words = [...count(`${l.text} ${l.back}`).keys()], now = count(N);
+  const line = got.split('\n')[l.line - 1] ?? '';
+  switch (l.why) {
+    // of what has several lines only the first is shown
+    case 'edited': case 'near': {
+      // paragraph by paragraph, as TeX has them, with the ones beside it: a place may have several
+      const paras = (x) => x.split('\n\n').map((y) => y.trim());
+      const at = got.split('\n').slice(0, l.line - 1).map((y) => `${y}\n`).join('').split('\n\n').length - 1;
+      const around = `\n\n${paras(got).slice(Math.max(0, at - 1), at + 6).join('\n\n')}\n\n`;
+      return !/^[\\%]/.test(l.text) && !/^\\/.test(l.back) && afters.every((a) => `\n\n${paras(a).join('\n\n')}\n\n`.includes(around)) ? 'nobody edited it' : '';
+    }
+    case 'moved': return !l.text ? 'nothing stands there' : B.split('\n').includes(l.text) ? 'it stood there before' : '';
+    // a place may have several paragraphs, of which the first line is shown
+    case 'not-back': {
+      const more = l.back + states.flatMap((x) => l.back.split(' … ').flatMap((piece) => { const at = x.indexOf(piece); return at < 0 ? [] : [x.slice(at).split('\n\n').slice(0, 4).join('\n')]; })).join('\n');
+      return [...count(more).keys()].some((w) => now.has(w) || out.has(w) || afters.some((a) => count(a).has(w))) || /^[\\%]|\\label/.test(l.back) || !words.length ? '' : 'nobody moved it, took it out or wrote it again';
+    }
+    case 'together': return others.length || (l.text && l.back) ? '' : 'nothing else stays';
+    case 'needed': return /\\/.test(`${l.text}${l.back}`) ? '' : 'nothing could need it';
+  }
+  return `an unknown reason ${l.why}`;
+}
+const steps = { all: 0, full: 0, plain: 0, plainFull: 0, between: 0 };
+for (let t = first; t < first + CASES; t++) {
+  seed = Math.imul(t, 104729);
+  ids = 0;
+  small = t % 3 > 0;
+  const prose = t % 2 === 0, base = start(), now = copy(base), wanted = copy(base), did = [], changes = [], out = new Set(), again = new Set(), between = new Set();
+  let typed = 0, placed = true, sound = true;
+  for (let round = 0, rounds = 2 + rnd(2); round < rounds; round++) {
+    const found = render(now);
+    for (let i = 0, tries = 0; i < 1 + rnd(2) && tries < 40; tries++) { const name = pick(prose ? PLAIN : Object.keys(ASSISTANT)); if (of(now, 'para').length && ASSISTANT[name](now) !== false) { did.push(name); i++; } }
+    const after = render(now);
+    if (after !== found) changes.push([found, after]);
+    for (let i = 0, tries = 0; i < 1 + rnd(2) && tries < 40; tries++) {
+      if (!of(now, 'para').length) break;
+      const name = pick(prose ? ['typeInProse', 'sentence'] : [...Object.keys(PERSON), 'sentence']);
+      const mine = (hidden) => `MINE${hidden ? 'c' : ''}${++typed}`;
+      let edit;
+      if (name === 'sentence') { const p = pick(of(now, 'para')), e = ends(p); if (!e.length) continue; const toks = [tok(mine()), ...Array.from({ length: 3 + rnd(4) }, () => tok(mine())), tok(`${mine()}.`)]; edit = onToken(p.toks[pick(e)].id, (l, k) => l.splice(k + 1, 0, ...structuredClone(toks))); }
+      else edit = PERSON[name](now, mine, base);
+      if (!edit) continue;
+      const had = count(render(now));
+      edit(now);
+      const has = count(render(now));
+      for (const w of had.keys()) if (!has.has(w)) out.add(w);
+      for (const w of has.keys()) { if (!had.has(w)) { out.delete(w); if (name === 'writeAgain') again.add(w); } if (round < rounds - 1 && w.startsWith('MINE')) between.add(w); }
+      if (!edit(wanted)) placed = false;
+      did.push(name);
+      i++;
+    }
+    if (problems(render(now)).length) sound = false;
+  }
+  const [B, N, W] = [base, now, wanted].map(render);
+  if (!changes.length || !sound || N === changes.at(-1)[1]) continue;
+  const got = await revertSteps(changes, N);
+  const bad = problems(got.text), [cb, cn, cg] = [B, N, got.text].map(count), named = got.left.map((l) => `${l.text} ${l.back}`).join(' ');
+  for (const w of new Set([...between, ...cn.keys()])) {
+    if (!w.startsWith('MINE')) continue;
+    const n = cg.get(w) ?? 0;
+    if (cn.has(w) ? n !== cn.get(w) : n > 1 || (out.has(w) && n)) bad.push(`${w} was typed and is there ${n} times`);
+    if (!n && !out.has(w) && !got.left.length) bad.push(`${w} was typed between two commits and is neither back nor named`);
+    if (!n && !out.has(w) && prose && !named.includes(w)) bad.push(`${w} is not back, and no place names it: ${named}`);
+  }
+  for (const w of cb.keys()) {
+    const n = cg.get(w) ?? 0;
+    if (n > Math.max(1, cn.get(w) ?? 0) && !(did.includes('writeAgain') && (apart(w, got.text) || [B, ...changes.flat()].some((x) => count(x).has(w) && anew(w, x, N))))) bad.push(`${w} stands twice`);
+    if (!n && cn.has(w)) bad.push(`${w} is lost`);
+    if (n && out.has(w) && !cn.has(w) && !again.has(w)) bad.push(`${w} was taken out and is back`);
+    if (!n && !got.left.length && !out.has(w)) bad.push(`${w} did not come back`);
+  }
+  if (!got.left.length) for (const w of cg.keys()) if (!cb.has(w) && !w.startsWith('MINE') && !changes.every(([, a]) => anew(w, a, got.text))) bad.push(`${w} is still there and not named`);
+  if (prose && placed && !got.left.length && flat(got.text) !== flat(W)) bad.push('not the text before with what was typed since');
+  for (const l of got.left) { const no = untrue(l, got.left.filter((x) => x !== l), { B, N, afters: changes.map((c) => c[1]), states: changes.flat(), got: got.text, out }); if (no) bad.push(`${JSON.stringify(l)}: ${no}`); }
+  if (bad.length) {
+    if (failed++ < 5) console.error(`case ${t} in steps (${did.join(', ')}): ${bad.join('; ')}\n--- before\n${B}--- after\n${changes.map((c) => c[1]).join('--- then\n')}--- now\n${N}--- got ${JSON.stringify(got.left)}\n${got.text}`);
+    continue;
+  }
+  steps.all++;
+  if (between.size) steps.between++;
+  if (!got.left.length) steps.full++;
+  if (prose) { steps.plain++; if (!got.left.length) steps.plainFull++; }
+}
+
+// ---- terms a paper repeats: that people use them as well holds nothing back ----
+const TERMS = ['glass fibre', 'rotor blade', '90 m high', 'wind farm', 'pitch angle', 'load case'], NEW = ['composite material', 'wing', '95 metres tall', 'turbine site', 'setting', 'scenario'];
+const FILL = ['shows', 'carries', 'keeps', 'meets', 'near', 'under', 'along', 'heavy', 'early', 'local', 'strong', 'second'];
+let terms = 0;
+for (let t = first; t < first + CASES; t++) {
+  seed = Math.imul(t, 15485863);
+  const phrase = () => `${pick(['Every', 'This', 'One', 'Our'])} ${pick(TERMS)} ${pick(FILL)} ${pick(FILL)} ${pick(TERMS)} ${pick(FILL)} ${1000 + rnd(9000)}.`;
+  const rows = Array.from({ length: 5 }, () => [phrase(), phrase(), phrase()]), wanted = structuredClone(rows), now = structuredClone(rows);
+  const text = (r) => `\\begin{document}\n${r.map((s) => s.join(' ')).join('\n\n')}\n\\end{document}\n`, B = text(rows), changes = [];
+  for (let round = 0; round < 1 + rnd(3); round++) {
+    const found = text(now), p = rnd(5), s = rnd(3), k = TERMS.findIndex((x) => now[p][s].includes(x));
+    if (k >= 0) now[p][s] = now[p][s].replace(TERMS[k], NEW[k]);
+    if (text(now) !== found) changes.push([found, text(now)]);
+    const q = rnd(5), said = `They had seen ${pick(TERMS)} dust ${pick(FILL)} the ${pick(TERMS)} in ${1000 + rnd(9000)}.`;
+    now[q].push(said);
+    wanted[q].push(said);
+  }
+  if (!changes.length) continue;
+  const N = text(now), got = await revertSteps(changes, N);
+  terms++;
+  if ((got.left.length || got.text !== text(wanted)) && failed++ < 5) console.error(`case ${t} in terms: not in full\n--- before\n${B}--- after\n${changes.map((c) => c[1]).join('--- then\n')}--- now\n${N}--- got ${JSON.stringify(got.left)}\n${got.text}`);
+}
+console.log(`revert-structures: in steps ${JSON.stringify(steps)}, with repeated terms ${terms}`);
+check(steps.plainFull > steps.plain / 2, 'most edits to plain prose in steps go in full');
 console.log(`revert-structures: ${JSON.stringify(tally)}, words in plain prose taken back in full ${plain.full} of ${plain.all}`);
 check(!failed, `${failed} of ${CASES} cases went wrong`);
 check(tally.full > CASES / 10 && tally.none + tally.partial > CASES / 10, 'both outcomes were seen');

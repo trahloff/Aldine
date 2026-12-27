@@ -30,6 +30,11 @@ const reversed = long.split('\n').reverse().join('\n');
 const big = diffSpans(long, reversed);
 eq(applySpans(long, big), reversed, 'a text rewritten everywhere still comes out right');
 
+// Many edits spread over a text: past the cap too, the lines between them are in no span.
+const many = Array.from({ length: 2000 }, (_, i) => `Line ${i}.`), spread = many.map((l, i) => (i % 2 ? l : `${l} New.`)).join('\n');
+const apart = diffSpans(many.join('\n'), spread), kept = many.join('\n').indexOf('Line 1001.');
+eq([applySpans(many.join('\n'), apart) === spread, apart.some((s) => s.from < kept + 10 && s.to > kept)], [true, false], 'a line nobody changed is left alone');
+
 // Random edits: applying the spans always gives the new text.
 let seed = 11;
 const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;

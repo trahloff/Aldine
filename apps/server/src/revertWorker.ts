@@ -2,7 +2,7 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 import { planRevert, type Draft, type RevertPlan, type RevertSource } from './revertPlan.js';
 
 /** `ms` counts from when the thread is up: on a busy server the start alone can take longer. */
-export const REVERT_LIMITS = { ms: 15_000, startMs: 15_000, heapMb: 1024 };
+export const REVERT_LIMITS = { ms: 15_000, startMs: 15_000, heapMb: 512 };
 
 /** The comparison was ended at a limit. The message goes on from "later edits overlap it, and comparing them ". */
 export class RevertLimitError extends Error {}

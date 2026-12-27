@@ -3364,7 +3364,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         // a token's revert may not change a marks file, whichever commits it names (the route guard reads them too)
         const refuse = (req as any)._tokenScope ? (paths: string[]) => paths.map(marksFileOf).find(Boolean) ?? null : undefined;
         const result = await gitops.revertCommits(req.params.id, branch, hashes, message, author, {
-          refuse, around: underDocs(req.params.id, branch, pending), partial: partial === true, whole: (p) => marksFileOf(p) !== null,
+          client: clientKey(req, reqUser(req)?.id), refuse, around: underDocs(req.params.id, branch, pending), partial: partial === true, whole: (p) => marksFileOf(p) !== null,
         });
         if (result.ok) {
           noteEdit(req.params.id, branch, editorOf(reqUser(req)));
@@ -3376,6 +3376,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         return { ...result, author: gitops.authorName(author) ?? null };
       } catch (err) {
         if (err instanceof gitops.RevertTouchesError) return reply.code(403).send({ error: `Access tokens cannot change ${err.message}: a person marks or dismisses it` });
+        if (err instanceof gitops.RevertBusyError) return reply.code(429).send({ error: err.message });
         if (err instanceof gitops.RevertOverlapError) return reply.code(409).send({ error: err.message, ...(err.left.length ? { left: err.left } : {}) });
         return reply.code(err instanceof gitops.RevertRefusedError ? 400 : 409).send({ error: (err as Error).message });
       }
