@@ -1,7 +1,8 @@
-import { StateField } from '@codemirror/state';
+import { StateField, type Text } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType } from '@codemirror/view';
 import type { DecorationSet } from '@codemirror/view';
 import { setComments, CommentRange } from '../commentsEffect';
+import { trackedText } from '../../util/tracked';
 
 /**
  * Inline tracked changes: an unresolved review comment carrying a suggestion
@@ -9,22 +10,24 @@ import { setComments, CommentRange } from '../commentsEffect';
  * Word-style track changes over LaTeX. Accept and dismiss are on the
  * comment's card over the text (commentTips.ts), which shows with the caret
  * in the text or the pointer on it, and go through the same API as Review.
+ * A tracked change is in the text already, so there only what it took out is
+ * drawn, struck through, where it stood.
  */
 class SuggestionWidget extends WidgetType {
-  constructor(readonly id: string, readonly text: string) {
+  constructor(readonly id: string, readonly text: string, readonly gone = false) {
     super();
   }
 
   eq(other: SuggestionWidget): boolean {
-    return other.id === this.id && other.text === this.text;
+    return other.id === this.id && other.text === this.text && other.gone === this.gone;
   }
 
   toDOM(): HTMLElement {
     const el = document.createElement('span');
     el.className = 'cm-vis-suggest';
     el.setAttribute('data-testid', 'vis-suggest');
-    const ins = document.createElement('ins');
-    ins.className = 'cm-vis-suggest__ins';
+    const ins = document.createElement(this.gone ? 'del' : 'ins');
+    ins.className = this.gone ? 'cm-vis-strike' : 'cm-vis-suggest__ins';
     ins.textContent = this.text;
     el.appendChild(ins);
     return el;
@@ -62,12 +65,18 @@ export const commentRangesField = StateField.define<CommentRange[]>({
   },
 });
 
-function build(ranges: CommentRange[], docLen: number): DecorationSet {
+function build(ranges: CommentRange[], doc: Text): DecorationSet {
+  const docLen = doc.length;
   const active = ranges
-    .filter((r) => !r.resolved && !r.guess && r.suggestion != null && r.from < r.to && r.to <= docLen)
+    .filter((r) => !r.resolved && !r.guess && r.suggestion != null && (r.from < r.to || (!!r.tracked && !docLen)) && r.to <= docLen)
     .sort((a, b) => a.from - b.from);
   const decos = [];
   for (const r of active) {
+    if (r.tracked) {
+      const { out, at } = trackedText(r.tracked.kind, doc.sliceString(r.from, r.to, '\n'), r.suggestion!);
+      if (out) decos.push(Decoration.widget({ widget: new SuggestionWidget(r.id, out, true), side: -1 }).range(r.from + at));
+      continue;
+    }
     decos.push(strike.range(r.from, r.to));
     if (r.suggestion) decos.push(Decoration.widget({ widget: new SuggestionWidget(r.id, r.suggestion), side: 1 }).range(r.to));
   }
@@ -77,12 +86,12 @@ function build(ranges: CommentRange[], docLen: number): DecorationSet {
 export const suggestField = StateField.define<{ ranges: CommentRange[]; deco: DecorationSet }>({
   create(state) {
     const ranges = state.field(commentRangesField, false) ?? [];
-    return { ranges, deco: build(ranges, state.doc.length) };
+    return { ranges, deco: build(ranges, state.doc) };
   },
   update(value, tr) {
     const ranges = tr.state.field(commentRangesField, false) ?? [];
     if (ranges === value.ranges) return value;
-    return { ranges, deco: build(ranges, tr.state.doc.length) };
+    return { ranges, deco: build(ranges, tr.state.doc) };
   },
   provide: (f) => EditorView.decorations.from(f, (v) => v.deco),
 });

@@ -10,7 +10,7 @@ import { parseTabular, tableModel } from '../widgets/table';
 import { citeChip } from '../widgets/chips';
 import { formulaSpan, mathEdit, mathliveBlocker, mathliveCanEdit, roundTrips } from '../mathPopover';
 import { commentRangesField, suggestField } from '../suggestions';
-import { setComments } from '../../commentsEffect';
+import { setComments, type CommentRange } from '../../commentsEffect';
 import { closeBeginBrace } from '../../beginEnv';
 import { parsedState } from './parsedState';
 
@@ -393,6 +393,20 @@ describe('inline suggestions after a mode switch (VIS-09)', () => {
     const ranges: Array<[number, number, boolean]> = [];
     s.field(suggestField).deco.between(0, s.doc.length, (f, t, d) => { ranges.push([f, t, !!d.spec.widget]); });
     expect(ranges).toEqual([[4, 14, false], [14, 14, true]]);
+  });
+
+  it('show of a tracked change only what it took out, and strike nothing that is in the text', () => {
+    const drawn = (doc: string, r: Omit<CommentRange, 'id' | 'resolved'>) => {
+      let s = EditorState.create({ doc, extensions: [commentRangesField, suggestField] });
+      s = s.update({ effects: setComments.of([{ id: 'c1', resolved: false, ...r }]) }).state;
+      const out: Array<[number, number, string | undefined]> = [];
+      s.field(suggestField).deco.between(0, s.doc.length, (f, t, d) => { out.push([f, t, (d.spec.widget as { text?: string } | undefined)?.text]); });
+      return out;
+    };
+    expect(drawn('A new word.', { from: 2, to: 5, suggestion: '', tracked: { kind: 'insert' } })).toEqual([]);
+    expect(drawn('A new word.', { from: 2, to: 5, suggestion: 'old', tracked: { kind: 'replace' } })).toEqual([[2, 2, 'old']]);
+    expect(drawn('A new word.', { from: 2, to: 5, suggestion: 'new and good', tracked: { kind: 'delete' } })).toEqual([[5, 5, ' and good']]);
+    expect(drawn('', { from: 0, to: 0, suggestion: 'All', tracked: { kind: 'delete' } })).toEqual([[0, 0, 'All']]);
   });
 });
 

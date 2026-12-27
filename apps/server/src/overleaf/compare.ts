@@ -96,8 +96,8 @@ export async function compareProject(source: OverleafSource, people: People, s: 
   for (const c of review.threads) {
     const mine = stored.get(c.id);
     if (c.suggestion !== undefined) {
-      const n = c.suggestion && c.body.includes(': replaced “') ? 2 : 1;
-      if ([mine, stored.get(laterId(c))].some((x) => x?.author === c.author && x.createdAt === c.createdAt)) changes.aldine += n; else changes.differ.push(`${c.file}: ${c.body.slice(0, 100)}`);
+      const n = c.tracked?.kind === 'replace' ? 2 : 1;
+      if ([mine, stored.get(laterId(c))].some((x) => x?.author === c.author && x.createdAt === c.createdAt)) changes.aldine += n; else changes.differ.push(`${c.file}: ${c.author}, ${c.createdAt}`);
       continue;
     }
     if (!mine) { comments.differ.push(`${c.file}: ${c.body.slice(0, 100)}`); continue; }

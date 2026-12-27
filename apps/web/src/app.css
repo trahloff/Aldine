@@ -3083,6 +3083,8 @@ html[data-toast-room] .modal-backdrop:has(> .palette) { padding-top: max(14vh, v
    text, suggestions.ts); the card over it has accept and dismiss */
 .cm-comment-range--guess { text-decoration-style: dashed; }
 .cm-comment-range--suggestion { text-decoration-line: line-through; text-decoration-style: solid; text-decoration-thickness: 1px; text-decoration-color: currentColor; color: var(--text-3); }
+/* what a tracked change added is in the text already */
+.cm-comment-range--added { text-decoration-color: color-mix(in srgb, var(--ok) 70%, transparent); }
 @media (hover: hover) and (pointer: fine) { .cm-comment-range--suggestion:hover { background: transparent; } }
 
 /* Agent-edit fade: the decoration is removed after ~4 s, the animation just
@@ -3196,6 +3198,9 @@ html:has(.modal-backdrop .action-sheet) .code-pane .cm-tooltip:is(.cm-comment-ti
 /* the proposed text on a green tint, in the ink of the text around it */
 .review__suggestion { display: flex; flex-direction: column; gap: var(--space-1h); padding: var(--space-2); border-radius: var(--radius-s); background: color-mix(in srgb, var(--ok) 14%, transparent); }
 .review__accept { align-self: flex-start; justify-content: center; }
+.review__settle { display: flex; gap: var(--space-1h); }
+.review__sugg-text del { color: var(--text-3); }
+.review__sugg-text ins { text-decoration: none; }
 /* on the green tint a solid secondary: the panel's surface, the text's ink */
 .review__suggestion .review__accept { background: var(--bg-panel-raised); color: var(--text); box-shadow: 0 0 0 1px var(--hairline); }
 @media (hover: hover) and (pointer: fine) { .review__suggestion .review__accept:hover { background: var(--bg-panel-raised); filter: brightness(1.06); } }

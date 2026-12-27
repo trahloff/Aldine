@@ -120,7 +120,7 @@ export async function updateThread(projectId: string, id: string, change: (c: Co
 
 /** The thread to accept was deleted, resolved or lost its suggestion since it was read. */
 export class NothingToAcceptError extends Error {
-  constructor(readonly why: 'gone' | 'resolved' | 'no-suggestion') { super(`nothing to accept: ${why}`); }
+  constructor(readonly why: 'gone' | 'resolved' | 'no-suggestion' | 'undone') { super(`nothing to accept: ${why}`); }
 }
 
 /** Threads being applied; `settled` once somebody resolves or reopens one meanwhile. */
@@ -141,6 +141,8 @@ export async function resolvedByApplying<T>(projectId: string, id: string, apply
     const thread = await updateThread(projectId, id, (c) => {
       if (c.resolved) throw new NothingToAcceptError('resolved');
       if (c.suggestion === undefined) throw new NothingToAcceptError('no-suggestion');
+      if (c.tracked?.undone) throw new NothingToAcceptError('undone');
+      if (c.tracked) c.tracked.undone = true;
       c.resolved = true;
       applying.set(id, during); // in here: the write queued behind this one may be somebody's resolve
     });
@@ -148,7 +150,7 @@ export async function resolvedByApplying<T>(projectId: string, id: string, apply
     try { return await apply(() => { done = true; }, thread); }
     finally {
       if (!done) {
-        await updateThread(projectId, id, (c) => { if (!during.settled) c.resolved = false; }).catch((err) => {
+        await updateThread(projectId, id, (c) => { if (!during.settled) c.resolved = false; delete c.tracked?.undone; }).catch((err) => {
           console.error(`[aldine] comments: the suggestion of thread ${id} in project ${projectId} was not applied, and the thread could not be opened again: it shows as resolved although the text is unchanged. Reopen it by hand. (${(err as Error).message})`);
           throw err;
         });

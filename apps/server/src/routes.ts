@@ -54,7 +54,7 @@ import { detectEngine, decodeText } from './detect.js';
 import { multipartBoundary, parseMultipart } from './multipart.js';
 import { aiAutoFix, aiConfigured, aiModel, diagnose } from './ai.js';
 import * as comments from './comments.js';
-import { ALREADY_RESOLVED, anchorFrom, isCertain, notApplied, shownAt, whyNot, withPlaces } from './commentPlaces.js';
+import { ALREADY_RESOLVED, ALREADY_UNDONE, anchorFrom, isCertain, notApplied, shownAt, whyNot, withPlaces } from './commentPlaces.js';
 import { excerpt } from './excerpt.js';
 import { askDecision, byBlocking, decide, DecisionError, isOpen as isOpenDecision, keepDecisions, readDecision, type Choice } from './decisions.js';
 import { attesterOf } from './attestation-read.js';
@@ -4126,7 +4126,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // string-replace, and write it back — which rebuilt the live doc from a
   // stale snapshot and destroyed every collaborator's unflushed edits, and
   // failed spuriously whenever the commented text hadn't autosaved yet.
-  app.post<{ Params: { id: string; cid: string }; Body: { branch?: string } }>(
+  app.post<{ Params: { id: string; cid: string }; Body: { branch?: string; undo?: boolean } }>(
     '/api/projects/:id/comments/:cid/accept', (req, reply) => comments.oneAccept(req.params.cid, async () => {
       // An access token is an assistant's credential here as on /mcp.
       if ((req as any)._tokenScope && !assistantsMayAccept(await store.readMeta(req.params.id))) return reply.code(403).send({ error: PERSON_ACCEPTS, code: 'person_accepts' });
@@ -4135,7 +4135,16 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const c = all.find((x) => x.id === req.params.cid);
       if (!c) return reply.code(404).send({ error: 'comment not found' });
       if (c.suggestion === undefined) return reply.code(400).send({ error: 'This comment has no suggestion to apply' });
+      const undo = req.body?.undo === true;
+      if (undo && !c.tracked) return reply.code(400).send({ error: 'This comment is not a tracked change' });
+      if (undo && c.tracked!.undone) return reply.code(409).send({ error: ALREADY_UNDONE, reason: 'undone' });
       if (c.resolved) return reply.code(409).send({ error: ALREADY_RESOLVED, reason: 'resolved' });
+      // A tracked change is in the text already: accepting it keeps it, and only `undo` applies its suggestion.
+      if (c.tracked && !undo) {
+        const kept = await comments.resolveComment(req.params.id, c.id, true);
+        if (kept) await signalViewerComment(req, kept);
+        return kept ? { ok: true } : reply.code(404).send({ error: 'comment not found' });
+      }
       if (!namesEntry(c.file) || isHiddenPath(c.file)) return reply.code(403).send({ error: 'forbidden path' });
       const look = (anchor = c.anchor) => {
         const now = commentText(req.params.id, branch, c.file);
@@ -4165,9 +4174,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (lost instanceof comments.NothingToAcceptError) {
         if (lost.why === 'gone') return reply.code(404).send({ error: 'comment not found' });
         if (lost.why === 'no-suggestion') return reply.code(400).send({ error: 'This comment has no suggestion to apply' });
+        if (lost.why === 'undone') return reply.code(409).send({ error: ALREADY_UNDONE, reason: 'undone' });
         return reply.code(409).send({ error: ALREADY_RESOLVED, reason: 'resolved' });
       }
-      if (lost) return reply.code(409).send({ error: `${notApplied(lost)} Make the change by hand, then resolve the comment.`, reason: whyNot(lost) });
+      if (lost) return reply.code(409).send({ error: `${notApplied(lost, undo)} ${undo ? 'Change it by hand, then press Keep.' : 'Make the change by hand, then resolve the comment.'}`, reason: whyNot(lost) });
       markPathsChanged(req.params.id, branch, [c.file]);
       scheduleCommit(req.params.id, branch);
       noteEdit(req.params.id, branch, editorOf(reqUser(req)));

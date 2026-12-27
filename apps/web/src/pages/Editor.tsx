@@ -15,6 +15,7 @@ import About from '../components/About';
 import FileTree from '../components/FileTree';
 import { KEEP_FILE, ignoredNotice, within } from '../util/fileTree';
 import CodePane, { CodePaneHandle, type DocEndReason, EditorMode, type LineTarget, type AgentWaitNotice } from '../components/CodePane';
+import type { SuggestionAction } from '../editor/commentTips';
 import type { Diagnostic } from '../editor/diagnostics';
 import type { FormatState } from '../editor/visual/commands';
 import { setVisualEngine, setVisualFiles } from '../editor/visual/context';
@@ -2163,7 +2164,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (!activeFile) return;
     const ranges = comments
       .filter((c) => c.file === activeFile && c.branch === branch && !c.decision?.project)
-      .map((c) => ({ id: c.id, anchor: c.anchor, resolved: c.resolved, suggestion: c.suggestion, author: c.author, body: c.body, replies: c.replies.length, at: c.createdAt, canAccept, canDismiss }));
+      .map((c) => ({ id: c.id, anchor: c.anchor, resolved: c.resolved, suggestion: c.suggestion, tracked: c.tracked, author: c.author, body: c.body, replies: c.replies.length, at: c.createdAt, canAccept, canDismiss }));
     requestAnimationFrame(() => codeRef.current?.setCommentRanges(ranges));
   }, [comments, activeFile, branch, canAccept, canDismiss]);
   useEffect(() => setActiveComment(null), [activeFile]);
@@ -2786,17 +2787,17 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // Accept happens server-side against the LIVE collab doc — a client-side
   // read-replace-write of the disk copy silently reverted every collaborator's
   // unflushed edits and failed on freshly typed (not yet autosaved) text.
-  const acceptSuggestion = useCallback(async (c: Comment) => {
+  const acceptSuggestion = useCallback(async (c: Comment, undo = false) => {
     if (c.suggestion === undefined) return;
     try {
-      await api.acceptSuggestion(id, c.id, branch);
+      await api.acceptSuggestion(id, c.id, branch, undo);
       // The change comes back from the server like someone else's edit, but it is this person's.
       if (branchRef.current === branch) onDocChanged(true);
       await loadComments();
       bumpComments();
-      toast('Suggestion applied', 'ok');
+      toast(undo ? 'Change undone' : 'Suggestion applied', 'ok');
     } catch (err: any) {
-      toast(err.message || 'Could not accept the suggestion', 'error');
+      toast(err.message || (undo ? 'Could not undo the change' : 'Could not accept the suggestion'), 'error');
       void loadComments(); // someone else may have accepted it first
     }
   }, [id, branch, loadComments, bumpComments, onDocChanged, toast]);
@@ -2804,13 +2805,13 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // visual-mode suggestion widgets dispatch accept/dismiss as window events
   useEffect(() => {
     const onAction = (e: Event) => {
-      const { id: cid, action } = (e as CustomEvent<{ id: string; action: 'accept' | 'resolve' }>).detail;
+      const { id: cid, action } = (e as CustomEvent<{ id: string; action: SuggestionAction }>).detail;
       const c = comments.find((x) => x.id === cid);
-      if (!c || !(action === 'accept' ? canAccept : canDismiss)) return;
-      if (action === 'accept') acceptSuggestion(c);
+      if (!c || !(action === 'resolve' ? canDismiss : canAccept)) return;
+      if (action === 'accept' || action === 'undo') acceptSuggestion(c, action === 'undo');
       else if (replyDraft({ projectId: id, person: user?.id ?? '', id: c.id })?.text.trim()) {
         openCommentInReview(c.id);
-        toast('Your reply to this suggestion is not sent. Send it or clear the box, then dismiss the suggestion.', 'info');
+        toast(action === 'keep' ? 'Your reply to this change is not sent. Send it or clear the box, then keep the change.' : 'Your reply to this suggestion is not sent. Send it or clear the box, then dismiss the suggestion.', 'info');
       } else void resolveComment(c, true);
     };
     window.addEventListener('aldine:suggestion', onAction);
@@ -4150,6 +4151,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 onDelete={deleteComment}
                 onReply={replyToComment}
                 onAccept={acceptSuggestion}
+                onUndo={(c) => void acceptSuggestion(c, true)}
                 canDelete={(c) => !authEnabled || (!!project.isMember && !viewOnly) || (!!c.authorId && c.authorId === (user?.id ?? (asGuest ? guest?.id : undefined)))}
                 canAccept={!locked}
                 fileOrder={Object.keys(docWords?.files ?? {})}

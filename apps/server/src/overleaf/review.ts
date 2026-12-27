@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { hashText, makeAnchor, type Anchor } from '../anchors.js';
 import { MAX_COMMENT_TEXT, MAX_QUOTE } from '../comments.js';
-import type { Comment, Reply } from '../db/types.js';
+import type { Comment, Reply, Tracked } from '../db/types.js';
 import type { BsonDoc } from './bson.js';
 import { iso, str, type Room, type SourceDoc } from './source.js';
 
@@ -10,9 +10,9 @@ import { iso, str, type Room, type SourceDoc } from './source.js';
  *
  * A tracked change is in Overleaf's text already when somebody inserted
  * something, and out of it when somebody deleted something; that text is what
- * Overleaf typesets, and the files here hold the same. A suggestion here is a
- * replacement that is not in the text yet. So the thread of a tracked change
- * offers the way back: Accept undoes the change, resolving the thread keeps it.
+ * Overleaf typesets, and the files here hold the same. So the thread is marked
+ * `tracked`: Keep leaves the text as it is, Undo applies the suggestion, which
+ * is the text without the change.
  */
 
 export interface Person { id?: string; name: string }
@@ -98,8 +98,8 @@ export function review(source: string, projectId: string, branch: string, docs: 
     const inserted = changes.filter((c) => c.ins && text.startsWith(c.s, c.p));
     const inside = (p: number) => inserted.some((c) => p >= c.p && p < c.p + c.s.length);
     const joined = new Set<unknown>();
-    const add = (c: (typeof changes)[number], from: number, to: number, suggestion: string, body: string) => {
-      out.threads.push({ id: threadId(source, projectId, 'change', doc.id, c.id), branch, file, anchor: anchorOf(text, from, to), ...by(c.user), body, suggestion, resolved: false, createdAt: c.ts ?? new Date(0).toISOString(), replies: [] });
+    const add = (c: (typeof changes)[number], from: number, to: number, kind: Tracked['kind'], suggestion: string) => {
+      out.threads.push({ id: threadId(source, projectId, 'change', doc.id, c.id), branch, file, anchor: anchorOf(text, from, to), ...by(c.user), body: 'Tracked change from Overleaf.', suggestion, tracked: { kind }, resolved: false, createdAt: c.ts ?? new Date(0).toISOString(), replies: [] });
     };
     const keep = (c: (typeof changes)[number], why: string) => out.kept.push({ what: c.ins ? 'A tracked insertion' : 'A tracked deletion', why, file, by: person(c.user).name, at: c.ts, text: c.s, data: { position: c.p } });
     for (const c of changes) {
@@ -110,13 +110,11 @@ export function review(source: string, projectId: string, branch: string, docs: 
         // What the same person took out right beside it is one replacement.
         const swap = changes.find((d) => !d.ins && !joined.has(d) && d.user === c.user && (d.p === c.p + c.s.length || d.p === c.p) && d.s.length <= MAX_COMMENT_TEXT);
         if (swap) { joined.add(swap); out.counts.deletions++; }
-        add(c, c.p, c.p + c.s.length, swap?.s ?? '', swap
-          ? `Tracked change from Overleaf: replaced “${clip(swap.s)}” with this text. Accept puts the earlier text back. To keep the change, resolve this thread.`
-          : 'Tracked change from Overleaf: added this text. Accept takes it out again. To keep it, resolve this thread.');
+        add(c, c.p, c.p + c.s.length, swap ? 'replace' : 'insert', swap?.s ?? '');
       } else {
         out.counts.deletions++;
         if (c.p > text.length) { keep(c, 'Its place is not in the text any more.'); continue; }
-        // A thread needs some text to stand on: the word before, or the one after.
+        // A thread stands on some text, unless the file has none: the word before, or the one after.
         let from = c.p, to = c.p;
         const before = /\S+[^\S\n]*$/.exec(text.slice(Math.max(0, c.p - 40), c.p))?.[0] ?? '';
         const after = /^[^\S\n]*\S+/.exec(text.slice(c.p, c.p + 40))?.[0] ?? '';
@@ -126,12 +124,11 @@ export function review(source: string, projectId: string, branch: string, docs: 
         else if (after) to += after.length;
         else if (c.p > 0) from = Math.max(0, c.p - 1);
         else to = Math.min(text.length, 1);
-        if (from === to) { keep(c, 'The file is empty now, so there is no text a suggestion could stand on.'); continue; }
         if (/[\ud800-\udbff]$/.test(text.slice(0, from))) from--;
         if (/^[\udc00-\udfff]/.test(text.slice(to))) to++;
         const suggestion = text.slice(from, c.p) + c.s + text.slice(c.p, to);
         if (suggestion.length > MAX_COMMENT_TEXT) { keep(c, `It is longer than the ${MAX_COMMENT_TEXT} characters a suggestion can hold.`); continue; }
-        add(c, from, to, suggestion, `Tracked change from Overleaf: deleted “${clip(c.s)}” here. Accept puts it back. To leave it out, resolve this thread.`);
+        add(c, from, to, 'delete', suggestion);
       }
     }
   }
@@ -147,7 +144,7 @@ export function review(source: string, projectId: string, branch: string, docs: 
     // Open discussions first, then open suggestions, then what is settled.
     const rank = (c: Comment) => (c.resolved ? 2 : c.suggestion === undefined ? 0 : 1);
     const order = [...out.threads].sort((a, b) => rank(a) - rank(b));
-    for (const c of order.slice(MAX_THREADS)) out.kept.push({ what: c.suggestion === undefined ? 'A comment thread' : 'A tracked change', why: `A project here holds at most ${MAX_THREADS} threads.`, file: c.file, by: c.author, at: c.createdAt, text: c.body, data: c });
+    for (const c of order.slice(MAX_THREADS)) out.kept.push({ what: c.suggestion === undefined ? 'A comment thread' : 'A tracked change', why: `A project here holds at most ${MAX_THREADS} threads.`, file: c.file, by: c.author, at: c.createdAt, text: c.tracked ? c.suggestion || c.anchor.quote : c.body, data: c });
     out.threads = order.slice(0, MAX_THREADS);
   }
   out.threads.sort((a, b) => a.createdAt.localeCompare(b.createdAt));

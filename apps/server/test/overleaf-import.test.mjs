@@ -197,10 +197,10 @@ for (const kind of ['sqlite', 'json', ...(pgUrl ? ['postgres'] : [])]) {
   eq(open.replies.map((x) => [x.author, x.body, x.createdAt]), [['Ada Lovelace', 'Yes.', at('11:00:00')], ['Fay Gone', 'Fine.', at('12:00:00')]], `${kind}: with its replies`);
   check(threads.find((c) => c.body === 'Fix this').resolved, `${kind}: a resolved one`);
   const accept = (c) => text.slice(0, c.anchor.from) + c.suggestion + text.slice(c.anchor.to);
-  const ins = threads.find((c) => c.body.includes('added this text'));
-  const del = threads.find((c) => c.body.includes('deleted “old stuff”'));
-  eq(accept(ins), text.replace('new words ', ''), `${kind}: accepting takes the insertion out`);
-  eq(accept(del), text.replace('(kept)', 'old stuff (kept)'), `${kind}: accepting puts the deletion back`);
+  const ins = threads.find((c) => c.tracked?.kind === 'insert');
+  const del = threads.find((c) => c.tracked?.kind === 'delete');
+  eq(accept(ins), text.replace('new words ', ''), `${kind}: undoing takes the insertion out`);
+  eq(accept(del), text.replace('(kept)', 'old stuff (kept)'), `${kind}: undoing puts the deletion back`);
   const root = path.join(env.META_DIR, 'overleaf-import', fs.readdirSync(path.join(env.META_DIR, 'overleaf-import'))[0]);
   const kept = fs.readFileSync(path.join(root, 'kept', `${w.paper.id}.json`), 'utf8');
   check(kept.includes('hello chat') && kept.includes('on deleted text'), `${kind}: the chat and a thread without text are kept aside`);
@@ -260,7 +260,7 @@ for (const kind of ['sqlite', 'json', ...(pgUrl ? ['postgres'] : [])]) {
   eq([git(dir, 'rev-parse', 'main~1').trim(), fs.readFileSync(path.join(dir, 'main.tex'), 'utf8'), git(dir, 'log', '-1', '--format=%an')], [head, later, 'Ada Lovelace\n'], `${kind}: untouched here, main goes on`);
   now = all();
   eq(now.comments.find((c) => c.id === open.id).replies.map((x) => x.body), ['Yes.', 'Fine.', 'One more thing'], `${kind}: the new reply once`);
-  eq(now.comments.filter((c) => c.id === del.id).map((c) => [c.author, c.createdAt, c.body.includes('very old stuff'), c.suggestion.includes('very old stuff')]), [['Benjamin B.', '2023-07-01T10:05:00.000Z', true, true]], `${kind}: a tracked change that grew has its new author, time and text`);
+  eq(now.comments.filter((c) => c.id === del.id).map((c) => [c.author, c.createdAt, c.tracked.kind, c.suggestion.includes('very old stuff')]), [['Benjamin B.', '2023-07-01T10:05:00.000Z', 'delete', true]], `${kind}: a tracked change that grew has its new author, time and text`);
   eq(now.meta.share.collaborators.includes('cyd@example.org'), false, `${kind}: who was taken off in Overleaf is off here`);
 
   // ---- work on both sides ----

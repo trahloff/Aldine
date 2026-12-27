@@ -545,7 +545,7 @@ export class Mover {
         mine.anchor = c.anchor;
         mine.file = c.file;
         // Overleaf joins a change to its neighbour under the old id, with the newer person and time.
-        if (change) { Object.assign(mine, { suggestion: c.suggestion, body: c.body, author: c.author, createdAt: c.createdAt }); if (c.authorId) mine.authorId = c.authorId; else delete mine.authorId; }
+        if (change) { Object.assign(mine, { suggestion: c.suggestion, tracked: c.tracked, body: c.body, author: c.author, createdAt: c.createdAt }); if (c.authorId) mine.authorId = c.authorId; else delete mine.authorId; }
       } else if (change && mine.createdAt !== c.createdAt) {
         // The older form stands on main; the branch gets the newer one.
         const id = laterId(c);

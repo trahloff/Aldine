@@ -31,6 +31,16 @@ describe('commentsAt', () => {
   });
 });
 
+describe('a tracked change', () => {
+  const gone: CommentRange = { id: 't', from: 0, to: 0, resolved: false, suggestion: 'All of it', tracked: { kind: 'delete' }, canAccept: true };
+
+  it('in an emptied file is there while the file is empty', () => {
+    expect(commentsAt([gone], 0, 0).map((r) => r.id)).toEqual(['t']);
+    expect(commentsAt([gone], 0, 5)).toEqual([]);
+    expect(commentsAt([{ ...gone, tracked: undefined }], 0, 0), 'no other comment is').toEqual([]);
+  });
+});
+
 describe('the caret card', () => {
   it('opens while the caret is in commented text', () => {
     expect(tips(state(5))).toHaveLength(0);

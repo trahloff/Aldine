@@ -1,5 +1,6 @@
 import { StateEffect } from '@codemirror/state';
 import type { Anchor } from '../util/anchors';
+import type { Tracked } from '../api';
 
 /** Review-comment ranges pushed into the editor (shared by source + visual layers). */
 export interface CommentRange {
@@ -8,6 +9,7 @@ export interface CommentRange {
   to: number;
   resolved: boolean;
   suggestion?: string;
+  tracked?: Tracked;
   quote?: string;
   /** Drawn where its text probably is (util/anchors): marked as such, and not offered as an edit in the text. */
   guess?: true;
@@ -17,7 +19,7 @@ export interface CommentRange {
   replies?: number;
   /** When it was written (ISO). */
   at?: string;
-  /** Whether this person may accept an open suggestion, and dismiss it. */
+  /** Whether this person may accept an open suggestion (or settle a tracked change), and dismiss it. */
   canAccept?: boolean;
   canDismiss?: boolean;
 }

@@ -140,7 +140,7 @@ A project that did not change in Overleaf is left alone. For one that did:
 | History | Git commits with author and time. |
 | Version label | Version label. Git allows no spaces in one, so “Sent to journal” is called `Sent-to-journal`. |
 | Comment | Comment in the same place, with replies, authors, times and whether it is resolved. |
-| Tracked change | A suggestion. See below. |
+| Tracked change | Tracked change, with **Keep** and **Undo**. See below. |
 
 ### History
 
@@ -157,15 +157,19 @@ names the gap.
 
 ### Tracked changes
 
-Aldine has suggestions, which are not in the text yet. Overleaf has tracked
-changes, which are. So that the PDF stays the same, the text comes over as
-Overleaf typesets it, and each tracked change becomes a comment that can undo
-it:
+The text comes over as Overleaf typesets it: with what was inserted and
+without what was deleted. Each open tracked change stands in **Comments** under
+the name of the person who made it, with two buttons for people who can edit:
 
-- **Accept** takes an insertion out again, or puts a deletion back.
-- **Resolve** keeps the change.
+- **Keep** settles it and leaves the text as it is. In Overleaf this is Accept.
+- **Undo** takes an insertion out again, or puts a deletion back. In Overleaf
+  this is Reject.
 
-This is the other way round than in Overleaf, and each of these comments says so.
+What was inserted has a green line in the text. Where something was deleted,
+the word beside it carries the mark, and **Visual** shows the deleted text
+struck through. If somebody has changed the text of a tracked change since,
+**Undo** changes nothing and says so. New typing in Aldine is not tracked:
+people propose a change with a suggestion on a comment.
 
 ### Passwords
 

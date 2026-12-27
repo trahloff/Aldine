@@ -323,6 +323,8 @@ export function locator(text: string, history: () => Y.Text | null = () => null)
 
   const glance = (a: Anchor): Place | null => {
     const len = a.to - a.from;
+    // an empty file has one place, and only while it is empty
+    if (!text && !a.quote && !len && a.textHash === fileHash('')) return { from: 0, to: 0 };
     if (!a.quote || len <= 0) return { lost: 'gone' };
     if (a.textHash && isQuote(text, a, a.from) && fileHash(text) === a.textHash) return { from: a.from, to: a.to };
     if (a.before === undefined || a.after === undefined || (len !== a.quote.length && !a.quoteHash)) return null;

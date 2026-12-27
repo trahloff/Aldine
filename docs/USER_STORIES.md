@@ -318,6 +318,11 @@ in `auth-tests/auth.spec.ts`. Issue #241.*
 - **REV-7** — An assistant or a person asks for a decision with options; people
   with edit access see it on Home and on top of Comments and decide in one
   step. An assistant cannot decide, and reads the answer later.
+- **REV-8** — A tracked change that came from Overleaf shows what it added and
+  took out. I keep it or undo it, in Comments or on its card in the text, also
+  when it emptied the file. Accepting one, by a script or an assistant, never
+  takes it out of the text. *Automated in `131-tracked-changes.spec.ts` and
+  `apps/server/test/comment-tracked.test.mjs`.*
 
 ## AI error fix (AI)
 

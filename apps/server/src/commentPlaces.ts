@@ -79,8 +79,14 @@ export const ALREADY_RESOLVED = 'This suggestion was already applied, or its thr
 /** The same in one word, for a client. */
 export const whyNot = (at: Place): 'gone' | 'unclear' | 'long' | 'old' => ('lost' in at ? at.lost : at.partial ? 'long' : 'old');
 
-/** Why a suggestion was not applied, for people and assistants. */
-export function notApplied(at: Place): string {
+export const ALREADY_UNDONE = 'This change was already undone. Nothing was changed.';
+
+/** Why a suggestion was not applied, or a tracked change not undone, for people and assistants. */
+export function notApplied(at: Place, tracked = false): string {
+  if (tracked) {
+    return 'lost' in at && at.lost === 'gone' ? 'The text of this change was edited or deleted since, so nothing was undone.'
+      : 'It cannot be told for certain where the text of this change is now, so nothing was undone.';
+  }
   if (!('lost' in at)) {
     return at.partial ? `The commented text is longer than ${MAX_QUOTE.toLocaleString('en-US')} characters and only its start was kept, so nothing was applied.`
       : 'This suggestion is from an older version of Aldine, and the text has moved since. It cannot be told for certain which words it was made on, so nothing was applied.';

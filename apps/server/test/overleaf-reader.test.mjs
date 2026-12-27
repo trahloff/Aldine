@@ -95,6 +95,7 @@ eq(['Submitted to Journal', 'submitted to journal', '--force', 'v1.0', '../..', 
     { id: 'i1', op: { i: 'new text', p: 7 }, metadata: meta(a) },
   ] } } } });
   const none = q.project(a, 'Nothing left');
+  const emptied = q.project(a, 'Emptied', { docs: { 'main.tex': { text: '', ranges: { changes: [{ id: 'd1', op: { d: 'All of it', p: 0 }, metadata: meta(a) }] } } } });
   const at = (m) => new Date(Date.UTC(2024, 0, 1, 10, m)).toISOString();
   const ch = (op, user, m) => ({ operations: op ? [op] : [], timestamp: at(m), authors: [], v2Authors: [user] });
   const file = (id, name, t) => ({ pathname: name, file: { hash: q.blob(id, t) } });
@@ -126,6 +127,9 @@ eq(['Submitted to Journal', 'submitted to journal', '--force', 'v1.0', '../..', 
   eq(w.log, ['Ann A | 1-1', 'Ann A | 2-3 | Bob B', 'Bob B | 4-5', 'tag With-the-draft-gone', 'Ann A | 6-6'], 'versions that changed no file keep their author, and a label its own version');
   eq((await written(none.id)).log, ['Bob B | 1-2'], 'a file added and deleted again is still in the history');
   eq([w.review.threads.map((c) => [c.anchor.quote, c.suggestion]), w.review.counts.insertions, w.review.counts.deletions], [[['new text', 'years']], 1, 1], 'a deletion right before an insertion is used once');
+  eq(w.review.threads.map((c) => c.tracked), [{ kind: 'replace' }], 'and marked as a change that is in the text');
+  const bare = readProject(src, emptied.id, people).review('main');
+  eq([bare.threads.map((c) => [c.anchor.from, c.anchor.to, c.anchor.quote, c.suggestion, c.tracked.kind]), bare.kept.length], [[[0, 0, '', 'All of it', 'delete']], 0], 'a deletion in an emptied file stands on the empty file');
   d.close();
 }
 
