@@ -103,7 +103,12 @@ export async function build(source: OverleafSource, dir: string, p: Project, peo
   return out;
 }
 
-export const unreadable = (p: Project) => (f: string, err: Error) => { p.notes.push({ kind: 'missing', text: `“${f}” could not be read: ${err.message}.` }); };
+/** A file is left out of each version whose content of it cannot be read. */
+export const unreadable = (p: Project) => (f: string, err: Error, hash: string) => {
+  const now = p.files.get(f)?.hash === hash;
+  p.notes.push({ kind: 'missing', text: now ? `“${f}” could not be read: ${err.message}.${p.historyId && !hash.startsWith('lost ') ? ' It is not in the history here either.' : ''}`
+    : `An older version of “${f}” could not be read: ${err.message}. The history here is without it.` });
+};
 
 export class Mover {
   private readonly states: string;

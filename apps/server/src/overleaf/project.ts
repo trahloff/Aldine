@@ -39,7 +39,8 @@ export interface Project {
   paths: Paths;
   labels: Label[];
   historyId: string | null;
-  review(branch: string): Review;
+  /** Without `places`, for counting: the anchors hold no text. */
+  review(branch: string, places?: boolean): Review;
   notes: Note[];
   kept: Kept[];
 }
@@ -79,7 +80,8 @@ export function readProject(source: OverleafSource, id: string, people: People):
       if (f.linked) kept.push({ what: 'Where a file was linked from', why: 'The file came over as it is; Aldine does not refresh it from there.', file: to[k], text: f.linked });
     }
   });
-  for (const c of paths.changed) note('changed', `“${c.from}” is called “${c.to}” here: its name in Overleaf is not one Aldine accepts, or two files had it.`);
+  for (const c of paths.changed) note('changed', `“${c.from}” is called “${c.to}” here: ${c.twin ? 'another file or folder in the same place has that name.' : 'Aldine does not accept the name it has in Overleaf.'}`);
+  if (tree.empty) note('info', `${plural(tree.empty, 'empty entry', 'empty entries')} in Overleaf's list of files ${tree.empty === 1 ? 'was' : 'were'} left out. There is no file behind ${tree.empty === 1 ? 'it' : 'them'}.`);
   const inUse = new Set<string>();
   for (const f of files.keys()) for (let i = f.indexOf('/'); i > 0; i = f.indexOf('/', i + 1)) inUse.add(f.slice(0, i));
   const folders = tree.folders.map((f) => Paths.plain(f)).filter((f) => !inUse.has(f));
@@ -114,6 +116,7 @@ export function readProject(source: OverleafSource, id: string, people: People):
   give(p.manager_refs, 'edit');
   give(p.reviewer_refs, 'review');
   give(p.readOnly_refs, 'view');
+  if (people.usable(owner)?.disabled) note('changed', `The account of the owner, ${people.person(owner).name}, is disabled here. ${members.size ? 'The people the project is shared with can open it.' : 'Nobody can open the project until an administrator enables the account.'}`);
   const links: Link[] = [];
   const access = str(p.publicAccesLevel);
   const joined = (list: unknown) => ids(list).filter((u) => u !== owner && !members.has(u) && people.usable(u));
@@ -168,11 +171,14 @@ export function readProject(source: OverleafSource, id: string, people: People):
   const deleted = [...docs.values()].filter((d) => d.deleted && ((d.ranges.comments?.length ?? 0) || (d.ranges.changes?.length ?? 0)));
   for (const d of deleted) if (d.ranges.changes?.length) kept.push({ what: `${plural(d.ranges.changes.length, 'tracked change')} in a deleted file`, why: 'The file was deleted in Overleaf.', file: d.name, data: d.ranges.changes });
 
+  const name = cleanName(str(p.name));
+  if (!name) note('changed', 'The project had no name in Overleaf. It is called “Untitled project” here.');
+
   return {
-    id, name: cleanName(str(p.name)) || 'Untitled project', createdAt: objectIdTime(id), updatedAt: iso(p.lastUpdated), updatedBy: p.lastUpdatedBy ? String(p.lastUpdatedBy) : null,
+    id, name: name || 'Untitled project', createdAt: objectIdTime(id), updatedAt: iso(p.lastUpdated), updatedBy: p.lastUpdatedBy ? String(p.lastUpdatedBy) : null,
     owner, rootFile, engine, members, links, invites, archivedBy, trashedBy, tags, files, folders, paths,
     labels: source.labels(id), historyId, notes, kept,
-    review: (branch) => review(source.id, id, branch, placed, source.rooms(id), (u) => people.person(u)),
+    review: (branch, places) => review(source.id, id, branch, placed, source.rooms(id), (u) => people.person(u), places),
   };
 }
 

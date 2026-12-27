@@ -77,41 +77,112 @@ let hashed = { text: '', hash: hashText('') };
 /** Every comment of a file asks for the same text's hash. */
 const fileHash = (text: string) => (hashed.text === text ? hashed : (hashed = { text, hash: hashText(text) })).hash;
 
-type Token = { t: string; w: number };
-/** One side of a place in the text: where in it each token stands. */
-type Side = { seen: Map<string, number[]>; length: number };
-function side(ts: Token[]): Side {
-  const seen = new Map<string, number[]>();
-  ts.forEach((y, j) => { const at = seen.get(y.t); if (at) at.push(j); else seen.set(y.t, [j]); });
-  return { seen, length: ts.length };
-}
+type Token = { t: string; next: string; w: number };
+/** One side of a place in the text: its tokens outwards, by Words.id. */
+type Side = Int32Array;
 /** What the comments of one text have in common, read once for all of them. */
-interface Shared { found: Map<string, number[]>; before: Map<number, Side>; after: Map<number, Side> }
-const shared = (): Shared => ({ found: new Map(), before: new Map(), after: new Map() });
+interface Shared { found: Map<string, number[]>; before: Map<number, Side>; after: Map<number, Side>; words: Words }
+const shared = (text: string): Shared => ({ found: new Map(), before: new Map(), after: new Map(), words: words(text) });
 function kept<K, V>(m: Map<K, V>, k: K, make: () => V): V {
   let v = m.get(k);
   if (v === undefined) m.set(k, v = make());
   return v;
 }
+const TOKEN = /[\p{L}\p{N}]+|[^\s\p{L}\p{N}]/gu;
 /** Words and single symbols from the quote outwards. Spacing is left out, so rewrapped lines still match. */
 function tokens(side: string, backwards: boolean): Token[] {
   const out: Token[] = [];
-  for (const m of side.matchAll(/[\p{L}\p{N}]+|[^\s\p{L}\p{N}]/gu)) {
+  for (const m of side.matchAll(TOKEN)) {
     const away = backwards ? side.length - m.index - m[0].length : m.index;
-    out.push({ t: m[0], w: m[0].length / (1 + away / HALF) });
+    out.push({ t: m[0], next: '', w: m[0].length / (1 + away / HALF) });
   }
   if (backwards) out.reverse();
   // Compared in pairs: single common words line up in any two texts.
-  return out.map((x, i) => ({ t: `${x.t} ${out[i + 1]?.t ?? ''}`, w: x.w }));
+  out.forEach((x, i) => { x.next = out[i + 1]?.t ?? ''; });
+  return out;
 }
 const weight = (ts: Token[]) => ts.reduce((n, x) => n + x.w, 0);
 
+/** The tokens of a text, read a block at a time and only where a place is. */
+interface Words {
+  id(token: string): number;
+  /** tokens(text.slice(from, to), backwards) */
+  side(from: number, to: number, backwards: boolean): Side;
+}
+const BLOCK = 256;
+const high = (c: number) => c >= 0xd800 && c < 0xdc00;
+const low = (c: number) => c >= 0xdc00 && c < 0xe000;
+function words(text: string): Words {
+  const ids = new Map<string, number>([['', 0]]);
+  const id = (w: string) => { let n = ids.get(w); if (n === undefined) ids.set(w, n = ids.size); return n; };
+  /** Whether `i` is between the halves of one character. */
+  const halved = (i: number) => i > 0 && i < text.length && low(text.charCodeAt(i)) && high(text.charCodeAt(i - 1));
+  /** The end of the word that goes on at `i` from before it, at most `most` characters on; `i` when none does. */
+  const rest = (i: number, most: number) => {
+    if (i <= 0 || i >= text.length || !/[\p{L}\p{N}]$/u.test(text.slice(halved(i - 1) ? i - 2 : i - 1, i))) return i;
+    return i + (/^[\p{L}\p{N}]+/u.exec(text.slice(i, i + most))?.[0].length ?? 0);
+  };
+  /** Start, end and id of each token that starts in a block. */
+  const blocks = new Map<number, number[]>();
+  const block = (n: number) => kept(blocks, n, () => {
+    const out: number[] = [];
+    const first = n * BLOCK + (halved(n * BLOCK) ? 1 : 0);
+    TOKEN.lastIndex = rest(first, BLOCK + 2);
+    for (let m; TOKEN.lastIndex < (n + 1) * BLOCK && (m = TOKEN.exec(text)) && m.index < (n + 1) * BLOCK;) out.push(m.index, m.index + m[0].length, id(m[0]));
+    TOKEN.lastIndex = 0;
+    return out;
+  });
+  const within = (from: number, to: number): number[] => {
+    if (halved(from) || halved(to)) return tokens(text.slice(from, to), false).map((x) => id(x.t));
+    const out: number[] = [];
+    const cut = rest(from, to - from);
+    if (cut > from) out.push(id(text.slice(from, cut)));
+    for (let n = Math.floor(from / BLOCK); n * BLOCK < to; n++) {
+      const b = block(n);
+      for (let i = 0; i < b.length && b[i] < to; i += 3) if (b[i] >= from) out.push(b[i + 1] > to ? id(text.slice(b[i], to)) : b[i + 2]);
+    }
+    return out;
+  };
+  return {
+    id,
+    side: (from, to, backwards) => {
+      const w = within(from, to);
+      return new Int32Array(backwards ? w.reverse() : w);
+    },
+  };
+}
+
+/** A comment's own context, for comparing it with one place after the other. A slot is a pair of tokens. */
+interface Context { list: Array<{ slot: number; w: number }>; slots: number; /** For a token: each that follows it, and their slot. */ after: Map<number, number[]> }
+function context(ts: Token[], { id }: Words): Context {
+  const after = new Map<number, number[]>();
+  let slots = 0;
+  const slot = (x: Token) => {
+    const next = id(x.next), to = kept(after, id(x.t), () => []);
+    for (let i = 0; i < to.length; i += 2) if (to[i] === next) return to[i + 1];
+    to.push(next, slots);
+    return slots++;
+  };
+  return { list: ts.map((x) => ({ slot: slot(x), w: x.w })), slots, after };
+}
+
 /** The weight of `a`'s tokens found in `b` in the same order. */
-function common(a: Token[], { seen, length }: Side): number {
+function common(a: Context, b: Side): number {
+  const { length } = b;
+  /** Where in `b` each of `a`'s pairs stands. */
+  const seen = new Array<number[] | undefined>(a.slots).fill(undefined);
+  let any = false;
+  for (let j = 0; j < length; j++) {
+    const to = a.after.get(b[j]);
+    if (!to) continue;
+    const next = j + 1 < length ? b[j + 1] : 0;
+    for (let i = 0; i < to.length; i += 2) if (to[i] === next) { (seen[to[i + 1]] ??= []).push(j); any = true; break; }
+  }
+  if (!any) return 0;
   // best[j]: the most weight of a's tokens so far that end at or before b[j]
   const best = new Float64Array(length + 1);
-  for (const x of a) {
-    const at = seen.get(x.t);
+  for (const x of a.list) {
+    const at = seen[x.slot];
     if (!at) continue;
     for (let n = at.length - 1; n >= 0; n--) {
       const j = at[n];
@@ -191,8 +262,9 @@ function spots(text: string, a: Anchor, before: string, after: string, use: Shar
   }
   const b = tokens(before, true), f = tokens(after, false);
   const total = weight(b) + weight(f);
+  const above = context(b, use.words), below = context(f, use.words);
   const score = (from: number, to: number) => (total === 0 ? 1
-    : (common(b, kept(use.before, from, () => side(tokens(text.slice(Math.max(0, from - 2 * CONTEXT), from), true)))) + common(f, kept(use.after, to, () => side(tokens(text.slice(to, to + 2 * CONTEXT), false))))) / total);
+    : (common(above, kept(use.before, from, () => use.words.side(Math.max(0, from - 2 * CONTEXT), from, true))) + common(below, kept(use.after, to, () => use.words.side(to, Math.min(text.length, to + 2 * CONTEXT), false)))) / total);
   return [
     ...[...chosen].map((i) => ({ from: i, to: i + len, has: true, score: score(i, i + len) })),
     ...[...bare].map((i) => ({ from: i, to: i, has: false, score: score(i, i) })),
@@ -262,7 +334,7 @@ export function trail(ytext: Y.Text, a: Anchor, starts = itemStarts(ytext)): Tra
 }
 
 /** The anchor of text[from, to), with what finds it again. */
-export function makeAnchor(text: string, from: number, to: number, use = shared()): Anchor {
+export function makeAnchor(text: string, from: number, to: number, use = shared(text)): Anchor {
   const a: Anchor = { from, to, quote: text.slice(from, to), before: text.slice(Math.max(0, from - CONTEXT), from), after: text.slice(to, to + CONTEXT) };
   const twin = spots(text, a, a.before!, a.after!, use).reduce((n, s) => (s.from === from && s.has ? n : Math.max(n, s.score)), 0);
   return { ...a, twin: Math.round(twin * 1000) / 1000, repeats: repeats(text, from, to), textHash: fileHash(text) };
@@ -299,7 +371,7 @@ export interface Locator {
 
 /** `history` gives the document that holds `text`, and is asked only when the text alone does not settle it. */
 export function locator(text: string, history: () => Y.Text | null = () => null): Locator {
-  const use = shared();
+  const use = shared(text);
   let ytext: Y.Text | null | undefined;
   let starts: Map<Y.Item, number>;
   const settle = (a: Anchor, from: number): Place => {

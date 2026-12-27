@@ -88,7 +88,7 @@ export async function compareProject(source: OverleafSource, people: People, s: 
   const open = await db().listProjectInvitations(s.id);
   for (const i of p.invites) { if (open.some((o) => o.to === i.email)) invites.aldine++; else invites.differ.push(i.email); }
 
-  const review = p.review(s.branch);
+  const review = p.review(s.branch, false);
   const stored = new Map((await db().loadComments(s.id)).map((c) => [c.id, c]));
   const comments = row('Comments', review.counts.comments);
   const messages = row('Messages in comments', review.counts.messages);

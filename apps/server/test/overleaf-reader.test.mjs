@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { check, eq, throws } from './assert.mjs';
-import { FakeOverleaf, bson, newOid } from './overleaf-fixture.mjs';
+import { FakeOverleaf, bson, newOid, oid } from './overleaf-fixture.mjs';
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-overleaf-read-')));
 for (const k of ['DATA_DIR', 'META_DIR', 'CACHE_DIR']) process.env[k] = path.join(tmp, k);
@@ -14,7 +14,7 @@ const { Dump } = await import('../src/overleaf/dump.ts');
 const { applyText, shown } = await import('../src/overleaf/history.ts');
 const { Paths } = await import('../src/overleaf/names.ts');
 const { tagName } = await import('../src/overleaf/gitwrite.ts');
-const { OverleafSource } = await import('../src/overleaf/source.ts');
+const { OverleafSource, blobHash } = await import('../src/overleaf/source.ts');
 
 // ---- BSON ----
 const id = newOid();
@@ -130,6 +130,53 @@ eq(['Submitted to Journal', 'submitted to journal', '--force', 'v1.0', '../..', 
   eq(w.review.threads.map((c) => c.tracked), [{ kind: 'replace' }], 'and marked as a change that is in the text');
   const bare = readProject(src, emptied.id, people).review('main');
   eq([bare.threads.map((c) => [c.anchor.from, c.anchor.to, c.anchor.quote, c.suggestion, c.tracked.kind]), bare.kept.length], [[[0, 0, '', 'All of it', 'delete']], 0], 'a deletion in an emptied file stands on the empty file');
+  d.close();
+}
+
+// ---- damage in Overleaf, in words an administrator can use ----
+{
+  const { People } = await import('../src/overleaf/people.ts');
+  const { readProject } = await import('../src/overleaf/project.ts');
+  const { build } = await import('../src/overleaf/move.ts');
+  const dir = path.join(tmp, 'bad');
+  const q = new FakeOverleaf(dir);
+  const [a, gone] = [q.user('a@example.org', 'Ann', 'A'), q.user('s@example.org', 'Sue', 'S', { suspended: true })];
+  const at = (m) => new Date(Date.UTC(2024, 0, 1, 10, m)).toISOString();
+  const add = (id, name, t, m) => ({ operations: [{ pathname: name, file: { hash: q.blob(id, t) } }], timestamp: at(m), authors: [], v2Authors: [a] });
+  const lose = (text) => { const blobs = path.join(dir, 'data/history/overleaf-project-blobs'); const h = blobHash(Buffer.from(text)); fs.rmSync(path.join(blobs, fs.readdirSync(blobs, { recursive: true }).find((f) => f.endsWith(h.slice(2))))); };
+  const odd = q.project(gone, ' ', { docs: { 'main.tex': 'now', '-x.tex': 'dash' }, files: { 'a.png': Buffer.from('one'), 'pic.png': Buffer.from('gone') } });
+  const top = odd.project.rootFolder[0];
+  top.docs.push(null);
+  top.folders.push(null);
+  top.fileRefs.push({ ...top.fileRefs[0] }, { ...top.fileRefs[0] });
+  q.chunk(odd.id, 0, {}, [add(odd.id, 'main.tex', 'before', 0), add(odd.id, 'pic.png', 'gone', 20), add(odd.id, 'main.tex', 'now', 40)]);
+  lose('gone');
+  lose('before');
+  const cut = q.project(a, 'Cut off');
+  const file = q.chunk(cut.id, 0, {}, [add(cut.id, 'a.tex', 'x', 0)]);
+  fs.writeFileSync(file, fs.readFileSync(file).subarray(0, 40));
+  const away = q.project(gone, 'No part', { more: { collaberator_refs: [oid(a)] } });
+  fs.rmSync(q.chunk(away.id, 0, {}, [add(away.id, 'a.tex', 'x', 0)]));
+  const d = await Dump.open(q.dump(), work);
+  const src = new OverleafSource(d, path.join(dir, 'data'));
+  const people = new People([...src.users.values()], []);
+  const told = async (id) => { const p = readProject(src, id, people); await build(src, path.join(tmp, id), p, people); return p; };
+  const p = await told(odd.id);
+  eq([p.name, [...p.files.keys()].sort()], ['Untitled project', ['_-x.tex', 'a (2).png', 'a (3).png', 'a.png', 'main.tex', 'pic.png']], 'an entry that is nothing is no file');
+  eq(p.notes.map((n) => n.text), [
+    '“-x.tex” is called “_-x.tex” here: Aldine does not accept the name it has in Overleaf.',
+    '“a.png” is called “a (2).png” here: another file or folder in the same place has that name.',
+    '“a.png” is called “a (3).png” here: another file or folder in the same place has that name.',
+    '2 empty entries in Overleaf\'s list of files were left out. There is no file behind them.',
+    'The account of the owner, Sue S, is disabled here. Nobody can open the project until an administrator enables the account.',
+    'The project had no name in Overleaf. It is called “Untitled project” here.',
+    'An older version of “main.tex” could not be read: it is missing from Overleaf\'s data folder. The history here is without it.',
+    '“pic.png” could not be read: it is missing from Overleaf\'s data folder. It is not in the history here either.',
+    'Overleaf\'s history does not end in the current files. One more version, by “Overleaf”, holds them.',
+  ], 'what is said about each');
+  check((await told(cut.id)).notes.some((n) => n.text === 'Version 1 of the history cannot be read: their file in Overleaf\'s data folder is damaged or cut off.'), 'a history file that was cut off');
+  const notes = (await told(away.id)).notes.map((n) => n.text);
+  check(notes.includes('Version 1 of the history cannot be read: their file is missing from Overleaf\'s data folder.') && notes.some((n) => n.endsWith('The people the project is shared with can open it.')), `a history file that is gone: ${notes}`);
   d.close();
 }
 

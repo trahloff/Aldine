@@ -19,6 +19,8 @@ export interface Account {
   email: string;
   name: string;
   commitEmail?: string;
+  /** Nobody can sign in to it until an administrator enables it. */
+  disabled?: boolean;
   /** Made by this run. */
   made?: true;
   /** Why there is no account, or what to know about the one there is. */
@@ -44,10 +46,10 @@ export class People {
       const ours = !!here && before.replace(/^\+/, '') === here.id;
       if (!isEmailAddress(u.email)) make('unusable', { note: 'The address in Overleaf is not a complete email address.' });
       else if (here?.pending && !ours) make('unusable', { note: 'Somebody made an account here with this address and never confirmed it. Confirm or delete that account, then run the move again.' });
-      else if (here) make('existing', { id: here.id, name: here.name, email: here.email ?? u.email, ...(here.commitEmail ? { commitEmail: here.commitEmail } : {}), ...(here.disabled ? { note: 'The account here is disabled.' } : {}) });
+      else if (here) make('existing', { id: here.id, name: here.name, email: here.email ?? u.email, ...(here.commitEmail ? { commitEmail: here.commitEmail } : {}), ...(here.disabled ? { disabled: true, note: 'The account here is disabled.' } : {}) });
       else if (before && !before.startsWith('+')) make('unusable', { note: 'The account was deleted here since the last run.' });
       else if (taken.has(u.email)) make('unusable', { note: 'Two accounts in Overleaf have this address.' });
-      else { taken.add(u.email); make('new'); }
+      else { taken.add(u.email); make('new', u.suspended ? { disabled: true, note: 'Suspended in Overleaf. The account here is disabled until an administrator enables it.' } : {}); }
     }
     this.names = new Map(users.map((u) => [u.id, u.name || u.email.split('@')[0]]));
   }

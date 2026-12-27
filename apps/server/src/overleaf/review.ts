@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { hashText, makeAnchor, type Anchor } from '../anchors.js';
+import { hashText, locator, type Anchor, type Locator } from '../anchors.js';
 import { MAX_COMMENT_TEXT, MAX_QUOTE } from '../comments.js';
 import type { Comment, Reply, Tracked } from '../db/types.js';
 import type { BsonDoc } from './bson.js';
@@ -30,8 +30,10 @@ const MAX_REPLIES = 500;
 
 export const threadId = (source: string, ...of: string[]) => crypto.createHash('sha256').update([source, ...of].join('\0')).digest('base64url').slice(0, 11);
 
-const anchorOf = (text: string, from: number, to: number): Anchor => {
-  const a = makeAnchor(text, from, to);
+/** `file` is one for all comments of a text: each would read the text's repeated passages again. Without it only the offsets are told. */
+const anchorOf = (file: Locator | null, from: number, to: number): Anchor => {
+  if (!file) return { from, to, quote: '' };
+  const a = file.anchor(from, to);
   return a.quote.length > MAX_QUOTE ? { ...a, quote: a.quote.slice(0, MAX_QUOTE), quoteHash: hashText(a.quote) } : a;
 };
 const clip = (s: string) => { const line = s.replace(/\s+/g, ' ').trim(); return line.length > 200 ? `${line.slice(0, 199)}…` : line; };
@@ -43,7 +45,7 @@ function lines(raw: string): { text: string; at(p: number): number } {
   return { text: lf(raw), at: (p) => lf(raw.slice(0, p)).length };
 }
 
-export function review(source: string, projectId: string, branch: string, docs: Array<{ doc: SourceDoc; path: string | null }>, rooms: Room[], person: (id: string) => Person): Review {
+export function review(source: string, projectId: string, branch: string, docs: Array<{ doc: SourceDoc; path: string | null }>, rooms: Room[], person: (id: string) => Person, places = true): Review {
   const out: Review = { threads: [], kept: [], counts: { comments: 0, messages: 0, resolved: 0, unplaced: 0, insertions: 0, deletions: 0 } };
   const by = (id: string) => { const p = person(id); return { author: p.name, ...(p.id ? { authorId: p.id } : {}) }; };
   const threads = new Map(rooms.filter((r) => r.threadId).map((r) => [r.threadId!, r]));
@@ -69,6 +71,7 @@ export function review(source: string, projectId: string, branch: string, docs: 
   for (const { doc, path } of docs) {
     if (path === null) continue;
     const { text, at } = lines((doc.lines ?? []).join('\n'));
+    const file = places ? locator(text) : null;
     const comments: BsonDoc[] = Array.isArray(doc.ranges.comments) ? doc.ranges.comments : [];
     for (const c of comments) {
       const id = String(c.op?.t ?? c.id);
@@ -80,12 +83,12 @@ export function review(source: string, projectId: string, branch: string, docs: 
       let place = quote && text.startsWith(quote, from) ? from : -1;
       if (quote && place < 0) { const only = text.indexOf(quote); if (only >= 0 && text.indexOf(quote, only + 1) < 0) place = only; }
       if (place < 0) out.counts.unplaced++;
-      out.threads.push(discussion(room, path, place < 0 ? { from: Math.min(from, text.length), to: Math.min(from, text.length) + quote.length, quote: quote.slice(0, MAX_QUOTE) } : anchorOf(text, place, place + quote.length)));
+      out.threads.push(discussion(room, path, place < 0 ? { from: Math.min(from, text.length), to: Math.min(from, text.length) + quote.length, quote: quote.slice(0, MAX_QUOTE) } : anchorOf(file, place, place + quote.length)));
     }
-    tracked(doc, path, text, at);
+    tracked(doc, path, text, at, file);
   }
 
-  function tracked(doc: SourceDoc, file: string, text: string, at: (p: number) => number): void {
+  function tracked(doc: SourceDoc, file: string, text: string, at: (p: number) => number, anchors: Locator | null): void {
     const raw: BsonDoc[] = Array.isArray(doc.ranges.changes) ? doc.ranges.changes : [];
     const times = new Map<string, number>();
     const changes = raw.map((c) => {
@@ -99,7 +102,7 @@ export function review(source: string, projectId: string, branch: string, docs: 
     const inside = (p: number) => inserted.some((c) => p >= c.p && p < c.p + c.s.length);
     const joined = new Set<unknown>();
     const add = (c: (typeof changes)[number], from: number, to: number, kind: Tracked['kind'], suggestion: string) => {
-      out.threads.push({ id: threadId(source, projectId, 'change', doc.id, c.id), branch, file, anchor: anchorOf(text, from, to), ...by(c.user), body: 'Tracked change from Overleaf.', suggestion, tracked: { kind }, resolved: false, createdAt: c.ts ?? new Date(0).toISOString(), replies: [] });
+      out.threads.push({ id: threadId(source, projectId, 'change', doc.id, c.id), branch, file, anchor: anchorOf(anchors, from, to), ...by(c.user), body: 'Tracked change from Overleaf.', suggestion, tracked: { kind }, resolved: false, createdAt: c.ts ?? new Date(0).toISOString(), replies: [] });
     };
     const keep = (c: (typeof changes)[number], why: string) => out.kept.push({ what: c.ins ? 'A tracked insertion' : 'A tracked deletion', why, file, by: person(c.user).name, at: c.ts, text: c.s, data: { position: c.p } });
     for (const c of changes) {

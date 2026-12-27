@@ -236,7 +236,7 @@ export async function replay(source: OverleafSource, historyId: string, opts: Re
       result.version = expected;
     } catch (err) {
       await close();
-      result.damage.push(`Versions ${version + 1} to ${c.endVersion} of the history cannot be read: ${(err as Error).message}.`);
+      result.damage.push(`${version + 1 === c.endVersion ? `Version ${c.endVersion}` : `Versions ${version + 1} to ${c.endVersion}`} of the history cannot be read: ${(err as Error).message}.`);
       expected = c.endVersion;
       result.version = c.endVersion;
       now = new Map();

@@ -28,8 +28,8 @@ function segment(raw: string): string {
 export class Paths {
   private to = new Map<string, string>();
   private taken = new Set<string>();
-  /** The current files whose path had to change. */
-  readonly changed: Array<{ from: string; to: string }> = [];
+  /** The current files whose path had to change: for its own sake, or because of another file or folder. */
+  readonly changed: Array<{ from: string; to: string; twin: boolean }> = [];
 
   /** The path of a file of an earlier version. */
   past(from: string): string {
@@ -54,7 +54,7 @@ export class Paths {
       for (let n = 2; this.taken.has(to) || folders.has(to); n++) to = `${plain[k].slice(0, dot)} (${n})${plain[k].slice(dot)}`;
       this.taken.add(to);
       if (!this.to.has(from)) this.to.set(from, to);
-      if (to !== from) this.changed.push({ from, to });
+      if (to !== from) this.changed.push({ from, to, twin: to !== plain[k] });
       return to;
     });
   }

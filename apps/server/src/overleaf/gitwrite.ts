@@ -54,7 +54,7 @@ export class HistoryWriter {
   /** `before`: the files of commit `from`, which the first commit follows.
    *  `unreadable` hears of a file whose contents cannot be had; the commit goes
    *  on without it. Without a `dir` everything is read and nothing written. */
-  constructor(dir: string | null, private ref: string, private from: string | null, private before: Map<string, string>, private unreadable: (path: string, err: Error) => void) {
+  constructor(dir: string | null, private ref: string, private from: string | null, private before: Map<string, string>, private unreadable: (path: string, err: Error, hash: string) => void) {
     for (const h of before.values()) this.blobs.add(h);
     if (dir === null) return;
     assertGitSafe(dir);
@@ -93,7 +93,7 @@ export class HistoryWriter {
       if (this.bad.has(f.hash)) continue;
       if (!this.blobs.has(f.hash)) {
         let data: Buffer;
-        try { data = f.bytes(); } catch (err) { this.bad.add(f.hash); this.unreadable(p, err as Error); continue; }
+        try { data = f.bytes(); } catch (err) { this.bad.add(f.hash); this.unreadable(p, err as Error, f.hash); continue; }
         await this.send(`blob\ndata ${data.length}\n`, data, '\n');
         this.blobs.add(f.hash);
       }

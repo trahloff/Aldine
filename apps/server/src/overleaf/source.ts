@@ -52,7 +52,7 @@ export interface TreeFile {
   hash?: string;
   linked?: string;
 }
-export interface Tree { files: TreeFile[]; folders: string[]; /** Paths whose names no file system may be given. */ refused: TreeFile[] }
+export interface Tree { files: TreeFile[]; folders: string[]; /** Paths whose names no file system may be given. */ refused: TreeFile[]; /** Entries that are nothing. */ empty: number }
 
 export interface SourceDoc { id: string; lines: string[] | null; ranges: BsonDoc; deleted: boolean; name: string }
 export interface Message { id: string; userId: string; content: string; at: string; editedAt: string | null }
@@ -120,16 +120,18 @@ export class OverleafSource {
   project(id: string): BsonDoc { return this.dump.find('projects', id, SECRET_FIELDS)[0]; }
 
   tree(project: BsonDoc): Tree {
-    const out: Tree = { files: [], folders: [], refused: [] };
+    const out: Tree = { files: [], folders: [], refused: [], empty: 0 };
     const walk = (folder: BsonDoc | undefined, at: string, ok: boolean, depth: number) => {
       if (!folder || depth > 100) return;
-      const add = (kind: 'doc' | 'file', e: BsonDoc) => {
+      const add = (kind: 'doc' | 'file', e: BsonDoc | null) => {
+        if (!e?._id) { out.empty++; return; }
         const f: TreeFile = { path: at + str(e?.name), kind, id: String(e?._id), ...(HASH.test(str(e?.hash)) ? { hash: e.hash } : {}), ...(e?.linkedFileData ? { linked: str(e.linkedFileData.provider) || 'another place' } : {}) };
         (ok && !nameIssue(str(e?.name)) ? out.files : out.refused).push(f);
       };
       for (const d of folder.docs ?? []) add('doc', d);
       for (const f of folder.fileRefs ?? []) add('file', f);
       for (const sub of folder.folders ?? []) {
+        if (!sub) { out.empty++; continue; }
         const good = ok && !nameIssue(str(sub?.name));
         if (good) out.folders.push(at + sub.name);
         walk(sub, `${at}${str(sub?.name)}/`, good, depth + 1);
@@ -215,11 +217,16 @@ export class OverleafSource {
   private read(rel: string, what: string): Buffer {
     if (!this.dataDir) throw new SourceError(`${what} is not in the database, and no data folder was given.`);
     // O_NOFOLLOW: a link in the folder must not lead to another file of this server.
-    const fd = fs.openSync(path.join(this.dataDir, rel), fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+    let fd: number | undefined;
     try {
+      fd = fs.openSync(path.join(this.dataDir, rel), fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
       if (!fs.fstatSync(fd).isFile()) throw new Error('it is not a file');
       return fs.readFileSync(fd);
-    } finally { fs.closeSync(fd); }
+    } catch (err: any) {
+      if (!err?.code) throw err;
+      throw Object.assign(new Error(err.code === 'ENOENT' ? 'it is missing from Overleaf\'s data folder'
+        : err.code === 'EACCES' ? 'the importer may not read it in Overleaf\'s data folder' : `it cannot be read in Overleaf's data folder (${err.code})`), { code: err.code });
+    } finally { if (fd !== undefined) fs.closeSync(fd); }
   }
 
   /** The blob `hash` of a project's history, checked against its hash. */
@@ -228,12 +235,7 @@ export class OverleafSource {
     if (hash === 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391') return Buffer.alloc(0);
     const project = path.join('history', 'overleaf-project-blobs', keyed(historyId), hash.slice(0, 2), hash.slice(2));
     const global = path.join('history', 'overleaf-global-blobs', hash.slice(0, 2), hash.slice(2, 4), hash.slice(4));
-    let data: Buffer;
-    try { data = this.read(this.globals.has(hash) ? global : project, 'A file'); }
-    catch (err: any) {
-      if (err?.code !== 'ENOENT') throw err;
-      throw new Error('it is missing from Overleaf\'s data folder');
-    }
+    const data = this.read(this.globals.has(hash) ? global : project, 'A file');
     if (blobHash(data) !== hash) throw new Error('its content in Overleaf\'s data folder is damaged');
     return data;
   }
@@ -255,8 +257,13 @@ export class OverleafSource {
   /** One stretch of history: a snapshot and the changes after it. */
   chunk(historyId: string, chunkId: string): BsonDoc {
     if (!OBJECT_ID.test(chunkId)) throw new Error('the history names a part with a bad id');
-    const packed = this.read(path.join('history', 'overleaf-chunks', keyed(historyId), chunkId), 'The history');
-    return JSON.parse(zlib.gunzipSync(packed, { maxOutputLength: 512 * 1024 * 1024 }).toString('utf8'));
+    try {
+      const packed = this.read(path.join('history', 'overleaf-chunks', keyed(historyId), chunkId), 'The history');
+      return JSON.parse(zlib.gunzipSync(packed, { maxOutputLength: 512 * 1024 * 1024 }).toString('utf8'));
+    } catch (err: any) {
+      if (err instanceof SourceError) throw err;
+      throw new Error(/^it /.test(err.message) ? err.message.replace(/^it /, 'their file ') : 'their file in Overleaf\'s data folder is damaged or cut off');
+    }
   }
 }
 
