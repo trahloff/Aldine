@@ -309,7 +309,7 @@ for (const [where, options] of [['a phone', PHONE], ['a desktop', {}]] as const)
         await expect(page.getByTestId('comment-quote')).toHaveText(words);
         await page.getByTestId('comment-body').fill(`About ${words}`);
         if (suggestion) {
-          await page.getByTestId('comment-suggest').click();
+          await page.getByTestId('comment-suggest-toggle').click();
           await page.getByTestId('comment-suggestion').fill(suggestion);
         }
         await page.getByTestId('comment-submit').click();
