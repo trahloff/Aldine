@@ -77,4 +77,30 @@ test.describe('typeset from scratch', () => {
       await cleanup(request, id);
     }
   });
+
+  test('an old generated bibliography file in the project does not hide the one the typeset writes', async ({ request }) => {
+    test.setTimeout(300_000);
+    const id = await createProject(request, 'Old Generated Bibliography');
+    try {
+      // writes main-blx.bib on every run, as biblatex does
+      const doc = [
+        '\\documentclass{article}',
+        '\\newwrite\\w\\immediate\\openout\\w=main-blx.bib',
+        '\\immediate\\write\\w{@misc{fresh, title={Fresh}, author={An Author}, year={2026}}}\\immediate\\closeout\\w',
+        '\\begin{document}',
+        'See \\cite{fresh}.',
+        '\\bibliographystyle{plain}\\bibliography{main-blx}',
+        '\\end{document}',
+        '',
+      ].join('\n');
+      expect((await put(request, id, 'main.tex', doc)).ok()).toBeTruthy();
+      expect((await put(request, id, 'main-blx.bib', '@misc{old, title={Old}, author={An Author}, year={2015}}\n')).ok()).toBeTruthy();
+      const run = await typesetApi(request, id);
+      expect(run.ok).toBe(true);
+      expect(run.log).not.toMatch(/Citation .fresh. .*undefined/);
+      expect(await fileText(request, id, 'main-blx.bib'), 'the project keeps its own file').toContain('{old,');
+    } finally {
+      await cleanup(request, id);
+    }
+  });
 });
