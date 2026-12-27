@@ -197,6 +197,9 @@ export async function reopenedByTakingBack<T>(projectId: string, id: string, tok
     await updateThread(projectId, id, (c) => {
       if (anchor === undefined) { c.resolved = was; return; }
       delete c.applied;
+      // It was applied, so it was on the words it was made on, and is again.
+      delete c.madeOn;
+      delete c.madeOnHash;
       if (anchor) c.anchor = capped(anchor);
     });
   }
