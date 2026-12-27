@@ -170,6 +170,15 @@ try {
     compiles(p.read('main.tex'), 'a macro that stays');
   }
   {
+    const ruled = (rows) => `\\begin{tabular}{l}\n\\toprule\n${rows}\\bottomrule\n\\end{tabular}`;
+    const table = (rows) => tex(`Intro.\n\n${ruled(rows)}\n\nNothing else here.\n\nHeat climbs.`, '\\usepackage{booktabs}\n');
+    await stays('a package that a table someone edited needs', tex('Intro.\n\nNothing else here.\n\nHeat rises.'), table('A \\\\\n'), table('A \\\\\nMine \\\\\n'), { why: ['needed', 'edited'], places: 2, rest: table('A \\\\\nMine \\\\\n').replace('climbs', 'rises') });
+    const p = await project({ 'main.tex': 'Intro. Low.\n' }, { 'main.tex': 'Intro. High.\n', 'plot.txt': 'data\n', 'part.tex': 'More.\n' });
+    await p.person({ 'main.tex': 'Intro. High. Mine.\n\n\\input{part}\n' });
+    const r = await p.revert({ partial: true });
+    eq([r.left.map((l) => [l.file, l.why]), p.read('main.tex'), p.read('plot.txt')], [[['part.tex', 'needed']], 'Intro. Low. Mine.\n\n\\input{part}\n', null], 'an added file someone loads now stays');
+  }
+  {
     const cites = 'Shown before.\n';
     const p = await project({ 'main.tex': cites, 'refs.bib': '@book{old,\n title={Old}}\n' }, { 'main.tex': 'Shown before \\cite{new}.\n', 'refs.bib': '@book{old,\n title={Old}}\n\n@book{new,\n title={New}}\n' });
     await p.person({ 'main.tex': 'Shown before \\cite{new}.\nAnd again \\cite{new}.\n' });

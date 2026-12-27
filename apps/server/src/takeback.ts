@@ -356,8 +356,7 @@ export function takeBack(after: string, parts: Part[], now: string, keep: (part:
   const spans = since.map((o) => {
     const typed = o.insert.trim() ? { from: o.at + o.insert.length - o.insert.trimStart().length, to: o.at + o.insert.trimEnd().length } : { from: o.at, to: o.at };
     const inText = !!n && !!a && !!n.prose[o.at] && !!n.prose[o.end] && !!a.prose[o.from] && !!a.prose[o.to];
-    const cites = o.insert.replace(CITES, '');
-    return { ...typed, structure: !inText || STRUCTURE.test(after.slice(o.from, o.to) + cites), cites: cites !== o.insert };
+    return { ...typed, structure: !inText || STRUCTURE.test(after.slice(o.from, o.to)) };
   });
 
   /** Whether an edit made since is on the part, or too near to tell them apart. */
@@ -378,9 +377,13 @@ export function takeBack(after: string, parts: Part[], now: string, keep: (part:
         if (kept !== undefined && old.at(end) !== kept && old.includes(kept)) return true;
       }
       const s = spans[k];
-      if (!s.structure && !s.cites) continue;
       if (n && (n.para[s.to] < n.para[start] || n.para[s.from] > n.para[end])) continue;
-      if (s.structure || !wordsOf(before ? after.slice(o.to, from) : after.slice(to, o.from)).length) return true;
+      // of what was typed, only what stands in the same paragraph
+      let l = s.from, r = s.to;
+      if (n) { while (l < r && n.para[l] < n.para[start]) l++; while (r > l && n.para[r - 1] > n.para[end]) r--; }
+      const here = now.slice(l, r), prose = here.replace(CITES, '');
+      if (s.structure || STRUCTURE.test(prose)) return true;
+      if (prose !== here && !wordsOf(before ? after.slice(o.to, from) : after.slice(to, o.from)).length) return true;
     }
     if (!since.length) return false;
     if (!n || !n.prose[start] || n.prose[start] !== n.prose[end]) return true;
