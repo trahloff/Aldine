@@ -77,7 +77,7 @@ export const LOST = {
 };
 
 /** What a thread says while words of its text are not the ones it was made on. */
-const changedNote = (c: Comment) => (c.suggestion === undefined ? 'The text was changed since this comment was made.' : 'The text was changed since, so this suggestion can no longer be applied.');
+const changedNote = (c: Comment) => (c.decision ? 'The text was changed since the question was asked.' : c.suggestion === undefined ? 'The text was changed since this comment was made.' : 'The text was changed since, so this suggestion can no longer be applied.');
 const short = (s: string) => (s.length > 60 ? `${s.slice(0, 60)}…` : s);
 
 /** What an older comment says while its place is only the likely one. */

@@ -125,6 +125,10 @@ const viewersNote = await json('POST', `/api/projects/${P}/comments`, viewer, { 
 await json('POST', `/api/projects/${P}/comments/${ownersNote.id}/reply`, viewer, { body: 'a reply' });
 await json('POST', `/api/projects/${P}/comments/${viewersNote.id}/resolve`, viewer, { resolved: true });
 eq((await call('POST', `/api/projects/${P}/comments/${viewersNote.id}/accept`, viewer, { branch: 'main' })).statusCode, 403, 'a viewer cannot apply a suggestion');
+eq((await call('POST', `/api/projects/${P}/comments/${viewersNote.id}/accept/undo`, viewer, { token: 'x' })).statusCode, 403, 'nor take one back');
+r = await call('POST', `/api/projects/${P}/comments/${ownersNote.id}/attach`, viewer, { file: 'main.tex', anchor });
+eq([r.statusCode, r.json().reason], [409, 'attached'], 'a reviewer may attach a comment that lost its text; this one has it');
+eq((await call('POST', `/api/projects/${P}/comments/${ownersNote.id}/attach`, looker, { file: 'main.tex', anchor })).statusCode, 403, 'a viewer may not');
 eq((await call('DELETE', `/api/projects/${P}/comments/${ownersNote.id}`, viewer)).statusCode, 403, "a viewer cannot delete someone else's thread");
 eq((await call('DELETE', `/api/projects/${P}/comments/${viewersNote.id}`, viewer)).statusCode, 200, 'a viewer deletes their own');
 eq((await call('POST', `/api/projects/${P}/comments`, looker, { file: 'main.tex', anchor, body: 'looker note' })).statusCode, 403, 'a viewer cannot comment');
