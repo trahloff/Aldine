@@ -599,7 +599,7 @@ export interface LeftPlace {
   line: number;
   text: string;
   back: string;
-  why: 'edited' | 'together' | 'moved' | 'file-changed' | 'file-gone' | 'file-taken' | 'file-moved';
+  why: 'edited' | 'together' | 'needed' | 'moved' | 'file-changed' | 'file-gone' | 'file-taken' | 'file-moved';
 }
 
 export class ApiError extends Error {

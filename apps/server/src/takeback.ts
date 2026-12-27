@@ -1,19 +1,22 @@
 import { matchLines, splitLines } from './textdiff.js';
 
 /**
- * Taking a change back out of a text that was edited since, word by word.
+ * Taking a change back out of a text that was edited since.
  *
  * `after` is the text the change left, `before` the one it found, `now` what
  * the text says today. git answers per line, and a paragraph is one line in
  * most papers, so one word typed anywhere in it blocks the whole undo.
  *
- * The result is `now` with unedited words replaced and nothing else: what was
- * typed since is never part of a replaced range, so it cannot be lost. A
- * passage whose own words were edited since is left as it is.
+ * Plain words in running text are compared one by one. Anything else is a
+ * unit (an environment, a formula, a command with its arguments, a comment, a
+ * paragraph) that goes whole or stays whole: it is cut only where all three
+ * texts are between such units, so no half of one is ever left behind. In
+ * doubt a passage stays. What was typed since is never part of a replaced
+ * range, so it cannot be lost.
  */
 
 /** `after`[from, to) was `insert` before the change. */
-export interface Part { from: number; to: number; insert: string }
+export interface Part { from: number; to: number; insert: string; /** Only words of running text. */ plain?: boolean }
 
 /** Token edit distance past which a run of changed lines is one part. */
 const MAX_TOKEN_EDITS = 1000;
@@ -122,7 +125,197 @@ export function partsBetween(a: string, b: string): Part[] {
   if (a === b) return [];
   const byWord = runs(splitLines(a), splitLines(b), 0, matcher(MAX_LINE_EDITS))
     .flatMap((r) => runs(tokens(a.slice(r.from, r.to)), tokens(r.insert), r.from, matcher(MAX_TOKEN_EDITS)));
-  return settled(a, joined(a, byWord));
+  return settled(a, joined(a, settled(a, byWord)));
+}
+
+/** Environments that hold running text and nothing that depends on their shape. */
+const PROSE_ENVS = new Set(['document', 'abstract', 'quote', 'quotation']);
+const RAW_ENVS = /^(?:[bB]?[vV]erbatim|lstlisting|minted|comment|filecontents)\*?$/;
+/** Commands whose argument may hold a bare %. */
+const RAW_ARGUMENT = /^\\(?:url|href|path|nolinkurl)$/;
+const FREE = /[\s.,;:!?()'"`’‘“”–—-]/;
+
+export interface Scan {
+  /** Per offset: which running text it is in, 0 inside anything else. */
+  prose: Int32Array;
+  /** Per offset: 1 where a unit may start or end. */
+  cut: Uint8Array;
+  /** Per offset: how many paragraphs came before. */
+  para: Int32Array;
+}
+
+/** Where the running text of a LaTeX file is; null when what it opens and closes does not add up. */
+export function scan(s: string): Scan | null {
+  const n = s.length;
+  const prose = new Int32Array(n + 1), cut = new Uint8Array(n + 1), para = new Int32Array(n + 1);
+  const stack: string[] = [];
+  const texts: Array<{ env: string; id: number }> = [{ env: '', id: 1 }];
+  let ids = 1, paragraphs = 0, i = 0, lineStart = 0, command = false;
+  const token = new RegExp(TOKEN.source, 'uy');
+  while (i < n) {
+    const inText = !stack.length;
+    token.lastIndex = i;
+    const t = token.exec(s)?.[0] ?? s[i];
+    let end = i + t.length;
+    let opened = '', closed = '', isCommand = false, turn = false;
+    if (t === '%') {
+      const nl = s.indexOf('\n', i);
+      end = nl < 0 ? n : nl + 1;
+    } else if (t === '\\begin' || t === '\\end') {
+      const m = /^\s*\{([^{}\n]*)\}/.exec(s.slice(end, end + 200));
+      if (!m) return null;
+      end += m[0].length;
+      const env = m[1].trim();
+      if (t === '\\end') closed = env;
+      else if (RAW_ENVS.test(env)) {
+        const stop = s.indexOf(`\\end{${env}}`, end);
+        if (stop < 0) return null;
+        end = stop + env.length + 6;
+      } else opened = env;
+    } else if (t === '\\verb' || t === '\\verb*') {
+      const stop = s.indexOf(s[end], end + 1), nl = s.indexOf('\n', end);
+      if (stop < 0 || (nl >= 0 && nl < stop)) return null;
+      end = stop + 1;
+    } else if (RAW_ARGUMENT.test(t)) {
+      const m = /^\s*\{[^{}\n]*\}/.exec(s.slice(end, end + 4000));
+      if (m) end += m[0].length;
+      isCommand = true;
+    } else if (t === '\\newif') {
+      const m = /^\s*\\[A-Za-z@]+/.exec(s.slice(end, end + 200));
+      if (m) end += m[0].length;
+    } else if (t === '{') opened = '}';
+    else if (t === '[' && command && inText) opened = ']';
+    else if (t === ']' && stack[stack.length - 1] === ']') closed = ']';
+    else if (t === '}') closed = '}';
+    else if (t === '\\[') opened = '\\]';
+    else if (t === '\\(') opened = '\\)';
+    else if (t === '\\begingroup') opened = '\\endgroup';
+    else if (/^\\if(?!f$|thenelse$)/.test(t)) opened = '\\fi';
+    else if (t === '\\]' || t === '\\)' || t === '\\fi' || t === '\\endgroup') closed = t;
+    else if (t === '$') {
+      const top = stack[stack.length - 1];
+      const mark = top === '$' ? '$' : s[i + 1] === '$' ? '$$' : '$';
+      end = i + mark.length;
+      if (top === mark) closed = mark; else opened = mark;
+    } else isCommand = t[0] === '\\';
+
+    const blank = /^\r?\n$/.test(t) && !s.slice(lineStart, i).trim();
+    if (blank && stack[stack.length - 1]?.[0] === '$') return null;
+    prose[i] = inText ? texts[texts.length - 1].id : 0;
+    para[i] = paragraphs;
+    // an argument belongs to the command in front of it, over a space as well
+    const argument = command && /^\s*[[{*]/.test(s.slice(i, i + 200));
+    cut[i] = inText && !argument && (i === 0 || FREE.test(s[i - 1]) || FREE.test(s[i])) ? 1 : 0;
+
+    if (closed) {
+      const text = texts[texts.length - 1];
+      if (stack.length) { if (stack.pop() !== closed) return null; }
+      else if (text.env && text.env === closed) { texts.pop(); turn = true; }
+      else return null;
+    } else if (opened) {
+      if (inText && t === '\\begin' && PROSE_ENVS.has(opened)) { texts.push({ env: opened, id: ++ids }); turn = true; }
+      else stack.push(opened);
+    }
+    if (turn) para[i] = ++paragraphs;
+    para.fill(paragraphs, i + 1, end);
+    if (inText && (blank || turn)) paragraphs++;
+    if (s[end - 1] === '\n') lineStart = end;
+    if (isCommand || (closed && (closed === ']' || closed === '}'))) command = true;
+    else if (!/^[^\S\n]+$/.test(t)) command = false;
+    i = end;
+  }
+  if (stack.length || texts.length > 1) return null;
+  prose[n] = 1; cut[n] = 1; para[n] = paragraphs;
+  return { prose, cut, para };
+}
+
+const STRUCTURE = /[\\{}$&%#^_~]/;
+const BLANK_LINE = /\n[^\S\n]*\n/;
+/** Whether one paragraph ends and another starts at an offset. */
+const between = (s: string, { para }: Scan, at: number): boolean => {
+  let l = at - 1, r = at;
+  while (l >= 0 && /\s/.test(s[l])) l--;
+  while (r < s.length && /\s/.test(s[r])) r++;
+  return l < 0 || r >= s.length || para[l] !== para[r];
+};
+/** The text around [from, to) with the white space it stands in. */
+const withSpace = (s: string, from: number, to: number): string => {
+  while (from > 0 && /\s/.test(s[from - 1])) from--;
+  while (to < s.length && /\s/.test(s[to])) to++;
+  return s.slice(from, to);
+};
+
+/**
+ * What turns `after` back into `before`: plain words one by one, all else as
+ * whole units. null when one of them cannot be read as LaTeX: then the file
+ * is one unit itself.
+ */
+export function undoParts(after: string, before: string): Part[] | null {
+  const a = scan(after), b = scan(before);
+  if (!a || !b) return null;
+  let shift = 0;
+  const raw = partsBetween(after, before).map((p) => {
+    const bFrom = p.from + shift, bTo = bFrom + p.insert.length;
+    shift += p.insert.length - (p.to - p.from);
+    const lines = /\n/.test(after.slice(p.from, p.to) + p.insert);
+    const plain = !STRUCTURE.test(after.slice(p.from, p.to) + p.insert)
+      && !(lines && (BLANK_LINE.test(withSpace(after, p.from, p.to)) || BLANK_LINE.test(withSpace(before, bFrom, bTo))))
+      && !!a.prose[p.from] && a.prose[p.from] === a.prose[p.to] && !!b.prose[bFrom] && b.prose[bFrom] === b.prose[bTo];
+    return { from: p.from, to: p.to, bFrom, bTo, plain };
+  });
+  // a paragraph of which nothing but small words stayed is another paragraph: what was typed in it belongs to it
+  for (let i = 0, next; i < raw.length; i = next) {
+    next = i + 1;
+    if (!raw[i].plain) continue;
+    const paragraph = a.para[raw[i].from];
+    while (raw[next]?.plain && a.para[raw[next].from] === paragraph) next++;
+    const first = raw[i], last = raw[next - 1];
+    const min = raw[i - 1]?.to ?? 0, max = raw[next]?.from ?? after.length;
+    let { from } = first, { to } = last;
+    while (from > min && a.para[from - 1] === paragraph) from--;
+    while (to < max && a.para[to] === paragraph) to++;
+    // another change in the same paragraph is a unit already
+    if ((i && from === min && a.para[from - 1] === paragraph) || (next < raw.length && to === max && a.para[to] === paragraph)) continue;
+    let kept = after.slice(from, first.from), gone = '', back = '';
+    for (let k = i; k < next; k++) {
+      kept += ` ${after.slice(raw[k].to, raw[k + 1] && k + 1 < next ? raw[k + 1].from : to)}`;
+      gone += ` ${after.slice(raw[k].from, raw[k].to)}`;
+      back += ` ${before.slice(raw[k].bFrom, raw[k].bTo)}`;
+    }
+    if (contentOf(kept).size || !contentOf(gone).size || !contentOf(back).size) continue;
+    raw.splice(i, next - i, { from, to, bFrom: first.bFrom - (first.from - from), bTo: last.bTo + (to - last.to), plain: false });
+    next = i + 1;
+  }
+  const out: typeof raw = [];
+  for (let i = 0; i < raw.length; i++) {
+    const u = { ...raw[i] };
+    if (u.plain) { out.push(u); continue; }
+    const left = () => {
+      const prev = out[out.length - 1];
+      if (prev && prev.to === u.from) { out.pop(); u.from = prev.from; u.bFrom = prev.bFrom; } else { u.from--; u.bFrom--; }
+    };
+    const right = () => {
+      const next = raw[i + 1];
+      if (next && next.from === u.to) { i++; u.to = next.to; u.bTo = next.bTo; } else { u.to++; u.bTo++; }
+    };
+    const atStart = () => u.from === 0 && u.bFrom === 0, atEnd = () => u.to === after.length && u.bTo === before.length;
+    let across = false;
+    for (;;) {
+      if (!atStart() && !(a.cut[u.from] && b.cut[u.bFrom])) { left(); continue; }
+      if (!atEnd() && !(a.cut[u.to] && b.cut[u.bTo])) { right(); continue; }
+      // more than one paragraph: whole ones
+      across ||= BLANK_LINE.test(after.slice(u.from, u.to)) || BLANK_LINE.test(before.slice(u.bFrom, u.bTo));
+      if (across && !atStart() && !(between(after, a, u.from) && between(before, b, u.bFrom))) { left(); continue; }
+      if (across && !atEnd() && !(between(after, a, u.to) && between(before, b, u.bTo))) { right(); continue; }
+      if (a.prose[u.from] === a.prose[u.to] && b.prose[u.bFrom] === b.prose[u.bTo]) break;
+      if (atStart() && atEnd()) break;
+      // one end is in an environment the other is not in
+      if (!atStart()) left();
+      if (!atEnd()) right();
+    }
+    out.push(u);
+  }
+  return out.map((u) => ({ from: u.from, to: u.to, insert: before.slice(u.bFrom, u.bTo), plain: u.plain }));
 }
 
 export interface TakenBack {
@@ -135,68 +328,96 @@ export interface TakenBack {
   done: number[];
 }
 
-/** Words a moved text needs before it is looked for. */
-const MOVED_WORDS = 4;
+/** A citation or a reference: one closed piece that nothing around it depends on. */
+const CITES = /~?\\[A-Za-z]*(?:cite|ref)[A-Za-z]*\*?(?:\[[^[\]{}\\$%&#]*\])*\{[^{}\\$%&#]*\}/gi;
+
+/** Whether typed text and a change that meet are two things: white space between them, or the end of a sentence or clause. */
+const apartAfter = (change: string, typed: string, next: string) => /\s$/.test(change) || /^(?:\s|[.,;:!?](?:\s|$))/.test(typed + next);
+const apartBefore = (typed: string, change: string) => /\s$/.test(typed) || /^\s/.test(change);
 
 /** `now` with `parts` (undoing a change that left `after`) taken back where nobody edited them since. `keep`: parts to leave. */
 export function takeBack(after: string, parts: Part[], now: string, keep: (part: number) => boolean = () => false): TakenBack {
-  const since = partsBetween(after, now);
+  let shift = 0;
+  const since = partsBetween(after, now).map((o) => {
+    const at = o.from + shift;
+    shift += o.insert.length - (o.to - o.from);
+    return { ...o, at, end: at + o.insert.length };
+  });
+  const n = scan(now), a = since.length ? scan(after) : null;
+  /** Where after[at] is in `now`; an addition right at `at` comes before it when `past`. */
+  const place = (at: number, past: boolean): number => {
+    let moved = 0;
+    for (const o of since) {
+      if (o.to > at || (o.to === at && o.from === at && !past)) break;
+      moved += o.insert.length - (o.to - o.from);
+    }
+    return at + moved;
+  };
+  const spans = since.map((o) => {
+    const typed = o.insert.trim() ? { from: o.at + o.insert.length - o.insert.trimStart().length, to: o.at + o.insert.trimEnd().length } : { from: o.at, to: o.at };
+    const inText = !!n && !!a && !!n.prose[o.at] && !!n.prose[o.end] && !!a.prose[o.from] && !!a.prose[o.to];
+    return { ...typed, structure: !inText || STRUCTURE.test(after.slice(o.from, o.to)) };
+  });
+
+  /** Whether an edit made since is on the part, or too near to tell them apart. */
+  const isTouched = (u: Part, start: number, end: number): boolean => {
+    const { from, to } = u;
+    const gone = after.slice(from, to);
+    for (const [k, o] of since.entries()) {
+      if (o.from === o.to ? from < o.from && o.from < to : from === to ? o.from < from && from < o.to : Math.max(from, o.from) < Math.min(to, o.to)) return true;
+      if (from === to && o.from === from && o.to === from) return true;
+      const before = o.to <= from, meets = before ? o.to === from : o.from === to;
+      if (meets && o.insert) {
+        if (u.plain ? !(before ? apartBefore(o.insert, gone) : apartAfter(gone, o.insert, now.slice(o.end, o.end + 1)))
+          : !BLANK_LINE.test(before ? /\s*$/.exec(o.insert)![0] + /^\s*/.exec(gone)![0] : /\s*$/.exec(gone)![0] + /^\s*/.exec(o.insert)![0])) return true;
+      }
+      // a word that was kept, at this end: what was cut beside it may belong on either side of the typed text
+      if (o.insert && !(before ? after.slice(o.to, from) : after.slice(to, o.from)).trim()) {
+        const end = before ? 0 : -1, kept = wordsOf(gone).at(end), old = wordsOf(u.insert);
+        if (kept !== undefined && old.at(end) !== kept && old.includes(kept)) return true;
+      }
+      const s = spans[k];
+      if (n && (n.para[s.to] < n.para[start] || n.para[s.from] > n.para[end])) continue;
+      // of what was typed, only what stands in the same paragraph
+      let l = s.from, r = s.to;
+      if (n) { while (l < r && n.para[l] < n.para[start]) l++; while (r > l && n.para[r - 1] > n.para[end]) r--; }
+      const here = now.slice(l, r), prose = here.replace(CITES, '');
+      if (s.structure || STRUCTURE.test(prose)) return true;
+      if (prose !== here && !wordsOf(before ? after.slice(o.to, from) : after.slice(to, o.from)).length) return true;
+    }
+    if (!since.length) return false;
+    if (!n || !n.prose[start] || n.prose[start] !== n.prose[end]) return true;
+    if (!u.plain && !(n.cut[start] && n.cut[end])) return true;
+    // what stands on both sides of it now, once it is gone
+    const l = now.slice(Math.max(0, start - 200), start), r = now.slice(end, end + 200);
+    if (l.slice(-1) === after.slice(Math.max(0, from - 1), from) && r.slice(0, 1) === after.slice(to, to + 1)) return false;
+    const fuses = (x: string, y: string) => (WORD.test(x.slice(-1)) && WORD.test(y.slice(0, 1))) || (/(?:\\(?:[A-Za-z@]+\*?|\\)|[\]}])\s*$/.test(x) && /^\s*[[{*]/.test(y));
+    return u.insert.trim() ? fuses(l, u.insert) || fuses(u.insert, r) : fuses(l + u.insert, r);
+  };
+
   const edits: Part[] = [];
   const left: TakenBack['left'] = [];
   const done: number[] = [];
-  /** Where after[at] is in `now`; an addition right at `at` comes before it when `past`. */
-  const place = (at: number, past: boolean): number => {
-    let shift = 0;
-    for (const o of since) {
-      if (o.to > at || (o.to === at && o.from === at && !past)) break;
-      shift += o.insert.length - (o.to - o.from);
-    }
-    return at + shift;
-  };
   parts.forEach((u, part) => {
-    let { from, to } = u;
-    let blocked = keep(part), gone = false;
-    const touching: Part[] = [];
-    for (const o of since) {
-      if (o.to < from || o.from > to) continue;
-      if (o.from === u.from && o.to === u.to && o.insert === u.insert) { gone = true; break; }
-      const adds = o.from === o.to;
-      if (from === to) {
-        if (adds ? o.from === from : o.from < from && from < o.to) { blocked = true; touching.push(o); }
-      } else if (adds) {
-        if (o.from === from && !u.insert && !o.insert.endsWith('\n')) {
-          // what was typed in front of an added line needs the line end the addition brought
-          const space = /\s*$/.exec(after.slice(from, to))![0];
-          if (space.includes('\n')) to -= space.length;
-        }
-        if (o.from <= from || o.from >= to) continue;
-        // typed before or after all the words of an addition: only the space around it is shared
-        if (!u.insert && !after.slice(o.from, to).trim()) to = o.from;
-        else if (!u.insert && !after.slice(from, o.from).trim()) from = o.from;
-        else { blocked = true; touching.push(o); }
-      } else if (Math.max(from, o.from) < Math.min(to, o.to)) {
-        if (!u.insert && !o.insert && o.from <= from && o.to >= to) { gone = true; break; }
-        blocked = true;
-        touching.push(o);
-      }
-    }
-    if (gone) {
-      const words = u.insert ? '' : after.slice(u.from, u.to).trim();
-      const at = wordsOf(words).length >= MOVED_WORDS ? now.indexOf(words) : -1;
-      if (at >= 0) left.push({ part, from: at, to: at + words.length, moved: true });
+    const gone = after.slice(u.from, u.to);
+    const all = { from: place(u.from, false), to: place(u.to, true) };
+    const undone = u.from < u.to && since.some((o) => o.from <= u.to && o.to >= u.from) && since.every((o) => o.to < u.from || o.from > u.to || (o.from >= u.from && o.to <= u.to)) && now.slice(all.from, all.to) === u.insert;
+    const undoneHere = u.from === u.to && since.some((o) => o.from === u.from && o.to === u.to && o.insert === u.insert);
+    const cutOut = !u.insert && since.some((o) => !o.insert && o.from <= u.from && o.to >= u.to);
+    // the person put these words somewhere else
+    const words = (gone.trim() || u.insert.trim());
+    const elsewhere = contentOf(words).size && (gone.trim() ? cutOut || undone : !undoneHere) ? since.find((o) => o.insert.includes(words)) : undefined;
+    if (elsewhere) {
+      const at = elsewhere.at + elsewhere.insert.indexOf(words);
+      left.push({ part, from: at, to: at + words.length, moved: true });
       return;
     }
-    const start = place(from, true), end = start + (to - from);
-    if (!blocked) {
-      const l = now[start - 1] ?? '', r = now[end] ?? '';
-      const fuses = (x: string, y: string) => WORD.test(x) && WORD.test(y);
-      const met = l !== (after[from - 1] ?? '') || r !== (after[to] ?? '');
-      if (met && (u.insert ? fuses(l, u.insert[0]) || fuses(u.insert[u.insert.length - 1], r) : fuses(l, r))) blocked = true;
-    }
-    if (!blocked) { edits.push({ from: start, to: end, insert: u.insert }); done.push(part); return; }
-    const first = Math.min(u.from, ...touching.map((o) => o.from)), last = Math.max(u.to, ...touching.map((o) => o.to));
-    const at = place(first, false);
-    left.push({ part, from: at, to: Math.max(at, place(last, true)) });
+    if (undone || undoneHere || cutOut) return;
+    const start = place(u.from, true), end = start + (u.to - u.from);
+    if (!keep(part) && !isTouched(u, start, end)) { edits.push({ from: start, to: end, insert: u.insert }); done.push(part); return; }
+    const on = since.filter((o) => (o.from === o.to || u.from === u.to ? o.from <= u.to && o.to >= u.from : Math.max(u.from, o.from) < Math.min(u.to, o.to)));
+    const at = place(Math.min(u.from, ...on.map((o) => o.from)), !on.length);
+    left.push({ part, from: at, to: Math.max(at, place(Math.max(u.to, ...on.map((o) => o.to)), !!on.length || u.from === u.to)) });
   });
   return { text: applied(now, edits), edits, left: left.map((l) => ({ ...l, from: movedBy(edits, l.from), to: movedBy(edits, l.to) })), done };
 }
@@ -218,24 +439,51 @@ export function movedBy(edits: Part[], at: number): number {
   return at + shift;
 }
 
-/** What a piece of LaTeX opens and does not close: half of a pair must not be undone without the other. */
-function opens(s: string): string {
-  const plain = s.replace(/\\\\/g, '');
-  const n = (re: RegExp) => (plain.match(re) ?? []).length;
-  return [n(/(?<!\\)\{/g) - n(/(?<!\\)\}/g), n(/(?<!\\)\$/g) % 2, n(/\\begin\b/g) - n(/\\end\b/g), n(/\\\[/g) - n(/\\\]/g), n(/\\\(/g) - n(/\\\)/g)].join();
-}
-export const isHalf = (gone: string, back: string): boolean => opens(gone) !== opens(back);
+const FUNCTION_WORDS = new Set(('a an the and or but nor so yet if then than that this these those there here it its he she they them their we us our you your i me my his her '
+  + 'of in on at to by for from with without into onto over under about as is are was were be been being am do does did done has have had having not no '
+  + 'can could may might must shall should will would which who whom whose what when where while how why all any both each few more most other some such only own same too very also just').split(' '));
 
-/** Whether two texts are one that was moved: nearly all words of the shorter are in the longer. */
-export function sameWords(a: string, b: string): boolean {
-  const [x, y] = [wordsOf(a), wordsOf(b)].sort((p, q) => p.length - q.length);
-  if (x.length < MOVED_WORDS || (x.length < 8 && x.length * 2 < y.length)) return false;
-  const have = new Map<string, number>();
-  for (const w of y) have.set(w, (have.get(w) ?? 0) + 1);
-  let common = 0;
-  for (const w of x) { const n = have.get(w) ?? 0; if (n) { common++; have.set(w, n - 1); } }
-  return common >= x.length * 0.8;
+/** The words that carry a text's meaning, and its numbers, each with how often it stands there. */
+export function contentOf(s: string): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const w of wordsOf(s)) {
+    const t = w.toLowerCase();
+    if (t[0] === '\\' || FUNCTION_WORDS.has(t) || (t.length < 2 && !/\p{N}/u.test(t))) continue;
+    out.set(t, (out.get(t) ?? 0) + 1);
+  }
+  return out;
 }
+
+/** The content words `a` has more often than `b`. */
+export function contentBeyond(a: string, b: string): Set<string> {
+  const have = contentOf(b);
+  return new Set([...contentOf(a)].filter(([w, n]) => n > (have.get(w) ?? 0)).map(([w]) => w));
+}
+
+export interface Names { defines: Set<string>; uses: Set<string>; /** The arguments that name files. */ loads: string }
+
+/** The labels, citation keys, macros and environments a text defines, and those it uses. */
+export function namesIn(s: string): Names {
+  const defines = new Set<string>(), uses = new Set<string>();
+  const text = s.replace(/(?<!\\)((?:\\\\)*)%.*/g, '$1');
+  const each = (re: RegExp, add: (m: RegExpMatchArray) => void) => { for (const m of text.matchAll(re)) add(m); };
+  const keys = (list: string) => list.split(',').map((k) => k.trim()).filter(Boolean);
+  each(/\\label\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}|\blabel\s*=\s*\{?([^{},\]\s]+)/g, (m) => defines.add(`label ${(m[1] ?? m[2]).trim()}`));
+  each(/\\bibitem\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g, (m) => defines.add(`cite ${m[1].trim()}`));
+  each(/^[^\S\n]*@\w+\s*[{(]\s*([^\s,{}()]+)\s*,/gm, (m) => defines.add(`cite ${m[1]}`));
+  each(/\\(?:(?:re)?newcommand|providecommand|DeclareRobustCommand|DeclareMathOperator|(?:New|Renew|Provide|Declare)DocumentCommand|DeclarePairedDelimiter|newlength|newcounter|[gex]?def|let)\s*\*?\s*\{?\s*(\\[A-Za-z@]+)/g, (m) => defines.add(m[1]));
+  each(/\\(?:(?:re)?newenvironment|newtheorem|(?:New|Renew|Provide|Declare)DocumentEnvironment|newtcolorbox)\s*\*?\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g, (m) => defines.add(`begin ${m[1].trim()}`));
+  each(/\\[A-Za-z]*ref[A-Za-z]*\*?\s*(?:\[[^\]]*\]\s*)*\{([^{}]*)\}(?:\{([^{}]*)\})?/gi, (m) => { for (const k of [...keys(m[1]), ...keys(m[2] ?? '')]) uses.add(`label ${k}`); });
+  each(/\\[A-Za-z]*cite[A-Za-z]*\*?\s*(?:\[[^\]]*\]\s*)*\{([^{}]*)\}/gi, (m) => { for (const k of keys(m[1])) uses.add(`cite ${k}`); });
+  each(/\\begin\s*\{([^{}]*)\}/g, (m) => uses.add(`begin ${m[1].trim()}`));
+  each(/\\[A-Za-z@]+/g, (m) => uses.add(m[0]));
+  let files = '';
+  each(/\\(?:input|include\w*|subfile|(?:sub)?import|bibliography|addbibresource|lstinputlisting|verbatiminput)\s*(?:\[[^\]]*\])*((?:\s*\{[^{}]*\})+)/g, (m) => { files += m[1]; });
+  return { defines, uses, loads: files };
+}
+
+/** Whether a text loads or sets up something whose names it does not give. */
+export const setsUp = (s: string): boolean => /\\(?:usepackage|RequirePackage|documentclass|LoadClass|PassOptionsTo\w+|newcolumntype|use\w*library|tcbuselibrary|theoremstyle|addbibresource|bibliography)\b/.test(s);
 
 /** Whether `text` loads the file at `path`: \input{ch/intro}, \includegraphics{plot.pdf}. */
 export function loads(text: string, path: string): boolean {

@@ -1,0 +1,185 @@
+/**
+ * Reverts of real LaTeX structures someone has edited since, as random cases:
+ * tables, lists, formulas, comments, labels, macros and moved words. What is
+ * checked is worked out here from a model of the text, not from the code
+ * under test. REVERT_CASES sets how many, REVERT_SEED where to begin.
+ */
+import { check } from './assert.mjs';
+
+const { planRevert } = await import('../src/revertPlan.ts');
+const CASES = Number(process.env.REVERT_CASES || 400);
+let seed = 0;
+const rnd = (n) => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * n); };
+const pick = (list) => list[rnd(list.length)];
+
+export async function revertText(before, after, now) {
+  const blob = (text) => ({ mode: '100644', oid: text });
+  const plan = await planRevert({
+    head: new Map([['main.tex', blob(now)]]), found: new Map([['main.tex', blob(before)]]),
+    commits: [{ hash: 'c', changes: [{ key: 'c', from: 'main.tex', to: 'main.tex', before: blob(before), after: blob(after) }] }],
+    textOf: async (b) => b.text ?? b.oid, renamedSince: async () => new Map(), whole: () => false,
+  });
+  const d = plan.files.get('main.tex');
+  return { text: d ? d.text ?? d.oid : now, left: plan.left };
+}
+
+// ---- the model: blocks of tokens, each token with an identity that edits keep ----
+let ids = 0;
+const SMALL = ['the', 'of', 'and', 'in', 'with'];
+const tok = (s) => ({ id: ++ids, s });
+let small = true;
+const word = () => tok(!small || rnd(4) ? `w${++ids}` : pick(SMALL));
+const words = (n) => Array.from({ length: n }, word);
+const sentence = (n) => [tok(`W${++ids}`), ...words(n), tok(`w${++ids}.`)];
+const cell = () => [tok(`${1000 + ++ids}`)];
+const block = (kind, more) => ({ id: ++ids, kind, ...more });
+const para = (n = 1 + rnd(3)) => block('para', { toks: Array.from({ length: n }, () => sentence(2 + rnd(6))).flat() });
+const table = () => { const cols = 2 + rnd(2); return block('table', { cols, rows: Array.from({ length: 2 + rnd(3) }, () => Array.from({ length: cols }, cell)), label: null }); };
+const list = (deep = rnd(3) === 0) => block('list', { items: Array.from({ length: 2 + rnd(2) }, () => ({ toks: sentence(1 + rnd(4)), sub: null })), deep });
+const math = (kind) => block(kind, { lines: Array.from({ length: kind === 'align' ? 2 : 1 }, cell), label: null });
+const comment = () => block('comment', { toks: Array.from({ length: 3 }, () => tok(`c${++ids}`)) });
+
+const join = (toks) => toks.map((t) => t.s).join(' ').replace(/ GLUE/g, '');
+const render = (doc) => `\\documentclass{article}\n${doc.macros.map((m) => `\\newcommand{\\${m}}{text}\n`).join('')}\\begin{document}\n${doc.blocks.map((b) => {
+  const label = b.label ? `\\label{${b.label}}` : '';
+  switch (b.kind) {
+    case 'para': return `${join(b.toks)}${b.note ? ` % ${join(b.note)}` : ''}\n`;
+    case 'comment': return `% ${join(b.toks)}\n`;
+    case 'table': return `\\begin{tabular}{${'l'.repeat(b.cols)}}\n${b.rows.map((r) => `${r.map(join).join(' & ')} \\\\\n`).join('')}\\end{tabular}\n`;
+    case 'list': return `\\begin{itemize}\n${b.items.map((i) => `\\item ${join(i.toks)}\n${i.sub ? `\\begin{enumerate}\n\\item ${join(i.sub)}\n\\end{enumerate}\n` : ''}`).join('')}\\end{itemize}\n`;
+    case 'display': return `\\[ x = ${b.lines.map(join).join(' + ')} \\]\n`;
+    case 'equation': return `\\begin{equation}${label}\n${b.lines.map((l) => `x = ${join(l)}`).join(' + ')}\n\\end{equation}\n`;
+    case 'align': return `\\begin{align}${label}\n${b.lines.map((l) => `x &= ${join(l)}`).join(' \\\\\n')}\n\\end{align}\n`;
+  }
+}).join('\n')}\\end{document}\n`;
+const start = () => {
+  const blocks = [para()];
+  for (let i = 0; i < 2 + rnd(4); i++) blocks.push(pick([para, para, para, table, list, comment, () => math('display'), () => math('equation'), () => math('align')])());
+  blocks.push(para());
+  const doc = { macros: rnd(3) ? [] : [`mac${'abcdef'[rnd(6)]}`], blocks };
+  for (const b of blocks) if ((b.kind === 'equation' || b.kind === 'align') && rnd(2)) { b.label = `eq:${++ids}`; blocks[0].toks.push(tok(`\\ref{${b.label}}`)); }
+  return doc;
+};
+const copy = (d) => structuredClone(d);
+const of = (doc, ...kinds) => doc.blocks.filter((b) => kinds.includes(b.kind));
+const at = (list) => rnd(list.length + 1);
+
+/** What an assistant does. Each returns false where it does not apply. */
+const ASSISTANT = {
+  replace(d) { const p = pick(of(d, 'para')), i = rnd(p.toks.length); p.toks.splice(i, 1 + rnd(2), ...words(1 + rnd(3))); },
+  add(d) { const p = pick(of(d, 'para')); p.toks.splice(at(p.toks), 0, ...(rnd(2) ? words(1 + rnd(3)) : sentence(3))); },
+  cut(d) { const p = pick(of(d, 'para')); if (p.toks.length < 5) return false; p.toks.splice(rnd(p.toks.length - 3), 1 + rnd(3)); },
+  moveWords(d) { const p = pick(of(d, 'para')), q = pick(of(d, 'para')); if (p.toks.length < 6) return false; const got = p.toks.splice(rnd(p.toks.length - 3), 1 + rnd(3)); for (const t of got) t.moved = true; q.toks.splice(at(q.toks), 0, ...got); },
+  moveBelowNew(d) { const p = pick(of(d, 'para')), i = d.blocks.indexOf(p); d.blocks.splice(i, 1); d.blocks.splice(at(d.blocks), 0, para(3), p); },
+  moveBlock(d) { const [b] = d.blocks.splice(rnd(d.blocks.length), 1); d.blocks.splice(at(d.blocks), 0, b); },
+  addBlock(d) { d.blocks.splice(at(d.blocks), 0, pick([para, table, list, comment, () => math('display'), () => math('align')])()); },
+  dropBlock(d) { if (d.blocks.length < 4) return false; const i = rnd(d.blocks.length); if (d.blocks[i].label || i === 0) return false; d.blocks.splice(i, 1); },
+  column(d) { const t = pick(of(d, 'table')); if (!t) return false; const c = rnd(t.cols + 1); t.cols++; for (const r of t.rows) r.splice(c, 0, cell()); },
+  row(d) { const t = pick(of(d, 'table')); if (!t) return false; t.rows.splice(at(t.rows), 0, Array.from({ length: t.cols }, cell)); },
+  toList(d) { const p = pick(of(d, 'para')); if (p === d.blocks[0]) return false; const items = []; let toks = []; for (const t of p.toks) { toks.push(t); if (t.s.endsWith('.')) { items.push({ toks, sub: null }); toks = []; } } if (toks.length || !items.length) return false; Object.assign(p, { kind: 'list', items }); delete p.toks; },
+  nest(d) { const l = pick(of(d, 'list')); if (!l) return false; pick(l.items).sub = sentence(2); },
+  item(d) { const l = pick(of(d, 'list')); if (!l) return false; l.items.splice(at(l.items), 0, { toks: sentence(2), sub: null }); },
+  toAlign(d) { const e = pick(of(d, 'equation')); if (!e) return false; e.kind = 'align'; },
+  note(d) { const p = pick(of(d, 'para')); if (p.note) return false; p.note = [tok(`c${++ids}`)]; },
+  percent(d) { const p = pick(of(d, 'para')); p.toks.splice(at(p.toks), 0, tok(`by ${1000 + ++ids}`)); },
+  bold(d) { const p = pick(of(d, 'para')), i = rnd(p.toks.length); p.toks[i].s = `\\textbf{${p.toks[i].s}}`; },
+  label(d) { const e = pick(of(d, 'equation', 'align').filter((b) => b.label)); if (!e) return false; const was = e.label; e.label = `eq:${++ids}`; for (const p of of(d, 'para')) for (const t of p.toks) t.s = t.s.replace(`{${was}}`, `{${e.label}}`); },
+  newLabel(d) { const e = pick(of(d, 'equation', 'align').filter((b) => !b.label)); if (!e) return false; e.label = `eq:${++ids}`; const p = pick(of(d, 'para')); p.toks.splice(at(p.toks), 0, tok(`\\ref{${e.label}}`)); },
+  macro(d) { const m = `new${'abcdef'[rnd(6)]}`; if (d.macros.includes(m)) return false; d.macros.push(m); const p = pick(of(d, 'para')); p.toks.splice(at(p.toks), 0, tok(`\\${m}{}`)); },
+};
+
+/** What a person does since: the same edit made to every model that has its place. `typed` collects their words. */
+const spot = (d) => d.blocks.flatMap((b) => [...(b.toks ? [b.toks] : []), ...(b.note ? [b.note] : []), ...(b.rows ? b.rows.flat() : []), ...(b.items ? b.items.flatMap((i) => (i.sub ? [i.toks, i.sub] : [i.toks])) : []), ...(b.lines ?? [])]);
+const inComment = (d, toks) => d.blocks.some((b) => b.note === toks || (b.kind === 'comment' && b.toks === toks));
+/** Words typed beside moved ones stay where they are; the model would carry them along. */
+const onToken = (id, edit) => { let moved = false; return (d) => { for (const toks of spot(d)) { const i = toks.findIndex((t) => t.id === id); if (i >= 0) { moved ||= !!toks[i].moved; edit(toks, i); return !moved; } } return false; }; };
+const PERSON = {
+  type(d, mine) { const toks = pick(spot(d)), t = pick(toks); const n = Array.from({ length: 1 + rnd(3) }, () => tok(mine(inComment(d, toks)))); return onToken(t.id, (l, i) => l.splice(i + 1, 0, ...n)); },
+  typeInProse(d, mine) { const t = pick(pick(of(d, 'para')).toks); const n = [tok(mine())]; return onToken(t.id, (l, i) => l.splice(i + 1, 0, ...n)); },
+  change(d, mine) { const toks = pick(spot(d)), t = pick(toks), s = mine(inComment(d, toks)); return onToken(t.id, (l, i) => { l[i].s = s + (l[i].s.endsWith('.') ? '.' : ''); }); },
+  glue(d, mine) { const toks = pick(pick(of(d, 'para')) ? of(d, 'para').map((p) => p.toks) : spot(d)), t = pick(toks), n = tok(`GLUE\\% ${mine()}`); return onToken(t.id, (l, i) => l.splice(i + 1, 0, n)); },
+  formula(d, mine) { const t = pick(pick(of(d, 'para')).toks), n = tok(`$x + ${mine()}$`); return onToken(t.id, (l, i) => l.splice(i + 1, 0, n)); },
+  refer(d, mine) { const e = pick(d.blocks.filter((b) => b.label)); if (!e) return null; const t = pick(pick(of(d, 'para')).toks), n = [tok(mine()), tok(`\\ref{${e.label}}`)]; return onToken(t.id, (l, i) => l.splice(i + 1, 0, ...n)); },
+  use(d, mine) { const m = pick(d.macros); if (!m) return null; const t = pick(pick(of(d, 'para')).toks), n = [tok(mine()), tok(`\\${m}{}`)]; return onToken(t.id, (l, i) => l.splice(i + 1, 0, ...n)); },
+  row(d, mine) { const t = pick(of(d, 'table')); if (!t) return null; const i = at(t.rows), r = Array.from({ length: t.cols }, () => [tok(mine())]); return (m) => { const b = m.blocks.find((x) => x.id === t.id); if (!b || b.cols !== t.cols || b.rows.length !== t.rows.length) return false; b.rows.splice(i, 0, structuredClone(r)); return true; }; },
+  item(d, mine) { const l = pick(of(d, 'list')); if (!l) return null; const i = at(l.items), n = { toks: [tok(mine())], sub: null }; return (m) => { const b = m.blocks.find((x) => x.id === l.id); if (b?.items?.length !== l.items.length) return false; b.items.splice(i, 0, structuredClone(n)); return true; }; },
+  line(d, mine) { const e = pick(of(d, 'align')); if (!e) return null; const n = [tok(mine())]; return (m) => { const b = m.blocks.find((x) => x.id === e.id); if (b?.kind !== 'align') return false; b.lines.push(structuredClone(n)); return true; }; },
+  paragraph(d, mine) { const i = at(d.blocks), prev = d.blocks[i - 1]?.id, next = d.blocks[i]?.id, n = block('para', { toks: [tok(mine()), tok(mine())] }); return (m) => { const k = prev ? m.blocks.findIndex((b) => b.id === prev) + 1 : 0; if ((prev && !k) || m.blocks[k]?.id !== next) return false; m.blocks.splice(k, 0, structuredClone(n)); return true; }; },
+};
+
+// ---- what must hold of any result ----
+const count = (s) => { const m = new Map(); for (const w of s.match(/\b(?:[wWc]\d+|\d{4,}|MINE\w+)\b/g) ?? []) m.set(w, (m.get(w) ?? 0) + 1); return m; };
+function problems(text) {
+  const out = [];
+  const shown = text.replace(/(?<!\\)%.*/g, '');
+  if (/\bc\d+\b|\bMINEc/.test(shown)) out.push('comment text is printed');
+  const open = [];
+  for (const m of shown.matchAll(/\\(begin|end)\{(\w+)\}|(\\\[)|(\\\])/g)) {
+    if (m[1] === 'begin' || m[3]) open.push(m[2] ?? '[');
+    else if (open.pop() !== (m[2] ?? '[')) out.push('environments do not match');
+  }
+  if (open.length) out.push('an environment is not closed');
+  if ((shown.match(/\{/g) ?? []).length !== (shown.match(/\}/g) ?? []).length || (shown.match(/\$/g) ?? []).length % 2) out.push('braces or dollars do not match');
+  for (const m of shown.matchAll(/\\begin\{tabular\}\{(l+)\}([^]*?)\\end\{tabular\}/g)) for (const row of m[2].split('\\\\').filter((r) => r.trim())) if (row.split('&').length !== m[1].length) out.push(`a row has ${row.split('&').length} cells for ${m[1].length} columns`);
+  if (/&/.test(shown.replace(/\\begin\{(tabular|align)\}[^]*?\\end\{\1\}/g, ''))) out.push('& outside a table or align');
+  if (/\\item\s*(?:\\item|\\end)/.test(shown)) out.push('an empty item');
+  const depth = shown.split(/(\\begin\{(?:itemize|enumerate)\}|\\end\{(?:itemize|enumerate)\})/);
+  let d = 0;
+  for (const s of depth) { if (/^\\begin/.test(s)) d++; else if (/^\\end\{(i|enu)/.test(s)) d--; else if (!d && /\\item/.test(s)) out.push('an item outside a list'); }
+  for (const m of shown.matchAll(/\\ref\{([^}]*)\}/g)) if (!shown.includes(`\\label{${m[1]}}`)) out.push(`\\ref{${m[1]}} has no label`);
+  for (const m of shown.matchAll(/\\((?:mac|new)[a-f])\{\}/g)) if (!shown.includes(`\\newcommand{\\${m[1]}}`)) out.push(`\\${m[1]} is not defined`);
+  return out;
+}
+/** Line by line: the words in order, then what was typed there. The same small word twice in a row, or moved words beside typed ones, leave more than one right order. */
+const flat = (s) => s.split('\n').filter((l) => l.trim()).map((l) => [l.replace(/\bMINE\w+[.]?|\b(?:the|of|and|in|with)\b/g, '').replace(/\s+/g, ' ').trim(), (l.match(/\bMINE\w+/g) ?? []).sort().join(' ')].join(' | ')).join('\n');
+/** The exact text, where only one order is right. */
+const exact = (s) => s.replace(/\s+/g, ' ').trim();
+
+const tally = { full: 0, partial: 0, none: 0 }, plain = { all: 0, full: 0 };
+const PLAIN = ['replace', 'add', 'cut'];
+const first = Number(process.env.REVERT_SEED || 1);
+let failed = 0;
+for (let t = first; t < first + CASES; t++) {
+  seed = Math.imul(t, 7919);
+  ids = 0;
+  small = t % 3 > 0;
+  const before = start(), after = copy(before), did = [];
+  const prose = t % 4 === 0;
+  for (let i = 0, n = 1 + rnd(3), tries = 0; i < n && tries < 40; tries++) { const name = pick(prose ? PLAIN : Object.keys(ASSISTANT)); if (ASSISTANT[name](after) !== false) { did.push(name); i++; } }
+  const now = copy(after), wanted = copy(before);
+  let typed = 0, placed = true;
+  for (let i = 0, n = 1 + rnd(3), tries = 0; i < n && tries < 40; tries++) {
+    const name = pick(prose ? ['typeInProse'] : Object.keys(PERSON));
+    const edit = PERSON[name](now, (hidden) => `MINE${hidden ? 'c' : ''}${++typed}`);
+    if (!edit) continue;
+    edit(now);
+    if (!edit(wanted)) placed = false;
+    did.push(name);
+    i++;
+  }
+  const [B, A, N, W] = [before, after, now, wanted].map(render);
+  if (A === B || N === A || problems(N).length) continue; // the person's own text must be sound to begin with
+  const got = await revertText(B, A, N);
+  const bad = problems(got.text);
+  const [cb, ca, cn, cg] = [B, A, N, got.text].map(count);
+  for (const [w, n] of cn) if (w.startsWith('MINE') && cg.get(w) !== n) bad.push(`${w} was typed ${n} times and is there ${cg.get(w) ?? 0} times`);
+  for (const w of cb.keys()) {
+    const n = cg.get(w) ?? 0;
+    if (n > 1) bad.push(`${w} stands twice`);
+    if (!n && cn.has(w)) bad.push(`${w} is lost`);
+    if (!n && !got.left.length && !ca.has(w)) bad.push(`${w} did not come back`);
+  }
+  if (!got.left.length) for (const w of cg.keys()) if (!cb.has(w) && !w.startsWith('MINE')) bad.push(`${w} is still there and not named`);
+  if (!got.left.length && placed && (flat(got.text) !== flat(W) || (!did.includes('moveWords') && !/\b(the|of|and|in|with)\b/.test(W) && exact(got.text) !== exact(W)))) bad.push('not the text before with what was typed since');
+  if (bad.length) {
+    if (failed++ < 5) console.error(`case ${t} (${did.join(', ')}): ${bad.join('; ')}\n--- before\n${B}--- after\n${A}--- now\n${N}--- got ${JSON.stringify(got.left)}\n${got.text}`);
+    continue;
+  }
+  tally[!got.left.length ? 'full' : got.text === N ? 'none' : 'partial']++;
+  if (prose) { plain.all++; if (!got.left.length) plain.full++; }
+}
+console.log(`revert-structures: ${JSON.stringify(tally)}, words in plain prose taken back in full ${plain.full} of ${plain.all}`);
+check(!failed, `${failed} of ${CASES} cases went wrong`);
+check(tally.full > CASES / 10 && tally.none + tally.partial > CASES / 10, 'both outcomes were seen');
+check(plain.full > plain.all / 2, 'most edits to plain prose go in full');
+console.log('revert-structures: all assertions passed');

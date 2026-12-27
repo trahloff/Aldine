@@ -123,6 +123,31 @@ test.describe('taking an assistant’s edits back from around one’s own', () =
       await cleanup(request, id);
     }
   });
+
+  test('an undo from History that left a passage can be taken back from its list', async ({ page, request }) => {
+    const id = await createProject(request, 'Undo The Undo');
+    const client = await connect();
+    try {
+      await put(request, id, 'main.tex', PAPER);
+      await openProject(page, id);
+      await edit(client, id, 'main.tex', [{ quote: 'Response was low.', replacement: 'Response was surprisingly high.' }, { quote: 'Heat rises', replacement: 'Heat climbs' }], 'Two corrections');
+      await expect(content(page)).toContainText('Heat climbs');
+      await typeAfter(page, 'The survey ran', 'VERY ', 'high. We plan a second round.'.length);
+      await openSidebarTab(page, 'history');
+      await page.getByTestId('history-panel').getByText('Two corrections').click();
+      await page.getByTestId('diff-undo').click();
+      await expect(page.getByTestId('revert-left-title')).toHaveText('“Two corrections” is undone, except in 1 place');
+      await expect(content(page)).toContainText('Heat rises');
+      await page.getByTestId('revert-left-undo').click();
+      await expect(page.getByTestId('revert-left')).toHaveCount(0);
+      await expect(content(page)).toContainText('Heat climbs');
+      await expect(content(page)).toContainText('surprisingly VERY high');
+      await expect(page.getByTestId('history-redo')).toHaveCount(0);
+    } finally {
+      await client.close().catch(() => {});
+      await cleanup(request, id);
+    }
+  });
 });
 
 const LONG = ['\\documentclass{article}', '\\begin{document}', 'Opening line.', '', ...Array.from({ length: 80 }, (_, i) => `Paragraph ${i} of the text, which says a little about its number.\n`), '\\end{document}', ''].join('\n');

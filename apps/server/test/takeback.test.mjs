@@ -5,8 +5,8 @@
  */
 import { check, eq } from './assert.mjs';
 
-const { partsBetween, takeBack, sameWords, isHalf, loads } = await import('../src/takeback.ts');
-const back = (before, after, now) => { const r = takeBack(after, partsBetween(after, before), now); return { text: r.text, left: r.left.map((l) => r.text.slice(l.from, l.to)) }; };
+const { undoParts, takeBack, scan, contentBeyond, namesIn, loads } = await import('../src/takeback.ts');
+const back = (before, after, now) => { const r = takeBack(after, undoParts(after, before), now); return { text: r.text, left: r.left.map((l) => r.text.slice(l.from, l.to)) }; };
 
 const before = 'The survey ran for two weeks. Response was low. We plan a second round.\n';
 const after = 'The survey ran for two weeks. Response was surprisingly high. We plan a second round.\n';
@@ -21,8 +21,8 @@ eq(r.left, ['surprisingly very high'], 'and the passage is named');
 eq(back(before, after, `${after}A new line.\n`), { text: `${before}A new line.\n`, left: [] }, 'a line typed directly below stays');
 
 const added = 'Intro.\n\nAn added paragraph.\n\nEnd.\n';
-eq(back('Intro.\n\nEnd.\n', added, added.replace('paragraph.', 'paragraph. My note.')).text, 'Intro.\n\n My note.\n\nEnd.\n', 'words typed at the end of an added paragraph keep a paragraph of their own');
-eq(back('Intro.\n\nEnd.\n', added, added.replace('An added', 'My note. An added')).text, 'Intro.\n\nMy note. \n\nEnd.\n', 'and at its start');
+eq(back('Intro.\n\nEnd.\n', added, added.replace('paragraph.', 'paragraph. My note.')).text, added.replace('paragraph.', 'paragraph. My note.'), 'an added paragraph someone typed in stays whole');
+eq(back('Intro.\n\nEnd.\n', added, added.replace('An added', 'My note. An added')).text, added.replace('An added', 'My note. An added'), 'also when they typed at its start');
 eq(back('Intro.\n\nEnd.\n', added, 'Intro.\n\nEnd.\nMine.\n'), { text: 'Intro.\n\nEnd.\nMine.\n', left: [] }, 'an addition the person took out is already gone');
 const long = 'Middle one.\n\nMiddle two.\n\nMiddle three.\n\nEnd.\n';
 eq(back(`Intro.\n\n${long}`, `Intro.\n\nAn added paragraph here.\n\n${long}`, `Intro.\n\n${long}\nAn added paragraph here.\n`).left, ['An added paragraph here.'], 'one the person moved is named where it is now');
@@ -41,10 +41,22 @@ const old = 'We measure the rate of decay in the sample.\n', neu = 'The decay ra
 eq(back(old, neu, neu.replace('care', 'patience')).text, neu.replace('care', 'patience'), 'a rewritten sentence is not undone in pieces');
 
 eq(back('alpha gamma\n', 'alpha beta gamma\n', 'alpha betas gamma\n').text, 'alpha betas gamma\n', 'a letter added to a changed word is an edit of that word');
-eq(back('a x\r\nb\r\n', 'a y\r\nb\r\n', 'a y z\r\nb\r\n').text, 'a x z\r\nb\r\n', 'Windows line ends stay');
+eq(back('ice x\r\nb\r\n', 'ice y\r\nb\r\n', 'ice y z\r\nb\r\n').text, 'ice x z\r\nb\r\n', 'Windows line ends stay');
 
-check(isHalf('\\emph{', '') && !isHalf('\\emph{a}', 'a') && isHalf('$', '') && isHalf('\\begin{x}', '') && !isHalf('a', 'b'), 'half a pair is told from a whole one');
-check(sameWords('The quick fox jumps over it', 'So the text. The quick fox jumps over it. And more') && !sameWords('of the', 'of the'), 'a moved text is known by its words');
+// what is not plain running text goes whole or stays whole
+const whole = (b, a, n, what) => eq(back(b, a, n).text, n, what);
+whole('Hot. Cold.\n', 'Hot \\textbf{very hot}. Cold.\n', 'Hot \\textbf{very, very hot}. Cold.\n', 'a command with its argument');
+eq(back('Hot. Cold.\n', 'Hot \\textbf{very hot}. Cold.\n', 'Hot \\textbf{very hot}. Cold, too.\n'), { text: 'Hot. Cold, too.\n', left: [] }, 'one nobody touched goes from beside typed words');
+whole('Hot. Cold.\n', 'Hot by 5. Cold.\n', 'Hot by 5\\%. Cold.\n', 'a sign typed right after a number');
+eq(back('It was low there and dry.\n', 'It was high there and dry.\n', 'It was high there and dry \\cite{adams}.\n').text, 'It was low there and dry \\cite{adams}.\n', 'a citation typed clearly apart is no obstacle');
+whole('It was low there and dry.\n', 'It was high there and dry.\n', 'It was high \\cite{adams} there and dry.\n', 'one beside the change is');
+whole('It was low there and dry.\n', 'It was high there and dry.\n', 'It was high there and $x$ dry.\n', 'and so is a formula in the paragraph');
+check(undoParts('A $x and more.\n', 'A.\n') === null && undoParts('\\[ x = 1 $$\n', 'A.\n') === null, 'a text whose pairs do not match is one piece');
+for (const ok of ['\\[ x \\in [0,1) \\]', '\\verb|{$| a', '\\url{http://x.org/a%20b} a', '\\begin{verbatim}\n{$%\n\\end{verbatim}', '\\newif\\ifdraft \\ifdraft a \\else b \\fi', '\\\\[2pt] a', '$$x$$ a', '10\\% {a} % }'])
+  check(scan(ok), `read as LaTeX: ${ok}`);
+eq([...contentBeyond('In 2020, we saw it in Kiel', 'We saw it')], ['2020', 'kiel'], 'small words say nothing about where a text went');
+const names = namesIn('\\label{a} % \\label{no}\n\\newcommand{\\foo}[1]{#1} \\cref{b, c} \\citep[p.~2]{d} \\input{ch/x}\n@book{e,\n');
+eq([[...names.defines].sort(), ['label b', 'label c', 'cite d'].every((x) => names.uses.has(x)), names.loads], [['\\foo', 'cite e', 'label a'], true, '{ch/x}'], 'what a text defines and uses');
 check(loads('\\input{ch/intro}', 'ch/intro.tex') && loads('\\includegraphics[width=1cm]{plot}', 'fig/plot.pdf') === true && !loads('an intro here', 'intro.tex'), 'a file is named by what loads it');
 
 // Whatever is typed since: every typed word is there afterwards, in order, and
@@ -61,7 +73,7 @@ for (let t = 0; t < 4000; t++) {
   const mine = [];
   const c = edit(b, () => { const w = `MINE${t}x${mine.length}`; mine.push(w); return [w]; }, 1 + rnd(3));
   const [A, B, C] = [a, b, c].map((w) => w.join(' '));
-  const parts = partsBetween(B, A);
+  const parts = undoParts(B, A);
   const got = takeBack(B, parts, C);
   const typed = (s) => (s.match(/MINE\w+/g) ?? []).join(' ');
   if (typed(got.text) !== typed(C)) throw new Error(`typed words changed: ${JSON.stringify({ A, B, C, got })}`);

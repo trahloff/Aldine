@@ -229,10 +229,11 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - **Show**, after you add a comment or a suggestion with the sidebar closed,
   goes to the new thread and marks it, instead of opening the top of the list.
 - **Revert these changes** and **Undo this change** in History no longer refuse
-  everything because someone typed a word in the same paragraph or on the
-  next line. The change goes and the typed words stay. Where someone edited
-  the changed words themselves, that passage stays as it is, and a list says
-  which places those are and why, and opens them.
+  everything because someone typed a word in the same paragraph of plain
+  text. The change goes and the typed words stay. A table, list, formula,
+  comment or command is taken back whole or, if someone edited it since, left
+  whole, and so is anything that what stays still needs, such as a label. A
+  list says which places stay and why, and opens them.
 - An assistant's edit above the part you are reading no longer moves the text
   under your eyes, in source and in Visual.
 - In **Rename**, `/name` moves a file to the top level and a name with a slash

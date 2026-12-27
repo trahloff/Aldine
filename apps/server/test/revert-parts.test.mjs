@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { check, eq } from './assert.mjs';
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-revert-parts-')));
@@ -106,6 +107,86 @@ try {
     eq([r.status, p.read('main.tex')], [409, 'We saw \\textit{a long and very clear signal} here.\n'], 'the closing brace stays with the command');
   }
 
+  // ---- structures: whole or not at all, and still a document ----
+  const tex = (body, head = '') => `\\documentclass{article}\n${head}\\begin{document}\n${body}\n\\end{document}\n`;
+  const pdflatex = spawnSync('pdflatex', ['--version']).status === 0;
+  const compiles = (text, what) => {
+    if (!pdflatex) return;
+    const dir = fs.mkdtempSync(path.join(tmp, 'tex-'));
+    fs.writeFileSync(path.join(dir, 'main.tex'), text);
+    const r = spawnSync('pdflatex', ['-interaction=nonstopmode', '-halt-on-error', 'main.tex'], { cwd: dir, encoding: 'utf8' });
+    check(r.status === 0, `${what} compiles: ${r.stdout?.slice(-600)}`);
+  };
+  /** Refused with nothing changed and the place named; asked for in part, `rest` is what the file says. */
+  const stays = async (what, before, after, now, { rest = now, why, places = 1 } = {}) => {
+    const p = await project({ 'main.tex': before }, { 'main.tex': after });
+    await p.person({ 'main.tex': now });
+    const r = await p.revert();
+    eq([r.status, p.read('main.tex'), await p.head()], [409, now, 'By hand'], `${what}: refused, nothing changed`);
+    eq(r.left.length, places, `${what}: every place is named: ${JSON.stringify(r.left)}`);
+    if (why) eq(r.left.map((l) => l.why), why, `${what}: and why`);
+    const q = await p.revert({ partial: true });
+    eq([q.status, p.read('main.tex')], [rest === now ? 409 : 200, rest], `${what}: the rest`);
+    compiles(p.read('main.tex'), what);
+  };
+  const TWO = 'A & 1 \\\\\nB & 2 \\\\\n', THREE = 'A & 1 & 10 \\\\\nB & 2 & 20 \\\\\n';
+  const tabular = (cols, rows) => tex(`Intro.\n\n\\begin{tabular}{${cols}}\n${rows}\\end{tabular}\n\nHeat rises in summer.`);
+  await stays('a row in a table that got a column', tabular('ll', TWO), tabular('lll', THREE), tabular('lll', `${THREE}C & 3 & 30 \\\\\n`));
+  await stays('one new cell changed', tabular('ll', TWO), tabular('lll', THREE).replace('rises', 'climbs'), tabular('lll', THREE.replace('20', '25')).replace('rises', 'climbs'), { rest: tabular('lll', THREE.replace('20', '25')) });
+  const items = (list) => tex(`\\begin{itemize}\n${list.map((i) => `\\item ${i}\n`).join('')}\\end{itemize}`);
+  await stays('an item at the end of a new list', tex('Cold samples.\nWarm samples.'), items(['Cold samples.', 'Warm samples.']), items(['Cold samples.', 'Warm samples.', 'Mine.']));
+  await stays('an item in the middle of a new list', tex('Cold samples.\nWarm samples.'), items(['Cold samples.', 'Warm samples.']), items(['Cold samples.', 'Mine.', 'Warm samples.']));
+  const AMS = '\\usepackage{amsmath}\n', align = (more = '') => tex(`\\begin{align}\nx &= 1${more}\n\\end{align}`, AMS);
+  await stays('a line in a formula that became an align', tex('\\begin{equation}\nx = 1\n\\end{equation}', AMS), align(), align(' \\\\\ny &= 2'));
+  await stays('a comment someone went on with', tex('We ran it twice.\nThen we stopped.'), tex('We ran it twice. % check\nThen we stopped.'), tex('We ran it twice. % check with Ada, reviewer 2 is wrong\nThen we stopped.'));
+  await stays('a comment line someone went on with', tex('We ran it twice.\nThen we stopped.'), tex('We ran it twice.\n% check\nThen we stopped.'), tex('We ran it twice.\n% check with Ada, reviewer 2 is wrong\nThen we stopped.'));
+  await stays('a percent sign on an added number', tex('It grew last year.'), tex('It grew by 5 last year.'), tex('It grew by 5\\% last year.'));
+  await stays('a percent sign on an added cell', tabular('l', 'A \\\\\n'), tabular('ll', 'A & 2 \\\\\n'), tabular('ll', 'A & 2\\% \\\\\n'));
+  await stays('a skip on an added line break', tex('One line here\nand another.'), tex('One line here \\\\\nand another.'), tex('One line here \\\\[2pt]\nand another.'));
+  await stays('new signs around a formula', tex('Before.\n\n$$ x = 1 $$\n\nAfter.'), tex('Before.\n\n\\[ x = 1 \\]\n\nAfter.'), tex('Before.\n\n\\[ y = 1 \\]\n\nAfter.'));
+
+  // ---- moved words, however few ----
+  await stays('a year moved to the end of its sentence', tex('In 2020, we measured the depth at every site.'), tex('We measured the depth at every site in 2020.'), tex('Later we measured the depth at every site in 2020.'), { places: 2 });
+  {
+    const middle = 'The first survey ran for two weeks. It reached nine stations along the coast.\n\nWind kept the crew ashore on three days.';
+    const short = 'Four boats were used.', long = 'A second survey followed in spring, with more people, better weather and a longer list of stations than before.';
+    const after = tex(`${middle}\n\n${long}\n\n${short}\n\nEnd.`);
+    const p = await project({ 'main.tex': tex(`${short}\n\n${middle}\n\nEnd.`) }, { 'main.tex': after });
+    await p.person({ 'main.tex': after.replace('better', 'much better') });
+    const r = await p.revert({ partial: true });
+    eq(p.read('main.tex').split(short).length, 2, `a short paragraph moved below a new one stands once: ${r.status} ${p.read('main.tex')}`);
+  }
+
+  // ---- what the person uses now stays defined ----
+  {
+    const eqn = (label, text) => tex(`\\begin{equation}\\label{${label}}\nx = 1\n\\end{equation}\n\nSee \\ref{${label}} for it. ${text}`);
+    await stays('a renamed label someone refers to', eqn('eq:a', 'It was low.'), eqn('eq:first', 'It was high.'), eqn('eq:first', 'It was high. Compare \\ref{eq:first}, too.'), { places: 3 });
+    const macro = tex('Depth is given in \\unitm{}. Low.', '\\newcommand{\\unitm}{m}\n');
+    const now = macro.replace('\n\\end{document}', '\n\nWidth is in \\unitm{} as well.\n\\end{document}');
+    const p = await project({ 'main.tex': tex('Depth is given in metres. Low.') }, { 'main.tex': macro });
+    await p.person({ 'main.tex': now });
+    const r = await p.revert();
+    eq([r.status, r.left.map((l) => l.why), p.read('main.tex')], [409, ['needed'], now], 'a macro someone uses stays, and the list says so');
+    eq([(await p.revert({ partial: true })).status, p.read('main.tex')], [200, now.replace('given in \\unitm{}', 'given in metres')], 'while its other use goes');
+    compiles(p.read('main.tex'), 'a macro that stays');
+  }
+  {
+    const ruled = (rows) => `\\begin{tabular}{l}\n\\toprule\n${rows}\\bottomrule\n\\end{tabular}`;
+    const table = (rows) => tex(`Intro.\n\n${ruled(rows)}\n\nNothing else here.\n\nHeat climbs.`, '\\usepackage{booktabs}\n');
+    await stays('a package that a table someone edited needs', tex('Intro.\n\nNothing else here.\n\nHeat rises.'), table('A \\\\\n'), table('A \\\\\nMine \\\\\n'), { why: ['needed', 'edited'], places: 2, rest: table('A \\\\\nMine \\\\\n').replace('climbs', 'rises') });
+    const p = await project({ 'main.tex': 'Intro. Low.\n' }, { 'main.tex': 'Intro. High.\n', 'plot.txt': 'data\n', 'part.tex': 'More.\n' });
+    await p.person({ 'main.tex': 'Intro. High. Mine.\n\n\\input{part}\n' });
+    const r = await p.revert({ partial: true });
+    eq([r.left.map((l) => [l.file, l.why]), p.read('main.tex'), p.read('plot.txt')], [[['part.tex', 'needed']], 'Intro. Low. Mine.\n\n\\input{part}\n', null], 'an added file someone loads now stays');
+  }
+  {
+    const cites = 'Shown before.\n';
+    const p = await project({ 'main.tex': cites, 'refs.bib': '@book{old,\n title={Old}}\n' }, { 'main.tex': 'Shown before \\cite{new}.\n', 'refs.bib': '@book{old,\n title={Old}}\n\n@book{new,\n title={New}}\n' });
+    await p.person({ 'main.tex': 'Shown before \\cite{new}.\nAnd again \\cite{new}.\n' });
+    const r = await p.revert({ partial: true });
+    check(p.read('refs.bib').includes('@book{new'), `a reference someone cites stays in the bibliography: ${JSON.stringify(r)}`);
+  }
+
   // ---- a moved paragraph is neither doubled nor lost ----
   {
     const moved = 'This paragraph was moved to another chapter.\n';
@@ -137,10 +218,10 @@ try {
     eq([r.status, p.read('new.tex'), p.read('old.tex'), p.read('gone.tex'), p.read('main.tex')], [200, null, body.replace('3 of the', '3 of my'), 'G.\n', `${PARA}Mine.\n`], 'a rename is undone with what was typed in the file since, and a deleted file is back');
   }
   {
-    const p = await project({ 'main.tex': PARA, 'x.tex': 'X.\n' }, { 'main.tex': EDITED, 'x.tex': 'Y.\n' });
-    await p.person({ 'main.tex': null, 'x.tex': 'Y. Mine.\n' });
+    const p = await project({ 'main.tex': PARA, 'x.tex': 'Old tide.\n' }, { 'main.tex': EDITED, 'x.tex': 'New tide.\n' });
+    await p.person({ 'main.tex': null, 'x.tex': 'New tide. Mine.\n' });
     const r = await p.revert({ partial: true });
-    eq([r.status, p.read('main.tex'), p.read('x.tex'), r.left.map((l) => [l.file, l.why])], [200, null, 'X. Mine.\n', [['main.tex', 'file-gone']]], 'a file deleted since stays deleted and is named');
+    eq([r.status, p.read('main.tex'), p.read('x.tex'), r.left.map((l) => [l.file, l.why])], [200, null, 'Old tide. Mine.\n', [['main.tex', 'file-gone']]], 'a file deleted since stays deleted and is named');
   }
 
   // ---- images are taken back whole or not at all ----
