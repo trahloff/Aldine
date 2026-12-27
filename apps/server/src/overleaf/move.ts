@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { config, projectsDir } from '../config.js';
 import { db } from '../db/index.js';
-import type { Comment, Invitation, ProjectMeta, ShareRole, User } from '../db/types.js';
+import type { Comment, Invitation, ProjectMeta, ShareLink, ShareRole, User } from '../db/types.js';
 import { replaceFileDurable } from '../durable.js';
 import { cleanName } from '../auth.js';
 import { newInvitationId } from '../invites.js';
@@ -13,7 +13,7 @@ import { newId, safeJoin } from '../util.js';
 import { Stop } from './errors.js';
 import { filesAt, git, HistoryWriter, initRepo } from './gitwrite.js';
 import type { People } from './people.js';
-import { readProject, writeHistory, type HistoryCounts, type Note, type Project } from './project.js';
+import { readProject, writeHistory, type HistoryCounts, type Link, type Note, type Project } from './project.js';
 import type { Kept, Review } from './review.js';
 import type { OverleafSource } from './source.js';
 
@@ -32,11 +32,11 @@ export interface ProjectState {
   version: number;
   history: HistoryCounts;
   /** What Aldine was given, for telling its people's changes from Overleaf's. */
-  base: { name: string; rootFile: string; engine: ProjectMeta['engine']; members: Record<string, ShareRole>; tags: Record<string, string[]>; archivedBy: string[] };
+  base: { owner: string; name: string; rootFile: string; engine: ProjectMeta['engine']; members: Record<string, ShareRole>; tags: Record<string, string[]>; archivedBy: string[] };
   threads: Record<string, { messages: number; resolved: boolean }>;
   labels: string[];
   invites: Record<string, Invitation>;
-  links: Array<{ old: string; link: string; role: ShareRole; people: number }>;
+  links: Array<{ old: string; id: string; link: string; role: ShareRole; members: string[] }>;
   counts: Review['counts'] & { files: number; bytes: number; people: number };
   notes: Note[];
   kept: number;
@@ -57,6 +57,9 @@ export interface MoveOptions {
   /** Bytes that stay free on the disk. */
   reserve: number;
 }
+
+/** The name of a share link that stands for one of Overleaf's. */
+export const LINK_LABEL = 'From Overleaf';
 
 /** The state holds share links and the kept things people's words. */
 const PRIVATE = { mode: 0o600 };
@@ -144,6 +147,7 @@ export class Mover {
 
   // ---- accounts ----
 
+  /** Overleaf id to account id, "+" in front of one that was about to be made. */
   static known(root: string): Record<string, string> {
     try { return JSON.parse(fs.readFileSync(path.join(root, 'people.json'), 'utf8')); } catch (err: any) {
       if (err?.code === 'ENOENT') return {};
@@ -154,13 +158,15 @@ export class Mover {
   /** Makes the missing accounts. No password comes over: Overleaf's hashes are of another kind than Aldine's. */
   async accounts(people: People, only?: Set<string>): Promise<number> {
     const known = Mover.known(this.root);
-    let made = 0;
     const put = () => replaceFileDurable(path.join(this.root, 'people.json'), json(known), PRIVATE);
-    for (const a of people.accounts.values()) {
-      if (a.state === 'existing') { known[a.overleaf.id] = a.id!; continue; }
-      if (a.state !== 'new' || (only && !only.has(a.overleaf.id))) continue;
+    const fresh = [...people.accounts.values()].filter((a) => a.state === 'new' && (!only || only.has(a.overleaf.id)));
+    for (const a of people.accounts.values()) if (a.state === 'existing') known[a.overleaf.id] = a.id!;
+    // Written down first: after a crash an account made here is known from one a stranger opened.
+    for (const a of fresh) known[a.overleaf.id] = `+${crypto.randomBytes(9).toString('base64url')}`;
+    put();
+    for (const a of fresh) {
       const user: User = {
-        id: crypto.randomBytes(9).toString('base64url'), email: a.email, name: cleanName(a.name) || cleanName(a.email.split('@')[0]),
+        id: known[a.overleaf.id].slice(1), email: a.email, name: cleanName(a.name) || cleanName(a.email.split('@')[0]),
         salt: crypto.randomBytes(16).toString('hex'), hash: '', createdAt: a.overleaf.signedUp ?? new Date().toISOString(),
         ...(a.overleaf.suspended ? { disabledAt: new Date().toISOString() } : {}),
       };
@@ -169,15 +175,13 @@ export class Mover {
       // Password: nobody can sign in before a reset link, sent to the address, set one.
       else user.emailPending = { hash: crypto.randomBytes(32).toString('hex'), expiresAt: new Date(0).toISOString() };
       await db().createUser(user);
-      a.id = user.id;
+      a.id = known[a.overleaf.id] = user.id;
+      a.name = user.name;
       a.state = 'existing';
       a.made = true;
-      a.name = user.name;
-      known[a.overleaf.id] = user.id;
-      if (++made % 200 === 0) put();
     }
-    put();
-    return made;
+    if (fresh.length) put();
+    return fresh.length;
   }
 
   // ---- one project ----
@@ -203,13 +207,13 @@ export class Mover {
     }
     const started = Date.now();
     const p = readProject(this.source, id, people);
-    const owner = people.usable(p.owner) ? p.owner : this.opts.orphansTo;
+    const owner = people.usable(p.owner)?.id ? p.owner : this.opts.orphansTo;
     if (!owner) return { overleafId: id, name, outcome: 'not moved', why: `Its owner, ${people.person(p.owner).name}, has no account that can be used here${people.accounts.get(p.owner)?.note ? `: ${people.accounts.get(p.owner)!.note}` : '.'} Name somebody with --orphans-to, or mend the account and run the move again.` };
     if (owner !== p.owner) p.notes.push({ kind: 'changed', text: `The project belongs to ${people.person(owner).name} here: its owner in Overleaf has no account.` });
     const s: ProjectState = was ?? {
       overleafId: id, id: newId(12), name: p.name, stage: 'files', fingerprint, head: '', branch: 'main', historyId: p.historyId, version: 0,
       history: { version: 0, changes: 0, commits: 0, labels: 0, extra: 0 },
-      base: { name: p.name, rootFile: p.rootFile, engine: p.engine, members: {}, tags: {}, archivedBy: [] },
+      base: { owner, name: p.name, rootFile: p.rootFile, engine: p.engine, members: {}, tags: {}, archivedBy: [] },
       threads: {}, labels: [], invites: {}, links: [], counts: { files: 0, bytes: 0, people: 0, comments: 0, messages: 0, resolved: 0, unplaced: 0, insertions: 0, deletions: 0 },
       notes: [], kept: 0, seconds: 0, at: '',
     };
@@ -252,7 +256,7 @@ export class Mover {
     const share = meta.share!;
     const roles: Record<string, 'review' | 'view'> = {};
     const add = (email: string, role: ShareRole) => { share.collaborators.push(email); if (role !== 'edit') roles[email] = role; };
-    s.base = { name: p.name, rootFile: p.rootFile, engine: p.engine, members: {}, tags: {}, archivedBy: [] };
+    s.base = { owner, name: p.name, rootFile: p.rootFile, engine: p.engine, members: {}, tags: {}, archivedBy: [] };
     for (const [u, role] of p.members) {
       if (u === owner) continue;
       add(people.usable(u)!.email, role);
@@ -261,13 +265,8 @@ export class Mover {
     s.links = [];
     for (const l of p.links) {
       const inside = l.members.filter((u) => u !== owner);
-      const link = {
-        id: newLinkId(), token: newLinkToken(), role: l.role, label: 'From Overleaf', createdAt: new Date().toISOString(),
-        ...(inside.length ? { members: inside.slice(0, MAX_LINK_MEMBERS).map((u) => ({ id: people.usable(u)!.id!, at: p.updatedAt ?? p.createdAt, name: people.usable(u)!.name })) } : {}),
-      };
+      share.links!.push(this.link(l, inside, p, people, s));
       for (const u of inside.slice(MAX_LINK_MEMBERS)) { add(people.usable(u)!.email, l.role); s.base.members[u] = l.role; }
-      share.links!.push(link);
-      s.links.push({ old: l.old, link: `${config.publicUrl}/p/${s.id}#link=${link.token}`, role: l.role, people: inside.length });
     }
     for (const i of Object.values(s.invites)) {
       const role = p.invites.find((x) => x.email === i.to)!.role;
@@ -277,6 +276,16 @@ export class Mover {
     s.counts.people = share.collaborators.length;
     return meta;
   }
+
+  private link(l: Link, inside: string[], p: Project, people: People, s: ProjectState): ShareLink {
+    const link: ShareLink = {
+      id: newLinkId(), token: newLinkToken(), role: l.role, label: LINK_LABEL, createdAt: new Date().toISOString(),
+      ...(inside.length ? { members: inside.slice(0, MAX_LINK_MEMBERS).map((u) => this.member(u, p, people)) } : {}),
+    };
+    s.links.push({ old: l.old, id: link.id, link: `${config.publicUrl}/p/${s.id}#link=${link.token}`, role: l.role, members: inside });
+    return link;
+  }
+  private member(u: string, p: Project, people: People) { return { id: people.usable(u)!.id!, at: p.updatedAt ?? p.createdAt, name: people.usable(u)!.name }; }
 
   /** What is kept beside the project's metadata. Everything here can run twice. */
   private async records(p: Project, people: People, s: ProjectState, review: Review): Promise<void> {
@@ -378,6 +387,11 @@ export class Mover {
     await db().updateMeta(s.id, (m) => this.mergeMeta(m, p, people, s));
     const review = p.review(on);
     await db().updateComments(s.id, (list) => this.mergeThreads(list, review, s, forward ? p : null));
+    for (const [email, i] of Object.entries(s.invites)) {
+      if (p.invites.some((x) => x.email === email)) continue;
+      await db().settleInvitation(i.id, 'withdrawn', new Date().toISOString());
+      delete s.invites[email];
+    }
     for (const i of p.invites) {
       if (s.invites[i.email]) continue;
       const inv: Invitation = { id: newInvitationId(), projectId: s.id, to: i.email, invitedBy: people.usable(i.from)?.id ?? meta.ownerId!, createdAt: i.createdAt, expiresAt: i.expiresAt, status: 'pending', respondedAt: null, emailedAt: null };
@@ -405,9 +419,14 @@ export class Mover {
     const share = next.share!;
     const roles = { ...(share.roles ?? {}) };
     const list = [...share.collaborators];
+    const heir = people.usable(p.owner);
+    if (p.owner !== base.owner && heir && heir.id !== m.ownerId) {
+      if (m.ownerId === people.usable(base.owner)?.id) { next.ownerId = heir.id; if (list.includes(heir.email)) list.splice(list.indexOf(heir.email), 1); delete roles[heir.email]; }
+      else p.notes.push({ kind: 'info', text: `The project changed its owner both in Overleaf and here. It stays with its owner here.` });
+    }
     for (const u of new Set([...Object.keys(base.members), ...p.members.keys()])) {
       const a = people.usable(u);
-      if (!a || a.id === m.ownerId) continue;
+      if (!a || a.id === next.ownerId) continue;
       const was = base.members[u], is = p.members.get(u);
       const here: ShareRole | undefined = list.includes(a.email) ? roles[a.email] ?? 'edit' : undefined;
       if (was === is) continue;
@@ -417,11 +436,38 @@ export class Mover {
       if (is) { list.push(a.email); if (is !== 'edit') roles[a.email] = is; }
     }
     for (const i of p.invites) if (!s.invites[i.email] && i.role !== 'edit' && !list.includes(i.email)) roles[i.email] = i.role;
+    share.links = this.mergeLinks(share.links ?? [], p, people, s);
     share.collaborators = list;
     if (Object.keys(roles).length) share.roles = roles; else delete share.roles;
-    s.base = { ...base, name: p.name, engine: p.engine, rootFile: p.rootFile, members: Object.fromEntries(p.members) };
+    s.base = { ...base, owner: p.owner, name: p.name, engine: p.engine, rootFile: p.rootFile, members: Object.fromEntries(p.members) };
     s.counts.people = list.length;
     return next;
+  }
+
+  /** New links and who came in by them; a link turned off in Overleaf ends here too. */
+  private mergeLinks(links: ShareLink[], p: Project, people: People, s: ProjectState): ShareLink[] {
+    const out = [...links];
+    const before = s.links;
+    s.links = [];
+    for (const l of p.links) {
+      const inside = l.members.filter((u) => people.usable(u)!.id !== undefined);
+      const was = before.find((x) => x.old === l.old && x.role === l.role);
+      if (!was) { out.push(this.link(l, inside, p, people, s)); continue; }
+      s.links.push({ ...was, members: inside });
+      const at = out.findIndex((x) => x.id === was.id);
+      if (at < 0) continue;
+      const fresh = inside.filter((u) => !was.members.includes(u)).map((u) => this.member(u, p, people));
+      const left = new Set(was.members.filter((u) => !inside.includes(u)).map((u) => people.usable(u)?.id));
+      const members = [...(out[at].members ?? []).filter((x) => !left.has(x.id)), ...fresh.filter((x) => !out[at].members?.some((y) => y.id === x.id))].slice(0, MAX_LINK_MEMBERS);
+      const { members: _m, ...rest } = out[at];
+      out[at] = { ...rest, ...(members.length ? { members } : {}) };
+    }
+    for (const was of before) {
+      if (s.links.some((x) => x.id === was.id)) continue;
+      const at = out.findIndex((x) => x.id === was.id);
+      if (at >= 0 && !out[at].revokedAt) out[at] = { ...out[at], revokedAt: new Date().toISOString() };
+    }
+    return out;
   }
 
   /** New threads and new replies. A thread deleted here stays deleted, one answered or resolved here keeps that. */

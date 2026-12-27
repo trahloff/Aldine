@@ -59,6 +59,11 @@ function progress(c: Context, total: number) {
   };
 }
 
+/** Overleaf keeps the last edits in memory until it is stopped; the dump then lacks their history. */
+function unfinished(lines: Line[]): string[] {
+  const n = lines.filter((l) => l.result.state && l.result.outcome !== 'unchanged' && l.result.state.history.extra > 0 && l.result.state.counts.files > 0).length;
+  return n ? [`In ${n} projects the history does not end in the current files. The files are complete. If Overleaf was running while the dump was made, stop it and make the dump again: it writes the last versions when it stops.`] : [];
+}
 const errorText = (err: unknown) => (err as Error).message || String(err);
 const ownerOf = (c: Context, people: People, id: string) => { const u = String(c.source.project(id).owner_ref ?? ''); return people.accounts.get(u)?.overleaf.email ?? people.person(u).name; };
 
@@ -93,7 +98,7 @@ export async function plan(c: Context, kind: DatastoreKind, metaRoot: string | n
       moved++;
       line.result.state = {
         overleafId: id, id: '', name: p.name, stage: 'done', fingerprint: '', head: '', branch: 'main', historyId: p.historyId, version: history.version, history,
-        base: { name: p.name, rootFile: p.rootFile, engine: p.engine, members: {}, tags: {}, archivedBy: [] }, threads: {}, labels: [], invites: {}, links: [],
+        base: { owner: p.owner, name: p.name, rootFile: p.rootFile, engine: p.engine, members: {}, tags: {}, archivedBy: [] }, threads: {}, labels: [], invites: {}, links: [],
         counts: { ...review.counts, files: sink.files.size, bytes: now, people: p.members.size }, notes: p.notes, kept: p.kept.length + review.kept.length, seconds: took, at: '',
       };
       if (k % every === 0) {
@@ -124,6 +129,7 @@ export async function plan(c: Context, kind: DatastoreKind, metaRoot: string | n
     `${accounts.filter((a) => a.state === 'new').length} accounts would be made, ${accounts.filter((a) => a.state === 'existing').length} are here already, ${accounts.filter((a) => a.state === 'unusable').length} cannot be used.`,
     `${sum((l) => l.result.state!.counts.files)} files, ${sum((l) => l.result.state!.history.version)} versions as ${sum((l) => l.result.state!.history.commits + l.result.state!.history.extra)} commits, ${sum((l) => l.result.state!.history.labels)} version labels, ${sum((l) => l.result.state!.counts.comments)} comments, ${sum((l) => l.result.state!.counts.insertions + l.result.state!.counts.deletions)} tracked changes.`,
     `It would take about ${c.duration(seconds)} and ${c.size(bytes)} of disk, judged by ${sampled} projects that were written to a temporary folder and removed.`,
+    ...unfinished(lines),
     ...(process.env.AUTH_ENABLED ? [] : ['This Aldine runs without accounts. Set AUTH_ENABLED=1 before the move.']),
   ];
   const report: Report = { title: 'Overleaf to Aldine: dry run', at: new Date().toISOString(), dry: true, source: c.source, people, signIn: c.signIn, lines, seconds: c.ago(c.began), summary };
@@ -201,6 +207,7 @@ export async function move(c: Context, onlyCompare: boolean): Promise<number> {
     ...(onlyCompare ? [] : [`${made} accounts made.`]),
     differ.length ? `${differ.length} projects differ between both sides.` : 'Both sides agree in everything that was compared.',
     ...(work.length ? [`${c.duration(c.ago(c.began))} in all, ${(work.reduce((t, l) => t + l.result.state!.seconds, 0) / work.length).toFixed(2)} seconds for a project on average.`] : []),
+    ...unfinished(lines),
     ...(over.length ? [`Over the storage limit already, so they cannot upload: ${over.join(', ')}.`] : []),
   ];
   const dir = path.join(root, 'reports', stamp());

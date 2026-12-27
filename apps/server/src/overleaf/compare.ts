@@ -5,7 +5,7 @@ import { db } from '../db/index.js';
 import { linksOf, rolesOf } from '../sharelinks.js';
 import { safeJoin } from '../util.js';
 import { filesAt, git } from './gitwrite.js';
-import type { ProjectState } from './move.js';
+import { LINK_LABEL, type ProjectState } from './move.js';
 import type { People } from './people.js';
 import { readProject } from './project.js';
 import { blobHash, type OverleafSource } from './source.js';
@@ -71,7 +71,7 @@ export async function compareProject(source: OverleafSource, people: People, s: 
   for (const e of list) access.differ.push(`${e}: only here`);
 
   const links = row('Share links', p.links.length);
-  const here = linksOf(meta).filter((l) => l.label === 'From Overleaf');
+  const here = linksOf(meta).filter((l) => l.label === LINK_LABEL && !l.revokedAt);
   for (const l of p.links) {
     const at = here.findIndex((x) => x.role === l.role && l.members.every((u) => x.members?.some((m) => m.id === people.usable(u)?.id) || people.usable(u)?.id === meta.ownerId));
     if (at < 0) links.differ.push(`the link to ${l.role}`);

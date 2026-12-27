@@ -252,7 +252,8 @@ export async function writeHistory(source: OverleafSource, p: Project, people: P
   const last = { author: AUTHORLESS, at: time(p.updatedAt) ?? time(p.createdAt) ?? 0, message: `${FINAL_SUBJECT}\n`, tree: p.files };
   if (await sink.commit(last, !sink.commits && !opts.continues)) {
     counts.extra = 1;
-    if (counts.commits) p.notes.push({ kind: 'info', text: 'The newest version of Overleaf\'s history and its current files differ a little. One more version, by “Overleaf”, holds the current files.' });
+    if (counts.commits) p.notes.push({ kind: 'info', text: 'Overleaf\'s history does not end in the current files. One more version, by “Overleaf”, holds them.' });
+    else if (!opts.continues && p.files.size) p.notes.push({ kind: 'missing', text: 'Overleaf\'s history of this project is empty. It begins here with its current files.' });
   }
   for (const l of result ? result.labels : opts.labels) await label(l, false);
   return counts;

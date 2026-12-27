@@ -227,8 +227,13 @@ for (const kind of ['sqlite', 'json', ...(pgUrl ? ['postgres'] : [])]) {
   ask(env, `await db().deleteMeta('${half.id}');`);
   fs.writeFileSync(file, JSON.stringify({ ...half, stage: 'files' }));
   fs.rmSync(path.join(evil, 'main.tex'));
+  const known = JSON.parse(fs.readFileSync(path.join(root, 'people.json'), 'utf8'));
+  fs.writeFileSync(path.join(root, 'people.json'), JSON.stringify({ ...known, [w.ada]: `+${ada.id}` }));
+  const dan = byEmail('dan@example.org');
+  ask(env, `await db().deleteUser('${dan.id}');`);
   const third = run(env, 'move', '--from', exp, ...stopped);
   check(/1 projects moved/.test(third.out) && fs.existsSync(path.join(evil, 'main.tex')), `${kind}: what was half done is done again: ${third.out}${third.err}`);
+  check(!ask(env, `return db().findUserByEmail('dan@example.org');`), `${kind}: an account deleted here is not made again`);
 
   // ---- new work in Overleaf, none here ----
   const later = `${text}\nMore.`;
@@ -255,13 +260,21 @@ for (const kind of ['sqlite', 'json', ...(pgUrl ? ['postgres'] : [])]) {
   ask(env, `await db().updateComments('${s.id}', (l) => l.filter((c) => c.id !== '${open.id}'));`);
   edit(8, `${later} Again.`, '2023-08-01T10:00:00.000Z');
   doc.lines = `${later} Again.`.split('\n');
+  w.paper.project.publicAccesLevel = 'private';
+  w.paper.project.owner_ref = oid(w.ben);
+  w.paper.project.collaberator_refs = [oid(w.ada)];
+  w.o.db.projectInvites = [];
   w.o.dump();
   const fifth = run(env, 'move', '--from', exp, ...stopped);
   eq([git(dir, 'rev-parse', 'main').trim(), fs.readFileSync(path.join(dir, 'main.tex'), 'utf8')], [mine, 'Written in Aldine.'], `${kind}: work done here stays: ${fifth.err}`);
   const branch = git(dir, 'branch', '--format=%(refname:short)').trim().split('\n').find((b) => b.startsWith('overleaf-'));
   eq(git(dir, 'show', `${branch}:main.tex`), `${later} Again.`, `${kind}: Overleaf's newer version is on a branch`);
   check(fifth.out.includes(branch), `${kind}: and the report says so`);
-  check(!all().comments.some((c) => c.id === open.id), `${kind}: a comment deleted here stays deleted`);
+  now = all();
+  check(now.meta.share.links.every((l) => l.revokedAt), `${kind}: link sharing turned off in Overleaf ends here`);
+  eq([now.meta.ownerId, now.meta.share.collaborators.includes('ada@example.org'), now.meta.share.collaborators.includes('ben@example.org')], ['ben-here', true, false], `${kind}: a new owner in Overleaf`);
+  eq(now.invites.filter((i) => i.status === 'pending'), [], `${kind}: an invitation taken back`);
+  check(!now.comments.some((c) => c.id === open.id), `${kind}: a comment deleted here stays deleted`);
 
   // ---- a new account's first sign-in ----
   const reset = ask(env, `

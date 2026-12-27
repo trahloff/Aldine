@@ -39,10 +39,13 @@ export class People {
       if (u.deleted) continue;
       const name = u.name || u.email.split('@')[0] || 'Unnamed';
       const make = (state: Account['state'], more: Partial<Account> = {}) => { this.accounts.set(u.id, { overleaf: u, state, email: u.email, name, ...more }); };
-      const here = byId.get(this.known[u.id] ?? '') ?? byEmail.get(u.email);
+      const before = this.known[u.id] ?? '';
+      const here = byId.get(before.replace(/^\+/, '')) ?? byEmail.get(u.email);
+      const ours = !!here && before.replace(/^\+/, '') === here.id;
       if (!isEmailAddress(u.email)) make('unusable', { note: 'The address in Overleaf is not a complete email address.' });
-      else if (here?.pending && this.known[u.id] !== here.id) make('unusable', { note: 'Somebody made an account here with this address and never confirmed it. Confirm or delete that account, then run the move again.' });
+      else if (here?.pending && !ours) make('unusable', { note: 'Somebody made an account here with this address and never confirmed it. Confirm or delete that account, then run the move again.' });
       else if (here) make('existing', { id: here.id, name: here.name, email: here.email ?? u.email, ...(here.commitEmail ? { commitEmail: here.commitEmail } : {}), ...(here.disabled ? { note: 'The account here is disabled.' } : {}) });
+      else if (before && !before.startsWith('+')) make('unusable', { note: 'The account was deleted here since the last run.' });
       else if (taken.has(u.email)) make('unusable', { note: 'Two accounts in Overleaf have this address.' });
       else { taken.add(u.email); make('new'); }
     }
