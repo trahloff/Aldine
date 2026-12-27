@@ -30,6 +30,12 @@ git repos (worktree per branch), sandboxed TeX Live compiler service, React 19
   `--project-directory .`), overlays, nginx sample, AWS (Terraform) + Hetzner
   stacks, the MCP Registry manifest
 
+## Large projects
+
+`docs/plans/large-projects/README.md` lists work bigger than a feature with its
+status and issue. Read the file of a project before you touch it: it holds what
+was measured and what did not work. Add yours before you stop.
+
 ## Commands
 
 ```bash
