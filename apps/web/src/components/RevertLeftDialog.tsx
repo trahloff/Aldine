@@ -25,7 +25,7 @@ export default function RevertLeftDialog({ left, onJump, onUndo, onClose }: { le
         })}
       </ul>
       <div className="modal__row">
-        {onUndo && <button className="btn" onClick={onUndo} data-testid="revert-left-undo">Undo</button>}
+        {onUndo && <button className="btn" onClick={onUndo} data-testid="revert-left-undo">Undo the revert</button>}
         <button className="btn btn--primary" onClick={onClose} data-testid="revert-left-close">Close</button>
       </div>
     </Modal>

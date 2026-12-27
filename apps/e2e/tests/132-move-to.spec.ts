@@ -120,7 +120,6 @@ test.describe('on a phone', () => {
       const row = page.locator('.move__row', { hasText: 'figures' });
       expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await row.tap();
-      await page.screenshot({ path: test.info().outputPath('move-phone.png') });
       await page.getByTestId('move-confirm').tap();
       await expect(page.getByTestId('move-dialog')).toHaveCount(0);
       await expect.poll(() => listing(request, id)).toContain('figures/intro.tex');

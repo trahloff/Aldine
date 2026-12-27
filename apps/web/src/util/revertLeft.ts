@@ -8,8 +8,8 @@ const places = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'place' 
 /** `did`: what happened to the rest ("The assistant’s edits are reverted"); without it nothing was changed and `failed` says what could not be done. */
 export function revertLeft(list: LeftPlace[], say: { did?: string; failed: string }): RevertLeft {
   return say.did
-    ? { title: `${say.did}, except in ${places(list.length)}`, body: 'Later edits are on the same words there, so these places stay as they are. Everything else was taken back.', places: list }
-    : { title: say.failed, body: 'Later edits are on the same words, so nothing was changed. You can still edit these places by hand.', places: list };
+    ? { title: `${say.did}, except in ${places(list.length)}`, body: 'Someone edited these words since, or words that belong with them, so they stay as they are. Everything else was taken back. Choose a place to open it.', places: list }
+    : { title: say.failed, body: 'Someone edited these words since, or words that belong with them, so nothing was changed. Choose a place to edit it by hand.', places: list };
 }
 
 /** The places a refused revert named, if it did. */
