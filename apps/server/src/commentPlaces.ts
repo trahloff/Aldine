@@ -1,7 +1,7 @@
 import type { Applied, Comment } from './db/types.js';
 import { anchorAt, commentText, type CommentText } from './collab.js';
 import { CONTEXT, type Anchor, type CharId, type Place } from './anchors.js';
-import { MAX_COMMENT_TEXT, MAX_QUOTE, capped } from './comments.js';
+import { MAX_COMMENT_TEXT, MAX_QUOTE, capped, isText } from './comments.js';
 
 /** Where a listed comment's text is now (`line` counts from 1), or why no place can be named; neither for one that is on no passage or was not searched for. */
 export type Placed = Comment & ({ at: { from: number; to: number; line: number }; guess?: true; changed?: true } | { lost: 'gone' | 'unclear' } | { at?: undefined; lost?: undefined });
@@ -51,9 +51,23 @@ export const placeOf = (c: Comment, file: CommentText | null): Place => {
 export const shownAt = (c: Comment, file: CommentText | null): Place | null =>
   (c.resolved && file ? file.glance(c.anchor) : placeOf(c, file));
 
+/** A thread attached to other words that were since changed into the ones it was made on: it is on those again. */
+export function onItsWords(c: Comment, file: CommentText | null): Comment {
+  if (c.madeOn === undefined || c.resolved || !file) return c;
+  const at = file.place(c.anchor);
+  if ('lost' in at || !at.changed) return c;
+  const quote = file.text.slice(at.from, at.to);
+  if (!isText(quote, c.madeOn, c.madeOnHash)) return c;
+  const { madeOn: _, madeOnHash: __, ...rest } = c;
+  // not the hash of the file's text: it vouches for the old offsets
+  const { textHash: ___, quoteHash: ____, ...anchor } = c.anchor;
+  return { ...rest, anchor: capped({ ...anchor, from: at.from, to: at.to, quote }) };
+}
+
 /** `list` with the place of each comment, by the one rule (anchors.ts). */
 export const withPlaces = (projectId: string, list: Comment[]): Promise<Placed[]> =>
-  eachInFile(projectId, list, (c, file, line): Placed => {
+  eachInFile(projectId, list, (stored, file, line): Placed => {
+    const c = onItsWords(stored, file);
     if (c.decision?.project) return c; // on no passage, so none is lost
     const at = shownAt(c, file);
     if (!at) return c;
@@ -131,8 +145,16 @@ export function anchorFrom(projectId: string, branch: string, file: string, sent
   throw Object.assign(new Error('The selected text is not in the file as it is now. Select it again, then add the comment.'), { statusCode: 409 });
 }
 
+const letterAt = (s: string | undefined, end: 'first' | 'last') => (end === 'first' ? /^[\p{L}\p{N}]/u : /[\p{L}\p{N}]$/u).exec(s ?? '')?.[0];
+/** Whether a letter or digit now touches text[from, to), what a suggestion put in, that did not then: taking the text out would leave half a word. */
+export function touched(text: string, { from, to }: { from: number; to: number }, { anchor, gap }: Pick<Applied, 'anchor' | 'gap'>): boolean {
+  const before = (anchor.before ?? '') + anchor.quote.slice(0, gap ?? 0), after = (gap === undefined ? '' : anchor.quote.slice(gap)) + (anchor.after ?? '');
+  const left = letterAt(text.slice(Math.max(0, from - 2), from), 'last'), right = letterAt(text.slice(to, to + 2), 'first');
+  return (!!left && left !== letterAt(before, 'last')) || (!!right && right !== letterAt(after, 'first'));
+}
+
 /** What finds `text`, just put in at `from` in place of `was`, for taking it back out; null when nothing would. */
-export function appliedAt(projectId: string, branch: string, file: string, from: number, text: string, was: string): Omit<Applied, 'token'> | null {
+export function appliedAt(projectId: string, branch: string, file: string, from: number, text: string, was: string): Omit<Applied, 'token' | 'by'> | null {
   if (was.length > MAX_COMMENT_TEXT) return null;
   if (text) {
     const anchor = anchorAt(projectId, branch, file, from, from + text.length);

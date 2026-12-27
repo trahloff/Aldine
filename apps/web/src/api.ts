@@ -724,6 +724,9 @@ export interface SubmissionExport extends SubmissionJob {
   flat?: { made: boolean; renamed: Array<{ from: string; to: string }>; reason?: string; places?: Array<SourcePlace & { path: string }>; mentions?: Array<SourcePlace & { path: string }> };
 }
 
+/** Undo waits for the answer to an Accept no longer than this. */
+const ACCEPT_WAIT_MS = 15_000;
+
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
@@ -1198,9 +1201,9 @@ export const api = {
   resolveComment: (id: string, cid: string, resolved: boolean) =>
     req<Comment>(`/api/projects/${id}/comments/${cid}/resolve`, { method: 'POST', body: JSON.stringify({ resolved }) }),
   acceptSuggestion: (id: string, cid: string, branch: string) =>
-    req<{ ok: boolean; /** Takes it back (undoAccept); null when nothing can. */ undo?: string | null }>(`/api/projects/${id}/comments/${cid}/accept`, { method: 'POST', body: JSON.stringify({ branch }) }),
+    req<{ ok: boolean; /** Takes it back (undoAccept); null when nothing can. */ undo?: string | null }>(`/api/projects/${id}/comments/${cid}/accept`, { method: 'POST', signal: AbortSignal.timeout(ACCEPT_WAIT_MS), body: JSON.stringify({ branch }) }),
   undoAccept: (id: string, cid: string, token: string) =>
-    req<{ ok: boolean }>(`/api/projects/${id}/comments/${cid}/accept/undo`, { method: 'POST', body: JSON.stringify({ token }) }),
+    req<{ ok: boolean }>(`/api/projects/${id}/comments/${cid}/accept/undo`, { method: 'POST', signal: AbortSignal.timeout(ACCEPT_WAIT_MS), body: JSON.stringify({ token }) }),
   /** Puts a comment that lost its text on other words. */
   attachComment: (id: string, cid: string, to: { file: string; anchor: Anchor }) =>
     req<Comment>(`/api/projects/${id}/comments/${cid}/attach`, { method: 'POST', body: JSON.stringify(to) }),

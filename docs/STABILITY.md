@@ -113,7 +113,7 @@ two paths stay as they are within 1.x.
   `start`, `end` and others in `anchor`). Earlier releases ignore these.
   A comment without them is placed only while its text occurs once in the
   file, and its suggestion is applied only while that is where it was made.
-  A comment attached to other words stores the first ones in `madeOn`, and an
+  A comment attached to other words stores the first ones in `madeOn` (with `madeOnHash` when long), and an
   accepted suggestion stores what takes it back in `applied`. An earlier
   release ignores both, and would apply a suggestion attached to other words
   to those.

@@ -40,7 +40,7 @@ const mark = (page: Page, id: string) => page.locator(`.cm-content [data-comment
 const marked = (page: Page, id: string) => expect.poll(async () => (await mark(page, id).allTextContents()).join(''));
 const toast = (page: Page, hasText: string | RegExp) => page.locator('.toast').filter({ hasText });
 const lines = (page: Page) => expect.poll(async () => (await page.locator('.cm-line').allTextContents()).join('\n'));
-const UNDO = 'ControlOrMeta+z', REDO = 'ControlOrMeta+Shift+z';
+const UNDO = 'ControlOrMeta+z', REDO = 'ControlOrMeta+Shift+Z';
 /** The caret to the end of the first line, and `word` typed there. */
 async function typeFirst(page: Page, word: string) {
   await page.locator('.cm-line').first().click();
@@ -115,6 +115,123 @@ test.describe('comments on text that changes', () => {
   });
 });
 
+test('a suggestion attached to other words is a plain comment there, with nothing to accept', async ({ page, request }) => {
+  const id = await createProject(request, 'Follow attach suggestion');
+  try {
+    await write(request, id, TEXT);
+    const cid = await comment(request, id, S, 'Most wells are deep.');
+    await openProject(page, id);
+    await openSidebarTab(page, 'review');
+    await expect(page.locator('.cm-content .cm-comment-range--suggestion')).not.toHaveCount(0);
+    await write(request, id, TEXT.replace(`${S}\n`, ''));
+    await expect(page.getByTestId(`lost-${cid}`)).toBeVisible();
+    await select(page, 'later', 'paragraph');
+    await page.getByTestId(`attach-${cid}`).click();
+    await marked(page, cid).toBe('paragraph');
+    await expect(page.locator('.cm-content .cm-comment-range--suggestion')).toHaveCount(0);
+    await expect(page.locator('.cm-content')).not.toContainText('Most wells');
+    await expect(page.getByTestId(`made-on-${cid}`)).toContainText('is not applied to these words');
+    await expect(page.getByTestId(`accept-${cid}`)).toHaveCount(0);
+    await mark(page, cid).first().click();
+    await expect(page.getByTestId('comment-tip')).toBeVisible();
+    await expect(page.getByTestId('vis-suggest-accept')).toHaveCount(0);
+  } finally {
+    await cleanup(request, id);
+  }
+});
+
+/** Lets the server do its work and holds its answer back until `release`. */
+async function holdAnswer(page: Page, url: RegExp) {
+  let release!: () => void;
+  const gate = new Promise<void>((r) => { release = r; });
+  let asked = 0;
+  await page.route(url, async (route) => { asked++; const response = await route.fetch(); await gate; await route.fulfill({ response }); });
+  return { release, asked: () => expect.poll(() => asked) };
+}
+
+test.describe('undo pressed while the server has not answered', () => {
+  test('Accept: words typed after the press stay, and the page says it was not undone', async ({ page, request }) => {
+    const id = await createProject(request, 'Undo late accept');
+    try {
+      await write(request, id, TEXT);
+      const cid = await comment(request, id, 'north', 'east');
+      await openProject(page, id);
+      await openSidebarTab(page, 'review');
+      await marked(page, cid).toBe('north');
+      const held = await holdAnswer(page, /\/accept$/);
+      await page.getByTestId(`accept-${cid}`).click();
+      await lines(page).toContain('in the east');
+      await page.locator('.cm-line').first().click();
+      await page.keyboard.press('End');
+      await page.keyboard.press(UNDO);
+      await page.keyboard.type(' Typed meanwhile');
+      held.release();
+      await expect(toast(page, 'It was not undone, because you typed after that.')).toBeVisible();
+      const all = TEXT.replace('north', 'east').replace('line.', 'line. Typed meanwhile');
+      await lines(page).toBe(all);
+      await expect.poll(() => read(request, id)).toBe(all);
+      await page.keyboard.press(UNDO);
+      await lines(page).toBe(TEXT.replace('north', 'east'));
+      await page.keyboard.press(UNDO);
+      await lines(page).toBe(TEXT);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('undo pressed twice: the second press does nothing later, whatever is typed', async ({ page, request }) => {
+    const id = await createProject(request, 'Undo late undo');
+    try {
+      await write(request, id, TEXT);
+      const cid = await comment(request, id, 'north', 'east');
+      await openProject(page, id);
+      await openSidebarTab(page, 'review');
+      await marked(page, cid).toBe('north');
+      await typeFirst(page, ' Mine');
+      await page.getByTestId(`accept-${cid}`).click();
+      await expect(page.getByTestId('accept-undo')).toBeVisible();
+      const held = await holdAnswer(page, /\/accept\/undo$/);
+      await page.locator('.cm-line').first().click();
+      await page.keyboard.press('End');
+      await page.keyboard.press(UNDO);
+      await held.asked().toBe(1);
+      await page.keyboard.press(UNDO);
+      await expect(toast(page, 'still busy with the suggestion')).toBeVisible();
+      await page.keyboard.type(' Typed meanwhile');
+      held.release();
+      await expect(toast(page, 'Suggestion undone. It is open again.')).toBeVisible();
+      const all = TEXT.replace('line.', 'line. Mine Typed meanwhile');
+      await lines(page).toBe(all);
+      await expect.poll(() => read(request, id)).toBe(all);
+      await held.asked().toBe(1);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('no answer ever: undo is the person’s own again after a while', async ({ page, request }) => {
+    const id = await createProject(request, 'Undo no answer');
+    try {
+      await write(request, id, TEXT);
+      const cid = await comment(request, id, 'north', 'east');
+      await openProject(page, id);
+      await openSidebarTab(page, 'review');
+      await marked(page, cid).toBe('north');
+      await typeFirst(page, ' Mine');
+      await page.route(/\/accept$/, () => {});
+      await page.getByTestId(`accept-${cid}`).click();
+      await page.locator('.cm-line').first().click();
+      await page.keyboard.press(UNDO);
+      await expect(toast(page, 'Could not reach the server')).toBeVisible({ timeout: 30_000 });
+      await lines(page).toBe(TEXT.replace('line.', 'line. Mine'));
+      await page.keyboard.press(UNDO);
+      await lines(page).toBe(TEXT);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+});
+
 test.describe('undo after Accept', () => {
   for (const click of [true, false]) test(`the undo key takes back the suggestion, then the typing before it${click ? '' : ', without a click into the text'}`, async ({ page, request }) => {
     const id = await createProject(request, 'Undo accept');
@@ -142,6 +259,14 @@ test.describe('undo after Accept', () => {
       await lines(page).toBe(accepted);
       await page.keyboard.press(UNDO);
       await lines(page).toBe(TEXT.replace('line.', 'line. Mine'));
+      // the other key for redo; outside the text also what Caps Lock makes of the keys
+      const more = [...(process.platform === 'darwin' ? [] : [['Control+y', UNDO]]), ...(click ? [] : [['ControlOrMeta+Shift+z', 'ControlOrMeta+Z']])];
+      for (const [redo, undo] of more) {
+        await page.keyboard.press(redo);
+        await lines(page).toBe(accepted);
+        await page.keyboard.press(undo);
+        await lines(page).toBe(TEXT.replace('line.', 'line. Mine'));
+      }
       if (!click) await page.locator('.cm-line').last().click();
       await page.keyboard.press(UNDO);
       await lines(page).toBe(TEXT);

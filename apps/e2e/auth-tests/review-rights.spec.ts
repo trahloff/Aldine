@@ -22,7 +22,7 @@ async function signUp(browser: Browser, name: string) {
 }
 type Person = Awaited<ReturnType<typeof signUp>>;
 
-async function shared(owner: Person, name: string, others: [Person, 'review' | 'view'][]) {
+async function shared(owner: Person, name: string, others: [Person, 'edit' | 'review' | 'view'][]) {
   const { id } = await (await owner.api.post('/api/projects', { data: { name, files: { 'main.tex': TEXT } } })).json();
   for (const [person, role] of others) {
     expect((await owner.api.post(`/api/projects/${id}/invitations`, { data: { to: person.email, role } })).ok()).toBeTruthy();
@@ -283,5 +283,58 @@ test('closing a decision without deciding sends the reply in its box first', asy
   } finally {
     await ada.api.delete(`/api/projects/${id}?permanent=1`);
     await ada.page.context().close();
+  }
+});
+
+test('an accepted suggestion is undone by who accepted it, and a reviewer attaches a comment that lost its text', async ({ browser }) => {
+  const [ada, bea, cy, dan] = [await signUp(browser, 'Ada'), await signUp(browser, 'Bea'), await signUp(browser, 'Cy'), await signUp(browser, 'Dan')];
+  const id = await shared(ada, 'Undo rights', [[bea, 'review'], [cy, 'view'], [dan, 'edit']]);
+  const suggestion = await comment(bea, id, 'unpopular', { body: 'Softer', suggestion: 'contested' });
+  const lost = await comment(ada, id, 'with everyone', { body: 'Really?' });
+  try {
+    await open(ada, id);
+    await openSidebarTab(ada.page, 'review');
+    const answer = ada.page.waitForResponse(/\/accept$/);
+    await ada.page.getByTestId(`accept-${suggestion}`).click();
+    const { undo } = await (await answer).json();
+    await expect(ada.page.getByTestId('accept-undo')).toBeVisible();
+
+    const reply = await dan.api.post(`/api/projects/${id}/comments/${suggestion}/reply`, { data: { body: 'Fine' } });
+    expect([reply.ok(), (await reply.text()).includes(undo)]).toEqual([true, false]);
+    const theirs = await dan.api.post(`/api/projects/${id}/comments/${suggestion}/accept/undo`, { data: { token: undo } });
+    expect([theirs.status(), (await theirs.json()).reason]).toEqual([403, 'not-yours']);
+    await expect(ada.page.locator('.cm-content')).toContainText('was contested with');
+
+    await ada.page.locator('.cm-line').last().click();
+    await ada.page.keyboard.press('ControlOrMeta+z');
+    await expect(ada.page.locator('.cm-content')).toContainText('was unpopular with');
+    await expect(ada.page.getByTestId(`accept-${suggestion}`)).toBeVisible();
+
+    expect((await ada.api.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: TEXT.replace(' with everyone', '') } })).ok()).toBeTruthy();
+    await open(cy, id);
+    await openSidebarTab(cy.page, 'review');
+    await expect(cy.page.getByTestId(`lost-${lost}`)).toBeVisible();
+    await expect(cy.page.getByTestId(`attach-${lost}`)).toHaveCount(0);
+    await open(bea, id);
+    await openSidebarTab(bea.page, 'review');
+    const word = await bea.page.locator('.cm-line', { hasText: 'unpopular' }).evaluate((el) => {
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        const i = n.textContent!.indexOf('method');
+        if (i === -1) continue;
+        const r = document.createRange();
+        r.setStart(n, i); r.setEnd(n, i + 6);
+        const b = r.getBoundingClientRect();
+        return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+      }
+      return null;
+    });
+    await bea.page.mouse.dblclick(word!.x, word!.y);
+    await bea.page.getByTestId(`attach-${lost}`).click();
+    await expect(bea.page.getByTestId(`made-on-${lost}`)).toHaveText('First made on “with everyone”.');
+    await expect(bea.page.locator(`.cm-content [data-comment-id="${lost}"]`)).toHaveText('method');
+  } finally {
+    await ada.api.delete(`/api/projects/${id}?permanent=1`);
+    for (const p of [ada, bea, cy, dan]) await p.page.context().close();
   }
 });

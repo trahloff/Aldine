@@ -54,7 +54,7 @@ import { detectEngine, decodeText } from './detect.js';
 import { multipartBoundary, parseMultipart } from './multipart.js';
 import { aiAutoFix, aiConfigured, aiModel, diagnose } from './ai.js';
 import * as comments from './comments.js';
-import { ALREADY_RESOLVED, MADE_FOR_OTHER_WORDS, anchorFrom, appliedAt, isCertain, notApplied, placeOf, shownAt, whyNot, withPlaces } from './commentPlaces.js';
+import { ALREADY_RESOLVED, MADE_FOR_OTHER_WORDS, anchorFrom, appliedAt, isCertain, notApplied, onItsWords, placeOf, shownAt, touched, whyNot, withPlaces } from './commentPlaces.js';
 import { excerpt } from './excerpt.js';
 import { askDecision, byBlocking, decide, DecisionError, isOpen as isOpenDecision, keepDecisions, readDecision, type Choice } from './decisions.js';
 import { attesterOf } from './attestation-read.js';
@@ -3973,8 +3973,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const list = await comments.threadsOn(req.params.id, branch);
     // the places are read from the branch's files, which a branch not opened since a restore has yet to get
     for (const b of new Set(list.map((c) => c.branch))) await gitops.ensureWorktree(req.params.id, b).catch(() => {});
-    // what takes a suggestion back is for who accepted it, and as long as the thread itself
-    const placed = (await withPlaces(req.params.id, list)).map(({ applied: _, ...c }) => c);
+    const placed = await withPlaces(req.params.id, list);
     if (!auth.AUTH_ENABLED || !placed.some((c) => isOpenDecision(c) && c.assignee)) return placed;
     const meta = await store.readMeta(req.params.id);
     return Promise.all(placed.map(async (c) => (isOpenDecision(c) && c.assignee && !(await canDecide(meta, c.assignee.id)) ? { ...c, assigneeCannotDecide: true } : c)));
@@ -4201,17 +4200,19 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (c.suggestion === undefined) return reply.code(400).send({ error: 'This comment has no suggestion to apply' });
       if (c.resolved) return reply.code(409).send({ error: ALREADY_RESOLVED, reason: 'resolved' });
       if (!namesEntry(c.file) || isHiddenPath(c.file)) return reply.code(403).send({ error: 'forbidden path' });
-      const look = (anchor = c.anchor) => {
+      const look = (stored = c) => {
         const now = commentText(req.params.id, branch, c.file);
-        return { now, at: now?.place(anchor) ?? { lost: 'gone' as const } };
+        const { anchor, madeOn } = onItsWords(stored, now);
+        return { now, at: now?.place(anchor) ?? { lost: 'gone' as const }, other: madeOn !== undefined };
       };
       const first = look();
       if (!first.now) return reply.code(404).send({ error: 'File not found' });
       let kept: ReturnType<typeof appliedAt> = null;
-      const lost = !isCertain(first.at) ? first.at : await comments.resolvedByApplying(req.params.id, c.id, (applied, thread) => betweenRewrites(req.params.id, () => {
+      const lost = first.other ? new comments.NothingToAcceptError('other-words') : !isCertain(first.at) ? first.at : await comments.resolvedByApplying(req.params.id, c.id, (applied, thread) => betweenRewrites(req.params.id, () => {
         flushBranchDocs(req.params.id, branch);
         const suggestion = thread.suggestion!.replace(/\r\n?/g, '\n');
-        const { now, at } = look(thread.anchor); // the text may have changed while the thread was saved
+        const { now, at, other } = look({ ...thread, resolved: false }); // the text may have changed while the thread was saved
+        if (other) throw new comments.NothingToAcceptError('other-words');
         if (!now || !isCertain(at)) return at;
         replacePassage(req, branch, c.file, now, at, suggestion, applied);
         try { kept = appliedAt(req.params.id, branch, c.file, at.from, suggestion, now.text.slice(at.from, at.to)); } catch (err) { req.log.warn({ err }, 'an accepted suggestion cannot be undone'); }
@@ -4226,7 +4227,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (lost) return reply.code(409).send({ error: `${notApplied(lost)} Make the change by hand, then resolve the comment.`, reason: whyNot(lost) });
       passageReplaced(req, branch, c.file);
       // the suggestion is applied: without this there is only no undo
-      const undo = kept && await comments.keepApplied(req.params.id, c.id, kept).catch((err) => { req.log.warn({ err }, 'an accepted suggestion cannot be undone'); return null; });
+      const undo = kept && await comments.keepApplied(req.params.id, c.id, kept, reqUser(req)?.id).catch((err) => { req.log.warn({ err }, 'an accepted suggestion cannot be undone'); return null; });
       return { ok: true, undo };
     }));
 
@@ -4241,7 +4242,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       let where: { branch: string; file: string } | null = null;
       let refused;
       try {
-        refused = await comments.reopenedByTakingBack(req.params.id, req.params.cid, token, ({ anchor, gap, was }, thread, restored) => betweenRewrites(req.params.id, () => {
+        refused = await comments.reopenedByTakingBack(req.params.id, req.params.cid, token, reqUser(req)?.id, ({ anchor, gap, was }, thread, restored) => betweenRewrites(req.params.id, () => {
           const { branch, file } = thread;
           flushBranchDocs(req.params.id, branch);
           const now = commentText(req.params.id, branch, file);
@@ -4249,13 +4250,16 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
           const at = now.place(anchor);
           if (!isCertain(at)) return 'changed' as const;
           const spot = gap === undefined ? at : { from: at.from + gap, to: at.from + gap };
+          if (touched(now.text, spot, { anchor, gap })) return 'changed' as const;
           replacePassage(req, branch, file, now, spot, was, () => restored(null));
           try { restored(anchorsAt(req.params.id, branch, file, [{ from: spot.from, to: spot.from + was.length }])[0]); } catch (err) { req.log.warn({ err }, 'a suggestion taken back keeps its old anchor'); }
           where = { branch, file };
           return 'done' as const;
         }));
       } catch (err) {
-        if (err instanceof comments.NothingToTakeBackError) return no(409, 'This suggestion was taken back or accepted again since. Nothing was changed.', 'over');
+        if (err instanceof comments.NothingToTakeBackError) return err.why === 'not-yours'
+          ? no(403, 'Only the person who accepted this suggestion can undo it. Nothing was changed.', err.why)
+          : no(409, 'This suggestion was taken back, accepted again or attached to other words since. Nothing was changed.', err.why);
         throw err;
       }
       if (refused === null) return no(404, 'The comment thread was deleted, so its suggestion can no longer be undone. Change the text by hand.', 'deleted');

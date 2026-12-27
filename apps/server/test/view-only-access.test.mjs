@@ -135,6 +135,28 @@ eq((await call('POST', `/api/projects/${P}/comments`, looker, { file: 'main.tex'
 eq((await call('POST', `/api/projects/${P}/comments/${ownersNote.id}/reply`, looker, { body: 'x' })).statusCode, 403, 'a viewer cannot reply');
 eq((await call('GET', `/api/projects/${P}/comments`, looker)).statusCode, 200, 'a viewer reads the comments');
 
+// ---- an accepted suggestion is taken back by who accepted it ----
+{
+  const N = `/api/projects/${P}/comments`;
+  await call('PUT', `/api/projects/${P}/file`, owner, { path: 'undo.tex', content: 'The wells in the north are deep.\n' });
+  const quoted = { from: 17, to: 22, quote: 'north' };
+  const made = await json('POST', N, viewer, { file: 'undo.tex', anchor: quoted, body: 'x', suggestion: 'east' });
+  const { undo } = await json('POST', `${N}/${made.id}/accept`, owner, { branch: 'main' });
+  eq(typeof undo, 'string', 'the person who accepted gets the way back');
+  const answers = [
+    await call('POST', `${N}/${made.id}/reply`, editor, { body: 'hm' }),
+    await call('POST', `${N}/${made.id}/assign`, editor, { to: null }),
+    await call('POST', `${N}/${made.id}/resolve`, editor, { resolved: true }),
+    await call('GET', `${N}?branch=main`, editor),
+  ];
+  for (const a of answers) eq([a.statusCode, a.body.includes(undo), a.body.includes('"applied"')], [200, false, false], `no answer about the thread hands the way back out: ${a.body.slice(0, 80)}`);
+  const text = async () => (await call('GET', `/api/projects/${P}/file?path=undo.tex`, owner)).body;
+  r = await call('POST', `${N}/${made.id}/accept/undo`, editor, { token: undo });
+  eq([r.statusCode, r.json().reason, (await text()).includes('east')], [403, 'not-yours', true], 'nobody else can use it, even with the token');
+  eq((await call('POST', `${N}/${made.id}/accept/undo`, owner, { token: undo })).statusCode, 200, 'who accepted it can');
+  check((await text()).includes('north'), 'and the text is back');
+}
+
 // ---- the collab socket ----
 eq(await socket(owner), 'read-write', 'the owner edits live');
 eq(await socket(editor), 'read-write', 'the editor edits live');

@@ -22,6 +22,10 @@ const cap = (s: string | undefined, n: number) => (s == null ? s : s.slice(0, n)
 
 export const capped = (a: Anchor): Anchor => (a.quote.length > MAX_QUOTE ? { ...a, quote: a.quote.slice(0, MAX_QUOTE), quoteHash: hashText(a.quote) } : a);
 
+/** A thread as everything outside this file gets it: `applied` holds the token that takes a suggestion back, which is for who accepted it. */
+const shown = ({ applied: _, ...c }: Comment): Comment => c;
+const load = async (projectId: string): Promise<Comment[]> => (await db().loadComments(projectId)).map(shown);
+
 /**
  * What Home needs of each project's comments, which it would otherwise read
  * in full on each visit: `waiting`, the open threads that wait on someone (an
@@ -52,7 +56,7 @@ const newestIn = (c: Comment): number => {
 function readForHome(projectId: string, now: number): Promise<ForHome> {
   const hit = forHome.get(projectId);
   if (hit && now - hit.at < WAITING_TTL_MS) return hit.read;
-  const read = db().loadComments(projectId).then((all) => ({
+  const read = load(projectId).then((all) => ({
     waiting: all.filter((c) => !c.resolved && (c.decision || c.assignee || c.mentions?.length || c.replies.some((r) => r.mentions?.length))),
     outline: all.map((c) => ({ newest: newestIn(c), thread: withoutTexts(c) })),
   }));
@@ -112,7 +116,7 @@ export async function updateThread(projectId: string, id: string, change: (c: Co
     const c = list.find((x) => x.id === id);
     if (!c) return null;
     change(c);
-    found = c;
+    found = shown(c);
     return list;
   });
   return found;
@@ -132,7 +136,7 @@ const applying = new Map<string, { settled: boolean }>();
  * it twice. `apply` gets the thread as it was resolved, which an edit may have
  * changed since the caller read it, and calls `applied` once the text holds
  * the change; without that the thread is open again afterwards, unless
- * somebody resolved it meanwhile. Run it inside oneAccept.
+ * somebody resolved it meanwhile. It may throw NothingToAcceptError too. Run it inside oneAccept.
  */
 export async function resolvedByApplying<T>(projectId: string, id: string, apply: (applied: () => void, thread: Comment) => Promise<T>): Promise<T> {
   const during = { settled: false };
@@ -141,7 +145,6 @@ export async function resolvedByApplying<T>(projectId: string, id: string, apply
     const thread = await updateThread(projectId, id, (c) => {
       if (c.resolved) throw new NothingToAcceptError('resolved');
       if (c.suggestion === undefined) throw new NothingToAcceptError('no-suggestion');
-      if (c.madeOn !== undefined) throw new NothingToAcceptError('other-words');
       delete c.applied;
       c.resolved = true;
       applying.set(id, during); // in here: the write queued behind this one may be somebody's resolve
@@ -160,13 +163,15 @@ export async function resolvedByApplying<T>(projectId: string, id: string, apply
 }
 
 /** Keeps what takes the suggestion of thread `id` back; the token for it. */
-export async function keepApplied(projectId: string, id: string, applied: Omit<Applied, 'token'>): Promise<string | null> {
+export async function keepApplied(projectId: string, id: string, applied: Omit<Applied, 'token' | 'by'>, by?: string): Promise<string | null> {
   const token = crypto.randomBytes(16).toString('base64url');
-  return (await updateThread(projectId, id, (c) => { c.applied = { token, ...applied }; })) && token;
+  return (await updateThread(projectId, id, (c) => { c.applied = { token, ...(by ? { by } : {}), ...applied }; })) && token;
 }
 
-/** The suggestion was taken back already, or accepted again since. */
-export class NothingToTakeBackError extends Error {}
+/** `over`: the suggestion was taken back, accepted again or attached to other words since. `not-yours`: someone else accepted it. */
+export class NothingToTakeBackError extends Error {
+  constructor(readonly why: 'over' | 'not-yours') { super(`nothing to take back: ${why}`); }
+}
 
 /**
  * Takes the accepted suggestion of thread `id` back with the thread opened
@@ -175,16 +180,19 @@ export class NothingToTakeBackError extends Error {}
  * its anchor (null: the thread keeps its own); without that the thread stays as it was. Null when
  * there is no such thread. Run it inside oneAccept.
  */
-export async function reopenedByTakingBack<T>(projectId: string, id: string, token: string, restore: (applied: Applied, thread: Comment, restored: (anchor: Anchor | null) => void) => Promise<T>): Promise<T | null> {
+export async function reopenedByTakingBack<T>(projectId: string, id: string, token: string, by: string | undefined, restore: (applied: Applied, thread: Comment, restored: (anchor: Anchor | null) => void) => Promise<T>): Promise<T | null> {
   let was = true;
+  let applied!: Applied;
   let anchor: Anchor | null | undefined;
   const thread = await updateThread(projectId, id, (c) => {
-    if (!c.applied || c.applied.token !== token) throw new NothingToTakeBackError();
+    if (!c.applied || c.applied.token !== token) throw new NothingToTakeBackError('over');
+    if (c.applied.by && c.applied.by !== by) throw new NothingToTakeBackError('not-yours');
+    applied = c.applied;
     was = c.resolved;
     c.resolved = false;
   });
   if (!thread) return null;
-  try { return await restore(thread.applied!, thread, (a) => { anchor = a; }); }
+  try { return await restore(applied, thread, (a) => { anchor = a; }); }
   finally {
     await updateThread(projectId, id, (c) => {
       if (anchor === undefined) { c.resolved = was; return; }
@@ -194,20 +202,25 @@ export async function reopenedByTakingBack<T>(projectId: string, id: string, tok
   }
 }
 
+/** Whether `text` is all of the text kept as `start` and, when it was longer than that, `hash`. */
+export const isText = (text: string, start: string, hash?: string): boolean => (hash ? text.length > start.length && hashText(text) === hash : text === start);
+
 /** Puts thread `id` on other words. `allow` sees it as it is stored then, and may throw. */
 export async function attachComment(projectId: string, id: string, file: string, anchor: Anchor, allow: (c: Comment) => void): Promise<Comment | null> {
   return updateThread(projectId, id, (c) => {
     allow(c);
-    const first = c.madeOn ?? c.anchor.quote ?? '';
+    const first = c.madeOn ?? c.anchor.quote ?? '', hash = c.madeOn === undefined ? c.anchor.quoteHash : c.madeOnHash;
     c.file = file;
     c.anchor = capped(anchor);
-    if (first && first !== c.anchor.quote) c.madeOn = first;
-    else delete c.madeOn;
+    delete c.applied; // it names a place in the text the thread was on
+    delete c.madeOn;
+    delete c.madeOnHash;
+    if (first && !isText(anchor.quote, first, hash)) { c.madeOn = first; if (hash) c.madeOnHash = hash; }
   });
 }
 
 export async function listComments(projectId: string, branch: string): Promise<Comment[]> {
-  return (await db().loadComments(projectId)).filter((c) => c.branch === branch).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  return (await load(projectId)).filter((c) => c.branch === branch).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     // stored before the route filled in a missing quote; every reader slices it
     .map((c) => (typeof c.anchor.quote === 'string' ? c : { ...c, anchor: { ...c.anchor, quote: '' } }));
 }
@@ -216,7 +229,7 @@ const shownOn = (branch: string) => (c: Comment): boolean => c.branch === branch
 
 /** What a branch shows: its own threads and every decision of the project (decisions.ts), each with the branch it is on. */
 export async function threadsOn(projectId: string, branch: string): Promise<Comment[]> {
-  return (await db().loadComments(projectId)).filter(shownOn(branch))
+  return (await load(projectId)).filter(shownOn(branch))
     .map((c) => (typeof c.anchor.quote === 'string' ? c : { ...c, anchor: { ...c.anchor, quote: '' } }));
 }
 
@@ -328,7 +341,7 @@ export function openMention(c: Comment, me: string): { by: string; at: string } 
 }
 
 export async function getComment(projectId: string, id: string): Promise<Comment | null> {
-  return (await db().loadComments(projectId)).find((c) => c.id === id) ?? null;
+  return (await load(projectId)).find((c) => c.id === id) ?? null;
 }
 
 /** Rewrite a thread's body or suggestion (null drops it), or reply `replyIndex`'s body; null when either is missing. */
@@ -352,6 +365,7 @@ export async function editComment(projectId: string, id: string, change: { body?
       if (change.suggestion === null) delete c.suggestion;
       else if (change.suggestion !== undefined) {
         c.suggestion = cap(change.suggestion, MAX_COMMENT_TEXT)!;
+        delete c.madeOnHash;
         delete c.madeOn; // written for the words it is on now
       }
       c.editedAt = at;

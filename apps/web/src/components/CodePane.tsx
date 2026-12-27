@@ -319,8 +319,8 @@ interface Props {
   onRefusedInput?(): void;
   /** Where the open file's comments are, each time that was worked out. */
   onCommentPlaces?(places: CommentPlaces): void;
-  /** Undo or redo was pressed in the text: true when the page took the step (editor/acceptSteps). `again` is the same press once more. */
-  onUndoStep?(dir: Direction, history: Y.UndoManager, again: () => void): boolean;
+  /** Undo or redo was pressed in the text: true when the page took the step (editor/acceptSteps). */
+  onUndoStep?(dir: Direction, history: Y.UndoManager): boolean;
 }
 
 const NO_DIAGNOSTICS: Diagnostic[] = [];
@@ -932,7 +932,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
             blur: (_e, view) => { tabOut(view, { type: 'blur', window: view.root.activeElement === view.contentDOM }); return false; },
             focus: (_e, view) => { tabOut(view, { type: 'focus', pointer: lastInputWasPointer(), input: inputCount() }); return false; },
           }),
-          undoFirst.of((dir, again) => !!cbRef.current.onUndoStep?.(dir, undoManager, again)),
+          undoFirst.of((dir) => !!cbRef.current.onUndoStep?.(dir, undoManager)),
           keymap.of([
             ...closeBracketsKeymap,
             // CodeMirror's own binding, told to the state that also sets this mode

@@ -112,6 +112,53 @@ for (const isOpen of [true, false]) {
   eq((await attach(r, f, 'Those')).json().reason, 'resolved', 'a resolved thread is reopened first');
 }
 
+{
+  // longer than what is kept of a quote: the two begin alike and end differently
+  const start = 'The wells were measured twice. '.repeat(70), f = 'long.tex';
+  const [one, two] = [`${start}In the north.`, `${start}In the south.`];
+  fs.writeFileSync(abs(f), `${one}\n`);
+  fs.writeFileSync(abs('long-other.tex'), `${two}\n`);
+  fs.writeFileSync(abs('long-same.tex'), `${one}\n`);
+  const [other, same] = [await add(f, one, 'Short.'), await add(f, one, 'Short.')];
+  const attach = (cid, file) => post(`/comments/${cid}/attach`, { file, anchor: { from: 0, to: one.length, quote: disk(file).slice(0, one.length) } });
+  git(f, 'Gone.\n');
+  eq([(await attach(other, 'long-other.tex')).statusCode, (await attach(same, 'long-same.tex')).statusCode], [200, 200], 'long texts attached');
+  eq([(await accept(other)).json().reason, disk('long-other.tex')], ['other-words', `${two}\n`], 'one that differs past the kept start is another text');
+  eq([(await listed(same)).madeOn, (await accept(same)).statusCode, disk('long-same.tex')], [undefined, 200, 'Short.\n'], 'the same long text is not');
+  git('long-other.tex', 'Gone.\n');
+  fs.writeFileSync(abs('long-back.tex'), `${one}\n`);
+  eq((await attach(other, 'long-back.tex')).statusCode, 200, 'attached to its first text again');
+  eq([(await listed(other)).madeOn, (await accept(other)).statusCode, disk('long-back.tex')], [undefined, 200, 'Short.\n'], 'it is applied there');
+}
+for (const isOpen of [true, false]) {
+  // attached to other words, which then turn into the ones it was made on
+  const f = `home-${isOpen}.tex`, as = isOpen ? ' (open)' : ' (closed)';
+  fs.writeFileSync(abs(f), TEXT);
+  if (isOpen) await open(f);
+  const cid = await add(f, 'in the north', 'in the east');
+  await type(f, ' in the north', '');
+  const from = disk(f).indexOf('in the south');
+  eq((await post(`/comments/${cid}/attach`, { file: f, anchor: { from, to: from + 12, quote: 'in the south' } })).statusCode, 200, `attached${as}`);
+  eq([(await listed(cid)).madeOn, (await accept(cid)).json().reason], ['in the north', 'other-words'], `on other words${as}`);
+  await type(f, 'south', 'north');
+  const c = await listed(cid);
+  eq([c.madeOn, c.changed, c.anchor.quote, disk(f).slice(c.at.from, c.at.to)], [undefined, undefined, 'in the north', 'in the north'], `on its own words again${as}`);
+  eq([(await accept(cid)).statusCode, disk(f).includes('Those in the east are')], [200, true], `and applied to them${as}`);
+}
+{
+  // accepted, opened again and attached elsewhere: the way back named the first place
+  const f = 'away.tex';
+  fs.writeFileSync(abs(f), TEXT);
+  const other = TEXT.replace('north', 'east'); // reads as the first file does with the suggestion applied
+  fs.writeFileSync(abs('away-to.tex'), other);
+  const cid = await add(f, 'north', 'east');
+  const { undo: token } = (await accept(cid)).json();
+  await post(`/comments/${cid}/resolve`, { resolved: false });
+  git(f, 'Gone.\n');
+  eq((await post(`/comments/${cid}/attach`, { file: 'away-to.tex', anchor: { from: other.indexOf('later'), to: other.indexOf('later') + 5, quote: 'later' } })).statusCode, 200, 'attached in another file');
+  eq([(await undo(cid, token)).json().reason, disk('away-to.tex')], ['over', other], 'undo leaves that file alone');
+}
+
 // ---- an accepted suggestion taken back ----
 for (const isOpen of [true, false]) for (const crlf of [false, true]) {
   const as = ` (${isOpen ? 'open' : 'closed'}${crlf ? ', CRLF' : ''})`;
@@ -138,7 +185,7 @@ for (const isOpen of [true, false]) for (const crlf of [false, true]) {
     eq([again.statusCode, disk(f)], [200, bytes(TEXT.replace('A later', 'A much later').replace(quote, put))], `${what}: and accepted again${as}`);
   }
 }
-for (const [what, change] of [['typed into', (f) => type(f, 'eastern', 'east and')], ['deleted', (f) => type(f, 'eastern', '')], ['file deleted', (f) => app.inject({ method: 'DELETE', url: `/api/projects/${id}/file?branch=main&path=${f}` })]]) {
+for (const [what, change] of [['letters typed before it', (f) => type(f, 'eastern', 'fareastern')], ['a digit typed after it', (f) => type(f, 'part are', 'part2 are')], ['typed into', (f) => type(f, 'eastern', 'east and')], ['deleted', (f) => type(f, 'eastern', '')], ['file deleted', (f) => app.inject({ method: 'DELETE', url: `/api/projects/${id}/file?branch=main&path=${f}` })]]) {
   const f = `no-${what.replace(/ /g, '-')}.tex`;
   fs.writeFileSync(abs(f), TEXT);
   await open(f);
@@ -163,6 +210,15 @@ for (const [what, change] of [['typed into', (f) => type(f, 'eastern', 'east and
   const t = (await accept(gone)).json().undo;
   await app.inject({ method: 'DELETE', url: `/api/projects/${id}/comments/${gone}` });
   eq((await undo(gone, t)).json().reason, 'deleted', 'its thread deleted: said so');
+}
+{
+  // what touched it when it was accepted, or is no letter, does not matter
+  const f = 'touch.tex';
+  fs.writeFileSync(abs(f), 'A northern well.\n');
+  const cid = await add(f, 'north', 'east');
+  const { undo: token } = (await accept(cid)).json();
+  await type(f, 'A eastern', 'A (eastern');
+  eq([(await undo(cid, token)).statusCode, disk(f)], [200, 'A (northern well.\n'], 'part of a word, with a bracket typed before it');
 }
 {
   // typed over, and that undone in the editor: the text stands as it was put in, by other characters
