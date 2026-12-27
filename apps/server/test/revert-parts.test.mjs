@@ -19,6 +19,7 @@ const { initDb } = await import('../src/db/index.ts');
 await initDb();
 const store = await import('../src/store.ts');
 const gitops = await import('../src/gitops.ts');
+const { REVERT_LIMITS } = await import('../src/revertWorker.ts');
 const collab = await import('../src/collab.ts');
 const { registerRoutes } = await import('../src/routes.ts');
 const app = (await import('fastify')).default();
@@ -155,6 +156,60 @@ try {
     await p.person({ 'main.tex': after.replace('better', 'much better') });
     const r = await p.revert({ partial: true });
     eq(p.read('main.tex').split(short).length, 2, `a short paragraph moved below a new one stands once: ${r.status} ${p.read('main.tex')}`);
+  }
+
+  await stays('a "not" that moved', tex('Not every sample that we took from the river that year was clean.'), tex('Every sample that we took from the river that year was not clean.'), tex('Almost every sample that we took from the river that year was not clean.'), { places: 2 });
+  await stays('an "only" that moved', tex('Only the boats that left the harbour before noon reached the outer stations.'), tex('The boats that left the harbour before noon reached only the outer stations.'), tex('Two of the boats that left the harbour before noon reached only the outer stations.'), { places: 2 });
+
+  // ---- passages somebody moved, took out or wrote again since ----
+  {
+    const [A, B, C, D] = ['The first survey ran for two weeks.', 'Wind kept the crew ashore on three days.', 'A second survey is planned for spring.', 'It reached nine stations.'];
+    const B2 = B.replace('three', 'four');
+    await stays('a sentence both moved', tex(`${B} ${A} ${D}\n\n${C}`), tex(`${A} ${D} ${B}\n\n${C}`), tex(`${A} ${D}\n\n${C} ${B2}`), { places: 1 });
+    await stays('a moved sentence someone took out', tex(`${B} ${A} ${D}\n\n${C}`), tex(`${A} ${D} ${B}\n\n${C}`), tex(`${A} ${D}\n\n${C}`), { why: ['not-back'] });
+    await stays('a deleted sentence someone wrote again', tex(`${A} ${B} ${D}\n${C}`), tex(`${A} ${D}\n${C}`), tex(`${A} ${D}\n${C} ${B2}`), { why: ['moved'] });
+    const section = (title) => `\\section{${title}}\\label{sec:t}`;
+    const [x, y, z] = ['First text here.', 'Middle text here.', 'Last text here.'];
+    const more = 'More text here.\n\nStill more here.\n\nAnd a bit more.';
+    await stays('a labelled heading both moved', tex(`${section('Tides')}\n${x}\n\n${more}\n\n${y}\n\n${more}\n\n${z}`), tex(`${x}\n\n${more}\n\n${section('Tides')}\n\n${y}\n\n${more}\n\n${z}`), tex(`${x} Mine.\n\n${more}\n\n${y}\n\n${more}\n\n${section('Spring tides')}\n\n${z}`));
+    await stays('a deleted heading someone wrote again', tex(`${section('Tides')}\n${x}\n\n${y}\n\n${z}`), tex(`${x}\n\n${y}\n\n${z}`), tex(`${x} Mine.\n\n${y}\n\n${section('Spring tides')}\n\n${z}`), { why: ['moved'] });
+    const t = (n) => `\\begin{tabular}{ll}\nDepth & ${n} \\\\\nWidth & 22 \\\\\n\\end{tabular}`;
+    await stays('an added table someone moved', tex(`${x}\n\n${y}\n\n${more}\n\n${z}`), tex(`${x}\n${t(11)}\n\n${y}\n\n${more}\n\n${z}`), tex(`${x} Mine.\n\n${y}\n\n${more}\n\n${t(12)}\n\n${z}`), { why: ['moved'] });
+    const p = await project({ 'main.tex': `${x}\n\n${y}\n`, 'other.tex': `${z}\n` }, { 'main.tex': `${x}\n${t(11)}\n\n${y}\n` });
+    await p.person({ 'main.tex': `${x} Mine.\n\n${y}\n`, 'other.tex': `${z}\n\n${t(12)}\n` });
+    const r = await p.revert();
+    eq([r.status, r.left?.map((l) => [l.file, l.why])], [409, [['other.tex', 'moved']]], 'also when it is in another file now');
+  }
+  {
+    const p = await project({ 'main.tex': 'It was low there and dry.\n' }, { 'main.tex': 'It was high there and dry.\n' });
+    await p.person({ 'main.tex': 'It was high there and $x$ dry.\n' });
+    eq((await p.revert()).left.map((l) => [l.text, l.why]), [['high', 'near']], 'an edit elsewhere in the paragraph is told from one on the words');
+  }
+
+  // ---- names that came and went between the commits ----
+  {
+    const eqn = (label) => `\\begin{equation}${label && `\\label{${label}}`}\nx = 1\n\\end{equation}\n`;
+    const p = await project({ 'main.tex': tex(`${eqn('')}\nEnd.`) }, { 'main.tex': tex(`${eqn('eq:a')}\nEnd.`) });
+    await p.person({ 'main.tex': tex(`${eqn('eq:a')}\nEnd.\n\nSee \\ref{eq:a}.`) });
+    p.write({ 'main.tex': tex(`${eqn('eq:b')}\nEnd.\n\nSee \\ref{eq:b}.`) });
+    const second = (await gitops.commitAll(p.id, 'main', 'Rename', 'Assistant')).hash;
+    // so that git alone cannot
+    await p.person({ 'main.tex': tex(`${eqn('eq:b')}\nEnd.\n\nSee \\ref{eq:b}. Mine.`) });
+    const r = await p.revert({ partial: true }, [second, ...p.hashes]);
+    const text = p.read('main.tex'), [, used] = /\\ref\{(.*?)\}/.exec(text);
+    check(text.includes(`\\label{${used}}`), `a label someone refers to stays, whatever it was called: ${JSON.stringify(r)} ${text}`);
+  }
+
+  // ---- too much to compare ----
+  {
+    const p = await project({ 'main.tex': PARA }, { 'main.tex': EDITED });
+    await p.person({ 'main.tex': EDITED.replace('round.', 'round. Mine.') });
+    const { ms } = REVERT_LIMITS;
+    REVERT_LIMITS.ms = 0;
+    const r = await p.revert({ partial: true });
+    REVERT_LIMITS.ms = ms;
+    eq([r.status, r.left, await p.head()], [409, undefined, 'By hand'], 'past the time limit it is a refusal');
+    check(r.error.includes('later edits overlap it, and comparing them took too long. Undo them by hand'), `that says why: ${r.error}`);
   }
 
   // ---- what the person uses now stays defined ----

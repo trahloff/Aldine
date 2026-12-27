@@ -58,14 +58,24 @@ const start = () => {
   blocks.push(para());
   const doc = { macros: rnd(3) ? [] : [`mac${'abcdef'[rnd(6)]}`], blocks };
   for (const b of blocks) if ((b.kind === 'equation' || b.kind === 'align') && rnd(2)) { b.label = `eq:${++ids}`; blocks[0].toks.push(tok(`\\ref{${b.label}}`)); }
+  // each at most once, so that where it went can be told
+  for (const s of ['not', 'only', 'every', 'must']) if (!rnd(3)) { const p = pick(blocks.filter((b) => b.kind === 'para')); p.toks.splice(rnd(p.toks.length), 0, tok(s)); }
   return doc;
 };
 const copy = (d) => structuredClone(d);
 const of = (doc, ...kinds) => doc.blocks.filter((b) => kinds.includes(b.kind));
 const at = (list) => rnd(list.length + 1);
 
+const TELLING = /^(?:not|only|every|must)$/;
+const ends = (p) => p.toks.flatMap((t, i) => (t.s.endsWith('.') ? [i] : []));
+/** Cuts a sentence out of a paragraph that has another. */
+const takeSentence = (p, k = rnd(9)) => { const e = ends(p); if (e.length < 2) return null; const i = k % e.length, from = i ? e[i - 1] + 1 : 0; return p.toks.splice(from, e[i] + 1 - from); };
+const putSentence = (p, toks) => { const e = [-1, ...ends(p)]; p.toks.splice(pick(e) + 1, 0, ...toks); };
+
 /** What an assistant does. Each returns false where it does not apply. */
 const ASSISTANT = {
+  moveSentence(d) { const p = pick(of(d, 'para')), got = takeSentence(p); if (!got) return false; const q = rnd(2) ? p : pick(of(d, 'para')); for (const t of got) t.moved = true; putSentence(q, got); },
+  moveNegation(d) { const p = pick(of(d, 'para').filter((b) => b.toks.some((t) => TELLING.test(t.s)))); if (!p) return false; const [t] = p.toks.splice(p.toks.findIndex((x) => TELLING.test(x.s)), 1); t.moved = true; p.toks.splice(at(p.toks), 0, t); },
   replace(d) { const p = pick(of(d, 'para')), i = rnd(p.toks.length); p.toks.splice(i, 1 + rnd(2), ...words(1 + rnd(3))); },
   add(d) { const p = pick(of(d, 'para')); p.toks.splice(at(p.toks), 0, ...(rnd(2) ? words(1 + rnd(3)) : sentence(3))); },
   cut(d) { const p = pick(of(d, 'para')); if (p.toks.length < 5) return false; p.toks.splice(rnd(p.toks.length - 3), 1 + rnd(3)); },
@@ -93,6 +103,7 @@ const spot = (d) => d.blocks.flatMap((b) => [...(b.toks ? [b.toks] : []), ...(b.
 const inComment = (d, toks) => d.blocks.some((b) => b.note === toks || (b.kind === 'comment' && b.toks === toks));
 /** Words typed beside moved ones stay where they are; the model would carry them along. */
 const onToken = (id, edit) => { let moved = false; return (d) => { for (const toks of spot(d)) { const i = toks.findIndex((t) => t.id === id); if (i >= 0) { moved ||= !!toks[i].moved; edit(toks, i); return !moved; } } return false; }; };
+const once = (edit) => { let made = false; return () => { if (!made) { made = true; edit(); return true; } return false; }; };
 const PERSON = {
   type(d, mine) { const toks = pick(spot(d)), t = pick(toks); const n = Array.from({ length: 1 + rnd(3) }, () => tok(mine(inComment(d, toks)))); return onToken(t.id, (l, i) => l.splice(i + 1, 0, ...n)); },
   typeInProse(d, mine) { const t = pick(pick(of(d, 'para')).toks); const n = [tok(mine())]; return onToken(t.id, (l, i) => l.splice(i + 1, 0, ...n)); },
@@ -104,11 +115,18 @@ const PERSON = {
   row(d, mine) { const t = pick(of(d, 'table')); if (!t) return null; const i = at(t.rows), r = Array.from({ length: t.cols }, () => [tok(mine())]); return (m) => { const b = m.blocks.find((x) => x.id === t.id); if (!b || b.cols !== t.cols || b.rows.length !== t.rows.length) return false; b.rows.splice(i, 0, structuredClone(r)); return true; }; },
   item(d, mine) { const l = pick(of(d, 'list')); if (!l) return null; const i = at(l.items), n = { toks: [tok(mine())], sub: null }; return (m) => { const b = m.blocks.find((x) => x.id === l.id); if (b?.items?.length !== l.items.length) return false; b.items.splice(i, 0, structuredClone(n)); return true; }; },
   line(d, mine) { const e = pick(of(d, 'align')); if (!e) return null; const n = [tok(mine())]; return (m) => { const b = m.blocks.find((x) => x.id === e.id); if (b?.kind !== 'align') return false; b.lines.push(structuredClone(n)); return true; }; },
+  // What follows has no one right answer in full: the edit is made to today's text only.
+  cut(d) { const p = pick(of(d, 'para')); if (p.toks.length < 5) return null; const i = rnd(p.toks.length - 3), n = 1 + rnd(3); return once(() => p.toks.splice(i, n)); },
+  moveSentence(d, mine) { const p = pick(of(d, 'para')), q = pick(of(d, 'para')); if (ends(p).length < 2) return null; return once(() => { const got = takeSentence(p); if (rnd(2)) got[0].s = mine(); putSentence(q, got); }); },
+  moveMoved(d, mine) { const p = of(d, 'para').find((b) => b.toks.filter((t) => t.moved).length > 3); if (!p || of(d, 'para').length < 2) return null; return once(() => { const got = p.toks.filter((t) => t.moved); p.toks = p.toks.filter((t) => !t.moved); if (rnd(2)) got[0].s = mine(); putSentence(pick(of(d, 'para').filter((b) => b !== p)), got); }); },
+  cutMoved(d) { const p = of(d, 'para').find((b) => b.toks.some((t) => t.moved) && b.toks.some((t) => !t.moved)); return p ? once(() => { p.toks = p.toks.filter((t) => !t.moved); }) : null; },
+  moveBlock(d, mine) { const i = 1 + rnd(d.blocks.length - 1), b = d.blocks[i]; return once(() => { d.blocks.splice(i, 1); if (b.rows && rnd(2)) b.rows[0][0] = [tok(mine())]; d.blocks.splice(1 + rnd(d.blocks.length), 0, b); }); },
+  writeAgain(d, mine, before) { const have = count(render(d)), b = pick(before.blocks.filter((x) => x.toks && x.kind === 'para' && x.toks.length > 3 && x.toks.every((t) => !/^\\|w\d|W\d/.test(t.s) || !have.has(t.s.replace(/\W/g, ''))))); if (!b) return null; const toks = structuredClone(b.toks); toks[1].s = mine(); return once(() => d.blocks.splice(at(d.blocks), 0, block('para', { toks }))); },
   paragraph(d, mine) { const i = at(d.blocks), prev = d.blocks[i - 1]?.id, next = d.blocks[i]?.id, n = block('para', { toks: [tok(mine()), tok(mine())] }); return (m) => { const k = prev ? m.blocks.findIndex((b) => b.id === prev) + 1 : 0; if ((prev && !k) || m.blocks[k]?.id !== next) return false; m.blocks.splice(k, 0, structuredClone(n)); return true; }; },
 };
 
 // ---- what must hold of any result ----
-const count = (s) => { const m = new Map(); for (const w of s.match(/\b(?:[wWc]\d+|\d{4,}|MINE\w+)\b/g) ?? []) m.set(w, (m.get(w) ?? 0) + 1); return m; };
+const count = (s) => { const m = new Map(); for (const w of s.match(/\b(?:[wWc]\d+|\d{4,}|MINE\w+|not|only|every|must)\b/g) ?? []) m.set(w, (m.get(w) ?? 0) + 1); return m; };
 function problems(text) {
   const out = [];
   const shown = text.replace(/(?<!\\)%.*/g, '');
@@ -150,7 +168,7 @@ for (let t = first; t < first + CASES; t++) {
   let typed = 0, placed = true;
   for (let i = 0, n = 1 + rnd(3), tries = 0; i < n && tries < 40; tries++) {
     const name = pick(prose ? ['typeInProse'] : Object.keys(PERSON));
-    const edit = PERSON[name](now, (hidden) => `MINE${hidden ? 'c' : ''}${++typed}`);
+    const edit = PERSON[name](now, (hidden) => `MINE${hidden ? 'c' : ''}${++typed}`, before);
     if (!edit) continue;
     edit(now);
     if (!edit(wanted)) placed = false;
@@ -165,12 +183,16 @@ for (let t = first; t < first + CASES; t++) {
   for (const [w, n] of cn) if (w.startsWith('MINE') && cg.get(w) !== n) bad.push(`${w} was typed ${n} times and is there ${cg.get(w) ?? 0} times`);
   for (const w of cb.keys()) {
     const n = cg.get(w) ?? 0;
-    if (n > 1) bad.push(`${w} stands twice`);
+    if (n > Math.max(1, cn.get(w) ?? 0)) bad.push(`${w} stands twice`);
     if (!n && cn.has(w)) bad.push(`${w} is lost`);
+    if (n && ca.has(w) && !cn.has(w)) bad.push(`${w} was taken out and is back`);
     if (!n && !got.left.length && !ca.has(w)) bad.push(`${w} did not come back`);
   }
+  for (const s of ['not', 'only', 'every', 'must']) if (cb.has(s) && !cg.has(s) && cn.has(s)) bad.push(`"${s}" is gone`);
   if (!got.left.length) for (const w of cg.keys()) if (!cb.has(w) && !w.startsWith('MINE')) bad.push(`${w} is still there and not named`);
-  if (!got.left.length && placed && (flat(got.text) !== flat(W) || (!did.includes('moveWords') && !/\b(the|of|and|in|with)\b/.test(W) && exact(got.text) !== exact(W)))) bad.push('not the text before with what was typed since');
+  // a paragraph typed between two that change places may stand beside either
+  const between = did.includes('paragraph') && did.some((x) => /^move(?:Block|BelowNew)$/.test(x));
+  if (!got.left.length && placed && !between && (flat(got.text) !== flat(W) || (!did.some((x) => /^move(?:Words|Sentence|Negation)$/.test(x)) && !/\b(the|of|and|in|with)\b/.test(W) && exact(got.text) !== exact(W)))) bad.push('not the text before with what was typed since');
   if (bad.length) {
     if (failed++ < 5) console.error(`case ${t} (${did.join(', ')}): ${bad.join('; ')}\n--- before\n${B}--- after\n${A}--- now\n${N}--- got ${JSON.stringify(got.left)}\n${got.text}`);
     continue;

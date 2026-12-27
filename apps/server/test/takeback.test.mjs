@@ -56,7 +56,7 @@ for (const ok of ['\\[ x \\in [0,1) \\]', '\\verb|{$| a', '\\url{http://x.org/a%
   check(scan(ok), `read as LaTeX: ${ok}`);
 eq([...contentBeyond('In 2020, we saw it in Kiel', 'We saw it')], ['2020', 'kiel'], 'small words say nothing about where a text went');
 const names = namesIn('\\label{a} % \\label{no}\n\\newcommand{\\foo}[1]{#1} \\cref{b, c} \\citep[p.~2]{d} \\input{ch/x}\n@book{e,\n');
-eq([[...names.defines].sort(), ['label b', 'label c', 'cite d'].every((x) => names.uses.has(x)), names.loads], [['\\foo', 'cite e', 'label a'], true, '{ch/x}'], 'what a text defines and uses');
+eq([[...names.defines.keys()].sort(), ['label b', 'label c', 'cite d'].every((x) => names.uses.has(x)), names.loads], [['\\foo', 'cite e', 'label a'], true, '{ch/x}'], 'what a text defines and uses');
 check(loads('\\input{ch/intro}', 'ch/intro.tex') && loads('\\includegraphics[width=1cm]{plot}', 'fig/plot.pdf') === true && !loads('an intro here', 'intro.tex'), 'a file is named by what loads it');
 
 // Whatever is typed since: every typed word is there afterwards, in order, and

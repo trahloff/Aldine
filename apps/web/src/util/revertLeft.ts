@@ -21,10 +21,15 @@ export function leftOf(err: unknown): LeftPlace[] | null {
 /** Why a place stays. */
 export function whyLeft(p: LeftPlace): string {
   switch (p.why) {
-    case 'edited': return p.back ? `This passage was edited since. Before the change: “${p.back}”` : 'This passage was edited since. The change had added this text';
+    case 'edited':
+    case 'near': {
+      const what = p.why === 'near' ? 'paragraph' : 'passage';
+      return p.back ? `This ${what} was edited since. Before the change: “${p.back}”` : `This ${what} was edited since. The change had added this text`;
+    }
+    case 'not-back': return `Moved, taken out or written again since, so not put back${p.back ? `: “${p.back}”` : ''}`;
     case 'together': return p.back && !p.text ? `Part of a change that stays. Removed text not put back: “${p.back}”` : 'Part of a change that stays';
     case 'needed': return 'Still in use: text that stays refers to it';
-    case 'moved': return 'Moved here since the change';
+    case 'moved': return 'Moved or written here since the change';
     case 'file-changed': return 'This file was edited since, so all of it stays';
     case 'file-gone': return 'This file is no longer in the project';
     case 'file-taken': return 'Another file has the earlier name now';

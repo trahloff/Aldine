@@ -17,7 +17,8 @@ import { gitTransportConfig } from './remote-types.js';
 import { PlainError } from './sync-errors.js';
 import { writeProjectFile } from './projectwrite.js';
 import { keepOutOfGit } from './outputdir.js';
-import { planRevert, type Blob, type Draft, type FileChange, type LeftPlace, type RevertPlan } from './revertPlan.js';
+import type { Blob, Draft, FileChange, LeftPlace, RevertPlan } from './revertPlan.js';
+import { planRevertInWorker, RevertLimitError } from './revertWorker.js';
 export type { LeftPlace } from './revertPlan.js';
 
 export interface BranchInfo { name: string; current?: boolean; head: string; message: string; date: string }
@@ -1569,7 +1570,8 @@ export async function revertCommits(id: string, branch: string, hashes: string[]
       const at = await g.raw(['rev-parse', '-q', '--verify', 'REVERT_HEAD']).then((s) => s.trim(), () => '');
       const title = at ? await g.raw(['show', '-s', '--format=%s', at]).then((s) => s.trim(), () => '') : '';
       await g.raw(['revert', '--abort']).catch(() => {});
-      const finer = await revertByWords(dir, hashes, whole).catch((err) => { console.error(`[git] ${id}: could not compare a revert word by word: ${String((err as Error)?.message).slice(0, 300)}`); return null; });
+      let limit = '';
+      const finer = await revertByWords(dir, hashes, whole).catch((err) => { if (err instanceof RevertLimitError) limit = `, and comparing them ${err.message}`; console.error(`[git] ${id}: could not compare a revert word by word: ${String((err as Error)?.message).slice(0, 300)}`); return null; });
       if (finer && (!finer.left.length || (partial && finer.files.size))) {
         const paths = [...finer.files.keys()];
         if (!paths.length) return { ok: false };
@@ -1581,8 +1583,8 @@ export async function revertCommits(id: string, branch: string, hashes: string[]
         return { ok: true, hash, ...(finer.left.length ? { left: finer.left } : {}) };
       }
       throw new RevertOverlapError(at
-        ? `Could not revert "${title}" (${at.slice(0, 7)}) — later edits overlap it. Undo them by hand (History shows both diffs), then revert again`
-        : 'Could not revert cleanly — later edits overlap these changes. Undo them by hand (History shows both diffs), then revert again', finer?.left ?? []);
+        ? `Could not revert "${title}" (${at.slice(0, 7)}) — later edits overlap it${limit}. Undo them by hand (History shows both diffs), then revert again`
+        : `Could not revert cleanly — later edits overlap these changes${limit}. Undo them by hand (History shows both diffs), then revert again`, finer?.left ?? []);
     }
     if (refuse) {
       // what the revert would change, however the hashes were listed
@@ -1635,19 +1637,11 @@ async function fileChanges(dir: string, hash: string): Promise<FileChange[]> {
 /** What taking `hashes` back, newest first, would do to the files of HEAD. Writes nothing. */
 async function revertByWords(dir: string, hashes: string[], whole: (path: string) => boolean = () => false): Promise<RevertPlan> {
   const head = await filesAt(dir, 'HEAD');
-  const texts = new Map<string, Promise<string | null>>();
   /** null: not text, or too much of it. */
-  const textOf = (b: Draft): Promise<string | null> => {
-    if (b.text !== undefined) return Promise.resolve(b.text);
-    if (!b.oid || !b.mode.startsWith('100')) return Promise.resolve(null);
-    let t = texts.get(b.oid);
-    if (!t) {
-      const oid = b.oid;
-      t = gitPlumb(dir, ['cat-file', '-s', oid]).then((n) => (Number(n) > BY_WORDS_MAX ? null : gitPlumb(dir, ['cat-file', 'blob', oid])))
-        .then((s) => (s === null || /[\0\ufffd]/.test(s) ? null : s));
-      texts.set(oid, t);
-    }
-    return t;
+  const textOf = async ({ mode, oid }: Draft): Promise<string | null> => {
+    if (!oid || !mode.startsWith('100') || Number(await gitPlumb(dir, ['cat-file', '-s', oid])) > BY_WORDS_MAX) return null;
+    const s = await gitPlumb(dir, ['cat-file', 'blob', oid]);
+    return /[\0\ufffd]/.test(s) ? null : s;
   };
 
   const commits: Array<{ hash: string; changes: FileChange[] }> = [];
@@ -1663,7 +1657,7 @@ async function revertByWords(dir: string, hashes: string[], whole: (path: string
     return r;
   };
   const found = await filesAt(dir, `${hashes[hashes.length - 1]}^1`);
-  return planRevert({ head, found, commits, textOf, renamedSince, whole });
+  return planRevertInWorker({ head, found, commits, textOf, renamedSince, whole });
 }
 
 /** Commits `files` (null: removed) on top of HEAD and brings the checkout there. */

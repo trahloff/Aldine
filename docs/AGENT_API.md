@@ -772,8 +772,11 @@ the stored answer, never from what a comment says.
   command with its arguments, a comment) goes as a whole, or stays as a whole
   if someone edited it since. What belongs to a passage that stays stays too:
   the other end of moved words, a label, macro, reference or file still in
-  use. In doubt a passage stays. A list names each such place, why it stays
-  and opens it. If nothing else is left to take back, nothing is committed. The same prompt reaches you when you were
+  use. Words someone moved, took out or wrote again since are not put back a
+  second time. In doubt a passage stays. A list names each such place, why it stays
+  and opens it. If nothing else is left to take back, nothing is committed. The comparison
+  runs beside the server's other work and ends after 15 seconds; then nothing
+  is changed and the answer says so. The same prompt reaches you when you were
   not watching at all: open a project whose branch carries Claude commits
   newer than your last visit and the toast says "Claude edited N files while
   you were away" — "in this project" if you had never opened it. The mark is

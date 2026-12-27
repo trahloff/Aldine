@@ -135,6 +135,10 @@ const RAW_ENVS = /^(?:[bB]?[vV]erbatim|lstlisting|minted|comment|filecontents)\*
 const RAW_ARGUMENT = /^\\(?:url|href|path|nolinkurl)$/;
 const FREE = /[\s.,;:!?()'"`’‘“”–—-]/;
 
+const FREE_ASCII = Uint8Array.from({ length: 128 }, (_, c) => (FREE.test(String.fromCharCode(c)) ? 1 : 0));
+const isFree = (s: string, at: number): boolean => { const c = s.charCodeAt(at); return c < 128 ? FREE_ASCII[c] === 1 : FREE.test(s[at]); };
+const isAlnum = (c: number): boolean => (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57);
+
 export interface Scan {
   /** Per offset: which running text it is in, 0 inside anything else. */
   prose: Int32Array;
@@ -144,8 +148,22 @@ export interface Scan {
   para: Int32Array;
 }
 
+/** Neighbouring commits share their texts, and a scan is nine bytes per character: the last few are kept. */
+const SCANS = 4;
+const scans = new Map<string, Scan | null>();
+
 /** Where the running text of a LaTeX file is; null when what it opens and closes does not add up. */
 export function scan(s: string): Scan | null {
+  let r = scans.get(s);
+  if (r === undefined) {
+    r = scanned(s);
+    if (scans.size >= SCANS) scans.delete(scans.keys().next().value!);
+  } else scans.delete(s);
+  scans.set(s, r);
+  return r;
+}
+
+function scanned(s: string): Scan | null {
   const n = s.length;
   const prose = new Int32Array(n + 1), cut = new Uint8Array(n + 1), para = new Int32Array(n + 1);
   const stack: string[] = [];
@@ -154,6 +172,21 @@ export function scan(s: string): Scan | null {
   const token = new RegExp(TOKEN.source, 'uy');
   while (i < n) {
     const inText = !stack.length;
+    // most of a text is words and spaces: read without the token pattern where the two agree
+    const first = s.charCodeAt(i);
+    let stop = i;
+    if (first === 32 && !command) do stop++; while (s.charCodeAt(stop) === 32);
+    else if (isAlnum(first)) do stop++; while (isAlnum(s.charCodeAt(stop)));
+    const beyond = s.charCodeAt(stop);
+    if (stop > i && !(first === 32 ? beyond === 9 || beyond === 13 || beyond > 127 : beyond === 95 || beyond === 45 || beyond === 39 || beyond === 46 || beyond > 127)) {
+      if (inText) {
+        prose[i] = texts[texts.length - 1].id;
+        if (first === 32 || i === 0 || isFree(s, i - 1)) cut[i] = 1;
+      }
+      for (; i < stop; i++) para[i] = paragraphs;
+      if (first !== 32) command = false;
+      continue;
+    }
     token.lastIndex = i;
     const t = token.exec(s)?.[0] ?? s[i];
     let end = i + t.length;
@@ -199,13 +232,13 @@ export function scan(s: string): Scan | null {
       if (top === mark) closed = mark; else opened = mark;
     } else isCommand = t[0] === '\\';
 
-    const blank = /^\r?\n$/.test(t) && !s.slice(lineStart, i).trim();
+    const blank = (t === '\n' || t === '\r\n') && !s.slice(lineStart, i).trim();
     if (blank && stack[stack.length - 1]?.[0] === '$') return null;
     prose[i] = inText ? texts[texts.length - 1].id : 0;
     para[i] = paragraphs;
     // an argument belongs to the command in front of it, over a space as well
-    const argument = command && /^\s*[[{*]/.test(s.slice(i, i + 200));
-    cut[i] = inText && !argument && (i === 0 || FREE.test(s[i - 1]) || FREE.test(s[i])) ? 1 : 0;
+    const argument = inText && command && /^\s*[[{*]/.test(s.slice(i, i + 200));
+    cut[i] = inText && !argument && (i === 0 || isFree(s, i - 1) || isFree(s, i)) ? 1 : 0;
 
     if (closed) {
       const text = texts[texts.length - 1];
@@ -221,7 +254,7 @@ export function scan(s: string): Scan | null {
     if (inText && (blank || turn)) paragraphs++;
     if (s[end - 1] === '\n') lineStart = end;
     if (isCommand || (closed && (closed === ']' || closed === '}'))) command = true;
-    else if (!/^[^\S\n]+$/.test(t)) command = false;
+    else if (command && !/^[^\S\n]+$/.test(t)) command = false;
     i = end;
   }
   if (stack.length || texts.length > 1) return null;
@@ -282,7 +315,7 @@ export function undoParts(after: string, before: string): Part[] | null {
       gone += ` ${after.slice(raw[k].from, raw[k].to)}`;
       back += ` ${before.slice(raw[k].bFrom, raw[k].bTo)}`;
     }
-    if (contentOf(kept).size || !contentOf(gone).size || !contentOf(back).size) continue;
+    if (meaningOf(kept).size || !meaningOf(gone).size || !meaningOf(back).size) continue;
     raw.splice(i, next - i, { from, to, bFrom: first.bFrom - (first.from - from), bTo: last.bTo + (to - last.to), plain: false });
     next = i + 1;
   }
@@ -323,17 +356,22 @@ export interface TakenBack {
   /** What was replaced, in `now`'s offsets. */
   edits: Part[];
   /** Parts that stay, by index, with their place in `text`. `moved`: the words are elsewhere now. */
-  left: Array<{ part: number; from: number; to: number; moved?: true }>;
-  /** Parts taken back here; one that was undone already is in neither list. */
+  left: Array<{ part: number; from: number; to: number; moved?: true; /** The edit is elsewhere in its paragraph. */ near?: true }>;
+  /** Parts taken back here; one that was undone already is in `cut`. */
   done: number[];
+  /** Parts somebody undid already. The words they had added may stand somewhere else now, or be meant to be gone. */
+  cut: number[];
 }
 
 /** A citation or a reference: one closed piece that nothing around it depends on. */
-const CITES = /~?\\[A-Za-z]*(?:cite|ref)[A-Za-z]*\*?(?:\[[^[\]{}\\$%&#]*\])*\{[^{}\\$%&#]*\}/gi;
+const CITES = /~?\\[A-Za-z]{0,40}(?:cite|ref)[A-Za-z]{0,40}\*?(?:\[[^[\]{}\\$%&#]*\])*\{[^{}\\$%&#]*\}/gi;
 
 /** Whether typed text and a change that meet are two things: white space between them, or the end of a sentence or clause. */
 const apartAfter = (change: string, typed: string, next: string) => /\s$/.test(change) || /^(?:\s|[.,;:!?](?:\s|$))/.test(typed + next);
 const apartBefore = (typed: string, change: string) => /\s$/.test(typed) || /^\s/.test(change);
+
+const spaceBefore = (s: string) => s.slice(0, s.length - s.trimStart().length);
+const spaceAfter = (s: string) => s.slice(s.trimEnd().length);
 
 /** `now` with `parts` (undoing a change that left `after`) taken back where nobody edited them since. `keep`: parts to leave. */
 export function takeBack(after: string, parts: Part[], now: string, keep: (part: number) => boolean = () => false): TakenBack {
@@ -343,7 +381,7 @@ export function takeBack(after: string, parts: Part[], now: string, keep: (part:
     shift += o.insert.length - (o.to - o.from);
     return { ...o, at, end: at + o.insert.length };
   });
-  const n = scan(now), a = since.length ? scan(after) : null;
+  const n = since.length ? scan(now) : null, a = since.length ? scan(after) : null;
   /** Where after[at] is in `now`; an addition right at `at` comes before it when `past`. */
   const place = (at: number, past: boolean): number => {
     let moved = 0;
@@ -360,16 +398,17 @@ export function takeBack(after: string, parts: Part[], now: string, keep: (part:
   });
 
   /** Whether an edit made since is on the part, or too near to tell them apart. */
-  const isTouched = (u: Part, start: number, end: number): boolean => {
+  const isTouched = (u: Part, start: number, end: number): boolean | 'near' => {
     const { from, to } = u;
     const gone = after.slice(from, to);
+    let near = false;
     for (const [k, o] of since.entries()) {
       if (o.from === o.to ? from < o.from && o.from < to : from === to ? o.from < from && from < o.to : Math.max(from, o.from) < Math.min(to, o.to)) return true;
       if (from === to && o.from === from && o.to === from) return true;
       const before = o.to <= from, meets = before ? o.to === from : o.from === to;
       if (meets && o.insert) {
         if (u.plain ? !(before ? apartBefore(o.insert, gone) : apartAfter(gone, o.insert, now.slice(o.end, o.end + 1)))
-          : !BLANK_LINE.test(before ? /\s*$/.exec(o.insert)![0] + /^\s*/.exec(gone)![0] : /\s*$/.exec(gone)![0] + /^\s*/.exec(o.insert)![0])) return true;
+          : !BLANK_LINE.test(before ? spaceAfter(o.insert) + spaceBefore(gone) : spaceAfter(gone) + spaceBefore(o.insert))) return true;
       }
       // a word that was kept, at this end: what was cut beside it may belong on either side of the typed text
       if (o.insert && !(before ? after.slice(o.to, from) : after.slice(to, o.from)).trim()) {
@@ -382,9 +421,10 @@ export function takeBack(after: string, parts: Part[], now: string, keep: (part:
       let l = s.from, r = s.to;
       if (n) { while (l < r && n.para[l] < n.para[start]) l++; while (r > l && n.para[r - 1] > n.para[end]) r--; }
       const here = now.slice(l, r), prose = here.replace(CITES, '');
-      if (s.structure || STRUCTURE.test(prose)) return true;
-      if (prose !== here && !wordsOf(before ? after.slice(o.to, from) : after.slice(to, o.from)).length) return true;
+      if (s.structure || STRUCTURE.test(prose)) { near = true; continue; }
+      if (prose !== here && !wordsOf(before ? after.slice(o.to, from) : after.slice(to, o.from)).length) near = true;
     }
+    if (near) return 'near';
     if (!since.length) return false;
     if (!n || !n.prose[start] || n.prose[start] !== n.prose[end]) return true;
     if (!u.plain && !(n.cut[start] && n.cut[end])) return true;
@@ -397,7 +437,7 @@ export function takeBack(after: string, parts: Part[], now: string, keep: (part:
 
   const edits: Part[] = [];
   const left: TakenBack['left'] = [];
-  const done: number[] = [];
+  const done: number[] = [], cut: number[] = [];
   parts.forEach((u, part) => {
     const gone = after.slice(u.from, u.to);
     const all = { from: place(u.from, false), to: place(u.to, true) };
@@ -405,21 +445,27 @@ export function takeBack(after: string, parts: Part[], now: string, keep: (part:
     const undoneHere = u.from === u.to && since.some((o) => o.from === u.from && o.to === u.to && o.insert === u.insert);
     const cutOut = !u.insert && since.some((o) => !o.insert && o.from <= u.from && o.to >= u.to);
     // the person put these words somewhere else
-    const words = (gone.trim() || u.insert.trim());
-    const elsewhere = contentOf(words).size && (gone.trim() ? cutOut || undone : !undoneHere) ? since.find((o) => o.insert.includes(words)) : undefined;
+    const words = gone.trim() || u.insert.trim();
+    const looked = gone.trim() ? cutOut || undone : !undoneHere;
+    const elsewhere = looked && meaningOf(words).size ? since.find((o) => o.insert.includes(words)) ?? since.find((o) => mostlyIn(words, o.insert)) : undefined;
     if (elsewhere) {
-      const at = elsewhere.at + elsewhere.insert.indexOf(words);
-      left.push({ part, from: at, to: at + words.length, moved: true });
+      const exact = elsewhere.insert.indexOf(words);
+      const at = elsewhere.at + Math.max(0, exact);
+      left.push({ part, from: at, to: exact < 0 ? elsewhere.end : at + words.length, moved: true });
       return;
     }
-    if (undone || undoneHere || cutOut) return;
+    if (undone || undoneHere || cutOut) { cut.push(part); return; }
     const start = place(u.from, true), end = start + (u.to - u.from);
-    if (!keep(part) && !isTouched(u, start, end)) { edits.push({ from: start, to: end, insert: u.insert }); done.push(part); return; }
+    const touched = keep(part) || isTouched(u, start, end);
+    if (!touched) { edits.push({ from: start, to: end, insert: u.insert }); done.push(part); return; }
     const on = since.filter((o) => (o.from === o.to || u.from === u.to ? o.from <= u.to && o.to >= u.from : Math.max(u.from, o.from) < Math.min(u.to, o.to)));
+    // it was written over where it stood, and stands somewhere else
+    const other = touched === true && on.length && gone.trim() && !mostlyIn(gone, now.slice(all.from, all.to)) ? since.find((o) => !on.includes(o) && mostlyIn(gone, o.insert)) : undefined;
+    if (other) { left.push({ part, from: other.at, to: other.end, moved: true }); return; }
     const at = place(Math.min(u.from, ...on.map((o) => o.from)), !on.length);
-    left.push({ part, from: at, to: Math.max(at, place(Math.max(u.to, ...on.map((o) => o.to)), !!on.length || u.from === u.to)) });
+    left.push({ part, from: at, to: Math.max(at, place(Math.max(u.to, ...on.map((o) => o.to)), !!on.length || u.from === u.to)), ...(touched === 'near' ? { near: true as const } : {}) });
   });
-  return { text: applied(now, edits), edits, left: left.map((l) => ({ ...l, from: movedBy(edits, l.from), to: movedBy(edits, l.to) })), done };
+  return { text: applied(now, edits), edits, left: left.map((l) => ({ ...l, from: movedBy(edits, l.from), to: movedBy(edits, l.to) })), done, cut };
 }
 
 function applied(text: string, edits: Part[]): string {
@@ -439,56 +485,81 @@ export function movedBy(edits: Part[], at: number): number {
   return at + shift;
 }
 
-const FUNCTION_WORDS = new Set(('a an the and or but nor so yet if then than that this these those there here it its he she they them their we us our you your i me my his her '
-  + 'of in on at to by for from with without into onto over under about as is are was were be been being am do does did done has have had having not no '
-  + 'can could may might must shall should will would which who whom whose what when where while how why all any both each few more most other some such only own same too very also just').split(' '));
+/** Words that can move without a change of meaning. "not", "only" or "must" cannot. */
+const LINK_WORDS = new Set('a an the of in on at to by for from with into onto as'.split(' '));
+/** Words any two texts share by chance. */
+const SMALL_WORDS = new Set([...LINK_WORDS, ...('and or but nor so yet if then than that this these those there here it its he she they them their we us our you your i me my his her '
+  + 'without over under about is are was were be been being am do does did done has have had having not no '
+  + 'can could may might must shall should will would which who whom whose what when where while how why all any both each few more most other some such only own same too very also just').split(' ')]);
 
-/** The words that carry a text's meaning, and its numbers, each with how often it stands there. */
-export function contentOf(s: string): Map<string, number> {
+const counted = (s: string, without: Set<string>): Map<string, number> => {
   const out = new Map<string, number>();
   for (const w of wordsOf(s)) {
     const t = w.toLowerCase();
-    if (t[0] === '\\' || FUNCTION_WORDS.has(t) || (t.length < 2 && !/\p{N}/u.test(t))) continue;
+    if (t[0] === '\\' || without.has(t)) continue;
     out.set(t, (out.get(t) ?? 0) + 1);
   }
   return out;
-}
+};
 
+/** The words and numbers of a text that say something, each with how often it stands there. */
+export const contentOf = (s: string): Map<string, number> => counted(s, LINK_WORDS);
+/** The ones that tell which text it is. */
+export const meaningOf = (s: string): Map<string, number> => counted(s, SMALL_WORDS);
+
+const beyond = (a: Map<string, number>, b: Map<string, number>) => new Set([...a].filter(([w, n]) => n > (b.get(w) ?? 0)).map(([w]) => w));
 /** The content words `a` has more often than `b`. */
-export function contentBeyond(a: string, b: string): Set<string> {
-  const have = contentOf(b);
-  return new Set([...contentOf(a)].filter(([w, n]) => n > (have.get(w) ?? 0)).map(([w]) => w));
-}
+export const contentBeyond = (a: string, b: string): Set<string> => beyond(contentOf(a), contentOf(b));
 
-export interface Names { defines: Set<string>; uses: Set<string>; /** The arguments that name files. */ loads: string }
+/** The sentences, paragraphs and rows of a text, as the words that tell them apart. */
+export const passagesOf = (s: string): string[][] => s.split(/(?<=[.!?])\s|\n[^\S\n]*\n|\\\\/).map((x) => [...meaningOf(x).keys()]).filter((x) => x.length);
+/** Whether one of `passages` is there again, a few words changed: a single word may be there by chance. */
+export const isAgain = (passages: string[][], there: (word: string) => boolean): boolean => passages.some((words) => { const n = words.filter(there).length; return n >= 2 && n * 2 >= words.length; });
+const mostlyIn = (text: string, other: string): boolean => { const there = meaningOf(other); return isAgain(passagesOf(text), (w) => there.has(w)); };
 
-/** The labels, citation keys, macros and environments a text defines, and those it uses. */
+export interface Names { defines: Map<string, number>; uses: Map<string, number>; /** The arguments that name files. */ loads: string }
+
+/** Every repeat is bounded: these run over anyone's text, and an open bracket must not be searched to the end of it from each command. */
+const S = '\\s{0,8}', OPTION = `(?:\\[[^\\]]{0,300}\\]${S})`, AZ = '[A-Za-z]{0,40}', ARG = '\\{([^{}]*)\\}';
+const DEFINE_LABEL = new RegExp(`\\\\label${S}${OPTION}?${ARG}|\\blabel${S}=${S}\\{?([^{},\\]\\s]+)`, 'g');
+const DEFINE_ITEM = new RegExp(`\\\\bibitem${S}${OPTION}?${ARG}`, 'g');
+const DEFINE_ENTRY = /^[^\S\n]{0,8}@\w{1,40}\s{0,8}[{(]\s{0,8}([^\s,{}()]+)\s{0,8},/gm;
+const DEFINE_COMMAND = /\\(?:(?:re)?newcommand|providecommand|DeclareRobustCommand|DeclareMathOperator|(?:New|Renew|Provide|Declare)DocumentCommand|DeclarePairedDelimiter|newlength|newcounter|[gex]?def|let)\s{0,8}\*?\s{0,8}\{?\s{0,8}(\\[A-Za-z@]+)/g;
+const DEFINE_ENVIRONMENT = new RegExp(`\\\\(?:(?:re)?newenvironment|newtheorem|(?:New|Renew|Provide|Declare)DocumentEnvironment|newtcolorbox)${S}\\*?${S}${OPTION}?${ARG}`, 'g');
+const USE_LABEL = new RegExp(`\\\\${AZ}ref${AZ}\\*?${S}${OPTION}{0,3}${ARG}(?:${ARG})?`, 'gi');
+const USE_KEY = new RegExp(`\\\\${AZ}cite${AZ}\\*?${S}${OPTION}{0,3}${ARG}`, 'gi');
+const USE_ENVIRONMENT = new RegExp(`\\\\begin${S}${ARG}`, 'g');
+const LOADS = new RegExp(`\\\\(?:input|include\\w{0,20}|subfile|(?:sub)?import|bibliography|addbibresource|lstinputlisting|verbatiminput)${S}${OPTION}{0,3}((?:${S}\\{[^{}]*\\}){1,3})`, 'g');
+
+/** The labels, citation keys, macros and environments a text defines, and those it uses, each with how often. */
 export function namesIn(s: string): Names {
-  const defines = new Set<string>(), uses = new Set<string>();
+  const defines = new Map<string, number>(), uses = new Map<string, number>();
   const text = s.replace(/(?<!\\)((?:\\\\)*)%.*/g, '$1');
   const each = (re: RegExp, add: (m: RegExpMatchArray) => void) => { for (const m of text.matchAll(re)) add(m); };
+  const count = (to: Map<string, number>, name: string) => to.set(name, (to.get(name) ?? 0) + 1);
   const keys = (list: string) => list.split(',').map((k) => k.trim()).filter(Boolean);
-  each(/\\label\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}|\blabel\s*=\s*\{?([^{},\]\s]+)/g, (m) => defines.add(`label ${(m[1] ?? m[2]).trim()}`));
-  each(/\\bibitem\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g, (m) => defines.add(`cite ${m[1].trim()}`));
-  each(/^[^\S\n]*@\w+\s*[{(]\s*([^\s,{}()]+)\s*,/gm, (m) => defines.add(`cite ${m[1]}`));
-  each(/\\(?:(?:re)?newcommand|providecommand|DeclareRobustCommand|DeclareMathOperator|(?:New|Renew|Provide|Declare)DocumentCommand|DeclarePairedDelimiter|newlength|newcounter|[gex]?def|let)\s*\*?\s*\{?\s*(\\[A-Za-z@]+)/g, (m) => defines.add(m[1]));
-  each(/\\(?:(?:re)?newenvironment|newtheorem|(?:New|Renew|Provide|Declare)DocumentEnvironment|newtcolorbox)\s*\*?\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g, (m) => defines.add(`begin ${m[1].trim()}`));
-  each(/\\[A-Za-z]*ref[A-Za-z]*\*?\s*(?:\[[^\]]*\]\s*)*\{([^{}]*)\}(?:\{([^{}]*)\})?/gi, (m) => { for (const k of [...keys(m[1]), ...keys(m[2] ?? '')]) uses.add(`label ${k}`); });
-  each(/\\[A-Za-z]*cite[A-Za-z]*\*?\s*(?:\[[^\]]*\]\s*)*\{([^{}]*)\}/gi, (m) => { for (const k of keys(m[1])) uses.add(`cite ${k}`); });
-  each(/\\begin\s*\{([^{}]*)\}/g, (m) => uses.add(`begin ${m[1].trim()}`));
-  each(/\\[A-Za-z@]+/g, (m) => uses.add(m[0]));
+  each(DEFINE_LABEL, (m) => count(defines, `label ${(m[1] ?? m[2]).trim()}`));
+  each(DEFINE_ITEM, (m) => count(defines, `cite ${m[1].trim()}`));
+  each(DEFINE_ENTRY, (m) => count(defines, `cite ${m[1]}`));
+  each(DEFINE_COMMAND, (m) => count(defines, m[1]));
+  each(DEFINE_ENVIRONMENT, (m) => count(defines, `begin ${m[1].trim()}`));
+  each(USE_LABEL, (m) => { for (const k of [...keys(m[1]), ...keys(m[2] ?? '')]) count(uses, `label ${k}`); });
+  each(USE_KEY, (m) => { for (const k of keys(m[1])) count(uses, `cite ${k}`); });
+  each(USE_ENVIRONMENT, (m) => count(uses, `begin ${m[1].trim()}`));
+  each(/\\[A-Za-z@]+/g, (m) => count(uses, m[0]));
   let files = '';
-  each(/\\(?:input|include\w*|subfile|(?:sub)?import|bibliography|addbibresource|lstinputlisting|verbatiminput)\s*(?:\[[^\]]*\])*((?:\s*\{[^{}]*\})+)/g, (m) => { files += m[1]; });
+  each(LOADS, (m) => { files += m[1]; });
   return { defines, uses, loads: files };
 }
 
 /** Whether a text loads or sets up something whose names it does not give. */
-export const setsUp = (s: string): boolean => /\\(?:usepackage|RequirePackage|documentclass|LoadClass|PassOptionsTo\w+|newcolumntype|use\w*library|tcbuselibrary|theoremstyle|addbibresource|bibliography)\b/.test(s);
+export const setsUp = (s: string): boolean => /\\(?:usepackage|RequirePackage|documentclass|LoadClass|PassOptionsTo\w{1,20}|newcolumntype|use\w{0,20}library|tcbuselibrary|theoremstyle|addbibresource|bibliography)\b/.test(s);
 
 /** Whether `text` loads the file at `path`: \input{ch/intro}, \includegraphics{plot.pdf}. */
 export function loads(text: string, path: string): boolean {
   const name = path.slice(path.lastIndexOf('/') + 1);
   const stem = name.lastIndexOf('.') > 0 ? name.slice(0, name.lastIndexOf('.')) : name;
+  if (!text.includes(stem)) return false;
   const quoted = stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`[{,/]\\s*${quoted}(\\.\\w+)?\\s*[},]`).test(text);
 }
