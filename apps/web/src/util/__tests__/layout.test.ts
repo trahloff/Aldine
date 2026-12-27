@@ -62,6 +62,10 @@ describe('what a project opens on', () => {
     expect(startPanes({ ...none, reader: true, pdf: false, layout: 'editor' }).layout).toBe('editor');
   });
 
+  it('is never an empty PDF pane on a phone, and stays the PDF alone in a wide window, for someone who can edit', () => {
+    expect(startPanes({ ...none, reader: false, pdf: false, layout: 'pdf', pane: 'pdf' })).toEqual({ layout: 'pdf', pane: 'editor' });
+  });
+
   it('shows the text a link points to, whatever was chosen before', () => {
     for (const reader of [true, false]) {
       expect(startPanes({ ...none, reader, link: 'text' })).toEqual({ layout: null, pane: 'editor' });

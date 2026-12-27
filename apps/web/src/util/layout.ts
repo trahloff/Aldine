@@ -62,8 +62,8 @@ export function rememberPhonePane(pane: PhonePane): void {
 /**
  * What a project opens on, for a wide window (`layout`, null: by its width)
  * and for a phone (`pane`). What the person chose before counts. Without a
- * choice, someone who cannot edit (`reader`) starts on the PDF, and never on a
- * PDF pane with nothing in it. A link to a place in the text shows the text;
+ * choice, someone who cannot edit (`reader`) starts on the PDF. They never
+ * start on a PDF pane with nothing in it, and on a phone nobody does. A link to a place in the text shows the text;
  * one to a comment shows it beside the card where there is room, and on a
  * phone the card covers either pane.
  */
@@ -71,7 +71,7 @@ export function startPanes({ reader, pdf, link, layout, pane }: {
   reader: boolean; pdf: boolean; link: 'text' | 'comment' | null; layout: Layout | null; pane: PhonePane | null;
 }): { layout: Layout | null; pane: PhonePane } {
   if (link === 'text') return { layout: layout && revealLayout(layout, 'editor'), pane: 'editor' };
-  if (!reader) return { layout, pane: pane ?? 'editor' };
+  if (!reader) return { layout, pane: pdf ? pane ?? 'editor' : 'editor' };
   if (!pdf) return { layout: layout === 'pdf' ? null : layout, pane: 'editor' };
   return { layout: layout ?? (link === 'comment' ? null : 'pdf'), pane: pane ?? 'pdf' };
 }

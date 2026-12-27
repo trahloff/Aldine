@@ -103,7 +103,7 @@ function eligible(part: TourPart, ctx: TourContext): TourStop[] {
   return STOPS.filter((s) => s.part === part
     && (!ctx.guest || s.guest)
     && (!s.when || s.when(ctx))
-    && targetsOf(s, ctx).some((t) => onScreen(byTestId(t.testId)) || (opens && !!t.tab && !!byTestId(t.testId))));
+    && targetsOf(s, ctx).some((t) => onScreen(byTestId(t.testId)) || ((opens ? !!t.tab : !!t.pane) && !!byTestId(t.testId))));
 }
 
 export default function Tour(props: TourProps) {
@@ -282,6 +282,8 @@ function Run({ part, ctx, actions, onAnswer, onClose }: PartProps) {
     // under a dialog the page may be inert, with no target to be found
     if (paused || layoutNow.current === ctx.layout) return;
     layoutNow.current = ctx.layout;
+    // what a stop opened in the other layout is not what this one opens
+    putBack();
     const next = eligible(part, ctx);
     const order = STOPS.indexOf(stops[wanted.current]);
     dir.current = 1;
@@ -298,9 +300,13 @@ function Run({ part, ctx, actions, onAnswer, onClose }: PartProps) {
     let moved = restore.current;
     // a sidebar the person closed on its stop stays closed: the tour moves on
     const gone = lost.current;
-    const closed = typeof gone === 'object' && gone.stop === next && gone.target.tab;
+    const closed = typeof gone === 'object' && gone.stop === next && (gone.target.tab || gone.target.pane);
+    const pane = phone ? targets.find((t) => t.pane && byTestId(t.testId))?.pane : undefined;
     if (tab && !phone && !closed && actions?.showSidebar) {
       const undo = actions.showSidebar(tab);
+      moved = restore.current ??= undo;
+    } else if (pane && !closed && actions?.showPane) {
+      const undo = actions.showPane(pane);
       moved = restore.current ??= undo;
     } else {
       putBack();

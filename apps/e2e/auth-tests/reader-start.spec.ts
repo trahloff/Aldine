@@ -1,3 +1,8 @@
+import { spawn, type ChildProcess } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
 import type { Browser, BrowserContextOptions, Page } from '@playwright/test';
 import { test, expect, tourSeen } from '../fixtures';
 
@@ -43,6 +48,19 @@ async function invite(owner: Person, id: string, who: Person, role: 'review' | '
   const invites = await (await who.page.request.get('/api/invitations')).json();
   const mine = invites.find((i: { project: { id: string } }) => i.project.id === id);
   expect((await who.page.request.post(`/api/invitations/${mine.id}/accept`)).ok()).toBeTruthy();
+}
+
+/** Opens the project through a share link that lets people in without an account. */
+async function guest(browser: Browser, baseURL: string, owner: Person, id: string, role: 'review' | 'view', options: BrowserContextOptions = {}) {
+  expect((await owner.page.request.post(`/api/projects/${id}/links`, { data: { role, guests: true } })).ok()).toBeTruthy();
+  const { token } = (await (await owner.page.request.get(`/api/projects/${id}`)).json()).share.links.at(-1);
+  n += 1;
+  const ctx = await browser.newContext({ baseURL, storageState: tourSeen(baseURL), extraHTTPHeaders: { 'x-forwarded-for': `203.0.115.${(n % 250) + 1}` }, ...options });
+  const page = await ctx.newPage();
+  await page.goto(`/p/${id}#link=${token}`);
+  await page.getByTestId('guest-name').fill('Gus');
+  await page.getByTestId('guest-join-submit').click();
+  return { page, email: '' };
 }
 
 const comment = async (by: Person, id: string, quote: string, body: string) => {
@@ -283,6 +301,176 @@ test('the comment button says Comment, and a right click in the PDF keeps the wo
     await expect(page.getByTestId('more-comment')).toHaveText('Comment on the selection');
   } finally {
     await close(owner, id, rita);
+  }
+});
+
+for (const mode of ['source', 'visual'] as const) {
+  test(`words selected in the PDF are let go of by a right click in the ${mode} text`, async ({ browser, baseURL }) => {
+    const owner = await person(browser, baseURL!, 'Olive');
+    const id = await paper(owner, 'Right click in the text');
+    const { page } = owner;
+    try {
+      await page.addInitScript((m) => { localStorage.setItem('aldine.layout', 'both'); localStorage.setItem('aldine.editorMode', m); }, mode);
+      await page.goto(`/p/${id}`);
+      const line = page.locator('.cm-line').filter({ hasText: 'We counted every petal' });
+      await expect(line).toBeVisible();
+      const quote = page.getByTestId('comment-quote');
+      const rightClick = async () => {
+        await selectInPdf(page, 'lean away from the evening');
+        const box = (await line.boundingBox())!;
+        await page.mouse.click(box.x + 30, box.y + box.height / 2, { button: 'right' });
+      };
+
+      // words selected in the text after it are the ones the comment is on
+      await rightClick();
+      await page.keyboard.press('Home');
+      for (let i = 0; i < 'We counted'.length; i++) await page.keyboard.press('Shift+ArrowRight');
+      await page.getByTestId('add-comment').click();
+      await expect(quote).toHaveText('We counted');
+      await page.keyboard.press('Escape');
+      await expect(quote).toHaveCount(0);
+
+      // and without any, the ones in the PDF do not come back: a system that
+      // selects the word under a right click has that one
+      await rightClick();
+      await page.getByTestId('add-comment').click();
+      await expect(quote.or(page.locator('.toast')).first()).toBeVisible();
+      await expect(page.getByText('lean away from the evening', { exact: true }).and(quote)).toHaveCount(0);
+    } finally {
+      await close(owner, id);
+    }
+  });
+}
+
+test('on a phone someone who can edit starts on the text of a project without a PDF, and keeps their pane for the others', async ({ browser, baseURL }) => {
+  const ed = await person(browser, baseURL!, 'Edda', PHONE);
+  const [bare, done] = [await paper(ed, 'No PDF yet', false), await paper(ed, 'Has a PDF')];
+  const { page } = ed;
+  try {
+    await page.route('**/compile', (r) => r.fulfill({ status: 503, json: { error: 'The compiler is down.' } }));
+    await page.addInitScript(() => { if (!localStorage.getItem('aldine.phonePane')) localStorage.setItem('aldine.phonePane', 'pdf'); });
+    await page.goto(`/p/${bare}`);
+    await expect(page.locator('.cm-content')).toContainText('Tall poppies lean');
+    await expect(code(page)).toBeVisible();
+    await expect(page.getByTestId('phone-show-editor')).toHaveAttribute('aria-checked', 'true');
+    expect(await page.evaluate(() => localStorage.getItem('aldine.phonePane'))).toBe('pdf');
+    await page.goto(`/p/${done}`);
+    await expect(pages(page)).toBeVisible({ timeout: 60_000 });
+    await expect(code(page)).toBeHidden();
+  } finally {
+    await page.request.delete(`/api/projects/${done}?permanent=1`);
+    await close(ed, bare);
+  }
+});
+
+test('on a phone the tour shows someone who starts on the PDF where the files are, and gives the PDF back', async ({ browser, baseURL }) => {
+  const [owner, rita] = [await person(browser, baseURL!, 'Olive'), await person(browser, baseURL!, 'Rita', PHONE)];
+  const id = await paper(owner, 'Tour of the poppies');
+  await invite(owner, id, rita, 'review');
+  const { page } = rita;
+  const card = page.getByTestId('tour-card');
+  const start = async () => {
+    await page.getByTestId('toolbar-more').click();
+    await page.getByTestId('toolbar-more-sheet').getByTestId('menu-tour').click();
+    await expect(card).toHaveAttribute('data-stop', 'files');
+    await expect(page.getByTestId('phone-files')).toBeInViewport();
+    await expect(code(page)).toBeVisible();
+  };
+  try {
+    await page.goto(`/p/${id}`);
+    await expect(pages(page)).toBeVisible({ timeout: 60_000 });
+    await start();
+    await page.getByTestId('tour-next').click();
+    await expect(card).toHaveAttribute('data-stop', 'typeset');
+    await expect(code(page)).toBeHidden();
+    await page.getByTestId('tour-back').click();
+    await expect(card).toHaveAttribute('data-stop', 'files');
+    await expect(code(page)).toBeVisible();
+    await page.getByTestId('tour-skip').click();
+    await expect(code(page)).toBeHidden();
+    expect(await page.evaluate(() => localStorage.getItem('aldine.phonePane'))).toBeNull();
+
+    // the person's own switch during the stop wins
+    await start();
+    await page.getByTestId('phone-show-pdf').click();
+    await expect(card).toHaveAttribute('data-stop', 'typeset');
+    await expect(code(page)).toBeHidden();
+  } finally {
+    await close(owner, id, rita);
+  }
+});
+
+/** A server and a compiler of the test's own, on one data folder: the server can be started again. */
+async function ownStack() {
+  const root = path.join(__dirname, '..', '..');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-reader-restart-'));
+  const free = () => new Promise<number>((r) => { const s = net.createServer().listen(0, () => { const { port } = s.address() as net.AddressInfo; s.close(() => r(port)); }); });
+  const [port, compiler] = [await free(), await free()];
+  const base = `http://localhost:${port}`;
+  const env: NodeJS.ProcessEnv = { ...process.env, DATA_DIR: `${dir}/data` };
+  for (const k of ['DATABASE_URL', 'REDIS_URL', 'BASE_PATH', 'ALDINE_PUBLIC_URL', 'ALDINE_PROTECTED_PROJECTS', 'ALDINE_MCP_TOKEN', 'REMOTE_PROVIDERS', 'NODE_OPTIONS', 'SENTRY_DSN']) delete env[k];
+  const up = (url: string) => expect.poll(() => fetch(url).then((r) => r.ok, () => false), { timeout: 150_000 }).toBe(true); // a cold start on a busy machine
+  const stop = (c: ChildProcess) => new Promise<void>((r) => {
+    if (c.exitCode !== null || c.signalCode !== null) { r(); return; }
+    c.once('exit', () => r());
+    c.kill('SIGTERM');
+    setTimeout(() => c.kill('SIGKILL'), 15_000).unref();
+  });
+  fs.mkdirSync(`${dir}/data`);
+  const tex = spawn(process.execPath, ['server.js'], { cwd: path.join(root, 'compiler'), env: { ...env, PORT: String(compiler) }, stdio: 'ignore' });
+  const start = async () => {
+    const child = spawn(process.execPath, ['--import', 'tsx', 'src/index.ts'], {
+      cwd: path.join(root, 'server'), stdio: 'ignore',
+      env: { ...env, PORT: String(port), META_DIR: `${dir}/meta`, CACHE_DIR: `${dir}/cache`, COMPILER_URL: `http://localhost:${compiler}`, AUTH_ENABLED: '1', ALDINE_TEST_HOOKS: '1', TRUST_PROXY: '1', RL_REGISTER_BURST: '200' },
+    });
+    await up(`${base}/api/health`);
+    return child;
+  };
+  let server = await start();
+  await up(`http://localhost:${compiler}/health`);
+  return {
+    base,
+    restart: async () => { await stop(server); server = await start(); },
+    end: async () => { await stop(server); await stop(tex); fs.rmSync(dir, { recursive: true, force: true }); },
+  };
+}
+
+test('after the server has restarted, who cannot edit still starts on the PDF, a guest too', async ({ browser }) => {
+  test.skip(!!process.env.ALDINE_AUTH_URL, 'starts servers of its own');
+  test.setTimeout(400_000); // two cold starts
+  const s = await ownStack();
+  try {
+    const [owner, vera, phone, other] = [await person(browser, s.base, 'Olive'), await person(browser, s.base, 'Vera'), await person(browser, s.base, 'Pia', PHONE), await person(browser, s.base, 'Sam')];
+    const id = await paper(owner, 'Poppies after an update');
+    await invite(owner, id, vera, 'view');
+    await invite(owner, id, phone, 'review');
+    await s.restart();
+    // nobody typesets again, so what shows is the PDF from before
+    for (const p of [vera, phone]) await p.page.route('**/compile', (r) => r.fulfill({ status: 503, json: { error: 'The compiler is down.' } }));
+    for (const { page } of [vera, phone]) {
+      await watchText(page);
+      await page.goto(`/p/${id}`);
+    }
+    const gus = await guest(browser, s.base, owner, id, 'view');
+    for (const { page } of [vera, phone, gus]) {
+      await expect(pages(page)).toBeVisible({ timeout: 60_000 });
+      await expect(page.locator('.pdf-text').first()).toContainText('Tall poppies lean');
+      await expect(code(page)).toHaveAttribute('data-loaded', 'true');
+      await expect(code(page)).toBeHidden();
+    }
+    for (const { page } of [vera, phone]) expect(await textSeen(page)).toBe(0);
+
+    // the answer is for those who may read the PDF, and only them
+    const status = `/api/projects/${id}/compile-status?branch=main`;
+    const { result, lastPdf } = await (await vera.page.request.get(status)).json();
+    expect(result).toBeNull();
+    expect((await vera.page.request.get(lastPdf.pdfUrl)).status()).toBe(200);
+    const refused = await other.page.request.get(lastPdf.pdfUrl);
+    expect(refused.ok()).toBe(false);
+    expect((await other.page.request.get(status)).status()).toBe(refused.status());
+    for (const p of [owner, vera, phone, other, gus]) await p.page.context().close();
+  } finally {
+    await s.end();
   }
 });
 

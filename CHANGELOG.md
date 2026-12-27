@@ -179,7 +179,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   buttons and the Editor/PDF switch bring up the text, and the browser remembers
   what they choose. Links to a line or a comment still open that place.
 - On a phone, the pane you choose with the Editor/PDF switch is still there
-  after a reload.
+  after a reload. A project without a PDF opens on the text all the same.
+- After a restart or an update of the server, a project opens with its last PDF
+  again, before anyone typesets it. `compile-status` names it as `lastPdf` when
+  the server no longer remembers a run.
 - For reviewers the toolbar's comment button says **Comment**, and on a phone
   the notice says where to find it: **Comment on the selection** in the … menu,
   which the PDF's own … menu has now too.

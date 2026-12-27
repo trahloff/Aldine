@@ -819,11 +819,12 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
       });
       selection.current = { ...passage, ...start, inside };
     };
-    // A press for the context menu or a second finger selects nothing new,
-    // and nor does the focus it brings: what is selected stays selected.
+    // In the PDF, a press for the context menu or a second finger selects
+    // nothing new, and nor does the focus it brings: what is selected stays.
     let aside = false;
     const press = (e: PointerEvent) => {
-      aside = !e.isPrimary || e.button !== 0 || (isMac && e.ctrlKey);
+      aside = (!e.isPrimary || e.button !== 0 || (isMac && e.ctrlKey))
+        && e.target instanceof Element && !!e.target.closest('.pdf-pane');
       if (!aside) forget(e);
     };
     const forget = (e: Event) => {
