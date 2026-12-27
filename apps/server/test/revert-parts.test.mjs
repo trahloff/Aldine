@@ -148,9 +148,10 @@ try {
   // ---- moved words, however few ----
   await stays('a year moved to the end of its sentence', tex('In 2020, we measured the depth at every site.'), tex('We measured the depth at every site in 2020.'), tex('Later we measured the depth at every site in 2020.'), { places: 2 });
   {
+    const middle = 'The first survey ran for two weeks. It reached nine stations along the coast.\n\nWind kept the crew ashore on three days.';
     const short = 'Four boats were used.', long = 'A second survey followed in spring, with more people, better weather and a longer list of stations than before.';
-    const after = tex(`Middle part stays.\n\n${long}\n\n${short}\n\nEnd.`);
-    const p = await project({ 'main.tex': tex(`${short}\n\nMiddle part stays.\n\nEnd.`) }, { 'main.tex': after });
+    const after = tex(`${middle}\n\n${long}\n\n${short}\n\nEnd.`);
+    const p = await project({ 'main.tex': tex(`${short}\n\n${middle}\n\nEnd.`) }, { 'main.tex': after });
     await p.person({ 'main.tex': after.replace('better', 'much better') });
     const r = await p.revert({ partial: true });
     eq(p.read('main.tex').split(short).length, 2, `a short paragraph moved below a new one stands once: ${r.status} ${p.read('main.tex')}`);
