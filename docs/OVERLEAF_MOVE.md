@@ -32,7 +32,7 @@ that Overleaf takes with **New project → Upload project**:
 ```sh
 mkdir -p /srv/overleaf-back && chown 10001 /srv/overleaf-back
 docker compose stop app
-docker compose run --rm -v /srv/overleaf-back:/out app \
+docker compose run --rm --no-deps -v /srv/overleaf-back:/out app \
   node dist/cli/overleaf-export.js --to /out
 ```
 
@@ -82,20 +82,27 @@ not used.
 
 ## 2. The dry run
 
-In the folder with Aldine's `docker-compose.yml`:
+In the folder with Aldine's `docker-compose.yml`, with the version of Aldine
+that has the importer:
 
 ```sh
-docker compose run --rm \
+mkdir -p /srv/overleaf-report && chown 10001 /srv/overleaf-report
+docker compose run --rm --no-deps \
   -v /srv/overleaf-export/mongo.archive:/overleaf/mongo.archive:ro \
   -v ~/sharelatex_data:/overleaf/overleaf:ro \
   -v /srv/overleaf-report:/report \
   app node dist/cli/overleaf-import.js plan --from /overleaf --report /report
 ```
 
+If you build Aldine from its repository, write `docker compose
+--project-directory . -f deploy/docker-compose.full.yml` in place of `docker
+compose` in every command of this guide, with the other `-f` and `--profile`
+options you use.
+
 It reads every project and its whole history, writes up to 30 projects to a
 temporary folder to measure time and disk, and removes them again. `--report`
-is optional and writes the full report; `/srv/overleaf-report` has to be
-writable for uid 10001 (`chown 10001 /srv/overleaf-report`).
+is optional and writes the full report. The importer runs as uid 10001, so that
+user has to be able to write there.
 
 If the importer cannot read the files, let uid 10001 read them, or mount a copy.
 
@@ -118,7 +125,7 @@ Decide first how people sign in, because new accounts are made for that:
 5. Run the move. It is the same command as the dry run, with `move`:
 
 ```sh
-docker compose run --rm \
+docker compose run --rm --no-deps \
   -v /srv/overleaf-export/mongo.archive:/overleaf/mongo.archive:ro \
   -v ~/sharelatex_data:/overleaf/overleaf:ro \
   app node dist/cli/overleaf-import.js move --from /overleaf

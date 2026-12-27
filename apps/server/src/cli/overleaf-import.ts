@@ -1,7 +1,7 @@
 /**
  * Moves a self-hosted Overleaf to this Aldine (docs/OVERLEAF_MOVE.md):
  *
- *   docker compose run --rm -v /srv/overleaf-export:/overleaf:ro app \
+ *   docker compose run --rm --no-deps -v /srv/overleaf-export:/overleaf:ro app \
  *     node dist/cli/overleaf-import.js plan --from /overleaf
  *
  * It reads a dump of Overleaf's database and its data folder, never a running

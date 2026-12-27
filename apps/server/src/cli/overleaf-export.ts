@@ -2,7 +2,7 @@
  * The way back from Aldine to Overleaf (docs/OVERLEAF_MOVE.md): the current
  * files of every project as a ZIP that Overleaf's “Upload project” takes.
  *
- *   docker compose run --rm -v /srv/overleaf-back:/out app \
+ *   docker compose run --rm --no-deps -v /srv/overleaf-back:/out app \
  *     node dist/cli/overleaf-export.js --to /out
  *
  * It changes nothing in Aldine.
