@@ -30,7 +30,8 @@ describe('what a revert left', () => {
     expect(leftOf(new Error('x'))).toBeNull();
   });
   it('quotes what stood there before', () => {
-    expect(whyLeft(place({ text: 'higher', back: 'low' }))).toBe('Edited since. Before the change: “low”');
+    expect(whyLeft(place({ text: 'higher', back: 'low' }))).toBe('This passage was edited since. Before the change: “low”');
+    expect(whyLeft(place({ why: 'needed' }))).toBe('Still in use: text that stays refers to it');
     expect(isWholeFile(place({ why: 'file-changed' }))).toBe(true);
     expect(isWholeFile(place({ text: 'higher' }))).toBe(false);
   });

@@ -765,13 +765,15 @@ the stored answer, never from what a comment says.
   that opens the diff of the session's commits and a **Revert these changes**
   button. Revert creates one new commit that undoes them; history is never
   rewritten. With auto-typeset on the preview re-typesets after the revert,
-  with it off the preview is marked stale. A person's later edits stay:
-  the revert compares word by word, so typing in the same paragraph does not
-  hold it up. Only where they edited the changed words themselves does that
-  passage stay as it is, together with what belongs to it (the other brace,
-  the other end of a moved paragraph); a list names each such place, why it
-  stays and opens it. If nothing else is left to take back, nothing is
-  committed. The same prompt reaches you when you were
+  with it off the preview is marked stale. A person's later edits stay.
+  Where git finds one on the same or the next line, plain text is compared
+  word by word, so typing elsewhere in a paragraph does not hold the revert
+  up. Everything else (a table, list or other environment, a formula, a
+  command with its arguments, a comment) goes as a whole, or stays as a whole
+  if someone edited it since. What belongs to a passage that stays stays too:
+  the other end of moved words, a label, macro, reference or file still in
+  use. In doubt a passage stays. A list names each such place, why it stays
+  and opens it. If nothing else is left to take back, nothing is committed. The same prompt reaches you when you were
   not watching at all: open a project whose branch carries Claude commits
   newer than your last visit and the toast says "Claude edited N files while
   you were away" — "in this project" if you had never opened it. The mark is
