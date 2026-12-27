@@ -133,7 +133,7 @@ A project that did not change in Overleaf is left alone. For one that did:
 | Owner, editor, reviewer, viewer | Owner, can edit, can review, can view. |
 | Link sharing | A new link with the same right. Who came in by the old link is in by the new one. |
 | Open invitation | An open invitation with the same end date. |
-| Archived, trashed | Archived, for the same people. A trashed project also gets the tag “Overleaf trash”. It is not put in Aldine's trash, which is emptied after 30 days and for everybody. |
+| Archived, trashed | Archived, for the same people. A trashed project also gets the tag “Overleaf trash”. It is not put in Aldine's trash, which is emptied after 30 days and for everybody. Somebody who came in by a link has it on their normal list. |
 | Tag | Tag, for the same person. |
 | Files and folders | The same, byte for byte. |
 | Main document, compiler | The same. LaTeX with DVI becomes pdfLaTeX. |
@@ -149,7 +149,8 @@ versions by the same people that follow each other without a pause of five
 minutes, and of at most one hour. A labelled version always ends a commit. The
 message says which files changed, and its last lines name the Overleaf versions
 in it. Text that was marked as deleted by a tracked change is left out of each
-version, as Overleaf leaves it out of the PDF.
+version, as Overleaf leaves it out of the PDF. Versions that changed no file
+are part of the next commit, with their authors.
 
 If a part of Overleaf's history is damaged, the rest comes over and the report
 names the gap.

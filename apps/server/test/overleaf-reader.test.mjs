@@ -82,5 +82,52 @@ check(long.every((x) => Buffer.byteLength(x) <= 900 && x.split('/').every((seg) 
 const taken = new Set();
 eq(['Submitted to Journal', 'submitted to journal', '--force', 'v1.0', '../..', 'a@{b}', '', 'x.lock'].map((t) => tagName(t, taken)), ['Submitted-to-Journal', 'submitted-to-journal-2', 'force', 'v1.0', 'version', 'a-at-b', 'version-2', 'x-lock'], 'labels become names git accepts');
 
+// ---- one project: what a real Overleaf showed ----
+{
+  const { People } = await import('../src/overleaf/people.ts');
+  const { readProject, writeHistory } = await import('../src/overleaf/project.ts');
+  const q = new FakeOverleaf(path.join(tmp, 'q'));
+  const [a, b] = [q.user('a@example.org', 'Ann', 'A'), q.user('b@example.org', 'Bob', 'B')];
+  const text = 'Thirty new text ago';
+  const meta = (user) => ({ user_id: user, ts: new Date('2024-05-24T13:00:00Z') });
+  const paper = q.project(a, 'P', { docs: { 'main.tex': { text, ranges: { changes: [
+    { id: 'd1', op: { d: 'years', p: 7 }, metadata: meta(a) },
+    { id: 'i1', op: { i: 'new text', p: 7 }, metadata: meta(a) },
+  ] } } } });
+  const none = q.project(a, 'Nothing left');
+  const at = (m) => new Date(Date.UTC(2024, 0, 1, 10, m)).toISOString();
+  const ch = (op, user, m) => ({ operations: op ? [op] : [], timestamp: at(m), authors: [], v2Authors: [user] });
+  const file = (id, name, t) => ({ pathname: name, file: { hash: q.blob(id, t) } });
+  q.chunk(paper.id, 0, {}, [
+    ch(file(paper.id, 'main.tex', text), a, 0), ch(null, b, 10), ch({ pathname: 'main.tex', textOperation: [text.length, '!'] }, a, 20),
+    ch(file(paper.id, 'draft.tex', 'x'), b, 40), ch({ pathname: 'draft.tex', newPathname: '' }, b, 41), ch({ pathname: 'main.tex', textOperation: [text.length, -1] }, a, 60),
+  ]);
+  q.label(paper.id, 'With the draft gone', 5, b, at(42));
+  q.chunk(none.id, 0, {}, [ch(file(none.id, 'main.tex', 'x'), b, 0), ch({ pathname: 'main.tex', newPathname: '' }, b, 1)]);
+  const d = await Dump.open(q.dump(), work);
+  const src = new OverleafSource(d, path.join(tmp, 'q', 'data'));
+  const people = new People([...src.users.values()], []);
+  const written = async (pid) => {
+    const log = [];
+    const project = readProject(src, pid, people);
+    let last = '';
+    const sink = { commits: 0, tag: async (name) => { log.push(`tag ${name}`); }, commit: async (c, always) => {
+      const now = JSON.stringify([...c.tree].map(([f, x]) => [f, x.hash]).sort());
+      if (now === (last || '[]') && !always) return false;
+      last = now;
+      sink.commits++;
+      log.push([c.author.name, /Overleaf-versions: (.*)/.exec(c.message)?.[1] ?? c.message.trim(), ...[...c.message.matchAll(/Co-authored-by: (.*) </g)].map((m) => m[1])].join(' | '));
+      return true;
+    } };
+    await writeHistory(src, project, people, sink, { after: -1, labels: project.labels, takenTags: new Set(), continues: false });
+    return { log, review: project.review('main') };
+  };
+  const w = await written(paper.id);
+  eq(w.log, ['Ann A | 1-1', 'Ann A | 2-3 | Bob B', 'Bob B | 4-5', 'tag With-the-draft-gone', 'Ann A | 6-6'], 'versions that changed no file keep their author, and a label its own version');
+  eq((await written(none.id)).log, ['Bob B | 1-2'], 'a file added and deleted again is still in the history');
+  eq([w.review.threads.map((c) => [c.anchor.quote, c.suggestion]), w.review.counts.insertions, w.review.counts.deletions], [[['new text', 'years']], 1, 1], 'a deletion right before an insertion is used once');
+  d.close();
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('overleaf-reader: ok');

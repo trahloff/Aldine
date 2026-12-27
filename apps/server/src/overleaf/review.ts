@@ -94,7 +94,7 @@ export function review(source: string, projectId: string, branch: string, docs: 
       times.set(id, n + 1);
       const ins = typeof c.op?.i === 'string';
       return { id: n ? `${id} ${n}` : id, ins, s: str(ins ? c.op.i : c.op?.d).replace(/\r\n?/g, '\n'), p: at(Number(c.op?.p) || 0), user: String(c.metadata?.user_id ?? ''), ts: iso(c.metadata?.ts) };
-    }).filter((c) => c.s).sort((a, b) => a.p - b.p);
+    }).filter((c) => c.s).sort((a, b) => a.p - b.p || Number(b.ins) - Number(a.ins)); // an insertion looks for its deletion first
     const inserted = changes.filter((c) => c.ins && text.startsWith(c.s, c.p));
     const inside = (p: number) => inserted.some((c) => p >= c.p && p < c.p + c.s.length);
     const joined = new Set<unknown>();

@@ -12,7 +12,7 @@ import { blobHash, type OverleafSource } from './source.js';
 
 /** Both sides counted again, each from where it is stored now. */
 
-export const WHAT = ['Files', 'Versions', 'Version labels', 'Owner', 'People with access', 'Share links', 'Open invitations', 'Comments', 'Messages in comments', 'Tracked changes', 'Tags', 'Archived for'] as const;
+export const WHAT = ['Files', 'Versions', 'Version labels', 'Owner', 'People with access', 'Share links', 'On the list of who came by a link', 'Open invitations', 'Comments', 'Messages in comments', 'Tracked changes', 'Tags', 'Archived for'] as const;
 export interface Row { what: (typeof WHAT)[number]; overleaf: number; aldine: number; differ: string[] }
 export interface Compared { rows: Row[]; /** Somebody has changed the project here since. */ worked: boolean }
 
@@ -76,6 +76,12 @@ export async function compareProject(source: OverleafSource, people: People, s: 
     const at = here.findIndex((x) => x.role === l.role && l.members.every((u) => x.members?.some((m) => m.id === people.usable(u)?.id) || people.usable(u)?.id === meta.ownerId));
     if (at < 0) links.differ.push(`the link to ${l.role}`);
     else { here.splice(at, 1); links.aldine++; }
+  }
+
+  const came = [...new Set(p.links.flatMap((l) => l.members))].filter((u) => people.usable(u)?.id !== meta.ownerId);
+  if (came.length) {
+    const listed = row('On the list of who came by a link', came.length);
+    for (const u of came) { if (await db().getProjectOpen(people.usable(u)!.id!, s.id)) listed.aldine++; else listed.differ.push(people.person(u).name); }
   }
 
   const invites = row('Open invitations', p.invites.length);

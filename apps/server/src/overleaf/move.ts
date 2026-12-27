@@ -302,7 +302,8 @@ export class Mover {
     });
     for (const i of Object.values(s.invites)) if (!(await db().getInvitation(i.id))) await db().setInvitation(i);
     for (const [u, tags] of p.tags) await this.tags(people.usable(u)!.id!, s, u, tags);
-    for (const u of new Set([...p.archivedBy, ...p.trashedBy])) await this.archive(people, s, u);
+    await this.list(people, s);
+    for (const u of new Set([...p.archivedBy, ...p.trashedBy])) await this.archive(people, s, p, u);
     if (p.updatedAt) {
       const by = p.updatedBy ? people.person(p.updatedBy) : null;
       await db().setLastEdit(s.id, { at: p.updatedAt, byId: by?.id ?? null, byName: by?.name ?? null, branch: 'main' });
@@ -318,9 +319,19 @@ export class Mover {
     s.base.tags[u] = tags;
   }
 
-  private async archive(people: People, s: ProjectState, u: string): Promise<void> {
+  /** A project somebody came into by a link is on their list once they opened it; these had, in Overleaf. */
+  private async list(people: People, s: ProjectState): Promise<void> {
+    for (const u of new Set(s.links.flatMap((l) => l.members))) {
+      const a = people.usable(u);
+      if (a?.id && !(await db().getProjectOpen(a.id, s.id))) await db().setProjectOpen({ userId: a.id, projectId: s.id, at: null, branch: null, hidden: false });
+    }
+  }
+
+  private async archive(people: People, s: ProjectState, p: Project, u: string): Promise<void> {
     const a = people.usable(u);
     if (!a || s.base.archivedBy.includes(u)) return;
+    // The archive here shows owners and people shared with by name. Hidden, the project would be gone for this person.
+    if (u !== s.base.owner && !s.base.members[u]) { p.notes.push({ kind: 'changed', text: `${a.name} came in by a link and had the project archived or in the trash. It is on their normal list here.` }); return; }
     const row = await db().getProjectOpen(a.id!, s.id);
     await db().setProjectOpen({ userId: a.id!, projectId: s.id, at: row?.at ?? null, branch: row?.branch ?? null, hidden: true });
     s.base.archivedBy.push(u);
@@ -438,7 +449,8 @@ export class Mover {
     this.save(s);
     for (const i of Object.values(s.invites)) if (!(await db().getInvitation(i.id))) await db().setInvitation(i);
     for (const [u, tags] of p.tags) await this.tags(people.usable(u)!.id!, s, u, tags);
-    for (const u of new Set([...p.archivedBy, ...p.trashedBy])) await this.archive(people, s, u);
+    await this.list(people, s);
+    for (const u of new Set([...p.archivedBy, ...p.trashedBy])) await this.archive(people, s, p, u);
     if (forward && p.updatedAt) {
       const by = p.updatedBy ? people.person(p.updatedBy) : null;
       await db().setLastEdit(s.id, { at: p.updatedAt, byId: by?.id ?? null, byName: by?.name ?? null, branch: 'main' });

@@ -228,19 +228,27 @@ export async function writeHistory(source: OverleafSource, p: Project, people: P
     if (!exact) p.notes.push({ kind: 'changed', text: `The version label “${l.text}” stands on the newest version: Overleaf's history does not reach the version it was put on.` });
   };
   let result: ReplayResult | null = null;
+  // Versions that left every file as it was, or were undone at once, go into the next commit.
   let first = 0;
+  let waiting: Array<string | null> = [];
+  let undone: { author: Ident; at: number; message: string; tree: Map<string, Contents> } | null = null;
   const mapped = (files: Map<string, Contents>) => new Map([...files].map(([f, c]): [string, Contents] => [p.paths.past(f), c]));
   if (p.historyId) {
     result = await replay(source, p.historyId, { after: opts.after, gapMs: GAP_MS, spanMs: SPAN_MS, labels: opts.labels }, async (s, tree) => {
       first ||= s.first;
-      const who = s.authors.map((a) => ident(people, a));
+      const all = [...new Set([...s.authors, ...waiting])];
+      const named = all.some((a) => a !== null) ? all.filter((a) => a !== null) : all;
+      const who = named.map((a) => ident(people, a));
       const author = who[0] ?? AUTHORLESS;
       const others = [...new Set(who.slice(1).map((w) => `${w.name} <${w.email}>`))].filter((w) => w !== `${author.name} <${author.email}>`);
-      const always = !sink.commits && !opts.continues && s.labels.length > 0;
+      const touched = s.added.size + s.edited.size + s.removed.size + s.renamed.length > 0;
+      const always = s.labels.length > 0 && (touched || !!undone || (!sink.commits && !opts.continues));
       const message = `${subject(s, (f) => p.paths.past(f))}\n\nOverleaf-versions: ${first}-${s.last}\n${others.map((o) => `Co-authored-by: ${o}\n`).join('')}`;
-      if (await sink.commit({ author, at: s.at, message, tree: mapped(tree()) }, always)) { counts.commits++; first = 0; }
+      const next = { author, at: s.at, message, tree: mapped(tree()) };
+      if (await sink.commit(next, always)) { counts.commits++; first = 0; waiting = []; undone = null; } else { waiting = all; if (touched || undone) undone = next; }
       for (const l of s.labels) await label(l);
     });
+    if (undone && await sink.commit(undone, true)) counts.commits++;
     counts.version = result.version;
     counts.changes = result.changes;
     for (const d of result.damage) p.notes.push({ kind: 'missing', text: d });
