@@ -313,7 +313,7 @@ in `auth-tests/auth.spec.ts`. Issue #241.*
 - **REV-8** — I change words of a commented sentence: the comment stays on it
   and says so. One whose text is gone I attach to words I select.
 - **REV-9** — Undo right after Accept takes the suggestion back and opens it
-  again; my own typing stays. *(`131-comment-follow.spec.ts`)*
+  again; my own typing stays. *(`133-comment-follow.spec.ts`)*
 
 ## AI error fix (AI)
 
