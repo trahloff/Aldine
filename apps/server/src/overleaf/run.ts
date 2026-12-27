@@ -62,8 +62,9 @@ function progress(c: Context, total: number) {
 /** Overleaf keeps the last edits in memory until it is stopped; the dump then lacks their history. */
 function unfinished(lines: Line[]): string[] {
   const n = lines.filter((l) => l.result.state && l.result.outcome !== 'unchanged' && l.result.state.history.extra > 0 && l.result.state.counts.files > 0).length;
-  return n ? [`In ${n} projects the history does not end in the current files. The files are complete. If Overleaf was running while the dump was made, stop it and make the dump again: it writes the last versions when it stops.`] : [];
+  return n ? [`In ${count(n, 'project')} the history does not end in the current files. The files are complete. If Overleaf was running while the dump was made, stop it and make the dump again: it writes the last versions when it stops.`] : [];
 }
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const errorText = (err: unknown) => (err as Error).message || String(err);
 const ownerOf = (c: Context, people: People, id: string) => { const u = String(c.source.project(id).owner_ref ?? ''); return people.accounts.get(u)?.overleaf.email ?? people.person(u).name; };
 
@@ -171,7 +172,7 @@ export async function move(c: Context, onlyCompare: boolean): Promise<number> {
     if (!onlyCompare) {
       const only = c.some ? new Set(c.chosen.flatMap((id) => { try { return involved(readProject(c.source, id, people), c.source, orphansTo); } catch { return []; } })) : undefined;
       made = await mover.accounts(people, only);
-      if (made) c.say(`${made} accounts made.`);
+      if (made) c.say(`${count(made, 'account')} made.`);
     }
     const show = progress(c, c.chosen.length);
     for (const [k, id] of c.chosen.entries()) {
@@ -203,9 +204,9 @@ export async function move(c: Context, onlyCompare: boolean): Promise<number> {
   const differ = lines.filter((l) => l.compared?.rows.some((x) => x.differ.length));
   const summary = [
     ...(stopped ? [stopped] : []),
-    onlyCompare ? `${lines.length - n('not moved')} projects compared.` : `${n('moved')} projects moved, ${n('updated')} brought up to date, ${n('unchanged')} did not change in Overleaf since the last run, ${n('not moved')} not moved.`,
-    ...(onlyCompare ? [] : [`${made} accounts made.`]),
-    differ.length ? `${differ.length} projects differ between both sides.` : 'Both sides agree in everything that was compared.',
+    onlyCompare ? `${count(lines.length - n('not moved'), 'project')} compared.` : `${count(n('moved'), 'project')} moved, ${n('updated')} brought up to date, ${n('unchanged')} did not change in Overleaf since the last run, ${n('not moved')} not moved.`,
+    ...(onlyCompare ? [] : [`${count(made, 'account')} made.`]),
+    differ.length ? `${count(differ.length, 'project differs', 'projects differ')} between both sides.` : 'Both sides agree in everything that was compared.',
     ...(work.length ? [`${c.duration(c.ago(c.began))} in all, ${(work.reduce((t, l) => t + l.result.state!.seconds, 0) / work.length).toFixed(2)} seconds for a project on average.`] : []),
     ...unfinished(lines),
     ...(over.length ? [`Over the storage limit already, so they cannot upload: ${over.join(', ')}.`] : []),

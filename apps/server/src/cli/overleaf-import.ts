@@ -113,7 +113,7 @@ try {
   if (missing.length) throw new SourceError(`Overleaf has no project ${missing.join(', ')}.`);
   const some = !!(values.project?.length || owners.size);
   const chosen = source.projectIds().filter((id) => !some || values.project?.includes(id) || owners.has(source.users.get(String(source.project(id).owner_ref))?.email ?? ''));
-  say(`${source.users.size} accounts, ${chosen.length} projects to look at.`);
+  say(`${[...source.users.values()].filter((u) => !u.deleted).length} accounts, ${chosen.length} projects to look at.`);
   const run = await import('../overleaf/run.js');
   const ctx = { source, chosen, some, signIn: signIn === 'password' ? 'password' as const : 'sso' as const, provider: PROVIDERS[signIn], report: values.report, orphansTo: values['orphans-to']?.trim().toLowerCase(), stopped: !!values['app-stopped'], reserve, work, say, stopping: () => stopping, began, ago, duration, size };
   if (command === 'plan') exitCode = await run.plan(ctx, kind, metaRoot ?? null);

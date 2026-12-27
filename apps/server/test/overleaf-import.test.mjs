@@ -238,7 +238,7 @@ for (const kind of ['sqlite', 'json', ...(pgUrl ? ['postgres'] : [])]) {
   const dan = byEmail('dan@example.org');
   ask(env, `await db().deleteUser('${dan.id}');`);
   const third = run(env, 'move', '--from', exp, ...stopped);
-  check(/1 projects moved/.test(third.out) && fs.existsSync(path.join(evil, 'main.tex')), `${kind}: what was half done is done again: ${third.out}${third.err}`);
+  check(/1 project moved/.test(third.out) && fs.existsSync(path.join(evil, 'main.tex')), `${kind}: what was half done is done again: ${third.out}${third.err}`);
   check(!ask(env, `return db().findUserByEmail('dan@example.org');`), `${kind}: an account deleted here is not made again`);
 
   // ---- new work in Overleaf, none here ----
@@ -256,7 +256,7 @@ for (const kind of ['sqlite', 'json', ...(pgUrl ? ['postgres'] : [])]) {
   w.o.dump();
   const head = git(dir, 'rev-parse', 'main').trim();
   const fourth = run(env, 'move', '--from', exp, ...stopped);
-  check(/1 projects moved, 1 brought up to date/.test(fourth.out), `${kind}: ${fourth.out}${fourth.err}`);
+  check(/1 project moved, 1 brought up to date/.test(fourth.out), `${kind}: ${fourth.out}${fourth.err}`);
   eq([git(dir, 'rev-parse', 'main~1').trim(), fs.readFileSync(path.join(dir, 'main.tex'), 'utf8'), git(dir, 'log', '-1', '--format=%an')], [head, later, 'Ada Lovelace\n'], `${kind}: untouched here, main goes on`);
   now = all();
   eq(now.comments.find((c) => c.id === open.id).replies.map((x) => x.body), ['Yes.', 'Fine.', 'One more thing'], `${kind}: the new reply once`);

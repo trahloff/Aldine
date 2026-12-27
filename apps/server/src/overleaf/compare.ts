@@ -12,7 +12,7 @@ import { blobHash, type OverleafSource } from './source.js';
 
 /** Both sides counted again, each from where it is stored now. */
 
-export const WHAT = ['Files', 'Versions', 'Version labels', 'Owner', 'People with access', 'Share links', 'On the list of who came by a link', 'Open invitations', 'Comments', 'Messages in comments', 'Tracked changes', 'Tags', 'Archived for'] as const;
+export const WHAT = ['Files', 'Versions', 'Version labels', 'Owner', 'People with access', 'Share links', 'Listed for people who came by a link', 'Open invitations', 'Comments', 'Messages in comments', 'Tracked changes', 'Tags', 'Archived for'] as const;
 export interface Row { what: (typeof WHAT)[number]; overleaf: number; aldine: number; differ: string[] }
 export interface Compared { rows: Row[]; /** Somebody has changed the project here since. */ worked: boolean }
 
@@ -80,7 +80,7 @@ export async function compareProject(source: OverleafSource, people: People, s: 
 
   const came = [...new Set(p.links.flatMap((l) => l.members))].filter((u) => people.usable(u)?.id !== meta.ownerId);
   if (came.length) {
-    const listed = row('On the list of who came by a link', came.length);
+    const listed = row('Listed for people who came by a link', came.length);
     for (const u of came) { if (await db().getProjectOpen(people.usable(u)!.id!, s.id)) listed.aldine++; else listed.differ.push(people.person(u).name); }
   }
 
@@ -109,7 +109,7 @@ export async function compareProject(source: OverleafSource, people: People, s: 
     }
   }
   const keptChanges = review.kept.filter((k) => /^A tracked/.test(k.what)).length;
-  if (keptChanges) changes.differ.push(`${keptChanges} in the file of kept things`);
+  if (keptChanges) changes.differ.push(`${keptChanges} with no place here, in the project's file under “kept”`);
 
   const want = [...p.tags].reduce((n, [, t]) => n + t.length, 0);
   const tagRow = row('Tags', want);

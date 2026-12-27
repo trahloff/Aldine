@@ -34,7 +34,7 @@ export const NEVER = [
   'Links to Overleaf: old project addresses and share links do not lead here. links.csv has the new link for each old one.',
   'Projects and accounts deleted in Overleaf. They stay in the database dump.',
   'Colours of tags, spelling languages, personal dictionaries, editor settings, and the choice of a TeX Live version for each project.',
-  'Administrators. Aldine takes them from its ADMIN_EMAILS setting; the list of Overleaf\'s is below.',
+  'Administrators. Aldine takes them from its ADMIN_EMAILS setting; Overleaf\'s are named above.',
   'Connections to GitHub, Dropbox, Mendeley or Zotero. Each person connects those again.',
   'When a member of a share link joined. Aldine shows the time of the project\'s last change in Overleaf.',
 ];
