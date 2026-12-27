@@ -157,6 +157,28 @@ export interface Comment {
   /** The account an agent wrote this for (MCP): theirs to edit and delete. */
   agentFor?: string;
   editedAt?: string;
+  /** The text it was made on, once somebody attached it to other words. Its
+   *  suggestion was written for that text and is not applied to these. */
+  madeOn?: string;
+  /** Hash of all of that text, when `madeOn` holds only its start. */
+  madeOnHash?: string;
+  /** What takes its accepted suggestion back out of the text. Stays inside
+   *  comments.ts: no thread read from there carries it. */
+  applied?: Applied;
+}
+
+/** An accepted suggestion: where its text went and what it replaced. */
+export interface Applied {
+  /** Given to who accepted it, for this one Accept. */
+  token: string;
+  /** The account that accepted it, the only one that can take it back; without sign-in there is only the token. */
+  by?: string;
+  /** The new text; after a deletion, the characters that closed up around it. */
+  anchor: Anchor;
+  /** After a deletion: where in `anchor` the text was. */
+  gap?: number;
+  /** The text before. */
+  was: string;
 }
 
 export type ShareRole = 'edit' | 'review' | 'view';

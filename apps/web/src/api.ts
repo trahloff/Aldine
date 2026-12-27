@@ -309,7 +309,13 @@ export interface CompileStatus {
   numbersOld?: boolean;
   /** The main document as of its last run. */
   mainDocument?: string;
+  /** Without a `result`: the PDF an earlier run left, which the server no longer remembers. */
+  lastPdf?: Required<Pick<CompileResult, 'rootFile' | 'pdf' | 'pdfUrl' | 'pdfStale' | 'pdfErrors' | 'compileId'>>;
 }
+/** What to show of a branch that was just opened. A PDF without its run has no
+ *  runId, so any run that is known replaces it, and no log or problems. */
+export const lastShown = ({ result, lastPdf }: CompileStatus): CompileResult | null =>
+  result ?? (lastPdf ? { ok: true, log: '', errors: [], durationMs: 0, ...lastPdf } : null);
 /** `line`: a \linelabel, whose reference is a line number. */
 export interface LabelEntry { label: string; file: string; line?: true }
 export interface GitTag { name: string; hash: string; date: string }
@@ -488,6 +494,10 @@ export interface Comment {
   lost?: 'gone' | 'unclear';
   /** `at` is only the likely place: a comment from an older version whose text has moved. */
   guess?: true;
+  /** Words of its text were changed since; `at` is where that text is now. */
+  changed?: true;
+  /** The text it was made on, once somebody attached it to other words. */
+  madeOn?: string;
   author: string;
   /** The account that wrote it; absent without accounts. */
   authorId?: string;
@@ -710,6 +720,9 @@ export interface SubmissionExport extends SubmissionJob {
   /** Only when asked for a ZIP without folders. Not made: the ZIP has the project's folders. */
   flat?: { made: boolean; renamed: Array<{ from: string; to: string }>; reason?: string; places?: Array<SourcePlace & { path: string }>; mentions?: Array<SourcePlace & { path: string }> };
 }
+
+/** Undo waits for the answer to an Accept no longer than this. */
+const ACCEPT_WAIT_MS = 15_000;
 
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
   let res: Response;
@@ -1183,7 +1196,12 @@ export const api = {
   resolveComment: (id: string, cid: string, resolved: boolean) =>
     req<Comment>(`/api/projects/${id}/comments/${cid}/resolve`, { method: 'POST', body: JSON.stringify({ resolved }) }),
   acceptSuggestion: (id: string, cid: string, branch: string) =>
-    req<{ ok: boolean }>(`/api/projects/${id}/comments/${cid}/accept`, { method: 'POST', body: JSON.stringify({ branch }) }),
+    req<{ ok: boolean; /** Takes it back (undoAccept); null when nothing can. */ undo?: string | null }>(`/api/projects/${id}/comments/${cid}/accept`, { method: 'POST', signal: AbortSignal.timeout(ACCEPT_WAIT_MS), body: JSON.stringify({ branch }) }),
+  undoAccept: (id: string, cid: string, token: string) =>
+    req<{ ok: boolean }>(`/api/projects/${id}/comments/${cid}/accept/undo`, { method: 'POST', signal: AbortSignal.timeout(ACCEPT_WAIT_MS), body: JSON.stringify({ token }) }),
+  /** Puts a comment that lost its text on other words. */
+  attachComment: (id: string, cid: string, to: { file: string; anchor: Anchor }) =>
+    req<Comment>(`/api/projects/${id}/comments/${cid}/attach`, { method: 'POST', body: JSON.stringify(to) }),
   deleteComment: (id: string, cid: string) =>
     req<{ ok: boolean }>(`/api/projects/${id}/comments/${cid}`, { method: 'DELETE' }),
 

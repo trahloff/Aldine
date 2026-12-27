@@ -483,7 +483,67 @@ export interface CompileStatus {
   numbersOld?: boolean;
   /** The main document as of its last run: a client that has another one on screen may not know it changed. */
   mainDocument?: string;
+  /** Only without a `result`: the finished PDF an earlier run left on disk (lastPdfOnDisk). */
+  lastPdf?: LastPdf;
 }
+
+/** A PDF whose run this node does not remember; the fields mean what they do in CompileResult. */
+export interface LastPdf {
+  rootFile: string;
+  pdf: string;
+  pdfUrl: string;
+  pdfStale: boolean;
+  pdfErrors: boolean | null;
+  /** The file's own date: the same for every client that asks, and never that of a later run. */
+  compileId: number;
+}
+
+/**
+ * The document's PDF as the compiler left it, for a node that has restarted
+ * since and remembers no run. Only what the compiler recorded as shown
+ * (writeShown in apps/compiler/server.js) counts: the record names the PDF's
+ * date, so a file that a run is writing, or left half-written, has none.
+ */
+export async function lastPdfOnDisk(projectId: string, branch: string, rootFile?: string): Promise<LastPdf | null> {
+  try {
+    const root = rootFile ?? (await readMeta(projectId)).rootFile;
+    if (documentPathProblem(root) || !fileExists(projectId, branch, root)) return null;
+    const pdf = outputPdfRel(root);
+    const abs = safeJoin(branchDir(projectId, branch), pdf);
+    const markPath = path.join(path.dirname(abs), `.${path.basename(abs, '.pdf')}.shown`);
+    // A document can make files of any name and kind in there: a pipe would never answer.
+    const markStat = fs.lstatSync(markPath);
+    const st = fs.lstatSync(abs);
+    if (!markStat.isFile() || markStat.size > 4096 || !st.isFile()) return null;
+    const mark = JSON.parse(fs.readFileSync(markPath, 'utf8')) as { mtimeMs: number; errors: boolean | null; current?: boolean; stopped?: boolean; kept?: boolean };
+    if (!(Math.abs(mark.mtimeMs - st.mtimeMs) < 2) || !endsAsPdf(abs)) return null;
+    const compileId = Math.round(st.mtimeMs);
+    return {
+      rootFile: root,
+      pdf,
+      pdfUrl: outputUrl(projectId, branch, pdf, compileId),
+      pdfStale: !mark.current || !!mark.stopped || !!mark.kept,
+      pdfErrors: mark.errors === null ? null : !!mark.errors,
+      compileId,
+    };
+  } catch { return null; }
+}
+
+/** The header, and the end that a run which died while writing never reached. */
+function endsAsPdf(abs: string): boolean {
+  const fd = fs.openSync(abs, 'r');
+  try {
+    const { size } = fs.fstatSync(fd);
+    const head = Buffer.alloc(5);
+    const tail = Buffer.alloc(Math.min(size, 1024));
+    fs.readSync(fd, head, 0, head.length, 0);
+    fs.readSync(fd, tail, 0, tail.length, size - tail.length);
+    return head.toString('latin1') === '%PDF-' && tail.includes('%%EOF');
+  } finally { fs.closeSync(fd); }
+}
+
+const outputUrl = (projectId: string, branch: string, pdf: string, id: number) =>
+  `${config.basePath}/api/projects/${projectId}/output?branch=${encodeURIComponent(branch)}&path=${encodeURIComponent(pdf)}&t=${id}`;
 
 /** The branch's last run as this node remembers it. A pure memory read: it is
  *  reached once per finished run per client and once each time a client
@@ -885,7 +945,7 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
   if (!previous && remembered) lastGoodPdfUrl.delete(key);
   const pdfAbs = body.pdf ? path.join(branchDir(projectId, branch), body.pdf) : null;
   const mtime = () => { try { return pdfAbs ? fs.statSync(pdfAbs).mtimeMs : undefined; } catch { return undefined; } };
-  const mintUrl = (id: number) => `${config.basePath}/api/projects/${projectId}/output?branch=${encodeURIComponent(branch)}&path=${encodeURIComponent(body.pdf!)}&t=${id}`;
+  const mintUrl = (id: number) => outputUrl(projectId, branch, body.pdf!, id);
   // The shown file's mtime travels with the URL: a later run can tell whether
   // the file behind a remembered link was rewritten since (the MCP tool hands
   // out no link to a file another node's halted run has replaced).

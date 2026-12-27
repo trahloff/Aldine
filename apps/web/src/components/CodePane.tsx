@@ -23,6 +23,7 @@ import { everydayCompletionSource, macroCompletionSource, pathCompletionSource }
 import { spellcheckExtension } from '../editor/spellcheck';
 import { latexNewlineIndent } from '../editor/newlineIndent';
 import { aldineHighlight, aldineLatex } from '../editor/latexHighlight';
+import { steadyDispatch } from '../editor/steadyScroll';
 import { setComments, type AnchoredComment, type CommentPlaces, type CommentRange } from '../editor/commentsEffect';
 import { charIds, locate, locator, makeAnchor, type Anchor } from '../util/anchors';
 import { latexWordCount } from '../util/latexwords';
@@ -46,7 +47,8 @@ import { loadVim, vimIfLoaded, vimWrite } from '../editor/vim';
 import { diffGutter, setDiffBaseline, type DiffBaseline } from '../editor/diffGutter';
 import { splitLines } from '../editor/lineDiff';
 import { readOnlyDoc, toShared } from '../editor/readOnly';
-import { undoKeymap } from '../editor/undo';
+import { undoFirst, undoKeymap } from '../editor/undo';
+import type { Direction } from '../editor/acceptSteps';
 import { notDelivered, offeredTexts, openDoc, parkDoc, waitingDocs } from '../editor/docCache';
 import { captureSpot, clampSpot, fileSpots, spotScroll, spotSelection } from '../editor/fileSpots';
 import { jumpEffects, jumpHold } from '../editor/jumpHold';
@@ -150,6 +152,8 @@ export interface CodePaneHandle {
   /** The selected text as a comment on it is stored. */
   getSelection(): Anchor | null;
   setCommentRanges(ranges: AnchoredComment[]): void;
+  /** The open text's undo history; null before there is one. */
+  undoHistory(): Y.UndoManager | null;
   revealPos(pos: number): void;
   /** Scrolls to the caret of the collaborator with this name and colour, leaving this
    *  person's own caret where it is; false when their caret is not in this document. */
@@ -192,7 +196,7 @@ export interface CodePaneHandle {
  *  Each carries its comment's id, which editor/commentTips and the tests read. */
 const commentMark = (r: CommentRange) => Decoration.mark({
   // an open suggestion is drawn as the edit it proposes, not as a comment (suggestions.ts, app.css)
-  class: r.guess && !r.resolved ? 'cm-comment-range cm-comment-range--guess' : r.resolved ? 'cm-comment-range cm-comment-resolved' : r.suggestion != null ? 'cm-comment-range cm-comment-range--suggestion' : 'cm-comment-range',
+  class: (r.guess || r.changed) && !r.resolved ? 'cm-comment-range cm-comment-range--guess' : r.resolved ? 'cm-comment-range cm-comment-resolved' : r.suggestion != null ? 'cm-comment-range cm-comment-range--suggestion' : 'cm-comment-range',
   attributes: { 'data-comment-id': r.id },
 });
 const commentField = StateField.define<DecorationSet>({
@@ -315,6 +319,8 @@ interface Props {
   onRefusedInput?(): void;
   /** Where the open file's comments are, each time that was worked out. */
   onCommentPlaces?(places: CommentPlaces): void;
+  /** Undo or redo was pressed in the text: true when the page took the step (editor/acceptSteps). */
+  onUndoStep?(dir: Direction, history: Y.UndoManager): boolean;
 }
 
 const NO_DIAGNOSTICS: Diagnostic[] = [];
@@ -366,15 +372,15 @@ function headingAt(entries: OutlineEntry[], line: number): number {
 const sameOutline = (a: OutlineEntry[], b: OutlineEntry[]) =>
   a.length === b.length && a.every((h, i) => h.line === b[i].line && h.level === b[i].level && h.title === b[i].title && h.pos === b[i].pos);
 
-const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId, branch, filePath, rootFile, onUsers, onDocChanged, onStats, spellcheck = false, spellLang = '', onOutline, vim = false, onWrite, onAccessDenied, onDocEnded, mode = 'source', identity, readOnly = false, onSync, onScope, onOpenComment, onCommentCaret, agentSeenAt = null, changeMarks = false, baselineVersion = 0, manualCommits = false, onFormat, onAgentWait, onPasteImage, diagnostics = NO_DIAGNOSTICS, diagnosticsRun, hiddenDiagnostics = NO_HIDDEN, onShowProblems, onFormatState, onTabLeaves, onCommentPlaces, onRefusedInput, live = null }, ref) {
+const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId, branch, filePath, rootFile, onUsers, onDocChanged, onStats, spellcheck = false, spellLang = '', onOutline, vim = false, onWrite, onAccessDenied, onDocEnded, mode = 'source', identity, readOnly = false, onSync, onScope, onOpenComment, onCommentCaret, agentSeenAt = null, changeMarks = false, baselineVersion = 0, manualCommits = false, onFormat, onAgentWait, onPasteImage, diagnostics = NO_DIAGNOSTICS, diagnosticsRun, hiddenDiagnostics = NO_HIDDEN, onShowProblems, onFormatState, onTabLeaves, onCommentPlaces, onUndoStep, onRefusedInput, live = null }, ref) {
   const hostRef = useRef<HTMLDivElement>(null);
   const look = useEditorLook();
   useEffect(() => { void loadEditorThemes(api.themes); }, []);
   /** The text a screen reader reads after the editor's name: how Tab behaves, and the way out. */
   const keysHint = `editor-keys${useId()}`;
   const viewRef = useRef<EditorView | null>(null);
-  const cbRef = useRef({ onDocChanged, onStats, onWrite, onAccessDenied, onDocEnded, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage, onShowProblems, onFormatState, onTabLeaves, onCommentPlaces, onRefusedInput });
-  cbRef.current = { onDocChanged, onStats, onWrite, onAccessDenied, onDocEnded, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage, onShowProblems, onFormatState, onTabLeaves, onCommentPlaces, onRefusedInput };
+  const cbRef = useRef({ onDocChanged, onStats, onWrite, onAccessDenied, onDocEnded, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage, onShowProblems, onFormatState, onTabLeaves, onCommentPlaces, onUndoStep, onRefusedInput });
+  cbRef.current = { onDocChanged, onStats, onWrite, onAccessDenied, onDocEnded, onSync, onOutline, onScope, onOpenComment, onCommentCaret, onFormat, onAgentWait, onPasteImage, onShowProblems, onFormatState, onTabLeaves, onCommentPlaces, onUndoStep, onRefusedInput };
   const providerRef = useRef<HocuspocusProvider | null>(null);
   const fileRef = useRef(filePath);
   fileRef.current = filePath;
@@ -471,13 +477,16 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       const drawn = view.state.field(commentRangesField);
       const old = found.includes(null) ? new Map(drawn.map((r) => [r.id, r])) : null;
       const places: CommentPlaces = new Map();
-      const ranges = list.flatMap(({ anchor: _, ...c }, i) => {
+      const ranges = list.flatMap(({ anchor, ...c }, i) => {
         const p = found[i] === null ? old?.get(c.id) : found[i];
         if (!p) return [];
-        if (found[i]) places.set(c.id, 'lost' in p ? p : { from: p.from, to: p.to, ...(p.guess ? { guess: true } : {}) });
-        return 'lost' in p ? [] : [{ ...c, from: p.from, to: p.to, ...(p.guess ? { guess: true as const } : {}) }];
+        const how = 'lost' in p ? {} : { ...(p.guess ? { guess: true as const } : {}), ...(p.changed ? { changed: true as const } : {}) };
+        if (found[i]) places.set(c.id, 'lost' in p ? p : { from: p.from, to: p.to, ...how });
+        // the text an accepted suggestion put in needs no mark
+        if ('lost' in p || (p.changed && c.resolved)) return [];
+        return [{ ...c, from: p.from, to: p.to, ...how, ...(p.changed ? { quote: anchor.quote } : {}) }];
       });
-      if (!ifMoved || drawn.length !== ranges.length || ranges.some((r, i) => r.id !== drawn[i].id || r.from !== drawn[i].from || r.to !== drawn[i].to || r.guess !== drawn[i].guess)) {
+      if (!ifMoved || drawn.length !== ranges.length || ranges.some((r, i) => r.id !== drawn[i].id || r.from !== drawn[i].from || r.to !== drawn[i].to || r.guess !== drawn[i].guess || r.changed !== drawn[i].changed)) {
         view.dispatch({ effects: setComments.of(ranges) });
       }
       return places;
@@ -553,6 +562,9 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       if (!view) return;
       view.dispatch(view.state.replaceSelection(text));
       view.focus();
+    },
+    undoHistory() {
+      return undoRef.current;
     },
     getText() {
       return viewRef.current?.state.doc.toString() ?? null;
@@ -828,6 +840,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     const collab = yCollab(ytext, awareness, { undoManager });
     const view = new EditorView({
       parent: hostRef.current,
+      dispatchTransactions: steadyDispatch(),
       scrollTo: start ? spotScroll(start) : undefined,
       state: EditorState.create({
         doc: ytext.toString(),
@@ -919,6 +932,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
             blur: (_e, view) => { tabOut(view, { type: 'blur', window: view.root.activeElement === view.contentDOM }); return false; },
             focus: (_e, view) => { tabOut(view, { type: 'focus', pointer: lastInputWasPointer(), input: inputCount() }); return false; },
           }),
+          undoFirst.of((dir) => !!cbRef.current.onUndoStep?.(dir, undoManager)),
           keymap.of([
             ...closeBracketsKeymap,
             // CodeMirror's own binding, told to the state that also sets this mode
@@ -1037,7 +1051,9 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       else if (goto?.kind === 'passage') applyPassage(view, goto.find, goto.done);
       else if (back) {
         const s = clampSpot(back, view.state.doc.length);
-        view.dispatch({ selection: spotSelection(s), effects: spotScroll(s) });
+        // A caret left at the very start is where it is now. Set again, Visual would
+        // take it for one coming out of the preamble, onto the first heading's LaTeX.
+        view.dispatch({ ...(s.anchor || s.head ? { selection: spotSelection(s) } : {}), effects: spotScroll(s) });
       }
       for (const run of pendingEdits.current.splice(0)) run();
       // Compared only against the server's text: the empty doc before it

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { TreeEntry } from '../../api';
-import { buildTree, entryPathError, filesIn, hiddenCount, hiddenUploadName, holdsOnlyKeep, ignoredNotice, moveTarget, normalizeEntryPath, rowIndent, sourceTree, treeKey, typeaheadRow, visibleRows, withTexExtension, within, type TreeNode } from '../fileTree';
+import { buildTree, entryPathError, filesIn, hiddenCount, hiddenUploadName, holdsOnlyKeep, ignoredNotice, moveFolders, moveTarget, normalizeEntryPath, renameTarget, rowIndent, sourceTree, treeKey, typeaheadRow, visibleRows, withTexExtension, within, type TreeNode } from '../fileTree';
 
 const file = (path: string): TreeEntry => ({ path, type: 'file' });
 const dir = (path: string): TreeEntry => ({ path, type: 'dir' });
@@ -285,5 +285,43 @@ describe('rowIndent', () => {
   it('caps a deeper row by the room it has, then takes 3px a level', () => {
     expect(rowIndent(5)).toBe('calc(min(98px, max(80px, 100% - 176px) + min(3px, max(6px, 100% - 196px))) + 0px)');
     expect(rowIndent(11, 40)).toBe('calc(min(206px, max(80px, 100% - 176px) + min(21px, max(6px, 100% - 196px))) + 40px)');
+  });
+});
+
+describe('renameTarget', () => {
+  const to = (path: string, typed: string, isDir = false) => { const r = renameTarget(path, typed, isDir); return r && ('to' in r ? r.to : `! ${r.error}`); };
+  it('keeps the folder for a name and for "./name", and leaves it for "/name"', () => {
+    expect(to('ch/a.tex', 'b.tex')).toBe('ch/b.tex');
+    expect(to('ch/a.tex', './b.tex')).toBe('ch/b.tex');
+    expect(to('ch/a.tex', '/a.tex')).toBe('a.tex');
+    expect(to('ch/a.tex', '/other/b.tex')).toBe('other/b.tex');
+    expect(to('ch/a.tex', 'sub/b.tex')).toBe('ch/sub/b.tex');
+    expect(to('a.tex', '/a.tex')).toBe('a.tex');
+    expect(to('ch/part', '/part', true)).toBe('part');
+  });
+  it('reads a slash at the end as the folder a file goes into', () => {
+    expect(to('ch/a.tex', '/')).toBe('a.tex');
+    expect(to('ch/a.tex', '/figures/')).toBe('figures/a.tex');
+    expect(to('ch/a.tex', './')).toBe('ch/a.tex');
+    expect(to('ch/part', 'intro/', true)).toBe('ch/intro');
+  });
+  it('says what is wrong instead of doing nothing', () => {
+    expect(to('ch/a.tex', '')).toBeNull();
+    expect(to('ch/a.tex', '.')).toBe('! Enter a name');
+    expect(to('ch/a.tex', '../a.tex')).toMatch(/^! .*"\.\."/);
+    expect(to('ch/a.tex', '/.git/a')).toMatch(/^! .*reserved/);
+    expect(to('ch', '/ch/in/ch', true)).toMatch(/^! .*inside itself/);
+  });
+});
+
+describe('moveFolders', () => {
+  const files = [file('a.tex'), file('ch/b.tex'), file('ch/part/c.tex'), dir('empty'), file('.hidden/x'), file('ch/.cache/y')];
+  it('offers every folder but the one it is in, the top level first', () => {
+    expect(moveFolders(files, 'a.tex')).toEqual(['ch', 'ch/part', 'empty']);
+    expect(moveFolders(files, 'ch/b.tex')).toEqual(['', 'ch/part', 'empty']);
+  });
+  it('never offers a folder itself or one inside it', () => {
+    expect(moveFolders(files, 'ch')).toEqual(['empty']);
+    expect(moveFolders(files, 'ch/part')).toEqual(['', 'empty']);
   });
 });

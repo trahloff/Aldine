@@ -72,6 +72,12 @@ const EVERYDAY = {
     const p = Math.max(0, Math.min(t.length, q.from + int(80) - 40)), n = int(12);
     return p < q.to && p + n > q.from ? d : put(d, p, p + n, rnd() < 0.7 ? word() : '');
   },
+  changeItsWord: (d, t, q) => {
+    const m = q && pick([...t.slice(q.from, q.to).matchAll(/\w+/g)]);
+    if (!m || m[0].length === q.to - q.from) return d;
+    const at = q.from + m.index;
+    return pick([() => put(d, at, at + m[0].length, word()), () => put(d, at, at, `${word()} `), () => put(d, at, at + m[0].length + 1, '')])();
+  },
   deleteLine: (d, t) => { const [a, b] = line(t); return put(d, a, b + 1, ''); },
   rewrap: (d, t) => { const [a, b] = block(t); return t.slice(a, b).includes('&') ? d : d.map((x, i) => (i >= a && i < b && /\s/.test(x.c) ? { c: rnd() < 0.15 ? '\n' : ' ', id: x.id } : x)); },
 };
@@ -168,34 +174,41 @@ function run(seed, edits, way) {
   if (way === 'history lost') ytext = fresh(t);
   const q = truth();
   const own = new Set(want);
+  /** How much of the commented text, by who its characters are, is at `p`. */
+  const share = (p) => d.slice(p.from, p.to).filter((x) => own.has(x.id)).length / want.length;
   const judge = (p) => ('lost' in p ? (q ? 'refused' : 'gone')
     : q ? (p.from === q.from && p.to === q.to ? 'right' : 'wrong')
       // retyped in place, a letter or more of it kept: still its place
-      : d.slice(p.from, p.to).some((x) => own.has(x.id)) ? 'right' : 'wrong');
-  return { now: judge(locate(t, a, () => ytext)), old: judge(nearest(t, a)) };
+      : share(p) > (p.changed ? 0.25 : 0) ? 'right' : 'wrong');
+  const now = locate(t, a, () => ytext);
+  if (now.changed && t.slice(now.from, now.to) === a.quote) throw new Error(`seed ${seed}: called changed, and it is not`);
+  return { now: judge(now), old: judge(nearest(t, a)), changed: !!now.changed, still: !q && share({ from: 0, to: d.length }) > 0.6 };
 }
 
 function rates(label, edits, way) {
   const n = { now: {}, old: {} };
   const wrong = [];
+  let changed = 0, still = 0;
   for (let s = SEED; s < SEED + RUNS; s++) {
     const r = run(s, edits, way);
     for (const k of ['now', 'old']) n[k][r[k]] = (n[k][r[k]] ?? 0) + 1;
     if (r.now === 'wrong') wrong.push(s);
+    if (r.still) { still++; if (r.changed) changed++; }
   }
   const out = Object.fromEntries(['now', 'old'].map((k) => {
     const { wrong: w = 0, right = 0, refused = 0 } = n[k];
     return [k, { wrong: w / RUNS, refused: refused / (right + refused) }];
   }));
   const pct = (x) => `${(100 * x).toFixed(2)} %`;
-  console.log(`${label}: wrong ${pct(out.now.wrong)} (before 1.29: ${pct(out.old.wrong)}), refused though there ${pct(out.now.refused)}${wrong.length ? `, wrong seeds ${wrong.slice(0, 8).join(' ')}` : ''}`);
-  return out;
+  console.log(`${label}: wrong ${pct(out.now.wrong)} (before 1.29: ${pct(out.old.wrong)}), refused though there ${pct(out.now.refused)}, followed ${changed} of ${still} that were changed${wrong.length ? `, wrong seeds ${wrong.slice(0, 8).join(' ')}` : ''}`);
+  return { ...out, followed: changed / still };
 }
 
 for (const [way, refused] of [['typed', 0.04], ['pulled', 0.08], ['typed and pulled', 0.08], ['history lost', 0.3]]) {
   const r = rates(`everyday edits, ${way}`, EVERYDAY, way);
   check(r.now.wrong === 0, `everyday edits, ${way}: never a wrong place`);
   check(r.now.refused < refused, `everyday edits, ${way}: the right one is rarely refused`);
+  check(way === 'history lost' ? r.followed === 0 : r.followed > 0.7, `everyday edits, ${way}: a text with words of it changed keeps its comment, where its history is known`);
   check(r.old.wrong > 0.05, 'and the runs are ones the old rule got wrong');
 }
 // Copies whose original is then deleted or reworked, blocks moved about: a

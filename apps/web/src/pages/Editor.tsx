@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, type SinceVisit, type SinceComment, ApiError, CompileResult, ImportedProject, ProjectDetail, TreeEntry, Comment, type DecisionChoice, type DecisionDraft, ReplaceResult, SearchMatch, localUser, accountIdentity, onSignedOut, setLocalName, type AuthUser, type Whereabouts } from '../api';
+import { api, type SinceVisit, type SinceComment, ApiError, lastShown, CompileResult, ImportedProject, ProjectDetail, TreeEntry, Comment, type DecisionChoice, type DecisionDraft, ReplaceResult, SearchMatch, localUser, accountIdentity, onSignedOut, setLocalName, type AuthUser, type Whereabouts } from '../api';
 import { normalizeDeepLinkPath, resolveDeepLinkFile } from '../util/deepLink';
 import { lastInputWasPointer } from '../util/modality';
 import { useToast, useToastDismiss } from '../components/Toast';
@@ -49,11 +49,12 @@ import ConnectClaudeModal from '../components/ClaudeConnect';
 import { invalidateBibCache, invalidateLabelCache } from '../editor/latexExtras';
 import { useCommentSignal } from '../editor/commentSignal';
 import type { CommentPlaces } from '../editor/commentsEffect';
+import { accepts, type AcceptStep, type Direction } from '../editor/acceptSteps';
 import type { Anchor } from '../util/anchors';
 import { editorIn, presenceRows, type PresenceRow } from '../util/presence';
 import { loadTabs, saveTabs, withTab, closeTab as closeTabIn, renameTabs } from '../util/openTabs';
 import { useBranchSignal, type BranchPeer, type BranchSignalHandle, type BranchAgent } from '../editor/branchSignal';
-import { autoTypesetDelay, shouldAdoptRun, AGENT_RUN_WATCHDOG_MS, FULL_AFTER_DRAFT_MS, cancelsArmedTypeset, type TypesetSource } from '../editor/autoTypeset';
+import { autoTypesetDelay, mayShowOnOpen, shouldAdoptRun, AGENT_RUN_WATCHDOG_MS, FULL_AFTER_DRAFT_MS, cancelsArmedTypeset, type TypesetSource } from '../editor/autoTypeset';
 import RemoteSync from '../components/RemoteSync';
 import RemotePublish from '../components/RemotePublish';
 import { SinceDialog, SinceLine } from '../components/SinceVisit';
@@ -117,7 +118,7 @@ import PasteImageDialog from '../components/PasteImageDialog';
 import SubmissionDialog from '../components/SubmissionDialog';
 import { toBase64 } from '../util/upload';
 import { SPELLCHECK, SPELLCHECK_LANG, spellLangKnown } from '../editor/spellcheck';
-import { BOTH_MIN_WIDTH, LAYOUTS, readLayout, rememberLayout, revealLayout, shownLayout, type Layout } from '../util/layout';
+import { BOTH_MIN_WIDTH, COMPACT_MAX_WIDTH, LAYOUTS, readLayout, readPhonePane, rememberLayout, rememberPhonePane, revealLayout, shownLayout, startPanes, type Layout, type PhonePane } from '../util/layout';
 import { OPEN_BRANCH_MENU } from '../util/usePopover';
 
 const RevisionDialog = lazy(() => import('../components/RevisionDialog'));
@@ -125,7 +126,7 @@ const RevisionDialog = lazy(() => import('../components/RevisionDialog'));
 type CompileStatus = 'idle' | 'compiling' | 'ok' | 'error';
 /** `outdated`: the branch's last run, shown on open until a typeset brings
  *  it up to date. `requestError`: the typeset request itself failed, so
- *  there is no run to show. */
+ *  `result` is that of an earlier run whose PDF stays, or null. */
 type CompileState = { status: CompileStatus; result: CompileResult | null; wallMs?: number; startedAt?: number; trigger?: TypesetTrigger; outdated?: boolean | 'numbers'; requestError?: string };
 /** A typeset this long gets a Stop button; a quicker one would only flash it. */
 const STOP_AFTER_MS = 1000;
@@ -139,6 +140,9 @@ const NO_PDF = 'There is no PDF yet: typeset first';
 const NO_TEX = 'Nothing to typeset: create a .tex file first';
 /** One key, so pressing several of them shows the note once. */
 const NO_PDF_TOAST = { key: 'no-pdf' };
+/** The notice whose Undo takes an accepted suggestion back; one at a time. */
+const ACCEPT_UNDO = 'accept-undo';
+const ACCEPT_BUSY = 'accept-busy';
 
 /** Commits the review dialog will render: one diff request each, so a branch
  *  Claude wrote hundreds of commits into shows a count, not a wall. */
@@ -203,6 +207,10 @@ const docTitle = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace
 const pdfFileName = (name: string) => `${(name || 'document').replace(/[\\/:*?"<>|]/g, '-')}.pdf`;
 const LAYOUT_ICONS = { editor: IconLayoutEditor, both: IconLayoutBoth, pdf: IconLayoutPdf };
 /** The layouts as rows of the compact toolbar's … sheet. */
+/** The … menu's row that starts a comment; the notices name it. */
+const COMMENT_ROW = 'Comment on the selection';
+/** How long the first view of someone who cannot edit waits to hear whether there is a PDF. */
+const PDF_THERE_MS = 3000;
 const LAYOUT_ROWS = { editor: 'Editor only', both: 'Editor and PDF', pdf: 'PDF only' };
 
 /** A text field that is not the code editor. */
@@ -530,6 +538,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // the saved preference is not touched.
   const sidebarNow = useRef({ hidden: sidebarHidden, tab });
   sidebarNow.current = { hidden: sidebarHidden, tab };
+  const phoneViewNow = useRef<PhonePane>('editor');
   /** While the tour holds the sidebar open: the tab it showed last, and what
    *  to put back. A tab the person chose since is the one to come back to. */
   const tourSidebar = useRef<{ shows: string; tab: string; hidden: boolean } | null>(null);
@@ -547,6 +556,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         if (sidebarNow.current.tab === back.shows) setTab(back.tab);
         if (back.hidden) setSidebarHidden(true);
       };
+    },
+    showPane: (p) => {
+      const back = phoneViewNow.current;
+      setPhoneView(p);
+      return () => { if (phoneViewNow.current === p) setPhoneView(back); };
     },
   }), []);
   // until someone chooses, the fold follows the window across SIDEBAR_FOLDED_MAX
@@ -568,8 +582,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   }, []);
   // The editor, the PDF or both: chosen with the toolbar's toggle and
   // remembered; until then a narrow window opens on the editor alone. A
-  // phone has room for one, switched with the Editor/PDF switch for this visit.
-  const [chosenLayout, setLayout] = useState<Layout | null>(readLayout);
+  // phone has room for one, chosen with the Editor/PDF switch and remembered
+  // too. Someone who cannot edit starts on the PDF until they choose:
+  // loadProject knows who that is.
+  const linkTo = useRef(params.has('file') || params.has('line') ? 'text' as const : params.has('comment') ? 'comment' as const : null).current;
+  const [start] = useState(() => startPanes({ reader: false, pdf: true, link: linkTo, layout: readLayout(), pane: readPhonePane() }));
+  const [chosenLayout, setLayout] = useState<Layout | null>(start.layout);
   const [winWidth, setWinWidth] = useState(() => window.innerWidth);
   const [phone, setPhone] = useState(() => { try { return window.matchMedia(PHONE).matches; } catch { return false; } });
   // A phone's drawer is modal: Tab stays inside it, Escape closes it and
@@ -583,7 +601,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     const aside = document.getElementById('editor-sidebar');
     if (aside && !aside.contains(document.activeElement)) aside.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
   }, [drawerShown]);
-  const [phoneView, setPhoneView] = useState<'editor' | 'pdf'>('editor');
+  const [phoneView, setPhoneView] = useState<PhonePane>(start.pane);
+  phoneViewNow.current = phoneView;
   useEffect(() => {
     const p = paneAfterSwitch.current;
     if (!p || p !== phoneView) return;
@@ -600,6 +619,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   }, []);
   const shown: Layout = phone ? phoneView : shownLayout(chosenLayout, winWidth);
   const chooseLayout = (l: Layout) => { setLayout(l); rememberLayout(l); };
+  const choosePhoneView = (p: PhonePane) => { setPhoneView(p); rememberPhonePane(p); };
+  /** Here the toolbar has no Comment button: it is a row of the … menu. */
+  const commentInMenu = phone || winWidth <= COMPACT_MAX_WIDTH;
+  const commentLabel = commentInMenu ? COMMENT_ROW : 'Comment';
   /** Shows the pane a jump lands in when it is hidden: for now, not as the remembered choice. */
   const revealRef = useRef<(want: 'editor' | 'pdf') => void>(() => {});
   revealRef.current = (want) => {
@@ -655,12 +678,20 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const [mode, setMode] = useState<EditorMode>(() => {
     return safeStorage.get(EDITOR_MODE) === 'visual' ? 'visual' : 'source';
   });
+  /** The text beside the PDF, or alone where there is no room for both: from now on. */
+  const chooseText = () => {
+    if (phone) choosePhoneView('editor');
+    else chooseLayout(shown === 'pdf' ? shownLayout(null, winWidth) : shown);
+  };
   const switchMode = (m: EditorMode, keepFocus = false) => {
     setMode(m);
     safeStorage.set(EDITOR_MODE, m);
+    // someone who reads the PDF alone asks for the text with it
+    if (viewOnly) chooseText();
     // after the palette that ran it has closed, or off the button that was
-    // clicked; the arrow keys on the toolbar's control leave focus there
-    if (!keepFocus) requestAnimationFrame(() => codeRef.current?.focus());
+    // clicked; the arrow keys on the toolbar's control leave focus there. Not
+    // for a reader: Visual shows the LaTeX of the line the caret is on
+    if (!keepFocus && !viewOnly) requestAnimationFrame(() => codeRef.current?.focus());
   };
   // Visual renders LaTeX documents: a .bib, .sty or .cls opens as source, and
   // the remembered choice applies again at the next .tex
@@ -885,11 +916,30 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   /** Bumped by a sign-in over the editor: the branch's sockets open again. */
   const [session, setSession] = useState(0);
   /** `onRefreshFailed`: told instead of the person, when the project on screen could not be refreshed. */
+  /** Whether the branch has a PDF to show, asked for as the page opens. */
+  const pdfThere = useRef<Promise<boolean>>(Promise.resolve(false));
+  const started = useRef(false);
   const loadProject = useCallback(async (onRefreshFailed?: (err: unknown) => void) => {
     // A sign-in that started here has come back: Home must not bring it here again.
     forgetProjectResume();
     try {
       const p = await api.getProject(id);
+      // Settled before the first pane is drawn, and once: a role that changes
+      // later moves nothing under the person.
+      if (!started.current) {
+        const reader = authEnabled && p.canEdit === false && !p.readOnly;
+        if (reader || (readPhonePane() === 'pdf' && window.matchMedia(PHONE).matches)) {
+          // unanswered in time, a pane someone who can edit chose stands
+          const pdf = await Promise.race([pdfThere.current, new Promise<boolean>((ok) => { setTimeout(() => ok(!reader), PDF_THERE_MS); })]);
+          if (!started.current) {
+            const at = startPanes({ reader, pdf, link: linkTo, layout: readLayout(), pane: readPhonePane() });
+            setLayout(at.layout);
+            setPhoneView(at.pane);
+            if (reader && !safeStorage.get(EDITOR_MODE)) setMode('visual');
+          }
+        }
+        started.current = true;
+      }
       setProject(p);
       setLoadError(null);
       openedRef.current = id;
@@ -920,7 +970,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       }
       return null;
     }
-  }, [id, linkProblem, giveUp, otherAccount]);
+  }, [id, linkProblem, giveUp, otherAccount, authEnabled, linkTo]);
 
   useEffect(() => {
     if (loadError?.reason !== 'shut') return;
@@ -1068,6 +1118,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   useEffect(() => {
     if (landedRef.current || !sync?.state.loaded) return;
     landedRef.current = true;
+    if (viewOnly) return; // Visual shows the LaTeX of the line the caret is on
     try { if (!window.matchMedia('(pointer: fine)').matches) return; } catch { return; }
     const at = document.activeElement;
     if (at && at !== document.body) return;
@@ -1164,10 +1215,13 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     // listing is asked for beside the project, and used once the project
     // has opened.
     const doc = docRef.current;
-    api.compileStatus(id, branch, doc).then(({ result: run }) => {
-      if (branchRef.current !== branch || docRef.current !== doc || !run?.pdfUrl || !shouldAdoptRun(shownRunIdRef.current, run.runId, false)) return;
+    const lastRun = api.compileStatus(id, branch, doc);
+    pdfThere.current = lastRun.then((s) => !!lastShown(s)?.pdfUrl, () => false);
+    lastRun.then((s) => {
+      const run = lastShown(s);
+      if (branchRef.current !== branch || docRef.current !== doc || !run?.pdfUrl || !mayShowOnOpen(shownRunIdRef.current, run.runId)) return;
       shownRunIdRef.current = run.runId;
-      setCompile((c) => (c.result || c.requestError ? c : { ...c, result: run, trigger: 'adopted', outdated: true }));
+      setCompile((c) => (c.result ? c : { ...c, result: run, trigger: 'adopted', outdated: true }));
     }).catch(() => { /* the on-open typeset, or ⌘S, brings the PDF instead */ });
     let over = false;
     const key = `${id}::${branch}`;
@@ -1304,7 +1358,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       // The server words "the compiler is down" itself (503); anything else
       // gets said what it was about.
       const message = err instanceof ApiError && err.status === 503 ? err.message : `Typesetting failed: ${err.message}`;
-      setCompile({ status: 'error', result: null, requestError: message });
+      // The document is not at fault: its last PDF stays, out of date.
+      setCompile((c) => (c.result?.pdfUrl ? { ...c, status: 'error', outdated: true, requestError: message } : { status: 'error', result: null, requestError: message }));
       // One at a time: every pause while typing would add another.
       toast(message, 'error', { label: 'Try again', testId: 'typeset-retry', key: 'typeset-failed', onClick: () => doCompileRef.current() });
     } finally {
@@ -1757,10 +1812,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     clearAgentWatchdog();
     setCompile({ status: compilingRef.current ? 'compiling' : 'idle', result: null });
     if (changingRoot.current) return;
-    api.compileStatus(id, branch, otherDoc).then(({ result: run }) => {
-      if (branchRef.current !== branch || docRef.current !== otherDoc || !run?.pdfUrl || !shouldAdoptRun(shownRunIdRef.current, run.runId, false)) return;
+    api.compileStatus(id, branch, otherDoc).then((s) => {
+      const run = lastShown(s);
+      if (branchRef.current !== branch || docRef.current !== otherDoc || !run?.pdfUrl || !mayShowOnOpen(shownRunIdRef.current, run.runId)) return;
       shownRunIdRef.current = run.runId;
-      setCompile((c) => (c.result || c.requestError ? c : { ...c, result: run, trigger: 'adopted', outdated: true }));
+      setCompile((c) => (c.result ? c : { ...c, result: run, trigger: 'adopted', outdated: true }));
     }).catch(() => { /* the typeset below brings the PDF */ });
     doCompileRef.current();
   }, [id, branch, docKey, otherDoc, clearAgentWatchdog]);
@@ -2163,7 +2219,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (!activeFile) return;
     const ranges = comments
       .filter((c) => c.file === activeFile && c.branch === branch && !c.decision?.project)
-      .map((c) => ({ id: c.id, anchor: c.anchor, resolved: c.resolved, suggestion: c.suggestion, author: c.author, body: c.body, replies: c.replies.length, at: c.createdAt, canAccept, canDismiss }));
+      .map((c) => ({ id: c.id, anchor: c.anchor, resolved: c.resolved, suggestion: c.madeOn === undefined ? c.suggestion : undefined, author: c.author, body: c.body, replies: c.replies.length, at: c.createdAt, canAccept, canDismiss }));
     requestAnimationFrame(() => codeRef.current?.setCommentRanges(ranges));
   }, [comments, activeFile, branch, canAccept, canDismiss]);
   useEffect(() => setActiveComment(null), [activeFile]);
@@ -2174,7 +2230,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const placedComments = useMemo(() => comments.map((c) => {
     const p = livePlaces && livePlaces.file === c.file && c.file === activeFile && c.branch === branch ? livePlaces.places.get(c.id) : undefined;
     if (!p) return c;
-    return 'lost' in p ? { ...c, at: undefined, lost: p.lost, guess: undefined } : { ...c, at: { from: p.from, to: p.to, line: c.at?.line ?? 0 }, lost: undefined, guess: p.guess };
+    return 'lost' in p ? { ...c, at: undefined, lost: p.lost, guess: undefined, changed: undefined } : { ...c, at: { from: p.from, to: p.to, line: c.at?.line ?? 0 }, lost: undefined, guess: p.guess, changed: p.changed };
   }), [comments, livePlaces, activeFile, branch]);
   useEffect(() => { if (tab === 'review') void loadComments(); }, [tab, loadComments]);
 
@@ -2185,9 +2241,16 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     const inPdf = pdfRef.current?.selected();
     if (inPdf) { void commentOnPdfRef.current(inPdf); return; }
     const sel = codeRef.current?.getSelection();
-    if (!sel) { toast('Select the words you want to comment on, in the text or in the PDF. Then choose Comment again.', 'info'); return; }
+    if (!sel) { toast(`Select the words you want to comment on, in the text or in the PDF. Then choose ${commentLabel} again.`, 'info'); return; }
     setComposing(sel);
-  }, [activeFile, project?.readOnly, project?.role, authEnabled, toast]);
+  }, [activeFile, project?.readOnly, project?.role, authEnabled, toast, commentLabel]);
+
+  const openCommentInReview = useCallback((cid: string) => {
+    linkHolds.current = null;
+    setTab('review');
+    setSidebar(false);
+    markComment(cid);
+  }, [setSidebar, markComment]);
 
   // The composer closes only once the server has the comment: a refusal
   // leaves it open with the text, and Comment tries again.
@@ -2197,8 +2260,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const draftKey = `${id}::${branch}::${activeFile}`;
   const submitComment = useCallback(async (body: string, suggestion?: string, mentions?: string[]) => {
     if (!composing || !activeFile) return;
+    let made: Comment;
     try {
-      await api.addComment(id, { branch, file: activeFile, anchor: composing, body, suggestion, author: identity.name, ...(mentions?.length ? { mentions } : {}) });
+      made = await api.addComment(id, { branch, file: activeFile, anchor: composing, body, suggestion, author: identity.name, ...(mentions?.length ? { mentions } : {}) });
     } catch (err: any) {
       if (err instanceof ApiError && err.body?.reason === 'text_changed') {
         commentDrafts.current.set(draftKey, { body, suggestion });
@@ -2213,10 +2277,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     setComposing(null);
     setTab('review');
     // Without the list on screen nothing else shows that the comment was taken.
-    if (sidebarNow.current.hidden) toast('Comment added. Everyone in this project can see it.', 'ok', { label: 'Show', testId: 'comment-added-show', onClick: () => setSidebar(false) });
+    if (sidebarNow.current.hidden) toast('Comment added. Everyone in this project can see it.', 'ok', { label: 'Show', testId: 'comment-added-show', onClick: () => { setLinkedComment(made.id); openCommentInReview(made.id); } });
     await loadComments();
     bumpComments();
-  }, [composing, id, branch, activeFile, draftKey, identity, loadComments, bumpComments, toast]);
+  }, [composing, id, branch, activeFile, draftKey, identity, loadComments, bumpComments, toast, openCommentInReview]);
 
   /** A question for the project's people being written; `on` is its passage, null for the whole project. */
   const [asking, setAsking] = useState<{ on: { file: string; anchor: Anchor } | null } | null>(null);
@@ -2313,12 +2377,20 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     bumpComments();
   }, [id, dialogs, loadComments, bumpComments, toast]);
 
-  const openCommentInReview = useCallback((cid: string) => {
-    linkHolds.current = null;
-    setTab('review');
-    setSidebar(false);
-    markComment(cid);
-  }, [setSidebar, markComment]);
+  const attachComment = useCallback(async (c: Comment) => {
+    const sel = codeRef.current?.getSelection();
+    if (!sel || !activeFile) { toast('Select the words this comment is about in the text. Then press Attach to the selected words again.', 'info'); return; }
+    try {
+      await api.attachComment(id, c.id, { file: activeFile, anchor: sel });
+    } catch (err: any) {
+      toast(err instanceof ApiError && err.status === 409 ? err.message : `Could not attach the comment: ${err.message}`, 'error');
+      void loadComments();
+      return;
+    }
+    await loadComments();
+    bumpComments();
+    toast('Comment attached to the selected words', 'ok');
+  }, [id, activeFile, loadComments, bumpComments, toast]);
 
   // The commented text in the preview, next to the jump in the editor. The
   // editor is where the click leads: the preview scrolls only if it is
@@ -2783,23 +2855,95 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     } : undefined);
   }, [id, branch, identity, bumpHistory, loadFiles, loadProject, onDocChanged, toast]);
 
+  // The undo of an Accept is one step in the order of the person's own edits
+  // (editor/acceptSteps): by the notice's Undo, or the undo key when it is its turn.
+  const scope = `${id}::${branch}`;
+  const commentsRef = useRef(comments);
+  commentsRef.current = comments;
+  const inFile = (s: AcceptStep) => (s.file() === activeFileRef.current ? '' : ` in ${s.file()}`);
+  const takeBackRef = useRef<(s: AcceptStep) => Promise<void>>(async () => {});
+  const acceptAgainRef = useRef<(s: AcceptStep) => void>(() => {});
+  const takeBack = useCallback(async (s: AcceptStep) => {
+    dismissToast(ACCEPT_UNDO);
+    if (!s.token) {
+      accepts.failed(s);
+      toast('This suggestion cannot be undone here. Nothing was changed: edit the text by hand.', 'error');
+      return;
+    }
+    accepts.ask(s, 'undoing');
+    try {
+      await api.undoAccept(id, s.thread, s.token);
+    } catch (err: any) {
+      accepts.failed(s);
+      if (err instanceof ApiError && err.body?.reason) toast(err.message, 'error');
+      else toast(`Could not undo the suggestion: ${err.message} The undo key now undoes your own last edit.`, 'error', { label: 'Try again', testId: 'accept-undo-again', key: ACCEPT_UNDO, onClick: () => void takeBackRef.current(s) });
+      void loadComments();
+      return;
+    }
+    const pressed = accepts.takenBack(s);
+    if (branchRef.current === branch) onDocChanged(true);
+    toast(pressed === 'typed' ? `Suggestion${inFile(s)} undone. It was not applied again, because you typed after that.` : `Suggestion${inFile(s)} undone. It is open again.`, 'ok');
+    if (pressed === 'turn') acceptAgainRef.current(s);
+    await loadComments();
+    bumpComments();
+  }, [id, branch, loadComments, bumpComments, onDocChanged, toast, dismissToast]);
   // Accept happens server-side against the LIVE collab doc — a client-side
   // read-replace-write of the disk copy silently reverted every collaborator's
   // unflushed edits and failed on freshly typed (not yet autosaved) text.
-  const acceptSuggestion = useCallback(async (c: Comment) => {
+  const acceptSuggestion = useCallback(async (c: Comment, again?: AcceptStep) => {
     if (c.suggestion === undefined) return;
+    const step = again ?? accepts.begin({
+      scope, thread: c.id, suggestion: c.suggestion, pane: codeRef.current?.undoHistory() ?? null,
+      file: () => commentsRef.current.find((x) => x.id === c.id)?.file ?? c.file,
+    });
+    if (again) accepts.ask(again, 'accepting');
     try {
-      await api.acceptSuggestion(id, c.id, branch);
+      const { undo } = await api.acceptSuggestion(id, c.id, branch);
+      const pressed = accepts.accepted(step, undo ?? null, !!again);
+      if (pressed === 'turn') void takeBack(step);
       // The change comes back from the server like someone else's edit, but it is this person's.
       if (branchRef.current === branch) onDocChanged(true);
       await loadComments();
       bumpComments();
-      toast('Suggestion applied', 'ok');
+      if (step.state !== 'done') return; // undone by a press that waited for it, which has its own notice
+      toast(pressed === 'typed' ? 'Suggestion applied. It was not undone, because you typed after that.' : 'Suggestion applied', 'ok', undo ? { label: 'Undo', testId: 'accept-undo', key: ACCEPT_UNDO, onClick: () => { if (step.state === 'done') void takeBack(step); } } : undefined);
     } catch (err: any) {
-      toast(err.message || 'Could not accept the suggestion', 'error');
+      if (step.state === 'accepting') accepts.failed(step);
+      toast(err instanceof ApiError && err.status === 0
+        ? 'No answer from the server. The suggestion may still have been applied: look at the text before you accept it again.'
+        : err.message || 'Could not accept the suggestion', 'error');
       void loadComments(); // someone else may have accepted it first
     }
-  }, [id, branch, loadComments, bumpComments, onDocChanged, toast]);
+  }, [id, branch, scope, loadComments, bumpComments, onDocChanged, toast, takeBack]);
+  takeBackRef.current = takeBack;
+  acceptAgainRef.current = (s) => {
+    const c = commentsRef.current.find((x) => x.id === s.thread);
+    if (c && c.suggestion === s.suggestion) { void acceptSuggestion(c, s); return; }
+    accepts.failed(s);
+    toast('The suggestion was changed or deleted since, so it was not applied again.', 'info');
+  };
+  const undoStep = useCallback((dir: Direction, history: AcceptStep['pane']): boolean => {
+    const s = accepts.turn(scope, dir, history);
+    if (!s) return false;
+    if (s === 'busy') toast('Aldine is still busy with the suggestion. Press the key again when it is done.', 'info', { key: ACCEPT_BUSY });
+    if (s === 'waits' || s === 'busy') return true;
+    if (dir === 'undo') void takeBack(s);
+    else acceptAgainRef.current(s);
+    return true;
+  }, [scope, takeBack, toast]);
+  // Accept takes the focus out of the text: undo pressed right after it is meant for it all the same.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      if (e.defaultPrevented || e.altKey || !(e.metaKey || e.ctrlKey) || (key !== 'z' && !(key === 'y' && e.ctrlKey)) || dialogIsOpen()) return;
+      const at = document.activeElement;
+      if (at instanceof HTMLElement && (at.isContentEditable || at.closest('input, textarea, select, .cm-editor'))) return;
+      const dir = key === 'y' || e.shiftKey ? 'redo' : 'undo';
+      if (undoStep(dir, null)) e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [undoStep]);
 
   // visual-mode suggestion widgets dispatch accept/dismiss as window events
   useEffect(() => {
@@ -2870,7 +3014,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     const moved = () => placeNow.current.file !== expected || placeNow.current.branch !== branch;
     const slow = setTimeout(() => toast('Looking for these words in the text…', 'info', { key: 'pdf-comment', sticky: true }), 700);
     const over = () => { findingPassage.current = false; clearTimeout(slow); dismissToast('pdf-comment'); };
-    const left = () => { over(); if (!gone.current) toast('You opened another file before Aldine had found these words, so no comment was started. Select them again and choose Comment.', 'info'); };
+    const left = () => { over(); if (!gone.current) toast(`You opened another file before Aldine had found these words, so no comment was started. Select them again and choose ${commentLabel}.`, 'info'); };
     const lost = (near: Spot | null, hidden = false) => {
       over();
       if (gone.current) return;
@@ -3147,8 +3291,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       { id: 'previous-pane', group: 'View', title: 'Move to the previous pane', hint: formatChord(PREVIOUS_PANE), keywords: 'focus keyboard f6 region', run: () => requestAnimationFrame(() => paneCycle.current(-1)) },
       ...(phone
         ? [shown === 'pdf'
-          ? { id: 'layout-editor', group: 'View', title: 'Show the editor', keywords: 'layout code source', run: () => setPhoneView('editor') }
-          : { id: 'layout-pdf', group: 'View', title: 'Show the PDF', keywords: 'layout preview', run: () => setPhoneView('pdf') }]
+          ? { id: 'layout-editor', group: 'View', title: 'Show the editor', keywords: 'layout code source', run: () => choosePhoneView('editor') }
+          : { id: 'layout-pdf', group: 'View', title: 'Show the PDF', keywords: 'layout preview', run: () => choosePhoneView('pdf') }]
         : LAYOUTS.filter((l) => l.id !== shown).map((l) => ({ id: `layout-${l.id}`, group: 'View', title: l.title, keywords: 'layout preview pane split', icon: l.id === 'editor' ? <IconLayoutEditor /> : l.id === 'pdf' ? <IconLayoutPdf /> : <IconLayoutBoth />, run: () => chooseLayout(l.id) }))),
       {
         id: 'download-pdf', group: 'Project', title: 'Download PDF', keywords: 'save export', icon: <IconDownload />,
@@ -3465,7 +3609,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       label="Show"
       testId="phone-switch"
       value={shown === 'pdf' ? 'pdf' : 'editor'}
-      onChange={(v) => setPhoneView(v)}
+      onChange={(v) => choosePhoneView(v)}
       options={[
         { value: 'editor', label: 'Editor', testId: 'phone-show-editor' },
         { value: 'pdf', label: 'PDF', testId: 'phone-show-pdf' },
@@ -3593,7 +3737,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       } as MenuEntry)),
     ]),
     { kind: 'separator' },
-    ...(!noComments ? [{ id: 'comment', label: 'Comment on the selection', icon: <IconQuote />, onSelect: startComment, testId: 'more-comment' } as MenuEntry] : []),
+    ...(!noComments ? [{ id: 'comment', label: COMMENT_ROW, icon: <IconQuote />, onSelect: startComment, testId: 'more-comment' } as MenuEntry] : []),
     { id: 'share', label: 'Share…', icon: <IconPersonPlus />, onSelect: () => setShareOpen(true), testId: 'more-share' },
     ...(phone ? [{ id: 'branches', label: 'Branches…', shortcut: branch, icon: <IconBranch />, onSelect: openBranchMenu, testId: 'more-branches' } as MenuEntry] : []),
     // a phone's Typeset has no menu of its own: its options are here
@@ -3612,14 +3756,15 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   ];
   /** The typeset's state where the preview is not on screen; a click shows it. */
   const busy = compile.status === 'compiling' || agentTypesetting;
+  const retry = { label: 'Try again', onClick: () => { void doCompile(); }, testId: 'pdf-retry' };
   const shortKind = busy ? 'busy' : compile.status === 'ok' && compile.result ? 'ok' : compile.status === 'error' ? 'error' : null;
   const waitingForPull = typesetWaiting && compile.status === 'compiling';
   const shortText = shortKind === 'busy' ? (waitingForPull ? 'Waiting for new commits…' : 'Typesetting…')
     : shortKind === 'ok' && lostCharacters ? 'Characters missing'
     : shortKind === 'ok' ? `Typeset in ${((compile.wallMs ?? compile.result!.durationMs) / 1000).toFixed(1)}s`
-      : errCount > 0 ? `${errCount} error${errCount === 1 ? '' : 's'}` : 'Failed';
+      : errCount > 0 && !compile.requestError ? `${errCount} error${errCount === 1 ? '' : 's'}` : 'Failed';
   const typesetShort = shortKind ? (
-    <button className={`typeset-short typeset-short--${shortKind}`} onClick={() => revealRef.current('pdf')} data-tip="Show the PDF" aria-label={`${shortText}. Show the PDF`} data-testid="typeset-status-short">
+    <button className={`typeset-short typeset-short--${shortKind}`} onClick={() => { if (phone) choosePhoneView('pdf'); else revealRef.current('pdf'); }} data-tip="Show the PDF" aria-label={`${shortText}. Show the PDF`} data-testid="typeset-status-short">
       <span className={`dot dot--${shortKind === 'ok' && lostCharacters ? 'warn' : shortKind}`} /> <span className="typeset-short__text">{shortText}</span>
     </button>
   ) : null;
@@ -3685,6 +3830,18 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     }
     return null;
   };
+
+  /** For someone who may comment and not edit: where a comment starts, by the name it has on this screen. */
+  const howToComment = commentInMenu
+    ? `Select words in the text or in the PDF, then open the … menu and choose ${COMMENT_ROW}.`
+    : 'Select words in the text or in the PDF, then choose Comment.';
+  const showText = viewOnly && !phone && shown === 'pdf' && (
+    <button className="btn btn--small" onClick={() => {
+      chooseText();
+      // the button goes: focus on to what says the text is shown now
+      requestAnimationFrame(() => [...document.querySelectorAll<HTMLElement>('[data-testid="pane-layout"] [aria-checked="true"], [data-testid="toolbar-more"]')].find((el) => el.getClientRects().length > 0)?.focus());
+    }} data-testid="show-text">Show the text</button>
+  );
 
   return (<>
     <div className={`editor-shell${waited ? ' editor-shell--arrived' : ''}${phone ? ' editor-shell--phone' : ''}`} data-testid="editor-shell" inert={!!sessionEnded || undefined}>
@@ -3793,8 +3950,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             <button className="btn toolbar__wide" onClick={() => setShareOpen(true)} data-testid="share-project" data-tip={canManageSharing ? 'Invite people and share links' : 'Who can share this project'}>Share</button>
             <button className="btn btn--ghost btn--icon toolbar__wide" onClick={() => setSettingsOpen(true)} aria-label="Project settings" data-testid="project-settings-open" data-tip="Project settings: compiler, main document, TeX Live"><IconGear /></button>
             {!noComments && (
-              <button className="btn btn--ghost btn--icon toolbar__wide" onClick={startComment} aria-label="Comment" data-testid="add-comment" {...tip('Comment on the words selected in the text or the PDF', chordFor('comment'))}>
-                <IconComment />
+              <button className={`btn toolbar__wide${viewOnly ? '' : ' btn--ghost btn--icon'}`} onClick={startComment} aria-label="Comment" data-testid="add-comment" {...tip('Comment on the words selected in the text or the PDF', chordFor('comment'))}>
+                <IconComment />{viewOnly && 'Comment'}
               </button>
             )}
           </div>
@@ -3889,14 +4046,16 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         <div className="showcase-note" role="status" data-testid="guest-note">
           <span className="showcase-note__text">You’re a guest here, as {guest?.name}. {project.role === 'edit'
             ? 'You can edit the text with the others.'
-            : project.role === 'review' ? 'You can comment and suggest changes.' : 'You can read the project.'} The PDF is the one the others typeset last; sign in to typeset it yourself.</span>
+            : project.role === 'review' ? `You can comment and suggest changes. ${howToComment}` : 'You can read the project.'} The PDF is the one the others typeset last; sign in to typeset it yourself.</span>
+          {showText}
         </div>
       )}
       {viewOnly && !asGuest && (
         <div className="showcase-note" role="status" data-testid="view-only-note">
           <span className="showcase-note__text">{project.role === 'view'
             ? <>You can view this project. To comment or edit, ask {project.ownerName || 'its owner'} for access.</>
-            : <>You can review this project: comment on it and suggest changes.{phone ? '' : ' Select words in the text or in the PDF, then choose Comment.'} To edit the text, ask {project.ownerName || 'its owner'} for edit access.</>}</span>
+            : <>You can review this project: comment on it and suggest changes.{` ${howToComment}`} To edit the text, ask {project.ownerName || 'its owner'} for edit access.</>}</span>
+          {showText}
         </div>
       )}
       {sinceVisit.since && <SinceLine since={sinceVisit.since} branch={branch} onShow={() => { void showSince(); }} onSeen={() => { void markSinceSeen(); }} />}
@@ -4046,7 +4205,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 rootFile={project.rootFile}
                 projectId={id}
                 branch={branch}
-                onOpen={openFile}
+                onOpen={(path) => { if (phone) rememberPhonePane('editor'); openFile(path); }}
                 newFileRequest={newFileRequest}
                 newFileKind={newEntryKind}
                 onNewFileHandled={() => { setNewFileRequest(0); setNewEntryKind('file'); }}
@@ -4149,7 +4308,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 onResolve={resolveComment}
                 onDelete={deleteComment}
                 onReply={replyToComment}
-                onAccept={acceptSuggestion}
+                onAccept={(c) => void acceptSuggestion(c)}
+                onAttach={attachComment}
                 canDelete={(c) => !authEnabled || (!!project.isMember && !viewOnly) || (!!c.authorId && c.authorId === (user?.id ?? (asGuest ? guest?.id : undefined)))}
                 canAccept={!locked}
                 fileOrder={Object.keys(docWords?.files ?? {})}
@@ -4331,6 +4491,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 onOpenComment={openCommentInReview}
                 onCommentCaret={markCaretComment}
                 onCommentPlaces={onCommentPlaces}
+                onUndoStep={undoStep}
                 mode={paneMode}
                 identity={identity}
                 readOnly={locked || zoteroBib || notUtf8 || !!deletedOpen}
@@ -4583,7 +4744,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             {(() => {
               const run = compile.result;
               const secs = run ? `${((compile.wallMs ?? run.durationMs) / 1000).toFixed(1)}s` : '';
-              const failedLabel = <><span className="dot dot--error" /> {errCount > 0 ? `${errCount} error${errCount === 1 ? '' : 's'}` : 'Failed'}</>;
+              const failedLabel = <><span className="dot dot--error" /> {errCount > 0 && !compile.requestError ? `${errCount} error${errCount === 1 ? '' : 's'}` : 'Failed'}</>;
               const state = agentTypesetting && compile.status !== 'compiling' ? (
                 <span data-testid="agent-typesetting"><span className="dot dot--busy" /> Typesetting the assistant’s edits…</span>
               ) : compile.status === 'compiling' && hasPdf ? (
@@ -4593,7 +4754,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   {/* the row has no room for the wait's words: the note over the pages has them */}
                   {!waitingForPull && <span className="pdf-status__verb">Typesetting…</span>}
                 </span>
-              ) : (compile.status === 'ok' || compile.status === 'error' || (compile.status === 'idle' && compile.outdated)) && run ? (
+              ) : (compile.status === 'ok' || compile.status === 'error' || (compile.status === 'idle' && compile.outdated)) && run && !compile.requestError ? (
                 // The run's outcome opens its log: after a clean run there is no
                 // problems panel to hold the button.
                 <button className="pdf-status__log" onClick={() => setShowLog(true)} data-tip="View the typesetting log" data-testid="pdf-status-log">
@@ -4749,6 +4910,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                     ...(activeFile && !previewing ? [{ id: 'jump', label: 'Show this line in the PDF', onSelect: () => jumpToPdf(), testId: 'pdf-more-jump' } as MenuEntry] : []),
                   ];
                   return [
+                    // the notice names the … menu, and here a phone shows two
+                    ...(!noComments ? [{ id: 'comment', label: COMMENT_ROW, onSelect: startComment, testId: 'pdf-more-comment' } as MenuEntry, { kind: 'separator' } as MenuEntry] : []),
                     ...(jumps.length ? [...jumps, { kind: 'separator' } as MenuEntry] : []),
                     { id: 'zoom-in', label: 'Zoom in', onSelect: () => zoomPdf(1), testId: 'pdf-more-zoom-in' },
                     { id: 'zoom-out', label: 'Zoom out', onSelect: () => zoomPdf(-1), testId: 'pdf-more-zoom-out' },
@@ -4788,9 +4951,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             onShowLog={() => setShowLog(true)}
             onFit={onPdfFit}
             stale={pdfStale || !!compile.outdated}
-            staleNote={pdfNote({ stale: pdfStale, errors: pdfErrorsRef.current, outdated: compile.outdated, compiling: compile.status === 'compiling', auto, keys: keys.typeset })}
+            staleNote={pdfNote({ stale: pdfStale, errors: pdfErrorsRef.current, outdated: compile.outdated, compiling: compile.status === 'compiling', auto, keys: keys.typeset, guest: asGuest, failed: !!compile.requestError })}
+            staleAction={compile.requestError && compile.status !== 'compiling' ? retry : undefined}
             notice={compile.requestError
-              ? { title: 'Could not typeset', text: compile.requestError, action: { label: 'Try again', onClick: () => doCompile(), testId: 'pdf-retry' } }
+              ? { title: 'Could not typeset', text: compile.requestError, action: retry }
               : compile.result?.stopped
                 ? { title: 'Typesetting stopped', text: 'It was stopped before it made a PDF.', action: { label: 'Typeset again', onClick: () => doCompile(), testId: 'pdf-retry' } }
                 : compile.result ? { title: 'Typesetting didn’t finish', text: 'TeX named no error: open the log for details.', action: { label: 'View log', onClick: () => setShowLog(true), testId: 'pdf-view-log' } } : undefined}

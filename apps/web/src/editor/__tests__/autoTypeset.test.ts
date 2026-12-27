@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  autoTypesetDelay, electTypesetter, shouldAdoptRun, cancelsArmedTypeset,
+  autoTypesetDelay, electTypesetter, mayShowOnOpen, shouldAdoptRun, cancelsArmedTypeset,
   LOCAL_AUTO_TYPESET_MS, AGENT_AUTO_TYPESET_MS, type TypesetPeer,
 } from '../autoTypeset';
 
@@ -89,6 +89,19 @@ describe('shouldAdoptRun', () => {
     expect(shouldAdoptRun(5, 6, false)).toBe(true);
     expect(shouldAdoptRun(5, 5, false)).toBe(false);
     expect(shouldAdoptRun(5, 4, false)).toBe(false);
+  });
+});
+
+describe('mayShowOnOpen', () => {
+  it('shows a PDF whose run nobody remembers only until any run has been shown', () => {
+    expect(mayShowOnOpen(undefined, undefined)).toBe(true);
+    expect(mayShowOnOpen(5, undefined)).toBe(false);
+  });
+
+  it('is shouldAdoptRun for a run that is known', () => {
+    expect(mayShowOnOpen(undefined, 5)).toBe(true);
+    expect(mayShowOnOpen(5, 6)).toBe(true);
+    expect(mayShowOnOpen(5, 5)).toBe(false);
   });
 });
 
