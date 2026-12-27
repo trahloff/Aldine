@@ -569,6 +569,12 @@ function invalidRootFile(rootFile) {
  * an .aux name with a pipe or redirection character is not opened. When any
  * of these routines is missing (a latexmk that renamed them), latexmk stops
  * before it runs anything.
+ *
+ * path_fudge puts the project's folder first in BibTeX's search path. The
+ * .bib files that biblatex, REVTeX and achemso write for each run are in the
+ * output folder; a project uploaded with old ones of the same name would
+ * have those read instead, and every citation could be undefined. So the
+ * output folder goes first when it holds such a file and the project does too.
  */
 const LATEXMK_ARGV = [
   'no warnings "redefine";',
@@ -578,6 +584,7 @@ const LATEXMK_ARGV = [
   '*kpsewhich = sub { my @a = grep { !/^-/ || /^-format=[\\w .-]+$/ } @_; return () unless grep { !/^-/ } @a; open(my $fh, "-|", "kpsewhich", @a) or return (); my @f; while (my $l = <$fh>) { $l =~ s/\\r?\\n$//; push @f, $l; } close $fh; return @f; };',
   'my $aldine_aux = \\&parse_aux1;',
   '*parse_aux1 = sub { if ($_[0] =~ /[|<>&]|^\\s|\\s$/) { warn "Aldine: not reading aux file \'$_[0]\'\\n"; return 0; } return $aldine_aux->(@_); };',
+  'if (defined &path_fudge) { my $aldine_fudge = \\&path_fudge; *path_fudge = sub { my @r = $aldine_fudge->(@_); if (opendir(my $d, $aux_dir)) { $ENV{BIBINPUTS} = ".:$ENV{BIBINPUTS}" if grep { /(?:-blx|Notes)\\.bib$|^acs-.*\\.bib$/ && -e "./$_" } readdir $d; closedir $d; } return @r; }; }',
 ].join(' ');
 
 /**
