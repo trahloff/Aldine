@@ -35,7 +35,7 @@ to run, nothing to babysit.
 
 ## Features
 
-- **Bring your Overleaf projects**: drop an Overleaf ZIP on the home screen; the root file is found and the first typeset runs.
+- **Bring your Overleaf projects**: drop an Overleaf ZIP on the home screen; the root file is found and the first typeset runs. Administrators can [move a whole self-hosted Overleaf](docs/OVERLEAF_MOVE.md), people and history included.
 - **Real-time collaboration**: Yjs CRDT, multi-cursor with live presence, unlimited collaborators.
 - **Git-native with branches**: every project is a real git repository; branch, edit and merge back from the UI.
 - **GitHub, GitLab, Gitea and Forgejo sync**: import, publish, push and pull (by hand or automatically), and open a pull or merge request from the editor.

@@ -1,7 +1,7 @@
 /**
  * The move from Overleaf, run as an administrator runs it: the command line,
  * against a small Overleaf made by overleaf-fixture.mjs. On SQLite and JSON;
- * with ALDINE_TEST_DATABASE_URL set, on Postgres too.
+ * with TEST_DATABASE_URL set, on Postgres too, in a database of its own.
  */
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -96,10 +96,20 @@ function ask(env, code) {
   return JSON.parse(r.stdout);
 }
 
-for (const kind of ['sqlite', 'json', ...(process.env.ALDINE_TEST_DATABASE_URL ? ['postgres'] : [])]) {
+const pgUrl = process.env.TEST_DATABASE_URL;
+const pgName = `overleaf_import_${crypto.randomBytes(4).toString('hex')}`;
+async function admin(sql) {
+  const pg = (await import('pg')).default;
+  const c = new pg.Client({ connectionString: pgUrl });
+  await c.connect();
+  try { await c.query(sql); } finally { await c.end(); }
+}
+if (pgUrl) await admin(`CREATE DATABASE ${pgName}`);
+
+for (const kind of ['sqlite', 'json', ...(pgUrl ? ['postgres'] : [])]) {
   const base = path.join(tmp, kind);
   const exp = path.join(base, 'export');
-  const env = { AUTH_ENABLED: '1', ALDINE_PUBLIC_URL: 'https://tex.example.org', DATA_DIR: path.join(base, 'data'), META_DIR: path.join(base, 'meta'), CACHE_DIR: path.join(base, 'cache'), OIDC_ISSUER: '', DATABASE_URL: kind === 'postgres' ? process.env.ALDINE_TEST_DATABASE_URL : '', ALDINE_DATASTORE: kind === 'json' ? 'json' : '' };
+  const env = { AUTH_ENABLED: '1', ALDINE_PUBLIC_URL: 'https://tex.example.org', DATA_DIR: path.join(base, 'data'), META_DIR: path.join(base, 'meta'), CACHE_DIR: path.join(base, 'cache'), OIDC_ISSUER: '', DATABASE_URL: kind === 'postgres' ? Object.assign(new URL(pgUrl), { pathname: `/${pgName}` }).href : '', ALDINE_DATASTORE: kind === 'json' ? 'json' : '' };
   const w = world(exp);
   w.o.dump();
   const stopped = kind === 'json' ? ['--app-stopped'] : [];
@@ -252,6 +262,40 @@ for (const kind of ['sqlite', 'json', ...(process.env.ALDINE_TEST_DATABASE_URL ?
   eq(git(dir, 'show', `${branch}:main.tex`), `${later} Again.`, `${kind}: Overleaf's newer version is on a branch`);
   check(fifth.out.includes(branch), `${kind}: and the report says so`);
   check(!all().comments.some((c) => c.id === open.id), `${kind}: a comment deleted here stays deleted`);
+
+  // ---- a new account's first sign-in ----
+  const reset = ask(env, `
+    const auth = await import(${JSON.stringify(new URL('../src/auth.ts', import.meta.url).href)});
+    const r = await auth.requestReset('ada@example.org');
+    await auth.resetPassword(r.token, 'a new password');
+    const u = await db().findUserByEmail('ada@example.org');
+    return { id: u.id, pending: !!u.emailPending, hash: !!u.hash };
+  `);
+  eq(reset, { id: ada.id, pending: false, hash: true }, `${kind}: the reset link opens the account that owns the projects`);
   console.log(`overleaf-import, ${kind}: ok`);
+}
+if (pgUrl) await admin(`DROP DATABASE ${pgName}`);
+
+// ---- a trial with one person's projects, and the university's sign-on ----
+{
+  const base = path.join(tmp, 'trial');
+  const exp = path.join(base, 'export');
+  const env = { AUTH_ENABLED: '1', DATA_DIR: path.join(base, 'data'), META_DIR: path.join(base, 'meta'), CACHE_DIR: path.join(base, 'cache'), OIDC_ISSUER: 'https://sso.example.org', OIDC_CLIENT_ID: 'aldine', DATABASE_URL: '', ALDINE_DATASTORE: '' };
+  const w = world(exp);
+  w.o.dumpFolder(true);
+  const r = run(env, 'move', '--from', exp, '--owner', 'ada@example.org');
+  eq(r.code, 0, `trial: ${r.err}${r.out}`);
+  const got = ask(env, `
+    const auth = await import(${JSON.stringify(new URL('../src/auth.ts', import.meta.url).href)});
+    const users = await db().listUsers();
+    const ada = users.find((u) => u.email === 'ada@example.org');
+    const signedIn = await auth.findOrCreateOAuth({ email: 'Ada@example.org', name: 'Ada K.', subject: 'oidc:https://sso.example.org#42' }, 'oidc');
+    const other = await auth.findOrCreateOAuth({ email: 'ada@example.org', name: 'X', subject: 'oidc:https://sso.example.org#43' }, 'oidc').then(() => 'in', () => 'refused');
+    return { emails: users.map((u) => u.email).sort(), same: signedIn.id === ada.id, provider: ada.provider, other, reset: await auth.requestReset('ada@example.org'), projects: (await db().listMeta()).map((m) => [m.name, m.ownerId === ada.id]) };
+  `);
+  eq(got, { emails: ['ada@example.org', 'ben@example.org', 'cyd@example.org', 'dan@example.org', 'eve@example.org'], same: true, provider: 'oidc', other: 'refused', reset: null, projects: [['Paper "one"', true]] }, 'trial: only the people of the chosen projects, and the first sign-on opens the right account');
+  const none = run(env, 'move', '--from', exp, '--owner', 'nobody@example.org');
+  check(none.code === 1 && none.err.includes('no account with the address'), 'trial: a mistyped address is said');
+  console.log('overleaf-import, trial: ok');
 }
 fs.rmSync(tmp, { recursive: true, force: true });

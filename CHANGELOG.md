@@ -8,6 +8,13 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ## [Unreleased]
 
 ### Added
+- Move a whole self-hosted Overleaf to Aldine with one command: people,
+  rights, files, history with authors and times, version labels, comments and
+  tracked changes. A dry run says what would move, what cannot, how long it
+  takes and how much disk it needs. The move goes on after a crash, a second
+  run brings only what is new, and at the end both sides are compared in a
+  report. Overleaf is only read. Passwords do not come over; people sign in
+  with your sign-on or set a new one ([docs/OVERLEAF_MOVE.md](docs/OVERLEAF_MOVE.md)).
 - Live pages (experimental, off): the page you are writing on changes while
   you type, also in a thesis or book of several hundred pages. The usual
   typeset still runs behind it and makes the PDF you download. New labels,

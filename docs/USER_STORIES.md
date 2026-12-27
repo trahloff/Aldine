@@ -45,6 +45,14 @@ in `21-zip-import.spec.ts`, PROJ-8 in `107-project-tags.spec.ts` and
   all my projects. Tags are mine alone: someone the project is shared with
   never sees them and has their own. They stay through archive, trash and
   restore and go when the project is deleted for good.
+- **PROJ-9** [auth] — As an administrator I move our self-hosted Overleaf with
+  `overleaf-import`. `plan` changes nothing and says what would move, what
+  cannot, and the time and disk it takes. `move` brings people (matched by
+  confirmed address), rights, files, history, labels, comments and tracked
+  changes. After a crash, or when I run it again, it brings only what is new
+  and leaves work done in Aldine as it is. The report compares both sides
+  ([OVERLEAF_MOVE.md](OVERLEAF_MOVE.md)). *Automated in
+  `apps/server/test/overleaf-import.test.mjs` and `overleaf-reader.test.mjs`.*
 
 ## Templates (TPL)
 
