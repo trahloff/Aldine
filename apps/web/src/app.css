@@ -1002,7 +1002,6 @@ a.operator--bar { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 .since__toggle { flex: 1; align-items: flex-start; gap: 6px; }
 .since__toggle > .history__chev { margin-top: 2px; }
 .since__comment { flex-direction: column; width: 100%; gap: 2px; }
-.since__comment--still { cursor: default; }
 @media (hover: hover) { .since__toggle:hover, .since__comment:hover { background: var(--bg-hover); } }
 .since__name { display: flex; flex-direction: column; min-width: 0; }
 .since__path { font-size: var(--text-m); font-weight: 600; overflow-wrap: anywhere; }

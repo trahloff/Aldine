@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
-import os from 'node:os';
 import path from 'node:path';
 import type { Browser, BrowserContextOptions, Page } from '@playwright/test';
 import { test, expect, tourSeen } from '../fixtures';
@@ -425,12 +425,30 @@ test('on a phone the tour shows someone who starts on the PDF where the files ar
   }
 });
 
-/** A server and a compiler of the test's own, on one data folder: the server can be started again. */
+/**
+ * A server of the test's own that can be started again. It typesets with the
+ * suite's compiler, the only one with TeX on the build machines. That one
+ * knows the suite's data folder, so this server's lies inside it, and a small
+ * proxy puts the folder's name before each project path.
+ */
 async function ownStack() {
   const root = path.join(__dirname, '..', '..');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-reader-restart-'));
+  const shared = path.join(root, '..', '.data-auth');
+  fs.mkdirSync(shared, { recursive: true });
+  const dir = fs.mkdtempSync(path.join(shared, 'reader-restart-'));
+  const compiler = http.createServer(async (req, res) => {
+    let body = '';
+    for await (const part of req) body += part;
+    const asked = body ? JSON.parse(body) : undefined;
+    if (asked?.projectDir) asked.projectDir = path.join(path.basename(dir), 'data', asked.projectDir);
+    try {
+      const got = await fetch(`${process.env.COMPILER_URL || 'http://localhost:4020'}${req.url}`, { method: req.method, headers: { 'content-type': 'application/json' }, ...(asked ? { body: JSON.stringify(asked) } : {}) });
+      res.writeHead(got.status, { 'content-type': got.headers.get('content-type') ?? 'application/json' }).end(Buffer.from(await got.arrayBuffer()));
+    } catch { res.writeHead(502).end(); }
+  });
+  await new Promise<void>((r) => { compiler.listen(0, r); });
   const free = () => new Promise<number>((r) => { const s = net.createServer().listen(0, () => { const { port } = s.address() as net.AddressInfo; s.close(() => r(port)); }); });
-  const [port, compiler] = [await free(), await free()];
+  const port = await free();
   const base = `http://localhost:${port}`;
   const env: NodeJS.ProcessEnv = { ...process.env, DATA_DIR: `${dir}/data` };
   for (const k of ['DATABASE_URL', 'REDIS_URL', 'BASE_PATH', 'ALDINE_PUBLIC_URL', 'ALDINE_PROTECTED_PROJECTS', 'ALDINE_MCP_TOKEN', 'REMOTE_PROVIDERS', 'NODE_OPTIONS', 'SENTRY_DSN']) delete env[k];
@@ -442,21 +460,19 @@ async function ownStack() {
     setTimeout(() => c.kill('SIGKILL'), 15_000).unref();
   });
   fs.mkdirSync(`${dir}/data`);
-  const tex = spawn(process.execPath, ['server.js'], { cwd: path.join(root, 'compiler'), env: { ...env, PORT: String(compiler) }, stdio: 'ignore' });
   const start = async () => {
     const child = spawn(process.execPath, ['--import', 'tsx', 'src/index.ts'], {
       cwd: path.join(root, 'server'), stdio: 'ignore',
-      env: { ...env, PORT: String(port), META_DIR: `${dir}/meta`, CACHE_DIR: `${dir}/cache`, COMPILER_URL: `http://localhost:${compiler}`, AUTH_ENABLED: '1', ALDINE_TEST_HOOKS: '1', TRUST_PROXY: '1', RL_REGISTER_BURST: '200' },
+      env: { ...env, PORT: String(port), META_DIR: `${dir}/meta`, CACHE_DIR: `${dir}/cache`, COMPILER_URL: `http://localhost:${(compiler.address() as net.AddressInfo).port}`, AUTH_ENABLED: '1', ALDINE_TEST_HOOKS: '1', TRUST_PROXY: '1', RL_REGISTER_BURST: '200' },
     });
     await up(`${base}/api/health`);
     return child;
   };
   let server = await start();
-  await up(`http://localhost:${compiler}/health`);
   return {
     base,
     restart: async () => { await stop(server); server = await start(); },
-    end: async () => { await stop(server); await stop(tex); fs.rmSync(dir, { recursive: true, force: true }); },
+    end: async () => { await stop(server); compiler.close(); fs.rmSync(dir, { recursive: true, force: true }); },
   };
 }
 

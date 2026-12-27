@@ -688,7 +688,7 @@ eq((await call('POST', `${base}/mark`, cookie, { branch: 'main', id: 'nope', act
   eq((await call('POST', `/api/projects/${P}/revert`, bearer, { branch: 'main', hashes: [...junk.slice(0, 200), markHash] })).statusCode, 400, 'more than 200 hashes are refused');
   let hit = null;
   const headBefore = git('rev-parse', 'HEAD').trim();
-  try { await gitops.revertCommits(P, 'main', [markHash], 'x', 'Ada', { refuse: (paths) => paths.find((p) => p === 'submission.checked') ?? null }); } catch (err) { hit = err; }
+  try { await gitops.revertCommits(P, 'main', [markHash], 'x', 'Ada', (paths) => paths.find((p) => p === 'submission.checked') ?? null); } catch (err) { hit = err; }
   check(hit instanceof gitops.RevertTouchesError, 'the revert itself is checked by what it would change');
   check(git('rev-parse', 'HEAD').trim() === headBefore && !git('status', '--porcelain').includes('submission.checked'), 'and leaves nothing behind');
 }
