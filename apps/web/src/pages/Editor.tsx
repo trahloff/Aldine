@@ -128,7 +128,7 @@ const RevisionDialog = lazy(() => import('../components/RevisionDialog'));
 type CompileStatus = 'idle' | 'compiling' | 'ok' | 'error';
 /** `outdated`: the branch's last run, shown on open until a typeset brings
  *  it up to date. `requestError`: the typeset request itself failed, so
- *  there is no run to show. */
+ *  `result` is that of an earlier run whose PDF stays, or null. */
 type CompileState = { status: CompileStatus; result: CompileResult | null; wallMs?: number; startedAt?: number; trigger?: TypesetTrigger; outdated?: boolean | 'numbers'; requestError?: string };
 /** A typeset this long gets a Stop button; a quicker one would only flash it. */
 const STOP_AFTER_MS = 1000;
@@ -1223,7 +1223,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       const run = lastShown(s);
       if (branchRef.current !== branch || docRef.current !== doc || !run?.pdfUrl || !mayShowOnOpen(shownRunIdRef.current, run.runId)) return;
       shownRunIdRef.current = run.runId;
-      setCompile((c) => (c.result || c.requestError ? c : { ...c, result: run, trigger: 'adopted', outdated: true }));
+      setCompile((c) => (c.result ? c : { ...c, result: run, trigger: 'adopted', outdated: true }));
     }).catch(() => { /* the on-open typeset, or ⌘S, brings the PDF instead */ });
     let over = false;
     const key = `${id}::${branch}`;
@@ -1360,7 +1360,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       // The server words "the compiler is down" itself (503); anything else
       // gets said what it was about.
       const message = err instanceof ApiError && err.status === 503 ? err.message : `Typesetting failed: ${err.message}`;
-      setCompile({ status: 'error', result: null, requestError: message });
+      // The document is not at fault: its last PDF stays, out of date.
+      setCompile((c) => (c.result?.pdfUrl ? { ...c, status: 'error', outdated: true, requestError: message } : { status: 'error', result: null, requestError: message }));
       // One at a time: every pause while typing would add another.
       toast(message, 'error', { label: 'Try again', testId: 'typeset-retry', key: 'typeset-failed', onClick: () => doCompileRef.current() });
     } finally {
@@ -1828,7 +1829,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       const run = lastShown(s);
       if (branchRef.current !== branch || docRef.current !== otherDoc || !run?.pdfUrl || !mayShowOnOpen(shownRunIdRef.current, run.runId)) return;
       shownRunIdRef.current = run.runId;
-      setCompile((c) => (c.result || c.requestError ? c : { ...c, result: run, trigger: 'adopted', outdated: true }));
+      setCompile((c) => (c.result ? c : { ...c, result: run, trigger: 'adopted', outdated: true }));
     }).catch(() => { /* the typeset below brings the PDF */ });
     doCompileRef.current();
   }, [id, branch, docKey, otherDoc, clearAgentWatchdog]);
@@ -3775,12 +3776,13 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   ];
   /** The typeset's state where the preview is not on screen; a click shows it. */
   const busy = compile.status === 'compiling' || agentTypesetting;
+  const retry = { label: 'Try again', onClick: () => { void doCompile(); }, testId: 'pdf-retry' };
   const shortKind = busy ? 'busy' : compile.status === 'ok' && compile.result ? 'ok' : compile.status === 'error' ? 'error' : null;
   const waitingForPull = typesetWaiting && compile.status === 'compiling';
   const shortText = shortKind === 'busy' ? (waitingForPull ? 'Waiting for new commits…' : 'Typesetting…')
     : shortKind === 'ok' && lostCharacters ? 'Characters missing'
     : shortKind === 'ok' ? `Typeset in ${((compile.wallMs ?? compile.result!.durationMs) / 1000).toFixed(1)}s`
-      : errCount > 0 ? `${errCount} error${errCount === 1 ? '' : 's'}` : 'Failed';
+      : errCount > 0 && !compile.requestError ? `${errCount} error${errCount === 1 ? '' : 's'}` : 'Failed';
   const typesetShort = shortKind ? (
     <button className={`typeset-short typeset-short--${shortKind}`} onClick={() => { if (phone) choosePhoneView('pdf'); else revealRef.current('pdf'); }} data-tip="Show the PDF" aria-label={`${shortText}. Show the PDF`} data-testid="typeset-status-short">
       <span className={`dot dot--${shortKind === 'ok' && lostCharacters ? 'warn' : shortKind}`} /> <span className="typeset-short__text">{shortText}</span>
@@ -4762,7 +4764,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             {(() => {
               const run = compile.result;
               const secs = run ? `${((compile.wallMs ?? run.durationMs) / 1000).toFixed(1)}s` : '';
-              const failedLabel = <><span className="dot dot--error" /> {errCount > 0 ? `${errCount} error${errCount === 1 ? '' : 's'}` : 'Failed'}</>;
+              const failedLabel = <><span className="dot dot--error" /> {errCount > 0 && !compile.requestError ? `${errCount} error${errCount === 1 ? '' : 's'}` : 'Failed'}</>;
               const state = agentTypesetting && compile.status !== 'compiling' ? (
                 <span data-testid="agent-typesetting"><span className="dot dot--busy" /> Typesetting the assistant’s edits…</span>
               ) : compile.status === 'compiling' && hasPdf ? (
@@ -4772,7 +4774,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   {/* the row has no room for the wait's words: the note over the pages has them */}
                   {!waitingForPull && <span className="pdf-status__verb">Typesetting…</span>}
                 </span>
-              ) : (compile.status === 'ok' || compile.status === 'error' || (compile.status === 'idle' && compile.outdated)) && run ? (
+              ) : (compile.status === 'ok' || compile.status === 'error' || (compile.status === 'idle' && compile.outdated)) && run && !compile.requestError ? (
                 // The run's outcome opens its log: after a clean run there is no
                 // problems panel to hold the button.
                 <button className="pdf-status__log" onClick={() => setShowLog(true)} data-tip="View the typesetting log" data-testid="pdf-status-log">
@@ -4969,9 +4971,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             onShowLog={() => setShowLog(true)}
             onFit={onPdfFit}
             stale={pdfStale || !!compile.outdated}
-            staleNote={pdfNote({ stale: pdfStale, errors: pdfErrorsRef.current, outdated: compile.outdated, compiling: compile.status === 'compiling', auto, keys: keys.typeset })}
+            staleNote={pdfNote({ stale: pdfStale, errors: pdfErrorsRef.current, outdated: compile.outdated, compiling: compile.status === 'compiling', auto, keys: keys.typeset, guest: asGuest, failed: !!compile.requestError })}
+            staleAction={compile.requestError && compile.status !== 'compiling' ? retry : undefined}
             notice={compile.requestError
-              ? { title: 'Could not typeset', text: compile.requestError, action: { label: 'Try again', onClick: () => doCompile(), testId: 'pdf-retry' } }
+              ? { title: 'Could not typeset', text: compile.requestError, action: retry }
               : compile.result?.stopped
                 ? { title: 'Typesetting stopped', text: 'It was stopped before it made a PDF.', action: { label: 'Typeset again', onClick: () => doCompile(), testId: 'pdf-retry' } }
                 : compile.result ? { title: 'Typesetting didn’t finish', text: 'TeX named no error: open the log for details.', action: { label: 'View log', onClick: () => setShowLog(true), testId: 'pdf-view-log' } } : undefined}

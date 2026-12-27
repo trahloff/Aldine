@@ -220,6 +220,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- While the typesetting service does not answer, the last PDF stays on screen,
+  with a note that it is out of date and **Try again**. It went away.
+- The note over the PDF no longer tells a guest that it is being typeset again
+  or which key to press.
 - A right click in the PDF no longer makes **Comment** forget the words you
   selected there.
 - **Show**, after you add a comment or a suggestion with the sidebar closed,

@@ -304,6 +304,30 @@ test('the comment button says Comment, and a right click in the PDF keeps the wo
   }
 });
 
+test('while the compiler does not answer, who cannot edit keeps the PDF, and a guest is told of no typeset', async ({ browser, baseURL }) => {
+  const [owner, vera, phone] = [await person(browser, baseURL!, 'Olive'), await person(browser, baseURL!, 'Vera'), await person(browser, baseURL!, 'Pia', PHONE)];
+  const id = await paper(owner, 'Poppies without a compiler');
+  await invite(owner, id, vera, 'view');
+  await invite(owner, id, phone, 'review');
+  try {
+    for (const { page } of [vera, phone]) {
+      await page.route('**/compile', (r) => r.fulfill({ status: 503, json: { error: 'The typesetting service isn’t answering.' } }));
+      await page.goto(`/p/${id}`);
+      await expect(page.getByTestId('pdf-stale')).toContainText('Could not typeset. This PDF is out of date.', { timeout: 60_000 });
+      await expect(pages(page)).toBeVisible();
+      await page.unroute('**/compile');
+      await page.getByTestId('pdf-retry').click();
+      await expect(page.getByTestId('pdf-stale')).toHaveCount(0, { timeout: 60_000 });
+      await expect(pages(page)).toBeVisible();
+    }
+    const gus = await guest(browser, baseURL!, owner, id, 'view');
+    await expect(gus.page.getByTestId('pdf-stale')).toHaveText('This is the last typeset PDF. It may be older than the text.', { timeout: 60_000 });
+    await gus.page.context().close();
+  } finally {
+    await close(owner, id, vera, phone);
+  }
+});
+
 for (const mode of ['source', 'visual'] as const) {
   test(`words selected in the PDF are let go of by a right click in the ${mode} text`, async ({ browser, baseURL }) => {
     const owner = await person(browser, baseURL!, 'Olive');
