@@ -309,7 +309,13 @@ export interface CompileStatus {
   numbersOld?: boolean;
   /** The main document as of its last run. */
   mainDocument?: string;
+  /** Without a `result`: the PDF an earlier run left, which the server no longer remembers. */
+  lastPdf?: Required<Pick<CompileResult, 'rootFile' | 'pdf' | 'pdfUrl' | 'pdfStale' | 'pdfErrors' | 'compileId'>>;
 }
+/** What to show of a branch that was just opened. A PDF without its run has no
+ *  runId, so any run that is known replaces it, and no log or problems. */
+export const lastShown = ({ result, lastPdf }: CompileStatus): CompileResult | null =>
+  result ?? (lastPdf ? { ok: true, log: '', errors: [], durationMs: 0, ...lastPdf } : null);
 /** `line`: a \linelabel, whose reference is a line number. */
 export interface LabelEntry { label: string; file: string; line?: true }
 export interface GitTag { name: string; hash: string; date: string }

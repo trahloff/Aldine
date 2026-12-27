@@ -10,7 +10,7 @@ import * as zotero from './zotero.js';
 import * as zoteroOAuth from './zotero-oauth.js';
 import { bibLoadState, addBibLoad, referenceTarget, paperBibFormat } from './bibload.js';
 import { runnerConfigured, runnerAllowed, mayRunIn, commandProblem, enqueue, queueProblem, jobView, lastJob, stopJob } from './runner.js';
-import { compileProject, compileStatus, documentPathProblem, synctexLookup, formatText, type FormatRefusal, forgetPdfUrls, compilerInfo, typesetsSettled, withBranchTypesetsClosed, isBranchClosed, stopTypeset, CompilerUnavailableError } from './compile.js';
+import { compileProject, compileStatus, lastPdfOnDisk, documentPathProblem, synctexLookup, formatText, type FormatRefusal, forgetPdfUrls, compilerInfo, typesetsSettled, withBranchTypesetsClosed, isBranchClosed, stopTypeset, CompilerUnavailableError } from './compile.js';
 import * as usage from './usage.js';
 import { EDIT_ALLOWANCE_BYTES, storageRefusal, storageUsageFor, type StorageAction } from './storage.js';
 import * as remotes from './remotes.js';
@@ -3185,11 +3185,17 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // What the branch's last typeset was, so a client can adopt a run somebody
   // else's browser or the agent made instead of rebuilding the same PDF. The
   // shared preHandler above already enforces project access and token scope
-  // for every /api/projects/:id/* route, and this handler is an in-memory map
-  // read — it must stay one (no disk stat, no compiler call, no git call), so
-  // it cannot become a cheap amplification target.
-  app.get<{ Params: { id: string }; Querystring: Q & { rootFile?: string } }>('/api/projects/:id/compile-status', async (req) =>
-    compileStatus(req.params.id, req.query.branch || 'main', typeof req.query.rootFile === 'string' ? req.query.rootFile : undefined));
+  // for every /api/projects/:id/* route, as it does for the PDF itself, and a
+  // remembered run is an in-memory map read — it must stay one (no disk stat,
+  // no compiler call, no git call), so it cannot become a cheap amplification
+  // target. Without one (this server restarted since) two small files beside
+  // the PDF are looked at, never the compiler or git.
+  app.get<{ Params: { id: string }; Querystring: Q & { rootFile?: string } }>('/api/projects/:id/compile-status', async (req) => {
+    const of = [req.params.id, req.query.branch || 'main', typeof req.query.rootFile === 'string' ? req.query.rootFile : undefined] as const;
+    const status = compileStatus(...of);
+    const lastPdf = status.result ? null : await lastPdfOnDisk(...of);
+    return lastPdf ? { ...status, lastPdf } : status;
+  });
 
   // per-user plan usage (compile-minutes this month) — for a billing/plan UI
   app.get('/api/usage', async (req, reply) => {

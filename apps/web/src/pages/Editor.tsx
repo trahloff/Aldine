@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { type LeftPlace, api, type SinceVisit, type SinceComment, ApiError, CompileResult, ImportedProject, ProjectDetail, TreeEntry, Comment, type DecisionChoice, type DecisionDraft, ReplaceResult, SearchMatch, localUser, accountIdentity, onSignedOut, setLocalName, type AuthUser, type Whereabouts } from '../api';
+import { type LeftPlace, api, type SinceVisit, type SinceComment, ApiError, lastShown, CompileResult, ImportedProject, ProjectDetail, TreeEntry, Comment, type DecisionChoice, type DecisionDraft, ReplaceResult, SearchMatch, localUser, accountIdentity, onSignedOut, setLocalName, type AuthUser, type Whereabouts } from '../api';
 import { normalizeDeepLinkPath, resolveDeepLinkFile } from '../util/deepLink';
 import { lastInputWasPointer } from '../util/modality';
 import { useToast, useToastDismiss } from '../components/Toast';
@@ -54,7 +54,7 @@ import type { Anchor } from '../util/anchors';
 import { editorIn, presenceRows, type PresenceRow } from '../util/presence';
 import { loadTabs, saveTabs, withTab, closeTab as closeTabIn, renameTabs } from '../util/openTabs';
 import { useBranchSignal, type BranchPeer, type BranchSignalHandle, type BranchAgent } from '../editor/branchSignal';
-import { autoTypesetDelay, shouldAdoptRun, AGENT_RUN_WATCHDOG_MS, FULL_AFTER_DRAFT_MS, cancelsArmedTypeset, type TypesetSource } from '../editor/autoTypeset';
+import { autoTypesetDelay, mayShowOnOpen, shouldAdoptRun, AGENT_RUN_WATCHDOG_MS, FULL_AFTER_DRAFT_MS, cancelsArmedTypeset, type TypesetSource } from '../editor/autoTypeset';
 import RemoteSync from '../components/RemoteSync';
 import RemotePublish from '../components/RemotePublish';
 import { SinceDialog, SinceLine } from '../components/SinceVisit';
@@ -540,6 +540,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // the saved preference is not touched.
   const sidebarNow = useRef({ hidden: sidebarHidden, tab });
   sidebarNow.current = { hidden: sidebarHidden, tab };
+  const phoneViewNow = useRef<PhonePane>('editor');
   /** While the tour holds the sidebar open: the tab it showed last, and what
    *  to put back. A tab the person chose since is the one to come back to. */
   const tourSidebar = useRef<{ shows: string; tab: string; hidden: boolean } | null>(null);
@@ -557,6 +558,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         if (sidebarNow.current.tab === back.shows) setTab(back.tab);
         if (back.hidden) setSidebarHidden(true);
       };
+    },
+    showPane: (p) => {
+      const back = phoneViewNow.current;
+      setPhoneView(p);
+      return () => { if (phoneViewNow.current === p) setPhoneView(back); };
     },
   }), []);
   // until someone chooses, the fold follows the window across SIDEBAR_FOLDED_MAX
@@ -582,7 +588,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // too. Someone who cannot edit starts on the PDF until they choose:
   // loadProject knows who that is.
   const linkTo = useRef(params.has('file') || params.has('line') ? 'text' as const : params.has('comment') ? 'comment' as const : null).current;
-  const [start] = useState(() => startPanes({ reader: false, pdf: false, link: linkTo, layout: readLayout(), pane: readPhonePane() }));
+  const [start] = useState(() => startPanes({ reader: false, pdf: true, link: linkTo, layout: readLayout(), pane: readPhonePane() }));
   const [chosenLayout, setLayout] = useState<Layout | null>(start.layout);
   const [winWidth, setWinWidth] = useState(() => window.innerWidth);
   const [phone, setPhone] = useState(() => { try { return window.matchMedia(PHONE).matches; } catch { return false; } });
@@ -598,6 +604,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (aside && !aside.contains(document.activeElement)) aside.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
   }, [drawerShown]);
   const [phoneView, setPhoneView] = useState<PhonePane>(start.pane);
+  phoneViewNow.current = phoneView;
   useEffect(() => {
     const p = paneAfterSwitch.current;
     if (!p || p !== phoneView) return;
@@ -922,13 +929,15 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       // Settled before the first pane is drawn, and once: a role that changes
       // later moves nothing under the person.
       if (!started.current) {
-        if (authEnabled && p.canEdit === false && !p.readOnly) {
-          const pdf = await Promise.race([pdfThere.current, new Promise<boolean>((ok) => { setTimeout(() => ok(false), PDF_THERE_MS); })]);
+        const reader = authEnabled && p.canEdit === false && !p.readOnly;
+        if (reader || (readPhonePane() === 'pdf' && window.matchMedia(PHONE).matches)) {
+          // unanswered in time, a pane someone who can edit chose stands
+          const pdf = await Promise.race([pdfThere.current, new Promise<boolean>((ok) => { setTimeout(() => ok(!reader), PDF_THERE_MS); })]);
           if (!started.current) {
-            const at = startPanes({ reader: true, pdf, link: linkTo, layout: readLayout(), pane: readPhonePane() });
+            const at = startPanes({ reader, pdf, link: linkTo, layout: readLayout(), pane: readPhonePane() });
             setLayout(at.layout);
             setPhoneView(at.pane);
-            if (!safeStorage.get(EDITOR_MODE)) setMode('visual');
+            if (reader && !safeStorage.get(EDITOR_MODE)) setMode('visual');
           }
         }
         started.current = true;
@@ -1209,9 +1218,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     // has opened.
     const doc = docRef.current;
     const lastRun = api.compileStatus(id, branch, doc);
-    pdfThere.current = lastRun.then(({ result }) => !!result?.pdfUrl, () => false);
-    lastRun.then(({ result: run }) => {
-      if (branchRef.current !== branch || docRef.current !== doc || !run?.pdfUrl || !shouldAdoptRun(shownRunIdRef.current, run.runId, false)) return;
+    pdfThere.current = lastRun.then((s) => !!lastShown(s)?.pdfUrl, () => false);
+    lastRun.then((s) => {
+      const run = lastShown(s);
+      if (branchRef.current !== branch || docRef.current !== doc || !run?.pdfUrl || !mayShowOnOpen(shownRunIdRef.current, run.runId)) return;
       shownRunIdRef.current = run.runId;
       setCompile((c) => (c.result || c.requestError ? c : { ...c, result: run, trigger: 'adopted', outdated: true }));
     }).catch(() => { /* the on-open typeset, or ⌘S, brings the PDF instead */ });
@@ -1814,8 +1824,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     clearAgentWatchdog();
     setCompile({ status: compilingRef.current ? 'compiling' : 'idle', result: null });
     if (changingRoot.current) return;
-    api.compileStatus(id, branch, otherDoc).then(({ result: run }) => {
-      if (branchRef.current !== branch || docRef.current !== otherDoc || !run?.pdfUrl || !shouldAdoptRun(shownRunIdRef.current, run.runId, false)) return;
+    api.compileStatus(id, branch, otherDoc).then((s) => {
+      const run = lastShown(s);
+      if (branchRef.current !== branch || docRef.current !== otherDoc || !run?.pdfUrl || !mayShowOnOpen(shownRunIdRef.current, run.runId)) return;
       shownRunIdRef.current = run.runId;
       setCompile((c) => (c.result || c.requestError ? c : { ...c, result: run, trigger: 'adopted', outdated: true }));
     }).catch(() => { /* the typeset below brings the PDF */ });
