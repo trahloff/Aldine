@@ -26,7 +26,7 @@ export interface Report {
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 /** A cell that starts like a formula would be run by a spreadsheet. */
 const cell = (v: unknown) => { const s = String(v ?? '').replace(/[\r\n]+/g, ' '); return `"${(/^[=+\-@\t]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`; };
-const csv = (rows: unknown[][]) => `\ufeff${rows.map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;
+export const csv = (rows: unknown[][]) => `\ufeff${rows.map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;
 
 /** What no project keeps, whatever is in it. */
 export const NEVER = [
@@ -82,7 +82,7 @@ ${r.dry ? '' : `<h2>Both sides compared</h2><p>Counted again after the move: Ove
 ${none.length ? some(none, (a) => `${esc(a.overleaf.email || a.name)}: ${esc(a.note)}`, 200) : ''}${admins.length ? `<p>Administrators in Overleaf: ${admins.map((a) => esc(a.overleaf.email)).join(', ')}.</p>` : ''}
 <h2>What to look at</h2>${listed.length ? listed.slice(0, 2000).map((l) => `<h3>${esc(l.name)}</h3><p>${esc(l.owner)}, <code>${esc(l.overleafId)}</code>${state(l)?.id && !r.dry ? `, here <code>${esc(state(l)!.id)}</code>` : ''}${l.compared?.worked ? ', changed here since the move' : ''}</p>${some([...(l.result.why ? [l.result.why] : []), ...notes(l).filter((n) => n.kind !== 'info').map((n) => n.text), ...(l.compared?.rows.filter((x) => x.differ.length).map((x) => `${x.what} differ: ${x.differ.slice(0, 5).join('; ')}${x.differ.length > 5 ? ` and ${x.differ.length - 5} more` : ''}`) ?? [])], esc)}`).join('') : '<p>Nothing.</p>'}
 <h2>What does not come over</h2>${some(NEVER, esc, 50)}<p>What a single project had and Aldine has no place for, such as its chat, is in the folder “kept” beside this report's folder, one file for each project.</p>
-<h2>The way back</h2><p>The move writes nothing to Overleaf. To go back, start Overleaf again: it is as it was when it was stopped. Keep its data folder and the dump until nobody needs them. Work done in Aldine since then is not in Overleaf: each project can be downloaded as a ZIP with its current files, or cloned with its history, and uploaded to Overleaf by hand; comments and suggestions made in Aldine would stay behind.</p>
+<h2>The way back</h2><p>The move writes nothing to Overleaf. To go back, start Overleaf again: it is as it was when it was stopped. Keep its data folder and the dump until nobody needs them. Of the work done in Aldine, only the files can go back: <code>node dist/cli/overleaf-export.js --to &lt;folder&gt;</code> writes each project as a ZIP that Overleaf takes by upload, with lists of what stays behind, such as history, comments and rights.</p>
 <h2>What was read</h2>${table(['File', 'Bytes', 'SHA-256'], r.source.dump.files.slice(0, 100).map((f) => [esc(f.name), f.bytes, `<code>${f.sha256}</code>`]))}</body></html>`;
   put('report.html', html);
   return path.join(dir, 'report.html');

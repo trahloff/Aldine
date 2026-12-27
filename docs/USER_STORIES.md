@@ -53,6 +53,10 @@ in `21-zip-import.spec.ts`, PROJ-8 in `107-project-tags.spec.ts` and
   and leaves work done in Aldine as it is. The report compares both sides
   ([OVERLEAF_MOVE.md](OVERLEAF_MOVE.md)). *Automated in
   `apps/server/test/overleaf-import.test.mjs` and `overleaf-reader.test.mjs`.*
+- **PROJ-10** [auth] — As an administrator I can go back: `overleaf-export`
+  writes every project as a ZIP that Overleaf takes by upload, tells what was
+  changed in Aldine from what Overleaf still has, and lists what a ZIP cannot
+  carry. *Automated in `apps/server/test/overleaf-export.test.mjs`.*
 
 ## Templates (TPL)
 

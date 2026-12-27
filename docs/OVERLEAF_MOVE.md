@@ -19,6 +19,46 @@ Overleaf and import it in Aldine.
   only what is new.
 - At the end both sides are counted again and a report is written.
 
+## Before you decide: the way back
+
+The move itself can be undone at any time: Overleaf is unchanged, so start it
+again. Keep its data folder and the dump until you are sure.
+
+Work done in Aldine after the move is another matter. **Only the files go
+back.** Overleaf Community Edition has no way to take in history, comments,
+tracked changes or people's rights. One command writes every project as a ZIP
+that Overleaf takes with **New project → Upload project**:
+
+```sh
+mkdir -p /srv/overleaf-back && chown 10001 /srv/overleaf-back
+docker compose stop app
+docker compose run --rm -v /srv/overleaf-back:/out app \
+  node dist/cli/overleaf-export.js --to /out
+```
+
+It changes nothing in Aldine. Stopping Aldine first makes sure that the last
+seconds of typing are in the files.
+
+| In the folder | What it is |
+|---|---|
+| `changed/<owner>/` | Projects that somebody changed or made in Aldine. Each owner uploads theirs. They become new projects beside the old ones. |
+| `unchanged/<owner>/` | Projects whose files are as they came. The old Overleaf still has them, with their history and comments. |
+| `projects.csv` | For each project: whom to share it with again, and what to set by hand, such as the compiler or the main document. |
+| `stays-behind.csv` | For each project: what does not go back. |
+| `comments.csv` | All comments, suggestions and replies, with file, line, author and date, to read. |
+
+What does not go back:
+
+- the history made in Aldine, version labels, and branches other than main
+- comments, replies, suggestions, tracked changes and decisions
+- who may open a project, its links, tags, and whether it is archived
+- the compiler and, if Overleaf guesses another one, the main document
+- the project's name, if the main document has a `\title`: Overleaf takes that
+- files that Overleaf leaves out of every upload, such as `.bbl`, `.log`,
+  `.docx` and most names that start with a dot
+- a ZIP over 50 MB, or a project with more than 2,000 files, which Overleaf
+  refuses. The list says so.
+
 ## 1. Try it first
 
 You can take a dump while Overleaf runs, and try the whole move on a second
@@ -193,16 +233,6 @@ Tags' colours, spelling settings, the TeX Live version of a project,
 templates, connections to other services, administrator rights
 (`ADMIN_EMAILS` sets them in Aldine) and deleted projects are left behind. The
 report says so too.
-
-## The way back
-
-Overleaf is unchanged. To go back, start it again. Keep its data folder and
-the dump until you are sure.
-
-Work done in Aldine meanwhile is not in Overleaf. The current files of a
-project can be downloaded as a ZIP and uploaded to Overleaf as a new project.
-Overleaf Community Edition has no way to take in history, comments or
-suggestions, so these would stay in Aldine's git repositories and exports.
 
 ## Safety
 

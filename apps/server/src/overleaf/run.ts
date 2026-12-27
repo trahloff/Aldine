@@ -132,6 +132,7 @@ export async function plan(c: Context, kind: DatastoreKind, metaRoot: string | n
     `It would take about ${c.duration(seconds)} and ${c.size(bytes)} of disk, judged by ${sampled} projects that were written to a temporary folder and removed.`,
     ...unfinished(lines),
     ...(process.env.AUTH_ENABLED ? [] : ['This Aldine runs without accounts. Set AUTH_ENABLED=1 before the move.']),
+    'Overleaf stays as it is. Of the work done in Aldine later, only the files can go back to Overleaf, not history, comments or rights.',
   ];
   const report: Report = { title: 'Overleaf to Aldine: dry run', at: new Date().toISOString(), dry: true, source: c.source, people, signIn: c.signIn, lines, seconds: c.ago(c.began), summary };
   if (c.report) writeReport(c.report, report);

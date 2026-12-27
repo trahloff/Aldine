@@ -16,7 +16,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   report. A tracked change from Overleaf has two buttons in Comments and on its
   card in the text: **Keep** leaves the text as it is, **Undo** takes the
   change back. Overleaf is only read. Passwords do not come over; people sign in
-  with your sign-on or set a new one ([docs/OVERLEAF_MOVE.md](docs/OVERLEAF_MOVE.md)).
+  with your sign-on or set a new one. A second command writes every project as a ZIP
+  that Overleaf takes by upload, with lists of what does not go back
+  ([docs/OVERLEAF_MOVE.md](docs/OVERLEAF_MOVE.md)).
 - Live pages (experimental, off): the page you are writing on changes while
   you type, also in a thesis or book of several hundred pages. The usual
   typeset still runs behind it and makes the PDF you download. New labels,

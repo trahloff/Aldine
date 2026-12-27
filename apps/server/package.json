@@ -17,6 +17,7 @@
     "test:unit": "node test/run-unit.mjs",
     "oauth:add-client": "tsx src/cli/oauth-add-client.ts",
     "overleaf:import": "tsx src/cli/overleaf-import.ts",
+    "overleaf:export": "tsx src/cli/overleaf-export.ts",
     "build:viewer": "node viewer/build.mjs",
     "templates:previews": "tsx scripts/render-template-previews.ts"
   },
