@@ -678,8 +678,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     // someone who reads the PDF alone asks for the text with it
     if (viewOnly) chooseText();
     // after the palette that ran it has closed, or off the button that was
-    // clicked; the arrow keys on the toolbar's control leave focus there
-    if (!keepFocus) requestAnimationFrame(() => codeRef.current?.focus());
+    // clicked; the arrow keys on the toolbar's control leave focus there. Not
+    // for a reader: Visual shows the LaTeX of the line the caret is on
+    if (!keepFocus && !viewOnly) requestAnimationFrame(() => codeRef.current?.focus());
   };
   // Visual renders LaTeX documents: a .bib, .sty or .cls opens as source, and
   // the remembered choice applies again at the next .tex
@@ -1104,6 +1105,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   useEffect(() => {
     if (landedRef.current || !sync?.state.loaded) return;
     landedRef.current = true;
+    if (viewOnly) return; // Visual shows the LaTeX of the line the caret is on
     try { if (!window.matchMedia('(pointer: fine)').matches) return; } catch { return; }
     const at = document.activeElement;
     if (at && at !== document.body) return;
@@ -3730,7 +3732,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     ? `Select words in the text or in the PDF, then open the … menu and choose ${COMMENT_ROW}.`
     : 'Select words in the text or in the PDF, then choose Comment.';
   const showText = viewOnly && !phone && shown === 'pdf' && (
-    <button className="btn btn--small" onClick={() => { chooseText(); requestAnimationFrame(() => codeRef.current?.focus()); }} data-testid="show-text">Show the text</button>
+    <button className="btn btn--small" onClick={() => {
+      chooseText();
+      // the button goes: focus on to what says the text is shown now
+      requestAnimationFrame(() => [...document.querySelectorAll<HTMLElement>('[data-testid="pane-layout"] [aria-checked="true"], [data-testid="toolbar-more"]')].find((el) => el.getClientRects().length > 0)?.focus());
+    }} data-testid="show-text">Show the text</button>
   );
 
   return (<>

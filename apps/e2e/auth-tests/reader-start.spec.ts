@@ -123,6 +123,7 @@ for (const role of ['view', 'review'] as const) {
       await expect(page.getByTestId('mode-visual')).toHaveAttribute('aria-checked', 'true');
       await expect(page.locator('.cm-content')).not.toContainText('\\section');
       await expect(page.getByTestId('show-text')).toHaveCount(0);
+      await expect(page.getByTestId('layout-both')).toBeFocused();
       await expect(page.getByTestId('preview')).toBeVisible();
       await page.reload();
       await expect(code(page)).toBeVisible();
