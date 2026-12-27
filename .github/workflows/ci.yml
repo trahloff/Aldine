@@ -47,6 +47,8 @@ jobs:
         run: npm run lint:css -w apps/web
       - name: Build web
         run: npm run build -w apps/web
+      - name: Web build has its compressed copies
+        run: node scripts/check-web-dist.mjs
       - name: GitHub-sync integration test
         run: npm run test:github -w apps/server
       - name: GitLab-sync integration test

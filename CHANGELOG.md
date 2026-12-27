@@ -172,6 +172,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   folders. Assistants use `flat` in `export_submission`.
 
 ### Changed
+- Aldine sends its own scripts and styles compressed, also without a reverse
+  proxy that compresses, and browsers keep them until an update changes them.
+  The first visit loads faster on a slow connection, and later visits no longer
+  ask the server about each file.
 - A person accepts suggestions: in new projects, an assistant connected
   through MCP can suggest a change but no longer accept one. Its
   `accept_suggestion` answers `person_accepts` and changes nothing. The owner
@@ -195,6 +199,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- A project uploaded with old generated bibliography files, such as
+  `main-blx.bib` from biblatex or `mainNotes.bib` from REVTeX, gets its
+  citations and footnotes again. BibTeX read the old file instead of the one
+  the typeset had just written, so citations could stay undefined.
 - When someone renames or moves the file you are typing in, or its folder, your
   tab goes on in the renamed file. The cursor, the scroll position and Undo
   stay, every word arrives once, and a short notice says who renamed it to what.
