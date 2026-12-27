@@ -9,9 +9,13 @@ palette: **Enable experimental live pages**.
 
 ## What you see
 
-- The changed page, typically within a tenth of a second, with LuaLaTeX
-  within a fifth. The first keystroke at a new place takes longer, with
-  LuaLaTeX about half a second.
+- The changed page, typically within a tenth of a second, with XeLaTeX and
+  LuaLaTeX within a fifth. The first keystroke at a new place takes a little
+  longer.
+- A wait when you change something near the beginning and then type near the
+  end straight away: the pages in between are typeset first. That takes up to
+  as long as a typeset of the document. The PDF header says "typesetting…"
+  until the page is there.
 - The rest of the document as soon as you stop typing for a moment.
 - While a command is half typed, the last good page stays for 0.7 seconds
   before the broken one is shown.

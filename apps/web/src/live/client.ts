@@ -3,6 +3,8 @@ import { parseFrame, type LiveFrame, type Settled } from './pages';
 /** Someone halfway through a command makes errors with every letter: the last
  *  good page stays until nothing came for this long. */
 export const BROKEN_AFTER_MS = 700;
+/** A page that takes longer than this is said to be on its way. */
+export const WAITING_AFTER_MS = 1000;
 const LOOK_MS = 100;
 const SAMPLES_KEPT = 200;
 const MARKS_KEPT = 200;
@@ -18,6 +20,8 @@ export interface LiveStatus {
   reason?: string;
   /** What the last keystroke took until its page was painted. */
   ms?: number;
+  /** The last keystroke's page is still being typeset. */
+  waiting?: boolean;
   /** The first error on a page shown with errors. */
   error?: string;
 }
@@ -78,6 +82,7 @@ export class LiveClient {
   private held = new Map<number, LiveFrame>();
   private broken = new Map<number, LiveFrame>();
   private quiet: ReturnType<typeof setTimeout> | null = null;
+  private late: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private url: string, private open: (url: string) => Socket = (u) => new WebSocket(u) as unknown as Socket) {
     this.connect();
@@ -121,19 +126,23 @@ export class LiveClient {
       if (m.rev < this.newest) {
         this.newest = m.rev;
         this.marks = [];
+        this.sayWaiting();
       }
       for (const l of this.listeners) l.connected(m.rev);
     } else if (m.type === 'state') {
       this.say({ state: m.state, reason: m.reason });
+      if (m.state !== 'ready') { this.marks = []; this.sayWaiting(); }
     } else if (m.type === 'settled') {
       // An edit that changed no page (a comment) has nothing to wait for.
       this.marks = this.marks.filter((k) => k.rev === undefined || k.rev > m.rev || k.rev <= this.newest);
+      this.sayWaiting();
       for (const l of this.listeners) l.settled({ rev: m.rev, pages: m.pages });
     }
   }
 
   private arrive(f: LiveFrame): void {
     this.newest = Math.max(this.newest, f.rev);
+    this.sayWaiting();
     if (f.errors > 0) {
       this.held.set(f.page, f);
       this.waitForQuiet();
@@ -163,6 +172,15 @@ export class LiveClient {
       }
       this.sayError();
     }, BROKEN_AFTER_MS) : null;
+  }
+
+  private sayWaiting(): void {
+    if (this.late) { clearTimeout(this.late); this.late = null; }
+    const due = this.marks.find((k) => k.rev !== undefined && k.rev > this.newest);
+    const left = due ? due.at + WAITING_AFTER_MS - performance.now() : 0;
+    if (due && left > 0) this.late = setTimeout(() => { this.late = null; this.sayWaiting(); }, left);
+    const waiting = !!due && left <= 0;
+    if (waiting !== !!this.status.waiting) this.say({ waiting });
   }
 
   /** A typeset up to `rev` is on screen: its own problems list speaks for those pages now. */
@@ -209,7 +227,9 @@ export class LiveClient {
   }
   answered(n: number, rev: number): void {
     const mark = this.marks.find((k) => k.n === n);
-    if (mark) mark.rev = rev;
+    if (!mark) return;
+    mark.rev = rev;
+    this.sayWaiting();
   }
 
   /** `f` was swapped into the page on screen. */
@@ -248,7 +268,7 @@ export class LiveClient {
 
   close(): void {
     this.closed = true;
-    for (const t of [this.retry, this.lookTimer, this.quiet]) if (t) clearTimeout(t);
+    for (const t of [this.retry, this.lookTimer, this.quiet, this.late]) if (t) clearTimeout(t);
     this.socket?.close();
     this.socket = null;
     this.listeners.clear();

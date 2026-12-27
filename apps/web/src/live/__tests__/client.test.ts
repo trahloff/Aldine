@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BROKEN_AFTER_MS, LiveClient, type LiveListener } from '../client';
+import { BROKEN_AFTER_MS, WAITING_AFTER_MS, LiveClient, type LiveListener } from '../client';
 
 class FakeSocket {
   readyState = 1;
@@ -101,6 +101,31 @@ describe('what a keystroke took', () => {
     draw();
     vi.advanceTimersByTime(40);
     expect(client.samples).toHaveLength(0);
+  });
+});
+
+describe('a page that takes long', () => {
+  const type = (n0: number) => client.typed(performance.now(), (n) => client.answered(n, n0));
+
+  it('is said to be on its way until it comes', () => {
+    type(11);
+    vi.advanceTimersByTime(WAITING_AFTER_MS - 10);
+    expect(client.getStatus().waiting).toBeFalsy();
+    vi.advanceTimersByTime(20);
+    expect(client.getStatus().waiting).toBe(true);
+    sockets[0].page({ rev: 11, page: 4 });
+    expect(client.getStatus().waiting).toBe(false);
+  });
+
+  it('is not awaited when no page changed, or the live pages ended', () => {
+    type(11);
+    vi.advanceTimersByTime(WAITING_AFTER_MS + 10);
+    sockets[0].say({ type: 'settled', rev: 11, pages: 3 });
+    expect(client.getStatus().waiting).toBe(false);
+    type(12);
+    vi.advanceTimersByTime(WAITING_AFTER_MS + 10);
+    sockets[0].say({ type: 'state', state: 'off', reason: 'x' });
+    expect(client.getStatus().waiting).toBe(false);
   });
 });
 
