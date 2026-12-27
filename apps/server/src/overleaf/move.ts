@@ -11,6 +11,7 @@ import { MAX_LINK_MEMBERS, newLinkId, newLinkToken } from '../sharelinks.js';
 import { newProjectMeta } from '../store.js';
 import { newId, safeJoin } from '../util.js';
 import { Stop } from './errors.js';
+import { blobHash } from './source.js';
 import { filesAt, git, HistoryWriter, initRepo } from './gitwrite.js';
 import type { People } from './people.js';
 import { readProject, writeHistory, type HistoryCounts, type Link, type Note, type Project } from './project.js';
@@ -22,8 +23,8 @@ export interface ProjectState {
   overleafId: string;
   id: string;
   name: string;
-  /** `files`: the repository is being made. `records`: it is in place, the rest is being written. */
-  stage: 'files' | 'records' | 'done';
+  /** `files`: the repository is being made. `records`: it is in place, the rest is being written. `update`: a later run is at work. */
+  stage: 'files' | 'records' | 'done' | 'update';
   fingerprint: string;
   /** The commit that holds Overleaf's newest version. */
   head: string;
@@ -38,6 +39,8 @@ export interface ProjectState {
   invites: Record<string, Invitation>;
   links: Array<{ old: string; id: string; link: string; role: ShareRole; members: string[] }>;
   counts: Review['counts'] & { files: number; bytes: number; people: number };
+  /** Of an unfinished later run: the git tags from before it, and the links it makes. */
+  under?: { tags: string[]; links: Record<string, ShareLink> };
   notes: Note[];
   kept: number;
   seconds: number;
@@ -70,6 +73,8 @@ const branchName = (taken: Set<string>) => {
   for (let n = 2; taken.has(name); n++) name = `${base}-${n}`;
   return name;
 };
+
+const linkKey = (l: Link) => `${l.role} ${l.old}`;
 
 export interface Built { history: HistoryCounts; head: string; files: number; bytes: number }
 
@@ -199,8 +204,8 @@ export class Mover {
     const fingerprint = this.source.fingerprint(id, raw);
     const was = this.state(id);
     const name = String(raw.name ?? '');
-    if (was?.stage === 'done') {
-      if (was.fingerprint === fingerprint) return { overleafId: id, name: was.name, outcome: 'unchanged', state: was };
+    if (was?.stage === 'done' || was?.stage === 'update') {
+      if (was.stage === 'done' && was.fingerprint === fingerprint) return { overleafId: id, name: was.name, outcome: 'unchanged', state: was };
       const meta = await db().readMeta(was.id);
       if (!meta || meta.deletedAt) return { overleafId: id, name: was.name, outcome: 'not moved', state: was, why: 'It changed in Overleaf, but was deleted in Aldine since the last run. It stays deleted.' };
       return this.update(id, was, fingerprint, people, meta);
@@ -265,7 +270,9 @@ export class Mover {
     s.links = [];
     for (const l of p.links) {
       const inside = l.members.filter((u) => u !== owner);
-      share.links!.push(this.link(l, inside, p, people, s));
+      const link = this.link(l, inside, p, people);
+      share.links!.push(link);
+      this.linked(l, link, inside, s);
       for (const u of inside.slice(MAX_LINK_MEMBERS)) { add(people.usable(u)!.email, l.role); s.base.members[u] = l.role; }
     }
     for (const i of Object.values(s.invites)) {
@@ -277,14 +284,13 @@ export class Mover {
     return meta;
   }
 
-  private link(l: Link, inside: string[], p: Project, people: People, s: ProjectState): ShareLink {
-    const link: ShareLink = {
+  private link(l: Link, inside: string[], p: Project, people: People): ShareLink {
+    return {
       id: newLinkId(), token: newLinkToken(), role: l.role, label: LINK_LABEL, createdAt: new Date().toISOString(),
       ...(inside.length ? { members: inside.slice(0, MAX_LINK_MEMBERS).map((u) => this.member(u, p, people)) } : {}),
     };
-    s.links.push({ old: l.old, id: link.id, link: `${config.publicUrl}/p/${s.id}#link=${link.token}`, role: l.role, members: inside });
-    return link;
   }
+  private linked(l: Link, link: ShareLink, inside: string[], s: ProjectState): void { s.links.push({ old: l.old, id: link.id, link: `${config.publicUrl}/p/${s.id}#link=${link.token}`, role: l.role, members: inside }); }
   private member(u: string, p: Project, people: People) { return { id: people.usable(u)!.id!, at: p.updatedAt ?? p.createdAt, name: people.usable(u)!.name }; }
 
   /** What is kept beside the project's metadata. Everything here can run twice. */
@@ -333,58 +339,90 @@ export class Mover {
     s.seconds = (Date.now() - started) / 1000;
     s.at = new Date().toISOString();
     s.stage = 'done';
+    delete s.under;
     this.save(s);
   }
 
   // ---- a later run ----
 
+  /** Nobody changed the project here: main is one of `heads`, and each file is as in one of `versions`. */
+  private async untouched(dir: string, heads: string[], versions: ReadonlyMap<string, string>[]): Promise<boolean> {
+    if (!heads.includes((await git(dir, ['rev-parse', 'refs/heads/main'])).trim())) return false;
+    const status = (await git(dir, ['status', '--porcelain', '-z', '--no-renames', '--untracked-files=all'])).split('\0').filter(Boolean);
+    for (const f of status.map((l) => l.slice(3))) {
+      let hash: string | undefined;
+      try { hash = blobHash(fs.readFileSync(safeJoin(dir, f))); } catch (err: any) { if (err?.code !== 'ENOENT') return false; }
+      if (!versions.some((v) => v.get(f) === hash)) return false;
+    }
+    return true;
+  }
+
   private async update(id: string, s: ProjectState, fingerprint: string, people: People, meta: ProjectMeta): Promise<Result> {
     const started = Date.now();
     const p = readProject(this.source, id, people);
     const dir = path.join(projectsDir, s.id);
-    const main = (await git(dir, ['rev-parse', 'refs/heads/main'])).trim();
-    const opened = (await db().lastProjectOpens()).has(s.id);
-    const clean = main === s.head && !(await git(dir, ['status', '--porcelain', '-z'])).trim();
-    // An open editor would write its older text over a file changed under it.
-    const forward = clean && (this.opts.stopped || !opened);
-    const refs = new Set((await git(dir, ['for-each-ref', '--format=%(refname)'])).split('\n').filter(Boolean));
-    const branch = forward ? 'main' : branchName(new Set([...refs].filter((r) => r.startsWith('refs/heads/')).map((r) => r.slice(11))));
+    const refs = (await git(dir, ['for-each-ref', '--format=%(refname)'])).split('\n').filter(Boolean);
+    const tags = refs.filter((r) => r.startsWith('refs/tags/')).map((r) => r.slice(10));
+    // A run that was cut off here has written some of what follows. Each step knows its own work again.
+    const resumed = s.stage === 'update';
+    if (resumed) {
+      p.notes.push(...s.notes);
+      fs.rmSync(path.join(dir, '.git', 'index.lock'), { force: true });
+    } else {
+      s.stage = 'update';
+      s.under = { tags, links: {} };
+      this.save(s);
+    }
+    const under = s.under!;
     const temp = 'refs/overleaf-import/next';
     const old = await filesAt(dir, s.head).catch(() => { throw new Error('The version that came from Overleaf last time is not in the project\'s history any more.'); });
     const writer = new HistoryWriter(dir, temp, s.head, old, unreadable(p));
     const known = new Set(s.labels);
     let history: HistoryCounts;
     try {
-      const taken = new Set([...refs].filter((r) => r.startsWith('refs/tags/')).map((r) => r.slice(10).toLowerCase()));
+      const taken = new Set<string>();
+      for (const t of tags) if (under.tags.includes(t) || !/^Overleaf-version: \d+$/m.test(await git(dir, ['for-each-ref', '--format=%(contents)', `refs/tags/${t}`]))) taken.add(t.toLowerCase());
       const fresh = p.labels.filter((l) => !known.has(l.id));
       const late = fresh.filter((l) => l.version <= s.version);
       if (late.length) p.notes.push({ kind: 'missing', text: `${late.map((l) => `“${l.text}”`).join(', ')}: put on an older version in Overleaf after the first run. The label is not in Aldine; add it there by hand.` });
       history = await writeHistory(this.source, p, people, writer, { after: s.version, labels: fresh.filter((l) => l.version > s.version), takenTags: taken, continues: true });
       await writer.finish();
     } catch (err) { await writer.abandon(); throw err; }
-    let on = s.branch;
+    const head = writer.commits ? (await git(dir, ['rev-parse', temp])).trim() : s.head;
+    // An open editor would write its older text over a file changed under it.
+    const forward = (this.opts.stopped || !(await db().lastProjectOpens()).has(s.id)) && await this.untouched(dir, [s.head, head], [old, writer.files]);
     if (writer.commits) {
-      const head = (await git(dir, ['rev-parse', temp])).trim();
       await git(dir, ['update-ref', '-d', temp]);
       if (forward) {
-        await git(dir, ['merge', '--quiet', '--ff-only', head]);
+        // A merge refuses to touch what somebody writes at this moment; after a cut-off run the files are half ours.
+        await git(dir, resumed ? ['reset', '--quiet', '--hard', head] : ['merge', '--quiet', '--ff-only', head]);
         for (const [f, hash] of writer.files) {
           const abs = safeJoin(dir, f);
           if (old.get(f) !== hash) fs.writeFileSync(abs, p.files.get(f)!.bytes());
         }
+        s.branch = 'main';
       } else {
-        await git(dir, ['branch', branch, head]);
+        const heads = refs.filter((r) => r.startsWith('refs/heads/')).map((r) => r.slice(11));
+        const mine = (await git(dir, ['for-each-ref', `--points-at=${head}`, '--format=%(refname)', 'refs/heads/overleaf-*'])).split('\n').find(Boolean)?.slice(11);
+        const branch = mine ?? branchName(new Set(heads));
+        if (!mine) await git(dir, ['branch', branch, head]);
         p.notes.push({ kind: 'changed', text: `The files changed in Overleaf since the last run, and somebody has worked on the project here. Overleaf's newer version is on the branch “${branch}”; merge it into main when it suits.` });
+        s.branch = branch;
       }
-      on = branch;
       s.head = head;
+      s.counts.files = writer.files.size;
     }
-    s.branch = on;
+    const on = s.branch;
     s.version = Math.max(s.version, history.version);
     s.history = { version: s.version, changes: s.history.changes + history.changes, commits: s.history.commits + history.commits, labels: s.history.labels + history.labels, extra: s.history.extra + history.extra };
-    if (writer.commits) { s.counts.files = writer.files.size; }
+    s.labels = p.labels.map((l) => l.id);
+    s.notes = p.notes;
+    for (const l of p.links) if (!s.links.some((x) => x.old === l.old && x.role === l.role)) under.links[linkKey(l)] ??= this.link(l, l.members, p, people);
+    this.save(s);
 
     await db().updateMeta(s.id, (m) => this.mergeMeta(m, p, people, s));
+    s.notes = p.notes;
+    this.save(s);
     const review = p.review(on);
     await db().updateComments(s.id, (list) => this.mergeThreads(list, review, s, forward ? p : null));
     for (const [email, i] of Object.entries(s.invites)) {
@@ -396,8 +434,9 @@ export class Mover {
       if (s.invites[i.email]) continue;
       const inv: Invitation = { id: newInvitationId(), projectId: s.id, to: i.email, invitedBy: people.usable(i.from)?.id ?? meta.ownerId!, createdAt: i.createdAt, expiresAt: i.expiresAt, status: 'pending', respondedAt: null, emailedAt: null };
       s.invites[i.email] = inv;
-      await db().setInvitation(inv);
     }
+    this.save(s);
+    for (const i of Object.values(s.invites)) if (!(await db().getInvitation(i.id))) await db().setInvitation(i);
     for (const [u, tags] of p.tags) await this.tags(people.usable(u)!.id!, s, u, tags);
     for (const u of new Set([...p.archivedBy, ...p.trashedBy])) await this.archive(people, s, u);
     if (forward && p.updatedAt) {
@@ -429,7 +468,7 @@ export class Mover {
       if (!a || a.id === next.ownerId) continue;
       const was = base.members[u], is = p.members.get(u);
       const here: ShareRole | undefined = list.includes(a.email) ? roles[a.email] ?? 'edit' : undefined;
-      if (was === is) continue;
+      if (was === is || here === is) continue;
       if (here !== was) { p.notes.push({ kind: 'info', text: `The access of ${a.name} changed both in Overleaf and here. It stays as it is here.` }); continue; }
       if (here) list.splice(list.indexOf(a.email), 1);
       delete roles[a.email];
@@ -452,7 +491,12 @@ export class Mover {
     for (const l of p.links) {
       const inside = l.members.filter((u) => people.usable(u)!.id !== undefined);
       const was = before.find((x) => x.old === l.old && x.role === l.role);
-      if (!was) { out.push(this.link(l, inside, p, people, s)); continue; }
+      if (!was) {
+        const link = s.under!.links[linkKey(l)];
+        if (!out.some((x) => x.id === link.id)) out.push(link);
+        this.linked(l, link, inside, s);
+        continue;
+      }
       s.links.push({ ...was, members: inside });
       const at = out.findIndex((x) => x.id === was.id);
       if (at < 0) continue;
@@ -480,7 +524,7 @@ export class Mover {
       const mine = here.get(c.id);
       if (!was && !mine) { out.push(c); continue; }
       if (!mine || !was) continue;
-      mine.replies.push(...c.replies.slice(was.messages - 1));
+      mine.replies.push(...c.replies.slice(was.messages - 1).filter((r) => !mine.replies.some((x) => x.createdAt === r.createdAt && x.author === r.author)));
       if (mine.resolved === was.resolved) mine.resolved = c.resolved;
       if (moved) { mine.anchor = c.anchor; mine.file = c.file; if (c.suggestion !== undefined && mine.suggestion !== undefined) mine.suggestion = c.suggestion; }
     }

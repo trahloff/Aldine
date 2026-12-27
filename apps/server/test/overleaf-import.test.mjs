@@ -287,6 +287,59 @@ for (const kind of ['sqlite', 'json', ...(pgUrl ? ['postgres'] : [])]) {
   eq(reset, { id: ada.id, pending: false, hash: true }, `${kind}: the reset link opens the account that owns the projects`);
   console.log(`overleaf-import, ${kind}: ok`);
 }
+// ---- a later run that is killed after each of its steps ----
+{
+  const steps = ['git', 'updateMeta', 'updateComments', 'setInvitation', 'setLastEdit'];
+  const world2 = (base) => {
+    const exp = path.join(base, 'export');
+    const w = world(exp);
+    w.o.dump();
+    const env = { AUTH_ENABLED: '1', ALDINE_PUBLIC_URL: 'https://tex.example.org', DATA_DIR: path.join(base, 'data'), META_DIR: path.join(base, 'meta'), CACHE_DIR: path.join(base, 'cache'), OIDC_ISSUER: '', DATABASE_URL: '', ALDINE_DATASTORE: '' };
+    run(env, 'move', '--from', exp);
+    const doc = w.paper.doc('main.tex');
+    const text = doc.lines.join('\n');
+    w.o.chunk(w.paper.id, 7, { 'main.tex': { hash: w.o.blob(w.paper.id, text) }, 'sections/a.tex': { hash: w.o.blob(w.paper.id, 'A') }, 'fig/plot.png': { hash: w.o.blob(w.paper.id, PNG) }, '.gitattributes': { hash: w.o.blob(w.paper.id, '*.tex text eol=crlf\n') } }, [{ operations: [{ pathname: 'main.tex', textOperation: [text.length, '\nMore.'] }], timestamp: '2023-07-01T10:00:00.000Z', authors: [], v2Authors: [w.ada] }]);
+    doc.lines = `${text}\nMore.`.split('\n');
+    w.o.db.projectHistoryLabels.push({ _id: newOid(), project_id: oid(w.paper.id), user_id: oid(w.ada), comment: 'Second round', version: 8, created_at: new Date('2023-07-01T10:01:00Z') });
+    w.o.db.messages.push({ _id: newOid(), room_id: w.open.room, user_id: oid(w.ada), content: 'One more thing', timestamp: Date.parse('2023-07-01T11:00:00Z') });
+    w.o.db.projectInvites.push({ ...w.o.db.projectInvites[0], _id: newOid(), email: 'second@example.org' });
+    w.paper.project.tokens = { ...w.paper.project.tokens, readOnly: 'zyxwvutsrqpo' };
+    w.o.dump();
+    const root = path.join(env.META_DIR, 'overleaf-import', fs.readdirSync(path.join(env.META_DIR, 'overleaf-import'))[0]);
+    const file = path.join(root, 'projects', `${w.paper.id}.json`);
+    const id = JSON.parse(fs.readFileSync(file, 'utf8')).id;
+    const dir = path.join(env.DATA_DIR, 'projects', id);
+    const seen = () => ({
+      head: git(dir, 'rev-parse', 'main'), branches: git(dir, 'branch', '--format=%(refname:short)'), status: git(dir, 'status', '--porcelain'), tags: git(dir, 'tag'),
+      ...ask(env, `const m = await db().readMeta('${id}'); const c = await db().loadComments('${id}'); return { links: m.share.links.map((l) => [l.role, !!l.revokedAt]), who: m.share.collaborators.length, roles: Object.values(m.share.roles).sort(), comments: c.map((x) => [x.body, x.replies.map((y) => y.body)]), invites: (await db().listProjectInvitations('${id}')).map((i) => [i.to, i.status]).sort() };`),
+    });
+    return { env, exp, file, seen };
+  };
+  const whole = world2(path.join(tmp, 'whole'));
+  run(whole.env, 'move', '--from', whole.exp);
+  const { head: _h, ...want } = whole.seen();
+  eq([want.branches, want.tags, want.links.length, want.invites.length], ['main\n', 'Beyond\nSecond-round\nSent-to-Journal\n', 3, 2], `later run, not killed: ${JSON.stringify(want)}`);
+  for (const step of steps) {
+    const c = world2(path.join(tmp, `cut-${step}`));
+    const before = fs.readFileSync(c.file, 'utf8');
+    const cut = path.join(tmp, `cut-${step}.mts`);
+    const at = step === 'git' ? 'updateMeta' : step;
+    fs.writeFileSync(cut, `const { initDb, db } = await import(${JSON.stringify(new URL('../src/db/index.ts', import.meta.url).href)});
+      await initDb(); const d = db() as any; const real = d.${at}.bind(d);
+      d.${at} = async (...a: unknown[]) => { ${step === 'git' ? '' : 'await real(...a);'} process.kill(process.pid, 'SIGKILL'); await new Promise(() => {}); };
+      process.argv = [process.argv[0], 'x', 'move', '--from', ${JSON.stringify(c.exp)}];
+      await import(${JSON.stringify(new URL('../src/cli/overleaf-import.ts', import.meta.url).href)});`);
+    const killed = spawnSync(process.execPath, [tsx, cut], { env: { ...process.env, ...c.env }, encoding: 'utf8' });
+    check(killed.signal === 'SIGKILL' || killed.status === 137, `${step}: killed: ${killed.status} ${killed.stderr}`);
+    // The worst case after git: the state was not written either.
+    if (step === 'git') { const s = JSON.parse(before); fs.writeFileSync(c.file, JSON.stringify({ ...s, stage: 'update', under: { tags: ['Beyond', 'Sent-to-Journal'], links: {} } })); }
+    fs.rmSync(path.join(path.dirname(c.file), '..', 'lock'), { force: true });
+    const again = run(c.env, 'move', '--from', c.exp);
+    const { head: _x, ...got } = c.seen();
+    eq(got, want, `a later run killed after ${step} ends as if it had not been: ${again.out}${again.err}`);
+  }
+  console.log('overleaf-import, killed later runs: ok');
+}
 if (pgUrl) await admin(`DROP DATABASE ${pgName}`);
 
 // ---- a trial with one person's projects, and the university's sign-on ----
