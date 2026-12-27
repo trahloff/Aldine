@@ -1,0 +1,46 @@
+import { ApiError, type LeftPlace } from '../api';
+
+/** What a revert could not take back. `title` says what was asked for and how it went. */
+export interface RevertLeft { title: string; body: string; places: LeftPlace[] }
+
+const places = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'place' : 'places'}`;
+
+/** `did`: what happened to the rest ("The assistant’s edits are reverted"); without it nothing was changed and `failed` says what could not be done. */
+export function revertLeft(list: LeftPlace[], say: { did?: string; failed: string }): RevertLeft {
+  return say.did
+    ? { title: `${say.did}, except in ${places(list.length)}`, body: 'Later edits are on the same words there, so these places stay as they are. Everything else was taken back.', places: list }
+    : { title: say.failed, body: 'Later edits are on the same words, so nothing was changed. You can still edit these places by hand.', places: list };
+}
+
+/** The places a refused revert named, if it did. */
+export function leftOf(err: unknown): LeftPlace[] | null {
+  const left = err instanceof ApiError ? err.body?.left : null;
+  return Array.isArray(left) && left.length ? left as LeftPlace[] : null;
+}
+
+/** Why a place stays. */
+export function whyLeft(p: LeftPlace): string {
+  switch (p.why) {
+    case 'edited': return p.back ? `Edited since. Before the change: “${p.back}”` : 'Edited since. The change had added this text';
+    case 'together': return p.back && !p.text ? `Part of a change that stays. Removed text not put back: “${p.back}”` : 'Part of a change that stays';
+    case 'moved': return 'Moved here since the change';
+    case 'file-changed': return 'This file was edited since, so all of it stays';
+    case 'file-gone': return 'This file is no longer in the project';
+    case 'file-taken': return 'Another file has the earlier name now';
+    case 'file-moved': return 'This file was renamed since, so it keeps its name';
+  }
+}
+
+/** Whether the place is the whole file, not words in it. */
+export const isWholeFile = (p: LeftPlace) => p.why.startsWith('file-') || (!p.text && !p.back);
+
+/** Where the place is in `doc` now: its words nearest to its line, else the line. */
+export function findLeft(doc: string, p: LeftPlace): { line: number; at?: number } {
+  let start = 0;
+  for (let l = 1; l < p.line; l++) { const nl = doc.indexOf('\n', start); if (nl < 0) break; start = nl + 1; }
+  const lineOf = (at: number) => doc.slice(0, at).split('\n').length;
+  if (!p.text) return { line: lineOf(start) };
+  const after = doc.indexOf(p.text, start), before = doc.lastIndexOf(p.text, start);
+  const at = after < 0 ? before : before < 0 || after - start <= start - before ? after : before;
+  return at < 0 ? { line: lineOf(start) } : { line: lineOf(at), at };
+}

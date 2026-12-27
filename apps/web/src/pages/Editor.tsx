@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, type SinceVisit, type SinceComment, ApiError, CompileResult, ImportedProject, ProjectDetail, TreeEntry, Comment, type DecisionChoice, type DecisionDraft, ReplaceResult, SearchMatch, localUser, accountIdentity, onSignedOut, setLocalName, type AuthUser, type Whereabouts } from '../api';
+import { type LeftPlace, api, type SinceVisit, type SinceComment, ApiError, CompileResult, ImportedProject, ProjectDetail, TreeEntry, Comment, type DecisionChoice, type DecisionDraft, ReplaceResult, SearchMatch, localUser, accountIdentity, onSignedOut, setLocalName, type AuthUser, type Whereabouts } from '../api';
 import { normalizeDeepLinkPath, resolveDeepLinkFile } from '../util/deepLink';
 import { lastInputWasPointer } from '../util/modality';
 import { useToast, useToastDismiss } from '../components/Toast';
@@ -59,6 +59,8 @@ import RemotePublish from '../components/RemotePublish';
 import { SinceDialog, SinceLine } from '../components/SinceVisit';
 import { useSinceVisit } from '../editor/useSinceVisit';
 import { hasNews, placeInText } from '../util/sinceVisit';
+import { findLeft, isWholeFile, leftOf, revertLeft, type RevertLeft } from '../util/revertLeft';
+import RevertLeftDialog from '../components/RevertLeftDialog';
 import RemotePendingBanner from '../components/RemotePendingBanner';
 import { isRemoteProviderId, remoteDescriptor, type RemoteProviderId } from '../remotes';
 import CommentComposer, { type CommentDraft } from '../components/CommentComposer';
@@ -1638,6 +1640,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     return () => { cancelled = true; };
   }, [id, branch, authEnabled, toast, openAgentReview, recordSeen, firstLook]);
 
+  /** What the last revert left as it is, with the way to take that revert back. */
+  const [leftPlaces, setLeftPlaces] = useState<{ left: RevertLeft; undo?: () => void } | null>(null);
+  useEffect(() => () => setLeftPlaces(null), [id, branch]);
+
   /** A revert reached the files: the history, the tree and the preview follow. */
   const afterRevert = useCallback(async () => {
     bumpHistory();
@@ -1682,32 +1688,39 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       ? await askWaitingCommit(dialogs, id, [review.branch], { before: 'reverting the assistant’s edits', confirmLabel: 'Commit and revert' })
       : undefined;
     if (checkpoint === null) return;
+    const say = { failed: 'Could not revert the assistant’s edits' };
     try {
       // log order is newest-first — exactly what the revert endpoint expects.
-      const res = await api.revertCommits(id, review.branch, review.hashes, 'Revert the assistant’s edits', identity.name, checkpoint);
+      const res = await api.revertCommits(id, review.branch, review.hashes, 'Revert the assistant’s edits', identity.name, checkpoint, true);
       setAgentReview(null);
       if (!res.ok) { toast('Nothing to revert — these changes were already undone', 'info'); bumpHistory(); return; }
       // The revert is one commit; reverting it brings Claude's edits back.
       const revertHash = res.hash;
-      toast(`Reverted the assistant’s edits${res.author ? ` as ${res.author}` : ''}`, 'ok', revertHash ? {
-        label: 'Undo',
-        testId: 'agent-revert-undo',
-        onClick: async () => {
-          try {
-            const back = await api.revertCommits(id, review.branch, [revertHash], 'Bring back the assistant’s edits', identity.name);
-            toast(back.ok ? 'The assistant’s edits are back' : 'Nothing to undo — the assistant’s edits are already back', back.ok ? 'ok' : 'info');
-            await afterRevert();
-          } catch (err: any) {
-            toast(/^Could not revert/.test(err.message) ? err.message : `Could not undo the revert: ${err.message}`, 'error');
-          }
-        },
-      } : undefined);
+      const undo = revertHash ? async () => {
+        setLeftPlaces(null);
+        dismissToast('agent-revert');
+        const again = { failed: 'Could not undo the revert' };
+        try {
+          const back = await api.revertCommits(id, review.branch, [revertHash], 'Bring back the assistant’s edits', identity.name, undefined, true);
+          if (back.left) setLeftPlaces({ left: revertLeft(back.left, { ...again, did: 'The assistant’s edits are back' }) });
+          else toast(back.ok ? 'The assistant’s edits are back' : 'Nothing to undo — the assistant’s edits are already back', back.ok ? 'ok' : 'info');
+          await afterRevert();
+        } catch (err: any) {
+          const left = leftOf(err);
+          if (left) setLeftPlaces({ left: revertLeft(left, again) });
+          else toast(/^Could not revert/.test(err.message) ? err.message : `Could not undo the revert: ${err.message}`, 'error');
+        }
+      } : undefined;
+      if (res.left) setLeftPlaces({ left: revertLeft(res.left, { ...say, did: 'The assistant’s edits are reverted' }), undo });
+      toast(`Reverted the assistant’s edits${res.author ? ` as ${res.author}` : ''}${res.left ? `, except in ${res.left.length} ${res.left.length === 1 ? 'place' : 'places'}` : ''}`, 'ok', undo ? { label: 'Undo', testId: 'agent-revert-undo', key: 'agent-revert', onClick: undo } : undefined);
       await afterRevert();
     } catch (err: any) {
+      const left = leftOf(err);
+      if (left) { setLeftPlaces({ left: revertLeft(left, say) }); return; }
       // The server's conflict message already opens with "Could not revert".
       toast(/^Could not revert/.test(err.message) ? err.message : `Could not revert: ${err.message}`, 'error');
     }
-  }, [agentReview, id, identity, authEnabled, dialogs, afterRevert, toast, bumpHistory, project?.manualCommits]);
+  }, [agentReview, id, identity, authEnabled, dialogs, afterRevert, toast, dismissToast, bumpHistory, project?.manualCommits]);
 
   /** Claude's commits on this branch whatever the review mark says: the way
    *  back to a session whose prompt is long gone. */
@@ -1888,6 +1901,13 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     const target = projectFileFor(files, file) || otherDoc || project.rootFile;
     if (activeFile !== target) setActiveFile(target);
     requestAnimationFrame(() => setTimeout(() => codeRef.current?.gotoLine(line), 60));
+  };
+
+  const goToLeft = (p: LeftPlace) => {
+    if (phone) setSidebarHidden(true);
+    revealRef.current('editor');
+    if (isWholeFile(p)) openFile(p.file);
+    else jumpToLine((text) => findLeft(text, p), p.file);
   };
 
   /**
@@ -4134,7 +4154,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 )}
               />
             </div>
-            <div className="sidebar__panel" style={{ display: tab === 'history' ? 'block' : 'none' }}><HistoryPanel projectId={id} branch={branch} version={historyVersion} live={agentPresent} manual={!!project?.manualCommits} focusRequest={commitFocusRequest} onFocusHandled={() => setCommitFocusRequest(0)} readOnly={locked} onReverted={() => onDocChanged(true)} hidden={tab !== 'history'} /></div>
+            <div className="sidebar__panel" style={{ display: tab === 'history' ? 'block' : 'none' }}><HistoryPanel projectId={id} branch={branch} version={historyVersion} live={agentPresent} manual={!!project?.manualCommits} focusRequest={commitFocusRequest} onFocusHandled={() => setCommitFocusRequest(0)} readOnly={locked} onReverted={() => onDocChanged(true)} onJump={goToLeft} hidden={tab !== 'history'} /></div>
             <div className="sidebar__panel" style={{ display: tab === 'review' ? 'block' : 'none' }}>
               <ReviewPanel
                 projectId={id}
@@ -4959,6 +4979,15 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             </div>
           </div>
         </Modal>
+      )}
+
+      {leftPlaces && (
+        <RevertLeftDialog
+          left={leftPlaces.left}
+          onUndo={leftPlaces.undo}
+          onClose={() => setLeftPlaces(null)}
+          onJump={(p) => { setLeftPlaces(null); setAgentReview(null); goToLeft(p); }}
+        />
       )}
 
       {settingsOpen && (

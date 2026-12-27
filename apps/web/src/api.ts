@@ -583,6 +583,15 @@ export interface Whereabouts {
   token?: true;
 }
 
+/** A place a revert left as it is (server gitops.ts LeftPlace). `text` stands there now; `back` was not put back. */
+export interface LeftPlace {
+  file: string;
+  line: number;
+  text: string;
+  back: string;
+  why: 'edited' | 'together' | 'moved' | 'file-changed' | 'file-gone' | 'file-taken' | 'file-moved';
+}
+
 export class ApiError extends Error {
   constructor(message: string, public readonly status: number, public readonly retryAfter?: number, public readonly code?: string, public readonly body?: Record<string, unknown>) { super(message); }
 }
@@ -1061,9 +1070,11 @@ export const api = {
    *  names the files changed since, left as they are. */
   undoEdit: (id: string, branch: string, token: string) =>
     req<{ ok: boolean; restored: string[]; skipped: string[] }>(`/api/projects/${id}/undo`, { method: 'POST', body: JSON.stringify({ branch, token }) }),
-  /** `checkpoint`: the message for the edits still waiting (manual commits). */
-  revertCommits: (id: string, branch: string, hashes: string[], message?: string, author?: string, checkpoint?: string) =>
-    req<{ ok: boolean; hash?: string; author?: string | null }>(`/api/projects/${id}/revert`, { method: 'POST', body: JSON.stringify({ branch, hashes, message, author, ...(checkpoint ? { checkpoint } : {}) }) }),
+  /** `checkpoint`: the message for the edits still waiting (manual commits).
+   *  `partial`: take back what nobody edited since and name the rest in
+   *  `left`; without it a revert that would leave anything is refused. */
+  revertCommits: (id: string, branch: string, hashes: string[], message?: string, author?: string, checkpoint?: string, partial = false) =>
+    req<{ ok: boolean; hash?: string; author?: string | null; left?: LeftPlace[] }>(`/api/projects/${id}/revert`, { method: 'POST', body: JSON.stringify({ branch, hashes, message, author, ...(checkpoint ? { checkpoint } : {}), ...(partial ? { partial } : {}) }) }),
   // The mark travels in the query only without accounts; with a signed-in
   // user the server uses its own row and ignores these.
   // `all`: every Claude commit the scan reaches, the mark ignored.

@@ -280,7 +280,7 @@ test.describe('agent presence and audit UI', () => {
     }
   });
 
-  test('a revert that overlaps the person’s later edit names the commit and says what to do', async ({ page, request }) => {
+  test('a revert with nothing but the person’s later edits to take back changes nothing and names the place', async ({ page, request }) => {
     test.setTimeout(240_000);
     const id = await createProject(request, 'Agent Revert Conflict');
     const client = await connect();
@@ -289,31 +289,31 @@ test.describe('agent presence and audit UI', () => {
       await openProject(page, id);
       const edit = await call(client, 'edit_file', {
         project: id, path: 'main.tex',
-        edits: [{ quote: 'Results improve steadily across trials.', replacement: 'Results improve steadily across trials. CONFLICTING-SENTENCE.' }],
+        edits: [{ quote: 'Results improve steadily across trials.', replacement: 'Results improve steadily across trials. The CONFLICTING sentence ends here.' }],
         message: 'Add a sentence the person will touch',
       });
       expect(edit.isError).toBeFalsy();
       expect(edit.body.commit).toMatch(/^[0-9a-f]{7,}$/);
       await expect(page.locator('.cm-content')).toContainText('CONFLICTING-SENTENCE');
-      // The person edits the same line. The revert route checkpoints that as
-      // their own commit first, so undoing Claude's commit no longer applies.
-      await page.locator('.cm-line', { hasText: 'CONFLICTING-SENTENCE' }).click();
+      // The person types inside the sentence the assistant added.
+      await page.locator('.cm-line', { hasText: 'CONFLICTING' }).click();
       await page.keyboard.press('End');
-      await page.keyboard.type(' Then the person added this.');
+      for (let i = 0; i < ' here.'.length; i++) await page.keyboard.press('ArrowLeft');
+      await page.keyboard.type(' PERSONS-WORDS');
 
       await expect(page.getByTestId('agent-session-review')).toBeVisible({ timeout: 90_000 });
       await page.getByTestId('agent-session-review').click();
       await expect(page.getByTestId('agent-review-modal')).toBeVisible();
       await page.getByTestId('agent-revert').click();
       await page.getByTestId('dialog-confirm').click();
-      const failed = page.locator('.toast', { hasText: 'Could not revert' });
-      await expect(failed).toBeVisible();
-      await expect(failed).toContainText(`Could not revert "Add a sentence the person will touch" (${edit.body.commit.slice(0, 7)})`);
-      await expect(failed).toContainText('then revert again');
-      await expect(failed).not.toContainText('Could not revert: Could not');
-      // nothing was undone, and the dialog stays for another try
+      await expect(page.getByTestId('revert-left-title')).toHaveText('Could not revert the assistant’s edits');
+      await expect(page.getByTestId('revert-left-place')).toHaveCount(1);
+      await expect(page.getByTestId('revert-left-place')).toContainText('main.tex, line 5');
+      await expect(page.getByTestId('revert-left-undo')).toHaveCount(0);
+      // nothing was undone, and the review stays for another try
+      await page.getByTestId('revert-left-close').click();
       await expect(page.getByTestId('agent-review-modal')).toBeVisible();
-      await expect(page.locator('.cm-content')).toContainText('CONFLICTING-SENTENCE. Then the person added this.');
+      await expect(page.locator('.cm-content')).toContainText('The CONFLICTING sentence ends PERSONS-WORDS here.');
     } finally {
       await client.close().catch(() => {});
       await cleanup(request, id);

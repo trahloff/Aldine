@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api, LogEntry, localUser, type GitTag } from '../api';
+import { api, LogEntry, localUser, type GitTag, type LeftPlace } from '../api';
 import { useToast } from './Toast';
 import { useDialogs } from './Dialogs';
 import { clockTime, dateTime, sameDay } from '../util/dates';
@@ -9,6 +9,8 @@ import DiffView from './DiffView';
 import ChangesPdfDialog from './ChangesPdfDialog';
 import Modal from './Modal';
 import LoadError from './LoadError';
+import RevertLeftDialog from './RevertLeftDialog';
+import { leftOf, revertLeft, type RevertLeft } from '../util/revertLeft';
 import { IconBookmark, IconChevronRight, IconPlus, IconTag } from './Icons';
 import Panel from './Panel';
 
@@ -33,8 +35,9 @@ const authorLabel = (c: LogEntry) => (isAgentCommit(c) ? agentName([c]) : c.auth
  *  field; `onFocusHandled` resets it, so the same request never focuses twice.
  *  `hidden`: on another sidebar tab, the panel stays mounted but neither
  *  loads nor polls until it is shown again.
- *  `onReverted`: an undo changed the files, the way typing would. */
-export default function HistoryPanel({ projectId, branch, version = 0, live = false, manual = false, focusRequest = 0, onFocusHandled, readOnly = false, hidden = false, onReverted }: { projectId: string; branch: string; version?: number; live?: boolean; manual?: boolean; focusRequest?: number; onFocusHandled?: () => void; readOnly?: boolean; hidden?: boolean; onReverted?: () => void }) {
+ *  `onReverted`: an undo changed the files, the way typing would.
+ *  `onJump`: opens a place an undo left as it is. */
+export default function HistoryPanel({ projectId, branch, version = 0, live = false, manual = false, focusRequest = 0, onFocusHandled, readOnly = false, hidden = false, onReverted, onJump }: { projectId: string; branch: string; version?: number; live?: boolean; manual?: boolean; focusRequest?: number; onFocusHandled?: () => void; readOnly?: boolean; hidden?: boolean; onReverted?: () => void; onJump?: (p: LeftPlace) => void }) {
   /** null until this branch's log has arrived. */
   const [log, setLog] = useState<LogEntry[] | null>(null);
   /** An entry past the last one shown came back: there are older ones. */
@@ -45,6 +48,9 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
   const [msg, setMsg] = useState('');
   const [diff, setDiff] = useState<{ view: CommitView; patch: string } | null>(null);
   const [undoing, setUndoing] = useState(false);
+  /** What the last undo left as it is. */
+  const [left, setLeft] = useState<RevertLeft | null>(null);
+  useEffect(() => setLeft(null), [projectId, branch]);
   /** The version "Typeset changes since this version" compares with. */
   const [changesSince, setChangesSince] = useState<CommitView | null>(null);
   /** Folded autosave rows the person opened, by their oldest commit. */
@@ -154,7 +160,7 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
   }, [live, projectId, branch, hidden]);
 
   /** Reverts `hash` as a new commit; with manual commits the edits waiting go first, under a message the person gives. */
-  const revert = async (hash: string, message: string, before: string): Promise<{ ok: boolean; hash?: string } | null> => {
+  const revert = async (hash: string, message: string, before: string, say: { did: string; failed: string }): Promise<{ ok: boolean; hash?: string; left?: LeftPlace[] } | null> => {
     let checkpoint: string | undefined;
     if (manual) {
       const m = await askWaitingCommit(dialogs, projectId, [branch], { before, confirmLabel: 'Commit and undo' });
@@ -162,11 +168,14 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
       checkpoint = m;
     }
     try {
-      const res = await api.revertCommits(projectId, branch, [hash], message, localUser().name, checkpoint);
+      const res = await api.revertCommits(projectId, branch, [hash], message, localUser().name, checkpoint, true);
       load();
       if (res.ok) onReverted?.();
+      if (res.left) setLeft(revertLeft(res.left, say));
       return res;
     } catch (err: any) {
+      const places = leftOf(err);
+      if (places) { setLeft(revertLeft(places, { failed: say.failed })); return null; }
       // The server's conflict message already opens with "Could not revert".
       toast(/^Could not revert/.test(err.message) ? err.message : `Could not undo: ${err.message}`, 'error');
       return null;
@@ -176,17 +185,17 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
     if (undoing) return;
     setUndoing(true);
     try {
-      const res = await revert(view.entry.hash, `Undo “${view.title}”`, 'undoing this change');
+      const res = await revert(view.entry.hash, `Undo “${view.title}”`, 'undoing this change', { did: `“${view.title}” is undone`, failed: `Could not undo “${view.title}”` });
       if (!res) return;
       setDiff(null);
       if (!res.ok) { toast('Nothing to undo — this change is already undone', 'info'); return; }
       const undoHash = res.hash;
-      toast(`Undid “${view.title}”`, 'ok', undoHash ? {
+      toast(`Undid “${view.title}”${res.left ? `, except in ${res.left.length} ${res.left.length === 1 ? 'place' : 'places'}` : ''}`, 'ok', undoHash ? {
         label: 'Redo',
         testId: 'history-redo',
         onClick: () => {
-          void revert(undoHash, `Redo “${view.title}”`, 'redoing this change').then((r) => {
-            if (r) toast(r.ok ? `Redid “${view.title}”` : 'Nothing to redo — the change is already back', r.ok ? 'ok' : 'info');
+          void revert(undoHash, `Redo “${view.title}”`, 'redoing this change', { did: `“${view.title}” is back`, failed: `Could not redo “${view.title}”` }).then((r) => {
+            if (r && !r.left) toast(r.ok ? `Redid “${view.title}”` : 'Nothing to redo — the change is already back', r.ok ? 'ok' : 'info');
           });
         },
       } : undefined);
@@ -343,6 +352,7 @@ export default function HistoryPanel({ projectId, branch, version = 0, live = fa
           </div>
         </Modal>
       )}
+      {left && <RevertLeftDialog left={left} onClose={() => setLeft(null)} onJump={(p) => { setLeft(null); setDiff(null); onJump?.(p); }} />}
       {changesSince && (
         <ChangesPdfDialog
           projectId={projectId}
