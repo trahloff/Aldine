@@ -65,7 +65,7 @@ if (spawnSync('unzip', ['-v']).status === 0) eq(spawnSync('unzip', ['-t', path.j
 const csv = (f) => fs.readFileSync(path.join(top, f), 'utf8');
 const row = csv('projects.csv').split('\r\n').find((l) => l.includes('Paper: one/two'));
 check(row.includes('Set the main document to thesis.tex; Overleaf takes a.tex.') && row.includes('Set the compiler to XeLaTeX.') && row.includes('ben@example.org (edit)') && row.includes(work.id), `what to set by hand: ${row}`);
-for (const s of ['2 files that Overleaf leaves out of an upload: .gitignore, refs.bbl', '2 file names that Overleaf refuses:', '1 text file that Overleaf does not open in its editor: emoji.tex', '1 text file that is not UTF-8: latin.tex', '1 comment', '1 open tracked change', '1 person']) check(csv('stays-behind.csv').includes(s), `${s} in ${csv('stays-behind.csv')}`);
+for (const s of ['1 file that Overleaf leaves out of an upload: refs.bbl', '2 file names that Overleaf refuses:', '1 text file that Overleaf does not open in its editor: emoji.tex', '1 text file that is not UTF-8: latin.tex', '1 comment', '1 open tracked change', '1 person']) check(csv('stays-behind.csv').includes(s), `${s} in ${csv('stays-behind.csv')}`);
 check(/"thesis\.tex","3","Hello","Ben Bitdiddle","2023-05-01T10:00:00\.000Z","comment","open","Is this right\?"/.test(csv('comments.csv')) && csv('comments.csv').includes('"reply","open","Yes."'), `the comments to read: ${csv('comments.csv')}`);
 
 eq(run('overleaf-export', '--to', out, '--owner', 'Ben@example.org').out.split(' ')[0], '1', 'one person\'s projects only');

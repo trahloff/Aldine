@@ -155,7 +155,7 @@ async function zipOf(m: ProjectMeta, s: ProjectState | undefined, to: string, le
   for (const f of files) {
     const data = fs.readFileSync(safeJoin(dir, f));
     if (same && before!.get(f) !== blobHash(data)) same = false;
-    if (skipped(f)) { lists.skipped.push(f); continue; }
+    if (skipped(f)) { if (path.basename(f) !== '.gitignore') lists.skipped.push(f); continue; } // Overleaf has no use for one
     const name = accepted(f, names);
     if (name !== f) { names.add(name); lists.renamed.push(`${f} → ${name}`); }
     const kind = asText(name, data);
