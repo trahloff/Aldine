@@ -278,6 +278,7 @@ comparison is at
 - How typesets are kept inside their project: [docs/SANDBOX.md](docs/SANDBOX.md).
 - Live pages while you type in long documents (experimental): [docs/LIVE_PAGES.md](docs/LIVE_PAGES.md).
 - How it scales past one box: [docs/SCALING.md](docs/SCALING.md).
+- Large projects, what is done, being built and open: [docs/plans/large-projects](docs/plans/large-projects/README.md).
 
 ## Citing Aldine
 
