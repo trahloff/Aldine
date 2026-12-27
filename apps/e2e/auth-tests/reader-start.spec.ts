@@ -354,6 +354,7 @@ test('on a phone someone who can edit starts on the text of a project without a 
     await expect(code(page)).toBeVisible();
     await expect(page.getByTestId('phone-show-editor')).toHaveAttribute('aria-checked', 'true');
     expect(await page.evaluate(() => localStorage.getItem('aldine.phonePane'))).toBe('pdf');
+    await page.unroute('**/compile');
     await page.goto(`/p/${done}`);
     await expect(pages(page)).toBeVisible({ timeout: 60_000 });
     await expect(code(page)).toBeHidden();
@@ -390,9 +391,9 @@ test('on a phone the tour shows someone who starts on the PDF where the files ar
     await expect(code(page)).toBeHidden();
     expect(await page.evaluate(() => localStorage.getItem('aldine.phonePane'))).toBeNull();
 
-    // the person's own switch during the stop wins
+    // the person's own switch during the stop wins (the card is over it: by keyboard)
     await start();
-    await page.getByTestId('phone-show-pdf').click();
+    await page.getByTestId('phone-show-pdf').press('Space');
     await expect(card).toHaveAttribute('data-stop', 'typeset');
     await expect(code(page)).toBeHidden();
   } finally {
@@ -445,8 +446,8 @@ test('after the server has restarted, who cannot edit still starts on the PDF, a
     await invite(owner, id, vera, 'view');
     await invite(owner, id, phone, 'review');
     await s.restart();
-    // nobody typesets again, so what shows is the PDF from before
-    for (const p of [vera, phone]) await p.page.route('**/compile', (r) => r.fulfill({ status: 503, json: { error: 'The compiler is down.' } }));
+    // no new typeset ends while this looks, so what shows is the PDF from before
+    for (const p of [vera, phone]) await p.page.route('**/compile', () => {});
     for (const { page } of [vera, phone]) {
       await watchText(page);
       await page.goto(`/p/${id}`);
