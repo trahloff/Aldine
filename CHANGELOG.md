@@ -233,6 +233,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - In **Rename**, `/name` moves a file to the top level and a name with a slash
   at the end moves it into that folder. Before, `/name` closed the field and
   did nothing.
+- On a slow connection, a rename that finished late closed the name field of the
+  next file you were already renaming. It stays open now.
 - A project uploaded with old generated bibliography files, such as
   `main-blx.bib` from biblatex or `mainNotes.bib` from REVTeX, gets its
   citations and footnotes again. BibTeX read the old file instead of the one

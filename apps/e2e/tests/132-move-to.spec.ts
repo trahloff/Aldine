@@ -100,6 +100,38 @@ test('Rename: "/name" goes to the top level, "./name" stays in the folder, a tak
   }
 });
 
+test('a rename that is answered late leaves the field of the next one open', async ({ page, request }) => {
+  const id = await createProject(request, 'Rename Twice');
+  try {
+    await seed(request, id);
+    await openProject(page, id);
+    await openFolder(page, 'chapters');
+    const input = page.getByTestId('tree-rename-input');
+    let answer = () => {};
+    const held = new Promise<void>((r) => { answer = r; });
+    await page.route('**/file/rename', async (route) => { const res = await route.fetch(); await held; await route.fulfill({ response: res }); });
+    await page.getByTestId('file-chapters/intro.tex').focus();
+    await page.keyboard.press('F2');
+    await input.fill('opening.tex');
+    await input.press('Enter');
+    await page.getByTestId('file-chapters/taken.tex').focus();
+    await page.keyboard.press('F2');
+    await input.fill('second.tex');
+    const answered = page.waitForResponse('**/file/rename');
+    answer();
+    await answered;
+    await expect(page.getByTestId('file-chapters/opening.tex')).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(input).toHaveValue('second.tex');
+    await expect(input).toBeFocused();
+    await input.press('Enter');
+    await expect(page.getByTestId('file-chapters/second.tex')).toBeVisible();
+    expect(await listing(request, id)).toEqual(expect.arrayContaining(['chapters/opening.tex', 'chapters/second.tex']));
+  } finally {
+    await cleanup(request, id);
+  }
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   test('a tap moves a file', async ({ page, request }) => {

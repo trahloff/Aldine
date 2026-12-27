@@ -530,6 +530,9 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
   // ---------- row actions ----------
   // ---------- rename in the row ----------
   const [renaming, setRenaming] = useState<Renaming | null>(null);
+  /** The field on screen now, for an answer that arrives late. */
+  const renamingNow = useRef(renaming);
+  renamingNow.current = renaming;
   const [newName, setNewName] = useState('');
   const [renameError, setRenameError] = useState<string | null>(null);
   const renameInput = useRef<HTMLInputElement | null>(null);
@@ -579,6 +582,9 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
     // answered while the server decides: a blur meanwhile is not a second answer
     renameSettled.current = true;
     const done = await rename(path, to, true);
+    // The row has its new name before the answer is here, and another field may be open by then: that one is not ours to close.
+    const mine = renamingNow.current === renaming;
+    if (done !== true && !mine) { toast(done, 'error'); return; }
     if (done !== true) {
       // refused (taken, or only the case differs on a disk that ignores case): the typed name stays, with the reason
       renameSettled.current = false;
@@ -586,10 +592,12 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
       renameInput.current?.focus();
       return;
     }
-    setRenaming(null);
-    setRenameError(null);
     reveal(dir ? to : parentOf(to));
-    setFocusWanted(to);
+    if (mine) {
+      setRenaming(null);
+      setRenameError(null);
+      setFocusWanted(to);
+    }
     if (parentOf(to) !== parentOf(path)) sayMoved(path, to);
   };
   useEffect(() => {
