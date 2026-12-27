@@ -3,17 +3,19 @@
  * server up, and ends at a limit. The limits here are generous, for a busy
  * machine; what they catch is seconds, not milliseconds.
  */
+import { createHash } from 'node:crypto';
 import { check, eq } from './assert.mjs';
 
 const { planRevertInWorker, REVERT_LIMITS, RevertLimitError } = await import('../src/revertWorker.ts');
 const { namesIn, scan, sentencesOf, undoParts } = await import('../src/takeback.ts');
 
-const blob = (text) => ({ mode: '100644', oid: text });
+const texts = new Map();
+const blob = (text) => { const oid = createHash('sha1').update(text).digest('hex'); texts.set(oid, text); return { mode: '100644', oid }; };
 /** `versions`: the file before the first commit and after each; `now`: what a person made of the last. */
 const source = (versions, now) => ({
   head: new Map([['main.tex', blob(now)]]), found: new Map([['main.tex', blob(versions[0])]]),
   commits: versions.slice(1).map((after, i) => ({ hash: `c${i}`, changes: [{ key: `c${i}`, from: 'main.tex', to: 'main.tex', before: blob(versions[i]), after: blob(after) }] })).reverse(),
-  textOf: async (b) => b.oid, renamedSince: async () => new Map(), whole: () => false,
+  textOf: async (b) => texts.get(b.oid), renamedSince: async () => new Map(), whole: () => false,
 });
 /** How long it took and the longest time this thread was held up meanwhile. */
 const measured = async (run) => {
