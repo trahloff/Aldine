@@ -2917,7 +2917,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       toast(pressed === 'typed' ? 'Suggestion applied. It was not undone, because you typed after that.' : 'Suggestion applied', 'ok', undo ? { label: 'Undo', testId: 'accept-undo', key: ACCEPT_UNDO, onClick: () => { if (step.state === 'done') void takeBack(step); } } : undefined);
     } catch (err: any) {
       if (step.state === 'accepting') accepts.failed(step);
-      toast(err.message || 'Could not accept the suggestion', 'error');
+      toast(err instanceof ApiError && err.status === 0
+        ? 'No answer from the server. The suggestion may still have been applied: look at the text before you accept it again.'
+        : err.message || 'Could not accept the suggestion', 'error');
       void loadComments(); // someone else may have accepted it first
     }
   }, [id, branch, scope, loadComments, bumpComments, onDocChanged, toast, takeBack]);

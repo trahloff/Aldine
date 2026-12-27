@@ -143,7 +143,10 @@ for (const isOpen of [true, false]) {
   await type(f, 'south', 'north');
   const c = await listed(cid);
   eq([c.madeOn, c.changed, c.anchor.quote, disk(f).slice(c.at.from, c.at.to)], [undefined, undefined, 'in the north', 'in the north'], `on its own words again${as}`);
-  eq([(await accept(cid)).statusCode, disk(f).includes('Those in the east are')], [200, true], `and applied to them${as}`);
+  const applied = await accept(cid);
+  eq([applied.statusCode, disk(f).includes('Those in the east are')], [200, true], `and applied to them${as}`);
+  eq([(await undo(cid, applied.json().undo)).statusCode, disk(f).includes('Those in the north are')], [200, true], `taken back${as}`);
+  eq([(await accept(cid)).statusCode, disk(f).includes('Those in the east are')], [200, true], `and can be accepted again${as}`);
 }
 {
   // accepted, opened again and attached elsewhere: the way back named the first place
