@@ -49,6 +49,7 @@ import ConnectClaudeModal from '../components/ClaudeConnect';
 import { invalidateBibCache, invalidateLabelCache } from '../editor/latexExtras';
 import { useCommentSignal } from '../editor/commentSignal';
 import type { CommentPlaces } from '../editor/commentsEffect';
+import { accepts, type AcceptStep, type Direction } from '../editor/acceptSteps';
 import type { Anchor } from '../util/anchors';
 import { editorIn, presenceRows, type PresenceRow } from '../util/presence';
 import { loadTabs, saveTabs, withTab, closeTab as closeTabIn, renameTabs } from '../util/openTabs';
@@ -139,6 +140,8 @@ const NO_PDF = 'There is no PDF yet: typeset first';
 const NO_TEX = 'Nothing to typeset: create a .tex file first';
 /** One key, so pressing several of them shows the note once. */
 const NO_PDF_TOAST = { key: 'no-pdf' };
+/** The notice whose Undo takes an accepted suggestion back; one at a time. */
+const ACCEPT_UNDO = 'accept-undo';
 
 /** Commits the review dialog will render: one diff request each, so a branch
  *  Claude wrote hundreds of commits into shows a count, not a wall. */
@@ -2214,7 +2217,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const placedComments = useMemo(() => comments.map((c) => {
     const p = livePlaces && livePlaces.file === c.file && c.file === activeFile && c.branch === branch ? livePlaces.places.get(c.id) : undefined;
     if (!p) return c;
-    return 'lost' in p ? { ...c, at: undefined, lost: p.lost, guess: undefined } : { ...c, at: { from: p.from, to: p.to, line: c.at?.line ?? 0 }, lost: undefined, guess: p.guess };
+    return 'lost' in p ? { ...c, at: undefined, lost: p.lost, guess: undefined, changed: undefined } : { ...c, at: { from: p.from, to: p.to, line: c.at?.line ?? 0 }, lost: undefined, guess: p.guess, changed: p.changed };
   }), [comments, livePlaces, activeFile, branch]);
   useEffect(() => { if (tab === 'review') void loadComments(); }, [tab, loadComments]);
 
@@ -2360,6 +2363,21 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     await loadComments();
     bumpComments();
   }, [id, dialogs, loadComments, bumpComments, toast]);
+
+  const attachComment = useCallback(async (c: Comment) => {
+    const sel = codeRef.current?.getSelection();
+    if (!sel || !activeFile) { toast('Select the words this comment is about in the text. Then press Attach to the selected words again.', 'info'); return; }
+    try {
+      await api.attachComment(id, c.id, { file: activeFile, anchor: sel });
+    } catch (err: any) {
+      toast(err instanceof ApiError && err.status === 409 ? err.message : `Could not attach the comment: ${err.message}`, 'error');
+      void loadComments();
+      return;
+    }
+    await loadComments();
+    bumpComments();
+    toast('Comment attached to the selected words', 'ok');
+  }, [id, activeFile, loadComments, bumpComments, toast]);
 
   // The commented text in the preview, next to the jump in the editor. The
   // editor is where the click leads: the preview scrolls only if it is
@@ -2824,23 +2842,88 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     } : undefined);
   }, [id, branch, identity, bumpHistory, loadFiles, loadProject, onDocChanged, toast]);
 
+  // The undo of an Accept is one step in the order of the person's own edits
+  // (editor/acceptSteps): by the notice's Undo, or the undo key when it is its turn.
+  const scope = `${id}::${branch}`;
+  const commentsRef = useRef(comments);
+  commentsRef.current = comments;
+  const inFile = (s: AcceptStep) => (s.file() === activeFileRef.current ? '' : ` in ${s.file()}`);
+  const takeBack = useCallback(async (s: AcceptStep) => {
+    dismissToast(ACCEPT_UNDO);
+    if (!s.token) {
+      accepts.failed(s);
+      toast('This suggestion cannot be undone here. Nothing was changed: edit the text by hand.', 'error');
+      return;
+    }
+    accepts.busy(s);
+    try {
+      await api.undoAccept(id, s.thread, s.token);
+    } catch (err: any) {
+      // refused for good; signed out, too many requests or no answer: the next press asks again
+      const refused = err instanceof ApiError && err.status >= 400 && err.status < 500 && err.status !== 401 && err.status !== 429;
+      accepts.failed(s, refused ? undefined : 'done');
+      toast(refused && err.body?.reason ? err.message : `Could not undo the suggestion: ${err.message}`, 'error');
+      void loadComments();
+      return;
+    }
+    accepts.takenBack(s);
+    if (branchRef.current === branch) onDocChanged(true);
+    toast(`Suggestion${inFile(s)} undone. It is open again.`, 'ok');
+    await loadComments();
+    bumpComments();
+  }, [id, branch, loadComments, bumpComments, onDocChanged, toast, dismissToast]);
   // Accept happens server-side against the LIVE collab doc — a client-side
   // read-replace-write of the disk copy silently reverted every collaborator's
   // unflushed edits and failed on freshly typed (not yet autosaved) text.
-  const acceptSuggestion = useCallback(async (c: Comment) => {
+  const acceptSuggestion = useCallback(async (c: Comment, again?: AcceptStep) => {
     if (c.suggestion === undefined) return;
+    const step = again ?? accepts.begin({
+      scope, thread: c.id, suggestion: c.suggestion, pane: codeRef.current?.undoHistory() ?? null,
+      file: () => commentsRef.current.find((x) => x.id === c.id)?.file ?? c.file,
+    });
+    if (again) accepts.busy(again);
     try {
-      await api.acceptSuggestion(id, c.id, branch);
+      const { undo } = await api.acceptSuggestion(id, c.id, branch);
+      accepts.accepted(step, undo ?? null, !!again);
       // The change comes back from the server like someone else's edit, but it is this person's.
       if (branchRef.current === branch) onDocChanged(true);
       await loadComments();
       bumpComments();
-      toast('Suggestion applied', 'ok');
+      if (step.state !== 'done') return; // undone by a press that waited for it, which has its own notice
+      toast('Suggestion applied', 'ok', undo ? { label: 'Undo', testId: 'accept-undo', key: ACCEPT_UNDO, onClick: () => { if (step.state === 'done') void takeBack(step); } } : undefined);
     } catch (err: any) {
+      if (step.state === 'busy') accepts.failed(step);
       toast(err.message || 'Could not accept the suggestion', 'error');
       void loadComments(); // someone else may have accepted it first
     }
-  }, [id, branch, loadComments, bumpComments, onDocChanged, toast]);
+  }, [id, branch, scope, loadComments, bumpComments, onDocChanged, toast, takeBack]);
+  const undoStep = useCallback((dir: Direction, history: ReturnType<CodePaneHandle['undoHistory']>, again: () => void): boolean => {
+    const s = accepts.turn(scope, dir, history, again);
+    if (!s) return false;
+    if (s === 'wait') return true;
+    if (dir === 'undo') { void takeBack(s); return true; }
+    const c = commentsRef.current.find((x) => x.id === s.thread);
+    if (c && c.suggestion === s.suggestion) void acceptSuggestion(c, s);
+    else {
+      accepts.failed(s);
+      toast('The suggestion was changed or deleted since, so it was not applied again.', 'info');
+    }
+    return true;
+  }, [scope, takeBack, acceptSuggestion, toast]);
+  // Accept takes the focus out of the text: undo pressed right after it is meant for it all the same.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      if (e.defaultPrevented || e.altKey || !(e.metaKey || e.ctrlKey) || (key !== 'z' && !(key === 'y' && e.ctrlKey)) || dialogIsOpen()) return;
+      const at = document.activeElement;
+      if (at instanceof HTMLElement && (at.isContentEditable || at.closest('input, textarea, select, .cm-editor'))) return;
+      const dir = key === 'y' || e.shiftKey ? 'redo' : 'undo';
+      const press = () => undoStep(dir, null, press);
+      if (press()) e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [undoStep]);
 
   // visual-mode suggestion widgets dispatch accept/dismiss as window events
   useEffect(() => {
@@ -4204,7 +4287,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 onResolve={resolveComment}
                 onDelete={deleteComment}
                 onReply={replyToComment}
-                onAccept={acceptSuggestion}
+                onAccept={(c) => void acceptSuggestion(c)}
+                onAttach={attachComment}
                 canDelete={(c) => !authEnabled || (!!project.isMember && !viewOnly) || (!!c.authorId && c.authorId === (user?.id ?? (asGuest ? guest?.id : undefined)))}
                 canAccept={!locked}
                 fileOrder={Object.keys(docWords?.files ?? {})}
@@ -4386,6 +4470,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 onOpenComment={openCommentInReview}
                 onCommentCaret={markCaretComment}
                 onCommentPlaces={onCommentPlaces}
+                onUndoStep={undoStep}
                 mode={paneMode}
                 identity={identity}
                 readOnly={locked || zoteroBib || notUtf8 || !!deletedOpen}

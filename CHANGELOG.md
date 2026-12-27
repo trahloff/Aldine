@@ -8,6 +8,15 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ## [Unreleased]
 
 ### Added
+- Undo an accepted suggestion: the undo key right after **Accept** takes the
+  suggestion back out of the text and opens its thread again, also in a file
+  you do not have open. It used to undo what you had typed before. The notice
+  has an **Undo** too. If the text was changed since, nothing happens and
+  Aldine says so.
+- A comment whose text was deleted can be put on other words: select them and
+  press **Attach to the selected words** on its card. The card keeps the words
+  it was first made on. A suggestion moved this way is not applied to the new
+  words.
 - Live pages (experimental, off): the page you are writing on changes while
   you type, also in a thesis or book of several hundred pages. The usual
   typeset still runs behind it and makes the PDF you download. New labels,
@@ -171,6 +180,11 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - For reviewers the toolbar's comment button says **Comment**, and on a phone
   the notice says where to find it: **Comment on the selection** in the … menu,
   which the PDF's own … menu has now too.
+- A comment stays with its sentence when words of it change, the first and
+  the last one included, and its card says that the text was changed since. It
+  used to lose its place. A suggestion on a text that was changed is still not
+  applied. Assistants see such a comment with its line, `place: changed` and
+  the text as it reads now.
 - Aldine sends its own scripts and styles compressed, also without a reverse
   proxy that compresses, and browsers keep them until an update changes them.
   The first visit loads faster on a slow connection, and later visits no longer

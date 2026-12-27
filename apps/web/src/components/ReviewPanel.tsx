@@ -36,6 +36,8 @@ interface Props {
   /** Settles once the reply is saved; on a rejection the box keeps the text. */
   onReply(c: Comment, body: string, mentions?: string[]): Promise<void>;
   onAccept(c: Comment): void;
+  /** Puts a thread that lost its text on the words selected in the open file. */
+  onAttach?(c: Comment): void;
   /** A read-only showcase: threads can be read, not answered, resolved or deleted. */
   readOnly?: boolean;
   /** What the empty list says while `readOnly`. */
@@ -73,6 +75,10 @@ export const LOST = {
   gone: 'The commented text was changed or deleted.',
   unclear: 'The commented text now fits more than one place in the file.',
 };
+
+/** What a thread says while words of its text are not the ones it was made on. */
+const changedNote = (c: Comment) => (c.decision ? 'The text was changed since the question was asked.' : c.suggestion === undefined ? 'The text was changed since this comment was made.' : 'The text was changed since, so this suggestion can no longer be applied.');
+const short = (s: string) => (s.length > 60 ? `${s.slice(0, 60)}…` : s);
 
 /** What an older comment says while its place is only the likely one. */
 const GUESS = 'From an older version of Aldine: the marked text may not be the one it was made on.';
@@ -197,7 +203,7 @@ export function partOnScreen(c: Comment): Comment | null {
   return folded ? { ...c, replies: c.replies.filter((r) => !r.answer).slice(folded) } : c;
 }
 
-export default function ReviewPanel({ projectId, comments, branch, branches, shown = true, load = 'ok', onRetry, activeFile, onReveal, onResolve, onDelete, onReply, onAccept, readOnly = false, readOnlyNote = 'Comments are off on this read-only showcase.', canDelete = () => true, canAccept = !readOnly, fileOrder = [], active = null, linked = null, people = [], meId, authorId = meId, onAssign, canDecide = false, onDecide }: Props) {
+export default function ReviewPanel({ projectId, comments, branch, branches, shown = true, load = 'ok', onRetry, activeFile, onReveal, onResolve, onDelete, onReply, onAccept, onAttach, readOnly = false, readOnlyNote = 'Comments are off on this read-only showcase.', canDelete = () => true, canAccept = !readOnly, fileOrder = [], active = null, linked = null, people = [], meId, authorId = meId, onAssign, canDecide = false, onDecide }: Props) {
   // For me is kept per project by this browser, as the file tree's view is.
   const [chosen, setChosen] = useState(() => safeStorage.get(viewKey(projectId)) === 'mine');
   const mine = chosen && !!meId;
@@ -369,9 +375,12 @@ export default function ReviewPanel({ projectId, comments, branch, branches, sho
       data-testid={`comment-${c.id}`} data-comment-card={c.id} aria-current={active?.id === c.id || undefined}>
       {d?.project ? <span className="review__file review__anchor--project">About the whole project{c.branch !== branch ? ` · asked on ${c.branch}` : ''}</span> : <button className="review__anchor" onClick={() => onReveal(c)} title={c.branch !== branch ? `Open ${c.branch} at the text` : c.lost ? LOST[c.lost] : 'Jump to the commented text'}>
         <span className="review__file">{c.branch !== branch ? `${c.branch} · ` : ''}{c.file !== activeFile || c.branch !== branch ? c.file + ' · ' : ''}</span>
-        <span className="review__quote">“{(c.anchor.quote ?? '').slice(0, 60)}{(c.anchor.quote ?? '').length > 60 ? '…' : ''}”</span>
+        <span className="review__quote">“{short(c.anchor.quote ?? '')}”</span>
       </button>}
       {c.lost && !c.resolved && <div className="review__lost" data-testid={`lost-${c.id}`}>{LOST[c.lost]}</div>}
+      {c.lost && !c.resolved && !d && !readOnly && onAttach && c.branch === branch && <button type="button" className="btn btn--small review__attach" data-testid={`attach-${c.id}`} onClick={() => onAttach(c)}>Attach to the selected words</button>}
+      {c.changed && !c.resolved && <div className="review__lost" data-testid={`changed-${c.id}`}>{changedNote(c)}</div>}
+      {c.madeOn !== undefined && <div className="review__lost" data-testid={`made-on-${c.id}`}>First made on “{short(c.madeOn)}”.{c.suggestion !== undefined && !c.resolved ? ' The suggestion was written for that text and is not applied to these words.' : ''}</div>}
       {c.guess && !c.resolved && <div className="review__lost" data-testid={`guess-${c.id}`}>{GUESS}</div>}
       {d ? (
         <DecisionBody

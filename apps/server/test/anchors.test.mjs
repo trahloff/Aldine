@@ -40,7 +40,62 @@ for (const [how, change] of [['typed', (y) => y.insert(0, 'A longer opening line
   const y = doc(TEXT);
   const a = on(y, 'results', 2);
   y.insert(TEXT.indexOf('Our results') + 7, 'xx');
-  eq(where(y, a), { lost: 'gone' }, 'typed into: changed');
+  eq(where(y, a), { from: a.from, to: a.to + 2, changed: true }, 'typed into: still there, and said to be changed');
+}
+{
+  // words of a commented sentence changed, by typing over them and by an accepted suggestion
+  const S = 'The wells in the north are deep.';
+  const text = `An opening line.\n${S} Those in the south are not.\nThe end.\n`;
+  const typeOver = (y, old, put) => { const i = y.toString().indexOf(old, y.toString().indexOf(' wells') - 4); y.delete(i, old.length); [...put].forEach((c, k) => y.insert(i + k, c)); };
+  for (const [what, old, put, want] of [
+    ['a word inside replaced', 'north', 'east', 'The wells in the east are deep.'],
+    ['a word added', 'are', 'are very', 'The wells in the north are very deep.'],
+    ['a word taken out', ' in the north', '', 'The wells are deep.'],
+    ['the first word replaced', 'The', 'Most', 'Most wells in the north are deep.'],
+    ['the last word replaced', 'deep.', 'shallow and dry.', 'The wells in the north are shallow and dry.'],
+    ['the last word taken out', ' deep.', '', 'The wells in the north are'],
+  ]) {
+    const y = doc(text);
+    const a = on(y, S);
+    typeOver(y, old, put);
+    y.insert(0, 'Above. ');
+    const p = where(y, a);
+    eq([y.toString().slice(p.from, p.to), p.changed], [want, true], what);
+  }
+  const both = doc(text);
+  const a = on(both, S);
+  typeOver(both, 'The', 'Most'); typeOver(both, 'deep.', 'dry.');
+  const p = where(both, a);
+  eq(both.toString().slice(p.from, p.to), 'Most wells in the north are dry.', 'its first and its last word');
+  typeOver(both, 'Most', 'The'); typeOver(both, 'dry.', 'deep.');
+  eq(where(both, a), { from: a.from, to: a.to }, 'and changed back: the text itself again');
+  both.delete(a.from, S.length);
+  both.insert(a.from, 'Nobody has measured any of this.');
+  eq(where(both, a), { lost: 'gone' }, 'another sentence typed in its place is not it');
+  eq(where(doc(text.replace('north', 'east')), a), { lost: 'gone' }, 'without the history of the text the changed sentence is not guessed at');
+}
+{
+  // what stands between the first and last character is another text
+  const y = doc('We find a positive effect.\nNext.\n');
+  const a = on(y, 'We find a positive effect.');
+  pull(y, 'Wells were drilled in spring 2019 near the river.\nNext.\n');
+  eq(where(y, a), { lost: 'gone' }, 'a new sentence pulled over it');
+}
+for (const sep of [' ', '\n']) for (const [first, second, later] of [
+  ['We train model A on the data.', 'We train model B on the data.', 'We train model B on the data.'],
+  ['We train model A on the clean data.', 'We train model B on the noisy data.', 'We train model B on all the noisy data.'],
+]) {
+  // two much alike, the commented one pulled away: the comparison tells it as the first turned into the second
+  const y = doc(`Intro.${sep}${first}${sep}${second}${sep}End.\n`);
+  const a = on(y, first);
+  pull(y, `Intro.${sep}${later}${sep}End.\n`);
+  eq(where(y, a), { lost: 'gone' }, `the sentence deleted, one like it left (${later}): not shown on that one`);
+}
+{
+  const y = doc('In the lab teh samples and the wells and the end.\n');
+  const a = on(y, 'teh');
+  pull(y, 'In the lab the samples and the wells and the end.\n');
+  eq(where(y, a), { from: a.from, to: a.to, changed: true }, 'a typo corrected in the one commented word');
 }
 {
   // edits on both sides of it, as close as they get
@@ -110,7 +165,7 @@ eq(locate(TEXT, { from: 0, to: 0, quote: '' }), { lost: 'gone' }, 'no quote stor
   y.insert(0, 'Above. ');
   eq(where(y, a), { from: TEXT.length + 7, to: TEXT.length + 7 + passage.length }, 'found whole');
   y.insert(TEXT.length + 7 + 5000, 'x');
-  eq(where(y, a), { lost: 'gone' }, 'changed past the stored start: changed');
+  eq(where(y, a), { from: TEXT.length + 7, to: TEXT.length + 8 + passage.length, changed: true }, 'changed past the stored start: changed');
 }
 check(on(doc('word '.repeat(5000)), 'word', 2500).before.length === CONTEXT, 'the stored context is bounded');
 {

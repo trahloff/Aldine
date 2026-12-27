@@ -310,6 +310,10 @@ in `auth-tests/auth.spec.ts`. Issue #241.*
 - **REV-7** — An assistant or a person asks for a decision with options; people
   with edit access see it on Home and on top of Comments and decide in one
   step. An assistant cannot decide, and reads the answer later.
+- **REV-8** — I change words of a commented sentence: the comment stays on it
+  and says so. One whose text is gone I attach to words I select.
+- **REV-9** — Undo right after Accept takes the suggestion back and opens it
+  again; my own typing stays. *(`131-comment-follow.spec.ts`)*
 
 ## AI error fix (AI)
 
