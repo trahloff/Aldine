@@ -1,10 +1,11 @@
 import { WebSocketServer } from 'ws';
 import { config } from './config.js';
 import { instance } from './instance.js';
-import { buildApp, isCollabUpgrade } from './app.js';
+import { buildApp, isCollabUpgrade, isLiveUpgrade } from './app.js';
 import { finishDeletes } from './gitops.js';
 import { finishPulls } from './pull.js';
 import { hocuspocus, shutdownFlushSet, closeProjectConnections, closeUserConnections, onAutoCommit, recoverTyped, finishSaves, settleForShutdown, unstoredDocs, closeExpiredLinkSessions, closeSignedOutConnections, SIGNED_OUT_CHECK_MS } from './collab.js';
+import { watchLive } from './live.js';
 import { pruneAllMarks } from './since.js';
 import { scheduleAutopush, setPullFirstHandler } from './autopush.js';
 import { pullNow, startAutopull, stopAutopull } from './autopull.js';
@@ -59,6 +60,7 @@ void logRunnerReadiness();
 
 // Yjs collaboration over WebSocket at <basePath>/collab
 const wss = new WebSocketServer({ noServer: true });
+const liveWss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
 let shuttingDown = false;
 // A connection stays open for the keep-alive time after its answer, and a stop
 // would wait for that. Not closeIdleConnections(): to Node a connection is idle
@@ -71,7 +73,9 @@ app.server.on('upgrade', (request, socket, head) => {
     socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
     return;
   }
-  if (isCollabUpgrade(request.url) && !shuttingDown) {
+  if (isLiveUpgrade(request.url) && !shuttingDown) {
+    liveWss.handleUpgrade(request, socket, head, (ws) => { void watchLive(ws, request); });
+  } else if (isCollabUpgrade(request.url) && !shuttingDown) {
     wss.handleUpgrade(request, socket, head, (ws) => {
       hocuspocus.handleConnection(ws, request);
     });
@@ -154,7 +158,7 @@ async function shutdown(signal: string) {
     // In the same tick as the flush, so no edit is taken in after it: a tab
     // sends what it has again once it reconnects. app.close() below would wait
     // for these sockets until the supervisor kills the process.
-    for (const ws of wss.clients) ws.terminate();
+    for (const ws of [...wss.clients, ...liveWss.clients]) ws.terminate();
     await Promise.allSettled(dirty.map((d) => autosave(d.projectId, d.branch, 'aldine: autosave on shutdown')));
     if (unstoredDocs()) console.error(`[aldine] ${unstoredDocs()} document(s) could not be stored; their text is only in the tabs that have them open`);
     console.log(`[aldine] flushed ${dirty.length} project/branch(es); exiting`);

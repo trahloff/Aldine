@@ -276,6 +276,7 @@ comparison is at
 - Writing a plugin: [library/plugins/README.md](library/plugins/README.md).
 - Templates, including your group's own from a git repository: [library/templates/README.md](library/templates/README.md).
 - How typesets are kept inside their project: [docs/SANDBOX.md](docs/SANDBOX.md).
+- Live pages while you type in long documents (experimental): [docs/LIVE_PAGES.md](docs/LIVE_PAGES.md).
 - How it scales past one box: [docs/SCALING.md](docs/SCALING.md).
 
 ## Citing Aldine

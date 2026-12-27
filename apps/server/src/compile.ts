@@ -11,7 +11,8 @@ import { ensureWorktree, branchHeadTime, renamedTo } from './gitops.js';
 import { writeProjectFile } from './projectwrite.js';
 import { projectSnapshot } from './presubmission.js';
 import * as pdfcheck from './pdfcheck.js';
-import { flushBranchDocs, signalAgentTypeset, signalTypesetFinished, signalTypesetWaiting } from './collab.js';
+import { flushBranchDocs, signalAgentTypeset, signalTypesetFinished, signalTypesetWaiting, textRev } from './collab.js';
+import { endLive, liveAfterTypeset } from './live.js';
 import { noteCompile } from './activity.js';
 import { foldSignOffs } from './signoffs.js';
 import { explained } from './explainrun.js';
@@ -80,6 +81,10 @@ export interface CompileResult {
    *  hit, miss (being built), fallback (the format failed, the plain run
    *  stood in), bad, or off. Absent from compilers that predate it. */
   preambleCache?: string;
+  /** The PDF behind pdfUrl holds every change of the text up to this revision
+   *  (textRev in collab.ts): live pages up to it have served. Absent when the
+   *  run made no PDF of its own. */
+  liveRev?: number;
 }
 
 /** The engine's "Output written on x.pdf (N pages, …)" line — the last one
@@ -145,7 +150,7 @@ export function outputOnDisk(projectId: string, branch: string, rootFile: string
 }
 
 /** projectDir sent to the compiler is relative to the shared data volume root. */
-function relProjectDir(projectId: string, branch: string): string {
+export function relProjectDir(projectId: string, branch: string): string {
   return path.relative(config.dataDir, branchDir(projectId, branch));
 }
 
@@ -346,6 +351,8 @@ export interface CompilerInfo {
   texlive: { release: string; scheme: string };
   /** Why typesets are not confined to their project (apps/compiler/sandbox.js); null when they are, or the compiler does not say. */
   unconfined: string | null;
+  /** Whether it typesets pages while someone types (apps/compiler/live.js); null when it does not say. */
+  live: { available: boolean } | null;
 }
 
 const UNKNOWN_TEXLIVE = { release: 'unknown', scheme: 'unknown' };
@@ -365,11 +372,11 @@ export function compilerInfo(): Promise<CompilerInfo> {
     let value: CompilerInfo;
     try {
       const res = await fetch(`${config.compilerUrl}/health`, { signal: AbortSignal.timeout(5_000) });
-      const raw = (await res.json()) as { ok?: boolean; texlive?: { release?: unknown; scheme?: unknown }; sandbox?: { available?: unknown; error?: unknown } };
+      const raw = (await res.json()) as { ok?: boolean; texlive?: { release?: unknown; scheme?: unknown }; sandbox?: { available?: unknown; error?: unknown }; live?: { available?: unknown } };
       const str = (v: unknown) => (typeof v === 'string' && v ? v : 'unknown');
-      value = { ok: !!raw.ok, texlive: { release: str(raw.texlive?.release), scheme: str(raw.texlive?.scheme) }, unconfined: raw.sandbox?.available === false ? str(raw.sandbox.error) : null };
+      value = { ok: !!raw.ok, texlive: { release: str(raw.texlive?.release), scheme: str(raw.texlive?.scheme) }, unconfined: raw.sandbox?.available === false ? str(raw.sandbox.error) : null, live: raw.live ? { available: raw.live.available === true } : null };
     } catch {
-      value = { ok: false, texlive: UNKNOWN_TEXLIVE, unconfined: null };
+      value = { ok: false, texlive: UNKNOWN_TEXLIVE, unconfined: null, live: null };
     }
     compilerInfoCache = { until: Date.now() + (value.ok ? COMPILER_INFO_TTL_MS : COMPILER_INFO_RETRY_MS), value };
     return value;
@@ -441,6 +448,7 @@ async function settled(match: (key: string) => boolean): Promise<void> {
  */
 export async function typesetsSettled(projectId: string): Promise<void> {
   const prefix = `${projectId}::`;
+  endLive(projectId);
   await settled((k) => k.startsWith(prefix));
 }
 
@@ -452,6 +460,7 @@ export async function typesetsSettled(projectId: string): Promise<void> {
 export async function withBranchTypesetsClosed<T>(projectId: string, branch: string, fn: () => Promise<T>): Promise<T> {
   const key = `${projectId}::${branch}`;
   closedBranches.set(key, (closedBranches.get(key) ?? 0) + 1);
+  endLive(projectId, branch);
   try {
     await settled((k) => k === key);
     return await fn();
@@ -682,7 +691,7 @@ async function runCompile(projectId: string, branch: string, run: Run): Promise<
   let finished = false;
   try {
     const result = await runCompileInner(projectId, branch, run, agentSignals);
-    if (!result.neverRan) await noteNumbers(projectId, branch, result);
+    if (!result.neverRan) { await noteNumbers(projectId, branch, result); liveAfterTypeset(projectId, branch); }
     delete result.neverRan;
     lastRun.set(key, { result, finishedAt: Date.now(), agent: run.agent });
     // Home shows the state of the main document.
@@ -707,12 +716,14 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
   await ensureWorktree(projectId, branch);
   // A run that waited for the one before starts long after its request was let in.
   let filesAt = 0;
+  let liveRev = 0;
   // The .tex files when the main document is not among them. Looked at in the
   // same tick as the flush: git takes files away for a moment while it rewrites them.
   let without: { tex: Set<string>; best: string } | null = null;
   const flush = () => {
     flushBranchDocs(projectId, branch);
     filesAt = rewriteCount(projectId, branch);
+    liveRev = textRev(projectId, branch);
     without = null;
     if (root !== null || !meta.rootFile || fileExists(projectId, branch, meta.rootFile)) return;
     without = { tex: new Set(listFiles(projectId, branch).filter((f) => f.type === 'file' && /\.tex$/i.test(f.path)).map((f) => f.path)), best: detectRoot(projectId, branch) };
@@ -793,6 +804,7 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
   if (!neverRan && !raw.stopped && !raw.timedOut && !stopped() && await newCommits()) {
     forgetSources(projectId, branch, rootFile);
     const first = raw;
+    const firstRev = liveRev;
     const took = first.durationMs ?? 0;
     const spent = spentMs + took;
     const limit = first.limitMs ?? COMPILER_LIMIT_MS;
@@ -818,6 +830,7 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
           };
         } else {
           restoreOutput(kept);
+          liveRev = firstRev;
           raw = { ...first, durationMs: took + (again.durationMs ?? 0) };
         }
       }
@@ -881,7 +894,7 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
     const errors = !body.ok;
     lastGoodPdfUrl.set(key, { url, compileId: id, pdf: body.pdf!, writtenAt, errors });
     const pages = pagesFromLog(body.log);
-    return { ...body, pdfUrl: url, compileId: id, runId, ...(errors ? { pdfErrors: true } : {}), ...(pages !== null ? { pages } : {}), ...(writtenAt !== undefined ? { pdfWrittenAt: writtenAt } : {}) };
+    return { ...body, pdfUrl: url, compileId: id, runId, liveRev, ...(errors ? { pdfErrors: true } : {}), ...(pages !== null ? { pages } : {}), ...(writtenAt !== undefined ? { pdfWrittenAt: writtenAt } : {}) };
   };
   const cutShort = !!meta.stopOnFirstError || !!body.timedOut || !!body.stopped;
   // A PDF that went to the end of the document; a draft that owes a full run is not one yet.

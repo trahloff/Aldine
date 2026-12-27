@@ -101,6 +101,10 @@ function status() {
   }
 }
 
+/** What status() decided, for another process of this service (live.js); null while undecided. */
+const decided = () => (status() && state ? { state, tex, systemReads } : null);
+function adopt(d) { ({ state, tex, systemReads } = d); }
+
 function probe() {
   const no = (error) => ({ mode: MODE, available: false, error });
   if (MODE === 'off') return no('switched off (COMPILE_SANDBOX=off)');
@@ -168,13 +172,16 @@ function command(cmd, args, { read = [], write = [] } = {}) {
 function openRun(base = os.tmpdir()) {
   if (!status().available) return null;
   const dir = fs.mkdtempSync(path.join(base, 'aldine-run-'));
+  fillHome(dir);
+  return dir;
+}
+/** The two folders runEnv names. What the image or the operator put into HOME is still found, read-only. */
+function fillHome(dir) {
   fs.mkdirSync(path.join(dir, 'home', '.cache'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'tmp'));
-  // What the image or the operator put into HOME is still found, read-only.
   for (const p of ['.fonts', '.local', '.cache/fontconfig']) {
     if (fs.existsSync(path.join(HOME, p))) fs.symlinkSync(path.join(HOME, p), path.join(dir, 'home', p));
   }
-  return dir;
 }
 function closeRun(dir) {
   if (dir) fs.rmSync(dir, { recursive: true, force: true });
@@ -225,4 +232,4 @@ function warmFonts() {
   child.on('close', done);
 }
 
-module.exports = { warmFonts, command, status, openRun, closeRun, runEnv, texmfVar, without };
+module.exports = { decided, adopt, warmFonts, command, status, openRun, closeRun, fillHome, runEnv, texmfVar, without };

@@ -34,6 +34,8 @@ import HistoryPanel from '../components/HistoryPanel';
 import ReviewPanel, { LOST, partOnScreen } from '../components/ReviewPanel';
 import SearchPanel, { SearchFocus } from '../components/SearchPanel';
 import RunnerPanel, { RUNNER_FLAG } from '../components/RunnerPanel';
+import LiveStatus from '../live/LiveStatus';
+import { LIVE_FLAG, livePagesOn, useLivePages } from '../live/useLivePages';
 import { JOIN_FLAG } from '../editor/visual/structure';
 import Presence, { PresenceUser } from '../components/Presence';
 import FileTabs, { TabLabel } from '../components/FileTabs';
@@ -787,6 +789,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   /** The document the preview shows when it is not the main one. */
   const otherDoc = !asGuest && chosenDoc && chosenDoc !== project?.rootFile
     && (filesFor !== docKey || renamedDoc.current === chosenDoc || texFiles.some((f) => f.path === chosenDoc)) ? chosenDoc : null;
+  const live = useLivePages({ projectId: id, branch, document: otherDoc, mainDocument: project?.rootFile, engine: project?.engine, ready: !!compile.result?.pdfUrl });
   const docRef = useRef(otherDoc);
   docRef.current = otherDoc;
   const mainRef = useRef(project?.rootFile);
@@ -3204,6 +3207,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       ...(agentPresenceEnabled
         ? [{ id: 'experimental-agent-off', group: 'View', title: 'Disable experimental agent edit highlights', setting: true, run: () => { safeStorage.set('aldine.experimental.agentPresence', '0'); location.reload(); } }]
         : [{ id: 'experimental-agent', group: 'View', title: 'Enable experimental agent edit highlights', setting: true, run: () => { safeStorage.set('aldine.experimental.agentPresence', '1'); location.reload(); } }]),
+      livePagesOn()
+        ? { id: 'experimental-live-pages-off', group: 'View', title: 'Disable experimental live pages', setting: true, keywords: 'pdf preview typing instant fast', run: () => { safeStorage.set(LIVE_FLAG, '0'); location.reload(); } }
+        : { id: 'experimental-live-pages', group: 'View', title: 'Enable experimental live pages: draw the page you edit as you type', setting: true, keywords: 'pdf preview typing instant fast', run: () => { safeStorage.set(LIVE_FLAG, '1'); location.reload(); } },
       { id: 'show-history', group: 'Git', title: 'Show history', keywords: 'versions checkpoints commits', icon: <IconHistory />, run: () => { setTab('history'); setSidebar(false); } },
       ...(authEnabled && user ? [{ id: 'since-visit', group: 'Git', title: 'Show what others changed since you last looked', keywords: 'new changes away visit seen unread co-authors diff', icon: <IconHistory />, run: () => { void showSince(); } }] : []),
       { id: 'review-claude', group: 'Git', title: 'Review the assistant’s recent edits', keywords: 'agent ai assistant claude chatgpt session revert undo', icon: <IconSpark />, run: () => { void reviewClaudeEdits(); } },
@@ -4311,6 +4317,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 rootFile={project?.rootFile}
                 onUsers={setUsers}
                 onDocChanged={onDocChanged}
+                live={live}
                 onStats={setStats}
                 spellcheck={spellcheck}
                 spellLang={spellLang}
@@ -4632,6 +4639,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 </span>
               );
             })()}
+            {live && <LiveStatus client={live} />}
             {unstored && shown === 'pdf' && <SyncStatus state={UNSTORED} onExplain={explainUnstored} testId="sync-status-pdf" />}
             <span className="toolbar__spacer" />
             {/* the two directions of SyncTeX, one pair */}
@@ -4795,6 +4803,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             onInverse={onPdfInverse}
             onShowErrors={shown === 'pdf' ? () => revealRef.current('editor') : undefined}
             pages={pdfPages}
+            live={live}
+            liveRev={compile.result?.liveRev}
             onZoom={setZoom}
             darkPage={darkPage}
             outlineOpen={pdfOutlineOpen}

@@ -479,11 +479,31 @@ const pathKey = (p: string) => path.posix.normalize(p);
 export function contentVersion(projectId: string, branch: string): number {
   return branchChanges.get(changesKey(projectId, branch))?.version ?? 0;
 }
+/**
+ * Counts every change of a branch's files as the editors have them, before
+ * they reach the disk: what a live page and a typeset are compared by (live.ts).
+ * Unlike contentVersion it moves with each keystroke. Per process, like that one.
+ */
+const textRevs = new Map<string, number>();
+export const textRev = (projectId: string, branch: string): number => textRevs.get(changesKey(projectId, branch)) ?? 0;
+/** `paths`: null when any file may have changed. */
+export interface TextChange { projectId: string; branch: string; paths: string[] | null; rev: number }
+const textListeners: Array<(change: TextChange) => void> = [];
+export function onTextChange(cb: (change: TextChange) => void): void { textListeners.push(cb); }
+function textChanged(projectId: string, branch: string, paths: string[] | null): void {
+  const rev = textRev(projectId, branch) + 1;
+  textRevs.set(changesKey(projectId, branch), rev);
+  for (const cb of textListeners) cb({ projectId, branch, paths, rev });
+}
+
 /** Bump the branch version once and record it as the last-change version of each path. */
 export function markPathsChanged(projectId: string, branch: string, paths: string[]): number {
   const c = changesOf(projectId, branch);
   c.version += 1;
   for (const p of paths) c.paths.set(pathKey(p), c.version);
+  // An open document's own changes were counted as they were typed.
+  const closed = paths.map(pathKey).filter((p) => !loadedDoc(docName(projectId, branch, p)));
+  if (closed.length) textChanged(projectId, branch, closed);
   return c.version;
 }
 /** Bump the branch version and count every path — known or not — as changed at it. */
@@ -492,6 +512,7 @@ export function markTreeChanged(projectId: string, branch: string): number {
   c.version += 1;
   c.tree = c.version;
   c.paths.clear();
+  textChanged(projectId, branch, null);
   return c.version;
 }
 /** The branch version at which `filePath` last changed (0 = untouched this process lifetime). */
@@ -1091,6 +1112,8 @@ const storedMessage = (stored: boolean) => JSON.stringify({ type: 'aldine-stored
 
 /** What a tab sends to hear that all it has sent is stored. A wire format too. */
 const STORED_QUESTION = 'aldine-stored?';
+/** A client asks which text revision holds everything it has typed so far; the answer has the same type. */
+const LIVE_MARK = 'aldine-live-mark';
 /** Tells a tab that its question gets an answer, however long that takes: it
  *  must not take silence for "stored". A wire format too. Not said with several
  *  nodes: another one can store the document, and this one never answers then. */
@@ -1377,45 +1400,74 @@ export function writeDocToDisk(name: string, document: Y.Doc): void {
   scheduleAutoCommit(`${projectId}::${branch}`);
 }
 
+/**
+ * Who opens a socket on a project with these headers, and the project they
+ * may at least read; throws for everyone else. Only with accounts on.
+ */
+async function admit(headers: Record<string, string | string[] | undefined>, projectId: string, token?: string) {
+  // Bearer tokens (agents) are accepted alongside session cookies, with the
+  // same project scoping the HTTP preHandler enforces. A presented bearer is
+  // authoritative (mirrors the HTTP onRequest hook): a revoked/expired/
+  // malformed token must refuse the connection, not silently borrow the
+  // cookie session's identity — which would also drop the project scope.
+  const header = headers.authorization;
+  const cookie = headers.cookie as string | undefined;
+  const bearer = typeof header === 'string' && header.startsWith(`Bearer ${TOKEN_PREFIX}`);
+  let user: Awaited<ReturnType<typeof userFromRequest>>;
+  if (bearer) {
+    const known = await userFromToken(header);
+    if (!known) throw new Error('Not authenticated');
+    if (known.tokenScope.projectIds && !known.tokenScope.projectIds.includes(projectId)) throw new Error('Access denied');
+    user = known.user;
+  } else {
+    user = await userFromRequest(cookie);
+    // Without a session, a guest of this document's project only (guest.ts).
+    if (!user) {
+      const guest = await guestFromRequest(cookie, projectId);
+      if (guest && guest !== 'ended') user = guest;
+    }
+    // The cookie is every tab's: a tab says whose edits it holds, and they
+    // are not taken under the account another tab signed in to since.
+    const typedBy = token?.startsWith('aldine-session:') ? token.slice('aldine-session:'.length) : null;
+    if (user && typedBy && typedBy !== user.id) throw new Error('Another account is signed in');
+  }
+  if (!user) throw new Error('Not authenticated');
+  let meta;
+  try { meta = await readMeta(projectId); } catch { throw new Error('project not found'); }
+  // The trash locks everyone out, as the HTTP guard does: trashProject drops the sockets, and this refuses their reconnect.
+  if (meta.deletedAt) throw new Error('project not found');
+  if (!canAccess(meta, user)) throw new Error('Access denied');
+  return { user, meta, bearer };
+}
+
+/** Who a socket opened with these headers is, if it may read the project now (userId null: accounts are off), and
+ *  whether it may have the compiler work: everyone but guests, as for a typeset (routes.ts). Throws when it may not read. */
+export async function mayWatch(headers: Record<string, string | string[] | undefined>, projectId: string): Promise<{ userId: string | null; typesets: boolean }> {
+  if (AUTH_ENABLED) {
+    const { user } = await admit(headers, projectId);
+    return { userId: user.id, typesets: !user.guest };
+  }
+  let meta;
+  try { meta = await readMeta(projectId); } catch { throw new Error('project not found'); }
+  if (meta.deletedAt) throw new Error('project not found');
+  return { userId: null, typesets: true };
+}
+
+/** Told whenever sockets are closed because access may have ended: other sockets than the documents' ask mayWatch again. */
+const accessListeners: Array<() => void> = [];
+export function onAccessMayEnd(cb: () => void): void { accessListeners.push(cb); }
+const accessMayEnd = () => { for (const cb of accessListeners) cb(); };
+
 // Defining onAuthenticate makes Hocuspocus require a token from every client,
 // so only include it when auth is actually enabled (default is open).
 const authHook = AUTH_ENABLED ? {
   async onAuthenticate({ documentName, token, requestHeaders, connection }: { documentName: string; token?: string; requestHeaders: Record<string, string | string[] | undefined>; connection: { readOnly: boolean } }) {
     const parsed = parseDocName(documentName);
     if (!parsed || !(isSignalDoc(parsed.filePath) || isProjectFile(parsed.filePath))) throw new Error('invalid document');
-    // Bearer tokens (agents) are accepted alongside session cookies, with the
-    // same project scoping the HTTP preHandler enforces. A presented bearer is
-    // authoritative (mirrors the HTTP onRequest hook): a revoked/expired/
-    // malformed token must refuse the connection, not silently borrow the
-    // cookie session's identity — which would also drop the project scope.
-    const header = requestHeaders.authorization;
-    let user: Awaited<ReturnType<typeof userFromRequest>>;
-    if (typeof header === 'string' && header.startsWith(`Bearer ${TOKEN_PREFIX}`)) {
-      const bearer = await userFromToken(header);
-      if (!bearer) throw new Error('Not authenticated');
-      if (bearer.tokenScope.projectIds && !bearer.tokenScope.projectIds.includes(parsed.projectId)) throw new Error('Access denied');
-      // The person-marks files take a person's own hand, as over REST and MCP:
-      // a token reads them and never writes.
-      if (isVerifiedPath(parsed.filePath) || isMarksPath(parsed.filePath)) connection.readOnly = true;
-      user = bearer.user;
-    } else {
-      user = await userFromRequest(requestHeaders.cookie as string | undefined);
-      // Without a session, a guest of this document's project only (guest.ts).
-      if (!user) {
-        const guest = await guestFromRequest(requestHeaders.cookie as string | undefined, parsed.projectId);
-        if (guest && guest !== 'ended') user = guest;
-      }
-      // The cookie is every tab's: a tab says whose edits it holds, and they
-      // are not taken under the account another tab signed in to since.
-      const typedBy = token?.startsWith('aldine-session:') ? token.slice('aldine-session:'.length) : null;
-      if (user && typedBy && typedBy !== user.id) throw new Error('Another account is signed in');
-    }
-    if (!user) throw new Error('Not authenticated');
-    let meta;
-    try { meta = await readMeta(parsed.projectId); } catch { throw new Error('project not found'); }
-    // The trash locks everyone out, as the HTTP guard does: trashProject drops the sockets, and this refuses their reconnect.
-    if (meta.deletedAt) throw new Error('project not found');
-    if (!canAccess(meta, user)) throw new Error('Access denied');
+    const { user, meta, bearer } = await admit(requestHeaders, parsed.projectId, token);
+    // The person-marks files take a person's own hand, as over REST and MCP:
+    // a token reads them and never writes.
+    if (bearer && (isVerifiedPath(parsed.filePath) || isMarksPath(parsed.filePath))) connection.readOnly = true;
     // "Can review" and "Can view" connect like a showcase visitor: edits are
     // dropped, the awareness (presence) still flows; comments and
     // suggestions go over REST. Sharing changes close the sockets, so a new
@@ -1438,6 +1490,7 @@ const authHook = AUTH_ENABLED ? {
  */
 export function closeExpiredLinkSessions(now = Date.now()): number {
   let closed = 0;
+  accessMayEnd();
   hocuspocus.documents.forEach((doc) => {
     for (const c of doc.getConnections()) {
       const until = (c.context as { accessUntil?: number } | undefined)?.accessUntil;
@@ -1614,6 +1667,7 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
   async afterLoadDocument({ documentName, document }: { documentName: string; document: AwarenessDoc }) {
     const parsed = parseDocName(documentName);
     if (parsed?.filePath === FILES_SIGNAL) { publishBranchAgent(parsed.projectId, parsed.branch); return; }
+    if (parsed && !isSignalDoc(parsed.filePath)) (document as unknown as Y.Doc).getText(TEXT_KEY).observe(() => textChanged(parsed.projectId, parsed.branch, [parsed.filePath]));
     syncAgentAwareness(documentName, document);
   },
   async onStoreDocument({ documentName, document }) {
@@ -1631,7 +1685,15 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
     if (failing.get(documentName)?.warned) connectionInstance.sendStateless(storedMessage(false));
   },
   async onStateless({ documentName, document, connection, payload }: { documentName: string; document: Y.Doc; connection: Asker; payload: string }) {
-    try { if ((JSON.parse(payload) as { type?: unknown } | null)?.type !== STORED_QUESTION) return; } catch { return; }
+    let asked: { type?: unknown; n?: unknown } | null;
+    try { asked = JSON.parse(payload); } catch { return; }
+    // Sent right behind an edit on the same socket, so the count is past that edit.
+    if (asked?.type === LIVE_MARK && typeof asked.n === 'number') {
+      const at = parseDocName(documentName);
+      if (at) connection.sendStateless(JSON.stringify({ type: LIVE_MARK, n: asked.n, rev: textRev(at.projectId, at.branch) }));
+      return;
+    }
+    if (asked?.type !== STORED_QUESTION) return;
     if (!failing.get(documentName)?.lostSince && lastWritten.get(documentName) === sha1(diskText(documentName, document.getText(TEXT_KEY).toString()))) {
       connection.sendStateless(storedMessage(true));
       return;
@@ -2032,6 +2094,7 @@ export function signalTypesetFinished(projectId: string, branch: string): void {
  * still-allowed users resume, revoked ones are refused by the auth hook.
  */
 export function closeProjectConnections(projectId: string): void {
+  accessMayEnd();
   hocuspocus.documents.forEach((_doc: Y.Doc, name: string) => {
     const parsed = parseDocName(name);
     if (parsed && parsed.projectId === projectId) hocuspocus.closeConnections(name);
@@ -2044,6 +2107,7 @@ export function closeProjectConnections(projectId: string): void {
  * auth hook refuses an account that was disabled or deleted meanwhile.
  */
 export function closeUserConnections(userId: string): void {
+  accessMayEnd();
   hocuspocus.documents.forEach((doc) => {
     for (const c of doc.getConnections()) {
       if (c.context?.userId === userId) c.close({ code: 4205, reason: 'Reset Connection' });
@@ -2062,6 +2126,7 @@ export function closeUserConnections(userId: string): void {
  */
 export async function closeSignedOutConnections(userId?: string): Promise<number> {
   if (!AUTH_ENABLED) return 0;
+  accessMayEnd();
   const checks = new Map<unknown, Map<string, Promise<boolean>>>();
   const pending: Array<{ conn: { close(e?: { code: number; reason: string }): void }; live: Promise<boolean> }> = [];
   hocuspocus.documents.forEach((doc, name) => {
@@ -2236,6 +2301,17 @@ export function applyEditsToDoc(
 export function openDocContent(projectId: string, branch: string, filePath: string): string | null {
   const doc = loadedDoc(docName(projectId, branch, filePath));
   return doc ? doc.getText(TEXT_KEY).toString() : null;
+}
+
+/** The text of a file as it will be on disk: its open document's, else the file's; null without either, or when it is not text. */
+export function textForDisk(projectId: string, branch: string, filePath: string): string | null {
+  const name = docName(projectId, branch, filePath);
+  const doc = loadedDoc(name);
+  if (doc) return diskText(name, doc.getText(TEXT_KEY).toString());
+  try {
+    const file = readFileText(safeJoin(branchDir(projectId, branch), filePath));
+    return file?.utf8 ? file.raw : null;
+  } catch { return null; }
 }
 
 /** Yjs transaction origin stamped on agent (MCP) edits. Origins do not cross

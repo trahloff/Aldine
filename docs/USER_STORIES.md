@@ -119,6 +119,10 @@ in `21-zip-import.spec.ts`, PROJ-8 in `107-project-tags.spec.ts` and
   on it until I go back; the main document stays the main document, and my
   co-authors' previews stay where they are. Line numbers it reads from the
   paper through `\externaldocument` are current: the paper is typeset first.
+- **COMP-10** — With live pages switched on in the command palette, the page
+  I am editing is drawn again while I type, without a typeset. A half-typed
+  command keeps the last good page, and the PDF I download comes from the
+  full typeset (`130-live-pages.spec.ts`).
 
 ## Collaboration (COLLAB)
 

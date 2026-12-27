@@ -32,6 +32,20 @@ export function pageInView(count: number, box: (i: number) => Box, viewTop: numb
   return best + 1;
 }
 
+/** The first and last page (1-based) with a part in the view; null when none has. `box` is read lazily, as above. */
+export function pagesInView(count: number, box: (i: number) => Box, viewTop: number, viewHeight: number): [number, number] | null {
+  let lo = 0, hi = count;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    const b = box(mid);
+    if (b.top + b.height <= viewTop) lo = mid + 1;
+    else hi = mid;
+  }
+  let last = lo;
+  while (last < count && box(last).top < viewTop + viewHeight) last++;
+  return last > lo ? [lo + 1, last] : null;
+}
+
 /** A laid-out page: offsets against the scroller it stacks in. */
 type PageEl = Pick<HTMLElement, 'offsetTop' | 'offsetHeight'>;
 type Scroller = Pick<HTMLElement, 'scrollTop' | 'clientHeight' | 'scrollHeight'>;

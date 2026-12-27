@@ -8,6 +8,13 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ## [Unreleased]
 
 ### Added
+- Live pages (experimental, off): the page you are writing on changes while
+  you type, also in a thesis or book of several hundred pages. The usual
+  typeset still runs behind it and makes the PDF you download. New labels,
+  citations and headings get their numbers with that typeset. It works with
+  pdfLaTeX, LuaLaTeX and XeLaTeX. Switch it on in the command palette with
+  **Enable experimental live pages**; `LIVE_PAGES=off` in the compiler
+  container keeps it off for everyone ([docs/LIVE_PAGES.md](docs/LIVE_PAGES.md)).
 - What changed since you last looked: when you come back to a project that
   others changed, a line over the editor says so, for example "3 changes by
   Ada and an assistant since Tuesday". **Show changes** lists them file by

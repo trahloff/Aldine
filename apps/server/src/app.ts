@@ -59,6 +59,11 @@ export function isCollabUpgrade(url: string | undefined): boolean {
   return !!url && rewriteUrl(url).startsWith('/collab');
 }
 
+/** The live pages' socket (live.ts). Under /collab, so that a proxy which forwards the collaboration socket forwards this one. */
+export function isLiveUpgrade(url: string | undefined): boolean {
+  return !!url && rewriteUrl(url).split('?')[0] === '/collab/live';
+}
+
 /**
  * The built index.html is served at every app route (/, /p/<id>, …), so its
  * asset references cannot stay relative to the document: Vite emits them as

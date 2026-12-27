@@ -57,6 +57,7 @@ const latexdiff = require('./latexdiff.js');
 const pdfcheck = require('./pdfcheck.js');
 const parcache = require('./parcache.js');
 const sandbox = require('./sandbox.js');
+const live = require('./live.js');
 
 const PORT = process.env.PORT ? Number(process.env.PORT) : 4020;
 const DATA_DIR = process.env.DATA_DIR || path.resolve(__dirname, '../../.data');
@@ -1193,8 +1194,46 @@ async function pdfCheckSources(body) {
   return { ok: true, sources };
 }
 
+/** One text file as the editor holds it, JSON escapes included. */
+const LIVE_BODY_MAX = 64 * 1024 * 1024;
+
+const pagePair = (v) => (Array.isArray(v) && v.length === 2 && v.every((n) => Number.isInteger(n) && n > 0) && v[0] <= v[1] ? v : undefined);
+
+/** /live/open, /live/edit, /live/look (live.js). */
+function liveRequest(url, body, res) {
+  const absDir = projectRoot(body.projectDir);
+  const { rootFile = 'main.tex' } = body;
+  const bad = rootFileProblem(rootFile);
+  if (bad) throw new Error(bad);
+  if (url === '/live/open') {
+    const engine = body.engine === undefined || body.engine === 'pdf' ? 'pdflatex' : body.engine;
+    if (!live.ENGINES.includes(engine)) throw new Error('Live pages need pdfLaTeX, LuaLaTeX or XeLaTeX.');
+    if (!fs.existsSync(path.join(absDir, rootFile))) throw new Error(`root file not found: ${rootFile}`);
+    const outside = linkOutOfProject(absDir);
+    if (outside) throw new Error(outsideLink(outside));
+    if (!live.status().available) throw new Error(`Live pages are not available: ${live.status().error}`);
+    res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' });
+    res.flushHeaders();
+    res.socket?.setNoDelay(true);
+    live.open({ absDir, rootFile, engine, rev: Number.isInteger(body.rev) ? body.rev : 0, look: pagePair(body.look?.pages) }, res);
+    return;
+  }
+  const session = live.find(absDir, rootFile);
+  if (!session) throw new Error('This document is not live.');
+  if (body.file !== undefined && (typeof body.file !== 'string' || body.file.includes('\0') || ['', '.'].includes(path.normalize(body.file || '.').replace(/\/+$/, '')) || path.isAbsolute(body.file) || path.normalize(body.file).split(path.sep).includes('..'))) throw new Error('Invalid file.');
+  const file = body.file === undefined ? undefined : path.normalize(body.file);
+  if (url === '/live/edit') {
+    if (file === undefined || !Number.isInteger(body.rev)) throw new Error('Invalid edit.');
+    const { rev, text, was, from, to, put } = body;
+    if (typeof text !== 'string' && !(typeof put === 'string' && [was, from, to].every(Number.isInteger) && from >= 0 && from <= to && to <= was)) throw new Error('Invalid edit.');
+    session.edit(typeof text === 'string' ? { rev, file, text } : { rev, file, was, from, to, put }).then((ok) => json(res, ok ? 200 : 409, { ok }));
+    return;
+  } else session.looks({ pages: pagePair(body.pages), file, at: Number.isInteger(body.at) ? body.at : 0 });
+  json(res, 200, { ok: true });
+}
+
 const server = http.createServer(async (req, res) => {
-  if (req.method === 'GET' && req.url === '/health') return json(res, 200, { ok: true, texlive, thumbnails: thumbnail.rendererName(), latexindent: formatter.info(), pdfCheck: await pdfcheck.info(), biber, sandbox: sandbox.status() });
+  if (req.method === 'GET' && req.url === '/health') return json(res, 200, { ok: true, texlive, thumbnails: thumbnail.rendererName(), latexindent: formatter.info(), pdfCheck: await pdfcheck.info(), biber, sandbox: sandbox.status(), live: live.status() });
   if (req.method === 'GET' && (req.url === '/catalog' || req.url.startsWith('/catalog?'))) {
     return getCatalog().then((c) => json(res, 200, c), (err) => json(res, 500, { ok: false, error: String(err && err.message || err) }));
   }
@@ -1254,6 +1293,22 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === 'POST' && ['/live/open', '/live/edit', '/live/look'].includes(req.url)) {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (d) => { size += d.length; if (size <= LIVE_BODY_MAX) chunks.push(d); });
+    req.on('end', () => {
+      if (size > LIVE_BODY_MAX) return json(res, 400, { ok: false, error: 'request too large' });
+      try {
+        liveRequest(req.url, JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'), res);
+      } catch (err) {
+        if (!res.headersSent) json(res, 400, { ok: false, error: String(err && err.message || err) });
+        else res.end();
+      }
+    });
+    return;
+  }
+
   if (req.method === 'POST' && (req.url === '/compile' || req.url === '/synctex' || req.url === '/stop')) {
     // The app sends a handful of short fields; a body past this is no request of its.
     let raw = '';
@@ -1263,7 +1318,7 @@ const server = http.createServer(async (req, res) => {
       if (over) return json(res, 400, { ok: false, error: 'request too large' });
       try {
         const body = JSON.parse(raw || '{}');
-        const result = req.url === '/compile' ? await compile(body)
+        const result = req.url === '/compile' ? await compile(body).then((r) => { if (body.ephemeral !== true) live.find(projectRoot(body.projectDir), body.rootFile ?? 'main.tex')?.compiled(); return r; })
           : req.url === '/stop' ? { ok: true, stopped: stopJobs(projectRoot(body.projectDir)) }
           : await synctex(body);
         json(res, 200, result);
@@ -1293,4 +1348,5 @@ if (require.main === module) {
     server.listen(PORT, process.env.COMPILER_BIND || '127.0.0.1', () => console.log(`[compiler] listening on :${PORT}, data=${DATA_DIR}, texlive=${texlive.release} (${texlive.scheme}), thumbnails=${thumbnail.rendererName()}, sandbox=${confined.available ? 'landlock' : 'none'}, latexindent=${li.available ? li.version : `none (${li.error})`}`));
     sandbox.warmFonts();
   });
+  for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, () => { live.endAll(); process.exit(0); });
 }

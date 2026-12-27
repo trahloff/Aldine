@@ -292,6 +292,8 @@ export interface CompileResult {
   draft?: boolean;
   /** That draft left references or the bibliography behind the source. */
   needsFullRun?: boolean;
+  /** The revision of the text the PDF holds, for live pages (live/); absent when the run made no PDF. */
+  liveRev?: number;
 }
 /** The editor shows the last PDF, marked as old, where a run has none of its own. */
 export const withShownPdf = (r: CompileResult): CompileResult => (r.pdfUrl || !r.earlierPdfUrl ? r : { ...r, pdfUrl: r.earlierPdfUrl });
