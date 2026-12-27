@@ -117,7 +117,7 @@ import PasteImageDialog from '../components/PasteImageDialog';
 import SubmissionDialog from '../components/SubmissionDialog';
 import { toBase64 } from '../util/upload';
 import { SPELLCHECK, SPELLCHECK_LANG, spellLangKnown } from '../editor/spellcheck';
-import { BOTH_MIN_WIDTH, LAYOUTS, readLayout, rememberLayout, revealLayout, shownLayout, type Layout } from '../util/layout';
+import { BOTH_MIN_WIDTH, COMPACT_MAX_WIDTH, LAYOUTS, readLayout, readPhonePane, rememberLayout, rememberPhonePane, revealLayout, shownLayout, startPanes, type Layout, type PhonePane } from '../util/layout';
 import { OPEN_BRANCH_MENU } from '../util/usePopover';
 
 const RevisionDialog = lazy(() => import('../components/RevisionDialog'));
@@ -203,6 +203,10 @@ const docTitle = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace
 const pdfFileName = (name: string) => `${(name || 'document').replace(/[\\/:*?"<>|]/g, '-')}.pdf`;
 const LAYOUT_ICONS = { editor: IconLayoutEditor, both: IconLayoutBoth, pdf: IconLayoutPdf };
 /** The layouts as rows of the compact toolbar's … sheet. */
+/** The … menu's row that starts a comment; the notices name it. */
+const COMMENT_ROW = 'Comment on the selection';
+/** How long the first view of someone who cannot edit waits to hear whether there is a PDF. */
+const PDF_THERE_MS = 3000;
 const LAYOUT_ROWS = { editor: 'Editor only', both: 'Editor and PDF', pdf: 'PDF only' };
 
 /** A text field that is not the code editor. */
@@ -568,8 +572,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   }, []);
   // The editor, the PDF or both: chosen with the toolbar's toggle and
   // remembered; until then a narrow window opens on the editor alone. A
-  // phone has room for one, switched with the Editor/PDF switch for this visit.
-  const [chosenLayout, setLayout] = useState<Layout | null>(readLayout);
+  // phone has room for one, chosen with the Editor/PDF switch and remembered
+  // too. Someone who cannot edit starts on the PDF until they choose:
+  // loadProject knows who that is.
+  const linkTo = useRef(params.has('file') || params.has('line') ? 'text' as const : params.has('comment') ? 'comment' as const : null).current;
+  const [start] = useState(() => startPanes({ reader: false, pdf: false, link: linkTo, layout: readLayout(), pane: readPhonePane() }));
+  const [chosenLayout, setLayout] = useState<Layout | null>(start.layout);
   const [winWidth, setWinWidth] = useState(() => window.innerWidth);
   const [phone, setPhone] = useState(() => { try { return window.matchMedia(PHONE).matches; } catch { return false; } });
   // A phone's drawer is modal: Tab stays inside it, Escape closes it and
@@ -583,7 +591,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     const aside = document.getElementById('editor-sidebar');
     if (aside && !aside.contains(document.activeElement)) aside.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
   }, [drawerShown]);
-  const [phoneView, setPhoneView] = useState<'editor' | 'pdf'>('editor');
+  const [phoneView, setPhoneView] = useState<PhonePane>(start.pane);
   useEffect(() => {
     const p = paneAfterSwitch.current;
     if (!p || p !== phoneView) return;
@@ -600,6 +608,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   }, []);
   const shown: Layout = phone ? phoneView : shownLayout(chosenLayout, winWidth);
   const chooseLayout = (l: Layout) => { setLayout(l); rememberLayout(l); };
+  const choosePhoneView = (p: PhonePane) => { setPhoneView(p); rememberPhonePane(p); };
+  /** Here the toolbar has no Comment button: it is a row of the … menu. */
+  const commentInMenu = phone || winWidth <= COMPACT_MAX_WIDTH;
+  const commentLabel = commentInMenu ? COMMENT_ROW : 'Comment';
   /** Shows the pane a jump lands in when it is hidden: for now, not as the remembered choice. */
   const revealRef = useRef<(want: 'editor' | 'pdf') => void>(() => {});
   revealRef.current = (want) => {
@@ -655,12 +667,20 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const [mode, setMode] = useState<EditorMode>(() => {
     return safeStorage.get(EDITOR_MODE) === 'visual' ? 'visual' : 'source';
   });
+  /** The text beside the PDF, or alone where there is no room for both: from now on. */
+  const chooseText = () => {
+    if (phone) choosePhoneView('editor');
+    else chooseLayout(shown === 'pdf' ? shownLayout(null, winWidth) : shown);
+  };
   const switchMode = (m: EditorMode, keepFocus = false) => {
     setMode(m);
     safeStorage.set(EDITOR_MODE, m);
+    // someone who reads the PDF alone asks for the text with it
+    if (viewOnly) chooseText();
     // after the palette that ran it has closed, or off the button that was
-    // clicked; the arrow keys on the toolbar's control leave focus there
-    if (!keepFocus) requestAnimationFrame(() => codeRef.current?.focus());
+    // clicked; the arrow keys on the toolbar's control leave focus there. Not
+    // for a reader: Visual shows the LaTeX of the line the caret is on
+    if (!keepFocus && !viewOnly) requestAnimationFrame(() => codeRef.current?.focus());
   };
   // Visual renders LaTeX documents: a .bib, .sty or .cls opens as source, and
   // the remembered choice applies again at the next .tex
@@ -885,11 +905,28 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   /** Bumped by a sign-in over the editor: the branch's sockets open again. */
   const [session, setSession] = useState(0);
   /** `onRefreshFailed`: told instead of the person, when the project on screen could not be refreshed. */
+  /** Whether the branch has a PDF to show, asked for as the page opens. */
+  const pdfThere = useRef<Promise<boolean>>(Promise.resolve(false));
+  const started = useRef(false);
   const loadProject = useCallback(async (onRefreshFailed?: (err: unknown) => void) => {
     // A sign-in that started here has come back: Home must not bring it here again.
     forgetProjectResume();
     try {
       const p = await api.getProject(id);
+      // Settled before the first pane is drawn, and once: a role that changes
+      // later moves nothing under the person.
+      if (!started.current) {
+        if (authEnabled && p.canEdit === false && !p.readOnly) {
+          const pdf = await Promise.race([pdfThere.current, new Promise<boolean>((ok) => { setTimeout(() => ok(false), PDF_THERE_MS); })]);
+          if (!started.current) {
+            const at = startPanes({ reader: true, pdf, link: linkTo, layout: readLayout(), pane: readPhonePane() });
+            setLayout(at.layout);
+            setPhoneView(at.pane);
+            if (!safeStorage.get(EDITOR_MODE)) setMode('visual');
+          }
+        }
+        started.current = true;
+      }
       setProject(p);
       setLoadError(null);
       openedRef.current = id;
@@ -920,7 +957,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       }
       return null;
     }
-  }, [id, linkProblem, giveUp, otherAccount]);
+  }, [id, linkProblem, giveUp, otherAccount, authEnabled, linkTo]);
 
   useEffect(() => {
     if (loadError?.reason !== 'shut') return;
@@ -1068,6 +1105,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   useEffect(() => {
     if (landedRef.current || !sync?.state.loaded) return;
     landedRef.current = true;
+    if (viewOnly) return; // Visual shows the LaTeX of the line the caret is on
     try { if (!window.matchMedia('(pointer: fine)').matches) return; } catch { return; }
     const at = document.activeElement;
     if (at && at !== document.body) return;
@@ -1164,7 +1202,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     // listing is asked for beside the project, and used once the project
     // has opened.
     const doc = docRef.current;
-    api.compileStatus(id, branch, doc).then(({ result: run }) => {
+    const lastRun = api.compileStatus(id, branch, doc);
+    pdfThere.current = lastRun.then(({ result }) => !!result?.pdfUrl, () => false);
+    lastRun.then(({ result: run }) => {
       if (branchRef.current !== branch || docRef.current !== doc || !run?.pdfUrl || !shouldAdoptRun(shownRunIdRef.current, run.runId, false)) return;
       shownRunIdRef.current = run.runId;
       setCompile((c) => (c.result || c.requestError ? c : { ...c, result: run, trigger: 'adopted', outdated: true }));
@@ -2185,9 +2225,16 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     const inPdf = pdfRef.current?.selected();
     if (inPdf) { void commentOnPdfRef.current(inPdf); return; }
     const sel = codeRef.current?.getSelection();
-    if (!sel) { toast('Select the words you want to comment on, in the text or in the PDF. Then choose Comment again.', 'info'); return; }
+    if (!sel) { toast(`Select the words you want to comment on, in the text or in the PDF. Then choose ${commentLabel} again.`, 'info'); return; }
     setComposing(sel);
-  }, [activeFile, project?.readOnly, project?.role, authEnabled, toast]);
+  }, [activeFile, project?.readOnly, project?.role, authEnabled, toast, commentLabel]);
+
+  const openCommentInReview = useCallback((cid: string) => {
+    linkHolds.current = null;
+    setTab('review');
+    setSidebar(false);
+    markComment(cid);
+  }, [setSidebar, markComment]);
 
   // The composer closes only once the server has the comment: a refusal
   // leaves it open with the text, and Comment tries again.
@@ -2197,8 +2244,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const draftKey = `${id}::${branch}::${activeFile}`;
   const submitComment = useCallback(async (body: string, suggestion?: string, mentions?: string[]) => {
     if (!composing || !activeFile) return;
+    let made: Comment;
     try {
-      await api.addComment(id, { branch, file: activeFile, anchor: composing, body, suggestion, author: identity.name, ...(mentions?.length ? { mentions } : {}) });
+      made = await api.addComment(id, { branch, file: activeFile, anchor: composing, body, suggestion, author: identity.name, ...(mentions?.length ? { mentions } : {}) });
     } catch (err: any) {
       if (err instanceof ApiError && err.body?.reason === 'text_changed') {
         commentDrafts.current.set(draftKey, { body, suggestion });
@@ -2213,10 +2261,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     setComposing(null);
     setTab('review');
     // Without the list on screen nothing else shows that the comment was taken.
-    if (sidebarNow.current.hidden) toast('Comment added. Everyone in this project can see it.', 'ok', { label: 'Show', testId: 'comment-added-show', onClick: () => setSidebar(false) });
+    if (sidebarNow.current.hidden) toast('Comment added. Everyone in this project can see it.', 'ok', { label: 'Show', testId: 'comment-added-show', onClick: () => { setLinkedComment(made.id); openCommentInReview(made.id); } });
     await loadComments();
     bumpComments();
-  }, [composing, id, branch, activeFile, draftKey, identity, loadComments, bumpComments, toast]);
+  }, [composing, id, branch, activeFile, draftKey, identity, loadComments, bumpComments, toast, openCommentInReview]);
 
   /** A question for the project's people being written; `on` is its passage, null for the whole project. */
   const [asking, setAsking] = useState<{ on: { file: string; anchor: Anchor } | null } | null>(null);
@@ -2312,13 +2360,6 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     await loadComments();
     bumpComments();
   }, [id, dialogs, loadComments, bumpComments, toast]);
-
-  const openCommentInReview = useCallback((cid: string) => {
-    linkHolds.current = null;
-    setTab('review');
-    setSidebar(false);
-    markComment(cid);
-  }, [setSidebar, markComment]);
 
   // The commented text in the preview, next to the jump in the editor. The
   // editor is where the click leads: the preview scrolls only if it is
@@ -2870,7 +2911,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     const moved = () => placeNow.current.file !== expected || placeNow.current.branch !== branch;
     const slow = setTimeout(() => toast('Looking for these words in the text…', 'info', { key: 'pdf-comment', sticky: true }), 700);
     const over = () => { findingPassage.current = false; clearTimeout(slow); dismissToast('pdf-comment'); };
-    const left = () => { over(); if (!gone.current) toast('You opened another file before Aldine had found these words, so no comment was started. Select them again and choose Comment.', 'info'); };
+    const left = () => { over(); if (!gone.current) toast(`You opened another file before Aldine had found these words, so no comment was started. Select them again and choose ${commentLabel}.`, 'info'); };
     const lost = (near: Spot | null, hidden = false) => {
       over();
       if (gone.current) return;
@@ -3147,8 +3188,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       { id: 'previous-pane', group: 'View', title: 'Move to the previous pane', hint: formatChord(PREVIOUS_PANE), keywords: 'focus keyboard f6 region', run: () => requestAnimationFrame(() => paneCycle.current(-1)) },
       ...(phone
         ? [shown === 'pdf'
-          ? { id: 'layout-editor', group: 'View', title: 'Show the editor', keywords: 'layout code source', run: () => setPhoneView('editor') }
-          : { id: 'layout-pdf', group: 'View', title: 'Show the PDF', keywords: 'layout preview', run: () => setPhoneView('pdf') }]
+          ? { id: 'layout-editor', group: 'View', title: 'Show the editor', keywords: 'layout code source', run: () => choosePhoneView('editor') }
+          : { id: 'layout-pdf', group: 'View', title: 'Show the PDF', keywords: 'layout preview', run: () => choosePhoneView('pdf') }]
         : LAYOUTS.filter((l) => l.id !== shown).map((l) => ({ id: `layout-${l.id}`, group: 'View', title: l.title, keywords: 'layout preview pane split', icon: l.id === 'editor' ? <IconLayoutEditor /> : l.id === 'pdf' ? <IconLayoutPdf /> : <IconLayoutBoth />, run: () => chooseLayout(l.id) }))),
       {
         id: 'download-pdf', group: 'Project', title: 'Download PDF', keywords: 'save export', icon: <IconDownload />,
@@ -3465,7 +3506,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       label="Show"
       testId="phone-switch"
       value={shown === 'pdf' ? 'pdf' : 'editor'}
-      onChange={(v) => setPhoneView(v)}
+      onChange={(v) => choosePhoneView(v)}
       options={[
         { value: 'editor', label: 'Editor', testId: 'phone-show-editor' },
         { value: 'pdf', label: 'PDF', testId: 'phone-show-pdf' },
@@ -3593,7 +3634,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       } as MenuEntry)),
     ]),
     { kind: 'separator' },
-    ...(!noComments ? [{ id: 'comment', label: 'Comment on the selection', icon: <IconQuote />, onSelect: startComment, testId: 'more-comment' } as MenuEntry] : []),
+    ...(!noComments ? [{ id: 'comment', label: COMMENT_ROW, icon: <IconQuote />, onSelect: startComment, testId: 'more-comment' } as MenuEntry] : []),
     { id: 'share', label: 'Share…', icon: <IconPersonPlus />, onSelect: () => setShareOpen(true), testId: 'more-share' },
     ...(phone ? [{ id: 'branches', label: 'Branches…', shortcut: branch, icon: <IconBranch />, onSelect: openBranchMenu, testId: 'more-branches' } as MenuEntry] : []),
     // a phone's Typeset has no menu of its own: its options are here
@@ -3619,7 +3660,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     : shortKind === 'ok' ? `Typeset in ${((compile.wallMs ?? compile.result!.durationMs) / 1000).toFixed(1)}s`
       : errCount > 0 ? `${errCount} error${errCount === 1 ? '' : 's'}` : 'Failed';
   const typesetShort = shortKind ? (
-    <button className={`typeset-short typeset-short--${shortKind}`} onClick={() => revealRef.current('pdf')} data-tip="Show the PDF" aria-label={`${shortText}. Show the PDF`} data-testid="typeset-status-short">
+    <button className={`typeset-short typeset-short--${shortKind}`} onClick={() => { if (phone) choosePhoneView('pdf'); else revealRef.current('pdf'); }} data-tip="Show the PDF" aria-label={`${shortText}. Show the PDF`} data-testid="typeset-status-short">
       <span className={`dot dot--${shortKind === 'ok' && lostCharacters ? 'warn' : shortKind}`} /> <span className="typeset-short__text">{shortText}</span>
     </button>
   ) : null;
@@ -3685,6 +3726,18 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     }
     return null;
   };
+
+  /** For someone who may comment and not edit: where a comment starts, by the name it has on this screen. */
+  const howToComment = commentInMenu
+    ? `Select words in the text or in the PDF, then open the … menu and choose ${COMMENT_ROW}.`
+    : 'Select words in the text or in the PDF, then choose Comment.';
+  const showText = viewOnly && !phone && shown === 'pdf' && (
+    <button className="btn btn--small" onClick={() => {
+      chooseText();
+      // the button goes: focus on to what says the text is shown now
+      requestAnimationFrame(() => [...document.querySelectorAll<HTMLElement>('[data-testid="pane-layout"] [aria-checked="true"], [data-testid="toolbar-more"]')].find((el) => el.getClientRects().length > 0)?.focus());
+    }} data-testid="show-text">Show the text</button>
+  );
 
   return (<>
     <div className={`editor-shell${waited ? ' editor-shell--arrived' : ''}${phone ? ' editor-shell--phone' : ''}`} data-testid="editor-shell" inert={!!sessionEnded || undefined}>
@@ -3793,8 +3846,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             <button className="btn toolbar__wide" onClick={() => setShareOpen(true)} data-testid="share-project" data-tip={canManageSharing ? 'Invite people and share links' : 'Who can share this project'}>Share</button>
             <button className="btn btn--ghost btn--icon toolbar__wide" onClick={() => setSettingsOpen(true)} aria-label="Project settings" data-testid="project-settings-open" data-tip="Project settings: compiler, main document, TeX Live"><IconGear /></button>
             {!noComments && (
-              <button className="btn btn--ghost btn--icon toolbar__wide" onClick={startComment} aria-label="Comment" data-testid="add-comment" {...tip('Comment on the words selected in the text or the PDF', chordFor('comment'))}>
-                <IconComment />
+              <button className={`btn toolbar__wide${viewOnly ? '' : ' btn--ghost btn--icon'}`} onClick={startComment} aria-label="Comment" data-testid="add-comment" {...tip('Comment on the words selected in the text or the PDF', chordFor('comment'))}>
+                <IconComment />{viewOnly && 'Comment'}
               </button>
             )}
           </div>
@@ -3889,14 +3942,16 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         <div className="showcase-note" role="status" data-testid="guest-note">
           <span className="showcase-note__text">You’re a guest here, as {guest?.name}. {project.role === 'edit'
             ? 'You can edit the text with the others.'
-            : project.role === 'review' ? 'You can comment and suggest changes.' : 'You can read the project.'} The PDF is the one the others typeset last; sign in to typeset it yourself.</span>
+            : project.role === 'review' ? `You can comment and suggest changes. ${howToComment}` : 'You can read the project.'} The PDF is the one the others typeset last; sign in to typeset it yourself.</span>
+          {showText}
         </div>
       )}
       {viewOnly && !asGuest && (
         <div className="showcase-note" role="status" data-testid="view-only-note">
           <span className="showcase-note__text">{project.role === 'view'
             ? <>You can view this project. To comment or edit, ask {project.ownerName || 'its owner'} for access.</>
-            : <>You can review this project: comment on it and suggest changes.{phone ? '' : ' Select words in the text or in the PDF, then choose Comment.'} To edit the text, ask {project.ownerName || 'its owner'} for edit access.</>}</span>
+            : <>You can review this project: comment on it and suggest changes.{` ${howToComment}`} To edit the text, ask {project.ownerName || 'its owner'} for edit access.</>}</span>
+          {showText}
         </div>
       )}
       {sinceVisit.since && <SinceLine since={sinceVisit.since} branch={branch} onShow={() => { void showSince(); }} onSeen={() => { void markSinceSeen(); }} />}
@@ -4046,7 +4101,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 rootFile={project.rootFile}
                 projectId={id}
                 branch={branch}
-                onOpen={openFile}
+                onOpen={(path) => { if (phone) rememberPhonePane('editor'); openFile(path); }}
                 newFileRequest={newFileRequest}
                 newFileKind={newEntryKind}
                 onNewFileHandled={() => { setNewFileRequest(0); setNewEntryKind('file'); }}
@@ -4749,6 +4804,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                     ...(activeFile && !previewing ? [{ id: 'jump', label: 'Show this line in the PDF', onSelect: () => jumpToPdf(), testId: 'pdf-more-jump' } as MenuEntry] : []),
                   ];
                   return [
+                    // the notice names the … menu, and here a phone shows two
+                    ...(!noComments ? [{ id: 'comment', label: COMMENT_ROW, onSelect: startComment, testId: 'pdf-more-comment' } as MenuEntry, { kind: 'separator' } as MenuEntry] : []),
                     ...(jumps.length ? [...jumps, { kind: 'separator' } as MenuEntry] : []),
                     { id: 'zoom-in', label: 'Zoom in', onSelect: () => zoomPdf(1), testId: 'pdf-more-zoom-in' },
                     { id: 'zoom-out', label: 'Zoom out', onSelect: () => zoomPdf(-1), testId: 'pdf-more-zoom-out' },

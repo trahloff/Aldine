@@ -12,6 +12,7 @@ import { LiveBook, type LiveFrame } from '../live/pages';
 import { livePage, liveStage, liveWorker, type LivePage } from '../live/pdfPage';
 import type { DrawParts, LiveClient } from '../live/client';
 import { outputFileName } from '../util/outputFiles';
+import { isMac } from '../platform';
 import PdfFindBar from './PdfFindBar';
 import PdfOutline, { type PdfOutlineItem } from './PdfOutline';
 import { IconFile, IconFileAlert } from './Icons';
@@ -818,15 +819,26 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
       });
       selection.current = { ...passage, ...start, inside };
     };
+    // A press for the context menu or a second finger selects nothing new,
+    // and nor does the focus it brings: what is selected stays selected.
+    let aside = false;
+    const press = (e: PointerEvent) => {
+      aside = !e.isPrimary || e.button !== 0 || (isMac && e.ctrlKey);
+      if (!aside) forget(e);
+    };
     const forget = (e: Event) => {
+      if (e.type === 'focusin' && aside) return;
       if (e.target instanceof Element && e.target.closest('.pdf-pane, .cm-editor')) selection.current = null;
     };
     document.addEventListener('selectionchange', read);
-    document.addEventListener('pointerdown', forget, true);
+    document.addEventListener('pointerdown', press, true);
+    const key = () => { aside = false; };
+    document.addEventListener('keydown', key, true);
     document.addEventListener('focusin', forget);
     return () => {
       document.removeEventListener('selectionchange', read);
-      document.removeEventListener('pointerdown', forget, true);
+      document.removeEventListener('pointerdown', press, true);
+      document.removeEventListener('keydown', key, true);
       document.removeEventListener('focusin', forget);
     };
   }, []);

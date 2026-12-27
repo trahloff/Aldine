@@ -1037,7 +1037,9 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       else if (goto?.kind === 'passage') applyPassage(view, goto.find, goto.done);
       else if (back) {
         const s = clampSpot(back, view.state.doc.length);
-        view.dispatch({ selection: spotSelection(s), effects: spotScroll(s) });
+        // A caret left at the very start is where it is now. Set again, Visual would
+        // take it for one coming out of the preamble, onto the first heading's LaTeX.
+        view.dispatch({ ...(s.anchor || s.head ? { selection: spotSelection(s) } : {}), effects: spotScroll(s) });
       }
       for (const run of pendingEdits.current.splice(0)) run();
       // Compared only against the server's text: the empty doc before it

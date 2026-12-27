@@ -1,4 +1,4 @@
-import { test as base, expect } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 
 /**
  * The fonts Linux CI falls back to. E2E_LINUX_FONTS=1 forces them on every
@@ -21,6 +21,13 @@ export const TOUR_SEEN = JSON.stringify({ version: 1, home: 'skipped', editor: '
 export const tourSeen = (...urls: string[]) => ({
   cookies: [],
   origins: urls.map((u) => ({ origin: new URL(u).origin, localStorage: [{ name: 'aldine.tour', value: TOUR_SEEN }] })),
+});
+
+/** For a spec that works in the LaTeX source: someone who cannot edit would
+ *  start on the PDF, or on the text in Visual, until they choose. */
+export const choseSource = (page: Page) => page.addInitScript(() => {
+  localStorage.setItem('aldine.layout', 'both');
+  localStorage.setItem('aldine.editorMode', 'source');
 });
 
 /** Shared test base for the suites, so a page-wide setup has one place to go. */

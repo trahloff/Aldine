@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures';
+import { choseSource, test, expect } from '../fixtures';
 import AxeBuilder from '@axe-core/playwright';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -677,6 +677,7 @@ test.describe('auth', () => {
 
     // Can review: cannot type, comments and suggests
     const rita = await visitor('Rita Reviewer');
+    await choseSource(rita.page);
     await rita.page.goto(urls.review);
     await expect(rita.page.getByTestId('view-only-note')).toContainText('You can review this project: comment on it and suggest changes.');
     await expect(rita.page.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true');
@@ -694,6 +695,7 @@ test.describe('auth', () => {
 
     // Can view: reads only, no comments
     const vic = await visitor('Vic Viewer');
+    await choseSource(vic.page);
     await vic.page.goto(urls.view);
     await expect(vic.page.getByTestId('view-only-note')).toContainText('You can view this project.');
     await expect(vic.page.locator('.cm-content')).toContainText('LINK-TEXT');
@@ -790,6 +792,7 @@ test.describe('auth', () => {
     // a view guest reads, and cannot typeset
     const veraCtx = await browser.newContext({ extraHTTPHeaders: headers });
     const vera = await veraCtx.newPage();
+    await choseSource(vera);
     await vera.goto(urls.view);
     await expect(vera.getByTestId('guest-name')).toHaveValue('');
     await vera.getByTestId('guest-name').fill('Vera');
@@ -2157,6 +2160,7 @@ test.describe('view-only sharing', () => {
     await acceptInvitation(reader.request, proj.id);
 
     const rp = await reader.newPage();
+    await choseSource(rp);
     await rp.goto(`/p/${proj.id}`);
     await expect(rp.getByTestId('view-only-note')).toContainText('You can review this project: comment on it and suggest changes. Select words in the text or in the PDF, then choose Comment. To edit the text, ask Olive Owner for edit access.');
     await expect(rp.locator('.cm-content')).toContainText('READER-TEXT');
