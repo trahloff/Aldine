@@ -74,6 +74,8 @@ function world(dir) {
   o.db.projectInvites.push({ _id: newOid(), email: 'Guest@Example.org', projectId: oid(paper.id), sendingUserId: oid(ada), privileges: 'review', createdAt: new Date(), expires: new Date(Date.now() + 864e5) });
 
   const evil = o.project(ben, '=cmd()\u0007', { docs: { 'main.tex': 'x', '../../../escape.tex': 'out', '.git/config': '[core]\n\tfsmonitor = touch /tmp/pwned\n', '.git/hooks/post-checkout': '#!/bin/sh\n' }, files: { 'lost.pdf': Buffer.from('will be damaged'), 'links/a.txt': Buffer.from('ok') } });
+  o.db.projectInvites.push({ _id: newOid(), projectId: oid(evil.id), reusable: true, privileges: 'readOnly', encryptedToken: 'x' });
+  o.db.projectHistoryFailures = [{ _id: newOid(), project_id: evil.id, queueSize: 3 }];
   const lost = o.db.projects[1].rootFolder[0].fileRefs[0].hash;
   const damaged = fs.readdirSync(path.join(dir, 'data/history/overleaf-project-blobs'), { recursive: true }).find((f) => f.endsWith(lost.slice(2)));
   fs.writeFileSync(path.join(dir, 'data/history/overleaf-project-blobs', damaged), 'other bytes');
@@ -207,6 +209,8 @@ for (const kind of ['sqlite', 'json', ...(pgUrl ? ['postgres'] : [])]) {
   eq(fs.readdirSync(evil).sort(), ['.git', '_.git', '__', 'links', 'main.tex'], `${kind}: no file left its folder`);
   check(!fs.readFileSync(path.join(evil, '.git/config'), 'utf8').includes('fsmonitor') && !fs.existsSync(path.join(evil, '.git/hooks/post-checkout')), `${kind}: git's own folder is untouched`);
   eq(fs.readdirSync(env.DATA_DIR).sort(), ['projects', 'worktrees'], `${kind}: nothing else beside the projects`);
+  eq(now.metas.find((m) => m.id === state(w.evil.id).id).share.links.map((l) => l.role), ['view'], `${kind}: a sharing link from before the end of 2026`);
+  check(state(w.evil.id).notes.some((n) => /trouble storing/.test(n.text)), `${kind}: a history Overleaf could not write is named`);
   const reports = path.join(root, 'reports');
   const report = path.join(reports, fs.readdirSync(reports)[0]);
   const html = fs.readFileSync(path.join(report, 'report.html'), 'utf8');

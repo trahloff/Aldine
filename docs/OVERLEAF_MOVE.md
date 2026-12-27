@@ -5,6 +5,9 @@ rights, files, history, comments and tracked changes. It is written for
 Overleaf Community Edition. Server Pro stores its data in the same form as far
 as its public code shows; it has not been tested against a Server Pro.
 
+Bring Overleaf to its current version first. The importer reads the data of
+version 6; older versions keep history and files in other places.
+
 To move a single project, no administrator is needed: download the ZIP in
 Overleaf and import it in Aldine.
 

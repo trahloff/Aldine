@@ -124,8 +124,9 @@ export function readProject(source: OverleafSource, id: string, people: People):
   } else if (access === 'readOnly' || access === 'readAndWrite') {
     note('missing', `Anybody who knew the project's address could ${access === 'readOnly' ? 'read' : 'edit'} it. Here only the people it is shared with can; make a share link if it should stay open.`);
   }
-  if (p.sharingLink?.privileges) {
-    const role = ROLE[String(p.sharingLink.privileges)] ?? 'view';
+  const sharing = p.sharingLink?.privileges ?? source.oldSharingLink(id);
+  if (sharing) {
+    const role = ROLE[String(sharing)] ?? 'view';
     const low = new Set(ids(p.linkSharingMemberDowngraded_refs));
     const all = joined(p.linkSharingMember_refs);
     links.push({ role, members: all.filter((u) => !low.has(u) || role === 'view'), old: '' });
@@ -161,6 +162,8 @@ export function readProject(source: OverleafSource, id: string, people: People):
   }
   if (str(p.description).trim()) kept.push({ what: 'Description', why: 'A project here has a name and no description.', text: str(p.description) });
   if (p.overleaf?.history?.otMigrationStage > 0) note('missing', 'This project uses Overleaf\'s new way of storing review marks. Its comments and tracked changes may be incomplete here: compare them by hand.');
+
+  if (source.historyFailed(id)) note('missing', 'Overleaf had trouble storing this project\'s history, and its last versions may be missing. The files are complete. Overleaf\'s own scripts can mend it before the move.');
 
   const deleted = [...docs.values()].filter((d) => d.deleted && ((d.ranges.comments?.length ?? 0) || (d.ranges.changes?.length ?? 0)));
   for (const d of deleted) if (d.ranges.changes?.length) kept.push({ what: `${plural(d.ranges.changes.length, 'tracked change')} in a deleted file`, why: 'The file was deleted in Overleaf.', file: d.name, data: d.ranges.changes });
