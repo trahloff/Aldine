@@ -1,0 +1,211 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { config } from '../config.js';
+import type { DatastoreKind } from '../db/index.js';
+import { db } from '../db/index.js';
+import { storageQuotaBytes, treeBytes } from '../storage.js';
+import { compareProject, type Compared } from './compare.js';
+import { SourceError, Stop } from './errors.js';
+import { readAccounts, toExisting } from './existing.js';
+import { HistoryWriter } from './gitwrite.js';
+import { build, Mover, unreadable, type Result } from './move.js';
+import { People } from './people.js';
+import { readProject, writeHistory, type Project } from './project.js';
+import { writeReport, type Line, type Report } from './report.js';
+import { ids, type OverleafSource } from './source.js';
+
+/** The two things an administrator runs: the dry run, and the move with its comparison. */
+
+export interface Context {
+  source: OverleafSource;
+  chosen: string[];
+  /** Only some projects were asked for, so only their people get accounts. */
+  some: boolean;
+  signIn: 'sso' | 'password';
+  provider: string;
+  /** Where a dry run writes its report, if anywhere. */
+  report?: string;
+  orphansTo?: string;
+  stopped: boolean;
+  reserve: number;
+  work: string;
+  say(s: string): void;
+  stopping(): boolean;
+  began: number;
+  ago(from: number): number;
+  duration(s: number): string;
+  size(n: number): string;
+}
+
+/** Projects a dry run writes into the temporary folder and removes again, to measure time and disk. */
+const SAMPLE = 30;
+const stamp = () => new Date().toISOString().slice(0, 19).replace(/:/g, '-');
+
+function orphans(c: Context, people: People): string | undefined {
+  if (!c.orphansTo) return undefined;
+  const a = [...people.accounts.values()].find((x) => x.email === c.orphansTo || x.overleaf.email === c.orphansTo);
+  if (!a || a.state === 'unusable') throw new SourceError(`--orphans-to: ${c.orphansTo} is not an account of this Overleaf that can be used here.`);
+  return a.overleaf.id;
+}
+
+function progress(c: Context, total: number) {
+  let last = Date.now();
+  const from = Date.now();
+  return (done: number, name: string) => {
+    if (Date.now() - last < 5_000 && done !== total) return;
+    last = Date.now();
+    const left = (c.ago(from) / done) * (total - done);
+    c.say(`${done} of ${total}: ${name.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').slice(0, 60)}${done < total ? `. About ${c.duration(left)} left.` : ''}`);
+  };
+}
+
+const errorText = (err: unknown) => (err as Error).message || String(err);
+const ownerOf = (c: Context, people: People, id: string) => { const u = String(c.source.project(id).owner_ref ?? ''); return people.accounts.get(u)?.overleaf.email ?? people.person(u).name; };
+
+export async function plan(c: Context, kind: DatastoreKind, metaRoot: string | null): Promise<number> {
+  const existing = metaRoot || kind === 'postgres' ? await readAccounts(kind, metaRoot ?? '') : [];
+  const root = metaRoot ? path.join(metaRoot, 'overleaf-import', c.source.id) : null;
+  const people = new People([...c.source.users.values()], existing, root ? Mover.known(root) : {});
+  const orphansTo = orphans(c, people);
+  const lines: Line[] = [];
+  const show = progress(c, c.chosen.length);
+  const every = Math.max(1, Math.floor(c.chosen.length / SAMPLE));
+  let dry = 0, real = 0, dryOfReal = 0, sampled = 0, raw = 0, rawOfSample = 0, disk = 0, moved = 0;
+  for (const [k, id] of c.chosen.entries()) {
+    if (c.stopping()) throw new Stop('Stopped. Nothing was changed.');
+    const name = String(c.source.project(id).name ?? '');
+    const line: Line = { overleafId: id, name, owner: ownerOf(c, people, id), result: { overleafId: id, name, outcome: 'moved' } };
+    lines.push(line);
+    const before = root && fs.existsSync(path.join(root, 'projects', `${id}.json`)) ? JSON.parse(fs.readFileSync(path.join(root, 'projects', `${id}.json`), 'utf8')) : null;
+    if (before?.stage === 'done' && before.fingerprint === c.source.fingerprint(id, c.source.project(id))) { line.result = { ...line.result, outcome: 'unchanged', state: before }; continue; }
+    try {
+      const from = performance.now();
+      const p = readProject(c.source, id, people);
+      if (!people.usable(p.owner) && !orphansTo) { line.result.outcome = 'not moved'; line.result.why = `Its owner, ${people.person(p.owner).name}, has no account that can be used here. ${people.accounts.get(p.owner)?.note ?? ''}`.trim(); continue; }
+      const review = p.review('main');
+      const sink = new HistoryWriter(null, '', null, new Map(), unreadable(p));
+      const history = await writeHistory(c.source, p, people, sink, { after: -1, labels: p.labels, takenTags: new Set(), continues: false });
+      const took = (performance.now() - from) / 1000;
+      let now = 0;
+      for (const f of sink.files.keys()) now += p.files.get(f)?.bytes().length ?? 0;
+      dry += took;
+      raw += sink.bytes + now;
+      moved++;
+      line.result.state = {
+        overleafId: id, id: '', name: p.name, stage: 'done', fingerprint: '', head: '', branch: 'main', historyId: p.historyId, version: history.version, history,
+        base: { name: p.name, rootFile: p.rootFile, engine: p.engine, members: {}, tags: {}, archivedBy: [] }, threads: {}, labels: [], invites: {}, links: [],
+        counts: { ...review.counts, files: sink.files.size, bytes: now, people: p.members.size }, notes: p.notes, kept: p.kept.length + review.kept.length, seconds: took, at: '',
+      };
+      if (k % every === 0) {
+        const dir = path.join(c.work, 'sample');
+        const start = performance.now();
+        const again = readProject(c.source, id, people);
+        again.review('main');
+        await build(c.source, dir, again, people);
+        real += (performance.now() - start) / 1000;
+        dryOfReal += took;
+        rawOfSample += sink.bytes + now;
+        disk += await treeBytes(dir);
+        sampled++;
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    } catch (err) {
+      if (err instanceof Stop) throw err;
+      line.result.outcome = 'not moved';
+      line.result.why = errorText(err);
+    } finally { show(k + 1, name); }
+  }
+  const seconds = sampled ? dry + moved * Math.max(0, (real - dryOfReal) / sampled) : 0;
+  const bytes = rawOfSample ? (raw / rawOfSample) * disk : 0;
+  const sum = (f: (l: Line) => number) => lines.filter((l) => l.result.outcome === 'moved').reduce((n, l) => n + f(l), 0);
+  const accounts = [...people.accounts.values()];
+  const summary = [
+    `${moved} of ${c.chosen.length} projects would move${lines.some((l) => l.result.outcome === 'unchanged') ? `, ${lines.filter((l) => l.result.outcome === 'unchanged').length} are here already and did not change` : ''}. ${lines.filter((l) => l.result.outcome === 'not moved').length} cannot.`,
+    `${accounts.filter((a) => a.state === 'new').length} accounts would be made, ${accounts.filter((a) => a.state === 'existing').length} are here already, ${accounts.filter((a) => a.state === 'unusable').length} cannot be used.`,
+    `${sum((l) => l.result.state!.counts.files)} files, ${sum((l) => l.result.state!.history.version)} versions as ${sum((l) => l.result.state!.history.commits + l.result.state!.history.extra)} commits, ${sum((l) => l.result.state!.history.labels)} version labels, ${sum((l) => l.result.state!.counts.comments)} comments, ${sum((l) => l.result.state!.counts.insertions + l.result.state!.counts.deletions)} tracked changes.`,
+    `It would take about ${c.duration(seconds)} and ${c.size(bytes)} of disk, judged by ${sampled} projects that were written to a temporary folder and removed.`,
+    ...(process.env.AUTH_ENABLED ? [] : ['This Aldine runs without accounts. Set AUTH_ENABLED=1 before the move.']),
+  ];
+  const report: Report = { title: 'Overleaf to Aldine: dry run', at: new Date().toISOString(), dry: true, source: c.source, people, signIn: c.signIn, lines, seconds: c.ago(c.began), summary };
+  if (c.report) writeReport(c.report, report);
+  return tell(c, report, c.report ?? null);
+}
+
+/** Prints the result. */
+function tell(c: Context, r: Report, dir: string | null): number {
+  const out = (s: string) => process.stdout.write(`${s}\n`);
+  out(r.title);
+  for (const s of r.summary) out(`- ${s}`);
+  const bad = r.lines.filter((l) => l.result.outcome === 'not moved');
+  const list = (head: string, lines: string[], max = 50) => { if (lines.length) { out(`\n${head}`); for (const s of lines.slice(0, max)) out(`- ${s.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')}`); if (lines.length > max) out(`- and ${lines.length - max} more`); } };
+  list(r.dry ? 'Cannot move:' : 'Not moved:', bad.map((l) => `“${l.name}” of ${l.owner}: ${l.result.why}`));
+  list('Missing or different in a project:', r.lines.flatMap((l) => (l.result.state?.notes ?? []).filter((n) => n.kind !== 'info').map((n) => `“${l.name}”: ${n.text}`)));
+  list('Accounts that cannot be used:', [...r.people.accounts.values()].filter((a) => a.state === 'unusable').map((a) => `${a.overleaf.email || a.name}: ${a.note}`));
+  if (!r.dry) list('Differences between both sides:', r.lines.flatMap((l) => l.compared?.rows.filter((x) => x.differ.length).map((x) => `“${l.name}”${l.compared!.worked ? ' (changed here since)' : ''}, ${x.what.toLowerCase()}: ${x.differ[0]}${x.differ.length > 1 ? ` and ${x.differ.length - 1} more` : ''}`) ?? []));
+  if (dir) out(`\nReport: ${dir}`);
+  return bad.length ? 3 : 0;
+}
+
+function involved(p: Project, source: OverleafSource, orphansTo?: string): string[] {
+  const raw = source.project(p.id);
+  return [p.owner, ...(orphansTo ? [orphansTo] : []), ...p.members.keys(), ...p.links.flatMap((l) => l.members), ...p.archivedBy, ...p.trashedBy, ...p.tags.keys(), ...p.invites.map((i) => i.from), ...ids(raw.pendingEditor_refs), ...source.rooms(p.id).flatMap((r) => r.messages.map((m) => m.userId))];
+}
+
+export async function move(c: Context, onlyCompare: boolean): Promise<number> {
+  const root = path.join(config.metaRoot, 'overleaf-import', c.source.id);
+  const all = (await db().listUsers()).map(toExisting);
+  const people = new People([...c.source.users.values()], all, Mover.known(root));
+  const orphansTo = orphans(c, people);
+  const mover = new Mover(c.source, root, { signIn: c.signIn, provider: c.provider, stopped: c.stopped, orphansTo, reserve: c.reserve });
+  const lines: Line[] = [];
+  let made = 0;
+  let stopped = '';
+  await mover.begin(c.say);
+  try {
+    if (!onlyCompare) {
+      const only = c.some ? new Set(c.chosen.flatMap((id) => { try { return involved(readProject(c.source, id, people), c.source, orphansTo); } catch { return []; } })) : undefined;
+      made = await mover.accounts(people, only);
+      if (made) c.say(`${made} accounts made.`);
+    }
+    const show = progress(c, c.chosen.length);
+    for (const [k, id] of c.chosen.entries()) {
+      if (c.stopping()) { stopped = 'Stopped on request. Run the same command again: it goes on where it stopped.'; break; }
+      const name = String(c.source.project(id).name ?? '');
+      let result: Result;
+      if (onlyCompare) {
+        const s = mover.state(id);
+        result = s?.stage === 'done' ? { overleafId: id, name, outcome: 'unchanged', state: s } : { overleafId: id, name, outcome: 'not moved', why: 'It was not moved yet.' };
+      } else {
+        try { result = await mover.project(id, people); } catch (err) {
+          if (err instanceof Stop) { stopped = err.message; break; }
+          result = { overleafId: id, name, outcome: 'not moved', why: errorText(err) };
+          if ((err as NodeJS.ErrnoException)?.code === 'ENOSPC') { stopped = 'The disk is full. Make room and run the same command again.'; break; }
+        }
+      }
+      let compared: Compared | undefined;
+      if (result.state && result.outcome !== 'not moved') {
+        try { compared = await compareProject(c.source, people, result.state); } catch (err) { compared = { worked: false, rows: [{ what: 'Files', overleaf: 0, aldine: 0, differ: [`Could not be compared: ${errorText(err)}`] }] }; }
+      }
+      lines.push({ overleafId: id, name: result.state?.name ?? name, owner: ownerOf(c, people, id), result, ...(compared ? { compared } : {}) });
+      show(k + 1, name);
+    }
+  } finally { mover.end(); }
+  const quota = storageQuotaBytes();
+  const over = quota ? [...lines.reduce((m, l) => m.set(l.owner, (m.get(l.owner) ?? 0) + (l.result.state?.counts.bytes ?? 0)), new Map<string, number>())].filter(([, n]) => n > quota).map(([e]) => e) : [];
+  const n = (o: string) => lines.filter((l) => l.result.outcome === o).length;
+  const work = lines.filter((l) => l.result.outcome === 'moved' || l.result.outcome === 'updated');
+  const differ = lines.filter((l) => l.compared?.rows.some((x) => x.differ.length));
+  const summary = [
+    ...(stopped ? [stopped] : []),
+    onlyCompare ? `${lines.length - n('not moved')} projects compared.` : `${n('moved')} projects moved, ${n('updated')} brought up to date, ${n('unchanged')} did not change in Overleaf since the last run, ${n('not moved')} not moved.`,
+    ...(onlyCompare ? [] : [`${made} accounts made.`]),
+    differ.length ? `${differ.length} projects differ between both sides.` : 'Both sides agree in everything that was compared.',
+    ...(work.length ? [`${c.duration(c.ago(c.began))} in all, ${(work.reduce((t, l) => t + l.result.state!.seconds, 0) / work.length).toFixed(2)} seconds for a project on average.`] : []),
+    ...(over.length ? [`Over the storage limit already, so they cannot upload: ${over.join(', ')}.`] : []),
+  ];
+  const dir = path.join(root, 'reports', stamp());
+  const report: Report = { title: onlyCompare ? 'Overleaf and Aldine compared' : 'Overleaf to Aldine: the move', at: new Date().toISOString(), dry: false, source: c.source, people, signIn: c.signIn, lines, seconds: c.ago(c.began), summary };
+  writeReport(dir, report);
+  const code = tell(c, report, dir);
+  return stopped ? 4 : code || (differ.length ? 3 : 0);
+}

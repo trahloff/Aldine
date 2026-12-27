@@ -16,6 +16,7 @@
     "test:db": "tsx test/datastore.conformance.mjs",
     "test:unit": "node test/run-unit.mjs",
     "oauth:add-client": "tsx src/cli/oauth-add-client.ts",
+    "overleaf:import": "tsx src/cli/overleaf-import.ts",
     "build:viewer": "node viewer/build.mjs",
     "templates:previews": "tsx scripts/render-template-previews.ts"
   },

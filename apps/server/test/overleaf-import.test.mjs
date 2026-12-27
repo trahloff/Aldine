@@ -1,0 +1,257 @@
+/**
+ * The move from Overleaf, run as an administrator runs it: the command line,
+ * against a small Overleaf made by overleaf-fixture.mjs. On SQLite and JSON;
+ * with ALDINE_TEST_DATABASE_URL set, on Postgres too.
+ */
+import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { check, eq } from './assert.mjs';
+import { FakeOverleaf, newOid, oid } from './overleaf-fixture.mjs';
+
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-overleaf-move-')));
+const cli = fileURLToPath(new URL('../src/cli/overleaf-import.ts', import.meta.url));
+const tsx = fileURLToPath(import.meta.resolve('tsx/cli'));
+const at = (s) => `2023-05-01T${s}.000Z`;
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 0xff, 0xfe, 13, 10]);
+
+/** Every file under `dir` with its bytes, to show that nothing changed. */
+const snapshot = (dir) => Object.fromEntries(fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && !/aldine\.db-(shm|wal)$/.test(e.name)).map((e) => { const f = path.join(e.parentPath, e.name); return [path.relative(dir, f), crypto.createHash('sha1').update(fs.readFileSync(f)).digest('hex')]; }).sort());
+
+function world(dir) {
+  const o = new FakeOverleaf(dir);
+  const ada = o.user('Ada@Example.org', 'Ada', 'Lovelace', { isAdmin: true });
+  const ben = o.user('ben@example.org', 'Ben', 'Bitdiddle');
+  const cyd = o.user('cyd@example.org', 'Cyd', '<script>', { suspended: true });
+  const dan = o.user('dan@example.org', '', '');
+  const eve = o.user('eve@example.org', 'Eve', 'Squatted');
+  const bad = o.user('admin', 'No', 'Address');
+  const former = newOid();
+  o.db.deletedUsers.push({ _id: newOid(), deleterData: { deletedUserId: former }, user: { _id: former, email: 'gone@example.org', first_name: 'Fay', last_name: 'Gone', hashedPassword: 'x' } });
+
+  const text = 'Intro is here.\nSecond line with new words end.\nLast (kept) line.';
+  const t1 = oid('aaaaaaaaaaaaaaaaaaaaaaa1');
+  const paper = o.project(ada, 'Paper "one"', {
+    docs: { 'main.tex': { text }, 'sections/a.tex': 'A', '.gitattributes': '*.tex text eol=crlf\n' },
+    files: { 'fig/plot.png': PNG },
+    more: { compiler: 'xelatex', collaberator_refs: [oid(ben)], readOnly_refs: [oid(cyd), oid(bad)], reviewer_refs: [oid(dan)], publicAccesLevel: 'tokenBased', tokens: { readOnly: 'abcdefghijkl', readAndWrite: '1234567890abcdef' }, tokenAccessReadOnly_refs: [oid(eve)], tokenAccessReadAndWrite_refs: [], archived: [oid(ben)], trashed: [oid(dan)] },
+  });
+  const open = o.thread(paper.id, [[ben, 'Is this right?', at('10:00:00')], [ada, 'Yes.', at('11:00:00')], [former.hex, 'Fine.', at('12:00:00')]]);
+  const done = o.thread(paper.id, [[ada, 'Fix this', at('09:00:00')]], ben);
+  const orphan = o.thread(paper.id, [[ada, 'on deleted text', at('08:00:00')]]);
+  o.chat(paper.id, [[ada, 'hello chat', at('07:00:00')]]);
+  const change = (op, user, s) => ({ id: newOid(), op, metadata: { user_id: oid(user), ts: new Date(at(s)) } });
+  paper.doc('main.tex').ranges = {
+    comments: [
+      { id: open.thread_id, op: { c: 'Intro', p: 0, t: open.thread_id } },
+      { id: done.thread_id, op: { c: '', p: 14, t: done.thread_id } },
+    ],
+    changes: [change({ i: 'new words ', p: text.indexOf('new words') }, ben, '13:00:00'), change({ d: 'old stuff ', p: text.indexOf('(kept)') }, ada, '14:00:00')],
+  };
+  void t1;
+  const main = o.blob(paper.id, 'Intro.\n');
+  const png = o.blob(paper.id, PNG);
+  const attr = o.blob(paper.id, '*.tex text eol=crlf\n');
+  const a = o.blob(paper.id, 'A');
+  const file = (pathname, hash) => ({ pathname, file: { hash } });
+  const ch = (operations, who, time, more = {}) => ({ operations, timestamp: time, authors: [], v2Authors: who, ...more });
+  const tracking = (type, user) => ({ type, userId: user, ts: at('13:00:00') });
+  o.chunk(paper.id, 0, {}, [
+    ch([file('main.tex', main)], [ada], at('06:00:00')),
+    ch([file('sections/b.tex', a)], [ada], at('06:01:00')),
+    ch([{ pathname: 'main.tex', textOperation: [5, ' is here', 2] }], [ben], at('06:02:00')),
+    ch([{ pathname: 'sections/b.tex', newPathname: 'sections/a.tex' }, file('fig/plot.png', png)], [ben], at('08:00:00')),
+    ch([{ pathname: 'main.tex', textOperation: [15, 'Second line with end.\nLast old stuff (kept) line.'] }], [former.hex], at('09:00:00')),
+    ch([{ pathname: 'main.tex', textOperation: [32, { i: 'new words ', tracking: tracking('insert', ben) }, 10, { r: 10, tracking: tracking('delete', ada) }, 12] }], [ben, ada], at('10:00:00')),
+    ch([file('.gitattributes', attr)], [null], at('11:00:00'), { origin: { kind: 'upload' } }),
+  ]);
+  o.label(paper.id, 'Sent to Journal', 4, ada, at('08:30:00'));
+  o.label(paper.id, 'Beyond', 99, ada, at('12:30:00'));
+  o.db.tags.push({ _id: newOid(), user_id: ben, name: 'Work', color: '#f00', project_ids: [paper.id] });
+  o.db.projectInvites.push({ _id: newOid(), email: 'Guest@Example.org', projectId: oid(paper.id), sendingUserId: oid(ada), privileges: 'review', createdAt: new Date(), expires: new Date(Date.now() + 864e5) });
+
+  const evil = o.project(ben, '=cmd()\u0007', { docs: { 'main.tex': 'x', '../../../escape.tex': 'out', '.git/config': '[core]\n\tfsmonitor = touch /tmp/pwned\n', '.git/hooks/post-checkout': '#!/bin/sh\n' }, files: { 'lost.pdf': Buffer.from('will be damaged'), 'links/a.txt': Buffer.from('ok') } });
+  const lost = o.db.projects[1].rootFolder[0].fileRefs[0].hash;
+  const damaged = fs.readdirSync(path.join(dir, 'data/history/overleaf-project-blobs'), { recursive: true }).find((f) => f.endsWith(lost.slice(2)));
+  fs.writeFileSync(path.join(dir, 'data/history/overleaf-project-blobs', damaged), 'other bytes');
+  const squatted = o.project(eve, 'Of a squatted address', { docs: { 'main.tex': 'secret' } });
+  return { o, ada, ben, cyd, dan, eve, former: former.hex, paper, evil, squatted, open, orphan };
+}
+
+function run(env, ...args) {
+  const r = spawnSync(process.execPath, [tsx, cli, ...args], { env: { ...process.env, ...env }, encoding: 'utf8' });
+  return { code: r.status, out: r.stdout, err: r.stderr };
+}
+const git = (dir, ...args) => { const r = spawnSync('git', args, { cwd: dir, encoding: 'utf8' }); check(r.status === 0, `git ${args.join(' ')}: ${r.stderr}`); return r.stdout; };
+
+/** One datastore, opened as the server opens it, in a process of its own. */
+function ask(env, code) {
+  const file = path.join(tmp, `ask-${crypto.randomBytes(4).toString('hex')}.mts`);
+  fs.writeFileSync(file, `console.log = console.error;\nconst { initDb, db, closeDb } = await import(${JSON.stringify(new URL('../src/db/index.ts', import.meta.url).href)});\nawait initDb();\nconst out = await (async () => { ${code} })();\nprocess.stdout.write(JSON.stringify(out ?? null));\nawait closeDb();\nprocess.exit(0);\n`);
+  const r = spawnSync(process.execPath, [tsx, file], { env: { ...process.env, ...env }, encoding: 'utf8' });
+  check(r.status === 0, `ask: ${r.stderr}`);
+  return JSON.parse(r.stdout);
+}
+
+for (const kind of ['sqlite', 'json', ...(process.env.ALDINE_TEST_DATABASE_URL ? ['postgres'] : [])]) {
+  const base = path.join(tmp, kind);
+  const exp = path.join(base, 'export');
+  const env = { AUTH_ENABLED: '1', ALDINE_PUBLIC_URL: 'https://tex.example.org', DATA_DIR: path.join(base, 'data'), META_DIR: path.join(base, 'meta'), CACHE_DIR: path.join(base, 'cache'), OIDC_ISSUER: '', DATABASE_URL: kind === 'postgres' ? process.env.ALDINE_TEST_DATABASE_URL : '', ALDINE_DATASTORE: kind === 'json' ? 'json' : '' };
+  const w = world(exp);
+  w.o.dump();
+  const stopped = kind === 'json' ? ['--app-stopped'] : [];
+
+  // Eve's address was typed at sign-up by somebody who never confirmed it; Ben is here already.
+  ask(env, `
+    const u = { salt: 's', hash: 'h', createdAt: '2024-01-01T00:00:00.000Z' };
+    await db().createUser({ ...u, id: 'squatter', email: 'eve@example.org', name: 'Not Eve', emailPending: { hash: 'x', expiresAt: '2030-01-01T00:00:00.000Z' } });
+    await db().createUser({ ...u, id: 'ben-here', email: 'ben@example.org', name: 'Benjamin B.' });
+  `);
+
+  // ---- the dry run ----
+  const before = [snapshot(base)];
+  const plan = run(env, 'plan', '--from', exp);
+  eq(plan.code, 3, `${kind}: the dry run says that something cannot move: ${plan.err}`);
+  check(/2 of 3 projects would move/.test(plan.out), `${kind}: ${plan.out}`);
+  check(/lost\.pdf.*damaged/.test(plan.out), `${kind}: the damaged file is named`);
+  check(/never confirmed/.test(plan.out), `${kind}: the squatted address is named`);
+  eq(snapshot(base), before[0], `${kind}: the dry run changed nothing`);
+
+  // ---- the move ----
+  if (kind === 'json') eq(run(env, 'move', '--from', exp).code, 1, 'json: refused while the server may run');
+  eq(run({ ...env, AUTH_ENABLED: '' }, 'move', '--from', exp, ...stopped).code, 1, `${kind}: refused without accounts`);
+  const first = run(env, 'move', '--from', exp, ...stopped);
+  eq(first.code, 3, `${kind}: ${first.err}${first.out}`);
+  check(/2 projects moved/.test(first.out), `${kind}: ${first.out}`);
+  const state = (id) => { const root = path.join(env.META_DIR, 'overleaf-import'); return JSON.parse(fs.readFileSync(path.join(root, fs.readdirSync(root)[0], 'projects', `${id}.json`), 'utf8')); };
+  const s = state(w.paper.id);
+  const dir = path.join(env.DATA_DIR, 'projects', s.id);
+  const all = () => ask(env, `const users = await db().listUsers(); const meta = await db().readMeta('${s.id}'); return { users, meta, comments: await db().loadComments('${s.id}'), invites: await db().listProjectInvitations('${s.id}'), opens: (await Promise.all(users.map((u) => db().getProjectOpen(u.id, '${s.id}')))).filter(Boolean), metas: await db().listMeta() };`);
+  let now = all();
+  const byEmail = (e) => now.users.find((u) => u.email === e);
+
+  // people
+  eq(byEmail('ben@example.org').id, 'ben-here', `${kind}: a confirmed address is the same person`);
+  const ada = byEmail('ada@example.org');
+  eq([ada.hash, !!ada.emailPending, ada.provider ?? null], ['', true, null], `${kind}: a new account opens by a reset link only`);
+  check(!!byEmail('cyd@example.org').disabledAt, `${kind}: a suspended account stays shut`);
+  eq(byEmail('dan@example.org').name, 'dan', `${kind}: without a name, the start of the address`);
+  check(!JSON.stringify(now.users).includes('$2a$') && !now.users.some((u) => u.email === 'admin'), `${kind}: no old hash, no account without an address`);
+
+  // rights
+  eq(now.meta.ownerId, ada.id, `${kind}: the owner`);
+  eq([...now.meta.share.collaborators].sort(), ['ben@example.org', 'cyd@example.org', 'dan@example.org'], `${kind}: who it is shared with`);
+  eq(now.meta.share.roles, { 'cyd@example.org': 'view', 'dan@example.org': 'review', 'guest@example.org': 'review' }, `${kind}: with which rights`);
+  eq(now.meta.share.links.map((l) => [l.role, l.members?.length ?? 0, l.token.length]), [['edit', 0, 43], ['view', 0, 43]], `${kind}: new share links; the squatter did not come in by one`);
+  eq(now.invites.map((i) => [i.to, i.status]), [['guest@example.org', 'pending']], `${kind}: the open invitation`);
+  eq(now.meta.engine, 'xelatex', `${kind}: the engine`);
+  eq([now.meta.rootFile, now.meta.agentAccept, now.meta.name], ['main.tex', false, 'Paper "one"'], `${kind}: the main document and the settings of a new project`);
+  eq(now.opens.map((x) => [x.userId === 'ben-here' ? 'ben' : 'dan', x.hidden, x.at, x.tags ?? []]).sort(), [['ben', true, null, ['Work']], ['dan', true, null, ['Overleaf trash']]], `${kind}: archived, trashed and tagged for each person`);
+
+  // files
+  const text = w.paper.doc('main.tex').lines.join('\n');
+  eq(fs.readFileSync(path.join(dir, 'main.tex'), 'utf8'), text, `${kind}: the text, byte for byte, whatever .gitattributes asks for`);
+  check(fs.readFileSync(path.join(dir, 'fig/plot.png')).equals(PNG), `${kind}: the picture`);
+  eq(git(dir, 'show', 'HEAD:main.tex'), text, `${kind}: and in git`);
+  git(dir, 'fsck', '--strict');
+
+  // history
+  const log = git(dir, 'log', '--reverse', '--format=%an|%aI|%s').trim().split('\n').map((l) => l.split('|'));
+  eq(log.slice(0, 5).map((l) => [l[0], l[2]]), [
+    ['Ada Lovelace', 'Add main.tex, sections/b.tex'],
+    ['Benjamin B.', 'Edit main.tex'],
+    ['Benjamin B.', 'Add fig/plot.png, rename sections/b.tex to sections/a.tex'],
+    ['Fay Gone', 'Edit main.tex'],
+    ['Benjamin B.', 'Edit main.tex'],
+  ], `${kind}: who did what: ${JSON.stringify(log)}`);
+  eq(log[0][1].slice(0, 19), '2023-05-01T06:01:00', `${kind}: when`);
+  eq(log[5].slice(0, 1).concat(log[5][2]), ['Anonymous', 'Add .gitattributes'], `${kind}: somebody without an account`);
+  eq(log.length, 6, `${kind}: the history ends in the files as they are, so no commit is added`);
+  eq(git(dir, 'show', 'HEAD~2:main.tex'), 'Intro is here.\nSecond line with end.\nLast old stuff (kept) line.', `${kind}: an older version`);
+  check(!git(dir, 'show', 'HEAD~1:main.tex').includes('old stuff'), `${kind}: what is marked as deleted is not in the text`);
+  check(git(dir, 'log', '-1', '--format=%b', 'HEAD~1').includes('Co-authored-by: Ada Lovelace'), `${kind}: two authors of one version`);
+  eq(git(dir, 'tag').trim().split('\n'), ['Beyond', 'Sent-to-Journal'], `${kind}: version labels`);
+  eq(git(dir, 'rev-parse', 'Sent-to-Journal^{commit}'), git(dir, 'rev-parse', 'HEAD~3'), `${kind}: a label is on its version`);
+
+  // comments and tracked changes
+  const threads = now.comments;
+  eq(threads.length, 4, `${kind}: two comments, two tracked changes`);
+  const open = threads.find((c) => c.body === 'Is this right?');
+  eq([open.author, open.authorId, open.createdAt, open.resolved, open.anchor.quote, open.anchor.from], ['Benjamin B.', 'ben-here', at('10:00:00'), false, 'Intro', 0], `${kind}: a comment in its place`);
+  eq(open.replies.map((x) => [x.author, x.body, x.createdAt]), [['Ada Lovelace', 'Yes.', at('11:00:00')], ['Fay Gone', 'Fine.', at('12:00:00')]], `${kind}: with its replies`);
+  check(threads.find((c) => c.body === 'Fix this').resolved, `${kind}: a resolved one`);
+  const accept = (c) => text.slice(0, c.anchor.from) + c.suggestion + text.slice(c.anchor.to);
+  const ins = threads.find((c) => c.body.includes('added this text'));
+  const del = threads.find((c) => c.body.includes('deleted “old stuff”'));
+  eq(accept(ins), text.replace('new words ', ''), `${kind}: accepting takes the insertion out`);
+  eq(accept(del), text.replace('(kept)', 'old stuff (kept)'), `${kind}: accepting puts the deletion back`);
+  const root = path.join(env.META_DIR, 'overleaf-import', fs.readdirSync(path.join(env.META_DIR, 'overleaf-import'))[0]);
+  const kept = fs.readFileSync(path.join(root, 'kept', `${w.paper.id}.json`), 'utf8');
+  check(kept.includes('hello chat') && kept.includes('on deleted text'), `${kind}: the chat and a thread without text are kept aside`);
+
+  // what is hostile stays inside
+  const evil = path.join(env.DATA_DIR, 'projects', state(w.evil.id).id);
+  eq(fs.readdirSync(evil).sort(), ['.git', '_.git', '__', 'links', 'main.tex'], `${kind}: no file left its folder`);
+  check(!fs.readFileSync(path.join(evil, '.git/config'), 'utf8').includes('fsmonitor') && !fs.existsSync(path.join(evil, '.git/hooks/post-checkout')), `${kind}: git's own folder is untouched`);
+  eq(fs.readdirSync(env.DATA_DIR).sort(), ['projects', 'worktrees'], `${kind}: nothing else beside the projects`);
+  const reports = path.join(root, 'reports');
+  const report = path.join(reports, fs.readdirSync(reports)[0]);
+  const html = fs.readFileSync(path.join(report, 'report.html'), 'utf8');
+  check(!html.includes('<script>') && html.includes('&#34;one&#34;'), `${kind}: names in the report are text`);
+  check(fs.readFileSync(path.join(report, 'projects.csv'), 'utf8').includes(`"'=cmd()`), `${kind}: and no formula in a spreadsheet`);
+  check(fs.readFileSync(path.join(report, 'links.csv'), 'utf8').includes(`https://tex.example.org/p/${s.id}#link=`), `${kind}: the new link for the old one`);
+  check(!now.metas.some((m) => m.name === 'Of a squatted address'), `${kind}: the project of the squatted address waits`);
+
+  // ---- again: nothing new ----
+  const kindOf = snapshot(env.DATA_DIR);
+  const second = run(env, 'move', '--from', exp, ...stopped);
+  check(/0 projects moved, 0 brought up to date, 2 did not change/.test(second.out), `${kind}: ${second.out}${second.err}`);
+  eq(snapshot(env.DATA_DIR), kindOf, `${kind}: a second run changes no file`);
+
+  // ---- a run that was killed ----
+  const file = path.join(root, 'projects', `${w.evil.id}.json`);
+  const half = JSON.parse(fs.readFileSync(file, 'utf8'));
+  ask(env, `await db().deleteMeta('${half.id}');`);
+  fs.writeFileSync(file, JSON.stringify({ ...half, stage: 'files' }));
+  fs.rmSync(path.join(evil, 'main.tex'));
+  const third = run(env, 'move', '--from', exp, ...stopped);
+  check(/1 projects moved/.test(third.out) && fs.existsSync(path.join(evil, 'main.tex')), `${kind}: what was half done is done again: ${third.out}${third.err}`);
+
+  // ---- new work in Overleaf, none here ----
+  const later = `${text}\nMore.`;
+  const doc = w.paper.doc('main.tex');
+  const edit = (from, to, when) => w.o.chunk(w.paper.id, from, { 'main.tex': { hash: w.o.blob(w.paper.id, doc.lines.join('\n')) }, 'sections/a.tex': { hash: w.o.blob(w.paper.id, 'A') }, 'fig/plot.png': { hash: w.o.blob(w.paper.id, PNG) }, '.gitattributes': { hash: w.o.blob(w.paper.id, '*.tex text eol=crlf\n') } }, [{ operations: [{ pathname: 'main.tex', textOperation: [doc.lines.join('\n').length, to.slice(doc.lines.join('\n').length)] }], timestamp: when, authors: [], v2Authors: [w.ada] }]);
+  edit(7, later, '2023-07-01T10:00:00.000Z');
+  doc.lines = later.split('\n');
+  w.o.db.messages.push({ _id: newOid(), room_id: w.open.room, user_id: oid(w.ada), content: 'One more thing', timestamp: Date.parse('2023-07-01T11:00:00Z') });
+  w.paper.project.readOnly_refs = [];
+  w.o.db.projects[2].owner_ref = oid(w.ada);
+  w.o.dump();
+  const head = git(dir, 'rev-parse', 'main').trim();
+  const fourth = run(env, 'move', '--from', exp, ...stopped);
+  check(/1 projects moved, 1 brought up to date/.test(fourth.out), `${kind}: ${fourth.out}${fourth.err}`);
+  eq([git(dir, 'rev-parse', 'main~1').trim(), fs.readFileSync(path.join(dir, 'main.tex'), 'utf8'), git(dir, 'log', '-1', '--format=%an')], [head, later, 'Ada Lovelace\n'], `${kind}: untouched here, main goes on`);
+  now = all();
+  eq(now.comments.find((c) => c.id === open.id).replies.map((x) => x.body), ['Yes.', 'Fine.', 'One more thing'], `${kind}: the new reply once`);
+  eq(now.meta.share.collaborators.includes('cyd@example.org'), false, `${kind}: who was taken off in Overleaf is off here`);
+
+  // ---- work on both sides ----
+  fs.writeFileSync(path.join(dir, 'main.tex'), 'Written in Aldine.');
+  git(dir, '-c', 'user.name=x', '-c', 'user.email=x@x', 'commit', '-qam', 'here');
+  const mine = git(dir, 'rev-parse', 'main').trim();
+  ask(env, `await db().updateComments('${s.id}', (l) => l.filter((c) => c.id !== '${open.id}'));`);
+  edit(8, `${later} Again.`, '2023-08-01T10:00:00.000Z');
+  doc.lines = `${later} Again.`.split('\n');
+  w.o.dump();
+  const fifth = run(env, 'move', '--from', exp, ...stopped);
+  eq([git(dir, 'rev-parse', 'main').trim(), fs.readFileSync(path.join(dir, 'main.tex'), 'utf8')], [mine, 'Written in Aldine.'], `${kind}: work done here stays: ${fifth.err}`);
+  const branch = git(dir, 'branch', '--format=%(refname:short)').trim().split('\n').find((b) => b.startsWith('overleaf-'));
+  eq(git(dir, 'show', `${branch}:main.tex`), `${later} Again.`, `${kind}: Overleaf's newer version is on a branch`);
+  check(fifth.out.includes(branch), `${kind}: and the report says so`);
+  check(!all().comments.some((c) => c.id === open.id), `${kind}: a comment deleted here stays deleted`);
+  console.log(`overleaf-import, ${kind}: ok`);
+}
+fs.rmSync(tmp, { recursive: true, force: true });
