@@ -37,7 +37,7 @@ docker compose run --rm --no-deps -v /srv/overleaf-back:/out app \
 ```
 
 It changes nothing in Aldine. Stopping Aldine first makes sure that the last
-seconds of typing are in the files.
+seconds of typing are in the files; `docker compose start app` starts it again.
 
 | In the folder | What it is |
 |---|---|
