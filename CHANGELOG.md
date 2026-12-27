@@ -188,6 +188,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- **Typeset with XeLaTeX and a font that has these characters** changed only
+  the engine when the main file was not open and had to load first. It now
+  changes the preamble too.
 - When someone renames or moves the file you are typing in, or its folder, your
   tab goes on in the renamed file. The cursor, the scroll position and Undo
   stay, every word arrives once, and a short notice says who renamed it to what.

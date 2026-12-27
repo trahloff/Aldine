@@ -377,6 +377,25 @@ test.describe('visual editor: tables, formulas and pastes (d-visual-content)', (
     }
   });
 
+  test('"Typeset with XeLaTeX and a font" changes the main file also when it has to load first (vis-9)', async ({ page, request }) => {
+    test.setTimeout(240_000);
+    const id = await seedDoc(request, 'Visual Unicode Font Unopened', UNICODE_DOC);
+    try {
+      expect((await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'other.tex', content: 'Another file.\n' } })).ok()).toBeTruthy();
+      await openProject(page, id);
+      await page.getByTestId('file-tree').getByText('other.tex').click();
+      await expect(page.locator('.cm-line', { hasText: 'Another file.' })).toBeVisible();
+      // the file last open comes back, and the main one has not been read in this page
+      await page.reload();
+      await expect(page.locator('.cm-line', { hasText: 'Another file.' })).toBeVisible();
+      await typeset(page);
+      await page.getByTestId('problem-engine-font').click({ timeout: 120_000 });
+      await expectStored(request, id, WITH_FONT);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
   test('with that font XeLaTeX prints the Greek and math characters (vis-9)', async ({ page, request }) => {
     // BasicTeX has no DejaVu; the compiler image has it (with ConTeXt)
     test.skip(!process.env.CI, 'needs the compiler image\'s DejaVu fonts, which BasicTeX lacks');
