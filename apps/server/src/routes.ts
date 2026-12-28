@@ -36,6 +36,7 @@ import { listAllTemplates, resolveTemplateSeed, type TemplateSeed } from './temp
 import { warmVenueCache } from './catalog.js';
 import { PersonalRepoError, addPersonalRepo, loadPersonalRepos, personalLimit, personalStates, personalView, removePersonalRepo, startTemplateRepoRefresh, syncAllTemplateRepos, syncPersonalRepos, templateRepoStates, templateVisibleTo } from './templaterepos.js';
 import { addReference, fetchBibEntry, searchWorks } from './references.js';
+import { OutsideOffError, outsideOff } from './outside.js';
 import { registerReferenceCheckRoutes } from './refcheck-routes.js';
 import { registerPresubmissionRoutes } from './presubmission-routes.js';
 import { settings as pdfCheckSettings } from './pdfcheck.js';
@@ -61,6 +62,7 @@ import { attesterOf } from './attestation-read.js';
 import { canDecide, earlierNamesHere, projectPeople, mentionedIn, collaboratorAccounts } from './people.js';
 import { notifyComment } from './commentmail.js';
 import * as auth from './auth.js';
+import { isSealed } from './db/vault.js';
 import * as oauth from './oauth.js';
 import { issuerIsLoopback, oidcLogoutRedirect } from './oidc.js';
 import { LdapRefused, LdapTooMany, LdapUnavailable, ldapSignIn } from './ldap.js';
@@ -94,6 +96,8 @@ type Q = { branch?: string; path?: string; name?: string; force?: string };
  *  branch directory, which on main is the repository with its .git. */
 const namesEntry = (rel: unknown) => typeof rel === 'string' && importPath(rel) !== null;
 const NOT_AN_ENTRY = 'Path must name a file or folder in the project';
+const NAME_TOO_LONG = 'The name is too long for the server’s disk';
+const nameTooLong = (err: unknown) => (err as NodeJS.ErrnoException)?.code === 'ENAMETOOLONG';
 
 /**
  * The /api/projects/:id routes an access token may use besides reads: the
@@ -435,6 +439,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       runner: runnerAllowed(user),
       mcpEnabled: process.env.ALDINE_MCP === '1', mcpSync: process.env.ALDINE_MCP === '1' && process.env.ALDINE_MCP_SYNC === '1', publicUrl: config.publicUrl || null, sendsEmail: sendsEmail(), signup: auth.SIGNUP_MODE,
       importMaxMb: IMPORT_LIMIT.mb,
+      // ALDINE_OUTSIDE_SERVICES=off: no literature search, no Zotero
+      outside: !outsideOff(),
       // ALDINE_TOUR=0: no onboarding tour, no offer and no way to start it
       tour: process.env.ALDINE_TOUR !== '0',
     };
@@ -2706,7 +2712,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       }
       return there;
     };
-    const trails = trailsOf(req.params.id, branch, norm);
+    const all = trailsOf(req.params.id, branch, norm);
+    // Without a document, as from a link, only the last file of that name can be meant.
+    const last = clients.length ? -1 : all.findIndex((t) => t.itself);
+    const trails = last < 0 ? all : all.slice(0, last + 1);
     if (isThere(norm)) return { known: true, now: norm };
     const found = trails.find((t) => t.path !== null && isThere(t.path)) ?? trails.find((t) => t.path === null);
     if (!found) return { known: false, now: null };
@@ -2782,7 +2791,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
           store.writeFile(req.params.id, branch, rel, data);
         } catch (err) {
           if ((err as { statusCode?: number }).statusCode) throw err; // the branch is gone, or new commits are coming in
-          return { code: 400, body: { error: 'Could not write that file path' } };
+          return { code: 400, body: { error: nameTooLong(err) ? NAME_TOO_LONG : 'Could not write that file path' } };
         }
         refreshBranchDocsFromDisk(req.params.id, branch, [rel]);
         // An upload, an AI fix someone applied: the autosave that takes these
@@ -2823,6 +2832,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (wasDir && normFrom && normTo?.startsWith(`${normFrom}/`)) {
         return reply.code(400).send({ error: `"${from}" cannot move into a folder inside itself` });
       }
+      const noPlace = store.noPlaceFor(req.params.id, branch, from, to);
+      if (noPlace) return reply.code(noPlace.code).send({ error: noPlace.error });
       // Under the repo lock: a save between the move and keepTrackedHeld would
       // record the old path as deleted and the new one, if a .gitignore names
       // it, not at all.
@@ -2833,7 +2844,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         const already = await under(gitops.ignoredPaths(req.params.id, branch, src));
         const threads = await comments.listComments(req.params.id, branch);
         // someone else may have moved either one while this waited
-        if (store.fileExists(req.params.id, branch, to) || !store.fileExists(req.params.id, branch, from)) return null;
+        if (store.fileExists(req.params.id, branch, to) || !store.fileExists(req.params.id, branch, from) || store.noPlaceFor(req.params.id, branch, from, to)) return null;
         // Flush pending edits BEFORE evicting: eviction tombstones the doc and a
         // tombstoned doc is never written, so anything typed inside the autosave
         // debounce window would be renamed away and lost. Nothing is awaited from
@@ -2854,7 +2865,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         // evict the source doc so its final store can't recreate the old file
         const listed = wasDir ? store.listFiles(req.params.id, branch).map((f) => f.path) : [];
         const docs = wasDir && normFrom ? evictTree(req.params.id, branch, normFrom, listed) : evictDoc(req.params.id, branch, src);
-        try { store.renameFile(req.params.id, branch, from, to); } catch (err) { placeDocs(req.params.id, branch, docs); throw err; }
+        try { store.renameFile(req.params.id, branch, from, to); } catch (err) { placeDocs(req.params.id, branch, docs); if (nameTooLong(err)) return { refused: NAME_TOO_LONG }; throw err; }
         const now = (p: string) => dst + p.slice(src.length);
         placeDocs(req.params.id, branch, new Map([...docs].map(([p, state]) => [now(p), state])), (wasDir ? listed.filter((p) => p.startsWith(`${src}/`)) : [src]).map(now));
         noteMoved(req.params.id, { branch, from: src, to: dst, ...(wasDir ? { dir: true } : {}), ...movedBy(req, author) });
@@ -2869,6 +2880,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         return { anchors, ignored: ignored.filter((p) => !already.has(p) && !(kept && tracked.has(p))) };
       });
       if (!moved) return reply.code(409).send({ error: 'The files changed meanwhile. Try again.' });
+      if ('refused' in moved) return reply.code(400).send({ error: moved.refused });
       // bib/label indexes carry file paths; a directory rename moves every child
       if (wasDir) markTreeChanged(req.params.id, branch);
       else markPathsChanged(req.params.id, branch, [from, to]);
@@ -2910,8 +2922,11 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // `undoable=1`: delete only if the deletion can be undone (its commit
   // reverted, or with manual commits its contents kept); else 409 no-undo and
   // nothing changes, so the client can ask first. `undoable=saved`: refuse
-  // only while open files cannot be stored. `reason` then says whether the
-  // latest edits to what is deleted are among them (unsaved) or not (disk).
+  // only while open files cannot be stored or the latest edits cannot be
+  // committed. `reason` then says whether the latest edits to what is deleted
+  // are stored nowhere (unsaved) or not (disk). Without `undoable` the
+  // deletion goes on, and the answer has `reason` and `warning` for text the
+  // history lacks.
   app.delete<{ Params: { id: string }; Querystring: Q & { author?: string; undoable?: string } }>('/api/projects/:id/file', async (req, reply) => {
     const { branch = 'main', path: rel } = req.query;
     if (!rel) return reply.code(400).send({ error: 'path required' });
@@ -2952,6 +2967,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const sign = () => { if (existed && norm) signNextSave(req, branch, wasDir ? listed.filter((p) => p.startsWith(`${norm}/`)) : [norm]); };
     let commit: string | null = null;
     let undo: string | null = null;
+    let lost: 'unsaved' | 'disk' | null = null;
     const contents = () => (wasDir ? listed.filter((p) => p.startsWith(`${norm}/`) && !store.isDirectory(req.params.id, branch, p)) : [norm!])
       .filter((p) => store.fileExists(req.params.id, branch, p))
       .map((p) => ({ path: p, before: store.readFile(req.params.id, branch, p), after: null }));
@@ -2972,9 +2988,17 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const lacking = flush();
       if (lacking && asksFirst) return noUndo(lacking);
       const full = await gitops.withRepoLock(req.params.id, async () => {
+        const checkpoint = () => gitops.checkpointPathsHeld(req.params.id, branch, inside).then(() => true, (err) => {
+          req.log.warn({ err }, 'committing the latest edits before a deletion failed');
+          return false;
+        });
+        // Tried while the documents are open: a refusal after they were
+        // closed would leave the tabs that have them disconnected.
+        if (asksFirst && !(await checkpoint())) return 'disk' as const;
         // The disk can have filled up while this waited.
         const lacks = flush();
         if (lacks && asksFirst) return lacks;
+        if (lacks === 'unsaved') lost = lacks;
         // What the files hold is committed first, so the undo brings back their
         // latest text, not the last autosave's. Their documents close before
         // that: a word typed during the commit would be in the document only,
@@ -2982,7 +3006,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         evict();
         const release = holdForDeletion(req.params.id, branch, norm!, inside);
         try {
-          await gitops.checkpointPathsHeld(req.params.id, branch, inside).catch(() => {});
+          if (!(await checkpoint())) {
+            if (asksFirst) return 'disk' as const;
+            lost ??= 'disk';
+          }
           remove();
           const r = await gitops.commitRemovalHeld(req.params.id, branch, norm!, `Delete ${wasDir ? `folder ${norm}` : norm}`, commitAuthor(req, req.query.author)).catch(() => null);
           if (r?.committed && r.hash) commit = r.hash.slice(0, 7);
@@ -2994,10 +3021,11 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     } else {
       let latest = image;
       const full = await betweenRewrites(req.params.id, () => {
-        if (undo) {
+        if (existed && norm) {
           const lacks = flush();
           if (lacks && asksFirst) return lacks;
-          latest = contents();
+          if (lacks === 'unsaved') lost = lacks;
+          if (undo) latest = contents();
         }
         remove();
         sign();
@@ -3034,7 +3062,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         bumpFilesSignal(req.params.id, branch);
       }
     } catch { /* meta unreadable — leave as-is */ }
-    return { ok: true, ...(newRoot ? { newRoot } : {}), commit, pending: existed && manual, ...(manual ? { undo } : {}) };
+    const edits = `The latest edits to ${wasDir ? `files in ${norm}` : norm}`;
+    const warning = lost === 'unsaved' ? `${edits} were not saved and are lost. The history may have an earlier version.`
+      : `${edits} could not be saved to the project history before it was deleted. The history may have an earlier version.`;
+    return { ok: true, ...(newRoot ? { newRoot } : {}), commit, pending: existed && manual, ...(manual ? { undo } : {}), ...(lost ? { reason: lost, warning } : {}) };
   });
 
   // ---------- search and replace across the branch ----------
@@ -3473,9 +3504,12 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // Revert a set of commits (newest-first) as one new commit — the session
   // toast's "Revert these changes". Additive history only, never a rewrite.
   // `checkpoint` titles the commit of edits still waiting (manual commits).
-  app.post<{ Params: { id: string }; Body: { branch?: string; hashes?: string[]; message?: string; author?: string; checkpoint?: string } }>(
+  // Where words were edited since: 409 with `left`, the places, and nothing
+  // changed; with `partial`, everything else is reverted and `left` comes with
+  // the answer (409 only when nothing could be).
+  app.post<{ Params: { id: string }; Body: { branch?: string; hashes?: string[]; message?: string; author?: string; checkpoint?: string; partial?: boolean } }>(
     '/api/projects/:id/revert', async (req, reply) => {
-      const { branch = 'main', hashes, message: rawMessage, author: claimed, checkpoint } = req.body || {};
+      const { branch = 'main', hashes, message: rawMessage, author: claimed, checkpoint, partial } = req.body || {};
       const author = commitAuthor(req, claimed);
       const message = cleanCommitMessage(rawMessage, 'Revert agent changes');
       if (!Array.isArray(hashes) || hashes.length === 0) return reply.code(400).send({ error: 'hashes required' });
@@ -3484,10 +3518,21 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       flushBranchDocs(req.params.id, branch);
       const pending = { message: cleanCommitMessage(String(checkpoint ?? ''), 'aldine: checkpoint before revert'), author };
       await gitops.autoCommit(req.params.id, branch, pending.message, author).catch(() => {});
+      const gone = new AbortController();
+      reply.raw.once('close', () => { if (!reply.raw.writableFinished) gone.abort(); });
+      if (req.raw.socket?.destroyed) gone.abort();
       try {
         // a token's revert may not change a marks file, whichever commits it names (the route guard reads them too)
         const refuse = (req as any)._tokenScope ? (paths: string[]) => paths.map(marksFileOf).find(Boolean) ?? null : undefined;
-        const result = await gitops.revertCommits(req.params.id, branch, hashes, message, author, refuse, underDocs(req.params.id, branch, pending));
+        const stillMay = async () => {
+          const meta = await store.readMeta(req.params.id).catch(() => null);
+          if (!meta || meta.deletedAt) throw new gitops.RevertDeniedError(404, 'Not reverted: this project is in the trash or was deleted meanwhile');
+          const role = roleOf(meta, reqUser(req));
+          if (auth.AUTH_ENABLED && !(role && roleMay(role, req.method, req.routeOptions.url))) throw new gitops.RevertDeniedError(403, 'Not reverted: your rights in this project were changed meanwhile');
+        };
+        const result = await gitops.revertCommits(req.params.id, branch, hashes, message, author, {
+          stillMay, client: clientKey(req, reqUser(req)?.id), gone: gone.signal, refuse, around: underDocs(req.params.id, branch, pending), partial: partial === true, whole: (p) => marksFileOf(p) !== null,
+        });
         if (result.ok) {
           noteEdit(req.params.id, branch, editorOf(reqUser(req)));
           // Success-metric line (docs/plans/agent-api/00-overview.md, "% of
@@ -3498,6 +3543,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         return { ...result, author: gitops.authorName(author) ?? null };
       } catch (err) {
         if (err instanceof gitops.RevertTouchesError) return reply.code(403).send({ error: `Access tokens cannot change ${err.message}: a person marks or dismisses it` });
+        if (err instanceof gitops.RevertDeniedError) return reply.code(err.status).send({ error: err.message });
+        if (err instanceof gitops.RevertBusyError) return reply.code(429).send({ error: err.message });
+        if (err instanceof gitops.RevertOverlapError) return reply.code(409).send({ error: err.message, ...(err.left.length ? { left: err.left } : {}) });
         return reply.code(err instanceof gitops.RevertRefusedError ? 400 : 409).send({ error: (err as Error).message });
       }
     });
@@ -3787,7 +3835,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     // The count reads every project's meta: limited like a search.
     if (req.query?.linked === '1' && !(await searchLimiter.take(clientKey(req, account)))) return reply.code(429).send({ error: 'Too many requests. Wait a moment and try again.' });
     return {
-      saved: true, userID: saved.userID, username: saved.username ?? null, oauth, viaOAuth: saved.oauth === true,
+      saved: true, userID: saved.userID, username: saved.username ?? null, oauth, viaOAuth: saved.oauth === true, ...(isSealed(saved.apiKey) ? { unreadable: true } : {}),
       ...(req.query?.linked === '1' ? { linkedProjects: await zotero.projectsOnKey(saved.apiKey, (meta) => isOwner(meta, reqUser(req))) } : {}),
     };
   });
@@ -4068,11 +4116,14 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         const loadLine = chosen.format === 'bibtex' ? `\\bibliography{${entry.replace(/\.bib$/i, '')}}` : `\\addbibresource{${entry}}`;
         return { ok: true, ...added, loaded, rootFile: meta.rootFile, ...(loaded ? {} : { loadLine }) };
       } catch (err: any) {
+        if (err instanceof OutsideOffError) return reply.code(403).send({ error: err.message, code: err.code });
         return reply.code(502).send({ error: err.message });
       }
     });
 
   // ---------- reference search (OpenAlex) ----------
+  // Whether the References panel offers the search and the look-up at all.
+  app.get('/api/references/status', async () => ({ outside: !outsideOff() }));
   app.get<{ Querystring: { q?: string } }>('/api/references/search', async (req, reply) => {
     const q = (req.query.q || '').trim();
     if (q.length < 3) return [];
@@ -4080,6 +4131,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     try {
       return await searchWorks(q);
     } catch (err: any) {
+      if (err instanceof OutsideOffError) return reply.code(403).send({ error: err.message, code: err.code });
       return reply.code(502).send({ error: err.message });
     }
   });
@@ -4316,7 +4368,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // string-replace, and write it back — which rebuilt the live doc from a
   // stale snapshot and destroyed every collaborator's unflushed edits, and
   // failed spuriously whenever the commented text hadn't autosaved yet.
-  app.post<{ Params: { id: string; cid: string }; Body: { branch?: string; undo?: boolean } }>(
+  app.post<{ Params: { id: string; cid: string }; Body: { branch?: string; undo?: boolean; /** What the person was shown: nothing else is accepted. */ suggestion?: string } }>(
     '/api/projects/:id/comments/:cid/accept', (req, reply) => comments.oneAccept(req.params.cid, async () => {
       // An access token is an assistant's credential here as on /mcp.
       if ((req as any)._tokenScope && !assistantsMayAccept(await store.readMeta(req.params.id))) return reply.code(403).send({ error: PERSON_ACCEPTS, code: 'person_accepts' });
@@ -4347,6 +4399,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       let kept: ReturnType<typeof appliedAt> = null;
       const lost = first.other ? new comments.NothingToAcceptError('other-words') : !isCertain(first.at) ? first.at : await comments.resolvedByApplying(req.params.id, c.id, (applied, thread) => betweenRewrites(req.params.id, () => {
         flushBranchDocs(req.params.id, branch);
+        if (typeof req.body?.suggestion === 'string' && req.body.suggestion !== thread.suggestion) throw new comments.NothingToAcceptError('rewritten');
         const suggestion = thread.suggestion!.replace(/\r\n?/g, '\n');
         const { now, at, other } = look({ ...thread, resolved: false }); // the text may have changed while the thread was saved
         if (other) throw new comments.NothingToAcceptError('other-words');
@@ -4358,6 +4411,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (lost instanceof comments.NothingToAcceptError) {
         if (lost.why === 'gone') return reply.code(404).send({ error: 'comment not found' });
         if (lost.why === 'other-words') return reply.code(409).send({ error: `${madeForOtherWords(undo)} ${byHand}`, reason: 'other-words' });
+        if (lost.why === 'rewritten') return reply.code(409).send({ error: 'The suggestion was rewritten since you saw it, so it was not accepted. Read the new one first.', reason: 'rewritten' });
         if (lost.why === 'no-suggestion') return reply.code(400).send({ error: 'This comment has no suggestion to apply' });
         if (lost.why === 'undone') return reply.code(409).send({ error: ALREADY_UNDONE, reason: 'undone' });
         return reply.code(409).send({ error: ALREADY_RESOLVED, reason: 'resolved' });
@@ -4543,7 +4597,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   providerRoute('get', 'owners', async (p, req, reply) => {
     if (requireSignIn(req, reply)) return;
     const conn = await remotes.getConnection(remoteUserId(req), p.id);
-    if (!conn) return reply.code(400).send({ error: `${p.label} is not connected` });
+    if (!conn) return reply.code(400).send({ error: await remotes.notConnected(remoteUserId(req), p, `${p.label} is not connected`) });
     try {
       const { owners, hint } = await p.listOwners(conn);
       return { owners, ...(hint ? { hint } : {}) };
@@ -4611,7 +4665,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   providerRoute('get', 'repos', async (p, req, reply) => {
     if (requireSignIn(req, reply)) return;
     const conn = await remotes.getConnection(remoteUserId(req), p.id);
-    if (!conn) return reply.code(400).send({ error: `${p.label} is not connected` });
+    if (!conn) return reply.code(400).send({ error: await remotes.notConnected(remoteUserId(req), p, `${p.label} is not connected`) });
     const q = repoQuery(req.query?.q);
     try {
       if (!q) return await p.listRepos(conn);
@@ -4661,7 +4715,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       }
     } else {
       conn = await remotes.getConnection(remoteUserId(req), p.id);
-      if (!conn) return reply.code(400).send({ error: `Connect ${p.label} first` });
+      if (!conn) return reply.code(400).send({ error: await remotes.notConnected(remoteUserId(req), p, `Connect ${p.label} first`) });
     }
     const fullName = (ownToken ? repoQuery(req.body?.fullName) : String(req.body?.fullName || '').trim()).replace(/^\/+|\/+$/g, '');
     if (!fullName.includes('/') || fullName.includes('..')) return reply.code(400).send({ error: p.pathHint });
@@ -5106,7 +5160,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const out = [];
     for (const p of remotes.providers()) {
       const conn = await remotes.getConnection(remoteUserId(req), p.id);
-      if (conn) out.push({ provider: p.id, login: conn.login, ...(conn.baseUrl ? { baseUrl: conn.baseUrl } : {}) });
+      const lost = conn ? null : await remotes.unreadableConnection(remoteUserId(req), p.id);
+      const c = conn ?? lost;
+      if (c) out.push({ provider: p.id, login: c.login, ...(c.baseUrl ? { baseUrl: c.baseUrl } : {}), ...(lost ? { unreadable: true } : {}) });
     }
     return out;
   });
@@ -5235,7 +5291,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // ---------- plugins ----------
   // The AI fix runs on the server's key: without one its tab would only say
   // so to people who cannot set it.
-  app.get('/api/plugins', async () => listPlugins().map((p) => (p.id === 'aifix' && !aiConfigured() ? { ...p, enabled: false } : p)));
+  app.get('/api/plugins', async () => listPlugins().map((p) => ((p.id === 'aifix' && !aiConfigured()) || (p.id === 'zotero' && outsideOff()) ? { ...p, enabled: false } : p)));
 
   app.get<{ Params: { pluginId: string; '*': string } }>('/plugins/:pluginId/*', async (req, reply) => {
     const abs = pluginAssetPath(req.params.pluginId, req.params['*']);

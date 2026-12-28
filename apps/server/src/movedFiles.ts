@@ -79,11 +79,13 @@ const inside = (p: string, e: Moved): string | null => (p === e.from ? '' : e.di
 /**
  * What became of `filePath`, latest first. A path can have been several files
  * after one another; each has its own trail, and only the document can tell
- * which of them the asker has.
+ * which of them the asker has. `itself`: the trail begins with the file's own
+ * rename or deletion; one that begins with its folder's may be of no file, as
+ * the file can have left the folder before.
  */
-export function trailsOf(projectId: string, branch: string, filePath: string, now = Date.now()): Array<{ path: string | null; by?: MovedBy }> {
+export function trailsOf(projectId: string, branch: string, filePath: string, now = Date.now()): Array<{ path: string | null; by?: MovedBy; itself: boolean }> {
   const log = read(projectId, now).filter((e) => e.branch === branch);
-  const out: Array<{ path: string | null; by?: MovedBy }> = [];
+  const out: ReturnType<typeof trailsOf> = [];
   for (let i = log.length - 1; i >= 0; i--) {
     if (inside(filePath, log[i]) === null) continue;
     let at: string | null = filePath;
@@ -95,7 +97,7 @@ export function trailsOf(projectId: string, branch: string, filePath: string, no
       at = e.to === null ? null : e.to + rest;
       if (at === null) break;
     }
-    out.push({ path: at, ...(by ? { by } : {}) });
+    out.push({ path: at, itself: log[i].from === filePath, ...(by ? { by } : {}) });
   }
   return out;
 }

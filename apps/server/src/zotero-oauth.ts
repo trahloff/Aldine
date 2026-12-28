@@ -1,5 +1,8 @@
 import crypto from 'node:crypto';
 import { config, publicAppUrl } from './config.js';
+import { outsideFetch, outsideOff } from './outside.js';
+
+const fetch = outsideFetch('Zotero');
 
 /**
  * Zotero's OAuth 1.0a key exchange (zotero.org/support/dev/web_api/v3/oauth):
@@ -23,7 +26,7 @@ export function publicOrigin(): string {
 
 /** The client is registered and the server knows its own public URL. */
 export function configured(): boolean {
-  return !!(clientKey() && clientSecret() && publicOrigin());
+  return !!(clientKey() && clientSecret() && publicOrigin()) && !outsideOff();
 }
 
 /** RFC 3986 percent-encoding, which OAuth 1.0a signs over (encodeURIComponent leaves !'()* alone). */

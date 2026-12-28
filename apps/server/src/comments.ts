@@ -122,9 +122,9 @@ export async function updateThread(projectId: string, id: string, change: (c: Co
   return found;
 }
 
-/** The thread to accept was deleted, resolved or lost its suggestion since it was read, or is attached to other words than the suggestion was written for. */
+/** The thread to accept was deleted, resolved or lost or changed its suggestion since it was read, or is attached to other words than the suggestion was written for. */
 export class NothingToAcceptError extends Error {
-  constructor(readonly why: 'gone' | 'resolved' | 'no-suggestion' | 'undone' | 'other-words') { super(`nothing to accept: ${why}`); }
+  constructor(readonly why: 'gone' | 'resolved' | 'no-suggestion' | 'undone' | 'other-words' | 'rewritten') { super(`nothing to accept: ${why}`); }
 }
 
 /** Threads being applied; `settled` once somebody resolves or reopens one meanwhile. */

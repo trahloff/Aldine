@@ -975,4 +975,15 @@ export class PgStore implements DataStore {
   async deleteConnection(userId: string, provider: string) {
     await this.pool.query(`DELETE FROM connections WHERE user_id=$1 AND provider=$2`, [userId, provider]);
   }
+  async listConnections() {
+    const { rows } = await this.pool.query(`SELECT user_id, provider, data FROM connections`);
+    return rows.map((r) => ({ userId: String(r.user_id), provider: String(r.provider), data: r.data as Record<string, unknown> }));
+  }
+  async dropFreed() {
+    for (const table of ['connections', 'project_meta']) {
+      try { await this.pool.query(`VACUUM FULL ${table}`); } catch (err) {
+        console.warn(`[aldine] datastore: the table ${table} could not be rewritten, so earlier readable keys may stand in its free space until it is: ${(err as Error).message}`);
+      }
+    }
+  }
 }

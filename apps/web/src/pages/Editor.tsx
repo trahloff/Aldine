@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, type SinceVisit, type SinceComment, ApiError, lastShown, CompileResult, ImportedProject, ProjectDetail, TreeEntry, Comment, type DecisionChoice, type DecisionDraft, ReplaceResult, SearchMatch, localUser, accountIdentity, onSignedOut, setLocalName, type AuthUser, type Whereabouts } from '../api';
+import { type LeftPlace, api, type SinceVisit, type SinceComment, ApiError, lastShown, CompileResult, ImportedProject, ProjectDetail, TreeEntry, Comment, type DecisionChoice, type DecisionDraft, ReplaceResult, SearchMatch, localUser, accountIdentity, onSignedOut, setLocalName, type AuthUser, type Whereabouts } from '../api';
 import { normalizeDeepLinkPath, resolveDeepLinkFile } from '../util/deepLink';
 import { lastInputWasPointer } from '../util/modality';
 import { useToast, useToastDismiss } from '../components/Toast';
@@ -61,6 +61,9 @@ import RemotePublish from '../components/RemotePublish';
 import { SinceDialog, SinceLine } from '../components/SinceVisit';
 import { useSinceVisit } from '../editor/useSinceVisit';
 import { hasNews, placeInText } from '../util/sinceVisit';
+import { findLeft, isWholeFile, places } from '../util/revertLeft';
+import { useReverts, type RevertJob } from '../editor/useReverts';
+import RevertLeftDialog from '../components/RevertLeftDialog';
 import RemotePendingBanner from '../components/RemotePendingBanner';
 import { isRemoteProviderId, remoteDescriptor, type RemoteProviderId } from '../remotes';
 import CommentComposer, { type CommentDraft } from '../components/CommentComposer';
@@ -741,10 +744,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const leaving = useLeaveGuard(() => !!(sync?.key === paneKey && sync.state.unsynced && !deletedOpen) || hasUnsentDocs() || hasUnstoredDocs(), hasAtRiskDocs);
   const unstored = useUnstoredDocs();
   const atRisk = useAtRiskDocs();
-  const explainUnstored = useCallback((text: string) => toast(text, 'info', { key: 'unstored', sticky: true }), [toast]);
-  useEffect(() => {
-    if (unstored) return () => dismissToast('unstored');
-  }, [unstored, dismissToast]);
+  const explainUnsaved = useCallback((text: string | null) => {
+    if (text === null) dismissToast('unsaved');
+    else toast(text, 'info', { key: 'unsaved', sticky: true });
+  }, [toast, dismissToast]);
   // The Zotero sync rewrites its .bib whole: a hand edit there would be lost.
   const zoteroBib = !!activeFile && project?.zotero?.bibFile === activeFile;
   const notUtf8 = !!activeEntry?.notUtf8;
@@ -1069,19 +1072,19 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   useEffect(() => { refreshDocWords(); }, [refreshDocWords]);
 
   /** What this tab is deleting: it says so itself, and moves off it. */
-  const localRemoval = useRef<string | null>(null);
+  const localRemovals = useRef(new Set<string>());
   const listings = useRef({ asked: 0, shown: 0 });
-  /** A rename made here, until the listing has it. */
-  const renamingHere = useRef<{ from: string; to: string } | null>(null);
+  /** The renames made here, until the listing has them. */
+  const renamingHere = useRef(new Set<{ from: string; to: string }>());
   /** The open files a new listing lacks, and what became of them. */
   const whereOpenFilesWent = useCallback(async (f: TreeEntry[]): Promise<Went[]> => {
     if (filesForRef.current !== `${id}::${branch}`) return [];
     const there = new Set(f.map((e) => e.path));
     const open = new Set([activeFileRef.current, ...openTabsRef.current, docRef.current]);
-    const lost = [...open].filter((p): p is string => !!p && !there.has(p) && !(p === goneRef.current?.path && !goneRef.current.unanswered) && !(localRemoval.current && within(p, localRemoval.current)));
+    const lost = [...open].filter((p): p is string => !!p && !there.has(p) && !(p === goneRef.current?.path && !goneRef.current.unanswered) && ![...localRemovals.current].some((r) => within(p, r)));
     return Promise.all(lost.map(async (path) => {
-      const own = renamingHere.current;
-      if (own && within(path, own.from)) return { path, known: true, now: own.to + path.slice(own.from.length), own: true };
+      const own = [...renamingHere.current].find((r) => within(path, r.from));
+      if (own) return { path, known: true, now: own.to + path.slice(own.from.length), own: true };
       // The new list is shown all the same: a file it lacks takes no more text.
       return whereIs(id, branch, path, shownDoc(`${id}::${branch}::${path}`)?.ydoc)
         .then((w): Went => ({ path, ...w }), (): Went => ({ path, known: false, now: null, unanswered: true }));
@@ -1186,17 +1189,26 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     else return;
     toast(`Connected your ${remoteDescriptor(r.provider).label} account`, 'ok');
   };
-  const applyDeepLink = (p: ProjectDetail, f: TreeEntry[]) => {
+  /** What became of a linked file that is not listed; null when it is, or nobody knows. */
+  const whereLinked = async (f: TreeEntry[]): Promise<Whereabouts | null> => {
+    const norm = normalizeDeepLinkPath(deepLinkRef.current?.file ?? '');
+    if (!norm || f.some((e) => e.type === 'file' && e.path === norm)) return null;
+    return whereIs(id, branch, norm).then((w) => (w.known ? w : null), () => null);
+  };
+  const applyDeepLink = (p: ProjectDetail, f: TreeEntry[], went: Whereabouts | null) => {
     const dl = deepLinkRef.current;
     if (!dl) return;
     deepLinkRef.current = null;
     const norm = normalizeDeepLinkPath(dl.file);
-    const match = resolveDeepLinkFile(f, norm);
+    // a deleted file is not another one whose path ends the same
+    const deleted = went !== null && went.now === null;
+    const match = deleted ? null : resolveDeepLinkFile(f, norm, went?.now);
     const target = match && 'path' in match ? match.path : null;
     if (norm && !target) {
       toast(match && 'ambiguous' in match
         ? `"${norm}" matches ${match.ambiguous.length} files (${match.ambiguous.join(', ')}) — pick one in the file tree`
-        : `"${norm}" is not in this project`, 'error');
+        : deleted ? (isMine(went) ? `${norm} was deleted` : goneSentence(norm, branch, went).replace(/\.$/, ''))
+          : `"${norm}" is not in this project`, 'error');
     }
     const open = target ?? (dl.line != null ? p.rootFile : null);
     if (open && f.some((e) => e.type === 'file' && e.path === open)) setActiveFile(open);
@@ -1270,6 +1282,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       setListing(false);
       setListError(null);
       const f = await loadFiles(listed);
+      const linkWent = await whereLinked(f);
+      if (over) return;
       const last = lastOpenFile(id, branch);
       const first = (last && f.find((e) => e.type === 'file' && e.path === last)) || f.find((e) => e.path === p.rootFile) || f.find((e) => e.type === 'file' && e.path.endsWith('.tex')) || f.find((e) => isUserFile(e) && !e.binary);
       setActiveFile((cur) => (cur && f.some((e) => e.path === cur) ? cur : first?.path || null));
@@ -1280,7 +1294,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         requestAnimationFrame(() => focus(40));
       }
       if (!first && window.matchMedia(PHONE).matches) setSidebarHidden(false);
-      applyDeepLink(p, f);
+      applyDeepLink(p, f, linkWent);
       applyReopen(p);
       setFilesLoaded(true);
       // One nudge per browser, on the first unlinked project opened: work on
@@ -1712,6 +1726,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     return () => { cancelled = true; };
   }, [id, branch, authEnabled, toast, openAgentReview, recordSeen, firstLook]);
 
+  const reverts = useReverts(id, branch);
+  /** Places of a revert's list opened so far. */
+  const [leftJumps, setLeftJumps] = useState(0);
+
   /** A revert reached the files: the history, the tree and the preview follow. */
   const afterRevert = useCallback(async () => {
     bumpHistory();
@@ -1724,6 +1742,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     }
     await loadFiles();
   }, [compile.result, doCompile, loadFiles, bumpHistory]);
+  // a revert may run for half a minute: what follows it is what holds then
+  const afterRevertRef = useRef(afterRevert);
+  afterRevertRef.current = afterRevert;
 
   const leaveAsGuest = useCallback(async () => {
     const ok = await dialogs.confirm({
@@ -1743,7 +1764,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   }, [id, project?.name]);
 
   const revertAgent = useCallback(async () => {
-    if (!agentReview) return;
+    if (!agentReview || reverts.reverting) return;
     const review = agentReview;
     const confirmed = await dialogs.confirm({
       title: 'Revert the assistant’s changes?',
@@ -1752,36 +1773,42 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       danger: true,
     });
     if (!confirmed) return;
-    const checkpoint = project?.manualCommits
-      ? await askWaitingCommit(dialogs, id, [review.branch], { before: 'reverting the assistant’s edits', confirmLabel: 'Commit and revert' })
-      : undefined;
-    if (checkpoint === null) return;
-    try {
+    const of = { branch: review.branch, author: identity.name, after: (changed: boolean) => { if (changed) void afterRevertRef.current(); else bumpHistory(); } };
+    const job: RevertJob = {
+      ...of,
       // log order is newest-first — exactly what the revert endpoint expects.
-      const res = await api.revertCommits(id, review.branch, review.hashes, 'Revert the assistant’s edits', identity.name, checkpoint);
-      setAgentReview(null);
-      if (!res.ok) { toast('Nothing to revert — these changes were already undone', 'info'); bumpHistory(); return; }
+      hashes: review.hashes,
+      message: 'Revert the assistant’s edits',
+      ask: project?.manualCommits ? () => askWaitingCommit(dialogs, id, [review.branch], { before: 'reverting the assistant’s edits', confirmLabel: 'Commit and revert' }) : undefined,
+      key: 'agent-reverted',
+      testId: 'agent-reverted',
+      say: {
+        did: 'The assistant’s edits are reverted',
+        failed: 'Could not revert the assistant’s edits',
+        done: (r) => `Reverted the assistant’s edits${r.author ? ` as ${r.author}` : ''}${r.left ? `, except in ${places(r.left.length)}` : ''}`,
+        nothing: 'Nothing to revert — these changes were already undone',
+      },
       // The revert is one commit; reverting it brings Claude's edits back.
-      const revertHash = res.hash;
-      toast(`Reverted the assistant’s edits${res.author ? ` as ${res.author}` : ''}`, 'ok', revertHash ? {
+      undo: {
         label: 'Undo',
-        testId: 'agent-revert-undo',
-        onClick: async () => {
-          try {
-            const back = await api.revertCommits(id, review.branch, [revertHash], 'Bring back the assistant’s edits', identity.name);
-            toast(back.ok ? 'The assistant’s edits are back' : 'Nothing to undo — the assistant’s edits are already back', back.ok ? 'ok' : 'info');
-            await afterRevert();
-          } catch (err: any) {
-            toast(/^Could not revert/.test(err.message) ? err.message : `Could not undo the revert: ${err.message}`, 'error');
-          }
-        },
-      } : undefined);
-      await afterRevert();
-    } catch (err: any) {
-      // The server's conflict message already opens with "Could not revert".
-      toast(/^Could not revert/.test(err.message) ? err.message : `Could not revert: ${err.message}`, 'error');
-    }
-  }, [agentReview, id, identity, authEnabled, dialogs, afterRevert, toast, bumpHistory, project?.manualCommits]);
+        job: (hash) => ({
+          ...of,
+          hashes: [hash],
+          message: 'Bring back the assistant’s edits',
+          back: true,
+          key: 'agent-revert',
+          testId: 'agent-revert-undo',
+          say: {
+            did: 'The assistant’s edits are back',
+            failed: 'Could not undo the revert',
+            done: () => 'The assistant’s edits are back',
+            nothing: 'Nothing to undo — the assistant’s edits are already back',
+          },
+        }),
+      },
+    };
+    if (await reverts.run(job)) setAgentReview((r) => (r === review ? null : r));
+  }, [agentReview, id, identity, authEnabled, dialogs, bumpHistory, project?.manualCommits, reverts.reverting, reverts.run]);
 
   /** Claude's commits on this branch whatever the review mark says: the way
    *  back to a session whose prompt is long gone. */
@@ -1963,6 +1990,13 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     const target = projectFileFor(files, file) || otherDoc || project.rootFile;
     if (activeFile !== target) setActiveFile(target);
     requestAnimationFrame(() => setTimeout(() => codeRef.current?.gotoLine(line), 60));
+  };
+
+  const goToLeft = (p: LeftPlace) => {
+    if (phone) setSidebarHidden(true);
+    revealRef.current('editor');
+    if (isWholeFile(p)) openFile(p.file);
+    else jumpToLine((text) => findLeft(text, p), p.file);
   };
 
   /**
@@ -2636,10 +2670,16 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (first) toast(`${movedSentence(first.from, first.to, first.w, isMine(first.w))}${told.length > 1 ? `, and ${told.length - 1} more open ${told.length === 2 ? 'file' : 'files'}` : ''}`, 'info', { key: 'file-moved' });
     // The main document moves with its file or folder, and is another one after a deletion.
     if (went.length && mainRef.current && !f.some((e) => e.path === mainRef.current)) void loadProject();
+    const goneText = (w: Went) => {
+      const nearby = [...removedNearby.current].some(([p, at]) => Date.now() - at < 30_000 && within(w.path, p));
+      return goneSentence(w.path, branch, w, nearby || isMine(w));
+    };
+    // Their tabs close; the open file's text stays, with a line of its own.
+    const closed = went.filter((w) => w.now === null && w.path !== open && openTabsRef.current.includes(w.path));
+    if (closed.length) toast(`${goneText(closed[0]).replace(/\.$/, '')}${closed.length > 1 ? `, and ${closed.length - 1} more open ${closed.length === 2 ? 'file is' : 'files are'} gone` : ''}`, 'info', { key: 'tabs-closed' });
     const lost = went.find((w) => w.path === open && w.now === null);
     if (!lost || !open) return;
-    const nearby = [...removedNearby.current].some(([p, at]) => Date.now() - at < 30_000 && within(open, p));
-    const text = goneSentence(open, branch, lost, nearby || isMine(lost));
+    const text = goneText(lost);
     const doc = shownDoc(`${id}::${branch}::${open}`);
     if (doc) {
       doc.pause();
@@ -2921,7 +2961,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     });
     if (again) accepts.ask(again, 'accepting');
     try {
-      const { undo } = tracked === 'keep' ? await api.resolveComment(id, c.id, true).then(() => ({ undo: tracked })) : await api.acceptSuggestion(id, c.id, branch, tracked === 'undo');
+      const { undo } = tracked === 'keep' ? await api.resolveComment(id, c.id, true).then(() => ({ undo: tracked })) : await api.acceptSuggestion(id, c.id, branch, c.suggestion, tracked === 'undo');
       const pressed = accepts.accepted(step, undo ?? null, !!again);
       if (pressed === 'turn') void takeBack(step);
       // The change comes back from the server like someone else's edit, but it is this person's.
@@ -2974,11 +3014,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       const { id: cid, action } = (e as CustomEvent<{ id: string; action: SuggestionAction }>).detail;
       const c = comments.find((x) => x.id === cid);
       if (!c || !(action === 'resolve' ? canDismiss : canAccept)) return;
-      if (action === 'accept' || action === 'undo') void settleSuggestion(c, action === 'undo' ? 'undo' : undefined);
-      else if (replyDraft({ projectId: id, person: user?.id ?? '', id: c.id })?.text.trim()) {
+      if (replyDraft({ projectId: id, person: user?.id ?? '', id: c.id })?.text.trim()) {
         openCommentInReview(c.id);
-        toast(action === 'keep' ? 'Your reply to this change is not sent. Send it or clear the box, then keep the change.' : 'Your reply to this suggestion is not sent. Send it or clear the box, then dismiss the suggestion.', 'info');
-      } else void (action === 'keep' ? settleSuggestion(c, 'keep') : resolveComment(c, true));
+        toast(`Your reply to this ${c.tracked ? 'change' : 'suggestion'} is not sent. Send it or clear the box, then ${action === 'resolve' ? 'dismiss' : action} the ${c.tracked ? 'change' : 'suggestion'}.`, 'info');
+      } else if (action === 'resolve') void resolveComment(c, true);
+      else void settleSuggestion(c, action === 'accept' ? undefined : action);
     };
     window.addEventListener('aldine:suggestion', onAction);
     return () => window.removeEventListener('aldine:suggestion', onAction);
@@ -3433,7 +3473,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           // no question when the toast's Undo can take it back
           const rootBefore = project?.rootFile;
           // this window's own deletion: the listing that follows is no news from someone else
-          localRemoval.current = activeFile;
+          localRemovals.current.add(activeFile);
           let res: Awaited<ReturnType<typeof api.deleteFile>> | null;
           try {
             res = await deleteWithUndo(activeFile, false);
@@ -3444,7 +3484,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           } catch (err: any) {
             toast(`Could not delete ${activeFile}: ${err.message}`, 'error');
           } finally {
-            setTimeout(() => { if (localRemoval.current === activeFile) localRemoval.current = null; }, 0);
+            setTimeout(() => { localRemovals.current.delete(activeFile); }, 0);
           }
         },
       });
@@ -4268,7 +4308,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   noteIgnored(ignored);
                 }}
                 onDelete={async (path) => {
-                  localRemoval.current = path;
+                  localRemovals.current.add(path);
                   const rootBefore = project.rootFile;
                   try {
                     const res = await deleteWithUndo(path, files.some((f) => f.type === 'dir' && f.path === path) || files.some((f) => within(f.path, path) && f.path !== path));
@@ -4281,11 +4321,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   } catch (err: any) {
                     toast(`Could not delete ${path}: ${err.message}`, 'error');
                   } finally {
-                    setTimeout(() => { if (localRemoval.current === path) localRemoval.current = null; }, 0);
+                    setTimeout(() => { localRemovals.current.delete(path); }, 0);
                   }
                 }}
                 onRename={async (from, to) => {
-                  renamingHere.current = { from, to };
+                  const own = { from, to };
+                  renamingHere.current.add(own);
                   try {
                     const { ignored } = await api.renameFile(id, branch, from, to, identity.name);
                     noteIgnored(ignored);
@@ -4299,7 +4340,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   } catch (err: any) {
                     return /already exists/i.test(err?.message) ? `"${to}" already exists` : `Could not rename: ${err.message}`;
                   } finally {
-                    renamingHere.current = null;
+                    renamingHere.current.delete(own);
                   }
                 }}
                 onSetRoot={canSync && !locked ? setRootFile : undefined}
@@ -4318,7 +4359,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 )}
               />
             </div>
-            <div className="sidebar__panel" style={{ display: tab === 'history' ? 'block' : 'none' }}><HistoryPanel projectId={id} branch={branch} version={historyVersion} live={agentPresent} manual={!!project?.manualCommits} focusRequest={commitFocusRequest} onFocusHandled={() => setCommitFocusRequest(0)} readOnly={locked} onReverted={() => onDocChanged(true)} hidden={tab !== 'history'} /></div>
+            <div className="sidebar__panel" style={{ display: tab === 'history' ? 'block' : 'none' }}><HistoryPanel projectId={id} branch={branch} version={historyVersion} live={agentPresent} manual={!!project?.manualCommits} focusRequest={commitFocusRequest} onFocusHandled={() => setCommitFocusRequest(0)} readOnly={locked} onRevert={reverts.run} reverting={reverts.reverting} jumps={leftJumps} onReverted={() => onDocChanged(true)} hidden={tab !== 'history'} /></div>
             <div className="sidebar__panel" style={{ display: tab === 'review' ? 'block' : 'none' }}>
               <ReviewPanel
                 projectId={id}
@@ -4333,8 +4374,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 onResolve={(c, resolved) => (c.tracked && resolved ? settleSuggestion(c, 'keep') : resolveComment(c, resolved))}
                 onDelete={deleteComment}
                 onReply={replyToComment}
-                onAccept={(c) => void settleSuggestion(c)}
-                onUndo={(c) => void settleSuggestion(c, 'undo')}
+                onAccept={async (c) => { await settleSuggestion(c); }}
+                onUndo={async (c) => { await settleSuggestion(c, 'undo'); }}
                 onAttach={attachComment}
                 canDelete={(c) => !authEnabled || (!!project.isMember && !viewOnly) || (!!c.authorId && c.authorId === (user?.id ?? (asGuest ? guest?.id : undefined)))}
                 canAccept={!locked}
@@ -4445,9 +4486,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             {activeFile && !previewing && paneMode === 'visual' && editorWide && <FormatToolbar target={codeRef} state={formatState} outlineShown={outlineShown} />}
             {unsent.stuck && <button type="button" className="sync-status sync-status--offline sync-status--ask" onClick={() => { unsent.ask(); void onAccessDenied(); }} data-testid="unsent-edits"><span className="dot dot--warn" aria-hidden="true" />Edits not saved…</button>}
             {activeFile && !previewing && !deletedOpen && sync?.key === paneKey && (unstored || !(unsent.stuck && sync.state.connected))
-              ? <SyncStatus state={{ ...sync.state, unsynced: sync.state.unsynced || hasUnsentDocs(), unstored, atRisk: atRisk || sync.state.atRisk }} readOnly={locked || notUtf8} onExplain={explainUnstored} />
-              : unstored ? <SyncStatus state={UNSTORED} onExplain={explainUnstored} />
-                : atRisk && !unsent.stuck && !deletedOpen && <SyncStatus state={{ ...UNSTORED, unstored: false, atRisk, online: navigator.onLine }} />}
+              ? <SyncStatus state={{ ...sync.state, unsynced: sync.state.unsynced || hasUnsentDocs(), unstored, atRisk: atRisk || sync.state.atRisk }} readOnly={locked || notUtf8} onExplain={explainUnsaved} />
+              : unstored ? <SyncStatus state={UNSTORED} onExplain={explainUnsaved} />
+                : atRisk && !unsent.stuck && !deletedOpen && <SyncStatus state={{ ...UNSTORED, unstored: false, atRisk, online: navigator.onLine }} onExplain={explainUnsaved} />}
             {activeFile && !previewing && shown === 'editor' && typesetShort}
             {activeFile && !previewing && (
               <button
@@ -4828,7 +4869,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               );
             })()}
             {live && <LiveStatus client={live} />}
-            {unstored && shown === 'pdf' && <SyncStatus state={UNSTORED} onExplain={explainUnstored} testId="sync-status-pdf" />}
+            {unstored && shown === 'pdf' && <SyncStatus state={UNSTORED} onExplain={explainUnsaved} testId="sync-status-pdf" />}
             <span className="toolbar__spacer" />
             {/* the two directions of SyncTeX, one pair */}
             <div className="pdf-head__group pdf-head__sync">
@@ -4978,7 +5019,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             onShowLog={() => setShowLog(true)}
             onFit={onPdfFit}
             stale={pdfStale || !!compile.outdated}
-            staleNote={pdfNote({ stale: pdfStale, errors: pdfErrorsRef.current, outdated: compile.outdated, compiling: compile.status === 'compiling', auto, keys: keys.typeset, guest: asGuest, failed: !!compile.requestError })}
+            staleNote={pdfNote({ stale: pdfStale, errors: pdfErrorsRef.current, outdated: compile.outdated, compiling: compile.status === 'compiling', auto, keys: keys.typeset, phone, guest: asGuest, failed: !!compile.requestError })}
             staleAction={compile.requestError && compile.status !== 'compiling' ? retry : undefined}
             notice={compile.requestError
               ? { title: 'Could not typeset', text: compile.requestError, action: retry }
@@ -5143,13 +5184,25 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             <div className="modal__row">
               <button className="btn" onClick={() => setAgentReview(null)}>Close</button>
               {!locked && (
-                <button className="btn" onClick={revertAgent} data-testid="agent-revert" data-tip="Creates a new commit that undoes these changes — history is kept">
-                  Revert these changes
+                <button className="btn" onClick={revertAgent} aria-disabled={!!reverts.reverting} data-testid="agent-revert" data-tip="Creates a new commit that undoes these changes — history is kept">
+                  {reverts.reverting ?? 'Revert these changes'}
                 </button>
               )}
             </div>
           </div>
         </Modal>
+      )}
+
+      {reverts.left && (
+        <RevertLeftDialog
+          left={reverts.left}
+          action={reverts.action ? { label: reverts.action.label, run: () => { void reverts.run(reverts.action!.job); } } : undefined}
+          busy={reverts.reverting}
+          onClose={reverts.close}
+          // on a phone the text may be behind another view
+          fallbackFocus={() => [...document.querySelectorAll<HTMLElement>('.cm-content, [data-testid="phone-files"], [data-testid="toolbar-more"]')].find((el) => el.getClientRects().length > 0) ?? null}
+          onJump={(p) => { reverts.close(); setAgentReview(null); setLeftJumps((n) => n + 1); goToLeft(p); }}
+        />
       )}
 
       {settingsOpen && (

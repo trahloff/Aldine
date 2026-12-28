@@ -11,6 +11,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { check, eq } from './assert.mjs';
+import { checkLinear } from './growth.mjs';
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-results-lint-')));
 process.env.AUTH_ENABLED = '1';
@@ -23,7 +24,7 @@ const { initDb } = await import('../src/db/index.ts');
 await initDb();
 const auth = await import('../src/auth.ts');
 const gitops = await import('../src/gitops.ts');
-const { scanTex, outputPaths, resultsRows, lintResultsText, graphicFile, resultsWarnings, lintWarnings, sha256Of, valuesFileOf, GRAPHICS_MAX } = await import('../src/results-lint.ts');
+const { scanTex, outputPaths, resultsRows, lintResultsText, graphicFile, resultsWarnings, lintWarnings, sha256Of, valuesFileOf, GRAPHICS_MAX, ROWS_MAX } = await import('../src/results-lint.ts');
 const store = await import('../src/store.ts');
 const { createMcpServer, MEMORY_INSTRUCTIONS } = await import('../src/mcp/server.ts');
 const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
@@ -54,15 +55,10 @@ eq(scanTex('\\resultsfile{v.tex}').valuesFile, 'v.tex', '\\resultsfile');
 eq(scan.graphicspath, ['figures/', 'img/'], '\\graphicspath folders');
 
 // linear whatever the input looks like
-for (const text of [
-  '\\result{'.repeat(50_000), '\\resultdef{a}{'.repeat(30_000), `\\includegraphics[${'{'.repeat(200_000)}`,
-  `\\begin{${'x'.repeat(200_000)}`, '%'.repeat(200_000), `\\verb|${'a'.repeat(200_000)}`, `${'\\\\'.repeat(100_000)}`,
-]) {
-  const t0 = performance.now();
-  scanTex(text);
-  const ms = performance.now() - t0;
-  check(ms < 150, `a hostile ${text.length}-character file scans in under 150 ms (took ${ms.toFixed(1)} ms)`);
-}
+for (const [n, hostile] of [
+  [50_000, (k) => '\\result{'.repeat(k)], [30_000, (k) => '\\resultdef{a}{'.repeat(k)], [200_000, (k) => `\\includegraphics[${'{'.repeat(k)}`],
+  [200_000, (k) => `\\begin{${'x'.repeat(k)}`], [200_000, (k) => '%'.repeat(k)], [200_000, (k) => `\\verb|${'a'.repeat(k)}`], [100_000, (k) => '\\\\'.repeat(k)],
+]) checkLinear((k) => { const text = hostile(k); return () => scanTex(text); }, n, `the scan of ${JSON.stringify(hostile(1))}, ${n} times over`);
 
 // ---- RESULTS.md ----
 eq(outputPaths('Figure 1 (`figures/fig1.pdf`)'), ['figures/fig1.pdf'], 'backticks name the file');
@@ -107,16 +103,17 @@ eq(w, [], 'paths from the root file\'s folder, for the figure and the output');
 w = lintResultsText({ tex: new Map(), results: '| Output | Output SHA-256 |\n|---|---|\n| `a.pdf` | abc |\n', rootFile: '', files: new Set(['a.pdf']) });
 eq(w.map((x) => x.message), ['This Output SHA-256 is not a checksum: write the 64 characters `shasum -a 256 <file>` prints'], 'a checksum cell that is no checksum');
 
-// many figures against many rows stays fast (lookups, not pairs)
+// many figures against many rows: lookups, not pairs. Up to the caps, past which the work would stop growing anyway.
 {
-  const g = []; for (let i = 0; i < 20_000; i++) g.push(`\\includegraphics{f${i}}`);
-  const rows = ['| Output | Made by |', '|---|---|']; for (let i = 0; i < 20_000; i++) rows.push(`| \`x${i}.png\` | s |`);
-  const many = new Set(); for (let i = 0; i < 20_000; i++) many.add(`d/x${i}.png`);
-  const t0 = performance.now();
-  const r = lintResultsText({ tex: new Map([['main.tex', g.join('\n')]]), results: rows.join('\n'), rootFile: 'main.tex', files: many });
-  const ms = performance.now() - t0;
-  check(ms < 200, `20k figures against 5k rows lint in under 200 ms (took ${ms.toFixed(1)} ms)`);
-  eq(r.filter((x) => x.message.startsWith('Figure')).length, GRAPHICS_MAX, 'figures past the cap are not checked');
+  const lint = (figures, rows) => {
+    const range = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+    const tex = new Map([['main.tex', range(figures, (i) => `\\includegraphics{f${i}}`).join('\n')]]);
+    const results = ['| Output | Made by |', '|---|---|', ...range(rows, (i) => `| \`x${i}.png\` | s |`)].join('\n');
+    const many = new Set(range(rows, (i) => `d/x${i}.png`));
+    return () => lintResultsText({ tex, results, rootFile: 'main.tex', files: many });
+  };
+  checkLinear((n) => lint(n, n), Math.min(GRAPHICS_MAX, ROWS_MAX), 'figures against rows');
+  eq(lint(20_000, 20_000)().filter((x) => x.message.startsWith('Figure')).length, GRAPHICS_MAX, 'figures past the cap are not checked');
 }
 
 // ---- hashing is cached by size, mtime, ctime and inode, within a byte budget ----

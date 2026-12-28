@@ -5,6 +5,7 @@
  */
 import fs from 'node:fs';
 import { check, eq } from './assert.mjs';
+import { checkLinear } from './growth.mjs';
 
 const { latexWordCount, documentFiles } = await import('../src/wordcount.ts');
 
@@ -37,10 +38,7 @@ for (const [text, words, why] of [
   ['One \\begin{tikzpicture} two \\tikz{three', 3, 'one that is not closed hides nothing after it'],
 ]) eq(latexWordCount(text), words, `not words: ${why}`);
 for (const part of ['\\begin{tikzpicture}', '\\tikz{', '\\tikz[', '\\tikz ', '\\label[', '\\label{', '\\cite', '\\verb|', '\\begin{verbatim}', '\\tikz \\draw ', '\\crefrange{a}']) {
-  const t0 = performance.now();
-  latexWordCount(part.repeat(20_000));
-  const ms = performance.now() - t0;
-  check(ms < 2000, `${part} many times over is counted in ${Math.round(ms)} ms`);
+  checkLinear((n) => { const text = part.repeat(n); return () => latexWordCount(text); }, 20_000, `${part} many times over`);
 }
 
 const nested = {

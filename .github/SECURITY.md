@@ -91,9 +91,10 @@ you in the fix's release notes unless you prefer otherwise.
 - Single-sign-on accounts have no password and cannot be given one, so a
   person the IdP or directory disables (or an allowed-groups setting stops admitting) cannot
   sign in again. Existing sessions end at their expiry (30 days after their
-  last use, 90 days after the sign-in at most) unless an administrator
-  disables the account on `/admin` or an operator removes them; docs/OIDC.md
-  shows how.
+  last use, 90 days after the sign-in at most, or less with
+  `ALDINE_SESSION_IDLE_DAYS` and `ALDINE_SESSION_MAX_DAYS`) unless an
+  administrator ends them or disables the account on `/admin`. Access tokens
+  end with a missing sign-in only where `ALDINE_TOKENS_NEED_SIGNIN_DAYS` is set.
 - An administrator (`ALDINE_ADMIN_EMAILS`) can disable or delete an account
   on `/admin`. A disabled account is refused on every path: its sessions end
   at once, password and single sign-on are refused, its access tokens,

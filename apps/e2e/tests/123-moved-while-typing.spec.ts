@@ -445,3 +445,85 @@ test('a double-click in a PDF from before a rename opens the renamed file, and f
     await opened(page, 'main.tex');
   } finally { await cleanup(request, id); }
 });
+
+test('a link with a name the file had before opens it under its new one, at the line', async ({ page, request }) => {
+  const id = await createProject(request, 'Old Link');
+  try {
+    await put(request, id, 'sections/methods.tex', SECTION);
+    // the trap: another file whose path ends the same
+    await put(request, id, 'methods.tex', 'Wrong file.\n');
+    await rename(request, id, 'sections/methods.tex', 'sections/approach.tex');
+    await rename(request, id, 'sections', 'parts');
+    await page.goto(`/p/${id}?file=sections/methods.tex&line=${SECTION.split('\n').indexOf('HERE') + 1}`);
+    await opened(page, 'parts/approach.tex');
+    await expect(page.locator('.cm-line', { hasText: /^HERE$/ })).toBeVisible();
+    await expect(page.locator('.toast', { hasText: 'is not in this project' })).toHaveCount(0);
+    await remove(request, id, 'parts/approach.tex');
+    await page.goto(`/p/${id}?file=parts/approach.tex`);
+    await expect(page.locator('.toast', { hasText: 'Dovran deleted parts/approach.tex' })).toBeVisible();
+    // the name was given to another file, and that one deleted: the link is not to the first
+    await put(request, id, 'a.tex', 'First.\n');
+    await rename(request, id, 'a.tex', 'b.tex');
+    await put(request, id, 'a.tex', 'Second.\n');
+    await remove(request, id, 'a.tex');
+    // deleted, and a file whose path ends the same
+    await put(request, id, 'sections/m.tex', 'Deep.\n');
+    await put(request, id, 'm.tex', 'Wrong file.\n');
+    await remove(request, id, 'sections/m.tex');
+    for (const gone of ['a.tex', 'sections/m.tex']) {
+      await page.goto(`/p/${id}?file=${gone}&line=1`);
+      await expect(page.locator('.toast', { hasText: `Dovran deleted ${gone}` })).toBeVisible();
+      await expect(editor(page)).not.toHaveAttribute('aria-label', /Text of (b|m)\.tex/);
+    }
+  } finally { await cleanup(request, id); }
+});
+
+test('files deleted while they are open in background tabs: their tabs close, and a message says who did it', async ({ page, request }) => {
+  const id = await createProject(request, 'Background Tab');
+  try {
+    await put(request, id, 'sections/a.tex', 'One.\n');
+    await put(request, id, 'sections/b.tex', 'Two.\n');
+    await put(request, id, 'c.tex', 'Three.\n');
+    await openProject(page, id);
+    await page.getByTestId('dir-sections').click();
+    for (const [file, path] of [['a.tex', 'sections/a.tex'], ['b.tex', 'sections/b.tex'], ['c.tex', 'c.tex'], ['main.tex', 'main.tex']]) {
+      await page.getByTestId('file-tree').getByText(file, { exact: true }).click();
+      await opened(page, path);
+    }
+    await remove(request, id, 'c.tex');
+    await expect(page.locator('.toast', { hasText: 'Dovran deleted c.tex' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /c\.tex/ })).toHaveCount(0);
+    await remove(request, id, 'sections');
+    await expect(page.locator('.toast', { hasText: /Dovran deleted sections\/[ab]\.tex, and 1 more open file is gone/ })).toBeVisible();
+    await opened(page, 'main.tex');
+    await expect(page.getByTestId('deleted-file-banner')).toHaveCount(0);
+  } finally { await cleanup(request, id); }
+});
+
+test('two files deleted here one right after the other are nobody else’s doing, however slow the server', async ({ page, request }) => {
+  const id = await createProject(request, 'Two Deletions');
+  try {
+    for (const f of ['a.tex', 'b.tex']) await put(request, id, f, `${f}\n`);
+    await openProject(page, id);
+    for (const f of ['a.tex', 'b.tex', 'main.tex']) {
+      await page.getByTestId(`file-${f}`).click();
+      await opened(page, f);
+    }
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      Object.assign(window, { seen });
+      new MutationObserver(() => { for (const t of document.querySelectorAll('.toast')) seen.push(t.textContent ?? ''); }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+    await page.route(/\/api\//, async (route) => { const res = await route.fetch(); await new Promise((r) => { setTimeout(r, 400); }); await route.fulfill({ response: res }).catch(() => {}); });
+    for (const f of ['a.tex', 'b.tex']) {
+      await page.getByTestId(`file-${f}`).click({ button: 'right' });
+      await page.getByTestId('file-menu-delete').click();
+      if (f === 'a.tex') await page.waitForTimeout(200);
+    }
+    await expect(page.getByTestId('file-a.tex')).toHaveCount(0);
+    await expect(page.getByTestId('file-b.tex')).toHaveCount(0);
+    await expect(page.locator('.toast', { hasText: 'Deleted b.tex' })).toBeVisible();
+    await page.waitForTimeout(1500);
+    expect((await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).filter((t) => t.includes('another window'))).toEqual([]);
+  } finally { await cleanup(request, id); }
+});

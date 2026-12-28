@@ -1,11 +1,12 @@
-import { describe, it, expect } from 'vitest';
-import { Annotation, EditorSelection, EditorState } from '@codemirror/state';
-import type { Extension, Transaction } from '@codemirror/state';
+import { describe, it, expect, vi } from 'vitest';
+import { Annotation, EditorSelection, EditorState, Transaction } from '@codemirror/state';
+import type { Extension, TransactionSpec } from '@codemirror/state';
 import { deleteGroupBackward, deleteGroupForward } from '@codemirror/commands';
 import { EditorView } from '@codemirror/view';
 import { ySyncFacet, type YSyncConfig } from 'y-codemirror.next';
 import { latex } from 'codemirror-lang-latex';
 import { atomicField } from '../atomicField';
+import { catchUp } from '../catchUp';
 import { composeSnapshot, structGuard, structInvariant, structProtect, structWhole } from '../guard';
 import { halfGuard } from '../halves';
 import { revealField } from '../reveal';
@@ -73,23 +74,46 @@ describe('every other edit is as it was', () => {
     }
   });
 
-  it('words and lines deleted from a caret, beside a style, a heading and a list', () => {
+  describe('words and lines deleted from a caret, beside a style, a heading and a list', () => {
     const doc = '\\documentclass{article}\n\\begin{document}\n\\section{Two words}\nsee \\textbf{one two} and \\emph{it} or \\url{http://a.b} here.\n\\begin{itemize}\n  \\item Aaa.\n\\end{itemize}\nTail.\n\\end{document}\n';
-    const run = (filters: Extension, at: number, command: (v: EditorView) => boolean) => {
-      let s = openDoc(doc, filters, [at, at]);
-      const seen: string[] = [];
-      for (let i = 0; i < 5; i++) {
-        const view = Object.create(EditorView.prototype, { state: { value: s }, dispatch: { value: (tr: Transaction) => { s = tr.state; } } }) as EditorView;
-        command(view);
-        seen.push(s.doc.toString());
-      }
-      return seen;
+    /** The text after each of five presses. The parser reads the clock `reads` times in the first one before its time is up. */
+    const press = (filters: Extension, at: number, command: (v: EditorView) => boolean, reads = Infinity) => {
+      let now = 0;
+      let left = Infinity;
+      const clock = vi.spyOn(Date, 'now').mockImplementation(() => (left-- > 0 ? now : (now += 1000)));
+      try {
+        let s = openDoc(doc, filters, [at, at]);
+        const seen: string[] = [];
+        for (let i = 0; i < 5; i++) {
+          const view = Object.create(EditorView.prototype, {
+            state: { get: () => s },
+            viewport: { get: () => ({ from: 0, to: s.doc.length }) },
+            dispatch: { value: (tr: Transaction | TransactionSpec) => { s = (tr instanceof Transaction ? tr : s.update(tr)).state; } },
+          }) as EditorView;
+          catchUp(view);
+          left = i === 0 ? reads : Infinity;
+          command(view);
+          left = Infinity;
+          seen.push(s.doc.toString());
+        }
+        return seen;
+      } finally { clock.mockRestore(); }
     };
-    for (const command of [deleteGroupBackward, deleteGroupForward]) {
-      for (let at = doc.indexOf('\\section'); at < doc.indexOf('Tail.'); at++) expect(run(halfGuard, at, command), `at ${at}`).toEqual(run([], at, command));
-    }
-    // some 2,000 edits: seconds on a busy machine
-  }, 60_000);
+    const everywhere = (compare: (at: number, command: (v: EditorView) => boolean) => void) => {
+      for (const command of [deleteGroupBackward, deleteGroupForward]) for (let at = doc.indexOf('\\section'); at < doc.indexOf('Tail.'); at++) compare(at, command);
+    };
+
+    it('are what they are without the guard', () => {
+      everywhere((at, command) => expect(press(halfGuard, at, command), `at ${at}`).toEqual(press([], at, command)));
+    }, 60_000);
+
+    it('are the same when the parser had no time to finish after the first', () => {
+      everywhere((at, command) => {
+        const whole = press(halfGuard, at, command);
+        for (const reads of [1, 3, 10]) expect(press(halfGuard, at, command, reads), `at ${at}, ${reads}`).toEqual(whole);
+      });
+    }, 60_000);
+  });
 
   it('an edit that repairs a list without its partner', () => {
     const [begin, end] = ['\\begin{itemize}\n', '\\end{itemize}\n'];

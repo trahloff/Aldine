@@ -12,7 +12,7 @@ import { DEFAULT_LDAP_LABEL, ldapNamesAdmins } from './ldap.js';
 import { samlNamesAdmins } from './saml.js';
 import { discardCodesForUser, whileRevoking } from './oauth/codes.js';
 import { subkey } from './output-signing.js';
-import { SESSION_DAYS, firstExpiry, renewIfDue } from './sessions.js';
+import { firstExpiry, renewIfDue, sessionLimits, sessionOver, tokensNeedSignInMs } from './sessions.js';
 import { avatarVersion, removeAvatar } from './avatars.js';
 import { forgetNames, rememberName } from './earliernames.js';
 import { removeAllPersonalRepos } from './templaterepos.js';
@@ -808,7 +808,7 @@ export const RECENT_SIGN_IN_MS = 10 * 60 * 1000;
  *  which renewals keep. */
 export async function sessionIsRecent(sid: string | undefined, now = Date.now()): Promise<boolean> {
   const s = sid ? await db().getSession(sid) : null;
-  return !!s && s.exp > now && now - s.createdAt <= RECENT_SIGN_IN_MS;
+  return !!s && !sessionOver(s, now) && now - s.createdAt <= RECENT_SIGN_IN_MS;
 }
 
 /** A refused connect that the password, typed again, would allow. */
@@ -1015,7 +1015,29 @@ export async function createSession(userId: string, issuedAt = Date.now(), idTok
     await db().deleteSession(sid);
     throw new Error('Incorrect email or password');
   }
+  if (tokensNeedSignInMs()) await noteSignIn(userId, issuedAt);
   return sid;
+}
+
+// ---------- the last sign-in, for ALDINE_TOKENS_NEED_SIGNIN_DAYS ----------
+// Kept only while the setting is on, beside the account's connections, whose
+// rows go with it. lastSeenAt will not do: a token's own requests move it.
+const SIGN_IN_ROW = 'last-sign-in';
+const noteSignIn = (userId: string, at: number) => db().setConnection(userId, SIGN_IN_ROW, { at: new Date(at).toISOString() });
+export async function lastSignIn(userId: string): Promise<string | null> {
+  const at = (await db().getConnection(userId, SIGN_IN_ROW))?.at;
+  return typeof at === 'string' ? at : null;
+}
+
+/** The account's access tokens and assistants wait for its person to sign in
+ *  again. An account without a date, from before the setting was on, gets
+ *  today's: nobody's scripts stop the moment it is switched on. */
+export async function awaitsSignIn(userId: string, now = Date.now()): Promise<boolean> {
+  const limit = tokensNeedSignInMs();
+  if (!limit) return false;
+  const at = Date.parse((await lastSignIn(userId)) ?? '');
+  if (Number.isNaN(at)) { await noteSignIn(userId, now); return false; }
+  return now - at > limit;
 }
 
 /** Ends the session; returns its OpenID Connect ID token, if it had one, for the IdP sign-out. */
@@ -1062,7 +1084,7 @@ async function signedIn(sid: string | undefined, renew: boolean): Promise<{ user
   if (!sid) return null;
   const now = Date.now();
   const s = await db().getSession(sid);
-  if (!s || s.exp < now) return null;
+  if (!s || sessionOver(s, now)) return null;
   const user = await db().getUser(s.userId);
   if (!user || user.disabledAt) return null;
   return { user: await pubFull(user), renewedExp: renew ? await renewIfDue(db(), sid, s, now) : null };
@@ -1088,6 +1110,19 @@ export async function disableAccount(userId: string, revokeAgents: boolean): Pro
   await revokeUser(userId);
   discardCodesForUser(userId);
   if (revokeAgents) await revokeAgentAccess(userId);
+}
+
+/**
+ * End every session of an account, and with `agents` its access tokens and
+ * assistants, without locking it: the person signs in again. Collab sockets
+ * are the caller's to close.
+ */
+export async function signOutEverywhere(userId: string, agents: boolean): Promise<void> {
+  await revokeUser(userId);
+  if (agents) {
+    discardCodesForUser(userId);
+    await revokeAgentAccess(userId);
+  }
 }
 
 /**
@@ -1221,7 +1256,7 @@ export async function userFromToken(authorizationHeader: string | undefined): Pr
   if (rec.revokedAt) return null;
   if (rec.expiresAt && Date.parse(rec.expiresAt) <= Date.now()) return null;
   const user = await db().getUser(rec.userId);
-  if (!user || user.disabledAt) return null;
+  if (!user || user.disabledAt || await awaitsSignIn(user.id)) return null;
   if (!rec.lastUsedAt || Date.now() - Date.parse(rec.lastUsedAt) >= LAST_USED_THROTTLE_MS) {
     // best effort: a bookkeeping write must never fail an authenticated request.
     // touchToken, never updateToken(rec): writing this whole in-memory record
@@ -1253,7 +1288,7 @@ function decodeCookieValue(raw: string): string {
     return raw;
   }
 }
-export function sessionCookie(sid: string, maxAgeSeconds = SESSION_DAYS * 86400): string {
+export function sessionCookie(sid: string, maxAgeSeconds = Math.floor(sessionLimits().idle / 1000)): string {
   return `${COOKIE}=${sid}; HttpOnly; SameSite=Lax; Path=${COOKIE_PATH}; Max-Age=${maxAgeSeconds}${SECURE_COOKIES ? '; Secure' : ''}`;
 }
 export function clearCookie(): string {

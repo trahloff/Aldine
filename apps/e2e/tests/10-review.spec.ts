@@ -1,3 +1,5 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { test, expect } from '../fixtures';
 import { createProject, openProject, cleanup, expectTypesetOk } from './helpers';
 
@@ -515,4 +517,111 @@ test.describe('commented text', () => {
       await cleanup(request, id);
     }
   });
+});
+
+test('Accept with text in the reply box sends the reply first, and leaves the suggestion open when that fails', async ({ page, request }) => {
+  const id = await createProject(request, 'Reply And Accept');
+  try {
+    const text = 'The wells in the north are deep.\n';
+    await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: text } });
+    const from = text.indexOf('north');
+    const c = await (await request.post(`/api/projects/${id}/comments`, {
+      data: { branch: 'main', file: 'main.tex', anchor: { from, to: from + 5, quote: 'north' }, body: 'Other side', suggestion: 'east', author: 'Bea' },
+    })).json();
+    const stored = async () => (await (await request.get(`/api/projects/${id}/comments?branch=main`)).json())[0];
+    await openProject(page, id);
+    await page.getByTestId('tab-review').click();
+    const box = page.getByTestId(`reply-${c.id}`), accept = page.getByTestId(`accept-${c.id}`);
+    await expect(accept).toHaveText('Accept');
+    await box.fill('Right, thank you.');
+    await expect(accept).toHaveText('Reply and accept');
+
+    await page.route('**/reply', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"The server is busy"}' }));
+    await accept.click();
+    await expect(page.locator('.toast', { hasText: 'Could not save the reply' })).toBeVisible();
+    await expect(box).toHaveValue('Right, thank you.');
+    expect((await stored()).resolved).toBeFalsy();
+    await expect(page.locator('.cm-content')).toContainText('north');
+
+    await page.unroute('**/reply');
+    await accept.click();
+    await expect(page.locator('.cm-content')).toContainText('The wells in the east are deep.');
+    await expect(page.getByTestId('review-panel')).toContainText('Resolved (1)');
+    await expect(box).toHaveCount(0);
+    const now = await stored();
+    expect([now.resolved, now.replies.map((r: { body: string }) => r.body)]).toEqual([true, ['Right, thank you.']]);
+  } finally { await cleanup(request, id); }
+});
+
+test('Accept on the card in the text does not leave a begun reply behind', async ({ page, request }) => {
+  const id = await createProject(request, 'Reply And Accept In Text');
+  try {
+    await page.addInitScript(() => localStorage.setItem('aldine.editorMode', 'visual'));
+    const text = 'The wells in the north are deep.\n';
+    await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: text } });
+    const from = text.indexOf('north');
+    const c = await (await request.post(`/api/projects/${id}/comments`, {
+      data: { branch: 'main', file: 'main.tex', anchor: { from, to: from + 5, quote: 'north' }, body: 'Other side', suggestion: 'east', author: 'Bea' },
+    })).json();
+    await openProject(page, id);
+    await page.getByTestId('tab-review').click();
+    await page.getByTestId(`reply-${c.id}`).fill('Not sent');
+    await page.evaluate((cid) => window.dispatchEvent(new CustomEvent('aldine:suggestion', { detail: { id: cid, action: 'accept' } })), c.id);
+    await expect(page.locator('.toast', { hasText: 'Send it or clear the box, then accept the suggestion.' })).toBeVisible();
+    await expect(page.getByTestId(`reply-${c.id}`)).toHaveValue('Not sent');
+    expect(await (await request.get(`/api/projects/${id}/file?branch=main&path=main.tex`)).text()).toBe(text);
+  } finally { await cleanup(request, id); }
+});
+
+test('Reopen shows the card where it is among the open ones', async ({ page, request }) => {
+  const id = await createProject(request, 'Reopen Far Down');
+  try {
+    const text = Array.from({ length: 30 }, (_, i) => `Sentence number ${i + 10} of it.`).join('\n\n');
+    await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: text } });
+    const ids: string[] = [];
+    for (let i = 0; i < 30; i++) {
+      const quote = `number ${i + 10}`, from = text.indexOf(quote);
+      ids.push((await (await request.post(`/api/projects/${id}/comments`, { data: { branch: 'main', file: 'main.tex', anchor: { from, to: from + quote.length, quote }, body: `About ${quote}`, author: 'Bea' } })).json()).id);
+    }
+    await request.post(`/api/projects/${id}/comments/${ids[0]}/resolve`, { data: { resolved: true } });
+    await openProject(page, id);
+    await page.getByTestId('tab-review').click();
+    await expect(page.getByTestId('review-panel')).toContainText('Resolved (1)');
+    const card = page.getByTestId(`comment-${ids[0]}`);
+    await page.getByTestId(`resolve-${ids[0]}`).click(); // the last card of the list
+    await expect(page.getByTestId(`resolve-${ids[0]}`)).toHaveText('Resolve');
+    await expect(card).toBeFocused();
+    await expect(card).toBeInViewport({ ratio: 0.9 });
+  } finally { await cleanup(request, id); }
+});
+
+test('a suggestion rewritten while the reply goes out is not accepted unread', async ({ page, request, baseURL }) => {
+  const id = await createProject(request, 'Rewritten Suggestion');
+  const assistant = new Client({ name: 'aldine-e2e', version: '0.0.0' });
+  try {
+    const text = 'The wells in the north are deep.\n';
+    await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: text } });
+    await assistant.connect(new StreamableHTTPClientTransport(new URL('/mcp', baseURL), { requestInit: { headers: { authorization: `Bearer ${process.env.ALDINE_MCP_TOKEN || 'aldine-e2e-mcp'}` } } }));
+    const call = async (name: string, args: object) => {
+      const res = await assistant.callTool({ name, arguments: { project: id, ...args } });
+      expect(res.isError, JSON.stringify(res.content)).toBeFalsy();
+    };
+    await call('add_comment', { path: 'main.tex', quote: 'in the north', body: 'Other side', suggestion: 'in the east' });
+    const [c] = await (await request.get(`/api/projects/${id}/comments?branch=main`)).json();
+    await openProject(page, id);
+    await page.getByTestId('tab-review').click();
+    await page.getByTestId(`reply-${c.id}`).fill('Fine.');
+    // the assistant rewrites its suggestion while the reply is on its way
+    await page.route('**/reply', async (route) => {
+      await call('edit_comment', { comment_id: c.id, suggestion: 'in the far west' });
+      await route.continue();
+    });
+    await page.getByTestId(`accept-${c.id}`).click();
+    await expect(page.locator('.toast', { hasText: 'The suggestion was rewritten since you saw it' })).toBeVisible();
+    await expect(page.getByTestId(`comment-${c.id}`)).toContainText('far west');
+    await expect(page.getByTestId(`accept-${c.id}`)).toHaveText('Accept');
+    expect(await (await request.get(`/api/projects/${id}/file?branch=main&path=main.tex`)).text()).toBe(text);
+    await page.getByTestId(`accept-${c.id}`).click();
+    await expect(page.locator('.cm-content')).toContainText('The wells in the far west are deep.');
+  } finally { await assistant.close(); await cleanup(request, id); }
 });

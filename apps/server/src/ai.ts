@@ -1,4 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { assertOutside, outsideFetch, outsideOff } from './outside.js';
+
+const AI = 'The AI error fix';
+const fetch = outsideFetch(AI);
 
 /**
  * AI error-fix helper. Bring-your-own key, server-side only (never reaches the
@@ -19,7 +23,7 @@ function provider(): Provider {
 }
 
 export function aiConfigured(): boolean {
-  return provider() !== null;
+  return provider() !== null && !outsideOff();
 }
 
 function model(): string {
@@ -124,6 +128,7 @@ async function diagnoseOpenAICompatible(input: DiagnoseInput, base: string, key:
 }
 
 async function diagnoseAnthropic(input: DiagnoseInput): Promise<AiResult> {
+  assertOutside(AI);
   const client = new Anthropic(); // reads ANTHROPIC_API_KEY and ANTHROPIC_BASE_URL from env
   const resp = await client.messages.create({
     model: model(),

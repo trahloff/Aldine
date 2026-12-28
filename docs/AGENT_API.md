@@ -765,10 +765,22 @@ the stored answer, never from what a comment says.
   that opens the diff of the session's commits and a **Revert these changes**
   button. Revert creates one new commit that undoes them; history is never
   rewritten. With auto-typeset on the preview re-typesets after the revert,
-  with it off the preview is marked stale. When a person's later edit
-  overlaps one of the commits the revert stops with nothing committed and
-  names the commit it stopped on; undo the overlap by hand (History shows
-  both diffs) and revert again. The same prompt reaches you when you were
+  with it off the preview is marked stale. A person's later edits stay.
+  Where git finds one on the same or the next line, plain text is compared
+  word by word, so typing elsewhere in a paragraph does not hold the revert
+  up. Everything else (a table, list or other environment, a formula, a
+  command with its arguments, a comment) goes as a whole, or stays as a whole
+  if someone edited it since. What belongs to a passage that stays stays too:
+  the other end of moved words, a label, macro, reference or file still in
+  use. A sentence, heading or row that was moved, taken out or written again
+  since is not put back a second time; a term used elsewhere holds nothing
+  back. What someone wrote between two of the commits comes back when a later
+  one had changed or deleted it. In doubt a passage stays. A list names each such place, why it stays
+  and opens it. If nothing else is left to take back, nothing is committed. The comparison
+  runs beside the server's other work and ends after 15 seconds; then nothing
+  is changed and the answer says so. The server makes one such comparison at a
+  time, two more wait, and each person has one (without sign-in, each network
+  address): past that the revert is refused with a request to try again. The same prompt reaches you when you were
   not watching at all: open a project whose branch carries Claude commits
   newer than your last visit and the toast says "Claude edited N files while
   you were away" — "in this project" if you had never opened it. The mark is
@@ -783,7 +795,13 @@ the stored answer, never from what a comment says.
   command palette opens the same review for Claude's newest commits on the
   branch, whatever was seen before. Each of Claude's commits is also a row in
   History with the violet dot; its diff has **Undo this change**, which
-  reverts that one commit the same way.
+  reverts that one commit the same way. Over the REST API,
+  `POST /api/projects/:id/revert` answers 409 with the places in `left` and
+  changes nothing when a passage would stay; `partial: true` takes back the
+  rest and returns `left` beside the commit. A place with `missing` is a deleted
+  file that was not put back; `cut` says that `text` or `back` goes on past
+  what is quoted. It answers 429 while the server is
+  busy comparing other reverts.
 
 ## The PDF in the chat
 
@@ -848,7 +866,12 @@ If you do not want to expose the instance:
   create files, typeset, commit and add references in the projects it
   reaches, and create projects if unscoped. The same credential on the REST
   API can also rename and delete files, revert commits, start a branch,
-  comment and change the project's settings. No MCP tool reverts: undoing
+  comment and change the project's settings. Deleting a file with
+  `DELETE /api/projects/<id>/file` goes ahead also when the latest edits to it
+  could not be saved, on a full disk for example; the answer then has a
+  `warning` for the person and a `reason`: `unsaved` (those edits are lost) or
+  `disk` (they are missing from the project history). With `undoable=1` the
+  server refuses in that case (409, code `no-undo`) and deletes nothing. No MCP tool reverts: undoing
   Claude's work is the person's, from the review prompt or History (see
   "Review" above).
   Protected (showcase) projects stay read-only. Agent typesets take at most

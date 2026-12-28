@@ -1,5 +1,5 @@
 import { injectToken } from './gitops.js';
-import { jsonRequest, normalizeInstanceUrl, RemoteApiError, type RemoteConnection, type RemoteOwner, type RemoteProvider, type RemoteRepo } from './remote-types.js';
+import { assertGitHost, jsonRequest, normalizeInstanceUrl, RemoteApiError, type RemoteConnection, type RemoteOwner, type RemoteProvider, type RemoteRepo } from './remote-types.js';
 
 /**
  * GitLab (gitlab.com or self-hosted) over REST v4. Bearer auth works for
@@ -120,6 +120,7 @@ export const gitlab: RemoteProvider = {
   },
 
   async exchangeCode(code, redirectUri) {
+    assertGitHost(instanceUrl());
     const res = await fetch(`${instanceUrl()}/oauth/token`, {
       method: 'POST',
       headers: { accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded' },

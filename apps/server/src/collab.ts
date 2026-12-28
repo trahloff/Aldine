@@ -5,10 +5,10 @@ import { isUtf8 } from 'node:buffer';
 import { IncomingMessage, MessageType, Server as HocuspocusServer } from '@hocuspocus/server';
 import type { Hocuspocus } from '@hocuspocus/server';
 import * as Y from 'yjs';
-import { BranchGoneError, assertUtf8, branchDir, fileExists, projectDeleted, readMeta } from './store.js';
+import { BranchGoneError, assertUtf8, beingPurged, branchDir, fileExists, projectDeleted, readMeta } from './store.js';
 import { config } from './config.js';
 import { autosave, ensureWorktree, registerAttributedPaths, pendingAttributionKeys, commitAgentWriteHeld, AGENT_COMMIT_AUTHOR, onBranchReplaced, noteWriters, type Writer } from './gitops.js';
-import { NotUtf8Error, safeJoin, debouncePerKey, importPath, isHiddenPath } from './util.js';
+import { NotUtf8Error, safeJoin, debouncePerKey, importPath, isHiddenPath, overlongName } from './util.js';
 import { replaceFileDurable } from './durable.js';
 import { TEXT_KEY, YJS_DIR, docName, savePath, snapPath, typedPath } from './docFiles.js';
 import { writeProjectFile } from './projectwrite.js';
@@ -527,16 +527,18 @@ function isSignalDoc(filePath: string): boolean {
   return filePath.startsWith('.aldine/');
 }
 
-/** Whether a document may load and store `filePath` on disk: the names the
+/** Whether a document may be stored at `filePath`: the names the
  *  file routes accept. A document over `.git/config` or a hook would run code
  *  on the server at the next git command; one over '.' names the branch
  *  directory itself. */
 function isProjectFile(filePath: string): boolean {
   const norm = importPath(filePath);
-  return norm !== null && !isHiddenPath(filePath) && norm.split('/').every((s) => Buffer.byteLength(s) <= NAME_MAX);
+  return norm !== null && !isHiddenPath(filePath);
 }
-/** Bytes a file system takes for one name. */
-const NAME_MAX = 255;
+/** Whether a document may load for `filePath`. A name too long for most file
+ *  systems (macOS counts letters, not bytes) only if a file has it already. */
+const mayOpen = (at: { projectId: string; branch: string; filePath: string }): boolean =>
+  isProjectFile(at.filePath) && (!overlongName(importPath(at.filePath)!) || fileExists(at.projectId, at.branch, at.filePath));
 
 /** Whether no file can be stored at `filePath` as the folder is now: it is a
  *  folder itself, or a file is where one of its folders would be. */
@@ -1218,7 +1220,7 @@ function retrySave(name: string, f: FailedSave): void {
 /** Whether a project or branch whose folder is missing was deleted, by another
  *  server or behind this one. Only the store and git can say so. */
 async function deletedElsewhere(at: { projectId: string; branch: string }): Promise<boolean> {
-  try { await readMeta(at.projectId); } catch (err) { return (err as Error).message === 'project not found'; }
+  try { if (beingPurged(await readMeta(at.projectId))) return true; } catch (err) { return (err as Error).message === 'project not found'; }
   if (at.branch === 'main' || !fs.existsSync(branchDir(at.projectId, 'main'))) return false; // the volume is away
   try { await ensureWorktree(at.projectId, at.branch); return false; } catch (err) { return err instanceof BranchGoneError; }
 }
@@ -1581,7 +1583,7 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
     if (!fs.existsSync(branchDir(projectId, branch))) throw new DocEnded('branch-gone'); // removed while this waited
     if (isGone(documentName)) throw new Error('file was deleted'); // renamed or deleted while this waited
     const abs = safeJoin(branchDir(projectId, branch), filePath); // no document for a path safeJoin refuses
-    if (noPlaceFor(branchDir(projectId, branch), filePath)) throw new Error(`invalid document name: ${documentName}`);
+    if (!mayOpen(parsed) || noPlaceFor(branchDir(projectId, branch), filePath)) throw new Error(`invalid document name: ${documentName}`);
     // Absent is a new file (or one git deleted while the doc was unloaded):
     // empty. An unreadable file refuses the load instead.
     let ahead = false;

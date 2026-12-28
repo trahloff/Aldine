@@ -23,11 +23,14 @@ import { ensureSigningSecret } from './output-signing.js';
 import { AUTH_ENABLED, authBootLines, signupConfigWarnings } from './auth.js';
 import { IMPORT_LIMIT, IMPORT_DEFAULT_MB, proxyBodyMb } from './importlimit.js';
 import { registrationConfigWarnings } from './oauth/registration.js';
+import { sessionConfigWarnings } from './sessions.js';
 import { backfillMissingLastEdits, flushActivity } from './activity.js';
+import { sweepAnsweredInvitations } from './account.js';
 import { discover, oidcBootLine, oidcConfig, oidcConfigWarnings, oidcLogoutWarning } from './oidc.js';
 import { ldapBootLine, ldapConfigWarnings } from './ldap.js';
 import { identityProvider, samlBootLine, samlConfig, samlConfigWarnings, samlServiceProvider } from './saml.js';
 import { startTemplatePreviews } from './templatepreviews.js';
+import { outsideBootLines } from './outside.js';
 import { logRunnerReadiness } from './runner.js';
 import { originConfigWarnings, upgradeAllowed } from './requestguard.js';
 import { dangerousFlagWarnings, defaultCredentialWarnings } from './deploywarnings.js';
@@ -96,8 +99,10 @@ console.log(`[aldine] server on :${config.port}${config.basePath} — data=${con
 for (const warning of signupConfigWarnings()) console.warn(warning);
 if (IMPORT_LIMIT.warning) console.warn(IMPORT_LIMIT.warning);
 if (IMPORT_LIMIT.mb !== IMPORT_DEFAULT_MB) console.log(`[aldine] ZIP import up to ${IMPORT_LIMIT.mb} MB; a reverse proxy in front has to allow ${proxyBodyMb()} MB bodies`);
+for (const warning of sessionConfigWarnings()) console.warn(warning);
 for (const warning of registrationConfigWarnings()) console.warn(warning);
 for (const warning of originConfigWarnings()) console.warn(warning);
+for (const line of outsideBootLines()) console.log(line);
 for (const warning of instance.warnings) console.warn(warning);
 for (const warning of [...dangerousFlagWarnings(), ...defaultCredentialWarnings(), ...signInLogWarnings()]) console.warn(warning);
 if (AUTH_ENABLED) {
@@ -144,6 +149,11 @@ setInterval(sweepTrash, 24 * 60 * 60 * 1000).unref();
 const sweepMarks = () => pruneAllMarks().catch((err) => console.error('[aldine] mark sweep failed', err));
 void sweepMarks();
 setInterval(sweepMarks, 24 * 60 * 60 * 1000).unref();
+// Answered invitations go on naming an address after its account is gone.
+const sweepInvitations = () => sweepAnsweredInvitations().then((n) => { if (n) console.log(`[aldine] dropped ${n} answered invitation(s) to addresses without an account`); })
+  .catch((err) => console.error('[aldine] invitation sweep failed', err));
+void sweepInvitations();
+setInterval(sweepInvitations, 24 * 60 * 60 * 1000).unref();
 // Kept doc states of removed files (keptDocs.ts) expire after a day.
 const sweepKept = () => { try { sweepKeptDocs(); sweepMoved(); } catch (err) { console.error('[aldine] kept doc sweep failed', err); } };
 sweepKept();

@@ -166,11 +166,17 @@ downgrade. Back up before you upgrade, and restore that backup to go back.
 Within 1.x a stable variable keeps its name and its meaning. A minor release
 may add new ones, and a changed default is listed under "Changed" in the
 CHANGELOG. Added since 1.0, stable from the release that adds it:
+`ALDINE_SESSION_MAX_DAYS`, `ALDINE_SESSION_IDLE_DAYS`,
+`ALDINE_TOKENS_NEED_SIGNIN_DAYS`,
 `ALDINE_SIGNUP` (`open` or `approval`), `ALDINE_DATASTORE` (`sqlite` or
 `json`), `ALDINE_OAUTH_REGISTRATION` (`open` or `closed`),
+`ALDINE_OUTSIDE_SERVICES` (`on` or `off`),
 `ALDINE_PRIVACY_URL`, `ALDINE_LEGAL_URL`, `ALDINE_TERMS_URL`,
 `ALDINE_ACCESSIBILITY_URL` and `ALDINE_SIGNIN_LOG_ADDRESS` (`short`, `full` or
 `none`).
+
+`ALDINE_SECRETS_KEY` and `ALDINE_SECRETS_KEY_OLD` are stable from the release
+that adds them too, and so is the way back to readable keys.
 
 **Not covered:** the variables under "Tests and internals" in the same file.
 They exist for the test suites and for tuning, and may change in any release.

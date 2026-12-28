@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { setSupport, supportSetting } from './instance.js';
-import { db } from './db/index.js';
+import { db, storedKeys, type StoredKeys } from './db/index.js';
 import type { User } from './db/types.js';
 import * as auth from './auth.js';
 import * as email from './email.js';
@@ -10,7 +10,7 @@ import { providers } from './oauth.js';
 import { meteringEnabled, usageFor } from './usage.js';
 import { storageByOwner, storageLimitFor, storageQuotaBytes } from './storage.js';
 import { hocuspocus, onlineUserIds, heldDocs } from './collab.js';
-import { deleteConfirmation, endSockets, removeAccount } from './account.js';
+import { deleteConfirmation, endSockets, lostByAddress, removeAccount } from './account.js';
 import { adminLimiter, clientKey } from './ratelimit.js';
 import { compilerInfo } from './compile.js';
 import { registrationMode, type RegistrationMode } from './oauth/registration.js';
@@ -59,6 +59,8 @@ export interface AdminStats {
   admins: string[];
   /** Why typesets are not kept inside their project (docs/SANDBOX.md); null when they are, or the compiler does not say. */
   unconfined: string | null;
+  /** How keys for Zotero and git hosts are stored (db/index.ts). */
+  storedKeys: StoredKeys;
 }
 
 export interface AdminUserRow {
@@ -91,6 +93,8 @@ export interface AdminUserRow {
   admin: boolean;
   projects: number;
   trashedProjects: number;
+  /** Of `projects`, those anyone signed in who has the address can edit and no co-author would take over. */
+  projectsByAddress: number;
   compileSecondsThisMonth: number;
   /** What the account's projects occupy, trashed ones included (storage.ts). */
   storageBytes: number;
@@ -123,6 +127,7 @@ export async function adminStats(now = Date.now()): Promise<AdminStats> {
     storage: { bytes: storage, quotaBytes: storageQuotaBytes() },
     admins: [...auth.ADMIN_EMAILS],
     unconfined: (await compilerInfo()).unconfined,
+    storedKeys: await storedKeys(),
   };
 }
 
@@ -131,11 +136,12 @@ const providerName = (id: string) => providers.find((p) => p.id === id)?.label ?
 
 async function rows(users: User[], now: number): Promise<AdminUserRow[]> {
   const metas = await db().listMeta();
-  const owned = new Map<string, { live: number; trashed: number }>();
+  const owned = new Map<string, { live: number; trashed: number; byAddress: number }>();
   for (const m of metas) {
     if (!m.ownerId) continue;
-    const n = owned.get(m.ownerId) || { live: 0, trashed: 0 };
+    const n = owned.get(m.ownerId) || { live: 0, trashed: 0, byAddress: 0 };
     if (m.deletedAt) n.trashed++; else n.live++;
+    if (await lostByAddress(m)) n.byAddress++;
     owned.set(m.ownerId, n);
   }
   const stored = await storageByOwner();
@@ -157,6 +163,7 @@ async function rows(users: User[], now: number): Promise<AdminUserRow[]> {
     admin: isAdmin(auth.pub(u)),
     projects: owned.get(u.id)?.live || 0,
     trashedProjects: owned.get(u.id)?.trashed || 0,
+    projectsByAddress: owned.get(u.id)?.byAddress || 0,
     compileSecondsThisMonth: Math.round((await usageFor(u.id, new Date(now))).seconds),
     storageBytes: stored.get(u.id) || 0,
     storageLimitBytes: await storageLimitFor(u.id),
@@ -304,6 +311,20 @@ export async function registerAdminRoutes(app: FastifyInstance, reqUser: (req: F
       return adminUser(t.user.id);
     });
 
+    // Ends what the account is signed in with, without locking it. An
+    // administrator on the list may be signed out too: whoever holds their
+    // session signs in again, and nothing else changes.
+    admin.post<Act>('/api/admin/users/:userId/sign-out', async (req, reply) => {
+      const t = await target(req, reply);
+      if (!t) return;
+      if (t.user.id === t.actor.id) return reply.code(403).send({ error: 'This is your own account. Another administrator can sign you out everywhere, and so does changing your password.' });
+      const agents = req.body?.revokeAgentAccess === true;
+      await auth.signOutEverywhere(t.user.id, agents);
+      endSockets(t.user.id);
+      audit(t.actor, 'signed out', t.user, agents ? 'every session; access tokens and agent connections revoked' : 'every session');
+      return adminUser(t.user.id);
+    });
+
     // Enabling an account that waits for approval approves it.
     admin.post<Act>('/api/admin/users/:userId/enable', async (req, reply) => {
       const t = await target(req, reply);
@@ -392,8 +413,8 @@ export async function registerAdminRoutes(app: FastifyInstance, reqUser: (req: F
       if (typeof body.confirm !== 'string' || body.confirm.trim().toLowerCase() !== expected.trim().toLowerCase()) {
         return reply.code(400).send({ error: `Type ${expected} to confirm.` });
       }
-      if (body.projects !== 'transfer' && body.projects !== 'trash') {
-        return reply.code(400).send({ error: 'Choose what happens to the projects: give them to another account, or move them to the trash.' });
+      if (body.projects !== 'transfer' && body.projects !== 'coauthors' && body.projects !== 'trash') {
+        return reply.code(400).send({ error: 'Choose what happens to the projects: give them to another account, give shared ones to a co-author, or move them to the trash.' });
       }
       let heir: User | null = null;
       if (body.projects === 'transfer') {
@@ -401,8 +422,8 @@ export async function registerAdminRoutes(app: FastifyInstance, reqUser: (req: F
         if (!heir || heir.id === t.user.id) return reply.code(400).send({ error: 'Choose another account to give the projects to.' });
         if (heir.disabledAt) return reply.code(400).send({ error: `${heir.email ?? heir.name} is disabled. Enable it first, or choose another account.` });
       }
-      const { transferred, trashed, sharesRemoved } = await removeAccount(t.user, heir ? { transferTo: heir } : 'trash');
-      const where = heir ? `${count(transferred, 'project')} to ${who(heir)}` : `${count(trashed, 'project')} to the trash`;
+      const { transferred, trashed, sharesRemoved } = await removeAccount(t.user, heir ? { transferTo: heir } : 'trash', body.projects === 'coauthors');
+      const where = heir ? `${count(transferred, 'project')} to ${who(heir)}` : `${body.projects === 'coauthors' ? `${count(transferred, 'project')} to co-authors, ` : ''}${count(trashed, 'project')} to the trash`;
       audit(t.actor, 'deleted', t.user, `${where}, taken off ${count(sharesRemoved, 'share list')}`);
       return { ok: true, transferred, trashed, sharesRemoved };
     });

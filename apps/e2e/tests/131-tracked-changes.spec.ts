@@ -66,10 +66,13 @@ test.describe('tracked changes from Overleaf', () => {
     await expect.poll(async () => (await change('insert')).resolved).toBe(true);
     await expect(page.locator('.cm-content')).toContainText('We measured twelve samples.');
 
-    // Undo: the text without the change
+    // Undo: the text without the change, and a reply still in the box goes first
+    await card(deleted).getByTestId(`reply-${deleted.id}`).fill('It was clear to me.');
+    await expect(card(deleted).getByTestId(`undo-${deleted.id}`)).toHaveText('Reply and undo');
     await card(deleted).getByTestId(`undo-${deleted.id}`).click();
     await expect(page.locator('.cm-content')).toContainText('The effect is large and clear.');
     await expect.poll(async () => (await change('delete')).tracked).toEqual({ kind: 'delete', undone: true });
+    expect(((await change('delete')) as unknown as { replies: { body: string }[] }).replies.map((r) => r.body)).toEqual(['It was clear to me.']);
 
     // on the card in the text
     await page.locator(`.cm-comment-range[data-comment-id="${replaced.id}"]`).click();

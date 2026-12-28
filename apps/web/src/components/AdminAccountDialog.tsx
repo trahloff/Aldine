@@ -13,7 +13,7 @@ import { overStorage, signsInWith } from '../util/adminAccounts';
  * why an action is not offered.
  */
 
-type View = 'main' | 'disable' | 'enable' | 'approve' | 'confirm-email' | 'reset' | 'reset-done' | 'delete';
+type View = 'main' | 'sign-out' | 'disable' | 'enable' | 'approve' | 'confirm-email' | 'reset' | 'reset-done' | 'delete';
 
 interface Props {
   user: AdminUserRow;
@@ -27,6 +27,8 @@ interface Props {
   passwordAuth: boolean;
   onChanged(row: AdminUserRow): void;
   onDeleted(message: string): void;
+  /** Done with nothing left to show here: closes the dialog and says so on the page. */
+  onNotice(message: string): void;
   onClose(): void;
 }
 
@@ -34,7 +36,7 @@ const errorText = (err: unknown) => (err instanceof ApiError ? err.message : 'So
 
 const since = (iso: string) => dateTime(iso);
 
-export default function AdminAccountDialog({ user, accounts, meId, admins, sendsEmail, passwordAuth, onChanged, onDeleted, onClose }: Props) {
+export default function AdminAccountDialog({ user, accounts, meId, admins, sendsEmail, passwordAuth, onChanged, onDeleted, onNotice, onClose }: Props) {
   const [view, setView] = useState<View>('main');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,7 +45,7 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
   const [copied, setCopied] = useState<'no' | 'yes' | 'selected'>('no');
   const owned = user.projects + user.trashedProjects;
   const firstMode = owned === 0 ? 'trash' : null;
-  const [mode, setMode] = useState<'transfer' | 'trash' | null>(firstMode);
+  const [mode, setMode] = useState<'transfer' | 'coauthors' | 'trash' | null>(firstMode);
   const [heir, setHeir] = useState('');
   const [typed, setTyped] = useState('');
   const titleId = useId();
@@ -68,7 +70,7 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
       : null;
   const heirs = accounts.filter((a) => a.id !== user.id && !a.disabledAt);
   const expected = label.trim().toLowerCase();
-  const canDelete = !!mode && (mode === 'trash' || !!heir) && typed.trim().toLowerCase() === expected && !busy;
+  const canDelete = !!mode && (mode !== 'transfer' || !!heir) && typed.trim().toLowerCase() === expected && !busy;
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -128,6 +130,7 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
 
   const resetLink = view === 'reset-done' && reset?.link ? new URL(reset.link, window.location.origin).toString() : null;
   const title = view === 'disable' ? `Disable ${user.name}?`
+    : view === 'sign-out' ? `Sign ${user.name} out everywhere?`
     : view === 'enable' ? `Enable ${user.name}?`
       : view === 'approve' ? `Approve ${user.name}?`
         : view === 'confirm-email' ? `Confirm ${user.email}?`
@@ -146,6 +149,17 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
       <label className="admin-account__check">
         <input type="checkbox" checked={revoke} onChange={(e) => setRevoke(e.target.checked)} data-testid="admin-disable-revoke" />
         <span>Also revoke their access tokens and agent connections for good, so enabling the account does not bring them back</span>
+      </label>,
+    );
+  } else if (view === 'sign-out') {
+    content = confirmStep(
+      'Every browser they are signed in with is signed out at once, and open documents close. They can sign in again.',
+      'Sign out everywhere',
+      async () => { onChanged(await api.adminSignOut(user.id, revoke)); onNotice(`${label} is signed out everywhere${revoke ? ', and their access tokens and agent connections are revoked' : ''}.`); },
+      false,
+      <label className="admin-account__check">
+        <input type="checkbox" checked={revoke} onChange={(e) => setRevoke(e.target.checked)} data-testid="admin-sign-out-revoke" />
+        <span>Also revoke their access tokens and agent connections for good</span>
       </label>,
     );
   } else if (view === 'enable') {
@@ -208,7 +222,7 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
             const count = (n: number) => `${n} ${n === 1 ? 'project' : 'projects'}`;
             const what = mode === 'transfer'
               ? `${to?.email ?? to?.name ?? 'The new owner'} now owns ${count(r.transferred)}`
-              : `${count(r.trashed)} moved to the trash`;
+              : mode === 'coauthors' ? `${count(r.transferred)} went to co-authors, ${count(r.trashed)} to the trash` : `${count(r.trashed)} moved to the trash`;
             onDeleted(`Deleted ${label}. ${what}.`);
           });
         }}
@@ -225,7 +239,7 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
             </legend>
             <label>
               <input type="radio" name="admin-delete-projects" checked={mode === 'transfer'} onChange={() => setMode('transfer')} data-testid="admin-delete-transfer" disabled={!heirs.length} />
-              <span>Give them to another account. Their Zotero links are removed; the new owner links their own library.</span>
+              <span>Give them to another account. Their Zotero links and git tokens are removed; the new owner connects their own.</span>
             </label>
             {mode === 'transfer' && (
               <select className="input admin-account__heir" value={heir} onChange={(e) => setHeir(e.target.value)} aria-label="New owner" data-testid="admin-delete-transfer-to">
@@ -234,9 +248,18 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
               </select>
             )}
             <label>
+              <input type="radio" name="admin-delete-projects" checked={mode === 'coauthors'} onChange={() => setMode('coauthors')} data-testid="admin-delete-coauthors" />
+              <span>Give shared projects to a co-author: the first person on the share list who can edit. Projects without one go to the trash, and the trash purges them on schedule.</span>
+            </label>
+            <label>
               <input type="radio" name="admin-delete-projects" checked={mode === 'trash'} onChange={() => setMode('trash')} data-testid="admin-delete-trash" />
               <span>Move them to the trash. With the owner gone nobody can restore them, and the trash purges them on schedule.</span>
             </label>
+            {!!user.projectsByAddress && mode !== 'transfer' && (
+              <p className="modal__sub" data-testid="admin-delete-by-address">
+                {user.projectsByAddress} {user.projectsByAddress === 1 ? 'project' : 'projects'} can still be edited by anyone signed in who has {user.projectsByAddress === 1 ? 'its address, and it has' : 'their addresses, and they have'} no co-author to go to: only giving them to another account keeps {user.projectsByAddress === 1 ? 'it' : 'them'} out of the trash.
+              </p>
+            )}
           </fieldset>
         )}
         <label htmlFor="admin-delete-confirm" className="modal__sub admin-account__type">Type <strong>{label}</strong> to confirm</label>
@@ -298,6 +321,11 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
           ) : (
             <SettingsRow label="Disable account" hint={keepWhy ?? 'Signs them out everywhere and stops every sign-in. Reversible.'} disabled={!!keepWhy}>
               <button className="btn" onClick={() => go('disable')} disabled={!!keepWhy} data-action="admin-account-state" data-testid="admin-disable">Disable…</button>
+            </SettingsRow>
+          )}
+          {!user.disabledAt && !user.awaitingApproval && (
+            <SettingsRow label="Sign out everywhere" hint={self ? 'This is your own account. Another administrator can do this, and so does changing your password.' : 'Ends every session. They can sign in again.'} disabled={self}>
+              <button className="btn" onClick={() => { setRevoke(true); go('sign-out'); }} disabled={self} data-action="admin-sign-out" data-testid="admin-sign-out">Sign out…</button>
             </SettingsRow>
           )}
           {user.emailPending && (

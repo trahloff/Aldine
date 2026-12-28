@@ -666,6 +666,13 @@ the action and the account
   work again, unless you ticked "Also revoke …" when disabling, which ends
   those for good (do that when the account may be compromised, and send a
   reset link before enabling it).
+- **Sign out everywhere** ends every session of the account and closes its
+  open documents, without locking it: the person signs in again. "Also revoke
+  their access tokens and agent connections for good" is ticked; untick it to
+  leave scripts and assistants running. Use it when a device was lost or an
+  account may be in other hands (then send a reset link too). It works on
+  another administrator's account, not on your own (changing your password does
+  the same).
 - **Confirm address** marks a pending address confirmed, in place of the
   link the server logs when it sends no email. Shares to that address apply
   at once. An address on `ALDINE_ADMIN_EMAILS` cannot be confirmed here:
@@ -680,17 +687,18 @@ the action and the account
 - **Delete account** asks you to type the address (an account without one:
   its name) and to choose what happens to the projects it owns, the ones in
   its trash included. Give them to another enabled account, yours included,
-  which becomes their owner (their Zotero links are removed, since they hold
-  the deleted person's key, and their open invitations are withdrawn, since
-  the new owner made none of them). Or move them to the trash, where nobody can
-  restore them and the daily sweep purges them after `ALDINE_TRASH_DAYS`;
-  as when an owner trashes a project, a GitLab repository Aldine created for
-  it is deleted with it. The account comes off every share list that names
-  its ORCID iD or its confirmed address, and open invitations to either are
-  withdrawn (an invite to an address it never confirmed stays, for whoever
-  owns the address), and its sessions, access
-  tokens, connector grants, linked GitHub/GitLab/Gitea connections and
-  project-list state are removed. Its compile seconds stay in the instance
+  which becomes their owner (their Zotero links and the tokens stored in
+  **Git access** are removed, since they are the deleted person's, and their
+  open invitations are withdrawn, since the new owner made none of them). Or give the shared ones to a co-author, by
+  the [rule below](#what-people-do-themselves), and the rest to the trash. Or
+  move all of them to the trash, where nobody can restore them and the daily
+  sweep purges them after `ALDINE_TRASH_DAYS`; as when an owner trashes a
+  project, a GitLab repository Aldine created for it is deleted with it. The
+  account comes off every share list that names its ORCID iD or its confirmed
+  address, and invitations to either are deleted, answered ones too (an invite
+  to an address it never confirmed stays, for whoever owns the address), and
+  its sessions, access tokens, connector grants, linked GitHub/GitLab/Gitea
+  connections and project-list state are removed. Its compile seconds stay in the instance
   totals, and comments and commits keep the name they were written under.
   The address is free for a new sign-up afterwards, which inherits nothing.
 
@@ -774,12 +782,35 @@ so a request to export or delete an account never has to go through you:
   every 10 minutes. A branch that cannot be archived is named under
   `incomplete` in `account.json` instead of failing the download.
 - **Delete account** asks them to type their address (an account without
-  one: its name) and lists the projects other people lose access to, with
-  the export one click away. Their projects are deleted at once, history
-  and an Aldine-created GitLab repository included (not moved to the trash:
-  with the owner gone, nobody could restore them). Everything else goes as
-  when you delete the account here. A session older than 10 minutes must
-  confirm it is them: the password, or for a single sign-on account (and
+  one: its name) and shows first what happens to each of their projects, with
+  the export one click away:
+  - **A project someone else can edit goes on**, with its history, comments
+    and everyone in it. Its new owner is the first person on the share list
+    with **Can edit** (the list is in the order people joined). If there is
+    none, it is the account that came in first through a share link that
+    still allows editing. People who may only comment or view, guests, and
+    disabled accounts are passed over. The new owner gets an email if the
+    server sends any, links their own Zotero library and git host (the old
+    owner's Zotero link and the token they stored in **Git access** are
+    removed), and has the project counted in their storage from then on. With
+    `ALDINE_STORAGE_QUOTA_MB` that can put them over their limit: they can go
+    on writing, but uploads and new projects are refused, in their other
+    projects too, until they delete something. The email says so then.
+  - **A project nobody else can edit is deleted at once**, history and an
+    Aldine-created GitLab repository included (not moved to the trash: with
+    the owner gone, nobody could restore it). So is what they had in their
+    trash: to have a shared project deleted, they move it there first.
+  - **A project shared before 1.17 through its plain address** may have
+    people who edit it although Aldine records none of them as joined. While
+    that sharing is on and no co-author takes the project over, the page names
+    it and says that it is deleted with the account; inviting someone who can
+    edit keeps it. You see how many there are when you delete an account here.
+
+  If this outcome changes while the page is open, because the next owner
+  leaves or somebody who can edit joins, say, the deletion is refused and the
+  page shows the new outcome. Someone who joins or leaves without changing it
+  does not stop the deletion. Everything else goes as when you delete the
+  account here. A session older than 10 minutes must confirm it is them: the password, or for a single sign-on account (and
   everyone under `ALDINE_SSO_ONLY`) a sign-in again at the provider. An
   account on `ALDINE_ADMIN_EMAILS` cannot delete itself: remove the address
   from the list and restart first. A disabled account cannot sign in, so it
@@ -788,6 +819,37 @@ so a request to export or delete an account never has to go through you:
 
 Both take a browser session (access tokens are refused) and the delete
 accepts only a JSON body.
+
+### When someone leaves
+
+Aldine asks an identity provider only when somebody signs in. A person you
+lock or delete there can no longer sign in, but what they are already signed in
+with goes on. Three things end it:
+
+1. **At once, by hand:** **Disable account** on `/admin` locks the account and
+   ends its sessions, access tokens and assistants on every path. Projects and
+   comments stay. To pass on or remove their projects, use **Delete account**.
+2. **By itself, for sessions:** no session lasts longer than
+   `ALDINE_SESSION_MAX_DAYS` (90) from the sign-in, or `ALDINE_SESSION_IDLE_DAYS`
+   (30) from its last use. Where the identity provider decides who may work,
+   `ALDINE_SESSION_MAX_DAYS=7` means that a person who left is out within a
+   week, and everyone else signs in once a week, with single sign-on usually
+   without typing anything.
+3. **By itself, for access tokens and assistants:** they have no end of their
+   own unless their owner gave them one. With
+   `ALDINE_TOKENS_NEED_SIGNIN_DAYS=30` they are refused once their owner has
+   not signed in for 30 days. Nothing is deleted: after the next sign-in they
+   work again. A script that runs on somebody's token then needs that person to
+   sign in now and then. While the setting is on, Aldine keeps the date of the
+   last sign-in with the account; accounts it has no date for yet start
+   counting on the day you switch it on.
+
+A maximum set lower applies to sessions that exist already, the time from the
+last use to new ones and those used again. Neither ends an account: compare the
+list on `/admin` with your directory now and then, for example once a term.
+What a disabled person connected for others stops with them: a project that
+syncs with a git host or a Zotero library through their key needs one of
+somebody else.
 
 ## When the disk is full
 
@@ -829,6 +891,55 @@ was. The log says which file and why.
 
 With several app nodes (`REDIS_URL`), only people connected to the node that
 could not store the text see **Not saved**, and only that node tries again.
+
+## Keys of outside services
+
+A person who connects Zotero, GitHub, GitLab, Gitea or Forgejo leaves a key
+with Aldine: their Zotero key, their git host token, the token an owner
+stores for one project, and the Zotero key a linked project syncs with. They
+are in the datastore (`aldine.db`, the JSON files or Postgres), so also in
+every backup. Unless you set a key of your own, whoever can read those can use
+them.
+
+**Encrypt them.** Make a value and put it into `.env`:
+
+```bash
+echo "ALDINE_SECRETS_KEY=$(openssl rand -base64 32)" >> .env
+```
+
+Then start Aldine again. It encrypts the keys it has (AES-256-GCM) and every
+new one, and says how many in its log. People notice nothing. A start that is
+interrupted goes on where it stopped with the next one. With Postgres, this first start
+also rewrites the two tables the keys were in, so that no readable copy stays
+in the files; they are locked while it does, a short while on a large instance.
+
+- **Keep the value in a second place that is not the backup**, your password
+  store for example. `deploy/backup.sh` does not save `.env`. A backup without
+  the value restores everything except these keys.
+- **Backups from before are as they were**, readable. Delete them when you can,
+  or have people replace their keys. With Postgres, its write-ahead log and
+  any archive of it are such copies too.
+- Without the setting nothing changes. `/admin` and the log at start then say
+  how many keys are stored readable.
+
+**If the value is lost or wrong**, Aldine starts and everything else works. The
+log and `/admin` name how many keys cannot be read; a sync or a search that
+needs one says so, and Account settings shows it at the connection. Put the
+earlier value back and restart, and they work again: nothing is deleted. If it
+is gone for good, each person connects Zotero or their git host once more, and
+owners link the Zotero library of their projects again.
+
+**To change the value**, move the old one to `ALDINE_SECRETS_KEY_OLD` and set a
+new `ALDINE_SECRETS_KEY`. After one start all keys are encrypted with the new
+one, and you can take the old one out. **To go back** to readable keys, before
+you return to a release without this setting for instance, leave
+`ALDINE_SECRETS_KEY` empty and start once with the value in
+`ALDINE_SECRETS_KEY_OLD`.
+
+Not covered: Aldine's own access tokens, sessions and reset links are stored as
+digests, passwords as scrypt hashes. The links of share links are stored
+readable, because the share dialog shows them again. The keys in `.env` itself
+(mail, single sign-on, `GITLAB_TOKEN`) are yours to protect.
 
 ## Scaling notes
 
@@ -958,10 +1069,13 @@ arrived.
 | `ALDINE_MCP_TOKEN` | Static bearer for `/mcp` when `AUTH_ENABLED` is off (single-tenant); ignored with auth on. Sent as `Authorization: Bearer …` or `X-Aldine-Token` |
 | `ALDINE_OAUTH_REGISTRATION` | `open` (default) = any OAuth client can connect, by registering itself at `/oauth/register` or by presenting a client metadata URL; `closed` = only clients an administrator added with `npm run oauth:add-client -w apps/server` (`node dist/cli/oauth-add-client.js` in the image). Closed answers `/oauth/register` with 403, drops `registration_endpoint` from discovery and never fetches client metadata. See [Only clients you registered](../docs/AGENT_API.md#only-clients-you-registered). Any other value counts as `closed` and is warned about at boot |
 | `ALDINE_SIGNING_SECRET` | Signs the connector's 15-minute PDF links and the browser cookie that exempts a known browser from the per-account sign-in wait; at least 32 characters (`openssl rand -base64 32`), shorter refuses to boot. Blank = generated once into `META_DIR`; set it when app nodes do not share that volume, rotate it to expire every outstanding link (and that exemption) |
+| `ALDINE_SECRETS_KEY`, `ALDINE_SECRETS_KEY_OLD` | Encrypts people's keys for Zotero and their git host tokens in the datastore, and so in backups; at least 32 characters (`openssl rand -base64 32`), shorter refuses to boot. Unset = they are stored readable, and the log and `/admin` say so. The second holds earlier values, comma-separated, while the key is changed. See [Keys of outside services](#keys-of-outside-services) |
 | `ALDINE_BASE_PATH` | URL prefix to serve under (`/internal/aldine`) when Aldine shares a host with other apps. Defaults to the path of `ALDINE_PUBLIC_URL`, else the root. The proxy passes the prefix through unchanged; `/api/health` also answers at the root for healthchecks. The Claude connector URL is `<ALDINE_PUBLIC_URL>/mcp`; OAuth discovery also lives at the origin root with the prefix inserted (`/.well-known/oauth-authorization-server<prefix>`, `/.well-known/oauth-protected-resource<prefix>/mcp`), so the proxy must forward those two paths to Aldine as well as the prefix itself |
 | `ALDINE_APP_BIND` | Host interface for the app port (set `127.0.0.1` behind a proxy) |
 | `ALDINE_PORT` | Host port for the app in `deploy/docker-compose.full.yml` (default `8080`). The bundled Caddy reaches the container directly and ignores it; if you run the nginx sample, change its two `proxy_pass` upstreams to match, and use the same port in a local `ALDINE_PUBLIC_URL` |
 | `AUTH_ENABLED` | `1` (or `true`, `yes`, `on`) = multi-user login, ownership, sharing. Unset (or `0`, `false`, `no`, `off`) = single-tenant, no login. Any other value stops the server at start. With accounts off and `ALDINE_PUBLIC_URL` naming a host other than this machine (or `TRUST_PROXY` set), the server logs a warning at start |
+| `ALDINE_SESSION_MAX_DAYS`, `ALDINE_SESSION_IDLE_DAYS` | How long a sign-in lasts: at most this many days from the sign-in (default `90`), and from its last use (default `30`). Fractions work: `0.5` is twelve hours. A lower maximum also ends older sessions at the next start. See [When someone leaves](#when-someone-leaves) |
+| `ALDINE_TOKENS_NEED_SIGNIN_DAYS` | Access tokens and connected assistants of an account are refused once its person has not signed in for this many days, and work again after the next sign-in (default: they do not depend on it). See [When someone leaves](#when-someone-leaves) |
 | `ALDINE_ADMIN_EMAILS` | Comma-separated emails that may open `/admin` (accounts, active users, projects, compile time) and disable, confirm, reset or delete accounts there (see [Managing accounts](#managing-accounts)). Never project content; needs `AUTH_ENABLED=1` to mean anything. A password account counts only once it has confirmed its address (see [Sign-up and invites](#sign-up-and-invites)) |
 | `ALDINE_SSO_ONLY` | `1` = disable password auth entirely (SSO only) |
 | `ALDINE_SIGNIN_LOG_ADDRESS` | The client's address in [the sign-in log](#the-sign-in-log): `short` (default) = the network only, `full`, or `none` |
@@ -1001,6 +1115,7 @@ arrived.
 | `ALDINE_AI_MODEL`, `ALDINE_AI_BASE_URL` | Override AI model / OpenAI-compatible endpoint |
 | `ALDINE_AI_AUTOFIX` | `1` = a failed typeset someone asked for is diagnosed in the AI fix panel without a click, unless the panel still lists fixes that can be applied; auto-typeset runs are not (default off) |
 | `ALDINE_TOUR` | `0` = no onboarding tour on this instance: no "Take a 2-minute tour" offer, and no "Show the tour" in the palette, the menus or Settings. Default on. With accounts, how far each person got is kept on their account |
+| `ALDINE_OUTSIDE_SERVICES` | `off` = the server sends no request to an outside service: no literature search, DOI or arXiv look-up, Zotero, reference look-ups, profile pictures, publishers' templates, AI error fix or public git hosts. What you name in a setting of its own stays: identity provider, mail server, your git host. Default `on`. The list of hosts is in [docs/OUTSIDE_SERVICES.md](../docs/OUTSIDE_SERVICES.md) |
 | `ALDINE_REFERENCE_CHECK` | `on` (default) = **Check references** in the References panel may send a project's cited titles, DOIs and arXiv ids to Crossref, OpenAlex, DBLP, doi.org and arXiv, after someone in that project agreed once; `off` = no lookups on this instance, only the local checks (missing keys, duplicates, uncited entries). See [docs/REFERENCE_CHECK.md](../docs/REFERENCE_CHECK.md) |
 | `ALDINE_PDF_CHECK` | The check of the typeset PDF in **Check before submission** ([docs/PRESUBMISSION.md](../docs/PRESUBMISSION.md#the-typeset-pdf)): `auto` (default) = after every complete typeset, in the compiler container, in a slot of its own; `on-demand` = only when someone presses **Check the typeset PDF**; `off` = never, and the project setting is hidden (`on` reads as `auto`). A project's owner can choose `auto` or `on-demand` for it |
 | `ALDINE_PDF_CHECK_MAX_MB`, `ALDINE_PDF_CHECK_MAX_PAGES`, `ALDINE_PDF_CHECK_TIMEOUT_S`, `ALDINE_PDF_CHECK_MAX_STREAM_MB` | Bounds of one typeset-PDF check: PDF size (default 50 MB; larger is not checked), pages (default 300; the rest are not checked), time (default 60 s; what it found by then is shown, and the check runs again next time), and how far one compressed stream may inflate (default 256 MB; a PDF with a larger one is not checked). The compiler caps them at 200 MB, 2000 pages, 300 s and 1 GB. The check's memory is capped on the compiler side (`PDF_CHECK_MEM_MB`, `PDF_CHECK_GS_MEM_MB`, default 1024 each, see [docs/PRESUBMISSION.md](../docs/PRESUBMISSION.md#the-typeset-pdf)) |
