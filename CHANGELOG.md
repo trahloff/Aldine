@@ -50,6 +50,9 @@ with the accounts they have, and text that people type is much harder to lose.
 - If a proxy adds a script to your pages (web analytics, for instance), name its
   origin in `ALDINE_CSP_ALLOW`, or browsers block it from now on. With plugins of
   your own nothing is blocked yet; the log says what to do.
+- The first start deletes answered invitations to addresses without an account,
+  and the log names sign-ins from now on, with a shortened network address
+  ([what the first start does](deploy/README.md#what-the-first-start-of-1290-does)).
 - In new projects, assistants can suggest changes and no longer accept them. The
   owner can allow it in **Project settings**.
 - People new to your server get their system's light or dark theme. If your logo
@@ -308,6 +311,12 @@ with the accounts they have, and text that people type is much harder to lose.
   what they choose. Links to a line or a comment still open that place.
 - On a phone, the pane you choose with the Editor/PDF switch is still there
   after a reload. A project without a PDF opens on the text all the same.
+- The first start after this update deletes old invitations whose address or
+  ORCID iD belongs to no account (any more): those that were accepted or
+  declined, and those withdrawn whose time has run out. They kept the address of
+  people who had deleted their account. Open invitations and everybody's access
+  stay
+  ([deploy/README.md](deploy/README.md#what-the-first-start-of-1290-does)).
 - After a restart or an update of the server, a project opens with its last PDF
   again, before anyone typesets it. `compile-status` names it as `lastPdf` when
   the server no longer remembers a run.

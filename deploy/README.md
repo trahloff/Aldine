@@ -20,6 +20,16 @@ On a NAS instead of a VPS:
   CPU/RAM bursts (~2 GB each) — size for your expected concurrent compiles.
 - A domain, with an **A/AAAA record** pointing at the box.
 - Install Docker Engine + the compose plugin.
+- **If people who do not trust each other will share the server** (a university,
+  a company), check that its kernel can keep their projects apart:
+
+  ```bash
+  cat /sys/kernel/security/lsm    # the list must contain "landlock"
+  ```
+
+  It takes Linux 5.13, better 6.7 or later. RHEL, AlmaLinux and Rocky Linux 8
+  have 4.18 and cannot do it. If `landlock` is missing, see
+  [docs/SANDBOX.md](../docs/SANDBOX.md) before you go on.
 
 ```bash
 sudo mkdir -p /opt/aldine && cd /opt/aldine
@@ -41,6 +51,10 @@ ALDINE_APP_BIND=127.0.0.1          # app on loopback only; your proxy fronts it
 
 # multi-user mode
 AUTH_ENABLED=1
+# Typeset nothing unless each document is kept to its own project. A must when
+# people who do not trust each other share this server: without it, a machine
+# without Landlock typesets all the same, and any document can read every project.
+COMPILE_SANDBOX=require
 # Single sign-on (optional; each provider is independent). Set the callback/redirect
 # URI in the provider console to  <ALDINE_PUBLIC_URL>/api/auth/oauth/<provider>/callback
 # Google:  https://console.cloud.google.com/apis/credentials  (OAuth client, type "Web")
@@ -390,6 +404,39 @@ volumes, so you can switch to it without losing data:
 installs TeX Live into the compiler image; expect 20–60 minutes (the
 `tlmgr install` step is most of it), then seconds per start.
 `ALDINE_TEXLIVE_SCHEME=full` builds the all-of-TeX-Live variant instead.
+
+### What the first start of 1.29.0 does
+
+It is the same when you go from 1.28.1 or earlier straight to a later release.
+
+Nobody is signed out, and projects, owners and shares stay as they are. Three
+things happen by themselves:
+
+- **Old invitations are deleted.** Aldine kept every answered invitation with
+  the address it went to, also after that person's account was gone. The first
+  start deletes those whose address or ORCID iD belongs to no account: the
+  accepted and declined ones, and the withdrawn ones whose time has run out.
+  Open invitations and everybody's access stay. The log says how many went; it is repeated once a
+  day. Only a backup from before the update brings them back.
+- **The log names sign-ins** from now on, by account id and with a shortened
+  network address. If your log may hold no addresses, set
+  `ALDINE_SIGNIN_LOG_ADDRESS=none` before you update
+  ([the sign-in log](#the-sign-in-log)).
+- **Pages run scripts from your server only.** If your proxy adds one, web
+  analytics for instance, it is blocked until you name its origin in
+  `ALDINE_CSP_ALLOW`. With plugins of your own nothing is blocked yet. The log
+  says which of the two holds.
+
+One thing to look at first: with `deploy/docker-compose.full.yml`, settings in
+`.env` that never reached the server now do. Read your `.env` for lines that did
+nothing until now.
+
+Everything else waits for you: keys of outside services are encrypted once
+`ALDINE_SECRETS_KEY` is set ([before you go back to an older release after
+that](#keys-of-outside-services), make them readable again), and
+`ALDINE_OUTSIDE_SERVICES`, `ALDINE_TOKENS_NEED_SIGNIN_DAYS`, LDAP and SAML are off
+until you set them. When people delete their account from now on, projects they
+share go on with a co-author ([more](#what-people-do-themselves)).
 
 ### More TeX packages
 
