@@ -480,6 +480,25 @@ test.describe('account actions on the admin page', () => {
     await page.context().close();
   });
 
+  test('a server that cannot keep projects apart is named: they lie open, or nothing is typeset', async ({ browser }) => {
+    const page = await ownBrowser(browser);
+    await signIn(page, ADMIN_EMAIL, 'Admin');
+    let said: Record<string, unknown> = { unconfined: 'no Landlock in this kernel or container', typesetsNothing: false };
+    await page.route('**/api/admin/stats', async (route) => {
+      const res = await route.fetch();
+      const stats = await res.json();
+      await route.fulfill({ response: res, json: { ...stats, users: { ...stats.users, total: 2 }, ...said } });
+    });
+    await page.goto('/admin');
+    await expect(page.getByTestId('admin-unconfined')).toContainText('anyone who can typeset can read every project on it (no Landlock in this kernel or container)');
+    await expect(page.getByTestId('admin-typesets-nothing')).toHaveCount(0);
+    said = { ...said, typesetsNothing: true };
+    await page.reload();
+    await expect(page.getByTestId('admin-typesets-nothing')).toContainText('Nothing is typeset on this server: it cannot keep projects apart (no Landlock in this kernel or container), and COMPILE_SANDBOX=require forbids');
+    await expect(page.getByTestId('admin-unconfined')).toHaveCount(0);
+    await page.context().close();
+  });
+
   test('the admin cannot disable or delete their own account', async ({ browser }) => {
     const page = await ownBrowser(browser);
     await signIn(page, ADMIN_EMAIL, 'Admin');

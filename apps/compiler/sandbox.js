@@ -139,6 +139,11 @@ function probe() {
 
 const REFUSED = 'This compiler cannot keep projects apart on this server, and COMPILE_SANDBOX=require forbids typesetting without that';
 
+/** What the log says at start when typesets are not confined. */
+const warning = (s) => (s.mode === 'require'
+  ? `nothing is typeset, because this server cannot keep projects apart (${s.error}) and COMPILE_SANDBOX=require forbids typesetting without that. See docs/SANDBOX.md.`
+  : `typesets run unconfined, so a document can read every project on this server: ${s.error}. Fine when everyone with access may read every project; otherwise see docs/SANDBOX.md.`);
+
 /** The file a command name runs, or null when it is not installed. */
 function whereis(cmd) {
   if (cmd.includes('/')) return cmd;
@@ -246,4 +251,4 @@ function warmFonts() {
   child.on('close', done);
 }
 
-module.exports = { decided, adopt, warmFonts, command, status, openRun, closeRun, sweepRuns, fillHome, runEnv, texmfVar, without };
+module.exports = { decided, adopt, warmFonts, command, status, openRun, closeRun, sweepRuns, fillHome, runEnv, texmfVar, warning, without };

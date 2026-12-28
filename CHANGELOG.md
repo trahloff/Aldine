@@ -342,6 +342,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   Those left by earlier deletions are dropped at the next start.
 - While the typesetting service does not answer, the last PDF stays on screen,
   with a note that it is out of date and **Try again**. It went away.
+- With `COMPILE_SANDBOX=require` on a server that cannot keep projects apart,
+  `/admin` and the compiler's log say that nothing is typeset, and why. They said
+  that anyone could read every project, which is what the setting prevents.
 - `ALDINE_MCP_TYPING_GRACE_MS=0` turns off the guard that holds an assistant's
   edit back where somebody is typing, as [docs/AGENT_API.md](docs/AGENT_API.md)
   says. It was taken for the default of 8 seconds.
