@@ -6,7 +6,7 @@ import { config } from './config.js';
 /**
  * The plugins this release ships, by what is in them: a folder an operator
  * added or changed is a plugin of their own, also under a bundled one's name.
- * csp.test.mjs fails when library/plugins no longer matches, and says the new value.
+ * After a change to one of them: npm run plugins:digests. csp.test.mjs fails until then.
  */
 export const BUNDLED: Record<string, string> = {
   aifix: '7acd76298f6235b76c4400f06aa5d09ce9d5c97916cc3d8fe9ee9243e7097de2',

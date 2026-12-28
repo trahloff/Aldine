@@ -39,6 +39,10 @@ const { buildApp } = await import('../src/app.ts');
 const directives = (p) => Object.fromEntries(p.split(';').map((d) => d.trim().split(/\s+/)).map(([k, ...v]) => [k, v]));
 const sha = (s) => `'sha256-${crypto.createHash('sha256').update(s).digest('base64')}'`;
 
+// first: with an old digest a bundled plugin counts as an operator's own, and all below would fail for that
+const shipped = fs.readdirSync(path.join(repo, 'library/plugins'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+eq(BUNDLED, Object.fromEntries(shipped.map((n) => [n, pluginDigest(path.join(repo, 'library/plugins', n))])), 'BUNDLED in src/bundledplugins.ts holds the plugins as they are in library/plugins; after changing one: npm run plugins:digests');
+
 // ---- on the wire ----
 const app = await buildApp();
 const get = (url) => app.inject({ url });
@@ -61,8 +65,6 @@ eq(json.headers['content-security-policy'], DATA_POLICY, 'a data answer allows n
 
 // ---- a plugin of the operator's own ----
 const plugins = process.env.PLUGINS_DIR;
-const shipped = fs.readdirSync(path.join(repo, 'library/plugins'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
-eq(BUNDLED, Object.fromEntries(shipped.map((n) => [n, pluginDigest(path.join(repo, 'library/plugins', n))])), 'BUNDLED in src/bundledplugins.ts holds the plugins as they are in library/plugins; after changing one, put its new value there');
 eq([ownPlugins(), ownPlugins(path.join(tmp, 'none'))], [[], []], 'the bundled ones are nobody\'s own');
 const manifest = (id, more) => JSON.stringify({ id, name: id, version: '1', entry: 'index.js', ...more });
 const put = (dir, files) => { fs.mkdirSync(path.join(plugins, dir), { recursive: true }); for (const [f, text] of Object.entries(files)) fs.writeFileSync(path.join(plugins, dir, f), text); };
