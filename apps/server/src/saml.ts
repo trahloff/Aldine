@@ -396,16 +396,27 @@ async function client(c: SamlConfig, idp: IdpMetadata, id?: string) {
   });
 }
 
+/** Asks for the ID in the words of the SAML V2.0 Subject Identifier Attributes
+ *  Profile, which Shibboleth's own release rules follow. */
+const subjectIdRequest = (value: string): string => '<Extensions><mdattr:EntityAttributes xmlns:mdattr="urn:oasis:names:tc:SAML:metadata:attribute" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion">'
+  + `<saml:Attribute Name="urn:oasis:names:tc:SAML:profiles:subject-id:req" NameFormat="urn:oasis:names:tc:SAML:2.0:attrname-format:uri"><saml:AttributeValue>${value}</saml:AttributeValue></saml:Attribute></mdattr:EntityAttributes></Extensions>`;
+
 /** This server's metadata, for the identity provider's administrator. */
 export async function serviceProviderMetadata(c: SamlConfig): Promise<string> {
   const [lib] = await nodeSaml();
-  return lib.generateServiceProviderMetadata({
+  const xml = lib.generateServiceProviderMetadata({
     issuer: c.issuer, callbackUrl: c.acsUrl, identifierFormat: c.identifierFormat,
     ...(samlLogoutMode() === 'idp' ? { logoutCallbackUrl: c.logoutReturnUrl } : {}),
     wantAssertionsSigned: true,
     ...(c.decryptionKey && c.decryptionCert ? { decryptionPvk: c.decryptionKey, decryptionCert: c.decryptionCert } : {}),
     ...(c.privateKey && c.signingCert ? { privateKey: c.privateKey, publicCerts: c.signingCert, signatureAlgorithm: c.signatureAlgorithm, digestAlgorithm: c.signatureAlgorithm } : {}),
   });
+  const wanted = c.idField === 'urn:oasis:names:tc:SAML:attribute:pairwise-id' ? 'pairwise-id' : c.idField === 'urn:oasis:names:tc:SAML:attribute:subject-id' ? 'subject-id' : null;
+  // The library names neither the key encryption it can read nor the binding of the sign-out Aldine sends.
+  return xml
+    .replace(/(<EntityDescriptor\b[^>]*>)/, (tag) => tag + (wanted ? subjectIdRequest(wanted) : ''))
+    .replace(/(<EncryptionMethod\b)/, '<EncryptionMethod Algorithm="http://www.w3.org/2001/04/xmlenc#rsa-oaep-mgf1p"/>$1')
+    .replace(/(<SingleLogoutService Binding="urn:oasis:names:tc:SAML:2\.0:bindings:)HTTP-POST"/, '$1HTTP-Redirect"');
 }
 
 // ---------- the response ----------

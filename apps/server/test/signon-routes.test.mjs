@@ -98,6 +98,7 @@ const samlSignIn = async (o, cookie) => {
   check(to.pathname === '/slo' && xml.includes('LogoutRequest') && xml.includes('>ada@example.org<') && xml.includes('_s1'), `sign-out request (${xml})`);
   eq((await me(session(res))).user, null, 'the session here is over either way');
   eq((await get('/x/saml/logout/callback?SAMLResponse=x')).headers.location, '/x/', 'and back');
+  eq((await send('POST', '/x/saml/logout/callback', { payload: 'SAMLResponse=x', headers: { origin: 'https://idp.test', 'content-type': 'application/x-www-form-urlencoded' } })).headers.location, '/x/', 'also where the identity provider posts');
 }
 {
   // Someone sends their own valid answer to another person's browser (login CSRF), or steals one.
@@ -126,6 +127,7 @@ const samlSignIn = async (o, cookie) => {
   const m = await get('/x/saml/meta');
   eq([m.statusCode, m.headers['content-type']], [200, 'application/samlmetadata+xml'], 'metadata');
   check(m.body.includes(`entityID="${ENTITY}"`) && m.body.includes(ACS) && m.body.includes('use="encryption"') && m.body.includes('use="signing"') && m.body.includes('/saml/logout/callback'), `metadata names entity, address and keys (${m.body})`);
+  check(m.body.includes('rsa-oaep-mgf1p') && /SingleLogoutService Binding="[^"]*HTTP-Redirect"/.test(m.body), 'how to encrypt the key, and how sign-out goes');
   check(!m.body.includes('PRIVATE'), 'and no private key');
   const nf = await get('/x/saml/other');
   eq([nf.statusCode, nf.headers['content-type'].split(';')[0]], [404, 'application/json'], 'other /saml addresses are not the app');

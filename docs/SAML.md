@@ -144,8 +144,9 @@ Decide before people sign in. Changing it later makes everybody a stranger.
 
 Use the settings above. Shibboleth encrypts by default and needs Aldine's
 certificate for it, which the metadata brings. Release `mail`, `displayName`
-(or `givenName` and `sn`) and `samlPairwiseID` to Aldine's entity ID in
-`attribute-filter.xml`.
+(or `givenName` and `sn`) to Aldine's entity ID in `attribute-filter.xml`.
+`samlPairwiseID` must be defined in `attribute-resolver.xml`; the filter
+Shibboleth ships releases it by itself, because Aldine's metadata asks for it.
 
 For a service of one university, exchange the metadata directly with your
 identity provider; the federation is not needed. The metadata of a whole
@@ -160,9 +161,10 @@ Under **Clients**, **Import client**, paste Aldine's metadata. Then check in
 the client:
 
 - **Sign assertions** on, or **Sign documents**, with `RSA_SHA256`.
-- If assertions are encrypted, choose **RSA-OAEP-MGF1P** with **SHA-1** as key
-  encryption. Keycloak's own choice (`xmlenc11#rsa-oaep`) is one Aldine's
-  library cannot read; the log names it. SHA-1 is not a weakness there.
+- If assertions are encrypted, check that **Encryption key algorithm** is
+  **RSA-OAEP-MGF1P** with the digest **SHA-1**. Keycloak's own choice
+  (`xmlenc11#rsa-oaep`) is one Aldine's library cannot read; the log names it.
+  SHA-1 is not a weakness there.
 - Mappers for `email`, `firstName`, `lastName`, and for groups if you use them
   (with **Full group path** off).
 

@@ -12,7 +12,7 @@ import { check, eq, throws } from './assert.mjs';
 import { EMAIL, makeKey, metadataXml } from './saml-idp.mjs';
 
 for (const k of Object.keys(process.env)) if (/^(SAML_|LDAP_|OIDC_|ALDINE_)/.test(k)) delete process.env[k];
-const { certificates, identityProvider, profileFromAssertion, resetSamlCache, samlBootLine, samlConfig, samlConfigWarnings, samlLogoutMode, samlNamesAdmins, samlServiceProvider, samlSubject } = await import('../src/saml.ts');
+const { certificates, identityProvider, profileFromAssertion, resetSamlCache, samlBootLine, samlConfig, samlConfigWarnings, samlLogoutMode, samlNamesAdmins, samlServiceProvider, samlSubject, serviceProviderMetadata } = await import('../src/saml.ts');
 const idp = makeKey('idp'), next = makeKey('next'), weak = makeKey('weak', { bits: 1024 });
 const base = { ALDINE_PUBLIC_URL: 'https://aldine.test', SAML_ENTRYPOINT: 'https://idp.test/sso', SAML_CERT: idp.cert };
 
@@ -110,6 +110,13 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-saml-'));
   await throws(() => identityProvider(web), 'metadata', 'a redirect is not followed');
   server.close();
   await throws(async () => { if (samlConfig({ ALDINE_PUBLIC_URL: 'https://aldine.test', SAML_IDP_METADATA: 'http://idp.test/metadata' })) return; throw new Error('off'); }, 'off', 'metadata over plain http decides whom to trust');
+}
+
+// ---- the own metadata asks for the ID the settings name ----
+for (const [field, want] of [['urn:oasis:names:tc:SAML:attribute:pairwise-id', '>pairwise-id<'], ['urn:oasis:names:tc:SAML:attribute:subject-id', '>subject-id<'], ['uid', null]]) {
+  const xml = await serviceProviderMetadata(samlConfig({ ...base, SAML_ID_FIELD: field }));
+  eq(xml.includes('subject-id:req'), !!want, `metadata for ${field}`);
+  if (want) check(xml.includes(want) && xml.indexOf('<Extensions>') < xml.indexOf('<SPSSODescriptor'), `asks for it: ${xml.slice(0, 700)}`);
 }
 
 // ---- the profile ----
