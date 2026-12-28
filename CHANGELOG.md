@@ -8,7 +8,6 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ## [Unreleased]
 
 ### Fixed
-
 - In a project with manual commits, the ZIP download, the download for
   submission and the export of your account no longer hold half-written files
   when a pull is just bringing in new commits.
@@ -25,6 +24,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - For screen readers: what a key just did, such as "Tab now leaves the editor",
   is no longer replaced before it is read out when a typeset ends in the same
   moment.
+- The PDF viewer in an assistant's chat no longer makes the browser report a
+  blocked `eval`: a library tried whether it is allowed. The viewer worked all
+  the same.
 
 ## [1.29.0] — 2026-12-28
 

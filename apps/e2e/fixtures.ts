@@ -33,12 +33,16 @@ export const choseSource = (page: Page) => page.addInitScript(() => {
 /** What browsers reported as blocked, or as breaking a policy that is only reported, since the running test began. */
 const blocked: string[] = [];
 const watched = new WeakSet<BrowserContext>();
-function watchPolicy(context: BrowserContext): void {
+async function watchPolicy(context: BrowserContext): Promise<void> {
   if (watched.has(context)) return;
   watched.add(context);
+  // a try that the page catches (is eval allowed here?) reaches only Firefox's console: the event names it everywhere
+  await context.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => console.error(`Content-Security-Policy event: ${e.effectiveDirective} ${e.blockedURI}`)));
   context.on('console', (m) => {
     // a policy that is only reported says so at level info
     if (!/content[- ]security[- ]policy/i.test(m.text()) || (m.type() !== 'error' && !/report-only/i.test(m.text()))) return;
+    // Firefox asks for an icon of its own accord
+    if (/\/favicon\.ico\b/.test(m.text())) return;
     // A project file or a logo opened as a page of its own is held by a policy meant to stop it (RAW_FILE_CSP).
     const url = m.page()?.url() ?? '';
     if (!/\/api\//.test(new URL(url || 'about:blank').pathname)) blocked.push(`${m.text().slice(0, 300)} (${url})`);
@@ -57,7 +61,7 @@ export const takeBlocked = (): string[] => blocked.splice(0);
 export const test = base.extend<{ policyHolds: void }, { watchedBrowser: void }>({
   watchedBrowser: [async ({ browser }, use) => {
     const make = browser.newContext.bind(browser);
-    browser.newContext = async (...args) => { const c = await make(...args); watchPolicy(c); return c; };
+    browser.newContext = async (...args) => { const c = await make(...args); await watchPolicy(c); return c; };
     await use();
   }, { scope: 'worker', auto: true }],
   policyHolds: [async ({ watchedBrowser: _w }, use) => {
@@ -66,7 +70,7 @@ export const test = base.extend<{ policyHolds: void }, { watchedBrowser: void }>
     expect(blocked, 'blocked by the page\u2019s own Content-Security-Policy').toEqual([]);
   }, { auto: true }],
   context: async ({ context }, use) => {
-    watchPolicy(context);
+    await watchPolicy(context);
     if (process.env.E2E_LINUX_FONTS) {
       await context.addInitScript((css) => {
         document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = css; document.head.append(s); });

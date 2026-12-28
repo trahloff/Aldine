@@ -1,3 +1,4 @@
+import './noEval';
 // The worker build must be evaluated before the display build: it registers
 // globalThis.pdfjsWorker, which makes pdf.js run its worker on the main thread.
 // A real Worker is impossible under the MCP App sandbox CSP (no worker-src,
