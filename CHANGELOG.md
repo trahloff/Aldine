@@ -7,6 +7,25 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- In a project with manual commits, the ZIP download, the download for
+  submission and the export of your account no longer hold half-written files
+  when a pull is just bringing in new commits.
+- Search, the word count, **Check references**, the check before submission and
+  the warnings about results no longer mix files from before and after a pull
+  that comes in while they read.
+- **Check references** shows the result of a running check also when the server
+  did not answer for a moment meanwhile, or asked to be asked less often. The
+  panel stopped asking after one failed answer and went on saying that the check
+  runs.
+- After you sign in again over an open project, the card that says your session
+  has ended no longer comes back and stays. An answer from before the sign-in,
+  slow on its way, brought it up again.
+- For screen readers: what a key just did, such as "Tab now leaves the editor",
+  is no longer replaced before it is read out when a typeset ends in the same
+  moment.
+
 ## [1.29.0] — 2026-12-28
 
 A whole self-hosted Overleaf can now move to Aldine, universities can sign in

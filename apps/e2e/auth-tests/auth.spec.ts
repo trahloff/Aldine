@@ -980,6 +980,54 @@ test.describe('auth', () => {
     await expect(page.getByTestId('projects-error')).toHaveCount(0);
   });
 
+  test('an answer from before the sign-in does not bring the card of the ended session back', async ({ page, context }) => {
+    await context.setExtraHTTPHeaders({ 'x-forwarded-for': '203.0.113.67' });
+    await register(page, uniq());
+    const proj = await (await page.request.post('/api/projects', { data: { name: 'Late Refusal' } })).json();
+    await page.goto(`/p/${proj.id}`);
+    await expect(page.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true');
+
+    // the server refuses the comments, and its answer is long on the way
+    let arrive = () => {};
+    const late = new Promise<void>((r) => { arrive = r; });
+    let refused = 0;
+    await page.route(/\/comments\?/, async (route) => {
+      const answer = await route.fetch();
+      if (answer.status() === 401) { refused++; await late; }
+      await route.fulfill({ response: answer });
+    });
+    expect((await page.request.post('/api/auth/logout')).ok()).toBeTruthy();
+    await page.getByTestId('tab-review').click({ force: true });
+    await expect.poll(() => refused).toBeGreaterThan(0);
+    await page.getByTestId('typeset-button').click({ force: true });
+    await expect(page.getByTestId('session-ended')).toBeVisible();
+    await page.getByTestId('project-signin').click();
+    await page.getByTestId('auth-password').fill('password123');
+    await page.getByTestId('auth-submit').click();
+    await expect(page.getByTestId('session-ended')).toHaveCount(0);
+
+    const got = page.waitForResponse((r) => /\/comments\?/.test(r.url()) && r.status() === 401);
+    arrive();
+    await got;
+    await page.waitForTimeout(500);
+    await expect(page.getByTestId('session-ended')).toHaveCount(0);
+    await expect(page.getByTestId('editor-shell')).not.toHaveAttribute('inert', '');
+  });
+
+  test('the card of the ended session shows also when the server cannot say who is signed in', async ({ page, context }) => {
+    await context.setExtraHTTPHeaders({ 'x-forwarded-for': '203.0.113.68' });
+    await register(page, uniq());
+    const proj = await (await page.request.post('/api/projects', { data: { name: 'Nobody Says' } })).json();
+    await page.goto(`/p/${proj.id}`);
+    await expect(page.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true');
+    let asked = 0;
+    await page.route('**/api/auth/me', (route) => { asked++; return route.fulfill({ status: 503, json: { error: 'not now' } }); });
+    expect((await page.request.post('/api/auth/logout')).ok()).toBeTruthy();
+    await page.getByTestId('tab-review').click({ force: true });
+    await expect(page.getByTestId('session-ended')).toBeVisible();
+    expect(asked).toBeGreaterThan(0);
+  });
+
   test('collaborators see each other under their account names, not the anonymous writer', async ({ page, browser }) => {
     const email = uniq();
     await register(page, email, 'password123', 'Ada Presence');

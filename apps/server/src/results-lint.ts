@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import * as store from './store.js';
 import * as gitops from './gitops.js';
+import { readSettled } from './rewriting.js';
 import { flushBranchDocs, docView } from './collab.js';
 import { guessRoot } from './root.js';
 import { FENCE, cells, closesFence, isSeparator, memoryWarnings, tooLong, type MemoryWarning } from './memory-lint.js';
@@ -620,6 +621,8 @@ export async function resultsWarnings(projectId: string, branch: string, { flush
 
 /** The editor's warnings for a branch: the memory files and the results checks, open documents flushed once. */
 export async function lintWarnings(projectId: string, branch: string): Promise<MemoryWarning[]> {
-  flushBranchDocs(projectId, branch);
-  return [...await memoryWarnings(projectId, branch, { flush: false }), ...await resultsWarnings(projectId, branch, { flush: false })];
+  return readSettled(projectId, branch, async () => {
+    flushBranchDocs(projectId, branch);
+    return [...await memoryWarnings(projectId, branch, { flush: false }), ...await resultsWarnings(projectId, branch, { flush: false })];
+  });
 }
