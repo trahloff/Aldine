@@ -780,6 +780,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   it stays out of history, new branches and the ZIP download.
 - A tooltip also appears when you scroll and stop with the pointer on a button
   or a cut-off name. Before, you had to move the pointer away and back.
+- Comments, strings, links and references are easier to read on a line with a
+  typeset error or warning; in the dark theme their contrast was below 4.5:1.
 
 ## [1.28.1] — 2026-12-22
 

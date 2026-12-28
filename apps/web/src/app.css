@@ -2072,8 +2072,8 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
    --warn-text, which holds 3:1 on the light panel where --warn does not. */
 .code-pane .cm-lineNumbers .cm-gutterElement.cm-diag-gl { box-shadow: inset 3px 0 0 var(--error); color: var(--text); cursor: default; }
 .code-pane .cm-lineNumbers .cm-gutterElement.cm-diag-gl--warning { box-shadow: inset 3px 0 0 var(--warn-text); }
-.cm-diag-line--error { background: var(--error-soft); }
-.cm-diag-line--warning { background: var(--warn-soft); }
+.cm-diag-line--error { background: color-mix(in srgb, var(--error-soft) 60%, transparent); }
+.cm-diag-line--warning { background: color-mix(in srgb, var(--warn-soft) 60%, transparent); }
 /* the line holding a bar is its box: a problem inside a drawn table puts the bar on the table's first line */
 .cm-visual .cm-line:has(> .cm-diag-bar) { position: relative; }
 /* a 12px target around a 3px bar, in the margin left of the text */
