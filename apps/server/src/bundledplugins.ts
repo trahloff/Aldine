@@ -10,7 +10,7 @@ import { config } from './config.js';
  */
 export const BUNDLED: Record<string, string> = {
   aifix: '7acd76298f6235b76c4400f06aa5d09ce9d5c97916cc3d8fe9ee9243e7097de2',
-  references: 'a658fb1bec4b047997aa7e7e5e55f97729b21bcdd1d545b5024eb461b68b30e6',
+  references: '71cd55440db7997d1e434742b2b6476a07498976e41f3df871877e5dd64fe500',
   zotero: 'ebf5b7dd3c019441316911940b8771d55c84a1e3d843fc734e27e6a7f284bc67',
 };
 

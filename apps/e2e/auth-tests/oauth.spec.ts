@@ -32,6 +32,8 @@ class LoopbackClient {
   get redirectUri() { return `http://127.0.0.1:${this.port}/callback`; }
   /** Resolves with the next redirect's query parameters. Call BEFORE clicking. */
   next(): Promise<URLSearchParams> { return new Promise((r) => this.waiters.push(r)); }
+  /** Waits until the browser shows this client's page. Its address, not a part of it: the consent page's own holds it as redirect_uri. */
+  landed(page: import('@playwright/test').Page) { return page.waitForURL((u) => u.href.startsWith(this.redirectUri)); }
   async stop() { await new Promise<void>((r) => this.server.close(() => r())); }
 }
 
@@ -151,7 +153,7 @@ test.describe('OAuth Connect flow', () => {
     expect(q.get('error')).toBe('access_denied');
     expect(q.get('state')).toBe('deny-state');
     expect(q.get('code')).toBeNull();
-    await page.waitForURL(/127\.0\.0\.1/);
+    await loopback.landed(page);
   });
 
   test('a failed project-list load says so instead of "no projects yet", and keeps Allow disabled', async ({ page, baseURL }) => {
@@ -197,7 +199,7 @@ test.describe('OAuth Connect flow', () => {
     expect(code).toBeTruthy();
     expect(q.get('state')).toBe('allow-state');
     expect(q.get('error')).toBeNull();
-    await page.waitForURL(/127\.0\.0\.1/);
+    await loopback.landed(page);
 
     // PKCE exchange from a cookie-less context: the code, not the session, is the credential
     const exchange = await anon.post('/oauth/token', { form: { grant_type: 'authorization_code', code: code!, client_id: clientId, redirect_uri: loopback.redirectUri, code_verifier: verifier, resource: `${base}/mcp` } });
@@ -223,7 +225,7 @@ test.describe('OAuth Connect flow', () => {
     const landed2 = loopback.next();
     await page.getByTestId('oauth-allow').click();
     const code2 = (await landed2).get('code')!;
-    await page.waitForURL(/127\.0\.0\.1/);
+    await loopback.landed(page);
     const live = await (await anon.post('/oauth/token', { form: { grant_type: 'authorization_code', code: code2, client_id: clientId, redirect_uri: loopback.redirectUri, code_verifier: again.verifier } })).json();
     expect(live.access_token).toMatch(/^aldn_/);
 
@@ -280,7 +282,7 @@ test.describe('OAuth Connect flow', () => {
     const landed = loopback.next();
     await page.getByTestId('oauth-allow').click();
     const code = (await landed).get('code')!;
-    await page.waitForURL(/127\.0\.0\.1/);
+    await loopback.landed(page);
     const tokens = await (await anon.post('/oauth/token', { form: { grant_type: 'authorization_code', code, client_id: clientId, redirect_uri: loopback.redirectUri, code_verifier: verifier } })).json();
     expect(tokens.access_token).toMatch(/^aldn_/);
 
@@ -325,7 +327,7 @@ test.describe('OAuth Connect flow', () => {
     const landed = loopback.next();
     await page.getByTestId('oauth-allow').click();
     const code = (await landed).get('code')!;
-    await page.waitForURL(/127\.0\.0\.1/);
+    await loopback.landed(page);
     const tokens = await (await anon.post('/oauth/token', { form: { grant_type: 'authorization_code', code, client_id: removable, redirect_uri: loopback.redirectUri, code_verifier: verifier } })).json();
     const ping = () => anon.post('/mcp', { data: { jsonrpc: '2.0', method: 'ping', id: 1 }, headers: { authorization: `Bearer ${tokens.access_token}`, accept: 'application/json, text/event-stream' } });
     expect((await ping()).status()).toBe(200);

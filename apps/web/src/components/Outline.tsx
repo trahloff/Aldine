@@ -32,7 +32,19 @@ export default function Outline({ entries, current, open, onToggle, onPick }: Pr
     setCursor(to);
     list.current?.querySelectorAll<HTMLElement>('[role="treeitem"]')[to]?.focus();
   };
+  // The list does not move under a press: the release would land on another
+  // heading, and the click on none.
+  const pressed = useRef(false);
+  const onPress = () => {
+    pressed.current = true;
+    const over = () => {
+      for (const t of ['pointerup', 'pointercancel']) window.removeEventListener(t, over);
+      setTimeout(() => { pressed.current = false; }); // the click comes after the release
+    };
+    for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, over);
+  };
   useEffect(() => {
+    if (pressed.current) return;
     list.current?.querySelector<HTMLElement>('.outline__item--current')?.scrollIntoView({ block: 'nearest' });
   }, [current, open]);
   return (
@@ -48,6 +60,7 @@ export default function Outline({ entries, current, open, onToggle, onPick }: Pr
           role="tree"
           aria-label="Sections"
           onKeyDown={onKey}
+          onPointerDown={onPress}
           // leaving the list, the Tab stop goes back to the heading the caret is in
           onBlur={(e) => { if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setCursor(null); }}
         >

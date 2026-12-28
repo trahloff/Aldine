@@ -214,7 +214,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   service: literature search, DOI and arXiv look-up, Zotero, reference look-ups,
   profile pictures, publishers' templates, the AI error fix and public git
   hosts, all with one setting. What cannot work then is taken off the page. Your
-  identity provider, mail server and own git host stay
+  identity provider, mail server and own git host stay, and so does an AI
+  service of your own in `ALDINE_AI_BASE_URL`
   ([docs/OUTSIDE_SERVICES.md](docs/OUTSIDE_SERVICES.md), with every host).
 - `ALDINE_ACCESSIBILITY_URL` links your accessibility statement beside the
   privacy policy, legal notice and terms. Public bodies in the EU have to
@@ -282,6 +283,13 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- The check for hidden text in a PDF works with a compiler run from a checkout
+  on Linux with Node 24, where typesets are confined. It said that it had
+  checked the PDF and had looked at no page. The check also has the memory
+  `PDF_CHECK_MEM_MB` gives it, 1024 MB: address space that Node sets aside and
+  does not use counted for half of it.
+- A compiler that was killed while it typeset clears that run's temporary folder
+  away when it starts again. Each one stayed until the container was replaced.
 - Papers that load `thmtools` or `thm-restate` and let two kinds of theorem
   share one counter, as `\newtheorem{claim}[theorem]{Claim}` does, typeset
   without "Command \c@claim already defined" again. LaTeX of June 2026 brought
@@ -291,6 +299,12 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   printed "?? 1" instead of "claim 1", with only a warning. This too came with
   LaTeX of June 2026. A name set with `\crefname` is used as before, and
   several claims in one `\cref` still need one: `cleveref` makes no plurals.
+- A click on a heading in the **Outline** no longer does nothing now and then:
+  the list could scroll to the heading the caret is in between the press and
+  the release.
+- **Check references** no longer keeps saying "Could not read the reference
+  check" after the server answers again: the panel drops it as soon as it is
+  shown and has read the check.
 - `\bibliography{./refs}`, `\bibliographystyle{./bst/style}` and names that
   begin with `../` work: BibTeX looked for them in the output folder, so the
   references stayed "?".
@@ -312,6 +326,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   Those left by earlier deletions are dropped at the next start.
 - While the typesetting service does not answer, the last PDF stays on screen,
   with a note that it is out of date and **Try again**. It went away.
+- `ALDINE_MCP_TYPING_GRACE_MS=0` turns off the guard that holds an assistant's
+  edit back where somebody is typing, as [docs/AGENT_API.md](docs/AGENT_API.md)
+  says. It was taken for the default of 8 seconds.
 - The note over the PDF no longer tells a guest that it is being typeset again
   or which key to press.
 - Marking words in the PDF while a typeset ends no longer jumps the selection
