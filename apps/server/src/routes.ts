@@ -2788,8 +2788,11 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // `undoable=1`: delete only if the deletion can be undone (its commit
   // reverted, or with manual commits its contents kept); else 409 no-undo and
   // nothing changes, so the client can ask first. `undoable=saved`: refuse
-  // only while open files cannot be stored. `reason` then says whether the
-  // latest edits to what is deleted are among them (unsaved) or not (disk).
+  // only while open files cannot be stored or the latest edits cannot be
+  // committed. `reason` then says whether the latest edits to what is deleted
+  // are stored nowhere (unsaved) or not (disk). Without `undoable` the
+  // deletion goes on, and the answer has `reason` and `warning` for text the
+  // history lacks.
   app.delete<{ Params: { id: string }; Querystring: Q & { author?: string; undoable?: string } }>('/api/projects/:id/file', async (req, reply) => {
     const { branch = 'main', path: rel } = req.query;
     if (!rel) return reply.code(400).send({ error: 'path required' });
@@ -2830,6 +2833,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const sign = () => { if (existed && norm) signNextSave(req, branch, wasDir ? listed.filter((p) => p.startsWith(`${norm}/`)) : [norm]); };
     let commit: string | null = null;
     let undo: string | null = null;
+    let lost: 'unsaved' | 'disk' | null = null;
     const contents = () => (wasDir ? listed.filter((p) => p.startsWith(`${norm}/`) && !store.isDirectory(req.params.id, branch, p)) : [norm!])
       .filter((p) => store.fileExists(req.params.id, branch, p))
       .map((p) => ({ path: p, before: store.readFile(req.params.id, branch, p), after: null }));
@@ -2850,9 +2854,17 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const lacking = flush();
       if (lacking && asksFirst) return noUndo(lacking);
       const full = await gitops.withRepoLock(req.params.id, async () => {
+        const checkpoint = () => gitops.checkpointPathsHeld(req.params.id, branch, inside).then(() => true, (err) => {
+          req.log.warn({ err }, 'committing the latest edits before a deletion failed');
+          return false;
+        });
+        // Tried while the documents are open: a refusal after they were
+        // closed would leave the tabs that have them disconnected.
+        if (asksFirst && !(await checkpoint())) return 'disk' as const;
         // The disk can have filled up while this waited.
         const lacks = flush();
         if (lacks && asksFirst) return lacks;
+        if (lacks === 'unsaved') lost = lacks;
         // What the files hold is committed first, so the undo brings back their
         // latest text, not the last autosave's. Their documents close before
         // that: a word typed during the commit would be in the document only,
@@ -2860,7 +2872,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         evict();
         const release = holdForDeletion(req.params.id, branch, norm!, inside);
         try {
-          await gitops.checkpointPathsHeld(req.params.id, branch, inside).catch(() => {});
+          if (!(await checkpoint())) {
+            if (asksFirst) return 'disk' as const;
+            lost ??= 'disk';
+          }
           remove();
           const r = await gitops.commitRemovalHeld(req.params.id, branch, norm!, `Delete ${wasDir ? `folder ${norm}` : norm}`, commitAuthor(req, req.query.author)).catch(() => null);
           if (r?.committed && r.hash) commit = r.hash.slice(0, 7);
@@ -2872,10 +2887,11 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     } else {
       let latest = image;
       const full = await betweenRewrites(req.params.id, () => {
-        if (undo) {
+        if (existed && norm) {
           const lacks = flush();
           if (lacks && asksFirst) return lacks;
-          latest = contents();
+          if (lacks === 'unsaved') lost = lacks;
+          if (undo) latest = contents();
         }
         remove();
         sign();
@@ -2912,7 +2928,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         bumpFilesSignal(req.params.id, branch);
       }
     } catch { /* meta unreadable — leave as-is */ }
-    return { ok: true, ...(newRoot ? { newRoot } : {}), commit, pending: existed && manual, ...(manual ? { undo } : {}) };
+    const edits = `The latest edits to ${wasDir ? `files in ${norm}` : norm}`;
+    const warning = lost === 'unsaved' ? `${edits} were not saved and are lost. The history may have an earlier version.`
+      : `${edits} could not be saved to the project history before it was deleted. The history may have an earlier version.`;
+    return { ok: true, ...(newRoot ? { newRoot } : {}), commit, pending: existed && manual, ...(manual ? { undo } : {}), ...(lost ? { reason: lost, warning } : {}) };
   });
 
   // ---------- search and replace across the branch ----------

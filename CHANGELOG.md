@@ -220,6 +220,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- When the latest edits to a file cannot be saved to the project history,
+  deleting the file asks first. It went at once, and **Undo** brought back an
+  older text. Over the API, a deletion that loses unsaved edits says so in its
+  answer (`warning` and `reason`).
 - A project whose deletion for good stopped halfway no longer keeps text that
   could not be saved in the server's memory until a restart.
 - Renaming a file or folder to a place inside a file, a folder into itself

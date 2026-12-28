@@ -848,7 +848,13 @@ If you do not want to expose the instance:
   create files, typeset, commit and add references in the projects it
   reaches, and create projects if unscoped. The same credential on the REST
   API can also rename and delete files, revert commits, start a branch,
-  comment and change the project's settings. No MCP tool reverts: undoing
+  comment and change the project's settings. Deleting a file with
+  `DELETE /api/projects/<id>/file` goes ahead also when the latest edits to it
+  could not be saved, on a full disk for example; the answer then has a
+  `warning` for the person and a `reason`: `unsaved` (those edits are lost) or
+  `disk` (they are missing from the project history). With `undoable=1` the
+  server refuses instead (409, code `no-undo`) and deletes nothing whenever
+  the deletion could not be undone. No MCP tool reverts: undoing
   Claude's work is the person's, from the review prompt or History (see
   "Review" above).
   Protected (showcase) projects stay read-only. Agent typesets take at most
