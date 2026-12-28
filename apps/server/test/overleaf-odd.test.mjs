@@ -395,6 +395,36 @@ if (pgUrl) await admin(`DROP DATABASE ${pgName}`);
   eq([await ended, Date.now() - asked < 5_000], [130, true], `in the middle of a project: ${err}`);
 }
 
+// ---- names with control characters, a file deleted here and a tag made here before the data folder was completed ----
+{
+  const L = lab('names-and-tags');
+  const a = L.o.user('mal@example.org', '=1+1\x1b[31m\nMal', 'X');
+  const two = ['Deleted', 'Tagged'].map((name) => {
+    const P = L.o.project(a, `${name}\x1b]0;owned\x07\x1b[2J\n- Both sides agree in everything`, { docs: { 'main.tex': 'one', 'b\x1b[2J.tex': 'b' } });
+    L.o.chunk(P.id, 0, {}, [{ operations: [['main.tex', 'one'], ['b\x1b[2J.tex', 'b']].map(([pathname, t]) => ({ pathname, file: { hash: L.o.blob(P.id, t) } })), timestamp: when(1), authors: [], v2Authors: [a] }]);
+    return P;
+  });
+  L.o.dump();
+  const blobs = path.join(L.exp, 'data/history/overleaf-project-blobs');
+  fs.renameSync(blobs, path.join(L.base, 'aside'));
+  const clean = (r) => check(!/[\x00-\x09\x0b-\x1f\x7f-\x9f]/.test(r.all.replaceAll('\t', '')) && !/^- Both sides agree in everything$/m.test(r.out), `names do not steer the terminal: ${JSON.stringify(r.all)}`);
+  clean(L.run('plan'));
+  clean(L.run('move'));
+  const [deleted, tagged] = two.map((P) => L.dir(P.id));
+  git(deleted, 'rm', '-q', 'main.tex');
+  git(deleted, '-c', 'user.name=x', '-c', 'user.email=x@x', 'commit', '-qm', 'gone');
+  const head = git(deleted, 'rev-parse', 'main');
+  git(tagged, 'tag', 'mine');
+  const at = git(tagged, 'rev-parse', 'mine');
+  fs.renameSync(path.join(L.base, 'aside'), blobs);
+  clean(L.run('move'));
+  eq([git(deleted, 'rev-parse', 'main'), fs.existsSync(path.join(deleted, 'main.tex'))], [head, false], 'a file deleted here stays deleted when the history comes');
+  eq(git(tagged, 'rev-parse', 'mine'), at, 'and a tag made here stays where it is');
+  const again = L.run('move');
+  clean(again);
+  check(/2 did not change/.test(again.out), `and once: ${again.all}`);
+}
+
 // ---- a long report says that it is cut ----
 {
   const file = path.join(tmp, 'report.mts');
