@@ -305,6 +305,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   with a note that it is out of date and **Try again**. It went away.
 - The note over the PDF no longer tells a guest that it is being typeset again
   or which key to press.
+- Marking words in the PDF while a typeset ends no longer jumps the selection
+  to the top of the page, so **Comment** no longer takes the wrong words. The
+  new pages wait until you let go of the button, and the words stay selected
+  if they read the same there.
 - A right click in the PDF no longer makes **Comment** forget the words you
   selected there.
 - **Show**, after you add a comment or a suggestion with the sidebar closed,

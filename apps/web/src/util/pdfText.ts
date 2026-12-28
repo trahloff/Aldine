@@ -210,3 +210,52 @@ export function linesOf(root: HTMLElement, range: Range): { left: number; right:
   }
   return out;
 }
+
+/** An end of a selection as a page's text item and the character in it. */
+interface TextPlace { page: number; item: number; at: number; str: string }
+
+function placeIn(pages: ReadonlyMap<number, TextSpans>, node: Node | null, offset: number): TextPlace | null {
+  if (!node) return null;
+  for (const [page, { divs, strs }] of pages) {
+    const item = divs.findIndex((d) => d.contains(node));
+    if (item < 0) continue;
+    // Find's marks split an item's text into several nodes
+    const upTo = document.createRange();
+    upTo.setStart(divs[item], 0);
+    upTo.setEnd(node, offset);
+    return { page, item, at: upTo.toString().length, str: strs[item] };
+  }
+  return null;
+}
+
+function nodeAt(pages: ReadonlyMap<number, TextSpans>, { page, item, at, str }: TextPlace): [Node, number] | null {
+  const spans = pages.get(page);
+  if (!spans || spans.strs[item] !== str) return null;
+  const walker = document.createTreeWalker(spans.divs[item], NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(), left = at; n; n = walker.nextNode()) {
+    const { length } = (n as Text).data;
+    if (left <= length) return [n, left];
+    left -= length;
+  }
+  return null;
+}
+
+/**
+ * The selection over the pages `from`, to be made again over the pages that
+ * replace them: the browser drops one whose elements go. Call this before
+ * they are replaced and what it returns after. Text that reads otherwise in
+ * the new pages is not selected.
+ */
+export function carrySelection(from: ReadonlyMap<number, TextSpans>): (to: ReadonlyMap<number, TextSpans>) => void {
+  const sel = document.getSelection();
+  if (!sel || sel.isCollapsed) return () => {};
+  const text = sel.toString();
+  const anchor = placeIn(from, sel.anchorNode, sel.anchorOffset), focus = placeIn(from, sel.focusNode, sel.focusOffset);
+  if (!anchor || !focus) return () => {};
+  return (to) => {
+    const a = nodeAt(to, anchor), f = nodeAt(to, focus);
+    if (!a || !f) return;
+    sel.setBaseAndExtent(...a, ...f);
+    if (sel.toString() !== text) sel.removeAllRanges();
+  };
+}
