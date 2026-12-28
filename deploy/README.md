@@ -688,6 +688,60 @@ and a signed-in browser session (access tokens are refused), accept only a
 JSON body, so a form on another site cannot trigger them, and are limited
 to `RL_ADMIN_BURST` (default 30) in a row per administrator.
 
+### The sign-in log
+
+With accounts on, the server writes one line to its log for each sign-in,
+refused sign-in, sign-out and change of password:
+
+```
+[aldine] sign-in signed-in account=kJ3vX0aQ2mZp method=oidc from=192.0.2.0/24
+[aldine] sign-in refused reason=wrong-password account=kJ3vX0aQ2mZp method=password from=192.0.2.0/24
+[aldine] sign-in refused reason=unknown-account account=unknown method=password from=2001:db8:12::/48
+[aldine] sign-in signed-out account=kJ3vX0aQ2mZp from=192.0.2.0/24
+```
+
+- The other events are `signed-up`, `password-changed` and `password-reset`.
+- A refusal gives its reason: `wrong-password`, `unknown-account`,
+  `disabled`, `awaiting-approval`, `too-many-tries` (at most one line a minute
+  for each address, so that a flood of tries cannot push older lines out),
+  and for single sign-on `provider-refused` (refused or cancelled there),
+  `provider-answer` (its answer did not pass, a missing group for example),
+  `state` (the browser came back without the sign-in it began) and
+  `account-conflict` (another account has the address).
+- `account` is the account's id, never its address or name. **Manage** on
+  `/admin` shows the id of each account. An address without an account is not
+  written down: people sometimes type their password there. No line holds a
+  password, a token, a session or a text from the request or the provider.
+- `from` is shortened to the network (an IPv4 /24, an IPv6 /48).
+  `ALDINE_SIGNIN_LOG_ADDRESS=full` writes the whole address, for a tool that
+  blocks attackers by address; `none` leaves it out.
+- A session that runs out leaves no line, nor does an access token, a
+  connected assistant or a guest of a share link.
+
+What administrators do on `/admin` is in the same log, with the
+administrator's and the account's address and id ([above](#managing-accounts)).
+`docker compose … logs -t app | grep -E '\] (sign-in|admin|account) '` lists
+all of it with times.
+
+**How long the lines stay** is up to Docker; Aldine deletes none. With
+`deploy/docker-compose.prod.yml` each container keeps five files of 10 MB,
+so the age depends on how much is logged, and without it Docker keeps
+everything. Either way the log goes with the container, which an update
+replaces. For a fixed number of days, and a log that outlives updates, hand it
+to the system's journal in an override file:
+
+```yaml
+services:
+  app:
+    logging:
+      driver: journald
+      options: { tag: aldine }
+```
+
+and set the days in `/etc/systemd/journald.conf`, for the whole machine
+(`MaxRetentionSec=14day`, then `systemctl restart systemd-journald`). Your
+privacy notice should name the figure.
+
 ### What people do themselves
 
 Everyone with an account has **Your data** at the bottom of Account settings,
@@ -895,6 +949,7 @@ arrived.
 | `AUTH_ENABLED` | `1` (or `true`, `yes`, `on`) = multi-user login, ownership, sharing. Unset (or `0`, `false`, `no`, `off`) = single-tenant, no login. Any other value stops the server at start. With accounts off and `ALDINE_PUBLIC_URL` naming a host other than this machine (or `TRUST_PROXY` set), the server logs a warning at start |
 | `ALDINE_ADMIN_EMAILS` | Comma-separated emails that may open `/admin` (accounts, active users, projects, compile time) and disable, confirm, reset or delete accounts there (see [Managing accounts](#managing-accounts)). Never project content; needs `AUTH_ENABLED=1` to mean anything. A password account counts only once it has confirmed its address (see [Sign-up and invites](#sign-up-and-invites)) |
 | `ALDINE_SSO_ONLY` | `1` = disable password auth entirely (SSO only) |
+| `ALDINE_SIGNIN_LOG_ADDRESS` | The client's address in [the sign-in log](#the-sign-in-log): `short` (default) = the network only, `full`, or `none` |
 | `ALDINE_SIGNUP` | `open` (default) = anyone who reaches the instance can create an account; `approval` = every account created from then on, password or single sign-on, waits until an administrator approves it on `/admin`, unless an open project invitation is for its proven address or ORCID iD (see [Approving new accounts](#approving-new-accounts)). Accounts that already exist are not affected. Any other value counts as `approval` and is warned about at boot |
 | `GOOGLE_OAUTH_CLIENT_ID/SECRET` | Google SSO |
 | `GITHUB_LOGIN_CLIENT_ID/SECRET` | GitHub SSO (login), on github.com; `GITHUB_URL` does not move sign-in |

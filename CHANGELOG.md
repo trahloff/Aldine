@@ -176,6 +176,13 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - `ALDINE_ACCESSIBILITY_URL` links your accessibility statement beside the
   privacy policy, legal notice and terms. Public bodies in the EU have to
   publish one.
+- The server log has a line for each sign-in, refused sign-in, sign-out and
+  change of password, with the reason of a refusal. It names the account by its
+  id, which **Manage** on `/admin` now shows, and the address of the network and
+  not of the person (`ALDINE_SIGNIN_LOG_ADDRESS`: `short`, `full` or `none`).
+  An address without an account is not written down, nor is any secret
+  ([deploy/README.md](deploy/README.md#the-sign-in-log), also on how long the
+  lines stay).
 
 ### Changed
 - Someone who can view or review a project, and not edit it, starts on the PDF

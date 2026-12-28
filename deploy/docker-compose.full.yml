@@ -36,6 +36,8 @@ services:
       ALDINE_SSO_ONLY: ${ALDINE_SSO_ONLY:-}
       # Addresses, comma-separated, whose accounts may open /admin.
       ALDINE_ADMIN_EMAILS: ${ALDINE_ADMIN_EMAILS:-}
+      # The client address in the sign-in log: short (blank), full or none.
+      ALDINE_SIGNIN_LOG_ADDRESS: ${ALDINE_SIGNIN_LOG_ADDRESS:-}
       # ALDINE_SIGNUP=approval: new accounts wait until an administrator
       # approves them on /admin.
       ALDINE_SIGNUP: ${ALDINE_SIGNUP:-}
