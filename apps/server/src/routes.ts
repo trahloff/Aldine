@@ -2716,7 +2716,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     // Without a document, as from a link, only the last file of that name can be meant.
     const last = clients.length ? -1 : all.findIndex((t) => t.itself);
     const trails = last < 0 ? all : all.slice(0, last + 1);
-    if (isThere(norm)) return { known: true, now: norm };
+    const listed = store.listedName(req.params.id, branch, norm);
+    if (isThere(listed)) return { known: true, now: listed };
     const found = trails.find((t) => t.path !== null && isThere(t.path)) ?? trails.find((t) => t.path === null);
     if (!found) return { known: false, now: null };
     const { by } = found;
@@ -2961,7 +2962,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const flush = (): 'unsaved' | 'disk' | null => {
       try { flushBranchDocs(req.params.id, branch, inside); return null; } catch (err) {
         if (!(err instanceof NotStoredError)) throw err;
-        return err.files.some((f) => f === norm || (wasDir && f.startsWith(`${norm}/`))) ? 'unsaved' : 'disk';
+        return err.files.some((f) => nameKey(f) === nameKey(norm!) || (wasDir && nameKey(f).startsWith(`${nameKey(norm!)}/`))) ? 'unsaved' : 'disk';
       }
     };
     const noUndo = (reason?: string | null) => reply.code(409).send({ error: `Deleting ${norm} cannot be undone`, code: 'no-undo', ...(reason ? { reason } : {}) });

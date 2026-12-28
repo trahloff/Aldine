@@ -115,6 +115,7 @@ export async function pullIntoEditors(id: string, o: PullOptions): Promise<PullR
   return gitops.withRepoLock(id, async () => {
     if (o.still && !(await o.still())) return { kind: 'current' };
     for (let attempt = 1; ; attempt++) {
+      let blocked = '';
       const done: { result?: PullResult; committed?: boolean } = {};
       await rewriteUnderDocs(id, 'main', async (open) => {
         const c = o.commit;
@@ -127,7 +128,7 @@ export async function pullIntoEditors(id: string, o: PullOptions): Promise<PullR
         if (files.length || [...open].some(([p, text]) => comes.has(nameKey(p)) && textOnDisk(id, p) !== text)) return [];
         try { await gitops.fastForwardHeld(id, plan.target, plan.changed); }
         catch (err) {
-          if (gitops.IN_THE_WAY_RE.test(String((err as Error)?.message))) return []; // appeared since the look above
+          if (gitops.IN_THE_WAY_RE.test(String((err as Error)?.message))) { blocked = String((err as Error).message).replace(/\s+/g, ' ').trim().slice(0, 300); return []; } // appeared since the look above
           throw err;
         }
         done.result = { kind: 'pulled', merged: plan.target !== tip };
@@ -135,7 +136,7 @@ export async function pullIntoEditors(id: string, o: PullOptions): Promise<PullR
       });
       if (done.committed) notifyCommitted(id, 'main', o.push?.() ?? true);
       if (done.result) return done.result;
-      if (attempt === ATTEMPTS) throw new PlainError('Files of this project keep changing. Try again in a moment.');
+      if (attempt === ATTEMPTS) throw new PlainError(blocked ? `Git could not put the new commits in place, so nothing was changed: ${blocked}` : 'Files of this project keep changing. Try again in a moment.');
     }
   });
 }

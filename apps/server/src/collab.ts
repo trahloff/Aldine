@@ -5,7 +5,7 @@ import { isUtf8 } from 'node:buffer';
 import { IncomingMessage, MessageType, Server as HocuspocusServer } from '@hocuspocus/server';
 import type { Hocuspocus } from '@hocuspocus/server';
 import * as Y from 'yjs';
-import { BranchGoneError, assertUtf8, beingPurged, branchDir, fileExists, projectDeleted, readMeta } from './store.js';
+import { BranchGoneError, assertUtf8, beingPurged, branchDir, fileExists, listedName, projectDeleted, readMeta } from './store.js';
 import { config } from './config.js';
 import { autosave, ensureWorktree, registerAttributedPaths, pendingAttributionKeys, commitAgentWriteHeld, AGENT_COMMIT_AUTHOR, onBranchReplaced, noteWriters, type Writer } from './gitops.js';
 import { NotUtf8Error, nameKey, safeJoin, debouncePerKey, importPath, isHiddenPath, overlongName } from './util.js';
@@ -219,7 +219,8 @@ const deleting = new Set<{ projectId: string; branch: string; path: string }>();
 function beingDeleted(name: string): boolean {
   if (!deleting.size) return false;
   const at = parseDocName(name);
-  return !!at && [...deleting].some((d) => d.projectId === at.projectId && d.branch === at.branch && (at.filePath === d.path || at.filePath.startsWith(`${d.path}/`)));
+  const key = at && nameKey(at.filePath);
+  return !!at && [...deleting].some((d) => d.projectId === at.projectId && d.branch === at.branch && (key === nameKey(d.path) || key!.startsWith(`${nameKey(d.path)}/`)));
 }
 /** No document under this name may load, be written or take an edit. */
 const isGone = (name: string): boolean => tombstoned.has(name) || beingDeleted(name);
@@ -927,6 +928,14 @@ function mergeRewritten(projectId: string, branch: string, changed: Set<string>,
     if (!hocuspocus.documents.has(name)) { lastWritten.delete(name); lastSnapshot.delete(name); crlfDocs.delete(name); docWriters.delete(name); }
   }
   if (!changed.size) return;
+  // Git wrote the file under another form of its name: the document goes on there, as after a rename.
+  for (const [name, { doc }] of hold.docs) {
+    const { filePath } = parseDocName(name)!;
+    const listed = listedName(projectId, branch, filePath);
+    if (listed === filePath || hocuspocus.documents.get(name) !== doc || failing.has(name)) continue;
+    const state = dropDoc(name);
+    placeDocs(projectId, branch, new Map(state ? [[listed, state]] : []), [listed]);
+  }
   reviveDocs(projectId, branch);
   bumpFilesSignal(projectId, branch);
   markPathsChanged(projectId, branch, [...changed]);
@@ -1582,6 +1591,9 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
     while (rewriting(projectId)) await branchesSettled(projectId);
     if (!fs.existsSync(branchDir(projectId, branch))) throw new DocEnded('branch-gone'); // removed while this waited
     if (isGone(documentName)) throw new Error('file was deleted'); // renamed or deleted while this waited
+    // One file, one document: under two, each save would overwrite the other's
+    // words. The client asks what became of the name (routes: file/moved).
+    if (listedName(projectId, branch, filePath) !== filePath) throw new DocEnded('doc-replaced');
     const abs = safeJoin(branchDir(projectId, branch), filePath); // no document for a path safeJoin refuses
     if (!mayOpen(parsed) || noPlaceFor(branchDir(projectId, branch), filePath)) throw new Error(`invalid document name: ${documentName}`);
     // Absent is a new file (or one git deleted while the doc was unloaded):
@@ -1762,12 +1774,21 @@ export function shutdownFlushSet(): { projectId: string; branch: string }[] {
   return [...set.values()];
 }
 
+/** The files of a branch that have an open document. */
+function openPaths(projectId: string, branch: string): string[] {
+  return [...hocuspocus.documents.keys()].flatMap((name) => {
+    const at = parseDocName(name);
+    return at && at.projectId === projectId && at.branch === branch ? [at.filePath] : [];
+  });
+}
+
 /**
  * Evict a doc so its pending final store won't resurrect a deleted/renamed file.
  * Removes it from Hocuspocus's registry after tombstoning.
  */
 export function evictDoc(projectId: string, branch: string, filePath: string): DocStates {
-  const state = dropDoc(docName(projectId, branch, filePath));
+  let state = dropDoc(docName(projectId, branch, filePath));
+  for (const p of openPaths(projectId, branch)) if (nameKey(p) === nameKey(filePath)) state = dropDoc(docName(projectId, branch, p)) ?? state;
   bumpFilesSignal(projectId, branch);
   return new Map(state ? [[filePath, state]] : []);
 }
@@ -1779,19 +1800,17 @@ export type DocStates = Map<string, Uint8Array>;
  * evictDoc for a directory: every doc under `dir`, open or not. `files` is
  * the branch listing from before the change, for the closed docs whose
  * snapshots would otherwise seed a file re-created at the same path; a child
- * doc left open would write its file back under the old path.
+ * doc left open would write its file back under the old path. The states are
+ * by the names in `files`, also of a document open under another form of one.
  */
 export function evictTree(projectId: string, branch: string, dir: string, files: string[]): DocStates {
-  const inside = (p: string) => p.startsWith(`${dir}/`);
-  const paths = new Set(files.filter(inside));
-  hocuspocus.documents.forEach((_doc: Y.Doc, name: string) => {
-    const parsed = parseDocName(name);
-    if (parsed && parsed.projectId === projectId && parsed.branch === branch && inside(parsed.filePath)) paths.add(parsed.filePath);
-  });
+  const at = `${nameKey(dir)}/`;
+  const inside = (p: string) => nameKey(p).startsWith(at);
+  const listed = new Map(files.filter(inside).map((p) => [nameKey(p), p]));
   const states: DocStates = new Map();
-  for (const p of paths) {
+  for (const p of new Set([...listed.values(), ...openPaths(projectId, branch).filter(inside)])) {
     const state = dropDoc(docName(projectId, branch, p));
-    if (state) states.set(p, state);
+    if (state) states.set(listed.get(nameKey(p)) ?? `${dir}/${nameKey(p).slice(at.length)}`, state);
   }
   bumpFilesSignal(projectId, branch);
   return states;
@@ -1907,6 +1926,7 @@ function reviveDocs(projectId: string, branch: string): void {
     try { abs = safeJoin(branchDir(projectId, branch), filePath); } catch { takeDocState(projectId, branch, filePath); continue; }
     if (!fs.existsSync(abs) || beingDeleted(name)) continue;
     const state = takeDocState(projectId, branch, filePath);
+    if (listedName(projectId, branch, filePath) !== filePath) continue; // no document has this name any more
     // Renamed, and the document with it: this is another file under the old name.
     const wentTo = trailsOf(projectId, branch, filePath)[0]?.path;
     const movedOn = !!wentTo && wentTo !== filePath && fileExists(projectId, branch, wentTo);

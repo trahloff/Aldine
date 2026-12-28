@@ -196,8 +196,8 @@ export function diskSpelling(projectId: string, branch: string, rel: string, opt
     const entries = dirents.map((e) => e.name);
     let hit = entries.includes(seg) ? seg : entries.find((e) => nameKey(e) === nameKey(seg)) ?? seg;
     if (!entries.includes(hit)) {
-      const lower = seg.toLowerCase();
-      const variants = entries.filter((e) => e.toLowerCase() === lower);
+      const lower = nameKey(seg).toLowerCase();
+      const variants = entries.filter((e) => nameKey(e).toLowerCase() === lower);
       if (variants.length > 1) {
         throw new McpDenied(`Ambiguous file path: more than one entry is spelled like "${seg}" (differing only by case) — pass the exact spelling project_structure lists`);
       }

@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import { config, projectsDir, worktreesDir } from './config.js';
 import { repoDir, branchDir, git, listFiles, readMeta, removeTree, trackedThoughIgnored, BranchGoneError } from './store.js';
 import { spawn } from 'node:child_process';
-import { BRANCH_RE, isHiddenPath, nameKey, safeJoin } from './util.js';
+import { BRANCH_RE, hasOtherForms, isHiddenPath, nameKey, safeJoin } from './util.js';
 import { noteStorageChanged } from './storage.js';
 import { forgetBranchKeptDocs } from './keptDocs.js';
 import { forgetBranchMoved } from './movedFiles.js';
@@ -2075,7 +2075,10 @@ export async function resetMainHeld(id: string, tip: string, keepAs: string | nu
     }
   }
   const dirty = (await g.raw(['status', '--porcelain', '--untracked-files=no'])).trim() !== '';
-  await noted(id, 'main', before, tip, () => g.raw(['reset', '--hard', tip]));
+  await noted(id, 'main', before, tip, async () => {
+    await g.raw(['reset', '--hard', tip]);
+    await fillForms(repoDir(id), before, tip);
+  });
   return { changed: dirty || (await head()) !== before, kept };
 }
 
@@ -2241,13 +2244,49 @@ export async function uncommittedAmong(id: string, paths: string[], branch = 'ma
   const wanted = new Set(paths.map(nameKey));
   const folders = new Set<string>();
   for (const p of wanted) for (let i = p.lastIndexOf('/'); i > 0; i = p.lastIndexOf('/', i - 1)) folders.add(p.slice(0, i));
-  return out.split('\0').filter((l) => l && (only === 'all' || /^(\?\?|!!)/.test(l))).map((l) => l.slice(3).replace(/\/$/, '')).filter((listed) => {
+  const hits = out.split('\0').filter((l) => l && (only === 'all' || /^(\?\?|!!)/.test(l))).map((l) => l.slice(3).replace(/\/$/, '')).filter((listed) => {
     const d = nameKey(listed);
     if (OUTPUT_RE.test(d)) return false;
     if (wanted.has(d) || folders.has(d)) return true;
     for (let i = d.lastIndexOf('/'); i > 0; i = d.lastIndexOf('/', i - 1)) if (wanted.has(d.slice(0, i))) return true;
     return false;
   });
+  const odd = hits.filter(hasOtherForms);
+  if (!odd.length) return hits;
+  const dir = await ensureWorktree(id, branch);
+  const committed = await committedAs(dir, 'HEAD', odd);
+  return hits.filter((p) => !committed.has(p));
+}
+
+/** The blob of every file of a commit, by path. */
+async function blobsAt(dir: string, commit: string): Promise<Map<string, string>> {
+  return new Map((await gitPlumb(dir, ['ls-tree', '-r', '-z', commit])).split('\0').filter(Boolean).map((l) => [l.slice(l.indexOf('\t') + 1), l.split(/[ \t]/, 3)[2]]));
+}
+/** The paths by nameKey. */
+function byKey(paths: Iterable<string>): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const p of paths) out.set(nameKey(p), [...(out.get(nameKey(p)) ?? []), p]);
+  return out;
+}
+
+/** The blob each existing file would be. */
+async function hashesOf(dir: string, files: string[]): Promise<Map<string, string>> {
+  // hash-object reads a name per line, and one that starts with a quote as quoted.
+  const line = (p: string) => (/^"|\n/.test(p) ? `"${p.replace(/["\\]/g, '\\$&').replace(/\n/g, '\\n')}"` : p);
+  const hashes = files.length ? (await gitPlumb(dir, ['hash-object', '--stdin-paths'], { input: `${files.map(line).join('\n')}\n` })).trim().split('\n') : [];
+  if (hashes.length !== files.length) throw new Error('git did not say what the files hold');
+  return new Map(files.map((p, i) => [p, hashes[i]]));
+}
+
+/** Those of `paths` whose text `commit` holds under some form of their name. Git
+ *  on macOS lists a file that a commit names decomposed as untracked, or as
+ *  changed when the commit has both forms, with nothing edited. */
+async function committedAs(dir: string, commit: string, paths: string[]): Promise<Set<string>> {
+  const blobs = await blobsAt(dir, commit).catch(() => new Map<string, string>()); // no commit yet
+  const forms = byKey(blobs.keys());
+  const files = paths.filter((p) => forms.has(nameKey(p)) && fs.lstatSync(path.join(dir, p), { throwIfNoEntry: false })?.isFile());
+  const hashes = await hashesOf(dir, files);
+  return new Set(files.filter((p) => forms.get(nameKey(p))!.some((n) => blobs.get(n) === hashes.get(p))));
 }
 const untrackedAmong = (id: string, paths: string[]) => uncommittedAmong(id, paths, 'main', 'untracked');
 
@@ -2279,15 +2318,52 @@ async function noted<T>(id: string, branch: string, from: string, target: string
   }
 }
 
+/** One file on macOS that `from` and `target` name in two forms is in git's own
+ *  way. It goes before the move, if `from` holds its text; the move, or taking
+ *  it back after a kill, writes it again. Returns what puts it back when git
+ *  refuses the move, which is not taken back. */
+async function clearForms(dir: string, from: string, target: string, changed: string[]): Promise<() => void> {
+  const forms = byKey(new Set([...(await blobsAt(dir, from)).keys(), ...(await blobsAt(dir, target)).keys()]));
+  const twice = changed.filter((p) => hasOtherForms(p) && (forms.get(nameKey(p))?.length ?? 0) > 1);
+  const gone: { abs: string; data: Buffer; mode: number }[] = [];
+  if (twice.length) for (const p of await committedAs(dir, from, twice)) {
+    const abs = safeJoin(dir, p);
+    if (!fs.existsSync(abs)) continue; // went as its other form
+    gone.push({ abs, data: fs.readFileSync(abs), mode: fs.statSync(abs).mode });
+    fs.rmSync(abs);
+  }
+  return () => {
+    for (const f of gone) if (!fs.existsSync(f.abs)) {
+      fs.mkdirSync(path.dirname(f.abs), { recursive: true });
+      writeProjectFile(f.abs, f.data);
+      fs.chmodSync(f.abs, f.mode);
+    }
+  };
+}
+/** Writes the files of `target` that went from the disk with another form of their name. */
+async function fillForms(dir: string, from: string, target: string): Promise<void> {
+  if (!from) return;
+  const now = byKey((await blobsAt(dir, target)).keys());
+  const touched = new Set([...(await gitPlumb(dir, ['diff', '--name-only', '--no-renames', '-z', from, target])).split('\0').filter(hasOtherForms)].map(nameKey));
+  const missing = [...touched].flatMap((k) => now.get(k) ?? []).filter((p) => !fs.existsSync(path.join(dir, p)));
+  if (missing.length) await checkoutFiles(dir, target, missing);
+}
+async function checkoutFiles(dir: string, commit: string, paths: string[]): Promise<void> {
+  await gitPlumb(dir, ['-c', 'core.symlinks=false', '--literal-pathspecs', 'checkout', '-f', commit, '--pathspec-from-file=-', '--pathspec-file-nul'], { input: paths.join('\0') });
+}
+
 /** Move a branch and its files to `target`, a descendant of it. git refuses, and
  *  changes nothing, when that would overwrite an uncommitted file. */
 export async function fastForwardHeld(id: string, target: string, changed: string[], branch = 'main'): Promise<void> {
   // Ignored files too, unless the host tracks typeset output, which is ours to replace.
   const keep = changed.some((p) => OUTPUT_RE.test(p)) ? [] : ['--no-overwrite-ignore'];
   const g = git(await ensureWorktree(id, branch));
-  await noted(id, branch, await branchHead(id, branch), target, async () => {
-    await g.raw(['merge', '--ff-only', ...keep, target]);
+  const from = await branchHead(id, branch);
+  await noted(id, branch, from, target, async () => {
+    const putBack = from && changed.some(hasOtherForms) ? await clearForms(await ensureWorktree(id, branch), from, target, changed) : null;
+    try { await g.raw(['merge', '--ff-only', ...keep, target]); } catch (err) { putBack?.(); throw err; }
     if ((await branchHead(id, branch)) !== target) throw new Error(`${branch} could not be moved to the new version`);
+    if (changed.some(hasOtherForms)) await fillForms(await ensureWorktree(id, branch), from, target);
   });
 }
 
@@ -2302,27 +2378,32 @@ export async function fastForwardHeld(id: string, target: string, changed: strin
 export async function undoFastForwardHeld(id: string, from: string, target: string, branch = 'main'): Promise<boolean> {
   if ((await branchHead(id, branch)) !== from) return false;
   const dir = await ensureWorktree(id, branch);
-  const theirs = (await changedBetween(id, from, target)).filter((p) => !OUTPUT_RE.test(p));
-  const blobs = async (commit: string) => new Map((await gitPlumb(dir, ['ls-tree', '-r', '-z', commit])).split('\0').filter(Boolean).map((l) => [l.slice(l.indexOf('\t') + 1), l.split(/[ \t]/, 3)[2]]));
-  const [before, after] = await Promise.all([blobs(from), blobs(target)]);
+  const [before, after] = await Promise.all([blobsAt(dir, from), blobsAt(dir, target)]);
+  const olds = byKey(before.keys()), news = byKey(after.keys());
+  // With each file all forms of its name that `from` has: they are one file on macOS.
+  const theirs = [...new Set((await changedBetween(id, from, target)).filter((p) => !OUTPUT_RE.test(p)).flatMap((p) => [p, ...(olds.get(nameKey(p)) ?? [])]))];
   const isFile = (p: string) => { try { return fs.lstatSync(safeJoin(dir, p)).isFile(); } catch { return false; } };
   const present = theirs.filter(isFile);
-  // hash-object reads a name per line, and one that starts with a quote as quoted.
-  const line = (p: string) => (/^"|\n/.test(p) ? `"${p.replace(/["\\]/g, '\\$&').replace(/\n/g, '\\n')}"` : p);
-  const hashes = present.length ? (await gitPlumb(dir, ['hash-object', '--stdin-paths'], { input: `${present.map(line).join('\n')}\n` })).trim().split('\n') : [];
-  if (hashes.length !== present.length) throw new Error('git did not say what the files hold');
-  const onDisk = new Map(present.map((p, i) => [p, hashes[i]]));
+  const onDisk = await hashesOf(dir, present);
+  /** Whether the file is the new version, or the beginning of it. */
+  const isNew = async (p: string, now: string): Promise<boolean> => {
+    for (const n of news.get(nameKey(p)) ?? []) {
+      if (now === after.get(n)) return true;
+      const file = fs.readFileSync(safeJoin(dir, p));
+      if ((await blobAsWritten(dir, after.get(n)!, p)).subarray(0, file.length).equals(file)) return true;
+    }
+    return false;
+  };
   const undo: string[] = [];
   for (const p of theirs) {
     const now = onDisk.get(p);
     if (now === before.get(p)) continue;
-    if (now && now !== after.get(p) && !(after.has(p) && (await blobAsWritten(dir, `${target}:${p}`)).subarray(0, fs.statSync(safeJoin(dir, p)).size).equals(fs.readFileSync(safeJoin(dir, p))))) {
+    if (now && !(await isNew(p, now))) {
       console.warn(`[sync] ${id}: ${p} was changed since git was stopped, so it stays as it is`);
       continue;
     }
     undo.push(p);
   }
-  const olds = new Set([...before.keys()].map(nameKey));
   for (const p of undo) if (!olds.has(nameKey(p)) && onDisk.has(p)) await fs.promises.rm(safeJoin(dir, p), { force: true });
   const stat = (p: string) => { try { return fs.lstatSync(path.join(dir, p)); } catch { return null; } };
   const holdsFiles = (p: string): boolean => fs.readdirSync(path.join(dir, p), { withFileTypes: true }).some((e) => !e.isDirectory() || holdsFiles(`${p}/${e.name}`));
@@ -2365,16 +2446,17 @@ async function swapInFiles(dir: string, from: string, paths: string[]): Promise<
     }
   } catch (err) {
     if (!SWAP_UNSUPPORTED.has((err as NodeJS.ErrnoException)?.code ?? '')) throw err;
-    await gitPlumb(dir, ['-c', 'core.symlinks=false', '--literal-pathspecs', 'checkout', '-f', from, '--pathspec-from-file=-', '--pathspec-file-nul'], { input: [...left].join('\0') });
+    await checkoutFiles(dir, from, [...left]);
   } finally { await fs.promises.rm(own, { recursive: true, force: true }); }
   await gitPlumb(dir, ['update-index', '-q', '--refresh']).catch(() => {}); // it says so when other files differ
 }
 
-/** A blob as a checkout writes it, line endings included. */
-function blobAsWritten(dir: string, object: string): Promise<Buffer> {
+/** A blob as a checkout writes it to `rel`, line endings included. By its id: git
+ *  on macOS composes a name it is given, and the commit may hold it decomposed. */
+function blobAsWritten(dir: string, blob: string, rel: string): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     try { assertGitSafe(dir); } catch (err) { reject(err); return; }
-    execFile('git', [...gitHardeningArgs(), 'cat-file', '--filters', object], { cwd: dir, encoding: 'buffer', maxBuffer: 256 * 1024 * 1024 }, (err, out) => (err ? reject(err) : resolve(out)));
+    execFile('git', [...gitHardeningArgs(), 'cat-file', '--filters', `--path=${rel}`, blob], { cwd: dir, encoding: 'buffer', maxBuffer: 256 * 1024 * 1024 }, (err, out) => (err ? reject(err) : resolve(out)));
   });
 }
 

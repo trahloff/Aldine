@@ -5,7 +5,7 @@ import { simpleGit, SimpleGit, type SimpleGitOptions } from 'simple-git';
 import { projectsDir, worktreesDir } from './config.js';
 import { assertGitSafe, GIT_HARDENING, GIT_HARDENING_KEYS } from './gitguard.js';
 import { gitErrors } from './gitownership.js';
-import { newId, nameKey, safeJoin, BRANCH_RE, PROJECT_ID_RE, BINARY_EXT_RE, isTextFile, NotUtf8Error, importPath, isHiddenPath, isHiddenName, latexEscape, invalidRootFile } from './util.js';
+import { newId, nameKey, hasOtherForms, safeJoin, BRANCH_RE, PROJECT_ID_RE, BINARY_EXT_RE, isTextFile, NotUtf8Error, importPath, isHiddenPath, isHiddenName, latexEscape, invalidRootFile } from './util.js';
 import { db } from './db/index.js';
 import type { ProjectMeta, ProjectVisit, ProjectOpen, RemoteLink, Invitation } from './db/types.js';
 import { normalizeMeta } from './sharelinks.js';
@@ -488,12 +488,18 @@ export function readFile(id: string, branch: string, rel: string): Buffer {
   return fs.readFileSync(safeJoin(branchDir(id, branch), rel));
 }
 
-/** `rel` as listFiles spells it, which documents are named after; `rel` when it lists none. */
+/** `rel` as the disk spells it, which listFiles shows and documents are named
+ *  after; what is not there keeps its spelling. */
 export function listedName(id: string, branch: string, rel: string): string {
-  if (/^[\0-\x7f]*$/.test(rel)) return rel;
-  const key = nameKey(importPath(rel) ?? rel);
-  const same = listFiles(id, branch).map((f) => f.path).filter((p) => nameKey(p) === key);
-  return same.includes(rel) ? rel : same[0] ?? rel;
+  const norm = hasOtherForms(rel) ? importPath(rel) : null;
+  if (!norm) return rel;
+  const out: string[] = [];
+  for (const seg of norm.split('/')) {
+    let there: string[] = [];
+    try { there = fs.readdirSync(path.join(branchDir(id, branch), ...out)); } catch { /* new from here on */ }
+    out.push(there.includes(seg) ? seg : there.find((e) => nameKey(e) === nameKey(seg)) ?? seg);
+  }
+  return out.join('/');
 }
 
 export function fileExists(id: string, branch: string, rel: string): boolean {

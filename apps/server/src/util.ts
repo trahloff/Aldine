@@ -23,6 +23,8 @@ export function newId(len = 10): string {
  *  from the disk or a request. On macOS git lists names composed whatever form
  *  the disk has, and both forms name one file; on Linux they are two files. */
 export const nameKey: (p: string) => string = process.platform === 'darwin' ? (p) => p.normalize('NFC') : (p) => p;
+/** Whether `rel` may be spelled in more than one way on this system. */
+export const hasOtherForms = (rel: string): boolean => process.platform === 'darwin' && /[^\0-\x7f]/.test(rel);
 
 
 export const BRANCH_RE = /^[A-Za-z0-9][A-Za-z0-9._\/-]{0,80}$/;

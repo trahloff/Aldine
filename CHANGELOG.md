@@ -700,6 +700,11 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   "Einführung.tex", are saved to the history before they are deleted, so the
   deletion can be undone with their latest text. New commits also reach such a
   file while it is open, instead of being overwritten by its next save.
+- Also on a Mac: a paper pushed from Linux with such a name can be pulled,
+  merged, reverted and reset again when nothing in it was edited. Aldine took
+  the file for one that is in no commit, and advised deleting it. A push that
+  only spells the accent another way comes in too, and two people in such a
+  file always write in the same text.
 - Names with invisible characters are checked like the names they look like.
 - When the server is stopped by force while it deletes a branch, the branch is
   there in full afterwards, what was not in History yet included, or gone.

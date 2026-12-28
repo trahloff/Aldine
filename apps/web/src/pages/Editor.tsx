@@ -2665,7 +2665,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     else if (back?.replaced) setGone({ ...back, replaced: undefined });
     const moves = went.flatMap((w) => (w.now !== null && w.now !== w.path ? [{ from: w.path, to: w.now, w }] : []));
     followRenames(moves);
-    const told = moves.filter((m) => !m.w.own);
+    // An accent written another way (a server on macOS) looks like the same name.
+    const told = moves.filter((m) => !m.w.own && m.from.normalize('NFC') !== m.to.normalize('NFC'));
     const first = told.find((m) => m.from === open) ?? told[0];
     if (first) toast(`${movedSentence(first.from, first.to, first.w, isMine(first.w))}${told.length > 1 ? `, and ${told.length - 1} more open ${told.length === 2 ? 'file' : 'files'}` : ''}`, 'info', { key: 'file-moved' });
     // The main document moves with its file or folder, and is another one after a deletion.
