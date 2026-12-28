@@ -80,7 +80,7 @@ export const aldineHighlight = HighlightStyle.define([
   // heading
   { tag: [t.heading], fontWeight: '600', color: 'var(--syn-heading, var(--text))' },
   // link
-  { tag: [t.link, t.url], color: 'var(--syn-link, var(--accent))' },
+  { tag: [t.link, t.url], color: 'var(--syn-link, var(--accent-text))' },
   // punctuation
   { tag: [t.processingInstruction, t.meta, t.bracket], color: 'var(--syn-punctuation, var(--text-2))' },
   { tag: t.strong, fontWeight: '600' },

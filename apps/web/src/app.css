@@ -1590,6 +1590,8 @@ a.settings-row__value { color: var(--accent-text); }
   flex: none;
   z-index: 20;
 }
+/* the page's heading; the name in it is the box the toolbar lays out */
+.toolbar__title { display: contents; font: inherit; }
 .toolbar__name {
   font-weight: 600;
   font-size: var(--text-m);
@@ -2072,8 +2074,8 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
    --warn-text, which holds 3:1 on the light panel where --warn does not. */
 .code-pane .cm-lineNumbers .cm-gutterElement.cm-diag-gl { box-shadow: inset 3px 0 0 var(--error); color: var(--text); cursor: default; }
 .code-pane .cm-lineNumbers .cm-gutterElement.cm-diag-gl--warning { box-shadow: inset 3px 0 0 var(--warn-text); }
-.cm-diag-line--error { background: var(--error-soft); }
-.cm-diag-line--warning { background: var(--warn-soft); }
+.cm-diag-line--error { background: color-mix(in srgb, var(--error-soft) 60%, transparent); }
+.cm-diag-line--warning { background: color-mix(in srgb, var(--warn-soft) 60%, transparent); }
 /* the line holding a bar is its box: a problem inside a drawn table puts the bar on the table's first line */
 .cm-visual .cm-line:has(> .cm-diag-bar) { position: relative; }
 /* a 12px target around a 3px bar, in the margin left of the text */
@@ -2987,7 +2989,8 @@ button.pdf-outline__entry, a.pdf-outline__entry { cursor: pointer; }
 .palette__item--sel { background: var(--accent-fill); color: var(--on-accent); }
 .palette__item:active { filter: brightness(0.92); }
 .palette__item--sel .palette__icon, .palette__item--sel .palette__detail { color: var(--on-accent); }
-.palette__item--sel .palette__hint { color: var(--on-accent); background: color-mix(in srgb, var(--on-accent) 18%, transparent); }
+/* darker than the row, not lighter: the key keeps 4.5:1 on it */
+.palette__item--sel .palette__hint { color: var(--on-accent); background: rgba(0, 0, 0, 0.18); }
 .palette__group + .palette__group { margin-top: 4px; }
 /* opened from the keyboard: there and gone at once */
 .modal-backdrop--instant, .modal-backdrop--instant > .palette { animation: none; }
@@ -3562,7 +3565,7 @@ h3.review__divider { font-size: inherit; line-height: inherit; font-weight: 600;
 .editor-shell--phone .toolbar__lead > :first-child { grid-row: 1 / span 2; }
 .editor-shell--phone .toolbar__lead > .branch { grid-column: 3; grid-row: 1 / span 2; }
 .editor-shell--phone .toolbar__name { grid-column: 2; grid-row: 1 / span 2; justify-self: start; max-width: 100%; font-size: var(--text-l); line-height: var(--lh-l); }
-.editor-shell--phone .toolbar__name:has(+ .toolbar__branch-line) { grid-row: 1; padding-top: 0; padding-bottom: 0; }
+.editor-shell--phone .toolbar__title:has(+ .toolbar__branch-line) .toolbar__name { grid-row: 1; padding-top: 0; padding-bottom: 0; }
 .editor-shell--phone .toolbar .branch-pill { display: none; }
 .toolbar__branch-line { grid-column: 2; grid-row: 2; min-width: 0; padding: 0 var(--space-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: var(--text-xs); line-height: var(--lh-xs); }
 .editor-shell--phone .split__more { display: none; }
@@ -3600,6 +3603,17 @@ h3.review__divider { font-size: inherit; line-height: inherit; font-weight: 600;
 .seg.phone-switch { width: 160px; height: 36px; }
 .phone-switch .seg__btn { flex: 1 1 0; padding: 0 var(--space-2); font-weight: 600; }
 @media (pointer: coarse) { .phone-switch .seg__btn::after { content: ''; position: absolute; inset: -4px 0; } }
+
+/* A window this low is a page at 400 % zoom (WCAG 1.4.10): the bars, the line
+   on what changed and an open Problems list would leave the text no height.
+   The page scrolls instead: scrolled down, the workspace and the switch under
+   it fill the window. */
+@media (max-height: 400px) {
+  .editor-shell--phone { overflow-y: auto; }
+  .editor-shell--phone > .toolbar { flex: none; }
+  .editor-shell--phone > .workspace { flex: 1 0 auto; height: max(200px, calc(100dvh - 52px)); }
+  .editor-shell--phone .errors, .editor-shell--phone .errors[data-open="true"]:not(.errors--memory), .editor-shell--phone .errors--sized[data-open="true"] { max-height: 30dvh; }
+}
 
 /* The open file's name is the way to the others: a 44px button that opens the drawer on Files. */
 .phone-file { display: inline-flex; flex: 1 1 auto; align-items: center; gap: var(--space-1h); min-width: 0; min-height: 44px; padding: 0 var(--space-2) 0 var(--bar-inset); border: 0; background: transparent; color: var(--text); font: 500 var(--text-m)/var(--lh-m) var(--font-ui); cursor: pointer; }
