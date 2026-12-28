@@ -708,15 +708,23 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
 
   app.post<{ Body: { username?: unknown; password?: unknown } }>('/api/auth/ldap', async (req, reply) => {
     if (!auth.AUTH_ENABLED || !oauth.getProvider('ldap')) return reply.code(404).send({ error: 'This sign-in provider is not configured' });
-    if (!(await loginLimiter.take(clientKey(req)))) return reply.code(429).send({ error: 'Too many attempts — wait a moment and try again' });
+    if (!(await loginLimiter.take(clientKey(req)))) {
+      logSignIn(req, { event: 'refused', reason: 'too-many-tries', method: 'ldap' });
+      return reply.code(429).send({ error: 'Too many attempts — wait a moment and try again' });
+    }
     let profile: oauth.OAuthProfile;
-    try { profile = await directoryProfile(req, req.body?.username, req.body?.password); } catch (err: any) { return directoryFailed(reply, err); }
+    try { profile = await directoryProfile(req, req.body?.username, req.body?.password); } catch (err: any) {
+      logRefusal(req, 'ldap', err, err instanceof LdapTooMany ? 'too-many-tries' : err instanceof LdapRefused && err.counted ? 'wrong-password' : 'provider-answer');
+      return directoryFailed(reply, err);
+    }
     try {
       const user = await auth.findOrCreateOAuth(profile, 'ldap');
       const trust = await auth.deviceCookie(req.headers.cookie, user.id);
       reply.header('set-cookie', [auth.sessionCookie(await auth.createSession(user.id)), ...(trust ? [trust] : [])]);
+      logSignIn(req, { event: 'signed-in', account: user.id, method: 'ldap' });
       return { user };
     } catch (err: any) {
+      logRefusal(req, 'ldap', err, 'provider-answer');
       if (err instanceof auth.AwaitingApprovalError) return reply.code(403).send({ error: err.message, code: err.code, ...(err.noteToken ? { noteToken: err.noteToken } : {}) });
       return reply.code(403).send({ error: err.message });
     }
@@ -991,15 +999,23 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (!provider) return signInFailed(req, reply, 404, 'This sign-in provider is not configured');
       // Both limits and the RelayState come before the message is parsed: that is what they save.
       const cost = samlCost(req.body?.SAMLResponse);
-      if (!(await samlLimiter.take(clientKey(req), Date.now(), cost))) return signInFailed(req, reply, 429, 'Too many attempts. Wait a moment and try again.');
+      if (!(await samlLimiter.take(clientKey(req), Date.now(), cost))) {
+        logSignIn(req, { event: 'refused', reason: 'too-many-tries', method: 'saml' });
+        return signInFailed(req, reply, 429, 'Too many attempts. Wait a moment and try again.');
+      }
       const state = req.body?.RelayState;
-      if (typeof state !== 'string' || !/^[0-9a-f]{24}$/.test(state)) return signInFailed(req, reply, 400, 'Start the sign-in on this page: a sign-in that begins at the identity provider is not accepted.');
+      if (typeof state !== 'string' || !/^[0-9a-f]{24}$/.test(state)) {
+        logSignIn(req, { event: 'refused', reason: 'state', method: 'saml' });
+        return signInFailed(req, reply, 400, 'Start the sign-in on this page: a sign-in that begins at the identity provider is not accepted.');
+      }
       if (!(await samlTotalLimiter.take('all', Date.now(), cost))) {
         req.log.warn('SAML sign-in: more answers from everybody together than RL_SAML_TOTAL_BURST allows');
+        logSignIn(req, { event: 'refused', reason: 'too-many-tries', method: 'saml' });
         return signInFailed(req, reply, 429, 'Many people are signing in right now. Wait a moment and try again.');
       }
       let code: string;
       try { code = await acceptResponse(req.body?.SAMLResponse); } catch (err: any) {
+        logRefusal(req, 'saml', err, 'provider-answer');
         if (!(err instanceof SamlFailed)) req.log.error({ err: err?.message }, 'SAML response could not be processed');
         return signInFailed(req, reply, 400, `${signInName(provider.label)} failed: ${err instanceof SamlFailed ? err.message : 'something went wrong on this server — please try again'}`);
       }

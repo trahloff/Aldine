@@ -236,6 +236,21 @@ const ldap = (username, password, cookie, headers) => send('POST', '/x/api/auth/
   eq([old.statusCode, old.json().code], [403, 'reauth-required'], 'an old session asks for the password first');
 }
 
+// ---- the sign-in log: one line each, and nothing that was typed or sent ----
+{
+  const logged = async (fn) => (await quiet(fn))[1].split('\n').filter((l) => l.startsWith('[aldine] sign-in ')).map((l) => l.slice('[aldine] sign-in '.length).replace(/ from=.*/, ''));
+  const { id } = (await ldap('ada', 'ada-pass')).json().user;
+  eq(await logged(() => ldap('ada', 'ada-pass')), [`signed-in account=${id} method=ldap`], 'LDAP');
+  eq(await logged(() => ldap('ada', 'typed-secret')), ['refused reason=wrong-password account=unknown method=ldap'], 'a wrong password');
+  eq(await logged(() => ldap('taken', 'taken-pass')), [`refused reason=account-conflict account=${(await db().findUserByEmail('taken@example.org')).id} method=ldap`], 'an address that is taken');
+  eq(await logged(async () => { for (let i = 0; i < 5; i++) await ldap('log', `x${i}`); }), [...Array(4).fill('refused reason=wrong-password account=unknown method=ldap'), 'refused reason=too-many-tries account=unknown method=ldap'], 'too many tries');
+  const s = await start();
+  eq(await logged(() => post(reply(s.id, { audience: 'https://wiki.test' }), s.state)), ['refused reason=provider-answer account=unknown method=saml'], 'a SAML answer that does not hold');
+  eq(await logged(() => post(reply(s.id), 'x')), ['refused reason=state account=unknown method=saml'], 'one nobody asked for');
+  const [line] = await logged(() => samlSignIn({ nameId: 'log.saml@example.org' }));
+  eq(line, `signed-in account=${(await db().findUserByEmail('log.saml@example.org')).id} method=saml`, 'SAML, once');
+}
+
 await app.close();
 await directory.close();
 fs.rmSync(tmp, { recursive: true, force: true });
