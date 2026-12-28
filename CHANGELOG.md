@@ -256,6 +256,15 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- Papers that load `thmtools` or `thm-restate` and let two kinds of theorem
+  share one counter, as `\newtheorem{claim}[theorem]{Claim}` does, typeset
+  without "Command \c@claim already defined" again. LaTeX of June 2026 brought
+  the error. Numbers and names in the PDF stay as they were.
+- `\cref` names theorems again. With `amsthm`, a reference to a claim, a
+  conjecture or any other theorem that `cleveref` has no name of its own for
+  printed "?? 1" instead of "claim 1", with only a warning. This too came with
+  LaTeX of June 2026. A name set with `\crefname` is used as before, and
+  several claims in one `\cref` still need one: `cleveref` makes no plurals.
 - `\bibliography{./refs}`, `\bibliographystyle{./bst/style}` and names that
   begin with `../` work: BibTeX looked for them in the output folder, so the
   references stayed "?".
