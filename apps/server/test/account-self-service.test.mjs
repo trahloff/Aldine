@@ -244,9 +244,11 @@ try {
       due.push(m.id);
     }
     const stuck = (await store.listProjects()).map((m) => m.id).find((id) => due.includes(id));
-    const locked = path.join(store.repoDir(stuck), 'locked');
-    fs.mkdirSync(locked); fs.writeFileSync(path.join(locked, 'x'), 'x'); fs.chmodSync(locked, 0o500);
-    const gone = await store.purgeExpiredTrash(30).finally(() => { if (fs.existsSync(locked)) fs.chmodSync(locked, 0o700); });
+    // refused here and not by the folder's rights, which root is not held to
+    fs.promises.rm = async (target, ...rest) => { if (String(target).includes(stuck)) throw new Error('refused by the test'); return rm(target, ...rest); };
+    console.error = () => {};
+    const gone = await store.purgeExpiredTrash(30).finally(() => { fs.promises.rm = rm; console.error = error; });
+    check(fs.existsSync(store.repoDir(stuck)), 'the one that is refused is still there');
     eq([...gone].sort(), due.filter((id) => id !== stuck).sort(), 'a project that cannot be removed does not stop the sweep');
     eq(await store.purgeExpiredTrash(30), [stuck], 'and the next sweep removes it');
   }
