@@ -236,6 +236,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   it is, for example after a backup was restored without the editing history.
   Any edit elsewhere in the file made it say that its text was changed or
   deleted.
+- A comment on one of several equal lines in a row, such as rows of a table,
+  keeps its place when somebody writes in one of them. It said that its place is
+  not clear any more.
 - While the typesetting service does not answer, the last PDF stays on screen,
   with a note that it is out of date and **Try again**. It went away.
 - The note over the PDF no longer tells a guest that it is being typeset again

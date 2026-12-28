@@ -125,6 +125,26 @@ for (const [what, from, to] of [['with its line break', 6, 12], ['with the one b
   eq(where(y, a), { lost: 'unclear' }, `the middle row ${what}, one row pulled away: nobody can say which`);
 }
 {
+  // rows that read alike: with words of them changed, and none come or gone, each is the one it was
+  const table = 'Above.\n0 & 0 \\\\\n0 & 0 \\\\\n0 & 0 \\\\\nBelow.\n';
+  const row = (t, n) => { let p = 0; for (let i = 0; i < n; i++) p = t.indexOf('\n', p) + 1; return p; };
+  for (const [what, edit, found] of [
+    ['a digit added at the end of its row', (y) => y.insert(row(table, 2) + 5, '1'), true],
+    ['a digit added to the row above', (y) => y.insert(row(table, 1) + 5, '1'), true],
+    ['a digit added to the row above by a pull', (y) => pull(y, `${table.slice(0, row(table, 1) + 5)}1${table.slice(row(table, 1) + 5)}`), true],
+    ['a word typed at the end of the line above them', (y) => y.insert(row(table, 1) - 1, ' More'), true],
+    ['one more such row', (y) => pull(y, table.replace('Below', '0 & 0 \\\\\nBelow')), false],
+    ['one row changed and one gone', (y) => pull(y, table.replace('0 & 0 \\\\\n0 & 0', '0 & 01')), false],
+  ]) {
+    const y = doc(table);
+    const at = row(table, 2);
+    const a = { ...makeAnchor(table, at, at + 5), ...charIds(y, at, at + 5) };
+    edit(y);
+    const now = where(y, a);
+    eq('lost' in now ? now.lost : [y.toString().slice(0, now.from).split('\n').length, now.changed], found ? [3, undefined] : 'unclear', `the middle of three equal rows, ${what}`);
+  }
+}
+{
   // offsets and the file's true hash beside a quote that is not there
   const t = 'A typo teh here.\nWe find a positive effect.\n';
   const f = t.indexOf('positive');
