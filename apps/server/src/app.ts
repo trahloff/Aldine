@@ -10,6 +10,7 @@ import { registerRoutes } from './routes.js';
 import { initObservability } from './observability.js';
 import { untrustedProxyWarning } from './deploywarnings.js';
 import { SECURE_COOKIES } from './auth.js';
+import { DATA_POLICY, cspMode, pageHeaders } from './csp.js';
 
 const BASE = config.basePath;
 
@@ -150,6 +151,13 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (warning) { proxyWarned = true; console.warn(warning); }
   });
 
+  // Data answers with the strictest policy; a route that sets its own keeps it.
+  app.addHook('onSend', async (_req, reply) => {
+    if (!reply.hasHeader('content-security-policy') && String(reply.getHeader('content-type') || '').startsWith('application/json') && cspMode() === 'on') {
+      reply.header('content-security-policy', DATA_POLICY);
+    }
+  });
+
   await initObservability(app);
   await registerRoutes(app);
   // MCP endpoint (agent connector), env-gated. Dynamic import keeps the SDK out
@@ -168,12 +176,18 @@ export async function buildApp(): Promise<FastifyInstance> {
     // consent page grants account access on a single click. A share link's
     // token arrives in the page's query and must not leave in a Referer.
     // It names the current build's files, so it is never reused unchecked.
-    const sendIndex = (_req: unknown, reply: FastifyReply) => reply
-      .header('cache-control', 'no-cache')
-      .header('content-security-policy', "frame-ancestors 'none'")
-      .header('x-frame-options', 'DENY')
-      .header('referrer-policy', 'same-origin')
-      .type('text/html').send(stampInstance(indexHtml));
+    let sent = { html: '', mode: '', headers: {} as Record<string, string> };
+    const sendIndex = (_req: unknown, reply: FastifyReply) => {
+      const html = stampInstance(indexHtml);
+      const mode = cspMode();
+      if (html !== sent.html || mode !== sent.mode) sent = { html, mode, headers: pageHeaders(html) };
+      return reply
+        .header('cache-control', 'no-cache')
+        .headers(sent.headers)
+        .header('x-frame-options', 'DENY')
+        .header('referrer-policy', 'same-origin')
+        .type('text/html').send(html);
+    };
     // The raw index.html never goes on the wire: '/' has its own route, the
     // static plugin is told not to serve directory indexes or the file itself,
     // and every other app route lands in the not-found fallback below.
@@ -189,6 +203,8 @@ export async function buildApp(): Promise<FastifyInstance> {
       // Vite puts a content hash in every name under assets/ and nowhere else.
       setHeaders: (reply, file) => {
         if (file.startsWith(hashedAssets)) reply.header('cache-control', 'public, max-age=31536000, immutable');
+        // A worker obeys the policy of its own file, not of the page that starts it.
+        if (/\.m?js(\.br|\.gz)?$/.test(file)) for (const [k, v] of Object.entries(pageHeaders(indexHtml))) reply.header(k, v);
       },
       // Compared after decoding and dot-segment collapse, the same view
       // send() takes: "/assets/..%2findex.html" is the raw file too.

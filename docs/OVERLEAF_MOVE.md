@@ -55,8 +55,8 @@ To take what was moved out of Aldine again, restore
 Everything that anybody did in Aldine after that backup is then lost.
 
 After the move, do not go back to an older version of Aldine without that
-backup. A version from before this importer shows an imported tracked change as
-an ordinary suggestion, and **Accept** there would undo the change.
+backup. A version before 1.29.0 shows an imported tracked change as an ordinary
+suggestion, and **Accept** there would undo the change.
 
 Work done in Aldine after the move is another matter. **Only the files go
 back.** Overleaf Community Edition has no way to take in history, comments,
@@ -203,8 +203,7 @@ To bring them, let Overleaf convert its own history.
 
 ## 3. The dry run
 
-In the folder with Aldine's `docker-compose.yml`, with the version of Aldine
-that has the importer:
+In the folder with Aldine's `docker-compose.yml`, with Aldine 1.29.0 or later:
 
 ```sh
 mkdir -p /srv/overleaf-report && chown 10001 /srv/overleaf-report

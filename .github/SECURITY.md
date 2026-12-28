@@ -68,6 +68,17 @@ you in the fix's release notes unless you prefer otherwise.
   not enough to lock its owner out. The cookie is bound to the account's
   current password, so a password change or reset ends every exemption
   issued before it, and signing up issues none.
+- Every page of the app carries a Content-Security-Policy: it runs scripts from
+  the instance only (and the one that stands in `index.html`, by its hash), no
+  `eval`, no script put into the page as text, and connects to the instance
+  alone. Styles may stand inline, because the editor, formulas and the PDF
+  view write them while they work. The PDF viewer inside an assistant carries
+  a policy of its own, whatever `ALDINE_CSP` says, that lets it ask the instance
+  for the PDF and nothing else. JSON answers allow nothing. On an instance with plugins of its own the
+  policy of the app's pages is only reported until `ALDINE_CSP=on` is set, so
+  that no plugin stops working with an update. `report` or `off` relaxes it, and
+  `ALDINE_CSP_ALLOW` adds origins for a plugin (deploy/README.md). The
+  end-to-end suites fail when a page breaks its policy.
 - Single sign-on never signs into an existing account that merely shares an
   email address: not a password account, not another provider's, not another
   OIDC identity. With OpenID Connect the address is used only when the IdP

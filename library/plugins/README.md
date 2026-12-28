@@ -17,3 +17,6 @@ one of the plugin's own panels), `ui.registerCommand` (a palette command),
 `editor.insertAtCursor`, `editor.insertCitation`, `project` context,
 `compile()`, `toast()`, and `fetch()`. See
 `plugins/zotero` for a complete example.
+
+After a change to a plugin that ships with Aldine, run `npm run plugins:digests`:
+the server tells the bundled plugins from an operator's own by what is in them.

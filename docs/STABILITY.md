@@ -172,8 +172,9 @@ CHANGELOG. Added since 1.0, stable from the release that adds it:
 `json`), `ALDINE_OAUTH_REGISTRATION` (`open` or `closed`),
 `ALDINE_OUTSIDE_SERVICES` (`on` or `off`),
 `ALDINE_PRIVACY_URL`, `ALDINE_LEGAL_URL`, `ALDINE_TERMS_URL`,
-`ALDINE_ACCESSIBILITY_URL` and `ALDINE_SIGNIN_LOG_ADDRESS` (`short`, `full` or
-`none`).
+`ALDINE_ACCESSIBILITY_URL`,
+`ALDINE_SIGNIN_LOG_ADDRESS` (`short`, `full` or `none`),
+`ALDINE_CSP` (`on`, `report` or `off`) and `ALDINE_CSP_ALLOW`.
 
 `ALDINE_SECRETS_KEY` and `ALDINE_SECRETS_KEY_OLD` are stable from the release
 that adds them too, and so is the way back to readable keys.

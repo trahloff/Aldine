@@ -35,6 +35,7 @@ import { logRunnerReadiness } from './runner.js';
 import { originConfigWarnings, upgradeAllowed } from './requestguard.js';
 import { dangerousFlagWarnings, defaultCredentialWarnings } from './deploywarnings.js';
 import { signInLogWarnings } from './signinlog.js';
+import { cspBootLine, cspWarnings } from './csp.js';
 
 // Never let a stray rejection take down the collaboration server.
 process.on('unhandledRejection', (reason) => { console.error('[aldine] unhandledRejection', reason); captureError(reason); });
@@ -102,9 +103,9 @@ if (IMPORT_LIMIT.mb !== IMPORT_DEFAULT_MB) console.log(`[aldine] ZIP import up t
 for (const warning of sessionConfigWarnings()) console.warn(warning);
 for (const warning of registrationConfigWarnings()) console.warn(warning);
 for (const warning of originConfigWarnings()) console.warn(warning);
-for (const line of outsideBootLines()) console.log(line);
+for (const line of [...outsideBootLines(), cspBootLine()]) console.log(line);
 for (const warning of instance.warnings) console.warn(warning);
-for (const warning of [...dangerousFlagWarnings(), ...defaultCredentialWarnings(), ...signInLogWarnings()]) console.warn(warning);
+for (const warning of [...dangerousFlagWarnings(), ...defaultCredentialWarnings(), ...signInLogWarnings(), ...cspWarnings()]) console.warn(warning);
 if (AUTH_ENABLED) {
   for (const warning of oidcConfigWarnings()) console.warn(warning);
   const line = oidcBootLine();

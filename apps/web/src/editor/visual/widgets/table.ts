@@ -350,6 +350,10 @@ const openers = new WeakMap<HTMLElement, (initial?: string) => void>();
 /** Each grid's widget: what it was drawn from. */
 const drawn = new WeakMap<HTMLElement, TableWidget>();
 
+export function gridWidget(wrap: HTMLElement): TableWidget | undefined {
+  return drawn.get(wrap);
+}
+
 /** Each grid's cell the row and column operations act on: the one focused or edited last. */
 const current = new WeakMap<HTMLElement, { r: number; c: number }>();
 
@@ -550,6 +554,9 @@ function move(view: EditorView, at: number, r: number, c: number, dir: Move, ope
 function applyEdit(view: EditorView, at: number, { body }: TableModel, edit: TableEdit, open = false) {
   const boundary = view.state.facet(undoBoundary);
   boundary();
+  // focusRow says where the focus goes: a key that comes before it must not press the button again
+  const focused = document.activeElement;
+  if (focused instanceof HTMLElement && tableDomAt(view, at)?.contains(focused)) focused.blur();
   const tr = view.state.update({ changes: edit.changes.map((c) => ({ from: at + c.from, to: at + c.to, insert: c.insert })), userEvent: 'input.visual' });
   view.dispatch(tr);
   boundary();
@@ -562,7 +569,7 @@ function applyEdit(view: EditorView, at: number, { body }: TableModel, edit: Tab
 }
 
 /** Where row `r` is written, from its first cell to the end of its `\\`. */
-function rowRange({ rows, rowEnds, breaks }: Pick<TableModel, 'rows' | 'rowEnds' | 'breaks'>, r: number): [number, number] | null {
+export function rowRange({ rows, rowEnds, breaks }: Pick<TableModel, 'rows' | 'rowEnds' | 'breaks'>, r: number): [number, number] | null {
   return rows[r] ? [rows[r][0].from, breaks[r]?.[1] ?? rowEnds[r]] : null;
 }
 
@@ -641,7 +648,7 @@ function addRowEdit(model: TableModel): TableEdit {
   return { changes: model.addRow.map((c) => ({ from: c.from, to: c.from, insert: c.insert })), focus: { r: model.rows.length, g: 0 } };
 }
 
-function tableDomAt(view: EditorView, at: number): HTMLElement | null {
+export function tableDomAt(view: EditorView, at: number): HTMLElement | null {
   for (const el of view.contentDOM.querySelectorAll<HTMLElement>('.cm-vis-table')) {
     if (widgetPos(view, el) === at) return el;
   }
@@ -687,6 +694,15 @@ const OPS: Array<Array<{ op: TableOp; label: string }>> = [
 let noteIds = 0;
 
 /**
+ * CodeMirror's own record of the element. It changes when CodeMirror has
+ * already put the grid to use elsewhere in the same update (of two tables
+ * written alike it may take one's grid for the other): such a grid is taken.
+ */
+function tileOf(wrap: HTMLElement): object | undefined {
+  return (wrap as { cmTile?: object }).cmTile;
+}
+
+/**
  * Editable grid replacing a tabular environment. Cell commits and the row
  * and column operations are precise source edits at the table's position
  * when the event fires; nothing else about the source is touched.
@@ -698,6 +714,8 @@ export class TableWidget extends WidgetType {
   readonly macros: MacroSet;
   /** The bibliography as last read, for a table that cites. */
   readonly bib: number;
+  /** The grid already on screen for this table, see keep(). */
+  private standing: { wrap: HTMLElement; tile: object } | null = null;
 
   constructor(readonly model: TableModel, readonly source: string, macros: MacroSet = NO_MACROS) {
     super();
@@ -716,7 +734,34 @@ export class TableWidget extends WidgetType {
     return at != null && view.state.doc.sliceString(at, at + this.source.length) === this.source ? at : null;
   }
 
+  /** Offers `wrap`, the grid on screen where this widget goes: drawn for the same source, it stays (see gridKeep.ts). */
+  keep(wrap: HTMLElement) {
+    const tile = tileOf(wrap);
+    if (tile && drawn.get(wrap)?.source === this.source) this.standing = { wrap, tile };
+  }
+
+  private cellContent(cell: CellSpan): Node[] {
+    return renderCell(cell.raw ? stripComments(cell.text) : cell.text, this.macros);
+  }
+
+  /** A grid drawn for the same source takes this widget's formulas and citations; a cell being edited shows them once it closes. */
+  private refresh(wrap: HTMLElement) {
+    const was = drawn.get(wrap);
+    drawn.set(wrap, this);
+    if (!was || this.eq(was)) return;
+    const tds = wrap.querySelectorAll<HTMLElement>('td');
+    this.model.rows.flat().forEach((cell, i) => {
+      const content = this.cellContent(cell);
+      if (active?.td === tds[i]) active.shown = content;
+      else tds[i].replaceChildren(...content);
+    });
+  }
+
   toDOM(view: EditorView): HTMLElement {
+    if (this.standing && view.contentDOM.contains(this.standing.wrap) && tileOf(this.standing.wrap) === this.standing.tile) {
+      this.refresh(this.standing.wrap);
+      return this.standing.wrap;
+    }
     const wrap = document.createElement('span');
     // a table set with booktabs rules is drawn with them, as the PDF has it
     wrap.className = /\\(?:top|mid|bottom)rule(?![A-Za-z])/.test(this.source) ? 'cm-vis-table cm-vis-table--booktabs' : 'cm-vis-table';
@@ -736,7 +781,7 @@ export class TableWidget extends WidgetType {
         td.dataset.r = String(r);
         td.dataset.g = String(starts[c]);
         td.dataset.span = String(span);
-        td.append(...renderCell(cell.raw ? stripComments(cell.text) : cell.text, this.macros));
+        td.append(...this.cellContent(cell));
         td.tabIndex = 0;
         td.title = CELL_TITLE[cell.raw ?? 'edit'];
         const { raw } = cell;

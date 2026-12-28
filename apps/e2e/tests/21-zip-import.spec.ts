@@ -3,7 +3,8 @@
  * skip silently, each with the message the user sees, plus a 60 MB import
  * through the browser's multipart upload.
  */
-import { test, expect, Page } from '@playwright/test';
+import { test, expect } from '../fixtures';
+import type { Page } from '@playwright/test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

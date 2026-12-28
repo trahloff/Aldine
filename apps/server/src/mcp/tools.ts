@@ -39,6 +39,7 @@ import { projectPeople, mentionsAfterEdit, namedIn, type Person } from '../peopl
 import { notifyComment } from '../commentmail.js';
 import * as remotesync from '../remotesync.js';
 import { addReference } from '../references.js';
+import { withViewerPolicy } from '../viewercsp.js';
 import { bibLoadedBySource } from '../bibload.js';
 import { checkView } from '../refcheck-run.js';
 import { bibIndex, labelIndex, wordCount } from '../indexes.js';
@@ -587,7 +588,8 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
     if (html === null) {
       throw new Error(`The PDF viewer is not built on this Aldine server (expected ${path.basename(PDF_VIEWER_ASSET)} under apps/server/assets — run the viewer build). The compile and get_pdf_url tools still return a PDF link.`);
     }
-    return { contents: [{ uri: uri.href, mimeType: MCP_APP_MIME, text: html, ...(resourceMeta ? { _meta: resourceMeta } : {}) }] };
+    const text = withViewerPolicy(html, csp?.connectDomains[0] ?? null);
+    return { contents: [{ uri: uri.href, mimeType: MCP_APP_MIME, text, ...(resourceMeta ? { _meta: resourceMeta } : {}) }] };
   });
   const uiMeta = loadViewerHtml() !== null && csp ? { _meta: { ui: { resourceUri: PDF_VIEWER_URI } } } : {};
 

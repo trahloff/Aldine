@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { check, eq } from './assert.mjs';
+import { checkLinear } from './growth.mjs';
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-presubmission-')));
 process.env.AUTH_ENABLED = '1';
@@ -245,12 +246,10 @@ const INDIRECT = {
 
 // ---- review: trailers from the final block only, at most eight ----
 {
-  const many = 'x\n\n' + Array.from({ length: 50000 }, (_, i) => `Aldine-Attested-by: u${i} 0000abcd ${'0'.repeat(64)}`).join('\n');
-  eq(att.parseTrailers(many).length, att.MAX_TRAILERS, 'a message with 50,000 trailers is read for eight');
+  const many = (n) => 'x\n\n' + Array.from({ length: n }, (_, i) => `Aldine-Attested-by: u${i} 0000abcd ${'0'.repeat(64)}`).join('\n');
+  eq(att.parseTrailers(many(50_000)).length, att.MAX_TRAILERS, 'a message with 50,000 trailers is read for eight');
   eq(att.parseTrailers(`Subject\n\nAldine-Attested-by: u 0000abcd ${'0'.repeat(64)}\n\nlater paragraph`).length, 0, 'a trailer outside the final block is not one');
-  const t = performance.now();
-  att.verifyAttestation(many, { projectId: 'p', file: 'f', line: 'l', tree: 't', parent: 'p' });
-  check(performance.now() - t < 200, `verifying against it is quick (${Math.round(performance.now() - t)} ms)`);
+  checkLinear((n) => { const text = many(n); return () => att.verifyAttestation(text, { projectId: 'p', file: 'f', line: 'l', tree: 't', parent: 'p' }); }, 50_000, 'verifying against n trailers');
 }
 
 // ---- review: marks-file paths however spelled ----
@@ -278,54 +277,45 @@ const many = Array.from({ length: 400 }, () => '\\color{white} x').join('\n');
 const capped = ht.scanHiddenText([{ path: 'a.tex', text: many }]);
 eq([capped.findings.length, capped.truncated], [ht.MAX_FINDINGS, true], 'findings stop at the cap and say so');
 
-// ---- one long line (a quadratic check on it took 80 s per megabyte) ----
-{
-  const line = '\\color{white}x'.repeat((1024 * 1024) / 15) + ' fill=black';
-  const t = performance.now();
-  ht.scanHiddenText([{ path: 'x.tex', text: line }]);
-  check(performance.now() - t < 1000, `a 1 MB line of white text with a background key at its end: ${Math.round(performance.now() - t)} ms`);
-}
-
 // ---- linear time on hostile inputs ----
+// (a check that looked back over a long line once took 80 s per megabyte)
 const SIZE = 2 * 1024 * 1024;
 const hostile = {
-  'open colour braces': '\\color{'.repeat(SIZE / 7),
-  'open colour brackets': '\\textcolor['.repeat(SIZE / 11),
-  'white space after a command': '\\definecolor' + ' '.repeat(SIZE),
-  'unclosed definitions': '\\definecolor{a}{rgb}{'.repeat(SIZE / 21),
-  'unclosed font sizes': '\\fontsize{1'.repeat(SIZE / 11),
-  'zero width spaces': '\u200B'.repeat(SIZE),
-  'tag characters': '\u{E0041}'.repeat(SIZE / 2),
-  'phrase prefixes': 'ignore all previous '.repeat(SIZE / 20),
-  'backslashes before a percent': '\\'.repeat(SIZE) + '%',
-  'picture environments': '\\begin{tikzpicture}'.repeat(SIZE / 19),
-  'long colour mixes': '\\color{white!1!white!1!white!1!white!1!white!1!white}'.repeat(SIZE / 50),
-  'line breaks': '\n'.repeat(SIZE),
-  'white text then a background key on one line': '\\color{white}'.repeat(SIZE / 14) + ' fill=black',
-  'unclosed iffalse': '\\iffalse\\ifx'.repeat(SIZE / 12),
-  'unclosed verbatim': '\\begin{verbatim}'.repeat(SIZE / 16),
-  'csname without end': '\\csname x'.repeat(SIZE / 10),
-  'beamer scopes then colours': '\\setbeamertemplate'.repeat(SIZE / 40) + '\\color{white}x'.repeat(SIZE / 30),
-  'braces': '{'.repeat(SIZE / 2) + '}'.repeat(SIZE / 2),
-  'closing braces before spaces': ('}' + ' '.repeat(150)).repeat(SIZE / 151),
-  'unclosed metadata': 'pdfsubject={'.repeat(SIZE / 12),
-  'nodes': '\\node[opacity=0]'.repeat(SIZE / 16),
-  'literals': '\\pdfliteral{'.repeat(SIZE / 12),
-  'base64 runs': ('QUFB'.repeat(12) + ' ').repeat(SIZE / 49),
-  'comment joins': 'a%\n'.repeat(SIZE / 3),
-  'macro expansions': '\\def\\a{\\b\\b\\b}\\def\\b{\\a\\a}' + '\\a'.repeat(SIZE / 2),
-  'many light tiny lines': '{\\tiny\\color{black!10} x}\n'.repeat(SIZE / 25),
-  'colour switches in one group to the end': '{' + '\\color{white}abc\n'.repeat(400) + 'x '.repeat(SIZE / 2) + '}',
-  'file reads in a white group': '{\\color{white}' + '\\input{a}'.repeat(SIZE / 10) + '}',
+  'open colour braces': (n) => '\\color{'.repeat(n / 7),
+  'open colour brackets': (n) => '\\textcolor['.repeat(n / 11),
+  'white space after a command': (n) => '\\definecolor' + ' '.repeat(n),
+  'unclosed definitions': (n) => '\\definecolor{a}{rgb}{'.repeat(n / 21),
+  'unclosed font sizes': (n) => '\\fontsize{1'.repeat(n / 11),
+  'zero width spaces': (n) => '\u200B'.repeat(n),
+  'tag characters': (n) => '\u{E0041}'.repeat(n / 2),
+  'phrase prefixes': (n) => 'ignore all previous '.repeat(n / 20),
+  'backslashes before a percent': (n) => '\\'.repeat(n) + '%',
+  'picture environments': (n) => '\\begin{tikzpicture}'.repeat(n / 19),
+  'long colour mixes': (n) => '\\color{white!1!white!1!white!1!white!1!white!1!white}'.repeat(n / 50),
+  'line breaks': (n) => '\n'.repeat(n),
+  'white text then a background key on one line': (n) => '\\color{white}'.repeat(n / 14) + ' fill=black',
+  'unclosed iffalse': (n) => '\\iffalse\\ifx'.repeat(n / 12),
+  'unclosed verbatim': (n) => '\\begin{verbatim}'.repeat(n / 16),
+  'csname without end': (n) => '\\csname x'.repeat(n / 10),
+  'beamer scopes then colours': (n) => '\\setbeamertemplate'.repeat(n / 40) + '\\color{white}x'.repeat(n / 30),
+  'braces': (n) => '{'.repeat(n / 2) + '}'.repeat(n / 2),
+  'closing braces before spaces': (n) => ('}' + ' '.repeat(150)).repeat(n / 151),
+  'unclosed metadata': (n) => 'pdfsubject={'.repeat(n / 12),
+  'nodes': (n) => '\\node[opacity=0]'.repeat(n / 16),
+  'literals': (n) => '\\pdfliteral{'.repeat(n / 12),
+  'base64 runs': (n) => ('QUFB'.repeat(12) + ' ').repeat(n / 49),
+  'comment joins': (n) => 'a%\n'.repeat(n / 3),
+  'macro expansions': (n) => '\\def\\a{\\b\\b\\b}\\def\\b{\\a\\a}' + '\\a'.repeat(n / 2),
+  'many light tiny lines': (n) => '{\\tiny\\color{black!10} x}\n'.repeat(n / 25),
+  'colour switches in one group to the end': (n) => '{' + '\\color{white}abc\n'.repeat(400) + 'x '.repeat(n / 2) + '}',
+  'file reads in a white group': (n) => '{\\color{white}' + '\\input{a}'.repeat(n / 10) + '}',
 };
-const time = (text) => { const t = performance.now(); ht.scanHiddenText([{ path: 'x.tex', text }]); return performance.now() - t; };
-for (const [name, text] of Object.entries(hostile)) {
-  const small = time(text.slice(0, text.length / 4));
-  const full = time(text);
-  check(full < 6000, `${name}: 2 MB in ${Math.round(full)} ms`);
-  if (process.env.PRINT_TIMES) console.log(`${name}: ${Math.round(full)} ms`);
-  // four times the input in well under sixteen times the time: not quadratic
-  check(full < small * 8 + 200, `${name}: grows linearly (${Math.round(small)} ms for a quarter, ${Math.round(full)} ms for all)`);
+const scanOf = (make) => (n) => { const files = [{ path: 'x.tex', text: make(n) }]; return () => ht.scanHiddenText(files); };
+const plain = checkLinear(scanOf((n) => 'Plain words of an ordinary paragraph, \\emph{one} of them set apart. '.repeat(n / 69)), SIZE, 'plain text');
+for (const [name, make] of Object.entries(hostile)) {
+  const ms = checkLinear(scanOf(make), SIZE, `the scan of ${name}`);
+  if (process.env.PRINT_TIMES) console.log(`${name}: ${Math.round(ms)} ms, ${(ms / plain).toFixed(1)} times plain text`);
+  check(ms < plain * 10, `${name}: ${(ms / plain).toFixed(1)} times the work of plain text`);
 }
 
 // ---- submission.checked ----
